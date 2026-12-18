@@ -79,7 +79,7 @@
 .kbmsl-v5 .list .model:focus-within{background:var(--soft)}
 .kbmsl-v5 .foot .manualName{white-space:normal;overflow-wrap:anywhere}
 
-.kbmsl-v5 .section{font-size:11px;font-weight:600;letter-spacing:.065em;text-transform:uppercase;color:var(--muted)}
+.kbmsl-v5 .section{font-size:12px;font-weight:600;color:var(--muted)}
 .kbmsl-v5 .list{padding:0 10px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;min-height:0;flex:1;overscroll-behavior:contain;scrollbar-gutter:stable}
 .kbmsl-v5 .list .section{padding:13px 10px 6px;gap:6px;min-height:36px}
 .kbmsl-v5 .section .dim{font-size:11.5px;letter-spacing:0;text-transform:none}
@@ -269,7 +269,7 @@
   .kbmsl-v5 .foot button{font-size:12px;padding:3px 6px}
   .kbmsl-v5 .foot b{font-size:12px}
   .kbmsl-v5 .foot .row{gap:4px;max-width:100%}
-  .kbmsl-v5 .detail .primary{min-height:42px}
+  .kbmsl-v5 .detail .primary{min-height:44px}
   .kbmsl-v5 .scale{margin-top:16px;min-height:120px}
   .kbmsl-v5 .reason{padding:14px 0}
   .kbmsl-v5.review .skillList button{max-width:52px}
@@ -458,3 +458,16 @@ body[data-ds-dark-theme] .eq-lv{background:color-mix(in srgb,var(--b) 9%,var(--b
 .eq-step-nm{font-weight:500;color:var(--p);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:1024px){[data-session-panel-toggle]{min-width:36px;min-height:36px}}
 @media (max-width:600px){[data-session-panel-toggle]{min-width:44px;min-height:44px}}
+/* Touch targets of 44 px on a phone (Auto Mode usability scenario, 2026-12-18: the model button was 36, the chips 32, the A badge 28,
+   the star 32). The badge and the star keep their drawing; only the area a finger hits grows. */
+@media (pointer:coarse),(max-width:640px){
+  .kbmsl-trigger{min-height:44px}
+  .kbmsl-v5 .abar .chip{min-height:44px}
+  .kbmsl-v5 .abtn{min-width:44px;min-height:44px}
+  .kbmsl-v5 .star,.kbmsl-v5 .model .star{min-width:44px;min-height:44px;display:inline-grid;place-items:center}
+}
+/* On a phone the count « 200 shown · 182 in Auto Mode » takes its own line instead of being cut. */
+@media (max-width:640px){.kbmsl-v5 .abar .acount{flex-wrap:wrap;row-gap:2px}.kbmsl-v5 .abar .acount>.dim{flex-basis:100%;white-space:normal}}
+/* The Auto Mode pane (kybernos-auto) ends with a sticky « Use Auto Mode »: no bottom padding under it, and what is scrolled into view
+   stops above it instead of under it (a tap on « Open Memory » hit the button, 2026-12-18). */
+.kbmsl-v5 .detail.autoPane{padding-bottom:0;scroll-padding-bottom:76px}

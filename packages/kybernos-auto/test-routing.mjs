@@ -7,10 +7,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FIELDS, LEVELS, STYLES, bullesParModele, decider, donneesPrivees, jsonDansTexte, lectureDecision, lectureSure, lireDemande, lireParRegles, questionsDecision, vueDecision } from './routing.mjs'
 import { catalogue, calibrer, maxima, scoresTexte, scoreImage } from './scores.mjs'
-import { catalogueAutorise, politiqueSure, chaineAvecChoix, createChatRouting, decideursDecision, demanderTexte, effortDuStyle, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages, triangleOk } from './chat.mjs'
+import { carteDe, CARTE_MAX, catalogueAutorise, politiqueSure, chaineAvecChoix, createChatRouting, decideursDecision, demanderTexte, effortDuStyle, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages, triangleOk } from './chat.mjs'
 import { lecteurEquipes, lireRoles, nomDuMembre } from './equipes.mjs'
 import { chatFacts, cheapestChat, creationEntry } from '../kybernos-cloud/index.js'
-import { creerPoolRoutage, fichierNuage, monterRoutesRoutage, noterCache, noterRequete, vueCache, vueRequete, workerPour } from './index.js'
+import { creerPoolRoutage, ecrireCarte, lireCartes, lireReglagesAuto, listeEffective, CARTES_FICHIERS_MAX, fichierNuage, monterRoutesRoutage, noterCache, noterRequete, vueCache, vueRequete, workerPour } from './index.js'
 import { browserHeaders, installSession } from './lib-session-test.mjs'
 import { sonderUn } from './sonde.mjs'
 import { sonderUn as sonderCerveau } from '../kybernos-sessions/brain-health.mjs'
@@ -326,6 +326,26 @@ console.log('Auto Mode at the first message of a chat')
   await w.chat.onRequestError({ agent: b, failure: { code: 'RATE_LIMIT', message: '429: {"message":"The rest of your budget for the last 7 days is held","code":"budget_held"}' }, signal: new AbortController().signal }, async () => undefined)
   const versAutre = chaine.slice(1).find((c) => c.indexOf('kybernos/') !== 0)
   check('the account budget held: no move to a dearer model of the same route, only to another route (or none)', b.sel.provider !== 'kybernos' ? b.sel.provider + '/' + b.sel.model === versAutre : (versAutre === undefined && b.selects.length === 1), { chaine, sel: b.sel, n: w.decisions.f9.notice })
+  // The owner's real profile, 2026-12-18: the Kybernos Cloud gateway's own budget was spent, every kybernos/* model answered a 400
+  // INVALID_REQUEST « Team budget exceeded ». The chat moves to another route, never to the next kybernos model; new chats avoid the route.
+  {
+    const g = routing({ reg: { routingDecider: 'rules', routingBias: 2 } })
+    const c = fakeAgent('g1', DEFAULT)
+    await g.chat.onPreStep({ agent: c, step: 1, messages: [msg('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR')], modelSelection: DEFAULT }, async () => 'next')
+    const avant = g.decisions.g1.pick
+    const GW = '400: {"message":"Team budget exceeded. Current spend: $50.01, limit: $50.00. To keep sending requests, a team owner or AI Gateway Budget Manager needs to raise the team budget in AI Gateway Budgets & Spend.","type":"invalid_request_error","code":"upstream_rejected"}'
+    await g.chat.onRequestError({ agent: c, failure: { code: 'INVALID_REQUEST', message: GW }, signal: new AbortController().signal }, async () => undefined)
+    const apres = g.decisions.g1.notice
+    check('a gateway whose own budget is spent: the chat moves to another route, not to the next model of the same one', avant.indexOf('kybernos/') === 0 && apres !== null && apres.from === avant && (apres.to === null || apres.to.indexOf('kybernos/') !== 0), { avant, apres, chain: g.decisions.g1.chain })
+    const d2 = fakeAgent('g2', DEFAULT)
+    await g.chat.onPreStep({ agent: d2, step: 1, messages: [msg('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR')], modelSelection: DEFAULT }, async () => 'next')
+    check('...and the next new chat routes around that route', typeof g.decisions.g2.pick === 'string' && g.decisions.g2.pick.indexOf('kybernos/') !== 0, g.decisions.g2.pick)
+    const h = routing({ reg: { routingDecider: 'rules' } })
+    const e = fakeAgent('h1', DEFAULT)
+    await h.chat.onPreStep({ agent: e, step: 1, messages: [msg('Corrige ce bug dans mon projet')], modelSelection: DEFAULT }, async () => 'next')
+    const r400 = await h.chat.onRequestError({ agent: e, failure: { code: 'INVALID_REQUEST', message: '400: bad tool schema' }, signal: new AbortController().signal }, async () => 'engine')
+    check('...an ordinary 400 is still the engine\'s', r400 === 'engine' && h.decisions.h1.notice === null)
+  }
   // Golden recette 2026-12-09, K.27: a Free account (no card: a hard ceiling) asks for Sonnet with Kaby's long prompt; the server refuses it
   // because its worst case does not fit in what is left (402 insufficient_quota, « budget for the last 30 days is used up »), while a cheaper
   // model of the same route fits. The chat must move to a CHEAPER model of that route, never stay without a fallback and never go dearer.
@@ -1187,6 +1207,58 @@ console.log('« Why this model » and the demo (lot 6): what a chat records')
   await wd4.chat.onPreStep({ agent: fakeAgent('d5', DEFAULT), step: 1, messages: [msg(a4.first)], modelSelection: DEFAULT }, async () => 'next')
   await wd4.chat.onPreStep({ agent: fakeAgent('d6', DEFAULT), step: 1, messages: [msg(a4.first)], modelSelection: DEFAULT }, async () => 'next')
   check('...and one arming plays one chat only', wd4.decisions.d5.demo !== undefined && !(wd4.decisions.d6 && wd4.decisions.d6.demo))
+}
+
+console.log('« Why this model » like the mock-up (2026-12-18): the map of each decision, each question and what it cost')
+{
+  const cartes = []
+  const w = routing({ reg: { routingDecider: 'rules' }, io: { ecrireCarte: (id, at, c) => cartes.push({ id, at, c }) } })
+  const a = fakeAgent('w1', DEFAULT)
+  await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('Corrige ce bug dans mon projet')], modelSelection: DEFAULT }, async () => 'next')
+  const r = w.decisions.w1
+  check('the decision keeps its map, under the time of its turn', cartes.length === 1 && cartes[0].id === 'w1' && cartes[0].at === r.tours[r.tours.length - 1].at && cartes[0].c.pick === r.pick && cartes[0].c.bar === r.bar, cartes)
+  check('...with the pick, its chain and the models above the bar', cartes[0].c.list.some((x) => x.cle === r.pick) && r.chain.every((c) => cartes[0].c.list.some((x) => x.cle === c)) && cartes[0].c.list.every((x) => typeof x.score === 'number'))
+  check('the first message is Q1, its words kept', Array.isArray(r.questions) && r.questions.length === 1 && r.questions[0].texte === 'Corrige ce bug dans mon projet' && r.questions[0].input === 0)
+  // The switch to the routed model sends the same message again: still Q1.
+  a.sel = { provider: 'kybernos', model: r.pick.slice(9) }
+  await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('Corrige ce bug dans mon projet')], modelSelection: a.sel }, async () => 'next')
+  check('...the same message sent again by the switch is not a new question', w.decisions.w1.questions.length === 1)
+  w.chat.onStream({ agent: a, frame: { type: 'chunk', chunk: { type: 'usage', usage: { inputTokens: 60000, cacheReadTokens: 0, outputTokens: 300 } } } })
+  w.chat.onStream({ agent: a, frame: { type: 'chunk', chunk: { type: 'usage', usage: { inputTokens: 61000, cacheReadTokens: 59000, outputTokens: 200 } } } })
+  const q1 = w.decisions.w1.questions[0]
+  check('the provider\'s usage adds up on the question, with the model that answered', q1.input === 121000 && q1.cached === 59000 && q1.output === 500 && q1.model === r.pick, q1)
+  const m2 = { id: 'm2', role: 'user', content: [{ type: 'text', text: 'c’est quoi un GPS ?' }] }
+  await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('Corrige ce bug dans mon projet'), { id: 'r', role: 'assistant', content: [] }, m2], modelSelection: a.sel }, async () => 'next')
+  check('the next message is Q2', w.decisions.w1.questions.length === 2 && w.decisions.w1.questions[1].texte === 'c’est quoi un GPS ?')
+  const m3 = { id: 'm3', role: 'user', content: [{ type: 'text', text: 'Vérifie cette carte d’identité de Jean Dupont' }] }
+  await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('x'), m2, m3], modelSelection: a.sel }, async () => 'next')
+  check('...a question with private data keeps no words', w.decisions.w1.questions.length === 3 && w.decisions.w1.questions[2].texte === null)
+  const vue = { list: Array.from({ length: 400 }, (_, i) => ({ cle: 'p/m' + i, nom: 'M' + i, score: 100 - i / 5, prix: (i % 37) + 0.1, auDessus: i < 30 })), bar: 94, n: 30, field: 'generic' }
+  const c = carteDe(vue, 'p/m200', ['p/m200', 'p/m5'])
+  check('a map of 400 models keeps ' + CARTE_MAX + ': the pick and its chain first, the models above the bar, a sample of the rest', c.list.length === CARTE_MAX && c.list[0].cle === 'p/m200' && c.list[1].cle === 'p/m5' && c.list.filter((x) => x.auDessus).length === 30 && c.weighed === 400)
+  const dir = mkdtempSync(join(tmpdir(), 'kar-maps-'))
+  for (let k = 0; k < 25; k++) ecrireCarte(dir, 'session-a', 1000 + k, { bar: k, list: [] })
+  const lus = lireCartes(dir, 'session-a')
+  check('a chat keeps the maps of its last 20 turns', Object.keys(lus).length === 20 && lus['1024'].bar === 24 && lus['1004'] === undefined)
+  check('...an id cannot reach outside the folder', (() => { ecrireCarte(dir, '../../evil', 1, { bar: 1, list: [] }); return Object.keys(lireCartes(dir, '../../evil')).length === 1 })() && readFileSync(join(dir, '.._.._evil.json'), 'utf8').length > 0)
+  check('...and the folder keeps the most recent chats only', CARTES_FICHIERS_MAX === 300)
+  rmSync(dir, { recursive: true, force: true })
+}
+
+console.log('the A badge on « every model »: models left out, the scope kept (owner, 2026-12-18)')
+{
+  const dir = mkdtempSync(join(tmpdir(), 'kar-excl-'))
+  const f = join(dir, 'settings.json')
+  writeFileSync(f, JSON.stringify({ autoScope: 'all', autoExclude: ['r/b'] }))
+  const reg = lireReglagesAuto(f)
+  const univ = { lire: async () => [{ route: 'r', id: 'a', connecte: true }, { route: 'r', id: 'b', connecte: true }, { route: 'r', id: 'c', connecte: true }], cache: () => null }
+  const l = await listeEffective(reg, univ)
+  check('a left-out model is not in the list Auto routes among', Array.isArray(l) && l.indexOf('r/b') < 0 && l.indexOf('r/a') >= 0 && l.indexOf('r/c') >= 0, l)
+  writeFileSync(f, JSON.stringify({ autoScope: 'custom', autoWhitelist: ['r/b'], autoExclude: ['r/b'] }))
+  check('...a typed list ignores it', (await listeEffective(lireReglagesAuto(f), univ)).join() === 'r/b')
+  writeFileSync(f, JSON.stringify({ autoScope: 'all', autoExclude: 'r/b' }))
+  check('...a broken value is no exclusion', lireReglagesAuto(f).exclus.length === 0)
+  rmSync(dir, { recursive: true, force: true })
 }
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed')

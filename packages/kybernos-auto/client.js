@@ -216,7 +216,8 @@ window.__ModuleLoader__.load({
       ligne.setAttribute('role', 'menuitemradio')
       const txt = document.createElement('div')
       const t = document.createElement('b')
-      t.textContent = 'Auto'
+      // « Auto Mode », as the mock-up and the pane name it (owner, 2026-12-18): « Auto » alone read as a model.
+      t.textContent = 'Auto Mode'
       const sous = document.createElement('small')
       sous.setAttribute('data-kb', 'auto-mode-line')
       txt.append(t, sous)
@@ -314,7 +315,7 @@ window.__ModuleLoader__.load({
       const on = autoIci(etatPanneau)
       if (refs.compact) observedMenu.dataset.autoEnabled = String(on)
       refs.sw.title = ligneAuto(etatPanneau)
-      refs.sous.textContent = refs.compact && etatPanneau.auto === true ? kt('Kaby choisit pour toi', 'Kaby chooses for you') : refs.sw.title
+      refs.sous.textContent = refs.compact && etatPanneau.auto === true ? kt('Kaby choisit pour le chat et ses tâches', 'Kaby chooses for the chat and its tasks') : refs.sw.title
       refs.sw.setAttribute('aria-checked', String(on))
       refs.sw.setAttribute('aria-disabled', String(etatPanneau.auto !== true))
       refs.sw.className = 'kaa-pop-row kaa-pop-pick' + (on ? ' on' : '')
@@ -490,6 +491,7 @@ window.__ModuleLoader__.load({
       if (code === 'liste-forme') return kt('« ' + x + ' » n’est pas de la forme fournisseur/modèle (par exemple openrouter/anthropic/claude-sonnet-4.5).', '“' + x + '” is not a provider/model name (for example openrouter/anthropic/claude-sonnet-4.5).')
       if (code === 'liste-inconnu') return kt('« ' + x + ' » n’est pas un modèle que tu as configuré. Choisis-en un dans la liste, ou ajoute-le d’abord dans Fournisseur IA et modèles.', '“' + x + '” is not a model you have configured. Pick one from the list, or add it first in AI Providers and Models.')
       if (code === 'liste') return kt('La liste est trop longue (200 au plus) ou contient un doublon.', 'The list is too long (200 at most) or has a duplicate.')
+      if (code === 'exclus') return kt('Trop de modèles retirés d’Auto Mode, ou un doublon.', 'Too many models left out of Auto Mode, or a duplicate.')
       if (code === 'liste-type') return kt('La liste doit être une suite de noms de modèles (200 caractères au plus chacun).', 'The list must be a series of model names (200 characters at most each).')
       // The other refusals of the settings route: the host sends a code and an English sentence, the page words the code (L1-06).
       if (code === 'scope') return kt('Ce choix n’existe pas : prends « Tous les modèles », « Modèles gratuits » ou « Ma liste ».', 'That choice does not exist: pick “All models”, “Free models” or “My list”.')
@@ -821,7 +823,7 @@ window.__ModuleLoader__.load({
     }
 
     /** The score × price map of the request (B of the mock-up): green zone above the bar, the pick in red, fallbacks numbered. */
-    const Carte = ({ d, sources, rq }) => {
+    const Carte = ({ d, sources, rq, chaud }) => {
       // A dot is pointed at or clicked: its card shows under the chart (owner, 2026-12-08: « the chart is a picture, nothing to select »).
       const [vu, setVu] = React.useState(null)
       const W = 440, H = 300, L = 40, B = 34, T = 14
@@ -872,7 +874,6 @@ window.__ModuleLoader__.load({
         h('defs', { key: 'df' }, h('clipPath', { id: 'kar-clip' }, h('rect', { x: L - 11, y: T - 11, width: W - L - 20 + 22, height: H - B - T + 22 }))),
         h('rect', { key: 'z', className: 'kar-zone', x: L, y: Math.max(T, Math.min(H - B, Y(v.e))), width: W - L - 20, height: Math.max(0, Math.min(H - B, Y(d.bar)) - Math.max(T, Y(v.e))) }),
         Y(d.bar) >= T && Y(d.bar) <= H - B ? h('line', { key: 'b', className: 'kar-barl', x1: L, x2: W - 20, y1: Y(d.bar), y2: Y(d.bar) }) : null,
-        Y(d.bar) >= T && Y(d.bar) <= H - B - 20 ? h('text', { key: 'bt', className: 'kar-ts', x: L + 6, y: Y(d.bar) + 16 }, kt('barre pour cette demande · ', 'bar for this request · ') + d.bar) : null,
         h('line', { key: 'ax', className: 'kar-ax', x1: L, x2: W - 20, y1: H - B, y2: H - B }),
         h('text', { key: 'x0', className: 'kar-ts', x: L, y: H - 10 }, p10(v.a)),
         h('text', { key: 'x1', className: 'kar-ts', x: W - 20, y: H - 10, textAnchor: 'end' }, p10(v.b) + (media ? '' : ' / M') + kt(' · prix →', ' · price →')),
@@ -885,6 +886,7 @@ window.__ModuleLoader__.load({
       const rang = (x) => (x.cle === d.pick ? 2 : (d.chain.indexOf(x.cle) > 0 ? 1 : 0))
       const ordre = bulles.map((x, i) => ({ x, i })).sort((a, b) => rang(a.x) - rang(b.x))
       let etiquette = null
+      let labPos = null
       ordre.forEach(({ x, i }) => {
         const me = x.cle === d.pick
         const ci = d.chain.indexOf(x.cle)
@@ -903,10 +905,35 @@ window.__ModuleLoader__.load({
           const larg = Math.min(W - L - 24, 12 + mot.length * 6.4)
           const ex = Math.max(L + 2, Math.min(W - 22 - larg, cx - larg / 2))
           const ey = cy - 34 < 16 ? cy + 16 : cy - 34
+          labPos = { x1: ex, x2: ex + larg, y: ey }
           etiquette = h('g', { key: 'lab', className: 'kar-lab' }, h('rect', { x: ex, y: ey, width: larg, height: 20, rx: 6 }), h('text', { className: 'kar-ts', x: ex + larg / 2, y: ey + 14, textAnchor: 'middle' }, mot))
         }
       })
-      kids.push(h('g', { key: 'pts', clipPath: 'url(#kar-clip)' }, points, etiquette))
+      // The « Why » pane (2026-12-18): with a warm cache, what the pick really cost per million tokens, beside its list price, on the same line.
+      const pickRow = bulles.find((m) => m.cle === d.pick) || d.list.find((m) => m.cle === d.pick)
+      const marque = chaud && Number.isFinite(chaud.prix) && pickRow ? (() => {
+        const cx = X(chaud.prix), px = X(pickRow.prix), cy = Y(pickRow.score)
+        const mot = kt('prix réel, cache chaud', 'real price, warm cache')
+        const larg = 12 + mot.length * 6.2
+        const ex = Math.max(L + 2, Math.min(W - 22 - larg, cx - larg / 2))
+        const ey = cy + 14 > H - B - 22 ? cy - 36 : cy + 14
+        return h('g', { key: 'chaud', className: 'kar-warm', 'data-kb': 'routing-warm' },
+          h('line', { x1: cx, x2: px, y1: cy, y2: cy }),
+          h('circle', { cx, cy, r: 8 }),
+          h('rect', { x: ex, y: ey, width: larg, height: 20, rx: 6 }),
+          h('text', { className: 'kar-ts', x: ex + larg / 2, y: ey + 14, textAnchor: 'middle' }, mot))
+      })() : null
+      kids.push(h('g', { key: 'pts', clipPath: 'url(#kar-clip)' }, points, marque, etiquette))
+      // The bar's words never sit under the pick's label (the « Why » pane, 2026-12-18: « bar for this request · 86 » was cut by it).
+      if (Y(d.bar) >= T && Y(d.bar) <= H - B - 20) {
+        const mot = kt('barre pour cette demande · ', 'bar for this request · ') + d.bar
+        const larg = mot.length * 6.2
+        let by = Y(d.bar) + 16
+        const croise = (x1) => labPos !== null && x1 < labPos.x2 && x1 + larg > labPos.x1 && by > labPos.y - 4 && by - 14 < labPos.y + 20
+        let bx = L + 6, ancre = 'start'
+        if (croise(bx)) { if (!croise(W - 26 - larg)) { bx = W - 26; ancre = 'end' } else by = labPos.y + 36 }
+        kids.push(h('text', { key: 'bt', className: 'kar-ts kar-bart', x: bx, y: by, textAnchor: ancre }, mot))
+      }
       const cle = vu !== null ? vu : d.pick
       const x = bulles.find((m) => m.cle === cle) || d.list.find((m) => m.cle === cle) || null
       const ci = x === null ? -1 : d.chain.indexOf(x.cle)
@@ -1075,7 +1102,14 @@ window.__ModuleLoader__.load({
       const c = contraintes !== null && typeof contraintes === 'object' ? contraintes : {}
       const noms = [['free', kt('gratuits', 'free')], ['local', kt('sur mes machines', 'on my machines')], ['zdr', kt('sans conservation des données', 'no data kept')], ['europe', kt('hébergés en Europe', 'hosted in Europe')]]
         .filter(([k]) => c[k] === true).map(([, t]) => t)
-      const vers = ({ better: kt('la qualité', 'better'), balanced: kt('l’équilibre', 'balanced'), cheaper: kt('le prix', 'cheaper'), faster: kt('la vitesse', 'faster') })[penche] || ''
+      const mot = (k) => ({ better: kt('la qualité', 'better'), balanced: kt('l’équilibre', 'balanced'), cheaper: kt('le prix', 'cheaper'), faster: kt('la vitesse', 'faster') })[k] || ''
+      // The cursor itself (an array): the weights within 10 points of the first lead together (50/50/0 is « better and cheaper », not « better »).
+      const vers = Array.isArray(penche) ? (() => {
+        const ks = ['better', 'cheaper', 'faster']
+        const top = Math.max(penche[0], penche[1], penche[2])
+        const tete = ks.filter((k, i) => penche[i] >= top - 10)
+        return tete.length === 3 || penchantDe(penche) === 'balanced' ? mot('balanced') : tete.map(mot).join(kt(' et ', ' and '))
+      })() : mot(penche)
       const combien = Number.isInteger(n)
         ? (n === 1 ? kt('Auto Mode choisit parmi 1 modèle à pastille A', 'Auto Mode picks among 1 model with the A badge') : kt('Auto Mode choisit parmi {n} modèles à pastille A', 'Auto Mode picks among {n} models with the A badge').replace('{n}', String(n)))
         : kt('Auto Mode choisit parmi les modèles à pastille A', 'Auto Mode picks among the models with the A badge')
@@ -1162,7 +1196,7 @@ window.__ModuleLoader__.load({
         bulle('levels', kt('Auto Mode travaille à deux niveaux', 'Auto Mode works at two levels'),
           kt('1 · Chat principal : le modèle qui te répond et mène le travail. Auto Mode le choisit à chaque message, et garde le même tant que son cache sert encore.', '1 · Main chat: the model that answers you and leads the work. Auto Mode picks it for each message, and keeps the same one while its cache still helps.'),
           kt('2 · Tâches : les aides qu’il lance, un subagent pour une tâche, une équipe pour un plus gros travail. Auto Mode choisit un modèle pour chacun, souvent moins cher.', '2 · Tasks: the helpers it starts, a subagent for one task, a team for bigger work. Auto Mode picks a model for each, often a cheaper one.')),
-        h('p', { className: 'kap-phrase', 'data-kb': 'auto-pane-summary' }, phraseAuto(n, contraintes, penche)),
+        h('p', { className: 'kap-phrase', 'data-kb': 'auto-pane-summary' }, phraseAuto(n, contraintes, tri)),
         h('div', { className: 'kap-scope' },
           h('span', { className: 'kap-dim' }, kt('S’applique à', 'Applies to')),
           h('div', { className: 'kaa-seg', role: 'radiogroup', 'data-kb': 'auto-pane-scope' },
@@ -1182,7 +1216,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'kap-lean', 'data-kb': 'auto-pane-lean' },
               h(Triangle, { valeur: tri, onChange: (w) => { setInfo((i) => ({ ...i, reglages: { ...i.reglages, triangle: w } })); ecrire({ routingTriangle: w }) } }),
               h('div', { className: 'kap-presets', role: 'radiogroup', 'aria-label': kt('Kaby penche vers', 'Kaby leans to') }, PENCHANTS.map(([k, w]) =>
-                h('button', { key: k, type: 'button', role: 'radio', 'aria-checked': String(penche === k && w.join() === tri.join()), className: 'kaa-seg-btn' + (penche === k ? ' on' : ''), 'data-kb': 'auto-pane-lean-' + k,
+                h('button', { key: k, type: 'button', role: 'radio', 'aria-checked': String(w.join() === tri.join()), className: 'kaa-seg-btn' + (w.join() === tri.join() ? ' on' : ''), 'data-kb': 'auto-pane-lean-' + k,
                   onClick: () => { setInfo((i) => ({ ...i, reglages: { ...i.reglages, triangle: w } })); ecrire({ routingTriangle: w }) } }, penchantNom(k))))),
             titre(kt('Modèle de décision', 'Decision model'), 'decider', kt('Ce qu’est le modèle de décision', 'What the decision model is')),
             bulle('decider', kt('Le petit modèle qui lit chaque message d’abord', 'The small model that reads each message first'),
@@ -1200,7 +1234,9 @@ window.__ModuleLoader__.load({
         AUTO_REGARDER ? h('button', { type: 'button', className: 'kap-lien', 'data-kb': 'auto-pane-watch', 'aria-expanded': demoOuvert, onClick: () => setDemoOuvert(!demoOuvert) }, kt('▶ Voir Auto Mode dans un chat', '▶ Watch Auto Mode in a chat')) : null,
         AUTO_REGARDER && demoOuvert ? h(KbDemoChoix, { onDone: () => setDemoOuvert(false) }) : null,
         msg !== '' ? h('div', { className: 'kap-err', role: 'alert' }, msg) : null,
-        h('button', { type: 'button', className: 'primary kap-use', 'data-kb': 'auto-pane-use', onClick: onUse }, kt('Utiliser Auto Mode', 'Use Auto Mode')))
+        // Kept in view at the bottom whatever the height (owner, 2026-12-18: on a laptop the pane stopped under « Decision model », nothing said
+        // there was more, and « Use Auto Mode » could not be found).
+        h('div', { className: 'kap-foot' }, h('button', { type: 'button', className: 'primary kap-use', 'data-kb': 'auto-pane-use', onClick: onUse }, kt('Utiliser Auto Mode', 'Use Auto Mode'))))
     }
 
     const KbRoutingPage = () => {
@@ -1551,7 +1587,7 @@ window.__ModuleLoader__.load({
       if (p === null || typeof p !== 'object' || typeof p.prix !== 'number' || !Number.isFinite(p.prix)) return ''
       if (p.prix === 0) return kt('gratuit', 'free')
       const u = p.unite === 'M' || p.unite === undefined ? kt('M tokens', 'M tokens') : String(p.unite)
-      return '$' + (p.prix < 1 ? String(Math.round(p.prix * 1000) / 1000) : String(Math.round(p.prix * 100) / 100)) + ' / ' + u + kt(' (prix catalogue)', ' (list price)')
+      return '$' + (p.prix < 1 ? String(Math.round(p.prix * 1000) / 1000) : String(Math.round(p.prix * 100) / 100)) + ' / ' + u + kt(' (prix catalogue, 3 parts d’entrée pour 1 de sortie)', ' (list price, 3 parts input to 1 output)')
     }
     /** Why this pick, in one sentence, from the record's own facts. */
     const whyPhrase = (t, kt) => {
@@ -1603,9 +1639,12 @@ window.__ModuleLoader__.load({
         [kt('Données privées', 'Private data'), sig.sensible === true ? kt('oui', 'yes') : kt('non', 'no')]
       ].filter(Boolean)
       const f = t.filtres !== null && typeof t.filtres === 'object' ? t.filtres : null
+      // The routing triangle the bar came from (Better against Cheaper sets how close to the best model a pick must be).
+      const tri = f !== null && Array.isArray(f.triangle) && f.triangle.length === 3 ? kt('Meilleur {a} · Moins cher {b} · Plus rapide {c}', 'Better {a} · Cheaper {b} · Faster {c}').replace('{a}', String(f.triangle[0])).replace('{b}', String(f.triangle[1])).replace('{c}', String(f.triangle[2])) : null
       const chips = f === null ? null : [f.free ? kt('Gratuit', 'Free') : null, f.local ? kt('Sur mes machines', 'On my machines') : null, f.zdr ? 'ZDR' : null, f.europe ? kt('En Europe', 'In Europe') : null, f.privateAll ? kt('100 % privé', '100 % private') : null].filter(Boolean)
       const filtres = f === null && !Number.isFinite(t.candidats) ? null : {
         chips: chips === null ? null : (chips.length > 0 ? chips.join(' · ') : kt('aucun filtre', 'no filter')),
+        triangle: tri,
         liste: Number.isFinite(t.candidats) ? kt('{n} modèles de la liste A pesés', '{n} models of the A list weighed').replace('{n}', String(t.candidats)) + (Number.isFinite(t.bar) ? kt(' · barre {b}', ' · bar {b}').replace('{b}', String(t.bar)) : '') : null
       }
       const demoNotes = ctx && Array.isArray(ctx.demoNotes) ? ctx.demoNotes : []
@@ -1618,6 +1657,37 @@ window.__ModuleLoader__.load({
         : null
       const membres = Array.isArray(t.membres) ? t.membres.map((m) => ({ role: String(m.role || ''), nom: whyNom(m.pick, noms), why: m.why === 'recipe' ? kt('recette #routing', '#routing recipe') : String(m.why || '') })) : null
       return { lu, filtres, note, pick, retour, membres, cause: routed ? '' : whyCause(t, kt), from: typeof t.from === 'string' ? whyNom(t.from, noms) : '' }
+    }
+    /** The questions of a chat (Q1, Q2…), as Auto Mode recorded them. Pure. */
+    const whyQuestions = (rec) => (rec !== null && typeof rec === 'object' && Array.isArray(rec.questions) ? rec.questions.filter((q) => q !== null && typeof q === 'object') : [])
+    /** The decision a question was answered under: the last turn taken before it (its routing, or a later switch). Pure. */
+    const whyTourDe = (tours, q) => {
+      if (!Array.isArray(tours) || tours.length === 0) return null
+      if (q === null || q === undefined || !Number.isFinite(q.at)) return tours[tours.length - 1]
+      const avant = tours.filter((t) => Number.isFinite(t.at) && t.at <= q.at + 2000)
+      return avant.length > 0 ? avant[avant.length - 1] : tours[0]
+    }
+    /** What a question cost on a price per million tokens (input, output, cache): with the cache it read, and at list price (no cache).
+     *  Null when the provider reported no tokens or the price is not known. Pure. */
+    const whyCout = (q, t) => {
+      if (q === null || typeof q !== 'object' || t === null || typeof t !== 'object' || !Number.isFinite(t.in) || !Number.isFinite(t.out)) return null
+      const entree = Number(q.input) || 0, sortie = Number(q.output) || 0
+      if (entree <= 0 && sortie <= 0) return null
+      const lus = Math.min(entree, Number(q.cached) || 0)
+      const cache = Number.isFinite(t.cache) ? t.cache : t.in
+      return { reel: ((entree - lus) * t.in + lus * cache + sortie * t.out) / 1e6, liste: (entree * t.in + sortie * t.out) / 1e6, lus }
+    }
+    /** A later question on a warm cache, in one sentence: with the cache, is the model now the cheapest of the models above the bar? Pure. */
+    const whyChaud = (q, cout, carte, nom, kt) => {
+      if (cout === null || carte === null || typeof carte !== 'object' || !(cout.lus > 0)) return ''
+      const dessus = (Array.isArray(carte.list) ? carte.list : []).filter((x) => x && x.auDessus)
+      const n = Number.isFinite(carte.n) ? carte.n : dessus.length
+      const autres = dessus.filter((x) => x.cle !== q.model && x.tarif && Number.isFinite(x.tarif.in) && Number.isFinite(x.tarif.out))
+      const moinsCher = autres.every((x) => (q.input * x.tarif.in + q.output * x.tarif.out) / 1e6 >= cout.reel)
+      const debut = kt('{n} modèle(s) au-dessus de la barre ({b}) : ', '{n} model(s) above the bar ({b}): ').replace('{n}', String(n)).replace('{b}', String(carte.bar))
+      return debut + (moinsCher
+        ? kt('avec son cache chaud, {m} est maintenant le moins cher d’entre eux.', 'with its warm cache, {m} is now the cheapest of them.').replace('{m}', nom)
+        : kt('le chat garde {m} pour son cache chaud ({k} k tokens relus du cache).', 'the chat keeps {m} for its warm cache ({k}k tokens read from the cache).').replace('{m}', nom).replace('{k}', String(Math.round(cout.lus / 1000))))
     }
     // KB-WHY-PURE-END
 
@@ -1632,8 +1702,10 @@ window.__ModuleLoader__.load({
       const [ouvert, setOuvert] = React.useState(null)
       const [data, setData] = React.useState(null)
       const [n, setN] = React.useState(-1)
+      const [details, setDetails] = React.useState(false)
+      const [seulsDessus, setSeulsDessus] = React.useState(false)
       React.useEffect(() => {
-        const surOuvrir = (e) => { const d = e && e.detail ? e.detail : {}; setOuvert({ sessionId: String(d.sessionId || ''), focus: d.focus || 'model', cache: d.cache || null, label: d.label || '' }); setData(null); setN(-1) }
+        const surOuvrir = (e) => { const d = e && e.detail ? e.detail : {}; setOuvert({ sessionId: String(d.sessionId || ''), focus: d.focus || 'model', cache: d.cache || null, label: d.label || '' }); setData(null); setN(-1); setDetails(false); setSeulsDessus(false) }
         window.addEventListener(WHY_EVENT, surOuvrir)
         return () => window.removeEventListener(WHY_EVENT, surOuvrir)
       }, [])
@@ -1654,13 +1726,21 @@ window.__ModuleLoader__.load({
       if (ouvert === null) return null
       const rec = data && data.decision && typeof data.decision === 'object' ? data.decision : null
       const tours = rec !== null && Array.isArray(rec.tours) ? rec.tours : (rec !== null && Object.prototype.hasOwnProperty.call(rec, 'routed') ? [rec] : [])
-      const i = n < 0 || n >= tours.length ? tours.length - 1 : n
-      const t = i >= 0 ? tours[i] : null
+      // Q1, Q2…: each question of the chat with the decision it was answered under (owner, 2026-12-18: the mock-up's « < Q3 of 3 > »).
+      // A chat recorded before questions were kept moves through its turns as before.
+      const questions = whyQuestions(rec)
+      const parQ = questions.length > 0
+      const nb = parQ ? questions.length : tours.length
+      const i = n < 0 || n >= nb ? nb - 1 : n
+      const q = parQ && i >= 0 ? questions[i] : null
+      const t = parQ ? whyTourDe(tours, q) : (i >= 0 ? tours[i] : null)
       const demo = rec !== null && rec.demo !== null && typeof rec.demo === 'object' ? rec.demo : null
       const v = whyVue(t, { noms: data ? data.noms : null, notes: data ? data.notes : null, demoNotes: demo ? demo.notes : null }, kt)
       const prive = rec !== null && rec.prive !== null && typeof rec.prive === 'object' && rec.prive.held > 0 ? rec.prive : null
       const notePrive = prive && data && data.notes ? (prive.notes || []).map((id) => data.notes[id]).filter(Boolean)[0] : null
-      const bloc = (k, num, titre, corps) => h('section', { key: k, className: 'kwy-b', 'data-kb': 'why-' + k }, h('div', { className: 'kwy-bh' }, num !== null ? h('span', { className: 'kwy-n' }, num) : null, h('b', null, titre)), corps)
+      const carte = t !== null && data && data.cartes && typeof data.cartes === 'object' && Number.isFinite(t.at) ? data.cartes[String(t.at)] || null : null
+      const noms = data && data.noms ? data.noms : {}
+      const bloc = (k, num, titre, corps, extra) => h('section', { key: k, className: 'kwy-b', 'data-kb': 'why-' + k }, h('div', { className: 'kwy-bh' }, num !== null ? h('span', { className: 'kwy-n' }, num) : null, h('b', null, titre), extra || null), corps)
       const lignes = (rows) => h('dl', { className: 'kwy-dl' }, rows.map((r, j) => h('div', { key: j }, h('dt', null, r[0]), h('dd', null, r[1]))))
       const corps = []
       if (data === null) corps.push(h('p', { key: 'w', className: 'kwy-dim' }, '…'))
@@ -1671,11 +1751,68 @@ window.__ModuleLoader__.load({
         const choisi = v.pick !== null
         let pas = 0
         const num = () => { pas += 1; return String(pas) }
-        if (v.lu !== null) corps.push(bloc('read', choisi ? num() : null, kt('Ce que Kaby a lu', 'What Kaby read'), lignes(v.lu)))
-        if (v.filtres !== null && choisi) corps.push(bloc('filters', num(), kt('Filtres et liste A', 'Filters and the A list'), lignes([v.filtres.chips !== null ? [kt('Filtres', 'Filters'), v.filtres.chips] : null, v.filtres.liste !== null ? [kt('Liste A', 'A list'), v.filtres.liste] : null].filter(Boolean))))
+        if (q !== null && typeof q.texte === 'string' && q.texte !== '') corps.push(h('p', { key: 'qt', className: 'kwy-q', 'data-kb': 'why-question' }, '« ' + q.texte + ' »'))
+        // 1 · Kaby reads it: the four labels, who read them, and the record behind « Details ».
+        if (v.lu !== null) {
+          corps.push(bloc('read', choisi ? num() : null, kt('Kaby lit la demande', 'Kaby reads it'), h('div', null,
+            h('div', { className: 'kwy-sigs' }, v.lu.map((r, j) => h('div', { key: j, className: 'kwy-sig' }, h('small', null, r[0]), h('b', null, r[1])))),
+            t.via ? h('p', { className: 'kwy-dim', 'data-kb': 'why-read-by' }, viaTxt(t.via, null)) : null,
+            details ? h('pre', { className: 'kwy-json', 'data-kb': 'why-json' }, JSON.stringify({ via: t.via || null, sig: t.sig || null, filters: t.filtres || null, weighed: t.candidats ?? null, bar: t.bar ?? null, reason: t.raison || null }, null, 2)) : null),
+          h('button', { type: 'button', className: 'kwy-det', 'data-kb': 'why-details', 'aria-expanded': String(details), onClick: () => setDetails(!details) }, kt('Détails', 'Details'), h('span', { 'aria-hidden': 'true' }, details ? ' ▾' : ' ▸'))))
+        }
         if (v.note !== null) corps.push(bloc('note', null, kt('Depuis ta mémoire', 'From your memory'), h('p', { className: 'kwy-note' }, h('span', { className: 'kwy-tag' }, v.note.tag), ' « ' + v.note.text + ' »')))
-        if (v.pick !== null) corps.push(bloc('pick', num(), kt('Kaby choisit', 'Kaby picks'), h('div', null, h('p', { className: 'kwy-pick', 'data-kb': 'why-pick-name' }, v.pick.nom), v.pick.prix !== '' ? h('p', { className: 'kwy-dim' }, kt('Coût estimé : ', 'Estimated cost: ') + v.pick.prix) : null, v.pick.phrase !== '' ? h('p', null, v.pick.phrase) : null)))
-        else if (v.cause !== '') corps.push(bloc('kept', null, kt('Modèle', 'Model'), h('p', null, (v.from !== '' ? v.from + ' · ' : '') + v.cause)))
+        // What this question cost, from the provider's own count of tokens, at the price of the model that answered.
+        const repondant = q !== null && typeof q.model === 'string' ? q.model : (typeof t.pick === 'string' ? t.pick : null)
+        const ligneRep = repondant === null ? null : ((carte && Array.isArray(carte.list) ? carte.list.find((x) => x.cle === repondant) : null) || (data && data.tarifs && data.tarifs[repondant] ? { cle: repondant, nom: noms[repondant] || whyNom(repondant, noms), fournisseur: data.tarifs[repondant].fournisseur || '', prix: data.tarifs[repondant].prix, unite: data.tarifs[repondant].unite || 'M', tarif: data.tarifs[repondant] } : null))
+        const cout = q !== null && ligneRep && ligneRep.tarif ? whyCout(q, ligneRep.tarif) : null
+        const rqQ = q !== null && (Number(q.input) > 0 || Number(q.output) > 0) ? { input: Number(q.input) || 0, cached: 0, output: Number(q.output) || 0, n: 1 } : (data && data.requete ? data.requete : null)
+        // 2 · The score × price chart of AI Routing (the same component), the bar of this request, the pick, the warm cache, and the
+        // models above the bar with what this question costs on each.
+        if (choisi && carte !== null && Array.isArray(carte.list) && carte.list.length > 0) {
+          const rows = seulsDessus ? carte.list.filter((x) => x.auDessus || x.cle === carte.pick) : carte.list
+          const dCarte = { ...carte, list: rows, bulles: rows }
+          const chaud = cout !== null && cout.lus > 0 && Number.isFinite(ligneRep.prix) && cout.liste > 0 ? { prix: ligneRep.prix * cout.reel / cout.liste } : null
+          const total = data && Number.isFinite(data.total) ? data.total : null
+          const listeTxt = (seulsDessus ? kt('Au-dessus de la barre · ', 'Above the bar · ') : '') + kt('Ma liste · {n}', 'My list · {n}').replace('{n}', String(carte.weighed)) + (total !== null && total >= carte.weighed ? kt(' sur {m}', ' of {m}').replace('{m}', String(total)) : '') + (seulsDessus ? kt(' · tout voir', ' · show all') : kt(' · au-dessus de la barre', ' · above the bar only'))
+          const dessus = carte.list.filter((x) => x.auDessus).sort((a, b) => {
+            const ia = carte.chain.indexOf(a.cle), ib = carte.chain.indexOf(b.cle)
+            if (ia >= 0 || ib >= 0) return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib)
+            return (a.prix ?? Infinity) - (b.prix ?? Infinity)
+          })
+          corps.push(bloc('chart', num(), kt('{f} : scores × prix', '{f} scores × price').replace('{f}', champTxt(carte.field)), h('div', null,
+            v.filtres !== null ? h('p', { className: 'kwy-dim', 'data-kb': 'why-filters' }, [v.filtres.chips, v.filtres.triangle].filter(Boolean).join(' · ')) : null,
+            h(Carte, { key: 'c' + t.at + (seulsDessus ? 'd' : 't'), d: dCarte, sources: null, rq: rqQ, chaud }),
+            h('div', { className: 'kwy-cands', 'data-kb': 'why-candidates' },
+              h('div', { className: 'kwy-cands-h' }, kt('{n} modèle(s) au-dessus de la barre ({b})', '{n} model(s) above the bar ({b})').replace('{n}', String(Number.isFinite(carte.n) ? carte.n : dessus.length)).replace('{b}', String(carte.bar)), h('span', null, kt('par question', 'a question'))),
+              dessus.slice(0, 12).map((x) => h('div', { key: x.cle, className: 'kwy-cand' + (x.cle === repondant ? ' me' : ''), 'data-kb': 'why-candidate' },
+                pastille(x, 20), h('span', { className: 'kwy-cand-n', title: x.cle }, x.nom, h('small', null, x.fournisseur)),
+                h('span', { className: 'kwy-cand-s' }, String(Math.round(x.score))),
+                h('span', { className: 'kwy-cand-p', title: tarifTxt(x) }, coutTxt(x, rqQ)),
+                x.cle === repondant ? h('b', { className: 'kwy-picked' }, kt('Choisi', 'Picked')) : h('span', { className: 'kwy-picked' }))),
+              dessus.length > 12 ? h('p', { className: 'kwy-dim' }, kt('… et {n} autres', '… and {n} more').replace('{n}', String(dessus.length - 12))) : null)),
+          h('button', { type: 'button', className: 'kwy-det', 'data-kb': 'why-list-toggle', 'aria-pressed': String(seulsDessus), onClick: () => setSeulsDessus(!seulsDessus) }, listeTxt)))
+        } else if (v.filtres !== null && choisi) {
+          corps.push(bloc('filters', num(), kt('Filtres et liste A', 'Filters and the A list'), h('div', null, lignes([v.filtres.chips !== null ? [kt('Filtres', 'Filters'), v.filtres.chips] : null, v.filtres.triangle ? [kt('Curseur', 'Slider'), v.filtres.triangle] : null, v.filtres.liste !== null ? [kt('Liste A', 'A list'), v.filtres.liste] : null].filter(Boolean)),
+            h('p', { className: 'kwy-dim', 'data-kb': 'why-no-chart' }, demo
+              ? kt('Une démo enregistrée n’a pas de graphe : dans un vrai chat, les modèles pesés s’affichent ici.', 'A recorded demo has no chart: in a real chat, the models weighed show here.')
+              : kt('Le graphe n’a pas été gardé pour cette décision (elle est plus ancienne que lui).', 'The chart was not kept for this decision (it is older than the chart).')))))
+        }
+        // 3 · Kaby picks: the model, what THIS question cost (with the cache, and at list price), its prices, and why.
+        if (choisi) {
+          const nomRep = repondant !== null ? (ligneRep && ligneRep.nom ? ligneRep.nom : whyNom(repondant, noms)) : v.pick.nom
+          const estime = cout === null && ligneRep ? coutTxt(ligneRep, data && data.requete ? data.requete : null) : null
+          const phrase = i > 0 && cout !== null && cout.lus > 0 ? whyChaud(q, cout, carte, nomRep, kt) : ''
+          corps.push(bloc('pick', num(), kt('Kaby choisit', 'Kaby picks'), h('div', { className: 'kwy-pickc' },
+            h('div', { className: 'kwy-pickh' }, ligneRep ? pastille(ligneRep, 34) : null, h('span', null, h('b', { className: 'kwy-pick', 'data-kb': 'why-pick-name' }, nomRep), ligneRep && ligneRep.fournisseur ? h('small', null, ligneRep.fournisseur) : null)),
+            cout !== null ? h('p', { className: 'kwy-cost', 'data-kb': 'why-question-cost' }, kt('Cette question : ', 'This question: '), h('b', null, usd(cout.reel)),
+              cout.lus > 0 ? h('span', { className: 'kwy-warm' }, kt(' · cache chaud · prix catalogue {p}', ' · warm cache · list price {p}').replace('{p}', usd(cout.liste))) : null)
+              : (estime !== null ? h('p', { className: 'kwy-cost', 'data-kb': 'why-question-cost' }, kt('Cette question, estimée : ', 'This question, estimated: '), h('b', null, estime)) : (v.pick.prix !== '' ? h('p', { className: 'kwy-dim' }, kt('Coût estimé : ', 'Estimated cost: ') + v.pick.prix) : null)),
+            q !== null && (Number(q.input) > 0 || Number(q.output) > 0) ? h('p', { className: 'kwy-dim', 'data-kb': 'why-tokens' }, kt('{i} k tokens envoyés, dont {c} k lus du cache · {o} reçus', '{i}k tokens sent, {c}k read from the cache · {o} received').replace('{i}', String(Math.round((Number(q.input) || 0) / 1000))).replace('{c}', String(Math.round((Number(q.cached) || 0) / 1000))).replace('{o}', String(Number(q.output) || 0))) : null,
+            ligneRep && ligneRep.tarif ? h('p', { className: 'kwy-dim', 'data-kb': 'why-prices' }, tarifTxt(ligneRep)) : null,
+            h('p', { 'data-kb': 'why-pick-phrase' }, phrase !== '' ? phrase : (i > 0 && parQ ? kt('Le chat garde son modèle pour le cache.', 'The chat keeps its model for the cache.') + ' ' : '') + (phrase === '' ? v.pick.phrase : '')))))
+        } else if (v.cause !== '') corps.push(bloc('kept', null, kt('Modèle', 'Model'), h('p', null, (v.from !== '' ? v.from + ' · ' : '') + v.cause)))
+        // Routed, and nothing could take it (local only with no local model, private data with no ZDR provider…): said, not left blank.
+        else if (t.routed === true && typeof t.raison === 'string') corps.push(bloc('none', null, kt('Aucun modèle choisi', 'No model picked'), h('p', { 'data-kb': 'why-none' }, raisonTxt({ raison: t.raison, n: 0, bar: t.bar, vite: 0 }))))
         if (v.retour !== null) corps.push(bloc('cache-return', null, kt('Cache chaud', 'Warm cache'), h('p', { 'data-kb': 'why-cache-return' }, v.retour)))
         if (v.membres !== null && v.membres.length > 0) corps.push(bloc('members', null, kt('Membres de l’équipe', 'Team members'), h('ul', { className: 'kwy-ul' }, v.membres.map((m, j) => h('li', { key: j }, h('b', null, m.role), ' · ' + m.nom + (m.why !== '' ? ' · ' + m.why : ''))))))
       }
@@ -1683,14 +1820,14 @@ window.__ModuleLoader__.load({
       if (prive !== null) corps.push(bloc('private', null, kt('Données privées', 'Private data'), h('p', { 'data-kb': 'why-private' }, kt('{n} message(s) retenu(s) : rien n’est parti vers {m}.', '{n} message(s) held: nothing went to {m}.').replace('{n}', String(prive.held)).replace('{m}', String(prive.to || '?')) + (notePrive ? ' ' + notePrive.tag + ' « ' + notePrive.text + ' »' : ''))))
       const etroit = typeof window !== 'undefined' && window.innerWidth < 700
       const vue = h('div', { className: 'kwy-veil' + (etroit ? ' full' : ''), onClick: (e) => { if (e.target === e.currentTarget) setOuvert(null) } },
-        h('aside', { className: 'kwy', role: 'dialog', 'aria-modal': 'true', 'aria-label': kt('Pourquoi ce modèle', 'Why this model'), 'data-kb': 'why-pane' },
+        h('aside', { className: 'kwy' + (data && data.cartes && Object.keys(data.cartes).length > 0 ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': kt('Pourquoi ce modèle', 'Why this model'), 'data-kb': 'why-pane' },
           h('header', { className: 'kwy-h' },
             h('b', null, kt('Pourquoi ce modèle', 'Why this model')),
             demo !== null ? h('span', { className: 'kwy-demo', 'data-kb': 'why-demo' }, kt('démo', 'demo')) : null,
-            tours.length > 1 ? h('span', { className: 'kwy-nav' },
-              h('button', { type: 'button', 'aria-label': kt('Tour précédent', 'Previous turn'), disabled: i <= 0, onClick: () => setN(i - 1) }, '‹'),
-              h('span', { 'data-kb': 'why-turn' }, kt('Tour {i}/{n}', 'Turn {i}/{n}').replace('{i}', String(i + 1)).replace('{n}', String(tours.length))),
-              h('button', { type: 'button', 'aria-label': kt('Tour suivant', 'Next turn'), disabled: i >= tours.length - 1, onClick: () => setN(i + 1) }, '›')) : null,
+            nb > 1 ? h('span', { className: 'kwy-nav' },
+              h('button', { type: 'button', 'data-kb': 'why-prev', 'aria-label': parQ ? kt('Question précédente', 'Previous question') : kt('Tour précédent', 'Previous turn'), disabled: i <= 0, onClick: () => setN(i - 1) }, '‹'),
+              h('span', { 'data-kb': 'why-turn' }, (parQ || demo ? kt('Q{i} sur {n}', 'Q{i} of {n}') : kt('Tour {i}/{n}', 'Turn {i}/{n}')).replace('{i}', String(i + 1)).replace('{n}', String(nb))),
+              h('button', { type: 'button', 'data-kb': 'why-next', 'aria-label': parQ ? kt('Question suivante', 'Next question') : kt('Tour suivant', 'Next turn'), disabled: i >= nb - 1, onClick: () => setN(i + 1) }, '›')) : null,
             h('button', { type: 'button', className: 'kwy-x', 'data-kb': 'why-close', 'aria-label': kt('Fermer', 'Close'), onClick: () => setOuvert(null) }, '×')),
           ouvert.label !== '' ? h('p', { className: 'kwy-dim kwy-sub' }, ouvert.label) : null,
           h('div', { className: 'kwy-body' }, corps)))
@@ -1705,8 +1842,16 @@ window.__ModuleLoader__.load({
         const j = await r.json()
         if (!j || j.ok !== true) return false
         if (typeof window.__KB_SEND__ !== 'function') return false
+        // The picker closes once the demo chat is open and its first question sent (owner, 2026-12-18: the picker closed and nothing
+        // happened). When the shell could only leave the question as a draft, the pane stays and says so.
+        const envoye = await new Promise((resolve) => {
+          let fini = false
+          const fin = (v) => { if (!fini) { fini = true; resolve(v) } }
+          setTimeout(() => fin(null), 15000)
+          try { window.__KB_SEND__(j.first, (sid) => fin(typeof sid === 'string' && sid !== '' ? sid : null)) } catch (e) { fin(null) }
+        })
+        if (envoye === null) return false
         try { document.dispatchEvent(new CustomEvent('kbmsl:close')) } catch (e) { /* the seat closes on its own */ }
-        window.__KB_SEND__(j.first, () => {})
         return true
       } catch (e) { return false }
     }
@@ -1714,6 +1859,7 @@ window.__ModuleLoader__.load({
     const KbDemoChoix = ({ onDone }) => {
       const [liste, setListe] = React.useState(null)
       const [busy, setBusy] = React.useState(false)
+      const [rate, setRate] = React.useState(false)
       React.useEffect(() => {
         let parti = false
         fetch('/kybernos-auto/demo?lang=' + lang(), { cache: 'no-store' }).then((r) => r.json()).then((j) => { if (!parti) setListe(j && Array.isArray(j.scenarios) ? j.scenarios : []) }).catch(() => { if (!parti) setListe([]) })
@@ -1721,8 +1867,9 @@ window.__ModuleLoader__.load({
       }, [])
       return h('div', { className: 'kap-demo', 'data-kb': 'auto-pane-demo' },
         h('span', { className: 'kap-dim' }, kt('Rejoué dans un chat normal marqué « démo », sans appel de modèle.', 'Played in a normal chat marked “demo”, with no model call.')),
-        liste === null ? h('span', { className: 'kap-dim' }, '…') : liste.map((s) => h('button', { key: s.id, type: 'button', className: 'kap-demo-s', 'data-kb': 'auto-pane-demo-' + s.id, disabled: busy, onClick: async () => { setBusy(true); const ok = await lancerDemo(s.id); setBusy(false); if (ok && typeof onDone === 'function') onDone() } },
-          h('b', null, s.title), h('span', { className: 'kap-dim' }, kt('{n} questions', '{n} questions').replace('{n}', String(s.steps))))))
+        liste === null ? h('span', { className: 'kap-dim' }, '…') : liste.map((s) => h('button', { key: s.id, type: 'button', className: 'kap-demo-s', 'data-kb': 'auto-pane-demo-' + s.id, disabled: busy, onClick: async () => { setBusy(true); setRate(false); const ok = await lancerDemo(s.id); setBusy(false); if (ok && typeof onDone === 'function') onDone(); else if (!ok) setRate(true) } },
+          h('b', null, s.title), h('span', { className: 'kap-dim' }, busy ? kt('ouverture du chat…', 'opening the chat…') : kt('{n} questions', '{n} questions').replace('{n}', String(s.steps))))),
+        rate ? h('span', { className: 'kap-demo-err', role: 'alert', 'data-kb': 'auto-pane-demo-err' }, kt('La démo n’a pas pu s’ouvrir dans un nouveau chat. Si sa question est dans la zone de saisie, envoie-la.', 'The demo could not open in a new chat. If its question is in the message box, send it.')) : null)
     }
     /** In a demo chat, over the composer: it says « demo », where the scenario is, and sends the next recorded question. */
     const KbDemoBar = (props) => {
@@ -1785,7 +1932,8 @@ window.__ModuleLoader__.load({
       '[data-auto-mounted="true"] .kaa-pop-pick small{font-size:12px;margin:0;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
       '[data-auto-mounted="true"] [data-kb="auto-how-box"]{flex-basis:100%}',
       '@container (max-width:400px){[data-auto-mounted="true"] .kaa-pop .kaa-pop-pick{gap:6px}[data-auto-mounted="true"] .kaa-pop-pick small{font-size:11px}}',
-      '@container (max-width:320px){[data-auto-mounted="true"] .kaa-pop-pick small{display:none}}',
+      // Narrow (a phone): « Auto Mode » on its line, what it does under it in full, never cut (usability scenario, 2026-12-18).
+      '@container (max-width:400px){[data-auto-mounted="true"] .kaa-pop-pick>div{display:flex;flex-direction:column;align-items:flex-start;flex:1;min-width:0;text-align:start}[data-auto-mounted="true"] .kaa-pop-pick b{white-space:nowrap}[data-auto-mounted="true"] .kaa-pop-pick small{white-space:normal;overflow:visible;line-height:1.3}}',
       '@media(max-width:630px){[data-auto-mounted="true"] .kaa-pop:not([hidden]){padding:6px}}',
       '.kaa-switch-btn{width:34px;height:20px;border:0;border-radius:999px;cursor:pointer;position:relative;flex:none;background:var(--dsw-alias-border-l3)}',
       '.kaa-switch-btn::before{content:"";position:absolute;inset:-2px 0}',
@@ -2028,7 +2176,11 @@ window.__ModuleLoader__.load({
       '.kap-tag{flex:none;font-size:11px;border-radius:7px;padding:0 6px;background:var(--tint,var(--dsw-alias-bg-layer-3));color:var(--accent,var(--dsw-alias-brand-primary))}',
       '.kap-lien{align-self:flex-start;border:0;background:none;padding:0;font:inherit;font-size:12px;color:var(--accent,var(--dsw-alias-brand-primary));cursor:pointer}',
       '.kap-err{color:var(--dsw-alias-state-error-primary);font-size:12px}',
-      '.kap-use{margin-top:auto;cursor:pointer}',
+      '.kap-use{cursor:pointer;width:100%}',
+      '.kap-foot{position:sticky;bottom:0;margin-top:auto;padding:10px 0 12px;background:var(--wash,var(--dsw-alias-bg-layer-1));box-shadow:0 -1px 0 var(--line,var(--dsw-alias-border-l2)),0 -10px 14px -10px rgba(0,0,0,.35);z-index:2}',
+      '.review .kap-foot{background:var(--paper,var(--dsw-alias-bg-layer-1))}',
+      '.kap-demo-err{font-size:12px;color:var(--accent,var(--dsw-alias-brand-primary))}',
+      '.kap-custom{font-size:11.5px;color:var(--muted,var(--dsw-alias-label-secondary))}',
       '.kap-i:focus-visible,.kap-lien:focus-visible,.kap-use:focus-visible{outline:2px solid var(--accent,var(--dsw-alias-brand-primary));outline-offset:2px}',
       '@media (max-width:1180px){.kar-cols{grid-template-columns:1fr}}',
       '@media (max-width:900px){.kar-m6{grid-template-columns:1fr;grid-template-areas:"a" "c" "b"}.kar-sigs{flex-direction:row;flex-wrap:wrap}.kar-sig{width:auto}}',
@@ -2057,6 +2209,40 @@ window.__ModuleLoader__.load({
       '.kwy-dl dt{color:var(--dsw-alias-label-secondary)}',
       '.kwy-dl dd{margin:0;text-align:right}',
       '.kwy-pick{font-weight:600;font-size:14px}',
+      '.kwy.wide{width:min(600px,100%)}',
+      '.kwy-h{position:sticky;top:0;z-index:3;background:var(--dsw-alias-bg-layer-1)}',
+      '.kwy .kar-mapw{max-width:470px;margin:0 auto}',
+      '.kwy .kar-mapd{margin-top:6px}',
+      '.kwy-q{margin:6px 0 0;font-style:italic;color:var(--dsw-alias-label-secondary)}',
+      '.kwy-bh .kwy-det{margin-left:auto}',
+      '.kwy-det{border:0;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer;padding:6px 4px;min-height:32px;text-decoration:underline;text-underline-offset:2px}',
+      '.kwy-veil.full .kwy-det{min-height:44px}',
+      '.kwy-sigs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}',
+      '.kwy-sig{border:0.5px solid var(--dsw-alias-border-l2);border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;min-width:0}',
+      '.kwy-sig small{font-size:11px;color:var(--dsw-alias-label-secondary)}',
+      '.kwy-sig b{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.kwy-veil.full .kwy-sigs{grid-template-columns:repeat(2,minmax(0,1fr))}',
+      '.kwy-json{font-size:11px;white-space:pre-wrap;word-break:break-word;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.08));padding:8px;border-radius:8px;margin:8px 0 0}',
+      '.kwy-cands{display:flex;flex-direction:column;gap:2px;margin-top:6px}',
+      '.kwy-cands-h{display:flex;justify-content:space-between;font-size:12px;color:var(--dsw-alias-label-secondary);padding:4px 0}',
+      '.kwy-cand{display:grid;grid-template-columns:20px minmax(0,1fr) 34px auto 54px;gap:8px;align-items:center;padding:5px 6px;border-radius:8px;min-height:36px}',
+      '.kwy-cand.me{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent)}',
+      '.kwy-cand-n{display:flex;flex-direction:column;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}',
+      '.kwy-cand-n small{font-size:11px;color:var(--dsw-alias-label-secondary)}',
+      '.kwy-cand-s{text-align:right;font-variant-numeric:tabular-nums}',
+      '.kwy-cand-p{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}',
+      // On a phone the model's name wraps instead of being cut (2026-12-18: « anthropic/claude-sonnet » lost its version).
+      '@media (max-width:640px){.kwy-cand-n{white-space:normal;overflow-wrap:anywhere}.kwy-cand{grid-template-columns:20px minmax(0,1fr) 28px auto auto;gap:6px}}',
+      '.kwy-picked{font-size:11px;text-align:right}',
+      '.kwy-pickh{display:flex;align-items:center;gap:10px}',
+      '.kwy-pickh>span{display:flex;flex-direction:column}',
+      '.kwy-pickh small{font-size:11.5px;color:var(--dsw-alias-label-secondary)}',
+      '.kwy-cost{font-size:13.5px}',
+      '.kwy-warm{color:var(--dsw-alias-state-info-primary)}',
+      '.kar-warm line{stroke:var(--dsw-alias-state-info-primary);stroke-width:2;stroke-dasharray:4 4}',
+      '.kar-warm circle{fill:var(--dsw-alias-bg-layer-1);stroke:var(--dsw-alias-state-info-primary);stroke-width:2.5}',
+      '.kar-warm rect{fill:var(--dsw-alias-bg-layer-1);stroke:var(--dsw-alias-state-info-primary);stroke-width:1}',
+      '.kar-warm text{fill:var(--dsw-alias-label-primary)}',
       '.kwy-dim{color:var(--dsw-alias-label-secondary)}',
       '.kwy-tag{font-size:11px;padding:1px 6px;border-radius:6px;background:var(--dsw-alias-fill-l2,rgba(127,127,127,.16))}',
       '.kwy-ul{margin:0;padding-left:18px;display:grid;gap:3px}',
@@ -2076,7 +2262,7 @@ window.__ModuleLoader__.load({
       // The pane's pure pieces, for the tests.
       autoPane: { PENCHANTS, penchantDe, triangleDe, phraseAuto, notesRoutage, regleTxt, recetteTxt, AUTO_REGARDER },
       // « Why this model » and the demo (lot 6), for the tests.
-      why: { whyVue, whyCourt, whyPhrase, whyPrix, whyCause, whyNom, KbWhyPane, KbDemoBar, KbDemoChoix },
+      why: { whyVue, whyCourt, whyPhrase, whyPrix, whyCause, whyNom, whyQuestions, whyTourDe, whyCout, whyChaud, KbWhyPane, KbDemoBar, KbDemoChoix },
       inject: ['slots'],
       apply (ctx) {
         const slots = ctx.slots

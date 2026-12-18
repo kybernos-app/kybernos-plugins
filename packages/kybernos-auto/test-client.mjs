@@ -262,6 +262,7 @@ ok('the ranking still lists every offer (d.list), not the deduplicated bubbles',
   ok('...else the weight that leads, balanced when all are close', P.penchantDe([20, 20, 60]) === 'faster' && P.penchantDe([40, 30, 30]) === 'balanced' && P.penchantDe([60, 35, 5]) === 'better' && P.penchantDe([5, 60, 35]) === 'cheaper')
   ok('a profile with only the old slider starts from its position (as the AI Routing page)', P.triangleDe({ biais: 2 }).join() === '100,0,0' && P.triangleDe({ biais: -2 }).join() === '0,100,0' && P.triangleDe({ triangle: [1, 2, 97] }).join() === '1,2,97')
   ok('the sentence: the count, the constraints, the lean, every chat', P.phraseAuto(12, { free: true, europe: true, zdr: false }, 'cheaper') === 'Auto Mode picks among 12 models with the A badge (free, hosted in Europe), and leans to cheaper. For every chat.', P.phraseAuto(12, { free: true, europe: true }, 'cheaper'))
+  ok('the sentence follows the cursor itself: 50/50/0 leans to better and cheaper, 47/31/22 to better, 34/33/33 is balanced', /leans to better and cheaper\./.test(P.phraseAuto(3, {}, [50, 50, 0])) && /leans to better\./.test(P.phraseAuto(3, {}, [47, 31, 22])) && /leans to balanced\./.test(P.phraseAuto(3, {}, [34, 33, 33])), P.phraseAuto(3, {}, [50, 50, 0]))
   ok('...one model, no constraint, or a count not known', P.phraseAuto(1, {}, 'better') === 'Auto Mode picks among 1 model with the A badge, and leans to better. For every chat.' && P.phraseAuto(null, null, 'balanced') === 'Auto Mode picks among the models with the A badge, and leans to balanced. For every chat.')
   {
     // Lot 4 (2026-12-18): « From memory » shows the rules and recipes AI Routing applies (/kybernos-auto/routing/memory), in plain words.
@@ -282,7 +283,20 @@ ok('the ranking still lists every offer (d.list), not the deduplicated bubbles',
     const v = W.whyVue(t, { noms: {}, notes: {} }, en)
     ok('why: what Kaby read, in words', JSON.stringify(v.lu) === JSON.stringify([['Field', 'coding'], ['Level', 'expert'], ['Answer', 'agent, with tools'], ['Private data', 'no']]), JSON.stringify(v.lu))
     ok('...the filters and the A list as recorded', v.filtres.chips === 'Free' && v.filtres.liste === '12 models of the A list weighed · bar 85', JSON.stringify(v.filtres))
-    ok('...the pick, its list price and why', v.pick.nom === 'claude-opus-5-5' && v.pick.prix === '$3 / M tokens (list price)' && v.pick.phrase === 'The cheapest of the 4 models good enough (quality bar 85); score 90/100, the best was 97.', JSON.stringify(v.pick))
+    // The mock-up's « Kaby picks » (2026-12-18): what THIS question cost, from the provider's tokens, with its cache and at list price.
+    const tarif = { in: 3, out: 15, cache: 0.3 }
+    const c1 = W.whyCout({ input: 100000, cached: 90000, output: 1000 }, tarif)
+    ok('why: the cost of a question with its warm cache, and at list price', Math.abs(c1.reel - 0.072) < 1e-9 && Math.abs(c1.liste - 0.315) < 1e-9 && c1.lus === 90000, c1)
+    ok('...no tokens or no price: no cost (never invented)', W.whyCout({ input: 0, output: 0 }, tarif) === null && W.whyCout({ input: 10, output: 1 }, { in: null, out: 2 }) === null)
+    const carteT = { bar: 96, n: 2, list: [{ cle: 'k/astra', auDessus: true, tarif }, { cle: 'k/opus', auDessus: true, tarif: { in: 1, out: 5 } }] }
+    ok('...a warm cache that makes it the cheapest is said so', W.whyChaud({ model: 'k/astra', input: 100000, output: 1000 }, c1, carteT, 'Astra', en) === '2 model(s) above the bar (96): with its warm cache, Astra is now the cheapest of them.')
+    ok('...else the chat keeps it for its cache', /keeps Astra for its warm cache \(90k tokens read/.test(W.whyChaud({ model: 'k/astra', input: 100000, output: 1000 }, c1, { ...carteT, list: carteT.list.concat([{ cle: 'k/flash', auDessus: true, tarif: { in: 0.1, out: 0.4 } }]) }, 'Astra', en)))
+    ok('...no cache read: no sentence', W.whyChaud({ model: 'k/astra' }, { reel: 1, liste: 1, lus: 0 }, carteT, 'Astra', en) === '')
+    ok('...a question is answered under the last decision taken before it', W.whyTourDe([{ at: 10 }, { at: 5000 }], { at: 2000 }).at === 10 && W.whyTourDe([{ at: 10 }, { at: 5000 }], { at: 9000 }).at === 5000 && W.whyQuestions({ questions: [{ at: 1 }, null] }).length === 1)
+    // The record's filters carry the slider the bar came from (owner, 2026-12-18: « bar 91.4 » with nothing to say why).
+    const vt = W.whyVue({ ...t, filtres: { free: false, local: false, zdr: false, europe: false, triangle: [47, 31, 22] } }, { noms: {}, notes: {} }, en)
+    ok('...the slider the bar came from is shown with the filters', vt.filtres.triangle === 'Better 47 · Cheaper 31 · Faster 22', JSON.stringify(vt.filtres))
+    ok('...the pick, its list price and why', v.pick.nom === 'claude-opus-5-5' && v.pick.prix === '$3 / M tokens (list price, 3 parts input to 1 output)' && v.pick.phrase === 'The cheapest of the 4 models good enough (quality bar 85); score 90/100, the best was 97.', JSON.stringify(v.pick))
     const nu = W.whyVue({ routed: true, pick: 'x/y' }, {}, en)
     ok('...a record without them draws none: no reading, no filters, no price, no sentence', nu.lu === null && nu.filtres === null && nu.pick.prix === '' && nu.pick.phrase === '' && nu.note === null && nu.retour === null && nu.membres === null)
     const n = W.whyVue({ routed: true, pick: 'z/m', raison: 'memoire', memoire: ['k:1'] }, { notes: { 'k:1': { tag: '#privacy', text: 'patients' } } }, en)

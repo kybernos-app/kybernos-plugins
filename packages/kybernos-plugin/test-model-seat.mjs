@@ -454,7 +454,8 @@ console.log('a favorite keeps its thinking level (Auto Mode lot 1, 2026-12-18)')
   check('a level changed or confirmed on a favorite is kept', /if \(selected\.fav\) keepFavLevel\(/.test(seatSrc) && /if \(effort && isFav\(kind, owner, id\)\) keepFavLevel\(/.test(seatSrc))
   check('choosing a favorite opens on its kept level (before the session-only memory)', /favLevelOf\(selected\) \|\| effortMemory\.current\.get\(selected\.key\)/.test(seatSrc))
   check('the row reads « ★ High »: the level beside the star', /className: 'lvl' \}, favLevel\.name/.test(seatSrc) && /\.kbmsl-v5 \.star\.leveled\{/.test(seatCss))
-  check('a favorite whose stored level the model does not offer shows a plain star', /const favLevel = fav \? rowLevels\.find\(l => l\.id === favLevelOf\(row\)\) : null/.test(seatSrc))
+  check('a favorite whose stored level the model does not offer shows a plain star', /const favLevel = fav \? rowLevels\.find\(l => l\.id === favLevelOf\(row\) && /.test(seatSrc) && /\) \|\| null : null/.test(seatSrc))
+  check('...and so does a level « off » (owner, 2026-12-18: « ★ Off » read as « favorite off »)', /!\/\^\(off\|none\|minimal\)\$\/i\.test\(String\(l\.id\)\)/.test(seatSrc) && /!\/\^\(off\|none\)\$\/i\.test\(String\(l\.name\)\)/.test(seatSrc))
 }
 
 console.log('the thinking level on a phone (any model that has one)')
@@ -489,13 +490,19 @@ console.log('Auto Mode in the picker: the « A » badge, Select all / Deselect a
   check('a chip on: only the models with that fact', kbSelPassChips({ free: true }, { free: true }) && !kbSelPassChips({ free: false }, { free: true }) && !kbSelPassChips(undefined, { zdr: true }))
   check('two chips on: both facts needed', kbSelPassChips({ zdr: true, europe: true }, { zdr: true, europe: true }) && !kbSelPassChips({ zdr: true, europe: false }, { zdr: true, europe: true }))
   const all = kbSelAutoNext(st, 'toggle', 'a/2')
-  check('« all models »: a click leaves one out, as a typed list of the others', JSON.stringify(all.list) === '["a/1","b/3"]')
+  check('« all models »: a click leaves one out, the scope kept (owner, 2026-12-18: 1 out of 598 was refused as a list over 200)', JSON.stringify(all.exclude) === '["a/2"]' && all.list === undefined)
+  check('...a click on a left-out model lets it back in', JSON.stringify(kbSelAutoNext({ ...st, exclus: ['c/9', 'x/1'], whitelist: ['a/1'] }, 'toggle', 'x/1').exclude) === '["c/9"]')
+  {
+    const big = { ...st, whitelist: Array.from({ length: 598 }, (_, i) => 'p/m' + i), exclus: [] }
+    check('...598 models: one A off is one model left out, never the cap', JSON.stringify(kbSelAutoNext(big, 'toggle', 'p/m7').exclude) === '["p/m7"]')
+  }
   const custom = { ...st, scope: 'custom', explicite: ['a/1'] }
   check('a typed list: a click adds a model at the end', JSON.stringify(kbSelAutoNext(custom, 'toggle', 'b/3').list) === '["a/1","b/3"]')
   check('a typed list: a click on a model in it takes it out', JSON.stringify(kbSelAutoNext({ ...custom, explicite: ['a/1', 'b/3'] }, 'toggle', 'a/1').list) === '["b/3"]')
   check('the last model cannot be taken out (an empty list means every model to the router)', kbSelAutoNext(custom, 'toggle', 'a/1').error === 'empty')
   check('« Select all » adds the models shown, once each, the list\'s order kept', JSON.stringify(kbSelAutoNext(custom, 'add', ['c/4', 'a/1', 'c/4', 'd/5']).list) === '["a/1","c/4","d/5"]')
-  check('« Deselect all » removes only the models shown', JSON.stringify(kbSelAutoNext(st, 'remove', ['a/1', 'a/2']).list) === '["b/3"]')
+  check('« Deselect all » leaves out only the models shown', JSON.stringify(kbSelAutoNext(st, 'remove', ['a/1', 'a/2']).exclude) === '["a/1","a/2"]' && JSON.stringify(kbSelAutoNext({ ...custom, explicite: ['a/1', 'b/3'] }, 'remove', ['a/1']).list) === '["b/3"]')
+  check('« Select all » on every model lets the shown ones back in', JSON.stringify(kbSelAutoNext({ ...st, exclus: ['a/2', 'z/1'] }, 'add', ['a/2']).exclude) === '["z/1"]')
   check('« Deselect all » that would empty the list is refused', kbSelAutoNext(st, 'remove', ['a/1', 'a/2', 'b/3']).error === 'empty')
   check('more than the host keeps is refused', kbSelAutoNext({ ...custom, max: 2 }, 'add', ['x/1', 'x/2']).error === 'max')
   check('no Auto plugin: nothing is written', kbSelAutoNext(null, 'toggle', 'a/1').error === 'none')
@@ -503,7 +510,7 @@ console.log('Auto Mode in the picker: the « A » badge, Select all / Deselect a
 
   const seatSrc = source.slice(source.indexOf('const KbModelSeat = (props)'), source.indexOf("'kybers: the composer’s model seat (Kybernos first)'"))
   check('the badge sits on each model row, right of the star', /className: 'star'[\s\S]{0,500}\n\s*autoBadge\(row\),/.test(seatSrc) && /'data-kb': 'model-seat-auto'/.test(seatSrc))
-  check('the badge writes the list kybernos-auto routes among (no second store)', /postAuto\('\/kybernos-auto\/settings', \{ autoWhitelist: next\.list, autoScope: 'custom' \}\)/.test(seatSrc) && !/localStorage\.setItem\([^)]*auto/i.test(seatSrc))
+  check('the badge writes the list kybernos-auto routes among (no second store)', /postAuto\('\/kybernos-auto\/settings', \{ autoWhitelist: next\.list, autoScope: 'custom' \}\)/.test(seatSrc) && /postAuto\('\/kybernos-auto\/settings', \{ autoExclude: next\.exclude \}\)/.test(seatSrc) && !/localStorage\.setItem\([^)]*auto/i.test(seatSrc))
   check('the picker reads /kybernos-auto/seat when it opens', /fetch\('\/kybernos-auto\/seat'/.test(seatSrc) && /readAutoSeat\(\(\) => gone\)/.test(seatSrc))
   check('the chips are Auto Mode\'s constraints only while Auto Mode is on', /const chipsOn = auto && autoSeat !== null \? autoSeat\.contraintes : chips/.test(seatSrc) && /if \(auto && autoSeat !== null\) \{ if \(!autoBusy\) postAuto\('\/kybernos-auto\/routing\/settings'/.test(seatSrc))
   check('each chip is wired to its routing setting', /CHIP_SETTING = \{ free: 'routingFreeOnly', local: 'routingLocalOnlyAuto', zdr: 'routingZdrAll', europe: 'routingEuOnly' \}/.test(seatSrc))
