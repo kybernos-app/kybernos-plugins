@@ -29,8 +29,11 @@ export function shapeNow () {
 function sound (w) {
   if (!isObj(w) || !ID.test(w.id) || !BASE.test(w.base) || !SIZES.includes(w.size) || !Number.isSafeInteger(w.at)) return null
   const checked = validateView(w.view, w.id)
-  return checked.ok ? { id: w.id, base: w.base, size: w.size, kept: w.kept === true, at: w.at, view: checked.value } : null
+  return checked.ok ? { id: w.id, base: w.base, size: w.size, kept: w.kept === true, ...(w.allowed === true && movesOf(checked.value) ? { allowed: true } : {}), at: w.at, view: checked.value } : null
 }
+
+/** What the buttons of a widget change, as one text: the same text, the same yes. Undefined without buttons. */
+export const movesOf = (view) => (view.list?.buttons ? JSON.stringify([view.list.object, view.list.columns, view.list.steps]) : undefined)
 
 export function openWidgets ({ file = () => join(dshHome(), 'kybernos', 'adaptive-ui', 'widgets.json'), now = Date.now } = {}) {
   const read = () => {
@@ -50,7 +53,7 @@ export function openWidgets ({ file = () => join(dshHome(), 'kybernos', 'adaptiv
     writeFileSync(path + '.tmp', JSON.stringify({ v: 1, widgets: widgets.filter((w) => w.kept || drafts.includes(w)) }, null, 1) + '\n', { mode: 0o600 })
     renameSync(path + '.tmp', path)
   }
-  const shown = (w) => ({ ...w.view, id: OWN + w.id, base: w.base, size: w.size, kept: w.kept, at: w.at, theme: { en: 'Made for you', fr: 'Créé pour toi' } })
+  const shown = (w) => ({ ...w.view, id: OWN + w.id, base: w.base, size: w.size, kept: w.kept, ...(w.allowed ? { allowed: true } : {}), at: w.at, theme: { en: 'Made for you', fr: 'Créé pour toi' } })
   const find = (all, id) => all.find((w) => OWN + w.id === id)
   return {
     list () { try { return read().map(shown) } catch (e) { return [] } },
@@ -58,7 +61,7 @@ export function openWidgets ({ file = () => join(dshHome(), 'kybernos', 'adaptiv
     save ({ view, base, size, id, kept = false }) {
       const all = read()
       const before = find(all, id)
-      const w = { id: before?.id ?? 'w' + randomBytes(4).toString('hex'), base, size, kept: before?.kept ?? kept, at: now() }
+      const w = { id: before?.id ?? 'w' + randomBytes(4).toString('hex'), base, size, kept: before?.kept ?? kept, at: now(), ...(before?.allowed && before.base === base && movesOf(before.view) === movesOf(view) ? { allowed: true } : {}) }
       const next = sound({ ...w, view: { ...view, id: w.id } })
       if (next === null) throw new Error('not a widget')
       write([...all.filter((x) => x !== before), next])
@@ -82,7 +85,8 @@ export function openWidgets ({ file = () => join(dshHome(), 'kybernos', 'adaptiv
       const all = read()
       const w = find(all, id)
       if (w === undefined) return 'unknown_widget'
-      if (op === 'keep') { if (!w.kept && all.filter((x) => x.kept).length >= MAX.kept) return 'full'; w.kept = true } else if (op === 'remove') w.kept = false
+      if (op === 'keep') { if (!w.kept && all.filter((x) => x.kept).length >= MAX.kept) return 'full'; w.kept = true } else if (op === 'remove') { w.kept = false; delete w.allowed } else if (op === 'allow' && w.kept && movesOf(w.view)) w.allowed = true
+      else if (op === 'forbid') delete w.allowed
       else if (op === 'look' && (SIZES.includes(size) || w.view.chart?.show.includes(show) || style === null || STYLE_NAMES.includes(style))) {
         if (SIZES.includes(size)) w.size = size
         if (style === null) delete w.view.style // null: the widget in full, every part one under the other
@@ -175,9 +179,11 @@ export function recipeOf (args, shape) {
       const sort = args.list.sort === undefined ? undefined : p.field(args.list.sort, 'sort')?.key
       const limit = Number.isInteger(args.list.limit) ? Math.min(LIMITS.rows, Math.max(1, args.list.limit)) : 6
       view.list = { title: words(args.list.title ?? args.title, LIMITS.name), object: p.object, where: p.where, columns: [...new Set(arr(args.list.columns).slice(0, LIMITS.columns).map((c) => p.field(c, 'columns')?.key))], ...(sort ? { sort } : {}), limit }
+      if (args.list.buttons === true && arr(args.list.steps).length === 0) no('list.buttons: give steps too, the option keys a row goes through, in order')
       if (arr(args.list.steps).length > 0) {
         const options = arr(view.list.columns.map((c) => db.objects.find((o) => o.key === p.object).fields.find((f) => f.key === c)).find((f) => f?.type === 'choice')?.options)
         view.list.steps = args.list.steps.slice(0, 5).map((v) => named(options, v)?.key ?? no('list.steps: no option "' + String(v).slice(0, 40) + '" in the choice column of the list. Options: ' + (keysOf(options) || 'none, add a choice field to columns')))
+        if (args.list.buttons === true) view.list.buttons = true
       }
     }
   }
@@ -195,12 +201,12 @@ export function recipeOf (args, shape) {
 
 // ── what Kaby is given ───────────────────────────────────────────────────────────────────────────────────────
 // Said where the model writes its answer: after its first widget, one offered a filter on click and an alert (2026-12-18).
-const CANNOT = 'A widget only shows figures, one chart and one list, in three sizes and ten styles: it has no click, no filter to press, no alert and no schedule. Do not offer any of these as a widget.'
+const CANNOT = 'A widget shows figures, one chart and one list, in three sizes and ten styles, and opens full screen. Its only buttons (list.buttons) move a row to its next step: no other action, no alert, no schedule, no message sent. Do not offer any of these as a widget.'
 /** Nothing at all while the person has no table. */
 export function widgetsGuide (shape, own = []) {
   if (shape.length === 0) return ''
   const kept = own.filter((v) => v.kept).slice(0, 12)
-  return `Custom widgets. When the person asks for a widget, or for a figure, a chart or a list of their own Tables to keep in view, call ${MAKE}. It reads the rows live; you never read them for it. Then answer with one short sentence and the \`\`\`kaby-ui block it returns, copied exactly. The person keeps it with the button « Garder »: never claim it is kept. ${CANNOT} For the choice of a style, or ideas of widgets, load the skill widget-styles. To change a widget, call ${MAKE} again with its id and the whole new content.${kept.length === 0 ? '' : '\nWidgets they keep (to show one again, call ' + MAKE + ' with its id alone):\n' + kept.map((v) => '- ' + v.id + ': ' + v.name.fr).join('\n')}`
+  return `Custom widgets. When the person asks for a widget, or for a figure, a chart or a list of their own Tables to keep in view, call ${MAKE}. It reads the rows live; you never read them for it. Then answer with one short sentence and the \`\`\`kaby-ui block it returns, copied exactly. The person keeps it with the button « Garder »: never claim it is kept. When they want to act from it (prepare orders, follow up quotes), or ask for a screen or a mini-app for such a task, make one with list.steps and list.buttons: the person allows the buttons by a press of their own, never claim they are on. ${CANNOT} For the choice of a style, or ideas of widgets, load the skill widget-styles. To change a widget, call ${MAKE} again with its id and the whole new content.${kept.length === 0 ? '' : '\nWidgets they keep (to show one again, call ' + MAKE + ' with its id alone):\n' + kept.map((v) => '- ' + v.id + ': ' + v.name.fr).join('\n')}`
 }
 
 // The engine's tool schema takes no `required` inside an object: recipeOf says what is missing instead.
@@ -215,7 +221,7 @@ const TABLE = { type: 'string', description: 'The key of the table.' }
 export function makeTool ({ widgets, shape = shapeNow }) {
   return {
     name: MAKE,
-    description: 'Makes, changes or shows again a widget over the person\'s own Tables: figures, a chart, a list, always up to date. Use it when they ask for a widget, or want something of their Tables kept in view. It reads no row. Table, field and option keys are in your instructions (Databases on this computer) or in db_list. '
+    description: 'Makes, changes or shows again a widget (or a mini-app, the same thing full screen) over the person\'s own Tables: figures, a chart, a list, always up to date. Use it when they ask for a widget, or want something of their Tables kept in view. It reads no row. Table, field and option keys are in your instructions (Databases on this computer) or in db_list. '
       + 'The person sees nothing until your answer contains the ```kaby-ui block it returns, copied exactly.',
     parameters: {
       title: { type: 'string', description: 'A short name, in the language of the person. Left out only to show a widget again.' },
@@ -223,7 +229,7 @@ export function makeTool ({ widgets, shape = shapeNow }) {
       db: { type: 'string', description: 'The database id, when there are several.' },
       numbers: { type: 'array', description: 'Up to 4 figures. Each counts the rows, or adds up the field in sum.', items: { type: 'object', additionalProperties: false, properties: { label: { type: 'string', description: 'What it counts, 32 characters at most.' }, table: TABLE, sum: { type: 'string' }, where: WHERE } } },
       chart: { type: 'object', additionalProperties: false, description: 'One chart: the rows by a choice or a text field, or over time by a date field, counted, or added up with sum.', properties: { title: { type: 'string' }, table: TABLE, by: { type: 'string' }, sum: { type: 'string' }, where: WHERE, every: { type: 'string', enum: Object.keys(EVERY), description: 'With a date field in by: the last 7 days, 8 weeks or 6 months.' }, better: { type: 'string', enum: ['more', 'less'], description: 'less when a rise is bad news (late payments).' }, show: { type: 'string', enum: [...BUCKETS] } } },
-      list: { type: 'object', additionalProperties: false, description: 'Some rows, up to 4 columns.', properties: { title: { type: 'string' }, table: TABLE, columns: { type: 'array', items: { type: 'string' } }, where: WHERE, sort: { type: 'string', description: 'The field to sort by, smallest or oldest first.' }, limit: { type: 'number' }, steps: { type: 'array', items: { type: 'string' }, description: 'For the style steps: 2 to 5 option keys of the choice column, in order.' } } },
+      list: { type: 'object', additionalProperties: false, description: 'Some rows, up to 4 columns.', properties: { title: { type: 'string' }, table: TABLE, columns: { type: 'array', items: { type: 'string' } }, where: WHERE, sort: { type: 'string', description: 'The field to sort by, smallest or oldest first.' }, limit: { type: 'number' }, steps: { type: 'array', items: { type: 'string' }, description: 'For the style steps: 2 to 5 option keys of the choice column, in order.' }, buttons: { type: 'boolean', description: 'With steps: each row gets a button that moves it to its next step, once the person allowed it.' } } },
       style: { type: 'string', enum: [...STYLE_NAMES], description: 'How it looks. ' + STYLE_NAMES.map((s) => s + ': ' + STYLES[s].use + ', needs ' + STYLES[s].needs).join('. ') + '. The person can change it.' },
       size: { type: 'string', enum: [...SIZES], description: 'small: one figure. medium: the figures and the chart. large: everything (default). The person can change it.' }
     },
@@ -243,7 +249,7 @@ export function makeTool ({ widgets, shape = shapeNow }) {
   }
 }
 
-/** POST { id, op: keep | remove | look, size?, show? } or { op: add, code }: what the person presses on a widget, or pastes. Answers every view as it is now. */
+/** POST { id, op: keep | remove | allow | forbid | look, size?, show? } or { op: add, code }: what the person presses on a widget, or pastes. Answers every view as it is now. */
 export const widgetsHandler = ({ widgets, views, shape = shapeNow, guard = writeGuard }) => async (req, res) => {
   const send = (status, body) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)) }
   try {

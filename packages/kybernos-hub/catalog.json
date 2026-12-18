@@ -1702,7 +1702,7 @@
     {
       "id": "kybernos-miniapps",
       "nom": "@local/kybernos-miniapps",
-      "titre": "Mini-apps",
+      "titre": "Floating windows",
       "glyphe": "app",
       "famille": "create",
       "palier": "core",
@@ -1711,27 +1711,27 @@
       "defaut": "actif",
       "poids_ko": 276,
       "promesse": {
-        "fr": "« Install as app » : un panneau devient une app native.",
-        "en": "\"Install as app\": a panel becomes a native app."
+        "fr": "« Window » : un panneau devient une petite fenêtre de ton Mac.",
+        "en": "\"Window\": a panel becomes a small window of your Mac."
       },
       "groupe": "essentials",
       "aide": {
         "what": {
-          "fr": "Ajoute un bouton « App » aux panneaux Briques, Modeleur et Slides : il en fait une petite app macOS flottante, qui reste ouverte même quand Kybernos est fermé.",
-          "en": "Adds an “App” button to the Bricks, 3D modeller and Slides panels: it turns the panel into a small floating macOS app that stays open even when Kybernos is closed."
+          "fr": "Ajoute un bouton « Window » aux panneaux Briques, Modeleur et Slides : il en fait une petite fenêtre macOS flottante, qui reste ouverte même quand Kybernos est fermé.",
+          "en": "Adds a “Window” button to the Bricks, 3D modeller and Slides panels: it turns the panel into a small floating macOS window that stays open even when Kybernos is closed."
         },
         "steps": [
           {
-            "fr": "Quand la maquette ou le deck est prêt, clique « App ⤓ » dans l’en-tête du panneau.",
-            "en": "Once the mockup or deck is ready, click “App ⤓” in the panel header."
+            "fr": "Quand la maquette ou le deck est prêt, clique « Window ⤓ » dans l’en-tête du panneau.",
+            "en": "Once the mockup or deck is ready, click “Window ⤓” in the panel header."
           },
           {
-            "fr": "Un message confirme et l’app s’ouvre : une petite fenêtre sans bord, toujours au-dessus, rangée dans Applications › Kybernos.",
-            "en": "A message confirms and the app opens: a small borderless window, always on top, kept in Applications › Kybernos."
+            "fr": "Un message confirme et la fenêtre s’ouvre : petite, sans bord, toujours au-dessus, rangée dans Applications › Kybernos.",
+            "en": "A message confirms and the window opens: small, borderless, always on top, kept in Applications › Kybernos."
           },
           {
-            "fr": "Reclique « App » (avec une roue) : « Lancer » rouvre l’app, « Démarrage auto » l’ouvre à la connexion, « Désinstaller » la retire.",
-            "en": "Click “App” again (it now shows a gear): “Launch” reopens the app, “Launch at login” starts it at sign-in, “Uninstall” removes it."
+            "fr": "Reclique « Window » (avec une roue) : « Lancer » rouvre la fenêtre, « Démarrage auto » l’ouvre à la connexion, « Désinstaller » la retire.",
+            "en": "Click “Window” again (it now shows a gear): “Launch” reopens the window, “Launch at login” starts it at sign-in, “Uninstall” removes it."
           }
         ],
         "where": {
@@ -1740,8 +1740,8 @@
           "page": false
         },
         "good": {
-          "fr": "macOS seulement. Dans l’app, Briques garde sa lecture et sa rotation ; Modeleur et Slides sont figés comme une photo et ne suivent plus le chat.",
-          "en": "macOS only. In the app, Bricks keeps its replay and rotation; the 3D modeller and Slides are frozen like a photo and no longer follow the chat."
+          "fr": "macOS seulement. Dans la fenêtre, Briques garde sa lecture et sa rotation ; Modeleur et Slides sont figés comme une photo et ne suivent plus le chat.",
+          "en": "macOS only. In the window, Bricks keeps its replay and rotation; the 3D modeller and Slides are frozen like a photo and no longer follow the chat."
         },
         "url": "https://help.kybernos.app/{lang}/create-with-kybernos/turn-a-panel-into-an-app/"
       }
@@ -2725,7 +2725,7 @@
       "glyphe": "bricks",
       "famille": "create",
       "palier": "core",
-      "version": "1.11.0-rc.1",
+      "version": "1.12.0-rc.1",
       "socle": false,
       "defaut": null,
       "poids_ko": 1400,

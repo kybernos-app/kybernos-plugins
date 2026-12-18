@@ -52,6 +52,11 @@ export function watchTotals({ read, publish, seconds, doc = document, clock = gl
   refresh()
   return {
     refresh,
+    /** Reads now, whatever was being read: it may have begun before the change. */
+    again() {
+      stop()
+      return refresh()
+    },
     stop() {
       closed = true
       stop()

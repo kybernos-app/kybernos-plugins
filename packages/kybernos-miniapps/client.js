@@ -1,7 +1,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 // kybernos-miniapps — moitié CLIENT.
 //
-// Ajoute un bouton « App » dans l'en-tête des mini-apps de la barre latérale
+// Ajoute un bouton « Window » (« App » jusqu'au 2026-12-18) dans l'en-tête des mini-apps de la barre latérale
 // droite (Modeleur, Slides) : il sérialise le panneau courant (DOM +
 // styles + canvas figés en images) et appelle l'hôte, qui pose une petite app
 // native macOS flottante — avec démarrage automatique optionnel.
@@ -207,7 +207,7 @@ window.__ModuleLoader__.load({
       'macos-only': () => kt('cette fonction n’existe que sur macOS.', 'this only works on macOS.'),
       'html-short': () => kt('la page est vide.', 'the page is empty.'),
       'html-long': () => kt('la page est trop lourde.', 'the page is too large.'),
-      'name-refused': () => kt('ce titre ne peut pas servir de nom d’app : change-le et réessaie.', 'this title cannot be used as an app name: change it and try again.'),
+      'name-refused': () => kt('ce titre ne peut pas servir de nom de fenêtre : change-le et réessaie.', 'this title cannot be used as a window name: change it and try again.'),
       codesign: () => kt('la signature de l’app a échoué (codesign) : vérifie que les outils de développement Apple sont installés.', 'signing the app failed (codesign): check that the Apple command line tools are installed.'),
     }
     function messageEchecInstallation (r) {
@@ -294,7 +294,7 @@ window.__ModuleLoader__.load({
         } else tete.appendChild(btn)
       }
       const etat = installe.get(conf.id)
-      const libelle = 'App' + (etat ? ' ⚙' : ' ⤓')
+      const libelle = 'Window' + (etat ? ' ⚙' : ' ⤓')
       if (btn.textContent !== libelle) btn.textContent = libelle
       // ⚠ ne JAMAIS écrire le DOM inconditionnellement ici : balayer() tourne
       // dans un MutationObserver — réécrire textContent à l'identique crée une
@@ -307,7 +307,7 @@ window.__ModuleLoader__.load({
           const ex = await pageExport(conf)
           const html = ex.html
           const r = await post('/kybernos-miniapps/install', { id: conf.id, titre: ex.titre, html, largeur: conf.l, hauteur: conf.h, auto: false })
-          if (r && r.ok === true) { installe.set(conf.id, { auto: false }); toast(kt('Mini-app installée — elle vit hors de Kybernos.', 'Mini-app installed — it lives outside Kybernos.')) }
+          if (r && r.ok === true) { installe.set(conf.id, { auto: false }); toast(kt('Fenêtre installée — elle vit hors de Kybernos.', 'Window installed — it lives outside Kybernos.')) }
           else toast(messageEchecInstallation(r), 'miniapps-install-error')
         } catch { toast(messageEchecInstallation(null), 'miniapps-install-error') }
         btn.disabled = false
@@ -366,7 +366,7 @@ window.__ModuleLoader__.load({
           const obs = new MutationObserver(() => balayer())
           obs.observe(window.document.body, { childList: true, subtree: true })
           return () => obs.disconnect()
-        }, 'kybernos-miniapps: boutons App sur les mini-apps')
+        }, 'kybernos-miniapps: boutons Window sur les panneaux')
       } catch { /* harnais sans effet */ }
     }
 
