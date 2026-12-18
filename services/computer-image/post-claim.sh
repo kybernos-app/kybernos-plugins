@@ -53,5 +53,9 @@ node "$LIB/runner.mjs" &
 # when the image carries no bridge.
 node "$LIB/whatsapp-own.mjs" &
 
+# What the person set for it on the platform: its variables, and a login and a password for the gate if they chose one. Last, so that only DSH and the gate are given them.
+settings=$(node "$LIB/boot-settings.mjs") || settings=""
+eval "$settings"
+
 # The image's own entrypoint: DSH on loopback (left alone when a pooled slot already runs one), restarted if it stops, then the gate.
 exec sh /opt/kybernos-plugins/packages/kybernos-gate/docker/entrypoint.sh
