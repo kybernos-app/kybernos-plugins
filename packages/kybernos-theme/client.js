@@ -1707,7 +1707,7 @@ window.__ModuleLoader__.load({
       const presIsMine = (S, k) => S[k] !== undefined && (S[k] !== DEF[k] || (Array.isArray(S.presMine) && S.presMine.indexOf(k) >= 0))
       /** The tokens that are on: a person's own setting wins (`presIsMine`); the phone's Simple preset asks for the rest in Simple mode on a small screen; else the default (only `rating` has a default that turns a token on: thumbs, in Simple and in Complete). */
       const presTokens = (S) => {
-        const locked = presSimplePhone() ? lockedPresentation() : {}
+        const locked = presSimplePhone() ? lockedPresentation(wornTrade() === null ? null : wornTrade().id) : {}
         return PRES_TOKENS.filter((t) => (presIsMine(S, t[0]) ? S[t[0]] : (locked[t[0]] !== undefined ? locked[t[0]] : DEF[t[0]])) === t[1]).map((t) => t[2])
       }
       const INFO_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.2"/><circle cx="12" cy="7.8" r=".7" fill="currentColor"/></svg>'
@@ -3126,7 +3126,7 @@ window.__ModuleLoader__.load({
        */
       const DISPLAY_PRESETS = Object.freeze([
         Object.freeze({ mode: 'simple', id: 'locked-simple', name: 'Assistant' }),
-        Object.freeze({ mode: 'complete', id: null, name: 'Cowork' }),
+        Object.freeze({ mode: 'complete', id: null, name: 'Work' }),
         Object.freeze({ mode: 'creator', id: 'locked-creator', name: 'Creator' })
       ])
       /**
@@ -3149,17 +3149,18 @@ window.__ModuleLoader__.load({
         themeOfTrade('fin', { mode: 'light', acc: '#1e6b4a', ov: lightOv('#f6f9f8', '#eff4f2', '#e9f0ed'), fontText: 'inter', radius: 'standard' }),
         themeOfTrade('com', { mode: 'light', acc: '#c25e0a', ov: lightOv('#fdf7f1', '#fbf1e6', '#f9ecdf'), fontText: 'inter', radius: 'soft' }),
         themeOfTrade('mkt', { mode: 'light', acc: '#c2255c', ov: lightOv('#fdf6f8', '#fbeef2', '#f9e9ef'), fontText: 'poppins', radius: 'soft' }),
-        themeOfTrade('dev', { mode: 'dark', acc: '#3a5bc7', ov: Object.freeze({}), fontText: 'jetbrains-mono', radius: 'standard' }),
+        themeOfTrade('dev', { mode: 'dark', acc: '#3a5bc7', ov: Object.freeze({}), radius: 'standard' }),
         themeOfTrade('recrutement', { mode: 'dark', acc: '#4f5bd5', ov: Object.freeze({ 'dark:base': '#0d1024', 'dark:l1': '#141833', 'dark:l2': '#1c2142', 'dark:side': '#10142b', 'dark:input': '#1c2142' }), fontText: 'inter', radius: 'soft' })
       ])
       const themeById = (id) => THEMES.find((t) => t.id === id) || null
+      const LAYOUTS = Object.freeze(['assistant', 'cowork', 'dev'])
       /** What a person reads about a theme, in the page's language: `name`, `short` (under its card), `tag` (one line) and `about` (what it changes). */
       const themeWords = (id) => {
         const trade = kt('Ses couleurs, son menu et ses conseils à Kaby.', 'Its colors, its menu and its advice to Kaby.')
         const w = (name, tag, about, short) => ({ name, short: short === undefined ? name : short, tag, about })
         switch (id) {
           case 'assistant': return w('Assistant', kt('Le plus simple', 'The simplest'), kt('Le plus simple : un menu court.', 'The simplest: a short menu.'))
-          case 'cowork': return w('Cowork', kt('Tout est là', 'Everything is here'), kt('Tout est là : compétences, équipes, dossiers.', 'Everything is here: skills, teams, folders.'))
+          case 'cowork': return w('Work', kt('Tout est là', 'Everything is here'), kt('Tout est là : compétences, équipes, dossiers.', 'Everything is here: skills, teams, folders.'))
           case 'creator': return w('Creator', kt('Pour créer', 'For making things'), kt('Comme Assistant, avec « Créations » dans le menu.', 'Like Assistant, with “Creations” in the menu.'))
           case 'edu': return w(kt('École et études', 'School and studies'), kt('Élèves, étudiants, profs', 'Pupils, students, teachers'), trade, kt('Études', 'Studies'))
           case 'sante': return w(kt('Santé', 'Health'), kt('Soins et études de santé', 'Care and health studies'), trade)
@@ -3168,7 +3169,7 @@ window.__ModuleLoader__.load({
           case 'fin': return w('Finance', kt('Argent et comptes', 'Money and accounts'), trade)
           case 'com': return w(kt('Commerce', 'Retail'), kt('Boutiques et clients', 'Shops and customers'), trade)
           case 'mkt': return w('Marketing', kt('Pub et réseaux sociaux', 'Ads and social media'), trade)
-          case 'dev': return w(kt('Développement', 'Development'), kt('Code, sites, jeux', 'Code, websites, games'), trade, 'Dev')
+          case 'dev': return w('Coding', kt('Code, sites, jeux', 'Code, websites, games'), kt('Suivre le code, le relire, approuver.', 'Follow the code, review it, approve.'))
           case 'recrutement': return w(kt('Recrutement', 'Recruiting'), kt('Trouver des talents', 'Finding talent'), trade)
           default: return w('', '', '')
         }
@@ -3182,25 +3183,32 @@ window.__ModuleLoader__.load({
       }
       /** A trade theme's short menu: the four working pages instead of the phone's three rows. The names stay the menu's own (a field never renames the menu, 2026-11-26). */
       const TRADE_ROWS = Object.freeze(['aiteams', 'deliverables', 'tasks', 'dashboards'])
-      const tradeEntries = () => [{ id: 'kyber', shown: false, order: 0 }].concat(TRADE_ROWS.map((id, i) => ({ id, shown: true, order: i + 1 })))
+      /** Coding (the `dev` theme, owner 2026-12-18) has rows of its own; the engine's « Code review » row comes with them (`lockedPresentation` here, ASSIST_CHAT_CSS in kybernos-mobile). */
+      const CODING_ROWS = Object.freeze(['skills', 'aiteams', 'tasks', 'deliverables'])
+      const tradeEntries = (id) => [{ id: 'kyber', shown: false, order: 0 }].concat((id === 'dev' ? CODING_ROWS : TRADE_ROWS).map((id, i) => ({ id, shown: true, order: i + 1 })))
       /** A locked preset's options (a fresh copy; `{}` for an id this build does not ship). */
       const lockedOptions = (id) => (typeof id === 'string' && Object.prototype.hasOwnProperty.call(LOCKED_PRESETS, id) ? JSON.parse(JSON.stringify(LOCKED_PRESETS[id].options)) : {})
       /** True when the phone's Simple preset turns touch comfort on. */
       const lockedTouch = () => lockedOptions('locked-simple').touch === true
       /** The Settings-page layout the phone's Simple preset asks for (`{}` when it asks for none). */
-      const lockedPresentation = () => { const p = lockedOptions('locked-simple').presentation; return p !== null && typeof p === 'object' ? p : {} }
+      const lockedPresentation = (id) => {
+        const p = lockedOptions('locked-simple').presentation
+        if (p === null || typeof p !== 'object') return {}
+        // Coding keeps the engine's « Code review » row in the drawer
+        return id === 'dev' ? { ...p, drawerPanels: 'shown' } : p
+      }
       /** A locked preset's arrangement (a fresh, checked copy: nothing a caller does to it reaches the table), or null for an id this build does not ship. While the page wears a trade theme,
        *  Assistant's arrangement is that trade's short menu (same pages, same account menu), so every reader of the seam draws it with no change of its own. `hidden`: the rows of the menu the
        *  person put away on « Personnaliser ». */
       const lockedArrangement = (id, trade, hidden) => {
         const menu = JSON.parse(JSON.stringify(LOCKED_PRESETS[id].menu))
-        if (id === 'locked-simple' && trade) menu.entries = tradeEntries()
+        if (id === 'locked-simple' && trade !== null) menu.entries = tradeEntries(trade)
         if (Array.isArray(hidden)) menu.entries.forEach((e) => { if (hidden.indexOf(e.id) >= 0) e.shown = false })
         return menuClean(menu, true)
       }
       /** The rows the person put away from the menu a locked preset draws now: Creator's own, or the worn trade's. */
       const lockedHidden = (id) => { const t = id === 'locked-creator' ? themeById('creator') : wornTrade(); return t === null ? [] : themeHidden(t.id) }
-      const lockedMenu = (id) => (typeof id === 'string' && Object.prototype.hasOwnProperty.call(LOCKED_PRESETS, id) ? lockedArrangement(id, wornTrade() !== null, lockedHidden(id)) : null)
+      const lockedMenu = (id) => (typeof id === 'string' && Object.prototype.hasOwnProperty.call(LOCKED_PRESETS, id) ? lockedArrangement(id, wornTrade() === null ? null : wornTrade().id, lockedHidden(id)) : null)
       /** What an arrangement does to the menu, in short lines for the person ("Shows 4 of 7 entries", "Renamed: …"). */
       const menuLines = (doc, rows) => {
         if (doc === null || doc === undefined) return [kt('Toutes les entrées, dans l’ordre habituel.', 'Every entry, in the usual order.')]
@@ -5175,7 +5183,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         }
         return h('div', { className: 'kbth-mr', 'data-kb': 'theme-menu-rows' },
           locked ? h('div', { className: 'kbth-note', role: 'status', 'data-kb': 'theme-menu-locked' }, kt('Ce menu est réglé par une application : tu peux seulement tout réafficher.', 'This menu is set by an app: you can only show every entry again.')) : null,
-          menuIsTheirs() ? null : h('div', { className: 'kbth-note', role: 'status', 'data-kb': 'theme-menu-themed' }, kt('Le menu à l’écran est celui de ton thème. Les changements faits ici valent pour le thème Cowork.', 'The menu on screen is your theme’s. Changes made here apply to the Cowork theme.')),
+          menuIsTheirs() ? null : h('div', { className: 'kbth-note', role: 'status', 'data-kb': 'theme-menu-themed' }, kt('Le menu à l’écran est celui de ton thème. Les changements faits ici valent pour le thème Work.', 'The menu on screen is your theme’s. Changes made here apply to the Work theme.')),
           h('div', { className: 'kbth-mr-list', role: 'list' },
             view.map((v, i) => {
               const open = naming === v.id && !locked
@@ -7083,7 +7091,8 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
       /** `window.__KB_THEMES__`: the one way another bundle reads the theme on, chooses one and hears of a change. */
       const themesSeam = Object.freeze({
         v: 1,
-        list: () => THEMES.map((t) => ({ id: t.id, kind: t.kind, name: themeWords(t.id).name })),
+        /** `layout`: one of the three layouts the short « Theme » choices offer, in their order (owner, 2026-12-18: Assistant, Work, Coding). The others are on the Theme page. */
+        list: () => THEMES.map((t) => ({ id: t.id, kind: t.kind, name: themeWords(t.id).name, layout: LAYOUTS.indexOf(t.id) >= 0 })),
         active: () => { const t = themeById(activeThemeId()); return { id: t.id, kind: t.kind, name: themeWords(t.id).name, fullHome: t.fullHome } },
         use: (id) => themeUse(id),
         /** Whether taking `id` would draw the page again (false for an id with no theme, and where no display seam runs). */
@@ -7132,7 +7141,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
       const pvScreenName = (s) => ({ start: kt('Nouveau chat', 'New chat'), chat: kt('Discussion', 'Chat'), menu: 'Menu', settings: kt('Réglages', 'Settings') }[s])
 
       /** The menu arrangement theme `t` shows: the person's own for Cowork, else the short one the display applies, less the rows put away (`hidden`, the stored ones when not said). */
-      const themeArrangement = (t, hidden) => (t.id === 'cowork' ? lib.menu : lockedArrangement(t.id === 'creator' ? 'locked-creator' : 'locked-simple', t.kind === 'trade', hidden === undefined ? themeHidden(t.id) : hidden))
+      const themeArrangement = (t, hidden) => (t.id === 'cowork' ? lib.menu : lockedArrangement(t.id === 'creator' ? 'locked-creator' : 'locked-simple', t.kind === 'trade' ? t.id : null, hidden === undefined ? themeHidden(t.id) : hidden))
       const previewRows = (t) => menuView(themeArrangement(t), menuRows()).filter((r) => r.shown)
       /** The state the page would be in on theme `t`: today's settings under the look that theme would wear. */
       const previewState = (t) => {
@@ -7142,7 +7151,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
       }
       /** The phone layout theme `t` shows: the person's own settings, else what the short display asks for. */
       const previewPres = (t, S) => {
-        const asked = t.pref === 'complete' ? {} : lockedPresentation()
+        const asked = t.pref === 'complete' ? {} : lockedPresentation(t.id)
         const out = {}
         PV_PRES_KEYS.forEach((k) => { out[k] = presIsMine(S, k) ? S[k] : (asked[k] !== undefined ? asked[k] : DEF[k]) })
         return out

@@ -1735,6 +1735,12 @@ body:not([data-ds-dark-theme]) .kbs-root .kb8-pill.warn{color:color-mix(in srgb,
 }
 .kbs-root .kbsf-chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:2px 0 14px}
 .kbs-root .kbsf-chips .grow{flex:1}
+/* A phone: the fields stay on one line that slides, instead of four lines above the first skill. */
+@media (max-width:600px){
+.kbs-root .kbsf-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-20px;padding-inline:20px}
+.kbs-root .kbsf-chips::-webkit-scrollbar{display:none}
+.kbs-root .kbsf-chips > :not(.grow){flex:none}
+}
 .kbs-root .kbsf-seg{display:inline-flex;align-items:center;gap:4px;padding:3px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);font-size:12px}
 .kbs-root .kbsf-seg button{border:0;background:transparent;width:32px;height:28px;padding:0;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 .kbs-root .kbsf-seg button.on{background:var(--dsw-alias-bg-layer-1);box-shadow:0 1px 3px rgba(20,20,19,.14)}

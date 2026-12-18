@@ -109,13 +109,14 @@ section('the catalogue')
     LANG = lang
     const words = ids.map((id) => T.themeWords(id))
     check(lang + ': every theme has a name, a short name, a line and what it changes', words.every((w) => [w.name, w.short, w.tag, w.about].every((x) => typeof x === 'string' && x !== '')))
-    if (lang === 'en') check('en: no French left', !/[éèêàçù]|\b(et|des|pour|menu court)\b/i.test(json(words).replace(/Creator|Cowork/g, '')), json(words))
+    if (lang === 'en') check('en: no French left', !/[éèêàçù]|\b(et|des|pour|menu court)\b/i.test(json(words).replace(/Creator/g, '')), json(words))
     else check('fr: « tu », never « vous »', !/\b(vous|votre|vos)\b/i.test(json(words)))
     const said = lang === 'en' ? 'en' : 'fr'
     const off = T.THEMES.filter((t) => t.kind === 'trade').filter((t) => {
       const pack = JSON.parse(readFileSync(new URL('../kybernos-plugin/domains/' + t.pack + '.json', import.meta.url), 'utf8'))
       const w = T.themeWords(t.id)
-      return w.name !== pack.name[said] || w.tag !== pack.tagline[said]
+      // `dev` is the layout « Coding » on screen (owner, 2026-12-18); its pack stays the field « Development » of the first screen
+      return (t.id !== 'dev' && w.name !== pack.name[said]) || w.tag !== pack.tagline[said]
     }).map((t) => t.id)
     check(lang + ': a trade has the same name and line here and on the first screen of the app (its pack)', off.length === 0, off)
   }
@@ -321,6 +322,10 @@ section('the drawn preview, held to the app')
   attrs.set('data-kb-theme-id', 'droit')
   check('looking at a theme from inside a trade changes nothing to its menu', json(shown('assistant')) === json(before))
   attrs.clear()
+  // Coding (owner, 2026-12-18): the third layout, with rows of its own and the engine's « Code review » row
+  check('Coding has its own menu, the one the app puts up', json(shown('dev')) === json(['skills', 'aiteams', 'tasks', 'deliverables']) && json(shown('dev')) === json(asApp('locked-simple', 'dev')), shown('dev'))
+  check('the engine\'s own rows are kept in Coding and in no other short menu', T.previewPres(T.themeById('dev'), T.readState()).drawerPanels === 'shown' && T.previewPres(T.themeById('assistant'), T.readState()).drawerPanels === 'hidden' && T.previewPres(T.themeById('droit'), T.readState()).drawerPanels === 'hidden')
+  check('the seam names the three layouts: Assistant, Work, Coding', json(T.themesSeam.list().filter((t) => t.layout).map((t) => t.name)) === json(['Assistant', 'Work', 'Coding']), T.themesSeam.list())
   check('Cowork keeps every row', shown('cowork').length === new Set(ids).size)
   win.__KB_MENU_ENTRIES__ = undefined
 

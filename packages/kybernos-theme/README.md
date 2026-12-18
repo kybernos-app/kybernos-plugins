@@ -103,10 +103,13 @@ ONE section for everything that can be applied. A preset changes the **appearanc
   tab has three resets with their own names (the appearance, the menu, everything). Your saved presets stay in Mine in all of them.
 - A migration keeps every theme saved before this page: they are the same records, shown in Mine (names and settings are unchanged).
 
-## The Display presets: Assistant, Cowork and Creator (2026-11-26, Creator 2026-11-27)
+The theme `cowork` reads « Work » and `dev` reads « Coding » on screen since 2026-12-18. `LAYOUTS` names the three the short choices offer (Assistant, Work, Coding: `layout: true` in
+`window.__KB_THEMES__.list()`); Coding has its own rows (`CODING_ROWS`) and keeps the engine's pinned rows (`lockedPresentation('dev')`).
+
+## The Display presets: Assistant, Work and Creator (2026-11-26, Creator 2026-11-27)
 
 `window.__KB_THEME_LOCKED__.display()` hands out what a « Display » choice offers, one entry per preset: `{ mode: 'simple', id: 'locked-simple', name: 'Assistant' }` and
-`{ mode: 'complete', id: null, name: 'Cowork' }`, then `{ mode: 'creator', id: 'locked-creator', name: 'Creator' }`. `mode` is the value kept (the former « Simple » and « Complete », so nobody's choice moves); a preset added to the
+`{ mode: 'complete', id: null, name: 'Work' }`, then `{ mode: 'creator', id: 'locked-creator', name: 'Creator' }`. `mode` is the value kept (the former « Simple » and « Complete », so nobody's choice moves); a preset added to the
 table appears in every Display choice. **Creator** is Assistant with « Creations » in the main menu (one row more: `locked-creator` is built from `locked-simple`, same options, account menu and Settings pages); its page is a Simple page. The three are also the three general themes above.
 
 ## The window and the quick panels

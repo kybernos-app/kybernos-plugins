@@ -246,7 +246,7 @@ console.log('the sheet « Theme » without the Theme plugin')
   const radios = dialog.querySelectorAll('[role="radio"]')
   check('two presets with no Theme list, the one on screen checked and focused', radios.length === 2 && radios.map((r) => r.attrs['aria-checked']).join() === 'false,true' && doc.activeElement === radios[1])
   check('only the checked one is in the tab order', radios.map((r) => r.tabIndex).join() === '-1,0')
-  check('they are named Assistant and Cowork, and there is no Auto', /Assistant/.test(radios[0].textContent) && /Cowork/.test(radios[1].textContent) && !/Auto/.test(dialog.textContent), dialog.textContent)
+  check('they are named Assistant and Work, and there is no Auto', /Assistant/.test(radios[0].textContent) && /Work/.test(radios[1].textContent) && !/Auto/.test(dialog.textContent), dialog.textContent)
   check('open() twice does not draw twice', sheet.open() === true && doc.body.querySelectorAll('[role="dialog"]').length === 1)
   check('the note says nothing is lost', /Switching theme loses nothing/.test(dialog.textContent))
   check('Escape closes it and the key goes no further', doc.key('Escape') === true && sheet.isOpen() === false && doc.body.children.length === 0)
@@ -309,9 +309,9 @@ console.log('the palette commands')
   const fake = Object.freeze({ ...seam, set: (v) => { asked.push(v); return Promise.resolve(true) } })
   const sheet = t.buildModeSheet(doc, win, seam, null)
   const cmds = t.buildModeCommands(fake, sheet, win)
-  check('four commands: the sheet, then one per preset', cmds.map((c) => c.id).join() === 'display-open,display-simple,display-complete,display-creator', cmds.map((c) => c.id))
+  check('five commands: the sheet, one per preset, and Coding', cmds.map((c) => c.id).join() === 'display-open,display-simple,display-complete,display-creator,display-coding', cmds.map((c) => c.id))
   check('each has a label, keywords that find it by « mode » or « display », a hint and a run', cmds.every((c) => typeof c.label() === 'string' && c.label() !== '' && c.keywords.includes('mode') && c.keywords.includes('display') && typeof c.hint() === 'string' && typeof c.run === 'function'))
-  check('the labels read as the sheet does, and say Simple or Complete', cmds.map((c) => c.label()).join('|') === 'Theme…|Theme: Assistant · Simple|Theme: Cowork · Complete|Theme: Creator · Simple', cmds.map((c) => c.label()))
+  check('the labels read as the sheet does, and say Simple or Complete', cmds.map((c) => c.label()).join('|') === 'Theme…|Theme: Assistant · Simple|Theme: Work · Complete|Theme: Creator · Simple|Theme: Coding · Simple', cmds.map((c) => c.label()))
   check('« theme » finds them, and « thème » with it (the search folds accents)', cmds.every((c) => c.keywords.includes('theme')))
   cmds[1].run(); cmds[2].run(); cmds[3].run()
   check('a choice\'s command sets that choice', asked.join() === 'simple,complete,creator', asked)
@@ -340,6 +340,19 @@ console.log('the sheet and the palette with the Theme plugin')
     subscribe: (fn) => { subs.add(fn); return () => { subs.delete(fn) } }
   }
   const sheet = t.buildModeSheet(doc, win, seam, null)
+  // a Theme plugin that names its layouts (owner, 2026-12-18): those three, and Creator or a trade only while it is worn
+  {
+    const named = win.__KB_THEMES__
+    const L = { assistant: 'Assistant', cowork: 'Work', creator: 'Creator', dev: 'Coding', droit: 'Law' }
+    win.__KB_THEMES__ = { ...named, list: () => Object.keys(L).map((id) => ({ id, kind: id === 'dev' || id === 'droit' ? 'trade' : 'general', name: L[id], layout: ['assistant', 'cowork', 'dev'].includes(id) })) }
+    const acts = () => { sheet.open(); const r = doc.body.querySelector('[role="dialog"]').querySelectorAll('[role="radio"]').map((x) => x.attrs['data-act']).join(); sheet.close(); return r }
+    on = 'assistant'
+    check('Assistant, Work, Coding: the three layouts, and no Creator', acts() === 'mode-simple,mode-complete,theme-dev', acts())
+    on = 'creator'
+    check('Creator is still shown to the person who wears it', acts() === 'mode-simple,mode-complete,mode-creator,theme-dev', acts())
+    on = 'droit'
+    win.__KB_THEMES__ = named
+  }
   sheet.open()
   const radios = () => doc.body.querySelector('[role="dialog"]').querySelectorAll('[role="radio"]')
   check('the three general themes and the trade being worn, which is the checked one', radios().map((r) => r.attrs['data-act']).join() === 'mode-simple,mode-complete,mode-creator,theme-droit' && radios().map((r) => r.attrs['aria-checked']).join() === 'false,false,false,true' && /Law/.test(radios()[3].textContent), radios().map((r) => r.attrs['data-act'] + ' ' + r.attrs['aria-checked']))

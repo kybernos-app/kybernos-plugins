@@ -75,9 +75,9 @@ The connection card, the notification triggers and the messages to the shell are
 
 Checks: `node packages/kybernos-mobile/test-kaby-mode.mjs` (the list, the switch, the messages, the card, the triggers, on a fake DOM) and `source scripts/sandbox/env.sh && node scripts/check-kaby-mode-live.mjs --out <dir>` (a real DSH in the sandbox at 390 px with a stub model, the shell played by the script; screenshots in `<dir>/shots`).
 
-## The display: Assistant, Cowork or Creator (2026-11-24, renamed 2026-11-26, Creator 2026-11-27)
+## The display: Assistant, Work and Coding (2026-11-24, « Work » was « Cowork » until 2026-12-18)
 
-A person sees two presets, **Assistant** (kept as `simple`) and **Cowork** (kept as `complete`), listed by the Theme plugin (`window.__KB_THEME_LOCKED__.display()`); the code and the stored values below keep the words « Simple » and « Complete ». **Creator** (kept as `creator`) is a Simple page with its own menu, Assistant's plus « Creations »: the resolver answers mode `simple` and keeps `data-kb-mode-pref="creator"`, which the Kybernos plugin reads to follow `locked-creator`; the app's shell hears « simple »; changing between Assistant and Creator reloads the page; a build that does not know the word reads it as Auto. There is no « Auto » choice any more: a person who never chose gets the preset the device gives, and an old stored `auto` is still read.
+A person sees two presets, **Assistant** (kept as `simple`) and **Work** (kept as `complete`), listed by the Theme plugin (`window.__KB_THEME_LOCKED__.display()`); the code and the stored values below keep the words « Simple » and « Complete ». **Creator** (kept as `creator`) is a Simple page with its own menu, Assistant's plus « Creations »: the resolver answers mode `simple` and keeps `data-kb-mode-pref="creator"`, which the Kybernos plugin reads to follow `locked-creator`; the app's shell hears « simple »; changing between Assistant and Creator reloads the page; a build that does not know the word reads it as Auto. There is no « Auto » choice any more: a person who never chose gets the preset the device gives, and an old stored `auto` is still read.
 
 **One mode, two effects.** Simple or Complete drives (1) the navigation preset (the locked « Simple » arrangement of the main menu, the account menu and the Settings pages: the Kybernos plugin follows `kb-simple`) and (2) the technical view (the agent's thinking, commands and tool calls, folded: the `kaby-mode.mjs` rows whose `scope` is `mode`). It is **stored per account** (the DSH folder: `mobile-mode.json`, route `/kybernos-mobile/mode`: a read needs the Origin, a write also needs DSH's signed browser session, and one made through the phone link is refused), not per device.
 
@@ -89,7 +89,12 @@ A person sees two presets, **Assistant** (kept as `simple`) and **Cowork** (kept
 | Host | where the page runs: the Kybernos app's WebView (`KybernosHost/<v> (ios\|android)`, class `kb-kaby` when it carries `KabyMode/<n>`), a phone browser, a computer | the user agent |
 | Mode | Simple or Complete | `mode.mjs`, class `kb-simple`, `data-kb-mode`, `data-kb-mode-pref`, `data-kb-mode-source` |
 
-The web on a computer is **not** a mobile preset: with no choice it is Cowork whatever the width of its window.
+**Three layouts are offered** (owner, 2026-12-18): Assistant, the default on a phone, Work (everything) and Coding, in the sheet « Theme » and the account menu. Coding is the Theme plugin's
+`dev` theme, a Simple page with `data-kb-theme-id="dev"`: its menu is Skills, AI Agent Teams, Automations, Creations and the engine's « Code review » row, and the access mode of the composer is kept.
+Creator is no longer offered there, except to the person who wears it; it stays in « All themes ». On Assistant the model chip says « Auto » alone, an answer's line has no emoji reaction, and the
+person's own apps are plain rows (Edit, Open, Unpin and « Add app » are on Work).
+
+The web on a computer is **not** a mobile preset: with no choice it is Work whatever the width of its window.
 
 ### What the Assistant display changes in a chat (2026-11-26)
 
@@ -97,7 +102,7 @@ Behind `html[data-kb-mode="simple"]`; the first two at any width, the third on a
 
 - the model's **reasoning is not drawn**; approval requests, questions and errors are separate blocks and stay;
 - while an answer is being written, a small **animated Kaby** (inline SVG) stands where the engine's running line was; it is still with `prefers-reduced-motion`. Its head is the face the person chose in Settings › Kaby (a drawn character or their picture, from kybernos-plugin's one component, `window.__KB_KABY_FACE__`), drawn again at once on `kb-kaby-profile`; a screen reader hears « <name> is writing », and the composer says « Ask <name> »;
-- the composer's **« + » offers three rows only: Photo, Camera, File**, driving the engine's own file field, and raises no keyboard. The engine's commands stay in Cowork, and typing « / » still shows them. « Camera » on a real phone needs the app build to declare the camera query (Android) and its usage sentence (iOS).
+- the composer's **« + » offers three rows only: Photo, Camera, File**, driving the engine's own file field, and raises no keyboard. The engine's commands stay in Work, and typing « / » still shows them. « Camera » on a real phone needs the app build to declare the camera query (Android) and its usage sentence (iOS).
 
 ## Phone runtime prompt (`index.js`, `onPhoneHost`)
 
@@ -312,7 +317,7 @@ Everything is the engine's own tree re-ordered by CSS plus a few nodes of ours (
 - **The chat list (owner, 2026-11-27, app and browser at phone width).** One text scale: « Workspaces », « Recents », « Pinned » and « Show 8 more chats » read at the chats' size; colour and space say which is which. **No category bubble** before a chat's title (the owner read the « ? » of an unsorted chat as a waiting sign; a computer's sidebar keeps them). Fixed left edges (`--kbmob-list-*`, moved by the Theme's large menu): section names on the menu icons' edge, folder icons under those icons, workspace names after them, chats (pinned or not) and « Show more chats » on the menu labels' edge; in the app, whose chats are one flat list, on the workspace names' edge. The engine's own mark of a chat that **runs, waits for the person, failed or has something unread** stands at the **end** of its line, with its words for a screen reader; an idle chat has none. Long titles end with « … ». The engine's « Show 8 more sessions » says « chats » (`syncMoreChats`, in en, fr, es, ar and Kybernos; another language keeps the engine's words).
 - **At the foot, the account line** (`data-kb="account-row"`: avatar, name, plan and share used), drawn by kybernos-cloud in its own footer card, or the sign-in card. No dock, no display selector (it stays in the account menu's Display row).
 - **The account menu** is the web's own, opened by that line: on a phone it is drawn on `<body>` as a bottom sheet (`railBox`), so no ancestor of the drawer has to be lifted; Back closes the sheet and leaves the drawer.
-  Inside the app it holds: the plan card with the share used, Upgrade, Account, Referral, Appearance (Light, Dark, System) and Display (Assistant, Cowork, Creator) as rows of choices, Settings, Help, Send feedback, Sign out.
+  Inside the app it holds: the plan card with the share used, Upgrade, Account, Referral, Appearance (Light, Dark, System) and Display (Assistant, Work, Coding) as rows of choices, Settings, Help, Send feedback, Sign out.
   Team settings, Website, « create » and « join » a team and the signed-out web rows are not drawn; the spaces are listed only when there is more than one.
   **Account and Referral** open the pages of the chat's Settings, as on the web. **Sign out and the plan rows** are drawn by the shell when it lists `signout` / `plans`: the page stops the web's act (capture phase), closes the menu and opens `kybernos://…`; a plan row whose screen is not listed is not drawn. A row that opens a page puts the drawer away.
   A locked preset still hides what it hides (the phone's Simple leaves Upgrade out).

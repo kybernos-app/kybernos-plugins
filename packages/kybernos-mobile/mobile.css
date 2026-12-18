@@ -1438,6 +1438,10 @@
     width: 16px !important;
     height: 16px !important;
   }
+  /* Assistant says « Auto », no more: which model Kaby picked stays on Work and Coding (kybernos-auto writes both words). */
+  html[data-kb-mode="simple"]:not([data-kb-theme-id="dev"]) [data-composer-card] [data-kb="model-seat"] [data-kb="auto-seat-model"] {
+    display: none !important;
+  }
   /* The one line the app writes above the composer when no chat could be opened by itself (client.js, startHomeRecovery): what to do, in plain words. */
   [data-kbmob-pick-line] {
     display: block !important;
@@ -1502,6 +1506,34 @@
     width: 20px;
     height: 20px;
     flex: 0 0 auto;
+  }
+  /* The person's own apps (kybernos-plugin, `pinned-app-row`) and the engine's pinned pages (« Code review ») read as the rows above them: the same letters, the same
+   * 20 px icon in the same column. On Assistant and Coding the three buttons of an app's row and « Add app » are not drawn: Work keeps them. */
+  [data-slot="sidebar"] [data-kb="pinned-apps"] [data-kb="pinned-app-row"],
+  [data-slot="sidebar"] [data-kb="pinned-apps"] [data-kb="pinned-app-add"] {
+    min-height: 44px;
+    gap: 12px;
+    padding: 0 0 0 15px;
+    border-radius: var(--kbmob-r-sm);
+    font-size: var(--kbmob-t-row);
+    font-weight: 500;
+    opacity: 1;
+  }
+  [data-slot="sidebar"] [data-kb="pinned-apps"] [data-kb="pinned-app-row"] > span:first-child,
+  [data-slot="sidebar"] [data-kb="pinned-apps"] [data-kb="pinned-app-add"] > span:first-child {
+    width: 20px;
+    height: 20px;
+    font-size: 18px;
+  }
+  [data-slot="sidebar"] [data-kb="pinned-apps"] [data-kb="pinned-app-row"] > span:first-child > * {
+    width: 20px;
+    height: 20px;
+  }
+  html[data-kb-mode="simple"] [data-slot="sidebar"] [data-kb="pinned-apps"] :is([data-kb="pinned-app-add"], [data-kb="pinned-app-row"] > span:last-child:not(:nth-child(2))) {
+    display: none;
+  }
+  [data-slot="sidebar"] nav:has([data-slot="sidebar.panellist"]) > div:not(:has(.kb4-menu)) > button:first-child {
+    padding-inline-start: 15px;
   }
   /* The gaps around the entries: New chat to the first entry (9 px) and the last entry to the "Workspaces" label (21 px) lose a few pixels each; the label keeps
    * room above it (it is a title, not a row). */
@@ -3272,6 +3304,11 @@
   }
   html[data-kb-msg-actions="tap"] [data-turn-tail] [data-slot="conversation.chat.assistant-actions"] [data-kb-rating] [role="group"] > button {
     flex: 1 1 0;
+  }
+  /* Assistant keeps the essentials under an answer: the emoji reaction stays on Work and Coding */
+  html[data-kb-mode="simple"]:not([data-kb-theme-id="dev"])[data-kb-msg-actions="tap"] [data-slot="conversation.chat.assistant-actions"] > :where(:not([data-slot-item])):has([data-kb="reactions-react"]),
+  html[data-kb-mode="simple"]:not([data-kb-theme-id="dev"])[data-kb-msg-actions="tap"] [data-slot="conversation.chat.assistant-actions"] > :where([data-slot-item]) > :has([data-kb="reactions-react"]) {
+    display: none !important;
   }
   /* what the engine draws after the plugins' slot: its Branch button and its usage mark */
   html[data-kb-msg-actions="tap"] [data-turn-tail] > [data-clock="end"] > [data-slot="conversation.chat.assistant-actions"] ~ button,

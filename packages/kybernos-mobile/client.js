@@ -2592,7 +2592,7 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
           const ok = Array.isArray(d) ? d.filter((x) => x !== null && typeof x === 'object' && (x.mode === 'simple' || x.mode === 'complete' || x.mode === 'creator') && typeof x.name === 'string' && x.name !== '') : []
           if (ok.length > 0) return ok
         } catch (e) { /* no Theme bundle */ }
-        return [{ mode: 'simple', name: 'Assistant' }, { mode: 'complete', name: 'Cowork' }]
+        return [{ mode: 'simple', name: 'Assistant' }, { mode: 'complete', name: 'Work' }]
       }
       const displayName = (mode) => { const hit = displayList().find((d) => d.mode === mode); return hit !== undefined ? hit.name : (mode === 'creator' ? 'Creator' : mode) }
       /** What the person reads, in the page's language. One word for a display, a field of work and a look: « Thème ». */
@@ -2601,6 +2601,7 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
         simpleSub: kt('Simple : menu court, sans le raisonnement.', 'Simple: short menu, no thinking shown.'),
         completeSub: kt('Complet : menu complet, toutes les étapes.', 'Complete: full menu, all steps.'),
         creatorSub: kt('Simple : menu court, avec les créations.', 'Simple: short menu, with Creations.'),
+        codingSub: kt('Simple : suivre le code, le relire, approuver.', 'Simple: follow the code, review it, approve.'),
         tradeSub: kt('Simple : menu court, conseils pour ton métier.', 'Simple: short menu, advice for your line of work.'),
         // the two words a person looks for (recette VS-01): every theme is one of them, and the menu row, the sheet and the palette say which
         simple: kt('Simple', 'Simple'),
@@ -2629,9 +2630,9 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
         if (themes !== null) {
           try {
             const on = themes.active().id
-            const out = themes.list().filter((t) => t.kind === 'general' || t.id === on).map((t) => {
+            const out = themes.list().filter((t) => (t.layout === undefined ? t.kind === 'general' : t.layout === true) || t.id === on).map((t) => {
               const mode = Object.keys(THEME_OF_DISPLAY).find((m) => THEME_OF_DISPLAY[m] === t.id)
-              return { act: mode === undefined ? 'theme-' + t.id : 'mode-' + mode, name: t.name, sub: modeText(mode === undefined ? 'tradeSub' : mode + 'Sub'), checked: t.id === on, take: t.id === on ? null : () => themes.use(t.id) }
+              return { act: mode === undefined ? 'theme-' + t.id : 'mode-' + mode, name: t.name, sub: modeText(t.id === 'dev' ? 'codingSub' : (mode === undefined ? 'tradeSub' : mode + 'Sub')), checked: t.id === on, take: t.id === on ? null : () => themes.use(t.id) }
             })
             if (out.length > 0) return out
           } catch (e) { /* a seam that does not answer: the displays */ }
@@ -2815,13 +2816,15 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
       }
       /** The commands of the palette (⌘K's box, kybernos-search): « Theme… » opens the sheet, one command per general theme takes it. They are listed in `window.__KB_COMMANDS__` while the layout lives. */
       const buildModeCommands = (seam, sheet, win) => {
-        const keywords = ['theme', 'mode', 'display', 'affichage', 'view', 'vue', 'assistant', 'cowork', 'creator', 'creations', 'simple', 'complete', 'complet']
+        const keywords = ['theme', 'mode', 'display', 'affichage', 'view', 'vue', 'assistant', 'work', 'cowork', 'coding', 'creator', 'creations', 'simple', 'complete', 'complet']
         // each label says Simple or Complete beside the theme's name, so the switch is found and read by the word a person knows (recette VS-01)
         const word = (mode) => modeText(mode === 'complete' ? 'complete' : 'simple')
         const list = [{ id: 'display-open', label: () => modeText('title') + '…', keywords, hint: () => modeText('now')(wornName(win, seam.state()) + ' · ' + word(seam.state().mode)), run: () => { sheet.open() } }]
         for (const id of ['simple', 'complete', 'creator']) {
           list.push({ id: 'display-' + id, label: () => modeText('title') + kt(' : ', ': ') + displayName(id) + ' · ' + word(id), keywords, hint: () => modeText(id + 'Sub'), run: () => { const themes = themesOf(win); if (themes !== null) themes.use(THEME_OF_DISPLAY[id]); else seam.set(id) } })
         }
+        // Coding is a theme of the Theme plugin, not a display of its own: without that plugin the command opens the sheet
+        list.push({ id: 'display-coding', label: () => modeText('title') + kt(' : ', ': ') + 'Coding · ' + word('simple'), keywords, hint: () => modeText('codingSub'), run: () => { const themes = themesOf(win); if (themes !== null) themes.use('dev'); else sheet.open() } })
         return list
       }
       let modeSeam = null
@@ -3263,6 +3266,8 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
       // behind `html[data-kb-mode="simple"]`: Cowork keeps the engine's chat. Approval requests and errors have their own boxes (they are not reasoning),
       // and a turn that used tools keeps its summary line, so what was done stays readable. The Kaby is an inline SVG: no media file.
       const ASSIST = 'html[data-kb-mode="simple"] '
+      /** Assistant without Coding (the `dev` theme is a Simple page too): Coding keeps « Code review » in the drawer and the access mode beside the message. */
+      const ASSIST_ONLY = 'html[data-kb-mode="simple"]:not([data-kb-theme-id="dev"]) '
       const ASSIST_CHAT_CSS = [
         ASSIST + '[data-chat-flow-kind="context"],' + ASSIST + '[data-chat-group-part="reasoning"]{display:none!important}',
         // a group of steps that holds nothing but the context and the reasoning is not drawn at all; inside the others, the header that quotes the reasoning is not
@@ -3273,8 +3278,8 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
         // « Code review », and its « More » launcher: the same rows the phone's preset leaves out, `panels-hidden` of kybernos-theme), and in Settings › General the rows about permissions,
         // tool calls and the engine's recommendations, and « Open configuration file ». Keyed on the engine's slots and plugin names, never on a word (a descendant, so that both shapes of a
         // list slot, with and without the `data-slot-item` box, are met). Cowork shows them all.
-        ASSIST + '[data-slot="conversation.input.permission"]{display:none!important}',
-        ASSIST + '[data-slot="sidebar"] nav > [class*="panelEntry"]:not(:has(.kb4-menu)),' + ASSIST + '[data-slot="sidebar"] nav > [class*="moreAnchor"]{display:none!important}',
+        ASSIST_ONLY + '[data-slot="conversation.input.permission"]{display:none!important}',
+        ASSIST_ONLY + '[data-slot="sidebar"] nav > [class*="panelEntry"]:not(:has(.kb4-menu)),' + ASSIST + '[data-slot="sidebar"] nav > [class*="moreAnchor"]{display:none!important}',
         ASSIST + '[data-slot="settings.general.group.display.item"] :is([data-plugin="@deepseek-ai/dsh-client-ui-permission-presets"],[data-plugin="@deepseek-ai/dsh-client-ui-chat"],[data-plugin="@deepseek-ai/dsh-client-ui-action-cards"]){display:none!important}',
         ASSIST + '[data-slot="settings.action"] [data-plugin="@deepseek-ai/dsh-client-ui-settings-general"]{display:none!important}',
         '.kb-kaby-writing{display:none}',
