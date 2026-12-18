@@ -1,9 +1,9 @@
 import { validate } from "./contract.js"
 
 const store = "kabycard:pins:v1"
-const limit = 12
+export const LIMIT = 24
 
-function checkKey(key, cardId) {
+export function checkKey(key, cardId) {
   try {
     if (typeof key !== "string" || key.length > 300) throw Error()
     const pair = JSON.parse(key)
@@ -16,7 +16,7 @@ function checkKey(key, cardId) {
   }
 }
 
-function checkPin({ key, title, card, variant, at }) {
+export function checkPin({ key, title, card, variant, at }) {
   if (typeof title !== "string" || !title || title !== title.trim() || title.length > 70)
     throw Error("Le titre doit contenir entre 1 et 70 caractères.")
   if (![null, "line", "bar", "table"].includes(variant)) throw Error("Mode d’affichage invalide.")
@@ -41,7 +41,7 @@ export function listPins() {
   if (raw === null) return []
   try {
     const pins = JSON.parse(raw)
-    if (!Array.isArray(pins) || pins.length > limit) throw Error()
+    if (!Array.isArray(pins) || pins.length > LIMIT) throw Error()
     const keys = new Set()
     for (const pin of pins) {
       if (Object.keys(pin).length !== 5 || keys.has(pin.key)) throw Error()
@@ -64,12 +64,19 @@ function write(pins) {
   window.dispatchEvent(new Event(store))
 }
 
+/** What the computer holds takes the place of this browser's copy (sync.js). */
+export function putPins(pins) {
+  for (const pin of pins) checkPin(pin)
+  if (pins.length > LIMIT) throw Error("Trop d’épingles.")
+  write(pins)
+}
+
 export function savePin(input) {
   const { key, title, card, variant } = input ?? {}
   const pin = { key, title: typeof title === "string" ? title.trim() : title, card, variant, at: Date.now() }
   checkPin(pin)
   const others = listPins().filter((item) => item.key !== key)
-  if (others.length >= limit) throw Error("Limite de 12 épingles atteinte. Retirez une épingle pour continuer.")
+  if (others.length >= LIMIT) throw Error("Limite de 24 épingles atteinte. Retirez une épingle pour continuer.")
   write([pin, ...others])
 }
 

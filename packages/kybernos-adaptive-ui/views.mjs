@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { dshHome, writeGuard } from './session-guard.mjs'
 import { hostOK, literal, loadDefineTool, render } from './record-host.mjs'
 import { MAKE, makeTool, openWidgets, shapeNow, widgetsGuide, widgetsHandler, WIDGETS_ROUTE } from './widgets.mjs'
+import { KEPT_ROUTE, keptHandler } from './kept.mjs'
 import { openSnapshot, publishWidgets } from './snapshot.mjs'
 import { EVERY as PHONE_EVERY, ROUTE as PHONE_ROUTE, offered as phoneOffered, openPhone, phoneHandler } from './phone.mjs'
 import { ROUTE as SHARE_ROUTE, offered as shareOffered, shareHandler } from './share.mjs'
@@ -236,7 +237,7 @@ export function mountViews (ctx, config) {
   if (registry !== undefined && registry !== null) tools(registry)
   else ctx.inject(['tools'], (c) => tools(c.get('tools')))
   const mount = (web) => {
-    for (const [path, handler] of [[ROUTE, viewsHandler()], [WIDGETS_ROUTE, widgetsHandler({ widgets, views: allViews })]]) {
+    for (const [path, handler] of [[ROUTE, viewsHandler()], [WIDGETS_ROUTE, widgetsHandler({ widgets, views: allViews })], [KEPT_ROUTE, keptHandler()]]) {
       const off = web.register({ kind: 'exact', path, handler })
       if (typeof off === 'function') ctx.effect(() => off, 'kybernos-adaptive-ui: ' + path)
     }
