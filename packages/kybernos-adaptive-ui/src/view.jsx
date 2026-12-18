@@ -477,7 +477,7 @@ function Card({ versions, scope, openPanel, docked = false, snapshot, children, 
         )}
         {!snapshot && host && (
           <button type="button" onClick={() => host.ctx.sidebarRight.openTab("kabycard")}>
-            Mes widgets
+            My widgets
           </button>
         )}
         {!docked && (
@@ -514,7 +514,7 @@ function Card({ versions, scope, openPanel, docked = false, snapshot, children, 
                   savePin({ key: formKey, title: pin.title.trim(), card, variant: adaptive && ['bar','line','table'].includes(actual)?actual:variant || null })
                   setPin(null)
                   count("pinned", main?.type)
-                  setNotice("Copie enregistrée dans Mes widgets.")
+                  setNotice("Copie enregistrée dans My widgets.")
                 } catch (e) {
                   setNotice(e.message)
                 }
@@ -564,7 +564,7 @@ export function Board() {
     <section className="kc kp-board">
       <style>{style + pinStyle + provenanceCSS}</style>
       <div className="kc-head">
-        <h2>Mes widgets</h2>
+        <h2>My widgets</h2>
         {typeof kbHelpPill === "function" ? kbHelpPill(React.createElement) : null}
         <span>{items.length} / {LIMIT}</span>
       </div>
@@ -806,12 +806,12 @@ export function apply(ctx) {
       ctx.sidebarRightTabs.register({
         id,
         kind,
-        title: () => "KabyCard",
+        title: () => "My widgets",
         guide: [
           {
             id: "kabycard-board",
             order: 75,
-            title: () => "Mes widgets",
+            title: () => "My widgets",
             description: () => "Indicateurs locaux et widgets personnalisés",
           },
         ],

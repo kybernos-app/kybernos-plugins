@@ -109,6 +109,7 @@ export function compute(view, state, records) {
   }
   if (!tables.size) return { status: "missing" }
   const all = [...tables.values()].flatMap((t) => t.rows)
+  const ids = new Map(all.map((r) => [r.values, r.id]))
   if (!all.length) return { status: "empty" }
 
   let broken = 0
@@ -163,7 +164,7 @@ export function compute(view, state, records) {
     return { title: view.chart.title, label: by.label, show: view.chart.show, points, none, field: sum ? fields.get(sum) : null }
   })
   const table = part(view.list, [...list(view.list?.columns), view.list?.sort], (rows, fields) => {
-    const { columns, sort, limit, title, steps } = view.list
+    const { columns, sort, limit, title, steps, buttons } = view.list
     const sorted = !sort
       ? rows
       : [...rows].sort((a, b) => {
@@ -172,7 +173,9 @@ export function compute(view, state, records) {
           if (x === null || y === null) return (x === null) - (y === null)
           return x < y ? -1 : x > y ? 1 : 0
         })
-    return { title, ...(steps && { steps }), columns: columns.map((c) => fields.get(c)), rows: sorted.slice(0, limit), total: rows.length, ...comingOf(columns, fields, rows, limit, state.today) }
+    const by = steps && columns.map((c) => fields.get(c)).find((c) => c.type === "choice")
+    const asked = by ? steps.filter((k) => list(by.options).some((o) => o.key === k)) : []
+    return { title, ...(steps && { steps }), ...(buttons && asked.length > 1 && { moves: { db: db.id, object: view.list.object, by, steps: asked } }), ids: sorted.slice(0, limit).map((r) => ids.get(r)), columns: columns.map((c) => fields.get(c)), rows: sorted.slice(0, limit), total: rows.length, ...comingOf(columns, fields, rows, limit, state.today) }
   })
   const untouched = (by) => all.filter((r) => r.created?.by === by && (r.modified?.by ?? by) === by).length
   return {
@@ -189,11 +192,22 @@ export function compute(view, state, records) {
   }
 }
 
+/** The step a row goes to when its button is pressed: `{ from, to, label }`, null on the last one and outside the steps. */
+export function nextStep(moves, row) {
+  const at = moves ? moves.steps.indexOf(row?.[moves.by.key]) : -1
+  if (at < 0 || at === moves.steps.length - 1) return null
+  const to = moves.steps[at + 1]
+  return { from: moves.steps[at], to, label: list(moves.by.options).find((o) => o.key === to)?.label ?? to }
+}
+/** The same widget full screen: every row its list keeps, not only the first ones. */
+export const FULL = 500
+export const opened = (view) => (view.list ? { ...view, list: { ...view.list, limit: FULL } } : view)
+
 /** What a widget shows at its size. Small keeps one figure: the first one, else the whole of the drawing, else the length of the list. */
 export function sized(data, size) {
   if (data?.status !== "ready" || !SIZES.includes(size) || size === "large") return data
   const { metrics, chart, list: table } = data
-  if (size === "medium") return chart ? { ...data, list: null } : { ...data, list: table && { ...table, rows: table.rows.slice(0, 3) } }
+  if (size === "medium") return chart ? { ...data, list: null } : { ...data, list: table && { ...table, rows: table.rows.slice(0, 3), ids: table.ids.slice(0, 3) } }
   const one = metrics[0]
     ?? (chart ? { label: chart.title, value: chart.points.reduce((n, p) => n + p.value, 0), field: chart.field } : table && { label: table.title, value: table.total, field: null })
   return { ...data, metrics: one ? [one] : [], chart: null, list: null }

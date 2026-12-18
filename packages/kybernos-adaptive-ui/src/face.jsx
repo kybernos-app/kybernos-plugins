@@ -36,6 +36,12 @@ const Check = () => <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10
 const Step = ({ step, i }) => <span className="kf-q" data-s={step.state}>{step.state === "done" ? <Check /> : i + 1}</span>
 const Links = ({ steps, item }) => steps.map((s, i) => <React.Fragment key={i}>{i > 0 && <i className="kf-link" data-on={on(s.state !== "next")} />}{item(s, i)}</React.Fragment>)
 
+/** The button of a row, when the widget has some and the person allowed them. `act(i)` says where row i goes; on a home screen there is no `act`. */
+const Do = ({ act, i }) => {
+  const to = act?.(i)
+  return to ? <button type="button" className="kf-do" disabled={to.busy} title={to.title} aria-label={to.title} onClick={to.run}>{to.label}</button> : null
+}
+
 const BODY = {
   number: (f) => (
     <>
@@ -96,7 +102,7 @@ const BODY = {
       {f.parts.length === 0 ? <Nothing /> : <div className="kf-fit" data-few={on(f.parts.length < 5)}>{f.parts.map((p, i) => <div key={i} className="kf-k" style={{ gap: 5 }}><div className="kf-r kf-both"><span className="kf-s kf-ink">{p.label}</span><span className="kf-t">{p.text}</span></div><span className="kf-bar"><i style={{ width: p.share * 100 + "%" }} /></span></div>)}</div>}
     </>
   ),
-  list: (f) => (
+  list: (f, act) => (
     <>
       <Head face={f} right={<b>{f.total}</b>} />
       {f.rows.length === 0 ? <Nothing /> : (
@@ -105,8 +111,8 @@ const BODY = {
             <div className="kf-r kf-pile">{f.rows.slice(0, 3).map((r, i) => <Who key={i} row={r} />)}{f.total > 3 && <span className="kf-s">+{f.total - 3}</span>}</div>
             <Cell a={f.rows[0].name} b={[f.rows[0].note, f.rows[0].text].filter(Boolean).join(" · ")} />
           </div>
-          <div className="kf-fit kf-wide" data-few={on(f.rows.length < 5)}>{f.rows.map((r, i) => <div key={i} className="kf-r"><Who row={r} /><Cell className="kf-g" a={r.name} b={r.note} />{r.text && <span className="kf-t">{r.text}</span>}</div>)}</div>
-          <div className="kf-fit kf-narrow kf-tall" data-few={on(f.rows.length < 5)}>{f.rows.map((r, i) => <div key={i} className="kf-r"><Who row={r} /><Cell className="kf-g" a={r.name} b={r.text || r.note} /></div>)}</div>
+          <div className="kf-fit kf-wide" data-few={on(f.rows.length < 5)}>{f.rows.map((r, i) => <div key={i} className="kf-r"><Who row={r} /><Cell className="kf-g" a={r.name} b={r.note} />{r.text && <span className="kf-t">{r.text}</span>}<Do act={act} i={i} /></div>)}</div>
+          <div className="kf-fit kf-narrow kf-tall" data-few={on(f.rows.length < 5)}>{f.rows.map((r, i) => <div key={i} className="kf-r"><Who row={r} /><Cell className="kf-g" a={r.name} b={r.text || r.note} /><Do act={act} i={i} /></div>)}</div>
         </>
       )}
     </>
@@ -170,20 +176,20 @@ const BODY = {
   ),
 }
 
-const Card = ({ face, size, foot, go }) => (
+const Card = ({ face, size, foot, go, act }) => (
   <div className="kf" data-kb="kybernos-adaptive-ui-face" data-style={face.style} data-size={size}>
     <div className="kf-in">
-      {BODY[face.style](face)}
-      <div className="kf-f"><span>{foot}</span>{go && <a className="kf-go" href={go.url} target="_blank" rel="noopener noreferrer">{go.text}</a>}</div>
+      {BODY[face.style](face, act)}
+      <div className="kf-f"><span>{foot}</span>{face.style === "steps" && <Do act={act} i={0} />}{go && <a className="kf-go" href={go.url} target="_blank" rel="noopener noreferrer">{go.text}</a>}</div>
     </div>
   </div>
 )
 
 /** A face, at the size of its widget, with the name under it. `age` says when the figures were read. */
-export const Face = ({ face, size, age }) => (
-  <div className="kf-stage">
+export const Face = ({ face, size, age, act, open }) => (
+  <div className="kf-stage" data-open={on(open)} onClick={open && ((e) => !e.target.closest("a, button") && open())}>
     <style>{css}</style>
-    <Card face={face} size={size} foot={[face.foot, age].filter(Boolean).join(" · ")} go={face.go} />
+    <Card face={face} size={size} foot={[face.foot, age].filter(Boolean).join(" · ")} go={face.go} act={act} />
     <span className="kf-mark">Kaby</span>
   </div>
 )

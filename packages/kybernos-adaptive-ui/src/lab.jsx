@@ -338,7 +338,7 @@ function Lab() {
               {preview ? "Kanban" : "Bibliothèque"}
             </button>
             <button type="button" onClick={() => setPanel({ board: true })}>
-              Mes widgets
+              My widgets
             </button>
             <button type="button" aria-pressed={i === -1} onClick={() => replay(0)}>
               20 demandes

@@ -81,7 +81,7 @@ export function validateView (raw, fileId) {
       if (raw.chart.every !== undefined) value.chart.every = Object.hasOwn(EVERY, raw.chart.every) ? raw.chart.every : no('chart.every', 'one of ' + Object.keys(EVERY).join(', '))
       if (raw.chart.better !== undefined) value.chart.better = ['more', 'less'].includes(raw.chart.better) ? raw.chart.better : no('chart.better', 'more or less')
     }
-    if (raw.list !== undefined && keys(raw.list, 'list', ['title', 'object', 'where', 'columns', 'sort', 'limit', 'steps'])) {
+    if (raw.list !== undefined && keys(raw.list, 'list', ['title', 'object', 'where', 'columns', 'sort', 'limit', 'steps', 'buttons'])) {
       const columns = many(raw.list.columns, 'list.columns', 1, LIMITS.columns).map((c, i) => key(c, 'list.columns[' + i + ']'))
       if (new Set(columns).size !== columns.length) no('list.columns', 'distinct fields')
       const limit = raw.list.limit ?? 6
@@ -90,6 +90,11 @@ export function validateView (raw, fileId) {
       if (raw.list.steps !== undefined) {
         value.list.steps = many(raw.list.steps, 'list.steps', 2, 5)
         if (new Set(value.list.steps).size !== value.list.steps.length || !value.list.steps.every((x) => typeof x === 'string' && DB.test(x))) no('list.steps', 'distinct option keys')
+      }
+      // Only on a widget of the person, who allows them one by one: a theme ships none.
+      if (raw.list.buttons !== undefined) {
+        if (raw.list.buttons !== true || raw.list.steps === undefined || raw.db !== 'own') no('list.buttons', 'true, with steps, on a widget of the person')
+        value.list.buttons = true
       }
     }
     if (raw.style !== undefined) value.style = STYLE_NAMES.includes(raw.style) ? raw.style : no('style', 'one of ' + STYLE_NAMES.join(', '))
