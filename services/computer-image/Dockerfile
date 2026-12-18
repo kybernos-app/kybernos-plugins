@@ -66,6 +66,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
 
+# The `docker` and `docker compose` commands (Apache-2.0), for the applications the person asks Kaby to install. Only the client: the Docker they talk to is the machine's, named by
+# DOCKER_HOST, where there is one (a KIM host's computer: `golden/kybernos-apps.service` in the server repository). Elsewhere the command says that there is none.
+COPY --from=docker:29.1-cli /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=docker:29.1-cli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
+
 # The desktop driver (Cua Driver, MIT): the Linux release pinned in cua-driver.pin.json, checked against its SHA-256 before it is unpacked. Owned by root, run by `node`.
 ARG TARGETARCH
 COPY services/computer-image/cua-driver.pin.json /tmp/cua-driver.pin.json
