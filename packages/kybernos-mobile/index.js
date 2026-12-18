@@ -22,6 +22,7 @@ import { FILES as PWA_FILES, PWA_PREFIX, pwaRows, servePwa } from './pwa.mjs'
 import { KABY_ROUTE, kabyCss, kabyRows } from './kaby-mode.mjs'
 import { MODE_ROUTE, modeRows } from './mode.mjs'
 import { modePath, parseBody, readMode, writeMode, MAX_BODY } from './mode-store.mjs'
+import { PHONE_ROUTE, createNotifier, readHello } from './notify.mjs'
 
 export const name = 'kybernos-mobile'
 export const SHEET_ID = 'kbmob-sheet'
@@ -132,6 +133,76 @@ export function serveMode (req, res, options = {}) {
         const r = writeMode(path, body, fs)
         sendJson(res, r.ok ? 200 : (r.error === 'bad-pref' ? 400 : 500), r.ok ? { ok: true, applied: r.applied, ...r.doc } : { ok: false, error: r.error, ...r.doc })
       } catch (e) { sendJson(res, 500, { ok: false, error: 'internal' }) }
+    })
+    return undefined
+  } catch (e) { return sendJson(res, 500, { ok: false, error: 'internal' }) }
+}
+
+/** The Android app's notifications (notify.mjs): the file that keeps the phones' addresses (this account's only), the way to the server through the cloud bundle's narrow seam, and Kaby's own questions. */
+export function startNotifier (ctx, options = {}) {
+  const dir = join(options.home !== undefined ? options.home : dshHome(), 'kybernos')
+  const file = join(dir, 'phone-notifications.json')
+  const seam = (name) => { const c = globalThis[Symbol.for('kybernos.cloud')]; return c !== null && typeof c === 'object' && typeof c[name] === 'function' ? c[name] : null }
+  const notifier = createNotifier({
+    load: () => { try { return readFileSync(file, 'utf8') } catch (e) { return null } },
+    save: (text) => { mkdirSync(dir, { recursive: true, mode: 0o700 }); writeFileSync(file + '.tmp', text, { mode: 0o600 }); renameSync(file + '.tmp', file) },
+    // A cloud computer speaks with its own token; a person's computer (the first call answers `not_a_cloud_computer`) with theirs.
+    send: async (body) => {
+      const own = seam('computer')
+      const r = own === null ? null : await own('/v1/computer/push', { method: 'POST', body })
+      if (r !== null && r.error !== 'not_a_cloud_computer' && r.error !== 'path_refused') return r
+      const call = seam('call')
+      return call === null ? { status: 0, body: null } : call('/v1/remote/push', { method: 'POST', body })
+    },
+    waits: (id) => globalThis[Symbol.for('kybernos.connectorAsks')]?.waits?.(id) === true,
+    ...(options.io || {}),
+  })
+  const rootOf = (session) => {
+    let current = session
+    for (let i = 0; i < 8; i += 1) {
+      const parent = current && current.header ? current.header.parentSession : undefined
+      if (typeof parent !== 'string' || parent === '') return current.id
+      const sessions = ctx.get('sessions')
+      const up = sessions !== undefined && sessions !== null && typeof sessions.get === 'function' ? sessions.get(parent) : undefined
+      if (up === undefined || up === null) return parent
+      current = up
+    }
+    return current.id
+  }
+  const off = ctx.on('session/event', (session, event) => {
+    try {
+      if (session === null || session === undefined || typeof session.id !== 'string' || event === null || typeof event !== 'object') return
+      if (/^(?:turn\/(?:start|end)|approval\/(?:asked|decided))$/u.test(String(event.type)) === false) return
+      const root = rootOf(session)
+      notifier.event(root, root === session.id, event)
+    } catch (e) { /* a chat is never held up by a notification */ }
+  })
+  return { notifier, stop: () => { notifier.stop(); if (typeof off === 'function') off() } }
+}
+let phoneNotifier = null
+/** A phone was removed from this computer (remote-mount.mjs). */
+export const forgetLinkedPhones = () => { if (phoneNotifier !== null) phoneNotifier.forgetLinked() }
+
+/**
+ * `POST /kybernos-mobile/phone`: the page in the Android app says it is there, or leaving. The one write a phone makes through the link: it can only name its own notification address and the chat it looks
+ * at. Same origin and DSH's signed session, like every write.
+ */
+export function servePhone (req, res, notifier = phoneNotifier) {
+  try {
+    if (hostOK(req) !== true) return sendJson(res, 403, { ok: false, error: 'origin-refused' })
+    if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'method-not-allowed' })
+    if (sameOriginStrict(req) !== true) return sendJson(res, 403, { ok: false, error: 'origin-refused' })
+    const refused = writeGuard(req, { phoneMayRead: true })
+    if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
+    readBody(req, 2048, (raw) => {
+      try {
+        let hello = null
+        try { hello = readHello(JSON.parse(String(raw))) } catch (e) { hello = null }
+        if (hello === null) return sendJson(res, 400, { ok: false, error: 'bad-body' })
+        if (notifier === null) return sendJson(res, 503, { ok: false, error: 'unavailable' })
+        notifier.hello(hello, tunnelled(req))
+        return sendJson(res, 200, { ok: true })
+      } catch (e) { return sendJson(res, 500, { ok: false, error: 'internal' }) }
     })
     return undefined
   } catch (e) { return sendJson(res, 500, { ok: false, error: 'internal' }) }
@@ -291,11 +362,17 @@ export function apply (ctx, options = {}) {
       for (const name of Object.keys(REMOTE_ROUTES)) {
         try { ctx.effect(() => svc.register({ kind: 'exact', path: REMOTE_PREFIX + name, handler: (req, res) => serveRemote(name, req, res) }), 'kybernos-mobile: route remote ' + name) } catch (e) { logError('remote route not mounted', e) }
       }
+      try { ctx.effect(() => svc.register({ kind: 'exact', path: PHONE_ROUTE, handler: (req, res) => servePhone(req, res) }), 'kybernos-mobile: route phone') } catch (e) { logError('phone route not mounted', e) }
     }
     const svc = ctx.get('webServer')
     if (svc !== undefined && svc !== null) mount(svc)
     else ctx.inject(['webServer'], (host) => { try { mount(host.webServer) } catch (e) { logError('route not mounted', e) } })
   } catch (e) { logError('start failed: route not mounted', e) }
+  if (phone !== true) {
+    try {
+      ctx.effect(() => { const n = startNotifier(ctx); phoneNotifier = n.notifier; return () => { phoneNotifier = null; n.stop() } }, 'kybernos-mobile: phone notifications')
+    } catch (e) { logError('phone notifications not mounted', e) }
+  }
   // The link itself: reconnects the phones paired earlier. With none paired this reads one file and does nothing else.
   if (process.env.KYBERNOS_MOBILE_REMOTE === '0' || phone) return
   try {
