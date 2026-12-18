@@ -326,6 +326,26 @@ console.log('Auto Mode at the first message of a chat')
   await w.chat.onRequestError({ agent: b, failure: { code: 'RATE_LIMIT', message: '429: {"message":"The rest of your budget for the last 7 days is held","code":"budget_held"}' }, signal: new AbortController().signal }, async () => undefined)
   const versAutre = chaine.slice(1).find((c) => c.indexOf('kybernos/') !== 0)
   check('the account budget held: no move to a dearer model of the same route, only to another route (or none)', b.sel.provider !== 'kybernos' ? b.sel.provider + '/' + b.sel.model === versAutre : (versAutre === undefined && b.selects.length === 1), { chaine, sel: b.sel, n: w.decisions.f9.notice })
+  // The owner's real profile, 2026-12-18: the Kybernos Cloud gateway's own budget was spent, every kybernos/* model answered a 400
+  // INVALID_REQUEST « Team budget exceeded ». The chat moves to another route, never to the next kybernos model; new chats avoid the route.
+  {
+    const g = routing({ reg: { routingDecider: 'rules', routingBias: 2 } })
+    const c = fakeAgent('g1', DEFAULT)
+    await g.chat.onPreStep({ agent: c, step: 1, messages: [msg('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR')], modelSelection: DEFAULT }, async () => 'next')
+    const avant = g.decisions.g1.pick
+    const GW = '400: {"message":"Team budget exceeded. Current spend: $50.01, limit: $50.00. To keep sending requests, a team owner or AI Gateway Budget Manager needs to raise the team budget in AI Gateway Budgets & Spend.","type":"invalid_request_error","code":"upstream_rejected"}'
+    await g.chat.onRequestError({ agent: c, failure: { code: 'INVALID_REQUEST', message: GW }, signal: new AbortController().signal }, async () => undefined)
+    const apres = g.decisions.g1.notice
+    check('a gateway whose own budget is spent: the chat moves to another route, not to the next model of the same one', avant.indexOf('kybernos/') === 0 && apres !== null && apres.from === avant && (apres.to === null || apres.to.indexOf('kybernos/') !== 0), { avant, apres, chain: g.decisions.g1.chain })
+    const d2 = fakeAgent('g2', DEFAULT)
+    await g.chat.onPreStep({ agent: d2, step: 1, messages: [msg('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR')], modelSelection: DEFAULT }, async () => 'next')
+    check('...and the next new chat routes around that route', typeof g.decisions.g2.pick === 'string' && g.decisions.g2.pick.indexOf('kybernos/') !== 0, g.decisions.g2.pick)
+    const h = routing({ reg: { routingDecider: 'rules' } })
+    const e = fakeAgent('h1', DEFAULT)
+    await h.chat.onPreStep({ agent: e, step: 1, messages: [msg('Corrige ce bug dans mon projet')], modelSelection: DEFAULT }, async () => 'next')
+    const r400 = await h.chat.onRequestError({ agent: e, failure: { code: 'INVALID_REQUEST', message: '400: bad tool schema' }, signal: new AbortController().signal }, async () => 'engine')
+    check('...an ordinary 400 is still the engine\'s', r400 === 'engine' && h.decisions.h1.notice === null)
+  }
   // Golden recette 2026-12-09, K.27: a Free account (no card: a hard ceiling) asks for Sonnet with Kaby's long prompt; the server refuses it
   // because its worst case does not fit in what is left (402 insufficient_quota, « budget for the last 30 days is used up »), while a cheaper
   // model of the same route fits. The chat must move to a CHEAPER model of that route, never stay without a fallback and never go dearer.

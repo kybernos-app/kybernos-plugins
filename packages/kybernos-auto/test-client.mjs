@@ -282,7 +282,10 @@ ok('the ranking still lists every offer (d.list), not the deduplicated bubbles',
     const v = W.whyVue(t, { noms: {}, notes: {} }, en)
     ok('why: what Kaby read, in words', JSON.stringify(v.lu) === JSON.stringify([['Field', 'coding'], ['Level', 'expert'], ['Answer', 'agent, with tools'], ['Private data', 'no']]), JSON.stringify(v.lu))
     ok('...the filters and the A list as recorded', v.filtres.chips === 'Free' && v.filtres.liste === '12 models of the A list weighed · bar 85', JSON.stringify(v.filtres))
-    ok('...the pick, its list price and why', v.pick.nom === 'claude-opus-5-5' && v.pick.prix === '$3 / M tokens (list price)' && v.pick.phrase === 'The cheapest of the 4 models good enough (quality bar 85); score 90/100, the best was 97.', JSON.stringify(v.pick))
+    // The record's filters carry the slider the bar came from (owner, 2026-12-18: « bar 91.4 » with nothing to say why).
+    const vt = W.whyVue({ ...t, filtres: { free: false, local: false, zdr: false, europe: false, triangle: [47, 31, 22] } }, { noms: {}, notes: {} }, en)
+    ok('...the slider the bar came from is shown with the filters', vt.filtres.triangle === 'Better 47 · Cheaper 31 · Faster 22', JSON.stringify(vt.filtres))
+    ok('...the pick, its list price and why', v.pick.nom === 'claude-opus-5-5' && v.pick.prix === '$3 / M tokens (list price, 3 parts input to 1 output)' && v.pick.phrase === 'The cheapest of the 4 models good enough (quality bar 85); score 90/100, the best was 97.', JSON.stringify(v.pick))
     const nu = W.whyVue({ routed: true, pick: 'x/y' }, {}, en)
     ok('...a record without them draws none: no reading, no filters, no price, no sentence', nu.lu === null && nu.filtres === null && nu.pick.prix === '' && nu.pick.phrase === '' && nu.note === null && nu.retour === null && nu.membres === null)
     const n = W.whyVue({ routed: true, pick: 'z/m', raison: 'memoire', memoire: ['k:1'] }, { notes: { 'k:1': { tag: '#privacy', text: 'patients' } } }, en)

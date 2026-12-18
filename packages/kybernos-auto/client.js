@@ -1551,7 +1551,7 @@ window.__ModuleLoader__.load({
       if (p === null || typeof p !== 'object' || typeof p.prix !== 'number' || !Number.isFinite(p.prix)) return ''
       if (p.prix === 0) return kt('gratuit', 'free')
       const u = p.unite === 'M' || p.unite === undefined ? kt('M tokens', 'M tokens') : String(p.unite)
-      return '$' + (p.prix < 1 ? String(Math.round(p.prix * 1000) / 1000) : String(Math.round(p.prix * 100) / 100)) + ' / ' + u + kt(' (prix catalogue)', ' (list price)')
+      return '$' + (p.prix < 1 ? String(Math.round(p.prix * 1000) / 1000) : String(Math.round(p.prix * 100) / 100)) + ' / ' + u + kt(' (prix catalogue, 3 parts d’entrée pour 1 de sortie)', ' (list price, 3 parts input to 1 output)')
     }
     /** Why this pick, in one sentence, from the record's own facts. */
     const whyPhrase = (t, kt) => {
@@ -1603,9 +1603,12 @@ window.__ModuleLoader__.load({
         [kt('Données privées', 'Private data'), sig.sensible === true ? kt('oui', 'yes') : kt('non', 'no')]
       ].filter(Boolean)
       const f = t.filtres !== null && typeof t.filtres === 'object' ? t.filtres : null
+      // The routing triangle the bar came from (Better against Cheaper sets how close to the best model a pick must be).
+      const tri = f !== null && Array.isArray(f.triangle) && f.triangle.length === 3 ? kt('Meilleur {a} · Moins cher {b} · Plus rapide {c}', 'Better {a} · Cheaper {b} · Faster {c}').replace('{a}', String(f.triangle[0])).replace('{b}', String(f.triangle[1])).replace('{c}', String(f.triangle[2])) : null
       const chips = f === null ? null : [f.free ? kt('Gratuit', 'Free') : null, f.local ? kt('Sur mes machines', 'On my machines') : null, f.zdr ? 'ZDR' : null, f.europe ? kt('En Europe', 'In Europe') : null, f.privateAll ? kt('100 % privé', '100 % private') : null].filter(Boolean)
       const filtres = f === null && !Number.isFinite(t.candidats) ? null : {
         chips: chips === null ? null : (chips.length > 0 ? chips.join(' · ') : kt('aucun filtre', 'no filter')),
+        triangle: tri,
         liste: Number.isFinite(t.candidats) ? kt('{n} modèles de la liste A pesés', '{n} models of the A list weighed').replace('{n}', String(t.candidats)) + (Number.isFinite(t.bar) ? kt(' · barre {b}', ' · bar {b}').replace('{b}', String(t.bar)) : '') : null
       }
       const demoNotes = ctx && Array.isArray(ctx.demoNotes) ? ctx.demoNotes : []
@@ -1672,7 +1675,7 @@ window.__ModuleLoader__.load({
         let pas = 0
         const num = () => { pas += 1; return String(pas) }
         if (v.lu !== null) corps.push(bloc('read', choisi ? num() : null, kt('Ce que Kaby a lu', 'What Kaby read'), lignes(v.lu)))
-        if (v.filtres !== null && choisi) corps.push(bloc('filters', num(), kt('Filtres et liste A', 'Filters and the A list'), lignes([v.filtres.chips !== null ? [kt('Filtres', 'Filters'), v.filtres.chips] : null, v.filtres.liste !== null ? [kt('Liste A', 'A list'), v.filtres.liste] : null].filter(Boolean))))
+        if (v.filtres !== null && choisi) corps.push(bloc('filters', num(), kt('Filtres et liste A', 'Filters and the A list'), lignes([v.filtres.chips !== null ? [kt('Filtres', 'Filters'), v.filtres.chips] : null, v.filtres.triangle ? [kt('Curseur', 'Slider'), v.filtres.triangle] : null, v.filtres.liste !== null ? [kt('Liste A', 'A list'), v.filtres.liste] : null].filter(Boolean))))
         if (v.note !== null) corps.push(bloc('note', null, kt('Depuis ta mémoire', 'From your memory'), h('p', { className: 'kwy-note' }, h('span', { className: 'kwy-tag' }, v.note.tag), ' « ' + v.note.text + ' »')))
         if (v.pick !== null) corps.push(bloc('pick', num(), kt('Kaby choisit', 'Kaby picks'), h('div', null, h('p', { className: 'kwy-pick', 'data-kb': 'why-pick-name' }, v.pick.nom), v.pick.prix !== '' ? h('p', { className: 'kwy-dim' }, kt('Coût estimé : ', 'Estimated cost: ') + v.pick.prix) : null, v.pick.phrase !== '' ? h('p', null, v.pick.phrase) : null)))
         else if (v.cause !== '') corps.push(bloc('kept', null, kt('Modèle', 'Model'), h('p', null, (v.from !== '' ? v.from + ' · ' : '') + v.cause)))

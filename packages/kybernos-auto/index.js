@@ -973,7 +973,18 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     const notes = {}
     for (const x of mem.regles) notes[x.id] = { tag: '#privacy', text: x.text }
     for (const x of mem.recettes) notes[x.id] = { tag: '#routing', text: x.text }
-    envoyer(res, 200, { ok: true, auto: chat.reglages().auto, decision: rec, enfants, notes, noms: DEMO_NOMS })
+    // The models' own names (« Gemini 4 Neon », not « gemini-4-neon »), for the keys the record names.
+    const noms = { ...DEMO_NOMS }
+    try {
+      const voulues = new Set()
+      const ajoute = (r) => { if (r === null || typeof r !== 'object') return; for (const k of [r.pick, r.from].concat(Array.isArray(r.chain) ? r.chain : [])) if (typeof k === 'string') voulues.add(k); for (const t of Array.isArray(r.tours) ? r.tours : []) { if (t && typeof t.pick === 'string') voulues.add(t.pick); if (t && typeof t.from === 'string') voulues.add(t.from) } }
+      ajoute(rec)
+      for (const k of Object.keys(enfants)) ajoute(enfants[k])
+      if (voulues.size > 0 && pool !== null && typeof pool === 'object' && typeof pool.lire === 'function') {
+        for (const m of await pool.lire()) if (m && voulues.has(m.cle) && typeof m.nom === 'string' && m.nom.trim() !== '' && noms[m.cle] === undefined) noms[m.cle] = m.nom
+      }
+    } catch (e) { /* the keys stand in */ }
+    envoyer(res, 200, { ok: true, auto: chat.reglages().auto, decision: rec, enfants, notes, noms })
   } })
 
   // « ▶ Watch Auto Mode in a chat » (lot 6): the recorded scenarios, and the one armed for the next new chat.

@@ -418,7 +418,10 @@ export function createChatRouting (io) {
     const pol = await lirePolitique()
     const permis = catalogueAutorise(await io.catalogue(), pol.allowed)
     if (pol.allowed !== null && !permis.applique) log('routing: the owner\'s list of models names none of this computer\'s, it is not applied')
-    const cat = permis.cat
+    const bas = routesEnPanne()
+    const horsPanne = bas.size === 0 ? permis.cat : permis.cat.filter((m) => !(m && typeof m.cle === 'string' && bas.has(m.cle.slice(0, m.cle.indexOf('/')))))
+    // Every model on a route that is down: the catalogue is kept as it is (no model at all would answer either).
+    const cat = horsPanne.length > 0 ? horsPanne : permis.cat
     // The memory's notes (kybernos-memory): the #privacy rules this request falls under, and the #routing recipe of its field.
     let notes = { regles: [], recettes: [] }
     try { if (typeof io.notesMemoire === 'function') notes = io.notesMemoire() || notes } catch (e) { /* an unreadable memory changes nothing */ }
@@ -432,6 +435,13 @@ export function createChatRouting (io) {
   // Whether the account's budget refuses paid calls right now, asked of kybernos-cloud at most once a minute (a refusal seen by a chat counts too).
   // A used-up quota routes a new chat among the free models: a paid pick would only lose the turn (recette 2026-12-12, I.14).
   let budget = { vide: null, at: -Infinity }
+  // A route whose provider turns every call away whatever the model (the Kybernos Cloud gateway's own budget spent, seen on the owner's real
+  // profile 2026-12-18: « Team budget exceeded. Current spend: $50.01, limit: $50.00 », a 400 on every kybernos/* model): new chats route
+  // around it for ROUTE_BAS_MS, and a chat whose model failed so moves to another route, not to the next model of the same one.
+  const ROUTE_BAS_MS = 10 * 60_000
+  const ROUTE_BAS = /team budget exceeded|ai gateway budget|budgets? & spend/i
+  const routesBas = new Map()
+  const routesEnPanne = () => { const t = now(); const out = new Set(); for (const [r, jusque] of routesBas) { if (jusque > t) out.add(r); else routesBas.delete(r) } return out }
   const BUDGET_TTL_MS = 60_000
   const budgetVide = async () => {
     if (now() - budget.at < BUDGET_TTL_MS) return budget.vide
@@ -447,7 +457,7 @@ export function createChatRouting (io) {
   }
 
   /** The filters a decision is taken under: the picker's chips, the mode. */
-  const filtresDe = (reg) => ({ free: reg.gratuitSeul === true, local: reg.machinesSeul === true, zdr: reg.zdrTout === true, europe: reg.europe === true, mode: reg.mode, privateAll: reg.privateAll === true })
+  const filtresDe = (reg) => ({ free: reg.gratuitSeul === true, local: reg.machinesSeul === true, zdr: reg.zdrTout === true, europe: reg.europe === true, mode: reg.mode, privateAll: reg.privateAll === true, ...(Array.isArray(reg.triangle) ? { triangle: reg.triangle.slice() } : {}) })
   /** How many models of the « A » list the decision weighed, and its quality bar. */
   const etendue = (d) => (d !== null && d !== undefined && d.vue !== null && typeof d.vue === 'object' ? { candidats: Array.isArray(d.vue.list) ? d.vue.list.length : null, bar: Number.isFinite(d.vue.bar) ? d.vue.bar : null } : {})
 
@@ -678,7 +688,8 @@ export function createChatRouting (io) {
     try {
       rec = id === '' ? undefined : io.decisions()[id]
       if (rec === undefined || rec.routed !== true || (payload.signal && payload.signal.aborted === true)) return next()
-      if (IMMEDIATE.indexOf(code) < 0 && TRANSIENT.indexOf(code) < 0) return next()
+      const m0 = payload.failure && typeof payload.failure.message === 'string' ? payload.failure.message : ''
+      if (IMMEDIATE.indexOf(code) < 0 && TRANSIENT.indexOf(code) < 0 && !ROUTE_BAS.test(m0)) return next()
     } catch (e) { return next() }
     const downstream = await next()
     if (downstream !== undefined && downstream !== null && downstream.kind === 'retry') return downstream
@@ -694,6 +705,8 @@ export function createChatRouting (io) {
       const msg = payload.failure && typeof payload.failure.message === 'string' ? payload.failure.message : ''
       const route = failed.slice(0, failed.indexOf('/'))
       const compte = /budget_held|budget for the last|insufficient_quota/i.test(msg)
+      const enPanne = ROUTE_BAS.test(msg)
+      if (enPanne) { routesBas.set(route, now() + ROUTE_BAS_MS); log('routing: route ' + route + ' turns every call away (its provider budget is spent): new chats avoid it for ' + Math.round(ROUTE_BAS_MS / 60_000) + ' min') }
       let prix = null
       if (compte) {
         try { prix = new Map((await io.catalogue()).filter((m) => m && typeof m.prix === 'number').map((m) => [m.cle, m.prix])) } catch (e) { prix = null }
@@ -704,7 +717,7 @@ export function createChatRouting (io) {
       // After the chain, the free models: a used-up quota never refuses them (I.14: a free model answered in the same chat at once).
       const gratuits = compte && prix !== null ? [...prix.entries()].filter(([, p]) => p === 0).map(([c]) => c) : []
       const candidats = (rec.chain || []).concat(gratuits.filter((c) => (rec.chain || []).indexOf(c) < 0))
-      const suite = io.sains(candidats.filter((c) => tried.indexOf(c) < 0 && !(compte && c.slice(0, c.indexOf('/')) === route && !moinsCher(c))))
+      const suite = io.sains(candidats.filter((c) => tried.indexOf(c) < 0 && !(enPanne && c.slice(0, c.indexOf('/')) === route) && !(compte && c.slice(0, c.indexOf('/')) === route && !moinsCher(c))))
       const to = suite[0]
       if (to === undefined) { memoire(id, { tried, notice: { from: failed, to: null, code, at: now() } }); return downstream }
       const coupe = to.indexOf('/')
