@@ -18,7 +18,7 @@
 // Every effect is injected (files, llm, clock): the tests drive it with fakes.
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { LEVELS, FIELDS, STYLES, pourquoiChoix, decider, lireDemande, lectureSure, promptDecision, questionsDecision, lectureDecision, jsonDansTexte, vueDecision } from './routing.mjs'
+import { LEVELS, FIELDS, STYLES, pourquoiChoix, decider, lireDemande, lectureSure, promptDecision, questionsDecision, lectureDecision, jsonDansTexte, vueDecision, reglesApplicables, recetteApplicable } from './routing.mjs'
 
 /** The most chats remembered in the decisions file. */
 export const DECISIONS_MAX = 300
@@ -299,6 +299,8 @@ export function createChatRouting (io) {
   const enCours = new Map()
 
   const reglages = () => lireReglagesRoutage(io.reglagesBruts())
+  // A #routing recipe that picked a chat's (or a teammate's) model: counted for the Memory page's « recipe · N× ».
+  const recetteUtilisee = (id) => { try { if (typeof io.recetteUtilisee === 'function') io.recetteUtilisee(id) } catch (e) { /* a count never breaks a chat */ } }
 
   // The owner's policy, read at most every 10 minutes; a slow or failed read keeps the last one (or the app's own) and never holds a chat up.
   let politique = { at: -Infinity, v: { questions: null, allowed: null } }
@@ -316,12 +318,14 @@ export function createChatRouting (io) {
   }
 
   /** Read a request: private data first, on this computer; then the decision model (never sent private data); else the rules. */
-  async function lire (texte, reg, cat) {
+  async function lire (texte, reg, cat, mem = null) {
     const regles = lireDemande(texte, { prives: reg.privateList })
     const base = { field: regles.field, level: regles.level, style: regles.style, sensible: regles.sensible, prive: regles.prive }
     // The trace: what each reader said, shown as JSON on the « Try it » of the AI Routing page.
     const trace = { rules: { field: regles.field, level: regles.level, style: regles.style, sensible: regles.sensible }, model: null, request: null, ms: null, answer: null, raw: null }
     if (regles.sensible && reg.prive) return { sig: base, via: 'prive', trace }
+    // A #privacy rule of the memory covers this request: it is read here only, never sent to a decision model in the cloud.
+    if (mem !== null) { trace.memoire = mem.notes; return { sig: base, via: 'memoire', trace } }
     if (reg.decider === 'rules') return { sig: base, via: 'rules', trace }
     const delai = io.delaiMs || DELAI_DECISION_MS
     let brut = null
@@ -401,8 +405,13 @@ export function createChatRouting (io) {
     const permis = catalogueAutorise(await io.catalogue(), pol.allowed)
     if (pol.allowed !== null && !permis.applique) log('routing: the owner\'s list of models names none of this computer\'s, it is not applied')
     const cat = permis.cat
-    const lu = opts.sig !== undefined ? { sig: opts.sig, via: 'person', trace: null } : await lire(texte, reg, cat)
-    const r = decider(lu.sig, cat, { biais: opts.biais !== undefined ? opts.biais : reg.biais, vite: opts.biais !== undefined ? 0 : reg.vite, mode: opts.mode !== undefined ? opts.mode : reg.mode, budgetVide: opts.budgetVide === true, epingles: reg.pins, prive: reg.prive, zdrTout: reg.zdrTout, europe: reg.europe, gratuitSeul: reg.gratuitSeul, machinesSeul: reg.machinesSeul })
+    // The memory's notes (kybernos-memory): the #privacy rules this request falls under, and the #routing recipe of its field.
+    let notes = { regles: [], recettes: [] }
+    try { if (typeof io.notesMemoire === 'function') notes = io.notesMemoire() || notes } catch (e) { /* an unreadable memory changes nothing */ }
+    const mem = reglesApplicables(texte, notes.regles, reg.privateList)
+    const lu = opts.sig !== undefined ? { sig: opts.sig, via: 'person', trace: null } : await lire(texte, reg, cat, mem)
+    const recette = recetteApplicable(lu.sig.field, notes.recettes, opts.aide === true)
+    const r = decider(lu.sig, cat, { memoire: mem, recette, biais: opts.biais !== undefined ? opts.biais : reg.biais, vite: opts.biais !== undefined ? 0 : reg.vite, mode: opts.mode !== undefined ? opts.mode : reg.mode, budgetVide: opts.budgetVide === true, epingles: reg.pins, prive: reg.prive, zdrTout: reg.zdrTout, europe: reg.europe, gratuitSeul: reg.gratuitSeul, machinesSeul: reg.machinesSeul })
     return { sig: lu.sig, via: lu.via, trace: lu.trace, vue: vueDecision(lu.sig, r), r, cat, reg }
   }
 
@@ -499,13 +508,14 @@ export function createChatRouting (io) {
       if (role === null || (role.modality !== null && role.modality !== undefined && role.modality !== 'text')) { memoire(id, { routed: false, cause: 'role', team: m.team, role: m.role }); return next() }
       const texte = [role.prompt || '', texteDesMessages(payload.messages)].filter((x) => x !== '').join('\n\n').slice(0, 4000)
       if (texte === '') return next()
-      const d = await decide(texte, { biais: reg.teams[m.team].biais })
+      const d = await decide(texte, { biais: reg.teams[m.team].biais, aide: true })
       const sel = payload.modelSelection
       const from = sel !== null && sel !== undefined ? sel.provider + '/' + sel.model : null
       const chaineM = d.vue.pick === null ? [] : await joignables(d.vue.chain && d.vue.chain.length > 0 ? d.vue.chain : [d.vue.pick])
       const pickM = chaineM.length > 0 ? chaineM[0] : null
       if (d.sig.field === 'image' || d.sig.field === 'video' || pickM === null) { memoire(id, { routed: false, cause: pickM === null && d.sig.field !== 'image' && d.sig.field !== 'video' ? 'none' : 'media', team: m.team, role: m.role, sig: d.sig, via: d.via, from }); return next() }
-      memoire(id, { routed: true, team: m.team, role: m.role, sig: d.sig, via: d.via, pick: pickM, chain: chaineM, raison: d.vue.raison, pourquoi: pourquoiChoix(d.vue, pickM), notice: null, from })
+      memoire(id, { routed: true, team: m.team, role: m.role, sig: d.sig, via: d.via, pick: pickM, chain: chaineM, raison: d.vue.raison, pourquoi: pourquoiChoix(d.vue, pickM), notice: null, from, ...(d.r.recette ? { recette: d.r.recette } : {}), ...(d.r.memoire ? { memoire: d.r.memoire } : {}) })
+      if (d.r.recette && pickM === d.vue.pick) recetteUtilisee(d.r.recette)
       log('routing: teammate ' + m.team + '/' + m.role + ' (' + id + ') → ' + pickM + ' (' + d.sig.field + '/' + d.sig.level + ', ' + d.via + ')')
       if (pickM === from) return next()
       return basculer(agent, payload, pickM)
@@ -564,7 +574,8 @@ export function createChatRouting (io) {
       const voulu = chaineAvecChoix(reg, d === null ? null : d.vue)
       const chain = voulu.pick === null ? voulu.chain : await joignables(voulu.chain && voulu.chain.length > 0 ? voulu.chain : [voulu.pick])
       const pick = voulu.pick === null || chain.length === 0 ? null : chain[0]
-      memoire(id, { routed: true, ...(vide === true ? { budget: 'used_up' } : {}), sig: d === null ? null : d.sig, via: d === null ? 'fixed' : d.via, pick, chain, raison: reg.primary !== '' ? 'fixed' : (d === null ? null : d.vue.raison), pourquoi: d === null || pick === null || reg.primary !== '' ? null : pourquoiChoix(d.vue, pick), notice: null, from: sel.provider + '/' + sel.model })
+      if (d !== null && d.r.recette && pick !== null && pick === d.vue.pick && reg.primary === '') recetteUtilisee(d.r.recette)
+      memoire(id, { routed: true, ...(vide === true ? { budget: 'used_up' } : {}), ...(d !== null && d.r.recette ? { recette: d.r.recette } : {}), ...(d !== null && d.r.memoire ? { memoire: d.r.memoire } : {}), sig: d === null ? null : d.sig, via: d === null ? 'fixed' : d.via, pick, chain, raison: reg.primary !== '' ? 'fixed' : (d === null ? null : d.vue.raison), pourquoi: d === null || pick === null || reg.primary !== '' ? null : pourquoiChoix(d.vue, pick), notice: null, from: sel.provider + '/' + sel.model })
       // How to answer (Jev's third question): a plain reply without thinking, thinking on, or the default effort for an agent turn.
       const effort = pick === null || d === null ? undefined : await effortPour(pick, d.sig.style)
       if (pick === null || (pick === sel.provider + '/' + sel.model && (effort === undefined || effort === sel.reasoningEffort))) return next()
@@ -657,6 +668,10 @@ export function createChatRouting (io) {
       fr: 'Filtre « Sur mes machines » d’Auto Mode : ni cet ordinateur ni « Mon GPU » n’a de modèle autorisé à Auto Mode qui puisse répondre, et rien n’a été envoyé ailleurs. Ajoute un modèle de tes machines à Auto Mode (pastille A), choisis un modèle à la main, ou coupe le filtre dans le sélecteur de modèles.',
       en: '“On my machines” filter of Auto Mode: neither this computer nor “My GPU” has a model allowed to Auto Mode that can answer, and nothing was sent anywhere else. Add a model of your machines to Auto Mode (the A badge), pick a model by hand, or turn the filter off in the model picker.',
     },
+    'memoire-aucun': {
+      fr: 'Une note #privacy de ta mémoire couvre ce message, et aucun modèle qu’elle permet (cet ordinateur, « Mon GPU », un fournisseur sans conservation ou hébergé en Europe, selon la note) ne peut répondre : rien n’a été envoyé. Installe un modèle local, déclare un fournisseur ZDR, ou change la note dans Mémoire.',
+      en: 'A #privacy note of your memory covers this message, and no model it allows (this computer, “My GPU”, a provider that keeps nothing or hosted in Europe, as the note says) can answer: nothing was sent. Install a local model, declare a ZDR provider, or change the note in Memory.',
+    },
     'gratuit-aucun': {
       fr: 'Filtre « Gratuit » d’Auto Mode : aucun modèle gratuit autorisé à Auto Mode ne peut répondre, et rien n’a été envoyé. Ajoute un modèle gratuit à Auto Mode (pastille A) ou coupe le filtre dans le sélecteur de modèles.',
       en: '“Free” filter of Auto Mode: no free model allowed to Auto Mode can answer, and nothing was sent. Add a free model to Auto Mode (the A badge) or turn the filter off in the model picker.',
@@ -682,7 +697,7 @@ export function createChatRouting (io) {
     try { rec = io.decisions()[id] } catch (e) { return null }
     if (rec === undefined || rec === null || rec.routed !== true || rec.pick !== null) return null
     if (rec.raison === 'local-aucun' && reglages().mode === 'local') return rec.raison
-    if (rec.raison === 'prive-aucun') return rec.raison
+    if (rec.raison === 'prive-aucun' || rec.raison === 'memoire-aucun') return rec.raison
     if (rec.raison === 'private-aucun' && reglages().mode === 'private') return rec.raison
     if (rec.raison === 'zdr-aucun' && reglages().zdrTout === true) return rec.raison
     if (rec.raison === 'europe-aucun' && reglages().europe === true) return rec.raison

@@ -263,7 +263,16 @@ ok('the ranking still lists every offer (d.list), not the deduplicated bubbles',
   ok('a profile with only the old slider starts from its position (as the AI Routing page)', P.triangleDe({ biais: 2 }).join() === '100,0,0' && P.triangleDe({ biais: -2 }).join() === '0,100,0' && P.triangleDe({ triangle: [1, 2, 97] }).join() === '1,2,97')
   ok('the sentence: the count, the constraints, the lean, every chat', P.phraseAuto(12, { free: true, europe: true, zdr: false }, 'cheaper') === 'Auto Mode picks among 12 models with the A badge (free, hosted in Europe), and leans to cheaper. For every chat.', P.phraseAuto(12, { free: true, europe: true }, 'cheaper'))
   ok('...one model, no constraint, or a count not known', P.phraseAuto(1, {}, 'better') === 'Auto Mode picks among 1 model with the A badge, and leans to better. For every chat.' && P.phraseAuto(null, null, 'balanced') === 'Auto Mode picks among the models with the A badge, and leans to balanced. For every chat.')
-  ok('« From memory » reads only the notes tagged routing or privacy', JSON.stringify(P.notesRoutage({ items: [{ text: 'a', tags: ['routing'] }, { text: 'b', tags: ['ui'] }, { text: 'c', tags: ['privacy', 'routing'] }, { text: 7, tags: ['routing'] }, null] })) === '[{"tag":"#routing","text":"a"},{"tag":"#privacy","text":"c"}]' && P.notesRoutage(null).length === 0 && P.notesRoutage({ ok: false }).length === 0)
+  {
+    // Lot 4 (2026-12-18): « From memory » shows the rules and recipes AI Routing applies (/kybernos-auto/routing/memory), in plain words.
+    const n = P.notesRoutage({ regles: [{ id: 'k:1', text: 'Les données de mes patients ne doivent jamais être gardées', rule: { when: ['health'], require: ['zdr'], check: false } }, { text: 7 }],
+      recettes: [{ id: 'k:2', text: 'Pour le code, Opus pilote des workers DeepSeek', recipe: { fields: ['coding'], main: ['opus'], tasks: ['deepseek'] }, uses: 52 }, { id: 'k:3', text: 'pas lue', recipe: null, uses: 0 }] })
+    ok('« From memory »: the rules first, then the recipes, a broken row left out', n.length === 3 && n[0].tag === '#privacy' && n[1].tag === '#routing' && n[1].uses === 52 && n[0].uses === null, JSON.stringify(n))
+    ok('...a rule reads as where the data may go, and that a chat cannot loosen it', n[0].how === 'Health data → this computer, My GPU or ZDR only. A chat cannot loosen it.', n[0].how)
+    ok('...a recipe reads as who leads and who helps', n[1].how === 'Coding → Claude Opus leads, DeepSeek for subagents and team members.', n[1].how)
+    ok('...a recipe not read yet says so; an unclear rule says « to check »', /not read yet/.test(n[2].how) && n[2].check === true && /To check/.test(P.regleTxt({ when: 'any', require: ['local_or_zdr'], check: true })))
+    ok('...nothing to read is an empty list', P.notesRoutage(null).length === 0 && P.notesRoutage({ ok: false }).length === 0)
+  }
   ok('« Watch Auto Mode in a chat » stays behind a flag that is off (lot 6)', P.AUTO_REGARDER === false)
   let used = 0
   const wait = plugin.pages.autoPane({ n: 3, contraintes: { free: true }, onUse: () => { used += 1 } })

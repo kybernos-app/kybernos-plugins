@@ -1015,6 +1015,22 @@
     const KB_SEL_CHIPS = ['free', 'local', 'zdr', 'europe']
     /** The `route/model` key Auto Mode knows a row by; '' for a worker's model (Auto Mode does not route to workers). Pure. */
     const kbSelAutoCle = (row) => row !== null && typeof row === 'object' && row.kind === 'llm' && row.model && typeof row.model.id === 'string' ? row.owner + '/' + row.model.id : ''
+    /** The memory's #privacy rules (lot 4, 2026-12-18) as locks on the chips: a rule that keeps some data on the person's machines locks
+     *  « On my machines », one that allows no-retention providers too locks « No data kept · ZDR », one that asks for Europe locks « Hosted in
+     *  Europe ». Each lock keeps the notes behind it, to quote them. Pure. */
+    const kbSelMemoryLocks = (regles) => {
+      const locks = {}
+      for (const x of Array.isArray(regles) ? regles : []) {
+        if (x === null || typeof x !== 'object' || typeof x.text !== 'string' || x.rule === null || typeof x.rule !== 'object') continue
+        const req = Array.isArray(x.rule.require) ? x.rule.require : []
+        const keys = []
+        if (req.indexOf('local') >= 0) keys.push('local')
+        else if (req.indexOf('zdr') >= 0 || req.indexOf('local_or_zdr') >= 0) keys.push('zdr')
+        if (req.indexOf('eu') >= 0) keys.push('europe')
+        for (const k of keys) (locks[k] = locks[k] || []).push({ text: x.text, when: x.rule.when, check: x.rule.check === true })
+      }
+      return locks
+    }
     /** The answer of /kybernos-auto/seat, checked; null when it does not read (no Auto plugin: no badge, no chip). Pure. */
     const kbSelSeatState = (j) => {
       if (j === null || typeof j !== 'object' || j.ok !== true || !Array.isArray(j.whitelist)) return null
@@ -1025,7 +1041,8 @@
       return {
         scope: ['all', 'free', 'custom'].indexOf(j.scope) >= 0 ? j.scope : 'all', explicite: strs(j.explicite), whitelist: strs(j.whitelist),
         max: Number.isInteger(j.max) && j.max > 0 ? j.max : 64,
-        contraintes: { free: c.free === true, local: c.local === true, zdr: c.zdr === true, europe: c.europe === true }, flags
+        contraintes: { free: c.free === true, local: c.local === true, zdr: c.zdr === true, europe: c.europe === true }, flags,
+        locks: kbSelMemoryLocks(j.memoire !== null && typeof j.memoire === 'object' ? j.memoire.regles : [])
       }
     }
     /** Does a model pass the chips that are on? A model the routing knows nothing of passes none of them. Pure. */
@@ -1908,7 +1925,15 @@
         const inCount = rows.filter(inAuto).length
         const ruleTip = auto ? say([' En Auto Mode, c’est aussi une règle : Auto Mode ne choisit que ces modèles.', ' In Auto Mode this is also a rule: Auto Mode only picks these models.']) : ''
         return h('div', { className: 'abar', 'data-kb': 'model-seat-auto-bar' },
-          h('div', { className: 'chips', role: 'group', 'aria-label': say(['Filtres', 'Filters']) }, KB_SEL_CHIPS.map(k => h('button', { type: 'button', key: k, className: 'chip' + (auto ? ' rule' : ''), 'data-kb': 'model-seat-chip-' + k, 'aria-pressed': chipsOn[k] === true, disabled: autoBusy, ...title(CHIP_LABELS[k][1] + ruleTip), onClick: () => toggleChip(k) }, CHIP_LABELS[k][0]))),
+          h('div', { className: 'chips', role: 'group', 'aria-label': say(['Filtres', 'Filters']) }, KB_SEL_CHIPS.map(k => {
+            const lock = autoSeat.locks && autoSeat.locks[k]
+            // Locked by a #privacy note of the memory: Auto Mode applies it to the messages it covers, whatever the chip says; the chip
+            // still filters this list when pressed. The tooltip quotes the note.
+            const lockTip = lock ? '\n\n' + say(['Verrouillé par ta mémoire (#privacy) : ', 'Locked by your memory (#privacy): ']) + lock.map(n => '« ' + (n.text.length > 140 ? n.text.slice(0, 139) + '…' : n.text) + ' »').join(' ') +
+              say([' Auto Mode l’applique aux messages concernés, même chip éteinte. Pour la changer, change la note dans Mémoire.', ' Auto Mode applies it to the messages it covers, even with the chip off. To change it, change the note in Memory.']) : ''
+            return h('button', { type: 'button', key: k, className: 'chip' + (auto ? ' rule' : '') + (lock ? ' locked' : ''), 'data-kb': 'model-seat-chip-' + k, 'data-locked': lock ? 'true' : undefined, 'aria-pressed': chipsOn[k] === true, disabled: autoBusy, ...title(CHIP_LABELS[k][1] + ruleTip + lockTip), onClick: () => toggleChip(k) },
+              lock ? h('span', { className: 'lock', 'aria-hidden': true }, h('svg', { width: 11, height: 11, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }, h('rect', { x: 5, y: 11, width: 14, height: 10, rx: 2 }), h('path', { d: 'M8 11V7a4 4 0 0 1 8 0v4' }))) : null, CHIP_LABELS[k][0])
+          })),
           h('div', { className: 'acount' },
             h('span', { className: 'dim', 'data-kb': 'model-seat-auto-count' }, rows.length + say([' affichés · ', ' shown · ']) + inCount + say([' en Auto Mode', ' in Auto Mode'])),
             h('button', { type: 'button', className: 'alink' + (aOnly ? ' on' : ''), 'data-kb': 'model-seat-a-only', 'aria-pressed': aOnly, ...title(say(['Ne montrer que les modèles qu’Auto Mode peut utiliser', 'Show only the models Auto Mode may use'])), onClick: () => setAOnly(!aOnly) }, h('span', { className: 'abadge on mini', 'aria-hidden': true }, 'A'), say(['seulement', 'only'])),

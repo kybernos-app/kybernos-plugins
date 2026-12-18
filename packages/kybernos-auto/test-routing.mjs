@@ -912,5 +912,87 @@ console.log('« Mon GPU » and « 100 % privé » (step 4, 2026-12-11)')
   check('the Auto and Study health probes skip « Mon GPU »: nothing is sent, it counts as healthy', sondes === 0 && s1.etat === 'ok' && s2.etat === 'ok' && s1.code === 'NOT_PROBED')
 }
 
+console.log('the memory steers Auto Mode: #privacy rules and #routing recipes (lot 4)')
+{
+  const { reglesApplicables, recetteApplicable, categoriesPrivees, regleSure, PRIVATE_CATEGORIES: CATS_ROUTE, REQUIRES } = await import('./routing.mjs')
+  const memNotes = await import('../kybernos-memory/routing-notes.mjs')
+  const { notesDesLecons, lecteurNotes, empreinte } = await import('./memoire.mjs')
+  check('the categories and requirements are the same on both sides (kybernos-memory freezes, kybernos-auto applies)', CATS_ROUTE.join() === memNotes.PRIVATE_CATEGORIES.join() && REQUIRES.join() === memNotes.REQUIRES.join())
+  check('...and so is the fingerprint of a note', empreinte('  Les données  de MES patients ') === memNotes.empreinte('les donnees de mes patients'))
+  const SANTE = [{ id: 'k:sante', rule: { when: ['health'], require: ['local_or_zdr'] } }]
+  check('a message with health words falls under a health rule; one without does not', reglesApplicables('Résume le dossier de ma patiente Mme Durand', SANTE).zdr === true && reglesApplicables('Écris un poème sur la mer', SANTE) === null)
+  check('...a rule about payslips does not cover health data', reglesApplicables('ordonnance de Mme Durand', [{ id: 'p', rule: { when: ['payslip'], require: ['local'] } }]) === null)
+  check('...an IBAN is bank data, a social security number social data, words of the private list the list', categoriesPrivees('FR76 3000 6000 0112 3456 7890 189').indexOf('bank') >= 0 && categoriesPrivees('1 85 05 78 006 084 36').indexOf('social') >= 0 && categoriesPrivees('le dossier Martin', ['martin']).indexOf('list') >= 0)
+  check('a stored rule that does not read is the strictest one, « to check »', JSON.stringify(regleSure({ when: 'everything', require: ['cloud'] })) === JSON.stringify({ when: 'any', require: ['local_or_zdr'], check: true }) && regleSure(null).check === true)
+
+  // Hardening only: whatever the rule, the models left are a subset of the ones without it.
+  const sigS = { field: 'medical', level: 'normal', style: 'agent', sensible: false }
+  const POOLM = POOL.concat([M('scaleway/eu', 2, { medical: 80, generic: 80 }, { europe: true }), M('kybernos/med', 4, { medical: 92, generic: 90 })])
+  const POOLX = POOLM.map((m) => (m.scores.medical === undefined ? { ...m, scores: { ...m.scores, medical: m.scores.generic } } : m))
+  const sans = decider(sigS, POOLX, {})
+  const cles = (r) => r.list.map((x) => x.m.cle).sort().join()
+  for (const req of [['local'], ['zdr'], ['local_or_zdr'], ['eu'], ['zdr', 'eu']]) {
+    const mem = reglesApplicables('ordonnance pour un patient', [{ id: 'n', rule: { when: 'any', require: req } }])
+    const avec = decider(sigS, POOLX, { memoire: mem })
+    check('a #privacy rule (' + req.join('+') + ') only takes models away, never adds one', avec.list.every((x) => sans.list.some((y) => y.m.cle === x.m.cle)) && avec.list.length < sans.list.length, cles(avec))
+  }
+  const zdrOn = decider(sigS, POOLX, { zdrTout: true })
+  const zdrEu = decider(sigS, POOLX, { zdrTout: true, memoire: reglesApplicables('patient', [{ id: 'n', rule: { when: 'any', require: ['eu'] } }]) })
+  check('a rule never loosens a setting already on: « ZDR only » + a Europe rule keeps both', zdrEu.list.every((x) => zdrOn.list.some((y) => y.m.cle === x.m.cle)) && zdrEu.list.every((x) => x.m.local === true || (x.m.zdr === true && x.m.europe === true)), cles(zdrEu))
+  check('...turning the page\'s private-data switch off does not turn a memory rule off', decider(sigS, POOLX, { prive: false, memoire: reglesApplicables('patient', SANTE) }).list.every((x) => x.m.local === true || x.m.zdr === true))
+  const vide = decider(sigS, POOLX.filter((m) => m.local !== true && m.zdr !== true), { memoire: reglesApplicables('patient', SANTE) })
+  check('no model the rule allows: no pick, the reason names the memory', vide.pick === null && vide.raison === 'memoire-aucun', vide.raison)
+
+  // A PII message, through the whole decision: routed to this computer or a ZDR provider, never to a cloud decision model.
+  const lecons = [
+    { ts: '2026-12-12T10:00:00.000Z', text: 'Les données de mes patients ne doivent jamais être gardées par un fournisseur.', tags: ['privacy'], uses: 0, lastUsed: null },
+    { ts: '2026-12-02T10:00:00.000Z', text: 'Pour le code, je préfère Opus qui pilote des workers DeepSeek.', tags: ['routing', 'code'], uses: 0, lastUsed: null }
+  ]
+  for (const l of lecons) memNotes.figerRegles(l)
+  const notes = notesDesLecons('default', lecons)
+  check('the frozen rule and recipe are read back from the lessons as stored', notes.regles.length === 1 && notes.regles[0].pending === false && notes.regles[0].rule.when.join() === 'health' && notes.recettes[0].recipe.main.join() === 'opus' && notes.recettes[0].recipe.tasks.join() === 'deepseek', notes)
+  const stale = notesDesLecons('default', [{ ...lecons[0], text: lecons[0].text + ' Sauf les noms.' }])
+  check('a rule frozen from an older text counts as the strictest rule until it is read again', stale.regles[0].pending === true && stale.regles[0].rule.when === 'any' && stale.regles[0].rule.require.join() === 'local_or_zdr')
+  const unread = notesDesLecons('default', [{ ts: 'x', text: 'mes clients', tags: ['privacy'] }, { ts: 'y', text: 'Opus pour tout', tags: ['routing'] }])
+  check('a #privacy note never read is the strictest rule; a #routing one never read is not used', unread.regles[0].rule.check === true && unread.recettes[0].recipe === null)
+  let decisionsAsked = 0
+  const POOLC = POOLX.concat([M('kybernos/claude-opus-5-5', 15, { coding: 97, generic: 96, medical: 90 }), M('kybernos/deepseek-v4-flash', 0.3, { coding: 80, generic: 78, medical: 60 })])
+  const wm = routing({ io: { catalogue: async () => POOLC, notesMemoire: () => notes, decideursDecision: () => [{ cle: 'kybernos/jev', id: 'jev' }], demanderDecision: async () => { decisionsAsked += 1; return { answers: [{ name: 'field', choice: 'coding' }] } } } })
+  const dp = await wm.chat.decide('Prépare le compte rendu de ma patiente Mme Durand : diagnostic et ordonnance.')
+  check('a message with patient data is routed to this computer or a ZDR provider (the rule of the note)', dp.r.pick !== null && (dp.r.pick.m.local === true || dp.r.pick.m.zdr === true) && dp.r.list.every((x) => x.m.local === true || x.m.zdr === true) && dp.r.memoire.join() === notes.regles[0].id, dp.r.pick && dp.r.pick.m.cle)
+  check('...it is read on this computer only: no decision model is asked', decisionsAsked === 0 && dp.via === 'memoire')
+  check('...the decision keeps which note applied', dp.vue.memoire.join() === notes.regles[0].id && dp.vue.raison === 'memoire')
+
+  // The recipe is passed to the pick, inside the « A » list and every constraint.
+  check('the recipe of a field: the chat\'s families, the helpers\' ones, another field none', recetteApplicable('coding', notes.recettes).familles.join() === 'opus' && recetteApplicable('coding', notes.recettes, true).familles.join() === 'deepseek' && recetteApplicable('legal', notes.recettes) === null)
+  const dc = await wm.chat.decide('Corrige le bug de paiement dans le code du checkout')
+  check('a coding request follows the recipe: Opus leads the chat', dc.r.recette === notes.recettes[0].id && /opus/.test(dc.r.pick.m.cle) && dc.vue.raison === 'recette', dc.r.pick && dc.r.pick.m.cle)
+  const da = await wm.chat.decide('Corrige le bug de paiement dans le code du checkout', { aide: true })
+  check('...its subagents and team members get DeepSeek', /deepseek/.test(da.r.pick.m.cle) && da.r.recette === notes.recettes[0].id, da.r.pick && da.r.pick.m.cle)
+  const dsansOpus = decider({ field: 'coding', level: 'normal', style: 'agent' }, POOLC.filter((m) => !/opus/.test(m.cle)), { recette: recetteApplicable('coding', notes.recettes) })
+  check('...a recipe naming no model left (outside « A » or a chip) changes nothing', dsansOpus.recette === null && dsansOpus.pick !== null)
+  const dfree = decider({ field: 'coding', level: 'normal', style: 'agent' }, POOLC, { gratuitSeul: true, recette: recetteApplicable('coding', notes.recettes) })
+  check('...a recipe never breaks a constraint (« Free » on: no Opus)', dfree.pick === null || !/opus/.test(dfree.pick.m.cle))
+  const dpin = decider({ field: 'coding', level: 'normal', style: 'agent' }, POOLC, { epingles: { 'coding/normal': 'kybernos/haiku' }, recette: recetteApplicable('coding', notes.recettes) })
+  check('...a pin of the page wins over a recipe', dpin.pick.m.cle === 'kybernos/haiku' && dpin.recette === null)
+
+  // The reader of every team's lessons, read again only when a file changes; the count of a recipe followed by a chat.
+  const home = mkdtempSync(join(tmpdir(), 'kar-mem-'))
+  mkdirSync(join(home, 'kybers', 'default', 'memory'), { recursive: true })
+  const f = join(home, 'kybers', 'default', 'memory', 'lessons.jsonl')
+  writeFileSync(f, lecons.map((l) => JSON.stringify(l)).join('\n') + '\n{broken\n')
+  const lire = lecteurNotes(join(home, 'kybers'))
+  const v1 = lire()
+  check('the reader finds the rule and the recipe, a broken line skipped', v1.regles.length === 1 && v1.recettes.length === 1 && lire() === v1)
+  writeFileSync(f, JSON.stringify(lecons[1]) + '\n')
+  check('...and reads again when the file changes', lire().regles.length === 0)
+  const counts = {}
+  const wc = routing({ reg: { routingDecider: 'rules' }, io: { catalogue: async () => POOLC, notesMemoire: () => notes, recetteUtilisee: (id) => { counts[id] = (counts[id] || 0) + 1 } } })
+  const ag = fakeAgent('rc1', DEFAULT)
+  await wc.chat.onPreStep({ agent: ag, step: 1, modelSelection: DEFAULT, messages: [msg('Corrige le bug de paiement dans le code du checkout')] }, async () => 'next')
+  check('a chat routed by a recipe counts one use of it', counts[notes.recettes[0].id] === 1 && wc.decisions.rc1 && wc.decisions.rc1.recette === notes.recettes[0].id, { counts, d: wc.decisions.rc1 })
+  rmSync(home, { recursive: true, force: true })
+}
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed')
 process.exit(failed === 0 ? 0 : 1)

@@ -23,6 +23,7 @@ import { appendFileSync, closeSync, mkdirSync, openSync, readdirSync, readFileSy
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { rank } from './relevance.mjs'
+import { figerRegles } from './routing-notes.mjs'
 
 export const LESSON_MAX_CHARS = 500
 export const LESSONS_MAX_COUNT = 50
@@ -228,6 +229,9 @@ const present = (kyber, lesson, now) => {
     id: lessonId(kyber, lesson), kyber, text: lesson.text, tags: lesson.tags, uses: lesson.uses, lastUsed: lesson.lastUsed, ts: lesson.ts,
     title: heads.title, summary: heads.summary, titled: heads.own, summarized: heads.ownSummary,
     from: typeof lesson.from === 'string' ? lesson.from : null,
+    // What AI Routing makes of a #privacy or #routing lesson, read once from its text (routing-notes.mjs).
+    privacyRule: lesson.privacyRule !== null && typeof lesson.privacyRule === 'object' ? lesson.privacyRule : null,
+    routingRecipe: lesson.routingRecipe !== null && typeof lesson.routingRecipe === 'object' ? lesson.routingRecipe : null,
     ageMinutes: Number.isFinite(when) ? Math.max(0, Math.round((now - when) / 60000)) : null,
   }
 }
@@ -247,6 +251,8 @@ export const listLessons = (options = {}) => {
   for (const kyber of kybers) for (const lesson of readLessons(kyber)) rows.push(present(kyber, lesson, now))
   const counts = { all: rows.length, used: rows.filter((r) => r.uses > 0).length }
   if (options.used === true) rows = rows.filter((r) => r.uses > 0)
+  // One tag (the Memory page's tag filter: #routing, #privacy…).
+  if (typeof options.tag === 'string' && options.tag !== '') { const tag = options.tag.toLowerCase(); rows = rows.filter((r) => r.tags.indexOf(tag) >= 0) }
   const window = ADDED_WINDOW_MIN[options.added]
   if (window !== undefined) rows = rows.filter((r) => r.ageMinutes !== null && r.ageMinutes <= window)
   const q = options.q === undefined ? '' : String(options.q).trim()
@@ -325,6 +331,7 @@ export const addLesson = (kyber, input) => {
     if (typeof input.from === 'string' && input.from.trim() !== '') fresh.from = input.from.trim().slice(0, 80)
     setHead(fresh, 'title', input.title, LESSON_TITLE_MAX)
     setHead(fresh, 'summary', input.summary, LESSON_SUMMARY_MAX)
+    figerRegles(fresh)
     let kept = lessons.concat([fresh])
     let evicted = []
     if (kept.length > LESSONS_MAX_COUNT) {
@@ -365,9 +372,29 @@ export const updateLesson = (id, patch) => {
     if (changes.tags !== undefined) lesson.tags = cleanTags(changes.tags)
     if (changes.title !== undefined) setHead(lesson, 'title', changes.title === null ? '' : changes.title, LESSON_TITLE_MAX)
     if (changes.summary !== undefined) setHead(lesson, 'summary', changes.summary === null ? '' : changes.summary, LESSON_SUMMARY_MAX)
+    figerRegles(lesson)
     writeJsonlAtomic(lessonsFile(found.kyber), found.lessons, found.keptRaw)
     return { ok: true, lesson: present(found.kyber, lesson, Date.now()) }
   })
+}
+
+/**
+ * Reads the #privacy and #routing lessons another writer tagged (the agent's CLI) into their rule, once: a lesson whose rule is already
+ * there and matches its text is not touched, so a rule never changes while its note stays the same. Answers how many lessons changed.
+ */
+export const figerToutesLesRegles = () => {
+  let n = 0
+  for (const kyber of listKybers()) {
+    // A dry run on copies first: most agent teams have nothing to read, and their file is not even locked.
+    if (!readLessons(kyber).some((l) => figerRegles(JSON.parse(JSON.stringify(l))))) continue
+    withLock(kyber, () => {
+      const { rows: rawRows, keptRaw } = readJsonlParts(lessonsFile(kyber))
+      let changed = 0
+      for (const r of rawRows) if (typeof r.text === 'string' && figerRegles(r)) changed += 1
+      if (changed > 0) { writeJsonlAtomic(lessonsFile(kyber), rawRows, keptRaw); n += changed }
+    })
+  }
+  return n
 }
 
 /** Removes a lesson — into the archive, like the cap does: deleting is still recoverable by hand. */
@@ -479,6 +506,7 @@ export const retouchLesson = (id, fields) => {
       if (typeof f[key] === 'string' && f[key].trim() !== '') lesson[key] = f[key]
       else if (f[key] === null) delete lesson[key]
     }
+    figerRegles(lesson)
     writeJsonlAtomic(lessonsFile(found.kyber), found.lessons, found.keptRaw)
     return { ok: true, id: lessonId(found.kyber, lesson), lesson: present(found.kyber, lesson, Date.now()) }
   })

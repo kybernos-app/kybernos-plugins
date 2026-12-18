@@ -28,6 +28,7 @@ import { localProgram } from './route-auth.mjs'
 import { catalogue as catalogueRoutage, lecteurJson, maxima, scoresTexte } from './scores.mjs'
 import { TEAM_ID, createChatRouting, decideursDecision, decideursNuage, lireObjet, modelesOllama, lireReglagesRoutage, recommandes, triangleOk, vueWorkers } from './chat.mjs'
 import { lecteurEquipes, nomDuMembre } from './equipes.mjs'
+import { lecteurNotes } from './memoire.mjs'
 import { FIELDS, LEVELS, MODES, pourquoiChoix, phrasePourquoi } from './routing.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
 // (kybernos-plugin/trusted-authority.mjs); absent or failing, it answers false and the guard stays loopback-only.
@@ -664,6 +665,9 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
   const cacheFichier = join(home, 'kybernos', 'routing-cache.json')
   const requetesFichier = join(home, 'kybernos', 'routing-requests.json')
   const santeFichier = join(home, 'kybernos', 'auto-health.json')
+  const recettesFichier = join(home, 'kybernos', 'routing-recipes.json')
+  const kybersRacine = typeof process.env.KYBERNOS_MEMORY_KYBERS === 'string' && process.env.KYBERNOS_MEMORY_KYBERS.trim() !== '' ? process.env.KYBERNOS_MEMORY_KYBERS.trim() : join(home, 'kybers')
+  const notesMemoire = lecteurNotes(kybersRacine)
   const pool = creerPoolRoutage({ home, univers, reglagesFichier, horloge, llm })
   const chat = createChatRouting({
     reglagesBruts: () => lireObjet(reglagesFichier),
@@ -695,6 +699,13 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
     budgetVide: () => { const f = globalThis[Symbol.for('kybernos.budget')]; return typeof f === 'function' ? f() : Promise.resolve(null) },
     demanderDecision: decide !== undefined ? decide : (body) => { const f = globalThis[Symbol.for('kybernos.decide')]; return typeof f === 'function' ? f(body) : Promise.resolve(null) },
     now: horloge,
+    // The memory's #privacy rules and #routing recipes (kybernos-memory's lessons), and the recipes' use counts.
+    notesMemoire,
+    recetteUtilisee: (id) => {
+      const c = lireObjet(recettesFichier)
+      c[id] = (Number.isFinite(c[id]) ? c[id] : 0) + 1
+      writeFileAtomically(recettesFichier, JSON.stringify(c) + '\n')
+    },
     // The Agent Teams in AI Routing: the teammate's name, and its role in <home>/kybers/<team>/kyber.yml.
     nomDuMembre,
     roleDeLEquipe: lecteurEquipes(home),
@@ -707,7 +718,16 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
     },
     log: log || ((l) => console.log('[kybernos-auto] ' + l))
   })
-  return { chat, pool, fichiers: { reglagesFichier, sessionsFichier, decisionsFichier, cacheFichier, requetesFichier } }
+  /** The memory's routing notes as the picker and the Memory page show them, each recipe with its use count. */
+  const vueMemoire = () => {
+    const n = notesMemoire()
+    const c = lireObjet(recettesFichier)
+    return {
+      regles: n.regles.map((x) => ({ id: x.id, text: x.text, rule: x.rule, pending: x.pending === true })),
+      recettes: n.recettes.map((x) => ({ id: x.id, text: x.text, recipe: x.recipe, pending: x.pending === true, uses: Number.isFinite(c[x.id]) ? c[x.id] : 0 }))
+    }
+  }
+  return { chat, pool, vueMemoire, fichiers: { reglagesFichier, sessionsFichier, decisionsFichier, cacheFichier, requetesFichier, recettesFichier } }
 }
 
 /** The workers (external coding agents) as the page shows them: plan usage, next-task model, tasks this week. Read-only. */
@@ -825,8 +845,16 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     envoyer(res, 200, {
       ok: true, scope: reg.scope, explicite: reg.whitelist, whitelist: typeof pool.effective === 'function' ? await pool.effective() : reg.whitelist, max: WHITELIST_MAX,
       contraintes: { free: rr.gratuitSeul === true, local: rr.machinesSeul === true, zdr: rr.zdrTout === true, europe: rr.europe === true },
+      memoire: typeof routage.vueMemoire === 'function' ? routage.vueMemoire() : { regles: [], recettes: [] },
       models
     })
+  } })
+
+  // The memory's #privacy rules and #routing recipes as AI Routing applies them (the Memory page's « How Kaby uses it », the counts).
+  webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/routing/memory', handler: async (req, res) => {
+    if (!lireOrigine(req, res)) return
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end('GET expected'); return }
+    envoyer(res, 200, { ok: true, ...(typeof routage.vueMemoire === 'function' ? routage.vueMemoire() : { regles: [], recettes: [] }) })
   } })
 
   webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/routing/settings', handler: async (req, res) => {

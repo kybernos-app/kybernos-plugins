@@ -1079,11 +1079,42 @@ window.__ModuleLoader__.load({
         : kt('Auto Mode choisit parmi les modèles à pastille A', 'Auto Mode picks among the models with the A badge')
       return combien + (noms.length > 0 ? ' (' + noms.join(', ') + ')' : '') + kt(', et penche vers ', ', and leans to ') + vers + kt('. Pour tous les chats.', '. For every chat.')
     }
-    /** The memory notes that steer the routing, read only: the lessons tagged « routing » or « privacy » (lot 3: a slot; lot 4 wires them). */
+    // The memory's notes as AI Routing applies them (lot 4, 2026-12-18): a #privacy note is a fixed rule, a #routing note a recipe.
+    const CATS = { identity: ['identité', 'identity'], bank: ['bancaires', 'bank'], payslip: ['de paie', 'payslip'], social: ['de sécurité sociale', 'social security'], tax: ['fiscales', 'tax'], health: ['de santé', 'health'], password: ['de mots de passe', 'password'], list: ['de ta liste privée', 'private list'] }
+    const FAMS = { opus: 'Claude Opus', sonnet: 'Claude Sonnet', haiku: 'Claude Haiku', fable: 'Claude Fable', claude: 'Claude', gpt: 'GPT', codex: 'Codex', deepseek: 'DeepSeek', qwen: 'Qwen', mistral: 'Mistral', magistral: 'Magistral', codestral: 'Codestral', llama: 'Llama', gemini: 'Gemini', gemma: 'Gemma', kimi: 'Kimi', glm: 'GLM', flint: 'Flint', liquid: 'Liquid', grok: 'Grok', minimax: 'MiniMax', jev: 'Jev' }
+    const CHAMPS_RECETTE = { finance: ['Finance', 'Finance'], legal: ['Juridique', 'Legal'], medical: ['Santé', 'Medical'], coding: ['Code', 'Coding'], writing: ['Rédaction', 'Writing'], image: ['Images', 'Images'], video: ['Vidéos', 'Videos'] }
+    /** A frozen #privacy rule in one sentence: « Health data → this computer, My GPU or ZDR only. » Pure. */
+    const regleTxt = (r) => {
+      const o = r !== null && typeof r === 'object' ? r : {}
+      const req = Array.isArray(o.require) ? o.require : ['local_or_zdr']
+      const quoi = o.when === 'any' || !Array.isArray(o.when) || o.when.length === 0 ? kt('Données privées', 'Private data')
+        : o.when.map((c) => (CATS[c] ? kt('données {c}', '{c} data').replace('{c}', kt(CATS[c][0], CATS[c][1])) : c)).join(', ')
+      const ou = []
+      if (req.indexOf('local') >= 0) ou.push(kt('cet ordinateur ou My GPU seulement', 'this computer or My GPU only'))
+      else if (req.indexOf('zdr') >= 0 || req.indexOf('local_or_zdr') >= 0) ou.push(kt('cet ordinateur, My GPU ou ZDR seulement', 'this computer, My GPU or ZDR only'))
+      if (req.indexOf('eu') >= 0) ou.push(kt('hébergé en Europe', 'hosted in Europe'))
+      return quoi.charAt(0).toUpperCase() + quoi.slice(1) + ' → ' + ou.join(' + ') + kt('. Un chat ne peut pas l’assouplir.', '. A chat cannot loosen it.') + (o.check === true ? kt(' À vérifier : la note n’est pas claire, la règle la plus stricte est prise.', ' To check: the note is not clear, the strictest rule is taken.') : '')
+    }
+    /** A frozen #routing recipe in one sentence: « Coding → Claude Opus leads, DeepSeek for subagents and team members. » Pure. */
+    const recetteTxt = (r) => {
+      if (r === null || typeof r !== 'object') return kt('Recette pas encore lue : ouvre la mémoire.', 'Recipe not read yet: open Memory.')
+      const nom = (l) => (Array.isArray(l) ? l : []).map((f) => FAMS[f] || f).join(', ')
+      const champs = Array.isArray(r.fields) && r.fields.length > 0 ? r.fields.map((f) => (CHAMPS_RECETTE[f] ? kt(CHAMPS_RECETTE[f][0], CHAMPS_RECETTE[f][1]) : f)).join(', ') : kt('Toute demande', 'Any request')
+      const morceaux = []
+      if (Array.isArray(r.main) && r.main.length > 0) morceaux.push(kt('{m} mène', '{m} leads').replace('{m}', nom(r.main)))
+      if (Array.isArray(r.tasks) && r.tasks.length > 0) morceaux.push(kt('{m} pour les subagents et membres d’équipe', '{m} for subagents and team members').replace('{m}', nom(r.tasks)))
+      if (morceaux.length === 0) return kt('Aucun modèle nommé : Auto Mode ne peut pas suivre cette recette telle quelle.', 'No model named: Auto Mode cannot follow this recipe as it is.')
+      return champs + ' → ' + morceaux.join(', ') + '.'
+    }
+    /** The notes of /kybernos-auto/routing/memory as the pane lists them: the rules first, then the recipes with their use count. Pure. */
     const notesRoutage = (j) => {
-      const items = j !== null && typeof j === 'object' && Array.isArray(j.items) ? j.items : []
-      return items.filter((x) => x !== null && typeof x === 'object' && typeof x.text === 'string' && Array.isArray(x.tags) && x.tags.some((t) => t === 'routing' || t === 'privacy'))
-        .slice(0, 5).map((x) => ({ tag: '#' + (x.tags.indexOf('privacy') >= 0 ? 'privacy' : 'routing'), text: x.text.length > 160 ? x.text.slice(0, 159) + '…' : x.text }))
+      const o = j !== null && typeof j === 'object' ? j : {}
+      const court = (t) => (t.length > 160 ? t.slice(0, 159) + '…' : t)
+      const regles = (Array.isArray(o.regles) ? o.regles : []).filter((x) => x && typeof x.text === 'string')
+        .map((x) => ({ tag: '#privacy', text: court(x.text), how: regleTxt(x.rule), check: !!(x.rule && x.rule.check), uses: null }))
+      const recettes = (Array.isArray(o.recettes) ? o.recettes : []).filter((x) => x && typeof x.text === 'string')
+        .map((x) => ({ tag: '#routing', text: court(x.text), how: recetteTxt(x.recipe), check: !x.recipe || x.recipe.check === true, uses: Number.isFinite(x.uses) ? x.uses : 0 }))
+      return regles.concat(recettes).slice(0, 8)
     }
     /** « ▶ Watch Auto Mode in a chat » comes with lot 6: hidden until then. */
     const AUTO_REGARDER = false
@@ -1104,7 +1135,7 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         vivant.current = true
         lire()
-        fetch('/kybernos-memory/lessons?limit=200').then((r) => r.json()).then((j) => { if (vivant.current) setNotes(notesRoutage(j)) }).catch(() => { if (vivant.current) setNotes([]) })
+        fetch('/kybernos-auto/routing/memory').then((r) => r.json()).then((j) => { if (vivant.current) setNotes(notesRoutage(j)) }).catch(() => { if (vivant.current) setNotes([]) })
         return () => { vivant.current = false }
       }, [])
       const ecrire = (patch) => fetch('/kybernos-auto/routing/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) })
@@ -1158,7 +1189,10 @@ window.__ModuleLoader__.load({
           h('div', { className: 'kap-h' }, h('b', null, kt('Depuis la mémoire', 'From memory')), h('span', { className: 'kap-dim' }, kt('règles que Kaby suit, sans réglage', 'rules Kaby follows, no setting needed'))),
           notes === null ? h('span', { className: 'kap-dim' }, '…')
             : notes.length === 0 ? h('span', { className: 'kap-dim', 'data-kb': 'auto-pane-memory-empty' }, kt('Pas encore de note de routage.', 'No routing notes yet.'))
-              : h('ul', null, notes.map((x, i) => h('li', { key: i }, h('span', { className: 'kap-tag' + (x.tag === '#privacy' ? ' p' : '') }, x.tag), h('span', null, x.text)))),
+              : h('ul', null, notes.map((x, i) => h('li', { key: i, 'data-kb': 'auto-pane-memory-note' },
+                h('span', { className: 'kap-tag' + (x.tag === '#privacy' ? ' p' : '') }, x.tag === '#privacy' ? h('svg', { width: 11, height: 11, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' }, h('rect', { x: 5, y: 11, width: 14, height: 10, rx: 2 }), h('path', { d: 'M8 11V7a4 4 0 0 1 8 0v4' })) : null, x.tag),
+                h('span', { className: 'kap-note' }, h('span', null, '« ' + x.text + ' »'),
+                  h('span', { className: 'kap-how', 'data-kb': 'auto-pane-memory-how' }, x.how + (x.uses !== null ? ' · ' + kt('recette · {n}×', 'recipe · {n}×').replace('{n}', String(x.uses)) : '')))))),
           h('button', { type: 'button', className: 'kap-lien', 'data-kb': 'auto-pane-open-memory', onClick: ouvrirMemoire }, kt('Ouvrir la mémoire ›', 'Open Memory ›'))),
         AUTO_REGARDER ? h('button', { type: 'button', className: 'kap-lien', 'data-kb': 'auto-pane-watch' }, kt('▶ Voir Auto Mode dans un chat', '▶ Watch Auto Mode in a chat')) : null,
         msg !== '' ? h('div', { className: 'kap-err', role: 'alert' }, msg) : null,
@@ -1759,6 +1793,8 @@ window.__ModuleLoader__.load({
       '.kap-dec .kar-sel,.kap-dec select{width:100%;min-width:0;box-sizing:border-box}',
       '.kap-mem{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line,var(--dsw-alias-border-l2));padding-top:9px}',
       '.kap-mem ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px}.kap-mem li{display:flex;gap:6px;align-items:flex-start}',
+      '.kap-note{display:flex;flex-direction:column;gap:2px;min-width:0}.kap-how{font-size:12px;color:var(--muted,var(--dsw-alias-label-secondary))}',
+      '.kap .kap-tag{display:inline-flex;align-items:center;gap:3px}.kap .kap-tag svg{width:11px;height:11px;flex:none}',
       '.kap-tag{flex:none;font-size:11px;border-radius:7px;padding:0 6px;background:var(--tint,var(--dsw-alias-bg-layer-3));color:var(--accent,var(--dsw-alias-brand-primary))}',
       '.kap-lien{align-self:flex-start;border:0;background:none;padding:0;font:inherit;font-size:12px;color:var(--accent,var(--dsw-alias-brand-primary));cursor:pointer}',
       '.kap-err{color:var(--dsw-alias-state-error-primary);font-size:12px}',
@@ -1773,7 +1809,7 @@ window.__ModuleLoader__.load({
       // The two pages, for the tests (they render them with a fake React): the « AI Routing » page and its folded delegations part.
       pages: { routing: KbRoutingPage, delegations: KbAutoSettings, autoPane: KbAutoPane },
       // The pane's pure pieces, for the tests.
-      autoPane: { PENCHANTS, penchantDe, triangleDe, phraseAuto, notesRoutage, AUTO_REGARDER },
+      autoPane: { PENCHANTS, penchantDe, triangleDe, phraseAuto, notesRoutage, regleTxt, recetteTxt, AUTO_REGARDER },
       inject: ['slots'],
       apply (ctx) {
         const slots = ctx.slots

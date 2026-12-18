@@ -80,6 +80,7 @@ window.__ModuleLoader__.load({
         }
         if (f.kyber !== '') q.set('kyber', f.kyber)
         if (f.status === 'used') q.set('used', '1')
+        if (typeof f.tag === 'string' && f.tag !== '') q.set('tag', f.tag)
         return '/kybernos-memory/lessons?' + q.toString()
       }
 
@@ -521,6 +522,12 @@ window.__ModuleLoader__.load({
 /* the browser's default placeholder is a mid grey: 2.6:1 on the dark field */
 .kbmem-field input::placeholder{color:var(--m-ink2)}
 .kbmem-chip.close{color:var(--m-acc);border-color:var(--m-acc)}
+.kbmem-tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 4px}
+.kbmem-tag{display:inline-flex;align-items:center;min-height:26px;padding:0 10px;border-radius:999px;border:1px dashed var(--m-line2);background:transparent;color:var(--m-ink2);font:inherit;font-size:12px;cursor:pointer}
+.kbmem-tag.on{border-style:solid;border-color:var(--m-acc);background:var(--m-acc-bg);color:var(--m-acc);font-weight:550}
+.kbmem-tag.privacy.on{border-color:var(--m-warn);background:var(--m-warn-bg);color:var(--m-warn)}
+.kbmem-tag:disabled{opacity:.5;cursor:default}
+.kbmem-how .vl+.vl{margin-top:4px}
 .kbmem-chip{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px;border-radius:999px;border:1px solid var(--m-line2);font-size:11px;font-weight:500;color:var(--m-ink2);white-space:nowrap}
 .kbmem-chip.ok{color:var(--m-ok);background:var(--m-ok-bg);border-color:transparent}
 .kbmem-chip.warn{color:var(--m-warn);background:var(--m-warn-bg);border-color:transparent}
@@ -1536,6 +1543,53 @@ window.__ModuleLoader__.load({
                 h('button', { type: 'button', className: 'kbmem-btn ghost', 'data-act': 'export', disabled: exporting, onClick: exportNow }, exporting ? kt('Préparation…', 'Preparing…') : kt('Exporter', 'Export'))) })))
       }
 
+      // ── Tags that steer AI Routing (lot 4, 2026-12-18) ───────────────────────────────────────────────
+      const ROUTING_TAGS = ['routing', 'privacy']
+      const tagHelp = (t) => (t === 'routing' ? kt('Une recette : Kaby s’en sert pour choisir les modèles.', 'A recipe: Kaby uses it to pick models.')
+        : t === 'privacy' ? kt('Une règle fixe : elle peut rendre le routage plus strict, jamais moins.', 'A fixed rule: it can make the routing stricter, never looser.') : '')
+      /** « All tags · #routing · #privacy » above the list. */
+      const TagFilter = ({ tag, setTag }) => h('div', { className: 'kbmem-tags', role: 'group', 'aria-label': kt('Filtrer par étiquette', 'Filter by tag'), 'data-kb': 'memory-tag-filter' },
+        [''].concat(ROUTING_TAGS).map((t) => h('button', { key: t || 'all', type: 'button', className: 'kbmem-tag' + (t === '' ? '' : ' ' + t) + (tag === t ? ' on' : ''), 'aria-pressed': tag === t, 'data-tag': t || 'all', title: tagHelp(t) || undefined, onClick: () => setTag(t) },
+          t === '' ? kt('Toutes les étiquettes', 'All tags') : '#' + t)))
+      const CATS_MEM = { identity: ['identité', 'identity'], bank: ['bancaires', 'bank'], payslip: ['de paie', 'payslip'], social: ['de sécurité sociale', 'social security'], tax: ['fiscales', 'tax'], health: ['de santé', 'health'], password: ['de mots de passe', 'password'], list: ['de ta liste privée', 'private list'] }
+      const FAMS_MEM = { opus: 'Claude Opus', sonnet: 'Claude Sonnet', haiku: 'Claude Haiku', fable: 'Claude Fable', claude: 'Claude', gpt: 'GPT', codex: 'Codex', deepseek: 'DeepSeek', qwen: 'Qwen', mistral: 'Mistral', magistral: 'Magistral', codestral: 'Codestral', llama: 'Llama', gemini: 'Gemini', gemma: 'Gemma', kimi: 'Kimi', glm: 'GLM', flint: 'Flint', liquid: 'Liquid', grok: 'Grok', minimax: 'MiniMax', jev: 'Jev' }
+      const FIELDS_MEM = { finance: ['Finance', 'Finance'], legal: ['Juridique', 'Legal'], medical: ['Santé', 'Medical'], coding: ['Code', 'Coding'], writing: ['Rédaction', 'Writing'], image: ['Images', 'Images'], video: ['Vidéos', 'Videos'] }
+      /** « How Kaby uses it »: the rule or the recipe AI Routing froze from this lesson, in one or two sentences. Pure. */
+      const howKabyUses = (item, uses) => {
+        const tags = Array.isArray(item.tags) ? item.tags : []
+        const out = []
+        if (tags.indexOf('privacy') >= 0) {
+          const r = item.privacyRule
+          if (r === null || typeof r !== 'object') out.push(kt('Règle #privacy pas encore lue : en attendant, Kaby applique la plus stricte (cet ordinateur, My GPU ou ZDR) à toute donnée privée.', '#privacy rule not read yet: until then Kaby applies the strictest one (this computer, My GPU or ZDR) to any private data.'))
+          else {
+            const req = Array.isArray(r.require) ? r.require : []
+            const quoi = r.when === 'any' || !Array.isArray(r.when) || r.when.length === 0 ? kt('Toute donnée privée', 'Any private data')
+              : r.when.map((c) => (CATS_MEM[c] ? kt('données {c}', '{c} data').replace('{c}', kt(CATS_MEM[c][0], CATS_MEM[c][1])) : c)).join(', ')
+            const ou = []
+            if (req.indexOf('local') >= 0) ou.push(kt('cet ordinateur ou My GPU seulement', 'this computer or My GPU only'))
+            else if (req.indexOf('zdr') >= 0 || req.indexOf('local_or_zdr') >= 0) ou.push(kt('cet ordinateur, My GPU ou ZDR seulement', 'this computer, My GPU or ZDR only'))
+            if (req.indexOf('eu') >= 0) ou.push(kt('hébergé en Europe', 'hosted in Europe'))
+            out.push(kt('Règle de confidentialité, figée : ', 'Privacy rule, frozen: ') + quoi.charAt(0).toUpperCase() + quoi.slice(1) + ' → ' + ou.join(' + ') + kt('. Un chat ne peut pas l’assouplir.', '. A chat cannot loosen it.'))
+            if (r.check === true) out.push(kt('À vérifier : la note n’est pas claire, Kaby a pris la règle la plus stricte. Précise la note pour la changer.', 'To check: the note is not clear, Kaby took the strictest rule. Make the note clearer to change it.'))
+          }
+        }
+        if (tags.indexOf('routing') >= 0) {
+          const r = item.routingRecipe
+          const nom = (l) => (Array.isArray(l) ? l : []).map((f) => FAMS_MEM[f] || f).join(', ')
+          if (r === null || typeof r !== 'object') out.push(kt('Recette #routing pas encore lue.', '#routing recipe not read yet.'))
+          else if ((!Array.isArray(r.main) || r.main.length === 0) && (!Array.isArray(r.tasks) || r.tasks.length === 0)) out.push(kt('Recette sans modèle nommé : Auto Mode ne peut pas la suivre telle quelle. Nomme un modèle (Opus, DeepSeek…) dans la note.', 'A recipe with no model named: Auto Mode cannot follow it as it is. Name a model (Opus, DeepSeek…) in the note.'))
+          else {
+            const champs = Array.isArray(r.fields) && r.fields.length > 0 ? r.fields.map((f) => (FIELDS_MEM[f] ? kt(FIELDS_MEM[f][0], FIELDS_MEM[f][1]) : f)).join(', ') : kt('Toute demande', 'Any request')
+            const m = []
+            if (Array.isArray(r.main) && r.main.length > 0) m.push(kt('{m} mène', '{m} leads').replace('{m}', nom(r.main)))
+            if (Array.isArray(r.tasks) && r.tasks.length > 0) m.push(kt('{m} pour les subagents et membres d’équipe', '{m} for subagents and team members').replace('{m}', nom(r.tasks)))
+            out.push(kt('Recette de routage : ', 'Routing recipe: ') + champs + ' → ' + m.join(', ') + '.' + (Number.isFinite(uses) ? ' ' + kt('Suivie {n} fois.', 'Followed {n}×.').replace('{n}', String(uses)) : ''))
+          }
+        }
+        if (out.length === 0) out.push(kt('Du contexte pour les réponses. Pas utilisée pour le routage : ajoute #routing ou #privacy pour ça.', 'Context for answers. Not used for routing: add #routing or #privacy for that.'))
+        return out
+      }
+
       // ── Your memory ──────────────────────────────────────────────────────────────────────────────────
       const NoteRow = ({ id, name, summary, date, sub, onOpen, title }) => h('div', { className: 'kbmem-nrow' + (sub ? ' sub' : '') + (summary === '' ? ' solo' : ''), role: 'button', tabIndex: 0, 'data-id': id, title, onClick: onOpen,
         onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen() } } },
@@ -1568,15 +1622,17 @@ window.__ModuleLoader__.load({
         const pending = useRef(null)
         const sayRef = useRef(null)
         const sw = switchState(settings.memory, settings.lessons)
-        const searching = dq.trim() !== ''
+        // The tag filter (lot 4, 2026-12-18): #routing and #privacy steer AI Routing. Only lessons carry tags: the notes about you step aside.
+        const [tag, setTag] = useState('')
+        const searching = dq.trim() !== '' || tag !== ''
         const list = useList('memories', { size: searching ? 50 : limit, page: 1, q: dq, f: defaultFilters() }, refreshKey)
-        const found = useLessonsPage(listUrl('lessons', { size: 200, page: 1, q: dq, f: defaultFilters() }), searching, refreshKey)
+        const found = useLessonsPage(listUrl('lessons', { size: 200, page: 1, q: dq, f: Object.assign(defaultFilters(), { tag }) }), searching, refreshKey)
         const groups = searching ? groupLessons(found.items).map((g) => ({ kyber: g.kyber, total: g.items.length, items: g.items })) : kybers.filter((k) => k.count > 0).map((k) => ({ kyber: k.id, total: k.count, items: null }))
         const teamInfo = team !== undefined && team.ok === true && team.team !== null ? team.team : null
         const teamAvail = teamInfo !== null && teamInfo.available === true
         const teamFull = teamAvail ? Object.assign({}, teamInfo, { shareOn: team.settings.share === true }) : null
         const noAccount = status.loaded === true && !connected
-        const rows = list.ok === true ? list.items : []
+        const rows = list.ok === true && tag === '' ? list.items : []
         const total = list.ok === true ? list.total : 0
         const saves = tidySaves(tidy)
         const fresh = !searching && list.ok === true && !list.loading && total === 0 && groups.length === 0
@@ -1611,6 +1667,7 @@ window.__ModuleLoader__.load({
           h(MemSuggest, { key: 'sug', connected: !noAccount && connected, refreshKey, onChanged: bump, notify, onEdit: (it, done) => { setSay(it.text); pending.current = done; try { sayRef.current.focus() } catch (e) { /* the box is not mounted */ } } }),
           h(ClaudeImport, { key: 'cc', refreshKey }),
           h('div', { key: 'sr', className: 'kbmem-nsearch' }, Ico('search'), h('input', { type: 'search', 'aria-label': kt('Rechercher dans la mémoire', 'Search memory'), placeholder: kt('Rechercher dans la mémoire', 'Search memory'), value: q, onChange: (e) => setQ(e.target.value) })),
+          h(TagFilter, { key: 'tf', tag, setTag }),
           h('div', { key: 'body', className: sw.use ? '' : 'dim' },
             list.loading && rows.length === 0 && groups.length === 0 ? SkelRows(4) : null,
             rows.length > 0 ? h('div', { className: 'kbmem-nsec', 'data-sec': 'about' }, kt('À ton sujet', 'About you')) : null,
@@ -1636,7 +1693,8 @@ window.__ModuleLoader__.load({
       // ── One note ─────────────────────────────────────────────────────────────────────────────────────
       const NoteView = ({ noteRef, team, kybers, notify, bump, back }) => {
         const mem = noteRef.src === 'mem'
-        const item = noteRef.item
+        // A lesson's tags change here (#routing, #privacy): the saved lesson, with the rule read from it, replaces the one opened.
+        const [item, setItem] = useState(noteRef.item)
         const [editing, setEditing] = useState(false)
         const [busy, setBusy] = useState(false)
         const [text, setText] = useState(mem ? item.content : item.text)
@@ -1652,6 +1710,32 @@ window.__ModuleLoader__.load({
         const canPropose = !mem && teamInfo !== null && teamInfo.available === true && team.settings.share === true
         const name = mem ? noteName(item.content) : lessonLine(item).name
         const fail = (r) => { setBusy(false); notify(friendlyError(r.error)) }
+        const curTags = !mem && Array.isArray(item.tags) ? item.tags : []
+        // How many times AI Routing followed this recipe (kybernos-auto keeps the count; absent plugin: no count shown).
+        const [recipeUses, setRecipeUses] = useState(null)
+        useEffect(() => {
+          if (mem || curTags.indexOf('routing') < 0) return undefined
+          let live = true
+          fetch('/kybernos-auto/routing/memory').then((r) => r.json()).then((j) => {
+            const x = live && j && Array.isArray(j.recettes) ? j.recettes.find((y) => y && y.id === item.id) : undefined
+            if (x !== undefined && Number.isFinite(x.uses)) setRecipeUses(x.uses)
+          }).catch(() => {})
+          return () => { live = false }
+        }, [item.id])
+        /** #routing or #privacy on or off, at once: the host reads the note into its rule (or drops the rule) as it saves. */
+        const toggleTag = async (t) => {
+          if (busy) return undefined
+          const next = curTags.indexOf(t) >= 0 ? curTags.filter((x) => x !== t) : curTags.concat([t])
+          setBusy(true)
+          const r = await api('/kybernos-memory/lessons/update', { id: item.id, tags: next })
+          if (r.ok !== true) return fail(r)
+          setBusy(false)
+          bump()
+          if (r.lesson) setItem(r.lesson)
+          setTags(next.join(', '))
+          notify(curTags.indexOf(t) >= 0 ? kt('#{t} retiré', '#{t} removed').replace('{t}', t) : kt('#{t} ajouté', '#{t} added').replace('{t}', t))
+          return undefined
+        }
         const save = async () => {
           setBusy(true)
           if (mem) {
@@ -1727,6 +1811,14 @@ window.__ModuleLoader__.load({
             blk(kt('Utilisée', 'Used'), item.uses > 0 ? kt(item.uses + ' fois', item.uses + (item.uses === 1 ? ' time' : ' times')) : kt('Jamais', 'Never'), 'uses'),
             blk(kt('Leçon', 'Lesson'), item.text, 'text'),
             Array.isArray(item.tags) && item.tags.length > 0 ? blk(kt('Étiquettes', 'Tags'), item.tags.join(', '), 'tags') : null,
+            h('div', { key: 'rtags', className: 'kbmem-blk' }, h('div', { className: 'lb' }, kt('Pour Kaby', 'For Kaby')),
+              h('div', { className: 'kbmem-tags', 'data-kb': 'memory-note-tags' }, ROUTING_TAGS.map((t) => {
+                const on = curTags.indexOf(t) >= 0
+                return h('button', { key: t, type: 'button', className: 'kbmem-tag ' + t + (on ? ' on' : ''), 'aria-pressed': on, 'data-tag': t, disabled: busy || (!on && curTags.length >= 5), title: tagHelp(t) + ' ' + (on ? kt('Clique pour l’enlever.', 'Click to remove it.') : kt('Clique pour l’ajouter.', 'Click to add it.')), onClick: () => { void toggleTag(t) } }, '#' + t)
+              })),
+              h('div', { className: 'kbmem-tiny', style: { marginTop: 4 } }, kt('Clique une étiquette pour l’ajouter ou l’enlever.', 'Click a tag to add or remove it.'))),
+            h('div', { key: 'how', className: 'kbmem-blk kbmem-how', 'data-kb': 'memory-how' }, h('div', { className: 'lb' }, kt('Comment Kaby s’en sert', 'How Kaby uses it')),
+              howKabyUses(item, recipeUses).map((t, i) => h('div', { key: i, className: 'vl' }, t))),
           ]
         }
         return h('div', { className: 'kbmem-m', 'data-nv': 'note' },
