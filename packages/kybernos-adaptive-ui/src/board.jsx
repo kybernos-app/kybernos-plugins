@@ -410,7 +410,7 @@ export function Board({ items = [], render }) {
         </div>
       </div>
       <p className="kcb-note" data-kb-note>
-        Disposition locale · tes épingles restent dans ce navigateur.
+        Disposition propre à ce navigateur · tes épingles sont les mêmes partout.
       </p>
       {shownCount === 0 && (
         <p className="kcb-empty" data-kb-empty>

@@ -39,7 +39,10 @@ test("out-of-order, duplicate, orphaned and conflicting messages", () => {
 })
 test("dedicated fence hides raw JSON while streaming or invalid", async () => {
   let registered
+  globalThis.document = new EventTarget()
   globalThis.window = {
+    addEventListener() {},
+    removeEventListener() {},
     __ModuleLoader__: {
       load({ factory, id }) {
         assert.equal(id, "@local/kybernos-adaptive-ui")
@@ -87,5 +90,6 @@ test("dedicated fence hides raw JSON while streaming or invalid", async () => {
     }
   } finally {
     delete globalThis.window
+    delete globalThis.document
   }
 })
