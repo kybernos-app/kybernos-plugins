@@ -100,6 +100,7 @@ Tables are made (`shape()` of the `kybernos.db` seam: keys, labels and types, ne
   only what each shows at its size, with the time of the reading. The panel of the Mac menu bar (kybernos-pulse) draws them.
 - On the phone (`phone.mjs`, hidden unless the module's setting `phone` is true or `KYBERNOS_WIDGETS_PHONE=1`, until the phone app that reads the code is out): « Connecter mon
   téléphone » makes a key here, seals what the widgets show with it (AES-GCM) and leaves the copy with the account's shared snapshots (the seam `kybernos.snapshots` of kybernos-cloud).
+  Each widget goes with what its largest size shows: on the phone there is one « Kaby » widget, whose size and content are chosen there.
   The server never has the key: it is in the code the phone scans. Sent again when the figures change, and every hour, while Kybernos runs. Stopping takes the copy down.
 - `agenda` and `steps` have a button when a `url` column is in the list: « Rejoindre » for a video call, « Ouvrir » for any other page. https only.
 - From the phone link the widgets show, but keeping, removing or resizing is refused: the write guard lets no phone write.

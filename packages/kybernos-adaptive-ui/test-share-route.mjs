@@ -19,7 +19,7 @@ try {
   const signed = { origin, cookie: sessionCookie(at) }
   const ask = async (headers, body) => (await fetch(origin + ROUTE, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }))
   const counts = Object.fromEntries(['Chart', 'Table', 'Metric'].flatMap((t) => ['shown', 'kept', 'removed', 'down_look', 'pinned'].map((e) => [`${e}:${t}`, 100000])))
-  const report = { schema: 2, plugin: '1.9.0-rc.1', days: Array.from({ length: 30 }, (_, i) => ({ day: `2026-11-${String(i + 1).padStart(2, '0')}`, counts })), widgets: [{ size: 'small', style: 'ring' }] }
+  const report = { schema: 2, plugin: '1.10.0-rc.1', days: Array.from({ length: 30 }, (_, i) => ({ day: `2026-11-${String(i + 1).padStart(2, '0')}`, counts })), widgets: [{ size: 'small', style: 'ring' }] }
   assert.equal((await ask(signed, { op: 'state' })).status, 200)
   assert.equal((await ask(signed, { op: 'send', report })).status, 200, 'a month of counts fits')
   assert.deepEqual(calls, [['/v1/feedback/experience', { method: 'POST', body: { ...report, consent: true } }]])
