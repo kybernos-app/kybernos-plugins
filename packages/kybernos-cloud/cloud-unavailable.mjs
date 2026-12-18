@@ -19,15 +19,29 @@ export const rewordFailure = (failure) => {
   return { ...failure, code: CLOUD_UNAVAILABLE, message: CLOUD_UNAVAILABLE_TEXT }
 }
 
-/** `llm/stream`, outermost: only the Kybernos route is looked at, and only its failed end is touched. */
+/** The route of « My GPU » (gpu-route.mjs), served by this DSH itself: its refusals are already worded for the person, inside a JSON body. */
+const GPU = 'kybernos-gpu'
+/** A « My GPU » failure with its sentence alone: no JSON, no internal code in brackets. Null when it can be shown as it is. */
+export const rewordGpuFailure = (failure) => {
+  if (failure === null || typeof failure !== 'object' || typeof failure.message !== 'string') return null
+  const at = failure.message.indexOf('{')
+  if (at < 0) return null
+  let said = null
+  try { const body = JSON.parse(failure.message.slice(at)); said = body !== null && typeof body === 'object' ? (body.message ?? (body.error && body.error.message)) : null } catch (e) { return null }
+  if (typeof said !== 'string' || said === '') return null
+  return { ...failure, message: said.replace(/ \([a-z0-9_]+, \d{3}\)(?=\.?$)/, '') }
+}
+
+/** `llm/stream`, outermost: only the two Kybernos routes are looked at, and only their failed end is touched. */
 export const cleanCloudStream = (options, next, log = () => {}) => {
-  if (options === null || typeof options !== 'object' || options.provider !== 'kybernos') return next()
+  if (options === null || typeof options !== 'object' || (options.provider !== 'kybernos' && options.provider !== GPU)) return next()
+  const reword = options.provider === GPU ? rewordGpuFailure : rewordFailure
   return (async function * () {
     for await (const chunk of next()) {
       const reason = chunk !== null && typeof chunk === 'object' && chunk.type === 'finish' ? chunk.reason : null
-      const clean = reason !== null && typeof reason === 'object' && reason.kind === 'error' ? rewordFailure(reason.failure) : null
+      const clean = reason !== null && typeof reason === 'object' && reason.kind === 'error' ? reword(reason.failure) : null
       if (clean === null) { yield chunk; continue }
-      log('[kybernos-cloud] kybernos/' + options.model + ' was turned away by the cloud supplier: ' + reason.failure.message.slice(0, 400))
+      log('[kybernos-cloud] ' + options.provider + '/' + options.model + ' was turned away: ' + reason.failure.message.slice(0, 400))
       yield { ...chunk, reason: { ...reason, failure: clean } }
     }
   })()
