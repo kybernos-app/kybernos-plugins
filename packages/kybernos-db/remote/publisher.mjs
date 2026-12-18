@@ -425,6 +425,14 @@ export function makePublisher ({ service, registry, hosting, tmpRoot, ports = {}
     try { return { ok: true, url: f.client.openLink() } } catch (e) { return fail('failed', 'The link could not be made.') }
   }
 
+  /** The pages of a published app that are open to everybody, each with its address; with `page`, after that one was put online (`recipe`) or taken off (`recipe` null). */
+  async function pages (id, page, recipe) {
+    const f = found(id)
+    if (f === null) return fail('not-published', 'This app is not published.')
+    const r = await f.client.pages(f.app.slug, page, recipe)
+    return r.ok ? { ok: true, pages: r.pages.map((p) => ({ recipe: p, url: f.space.url + '/p/' + f.app.slug + '/' + p.id })) } : r
+  }
+
   const REASONS = {
     published: 'This app is already published.',
     archived: 'This app is archived: restore it first.',
@@ -435,5 +443,5 @@ export function makePublisher ({ service, registry, hosting, tmpRoot, ports = {}
     busy: 'This app is being published or unpublished.',
   }
 
-  return { info, hostingState, isPublished, check, publish, unpublish, openWeb, refresh, tick, start, stop, rowWrite, rowUpload, forwardWrite, forwardUpload, facade, cleanup: () => { try { rmSync(tmpRoot, { recursive: true, force: true }) } catch (e) { /* nothing to remove */ } } }
+  return { info, hostingState, isPublished, check, publish, unpublish, openWeb, pages, refresh, tick, start, stop, rowWrite, rowUpload, forwardWrite, forwardUpload, facade, cleanup: () => { try { rmSync(tmpRoot, { recursive: true, force: true }) } catch (e) { /* nothing to remove */ } } }
 }

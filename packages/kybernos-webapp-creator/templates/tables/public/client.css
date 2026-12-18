@@ -1,0 +1,56 @@
+/* The page a visitor opens (lib/client-page.mjs). One look, four colours, light only: it stands for the shop, not for the visitor's screen. */
+body:has(> .site) { margin: 0; }
+.site { --main: #a9502f; --wrong: #8a1f10; --deep: #8f3f22; --ground: #f6f1ec; --ink: #1d1310; --soft: #6b5a52; display: block; min-height: 100dvh; background: #fff; color: var(--ink); color-scheme: light; font: 17px/1.5 Figtree, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-wrap: anywhere; }
+.site[data-color="forest"] { --main: #2f6b4a; --deep: #1f4d35; --ground: #eef4ef; --ink: #101c15; --soft: #4f6157; }
+.site[data-color="navy"] { --main: #2b568c; --deep: #1c3c66; --ground: #eef2f8; --ink: #0f1722; --soft: #505c6d; }
+.site[data-color="plum"] { --main: #7d3f74; --deep: #5c2b55; --ground: #f6eff5; --ink: #1d111b; --soft: #66535f; }
+.site *, .site *::before { box-sizing: border-box; min-width: 0; }
+.site :is(h1, h2, p, ul) { margin: 0; padding: 0; }
+.site .hero { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 48px; min-height: min(440px, 58dvh); padding: 26px clamp(20px, 5vw, 64px) 40px; background: linear-gradient(100deg, var(--deep), var(--main) 60%); color: #fff; overflow: hidden; }
+.site .hero > :not(img) { position: relative; }
+.site .hero p { font-size: 19px; font-weight: 600; }
+.site .hero h1 { max-width: 11em; font-size: 38px; line-height: 1; letter-spacing: -.025em; font-weight: 700; text-wrap: balance; }
+.site .hero img { position: absolute; inset: 0 0 0 auto; width: 62%; height: 100%; object-fit: cover; -webkit-mask: linear-gradient(90deg, #0000, #000 40%); mask: linear-gradient(90deg, #0000, #000 40%); }
+.site .order { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: clamp(28px, 4vw, 56px); max-width: 1320px; margin: auto; padding: clamp(24px, 4vw, 56px) clamp(16px, 5vw, 64px); }
+.site .order[data-alone] { grid-template-columns: minmax(0, 560px); justify-content: center; }
+.site h2 { font-size: 26px; line-height: 1.15; letter-spacing: -.015em; }
+.site .choose { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; margin-top: 18px; list-style: none; }
+.site .good { display: flex; flex-direction: column; border-radius: 22px; overflow: hidden; background: var(--ground); transition: box-shadow 160ms; }
+.site .good[data-on] { box-shadow: 0 0 0 3px var(--main); }
+.site .good > img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.site .good > div { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.site .good b { font-weight: 600; line-height: 1.2; }
+.site .good small { margin-top: -6px; font-size: 15px; color: var(--soft); }
+.site .good label { display: flex; gap: 4px; margin-top: auto; padding: 3px; border-radius: 99px; background: #fff; }
+.site .good input { flex: 1; width: 100%; min-height: 44px; padding: 0 6px; border: 0; border-radius: 99px; background: none; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
+.site .good input::-webkit-inner-spin-button { display: none; }
+.site .good button { flex: none; width: 44px; min-height: 44px; border: 0; border-radius: 99px; background: none; color: inherit; font: inherit; font-size: 22px; cursor: pointer; transition: transform 140ms cubic-bezier(.23, 1, .32, 1); }
+.site .you { position: sticky; top: 20px; align-self: start; display: grid; gap: 16px; }
+.site .you > label { display: grid; gap: 6px; font-size: 16px; }
+.site .you > label small { color: var(--soft); font-size: 14px; }
+.site .you > small { font-size: 14px; color: var(--soft); }
+.site small a { color: inherit; }
+.site :is(input, textarea, select) { color: inherit; font: inherit; }
+.site .you :is(input:not([type="checkbox"]), textarea, select) { width: 100%; min-height: 50px; padding: 12px 16px; border: 0; border-radius: 14px; background: var(--ground); }
+.site .you .check { grid-template-columns: 24px 1fr; align-items: center; min-height: 44px; }
+.site .check input { width: 22px; height: 22px; accent-color: var(--main); }
+.site .sum { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 1.5px solid color-mix(in srgb, var(--ink) 14%, transparent); }
+.site .sum output { font-size: 30px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.site .you > button, .site .done a { min-height: 54px; padding: 0 26px; border: 0; border-radius: 99px; background: var(--main); color: #fff; font: inherit; font-size: 18px; font-weight: 600; cursor: pointer; transition: transform 140ms cubic-bezier(.23, 1, .32, 1); }
+.site button:active, .site .done a:active { transform: scale(.97); }
+.site :focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
+.site .wrong { padding: 12px 16px; border-radius: 14px; background: #fbe9e5; color: var(--wrong); font-size: 16px; }
+.site .done { display: grid; align-content: center; justify-items: start; gap: 20px; min-height: 100dvh; padding: clamp(28px, 8vw, 110px); background: linear-gradient(100deg, var(--deep), var(--main) 60%); color: #fff; }
+.site .done h1 { font-size: 38px; line-height: 1; letter-spacing: -.025em; }
+.site .done a { display: grid; place-items: center; background: #fff; color: var(--ink); text-decoration: none; }
+.site .done :focus-visible, .site .hero :focus-visible { outline-color: #fff; }
+.site .off { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 860px) {
+  .site .order { grid-template-columns: minmax(0, 1fr); }
+  .site .you { position: static; }
+  .site .choose { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .site .hero { justify-content: flex-start; gap: 20px; min-height: 440px; }
+  .site .hero img { inset: auto 0 0; width: 100%; height: 58%; -webkit-mask: linear-gradient(#0000, #000 45%); mask: linear-gradient(#0000, #000 45%); }
+}
+@media (prefers-reduced-motion: reduce) { .site * { transition: none !important; } }
+@media (min-width: 720px) { .site .hero h1, .site .done h1 { font-size: 54px; } }

@@ -22,6 +22,7 @@ A member has one role, a **profile id** (`member`, `viewer`, …). Each app answ
 | `lib/db.mjs` | **The only place that imports kybernos-db.** Looks in `vendor/kybernos-db/` first, then in `packages/kybernos-db/` of this repository. |
 | `lib/bootstrap.mjs`, `lib/token.mjs` | The owner's one-time link and the signed tokens. `token.mjs` only re-exports kybernos-db's `remote/token.mjs`: one copy, shared with the side that mints the owner's API token. |
 | `lib/bearer.mjs`, `lib/transfer.mjs` | The owner's API token (what an `Authorization: Bearer` header means) and the transfer routes: import an app from a bundle, snapshot it back, release it. |
+| `lib/pages.mjs`, `lib/client-recipe.mjs`, `lib/client-page.mjs` | The pages the owner opened to everybody, where a visitor leaves a request (see *A page open to everybody*): the routes, what a recipe may hold and read, the markup. `public/client.css` and `public/js/client.mjs` are theirs. |
 | `lib/freeze.mjs` | « Refuse every write for now », asked by the server that hosts the space and kept in a file, so a restart keeps it (see *What the hosting server asks of the space*). |
 | `lib/invitation.mjs`, `lib/people.mjs`, `lib/store.mjs` | Invitations, the owner's people calls, what is kept in `auth.sqlite` beside Better-Auth's tables. |
 | `lib/safety.mjs`, `lib/ratelimit.mjs` | Origin, CSRF, headers, client address; the rate limiter. |
@@ -95,6 +96,14 @@ The transfer routes, **owner only** (a member session is `403`, anonymous `401`)
 
 The bundle is kybernos-db's `remote/bundle.mjs` (a magic, a manifest, the SQLite file, then each attachment, checked at both ends); the same code reads it on the owner's side.
 
+## A page open to everybody
+
+The owner's computer can put a page of an app online for people who have no account (`PUT /api/apps/:slug/pages/:page` with its recipe; `DELETE` takes it off at once; at most 24 per app). A recipe holds field keys and words, never a row: the table that receives the request, the fields asked, the choice or checkbox fields of a new row, and, if there is one, the table the visitor chooses from. It is checked against the app's structure when it is put online and again at every visit.
+
+- **What a visitor reads**: the words of the recipe, and the names, prices and first pictures of the table they choose from. Never a row of the table that receives the request, and never a field marked personal, sensitive or secret.
+- **What a visitor does**: one thing, adding a row (`POST /p/:slug/:page`), signed `visitor` in the journal. Fields outside the recipe are ignored; the estimate is computed here from the table's own prices. Origin and CSRF are checked like any other form, a hidden field stops simple robots, and a network address gets 10 requests per 15 minutes (a page, 300 an hour).
+- **Where the recipes are**: `apps/<slug>/pages.json`. They leave with the app on release and are not part of a snapshot, so an app published again has no page online until the owner says so.
+
 ## What the hosting server asks of the space
 
 When the space runs on a cloud computer, the Kybernos server that hosts it talks to it with the same owner's token (never a person's session) and needs two things:
@@ -157,7 +166,7 @@ The page a person uses is `public/`: `GET /` answers `index.html` to everyone, s
 
 ## Routes
 
-`/` and the files of `public/` (the list in `lib/assets.mjs`) · `/health` · `/api/csrf` · `/api/auth/sign-in/email`, `/api/auth/sign-out`, `/api/auth/get-session` (Better-Auth; everything else under `/api/auth/` is `404`) · `/open` · `/api/me` · `/api/me/password` · `/api/apps` · `/api/apps/:slug/records|links|write|upload|file` · `/api/apps/:slug/bundle|fingerprint|snapshot|snapshot/manifest|snapshot/db|blobs/:hash|release` (owner only, above) · `/api/people…` · `/people…` · `/invite` · `/api/invitations/accept` · `/privacy` · `/account` · `/account/delete` · `/api/me` (`DELETE`) · `/api/me/export` · `/api/apps/:slug/export.json` · `/activity` · `/api/audit`.
+`/` and the files of `public/` (the list in `lib/assets.mjs`) · `/health` · `/api/csrf` · `/api/auth/sign-in/email`, `/api/auth/sign-out`, `/api/auth/get-session` (Better-Auth; everything else under `/api/auth/` is `404`) · `/open` · `/api/me` · `/api/me/password` · `/api/apps` · `/api/apps/:slug/records|links|write|upload|file` · `/api/apps/:slug/bundle|fingerprint|snapshot|snapshot/manifest|snapshot/db|blobs/:hash|release` (owner only, above) · `/api/apps/:slug/pages`, `/api/apps/:slug/pages/:page` (owner only) · `/p/:slug/:page`, `/p/:slug/:page/picture/:row` (anybody) · `/api/people…` · `/people…` · `/invite` · `/api/invitations/accept` · `/privacy` · `/account` · `/account/delete` · `/api/me` (`DELETE`) · `/api/me/export` · `/api/apps/:slug/export.json` · `/activity` · `/api/audit`.
 
 An app answer is the door's, mapped to http: `forbidden` → 403, unknown app/table/row → 404, `invalid` → 400, `conflict` (an update that names a stale `rev`) → 409. The request never names a database or a profile: the slug picks the app, the session picks the profile.
 

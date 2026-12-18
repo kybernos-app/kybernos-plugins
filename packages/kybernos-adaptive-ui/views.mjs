@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { dshHome, writeGuard } from './session-guard.mjs'
 import { hostOK, literal, loadDefineTool, render } from './record-host.mjs'
 import { MAKE, makeTool, openWidgets, shapeNow, widgetsGuide, widgetsHandler, WIDGETS_ROUTE } from './widgets.mjs'
+import { APPS_ROUTE, MAKE_APP, appsGuide, appsHandler, makeAppTool, openApps } from './apps.mjs'
 import { KEPT_ROUTE, keptHandler } from './kept.mjs'
 import { openSnapshot, publishWidgets } from './snapshot.mjs'
 import { EVERY as PHONE_EVERY, ROUTE as PHONE_ROUTE, offered as phoneOffered, openPhone, phoneHandler } from './phone.mjs'
@@ -129,6 +130,7 @@ export function offeredViews (registry = registryOf()) {
 const themeName = (v, fallback) => (typeof v === 'string' && v.trim() !== '' ? v.trim().slice(0, 80) : fallback)
 
 const widgets = openWidgets()
+const apps = openApps()
 /** The widgets the person made, the kept ones and the ones a chat still shows. */
 export const ownViews = () => widgets.list()
 
@@ -226,7 +228,7 @@ function mountShare (ctx, web) {
 export function mountViews (ctx, config) {
   ctx.effect(() => tellPoint(), 'kybernos-adaptive-ui: view point')
   ctx.effect(() => publishWidgets(ownViews), 'kybernos-adaptive-ui: kept widgets for the other screens')
-  ctx.effect(() => ctx.systemPrompt.section({ name: 'kabycard:views', order: 135, interpolate: false, text: () => [viewsGuide(offeredViews()), widgetsGuide(shapeNow(), ownViews())].filter(Boolean).join('\n\n') }), 'kybernos-adaptive-ui: views guide')
+  ctx.effect(() => ctx.systemPrompt.section({ name: 'kabycard:views', order: 135, interpolate: false, text: () => [viewsGuide(offeredViews()), widgetsGuide(shapeNow(), ownViews()), appsGuide(shapeNow(), apps.list())].filter(Boolean).join('\n\n') }), 'kybernos-adaptive-ui: views guide')
   const withTools = async (registry) => {
     const define = await loadDefineTool()
     const offer = (what, name) => ctx.effect(() => {
@@ -236,13 +238,14 @@ export function mountViews (ctx, config) {
     }, 'kybernos-adaptive-ui: ' + name)
     offer({}, 'view tool')
     offer({ list: shapeNow, make: () => makeTool({ widgets }) }, MAKE)
+    offer({ list: shapeNow, make: () => makeAppTool({ apps }) }, MAKE_APP)
   }
   const tools = (registry) => { withTools(registry).catch((e) => console.log('[kybernos-adaptive-ui] view tool not registered: ' + String(e?.message ?? e))) }
   const registry = ctx.get('tools')
   if (registry !== undefined && registry !== null) tools(registry)
   else ctx.inject(['tools'], (c) => tools(c.get('tools')))
   const mount = (web) => {
-    for (const [path, handler] of [[ROUTE, viewsHandler()], [WIDGETS_ROUTE, widgetsHandler({ widgets, views: allViews })], [KEPT_ROUTE, keptHandler()]]) {
+    for (const [path, handler] of [[ROUTE, viewsHandler()], [WIDGETS_ROUTE, widgetsHandler({ widgets, views: allViews })], [KEPT_ROUTE, keptHandler()], [APPS_ROUTE, appsHandler({ apps })]]) {
       const off = web.register({ kind: 'exact', path, handler })
       if (typeof off === 'function') ctx.effect(() => off, 'kybernos-adaptive-ui: ' + path)
     }

@@ -129,6 +129,22 @@ Tables are made (`shape()` of the `kybernos.db` seam: keys, labels and types, ne
 - `agenda` and `steps` have a button when a `url` column is in the list: « Rejoindre » for a video call, « Ouvrir » for any other page. https only.
 - From the phone link the widgets show, but keeping, removing or resizing is refused: the write guard lets no phone write.
 
+## Apps (2.0)
+
+« Je perds le fil de mes devis »: Kaby calls `make_app` with pages over the person's own Tables. It writes no code; `apps.mjs` checks the pages against how the Tables are made and keeps
+the recipe in `<DSH home>/kybernos/adaptive-ui/apps.json`. `src/app.jsx` draws it, over the whole window.
+
+- Four kinds of page: `home` (widgets side by side), `board` (rows by step, each with a button to the next one, and « Undo »), `gallery` (pictures and prices), `form` (a page for clients,
+  who leave a request). 6 pages at most, 12 Apps at most.
+- Nothing exists before « Create app », where the person unticks the pages they do not want and reads what the App reads and changes. A change Kaby proposes is tried beside the App until
+  « Keep » or « Undo ». An App sends no message, takes no payment, deletes nothing.
+- « Publish » (`src/publish.jsx`, `src/online.js`) concerns the `form` pages only: « Only me » or « Everyone ». The first time, the Tables go to the person's cloud computer by the Publish of
+  kybernos-db; then the recipe of the page is put online there, and the team space serves it (`kybernos-webapp-creator/templates/tables`, *A page open to everybody*). The preview here
+  and the page online are drawn by the same file. Visitors see the names, prices and pictures of the table they choose from, never a row of the one that receives the request.
+- Removing an App, or keeping a change that drops its page for clients, takes that page offline first.
+
+Limits: the other pages cannot be opened by a team yet (its members use the Tables themselves in the web app); a page for clients speaks French or English and takes no payment.
+
 ## How it works
 
 - Host (`index.js`): adds the KabyCard contract to the system prompt (`systemPrompt.section`). `record-host.mjs` adds two tools and one route,
@@ -140,7 +156,7 @@ Tables are made (`shape()` of the `kybernos.db` seam: keys, labels and types, ne
 
 ## Stored
 
-`<DSH home>/kybernos/adaptive-ui/widgets.json` (0600): the recipes of the widgets made for the person. No figure, no row.
+`<DSH home>/kybernos/adaptive-ui/widgets.json` and `apps.json` (0600): the recipes of the widgets and the Apps made for the person. No figure, no row.
 
 `kybernos-adaptive-ui:views:v1` (this browser): the presentation kept for a trade view, its id and one word. Never sent anywhere.
 

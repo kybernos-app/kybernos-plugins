@@ -48,7 +48,7 @@ const DETAIL = {
   app: slug,
   mail: oneOf('sent', 'failed', 'link'),
   reason: oneOf('malformed', 'bad-signature', 'expired', 'reused'),
-  scope: oneOf('signin', 'signin-ip', 'open', 'accept', 'invite', 'bearer', 'bearer-bad', 'erase', 'export'),
+  scope: oneOf('signin', 'signin-ip', 'open', 'accept', 'invite', 'bearer', 'bearer-bad', 'erase', 'export', 'request'),
   what: oneOf('bundle', 'manifest', 'db'),
 }
 
@@ -72,6 +72,8 @@ export const KINDS = Object.freeze({
   'export.snapshot': { group: 'exports', detail: ['app', 'what'] },
   'app.imported': { group: 'transfers', detail: ['app'] },
   'app.released': { group: 'transfers', detail: ['app'] },
+  'page.opened': { group: 'pages', detail: ['app'] },
+  'page.closed': { group: 'pages', detail: ['app'] },
   'ratelimit': { group: 'refusals', detail: ['scope'] },
 })
 
@@ -82,6 +84,7 @@ export const GROUPS = Object.freeze({
   exports: 'Exports',
   owner: 'Owner link and password',
   transfers: 'App transfers',
+  pages: 'Pages open to everyone',
   refusals: 'Refused requests',
 })
 
@@ -212,7 +215,7 @@ export const silentAudit = Object.freeze({ hashIp: () => null, record: () => fal
 
 const ROLE_WORDS = { owner: 'the owner' }
 const REASONS = { malformed: 'it was not a link of this space', 'bad-signature': 'it was not signed by this space', expired: 'it had expired', reused: 'it had been used already' }
-const SCOPES = { signin: 'sign-in attempts', 'signin-ip': 'sign-in attempts', open: 'owner link attempts', accept: 'invitation attempts', invite: 'invitations', bearer: 'owner-token requests', 'bearer-bad': 'wrong owner tokens', erase: 'account deletions', export: 'exports' }
+const SCOPES = { signin: 'sign-in attempts', 'signin-ip': 'sign-in attempts', open: 'owner link attempts', accept: 'invitation attempts', invite: 'invitations', bearer: 'owner-token requests', 'bearer-bad': 'wrong owner tokens', erase: 'account deletions', export: 'exports', request: 'requests on a page open to everyone' }
 
 /**
  * One event as a sentence a person can read. `names.actor(id)` gives the name or address of a person still in the team (or null), `names.role(id)` a profile's label.
@@ -244,6 +247,8 @@ export function sentence (event, names = {}) {
     case 'export.snapshot': return who + ' downloaded a copy of the app ' + (d.app ?? '') + ' (' + (d.what === 'db' ? 'its database file' : d.what === 'manifest' ? 'the list of its files' : 'database and files') + ').'
     case 'app.imported': return who + ' put the app ' + (d.app ?? '') + ' in this space.'
     case 'app.released': return who + ' took the app ' + (d.app ?? '') + ' out of this space.'
+    case 'page.opened': return who + ' opened a page of the app ' + (d.app ?? '') + ' to everyone.'
+    case 'page.closed': return who + ' took a page of the app ' + (d.app ?? '') + ' offline.'
     case 'ratelimit': return 'Too many ' + (SCOPES[d.scope] ?? 'requests') + ' from one network address: further ones were refused for a while.'
     default: return 'Something happened (' + event.kind + ').'
   }
