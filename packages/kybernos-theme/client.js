@@ -7020,15 +7020,16 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
       const lookFor = (rec, from, to) => (to.kind === 'trade' ? (rec.looks[to.id] || tradeLook(to)) : (from.kind === 'trade' ? (rec.own || lookOf(DEF)) : null))
       /**
        * Everything but the display: the look being left is kept, the new one is worn, the field follows. Between two general themes nothing but the record moves.
-       * Answers `{ ok, field }`: `field: false` when Kaby's advice could not be changed.
+       * Answers `{ ok, field }`: `field: false` when Kaby's advice could not be changed. `keepField`: the field is the account's, so a page that only fell back on its default does not touch it.
        */
-      const themeMove = async (rec, from, to) => {
+      const themeMove = async (rec, from, to, keepField) => {
         if (from.kind === 'general') rec.own = themeSnapshot(); else rec.looks[from.id] = themeSnapshot()
         const look = lookFor(rec, from, to)
         if (!themeWear(look)) return { ok: false, field: true }
         rec.id = to.id
         let field = true
-        if (to.kind === 'trade') {
+        if (keepField === true) field = true
+        else if (to.kind === 'trade') {
           const cur = await fieldRead()
           if (from.kind === 'general') rec.field = cur !== null ? fieldClean(cur) : null
           field = await fieldWrite({ profil: to.pack, goals: cur !== null && cur.profil === to.pack ? cur.goals : [] })
@@ -7096,7 +7097,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
             // A trade met for the first time on this page (a new origin: the phone's engine changes its port at every start) wears its look.
             if (now.kind === 'trade' && lookUntouched(readState())) themeWear(tradeLook(now))
             themeWrite({ v: 1, id: now.id, own: null, looks: {}, field: null })
-          } else if ((await themeMove(rec, themeById(rec.id), now)).ok) themeRefresh()
+          } else if ((await themeMove(rec, themeById(rec.id), now, ['touch', 'shell', 'default'].indexOf(htmlAttr('data-kb-mode-source')) >= 0)).ok) themeRefresh()
         } catch (e) { try { console.warn('[kybernos-theme] theme not picked up:', e) } catch (e2) { /* no console */ } } finally { themeBusy = false; themePublish() }
       }
       /** After the reload a change of display costs: back on the Theme page, where « Annuler » is. Gives up quietly after 15 seconds. */

@@ -10,8 +10,8 @@
 //   mode    Simple or Complete: this file.
 // The web on a computer is NOT a mobile preset: under Auto it is Complete whatever the width of its window, and nothing here reads the width.
 //
-// What the person chose is `pref`: `auto` (the default), `simple`, `complete` or `creator` (the page is Simple, the menu is the Creator preset's, with « Creations »: an older build reads it as Auto). It is kept per ACCOUNT, not per device: the DSH folder of the account holds it (`mode-store.mjs`, the route
-// `MODE_ROUTE`), and the page keeps a copy in its own storage (`MODE_STORAGE_KEY`) so that the first paint already knows it. The page resolves the mode ONCE per load, in the head, before
+// What the person chose is `pref`: `auto` (the default), `simple`, `complete` or `creator` (the page is Simple, the menu is the Creator preset's, with « Creations »: an older build reads it as Auto). It is kept with the ACCOUNT, one choice for its phones and one for its computers (owner, 2026-12-18: Assistant on the phone, whatever the computer shows): the DSH folder of the account holds both (`mode-store.mjs`, the route
+// `MODE_ROUTE`), and the page keeps a copy of its own in its storage (`MODE_STORAGE_KEY`, `MODE_PHONE_KEY`) so that the first paint already knows it. The page resolves the mode ONCE per load, in the head, before
 // anything is drawn (`MODE_EARLY_SCRIPT`), in this order, and never again while it lives (no re-evaluation when the window is resized; a change of mode reloads the page):
 //   1. an explicit choice (`simple`, `complete`, or `creator`, which is a Simple page);
 //   2. inside the Kybernos app, the shell's own word: its user agent carries `KabyMode/<n>` (Simple) or does not (Complete: an app that was used before the switch stays what it was);
@@ -26,6 +26,8 @@
 
 /** The page's own copy of the person's choice (what the head reads before the first paint). */
 export const MODE_STORAGE_KEY = 'kybernos.mode.v1'
+/** The same on a phone (the app, or a touch device). A phone that kept the old shared choice under the other key starts again on Auto, which is Assistant. */
+export const MODE_PHONE_KEY = 'kybernos.mode.phone.v1'
 /** The host route that keeps the person's choice with the account (GET reads, POST writes). */
 export const MODE_ROUTE = '/kybernos-mobile/mode'
 /** What a person can choose. */
@@ -59,19 +61,33 @@ export const cleanDoc = (raw) => {
   return theme === null ? { v: 1, pref, at } : { v: 1, pref, at, theme }
 }
 
+/** What the store holds: the computers' choice as `cleanDoc` keeps it, and the phones' beside it (`phone`), or null when there is neither. */
+export const cleanStored = (raw) => {
+  const main = cleanDoc(raw)
+  const phone = raw !== null && typeof raw === 'object' ? cleanDoc(raw.phone === undefined ? null : raw.phone) : null
+  if (phone === null || phone.at === 0) return main
+  return { ...(main === null ? { v: 1, pref: 'auto', at: 0 } : main), phone }
+}
+
 /**
  * The resolver. `w` is a window (or what stands for it): it reads the page's copy of the choice, the user agent and the pointer, and sets the class and the attributes on <html>. Returns
- * `{ mode, pref, source }` and never throws.
+ * `{ mode, pref, source, device }` and never throws.
  */
 export function bootMode (w) {
-  var out = { mode: 'complete', pref: 'auto', source: 'default' }
+  var out = { mode: 'complete', pref: 'auto', source: 'default', device: 'computer' }
   try {
     var root = w.document.documentElement
     var ua = String(w.navigator.userAgent || '')
+    var app = /KybernosHost\/[0-9][0-9A-Za-z.+-]* \((?:ios|android)\)/.test(ua)
+    var touch = false
+    try { touch = w.navigator.maxTouchPoints > 0 && w.matchMedia('(pointer: coarse)').matches === true } catch (e) { touch = false }
+    // a phone (the app, or a touch device) and a computer keep a choice each (owner, 2026-12-18)
+    if (app || touch) out.device = 'phone'
     var doc = null
-    try { doc = JSON.parse(w.localStorage.getItem('kybernos.mode.v1') || 'null') } catch (e) { doc = null }
+    try { doc = JSON.parse(w.localStorage.getItem(out.device === 'phone' ? 'kybernos.mode.phone.v1' : 'kybernos.mode.v1') || 'null') } catch (e) { doc = null }
     // the account's choice, put in the head by the host (the page's own storage may be empty: the phone's engine changes its port, so its origin, at every start); the newer of the two wins
     var host = w.__KB_MODE_HOST__
+    if (out.device === 'phone') host = host !== null && typeof host === 'object' && host.phone !== undefined ? host.phone : null
     if (host !== null && typeof host === 'object' && typeof host.pref === 'string' && !(doc !== null && typeof doc === 'object' && typeof doc.pref === 'string' && Number(doc.at) > Number(host.at))) doc = host
     var pref = doc !== null && typeof doc === 'object' && typeof doc.pref === 'string' ? doc.pref.toLowerCase() : 'auto'
     if (pref === 'advanced') pref = 'complete'
@@ -80,10 +96,7 @@ export function bootMode (w) {
     // the theme a Simple choice wears (a trade theme of the Theme plugin): said on <html> so its menu is known at the first paint
     var theme = pref === 'simple' && typeof doc.theme === 'string' && /^[a-z][a-z0-9-]{1,39}$/.test(doc.theme) ? doc.theme : ''
     if (theme !== '') root.setAttribute('data-kb-theme-id', theme); else if (typeof root.removeAttribute === 'function') root.removeAttribute('data-kb-theme-id')
-    var app = /KybernosHost\/[0-9][0-9A-Za-z.+-]* \((?:ios|android)\)/.test(ua)
     var shellSimple = /KybernosHost\/[0-9][0-9A-Za-z.+-]* \((?:ios|android)\) KabyMode\/[1-9]/.test(ua)
-    var touch = false
-    try { touch = w.navigator.maxTouchPoints > 0 && w.matchMedia('(pointer: coarse)').matches === true } catch (e) { touch = false }
     if (pref !== 'auto') { out.mode = pref === 'creator' ? 'simple' : pref; out.source = 'choice' } else if (app) { out.mode = shellSimple ? 'simple' : 'complete'; out.source = 'shell' } else if (touch) { out.mode = 'simple'; out.source = 'touch' }
     if (out.mode === 'simple') root.classList.add('kb-simple'); else root.classList.remove('kb-simple')
     root.setAttribute('data-kb-mode', out.mode)
@@ -129,8 +142,9 @@ export const MODE_EARLY_SCRIPT = '(function(){var bootMode=' + bootMode.toString
 export function modeRows (stored) {
   try {
     if (/<\/script|<!--/i.test(MODE_EARLY_SCRIPT)) return []
-    const doc = cleanDoc(stored)
-    const given = doc === null || doc.at === 0 ? '' : 'window.__KB_MODE_HOST__={pref:' + JSON.stringify(doc.pref) + ',at:' + doc.at + (doc.theme === undefined ? '' : ',theme:' + JSON.stringify(doc.theme)) + '};'
+    const doc = cleanStored(stored)
+    const fields = (d) => 'pref:' + JSON.stringify(d.pref) + ',at:' + d.at + (d.theme === undefined ? '' : ',theme:' + JSON.stringify(d.theme))
+    const given = doc === null || (doc.at === 0 && doc.phone === undefined) ? '' : 'window.__KB_MODE_HOST__={' + fields(doc) + (doc.phone === undefined ? '' : ',phone:{' + fields(doc.phone) + '}') + '};'
     const rows = [{ kind: 'html', placement: 'head', html: '<script>' + given + MODE_EARLY_SCRIPT + '</script>' }]
     if (!/<\/style/i.test(MODE_CSS)) rows.unshift({ kind: 'html', placement: 'head', html: '<style id="' + MODE_CSS_ID + '">' + MODE_CSS + '</style>' })
     return rows
