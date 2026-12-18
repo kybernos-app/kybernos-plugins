@@ -286,7 +286,10 @@ ok('the page asks its own host only, with the session cookie and no other origin
   must(fetches.length === 3 && fetches[0] === 'BASE + path' && fetches[1] === "'/kybernos/' + route + (query ? '?' + query : ''" && fetches[2] === 'route', 'fetch calls: ' + fetches.join(' | '))
   must(/const KYB_ROUTES = \['voice\/transcribe', 'art-action', 'art-origin'\]/.test(source) && /KYB_ROUTES\.indexOf\(route\) < 0\) return/.test(source), 'the Kybernos routes are a closed list')
   const cloudRoutes = [...source.matchAll(/cloud\('([^']+)'/g)].map((m) => m[1])
-  must(cloudRoutes.length === 3 && cloudRoutes.every((r) => r.startsWith('/kybernos-cloud/')), 'share routes: ' + cloudRoutes.join(' | '))
+  // « Share » (push, link, the server's address), and, read only: the team's members and the invited people's comments for the « @ » list and the panel
+  // (owner decision 2026-12-18), and the probe that says whether the server can invite.
+  must(cloudRoutes.length === 6 && cloudRoutes.every((r) => r.startsWith('/kybernos-cloud/')), 'share routes: ' + cloudRoutes.join(' | '))
+  must(cloudRoutes.filter((r) => r.startsWith('/kybernos-cloud/shares/comments')).length === 2 && cloudRoutes.includes('/kybernos-cloud/members'), 'the read-only routes')
   must(/const BASE = '\/kybernos-maquettes'/.test(source), 'BASE')
   for (const bad of ['XMLHttpRequest', 'sendBeacon', 'WebSocket', 'eval(', 'localStorage', 'sessionStorage', 'document.cookie']) must(!source.includes(bad), bad)
   must(/credentials: 'same-origin'/.test(source), 'credentials')
