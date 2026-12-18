@@ -67,6 +67,9 @@ export const lireReglagesRoutage = (brut) => {
     // « Free » in the composer's model picker, as a constraint of Auto Mode (2026-12-18): only models that cost nothing more (free, a subscription
     // the person has, their own machines). Hard, unlike the « Free first » mode, which only prefers them.
     gratuitSeul: b.routingFreeOnly === true,
+    // Level 2 of Auto Mode, the tasks (subagents and team members) of a chat on a model picked by hand (lot 5, 2026-12-18): 'same' keeps the rule
+    // of 2026-12-09 (a delegation runs on the model it was given), 'auto' routes them by Auto Mode. A chat on Auto Mode always routes its tasks.
+    taches: b.routingTasks === 'auto' ? 'auto' : 'same',
     // « On my machines » in the model picker (owner's decision, 2026-12-18): Auto Mode picks only a model of this computer or « My GPU ». A model
     // the person picks by hand still works: that is « 100 % private » (routingPrivateAll), a separate, stricter setting this one never touches.
     machinesSeul: b.routingLocalOnlyAuto === true,
@@ -522,6 +525,53 @@ export function createChatRouting (io) {
     } finally { enCours.delete(id) }
   }
 
+  /** Is this child (a subagent, a team member) a task Auto Mode routes? Only when it runs on the model its parent gave it (a route a team's role
+   *  or the Lead named on purpose is kept), and when its parent chat is on Auto Mode or « Tasks » says Auto Mode. */
+  const tacheAuto = (agent, payload) => {
+    try {
+      const reg = reglages()
+      if (reg.auto !== true) return false
+      const h = agent.session.header
+      const parent = h !== null && typeof h === 'object' && typeof h.parentSession === 'string' ? h.parentSession : ''
+      const dp = parent !== '' ? io.decisions()[parent] : undefined
+      const parentAuto = dp !== undefined && dp !== null && dp.routed === true
+      if (!parentAuto && reg.taches !== 'auto') return false
+      // The model the child got: the parent's own (inherited) is routed; another one was named on purpose and stays.
+      const sel = payload.modelSelection
+      if (sel === null || sel === undefined) return false
+      const pa = parent !== '' && agent.ctx && agent.ctx.agents && typeof agent.ctx.agents.get === 'function' ? agent.ctx.agents.get(parent) : undefined
+      const pm = pa && pa.model && typeof pa.model.current === 'function' ? pa.model.current() : null
+      // The parent's model: as its agent says, else the pick Auto Mode gave it. Not known: the child keeps its model (any doubt keeps it).
+      const pc = pm !== null && pm !== undefined && typeof pm.provider === 'string' ? pm.provider + '/' + pm.model : (dp && typeof dp.pick === 'string' ? dp.pick : null)
+      return pc !== null && pc === sel.provider + '/' + sel.model
+    } catch (e) { return false }
+  }
+
+  /** A task routed by Auto Mode (lot 5): its messages read like a request, with the « A » list, the chips, the memory's #privacy rules and the
+   *  helpers' side of a #routing recipe. Any doubt keeps the model it was given. */
+  async function onPreStepTache (payload, next, agent, id) {
+    if (enCours.has(id) || io.decisions()[id] !== undefined) return next()
+    if (agent.model === null || agent.model === undefined || typeof agent.model.select !== 'function' || typeof agent.send !== 'function') { memoire(id, { routed: false, cause: 'delegation' }); return next() }
+    const texte = texteDesMessages(payload.messages)
+    if (texte === '') { memoire(id, { routed: false, cause: 'delegation' }); return next() }
+    enCours.set(id, true)
+    try {
+      const reg = reglages()
+      const vide = reg.mode === 'local' || reg.mode === 'private' ? null : await budgetVide()
+      const d = await decide(texte, { aide: true, ...(vide === true ? { budgetVide: true } : {}) })
+      const sel = payload.modelSelection
+      const from = sel !== null && sel !== undefined ? sel.provider + '/' + sel.model : null
+      const chaine = d.vue.pick === null ? [] : await joignables(d.vue.chain && d.vue.chain.length > 0 ? d.vue.chain : [d.vue.pick])
+      const pick = chaine.length > 0 ? chaine[0] : null
+      if (d.sig.field === 'image' || d.sig.field === 'video' || pick === null) { memoire(id, { routed: false, cause: pick === null && d.sig.field !== 'image' && d.sig.field !== 'video' ? 'none' : 'media', task: true, sig: d.sig, via: d.via, from, ...(d.r.memoire ? { memoire: d.r.memoire } : {}), raison: d.vue.raison }); return next() }
+      memoire(id, { routed: true, task: true, sig: d.sig, via: d.via, pick, chain: chaine, raison: d.vue.raison, pourquoi: pourquoiChoix(d.vue, pick), notice: null, from, ...(d.r.recette ? { recette: d.r.recette } : {}), ...(d.r.memoire ? { memoire: d.r.memoire } : {}) })
+      if (d.r.recette && pick === d.vue.pick) recetteUtilisee(d.r.recette)
+      log('routing: task ' + id + ' → ' + pick + ' (' + d.sig.field + '/' + d.sig.level + ', ' + d.via + ')')
+      if (pick === from) return next()
+      return basculer(agent, payload, pick)
+    } finally { enCours.delete(id) }
+  }
+
   /** `agent/pre-step`: route the first message of a new chat on the default model, and the first step of a teammate in AI Routing. */
   async function onPreStep (payload, next) {
     let agent = null
@@ -532,6 +582,8 @@ export function createChatRouting (io) {
       if (estMembre(agent)) {
         const r = await onPreStepMembre(payload, next, agent, id)
         if (r !== NOT_A_MEMBER) return r
+        // Level 2 (lot 5): a task of a chat on Auto Mode, or of any chat when « Tasks » says Auto Mode, is routed like a request.
+        if (tacheAuto(agent, payload)) return onPreStepTache(payload, next, agent, id)
         // A plain delegation (a subagent the chat spawned) keeps the model it was given: the chat's own choice holds for its
         // children. Routing it on the first step put five free-model subagents on a paid model and spent the 5 h budget (owner, 2026-12-09).
         if (io.decisions()[id] === undefined) memoire(id, { routed: false, cause: 'delegation' })

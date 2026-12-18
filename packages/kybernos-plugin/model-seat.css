@@ -132,6 +132,19 @@
 .kbmsl-v5 .chosen{margin-top:5px;display:flex;gap:8px;align-items:center}
 .kbmsl-v5 .chosen .logo{width:26px;height:26px}
 .kbmsl-v5 .reason{padding:12px 0;margin-top:13px;border-top:1px solid var(--line)}
+/* « Who picks the models » (lot 5): level 1 the chat, level 2 the tasks, a two-way choice and its i. */
+.kbmsl-v5 .who{display:flex;flex-direction:column;gap:7px;padding:10px 0;border-top:1px solid var(--line)}
+.kbmsl-v5 .who-l{display:flex;align-items:center;gap:8px;min-width:0;font-size:13px}
+.kbmsl-v5 .who-l>span:not(.who-n){min-width:0;overflow-wrap:anywhere;line-height:1.35}
+.kbmsl-v5 .who-n{flex:none;width:18px;height:18px;border-radius:50%;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted)}
+.kbmsl-v5 .who-i{flex:none;border:0;background:none;padding:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.kbmsl-v5 .who-i>span{width:18px;height:18px;border-radius:50%;border:1px solid var(--line);color:var(--muted);font-size:11px;font-style:italic;font-family:Georgia,serif;display:inline-flex;align-items:center;justify-content:center}
+.kbmsl-v5 .who-i.on>span{background:var(--tint);border-color:var(--accent);color:var(--accent)}
+.kbmsl-v5 .who-seg{display:flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:10px;margin-left:26px}
+.kbmsl-v5 .who-seg button{flex:1;min-width:0;min-height:28px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:12px;cursor:pointer}
+.kbmsl-v5 .who-seg button.on{background:var(--tint);color:var(--accent);font-weight:550}
+.kbmsl-v5 .who-tip{display:flex;flex-direction:column;gap:5px;margin-left:26px;padding:8px 10px;border-radius:10px;background:var(--tint);font-size:12px;line-height:1.45}
+@media (pointer:coarse){.kbmsl-v5 .who-seg button{min-height:40px}.kbmsl-v5 .who-i{min-width:40px;min-height:40px}}
 .kbmsl-v5 .reason .pill{color:var(--accent);background:var(--tint);font-size:12px}
 .kbmsl-v5 .scale{display:flex;position:relative;align-items:stretch;margin:15px 0 10px 0;gap:6px;min-height:100px}
 .kbmsl-v5 .shaft{width:31px;flex:none;position:relative;margin:15px 0}

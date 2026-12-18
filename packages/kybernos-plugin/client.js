@@ -49383,7 +49383,9 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         scope: ['all', 'free', 'custom'].indexOf(j.scope) >= 0 ? j.scope : 'all', explicite: strs(j.explicite), whitelist: strs(j.whitelist),
         max: Number.isInteger(j.max) && j.max > 0 ? j.max : 64,
         contraintes: { free: c.free === true, local: c.local === true, zdr: c.zdr === true, europe: c.europe === true }, flags,
-        locks: kbSelMemoryLocks(j.memoire !== null && typeof j.memoire === 'object' ? j.memoire.regles : [])
+        locks: kbSelMemoryLocks(j.memoire !== null && typeof j.memoire === 'object' ? j.memoire.regles : []),
+        // Level 2 (lot 5): the tasks of a chat on a model picked by hand follow Auto Mode, or the chat's model (the default).
+        taches: j.taches === 'auto' ? 'auto' : 'same'
       }
     }
     /** Does a model pass the chips that are on? A model the routing knows nothing of passes none of them. Pure. */
@@ -49530,6 +49532,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       // Auto Mode in the picker: what /kybernos-auto/seat says (null: no Auto plugin), the chips while Auto Mode is off, « A only », a refusal.
       const [autoSeat, setAutoSeat] = React.useState(null)
       const [chips, setChips] = React.useState({ free: false, local: false, zdr: false, europe: false })
+      const [whoTip, setWhoTip] = React.useState(false)
       const [aOnly, setAOnly] = React.useState(false)
       // The « Auto Mode settings » pane on the right (lot 3), opened by the sliders button even while Auto Mode is not the current choice.
       const [autoPane, setAutoPane] = React.useState(false)
@@ -50336,6 +50339,26 @@ html.wv2-actif [data-composer-seat]{display:none !important}
             return h('button', { type: 'button', key: b.id, className: b.on ? 'yes' : '', ...title(label), onClick: () => setSkillTip(label) }, skillIconSvg(b.id))
           })))
       }
+      // « Who picks the models » (lot 5, 2026-12-18): with a model picked by hand, the chat's model is level 1; level 2, the tasks (subagents
+      // and team members), follow Auto Mode or the same model. One setting for every chat (the routing has no per-chat or per-workspace one).
+      const whoPicks = () => {
+        if (autoSeat === null || !selected || selected.worker) return null
+        const same = autoSeat.taches !== 'auto'
+        const setTaches = (v) => { if (!autoBusy && v !== autoSeat.taches) postAuto('/kybernos-auto/routing/settings', { routingTasks: v }) }
+        return h('section', { className: 'who', 'data-kb': 'model-seat-who' },
+          h('div', { className: 'who-l', 'data-kb': 'model-seat-who-main' }, h('span', { className: 'who-n' }, '1'),
+            h('span', null, h('b', null, say(['Chat principal', 'Main chat'])), h('span', { className: 'dim' }, ' · ' + selected.name + (level ? ' · ' + level.name : '')))),
+          h('div', { className: 'who-l' }, h('span', { className: 'who-n' }, '2'),
+            h('span', null, h('b', null, say(['Tâches', 'Tasks'])), h('span', { className: 'dim' }, say([' · subagents et équipes', ' · subagents and teams']))),
+            h('button', { type: 'button', className: 'push who-i' + (whoTip ? ' on' : ''), 'data-kb': 'model-seat-who-i', 'aria-expanded': whoTip, ...title(say(['Qui choisit le modèle des tâches', 'Who picks the models of the tasks'])), onClick: () => setWhoTip(!whoTip) }, h('span', { 'aria-hidden': true }, 'i'))),
+          h('div', { className: 'who-seg', role: 'radiogroup', 'aria-label': say(['Modèle des tâches', 'Model of the tasks']), 'data-kb': 'model-seat-who-tasks' },
+            [['auto', say(['Auto Mode', 'Auto Mode'])], ['same', say(['Comme le chat principal', 'Same as main chat'])]].map(([v, l]) =>
+              h('button', { type: 'button', key: v, role: 'radio', 'aria-checked': (v === 'same') === same, className: (v === 'same') === same ? 'on' : '', 'data-kb': 'model-seat-who-' + v, disabled: autoBusy, onClick: () => setTaches(v) }, l))),
+          whoTip ? h('div', { className: 'who-tip', role: 'note', 'data-kb': 'model-seat-who-tip' },
+            h('span', null, say(['Le chat principal te répond et lance des tâches : un subagent pour une tâche, une équipe pour un plus gros travail.', 'The main chat answers you and starts tasks: a subagent for one task, a team for bigger work.'])),
+            h('span', null, say(['Auto Mode : chaque tâche prend le modèle qu’Auto Mode choisit, parmi les modèles à pastille A, avec tes filtres et les règles de ta mémoire. Souvent moins cher.', 'Auto Mode: each task gets the model Auto Mode picks, among the models with the A badge, with your filters and your memory’s rules. Often cheaper.'])),
+            h('span', null, say(['Comme le chat principal : les tâches tournent sur ce modèle. Un modèle choisi pour un rôle d’équipe est toujours gardé. Ce réglage vaut pour tous les chats.', 'Same as main chat: the tasks run on this model. A model picked for a team role is always kept. This setting is for every chat.']))) : null)
+      }
       const autoPaneView = () => h('aside', { className: 'detail autoPane', 'data-kb': 'model-seat-auto-pane' },
         h('div', { className: 'heading' },
           h('button', { type: 'button', className: 'mobile', 'data-kb': 'model-seat-auto-pane-back', ...title(say(['Retour aux modèles', 'Back to models'])), onClick: () => setAutoPane(false) }, icon('back')),
@@ -50355,6 +50378,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           : h(React.Fragment, null,
             h('div', { className: 'chosen' }, logo(selected.brand), name(selected)),
             level ? scale() : h('p', { className: 'note' }, say(['Ce modèle ne propose pas de niveau réglable.', 'This model has no adjustable reasoning level.'])),
+            whoPicks(),
             capabilities(),
             err && review ? h('div', { className: 'kbmsl-err', role: 'alert' }, err) : null,
             h('button', { type: 'button', className: 'primary', 'data-kb': 'model-seat-confirm', disabled: busy, onClick: () => applyRow(selected, level?.id) }, icon('check'), level ? say(['Confirmer', 'Confirm']) + ' · ' + level.name : say(['Utiliser ce modèle', 'Use model'])),
@@ -50365,7 +50389,9 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         h('div', { className: 'row' }, h('span', { className: 'currentLabel' }, say(['Actuel :', 'Current:'])),
           h('b', { className: 'manualName' }, currentName || '—', displayEffortName ? ' · ' + displayEffortName : ''), h('b', { className: 'autoName' }, 'Auto')),
         h('span', { className: 'push help dim' }, say(['↑ ↓ Naviguer　 ↵ Choisir　 Échap Annuler', '↑ ↓ Navigate　 ↵ Select　 Esc Cancel'])),
-        !auto && !consent && !review && (active ? kbSelLevels(active).length : workerSel?.effort || kbSelEfforts(currentModel).length) ? h('button', { type: 'button', className: 'mobile mobileEdit', onClick: editCurrent }, reasoning) : null,
+        !auto && !consent && !review && (active ? kbSelLevels(active).length : workerSel?.effort || kbSelEfforts(currentModel).length) ? h('button', { type: 'button', className: 'mobile mobileEdit', onClick: editCurrent }, reasoning)
+          // A model with no level still has its « Who picks the models » (lot 5): on a phone the detail opens from here.
+          : !auto && !consent && !review && active && !active.worker && autoSeat !== null ? h('button', { type: 'button', className: 'mobile mobileEdit', 'data-kb': 'model-seat-mobile-details', onClick: editCurrent }, say(['Détails', 'Details'])) : null,
         h('button', { type: 'button', className: 'autoPrefs', 'data-kb': 'model-seat-auto-prefs', ...title(say(['Réglages Auto Mode', 'Auto Mode settings'])), onClick: () => { if (AutoPane !== null) { resetReview(); setAutoPane(true) } else document.dispatchEvent(new CustomEvent('kbmsl:auto-settings')) } }, icon('settings')))
       return h('div', { className: 'kbmsl', ref: rootRef, onBlur: dismissOnExit },
         h('button', {

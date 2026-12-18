@@ -994,5 +994,70 @@ console.log('the memory steers Auto Mode: #privacy rules and #routing recipes (l
   rmSync(home, { recursive: true, force: true })
 }
 
+console.log('level 2: the tasks of a chat, subagents and team members (lot 5)')
+{
+  const { notesDesLecons } = await import('./memoire.mjs')
+  const memNotes = await import('../kybernos-memory/routing-notes.mjs')
+  const MANUEL = { provider: 'kybernos', model: 'sonnet' }
+  // A parent chat (its agent, as DSH keeps it) and a child it starts on its own model, or on a model it names.
+  const tache = (id, parentId, parentSel, childSel, opts = {}) => {
+    const a = fakeAgent(id, childSel)
+    a.session.header = { origin: 'subagent', parentSession: parentId, delegationDepth: 1 }
+    a.session.ownEvents = () => []
+    const parent = { model: { current: () => parentSel }, session: { ownEvents: () => (opts.nom ? [{ type: 'subagent/catalog', data: { childId: id, name: opts.nom } }] : []) } }
+    a.ctx = { agents: { get: (pid) => (pid === parentId ? parent : undefined) } }
+    return a
+  }
+  const pas = async (w, a, sel, texte) => w.chat.onPreStep({ agent: a, step: 1, messages: [msg(texte)], modelSelection: sel }, async () => 'next')
+  const CODE = 'Fix the bug in the checkout code and run the tests'
+  check('the setting: « same » unless « auto » is written', lireReglagesRoutage({}).taches === 'same' && lireReglagesRoutage({ routingTasks: 'auto' }).taches === 'auto' && lireReglagesRoutage({ routingTasks: 'x' }).taches === 'same')
+
+  // A chat on a model picked by hand, « Tasks: same as main chat » (the default): the rule of 2026-12-09, a subagent keeps the model.
+  const w1 = routing({ reg: { routingDecider: 'rules' } })
+  w1.decisions.chat = { routed: false, cause: 'chosen' }
+  const s1 = tache('s1', 'chat', MANUEL, MANUEL)
+  check('« Same as main chat »: a subagent runs on the chat\'s model', await pas(w1, s1, MANUEL, CODE) === 'next' && s1.selects.length === 0 && w1.decisions.s1.cause === 'delegation')
+  const m1 = tache('m1', 'chat', MANUEL, MANUEL, { nom: 'audit-reviewer' })
+  check('...and so does a team member', await pas(w1, m1, MANUEL, CODE) === 'next' && m1.selects.length === 0)
+
+  // « Tasks: Auto Mode »: the same children are routed like a request.
+  const w2 = routing({ reg: { routingDecider: 'rules', routingTasks: 'auto' } })
+  w2.decisions.chat = { routed: false, cause: 'chosen' }
+  const s2 = tache('s2', 'chat', MANUEL, MANUEL)
+  const o2 = await pas(w2, s2, MANUEL, CODE)
+  check('« Auto Mode »: a subagent of a chat on a model picked by hand is routed by Auto Mode', o2 !== 'next' && s2.selects.length === 1 && w2.decisions.s2.routed === true && w2.decisions.s2.task === true && w2.decisions.s2.sig.field === 'coding', w2.decisions.s2)
+  const m2 = tache('m2', 'chat', MANUEL, MANUEL, { nom: 'audit-reviewer' })
+  check('...and so is a team member running on the chat\'s model', await pas(w2, m2, MANUEL, CODE) !== 'next' && m2.selects.length === 1 && w2.decisions.m2.task === true)
+  const m3 = tache('m3', 'chat', MANUEL, { provider: 'kybernos', model: 'haiku' }, { nom: 'audit-reviewer' })
+  check('...a model a team\'s role names (not the chat\'s) is kept', await pas(w2, m3, { provider: 'kybernos', model: 'haiku' }, CODE) === 'next' && m3.selects.length === 0)
+  const s4 = tache('s4', 'chat', null, MANUEL)
+  s4.ctx = { agents: { get: () => undefined } }
+  check('...a parent whose model cannot be read: the child keeps its model', await pas(w2, s4, MANUEL, CODE) === 'next' && s4.selects.length === 0)
+
+  // A chat on Auto Mode: its tasks are always routed, whatever « Tasks » says.
+  const w3 = routing({ reg: { routingDecider: 'rules' } })
+  w3.decisions.chat = { routed: true, pick: 'kybernos/fable' }
+  const s5 = tache('s5', 'chat', { provider: 'kybernos', model: 'fable' }, { provider: 'kybernos', model: 'fable' })
+  check('a chat on Auto Mode: its subagent is routed even with « Same as main chat »', await pas(w3, s5, { provider: 'kybernos', model: 'fable' }, CODE) !== 'next' && w3.decisions.s5.task === true)
+  const m5 = tache('m5', 'chat', { provider: 'kybernos', model: 'fable' }, { provider: 'kybernos', model: 'fable' }, { nom: 'audit-reviewer' })
+  check('...and its team member too', await pas(w3, m5, { provider: 'kybernos', model: 'fable' }, CODE) !== 'next' && w3.decisions.m5.task === true)
+  check('Auto Mode switched off (« routingAuto »: false): nothing is routed', await pas(routing({ reg: { routingAuto: false, routingTasks: 'auto' } }), tache('s6', 'chat', MANUEL, MANUEL), MANUEL, CODE) === 'next')
+
+  // A #privacy rule holds for the tasks; the helpers' side of a #routing recipe goes to them.
+  const lecons = [{ ts: 'a', text: 'Les données de mes patients ne doivent jamais être gardées par un fournisseur.', tags: ['privacy'] }, { ts: 'b', text: 'Pour le code, je préfère Opus qui pilote des workers DeepSeek.', tags: ['routing'] }]
+  for (const l of lecons) memNotes.figerRegles(l)
+  const notes = notesDesLecons('default', lecons)
+  const POOLT = POOL.concat([M('kybernos/claude-opus-5-5', 15, { coding: 97, generic: 96, medical: 90 }), M('kybernos/deepseek-v4-flash', 0.3, { coding: 80, generic: 78, medical: 60 })])
+  const w4 = routing({ reg: { routingDecider: 'rules', routingTasks: 'auto' }, io: { catalogue: async () => POOLT, notesMemoire: () => notes } })
+  w4.decisions.chat = { routed: false, cause: 'chosen' }
+  const s7 = tache('s7', 'chat', MANUEL, MANUEL)
+  await pas(w4, s7, MANUEL, 'Résume le dossier de ma patiente Mme Durand : diagnostic et ordonnance.')
+  const p7 = POOLT.find((m) => m.cle === w4.decisions.s7.pick)
+  check('a task with patient data follows the #privacy rule: this computer or a ZDR provider', p7 !== undefined && (p7.local === true || p7.zdr === true) && w4.decisions.s7.memoire.join() === notes.regles[0].id, w4.decisions.s7)
+  const s8 = tache('s8', 'chat', MANUEL, MANUEL)
+  await pas(w4, s8, MANUEL, CODE)
+  check('a coding task gets the helpers\' side of the recipe (DeepSeek)', /deepseek/.test(w4.decisions.s8.pick) && w4.decisions.s8.recette === notes.recettes[0].id, w4.decisions.s8)
+}
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed')
 process.exit(failed === 0 ? 0 : 1)

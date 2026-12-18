@@ -480,6 +480,7 @@ console.log('Auto Mode in the picker: the « A » badge, Select all / Deselect a
     // Lot 4 (2026-12-18): a #privacy rule of the memory locks the chip of what it requires, and the chip quotes the note.
     const L = rules.kbSelMemoryLocks([{ text: 'Patients: never kept', rule: { when: ['health'], require: ['zdr'] } }, { text: 'Payslips on my machines', rule: { when: ['payslip'], require: ['local', 'eu'] } }, { text: 'x', rule: null }, null])
     check('#privacy rules lock their chips: ZDR for no-retention, On my machines for local, Hosted in Europe for eu', L.zdr.length === 1 && L.zdr[0].text === 'Patients: never kept' && L.local.length === 1 && L.europe.length === 1 && L.free === undefined, L)
+    check('level 2 (lot 5): the tasks follow the chat unless the routing says Auto Mode', rules.kbSelSeatState({ ok: true, whitelist: [] }).taches === 'same' && rules.kbSelSeatState({ ok: true, whitelist: [], taches: 'auto' }).taches === 'auto' && rules.kbSelSeatState({ ok: true, whitelist: [], taches: 'x' }).taches === 'same')
     check('...no rule, no lock; the seat state carries them', JSON.stringify(rules.kbSelMemoryLocks(undefined)) === '{}' && rules.kbSelSeatState({ ok: true, whitelist: [], memoire: { regles: [{ text: 'a', rule: { require: ['local_or_zdr'] } }] } }).locks.zdr.length === 1 && JSON.stringify(rules.kbSelSeatState({ ok: true, whitelist: [] }).locks) === '{}')
   }
   check('no Auto plugin (no answer, an error, a broken body): no badge, no chip', [null, { ok: false }, { ok: true }, 'x'].every((j) => kbSelSeatState(j) === null))
