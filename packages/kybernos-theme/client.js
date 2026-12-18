@@ -1529,6 +1529,7 @@ window.__ModuleLoader__.load({
       /** [setting, the value that turns it on, the token it puts on <html>] */
       const PRES_TOKENS = [['tabsNav', 'list', 'tabs-list'], ['rowsLayout', 'inline', 'rows-inline'], ['rowsDescription', 'info', 'desc-info'], ['helpButton', 'bare', 'help-bare'], ['helpButton', 'named', 'help-named'], ['cardsFrame', 'flat', 'frame-flat'], ['chipsStyle', 'plain', 'chips-plain'], ['groupTitles', 'hidden', 'groups-hidden'], ['drawerSize', 'large', 'drawer-large'], ['drawerPanels', 'hidden', 'panels-hidden'], ['composerSize', 'large', 'composer-large'], ['newChatCards', 'grid', 'nccards-grid'], ['newChatCards', 'hidden', 'nccards-hidden'], ['rating', 'thumbs', 'rating-thumbs'], ['messageSize', 'compact', 'msg-compact'], ['messageSize', 'large', 'msg-large'], ['messageSize', 'xlarge', 'msg-xlarge']]
       const presSel = (token) => ':is(html,#kb-pres)[' + PRES_ATTR + '~="' + token + '"]'
+      const PRES_SETLIST = '[data-shortcut-modal="settings"]:not([data-kbmob-page])'
       const PRES_PAGE = '[data-shortcut-modal="settings"]'
       const PRES_HELP_BTN = ['.kbhp-btn', '.kb6-helpbtn', '.kbln-help-btn', '.kbat-help', '.kbcl-hl']
       const PRES_HELP_Q = ['.kbhp-q', '.kb6-helpq', '.kbln-help-q', '.kbat-helpq', '.kbcl-hq']
@@ -1644,6 +1645,21 @@ window.__ModuleLoader__.load({
         ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_more'], 'width:44px;height:44px'],
         ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_more svg'], 'width:24px;height:24px'],
         ['drawer-large', [PRES_WS + ' .kbpin_header .kbpin_chevron svg'], 'width:20px;height:20px'],
+        // the list of Settings is a menu too: the same large rows (20 px, its names are longer), its head and its search
+        ['drawer-large', [PRES_SETLIST + ' > nav > div:last-child > button:not([data-kb-fold-toggle])'], 'min-height:58px;gap:16px;font-size:20px'],
+        ['drawer-large', [PRES_SETLIST + ' > nav > div:last-child > button svg'], 'width:24px;height:24px'],
+        ['drawer-large', [PRES_SETLIST + ' > nav > div:last-child > button[data-kbmob-value]::after'], 'font-size:17px'],
+        ['drawer-large', [PRES_SETLIST + ' button[data-kbmob-title]'], 'font-size:20px'],
+        ['drawer-large', [PRES_SETLIST + ' button[data-kbmob-title] svg'], 'width:24px;height:24px'],
+        ['drawer-large', [PRES_SETLIST + ' .kbs-search'], 'min-height:50px;border-radius:25px'],
+        ['drawer-large', [PRES_SETLIST + ' .kbs-search input'], 'min-height:50px;height:50px;font-size:19px'],
+        // ...and what is inside a page follows, 14 % larger as a whole (texts, switches, gaps keep their proportions); the Theme page is laid out to the screen's height and keeps its own sizes
+        ['drawer-large', ['[data-shortcut-modal="settings"][data-kbmob-page]:not(:has([data-kb="theme-preset-list"])) > div:last-child > *:last-child > *'], 'zoom:1.14'],
+        ['drawer-large', ['[data-shortcut-modal="settings"][data-kbmob-page] .kbhp-pop'], 'zoom:calc(1 / 1.14)'],
+        ['drawer-large', ['[data-shortcut-modal="settings"][data-kbmob-page]:not(:has([data-kb="theme-preset-list"])) > div:last-child'], 'overflow-x:hidden'],
+        // a notice with its button: the sentence, then the button under it
+        ['drawer-large', [PRES_PAGE + ' .kbmem-note:has(> svg):has(> button)'], 'display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:start'],
+        ['drawer-large', [PRES_PAGE + ' .kbmem-note:has(> svg):has(> button) > button'], 'grid-column:2;justify-self:start'],
         ['drawer-large', ['.kbmob-menu'], 'width:46px;height:46px;border-radius:23px'],
         ['drawer-large', ['.kbmob-menu svg'], 'width:26px;height:26px'],
         // drawerPanels = hidden: the drawer draws only Kybernos's rows (Automations, Apps…) and then the Workspaces. The engine's own rows of the same list (its pinned pages: « Code review », « Automation tasks »,

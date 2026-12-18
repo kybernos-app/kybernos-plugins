@@ -355,6 +355,18 @@
     width: auto !important;
     max-width: none !important;
   }
+  /* In a chat the text scrolls behind the card: the strip under it (its 16 px, the keyboard, the safe area) is the page's colour, or a line of the answer shows below the message box. */
+  html[data-kbmob-view="chat"] [data-composer-seat]::before {
+    content: '';
+    position: fixed;
+    z-index: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(40px + var(--kbmob-kbd, 0px) + var(--kb-sab, env(safe-area-inset-bottom, 0px)));
+    background: var(--dsw-alias-bg-base);
+    pointer-events: none;
+  }
   /* --kbmob-notice: the height of the notices above the card, measured by client.js (0 without one): the chat keeps room for them too, so its last line can be read. */
   [data-slot="root"] div:has(> div > [data-slot="conversation.composer"] [data-composer-card]) {
     padding-bottom: calc(156px + var(--kbmob-notice, 0px)) !important;
@@ -900,8 +912,8 @@
     white-space: nowrap !important;
     text-overflow: ellipsis;
   }
-  /* One back sign in Settings: the list's « Back to workspace » arrow is drawn as the chevron the pages use (seen on a phone: three different ones). */
-  [data-shortcut-modal="settings"] button.kbsb[data-kbmob-title] > svg path + path {
+  /* One back sign in Settings: the list's « Back to workspace » arrow is drawn as the chevron the pages use (seen on a phone: three different ones). The icon draws its shaft first, then the head. */
+  [data-shortcut-modal="settings"] button.kbsb[data-kbmob-title] > svg path:has(+ path) {
     display: none;
   }
   /* Settings is a page, not a dialog box: edge to edge (the rule above left a gap of 8 px each side, 17 on 0.2.1's wider panel) */
@@ -2735,13 +2747,22 @@
   /* The text of the messages (list item 33). The engine draws the chat in --dsh-content-font-size (set on <body> by General > Font size, 12 to 17 px, 15 by default), which a phone reads small, and bakes
    * the same number into its markdown font tokens (a `font:` shorthand with 15px in it), so changing the variable alone moves the bubble and not the answer. Here the chat takes 17 px by default
    * (`--kbmob-t-body`, see « The scale « as an app » » above; the Theme's « Message text » setting gives 15, 19 and 21 by changing the same variable on the same element, which wins by specificity) and the
-   * answer's markdown is told to use it: the wrapper the engine marks for text interaction and the inline pieces that carry their own `font:` (bold, italic, links, list items). Headings and tables keep
+   * answer's markdown is told to use it: the wrapper the engine marks for text interaction and the inline pieces that carry their own `font:` (bold, italic, links, list items). Headings keep
    * their own sizes. Code follows the size: 15.5 to 17 px; a block scrolls sideways, it never wraps. The menu is not touched: the variable is set on the chat, not on the page.
    * These are the sizes at the phone's normal font setting: the WebView's text zoom applies on top, which `text-size-adjust` does not stop. */
   [data-slot="conversation.chat.flow"] {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     --dsh-content-font-size: var(--kbmob-t-body) !important;
+  }
+  /* The person's message ends on the text's right edge: the engine moves it 16 px to the left, where it left the column on a phone. */
+  [data-chat-flow-kind="user"] {
+    margin-inline: 0 !important;
+  }
+  /* A table of an answer is read like the rest: 16 px under a text of 19 (the engine's 13 px stayed while the text grew). */
+  [data-slot="conversation.chat.flow"] :is(th, td) {
+    font-size: .85em !important;
+    line-height: 1.4 !important;
   }
   /* (an answer still being written carries no interaction mark yet: it was drawn small, then jumped to the size when it ended) */
   [data-slot="conversation.chat.flow"] [data-streaming="true"] div:has(> :is(p, ul, ol, blockquote)),
