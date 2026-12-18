@@ -1121,14 +1121,14 @@ window.__ModuleLoader__.load({
               if (cs.borderTopStyle !== 'solid' || cs.borderLeftStyle !== 'solid' || parseFloat(cs.borderTopWidth) === 0 || parseFloat(cs.borderTopLeftRadius) < 8) continue
               const rgb = (String(cs.borderTopColor).match(/[\d.]+/g) || []).slice(0, 3).map(Number)
               if (rgb.length === 3 && Math.max.apply(null, rgb) - Math.min.apply(null, rgb) > (Math.max.apply(null, rgb) > 1 ? 40 : .16)) continue
-              if (c.parentElement.closest('[data-kbmob-group], .kbhp-pop, [role="dialog"] [role="dialog"], [role="radiogroup"]') !== null || c.matches(CONTROLS + ', .kbhp-pop') || c.querySelector(':scope > input, :scope > textarea') !== null) continue
+              if (c.parentElement.closest('[data-kbmob-group], [role="dialog"] [role="dialog"], [role="radiogroup"]') !== null || c.matches(CONTROLS + ', [role="dialog"]') || c.querySelector(':scope > input, :scope > textarea') !== null) continue
               mark(c, 'data-kbmob-group', '1')
             }
             // five filters or more that wrap on several lines are one line that slides
             for (const c of Array.prototype.slice.call(box.querySelectorAll('button:nth-child(5)'), 0, 60)) {
               const line = c.parentElement
               const kids = Array.prototype.slice.call(line.children)
-              if (line.hasAttribute('data-kbmob-chips') || line.closest('[role="grid"], .kbhp-pop') !== null || getComputedStyle(line).display.indexOf('flex') < 0) continue
+              if (line.hasAttribute('data-kbmob-chips') || line.closest('[role="grid"], [role="dialog"] [role="dialog"]') !== null || getComputedStyle(line).display.indexOf('flex') < 0) continue
               if (kids.every((k) => k.tagName === 'BUTTON' && k.offsetHeight <= 64 && k.offsetWidth < box.clientWidth * .7) && line.offsetHeight > 1.6 * kids[0].offsetHeight) mark(line, 'data-kbmob-chips', '1')
             }
           } catch (err) { /* the page keeps its own drawing */ }
@@ -1144,6 +1144,27 @@ window.__ModuleLoader__.load({
         }
         document.addEventListener('click', onDesc)
         undo.push(() => document.removeEventListener('click', onDesc))
+        // From the list to a page and back, the screen slides; not when the person asked for less motion. The observer runs before the next paint, whoever opens or closes the page (a tap, a swipe, the system Back).
+        let slid = null
+        let slides = null
+        const slideWith = (modal) => {
+          try {
+            if (slid === modal || typeof MutationObserver !== 'function') return
+            if (slides !== null) slides.disconnect()
+            slid = modal
+            const slide = () => {
+              try {
+                if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !narrow()) return
+                const open = modal.hasAttribute(SETTINGS_PAGE_ATTR)
+                const el = open ? modal.lastElementChild : modal.querySelector(':scope > nav')
+                if (el !== null) el.animate(open ? [{ transform: 'translateX(100%)' }, { transform: 'none' }] : [{ transform: 'translateX(-28%)', opacity: .4 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2, .8, .2, 1)' })
+              } catch (err) { /* it shows at once */ }
+            }
+            slides = new MutationObserver(slide)
+            slides.observe(modal, { attributes: true, attributeFilter: [SETTINGS_PAGE_ATTR] })
+          } catch (err) { /* no slide */ }
+        }
+        undo.push(() => { if (slides !== null) slides.disconnect() })
         // The page follows the finger from the left edge, and a third of the width (or a quick flick) goes back to the list, as in a phone's own settings. Vertical moves stay a scroll.
         let pull = null
         const pulled = () => { const m = document.querySelector('[data-shortcut-modal="settings"][' + SETTINGS_PAGE_ATTR + ']'); return m === null || m === undefined ? null : m }
@@ -1202,7 +1223,7 @@ window.__ModuleLoader__.load({
               const btn = t.closest('nav > div:last-child > button')
               if (btn !== null && page !== null && page !== undefined) {
                 setTimeout(() => {
-                  try { modal.setAttribute(SETTINGS_PAGE_ATTR, '1'); page.setAttribute('data-kbmob-back', kt('Réglages', 'Settings')); page.setAttribute('data-kbmob-name', String(btn.textContent || '').trim() || kt('Réglages', 'Settings')); modal.setAttribute('data-kbmob-seen', '1'); backButton(modal, page); syncSettingsPage() } catch (err) { /* gone */ }
+                  try { slideWith(modal); modal.setAttribute(SETTINGS_PAGE_ATTR, '1'); page.setAttribute('data-kbmob-back', kt('Réglages', 'Settings')); page.setAttribute('data-kbmob-name', String(btn.textContent || '').trim() || kt('Réglages', 'Settings')); backButton(modal, page); syncSettingsPage() } catch (err) { /* gone */ }
                 }, 0)
               }
             } else if (page !== null && page !== undefined && t === page) {

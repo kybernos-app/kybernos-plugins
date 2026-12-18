@@ -1830,16 +1830,6 @@
     corner-shape: round;
     background: var(--kbmob-card) !important;
   }
-  /* From the list to a page and back, the screen slides; not when the person asked for less motion. */
-  @media (prefers-reduced-motion: no-preference) {
-    [data-shortcut-modal="settings"][data-kbmob-page] > div:last-child {
-      animation: kbmob-set-in .26s cubic-bezier(.2, .8, .2, 1);
-    }
-    [data-shortcut-modal="settings"][data-kbmob-seen]:not([data-kbmob-page]) > nav {
-      animation: kbmob-set-back .26s cubic-bezier(.2, .8, .2, 1);
-    }
-  }
-
   /* PAGES: the title of a page shares the menu button's line (the rules belong to the core plugin, which owns the kb6- header: .kb6-headrow in
    * kybernos-plugin/client.js, same 600 px); what this sheet adds is the numbers they read (--kbmob-head, --kbmob-fs-title, --kbmob-pad).
    * The page's content starts BELOW that fixed band, whatever the engine does above it. The engine pads a global panel by 48 px (`[data-global-panel]`),
@@ -3519,10 +3509,4 @@
   .kbrp-card :is(select, textarea, input[type="text"]) {
     font-size: var(--kbmob-t-sub) !important;
   }
-}
-@keyframes kbmob-set-in {
-  from { transform: translateX(100%); }
-}
-@keyframes kbmob-set-back {
-  from { transform: translateX(-28%); opacity: .4; }
 }

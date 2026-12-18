@@ -340,8 +340,9 @@ ok('Settings, on a phone, reads like a phone\'s own settings: no second title, t
   assert.match(at('[data-kbmob-page] [data-kbmob-row][data-kbmob-row] {'), /grid-template-columns: minmax\(0, 1fr\) auto !important/)
   assert.match(at('[data-kbmob-page] [data-kbmob-group] {'), /border: 0 !important/)
   assert.match(at('[data-kbmob-page] [data-kbmob-chips] {'), /flex-wrap: nowrap !important/)
-  const motion = cssSrc.slice(cssSrc.lastIndexOf('@media', cssSrc.indexOf('animation: kbmob-set-in')), cssSrc.indexOf('animation: kbmob-set-in'))
-  assert.match(motion, /prefers-reduced-motion: no-preference/)
+  const client = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
+  const slide = client.slice(client.indexOf('const slide = () => {'), client.indexOf('slides = new MutationObserver(slide)'))
+  assert.ok(slide.indexOf('prefers-reduced-motion: reduce') > 0 && slide.indexOf('prefers-reduced-motion: reduce') < slide.indexOf('.animate('), 'less motion is asked first')
 })
 
 ok('Auto Routing, « Advanced settings »: the summary wraps under its title instead of sitting in a second column', () => {
