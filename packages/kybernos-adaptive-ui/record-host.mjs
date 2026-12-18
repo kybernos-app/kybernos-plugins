@@ -141,7 +141,7 @@ export const hostOK = (req) => {
   if (typeof host !== 'string' || typeof port !== 'number') return true // no socket to judge (a test)
   return ['127.0.0.1:' + port, 'localhost:' + port, '[::1]:' + port].includes(host) || trusted(host)
 }
-const readBody = (req) => new Promise((resolve, reject) => {
+export const readBody = (req) => new Promise((resolve, reject) => {
   const chunks = []
   let size = 0
   let over = false

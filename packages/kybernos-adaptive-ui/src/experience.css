@@ -1,0 +1,13 @@
+.kc.kx { margin: 0; padding: 14px 0; border: 0; border-radius: 0; background: transparent; }
+.kx > label { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.kx input { width: 18px; height: 18px; margin: 2px 0 0; flex: none; accent-color: var(--blue); }
+.kx b { font-weight: 600; }
+.kx small { display: block; margin-top: 3px; color: var(--muted); font-size: 13.5px; }
+.kx > button { font: inherit; font-size: 14px; min-height: 40px; margin: 10px 0 0 30px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: inherit; cursor: pointer; }
+.kx :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.kx-what { margin: 12px 0 0 30px; padding: 4px 16px 12px; border-radius: 12px; background: var(--wash); font-size: 14.5px; }
+.kx-what ul { margin: 10px 0; padding-left: 18px; }
+.kx-what summary { cursor: pointer; min-height: 40px; line-height: 40px; }
+.kx-what pre { max-height: 260px; overflow: auto; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 12.5px; white-space: pre-wrap; }
+.kx-what p { color: var(--muted); font-size: 13.5px; margin: 10px 0 0; }
+@container (max-width: 420px) { .kx > button, .kx-what { margin-left: 0; } }

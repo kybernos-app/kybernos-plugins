@@ -1,14 +1,15 @@
 // Anonymous usage counters (1.1, « boucle d'amélioration »).
 // Only daily totals of a few fixed events per card type are kept, on the device, and only after the
 // person ticks « Aider à améliorer Kybernos ». No value, prompt, text, source or identifier can get in:
-// every key comes from fixed lists and `check` refuses anything else. Nothing is sent yet: the server
-// module that receives the totals is the next step.
+// every key comes from fixed lists and `check` refuses anything else. Nothing is sent yet: experience.js
+// shows the person the whole of what would be, and the server module that receives it is a later step.
 import { catalog } from "./contract.js"
 
-export const EVENTS = Object.freeze(["shown", "revised", "pinned", "plain", "invalid", "error"])
+export const EVENTS = Object.freeze(["shown", "revised", "pinned", "plain", "invalid", "error", "kept", "removed", "down_look", "down_figures", "down_card"])
 export const TYPES = Object.freeze([...Object.keys(catalog.fields).filter((t) => t !== "Container"), "none"])
 export const SCHEMA = 1
-const KEY = "kybernos-adaptive-ui:usage:v1"
+// v2: the box also covers the recipes of kept widgets (experience.js). A yes given for the counters alone is asked again.
+const KEY = "kybernos-adaptive-ui:usage:v2"
 const KEEP_DAYS = 30
 const MAX_COUNT = 100000
 

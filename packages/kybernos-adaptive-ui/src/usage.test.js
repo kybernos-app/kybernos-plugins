@@ -60,7 +60,7 @@ test("the check fails as soon as a value, a text or an identifier gets in", () =
 
 test("a broken store reads as empty and never throws", () => {
   const st = memory()
-  st.setItem("kybernos-adaptive-ui:usage:v1", "{not json")
+  st.setItem("kybernos-adaptive-ui:usage:v2", "{not json")
   assert.deepEqual(load(st), empty())
   assert.doesNotThrow(() => count("shown", "Chart", { getItem: () => { throw new Error("x") }, setItem() {} }))
 })
