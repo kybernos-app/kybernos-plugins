@@ -85,6 +85,17 @@ Change the tables and fields for the ones the person has. `npm test` runs every 
 
 A table with a web address (a `url` field: a video call, a parcel to follow, a quote) gives `agenda` and `steps` a button when that field is in `columns`: « Rejoindre » for a video call, « Ouvrir » for any other page. It leads to the address of the row shown, on the page and on the phone.
 
+## Buttons, and the full screen
+
+When the person wants to act and not only to look ("prepare the orders", "make me a small app to follow my quotes"), make a `list` or `steps` widget with `steps` and
+`buttons: true`:
+
+`"list": { "table": "orders", "columns": ["title", "stage", "total"], "where": [{ "field": "stage", "op": "in", "value": ["paid", "sent"] }], "steps": ["paid", "sent", "done"], "buttons": true }`
+
+- Each row then gets one button, the name of its next step. It changes that field only, one row at a time, and « Annuler » puts it back.
+- The buttons wait for the person, who presses « Autoriser » under the widget. Say what they will change; never say they are on.
+- « Plein écran », or a press on the widget, opens the same thing over the whole window, with every row, a search and the steps: that is the mini-app. There is nothing else to make for it.
+
 ## Ideas, by what the tables hold
 
 - **A date and an amount**: the curve of the last seven days, the busy days of the month, the last six months.
@@ -95,4 +106,4 @@ A table with a web address (a `url` field: a video call, a parcel to follow, a q
 
 ## What a widget cannot do
 
-No button that acts, no filter, no alert, no hour of the day (tables keep days). It shows; Kaby acts in the chat.
+No alert, no hour of the day (tables keep days), no text to type, no message sent, no payment. Its one kind of button moves a row to its next step.

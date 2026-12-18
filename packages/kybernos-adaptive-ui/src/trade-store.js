@@ -84,6 +84,33 @@ export async function readView(view, signal, ask = get) {
   return compute(view, state, records)
 }
 
+/** Called after a row moved: every card open on the page reads again at once. */
+const moved = new Set()
+export const onMoved = (cb) => {
+  moved.add(cb)
+  return () => moved.delete(cb)
+}
+const MOVE_REFUSED = {
+  changed: "Cette ligne a changé entre-temps : rien n’a été modifié. Regarde où elle en est.",
+  refused_on_phone: "Ce changement se fait sur ton ordinateur, pas depuis le téléphone.",
+}
+/** One row to another step, as the person in their own Tables. The row is read again first: one that moved meanwhile is left alone. */
+export async function moveRow(moves, id, from, to, send = fetch) {
+  const same = { mode: "same-origin", credentials: "same-origin", redirect: "error" }
+  const at = `db=${encodeURIComponent(moves.db)}&object=${encodeURIComponent(moves.object)}`
+  const ask = async (path, init) => {
+    const r = await send("/kybernos-db/" + path, { ...same, ...init, signal: AbortSignal.timeout(15000) }).catch(() => null)
+    const body = await r?.json().catch(() => null)
+    if (!body?.ok) throw Error(MOVE_REFUSED[body?.error] ?? "Le changement n’a pas été enregistré. Réessaie.")
+    return body
+  }
+  const { records } = await ask("records?" + at, { cache: "no-store" })
+  if (records.find((r) => r.id === id)?.values[moves.by.key] !== from) throw Error(MOVE_REFUSED.changed)
+  await ask("write", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ db: moves.db, object: moves.object, op: "update", id, values: { [moves.by.key]: to } }) })
+  tables.clear()
+  for (const cb of moved) cb()
+}
+
 export const allLooks = () => {
   try {
     const all = JSON.parse(localStorage.getItem(KEY) ?? "{}")

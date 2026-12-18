@@ -6,7 +6,7 @@ application is closed.
 
 ## What it does
 
-- an **App ⤓** button appears in the header of every recognised mini-app;
+- a **Window ⤓** button appears in the header of every recognised panel;
 - on click, the panel is **serialised** (DOM + the CSS rules that apply +
   canvases frozen as images) and sent to the host;
 - the host installs a **native macOS app** (a borderless floating window, always
@@ -16,7 +16,7 @@ application is closed.
   (LaunchAgent `app.kybernos.miniapps.<id>`), **Uninstall**.
 
 The labels follow the language of the page: French for a French interface,
-English for every other language (“App”, “Launch”, “Launch at login”, “Uninstall”).
+English for every other language (“Window”, “Launch”, “Launch at login”, “Uninstall”).
 
 ## Known limits
 

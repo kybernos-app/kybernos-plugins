@@ -4,12 +4,12 @@
   "kind": "code",
   "version": "0.1.0",
   "name": {
-    "en": "Mini-apps",
-    "fr": "Mini-apps"
+    "en": "Floating windows",
+    "fr": "Fenêtres flottantes"
   },
   "description": {
-    "en": "\"Install as app\": a panel becomes a native app.",
-    "fr": "« Install as app » : un panneau devient une app native."
+    "en": "\"Window\": a panel becomes a small window of your Mac.",
+    "fr": "« Window » : un panneau devient une petite fenêtre de ton Mac."
   },
   "icon": "app",
   "family": "create",

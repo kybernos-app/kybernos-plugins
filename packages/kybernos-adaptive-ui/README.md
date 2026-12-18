@@ -24,6 +24,15 @@ kanban, map, planning, forms and questionnaires. Version 1.1.0-rc.1, card protoc
 - On a shared cloud computer everyone who opens it sees the same widgets, and the same presentations.
 - Dated copies hold figures: they have no « Partager ».
 
+## Buttons and full screen (1.12)
+
+A widget of the person whose list names its `steps` can ask for `buttons`: each row gets one, which moves it to its next step in the Tables (`/kybernos-db/write`, as the person).
+The person allows them once, under the widget (`op: allow`, kept as `allowed` in `widgets.json`); a widget whose table, columns or steps change, that is removed, or that arrives
+from another Kybernos asks again. The row is read again before it is written, so one that moved meanwhile is left alone, and « Annuler » puts back the last ones moved since the
+card opened. A theme ships no button, and the picture on a phone's home screen has none yet.
+
+« Plein écran », or a press on the widget, opens the mini-app (`src/full.jsx`): the same definition and the same rows, up to 500, with a search and the steps as filters.
+
 ## Where the numbers come from (1.1)
 
 Every card, feed and table counter carries the same badge: a coloured dot, the kind of data, then how fresh it is.

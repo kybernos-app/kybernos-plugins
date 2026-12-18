@@ -6,8 +6,9 @@ import { Provenance, useNow } from "./provenance.jsx"
 import { watchTotals } from "./totals.js"
 import { Face } from "./face.jsx"
 import { STYLES, faceOf, fitting } from "./styles.js"
-import { SIZES, badgeOf, cardOf, nextOf, present, shown, sized } from "./trade.js"
-import { addWidget, changeWidget, keep, keptFor, onKept, ownViews, readView, readViews, askPhone } from "./trade-store.js"
+import { SIZES, badgeOf, cardOf, nextOf, nextStep, opened, present, shown, sized } from "./trade.js"
+import { addWidget, changeWidget, keep, keptFor, moveRow, onKept, onMoved, ownViews, readView, readViews, askPhone } from "./trade-store.js"
+import { Full } from "./full.jsx"
 import { count } from "./usage.js"
 import { codeOf } from "./carry.js"
 import css from "./trade.css"
@@ -39,7 +40,7 @@ function useViews() {
 }
 const isOwn = (view) => view?.kept !== undefined
 
-function Rows({ head, rows, numeric }) {
+export function Rows({ head, rows, numeric }) {
   return (
     <div className="ktv-scroll">
       <table>
@@ -54,7 +55,7 @@ function Rows({ head, rows, numeric }) {
   )
 }
 
-function Plot({ points, line, text }) {
+export function Plot({ points, line, text }) {
   const ref = React.useRef(null)
   const [width, resize] = React.useState(480)
   React.useEffect(() => {
@@ -100,15 +101,88 @@ const ASK = {
   card: "La carte de mon métier affichée ici n’est pas celle que je voulais. Demande-moi ce que je veux voir.",
 }
 
+/** The rows of a view, read while the page is visible and again as soon as one of them moved. */
+function useRead(view) {
+  const [read, set] = React.useState({ all: null, at: 0, failed: false })
+  React.useEffect(() => {
+    if (!view) return
+    // `undefined` only says that the page was hidden or shown again: what is on screen stays, with its age.
+    const watcher = watchTotals({
+      seconds: 60,
+      read: (signal) => readView(view, signal),
+      publish: (r) => r !== undefined && set((was) => (r ? { all: r.data, at: r.at, failed: false } : { ...was, failed: true })),
+    })
+    const off = onMoved(watcher.again)
+    return () => {
+      off()
+      watcher.stop()
+    }
+  }, [view])
+  return read
+}
+
+/** The buttons of a widget: the rows this session moved, the last one first to come back. */
+function useMoves(all, allowed) {
+  const [done, remember] = React.useState([])
+  const [busy, work] = React.useState(null)
+  const [notice, say] = React.useState("")
+  const go = async (moves, id, from, to, then) => {
+    work(id)
+    say("")
+    try {
+      await moveRow(moves, id, from, to)
+      then()
+    } catch (e) {
+      say(e.message)
+    }
+    work(null)
+  }
+  const table = all?.list
+  const name = (row) => shown(table.columns.find((c) => c.type === "text") ?? table.columns[0], row[(table.columns.find((c) => c.type === "text") ?? table.columns[0]).key], locale)
+  const act = allowed && table?.moves
+    ? (i) => {
+        const row = table.rows[i]
+        const next = nextStep(table.moves, row)
+        if (!next) return null
+        const { moves } = table
+        const id = table.ids[i]
+        const who = name(row)
+        return { label: next.label, title: `${who} : passer à « ${next.label} »`, busy: busy !== null, run: (e) => e.isTrusted && go(moves, id, next.from, next.to, () => remember((d) => [...d, { moves, id, who, ...next }])) }
+      }
+    : undefined
+  const last = done.at(-1)
+  const undo = () => go(last.moves, last.id, last.to, last.from, () => remember((d) => d.slice(0, -1)))
+  const bar = (last || notice) && (
+    <div className="ktv-undo" role="status">
+      <span>{notice || `${last.who} : ${last.label}`}</span>
+      {last && <button type="button" disabled={busy !== null} onClick={undo}>Annuler</button>}
+    </div>
+  )
+  return { act, bar }
+}
+
+/** What the buttons will do, in the words of the table, before the person says yes. Nothing changes a row until then. */
+function Allow({ list: table, run }) {
+  const { by, steps } = table.moves
+  const words = steps.map((k) => by.options.find((o) => o.key === k).label)
+  return (
+    <div className="ktv-carry" data-kb="kybernos-adaptive-ui-allow">
+      <b>Autoriser les boutons de ce widget ?</b>
+      <p className="ktv-hint">Un bouton fait passer une ligne à l’étape suivante dans tes Tables : {words.join(" → ")}. Il ne change que « {by.label} », une ligne à la fois, quand tu appuies. Tu peux annuler juste après.</p>
+      <div className="ktv-do"><button type="button" className="main" onClick={run}>Autoriser</button></div>
+    </div>
+  )
+}
+
 /** One ready view (1.5): its definition comes from the theme, its figures from the person's Tables, read by this card. */
 export function View({ node, readonly, host, board = false }) {
   const views = useViews()
   const view = views?.find((v) => v.id === node.view)
-  const [all, setData] = React.useState(null)
+  const { all, at, failed } = useRead(view)
   const own = isOwn(view)
   const data = own ? sized(all, view.size) : all
-  const [at, setAt] = React.useState(0)
-  const [failed, fail] = React.useState(false)
+  const { act, bar } = useMoves(all, own && view.allowed)
+  const [full, open] = React.useState(false)
   const [wish, change] = React.useState(null)
   const [asking, ask] = React.useState(false)
   const [choosing, choose] = React.useState(false)
@@ -121,24 +195,6 @@ export function View({ node, readonly, host, board = false }) {
   const pinned = usePinned(view)
   const now = useNow()
 
-  React.useEffect(() => {
-    if (!view) return
-    // `undefined` only says that the page was hidden or shown again: what is on screen stays, with its age.
-    const watcher = watchTotals({
-      seconds: 60,
-      read: (signal) => readView(view, signal),
-      publish: (r) => {
-        if (r === undefined) return
-        fail(r === null)
-        if (r) {
-          setData(r.data)
-          setAt(r.at)
-        }
-      },
-    })
-    return () => watcher.stop()
-  }, [view])
-
   // What the person just asked Kaby for comes after an earlier press on this card.
   React.useEffect(() => change(null), [node.show])
 
@@ -150,7 +206,7 @@ export function View({ node, readonly, host, board = false }) {
   const looks = own ? fitting(all) : []
   const chart = face ? null : data?.chart
   const show = chart && present(chart.show, wish, node.show, kept)
-  const origin = own ? (view.kept ? "Dans Mes widgets" : "Créé pour toi, pas encore gardé") : !chart || show === (kept ?? chart.show[0])
+  const origin = own ? (view.kept ? "Dans My widgets" : "Créé pour toi, pas encore gardé") : !chart || show === (kept ?? chart.show[0])
     ? kept && chart ? `Ta présentation : ${NAMES[kept].toLowerCase()}` : `Vue du métier ${word(view.theme)}`
     : "Présentation changée pour cette carte seulement"
   const attempt = (work, done) => {
@@ -165,8 +221,18 @@ export function View({ node, readonly, host, board = false }) {
     ask(false)
     try {
       await changeWidget(view, op, look)
-      if (op !== "look") count(op === "keep" ? "kept" : "removed", "View")
+      if (op === "keep" || op === "remove") count(op === "keep" ? "kept" : "removed", "View")
       say(done)
+    } catch (e) {
+      say(e.message)
+    }
+  }
+  const allow = async (e) => {
+    if (!e.isTrusted) return
+    try {
+      if (!view.kept) await changeWidget(view, "keep")
+      await changeWidget(view, "allow")
+      say(view.kept ? "Autorisé." : "Autorisé. Le widget est gardé dans My widgets.")
     } catch (e) {
       say(e.message)
     }
@@ -217,7 +283,10 @@ export function View({ node, readonly, host, board = false }) {
           ))}
         </div>
       )}
-      {face && <Face face={face} size={view.size} age={ago(at, now)} />}
+      {face && <Face face={face} size={view.size} age={ago(at, now)} act={act} open={() => open(true)} />}
+      {own && bar}
+      {own && all?.list?.moves && !view.allowed && <Allow list={all.list} run={allow} />}
+      {full && <FullView view={view} close={() => open(false)} />}
       {choosing && looks.length > 0 && (
         <div className="kf-looks" role="group" aria-label="Style du widget">
           {[...looks, null].map((s) => (
@@ -305,14 +374,24 @@ export function View({ node, readonly, host, board = false }) {
           {ready && choices.length > 0 && (
             <button type="button" className="ktv-thumb ktv-down" aria-pressed={asking} aria-expanded={asking} aria-label="Quelque chose ne va pas" title="Quelque chose ne va pas" onClick={() => ask(!asking)}><Thumb /></button>
           )}
-          {own && (view.kept ? board && <><button type="button" aria-expanded={sharing} onClick={() => share(!sharing)}>Partager</button><button type="button" onClick={() => tellWidget("remove", {}, "")}>Retirer</button></> : !readonly && <button type="button" className="main" onClick={() => tellWidget("keep", {}, "Gardé. Tu le retrouves dans Mes widgets.")}>Garder</button>)}
-          {!own && !readonly && (pinned ? <small>Dans Mes widgets</small> : <button type="button" onClick={() => attempt(() => pin(view), "Ajoutée à Mes widgets.")}>Épingler</button>)}
+          {own && ready && <button type="button" onClick={() => open(true)}>Plein écran</button>}
+          {own && view.allowed && board && <button type="button" onClick={() => tellWidget("forbid", {}, "Les boutons sont retirés.")}>Retirer les boutons</button>}
+          {own && (view.kept ? board && <><button type="button" aria-expanded={sharing} onClick={() => share(!sharing)}>Partager</button><button type="button" onClick={() => tellWidget("remove", {}, "")}>Retirer</button></> : !readonly && <button type="button" className="main" onClick={() => tellWidget("keep", {}, "Gardé. Tu le retrouves dans My widgets.")}>Garder</button>)}
+          {!own && !readonly && (pinned ? <small>Dans My widgets</small> : <button type="button" onClick={() => attempt(() => pin(view), "Ajoutée à My widgets.")}>Épingler</button>)}
         </span>
       </div>
       {sharing && <Share view={view} />}
       <p className="ktv-say" role="status">{notice}</p>
     </div>
   )
+}
+
+/** The same widget, the same rows, over the whole window: the mini-app. */
+function FullView({ view, close }) {
+  const whole = React.useMemo(() => opened(view), [view])
+  const { all, at, failed } = useRead(whole)
+  const { act, bar } = useMoves(all, view.allowed)
+  return <Full title={word(view.name)} data={all} badge={<Provenance badge={badgeOf({ data: all, at, failed }, ago(at, useNow()))} live />} act={act} bar={bar} close={close} />
 }
 
 /** The widget goes as one line of text, by the way the person already talks to their team. Nothing is sent from here. */
@@ -326,7 +405,7 @@ function Share({ view }) {
         <div><b>Ce qui part</b><p>Le nom du widget et ce qu’il affiche</p></div>
         <div><b>Ce qui reste chez toi</b><p>Les lignes de tes Tables</p></div>
       </div>
-      <p className="ktv-hint">Copie le code, puis colle-le dans « Mes widgets » sur l’ordinateur cloud de l’équipe ou chez un collègue. Le widget y lira les Tables de cet ordinateur-là.</p>
+      <p className="ktv-hint">Copie le code, puis colle-le dans « My widgets » sur l’ordinateur cloud de l’équipe ou chez un collègue. Le widget y lira les Tables de cet ordinateur-là.</p>
       <input readOnly value={code} aria-label="Code du widget" onFocus={(e) => e.target.select()} />
       <div className="ktv-do"><button type="button" className="main" onClick={() => navigator.clipboard.writeText(code).then(() => tell("Code copié."), () => tell("La copie n’a pas marché. Sélectionne le code et copie-le."))}>Copier le code</button></div>
       <p className="ktv-say" role="status">{say}</p>
@@ -334,7 +413,7 @@ function Share({ view }) {
   )
 }
 
-/** In « Mes widgets »: a widget someone gave. Pasting it is the choice, it is kept at once. */
+/** In « My widgets »: a widget someone gave. Pasting it is the choice, it is kept at once. */
 export function AddReceived() {
   const [open, show] = React.useState(false)
   const [code, type] = React.useState("")
@@ -410,7 +489,7 @@ function OnPhone() {
   )
 }
 
-/** In « Mes widgets »: what Kaby made for the person and they kept, from the computer, so the same in every browser. */
+/** In « My widgets »: what Kaby made for the person and they kept, from the computer, so the same in every browser. */
 export function OwnWidgets() {
   const kept = (useViews() ?? []).filter((v) => v.kept)
   if (!kept.length) return null
@@ -424,7 +503,7 @@ export function OwnWidgets() {
   )
 }
 
-/** In « Mes widgets »: the views of the installed themes that are not there yet. Nothing is added without a press. */
+/** In « My widgets »: the views of the installed themes that are not there yet. Nothing is added without a press. */
 export function ReadyViews() {
   const views = useViews()
   const [error, setError] = React.useState("")
