@@ -5,9 +5,6 @@
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
-  "engines": {
-    "dsh": "0.3.0-rc.1"
-  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",

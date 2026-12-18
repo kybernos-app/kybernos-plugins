@@ -1,7 +1,7 @@
 # kybernos-adaptive-ui (KabyCard)
 
 Kaby answers with an interactive card in the chat when a picture beats a paragraph: charts, tables, comparisons,
-kanban, map, planning, forms and questionnaires. Version 1.0.0-rc.1, card protocol 0.9, built for DSH 0.3.0-rc.1.
+kanban, map, planning, forms and questionnaires. Version 1.0.0-rc.1, card protocol 0.9, built for DSH 0.3.0-rc.1 and later (the DSH range is the repository's `dsh-compat.json`).
 
 ## Use it
 
