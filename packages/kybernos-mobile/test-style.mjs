@@ -520,7 +520,7 @@ ok('the phone chat header (mock-up of 2026-11-26, 52 px since 2026-11-27): title
   assert.match(look, /\[data-kb="chat-fold"\] > form\[role="dialog"\] > input \{[^}]*font-size: var\(--kbmob-t-row\) !important;/, 'Rename is the web card, drawn at the phone size')
 })
 
-ok('a tapped message on a phone (mock-up of 2026-11-26): Copy and Edit as icons under your message; under an answer six equal columns, Report last, no Branch, no time', () => {
+ok('a tapped message on a phone (mock-up of 2026-11-26): Copy and Edit as icons under your message; under an answer one line of columns, Report last, no Branch, no time', () => {
   assert.match(look, /\[data-clock="start"\] > span \{\s*display: none !important;/, 'the time of your message is not drawn')
   assert.match(look, /\[data-kb="msg-edit"\] span \{\s*display: none;/, 'Edit is an icon')
   assert.match(look, /\[data-clock="end"\] > button:first-child \{\s*order: 1;/, 'Copy first')
@@ -528,8 +528,8 @@ ok('a tapped message on a phone (mock-up of 2026-11-26): Copy and Edit as icons 
   assert.match(look, /assistant-actions"\] \[data-kb="read-aloud"\] \{\s*order: 3;/)
   assert.match(look, /assistant-actions"\] \[data-kb-rating\] \{\s*flex-grow: 2 !important;\s*order: 4;/, 'the two thumbs share two columns and keep their box (the sheet is placed from it)')
   assert.match(look, /\[data-clock="end"\] > \[data-slot="conversation\.chat\.assistant-actions"\] ~ button,[^{]*> span \{\s*display: none !important;/, 'Branch and the usage mark are not drawn')
-  assert.match(look, /> \[data-clock="end"\]::after \{\s*content: "";\s*flex: 1 1 0;\s*order: 8;/, 'a column left free for the flag')
-  assert.match(look, /width: calc\(\(100% \+ 16px\) \/ 6\) !important;/)
+  assert.match(look, /> \[data-clock="end"\]::after \{\s*content: "";\s*flex: 0 0 44px;\s*order: 8;/, 'a column left free for the flag')
+  assert.match(look, /inset-inline-end: -8px !important;\s*width: 44px !important;\s*height: 44px;/, 'the flag is as wide as the column left for it')
 })
 ok('the phone message box (compact since 2026-11-27): a 22 px card, « + » and Send drawn at 40 px with a 44 px target, no microphone, the access shield parked for the « + » sheet', () => {
   assert.match(look, /\[data-composer-card\] \{\s*border-radius: 22px !important;/)

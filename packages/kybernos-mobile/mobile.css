@@ -3238,7 +3238,7 @@
   }
 
   /* ── A MESSAGE'S ACTIONS (mock-up of 2026-11-26). Hidden until a tap (the Kybernos plugin sets `data-kb-msg-actions` and hides the rows). Under your own message: Copy and Edit, icons only,
-   * at the end of the line; the time is not drawn. Under an answer: Copy, Cite, Read aloud, the two thumbs and Report, in six equal columns across the text (and 8 px past it on each
+   * at the end of the line; the time is not drawn. Under an answer: Copy, Cite, Read aloud, the two thumbs and Report, in columns across the text (Report's is 44 px) (and 8 px past it on each
    * side). Report keeps its place at the end (the form opens under the line); Branch is not drawn on a phone. No « Share »: the phone's WebView cannot open the system's share sheet. */
   html[data-kb-msg-actions="tap"] [data-clock="start"] {
     justify-content: flex-end;
@@ -3306,8 +3306,7 @@
     flex: 1 1 0;
   }
   /* Assistant keeps the essentials under an answer: the emoji reaction stays on Work and Coding */
-  html[data-kb-mode="simple"]:not([data-kb-theme-id="dev"])[data-kb-msg-actions="tap"] [data-slot="conversation.chat.assistant-actions"] > :where(:not([data-slot-item])):has([data-kb="reactions-react"]),
-  html[data-kb-mode="simple"]:not([data-kb-theme-id="dev"])[data-kb-msg-actions="tap"] [data-slot="conversation.chat.assistant-actions"] > :where([data-slot-item]) > :has([data-kb="reactions-react"]) {
+  html[data-kb-mode="simple"]:not([data-kb-theme-id="dev"])[data-kb-msg-actions="tap"] [data-turn-tail] [data-kb="reactions-react"] {
     display: none !important;
   }
   /* what the engine draws after the plugins' slot: its Branch button and its usage mark */
@@ -3315,10 +3314,10 @@
   html[data-kb-msg-actions="tap"] [data-turn-tail] > [data-clock="end"] > span {
     display: none !important;
   }
-  /* the sixth column, left free for the flag drawn over it */
+  /* the last column, 44 px, left free for the flag drawn over it (a sixth of the line until the emoji and « … » joined it: the flag then sat on « … ») */
   html[data-kb-msg-actions="tap"] [data-turn-tail]:has([data-kb="report-tail"] > button[data-act="report-open"]) > [data-clock="end"]::after {
     content: "";
-    flex: 1 1 0;
+    flex: 0 0 44px;
     order: 8;
     height: 44px;
   }
@@ -3331,7 +3330,7 @@
     justify-content: center;
     top: 2px;
     inset-inline-end: -8px !important;
-    width: calc((100% + 16px) / 6) !important;
+    width: 44px !important;
     height: 44px;
   }
   html[data-kb-msg-actions="tap"] [data-slot="conversation.chat.turnTail"] [data-kb="report-tail"] > button[data-act="report-open"] {
