@@ -1,0 +1,41 @@
+{
+  "id": "reorder",
+  "name": {
+    "en": "Stock to reorder",
+    "fr": "Stock à commander"
+  },
+  "desc": {
+    "en": "Products at or under their reorder level, with their supplier",
+    "fr": "Produits arrivés à leur seuil de réassort, avec leur fournisseur"
+  },
+  "db": "ecommerce",
+  "list": {
+    "title": {
+      "en": "At or under the reorder level",
+      "fr": "Arrivés à leur seuil"
+    },
+    "object": "product",
+    "where": [
+      {
+        "field": "stock",
+        "op": "lte",
+        "than": "reorder_at"
+      },
+      {
+        "field": "status",
+        "op": "not_in",
+        "value": [
+          "draft"
+        ]
+      }
+    ],
+    "columns": [
+      "title",
+      "stock",
+      "reorder_at",
+      "supplier"
+    ],
+    "sort": "stock",
+    "limit": 10
+  }
+}

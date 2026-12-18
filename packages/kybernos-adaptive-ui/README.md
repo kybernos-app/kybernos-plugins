@@ -70,6 +70,20 @@ Own chat only: never a sub-agent, an outside task or a schedule. Handles live in
 Limits: HubSpot has no conditional write, so a change in the instant between the last read and the write is not seen. Only shown fields are compared,
 not the ones HubSpot recalculates by itself. A write whose answer is lost is never sent again: the card says whether it could be verified.
 
+## Ready views of a trade (1.5)
+
+A theme can bring ready cards (`views/<id>.json`, point `kybernos/adaptive-ui#view`, owned by `views.mjs`). The online shop brings three: its day, the orders to
+ship, the stock to reorder. Kaby reads their names and the exact block to answer with; it never sees a figure. The card reads the person's Tables by itself
+(`src/trade.js` counts, `src/trade-store.js` reads), again every minute while the page is visible.
+
+- Rows that came with the theme and that nobody changed are named « Données d'exemple »; with some real rows the card says how many are examples. No table, no
+  row, a removed field or a removed theme is said in words, never shown as a zero.
+- Thumb up keeps the presentation on screen for the next time, a second press forgets it. Thumb down asks what is wrong: the presentation (another one is shown
+  at once), the figures or the card (a fixed sentence is sent to Kaby). Without a thumb nothing is kept.
+- « Mes widgets » lists the views not added yet. Nothing is added without a press.
+
+Limits: three shop views only; the card speaks French like the rest of this module; a table over 50,000 rows is counted on its first rows, and the card says so.
+
 ## How it works
 
 - Host (`index.js`): adds the KabyCard contract to the system prompt (`systemPrompt.section`). `record-host.mjs` adds two tools and one route,
@@ -80,6 +94,8 @@ not the ones HubSpot recalculates by itself. A write whose answer is lost is nev
   Actions on local records stay drafts until a separate confirmation. One HubSpot record can be changed from its card (above).
 
 ## Stored
+
+`kybernos-adaptive-ui:views:v1` (this browser): the presentation kept for a trade view, its id and one word. Never sent anywhere.
 
 Pins and layout in the browser (local copies, never shared). A taught style is a `preference` note in Kaby's memory, only on an explicit yes.
 

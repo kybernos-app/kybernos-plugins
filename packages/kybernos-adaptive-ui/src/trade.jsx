@@ -1,0 +1,314 @@
+import React from "react"
+import { submit } from "./draft.js"
+import { listPins, savePin, subscribePins } from "./pins.js"
+import { ago } from "./provenance.js"
+import { Provenance, useNow } from "./provenance.jsx"
+import { watchTotals } from "./totals.js"
+import { badgeOf, cardOf, nextOf, present, shown } from "./trade.js"
+import { keep, keptFor, onKept, readView, readViews } from "./trade-store.js"
+import css from "./trade.css"
+
+const NAMES = { bar: "Barres", line: "Courbe", table: "Tableau" }
+// This module speaks French only for now: one language per card, whatever the theme also offers.
+const word = (text) => text.fr
+const locale = "fr-FR"
+const pinKey = (view) => JSON.stringify(["kabycard:view", cardOf(view).id])
+const pin = (view) => savePin({ key: pinKey(view), title: word(view.name), card: cardOf(view), variant: null })
+const isPinned = (view) => {
+  try {
+    return listPins().some((p) => p.key === pinKey(view))
+  } catch {
+    return false
+  }
+}
+const usePinned = (view) => React.useSyncExternalStore(subscribePins, () => !!view && isPinned(view), () => false)
+
+/** The definitions of the views installed now; undefined while reading, null when they cannot be read. */
+function useViews() {
+  const [views, set] = React.useState()
+  React.useEffect(() => {
+    const c = new AbortController()
+    readViews(c.signal).then(set, () => !c.signal.aborted && set(null))
+    return () => c.abort()
+  }, [])
+  return views
+}
+
+function Rows({ head, rows, numeric }) {
+  return (
+    <div className="ktv-scroll">
+      <table>
+        <thead>
+          <tr>{head.map((h, i) => <th key={i} scope="col" data-n={numeric[i] || undefined}>{h}</th>)}</tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} data-n={numeric[j] || undefined}>{v}</td>)}</tr>)}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function Plot({ points, line }) {
+  const ref = React.useRef(null)
+  const [width, resize] = React.useState(480)
+  React.useEffect(() => {
+    const o = new ResizeObserver(([e]) => resize(Math.max(220, Math.round(e.contentRect.width))))
+    o.observe(ref.current)
+    return () => o.disconnect()
+  }, [])
+  const step = width / points.length
+  const max = Math.max(1, ...points.map((p) => p.value))
+  const x = (i) => step * (i + 0.5)
+  const y = (v) => 168 - (v / max) * 138
+  const size = Math.max(9, Math.min(13, (step - 4) / (0.56 * Math.max(...points.map((p) => p.label.length)))))
+  const fit = Math.floor((step - 4) / (0.56 * size))
+  return (
+    <svg ref={ref} viewBox={`0 0 ${width} 192`} height="192" role="img" aria-label={points.map((p) => `${p.label} : ${p.value}`).join(", ")}>
+      <line x1="0" x2={width} y1="168" y2="168" />
+      {line && <polyline points={points.map((p, i) => `${x(i)},${y(p.value)}`).join(" ")} />}
+      {points.map((p, i) => (
+        <g key={i}>
+          <title>{`${p.label} : ${p.value}`}</title>
+          {line ? (
+            <circle cx={x(i)} cy={y(p.value)} r="4" />
+          ) : (
+            <rect x={x(i) - Math.min(28, step * 0.3)} width={Math.min(56, step * 0.6)} y={y(p.value)} height={168 - y(p.value)} rx="4" />
+          )}
+          <text className="ktv-v" x={x(i)} y={y(p.value) - 8}>{p.value.toLocaleString(locale)}</text>
+          <text x={x(i)} y="186" style={{ fontSize: size }}>{p.label.length > fit ? p.label.slice(0, Math.max(1, fit - 1)) + "…" : p.label}</text>
+        </g>
+      ))}
+    </svg>
+  )
+}
+
+// No button here says « pouce », « like » or « thumb »: the core hides every button so named in a chat (the shell's own message ratings).
+const Thumb = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M7 10v11H3V10zM7 10l4-8a3 3 0 0 1 3 3v4h5.5a2 2 0 0 1 2 2.3l-1.2 7.4a2.5 2.5 0 0 1-2.5 2.3H7" />
+  </svg>
+)
+
+const ASK = {
+  figures: "Sur la carte de mon métier affichée ici, un chiffre me semble faux. Demande-moi lequel, puis relis mes Tables pour le vérifier. Ne change rien.",
+  card: "La carte de mon métier affichée ici n’est pas celle que je voulais. Demande-moi ce que je veux voir.",
+}
+
+/** One ready view (1.5): its definition comes from the theme, its figures from the person's Tables, read by this card. */
+export function View({ node, readonly, host }) {
+  const views = useViews()
+  const view = views?.find((v) => v.id === node.view)
+  const [data, setData] = React.useState(null)
+  const [at, setAt] = React.useState(0)
+  const [failed, fail] = React.useState(false)
+  const [own, change] = React.useState(null)
+  const [asking, ask] = React.useState(false)
+  const [notice, say] = React.useState("")
+  const kept = React.useSyncExternalStore(onKept, () => keptFor(node.view), () => null)
+  const pinned = usePinned(view)
+  const now = useNow()
+
+  React.useEffect(() => {
+    if (!view) return
+    // `undefined` only says that the page was hidden or shown again: what is on screen stays, with its age.
+    const watcher = watchTotals({
+      seconds: 60,
+      read: (signal) => readView(view, signal),
+      publish: (r) => {
+        if (r === undefined) return
+        fail(r === null)
+        if (r) {
+          setData(r.data)
+          setAt(r.at)
+        }
+      },
+    })
+    return () => watcher.stop()
+  }, [view])
+
+  // What the person just asked Kaby for comes after an earlier press on this card.
+  React.useEffect(() => change(null), [node.show])
+
+  if (views === undefined) return <p role="status">Lecture de la vue…</p>
+  if (views === null) return <p role="alert">Cette vue se lit dans Kybernos sur ton ordinateur, connecté à ton compte.</p>
+  if (!view) return <p role="status">Cette vue venait d’un thème qui n’est plus installé.</p>
+
+  const chart = data?.chart
+  const show = chart && present(chart.show, own, node.show, kept)
+  const origin = !chart || show === (kept ?? chart.show[0])
+    ? kept && chart ? `Ta présentation : ${NAMES[kept].toLowerCase()}` : `Vue du métier ${word(view.theme)}`
+    : "Présentation changée pour cette carte seulement"
+  const attempt = (work, done) => {
+    try {
+      work()
+      say(done)
+    } catch (e) {
+      say(e?.message?.length > 12 && e.name === "Error" ? e.message : "Ce navigateur refuse d’enregistrer ce choix.")
+    }
+  }
+  const up = () => {
+    ask(false)
+    if (kept === show) {
+      change(show)
+      attempt(() => keep(view.id, null), "Oublié. La prochaine fois, la vue du métier reviendra.")
+    } else attempt(() => keep(view.id, show), "Retenu. La prochaine fois, cette vue s’ouvrira comme ça. Reclique sur le pouce pour annuler.")
+  }
+  const other = () => {
+    ask(false)
+    change(nextOf(chart.show, show))
+    if (kept) attempt(() => keep(view.id, null), "Voici une autre présentation. L’ancienne est oubliée. Lève le pouce si celle-ci te va.")
+    else say("Voici une autre présentation. Lève le pouce si elle te va.")
+  }
+  const tell = (text) => async (e) => {
+    if (!e.isTrusted) return
+    ask(false)
+    try {
+      await submit(host.ctx, host.sessionId, text)
+      say("Kaby te répond dans le chat.")
+    } catch {
+      say("Le message n’est pas parti. Dis-le à Kaby dans le chat.")
+    }
+  }
+  const choices = [
+    chart?.show.length > 1 && ["La présentation", other],
+    host && ["Les chiffres", tell(ASK.figures)],
+    host && ["Ce n’est pas la bonne carte", tell(ASK.card)],
+  ].filter(Boolean)
+  const ready = data?.status === "ready"
+
+  return (
+    <div className="ktv" data-kb="kybernos-adaptive-ui-view" data-view={view.id} data-status={data?.status ?? "reading"} data-show={show}>
+      <style>{css}</style>
+      <Provenance badge={badgeOf({ data, at, failed }, ago(at, now))} live />
+      {!readonly && <h3 className="ktv-title">{word(view.name)}</h3>}
+      {data && !ready && (
+        <>
+          <p>{data.status === "empty" ? "Tes Tables sont encore vides : il n’y a rien à montrer." : "Je ne trouve pas les Tables de ce métier."}</p>
+          <p className="ktv-hint">Remplis-les, ou demande à Kaby d’importer un fichier. La vue se remplira toute seule.</p>
+          {typeof window.__KB_OPEN__ === "function" && (
+            <div className="ktv-act">
+              <button type="button" className="main" onClick={() => window.__KB_OPEN__({ view: "tables" })}>Ouvrir mes Tables</button>
+            </div>
+          )}
+        </>
+      )}
+      {ready && (
+        <>
+          {data.metrics.length > 0 && (
+            <dl className="ktv-kpis">
+              {data.metrics.map((m, i) => (
+                <div key={i}>
+                  <dd>{m.field ? shown(m.field, m.value, locale) : m.value.toLocaleString(locale)}</dd>
+                  <dt>{word(m.label)}</dt>
+                </div>
+              ))}
+            </dl>
+          )}
+          {chart && (
+            <section>
+              <div className="ktv-bar">
+                <h4>{word(chart.title)}</h4>
+                {chart.show.length > 1 && (
+                  <div className="ktv-seg" role="group" aria-label="Présentation">
+                    {chart.show.map((s) => (
+                      <button type="button" key={s} aria-pressed={s === show} onClick={() => { change(s); say("") }}>{NAMES[s]}</button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {show === "table" ? (
+                <Rows head={[chart.label, "Nombre"]} numeric={[false, true]} rows={chart.points.map((p) => [p.label, p.value.toLocaleString(locale)])} />
+              ) : (
+                <Plot points={chart.points} line={show === "line"} />
+              )}
+              {chart.none > 0 && <p className="ktv-hint">{chart.none} sans « {chart.label} », hors du graphique.</p>}
+            </section>
+          )}
+          {data.list && (
+            <section>
+              <h4>{word(data.list.title)}</h4>
+              {data.list.rows.length ? (
+                <Rows
+                  head={data.list.columns.map((c) => c.label)}
+                  numeric={data.list.columns.map((c) => ["number", "money"].includes(c.type))}
+                  rows={data.list.rows.map((r) => data.list.columns.map((c) => shown(c, r[c.key], locale)))}
+                />
+              ) : (
+                <p className="ktv-hint">Rien en ce moment.</p>
+              )}
+              {data.list.total > data.list.rows.length && <p className="ktv-hint">{data.list.rows.length} sur {data.list.total}.</p>}
+            </section>
+          )}
+          {data.samples > 0 && data.samples < data.rows && <p className="ktv-hint">{data.samples} lignes sur {data.rows} sont des exemples fournis avec le thème.</p>}
+          {data.broken > 0 && <p className="ktv-hint">Une partie de cette vue manque : tes Tables n’ont plus le champ qu’elle lit.</p>}
+          {data.partial && <p className="ktv-hint">Table très longue : seules les premières lignes sont comptées.</p>}
+        </>
+      )}
+      {asking && (
+        <div className="ktv-ask" role="group" aria-label="Qu’est-ce qui ne va pas ?">
+          <p>Qu’est-ce qui ne va pas ?</p>
+          {choices.map(([label, run]) => <button type="button" key={label} onClick={run}>{label}</button>)}
+        </div>
+      )}
+      <div className="ktv-foot">
+        <span>{origin}</span>
+        <span>
+          {ready && chart?.show.length > 1 && (
+            <button type="button" className="ktv-thumb" aria-pressed={kept === show} aria-label="Garder cette présentation" title="Garder cette présentation" onClick={up}><Thumb /></button>
+          )}
+          {ready && choices.length > 0 && (
+            <button type="button" className="ktv-thumb ktv-down" aria-pressed={asking} aria-expanded={asking} aria-label="Quelque chose ne va pas" title="Quelque chose ne va pas" onClick={() => ask(!asking)}><Thumb /></button>
+          )}
+          {!readonly && (pinned ? <small>Dans Mes widgets</small> : <button type="button" onClick={() => attempt(() => pin(view), "Ajoutée à Mes widgets.")}>Épingler</button>)}
+        </span>
+      </div>
+      <p className="ktv-say" role="status">{notice}</p>
+    </div>
+  )
+}
+
+/** In « Mes widgets »: the views of the installed themes that are not there yet. Nothing is added without a press. */
+export function ReadyViews() {
+  const views = useViews()
+  const [error, setError] = React.useState("")
+  const [, refresh] = React.useReducer((n) => n + 1, 0)
+  React.useEffect(() => subscribePins(refresh), [])
+  const off = (views ?? []).filter((v) => !isPinned(v))
+  if (!off.length) return null
+  const themes = [...new Set(off.map((v) => word(v.theme)))]
+  return (
+    <div className="ktv ktv-ready" data-kb="kybernos-adaptive-ui-ready">
+      <style>{css}</style>
+      <h3>Vues prêtes pour ton métier</h3>
+      <p className="ktv-hint">Fournies par ton thème, remplies avec tes Tables.</p>
+      {themes.map((theme) => (
+        <section key={theme}>
+          <h4>{theme}</h4>
+          <ul>
+            {off.filter((v) => word(v.theme) === theme).map((v) => (
+              <li key={v.id}>
+                <div><b>{word(v.name)}</b><small>{word(v.desc)}</small></div>
+                <button
+                  type="button"
+                  aria-label={`Ajouter ${word(v.name)}`}
+                  onClick={() => {
+                    try {
+                      pin(v)
+                      setError("")
+                    } catch (e) {
+                      setError(e.message)
+                    }
+                  }}
+                >
+                  Ajouter
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      {error && <p role="alert">{error}</p>}
+    </div>
+  )
+}

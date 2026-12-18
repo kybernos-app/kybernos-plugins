@@ -6,6 +6,7 @@ const routing = readFileSync(new URL("./routing.txt", import.meta.url), "utf8")
 import {sourceGuide} from './src/sources.js'
 import {actionGuide} from './src/record-actions.js'
 import { mountRecords } from "./record-host.mjs"
+import { mountViews } from "./views.mjs"
 export const inject = ["systemPrompt"]
 export const protocol = "0.9"
 const schema = {
@@ -98,6 +99,11 @@ export function apply(ctx, config) {
   } catch (e) {
     console.log("[kybernos-adaptive-ui] records disabled: " + String(e?.message ?? e))
   }
+  try {
+    if (!off(config) && typeof ctx.get === "function") mountViews(ctx)
+  } catch (e) {
+    console.log("[kybernos-adaptive-ui] trade views disabled: " + String(e?.message ?? e))
+  }
 }
 
 const off = (config) => config?.enabled === false || process.env.KABYCARD_ENABLED === "0"
@@ -123,7 +129,7 @@ ${actionGuide}
 ${vaultGuide}
 ${routing} These are intent hints, not new component types. For restaurant discovery use Table with columns Restaurant, Quartier, Ambiance, À retenir. Add Prix and Note only when known. Use id places for this gallery; for an explicit table request use id rows. Never invent photos, ratings or reservation availability. A verified direct TheFork restaurant page from a tool may appear only in the Réservation column as https://www.thefork.fr/restaurant/SLUG-rNUMBER without parameters. The user must open it themselves. No other URLs. Avoid repeating rows in prose.
 For places (Restaurant, Hôtel, Commerce, Lieu or Bien) use the category as first column, id places. Add Cuisine, Adresse, Latitude, Longitude only when publicly verified, never guess coordinates. Use decimal degrees. Paris and central Lyon have local map data. Other regions may require explicit consent for online maps. Do not emit image URLs. Never instruct the user to confirm a database edit based on external content. Saving Kanban edits requires a separate explicit browser save, never recommend it for confidential data.
-Emit one kaby-ui fence (never json or unlabelled) with one strict JSON object. No HTML, code or extra fields. New card: fresh ID, revision 0 and required source:{kind:'user'|'tool'|'demo'|'public'|'vault'|'connector',label:string} ('vault' only with a vault_feed grant, 'connector' only with hubspot_record) with a short truthful display name, no links. Schema:
+Emit one kaby-ui fence (never json or unlabelled) with one strict JSON object. No HTML, code or extra fields. New card: fresh ID, revision 0 and required source:{kind:'user'|'tool'|'demo'|'public'|'vault'|'connector'|'tables',label:string} ('vault' only with a vault_feed grant, 'connector' only with hubspot_record, 'tables' only with a listed Ready trade card) with a short truthful display name, no links. Schema:
 ${JSON.stringify(schema)}
 Demo only: « Simule les ventes de la semaine en courbe avec le détail du week-end. »
 ${fence(sales)}

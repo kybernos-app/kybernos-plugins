@@ -1,0 +1,36 @@
+{
+  "id": "to-ship",
+  "name": {
+    "en": "Orders to ship",
+    "fr": "À expédier"
+  },
+  "desc": {
+    "en": "Paid and packed orders that wait for their parcel, the most urgent first",
+    "fr": "Commandes payées qui attendent leur colis, la plus urgente d’abord"
+  },
+  "db": "ecommerce",
+  "list": {
+    "title": {
+      "en": "Next parcels",
+      "fr": "Prochains colis"
+    },
+    "object": "orders",
+    "where": [
+      {
+        "field": "stage",
+        "op": "in",
+        "value": [
+          "paid",
+          "packed"
+        ]
+      }
+    ],
+    "columns": [
+      "title",
+      "stage",
+      "due"
+    ],
+    "sort": "due",
+    "limit": 8
+  }
+}

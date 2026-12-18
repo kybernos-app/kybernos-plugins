@@ -1,0 +1,135 @@
+// The ready views of a trade (1.5): from a definition and the rows of the person's Tables to what the card draws. Pure: no React, no request, no clock.
+
+/** The presentations of a chart. The first one a view lists is the trade's own. */
+export const BUCKETS = ["bar", "line", "table"]
+export const viewId = /^[a-z0-9][a-z0-9_-]{0,17}:[a-z0-9][a-z0-9-]{0,15}$/
+
+/** The one card of a view: always the same, so asking twice in a chat shows the same card and never two that disagree. */
+export const cardOf = (view) => ({
+  type: "KabyCard",
+  version: "0.9",
+  source: { kind: "tables", label: "Tes Tables" },
+  id: "view-" + view.id.replace(":", "-"),
+  revision: 0,
+  body: [{ type: "View", id: "view", view: view.id }],
+})
+export const blockOf = (view) => ["```kaby-ui", JSON.stringify(cardOf(view)), "```"].join("\n")
+
+const list = (v) => (Array.isArray(v) ? v : [])
+const hidden = (f) => f.type === "attachment" || f.type === "relation" || ["sensitive", "secret"].includes(f.protection)
+const parts = (view) => [...(view.metrics ?? []), view.chart, view.list].filter(Boolean)
+
+/** The database a view means: the one its template made. Never another one by guess. */
+export const findDb = (state, want) =>
+  list(state?.dbs).find((d) => d && typeof d.id === "string" && (d.template === want || list(d.templates).includes(want)))
+
+/** The tables a view reads that this database still has. */
+export const objectsOf = (view, db) => [...new Set(parts(view).map((p) => p.object))].filter((k) => list(db?.objects).some((o) => o.key === k))
+
+const test = (values, c) => {
+  const v = values[c.field]
+  if (c.op === "in") return c.value.includes(v)
+  if (c.op === "not_in") return !c.value.includes(v)
+  const limit = c.than === undefined ? c.value : values[c.than]
+  if (typeof v !== "number" || typeof limit !== "number") return false
+  return c.op === "lte" ? v <= limit : v >= limit
+}
+
+/**
+ * `{ status: "missing" | "empty" }`, or `{ status: "ready", metrics, chart, list, rows, samples, partial }`.
+ * A part whose table or field is gone is null and `broken` counts it: the rest of the card stays true.
+ * `samples` counts the rows the theme brought as examples and nobody touched since.
+ */
+export function compute(view, state, records) {
+  const db = findDb(state, view.db)
+  if (!db) return { status: "missing" }
+  const tables = new Map()
+  for (const key of objectsOf(view, db)) {
+    const object = db.objects.find((o) => o.key === key)
+    const rows = list(records[key]?.records).filter((r) => r && !r.deleted && r.values)
+    tables.set(key, { rows, fields: new Map(list(object.fields).filter((f) => !hidden(f)).map((f) => [f.key, f])) })
+  }
+  if (!tables.size) return { status: "missing" }
+  const all = [...tables.values()].flatMap((t) => t.rows)
+  if (!all.length) return { status: "empty" }
+
+  let broken = 0
+  const part = (p, needed, make) => {
+    if (!p) return null
+    const t = tables.get(p.object)
+    const keys = [...needed, ...list(p.where).flatMap((c) => [c.field, c.than])].filter(Boolean)
+    if (!t || !keys.every((k) => t.fields.has(k))) {
+      broken++
+      return null
+    }
+    return make(t.rows.filter((r) => list(p.where).every((c) => test(r.values, c))).map((r) => r.values), t.fields)
+  }
+  const metrics = list(view.metrics)
+    .map((m) =>
+      part(m, [m.sum], (rows, fields) => ({
+        label: m.label,
+        value: m.sum ? rows.reduce((n, r) => n + (typeof r[m.sum] === "number" ? r[m.sum] : 0), 0) : rows.length,
+        field: m.sum ? fields.get(m.sum) : null,
+      })),
+    )
+    .filter(Boolean)
+  const chart = part(view.chart, [view.chart?.by], (rows, fields) => {
+    const by = fields.get(view.chart.by)
+    const options = new Map(list(by.options).map((o) => [o.key, { label: o.label, value: 0 }]))
+    let none = 0
+    for (const r of rows) {
+      const bucket = options.get(r[by.key])
+      if (bucket) bucket.value++
+      else none++
+    }
+    return { title: view.chart.title, label: by.label, show: view.chart.show, points: [...options.values()], none }
+  })
+  const table = part(view.list, [...list(view.list?.columns), view.list?.sort], (rows, fields) => {
+    const { columns, sort, limit, title } = view.list
+    const sorted = !sort
+      ? rows
+      : [...rows].sort((a, b) => {
+          const x = a[sort] ?? null
+          const y = b[sort] ?? null
+          if (x === null || y === null) return (x === null) - (y === null)
+          return x < y ? -1 : x > y ? 1 : 0
+        })
+    return { title, columns: columns.map((c) => fields.get(c)), rows: sorted.slice(0, limit), total: rows.length }
+  })
+  return {
+    status: "ready",
+    metrics,
+    chart,
+    list: table,
+    broken,
+    rows: all.length,
+    samples: all.filter((r) => r.created?.by === "template" && (r.modified?.by ?? "template") === "template").length,
+    partial: [...tables.keys()].some((k) => records[k].truncated === true),
+  }
+}
+
+/** A value as its own field shows it. */
+export function shown(field, value, locale) {
+  if (value === undefined || value === null || value === "") return "–"
+  if (field?.type === "choice") return list(field.options).find((o) => o.key === value)?.label ?? String(value)
+  if (field?.type === "multichoice") return list(value).map((k) => list(field.options).find((o) => o.key === k)?.label ?? k).join(", ")
+  if (field?.type === "checkbox") return value ? "✓" : "–"
+  if (field?.type === "date") return String(value).slice(0, 10).split("-").reverse().join("/")
+  if (field?.type === "money") return value.toLocaleString(locale, { style: "currency", currency: field.currency || "EUR", minimumFractionDigits: 0, maximumFractionDigits: 2 })
+  return typeof value === "number" ? value.toLocaleString(locale, { maximumFractionDigits: 2 }) : String(value)
+}
+
+/** The presentation to draw: this card's own change first, then what the chat asked, then what the person keeps, then the trade's. */
+export const present = (show, ...wishes) => wishes.find((w) => show.includes(w)) ?? show[0]
+export const nextOf = (show, now) => show[(show.indexOf(now) + 1) % show.length]
+
+/** The badge of a view: rows that came with the theme are never shown as the person's. */
+export function badgeOf({ data, at, failed }, ago) {
+  const badge = (key, tone, label, detail = "") => ({ key, tone, label, detail, title: detail || label })
+  if (!data) return failed ? badge("offline", "error", "Tables indisponibles") : badge("loading", "neutral", "Lecture…")
+  if (data.status !== "ready") return badge("tables", "muted", data.status === "empty" ? "Tables vides" : "Tables absentes")
+  if (failed) return badge("stopped", "warn", "Dernière lecture", ago)
+  if (data.samples === data.rows) return badge("demo", "muted", "Données d’exemple", "fournies avec le thème")
+  return badge("tables", "ok", "Tes Tables", "lu " + ago)
+}
+export const __test = { test }

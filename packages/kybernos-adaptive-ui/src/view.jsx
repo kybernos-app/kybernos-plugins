@@ -16,8 +16,11 @@ import extraCSS from "./extra.css"
 import { Explore } from "./explore.jsx"
 import { Live } from "./live.jsx"
 import { Record } from "./record.jsx"
+import { ReadyViews, View } from "./trade.jsx"
 import { vaultDraft } from "../vault-guide.js"
-const library = { ...widgets, ...biz, ...viz, ...extra, Explore, Live, Record }
+const library = { ...widgets, ...biz, ...viz, ...extra, Explore, Live, Record, View }
+// These cards say themselves where their data comes from, and pin or not.
+const ownHead = ["connector", "tables"]
 import { WorkTable } from "./work.jsx"
 import { Places } from "./places.jsx"
 import { listPins, savePin, removePin, subscribePins } from "./pins.js"
@@ -387,8 +390,8 @@ function Card({ versions, scope, openPanel, docked = false, snapshot, children, 
       <style>{style + widgetStyle + workStyle + pinStyle + bizCSS + vizCSS + extraCSS + provenanceCSS}</style>
       <div className="kc-head">
         <span className="kc-origin">
-          {source?.kind !== "connector" && <Provenance badge={provenance} />}
-          {source && source.kind !== "demo" ? <span className="kc-origin-name">{report ? report.label : source.label}</span> : null}
+          {!ownHead.includes(source?.kind) && <Provenance badge={provenance} />}
+          {source && !["demo", "tables"].includes(source.kind) ? <span className="kc-origin-name">{report ? report.label : source.label}</span> : null}
         </span>
         <span>
           {offset ? "Avant · " : ""}v{current.revision}
@@ -402,8 +405,8 @@ function Card({ versions, scope, openPanel, docked = false, snapshot, children, 
       >
         <div className="kc-head" hidden={!view}>
           <span className="kc-origin">
-            {source?.kind !== "connector" && <Provenance badge={provenance} />}
-            {source && source.kind !== "demo" ? <span className="kc-origin-name">{report ? report.label : source.label}</span> : null}
+            {!ownHead.includes(source?.kind) && <Provenance badge={provenance} />}
+            {source && !["demo", "tables"].includes(source.kind) ? <span className="kc-origin-name">{report ? report.label : source.label}</span> : null}
             <span>v{current.revision}</span>
           </span>
           <button type="button" onClick={() => setView("")}>
@@ -442,7 +445,7 @@ function Card({ versions, scope, openPanel, docked = false, snapshot, children, 
             </div>
           </details>
         )}
-        {!snapshot && !offset && source?.kind !== "connector" && (
+        {!snapshot && !offset && !ownHead.includes(source?.kind) && (
           <button
             type="button"
             onClick={() => {
@@ -584,6 +587,7 @@ export function Board() {
         <span>{items.length} / 12</span>
       </div>
       {location.protocol !== "file:" && <><Totals/><TableCounter /></>}
+      {location.protocol !== "file:" && <ReadyViews />}
       <UsageConsent />
       {location.port === "31611" && (
         <>
@@ -591,7 +595,7 @@ export function Board() {
           <Records />
         </>
       )}
-      <p>Copies locales · actualisation manuelle</p>
+      <p>Copies locales · actualisation manuelle, sauf les vues de ton métier, relues toutes les minutes</p>
       <div className="kc-switch">
         <button type="button" aria-expanded={simulate} onClick={() => show(!simulate)}>
           {simulate ? "Fermer la simulation" : "Tester le flux simulé"}
@@ -606,14 +610,14 @@ export function Board() {
       {items.length>0&&<PinnedBoard items={items} render={item=>(
           <section className="kp-tile" key={item.key}>
             <h3>{item.title}</h3>
-            <time>
+            {item.card.source?.kind !== "tables" && <time>
               {new Date(item.at).toLocaleString("fr-FR", {
                 timeZone: "Europe/Paris",
                 dateStyle: "short",
                 timeStyle: "short",
               })}{" "}
               · Paris
-            </time>
+            </time>}
             <Card
               key={item.at}
               versions={[item.card]}

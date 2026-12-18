@@ -23,6 +23,9 @@ const ROOT = join(REPO, 'packages', 'kybernos-plugin', 'themes')
 // what the Templates page lists a theme as needing: Tables (its database), then the Dashboards (the theme ships a dashboard, kybernos/dashboards#preset)
 const NEEDS = ['kybernos/db', 'kybernos/dashboards']
 const POINTS = ['domains', 'themes', 'skills', 'teams', 'automations', 'dashboards', 'db']
+// the themes that also ship ready cards for the chat (kybernos/adaptive-ui#view, optional; test-trade-views.mjs reads them over the sample rows)
+const VIEWS = ['ecommerce']
+const pointsOf = (dir) => (VIEWS.includes(dir) ? [...POINTS, 'views'] : POINTS)
 // What each shipped theme must hold: the tables its database makes, and the number of sample rows of each (demo/db-sample.json; a sample stays modest and readable).
 const EXPECT = {
   ecommerce: { rows: { contact: 22, product: 16, orders: 18, note: 8 } },
@@ -70,7 +73,7 @@ for (const dir of dirs) {
     const r = checkFolder(join(ROOT, dir))
     assert.equal(r.exitCode, 0, r.lines.filter((l) => l.status === 'FAIL').map((l) => l.id + ' ' + l.message).join('; '))
     const points = r.lines.filter((l) => l.id.startsWith('point.'))
-    assert.equal(points.length, POINTS.length, 'one line per extended point: ' + points.map((l) => l.id).join(', '))
+    assert.equal(points.length, pointsOf(dir).length, 'one line per extended point: ' + points.map((l) => l.id).join(', '))
     for (const l of points) assert.equal(l.status, 'PASS', l.id + ': ' + l.message)
   })
 
@@ -87,7 +90,8 @@ for (const dir of dirs) {
     // the database is the template's tables: Tables is required, and the extension is not optional (the point is 1.0, the owner's own version 0.1)
     assert.equal(t.manifest.extends.find((e) => e.point === 'kybernos/db#template').optional, undefined)
     for (const [id, range] of Object.entries(t.manifest.requires.plugins)) assert.equal(range, id === 'kybernos/db' ? '^0.1' : '^1.0', id)
-    assert.deepEqual(t.manifest.extends.map((e) => e.dir), POINTS)
+    assert.deepEqual(t.manifest.extends.map((e) => e.dir), pointsOf(dir))
+    for (const e of t.manifest.extends.filter((x) => x.dir === 'views')) assert.equal(e.optional, true, 'a theme works without the cards')
     assert.equal(readFileSync(join(t.root, 'cordis.patch.yml'), 'utf8').replace(/#[^\n]*/g, '').trim(), '[]')
   })
 

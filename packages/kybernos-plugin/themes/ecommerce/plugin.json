@@ -67,6 +67,12 @@
       "point": "kybernos/db#template",
       "range": "^1.0",
       "dir": "db"
+    },
+    {
+      "point": "kybernos/adaptive-ui#view",
+      "range": "^1.0",
+      "dir": "views",
+      "optional": true
     }
   ]
 }
