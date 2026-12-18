@@ -153,11 +153,13 @@ export function recipeOf (args, shape) {
 }
 
 // ── what Kaby is given ───────────────────────────────────────────────────────────────────────────────────────
+// Said where the model writes its answer: after its first widget, one offered a filter on click and an alert (2026-12-18).
+const CANNOT = 'A widget only shows figures, one chart and one list, in three sizes: it has no click, no filter to press, no alert and no schedule. Do not offer any of these as a widget.'
 /** Nothing at all while the person has no table. */
 export function widgetsGuide (shape, own = []) {
   if (shape.length === 0) return ''
   const kept = own.filter((v) => v.kept).slice(0, 12)
-  return `Custom widgets. When the person asks for a widget, or for a figure, a chart or a list of their own Tables to keep in view, call ${MAKE}. It reads the rows live; you never read them for it. Then answer with one short sentence and the \`\`\`kaby-ui block it returns, copied exactly. The person keeps it with the button « Garder »: never claim it is kept. To change a widget, call ${MAKE} again with its id and the whole new content.${kept.length === 0 ? '' : '\nWidgets they keep (to show one again, call ' + MAKE + ' with its id alone):\n' + kept.map((v) => '- ' + v.id + ': ' + v.name.fr).join('\n')}`
+  return `Custom widgets. When the person asks for a widget, or for a figure, a chart or a list of their own Tables to keep in view, call ${MAKE}. It reads the rows live; you never read them for it. Then answer with one short sentence and the \`\`\`kaby-ui block it returns, copied exactly. The person keeps it with the button « Garder »: never claim it is kept. ${CANNOT} To change a widget, call ${MAKE} again with its id and the whole new content.${kept.length === 0 ? '' : '\nWidgets they keep (to show one again, call ' + MAKE + ' with its id alone):\n' + kept.map((v) => '- ' + v.id + ': ' + v.name.fr).join('\n')}`
 }
 
 // The engine's tool schema takes no `required` inside an object: recipeOf says what is missing instead.
@@ -186,7 +188,7 @@ export function makeTool ({ widgets, shape = shapeNow }) {
     execute: async (args) => {
       const ready = (view) => ({
         ok: true, status: 'ready', id: view.id,
-        message: 'You have all you need: call no other tool. Answer now with one short sentence, then the block below, exactly as it is, with its ``` lines. The app turns it into the widget, which reads the tables itself: state no figure, never tell the person to copy anything. They keep it with the button « Garder ».',
+        message: 'You have all you need: call no other tool. Answer now with one short sentence, then the block below, exactly as it is, with its ``` lines. The app turns it into the widget, which reads the tables itself: state no figure, never tell the person to copy anything. They keep it with the button « Garder ». ' + CANNOT,
         block: blockOf(view)
       })
       const before = args?.id === undefined || args.id === '' ? undefined : widgets.list().find((v) => v.id === args.id)

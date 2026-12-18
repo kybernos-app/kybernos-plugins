@@ -72,7 +72,7 @@ assert.ok(/connect-src 'self'/.test(PANEL_CSP) && /default-src 'none'/.test(PANE
 ok('the policy it is served under allows its own scripts and its own host only, no eval')
 
 // The page, run on a stand-in of a browser: it draws, polls, answers the clicks and writes only with a token.
-const runPage = async ({ token, state, down }) => {
+const runPage = async ({ token, state, down, widgets = null }) => {
   const calls = []
   const handlers = {}
   const posted = []
@@ -86,7 +86,7 @@ const runPage = async ({ token, state, down }) => {
   const fakeFetch = async (url, opts = {}) => {
     fetchLog.push({ url, method: opts.method || 'GET', headers: opts.headers || {}, body: opts.body })
     if (down) throw new Error('refused')
-    return { ok: true, json: async () => state }
+    return { ok: true, json: async () => (url === '/kybernos-pulse/widgets' ? { ok: true, widgets } : state) }
   }
   const window = { open: (u) => calls.push('open:' + u) }
   if (token !== undefined) window.__PULSE_TOKEN__ = token
@@ -99,7 +99,7 @@ const runPage = async ({ token, state, down }) => {
     const el = { getAttribute: (k) => (attrs[k] === undefined ? null : attrs[k]), closest: () => el }
     handlers.click({ target: el })
   }
-  return { nodes, fetchLog, posted, calls, click, intervals, handlers }
+  return { nodes, fetchLog, posted, calls, click, intervals, handlers, window }
 }
 const state = { ...snap, now: Date.now() }
 state.inbox = state.inbox.map((x) => ({ ...x, at: Date.now() - 60000 }))
@@ -140,6 +140,32 @@ p.click({ 'data-act': 'readall' })
 await new Promise((r) => setTimeout(r, 20))
 assert.equal(p.fetchLog.filter((f) => f.method === 'POST').length, 0)
 ok('without a token the page only reads')
+const ready = { id: 'mine:w1', title: 'Quotes <b>', size: 'small', at: Date.now(), status: 'ready', examples: 'all', incomplete: false, metrics: [{ label: 'waiting', text: '6' }] }
+const large = { ...ready, id: 'mine:w2', title: 'By channel', size: 'large', examples: null, chart: { title: 'By channel', show: 'bar', points: [{ label: 'Web', value: 10, text: '10 €' }, { label: 'Shop', value: 5, text: '5 €' }] }, list: { title: 'Next', head: ['Title'], rows: [['#1']], total: 9 } }
+const asked = () => p.fetchLog.filter((f) => f.url === '/kybernos-pulse/widgets')
+p = await runPage({ token: undefined, state, widgets: [ready] })
+assert.equal(asked().length, 0)
+assert.ok(!p.nodes.root.innerHTML.includes('data-v="widgets"'))
+ok('without a token the widgets are not even asked for')
+p = await runPage({ token: 'a'.repeat(64), state, widgets: null })
+assert.ok(asked().length === 1 && !p.nodes.root.innerHTML.includes('data-v="widgets"'))
+ok('no widget module on this computer: no tab')
+p = await runPage({ token: 'a'.repeat(64), state, widgets: [] })
+p.click({ 'data-act': 'tab', 'data-v': 'widgets' })
+assert.ok(p.nodes.root.innerHTML.includes('No widget yet'))
+ok('no widget kept: the tab says how to make one')
+p = await runPage({ token: 'a'.repeat(64), state, widgets: [ready, large, { ...ready, id: 'mine:w3', status: 'unread', metrics: undefined }] })
+assert.ok(asked()[0].headers['x-kybernos-helper-token'] === 'a'.repeat(64))
+p.click({ 'data-act': 'tab', 'data-v': 'widgets' })
+await new Promise((r) => setTimeout(r, 20))
+const drawn = p.nodes.root.innerHTML
+assert.ok(drawn.includes('Quotes &lt;b&gt;') && !drawn.includes('Quotes <b>'))
+assert.ok(drawn.includes('Sample data · just now') && drawn.includes('width:50%') && drawn.includes('1 of 9') && drawn.includes('Cannot be read right now'))
+ok('the widgets are drawn at their size, escaped, with their age; samples and a failed read are said')
+const times = asked().length
+await p.window.__pulseRefresh()
+assert.equal(asked().length, times + 1)
+ok('opening the panel reads the figures at that moment')
 p = await runPage({ token: 'a'.repeat(64), state, down: true })
 assert.ok(p.nodes.root.innerHTML.includes('Kybernos is not running'))
 ok('with DSH down it says so, in words, instead of an error')

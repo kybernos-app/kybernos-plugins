@@ -3,6 +3,7 @@
 import { writeGuard } from './session-guard.mjs'
 import { hostOK, literal, loadDefineTool, render } from './record-host.mjs'
 import { MAKE, makeTool, openWidgets, shapeNow, widgetsGuide, widgetsHandler, WIDGETS_ROUTE } from './widgets.mjs'
+import { publishWidgets } from './snapshot.mjs'
 import { BUCKETS, DAYS, blockOf, cardOf } from './src/trade.js'
 
 export const POINT_REF = 'kybernos/adaptive-ui#view'
@@ -190,6 +191,7 @@ export function tellPoint ({ registry = registryOf, schedule = setTimeout, delay
 // 135: just before the section of kybernos-db (136), which says to read the tables with its tools. After it, a small model never came to this list.
 export function mountViews (ctx) {
   ctx.effect(() => tellPoint(), 'kybernos-adaptive-ui: view point')
+  ctx.effect(() => publishWidgets(ownViews), 'kybernos-adaptive-ui: kept widgets for the other screens')
   ctx.effect(() => ctx.systemPrompt.section({ name: 'kabycard:views', order: 135, interpolate: false, text: () => [viewsGuide(offeredViews()), widgetsGuide(shapeNow(), ownViews())].filter(Boolean).join('\n\n') }), 'kybernos-adaptive-ui: views guide')
   const withTools = async (registry) => {
     const define = await loadDefineTool()
