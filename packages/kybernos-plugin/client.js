@@ -21568,6 +21568,9 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const canPublish = kbIsPage(name) && kbSites.shown()
       const kind = kbArtType(name)
       const fileEditor = kbFileEditors.forName(name)
+      // The bar of DSH's file preview (Comment · Edit · Share · ⋯), when the plugin that draws it is on: the same bar here, and its page renderer for an HTML page.
+      const fileBar = (() => { try { const b = window.__KB_FILE_BAR__; return b !== null && typeof b === 'object' && b.v === 1 && typeof b.Bar === 'function' ? b : null } catch (e) { return null } })()
+      const barPage = fileBar !== null && kbIsPage(name) && typeof fileBar.Page === 'function'
       const popWidthPair = React.useState(null)
       const popWidth = popWidthPair[0]
       const setPopWidth = popWidthPair[1]
@@ -21624,7 +21627,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         try { setArtRev((n) => Math.max(Date.now(), (typeof n === 'number' ? n : 0) + 1)) } catch (e) { /* a refresh that fails changes nothing */ }
       }
       React.useEffect(() => {
-        const onKey = (ev) => { if (ev.key === 'Escape') leave() }
+        const onKey = (ev) => { if (ev.key === 'Escape' && ev.defaultPrevented !== true) leave() }
         document.addEventListener('keydown', onKey)
         return () => document.removeEventListener('keydown', onKey)
       }, [])
@@ -21639,14 +21642,15 @@ function renderScene(ctx, W, H, bricks, cam, opts){
               // the folder, not the whole address of the file on this computer (pilot U.8, H.8); the full path stays on hover
               h('div', { className: 'kb6-popsub', title: path }, kind.label + ' · ' + (String(path || '').split('/').slice(-2, -1)[0] || path))),
             h('div', { className: 'kb6-popactions' },
-              fileEditor !== null ? h('button', { type: 'button', className: 'kb6-popx', 'data-kb': 'art-popup-edit', title: kbe('Edit this file'), 'aria-label': kbe('Edit'), onClick: () => { try { fileEditor.open(path, name) } catch (e) { /* the editor cannot open: nothing happens */ } } }, Icon('pencil', 14)) : null,
+              fileBar !== null ? h(fileBar.Bar, { absolutePath: path, sessionId: '' }) : null,
+              fileBar === null && fileEditor !== null ? h('button', { type: 'button', className: 'kb6-popx', 'data-kb': 'art-popup-edit', title: kbe('Edit this file'), 'aria-label': kbe('Edit'), onClick: () => { try { fileEditor.open(path, name) } catch (e) { /* the editor cannot open: nothing happens */ } } }, Icon('pencil', 14)) : null,
               h('button', { type: 'button', className: 'kb6-popx' + (popFull === true ? ' on' : ''), 'data-kb': 'art-popup-full', 'aria-pressed': popFull === true ? 'true' : 'false', title: kbe('Full page'), onClick: togglePopFull }, Icon('maximize2', 14)),
               canPublish === true ? h('button', { type: 'button', className: 'kb6-popx kb6-pubbtn' + (pageOnline !== null ? ' live' : ''), 'data-kb': 'art-popup-publish', title: pageOnline !== null ? kbe('This page is online: see its options') : kbe('Put this page online on the internet'), onClick: (e) => setPopPub({ path: path, name: name, view: null, anchor: kbAncreDe(e.currentTarget) }) }, Icon('globe', 14), h('span', null, pageOnline !== null ? kbe('Online') : kbe('Publish'))) : null,
-              h('button', { type: 'button', className: 'kb6-popx', 'data-kb': 'art-popup-share', title: kbt('kbui.share'), 'aria-label': kbt('kbui.share'), onClick: (e) => setPopShare({ kind: 'deliverable', id: path, titre: name, path: path, anchor: kbAncreDe(e.currentTarget) }) }, Icon('share', 14)),
+              fileBar !== null ? null : h('button', { type: 'button', className: 'kb6-popx', 'data-kb': 'art-popup-share', title: kbt('kbui.share'), 'aria-label': kbt('kbui.share'), onClick: (e) => setPopShare({ kind: 'deliverable', id: path, titre: name, path: path, anchor: kbAncreDe(e.currentTarget) }) }, Icon('share', 14)),
               // Re-reads the file from disk and redraws the preview: while the agent rewrites a page, this is how the person sees the new
               // state without closing the pane. It re-runs the whole read (`useArtLoad` on `artRev`), so a truncated or failed read recovers too.
-              h('button', { type: 'button', className: 'kb6-popx', 'data-kb': 'art-popup-reload', title: kbe('Reload the file from disk', 'Relire le fichier depuis le disque'), 'aria-label': kbe('Reload', 'Recharger'), onClick: reloadFile }, Icon('refresh', 14)),
-              h('button', { type: 'button', className: 'kb6-popx', 'data-kb': 'art-popup-origin', title: kbe('Find the chat and section that delivered this file'), 'aria-label': kbe('Find origin'), onClick: findOrigin }, Icon('rotateCcw', 14)),
+              barPage === true ? null : h('button', { type: 'button', className: 'kb6-popx', 'data-kb': 'art-popup-reload', title: kbe('Reload the file from disk', 'Relire le fichier depuis le disque'), 'aria-label': kbe('Reload', 'Recharger'), onClick: reloadFile }, Icon('refresh', 14)),
+              fileBar !== null ? null : h('button', { type: 'button', className: 'kb6-popx', 'data-kb': 'art-popup-origin', title: kbe('Find the chat and section that delivered this file'), 'aria-label': kbe('Find origin'), onClick: findOrigin }, Icon('rotateCcw', 14)),
               h('button', { type: 'button', className: 'kb6-popx', 'data-kb': 'art-popup-close', title: kbe('Close (Esc)'), 'aria-label': kbe('Close'), onClick: leave }, '✕'))),
           origin !== null && origin !== undefined
             ? h('div', { className: 'kb6-origin', 'data-kb': 'art-popup-origin-result' },
@@ -21660,7 +21664,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
                       : null)
                   : h('span', { className: 'kb6-origin-line' }, origin.error !== null && origin.error !== undefined ? origin.error : kbe('No chat mentions this file')))
             : null,
-          h('div', { className: 'kb6-popbody' }, h(ArtBody, { name: name, load: load, path: path, rev: artRev })),
+          h('div', { className: 'kb6-popbody' + (barPage === true ? ' kb6-popbody-page' : '') }, barPage === true ? h(fileBar.Page, { absolutePath: path, version: artRev, sessionId: '' }) : h(ArtBody, { name: name, load: load, path: path, rev: artRev })),
           (popShare !== null ? h(KbShareDialog, { item: popShare, onClose: () => setPopShare(null) }) : null),
           (popPub !== null ? h(KbPublishDialog, { item: popPub, onClose: () => setPopPub(null) }) : null))
       )

@@ -72,7 +72,7 @@ assert.ok(/embeds: typeof entry\.embeds === 'function' \? \(name\) => \{ try \{ 
 }
 assert.ok(client.indexOf('const embedEditor = kbFileEditors.forName(name)') < client.indexOf("if (load.state === 'error') return h('div', { className: 'kbg-empty' }, kbt('deliverables.notfound')"), 'and before the « preview unavailable » of a binary file')
 // Leaving the viewer with changes the editor still holds asks first (the popup: Esc, the scrim, the cross; the page: Back).
-assert.ok(/const leave = \(\) => \{ if \(kbEmbedCanLeave\(\) === true\) onClose\(\) \}/.test(client) && /onClick: leave \}, '✕'/.test(client) && /className: 'kb6-popscrim', onClick: leave/.test(client) && /if \(ev\.key === 'Escape'\) leave\(\)/.test(client), 'the popup asks before it closes')
+assert.ok(/const leave = \(\) => \{ if \(kbEmbedCanLeave\(\) === true\) onClose\(\) \}/.test(client) && /onClick: leave \}, '✕'/.test(client) && /className: 'kb6-popscrim', onClick: leave/.test(client) && /if \(ev\.key === 'Escape' && ev\.defaultPrevented !== true\) leave\(\)/.test(client), 'the popup asks before it closes')
 assert.ok(/className: 'kbg-back', onClick: \(\) => \{ if \(kbEmbedCanLeave\(\) === true\) onBack\(\) \}/.test(client), 'the page of a file asks before Back')
 // The guard itself, run: nothing asks while nothing is dirty; a dirty editor asks, and « no » keeps the viewer.
 const guardSrc = client.slice(client.indexOf('const kbEmbedDirty = new Set()'), client.indexOf('const KbFileEmbed = '))
@@ -98,5 +98,13 @@ asked = 0
 assert.equal(guard.kbEmbedCanLeave(), true, 'an editor that throws never keeps the person in the viewer')
 assert.equal(asked, 0, 'and asks nothing')
 ok('the viewer draws a file an editor takes inside itself, and asks before it is closed over unsaved changes')
+
+// The full view of Creations carries the bar of DSH's file preview when its plugin is on (kybernos-maquettes, `window.__KB_FILE_BAR__`): the same
+// Comment · Edit · Share · ⋯ there, its page renderer for an HTML page, and the popup's own Edit, Share and origin buttons only without it.
+assert.ok(/h\(fileBar\.Bar, \{ absolutePath: path, sessionId: '' \}\)/.test(client), 'the bar in the full view')
+assert.ok(/barPage === true \? h\(fileBar\.Page, \{ absolutePath: path, version: artRev, sessionId: '' \}\) : h\(ArtBody/.test(client), 'its page renderer for a page')
+assert.ok(/fileBar === null && fileEditor !== null \? h\('button'/.test(client) && /fileBar !== null \? null : h\('button', \{ type: 'button', className: 'kb6-popx', 'data-kb': 'art-popup-share'/.test(client), 'no second Edit or Share')
+assert.ok(/barPage === true \? null : h\('button', \{ type: 'button', className: 'kb6-popx', 'data-kb': 'art-popup-reload'/.test(client), 'a file the bar does not draw keeps the reload')
+ok('the full view of Creations carries the preview bar, and keeps its own buttons only without it')
 
 console.log('\n' + pass + ' passed')
