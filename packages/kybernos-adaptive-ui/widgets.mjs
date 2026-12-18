@@ -8,6 +8,7 @@ import { hostOK, readBody } from './record-host.mjs'
 import { LIMITS, validateView } from './views.mjs'
 import { BUCKETS, DAYS, EVERY, SIZES, blockOf } from './src/trade.js'
 import { STYLES, STYLE_NAMES, suits, usual } from './src/styles.js'
+import { CODE_LIMIT, carried } from './src/carry.js'
 
 export const MAKE = 'make_widget'
 export const WIDGETS_ROUTE = '/kybernos-adaptive-ui/widgets'
@@ -54,14 +55,27 @@ export function openWidgets ({ file = () => join(dshHome(), 'kybernos', 'adaptiv
   return {
     list () { try { return read().map(shown) } catch (e) { return [] } },
     /** A new widget, or the same one changed: it keeps its place and stays kept. */
-    save ({ view, base, size, id }) {
+    save ({ view, base, size, id, kept = false }) {
       const all = read()
       const before = find(all, id)
-      const w = { id: before?.id ?? 'w' + randomBytes(4).toString('hex'), base, size, kept: before?.kept ?? false, at: now() }
+      const w = { id: before?.id ?? 'w' + randomBytes(4).toString('hex'), base, size, kept: before?.kept ?? kept, at: now() }
       const next = sound({ ...w, view: { ...view, id: w.id } })
       if (next === null) throw new Error('not a widget')
       write([...all.filter((x) => x !== before), next])
       return shown(next)
+    },
+    /** A widget made on another Kybernos, pasted here by the person: kept at once, over the Tables of THIS computer. Null when done, else `{ error }`. */
+    add (code, shape) {
+      const view = carried(code)
+      if (view === null) return { error: 'not_a_widget' }
+      const made = shape.map((db) => recipeOf(sayOf(view), [db])).find((r) => r.ok) // the first database that holds all it reads
+      if (made === undefined) return { error: 'other_tables', tables: [...new Set([...arr(view.metrics), view.chart, view.list].filter(isObj).map((p) => String(p.object).slice(0, 40)))].slice(0, 6) }
+      if (view.style === undefined) delete made.view.style // shown in full there, so here too
+      const kept = read().filter((w) => w.kept)
+      if (kept.some((w) => w.base === made.base && JSON.stringify({ ...w.view, id: '' }) === JSON.stringify({ ...made.view, id: '' }))) return null
+      if (kept.length >= MAX.kept) return { error: 'full' }
+      this.save({ ...made, kept: true })
+      return null
     },
     /** A press of the person: null when done, else why not. */
     act ({ id, op, size, show, style }) {
@@ -88,6 +102,17 @@ const named = (list, v) => list.find((x) => x.key === v) ?? list.find((x) => pla
 const keysOf = (list) => list.map((x) => x.key).slice(0, 40).join(', ')
 // The same alphabet as validateView: a title is read again in the instructions of the agents.
 const words = (v, max) => { const t = String(v ?? '').replace(/€/g, 'euros').replace(/%/g, 'pour cent').replace(/[^\p{L}\p{M}\p{N} '’(),.·–-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, max).trim(); return { en: t, fr: t } }
+
+/** A carried view in the words of make_widget, so that it passes every check a new widget passes: these Tables, their fields, what is protected. */
+function sayOf ({ name, size, style, metrics, chart, list }) {
+  const part = ({ object, title, ...p }) => ({ ...p, table: object, ...(title === undefined ? {} : { title: title?.fr }) })
+  return {
+    title: name?.fr, size, style,
+    ...(Array.isArray(metrics) ? { numbers: metrics.filter(isObj).map((m) => ({ ...part(m), label: m.label?.fr })) } : {}),
+    ...(isObj(chart) ? { chart: { ...part(chart), show: arr(chart.show)[0] } } : {}),
+    ...(isObj(list) ? { list: part(list) } : {})
+  }
+}
 
 /** `{ ok: true, base, size, view }`, or `{ ok: false, errors }` in words Kaby can act on. Pure. */
 export function recipeOf (args, shape) {
@@ -218,8 +243,8 @@ export function makeTool ({ widgets, shape = shapeNow }) {
   }
 }
 
-/** POST { id, op: keep | remove | look, size?, show? }: what the person presses on a widget. Answers every view as it is now. */
-export const widgetsHandler = ({ widgets, views, guard = writeGuard }) => async (req, res) => {
+/** POST { id, op: keep | remove | look, size?, show? } or { op: add, code }: what the person presses on a widget, or pastes. Answers every view as it is now. */
+export const widgetsHandler = ({ widgets, views, shape = shapeNow, guard = writeGuard }) => async (req, res) => {
   const send = (status, body) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)) }
   try {
     if (!hostOK(req)) return send(403, { ok: false, error: 'refused' })
@@ -228,7 +253,11 @@ export const widgetsHandler = ({ widgets, views, guard = writeGuard }) => async 
     if (req.method !== 'POST') return send(405, { ok: false, error: 'method' })
     if (!String(req.headers['content-type'] ?? '').toLowerCase().startsWith('application/json')) return send(400, { ok: false, error: 'json_required' })
     let body
-    try { body = JSON.parse(await readBody(req)) } catch (e) { if (e?.code === 'too_large') return send(413, { ok: false, error: 'too_large' }) }
+    try { body = JSON.parse(await readBody(req, CODE_LIMIT + 100)) } catch (e) { if (e?.code === 'too_large') return send(413, { ok: false, error: 'too_large' }) }
+    if (isObj(body) && body.op === 'add') {
+      const no = widgets.add(body.code, shape())
+      return no === null ? send(200, { ok: true, views: views() }) : send(no.error === 'not_a_widget' ? 400 : 409, { ok: false, ...no })
+    }
     if (!isObj(body) || typeof body.id !== 'string') return send(400, { ok: false, error: 'bad_request' })
     const error = widgets.act(body)
     return error === null ? send(200, { ok: true, views: views() }) : send(error === 'unknown_widget' ? 404 : error === 'full' ? 409 : 400, { ok: false, error })

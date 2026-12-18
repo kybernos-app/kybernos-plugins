@@ -7,8 +7,9 @@ import { watchTotals } from "./totals.js"
 import { Face } from "./face.jsx"
 import { STYLES, faceOf, fitting } from "./styles.js"
 import { SIZES, badgeOf, cardOf, nextOf, present, shown, sized } from "./trade.js"
-import { changeWidget, keep, keptFor, onKept, ownViews, readView, readViews, askPhone } from "./trade-store.js"
+import { addWidget, changeWidget, keep, keptFor, onKept, ownViews, readView, readViews, askPhone } from "./trade-store.js"
 import { count } from "./usage.js"
+import { codeOf } from "./carry.js"
 import css from "./trade.css"
 
 const SIZE = { small: "Petit", medium: "Moyen", large: "Grand" }
@@ -111,6 +112,7 @@ export function View({ node, readonly, host, board = false }) {
   const [wish, change] = React.useState(null)
   const [asking, ask] = React.useState(false)
   const [choosing, choose] = React.useState(false)
+  const [sharing, share] = React.useState(false)
   const [notice, say] = React.useState("")
   const raised = React.useSyncExternalStore(onKept, () => keptFor(node.view), () => null)
   // The presentation of a widget of the person is in its recipe, on the computer; the one of a theme's view is in this browser.
@@ -303,11 +305,65 @@ export function View({ node, readonly, host, board = false }) {
           {ready && choices.length > 0 && (
             <button type="button" className="ktv-thumb ktv-down" aria-pressed={asking} aria-expanded={asking} aria-label="Quelque chose ne va pas" title="Quelque chose ne va pas" onClick={() => ask(!asking)}><Thumb /></button>
           )}
-          {own && (view.kept ? board && <button type="button" onClick={() => tellWidget("remove", {}, "")}>Retirer</button> : !readonly && <button type="button" className="main" onClick={() => tellWidget("keep", {}, "Gardé. Tu le retrouves dans Mes widgets.")}>Garder</button>)}
+          {own && (view.kept ? board && <><button type="button" aria-expanded={sharing} onClick={() => share(!sharing)}>Partager</button><button type="button" onClick={() => tellWidget("remove", {}, "")}>Retirer</button></> : !readonly && <button type="button" className="main" onClick={() => tellWidget("keep", {}, "Gardé. Tu le retrouves dans Mes widgets.")}>Garder</button>)}
           {!own && !readonly && (pinned ? <small>Dans Mes widgets</small> : <button type="button" onClick={() => attempt(() => pin(view), "Ajoutée à Mes widgets.")}>Épingler</button>)}
         </span>
       </div>
+      {sharing && <Share view={view} />}
       <p className="ktv-say" role="status">{notice}</p>
+    </div>
+  )
+}
+
+/** The widget goes as one line of text, by the way the person already talks to their team. Nothing is sent from here. */
+function Share({ view }) {
+  const [say, tell] = React.useState("")
+  const code = codeOf(view)
+  return (
+    <div className="ktv-carry" data-kb="kybernos-adaptive-ui-share">
+      <b>Donner ce widget à ton équipe</b>
+      <div className="ktv-two">
+        <div><b>Ce qui part</b><p>Le nom du widget et ce qu’il affiche</p></div>
+        <div><b>Ce qui reste chez toi</b><p>Les lignes de tes Tables</p></div>
+      </div>
+      <p className="ktv-hint">Copie le code, puis colle-le dans « Mes widgets » sur l’ordinateur cloud de l’équipe ou chez un collègue. Le widget y lira les Tables de cet ordinateur-là.</p>
+      <input readOnly value={code} aria-label="Code du widget" onFocus={(e) => e.target.select()} />
+      <div className="ktv-do"><button type="button" className="main" onClick={() => navigator.clipboard.writeText(code).then(() => tell("Code copié."), () => tell("La copie n’a pas marché. Sélectionne le code et copie-le."))}>Copier le code</button></div>
+      <p className="ktv-say" role="status">{say}</p>
+    </div>
+  )
+}
+
+/** In « Mes widgets »: a widget someone gave. Pasting it is the choice, it is kept at once. */
+export function AddReceived() {
+  const [open, show] = React.useState(false)
+  const [code, type] = React.useState("")
+  const [busy, work] = React.useState(false)
+  const [say, tell] = React.useState("")
+  const add = async (e) => {
+    e.preventDefault()
+    work(true)
+    try {
+      await addWidget(code)
+      type("")
+      tell("Ajouté. Il est dans « Créés pour toi ».")
+    } catch (e) {
+      tell(e.message)
+    }
+    work(false)
+  }
+  return (
+    <div className="ktv ktv-given" data-kb="kybernos-adaptive-ui-given">
+      <style>{css}</style>
+      <button type="button" aria-expanded={open} onClick={() => show(!open)}>Ajouter un widget reçu</button>
+      {open && (
+        <form className="ktv-carry" onSubmit={add}>
+          <label>Code du widget<input value={code} onChange={(e) => { type(e.target.value); tell("") }} placeholder="kaby-widget-1:…" autoComplete="off" spellCheck={false} /></label>
+          <p className="ktv-hint">Il lira les Tables de cet ordinateur. Tous ceux qui ouvrent cet ordinateur le verront.</p>
+          <div className="ktv-do"><button className="main" disabled={busy || !code.trim()}>Ajouter</button></div>
+        </form>
+      )}
+      <p className="ktv-say" role="status">{say}</p>
     </div>
   )
 }

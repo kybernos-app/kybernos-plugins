@@ -54,6 +54,13 @@
 .ktv .kf-looks button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: transparent; }
 .ktv-phone { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 .ktv-phone .ktv-do { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ktv-carry { margin-top: 14px; padding: 14px 16px; border-radius: 12px; background: var(--tint); }
+.ktv-carry label { display: block; font-size: 13.5px; }
+.ktv-carry input { display: block; box-sizing: border-box; width: 100%; min-height: 42px; margin-top: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); font: inherit; font-size: 16px; text-overflow: ellipsis; }
+.ktv-carry .ktv-do { margin-top: 10px; }
+.ktv-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px 20px; margin: 10px 0; font-size: 14px; }
+.ktv-two p { margin: 2px 0 0; }
+.ktv-given { margin: 14px 0; }
 .ktv-code { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 10px; }
 .ktv-code > div { width: 190px; border-radius: 12px; overflow: hidden; background: #fff; }
 .ktv-code svg { display: block; width: 100%; height: auto; }
