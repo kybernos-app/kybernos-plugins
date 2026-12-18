@@ -138,9 +138,11 @@ console.log('filter')
   const code = filterFor('code', LIVE_TOOL_UNIVERSE)
   assert.ok(code !== null)
   const vault = ['vault_list', 'vault_http']
-  const withVault = [...LIVE_TOOL_UNIVERSE, ...vault, 'vault_run', 'vault_signin', 'vault_owner_signin', 'vault_pay_prepare', 'vault_pay', 'vault_unknown']
+  const withVault = [...LIVE_TOOL_UNIVERSE, ...vault, 'maquette_comment_reply', 'vault_run', 'vault_signin', 'vault_owner_signin', 'vault_pay_prepare', 'vault_pay', 'vault_unknown']
   const mounted = filterFor('code', withVault)
   for (const core of CORE_TOOLS) assert.ok(mounted.allow.includes(core), 'core tool kept: ' + core)
+  // A comment left on a page can reach a coding chat: its answer tool stays (live check 2026-12-18).
+  assert.ok(mounted.allow.includes('maquette_comment_reply'), 'the comment answer tool is kept in a code session')
   for (const profile of Object.keys(PROFILE_TOOLS)) {
     const allowed = (names) => filterFor(profile, names).allow.filter(name => name.startsWith('vault_'))
     assert.deepEqual(allowed(withVault), vault, profile + ' keeps only the masked Vault API pair')
@@ -148,7 +150,7 @@ console.log('filter')
     assert.deepEqual(allowed([...LIVE_TOOL_UNIVERSE, 'vault_list']), ['vault_list'], profile + ' respects partial registration')
   }
   assert.equal(filterFor('full', withVault), null, 'full visibility remains unchanged')
-  assert.equal(mounted.allow.length, code.allow.length + 2, 'only two extra tools when Vault is mounted')
+  assert.equal(mounted.allow.length, code.allow.length + 3, 'only the two Vault tools and the comment answer tool are added when mounted')
   assert.ok(code.allow.indexOf('mcp__lsp__lsp_diagnostics') >= 0)
   assert.ok(code.allow.indexOf('memory_write') < 0, 'an office tool is hidden from a coding session')
   assert.ok(code.allow.indexOf('schedule_create') < 0)

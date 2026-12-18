@@ -291,6 +291,10 @@ ok('the page asks its own host only, with the session cookie and no other origin
   for (const bad of ['XMLHttpRequest', 'sendBeacon', 'WebSocket', 'eval(', 'localStorage', 'sessionStorage', 'document.cookie']) must(!source.includes(bad), bad)
   must(/credentials: 'same-origin'/.test(source), 'credentials')
 })
+ok('the bar and the page renderer are offered to other views (Office\'s tab, Creations\' full view), the page by its path', () => {
+  must(/const api = \{ v: 1, Bar: ui\.FileBar, Page: ui\.PageBody \}/.test(source), 'the offer')
+  must(/const direct = props && typeof props\.absolutePath === 'string'/.test(source), 'a page given by its path')
+})
 ok('only the iframe this page opened is answered', () => {
   must(/e\.source !== frame\.current\.contentWindow/.test(source) && /m\.kyEdit !== 1/.test(source), 'the sender is not checked')
   must(/ev\.source !== frame\.current\.contentWindow/.test(source), 'the preview\'s frame sender is not checked')
