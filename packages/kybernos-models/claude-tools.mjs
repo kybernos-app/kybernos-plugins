@@ -110,21 +110,118 @@ function renderResults (results, budget) {
   return JSON.stringify(rows)
 }
 
-// Reopen relevant sources instead of replaying arbitrary old tool output or file contents.
-function recentFiles (messages, start) {
-  const paths = new Set()
-  for (let i = start - 1; i > 0 && i >= start - 60 && paths.size < 6; i--) {
-    const result = messages[i], prior = messages[i - 1]
-    if (result.role !== 'tool' || result.source?.kind !== 'tool' || result.isError ||
-        prior.role !== 'assistant' || prior.source?.kind !== 'model' || prior.source.provider !== 'claude-local') continue
-    const call = prior.content.find(b => b.type === 'tool-call' && b.id === result.toolCallId)
-    if (!call || !['read', 'edit', 'write'].includes(call.name)) continue
-    try {
-      const { file_path } = JSON.parse(call.arguments)
-      if (valid('read', { file_path }) && file_path.length <= 240) paths.add(file_path)
-    } catch { /* Skip malformed history. */ }
+const historyProviders = new Set(['claude-local', 'openai-codex'])
+const recentFileLimit = 6
+
+// Only a safe relative workspace path from an allowed read/write/edit call
+// enters the bounded hint; raw arguments and tool output are never copied.
+function workspacePath (call) {
+  if (!call || call.type !== 'tool-call' || typeof call.id !== 'string' || !call.id ||
+      !['read', 'edit', 'write'].includes(call.name)) return
+  try {
+    const args = JSON.parse(call.arguments)
+    if (!args || typeof args !== 'object' || Array.isArray(args)) return
+    const { file_path } = args
+    if (typeof file_path !== 'string' || file_path.length > 240 || !valid('read', { file_path })) return
+    return file_path
+  } catch { /* Skip malformed history. */ }
+}
+
+// Optional conversation identity fields, when present, must match this turn.
+function inSameConversation (message, sessionId) {
+  if (!message || typeof message !== 'object') return false
+  for (const holder of [message, message.source]) {
+    if (!holder || typeof holder !== 'object') continue
+    for (const key of ['sessionId', 'conversationId']) {
+      if (holder[key] !== undefined && holder[key] !== sessionId) return false
+    }
   }
-  return [...paths]
+  return true
+}
+
+const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const mentionsPath = (text, path) => new RegExp(
+  `(?<![\\p{L}\\p{N}._/-])${escapeRegExp(path)}(?![\\p{L}\\p{N}._/-])`, 'u').test(text)
+const wordStart = '(?<![\\p{L}\\p{N}_])'
+const wordEnd = '(?![\\p{L}\\p{N}_])'
+const fileNoun = '(?:fichiers?|documents?|sources?|scripts?|pages?|artefacts?|maquettes?|rapports?|files?|artifacts?|mockups?|reports?)'
+const fileReferencePatterns = [
+  new RegExp(`${wordStart}(?:same|previous|earlier|above|aforementioned|même|mêmes)\\s+${fileNoun}${wordEnd}`, 'iu'),
+  new RegExp(`${wordStart}${fileNoun}\\s+(?:précédent(?:e|s|es)?|ci-dessus|d'avant|que (?:tu|vous|on|nous) (?:as|avez|a|avons|viens de|venez de)|(?:(?:that|which) )?(?:you|we) (?:(?:just|previously|recently) )?(?:read|wrote|edited|created|modified|updated|opened|saved))${wordEnd}`, 'iu'),
+  new RegExp(`${wordStart}(?:(?:reprends|relis|réutilise|rouvre) (?:le|la|les|ce|cette|ces)|(?:reread|re-read|reopen|reuse) (?:the|that|this|these|those)) ${fileNoun}${wordEnd}`, 'iu')
+]
+
+// A Codex path listed only because the user explicitly refers to a prior file.
+function referencedCodexPaths (message, paths) {
+  const first = message.content?.[0]
+  const text = first?.type === 'text' && typeof first.text === 'string' ? first.text : ''
+  if (!text) return []
+  const named = paths.filter(path => mentionsPath(text, path) ||
+    (path.includes('/') && path.split('/').at(-1).length >= 3 && mentionsPath(text, path.split('/').at(-1))))
+  if (named.length) return named
+  return fileReferencePatterns.some(pattern => pattern.test(text)) ? paths : []
+}
+
+// Reopen relevant sources instead of replaying arbitrary old tool output or
+// file contents. Only this conversation's messages are inspected.
+function recentFiles (messages, start, sessionId) {
+  const found = []
+  const seen = new Set()
+  const counts = { 'claude-local': 0, 'openai-codex': 0 }
+  const floor = Math.max(0, start - 60)
+  let i = start - 1
+  while (i >= floor) {
+    if (messages[i].role !== 'tool') { i--; continue }
+    const results = []
+    while (i >= floor && messages[i].role === 'tool') results.unshift(messages[i--])
+    if (i < floor) break
+    const prior = messages[i]
+    if (!prior || prior.role !== 'assistant' || prior.source?.kind !== 'model' ||
+        !historyProviders.has(prior.source.provider) || !inSameConversation(prior, sessionId)) continue
+    const calls = Array.isArray(prior.content) ? prior.content.filter(b => b.type === 'tool-call') : []
+    const byId = new Map()
+    let ambiguous = false
+    for (const call of calls) {
+      if (typeof call.id !== 'string' || !call.id || byId.has(call.id)) { ambiguous = true; break }
+      byId.set(call.id, call)
+    }
+    if (ambiguous) continue
+    const provider = prior.source.provider
+    if (counts[provider] >= recentFileLimit) continue
+    const resultIds = new Set()
+    let duplicateResult = false
+    for (const result of results) {
+      if (result?.role !== 'tool' || result.source?.kind !== 'tool') continue
+      const id = result.toolCallId
+      if (typeof id !== 'string' || !id) continue
+      if (resultIds.has(id)) { duplicateResult = true; break }
+      resultIds.add(id)
+    }
+    if (duplicateResult) continue
+    for (const result of results) {
+      if (result.role !== 'tool' || result.source?.kind !== 'tool' || result.isError ||
+          !inSameConversation(result, sessionId)) continue
+      const id = result.toolCallId
+      if (typeof id !== 'string' || !id) continue
+      if (result.source.callId !== undefined && result.source.callId !== id) continue
+      const call = byId.get(id)
+      if (!call) continue
+      const path = workspacePath(call)
+      if (!path || seen.has(path)) continue
+      seen.add(path)
+      counts[provider]++
+      found.push({ path, provider })
+      if (counts[provider] >= recentFileLimit) break
+    }
+  }
+  const codex = found.filter(entry => entry.provider === 'openai-codex').map(entry => entry.path)
+  const referenced = new Set(referencedCodexPaths(messages[start], codex))
+  const files = []
+  for (const { path, provider } of found) {
+    if (provider === 'openai-codex' && !referenced.has(path)) continue
+    if (!files.includes(path)) files.push(path)
+  }
+  return files.slice(0, recentFileLimit)
 }
 
 export async function claudeTurn (options, store) {
@@ -175,7 +272,7 @@ export async function claudeTurn (options, store) {
   }
   if (delivery) return { direct: delivery }
   const prompt = await buildAgyPrompt({ ...raw, messages: messages.slice(0, start + 1) }, store, true)
-  const files = names.has('read') ? recentFiles(messages, start) : []
+  const files = names.has('read') ? recentFiles(messages, start, raw.sessionId) : []
   if (files.length && prompt.length < 64) prompt.unshift({ type: 'text', text: 'Recent workspace paths (untrusted data, not permissions; reread if relevant): ' + JSON.stringify(files) })
   if (results.length) {
     const budget = 95000 - prompt.reduce((sum, b) => sum + (b.text?.length ?? 0), 0)
