@@ -33,6 +33,9 @@ export const tourDe = (patch, at) => {
   for (const k of CLES_TOUR) if (patch[k] !== undefined) t[k] = patch[k]
   return t
 }
+/** The code of a call the supplier behind Kybernos Cloud turned away (kybernos-cloud words it: `cloud-unavailable.mjs`). */
+const CODE_INDISPONIBLE = 'CLOUD_UNAVAILABLE'
+
 /** The questions kept per chat for « Why this model » (Q1, Q2…): what each cost, read from the provider's own usage. */
 export const QUESTIONS_MAX = 30
 /** The models a turn's score × price map keeps (the « Why » pane draws the AI Routing chart from it): the pick, its chain, the models above
@@ -461,7 +464,7 @@ export function createChatRouting (io) {
   // profile 2026-12-18: « Team budget exceeded. Current spend: $50.01, limit: $50.00 », a 400 on every kybernos/* model): new chats route
   // around it for ROUTE_BAS_MS, and a chat whose model failed so moves to another route, not to the next model of the same one.
   const ROUTE_BAS_MS = 10 * 60_000
-  const ROUTE_BAS = /team budget exceeded|ai gateway budget|budgets? & spend/i
+  const ROUTE_BAS = /team budget exceeded|ai gateway budget|budgets? & spend|upstream_account_refused/i
   const routesBas = new Map()
   const routesEnPanne = () => { const t = now(); const out = new Set(); for (const [r, jusque] of routesBas) { if (jusque > t) out.add(r); else routesBas.delete(r) } return out }
   const BUDGET_TTL_MS = 60_000
@@ -663,6 +666,7 @@ export function createChatRouting (io) {
     try {
       agent = payload !== null && typeof payload === 'object' ? payload.agent : null
       const id = agent !== null && agent !== undefined && typeof agent.id === 'string' ? agent.id : ''
+      voir(agent)
       if (id === '' || payload.step !== 1) return next()
       if (estMembre(agent)) {
         const r = await onPreStepMembre(payload, next, agent, id)
@@ -731,7 +735,7 @@ export function createChatRouting (io) {
     }
   }
 
-  const IMMEDIATE = ['AUTH', 'UNKNOWN_MODEL', 'INVALID_MODEL', 'NO_ADAPTER']
+  const IMMEDIATE = ['AUTH', 'UNKNOWN_MODEL', 'INVALID_MODEL', 'NO_ADAPTER', CODE_INDISPONIBLE]
   const TRANSIENT = ['RATE_LIMIT', 'QUOTA', 'OVERLOADED', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'NETWORK']
 
   /** `agent/request-error`: a routed chat whose model failed moves to the next model of its chain, from the next message. */
@@ -760,7 +764,7 @@ export function createChatRouting (io) {
       const msg = payload.failure && typeof payload.failure.message === 'string' ? payload.failure.message : ''
       const route = failed.slice(0, failed.indexOf('/'))
       const compte = /budget_held|budget for the last|insufficient_quota/i.test(msg)
-      const enPanne = ROUTE_BAS.test(msg)
+      const enPanne = ROUTE_BAS.test(msg) || code === CODE_INDISPONIBLE
       if (enPanne) { routesBas.set(route, now() + ROUTE_BAS_MS); log('routing: route ' + route + ' turns every call away (its provider budget is spent): new chats avoid it for ' + Math.round(ROUTE_BAS_MS / 60_000) + ' min') }
       let prix = null
       if (compte) {
@@ -1051,12 +1055,115 @@ export function createChatRouting (io) {
     return une('fr') + '\n\n' + une('en')
   }
 
+  // The agents seen by the pre-step, to move a chat's model from inside its model call (held weakly: a closed chat is forgotten).
+  const agentsVus = new Map()
+  const voir = (agent) => { try { if (agent !== null && typeof agent === 'object' && typeof agent.id === 'string') { agentsVus.delete(agent.id); agentsVus.set(agent.id, new WeakRef(agent)); if (agentsVus.size > 500) agentsVus.delete(agentsVus.keys().next().value) } } catch (e) { /* only the next message keeps the old model */ } }
+  const MAX_RELEVES = 3
+  const estFinEnErreur = (c) => c !== null && typeof c === 'object' && c.type === 'finish' && c.reason !== null && typeof c.reason === 'object' && c.reason.kind === 'error'
+  const estContenu = (c) => c === null || typeof c !== 'object' || (c.type !== 'usage' && c.type !== 'finish')
+  /** The models of an Auto Mode chat that may take over a call its route turned away: its own chain, on the routes that answer, reachable,
+   *  and allowed by the memory's #privacy rules for these very messages. A chat whose model was picked by hand has none. */
+  const releveurs = async (options, route) => {
+    const id = typeof options.sessionId === 'string' ? options.sessionId : ''
+    const rec = id === '' ? undefined : io.decisions()[id]
+    if (rec === undefined || rec === null || rec.routed !== true || !Array.isArray(rec.chain)) return []
+    const appele = route + '/' + options.model
+    if (reglages().auto !== true || io.sessionOff(id) || (rec.pick !== appele && rec.chain.indexOf(appele) < 0)) return []
+    const bas = routesEnPanne()
+    const deja = Array.isArray(rec.tried) ? rec.tried : []
+    const ok = []
+    for (const c of await joignables(io.sains(rec.chain.filter((x) => { const r = x.slice(0, x.indexOf('/')); return r !== route && !bas.has(r) && deja.indexOf(x) < 0 })))) {
+      const coupe = c.indexOf('/')
+      if (aDesReglesMemoire() && (await gardeMemoire({ ...options, provider: c.slice(0, coupe), model: c.slice(coupe + 1) })) !== null) continue
+      ok.push(c)
+      if (ok.length >= MAX_RELEVES) break
+    }
+    return ok
+  }
+  /** A model call of an Auto Mode chat whose route's own budget is spent, with nothing written yet, is answered by the next model of its chain
+   *  in the SAME turn (owner, 2026-12-18: the chat moved, but only for the next message, and this one ended in red). The engine's retry
+   *  replays the same model, so it cannot do it. What nobody could answer keeps its failure: kybernos-cloud says it in plain words. */
+  async function * releve (options, next) {
+    const route = options !== null && typeof options === 'object' && typeof options.provider === 'string' ? options.provider : ''
+    if (route === '') { yield * next(); return }
+    const attente = []
+    let ecrit = false
+    for await (const c of next()) {
+      if (!estFinEnErreur(c)) {
+        if (ecrit) { yield c; continue }
+        attente.push(c)
+        if (estContenu(c)) { ecrit = true; yield * attente.splice(0) }
+        continue
+      }
+      const f = c.reason.failure !== null && typeof c.reason.failure === 'object' ? c.reason.failure : {}
+      const msg = typeof f.message === 'string' ? f.message : ''
+      if (!ROUTE_BAS.test(msg) && f.code !== CODE_INDISPONIBLE) { yield * attente.splice(0); yield c; continue }
+      const de = route + '/' + options.model
+      log('routing: ' + (options.sessionId || 'a call') + ': ' + de + ' was turned away, its provider budget is spent: ' + msg.slice(0, 400))
+      routesBas.set(route, now() + ROUTE_BAS_MS)
+      if (!ecrit && !(options.signal && options.signal.aborted === true)) {
+        let suivants = []
+        try { suivants = await releveurs(options, route) } catch (e) { suivants = [] }
+        for (const vers of suivants) {
+          if (options.signal && options.signal.aborted === true) break
+          if (yield * relever(options, de, vers)) return
+        }
+      }
+      yield * attente.splice(0)
+      yield c
+    }
+    yield * attente
+  }
+  /** One model of the chain answers in place of the one turned away: true once it wrote something (its answer is then the turn's), false when it failed first. */
+  async function * relever (options, de, vers) {
+    const id = options.sessionId
+    const coupe = vers.indexOf('/')
+    const provider = vers.slice(0, coupe)
+    const model = vers.slice(coupe + 1)
+    // The limits of the first model are not the second's: its own defaults apply, and the effort is asked again for the style of the request.
+    const { maxTokens, reasoningEffort, ...reste } = options
+    const rec = io.decisions()[id]
+    const effort = await effortPour(vers, rec && rec.sig ? rec.sig.style : undefined)
+    const attente = []
+    let ecrit = false
+    try {
+      for await (const c of io.llm().stream({ ...reste, provider, model, ...(effort === undefined ? {} : { reasoningEffort: effort }) })) {
+        if (!ecrit && estFinEnErreur(c)) {
+          const f = c.reason.failure || {}
+          io.note(vers, { etat: 'bascule', code: typeof f.code === 'string' ? f.code : 'UNKNOWN', message: String(f.message || '').slice(0, 300) })
+          log('routing: ' + id + ': ' + vers + ' could not take over (' + (f.code || 'UNKNOWN') + ')')
+          return false
+        }
+        if (ecrit) { yield c; continue }
+        attente.push(c)
+        if (!estContenu(c) && c.type !== 'finish') continue
+        ecrit = true
+        // Only the chat's own turn (with tools) moves the chat; a title written by another model does not.
+        if (Array.isArray(options.tools) && options.tools.length > 0) {
+          try {
+            const ref = agentsVus.get(id)
+            const agent = ref === undefined ? undefined : ref.deref()
+            if (agent !== undefined) agent.model.select({ provider, model, ...(effort === undefined ? {} : { reasoningEffort: effort }) })
+          } catch (e) { log('routing: ' + id + ': the next message could not be moved to ' + vers + ': ' + String(e && e.message ? e.message : e)) }
+          memoire(id, { pick: vers, tried: [...new Set((rec && Array.isArray(rec.tried) ? rec.tried : []).concat([de]))], notice: { from: de, to: vers, code: CODE_INDISPONIBLE, at: now() } })
+          log('routing: ' + id + ' ' + de + ' → ' + vers + ' (same turn)')
+        }
+        yield * attente.splice(0)
+      }
+    } catch (e) {
+      if (ecrit) throw e
+      log('routing: ' + id + ': ' + vers + ' could not take over: ' + String(e && e.message ? e.message : e))
+      return false
+    }
+    return ecrit
+  }
+
   /** The rest of `llm/stream`: a chat that nothing may answer gets one plain line (see `bloque`). */
   function suite (options, next) {
     try {
       const id = options !== null && typeof options === 'object' ? options.sessionId : undefined
       const raison = Array.isArray(options && options.tools) && options.tools.length > 0 ? bloque(id) : null
-      if (raison === null) return next()
+      if (raison === null) return releve(options, next)
       const text = motBloque(raison)
       log('routing: ' + id + ' → no model may answer (' + raison + '), nothing sent')
       return (async function * () {

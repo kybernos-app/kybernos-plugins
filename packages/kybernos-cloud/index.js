@@ -50,6 +50,7 @@ import { TEAM_CHUNK_NAME, TEAM_CHUNK_ORDER, TEAM_TUNING, teamWorkspace, displayN
 import { teamSkillsBase, isSkillId, teamSkillsFailure, asTeamSkill, hiddenPlaceOf } from './team-skills.mjs'
 import { createSkillCatalogue, CATALOGUE_SEAM, CATALOGUE_TUNING } from './skill-catalogue.mjs'
 import { teamAutomationsBase, isAutomationId, teamAutomationsFailure, asTeamAutomation, asTeamAutomationsPage, teamAutomationShape, definitionOf, versionOf, accessEntry, TEAM_AUTOMATION_LIMITS, TEAM_AUTOMATION_VIEWS } from './team-automations.mjs'
+import { cleanCloudStream } from './cloud-unavailable.mjs'
 import { createConnections } from './connections-host.mjs'
 import { normalizeTidySettings, patchTidySettings, tidyDue, tidyNext, pickAuto, AUTO_MAX_BRAIN_MERGES, autoRequest, removalChunks, readStudyChoice, brainGroups, askModel, brainPrompt, parseVerdicts, BRAIN_BATCH, BRAIN_TIMEOUT_MS } from './tidy.mjs'
 import { zstdDecompressSync } from 'node:zlib'
@@ -769,6 +770,8 @@ const holdForStaleRoute = async () => {
   throw new StaleRouteRefusal(spaceLabel(state, stale.live))
 }
 const mountChatSpace = (ctx) => {
+  // Outermost (prepend): what Auto Mode could not answer with another model is still said in plain words.
+  ctx.effect(() => ctx.on('llm/stream', (options, next) => cleanCloudStream(options, next, (line) => console.warn(line)), { prepend: true }), 'kybernos-cloud: no supplier error in a chat')
   ctx.effect(() => ctx.on('agent/pre-step', async (payload, next) => {
     // Once per turn. Anything that goes wrong in here lets the turn go ahead; the one thing that does not is the refusal of a turn whose model route is stale (DL-20).
     try {
