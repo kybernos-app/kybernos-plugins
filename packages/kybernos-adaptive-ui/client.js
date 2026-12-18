@@ -2083,7 +2083,7 @@ body[data-ds-dark-theme] .kf-stage { --kf-card: color-mix(in srgb, var(--ink) 9%
 .kf-tiles > div { justify-content: center; }
 .kf-tiles > div:nth-child(n+3) { display: none; }
 .kf-tiles .kf-n { font-size: clamp(18px, 9.5cqmin, 34px); }
-.kf-tiles .kf-n[data-mid], .kf-tiles .kf-n[data-long] { font-size: clamp(17px, 6cqmin, 34px); }
+.kf-tiles .kf-n[data-mid], .kf-tiles .kf-n[data-long] { font-size: 22px; }
 .kf-line { border-top: 1px solid var(--kf-track); padding-top: 11px; }
 .kf-ring { position: relative; flex: none; height: min(100%, 100cqw - 60px); aspect-ratio: 1; align-self: center; }
 .kf-ring svg { width: 100%; height: 100%; display: block; }
