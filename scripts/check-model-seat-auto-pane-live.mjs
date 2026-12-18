@@ -74,7 +74,7 @@ try {
   await click(`document.querySelector('[data-kb="auto-pane-i-decider"]')`, 'decider info')
   check('its ⓘ explains it', /reads each message first/.test(await paneText()))
   check('« From memory »: the routing notes, or « No routing notes yet », and « Open Memory »', /From memory/.test(await paneText()) && await ev(`!!document.querySelector('[data-kb="auto-pane-memory"] li') || !!document.querySelector('[data-kb="auto-pane-memory-empty"]')`) && await ev(`!!document.querySelector('[data-kb="auto-pane-open-memory"]')`))
-  check('« Watch Auto Mode » stays hidden (lot 6)', !(await ev(`!!document.querySelector('[data-kb="auto-pane-watch"]')`)))
+  check('« ▶ Watch Auto Mode in a chat » is shown (lot 6; scripts/check-why-demo-live.mjs plays it)', await ev(`!!document.querySelector('[data-kb="auto-pane-watch"]')`))
   check('no Mode, Sensitive data, paid image or Chat fallback in the pane', !/Sensitive data|Private data|paid image|Chat fallback|Best answer|Free first/.test(await paneText()), await paneText())
   check('« Use Auto Mode » at the bottom', await visible(`document.querySelector('[data-kb="auto-pane-use"]')`))
   if (shots) {
