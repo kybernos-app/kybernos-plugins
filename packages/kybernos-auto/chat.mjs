@@ -18,10 +18,20 @@
 // Every effect is injected (files, llm, clock): the tests drive it with fakes.
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { scenarioDe, texteDe } from './demo.mjs'
 import { LEVELS, FIELDS, STYLES, pourquoiChoix, decider, lireDemande, lectureSure, promptDecision, questionsDecision, lectureDecision, jsonDansTexte, vueDecision, reglesApplicables, recetteApplicable } from './routing.mjs'
 
 /** The most chats remembered in the decisions file. */
 export const DECISIONS_MAX = 300
+/** The turns kept per chat for « Why this model » (lot 6): the last ones, each a decision as it was taken. */
+export const TOURS_MAX = 20
+/** What one turn keeps of a decision (the « Why this model » pane reads it, nothing else). */
+const CLES_TOUR = ['routed', 'cause', 'pick', 'from', 'sig', 'via', 'raison', 'pourquoi', 'memoire', 'recette', 'task', 'team', 'role', 'budget', 'candidats', 'bar', 'filtres', 'retour', 'membres', 'demo']
+export const tourDe = (patch, at) => {
+  const t = { at }
+  for (const k of CLES_TOUR) if (patch[k] !== undefined) t[k] = patch[k]
+  return t
+}
 /** How long a decision model may think before the rules decide. */
 export const DELAI_DECISION_MS = 4000
 /** Who reads a request: a Kybernos Cloud decision model, a model of this computer (Ollama), a text model of « Mon GPU », or the simple rules. */
@@ -435,10 +445,21 @@ export function createChatRouting (io) {
     return v
   }
 
+  /** The filters a decision is taken under: the picker's chips, the mode. */
+  const filtresDe = (reg) => ({ free: reg.gratuitSeul === true, local: reg.machinesSeul === true, zdr: reg.zdrTout === true, europe: reg.europe === true, mode: reg.mode, privateAll: reg.privateAll === true })
+  /** How many models of the « A » list the decision weighed, and its quality bar. */
+  const etendue = (d) => (d !== null && d !== undefined && d.vue !== null && typeof d.vue === 'object' ? { candidats: Array.isArray(d.vue.list) ? d.vue.list.length : null, bar: Number.isFinite(d.vue.bar) ? d.vue.bar : null } : {})
+
   const memoire = (id, patch) => {
     try {
       const d = io.decisions()
-      d[id] = { ...(d[id] || {}), ...patch, at: now() }
+      const avant = d[id] || {}
+      const at = now()
+      // A decision (routed or not) also goes to the chat's turns, with the filters it was taken under: the « Why » pane shows them as they were.
+      const decision = Object.prototype.hasOwnProperty.call(patch, 'routed')
+      const p = decision && patch.filtres === undefined ? { ...patch, filtres: filtresDe(reglages()) } : patch
+      d[id] = { ...avant, ...p, at }
+      if (decision) d[id].tours = (Array.isArray(avant.tours) ? avant.tours : []).concat([tourDe(p, at)]).slice(-TOURS_MAX)
       const ids = Object.keys(d)
       if (ids.length > DECISIONS_MAX) ids.sort((a, b) => (d[a].at || 0) - (d[b].at || 0)).slice(0, ids.length - DECISIONS_MAX).forEach((k) => { delete d[k] })
       io.ecrireDecisions(d)
@@ -517,7 +538,7 @@ export function createChatRouting (io) {
       const chaineM = d.vue.pick === null ? [] : await joignables(d.vue.chain && d.vue.chain.length > 0 ? d.vue.chain : [d.vue.pick])
       const pickM = chaineM.length > 0 ? chaineM[0] : null
       if (d.sig.field === 'image' || d.sig.field === 'video' || pickM === null) { memoire(id, { routed: false, cause: pickM === null && d.sig.field !== 'image' && d.sig.field !== 'video' ? 'none' : 'media', team: m.team, role: m.role, sig: d.sig, via: d.via, from }); return next() }
-      memoire(id, { routed: true, team: m.team, role: m.role, sig: d.sig, via: d.via, pick: pickM, chain: chaineM, raison: d.vue.raison, pourquoi: pourquoiChoix(d.vue, pickM), notice: null, from, ...(d.r.recette ? { recette: d.r.recette } : {}), ...(d.r.memoire ? { memoire: d.r.memoire } : {}) })
+      memoire(id, { routed: true, team: m.team, role: m.role, sig: d.sig, via: d.via, pick: pickM, chain: chaineM, raison: d.vue.raison, pourquoi: pourquoiChoix(d.vue, pickM), notice: null, from, ...etendue(d), ...(d.r.recette ? { recette: d.r.recette } : {}), ...(d.r.memoire ? { memoire: d.r.memoire } : {}) })
       if (d.r.recette && pickM === d.vue.pick) recetteUtilisee(d.r.recette)
       log('routing: teammate ' + m.team + '/' + m.role + ' (' + id + ') → ' + pickM + ' (' + d.sig.field + '/' + d.sig.level + ', ' + d.via + ')')
       if (pickM === from) return next()
@@ -564,7 +585,7 @@ export function createChatRouting (io) {
       const chaine = d.vue.pick === null ? [] : await joignables(d.vue.chain && d.vue.chain.length > 0 ? d.vue.chain : [d.vue.pick])
       const pick = chaine.length > 0 ? chaine[0] : null
       if (d.sig.field === 'image' || d.sig.field === 'video' || pick === null) { memoire(id, { routed: false, cause: pick === null && d.sig.field !== 'image' && d.sig.field !== 'video' ? 'none' : 'media', task: true, sig: d.sig, via: d.via, from, ...(d.r.memoire ? { memoire: d.r.memoire } : {}), raison: d.vue.raison }); return next() }
-      memoire(id, { routed: true, task: true, sig: d.sig, via: d.via, pick, chain: chaine, raison: d.vue.raison, pourquoi: pourquoiChoix(d.vue, pick), notice: null, from, ...(d.r.recette ? { recette: d.r.recette } : {}), ...(d.r.memoire ? { memoire: d.r.memoire } : {}) })
+      memoire(id, { routed: true, task: true, sig: d.sig, via: d.via, pick, chain: chaine, raison: d.vue.raison, pourquoi: pourquoiChoix(d.vue, pick), notice: null, from, ...etendue(d), ...(d.r.recette ? { recette: d.r.recette } : {}), ...(d.r.memoire ? { memoire: d.r.memoire } : {}) })
       if (d.r.recette && pick === d.vue.pick) recetteUtilisee(d.r.recette)
       log('routing: task ' + id + ' → ' + pick + ' (' + d.sig.field + '/' + d.sig.level + ', ' + d.via + ')')
       if (pick === from) return next()
@@ -588,6 +609,11 @@ export function createChatRouting (io) {
         // children. Routing it on the first step put five free-model subagents on a paid model and spent the 5 h budget (owner, 2026-12-09).
         if (io.decisions()[id] === undefined) memoire(id, { routed: false, cause: 'delegation' })
         return next()
+      }
+      // The armed demo (lot 6): this new chat plays it, whatever Auto Mode says. It calls no model and is never routed.
+      if (io.decisions()[id] === undefined) {
+        const demo = demoPourPremierMessage(texteDesMessages(payload.messages))
+        if (demo !== null) { memoire(id, { demo }); log('routing: ' + id + ' plays the demo ' + demo.scenario); return next() }
       }
       const reg = reglages()
       if (reg.auto !== true || enCours.has(id) || io.sessionOff(id)) return next()
@@ -627,7 +653,7 @@ export function createChatRouting (io) {
       const chain = voulu.pick === null ? voulu.chain : await joignables(voulu.chain && voulu.chain.length > 0 ? voulu.chain : [voulu.pick])
       const pick = voulu.pick === null || chain.length === 0 ? null : chain[0]
       if (d !== null && d.r.recette && pick !== null && pick === d.vue.pick && reg.primary === '') recetteUtilisee(d.r.recette)
-      memoire(id, { routed: true, ...(vide === true ? { budget: 'used_up' } : {}), ...(d !== null && d.r.recette ? { recette: d.r.recette } : {}), ...(d !== null && d.r.memoire ? { memoire: d.r.memoire } : {}), sig: d === null ? null : d.sig, via: d === null ? 'fixed' : d.via, pick, chain, raison: reg.primary !== '' ? 'fixed' : (d === null ? null : d.vue.raison), pourquoi: d === null || pick === null || reg.primary !== '' ? null : pourquoiChoix(d.vue, pick), notice: null, from: sel.provider + '/' + sel.model })
+      memoire(id, { routed: true, ...(vide === true ? { budget: 'used_up' } : {}), ...(d !== null && d.r.recette ? { recette: d.r.recette } : {}), ...(d !== null && d.r.memoire ? { memoire: d.r.memoire } : {}), sig: d === null ? null : d.sig, via: d === null ? 'fixed' : d.via, pick, chain, raison: reg.primary !== '' ? 'fixed' : (d === null ? null : d.vue.raison), pourquoi: d === null || pick === null || reg.primary !== '' ? null : pourquoiChoix(d.vue, pick), notice: null, from: sel.provider + '/' + sel.model, ...(d === null ? {} : etendue(d)) })
       // How to answer (Jev's third question): a plain reply without thinking, thinking on, or the default effort for an agent turn.
       const effort = pick === null || d === null ? undefined : await effortPour(pick, d.sig.style)
       if (pick === null || (pick === sel.provider + '/' + sel.model && (effort === undefined || effort === sel.reasoningEffort))) return next()
@@ -761,6 +787,12 @@ export function createChatRouting (io) {
    *  model it was opened with (recette AR-12: « Local only » with no local model answered from Kybernos Cloud, and said nothing).
    *  Only the chat's own turns (they carry tools); a title or another side request goes on. */
   function onLlmStream (options, next) {
+    // A demo chat (lot 6) calls no model: its recorded answers are handed back, turn by turn.
+    try {
+      const sid = options !== null && typeof options === 'object' ? options.sessionId : undefined
+      const rec = typeof sid === 'string' && sid !== '' ? io.decisions()[sid] : undefined
+      if (rec !== undefined && rec !== null && rec.demo !== null && typeof rec.demo === 'object') return rejouer(sid, rec, options)
+    } catch (e) { /* not a demo: the call goes on below */ }
     // « 100 % privé »: every streaming model call, the chat's turns, a teammate's, a title or a summary alike, goes only to a private route (this
     // computer's own models, « Mon GPU »). Anything else is held before it is sent: the chat reads why; any other call fails.
     let tout = false
@@ -791,6 +823,15 @@ export function createChatRouting (io) {
         if (g === null) { yield * suite(options, next); return }
         const cible = (options && options.provider ? options.provider + '/' + options.model : '?')
         log('routing: a #privacy rule of the memory held a call to ' + cible + ', nothing sent')
+        // The chat's count of held messages and the notes that held them (the Session panel's « Private data » row).
+        try {
+          const sid = options && typeof options.sessionId === 'string' ? options.sessionId : ''
+          if (sid !== '') {
+            const p = (io.decisions()[sid] || {}).prive || {}
+            const notesAvant = Array.isArray(p.notes) ? p.notes : []
+            memoire(sid, { prive: { held: (Number.isFinite(p.held) ? p.held : 0) + 1, notes: notesAvant.concat(g.mem.notes.filter((n) => notesAvant.indexOf(n) < 0)).slice(0, 8), last: now(), to: cible } })
+          }
+        } catch (e) { /* a lost count never stops the hold */ }
         if (!(Array.isArray(options && options.tools) && options.tools.length > 0)) throw new Error('#privacy rule of your memory: ' + cible + ' is not allowed for this data; nothing was sent')
         const text = motMemoire(g, cible)
         yield { type: 'block-start', index: 0, blockType: 'text' }
@@ -801,6 +842,71 @@ export function createChatRouting (io) {
       })()
     }
     return suite(options, next)
+  }
+
+  // ── The demo (lot 6): « ▶ Watch Auto Mode in a chat » arms a scenario; the next new chat whose first message is its first question
+  // plays it. Armed for five minutes, one chat at a time.
+  const MOTS_DEMO = { fin: { fr: 'La démo est finie : ce chat ne rejoue que ses questions enregistrées.', en: 'The demo is over: this chat only replays its recorded questions.' } }
+  let demoArmee = null
+  const DEMO_ARME_MS = 5 * 60 * 1000
+  const armerDemo = (scenario, lang) => {
+    const sc = scenarioDe(scenario)
+    if (sc === null) return null
+    const l = lang === 'fr' ? 'fr' : 'en'
+    demoArmee = { scenario: sc.id, lang: l, at: now() }
+    return { scenario: sc.id, lang: l, first: texteDe(sc.turns[0].q, l), steps: sc.turns.length, questions: sc.turns.map((t) => texteDe(t.q, l)) }
+  }
+  /** A new chat whose first message is the armed scenario's first question becomes that demo. */
+  const demoPourPremierMessage = (texte) => {
+    if (demoArmee === null || now() - demoArmee.at > DEMO_ARME_MS) { demoArmee = null; return null }
+    const sc = scenarioDe(demoArmee.scenario)
+    if (sc === null) return null
+    const q = texteDe(sc.turns[0].q, demoArmee.lang).trim()
+    if (String(texte || '').trim().indexOf(q) !== 0) return null
+    const d = { scenario: sc.id, lang: demoArmee.lang, step: 0 }
+    demoArmee = null
+    return d
+  }
+  /** The recorded turn of a demo chat: its answer, streamed, and its decision written like a real one. */
+  const rejouer = (sid, rec, options) => {
+    const sc = scenarioDe(rec.demo.scenario)
+    const lang = rec.demo.lang === 'fr' ? 'fr' : 'en'
+    const outils = Array.isArray(options && options.tools) && options.tools.length > 0
+    // The turn is the last recorded question the person sent (the chat's own context messages are user messages too: they are not counted).
+    const personne = (Array.isArray(options && options.messages) ? options.messages : []).filter((m) => m !== null && typeof m === 'object' && m.role === 'user')
+    const quel = (m) => (sc === null ? 0 : sc.turns.findIndex((t) => texteDesMessages([m]).indexOf(texteDe(t.q, lang).trim()) >= 0) + 1)
+    let n = 0
+    for (let i = personne.length - 1; i >= 0 && n === 0; i--) n = quel(personne[i])
+    // Every question played and the last message is none of them: the person typed something else, the demo is over.
+    const fait = Number.isFinite(rec.demo.step) ? rec.demo.step : 0
+    if (sc !== null && fait >= sc.turns.length && personne.length > 0 && quel(personne[personne.length - 1]) === 0) n = 0
+    const tour = n >= 1 ? sc.turns[n - 1] : null
+    let text
+    let usage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 }
+    if (!outils) text = 'Demo · ' + (sc !== null ? texteDe(sc.title, lang) : 'Auto Mode')
+    else if (tour === null) text = MOTS_DEMO.fin[lang]
+    else {
+      text = texteDe(tour.a, lang)
+      const dd = tour.d
+      const notes = sc.note ? [{ tag: sc.note.tag, text: texteDe(sc.note.text, lang) }] : []
+      memoire(sid, { routed: true, via: 'demo', pick: dd.pick, chain: [dd.pick], sig: dd.sig, raison: dd.raison, pourquoi: dd.pourquoi, candidats: dd.candidats, bar: dd.bar, filtres: { free: false, local: false, zdr: false, europe: false, mode: 'best', privateAll: false },
+        ...(dd.retour ? { retour: dd.retour } : {}), ...(dd.membres ? { membres: dd.membres } : {}), ...(dd.note && sc.note ? (sc.note.tag === '#privacy' ? { memoire: ['demo'] } : { recette: 'demo' }) : {}),
+        demo: { ...rec.demo, step: n, steps: sc.turns.length, notes, usage: tour.usage } })
+      const u = tour.usage
+      usage = { inputTokens: u.in, outputTokens: u.out, totalTokens: u.in + u.out, cacheReadTokens: u.cacheRead, uncachedInputTokens: u.in - u.cacheRead }
+    }
+    return (async function * () {
+      yield { type: 'block-start', index: 0, blockType: 'text' }
+      // Word by word, a little apart: the demo reads like a chat, not a paste.
+      const mots = text.split(/(\s+)/)
+      for (let i = 0; i < mots.length; i += 6) {
+        yield { type: 'text-delta', index: 0, text: mots.slice(i, i + 6).join('') }
+        if (outils) await new Promise((r) => setTimeout(r, 40))
+      }
+      yield { type: 'block-end', index: 0, block: { type: 'text', text } }
+      yield { type: 'usage', usage }
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    })()
   }
 
   /** Does the memory hold a #privacy rule at all? (No rule: nothing is read, nothing changes.) */
@@ -873,7 +979,7 @@ export function createChatRouting (io) {
     } catch (e) { return next() }
   }
 
-  return { decide, onPreStep, onRequestError, onStream, onLlmStream, reglages }
+  return { decide, onPreStep, onRequestError, onStream, onLlmStream, reglages, armerDemo }
 }
 
 /** Read a JSON object file, `{}` when absent or broken. */

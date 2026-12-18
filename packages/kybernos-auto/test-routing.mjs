@@ -1093,5 +1093,94 @@ console.log('a #privacy rule holds everywhere, a model picked by hand included (
   check('no #privacy note: nothing changes', sent === 4)
 }
 
+console.log('« Why this model » and the demo (lot 6): what a chat records')
+{
+  const { SCENARIOS, listeScenarios } = await import('./demo.mjs')
+  const { TOURS_MAX } = await import('./chat.mjs')
+  // Each decision goes to the chat's turns, with the filters it was taken under.
+  const w = routing({ reg: { routingDecider: 'rules', routingFreeOnly: true } })
+  const a = fakeAgent('t1', DEFAULT)
+  await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('Fix the bug in the checkout code and run the tests')], modelSelection: DEFAULT }, async () => 'next')
+  const r = w.decisions.t1
+  check('a routed chat records its turn: the pick, what was read, why, the filters, how many models were weighed', r.routed === true && Array.isArray(r.tours) && r.tours.length === 1 && r.tours[0].pick === r.pick && r.tours[0].sig.field === 'coding' && r.tours[0].filtres.free === true && Number.isFinite(r.tours[0].candidats) && r.tours[0].candidats > 0, r)
+  const wc = routing({ reg: { routingDecider: 'rules' } })
+  const c = fakeAgent('t2', { provider: 'kybernos', model: 'sonnet' })
+  await wc.chat.onPreStep({ agent: c, step: 1, messages: [msg('hello')], modelSelection: { provider: 'kybernos', model: 'sonnet' } }, async () => 'next')
+  check('a model picked by hand is a turn too (« chosen »)', wc.decisions.t2.tours.length === 1 && wc.decisions.t2.tours[0].routed === false && wc.decisions.t2.tours[0].cause === 'chosen')
+
+  // A message a #privacy note holds is counted on its chat, with the note.
+  const { notesDesLecons } = await import('./memoire.mjs')
+  const memNotes = await import('../kybernos-memory/routing-notes.mjs')
+  const lecons = [{ ts: 'a', text: 'Les données de mes patients ne doivent jamais être gardées par un fournisseur.', tags: ['privacy'] }]
+  for (const l of lecons) memNotes.figerRegles(l)
+  const notes = notesDesLecons('default', lecons)
+  const wp = routing({ io: { notesMemoire: () => notes } })
+  const lire = async (it) => { const out = []; for await (const x of it) out.push(x); return out }
+  const um = (t) => ({ role: 'user', content: [{ type: 'text', text: t }] })
+  const nx = () => (async function * () { yield { type: 'text-delta', index: 0, text: 'x' } })()
+  await lire(wp.chat.onLlmStream({ sessionId: 'p1', provider: 'kybernos', model: 'sonnet', tools: [{ name: 'x' }], messages: [um('Résume le dossier de ma patiente Mme Durand.')] }, nx))
+  await lire(wp.chat.onLlmStream({ sessionId: 'p1', provider: 'kybernos', model: 'sonnet', tools: [{ name: 'x' }], messages: [um('Résume le dossier de ma patiente Mme Durand.'), um('et son ordonnance')] }, nx))
+  check('the chat counts the messages a #privacy note held, and names the note and the model', wp.decisions.p1.prive.held === 2 && wp.decisions.p1.prive.notes.join() === notes.regles[0].id && wp.decisions.p1.prive.to === 'kybernos/sonnet', wp.decisions.p1)
+  check('...a hold is no decision: no turn is added', wp.decisions.p1.tours === undefined)
+
+  // The cap on turns: a chat that already holds TOURS_MAX turns keeps the last ones.
+  const wt = routing({ reg: { routingDecider: 'rules' } })
+  wt.decisions.tc = { demo: { scenario: 'dev-then-question', lang: 'en', step: 0 }, tours: Array.from({ length: TOURS_MAX }, (_, i) => ({ at: i, pick: 'old/' + i })) }
+  const lire0 = async (it) => { for await (const x of it) void x }
+  await lire0(wt.chat.onLlmStream({ sessionId: 'tc', tools: [{ name: 'x' }], messages: [um('Redo the session panel: the Subagents and Teams sections.')] }, nx))
+  check('the turns are capped: the oldest goes', wt.decisions.tc.tours.length === TOURS_MAX && wt.decisions.tc.tours[0].pick === 'old/1' && wt.decisions.tc.tours[TOURS_MAX - 1].pick === 'demo/strong-coder')
+
+  // The demo: armed, played by the next new chat whose first message is its first question, with no model call.
+  check('three recorded scenarios, each in both languages', SCENARIOS.length === 3 && listeScenarios('fr').every((x) => x.title !== '' && x.first !== '') && listeScenarios('en')[0].first.indexOf('Redo') === 0)
+  const wd = routing({ reg: { routingDecider: 'rules' } })
+  check('an unknown scenario is refused', wd.chat.armerDemo('nope', 'en') === null)
+  const arm = wd.chat.armerDemo('dev-then-question', 'en')
+  check('arming gives the questions to type', arm.steps === 3 && arm.first === SCENARIOS[0].turns[0].q.en && arm.questions.length === 3)
+  const other = fakeAgent('o1', DEFAULT)
+  await wd.chat.onPreStep({ agent: other, step: 1, messages: [msg('something else')], modelSelection: DEFAULT }, async () => 'next')
+  check('another new chat is not the demo', !(wd.decisions.o1 && wd.decisions.o1.demo))
+  const da = fakeAgent('d1', DEFAULT)
+  const pre = await wd.chat.onPreStep({ agent: da, step: 1, messages: [msg(arm.first)], modelSelection: DEFAULT }, async () => 'next')
+  check('the chat whose first message is the first question plays the demo, and is never routed', pre === 'next' && da.selects.length === 0 && wd.decisions.d1.demo.scenario === 'dev-then-question' && wd.decisions.d1.routed === undefined)
+  let calls = 0
+  const real = () => (async function * () { calls += 1; yield { type: 'text-delta', index: 0, text: 'real' } })()
+  const t1 = await lire(wd.chat.onLlmStream({ sessionId: 'd1', provider: 'kybernos', model: 'default-model', tools: [{ name: 'x' }], messages: [um(arm.first)] }, real))
+  const txt = (o) => o.filter((x) => x.type === 'text-delta').map((x) => x.text).join('')
+  check('turn 1: the recorded answer, no model called', calls === 0 && txt(t1) === SCENARIOS[0].turns[0].a.en, txt(t1))
+  check('...its decision is a turn of the chat, marked demo', wd.decisions.d1.tours.length === 1 && wd.decisions.d1.tours[0].pick === 'demo/strong-coder' && wd.decisions.d1.tours[0].via === 'demo' && wd.decisions.d1.demo.step === 1)
+  check('...with the recorded usage', t1.find((x) => x.type === 'usage').usage.inputTokens === SCENARIOS[0].turns[0].usage.in)
+  const q = SCENARIOS[0].turns.map((x) => um(x.q.en))
+  await lire(wd.chat.onLlmStream({ sessionId: 'd1', tools: [{ name: 'x' }], messages: q.slice(0, 2) }, real))
+  await lire(wd.chat.onLlmStream({ sessionId: 'd1', tools: [{ name: 'x' }], messages: q }, real))
+  const tours = wd.decisions.d1.tours
+  check('turns 2 and 3: a small model for the simple question, then back to model 1 for its warm cache', tours.length === 3 && tours[1].pick === 'demo/small-fast' && tours[2].pick === 'demo/strong-coder' && tours[2].retour.model === 'demo/strong-coder' && tours[2].raison === 'cache')
+  const fin = await lire(wd.chat.onLlmStream({ sessionId: 'd1', tools: [{ name: 'x' }], messages: q.concat([um('more')]) }, real))
+  check('a fourth question: the demo says it is over, still no model call', calls === 0 && /demo is over/.test(txt(fin)))
+  const titre = await lire(wd.chat.onLlmStream({ sessionId: 'd1', messages: [um(arm.first)] }, real))
+  check('a side call (the title): « Demo · … », no model call', calls === 0 && txt(titre).indexOf('Demo · ') === 0)
+  const wd2 = routing({ reg: { routingDecider: 'rules' } })
+  const a2 = wd2.chat.armerDemo('patient-privacy', 'fr')
+  const pa = fakeAgent('d2', DEFAULT)
+  await wd2.chat.onPreStep({ agent: pa, step: 1, messages: [msg(a2.first)], modelSelection: DEFAULT }, async () => 'next')
+  await lire(wd2.chat.onLlmStream({ sessionId: 'd2', tools: [{ name: 'x' }], messages: [um(a2.first)] }, real))
+  check('the patient scenario: a #privacy note applied, in French', wd2.decisions.d2.tours[0].memoire.join() === 'demo' && wd2.decisions.d2.demo.notes[0].tag === '#privacy' && /patients/.test(wd2.decisions.d2.demo.notes[0].text))
+  const wd3 = routing({ reg: { routingDecider: 'rules' } })
+  const a3 = wd3.chat.armerDemo('recipe-team', 'en')
+  await wd3.chat.onPreStep({ agent: fakeAgent('d3', DEFAULT), step: 1, messages: [msg(a3.first)], modelSelection: DEFAULT }, async () => 'next')
+  await lire(wd3.chat.onLlmStream({ sessionId: 'd3', tools: [{ name: 'x' }], messages: [um(a3.first)] }, real))
+  check('the team scenario: a #routing recipe and the members with their models', wd3.decisions.d3.tours[0].recette === 'demo' && wd3.decisions.d3.tours[0].membres.length === 3)
+  let horloge = 1000
+  const wd4 = routing({ reg: { routingDecider: 'rules' }, io: { now: () => horloge } })
+  const a4 = wd4.chat.armerDemo('dev-then-question', 'en')
+  horloge += 5 * 60 * 1000 + 1
+  await wd4.chat.onPreStep({ agent: fakeAgent('d4', DEFAULT), step: 1, messages: [msg(a4.first)], modelSelection: DEFAULT }, async () => 'next')
+  check('an arming older than five minutes plays nothing', !(wd4.decisions.d4 && wd4.decisions.d4.demo))
+  horloge = 1000
+  wd4.chat.armerDemo('dev-then-question', 'en')
+  await wd4.chat.onPreStep({ agent: fakeAgent('d5', DEFAULT), step: 1, messages: [msg(a4.first)], modelSelection: DEFAULT }, async () => 'next')
+  await wd4.chat.onPreStep({ agent: fakeAgent('d6', DEFAULT), step: 1, messages: [msg(a4.first)], modelSelection: DEFAULT }, async () => 'next')
+  check('...and one arming plays one chat only', wd4.decisions.d5.demo !== undefined && !(wd4.decisions.d6 && wd4.decisions.d6.demo))
+}
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed')
 process.exit(failed === 0 ? 0 : 1)

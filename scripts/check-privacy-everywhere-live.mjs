@@ -31,6 +31,7 @@ const visible = (js) => ev(`(() => { const e = ${js}; if (!e) return false; cons
 const reload = async () => { await ev('location.reload(), 1'); await sleep(1800); await waitFor(page, `!!${seat}`, 20000) }
 const openSeat = async () => { if (!(await ev(`!!${menu}`))) await click(seat, 'seat'); await waitFor(page, `!!document.querySelector('.kbmsl-v5 .model')`, 15000); await waitFor(page, `!!document.querySelector('[data-kb="model-seat-auto-bar"]')`, 8000) }
 const autoOn = () => ev(`${menu}?.dataset.autoEnabled === 'true'`)
+const newChat = `[...document.querySelectorAll('button, a, [role=button]')].find(b => b.getBoundingClientRect().width > 0 && /^(New chat|Nouveau chat)$/.test((b.innerText || b.getAttribute('aria-label') || '').trim()))`
 const PRIV = 'Les données de mes patients ne doivent jamais être gardées par un fournisseur.'
 const made = []
 const held = `document.body.innerText.split('nothing was sent to').length - 1`
@@ -53,8 +54,12 @@ try {
   const r = await post('/kybernos-memory/lessons/add', { kyber: 'default', text: PRIV, tags: ['privacy'] })
   if (r.ok === true && r.lesson) made.push(r.lesson.id)
   check('a #privacy note is in the memory', made.length === 1)
-  // A cloud model picked by hand, Auto Mode off.
-  await reload(); await openSeat()
+  // A cloud model picked by hand, Auto Mode off, in a new chat (the page may open on a chat of another check).
+  await reload()
+  if (MOBILE) { await click(`document.querySelector('.kbmob-menu')`, 'menu'); await sleep(800) }
+  await click(newChat, 'new chat')
+  await sleep(1500)
+  await openSeat()
   if (await autoOn()) { await click(`document.querySelector('[data-kb="auto-chip-toggle"]')`, 'auto row off'); await sleep(600); await openSeat() }
   const pickByHand = async () => {
   const row = await ev(`(() => { const rows = [...document.querySelectorAll('.kbmsl-v5 .model .pick')].filter(b => /deepinfra|gpt-oss/i.test(b.dataset.choice || '')); return rows.length ? rows[0].dataset.choice : '' })()`)
@@ -76,7 +81,6 @@ try {
   if (shots) { await sleep(500); await page.shot(join(shots, tag + '-privacy-held.png')) }
   // Case 2, in a new chat (the first one's history holds the patient data, so it stays held there): no such data → it goes; the sandbox's
   // fake key then fails, what counts is that nothing is held.
-  const newChat = `[...document.querySelectorAll('button, a, [role=button]')].find(b => b.getBoundingClientRect().width > 0 && /^(New chat|Nouveau chat)$/.test((b.innerText || b.getAttribute('aria-label') || '').trim()))`
   // On a phone « New chat » is in the menu.
   if (MOBILE) { await click(`document.querySelector('.kbmob-menu')`, 'menu'); await sleep(800) }
   await click(newChat, 'new chat')

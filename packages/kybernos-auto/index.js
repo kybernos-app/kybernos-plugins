@@ -29,6 +29,7 @@ import { catalogue as catalogueRoutage, lecteurJson, maxima, scoresTexte } from 
 import { TEAM_ID, createChatRouting, decideursDecision, decideursNuage, lireObjet, modelesOllama, lireReglagesRoutage, recommandes, triangleOk, vueWorkers } from './chat.mjs'
 import { lecteurEquipes, nomDuMembre } from './equipes.mjs'
 import { lecteurNotes } from './memoire.mjs'
+import { DEMO_NOMS, listeScenarios } from './demo.mjs'
 import { FIELDS, LEVELS, MODES, pourquoiChoix, phrasePourquoi } from './routing.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
 // (kybernos-plugin/trusted-authority.mjs); absent or failing, it answers false and the guard stays loopback-only.
@@ -951,6 +952,45 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     recos.set(cle, { at: horloge(), corps })
     if (recos.size > 200) recos.delete(recos.keys().next().value)
     envoyer(res, 200, corps)
+  } })
+
+  // « Why this model » (lot 6): what Auto Mode recorded for a chat (its turns, its private-data holds) and for the children the Session panel
+  // shows (subagents, team members), with the texts of the memory notes they name. Only what is on disk: nothing is recomputed or guessed.
+  webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/routing/why', handler: async (req, res) => {
+    if (!lireOrigine(req, res)) return
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end('GET expected'); return }
+    const u = new URL(req.url, 'http://x')
+    const id = u.searchParams.get('sessionId') || ''
+    const enfantsIds = (u.searchParams.get('children') || '').split(',').filter((x) => x !== '' && x.length <= 200).slice(0, 40)
+    const toutes = lireObjet(fichiers.decisionsFichier)
+    const rec = id === '' ? null : (toutes[id] || null)
+    const enfants = {}
+    for (const e of enfantsIds) {
+      const r = toutes[e]
+      if (r !== null && typeof r === 'object') enfants[e] = { routed: r.routed, cause: r.cause, pick: r.pick, from: r.from, sig: r.sig, raison: r.raison, pourquoi: r.pourquoi, memoire: r.memoire, recette: r.recette, task: r.task, team: r.team, role: r.role, candidats: r.candidats, bar: r.bar, filtres: r.filtres, at: r.at }
+    }
+    const mem = typeof routage.vueMemoire === 'function' ? routage.vueMemoire() : { regles: [], recettes: [] }
+    const notes = {}
+    for (const x of mem.regles) notes[x.id] = { tag: '#privacy', text: x.text }
+    for (const x of mem.recettes) notes[x.id] = { tag: '#routing', text: x.text }
+    envoyer(res, 200, { ok: true, auto: chat.reglages().auto, decision: rec, enfants, notes, noms: DEMO_NOMS })
+  } })
+
+  // « ▶ Watch Auto Mode in a chat » (lot 6): the recorded scenarios, and the one armed for the next new chat.
+  webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/demo', handler: async (req, res) => {
+    if (!lireOrigine(req, res)) return
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      const lang = new URL(req.url, 'http://x').searchParams.get('lang') === 'fr' ? 'fr' : 'en'
+      envoyer(res, 200, { ok: true, scenarios: listeScenarios(lang) })
+      return
+    }
+    if (req.method !== 'POST') { res.writeHead(405); res.end('GET or POST expected'); return }
+    if (!ecritureAutorisee(req, res)) return
+    const c = await lireCorps(req, res)
+    if (c === null) return
+    const a = typeof chat.armerDemo === 'function' ? chat.armerDemo(typeof c.scenario === 'string' ? c.scenario : '', c.lang) : null
+    if (a === null) { envoyer(res, 400, { ok: false, code: 'scenario', erreur: 'unknown scenario' }); return }
+    envoyer(res, 200, { ok: true, ...a })
   } })
 
   // The composer: what Auto Mode did in this chat (the pick, a switch after a failure), and whether it is off here.

@@ -33503,7 +33503,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
 
     // ── sonde d'usage : récupère les tokens côté client
     // `conversation.view` n'expose que `sessionId`, `hooks`, `bindDraftMirror` et
-    const kbUsageStore = { bySid: {}, statsBySid: {}, modelBySid: {}, titleBySid: {}, subs: [], probeProps: null }
+    const kbUsageStore = { bySid: {}, statsBySid: {}, modelBySid: {}, titleBySid: {}, atBySid: {}, subs: [], probeProps: null }
     const kbUsagePublish = (sid, usage) => {
       if (typeof sid !== 'string' || sid.length === 0) return
       const prev = kbUsageStore.bySid[sid]
@@ -33511,6 +33511,9 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         prev.inputTokens === usage.inputTokens && prev.outputTokens === usage.outputTokens &&
         prev.cacheReadTokens === usage.cacheReadTokens && prev.cacheWriteTokens === usage.cacheWriteTokens)
       if (same === true) return
+      // When this page saw the chat's usage move (a model call ended): the Session panel's « Cache hit » says warm or cold from it (lot 6).
+      // The first reading of a chat is its history, not a call: no time for it.
+      if (prev !== undefined) kbUsageStore.atBySid[sid] = Date.now()
       kbUsageStore.bySid[sid] = (usage === undefined) ? null : usage
       for (const fn of kbUsageStore.subs) { try { fn(sid) } catch (e) { /* abonne mort */ } }
     }
@@ -36329,6 +36332,20 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       const frame = window.requestAnimationFrame(restore)
       return () => { window.cancelAnimationFrame(frame); observer.disconnect() }
     }
+    // « Why this model » (lot 6): the door kybernos-auto opens (window.__KB_WHY__); without the plugin, the rows stay plain.
+    const kbWhyDoor = () => { try { const d = window.__KB_WHY__; return d !== null && d !== undefined && typeof d.open === 'function' ? d : null } catch (e) { return null } }
+    // KB-CACHE-PURE-BEGIN
+    /** Warm or cold, from the time since this chat's last model call. Warm: under 5 min, the shortest time the main providers keep a cache
+     *  (Anthropic 5 min, OpenAI 5 to 10 min). Cold: over an hour, past what they keep by default. In between: not known. Minutes left only
+     *  where the rule is fixed: Anthropic, 5 min from each call. */
+    const kbCacheState = (lastAt, now, provider) => {
+      if (typeof lastAt !== 'number' || !Number.isFinite(lastAt)) return null
+      const age = Math.max(0, now - lastAt)
+      if (age < 5 * 60 * 1000) return { state: 'warm', left: provider === 'anthropic' ? Math.max(1, Math.ceil((5 * 60 * 1000 - age) / 60000)) : null }
+      if (age > 60 * 60 * 1000) return { state: 'cold', left: null }
+      return null
+    }
+    // KB-CACHE-PURE-END
     const KbChatMetrics = (props) => {
       const root = React.useRef(null)
       React.useEffect(() => kbRememberPanelFolds(root.current), [])
@@ -36339,6 +36356,20 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
         kbUsageStore.subs.push(fn)
         return () => { const i = kbUsageStore.subs.indexOf(fn); if (i >= 0) kbUsageStore.subs.splice(i, 1) }
       }, [sid])
+      // What Auto Mode recorded for this chat (lot 6), read again when its usage moves.
+      const [whyRec, setWhyRec] = React.useState(null)
+      const [whyNoms, setWhyNoms] = React.useState(null)
+      const usageNow = kbUsageStore.bySid[sid] || null
+      const usageKey = usageNow ? [usageNow.inputTokens, usageNow.outputTokens].join(':') : ''
+      React.useEffect(() => {
+        const d = kbWhyDoor()
+        if (sid === '' || d === null || typeof d.read !== 'function') { setWhyRec(null); return undefined }
+        let gone = false
+        const read = () => d.read(sid).then((j) => { if (!gone) { setWhyRec(j && j.decision && typeof j.decision === 'object' ? j.decision : null); setWhyNoms(j && j.noms ? j.noms : null) } })
+        read()
+        const tic = setInterval(read, 15000)
+        return () => { gone = true; clearInterval(tic) }
+      }, [sid, usageKey])
       if (sid === '') return null
       const usage = kbUsageStore.bySid[sid] || null
       const stats = kbUsageStore.statsBySid[sid] || null
@@ -36357,16 +36388,34 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       const effWords = effId !== '' ? (KB_EFFORT_WORDS[effId] || [effId, effId]) : null
       const fmtTok = (n) => (n >= 1000000 ? (n / 1000000).toFixed(1) + 'M' : (n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n)))
       const row = (k, label, value) => h('div', { key: k, className: 'kbcm-row' }, h('dt', null, label), h('dd', { title: value }, value))
+      // A row that opens « Why this model » (lot 6): the same value, as a button.
+      const door = kbWhyDoor()
+      const whyRow = (k, label, value, detail) => door === null ? row(k, label, value)
+        : h('div', { key: k, className: 'kbcm-row' }, h('dt', null, label), h('dd', null, h('button', { type: 'button', className: 'kbcm-why', 'data-kb': 'chat-metrics-why-' + k, title: value, onClick: () => door.open({ sessionId: sid, ...detail }) }, value, h('span', { className: 'kbcm-chev', 'aria-hidden': 'true' }, ' ›'))))
+      const auto = whyRec
+      const tours = auto !== null && Array.isArray(auto.tours) ? auto.tours : []
+      const lastTour = tours.length > 0 ? tours[tours.length - 1] : null
+      const autoPick = lastTour !== null && lastTour.routed === true && typeof lastTour.pick === 'string' ? lastTour.pick : ''
+      const demoNoms = whyNoms !== null && typeof whyNoms === 'object' ? whyNoms : {}
+      const autoName = autoPick === '' ? '' : (typeof demoNoms[autoPick] === 'string' ? demoNoms[autoPick] : autoPick.split('/').pop())
+      const provider = lastUsed && typeof lastUsed.provider === 'string' ? lastUsed.provider : ''
+      const cache = kbCacheState(kbUsageStore.atBySid[sid], Date.now(), provider)
+      const cacheWord = cache === null ? '' : (cache.state === 'warm' ? kbe('warm', 'chaud') + (cache.left !== null ? kbe(' · ~{m} min left', ' · ~{m} min restantes').replace('{m}', String(cache.left)) : '') : kbe('cold', 'froid'))
+      const prive = auto !== null && auto.prive !== null && typeof auto.prive === 'object' && auto.prive.held > 0 ? auto.prive : null
       // Context stays with metrics. The plan has its own draggable section.
       const kbUM = typeof window.__KB_USAGE_METRICS__ === 'function' ? window.__KB_USAGE_METRICS__ : null
       return h('div', { ref: root, className: 'kbcm-sec', 'data-kb': 'chat-metrics' },
         totalTok === 0 && !modelName && !speed
           ? h('div', { className: 'kbcm-empty' }, kbt('kbui.chat.metrics.empty'))
           : h('dl', { className: 'kbcm-grid' },
-            modelName ? row('m', kbt('kbui.chat.metrics.model'), modelName) : null,
+            autoName !== '' ? whyRow('m', kbt('kbui.chat.metrics.model'), kbe('Auto · {m} · why', 'Auto · {m} · pourquoi').replace('{m}', autoName), {})
+              : (modelName ? (door !== null && tours.length > 0 ? whyRow('m', kbt('kbui.chat.metrics.model'), modelName, {}) : row('m', kbt('kbui.chat.metrics.model'), modelName)) : null),
             effWords !== null ? row('e', kbe('Thinking', 'Réflexion'), kbe(effWords[0], effWords[1])) : null,
             totalTok > 0 ? row('t', kbt('kbui.chat.metrics.tokens'), fmtTok(inTok) + ' in · ' + fmtTok(outTok) + ' out') : null,
-            cachePct !== null ? row('c', kbt('kbui.chat.metrics.cache'), cachePct + '%') : null,
+            cachePct !== null ? (door !== null
+              ? whyRow('c', kbt('kbui.chat.metrics.cache'), cachePct + '%' + (cacheWord !== '' ? ' · ' + cacheWord : ''), { focus: 'cache', cache: kbe('{p}% of the input tokens of this chat were read from the cache ({r} of {t}).', '{p} % des tokens d’entrée de ce chat ont été lus dans le cache ({r} sur {t}).').replace('{p}', String(cachePct)).replace('{r}', fmtTok(cacheRead)).replace('{t}', fmtTok(inTok)) + (cacheWord !== '' ? ' ' + (cache.state === 'warm' ? kbe('Warm: a call less than 5 minutes ago.', 'Chaud : un appel il y a moins de 5 minutes.') : kbe('Cold: no call for over an hour.', 'Froid : aucun appel depuis plus d’une heure.')) : '') })
+              : row('c', kbt('kbui.chat.metrics.cache'), cachePct + '%')) : null,
+            prive !== null && door !== null ? whyRow('p', kbe('Private data', 'Données privées'), kbe('{n} blocked · #privacy', '{n} bloqué(s) · #privacy').replace('{n}', String(prive.held)), { focus: 'private' }) : null,
             speed ? row('s', kbt('kbui.chat.metrics.speed'), speed) : null),
         kbUM !== null ? h(kbUM, props) : null)
     }
@@ -36747,7 +36796,11 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
         const inn = [h('span', { key: 'n', className: 'eq-nm', title: full }, main), node ? h(React.Fragment, { key: 'apps' }, badges(node)) : null]
         if (s2) inn.push(h('span', { key: 'dot', className: 'eq-sep', 'aria-hidden': 'true' }, '·'), h('span', { key: 'u', className: 'eq-sn', title: full }, s2))
         const content = [h('span', { className: 'eq-title', key: 'name' }, inn), modelLine(node)]
-        return click ? h('button', { type: 'button', className: 'eq-lb', title: full, onClick: click }, ...content) : h('span', { className: 'eq-lb', title: full }, ...content)
+        const label = click ? h('button', { type: 'button', className: 'eq-lb', title: full, onClick: click }, ...content) : h('span', { className: 'eq-lb', title: full }, ...content)
+        // « why › » (lot 6): its model and who picked it, in the « Why this model » pane. Beside the label, never inside its button.
+        const door = node && typeof node.id === 'string' && node.mode !== 'external' ? kbWhyDoor() : null
+        if (door === null) return label
+        return h(React.Fragment, null, label, h('button', { type: 'button', className: 'eq-why', 'data-kb': 'session-panel-why', 'aria-label': w('Why this model: ', 'Pourquoi ce modèle : ') + main, onClick: (e) => { e.stopPropagation(); door.open({ sessionId: node.id, label: main + (node.model ? ' · ' + node.model.split('/').pop() : '') }) } }, w('why ›', 'pourquoi ›')))
       }
       const row = (k, f, s, l, r, extraCls) => h('div', { key: k, className: 'eq-rw' + (extraCls ? ' ' + extraCls : '') }, f, s, l, r)
       const rr = (ms) => h('span', { className: 'eq-rt' }, chronoPill(ms, true))
@@ -36956,6 +37009,12 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
 .kbcm-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;min-height:24px}
 .kbcm-grid dt{color:var(--dsw-alias-label-secondary);margin:0;flex:none}
 .kbcm-grid dd{color:var(--dsw-alias-label-primary);font-weight:550;margin:0;text-align:right;min-width:0;overflow-wrap:anywhere}
+.kbcm-why{border:0;background:none;padding:2px 0;margin:0;font:inherit;font-weight:550;color:inherit;text-align:right;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;text-decoration-color:var(--dsw-alias-label-tertiary)}
+.kbcm-why:hover,.kbcm-why:focus-visible{color:var(--accent,var(--dsw-alias-label-primary))}
+.kbcm-chev{color:var(--dsw-alias-label-secondary)}
+.eq-why{flex:none;border:0;background:none;padding:2px 4px;margin:0;font:inherit;font-size:11.5px;color:var(--dsw-alias-label-secondary);cursor:pointer;white-space:nowrap;border-radius:6px}
+.eq-why:hover,.eq-why:focus-visible{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-fill-l2,rgba(127,127,127,.12))}
+@media(pointer:coarse){.kbcm-why,.eq-why{min-height:32px}}
 [data-session-panel] > [data-session-panel-section] > div:has(>h2 [data-section-collapse]){min-height:32px;gap:5px;--section-fold-opacity:1}
 [data-session-panel] [data-section-collapse]>span{color:var(--dsw-alias-label-primary);font-size:13px;font-weight:600}
 [data-session-panel] [data-session-panel-grip]{order:-1;position:relative;inset:auto;width:18px;height:28px;flex:none;margin-inline-start:-4px;opacity:calc(.58 * var(--section-grip-opacity))}
@@ -49726,13 +49785,17 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         }
         const autoSelected = ev => { if (rootRef.current?.contains(ev.target)) setOpen(false) }
         const showAutoPane = ev => { if (rootRef.current?.contains(ev.target)) { resetReview(); setAutoPane(true) } }
+        // A link of the Auto Mode pane that leaves the picker (the demo, lot 6) closes it.
+        const closeAll = () => setOpen(false)
         document.addEventListener('kbmsl:auto-selected', autoSelected)
         document.addEventListener('kbmsl:auto-pane', showAutoPane)
+        document.addEventListener('kbmsl:close', closeAll)
         document.addEventListener('mousedown', onDown, true)
         document.addEventListener('keydown', onKey, true)
         return () => {
           document.removeEventListener('kbmsl:auto-selected', autoSelected)
           document.removeEventListener('kbmsl:auto-pane', showAutoPane)
+          document.removeEventListener('kbmsl:close', closeAll)
           document.removeEventListener('mousedown', onDown, true)
           document.removeEventListener('keydown', onKey, true)
         }

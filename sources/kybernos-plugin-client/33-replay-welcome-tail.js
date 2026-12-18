@@ -1385,13 +1385,17 @@
         }
         const autoSelected = ev => { if (rootRef.current?.contains(ev.target)) setOpen(false) }
         const showAutoPane = ev => { if (rootRef.current?.contains(ev.target)) { resetReview(); setAutoPane(true) } }
+        // A link of the Auto Mode pane that leaves the picker (the demo, lot 6) closes it.
+        const closeAll = () => setOpen(false)
         document.addEventListener('kbmsl:auto-selected', autoSelected)
         document.addEventListener('kbmsl:auto-pane', showAutoPane)
+        document.addEventListener('kbmsl:close', closeAll)
         document.addEventListener('mousedown', onDown, true)
         document.addEventListener('keydown', onKey, true)
         return () => {
           document.removeEventListener('kbmsl:auto-selected', autoSelected)
           document.removeEventListener('kbmsl:auto-pane', showAutoPane)
+          document.removeEventListener('kbmsl:close', closeAll)
           document.removeEventListener('mousedown', onDown, true)
           document.removeEventListener('keydown', onKey, true)
         }

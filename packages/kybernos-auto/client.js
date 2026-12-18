@@ -17,6 +17,8 @@ window.__ModuleLoader__.load({
   factory (require) {
     const React = require('react')
     const h = React.createElement
+    // The « Why this model » pane goes to the page's body (a phone's shell frame would clip it and draw its header over it).
+    const portail = (() => { try { const d = require('react-dom'); if (d && typeof d.createPortal === 'function') return d.createPortal } catch (e) { /* no react-dom */ } return null })()
 
     const lang = () => {
       try {
@@ -1116,8 +1118,8 @@ window.__ModuleLoader__.load({
         .map((x) => ({ tag: '#routing', text: court(x.text), how: recetteTxt(x.recipe), check: !x.recipe || x.recipe.check === true, uses: Number.isFinite(x.uses) ? x.uses : 0 }))
       return regles.concat(recettes).slice(0, 8)
     }
-    /** « ▶ Watch Auto Mode in a chat » comes with lot 6: hidden until then. */
-    const AUTO_REGARDER = false
+    /** « ▶ Watch Auto Mode in a chat » (lot 6): a demo replayed in a normal chat. */
+    const AUTO_REGARDER = true
 
     /** The picker's « Auto Mode settings » pane (lot 3, 2026-12-18). The seat shows it on the right when the Auto Mode row is selected or its
      *  sliders button is pressed, and gives the number of « A » models and the constraints. Everything else is the routing's own settings
@@ -1128,6 +1130,7 @@ window.__ModuleLoader__.load({
       const [msg, setMsg] = React.useState('')
       const [aide, setAide] = React.useState('')
       const [notes, setNotes] = React.useState(null)
+      const [demoOuvert, setDemoOuvert] = React.useState(false)
       const vivant = React.useRef(true)
       const lire = () => fetch('/kybernos-auto/routing').then((r) => r.json())
         .then((j) => { if (!vivant.current) return; if (j && j.ok === true) { setInfo(j); setEchec(false) } else setEchec(true) })
@@ -1194,7 +1197,8 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'kap-note' }, h('span', null, '« ' + x.text + ' »'),
                   h('span', { className: 'kap-how', 'data-kb': 'auto-pane-memory-how' }, x.how + (x.uses !== null ? ' · ' + kt('recette · {n}×', 'recipe · {n}×').replace('{n}', String(x.uses)) : '')))))),
           h('button', { type: 'button', className: 'kap-lien', 'data-kb': 'auto-pane-open-memory', onClick: ouvrirMemoire }, kt('Ouvrir la mémoire ›', 'Open Memory ›'))),
-        AUTO_REGARDER ? h('button', { type: 'button', className: 'kap-lien', 'data-kb': 'auto-pane-watch' }, kt('▶ Voir Auto Mode dans un chat', '▶ Watch Auto Mode in a chat')) : null,
+        AUTO_REGARDER ? h('button', { type: 'button', className: 'kap-lien', 'data-kb': 'auto-pane-watch', 'aria-expanded': demoOuvert, onClick: () => setDemoOuvert(!demoOuvert) }, kt('▶ Voir Auto Mode dans un chat', '▶ Watch Auto Mode in a chat')) : null,
+        AUTO_REGARDER && demoOuvert ? h(KbDemoChoix, { onDone: () => setDemoOuvert(false) }) : null,
         msg !== '' ? h('div', { className: 'kap-err', role: 'alert' }, msg) : null,
         h('button', { type: 'button', className: 'primary kap-use', 'data-kb': 'auto-pane-use', onClick: onUse }, kt('Utiliser Auto Mode', 'Use Auto Mode')))
     }
@@ -1532,6 +1536,227 @@ window.__ModuleLoader__.load({
     }
     try { if (typeof window !== 'undefined') window.__KB_AUTO__ = Object.assign(window.__KB_AUTO__ || {}, { KabyModel, Reco }) } catch (e) { /* no window */ }
 
+    // ── « Why this model » (lot 6, 2026-12-18) ─────────────────────────────────────────────────────────────────────────────────────────
+    // The Session panel's rows (Model, Cache hit, Private data), the « why › » of each subagent and team member, and the demo chat open one
+    // pane: what Auto Mode recorded for that chat or that task, turn by turn. Only what the record holds: a figure it does not have is not drawn.
+    // KB-WHY-PURE-BEGIN
+    const WHY_FIELD = { generic: ['général', 'general'], finance: ['finance', 'finance'], legal: ['juridique', 'legal'], medical: ['médical', 'medical'], coding: ['code', 'coding'], writing: ['écriture', 'writing'], image: ['image', 'image'], video: ['vidéo', 'video'] }
+    const WHY_LEVEL = { draft: ['brouillon', 'draft'], normal: ['normal', 'normal'], expert: ['expert', 'expert'] }
+    const WHY_STYLE = { direct: ['réponse directe', 'direct answer'], thinking: ['réflexion', 'thinking'], agent: ['agent, avec outils', 'agent, with tools'] }
+    const whyMot = (table, k, kt) => { const t = table[k]; return t ? kt(t[0], t[1]) : (typeof k === 'string' ? k : '') }
+    /** A model's name as the pane shows it: the demo's recorded name, else the last part of its key. */
+    const whyNom = (cle, noms) => (noms !== null && typeof noms === 'object' && typeof noms[cle] === 'string' ? noms[cle] : String(cle || '').split('/').pop())
+    /** The price of a pick as recorded (its list price per unit), or '' when the record has none. */
+    const whyPrix = (p, kt) => {
+      if (p === null || typeof p !== 'object' || typeof p.prix !== 'number' || !Number.isFinite(p.prix)) return ''
+      if (p.prix === 0) return kt('gratuit', 'free')
+      const u = p.unite === 'M' || p.unite === undefined ? kt('M tokens', 'M tokens') : String(p.unite)
+      return '$' + (p.prix < 1 ? String(Math.round(p.prix * 1000) / 1000) : String(Math.round(p.prix * 100) / 100)) + ' / ' + u + kt(' (prix catalogue)', ' (list price)')
+    }
+    /** Why this pick, in one sentence, from the record's own facts. */
+    const whyPhrase = (t, kt) => {
+      const p = t.pourquoi !== null && typeof t.pourquoi === 'object' ? t.pourquoi : null
+      if (t.raison === 'cache' && t.retour) return kt('Retour au modèle 1 de ce chat : son cache est chaud, le contexte est relu à prix réduit.', 'Back to model 1 of this chat: its cache is warm, the context is read again at a lower price.')
+      if (t.raison === 'memoire') return kt('Une note #privacy de ta mémoire couvre ce message : seuls les modèles qu’elle permet comptaient.', 'A #privacy note of your memory covers this message: only the models it allows counted.')
+      if (t.raison === 'recette') return kt('Une recette #routing de ta mémoire choisit ce modèle pour ce travail.', 'A #routing recipe of your memory picks this model for this work.')
+      if (t.raison === 'fixed') return kt('Le modèle fixé dans AI Routing.', 'The model set in AI Routing.')
+      if (p === null) return ''
+      const bar = Number.isFinite(t.bar) ? kt(' (barre de qualité {b})', ' (quality bar {b})').replace('{b}', String(t.bar)) : ''
+      if (p.code === 'top' || p.code === 'top-cheapest') return kt('Le meilleur score pour cette demande : {s}/100.', 'The best score for this request: {s}/100.').replace('{s}', String(p.score))
+      if (p.code === 'cheapest') return kt('Le moins cher des {n} modèles assez bons{b} ; score {s}/100, le meilleur était {m}.', 'The cheapest of the {n} models good enough{b}; score {s}/100, the best was {m}.').replace('{n}', String(p.n)).replace('{b}', bar).replace('{s}', String(p.score)).replace('{m}', String(p.best))
+      if (p.code === 'balance') return kt('Au-dessus de la barre{b}, choisi pour son prix et sa vitesse ; score {s}/100.', 'Above the bar{b}, picked for its price and speed; score {s}/100.').replace('{b}', bar).replace('{s}', String(p.score))
+      if (p.code === 'private') return kt('Données privées : seulement un modèle de tes machines ou sans conservation ; score {s}/100.', 'Private data: only a model of your machines or with zero retention; score {s}/100.').replace('{s}', String(p.score))
+      if (p.code === 'pinned') return kt('Épinglé dans AI Routing pour ce domaine et ce niveau.', 'Pinned in AI Routing for this field and level.')
+      if (p.code === 'below') return kt('Repli : sous la barre de qualité, les meilleurs ne répondaient pas.', 'Fallback: under the quality bar, the better ones did not answer.')
+      return ''
+    }
+    /** A turn not routed by Auto Mode, in one sentence. */
+    const whyCause = (t, kt) => {
+      if (t.cause === 'chosen') return kt('Modèle choisi à la main : Auto Mode n’a pas choisi.', 'Model picked by hand: Auto Mode did not choose.')
+      if (t.cause === 'delegation') return kt('Comme le chat principal : la tâche garde le modèle de son chat.', 'Same as main chat: the task keeps its chat’s model.')
+      if (t.cause === 'role') return kt('Son rôle d’équipe nomme son modèle.', 'Its team role names its model.')
+      if (t.cause === 'media') return kt('Image ou vidéo : Auto Mode ne choisit pas ici.', 'Picture or video: Auto Mode does not pick here.')
+      if (t.cause === 'none') return kt('Aucun modèle de la liste A ne répondait : le modèle donné est gardé.', 'No model of the A list answered: the given model is kept.')
+      return ''
+    }
+    /** « why › » of a subagent or a team member, short: who picked its model. */
+    const whyCourt = (r, kt) => {
+      if (r === null || typeof r !== 'object') return ''
+      const note = Array.isArray(r.memoire) && r.memoire.length > 0 ? ' · #privacy' : (typeof r.recette === 'string' ? ' · #routing' : '')
+      if (r.routed === true) return kt('Auto Mode', 'Auto Mode') + note
+      if (r.cause === 'delegation') return kt('Comme le chat principal', 'Same as main chat')
+      if (r.cause === 'role' || (typeof r.team === 'string' && r.routed !== true)) return kt('Rôle d’équipe', 'Team role')
+      if (r.cause === 'chosen') return kt('Choisi à la main', 'Picked by hand')
+      return ''
+    }
+    /** The pane's view of one turn: what Kaby read, the filters and the A list, the note used, the pick and its price, the warm-cache return,
+     *  the members. Each part is null when the record does not hold it. */
+    const whyVue = (t, ctx, kt) => {
+      if (t === null || typeof t !== 'object') return null
+      const noms = ctx && ctx.noms ? ctx.noms : null
+      const notes = ctx && ctx.notes ? ctx.notes : {}
+      const sig = t.sig !== null && typeof t.sig === 'object' ? t.sig : null
+      const lu = sig === null ? null : [
+        [kt('Domaine', 'Field'), whyMot(WHY_FIELD, sig.field, kt)],
+        [kt('Niveau', 'Level'), whyMot(WHY_LEVEL, sig.level, kt)],
+        sig.style ? [kt('Réponse', 'Answer'), whyMot(WHY_STYLE, sig.style, kt)] : null,
+        [kt('Données privées', 'Private data'), sig.sensible === true ? kt('oui', 'yes') : kt('non', 'no')]
+      ].filter(Boolean)
+      const f = t.filtres !== null && typeof t.filtres === 'object' ? t.filtres : null
+      const chips = f === null ? null : [f.free ? kt('Gratuit', 'Free') : null, f.local ? kt('Sur mes machines', 'On my machines') : null, f.zdr ? 'ZDR' : null, f.europe ? kt('En Europe', 'In Europe') : null, f.privateAll ? kt('100 % privé', '100 % private') : null].filter(Boolean)
+      const filtres = f === null && !Number.isFinite(t.candidats) ? null : {
+        chips: chips === null ? null : (chips.length > 0 ? chips.join(' · ') : kt('aucun filtre', 'no filter')),
+        liste: Number.isFinite(t.candidats) ? kt('{n} modèles de la liste A pesés', '{n} models of the A list weighed').replace('{n}', String(t.candidats)) + (Number.isFinite(t.bar) ? kt(' · barre {b}', ' · bar {b}').replace('{b}', String(t.bar)) : '') : null
+      }
+      const demoNotes = ctx && Array.isArray(ctx.demoNotes) ? ctx.demoNotes : []
+      const ids = (Array.isArray(t.memoire) ? t.memoire : []).concat(typeof t.recette === 'string' ? [t.recette] : [])
+      const note = ids.map((id) => (id === 'demo' ? demoNotes[0] : notes[id]) || null).filter(Boolean)[0] || null
+      const routed = t.routed === true
+      const pick = routed && typeof t.pick === 'string' ? { nom: whyNom(t.pick, noms), prix: whyPrix(t.pourquoi, kt), phrase: whyPhrase(t, kt) } : null
+      const retour = t.retour !== null && typeof t.retour === 'object' && typeof t.retour.model === 'string'
+        ? kt('Retour au modèle 1 ({m}) pour son cache chaud{t}.', 'Back to model 1 ({m}) for its warm cache{t}.').replace('{m}', whyNom(t.retour.model, noms)).replace('{t}', Number.isFinite(t.retour.tokens) ? kt(' : {k} tokens relus du cache', ': {k} tokens read from the cache').replace('{k}', String(t.retour.tokens)) : '')
+        : null
+      const membres = Array.isArray(t.membres) ? t.membres.map((m) => ({ role: String(m.role || ''), nom: whyNom(m.pick, noms), why: m.why === 'recipe' ? kt('recette #routing', '#routing recipe') : String(m.why || '') })) : null
+      return { lu, filtres, note, pick, retour, membres, cause: routed ? '' : whyCause(t, kt), from: typeof t.from === 'string' ? whyNom(t.from, noms) : '' }
+    }
+    // KB-WHY-PURE-END
+
+    /** Read what Auto Mode recorded for a chat (and some of its children). Null when the route is not there. */
+    const lireWhy = (sessionId, children) => fetch('/kybernos-auto/routing/why?sessionId=' + encodeURIComponent(sessionId || '') + (Array.isArray(children) && children.length > 0 ? '&children=' + encodeURIComponent(children.join(',')) : ''), { cache: 'no-store', headers: { accept: 'application/json' } })
+      .then((r) => (r && r.ok ? r.json() : null)).catch(() => null)
+    const WHY_EVENT = 'kbwhy:open'
+    const ouvrirWhy = (detail) => { try { window.dispatchEvent(new CustomEvent(WHY_EVENT, { detail: detail || {} })) } catch (e) { /* no window */ } }
+
+    /** The pane. Desktop: a sheet on the right; a phone (narrow screen): the whole screen. */
+    const KbWhyPane = () => {
+      const [ouvert, setOuvert] = React.useState(null)
+      const [data, setData] = React.useState(null)
+      const [n, setN] = React.useState(-1)
+      React.useEffect(() => {
+        const surOuvrir = (e) => { const d = e && e.detail ? e.detail : {}; setOuvert({ sessionId: String(d.sessionId || ''), focus: d.focus || 'model', cache: d.cache || null, label: d.label || '' }); setData(null); setN(-1) }
+        window.addEventListener(WHY_EVENT, surOuvrir)
+        return () => window.removeEventListener(WHY_EVENT, surOuvrir)
+      }, [])
+      React.useEffect(() => {
+        if (ouvert === null || ouvert.sessionId === '') return undefined
+        let parti = false
+        const lire = () => lireWhy(ouvert.sessionId).then((j) => { if (!parti) setData(j || { ok: false }) })
+        lire()
+        const tic = setInterval(lire, 4000)
+        return () => { parti = true; clearInterval(tic) }
+      }, [ouvert])
+      React.useEffect(() => {
+        if (ouvert === null) return undefined
+        const surTouche = (e) => { if (e.key === 'Escape') setOuvert(null) }
+        document.addEventListener('keydown', surTouche)
+        return () => document.removeEventListener('keydown', surTouche)
+      }, [ouvert])
+      if (ouvert === null) return null
+      const rec = data && data.decision && typeof data.decision === 'object' ? data.decision : null
+      const tours = rec !== null && Array.isArray(rec.tours) ? rec.tours : (rec !== null && Object.prototype.hasOwnProperty.call(rec, 'routed') ? [rec] : [])
+      const i = n < 0 || n >= tours.length ? tours.length - 1 : n
+      const t = i >= 0 ? tours[i] : null
+      const demo = rec !== null && rec.demo !== null && typeof rec.demo === 'object' ? rec.demo : null
+      const v = whyVue(t, { noms: data ? data.noms : null, notes: data ? data.notes : null, demoNotes: demo ? demo.notes : null }, kt)
+      const prive = rec !== null && rec.prive !== null && typeof rec.prive === 'object' && rec.prive.held > 0 ? rec.prive : null
+      const notePrive = prive && data && data.notes ? (prive.notes || []).map((id) => data.notes[id]).filter(Boolean)[0] : null
+      const bloc = (k, num, titre, corps) => h('section', { key: k, className: 'kwy-b', 'data-kb': 'why-' + k }, h('div', { className: 'kwy-bh' }, num !== null ? h('span', { className: 'kwy-n' }, num) : null, h('b', null, titre)), corps)
+      const lignes = (rows) => h('dl', { className: 'kwy-dl' }, rows.map((r, j) => h('div', { key: j }, h('dt', null, r[0]), h('dd', null, r[1]))))
+      const corps = []
+      if (data === null) corps.push(h('p', { key: 'w', className: 'kwy-dim' }, '…'))
+      else if (t === null && prive === null && ouvert.cache === null) corps.push(h('p', { key: 'e', className: 'kwy-dim', 'data-kb': 'why-empty' }, kt('Auto Mode n’a encore rien enregistré pour ce chat.', 'Auto Mode has recorded nothing for this chat yet.')))
+      if (v !== null) {
+        if (v.lu !== null) corps.push(bloc('read', '1', kt('Ce que Kaby a lu', 'What Kaby read'), lignes(v.lu)))
+        if (v.filtres !== null) corps.push(bloc('filters', '2', kt('Filtres et liste A', 'Filters and the A list'), lignes([v.filtres.chips !== null ? [kt('Filtres', 'Filters'), v.filtres.chips] : null, v.filtres.liste !== null ? [kt('Liste A', 'A list'), v.filtres.liste] : null].filter(Boolean))))
+        if (v.note !== null) corps.push(bloc('note', null, kt('Depuis ta mémoire', 'From your memory'), h('p', { className: 'kwy-note' }, h('span', { className: 'kwy-tag' }, v.note.tag), ' « ' + v.note.text + ' »')))
+        if (v.pick !== null) corps.push(bloc('pick', '3', kt('Kaby choisit', 'Kaby picks'), h('div', null, h('p', { className: 'kwy-pick', 'data-kb': 'why-pick-name' }, v.pick.nom), v.pick.prix !== '' ? h('p', { className: 'kwy-dim' }, kt('Coût estimé : ', 'Estimated cost: ') + v.pick.prix) : null, v.pick.phrase !== '' ? h('p', null, v.pick.phrase) : null)))
+        else if (v.cause !== '') corps.push(bloc('kept', null, kt('Modèle', 'Model'), h('p', null, (v.from !== '' ? v.from + ' · ' : '') + v.cause)))
+        if (v.retour !== null) corps.push(bloc('cache-return', null, kt('Cache chaud', 'Warm cache'), h('p', { 'data-kb': 'why-cache-return' }, v.retour)))
+        if (v.membres !== null && v.membres.length > 0) corps.push(bloc('members', null, kt('Membres de l’équipe', 'Team members'), h('ul', { className: 'kwy-ul' }, v.membres.map((m, j) => h('li', { key: j }, h('b', null, m.role), ' · ' + m.nom + (m.why !== '' ? ' · ' + m.why : ''))))))
+      }
+      if (ouvert.cache !== null) corps.push(bloc('cache', null, kt('Cache', 'Cache'), h('p', null, ouvert.cache)))
+      if (prive !== null) corps.push(bloc('private', null, kt('Données privées', 'Private data'), h('p', { 'data-kb': 'why-private' }, kt('{n} message(s) retenu(s) : rien n’est parti vers {m}.', '{n} message(s) held: nothing went to {m}.').replace('{n}', String(prive.held)).replace('{m}', String(prive.to || '?')) + (notePrive ? ' ' + notePrive.tag + ' « ' + notePrive.text + ' »' : ''))))
+      const etroit = typeof window !== 'undefined' && window.innerWidth < 700
+      const vue = h('div', { className: 'kwy-veil' + (etroit ? ' full' : ''), onClick: (e) => { if (e.target === e.currentTarget) setOuvert(null) } },
+        h('aside', { className: 'kwy', role: 'dialog', 'aria-modal': 'true', 'aria-label': kt('Pourquoi ce modèle', 'Why this model'), 'data-kb': 'why-pane' },
+          h('header', { className: 'kwy-h' },
+            h('b', null, kt('Pourquoi ce modèle', 'Why this model')),
+            demo !== null ? h('span', { className: 'kwy-demo', 'data-kb': 'why-demo' }, kt('démo', 'demo')) : null,
+            tours.length > 1 ? h('span', { className: 'kwy-nav' },
+              h('button', { type: 'button', 'aria-label': kt('Tour précédent', 'Previous turn'), disabled: i <= 0, onClick: () => setN(i - 1) }, '‹'),
+              h('span', { 'data-kb': 'why-turn' }, kt('Tour {i}/{n}', 'Turn {i}/{n}').replace('{i}', String(i + 1)).replace('{n}', String(tours.length))),
+              h('button', { type: 'button', 'aria-label': kt('Tour suivant', 'Next turn'), disabled: i >= tours.length - 1, onClick: () => setN(i + 1) }, '›')) : null,
+            h('button', { type: 'button', className: 'kwy-x', 'data-kb': 'why-close', 'aria-label': kt('Fermer', 'Close'), onClick: () => setOuvert(null) }, '×')),
+          ouvert.label !== '' ? h('p', { className: 'kwy-dim kwy-sub' }, ouvert.label) : null,
+          h('div', { className: 'kwy-body' }, corps)))
+      return portail !== null && typeof document !== 'undefined' && document.body ? portail(vue, document.body) : vue
+    }
+
+    // ── « ▶ Watch Auto Mode in a chat » (lot 6) ──────────────────────────────────────────────────────────────────────────────────────────
+    /** Arm a scenario and send its first question in a new chat (the shell's own door, window.__KB_SEND__). */
+    const lancerDemo = async (scenario) => {
+      try {
+        const r = await fetch('/kybernos-auto/demo', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ scenario, lang: lang() }) })
+        const j = await r.json()
+        if (!j || j.ok !== true) return false
+        if (typeof window.__KB_SEND__ !== 'function') return false
+        try { document.dispatchEvent(new CustomEvent('kbmsl:close')) } catch (e) { /* the seat closes on its own */ }
+        window.__KB_SEND__(j.first, () => {})
+        return true
+      } catch (e) { return false }
+    }
+    /** The scenarios under the link: the person picks one. */
+    const KbDemoChoix = ({ onDone }) => {
+      const [liste, setListe] = React.useState(null)
+      const [busy, setBusy] = React.useState(false)
+      React.useEffect(() => {
+        let parti = false
+        fetch('/kybernos-auto/demo?lang=' + lang(), { cache: 'no-store' }).then((r) => r.json()).then((j) => { if (!parti) setListe(j && Array.isArray(j.scenarios) ? j.scenarios : []) }).catch(() => { if (!parti) setListe([]) })
+        return () => { parti = true }
+      }, [])
+      return h('div', { className: 'kap-demo', 'data-kb': 'auto-pane-demo' },
+        h('span', { className: 'kap-dim' }, kt('Rejoué dans un chat normal marqué « démo », sans appel de modèle.', 'Played in a normal chat marked “demo”, with no model call.')),
+        liste === null ? h('span', { className: 'kap-dim' }, '…') : liste.map((s) => h('button', { key: s.id, type: 'button', className: 'kap-demo-s', 'data-kb': 'auto-pane-demo-' + s.id, disabled: busy, onClick: async () => { setBusy(true); const ok = await lancerDemo(s.id); setBusy(false); if (ok && typeof onDone === 'function') onDone() } },
+          h('b', null, s.title), h('span', { className: 'kap-dim' }, kt('{n} questions', '{n} questions').replace('{n}', String(s.steps))))))
+    }
+    /** In a demo chat, over the composer: it says « demo », where the scenario is, and sends the next recorded question. */
+    const KbDemoBar = (props) => {
+      const p = props || {}
+      const sid = typeof p.sessionId === 'string' ? p.sessionId : ''
+      const [rec, setRec] = React.useState(null)
+      const [qs, setQs] = React.useState(null)
+      React.useEffect(() => {
+        if (sid === '') return undefined
+        let parti = false
+        const lire = () => lireWhy(sid).then((j) => { if (!parti) setRec(j && j.decision ? j.decision : null) })
+        lire()
+        const tic = setInterval(lire, 2500)
+        return () => { parti = true; clearInterval(tic) }
+      }, [sid])
+      const demo = rec !== null && rec.demo !== null && typeof rec.demo === 'object' ? rec.demo : null
+      React.useEffect(() => {
+        if (demo === null || qs !== null) return
+        fetch('/kybernos-auto/demo?lang=' + (demo.lang === 'fr' ? 'fr' : 'en'), { cache: 'no-store' })
+          .then((r) => r.json()).then((j) => { const sc = j && Array.isArray(j.scenarios) ? j.scenarios.find((x) => x.id === demo.scenario) : null; setQs(sc && Array.isArray(sc.questions) ? sc.questions : []) }).catch(() => setQs([]))
+      }, [demo && demo.scenario])
+      if (demo === null) return null
+      const step = Number.isFinite(demo.step) ? demo.step : 0
+      const total = qs !== null ? qs.length : (Number.isFinite(demo.steps) ? demo.steps : 0)
+      const suivante = qs !== null && step < qs.length ? qs[step] : null
+      const envoyer = () => {
+        if (suivante === null) return
+        try {
+          const act = p.inputActions
+          if (act && typeof act.setDraft === 'function' && typeof act.submit === 'function') { act.setDraft(suivante); act.submit() }
+        } catch (e) { /* the person can type it */ }
+      }
+      return h('div', { className: 'kdemo', 'data-kb': 'demo-bar', role: 'status' },
+        h('span', { className: 'kdemo-tag' }, kt('démo', 'demo')),
+        h('span', { className: 'kdemo-t' }, kt('Rejoué, aucun modèle appelé · étape {i}/{n}', 'Replayed, no model called · step {i}/{n}').replace('{i}', String(step)).replace('{n}', String(total))),
+        h('button', { type: 'button', className: 'kdemo-why', 'data-kb': 'demo-bar-why', onClick: () => ouvrirWhy({ sessionId: sid }) }, kt('Pourquoi ›', 'Why ›')),
+        suivante !== null ? h('button', { type: 'button', className: 'kdemo-next', 'data-kb': 'demo-bar-next', title: suivante, onClick: envoyer }, kt('Question suivante ›', 'Next question ›')) : h('span', { className: 'kdemo-t', 'data-kb': 'demo-bar-done' }, kt('Fin de la démo', 'End of the demo')))
+    }
+
     const CSS = [
       '[data-kb=auto-popover]{position:relative;z-index:1;margin-top:4px;padding:4px 0 6px;border-top:0.5px solid var(--dsw-alias-border-l2);font:inherit;cursor:default}',
       '.kaa-pop-row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:10px 12px;border-radius:10px;font-size:13px}',
@@ -1802,7 +2027,42 @@ window.__ModuleLoader__.load({
       '.kap-i:focus-visible,.kap-lien:focus-visible,.kap-use:focus-visible{outline:2px solid var(--accent,var(--dsw-alias-brand-primary));outline-offset:2px}',
       '@media (max-width:1180px){.kar-cols{grid-template-columns:1fr}}',
       '@media (max-width:900px){.kar-m6{grid-template-columns:1fr;grid-template-areas:"a" "c" "b"}.kar-sigs{flex-direction:row;flex-wrap:wrap}.kar-sig{width:auto}}',
-      '@media (max-width:640px){.kaa-ligne{flex-direction:column;gap:8px}.kaa-chips-col,.kaa-classifier{width:100%}.kar-tryrow{flex-wrap:wrap}}'
+      '@media (max-width:640px){.kaa-ligne{flex-direction:column;gap:8px}.kaa-chips-col,.kaa-classifier{width:100%}.kar-tryrow{flex-wrap:wrap}}',
+      // « Why this model » (lot 6): a sheet on the right; the whole screen on a phone.
+      '.kwy-veil{position:fixed;inset:0;z-index:1150;background:rgba(0,0,0,.32);display:flex;justify-content:flex-end}',
+      '.kwy{width:min(420px,100%);height:100%;overflow:auto;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-left:0.5px solid var(--dsw-alias-border-l2);box-shadow:-12px 0 32px rgba(0,0,0,.25);display:flex;flex-direction:column}',
+      '.kwy-veil.full .kwy{width:100%;max-width:none !important;border-left:0;box-shadow:none}',
+      '.kwy-h{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:0.5px solid var(--dsw-alias-border-l2);position:sticky;top:0;background:inherit}',
+      '.kwy-h>b{font-size:15px;font-weight:600;flex:1}',
+      '.kwy-demo,.kdemo-tag{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--dsw-alias-fill-l2,rgba(127,127,127,.16));color:var(--dsw-alias-label-secondary)}',
+      '.kwy-nav{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--dsw-alias-label-secondary)}',
+      '.kwy-nav button,.kwy-x{min-width:32px;min-height:32px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:16px;cursor:pointer}',
+      '.kwy-nav button:disabled{opacity:.35;cursor:default}',
+      '.kwy-nav button:hover:not(:disabled),.kwy-x:hover{background:var(--dsw-alias-fill-l2,rgba(127,127,127,.12))}',
+      '.kwy-veil.full .kwy-nav button,.kwy-veil.full .kwy-x{min-width:44px;min-height:44px}',
+      '.kwy-sub{padding:8px 16px 0;margin:0}',
+      '.kwy-body{padding:6px 16px 24px;display:flex;flex-direction:column}',
+      '.kwy-b{padding:12px 0;border-bottom:0.5px solid var(--dsw-alias-border-l2);font-size:13px;line-height:1.45}',
+      '.kwy-b p{margin:4px 0 0}',
+      '.kwy-bh{display:flex;align-items:center;gap:8px;margin-bottom:6px}',
+      '.kwy-bh b{font-weight:600;font-size:13px}',
+      '.kwy-n{width:18px;height:18px;border-radius:50%;border:0.5px solid var(--dsw-alias-border-l2);display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:var(--dsw-alias-label-secondary)}',
+      '.kwy-dl{margin:0;display:grid;gap:4px}',
+      '.kwy-dl>div{display:flex;justify-content:space-between;gap:12px}',
+      '.kwy-dl dt{color:var(--dsw-alias-label-secondary)}',
+      '.kwy-dl dd{margin:0;text-align:right}',
+      '.kwy-pick{font-weight:600;font-size:14px}',
+      '.kwy-dim{color:var(--dsw-alias-label-secondary)}',
+      '.kwy-tag{font-size:11px;padding:1px 6px;border-radius:6px;background:var(--dsw-alias-fill-l2,rgba(127,127,127,.16))}',
+      '.kwy-ul{margin:0;padding-left:18px;display:grid;gap:3px}',
+      // The demo: the scenarios under the link, and the bar over the composer of a demo chat.
+      '.kap-demo{display:flex;flex-direction:column;gap:6px;margin:2px 0 6px}',
+      '.kap-demo-s{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:40px;padding:8px 10px;border:0.5px solid var(--dsw-alias-border-l2);border-radius:10px;background:transparent;color:inherit;font:inherit;font-size:13px;text-align:left;cursor:pointer}',
+      '.kap-demo-s:hover:not(:disabled){background:var(--dsw-alias-fill-l2,rgba(127,127,127,.12))}',
+      '.kdemo{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 6px;padding:7px 10px;border:0.5px dashed var(--dsw-alias-border-l2);border-radius:12px;font-size:12.5px;color:var(--dsw-alias-label-secondary)}',
+      '.kdemo-t{flex:1;min-width:140px}',
+      '.kdemo-why,.kdemo-next{min-height:32px;padding:4px 10px;border:0.5px solid var(--dsw-alias-border-l2);border-radius:9px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;cursor:pointer}',
+      '@media (pointer:coarse){.kdemo-why,.kdemo-next,.kap-demo-s{min-height:44px}}',
     ].join('\n')
 
     return {
@@ -1810,6 +2070,8 @@ window.__ModuleLoader__.load({
       pages: { routing: KbRoutingPage, delegations: KbAutoSettings, autoPane: KbAutoPane },
       // The pane's pure pieces, for the tests.
       autoPane: { PENCHANTS, penchantDe, triangleDe, phraseAuto, notesRoutage, regleTxt, recetteTxt, AUTO_REGARDER },
+      // « Why this model » and the demo (lot 6), for the tests.
+      why: { whyVue, whyCourt, whyPhrase, whyPrix, whyCause, whyNom, KbWhyPane, KbDemoBar, KbDemoChoix },
       inject: ['slots'],
       apply (ctx) {
         const slots = ctx.slots
@@ -1851,6 +2113,16 @@ window.__ModuleLoader__.load({
             retirerPanneau(); appliquerChipAuto(false); appliquerBadgePrive(false)
           }
         }, 'kybernos-auto: composer tick')
+        // « Why this model » (lot 6): the pane, its door for the Session panel (window.__KB_WHY__), and the bar of a demo chat.
+        try {
+          effet(() => slots.inject('shell.overlay', () => slots.register({ name: 'shell.overlay', id: 'kybernos-auto-why', order: 40 }, KbWhyPane)), 'kybernos-auto: why this model pane')
+          effet(() => slots.inject('conversation.input.dock', () => slots.register({ name: 'conversation.input.dock', id: 'kybernos-auto-demo', order: 20 }, KbDemoBar)), 'kybernos-auto: demo chat bar')
+          effet(() => {
+            const porte = { open: ouvrirWhy, read: lireWhy, court: (r) => whyCourt(r, kt) }
+            window.__KB_WHY__ = porte
+            return () => { if (window.__KB_WHY__ === porte) delete window.__KB_WHY__ }
+          }, 'kybernos-auto: why door')
+        } catch (e) { console.error('[kybernos-auto] why pane not mounted', e) }
         try {
             slots.inject('settings.section', () => slots.register(
             { name: 'settings.section', id: 'kybernos-auto-page', order: 14, label: kt('Routage IA', 'AI Routing') },

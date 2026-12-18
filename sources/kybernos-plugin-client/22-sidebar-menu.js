@@ -1551,7 +1551,7 @@
 
     // ── sonde d'usage : récupère les tokens côté client
     // `conversation.view` n'expose que `sessionId`, `hooks`, `bindDraftMirror` et
-    const kbUsageStore = { bySid: {}, statsBySid: {}, modelBySid: {}, titleBySid: {}, subs: [], probeProps: null }
+    const kbUsageStore = { bySid: {}, statsBySid: {}, modelBySid: {}, titleBySid: {}, atBySid: {}, subs: [], probeProps: null }
     const kbUsagePublish = (sid, usage) => {
       if (typeof sid !== 'string' || sid.length === 0) return
       const prev = kbUsageStore.bySid[sid]
@@ -1559,6 +1559,9 @@
         prev.inputTokens === usage.inputTokens && prev.outputTokens === usage.outputTokens &&
         prev.cacheReadTokens === usage.cacheReadTokens && prev.cacheWriteTokens === usage.cacheWriteTokens)
       if (same === true) return
+      // When this page saw the chat's usage move (a model call ended): the Session panel's « Cache hit » says warm or cold from it (lot 6).
+      // The first reading of a chat is its history, not a call: no time for it.
+      if (prev !== undefined) kbUsageStore.atBySid[sid] = Date.now()
       kbUsageStore.bySid[sid] = (usage === undefined) ? null : usage
       for (const fn of kbUsageStore.subs) { try { fn(sid) } catch (e) { /* abonne mort */ } }
     }

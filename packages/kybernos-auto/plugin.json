@@ -29,6 +29,8 @@
   },
   "permissions": [
     "ui.slot:settings.section",
+    "ui.slot:shell.overlay",
+    "ui.slot:conversation.input.dock",
     "ui.dom",
     "host.routes:/kybernos-auto:write",
     "fs.write:dsh-home",

@@ -273,7 +273,26 @@ ok('the ranking still lists every offer (d.list), not the deduplicated bubbles',
     ok('...a recipe not read yet says so; an unclear rule says « to check »', /not read yet/.test(n[2].how) && n[2].check === true && /To check/.test(P.regleTxt({ when: 'any', require: ['local_or_zdr'], check: true })))
     ok('...nothing to read is an empty list', P.notesRoutage(null).length === 0 && P.notesRoutage({ ok: false }).length === 0)
   }
-  ok('« Watch Auto Mode in a chat » stays behind a flag that is off (lot 6)', P.AUTO_REGARDER === false)
+  ok('« Watch Auto Mode in a chat » is on (lot 6)', P.AUTO_REGARDER === true)
+  {
+    // Lot 6: « Why this model » reads only what a turn holds.
+    const W = plugin.why
+    const en = (fr, e) => e
+    const t = { routed: true, pick: 'kybernos/claude-opus-5-5', sig: { field: 'coding', level: 'expert', style: 'agent' }, raison: 'score', pourquoi: { code: 'cheapest', score: 90, best: 97, n: 4, prix: 3, unite: 'M' }, candidats: 12, bar: 85, filtres: { free: true, local: false, zdr: false, europe: false } }
+    const v = W.whyVue(t, { noms: {}, notes: {} }, en)
+    ok('why: what Kaby read, in words', JSON.stringify(v.lu) === JSON.stringify([['Field', 'coding'], ['Level', 'expert'], ['Answer', 'agent, with tools'], ['Private data', 'no']]), JSON.stringify(v.lu))
+    ok('...the filters and the A list as recorded', v.filtres.chips === 'Free' && v.filtres.liste === '12 models of the A list weighed · bar 85', JSON.stringify(v.filtres))
+    ok('...the pick, its list price and why', v.pick.nom === 'claude-opus-5-5' && v.pick.prix === '$3 / M tokens (list price)' && v.pick.phrase === 'The cheapest of the 4 models good enough (quality bar 85); score 90/100, the best was 97.', JSON.stringify(v.pick))
+    const nu = W.whyVue({ routed: true, pick: 'x/y' }, {}, en)
+    ok('...a record without them draws none: no reading, no filters, no price, no sentence', nu.lu === null && nu.filtres === null && nu.pick.prix === '' && nu.pick.phrase === '' && nu.note === null && nu.retour === null && nu.membres === null)
+    const n = W.whyVue({ routed: true, pick: 'z/m', raison: 'memoire', memoire: ['k:1'] }, { notes: { 'k:1': { tag: '#privacy', text: 'patients' } } }, en)
+    ok('...the #privacy note used, by its text', n.note.tag === '#privacy' && n.note.text === 'patients' && /#privacy note/.test(n.pick.phrase))
+    const r = W.whyVue({ routed: true, pick: 'demo/strong-coder', raison: 'cache', retour: { model: 'demo/strong-coder', tokens: 18900 } }, { noms: { 'demo/strong-coder': 'Strong coder (demo)' } }, en)
+    ok('...the return to model 1 for its warm cache, only when recorded', r.retour === 'Back to model 1 (Strong coder (demo)) for its warm cache: 18900 tokens read from the cache.' && W.whyVue(t, {}, en).retour === null, r.retour)
+    ok('...a model picked by hand says Auto Mode did not choose', W.whyVue({ routed: false, cause: 'chosen' }, {}, en).cause === 'Model picked by hand: Auto Mode did not choose.')
+    ok('a member\'s « why »: Auto Mode, Same as main chat, team role, with a note', W.whyCourt({ routed: true, memoire: ['a'] }, en) === 'Auto Mode · #privacy' && W.whyCourt({ routed: false, cause: 'delegation' }, en) === 'Same as main chat' && W.whyCourt({ routed: false, cause: 'role', team: 't' }, en) === 'Team role' && W.whyCourt(null, en) === '')
+    ok('a free pick reads free; no price, nothing', W.whyPrix({ prix: 0 }, en) === 'free' && W.whyPrix(null, en) === '')
+  }
   let used = 0
   const wait = plugin.pages.autoPane({ n: 3, contraintes: { free: true }, onUse: () => { used += 1 } })
   ok('while the routing settings load: levels, sentence, scope, memory slot and the button, no triangle yet', walk(wait, (nd) => nd.props && nd.props['data-kb'] === 'auto-pane-levels').length === 1 && walk(wait, (nd) => nd.props && nd.props['data-kb'] === 'auto-pane-use').length === 1 && walk(wait, (nd) => nd.props && nd.props['data-kb'] === 'routing-triangle').length === 0)
