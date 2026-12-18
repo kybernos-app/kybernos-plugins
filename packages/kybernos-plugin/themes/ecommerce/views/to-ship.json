@@ -8,6 +8,10 @@
     "en": "Paid and packed orders that wait for their parcel, the most urgent first",
     "fr": "Commandes payées qui attendent leur colis, la plus urgente d’abord"
   },
+  "asks": {
+    "en": "what must I ship, parcels to send",
+    "fr": "que dois-je expédier, les colis à préparer"
+  },
   "db": "ecommerce",
   "list": {
     "title": {

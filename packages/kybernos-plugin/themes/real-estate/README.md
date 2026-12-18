@@ -7,6 +7,7 @@ A Kybernos theme for an estate agency. Data only: JSON and Markdown, no code; th
 | Tables | five ready Tables: Contacts, Properties, Lettings, Sales and Notes, linked to one another (a sale points to its property and its buyer) |
 | Views | a gallery with a cover picture and a map of the properties, boards by status, sales and lettings pipelines, calendars of closings and move-ins |
 | Dashboards | one overview dashboard: active listings, open sales value, viewings to run, mandates ending soon, properties by status, the sales pipeline by stage, leads by source |
+| Cards in the chat | three ready views (`views/`, read by the Adaptive answers module when it is on): the agency's day, the mandates to watch, the lettings in progress |
 | Kit | 2 skills, 1 team, 3 automations (created switched off), 4 goals taken from the `immo` pack |
 | Style | the warm light "immobilier-locatif" preset |
 

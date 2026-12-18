@@ -6,7 +6,7 @@ import { BUCKETS, blockOf } from './src/trade.js'
 
 export const POINT_REF = 'kybernos/adaptive-ui#view'
 export const ROUTE = '/kybernos-adaptive-ui/views'
-export const LIMITS = Object.freeze({ files: 6, offered: 18, name: 40, desc: 140, label: 32, metrics: 4, columns: 4, rows: 12, where: 4, values: 12 })
+export const LIMITS = Object.freeze({ files: 6, offered: 18, name: 40, desc: 140, asks: 160, label: 32, metrics: 4, columns: 4, rows: 12, where: 4, values: 12 })
 const ID = /^[a-z0-9][a-z0-9-]{0,15}$/
 const DB = /^[a-z0-9][a-z0-9_-]{0,39}$/
 const KEY = /^[a-z][a-z0-9_]{0,39}$/
@@ -50,11 +50,12 @@ export function validateView (raw, fileId) {
     return out
   })
   try {
-    if (!keys(raw, 'view', ['id', 'name', 'desc', 'db', 'metrics', 'chart', 'list'])) return { ok: false, errors }
+    if (!keys(raw, 'view', ['id', 'name', 'desc', 'asks', 'db', 'metrics', 'chart', 'list'])) return { ok: false, errors }
     const value = { id: typeof raw.id === 'string' && ID.test(raw.id) ? raw.id : no('id', 'lower-case letters, digits or "-", 1 to 16') }
     if (value.id !== undefined && typeof fileId === 'string' && fileId !== value.id) no('id', 'must be the name of its file')
     value.name = text(raw.name, 'name', LIMITS.name)
     value.desc = text(raw.desc, 'desc', LIMITS.desc)
+    if (raw.asks !== undefined) value.asks = text(raw.asks, 'asks', LIMITS.asks)
     value.db = typeof raw.db === 'string' && DB.test(raw.db) ? raw.db : no('db', 'the id of the template that makes the tables')
     if (raw.metrics !== undefined) {
       value.metrics = many(raw.metrics, 'metrics', 1, LIMITS.metrics).map((m, i) => {
@@ -108,10 +109,11 @@ const themeName = (v, fallback) => (typeof v === 'string' && v.trim() !== '' ? v
 /** What Kaby reads: nothing at all while no installed theme ships a view. */
 export function viewsGuide (views) {
   if (views.length === 0) return ''
-  return `Ready trade cards (KabyCard View), from the person's installed theme. The card reads the person's own Tables by itself and shows the figures; you do not see them.
-When a request matches one below, answer with one short sentence, then its block copied exactly. Do not read the tables first, never state or guess a figure of the card, never invent another View. If none fits, build a normal card.
+  return `Ready trade cards (KabyCard View), from the person's installed theme. CHECK THIS LIST FIRST when the person asks to see how their business stands, before any skill or tool.
+When a request matches one below, in any words, your whole answer is one short sentence, then its block copied exactly: no skill, no db tool, no table written by you. This goes before the rule to read their tables with the db tools: the card reads them by itself and shows the figures, which you do not see. Never state or guess a figure of the card, never invent another View.
+If none fits, or the person asks for something the card does not hold (one order, a change, advice), work as usual.
 Another presentation of the same card (« en tableau »): a KabyPatch on its id with one op add (replace when already set), path /body/0/show, value bar, line or table. That changes this card only. To keep a presentation for next time the person presses the thumb up under the card: say so, never claim to have saved it.
-${views.map((v) => `${v.name.fr} / ${v.name.en} (${v.desc.en})\n${blockOf(v)}`).join('\n')}`
+${views.map((v) => `${v.name.fr} / ${v.name.en} (${v.desc.en})${v.asks ? `. Asked as: ${v.asks.fr} / ${v.asks.en}` : ''}\n${blockOf(v)}`).join('\n')}`
 }
 
 /** GET: the definitions of the views offered now. No table is read here, and no figure leaves. */
@@ -135,9 +137,10 @@ export function tellPoint ({ registry = registryOf, schedule = setTimeout, delay
   return () => clearTimeout(timer)
 }
 
+// 135: just before the section of kybernos-db (136), which says to read the tables with its tools. After it, a small model never came to this list.
 export function mountViews (ctx) {
   ctx.effect(() => tellPoint(), 'kybernos-adaptive-ui: view point')
-  ctx.effect(() => ctx.systemPrompt.section({ name: 'kabycard:views', order: 851, interpolate: false, text: () => viewsGuide(offeredViews()) }), 'kybernos-adaptive-ui: views guide')
+  ctx.effect(() => ctx.systemPrompt.section({ name: 'kabycard:views', order: 135, interpolate: false, text: () => viewsGuide(offeredViews()) }), 'kybernos-adaptive-ui: views guide')
   const mount = (web) => { const off = web.register({ kind: 'exact', path: ROUTE, handler: viewsHandler() }); if (typeof off === 'function') ctx.effect(() => off, 'kybernos-adaptive-ui: views route') }
   const web = ctx.get('webServer')
   if (web !== undefined && web !== null) mount(web)

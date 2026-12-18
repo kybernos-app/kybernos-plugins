@@ -73,6 +73,15 @@ test("rows that came with the theme are named as examples", () => {
   assert.equal(badgeOf({ data: null, failed: true }, "").tone, "error")
 })
 
+test("rows moved from an older base are told apart, never taken for examples or for the person's", () => {
+  const r = records()
+  for (const x of r.product.records) x.created.by = x.modified.by = "migration"
+  r.product.records[0].modified.by = "person"
+  const all = compute(view, state(), r)
+  assert.equal(all.unknown, 4)
+  assert.equal(all.samples, 0)
+})
+
 test("this card's change, then the chat's, then the person's, then the trade's", () => {
   const show = ["bar", "line", "table"]
   assert.equal(present(show, null, undefined, null), "bar")
@@ -146,6 +155,8 @@ test("only the views of an installed, accepted theme are offered, and the guide 
   assert.deepEqual(offeredViews(null), [])
   assert.equal(viewsGuide([]), "")
   assert.ok(viewsGuide(on).includes(blockOf(on[0])))
+  const asked = offeredViews(registry([{ id: "acme/shop", status: "ok", name: "Shop" }], [{ plugin: "acme/shop", value: { ...raw(), asks: both("how is my shop") } }]))
+  assert.match(viewsGuide(asked), /Asked as: how is my shop/)
 })
 
 test("the point is told again until the registry is there", () => {

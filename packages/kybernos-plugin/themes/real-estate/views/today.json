@@ -1,0 +1,104 @@
+{
+  "id": "today",
+  "name": {
+    "en": "Agency day",
+    "fr": "Journée de l’agence"
+  },
+  "desc": {
+    "en": "Properties for sale and to let, offers in progress, sales by stage and their dates",
+    "fr": "Biens à vendre et à louer, offres en cours, ventes par étape et leurs échéances"
+  },
+  "asks": {
+    "en": "how is my agency, my agency's day, where are my sales",
+    "fr": "la journée de mon agence, montre mon agence, où en sont mes ventes"
+  },
+  "db": "real-estate",
+  "metrics": [
+    {
+      "label": {
+        "en": "for sale",
+        "fr": "biens à vendre"
+      },
+      "object": "property",
+      "where": [
+        {
+          "field": "status",
+          "op": "in",
+          "value": [
+            "for-sale"
+          ]
+        }
+      ]
+    },
+    {
+      "label": {
+        "en": "to let",
+        "fr": "biens à louer"
+      },
+      "object": "property",
+      "where": [
+        {
+          "field": "status",
+          "op": "in",
+          "value": [
+            "to-let"
+          ]
+        }
+      ]
+    },
+    {
+      "label": {
+        "en": "offers in progress",
+        "fr": "offres en cours"
+      },
+      "object": "sales",
+      "where": [
+        {
+          "field": "stage",
+          "op": "in",
+          "value": [
+            "offer"
+          ]
+        }
+      ]
+    }
+  ],
+  "chart": {
+    "title": {
+      "en": "Sales by stage",
+      "fr": "Ventes par étape"
+    },
+    "object": "sales",
+    "by": "stage",
+    "show": [
+      "bar",
+      "table"
+    ]
+  },
+  "list": {
+    "title": {
+      "en": "Dates, the earliest first",
+      "fr": "Échéances, la plus ancienne d’abord"
+    },
+    "object": "sales",
+    "where": [
+      {
+        "field": "stage",
+        "op": "in",
+        "value": [
+          "enquiry",
+          "viewing",
+          "offer",
+          "agreement"
+        ]
+      }
+    ],
+    "columns": [
+      "title",
+      "stage",
+      "due"
+    ],
+    "sort": "due",
+    "limit": 6
+  }
+}

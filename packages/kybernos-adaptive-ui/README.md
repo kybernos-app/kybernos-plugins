@@ -72,8 +72,8 @@ not the ones HubSpot recalculates by itself. A write whose answer is lost is nev
 
 ## Ready views of a trade (1.5)
 
-A theme can bring ready cards (`views/<id>.json`, point `kybernos/adaptive-ui#view`, owned by `views.mjs`). The online shop brings three: its day, the orders to
-ship, the stock to reorder. Kaby reads their names and the exact block to answer with; it never sees a figure. The card reads the person's Tables by itself
+A theme can bring ready cards (`views/<id>.json`, point `kybernos/adaptive-ui#view`, owned by `views.mjs`). The online shop, the estate agency and the
+recruitment firm bring three each. Kaby reads their names and the exact block to answer with; it never sees a figure. The card reads the person's Tables by itself
 (`src/trade.js` counts, `src/trade-store.js` reads), again every minute while the page is visible.
 
 - Rows that came with the theme and that nobody changed are named « Données d'exemple »; with some real rows the card says how many are examples. No table, no
@@ -82,7 +82,7 @@ ship, the stock to reorder. Kaby reads their names and the exact block to answer
   at once), the figures or the card (a fixed sentence is sent to Kaby). Without a thumb nothing is kept.
 - « Mes widgets » lists the views not added yet. Nothing is added without a press.
 
-Limits: three shop views only; the card speaks French like the rest of this module; a table over 50,000 rows is counted on its first rows, and the card says so.
+Limits: no restaurant theme yet; the card speaks French like the rest of this module; a table over 50,000 rows is counted on its first rows, and the card says so.
 
 ## How it works
 

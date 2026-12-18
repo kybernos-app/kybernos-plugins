@@ -8,6 +8,10 @@
     "en": "Orders by status, what waits to ship, what is not paid and the stock running low",
     "fr": "Commandes par statut, colis à préparer, impayés et stock bas"
   },
+  "asks": {
+    "en": "how is my shop, my shop's day, today's orders",
+    "fr": "la journée de ma boutique, montre ma boutique, où en sont mes commandes"
+  },
   "db": "ecommerce",
   "metrics": [
     {

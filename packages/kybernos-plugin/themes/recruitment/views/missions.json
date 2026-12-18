@@ -1,0 +1,54 @@
+{
+  "id": "missions",
+  "name": {
+    "en": "Client missions",
+    "fr": "Missions clients"
+  },
+  "desc": {
+    "en": "Missions by stage and their dates",
+    "fr": "Missions par étape et leurs échéances"
+  },
+  "asks": {
+    "en": "where are my client missions",
+    "fr": "où en sont mes missions clients"
+  },
+  "db": "recruitment",
+  "chart": {
+    "title": {
+      "en": "Missions by stage",
+      "fr": "Missions par étape"
+    },
+    "object": "missions",
+    "by": "stage",
+    "show": [
+      "bar",
+      "table"
+    ]
+  },
+  "list": {
+    "title": {
+      "en": "Dates, the earliest first",
+      "fr": "Échéances, la plus ancienne d’abord"
+    },
+    "object": "missions",
+    "where": [
+      {
+        "field": "stage",
+        "op": "in",
+        "value": [
+          "brief",
+          "searching",
+          "shortlist",
+          "offer"
+        ]
+      }
+    ],
+    "columns": [
+      "title",
+      "stage",
+      "due"
+    ],
+    "sort": "due",
+    "limit": 8
+  }
+}
