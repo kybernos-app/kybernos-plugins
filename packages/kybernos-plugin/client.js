@@ -49386,6 +49386,11 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       if (list.length > seat.max) return { error: 'max' }
       return { list }
     }
+    /** How many models Auto Mode may route to (lot 3, the pane's sentence): in the list, known to the routing, and meeting its constraints. */
+    const kbSelAutoPool = (seat) => {
+      if (seat === null || typeof seat !== 'object' || !Array.isArray(seat.whitelist) || !(seat.flags instanceof Map)) return null
+      return new Set(seat.whitelist.filter(c => seat.flags.has(c) && kbSelPassChips(seat.flags.get(c), seat.contraintes || {}))).size
+    }
     // KB-MODELSEL-PURE-END
 
     /** Le sélecteur lui-même. Il ne lit que le catalogue partagé du moteur et ne sélectionne que par lui.
@@ -49509,6 +49514,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const [autoSeat, setAutoSeat] = React.useState(null)
       const [chips, setChips] = React.useState({ free: false, local: false, zdr: false, europe: false })
       const [aOnly, setAOnly] = React.useState(false)
+      // The « Auto Mode settings » pane on the right (lot 3), opened by the sliders button even while Auto Mode is not the current choice.
+      const [autoPane, setAutoPane] = React.useState(false)
       const [autoErr, setAutoErr] = React.useState('')
       const [autoBusy, setAutoBusy] = React.useState(false)
       const [busy, setBusy] = React.useState(false)
@@ -49693,19 +49700,25 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           if (popup) { setPopup(false); filterRef.current?.focus() }
           else if (skillTip) setSkillTip('')
           else if (consent) { if (!busy) setConsent(null) }
+          else if (autoPane) setAutoPane(false)
           else if (draft) { returnFocus.current = draft.key; resetReview() }
           else { setOpen(false); rootRef.current?.querySelector('.kbmsl-trigger')?.focus() }
         }
         const autoSelected = ev => { if (rootRef.current?.contains(ev.target)) setOpen(false) }
+        const showAutoPane = ev => { if (rootRef.current?.contains(ev.target)) { resetReview(); setAutoPane(true) } }
         document.addEventListener('kbmsl:auto-selected', autoSelected)
+        document.addEventListener('kbmsl:auto-pane', showAutoPane)
         document.addEventListener('mousedown', onDown, true)
         document.addEventListener('keydown', onKey, true)
         return () => {
           document.removeEventListener('kbmsl:auto-selected', autoSelected)
+          document.removeEventListener('kbmsl:auto-pane', showAutoPane)
           document.removeEventListener('mousedown', onDown, true)
           document.removeEventListener('keydown', onKey, true)
         }
-      }, [open, popup, skillTip, consent, draft, busy])
+      }, [open, popup, skillTip, consent, draft, busy, autoPane])
+      // The pane goes when the menu closes or a model row is chosen.
+      React.useEffect(() => { if (!open || draft) setAutoPane(false) }, [open, draft])
       // The search field takes the focus when the menu opens, except on a touch screen: the on-screen keyboard would rise at once and cover half of
       // the list (seen on a real phone, 2026-11-07). A person who wants to search taps the field.
       React.useEffect(() => {
@@ -50090,6 +50103,11 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const currentKey = workerSel ? JSON.stringify(['worker', workerSel.workerId, workerSel.modelId]) : current && JSON.stringify(['llm', current.provider, current.model])
       const selected = auto && !draft ? null : rows.find(row => row.key === (draft?.key || currentKey))
       const review = Boolean(draft && selected && !consent)
+      // « Auto Mode settings » on the right (lot 3, 2026-12-18): drawn by kybernos-auto, which owns the routing settings, the triangle and the
+      // decision model. Shown when the Auto Mode row is the choice (as the standby was), or when its sliders button asked for it.
+      const AutoPane = typeof window !== 'undefined' && typeof window.__KB_AUTO_PANE__ === 'function' ? window.__KB_AUTO_PANE__ : null
+      const showAutoPane = AutoPane !== null && !draft && !consent && (autoPane || (auto && rail === 'kybernos' && !query.trim() && !filter))
+      const useAuto = () => { if (auto) close(); else document.dispatchEvent(new CustomEvent('kbmsl:auto-use')) }
       const levels = kbSelLevels(selected)
       const favLevelOf = row => row && row.fav ? favLevels[row.kind + '|' + row.owner + '|' + row.model.id] || '' : ''
       const saved = selected && (selected.key === currentKey ? workerSel?.effort || current?.reasoningEffort : favLevelOf(selected) || effortMemory.current.get(selected.key))
@@ -50293,7 +50311,13 @@ html.wv2-actif [data-composer-seat]{display:none !important}
             return h('button', { type: 'button', key: b.id, className: b.on ? 'yes' : '', ...title(label), onClick: () => setSkillTip(label) }, skillIconSvg(b.id))
           })))
       }
-      const detail = () => h('aside', { className: 'detail' },
+      const autoPaneView = () => h('aside', { className: 'detail autoPane', 'data-kb': 'model-seat-auto-pane' },
+        h('div', { className: 'heading' },
+          h('button', { type: 'button', className: 'mobile', 'data-kb': 'model-seat-auto-pane-back', ...title(say(['Retour aux modèles', 'Back to models'])), onClick: () => setAutoPane(false) }, icon('back')),
+          h('h2', null, say(['Réglages Auto Mode', 'Auto Mode settings'])),
+          h('button', { type: 'button', className: 'push', ...title(say(['Fermer', 'Close selector'])), onClick: close }, icon('x'))),
+        h(AutoPane, { n: kbSelAutoPool(autoSeat), contraintes: autoSeat !== null ? autoSeat.contraintes : {}, onUse: useAuto }))
+      const detail = () => showAutoPane ? autoPaneView() : h('aside', { className: 'detail' },
         h('div', { className: 'heading' },
           h('button', { type: 'button', className: 'mobile', ...title(say(['Retour aux modèles', 'Back to models'])), onClick: back }, icon('back')),
           h('h2', null, level || !selected ? reasoning : say(['Détails du modèle', 'Model details'])),
@@ -50317,7 +50341,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           h('b', { className: 'manualName' }, currentName || '—', displayEffortName ? ' · ' + displayEffortName : ''), h('b', { className: 'autoName' }, 'Auto')),
         h('span', { className: 'push help dim' }, say(['↑ ↓ Naviguer　 ↵ Choisir　 Échap Annuler', '↑ ↓ Navigate　 ↵ Select　 Esc Cancel'])),
         !auto && !consent && !review && (active ? kbSelLevels(active).length : workerSel?.effort || kbSelEfforts(currentModel).length) ? h('button', { type: 'button', className: 'mobile mobileEdit', onClick: editCurrent }, reasoning) : null,
-        h('button', { type: 'button', className: 'autoPrefs', ...title(say(['Réglages Auto', 'Auto settings'])), onClick: () => document.dispatchEvent(new CustomEvent('kbmsl:auto-settings')) }, icon('settings')))
+        h('button', { type: 'button', className: 'autoPrefs', 'data-kb': 'model-seat-auto-prefs', ...title(say(['Réglages Auto Mode', 'Auto Mode settings'])), onClick: () => { if (AutoPane !== null) { resetReview(); setAutoPane(true) } else document.dispatchEvent(new CustomEvent('kbmsl:auto-settings')) } }, icon('settings')))
       return h('div', { className: 'kbmsl', ref: rootRef, onBlur: dismissOnExit },
         h('button', {
           type: 'button', className: 'kbmsl-trigger', 'data-kb': 'model-seat', 'aria-haspopup': 'menu',
@@ -50331,7 +50355,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         displayEffortName !== '' ? h('span', { className: 'kbmsl-effort' }, displayEffortName) : null,
         h('span', { className: 'kbmsl-chev', 'aria-hidden': 'true' }, h('svg', { width: '12', height: '12', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round' }, h('path', { d: 'M6 9l6 6 6-6' })))),
         open !== true ? null : h('div', {
-          className: 'kbmsl-menu kbmsl-v5' + (review ? ' review' : ''), role: 'menu', 'aria-label': say(['Modèles', 'Models']), onKeyDown: move,
+          className: 'kbmsl-menu kbmsl-v5' + (review || (showAutoPane && autoPane) ? ' review' : ''), role: 'menu', 'data-auto-pane': AutoPane !== null ? 'true' : 'false', 'aria-label': say(['Modèles', 'Models']), onKeyDown: move,
           'data-show-auto': rail === 'kybernos' && !filter && !query.trim() && !consent ? 'true' : 'false', style: box,
           onClick: ev => { if (popup && !ev.target.closest('.popup, .filter')) setPopup(false) },
         },

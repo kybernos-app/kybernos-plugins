@@ -27,7 +27,7 @@ const start = source.indexOf('// KB-MODELSEL-PURE-BEGIN')
 const end = source.indexOf('// KB-MODELSEL-PURE-END')
 assert.ok(start > 0 && end > start, 'the seat\'s pure block is marked in client.js')
 const block = source.slice(start, end)
-const rules = new Function(block + '\nreturn { kbSelFree, kbSelSplitFree, kbSelTierName, kbSelToAccept, kbSelSay, kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelGpuMeta, kbSelGpuModels, kbSelShellSignin, kbSelShellCap, KB_SEL_KYBERNOS, KB_SEL_GPU, kbSelReadLocalWorker: typeof kbSelReadLocalWorker === "function" ? kbSelReadLocalWorker : null, kbSelClearLocalWorker: typeof kbSelClearLocalWorker === "function" ? kbSelClearLocalWorker : null, kbSelReconcileHostWorker: typeof kbSelReconcileHostWorker === "function" ? kbSelReconcileHostWorker : null, kbSelShouldClearWorkerOnSnap: typeof kbSelShouldClearWorkerOnSnap === "function" ? kbSelShouldClearWorkerOnSnap : null, kbSelReadFavLevels, kbSelSetFavLevel, KB_SEL_FAV_LEVELS_KEY, kbSelAutoCle, kbSelSeatState, kbSelPassChips, kbSelAutoNext, KB_SEL_CHIPS }')()
+const rules = new Function(block + '\nreturn { kbSelFree, kbSelSplitFree, kbSelTierName, kbSelToAccept, kbSelSay, kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelGpuMeta, kbSelGpuModels, kbSelShellSignin, kbSelShellCap, KB_SEL_KYBERNOS, KB_SEL_GPU, kbSelReadLocalWorker: typeof kbSelReadLocalWorker === "function" ? kbSelReadLocalWorker : null, kbSelClearLocalWorker: typeof kbSelClearLocalWorker === "function" ? kbSelClearLocalWorker : null, kbSelReconcileHostWorker: typeof kbSelReconcileHostWorker === "function" ? kbSelReconcileHostWorker : null, kbSelShouldClearWorkerOnSnap: typeof kbSelShouldClearWorkerOnSnap === "function" ? kbSelShouldClearWorkerOnSnap : null, kbSelReadFavLevels, kbSelSetFavLevel, KB_SEL_FAV_LEVELS_KEY, kbSelAutoCle, kbSelSeatState, kbSelPassChips, kbSelAutoNext, KB_SEL_CHIPS, kbSelAutoPool }')()
 const { kbSelFree, kbSelSplitFree, kbSelTierName, kbSelToAccept } = rules
 const { kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelGpuMeta, kbSelGpuModels, kbSelShellSignin, kbSelShellCap, kbSelReadLocalWorker, kbSelClearLocalWorker, kbSelReconcileHostWorker, kbSelShouldClearWorkerOnSnap } = rules
 
@@ -503,6 +503,23 @@ console.log('Auto Mode in the picker: the « A » badge, Select all / Deselect a
   check('the line above the list: count, A only, Select all, Deselect all', ['model-seat-auto-count', 'model-seat-a-only', 'model-seat-select-all', 'model-seat-deselect-all'].every((k) => seatSrc.includes(k)) && /' shown · '\]\) \+ inCount \+ say\(\[' en Auto Mode', ' in Auto Mode'\]\)/.test(seatSrc))
   check('« A only » and the chips narrow the rows shown (worker rows go when a chip is on)', /const rows = choices\.rows\.filter\(row => \(!anyChip \|\| \(!row\.worker && kbSelPassChips/.test(seatSrc) && /\(!aOnly \|\| autoSeat === null \|\| inAuto\(row\)\)/.test(seatSrc))
   check('the badge is orange when Auto Mode may use the model, grey otherwise', /\.kbmsl-v5 \.abadge\.on\{background:var\(--orange\)/.test(seatCss) && /\.kbmsl-v5 \.abadge\{[^}]*color:var\(--muted\)/.test(seatCss))
+}
+
+console.log('The « Auto Mode settings » pane on the right of the picker (lot 3, 2026-12-18)')
+{
+  const { kbSelAutoPool, kbSelSeatState } = rules
+  const st = kbSelSeatState({ ok: true, scope: 'custom', explicite: ['a/1', 'b/3', 'z/9'], whitelist: ['a/1', 'b/3', 'z/9', 'a/1'], max: 200, contraintes: { free: true }, models: [{ cle: 'a/1', free: true }, { cle: 'b/3', free: false }, { cle: 'c/4', free: true }] })
+  check('the pane counts the « A » models the routing can reach and that meet its constraints', kbSelAutoPool(st) === 1)
+  check('no constraint: every « A » model the routing knows, once each', kbSelAutoPool({ ...st, contraintes: {} }) === 2)
+  check('no Auto plugin: no count', kbSelAutoPool(null) === null && kbSelAutoPool({ whitelist: [] }) === null)
+  const seatSrc = source.slice(source.indexOf('const KbModelSeat = (props)'), source.indexOf("'kybers: the composer’s model seat (Kybernos first)'"))
+  check('the pane is kybernos-auto\'s own (routing settings, triangle, decision model), drawn on the right', /const AutoPane = typeof window !== 'undefined' && typeof window\.__KB_AUTO_PANE__ === 'function'/.test(seatSrc) && /const detail = \(\) => showAutoPane \? autoPaneView\(\)/.test(seatSrc))
+  check('it shows when Auto Mode is the choice (where the « Auto » standby was) or when its sliders asked for it', /const showAutoPane = AutoPane !== null && !draft && !consent && \(autoPane \|\| \(auto && rail === 'kybernos' && !query\.trim\(\) && !filter\)\)/.test(seatSrc))
+  check('its title, a way back on a phone, and a close', /h\('h2', null, say\(\['Réglages Auto Mode', 'Auto Mode settings'\]\)\)/.test(seatSrc) && /'data-kb': 'model-seat-auto-pane-back'[^\n]*onClick: \(\) => setAutoPane\(false\)/.test(seatSrc))
+  check('it gets the count and the constraints, and « Use Auto Mode » turns Auto Mode on (or just closes when it is on)', /h\(AutoPane, \{ n: kbSelAutoPool\(autoSeat\), contraintes: autoSeat !== null \? autoSeat\.contraintes : \{\}, onUse: useAuto \}\)/.test(seatSrc) && /const useAuto = \(\) => \{ if \(auto\) close\(\); else document\.dispatchEvent\(new CustomEvent\('kbmsl:auto-use'\)\) \}/.test(seatSrc))
+  check('on a phone it opens full screen like the review of a model, only when asked', /\(review \|\| \(showAutoPane && autoPane\) \? ' review' : ''\)/.test(seatSrc))
+  check('the sliders of the Auto row and of the footer open it; Escape, a model row or closing the menu leave it', /document\.addEventListener\('kbmsl:auto-pane', showAutoPane\)/.test(seatSrc) && /'data-kb': 'model-seat-auto-prefs'[^\n]*if \(AutoPane !== null\) \{ resetReview\(\); setAutoPane\(true\) \}/.test(seatSrc) && /else if \(autoPane\) setAutoPane\(false\)/.test(seatSrc) && /React\.useEffect\(\(\) => \{ if \(!open \|\| draft\) setAutoPane\(false\) \}, \[open, draft\]\)/.test(seatSrc))
+  check('the menu tells kybernos-auto it can show the pane', /'data-auto-pane': AutoPane !== null \? 'true' : 'false'/.test(seatSrc))
 }
 
 console.log(failed === 0 ? '\nOK' : `\n${failed} failure(s)`)

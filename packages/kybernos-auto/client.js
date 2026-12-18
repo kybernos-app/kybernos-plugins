@@ -163,6 +163,12 @@ window.__ModuleLoader__.load({
     }
 
     const openAutoSettings = () => {
+      // In the picker (lot 3, 2026-12-18): the sliders button shows the « Auto Mode settings » pane on the right of the list. The Settings
+      // page stays the way for the engine's own menu, or a seat that has no such pane.
+      if (observedMenu !== null && observedMenu.classList.contains('kbmsl-v5') && observedMenu.isConnected !== false && observedMenu.dataset.autoPane === 'true') {
+        observedMenu.dispatchEvent(new CustomEvent('kbmsl:auto-pane', { bubbles: true }))
+        return
+      }
       try {
         if (typeof window.__KB_SETTINGS_PAGE__ === 'function') window.__KB_SETTINGS_PAGE__(['kybernos-auto', 'ai routing'])
         else document.querySelector('[data-kb="settings-open"], [aria-label*="Settings"]')?.click()
@@ -985,6 +991,180 @@ window.__ModuleLoader__.load({
       return kt('Surtout le prix : assez bon pour la demande, puis le moins cher.', 'Mostly price: good enough for the request, then the cheapest.')
     }
 
+    /** The decision model: its menu and the line under it, shared by Settings › AI Routing and the picker's Auto Mode pane (lot 3, 2026-12-18). */
+    const decideurVue = (info, reg, ecrire) => {
+      // The decision model: Kybernos Cloud models fit to decide, the local one, or the simple rules (also the fallback).
+      const decideurs = Array.isArray(info.decideurs) ? info.decideurs : []
+      // The decision models (Jev…): made to classify, not to write. The default when Kybernos Cloud has some.
+      const decisions = Array.isArray(info.decisions) ? info.decisions : []
+      // The models Ollama has: a local decider is one of them (the first one when the one set is not installed).
+      const locaux = Array.isArray(info.ollama) ? info.ollama : []
+      const localEff = locaux.length > 0 && locaux.indexOf(reg.localModel) < 0 ? locaux[0] : reg.localModel
+      // « Local only »: nothing leaves this computer, so the request is read here too, whatever decision model is set.
+      const localForce = reg.mode === 'local' && reg.decider !== 'rules'
+      // The text models of « Mon GPU »: they read a request without it leaving the person's own GPUs.
+      const gpus = Array.isArray(info.gpu) ? info.gpu : []
+      const gpuEff = gpus.find((x) => x.cle === reg.gpuModel) || gpus[0]
+      // « Private » mode (and « 100 % privé »): Kybernos Cloud never reads the request; a cloud choice reads as « Mon GPU », else this computer.
+      const priveForce = reg.mode === 'private' && reg.decider === 'cloud'
+      const nomGpu = (cle) => String(cle || '').split('/').pop().replace(/@[0-9a-f-]{36}$/i, '')
+      const valeurDec = reg.decider === 'rules' ? 'rules'
+        : (reg.decider === 'gpu' || (priveForce && gpuEff !== undefined)) ? 'gpu:' + (gpuEff ? gpuEff.cle : '')
+        : (reg.decider === 'local' || localForce || priveForce ? 'local:' + localEff : 'cloud:' + (reg.deciderModel || (decisions[0] ? decisions[0].cle : (decideurs[0] ? decideurs[0].cle : ''))))
+      const choisirDec = (v) => {
+        if (v === 'rules') ecrire({ routingDecider: 'rules' })
+        else if (v.indexOf('gpu:') === 0) ecrire({ routingDecider: 'gpu', routingGpuModel: v.slice(4) })
+        else if (v.indexOf('local:') === 0) ecrire({ routingDecider: 'local', routingLocalModel: v.slice(6) })
+        else ecrire({ routingDecider: 'cloud', routingDeciderModel: v.slice(6) })
+      }
+      const decCourant = decideurs.find((x) => 'cloud:' + x.cle === valeurDec)
+      const decDecision = decisions.find((x) => 'cloud:' + x.cle === valeurDec)
+      const decLigne = valeurDec.indexOf('gpu:') === 0
+          ? kt('Mon GPU · la demande ne sort pas de tes GPU · payé sur tes crédits. Tant que le GPU se réveille, les règles simples décident.', 'My GPU · the request does not leave your GPUs · paid from your credits. While the GPU wakes up, the simple rules decide.')
+        : priveForce
+          ? kt('Mode « Privé » : la demande est lue sur cet ordinateur (Ollama), Kybernos Cloud ne la voit pas.', '“Private” mode: the request is read on this computer (Ollama); Kybernos Cloud does not see it.')
+        : reg.decider === 'rules'
+        ? kt('Mots en français et en anglais · instantané · sans modèle. C’est aussi le repli quand le modèle de décision ne répond pas.', 'Words in French and English · instant · no model. Also the fallback when the decision model does not answer.')
+        : localForce && reg.decider !== 'local'
+          ? kt('Mode « Local seulement » : la demande est lue sur cet ordinateur (Ollama), rien ne sort. Repasse en « Meilleure réponse » pour un modèle de Kybernos Cloud.', '“Local only” mode: the request is read on this computer (Ollama), nothing leaves. Switch back to “Best answer” for a Kybernos Cloud model.')
+        : reg.decider === 'local'
+          ? kt('Sur cet ordinateur (Ollama) · gratuit · rien ne sort de la machine pour trier.', 'On this computer (Ollama) · free · nothing leaves the machine to be sorted.')
+          : decDecision !== undefined
+            ? kt('Kybernos Cloud · un modèle de décision : il classe la demande (domaine, niveau) avec une probabilité, il n’écrit rien', 'Kybernos Cloud · a decision model: it classifies the request (field, level) with a probability, it writes nothing') + (typeof decDecision.prix === 'number' ? ' · ~$' + (decDecision.prix * 0.0008).toFixed(5) + kt(' par choix', ' per choice') : '') + '.'
+          : kt('Kybernos Cloud · un modèle fait pour décider : rapide, peu cher, suit un format strict', 'Kybernos Cloud · a model suited to deciding: fast, cheap, follows a strict format') + (decCourant ? ' · ~$' + (decCourant.prix * 0.0003).toFixed(4) + kt(' par choix', ' per choice') : '') + '.'
+      const select = h('label', { className: 'kar-sel' },
+                h('select', { 'data-kb': 'routing-decider', 'aria-label': kt('Modèle de décision', 'Decision model'), value: valeurDec, disabled: localForce && reg.decider !== 'local', onChange: (e) => choisirDec(e.target.value) },
+                  h('optgroup', { label: kt('Mon GPU', 'My GPU') },
+                    gpus.length === 0
+                      ? h('option', { value: 'gpu:', disabled: true }, kt('aucun : pas de modèle texte sur tes GPU', 'none: no text model on your GPUs'))
+                      : gpus.map((x) => h('option', { key: x.cle, value: 'gpu:' + x.cle }, nomGpu(x.cle)))),
+                  decisions.length > 0 ? h('optgroup', { label: kt('Kybernos Cloud · modèles de décision', 'Kybernos Cloud · decision models') + (reg.mode === 'private' ? kt(' (pas en mode Privé)', ' (not in Private mode)') : '') },
+                    decisions.map((x) => h('option', { key: x.cle, value: 'cloud:' + x.cle, disabled: reg.mode === 'private' }, x.nom))) : null,
+                  // Only the decision models of the server (owner, 2026-12-08): a language model is offered here only by a server that has none,
+                  // or when it is the one already chosen (kept visible so the menu does not lie about what reads).
+                  decisions.length === 0
+                    ? h('optgroup', { label: kt('Kybernos Cloud · modèles faits pour décider', 'Kybernos Cloud · models suited to deciding') },
+                      decideurs.length === 0 ? h('option', { value: 'cloud:', disabled: true }, kt('aucun : connecte Kybernos Cloud', 'none: connect Kybernos Cloud')) : decideurs.map((x) => h('option', { key: x.cle, value: 'cloud:' + x.cle, disabled: reg.mode === 'private' }, x.nom)))
+                    : (decCourant !== undefined && decDecision === undefined ? h('optgroup', { label: kt('Choix actuel · modèle de langage', 'Current choice · language model') }, h('option', { value: 'cloud:' + decCourant.cle }, decCourant.nom)) : null),
+                  h('optgroup', { label: kt('Sur cet ordinateur (Ollama)', 'On this computer (Ollama)') },
+                    locaux.length === 0
+                      ? h('option', { value: 'local:' + reg.localModel, disabled: true }, kt('aucun : Ollama n’a pas de modèle', 'none: Ollama has no model'))
+                      : locaux.map((n) => h('option', { key: n, value: 'local:' + n }, n))),
+                  h('optgroup', { label: kt('Sans modèle', 'No model') }, h('option', { value: 'rules' }, kt('Règles simples', 'Simple rules')))))
+      return { select, ligne: decLigne }
+    }
+
+    /** « Kaby leans to » presets in the picker's Auto Mode pane (lot 3, 2026-12-18): one click puts the triangle's cursor there.
+     *  Weights are the triangle's own: [better, cheaper, faster], whole percents adding up to 100. */
+    const PENCHANTS = [['better', [80, 10, 10]], ['balanced', [34, 33, 33]], ['cheaper', [10, 80, 10]], ['faster', [10, 10, 80]]]
+    const penchantNom = (k) => ({ better: kt('Meilleur', 'Better'), balanced: kt('Équilibré', 'Balanced'), cheaper: kt('Moins cher', 'Cheaper'), faster: kt('Plus rapide', 'Faster') })[k] || ''
+    /** Where the cursor leans, in one word: the preset it sits on, else the weight that leads (balanced when all are within 20 points). */
+    const penchantDe = (t) => {
+      const p = PENCHANTS.find(([, w]) => w[0] === t[0] && w[1] === t[1] && w[2] === t[2])
+      if (p !== undefined) return p[0]
+      if (Math.max(t[0], t[1], t[2]) - Math.min(t[0], t[1], t[2]) <= 20) return 'balanced'
+      return t[0] >= t[1] && t[0] >= t[2] ? 'better' : (t[1] >= t[2] ? 'cheaper' : 'faster')
+    }
+    /** The triangle a profile has; one that only has the old Cheaper–Better slider starts from its position, with no speed (as the page does). */
+    const triangleDe = (reg) => Array.isArray(reg && reg.triangle) && reg.triangle.length === 3 ? reg.triangle
+      : (() => { const bb = Math.max(0, Math.min(100, 50 + (Number(reg && reg.biais) || 0) * 25)); return [bb, 100 - bb, 0] })()
+    /** The pane's summary in one sentence. n: the models with the A badge Auto Mode can reach (null: not known). */
+    const phraseAuto = (n, contraintes, penche) => {
+      const c = contraintes !== null && typeof contraintes === 'object' ? contraintes : {}
+      const noms = [['free', kt('gratuits', 'free')], ['local', kt('sur mes machines', 'on my machines')], ['zdr', kt('sans conservation des données', 'no data kept')], ['europe', kt('hébergés en Europe', 'hosted in Europe')]]
+        .filter(([k]) => c[k] === true).map(([, t]) => t)
+      const vers = ({ better: kt('la qualité', 'better'), balanced: kt('l’équilibre', 'balanced'), cheaper: kt('le prix', 'cheaper'), faster: kt('la vitesse', 'faster') })[penche] || ''
+      const combien = Number.isInteger(n)
+        ? (n === 1 ? kt('Auto Mode choisit parmi 1 modèle à pastille A', 'Auto Mode picks among 1 model with the A badge') : kt('Auto Mode choisit parmi {n} modèles à pastille A', 'Auto Mode picks among {n} models with the A badge').replace('{n}', String(n)))
+        : kt('Auto Mode choisit parmi les modèles à pastille A', 'Auto Mode picks among the models with the A badge')
+      return combien + (noms.length > 0 ? ' (' + noms.join(', ') + ')' : '') + kt(', et penche vers ', ', and leans to ') + vers + kt('. Pour tous les chats.', '. For every chat.')
+    }
+    /** The memory notes that steer the routing, read only: the lessons tagged « routing » or « privacy » (lot 3: a slot; lot 4 wires them). */
+    const notesRoutage = (j) => {
+      const items = j !== null && typeof j === 'object' && Array.isArray(j.items) ? j.items : []
+      return items.filter((x) => x !== null && typeof x === 'object' && typeof x.text === 'string' && Array.isArray(x.tags) && x.tags.some((t) => t === 'routing' || t === 'privacy'))
+        .slice(0, 5).map((x) => ({ tag: '#' + (x.tags.indexOf('privacy') >= 0 ? 'privacy' : 'routing'), text: x.text.length > 160 ? x.text.slice(0, 159) + '…' : x.text }))
+    }
+    /** « ▶ Watch Auto Mode in a chat » comes with lot 6: hidden until then. */
+    const AUTO_REGARDER = false
+
+    /** The picker's « Auto Mode settings » pane (lot 3, 2026-12-18). The seat shows it on the right when the Auto Mode row is selected or its
+     *  sliders button is pressed, and gives the number of « A » models and the constraints. Everything else is the routing's own settings
+     *  (the ones of Settings › AI Routing): the triangle and the decision model are the page's, not copies. */
+    const KbAutoPane = ({ n, contraintes, onUse }) => {
+      const [info, setInfo] = React.useState(null)
+      const [echec, setEchec] = React.useState(false)
+      const [msg, setMsg] = React.useState('')
+      const [aide, setAide] = React.useState('')
+      const [notes, setNotes] = React.useState(null)
+      const vivant = React.useRef(true)
+      const lire = () => fetch('/kybernos-auto/routing').then((r) => r.json())
+        .then((j) => { if (!vivant.current) return; if (j && j.ok === true) { setInfo(j); setEchec(false) } else setEchec(true) })
+        .catch(() => { if (vivant.current) setEchec(true) })
+      React.useEffect(() => {
+        vivant.current = true
+        lire()
+        fetch('/kybernos-memory/lessons?limit=200').then((r) => r.json()).then((j) => { if (vivant.current) setNotes(notesRoutage(j)) }).catch(() => { if (vivant.current) setNotes([]) })
+        return () => { vivant.current = false }
+      }, [])
+      const ecrire = (patch) => fetch('/kybernos-auto/routing/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) })
+        .then((r) => r.json()).then((j) => { if (!vivant.current) return; if (j && j.ok === true) { setInfo((i) => ({ ...(i || {}), reglages: j.reglages })); setMsg('') } else setMsg(refusTxt(j)) })
+        .catch((e) => { if (vivant.current) setMsg(String(e && e.message ? e.message : e)) })
+      const reg = info !== null && info.reglages ? info.reglages : null
+      const tri = reg !== null ? triangleDe(reg) : PENCHANTS[1][1]
+      const penche = penchantDe(tri)
+      const bouton = (k, label) => h('button', { type: 'button', className: 'kap-i' + (aide === k ? ' on' : ''), 'data-kb': 'auto-pane-i-' + k, 'aria-expanded': String(aide === k), 'aria-label': label, title: label, onClick: () => setAide(aide === k ? '' : k) }, h('span', { 'aria-hidden': 'true' }, 'i'))
+      const bulle = (k, titre, ...textes) => aide !== k ? null : h('div', { className: 'kap-tip', role: 'note', 'data-kb': 'auto-pane-tip-' + k },
+        h('b', null, titre), ...textes.map((t, i) => h('span', { key: i }, t)),
+        h('button', { type: 'button', onClick: () => setAide('') }, kt('Compris', 'Got it')))
+      const titre = (txt, k, label) => h('div', { className: 'kap-h' }, h('b', null, txt), k ? bouton(k, label) : null)
+      const ouvrirMemoire = () => { try { if (typeof window.__KB_SETTINGS_PAGE__ === 'function') window.__KB_SETTINGS_PAGE__(['kybernos-memory', 'memory']) } catch (e) { /* no settings opener */ } }
+      return h('div', { className: 'kap', 'data-kb': 'auto-pane' },
+        h('div', { className: 'kap-niv', 'data-kb': 'auto-pane-levels' },
+          h('div', { className: 'kap-h' }, h('span', null, kt('Deux niveaux', 'Two levels')), bouton('levels', kt('Ce que sont les deux niveaux', 'What the two levels are'))),
+          h('ol', null,
+            h('li', null, h('b', null, kt('Chat principal', 'Main chat')), h('span', null, kt('un modèle par message, le même tant que son cache est chaud', 'a model per message, the same one while its cache is warm'))),
+            h('li', null, h('b', null, kt('Tâches', 'Tasks')), h('span', null, kt('un modèle par subagent et par membre d’équipe', 'a model per subagent and per team member'))))),
+        bulle('levels', kt('Auto Mode travaille à deux niveaux', 'Auto Mode works at two levels'),
+          kt('1 · Chat principal : le modèle qui te répond et mène le travail. Auto Mode le choisit à chaque message, et garde le même tant que son cache sert encore.', '1 · Main chat: the model that answers you and leads the work. Auto Mode picks it for each message, and keeps the same one while its cache still helps.'),
+          kt('2 · Tâches : les aides qu’il lance, un subagent pour une tâche, une équipe pour un plus gros travail. Auto Mode choisit un modèle pour chacun, souvent moins cher.', '2 · Tasks: the helpers it starts, a subagent for one task, a team for bigger work. Auto Mode picks a model for each, often a cheaper one.')),
+        h('p', { className: 'kap-phrase', 'data-kb': 'auto-pane-summary' }, phraseAuto(n, contraintes, penche)),
+        h('div', { className: 'kap-scope' },
+          h('span', { className: 'kap-dim' }, kt('S’applique à', 'Applies to')),
+          h('div', { className: 'kaa-seg', role: 'radiogroup', 'data-kb': 'auto-pane-scope' },
+            h('button', { type: 'button', role: 'radio', 'aria-checked': 'false', disabled: true, className: 'kaa-seg-btn', 'data-kb': 'auto-pane-scope-chat', title: kt('Bientôt : le routage garde un seul jeu de réglages pour tous les chats.', 'Not yet: the routing keeps one set of settings for every chat.') }, kt('Ce chat', 'This chat')),
+            h('button', { type: 'button', role: 'radio', 'aria-checked': 'true', className: 'kaa-seg-btn on', 'data-kb': 'auto-pane-scope-all', title: kt('Les réglages du routage, pour tous les chats de cette appli.', 'The routing settings, for every chat of this app.') }, kt('Tous les chats', 'All chats'))),
+          bouton('scope', kt('Ce chat ou tous les chats', 'This chat or every chat'))),
+        bulle('scope', kt('Ce chat, ou tous les chats', 'This chat, or every chat'),
+          kt('Aujourd’hui le routage a un seul jeu de réglages, pour tous les chats. Un réglage propre à un chat viendra plus tard.', 'Today the routing has one set of settings, for every chat. A setting of its own for one chat will come later.')),
+        info === null
+          ? h('div', { className: 'kap-dim', 'data-kb': 'auto-pane-wait' }, echec
+            ? h(React.Fragment, null, kt('Routage IA ne répond pas. ', 'AI Routing is not answering. '), h('button', { type: 'button', className: 'kap-lien', onClick: () => { setEchec(false); lire() } }, kt('Réessayer', 'Retry')))
+            : '…')
+          : h(React.Fragment, null,
+            titre(kt('Kaby penche vers', 'Kaby leans to'), 'lean', kt('Ce que veut dire « penche vers »', 'What “leans to” means')),
+            bulle('lean', kt('Ce qui compte quand deux modèles suffisent', 'What matters most when two models are good enough'),
+              kt('Meilleur : le meilleur score. Moins cher : le prix le plus bas. Plus rapide : le plus de jetons par seconde. Kaby ne descend jamais sous le niveau de qualité de la demande.', 'Better: the highest score. Cheaper: the lowest price. Faster: the most tokens per second. Kaby never goes below the quality bar of the request.')),
+            h('div', { className: 'kap-lean', 'data-kb': 'auto-pane-lean' },
+              h(Triangle, { valeur: tri, onChange: (w) => { setInfo((i) => ({ ...i, reglages: { ...i.reglages, triangle: w } })); ecrire({ routingTriangle: w }) } }),
+              h('div', { className: 'kap-presets', role: 'radiogroup', 'aria-label': kt('Kaby penche vers', 'Kaby leans to') }, PENCHANTS.map(([k, w]) =>
+                h('button', { key: k, type: 'button', role: 'radio', 'aria-checked': String(penche === k && w.join() === tri.join()), className: 'kaa-seg-btn' + (penche === k ? ' on' : ''), 'data-kb': 'auto-pane-lean-' + k,
+                  onClick: () => { setInfo((i) => ({ ...i, reglages: { ...i.reglages, triangle: w } })); ecrire({ routingTriangle: w }) } }, penchantNom(k))))),
+            titre(kt('Modèle de décision', 'Decision model'), 'decider', kt('Ce qu’est le modèle de décision', 'What the decision model is')),
+            bulle('decider', kt('Le petit modèle qui lit chaque message d’abord', 'The small model that reads each message first'),
+              kt('Il dit à Auto Mode le domaine (code, finance…), le niveau (brouillon, expert) et s’il y a des données sensibles. Il n’écrit rien.', 'It tells Auto Mode the field (coding, finance…), the level (draft, expert) and whether there is sensitive data. It writes nothing.')),
+            h('div', { className: 'kap-dec', 'data-kb': 'auto-pane-decider' }, decideurVue(info, reg, ecrire).select)),
+        h('div', { className: 'kap-mem', 'data-kb': 'auto-pane-memory' },
+          h('div', { className: 'kap-h' }, h('b', null, kt('Depuis la mémoire', 'From memory')), h('span', { className: 'kap-dim' }, kt('règles que Kaby suit, sans réglage', 'rules Kaby follows, no setting needed'))),
+          notes === null ? h('span', { className: 'kap-dim' }, '…')
+            : notes.length === 0 ? h('span', { className: 'kap-dim', 'data-kb': 'auto-pane-memory-empty' }, kt('Pas encore de note de routage.', 'No routing notes yet.'))
+              : h('ul', null, notes.map((x, i) => h('li', { key: i }, h('span', { className: 'kap-tag' + (x.tag === '#privacy' ? ' p' : '') }, x.tag), h('span', null, x.text)))),
+          h('button', { type: 'button', className: 'kap-lien', 'data-kb': 'auto-pane-open-memory', onClick: ouvrirMemoire }, kt('Ouvrir la mémoire ›', 'Open Memory ›'))),
+        AUTO_REGARDER ? h('button', { type: 'button', className: 'kap-lien', 'data-kb': 'auto-pane-watch' }, kt('▶ Voir Auto Mode dans un chat', '▶ Watch Auto Mode in a chat')) : null,
+        msg !== '' ? h('div', { className: 'kap-err', role: 'alert' }, msg) : null,
+        h('button', { type: 'button', className: 'primary kap-use', 'data-kb': 'auto-pane-use', onClick: onUse }, kt('Utiliser Auto Mode', 'Use Auto Mode')))
+    }
+
     const KbRoutingPage = () => {
       const [info, setInfo] = React.useState(null)
       const [echec, setEchec] = React.useState(false)
@@ -1052,45 +1232,7 @@ window.__ModuleLoader__.load({
       const interrupteur = (on, cle, label) => h('button', { type: 'button', role: 'switch', 'aria-checked': String(on), 'aria-label': label, 'data-kb': 'routing-' + cle, className: 'kaa-switch-btn' + (on ? ' on' : ''), onClick: () => ecrire({ [cle]: !on }) }, h('span', null))
       const ligne = (titre, texteL, droite, extra, empile) => h('div', { className: 'kaa-ligne' + (empile ? ' kar-l2' : '') }, h('div', { className: 'kaa-ligne-txt' }, h('b', null, titre), h('span', null, texteL, extra || null)), droite || null)
 
-      // The decision model: Kybernos Cloud models fit to decide, the local one, or the simple rules (also the fallback).
-      const decideurs = Array.isArray(info.decideurs) ? info.decideurs : []
-      // The decision models (Jev…): made to classify, not to write. The default when Kybernos Cloud has some.
-      const decisions = Array.isArray(info.decisions) ? info.decisions : []
-      // The models Ollama has: a local decider is one of them (the first one when the one set is not installed).
-      const locaux = Array.isArray(info.ollama) ? info.ollama : []
-      const localEff = locaux.length > 0 && locaux.indexOf(reg.localModel) < 0 ? locaux[0] : reg.localModel
-      // « Local only »: nothing leaves this computer, so the request is read here too, whatever decision model is set.
-      const localForce = reg.mode === 'local' && reg.decider !== 'rules'
-      // The text models of « Mon GPU »: they read a request without it leaving the person's own GPUs.
-      const gpus = Array.isArray(info.gpu) ? info.gpu : []
-      const gpuEff = gpus.find((x) => x.cle === reg.gpuModel) || gpus[0]
-      // « Private » mode (and « 100 % privé »): Kybernos Cloud never reads the request; a cloud choice reads as « Mon GPU », else this computer.
-      const priveForce = reg.mode === 'private' && reg.decider === 'cloud'
-      const nomGpu = (cle) => String(cle || '').split('/').pop().replace(/@[0-9a-f-]{36}$/i, '')
-      const valeurDec = reg.decider === 'rules' ? 'rules'
-        : (reg.decider === 'gpu' || (priveForce && gpuEff !== undefined)) ? 'gpu:' + (gpuEff ? gpuEff.cle : '')
-        : (reg.decider === 'local' || localForce || priveForce ? 'local:' + localEff : 'cloud:' + (reg.deciderModel || (decisions[0] ? decisions[0].cle : (decideurs[0] ? decideurs[0].cle : ''))))
-      const choisirDec = (v) => {
-        if (v === 'rules') ecrire({ routingDecider: 'rules' })
-        else if (v.indexOf('gpu:') === 0) ecrire({ routingDecider: 'gpu', routingGpuModel: v.slice(4) })
-        else if (v.indexOf('local:') === 0) ecrire({ routingDecider: 'local', routingLocalModel: v.slice(6) })
-        else ecrire({ routingDecider: 'cloud', routingDeciderModel: v.slice(6) })
-      }
-      const decCourant = decideurs.find((x) => 'cloud:' + x.cle === valeurDec)
-      const decDecision = decisions.find((x) => 'cloud:' + x.cle === valeurDec)
-      const decLigne = valeurDec.indexOf('gpu:') === 0
-          ? kt('Mon GPU · la demande ne sort pas de tes GPU · payé sur tes crédits. Tant que le GPU se réveille, les règles simples décident.', 'My GPU · the request does not leave your GPUs · paid from your credits. While the GPU wakes up, the simple rules decide.')
-        : priveForce
-          ? kt('Mode « Privé » : la demande est lue sur cet ordinateur (Ollama), Kybernos Cloud ne la voit pas.', '“Private” mode: the request is read on this computer (Ollama); Kybernos Cloud does not see it.')
-        : reg.decider === 'rules'
-        ? kt('Mots en français et en anglais · instantané · sans modèle. C’est aussi le repli quand le modèle de décision ne répond pas.', 'Words in French and English · instant · no model. Also the fallback when the decision model does not answer.')
-        : localForce && reg.decider !== 'local'
-          ? kt('Mode « Local seulement » : la demande est lue sur cet ordinateur (Ollama), rien ne sort. Repasse en « Meilleure réponse » pour un modèle de Kybernos Cloud.', '“Local only” mode: the request is read on this computer (Ollama), nothing leaves. Switch back to “Best answer” for a Kybernos Cloud model.')
-        : reg.decider === 'local'
-          ? kt('Sur cet ordinateur (Ollama) · gratuit · rien ne sort de la machine pour trier.', 'On this computer (Ollama) · free · nothing leaves the machine to be sorted.')
-          : decDecision !== undefined
-            ? kt('Kybernos Cloud · un modèle de décision : il classe la demande (domaine, niveau) avec une probabilité, il n’écrit rien', 'Kybernos Cloud · a decision model: it classifies the request (field, level) with a probability, it writes nothing') + (typeof decDecision.prix === 'number' ? ' · ~$' + (decDecision.prix * 0.0008).toFixed(5) + kt(' par choix', ' per choice') : '') + '.'
-          : kt('Kybernos Cloud · un modèle fait pour décider : rapide, peu cher, suit un format strict', 'Kybernos Cloud · a model suited to deciding: fast, cheap, follows a strict format') + (decCourant ? ' · ~$' + (decCourant.prix * 0.0003).toFixed(4) + kt(' par choix', ' per choice') : '') + '.'
+      const { select: decSelect, ligne: decLigne } = decideurVue(info, reg, ecrire)
       const cache = info.cache || {}
       const cacheTxt = typeof cache.hitPct === 'number'
         ? cache.hitPct + ' % cache hit' + (typeof cache.savingPct === 'number' ? ' · −' + cache.savingPct + kt(' % sur l’entrée', ' % on input') : '')
@@ -1194,25 +1336,7 @@ window.__ModuleLoader__.load({
                 kt('Utiliser tous les modèles connectés', 'Use all connected models'))) : null,
             // No « Auto Mode » switch here (owner, 2026-12-08): Auto is always there, picked in the composer like any model.
             ligne(kt('Modèle de décision', 'Decision model'), decLigne,
-              h('label', { className: 'kar-sel' },
-                h('select', { 'data-kb': 'routing-decider', 'aria-label': kt('Modèle de décision', 'Decision model'), value: valeurDec, disabled: localForce && reg.decider !== 'local', onChange: (e) => choisirDec(e.target.value) },
-                  h('optgroup', { label: kt('Mon GPU', 'My GPU') },
-                    gpus.length === 0
-                      ? h('option', { value: 'gpu:', disabled: true }, kt('aucun : pas de modèle texte sur tes GPU', 'none: no text model on your GPUs'))
-                      : gpus.map((x) => h('option', { key: x.cle, value: 'gpu:' + x.cle }, nomGpu(x.cle)))),
-                  decisions.length > 0 ? h('optgroup', { label: kt('Kybernos Cloud · modèles de décision', 'Kybernos Cloud · decision models') + (reg.mode === 'private' ? kt(' (pas en mode Privé)', ' (not in Private mode)') : '') },
-                    decisions.map((x) => h('option', { key: x.cle, value: 'cloud:' + x.cle, disabled: reg.mode === 'private' }, x.nom))) : null,
-                  // Only the decision models of the server (owner, 2026-12-08): a language model is offered here only by a server that has none,
-                  // or when it is the one already chosen (kept visible so the menu does not lie about what reads).
-                  decisions.length === 0
-                    ? h('optgroup', { label: kt('Kybernos Cloud · modèles faits pour décider', 'Kybernos Cloud · models suited to deciding') },
-                      decideurs.length === 0 ? h('option', { value: 'cloud:', disabled: true }, kt('aucun : connecte Kybernos Cloud', 'none: connect Kybernos Cloud')) : decideurs.map((x) => h('option', { key: x.cle, value: 'cloud:' + x.cle, disabled: reg.mode === 'private' }, x.nom)))
-                    : (decCourant !== undefined && decDecision === undefined ? h('optgroup', { label: kt('Choix actuel · modèle de langage', 'Current choice · language model') }, h('option', { value: 'cloud:' + decCourant.cle }, decCourant.nom)) : null),
-                  h('optgroup', { label: kt('Sur cet ordinateur (Ollama)', 'On this computer (Ollama)') },
-                    locaux.length === 0
-                      ? h('option', { value: 'local:' + reg.localModel, disabled: true }, kt('aucun : Ollama n’a pas de modèle', 'none: Ollama has no model'))
-                      : locaux.map((n) => h('option', { key: n, value: 'local:' + n }, n))),
-                  h('optgroup', { label: kt('Sans modèle', 'No model') }, h('option', { value: 'rules' }, kt('Règles simples', 'Simple rules'))))), null, true),
+              decSelect, null, true),
             // One cursor between Better, Cheaper and Faster (owner, 2026-12-08), in place of the Cheaper–Better slider. A profile that only
             // has the old slider starts from its position, with no speed.
             (() => {
@@ -1614,6 +1738,32 @@ window.__ModuleLoader__.load({
       '.kam-kind2{font-size:11px;font-weight:600;margin-left:6px}',
       '.kam-score{font-size:11.5px;margin-left:6px;opacity:.8}',
       '.kam-why{font-size:12px;color:var(--dsw-alias-label-tertiary);padding:2px 12px 6px}',
+      // The picker's Auto Mode pane (lot 3): inside the seat, so its colours are the seat's own variables.
+      '.kap{display:flex;flex-direction:column;gap:10px;font-size:12.5px;line-height:1.45;color:var(--ink,var(--dsw-alias-label-primary))}',
+      '.kap-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.kap-h b{font-size:13px}',
+      '.kap-dim{color:var(--muted,var(--dsw-alias-label-secondary));font-size:12px}',
+      // The ⓘ: a round mark inside a plain button, so a phone's 44 px touch target does not stretch the circle.
+      '.kap-i{display:inline-flex;align-items:center;justify-content:center;flex:none;border:0;background:none;padding:0 2px;cursor:pointer;color:var(--muted,var(--dsw-alias-label-secondary))}',
+      '.kap-i span{width:16px;height:16px;box-sizing:border-box;border-radius:50%;border:1px solid var(--line,var(--dsw-alias-border-l2));font:italic 10.5px/14px Georgia,serif;text-align:center}',
+      '.kap-i.on span{background:var(--ink,var(--dsw-alias-label-primary));color:var(--paper,var(--dsw-alias-bg-layer-1));border-color:transparent}',
+      '.kap-tip{display:flex;flex-direction:column;gap:5px;padding:9px 10px;border-radius:10px;background:var(--paper,var(--dsw-alias-bg-layer-1));border:1px solid var(--line,var(--dsw-alias-border-l2));font-size:12px}',
+      '.kap-tip button{align-self:flex-end;border:0;border-radius:8px;padding:2px 10px;font:inherit;font-size:11.5px;background:var(--tint,var(--dsw-alias-bg-layer-3));color:inherit;cursor:pointer}',
+      '.kap-niv{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line,var(--dsw-alias-border-l2));border-radius:10px;padding:8px 10px}',
+      '.kap-niv ol{margin:0;padding:0 0 0 18px;display:flex;flex-direction:column;gap:4px}.kap-niv li b{margin-right:5px}.kap-niv li span{color:var(--muted,var(--dsw-alias-label-secondary))}',
+      '.kap-phrase{margin:0;padding:8px 10px;border-radius:10px;background:var(--tint,var(--dsw-alias-bg-layer-3));border:1px solid var(--line,var(--dsw-alias-border-l2))}',
+      '.kap-scope{display:flex;align-items:center;gap:4px 6px;flex-wrap:wrap}.kap-scope>.kap-dim{flex-basis:100%}.kap-scope .kaa-seg{flex:1;min-width:0}.kap-scope .kaa-seg-btn{white-space:nowrap;padding:0 6px}.kap-scope .kaa-seg-btn:disabled{opacity:.5;cursor:not-allowed}',
+      '.kap-lean{display:flex;align-items:center;gap:8px}.kap-lean .kar-tri{width:120px;max-width:120px;margin:0;flex:none}.kap-lean .kar-tri-v{display:none}',
+      // The seat sizes every svg of its own as an icon (17 px): the triangle takes its width back.
+      '.kap .kap-lean .kar-tri svg{width:120px;height:auto;flex:none}',
+      '.kap-presets{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}.kap-presets .kaa-seg-btn{flex:none;height:26px;text-align:left}',
+      '.kap-dec .kar-sel,.kap-dec select{width:100%;min-width:0;box-sizing:border-box}',
+      '.kap-mem{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line,var(--dsw-alias-border-l2));padding-top:9px}',
+      '.kap-mem ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px}.kap-mem li{display:flex;gap:6px;align-items:flex-start}',
+      '.kap-tag{flex:none;font-size:11px;border-radius:7px;padding:0 6px;background:var(--tint,var(--dsw-alias-bg-layer-3));color:var(--accent,var(--dsw-alias-brand-primary))}',
+      '.kap-lien{align-self:flex-start;border:0;background:none;padding:0;font:inherit;font-size:12px;color:var(--accent,var(--dsw-alias-brand-primary));cursor:pointer}',
+      '.kap-err{color:var(--dsw-alias-state-error-primary);font-size:12px}',
+      '.kap-use{margin-top:auto;cursor:pointer}',
+      '.kap-i:focus-visible,.kap-lien:focus-visible,.kap-use:focus-visible{outline:2px solid var(--accent,var(--dsw-alias-brand-primary));outline-offset:2px}',
       '@media (max-width:1180px){.kar-cols{grid-template-columns:1fr}}',
       '@media (max-width:900px){.kar-m6{grid-template-columns:1fr;grid-template-areas:"a" "c" "b"}.kar-sigs{flex-direction:row;flex-wrap:wrap}.kar-sig{width:auto}}',
       '@media (max-width:640px){.kaa-ligne{flex-direction:column;gap:8px}.kaa-chips-col,.kaa-classifier{width:100%}.kar-tryrow{flex-wrap:wrap}}'
@@ -1621,7 +1771,9 @@ window.__ModuleLoader__.load({
 
     return {
       // The two pages, for the tests (they render them with a fake React): the « AI Routing » page and its folded delegations part.
-      pages: { routing: KbRoutingPage, delegations: KbAutoSettings },
+      pages: { routing: KbRoutingPage, delegations: KbAutoSettings, autoPane: KbAutoPane },
+      // The pane's pure pieces, for the tests.
+      autoPane: { PENCHANTS, penchantDe, triangleDe, phraseAuto, notesRoutage, AUTO_REGARDER },
       inject: ['slots'],
       apply (ctx) {
         const slots = ctx.slots
@@ -1646,7 +1798,14 @@ window.__ModuleLoader__.load({
           if (typeof document.addEventListener === 'function') document.addEventListener('click', surChoixModele, true)
           document.addEventListener?.('kbmsl:model-confirmed', modelConfirmed)
           document.addEventListener?.('kbmsl:auto-settings', openAutoSettings)
+          // The pane's « Use Auto Mode » (lot 3): the same as a click on the Auto Mode row.
+          const autoUse = () => { ecrireSessionAuto(true) }
+          document.addEventListener?.('kbmsl:auto-use', autoUse)
+          // The seat renders the « Auto Mode settings » pane from here: the triangle and the decision model stay the AI Routing page's own.
+          if (typeof window !== 'undefined') window.__KB_AUTO_PANE__ = KbAutoPane
           return () => {
+            document.removeEventListener?.('kbmsl:auto-use', autoUse)
+            if (typeof window !== 'undefined' && window.__KB_AUTO_PANE__ === KbAutoPane) delete window.__KB_AUTO_PANE__
             clearInterval(tic)
             if (typeof document.removeEventListener === 'function') document.removeEventListener('click', surChoixModele, true)
             document.removeEventListener?.('kbmsl:model-confirmed', modelConfirmed)
