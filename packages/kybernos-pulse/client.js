@@ -164,12 +164,13 @@ window.__ModuleLoader__.load({
             w.list.rows.map((r) => '<tr>' + r.map((x) => '<td>' + esc(x) + '</td>').join('') + '</tr>').join('') + '</tbody></table>' + (w.list.total > w.list.rows.length ? '<p class="kbpu-wn">' + esc(kn('{n} sur {total}', '{n} of {total}', { n: w.list.rows.length, total: w.list.total })) + '</p>' : '') + '</div>' : '') +
           '<p class="kbpu-wn">' + esc(bits.join(' · ')) + '</p>')
       }
-      const widgetsBody = (list, now) => (list.length > 0
-        ? '<div class="kbpu-ws">' + list.map((w) => widgetHTML(w, now)).join('') + '</div>'
+      // `desktop`: true or false in the Mac app, which can put them on the desktop; undefined in the floating window, which cannot.
+      const widgetsBody = (list, now, desktop) => (list.length > 0
+        ? (typeof desktop === 'boolean' ? '<button class="kbpu-wd" data-act="desktop">' + esc(desktop ? kt('Retirer du bureau', 'Remove from the desktop') : kt('Poser sur le bureau', 'Put on the desktop')) + '</button>' : '') + '<div class="kbpu-ws">' + list.map((w) => widgetHTML(w, now)).join('') + '</div>'
         : '<div class="kbpu-empty"><b>' + esc(kt('Pas encore de widget', 'No widget yet')) + '</b><span>' + esc(kt('Demande à Kaby « fais-moi un widget de… », puis appuie sur « Garder ».', 'Ask Kaby “make me a widget of…”, then press “Garder”.')) + '</span></div>')
 
       // The panel of the floating window, as one HTML string: no framework in a window of its own, one delegated click handler.
-      // `m` = { snap, tab, filter, now, mark, widgets } where `mark` is the brand mark's data address ('' when the brand bundle is absent).
+      // `m` = { snap, tab, filter, now, mark, widgets, desktop } where `mark` is the brand mark's data address ('' when the brand bundle is absent).
       const panelHTML = (m) => {
         const snap = m.snap
         const h = hero(snap)
@@ -201,7 +202,7 @@ window.__ModuleLoader__.load({
             '<button type="button" class="kbpu-xs lg" data-act="gear" title="' + esc(kt('Réglages du widget dans Kybernos', 'Widget settings in Kybernos')) + '" aria-label="' + esc(kt('Réglages du widget dans Kybernos', 'Widget settings in Kybernos')) + '">' + svg('gear') + svg('up', 'lk') + '</button></header>' +
           '<div class="kbpu-hero"><span class="kbpu-hi ' + h.tone + '">' + svg(h.tone === 'bad' ? 'failed' : h.tone === 'ask' ? 'waiting' : h.tone === 'run' ? 'run' : 'done') + '</span><div><h2>' + esc(h.title) + '</h2><p>' + esc(h.sub) + '</p></div></div>' +
           '<div class="kbpu-tabs" role="tablist">' + tab('inbox', kt('Boîte', 'Inbox'), todo.length > 0 ? todo.length : results.filter((x) => x.unread).length) + tab('now', kt('En cours', 'Now'), snap.running.length) + (Array.isArray(m.widgets) ? tab('widgets', kt('Widgets', 'Widgets'), 0) : '') + '</div>' +
-          '<div class="kbpu-body" id="kbpu-body">' + (m.tab === 'now' ? nowBody : m.tab === 'widgets' && Array.isArray(m.widgets) ? widgetsBody(m.widgets, m.now) : inboxBody) + '</div>' +
+          '<div class="kbpu-body" id="kbpu-body">' + (m.tab === 'now' ? nowBody : m.tab === 'widgets' && Array.isArray(m.widgets) ? widgetsBody(m.widgets, m.now, m.desktop) : inboxBody) + '</div>' +
           '<button type="button" class="kbpu-cta" data-act="kyb">' + esc(kt('Ouvrir Kybernos', 'Open Kybernos')) + svg('up') + '</button></div>'
       }
 
@@ -280,6 +281,8 @@ window.__ModuleLoader__.load({
         '.kbpu-w.sm .kbpu-wk dd{font-size:28px}',
         '.kbpu-wk dt,.kbpu-wn{margin:0;font-size:11.5px;line-height:1.4;color:var(--dsw-alias-label-tertiary,#8a9096)}',
         '.kbpu-wn{margin-top:8px}',
+        '.kbpu-wd{flex:none;align-self:flex-start;margin-bottom:8px;min-height:32px;padding:0 12px;border:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.1));border-radius:10px;background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:600;cursor:pointer}',
+        '.kbpu-wd:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.06))}',
         '.kbpu-wb,.kbpu-wl{margin-top:12px}',
         '.kbpu-wb div{display:grid;grid-template-columns:minmax(0,34%) minmax(0,1fr) auto;gap:8px;align-items:center;padding:3px 0;font-size:12px}',
         '.kbpu-wb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-secondary,#cfd3d6)}',
