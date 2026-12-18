@@ -355,6 +355,18 @@
     width: auto !important;
     max-width: none !important;
   }
+  /* In a chat the text scrolls behind the card: the strip under it (its 16 px, the keyboard, the safe area) is the page's colour, or a line of the answer shows below the message box. */
+  html[data-kbmob-view="chat"] [data-composer-seat]::before {
+    content: '';
+    position: fixed;
+    z-index: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(40px + var(--kbmob-kbd, 0px) + var(--kb-sab, env(safe-area-inset-bottom, 0px)));
+    background: var(--dsw-alias-bg-base);
+    pointer-events: none;
+  }
   /* --kbmob-notice: the height of the notices above the card, measured by client.js (0 without one): the chat keeps room for them too, so its last line can be read. */
   [data-slot="root"] div:has(> div > [data-slot="conversation.composer"] [data-composer-card]) {
     padding-bottom: calc(156px + var(--kbmob-notice, 0px)) !important;
@@ -780,7 +792,7 @@
     padding-bottom: 6px;
   }
   [data-shortcut-modal="settings"][data-kbmob-page] > div:first-child::after {
-    content: attr(data-kbmob-back);
+    content: attr(data-kbmob-name);
     display: flex;
     align-items: center;
     height: 44px;
@@ -900,8 +912,8 @@
     white-space: nowrap !important;
     text-overflow: ellipsis;
   }
-  /* One back sign in Settings: the list's « Back to workspace » arrow is drawn as the chevron the pages use (seen on a phone: three different ones). */
-  [data-shortcut-modal="settings"] button.kbsb[data-kbmob-title] > svg path + path {
+  /* One back sign in Settings: the list's « Back to workspace » arrow is drawn as the chevron the pages use (seen on a phone: three different ones). The icon draws its shaft first, then the head. */
+  [data-shortcut-modal="settings"] button.kbsb[data-kbmob-title] > svg path:has(+ path) {
     display: none;
   }
   /* Settings is a page, not a dialog box: edge to edge (the rule above left a gap of 8 px each side, 17 on 0.2.1's wider panel) */
@@ -1378,17 +1390,17 @@
   /* HOME, calmer (owner, 2026-11-08), then the sizes of the mock-up of 2026-11-26: every size is the one seen on the screen (written divided by the app's text zoom), nothing under
    * 15.5 px. The hint of the message box is as large as the text typed in it, and the model name has the same look on Home and in a conversation. */
   [data-slot="conversation.hero.brand.mark"] svg {
-    width: 24px !important;
-    height: 26px !important;
+    width: 28px !important;
+    height: 30px !important;
   }
   *:has(> [data-kb-hero]) {
     row-gap: 6px !important;
     column-gap: 10px !important;
   }
-  /* The K and a headline of three words at most (« A blank page »): 26 px / 500 as seen (mock-up of 2026-11-26), and no « Beta » badge beside it. */
+  /* The K and a headline of three words at most (« A blank page »): 30 px / 500 as seen (26 px until 2026-12-18: the owner found the phone's screens too small), and no « Beta » badge beside it. */
   [data-kb-hero],
   [data-kb-hero] * {
-    font-size: 26px !important;
+    font-size: 30px !important;
     font-weight: 500 !important;
     line-height: 1.25 !important;
   }
@@ -1437,6 +1449,10 @@
   [data-composer-card] [data-kb="model-seat"] svg {
     width: 16px !important;
     height: 16px !important;
+  }
+  /* Assistant says « Auto », no more: which model Kaby picked stays on Work and Coding (kybernos-auto writes both words). */
+  html[data-kb-mode="simple"]:not([data-kb-theme-id="dev"]) [data-composer-card] [data-kb="model-seat"] [data-kb="auto-seat-model"] {
+    display: none !important;
   }
   /* The one line the app writes above the composer when no chat could be opened by itself (client.js, startHomeRecovery): what to do, in plain words. */
   [data-kbmob-pick-line] {
@@ -1502,6 +1518,34 @@
     width: 20px;
     height: 20px;
     flex: 0 0 auto;
+  }
+  /* The person's own apps (kybernos-plugin, `pinned-app-row`) and the engine's pinned pages (« Code review ») read as the rows above them: the same letters, the same
+   * 20 px icon in the same column. On Assistant and Coding the three buttons of an app's row and « Add app » are not drawn: Work keeps them. */
+  [data-slot="sidebar"] [data-kb="pinned-apps"] [data-kb="pinned-app-row"],
+  [data-slot="sidebar"] [data-kb="pinned-apps"] [data-kb="pinned-app-add"] {
+    min-height: 44px;
+    gap: 12px;
+    padding: 0 0 0 15px;
+    border-radius: var(--kbmob-r-sm);
+    font-size: var(--kbmob-t-row);
+    font-weight: 500;
+    opacity: 1;
+  }
+  [data-slot="sidebar"] [data-kb="pinned-apps"] [data-kb="pinned-app-row"] > span:first-child,
+  [data-slot="sidebar"] [data-kb="pinned-apps"] [data-kb="pinned-app-add"] > span:first-child {
+    width: 20px;
+    height: 20px;
+    font-size: 18px;
+  }
+  [data-slot="sidebar"] [data-kb="pinned-apps"] [data-kb="pinned-app-row"] > span:first-child > * {
+    width: 20px;
+    height: 20px;
+  }
+  html[data-kb-mode="simple"] [data-slot="sidebar"] [data-kb="pinned-apps"] :is([data-kb="pinned-app-add"], [data-kb="pinned-app-row"] > span:last-child:not(:nth-child(2))) {
+    display: none;
+  }
+  [data-slot="sidebar"] nav:has([data-slot="sidebar.panellist"]) > div:not(:has(.kb4-menu)) > button:first-child {
+    padding-inline-start: 15px;
   }
   /* The gaps around the entries: New chat to the first entry (9 px) and the last entry to the "Workspaces" label (21 px) lose a few pixels each; the label keeps
    * room above it (it is a title, not a row). */
@@ -1661,6 +1705,131 @@
     height: 18px !important;
   }
 
+  /* SETTINGS, a page as a phone's own settings (2026-12-18). The bar: one way back at the left, the page's name in the middle, its help at the right; no cross (the list has the way out), no second title. */
+  [data-shortcut-modal="settings"][data-kbmob-page]:has(> div:first-child + nav) > nav + div {
+    display: none !important;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page]:has(> div:first-child + nav) > div:first-child {
+    grid-area: 1 / 1 / 2 / 3 !important;
+    padding: calc(4px + var(--kb-sat, env(safe-area-inset-top, 0px))) 56px 4px 8px !important;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] > div:first-child::after {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    text-align: center;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-ptitle] {
+    font-size: 0 !important;
+    line-height: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] :is(.kbhp-head:has(> [data-kbmob-ptitle]) > .kbhp-wrap, .kbhp-head:has(> [data-kbmob-ptitle]) > .kbhp-tail, [data-kbmob-ptitle] .kbhp-wrap) {
+    position: fixed !important;
+    top: calc(4px + var(--kb-sat, env(safe-area-inset-top, 0px)));
+    inset-inline-end: 8px;
+    z-index: 3;
+    margin: 0 !important;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] .kbhp-head:has(> [data-kbmob-ptitle]) {
+    height: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: 0 !important;
+    line-height: 0 !important;
+  }
+  /* The help of a page is a sheet from the bottom, over a dimmed page. */
+  [data-shortcut-modal="settings"][data-kbmob-page] .kbhp-pop {
+    position: fixed !important;
+    inset: auto 0 0 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: 80dvh !important;
+    padding-bottom: calc(24px + var(--kb-sab, env(safe-area-inset-bottom, 0px))) !important;
+    border: 0 !important;
+    border-radius: 22px 22px 0 0 !important;
+    box-shadow: 0 0 0 100vmax color-mix(in srgb, black 55%, transparent) !important;
+  }
+  /* A row: the label and its control on one line, what it means under both, over the whole width. */
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-row][data-kbmob-row] {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    align-items: center !important;
+    gap: 0 14px !important;
+    min-height: 56px;
+    padding-block: 8px !important;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-row] > :first-child {
+    display: contents !important;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-row] > :first-child > :first-child {
+    grid-area: 1 / 1;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-row] > :first-child > :not(:first-child) {
+    grid-column: 1 / -1;
+    margin-top: 2px;
+    color: var(--kbmob-dim);
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-row] > :first-child > :not(:first-child):not([data-kbmob-whole], :has(button, a, svg)) {
+    display: -webkit-box !important;
+    overflow: hidden !important;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-row] > :last-child {
+    grid-area: 1 / 2;
+    justify-self: end;
+    margin: 0 !important;
+  }
+  /* the value of a choice is a word and its chevron, as dim as a value is on a phone; the whole word is in the sheet it opens */
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-row="value"] > :last-child {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 44vw !important;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-row="value"] > :last-child :is(button, select),
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-row="value"] > :is(button, select):last-child {
+    min-width: 0 !important;
+    text-overflow: ellipsis;
+    padding-inline: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: var(--kbmob-dim) !important;
+    text-align: end;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-row="value"] > :not(button, select):last-child {
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-row="value"] > :not(button, select):last-child > :is(button, select) {
+    max-width: 100% !important;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-chips] {
+    box-sizing: border-box;
+    width: 0 !important;
+    min-width: 100% !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, black calc(100% - 28px), transparent);
+    mask-image: linear-gradient(90deg, black calc(100% - 28px), transparent);
+    padding-inline-end: 28px !important;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-chips] > button {
+    flex: none !important;
+    white-space: nowrap !important;
+  }
+  /* the card that holds the rows: a tone, no line around it; a hairline between two rows is the rows' own */
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-group] {
+    border: 0 !important;
+    border-radius: 14px !important;
+    corner-shape: round;
+    background: var(--kbmob-card) !important;
+  }
   /* PAGES: the title of a page shares the menu button's line (the rules belong to the core plugin, which owns the kb6- header: .kb6-headrow in
    * kybernos-plugin/client.js, same 600 px); what this sheet adds is the numbers they read (--kbmob-head, --kbmob-fs-title, --kbmob-pad).
    * The page's content starts BELOW that fixed band, whatever the engine does above it. The engine pads a global panel by 48 px (`[data-global-panel]`),
@@ -2703,13 +2872,22 @@
   /* The text of the messages (list item 33). The engine draws the chat in --dsh-content-font-size (set on <body> by General > Font size, 12 to 17 px, 15 by default), which a phone reads small, and bakes
    * the same number into its markdown font tokens (a `font:` shorthand with 15px in it), so changing the variable alone moves the bubble and not the answer. Here the chat takes 17 px by default
    * (`--kbmob-t-body`, see « The scale « as an app » » above; the Theme's « Message text » setting gives 15, 19 and 21 by changing the same variable on the same element, which wins by specificity) and the
-   * answer's markdown is told to use it: the wrapper the engine marks for text interaction and the inline pieces that carry their own `font:` (bold, italic, links, list items). Headings and tables keep
+   * answer's markdown is told to use it: the wrapper the engine marks for text interaction and the inline pieces that carry their own `font:` (bold, italic, links, list items). Headings keep
    * their own sizes. Code follows the size: 15.5 to 17 px; a block scrolls sideways, it never wraps. The menu is not touched: the variable is set on the chat, not on the page.
    * These are the sizes at the phone's normal font setting: the WebView's text zoom applies on top, which `text-size-adjust` does not stop. */
   [data-slot="conversation.chat.flow"] {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     --dsh-content-font-size: var(--kbmob-t-body) !important;
+  }
+  /* The person's message ends on the text's right edge: the engine moves it 16 px to the left, where it left the column on a phone. */
+  [data-chat-flow-kind="user"] {
+    margin-inline: 0 !important;
+  }
+  /* A table of an answer is read like the rest: 16 px under a text of 19 (the engine's 13 px stayed while the text grew). */
+  [data-slot="conversation.chat.flow"] :is(th, td) {
+    font-size: .85em !important;
+    line-height: 1.4 !important;
   }
   /* (an answer still being written carries no interaction mark yet: it was drawn small, then jumped to the size when it ended) */
   [data-slot="conversation.chat.flow"] [data-streaming="true"] div:has(> :is(p, ul, ol, blockquote)),
@@ -3022,6 +3200,10 @@
     font-weight: 600 !important;
     line-height: 1.4 !important;
   }
+  /* the box of header actions beside the title takes what it holds, not half of the bar (« Plan my we… » had 134 px of 274) */
+  html[data-kbmob-view="chat"] [data-slot="conversation.session.header"] nav[aria-label] + div {
+    flex: 0 0 auto !important;
+  }
   /* Home has no chat title: the bar writes « New chat » in its place (`data-kbmob-title`, client.js). */
   html[data-kbmob-view="home"] .kbmob-chatbar[data-kbmob-title]::before {
     content: attr(data-kbmob-title);
@@ -3206,7 +3388,7 @@
   }
 
   /* ── A MESSAGE'S ACTIONS (mock-up of 2026-11-26). Hidden until a tap (the Kybernos plugin sets `data-kb-msg-actions` and hides the rows). Under your own message: Copy and Edit, icons only,
-   * at the end of the line; the time is not drawn. Under an answer: Copy, Cite, Read aloud, the two thumbs and Report, in six equal columns across the text (and 8 px past it on each
+   * at the end of the line; the time is not drawn. Under an answer: Copy, Cite, Read aloud, the two thumbs and Report, in columns across the text (Report's is 44 px) (and 8 px past it on each
    * side). Report keeps its place at the end (the form opens under the line); Branch is not drawn on a phone. No « Share »: the phone's WebView cannot open the system's share sheet. */
   html[data-kb-msg-actions="tap"] [data-clock="start"] {
     justify-content: flex-end;
@@ -3273,15 +3455,19 @@
   html[data-kb-msg-actions="tap"] [data-turn-tail] [data-slot="conversation.chat.assistant-actions"] [data-kb-rating] [role="group"] > button {
     flex: 1 1 0;
   }
+  /* Assistant keeps the essentials under an answer: the emoji reaction stays on Work and Coding */
+  html[data-kb-mode="simple"]:not([data-kb-theme-id="dev"])[data-kb-msg-actions="tap"] [data-turn-tail] [data-kb="reactions-react"] {
+    display: none !important;
+  }
   /* what the engine draws after the plugins' slot: its Branch button and its usage mark */
   html[data-kb-msg-actions="tap"] [data-turn-tail] > [data-clock="end"] > [data-slot="conversation.chat.assistant-actions"] ~ button,
   html[data-kb-msg-actions="tap"] [data-turn-tail] > [data-clock="end"] > span {
     display: none !important;
   }
-  /* the sixth column, left free for the flag drawn over it */
+  /* the last column, 44 px, left free for the flag drawn over it (a sixth of the line until the emoji and « … » joined it: the flag then sat on « … ») */
   html[data-kb-msg-actions="tap"] [data-turn-tail]:has([data-kb="report-tail"] > button[data-act="report-open"]) > [data-clock="end"]::after {
     content: "";
-    flex: 1 1 0;
+    flex: 0 0 44px;
     order: 8;
     height: 44px;
   }
@@ -3294,7 +3480,7 @@
     justify-content: center;
     top: 2px;
     inset-inline-end: -8px !important;
-    width: calc((100% + 16px) / 6) !important;
+    width: 44px !important;
     height: 44px;
   }
   html[data-kb-msg-actions="tap"] [data-slot="conversation.chat.turnTail"] [data-kb="report-tail"] > button[data-act="report-open"] {

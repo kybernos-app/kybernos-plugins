@@ -80,7 +80,7 @@ const typeSearch = async (q) => {
 }
 /** The Settings pages that are drawn (by the hook of their cell, never by a label). */
 /** The display mode is kept on the host (`/kybernos-mobile/mode`) as well as in the page: a run that chose « Advanced » would leave the next page, and the next run, in the full app. */
-const autoMode = () => ev(`(async () => { localStorage.removeItem('kybernos.mode.v1'); const r = await fetch('/kybernos-mobile/mode', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ pref: 'auto', at: Date.now() }) }); return r.status })()`)
+const autoMode = () => ev(`(async () => { localStorage.removeItem('kybernos.mode.v1'); localStorage.removeItem('kybernos.mode.phone.v1'); const r = await fetch('/kybernos-mobile/mode', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ pref: 'auto', at: Date.now(), device: 'phone' }) }); return r.status })()`)
 /** Whether a thumb reaches what is drawn: the point in the middle of the first element matching `sel` belongs to it (a sheet under the dim page is drawn, and answers to nothing). */
 const reached = (sel) => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const b = e.getBoundingClientRect(); const t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return e.contains(t) })()`)
 const shownPages = () => ev(`[...document.querySelectorAll('${DIALOG} [class*="navList"] [data-kb-t]')].filter((c) => getComputedStyle(c).display !== 'none').map((c) => c.getAttribute('data-kb-t'))`)

@@ -869,6 +869,33 @@ console.log('Settings on a phone: a list of pages, then a page under a back bar'
   await new Promise((r) => setTimeout(r, 20))
   check('picking a page in the list shows the page', modalAttrs['data-kbmob-page'] === '1', modalAttrs)
   check('the back bar is labelled in the page language', pageAttrs['data-kbmob-back'] === 'Settings', pageAttrs)
+  check('the bar has a name to show (the page\'s own, « Settings » when the row has no text)', pageAttrs['data-kbmob-name'] === 'Settings', pageAttrs)
+  {
+    const src = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
+    const body = src.slice(src.indexOf('        let pull = null\n'), src.indexOf('        const PULL = '))
+    const removed = []
+    const box = { style: { transform: '' } }
+    const m = { lastElementChild: box, contains: () => true, removeAttribute: (k) => removed.push(k) }
+    const h = new Function('document', 'window', 'narrow', 'SETTINGS_PAGE_ATTR', body + '; return { onPullStart, onPullMove, onPullEnd }')({ querySelector: () => m }, { innerWidth: 390 }, () => true, 'data-kbmob-page')
+    const swipe = (from, pts, type = 'touchend') => {
+      h.onPullStart({ touches: [{ clientX: from, clientY: 300 }], target: {} })
+      let seen = ''
+      for (const [x, y] of pts) { h.onPullMove({ touches: [{ clientX: x, clientY: y }] }); seen = box.style.transform }
+      const [x, y] = pts[pts.length - 1]
+      h.onPullEnd({ type, changedTouches: [{ clientX: x, clientY: y }] })
+      const out = { seen, back: removed.length > 0, left: box.style.transform }
+      removed.length = 0
+      return out
+    }
+    const full = swipe(5, [[60, 302], [200, 304]])
+    check('a swipe from the left edge moves the page with the finger, then goes back to the list', full.seen === 'translateX(195px)' && full.back && full.left === '', full)
+    const down = swipe(5, [[8, 340], [200, 400]])
+    check('a vertical move that starts at the edge stays a scroll', !down.back && down.seen === '', down)
+    const mid = swipe(120, [[300, 300]])
+    check('a swipe that starts inside the page does nothing', !mid.back && mid.seen === '', mid)
+    const cut = swipe(5, [[200, 300]], 'touchcancel')
+    check('a cancelled touch puts the page back', !cut.back && cut.left === '', cut)
+  }
   fire(page, 300)
   check('a tap in the page is the page\'s own', 'data-kbmob-page' in modalAttrs)
   fire(Object.assign(page, { closest: (sel) => (sel === '[data-shortcut-modal="settings"]' ? modal : null) }), 20)

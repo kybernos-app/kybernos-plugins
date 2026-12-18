@@ -596,8 +596,8 @@
       },
       "aide": {
         "what": {
-          "fr": "Choisis ton thème : Assistant, Cowork, Creator ou ton métier. « Personnaliser » règle les couleurs, le fond d’écran, la police, le menu et l’animation d’attente.",
-          "en": "Pick your theme: Assistant, Cowork, Creator or your line of work. “Customize” sets the colors, wallpaper, font, menu and waiting animation."
+          "fr": "Choisis ton thème : Assistant, Work, Coding, Creator ou ton métier. « Personnaliser » règle les couleurs, le fond d’écran, la police, le menu et l’animation d’attente.",
+          "en": "Pick your theme: Assistant, Work, Coding, Creator or your line of work. “Customize” sets the colors, wallpaper, font, menu and waiting animation."
         },
         "steps": [
           {
@@ -605,8 +605,8 @@
             "en": "Tap a theme to see it large, on a computer or a phone, then “Use this theme”. “Undo” goes back to the one before."
           },
           {
-            "fr": "Avec Cowork, Creator ou un métier, « Personnaliser » ouvre les réglages ; « Thèmes » ramène à la liste.",
-            "en": "With Cowork, Creator or a line of work, “Customize” opens the settings; “Themes” brings the list back."
+            "fr": "Avec Work, Creator ou un métier, « Personnaliser » ouvre les réglages ; « Thèmes » ramène à la liste.",
+            "en": "With Work, Creator or a line of work, “Customize” opens the settings; “Themes” brings the list back."
           },
           {
             "fr": "Là, clique sur ce que tu veux changer, ou pars d’une ambiance (Travail, Dev, Études, Détente, Nuit).",

@@ -369,6 +369,7 @@ window.__ModuleLoader__.load({
   .kbvlt-right { padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0 }
   .kbvlt-searchrow { padding: 10px 12px 6px; display: flex; flex-direction: column; gap: 8px }
   .kbvlt-searchbox { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-tertiary) }
+  @media (max-width: 700px) { .kbvlt-searchbox { height: auto; min-height: 44px } }
   .kbvlt-searchbox input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 13px; color: var(--dsw-alias-label-primary); outline: 0 }
   .kbvlt-chips { display: flex; gap: 4px; flex-wrap: wrap }
   .kbvlt-list { overflow-y: auto; max-height: 520px; padding: 0 6px 8px }
@@ -1342,7 +1343,7 @@ window.__ModuleLoader__.load({
               h('div', { className: 'kbvlt-split' + (narrow ? ' narrow' : '') + (narrow && hasRight ? ' sel' : ''), 'data-kb': 'vault-split' },
                 h('div', { className: 'kbvlt-left' },
                   h('div', { className: 'kbvlt-searchrow' },
-                    h('div', { className: 'kbvlt-searchbox' }, svg('search'), h('input', { 'data-kb': 'vault-search', value: search, placeholder: kt('Rechercher dans le coffre…', 'Search the vault…'), 'aria-label': kt('Rechercher dans le coffre', 'Search the vault'), onChange: (ev) => setSearch(ev.target.value) })),
+                    h('div', { className: 'kbvlt-searchbox' }, /* the role keeps the phone layer from reading this pair as « a setting and its control » (two lines) */ h('span', { role: 'presentation' }, svg('search')), h('input', { 'data-kb': 'vault-search', value: search, placeholder: kt('Rechercher dans le coffre…', 'Search the vault…'), 'aria-label': kt('Rechercher dans le coffre', 'Search the vault'), onChange: (ev) => setSearch(ev.target.value) })),
                     h('div', { className: 'kbvlt-chips' }, FILTERS.map((f) => h('button', { type: 'button', key: f[0], className: 'kbvlt-chip', 'aria-pressed': filter === f[0], 'data-act': 'filter', 'data-v': f[0], onClick: () => setFilterTo(f[0]) }, f[1]() + (f[0] === 'all' ? ' (' + entries.length + ')' : ''))))),
                   h('div', { className: 'kbvlt-list', 'data-kb': 'vault-list' },
                     entries.length === 0 ? h('div', { className: 'kbvlt-empty' }, h('p', null, kt('Le coffre est vide.', 'The vault is empty.')))

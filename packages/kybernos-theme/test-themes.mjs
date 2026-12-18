@@ -109,13 +109,14 @@ section('the catalogue')
     LANG = lang
     const words = ids.map((id) => T.themeWords(id))
     check(lang + ': every theme has a name, a short name, a line and what it changes', words.every((w) => [w.name, w.short, w.tag, w.about].every((x) => typeof x === 'string' && x !== '')))
-    if (lang === 'en') check('en: no French left', !/[éèêàçù]|\b(et|des|pour|menu court)\b/i.test(json(words).replace(/Creator|Cowork/g, '')), json(words))
+    if (lang === 'en') check('en: no French left', !/[éèêàçù]|\b(et|des|pour|menu court)\b/i.test(json(words).replace(/Creator/g, '')), json(words))
     else check('fr: « tu », never « vous »', !/\b(vous|votre|vos)\b/i.test(json(words)))
     const said = lang === 'en' ? 'en' : 'fr'
     const off = T.THEMES.filter((t) => t.kind === 'trade').filter((t) => {
       const pack = JSON.parse(readFileSync(new URL('../kybernos-plugin/domains/' + t.pack + '.json', import.meta.url), 'utf8'))
       const w = T.themeWords(t.id)
-      return w.name !== pack.name[said] || w.tag !== pack.tagline[said]
+      // `dev` is the layout « Coding » on screen (owner, 2026-12-18); its pack stays the field « Development » of the first screen
+      return (t.id !== 'dev' && w.name !== pack.name[said]) || w.tag !== pack.tagline[said]
     }).map((t) => t.id)
     check(lang + ': a trade has the same name and line here and on the first screen of the app (its pack)', off.length === 0, off)
   }
@@ -266,6 +267,12 @@ section('a choice made elsewhere (the phone\'s sheet, ⌘K, the app)')
   display('simple', 'com')
   win.dispatchEvent(new CustomEvent('kb-mode-change')); await settle()
   check('entering one from there wears it', look().acc === '#c25e0a' && record().id === 'com' && host.field.profil === 'com')
+  // a phone that opens on its default (nobody chose on a phone) while the computer wears a trade: the field is the account's, so it stays
+  host.posts.length = 0
+  display('simple'); attrs.set('data-kb-mode-source', 'touch')
+  win.dispatchEvent(new CustomEvent('kb-mode-change')); await settle()
+  check('a page that only fell back on its default leaves a trade without touching the account\'s field', record().id === 'assistant' && host.posts.length === 0 && host.field.profil === 'com', { rec: record().id, posts: host.posts })
+  attrs.delete('data-kb-mode-source')
   stop()
 
   fresh(null, 'simple', 'edu')
@@ -321,6 +328,10 @@ section('the drawn preview, held to the app')
   attrs.set('data-kb-theme-id', 'droit')
   check('looking at a theme from inside a trade changes nothing to its menu', json(shown('assistant')) === json(before))
   attrs.clear()
+  // Coding (owner, 2026-12-18): the third layout, with rows of its own and the engine's « Code review » row
+  check('Coding has its own menu, the one the app puts up', json(shown('dev')) === json(['skills', 'aiteams', 'tasks', 'deliverables']) && json(shown('dev')) === json(asApp('locked-simple', 'dev')), shown('dev'))
+  check('the engine\'s own rows are kept in Coding and in no other short menu', T.previewPres(T.themeById('dev'), T.readState()).drawerPanels === 'shown' && T.previewPres(T.themeById('assistant'), T.readState()).drawerPanels === 'hidden' && T.previewPres(T.themeById('droit'), T.readState()).drawerPanels === 'hidden')
+  check('the seam names the three layouts: Assistant, Work, Coding', json(T.themesSeam.list().filter((t) => t.layout).map((t) => t.name)) === json(['Assistant', 'Work', 'Coding']), T.themesSeam.list())
   check('Cowork keeps every row', shown('cowork').length === new Set(ids).size)
   win.__KB_MENU_ENTRIES__ = undefined
 
@@ -516,7 +527,7 @@ section('the page (react-dom/server)')
     const ids = (kb) => [...p.matchAll(new RegExp('data-kb="' + kb + '" data-id="([A-Za-z0-9-]+)"', 'g'))].map((m) => m[1]).join()
     check('beside the phone: the settings of the screen shown, then « Sur cet appareil » and the six rows', ids('theme-screen-settings') === 'start' && ids('theme-pres') === 'newChatCards,composerSize' && ids('theme-row') === 'accent,mode,letters,wall,menu,shape' && p.indexOf('Écran « Nouveau chat »') < p.indexOf('Sur cet appareil') && p.indexOf('Sur cet appareil') > 0)
     check('...no whole styles nor « Plus de réglages » there, and the start screen has nothing more to unfold', ['theme-style', 'theme-keep', 'theme-more-settings', 'theme-pres-rest'].every((k) => kbs(p).indexOf(k) < 0))
-    check('...a two-value setting is a switch, the others a choice', /role="switch"[^>]*data-kb="theme-pres" data-id="composerSize" aria-checked="false"/.test(p) && /data-id="newChatCards"/.test(p) && /En ligne/.test(p) && /Grande zone pour écrire/.test(p))
+    check('...a two-value setting is a switch, the others a choice', /role="switch"[^>]*data-kb="theme-pres" data-id="composerSize" aria-checked="true"/.test(p) && /data-id="newChatCards"/.test(p) && /En ligne/.test(p) && /Grande zone pour écrire/.test(p))
     check('French: « tu » only', !/\b(vous|votre|vos)\b/i.test(textOf(p)))
     LANG = 'en'
     const pe = textOf(custom())
