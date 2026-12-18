@@ -58,7 +58,7 @@ An ended feed says why (« 2 h écoulées », « carte fermée »…) and asks K
 « Montre-moi la fiche de l’opportunité Atelier Nacre » opens one deal, contact or company of the person's HubSpot in a card. They change values in the
 card, see before and after, ask for the write, then approve it apart.
 
-1. `hubspot_record` reads the record through the connector seam of kybernos-composio and returns a card that holds a handle (`Record`, source kind
+1. `hubspot_record` reads the record through the connector seam of kybernos-composio and returns a card, ready to copy, that holds a handle (`Record`, source kind
    `connector`), never a value. The card reads the values on `/kybernos-adaptive-ui/record`, with the owner's session.
 2. The card prepares the change on the host (closed list of fields, checked values) and sends one chat message with a one-time number.
    `hubspot_apply` takes that number only: the model cannot change what is written.

@@ -119,5 +119,7 @@ export function createRecords ({ hubspot, now = Date.now }) {
     if (sent.ok !== true && sent.unsure !== true && keys.every((k) => after.values[k] === before[k])) return stop('failed', 'rejected', 'rejected')
     return stop('unsure', 'unsure', 'different')
   }
-  return { open, view, prepare, reset, apply, get }
+  /** The open record of this chat behind a handle, else null. */
+  const find = (handle, chat) => { const r = kept.get(handle); return r !== undefined && r.chat === chat ? r : null }
+  return { open, view, prepare, reset, apply, get, find }
 }
