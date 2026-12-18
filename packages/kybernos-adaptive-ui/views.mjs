@@ -142,8 +142,10 @@ export function viewTool (views, { list = offeredViews } = {}) {
   }
 }
 
+// A chat keeps the tools that exist when it opens, so the first one after a start misses a tool registered late: four looks a second for half a minute.
+const START = Array(120).fill(250)
 /** Registers the tool as soon as a view is offered; until then no model hears of it. The timers never hold DSH open. */
-export function offerTool (register, { list = offeredViews, schedule = setTimeout, delays = [500, 1500, 4000, 10000, 30000], every = 60000 } = {}) {
+export function offerTool (register, { list = offeredViews, schedule = setTimeout, delays = START, every = 60000 } = {}) {
   let timer
   const attempt = (i) => {
     const views = list()
