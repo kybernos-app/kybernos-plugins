@@ -1,7 +1,8 @@
 // What « Aider à améliorer Kybernos » would share, in one body: the counters of usage.js and the recipes of the widgets the person keeps. A recipe says which KINDS of
 // fields a widget reads and how it draws them. Titles, labels, table, field and option names, numbers and rows stay here: any of them can hold a client's name.
 // Nothing is sent yet: the page that shows this body is the only place it goes.
-import { BUCKETS, DAYS, SIZES, findDb } from "./trade.js"
+import { STYLE_NAMES } from "./styles.js"
+import { BUCKETS, DAYS, EVERY, SIZES, findDb } from "./trade.js"
 import { check as checkCounts, payload } from "./usage.js"
 
 export const SCHEMA = 2
@@ -21,8 +22,9 @@ export function bare(view, state) {
   const { metrics, chart, list: table } = view
   return {
     size: view.size,
+    ...(view.style && { style: view.style }),
     ...(metrics && { metrics: metrics.map((m) => ({ sum: m.sum ? kind(m.object, m.sum) : null, where: where(m) })) }),
-    ...(chart && { chart: { by: kind(chart.object, chart.by), sum: chart.sum ? kind(chart.object, chart.sum) : null, show: chart.show[0], where: where(chart) } }),
+    ...(chart && { chart: { by: kind(chart.object, chart.by), sum: chart.sum ? kind(chart.object, chart.sum) : null, show: chart.show[0], ...(chart.every && { every: chart.every }), where: where(chart) } }),
     ...(table && { list: { columns: table.columns.map((c) => kind(table.object, c)), sort: table.sort ? kind(table.object, table.sort) : null, where: where(table) } }),
   }
 }
@@ -49,10 +51,11 @@ export function check(body) {
   const where = (v) => many(v, 4, (c) => { keys(c, ["kind", "op"]); one(c.kind, KINDS); one(c.op, OPS) })
   const sum = [null, ...KINDS]
   many(widgets, MOST, (w) => {
-    keys(w, ["size", "metrics", "chart", "list"])
+    keys(w, ["size", "style", "metrics", "chart", "list"])
     one(w.size, SIZES)
+    if (w.style !== undefined) one(w.style, STYLE_NAMES)
     if (w.metrics !== undefined) many(w.metrics, 4, (m) => { keys(m, ["sum", "where"]); one(m.sum, sum); where(m.where) })
-    if (w.chart !== undefined) { keys(w.chart, ["by", "sum", "show", "where"]); one(w.chart.by, KINDS); one(w.chart.sum, sum); one(w.chart.show, BUCKETS); where(w.chart.where) }
+    if (w.chart !== undefined) { keys(w.chart, ["by", "sum", "show", "every", "where"]); if (w.chart.every !== undefined) one(w.chart.every, Object.keys(EVERY)); one(w.chart.by, KINDS); one(w.chart.sum, sum); one(w.chart.show, BUCKETS); where(w.chart.where) }
     if (w.list !== undefined) { keys(w.list, ["columns", "sort", "where"]); many(w.list.columns, 4, (c) => one(c, KINDS)); one(w.list.sort, sum); where(w.list.where) }
   })
   return true

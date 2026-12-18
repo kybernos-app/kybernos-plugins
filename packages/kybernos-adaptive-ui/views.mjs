@@ -4,7 +4,8 @@ import { writeGuard } from './session-guard.mjs'
 import { hostOK, literal, loadDefineTool, render } from './record-host.mjs'
 import { MAKE, makeTool, openWidgets, shapeNow, widgetsGuide, widgetsHandler, WIDGETS_ROUTE } from './widgets.mjs'
 import { publishWidgets } from './snapshot.mjs'
-import { BUCKETS, DAYS, blockOf, cardOf } from './src/trade.js'
+import { BUCKETS, DAYS, EVERY, blockOf, cardOf } from './src/trade.js'
+import { STYLE_NAMES } from './src/styles.js'
 
 export const POINT_REF = 'kybernos/adaptive-ui#view'
 export const ROUTE = '/kybernos-adaptive-ui/views'
@@ -55,7 +56,7 @@ export function validateView (raw, fileId) {
     return out
   })
   try {
-    if (!keys(raw, 'view', ['id', 'name', 'desc', 'asks', 'db', 'metrics', 'chart', 'list'])) return { ok: false, errors }
+    if (!keys(raw, 'view', ['id', 'name', 'desc', 'asks', 'db', 'metrics', 'chart', 'list', 'style'])) return { ok: false, errors }
     const value = { id: typeof raw.id === 'string' && ID.test(raw.id) ? raw.id : no('id', 'lower-case letters, digits or "-", 1 to 16') }
     if (value.id !== undefined && typeof fileId === 'string' && fileId !== value.id) no('id', 'must be the name of its file')
     value.name = text(raw.name, 'name', LIMITS.name)
@@ -69,18 +70,25 @@ export function validateView (raw, fileId) {
         return { label: text(m.label, at + '.label', LIMITS.label), object: key(m.object, at + '.object'), where: where(m.where, at + '.where'), ...(m.sum === undefined ? {} : { sum: key(m.sum, at + '.sum') }) }
       })
     }
-    if (raw.chart !== undefined && keys(raw.chart, 'chart', ['title', 'object', 'by', 'sum', 'where', 'show'])) {
+    if (raw.chart !== undefined && keys(raw.chart, 'chart', ['title', 'object', 'by', 'sum', 'where', 'show', 'every', 'better'])) {
       const show = many(raw.chart.show, 'chart.show', 1, BUCKETS.length)
       if (new Set(show).size !== show.length || !show.every((s) => BUCKETS.includes(s))) no('chart.show', 'distinct, among ' + BUCKETS.join(', '))
       value.chart = { title: text(raw.chart.title, 'chart.title', LIMITS.name), object: key(raw.chart.object, 'chart.object'), by: key(raw.chart.by, 'chart.by'), ...(raw.chart.sum === undefined ? {} : { sum: key(raw.chart.sum, 'chart.sum') }), where: where(raw.chart.where, 'chart.where'), show }
+      if (raw.chart.every !== undefined) value.chart.every = Object.hasOwn(EVERY, raw.chart.every) ? raw.chart.every : no('chart.every', 'one of ' + Object.keys(EVERY).join(', '))
+      if (raw.chart.better !== undefined) value.chart.better = ['more', 'less'].includes(raw.chart.better) ? raw.chart.better : no('chart.better', 'more or less')
     }
-    if (raw.list !== undefined && keys(raw.list, 'list', ['title', 'object', 'where', 'columns', 'sort', 'limit'])) {
+    if (raw.list !== undefined && keys(raw.list, 'list', ['title', 'object', 'where', 'columns', 'sort', 'limit', 'steps'])) {
       const columns = many(raw.list.columns, 'list.columns', 1, LIMITS.columns).map((c, i) => key(c, 'list.columns[' + i + ']'))
       if (new Set(columns).size !== columns.length) no('list.columns', 'distinct fields')
       const limit = raw.list.limit ?? 6
       if (!Number.isInteger(limit) || limit < 1 || limit > LIMITS.rows) no('list.limit', '1 to ' + LIMITS.rows)
       value.list = { title: text(raw.list.title, 'list.title', LIMITS.name), object: key(raw.list.object, 'list.object'), where: where(raw.list.where, 'list.where'), columns, ...(raw.list.sort === undefined ? {} : { sort: key(raw.list.sort, 'list.sort') }), limit }
+      if (raw.list.steps !== undefined) {
+        value.list.steps = many(raw.list.steps, 'list.steps', 2, 5)
+        if (new Set(value.list.steps).size !== value.list.steps.length || !value.list.steps.every((x) => typeof x === 'string' && DB.test(x))) no('list.steps', 'distinct option keys')
+      }
     }
+    if (raw.style !== undefined) value.style = STYLE_NAMES.includes(raw.style) ? raw.style : no('style', 'one of ' + STYLE_NAMES.join(', '))
     if (!value.metrics && !value.chart && !value.list) no('view', 'at least metrics, chart or list')
     return errors.length > 0 ? { ok: false, errors: errors.slice(0, 20) } : { ok: true, value }
   } catch (e) { return { ok: false, errors: ['the check itself failed'] } }

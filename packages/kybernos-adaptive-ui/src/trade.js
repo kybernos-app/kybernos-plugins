@@ -24,6 +24,8 @@ export const SIZES = ["small", "medium", "large"]
 /** The comparisons with today, in days. */
 export const DAYS = ["older_than", "within_last", "within_next"]
 const MOST = 8
+/** How a chart by a date cuts the time, and how many pieces it shows. */
+export const EVERY = { day: 7, week: 8, month: 6 }
 
 /** The database a view means: the one its template made, or the very one a widget of the person was made on. Never another one by guess. */
 export const findDb = (state, want, base) =>
@@ -45,6 +47,50 @@ const test = (values, c, today) => {
   const limit = c.than === undefined ? c.value : values[c.than]
   if (typeof v !== "number" || typeof limit !== "number") return false
   return c.op === "lte" ? v <= limit : v >= limit
+}
+
+const DAY = 864e5
+const iso = (t) => new Date(t).toISOString().slice(0, 10)
+const names = (t, o) => new Date(t).toLocaleDateString("fr-FR", { ...o, timeZone: "UTC" })
+/** The first day of the piece of time that holds this day. Weeks begin on Monday. */
+const startOf = (every, t) => {
+  const d = new Date(t)
+  return every === "day" ? t : every === "week" ? t - ((d.getUTCDay() + 6) % 7) * DAY : Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)
+}
+const back = (every, t, n) => (every === "month" ? Date.UTC(new Date(t).getUTCFullYear(), new Date(t).getUTCMonth() - n, 1) : t - n * DAY * (every === "week" ? 7 : 1))
+/** The last days, weeks or months up to today, the total of as many before them, and for days the whole of this month. A day to come is in none of them. */
+function overTime(every, rows, valueOf, today) {
+  const now = Date.parse(today + "T00:00:00Z")
+  const count = EVERY[every]
+  const starts = Array.from({ length: count }, (_, i) => back(every, startOf(every, now), count - 1 - i))
+  const first = back(every, starts[0], count)
+  const points = starts.map((t) => ({
+    label: every === "day" ? names(t, { weekday: "narrow" }) : every === "week" ? names(t, { day: "numeric", month: "numeric" }) : names(t, { month: "short" }),
+    name: every === "month" ? names(t, { month: "long", year: "numeric" }) : (every === "week" ? "semaine du " : "") + names(t, { day: "numeric", month: "long" }), value: 0,
+  }))
+  const from = startOf("month", now)
+  const month = { first: iso(from), today: new Date(now).getUTCDate(), values: Array(Math.round((back("month", from, -1) - from) / DAY)).fill(0) }
+  let before = 0
+  let none = 0
+  for (const r of rows) {
+    const t = Date.parse(valueOf.day(r) + "T00:00:00Z")
+    if (Number.isNaN(t)) { none++; continue }
+    if (t > now) continue
+    const at = starts.indexOf(startOf(every, t))
+    const amount = valueOf.amount(r)
+    if (at >= 0) points[at].value += amount
+    else if (t >= first && t < starts[0]) before += amount
+    if (t >= from) month.values[Math.round((t - from) / DAY)] += amount
+  }
+  return { points, before, none, ...(every === "day" && { month }) }
+}
+
+/** For an agenda: the rows from today on, the soonest first. What is behind is never « next ». */
+function comingOf(columns, fields, rows, limit, today) {
+  const when = columns.find((c) => fields.get(c).type === "date")
+  if (!when || !Number.isFinite(dayOf(today))) return {}
+  const ahead = rows.filter((r) => dayOf(r[when]) >= dayOf(today)).sort((a, b) => dayOf(a[when]) - dayOf(b[when]))
+  return { coming: { rows: ahead.slice(0, limit), total: ahead.length } }
 }
 
 /**
@@ -88,7 +134,15 @@ export function compute(view, state, records) {
     .filter(Boolean)
   const chart = part(view.chart, [view.chart?.by, view.chart?.sum], (rows, fields) => {
     const by = fields.get(view.chart.by)
-    const { sum } = view.chart
+    const { sum, every, better } = view.chart
+    if (every) {
+      if (by.type !== "date" || !Number.isFinite(dayOf(state.today))) {
+        broken++
+        return null
+      }
+      const time = overTime(every, rows, { day: (r) => String(r[by.key] ?? "").slice(0, 10), amount: (r) => amount(r, sum) }, state.today)
+      return { title: view.chart.title, label: by.label, show: view.chart.show, every, ...(better && { better }), ...time, field: sum ? fields.get(sum) : null }
+    }
     const free = by.type === "text"
     const options = new Map(list(by.options).map((o) => [o.key, { label: o.label, value: 0 }]))
     let none = 0
@@ -109,7 +163,7 @@ export function compute(view, state, records) {
     return { title: view.chart.title, label: by.label, show: view.chart.show, points, none, field: sum ? fields.get(sum) : null }
   })
   const table = part(view.list, [...list(view.list?.columns), view.list?.sort], (rows, fields) => {
-    const { columns, sort, limit, title } = view.list
+    const { columns, sort, limit, title, steps } = view.list
     const sorted = !sort
       ? rows
       : [...rows].sort((a, b) => {
@@ -118,11 +172,12 @@ export function compute(view, state, records) {
           if (x === null || y === null) return (x === null) - (y === null)
           return x < y ? -1 : x > y ? 1 : 0
         })
-    return { title, columns: columns.map((c) => fields.get(c)), rows: sorted.slice(0, limit), total: rows.length }
+    return { title, ...(steps && { steps }), columns: columns.map((c) => fields.get(c)), rows: sorted.slice(0, limit), total: rows.length, ...comingOf(columns, fields, rows, limit, state.today) }
   })
   const untouched = (by) => all.filter((r) => r.created?.by === by && (r.modified?.by ?? by) === by).length
   return {
     status: "ready",
+    today: state.today,
     metrics,
     chart,
     list: table,

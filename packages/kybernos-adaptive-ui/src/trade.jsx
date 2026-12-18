@@ -4,6 +4,8 @@ import { listPins, savePin, subscribePins } from "./pins.js"
 import { ago } from "./provenance.js"
 import { Provenance, useNow } from "./provenance.jsx"
 import { watchTotals } from "./totals.js"
+import { Face } from "./face.jsx"
+import { STYLES, faceOf, fitting } from "./styles.js"
 import { SIZES, badgeOf, cardOf, nextOf, present, shown, sized } from "./trade.js"
 import { changeWidget, keep, keptFor, onKept, ownViews, readView, readViews } from "./trade-store.js"
 import { count } from "./usage.js"
@@ -108,6 +110,7 @@ export function View({ node, readonly, host, board = false }) {
   const [failed, fail] = React.useState(false)
   const [wish, change] = React.useState(null)
   const [asking, ask] = React.useState(false)
+  const [choosing, choose] = React.useState(false)
   const [notice, say] = React.useState("")
   const raised = React.useSyncExternalStore(onKept, () => keptFor(node.view), () => null)
   // The presentation of a widget of the person is in its recipe, on the computer; the one of a theme's view is in this browser.
@@ -141,7 +144,9 @@ export function View({ node, readonly, host, board = false }) {
   if (views === null) return <p role="alert">Cette vue se lit dans Kybernos sur ton ordinateur, connecté à ton compte.</p>
   if (!view) return <p role="status">{node.view.startsWith("mine:") ? "Ce widget n’existe plus. Demande à Kaby de le refaire." : "Cette vue venait d’un thème qui n’est plus installé."}</p>
 
-  const chart = data?.chart
+  const face = own && view.style ? faceOf(all, { style: view.style, title: view.name, size: view.size }) : null
+  const looks = own ? fitting(all) : []
+  const chart = face ? null : data?.chart
   const show = chart && present(chart.show, wish, node.show, kept)
   const origin = own ? (view.kept ? "Dans Mes widgets" : "Créé pour toi, pas encore gardé") : !chart || show === (kept ?? chart.show[0])
     ? kept && chart ? `Ta présentation : ${NAMES[kept].toLowerCase()}` : `Vue du métier ${word(view.theme)}`
@@ -191,7 +196,7 @@ export function View({ node, readonly, host, board = false }) {
     }
   }
   const choices = [
-    chart?.show.length > 1 && ["La présentation", other],
+    (chart?.show.length > 1 || looks.length > 1) && ["La présentation", looks.length > 1 ? () => { ask(false); count("down_look", "View"); choose(true) } : other],
     host && ["Les chiffres", tell(ASK.figures, "down_figures")],
     host && ["Ce n’est pas la bonne carte", tell(ASK.card, "down_card")],
   ].filter(Boolean)
@@ -202,11 +207,19 @@ export function View({ node, readonly, host, board = false }) {
     <div className="ktv" data-kb="kybernos-adaptive-ui-view" data-view={view.id} data-size={own ? view.size : undefined} data-status={data?.status ?? "reading"} data-show={show}>
       <style>{css}</style>
       <Provenance badge={badgeOf({ data, at, failed }, ago(at, now))} live />
-      {!readonly && <h3 className="ktv-title">{word(view.name)}</h3>}
+      {!readonly && !face && <h3 className="ktv-title">{word(view.name)}</h3>}
       {own && ready && !readonly && (
         <div className="ktv-seg ktv-size" role="group" aria-label="Taille du widget">
           {SIZES.map((s) => (
             <button type="button" key={s} aria-pressed={s === view.size} onClick={() => s !== view.size && tellWidget("look", { size: s }, "")}>{SIZE[s]}</button>
+          ))}
+        </div>
+      )}
+      {face && <Face face={face} size={view.size} age={ago(at, now)} />}
+      {choosing && looks.length > 0 && (
+        <div className="kf-looks" role="group" aria-label="Style du widget">
+          {[...looks, null].map((s) => (
+            <button type="button" key={s ?? "full"} aria-pressed={s === (face ? view.style : null)} onClick={() => tellWidget("look", { style: s }, "")}>{s ? STYLES[s].fr : "En détail"}</button>
           ))}
         </div>
       )}
@@ -223,7 +236,7 @@ export function View({ node, readonly, host, board = false }) {
       )}
       {ready && (
         <>
-          {data.metrics.length > 0 && (
+          {!face && data.metrics.length > 0 && (
             <dl className="ktv-kpis">
               {data.metrics.map((m, i) => (
                 <div key={i}>
@@ -246,14 +259,14 @@ export function View({ node, readonly, host, board = false }) {
                 )}
               </div>
               {show === "table" ? (
-                <Rows head={[chart.label, chart.field?.label ?? "Nombre"]} numeric={[false, true]} rows={chart.points.map((p) => [p.label, amount(p.value)])} />
+                <Rows head={[chart.label, chart.field?.label ?? "Nombre"]} numeric={[false, true]} rows={chart.points.map((p) => [p.name ?? p.label, amount(p.value)])} />
               ) : (
                 <Plot points={chart.points} line={show === "line"} text={amount} />
               )}
               {chart.none > 0 && <p className="ktv-hint">{chart.none} sans « {chart.label} », hors du graphique.</p>}
             </section>
           )}
-          {data.list && (
+          {!face && data.list && (
             <section>
               <h4>{word(data.list.title)}</h4>
               {data.list.rows.length ? (
@@ -286,6 +299,7 @@ export function View({ node, readonly, host, board = false }) {
           {ready && chart?.show.length > 1 && (
             <button type="button" className="ktv-thumb" aria-pressed={kept === show} aria-label="Garder cette présentation" title="Garder cette présentation" onClick={up}><Thumb /></button>
           )}
+          {ready && looks.length > 1 && <button type="button" aria-expanded={choosing} onClick={() => choose(!choosing)}>Style</button>}
           {ready && choices.length > 0 && (
             <button type="button" className="ktv-thumb ktv-down" aria-pressed={asking} aria-expanded={asking} aria-label="Quelque chose ne va pas" title="Quelque chose ne va pas" onClick={() => ask(!asking)}><Thumb /></button>
           )}
