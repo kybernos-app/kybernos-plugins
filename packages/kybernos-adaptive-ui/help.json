@@ -23,7 +23,7 @@
     "page": false
   },
   "good": {
-    "fr": "Une carte ne lit que des données que tu as données ou que Kaby a vraiment lues. Rien n’est envoyé ni payé depuis une carte : une action reste un brouillon jusqu’à ta confirmation.",
-    "en": "A card only shows data you gave or Kaby really read. Nothing is sent or paid from a card: an action stays a draft until you confirm it."
+    "fr": "Une carte ne lit que des données que tu as données ou que Kaby a vraiment lues. Elle peut modifier une fiche HubSpot, mais jamais sans ton accord, demandé à part pour chaque écriture.",
+    "en": "A card only shows data you gave or Kaby really read. It can change a HubSpot record, but never without your approval, asked separately for every write."
   }
 }

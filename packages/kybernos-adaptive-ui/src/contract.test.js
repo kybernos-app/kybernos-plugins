@@ -114,7 +114,7 @@ test("all catalog types and nested data edits, including a coordinated series re
   ]
   const card = { ...sales, body: [{ id: "group", type: "Container", items, layout: "stack" }] }
   assert.equal(validate(card), card)
-  assert.equal(Object.keys(JSON.parse(JSON.stringify(catalog)).fields).length, 22)
+  assert.equal(Object.keys(JSON.parse(JSON.stringify(catalog)).fields).length, 23)
   assert.ok(catalog.fields.Live)
   assert.ok(catalog.fields.Explore)
   const result = patch(card, [

@@ -80,6 +80,7 @@ export function cardProvenance({ source, snapshotAt = null }, now) {
   if (source.kind === "public") return badge("public", "Source publique", "neutral")
   if (source.kind === "user") return badge("user", "Fourni par toi", "neutral", "non daté")
   if (source.kind === "vault") return badge("vault", "Ta source privée", "ok", "via le coffre")
+  if (source.kind === "connector") return badge("connector", "Ton compte", "neutral", "fiche reliée")
   return badge("tool", "Indiqué par l’IA", "warn", "non vérifié, non daté")
 }
 

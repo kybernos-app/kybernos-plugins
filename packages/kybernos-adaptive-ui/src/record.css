@@ -1,0 +1,22 @@
+.krec h3 { font-size: 20px; line-height: 1.25; margin: 12px 0 6px; }
+.krec dl { margin: 0; }
+.krec dl div { display: grid; grid-template-columns: minmax(110px, 150px) minmax(0, 1fr); gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
+.krec dt { color: var(--muted); }
+.krec dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.krec dd small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+.krec del { color: var(--muted); font-weight: 400; }
+.krec ins { text-decoration: none; font-weight: 600; background: var(--tint); padding: 2px 7px; border-radius: 7px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.krec form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 14px; margin-top: 12px; }
+.krec label { display: grid; gap: 5px; font-size: 14px; color: var(--muted); min-width: 0; }
+.krec input, .krec select { font: inherit; font-size: 16px; min-height: 44px; width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); }
+.krec input[aria-invalid="true"] { border-color: var(--dsw-alias-state-error-primary, #de5055); }
+.krec-hint { font-size: 14px; color: var(--muted); margin: 12px 0 0; }
+.krec-act { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.krec-act button { font: inherit; font-weight: 500; min-height: 44px; padding: 8px 16px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: inherit; cursor: pointer; }
+.krec-act button.main { background: var(--ink); color: var(--paper); border-color: transparent; }
+.krec-act button:disabled { opacity: 0.45; cursor: not-allowed; }
+.krec :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+@container (max-width: 420px) {
+  .krec dl div { grid-template-columns: 1fr; gap: 2px; }
+  .krec-act button { flex: 1 1 auto; }
+}

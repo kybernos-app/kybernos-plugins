@@ -2,7 +2,7 @@
   "contract": 1,
   "id": "kybernos/adaptive-ui",
   "kind": "code",
-  "version": "1.2.0-rc.2",
+  "version": "1.3.0-rc.1",
   "name": {
     "en": "Adaptive answers",
     "fr": "Réponses visuelles"
@@ -32,6 +32,10 @@
     "ui.slot:sidebar.right.pane.tab",
     "ui.dom",
     "agent.prompt",
+    "agent.tools",
+    "fs.read:dsh-home",
+    "host.routes:/kybernos-adaptive-ui:write",
+    "host.routes:/kybernos-adaptive-ui:read",
     "fs.write:dsh-home",
     "net:api.frankfurter.dev",
     "net:api.kraken.com",
@@ -39,7 +43,9 @@
     "net:www.thefork.fr"
   ],
   "claims": {
-    "routePrefixes": []
+    "routePrefixes": [
+      "/kybernos-adaptive-ui"
+    ]
   },
   "help": "help.json",
   "suite": {
