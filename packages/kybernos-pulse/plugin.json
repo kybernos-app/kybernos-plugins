@@ -2,7 +2,7 @@
   "contract": 1,
   "id": "kybernos/pulse",
   "kind": "code",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "name": {
     "en": "Widget",
     "fr": "Widget"

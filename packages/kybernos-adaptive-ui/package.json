@@ -19,6 +19,7 @@
     "views.mjs",
     "widgets.mjs",
     "snapshot.mjs",
+    "face-html.js",
     "src/trade.js",
     "src/styles.js",
     "seed-skills.mjs",

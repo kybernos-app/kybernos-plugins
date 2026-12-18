@@ -163,6 +163,12 @@ const drawn = p.nodes.root.innerHTML
 assert.ok(drawn.includes('Quotes &lt;b&gt;') && !drawn.includes('Quotes <b>'))
 assert.ok(drawn.includes('Sample data · just now') && drawn.includes('width:50%') && drawn.includes('1 of 9') && drawn.includes('Cannot be read right now'))
 ok('the widgets are drawn at their size, escaped, with their age; samples and a failed read are said')
+{
+  const styled = { ...ready, id: 'mine:w9', html: '<div class="kf">%FOOT% typed by a person<b>%FOOT%</b></div>', foot: '7 <days>' }
+  const body = en.panelHTML({ snap, tab: 'widgets', filter: 'todo', now: Date.now(), mark: '', widgets: [styled], widgetsCss: '.kf{}' })
+  assert.ok(body.includes('%FOOT% typed by a person') && body.includes('7 &lt;days&gt;') && !body.includes('<b>%FOOT%</b>') && body.includes('<small>Kaby</small></article>'))
+}
+ok('a widget in a style is the drawing of its module, with the bottom line and the name under the card')
 const times = asked().length
 await p.window.__pulseRefresh()
 assert.equal(asked().length, times + 1)

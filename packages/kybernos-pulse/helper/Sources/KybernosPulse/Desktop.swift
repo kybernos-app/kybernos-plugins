@@ -41,11 +41,14 @@ struct DeskWidget: Codable {
     let metrics: [DeskMetric]?
     let chart: DeskChart?
     let list: DeskList?
+    let html: String? // the drawing in the person's style, with %FOOT% where the bottom line goes
+    let foot: String?
 }
 // WIDGETS-CONTRACT-END
 
 struct DeskAnswer: Codable {
     let widgets: [DeskWidget]?
+    let css: String?
 }
 
 /// A figure that cannot be read for the moment does not take the place of the last one known, which says how old it is.
@@ -60,6 +63,7 @@ func deskFoot(_ w: DeskWidget, running: Bool, now: Double) -> String {
     if w.examples == "all" { bits.append(Words.t("Données d’exemple", "Sample data")) }
     if w.examples == "some" { bits.append(Words.t("Contient peut-être des exemples", "May hold samples")) }
     if !running { bits.append(Words.t("Kybernos arrêté", "Kybernos stopped")) }
+    if let foot = w.foot, !foot.isEmpty { bits.append(foot) }
     bits.append(ago(w.at, now: now))
     return bits.joined(separator: " · ")
 }
@@ -70,13 +74,31 @@ struct DeskCard: View {
     let w: DeskWidget
     let running: Bool
     let now: Double
+    var picture: NSImage?
     static let small: CGFloat = 182
     static let wide: CGFloat = 378
     /// The blue of the cards in Kybernos: the Mac's own accent turns grey in a window that is never the active one.
     private let blue = Color(red: 110 / 255, green: 163 / 255, blue: 1)
     private var isSmall: Bool { w.size == "small" }
 
-    var body: some View {
+    @ViewBuilder var body: some View { if let picture = picture { styled(picture) } else { plain } }
+
+    /// The widget in its style, its bottom line, and the name outside the card, under it.
+    private func styled(_ picture: NSImage) -> some View {
+        VStack(spacing: 5) {
+            Image(nsImage: picture)
+                .overlay(alignment: .bottomLeading) {
+                    Text(deskFoot(w, running: running, now: now)).font(.system(size: 10.5)).foregroundColor(.secondary).lineLimit(1).minimumScaleFactor(0.75)
+                        .padding(.horizontal, 17).padding(.bottom, 12)
+                }
+            Text("Kaby").font(.system(size: 12, weight: .medium)).foregroundColor(.white).shadow(color: .black.opacity(0.7), radius: 2, y: 0.5)
+        }
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(w.title). \((w.metrics ?? []).map { "\($0.text) \($0.label)" }.joined(separator: ", ")). \(deskFoot(w, running: running, now: now))")
+    }
+
+    private var plain: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(w.title).font(.system(size: 13, weight: .semibold)).lineLimit(2)
             if w.status == "ready" { figures } else { note(why) }
@@ -195,6 +217,9 @@ final class Desktop: NSObject, NSWindowDelegate {
     /// False for `--desktopcheck`: nothing is shown and no choice of the person is read or written.
     private let real: Bool
     private(set) var widgets: [DeskWidget] = []
+    private var css: String?
+    private let painter = Painter()
+    private var look: NSKeyValueObservation?
     private(set) var windows: [String: DeskWindow] = [:]
     private(set) var running = false
     private var lastRead = Date.distantPast
@@ -207,6 +232,8 @@ final class Desktop: NSObject, NSWindowDelegate {
         self.real = real
         self.onOpen = onOpen
         super.init()
+        painter.onPicture = { [weak self] in self?.draw() }
+        look = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in DispatchQueue.main.async { if self?.isOn == true { self?.draw() } } }
         if real { NotificationCenter.default.addObserver(self, selector: #selector(screensChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil) }
     }
 
@@ -242,9 +269,9 @@ final class Desktop: NSObject, NSWindowDelegate {
 
     /// For `--desktopcheck`: the saved figures, then one read; whether Kybernos answered.
     func check(_ done: @escaping (Bool) -> Void) {
-        if let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode(DeskAnswer.self, from: data) { widgets = saved.widgets ?? [] }
+        if let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode(DeskAnswer.self, from: data) { widgets = saved.widgets ?? []; css = saved.css }
         draw()
-        read(done)
+        read { live in self.painter.whenIdle { done(live) } }
     }
 
     /// Called at each pass of the app: the figures once a minute, at once when Kybernos comes back; the age when Kybernos stops.
@@ -263,26 +290,27 @@ final class Desktop: NSObject, NSWindowDelegate {
         var request = URLRequest(url: base.appendingPathComponent("kybernos-pulse/widgets"))
         request.setValue(token, forHTTPHeaderField: "X-Kybernos-Helper-Token")
         session.dataTask(with: request) { [weak self] data, response, _ in
-            var fresh: [DeskWidget]?
-            if let data = data, (response as? HTTPURLResponse)?.statusCode == 200 { fresh = (try? JSONDecoder().decode(DeskAnswer.self, from: data))?.widgets }
+            var answer: DeskAnswer?
+            if let data = data, (response as? HTTPURLResponse)?.statusCode == 200 { answer = try? JSONDecoder().decode(DeskAnswer.self, from: data) }
             DispatchQueue.main.async {
                 guard let self = self else { return }
                 self.asking = false
                 // Switched off meanwhile: nothing is kept.
                 guard self.isOn else { done?(false); return }
-                if let fresh = fresh {
+                if let fresh = answer?.widgets {
                     self.running = true
                     self.widgets = deskMerge(self.widgets, fresh)
+                    self.css = answer?.css ?? self.css
                     self.save()
                 }
                 self.draw()
-                done?(fresh != nil)
+                done?(answer?.widgets != nil)
             }
         }.resume()
     }
 
     private func save() {
-        guard let data = try? JSONEncoder().encode(DeskAnswer(widgets: widgets)) else { return }
+        guard let data = try? JSONEncoder().encode(DeskAnswer(widgets: widgets, css: css)) else { return }
         // Written aside with its rights, then put in place: never readable by someone else, never half written.
         let aside = file.deletingLastPathComponent().appendingPathComponent(".desktop-widgets-\(getpid()).tmp")
         guard FileManager.default.createFile(atPath: aside.path, contents: data, attributes: [.posixPermissions: 0o600]) else { return }
@@ -295,8 +323,13 @@ final class Desktop: NSObject, NSWindowDelegate {
         let seen = widgets.filter { !hidden.contains($0.id) }
         for (id, w) in windows where !seen.contains(where: { $0.id == id }) { w.orderOut(nil); windows[id] = nil }
         let now = Date().timeIntervalSince1970 * 1000
+        let dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        painter.keep(only: seen.map { $0.id })
         for w in seen {
-            let card = DeskCard(w: w, running: running, now: now)
+            var card = DeskCard(w: w, running: running, now: now)
+            if w.status == "ready", let html = w.html, let css = css {
+                card.picture = painter.picture(Painter.Job(id: w.id, html: html.replacingOccurrences(of: "%FOOT%", with: ""), css: css, size: Painter.size(w.size), dark: dark))
+            }
             let window: DeskWindow
             if let known = windows[w.id] { window = known; window.host.rootView = card } else {
                 window = DeskWindow(card)
