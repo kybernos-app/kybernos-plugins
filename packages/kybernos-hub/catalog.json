@@ -2725,7 +2725,7 @@
       "glyphe": "bricks",
       "famille": "create",
       "palier": "core",
-      "version": "1.6.0-rc.1",
+      "version": "1.6.0-rc.2",
       "socle": false,
       "defaut": null,
       "poids_ko": 1400,
@@ -3010,7 +3010,7 @@
       "glyphe": "bell",
       "famille": "base",
       "palier": "core",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "socle": false,
       "defaut": "developpement",
       "poids_ko": 81,
@@ -3035,6 +3035,10 @@
           {
             "fr": "Choisis quand être prévenu. Chaque carte a une flèche qui te ramène dans Kybernos, sur la page des automatisations.",
             "en": "Choose when to be told. Each card has an arrow that brings you back to Kybernos, on the Automations page."
+          },
+          {
+            "fr": "Onglet « Widgets » : tu y retrouves les widgets que tu as gardés avec Kaby, avec leurs chiffres à jour.",
+            "en": "The “Widgets” tab shows the widgets you kept with Kaby, with their figures up to date."
           }
         ],
         "where": {

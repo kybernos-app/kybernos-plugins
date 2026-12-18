@@ -120,11 +120,13 @@ export function shapeOf (service) {
 }
 
 /**
- * Publishes `{ version: 1, install, shape }` and answers what takes it off again. The service is reached when a call comes, never at boot. Since 2026-12-07 a template is installed as a
+ * Publishes `{ version: 1, install, contacts, shape, read }` and answers what takes it off again. The service is reached when a call comes, never at boot. Since 2026-12-07 a template is installed as a
  * MODULE of the business base (modules/host.mjs), with the same answer as before.
  */
-export function publishSeam (service) {
-  const seam = Object.freeze({ version: 1, install: (args) => installTemplateModule({ ...args, service }), contacts: contactsDoor(service), shape: () => shapeOf(service) })
+export function publishSeam (service, api) {
+  const seam = Object.freeze({ version: 1, install: (args) => installTemplateModule({ ...args, service }), contacts: contactsDoor(service), shape: () => shapeOf(service),
+    // the reads of the Tables page, for the other modules of this host (the figures of the widgets a person keeps); nothing here writes
+    ...(api ? { read: Object.freeze({ state: () => api().state(), records: (q) => api().records(q) }) } : {}) })
   try { globalThis[SEAM] = seam } catch (e) { return () => {} }
   return () => { try { if (globalThis[SEAM] === seam) delete globalThis[SEAM] } catch (e) { /* already gone */ } }
 }
@@ -286,7 +288,7 @@ export function apply (ctx, options = {}) {
     const retraits = []
     const publisher = buildPublisher({ home, service, options, holder })
     tellWhenReady(options)
-    retraits.push(publishSeam(service))
+    retraits.push(publishSeam(service, () => api))
     // The apps the templates made before modules existed move into the business base once, a few seconds after start (owner decision 2026-12-07). A timer that never holds DSH open.
     if (options.migrate !== false) {
       const timer = setTimeout(() => { try { migrateTemplateApps({ service, log: say }) } catch (e) { say('migration not run: ' + why(e)) } }, Number.isFinite(options.migrateAfterMs) ? options.migrateAfterMs : 3000)

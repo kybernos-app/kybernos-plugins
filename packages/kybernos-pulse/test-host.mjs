@@ -104,7 +104,7 @@ disk = null
 pulse = mem()
 let refuse = null
 mountRoutes(web, pulse, () => refuse)
-assert.deepEqual([...routes.keys()].sort(), ['/kybernos-pulse/inbox', '/kybernos-pulse/settings', '/kybernos-pulse/state'])
+assert.deepEqual([...routes.keys()].sort(), ['/kybernos-pulse/inbox', '/kybernos-pulse/settings', '/kybernos-pulse/state', '/kybernos-pulse/widgets'])
 const hit = async (path, { method = 'GET', headers = {}, body } = {}) => {
   const out = { status: 0, body: null }
   const res = { writeHead (s) { out.status = s }, end (t) { out.body = t ? JSON.parse(t) : null } }

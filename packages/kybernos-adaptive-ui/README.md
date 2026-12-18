@@ -94,6 +94,8 @@ Tables are made (`shape()` of the `kybernos.db` seam: keys, labels and types, ne
 - Three sizes, kept with the widget: small (one figure), medium (figures and chart), large (everything). They are the sizes a phone or a Mac widget will use.
 - A protected, secret, link or file field cannot be shown. Dates compare with today (`older_than`, `within_last`, `within_next`, in days); a chart groups by a choice or a
   text field (the eight largest, the rest as « Autres ») and counts or adds up.
+- `snapshot.mjs` calculates the kept widgets on this computer and publishes them to the other modules of the host (`Symbol.for('kybernos.widgets')`): words ready to draw,
+  only what each shows at its size, with the time of the reading. The panel of the Mac menu bar (kybernos-pulse) draws them.
 - From the phone link the widgets show, but keeping, removing or resizing is refused: the write guard lets no phone write.
 
 ## How it works
