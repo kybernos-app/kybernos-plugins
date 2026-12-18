@@ -341,11 +341,11 @@ function OnPhone() {
         <div className="ktv-code">
           <div role="img" aria-label="Code à scanner avec ton téléphone" dangerouslySetInnerHTML={{ __html: phone.qr }} />
           <p>Scanne ce code avec l’appareil photo de ton téléphone, où l’app Kybernos est installée. Ne le montre à personne : il permet de lire tes widgets.</p>
-          <button type="button" onClick={() => navigator.clipboard.writeText(phone.code).then(() => tell("Code copié."), () => tell("La copie n’a pas marché."))}>Copier le code</button>
         </div>
       )}
       <div className="ktv-do">
         {!phone.on && <button type="button" className="main" disabled={busy} onClick={() => ask("connect")}>Connecter mon téléphone</button>}
+        {phone.on && open && <button type="button" onClick={() => navigator.clipboard.writeText(phone.code).then(() => tell("Code copié."), () => tell("La copie n’a pas marché."))}>Copier le code</button>}
         {phone.on && <button type="button" aria-expanded={open} onClick={() => show(!open)}>{open ? "Cacher le code" : "Afficher le code"}</button>}
         {phone.on && <button type="button" disabled={busy} onClick={() => ask("disconnect")}>Arrêter</button>}
       </div>

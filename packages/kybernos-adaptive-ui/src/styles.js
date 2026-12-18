@@ -67,12 +67,25 @@ function trendOf(chart) {
   return { text: (pct > 0 ? "+" : pct < 0 ? "−" : "") + Math.abs(pct) + " %", good: gap === 0 ? null : gap > 0 !== (chart.better === "less"), note: gap === 0 ? "comme les 7 jours d’avant" : `${said(chart.field, Math.abs(gap))} de ${gap > 0 ? "plus" : "moins"} que les 7 jours d’avant` }
 }
 
-/** `skip` is the column the style draws in its own way. */
+const MEETING = /(^|\.)(meet\.google\.com|zoom\.us|teams\.microsoft\.com|teams\.live\.com|whereby\.com|meet\.jit\.si|webex\.com)$/
+/** The one button of a widget: the web address the table holds for the row it is about. A page, over https, and nothing else. */
+function goOf(list, row) {
+  const raw = row?.[col(list, ["url"])?.key]
+  if (typeof raw !== "string" || raw.length > 1500) return {}
+  try {
+    const u = new URL(raw.trim())
+    return u.protocol === "https:" && !u.username && !u.password ? { go: { text: MEETING.test(u.hostname) ? "Rejoindre" : "Ouvrir", url: u.href } } : {}
+  } catch {
+    return {}
+  }
+}
+
+/** `skip` is the column the style draws in its own way; a web address is a button or nothing, never words. */
 function rowsOf(list, skip) {
   const { columns } = list
   const name = columns.find((c) => c.type === "text") ?? columns.find((c) => c !== skip) ?? columns[0]
   const right = [...columns].reverse().find((c) => c !== name && ["money", "number"].includes(c.type))
-  const rest = columns.filter((c) => c !== name && c !== right && c !== skip)
+  const rest = columns.filter((c) => c !== name && c !== right && c !== skip && c.type !== "url")
   return list.rows.map((r) => {
     const label = shown(name, r[name.key], locale)
     return { name: label, initials: initials(label), tint: tint(label), note: rest.filter((c) => r[c.key] !== undefined && r[c.key] !== null && r[c.key] !== "").map((c) => shown(c, r[c.key], locale)).join(" · "), text: right && typeof r[right.key] === "number" ? said(right, r[right.key]) : "" }
@@ -134,7 +147,7 @@ export function faceOf(data, { style, title, size } = {}) {
     const first = list.rows[0]
     const at = first ? steps.findIndex((o) => o.key === first[field.key]) : -1
     const [head] = rowsOf(list, field)
-    return { ...face, rows: head ? [head] : [], state: first ? shown(field, first[field.key], locale) : "", steps: at < 0 ? [] : steps.map((o, i) => ({ label: word(o.label), state: i < at ? "done" : i === at ? "now" : "next" })), total: list.total }
+    return { ...face, ...goOf(list, first), rows: head ? [head] : [], state: first ? shown(field, first[field.key], locale) : "", steps: at < 0 ? [] : steps.map((o, i) => ({ label: word(o.label), state: i < at ? "done" : i === at ? "now" : "next" })), total: list.total }
   }
   const when = date(list)
   const rows = rowsOf({ ...list, rows: list.coming.rows }, when)
@@ -142,5 +155,5 @@ export function faceOf(data, { style, title, size } = {}) {
   const gap = (d) => Math.round((day(d) - day(today)) / 864e5)
   const told = (d) => (gap(d) === 0 ? "aujourd’hui" : gap(d) === 1 ? "demain" : dated(d, { weekday: "long", day: "numeric", month: "long" }))
   const about = (r) => [told(r.date), r.note, r.text].filter(Boolean).join(" · ")
-  return { ...face, day: coming[0] ? { number: String(Number(coming[0].date.slice(8, 10))), name: dated(coming[0].date, { weekday: "short" }) } : null, rows: coming.slice(0, size === "small" ? 1 : room.rows).map((r) => ({ name: r.name, note: about(r) })), total: list.coming.total }
+  return { ...face, ...goOf(list, list.coming.rows[0]), day: coming[0] ? { number: String(Number(coming[0].date.slice(8, 10))), name: dated(coming[0].date, { weekday: "short" }) } : null, rows: coming.slice(0, size === "small" ? 1 : room.rows).map((r) => ({ name: r.name, note: about(r) })), total: list.coming.total }
 }

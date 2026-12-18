@@ -29,7 +29,7 @@ export function seal (key, text) {
 }
 
 /** What the phone gets: the faces and nothing the screen does not show. A widget that could not be read keeps its name and says so. */
-export const forPhone = (widgets) => ({ v: 1, widgets: widgets.slice(0, 12).map(({ id, title, size, at, status, examples, incomplete, face }) => ({ id, title, size, at, status, ...(face && { face, examples, incomplete }) })) })
+export const forPhone = (widgets) => ({ v: 1, widgets: widgets.slice(0, 24).map(({ id, title, size, at, status, examples, incomplete, face }) => ({ id, title, size, at, status, ...(face && { face, examples, incomplete }) })) })
 
 /** `dir` holds one private file: the link, its key and the day it was made. Without it nothing is read, sent or kept. */
 export function openPhone ({ dir, widgets, seam = () => globalThis[Symbol.for('kybernos.snapshots')], now = Date.now }) {

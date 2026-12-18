@@ -140,3 +140,20 @@ test("the skill is put in the person's folder once, and one they changed is neve
   seed(home)
   assert.equal(readFileSync(file, "utf8"), "mine")
 })
+
+test("the address of the row shown becomes a button, over https only, and is never written in the card", () => {
+  const list = (link) => {
+    const columns = [f("title", "text", "Client"), f("on", "date", "Date"), f("link", "url", "Lien"), f("stage", "choice", "Étape", { options: stage })]
+    const rows = [{ title: "Amelia Hart", on: "2026-12-19", link, stage: "paid" }]
+    return { status: "ready", today: "2026-12-18", metrics: [], chart: null, list: { title: "", columns, rows, total: 1, coming: { rows, total: 1 } } }
+  }
+  for (const style of ["agenda", "steps"]) {
+    const a = faceOf(list("https://meet.google.com/abc"), { style, title: "Essai", size: "medium" })
+    assert.deepEqual(a.go, { text: "Rejoindre", url: "https://meet.google.com/abc" })
+    assert.doesNotMatch(JSON.stringify(a.rows), /meet/)
+    assert.equal(faceOf(list("https://parcel.example/1"), { style, title: "Essai" }).go.text, "Ouvrir")
+    assert.equal(faceOf(list("https://meet.google.com.evil.example/"), { style, title: "Essai" }).go.text, "Ouvrir")
+    for (const bad of ["javascript:alert(1)", "http://a.example", "https://me:x@a.example/", "nope", null, 3]) assert.equal("go" in faceOf(list(bad), { style, title: "Essai" }), false, String(bad))
+  }
+  assert.equal("go" in faceOf(list("https://a.example"), { style: "list", title: "Essai" }), false)
+})
