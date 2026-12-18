@@ -40076,6 +40076,16 @@ body[data-ds-dark-theme] .kb8-iconbtn.on.col{border-color:var(--kb8-pgd);color:v
 .kb-crea-split .kb-typerow{flex-direction:row;overflow-x:auto}
 .kb-crea-split .kb-type{flex:0 0 auto}
 }
+/* A phone: « Customize » is an icon at the end of the types' own line, not a line of its own; with types selected, the count and « Clear selection » take the line above as before. */
+@media (max-width:600px){
+.kb-crea-split>.kb-typerow-wrap:not(:has(.kb-typehint-n)){display:flex;flex-direction:row-reverse;align-items:center;gap:8px}
+.kb-crea-split>.kb-typerow-wrap:not(:has(.kb-typehint-n)) .kb-typehint{flex:none;padding:0}
+.kb-crea-split>.kb-typerow-wrap:not(:has(.kb-typehint-n)) .kb-typerow-host{flex:1;min-width:0}
+.kb-crea-split>.kb-typerow-wrap:not(:has(.kb-typehint-n)) .kb-cust{justify-content:center;gap:0;width:44px;padding:0;font-size:0!important}
+.kb-crea .kb6-headrow .kb6-tb-row{flex-wrap:nowrap}
+.kb-crea .kb6-headrow .kb6-tb-trailing{margin:0;padding-inline:0}
+.kb-crea .kb6-headrow .kb-createai{padding:0 10px}
+}
 .kb-typepanel{position:absolute;z-index:70;top:calc(100% + 4px);inset-inline-end:0;width:min(430px,100%);max-height:min(64vh,540px);overflow:auto;border:1px solid var(--dsw-alias-border-l2);border-radius:14px;background:var(--dsw-alias-bg-layer-1);box-shadow:0 24px 60px rgba(0,0,0,0.35);display:flex;flex-direction:column;box-sizing:border-box}
 .kb-typepanel-head{padding:14px 16px 10px;display:flex;flex-direction:column;gap:4px}
 .kb-typepanel-top{display:flex;align-items:center;justify-content:space-between;gap:8px}

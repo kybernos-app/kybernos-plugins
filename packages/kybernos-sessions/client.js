@@ -281,6 +281,17 @@ window.__ModuleLoader__.load({
   border-radius:999px;padding:3px;gap:2px}
 .kbr-choix{min-width:56px;height:30px;padding:0 14px;border:0;border-radius:999px;background:transparent;
   color:var(--dsw-alias-label-secondary,#cfd3d6);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+/* On a phone « Yes / No » is a switch: the two buttons stay (a screen reader reads them), the one not chosen covers the track, so a tap always changes it. */
+@media (max-width:700px){
+.kbr-oui-non{position:relative;box-sizing:border-box;width:46px;height:28px;padding:0;border:0;background:color-mix(in srgb,var(--dsw-alias-label-primary,#888) 26%,transparent)}
+.kbr-oui-non:has(> .kbr-choix:first-child.on){background:var(--dsw-alias-button-primary-fill,#3b82f6)}
+.kbr-oui-non::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;background:var(--dsw-alias-bg-base,#fff);transition:inset-inline-start .16s}
+.kbr-oui-non:has(> .kbr-choix:first-child.on)::after{inset-inline-start:21px}
+.kbr-oui-non > .kbr-choix{position:absolute;inset:-8px;z-index:1;width:auto;min-width:0!important;height:auto;min-height:0!important;padding:0;opacity:0}
+.kbr-oui-non > .kbr-choix.on{pointer-events:none}
+.kbr-oui-non:focus-within:has(:focus-visible){outline:2px solid var(--dsw-alias-brand-primary,#3b82f6);outline-offset:2px}
+}
+@media (max-width:700px) and (prefers-reduced-motion:reduce){.kbr-oui-non::after{transition:none}}
 .kbr-choix:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.06))}
 .kbr-choix.on{background:var(--dsw-alias-button-primary-fill,#3b82f6);
   color:var(--dsw-alias-label-primary-foreground,#fff)}
