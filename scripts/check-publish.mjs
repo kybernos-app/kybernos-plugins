@@ -242,6 +242,66 @@ async function main () {
   check('and once the timer is stopped nothing polls any more', !titles('note', 'body').includes('Written after the timer was stopped'))
   await side.publisher.refresh(shopId)
 
+  // ── 7b. a page for clients, open to everybody ──
+  group('a page open to everybody')
+  const recipe = { id: 'pabc123', object: 'contact', name: 'Ask us', shop: 'Wick & Co', intro: 'Tell us what you need', lang: 'en', color: 'forest', fields: ['name', 'email'], labels: { name: 'Your name' }, set: {}, into: 'address', total: undefined, items: { object: 'product', title: 'title', amount: 'price', picture: 'photo' } }
+  const contactKeys = mirror().objects().find((o) => o.key === 'contact').fields
+  recipe.into = contactKeys.find((f) => f.type === 'longtext' || (f.type === 'text' && f.key !== 'name')).key
+  recipe.total = contactKeys.find((f) => f.type === 'money' || f.type === 'number')?.key
+  const productKeys = mirror().objects().find((o) => o.key === 'product').fields
+  recipe.items.picture = productKeys.find((f) => f.type === 'attachment').key
+  const candle = mirror().list('product').find((r) => r.values.title === 'Candle')
+  const candlePhoto = await side.publisher.forwardUpload({ db: shopId, object: 'product', field: recipe.items.picture, name: 'candle.png', type: 'image/png', bytes: png })
+  await side.publisher.forwardWrite({ db: shopId, object: 'product', op: 'update', id: candle.id, values: { [recipe.items.picture]: [candlePhoto.file] } })
+  check('nothing is online at first', (await side.publisher.pages(shopId)).pages?.length === 0)
+  const put = await side.publisher.pages(shopId, recipe.id, recipe)
+  seen.push(put)
+  check('the owner puts a page online and gets its address', put.ok && put.pages.length === 1 && put.pages[0].url === BASE + '/p/' + slug + '/pabc123', JSON.stringify(put).slice(0, 300))
+  const bads = [{ ...recipe, fields: ['name', 'nope'] }, { ...recipe, items: { object: 'contact', title: 'name' } }, { ...recipe, fields: [] }, { ...recipe, id: 'pffffff' }, { ...recipe, items: { ...recipe.items, title: 'nope' } }]
+  const refusals = []
+  for (const b of bads) refusals.push((await side.publisher.pages(shopId, recipe.id, b)).code)
+  check('a page over fields that do not exist, or that is not a whole recipe, is refused', refusals.join() === 'page-fields,invalid,invalid,invalid,page-fields', refusals.join())
+  const shows = await side.publisher.pages(shopId, 'pabc124', { ...recipe, id: 'pabc124', object: 'note', fields: ['body'], total: undefined, into: undefined, items: undefined })
+  check('a second page stands beside the first', shows.ok && shows.pages.length === 2, JSON.stringify(shows).slice(0, 200))
+  check('a member cannot put a page online or list them', (await member.j('/api/apps/' + slug + '/pages')).status === 403 && (await member.j('/api/apps/' + slug + '/pages/pabc123', { method: 'DELETE' })).status === 403)
+  const at = '/p/' + slug + '/pabc123'
+  const visitor = new Browser('10.0.9.1')
+  const visited = await visitor.fetch(at)
+  const html = await visited.text()
+  check('anybody reads it with no account', visited.status === 200 && html.includes('Candle') && html.includes('Your name') && html.includes('Wick &#38; Co'), html.slice(0, 200))
+  check('no row of the table it fills is in it', !html.includes('Ada') && !html.includes('ada@example.com') && !html.includes('Robert'))
+  const pic = await visitor.fetch(at + '/picture/' + candle.id)
+  check('its pictures are served, and only those of the table it shows', pic.status === 200 && Buffer.from(await pic.arrayBuffer()).equals(png) && (await visitor.fetch(at + '/picture/' + adaId)).status === 404)
+  check('the rest of the space stays shut to a visitor', (await visitor.fetch('/api/apps/' + slug + '/records?object=contact')).status === 401 && (await visitor.fetch('/api/apps')).status === 401)
+  const token = html.match(/name="_csrf" value="([^"]+)"/)[1]
+  const send = (who, fields, over = {}) => who.fetch(at, { method: 'POST', csrf: false, headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ _csrf: token, ...fields }).toString(), ...over })
+  const count = () => owner.j('/api/apps/' + slug + '/records?object=contact').then((r) => r.body.records)
+  const had = (await count()).length
+  const noToken = await send(visitor, { _csrf: 'x', 'f.name': 'Zoe' })
+  const elsewhere = await send(visitor, { 'f.name': 'Zoe' }, { origin: 'https://evil.example' })
+  check('a request from another site, or with no token, is refused', noToken.status === 403 && elsewhere.status === 403)
+  const empty = await send(visitor, { 'f.name': '', ['q.' + candle.id]: '2' })
+  const none = await send(visitor, { 'f.name': 'Zoe' })
+  const wrongMail = await send(visitor, { 'f.name': 'Zoe', 'f.email': 'not a mail', ['q.' + candle.id]: '2' })
+  const wrongText = await wrongMail.text()
+  check('what is missing or wrong is said, with what was typed kept', empty.status === 400 && (await empty.text()).includes('Missing: Your name.') && (await none.text()).includes('Choose at least one item.') && wrongMail.status === 400 && wrongText.includes('value="Zoe"') && /Please check: Email/i.test(wrongText), wrongText.match(/role="alert">[^<]*/)?.[0])
+  check('nothing was written by any of these', (await count()).length === had)
+  const sent = await send(visitor, { 'f.name': 'Zoe', 'f.email': 'zoe@example.com', ['q.' + candle.id]: '3', 'f.stock': '9', 'f.id': adaId, id: adaId })
+  check('a request is received: 303 to the thanks, which shows no row', sent.status === 303 && sent.headers.get('location').endsWith(at + '?done') && !(await (await visitor.fetch(at + '?done')).text()).includes('Zoe'), String(sent.status))
+  const zoe = (await count()).find((r) => r.values.name === 'Zoe')
+  check('it is one new row, the estimate from the table\'s own price', (await count()).length === had + 1 && zoe.values.email === 'zoe@example.com' && zoe.values[recipe.into].startsWith('3 × Candle') && (recipe.total === undefined || zoe.values[recipe.total] === 36), JSON.stringify(zoe?.values))
+  check('a robot that fills the hidden field writes nothing', (await send(visitor, { 'f.name': 'Bot', website: 'x', ['q.' + candle.id]: '1' })).status === 303 && (await count()).length === had + 1)
+  await side.publisher.refresh(shopId)
+  check('the request reaches this computer, signed as a visitor', titles('contact', 'name').includes('Zoe') && mirror().journal({ object: 'contact', record: zoe.id }).every((e) => e.by === 'visitor'))
+  const many = []
+  for (let n = 0; n < 12; n++) many.push((await send(visitor, { 'f.name': 'Flood', ['q.' + candle.id]: '1' })).status)
+  check('one address cannot flood it', many.includes(429) && many.filter((x) => x === 303).length <= 9, many.join())
+  for (const r of (await count()).filter((x) => ['Flood', 'Zoe'].includes(x.values.name))) await side.publisher.forwardWrite({ db: shopId, object: 'contact', op: 'delete', id: r.id })
+  check('a copy of the app does not carry its pages', (await side.publisher.refresh(shopId)).ok === true && !existsSync(join(local, 'dbs', shopId, 'pages.json')))
+  const off = await side.publisher.pages(shopId, recipe.id, null)
+  check('taken off, it is gone at once; the other stays', off.ok && off.pages.length === 1 && (await visitor.fetch(at)).status === 404 && (await send(visitor, { 'f.name': 'Late' })).status === 404 && (await visitor.fetch('/p/' + slug + '/pabc124')).status === 200)
+  check('the activity says so in words', /opened a page of the app/.test(await (await owner.fetch('/activity')).text()))
+
   // ── 8. what is refused ──
   group('what is refused while an app is published')
   const dbNow = side.service.byId(shopId).db

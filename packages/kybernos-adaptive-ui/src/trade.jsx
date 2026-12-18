@@ -102,14 +102,14 @@ const ASK = {
 }
 
 /** The rows of a view, read while the page is visible and again as soon as one of them moved. */
-function useRead(view) {
+export function useRead(view, ask = readView) {
   const [read, set] = React.useState({ all: null, at: 0, failed: false })
   React.useEffect(() => {
     if (!view) return
     // `undefined` only says that the page was hidden or shown again: what is on screen stays, with its age.
     const watcher = watchTotals({
       seconds: 60,
-      read: (signal) => readView(view, signal),
+      read: (signal) => ask(view, signal),
       publish: (r) => r !== undefined && set((was) => (r ? { all: r.data, at: r.at, failed: false } : { ...was, failed: true })),
     })
     const off = onMoved(watcher.again)
@@ -121,8 +121,8 @@ function useRead(view) {
   return read
 }
 
-/** The buttons of a widget: the rows this session moved, the last one first to come back. */
-function useMoves(all, allowed) {
+/** The rows this session moved, the last one first to come back. `move(moves, id, who, next)` takes one to its next step. */
+export function useUndo() {
   const [done, remember] = React.useState([])
   const [busy, work] = React.useState(null)
   const [notice, say] = React.useState("")
@@ -137,6 +137,17 @@ function useMoves(all, allowed) {
     }
     work(null)
   }
+  const last = done.at(-1)
+  return {
+    busy: busy !== null, last, said: notice || (last && `${last.who} : ${last.label}`),
+    move: (moves, id, who, next) => go(moves, id, next.from, next.to, () => remember((d) => [...d, { moves, id, who, ...next }])),
+    undo: () => go(last.moves, last.id, last.to, last.from, () => remember((d) => d.slice(0, -1))),
+  }
+}
+
+/** The buttons of a widget. */
+function useMoves(all, allowed) {
+  const { busy, last, said, move, undo } = useUndo()
   const table = all?.list
   const name = (row) => shown(table.columns.find((c) => c.type === "text") ?? table.columns[0], row[(table.columns.find((c) => c.type === "text") ?? table.columns[0]).key], locale)
   const act = allowed && table?.moves
@@ -147,15 +158,13 @@ function useMoves(all, allowed) {
         const { moves } = table
         const id = table.ids[i]
         const who = name(row)
-        return { label: next.label, title: `${who} : passer à « ${next.label} »`, busy: busy !== null, run: (e) => e.isTrusted && go(moves, id, next.from, next.to, () => remember((d) => [...d, { moves, id, who, ...next }])) }
+        return { label: next.label, title: `${who} : passer à « ${next.label} »`, busy, run: (e) => e.isTrusted && move(moves, id, who, next) }
       }
     : undefined
-  const last = done.at(-1)
-  const undo = () => go(last.moves, last.id, last.to, last.from, () => remember((d) => d.slice(0, -1)))
-  const bar = (last || notice) && (
+  const bar = said && (
     <div className="ktv-undo" role="status">
-      <span>{notice || `${last.who} : ${last.label}`}</span>
-      {last && <button type="button" disabled={busy !== null} onClick={undo}>Annuler</button>}
+      <span>{said}</span>
+      {last && <button type="button" disabled={busy} onClick={undo}>Annuler</button>}
     </div>
   )
   return { act, bar }

@@ -14,6 +14,8 @@
 //   POST /kybernos-db/unpublish                     { db } brings the app back to this computer; { db, forget: true, confirm: <name> } keeps the local copy and forgets the hosted one
 //   POST /kybernos-db/open-web                      { db } -> { url }: the one-time link that signs the owner in to the web app (ten minutes, once); the page opens it in a new tab
 //   POST /kybernos-db/refresh                       { db } brings the read-only copy up to date with the web app now
+//   GET  /kybernos-db/pages?db=                     the pages of a published app that anybody can open, each with its recipe and its address
+//   POST /kybernos-db/page                          { db, page, recipe } puts a page online for everybody, or replaces it; { db, page, recipe: null } takes it off
 //   GET  /kybernos-db/core/<file>.mjs               the pure rules of core/, so the browser runs the very code the agent runs
 //   GET  /kybernos-db/vendor/maplibre-gl.js|.css    the map library the Map view loads, and only when the person opens that view (vendor/NOTICES.md)
 //
@@ -22,7 +24,7 @@
 // but only the files that sit in core/, by name, and only to a request whose Host is this listener's.
 //
 // For a PUBLISHED app the page's `write` and `upload` are forwarded to the web app (remote/publisher.mjs) and answer in the very same shape, with the status of the same code; the
-// copy on this computer is refreshed before the answer goes back. `file` and every read are served from that copy. The five publish routes are mounted only when the host has a
+// copy on this computer is refreshed before the answer goes back. `file` and every read are served from that copy. The publish routes are mounted only when the host has a
 // publisher, and each is the same guarded POST as a write (or GET, for the card's facts): a link that signs the owner in is a POST so that nothing can prefetch it.
 
 import { readFileSync, readdirSync } from 'node:fs'
@@ -59,7 +61,7 @@ const STATUS = {
   'too-big': 413, 'too-large': 413, unknown_db: 404, unknown_object: 404, no_db: 404, which_db: 400, missing: 404, deleted: 409, exists: 409, archived: 409, 'not-archived': 409, published: 409, confirm: 400, forbidden: 403,
   sqlite_unavailable: 503, db_newer: 503, not_a_db: 503, failed: 500,
   // the web app and the hosting behind Publish
-  unreachable: 503, unavailable: 503, refused: 502, space: 502, mismatch: 502, 'hosting-failed': 502, 'rate-limited': 429, budget: 402, sensitive: 409, busy: 409, changed: 409, 'not-published': 409, 'db-exists': 409, registry: 500,
+  unreachable: 503, unavailable: 503, refused: 502, space: 502, mismatch: 502, 'hosting-failed': 502, 'rate-limited': 429, budget: 402, sensitive: 409, busy: 409, changed: 409, 'not-published': 409, 'db-exists': 409, registry: 500, 'old-web-app': 409, 'page-fields': 409, 'too-many-pages': 409,
   'unknown-host': 409, 'host-gone': 409, 'host-unavailable': 503, 'hosts-unreachable': 503,
 }
 const statusOf = (answer) => (answer.ok === true ? 200 : (STATUS[answer.error] || 400))
@@ -137,6 +139,8 @@ export const routeTable = (api, publisher) => ({
     publish: { method: 'POST', run: (b) => through(publisher, b, (id) => publisher.publish(id, { confirm: b.confirm === true, host: typeof b.host === 'string' ? b.host : undefined })) },
     unpublish: { method: 'POST', run: (b) => through(publisher, b, (id) => publisher.unpublish(id, { forget: b.forget === true, confirm: typeof b.confirm === 'string' ? b.confirm : undefined })) },
     'open-web': { method: 'POST', run: (b) => through(publisher, b, (id) => publisher.openWeb(id)) },
+    pages: { method: 'GET', run: (q) => through(publisher, q, (id) => publisher.pages(id)) },
+    page: { method: 'POST', run: (b) => through(publisher, b, (id) => publisher.pages(id, typeof b.page === 'string' ? b.page : '', b.recipe !== null && typeof b.recipe === 'object' ? b.recipe : null)) },
     refresh: { method: 'POST', run: (b) => through(publisher, b, (id) => publisher.refresh(id)) },
   } : {}),
 })

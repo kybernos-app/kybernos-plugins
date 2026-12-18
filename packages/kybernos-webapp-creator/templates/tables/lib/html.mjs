@@ -11,6 +11,9 @@ const LEGAL = '<p class="legal"><a href="/privacy">Privacy</a></p>'
 // form of these pages. `same-origin` sends the Origin to this server and still nothing to any other site, so these pages set it themselves (measured in Chrome: header alone, null; with this tag, the origin).
 const document_ = (title, body) => '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><meta name="referrer" content="same-origin"><title>' + esc(title) +
   '</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/app.css"></head>\n<body>\n' + body + '\n</body></html>\n'
+/** The page for clients (lib/client-page.mjs) as a document: its own style, in its own language. `body` is already markup. */
+export const clientDocument = ({ title, lang, body }) => '<!doctype html>\n<html lang="' + esc(lang) + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="same-origin"><title>' + esc(title) +
+  '</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/client.css"><script type="module" src="/js/client.mjs"></script></head>\n<body>' + body + '</body></html>\n'
 /** One card on a pale ground: a notice, the invitation. */
 const card = (title, body) => document_(title, '<div class="auth"><main class="card-auth"><div class="brand">' + KMARK + '<span>Team space</span></div>\n<h1>' + esc(title) + '</h1>\n' + body + '\n' + MADE + LEGAL + '</main></div>')
 
@@ -91,7 +94,7 @@ export function activityPage (view) {
     (next === null && !newer ? '' : '<nav class="pager" aria-label="Pages of activity">' + (newer ? '<a class="btn sm" href="/activity' + q() + '">Newest</a>' : '') + (next === null ? '' : '<a class="btn sm" href="/activity' + q(next) + '">Older</a>') + '</nav>') + '</section>'
   return sheet('Activity', OWNER_LINKS.filter(([href]) => href !== '/activity'), body)
 }
-const PILLS = { signin: 'blue', invitations: 'green', people: 'amber', exports: 'blue', owner: 'amber', transfers: 'green', refusals: 'red' }
+const PILLS = { signin: 'blue', invitations: 'green', people: 'amber', exports: 'blue', owner: 'amber', transfers: 'green', pages: 'amber', refusals: 'red' }
 
 // ── a person's own page ──
 
@@ -138,7 +141,8 @@ export function privacyPage (view) {
       'Session cookies: while you are signed in, your browser holds a random cookie, and the space keeps its dates and the kind of device (for example “Chrome on macOS”). Your network address is not kept in the session.',
       'The rows your team adds, and who added or changed each one, as an opaque id, not a name.',
       'The activity log: sign-ins, invitations, changes to people, exports and refused requests. Failed sign-ins keep a masked address (like a***@example.com) and a short code made from the network address; no password, link or message is ever written to it.',
-      'Invitations, with the address they were sent to, until they are used or the owner revokes them.') +
+      'Invitations, with the address they were sent to, until they are used or the owner revokes them.',
+      'What a visitor writes on a page the owner opened to everyone: it goes to the owner, as a row of their app. The visitor has no account; one cookie protects the form, and nothing else is kept about them, except the short code of a refused request.') +
       (mailProvider === null ? '' : '<p>Invitation emails are sent through ' + esc(mailProvider) + ', which sees the address and the text of the invitation.</p>') + '</section>',
     '<section class="panel"><h2>Where it lives</h2><p>On one computer run by Kybernos, in ' + esc(region) + '. The app does not send your data anywhere else' + (mailProvider === null ? '.' : ', apart from the invitation emails above.') + '</p></section>',
     '<section class="panel"><h2>How long it is kept</h2>' + li(

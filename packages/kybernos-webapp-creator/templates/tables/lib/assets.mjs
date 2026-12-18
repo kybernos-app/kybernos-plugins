@@ -10,8 +10,10 @@ const JS = 'text/javascript; charset=utf-8'
 export const ASSETS = Object.freeze({
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.css': ['app.css', 'text/css; charset=utf-8'],
+  '/client.css': ['client.css', 'text/css; charset=utf-8'],
   '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
   '/js/api.mjs': ['js/api.mjs', JS],
+  '/js/client.mjs': ['js/client.mjs', JS],
   '/js/dom.mjs': ['js/dom.mjs', JS],
   '/js/forms.mjs': ['js/forms.mjs', JS],
   '/js/main.mjs': ['js/main.mjs', JS],
