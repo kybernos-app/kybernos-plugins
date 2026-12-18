@@ -51,15 +51,21 @@ const REFUSED = {
   refused_on_phone: "Ce choix se fait sur ton ordinateur, pas depuis le téléphone.",
   full: "Tu as déjà 24 widgets. Retires-en un pour garder celui-ci.",
   unknown_widget: "Ce widget n’existe plus. Demande à Kaby de le refaire.",
+  not_a_widget: "Ce n’est pas le code d’un widget. Copie-le en entier, du début à la fin.",
 }
+const refusal = (body) =>
+  body?.error === "other_tables" ? `Les Tables de cet ordinateur n’ont pas ce que ce widget lit : ${body.tables.join(", ")}. Il faut les mêmes Tables, avec les mêmes champs.` : REFUSED[body?.error]
 /** One choice of the person on a widget Kaby made for them: keep, remove, or look ({ size, show }). Answers the views as they are now. */
-export async function changeWidget(view, op, look = {}, send = fetch) {
+export const changeWidget = (view, op, look = {}, send = fetch) => press({ id: view.id, op, ...look }, send)
+/** A widget made on another Kybernos, from the line its maker copied. */
+export const addWidget = (code, send = fetch) => press({ op: "add", code }, send)
+async function press(what, send) {
   const r = await send("/kybernos-adaptive-ui/widgets", {
     method: "POST", mode: "same-origin", credentials: "same-origin", redirect: "error", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ id: view.id, op, ...look }), signal: AbortSignal.timeout(15000),
+    body: JSON.stringify(what), signal: AbortSignal.timeout(15000),
   }).catch(() => null)
   const body = await r?.json().catch(() => null)
-  if (!body?.ok) throw Error(REFUSED[body?.error] ?? "Le choix n’a pas été enregistré. Réessaie.")
+  if (!body?.ok) throw Error(refusal(body) ?? "Le choix n’a pas été enregistré. Réessaie.")
   ownViews.set(body.views)
 }
 
