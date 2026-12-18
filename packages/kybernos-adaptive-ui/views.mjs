@@ -135,7 +135,7 @@ export function viewTool (views, { list = offeredViews } = {}) {
       return {
         ok: true,
         status: 'ready',
-        message: 'Nothing is on screen yet: the card exists only once YOU write it. Your answer is one short sentence, then the block below copied exactly, with its ``` lines. No other tool, no file, no figure: the card reads the tables itself.',
+        message: 'You have all you need: call no other tool, read no table, write no file. Answer now with one short sentence, then the block below, exactly as it is, with its ``` lines. The app turns it into the card, which reads the tables itself: never tell the person to copy or paste anything, and state no figure.',
         block: blockOf(view)
       }
     }
