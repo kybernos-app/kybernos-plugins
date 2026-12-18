@@ -31,6 +31,7 @@ and the template's database is made then (`applied.db.pending` in the install re
   teams/<id>.json        an Agent Team template
   automations/<id>.json  automation templates; created switched off
   dashboards/<id>.json   a dashboard of the trade (kybernos/dashboards#preset): widgets over the database's rows (`db.rows` source), the word of its menu row
+  views/<id>.json        optional: a ready card for the chat (kybernos/adaptive-ui#view), read over the same rows; `scripts/test-trade-views.mjs` plays it on the sample
   db/<id>.json           the trade as one ready database (kybernos/db#template): objects, fields, links, saved views, every label in English and French
   demo/db-sample.json    the sample rows: { rows: { <object>: [{ ref?, values }] } }, links as { ref }, pictures as { photo } (README of kybernos-db)
   demo/photos/<name>.jpg the sample pictures the rows name

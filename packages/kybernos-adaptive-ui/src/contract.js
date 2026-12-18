@@ -1,6 +1,7 @@
 import * as biz from "./biz.js"
 import * as viz from "./viz.js"
 import * as extra from "./extra.js"
+import { BUCKETS, viewId } from "./trade.js"
 const extensions = [biz, viz, extra]
 export const examples = extensions.flatMap((x) => x.examples)
 const publicFeeds = { fx: "Kraken", stats: "Frankfurter", weather: "Open-Meteo" }
@@ -19,6 +20,7 @@ const fields = {
   Carousel: { items: "Image[]" },
   Table: { ...appearance, columns: "string[]", rows: "(string|number)[][]", "view?":["table","bar","line","map","dashboard","auto"], "job?":["general","sales","field","analyst"] },
   Record: { record: "string" },
+  View: { view: "string", "show?": [...BUCKETS] },
   Explore: {
     title: "string", columns: "string[]", rows: "(string|number)[][]",
     measure: "number", group: "number", series: "number", unit: "string",
@@ -32,7 +34,7 @@ const limits = { nodes: 100, depth: 8, arrayLength: 256, stringLength: 4096, ope
 const idPattern = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/
 const credentialId = /^(?:sk-|ghp_|github_pat_|xox[baprs]-|AKIA|bearer[-_]|token[-_]|api[-_]?key[-_])/i
 export const versions = Object.freeze(["0.2", "0.3", "0.5", "0.6", "0.7", "0.8", "0.9"])
-const sourceKinds = ["demo", "user", "tool", "public", "vault", "connector"]
+const sourceKinds = ["demo", "user", "tool", "public", "vault", "connector", "tables"]
 const vaultGrant = /^kvf_[A-Za-z0-9_-]{22}$/
 const recordHandle = /^kbr_[A-Za-z0-9_-]{22}$/
 const sourceLength = 120
@@ -52,6 +54,7 @@ export const catalog = {
     rules: "0.9 only. For public feeds use source kind public and exact provider label above. For inventory and sales use demo. Feed vault only with a grant returned by vault_feed: source kind vault, grant, label, unit and every exactly as returned; never otherwise. Only fx supports candle, minutes and overlay. Patch presentation only, never feed.",
   },
   record: "0.9 only. The card hubspot_record returned, alone in the body, source kind connector label HubSpot. Never invent a handle, never patch.",
+  view: "0.9 only. Only a block listed under Ready trade cards, copied exactly: alone in the body, source kind tables. Patch show only.",
   limits: { ...limits },
   rules:
     "Source required except in 0.2 where forbidden. Finite numbers, nonempty arrays. Match chart series to labels and row widths to columns. Plain text only. New in 0.8: Kanban 2-8 columns; cards [name,detail,column name]. Calendar month YYYY-MM events [day number,HH:mm,name] Paris. Timeline sorted milestones [YYYY-MM-DD,name,detail]. Hierarchy members [name,role,parent index] root -1, parents first. GeoMap points [name,latitude,longitude]. Gallery demo only distinct alba,forno,piazza with matching captions. Compare exactly two options, rows [criterion,left,right]. Questionnaire rows [question,2 to 6 distinct text choices]. Plot values nonnegative, one per label (16 max labels); histogram pre-binned, heatmap requires rowLabels and flattened row-major values, radar requires max and 3+ axes. No other variant takes max or rowLabels.",
@@ -160,6 +163,7 @@ function validateTree(card, subtree) {
   const ids = new Set()
   let hasLive = false
   let hasRecord = false
+  let hasView = false
   function identify(id, path) {
     check(
       typeof id === "string" && idPattern.test(id) && !ids.has(id),
@@ -229,6 +233,13 @@ function validateTree(card, subtree) {
         check(depth === 1 && nodes.length === 1, here, "a record is alone in its card")
         hasRecord = true
       }
+      if (type === "View") {
+        check(card.version === "0.9", here, "requires version 0.9")
+        check(card.source.kind === "tables", here, "expected tables source")
+        check(viewId.test(node.view), here, "expected a listed view")
+        check(depth === 1 && nodes.length === 1, here, "a view is alone in its card")
+        hasView = true
+      }
       if (type === "Chart") {
         check(
           node.labels.length === node.values.length &&
@@ -263,6 +274,7 @@ function validateTree(card, subtree) {
   if (!subtree) check(card.source?.kind !== "public" || hasLive, "/source", "public requires a Live feed")
   if (!subtree) check(card.source?.kind !== "vault" || hasLive, "/source", "vault requires a Live feed")
   if (!subtree) check(card.source?.kind !== "connector" || hasRecord, "/source", "connector requires a Record")
+  if (!subtree) check(card.source?.kind !== "tables" || hasView, "/source", "tables requires a View")
   if(!subtree)snapshotSource(card)
   return card
 }
@@ -275,6 +287,7 @@ export function patch(card, ops) {
     shape(operation, "operation", ["op", "path", "value"])
     const { op, path, value } = operation
     check(card.source?.kind !== "connector", "operation", "a record is changed in its card")
+    check(card.source?.kind !== "tables" || op === "test" || path === "/body/0/show", "operation", "only the presentation of a view changes")
     if(snapshotSource(card)&&op!=='test')check(/^\/body\/0\/(view|palette|density|job)$/.test(path),path,'snapshot is read-only')
     if (op === "add" && path === "/body/-") {
       // Check the complete subtree before cloning; validate global limits and ids at commit.

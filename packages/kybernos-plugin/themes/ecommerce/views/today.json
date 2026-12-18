@@ -1,0 +1,108 @@
+{
+  "id": "today",
+  "name": {
+    "en": "Shop day",
+    "fr": "Journée de la boutique"
+  },
+  "desc": {
+    "en": "Orders by status, what waits to ship, what is not paid and the stock running low",
+    "fr": "Commandes par statut, colis à préparer, impayés et stock bas"
+  },
+  "db": "ecommerce",
+  "metrics": [
+    {
+      "label": {
+        "en": "orders to ship",
+        "fr": "commandes à expédier"
+      },
+      "object": "orders",
+      "where": [
+        {
+          "field": "stage",
+          "op": "in",
+          "value": [
+            "paid",
+            "packed"
+          ]
+        }
+      ]
+    },
+    {
+      "label": {
+        "en": "not paid yet",
+        "fr": "pas encore payées"
+      },
+      "object": "orders",
+      "where": [
+        {
+          "field": "stage",
+          "op": "in",
+          "value": [
+            "new"
+          ]
+        }
+      ]
+    },
+    {
+      "label": {
+        "en": "products low in stock",
+        "fr": "produits en stock bas"
+      },
+      "object": "product",
+      "where": [
+        {
+          "field": "stock",
+          "op": "lte",
+          "than": "reorder_at"
+        },
+        {
+          "field": "status",
+          "op": "not_in",
+          "value": [
+            "draft"
+          ]
+        }
+      ]
+    }
+  ],
+  "chart": {
+    "title": {
+      "en": "Orders by status",
+      "fr": "Commandes par statut"
+    },
+    "object": "orders",
+    "by": "stage",
+    "show": [
+      "bar",
+      "table"
+    ]
+  },
+  "list": {
+    "title": {
+      "en": "Stock to reorder",
+      "fr": "Stock à commander"
+    },
+    "object": "product",
+    "where": [
+      {
+        "field": "stock",
+        "op": "lte",
+        "than": "reorder_at"
+      },
+      {
+        "field": "status",
+        "op": "not_in",
+        "value": [
+          "draft"
+        ]
+      }
+    ],
+    "columns": [
+      "title",
+      "stock",
+      "reorder_at"
+    ],
+    "sort": "stock",
+    "limit": 6
+  }
+}

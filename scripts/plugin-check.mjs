@@ -30,6 +30,7 @@ import { DOMAIN_POINT, TEAM_POINT, AUTOMATION_POINT } from '../packages/kybernos
 import { THEME_POINT } from '../packages/kybernos-theme/themes-catalogue.mjs'
 import { validateTeamSkill } from '../packages/kybernos-skills/team-skills.mjs'
 import { PRESET_POINT } from '../packages/kybernos-dashboards/preset-point.mjs'
+import { VIEW_POINT } from '../packages/kybernos-adaptive-ui/views.mjs'
 import { DB_TEMPLATE_POINT } from '../packages/kybernos-db/template.mjs'
 import { LIMITS, dataPackageProblems, readBounded } from '../packages/kybernos-registry/registry.mjs'
 import { compareVersions, satisfies } from '../packages/kybernos-registry/version.mjs'
@@ -74,6 +75,7 @@ export const OWNER_VALIDATORS = {
   'kybernos/skills#skill': validateSkillContribution,
   'kybernos/dashboards#preset': PRESET_POINT.validate,
   'kybernos/db#template': DB_TEMPLATE_POINT.validate,
+  'kybernos/adaptive-ui#view': VIEW_POINT.validate,
 }
 
 /**

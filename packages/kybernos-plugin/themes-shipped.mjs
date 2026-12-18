@@ -111,8 +111,9 @@ function readThemeAt (folder, dir) {
   const words = {}
   for (const row of ['tables']) { const w = pair(labels[row], 40); if (w !== null) words[row] = w }
   const hard = plain(manifest.requires) && plain(manifest.requires.plugins) ? Object.keys(manifest.requires.plugins) : []
-  // the owner of an OPTIONAL extension is not required, but the page still names it: it is what the dashboard of the theme needs
-  const optional = (Array.isArray(manifest.extends) ? manifest.extends : []).filter((e) => plain(e) && e.optional === true && typeof e.point === 'string').map((e) => e.point.split('#')[0]).filter((id) => hard.indexOf(id) < 0)
+  // the owner of an OPTIONAL extension is not required, but the page still names it: it is what the dashboard of the theme needs.
+  // The ready cards (kybernos/adaptive-ui#view) are the exception: a bonus for who already has that module, so an install neither lists it nor switches it on.
+  const optional = (Array.isArray(manifest.extends) ? manifest.extends : []).filter((e) => plain(e) && e.optional === true && typeof e.point === 'string').map((e) => e.point.split('#')[0]).filter((id) => hard.indexOf(id) < 0 && id !== 'kybernos/adaptive-ui')
   const requires = hard.concat(optional.filter((id, i) => optional.indexOf(id) === i))
   const needs = requires.filter((id) => !/^kybernos\/(core|theme|skills)$/.test(id)).sort((a, b) => (a === DB_OWNER ? -1 : b === DB_OWNER ? 1 : a < b ? -1 : a > b ? 1 : 0))
   const connectors = new Set()

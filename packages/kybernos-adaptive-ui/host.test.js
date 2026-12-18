@@ -50,7 +50,7 @@ test("registers one disposable, model-independent section with the shared catalo
   const schema = JSON.parse(section.text.split("Schema:\n")[1].split("\n")[0])
   assert.deepEqual(schema, {
     ...catalog,
-    root: { ...catalog.root, version: protocol, source: { kind: "demo|user|tool|public|vault|connector", label: "string" } },
+    root: { ...catalog.root, version: protocol, source: { kind: "demo|user|tool|public|vault|connector|tables", label: "string" } },
   })
   dispose()
   assert.equal(sections.size, 0)

@@ -2,7 +2,7 @@
   "contract": 1,
   "id": "kybernos/adaptive-ui",
   "kind": "code",
-  "version": "1.3.0-rc.2",
+  "version": "1.5.0-rc.1",
   "name": {
     "en": "Adaptive answers",
     "fr": "Réponses visuelles"
@@ -27,6 +27,18 @@
   "requires": {
     "kybernos": ">=0.1.0"
   },
+  "provides": [
+    {
+      "name": "view",
+      "version": "1.0",
+      "kind": "data",
+      "class": "instruction",
+      "summary": {
+        "en": "A ready card of a trade: which rows of the person's Tables to count, draw and list. Kaby shows it when a request matches its name."
+      },
+      "validator": "builtin"
+    }
+  ],
   "permissions": [
     "ui.slot:conversation.chat.markdown.fence",
     "ui.slot:sidebar.right.pane.tab",

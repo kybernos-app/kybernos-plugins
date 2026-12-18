@@ -274,6 +274,7 @@ and logged, as today.
 |---|---|---|---|
 | `kybernos/core#domain-pack` 1.0 | data, instruction | **opened 2026-10-21**: the shipped `domains/*.json`, plus what enabled plugins contribute through `kybernos-registry`; `domain-pack.mjs` is the built-in validator | done; the others below are not |
 | `kybernos/dashboards#preset` 1.0 | data, inert | **opened 2026-10-30** by `kybernos/dashboards` (`preset-point.mjs`): a dashboard a template ships, `dashboards/<id>.json`, offered in the Presets gallery while the template is installed and as the « Overview » row of the Business group; at most 4 files per plugin. The built-in `PRESETS` of `presets.mjs` stay the plugin's own (section 6.2b) | contributions |
+| `kybernos/adaptive-ui#view` 1.0 | data, instruction | **opened 2026-12-18** by `kybernos/adaptive-ui` (`views.mjs`): a ready card of a trade, `views/<id>.json`: which rows of the Tables to count, draw and list. Its name and one line go in the instructions of the agents, hence the class; at most 6 files per plugin. Optional for a theme, and never a reason to switch that module on | contributions |
 | `kybernos/dashboards#http-source` 1.0 | data, inert | does not exist ("sources are internal only", `domain-packs.md`) | **new**: declarative sources (6.4) |
 | `kybernos/dashboards#source` 1.0 | code | internal | for code plugins only, later |
 | `kybernos/core#team-template` 1.0 | data, instruction | **opened 2026-10-28**: `KB_MARKET_TEAMS` in the core client, plus `teams/<id>.json` of a theme (`validateTeamTemplate`, `domain-pack.mjs:283`) | contributions |

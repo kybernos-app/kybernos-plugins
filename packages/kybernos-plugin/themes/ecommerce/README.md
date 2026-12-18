@@ -7,6 +7,7 @@ A Kybernos theme for an online shop. Data only: JSON and Markdown, no code; the 
 | Tables | four ready Tables: Contacts, Products, Orders and Notes, linked to one another (an order points to its customer and its products) |
 | Views | a gallery of products, a board by status, an orders pipeline and a calendar of due dates |
 | Dashboards | one overview dashboard: revenue from paid orders, orders to ship, low stock, customers, orders by status, products by category, products to reorder, top products |
+| Cards in the chat | three ready views (`views/`, read by the Adaptive answers module when it is on): the shop's day, the orders to ship, the stock to reorder |
 | Kit | 2 skills, 1 team, 2 automations (created switched off), 4 goals taken from the `com` pack |
 | Style | the warm light "e-commerce" preset |
 
