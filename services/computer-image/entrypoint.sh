@@ -27,6 +27,11 @@ export HOME=/home/node
 export DSH_HOME="${DSH_HOME:-$DATA/dsh}"
 export KYBERNOS_WORKSPACE="${KYBERNOS_WORKSPACE:-$DATA/work}"
 export DSH_PORT="${DSH_PORT:-3081}"
+# A turn that names no folder works where DSH was started (measured 2026-12-18: a spreadsheet asked from the phone was left in /home/node, which a repair or an update replaces). So
+# everything starts in the workspace, on the volume, and the folder of each mission is there too.
+export KYBERNOS_MISSIONS_DIR="${KYBERNOS_MISSIONS_DIR:-$KYBERNOS_WORKSPACE/missions}"
+mkdir -p "$KYBERNOS_WORKSPACE"
+cd "$KYBERNOS_WORKSPACE"
 
 # 1. The outbound policy, before anything of the agent runs.
 sh "$LIB/egress.sh"

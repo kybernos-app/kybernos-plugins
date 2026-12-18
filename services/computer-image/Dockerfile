@@ -66,6 +66,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
 
+# The `docker` and `docker compose` commands (Apache-2.0), for the applications the person asks Kaby to install. Only the client: the Docker they talk to is the machine's, named by
+# DOCKER_HOST, where there is one (a KIM host's computer: `golden/kybernos-apps.service` in the server repository). Elsewhere the command says that there is none.
+COPY --from=docker:29.1-cli /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=docker:29.1-cli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
+
 # The desktop driver (Cua Driver, MIT): the Linux release pinned in cua-driver.pin.json, checked against its SHA-256 before it is unpacked. Owned by root, run by `node`.
 ARG TARGETARCH
 COPY services/computer-image/cua-driver.pin.json /tmp/cua-driver.pin.json
@@ -123,7 +128,7 @@ COPY services/computer-image/entrypoint.sh /usr/local/bin/kybernos-computer-entr
 # The own-number WhatsApp bridge (empty without the build context above), owned by root: the agent, which runs as `node`, can read it and cannot change it.
 COPY --from=whatsapp-bridge-install /opt/kybernos-whatsapp-bridge /opt/kybernos-whatsapp-bridge
 # post-claim.sh, pool-hold.sh, claimer.mjs, identity.mjs and computer-identity.mjs are the pool's (a computer made ahead of need and handed to a person later: see docs/dev/computers.md).
-COPY services/computer-image/egress.sh services/computer-image/render-profile.sh services/computer-image/profile-action.sh services/computer-image/post-claim.sh services/computer-image/pool-hold.sh services/computer-image/reporter.mjs services/computer-image/runner.mjs services/computer-image/claimer.mjs services/computer-image/identity.mjs services/computer-image/computer-identity.mjs services/computer-image/kyby-identity.mjs services/computer-image/mission-files.mjs services/computer-image/team-pack.mjs services/computer-image/link-account.mjs services/computer-image/whatsapp-own.mjs services/computer-image/loopback-listen.mjs services/computer-image/profile-bundles.mjs services/computer-image/screen.mjs /usr/local/lib/kybernos-computer/
+COPY services/computer-image/egress.sh services/computer-image/render-profile.sh services/computer-image/apps-note.mjs services/computer-image/profile-action.sh services/computer-image/post-claim.sh services/computer-image/pool-hold.sh services/computer-image/reporter.mjs services/computer-image/runner.mjs services/computer-image/claimer.mjs services/computer-image/identity.mjs services/computer-image/computer-identity.mjs services/computer-image/kyby-identity.mjs services/computer-image/mission-files.mjs services/computer-image/team-pack.mjs services/computer-image/link-account.mjs services/computer-image/boot-settings.mjs services/computer-image/whatsapp-own.mjs services/computer-image/loopback-listen.mjs services/computer-image/profile-bundles.mjs services/computer-image/screen.mjs /usr/local/lib/kybernos-computer/
 RUN chmod 0755 /usr/local/bin/kybernos-computer-entrypoint /usr/local/lib/kybernos-computer/egress.sh /usr/local/lib/kybernos-computer/render-profile.sh /usr/local/lib/kybernos-computer/profile-action.sh /usr/local/lib/kybernos-computer/post-claim.sh /usr/local/lib/kybernos-computer/pool-hold.sh
 ENTRYPOINT ["/usr/local/bin/kybernos-computer-entrypoint"]
 CMD []

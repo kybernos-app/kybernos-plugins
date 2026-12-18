@@ -3396,6 +3396,51 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
           return isTypingEl(doc.activeElement, doc) ? 'done' : 'wait'
         } catch (e) { return 'wait' }
       }
+      // The end of the sign-up: while the computer was made, the person chose what Kaby should do first. The sign-up page hands it over as a word of this list in the address (`/?kb-first=week`,
+      // through the computer's door), so a link can write nothing else. The words are ours: they are written in a new chat through `__KB_ASK__` (the main plugin's door, which never writes over a
+      // draft and never sends), and the person reads them, finishes them and sends them.
+      const FIRST_ASKS = Object.freeze({
+        week: ['Organise ma semaine. Commence par me demander ce que j’ai à faire, puis propose-moi un planning simple.', 'Plan my week. Start by asking me what I have to do, then suggest a simple schedule.'],
+        mail: ['Aide-moi à écrire un e-mail. Demande-moi d’abord à qui il s’adresse et ce que je veux dire.', 'Help me write an e-mail. First ask me who it is for and what I want to say.'],
+        web: ['Cherche pour moi sur le web. Demande-moi d’abord ce que je veux trouver.', 'Find something for me on the web. First ask me what I am looking for.'],
+      })
+      const FIRST_TRIES = Object.freeze({ every: 250, max: 2400 })
+      // The word not written yet: a page that opens itself again (`startHomeRecovery`) puts it back in its address. Nothing is stored.
+      let firstWaiting = null
+      /** Takes the word out of the address (once: a reload must not write it again) and returns it, or null when there is none or it is not ours. */
+      const takeFirstAsk = (win) => {
+        try {
+          const u = new URL(win.location.href)
+          if (!u.searchParams.has('kb-first')) return null
+          const word = u.searchParams.get('kb-first')
+          u.searchParams.delete('kb-first')
+          win.history.replaceState(win.history.state, '', u.pathname + u.search + u.hash)
+          firstWaiting = Object.prototype.hasOwnProperty.call(FIRST_ASKS, word) ? word : null
+          return firstWaiting
+        } catch (e) { return null }
+      }
+      /** Writes the first request once the chat can take it. A person who has begun to type first is left alone. Returns how to stop it. */
+      const startFirstAsk = (win, doc, later) => {
+        const word = takeFirstAsk(win)
+        let stopped = word === null
+        let n = 0
+        const look = () => {
+          if (stopped) return
+          n += 1
+          try {
+            const input = doc.querySelector('[data-composer-input]')
+            if (input !== null && input.getAttribute('contenteditable') === 'true' && typeof win.__KB_ASK__ === 'function') {
+              stopped = true
+              firstWaiting = null
+              if (String(input.textContent || '').trim() === '') win.__KB_ASK__(kt(FIRST_ASKS[word][0], FIRST_ASKS[word][1]))
+              return
+            }
+          } catch (e) { stopped = true; return }
+          if (n < FIRST_TRIES.max) later(look, FIRST_TRIES.every)
+        }
+        if (!stopped) look()
+        return { stop: () => { stopped = true } }
+      }
       const giveComposerFocus = (doc, later) => {
         let n = 0
         const run = () => { n += 1; if (composerFocusStep(doc) === 'done' || n >= COMPOSER_TRIES.max) return; later(run, COMPOSER_TRIES.every) }
@@ -3896,17 +3941,32 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
       // ── A new chat on the phone never stays dead ──
       // The engine greys the composer and writes « Choose a workspace to start » when the chat on screen has no workspace: no chat is open, or the blank one is held by no workspace. At the start of
       // the app it restores the last chat by itself, but that step can end without a chat (measured twice on a phone cold-started in airplane mode: the page up, the composer dead, the model chip
-      // and the type cards gone, nothing saying what to do, still dead two minutes later; picking a workspace by hand brought everything back). So, inside the app, the page watches for that state after
+      // and the type cards gone, nothing saying what to do, still dead two minutes later; picking a workspace by hand brought everything back). So, inside the app and on a phone's browser, the page watches for that state after
       // the start. It does NOT wait for the engine's stores to say « loaded » (offline they may never): it reads the screen itself (the Home headline is up and the composer's field is not editable) as well
       // as the stores. When the state has lasted a few seconds it does what the person would do: opens a chat, through the engine's own `startSession`, in the workspace used last, or the only one, or Kaby's.
       // And whatever the stores say, after about 14 s it writes one line above the composer telling what to do (a button that opens the menu). It does nothing once a chat with a workspace is open.
       // `window.__KB_HOME_RECOVERY__.state()` reads, without changing anything, what it sees (service, stores, screen, timers) for a person who has to find out why it did not act.
+      // A computer that has just been made restarts its engine once while the page is already up (measured 2026-12-18: a burst of 502 twelve seconds after the first page, the creation of the first chat among
+      // them; the engine's lists do not ask again). The tries above cannot help when those lists never loaded: the page then asks the computer whether it answers, and opens itself again when it does.
       const HOME_STABLE_MS = 6000   // dead this long in a row before the first try: the engine's own restore has had its chance
       const HOME_RETRY_MS = 5000
       const HOME_TRIES = 4
       const HOME_LINE_MS = 14000    // dead this long, whatever the stores say: the line
       const HOME_FORCE_MS = 25000   // dead this long: an open menu or sheet no longer holds the recovery back
       const HOME_WATCH_MS = 120000
+      const HOME_RELOAD_MS = 20000  // dead this long, and the engine's lists never loaded or every try spent: the page is opened again, once the computer answers
+      const HOME_RELOADS = 3        // a page opens itself again so many times at most (counted in its address, taken out of it at once)
+      const HOME_RELOAD_PARAM = 'kb-again'
+      const takeReloads = (win) => {
+        try {
+          const u = new URL(win.location.href)
+          if (!u.searchParams.has(HOME_RELOAD_PARAM)) return 0
+          const n = Number(u.searchParams.get(HOME_RELOAD_PARAM))
+          u.searchParams.delete(HOME_RELOAD_PARAM)
+          win.history.replaceState(win.history.state, '', u.pathname + u.search + u.hash)
+          return Number.isInteger(n) && n > 0 ? n : HOME_RELOADS
+        } catch (e) { return HOME_RELOADS }
+      }
       const HOME_LINE_ATTR = 'data-kbmob-pick-line'
       const holderOf = (items, sessionId) => {
         for (const it of items) { if (it !== null && typeof it === 'object' && Array.isArray(it.sessionIds) && it.sessionIds.indexOf(sessionId) >= 0) return it }
@@ -4031,6 +4091,23 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
             }
           } catch (e) { /* the next try; the line is there anyway */ }
         }
+        let probing = false
+        const reloads = takeReloads(win)
+        /** Opens the page again once the computer answers: never on a guess, a page reloaded while the engine is down shows nothing. A draft being typed is impossible here: the composer is dead. */
+        const reopen = () => {
+          if (probing || typeof win.fetch !== 'function' || reloads >= HOME_RELOADS) return
+          probing = true
+          Promise.resolve().then(() => win.fetch(win.location.pathname || '/', { method: 'GET', cache: 'no-store', credentials: 'same-origin', headers: { accept: 'text/html' } })).then((r) => {
+            probing = false
+            if (stopped || r === null || r === undefined || r.ok !== true || r.redirected === true) return
+            const uw = service()
+            if (!(homeDomDead(doc) || (uw !== null && homeState(uw).dead))) return
+            const u = new URL(win.location.href)
+            u.searchParams.set(HOME_RELOAD_PARAM, String(reloads + 1))
+            if (firstWaiting !== null) u.searchParams.set('kb-first', firstWaiting)
+            win.location.replace(u.pathname + u.search + u.hash)
+          }).catch(() => { probing = false })
+        }
         const tick = () => {
           if (stopped) return
           const t = now()
@@ -4046,6 +4123,7 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
           if (choosing() && t - rawSince < HOME_FORCE_MS) { deadSince = null; return }
           if (deadSince === null) deadSince = t
           if (t - deadSince < HOME_STABLE_MS) return
+          if (t - deadSince >= HOME_RELOAD_MS && (uw === null || st.known !== true || tries >= HOME_TRIES)) { reopen(); return }
           if (uw === null || tries >= HOME_TRIES) return
           if (t - lastTry < HOME_RETRY_MS) return
           tries += 1
@@ -4083,16 +4161,19 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
             // Settings › Plugins: the engine's technical groups behind one « Avancé » line (decision Q4). Independent of Kaby mode: this runs on
             // every installation, and does nothing until that page is open.
             ctx.effect(() => { try { const w = startPluginsAdvanced(window, document); return () => w.stop() } catch (e) { return () => {} } }, 'kybernos-mobile: the technical settings fold behind Advanced')
+            // The first request chosen at the end of the sign-up.
+            ctx.effect(() => { try { const w = startFirstAsk(window, document, (fn, ms) => setTimeout(fn, ms)); return () => w.stop() } catch (e) { return () => {} } }, 'kybernos-mobile: the first request of the sign-up')
             // The Assistant display's chat, in a browser and in the app.
             ctx.effect(() => { try { const w = startAssistantChat(window, document); return () => w.stop() } catch (e) { return () => {} } }, 'kybernos-mobile: the Assistant chat')
           }
           // The body may not exist yet when the bundle activates.
           if (document.body) start()
           else document.addEventListener('DOMContentLoaded', start, { once: true })
-          // Inside the app only: a new chat never stays dead (see startHomeRecovery). The watcher starts at once and finds the engine's workspace service when it is there (it must not wait for it: the
+          const phoneScreen = () => { try { return typeof window.matchMedia === 'function' && window.matchMedia(MEDIA).matches === true } catch (e) { return false } }
+          // Inside the app and on a phone's browser: a new chat never stays dead (see startHomeRecovery). The watcher starts at once and finds the engine's workspace service when it is there (it must not wait for it: the
           // line it writes, and the screen it reads, need no service). Apart from the layout and from the phone link, each in its own try/catch.
           try {
-            if (appHost() !== null) {
+            if (appHost() !== null || phoneScreen()) {
               let svc = null
               const getSvc = () => {
                 if (svc !== null) return svc
@@ -4193,7 +4274,7 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
             }
           } catch (e) { try { console.warn('[kybernos-mobile] phone link disabled:', e) } catch (e2) { /* no console */ } }
         },
-        __test: { buildModeSeam, buildModeSheet, buildModeCommands, bootMode, MODE_PREFS, modeText, shellModeRequest, handOn, homeState, homeTarget, homeDomDead, startHomeRecovery, HOME_TRIES, HOME_STABLE_MS, HOME_RETRY_MS, HOME_LINE_MS, HOME_FORCE_MS, HOME_LINE_ATTR, parseKabyMode, buildKabyBridge, buildConnectFlow, startNotificationTriggers, buildKabyUi, KABY_OUT, KABY_IN, KABY_SCREENS, KABY_WHY, KABY_APPROVAL, computerWords, kabyFetchJson, REPORT_REASONS, REPORT_CONTACT, reportMessage, textBefore, submitReport, reportMailto, parseAppHost, decide, drawerTop, startDrawerTop, DRAWER_TOP_MS, drawerOpen, narrow, toggle, PICKS, KEEP_OPEN, TOGGLE, SIDEBAR_BUTTONS, MEDIA, SHEET_ID, MENU_CLASS, isParked, parkedActions, ACTION_BUTTONS, MORE_BUTTON, swipeCloses, fitKinds, FIT_ATTR, collapseButton, leadTarget, LEAD_ATTR, parseCaps, layerList, createLayers, receiveShell, shellPost, SHEET_SEL, DROPDOWN_SEL, SETTINGS_PAGE_ATTR, buildAppUi, MODES, kabyAsk, placeholderPass, startPlaceholder, COMPOSER_TRIES, composerFocusStep, giveComposerFocus, PHONE_WORDS, PHONE_WORDS_ROOTS, phoneWordsText, phoneWordsPass, startPhoneWords, startAssistantChat, ASSIST_CHAT_CSS, kabyPlace, textZoom, startTextZoom, TEXT_ZOOM_VAR }
+        __test: { takeFirstAsk, startFirstAsk, FIRST_ASKS, FIRST_TRIES, buildModeSeam, buildModeSheet, buildModeCommands, bootMode, MODE_PREFS, modeText, shellModeRequest, handOn, homeState, homeTarget, homeDomDead, startHomeRecovery, HOME_TRIES, HOME_STABLE_MS, HOME_RETRY_MS, HOME_LINE_MS, HOME_FORCE_MS, HOME_LINE_ATTR, parseKabyMode, buildKabyBridge, buildConnectFlow, startNotificationTriggers, buildKabyUi, KABY_OUT, KABY_IN, KABY_SCREENS, KABY_WHY, KABY_APPROVAL, computerWords, kabyFetchJson, REPORT_REASONS, REPORT_CONTACT, reportMessage, textBefore, submitReport, reportMailto, parseAppHost, decide, drawerTop, startDrawerTop, DRAWER_TOP_MS, drawerOpen, narrow, toggle, PICKS, KEEP_OPEN, TOGGLE, SIDEBAR_BUTTONS, MEDIA, SHEET_ID, MENU_CLASS, isParked, parkedActions, ACTION_BUTTONS, MORE_BUTTON, swipeCloses, fitKinds, FIT_ATTR, collapseButton, leadTarget, LEAD_ATTR, parseCaps, layerList, createLayers, receiveShell, shellPost, SHEET_SEL, DROPDOWN_SEL, SETTINGS_PAGE_ATTR, buildAppUi, MODES, kabyAsk, placeholderPass, startPlaceholder, COMPOSER_TRIES, composerFocusStep, giveComposerFocus, PHONE_WORDS, PHONE_WORDS_ROOTS, phoneWordsText, phoneWordsPass, startPhoneWords, startAssistantChat, ASSIST_CHAT_CSS, kabyPlace, textZoom, startTextZoom, TEXT_ZOOM_VAR }
       }
     } catch (e) {
       try { console.warn('[kybernos-mobile] disabled:', e) } catch (e2) { /* no console */ }
