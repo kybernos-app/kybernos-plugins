@@ -7,7 +7,7 @@ import { WIDGETS_ROUTE, widgetsHandler } from './widgets.mjs'
 
 sessionSource.secret = () => SESSION_SECRET
 const asked = []
-const server = createServer(widgetsHandler({ widgets: { act: (b) => { asked.push(b); return b.op === 'keep' ? null : b.op === 'full' ? 'full' : 'bad_request' } }, views: () => [{ id: 'mine:w1' }] }))
+const server = createServer(widgetsHandler({ shape: () => [], widgets: { add: (code) => (code === 'good' ? null : code === 'other' ? { error: 'other_tables', tables: ['quote'] } : { error: 'not_a_widget' }), act: (b) => { asked.push(b); return b.op === 'keep' ? null : b.op === 'full' ? 'full' : 'bad_request' } }, views: () => [{ id: 'mine:w1' }] }))
 await new Promise((r) => server.listen(0, '127.0.0.1', r))
 const host = '127.0.0.1:' + server.address().port
 const origin = 'http://' + host
@@ -23,7 +23,10 @@ try {
   assert.deepEqual((await call(signed)).body, { ok: true, views: [{ id: 'mine:w1' }] })
   assert.equal((await call(signed, '{"id":"mine:w1","op":"full"}')).status, 409)
   for (const bad of ['', 'null', '[]', '{"op":"keep"}', '{"id":"x","op":"zap"}']) assert.equal((await call(signed, bad)).status, 400)
-  assert.equal((await call(signed, '"' + 'a'.repeat(9000) + '"')).status, 413)
+  assert.equal((await call(signed, '"' + 'a'.repeat(25000) + '"')).status, 413)
   assert.equal((await call(signed, '', 'GET')).status, 405)
+  assert.equal((await call(signed, JSON.stringify({ op: 'add', code: 'good' }))).status, 200)
+  assert.deepEqual((await call(signed, JSON.stringify({ op: 'add', code: 'other' }))).body, { ok: false, error: 'other_tables', tables: ['quote'] })
+  assert.equal((await call(signed, '{"op":"add"}')).status, 400)
   console.log('widgets route: guarded by the signed session, ALL GOOD')
 } finally { server.closeAllConnections(); server.close() }

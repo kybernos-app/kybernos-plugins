@@ -16,6 +16,14 @@ kanban, map, planning, forms and questionnaires. Version 1.1.0-rc.1, card protoc
 - A browser that had its own pins before 1.11 gives them at the first opening. The later copy of a card wins. What finds no room stays in that browser, put aside.
 - The order and the width of the tiles stay with each browser. Through the phone tunnel the route is refused, as for the widgets.
 
+## Give a widget to the team (1.11)
+
+- « Partager », under a widget Kaby made and the person kept, shows one line of text to copy. « Ajouter un widget reçu », in « Mes widgets », takes it on another computer: the shared cloud computer, or a colleague's.
+- The line holds the name of the widget and what it reads (table, field and option keys, limits), never a row (`src/carry.js`). Nothing is sent by this module.
+- Where it arrives it passes every check of a new widget, over the Tables of that computer: a table, a field or an option that is not there, or that is protected, refuses it, with the names of the tables (`add` in `widgets.mjs`).
+- On a shared cloud computer everyone who opens it sees the same widgets, and the same presentations.
+- Dated copies hold figures: they have no « Partager ».
+
 ## Where the numbers come from (1.1)
 
 Every card, feed and table counter carries the same badge: a coloured dot, the kind of data, then how fresh it is.
