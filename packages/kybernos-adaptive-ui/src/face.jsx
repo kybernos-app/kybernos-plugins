@@ -170,11 +170,11 @@ const BODY = {
   ),
 }
 
-const Card = ({ face, size, foot }) => (
+const Card = ({ face, size, foot, go }) => (
   <div className="kf" data-kb="kybernos-adaptive-ui-face" data-style={face.style} data-size={size}>
     <div className="kf-in">
       {BODY[face.style](face)}
-      <div className="kf-f"><span>{foot}</span></div>
+      <div className="kf-f"><span>{foot}</span>{go && <a className="kf-go" href={go.url} target="_blank" rel="noopener noreferrer">{go.text}</a>}</div>
     </div>
   </div>
 )
@@ -183,11 +183,11 @@ const Card = ({ face, size, foot }) => (
 export const Face = ({ face, size, age }) => (
   <div className="kf-stage">
     <style>{css}</style>
-    <Card face={face} size={size} foot={[face.foot, age].filter(Boolean).join(" · ")} />
+    <Card face={face} size={size} foot={[face.foot, age].filter(Boolean).join(" · ")} go={face.go} />
     <span className="kf-mark">Kaby</span>
   </div>
 )
 
-/** The same card for a screen that writes the bottom line and the name by itself: FOOT stands for that line. */
+/** The same card, as a picture without its button, for a screen that writes the bottom line and the name by itself: FOOT stands for that line. */
 export const FOOT = "%FOOT%"
 export const Bare = ({ face, size }) => <div className="kf-stage kf-bare"><Card face={face} size={size} foot={FOOT} /></div>

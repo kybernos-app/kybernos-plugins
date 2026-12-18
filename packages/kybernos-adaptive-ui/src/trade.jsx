@@ -7,7 +7,7 @@ import { watchTotals } from "./totals.js"
 import { Face } from "./face.jsx"
 import { STYLES, faceOf, fitting } from "./styles.js"
 import { SIZES, badgeOf, cardOf, nextOf, present, shown, sized } from "./trade.js"
-import { changeWidget, keep, keptFor, onKept, ownViews, readView, readViews } from "./trade-store.js"
+import { changeWidget, keep, keptFor, onKept, ownViews, readView, readViews, askPhone } from "./trade-store.js"
 import { count } from "./usage.js"
 import css from "./trade.css"
 
@@ -312,6 +312,48 @@ export function View({ node, readonly, host, board = false }) {
   )
 }
 
+const clock = (at) => new Date(at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
+/** The same widgets on the person's phone. The code is the key: it shows when it is asked for, and goes away. */
+function OnPhone() {
+  const [phone, set] = React.useState(null)
+  const [open, show] = React.useState(false)
+  const [busy, work] = React.useState(false)
+  const [say, tell] = React.useState("")
+  React.useEffect(() => { askPhone("state").then(set, () => {}) }, [])
+  if (!phone) return null
+  const ask = async (op) => {
+    work(true)
+    tell("")
+    try {
+      set(await askPhone(op))
+      show(op === "connect")
+      if (op === "disconnect") tell("C’est arrêté. Ton téléphone ne reçoit plus rien.")
+    } catch (e) {
+      tell(e.message)
+    }
+    work(false)
+  }
+  return (
+    <div className="ktv-phone" data-kb="kybernos-adaptive-ui-phone">
+      <b>Sur ton téléphone</b>
+      <p className="ktv-hint">{phone.on ? (phone.error ? "Le dernier envoi n’a pas marché. Il reprend tout seul." : phone.sent ? `Dernier envoi à ${clock(phone.sent)}. Les chiffres partent tant que Kybernos est ouvert.` : "Les chiffres partent dans quelques minutes.") : "Retrouve ces widgets sur l’écran de ton téléphone. Les chiffres partent chiffrés : seul ton téléphone peut les lire."}</p>
+      {phone.on && open && (
+        <div className="ktv-code">
+          <div role="img" aria-label="Code à scanner avec ton téléphone" dangerouslySetInnerHTML={{ __html: phone.qr }} />
+          <p>Scanne ce code avec l’appareil photo de ton téléphone, où l’app Kybernos est installée. Ne le montre à personne : il permet de lire tes widgets.</p>
+        </div>
+      )}
+      <div className="ktv-do">
+        {!phone.on && <button type="button" className="main" disabled={busy} onClick={() => ask("connect")}>Connecter mon téléphone</button>}
+        {phone.on && open && <button type="button" onClick={() => navigator.clipboard.writeText(phone.code).then(() => tell("Code copié."), () => tell("La copie n’a pas marché."))}>Copier le code</button>}
+        {phone.on && <button type="button" aria-expanded={open} onClick={() => show(!open)}>{open ? "Cacher le code" : "Afficher le code"}</button>}
+        {phone.on && <button type="button" disabled={busy} onClick={() => ask("disconnect")}>Arrêter</button>}
+      </div>
+      <p className="ktv-say" role="status">{say}</p>
+    </div>
+  )
+}
+
 /** In « Mes widgets »: what Kaby made for the person and they kept, from the computer, so the same in every browser. */
 export function OwnWidgets() {
   const kept = (useViews() ?? []).filter((v) => v.kept)
@@ -321,6 +363,7 @@ export function OwnWidgets() {
       <style>{css}</style>
       <h3>Créés pour toi</h3>
       {kept.map((v) => <section className="kp-tile" key={v.id}><View node={{ view: v.id }} board /></section>)}
+      <OnPhone />
     </div>
   )
 }

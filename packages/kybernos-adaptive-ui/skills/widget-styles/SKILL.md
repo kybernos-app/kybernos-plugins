@@ -83,6 +83,8 @@ Change the tables and fields for the ones the person has. `npm test` runs every 
 { "title": "Ma boutique", "style": "board", "size": "large", "numbers": [{ "label": "commandes", "table": "orders" }, { "label": "chiffre d'affaires", "table": "orders", "sum": "total" }, { "label": "à expédier", "table": "orders", "where": [{ "field": "stage", "op": "in", "value": ["paid"] }] }] }
 ```
 
+A table with a web address (a `url` field: a video call, a parcel to follow, a quote) gives `agenda` and `steps` a button when that field is in `columns`: « Rejoindre » for a video call, « Ouvrir » for any other page. It leads to the address of the row shown, on the page and on the phone.
+
 ## Ideas, by what the tables hold
 
 - **A date and an amount**: the curve of the last seven days, the busy days of the month, the last six months.

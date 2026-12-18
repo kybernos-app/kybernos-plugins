@@ -52,3 +52,9 @@
 .ktv .kf-looks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .ktv .kf-looks button { min-height: 36px; padding: 4px 12px; border-radius: 99px; font-size: 13.5px; }
 .ktv .kf-looks button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: transparent; }
+.ktv-phone { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.ktv-phone .ktv-do { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ktv-code { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 10px; }
+.ktv-code > div { width: 190px; border-radius: 12px; overflow: hidden; background: #fff; }
+.ktv-code svg { display: block; width: 100%; height: auto; }
+.ktv-code p { flex: 1 1 200px; margin: 0; font-size: 13.5px; }
