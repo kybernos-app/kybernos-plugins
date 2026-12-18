@@ -299,6 +299,8 @@ ok('the ranking still lists every offer (d.list), not the deduplicated bubbles',
     const tr = [{ at: 10 }, { at: 9000 }]
     ok('...a later question on the same reading is said so, the first one and a new reading are not', W.whySuite(tr, [{ at: 10 }, { at: 4000 }, { at: 9000 }], 1, true) === true && W.whySuite(tr, [{ at: 10 }], 0, true) === false && W.whySuite(tr, [{ at: 10 }, { at: 9000 }], 1, true) === false)
     ok('...a message covered by a #privacy note never reads « Private data: no »', W.whyVue({ ...t, raison: 'memoire', sig: { field: 'generic', level: 'draft', style: 'direct', sensible: false } }, { noms: {}, notes: {} }, en).lu.some((x) => x[0] === 'Private data' && x[1] === 'as your note says'))
+    // Owner's app, 2026-12-18: a dead key must be named where the pick is explained.
+    ok('why: a provider whose key was refused is named, once, at the pick or during the turn', W.whyCles({ sansCle: ['anthropic'] }, { notice: { code: 'KEY_REFUSED', from: 'anthropic/haiku', to: 'k/luna' } }, en).join() === 'Anthropic key refused, skipped' && W.whyCles({}, { notice: { code: 'KEY_REFUSED', from: 'opencode-go/x' } }, en).join() === 'Opencode Go key refused, skipped' && W.whyCles({}, { notice: { code: 'SERVER', from: 'a/b' } }, en).length === 0 && W.whyCles(null, null, en).length === 0)
     // The record's filters carry the slider the bar came from (owner, 2026-12-18: « bar 91.4 » with nothing to say why).
     const vt = W.whyVue({ ...t, filtres: { free: false, local: false, zdr: false, europe: false, triangle: [47, 31, 22] } }, { noms: {}, notes: {} }, en)
     ok('...the slider the bar came from is shown with the filters', vt.filtres.triangle === 'Better 47 · Cheaper 31 · Faster 22', JSON.stringify(vt.filtres))

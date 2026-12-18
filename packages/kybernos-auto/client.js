@@ -299,7 +299,7 @@ window.__ModuleLoader__.load({
       if (etat.auto !== true) return kt('Éteint dans Routage IA (Réglages)', 'Off in AI Routing (Settings)')
       if (etat.off === true) return kt('Kaby choisit le modèle pour toi', 'Kaby picks the model for you')
       const d = etat.decision
-      if (d && d.notice && d.notice.to) return nomCourt(d.notice.from) + kt(' n’a pas répondu → ', ' did not answer → ') + nomCourt(d.notice.to)
+      if (d && d.notice && d.notice.to) return (d.notice.code === 'KEY_REFUSED' ? whyCles({}, d, kt)[0] + ' → ' : nomCourt(d.notice.from) + kt(' n’a pas répondu → ', ' did not answer → ')) + nomCourt(d.notice.to)
       if (d && d.routed === true && d.pick) return kt('Kaby a choisi ', 'Kaby picked ') + nomCourt(d.pick) + (raisonChoixTxt(d.pourquoi) !== '' ? ' — ' + raisonChoixTxt(d.pourquoi) : '')
       if (d && d.routed === true && d.pick === null && d.raison === 'local-aucun') return kt('Local seulement : aucun modèle sur cet ordinateur, rien n’est envoyé', 'Local only: no model on this computer, nothing is sent')
       if (d && d.routed === true && d.pick === null && d.raison === 'zdr-aucun') return kt('ZDR seulement : aucun modèle local ou ZDR, rien n’est envoyé', 'ZDR only: no local or ZDR model, nothing is sent')
@@ -1658,6 +1658,14 @@ window.__ModuleLoader__.load({
       const membres = Array.isArray(t.membres) ? t.membres.map((m) => ({ role: String(m.role || ''), nom: whyNom(m.pick, noms), why: m.why === 'recipe' ? kt('recette #routing', '#routing recipe') : String(m.why || '') })) : null
       return { lu, filtres, note, pick, retour, membres, cause: routed ? '' : whyCause(t, kt), from: typeof t.from === 'string' ? whyNom(t.from, noms) : '' }
     }
+    /** « Anthropic key refused, skipped »: the providers left out because their key was refused, when the turn was decided or while it was
+     *  answered (the record's notice). Pure. */
+    const whyCles = (t, rec, kt) => {
+      const routes = (t !== null && typeof t === 'object' && Array.isArray(t.sansCle) ? t.sansCle : []).filter((r) => typeof r === 'string')
+      const n = rec !== null && typeof rec === 'object' && rec.notice !== null && typeof rec.notice === 'object' ? rec.notice : null
+      if (n !== null && n.code === 'KEY_REFUSED' && typeof n.from === 'string') { const r = n.from.slice(0, n.from.indexOf('/')); if (routes.indexOf(r) < 0) routes.push(r) }
+      return routes.map((r) => kt('Clé {p} refusée, fournisseur écarté', '{p} key refused, skipped').replace('{p}', r.split(/[-_]/).filter((x) => x !== '').map((x) => x[0].toUpperCase() + x.slice(1)).join(' ')))
+    }
     /** Whether question `i` was answered on the reading of an earlier one: a chat is read at its first message, then keeps its model. Pure. */
     const whySuite = (tours, questions, i, parQ) => parQ === true && i > 0 && whyTourDe(tours, questions[i]) !== null && whyTourDe(tours, questions[i]) === whyTourDe(tours, questions[i - 1])
     /** The questions of a chat (Q1, Q2…), as Auto Mode recorded them. Pure. */
@@ -1763,6 +1771,8 @@ window.__ModuleLoader__.load({
             details ? h('pre', { className: 'kwy-json', 'data-kb': 'why-json' }, JSON.stringify({ via: t.via || null, sig: t.sig || null, filters: t.filtres || null, weighed: t.candidats ?? null, bar: t.bar ?? null, reason: t.raison || null }, null, 2)) : null),
           h('button', { type: 'button', className: 'kwy-det', 'data-kb': 'why-details', 'aria-expanded': String(details), onClick: () => setDetails(!details) }, kt('Détails', 'Details'), h('span', { 'aria-hidden': 'true' }, details ? ' ▾' : ' ▸'))))
         }
+        const sansCle = whyCles(t, rec, kt)
+        if (sansCle.length > 0) corps.push(h('p', { key: 'cles', className: 'kwy-note', 'data-kb': 'why-key-refused' }, sansCle.join(' · ') + (rec && rec.notice && rec.notice.code === 'KEY_REFUSED' && typeof rec.notice.to === 'string' ? ' → ' + whyNom(rec.notice.to, noms) : '')))
         if (v.note !== null) corps.push(bloc('note', null, kt('Depuis ta mémoire', 'From your memory'), h('p', { className: 'kwy-note' }, h('span', { className: 'kwy-tag' }, v.note.tag), ' « ' + v.note.text + ' »')))
         // What this question cost, from the provider's own count of tokens, at the price of the model that answered.
         const repondant = q !== null && typeof q.model === 'string' ? q.model : (typeof t.pick === 'string' ? t.pick : null)
@@ -2265,7 +2275,7 @@ window.__ModuleLoader__.load({
       // The pane's pure pieces, for the tests.
       autoPane: { PENCHANTS, penchantDe, triangleDe, phraseAuto, notesRoutage, regleTxt, recetteTxt, AUTO_REGARDER },
       // « Why this model » and the demo (lot 6), for the tests.
-      why: { whyVue, whyCourt, whyPhrase, whyPrix, whyCause, whyNom, whyQuestions, whyTourDe, whySuite, whyCout, whyChaud, KbWhyPane, KbDemoBar, KbDemoChoix },
+      why: { whyVue, whyCourt, whyPhrase, whyPrix, whyCause, whyNom, whyQuestions, whyTourDe, whySuite, whyCles, whyCout, whyChaud, KbWhyPane, KbDemoBar, KbDemoChoix },
       inject: ['slots'],
       apply (ctx) {
         const slots = ctx.slots

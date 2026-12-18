@@ -634,6 +634,35 @@
     // The engine's red « This turn failed » row prints the server's answer as it came (`502: {"message": …}`): that row is the engine's and stays in the failed turn (no engine
     // patch). This card, above the box and in the same dock, says it in a person's words (the model is down, or busy) and puts the message back on request. It goes when
     // the person sends again, and can be closed.
+    // Auto Mode answered with another model because a provider refused the person's key: said once per key (the server keeps « told »), in a
+    // card that blocks nothing. No answer from the route (Auto Mode not installed): no card.
+    const KbKeyRefused = (props) => {
+      const told = React.useState(null)
+      const count = props.count
+      React.useEffect(() => {
+        if (told[0] !== null || !(count > 0)) return undefined
+        const id = setTimeout(async () => {
+          try {
+            const j = await (await fetch('/kybernos-auto/refused-keys', { cache: 'no-store' })).json()
+            const first = j !== null && typeof j === 'object' && Array.isArray(j.keys) ? j.keys[0] : undefined
+            if (first === undefined || typeof first.name !== 'string') return
+            told[1](first)
+            await fetch('/kybernos-auto/refused-keys', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ route: first.route }) })
+          } catch (e) { /* no card */ }
+        }, 1500)
+        return () => clearTimeout(id)
+      }, [count, told[0]])
+      if (told[0] === null || told[0] === false) return null
+      const lang = kbNmLang()
+      const L = KB_OB_LANGS.find((l) => l.id === lang) || KB_OB_LANGS[0]
+      const T = (key, vars) => kbObText(lang, key, vars)
+      const title = T('nm.key.t', { name: told[0].name })
+      return h('div', { className: 'kbnm', dir: L.rtl ? 'rtl' : 'ltr', lang: L.id, 'data-kb': 'key-refused', role: 'status', 'aria-label': title },
+        h('button', { type: 'button', className: 'kbnm-x', 'aria-label': T('close'), onClick: () => told[1](false) }, '\u00d7'),
+        h('div', { className: 'kbnm-t' }, title),
+        h('div', { className: 'kbnm-s' }, T('nm.key.s', { name: told[0].name })),
+        h('div', { className: 'kbnm-row' }, h('button', { type: 'button', className: 'kbnm-btn', 'data-kb': 'key-refused-check', onClick: () => { told[1](false); kbOpenSettingsPage(['kybernos-models', 'models']) } }, T('nm.key.check'))))
+    }
     const KbModelDown = (props) => {
       const p = props !== null && props !== undefined ? props : {}
       const sid = typeof p.sessionId === 'string' ? p.sessionId : ''
@@ -645,13 +674,14 @@
       const awayPair = React.useState('')
       const phasePair = React.useState('idle')
       React.useEffect(() => { phasePair[1]('idle') }, [stateKey])
-      if (down === null || awayPair[0] === stateKey) return null
+      if (down === null) return h(KbKeyRefused, { key: sid, count: Array.isArray(nodes) ? nodes.length : 0 })
+      if (awayPair[0] === stateKey) return null
       const lang = kbNmLang()
       const L = KB_OB_LANGS.find((l) => l.id === lang) || KB_OB_LANGS[0]
       const T = (key, vars) => kbObText(lang, key, vars)
-      const which = down.kind === 'busy' || down.kind === 'cloud' ? down.kind : 'down'
-      const title = which === 'cloud' ? T('nm.down.t.cloud') : which === 'busy' ? T('nm.down.t.busy') : T('nm.down.t.down')
-      const sentence = which === 'cloud' ? T('nm.down.s.cloud') : which === 'busy' ? T('nm.down.s.busy') : T('nm.down.s.down')
+      const which = down.kind === 'busy' || down.kind === 'cloud' || down.kind === 'key' ? down.kind : 'down'
+      const title = which === 'key' ? T('nm.down.t.key') : which === 'cloud' ? T('nm.down.t.cloud') : which === 'busy' ? T('nm.down.t.busy') : T('nm.down.t.down')
+      const sentence = which === 'key' ? T('nm.down.s.key') : which === 'cloud' ? T('nm.down.s.cloud') : which === 'busy' ? T('nm.down.s.busy') : T('nm.down.s.down')
       const putBack = () => { try { kbPrefillDraft(down.prompt, 0, sid) } catch (e) { /* the person types it again */ } phasePair[1]('back') }
       // The model selector of this same conversation (two chats can be open side by side).
       const pick = (ev) => { let box = ev.currentTarget; while (box !== null && box.querySelector('.kbmsl-trigger') === null) box = box.parentElement; if (box !== null) box.querySelector('.kbmsl-trigger').click() }
@@ -662,7 +692,8 @@
         phasePair[0] === 'back' ? h('div', { className: 'kbnm-ok' }, T('nm.resent')) : null,
         h('div', { className: 'kbnm-row' },
           phasePair[0] === 'back' ? null : h('button', { type: 'button', className: 'kbnm-btn kbnm-primary', 'data-kb': 'model-down-resend', onClick: putBack }, T('nm.resend')),
-          h('button', { type: 'button', className: 'kbnm-btn', 'data-kb': 'model-down-pick', onClick: pick }, T('nm.down.pick'))))
+          h('button', { type: 'button', className: 'kbnm-btn', 'data-kb': 'model-down-pick', onClick: pick }, T('nm.down.pick')),
+          which === 'key' ? h('button', { type: 'button', className: 'kbnm-btn', 'data-kb': 'model-down-key', onClick: () => kbOpenSettingsPage(['kybernos-models', 'models']) }, T('nm.key.check')) : null))
     }
     ctx.effect(() => slots.inject('conversation.input.dock', () => slots.register(
       { name: 'conversation.input.dock', id: 'kybernos-model-down', order: 21 }, KbModelDown)), 'kybernos: “the model is not answering” card')

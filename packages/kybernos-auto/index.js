@@ -21,7 +21,8 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { DELAI_DEFAUT, normaliserListe, sonderUn } from './sonde.mjs'
 import { TTL_SONDE_MS, apresIssue, issueDeRapport, plafondEssais, resoudre, triCandidats, vueModele } from './resilience.mjs'
 import { createFailover } from './failover.mjs'
-import { SCOPES, etendre, modelesConnus, refuserListe, scopeEnVigueur } from './modeles.mjs'
+import { SCOPES, cleDeRoute, etendre, modelesConnus, refuserListe, scopeEnVigueur } from './modeles.mjs'
+import { creerClesRefusees, empreinteDeCle } from './cles.mjs'
 import { installerGarde } from './garde-prive.mjs'
 import { writeGuard } from './session-guard.mjs'
 import { localProgram } from './route-auth.mjs'
@@ -233,13 +234,14 @@ export const listeEffective = async (reg, univers) => sansExclus(reg, etendre(re
 /** The same from what was last read, for the callers that cannot wait (the chat failover). */
 export const listeEffectiveCache = (reg, univers) => sansExclus(reg, etendre(reg.scope, reg.whitelist, univers.cache()))
 /** The models the host's services can name, for the host to build with `modelesConnus` at call time. */
-const modelesDeLHote = (ctx) => async () => {
+const servicesDeLHote = (ctx) => {
   const service = (nom) => {
     try { const svc = ctx.get(nom); if (svc !== undefined && svc !== null) return svc } catch (e) { /* read from the root below */ }
     try { const svc = ctx.root[nom]; return svc === null ? undefined : svc } catch (e) { return undefined }
   }
-  return modelesConnus({ settings: service('settings'), credentials: service('credentials') })
+  return { settings: service('settings'), credentials: service('credentials') }
 }
+const modelesDeLHote = (ctx) => async () => modelesConnus(servicesDeLHote(ctx))
 
 // ── PER-SESSION state ──────────────────────────────────────────────────
 export function lireSessions (fichier) {
@@ -702,7 +704,7 @@ export function ecrireCarte (dossier, id, at, carte) {
 export const lireCartes = (dossier, id) => { const o = typeof id === 'string' && id !== '' ? lireObjet(join(dossier, nomCarte(id))) : {}; return o.tours !== null && typeof o.tours === 'object' ? o.tours : {} }
 
 /** The routing of the chats (chat.mjs) wired to the files of this DSH home. */
-export function creerRoutage ({ home = dshHome(), univers, llm = () => null, defaut = () => null, horloge = () => Date.now(), ollama, decide, politique, log } = {}) {
+export function creerRoutage ({ home = dshHome(), univers, llm = () => null, defaut = () => null, horloge = () => Date.now(), ollama, decide, politique, log, cleActuelle = async () => null } = {}) {
   const reglagesFichier = join(home, 'kybernos', 'settings.json')
   const sessionsFichier = join(home, 'kybernos', 'auto-sessions.json')
   const decisionsFichier = join(home, 'kybernos', 'routing-decisions.json')
@@ -715,7 +717,14 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
   const kybersRacine = typeof process.env.KYBERNOS_MEMORY_KYBERS === 'string' && process.env.KYBERNOS_MEMORY_KYBERS.trim() !== '' ? process.env.KYBERNOS_MEMORY_KYBERS.trim() : join(home, 'kybers')
   const notesMemoire = lecteurNotes(kybersRacine)
   const pool = creerPoolRoutage({ home, univers, reglagesFichier, horloge, llm })
+  const journal = log || ((l) => console.log('[kybernos-auto] ' + l))
+  // The providers whose key was refused, for every chat, the tasks and the teams (cles.mjs).
+  const refuseesFichier = join(home, 'kybernos', 'refused-keys.json')
+  const cles = creerClesRefusees({ lire: () => lireObjet(refuseesFichier), ecrire: (o) => writeFileAtomically(refuseesFichier, JSON.stringify(o) + '\n'), empreinte: async (route) => empreinteDeCle(route, await cleActuelle(route)), now: horloge, log: journal })
   const chat = createChatRouting({
+    clesRefusees: () => cles.routes(),
+    refuserCle: (route) => cles.refuser(route),
+    cleMarche: (route) => cles.marche(route),
     reglagesBruts: () => lireObjet(reglagesFichier),
     catalogue: pool.lire,
     catalogueDecideurs: pool.lireTout,
@@ -763,7 +772,7 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
       if (!Array.isArray(liste) && typeof univers.lire === 'function') { try { liste = await univers.lire() } catch (e) { liste = null } }
       return Array.isArray(liste) && liste.some((x) => x !== null && typeof x === 'object' && x.route === route && x.locale === true)
     },
-    log: log || ((l) => console.log('[kybernos-auto] ' + l))
+    log: journal
   })
   /** The memory's routing notes as the picker and the Memory page show them, each recipe with its use count. */
   const vueMemoire = () => {
@@ -774,7 +783,7 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
       recettes: n.recettes.map((x) => ({ id: x.id, text: x.text, recipe: x.recipe, pending: x.pending === true, uses: Number.isFinite(c[x.id]) ? c[x.id] : 0 }))
     }
   }
-  return { chat, pool, vueMemoire, fichiers: { reglagesFichier, sessionsFichier, decisionsFichier, cacheFichier, requetesFichier, recettesFichier, cartesDossier } }
+  return { chat, pool, cles, vueMemoire, fichiers: { reglagesFichier, sessionsFichier, decisionsFichier, cacheFichier, requetesFichier, recettesFichier, cartesDossier } }
 }
 
 /** The workers (external coding agents) as the page shows them: plan usage, next-task model, tasks this week. Read-only. */
@@ -1043,6 +1052,18 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     const cartesEnfants = {}
     for (const e of enfantsIds) { const c = lireCartes(fichiers.cartesDossier, e); if (Object.keys(c).length > 0) cartesEnfants[e] = c }
     envoyer(res, 200, { ok: true, auto: chat.reglages().auto, decision: rec, enfants, notes, noms, tarifs, cartes, cartesEnfants, total, requete: vueRequete(lireObjet(fichiers.requetesFichier)) })
+  } })
+
+  // The provider keys Auto Mode was refused: the ones the person has not been told about yet (GET), and « told » (POST). Never a key.
+  webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/refused-keys', handler: async (req, res) => {
+    if (!lireOrigine(req, res)) return
+    const cles = routage.cles
+    if (req.method === 'GET' || req.method === 'HEAD') { envoyer(res, 200, { ok: true, keys: cles === undefined ? [] : await cles.aDire() }); return }
+    if (req.method !== 'POST') { res.writeHead(405); res.end('GET or POST expected'); return }
+    if (!ecritureAutorisee(req, res)) return
+    const c = await lireCorps(req, res)
+    if (c === null) return
+    envoyer(res, 200, { ok: cles !== undefined && typeof c.route === 'string' && cles.dit(c.route) })
   } })
 
   // « ▶ Watch Auto Mode in a chat » (lot 6): the recorded scenarios, and the one armed for the next new chat.
@@ -1388,6 +1409,7 @@ export function apply (ctx) {
     const service = (nom) => { try { const v = ctx.get(nom); return v === undefined ? null : v } catch (e) { return null } }
     routage = creerRoutage({
       univers,
+      cleActuelle: (route) => cleDeRoute(servicesDeLHote(ctx), route),
       llm: () => service('llm'),
       defaut: () => { const s = service('agentDefaultModel'); try { return s !== null && typeof s.currentSelection === 'function' ? s.currentSelection() : null } catch (e) { return null } }
     })

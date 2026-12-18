@@ -46252,6 +46252,11 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       'nm.down.s.busy': ['Too many requests at once. Wait a little, then try again, or pick another model in the selector below.', 'Trop de demandes en même temps. Attends un peu puis réessaie, ou choisis un autre modèle dans le sélecteur ci-dessous.', 'Demasiadas solicitudes a la vez. Espera un poco y vuelve a intentarlo, o elige otro modelo en el selector de abajo.', 'طلبات كثيرة في وقت واحد. انتظر قليلًا ثم حاول مجددًا، أو اختر نموذجًا آخر من المحدد أدناه.'],
       'nm.down.t.cloud': ['Kybernos Cloud is temporarily unavailable', 'Kybernos Cloud est momentanément indisponible', 'Kybernos Cloud no está disponible por el momento', 'خدمة Kybernos Cloud غير متاحة مؤقتًا'],
       'nm.down.s.cloud': ['This is on our side, not about your credit. Pick another model, or try again later.', 'Cela vient de nous, pas de ton crédit. Choisis un autre modèle, ou réessaie plus tard.', 'El problema es nuestro, no de tu crédito. Elige otro modelo o inténtalo más tarde.', 'المشكلة من جهتنا وليست في رصيدك. اختر نموذجًا آخر أو حاول لاحقًا.'],
+      'nm.down.t.key': ['The provider refused your API key', 'Le fournisseur a refusé ta clé API', 'El proveedor rechazó tu clave API', 'رفض المزوّد مفتاح API الخاص بك'],
+      'nm.down.s.key': ['Check the key, or pick another model, then send your message again.', 'Vérifie la clé, ou choisis un autre modèle, puis renvoie ton message.', 'Revisa la clave o elige otro modelo y reenvía tu mensaje.', 'تحقّق من المفتاح أو اختر نموذجًا آخر، ثم أعد إرسال رسالتك.'],
+      'nm.key.check': ['Check the key', 'Vérifier la clé', 'Revisar la clave', 'التحقق من المفتاح'],
+      'nm.key.t': ['{name} refused your API key', '{name} a refusé ta clé API', '{name} rechazó tu clave API', 'رفض {name} مفتاح API الخاص بك'],
+      'nm.key.s': ['Another model answered. Auto Mode leaves {name} out until you change this key.', 'Un autre modèle a répondu. Auto Mode écarte {name} tant que tu n’as pas changé cette clé.', 'Respondió otro modelo. Auto Mode deja fuera a {name} hasta que cambies esta clave.', 'أجاب نموذج آخر. يستبعد Auto Mode المزوّد {name} حتى تغيّر هذا المفتاح.'],
       'nm.down.pick': ['Pick another model', 'Choisir un autre modèle', 'Elegir otro modelo', 'اختيار نموذج آخر'],
       'mem.site': ['Website: {v}.', 'Site web : {v}.', 'Sitio web: {v}.', 'الموقع: {v}.'],
       'mem.profile': ['Profile: {v}.', 'Profil : {v}.', 'Perfil: {v}.', 'الملف الشخصي: {v}.'],
@@ -46549,6 +46554,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
     }
     /**
      * The failure of a model that could not answer just now, read like `kbObNeedModel` from the chat's nodes and navigation: `{ turn, kind, prompt }` or null. `kind` is
+     * 'key' when the provider refused the person's own key (kybernos-auto's `cles.mjs`),
      * 'cloud' when the supplier behind Kybernos Cloud turned the call away (kybernos-cloud's `cloud-unavailable.mjs`), 'busy' for the engine's rate-limit code and 'down' for its server code: how a 429 and a 502 of the Kybernos server come back (the engine prints their body as it
      * came). Only the LATEST turn counts, so the card is gone as soon as the person sends again, and back if that turn fails the same way.
      */
@@ -46560,7 +46566,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       let hit = null
       for (const n of nodes) {
         if (n === null || n === undefined || typeof n !== 'object' || n.kind !== 'turn-error' || n.data === null || typeof n.data !== 'object') continue
-        const kind = n.data.code === 'RATE_LIMIT' ? 'busy' : n.data.code === 'SERVER' ? 'down' : n.data.code === 'CLOUD_UNAVAILABLE' ? 'cloud' : null
+        const kind = n.data.code === 'RATE_LIMIT' ? 'busy' : n.data.code === 'SERVER' ? 'down' : n.data.code === 'CLOUD_UNAVAILABLE' ? 'cloud' : n.data.code === 'KEY_REFUSED' ? 'key' : null
         if (kind === null) continue
         const turn = typeof n.data.turn === 'number' ? n.data.turn : null
         if (hit === null || (turn !== null && (hit.turn === null || turn >= hit.turn))) hit = { turn: turn, kind: kind }
@@ -49041,6 +49047,35 @@ html.wv2-actif [data-composer-seat]{display:none !important}
     // The engine's red « This turn failed » row prints the server's answer as it came (`502: {"message": …}`): that row is the engine's and stays in the failed turn (no engine
     // patch). This card, above the box and in the same dock, says it in a person's words (the model is down, or busy) and puts the message back on request. It goes when
     // the person sends again, and can be closed.
+    // Auto Mode answered with another model because a provider refused the person's key: said once per key (the server keeps « told »), in a
+    // card that blocks nothing. No answer from the route (Auto Mode not installed): no card.
+    const KbKeyRefused = (props) => {
+      const told = React.useState(null)
+      const count = props.count
+      React.useEffect(() => {
+        if (told[0] !== null || !(count > 0)) return undefined
+        const id = setTimeout(async () => {
+          try {
+            const j = await (await fetch('/kybernos-auto/refused-keys', { cache: 'no-store' })).json()
+            const first = j !== null && typeof j === 'object' && Array.isArray(j.keys) ? j.keys[0] : undefined
+            if (first === undefined || typeof first.name !== 'string') return
+            told[1](first)
+            await fetch('/kybernos-auto/refused-keys', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ route: first.route }) })
+          } catch (e) { /* no card */ }
+        }, 1500)
+        return () => clearTimeout(id)
+      }, [count, told[0]])
+      if (told[0] === null || told[0] === false) return null
+      const lang = kbNmLang()
+      const L = KB_OB_LANGS.find((l) => l.id === lang) || KB_OB_LANGS[0]
+      const T = (key, vars) => kbObText(lang, key, vars)
+      const title = T('nm.key.t', { name: told[0].name })
+      return h('div', { className: 'kbnm', dir: L.rtl ? 'rtl' : 'ltr', lang: L.id, 'data-kb': 'key-refused', role: 'status', 'aria-label': title },
+        h('button', { type: 'button', className: 'kbnm-x', 'aria-label': T('close'), onClick: () => told[1](false) }, '\u00d7'),
+        h('div', { className: 'kbnm-t' }, title),
+        h('div', { className: 'kbnm-s' }, T('nm.key.s', { name: told[0].name })),
+        h('div', { className: 'kbnm-row' }, h('button', { type: 'button', className: 'kbnm-btn', 'data-kb': 'key-refused-check', onClick: () => { told[1](false); kbOpenSettingsPage(['kybernos-models', 'models']) } }, T('nm.key.check'))))
+    }
     const KbModelDown = (props) => {
       const p = props !== null && props !== undefined ? props : {}
       const sid = typeof p.sessionId === 'string' ? p.sessionId : ''
@@ -49052,13 +49087,14 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const awayPair = React.useState('')
       const phasePair = React.useState('idle')
       React.useEffect(() => { phasePair[1]('idle') }, [stateKey])
-      if (down === null || awayPair[0] === stateKey) return null
+      if (down === null) return h(KbKeyRefused, { key: sid, count: Array.isArray(nodes) ? nodes.length : 0 })
+      if (awayPair[0] === stateKey) return null
       const lang = kbNmLang()
       const L = KB_OB_LANGS.find((l) => l.id === lang) || KB_OB_LANGS[0]
       const T = (key, vars) => kbObText(lang, key, vars)
-      const which = down.kind === 'busy' || down.kind === 'cloud' ? down.kind : 'down'
-      const title = which === 'cloud' ? T('nm.down.t.cloud') : which === 'busy' ? T('nm.down.t.busy') : T('nm.down.t.down')
-      const sentence = which === 'cloud' ? T('nm.down.s.cloud') : which === 'busy' ? T('nm.down.s.busy') : T('nm.down.s.down')
+      const which = down.kind === 'busy' || down.kind === 'cloud' || down.kind === 'key' ? down.kind : 'down'
+      const title = which === 'key' ? T('nm.down.t.key') : which === 'cloud' ? T('nm.down.t.cloud') : which === 'busy' ? T('nm.down.t.busy') : T('nm.down.t.down')
+      const sentence = which === 'key' ? T('nm.down.s.key') : which === 'cloud' ? T('nm.down.s.cloud') : which === 'busy' ? T('nm.down.s.busy') : T('nm.down.s.down')
       const putBack = () => { try { kbPrefillDraft(down.prompt, 0, sid) } catch (e) { /* the person types it again */ } phasePair[1]('back') }
       // The model selector of this same conversation (two chats can be open side by side).
       const pick = (ev) => { let box = ev.currentTarget; while (box !== null && box.querySelector('.kbmsl-trigger') === null) box = box.parentElement; if (box !== null) box.querySelector('.kbmsl-trigger').click() }
@@ -49069,7 +49105,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         phasePair[0] === 'back' ? h('div', { className: 'kbnm-ok' }, T('nm.resent')) : null,
         h('div', { className: 'kbnm-row' },
           phasePair[0] === 'back' ? null : h('button', { type: 'button', className: 'kbnm-btn kbnm-primary', 'data-kb': 'model-down-resend', onClick: putBack }, T('nm.resend')),
-          h('button', { type: 'button', className: 'kbnm-btn', 'data-kb': 'model-down-pick', onClick: pick }, T('nm.down.pick'))))
+          h('button', { type: 'button', className: 'kbnm-btn', 'data-kb': 'model-down-pick', onClick: pick }, T('nm.down.pick')),
+          which === 'key' ? h('button', { type: 'button', className: 'kbnm-btn', 'data-kb': 'model-down-key', onClick: () => kbOpenSettingsPage(['kybernos-models', 'models']) }, T('nm.key.check')) : null))
     }
     ctx.effect(() => slots.inject('conversation.input.dock', () => slots.register(
       { name: 'conversation.input.dock', id: 'kybernos-model-down', order: 21 }, KbModelDown)), 'kybernos: “the model is not answering” card')

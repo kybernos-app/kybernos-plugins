@@ -326,6 +326,11 @@
       'nm.down.s.busy': ['Too many requests at once. Wait a little, then try again, or pick another model in the selector below.', 'Trop de demandes en même temps. Attends un peu puis réessaie, ou choisis un autre modèle dans le sélecteur ci-dessous.', 'Demasiadas solicitudes a la vez. Espera un poco y vuelve a intentarlo, o elige otro modelo en el selector de abajo.', 'طلبات كثيرة في وقت واحد. انتظر قليلًا ثم حاول مجددًا، أو اختر نموذجًا آخر من المحدد أدناه.'],
       'nm.down.t.cloud': ['Kybernos Cloud is temporarily unavailable', 'Kybernos Cloud est momentanément indisponible', 'Kybernos Cloud no está disponible por el momento', 'خدمة Kybernos Cloud غير متاحة مؤقتًا'],
       'nm.down.s.cloud': ['This is on our side, not about your credit. Pick another model, or try again later.', 'Cela vient de nous, pas de ton crédit. Choisis un autre modèle, ou réessaie plus tard.', 'El problema es nuestro, no de tu crédito. Elige otro modelo o inténtalo más tarde.', 'المشكلة من جهتنا وليست في رصيدك. اختر نموذجًا آخر أو حاول لاحقًا.'],
+      'nm.down.t.key': ['The provider refused your API key', 'Le fournisseur a refusé ta clé API', 'El proveedor rechazó tu clave API', 'رفض المزوّد مفتاح API الخاص بك'],
+      'nm.down.s.key': ['Check the key, or pick another model, then send your message again.', 'Vérifie la clé, ou choisis un autre modèle, puis renvoie ton message.', 'Revisa la clave o elige otro modelo y reenvía tu mensaje.', 'تحقّق من المفتاح أو اختر نموذجًا آخر، ثم أعد إرسال رسالتك.'],
+      'nm.key.check': ['Check the key', 'Vérifier la clé', 'Revisar la clave', 'التحقق من المفتاح'],
+      'nm.key.t': ['{name} refused your API key', '{name} a refusé ta clé API', '{name} rechazó tu clave API', 'رفض {name} مفتاح API الخاص بك'],
+      'nm.key.s': ['Another model answered. Auto Mode leaves {name} out until you change this key.', 'Un autre modèle a répondu. Auto Mode écarte {name} tant que tu n’as pas changé cette clé.', 'Respondió otro modelo. Auto Mode deja fuera a {name} hasta que cambies esta clave.', 'أجاب نموذج آخر. يستبعد Auto Mode المزوّد {name} حتى تغيّر هذا المفتاح.'],
       'nm.down.pick': ['Pick another model', 'Choisir un autre modèle', 'Elegir otro modelo', 'اختيار نموذج آخر'],
       'mem.site': ['Website: {v}.', 'Site web : {v}.', 'Sitio web: {v}.', 'الموقع: {v}.'],
       'mem.profile': ['Profile: {v}.', 'Profil : {v}.', 'Perfil: {v}.', 'الملف الشخصي: {v}.'],
@@ -623,6 +628,7 @@
     }
     /**
      * The failure of a model that could not answer just now, read like `kbObNeedModel` from the chat's nodes and navigation: `{ turn, kind, prompt }` or null. `kind` is
+     * 'key' when the provider refused the person's own key (kybernos-auto's `cles.mjs`),
      * 'cloud' when the supplier behind Kybernos Cloud turned the call away (kybernos-cloud's `cloud-unavailable.mjs`), 'busy' for the engine's rate-limit code and 'down' for its server code: how a 429 and a 502 of the Kybernos server come back (the engine prints their body as it
      * came). Only the LATEST turn counts, so the card is gone as soon as the person sends again, and back if that turn fails the same way.
      */
@@ -634,7 +640,7 @@
       let hit = null
       for (const n of nodes) {
         if (n === null || n === undefined || typeof n !== 'object' || n.kind !== 'turn-error' || n.data === null || typeof n.data !== 'object') continue
-        const kind = n.data.code === 'RATE_LIMIT' ? 'busy' : n.data.code === 'SERVER' ? 'down' : n.data.code === 'CLOUD_UNAVAILABLE' ? 'cloud' : null
+        const kind = n.data.code === 'RATE_LIMIT' ? 'busy' : n.data.code === 'SERVER' ? 'down' : n.data.code === 'CLOUD_UNAVAILABLE' ? 'cloud' : n.data.code === 'KEY_REFUSED' ? 'key' : null
         if (kind === null) continue
         const turn = typeof n.data.turn === 'number' ? n.data.turn : null
         if (hit === null || (turn !== null && (hit.turn === null || turn >= hit.turn))) hit = { turn: turn, kind: kind }

@@ -333,12 +333,14 @@ eq('a missing key is not this card\'s (the card above has it)', down([errNode(1,
 eq('a 502 (code SERVER) reads as « down », with the message to put back',
   JSON.stringify(down([other, errNode(1, 'SERVER', RAW502)], [{ turn: 1, prompt: 'Hello?' }])), JSON.stringify({ turn: 1, kind: 'down', prompt: 'Hello?' }))
 eq('a 429 (code RATE_LIMIT) reads as « busy »', down([errNode(1, 'RATE_LIMIT', '429: slow down')], [{ turn: 1, prompt: 'a' }]).kind, 'busy')
+eq('a key its provider refused reads as « key », with a way to check it', down([errNode(1, 'KEY_REFUSED', 'x')], [{ turn: 1, prompt: 'a' }]).kind === 'key' && /'data-kb': 'model-down-key'/.test(src), true)
+eq('a key Auto Mode worked around is said in its own card, told once, and it blocks nothing', /'data-kb': 'key-refused', role: 'status'/.test(src) && /refused-keys', \{ method: 'POST'/.test(src), true)
 eq('a call turned away by the supplier behind Kybernos Cloud reads as « cloud »', down([errNode(1, 'CLOUD_UNAVAILABLE', 'x')], [{ turn: 1, prompt: 'a' }]).kind, 'cloud')
 eq('only the latest turn counts: after a new message the card is gone', down([errNode(1, 'SERVER', RAW502)], [{ turn: 1, prompt: 'a' }, { turn: 2, prompt: 'b' }]), null)
 eq('and it is back when that new turn fails the same way, with that turn\'s message',
   JSON.stringify(down([errNode(1, 'SERVER', RAW502), errNode(2, 'RATE_LIMIT', '429')], [{ turn: 1, prompt: 'a' }, { turn: 2, prompt: 'b' }])), JSON.stringify({ turn: 2, kind: 'busy', prompt: 'b' }))
 eq('the card never shows the server\'s body: its texts hold no JSON, no status code and no technical word',
-  ['nm.down.t.down', 'nm.down.s.down', 'nm.down.t.busy', 'nm.down.s.busy', 'nm.down.t.cloud', 'nm.down.s.cloud', 'nm.down.pick'].every((k) => mod.KB_OB_T[k].length === 4 && mod.KB_OB_T[k].every((t) => t.length > 8 && !/[{}]|\b(50[0-9]|429|json|server_error|upstream)\b/i.test(t))), true)
+  ['nm.down.t.down', 'nm.down.s.down', 'nm.down.t.busy', 'nm.down.s.busy', 'nm.down.t.cloud', 'nm.down.s.cloud', 'nm.down.t.key', 'nm.down.s.key', 'nm.key.check', 'nm.key.t', 'nm.key.s', 'nm.down.pick'].every((k) => mod.KB_OB_T[k].length === 4 && mod.KB_OB_T[k].every((t) => t.length > 8 && !/[{}]|\b(50[0-9]|429|json|server_error|upstream)\b/i.test(t.replace(/\{name\}/g, '')))), true)
 eq('the card sits in the input dock, beside the other one', /name: 'conversation\.input\.dock', id: 'kybernos-model-down'/.test(src), true)
 {
   const card = src.slice(src.indexOf('const KbModelDown'), src.indexOf("id: 'kybernos-model-down'"))
