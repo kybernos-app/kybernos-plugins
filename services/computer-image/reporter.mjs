@@ -493,6 +493,8 @@ async function main () {
     // A beat: sessions open, memory in use, and how loaded the machine is (the plugin's own reading, asked on the loopback with a short timeout).
     const used = Math.max(0, Math.round((os.totalmem() - os.freemem()) / 1048576))
     const body = beatOf(openSessions(), used, await readLoadView(), readMemory(), Date.now(), new Map(tasks.map((t) => [String(t.id), externalIdOf(t)])), installedAppsOf())
+    // Whether DSH still answers, asked twice (one slow answer is not a fault): the platform restarts a machine that says no for five minutes.
+    body.answering = (await dshAnswers()) || (await dshAnswers())
     const beat = await call('POST', '/v1/computer/heartbeat', body, HEARTBEAT_TIMEOUT_MS)
     if (beat.status === 200) noteScreen(beat.json)
     if (beat.status === 401 || beat.status === 404) await sleep(300_000)
