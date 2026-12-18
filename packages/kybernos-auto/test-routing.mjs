@@ -1120,7 +1120,14 @@ console.log('« Why this model » and the demo (lot 6): what a chat records')
   const nx = () => (async function * () { yield { type: 'text-delta', index: 0, text: 'x' } })()
   await lire(wp.chat.onLlmStream({ sessionId: 'p1', provider: 'kybernos', model: 'sonnet', tools: [{ name: 'x' }], messages: [um('Résume le dossier de ma patiente Mme Durand.')] }, nx))
   await lire(wp.chat.onLlmStream({ sessionId: 'p1', provider: 'kybernos', model: 'sonnet', tools: [{ name: 'x' }], messages: [um('Résume le dossier de ma patiente Mme Durand.'), um('et son ordonnance')] }, nx))
-  check('the chat counts the messages a #privacy note held, and names the note and the model', wp.decisions.p1.prive.held === 2 && wp.decisions.p1.prive.notes.join() === notes.regles[0].id && wp.decisions.p1.prive.to === 'kybernos/sonnet', wp.decisions.p1)
+  // Its side calls (a title, no tools) and the same message held again count nothing (real profile: one message read « 3 blocked »).
+  await lire(wp.chat.onLlmStream({ sessionId: 'p1', provider: 'kybernos', model: 'sonnet', messages: [um('Résume le dossier de ma patiente Mme Durand.'), um('et son ordonnance')] }, nx)).catch(() => null)
+  await lire(wp.chat.onLlmStream({ sessionId: 'p1', provider: 'kybernos', model: 'sonnet', tools: [{ name: 'x' }], messages: [um('Résume le dossier de ma patiente Mme Durand.'), um('et son ordonnance')] }, nx))
+  // Real profile, 2026-12-18: a name, a birth date and a diagnosis with no « patient » word went to a cloud model.
+  const { categoriesPrivees } = await import('./routing.mjs')
+  check('a birth date and a diagnosis read as private data (identity, health)', (() => { const c = categoriesPrivees('Mme Test, née le 01/01/1970, diabète : résume son dossier.'); return c.indexOf('health') >= 0 && c.indexOf('identity') >= 0 })())
+  check('...« traitement de texte », a date alone or « dossier » alone do not', categoriesPrivees('Le traitement de texte du dossier du 01/01/1970').length === 0)
+  check('the chat counts the messages a #privacy note held, once each, and names the note and the model', wp.decisions.p1.prive.held === 2 && wp.decisions.p1.prive.notes.join() === notes.regles[0].id && wp.decisions.p1.prive.to === 'kybernos/sonnet', wp.decisions.p1)
   check('...a hold is no decision: no turn is added', wp.decisions.p1.tours === undefined)
 
   // The cap on turns: a chat that already holds TOURS_MAX turns keeps the last ones.

@@ -56,12 +56,13 @@ export const donneesPrivees = (texte, prives = []) => {
 export const PRIVATE_CATEGORIES = ['identity', 'bank', 'payslip', 'social', 'tax', 'health', 'password', 'list']
 export const REQUIRES = ['local', 'zdr', 'local_or_zdr', 'eu']
 const MOTS_CATEGORIE = {
-  identity: /\b(carte d'?identite|piece d'?identite|id card|identity card|passeports?|passports?|permis de conduire|driving licen[cs]e)\b/,
+  // A birth date counts too (real profile, 2026-12-18: « Mme Test, née le 01/01/1970, diabète » went to a cloud model).
+  identity: /\b(carte d'?identite|piece d'?identite|id card|identity card|passeports?|passports?|permis de conduire|driving licen[cs]e|date de naissance|date of birth|nee? le \d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|born on \d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})\b/,
   bank: /\b(iban|rib|releve d'?identite bancaire|bank details|coordonnees bancaires|numero de carte|card number|compte bancaire|bank account)\b/,
   payslip: /\b(fiches? de paie|bulletins? de (?:salaire|paie)|payslips?|pay slips?)\b/,
   social: /\b(securite sociale|carte vitale|social security|numero de secu)\b/,
   tax: /\b(numero fiscal|avis d'?imposition|tax return|declaration d'?impots?|impots?)\b/,
-  health: /\b(patient(?:e|s|es)?|dossiers? medica\w*|medical records?|diagnos\w*|ordonnances?|maladies?|symptomes?|symptoms?|posologie|antecedents?|pathologies?|hospitali\w*|therapies?)\b/,
+  health: /\b(patient(?:e|s|es)?|dossiers? medica\w*|medical records?|diagnos\w*|ordonnances?|maladies?|symptomes?|symptoms?|posologie|antecedents?|pathologies?|hospitali\w*|therapies?|diabet\w*|cancers?|tumeurs?|tumou?rs?|hypertension|asthme|asthma|epilepsie|epilepsy|alzheimer|parkinson|vih|hiv|sida|aids|hepatites?|hepatitis|avc|infarctus|chimiotherapie|chemotherapy|insuline|insulin|grossesse|enceinte|pregnan\w*|allergies?|allergy|medicaments?|medications?|prescriptions?|illness(?:es)?|diseases?)\b/,
   password: /\b(mots? de passe|passwords?|mdp)\b/
 }
 

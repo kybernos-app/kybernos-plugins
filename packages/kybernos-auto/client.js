@@ -1666,10 +1666,15 @@ window.__ModuleLoader__.load({
       if (data === null) corps.push(h('p', { key: 'w', className: 'kwy-dim' }, '…'))
       else if (t === null && prive === null && ouvert.cache === null) corps.push(h('p', { key: 'e', className: 'kwy-dim', 'data-kb': 'why-empty' }, kt('Auto Mode n’a encore rien enregistré pour ce chat.', 'Auto Mode has recorded nothing for this chat yet.')))
       if (v !== null) {
-        if (v.lu !== null) corps.push(bloc('read', '1', kt('Ce que Kaby a lu', 'What Kaby read'), lignes(v.lu)))
-        if (v.filtres !== null) corps.push(bloc('filters', '2', kt('Filtres et liste A', 'Filters and the A list'), lignes([v.filtres.chips !== null ? [kt('Filtres', 'Filters'), v.filtres.chips] : null, v.filtres.liste !== null ? [kt('Liste A', 'A list'), v.filtres.liste] : null].filter(Boolean))))
+        // The steps are numbered when Auto Mode chose; a model kept as it was (Same as main chat, a role, a pick by hand) went through no filter
+        // (real profile, 2026-12-18: a subagent's pane read « 2 Filters » alone).
+        const choisi = v.pick !== null
+        let pas = 0
+        const num = () => { pas += 1; return String(pas) }
+        if (v.lu !== null) corps.push(bloc('read', choisi ? num() : null, kt('Ce que Kaby a lu', 'What Kaby read'), lignes(v.lu)))
+        if (v.filtres !== null && choisi) corps.push(bloc('filters', num(), kt('Filtres et liste A', 'Filters and the A list'), lignes([v.filtres.chips !== null ? [kt('Filtres', 'Filters'), v.filtres.chips] : null, v.filtres.liste !== null ? [kt('Liste A', 'A list'), v.filtres.liste] : null].filter(Boolean))))
         if (v.note !== null) corps.push(bloc('note', null, kt('Depuis ta mémoire', 'From your memory'), h('p', { className: 'kwy-note' }, h('span', { className: 'kwy-tag' }, v.note.tag), ' « ' + v.note.text + ' »')))
-        if (v.pick !== null) corps.push(bloc('pick', '3', kt('Kaby choisit', 'Kaby picks'), h('div', null, h('p', { className: 'kwy-pick', 'data-kb': 'why-pick-name' }, v.pick.nom), v.pick.prix !== '' ? h('p', { className: 'kwy-dim' }, kt('Coût estimé : ', 'Estimated cost: ') + v.pick.prix) : null, v.pick.phrase !== '' ? h('p', null, v.pick.phrase) : null)))
+        if (v.pick !== null) corps.push(bloc('pick', num(), kt('Kaby choisit', 'Kaby picks'), h('div', null, h('p', { className: 'kwy-pick', 'data-kb': 'why-pick-name' }, v.pick.nom), v.pick.prix !== '' ? h('p', { className: 'kwy-dim' }, kt('Coût estimé : ', 'Estimated cost: ') + v.pick.prix) : null, v.pick.phrase !== '' ? h('p', null, v.pick.phrase) : null)))
         else if (v.cause !== '') corps.push(bloc('kept', null, kt('Modèle', 'Model'), h('p', null, (v.from !== '' ? v.from + ' · ' : '') + v.cause)))
         if (v.retour !== null) corps.push(bloc('cache-return', null, kt('Cache chaud', 'Warm cache'), h('p', { 'data-kb': 'why-cache-return' }, v.retour)))
         if (v.membres !== null && v.membres.length > 0) corps.push(bloc('members', null, kt('Membres de l’équipe', 'Team members'), h('ul', { className: 'kwy-ul' }, v.membres.map((m, j) => h('li', { key: j }, h('b', null, m.role), ' · ' + m.nom + (m.why !== '' ? ' · ' + m.why : ''))))))

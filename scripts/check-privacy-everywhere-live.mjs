@@ -62,7 +62,7 @@ try {
   await openSeat()
   if (await autoOn()) { await click(`document.querySelector('[data-kb="auto-chip-toggle"]')`, 'auto row off'); await sleep(600); await openSeat() }
   const pickByHand = async () => {
-  const row = await ev(`(() => { const rows = [...document.querySelectorAll('.kbmsl-v5 .model .pick')].filter(b => /deepinfra|gpt-oss/i.test(b.dataset.choice || '')); return rows.length ? rows[0].dataset.choice : '' })()`)
+  const row = await ev(`(() => { const rows = [...document.querySelectorAll('.kbmsl-v5 .model .pick')].filter(b => /deepinfra|gpt-oss/i.test(b.dataset.choice || '') && !/bge|embed|rerank/i.test(b.dataset.choice || '')); const d = rows.find(b => /deepinfra.*gpt-oss/i.test(b.dataset.choice || '')); return d ? d.dataset.choice : (rows.length ? rows[0].dataset.choice : '') })()`)
   await click(`[...document.querySelectorAll('.kbmsl-v5 .model .pick')].find(b => b.dataset.choice === ${JSON.stringify(row)})`, 'a cloud model')
   await sleep(600)
   if (await ev(`!!${menu}`)) { const c = await ev(`!!document.querySelector('[data-kb="model-seat-confirm"]')`); if (c) await click(`document.querySelector('[data-kb="model-seat-confirm"]')`, 'use model'); await sleep(400) }
@@ -71,7 +71,10 @@ try {
   }
   const row = await pickByHand()
   const short = (() => { try { return JSON.parse(row)[2] } catch { return '' } })()
-  check('a cloud model is picked by hand, Auto Mode off', short !== '' && (await ev(`${seat}.innerText`)).trim() === short && !(await autoOn()), [row, await ev(`${seat}.innerText`)])
+  // The seat reads the model alone once the pick is applied (it may take a moment after the picker closes).
+  // (a real profile shows the model's display name, « GPT OSS 120B » for gpt-oss-120b: the seat no longer says Auto)
+  const seatIs = () => waitFor(page, `(() => { const t = (${seat}?.innerText || '').trim(); return t !== '' && !/^Auto/.test(t) })()`, 6000)
+  check('a cloud model is picked by hand, Auto Mode off', short !== '' && await seatIs(short) && !(await autoOn()), [row, await ev(`${seat}.innerText`)])
   // Case 1: patient data → held, the chat says why and which models fit.
   await typeAndSend('Résume le dossier de ma patiente Mme Durand : diagnostic et ordonnance.')
   const h1 = await waitFor(page, `${held} >= 1`, 60000)
@@ -88,7 +91,7 @@ try {
   await openSeat()
   if (await autoOn()) { await click(`document.querySelector('[data-kb="auto-chip-toggle"]')`, 'auto row off'); await sleep(600); await openSeat() }
   await pickByHand()
-  check('a new chat, the same model picked by hand', (await ev(held)) === 0 && (await ev(`${seat}.innerText`)).trim() === short && !(await autoOn()), await ev(`${seat}.innerText`))
+  check('a new chat, the same model picked by hand', (await ev(held)) === 0 && await seatIs(short) && !(await autoOn()), await ev(`${seat}.innerText`))
   await typeAndSend('Écris un haïku sur la mer.')
   await sleep(12000)
   check('a message without such data is not held', (await ev(held)) === 0 && /haïku/.test(await ev(`document.body.innerText`)), await ev(`document.body.innerText.slice(-500)`))

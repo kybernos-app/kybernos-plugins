@@ -19,6 +19,7 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { scenarioDe, texteDe } from './demo.mjs'
+import { empreinte } from './memoire.mjs'
 import { LEVELS, FIELDS, STYLES, pourquoiChoix, decider, lireDemande, lectureSure, promptDecision, questionsDecision, lectureDecision, jsonDansTexte, vueDecision, reglesApplicables, recetteApplicable } from './routing.mjs'
 
 /** The most chats remembered in the decisions file. */
@@ -822,14 +823,21 @@ export function createChatRouting (io) {
         try { g = await gardeMemoire(options) } catch (e) { g = null }
         if (g === null) { yield * suite(options, next); return }
         const cible = (options && options.provider ? options.provider + '/' + options.model : '?')
-        log('routing: a #privacy rule of the memory held a call to ' + cible + ', nothing sent')
+        log('routing: a #privacy rule of the memory held a call to ' + cible + ', nothing sent (' + g.conformes.length + ' model(s) that fit: ' + g.conformes.join(', ') + ')')
         // The chat's count of held messages and the notes that held them (the Session panel's « Private data » row).
         try {
+          // One message is counted once: the chat's own turn (with tools) counts it, not its side calls (title, recap), and the same
+          // message held again (a retry) is not counted twice (real profile, 2026-12-18: one patient message read « 3 blocked »).
           const sid = options && typeof options.sessionId === 'string' ? options.sessionId : ''
-          if (sid !== '') {
+          const tour = Array.isArray(options && options.tools) && options.tools.length > 0
+          const perso = (Array.isArray(options && options.messages) ? options.messages : []).filter((m) => m !== null && typeof m === 'object' && m.role === 'user')
+          const dernier = perso.length > 0 ? empreinte(texteDesMessages([perso[perso.length - 1]])) + ':' + perso.length : ''
+          if (sid !== '' && tour) {
             const p = (io.decisions()[sid] || {}).prive || {}
-            const notesAvant = Array.isArray(p.notes) ? p.notes : []
-            memoire(sid, { prive: { held: (Number.isFinite(p.held) ? p.held : 0) + 1, notes: notesAvant.concat(g.mem.notes.filter((n) => notesAvant.indexOf(n) < 0)).slice(0, 8), last: now(), to: cible } })
+            if (dernier === '' || p.msg !== dernier) {
+              const notesAvant = Array.isArray(p.notes) ? p.notes : []
+              memoire(sid, { prive: { held: (Number.isFinite(p.held) ? p.held : 0) + 1, notes: notesAvant.concat(g.mem.notes.filter((n) => notesAvant.indexOf(n) < 0)).slice(0, 8), last: now(), to: cible, msg: dernier } })
+            }
           }
         } catch (e) { /* a lost count never stops the hold */ }
         if (!(Array.isArray(options && options.tools) && options.tools.length > 0)) throw new Error('#privacy rule of your memory: ' + cible + ' is not allowed for this data; nothing was sent')
