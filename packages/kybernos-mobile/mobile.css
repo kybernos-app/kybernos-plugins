@@ -1378,17 +1378,17 @@
   /* HOME, calmer (owner, 2026-11-08), then the sizes of the mock-up of 2026-11-26: every size is the one seen on the screen (written divided by the app's text zoom), nothing under
    * 15.5 px. The hint of the message box is as large as the text typed in it, and the model name has the same look on Home and in a conversation. */
   [data-slot="conversation.hero.brand.mark"] svg {
-    width: 24px !important;
-    height: 26px !important;
+    width: 28px !important;
+    height: 30px !important;
   }
   *:has(> [data-kb-hero]) {
     row-gap: 6px !important;
     column-gap: 10px !important;
   }
-  /* The K and a headline of three words at most (« A blank page »): 26 px / 500 as seen (mock-up of 2026-11-26), and no « Beta » badge beside it. */
+  /* The K and a headline of three words at most (« A blank page »): 30 px / 500 as seen (26 px until 2026-12-18: the owner found the phone's screens too small), and no « Beta » badge beside it. */
   [data-kb-hero],
   [data-kb-hero] * {
-    font-size: 26px !important;
+    font-size: 30px !important;
     font-weight: 500 !important;
     line-height: 1.25 !important;
   }

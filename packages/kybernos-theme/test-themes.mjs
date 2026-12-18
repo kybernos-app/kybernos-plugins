@@ -521,7 +521,7 @@ section('the page (react-dom/server)')
     const ids = (kb) => [...p.matchAll(new RegExp('data-kb="' + kb + '" data-id="([A-Za-z0-9-]+)"', 'g'))].map((m) => m[1]).join()
     check('beside the phone: the settings of the screen shown, then « Sur cet appareil » and the six rows', ids('theme-screen-settings') === 'start' && ids('theme-pres') === 'newChatCards,composerSize' && ids('theme-row') === 'accent,mode,letters,wall,menu,shape' && p.indexOf('Écran « Nouveau chat »') < p.indexOf('Sur cet appareil') && p.indexOf('Sur cet appareil') > 0)
     check('...no whole styles nor « Plus de réglages » there, and the start screen has nothing more to unfold', ['theme-style', 'theme-keep', 'theme-more-settings', 'theme-pres-rest'].every((k) => kbs(p).indexOf(k) < 0))
-    check('...a two-value setting is a switch, the others a choice', /role="switch"[^>]*data-kb="theme-pres" data-id="composerSize" aria-checked="false"/.test(p) && /data-id="newChatCards"/.test(p) && /En ligne/.test(p) && /Grande zone pour écrire/.test(p))
+    check('...a two-value setting is a switch, the others a choice', /role="switch"[^>]*data-kb="theme-pres" data-id="composerSize" aria-checked="true"/.test(p) && /data-id="newChatCards"/.test(p) && /En ligne/.test(p) && /Grande zone pour écrire/.test(p))
     check('French: « tu » only', !/\b(vous|votre|vos)\b/i.test(textOf(p)))
     LANG = 'en'
     const pe = textOf(custom())

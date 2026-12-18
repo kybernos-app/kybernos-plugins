@@ -465,9 +465,9 @@ ok('Home: the line the app writes above a dead composer is a 44 px button in the
   assert.ok(cssSrc.indexOf('data-kbmob-pick-line') > lookStart, 'only written in the phone look block')
 })
 
-ok('Home on a phone (mock-up of 2026-11-26): the K and the headline at 26 px / 500, the hint as large as the typed text, the model name and the Cloud card at 15.5 px or more, only the « Beta » badge is not drawn, and a computer keeps its Home', () => {
-  assert.match(css, /\[data-slot="conversation\.hero\.brand\.mark"\] svg \{\s*width: 24px !important;\s*height: 26px !important;/)
-  assert.match(css, /\[data-kb-hero\],\s*\[data-kb-hero\] \* \{\s*font-size: 26px !important;\s*font-weight: 500 !important;/)
+ok('Home on a phone (mock-up of 2026-11-26): the K and the headline at 30 px / 500, the hint as large as the typed text, the model name and the Cloud card at 15.5 px or more, only the « Beta » badge is not drawn, and a computer keeps its Home', () => {
+  assert.match(css, /\[data-slot="conversation\.hero\.brand\.mark"\] svg \{\s*width: 28px !important;\s*height: 30px !important;/)
+  assert.match(css, /\[data-kb-hero\],\s*\[data-kb-hero\] \* \{\s*font-size: 30px !important;\s*font-weight: 500 !important;/)
   assert.ok(!/conversation\.hero\.[^{]*\[data-composer-placeholder\][^{]*\{/.test(css), 'Home gives its hint no size of its own')
   assert.match(css, /\[data-kb-beta\] \{\s*display: none !important;/)
   assert.match(css, /\[data-composer-card\] \[data-kb="model-seat"\] > span \{\s*font-size: var\(--kbmob-t-min\) !important;/)

@@ -938,7 +938,7 @@ window.__ModuleLoader__.load({
         // as they are (`shown`) or left out so that only Kybernos's rows are drawn (`hidden`); `composerSize` the message box's buttons and its text (`standard` | `large`); `newChatCards` what an empty chat
         // offers to make, on a phone: ONE slider of the illustrated cards with « See all » (`slider`, the default: the owner's mock-up of 2026-11-24), all of them in a grid on the page (`grid`), or none (`hidden`).
         // The search is touch comfort (TOUCH_RULES), not a setting of its own.
-        drawerSize: 'standard', drawerPanels: 'shown', composerSize: 'standard', newChatCards: 'slider',
+        drawerSize: 'large', drawerPanels: 'shown', composerSize: 'large', newChatCards: 'grid',
         // `presMine`: the phone settings the person chose on « Personnaliser ». Theirs even at the usual value: a display that asks for another one does not win over it (`presIsMine`).
         presMine: Object.freeze([]),
         // `rating`: how an answer is rated on a phone (the row under it, list item 31): two thumbs (`thumbs`, the default since 2026-11-24: the owner's rule, in Simple AND Complete; up = a 5 sent at once, with the
@@ -946,7 +946,7 @@ window.__ModuleLoader__.load({
         rating: 'thumbs',
         // `messageSize`: the size of the text of the messages on a phone (list item 33), four sizes two pixels apart: `compact` 15 px, `standard` 17 px (the default, Simple and Complete alike: the
         // the phone's stylesheet draws it, no token), `large` 19 px and `xlarge` 21 px; the code in a block follows (15.5 to 17 px) and scrolls sideways. These are the sizes at the phone's normal font setting, which then applies (up to 115 %). Wider than 600 px: the engine's own size.
-        messageSize: 'standard',
+        messageSize: 'large',
         // Chat: the colour of your messages and its text, the frame of the agent's replies and their text
         bubbleUser: 'auto', textUser: null, replyBg: 'none', replyColor: null, textReply: null,
         // The tone of the sidebar, shadows, glow
@@ -1604,7 +1604,8 @@ window.__ModuleLoader__.load({
         // it (owner, 2026-11-27: sizes « as an app », which are the phone layer's own, `kybernos-mobile/mobile.css`).
         ['drawer-large', [PRES_SIDEBAR + ' [data-window-drag]'], 'min-height:62px'],
         ['drawer-large', [PRES_SIDEBAR + ' [data-kb="search-top"]'], 'width:46px;height:46px;min-width:46px;min-height:46px;border-radius:23px'],
-        ['drawer-large', [PRES_SIDEBAR + ' [data-kb="search-top"] svg'], 'width:28px;height:28px'],
+        ['drawer-large', [PRES_SIDEBAR + ' [data-kb="search-top"] svg'], 'width:26px;height:26px'],
+        ['drawer-large', [PRES_SIDEBAR + ' [data-sidebar-toggle] svg'], 'width:24px;height:24px'],
         // « New chat » and the menu's rows fill the width and the height there is (owner, 2026-11-26: « use the space »)
         ['drawer-large', [PRES_SIDEBAR + ' .kb4-menu .kb4-newchat'], 'height:60px;min-height:60px;gap:16px'],
         ['drawer-large', [PRES_SIDEBAR + ' .kb4-menu .kb4-newchat .kb4-nct'], 'font-size:22px;font-weight:500'],
@@ -1616,6 +1617,10 @@ window.__ModuleLoader__.load({
         // the engine's pinned panels (a pinned page such as « Code review ») read like the rows above them
         ['drawer-large', [PRES_SIDEBAR + ' nav [class*="panelRow"]'], 'min-height:58px;gap:18px;font-size:22px'],
         ['drawer-large', [PRES_SIDEBAR + ' nav [class*="panelRow"] svg'], 'width:27px;height:27px'],
+        // the person's own apps and « Add app » (kybernos-plugin): the same rows as the menu's
+        ['drawer-large', [PRES_SIDEBAR + ' nav [data-kb="pinned-app-row"]', PRES_SIDEBAR + ' nav [data-kb="pinned-app-add"]'], 'min-height:58px;gap:18px;font-size:22px;padding-inline-start:17px'],
+        ['drawer-large', [PRES_SIDEBAR + ' nav [data-kb="pinned-app-row"] > span:first-child', PRES_SIDEBAR + ' nav [data-kb="pinned-app-row"] > span:first-child > *', PRES_SIDEBAR + ' nav [data-kb="pinned-app-add"] > span:first-child', PRES_SIDEBAR + ' nav [data-kb="pinned-app-add"] svg'], 'width:27px;height:27px'],
+        ['drawer-large', [PRES_SIDEBAR + ' nav > div:not(:has(.kb4-menu)) > button:first-child'], 'padding-inline-start:17px'],
         // the chat list's left edges move with the larger icons (mobile.css, « the chat list »): the menu's icons start at 26 px, the workspace names and the chats at 56 px
         ['drawer-large', [PRES_SIDEBAR], '--kbmob-list-icon:26px;--kbmob-list-name:56px;--kbmob-list-chat:56px'],
         ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header]'], 'min-height:0;padding-block:20px 6px;padding-inline:var(--kbmob-list-head,14px) 14px;font-size:21px;font-weight:500'],
@@ -1665,8 +1670,12 @@ window.__ModuleLoader__.load({
         // its own sheet is the default, `slider`). `grid`: the same six cards in three columns on the page instead of the slider, « See all » kept (the sheet's own grid, `.kb8-ncs-shgr`, stays a sheet's). `hidden`: no card at
         // all, and the empty chat is the engine's own (its scroller centres the stack: the message box under the headline).
         ['nccards-grid', ['.kb8-ncs-sl'], 'display:none'],
-        ['nccards-grid', ['.kb8-ncs-gr:not(.kb8-ncs-shgr)'], 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:0 16px'],
-        ['nccards-grid', ['.kb8-ncs-gr:not(.kb8-ncs-shgr) .kb8-ncs-card'], 'width:auto'],
+        ['nccards-grid', ['.kb8-ncs-gr:not(.kb8-ncs-shgr)'], 'display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(96px,(100dvh - 740px)*999,150px),1fr));gap:12px;padding:0 16px'],
+        // two large columns on a screen over 740 px high (the minimum width jumps from 96 to 150 px there), three on a shorter one; the cards take the height the title and the message box leave
+        ['nccards-grid', ['.kb8-ncs-gr:not(.kb8-ncs-shgr) .kb8-ncs-card'], 'width:auto;height:clamp(92px,(100dvh - 478px)/3,160px)'],
+        ['nccards-grid', ['.kb8-ncs-gr:not(.kb8-ncs-shgr) .kb8-ncs-art'], 'height:calc(100% - 42px)'],
+        ['nccards-grid', ['.kb8-ncs-gr:not(.kb8-ncs-shgr) .kb8-ncs-art svg'], 'width:auto;height:69%'],
+        ['nccards-grid', ['.kb8-ncs-gr:not(.kb8-ncs-shgr) .kb8-ncs-lbl'], 'font-size:16px'],
         ['nccards-hidden', ['.kb8-ncs'], 'display:none'],
         ['nccards-hidden', ['[class*="scrollBody"]:has(.kb8-ncs)'], 'justify-content:safe center'],
         // rating `thumbs` (list item 31): the Kybernos plugin draws BOTH the five stars (`.kbq-rating-etoiles`, with its question) and the two thumbs (`.kbq-rating-pouces`, hidden by its own CSS); this token
@@ -3086,7 +3095,7 @@ window.__ModuleLoader__.load({
           // `messageActions` is read by the Kybernos plugin (the one that draws the row): `'tap'` hides the row under the agent's answers (copy, read aloud, stars, branch, usage, report) until a tap on the answer,
           // and puts its buttons at 44 px (kybernos-mobile). Absent or another word = the row is drawn as in the full app (shown on a phone, on hover on a computer).
           // `presentation` is the layout of the Settings pages (PRES_RULES): menu of rows for the Kaby page, rows opposite their label, « ? Help » named, cards on the page, chips as text, descriptions a page marks behind an « i ».
-          options: { touch: true, presentation: { tabsNav: 'list', rowsLayout: 'inline', rowsDescription: 'info', helpButton: 'bare', cardsFrame: 'flat', chipsStyle: 'plain', groupTitles: 'hidden', drawerSize: 'standard', drawerPanels: 'hidden', composerSize: 'standard', newChatCards: 'slider', rating: 'thumbs', messageSize: 'standard' }, appPage: { log: false, computer: 'linked' }, padlock: ['tasks', 'connectors'], messageActions: 'tap' },
+          options: { touch: true, presentation: { tabsNav: 'list', rowsLayout: 'inline', rowsDescription: 'info', helpButton: 'bare', cardsFrame: 'flat', chipsStyle: 'plain', groupTitles: 'hidden', drawerSize: 'large', drawerPanels: 'hidden', composerSize: 'large', newChatCards: 'grid', rating: 'thumbs', messageSize: 'large' }, appPage: { log: false, computer: 'linked' }, padlock: ['tasks', 'connectors'], messageActions: 'tap' },
           menu: {
             entries: [{ id: 'kyber', shown: false, order: 0 }, { id: 'tasks', shown: true, order: 1 }, { id: 'connectors', shown: true, order: 2 }],
             unlisted: 'hide',
