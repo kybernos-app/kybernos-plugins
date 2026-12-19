@@ -59,6 +59,13 @@ const isSafeReadTool = (name) => SAFE_READ_TOOLS.has(name) || name === 'cordis_i
 const BROWSER = 'mcp__playwright-mcp__browser_'
 const BROWSER_LOOKS = new Set(['snapshot', 'take_screenshot', 'console_messages', 'wait_for'])
 const browserLooks = (name, args) => name.startsWith(BROWSER) && BROWSER_LOOKS.has(name.slice(BROWSER.length)) && args.filename === undefined
+/**
+ * The screen of a cloud computer, while the Computer use guard is on (`kybernos-guard` judges every step there, and asks by itself for a message sent, an order or a deletion): looking at it
+ * does not ask, and one yes covers the other steps until the person speaks again (kybernos-cloud, `untrustedAsk`). Opening an address nobody gave stays a question of its own.
+ */
+const SCREEN = 'mcp__cua-driver-mcp__'
+const SCREEN_LOOKS = new Set(['list_windows', 'get_window_state', 'get_desktop_state'])
+const SCREEN_PATHS = ['path', 'file_path', 'filename', 'output_path', 'screenshot_path', 'screenshot_out_file']
 /** The tools that open an address: one rule for both. */
 export const opensAddress = (name) => name === 'web_fetch' || name === BROWSER + 'navigate'
 /** What outlives the turn or leaves the machine: asked whatever the arguments are. */
@@ -93,6 +100,7 @@ const TEXT = {
   computer_task: { en: 'hand a task to your cloud computer', fr: 'confier une tâche à ton ordinateur cloud' },
   phone_open: { en: 'open a call, a message or an event on your phone', fr: 'ouvrir un appel, un message ou un événement sur ton téléphone' },
   relancer_dsh: { en: 'restart DSH', fr: 'redémarrer DSH' },
+  screen: { en: 'use this computer’s screen for this request: click, type, open. Sending, paying and deleting are still asked', fr: 'utiliser l’écran de cet ordinateur pour cette demande : cliquer, écrire, ouvrir. Envoyer, payer et supprimer restent demandés' },
   action: { en: 'use a tool', fr: 'utiliser un outil' },
 }
 
@@ -201,9 +209,10 @@ const expandHome = (path, home) => (path === '~' || path.startsWith('~/') ? home
 /**
  * What a call is, for a chat that has read untrusted content: `null` (nothing to ask) or `{ kind, host?, text: { en, fr } }`.
  * `known(host)` says whether the chat may open that address unasked; `cwd` is the working folder of the call's session ('' when unknown): a write is judged against it.
+ * `screenGuard`: the Computer use guard judges the steps on this computer's screen.
  * `current` is the folder the engine resolves a relative path in right now (after a change of folder; '' = `cwd`), `home` the home folder « ~ » stands for.
  */
-export const riskOf = (name, args, { cwd = '', known = () => false, current = '', home = homedir() } = {}) => {
+export const riskOf = (name, args, { cwd = '', known = () => false, current = '', home = homedir(), screenGuard = false } = {}) => {
   const a = args !== null && typeof args === 'object' ? args : {}
   const say = (what, shown) => ({ en: TEXT.lead.en + what.en + (shown === '' ? '' : ' (' + shown + ')'), fr: TEXT.lead.fr + what.fr + (shown === '' ? '' : ' (' + shown + ')') })
   if (COMMAND_TOOLS.has(name)) {
@@ -239,6 +248,13 @@ export const riskOf = (name, args, { cwd = '', known = () => false, current = ''
     return { kind: 'standing', text: say(TEXT[name], name === 'phone_open' ? clip([a.action, a.person, a.number, a.text, a.title].filter((v) => str(v) !== '').join(', ')) : shown) }
   }
   if (isSafeReadTool(name) || browserLooks(name, a)) return null
+  if (screenGuard === true && name.startsWith(SCREEN)) {
+    if (SCREEN_LOOKS.has(name.slice(SCREEN.length)) && SCREEN_PATHS.every((k) => a[k] === undefined)) return null
+    const opened = [a.url, ...(Array.isArray(a.urls) ? a.urls : [a.urls])].map(str).filter((u) => u.trim() !== '')
+    const stranger = opened.find((u) => hostOf(u) === '' || known(hostOf(u)) !== true)
+    if (stranger !== undefined) return { kind: 'fetch', host: hostOf(stranger), text: say(TEXT.fetch, clip(stranger)) }
+    return { kind: 'screen', text: say(TEXT.screen, '') }
+  }
   const shown = clip(a.name !== undefined ? a.name : a.title !== undefined ? a.title : a.action !== undefined ? a.action : a.object !== undefined ? a.object : a.path !== undefined ? a.path : a.prompt !== undefined ? a.prompt : '')
   return { kind: 'standing', text: say(TEXT.action, name + (shown === '' ? '' : ': ' + shown)) }
 }

@@ -365,6 +365,7 @@ process.env.KYBERNOS_COMPUTER_GUARD = 'on'
 const T2 = await turnOf(randomUUID())
 n0 = asks()
 eq('a step on the screen is allowed for the task', JSON.stringify([await onScreen(T2, 'list_windows', {}), asks() - n0]), JSON.stringify([PASS, 1]))
+eq('...asked in plain words, no tool name', platform.asked[asks() - 1].summary, 'Kaby wants to use the cloud computer\'s screen: look at the open windows')
 platform.answer = 'denied'
 eq('...a command asks all the same, and no is no', JSON.stringify([(await shellIn(T2, 'ls')).kind, asks() - n0]), JSON.stringify(['deny', 2]))
 eq('...in plain words', /Kaby wants to run a command on the cloud computer, besides using its screen: Look \(ls\)$/.test(platform.asked[asks() - 1].summary), true)
@@ -413,6 +414,23 @@ eq('an automation « without asking » presses an ordinary button', await press(
 await lookAt(S6, 's00000009')
 const alone = await press(S6, 's00000009', 1)
 eq('...but does not send', JSON.stringify([alone.kind, /runs without asking/.test(alone.reason), asks() - n0]), JSON.stringify(['deny', true, 0]))
+// A chat its person is in front of, set to never ask: the engine's card would say no by itself, so the question is ours, and nothing is pressed without an answer.
+const ownCards = globalThis[Symbol.for('kybernos.connectorAsks')]
+const approvalWas = services.approval
+services.approval = { effectivePolicy: () => 'never', request: async () => 'rejected' }
+for (const [answer, kind] of [['reject', 'deny'], ['allow', 'done']]) {
+  const snap = answer === 'allow' ? 's0000000b' : 's0000000a'
+  await lookAt('chat-in-front', snap)
+  const pressed = press('chat-in-front', snap, 1)
+  await until(() => ownCards.held('chat-in-front').length === 1)
+  const q = ownCards.held('chat-in-front')[0]
+  ownCards.answer(q.id, answer)
+  eq('a chat set to never ask: Send is asked in our card, ' + answer, JSON.stringify([q.text.en, await pressed.then((r) => (r === PASS ? 'done' : r.kind))]), JSON.stringify(['Click "Send" in Thunderbird.', kind]))
+}
+services.approval = undefined
+await lookAt('chat-in-front', 's0000000c')
+eq('nobody can be asked: not pressed', (await press('chat-in-front', 's0000000c', 1)).kind, 'deny')
+services.approval = approvalWas
 eq('no signed test run by default', globalThis[Symbol.for('kybernos.screenAsk')].testRun({ name: SCREEN + 'click', agent: screenOf(S6) }), false)
 
 server.close()

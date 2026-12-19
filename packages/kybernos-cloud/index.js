@@ -6098,6 +6098,17 @@ export const connectorShown = (name, args) => {
   if (entries.length > 5) fields.push('… +' + (entries.length - 5) + ' more')
   return approvalShown(fields.join(', '), head)
 }
+/** A step on this computer's screen, in words: « Kaby wants to use the cloud computer's screen: look at the open windows (app: Firefox) ». Text to type is shown; numbers of windows and elements are not. */
+const SCREEN_WORDS = {
+  list_windows: 'look at the open windows', get_window_state: 'read a window', get_desktop_state: 'look at the whole screen', launch_app: 'open an app', bring_to_front: 'bring a window to the front',
+  click: 'click', double_click: 'double-click', right_click: 'right-click', type_text: 'type text', set_value: 'fill in a field', press_key: 'press a key', hotkey: 'press keys together', scroll: 'scroll', drag: 'drag', invoke_menu: 'choose in a menu',
+}
+export const screenShown = (name, args) => {
+  const tool = String(name).slice('mcp__cua-driver-mcp__'.length), a = args !== null && typeof args === 'object' ? args : {}
+  const fields = ['app', 'app_name', 'name', 'bundle_id', 'url', 'urls', 'text', 'value', 'key', 'keys', 'path', 'menu_path', 'direction'].filter((k) => a[k] !== undefined && a[k] !== null && a[k] !== '')
+  const shown = fields.map((k) => k.replace(/_/gu, ' ') + ': ' + (Array.isArray(a[k]) ? a[k].map(String).join(', ') : typeof a[k] === 'object' ? '{…}' : String(a[k]))).join(', ')
+  return 'Kaby wants to use the cloud computer\'s screen: ' + approvalShown(shown, SCREEN_WORDS[tool] ?? tool.replace(/_/gu, ' '))
+}
 const turnApprovalSubject = (exec) => {
   const name = String((exec && exec.name) || '')
   const args = exec && exec.arguments !== null && typeof exec.arguments === 'object' ? exec.arguments : {}
@@ -6120,6 +6131,7 @@ const turnApprovalSubject = (exec) => {
   const summary = (name + ' ' + raw).trim()
   // A patch of one or several files: the person reads what happens to which file. `summary` keeps the whole call, so that a « yes » covers that patch and no other.
   if (name === 'apply_patch') return { kind: 'edit', summary, shown: patchShown(args.input) }
+  if (name.startsWith('mcp__cua-driver-mcp__')) return { kind: 'connector', summary, shown: screenShown(name, args) }
   // A connected app's tool carries its whole payload (a page to deploy, a mail with its body): the person is shown which app and which action, then each field cut short.
   // Any other tool is worded the same way: its name in words and its fields, never the raw JSON (« memory write (text: …) », not « memory_write {"text":…} »).
   return { kind: name.startsWith('mcp__') ? 'connector' : 'other', summary, shown: connectorShown(name, args) }
@@ -6346,6 +6358,8 @@ const ordinaryAsk = async (ctx, exec, name) => {
 const untrustedChats = createUntrustedChats()
 /** Chats where « Allow for this turn » was tapped: the guard lets everything through until the person writes a new message. */
 const untrustedTurnGrants = new Set()
+/** Chats whose person said yes to the screen (untrusted-turn.mjs, kind `screen`): its steps only, until they speak again. The guard's own questions stay. */
+const untrustedScreenGrants = new Set()
 const grantUntrustedTurn = (chat) => {
   if (typeof chat !== 'string' || chat === '') return
   untrustedTurnGrants.delete(chat)
@@ -6364,10 +6378,12 @@ const untrustedAsk = async (ctx, exec, name) => {
   const chat = chatRootOf(ctx, exec.agent.id, { side: true })
   if (chat === '' || untrustedChats.tainted(chat) === null || inAutomationRun(exec.agent)) return null
   if (untrustedTurnGrants.has(chat)) return null
-  const risk = riskOf(name, exec.arguments, { cwd: cwdOf(exec.agent), current: currentDirOf(ctx, exec.agent), known: (host) => untrustedChats.knows(chat, host) })
-  if (risk === null) return null
+  const risk = riskOf(name, exec.arguments, { cwd: cwdOf(exec.agent), current: currentDirOf(ctx, exec.agent), known: (host) => untrustedChats.knows(chat, host), screenGuard: process.env.KYBERNOS_COMPUTER_GUARD === 'on' })
+  if (risk === null || (risk.kind === 'screen' && untrustedScreenGrants.has(chat))) return null
   if (webGuardEnabled() !== true) return null
-  return askPerson(ctx, exec, risk.text, { turn: true, onAllowedTurn: () => grantUntrustedTurn(chat) })
+  const refused = await askPerson(ctx, exec, risk.text, { turn: true, onAllowedTurn: () => grantUntrustedTurn(chat) })
+  if (refused === null && risk.kind === 'screen') untrustedScreenGrants.add(chat)
+  return refused
 }
 /** The hooks that tell a chat what it has read and what the person said (tools/result, session/event); every failure here lets the call go on. */
 const mountUntrusted = (ctx) => {
@@ -6392,6 +6408,7 @@ const mountUntrusted = (ctx) => {
       // Only the chat itself hears the person: the engine hands a sub-agent its prompt as a user message too, but the model wrote that prompt (maybe on a page's orders).
       if (chat === '' || chat !== session.id) return
       untrustedTurnGrants.delete(chat)
+      untrustedScreenGrants.delete(chat)
       const said = (Array.isArray(data.content) ? data.content : []).filter((part) => part !== null && typeof part === 'object' && typeof part.text === 'string').map((part) => part.text)
       // A request of a voice call that nobody spoke (kybernos-call): not the person's word either.
       const unheard = globalThis[Symbol.for('kybernos.voiceRequests')]?.unheard
@@ -6400,7 +6417,7 @@ const mountUntrusted = (ctx) => {
       untrustedChats.clear(chat)
     } catch (e) { /* a message is not held up by this */ }
   })
-  ctx.on('agent/disposed', ({ agent }) => { try { untrustedChats.forget(agent.session.id); untrustedTurnGrants.delete(agent.session.id) } catch (e) { /* gone */ } })
+  ctx.on('agent/disposed', ({ agent }) => { try { untrustedChats.forget(agent.session.id); untrustedTurnGrants.delete(agent.session.id); untrustedScreenGrants.delete(agent.session.id) } catch (e) { /* gone */ } })
 }
 const nativeGate = (ctx) => async (exec, next) => {
   const name = String((exec && exec.name) || '')
@@ -6598,7 +6615,7 @@ const mountAutomationApprovals = () => {
 /**
  * The questions of the Computer use guard (`kybernos-guard`, computer-screen.mjs) about the screen of this computer, where nobody sees the engine's own card. They use the two queues above, so
  * an unanswered one is a refusal. They are put whatever else lets screen calls pass (« Allow for this task », the mandate, an automation that does not ask): those cover the ordinary
- * steps, not a message sent or an order placed. `ask` gives null for a chat its person is in front of: the engine's card serves there.
+ * steps, not a message sent or an order placed. `ask` gives null where the engine's card serves: a chat its person is in front of, unless it is set to never ask.
  */
 const publishScreenAsk = (ctx) => {
   const idOf = (exec) => (exec && exec.agent ? exec.agent.id : undefined)
@@ -6611,7 +6628,11 @@ const publishScreenAsk = (ctx) => {
     const runs = automationRuns(), run = runs === null ? null : runs.of(exec.agent)
     if (run !== null && run !== undefined) return said(await askInRun(runs, run, subject, true))
     if (inAutomationRun(exec.agent)) return { ok: false, reason: 'This automation runs without asking, so this step is not done: it needs the person. Do not try it another way. Say what is done and what is left, and that the automation can be set to ask first.' }
-    return null
+    // A chat its person is in front of. Set to never ask, the engine's card says no by itself: the question is put in our own card (a call shows it too, for a tap). Else the engine's serves.
+    const approval = ctx.get('approval')
+    if (approval === undefined || approval === null) return null
+    const card = await askPerson(ctx, exec, reason)
+    return card === null ? { ok: true } : card.kind === 'ask' ? null : { ok: false, reason: card.reason }
   }
   const testRun = (exec) => { const root = turnRootOf(ctx, idOf(exec)); return (root === null || turnStrict.has(root) === false) && (recetteGate.lasts() || mandateStore.covers(String(exec.name))) }
   try { globalThis[Symbol.for('kybernos.screenAsk')] = Object.freeze({ version: 1, here: () => computerSelf().id !== '', ask, testRun }) } catch (e) { /* the guard then refuses what it would ask */ }
