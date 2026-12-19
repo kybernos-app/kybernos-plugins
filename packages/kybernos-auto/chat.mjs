@@ -585,6 +585,12 @@ export function createChatRouting (io) {
       return effortDuStyle(style, info && info.reasoning ? info.reasoning.efforts.map((e) => e.id) : [])
     } catch (e) { return undefined }
   }
+  /** Whether two efforts are the same level on this model: none named is the model's default. */
+  const memeEffort = async (pick, a, b) => {
+    if (a === b) return true
+    if (a !== null && b !== null) return false
+    try { const coupe = pick.indexOf('/'); const info = await io.llm().resolveModelInfo(pick.slice(0, coupe), pick.slice(coupe + 1)); return info.reasoning.defaultEffort === (a ?? b) } catch (e) { return false }
+  }
   /** The chain less the models the engine cannot reach: a route a list still names after its provider was removed (« no adapter registered
    *  for provider ») fails the whole turn when switched to (owner, 2026-12-08). Asked of the engine itself; when it cannot be asked the
    *  chain stays as it is. Never empty when the chain was not: nothing reachable keeps the session's model (pick null). */
@@ -851,6 +857,7 @@ export function createChatRouting (io) {
     if (bouge || (!media && !effortMain && plusDeReflexion(styleEffort, d.sig.style))) {
       effort = (await effortPour(pick, d.sig.style)) ?? null
       styleEffort = d.sig.style
+      if (!bouge && await memeEffort(pick, effort, effortIci)) effort = effortIci
       if (!bouge && effort !== effortIci) suite = 'effort'
     }
     const change = bouge || effort !== effortIci

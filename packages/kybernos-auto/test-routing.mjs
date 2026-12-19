@@ -1278,9 +1278,9 @@ console.log('Auto Mode reads every message again (owner, 2026-12-19): up when ha
   const RULE = { id: 'patients', text: 'Patient files', rule: { when: 'any', require: ['local_or_zdr'] } }
   const DUR = 'Analyse le bilan 2025 de ma société : ratio de liquidité et BFR'
   /** A chat played message by message: `dit` sends one, lets the switch send it again, and answers it with a usage on the model it is on. */
-  const chat = (id, { reg = {}, io = {}, off = [], sel = DEFAULT, efforts = [] } = {}) => {
+  const chat = (id, { reg = {}, io = {}, off = [], sel = DEFAULT, efforts = [], parDefaut } = {}) => {
     const t = { now: 1_000_000 }
-    const w = routing({ reg: { routingDecider: 'rules', ...reg }, off, llm: { resolveModelInfo: async () => ({ reasoning: { efforts: efforts.map((e) => ({ id: e })) } }) }, io: { now: () => t.now, ...io } })
+    const w = routing({ reg: { routingDecider: 'rules', ...reg }, off, llm: { resolveModelInfo: async () => ({ reasoning: { efforts: efforts.map((e) => ({ id: e })), defaultEffort: parDefaut } }) }, io: { now: () => t.now, ...io } })
     const a = fakeAgent(id, sel)
     let n = 0
     const dit = async (texte, { source, repond = true } = {}) => {
@@ -1369,6 +1369,10 @@ console.log('Auto Mode reads every message again (owner, 2026-12-19): up when ha
     d.a.sel = { ...d.a.sel, reasoningEffort: 'low' }
     const e3 = await d.dit('merci')
     const e4 = await d.dit(DUR)
+    const f = chat('r10b', { efforts: ['off', 'high'], parDefaut: 'off', io: { catalogue: async () => POOL.filter((m) => m.cle === 'kybernos/fable') } })
+    await f.dit('Hello')
+    const f2 = await f.dit('Corrige ce bug dans mon projet')
+    check('...a model whose default is the level it is on: nothing is sent again, and no « more thinking » is claimed', f2.effort === 'off' && !f2.renvoye && f2.suite === 'warm', f2.suite)
     check('an effort set by hand stays', e3.effort === 'low' && e4.effort === 'low' && !e4.renvoye, [e3.effort, e4.effort])
   }
   {
