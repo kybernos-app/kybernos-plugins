@@ -65,6 +65,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       chromium firefox-esr fonts-liberation fonts-dejavu-core fonts-noto-color-emoji \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
+# An address opened on the screen goes to Firefox: Debian's default was Chromium, which does not start here without its sandbox, so every address the desktop driver opened failed
+# (seen on a real computer, 2026-12-19).
+RUN mkdir -p /etc/xdg && printf '[Default Applications]\n%s\n' "$(for t in x-scheme-handler/http x-scheme-handler/https text/html application/xhtml+xml; do echo "$t=firefox-esr.desktop"; done)" > /etc/xdg/mimeapps.list \
+    && test -f /usr/share/applications/firefox-esr.desktop
 
 # The `docker` and `docker compose` commands (Apache-2.0), for the applications the person asks Kaby to install. Only the client: the Docker they talk to is the machine's, named by
 # DOCKER_HOST, where there is one (a KIM host's computer: `golden/kybernos-apps.service` in the server repository). Elsewhere the command says that there is none.

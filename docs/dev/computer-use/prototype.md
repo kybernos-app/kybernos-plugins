@@ -310,4 +310,13 @@ A cloud computer's desktop has its own driver (Cua Driver 0.73.7, `mcp__cua-driv
 
 Tests: `test-computer-screen.mjs` (a made-up driver, its windows as its source writes them) and the last part of `scripts/test-computer-approvals.mjs` (both real plugins and a stand-in platform).
 
-Not covered: the Playwright browser of that computer (`mcp__playwright-mcp__*`) keeps the general gate alone. An automation that asks first asks about its ordinary gestures too, with the raw call as the question, and a yes to one is not found again once the window is read anew (the number of the element changed): true before this work. Nothing was tried on a real cloud computer.
+Not covered: the Playwright browser of that computer (`mcp__playwright-mcp__*`) keeps the general gate alone. An automation that asks first asks about its ordinary gestures too, with the raw call as the question, and a yes to one is not found again once the window is read anew (the number of the element changed): true before this work.
+
+### On a real cloud computer (2026-12-19)
+
+Held, with scripted steps: a sending asked and refused, a terminal and a payment site refused, the password field refused and its value never in the request, no press after Stop, three questions and 120 steps at most. A real model was given one task, a draft in Firefox, and saved it empty. What that showed, and what changed:
+
+- **A text given with an element's token never arrives in a page of Firefox**, though the driver answers « Typed »; real keys do. So a text goes into a page after a click on the field, with no token, and the guard lets it through only into the field that was just clicked, in that window. A token there is refused with the way to do it.
+- **An address opened on the screen went to Chromium**, the system's default, which does not start there. The image now says Firefox. An address given as Firefox's argument follows the same rule as one given as an address, instead of a question.
+- **A chat read as « office » or « code » had no screen.** With the guard on it has the tools the guard lets through (`SCREEN_TOOLS`, `tool-profiles.mjs`), not the driver's 66.
+- **Every reading put the whole window in the model's context.** The rules still read all of it; the model is given the rows that changed, and the whole window again every eight readings, when it asks (`full_output`) or for a new task. A browser is not read with `query`: the address would be missing.
