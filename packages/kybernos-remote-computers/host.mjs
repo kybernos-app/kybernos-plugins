@@ -28,7 +28,7 @@ export const serverFrom = (body, id) => {
   }
 }
 
-export const createHost = ({ file = join(dshHome(), 'kybernos', 'remote-computers.json'), credentials = () => null, fetchImpl = (...a) => fetch(...a), onServers = () => {} } = {}) => {
+export const createHost = ({ file = join(dshHome(), 'kybernos', 'remote-computers.json'), credentials = () => null, fetchImpl = (...a) => fetch(...a) } = {}) => {
   const store = createStore(file)
   const keys = () => { const c = credentials(); if (c === null || c === undefined) throw new RemoteError('no_credentials'); return c }
   const keyOf = async (id) => { try { const got = await keys().resolve(refOf(id)); return got !== null && got !== undefined && typeof got.value === 'string' ? got.value : '' } catch (e) { if (e instanceof RemoteError) throw e; return '' } }
@@ -67,7 +67,6 @@ export const createHost = ({ file = join(dshHome(), 'kybernos', 'remote-computer
     if (typed !== '') await keys().set(refOf(server.id), typed)
     s.servers = old === undefined ? [...s.servers, server] : s.servers.map((x) => (x.id === server.id ? server : x))
     store.save()
-    onServers()
     return { ok: true, id: server.id }
   }
   const remove = async (body) => {
@@ -81,7 +80,6 @@ export const createHost = ({ file = join(dshHome(), 'kybernos', 'remote-computer
     if (s.chosen === server.id) s.chosen = null
     store.save()
     try { await keys().unset(refOf(server.id)) } catch (e) { /* no key was kept */ }
-    onServers()
     return { ok: true, stopped }
   }
   const routes = [
@@ -94,6 +92,34 @@ export const createHost = ({ file = join(dshHome(), 'kybernos', 'remote-computer
     { path: '/kybernos-remote-computers/stop', method: 'POST', run: async (body) => { await runtime.stopComputer(String(body.id ?? '')); return { ok: true } } },
   ]
   return { store, runtime, routes }
+}
+
+// Hosted instance: also accept the authorities declared to DSH with --trusted-host (published by the core bundle; absent or failing, false).
+const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
+// Host fence (scripts/test-route-hosts.mjs): a page that rebinds its own name to this machine reaches plugin routes with its own name as Host.
+const kbHostOK = (req) => {
+  try {
+    const host = req.headers !== null && req.headers !== undefined && typeof req.headers.host === 'string' ? req.headers.host : null
+    const sock = req.socket !== null && req.socket !== undefined ? req.socket : null
+    if (host === null || sock === null || typeof sock.localPort !== 'number') return true
+    const port = ':' + sock.localPort
+    return ['127.0.0.1' + port, 'localhost' + port, '[::1]' + port].indexOf(host) >= 0 || kbTrusted(host)
+  } catch (e) { return false }
+}
+export const kbFenced = (service) => {
+  if (service === null || service === undefined || typeof service.register !== 'function') return service
+  const fence = (route) => (route !== null && typeof route === 'object' && typeof route.handler === 'function'
+    ? Object.assign({}, route, {
+      handler: (req, res, ...rest) => {
+        if (kbHostOK(req) !== true) {
+          try { res.writeHead(403, { 'content-type': 'application/json; charset=utf-8' }); res.end('{"ok":false,"error":"origin refused"}') } catch (e) { /* closed */ }
+          return undefined
+        }
+        return route.handler(req, res, ...rest)
+      }
+    })
+    : route)
+  return new Proxy(service, { get: (target, key) => (key === 'register' ? (route) => target.register(fence(route)) : (typeof target[key] === 'function' ? target[key].bind(target) : target[key])) })
 }
 
 const sendJson = (res, code, payload) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(payload)) }

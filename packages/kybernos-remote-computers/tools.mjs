@@ -1,4 +1,4 @@
-// The agent's side: the prompt section that says where the person wants the work done, and the tools. They exist only while a server is connected, and work only on the server the
+// The agent's side: the prompt section that says where the person wants the work done, and the tools. They work only on the server the
 // person chose in the composer's « Run on » menu: no tool takes a server, so a model cannot pick one.
 import { join, relative, sep } from 'node:path'
 import { backFolder, blobOf, leftLine, pick, save } from './files.mjs'

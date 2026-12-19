@@ -86,7 +86,7 @@ body:not([data-ds-dark-theme]) .kbrc-says[data-tone="ok"]{color:var(--kybernos-o
 .kbrc-pick:hover{border-color:var(--dsw-alias-border-l2,rgba(127,127,127,.35));background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.14));color:var(--dsw-alias-label-primary,inherit)}
 .kbrc-pick[data-on="true"]{border-color:var(--dsw-alias-brand-primary,#6a4fd8);color:var(--dsw-alias-label-primary,inherit)}
 .kbrc-pick>.kbrc-spot{flex:none;width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.8}
-.kbrc-menu{position:absolute;bottom:calc(100% + 6px);inset-inline-start:0;z-index:62;min-width:230px;max-width:min(320px,86vw);padding:6px;border-radius:12px;background:var(--dsw-alias-bg-layer-2,#191920);border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.35));color:var(--dsw-alias-label-primary,inherit);display:flex;flex-direction:column;gap:2px;max-height:min(420px,60vh);overflow-y:auto}
+.kbrc-menu{position:absolute;bottom:calc(100% + 6px);inset-inline-start:0;z-index:62;min-width:230px;max-width:min(320px,86vw);padding:6px;border-radius:12px;background:var(--dsw-alias-bg-layer-2,#191920);border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.35));color:var(--dsw-alias-label-primary,inherit);line-height:1.4;display:flex;flex-direction:column;gap:2px;max-height:min(420px,60vh);overflow-y:auto}
 .kbrc-opt{display:block;width:100%;padding:7px 9px;border:none;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:12.5px;text-align:start;cursor:pointer}
 .kbrc-opt:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.14))}
 .kbrc-opt[aria-checked="true"]{background:var(--dsw-alias-interactive-bg-active,rgba(127,127,127,.22))}
@@ -144,7 +144,8 @@ body:not([data-ds-dark-theme]) .kbrc-says[data-tone="ok"]{color:var(--kybernos-o
         h('rect', { x: 3, y: 4, width: 18, height: 7, rx: 2 }), h('rect', { x: 3, y: 13, width: 18, height: 7, rx: 2 }), h('path', { d: 'M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6' })))
       const Wait = () => h('span', { className: 'kbrc-wait', 'aria-hidden': 'true' })
       /** The page's head through the Suite's Title (one style for every page title, the « ? » right after the text); the bare title where the Suite is not there. */
-      const pageHead = (props) => { try { if (window.__KB_HELP__ && window.__KB_HELP__.Title) return h(window.__KB_HELP__.Title, props) } catch (e) { /* the bare title below */ } return h('h2', { className: 'kbhp-title' }, props.title) }
+      const pageHead = (props) => { try { if (window.__KB_HELP__ && window.__KB_HELP__.Title) return h(window.__KB_HELP__.Title, props) } catch (e) { /* the bare title below */ } return h(props.as || 'h2', { className: 'kbhp-title' + (props.className ? ' ' + props.className : '') }, props.title, props.after) }
+      const subFallback = (text) => { try { return typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? null : h('p', { className: 'kbrc-sub' }, text) } catch (e) { return h('p', { className: 'kbrc-sub' }, text) } }
 
       // ── The page: everything on screen is a function of (data, ui) ──
       const Computer = ({ c, ui, act }) => {
@@ -223,7 +224,7 @@ body:not([data-ds-dark-theme]) .kbrc-says[data-tone="ok"]{color:var(--kybernos-o
       const LEAD = () => kt('Envoie les tâches lourdes d’un chat sur les serveurs de ton entreprise, et récupère le résultat en fichiers.', 'Send a chat’s heavy tasks to your company’s servers, and get the result back as files.')
       const View = ({ data, ui, act }) => h('div', { className: 'kbrc-page', 'data-kb': 'remote-computers-page' },
         h('div', { className: 'kbrc-head' },
-          h('div', null, pageHead({ id: 'kybernos-remote-computers', title: kt('Ordinateurs distants', 'Remote computers'), lead: LEAD() }), h('p', { className: 'kbrc-sub' }, LEAD())),
+          h('div', null, pageHead({ id: 'kybernos-remote-computers', title: kt('Ordinateurs distants', 'Remote computers'), lead: LEAD(), className: 'kbrc-title' }), subFallback(LEAD())),
           data !== null && data.servers.length > 0 ? h('button', { type: 'button', className: 'kbrc-btn', 'data-kb': 'remote-add', onClick: act.add }, kt('Connecter un serveur', 'Connect a server')) : null),
         data === null
           ? (ui.failed !== null

@@ -77,6 +77,9 @@ export const CORE_TOOLS = [
   // Computer use: registered only while the person has it on, and held by kybernos-guard. A prompt that reads as « office » hid it
   // (trial with a real model, 2026-12-19), so the switch was on and the session had no tool.
   'cua', 'computer_do',
+  // The remote computer the person chose in the composer (kybernos-remote-computers): registered only while that plugin is on, and the prompt names them in any chat.
+  // Seen live on 2026-12-19: a chat in a code folder was told to work there and had no tool to do it.
+  'computer_exec', 'computer_write', 'computer_read', 'computer_list', 'computer_stop',
 ]
 
 /** The workspace's @kaby.app addresses and numbers (`assets-tools.mjs`) and its CRM (`crm-store.mjs`): their prompt sections are always given, so their tools must be too. */

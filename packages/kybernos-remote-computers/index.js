@@ -1,6 +1,6 @@
 // kybernos-remote-computers: the heavy work of a chat on the company's own servers (E2B, online or self-hosted; OpenSandbox, with GPU and memory). Host half: host.mjs.
 // No engine patch: web-server routes, a prompt section and tools. Every part is mounted apart, so that a missing service only loses its part and DSH always starts.
-import { chatOf, createHost, handlerOf } from './host.mjs'
+import { chatOf, createHost, handlerOf, kbFenced } from './host.mjs'
 import { createTools, promptText } from './tools.mjs'
 
 export const name = 'kybernos-remote-computers'
@@ -11,31 +11,25 @@ const textResult = (text) => [{ type: 'text', text }]
 export function apply (ctx) {
   part('disabled', () => {
     let workingDirectory = null
-    let syncTools = () => {}
     const host = createHost({
       credentials: () => { try { return ctx.get('credentials') ?? null } catch (e) { return null } },
-      onServers: () => syncTools(),
     })
-    const hasServers = () => host.store.get().servers.length > 0
     const folderOf = async (exec) => {
       try { const dir = await workingDirectory.ensure(exec.agent, exec.signal); return typeof dir === 'string' && dir !== '' ? dir : null } catch (e) { return null }
     }
 
     part('routes', () => ctx.inject(['webServer'], (scope) => {
-      for (const route of host.routes) ctx.effect(() => scope.webServer.register({ kind: 'exact', path: route.path, handler: handlerOf(route) }), 'kybernos-remote-computers: route ' + route.path)
+      const server = kbFenced(scope.webServer)
+      for (const route of host.routes) ctx.effect(() => server.register({ kind: 'exact', path: route.path, handler: handlerOf(route) }), 'kybernos-remote-computers: route ' + route.path)
     }))
     part('working folder', () => ctx.inject(['workingDirectory'], (scope) => { workingDirectory = scope.workingDirectory }))
     part('prompt', () => ctx.inject(['systemPrompt'], (scope) => {
       scope.systemPrompt.context({ name: 'kybernos:remote-computer', order: 8700, text: () => { try { return promptText(host.runtime.chosen()) } catch (e) { return '' } } })
     }))
-    // A person with no server connected pays no token for tools they cannot use.
+    // Registered with the plugin, not with the first server: a chat's tools are fixed when it opens (kybernos-plugin/tool-profiles.mjs), so a chat that was open before the person
+    // connected a server would be told to work there and have nothing to do it with (seen live, 2026-12-19). With no server chosen each one says so and does nothing.
     part('tools', () => ctx.inject(['tools'], (scope) => {
-      let off = null
-      syncTools = () => part('tools', () => {
-        if (hasServers() && off === null) off = createTools({ runtime: host.runtime, chatOf: (exec) => chatOf(ctx, exec), folderOf, textResult }).map((tool) => scope.tools.register(tool))
-        else if (!hasServers() && off !== null) { for (const dispose of off) if (typeof dispose === 'function') dispose(); off = null }
-      })
-      syncTools()
+      for (const tool of createTools({ runtime: host.runtime, chatOf: (exec) => chatOf(ctx, exec), folderOf, textResult })) scope.tools.register(tool)
     }))
     ctx.effect(() => {
       let running = false

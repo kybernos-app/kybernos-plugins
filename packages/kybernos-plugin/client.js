@@ -32274,6 +32274,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       { id: 'language', title: 'language', group: 'look' },
       { id: 'remote-connection', title: 'remote connection', group: 'devices' },
       { id: 'widget', title: 'widget', group: 'devices' },
+      { id: 'remote-computers', title: 'remote computers', group: 'devices' },
       { id: 'activity-log', title: 'activity log', group: 'system' },
       { id: 'suite', title: 'kybernos suite', group: 'system' },
       // Batch 5 (2026-12-08): the Suite's own Plugins page, drawn inside Settings; the engine's page (« built-in plugins ») is kept for « Native manager ».

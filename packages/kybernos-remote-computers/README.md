@@ -18,7 +18,7 @@ Setting up the server, giving one key per person, and the limits to know: [`docs
 2. In a chat, choose the server in the menu under the message box. That choice is the consent: no tool names a server, so a model cannot pick one.
 3. Ask for the task. The agent has `computer_exec`, `computer_write`, `computer_read`, `computer_list` and `computer_stop`; results land in `remote/` in the chat's folder.
 
-The tools and the menu exist only while a server is connected.
+The menu exists only while a server is connected. The tools come with the plugin and do nothing until a server is chosen.
 
 ## How it behaves
 

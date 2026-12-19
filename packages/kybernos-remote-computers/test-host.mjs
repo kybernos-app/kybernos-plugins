@@ -47,7 +47,8 @@ for (const broken of [{}, { webServer: {} }, { tools: {} }, { systemPrompt: {} }
 check('a missing or a changed service never stops DSH from starting', threw === null, threw)
 apply(ctxOf(services))
 check('seven routes, one prompt section', mounted.routes.size === 7 && mounted.prompts.length === 1, [...mounted.routes.keys()])
-check('with no server connected the agent has no tool and reads nothing', mounted.tools.size === 0 && mounted.prompts[0].text() === '')
+const idle = await mounted.tools.get('computer_exec').execute({ command: 'true' }, { agent: { id: 'x' } })
+check('with no server connected the agent reads nothing, and a tool only says to choose one', mounted.tools.size === 5 && idle.ok === false && /Run on/.test(idle.text) && mounted.prompts[0].text() === '')
 
 console.log('who may call')
 sessionSource.secret = () => SESSION_SECRET
@@ -68,7 +69,7 @@ console.log('from the page to the agent')
 const fake = await fakeServer('opensandbox')
 const saved = await ask('save', { ...base, address: fake.url, key: KEY })
 check('a server is connected', saved.ok === true, saved)
-check('the agent\'s tools appear at once', mounted.tools.size === 5 && [...mounted.tools.values()].every((t) => t.parameters.type === 'object' && typeof t.output.render === 'function'), [...mounted.tools.keys()])
+check('the agent has its tools', mounted.tools.size === 5 && [...mounted.tools.values()].every((t) => t.parameters.type === 'object' && typeof t.output.render === 'function'), [...mounted.tools.keys()])
 check('two servers cannot have the same name', (await ask('save', { ...base, name: 'LAB', address: fake.url, key: KEY })).error === 'same_name')
 check('the status never holds the key', !JSON.stringify(await ask('status')).includes(KEY))
 await ask('choose', { id: saved.id })
@@ -78,7 +79,7 @@ const ran = await mounted.tools.get('computer_exec').execute({ command: 'echo fr
 check('the agent runs a command there', ran.ok === true && /from 2 afar/.test(ran.text) && mounted.tools.get('computer_exec').output.render({}, ran)[0].type === 'text', ran)
 check('an unknown server is an error, not a crash', (await ask('choose', { id: 'nope' })).ok === false)
 await ask('remove', { id: saved.id })
-check('once the last server is removed, the tools go away and the choice is forgotten', mounted.tools.size === 0 && mounted.prompts[0].text() === '' && (await ask('status')).chosen === null)
+check('once the last server is removed, the choice is forgotten', mounted.prompts[0].text() === '' && (await ask('status')).chosen === null)
 fake.close(); dsh.close(); dsh.closeAllConnections()
 
 console.log('a server that is off, a file that is broken')
