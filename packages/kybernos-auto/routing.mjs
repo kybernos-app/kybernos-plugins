@@ -12,6 +12,8 @@
 // Pure: no file, no network, no clock. The host feeds it the models (with their field scores and prices, scores.mjs) and
 // the settings; the page draws what it answers.
 
+import { detecterPrivees } from './detection-privee.mjs'
+
 export const FIELDS = ['generic', 'finance', 'legal', 'medical', 'coding', 'writing', 'image', 'video']
 export const LEVELS = ['draft', 'normal', 'expert']
 /** How the answer is made: direct (a plain reply, no thinking), thinking (reasoning on), agent (the tools, as today). */
@@ -27,33 +29,19 @@ export const CHAIN_MAX = 10
 const norm = (t) => String(t === undefined || t === null ? '' : t).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’‘]/g, "'").toLowerCase()
 
 // ── Private data, read on this computer before anything leaves it ────────────────────────────────────────────────────────────
-const PRIVATE_WORDS = /\b(carte d'?identite|piece d'?identite|id card|identity card|passeport|passport|permis de conduire|driving licen[cs]e|iban|\brib\b|releve d'?identite bancaire|bank details|coordonnees bancaires|fiche de paie|bulletin de (?:salaire|paie)|payslip|pay slip|securite sociale|carte vitale|social security|numero fiscal|avis d'?imposition|tax return|dossier medical|medical record|mot de passe|password)/
-// An IBAN (two letters, two digits, then 11 to 30 letters or digits, spaces allowed) and a card number of 13 to 19 digits.
-const IBAN = /\b[a-z]{2}\d{2}(?:\s?[a-z0-9]{4}){2,7}\s?[a-z0-9]{1,4}\b/
-const CARTE = /\b(?:\d[ -]?){13,19}\b/
-// A French social security number: 1 or 2, then 12 digits and a key of 2.
-const SECU = /\b[12]\s?\d{2}\s?\d{2}\s?(?:\d{2}|2a|2b)\s?\d{3}\s?\d{3}\s?\d{2}\b/
-
-/** Does the request carry private data? `prives` is the person's private list (names, words). Answers the reason, or null. */
+// The default rules are in detection-privee.mjs; the wider reading of a #privacy note is `categoriesPrivees`, below.
+/** Does the request carry private data? `prives` is the person's private list (names, words). Answers the kinds found (« identity,health »; 'liste'
+ *  when only a word of that list is there), or null. */
 export const donneesPrivees = (texte, prives = []) => {
-  const t = norm(texte)
-  const m = t.match(PRIVATE_WORDS)
-  if (m !== null) return 'mot:' + m[1]
-  if (IBAN.test(t)) return 'iban'
-  if (SECU.test(t)) return 'secu'
-  if (CARTE.test(t.replace(/\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b/g, ''))) return 'carte'
-  for (const p of Array.isArray(prives) ? prives : []) {
-    const w = norm(p).trim()
-    if (w.length >= 2 && t.indexOf(w) >= 0) return 'liste'
-  }
-  return null
+  const c = detecterPrivees(texte, prives)
+  return c.length === 0 ? null : (c.length === 1 && c[0] === 'list' ? 'liste' : c.join())
 }
 
 // ── The memory's #privacy rules and #routing recipes (Auto Mode lot 4, 2026-12-18) ───────────────────────────────────────────
 // A #privacy note is read ONCE into a rule (kybernos-memory/routing-notes.mjs) and kept with the note; here it is only applied,
 // with the same plain-words detection as above: no model reads the note or the message for it. The categories are kybernos-memory's
 // own (a test pins the two lists together).
-export const PRIVATE_CATEGORIES = ['identity', 'bank', 'payslip', 'social', 'tax', 'health', 'password', 'list']
+export const PRIVATE_CATEGORIES = ['identity', 'bank', 'payslip', 'social', 'tax', 'health', 'contact', 'password', 'list']
 export const REQUIRES = ['local', 'zdr', 'local_or_zdr', 'eu']
 const MOTS_CATEGORIE = {
   // A birth date counts too (real profile, 2026-12-18: « Mme Test, née le 01/01/1970, diabète » went to a cloud model).
@@ -66,6 +54,10 @@ const MOTS_CATEGORIE = {
   password: /\b(mots? de passe|passwords?|mdp)\b/
 }
 
+// As wide as a note needs: a wrong IBAN is still one for it.
+const IBAN = /\b[a-z]{2}\d{2}(?:\s?[a-z0-9]{4}){2,7}\s?[a-z0-9]{1,4}\b/
+const CARTE = /\b(?:\d[ -]?){13,19}\b/
+const SECU = /\b[12]\s?\d{2}\s?\d{2}\s?(?:\d{2}|2a|2b)\s?\d{3}\s?\d{3}\s?\d{2}\b/
 /** Every category of private data the plain words see in a request (an IBAN, a card or a social security number count too). */
 export const categoriesPrivees = (texte, prives = []) => {
   const t = norm(texte)
@@ -73,7 +65,8 @@ export const categoriesPrivees = (texte, prives = []) => {
   for (const c of Object.keys(MOTS_CATEGORIE)) if (MOTS_CATEGORIE[c].test(t)) out.add(c)
   if (IBAN.test(t) || CARTE.test(t.replace(/\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b/g, ''))) out.add('bank')
   if (SECU.test(t)) out.add('social')
-  if (donneesPrivees(texte, prives) === 'liste') out.add('list')
+  // A note only makes things stricter: what the default rules see counts for it too.
+  for (const c of detecterPrivees(texte, prives)) out.add(c)
   return Array.from(out)
 }
 
@@ -109,6 +102,24 @@ export const reglesApplicables = (texte, regles, prives = []) => {
   }
   return out.notes.length === 0 ? null : out
 }
+
+/** The #privacy rules a CHAT is under: those of this message (`mem`, as reglesApplicables gives them) and those an earlier message of the
+ *  chat fell under (`ids`). The next model reads the whole chat, so the rule of one message holds for every message after it. */
+export const reglesDuChat = (mem, regles, ids) => {
+  const avant = (Array.isArray(regles) ? regles : []).filter((x) => x !== null && typeof x === 'object' && Array.isArray(ids) && ids.indexOf(x.id) >= 0 && !(mem !== null && mem.notes.indexOf(x.id) >= 0))
+  if (avant.length === 0) return mem
+  const out = mem === null ? { local: false, zdr: false, eu: false, notes: [], categories: [] } : { ...mem, notes: mem.notes.slice() }
+  for (const x of avant) {
+    const q = regleSure(x.rule).require
+    out.notes.push(x.id)
+    if (q.indexOf('local') >= 0) out.local = true
+    if (q.indexOf('zdr') >= 0 || q.indexOf('local_or_zdr') >= 0) out.zdr = true
+    if (q.indexOf('eu') >= 0) out.eu = true
+  }
+  return out
+}
+/** Whether a model may read what those rules cover. Pure. */
+export const conforme = (m, mem) => mem === null || m.local === true || (!mem.local && (!mem.zdr || m.zdr === true) && (!mem.eu || m.europe === true))
 
 /** The model families a #routing recipe prefers for this field, for the chat (`aide` false) or its helpers (subagents, team members). */
 export const recetteApplicable = (field, recettes, aide = false) => {
@@ -272,7 +283,7 @@ export const decider = (sig, modeles, opts = {}) => {
     .filter((m) => opts.gratuitSeul !== true || m.prix === 0)
     // « On my machines » as a constraint of Auto Mode only: this computer or « My GPU » (a model picked by hand is not routed, so not held).
     .filter((m) => opts.machinesSeul !== true || m.local === true)
-    .filter((m) => mem === null || ((!mem.local || m.local === true) && (!mem.zdr || m.local === true || m.zdr === true) && (!mem.eu || m.local === true || m.europe === true)))
+    .filter((m) => conforme(m, mem))
   const list = pool
     // A private model the rankings do not know (a GPU's open model, a local one) still answers a private request, after every scored one.
     .map((m) => ({ m, sc: m.scores !== null && typeof m.scores === 'object' && Number.isFinite(m.scores[f]) ? m.scores[f] : ((mode === 'private' || privee || mem !== null) && m.local === true ? 0 : null) }))
@@ -335,7 +346,48 @@ export const decider = (sig, modeles, opts = {}) => {
   const apres = (l) => l.filter((x) => memeRecette.indexOf(x) < 0)
   const chain = [pick].concat(memeRecette, apres(rest), apres(below)).slice(0, CHAIN_MAX)
   const raison = pin !== undefined ? 'epingle' : (parRecette !== undefined ? 'recette' : (mem !== null ? 'memoire' : (privee ? 'prive' : (budgetVide ? 'budget' : level))))
-  return { list, bar, pick, ok, chain, raison, n: ok.length, vite, sansScore: pool.length - list.length, ecarte, memoire: mem === null ? null : mem.notes, recette: parRecette !== undefined ? rec.id : null }
+  return { list, bar, pick, ok, chain, raison, n: ok.length, vite, sansScore: pool.length - list.length, sansNote: pool.filter((m) => !list.some((x) => x.m === m)).map((m) => m.cle), ecarte, memoire: mem === null ? null : mem.notes, recette: parRecette !== undefined ? rec.id : null, famille: parRecette !== undefined ? list.filter(deLaRecette).map((x) => x.m.cle) : [] }
+}
+
+const RANG_STYLE = { direct: 0, agent: 1, thinking: 2 }
+/** Whether the second style asks for more thinking than the first. Pure. */
+export const plusDeReflexion = (avant, style) => (RANG_STYLE[style] ?? 1) > (RANG_STYLE[avant] ?? 1)
+
+/**
+ * What a chat already answered by `courant` does with a new message (owner, 2026-12-19: « Auto reads each message again and changes model
+ * when the request gets harder »). It moves up when its model is under this request's bar; for anything easier it keeps the model while the
+ * provider's cache is warm: a change reads the whole chat again at full price. Pure.
+ * @param {object} o.vue     this message's decision (vueDecision)
+ * @param {string} o.courant the model the chat is on
+ * @param {boolean} o.chaud  whether its cache is still warm
+ * @param {boolean} o.muet  whether its provider is known to serve no cache at all: nothing is lost by moving
+ * @param {object|null} o.avant the reading the chat was under before this message
+ * @param {string[]} o.deja  the chat's other models whose cache is still warm, the latest first: one good enough is better than a new one
+ * @param {boolean} o.prive  whether the rules on private data are what keeps `courant` out
+ * @param {boolean} o.sansNote whether `courant` is allowed but has no score for this field
+ * @returns {{ pick: string|null, suite: string, retour?: string }} `suite`: none, privacy, left-out, unscored, budget, pinned, recipe, harder, below
+ *          (it moves), warm, same (it stays), cold, uncached (its cache is gone, or it never had one, and another model suits better)
+ */
+export const suiteDuChat = ({ vue, courant, chaud = false, muet = false, avant = null, deja = [], prive = false, sansNote = false }) => {
+  if (vue.pick === null) return { pick: null, suite: 'none' }
+  const ligne = (c) => vue.list.find((l) => l.cle === c)
+  const la = ligne(courant)
+  const assez = (l) => l !== undefined && l.score >= vue.bar
+  const rang = (l) => LEVELS.indexOf(l)
+  const plusDur = avant === null || rang(vue.level) > rang(avant.level) || vue.field !== avant.field
+  const bouger = (suite) => {
+    const r = suite === 'budget' || suite === 'pinned' || suite === 'recipe' ? undefined : deja.find((c) => c !== courant && assez(ligne(c)))
+    return r === undefined || r === vue.pick ? { pick: vue.pick, suite } : { pick: r, suite, retour: r }
+  }
+  if (la === undefined) return bouger(prive ? 'privacy' : (sansNote ? 'unscored' : 'left-out'))
+  if (vue.pick === courant) return { pick: courant, suite: chaud ? 'warm' : 'same' }
+  if (vue.raison === 'budget' && la.prix !== 0) return bouger('budget')
+  // A pin or a #routing recipe holds in the middle of a chat too, but not for a question easier than the one before: no back and forth.
+  const voulu = vue.field !== 'generic' && (plusDur || rang(vue.level) >= rang(avant.level))
+  if (voulu && vue.raison === 'epingle') return bouger('pinned')
+  if (voulu && vue.raison === 'recette' && (vue.famille || []).indexOf(courant) < 0) return bouger('recipe')
+  if (!assez(la)) return bouger(plusDur ? 'harder' : 'below')
+  return chaud ? { pick: courant, suite: 'warm' } : bouger(muet ? 'uncached' : 'cold')
 }
 
 /** The model a decision row names, as its last segment (`anthropic/claude-opus-5-5` and `claude-opus-5-5` are one model), tag and GPU instance stripped. */
@@ -383,7 +435,7 @@ export const vueDecision = (sig, r) => {
   const lignes = r.list.map(ligne)
   return {
     field: sig.field, level: sig.level, sensible: sig.sensible === true,
-    memoire: r.memoire || null, recette: r.recette || null,
+    memoire: r.memoire || null, recette: r.recette || null, famille: r.famille || [],
     bar: r.bar, raison: r.raison, n: r.n, vite: r.vite || 0, sansScore: r.sansScore || 0, ecarte: r.ecarte || null,
     pick: r.pick ? r.pick.m.cle : null,
     chain: r.chain.map((x) => x.m.cle),

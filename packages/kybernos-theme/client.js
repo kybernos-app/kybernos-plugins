@@ -3604,8 +3604,8 @@ window.__ModuleLoader__.load({
        *  reads the CURRENT context (a re-activation rebinds the services, not the function). */
       let seamFn = null
       let seamCtx = null
-      /** `window.__KB_THEME_MODE__(mode?)`: with 'light', 'dark' or 'system' it sets the light/dark preference (the one of the footer's sun/moon, and of the three cards above), and answers `{ ok }`; with nothing it answers the stored
-       *  one, or null. It adds no row to « My styles » (an id or a bag given to `__KB_THEME_APPLY__` is an import). Kaby's settings on the phone use it. Never throws. */
+      /** `window.__KB_THEME_MODE__(mode?)`: with 'light', 'dark' or 'system' it sets the light/dark preference (the one of the footer's sun/moon, and of the three cards above), and answers `{ ok }`; with nothing it answers the one
+       *  worn: DSH's own preference, else the stored one (a new account's store says « dark », its default, while the page is light), or null. It adds no row to « My styles » (an id or a bag given to `__KB_THEME_APPLY__` is an import). Kaby's settings on the phone use it. Never throws. */
       let modeFn = null
       const publierSeam = (ctx) => {
         try {
@@ -3615,7 +3615,7 @@ window.__ModuleLoader__.load({
           if (modeFn === null) {
             modeFn = (mode) => {
               try {
-                if (mode === undefined) { const m = readState().mode; return m === 'light' || m === 'dark' || m === 'system' ? m : null }
+                if (mode === undefined) { const m = prefNative(seamCtx !== null && seamCtx !== undefined ? seamCtx.theme : null) || readState().mode; return m === 'light' || m === 'dark' || m === 'system' ? m : null }
                 if (mode !== 'light' && mode !== 'dark' && mode !== 'system') return { ok: false, reason: 'light, dark or system is expected' }
                 const bad = seamApply(seamCtx, { mode })
                 return bad !== null ? bad : { ok: true }

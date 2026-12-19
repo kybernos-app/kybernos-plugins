@@ -962,6 +962,14 @@ window.__ModuleLoader__.load({
         // The row shown on the right outlives the page (back from another Settings page, the same one is open).
         const [sel, setSelState] = React.useState(typeof state.lcSel === 'string' ? state.lcSel : '')
         const setSel = (id) => { state.lcSel = id; setSelState(id) }
+        // On a phone the details are under the list: a tap on a connection brings them into view.
+        const showDetail = () => setTimeout(() => {
+          try {
+            if (!window.matchMedia('(max-width:600px)').matches) return
+            const d = document.querySelector('[data-kb="kybernos-kyber-lc-detail"]')
+            if (d !== null) d.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+          } catch (e) { /* it stays where it is */ }
+        }, 60)
         // The kind of connection the person asked to order in their account (« mail » or « phone »): the line that says where, under the tiles.
         const [ordering, setOrdering] = React.useState('')
         const [busy, setBusy] = React.useState(false)
@@ -1065,7 +1073,7 @@ window.__ModuleLoader__.load({
           hit.length === 0 ? h('p', { className: 'kbky-note', 'data-kb': 'kybernos-kyber-lc-none' }, L('lcNone')) : null,
           groups.map((g) => h('div', { key: g.k, className: 'kbky-lcgroup' },
             h('span', { className: 'kbky-lcglabel' }, lcKindWord(g.k) + ' (' + g.n + ')'),
-            g.items.map((c) => h('button', { key: c.id, type: 'button', className: 'kbky-lcitem' + (cur !== null && c.id === cur.id ? ' sel' : ''), 'aria-current': cur !== null && c.id === cur.id ? 'true' : undefined, 'data-kb': 'kybernos-kyber-lc-item', 'data-id': c.id, onClick: () => { setSel(c.id); setConfirm(false); setErr(''); setToken('') } },
+            g.items.map((c) => h('button', { key: c.id, type: 'button', className: 'kbky-lcitem' + (cur !== null && c.id === cur.id ? ' sel' : ''), 'aria-current': cur !== null && c.id === cur.id ? 'true' : undefined, 'data-kb': 'kybernos-kyber-lc-item', 'data-id': c.id, onClick: () => { setSel(c.id); setConfirm(false); setErr(''); setToken(''); showDetail() } },
               BRAND[lcBrand(c.kind)](26),
               h('span', { className: 'kbky-lctext' }, h('span', { className: 'kbky-lcname' }, lcName(c)), h('span', { className: 'kbky-lcsub' }, (c.cloud === true ? L('lcAccount') : L('lcHere')) + (lcMuted(c) ? ' · ' + L('mutePaused') : ''))),
               h('span', { className: 'kbky-lcdot ' + lcDot(c), role: 'img', 'aria-label': lcSub(c) }))))),
@@ -1710,6 +1718,7 @@ window.__ModuleLoader__.load({
         '.kbky-lcdot.ok{background:var(--dsw-alias-state-success-primary,#22c55e)}.kbky-lcdot.wait{background:var(--dsw-alias-state-warn-primary,#f59e0b)}.kbky-lcdot.err{background:var(--dsw-alias-state-error-primary,#ef4444)}',
         '.kbky-lcsoon{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 10px;border-radius:10px;border:.5px dashed var(--dsw-alias-border-l3,rgba(127,127,127,.4));color:var(--dsw-alias-label-tertiary,#888);font-size:12.5px}',
         '.kbky-lcdetail{flex:999 1 340px;min-width:0;display:flex;flex-direction:column;gap:14px;padding:16px;border-radius:12px;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3))}',
+        '@media (max-width:600px){.kbky-lc>.kbky-lclist{max-width:none;flex-basis:100%}.kbky-lc>.kbky-lcdetail{flex:1 1 100%;min-width:0!important;max-width:100%;box-sizing:border-box;scroll-margin-top:72px}.kbky-lcdetail .kbky-lctop{flex-wrap:wrap}}',
         '.kbky-lctop{display:flex;align-items:center;gap:12px}',
         '.kbky-lcchip{flex:none;padding:3px 10px;border-radius:999px;font-size:12px;border:.5px solid var(--dsw-alias-border-l3,rgba(127,127,127,.4));color:var(--dsw-alias-label-secondary,#666)}',
         '.kbky-lcchip.ok{color:var(--dsw-alias-state-success-primary,#16a34a)}.kbky-lcchip.wait{color:var(--dsw-alias-state-warn-label,#b45309)}.kbky-lcchip.err{color:var(--dsw-alias-state-error-primary,#dc2626)}',

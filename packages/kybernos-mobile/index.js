@@ -23,6 +23,7 @@ import { KABY_ROUTE, kabyCss, kabyRows } from './kaby-mode.mjs'
 import { MODE_ROUTE, modeRows } from './mode.mjs'
 import { modePath, parseBody, readMode, writeMode, MAX_BODY } from './mode-store.mjs'
 import { PHONE_ROUTE, createNotifier, readHello } from './notify.mjs'
+import { ACTIONS_ROUTE, createPhoneActions, phoneTools, serveActions } from './phone-actions.mjs'
 
 export const name = 'kybernos-mobile'
 export const SHEET_ID = 'kbmob-sheet'
@@ -138,6 +139,20 @@ export function serveMode (req, res, options = {}) {
   } catch (e) { return sendJson(res, 500, { ok: false, error: 'internal' }) }
 }
 
+/** The chat the person sees for a session: the root of a sub-agent's. */
+const rootOf = (ctx, session) => {
+  let current = session
+  for (let i = 0; i < 8; i += 1) {
+    const parent = current && current.header ? current.header.parentSession : undefined
+    if (typeof parent !== 'string' || parent === '') return current.id
+    const sessions = ctx.get('sessions')
+    const up = sessions !== undefined && sessions !== null && typeof sessions.get === 'function' ? sessions.get(parent) : undefined
+    if (up === undefined || up === null) return parent
+    current = up
+  }
+  return current.id
+}
+
 /** The Android app's notifications (notify.mjs): the file that keeps the phones' addresses (this account's only), the way to the server through the cloud bundle's narrow seam, and Kaby's own questions. */
 export function startNotifier (ctx, options = {}) {
   const dir = join(options.home !== undefined ? options.home : dshHome(), 'kybernos')
@@ -157,23 +172,11 @@ export function startNotifier (ctx, options = {}) {
     waits: (id) => globalThis[Symbol.for('kybernos.connectorAsks')]?.waits?.(id) === true,
     ...(options.io || {}),
   })
-  const rootOf = (session) => {
-    let current = session
-    for (let i = 0; i < 8; i += 1) {
-      const parent = current && current.header ? current.header.parentSession : undefined
-      if (typeof parent !== 'string' || parent === '') return current.id
-      const sessions = ctx.get('sessions')
-      const up = sessions !== undefined && sessions !== null && typeof sessions.get === 'function' ? sessions.get(parent) : undefined
-      if (up === undefined || up === null) return parent
-      current = up
-    }
-    return current.id
-  }
   const off = ctx.on('session/event', (session, event) => {
     try {
       if (session === null || session === undefined || typeof session.id !== 'string' || event === null || typeof event !== 'object') return
       if (/^(?:turn\/(?:start|end)|approval\/(?:asked|decided))$/u.test(String(event.type)) === false) return
-      const root = rootOf(session)
+      const root = rootOf(ctx, session)
       notifier.event(root, root === session.id, event)
     } catch (e) { /* a chat is never held up by a notification */ }
   })
@@ -206,6 +209,12 @@ export function servePhone (req, res, notifier = phoneNotifier) {
     })
     return undefined
   } catch (e) { return sendJson(res, 500, { ok: false, error: 'internal' }) }
+}
+
+/** The fence of the phone's actions (phone-actions.mjs): this listener's Host, the page's own Origin for a write, and DSH's signed session for all three. The two POSTs may come through the phone link: that file says why. */
+export const actionsRefused = (req) => {
+  if (hostOK(req) !== true || (req.method === 'GET' ? sameOriginLax(req) : sameOriginStrict(req)) !== true) return { status: 403, error: 'origin-refused' }
+  return writeGuard(req, { phoneMayRead: true })
 }
 
 /** Kaby mode's stylesheet (generated from kaby-mode.mjs), for the browser half to link when the head row did not reach the page. Same fences as mobile.css; it changes nothing without the class the shell's user agent asks for. */
@@ -315,6 +324,7 @@ export const PHONE_RUNTIME_PROMPT = [
 export function apply (ctx, options = {}) {
   // Inside the phone app only the layout is wanted: no link routes, no relay (the browser half shows the app's own settings page instead).
   const phone = onPhoneHost(options.platform)
+  const actions = createPhoneActions()
   // On the phone engine (ios/android only), tell every chat about the phone runtime limits via `systemPrompt.context`. Fail-open: never stop DSH from starting.
   if (phone) {
     try {
@@ -362,6 +372,9 @@ export function apply (ctx, options = {}) {
       for (const name of Object.keys(REMOTE_ROUTES)) {
         try { ctx.effect(() => svc.register({ kind: 'exact', path: REMOTE_PREFIX + name, handler: (req, res) => serveRemote(name, req, res) }), 'kybernos-mobile: route remote ' + name) } catch (e) { logError('remote route not mounted', e) }
       }
+      for (const path of ['', '/claim', '/answer']) {
+        try { ctx.effect(() => svc.register({ kind: 'exact', path: ACTIONS_ROUTE + path, handler: serveActions(actions, actionsRefused, sendJson) }), 'kybernos-mobile: route phone actions' + path) } catch (e) { logError('phone actions route not mounted', e) }
+      }
       try { ctx.effect(() => svc.register({ kind: 'exact', path: PHONE_ROUTE, handler: (req, res) => servePhone(req, res) }), 'kybernos-mobile: route phone') } catch (e) { logError('phone route not mounted', e) }
     }
     const svc = ctx.get('webServer')
@@ -372,6 +385,13 @@ export function apply (ctx, options = {}) {
     try {
       ctx.effect(() => { const n = startNotifier(ctx); phoneNotifier = n.notifier; return () => { phoneNotifier = null; n.stop() } }, 'kybernos-mobile: phone notifications')
     } catch (e) { logError('phone notifications not mounted', e) }
+  }
+  // What Kaby can have the phone do (phone-actions.mjs). A missing seam drops the tools only.
+  if (phone !== true) {
+    try {
+      const chatOf = (exec) => { try { return rootOf(ctx, exec.agent.session) } catch (e) { return null } }
+      if (typeof ctx.inject === 'function') ctx.inject(['tools'], (scope) => { for (const tool of phoneTools(actions, chatOf)) { try { scope.tools.register(tool) } catch (e) { logError('phone tool not registered', e) } } })
+    } catch (e) { logError('phone tools not mounted', e) }
   }
   // The link itself: reconnects the phones paired earlier. With none paired this reads one file and does nothing else.
   if (process.env.KYBERNOS_MOBILE_REMOTE === '0' || phone) return
