@@ -258,7 +258,7 @@ export function createScreenGuard (guard) {
       if (!part) before.set(mark, { rows, snapshot, times: changed === null ? 1 : last.times + 1 })
       const body = changed === null ? clean.tree : 'Only what changed since your last reading is written here; every other row [N] is as it was, under the new snapshot (full_output: true writes them all).\n' + (changed.rows.join('\n') || '(nothing changed)') + (changed.gone.length > 0 ? '\nGone: ' + changed.gone.slice(0, 60).join(' ') : '')
       const hint = fields.size > 0 && changed === null ? ' To write in this page: ' + HOW + '.' : ''
-      const head = str(shown.snapshot_id) === '' ? 'This window gives no element that can be used.' : 'Window ' + shown.window_id + ' of ' + JSON.stringify(name) + ', snapshot ' + shown.snapshot_id + '. The element_token of row [N] is ' + shown.snapshot_id + ':N.' + (shown.truncated === true ? ' Not all of it is here: use query.' : '') + hint
+      const head = str(shown.snapshot_id) === '' ? 'This window gives no element that can be used.' : 'Window ' + shown.window_id + ' of ' + JSON.stringify(name) + ', snapshot ' + shown.snapshot_id + '. The element_token of row [N] is ' + shown.snapshot_id + ':N.' + (shown.truncated === true ? (page ? ' Not all of it is here: read again with max_elements: 1000.' : ' Not all of it is here: use query.') : '') + hint
       return { value: { content: [{ type: 'text', text: head + '\n' + body }], structuredContent: clean.value } }
     },
     failed (session, tool, args, text, callId) {
