@@ -25,6 +25,7 @@ import { FREEZE_PATH, isWrite, makeFreeze } from './lib/freeze.mjs'
 import { invitationFault, normEmail, readInvitationToken } from './lib/invitation.mjs'
 import { invitePage, notice, peoplePage } from './lib/html.mjs'
 import { linkOnlyMailer, makeResendMailer } from './lib/mailer.mjs'
+import { mountPages } from './lib/pages.mjs'
 import { makePeople } from './lib/people.mjs'
 import { DEFAULT_REGION, erasePerson } from './lib/privacy.mjs'
 import { makeLimiter } from './lib/ratelimit.mjs'
@@ -123,6 +124,8 @@ export async function buildApp ({ dataDir, authSecret, bootKey, publicUrl, port,
     invite: makeLimiter({ max: 30, windowMs: 60 * 60 * 1000, now }),
     erase: makeLimiter({ max: 5, windowMs: 60 * 60 * 1000, now }),
     exports: makeLimiter({ max: 10, windowMs: 10 * 60 * 1000, now }),
+    request: makeLimiter({ max: 10, windowMs: WINDOW, now }),
+    requests: makeLimiter({ max: 300, windowMs: 60 * 60 * 1000, now }),
     read: makeLimiter({ max: 120, windowMs: 60 * 1000, now }),
   }
   const ipOf = (c) => clientIp({ forwardedFor: c.req.header('x-forwarded-for'), remote: c.env?.incoming?.socket?.remoteAddress, trustProxy })
@@ -369,6 +372,9 @@ export async function buildApp ({ dataDir, authSecret, bootKey, publicUrl, port,
 
   // ── the owner's way in and out for an app: bundles, snapshots, release (lib/transfer.mjs) ──
   transfer.mount(app, { needMember, needOwner })
+
+  // ── the pages the owner opened to everybody, where a visitor leaves a request (lib/pages.mjs) ──
+  mountPages({ app, guards: { needMember, needOwner }, apps, appsDir: join(dataDir, 'apps'), limits, ipOf, logRefusal, note, csrfFor, log })
 
   // ── people: the owner's, as an API and as a plain page over the same calls ──
   /** Ends a person's sessions and erases their account, their sign-in, their invitations and their address in the activity log (lib/privacy.mjs). */

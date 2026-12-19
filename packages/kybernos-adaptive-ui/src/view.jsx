@@ -17,9 +17,10 @@ import { Explore } from "./explore.jsx"
 import { Live } from "./live.jsx"
 import { Record } from "./record.jsx"
 import { AddReceived, OwnWidgets, ReadyViews, View } from "./trade.jsx"
+import { App, OwnApps } from "./app.jsx"
 import { ExperienceSetting } from "./experience.jsx"
 import { vaultDraft } from "../vault-guide.js"
-const library = { ...widgets, ...biz, ...viz, ...extra, Explore, Live, Record, View }
+const library = { ...widgets, ...biz, ...viz, ...extra, Explore, Live, Record, View, App }
 // These cards say themselves where their data comes from, and pin or not.
 const ownHead = ["connector", "tables"]
 import { WorkTable } from "./work.jsx"
@@ -569,7 +570,7 @@ export function Board() {
         <span>{items.length} / {LIMIT}</span>
       </div>
       {location.protocol !== "file:" && <><Totals/><TableCounter /></>}
-      {location.protocol !== "file:" && <><OwnWidgets /><AddReceived /><ReadyViews /></>}
+      {location.protocol !== "file:" && <><OwnApps /><OwnWidgets /><AddReceived /><ReadyViews /></>}
       {location.port === "31611" && (
         <>
           <style>{bizCSS}</style>

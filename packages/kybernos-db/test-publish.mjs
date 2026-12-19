@@ -1427,10 +1427,10 @@ const jsonOf = (r) => JSON.parse(r.body)
 await ok('the five publish routes exist only when the host has a publisher, and the page\'s write goes to the web app', async () => {
   const w = await published()
   const withPub = hostOf(w)
-  for (const name of ['publish-check', 'publish', 'unpublish', 'open-web', 'refresh']) assert.equal(typeof withPub.routes[ROUTE + name], 'object', name)
+  for (const name of ['publish-check', 'publish', 'unpublish', 'open-web', 'pages', 'page', 'refresh']) assert.equal(typeof withPub.routes[ROUTE + name], 'object', name)
   const bare = {}
   mountRoutes({ register: (r) => { bare[r.path] = r; return () => {} } }, w.api)
-  for (const name of ['publish-check', 'publish', 'unpublish', 'open-web', 'refresh']) assert.equal(bare[ROUTE + name], undefined, name + ' is not there without a publisher')
+  for (const name of ['publish-check', 'publish', 'unpublish', 'open-web', 'pages', 'page', 'refresh']) assert.equal(bare[ROUTE + name], undefined, name + ' is not there without a publisher')
   const H = browserHeaders()
   const wrote = await hit(withPub.routes, ROUTE + 'write', 'POST', H, { object: 'contact', op: 'create', values: { name: 'Via page' } })
   assert.equal(wrote.code, 200, wrote.body)

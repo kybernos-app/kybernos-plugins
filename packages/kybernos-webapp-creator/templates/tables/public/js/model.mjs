@@ -88,6 +88,7 @@ export function fmtSize (bytes) {
 export function byWords (by) {
   if (by === 'person') return 'the owner'
   if (typeof by === 'string' && by.startsWith('member:')) return 'a team member'
+  if (by === 'visitor') return 'a visitor'
   if (by === 'agent') return 'Kaby'
   if (by === 'template') return 'the template'
   return ''

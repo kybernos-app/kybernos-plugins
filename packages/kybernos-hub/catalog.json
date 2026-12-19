@@ -2725,7 +2725,7 @@
       "glyphe": "bricks",
       "famille": "create",
       "palier": "core",
-      "version": "1.12.0-rc.1",
+      "version": "2.0.0-rc.2",
       "socle": false,
       "defaut": null,
       "poids_ko": 1400,
@@ -2752,8 +2752,8 @@
             "en": "With the online shop theme, ask “show my shop”: the card reads your Tables. The thumb up keeps its presentation."
           },
           {
-            "fr": "Demande « fais-moi un widget de mes devis en attente » : il lit tes Tables. Choisis sa taille et son style, puis « Garder ».",
-            "en": "Ask “make me a widget of my waiting quotes”: it reads your Tables. Choose its size and its style, then press “Garder” to keep it."
+            "fr": "Demande « fais-moi un widget de mes devis en attente » : il lit tes Tables. Pour tout un suivi, demande une App.",
+            "en": "Ask “make me a widget of my waiting quotes”: it reads your Tables. For a whole job, ask for an App."
           }
         ],
         "where": {

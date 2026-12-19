@@ -14,6 +14,7 @@ import { DEFAULT_MAX_BYTES, checkManifest } from './bundle.mjs'
 import { hexKey, mintOwnerApiToken, signToken } from './token.mjs'
 
 const SLUG = /^[a-z][a-z0-9-]{0,39}$/
+const PAGE = /^p[0-9a-f]{6}$/
 const FINGERPRINT = /^[0-9A-Za-z._-]{1,64}$/
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]'])
 /** The kind and lifetime of the owner's one-time link: they must equal the team space's own (lib/bootstrap.mjs), which scripts/check-publish.mjs proves by opening one. */
@@ -150,6 +151,14 @@ export function makeSpaceClient ({ url, bootKey, fetch: doFetch = globalThis.fet
       const bad = slugOk(slug); if (bad) return bad
       const r = await call('POST', path(slug, 'release'), { json: { confirm: slug } })
       return r.ok ? { ok: true } : r
+    },
+    /** The pages of an app that are open to everybody. `{ ok, pages: [recipe] }`; `page` with a recipe puts one online, `page` with null takes it off, and both answer the list after it. */
+    async pages (slug, page, recipe) {
+      const bad = slugOk(slug); if (bad) return bad
+      if (page !== undefined && !PAGE.test(String(page))) return fail('invalid', 'that is not a page')
+      const r = await (page === undefined ? call('GET', path(slug, 'pages')) : recipe === null ? call('DELETE', path(slug, 'pages/' + page)) : call('PUT', path(slug, 'pages/' + page), { json: recipe }))
+      if (r.code === 'not-found') return fail('old-web-app', 'The web app does not know about pages for everyone yet: it has to be updated first.')
+      return !r.ok ? r : Array.isArray(r.pages) ? { ok: true, pages: r.pages } : fail('space', 'The web app answered something this computer cannot read.')
     },
     /** A row write as the owner: `{ object, op, id?, values? }`; the door's answer, or `{ ok: false, code, message }`. */
     async write (slug, body) {
