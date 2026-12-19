@@ -1164,6 +1164,16 @@ ok('selecteur d equipe : route du choix, evenement d ouverture, message d equipe
   assert.equal(face.planNameOf({ space_plan: { key: 'solo', label: 'solo Studio' } }, {}, t), 'Solo Studio')
   assert.equal(face.planNameOf({}, {}, t), '—', 'unknown stays « — »')
   assert.equal(face.planNameOf({}, { plan: 'team' }, t), 'Team', 'no read of the space: the account\'s word, as before')
+  // A free trial says how long is left, and nothing else in its place (2026-12-19: a person on a trial saw neither the trial nor its end).
+  const at = Date.parse('2026-12-19T12:00:00.000Z')
+  const words7 = { trialDays: 'Free trial: {n} days left', trialLastDay: 'last day', trialOn: 'Free trial' }
+  const trialT = (k) => words7[k] !== undefined ? words7[k] : t(k)
+  const trialSay = (ends) => face.planNameOf({ space_plan: { key: 'starter', label: 'Starter', status: 'trialing', trial: { ends_at: ends } } }, {}, trialT, at)
+  assert.equal(trialSay('2026-12-26T11:00:00.000Z'), 'Free trial: 7 days left', 'a started day counts')
+  assert.equal(trialSay('2026-12-20T13:00:00.000Z'), 'Free trial: 2 days left')
+  assert.equal(trialSay('2026-12-20T11:00:00.000Z'), 'last day')
+  assert.equal(trialSay('2026-12-19T11:00:00.000Z'), 'Free trial', 'over: no negative count')
+  assert.equal(trialSay(null), 'Free trial', 'no date read: the trial is still said')
   ok('one source for a workspace\'s name and initials (Personal/PE in the card, the menu and both lists) and for its plan (« No plan » for a team without one)')
 
   // The member's own extra budget (kybernos-server ADR 0066): the account card's row, from the plan route's line. Nothing is drawn where the plan carries none.

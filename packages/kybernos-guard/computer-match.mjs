@@ -80,13 +80,17 @@ const bareText = (v) => fold(v).replace(/[^\p{L}\p{N}]+/gu, '')
  * Did the step do what it should? `before` and `after` are readings ({ elements }), `trees` their texts. null: yes. Otherwise { error } (it did not), or { unsure } (nothing shows it).
  * A field is compared without spaces and punctuation: an app may lay out a date or a number its own way.
  */
+/** A text that the window shows now and did not show before: the body of a message holds it in lines of its own. */
+const appeared = (text, [before, after]) => { const t = bareText(text); return t.length > 3 && !bareText(before).includes(t) && bareText(after).includes(t) }
+
 export function verify (step, found, before, after, trees) {
   if (step.do === 'set') {
-    const same = [...after.elements.values()].filter((el) => signature(el) === signature(found.el))
+    let same = [...after.elements.values()].filter((el) => signature(el) === signature(found.el))
+    if (same.length === 0) same = [...after.elements.values()].filter((el) => el.text && el.role === found.el.role && el.label !== '' && el.label === found.el.label) // Mail changes the identifier of a field once it is filled
     if (same.length === 0) return { unsure: 'the field is no longer there' }
     const ok = same.some((el) => el.value === step.text || (step.text !== '' && bareText(el.value) !== '' && bareText(el.value) === bareText(step.text)))
     return ok ? null : { error: 'The field "' + found.el.label.slice(0, 60) + '" does not hold the text after the step.' }
   }
-  if (step.do === 'type') return after.focus !== null && bareText(after.focus.value).includes(bareText(step.text)) ? null : { unsure: 'the typed text is not seen in the field with the cursor' }
+  if (step.do === 'type') return after.focus !== null && bareText(after.focus.value).includes(bareText(step.text)) ? null : appeared(step.text, trees) ? null : { unsure: 'the typed text is not seen in the field with the cursor' }
   return trees[0] === trees[1] ? { unsure: 'nothing changed in the window' } : null
 }

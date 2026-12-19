@@ -16,6 +16,7 @@
 // Money is counted on every model call of the task, whatever its outcome: a task that fails has used its tokens too. `maxTokens` stands in when the model has no known price.
 export const BUDGET = Object.freeze({ maxSteps: 120, maxMs: 15 * 60 * 1000, maxUsd: 2, maxTokens: 3000000 })
 export const MAX_REPLANS = 2 // how many times a plan of computer_do that failed may be made again in one task
+export const SENT_BEFORE = ' This step itself was sent.' // after a pause found once the call had run
 export const FRESH_MS = 60 * 1000 // a focus or a site older than this is no longer known: the person uses the same computer
 export const SNAPSHOT_MS = 3 * 60 * 1000
 const MAX_SESSIONS = 200
@@ -107,10 +108,14 @@ const SENSITIVE_RE = new RegExp('(?<!\\p{L})' + word([
   'post', 'publish', 'publier', 'publicar', 'veroffentlichen', 'pubblica(?:re)?', 'share', 'partager', 'compartir', 'teilen', 'condividi', 'submit', 'soumettre', 'valider', 'call', 'appeler',
   'delete', 'supprimer', 'suppr', 'eliminar?', 'borrar', 'loschen', 'excluir', 'apagar', 'verwijderen', 'удалить', 'remove', 'retirer', 'effacer', 'erase', 'trash', 'bin', 'corbeille', 'papelera', 'papierkorb', 'vider', 'discard', 'don[\'’]?t save', 'ne pas enregistrer',
   'pay', 'payer', 'paiement', 'payment', 'pagar?', 'bezahlen', 'betalen', 'оплатить', 'buy', 'acheter', 'comprar', 'kaufen', 'acquista', 'kopen', 'order', 'commander', 'checkout', 'subscribe', 's[\'’]abonner', 'abonnieren', 'transfer', 'virement', 'uberweisen', 'donate',
-  'confirm', 'confirmer', 'confirmar?', 'bestatigen', 'conferma(?:re)?', 'bevestigen', 'подтвердить', 'approve', 'approuver', 'allow', 'autoriser', 'accept', 'accepter', 'agree', 'sign', 'signer', 'install', 'installer', 'uninstall', 'desinstaller', 'reset', 'reinitialiser'
+  'confirm', 'confirmer', 'confirmar?', 'bestatigen', 'conferma(?:re)?', 'bevestigen', 'подтвердить', 'approve', 'approuver', 'allow', 'autoriser', 'accept', 'accepte', 'accepter', 'aceptar', 'akzeptieren', 'accetta', 'agree', 'autorise', 'permitir', 'erlauben', 'consenti', 'grant', 'sign', 'signer', 'install', 'installer', 'uninstall', 'desinstaller', 'reset', 'reinitialiser'
 ]) + '(?!\\p{L})|发送|傳送|删除|刪除|支付|付款|购买|確認|确认|送信|削除|支払|購入|보내기|삭제|결제|확인|ارسال|إرسال|حذف|دفع|تاكيد|تأكيد', 'iu')
 const YES_RE = /^(?:ok|yes|oui|si|ja|sim|да|是|はい|نعم)[.!]?$/iu
-export const isSensitiveLabel = (label) => { const l = fold(label); return SENSITIVE_RE.test(l) || YES_RE.test(l) }
+// « Continue » accepts whatever the window says (a welcome window of Calendar went that way without a card, 2026-12-19). « Continue reading » is only a link.
+const GO_ON_RE = /^(?:continue[rz]?|continuar|continua|weiter|fortfahren|proceed|poursuivre)(?:\s+(?:with|as|to|anyway|avec|en tant que|vers|quand meme|mit|con|como)(?!\p{L}).*)?[.!>›→\s]*$/iu
+export const isSensitiveLabel = (label) => { const l = fold(label).trim(); return SENSITIVE_RE.test(l) || YES_RE.test(l) || GO_ON_RE.test(l) }
+const CANCEL_RE = /^(?:cancel|annuler|undo|revert|retablir|abbrechen|cancelar|annulla)(?!\p{L})/iu
+const CREATE_RE = /(?<!\p{L})(?:new|add|create|compose|nouveau|nouvelle|ajouter|creer|neu|nuevo|nueva|nuovo)(?!\p{L})/iu
 
 // ── the accessibility tree ──
 const TEXT_ROLES = new Set(['AXTextField', 'AXTextArea', 'AXComboBox'])
@@ -157,7 +162,7 @@ export function parseTreeLine (line) {
   const rest = m[4].replace(/("(?:[^"\\]|\\.)*")|\sactions=\[(?:"(?:[^"\\]|\\.)*"|[^\]"])*\]/g, (all, quoted) => quoted || '')
   const bare = rest.replace(/(?:([A-Za-z]+)=|(= ))?("(?:[^"\\]|\\.)*")/g, (all, key, eq, quoted) => { const k = key || (eq ? 'value' : 'title'); if (texts[k] === undefined) texts[k] = unquote(quoted); return ' ' })
   const subrole = (/\bsubrole=(\S+)/.exec(bare) || [])[1] || ''
-  const isText = TEXT_ROLES.has(m[3])
+  const isText = TEXT_ROLES.has(m[3]) || (m[3] === 'AXWebArea' && texts.url === 'about:blank') // the body of a message being written, in Mail: a page of its own
   const name = [texts.title, texts.description, texts.help, texts.placeholder].filter(Boolean).join(' ').slice(0, 400) // the label without the value, which a press may change
   return {
     level: m[1].length / 2,
@@ -193,7 +198,10 @@ export function readTree (tree) {
     // A web button often carries its words in a child: a control without words of its own borrows them.
     for (const up of open) if (up.own === '' && !up.text && el.label !== '' && up.label.length < 200) up.label = (up.label + ' ' + el.label).trim()
     const up = open[open.length - 1]
+    if (el.role === 'AXStaticText' && el.value !== '') { const body = open.find((x) => x.text && x.role === 'AXWebArea'); if (body !== undefined) body.value += (body.value === '' ? '' : '\n') + el.value } // a message holds its text in lines of their own
     if (el.text && el.name === '' && ((last !== null && last.level === el.level && last.role === 'AXStaticText' && saysPassword(last.label)) || (up !== undefined && ['AXGroup', 'AXCell', 'AXRow'].includes(up.role) && saysPassword(up.name)))) el.secure = true
+    // A form often has its words beside the field, not on it (« Subject: » in Mail).
+    if (el.text && el.name === '' && last !== null && last.level === el.level && last.role === 'AXStaticText' && /^.{1,40}[:：]$/.test(last.label.trim())) el.name = el.label = last.label.trim().replace(/\s*[:：]$/, '')
     const inside = open.some((x) => x.secure)
     if (inside || el.secure) { el.secure = true; secrets.set(at, { el, inside }) }
     last = el
@@ -256,7 +264,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
     const key = str(session) || 'none'
     let s = sessions.get(key)
     if (s === undefined) {
-      s = { apps: new Map(), snapshots: new Map(), seen: new Map(), views: new Map(), steps: 0, since: null, usd: 0, tokens: 0, unpriced: 0, driving: false, app: null, stopped: false, told: false, paused: null, fields: new Map(), failed: 0, grant: null, deeds: [], puts: new Map(), order: 0, again: null, yes: null }
+      s = { apps: new Map(), snapshots: new Map(), seen: new Map(), views: new Map(), steps: 0, since: null, usd: 0, tokens: 0, unpriced: 0, driving: false, app: null, stopped: false, told: false, paused: null, fields: new Map(), failed: 0, grant: null, deeds: [], puts: new Map(), order: 0, again: null, yes: null, led: null }
       sessions.set(key, s)
       if (sessions.size > MAX_SESSIONS) for (const [k, old] of sessions) if (!old.driving && k !== key) { sessions.delete(k); break }
     }
@@ -328,12 +336,13 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
   const PASSIVE = new Set([...CONTENT_ROLES, 'AXTab', 'AXRadioButton', 'AXPopUpButton', 'AXMenuButton'])
   const signOf = (el) => [el.role, el.subrole, el.identifier, el.name || el.label].join('|')
   const deedOf = (kind, el, more = '') => (!el || el.secure || (kind === 'press' && (el.text || PASSIVE.has(el.role))) ? null : kind + ' ' + more + ' ' + signOf(el))
+  const selectsAll = (p) => fold(p.key) === 'a' && Array.isArray(p.modifiers) && p.modifiers.length === 1 && p.modifiers[0] === 'command'
   const callOf = (s, method, p) => {
     const snap = s.snapshots.get(str(p.snapshotId)), el = snap === undefined ? undefined : snap.elements.get(String(p.elementId))
     const focus = (s.seen.get(p.appHandle) || {}).focus
     if (method === 'click' || method === 'invoke' || (method === 'performAction' && ['press', 'pick', 'open', 'confirm'].includes(fold(p.action).replace(/^ax/, '')))) return deedOf('press', el)
     if (method === 'typeText' || method === 'paste') return deedOf('type', focus, str(p.text))
-    if (method !== 'pressKey') return null
+    if (method !== 'pressKey' || selectsAll(p)) return null
     const keys = [...(Array.isArray(p.modifiers) ? p.modifiers : []), ...(str(p.key).length > 1 ? str(p.key).split('+') : [str(p.key)])].map(fold)
     return FREE_KEYS.has(keys[keys.length - 1].replace(/[^a-z0-9]/g, '')) ? null : deedOf('key', focus, keys.join('+'))
   }
@@ -377,6 +386,11 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
     front: ['Paused: {app} came to the front and may have taken the keyboard of the person. Do nothing more on this computer: say that you paused and why, and wait for their next message.', 'En pause : {app} est passée au premier plan.']
   }
   const pausedVerdict = (s) => { const name = s.paused.app || 'this app'; const [en, fr] = PAUSED[s.paused.why]; return block(s.paused.why === 'front' ? 'took-front' : 'person-typing', en.replace('{app}', name), fr.replace('{app}', name)) }
+
+  /** Kaby has written or made something in this app for this request: giving it up is the person's choice (Escape removed an event just made in Calendar, 2026-12-19). A text to search for is nothing to lose. */
+  const madeHere = (s, app) => [...s.puts].some(([key, put]) => put.app === app.name && !key.includes('|AXSearchField|')) || s.deeds.some((d) => d.app === app.name && d.what.startsWith('press ') && CREATE_RE.test(fold(d.what)))
+  const UNDO = { key: { en: 'Press Escape', fr: 'Appuyer sur Échap' }, back: { en: 'Undo', fr: 'Annuler' } }
+  const undo = (app, { en, fr }) => ask('undo', en + ' in ' + app.name + ': it may cancel or delete what was just made there.', fr + ' dans ' + app.name + ' : cela peut annuler ou supprimer ce qui vient d’y être fait.')
 
   /** What pressing this element means: allowed, asked, or refused. */
   const press = (el, app) => {
@@ -442,10 +456,13 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       if (method === 'setValue' || method === 'selectText') return ALLOW
       if (method === 'performAction') {
         const name = fold(p.action).replace(/^ax/, '')
+        if (name === 'cancel' && madeHere(s, app)) return undo(app, UNDO.back)
         if (SAFE_ACTIONS.has(name)) return ALLOW
+        if (el.text && name.endsWith('.axfocused.set')) return ALLOW // only moves the cursor
         if (name === 'confirm' && el.subrole === 'AXSearchField') return ALLOW
         if (!['press', 'pick', 'open'].includes(name)) return ask('action', 'Run "' + str(p.action).slice(0, 60) + '" in ' + app.name + '.', 'Lancer « ' + str(p.action).slice(0, 60) + ' » dans ' + app.name + '.')
       }
+      if (!el.text && !CONTENT_ROLES.has(el.role) && CANCEL_RE.test(fold(el.label).trim()) && madeHere(s, app)) return undo(app, { en: 'Click "' + el.label.slice(0, 60) + '"', fr: 'Cliquer sur « ' + el.label.slice(0, 60) + ' »' })
       return press(el, app)
     }
 
@@ -454,6 +471,10 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       const parts = str(p.key).length > 1 ? str(p.key).split('+') : [str(p.key)]
       const key = ['\r', '\n'].includes(p.key) ? 'enter' : fold(parts[parts.length - 1]).replace(/[^a-z0-9]/g, '')
       const modifiers = [...(Array.isArray(p.modifiers) ? p.modifiers : []), ...parts.slice(0, -1)].map(fold)
+      if (method === 'pressKey' && madeHere(s, app)) {
+        if (['escape', 'esc'].includes(key) && !(seen && seen.focus && seen.focus.subrole === 'AXSearchField')) return undo(app, UNDO.key)
+        if (key === 'z' && modifiers.some((m) => ['command', 'cmd', 'meta'].includes(m))) return undo(app, UNDO.back)
+      }
       if (method === 'pressKey' && modifiers.length === 0 && FREE_KEYS.has(key)) return ALLOW
       if (!fresh || seen.focus === null) return readFirst('Which field has the cursor is not known.')
       const f = seen.focus
@@ -530,18 +551,24 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       const s = stateOf(session)
       if (args.method === 'getApp') {
         if (!isObj(value) || str(value.appHandle) === '') return block('unreadable', 'The answer of the driver could not be read.', 'Réponse illisible.')
-        s.apps.set(value.appHandle, { name: str(value.name).slice(0, 60) || 'this app', denied: isDeniedApp(value), browser: isBrowserApp(value) })
+        s.apps.set(value.appHandle, { name: str(value.name).slice(0, 60) || 'this app', denied: isDeniedApp(value), browser: isBrowserApp(value), bundleId: str(value.bundleId), front: undefined })
         return s.apps.get(value.appHandle).denied ? appRefused() : null
       }
       const p = isObj(args.params) ? args.params : {}
       if (!(isObj(value) && value.dispatched === false)) note(s, args.method, p, callId)
       else if (args.method === 'invoke' && s.yes !== null && s.yes === str(callId)) s.grant = { grip: gripOf(s, 'click', p), until: now() + 10000 } // the element took no press: the click that replaces it has the same yes
       if (isObj(value) && value.foregroundChanged === true) { pause(s, (s.apps.get(str(p.appHandle)) || {}).name, 'front'); return pausedVerdict(s) }
+      if (args.method === 'performAction' && str(p.action) === 'AXWebArea.AXFocused.Set' && !(isObj(value) && value.dispatched === false)) {
+        const el = (s.snapshots.get(str(p.snapshotId)) || { elements: new Map() }).elements.get(String(p.elementId))
+        s.led = el !== undefined && el.text ? { handle: str(p.appHandle), sign: signOf(el) } : null
+      } else if (!FREE.has(args.method) && !['getState', 'typeText'].includes(args.method) && !(args.method === 'pressKey' && (selectsAll(p) || (p.key === 'left' && !p.modifiers)))) s.led = null // select all, then left: how its text cursor is put there
       if (args.method !== 'getState') { acted(s, args.method, p, false); return null }
       if (!isObj(value) || str(value.snapshotId) === '' || typeof value.tree !== 'string') return block('unreadable', 'The answer of the driver could not be read.', 'Réponse illisible.')
       const app = s.apps.get(str(value.appHandle))
       const read = readTree(value.tree)
       if (fieldsOf(s, value, read)) { pause(s, app && app.name, 'typing'); return pausedVerdict(s) }
+      // Mail took the cursor into the body of its message and then shows no field with the cursor at all (2026-12-19). It is there when the body took it, nothing moved it since and no other element has it.
+      if (read.focus === null && s.led !== null && s.led.handle === value.appHandle) { const same = [...read.elements.values()].filter((el) => signOf(el) === s.led.sign); if (same.length === 1) read.focus = same[0] }
       const at = now()
       s.snapshots.set(value.snapshotId, { appHandle: value.appHandle, at, elements: read.elements })
       while (s.snapshots.size > MAX_SNAPSHOTS) s.snapshots.delete(s.snapshots.keys().next().value)
@@ -572,6 +599,19 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       }
       return null
     },
+    /**
+     * Which application has the person's keyboard, asked around every call that acts or reads a window. One that was behind and is now in front takes what the person types: the task
+     * pauses there, whoever brought it (Mail came forward by itself 0.2 s after a click of Kaby, and letters meant for a chat went into the draft, 2026-12-19). `bundleId`: null when not known.
+     */
+    inFront (session, args, bundleId) {
+      const s = stateOf(session), app = s.apps.get(str(isObj(args) && isObj(args.params) ? args.params.appHandle : ''))
+      if (app === undefined || !app.bundleId || typeof bundleId !== 'string' || s.paused !== null) return null
+      const before = app.front
+      app.front = bundleId === app.bundleId
+      if (before !== false || !app.front) return null
+      pause(s, app.name, 'front')
+      return pausedVerdict(s)
+    },
     /** Whether nothing was done yet for this request. */
     untouched (session) { const s = stateOf(session); return s.deeds.length === 0 && s.puts.size === 0 && !s.stopped && s.paused === null },
     /** The plan says that the next thing it does is meant to be done once more. */
@@ -585,6 +625,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       halted = false
       const s = sessions.get(str(session) || 'none')
       if (s === undefined) return
+      for (const app of s.apps.values()) app.front = undefined // where the person has it now is their choice
       s.steps = 0; s.since = null; s.usd = 0; s.tokens = 0; s.unpriced = 0; s.driving = false; s.stopped = false; s.told = false; s.paused = null; s.failed = 0; s.grant = null; s.deeds = []; s.puts.clear(); s.order = 0; s.again = null; s.views.clear(); s.snapshots.clear(); s.seen.clear(); s.fields.clear()
     },
     /** One model call of the task: its price in dollars, or null when the model has none that is known. */

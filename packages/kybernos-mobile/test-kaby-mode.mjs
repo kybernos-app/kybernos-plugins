@@ -416,7 +416,7 @@ const bridgeOn = (capabilities, extra = {}) => {
 {
   const { t, bridge, posted } = bridgeOn(null)
   check('ready says the mode and the platform', bridge.ready() === true && posted[0].kybernos === t.KABY_OUT.ready && posted[0].platform === 'android' && posted[0].modeVersion === 1)
-  check('the words of the contract are what the document lists', JSON.stringify(t.KABY_OUT) === JSON.stringify({ ready: 'kaby-ready', screen: 'open-screen', authorize: 'authorize', notifications: 'notifications-ask', mode: 'set-mode' }) && JSON.stringify(t.KABY_IN) === JSON.stringify({ shell: 'shell-state', authorized: 'authorize-result', notifications: 'notifications-state' }))
+  check('the words of the contract are what the document lists', JSON.stringify(t.KABY_OUT) === JSON.stringify({ ready: 'kaby-ready', screen: 'open-screen', authorize: 'authorize', notifications: 'notifications-ask', mode: 'set-mode', phone: 'phone-action' }) && JSON.stringify(t.KABY_IN) === JSON.stringify({ shell: 'shell-state', authorized: 'authorize-result', notifications: 'notifications-state', phone: 'phone-action-result' }))
   const junk = [null, undefined, 3, 'x', '{', '[]', '{"kybernos":3}', '{"a":1}', [], {}, { kybernos: 'nope' }, { kybernos: 'authorize-result', id: 'nobody', state: 'returned' }, { kybernos: 'notifications-state', state: 'maybe' }, 'x'.repeat(9000)]
   check('what the shell says is never trusted nor thrown on: junk is answered false', junk.every((m) => bridge.receive(m) === false))
   // The small model's messages belong to another bundle: handed on as a cancelable window event, understood only when a listener claims it.
@@ -487,6 +487,40 @@ console.log('the phone says it is there')
   check('coming back and another chat are said at once', said.length === 6 && said[5].session === 'c2', said)
   bridge.receive({ kybernos: 'notifications-state', version: 1, state: 'denied' })
   check('notifications turned off in the phone forget it', said[6].off === true, said[6])
+  w.stop(); check('it stops', beat === null && doc.visibilitychange === null)
+}
+
+console.log('what Kaby asks the phone for')
+{
+  const none = bridgeOn({ authorize: false, notifications: false, screens: [] }).bridge
+  check('an app that did not say it can do anything is never asked', none.shell().phone.length === 0)
+  const { bridge, posted } = bridgeOn({ authorize: false, notifications: false, screens: [], phone: ['call', 'calendar_read', 'x y', 7] })
+  check('what the app can do is read as plain words', JSON.stringify(bridge.shell().phone) === '["call","calendar_read"]', bridge.shell().phone)
+  const asked = []; let chat = 'c1'; let beat = null; const timers = []
+  const ask = (method, path, body, signal) => new Promise((resolve, reject) => { asked.push({ method, path, body, signal, resolve, reject }) })
+  const doc = { visibilityState: 'visible', addEventListener (ev, fn) { this[ev] = fn }, removeEventListener () { this.visibilitychange = null } }
+  const w = T.startPhoneActions(doc, bridge, () => chat, ask, { setInterval: (f) => { beat = f; return 1 }, clearInterval: () => { beat = null }, setTimeout: (f, ms) => { timers.push({ f, ms }) } })
+  beat(); beat()
+  check('one wait at a time, for the chat on screen and what the app can do', asked.length === 1 && asked[0].path === '?chat=c1&can=call,calendar_read', asked.map((a) => a.path))
+  asked[0].resolve({ ok: true, ids: ['a1'] }); await tick()
+  check('the request is taken for that chat', asked[1].path === '/claim' && JSON.stringify(asked[1].body) === '{"id":"a1","chat":"c1"}')
+  asked[1].resolve({ ok: true, id: 'a1', ticket: 't', action: 'call', params: { person: 'Samir' } }); await tick()
+  const handed = posted.filter((m) => m.kybernos === 'phone-action')
+  check('the app has the action without the ticket, and the page waits again', handed.length === 1 && handed[0].id === 'a1' && handed[0].ticket === undefined && asked.length === 3 && asked[2].method === 'GET', handed)
+  check('an answer nobody waits for is dropped', bridge.receive({ kybernos: 'phone-action-result', version: 1, id: 'zz', result: {} }) === false)
+  bridge.receive({ kybernos: 'phone-action-result', version: 1, id: 'a1', result: { opened: true } })
+  check('the app\'s answer goes back with the ticket, once', JSON.stringify(asked[3].body) === '{"id":"a1","ticket":"t","result":{"opened":true}}' && bridge.receive({ kybernos: 'phone-action-result', version: 1, id: 'a1', error: 'refused' }) === false, asked[3].body)
+  chat = 'c2'; beat()
+  check('another chat on screen: the old wait is dropped, a new one starts', asked[2].signal.aborted === true && asked[4].path.startsWith('?chat=c2'))
+  asked[2].resolve({ ok: true, ids: ['old'] }); await tick()
+  check('what the old wait still says is not taken', asked.length === 5, asked.length)
+  asked[4].reject(new Error('offline')); await tick(); beat()
+  check('a lost line is tried again after a pause', asked.length === 5 && timers[0].ms === 1000)
+  timers[0].f(); check('and then it waits again', asked.length === 6)
+  doc.visibilityState = 'hidden'; doc.visibilitychange(); beat()
+  check('away, nothing is waited for', asked[5].signal.aborted === true && asked.length === 6)
+  doc.visibilityState = 'visible'; doc.visibilitychange(); asked[6].reject(Object.assign(new Error('x'), { status: 404 })); await tick(); beat()
+  check('an older computer without this is not asked again', asked.length === 7)
   w.stop(); check('it stops', beat === null && doc.visibilitychange === null)
 }
 
