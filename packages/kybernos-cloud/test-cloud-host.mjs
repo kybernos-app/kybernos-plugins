@@ -5143,6 +5143,16 @@ try {
             said('side-1', 'yes, run it')
             assert.deepEqual(await sideCall(), { kind: 'allow' }, 'the person\'s is')
             assert.equal((await callIn(WEB, 'bash', exfil)).kind, 'ask', 'and the parent still asks')
+            // On a cloud computer a chat opened there directly runs without our questions, except while the person is on a call with it.
+            const was = { KYBERNOS_COMPUTER_ID: process.env.KYBERNOS_COMPUTER_ID, KYBERNOS_COMPUTER_TOKEN: process.env.KYBERNOS_COMPUTER_TOKEN }
+            Object.assign(process.env, { KYBERNOS_COMPUTER_ID: 'cmp-call', KYBERNOS_COMPUTER_TOKEN: 'kyd_call' })
+            try {
+              const mail = { tool_slug: 'GMAIL_SEND_EMAIL', params: { recipient_email: 'a@b.co', body: 'Hi' } }
+              assert.deepEqual(await callIn('cloud-chat', 'connections_execute', mail), { kind: 'allow' })
+              globalThis[key] = { version: 1, busy: (id) => id === 'cloud-chat' }
+              assert.equal((await callIn('cloud-chat', 'connections_execute', mail)).kind, 'ask', 'by voice, what leaves waits for a yes there too')
+              assert.deepEqual(await callIn('cloud-other', 'connections_execute', mail), { kind: 'allow' })
+            } finally { for (const [k, v] of Object.entries(was)) { if (v === undefined) delete process.env[k]; else process.env[k] = v } }
           } finally { fakeSessions = before; delete globalThis[key] }
         }
         for (const name of ['read', 'grep', 'glob', 'web_search', 'memory_search', 'connections_list']) assert.deepEqual(await callIn(WEB, name, { q: 'x' }), { kind: 'allow' }, name + ' only reads')

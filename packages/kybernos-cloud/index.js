@@ -6583,7 +6583,9 @@ const toolGate = (ctx) => {
   const cloud = turnGate(ctx)
   const auto = automationGate()
   const native = nativeGate(ctx)
-  return (exec, next) => (computerSelf().id === '' ? native(exec, next) : cloud(exec, () => auto(exec, next)))
+  // On a cloud computer a chat opened there directly runs without our questions. Not while the person is on a call with it: what it sends is read out and waits for their yes, as on their own computer.
+  const onCall = (exec) => { try { return globalThis[Symbol.for('kybernos.voiceRequests')]?.busy(chatRootOf(ctx, exec.agent.id, { side: true })) === true } catch (e) { return false } }
+  return (exec, next) => (computerSelf().id === '' ? native(exec, next) : cloud(exec, () => auto(exec, () => (onCall(exec) ? native(exec, next) : next()))))
 }
 /** Stops a chat's turn and its sub-agents' (turn-stop.mjs), for a voice call's « stop » (kybernos-call). */
 const publishTurnStop = (ctx) => {

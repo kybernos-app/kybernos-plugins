@@ -57,7 +57,7 @@ export function apply (ctx) {
     try {
       if (typeof ctx.on === 'function') ctx.on('session/created', call.temporary.created)
       ctx.effect(() => {
-        const seams = [['kybernos.temporarySessions', { version: 1, keep: call.temporary.keep }], ['kybernos.voiceRequests', { version: 1, unheard: call.unheard }]].map(([name, seam]) => [Symbol.for(name), Object.freeze(seam)])
+        const seams = [['kybernos.temporarySessions', { version: 1, keep: call.temporary.keep }], ['kybernos.voiceRequests', { version: 1, unheard: call.unheard, busy: call.onCall }]].map(([name, seam]) => [Symbol.for(name), Object.freeze(seam)])
         for (const [key, mine] of seams) globalThis[key] = mine
         return () => { for (const [key, mine] of seams) if (globalThis[key] === mine) delete globalThis[key] }
       }, 'kybernos-call: temporary chats')
