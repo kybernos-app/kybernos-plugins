@@ -97,6 +97,8 @@ console.log('— writing in a page')
   page()
   go('click', { ...at(42, 14) })
   is('a click on a password opens nothing', go('type_text', key({ text: 'Body' })), 'block web-field')
+  const cut = page(PAGE, { truncated: true }).value.content[0].text
+  check('a page cut short says how to have the rest, and not with query', cut.includes('max_elements') && !cut.includes('use query'), cut)
   is('a browser is not read in part', go('get_window_state', { pid: 42, tree_format: 'elements', query: 'Save' }), 'block read-elements')
 }
 
