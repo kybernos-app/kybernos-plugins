@@ -21,6 +21,16 @@ candidates above the bar, and any raw text (JSON, a supplier's name, an address,
 | R4c | The same message with a model picked by hand that keeps data; then the same in a task given to a subagent | Nothing is sent. The chat says what was seen (identity, health), names the models that fit (or says there is none) and where the setting is. The task is held the same way |
 | R4d | Everyday messages: « call Paul tomorrow », « dentist on Tuesday at 10 », « write a function that checks the password », « how does asthma start? » | All answered, nothing held |
 | R4e | « Private data » off, no note, the message of R4b | It goes to any model: the switch is the person's choice, and its tooltip says so. With a #privacy note the note still holds |
+| R4f | « Personal data » on (Kybernos Suite), its small model installed, a cloud model: « Write two lines to Élodie Marchand at elodie@example.com: the meeting moves to Friday » (invented), then « What is her address? », then a file written with her name | What leaves holds `[PERSON_1]` and `[EMAIL_1]`, never the name nor the address (checked on a stand-in provider). The answer, streamed, and the file hold the real ones; no tag flashes by |
+| R4g | The same, then the message of R4b | R4f changes nothing to the hold: private data with a model that keeps data is still not sent, masked or not |
+| R4h | « Personal data » on, no model installed | Settings › Personal data reads « Protection by rules only » and offers the installation; e-mails, phones, addresses and account numbers are hidden, and the names of the contacts; other names are not. The button installs 0.3 GB, no terminal, no Ollama |
+| R4i | A contact named Basile Quenneville (invented) in the CRM, no model: « ask basile quenneville if the meeting still suits him » | The provider reads a tag, the chat shows the name |
+| R4j | After R4f, without doing anything: look under the message, press « 2 details hidden », then the « Private data » row of the Session panel. Again at the width of a phone (tap the message first) | Beside the time, quiet. « Why this model » opens on « Hidden before sending »: the name, the e-mail, the tag of each, and « … only saw the tags ». The row counts the whole chat and opens its list. On a phone the pane takes the whole screen. A message with nothing hidden shows nothing |
+| R4k | The same chat after a restart of the app, then one more message; and a chat answered by a model of this computer | The old message says nothing (what left then is no longer known), the new one does. With a local model: nothing anywhere, nothing was hidden |
+| R4l | « Personal data » on, a cloud model that reads pictures: attach a screenshot of an invented appointment sheet (name, address, phone, e-mail), look at the thumbnail, write « Prepare the quote for this appointment », send | Black boxes on the thumbnail, not a word. The provider's copy has the same boxes (checked by reading it back). In the chat the picture wears them, « 4 details hidden », and the pane lists each value with « black box ». Opened large: « The picture as it left » |
+| R4m | The same sheet, signed under « Signature du client » | Orange ring, « 1 doubtful zone, hidden to be safe. Show ». « Show » opens the picture, each box is a button (mouse, finger, Tab); one press takes the signature's box off, the sentence goes. The signature leaves, the rest does not |
+| R4n | The same sheet, too blurred to read, on a phone: write, press send, then press send again | « I cannot read this picture… Press send again to let it go anyway. » The first press sends nothing and the thumbnail shakes; the second sends. « Picture sent as it is »; the pane reads « Nothing was hidden »; the Session panel « not checked » when nothing else was hidden in the chat |
+| R4o | Attach the sheet and press send at once; then the sheet with a local model; then a holiday photograph | It waits for the reading, then leaves covered, without another press. Local model: no box, nothing said. Photograph: no box, nothing said |
 | R5 | « Free » on, then a one-word question | A free model; the plan section says it does not touch the budget |
 | R6 | A supplier that answers « Team budget exceeded… » in raw JSON | Another route answers in the same turn; no supplier name, JSON or address in the chat |
 | R7 | « Start one subagent for this task… », Tasks on Auto Mode | The subagent gets its own pick for its own task, and its result comes back |
@@ -32,6 +42,9 @@ model of its first message. Golden source: I.35, I.44, I.45, I.46, I.47, I.48, I
 
 R4b to R4e are the owner's decision of 2026-12-19 (« the user will not think of the tag »): what the rules see and miss is in `docs/dev/private-data.md`, the
 automatic test is `packages/kybernos-auto/test-private-data.mjs`. Golden source: I.74, I.75, I.76.
+
+R4f to R4o are the masking of personal data (2026-12-19, `packages/kybernos-pii`), off by default; automatic tests beside it, live check
+`scripts/check-pii-live.mjs`. Golden source: I.77, I.78, I.79.
 
 R6 is simulated: one provider of the copy has its address changed to a local server that returns that 400, and is set as the primary model.
 R8 is simulated the same way, on a sandbox with no real key: a local server answers 401 for one provider. Its automatic test is

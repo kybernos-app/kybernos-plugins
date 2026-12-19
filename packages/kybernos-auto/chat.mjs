@@ -25,6 +25,12 @@ import { nomRoute, refusAcces, refusCle } from './cles.mjs'
 import { LEVELS, FIELDS, STYLES, pourquoiChoix, decider, lireDemande, lectureSure, promptDecision, questionsDecision, lectureDecision, jsonDansTexte, vueDecision, reglesApplicables, recetteApplicable, reglesDuChat, conforme, suiteDuChat, plusDeReflexion } from './routing.mjs'
 import { detecterPrivees } from './detection-privee.mjs'
 
+/** On a masked call, the real one it stands for (kybernos-pii, protect.mjs). */
+const APPEL_REEL = Symbol.for('kybernos.pii.original')
+/** On the same call: to be told when it is held here, so « 2 details hidden » is never said of a message that did not leave. */
+const APPEL_RETENU = Symbol.for('kybernos.pii.held')
+const appelsJuges = new WeakSet()
+
 /** The most chats remembered in the decisions file. */
 export const DECISIONS_MAX = 300
 /** The turns kept per chat for « Why this model » (lot 6): the last ones, each a decision as it was taken. */
@@ -565,7 +571,8 @@ export function createChatRouting (io) {
       // A call whose text is not kept (kybernos-call, « Call history »): none of its words here either.
       if ((globalThis[Symbol.for('kybernos.temporarySessions')]?.keep?.(id) ?? null) !== null) prive = true
       const court = texte.replace(/\s+/g, ' ').trim()
-      r.questions = qs.concat([{ at: now(), cle, texte: prive ? null : (court.length > 80 ? court.slice(0, 79) + '…' : court), model: null, input: 0, cached: 0, output: 0, ...(Number.isFinite(tour) ? { tour } : {}) }]).slice(-QUESTIONS_MAX)
+      const dernier = messagesDeLaPersonne(perso).at(-1)?.id // what the app calls this message: « Why » opened from it finds its question
+      r.questions = qs.concat([{ at: now(), cle, ...(typeof dernier === 'string' && dernier !== '' ? { message: dernier } : {}), texte: prive ? null : (court.length > 80 ? court.slice(0, 79) + '…' : court), model: null, input: 0, cached: 0, output: 0, ...(Number.isFinite(tour) ? { tour } : {}) }]).slice(-QUESTIONS_MAX)
       io.ecrireDecisions(d)
     } catch (e) { /* a lost question never breaks the chat */ }
   }
@@ -1040,6 +1047,13 @@ export function createChatRouting (io) {
    *  model it was opened with (recette AR-12: « Local only » with no local model answered from Kybernos Cloud, and said nothing).
    *  Only the chat's own turns (they carry tools); a title or another side request goes on. */
   function onLlmStream (options, next) {
+    // A call whose personal data kybernos-pii hid comes through here a second time, with tags for names. It is judged on the REAL words, carried
+    // by the call: already done when that call passed here first; done now when the masking plugin stands outside this one.
+    const reel = options !== null && typeof options === 'object' ? options[APPEL_REEL] : undefined
+    const masque = options
+    const retenu = () => { try { if (reel !== undefined && typeof masque[APPEL_RETENU] === 'function') masque[APPEL_RETENU]() } catch (e) { /* the hold comes first */ } }
+    if (reel !== null && typeof reel === 'object') { if (appelsJuges.has(reel)) return next(); options = reel }
+    if (options !== null && typeof options === 'object') appelsJuges.add(options)
     // A demo chat (lot 6) calls no model: its recorded answers are handed back, turn by turn.
     try {
       const sid = options !== null && typeof options === 'object' ? options.sessionId : undefined
@@ -1057,6 +1071,7 @@ export function createChatRouting (io) {
         let prive = false
         try { prive = provider !== '' && typeof io.routePrivee === 'function' && (await io.routePrivee(provider)) === true } catch (e) { prive = false }
         if (prive) { yield * next(); return }
+        retenu()
         log('routing: 100 % private: a call to ' + (provider || '?') + ' was held, nothing sent')
         if (!outils) throw new Error('100 % private: ' + (provider || 'this route') + ' leaves your machines; nothing was sent')
         const text = motBloque('tout-prive')
@@ -1075,6 +1090,7 @@ export function createChatRouting (io) {
         let g = null
         try { g = await gardeMemoire(options) } catch (e) { g = null }
         if (g === null) { yield * suite(options, next); return }
+        retenu()
         const cible = (options && options.provider ? options.provider + '/' + options.model : '?')
         log('routing: ' + (g.defaut ? 'private data' : 'a #privacy rule of the memory') + ' held a call to ' + cible + ', nothing sent (' + g.conformes.length + ' model(s) that fit: ' + g.conformes.join(', ') + ')')
         // The chat's count of held messages and the notes that held them (the Session panel's « Private data » row).

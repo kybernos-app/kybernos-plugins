@@ -557,6 +557,16 @@
         "lib_vendor": null
       },
       {
+        "dir": "kybernos-pii",
+        "nom": "@local/kybernos-pii",
+        "tier": 2,
+        "obligatoire": false,
+        "defaut": "inactif",
+        "role": "personal data masking: names, addresses and numbers are hidden before a call to an online model and put back in the answer; rules alone, or with PII-Tracer run by the Ollama of this computer",
+        "poids_ko": 230,
+        "lib_vendor": null
+      },
+      {
         "dir": "kybernos-vault",
         "nom": "@local/kybernos-vault",
         "tier": 2,
@@ -640,7 +650,8 @@
       "@local/kybernos-door",
       "@local/kybernos-guard",
       "@local/kybernos-vault",
-      "@local/kybernos-knowledge"
+      "@local/kybernos-knowledge",
+      "@local/kybernos-pii"
     ]
   }
 }

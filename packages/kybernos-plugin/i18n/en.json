@@ -686,6 +686,7 @@
   "menu.page.referral": "Referral",
   "menu.page.ai-models": "AI Providers and Models",
   "menu.page.auto-routing": "AI Routing",
+  "menu.page.personal-data": "Personal data",
   "menu.page.free-llms": "Free LLMs",
   "menu.page.ollama": "Ollama local models",
   "menu.page.usage": "Usage",

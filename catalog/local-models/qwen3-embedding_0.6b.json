@@ -1,0 +1,26 @@
+{
+  "id": "qwen3-embedding:0.6b",
+  "famille": "q",
+  "initiale": "Qw",
+  "tailleGo": 0.6,
+  "ramMin": 4,
+  "score": "Ollama library · 0.6 GB",
+  "input": [
+    "text"
+  ],
+  "badges": [
+    "Embedding"
+  ],
+  "desc": {
+    "fr": "Transforme un texte en nombres pour le retrouver par le sens. Ne discute pas.",
+    "en": "Turns a text into numbers to find it by meaning. Does not chat."
+  },
+  "ajoute": "2026-12-19",
+  "ordre": 1020,
+  "use": "documents",
+  "reco": true,
+  "role": {
+    "fr": "Retrouve un passage par le sens",
+    "en": "Finds a passage by its meaning"
+  }
+}

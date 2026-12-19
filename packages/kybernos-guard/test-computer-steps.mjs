@@ -490,6 +490,11 @@ console.log('steps run while the call is being written')
     return { v, seen, ended }
   }
   const set = '{"app":"KBProbe","steps":[{"do":"set","target":"Message","text":"Lunch"}', press = (b) => ',{"do":"click","target":"' + b + '"}'
+  {
+    // kybernos-pii sends the chat's call again with its names hidden: that second call is not the chat's, its answer is followed once, outside.
+    const again = desk({ onPress: visible }), answer = () => 'the engine goes on'
+    check('a masked copy of a call passes untouched', again.hooks['llm/stream']({ sessionId: 'chat', tools: [{ name: 'computer_do' }], [Symbol.for('kybernos.pii.original')]: {} }, answer) === 'the engine goes on')
+  }
   let d = desk({ onPress: visible }), during = null
   let r = await live(d, [set, async () => { during = await until(() => d.w.message === 'Lunch') }, press('Refresh'), '],"say":"Done."}'])
   check('a field is filled before the call is complete', during === true && r.v.ok && r.v.done.length === 2 && r.ended, r.v)

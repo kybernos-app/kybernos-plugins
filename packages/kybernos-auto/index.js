@@ -753,7 +753,13 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
     politique: politique !== undefined ? politique : () => { const f = globalThis[Symbol.for('kybernos.routingPolicy')]; return typeof f === 'function' ? f() : Promise.resolve(null) },
     // Whether the account's budget turns paid calls away now (kybernos-cloud's seam; absent or unreadable: null, nothing changes).
     budgetVide: () => { const f = globalThis[Symbol.for('kybernos.budget')]; return typeof f === 'function' ? f() : Promise.resolve(null) },
-    demanderDecision: decide !== undefined ? decide : (body) => { const f = globalThis[Symbol.for('kybernos.decide')]; return typeof f === 'function' ? f(body) : Promise.resolve(null) },
+    // The text goes to the cloud: kybernos-pii, when it is on, hides the personal data first (a failure there sends nothing: the rules decide).
+    demanderDecision: decide !== undefined ? decide : async (body) => {
+      const f = globalThis[Symbol.for('kybernos.decide')]
+      if (typeof f !== 'function') return null
+      const masquer = globalThis[Symbol.for('kybernos.pii.mask')]
+      return f(typeof masquer === 'function' ? { ...body, input: await masquer(body.input) } : body)
+    },
     now: horloge,
     // The memory's #privacy rules and #routing recipes (kybernos-memory's lessons), and the recipes' use counts.
     notesMemoire,

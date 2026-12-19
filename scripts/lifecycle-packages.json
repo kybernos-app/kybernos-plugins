@@ -230,6 +230,10 @@
       "nom": "@local/kybernos-guard"
     },
     {
+      "dir": "kybernos-pii",
+      "nom": "@local/kybernos-pii"
+    },
+    {
       "dir": "kybernos-vault",
       "nom": "@local/kybernos-vault"
     },

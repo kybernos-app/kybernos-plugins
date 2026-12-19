@@ -1732,11 +1732,31 @@ window.__ModuleLoader__.load({
         ? kt('avec son cache chaud, {m} est maintenant le moins cher d’entre eux.', 'with its warm cache, {m} is now the cheapest of them.').replace('{m}', nom)
         : kt('le chat garde {m} pour son cache chaud ({k} k tokens relus du cache).', 'the chat keeps {m} for its warm cache ({k}k tokens read from the cache).').replace('{m}', nom).replace('{k}', String(Math.round(cout.lus / 1000))))
     }
+    /** The question the pane shows: the one walked to, else the one of the message it was opened from, else the last. -1 when that message has
+     *  none (an older chat, a model picked by hand): another question's routing would not be its own. Pure. */
+    const whyIndex = (n, nb, questions, message) => (n >= 0 && n < nb ? n : message !== '' ? questions.findIndex((q) => q.message === message) : nb - 1)
+    /** What was hidden before sending, as the pane lists it: of the question shown, or of the whole chat. Null when nothing is known. Pure. */
+    const whyMasque = (m, message, toutLeChat) => {
+      if (m === null || typeof m !== 'object' || m.ok !== true) return null
+      const x = toutLeChat ? (Array.isArray(m.all) ? { items: m.all, partial: m.partial, model: m.model, pictures: Object.values(m.messages || {}).flatMap((y) => y.pictures || []) } : null) : (m.messages && message !== '' ? m.messages[message] : null)
+      if (!x || !Array.isArray(x.items)) return null
+      // A picture that left with no box because nothing could be read on it: 'unread', 'none' (no reader on this computer), or 'withheld' (it did not leave).
+      const etats = (Array.isArray(x.pictures) ? x.pictures : []).map((p) => p.state)
+      return { items: x.items, partial: x.partial === true, model: typeof x.model === 'string' ? x.model : '', image: ['withheld', 'unread', 'none'].find((e) => etats.includes(e)) || '' }
+    }
     // KB-WHY-PURE-END
 
     /** Read what Auto Mode recorded for a chat (and some of its children). Null when the route is not there. */
     const lireWhy = (sessionId, children) => fetch('/kybernos-auto/routing/why?sessionId=' + encodeURIComponent(sessionId || '') + (Array.isArray(children) && children.length > 0 ? '&children=' + encodeURIComponent(children.join(',')) : ''), { cache: 'no-store', headers: { accept: 'application/json' } })
       .then((r) => (r && r.ok ? r.json() : null)).catch(() => null)
+    /** What kybernos-pii hid in a chat, with the values (its door, window.__KB_MASKED__). Null without it. */
+    const lireMasque = (sessionId) => { try { const d = window.__KB_MASKED__; return d && typeof d.read === 'function' ? Promise.resolve(d.read(sessionId, true)).catch(() => null) : Promise.resolve(null) } catch (e) { return Promise.resolve(null) } }
+    const MASQUE = { person: ['nom', 'name'], email: ['e-mail', 'e-mail'], phone: ['téléphone', 'phone number'], address: ['adresse', 'address'], account: ['numéro', 'number'], secret: ['clé ou mot de passe', 'key or password'], other: ['donnée privée', 'private detail'], unsure: ['incertain, caché par précaution', 'doubtful, hidden to be safe'] }
+    const IMAGE = {
+      unread: ['Une image était illisible et tu as choisi de l’envoyer.', 'A picture could not be read and you chose to send it.'],
+      none: ['Cet ordinateur ne sait pas lire les images : celle-ci est partie telle quelle.', 'This computer cannot read pictures: this one left as it is.'],
+      withheld: ['Les caches n’ont pas pu être posés sur une image : elle n’est pas partie.', 'The boxes could not be painted on a picture: it did not leave.']
+    }
     const WHY_EVENT = 'kbwhy:open'
     const ouvrirWhy = (detail) => { try { window.dispatchEvent(new CustomEvent(WHY_EVENT, { detail: detail || {} })) } catch (e) { /* no window */ } }
 
@@ -1744,18 +1764,19 @@ window.__ModuleLoader__.load({
     const KbWhyPane = () => {
       const [ouvert, setOuvert] = React.useState(null)
       const [data, setData] = React.useState(null)
+      const [masques, setMasques] = React.useState(null)
       const [n, setN] = React.useState(-1)
       const [details, setDetails] = React.useState(false)
       const [seulsDessus, setSeulsDessus] = React.useState(false)
       React.useEffect(() => {
-        const surOuvrir = (e) => { const d = e && e.detail ? e.detail : {}; setOuvert({ sessionId: String(d.sessionId || ''), focus: d.focus || 'model', cache: d.cache || null, label: d.label || '' }); setData(null); setN(-1); setDetails(false); setSeulsDessus(false) }
+        const surOuvrir = (e) => { const d = e && e.detail ? e.detail : {}; setOuvert({ sessionId: String(d.sessionId || ''), focus: d.focus || 'model', cache: d.cache || null, label: d.label || '', message: typeof d.message === 'string' ? d.message : '' }); setData(null); setMasques(null); setN(-1); setDetails(false); setSeulsDessus(false) }
         window.addEventListener(WHY_EVENT, surOuvrir)
         return () => window.removeEventListener(WHY_EVENT, surOuvrir)
       }, [])
       React.useEffect(() => {
         if (ouvert === null || ouvert.sessionId === '') return undefined
         let parti = false
-        const lire = () => lireWhy(ouvert.sessionId).then((j) => { if (!parti) setData(j || { ok: false }) })
+        const lire = () => Promise.all([lireWhy(ouvert.sessionId), lireMasque(ouvert.sessionId)]).then(([j, m]) => { if (!parti) { setMasques(m); setData(j || { ok: false }) } })
         lire()
         const tic = setInterval(lire, 4000)
         return () => { parti = true; clearInterval(tic) }
@@ -1774,9 +1795,11 @@ window.__ModuleLoader__.load({
       const questions = whyQuestions(rec)
       const parQ = questions.length > 0
       const nb = parQ ? questions.length : tours.length
-      const i = n < 0 || n >= nb ? nb - 1 : n
+      const i = whyIndex(n, nb, questions, ouvert.message)
       const q = parQ && i >= 0 ? questions[i] : null
-      const t = parQ ? whyTourDe(tours, q) : (i >= 0 ? tours[i] : null)
+      const t = i < 0 ? null : parQ ? whyTourDe(tours, q) : tours[i]
+      const toutLeChat = ouvert.focus === 'masked' && ouvert.message === '' && n < 0
+      const masque = whyMasque(masques, q !== null ? q.message || '' : ouvert.message, toutLeChat)
       const demo = rec !== null && rec.demo !== null && typeof rec.demo === 'object' ? rec.demo : null
       const v = whyVue(t, { noms: data ? data.noms : null, notes: data ? data.notes : null, demoNotes: demo ? demo.notes : null }, kt)
       const prive = rec !== null && rec.prive !== null && typeof rec.prive === 'object' && rec.prive.held > 0 ? rec.prive : null
@@ -1786,8 +1809,19 @@ window.__ModuleLoader__.load({
       const bloc = (k, num, titre, corps, extra) => h('section', { key: k, className: 'kwy-b', 'data-kb': 'why-' + k }, h('div', { className: 'kwy-bh' }, num !== null ? h('span', { className: 'kwy-n' }, num) : null, h('b', null, titre), extra || null), corps)
       const lignes = (rows) => h('dl', { className: 'kwy-dl' }, rows.map((r, j) => h('div', { key: j }, h('dt', null, r[0]), h('dd', null, r[1]))))
       const corps = []
+      // What left hidden: the values, read on this computer only, and the tag the model read instead of each.
+      const sousCache = masque === null ? 0 : masque.items.filter((x) => x.box).length
+      const quiALu = () => (masque.model !== '' ? whyNom(masque.model, noms) : kt('Le modèle', 'The model'))
+      const blocMasque = masque === null || (masque.items.length === 0 && masque.image === '') ? null : bloc('masked', null, masque.items.length === 0 ? kt('Rien n’a été masqué', 'Nothing was hidden') : toutLeChat ? kt('Masqué dans ce chat', 'Hidden in this chat') : kt('Masqué avant l’envoi', 'Hidden before sending'), h('div', null,
+        masque.items.map((x) => h('div', { key: x.box || x.tag, className: 'kwy-mk', 'data-kb': 'why-masked-item' }, h('span', null, x.value !== '' ? x.value : kt('Zone non lue', 'Unread zone'), h('small', null, MASQUE[x.kind] ? kt(MASQUE[x.kind][0], MASQUE[x.kind][1]) : '')), h('code', null, x.box ? kt('cache noir', 'black box') : '[' + x.tag + ']'))),
+        masque.items.length > sousCache ? h('p', { className: 'kwy-dim' }, kt('{m} n’a vu que les étiquettes. Les vrais mots sont remis ici, sur ton ordinateur.', '{m} only saw the tags. The real words are put back here, on your computer.').replace('{m}', quiALu)) : null,
+        sousCache > 0 ? h('p', { className: 'kwy-dim' }, kt('{m} a reçu l’image avec ces caches.', '{m} got the picture with these boxes.').replace('{m}', quiALu)) : null,
+        masque.image !== '' ? h('p', { className: 'kwy-dim', 'data-kb': 'why-picture' }, kt(IMAGE[masque.image][0], IMAGE[masque.image][1])) : null,
+        masque.partial ? h('p', { className: 'kwy-dim', 'data-kb': 'why-masked-partial' }, kt('Les noms n’ont pas tous été cherchés : le petit modèle local manquait ou n’a pas répondu à temps.', 'Not every name was looked for: the small local model was missing or did not answer in time.')) : null))
       if (data === null) corps.push(h('p', { key: 'w', className: 'kwy-dim' }, '…'))
-      else if (t === null && prive === null && ouvert.cache === null) corps.push(h('p', { key: 'e', className: 'kwy-dim', 'data-kb': 'why-empty' }, kt('Auto Mode n’a encore rien enregistré pour ce chat.', 'Auto Mode has recorded nothing for this chat yet.')))
+      else if (t === null && prive === null && ouvert.cache === null && blocMasque === null) corps.push(h('p', { key: 'e', className: 'kwy-dim', 'data-kb': 'why-empty' }, kt('Auto Mode n’a encore rien enregistré pour ce chat.', 'Auto Mode has recorded nothing for this chat yet.')))
+      let masquePose = false
+      if (toutLeChat && blocMasque !== null) { corps.push(blocMasque); masquePose = true }
       if (v !== null) {
         // The steps are numbered when Auto Mode chose; a model kept as it was (Same as main chat, a role, a pick by hand) went through no filter
         // (real profile, 2026-12-18: a subagent's pane read « 2 Filters » alone).
@@ -1798,11 +1832,12 @@ window.__ModuleLoader__.load({
         // 1 · Kaby reads it: the four labels, who read them, and the record behind « Details ».
         if (v.lu !== null) {
           corps.push(bloc('read', choisi ? num() : null, kt('Kaby lit la demande', 'Kaby reads it'), h('div', null,
-            h('div', { className: 'kwy-sigs' }, v.lu.map((r, j) => h('div', { key: j, className: 'kwy-sig' }, h('small', null, r[0]), h('b', null, r[1])))),
+            h('div', { className: 'kwy-sigs' }, v.lu.map((r, j) => h('div', { key: j, className: 'kwy-sig' }, h('small', null, r[0]), h('b', null, j === v.lu.length - 1 && masque !== null && !toutLeChat && masque.items.length === 0 && masque.image !== '' ? kt('non lues', 'not read') : j === v.lu.length - 1 && masque !== null && !toutLeChat && masque.items.length > 0 ? kt('{n} masquée(s)', '{n} hidden').replace('{n}', String(masque.items.length)).replace('(s)', masque.items.length > 1 ? 's' : '') : r[1])))),
             t.via ? h('p', { className: 'kwy-dim', 'data-kb': 'why-read-by' }, viaTxt(t.via, null)) : null,
             whySuite(tours, questions, i, parQ) ? h('p', { className: 'kwy-dim', 'data-kb': 'why-kept' }, kt('Lu sur une question précédente.', 'Read on an earlier question.')) : null,
             details ? h('pre', { className: 'kwy-json', 'data-kb': 'why-json' }, JSON.stringify({ via: t.via || null, sig: t.sig || null, filters: t.filtres || null, weighed: t.candidats ?? null, bar: t.bar ?? null, reason: t.raison || null }, null, 2)) : null),
           h('button', { type: 'button', className: 'kwy-det', 'data-kb': 'why-details', 'aria-expanded': String(details), onClick: () => setDetails(!details) }, kt('Détails', 'Details'), h('span', { 'aria-hidden': 'true' }, details ? ' ▾' : ' ▸'))))
+          if (blocMasque !== null && !masquePose) { corps.push(blocMasque); masquePose = true }
         }
         const sansCle = whyCles(t, rec, kt)
         if (sansCle.length > 0) corps.push(h('p', { key: 'cles', className: 'kwy-note', 'data-kb': 'why-key-refused' }, sansCle.join(' · ') + (rec && rec.notice && rec.notice.code === 'KEY_REFUSED' && typeof rec.notice.to === 'string' ? ' → ' + whyNom(rec.notice.to, noms) : '')))
@@ -1864,6 +1899,7 @@ window.__ModuleLoader__.load({
         if (v.retour !== null) corps.push(bloc('cache-return', null, kt('Cache chaud', 'Warm cache'), h('p', { 'data-kb': 'why-cache-return' }, v.retour)))
         if (v.membres !== null && v.membres.length > 0) corps.push(bloc('members', null, kt('Membres de l’équipe', 'Team members'), h('ul', { className: 'kwy-ul' }, v.membres.map((m, j) => h('li', { key: j }, h('b', null, m.role), ' · ' + m.nom + (m.why !== '' ? ' · ' + m.why : ''))))))
       }
+      if (blocMasque !== null && !masquePose) corps.push(blocMasque)
       if (ouvert.cache !== null) corps.push(bloc('cache', null, kt('Cache', 'Cache'), h('p', null, ouvert.cache)))
       if (prive !== null) corps.push(bloc('private', null, kt('Données privées', 'Private data'), h('p', { 'data-kb': 'why-private' }, kt('{n} message(s) retenu(s) : rien n’est parti vers {m}.', '{n} message(s) held: nothing went to {m}.').replace('{n}', String(prive.held)).replace('{m}', String(prive.to || '?')) + (Array.isArray(prive.categories) && prive.categories.length > 0 ? kt(' Vu dans le message : données ', ' Seen in the message: ') + prive.categories.map((c) => (CATS[c] ? kt(CATS[c][0], CATS[c][1]) : c)).join(', ') + '.' : '') + (notePrive ? ' ' + notePrive.tag + ' « ' + notePrive.text + ' »' : ''))))
       const etroit = typeof window !== 'undefined' && window.innerWidth < 700
@@ -2287,6 +2323,11 @@ window.__ModuleLoader__.load({
       '.kwy-pickh small{font-size:11.5px;color:var(--dsw-alias-label-secondary)}',
       // A change of model ends a turn with nothing in it and sends the message again: that « Completed in 1s » above the message is not shown.
       '[data-chat-flow-kind="turn-process"]:first-child:has(+[data-chat-flow-kind="turn-tail"]),:not([data-chat-flow-kind="user"]):not([data-chat-flow-kind="steering"])+[data-chat-flow-kind="turn-process"]:has(+[data-chat-flow-kind="turn-tail"]){display:none}',
+      '.kwy-mk{display:flex;align-items:center;gap:10px;padding:7px 0}',
+      '.kwy-mk+.kwy-mk{border-top:0.5px solid var(--dsw-alias-border-l1)}',
+      '.kwy-mk span{flex:1;min-width:0;overflow-wrap:anywhere;color:var(--dsw-alias-label-primary)}',
+      '.kwy-mk small{display:block;font-size:12px;color:var(--dsw-alias-label-secondary)}',
+      '.kwy-mk code{flex:none;font-size:12px;padding:2px 6px;border-radius:5px;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-secondary)}',
       '.kwy-cost{font-size:13.5px}',
       '.kwy-warm{color:var(--dsw-alias-state-info-primary)}',
       '.kar-warm line{stroke:var(--dsw-alias-state-info-primary);stroke-width:2;stroke-dasharray:4 4}',
@@ -2312,7 +2353,7 @@ window.__ModuleLoader__.load({
       // The pane's pure pieces, for the tests.
       autoPane: { PENCHANTS, penchantDe, triangleDe, phraseAuto, notesRoutage, regleTxt, recetteTxt, AUTO_REGARDER },
       // « Why this model » and the demo (lot 6), for the tests.
-      why: { whyVue, whyCourt, whyPhrase, whyPrix, whyCause, whyNom, whyQuestions, whyTourDe, whySuite, whySuiteTxt, whyBouge, whyCles, whyCout, whyChaud, KbWhyPane, KbDemoBar, KbDemoChoix },
+      why: { whyVue, whyCourt, whyPhrase, whyPrix, whyCause, whyNom, whyQuestions, whyTourDe, whySuite, whySuiteTxt, whyBouge, whyCles, whyCout, whyChaud, whyIndex, whyMasque, KbWhyPane, KbDemoBar, KbDemoChoix },
       inject: ['slots'],
       apply (ctx) {
         const slots = ctx.slots

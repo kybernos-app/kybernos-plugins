@@ -24,10 +24,12 @@ export const MODEL_ID_RE = /^[a-z0-9][a-z0-9._-]{0,48}:[a-z0-9][a-z0-9._-]{0,32}
 /** `name:cloud` and `name:120b-cloud` are Ollama's hosted models: `ollama pull` registers them and the prompts then leave the machine. Never local. */
 export const isCloudId = (id) => typeof id === 'string' && /(^|[:-])cloud$/i.test(id)
 export const INPUTS = Object.freeze(['text', 'image', 'audio'])
+/** What a model is for, when it is one of the few the page puts first (`use`). The others wait under « More models ». */
+export const USES = Object.freeze(['chat', 'vision', 'privacy', 'classify', 'voice', 'documents'])
 export const BADGES = Object.freeze(['Vision', 'Tools', 'Thinking', 'Audio', 'Code', 'Embedding'])
 /** Where `main` of the open-core repo publishes it; the setting `modelesCatalogueUrl` overrides it ('' turns the online catalogue off). */
 export const DEFAULT_URL = 'https://raw.githubusercontent.com/kybernos-app/kybernos-plugins/main/catalog/local-models.catalog.json'
-export const LIMITS = { score: 80, desc: 140 }
+export const LIMITS = { score: 80, desc: 140, role: 90 }
 
 const plain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const fail = (error) => ({ ok: false, error })
@@ -59,11 +61,26 @@ export function sanitizeModel(raw) {
   if (fr === null || en === null) return fail('invalid desc')
   if (!isDay(raw.ajoute)) return fail('invalid ajoute')
   if (!Number.isInteger(raw.ordre) || raw.ordre < 0 || raw.ordre > 100000) return fail('invalid ordre')
+  // Optional, and added after version 1 was in use: an older page ignores them. `role` is the card's one line, `reco` the first choice for that use.
+  const plus = {}
+  if (raw.use !== undefined) {
+    if (USES.indexOf(raw.use) < 0) return fail('invalid use')
+    plus.use = raw.use
+  }
+  if (raw.role !== undefined) {
+    if (!plain(raw.role)) return fail('invalid role')
+    plus.role = { fr: line(raw.role.fr, LIMITS.role), en: line(raw.role.en, LIMITS.role) }
+    if (plus.role.fr === null || plus.role.en === null) return fail('invalid role')
+  }
+  if (raw.reco !== undefined) {
+    if (typeof raw.reco !== 'boolean') return fail('invalid reco')
+    if (raw.reco) plus.reco = true
+  }
   return {
     ok: true,
     model: {
       id: raw.id, famille: raw.famille, initiale: raw.initiale, tailleGo: raw.tailleGo, ramMin: raw.ramMin, score,
-      input: raw.input.slice(), badges: raw.badges.slice(), desc: { fr, en }, ajoute: raw.ajoute, ordre: raw.ordre,
+      input: raw.input.slice(), badges: raw.badges.slice(), desc: { fr, en }, ajoute: raw.ajoute, ordre: raw.ordre, ...plus,
     },
   }
 }

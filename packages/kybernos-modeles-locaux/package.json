@@ -1,7 +1,7 @@
 {
   "name": "@local/kybernos-modeles-locaux",
   "version": "1.0.0",
-  "description": "Local models panel: detects the machine, installs an Ollama model, follows the download and wires the local route into DSH.",
+  "description": "AI models that run on this computer: one page by use, Ollama and ONNX engines, and what they can do offered to the other plugins.",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",

@@ -1846,7 +1846,7 @@
     {
       "id": "kybernos-modeles-locaux",
       "nom": "@local/kybernos-modeles-locaux",
-      "titre": "Ollama local models",
+      "titre": "Local models",
       "glyphe": "home",
       "famille": "models",
       "palier": "core",
@@ -1855,30 +1855,30 @@
       "defaut": "actif",
       "poids_ko": 80,
       "promesse": {
-        "fr": "Modèles locaux détectés et installés depuis les Réglages.",
-        "en": "Local models detected and installed from Settings."
+        "fr": "Des modèles d’IA sur cet ordinateur, installés en un clic : discuter, images, données privées, classement.",
+        "en": "AI models that run on this computer, installed in one click: chat, pictures, private data, sorting."
       },
       "aide": {
         "what": {
-          "fr": "Détecte la mémoire de ton ordinateur, recommande les modèles qui y tiennent, installe celui que tu choisis avec Ollama et le branche sur Kybernos pour travailler en local.",
-          "en": "Detects your computer’s memory, recommends the models that fit, installs the one you pick with Ollama and wires it into Kybernos so you can work locally."
+          "fr": "Installe en un clic des modèles d’IA qui tournent sur ton ordinateur : pour discuter, lire des images, protéger tes données privées ou classer un texte.",
+          "en": "Installs, in one click, AI models that run on your computer: to chat, read pictures, protect your private data or sort a text."
         },
         "steps": [
           {
-            "fr": "La page affiche ta machine et Ollama ; « Rechercher de nouveaux modèles » interroge le catalogue des modèles recommandés.",
-            "en": "The page shows your machine and Ollama; “Search for new models” checks the catalogue of recommended models."
+            "fr": "La page dit ce que ton ordinateur peut accueillir. Choisis un usage : « Discuter », « Protéger mes données », « Classer »…",
+            "en": "The page says what your computer can hold. Pick a use: “Chat”, “Protect my data”, “Sort”…"
           },
           {
-            "fr": "Dans « Sélection pour cette machine », choisis un modèle (le « Recommandé » est le plus grand qui tient) puis « Installer ».",
-            "en": "In “Picked for this machine”, choose a model (the “Recommended” one is the largest that fits) then “Install”."
+            "fr": "Appuie sur « Installer ». « Recommandé » marque le premier choix de chaque usage.",
+            "en": "Press “Install”. “Recommended” marks the first choice of each use."
           },
           {
-            "fr": "Quand il est téléchargé, clique sur « Brancher sur Kybernos » : la carte passe à « Branché » et le modèle devient utilisable dans Kybernos.",
-            "en": "Once downloaded, click “Wire into Kybernos”: the card turns to “Wired” and the model becomes usable in Kybernos."
+            "fr": "Un modèle pour discuter apparaît tout seul dans le sélecteur de modèles une fois installé.",
+            "en": "A chat model shows in the model picker by itself once installed."
           },
           {
-            "fr": "Autre modèle : « Modèle personnalisé (Hugging Face) », colle un lien, « Vérifier la compatibilité », puis « Télécharger via Ollama ».",
-            "en": "For another model, “Custom model (Hugging Face)”: paste a link, “Check compatibility”, then “Download via Ollama”."
+            "fr": "« Plus de modèles » ouvre le reste du catalogue et le lien Hugging Face.",
+            "en": "“More models” opens the rest of the catalogue and the Hugging Face link."
           }
         ],
         "where": {
@@ -1887,8 +1887,8 @@
           "page": false
         },
         "good": {
-          "fr": "Le modèle tourne sur ta machine et rien n’est téléchargé sans ton clic. S’il manque dans le sélecteur de modèles après « Brancher sur Kybernos », relance Kybernos.",
-          "en": "The model runs on your machine and nothing is downloaded without your click. If it is missing from the model picker after “Wire into Kybernos”, restart Kybernos."
+          "fr": "Le modèle tourne sur ta machine et rien n’est téléchargé sans ton clic. Clique une carte pour voir la mémoire qu’il lui faut.",
+          "en": "The model runs on your machine and nothing is downloaded without your click. Click a card to see the memory it needs."
         },
         "url": "https://help.kybernos.app/{lang}/models-and-budget/use-local-models/"
       }
@@ -3469,6 +3469,51 @@
         "good": {
           "fr": "Tout fonctionne en local en moins de deux millisecondes, sans modèle IA supplémentaire. Les agents ne peuvent pas modifier les réglages du garde-fou.",
           "en": "Everything runs locally in under two milliseconds, with no extra AI model. Agents cannot change the guard’s own settings."
+        }
+      }
+    },
+    {
+      "id": "kybernos-pii",
+      "nom": "@local/kybernos-pii",
+      "titre": "Personal data",
+      "glyphe": "mask",
+      "famille": "models",
+      "palier": "core",
+      "version": "0.1.0",
+      "socle": false,
+      "defaut": null,
+      "poids_ko": 230,
+      "promesse": {
+        "fr": "Masque les noms, adresses et numéros avant qu’un message parte vers un modèle en ligne, puis remet les vraies valeurs dans la réponse.",
+        "en": "Hides names, addresses and numbers before a message goes to an online model, then puts the real values back in the answer."
+      },
+      "aide": {
+        "what": {
+          "fr": "Masque les données personnelles de tes messages avant qu’ils partent vers un modèle en ligne, puis remet les vraies valeurs dans la réponse.",
+          "en": "Hides the personal data of your messages before they go to an online model, then puts the real values back in the answer."
+        },
+        "steps": [
+          {
+            "fr": "Ouvre la page « Données personnelles » dans les Réglages.",
+            "en": "Open the “Personal data” page in Settings."
+          },
+          {
+            "fr": "Clique sur « Installer » pour que les noms soient repérés aussi, par un petit modèle sur ton ordinateur.",
+            "en": "Click “Install” so that names are found too, by a small model on your computer."
+          },
+          {
+            "fr": "Écris comme d’habitude : le modèle en ligne lit des étiquettes, toi tu lis les vrais noms.",
+            "en": "Write as usual: the online model reads tags, you read the real names."
+          }
+        ],
+        "where": {
+          "fr": "Réglages › Données personnelles",
+          "en": "Settings › Personal data",
+          "page": true
+        },
+        "good": {
+          "fr": "Un nom peut échapper à la lecture. Pour un dossier vraiment sensible, choisis un modèle de ton ordinateur.",
+          "en": "A name can escape the reading. For a truly sensitive file, pick a model of your own computer."
         }
       }
     },

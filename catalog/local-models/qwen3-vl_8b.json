@@ -2,7 +2,7 @@
   "id": "qwen3-vl:8b",
   "famille": "q",
   "initiale": "Qw",
-  "tailleGo": 6.1,
+  "tailleGo": 6.2,
   "ramMin": 16,
   "score": "Ollama library · 6.1 GB · 256K ctx",
   "input": [
@@ -19,5 +19,11 @@
     "en": "Qwen 3 VL: built for images, with tools and thinking, 256K context."
   },
   "ajoute": "2026-10-15",
-  "ordre": 86
+  "ordre": 86,
+  "use": "vision",
+  "reco": true,
+  "role": {
+    "fr": "Décrit une photo, lit une capture",
+    "en": "Describes a photo, reads a screenshot"
+  }
 }

@@ -828,6 +828,8 @@ const KB_NAV_KEYS = {
   'kybernos-door': 'kaby mcp',
   // The local vault of logins, API keys and cards (kybernos-vault).
   'kybernos-vault': 'vault',
+  // What is hidden before a message leaves (kybernos-pii).
+  'kybernos-pii': 'personal data',
   // DSH's own QR / private-link sign-in page, new in 0.2.3-alpha.2: it goes under Devices & cloud, not loose between General and the folds.
   'remote-connection': 'remote connection',
 }
@@ -913,6 +915,7 @@ const KB_SS_INDEX = [
   ['ai routing', '', 'Auto Mode', 'The first line of the composer’s model list, and the default. Pick another model and that chat keeps it: Auto Mode is off for that chat only.', '', 'routage automatique auto mode choix modele bascule routeur'],
   ['ai routing', '', 'Decision model', '', '', 'modele de decision decideur lire la demande classifieur classifier'],
   ['ai routing', '', 'Private data', '', '', 'donnees privees carte identite rib iban fiche de paie zdr local confidentiel'],
+  ['personal data', '', 'Names, addresses and numbers', 'Hidden before a message goes to an online model, and put back in the answer.', 'install the model rules only', 'donnees personnelles masquer masquage anonymiser noms adresses vie privee rgpd gdpr pii confidentiel'],
   ['ai routing', '', 'Try it', '', 'try', 'essayer tester simulation classement scores prix'],
   ['ai providers and models', '', 'Available free models', 'Free models, no account or API key.', 're-check', 'gratuit sans cle opencode gratis'],
   ['kybernos connect', '', 'Kaby MCP', 'Paste a message into Claude Code, Codex or another assistant on this computer: it connects itself to your Kaby.', 'copy the message copy the address copy the token change the token', 'mcp assistant claude code codex brancher connecter outil jeton token adresse serveur agent externe cowork'],
@@ -1046,6 +1049,7 @@ const KB_SS_FR = {
   'ai routing|Decision model': ['Modèle de décision', ''],
   'ai routing|Private data': ['Données privées', ''],
   'ai routing|Try it': ['Essayer', ''],
+  'personal data|Names, addresses and numbers': ['Noms, adresses et numéros', 'Masqués avant qu’un message parte vers un modèle en ligne, puis remis dans la réponse.'],
   'ai providers and models|Available free models': ['Modèles gratuits disponibles', 'Des modèles gratuits, sans compte ni clé API.'],
   'plugins|Plugins made by other people': ['Les plugins faits par d’autres', 'Ajoute un plugin, allume-le ou éteins-le, lis ce qu’il demande. Le gestionnaire du moteur est à un bouton.'],
   'kybernos connect|Kaby MCP': ['Kaby MCP', 'Colle un message dans Claude Code, Codex ou un autre assistant de cet ordinateur : il se branche tout seul à ton Kaby.'],
@@ -32250,6 +32254,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       { id: 'kybernos-app', title: 'kybernos app', group: 'connect' },
       { id: 'ai-models', title: 'ai providers and models', group: 'models' },
       { id: 'auto-routing', title: 'ai routing', group: 'models' },
+      { id: 'personal-data', title: 'personal data', group: 'models' },
       { id: 'usage', title: 'usage', group: 'models' },
       { id: 'workers', title: 'workers', group: 'models' },
       { id: 'kaby', title: 'kaby', group: 'agents' },
@@ -36381,6 +36386,18 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
         const tic = setInterval(read, 15000)
         return () => { gone = true; clearInterval(tic) }
       }, [sid, usageKey])
+      // What kybernos-pii hid in this chat before sending (its door, window.__KB_MASKED__), as a number: read with the rest.
+      const [masked, setMasked] = React.useState(0)
+      // Pictures that left unread: « not checked », when nothing was hidden beside them.
+      const [unread, setUnread] = React.useState(0)
+      React.useEffect(() => {
+        if (sid === '') return undefined
+        let gone = false
+        const read = () => { try { const d = window.__KB_MASKED__; if (d) d.read(sid, false).then((j) => { if (!gone) { setMasked(j && Number.isFinite(j.total) ? j.total : 0); setUnread(j && Number.isFinite(j.unread) ? j.unread : 0) } }).catch(() => {}) } catch (e) { /* no row */ } }
+        read()
+        const tic = setInterval(read, 15000)
+        return () => { gone = true; clearInterval(tic) }
+      }, [sid, usageKey])
       if (sid === '') return null
       const usage = kbUsageStore.bySid[sid] || null
       const stats = kbUsageStore.statsBySid[sid] || null
@@ -36426,6 +36443,7 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
             cachePct !== null ? (door !== null
               ? whyRow('c', kbt('kbui.chat.metrics.cache'), cachePct + '%' + (cacheWord !== '' ? ' · ' + cacheWord : ''), { focus: 'cache', cache: kbe('{p}% of the input tokens of this chat were read from the cache ({r} of {t}).', '{p} % des tokens d’entrée de ce chat ont été lus dans le cache ({r} sur {t}).').replace('{p}', String(cachePct)).replace('{r}', fmtTok(cacheRead)).replace('{t}', fmtTok(inTok)) + (cacheWord !== '' ? ' ' + (cache.state === 'warm' ? kbe('Warm: a call less than 5 minutes ago.', 'Chaud : un appel il y a moins de 5 minutes.') : kbe('Cold: no call for over an hour.', 'Froid : aucun appel depuis plus d’une heure.')) : '') })
               : row('c', kbt('kbui.chat.metrics.cache'), cachePct + '%')) : null,
+            masked > 0 ? whyRow('h', kbe('Private data', 'Données privées'), (masked > 1 ? kbe('{n} hidden', '{n} masquées') : kbe('1 hidden', '1 masquée')).replace('{n}', String(masked)), { focus: 'masked' }) : unread > 0 ? whyRow('h', kbe('Private data', 'Données privées'), kbe('not checked', 'non vérifiées'), { focus: 'masked' }) : null,
             prive !== null && door !== null ? whyRow('p', kbe('Private data', 'Données privées'), kbe('{n} blocked · #privacy', '{n} bloqué(s) · #privacy').replace('{n}', String(prive.held)), { focus: 'private' }) : null,
             speed ? row('s', kbt('kbui.chat.metrics.speed'), speed) : null),
         kbUM !== null ? h(kbUM, props) : null)
@@ -43276,6 +43294,7 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
         { id: 'models', titre: null, mots: [
           'fournisseur ia et modeles', 'ai providers and models',
           'ai routing',
+          'personal data',
           'usage'
         ] },
         { id: 'calls', titre: null, mots: ['audio & video calls', 'appels audio et vidéo', 'appels audio et video'] },
@@ -43350,6 +43369,7 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
         'built-in plugins': '<path d="M21 8l-9-5-9 5v8l9 5 9-5z" ' + trait + '/><path d="M3 8l9 5 9-5" ' + trait + '/><path d="M12 13v8" ' + trait + '/>',
         // The pages the Suite's plugins add under « Third party plugins »: each its own picture instead of the shell's gear.
         'ai routing': '<path d="M16 3h5v5" ' + trait + '/><path d="M8 3H3v5" ' + trait + '/><path d="M12 22v-8.3a4 4 0 0 0-1.17-2.87L3 3" ' + trait + '/><path d="m15 9 6-6" ' + trait + '/>',
+        'personal data': '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" ' + trait + '/><path d="M9 12h6" ' + trait + '/>',
         'kybernos suite': '<path d="M19.44 7.85c-.05.32.06.65.29.88l1.57 1.57c.47.47.7 1.09.7 1.7s-.23 1.23-.7 1.7l-1.61 1.61a.98.98 0 0 1-.84.28c-.47-.07-.8-.48-.97-.93a2.5 2.5 0 1 0-3.21 3.21c.45.17.86.5.93.97a.98.98 0 0 1-.28.84l-1.61 1.61a2.4 2.4 0 0 1-1.7.7 2.4 2.4 0 0 1-1.7-.7l-1.57-1.57a1.03 1.03 0 0 0-.88-.29c-.49.07-.84.5-1.02.97a2.5 2.5 0 1 1-3.24-3.24c.46-.18.89-.53.97-1.02a1.03 1.03 0 0 0-.29-.88l-1.57-1.57A2.4 2.4 0 0 1 2 12c0-.62.24-1.23.7-1.7l1.53-1.53c.24-.24.58-.35.92-.3.52.08.88.53 1.07 1.01a2.5 2.5 0 1 0 3.26-3.26c-.48-.2-.93-.56-1.01-1.07-.05-.34.06-.68.3-.92l1.53-1.53A2.4 2.4 0 0 1 12 2c.62 0 1.23.24 1.7.7l1.57 1.57c.23.23.56.34.88.29.49-.07.84-.5 1.02-.97a2.5 2.5 0 1 1 3.24 3.24c-.46.18-.89.53-.97 1.02z" ' + trait + '/>',
         // Kaby's own face (it wore « My account »'s person until 2026-11-26), the one of the welcome: a rounded square, two tall eyes, a smile.
         'kaby': '<rect x="3" y="3.5" width="18" height="17" rx="7" ' + trait + '/><path d="M9.3 9.2v2.6M14.7 9.2v2.6" ' + trait + '/><path d="M9.2 15.2c1.7 1.5 3.9 1.5 5.6 0" ' + trait + '/>',
