@@ -5,7 +5,7 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { computerToolKind, createComputerGuard, isDeniedApp, isDeniedSite, isSensitiveLabel, readTree, shellDrivesApps, shellVerdict } from './computer-guard.mjs'
+import { computerToolKind, createComputerGuard, hideSecrets, isDeniedApp, isDeniedSite, isSensitiveLabel, readTree, shellDrivesApps, shellVerdict } from './computer-guard.mjs'
 import { createGuardEngine, mountGuardHooks } from './guard-host.mjs'
 
 let pass = 0
@@ -190,6 +190,19 @@ console.log('\n── the same through a shell ──')
 }
 check('on a cloud computer the driver of its own virtual screen is left alone', createComputerGuard({ platform: 'linux' }).pre('s', 'mcp__cua-driver-mcp__click', {}) === null)
 
+console.log('\n── what a password field holds ──')
+{
+  const gone = (line, word = 'hunter2x') => { const r = hideSecrets(line); return !r.tree.includes(word) && r.exposed }
+  check('declared secure, or named so in its words, its identifier or the words before it', [
+    '- [1] AXTextField subrole=AXSecureTextField value="hunter2x"', '- [1] AXSecureTextField = "hunter2x"', '- [1] AXTextField value="hunter2x" placeholder="Password"', '- [1] AXTextField value="hunter2x" description="Mot de passe"',
+    '- [1] AXTextArea "Contraseña" value="hunter2x"', '- [1] AXTextField value="hunter2x" id="loginPasswordField"', '- AXStaticText "Password:"\n- [1] AXTextField value="hunter2x"', '- AXGroup "Passcode"\n  - [1] AXTextField value="hunter2x"',
+    '- [1] AXTextField subrole=AXSecureTextField value="hunter2x" selectedText="hunter2x" selection=[0,8]', '- [1] AXTextField value="hunter2x" placeholder="Password"\n  - AXStaticText = "hunter2x"', '- [1] AXTextField value="hunter2x" placeholder="Password"\n- AXStaticText "hunter2x"'
+  ].every((l) => gone(l)))
+  const other = '- [0] AXWindow "Change password"\n  - [1] AXTextField value="bob" placeholder="Name"\n  - [2] AXCheckBox "Show password" value="1"\n  - [3] AXButton "Forgot password"\n  - [4] AXTextField value="" placeholder="Password"'
+  check('nothing else is touched: a name, a box, a button, an empty field', hideSecrets(other).tree === other && hideSecrets(other).exposed === false)
+  check('dots are hidden too, and are no reason to refuse a picture', (() => { const r = hideSecrets('- [1] AXTextField subrole=AXSecureTextField value="••••"'); return !r.tree.includes('•') && !r.exposed })())
+}
+
 console.log('\n── in the hooks ──')
 const dir = mkdtempSync(join(tmpdir(), 'kb-computer-'))
 try {
@@ -204,6 +217,12 @@ try {
   const bare = []
   mountGuardHooks({ on: (n) => { if (n === 'tools/post-execute') throw Error('no such hook') }, provide: (n) => bare.push(n) }, createGuardEngine({ dir: null }))
   check('without both hooks the service is absent, so the driver stays off', bare.length === 0)
+  const raw = { appHandle: 'P', windowId: null, snapshotId: 'P1', tree: '- [0] AXWindow "Login"\n  - [1] AXTextField value="hunter2x" placeholder="Password"', windows: [], truncated: false }
+  await done({ method: 'getApp', params: {} }, { appHandle: 'P', name: 'Login', bundleId: 'test.login.app', running: true })
+  check('no picture of a window that was not read', (await run('cua', { method: 'screenshot', params: { appHandle: 'P', windowId: '1' } })).kind === 'deny')
+  const seen = await done({ method: 'getState', params: { appHandle: 'P' } }, raw)
+  check('a direct reading by the driver\'s own tool is cleaned before the model and the journal', seen.kind === 'accept' && seen.value.tree.includes('(hidden)') && !JSON.stringify(seen).includes('hunter2x') && seen.content === undefined, seen)
+  check('no picture while a password can be read', /secret-shown/.test((await run('cua', { method: 'screenshot', params: { appHandle: 'P', windowId: '1' } })).reason))
   check('a program is denied', (await run('cua_run_code', { code: '1' })).kind === 'deny')
   check('selecting an app, reading it, then Send: an approval card in plain words', (await run('cua', { method: 'getApp', params: { selector: 'x' } })).kind === 'allow' &&
     (await done({ method: 'getApp', params: {} }, { appHandle: 'A', name: 'KBProbe', bundleId: 'test.kbprobe.app', running: true })).kind === 'accept' &&

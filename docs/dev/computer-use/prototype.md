@@ -197,7 +197,7 @@ Seen on the real engine, without a window: the tools are offered and the step li
 
 ## Less time around the model (2026-12-19)
 
-Where the 3.7 s of the last trial went, on average: 0.3 s to choose the model in a new chat, 0.8 s to prepare the turn, 1.3 s for the first answer (four fifths of it hidden reasoning), 0.6 s in the window, 0.7 s for a closing answer. Coded since, tested on a made-up desk only, **not played with a real model**:
+Where the 3.7 s of the last trial went, on average: 0.3 s to choose the model in a new chat, 0.8 s to prepare the turn, 1.3 s for the first answer (four fifths of it hidden reasoning), 0.6 s in the window, 0.7 s for a closing answer. Coded since, then played (below):
 
 - The running applications come from `lsappinfo` (about 10 ms) instead of the driver's list, and the window is read while the engine prepares the step instead of after it. The driver still opens its connection for each new chat.
 - After a press, what comes next is looked for in a new reading rather than waited for; a press that shows nothing is given up after 300 ms instead of 450.
@@ -206,9 +206,13 @@ Where the 3.7 s of the last trial went, on average: 0.3 s to choose the model in
 - **Plain commands without a model** (`computer-instant.mjs`): scroll, next or previous tab, close the window, press a button by its exact name, write a quoted text in a field. The whole message has to be one of these sentences, and the button or the field has to be in the window, once. Same rules, cards and Stop.
 - The start of the prompt was compared between two new chats (dry run): system and tools are already the same to the letter, about 124,000 characters of 144,000. What differs comes after, in the order the engine sets. Nothing to change.
 
-A review found four faults, corrected: a message of an automation lifted Stop; a plan that was cut could have replaced a text in a field; what a password field shows was passed to the model by `computer_do` (macOS shows dots, an application may not; `cua getState` called directly is not filtered); a button that takes no press gave two cards.
+A review found four faults, corrected: a message of an automation lifted Stop; a plan that was cut could have replaced a text in a field; what a password field shows was passed to the model by the driver when an application does not mask it (now taken out of every reading, direct ones included); a button that takes no press gave two cards.
 
-The next gain is outside this code: DeepSeek thinks by default, and turning it off for this model would save about 0.4 to 0.7 s a task. Whether the provider honours it needs one paid call.
+**Played with a real model** (the same ten tasks, one run each, $0.116 in all). With thinking: 10/10, 3.2 s and 1.5 calls on average (3.7 s and 1.8 before), $0.005 a task, no action done twice. The first step starts 0.8 to 1.1 s after the chat is made.
+
+Without thinking (`thinking: disabled`, honoured by the provider: 0 reasoning tokens): the Mac was locked from the seventh task, so only the first six compare. 6/6 both ways, but **3.5 s and 2.0 calls against 2.95 s and 1.5 calls**: each answer is shorter, and the model sends its steps one by one or names the elements badly. Thinking stays on.
+
+Task 8, a plain reading, took 5.9 s: the model sent a `goal`, which costs a planning call. `goal` is offered only when a planner is set, since then (not played again).
 
 ## Left to do
 

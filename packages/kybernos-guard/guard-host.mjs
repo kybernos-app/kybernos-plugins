@@ -27,7 +27,7 @@ import {
   scanPromptInjection,
   scanSecrets
 } from './guard-rules.mjs'
-import { SNAPSHOT_MS, computerToolKind, createComputerGuard, shellVerdict } from './computer-guard.mjs'
+import { SNAPSHOT_MS, computerToolKind, createComputerGuard, hideSecrets, shellVerdict } from './computer-guard.mjs'
 import { createModels } from './computer-decide.mjs'
 import { createRecipes } from './computer-recipes.mjs'
 import { oneCall } from './computer-stream.mjs'
@@ -349,15 +349,21 @@ export function mountGuardHooks (ctx, engine) {
 
   try {
     const offPost = ctx.on('tools/post-execute', async (exec, result, next) => {
-      const upstream = typeof next === 'function' ? await next() : { kind: 'accept' }
+      let upstream = typeof next === 'function' ? await next() : { kind: 'accept' }
       if (computerToolKind(exec && exec.name) === 'cua' && isObj(result) && result.isError === true) { try { engine.computer.uncertain(computerSession(exec), exec.arguments, contentTextOf(result.content), exec.callId) } catch { /* nothing to remember */ } }
       if (computerToolKind(exec && exec.name) === 'cua' && isObj(result) && result.isError !== true) {
-        let v
-        try { v = engine.computer.post(computerSession(exec), exec.name, exec.arguments, result.value, exec.callId) } catch { v = computerError }
+        let v, value = result.value
+        try {
+          // What a password field holds is taken out here, before anything reads it: the rules, computer_do, the model and the journal all get the cleaned reading.
+          let exposed = false
+          if (isObj(value) && typeof value.tree === 'string') { const clean = hideSecrets(value.tree); exposed = clean.exposed; if (clean.tree !== value.tree) value = { ...value, tree: clean.tree } }
+          v = engine.computer.post(computerSession(exec), exec.name, exec.arguments, value, exec.callId, exposed)
+        } catch { v = computerError }
         if (v !== null) {
           computerRecord(exec, 'post', v)
           return { kind: 'block', feedback: [{ type: 'text', text: computerText(v) }] }
         }
+        if (value !== result.value && isObj(upstream) && upstream.kind === 'accept') { const { content, ...rest } = upstream; upstream = { ...rest, value } } // a content made by another rule was made from the raw reading
       }
       try {
         const pol = engine.getSettings()
@@ -366,7 +372,7 @@ export function mountGuardHooks (ctx, engine) {
         if (!isObj(exec) || !isUntrustedOutputTool(exec.name)) return upstream
         if (!isObj(result)) return upstream
 
-        const text = contentTextOf(upstream.content !== undefined ? upstream.content : result.content)
+        const text = contentTextOf(upstream.content !== undefined ? upstream.content : result.content) // the raw one when a password was taken out: only looked at, never passed on
         const hits = scanPromptInjection(text)
         if (hits.length === 0) {
           if (pol.guardBrowser === true && pol.mode === 'enforce' && isBrowserTool(exec.name)) {

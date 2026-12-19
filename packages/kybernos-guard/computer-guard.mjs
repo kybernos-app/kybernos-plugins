@@ -117,6 +117,37 @@ const TEXT_ROLES = new Set(['AXTextField', 'AXTextArea', 'AXComboBox'])
 const CONTENT_ROLES = new Set(['AXStaticText', 'AXCell', 'AXRow', 'AXOutlineRow', 'AXWindow', 'AXHeading'])
 const unquote = (s) => { try { return JSON.parse(s.replace(/\\u\{([0-9a-fA-F]+)\}/g, (m, h) => String.fromCodePoint(parseInt(h, 16))).replace(/\\'/g, "'").replace(/\\0/g, '')) } catch { return s.slice(1, -1) } }
 
+// A password is never read nor written, also in a field that the application forgot to declare as one: its name, its identifier, or the words just before it say so.
+const PASSWORD_RE = /(?<!\p{L})(?:passwords?|passwd|pwd|pass ?codes?|pass ?phrases?|pin(?: code)?|code pin|mots? de passe|code secret|recovery phrase|secret phrase|phrase secrete|contrasenas?|senhas?|passwort|kennwort|wachtwoord|parola d['’]ordine|haslo|lozinka|sifre|парол[ья])(?!\p{L})|密码|密碼|パスワード|暗証番号|비밀번호|كلم[ةه] (?:المرور|السر)/iu
+const PASSWORD_ID_RE = /passw|pass(?:code|phrase)|(?:^|[^a-z])pwd|motdepasse|mot[-_]de[-_]passe/i
+const CONTROLS = new Set(['AXButton', 'AXCheckBox', 'AXRadioButton', 'AXSwitch', 'AXLink', 'AXMenuItem', 'AXMenuButton', 'AXPopUpButton', 'AXTab', 'AXImage', 'AXWebArea', 'AXDisclosureTriangle', 'AXStaticText', 'AXHeading', 'AXWindow', 'AXGroup', 'AXCell', 'AXRow', 'AXOutlineRow'])
+export const saysPassword = (text) => PASSWORD_RE.test(fold(text))
+const HIDDEN = '"(hidden)"'
+const MASKED = /^[\s•●∙⦁·*‧⬤]*$/u // what macOS shows in place of a password
+
+/**
+ * A reading without what its password fields hold: { tree, exposed }. `exposed`: one of them was readable, so a picture of the window would show it too.
+ * Names stay, so that the field can be spoken of; its value, its selection, all that is inside it, and the same text repeated alone elsewhere go.
+ */
+export function hideSecrets (tree) {
+  const { secrets } = readTree(tree)
+  if (secrets.size === 0) return { tree, exposed: false }
+  const shown = new Set([...secrets.values()].flatMap((x) => [x.el.value, x.el.selected, ...(x.inside ? [x.el.name, x.el.label] : [])]).filter((v) => v !== '' && !MASKED.test(v)))
+  const QUOTED = /\sactions=\[(?:"(?:[^"\\]|\\.)*"|[^\]"])*\]|(?:([A-Za-z]+)=|(= ))?("(?:[^"\\]|\\.)*")|\sselection=\[[^\]]*\]|\s(?:value|selectedText|valueDescription)=[^\s"]\S*/g
+  const lines = tree.split('\n').map((line, i) => {
+    const secret = secrets.get(i)
+    return line.replace(QUOTED, (all, key, eq, quoted) => {
+      if (/^\sactions=/.test(all)) return all
+      if (quoted === undefined) return secret === undefined ? all : /^\sselection/.test(all) ? '' : all.slice(0, all.indexOf('=') + 1) + HIDDEN
+      const text = unquote(quoted), put = (key ? key + '=' : eq || '') + HIDDEN
+      if (text === '') return all
+      if (shown.has(text) && (text.length > 3 || secret !== undefined)) return put
+      return secret !== undefined && (secret.inside || eq || (key && !['description', 'help', 'placeholder', 'id', 'url'].includes(key))) ? put : all
+    })
+  })
+  return { tree: lines.join('\n'), exposed: shown.size > 0 }
+}
+
 /** One line of the driver's tree (`- [5] AXButton "Send" description="…"`), or null. Quoted text is escaped by the driver, so a page cannot forge a line. */
 export function parseTreeLine (line) {
   const m = /^(\s*)- (?:\[([^\]]+)\] )?(AX\w+|\S+)(.*)$/.exec(line)
@@ -127,12 +158,13 @@ export function parseTreeLine (line) {
   const bare = rest.replace(/(?:([A-Za-z]+)=|(= ))?("(?:[^"\\]|\\.)*")/g, (all, key, eq, quoted) => { const k = key || (eq ? 'value' : 'title'); if (texts[k] === undefined) texts[k] = unquote(quoted); return ' ' })
   const subrole = (/\bsubrole=(\S+)/.exec(bare) || [])[1] || ''
   const isText = TEXT_ROLES.has(m[3])
+  const name = [texts.title, texts.description, texts.help, texts.placeholder].filter(Boolean).join(' ').slice(0, 400) // the label without the value, which a press may change
   return {
     level: m[1].length / 2,
     id: m[2] === undefined ? null : m[2],
     role: m[3],
     subrole,
-    secure: /secure/i.test(subrole) || /secure/i.test(m[3]),
+    secure: /secure|password/i.test(subrole + ' ' + m[3]) || (!CONTROLS.has(m[3]) && (isText || texts.value !== undefined) && (saysPassword(name) || PASSWORD_ID_RE.test(texts.id || ''))),
     focused: /(?:^|\s)focused(?=\s|$)/.test(bare),
     text: isText,
     url: texts.url || '',
@@ -141,7 +173,7 @@ export function parseTreeLine (line) {
     disabled: /(?:^|\s)disabled(?=\s|$)/.test(bare),
     writable: !/\bvalueWritable=false\b/.test(bare),
     label: [texts.title, texts.description, texts.help, texts.placeholder, isText ? '' : texts.value].filter(Boolean).join(' ').slice(0, 400),
-    name: [texts.title, texts.description, texts.help, texts.placeholder].filter(Boolean).join(' ').slice(0, 400), // the label without the value, which a press may change
+    name,
     identifier: texts.id || ''
   }
 }
@@ -152,13 +184,19 @@ export function readTree (tree) {
   let focus = null
   const sites = []
   const disabled = [] // the driver gives them no number
-  let sensitive = false
-  for (const line of str(tree).split('\n')) {
+  const secrets = new Map() // line number -> a password field, or what is inside one
+  let sensitive = false, last = null
+  for (const [at, line] of str(tree).split('\n').entries()) {
     const el = parseTreeLine(line)
     if (el === null) continue
     while (open.length > 0 && open[open.length - 1].level >= el.level) open.pop()
     // A web button often carries its words in a child: a control without words of its own borrows them.
     for (const up of open) if (up.own === '' && !up.text && el.label !== '' && up.label.length < 200) up.label = (up.label + ' ' + el.label).trim()
+    const up = open[open.length - 1]
+    if (el.text && el.name === '' && ((last !== null && last.level === el.level && last.role === 'AXStaticText' && saysPassword(last.label)) || (up !== undefined && ['AXGroup', 'AXCell', 'AXRow'].includes(up.role) && saysPassword(up.name)))) el.secure = true
+    const inside = open.some((x) => x.secure)
+    if (inside || el.secure) { el.secure = true; secrets.set(at, { el, inside }) }
+    last = el
     el.own = el.label
     el.inPage = open.some((up) => up.role === 'AXWebArea')
     open.push(el)
@@ -168,7 +206,7 @@ export function readTree (tree) {
     if (el.role === 'AXWebArea' && el.url !== '') sites.push(el.url)
   }
   for (const el of elements.values()) if (!el.text && !CONTENT_ROLES.has(el.role) && isSensitiveLabel(el.label)) sensitive = true
-  return { elements, focus, sites, sensitive, disabled }
+  return { elements, focus, sites, sensitive, disabled, secrets }
 }
 
 // ── somebody else is writing ──
@@ -387,7 +425,10 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       const typed = str(p.text) || str(p.value)
       if (/^\S+$/.test(typed.trim()) && !/^[^/]*@/.test(typed.trim()) && deniedSite(typed.trim())) return siteRefused()
     }
-    if (method === 'screenshot') return ALLOW
+    if (method === 'screenshot') {
+      if (seen === undefined) return readFirst('What this window shows is not known yet.')
+      return seen.exposed ? block('secret-shown', 'A password can be read in this window, so no picture of it is taken. Read it with getState instead: the password is left out.', 'Un mot de passe est lisible dans cette fenêtre : pas de capture.') : ALLOW
+    }
     if (method === 'drag') return ask('drag', 'Drag something in ' + app.name + '.', 'Faire glisser un élément dans ' + app.name + '.')
     if (method === 'toggleMouse') return p.direction === 'up' ? ALLOW : ask('mouse-hold', 'Hold the mouse button in ' + app.name + '.', 'Maintenir le bouton de la souris dans ' + app.name + '.')
 
@@ -484,7 +525,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       return block('use-steps', 'Use computer_do for this: { "app": "<name or bundle id>", "steps": [...] } selects the app, runs all your steps and shows the window afterwards, in one call. Keep cua for what it cannot do (drag, scroll, menus, screenshots); a second cua call goes through.', 'Outil plus rapide disponible.')
     },
     /** After a call: remembers what it showed. A refusal here keeps the result from the model. */
-    post (session, name, args, value, callId = '') {
+    post (session, name, args, value, callId = '', exposed = false) {
       if (computerToolKind(name) !== 'cua' || !isObj(args)) return null
       const s = stateOf(session)
       if (args.method === 'getApp') {
@@ -507,7 +548,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       const title = nameOf(s, value.appHandle), bare = bareTree(value.tree)
       for (const d of s.deeds) if (d.app === title && d.tree !== undefined && d.tree !== bare) d.changed = true
       s.views.set(title, { tree: bare, controls: controls(read), values: new Map([...read.elements.values()].filter((el) => el.text && !el.secure).map((el) => [title + ' ' + signOf(el), el.value])) })
-      s.seen.set(value.appHandle, { at, stale: false, focus: read.focus, sites: read.sites, sensitive: read.sensitive, truncated: value.truncated === true || value.hasUnreadableElements === true })
+      s.seen.set(value.appHandle, { at, stale: false, exposed, focus: read.focus, sites: read.sites, sensitive: read.sensitive, truncated: value.truncated === true || value.hasUnreadableElements === true })
       return app !== undefined && app.browser && read.sites.some(deniedSite) ? siteRefused() : null
     },
     /** A call that ended in an error: unless the driver says that it did nothing, it may have acted. */

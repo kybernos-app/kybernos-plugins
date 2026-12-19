@@ -30,8 +30,7 @@ const str = (v) => (typeof v === 'string' ? v : '')
 
 /** The tree without what the model does not use (writability, selection, advertised actions). Quoted text is left as it is. */
 export const compactTree = (tree) => {
-  const open = str(tree).replace(/^\s*- (?:\[[^\]]+\] )?AX\w+(?: \w+)* subrole=AXSecure.*$/gm, (line) => line.replace(/(\svalue=)"(?:[^"\\]|\\.)*"/, '$1"(hidden)"')) // macOS shows dots there; an application that does not is no reason to pass it on
-  const lean = open.replace(/("(?:[^"\\]|\\.)*")|\s(?:valueWritable|selectionWritable)=(?:true|false)|\sselection=\[[^\]]*\]|\sactions=\[(?:"(?:[^"\\]|\\.)*"|[^\]"])*\]/g, (all, quoted) => quoted || '')
+  const lean = str(tree).replace(/("(?:[^"\\]|\\.)*")|\s(?:valueWritable|selectionWritable)=(?:true|false)|\sselection=\[[^\]]*\]|\sactions=\[(?:"(?:[^"\\]|\\.)*"|[^\]"])*\]/g, (all, quoted) => quoted || '')
   return lean.length > MAX_TREE ? lean.slice(0, lean.lastIndexOf('\n', MAX_TREE)) + '\n(cut: the window has more; read it with cua getState)' : lean
 }
 
@@ -504,7 +503,7 @@ export function stepsTool (tools, { decide = async () => null, plan, planner = f
     name: STEPS_TOOL,
     description: 'Work in one application of this Mac: give the app and, when you know them, all the steps you need; the answer holds the window as it is afterwards. ' +
       'It replaces cua, which takes one operation per call and is only for what this cannot do (drag, scroll, menus, pictures): no capability check and no list of applications first. ' +
-      (planner ? 'Give goal: a planner that sees the window writes the steps and they run. ' : 'When the person named the fields and buttons, send every step in the first call, with their words: no reading first. When you do not know the window and the work is all in it, give goal instead of steps: a planner that sees the window writes and runs them. ') +
+      (planner ? 'Give goal: a planner that sees the window writes the steps and they run. ' : 'When the person named the fields and buttons, send every step in the first call, with their words: no reading first. When you do not know the window, read it with the app alone, then send the steps. ') +
       'Put the whole request in one call, even when a field is written twice, and always write say, the sentence that ends your answer: when everything went through, the person gets it at once and you are not called again; when something did not, it is thrown away and you answer yourself, so write it as if all went well. ' +
       'say is "" in three cases only: you will have something left to do after this call, the answer is something in the window that you cannot foresee, or you only read (the app alone). ' +
       'What a field holds afterwards is foreseen with a place filled for you: {{Message}} is its text, {{Message = Draft | still there | gone}} picks the first ending when it holds exactly Draft, else the second. ' +
@@ -534,7 +533,8 @@ export function stepsTool (tools, { decide = async () => null, plan, planner = f
             }
           }
         } }),
-        goal: { type: 'string', description: (planner ? 'What' : 'Instead of steps: what') + ' to do in this window, with every text to write, in full.' },
+        // Without a planner set, a goal is one more model call: 3 s lost on a plain reading (trial of 2026-12-19). It still runs when a model sends one.
+        ...(planner ? { goal: { type: 'string', description: 'What to do in this window, with every text to write, in full.' } } : {}),
         say: { type: 'string', description: 'The short sentence for the person, in their language, as if all of the request was done. Shown only if it was. "" when work is left after this call, when the answer has to be read in the window, or when you only read.' }
       }
     },

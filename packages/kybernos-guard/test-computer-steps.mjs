@@ -64,6 +64,7 @@ function desk ({ answer = async () => 'allowed-once', onPress = () => {}, onRead
       try { value = driver(exec.arguments.method, exec.arguments.params) } catch (e) { return { results: [{ callId: c.id, result: { isError: true, content: [{ type: 'text', text: 'Error: ' + e.message }] } }], additionalContexts: [] } }
       const result = { isError: false, value, content: [{ type: 'text', text: JSON.stringify(value) }] }
       const after = await hooks['tools/post-execute'](exec, result, async () => ({ kind: 'accept' }))
+      if (after.kind === 'accept' && after.value !== undefined) { result.value = after.value; result.content = [{ type: 'text', text: JSON.stringify(after.value) }] } // as the engine does
       if (after.kind === 'block') return { results: [{ callId: c.id, result: { isError: true, content: after.feedback } }], additionalContexts: [] }
       return { results: [{ callId: c.id, result }], additionalContexts: after.additionalContexts || [] }
     }
@@ -482,7 +483,10 @@ console.log('steps run while the call is being written')
 
 console.log('what the review of 2026-12-19 found')
 {
-  check('what a password field holds never goes to the model', !/secret/.test(compactTree('- [2] AXTextField subrole=AXSecureTextField value="my secret" placeholder="Password"')) && /value="Draft"/.test(compactTree('- [1] AXTextField value="Draft" placeholder="Message"')))
+const pw = desk(); pw.w.extra = ['  - [20] AXStaticText "Password"', '  - [21] AXTextField value="hunter2x"']
+  const shown = await pw.run()
+  check('a password that the application shows in clear never goes to the model', shown.ok && !JSON.stringify(shown).includes('hunter2x') && shown.tree.includes('(hidden)'), shown.tree)
+  check('nor is that field written', !(await pw.run([{ do: 'set', target: '21', text: 'x' }])).ok && !pw.sent.includes('setValue'))
   const d = desk({ onPress: visible }); d.w.message = 'A long draft'
   await d.later[0][1]({ step: 1, agent: d.agent, messages: [], signal: new AbortController().signal }, async () => ({ kind: 'enter', messages: [] }))
   const cut = async function * () { yield { type: 'tool-call-delta', index: 0, id: 'x', name: 'computer_do', argumentsDelta: '{"app":"KBProbe","steps":[{"do":"set","target":"Message","text":"New"},' }; await new Promise((resolve) => setTimeout(resolve, 80)); throw Error('network') }
