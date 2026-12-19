@@ -804,13 +804,15 @@ window.__ModuleLoader__.load({
     }
     const viaTxt = (via, tr) => {
       const v = String(via || '')
+      // The decision model of this computer did not answer in time: what read the request instead comes after.
+      if (tr && tr.ici && typeof tr.ici.model === 'string') return kt(tr.ici.model + ' n’a pas répondu à temps sur cet ordinateur. ', tr.ici.model + ' did not answer in time on this computer. ') + viaTxt(v, { ...tr, ici: undefined })
       // The decision model set was refused (its provider to accept, an unknown model): Jev read the request instead.
       if (tr && tr.repli && v.indexOf('decision:') === 0) return (tr.repli.code === 'provider_not_accepted' ? kt(nomCourt(tr.repli.from) + ' est servi par un fournisseur que ton espace doit d’abord accepter. ', nomCourt(tr.repli.from) + ' is served by a provider your workspace must accept first. ') : kt(nomCourt(tr.repli.from) + ' a refusé la demande. ', nomCourt(tr.repli.from) + ' refused the request. ')) + kt('Lu par ', 'Read by ') + nomCourt(v.slice(9)) + kt(' à sa place.', ' in its place.')
       if (v === 'prive') return kt('Lu sur cet ordinateur (données privées).', 'Read on this computer (private data).')
       if (v === 'person') return kt('Corrigé par toi.', 'Corrected by you.')
       if (v.indexOf('decision:') === 0) return kt('Lu par ', 'Read by ') + nomCourt(v.slice(9)) + kt(' (modèle de décision).', ' (decision model).')
       if (v.indexOf('cloud:') === 0) return kt('Lu par ', 'Read by ') + nomCourt(v.slice(6)) + '.'
-      if (v.indexOf('local:') === 0) return kt('Lu par ', 'Read by ') + v.slice(6) + kt(' sur cet ordinateur.', ' on this computer.')
+      if (v.indexOf('local:') === 0) return kt('Lu sur cet ordinateur par ', 'Read on this computer by ') + v.slice(6) + '.'
       if (v === 'rules-fallback') return kt('Le modèle de décision n’a pas répondu : règles simples.', 'The decision model did not answer: simple rules.')
       return kt('Lu par les règles simples.', 'Read by the simple rules.')
     }
@@ -1038,7 +1040,11 @@ window.__ModuleLoader__.load({
       // « Private » mode (and « 100 % privé »): Kybernos Cloud never reads the request; a cloud choice reads as « Mon GPU », else this computer.
       const priveForce = reg.mode === 'private' && reg.decider === 'cloud'
       const nomGpu = (cle) => String(cle || '').split('/').pop().replace(/@[0-9a-f-]{36}$/i, '')
+      // Nothing chosen and the decision model of this computer is installed: it reads, the one above only when it does not answer.
+      const ici = reg.decider === 'cloud' && reg.deciderModel === '' && typeof info.ici === 'string' ? info.ici : ''
+      const relais = decisions[0] ? decisions[0].nom : ''
       const valeurDec = reg.decider === 'rules' ? 'rules'
+        : ici !== '' ? 'local:' + ici
         : (reg.decider === 'gpu' || (priveForce && gpuEff !== undefined)) ? 'gpu:' + (gpuEff ? gpuEff.cle : '')
         : (reg.decider === 'local' || localForce || priveForce ? 'local:' + localEff : 'cloud:' + (reg.deciderModel || (decisions[0] ? decisions[0].cle : (decideurs[0] ? decideurs[0].cle : ''))))
       const choisirDec = (v) => {
@@ -1049,7 +1055,9 @@ window.__ModuleLoader__.load({
       }
       const decCourant = decideurs.find((x) => 'cloud:' + x.cle === valeurDec)
       const decDecision = decisions.find((x) => 'cloud:' + x.cle === valeurDec)
-      const decLigne = valeurDec.indexOf('gpu:') === 0
+      const decLigne = ici !== ''
+          ? kt('Sur cet ordinateur · gratuit · la demande n’est pas envoyée pour être triée. ', 'On this computer · free · the request is not sent anywhere to be sorted. ') + (relais !== '' && reg.mode !== 'private' && reg.mode !== 'local' ? kt('S’il ne répond pas, ' + relais + ' prend le relais.', 'If it does not answer, ' + relais + ' takes over.') : kt('S’il ne répond pas, les règles simples prennent le relais.', 'If it does not answer, the simple rules take over.'))
+        : valeurDec.indexOf('gpu:') === 0
           ? kt('Mon GPU · la demande ne sort pas de tes GPU · payé sur tes crédits. Tant que le GPU se réveille, les règles simples décident.', 'My GPU · the request does not leave your GPUs · paid from your credits. While the GPU wakes up, the simple rules decide.')
         : priveForce
           ? kt('Mode « Privé » : la demande est lue sur cet ordinateur (Ollama), Kybernos Cloud ne la voit pas.', '“Private” mode: the request is read on this computer (Ollama); Kybernos Cloud does not see it.')

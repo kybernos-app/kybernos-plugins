@@ -18,7 +18,7 @@
   "use": "classify",
   "reco": true,
   "role": {
-    "fr": "Classe une demande : langue, document, spam, humeur",
-    "en": "Sorts a request: language, document, spam, mood"
+    "fr": "Lit tes demandes pour Auto Mode et voit les données privées",
+    "en": "Reads your requests for Auto Mode and spots private data"
   }
 }

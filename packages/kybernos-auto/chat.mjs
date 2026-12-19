@@ -22,6 +22,7 @@ import { readFileSync } from 'node:fs'
 import { scenarioDe, texteDe } from './demo.mjs'
 import { empreinte } from './memoire.mjs'
 import { nomRoute, refusAcces, refusCle } from './cles.mjs'
+import { ollamaBase, remote } from './local-reader.mjs'
 import { LEVELS, FIELDS, STYLES, pourquoiChoix, decider, lireDemande, lectureSure, promptDecision, questionsDecision, lectureDecision, jsonDansTexte, vueDecision, reglesApplicables, recetteApplicable, reglesDuChat, conforme, suiteDuChat, plusDeReflexion } from './routing.mjs'
 import { detecterPrivees } from './detection-privee.mjs'
 
@@ -334,12 +335,13 @@ export const effortDuStyle = (style, ids) => {
 }
 
 /** The models Ollama has on this computer (names), or null when it does not answer. */
-export async function modelesOllama (base = 'http://127.0.0.1:11434', faire = fetch) {
+export async function modelesOllama (base = ollamaBase(), faire = fetch) {
   try {
     const r = await faire(base + '/api/tags', { signal: AbortSignal.timeout(1500) })
     if (!r.ok) return null
     const j = await r.json()
-    return Array.isArray(j && j.models) ? j.models.map((m) => m && m.name).filter((x) => typeof x === 'string' && x !== '') : null
+    // A model Ollama runs on its own servers is not one of this computer.
+    return Array.isArray(j && j.models) ? j.models.filter((m) => m && !remote(m)).map((m) => m.name).filter((x) => typeof x === 'string' && x !== '') : null
   } catch (e) { return null }
 }
 
@@ -392,6 +394,29 @@ export function createChatRouting (io) {
     return politique.v
   }
 
+  /** A request read by a decision model of this computer, or null (absent, late, failed): the reader set before takes over, and `trace.ici` says why. */
+  const lireIci = async (modele, texte, reg, base, regles, trace) => {
+    const questions = (await lirePolitique()).questions || questionsDecision()
+    const t0 = now()
+    const r = await io.lecteurLocal.ask(modele, texte, { questions, priv: reg.prive })
+    const o = r.body === undefined ? null : lectureDecision(r.body)
+    if (o === null) { trace.ici = { model: modele, code: r.code || 'unreadable', ms: Math.max(0, now() - t0) }; return null }
+    // It hesitates between « anything else » and the field the plain words name (a balance sheet: 0.60 and 0.35): the words settle it. Never for a
+    // picture or a video, where a wrong field changes who answers.
+    const champ = r.body.answers.find((a) => a.name === 'field')
+    const chance = champ === undefined ? undefined : champ.probabilities.find((p) => p.value === regles.field)
+    if (o.field === 'generic' && ['generic', 'image', 'video'].indexOf(regles.field) < 0 && chance !== undefined && chance.probability >= 0.25) o.field = regles.field
+    const s = lectureSure(o, regles)
+    // It can only add private data to what the rules saw, never take any away.
+    const prive = regles.sensible ? regles.prive : (reg.prive ? r.body.private : null)
+    const sensible = regles.sensible || prive !== null
+    return {
+      sig: { ...base, field: s.field, level: s.level, style: sensible && s.style === 'direct' ? 'agent' : s.style, sensible, prive },
+      via: 'local:' + modele,
+      trace: { ...trace, model: 'local:' + modele, request: { model: modele, input: String(texte).slice(0, 4000), questions }, ms: Math.max(0, now() - t0), answer: { answers: r.body.answers, usage: r.body.usage } }
+    }
+  }
+
   /** Read a request: private data first, on this computer; then the decision model (never sent private data); else the rules. */
   async function lire (texte, reg, cat, mem = null) {
     const regles = lireDemande(texte, { prives: reg.privateList })
@@ -399,9 +424,16 @@ export function createChatRouting (io) {
     // The trace: what each reader said, shown as JSON on the « Try it » of the AI Routing page.
     const trace = { rules: { field: regles.field, level: regles.level, style: regles.style, sensible: regles.sensible }, model: null, request: null, ms: null, answer: null, raw: null }
     // A #privacy rule of the memory covers this request: it is read here only, never sent to a decision model in the cloud.
-    if (mem !== null) { trace.memoire = mem.notes; return { sig: base, via: 'memoire', trace } }
+    if (mem !== null) trace.memoire = mem.notes
+    if (reg.decider === 'rules') return { sig: base, via: mem !== null ? 'memoire' : (regles.sensible && reg.prive ? 'prive' : 'rules'), trace }
+    // A decision model of this computer reads first when nothing else was chosen (owner, 2026-12-19): private data too, since nothing leaves.
+    const ici = reg.decider === 'cloud' && reg.deciderModel === '' && io.lecteurLocal ? await io.lecteurLocal.reader() : null
+    if (ici !== null) {
+      const lu = await lireIci(ici, texte, reg, base, regles, trace)
+      if (lu !== null) return lu
+    }
+    if (mem !== null) return { sig: base, via: 'memoire', trace }
     if (regles.sensible && reg.prive) return { sig: base, via: 'prive', trace }
-    if (reg.decider === 'rules') return { sig: base, via: 'rules', trace }
     const delai = io.delaiMs || DELAI_DECISION_MS
     let brut = null
     let via = 'rules'
@@ -424,9 +456,11 @@ export function createChatRouting (io) {
       // The model set for it when Ollama has it, else the first one Ollama has: a default never installed is no decider.
       const installes = typeof io.modelesOllama === 'function' ? await io.modelesOllama() : null
       const local = Array.isArray(installes) && installes.length > 0 && installes.indexOf(reg.localModel) < 0 ? installes[0] : reg.localModel
+      // A model that labels cannot answer a prompt: it is asked its own way.
+      if (io.lecteurLocal && await io.lecteurLocal.decides(local)) return await lireIci(local, texte, reg, base, regles, trace) || { sig: base, via: 'rules-fallback', trace }
       trace.model = 'local:' + local
       trace.request = { prompt: promptDecision(texte) }
-      brut = await (io.ollama || ((m, p, d) => demanderOllama('http://127.0.0.1:11434', m, p, d)))(local, promptDecision(texte), delai)
+      brut = await (io.ollama || ((m, p, d) => demanderOllama(ollamaBase(), m, p, d)))(local, promptDecision(texte), delai)
       if (brut !== null) via = 'local:' + local
     } else {
       // A decision model (Jev and the others) when the one set is one, or when none is set and Kybernos Cloud has some; else a language model.
@@ -567,7 +601,7 @@ export function createChatRouting (io) {
       const qs = Array.isArray(r.questions) ? r.questions : []
       if (!neuve && qs.length > 0 && qs[qs.length - 1].cle === cle) return
       let prive = false
-      try { prive = lireDemande(texte, { prives: priveRegle }).sensible === true } catch (e) { prive = true }
+      try { prive = lireDemande(texte, { prives: priveRegle }).sensible === true || (Number.isFinite(tour) && r.sig !== null && typeof r.sig === 'object' && r.sig.sensible === true) } catch (e) { prive = true }
       // A call whose text is not kept (kybernos-call, « Call history »): none of its words here either.
       if ((globalThis[Symbol.for('kybernos.temporarySessions')]?.keep?.(id) ?? null) !== null) prive = true
       const court = texte.replace(/\s+/g, ' ').trim()
@@ -1391,7 +1425,9 @@ export function createChatRouting (io) {
     } catch (e) { return next() }
   }
 
-  return { decide, reprendre, onPreStep, onRequestError, onStream, onLlmStream, reglages, armerDemo }
+  /** The model of this computer that reads the requests when nothing else was chosen, or null. */
+  const lecteurIci = async () => (io.lecteurLocal ? io.lecteurLocal.reader() : null)
+  return { decide, lecteurIci, reprendre, onPreStep, onRequestError, onStream, onLlmStream, reglages, armerDemo }
 }
 
 /** Read a JSON object file, `{}` when absent or broken. */
