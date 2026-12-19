@@ -34,6 +34,13 @@ const check = (label, ok, detail) => {
  */
 const PHONE_READS = [
   {
+    bundle: 'kybernos-guard', path: '/kybernos-guard/computer/stop', whole: true,
+    why: 'not a read: the Stop of Computer use. It cancels what Kaby is doing on the computer and opens nothing, so a person away from their desk (or whoever holds the phone) can only make it safer. The setting that could loosen the guard stays refused.',
+    read: {},
+    writes: [],
+    siblings: ['/kybernos-guard/settings'],
+  },
+  {
     bundle: 'kybernos-search', path: '/kybernos-search/query', whole: true,
     why: 'a search of the index the desktop kept on disk (store.mjs `query`: nothing is read from a journal, nothing is written); it is a POST only so that the text of the chats is not served to a GET before DSH\'s login, and the phone shows the same chats. Its siblings `start` and `reindex` read every journal again and stay refused.',
     read: { q: 'audit-probe' },

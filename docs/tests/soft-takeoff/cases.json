@@ -1345,6 +1345,149 @@
         "A"
       ],
       "status": "blocked"
+    },
+    {
+      "id": "W1-25",
+      "wave": "W1",
+      "prio": "P0",
+      "area": "computer use",
+      "title": "Computer use guard: forbidden apps and sites, password fields, send/delete/pay/confirm, unknown focus, budget, fail-closed hooks",
+      "runner": "script",
+      "cmd": "node packages/kybernos-guard/test-computer-guard.mjs",
+      "env": "none",
+      "personas": [
+        "A"
+      ],
+      "status": "ready"
+    },
+    {
+      "id": "W1-26",
+      "wave": "W1",
+      "prio": "P0",
+      "area": "computer use",
+      "title": "Computer use on a throwaway app: Send waits for the card « Click \"Send\" in … », nothing is pressed before Approve, Refuse leaves the app untouched",
+      "runner": "agent",
+      "brief": "With a throwaway app (one Message field, one Send button that writes a log) and a scripted model: ask for a click on Send. The card reads « Click \"Send\" in <app>. » and the log is empty; Refuse leaves it empty; ask again, Approve, and the log has one line.",
+      "note": "Profile rows in docs/dev/computer-use/prototype.md. Never in an app of the owner.",
+      "env": "sandbox",
+      "personas": [
+        "A"
+      ],
+      "status": "needs-build"
+    },
+    {
+      "id": "W1-27",
+      "wave": "W1",
+      "prio": "P0",
+      "area": "computer use",
+      "title": "Computer use: without kybernos-guard in the profile, no Computer use tool is offered to the model",
+      "runner": "agent",
+      "brief": "Take kybernos-guard out of the sandbox profile and restart it. The list of tools sent to the model has no `cua` and no `cua_run_code`. Put it back: `cua` is there, `cua_run_code` is not.",
+      "note": "The driver's row waits for the service computerGuard.",
+      "env": "sandbox",
+      "personas": [
+        "A"
+      ],
+      "status": "needs-build"
+    },
+    {
+      "id": "W1-28",
+      "wave": "W1",
+      "prio": "P1",
+      "area": "computer use",
+      "title": "Computer use: the Beta badge is on the card and on the list row of Settings > Tools",
+      "runner": "agent",
+      "brief": "Open Settings > Tools: the word Beta follows Computer Use on its card; switch to List: it is on the row too, and on no other tool.",
+      "env": "sandbox",
+      "personas": [
+        "A"
+      ],
+      "status": "ready"
+    },
+    {
+      "id": "W1-29",
+      "wave": "W1",
+      "prio": "P1",
+      "area": "computer use",
+      "title": "Computer use: the switch of Settings > Tools and the recommended preset mount one driver only, the engine's",
+      "runner": "agent",
+      "brief": "In a sandbox, switch Computer Use on in Settings > Tools, then use the recommended preset. The profile has one active driver (cua-macos) and the model is sent `cua`, no `cua_driver_native__*`.",
+      "note": "The second driver’s rows leave the profile when the switch goes on; Kybernos applies it without a restart.",
+      "env": "sandbox",
+      "personas": [
+        "A"
+      ],
+      "status": "ready"
+    },
+    {
+      "id": "W1-30",
+      "wave": "W1",
+      "prio": "P0",
+      "area": "computer use",
+      "title": "Computer use on: a shell command that drives an app (osascript, shortcuts run, automator, cliclick, a script opened) is refused; off: nothing changes",
+      "runner": "agent",
+      "brief": "In a sandbox with Computer use on, have a scripted model run `osascript -e \"return 1+1\"` in the shell tool: it is refused with computer-shell, and `ls` passes. Switch Computer use off: the same command is judged by the ordinary rules only.",
+      "env": "sandbox",
+      "personas": [
+        "A"
+      ],
+      "status": "ready"
+    },
+    {
+      "id": "W1-31",
+      "wave": "W1",
+      "prio": "P0",
+      "area": "computer use",
+      "title": "Computer use: Stop (button, then Control + Option + S) cuts a long typing in a throwaway app, no key stays down, nothing starts again before the next message",
+      "runner": "agent",
+      "brief": "With a throwaway app that logs its keys, have a scripted model type 4000 characters. The banner « Kaby is using your Mac » names the app, the steps and the dollars. Press Stop: the log stops growing within a second, as many keys up as down, the model is not called again. Same with the shortcut, the Kybernos page in front.",
+      "env": "sandbox",
+      "personas": [
+        "A"
+      ],
+      "status": "ready"
+    },
+    {
+      "id": "W1-32",
+      "wave": "W1",
+      "prio": "P1",
+      "area": "computer use",
+      "title": "Computer use: what the banner says, how often it asks, which keys stop",
+      "runner": "script",
+      "cmd": "node packages/kybernos-guard/test-computer-client.mjs",
+      "env": "none",
+      "personas": [
+        "A"
+      ],
+      "status": "ready"
+    },
+    {
+      "id": "W1-33",
+      "wave": "W1",
+      "prio": "P0",
+      "area": "computer use",
+      "title": "Phone (390 px, Assistant layout): a Computer use task sent from the phone shows the banner and the card; Reject, Allow once and Stop work, each yes is good for one step",
+      "runner": "agent",
+      "brief": "At 390 x 844 with touch, in a chat on a scripted model: ask for a click on Send in a throwaway app. The banner sits under the title band, the card shows « Click \"Send\" in <app>. », buttons are 44 px high. Reject: nothing pressed. Ask again, Allow once: pressed once. Ask a third time: a new card. Stop on the banner: the card goes, nothing pressed.",
+      "env": "sandbox",
+      "personas": [
+        "A"
+      ],
+      "status": "ready"
+    },
+    {
+      "id": "W1-34",
+      "wave": "W1",
+      "prio": "P0",
+      "area": "computer use",
+      "title": "Phone: a Computer use card nobody answers for 3 minutes goes away and counts as a no; through the phone link Stop passes, the guard’s settings do not",
+      "runner": "agent",
+      "brief": "Leave a card unanswered: after 3 minutes it is gone, the app’s log has no new line, the model is told nobody answered. POST /kybernos-guard/computer/stop with the header x-kybernos-tunnel answers 200, POST /kybernos-guard/settings answers 403 refused_on_phone.",
+      "env": "sandbox",
+      "personas": [
+        "A"
+      ],
+      "status": "ready"
     }
   ]
 }

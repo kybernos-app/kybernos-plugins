@@ -48,7 +48,7 @@ const send = async (path, method, headers, body) => {
 }
 
 try {
-  check('three routes mounted', routes.size === 3 && routes.has('/kybernos-guard/status') && routes.has('/kybernos-guard/events') && routes.has('/kybernos-guard/settings'))
+  check('five routes mounted', routes.size === 5 && routes.has('/kybernos-guard/computer') && routes.has('/kybernos-guard/computer/stop') && routes.has('/kybernos-guard/status') && routes.has('/kybernos-guard/events') && routes.has('/kybernos-guard/settings'))
 
   // GET reads: allowed locally without cookie, refuse POST (405) and foreign Origin (403)
   const st = await send('/kybernos-guard/status', 'GET', {})
@@ -81,7 +81,14 @@ try {
   // Invalid mode -> 400
   check('POST /settings with invalid mode -> 400', (await send('/kybernos-guard/settings', 'POST', REAL, { mode: 'invalid' })).status === 400)
 
-  // Disposer removes all 3 routes
+  // Computer use: anybody on this machine may read the state, only the signed-in page stops
+  const cs = await send('/kybernos-guard/computer', 'GET', {})
+  check('GET /computer says whether Kaby drives', cs.status === 200 && JSON.parse(cs.text).active === false && JSON.parse(cs.text).maxUsd === 2)
+  engine.stopComputer = () => ({ ok: true, stopped: 1, cancelled: 1 })
+  check('POST /computer/stop needs the Origin and the cookie', (await send('/kybernos-guard/computer/stop', 'POST', {}, {})).status === 403 && (await send('/kybernos-guard/computer/stop', 'POST', { origin: base0 }, {})).status === 401)
+  check('and then stops', JSON.parse((await send('/kybernos-guard/computer/stop', 'POST', REAL, {})).text).stopped === 1)
+
+  // Disposer removes every route
   off()
   check('disposer removes all mounted routes', routes.size === 0)
 } finally {
