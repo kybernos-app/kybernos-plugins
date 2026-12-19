@@ -159,7 +159,29 @@ Added the same night for speed:
 
 Where the time outside the model went, on average per task (6.4 s): starting the automation's chat 1.0 s (0.75 s of it the fixed wait above), the Mac 0.9 s, between steps 0.3 s, preparing the turn 0.2 s.
 
-Seen on the real engine, without a window: the tools are offered and the step listener is in place. Still not seen: the sentence that ends the turn in the chat and on the phone, the small model's choices, the driver's notice of a foreign key.
+**Played again with these changes** (commit f4d89706, the same ten tasks, one run each; window open 60 s and 101 s; $0.12 in all). Left: V4.1 Flash Fast alone. Right: the same, with the plans written by gpt-oss-120b (low effort) at Groq.
+
+| Task | Flash Fast alone | Planner at Groq |
+|---|---|---|
+| 1 | 3.8 s, 3 calls, OK | 3.8 s, 2 + 1, OK |
+| 2 | 3.3 s, 2, OK | 2.5 s, 2 + 1, OK |
+| 3 | 4.3 s, 2, OK | 4.8 s, 2 + 1, OK |
+| 4 | 3.7 s, 2, OK | 3.8 s, 2 + 1, KO: a full stop added to the text, which was sent |
+| 5 | 4.1 s, 2, OK | 3.7 s, 2 + 1, OK |
+| 6 | 3.5 s, 2, OK | 3.8 s, 2 + 1, OK |
+| 7 | 2.8 s, 2, OK | 5.1 s, 2 + 1, OK |
+| 8 | 3.5 s, 2, OK | 8.7 s, 2 + 1, OK |
+| 9 | 3.1 s, 2, OK | 5.1 s, 2 + 1, OK |
+| 10 | 4.5 s, 2, OK | 16.9 s, 6 + 5 and 3 small ones, KO: nothing done |
+| Average | 3.7 s, 2.1 calls, $0.006 | 5.8 s, 2.4 + 1.4 calls, $0.006 |
+
+6.5 s and 4.2 calls before the changes. No action was done twice in either series, and no key reached the window. The `already-done` rule never had to act: what is proven of it is in the tests.
+
+- Groq writes a plan in 0.25 to 0.9 s most of the time (1.9 and 3.1 s twice), but it is one more call: the chat's model still has to write the goal. Its rewording is also where the full stop of task 4 came from.
+- Task 10 at Groq: the planner used `type` on a field without the cursor, then took the content of the field (« BLUE FOLDER ») for its name.
+- `say` ended no turn: the model sent it once, in task 5, where the step was refused. So two calls remain, not one.
+
+Seen on the real engine, without a window: the tools are offered and the step listener is in place. Still not seen with a real model: the sentence that ends the turn in the chat and on the phone, the small model's choices, the driver's notice of a foreign key.
 
 ## Left to do
 
