@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FIELDS, LEVELS, STYLES, bullesParModele, decider, donneesPrivees, jsonDansTexte, lectureDecision, lectureSure, lireDemande, lireParRegles, questionsDecision, vueDecision } from './routing.mjs'
 import { catalogue, calibrer, maxima, scoresTexte, scoreImage } from './scores.mjs'
-import { carteDe, CARTE_MAX, catalogueAutorise, politiqueSure, chaineAvecChoix, createChatRouting, decideursDecision, demanderTexte, effortDuStyle, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages, triangleOk } from './chat.mjs'
+import { carteDe, CARTE_MAX, catalogueAutorise, politiqueSure, chaineAvecChoix, createChatRouting, decideursDecision, demanderTexte, effortDuStyle, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages, triangleOk, sansCache } from './chat.mjs'
 import { lecteurEquipes, lireRoles, nomDuMembre } from './equipes.mjs'
 import { chatFacts, cheapestChat, creationEntry } from '../kybernos-cloud/index.js'
 import { creerPoolRoutage, ecrireCarte, lireCartes, lireReglagesAuto, listeEffective, CARTES_FICHIERS_MAX, fichierNuage, monterRoutesRoutage, noterCache, noterRequete, vueCache, vueRequete, workerPour } from './index.js'
@@ -243,8 +243,8 @@ console.log('Auto Mode at the first message of a chat')
   check('the message is sent again for the new model once the agent is idle (a new id, next turn, waking)', a.sent.length === 1 && a.sent[0].m.id !== 'm1' && a.sent[0].when === 'next-turn' && a.sent[0].quiet === true)
   check('this step is rejected: no step opens, so no ghost turn on the old model (AR-01)', out !== undefined && out.kind === 'reject' && nexts === 0, out)
   check('the decision is kept for the composer and the failover', w.decisions.s1.routed === true && w.decisions.s1.pick === 'kybernos/haiku' && w.decisions.s1.via === 'rules')
-  const again = await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('autre chose')], modelSelection: a.sel }, async () => 'next')
-  check('a chat that was decided keeps its model (cache): never switched mid-conversation', again === 'next' && a.selects.length === 1)
+  const again = await w.chat.onPreStep({ agent: a, step: 1, messages: [a.sent[0].m], modelSelection: a.sel }, async () => 'next')
+  check('the message sent again is not read a second time', again === 'next' && a.selects.length === 1 && w.asked.length === 0)
 }
 {
   const w = routing({ reg: { routingDecider: 'rules' } })
@@ -278,7 +278,8 @@ console.log('Auto Mode at the first message of a chat')
   await wkOther.chat.onPreStep({ agent: cw2, step: 1, messages: [msg('Corrige ce bug')], modelSelection: DEFAULT }, async () => 'next')
   check('a Composer worker bound to another chat does not stop this chat\'s routing', wkOther.decisions.sw2 !== undefined && wkOther.decisions.sw2.routed === true, wkOther.decisions.sw2)
   const sub = fakeAgent('s5', DEFAULT, { header: { provider: 'x' } })
-  check('a delegation (its own request header) is left alone', await w.chat.onPreStep({ agent: sub, step: 1, messages: [msg('Corrige ce bug')], modelSelection: DEFAULT }, async () => 'next') === 'next' && sub.selects.length === 0)
+  sub.session.header = { origin: 'subagent', delegationDepth: 1 }
+  check('a delegation is left alone', await w.chat.onPreStep({ agent: sub, step: 1, messages: [msg('Corrige ce bug')], modelSelection: DEFAULT }, async () => 'next') === 'next' && sub.selects.length === 0)
   // 2026-12-09: five subagents spawned from a chat on a free model inherited it (= the default) and were each routed to a paid model.
   const kid = fakeAgent('s5b', DEFAULT)
   kid.session.header = { origin: 'subagent', parentSession: 'lead', delegationDepth: 1 }
@@ -1173,7 +1174,10 @@ console.log('a #privacy rule holds everywhere, a model picked by hand included (
   check('a side call (a title, a summary) with that data fails instead of going out', threw && sent === 3)
   const wn = routing({ io: { notesMemoire: () => ({ regles: [], recettes: [] }) } })
   await lire(wn.chat.onLlmStream({ sessionId: 'c2', provider: 'kybernos', model: 'sonnet', tools: [{ name: 'x' }], messages: [um(PAT)] }, next))
-  check('no #privacy note: nothing changes', sent === 4)
+  check('no #privacy note: « Private data » holds it all the same (owner, 2026-12-19)', sent === 3)
+  const wo = routing({ reg: { routingPrivate: false }, io: { notesMemoire: () => ({ regles: [], recettes: [] }) } })
+  await lire(wo.chat.onLlmStream({ sessionId: 'c3', provider: 'kybernos', model: 'sonnet', tools: [{ name: 'x' }], messages: [um(PAT)] }, next))
+  check('...and the switch off, with no note, lets it go', sent === 4)
 }
 
 console.log('« Why this model » and the demo (lot 6): what a chat records')
@@ -1272,6 +1276,148 @@ console.log('« Why this model » and the demo (lot 6): what a chat records')
   check('...and one arming plays one chat only', wd4.decisions.d5.demo !== undefined && !(wd4.decisions.d6 && wd4.decisions.d6.demo))
 }
 
+console.log('Auto Mode reads every message again (owner, 2026-12-19): up when harder, kept while warm, #privacy first')
+{
+  const RULE = { id: 'patients', text: 'Patient files', rule: { when: 'any', require: ['local_or_zdr'] } }
+  const DUR = 'Analyse le bilan 2025 de ma société : ratio de liquidité et BFR'
+  /** A chat played message by message: `dit` sends one, lets the switch send it again, and answers it with a usage on the model it is on. */
+  const chat = (id, { reg = {}, io = {}, off = [], sel = DEFAULT, efforts = [], parDefaut, cache = true } = {}) => {
+    const t = { now: 1_000_000 }
+    // A provider that keeps a cache reads the chat from it as soon as the same model answers again.
+    let dernier = null
+    const w = routing({ reg: { routingDecider: 'rules', ...reg }, off, llm: { resolveModelInfo: async () => ({ reasoning: { efforts: efforts.map((e) => ({ id: e })), defaultEffort: parDefaut } }) }, io: { now: () => t.now, ...io } })
+    const a = fakeAgent(id, sel)
+    let n = 0
+    const dit = async (texte, { source, repond = true } = {}) => {
+      const avant = { m: a.sel.provider + '/' + a.sel.model, e: a.sel.reasoningEffort }
+      const m = { id: 'u' + (n += 1), role: 'user', content: [{ type: 'text', text: texte }], ...(source ? { source } : {}) }
+      const envois = a.sent.length
+      let out = await w.chat.onPreStep({ agent: a, step: 1, messages: [m], modelSelection: a.sel }, async () => 'next')
+      await new Promise((resolve) => setTimeout(resolve, 2))
+      const renvoye = a.sent.length > envois
+      if (renvoye) out = await w.chat.onPreStep({ agent: a, step: 1, messages: a.sent.slice(envois).map((x) => x.m), modelSelection: a.sel }, async () => 'next')
+      const ici = a.sel.provider + '/' + a.sel.model
+      if (repond) w.chat.onStream({ agent: a, frame: { type: 'chunk', chunk: { type: 'usage', usage: { inputTokens: 5000, cacheReadTokens: cache && dernier === ici ? 4000 : 0, outputTokens: 10 } } } })
+      dernier = ici
+      a.session.requestHeader = () => ({ provider: a.sel.provider, model: a.sel.model })
+      t.now += 20_000
+      const rec = w.decisions[id]
+      return { out, model: a.sel.provider + '/' + a.sel.model, effort: a.sel.reasoningEffort, renvoye, change: avant.m !== a.sel.provider + '/' + a.sel.model, suite: rec && rec.suite, rec }
+    }
+    return { w, a, t, dit }
+  }
+
+  {
+    const c = chat('r3')
+    const q1 = await c.dit('Quelle heure est-il à Tokyo ?')
+    const q2 = await c.dit(DUR)
+    check('an easy question, then a hard one: the chat moves up, and says why', q2.change && q2.out === 'next' && q2.suite === 'harder' && c.w.decisions.r3.sig.level === 'expert' && q2.model !== q1.model, q2)
+    const q3 = await c.dit('merci')
+    const q4 = await c.dit('Quelle est la capitale de l’Espagne ?')
+    const q5 = await c.dit('Analyse le bilan 2024 aussi : ratio de marge et BFR')
+    check('easy questions in between keep the strong model while its cache is warm, and the hard one finds it again', [q3, q4, q5].every((q) => q.model === q2.model && !q.renvoye && q.suite === 'warm') && c.a.selects.length === 2, [q3.suite, q4.suite, q5.suite, c.a.selects])
+    const r = c.w.decisions.r3
+    check('each question has its own turn, with its own reading and reason', r.questions.length === 5 && new Set(r.questions.map((q) => q.tour)).size === 5 && r.tours.map((x) => x.suite).join() === ',harder,warm,warm,warm' && r.tours[2].sig.level === 'draft' && r.tours[1].sig.field === 'finance', r.tours.map((x) => x.suite))
+    await c.dit('merci')
+    check('the same short message sent twice is two questions', c.w.decisions.r3.questions.length === 6)
+    c.t.now += 6 * 60_000
+    const q7 = await c.dit('Quelle heure est-il à Tokyo ?')
+    check('the cache gone, an easy question goes back to the model that suits it', q7.model === q1.model && q7.suite === 'cold', q7.suite)
+  }
+  {
+    const c = chat('r3n', { cache: false })
+    const q1 = await c.dit('Quelle heure est-il à Tokyo ?')
+    const q2 = await c.dit(DUR)
+    const q3 = await c.dit('merci')
+    const q4 = await c.dit('Quelle est la capitale de l’Espagne ?')
+    check('a provider that serves no cache: seen at the second answer, the next easy question leaves the dear model', q3.model === q2.model && q4.model === q1.model && q4.suite === 'uncached', [q3.suite, q4.suite])
+    const q5 = await c.dit(DUR)
+    check('...and a hard one comes back up', q5.model === q2.model && q5.suite === 'harder', q5.suite)
+    const q = (model, at, input, cached) => ({ model, at, fin: at + 1000, input, cached })
+    check('sansCache: one answer says nothing, the latest pair decides, a short or late one does not count', !sansCache({}, 'a/x') && !sansCache({ c: { questions: [q('a/x', 0, 9000, 0)] } }, 'a/x') &&
+      sansCache({ c: { questions: [q('a/x', 0, 9000, 0), q('a/x', 5000, 9000, 0)] } }, 'a/x') && !sansCache({ c: { questions: [q('a/x', 0, 9000, 0), q('a/x', 5000, 9000, 0)] }, d: { questions: [q('a/x', 10000, 9000, 0), q('a/x', 20000, 9000, 8000)] } }, 'a/x') &&
+      !sansCache({ c: { questions: [q('a/x', 0, 900, 0), q('a/x', 5000, 900, 0)] } }, 'a/x') && !sansCache({ c: { questions: [q('a/x', 0, 9000, 0), q('a/x', 400_000, 9000, 0)] } }, 'a/x') && !sansCache(null, 'a/x'))
+  }
+  {
+    const c = chat('r4', { io: { notesMemoire: () => ({ regles: [RULE], recettes: [] }), catalogue: async () => POOL.filter((m) => m.local !== true).map((m) => ({ ...m, scores: { ...m.scores, medical: m.scores.generic } })) } })
+    const q1 = await c.dit('Quelle heure est-il à Tokyo ?')
+    const q2 = await c.dit('Résume ce dossier de patient : Marie Exemple, 54 ans')
+    check('a message under a #privacy rule moves the chat to a model the rule allows, cache or not', q1.model !== 'mistral/large' && q2.model === 'mistral/large' && q2.suite === 'privacy', q2)
+    const q3 = await c.dit('Quelle heure est-il à Tokyo ?')
+    c.t.now += 6 * 60_000
+    const q4 = await c.dit(DUR)
+    check('...and every later message stays on such a model: it reads the covered one too', [q3, q4].every((q) => q.model === 'mistral/large') && q4.rec.priveAvant === true && q4.rec.couvert.join() === 'patients', [q3.model, q4.model])
+    const n = chat('r5', { io: { notesMemoire: () => ({ regles: [RULE], recettes: [] }), catalogue: async () => POOL.filter((m) => m.local !== true && m.zdr !== true) } })
+    const m1 = await n.dit('Quelle heure est-il à Tokyo ?')
+    const m2 = await n.dit('Résume ce dossier de patient : Marie Exemple, 54 ans')
+    check('no model the rule allows: nothing is picked, and the chat says so', m2.suite === 'none' && m2.rec.pick === null && m2.rec.raison === 'memoire-aucun' && m2.model === m1.model, m2)
+  }
+  {
+    const c = chat('r6')
+    const q1 = await c.dit('Quelle heure est-il à Tokyo ?')
+    c.a.sel = { provider: 'kybernos', model: 'picked-by-me' }
+    const q2 = await c.dit(DUR)
+    const q3 = await c.dit(DUR + ' encore')
+    check('...and « Why » has a line for those questions too', q3.rec.questions.length === 3 && q3.rec.tours[q3.rec.tours.length - 1].at === q3.rec.questions[2].tour, q3.rec.questions)
+    check('a model picked by hand in the middle of the chat is never replaced', q1.rec.routed === true && q2.model === 'kybernos/picked-by-me' && q3.model === q2.model && q3.rec.cause === 'chosen' && c.a.selects.length === 1, q3)
+    c.w.chat.reprendre('r6')
+    const q4 = await c.dit(DUR)
+    check('...until Auto Mode is turned on again for the chat', q4.change && q4.rec.routed === true && q4.rec.adopter === undefined, q4)
+    const h = chat('r7', { sel: { provider: 'openrouter', model: 'mine' } })
+    await h.dit(DUR); await h.dit(DUR)
+    check('...nor one picked before the first message', h.a.selects.length === 0)
+    const o = chat('r8', { off: ['r8'] })
+    await o.dit(DUR)
+    check('Auto Mode off for the chat: nothing is read', o.a.selects.length === 0 && o.w.decisions.r8 === undefined)
+    const off = []
+    const p = chat('r8b', { off })
+    const p1 = await p.dit('Quelle heure est-il à Tokyo ?')
+    off.push('r8b')
+    p.a.sel = { provider: 'kybernos', model: 'picked-by-me' }
+    const p2 = await p.dit(DUR)
+    check('...turned off in the middle: the question answered by hand is its own, the one before keeps its model and its cost', p2.rec.questions.length === 2 && p2.rec.questions[0].model === p1.model && p2.rec.questions[0].input === 5000 && p2.rec.questions[1].model === 'kybernos/picked-by-me' && p2.rec.cause === 'chosen', p2.rec.questions)
+  }
+  {
+    const c = chat('r9', { efforts: ['off', 'low', 'high'], reg: { routingPrimary: '' } })
+    const q1 = await c.dit('Hello')
+    const q2 = await c.dit(DUR)
+    const q3 = await c.dit('merci')
+    check('thinking goes with the request: off for a greeting, on for expert work, not lowered for an easy question', q1.effort === 'off' && q2.effort === 'high' && q3.effort === 'high' && !q3.renvoye, [q1.effort, q2.effort, q3.effort])
+    const d = chat('r10', { efforts: ['off', 'low', 'high'], io: { catalogue: async () => POOL.filter((m) => m.cle === 'kybernos/fable') } })
+    const e1 = await d.dit('Hello')
+    const e2 = await d.dit(DUR)
+    check('the same model, more thinking: only the effort changes, and the reason says it', e1.effort === 'off' && e2.effort === 'high' && !e2.change && e2.renvoye && e2.suite === 'effort', e2)
+    d.a.sel = { ...d.a.sel, reasoningEffort: 'low' }
+    const e3 = await d.dit('merci')
+    const e4 = await d.dit(DUR)
+    const f = chat('r10b', { efforts: ['off', 'high'], parDefaut: 'off', io: { catalogue: async () => POOL.filter((m) => m.cle === 'kybernos/fable') } })
+    await f.dit('Hello')
+    const f2 = await f.dit('Corrige ce bug dans mon projet')
+    check('...a model whose default is the level it is on: nothing is sent again, and no « more thinking » is claimed', f2.effort === 'off' && !f2.renvoye && f2.suite === 'warm', f2.suite)
+    check('an effort set by hand stays', e3.effort === 'low' && e4.effort === 'low' && !e4.renvoye, [e3.effort, e4.effort])
+  }
+  {
+    const c = chat('r11')
+    await c.dit('Quelle heure est-il à Tokyo ?')
+    const n = c.w.decisions.r11.questions.length
+    const j = await c.dit('The background job ended. ' + DUR, { source: { kind: 'tool', form: 'notice' } })
+    check('a job\'s notice is no request: not read, not counted', !j.renvoye && c.w.decisions.r11.questions.length === n)
+    const im = await c.dit('Brouillon de logo pour une boulangerie')
+    check('a picture is made from the chat\'s own model', !im.change && im.suite === 'media' && im.rec.routed === true, im)
+    const ap = await c.dit(DUR)
+    check('...and the next message is read as usual', ap.change && ap.suite === 'harder', ap)
+  }
+  {
+    const c = chat('r12')
+    const suite = []
+    c.a.inbox = { nextTurn: [{ id: 'later', role: 'user', content: [{ type: 'text', text: 'two' }] }], remove (id) { const k = this.nextTurn.findIndex((m) => m.id === id); if (k < 0) return false; this.nextTurn.splice(k, 1); return true } }
+    await c.w.chat.onPreStep({ agent: c.a, step: 1, messages: [msg(DUR)], modelSelection: c.a.sel }, async () => 'next')
+    await new Promise((resolve) => setTimeout(resolve, 2))
+    for (const s of c.a.sent) suite.push(s.m.content[0].text)
+    check('a message written during the switch comes after the one being switched', suite.join('|') === DUR + '|two' && c.a.sent[1].quiet === true && c.a.sent[0].quiet === false, c.a.sent)
+  }
+}
+
 console.log('« Why this model » like the mock-up (2026-12-18): the map of each decision, each question and what it cost')
 {
   const cartes = []
@@ -1283,26 +1429,26 @@ console.log('« Why this model » like the mock-up (2026-12-18): the map of each
   check('...with the pick, its chain and the models above the bar', cartes[0].c.list.some((x) => x.cle === r.pick) && r.chain.every((c) => cartes[0].c.list.some((x) => x.cle === c)) && cartes[0].c.list.every((x) => typeof x.score === 'number'))
   check('the first message is Q1, its words kept', Array.isArray(r.questions) && r.questions.length === 1 && r.questions[0].texte === 'Corrige ce bug dans mon projet' && r.questions[0].input === 0)
   // The switch to the routed model sends the same message again: still Q1.
-  a.sel = { provider: 'kybernos', model: r.pick.slice(9) }
-  await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('Corrige ce bug dans mon projet')], modelSelection: a.sel }, async () => 'next')
+  await new Promise((resolve) => setTimeout(resolve, 5))
+  await w.chat.onPreStep({ agent: a, step: 1, messages: [a.sent[0].m], modelSelection: a.sel }, async () => 'next')
   check('...the same message sent again by the switch is not a new question', w.decisions.w1.questions.length === 1)
   w.chat.onStream({ agent: a, frame: { type: 'chunk', chunk: { type: 'usage', usage: { inputTokens: 60000, cacheReadTokens: 0, outputTokens: 300 } } } })
   w.chat.onStream({ agent: a, frame: { type: 'chunk', chunk: { type: 'usage', usage: { inputTokens: 61000, cacheReadTokens: 59000, outputTokens: 200 } } } })
   const q1 = w.decisions.w1.questions[0]
   check('the provider\'s usage adds up on the question, with the model that answered', q1.input === 121000 && q1.cached === 59000 && q1.output === 500 && q1.model === r.pick, q1)
   const m2 = { id: 'm2', role: 'user', content: [{ type: 'text', text: 'c’est quoi un GPS ?' }] }
-  await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('Corrige ce bug dans mon projet'), { id: 'r', role: 'assistant', content: [] }, m2], modelSelection: a.sel }, async () => 'next')
+  await w.chat.onPreStep({ agent: a, step: 1, messages: [m2], modelSelection: a.sel }, async () => 'next')
   check('the next message is Q2', w.decisions.w1.questions.length === 2 && w.decisions.w1.questions[1].texte === 'c’est quoi un GPS ?')
   const m3 = { id: 'm3', role: 'user', content: [{ type: 'text', text: 'Vérifie cette carte d’identité de Jean Dupont' }] }
-  await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('x'), m2, m3], modelSelection: a.sel }, async () => 'next')
+  await w.chat.onPreStep({ agent: a, step: 1, messages: [m3], modelSelection: a.sel }, async () => 'next')
   check('...a question with private data keeps no words', w.decisions.w1.questions.length === 3 && w.decisions.w1.questions[2].texte === null)
   const vue = { list: Array.from({ length: 400 }, (_, i) => ({ cle: 'p/m' + i, nom: 'M' + i, score: 100 - i / 5, prix: (i % 37) + 0.1, auDessus: i < 30 })), bar: 94, n: 30, field: 'generic' }
   const c = carteDe(vue, 'p/m200', ['p/m200', 'p/m5'])
   check('a map of 400 models keeps ' + CARTE_MAX + ': the pick and its chain first, the models above the bar, a sample of the rest', c.list.length === CARTE_MAX && c.list[0].cle === 'p/m200' && c.list[1].cle === 'p/m5' && c.list.filter((x) => x.auDessus).length === 30 && c.weighed === 400)
   const dir = mkdtempSync(join(tmpdir(), 'kar-maps-'))
-  for (let k = 0; k < 25; k++) ecrireCarte(dir, 'session-a', 1000 + k, { bar: k, list: [] })
+  for (let k = 0; k < 35; k++) ecrireCarte(dir, 'session-a', 1000 + k, { bar: k, list: [] })
   const lus = lireCartes(dir, 'session-a')
-  check('a chat keeps the maps of its last 20 turns', Object.keys(lus).length === 20 && lus['1024'].bar === 24 && lus['1004'] === undefined)
+  check('a chat keeps the maps of its last 30 turns', Object.keys(lus).length === 30 && lus['1034'].bar === 34 && lus['1004'] === undefined)
   check('...an id cannot reach outside the folder', (() => { ecrireCarte(dir, '../../evil', 1, { bar: 1, list: [] }); return Object.keys(lireCartes(dir, '../../evil')).length === 1 })() && readFileSync(join(dir, '.._.._evil.json'), 'utf8').length > 0)
   check('...and the folder keeps the most recent chats only', CARTES_FICHIERS_MAX === 300)
   rmSync(dir, { recursive: true, force: true })

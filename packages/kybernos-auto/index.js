@@ -27,7 +27,7 @@ import { installerGarde } from './garde-prive.mjs'
 import { writeGuard } from './session-guard.mjs'
 import { localProgram } from './route-auth.mjs'
 import { catalogue as catalogueRoutage, lecteurJson, maxima, scoresTexte } from './scores.mjs'
-import { TEAM_ID, createChatRouting, decideursDecision, decideursNuage, lireObjet, modelesOllama, lireReglagesRoutage, recommandes, triangleOk, vueWorkers } from './chat.mjs'
+import { TEAM_ID, TOURS_MAX, createChatRouting, decideursDecision, decideursNuage, lireObjet, modelesOllama, lireReglagesRoutage, recommandes, triangleOk, vueWorkers } from './chat.mjs'
 import { lecteurEquipes, nomDuMembre } from './equipes.mjs'
 import { lecteurNotes } from './memoire.mjs'
 import { DEMO_NOMS, listeScenarios } from './demo.mjs'
@@ -691,7 +691,7 @@ export function ecrireCarte (dossier, id, at, carte) {
   const tours = o.tours !== null && typeof o.tours === 'object' ? o.tours : {}
   tours[String(at)] = carte
   const cles = Object.keys(tours).sort((a, b) => Number(a) - Number(b))
-  for (const k of cles.slice(0, Math.max(0, cles.length - 20))) delete tours[k]
+  for (const k of cles.slice(0, Math.max(0, cles.length - TOURS_MAX))) delete tours[k]
   writeFileAtomically(f, JSON.stringify({ id, tours }) + '\n')
   try {
     const tous = readdirSync(dossier).filter((n) => n.endsWith('.json'))
@@ -1191,6 +1191,7 @@ export function monterRoutes (webServerSvc, opts = {}) {
     const corps = await lireCorps(req, res)
     if (corps === null) return
     const r = ecrireSession(sessionsFichier, corps.sessionId, corps.on === null ? null : corps.on === true)
+    if (r.ok === true && corps.on !== false && opts.routage !== undefined && opts.routage !== null) opts.routage.chat.reprendre(corps.sessionId)
     envoyer(res, r.ok === true ? 200 : 400, r.ok === true
       ? { ...(await etatComplet(corps.sessionId)), on: r.on }
       : { ok: false, erreur: r.erreur })

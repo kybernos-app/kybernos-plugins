@@ -19,7 +19,7 @@
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 import { createHash } from 'node:crypto'
 
-export const PRIVATE_CATEGORIES = ['identity', 'bank', 'payslip', 'social', 'tax', 'health', 'password', 'list']
+export const PRIVATE_CATEGORIES = ['identity', 'bank', 'payslip', 'social', 'tax', 'health', 'contact', 'password', 'list']
 export const REQUIRES = ['local', 'zdr', 'local_or_zdr', 'eu']
 export const RECIPE_FIELDS = ['finance', 'legal', 'medical', 'coding', 'writing', 'image', 'video']
 
@@ -36,6 +36,7 @@ const QUOI = {
   payslip: /\b(fiches? de paie|bulletins? de (?:salaire|paie)|payslips?|salaires?|salary|salaries)\b/,
   social: /\b(securite sociale|carte vitale|social security|numeros? de secu)\b/,
   tax: /\b(impots?|fiscal\w*|tax(?:es)?|avis d'?imposition)\b/,
+  contact: /\b(adresses? (?:postales?|personnelles?)|coordonnees(?! bancaires)|numeros? de telephone|telephones?|phone numbers?|home address(?:es)?|postal address(?:es)?|contact details)\b/,
   password: /\b(mots? de passe|passwords?|secrets?|identifiants?|credentials?)\b/,
   list: /\b(liste privee|private list)\b/
 }

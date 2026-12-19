@@ -1,7 +1,8 @@
 // AI Routing in the chat: « Auto Mode ».
 //
-// A new chat on the default model is routed at its FIRST message: Kaby reads the request (decision model), picks a model with
-// the scores (routing.mjs) and the chat keeps that model (a conversation never changes model by itself: its cache stays warm).
+// A new chat on the default model is routed at its first message: Kaby reads the request (decision model) and picks a model with
+// the scores (routing.mjs). Every later message is read again: the chat moves up when the request is too hard for its model, moves when its
+// model may not read it (#privacy, the filters), and otherwise keeps it while its cache is warm (`suiteDuChat`).
 // A chat whose model the person picked is left alone: picking a model turns Auto Mode off for that chat only.
 //
 // The engine (DSH 0.2.3-alpha.4) fixes a step's model BEFORE `agent/pre-step` runs and refuses a model change in
@@ -21,14 +22,15 @@ import { readFileSync } from 'node:fs'
 import { scenarioDe, texteDe } from './demo.mjs'
 import { empreinte } from './memoire.mjs'
 import { nomRoute, refusAcces, refusCle } from './cles.mjs'
-import { LEVELS, FIELDS, STYLES, pourquoiChoix, decider, lireDemande, lectureSure, promptDecision, questionsDecision, lectureDecision, jsonDansTexte, vueDecision, reglesApplicables, recetteApplicable } from './routing.mjs'
+import { LEVELS, FIELDS, STYLES, pourquoiChoix, decider, lireDemande, lectureSure, promptDecision, questionsDecision, lectureDecision, jsonDansTexte, vueDecision, reglesApplicables, recetteApplicable, reglesDuChat, conforme, suiteDuChat, plusDeReflexion } from './routing.mjs'
+import { detecterPrivees } from './detection-privee.mjs'
 
 /** The most chats remembered in the decisions file. */
 export const DECISIONS_MAX = 300
 /** The turns kept per chat for « Why this model » (lot 6): the last ones, each a decision as it was taken. */
-export const TOURS_MAX = 20
+export const TOURS_MAX = 30
 /** What one turn keeps of a decision (the « Why this model » pane reads it, nothing else). */
-const CLES_TOUR = ['routed', 'cause', 'pick', 'from', 'sig', 'via', 'raison', 'pourquoi', 'memoire', 'recette', 'task', 'team', 'role', 'budget', 'candidats', 'bar', 'filtres', 'sansCle', 'retour', 'membres', 'demo']
+const CLES_TOUR = ['routed', 'cause', 'pick', 'from', 'sig', 'via', 'raison', 'pourquoi', 'memoire', 'recette', 'task', 'team', 'role', 'budget', 'candidats', 'bar', 'filtres', 'sansCle', 'suite', 'effort', 'priveAvant', 'retour', 'membres', 'demo']
 export const tourDe = (patch, at) => {
   const t = { at }
   for (const k of CLES_TOUR) if (patch[k] !== undefined) t[k] = patch[k]
@@ -186,6 +188,31 @@ export const recommandes = (vue) => {
   // When the best answer is the pick itself, the pick stays « best value » and the best answer is the next highest score.
   return { best: court(best), value: court(value) }
 }
+
+/** How long a provider keeps a chat's cache after its last answer (Anthropic's and OpenAI's default; the Session panel counts the same). */
+export const CACHE_CHAUD_MS = 5 * 60_000
+/**
+ * Whether a model is known to serve no cache: the last time it answered two messages in a row of one chat, minutes apart, the second one read
+ * the whole chat again at full price (measured 2026-12-19: Claude Sonnet through DeepInfra, 0 token from the cache, « its cache is warm » said for
+ * nothing). Never seen twice in a row: unknown, taken as serving one. Pure.
+ * @param {object} decisions the chats' records, each with its `questions` (model, input, cached, at, fin)
+ */
+export const sansCache = (decisions, cle) => {
+  let vu = null
+  for (const r of Object.values(decisions !== null && typeof decisions === 'object' ? decisions : {})) {
+    const qs = r !== null && typeof r === 'object' && Array.isArray(r.questions) ? r.questions : []
+    for (let i = 1; i < qs.length; i++) {
+      const [a, b] = [qs[i - 1], qs[i]]
+      if (!a || !b || a.model !== cle || b.model !== cle || !Number.isFinite(a.fin) || !Number.isFinite(b.fin) || !(b.at - a.fin < CACHE_CHAUD_MS)) continue
+      // Under a few thousand tokens no provider keeps a cache: it says nothing.
+      if (!(a.input >= 5000 && b.input > 0)) continue
+      if (vu === null || b.fin > vu.fin) vu = { fin: b.fin, lu: b.cached > 0 }
+    }
+  }
+  return vu !== null && !vu.lu
+}
+/** The messages a person (or their automation, their linked chat app) wrote, among what opens a turn: not a job's notice, not a context snapshot. */
+export const messagesDeLaPersonne = (messages) => (Array.isArray(messages) ? messages : []).filter((m) => m !== null && typeof m === 'object' && m.role === 'user' && (m.source === null || typeof m.source !== 'object' || m.source.kind === undefined || ['user', 'connector', 'schedule'].indexOf(m.source.kind) >= 0))
 
 /** The text of the person's messages (context snapshots left out). */
 export const texteDesMessages = (messages) => (Array.isArray(messages) ? messages : [])
@@ -365,9 +392,9 @@ export function createChatRouting (io) {
     const base = { field: regles.field, level: regles.level, style: regles.style, sensible: regles.sensible, prive: regles.prive }
     // The trace: what each reader said, shown as JSON on the « Try it » of the AI Routing page.
     const trace = { rules: { field: regles.field, level: regles.level, style: regles.style, sensible: regles.sensible }, model: null, request: null, ms: null, answer: null, raw: null }
-    if (regles.sensible && reg.prive) return { sig: base, via: 'prive', trace }
     // A #privacy rule of the memory covers this request: it is read here only, never sent to a decision model in the cloud.
     if (mem !== null) { trace.memoire = mem.notes; return { sig: base, via: 'memoire', trace } }
+    if (regles.sensible && reg.prive) return { sig: base, via: 'prive', trace }
     if (reg.decider === 'rules') return { sig: base, via: 'rules', trace }
     const delai = io.delaiMs || DELAI_DECISION_MS
     let brut = null
@@ -459,8 +486,11 @@ export function createChatRouting (io) {
     const mem = reglesApplicables(texte, notes.regles, reg.privateList)
     const lu = opts.sig !== undefined ? { sig: opts.sig, via: 'person', trace: null } : await lire(texte, reg, cat, mem)
     const recette = recetteApplicable(lu.sig.field, notes.recettes, opts.aide === true)
-    const r = decider(lu.sig, cat, { memoire: mem, recette, biais: opts.biais !== undefined ? opts.biais : reg.biais, vite: opts.biais !== undefined ? 0 : reg.vite, mode: opts.mode !== undefined ? opts.mode : reg.mode, budgetVide: opts.budgetVide === true, epingles: reg.pins, prive: reg.prive, zdrTout: reg.zdrTout, europe: reg.europe, gratuitSeul: reg.gratuitSeul, machinesSeul: reg.machinesSeul })
-    return { sig: lu.sig, via: lu.via, trace: lu.trace, vue: vueDecision(lu.sig, r), r, cat, reg, sansCle }
+    // What an earlier message of this chat put under a rule stays under it: the next model reads that message too.
+    const memChat = reglesDuChat(mem, notes.regles, opts.couvert)
+    const sigChat = opts.sensible === true ? { ...lu.sig, sensible: true } : lu.sig
+    const r = decider(sigChat, cat, { memoire: memChat, recette, biais: opts.biais !== undefined ? opts.biais : reg.biais, vite: opts.biais !== undefined ? 0 : reg.vite, mode: opts.mode !== undefined ? opts.mode : reg.mode, budgetVide: opts.budgetVide === true, epingles: reg.pins, prive: reg.prive, zdrTout: reg.zdrTout, europe: reg.europe, gratuitSeul: reg.gratuitSeul, machinesSeul: reg.machinesSeul })
+    return { sig: lu.sig, via: lu.via, trace: lu.trace, vue: vueDecision(lu.sig, r), r, cat, reg, sansCle, mem, memChat, privee: sigChat.sensible === true && reg.prive !== false }
   }
 
   // Whether the account's budget refuses paid calls right now, asked of kybernos-cloud at most once a minute (a refusal seen by a chat counts too).
@@ -515,12 +545,13 @@ export function createChatRouting (io) {
   }
   /** A new question of a routed chat (Q1, Q2…): its first words (none when they hold private data) and, as the provider reports it, the
    *  tokens it took. Step 1 of the same message again (the switch to the routed model sends it once more) is not a new question. */
-  const nouvelleQuestion = (id, messages, priveRegle) => {
+  const nouvelleQuestion = (id, messages, priveRegle, neuve = false, tour = undefined) => {
     try {
       const d = io.decisions()
       const r = d[id]
       // Only a chat Auto Mode gave a model: a request nothing could take (« local only » with no local model) has no cost to show.
-      if (r === undefined || r.routed !== true || typeof r.pick !== 'string' || r.pick === '') return
+      // A later message of such a chat counts whatever became of it (nothing may answer it, a model picked by hand): « Why » says that too.
+      if (r === undefined || (!Number.isFinite(tour) && (r.routed !== true || typeof r.pick !== 'string' || r.pick === ''))) return
       // A demo chat (lot 6) has its recorded turns, one per question already: « Why » walks those.
       if (r.demo !== null && typeof r.demo === 'object') return
       const perso = (Array.isArray(messages) ? messages : []).filter((m) => m !== null && typeof m === 'object' && m.role === 'user' && !(m.source !== null && typeof m.source === 'object' && m.source.form === 'snapshot'))
@@ -528,11 +559,11 @@ export function createChatRouting (io) {
       const texte = texteDesMessages([perso[perso.length - 1]])
       const cle = empreinte(texte) + ':' + perso.length
       const qs = Array.isArray(r.questions) ? r.questions : []
-      if (qs.length > 0 && qs[qs.length - 1].cle === cle) return
+      if (!neuve && qs.length > 0 && qs[qs.length - 1].cle === cle) return
       let prive = false
       try { prive = lireDemande(texte, { prives: priveRegle }).sensible === true } catch (e) { prive = true }
       const court = texte.replace(/\s+/g, ' ').trim()
-      r.questions = qs.concat([{ at: now(), cle, texte: prive ? null : (court.length > 80 ? court.slice(0, 79) + '…' : court), model: null, input: 0, cached: 0, output: 0 }]).slice(-QUESTIONS_MAX)
+      r.questions = qs.concat([{ at: now(), cle, texte: prive ? null : (court.length > 80 ? court.slice(0, 79) + '…' : court), model: null, input: 0, cached: 0, output: 0, ...(Number.isFinite(tour) ? { tour } : {}) }]).slice(-QUESTIONS_MAX)
       io.ecrireDecisions(d)
     } catch (e) { /* a lost question never breaks the chat */ }
   }
@@ -542,13 +573,22 @@ export function createChatRouting (io) {
    *  turn with no user message, on the old model and with every tool (recette AR-01, 2026-12-08). `reject` opens no step, but it ends the
    *  driver: a message sent while it runs is never claimed (the turn ends « blocked » and the chat waits forever, measured on dev
    *  2026-12-08). So the messages are sent again once the agent is idle, which wakes a new turn on the picked model. */
+  /** The messages Kaby sent again for the picked model: read already. */
+  const renvoyes = new Set()
+  const dejaLu = (messages) => { const p = messagesDeLaPersonne(messages); return p.length > 0 && p.every((m) => renvoyes.has(m.id)) }
   const basculer = (agent, payload, pick, effort) => {
     const coupe = pick.indexOf('/')
     agent.model.select({ provider: pick.slice(0, coupe), model: pick.slice(coupe + 1), ...(typeof effort === 'string' ? { reasoningEffort: effort } : {}) })
     const renvoyer = () => {
-      for (const m of Array.isArray(payload.messages) ? payload.messages : []) {
-        if (m !== null && typeof m === 'object' && !(m.source !== null && typeof m.source === 'object' && m.source.form === 'snapshot')) agent.send({ ...m, id: randomUUID() }, 'next-turn', true)
-      }
+      const miens = (Array.isArray(payload.messages) ? payload.messages : []).filter((m) => m !== null && typeof m === 'object' && !(m.source !== null && typeof m.source === 'object' && m.source.form === 'snapshot')).map((m) => ({ ...m, id: randomUUID() }))
+      for (const m of miens) { renvoyes.add(m.id); if (renvoyes.size > 500) renvoyes.delete(renvoyes.values().next().value) }
+      // What the person wrote meanwhile comes after this message, not before.
+      const file = agent.inbox !== null && typeof agent.inbox === 'object' && typeof agent.inbox.remove === 'function' && Array.isArray(agent.inbox.nextTurn) ? agent.inbox.nextTurn.slice() : []
+      const apres = file.filter((m) => agent.inbox.remove(m.id) === true)
+      // A turn takes one queued message and everything steered into it: what came with the message goes back with it.
+      miens.slice(0, -1).forEach((m) => agent.send(m, 'next-step', false))
+      if (miens.length > 0) agent.send(miens[miens.length - 1], 'next-turn', apres.length === 0)
+      apres.forEach((m, i) => agent.send(m, 'next-turn', i === apres.length - 1))
     }
     if (typeof agent.whenIdle !== 'function') { renvoyer(); return { kind: 'enter', messages: [] } }
     agent.whenIdle().then(renvoyer, (e) => log('routing: the message could not be sent again: ' + String(e && e.message ? e.message : e)))
@@ -565,6 +605,12 @@ export function createChatRouting (io) {
       const info = await llm.resolveModelInfo(pick.slice(0, coupe), pick.slice(coupe + 1))
       return effortDuStyle(style, info && info.reasoning ? info.reasoning.efforts.map((e) => e.id) : [])
     } catch (e) { return undefined }
+  }
+  /** Whether two efforts are the same level on this model: none named is the model's default. */
+  const memeEffort = async (pick, a, b) => {
+    if (a === b) return true
+    if (a !== null && b !== null) return false
+    try { const coupe = pick.indexOf('/'); const info = await io.llm().resolveModelInfo(pick.slice(0, coupe), pick.slice(coupe + 1)); return info.reasoning.defaultEffort === (a ?? b) } catch (e) { return false }
   }
   /** The chain less the models the engine cannot reach: a route a list still names after its provider was removed (« no adapter registered
    *  for provider ») fails the whole turn when switched to (owner, 2026-12-08). Asked of the engine itself; when it cannot be asked the
@@ -696,8 +742,10 @@ export function createChatRouting (io) {
         if (demo !== null) { memoire(id, { demo }); log('routing: ' + id + ' plays the demo ' + demo.scenario); return next() }
       }
       const reg = reglages()
-      if (reg.auto !== true || enCours.has(id) || io.sessionOff(id)) return next()
-      if (io.decisions()[id] !== undefined) { nouvelleQuestion(id, payload.messages, reg.privateList); return next() }
+      if (enCours.has(id)) return next()
+      const rec = io.decisions()[id]
+      if (reg.auto !== true || io.sessionOff(id)) { aLaMain(id, payload, rec, reg); return next() }
+      if (rec !== undefined && (rec.demo || dejaLu(payload.messages))) { nouvelleQuestion(id, payload.messages, reg.privateList); return next() }
       // A worker picked in the Composer for this chat (Codex, Claude Code…) keeps the chat's model: routing would select a
       // model, and that model/selection event clears the worker binding (kybernos-workers), so the lead model answered
       // alone instead of delegating (measured 2026-12-15, session afdb6401…, "tu es quel modèle ?" by muse-ember-1.1).
@@ -708,12 +756,13 @@ export function createChatRouting (io) {
           if (wSid === '' || wSid === id) { log('routing: ' + id + ' keeps its model: Composer worker ' + w.workerId); return next() }
         }
       } catch (e) { /* a missing worker state never blocks the routing */ }
-      if (agent.session === null || agent.session === undefined || typeof agent.session.requestHeader !== 'function' || agent.session.requestHeader() !== undefined) return next()
+      if (agent.session === null || agent.session === undefined || typeof agent.session.requestHeader !== 'function') return next()
       if (agent.model === null || agent.model === undefined || typeof agent.model.select !== 'function' || typeof agent.send !== 'function') return next()
       const sel = payload.modelSelection
       const def = io.defaut()
+      if ((rec !== undefined && rec.routed !== undefined) || agent.session.requestHeader() !== undefined) return await onPreStepSuite(payload, next, agent, id, rec, reg, sel, def)
       // A model the person (or a delegation) chose is never replaced.
-      if (def === null || sel === null || sel === undefined || sel.provider !== def.provider || sel.model !== def.model) { memoire(id, { routed: false, cause: 'chosen' }); return next() }
+      if (sel === null || sel === undefined || ((rec === undefined || rec.adopter !== true) && (def === null || sel.provider !== def.provider || sel.model !== def.model))) { memoire(id, { routed: false, cause: 'chosen' }); return next() }
       const texte = texteDesMessages(payload.messages)
       if (texte === '') return next()
       enCours.set(id, true)
@@ -728,16 +777,16 @@ export function createChatRouting (io) {
         }
       } finally { enCours.delete(id) }
       // A picture or a video is made by Kaby's creation tools from the chat's own model: the chat model is not swapped for a creation model.
-      if (d !== null && (d.sig.field === 'image' || d.sig.field === 'video')) { memoire(id, { routed: false, cause: 'media', sig: d.sig, via: d.via, suggested: d.vue.pick, pourquoi: d.vue.pick === null ? null : pourquoiChoix(d.vue, d.vue.pick) }); return next() }
+      if (d !== null && (d.sig.field === 'image' || d.sig.field === 'video')) { memoire(id, { routed: false, cause: 'media', sig: d.sig, via: d.via, from: sel.provider + '/' + sel.model, suggested: d.vue.pick, pourquoi: d.vue.pick === null ? null : pourquoiChoix(d.vue, d.vue.pick), ...sousRegles(d) }); return next() }
       const voulu = chaineAvecChoix(reg, d === null ? null : d.vue)
       const chain = voulu.pick === null ? voulu.chain : await joignables(voulu.chain && voulu.chain.length > 0 ? voulu.chain : [voulu.pick])
       const pick = voulu.pick === null || chain.length === 0 ? null : chain[0]
       if (d !== null && d.r.recette && pick !== null && pick === d.vue.pick && reg.primary === '') recetteUtilisee(d.r.recette)
-      const atTour = memoire(id, { routed: true, ...(d !== null && d.sansCle.length > 0 ? { sansCle: d.sansCle } : {}), ...(vide === true ? { budget: 'used_up' } : {}), ...(d !== null && d.r.recette ? { recette: d.r.recette } : {}), ...(d !== null && d.r.memoire ? { memoire: d.r.memoire } : {}), sig: d === null ? null : d.sig, via: d === null ? 'fixed' : d.via, pick, chain, raison: reg.primary !== '' ? 'fixed' : (d === null ? null : d.vue.raison), pourquoi: d === null || pick === null || reg.primary !== '' ? null : pourquoiChoix(d.vue, pick), notice: null, from: sel.provider + '/' + sel.model, ...(d === null ? {} : etendue(d)) })
-      if (d !== null && pick !== null) garderCarte(id, atTour, d.vue, pick, chain)
-      if (pick !== null) nouvelleQuestion(id, payload.messages, reg.privateList)
       // How to answer (Jev's third question): a plain reply without thinking, thinking on, or the default effort for an agent turn.
       const effort = pick === null || d === null ? undefined : await effortPour(pick, d.sig.style)
+      const atTour = memoire(id, { routed: true, adopter: undefined, ...(d !== null && d.sansCle.length > 0 ? { sansCle: d.sansCle } : {}), ...(vide === true ? { budget: 'used_up' } : {}), ...(d !== null && d.r.recette ? { recette: d.r.recette } : {}), ...(d !== null && d.r.memoire ? { memoire: d.r.memoire } : {}), sig: d === null ? null : d.sig, via: d === null ? 'fixed' : d.via, pick, chain, raison: reg.primary !== '' ? 'fixed' : (d === null ? null : d.vue.raison), pourquoi: d === null || pick === null || reg.primary !== '' ? null : pourquoiChoix(d.vue, pick), notice: null, from: sel.provider + '/' + sel.model, effort: effort ?? (pick === null || pick === sel.provider + '/' + sel.model ? sel.reasoningEffort ?? null : null), styleEffort: d === null ? null : d.sig.style, ...(d === null ? {} : sousRegles(d)), ...(d === null ? {} : etendue(d)) })
+      if (d !== null && pick !== null) garderCarte(id, atTour, d.vue, pick, chain)
+      if (pick !== null) nouvelleQuestion(id, payload.messages, reg.privateList, false, atTour)
       if (pick === null || (pick === sel.provider + '/' + sel.model && (effort === undefined || effort === sel.reasoningEffort))) return next()
       log('routing: ' + id + ' → ' + pick + (effort !== undefined ? ' [' + effort + ']' : '') + (d === null ? ' (fixed)' : ' (' + d.sig.field + '/' + d.sig.level + '/' + d.sig.style + ', ' + d.via + ')'))
       return basculer(agent, payload, pick, effort)
@@ -745,6 +794,107 @@ export function createChatRouting (io) {
       log('routing: pre-step failed, the chat keeps its model: ' + String(e && e.message ? e.message : e))
       return next()
     }
+  }
+
+  /** The rules on private data this chat is under from now on. */
+  const sousRegles = (d) => ({ couvert: d.memChat === null ? [] : d.memChat.notes, sensible: d.privee })
+  /** A message answered by a model picked by hand in a chat Auto Mode answered before: a question of its own, so « Why » neither shows the last
+   *  decision under it nor adds its cost to the question before. False when the chat has no question yet (nothing is kept). */
+  const aLaMain = (id, payload, rec, reg) => {
+    if (rec === undefined || rec === null || rec.demo || !Array.isArray(rec.questions) || rec.questions.length === 0 || messagesDeLaPersonne(payload.messages).length === 0) return false
+    const sel = payload.modelSelection
+    const from = sel !== null && sel !== undefined ? sel.provider + '/' + sel.model : null
+    const dernier = Array.isArray(rec.tours) ? rec.tours[rec.tours.length - 1] : undefined
+    const at = rec.cause === 'chosen' && dernier !== undefined && dernier.from === from ? dernier.at : memoire(id, { routed: false, cause: 'chosen', from })
+    nouvelleQuestion(id, payload.messages, reg.privateList, true, at)
+    return true
+  }
+  /** A message of a chat that already has a model: read again, then moved up, moved away or kept (routing.mjs, `suiteDuChat`). A model
+   *  picked by hand since Auto Mode's last choice is never replaced, until the person turns Auto Mode on again for the chat. */
+  async function onPreStepSuite (payload, next, agent, id, rec, reg, sel, def) {
+    const perso = messagesDeLaPersonne(payload.messages)
+    const texte = texteDesMessages(perso)
+    // A job's notice or a goal's round is no request of the person; a picture alone says nothing to read.
+    if (perso.length === 0) return next()
+    const ancien = rec !== undefined && rec !== null ? rec : {}
+    if (sel === null || sel === undefined || ancien.cause === 'delegation') return next()
+    const courant = sel.provider + '/' + sel.model
+    const effortIci = sel.reasoningEffort ?? null
+    const reprise = ancien.adopter === true
+    if (!reprise) {
+      if (ancien.cause === 'chosen') { aLaMain(id, payload, rec, reg); return next() }
+      const attendu = typeof ancien.pick === 'string' ? ancien.pick : (typeof ancien.from === 'string' ? ancien.from : (def === null ? null : def.provider + '/' + def.model))
+      if (courant !== attendu) { if (!aLaMain(id, payload, rec, reg)) memoire(id, { routed: false, cause: 'chosen', from: courant }); return next() }
+    }
+    if (texte === '') { nouvelleQuestion(id, payload.messages, reg.privateList, true); return next() }
+    const fixe = reg.primary !== ''
+    const couvert = [...new Set([].concat(Array.isArray(ancien.couvert) ? ancien.couvert : [], Array.isArray(ancien.memoire) ? ancien.memoire : [], ancien.prive && Array.isArray(ancien.prive.notes) ? ancien.prive.notes : []))]
+    enCours.set(id, true)
+    let d = null
+    let vide = null
+    try {
+      if (!fixe || reg.fallback === 'auto') {
+        vide = reg.mode === 'local' || reg.mode === 'private' ? null : await budgetVide()
+        d = await decide(texte, { couvert, sensible: ancien.sensible === true, ...(vide === true ? { budgetVide: true } : {}) })
+      }
+    } finally { enCours.delete(id) }
+    if (d === null) { nouvelleQuestion(id, payload.messages, reg.privateList, true); return next() }
+    const commun = { adopter: undefined, retour: undefined, cause: undefined, suggested: undefined, tried: [], notice: null, sig: d.sig, via: d.via, from: courant, ...sousRegles(d), sansCle: d.sansCle.length > 0 ? d.sansCle : undefined, budget: vide === true ? 'used_up' : undefined, memoire: d.mem !== null ? d.mem.notes : undefined, recette: undefined, priveAvant: d.mem === null && d.sig.sensible !== true && (d.memChat !== null || d.privee) ? true : undefined }
+    const media = d.sig.field === 'image' || d.sig.field === 'video'
+    const recent = (Array.isArray(ancien.questions) ? ancien.questions : []).filter((q) => q !== null && typeof q === 'object' && typeof q.model === 'string' && Number.isFinite(q.fin) && now() - q.fin < CACHE_CHAUD_MS).reverse()
+    const muets = new Set([...new Set(recent.map((q) => q.model))].filter((c) => sansCache(io.decisions(), c)))
+    const fiche = d.cat.find((m) => m && m.cle === courant)
+    const interdit = (d.memChat !== null || d.privee) && !(fiche !== undefined && conforme(fiche, d.memChat) && (!d.privee || fiche.local === true || fiche.zdr === true))
+    let s = { pick: courant, suite: media ? 'media' : 'fixed' }
+    // A picture is made by the creation tools from the chat's own model, unless that model may not read this chat.
+    if (!media && !fixe) s = suiteDuChat({ vue: d.vue, courant, chaud: recent.some((q) => q.model === courant) && !muets.has(courant), muet: muets.has(courant), avant: ancien.sig || null, deja: [...new Set(recent.map((q) => q.model))].filter((c) => !muets.has(c)), prive: interdit, sansNote: d.r.sansNote !== undefined && d.r.sansNote.indexOf(courant) >= 0 })
+    else if (media && !fixe && interdit) {
+      const parole = await decide(texte, { sig: { ...d.sig, field: 'generic' }, couvert, sensible: d.privee })
+      d = { ...parole, sig: d.sig, via: d.via, mem: d.mem, memChat: d.memChat, privee: d.privee }
+      s = { pick: d.vue.pick, suite: d.vue.pick === null ? 'none' : 'privacy' }
+    }
+    const rien = (raison) => nouvelleQuestion(id, payload.messages, reg.privateList, true, memoire(id, { ...commun, routed: true, suite: 'none', pick: null, chain: [], raison, pourquoi: null, effort: effortIci, ...etendue(d) }))
+    if (s.pick === null) {
+      rien(d.vue.raison)
+      return next()
+    }
+    const suivants = (Array.isArray(d.vue.chain) && !media ? d.vue.chain : (media && s.suite === 'privacy' ? d.vue.chain : [])).filter((c) => c !== s.pick)
+    let chain = [s.pick].concat(suivants)
+    let pick = s.pick
+    if (pick !== courant) {
+      // A model paused after a failure is not moved to while another one can answer.
+      const sains = io.sains(chain)
+      chain = await joignables(sains.length > 0 ? sains : chain)
+      pick = chain.length > 0 ? chain[0] : courant
+      if (pick === courant && interdit) pick = null
+    }
+    if (pick === null) { rien(d.memChat !== null ? 'memoire-aucun' : 'prive-aucun'); return next() }
+    const bouge = pick !== courant
+    if (!bouge && fixe) chain = chaineAvecChoix({ ...reg, primary: courant }, d.vue).chain
+    // The effort follows the model when it changes; on the same model it only goes up (a change would cost the cache). One the person set stays.
+    const effortMain = !reprise && ancien.effort !== undefined && ancien.effort !== effortIci
+    let effort = effortIci
+    let styleEffort = ancien.styleEffort ?? (ancien.sig ? ancien.sig.style : null)
+    let suite = pick === s.pick || bouge ? s.suite : 'stuck'
+    if (bouge || (!media && !effortMain && plusDeReflexion(styleEffort, d.sig.style))) {
+      effort = (await effortPour(pick, d.sig.style)) ?? null
+      styleEffort = d.sig.style
+      if (!bouge && await memeEffort(pick, effort, effortIci)) effort = effortIci
+      if (!bouge && effort !== effortIci) suite = 'effort'
+    }
+    const change = bouge || effort !== effortIci
+    const recette = bouge && d.r.recette && pick === d.vue.pick ? d.r.recette : undefined
+    if (recette !== undefined) recetteUtilisee(recette)
+    const lus = recent.find((q) => q.model === pick)
+    const at = memoire(id, { ...commun, routed: true, suite, pick, chain: chain.slice(0, 8), raison: fixe ? 'fixed' : d.vue.raison, pourquoi: media || fixe ? null : pourquoiChoix(d.vue, pick), recette, effort: effortMain && !bouge ? ancien.effort : effort, styleEffort, ...(bouge && s.retour === pick ? { retour: { model: pick, ...(lus && lus.input > 0 ? { tokens: lus.input } : {}) } } : {}), ...etendue(d) })
+    if (!media) garderCarte(id, at, d.vue, pick, chain)
+    nouvelleQuestion(id, payload.messages, reg.privateList, true, at)
+    log('routing: ' + id + ' ' + (change ? courant + ' → ' + pick + (effort !== null ? ' [' + effort + ']' : '') : 'keeps ' + courant) + ' (' + suite + ', ' + d.sig.field + '/' + d.sig.level + '/' + d.sig.style + ', ' + d.via + ')')
+    return change ? basculer(agent, payload, pick, effort ?? undefined) : next()
+  }
+  /** The person turned Auto Mode on again for this chat: whatever model it is on, Auto Mode takes it from there at the next message. */
+  const reprendre = (id) => {
+    try { const d = io.decisions(); if (typeof id !== 'string' || id === '') return; d[id] = { ...(d[id] || {}), adopter: true, at: now() }; io.ecrireDecisions(d) } catch (e) { /* the chat stays as it was */ }
   }
 
   const IMMEDIATE = ['AUTH', CODE_CLE, 'UNKNOWN_MODEL', 'INVALID_MODEL', 'NO_ADAPTER', CODE_INDISPONIBLE]
@@ -794,7 +944,7 @@ export function createChatRouting (io) {
       if (to === undefined) { memoire(id, { tried, notice: { from: failed, to: null, code, at: now() } }); return downstream }
       const coupe = to.indexOf('/')
       agent.model.select({ provider: to.slice(0, coupe), model: to.slice(coupe + 1) })
-      memoire(id, { tried, pick: to, notice: { from: failed, to, code, at: now() } })
+      memoire(id, { tried, pick: to, effort: null, notice: { from: failed, to, code, at: now() } })
       log('routing: ' + id + ' ' + failed + ' → ' + to + ' (' + code + ')')
     } catch (e) { log('routing: request-error hook failed: ' + String(e && e.message ? e.message : e)) }
     return downstream
@@ -822,6 +972,7 @@ export function createChatRouting (io) {
           q.input += Number(u.inputTokens) || 0
           q.cached += Number(u.cacheReadTokens) || 0
           q.output += Number(u.outputTokens) || 0
+          q.fin = now()
           io.ecrireDecisions(d)
         }
       } catch (e) { /* the pane shows an estimate */ }
@@ -916,13 +1067,14 @@ export function createChatRouting (io) {
     }
     // A #privacy rule of the memory holds everywhere (owner, 2026-12-18: « Oui, partout »): a call whose person's messages it covers goes
     // only to a model it allows, a model picked by hand and a task's included. Anything else is held: the chat reads why and which models fit.
-    if (aDesReglesMemoire()) {
+    // Private data itself holds the same way with no note at all (owner, 2026-12-19), while « Private data » is on.
+    if (protege()) {
       return (async function * () {
         let g = null
         try { g = await gardeMemoire(options) } catch (e) { g = null }
         if (g === null) { yield * suite(options, next); return }
         const cible = (options && options.provider ? options.provider + '/' + options.model : '?')
-        log('routing: a #privacy rule of the memory held a call to ' + cible + ', nothing sent (' + g.conformes.length + ' model(s) that fit: ' + g.conformes.join(', ') + ')')
+        log('routing: ' + (g.defaut ? 'private data' : 'a #privacy rule of the memory') + ' held a call to ' + cible + ', nothing sent (' + g.conformes.length + ' model(s) that fit: ' + g.conformes.join(', ') + ')')
         // The chat's count of held messages and the notes that held them (the Session panel's « Private data » row).
         try {
           // One message is counted once: the chat's own turn (with tools) counts it, not its side calls (title, recap), and the same
@@ -935,11 +1087,11 @@ export function createChatRouting (io) {
             const p = (io.decisions()[sid] || {}).prive || {}
             if (dernier === '' || p.msg !== dernier) {
               const notesAvant = Array.isArray(p.notes) ? p.notes : []
-              memoire(sid, { prive: { held: (Number.isFinite(p.held) ? p.held : 0) + 1, notes: notesAvant.concat(g.mem.notes.filter((n) => notesAvant.indexOf(n) < 0)).slice(0, 8), last: now(), to: cible, msg: dernier } })
+              memoire(sid, { prive: { held: (Number.isFinite(p.held) ? p.held : 0) + 1, notes: notesAvant.concat(g.mem.notes.filter((n) => notesAvant.indexOf(n) < 0)).slice(0, 8), last: now(), to: cible, msg: dernier, categories: g.mem.categories.slice(0, 8) } })
             }
           }
         } catch (e) { /* a lost count never stops the hold */ }
-        if (!(Array.isArray(options && options.tools) && options.tools.length > 0)) throw new Error('#privacy rule of your memory: ' + cible + ' is not allowed for this data; nothing was sent')
+        if (!(Array.isArray(options && options.tools) && options.tools.length > 0)) throw new Error((g.defaut ? 'private data: ' : '#privacy rule of your memory: ') + cible + ' is not allowed for this data; nothing was sent')
         const text = motMemoire(g, cible)
         yield { type: 'block-start', index: 0, blockType: 'text' }
         yield { type: 'text-delta', index: 0, text }
@@ -1020,6 +1172,19 @@ export function createChatRouting (io) {
   const aDesReglesMemoire = () => {
     try { const n = typeof io.notesMemoire === 'function' ? io.notesMemoire() : null; return n !== null && typeof n === 'object' && Array.isArray(n.regles) && n.regles.length > 0 } catch (e) { return false }
   }
+  /** Whether a call is read at all before it goes: « Private data » is on, or the memory holds a #privacy rule. */
+  const protege = () => { let on = true; try { on = reglages().prive === true } catch (e) { /* unreadable settings protect */ } return on || aDesReglesMemoire() }
+  // The messages the app writes beside the person's: the project's instructions, the date, a folder, a tool's result. No one typed them.
+  const DE_L_APP = ['runtime-context', 'time-context', 'agent-instructions', 'working-directory', 'system-prompt', 'skill', 'context', 'tool', 'tool-registry']
+  /** The private data the person's messages hold by the default rules, each message read by itself: a name here and an illness there make nobody. */
+  const priveesDe = (messages, prives) => {
+    const out = new Set()
+    for (const m of Array.isArray(messages) ? messages : []) {
+      if (m === null || typeof m !== 'object' || m.role !== 'user' || (m.source !== null && typeof m.source === 'object' && DE_L_APP.indexOf(m.source.kind) >= 0)) continue
+      for (const c of detecterPrivees(texteDesMessages([m]), prives)) out.add(c)
+    }
+    return Array.from(out)
+  }
   /** The text the person wrote in a call (their own messages: not the system prompt, not tool results). */
   const texteDeLaPersonne = (messages) => texteDesMessages((Array.isArray(messages) ? messages : []).filter((m) => m !== null && typeof m === 'object' && m.role === 'user'))
   /** Null when the call may go: no rule covers the person's messages, or the model meets every rule that does. Else the rules and the models
@@ -1030,9 +1195,14 @@ export function createChatRouting (io) {
     const texte = texteDeLaPersonne(o.messages)
     if (texte === '') return null
     const reg = reglages()
-    const notes = io.notesMemoire()
-    const mem = reglesApplicables(texte, notes.regles, reg.privateList)
-    if (mem === null) return null
+    let notes = null
+    try { notes = typeof io.notesMemoire === 'function' ? io.notesMemoire() : null } catch (e) { /* an unreadable memory leaves the default rule */ }
+    const regles = notes !== null && typeof notes === 'object' && Array.isArray(notes.regles) ? notes.regles : []
+    const dites = reglesApplicables(texte, regles, reg.privateList)
+    const vues = reg.prive ? priveesDe(o.messages, reg.privateList) : []
+    if (dites === null && vues.length === 0) return null
+    // The default rule: this computer, My GPU or a provider that keeps nothing. A note only adds to it.
+    const mem = dites === null ? { local: false, zdr: true, eu: false, notes: [], categories: vues } : { ...dites, zdr: dites.zdr || vues.length > 0 }
     const cle = o.provider + '/' + o.model
     let cat = []
     try { cat = await io.catalogue() } catch (e) { cat = [] }
@@ -1044,14 +1214,17 @@ export function createChatRouting (io) {
     const lu = lireDemande(texte, { prives: reg.privateList })
     const r = decider({ field: lu.field, level: lu.level, style: lu.style, sensible: true }, cat, { memoire: mem })
     const conformes = r.chain.slice(0, 2).map((x) => x.m.nom || x.m.cle)
-    const textes = notes.regles.filter((x) => mem.notes.indexOf(x.id) >= 0).map((x) => x.text)
-    return { mem, conformes, textes }
+    const textes = regles.filter((x) => mem.notes.indexOf(x.id) >= 0).map((x) => x.text)
+    return { mem, conformes, textes, defaut: dites === null }
   }
   /** One plain paragraph in French and English: which note, nothing sent, the models that fit. */
   const MOTS_MEMOIRE = {
     local: { fr: 'cet ordinateur ou « Mon GPU »', en: 'this computer or “My GPU”' },
     zdr: { fr: 'cet ordinateur, « Mon GPU » ou un fournisseur sans conservation (ZDR)', en: 'this computer, “My GPU” or a zero-retention (ZDR) provider' },
     eu: { fr: 'hébergé en Europe', en: 'hosted in Europe' },
+    defaut: { fr: 'Ce message contient des données privées ({quoi}) : rien n’a été envoyé à {cible}. Par défaut, elles ne vont que vers {ou}.', en: 'This message holds private data ({quoi}): nothing was sent to {cible}. By default it only goes to {ou}.' },
+    reglage: { fr: ' Ce réglage est « Données privées », dans Réglages › Routage IA.', en: ' This is the “Private data” setting, in Settings › AI Routing.' },
+    quoi: { identity: { fr: 'identité', en: 'identity' }, bank: { fr: 'banque', en: 'bank' }, payslip: { fr: 'salaire ou emploi', en: 'pay or employment' }, social: { fr: 'sécurité sociale', en: 'social security' }, tax: { fr: 'impôts', en: 'tax' }, health: { fr: 'santé', en: 'health' }, contact: { fr: 'adresse ou téléphone', en: 'address or phone' }, password: { fr: 'mot de passe', en: 'password' }, list: { fr: 'ta liste privée', en: 'your private list' } },
     phrase: { fr: 'Ta note #privacy {note} couvre ce message : rien n’a été envoyé à {cible}. Ces données ne vont que vers {ou}.', en: 'Your #privacy note {note} covers this message: nothing was sent to {cible}. This data only goes to {ou}.' },
     choix: { fr: ' Choisis par exemple {liste}, ou Auto Mode.', en: ' Pick for example {liste}, or Auto Mode.' },
     aucun: { fr: ' Aucun modèle conforme n’est disponible : installe un modèle local ou déclare un fournisseur ZDR.', en: ' No model that fits is available: install a local model or declare a ZDR provider.' }
@@ -1063,7 +1236,8 @@ export function createChatRouting (io) {
       const ou = []
       if (g.mem.local) ou.push(MOTS_MEMOIRE.local[lang]); else if (g.mem.zdr) ou.push(MOTS_MEMOIRE.zdr[lang])
       if (g.mem.eu) ou.push(MOTS_MEMOIRE.eu[lang])
-      return MOTS_MEMOIRE.phrase[lang].replace('{note}', note).replace('{cible}', cible).replace('{ou}', ou.join(' + ')) + (liste !== '' ? MOTS_MEMOIRE.choix[lang].replace('{liste}', liste) : MOTS_MEMOIRE.aucun[lang])
+      const quoi = g.mem.categories.map((c) => (MOTS_MEMOIRE.quoi[c] ? MOTS_MEMOIRE.quoi[c][lang] : c)).join(', ')
+      return (g.defaut ? MOTS_MEMOIRE.defaut : MOTS_MEMOIRE.phrase)[lang].replace('{quoi}', quoi).replace('{note}', note).replace('{cible}', cible).replace('{ou}', ou.join(' + ')) + (liste !== '' ? MOTS_MEMOIRE.choix[lang].replace('{liste}', liste) : MOTS_MEMOIRE.aucun[lang]) + (g.defaut ? MOTS_MEMOIRE.reglage[lang] : '')
     }
     return une('fr') + '\n\n' + une('en')
   }
@@ -1087,7 +1261,7 @@ export function createChatRouting (io) {
     const ok = []
     for (const c of await joignables(io.sains(rec.chain.filter((x) => { const r = x.slice(0, x.indexOf('/')); return (memeRoute ? x !== appele : r !== route) && !bas.has(r) && deja.indexOf(x) < 0 })))) {
       const coupe = c.indexOf('/')
-      if (aDesReglesMemoire() && (await gardeMemoire({ ...options, provider: c.slice(0, coupe), model: c.slice(coupe + 1) })) !== null) continue
+      if (protege() && (await gardeMemoire({ ...options, provider: c.slice(0, coupe), model: c.slice(coupe + 1) })) !== null) continue
       ok.push(c)
       if (ok.length >= MAX_RELEVES) break
     }
@@ -1168,7 +1342,7 @@ export function createChatRouting (io) {
             const agent = ref === undefined ? undefined : ref.deref()
             if (agent !== undefined) agent.model.select({ provider, model, ...(effort === undefined ? {} : { reasoningEffort: effort }) })
           } catch (e) { log('routing: ' + id + ': the next message could not be moved to ' + vers + ': ' + String(e && e.message ? e.message : e)) }
-          memoire(id, { pick: vers, tried: [...new Set((rec && Array.isArray(rec.tried) ? rec.tried : []).concat([de]))], notice: { from: de, to: vers, code, at: now() } })
+          memoire(id, { pick: vers, effort: effort ?? null, tried: [...new Set((rec && Array.isArray(rec.tried) ? rec.tried : []).concat([de]))], notice: { from: de, to: vers, code, at: now() } })
           log('routing: ' + id + ' ' + de + ' → ' + vers + ' (same turn)')
         }
         yield * attente.splice(0)
@@ -1199,7 +1373,7 @@ export function createChatRouting (io) {
     } catch (e) { return next() }
   }
 
-  return { decide, onPreStep, onRequestError, onStream, onLlmStream, reglages, armerDemo }
+  return { decide, reprendre, onPreStep, onRequestError, onStream, onLlmStream, reglages, armerDemo }
 }
 
 /** Read a JSON object file, `{}` when absent or broken. */
