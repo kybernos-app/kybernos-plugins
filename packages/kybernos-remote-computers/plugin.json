@@ -1,0 +1,53 @@
+{
+  "contract": 1,
+  "id": "kybernos/remote-computers",
+  "kind": "code",
+  "version": "0.1.0",
+  "name": {
+    "en": "Remote computers",
+    "fr": "Ordinateurs distants"
+  },
+  "description": {
+    "en": "Run a chat’s heavy tasks on your company’s own servers and get the result back as files.",
+    "fr": "Fais tourner les tâches lourdes d’un chat sur les serveurs de ton entreprise et récupère le résultat en fichiers."
+  },
+  "icon": "rack",
+  "family": "cloud",
+  "author": {
+    "id": "kybernos",
+    "name": "Kybernos"
+  },
+  "license": "Apache-2.0",
+  "pricing": "free",
+  "package": "@local/kybernos-remote-computers",
+  "entry": {
+    "host": "index.js",
+    "client": "client.js"
+  },
+  "requires": {
+    "kybernos": ">=0.1.0"
+  },
+  "permissions": [
+    "ui.slot:settings.section",
+    "ui.slot:conversation.input.left",
+    "host.routes:/kybernos-remote-computers:write",
+    "fs.write:dsh-home",
+    "fs.read:workspace",
+    "fs.write:workspace",
+    "net:localhost",
+    "net:api.e2b.app",
+    "net:*.e2b.app",
+    "secrets.own",
+    "agent.prompt",
+    "agent.tools"
+  ],
+  "claims": {
+    "routePrefixes": [
+      "/kybernos-remote-computers"
+    ]
+  },
+  "help": "help.json",
+  "suite": {
+    "default": "off"
+  }
+}

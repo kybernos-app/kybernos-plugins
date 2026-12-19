@@ -296,6 +296,12 @@
       "why": "Emoji reactions and replies on chat messages: new, 2 unit tests, one live check.",
       "unit": 2
     },
+    "kybernos-remote-computers": {
+      "state": "off",
+      "call": "owner",
+      "why": "Heavy tasks on the company's own servers (E2B, OpenSandbox): new, 3 unit tests, one live check, no real server tried yet.",
+      "unit": 3
+    },
     "kybernos-servers": {
       "state": "off",
       "call": "owner",

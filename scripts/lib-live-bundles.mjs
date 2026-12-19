@@ -35,6 +35,7 @@ export const LIVE_NEEDS = {
   'check-pulse-live.mjs': ['kybernos-pulse'],
   'check-remote-and-connect-live.mjs': ['kybernos-kyber'],
   'check-servers-live.mjs': ['kybernos-servers'],
+  'check-remote-computers-live.mjs': ['kybernos-remote-computers'],
   'check-session-msg-live.mjs': ['kybernos-session-msg'],
   // The template plan asks the Registry (`theme-installer.mjs`, action `plan`): with it off the answer is `no-registry` and nothing after « Install template » can run.
   'check-themes-gallery-live.mjs': ['kybernos-registry'],

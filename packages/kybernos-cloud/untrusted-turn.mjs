@@ -63,7 +63,7 @@ const browserLooks = (name, args) => name.startsWith(BROWSER) && BROWSER_LOOKS.h
 export const opensAddress = (name) => name === 'web_fetch' || name === BROWSER + 'navigate'
 /** What outlives the turn or leaves the machine: asked whatever the arguments are. */
 const STANDING_TOOLS = new Set(['memory_write', 'lesson_write', 'site_publish', 'site_remove', 'automation_remind', 'automation_save', 'schedule_create', 'schedule_update',
-  // What acts elsewhere or on DSH itself: a cloud computer runs what it is given with its own tools, a restart cuts every chat.
+  // What acts elsewhere or on DSH itself: a cloud computer or a remote one (kybernos-remote-computers) runs what it is given with its own tools, a restart cuts every chat.
   'cloud_computer_task', 'computer_exec', 'computer_write', 'computer_task', 'relancer_dsh', 'phone_open'])
 const MAX_CHATS = 200
 const MAX_HOSTS = 200
@@ -88,8 +88,8 @@ const TEXT = {
   schedule_create: { en: 'schedule a task', fr: 'programmer une tâche' },
   schedule_update: { en: 'change a scheduled task', fr: 'modifier une tâche programmée' },
   cloud_computer_task: { en: 'hand a task to your cloud computer', fr: 'confier une tâche à ton ordinateur cloud' },
-  computer_exec: { en: 'run a command on your cloud computer', fr: 'lancer une commande sur ton ordinateur cloud' },
-  computer_write: { en: 'write a file on your cloud computer', fr: 'écrire un fichier sur ton ordinateur cloud' },
+  computer_exec: { en: 'run a command on the remote computer', fr: 'lancer une commande sur l’ordinateur distant' },
+  computer_write: { en: 'send files to the remote computer', fr: 'envoyer des fichiers à l’ordinateur distant' },
   computer_task: { en: 'hand a task to your cloud computer', fr: 'confier une tâche à ton ordinateur cloud' },
   phone_open: { en: 'open a call, a message or an event on your phone', fr: 'ouvrir un appel, un message ou un événement sur ton téléphone' },
   relancer_dsh: { en: 'restart DSH', fr: 'redémarrer DSH' },

@@ -190,6 +190,10 @@
       "nom": "@local/kybernos-servers"
     },
     {
+      "dir": "kybernos-remote-computers",
+      "nom": "@local/kybernos-remote-computers"
+    },
+    {
       "dir": "kybernos-pulse",
       "nom": "@local/kybernos-pulse"
     },
