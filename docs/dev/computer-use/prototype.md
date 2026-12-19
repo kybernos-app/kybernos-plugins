@@ -255,3 +255,13 @@ Still open:
 
 - Writing the body of a Mail message, and reading it back: asking the body for the cursor and typing at it does not work.
 - The cost of these rules in cards: an assistant with several « Continue » pages asks at each one, and Escape on a list of suggestions asks too.
+
+### A third Mail trial (2026-12-19, 13:46): the body is written, two new faults
+
+One run, 14 s, $0.007, nothing sent.
+
+- **The body of a message.** It had the focus but no text cursor, so what was typed was lost without an error; a web view of our own showed the same. Select all, then left, puts a cursor at the start and replaces nothing. In this run the text was read back in the draft, but Mail was in front by then: not proven with Mail behind.
+- **Mail came in front of the person.** The system log shows Mail making itself the front application 0.17 s after Kaby's click on « Subject ». Letters meant for another window went into the draft. The driver says nothing of it on a click. Now: the cursor is asked for by name and a click is only the fallback; which application is in front is asked around every call (about 10 ms), and one that comes forward pauses the task before the next key, with nothing passed to the model.
+- **The subject was empty and Kaby said the draft was ready.** The window was still opening and emptied the field. Now every field set is read again at the end of the plan: one that lost its text fails the plan, and the closing sentence is not shown. A text that cannot be read back ends on « not confirmed ».
+
+Unit tests reproduce the last two, and fail without the fix. Not replayed in Mail since. Limits: a text already being typed by the driver is not cut when the application comes forward; a digit or a sign alone added to a field by the person is taken for the application's own formatting.
