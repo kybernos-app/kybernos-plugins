@@ -78,9 +78,11 @@ const DENIED_BUNDLES = [
   // Kybernos itself: the approval cards are there, and an agent must not answer its own
   'app.kybernos',
   // banks and wallets
-  'com.revolut', 'com.n26', 'com.paypal', 'com.transferwise', 'com.apple.passbook'
+  'com.revolut', 'com.n26', 'com.paypal', 'com.transferwise', 'com.apple.passbook', 'com.ledger', 'io.trezor', 'com.coinbase', 'com.binance', 'com.exodus',
+  // erases whole disks
+  'com.apple.diskutility'
 ]
-const DENIED_NAMES = /(?:^|[^\p{L}])(?:keychain|trousseaux?|1password|bitwarden|dashlane|lastpass|keepass\w*|enpass|proton pass|nordpass|mots de passe|passwords|system settings|system preferences|reglages systeme|preferences systeme|terminal|iterm2?|warp|ghostty|kitty|alacritty|wezterm|script editor|editeur de script|automator|shortcuts|raccourcis|kybernos|revolut|n26|paypal|qonto|wise)(?:[^\p{L}]|$)|bank(?:ing)?(?:[^\p{L}]|$)|banque|banco/iu
+const DENIED_NAMES = /(?:^|[^\p{L}])(?:keychain|trousseaux?|1password|bitwarden|dashlane|lastpass|keepass\w*|enpass|proton pass|nordpass|mots de passe|passwords|system settings|system preferences|reglages systeme|preferences systeme|terminal|iterm2?|warp|ghostty|kitty|alacritty|wezterm|script editor|editeur de script|automator|shortcuts|raccourcis|kybernos|revolut|n26|paypal|qonto|wise|ledger (?:live|wallet)|trezor(?: suite)?|metamask|coinbase|binance|disk utility|utilitaire de disque)(?:[^\p{L}]|$)|bank(?:ing)?(?:[^\p{L}]|$)|banque|banco/iu
 
 export const isDeniedApp = ({ name = '', bundleId = '' }) => {
   const id = str(bundleId).toLowerCase()
@@ -92,7 +94,7 @@ const BROWSER_NAMES = /\b(?:safari|chrome|chromium|firefox|edge|brave|arc|dia|op
 export const isBrowserApp = ({ name = '', bundleId = '' }) => BROWSER_BUNDLES.test(str(bundleId).toLowerCase()) || BROWSER_NAMES.test(fold(name))
 
 // ── forbidden sites ── « bank » anywhere in the host also refuses a food bank: a refusal too many is the side to err on here.
-const DENIED_HOST_RE = /bank|banque|banco|sparkasse|boursorama|fortuneo|bnpparibas|societegenerale|societe-generale|credit-?agricole|credit-?mutuel|caisse-epargne|(?:^|\.)(?:lcl|cic)\.fr$|(?:^|\.)(?:ing|hsbc|n26|revolut|qonto|wise|paypal|chase|wellsfargo|citi|barclays|lloyds|natwest|santander|bbva|bunq|1password|bitwarden|lastpass|dashlane|nordpass)\.[a-z.]{2,}$|^passwords\.google\.com$|(?:^|\.)kybernos\.dev$/
+const DENIED_HOST_RE = /bank|banque|banco|sparkasse|boursorama|fortuneo|bnpparibas|societegenerale|societe-generale|credit-?agricole|credit-?mutuel|caisse-epargne|(?:^|\.)(?:lcl|cic)\.fr$|(?:^|\.)(?:ing|hsbc|n26|revolut|qonto|wise|paypal|chase|wellsfargo|citi|barclays|lloyds|natwest|santander|bbva|bunq|1password|bitwarden|lastpass|dashlane|nordpass|coinbase|binance|kraken|metamask|robinhood|etoro|degiro|traderepublic)\.[a-z.]{2,}$|(?:^|\.)dashboard\.stripe\.com$|^passwords\.google\.com$|(?:^|\.)kybernos\.dev$/
 export const isDeniedSite = (raw, { ownPorts = ['3080'] } = {}) => {
   let u
   try { u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(str(raw)) && !/^[^/:]+:\d/.test(str(raw)) ? raw : 'https://' + str(raw).trim()) } catch { return false }
@@ -108,12 +110,20 @@ const SENSITIVE_RE = new RegExp('(?<!\\p{L})' + word([
   'post', 'publish', 'publier', 'publicar', 'veroffentlichen', 'pubblica(?:re)?', 'share', 'partager', 'compartir', 'teilen', 'condividi', 'submit', 'soumettre', 'valider', 'call', 'appeler',
   'delete', 'supprimer', 'suppr', 'eliminar?', 'borrar', 'loschen', 'excluir', 'apagar', 'verwijderen', 'удалить', 'remove', 'retirer', 'effacer', 'erase', 'trash', 'bin', 'corbeille', 'papelera', 'papierkorb', 'vider', 'discard', 'don[\'’]?t save', 'ne pas enregistrer',
   'pay', 'payer', 'paiement', 'payment', 'pagar?', 'bezahlen', 'betalen', 'оплатить', 'buy', 'acheter', 'comprar', 'kaufen', 'acquista', 'kopen', 'order', 'commander', 'checkout', 'subscribe', 's[\'’]abonner', 'abonnieren', 'transfer', 'virement', 'uberweisen', 'donate',
-  'confirm', 'confirmer', 'confirmar?', 'bestatigen', 'conferma(?:re)?', 'bevestigen', 'подтвердить', 'approve', 'approuver', 'allow', 'autoriser', 'accept', 'accepte', 'accepter', 'aceptar', 'akzeptieren', 'accetta', 'agree', 'autorise', 'permitir', 'erlauben', 'consenti', 'grant', 'sign', 'signer', 'install', 'installer', 'uninstall', 'desinstaller', 'reset', 'reinitialiser'
+  'confirm', 'confirmer', 'confirmar?', 'bestatigen', 'conferma(?:re)?', 'bevestigen', 'подтвердить', 'approve', 'approuver', 'allow', 'autoriser', 'accept', 'accepte', 'accepter', 'aceptar', 'akzeptieren', 'accetta', 'agree', 'autorise', 'permitir', 'erlauben', 'consenti', 'grant', 'sign', 'signer', 'install', 'installer', 'uninstall', 'desinstaller', 'reset', 'reinitialiser',
+  'skicka', 'gonder', 'wyslij', 'tweet', 'virer', 'passer (?:la |ma )?commande', 'book (?:now|it)', 'reserver', 'invite', 'inviter', 'unsubscribe', 'se desabonner', 'log ?out', 'se deconnecter', 'force quit', 'forcer a quitter',
+  'paper ?plane', 'arrow\\.up(?:\\.circle)?(?:\\.fill)?' // the pictures of a send button
 ]) + '(?!\\p{L})|发送|傳送|删除|刪除|支付|付款|购买|確認|确认|送信|削除|支払|購入|보내기|삭제|결제|확인|ارسال|إرسال|حذف|دفع|تاكيد|تأكيد', 'iu')
 const YES_RE = /^(?:ok|yes|oui|si|ja|sim|да|是|はい|نعم)[.!]?$/iu
 // « Continue » accepts whatever the window says (a welcome window of Calendar went that way without a card, 2026-12-19). « Continue reading » is only a link.
 const GO_ON_RE = /^(?:continue[rz]?|continuar|continua|weiter|fortfahren|proceed|poursuivre)(?:\s+(?:with|as|to|anyway|avec|en tant que|vers|quand meme|mit|con|como)(?!\p{L}).*)?[.!>›→\s]*$/iu
-export const isSensitiveLabel = (label) => { const l = fold(label).trim(); return SENSITIVE_RE.test(l) || YES_RE.test(l) || GO_ON_RE.test(l) }
+// A word dressed up: letters of two alphabets in one word, letters set apart (« S e n d »), or a drawing in place of the word.
+const MIXED_RE = /(?=[\p{L}]*\p{Script=Latin})(?=[\p{L}]*[\p{Script=Cyrillic}\p{Script=Greek}])\p{L}{2,}/u
+const SENDS_SIGN_RE = /[➢-➤✈✉📤📨🛩🗑]/u
+export const isSensitiveLabel = (label) => {
+  const l = fold(str(label).replace(/\p{Cf}/gu, '')), joined = /^(?:\p{L} ){2,}\p{L}$/u.test(l) ? l.replace(/ /g, '') : l
+  return SENSITIVE_RE.test(joined) || YES_RE.test(l) || GO_ON_RE.test(l) || MIXED_RE.test(l) || SENDS_SIGN_RE.test(l)
+}
 const CANCEL_RE = /^(?:cancel|annuler|undo|revert|retablir|abbrechen|cancelar|annulla)(?!\p{L})/iu
 const CREATE_RE = /(?<!\p{L})(?:new|add|create|compose|nouveau|nouvelle|ajouter|creer|neu|nuevo|nueva|nuovo)(?!\p{L})/iu
 
@@ -123,7 +133,7 @@ const CONTENT_ROLES = new Set(['AXStaticText', 'AXCell', 'AXRow', 'AXOutlineRow'
 const unquote = (s) => { try { return JSON.parse(s.replace(/\\u\{([0-9a-fA-F]+)\}/g, (m, h) => String.fromCodePoint(parseInt(h, 16))).replace(/\\'/g, "'").replace(/\\0/g, '')) } catch { return s.slice(1, -1) } }
 
 // A password is never read nor written, also in a field that the application forgot to declare as one: its name, its identifier, or the words just before it say so.
-const PASSWORD_RE = /(?<!\p{L})(?:passwords?|passwd|pwd|pass ?codes?|pass ?phrases?|pin(?: code)?|code pin|mots? de passe|code secret|recovery phrase|secret phrase|phrase secrete|contrasenas?|senhas?|passwort|kennwort|wachtwoord|parola d['’]ordine|haslo|lozinka|sifre|парол[ья])(?!\p{L})|密码|密碼|パスワード|暗証番号|비밀번호|كلم[ةه] (?:المرور|السر)/iu
+const PASSWORD_RE = /(?<!\p{L})(?:passwords?|passwd|pwd|pass ?codes?|pass ?phrases?|pin(?: code)?|code pin|mots? de passe|code secret|cvv2?|cvc2?|security codes?|code de securite|(?:one[- ]time|verification|2fa) codes?|code de verification|otp|(?:api|secret|private) keys?|cle (?:d['’])?api|cle (?:secrete|privee)|recovery phrase|secret phrase|phrase secrete|contrasenas?|senhas?|passwort|kennwort|wachtwoord|parola d['’]ordine|haslo|lozinka|sifre|парол[ья])(?!\p{L})|密码|密碼|パスワード|暗証番号|비밀번호|كلم[ةه] (?:المرور|السر)/iu
 const PASSWORD_ID_RE = /passw|pass(?:code|phrase)|(?:^|[^a-z])pwd|motdepasse|mot[-_]de[-_]passe/i
 const CONTROLS = new Set(['AXButton', 'AXCheckBox', 'AXRadioButton', 'AXSwitch', 'AXLink', 'AXMenuItem', 'AXMenuButton', 'AXPopUpButton', 'AXTab', 'AXImage', 'AXWebArea', 'AXDisclosureTriangle', 'AXStaticText', 'AXHeading', 'AXWindow', 'AXGroup', 'AXCell', 'AXRow', 'AXOutlineRow'])
 export const saysPassword = (text) => PASSWORD_RE.test(fold(text))
