@@ -6098,6 +6098,17 @@ export const connectorShown = (name, args) => {
   if (entries.length > 5) fields.push('… +' + (entries.length - 5) + ' more')
   return approvalShown(fields.join(', '), head)
 }
+/** A step on this computer's screen, in words: « Kaby wants to use the cloud computer's screen: look at the open windows (app: Firefox) ». Text to type is shown; numbers of windows and elements are not. */
+const SCREEN_WORDS = {
+  list_windows: 'look at the open windows', get_window_state: 'read a window', get_desktop_state: 'look at the whole screen', launch_app: 'open an app', bring_to_front: 'bring a window to the front',
+  click: 'click', double_click: 'double-click', right_click: 'right-click', type_text: 'type text', set_value: 'fill in a field', press_key: 'press a key', hotkey: 'press keys together', scroll: 'scroll', drag: 'drag', invoke_menu: 'choose in a menu',
+}
+export const screenShown = (name, args) => {
+  const tool = String(name).slice('mcp__cua-driver-mcp__'.length), a = args !== null && typeof args === 'object' ? args : {}
+  const fields = ['app', 'app_name', 'name', 'bundle_id', 'url', 'urls', 'text', 'value', 'key', 'keys', 'path', 'menu_path', 'direction'].filter((k) => a[k] !== undefined && a[k] !== null && a[k] !== '')
+  const shown = fields.map((k) => k.replace(/_/gu, ' ') + ': ' + (Array.isArray(a[k]) ? a[k].map(String).join(', ') : typeof a[k] === 'object' ? '{…}' : String(a[k]))).join(', ')
+  return 'Kaby wants to use the cloud computer\'s screen: ' + approvalShown(shown, SCREEN_WORDS[tool] ?? tool.replace(/_/gu, ' '))
+}
 const turnApprovalSubject = (exec) => {
   const name = String((exec && exec.name) || '')
   const args = exec && exec.arguments !== null && typeof exec.arguments === 'object' ? exec.arguments : {}
@@ -6120,6 +6131,7 @@ const turnApprovalSubject = (exec) => {
   const summary = (name + ' ' + raw).trim()
   // A patch of one or several files: the person reads what happens to which file. `summary` keeps the whole call, so that a « yes » covers that patch and no other.
   if (name === 'apply_patch') return { kind: 'edit', summary, shown: patchShown(args.input) }
+  if (name.startsWith('mcp__cua-driver-mcp__')) return { kind: 'connector', summary, shown: screenShown(name, args) }
   // A connected app's tool carries its whole payload (a page to deploy, a mail with its body): the person is shown which app and which action, then each field cut short.
   // Any other tool is worded the same way: its name in words and its fields, never the raw JSON (« memory write (text: …) », not « memory_write {"text":…} »).
   return { kind: name.startsWith('mcp__') ? 'connector' : 'other', summary, shown: connectorShown(name, args) }

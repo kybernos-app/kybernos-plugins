@@ -365,6 +365,7 @@ process.env.KYBERNOS_COMPUTER_GUARD = 'on'
 const T2 = await turnOf(randomUUID())
 n0 = asks()
 eq('a step on the screen is allowed for the task', JSON.stringify([await onScreen(T2, 'list_windows', {}), asks() - n0]), JSON.stringify([PASS, 1]))
+eq('...asked in plain words, no tool name', platform.asked[asks() - 1].summary, 'Kaby wants to use the cloud computer\'s screen: look at the open windows')
 platform.answer = 'denied'
 eq('...a command asks all the same, and no is no', JSON.stringify([(await shellIn(T2, 'ls')).kind, asks() - n0]), JSON.stringify(['deny', 2]))
 eq('...in plain words', /Kaby wants to run a command on the cloud computer, besides using its screen: Look \(ls\)$/.test(platform.asked[asks() - 1].summary), true)
