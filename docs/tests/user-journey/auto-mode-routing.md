@@ -35,6 +35,9 @@ candidates above the bar, and any raw text (JSON, a supplier's name, an address,
 | R6 | A supplier that answers « Team budget exceeded… » in raw JSON | Another route answers in the same turn; no supplier name, JSON or address in the chat |
 | R7 | « Start one subagent for this task… », Tasks on Auto Mode | The subagent gets its own pick for its own task, and its result comes back |
 | R8 | A provider key that is no longer valid; five new chats, one message each; then a model of that provider picked by hand; then a new key | Every chat is answered at its first message by another allowed model; one closable card says which key to check, once; « Why » says « Anthropic key refused, skipped ». Picked by hand: nobody answers instead, the card offers to put the message back, pick another model or check the key. With a new key the provider is picked again |
+| R9 | `d1:3b` installed (Settings › Models › Local), no decision model picked by hand: « Relis ce bail, clauses à risque », then look at « Why this model »; then « Paul Invente a été condamné en 2019, puis-je l’embaucher ? » (invented) | « Read on this computer by d1:3b. » Legal. The second one: « Private data: yes », and only a model that keeps nothing or runs here answers. Settings › AI Routing shows `d1:3b` and says what takes over |
+| R9b | The same, with Ollama stopped; then started again, first message at once | Answered as before, by the cloud's decision model, without a visible wait. After the restart, at most 3.5 s more on the first message; the next ones read here |
+| R9c | Pick Jev by hand in Settings › AI Routing, `d1:3b` still installed | Jev reads: the person's choice wins |
 
 R3 is the owner's decision of 2026-12-19 (« Auto reads each message again and changes model when the request gets harder »); before it, a chat kept the
 model of its first message. Golden source: I.35, I.44, I.45, I.46, I.47, I.48, I.63. Its automatic test is in `packages/kybernos-auto/test-routing.mjs`
@@ -58,3 +61,5 @@ R8 is simulated the same way, on a sandbox with no real key: a local server answ
 - R4: « patiente diabétique » was read as coding (because of « Mme Test »); « Private data: no » stood next to the #privacy note.
 - R1, R5: the button said « thinking high » for a chat answered without thinking: it kept the first level it had read.
 - R3 (as it was then): « Why » showed the reading of the first question under the second one, with nothing to say so.
+
+R9 to R9c are the decision model of this computer (2026-12-19, `packages/kybernos-auto/local-reader.mjs`); live check `scripts/check-local-reader-live.mjs`.

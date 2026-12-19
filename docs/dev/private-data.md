@@ -16,6 +16,10 @@ stricter. With the switch off, only the notes apply.
 - only beside a sign of a person (« my father », « Mrs Example », a first and a last name, « 54-year-old patient », « I have… »): an illness, a payslip
   or a salary, an ID, tax or medical paper.
 
+**With `d1:3b` installed** (`local-reader.mjs`, 2026-12-19), Auto Mode also asks that model of this computer whether the message reveals a fact about a named
+person (health, money, justice, dismissal, a secret). A yes narrows what Auto Mode may pick, like the words above. It does not hold a model picked by hand:
+that check runs on every call and stays with the words alone.
+
 **What is not seen.** A name alone, a name without capitals beside an illness (« marie durand a un cancer »), an e-mail address, an illness that is not in
 the list, the content of a file or of a tool's result, languages other than French and English.
 
