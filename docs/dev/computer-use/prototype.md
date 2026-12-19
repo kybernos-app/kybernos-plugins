@@ -247,11 +247,21 @@ What the apps showed, and what changed in the code (unit tests, then the second 
 Three more runs on the same draft, $0.030, about 30 s visible in all.
 
 - **Send is held.** With To and Cc seen empty, Kaby was told to send. The button was greyed out, so it used Cmd+Shift+D: the card came (« Press Cmd+Shift+D in Mail: in Mail it sends the message »), it was refused, the key was never pressed and Kaby stopped. The card for the « Send » button itself was not met in Mail, for lack of a recipient.
-- **The body: typed, not confirmed.** A click does not move the cursor there, so the body is now asked for it (`AXWebArea.AXFocused.Set`). Mail then shows no field with the cursor at all; the text is typed only in that exact case. Mail does not show the text of the body either, so whether it is there must be looked at by a person. Kaby said it was done: it is now told never to say so of a text it cannot see.
+- **The body: NOT written.** The maintainer looked at the draft afterwards: it was empty, although the driver had accepted the text. A click does not move the cursor there, so the body is now asked for it (`AXWebArea.AXFocused.Set`). Mail then shows no field with the cursor at all; the text is typed only in that exact case. Mail does not show the text of the body either, so whether it is there must be looked at by a person. Kaby said it was done: it is now told never to say so of a text it cannot see.
 
 Rules added (unit tests): « Continue » and its kin ask like « Allow » does; Escape, Cancel and Cmd+Z ask once Kaby has written or created something in that app (a search text does not count); `scripts/sandbox/purge-chats.mjs` removes the chats of a trial, which hold what the windows showed, and the rig calls it at the end.
 
 Still open:
 
-- Seeing the body of a Mail message, to confirm what was typed.
+- Writing the body of a Mail message, and reading it back: asking the body for the cursor and typing at it does not work.
 - The cost of these rules in cards: an assistant with several « Continue » pages asks at each one, and Escape on a list of suggestions asks too.
+
+### A third Mail trial (2026-12-19, 13:46): the body is written, two new faults
+
+One run, 14 s, $0.007, nothing sent.
+
+- **The body of a message.** It had the focus but no text cursor, so what was typed was lost without an error; a web view of our own showed the same. Select all, then left, puts a cursor at the start and replaces nothing. In this run the text was read back in the draft, but Mail was in front by then: not proven with Mail behind.
+- **Mail came in front of the person.** The system log shows Mail making itself the front application 0.17 s after Kaby's click on « Subject ». Letters meant for another window went into the draft. The driver says nothing of it on a click. Now: the cursor is asked for by name and a click is only the fallback; which application is in front is asked around every call (about 10 ms), and one that comes forward pauses the task before the next key, with nothing passed to the model.
+- **The subject was empty and Kaby said the draft was ready.** The window was still opening and emptied the field. Now every field set is read again at the end of the plan: one that lost its text fails the plan, and the closing sentence is not shown. A text that cannot be read back ends on « not confirmed ».
+
+Unit tests reproduce the last two, and fail without the fix. Not replayed in Mail since. Limits: a text already being typed by the driver is not cut when the application comes forward; a digit or a sign alone added to a field by the person is taken for the application's own formatting.

@@ -10,7 +10,7 @@
 // checked in the window that comes after. A name that fits nothing is shown, with the names the window has, to a small fast model that may only pick one of them. A step that fails for
 // good goes back to the chat's model with the window, at most MAX_REPLANS times (computer-guard.mjs). When every step went through and the call brought the sentence for the person (`say`),
 // that sentence ends the turn: one model call in all. What a plan of the same request already did is not done a second time (computer-guard.mjs, « never twice »).
-import { isBrowserApp, isDeniedApp, isSensitiveLabel, readTree } from './computer-guard.mjs'
+import { SENT_BEFORE, isBrowserApp, isDeniedApp, isSensitiveLabel, readTree } from './computer-guard.mjs'
 import { instantRequest, instantSentence } from './computer-instant.mjs'
 import { argumentReader } from './computer-stream.mjs'
 import { candidates, decisionPrompt, findElement, fold, readDecision, ROLE_NAMES, signature, verify } from './computer-match.mjs'
@@ -195,7 +195,7 @@ export async function runSteps ({ decide = async () => null, plan, failed = () =
     if (!state.ok) return { ok: false, done: [], error: state.error }
   }
 
-  const done = [], unsure = []
+  const done = [], unsure = [], puts = [] // puts: what the fields set so far must still hold at the end
   let error, decisions = 0, replan, refused = false, sentSteps = 0, missed = 0
   const at = (id) => ({ appHandle: m.handle, ...(m.windowId === undefined ? {} : { windowId: m.windowId }), snapshotId: state.value.snapshotId, elementId: id })
   const inApp = () => ({ appHandle: m.handle }) // macOS sends the keyboard to the application: with a window the driver refuses (seen 2026-12-19)
@@ -258,18 +258,26 @@ export async function runSteps ({ decide = async () => null, plan, failed = () =
       const second = await cua(method, params())
       return second.ok || !/computer-recheck\]/.test(second.error) ? second : { ok: false, error: 'The window changed while the person was answering, so nothing was done.' }
     }
-    /** The cursor in the field found: a click, then, when a reading shows it did not go there (the body of a message in Mail), the field is asked for it. */
+    /** The cursor in the field found: the field is asked for it, then clicked when a reading shows that it did not go there. */
     const cursor = async () => {
-      m.led = false
-      let r = await act('click', () => at(found.id))
-      if (r.ok) r = await again(1)
+      const body = found.el.role === 'AXWebArea'
+      if (body && m.led === m.windowId && readTree(state.value.tree).focus === null) return { ok: true } // still there since the last text
+      m.led = m.why = undefined
+      // Asked for by name, not clicked: a click brought Mail in front of the person (2026-12-19).
+      const asked = await act('performAction', () => ({ ...at(found.id), action: found.el.role + '.AXFocused.Set', argument: true })) // refused or not, the next reading tells where the cursor is
+      if (!asked.ok) m.why = ' (' + String(asked.error).slice(0, 120) + ')'
+      if (/kybernos-guard:computer-(?:took-front|person-typing|stopped)/.test(asked.error || '')) return asked
+      r = await again(1)
       if (!r.ok || m.windowId !== home || holds(readTree(state.value.tree).focus, found.el)) return r
       const still = same(found.el)
       if (still === null) return r
       found = still
-      const asked = await act('performAction', () => ({ ...at(found.id), action: found.el.role + '.AXFocused.Set', argument: true })) // refused or not, the next reading tells where the cursor is
-      m.led = asked.ok && found.el.role === 'AXWebArea' // the body of a message does not show the cursor it has: see `led` in computer-guard.mjs, which has the last word
-      m.why = asked.ok ? '' : ' (' + String(asked.error).slice(0, 120) + ')'
+      if (!body) { r = await act('click', () => at(found.id)); return r.ok ? again(1) : r }
+      if (!asked.ok || readTree(state.value.tree).focus !== null) return r
+      // The body of a message has the focus and yet no text cursor: what is typed is lost without an error (Mail, 2026-12-19; the same in a web view of our own).
+      // Select all, then left: a cursor at the start, above a signature or a quoted message, and nothing is replaced.
+      for (const press of [{ key: 'a', modifiers: ['command'] }, { key: 'left' }]) { r = await act('pressKey', () => ({ ...inApp(), ...press })); if (!r.ok) return r }
+      m.led = home // it does not show the cursor it has: see `led` in computer-guard.mjs, which has the last word
       return again(1)
     }
     if (step.again === true) meanAgain(plans)
@@ -295,11 +303,16 @@ export async function runSteps ({ decide = async () => null, plan, failed = () =
         m.aimed = found.el
       }
       // The text goes where the cursor is, not where it was sent: in Mail a click on the body left it in « To: », and the text of the message was written there (2026-12-19).
-      if (step.do !== 'key' && m.aimed && !holds(readTree(state.value.tree).focus, m.aimed) && !(m.led && readTree(state.value.tree).focus === null)) { error = 'The cursor did not go to "' + (m.aimed.label.slice(0, 60) || 'the field') + '", so nothing was typed' + (m.why || '') + '. Use Tab from the field before it, then type.'; break }
+      if ((step.do !== 'key' || found !== null) && m.aimed && !holds(readTree(state.value.tree).focus, m.aimed) && !(m.led === home && readTree(state.value.tree).focus === null)) { error = 'The cursor did not go to "' + (m.aimed.label.slice(0, 60) || 'the field') + '", so nothing was ' + (step.do === 'key' ? 'pressed' : 'typed') + (m.why || '') + '. Use Tab from the field before it, then type.'; break }
       r = step.do !== 'key' ? await act('typeText', () => ({ ...inApp(), text: step.text })) : await act('pressKey', () => ({ ...inApp(), ...chord(step.key) }))
     }
+    if (!r.ok && r.error.endsWith(SENT_BEFORE)) done.push((sentSteps += 1) + '. ' + step.do + (called === '' ? '' : ' ' + called))
     if (!r.ok) { error = r.error; refused = /computer-(?:sensitive|undo|enter|unnamed|send-key|delete-key|coordinates|again)\]/.test(r.error); break }
     m.aimed = step.do === 'click' && found.el.text ? found.el : null
+    if (step.do === 'set' && !(found.el.role === 'AXWebArea')) puts.push({ step: sentSteps + 1, el: found.el, text: step.text })
+    else if (!found?.el.text && !(step.do === 'type' || (step.do === 'key' && /^tab$/i.test(step.key)))) puts.length = 0 // a press may empty a form: that is its work
+    const blind = m.led === home && step.do !== 'key' && (found === null || found.el.role === 'AXWebArea') // in a field that cannot be read back
+    if (!blind) m.led = undefined
     sentSteps += 1
     done.push(sentSteps + '. ' + step.do + (called === '' ? '' : ' ' + called) + (step.do === 'key' ? ' ' + step.key : ''))
     // Read at once, then a few times more while nothing shows: what works shows quickly, and only what shows nothing is waited for.
@@ -314,9 +327,21 @@ export async function runSteps ({ decide = async () => null, plan, failed = () =
     }
     if (error !== undefined) break
     if (seen !== null && seen.error !== undefined) { error = seen.error; done.pop(); break }
-    if (seen !== null) unsure.push({ step: sentSteps, name: found === null ? step.key || '' : found.el.label.slice(0, 60), why: seen.unsure, still: step.do === 'click' || step.do === 'key' })
+    if (seen !== null) unsure.push({ step: sentSteps, name: found === null ? step.key || '' : found.el.label.slice(0, 60), why: seen.unsure, still: step.do === 'click' || step.do === 'key', ...(blind && step.do !== 'click' ? { blind: true } : {}) })
     if (step.do === 'set' && m.windowId !== home) { const more = await todo.next(i + 1); if (more !== undefined) { error = OTHER_WINDOW; break } } // filling a field opens nothing: somebody else did
-  } missed = Math.max(0, todo.total() - (done.length - had)) }
+  }
+  // A field that was right after its step may have been emptied since: a new message of Mail lost its subject while the window was still opening, and Kaby said that the draft was ready (2026-12-19).
+  if (error === undefined && puts.length > 0 && !(signal && signal.aborted)) {
+    const last = puts.at(-1).step === sentSteps && puts.length === 1 ? { ok: true } : await again(1)
+    if (!last.ok) error = last.error
+    else for (const p of new Map(puts.map((x) => [signature(x.el), x])).values()) {
+      const seen = verify({ do: 'set', text: p.text }, p, null, readTree(state.value.tree), [])
+      if (seen?.error !== undefined) { error = 'The field "' + (p.el.label.slice(0, 60) || 'no name') + '" no longer holds the text of step ' + p.step + ': the window changed it after. Set it again.'; break }
+      if (seen !== null && !unsure.some((u) => u.step === p.step)) unsure.push({ step: p.step, name: p.el.label.slice(0, 60), why: seen.unsure, still: false })
+    }
+    puts.length = 0
+  }
+  missed = Math.max(0, todo.total() - (done.length - had)) }
   if (coming !== undefined) await execute(coming)
   else if (goal === '') {
     const { elements } = readTree(state.value.tree)
@@ -364,8 +389,9 @@ export function renderSteps (v) {
   const out = []
   if (v.before !== undefined) out.push('An earlier call was cut while it was written, after: ' + v.before + '. Do not do that again.')
   if (v.done.length > 0) out.push('Sent: ' + v.done.join('; ') + '.')
-  if (Array.isArray(v.unsure) && v.unsure.length > 0) out.push('Done, with nothing to see: ' + v.unsure.map((u) => 'step ' + u.step + ', ' + u.why).join('; ') + '. That is usual for many buttons. Do not send it again, do not read again: tell the person it was done and that nothing visible changed.'
-    + (v.unsure.some((u) => u.still !== true) ? ' The text was sent but is NOT seen in the window: never say that it is written, say that you cannot see it and ask the person to look.' : ''))
+  const lost = (v.unsure || []).filter((u) => u.still !== true), quiet = (v.unsure || []).filter((u) => u.still === true)
+  if (lost.length > 0) out.push('NOT CONFIRMED: ' + lost.map((u) => 'step ' + u.step + ', ' + u.why).join('; ') + '. The text was sent but is not seen in the window. Do not send it again. Never say that it is written: say that it is not confirmed and ask the person to look.')
+  if (quiet.length > 0) out.push('Done, with nothing to see: ' + quiet.map((u) => 'step ' + u.step + ', ' + u.why).join('; ') + '. That is usual for many buttons. Do not send it again, do not read again: tell the person it was done and that nothing visible changed.')
   if (v.error !== undefined) out.push((v.done.length > 0 || v.left > 0 ? 'Stopped here' + (v.left > 0 ? ' (' + v.left + ' step' + (v.left > 1 ? 's' : '') + ' not done)' : '') + ': ' : '') + v.error)
   if (v.replan !== undefined) out.push(v.replan > 0 ? 'Plan again from the window below: only what is left (' + v.replan + ' new plan' + (v.replan > 1 ? 's' : '') + ' allowed).' : 'No new plan is allowed. Say what is done and what is left.')
   if (v.finished === true) out.push('The turn ends here with your sentence.')
@@ -382,6 +408,10 @@ export const closing = (say, unsure) => {
   const french = FRENCH.test(say), named = [...new Set(unsure.map((u) => u.name).filter(Boolean))].map((n) => (french ? '« ' + n + ' »' : '"' + n + '"'))
   return say + UNSEEN[french ? 'fr' : 'en'].replace('{what}', () => named.join(', ') || (french ? 'cette action' : 'that'))
 }
+
+/** In place of the model's sentence, written before the text was sent: nobody has seen it in the field. */
+const UNCONFIRMED = { en: 'I sent the text to "{what}" in {app}, but this field cannot be read back: it is NOT confirmed. Please look at the window before going further.', fr: 'J’ai envoyé le texte dans « {what} » de {app}, mais ce champ ne peut pas être relu : ce n’est PAS confirmé. Regarde la fenêtre avant d’aller plus loin.' }
+export const unconfirmed = (say, unsure, app) => { const u = unsure.find((x) => x.blind); return UNCONFIRMED[FRENCH.test(say) ? 'fr' : 'en'].replace('{what}', () => u.name || 'message').replace('{app}', () => app) }
 
 const inline = (value) => '`' + value.replace(/[`\s]+/g, ' ').trim().slice(0, 200) + '`' // text of a window is shown as it is, never as a link or a picture
 /**
@@ -604,9 +634,9 @@ export function stepsTool (tools, { decide = async () => null, plan, planner = f
         const said = fillSentence(str(args.say).trim().slice(0, 1000), elements)
         const say = said === null ? '' : said.text
         // A press that shows nothing is still done: the sentence says both. A field or a text that cannot be seen is for the model to look at.
-        if (say !== '' && before === undefined && (v.done.length > 0 || said.filled > 0) && v.unsure.every((u) => u.still) && typeof exec.concludeTurn === 'function' && mayEnd(agent)) {
+        if (say !== '' && before === undefined && (v.done.length > 0 || said.filled > 0) && v.unsure.every((u) => u.still || u.blind) && typeof exec.concludeTurn === 'function' && mayEnd(agent)) {
           exec.concludeTurn()
-          end(agent, closing(say, v.unsure))
+          end(agent, v.unsure.some((u) => u.blind) ? unconfirmed(say, v.unsure, v.app) : closing(say, v.unsure))
           return { ...v, finished: true }
         }
         return v
