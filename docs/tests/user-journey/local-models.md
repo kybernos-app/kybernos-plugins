@@ -21,3 +21,5 @@ People, addresses and documents are invented. Live check on a sandbox, desktop a
 | LM13 | A phone-width screen | The filter scrolls sideways, nothing is wider than the screen, the buttons are at least 32 px high |
 
 Not played: LM4 to LM9 on Windows, LM9 with a real LM Studio.
+
+Golden source: I.80, I.81 (LM Studio: never tried with the real one).
