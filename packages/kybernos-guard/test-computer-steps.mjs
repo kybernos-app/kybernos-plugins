@@ -8,7 +8,7 @@ import { deciders, planners, PLAN_RULES } from './computer-decide.mjs'
 import { candidates, DECISION_RULES, findElement } from './computer-match.mjs'
 import { appVersion } from './computer-recipes.mjs'
 import { argumentReader } from './computer-stream.mjs'
-import { instantRequest, readFront, readRunning } from './computer-instant.mjs'
+import { instantRequest, readFront, readIdle, readRunning } from './computer-instant.mjs'
 import { actionable, closing, chord, compactTree, fillSentence, MAX_STEPS, readSteps, renderSteps, treeChanges, unconfirmed, worksIn } from './computer-steps.mjs'
 
 let pass = 0
@@ -275,6 +275,22 @@ console.log('a plan, then an executor')
     let v; for (const s of steps) v = await jump.run(s)
     check('an application that comes in front, ' + name + ': nothing is typed, what the person typed is kept from the model, and Kaby says why', !v.ok && /took-front/.test(v.error) && !jump.sent.includes('typeText') && jump.w.message === 'R' && !/value="R"/.test(v.tree || '') && (name !== 'in one plan' || v.done.length === 1), [v, jump.sent])
   }
+  // nobody at the Mac: the window of a new message brings Mail forward by itself (2026-12-19). `touched`: when a hand last moved.
+  const rise = (idle) => { let front = 'com.example.chat'; const d = desk({ onPress: () => { front = 'test.kbprobe.app' } }); d.engine.frontApp = async () => front; d.engine.idleMs = idle; return d }
+  const draftPlan = [{ do: 'click', target: 'Refresh' }, { do: 'type', target: 'Message', text: 'Hello' }, { do: 'set', target: 'Search', text: 'x' }]
+  const away = rise(async () => 240000), wentOn = await away.run(draftPlan)
+  check('it comes in front and nobody has touched the Mac: the work goes on', wentOn.ok && away.w.message === 'Hello' && away.w.search === 'x', wentOn.error)
+  const there = rise(async () => 0), held = await there.run(draftPlan)
+  check('a hand has just moved: paused, nothing typed', !held.ok && /took-front/.test(held.error) && !there.sent.includes('typeText'))
+  let hand = false
+  const back = rise(async () => (hand ? 0 : 240000)); await back.run([draftPlan[0]]); hand = true
+  const cut = await back.run([draftPlan[1]])
+  check('the person comes back later: paused at the first touch', !cut.ok && /took-front/.test(cut.error) && !back.sent.includes('typeText'), cut.error)
+  let keyAt = null
+  const keys = rise(async () => { if (keyAt === null && keys.sent.at(-1) === 'typeText') keyAt = Date.now(); return keyAt === null ? 240000 : Date.now() - keyAt }), typed = await keys.run([draftPlan[0], draftPlan[1]])
+  check('the keys of Kaby are not taken for a hand', keys.w.message === 'Hello' && !/took-front/.test(typed.error || ''), typed.error)
+  for (const [name, idle] of [['fails', async () => { throw Error('no') }], ['is not a number', async () => null]]) { const d = rise(idle), v = await d.run(draftPlan); check('the time without a touch ' + name + ': paused, as before', !v.ok && /took-front/.test(v.error)) }
+  check('that time is read', readIdle('  |   "HIDIdleTime" = 309740862291') === 309740 && readIdle('') === null)
   const watched = desk(); watched.engine.frontApp = async () => 'test.kbprobe.app'
   check('an application the person already had in front: the work goes on', (await watched.run([{ do: 'type', target: 'Message', text: 'Hello' }])).ok && watched.w.message === 'Hello')
   const unknown = desk(); unknown.engine.frontApp = async () => { throw Error('no answer') }
