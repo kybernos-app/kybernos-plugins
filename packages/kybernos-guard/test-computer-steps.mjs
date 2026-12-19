@@ -7,7 +7,9 @@ import { foreignText, readTree } from './computer-guard.mjs'
 import { deciders, planners, PLAN_RULES } from './computer-decide.mjs'
 import { candidates, DECISION_RULES, findElement } from './computer-match.mjs'
 import { appVersion } from './computer-recipes.mjs'
-import { actionable, closing, compactTree, MAX_STEPS, readSteps, renderSteps, treeChanges, worksIn } from './computer-steps.mjs'
+import { argumentReader } from './computer-stream.mjs'
+import { instantRequest, readRunning } from './computer-instant.mjs'
+import { actionable, closing, compactTree, fillSentence, MAX_STEPS, readSteps, renderSteps, treeChanges, worksIn } from './computer-steps.mjs'
 
 let pass = 0
 let fail = 0
@@ -426,6 +428,129 @@ console.log('the window comes with the first request')
   const d = desk()
   await d.run()
   check('its name and its bundle id are one application, selected once', (await d.run([{ do: 'click', target: 'Refresh' }], 'test.kbprobe.app')).ok && !d.sent.includes('getApp') && !(await d.run([{ do: 'click', target: 'Refresh' }])).ok)
+}
+
+console.log('steps run while the call is being written')
+{
+  const all = argumentReader()
+  for (const c of JSON.stringify({ app: 'A "b" {', steps: [{ do: 'set', target: 'x', text: '}]\\"{,:' }, { do: 'key', key: 'Tab' }], say: 'steps, {"goal"' })) all.push(c)
+  check('read letter by letter, whatever the texts hold', all.app === 'A "b" {' && all.steps.length === 2 && all.steps[0].text === '}]\\"{,:' && !all.goal && !all.odd, all)
+  const asText = argumentReader(); asText.push('{"app":"x","steps":"[{\\"do\\":\\"click\\"}]"}')
+  check('a list sent as text waits for the whole call', asText.odd && asText.steps.length === 0)
+  const until = async (f) => { for (let i = 0; i < 200 && !f(); i += 1) await new Promise((resolve) => setTimeout(resolve, 5)); return f() }
+  /** The engine's loop: the model's stream through the hook, then the tool. `pieces` may be functions, waited for between two pieces. */
+  const live = async (d, pieces, { cutBy, id = 'live', args } = {}) => {
+    const text = pieces.filter((p) => typeof p === 'string').join('')
+    await d.later[0][1]({ step: 1, agent: d.agent, messages: [], signal: new AbortController().signal }, async () => ({ kind: 'enter', messages: [] }))
+    const model = async function * () {
+      yield { type: 'block-start', index: 0, blockType: 'tool-call' }
+      for (const p of pieces) { if (typeof p === 'function') await p(); else yield { type: 'tool-call-delta', index: 0, id, name: 'computer_do', argumentsDelta: p } }
+      if (cutBy) throw cutBy
+      yield { type: 'finish', reason: { kind: 'tool-calls' } }
+    }
+    const seen = []
+    for await (const c of d.hooks['llm/stream']({ sessionId: 'chat', tools: [{ name: 'computer_do' }], signal: new AbortController().signal }, model)) seen.push(c)
+    let ended = false
+    const v = await d.tool.execute(args || JSON.parse(text), { callId: id, agent: d.agent, signal: new AbortController().signal, concludeTurn: () => { ended = true } })
+    return { v, seen, ended }
+  }
+  const set = '{"app":"KBProbe","steps":[{"do":"set","target":"Message","text":"Lunch"}', press = (b) => ',{"do":"click","target":"' + b + '"}'
+  let d = desk({ onPress: visible }), during = null
+  let r = await live(d, [set, async () => { during = await until(() => d.w.message === 'Lunch') }, press('Refresh'), '],"say":"Done."}'])
+  check('a field is filled before the call is complete', during === true && r.v.ok && r.v.done.length === 2 && r.ended, r.v)
+  check('each step once, and the model\'s answer passes untouched', d.sent.filter((m) => m === 'setValue').length === 1 && d.sent.filter((m) => m === 'invoke').length === 1 && r.seen.length === 5, d.sent)
+  d = desk({ onPress: visible }); let early = true
+  r = await live(d, [set, press('Send'), async () => { await until(() => d.w.message === 'Lunch'); await new Promise((resolve) => setTimeout(resolve, 60)); early = d.asks.length > 0 || d.sent.includes('invoke') }, '],"say":"Sent."}'])
+  check('what asks the person waits for the whole call: no card, no press before it', !early && d.asks.length === 1 && d.asks[0].callId === 'live' && r.v.ok, [early, d.asks.length])
+  d = desk({ onPress: visible })
+  await live(d, [set, async () => until(() => d.w.message === 'Lunch'), press('Send')], { cutBy: Error('network') }).catch(() => {})
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  check('a call that is cut: nothing is sent', !d.sent.includes('invoke') && d.asks.length === 0, d.sent)
+  const after = await d.run([{ do: 'click', target: 'Refresh' }])
+  check('and the next call says what was done before', after.ok && /cut while it was written, after: 1\. set Message/.test(renderSteps(after)), renderSteps(after).slice(0, 200))
+  d = desk({ onPress: visible })
+  r = await live(d, [set, async () => until(() => d.w.message === 'Lunch'), press('Refresh'), ']}'], { args: { app, steps: [{ do: 'set', target: 'Search', text: 'x' }] } })
+  check('steps that are not the ones that ran: stopped', !r.v.ok && /changed while they were written/.test(r.v.error) && d.w.search === '', r.v.error)
+  d = desk()
+  await d.run([{ do: 'set', target: 'Message', text: 'Lunch' }, { do: 'click', target: 'Refresh' }]); d.w.message = ''; d.sent.length = 0; let ran = null
+  r = await live(d, [set, async () => { await new Promise((resolve) => setTimeout(resolve, 60)); ran = d.sent.length }, press('Refresh'), ']}'])
+  check('a later plan of the same request waits, and is refused whole when it repeats', ran === 0 && !r.v.ok && /already-done/.test(r.v.error) && d.w.message === '', [ran, r.v.error])
+  d = desk()
+  d.engine.computer.stop('chat'); r = await live(d, [set, ']}'])
+  check('after Stop nothing runs', !r.v.ok && d.w.message === '', r.v.error)
+}
+
+console.log('what the review of 2026-12-19 found')
+{
+  check('what a password field holds never goes to the model', !/secret/.test(compactTree('- [2] AXTextField subrole=AXSecureTextField value="my secret" placeholder="Password"')) && /value="Draft"/.test(compactTree('- [1] AXTextField value="Draft" placeholder="Message"')))
+  const d = desk({ onPress: visible }); d.w.message = 'A long draft'
+  await d.later[0][1]({ step: 1, agent: d.agent, messages: [], signal: new AbortController().signal }, async () => ({ kind: 'enter', messages: [] }))
+  const cut = async function * () { yield { type: 'tool-call-delta', index: 0, id: 'x', name: 'computer_do', argumentsDelta: '{"app":"KBProbe","steps":[{"do":"set","target":"Message","text":"New"},' }; await new Promise((resolve) => setTimeout(resolve, 80)); throw Error('network') }
+  try { for await (const _ of d.hooks['llm/stream']({ sessionId: 'chat', tools: [{ name: 'computer_do' }] }, cut)); } catch { /* cut */ }
+  check('a field that holds a text is not replaced by a plan that never came whole', d.w.message === 'A long draft', d.w.message)
+
+  const two = desk()
+  await two.run(); two.sent.length = 0
+  const r = await two.run([{ do: 'click', target: '7' }])
+  check('a button that takes no press is clicked instead, with one card only', two.sent.includes('invoke') && two.sent.includes('click') && two.asks.length === 1, [two.asks.length, two.sent, r.error])
+
+  const stop = desk()
+  const message = (rpcId) => { const m = { role: 'user', source: { kind: 'user', rpcId }, content: [{ type: 'text', text: 'Press Refresh' }] }; stop.hooks['session/event'](stop.agent.session, { type: 'user/message', data: m }) }
+  await stop.run([{ do: 'click', target: 'Refresh' }]); stop.engine.computer.stop()
+  message('kb-task-morning-1')
+  check('after Stop, an automation starts nothing', !(await stop.run([{ do: 'click', target: 'Refresh' }])).ok)
+  message('browser-1')
+  check('the person\'s own message does', (await stop.run([{ do: 'click', target: 'Refresh' }])).ok)
+
+  const par = desk(); par.engine.runningApps = async () => [{ name: 'KBProbe', bundleId: 'test.kbprobe.app' }]; par.engine.mountSteps(par.tools)
+  const person = { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Tidy up the fields in KBProbe' }] }
+  let read = false
+  const step = await par.later[0][1]({ step: 1, agent: par.agent, messages: [person], signal: new AbortController().signal }, async () => { for (let i = 0; i < 100 && !read; i += 1) { await new Promise((resolve) => setTimeout(resolve, 5)); read = par.sent.includes('getState') } return { kind: 'enter', messages: [person] } })
+  check('the window is read while the engine prepares the step, once', read && step.messages.length === 2 && par.sent.filter((m) => m === 'getApp').length === 1, par.sent)
+}
+
+console.log('a sentence with places to fill')
+{
+  const els = (m) => readTree('- [1] AXTextField value=' + JSON.stringify(m) + ' placeholder="Message"\n- [2] AXTextField subrole=AXSecureTextField value="abc" placeholder="Password"').elements
+  const f = (say, m = 'Draft one') => { const r = fillSentence(say, els(m)); return r === null ? null : r.text }
+  check('what a field holds', f('It says {{Message}}.') === 'It says `Draft one`.' && f('Le champ est {{Message}}.', '') === 'Le champ est vide.')
+  check('one of two endings', f('The text is {{Message = Draft one | still there | gone}}.') === 'The text is still there.' && f('The text is {{Message = "Draft one" | still there | gone}}.', '') === 'The text is gone.')
+  check('a password, a field that is not there, a place badly written: the model answers itself', f('{{Password}}') === null && f('{{Nowhere}}') === null && f('{{Message = a | b}}') === null && f('{{Message') === null)
+  check('a text of the window cannot become a link or a picture', f('{{Message}}', '`![x](http://a.test/`\n)') === '` ![x](http://a.test/ )`'.replace('` ', '`'))
+  let d = desk()
+  let p = await play(d, 'Write Draft one, press Refresh, is it still there?', [{ call: { app, say: 'The text is {{Message = Draft one | still there | gone}}.', steps: [{ do: 'set', target: 'Message', text: 'Draft one' }, { do: 'click', target: 'Refresh' }] } }, { say: '…' }])
+  check('a question about a field: one call', p.calls === 1 && /^The text is still there\. \(Nothing/.test(d.ends[0][1].message.content[0].text), d.ends)
+  d = desk(); d.w.message = 'Hi'
+  p = await play(d, 'What does Message say?', [{ call: { app, say: 'It says {{Message}}.' } }, { say: '…' }])
+  check('even when nothing is done', p.calls === 1 && d.ends[0][1].message.content[0].text === 'It says `Hi`.', d.ends)
+}
+
+console.log('plain commands without a model')
+{
+  const is = (t, n, a) => { const r = instantRequest(t); return r !== null && r.steps.length === n && r.app === a }
+  check('understood in full', is('Scroll down in Notes', 1, 'Notes') && is('onglet suivant', 1) && is('ferme la fenêtre', 1) && is('clique sur Envoyer dans Mail', 1, 'Mail') && is('Write "a and b" in the Message field and press Send in KBProbe.', 2, 'KBProbe') && is('écris « Bonjour » dans le champ Message', 1))
+  for (const t of ['press Refresh twice', 'do not press Send', 'press Send if it is there', 'close all windows', 'close the window of Bob', 'press Send?', 'scroll down until you see Bob', 'ne clique pas sur Envoyer', 'write "a" in Message every day', 'press Refresh and tell me what changed', 'Delete everything', '', 'scroll down\nthen send']) check('one word more and the model gets it: ' + JSON.stringify(t), instantRequest(t) === null || instantRequest(t).steps.some((s) => s.target !== undefined && s.target.length > 12), instantRequest(t))
+  const apps = [{ name: 'KBProbe', bundleId: 'test.kbprobe.app' }]
+  const say = async (message, o = {}) => {
+    const d = desk({ onPress: visible, ...o }); d.engine.runningApps = async () => apps; d.tool = d.engine.mountSteps(d.tools)
+    const person = { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: message }] }
+    await d.later[0][1]({ step: 1, agent: d.agent, messages: [person], signal: new AbortController().signal }, async () => ({ kind: 'enter', messages: [person] }))
+    d.hooks['session/event'](d.agent.session, { type: 'user/message', data: person })
+    let asked = 0, call = null, ended = false
+    for await (const c of d.hooks['llm/stream']({ sessionId: 'chat', tools: [{ name: 'computer_do' }] }, async function * () { asked += 1; yield { type: 'finish', reason: { kind: 'stop' } } })) if (c.type === 'block-end') call = c.block
+    const v = call === null ? null : await d.tool.execute(JSON.parse(call.arguments), { callId: call.id, agent: d.agent, signal: new AbortController().signal, concludeTurn: () => { ended = true } })
+    if (ended) d.hooks['agent/turn-stopping']({ agent: d.agent, turn: 1 })
+    return { d, asked, v, ended, said: d.ends.length > 0 ? d.ends[0][1].message.content[0].text : null }
+  }
+  let r = await say('Write "Lunch" in the Message field and press Refresh in KBProbe')
+  check('two steps, no model at all', r.asked === 0 && r.ended && r.d.w.message === 'Lunch' && r.said === 'Text written in Message, Refresh pressed in KBProbe.' && !r.d.sent.includes('listApps'), [r.asked, r.said, r.d.sent])
+  r = await say('Press Send in KBProbe', { answer: async () => 'rejected' })
+  check('Send still asks the person; after a no the model answers', r.asked === 0 && r.d.asks.length === 1 && !r.ended && !r.d.sent.includes('invoke'))
+  check('a button that is not there, or there twice: the model', (await say('Press Nowhere in KBProbe')).asked === 1 && (await say('Press Copy in KBProbe')).asked === 1)
+  check('a password field: the model, and nothing typed', (await say('Write "abc" in the Password field in KBProbe')).d.sent.includes('setValue') === false)
+  r = await say('Press Refresh')
+  check('no application named and none used: the model', r.asked === 1 && r.d.sent.length === 0)
+  check('lsappinfo is read', JSON.stringify(readRunning(' 1) "loginwindow" ASN:0x0: \n    bundleID="com.apple.loginwindow"\n    pid = 5 type="UIElement"\n 2) "Notes" ASN:0x1: \n    bundleID="com.apple.Notes"\n    pid = 6 type="Foreground" x\n')) === '[{"name":"Notes","bundleId":"com.apple.Notes"}]')
 }
 
 console.log('each target is looked at again')

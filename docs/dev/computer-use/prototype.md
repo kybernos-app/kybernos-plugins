@@ -195,6 +195,21 @@ After this, two changes:
 
 Seen on the real engine, without a window: the tools are offered and the step listener is in place. Still not seen with a real model: the sentence that ends the turn in the chat and on the phone, the small model's choices, the driver's notice of a foreign key.
 
+## Less time around the model (2026-12-19)
+
+Where the 3.7 s of the last trial went, on average: 0.3 s to choose the model in a new chat, 0.8 s to prepare the turn, 1.3 s for the first answer (four fifths of it hidden reasoning), 0.6 s in the window, 0.7 s for a closing answer. Coded since, tested on a made-up desk only, **not played with a real model**:
+
+- The running applications come from `lsappinfo` (about 10 ms) instead of the driver's list, and the window is read while the engine prepares the step instead of after it. The driver still opens its connection for each new chat.
+- After a press, what comes next is looked for in a new reading rather than waited for; a press that shows nothing is given up after 300 ms instead of 450.
+- **Steps run while the call is being written** (`computer-stream.mjs`, on the `llm/stream` hook). Only the first plan of a request. A card, a key or a button that cannot be taken back, and a field that already holds another text wait for the whole call. A call that is cut sends nothing more, and the next one is told what was done.
+- **Places in the closing sentence**, filled after the last reading: `{{Message}}`, `{{Message = Draft | still there | gone}}`. Never a password field; a place that cannot be filled gives the turn back to the model.
+- **Plain commands without a model** (`computer-instant.mjs`): scroll, next or previous tab, close the window, press a button by its exact name, write a quoted text in a field. The whole message has to be one of these sentences, and the button or the field has to be in the window, once. Same rules, cards and Stop.
+- The start of the prompt was compared between two new chats (dry run): system and tools are already the same to the letter, about 124,000 characters of 144,000. What differs comes after, in the order the engine sets. Nothing to change.
+
+A review found four faults, corrected: a message of an automation lifted Stop; a plan that was cut could have replaced a text in a field; what a password field shows was passed to the model by `computer_do` (macOS shows dots, an application may not; `cua getState` called directly is not filtered); a button that takes no press gave two cards.
+
+The next gain is outside this code: DeepSeek thinks by default, and turning it off for this model would save about 0.4 to 0.7 s a task. Whether the provider honours it needs one paid call.
+
 ## Left to do
 
 - A script already on the disk, or put together in pieces, is not seen by the shell rule; nor is what an outside worker (Claude Code, Codex) runs in its own shell.

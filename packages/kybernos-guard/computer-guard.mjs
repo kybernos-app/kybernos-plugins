@@ -218,7 +218,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
     const key = str(session) || 'none'
     let s = sessions.get(key)
     if (s === undefined) {
-      s = { apps: new Map(), snapshots: new Map(), seen: new Map(), views: new Map(), steps: 0, since: null, usd: 0, tokens: 0, unpriced: 0, driving: false, app: null, stopped: false, told: false, paused: null, fields: new Map(), failed: 0, grant: null, deeds: [], puts: new Map(), order: 0, again: null }
+      s = { apps: new Map(), snapshots: new Map(), seen: new Map(), views: new Map(), steps: 0, since: null, usd: 0, tokens: 0, unpriced: 0, driving: false, app: null, stopped: false, told: false, paused: null, fields: new Map(), failed: 0, grant: null, deeds: [], puts: new Map(), order: 0, again: null, yes: null }
       sessions.set(key, s)
       if (sessions.size > MAX_SESSIONS) for (const [k, old] of sessions) if (!old.driving && k !== key) { sessions.delete(k); break }
     }
@@ -463,7 +463,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
           v = ask('again', 'Do it again in ' + app + ': "' + name + '" was already used for this request.', 'Recommencer dans ' + app + ' : « ' + name + ' » a déjà servi pour cette demande.')
         }
       }
-      if (v.action === 'ask' && s.grant !== null) { const g = s.grant; s.grant = null; if (now() <= g.until && g.grip === gripOf(s, method, p)) v = ALLOW }
+      if (v.action === 'ask' && s.grant !== null) { const g = s.grant; s.grant = null; if (now() <= g.until && g.grip === gripOf(s, method, p)) { v = ALLOW; s.yes = str(callId) } }
       if (v.action !== 'block' && !FREE.has(method) && method !== 'getApp') { s.driving = true; s.app = (s.apps.get(str(p.appHandle)) || {}).name || null }
       if (v.action !== 'block') acted(s, method, p, true)
       // Marked before the call runs, so that a call sent at the same time does not rely on a focus this one is about to move.
@@ -494,6 +494,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       }
       const p = isObj(args.params) ? args.params : {}
       if (!(isObj(value) && value.dispatched === false)) note(s, args.method, p, callId)
+      else if (args.method === 'invoke' && s.yes !== null && s.yes === str(callId)) s.grant = { grip: gripOf(s, 'click', p), until: now() + 10000 } // the element took no press: the click that replaces it has the same yes
       if (isObj(value) && value.foregroundChanged === true) { pause(s, (s.apps.get(str(p.appHandle)) || {}).name, 'front'); return pausedVerdict(s) }
       if (args.method !== 'getState') { acted(s, args.method, p, false); return null }
       if (!isObj(value) || str(value.snapshotId) === '' || typeof value.tree !== 'string') return block('unreadable', 'The answer of the driver could not be read.', 'Réponse illisible.')
@@ -530,10 +531,14 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       }
       return null
     },
+    /** Whether nothing was done yet for this request. */
+    untouched (session) { const s = stateOf(session); return s.deeds.length === 0 && s.puts.size === 0 && !s.stopped && s.paused === null },
     /** The plan says that the next thing it does is meant to be done once more. */
     meanAgain (session, plan) { stateOf(session).again = plan },
     /** A message written by the person starts a new task: a new allowance, and nothing seen before counts as seen. */
-    newTask (session) {
+    newTask (session, byPerson = true) {
+      // An automation's message is not the person: after a Stop it starts nothing.
+      if (!byPerson && (halted || (sessions.get(str(session) || 'none') || {}).stopped === true)) return
       // Stop holds the chats that were driving (each has its own mark) and whatever they send. A message of the person in any other chat, a new one above all, is their go:
       // until 2026-12-19 a Stop refused every chat opened after it.
       halted = false
@@ -559,6 +564,8 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       return ids
     },
     isStopped (session) { const s = stateOf(session); return halted || s.stopped || s.paused !== null },
+    /** The person said yes to this call. */
+    saidYes (session, callId) { stateOf(session).yes = str(callId) },
     /** The person said yes after a while: the yes is kept a few seconds for the same action on the same element, once, so that the window is read again in between. */
     keepYes (session, args) {
       const s = stateOf(session), p = isObj(args.params) ? args.params : {}

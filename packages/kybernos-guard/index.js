@@ -3,6 +3,8 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { STEPS_TOOL } from './computer-steps.mjs'
+import { execFile } from 'node:child_process'
+import { readRunning } from './computer-instant.mjs'
 import { createGuardEngine, mountGuardHooks, mountRoutes, publishGuardSeam } from './guard-host.mjs'
 
 export const name = 'kybernos-guard'
@@ -12,6 +14,7 @@ const guardDir = () => join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'ky
 export function apply (ctx) {
   try {
     const engine = createGuardEngine({ dir: guardDir() })
+    if (process.platform === 'darwin') engine.runningApps = () => new Promise((resolve, reject) => { execFile('/usr/bin/lsappinfo', ['list'], { timeout: 500, maxBuffer: 4e6 }, (e, out) => { const apps = e ? [] : readRunning(out); if (apps.length === 0) reject(e || new Error('none')); else resolve(apps) }) })
     publishGuardSeam(engine)
 
     const startHooks = () => mountGuardHooks(ctx, engine)
