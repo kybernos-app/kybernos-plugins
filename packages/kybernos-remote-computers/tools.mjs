@@ -36,8 +36,9 @@ export const promptText = (server) => {
   const size = sizeOf(server)
   return [
     '## Where this work runs: the remote computer “' + server.name + '”',
-    'The person chose a remote computer' + (size === '' ? '' : ' (' + size + ')') + ' in the composer. Do the heavy work there with computer_exec, not on this machine, unless they say otherwise or the work only touches files here.',
-    'It does not see this machine: send the files it needs with computer_write, and bring the results back with computer_read before you finish. Files left on it are lost when it stops.',
+    'The person chose a remote computer' + (size === '' ? '' : ' (' + size + ')') + ' in the composer: that is where they expect the work to run. Run commands, scripts and calculations there with computer_exec, even short ones, instead of this machine\'s shell.',
+    'Use this machine only to look at or edit the files of this chat, for git, or when they ask for it. If the remote computer fails, say so and ask before doing the work here instead.',
+    'It does not see this machine: send the files it needs with computer_write, and bring the results back with computer_read before you finish. Give them to the person from remote/, where they arrive: no copy elsewhere unless they named a place. Files left on it are lost when it stops.',
     'A long command keeps running there by itself: computer_exec then answers with a task id. Tell the person it is running, and look at it later with computer_list. Never start the same work again because an answer was late.',
     'It starts on the first command (this can take a minute) and stops by itself when idle.',
   ].join('\n')
