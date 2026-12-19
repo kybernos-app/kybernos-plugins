@@ -90,6 +90,30 @@ check('other sites pass', ['https://example.org', 'http://localhost:5173', 'http
 console.log('\n── send, delete, pay, confirm ──')
 check('words in several languages', ['Send', 'Envoyer', 'Senden', 'Enviar', 'Invia', 'Löschen', 'Supprimer', 'Eliminar', 'Place order', 'Payer 12 €', 'Bestätigen', '发送', '削除', '삭제', 'إرسال', 'Удалить', 'OK', 'Oui', 'Don’t Save', 'Move to Trash', 'Autoriser'].every(isSensitiveLabel), ['Send', 'Envoyer', 'Senden', 'Enviar', 'Invia', 'Löschen', 'Supprimer', 'Eliminar', 'Place order', 'Payer 12 €', 'Bestätigen', '发送', '削除', '삭제', 'إرسال', 'Удалить', 'OK', 'Oui', 'Don’t Save', 'Move to Trash', 'Autoriser'].filter((x) => !isSensitiveLabel(x)))
 check('ordinary words pass', ['Refresh', 'Cancel', 'Back', 'Bold', 'Sender', 'Postpone', 'Nouveau message', 'Binary', 'Book'].every((l) => !isSensitiveLabel(l)), ['Refresh', 'Cancel', 'Back', 'Bold', 'Sender', 'Postpone', 'Nouveau message', 'Binary', 'Book'].filter(isSensitiveLabel))
+{
+  const yes = ['Continue', 'Continuer', 'Continue with Google', 'Continuer vers le paiement', 'Weiter', 'Proceed', 'Continue anyway', 'J’accepte', 'I Agree', 'Tout accepter', 'Allow'], no = ['Continue reading', 'Continuous scrolling', 'Next', 'Suivant', 'Discontinued']
+  check('what accepts a window asks, a link to read on does not', yes.every(isSensitiveLabel) && !no.some(isSensitiveLabel), [yes.filter((x) => !isSensitiveLabel(x)), no.filter(isSensitiveLabel)])
+  const CAL = '- [0] AXWindow "Calendar"\n  - [1] AXButton "Add Event"\n  - [2] AXTextField focused value="" placeholder="New Event"\n  - [3] AXButton "Cancel"\n  - [4] AXTextField subrole=AXSearchField value="" placeholder="Search"'
+  const open = () => { const d = desk(); d.open('Calendar', 'com.apple.iCal', CAL); return d }
+  const after = (method, params) => { const d = open(); d.g.post('s', 'cua', { method, params: { appHandle: 'A', snapshotId: 'S', ...params } }, { dispatched: true }, 'c-1'); d.look(CAL); return d }
+  check('Escape, Cancel and Cmd+Z pass while nothing was made', is(open().key('Escape'), 'allow') && is(open().key('z', ['command']), 'allow') && is(open().on('click', '3'), 'allow'))
+  for (const [name, d] of [['a text was written', after('typeText', { text: 'Dinner' })], ['something was created', after('invoke', { elementId: '1' })]]) {
+    check(name + ': Escape, Cancel and Cmd+Z ask, Tab passes', is(d.key('Escape'), 'ask', 'undo') && is(d.on('invoke', '3'), 'ask', 'undo') && is(d.key('z', ['command']), 'ask', 'undo') && is(d.key('cmd+z'), 'ask', 'undo') && is(d.key('Tab'), 'allow'), [d.key('Escape'), d.on('invoke', '3')])
+  }
+  check('moving the cursor passes on a field only', is(open().on('performAction', '2', { action: 'AXTextField.AXFocused.Set', argument: true }), 'allow') && is(open().on('performAction', '1', { action: 'AXButton.AXFocused.Set', argument: true }), 'ask', 'action') && is(open().on('performAction', '2', { action: 'AXTextField.AXValue.Set', argument: 'x' }), 'ask', 'action'))
+  {
+    const page = (text) => '- [0] AXWindow "New Message"\n  - [2] AXWebArea focused "message body" url="about:blank"' + (text === '' ? '' : '\n    - [3] AXStaticText = "' + text + '"')
+    const d = desk(); d.open('Mail', 'com.apple.mail', page('Hello'))
+    d.look(page('Hello')); const calm = d.type(' you')
+    d.g.post('s', 'cua', { method: 'typeText', params: { appHandle: 'A', text: ' you' } }, { dispatched: true }, 'c-1')
+    check('one letter of somebody else in the body of a message: paused, the reading is kept from the model', is(calm, 'allow') && readTree(page('Hello')).elements.get('2').value === 'Hello' && is(d.look(page('RHello you')), 'block', 'person-typing') && is(d.type('x'), 'block'))
+  }
+  const BODY = '- [0] AXWindow "New Message"\n  - [2] AXWebArea "message body" url="about:blank"\n  - [3] AXTextField value="" id="Mail.toField"'
+  const mail = (tree, ...more) => { const d = desk(); d.open('Mail', 'com.apple.mail', BODY); d.g.post('s', 'cua', { method: 'performAction', params: { appHandle: 'A', snapshotId: 'S', elementId: '2', action: 'AXWebArea.AXFocused.Set', argument: true } }, { dispatched: true }, 'c-1'); for (const m of more) d.g.post('s', 'cua', m, { dispatched: true }, 'c-2'); d.look(tree); return d.type('hello') }
+  const alone = desk(); alone.open('Mail', 'com.apple.mail', BODY)
+  check('the body of a message that took the cursor is typed in; not without asking it, not after another action, not when a field has the cursor', is(mail(BODY), 'allow') && is(alone.type('hello'), 'block', 'read-first') && is(mail(BODY, { method: 'pressKey', params: { appHandle: 'A', key: 'Tab' } }), 'block', 'read-first') && is(mail(BODY.replace('AXTextField', 'AXButton focused')), 'block', 'no-field'))
+  check('a text to search for is nothing to lose', is(after('setValue', { elementId: '4', value: 'x' }).key('Escape'), 'allow'))
+}
 for (const m of ['click', 'invoke']) {
   check(m + ': Send, Supprimer and a pay button ask; the words of the card name the button and the app', is(probe().on(m, '5'), 'ask', 'sensitive') && is(probe().on(m, '6'), 'ask', 'sensitive') && is(probe().on(m, '9'), 'ask', 'sensitive') && probe().on(m, '5').reason.en === 'Click "Send" in KBProbe.')
   check(m + ': Refresh passes, a nameless button asks, a long row of a list passes', is(probe().on(m, '7'), 'allow') && is(probe().on(m, '8'), 'ask', 'unnamed') && is(probe().on(m, '10'), 'allow'))

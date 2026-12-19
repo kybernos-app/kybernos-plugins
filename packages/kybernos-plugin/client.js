@@ -17557,6 +17557,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             setTimeout(() => { try { URL.revokeObjectURL(blobUrl) } catch (e2) { /* already revoked */ } }, 60000)
           } catch (e) { /* ignore popup errors */ }
         }
+        // On a phone the three actions are icons (pinned-apps.css): their words left the app's own name no room.
+        const topIcon = (name) => h('span', { className: 'kb-pin-topico', 'aria-hidden': 'true' }, Icon(name, 20))
         return h('div', { className: 'kb-pin-canvas', 'data-kb': 'pinned-app-canvas' },
           h('div', { className: 'kb-pin-topbar' },
             h('div', { className: 'kb-pin-topbar-left' },
@@ -17571,28 +17573,31 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                 title: kbe('Reload', 'Recharger'),
                 'aria-label': kbe('Reload', 'Recharger'),
                 onClick: () => setReloadKey((k) => k + 1)
-              }, kbe('Reload', 'Recharger')),
+              }, topIcon('refresh'), h('span', null, kbe('Reload', 'Recharger'))),
               isLocalRaw
                 ? h('button', {
                   type: 'button',
                   className: 'kb-pin-topbtn',
                   'data-kb': 'pinned-app-open',
                   disabled: localHtml === null,
+                  'aria-label': kbe('Open in new tab', 'Ouvrir dans un nouvel onglet'),
                   onClick: openLocalInNewTab
-                }, kbe('Open in new tab ↗', 'Ouvrir dans un nouvel onglet ↗'))
+                }, topIcon('externalLink'), h('span', null, kbe('Open in new tab ↗', 'Ouvrir dans un nouvel onglet ↗')))
                 : h('a', {
                   href: safeUrl,
                   target: '_blank',
                   rel: 'noopener noreferrer',
                   className: 'kb-pin-topbtn',
+                  'aria-label': kbe('Open in new tab', 'Ouvrir dans un nouvel onglet'),
                   'data-kb': 'pinned-app-open'
-                }, kbe('Open in new tab ↗', 'Ouvrir dans un nouvel onglet ↗')),
+                }, topIcon('externalLink'), h('span', null, kbe('Open in new tab ↗', 'Ouvrir dans un nouvel onglet ↗'))),
               h('button', {
                 type: 'button',
                 className: 'kb-pin-topbtn',
                 'data-kb': 'pinned-app-unpin',
+                'aria-label': kbe('Unpin', 'Désépingler'),
                 onClick: () => { void kbPinnedRemove(app.id); set({ view: 'artifacts', pinnedAppId: null }) }
-              }, kbe('Unpin', 'Désépingler')))),
+              }, topIcon('x'), h('span', null, kbe('Unpin', 'Désépingler'))))),
           isLocalRaw
             ? (loadErr
               ? h('div', { style: { padding: '24px', opacity: 0.8, fontSize: '13.5px' } }, kbe('Could not load creation preview: ', 'Aperçu de la création impossible à charger : ') + loadErr)
@@ -49625,6 +49630,32 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const def = levels.find(v => v.id === (m.reasoning?.defaultEffort || m.defaultEffort)) || levels.find(v => v.default) || levels[0]
       return levels.map(v => ({ id: v.id, name: v.name || KB_EFFORT_LABELS[v.id] || v.id, default: v === def }))
     }
+    /* The rows of the model menu, drawn as they are read: 434 at once, each with four controls, made the sheet late to open and stiff to scroll on a phone (owner, 2026-12-19). Reading further draws
+     * the next rows only: the ones already there are kept as they are until the menu itself changes. The chosen row is always among the drawn ones, since the menu opens on it. */
+    const KbSeatRows = (props) => {
+      const FIRST = 30
+      const all = props.groups.reduce((n, g) => n + g.items.length, 0)
+      const chosen = props.groups.reduce((out, g) => out.concat(g.items), []).indexOf(props.selected)
+      const [extra, setExtra] = React.useState(0)
+      const made = React.useRef({ by: null, rows: [] })
+      const cap = Math.min(all, Math.max(FIRST, chosen + 15) + extra)
+      React.useEffect(() => {
+        const list = props.listRef.current
+        if (list === null || list === undefined || cap >= all) return
+        const on = () => { if (list.scrollTop + list.clientHeight > list.scrollHeight - 1200) setExtra((n) => n + 20) }
+        list.addEventListener('scroll', on, { passive: true })
+        on()
+        return () => list.removeEventListener('scroll', on)
+      }, [cap, all])
+      if (made.current.by !== props.renderRow) made.current = { by: props.renderRow, rows: [] }
+      const kept = made.current.rows
+      let at = 0
+      return props.groups.map((g) => {
+        const out = []
+        for (const row of g.items) { if (at >= cap) break; if (kept[at] === undefined) kept[at] = props.renderRow(row, at + 1); out.push(kept[at]); at += 1 }
+        return out.length === 0 ? null : h(React.Fragment, { key: g.label }, h('div', { className: 'section', 'data-kb': 'model-seat-section' }, g.label, h('span', { className: 'push dim' }, g.caption)), out)
+      })
+    }
     const KbModelSeat = (props) => {
       const p = props !== null && props !== undefined ? props : {}
       const lang = kbMarketLang()
@@ -50436,8 +50467,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
             h('button', { type: 'button', className: 'alink', 'data-kb': 'model-seat-deselect-all', disabled: autoBusy || inCount === 0, ...title(say(['Retirer d’Auto Mode tous les modèles affichés', 'Remove every model shown from Auto Mode'])), onClick: () => changeAutoList('remove', shownCles) }, say(['Tout décocher', 'Deselect all']))),
           autoErr ? h('div', { className: 'kbmsl-err', role: 'alert', 'data-kb': 'model-seat-auto-err' }, autoErr) : null)
       }
-      let rowNum = 0
-      const renderRow = row => {
+      const renderRow = (row, rowNum) => {
         const { worker, owner, model, key, free, fav } = row
         const on = row === selected
         const price = worker ? model.ctx || model.contextWindow || '' : owner !== KB_SEL_KYBERNOS ? '' : free ? say(['Gratuit', 'Free']) : kbSelPrice(prices[model.id])
@@ -50447,7 +50477,6 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         // A favorite whose level is « off » (or a model without levels) shows the star alone: « ★ Off » read as « the favorite is off » (owner, 2026-12-18).
         const favLevel = fav ? rowLevels.find(l => l.id === favLevelOf(row) && !/^(off|none|minimal)$/i.test(String(l.id)) && !/^(off|none)$/i.test(String(l.name))) || null : null
         const pin = (fav ? say(['Retirer des favoris', 'Remove from favorites']) : say(['Ajouter aux favoris', 'Add to favorites'])) + ': ' + row.name + (fav && favLevel ? ' · ' + favLevel.name : '')
-        rowNum++
         return h('div', { key, className: 'model' + (on ? ' selected' : '') },
           h('button', { type: 'button', role: 'menuitemradio', 'aria-checked': on, className: 'pick', 'data-choice': key, 'data-kbmsl-row': (worker ? 'wk:' : '') + owner + '/' + model.id, disabled: busy, onClick: () => chooseRow(row) },
             logo(row.brand), name(row), h('span', { className: 'push price' + (free ? ' free' : ''), 'data-kb': free ? 'model-seat-free' : 'model-seat-price' }, price), on ? icon('check', 'current') : null),
@@ -50455,12 +50484,11 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           autoBadge(row),
           rowNum <= 9 ? h('kbd', null, '⌘' + rowNum) : h('span', { className: 'desktop', style: { width: 28 } }))
       }
-      const group = (label, caption, items) => !items.length ? null : h(React.Fragment, null,
-        h('div', { className: 'section', 'data-kb': 'model-seat-section' }, label, h('span', { className: 'push dim' }, caption)), items.map(renderRow))
       const results = () => h('div', { className: 'list', ref: listRef },
-        group(say(['Modèles', 'Models']), say(['Lecture / écriture par 1 M de tokens', 'Read / write per 1M tokens']), rows.filter(r => !r.worker && !r.free)),
-        group(say(['Modèles gratuits', 'Free models']), say(['Quota Cloud applicable', 'Cloud quota applies']), rows.filter(r => r.free)),
-        group(say(['Modèles des workers', 'Worker models']), say(['Contexte', 'Context window']), rows.filter(r => r.worker)),
+        h(KbSeatRows, { key: [rail, filter, query].join('|'), listRef, renderRow, selected, groups: [
+          { label: say(['Modèles', 'Models']), caption: say(['Lecture / écriture par 1 M de tokens', 'Read / write per 1M tokens']), items: rows.filter(r => !r.worker && !r.free) },
+          { label: say(['Modèles gratuits', 'Free models']), caption: say(['Quota Cloud applicable', 'Cloud quota applies']), items: rows.filter(r => r.free) },
+          { label: say(['Modèles des workers', 'Worker models']), caption: say(['Contexte', 'Context window']), items: rows.filter(r => r.worker) }] }),
         rows.length || snap?.status === 'loading' ? null : h('div', { className: 'empty' }, rail === 'fav' && !providers.size ? say(['Épingle un modèle pour le retrouver ici.', 'Star a model to see it here.']) : say(['Aucun modèle correspondant.', 'No matching models.']),
           h('button', { type: 'button', onClick: () => browse('kybernos') }, say(['Voir tous les modèles', 'Show all models']))))
       const reasoning = say(['Raisonnement', 'Reasoning'])

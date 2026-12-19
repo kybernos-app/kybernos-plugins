@@ -55,5 +55,7 @@ function readAll (text) {
 /** The sentence that ends the answer. */
 export const instantSentence = ({ french, says }, app) => { const t = says.map((s) => s[french ? 'fr' : 'en']).join(', '); return t[0].toUpperCase() + t.slice(1) + (french ? ' dans ' : ' in ') + app + '.' }
 
+/** The bundle id of the application in front, from `lsappinfo info -only bundleid`; '' for one that has none (a program without a bundle), null when the answer is not one. */
+export const readFront = (text) => (/bundleID="([^"]*)"/i.exec(text) || [])[1] ?? (/bundleID=\[ NULL \]/i.test(text) ? '' : null)
 /** The applications of `lsappinfo list` that have a Dock icon: { name, bundleId }. About 10 ms, where the driver's own list takes about half a second (2026-12-19). */
 export const readRunning = (text) => String(text).split(/^\s*\d+\) /m).slice(1).filter((x) => /\stype="Foreground"/.test(x)).map((x) => ({ name: (/^"([^"]*)"/.exec(x) || [])[1] || '', bundleId: (/bundleID="([^"]*)"/.exec(x) || [])[1] || '' })).filter((a) => a.name !== '' && a.bundleId !== '')

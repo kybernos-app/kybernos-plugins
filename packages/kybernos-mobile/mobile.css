@@ -3516,4 +3516,75 @@
   .kbrp-card :is(select, textarea, input[type="text"]) {
     font-size: var(--kbmob-t-sub) !important;
   }
+
+  /* ── The owner's round of 2026-12-19, read screen by screen (docs/tests/user-journey J03-17, J04-10 to 14) ── */
+  /* « Pinned » is named at the size of the other section names: the sidebar's polish sizes its inner label at 12 px, so the header's own size never reached it */
+  [data-slot="sidebar"] .kbpin_header .kbpin_label {
+    font-size: inherit !important;
+    font-weight: inherit !important;
+  }
+  /* the message an answer quotes: one line of its own size, high enough for a « g » (the answer's size was forced on it, in a line of 18 px that hides what passes) */
+  [data-slot="conversation.chat.flow"] [data-chat-flow-kind="assistant-step"] blockquote[data-kb-quote]:is(*, [data-streaming="true"] *) > :first-child {
+    font-size: var(--kbmob-t-sub) !important;
+    line-height: 1.45 !important;
+  }
+  /* a description that goes on says so; the whole row opens it */
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-row][data-kbmob-more]::after {
+    content: attr(data-kbmob-more);
+    grid-column: 1 / -1;
+    padding-top: 2px;
+    color: var(--dsw-alias-label-primary);
+    font-size: var(--kbmob-t-min);
+    font-weight: 600;
+  }
+  /* the text boxes of a phone have no corner to pull */
+  [data-shortcut-modal="settings"] textarea {
+    resize: none !important;
+  }
+  /* The small icons of a card are one « … » (client.js, syncActs): the buttons stay behind it, out of sight, in their place. */
+  [data-kbmob-acts] {
+    position: relative !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center !important;
+    flex: none !important;
+    width: 44px !important;
+    height: 44px;
+    min-height: 44px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-radius: 50%;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    color: var(--dsw-alias-label-secondary);
+    cursor: pointer;
+  }
+  [data-kbmob-acts]::after {
+    content: "";
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: -7px 0 0 currentColor, 7px 0 0 currentColor;
+  }
+  [data-kbmob-acts]:active {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+  [data-kbmob-acts] > * {
+    position: absolute !important;
+    inset: 0;
+    width: 44px !important;
+    height: 44px !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+  .kbmob-sheet-row > svg {
+    width: 22px;
+    height: 22px;
+  }
+  .kba-rowline:has(> [data-kbmob-acts]) {
+    grid-template-columns: minmax(0, 1fr) 44px 40px !important;
+    grid-template-areas: "main acts sw" !important;
+    column-gap: 6px;
+  }
 }

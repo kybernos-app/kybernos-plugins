@@ -57,6 +57,15 @@ test('a subscription in progress: price, next payment, change and budget, card, 
   assert.deepEqual(page.subscriptionModel(view({ price: { amount: '228.00', per: 'year' } }), NOW).title[0], 'suPerYear')
 })
 
+test('a free trial: the days left first, and what happens at the end', () => {
+  const ends = '2026-12-06T10:00:00.000Z'
+  const m = page.subscriptionModel(view({ trial: { state: 'running', days: 7, ends_at: ends }, ends_at: ends, next_payment: null }), NOW)
+  assert.equal(m.banner.kind, 'trial')
+  assert.deepEqual(m.banner.title, ['trialDays', { n: { n: 6 } }])
+  assert.deepEqual(m.banner.text, ['suTrialEnds', { date: { d: ends } }])
+  assert.equal(page.subscriptionModel(view({ trial: { state: 'used', days: 7, ends_at: null } }), NOW).banner, null, 'a trial already had is no banner')
+})
+
 test('stopping: says until when, offers to resume, and no second stop', () => {
   const m = page.subscriptionModel(view({ state: 'stopping', ends_at: END, next_payment: null, actions: { stop: false, resume: true, change: true, manage_card: true } }), NOW)
   assert.equal(m.banner.kind, 'stopping')

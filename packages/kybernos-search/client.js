@@ -267,6 +267,19 @@ window.__ModuleLoader__.load({
 .kbsr-warn[hidden]{display:none}
 .kbsr-hdr{color:var(--dsw-alias-brand-primary,#4f8cff)}
 @media (max-width:720px){.kbsr-body{grid-template-columns:1fr}.kbsr-prev{display:none}.kbsr-list{border:0}.kbsr-dlg{max-height:88vh;border-radius:16px}}
+/* On a phone, in every layout: a sheet from the top, a cross where a computer has « Esc », the scopes on one line that slides (owner, 2026-12-19). */
+@media (max-width:700px),(max-height:500px) and (pointer:coarse){
+.kbsr-scrim.kbsr-scrim{align-items:flex-start;padding:0}
+.kbsr-dlg.kbsr-dlg{width:100%;max-width:none;max-height:70dvh;padding-top:var(--kb-sat,env(safe-area-inset-top,0px));border-width:0 0 1px;border-radius:0 0 22px 22px}
+.kbsr-top .kbsr-kbd,.kbsr-top .kbsr-hh,.kbsr-foot>span:has(>.kbsr-kbd){display:none}
+.kbsr-top.kbsr-top{min-height:52px;padding:4px 6px 4px 16px}
+.kbsr-top .kbsr-in.kbsr-in{height:44px;font-size:16px}
+.kbsr-top .kbsr-x{display:flex;flex:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:inherit}
+.kbsr-x svg{width:20px;height:20px}
+.kbsr-scopes.kbsr-scopes{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.kbsr-scopes .kbsr-chip{flex:none;height:44px;padding:0 14px 0 12px;font-size:14px}
+.kbsr-scopes .kbsr-ib{flex:none;width:44px;height:44px}
+}
 `
 
       // ── the state of one open dialog ───────────────────────────────────────────

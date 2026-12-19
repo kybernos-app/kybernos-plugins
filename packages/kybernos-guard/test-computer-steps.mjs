@@ -8,8 +8,8 @@ import { deciders, planners, PLAN_RULES } from './computer-decide.mjs'
 import { candidates, DECISION_RULES, findElement } from './computer-match.mjs'
 import { appVersion } from './computer-recipes.mjs'
 import { argumentReader } from './computer-stream.mjs'
-import { instantRequest, readRunning } from './computer-instant.mjs'
-import { actionable, closing, compactTree, fillSentence, MAX_STEPS, readSteps, renderSteps, treeChanges, worksIn } from './computer-steps.mjs'
+import { instantRequest, readFront, readRunning } from './computer-instant.mjs'
+import { actionable, closing, chord, compactTree, fillSentence, MAX_STEPS, readSteps, renderSteps, treeChanges, unconfirmed, worksIn } from './computer-steps.mjs'
 
 let pass = 0
 let fail = 0
@@ -47,8 +47,16 @@ function desk ({ answer = async () => 'allowed-once', onPress = () => {}, onRead
     const id = p.elementId
     if (method === 'setValue') { if (w.lock) return { dispatched: true }; if (id === '1') w.message = p.value; else w.search = p.value; return { dispatched: true } }
     if (method === 'invoke') { onPress(w, id); return { dispatched: id !== '7' } }
+    if (w.body !== undefined) {
+      if (method === 'performAction' && p.action === 'AXWebArea.AXFocused.Set') { w.focus = 60; w.caret = false; return { dispatched: true } }
+      if (w.focus === 60 && method === 'pressKey') { if (p.key === 'a' && p.modifiers?.[0] === 'command') w.caret = 'all'; else if (p.key === 'left' && w.caret !== false) w.caret = 0; return { dispatched: true } }
+      if (w.focus === 60 && method === 'typeText') { if (w.caret === 'all') { w.body = p.text; w.caret = p.text.length } else if (w.caret !== false) { w.body = w.body.slice(0, w.caret) + p.text + w.body.slice(w.caret); w.caret += p.text.length } return { dispatched: true } }
+    }
+    if (method === 'performAction' && p.action.endsWith('.AXFocused.Set')) { if (w.stuck !== true && w.noax !== true) w.focus = Number(id); return { dispatched: true } }
+    if (method === 'click' && w.stuck) return { dispatched: true }
     if (method === 'click') { w.focus = Number(id); return { dispatched: true } }
     if (method === 'typeText') { if (w.focus === 1) w.message += p.text; else w.search += p.text; return { dispatched: true } }
+    if (method === 'pressKey' && p.key.length > 1 && p.key.includes('+')) throw Error('INVALID_ARGUMENT: Unknown key name: ' + p.key) // the real driver's answer
     if (method === 'show') return { dispatched: true, windowId: w.window, foregroundChanged: true }
     return { dispatched: true }
   }
@@ -260,6 +268,32 @@ console.log('a plan, then an executor')
   check('the engine\'s warning about equal calls is for a model: ours does not open the turn again; any other notice still goes to the model', asked.ok && over && JSON.stringify(deferred) === '["other"]', deferred)
   const helper = desk({ onPress: visible })
   helper.agent.session.header = { origin: 'subagent', parentSession: 'chat0' }
+  // ── the keyboard of the person ── a press brings the application in front 0.2 s later, and the driver says nothing (Mail, 2026-12-19)
+  for (const [name, steps] of [['in one plan', [[{ do: 'click', target: 'Refresh' }, { do: 'type', target: 'Message', text: 'Hello' }]]], ['in two calls', [[{ do: 'click', target: 'Refresh' }], [{ do: 'type', target: 'Message', text: 'Hello' }]]]]) {
+    let front = 'com.example.chat'
+    const jump = desk({ onPress: (w) => { w.message = 'R'; w.focus = 1; front = 'test.kbprobe.app' } }); jump.engine.frontApp = async () => front
+    let v; for (const s of steps) v = await jump.run(s)
+    check('an application that comes in front, ' + name + ': nothing is typed, what the person typed is kept from the model, and Kaby says why', !v.ok && /took-front/.test(v.error) && !jump.sent.includes('typeText') && jump.w.message === 'R' && !/value="R"/.test(v.tree || '') && (name !== 'in one plan' || v.done.length === 1), [v, jump.sent])
+  }
+  const watched = desk(); watched.engine.frontApp = async () => 'test.kbprobe.app'
+  check('an application the person already had in front: the work goes on', (await watched.run([{ do: 'type', target: 'Message', text: 'Hello' }])).ok && watched.w.message === 'Hello')
+  const unknown = desk(); unknown.engine.frontApp = async () => { throw Error('no answer') }
+  check('no answer about the front: as before', (await unknown.run([{ do: 'type', target: 'Message', text: 'Hello' }])).ok)
+  const quiet = desk(); await quiet.run([{ do: 'type', target: 'Search', text: 'x' }])
+  check('a cursor is put without a click; the click is for a field that does not take it', quiet.w.search === 'x' && !quiet.sent.includes('click'), quiet.sent)
+  const old = desk(); old.w.noax = true; await old.run([{ do: 'type', target: 'Search', text: 'x' }])
+  check('and then the click is used', old.w.search === 'x' && old.sent.includes('click'), old.sent)
+  // ── a draft called ready with an empty subject ── the window was still opening and emptied the field after it was filled
+  const opening = () => { let reads = 0; return desk({ onRead: (w) => { if (w.search !== '' && w.message === 'Subject') { reads += 1; w.message = '' } } }) }
+  const draft = opening(), lostOne = await draft.run([{ do: 'set', target: 'Message', text: 'Subject' }, { do: 'type', target: 'Search', text: 'Body' }])
+  check('a field emptied after its step: the plan has failed and says which field', !lostOne.ok && /"Message" no longer holds the text of step 1/.test(lostOne.error), lostOne)
+  const said = opening(), early = await play(said, 'x', [{ call: { app, say: 'The draft is ready.', steps: [{ do: 'set', target: 'Message', text: 'Subject' }, { do: 'type', target: 'Search', text: 'Body' }] } }, { say: 'ok' }])
+  check('and its closing sentence is never shown', !early.concluded && said.ends.length === 0)
+  const form = desk({ onPress: (w) => { w.message = '' } })
+  check('a form emptied by its own button is not a failure', (await form.run([{ do: 'set', target: 'Message', text: 'a' }, { do: 'click', target: 'Refresh' }])).ok)
+  const letter = desk(); Object.assign(letter.w, { focus: 3, extra: ['  - [60] AXWebArea "message body" url="about:blank"'], caret: false, body: '' })
+  const sentBlind = await play(letter, 'x', [{ call: { app, say: 'It is written.', steps: [{ do: 'type', target: 'message body', text: 'Hello' }] } }, { say: 'ok' }])
+  check('a text nobody can read back: the turn ends on « not confirmed », never on the sentence of the model', sentBlind.concluded && letter.w.body === 'Hello' && letter.ends.length === 1 && /NOT confirmed/.test(letter.ends[0][1].message.content[0].text) && !/It is written/.test(letter.ends[0][1].message.content[0].text), letter.ends)
   check('a helper answers the chat that sent it: its turn does not end there', !(await play(helper, 'x', [{ call: { app, say: 'It is done.', steps: [{ do: 'click', target: 'Refresh' }] } }, { say: 'ok' }])).concluded && helper.ends.length === 0)
   check('in French too', closing('C’est fait.', [{ name: 'Refresh' }]) === 'C’est fait. (Rien de visible n’a changé dans la fenêtre après « Refresh ».)' && closing('Done.', []) === 'Done.')
 
@@ -518,6 +552,47 @@ const pw = desk(); pw.w.extra = ['  - [20] AXStaticText "Password"', '  - [21] A
   check('the window is read while the engine prepares the step, once', read && step.messages.length === 2 && par.sent.filter((m) => m === 'getApp').length === 1, par.sent)
 }
 
+console.log('shortcuts')
+{
+  const is = (k, key, ...m) => { const c = chord(k); return c.key === key && JSON.stringify(c.modifiers || []) === JSON.stringify(m) }
+  check('the key apart from its modifiers, as the driver takes them', is('cmd+n', 'n', 'command') && is('Cmd+Shift+D', 'd', 'command', 'shift') && is('ctrl+shift+Tab', 'Tab', 'control', 'shift') && is('Enter', 'Enter') && is('+', '+') && is('cmd++', '+', 'command') && is('foo+n', 'foo+n'))
+  const d = desk({ onPress: visible }); await d.run([{ do: 'type', target: 'Message', text: 'a' }])
+  const r = await d.run([{ do: 'key', key: 'cmd+s' }])
+  check('a shortcut goes through the driver', r.ok && d.sent.includes('pressKey'), r.error)
+}
+
+console.log('what Mail showed (2026-12-19)')
+{
+  const t = '- AXStaticText = "Subject:"\n- [7] AXTextField value="" id="Mail.subjectField"\n- AXStaticText = "3 results"\n- [8] AXTextField value=""\n- [2] AXWebArea "message body" url="about:blank"\n- [3] AXWebArea "Page" url="https://example.org/"'
+  const els = readTree(t).elements
+  check('a field takes the words beside it when they end with a colon, the body of a message is a field, a page is not', els.get('7').label === 'Subject' && els.get('8').label === '' && els.get('2').text && !els.get('3').text)
+  const d = desk({ onPress: (w, id) => { w.extra = ['  - [20] AXStaticText "New window"']; throw Error('NATIVE_ERROR: Accessibility perform AXPress failed with error -25205') } })
+  const r = await d.run([{ do: 'click', target: 'Refresh' }, { do: 'set', target: 'Message', text: 'a' }])
+  check('a press that worked and reported an error: the plan goes on', r.ok && d.w.message === 'a', r.error)
+  const e = desk({ onPress: () => { throw Error('NATIVE_ERROR: no') } })
+  const no = await e.run([{ do: 'click', target: 'Refresh' }, { do: 'set', target: 'Message', text: 'a' }])
+  check('one that showed nothing stops, as before', !no.ok && e.w.message === '', no.error)
+  const f = desk(); f.w.stuck = true; f.w.focus = 3
+  const split = await f.run([{ do: 'click', target: 'Message' }, { do: 'type', text: 'my text' }]), one = await f.run([{ do: 'type', target: 'Message', text: 'my text' }])
+  const led = desk(); led.w.stuck = 'click'; led.w.focus = 3
+  const there = await led.run([{ do: 'type', target: 'Message', text: 'one' }]), after = await led.run([{ do: 'click', target: 'Message' }]), then = await led.run([{ do: 'type', text: ' two' }])
+  check('a click that does not move the cursor: the field is asked for it, then the text goes there', there.ok && after.ok && then.ok && led.w.message === 'one two' && led.w.search === '' && led.asks.length === 0, [there.error, after.error, then.error, led.w.message])
+  const mute = desk({ onRead: (w) => { w.message = '' } }), blind = await mute.run([{ do: 'type', target: 'Message', text: 'my text' }])
+  check('a text that the window never shows: the model is told not to say that it is written', /NOT CONFIRMED/.test(renderSteps(blind)) && !/Done/.test(renderSteps(blind)), blind)
+  // the body of a message as Mail shows it: no focus, no text, and what is typed without a text cursor is lost
+  const mail = desk(); Object.assign(mail.w, { focus: 3, extra: ['  - [60] AXWebArea "message body" url="about:blank"'], caret: false, body: '-- Sig' })
+  const wrote = await mail.run([{ do: 'type', target: 'message body', text: 'Hello ' }, { do: 'type', text: 'you ' }], undefined)
+  check('a message body gets a text cursor first, nothing in it is replaced, and the text is not called written', wrote.ok && mail.w.body === 'Hello you -- Sig' && mail.w.search === '' && /NOT CONFIRMED/.test(renderSteps(wrote)) && mail.asks.length === 0 && !mail.sent.includes('paste'), [wrote, mail.w.body])
+  const more = await mail.run([{ do: 'type', target: 'message body', text: 'again ' }])
+  check('a second text goes after the first', more.ok && mail.w.body === 'Hello you again -- Sig', [more.error, mail.w.body])
+  check('its closing sentence', /PAS confirmé/.test(unconfirmed('C’est fait.', wrote.unsure, 'Mail')) && /NOT confirmed/.test(unconfirmed('Done.', wrote.unsure, 'Mail')) && !/fait|Done/.test(unconfirmed('C’est fait.', wrote.unsure, 'Mail')))
+  const apart = desk(); apart.w.stuck = true; apart.w.focus = 3
+  await apart.run([{ do: 'click', target: 'Message' }])
+  const later = await apart.run([{ do: 'type', text: 'my text' }])
+  check('the same when the click and the text come in two calls', !later.ok && apart.w.search === '' && !apart.sent.includes('typeText'), later.error)
+  check('a cursor that did not move: nothing is typed in the field it was in', !split.ok && !one.ok && f.w.message === '' && f.w.search === '' && /cursor did not go/.test(split.error) && !f.sent.includes('typeText'), [split.error, one.error])
+}
+
 console.log('a sentence with places to fill')
 {
   const els = (m) => readTree('- [1] AXTextField value=' + JSON.stringify(m) + ' placeholder="Message"\n- [2] AXTextField subrole=AXSecureTextField value="abc" placeholder="Password"').elements
@@ -559,6 +634,7 @@ console.log('plain commands without a model')
   check('a password field: the model, and nothing typed', (await say('Write "abc" in the Password field in KBProbe')).d.sent.includes('setValue') === false)
   r = await say('Press Refresh')
   check('no application named and none used: the model', r.asked === 1 && r.d.sent.length === 0)
+  check('who is in front is read', readFront('"Mail" ASN:0x0-0xb4: (in front)\n    bundleID="com.apple.mail"') === 'com.apple.mail' && readFront('[ NULL ]\n    bundleID=[ NULL ] ') === '' && readFront('') === null)
   check('lsappinfo is read', JSON.stringify(readRunning(' 1) "loginwindow" ASN:0x0: \n    bundleID="com.apple.loginwindow"\n    pid = 5 type="UIElement"\n 2) "Notes" ASN:0x1: \n    bundleID="com.apple.Notes"\n    pid = 6 type="Foreground" x\n')) === '[{"name":"Notes","bundleId":"com.apple.Notes"}]')
 }
 

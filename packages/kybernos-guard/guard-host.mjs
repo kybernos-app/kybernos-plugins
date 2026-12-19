@@ -27,7 +27,7 @@ import {
   scanPromptInjection,
   scanSecrets
 } from './guard-rules.mjs'
-import { SNAPSHOT_MS, computerToolKind, createComputerGuard, hideSecrets, shellVerdict } from './computer-guard.mjs'
+import { SENT_BEFORE, SNAPSHOT_MS, computerToolKind, createComputerGuard, hideSecrets, shellVerdict } from './computer-guard.mjs'
 import { createModels } from './computer-decide.mjs'
 import { createRecipes } from './computer-recipes.mjs'
 import { oneCall } from './computer-stream.mjs'
@@ -289,6 +289,13 @@ export function mountGuardHooks (ctx, engine) {
     engine.record({ session: sessionIdOf(exec), tool: exec.name, phase: 'pre', action: 'block', kind: 'computer', ruleId: late.signal.aborted ? 'computer-ask-expired' : 'computer-ask-refused' })
     return { kind: 'deny', reason: '[kybernos-guard:' + v.ruleId + '] ' + why + ' Do not try it another way: say what is done and what is left.' }
   }
+  /** The application in front has changed under the person: the verdict that pauses the task, or null. Not known, or a call that names no application: null. */
+  const inFront = async (exec) => {
+    if (typeof engine.frontApp !== 'function' || exec.name !== 'cua' || !isObj(exec.arguments) || !isObj(exec.arguments.params) || !exec.arguments.params.appHandle) return null
+    let front = null
+    try { front = await engine.frontApp() } catch { /* not known */ }
+    return engine.computer.inFront(computerSession(exec), exec.arguments, front)
+  }
   const computerText = (v) => '[kybernos-guard:' + v.ruleId + '] ' + v.reason.en
 
   try {
@@ -299,6 +306,7 @@ export function mountGuardHooks (ctx, engine) {
           const own = exec.name === 'cua' && engine.stepsOn === true && !String(exec.callId || '').includes('#') // not a step of computer_do
           v = (own ? engine.computer.nudge(computerSession(exec), exec.arguments) : null) || engine.computer.pre(computerSession(exec), exec.name, exec.arguments, exec.callId)
         } catch { v = computerError }
+        if (v.action !== 'block') v = await inFront(exec) || v
         if (v.action !== 'allow') computerRecord(exec, 'pre', v)
         if (v.action !== 'block' && exec.agent) { const id = computerSession(exec); agents.set(id, (agents.get(id) || new Set()).add(exec.agent)) }
         if (v.action === 'block') return { kind: 'deny', reason: computerText(v) }
@@ -357,11 +365,11 @@ export function mountGuardHooks (ctx, engine) {
           // What a password field holds is taken out here, before anything reads it: the rules, computer_do, the model and the journal all get the cleaned reading.
           let exposed = false
           if (isObj(value) && typeof value.tree === 'string') { const clean = hideSecrets(value.tree); exposed = clean.exposed; if (clean.tree !== value.tree) value = { ...value, tree: clean.tree } }
-          v = engine.computer.post(computerSession(exec), exec.name, exec.arguments, value, exec.callId, exposed)
+          v = engine.computer.post(computerSession(exec), exec.name, exec.arguments, value, exec.callId, exposed) || await inFront(exec)
         } catch { v = computerError }
         if (v !== null) {
           computerRecord(exec, 'post', v)
-          return { kind: 'block', feedback: [{ type: 'text', text: computerText(v) }] }
+          return { kind: 'block', feedback: [{ type: 'text', text: computerText(v) + (v.ruleId === 'computer-took-front' && exec.arguments.method !== 'getState' ? SENT_BEFORE : '') }] }
         }
         if (value !== result.value && isObj(upstream) && upstream.kind === 'accept') { const { content, ...rest } = upstream; upstream = { ...rest, value } } // a content made by another rule was made from the raw reading
       }

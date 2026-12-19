@@ -471,3 +471,15 @@ body[data-ds-dark-theme] .eq-lv{background:color-mix(in srgb,var(--b) 9%,var(--b
 /* The Auto Mode pane (kybernos-auto) ends with a sticky « Use Auto Mode »: no bottom padding under it, and what is scrolled into view
    stops above it instead of under it (a tap on « Open Memory » hit the button, 2026-12-18). */
 .kbmsl-v5 .detail.autoPane{padding-bottom:0;scroll-padding-bottom:76px}
+/* On a phone (owner, 2026-12-19: « le composer de modèle n'est pas fluide », « la police est plus petite »): a row out of sight costs nothing to draw, and the texts are a phone's. The heading of a
+   list stays in view, since it says what the prices count. */
+@media (max-width:640px){
+  .kbmsl-v5 .model{content-visibility:auto;contain-intrinsic-size:auto 60px}
+  .kbmsl-v5 .model .name b{font-size:16px}
+  .kbmsl-v5 .model .name small,.kbmsl-v5 .model .price{font-size:13px}
+  .kbmsl-v5 .list .section{position:sticky;top:0;z-index:1;font-size:13px;background:var(--paper)}
+  .kbmsl-v5 .section .dim,.kbmsl-v5 .abar .acount{font-size:13px}
+  .kbmsl-v5 .abar .alink{min-height:44px;font-size:13px}
+  /* the menu hangs in the message box, whose empty sentence is 23 px: the search field is not that sentence */
+  .kbmsl-menu.kbmsl-v5 input:not(#kb-x):not(#kb-y)::placeholder{font-size:16px!important}
+}
