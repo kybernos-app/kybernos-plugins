@@ -115,7 +115,7 @@ export async function runSteps ({ cua, args, memory, signal, settleMs = SETTLE_M
   const done = []
   let error
   const at = (id) => ({ appHandle: m.handle, ...(m.windowId === undefined ? {} : { windowId: m.windowId }), snapshotId: state.value.snapshotId, elementId: id })
-  const inApp = () => ({ appHandle: m.handle, ...(m.windowId === undefined ? {} : { windowId: m.windowId }) })
+  const inApp = () => ({ appHandle: m.handle }) // macOS sends the keyboard to the application: with a window the driver refuses (seen 2026-12-19)
   const again = async (settle) => {
     if (settle) await wait(settleMs, signal)
     const next = await look()

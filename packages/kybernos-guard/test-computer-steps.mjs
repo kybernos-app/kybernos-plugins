@@ -34,6 +34,7 @@ function desk ({ answer = async () => 'allowed-once', onPress = () => {}, denied
     if (method === 'getApp') return { appHandle: 'A' + w.handle, name: /terminal/i.test(p.selector) ? 'Terminal' : 'KBProbe', bundleId: /terminal/i.test(p.selector) ? 'com.apple.Terminal' : 'test.kbprobe.app', running: true }
     if (p.appHandle !== 'A' + w.handle) throw Error('STALE_APP')
     if (method === 'getState') { w.snapshot += 1; return { appHandle: p.appHandle, windowId: p.windowId || null, focusedWindowId: w.window, snapshotId: 'S' + w.snapshot, tree: tree(), windows: [], truncated: false } }
+    if ((method === 'typeText' || method === 'pressKey') && p.windowId !== undefined) throw Error('INVALID_ARGUMENT: macOS keyboard input follows application focus; use the App object') // the real driver's answer
     const id = p.elementId
     if (method === 'setValue') { if (id === '1') w.message = p.value; else w.search = p.value; return { dispatched: true } }
     if (method === 'invoke') { onPress(w, id); return { dispatched: id !== '7' } }

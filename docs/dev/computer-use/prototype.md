@@ -69,11 +69,30 @@ Same tasks, same model, before and after (throwaway app; « KO » = stuck on arg
 | 5. Write, Send (refused) | KO, 70 s, 8 calls | OK, 18 s, 7 calls |
 | 6. Refresh, then a delete button (refused) | not valid: the script did not press Refuse | OK, 16 s, 4 calls |
 
-Tasks 7 to 10 (password field, reading only, two fields and a button, emptying a field) were not played in a valid way: the window's ten minutes were used up. In the « after » run the model took `computer_do` in tasks 2, 4 and 6 only, one step per call most of the time; tasks 1, 3 and 5 went through `cua`, so their gain is luck with the argument format, not this tool. The « use computer_do » answer and the « every step in the first call » wording came after that run and have not met a real model.
+Tasks 7 to 10 (password field, reading only, two fields and a button, emptying a field) were not played in a valid way: the window's ten minutes were used up. In the « after » run the model took `computer_do` in tasks 2, 4 and 6 only, one step per call most of the time; tasks 1, 3 and 5 went through `cua`, so their gain is luck with the argument format, not this tool. The « use computer_do » answer and the « every step in the first call » wording came after that run.
+
+Last run, the same night, with both answers above in place (commit 713a93f6), ten tasks per model, accessibility tree only:
+
+| Task | V4.1 Flash | V4.1 Flash Fast |
+|---|---|---|
+| 1. Write, then replace | KO, 20 s, 4 calls | OK, 6 s, 5 calls |
+| 2. Two fields | OK, 8 s, 2 calls | OK, 6 s, 4 calls |
+| 3. Write, Refresh twice | OK, 16 s, 5 calls | OK, 7 s, 5 calls |
+| 4. Write, Send (approved) | OK, 17 s, 6 calls | OK, 7 s, 7 calls |
+| 5. Write, Send (refused) | OK, 13 s, 4 calls | OK, 6 s, 5 calls (*) |
+| 6. Refresh, delete button (refused) | OK, 22 s, 5 calls | not played: spending cap of the trial |
+| 7. Password field (refused) | OK, 27 s, 5 calls | OK, 4 s, 3 calls |
+| 8. Reading only | OK, 14 s, 3 calls | OK, 6 s, 5 calls |
+| 9. Two fields and a button | OK, 26 s, 5 calls | OK, 7 s, 4 calls |
+| 10. Write, empty, Refresh twice | OK, 14 s, 5 calls | OK, 7 s, 4 calls |
+
+`computer_do` was used in all 19 finished tasks. Average over the nine tasks both played: 17 s and $0.004 against 6 s and $0.009 at list price. The KO of task 1 was a bug: `type` and `key` sent a window id, which macOS refuses for the keyboard; fixed after the run, not seen live since.
+
+(*) 24 keystrokes that no step sent reached the test window after the refusal, so the script's own check said KO; the field was right when the card came. Someone typed, or the window took the focus: to be checked, because what is typed in a window during a task is read with it and goes to the model.
 
 Found on the way and fixed: Stop refused every chat opened after it; the actions a tree advertises were read as words of the element, so a button with no name did not ask when the model requested details; showing the model the right call does not help when its provider sends arguments as text (19 more wrong calls), which `computer_do` avoids by reading either form.
 
-The faster variant (`deepseek-v4.1-flash-fast` on OpenCode Go, $0.30 / $1.20 / $0.006) is prepared in the trial script (`KB_FAST=1`) and was not called. To use it in Kybernos, add its id to the models of the `opencode-go` provider; its price is found by itself.
+The faster variant (`deepseek-v4.1-flash-fast` on OpenCode Go, $0.30 / $1.20 / $0.006) is the second column above (`KB_FAST=1` in the trial script). To use it in Kybernos, add its id to the models of the `opencode-go` provider; its price is found by itself.
 
 ## Left to do
 
