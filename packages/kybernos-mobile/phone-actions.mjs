@@ -5,7 +5,7 @@
 // The phone link refuses a phone's writes, and these two POSTs are let through (`phoneMayRead`, like the hello of notify.mjs) because the phone starts nothing with them:
 //   - `claim` takes ONE action that Kaby is waiting for, and only for the chat that phone has on screen. The first one has it, with a ticket that works once;
 //   - `answer` gives the result of THAT action. The ticket dies with the answer or the deadline, and every field is checked against a closed shape.
-// The app asks the person on the phone before anything opens, and the last gesture is always theirs: Call in the dialer, Send in WhatsApp, Save in the calendar.
+// The other app opens at once, filled in (it is used hands-free), and the last gesture is always the person's: Call in the dialer, Send in WhatsApp, Save in the calendar. The calendar is read after one yes on the phone for each computer.
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 
 export const ACTIONS_ROUTE = '/kybernos-mobile/phone/actions'
@@ -16,7 +16,7 @@ const MAX_PENDING = 20
 const ERRORS = ['refused', 'no_access', 'failed', 'no_answer']
 
 const str = (max, min = 0) => (v) => typeof v === 'string' && v.length >= min && v.length <= max
-// A name is shown on the person's card: one line, and no character that hides or turns the rest of it.
+// A name is shown on the phone: one line, and no character that hides or turns the rest of it.
 const name = (v) => str(80, 1)(v) && v.trim() !== '' && !/[\p{Cc}\p{Cf}\u2028\u2029]/u.test(v)
 const line = (max, min = 0) => (v) => str(max, min)(v) && !/[\p{Cc}\u2028\u2029\u202a-\u202e\u2066-\u2069]/u.test(v)
 const number = (v) => typeof v === 'string' && /^\+?[0-9][0-9 ().-]{2,24}$/.test(v)
@@ -30,8 +30,8 @@ const done = { opened: (v) => v === true }
 
 /** The closed list: what Kaby may ask for, and the only shape of what comes back. */
 export const ACTIONS = Object.freeze({
-  call: { params: { person: opt(name), number: opt(number) }, result: done },
-  whatsapp: { params: { person: opt(name), number: opt(number), text: str(2000, 1) }, result: done },
+  call: { params: { person: opt(name), number: opt(number), choose_again: opt((v) => v === true) }, result: done },
+  whatsapp: { params: { person: opt(name), number: opt(number), choose_again: opt((v) => v === true), text: str(2000, 1) }, result: done },
   calendar_add: { params: { title: line(200, 1), start: moment, end: opt(moment), place: opt(line(200)) }, result: done },
   calendar_read: { params: { from: day, days: (v) => Number.isInteger(v) && v >= 1 && v <= 14 }, result: { events: (v) => Array.isArray(v) && v.length <= 60 && v.every(event), more: (v) => typeof v === 'boolean' } },
 })
@@ -144,7 +144,7 @@ const SAID = {
   cancelled: 'Stopped before the phone answered.',
   refused: 'The person said no on the phone. Do not ask again unless they say so.',
   no_access: 'Nothing was done: the person has not given the app access to this on the phone.',
-  no_answer: 'Nothing was done: the person did not answer the card on the phone.',
+  no_answer: 'Nothing was done: the person did not answer on the phone.',
   failed: 'The phone could not do it (the app it needs may be missing).',
 }
 const OPENED = {
@@ -157,13 +157,13 @@ const output = {
   render: (args, value) => [{ type: 'text', text: value.text }],
 }
 const failure = (r) => ({ ok: false, text: SAID[r.error] + (r.taken && (r.error === 'timeout' || r.error === 'cancelled') ? ' It had already received the request, so it may have been done: ask the person, do not repeat it by yourself.' : '') })
-const given = (args, keys) => Object.fromEntries(keys.filter((k) => args[k] !== undefined && args[k] !== null && args[k] !== '').map((k) => [k, args[k]]))
+const given = (args, keys) => Object.fromEntries(keys.filter((k) => args[k] !== undefined && args[k] !== null && args[k] !== '' && args[k] !== false).map((k) => [k, args[k]]))
 
 /** The two tools. `chatOf(exec)` is the chat on the person's screen that this call belongs to (the root of a sub-agent's), or null. */
 export const phoneTools = (actions, chatOf) => [{
   name: 'phone_open',
   description: 'On the person\'s Android phone, gets something ready in another app, when they ask for it: "call" opens the dialer on someone, "whatsapp" opens WhatsApp with a message written, "calendar_add" opens a new calendar event filled in. '
-    + 'The phone shows a card and the person makes the last gesture (Call, Send, Save). Give the name as the person said it in `person`: the phone knows the contact or asks who it is; never guess a number. '
+    + 'The app opens at once, filled in, and the person makes the last gesture there (Call, Send, Save): do not ask them to confirm first. Give the name as the person said it in `person`: the phone knows the contact or asks who it is; never guess a number. '
     + 'Works only while this chat is open in the Kybernos Android app.',
   parameters: {
     type: 'object',
@@ -172,6 +172,7 @@ export const phoneTools = (actions, chatOf) => [{
       action: { type: 'string', enum: ['call', 'whatsapp', 'calendar_add'] },
       person: { type: 'string', description: 'call, whatsapp: who, as the person said it (« Samir », « maman »).' },
       number: { type: 'string', description: 'call, whatsapp: only a number the person gave in this chat, with its country code when known.' },
+      choose_again: { type: 'boolean', description: 'call, whatsapp: true only when the person says the phone opened the wrong contact for this name; they pick again.' },
       text: { type: 'string', description: 'whatsapp: the message, in the person\'s words and language.' },
       title: { type: 'string', description: 'calendar_add: the title of the event.' },
       start: { type: 'string', description: 'calendar_add: when it starts, on the phone\'s clock: YYYY-MM-DDTHH:MM.' },
@@ -183,7 +184,7 @@ export const phoneTools = (actions, chatOf) => [{
   output,
   async execute (args, exec) {
     const a = args !== null && typeof args === 'object' ? args : {}
-    const keys = { call: ['person', 'number'], whatsapp: ['person', 'number', 'text'], calendar_add: ['title', 'start', 'end', 'place'] }[a.action]
+    const keys = { call: ['person', 'number', 'choose_again'], whatsapp: ['person', 'number', 'choose_again', 'text'], calendar_add: ['title', 'start', 'end', 'place'] }[a.action]
     if (keys === undefined) return failure({ error: 'bad_request' })
     const r = await actions.ask({ chat: chatOf(exec), action: a.action, params: given(a, keys), signal: exec?.signal })
     return r.ok ? { ok: true, text: OPENED[a.action] } : failure(r)
