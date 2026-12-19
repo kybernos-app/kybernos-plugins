@@ -40,18 +40,19 @@ candidates above the bar, and any raw text (JSON, a supplier's name, an address,
 | R9c | Pick Jev by hand in Settings › AI Routing, `d1:3b` still installed | Jev reads: the person's choice wins |
 
 R3 is the owner's decision of 2026-12-19 (« Auto reads each message again and changes model when the request gets harder »); before it, a chat kept the
-model of its first message. Golden source: I.35, I.44, I.45, I.46, I.47, I.48, I.63. Its automatic test is in `packages/kybernos-auto/test-routing.mjs`
+model of its first message. Golden source: I.35, I.44 to I.48, I.63, I.91 (R3c), I.92 (R3d). Its automatic test is in `packages/kybernos-auto/test-routing.mjs`
 (« Auto Mode reads every message again »).
 
 R4b to R4e are the owner's decision of 2026-12-19 (« the user will not think of the tag »): what the rules see and miss is in `docs/dev/private-data.md`, the
 automatic test is `packages/kybernos-auto/test-private-data.mjs`. Golden source: I.74, I.75, I.76.
 
 R4f to R4o are the masking of personal data (2026-12-19, `packages/kybernos-pii`), off by default; automatic tests beside it, live check
-`scripts/check-pii-live.mjs`. Golden source: I.77, I.78, I.79.
+`scripts/check-pii-live.mjs`. Golden source: I.77 to I.79, I.82 to I.87, and I.94 for what is not masked (faces, PDFs, screenshots taken by tools, external agents, calls).
+Never tried for real: Windows, a phone in the hand (its width only).
 
 R6 is simulated: one provider of the copy has its address changed to a local server that returns that 400, and is set as the primary model.
 R8 is simulated the same way, on a sandbox with no real key: a local server answers 401 for one provider. Its automatic test is
-`packages/kybernos-auto/test-cles.mjs`.
+`packages/kybernos-auto/test-cles.mjs`. Golden source: I.39, I.40, I.93.
 
 ## What the first play found (2026-12-18), fixed and covered by tests
 
@@ -63,3 +64,4 @@ R8 is simulated the same way, on a sandbox with no real key: a local server answ
 - R3 (as it was then): « Why » showed the reading of the first question under the second one, with nothing to say so.
 
 R9 to R9c are the decision model of this computer (2026-12-19, `packages/kybernos-auto/local-reader.mjs`); live check `scripts/check-local-reader-live.mjs`.
+Golden source: I.88 to I.90, I.95 to I.97. Never tried: the fallback on the real Jev (a stand-in only).
