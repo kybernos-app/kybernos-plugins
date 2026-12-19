@@ -52,7 +52,7 @@ export const isBrowserTool = (name) => {
 
 export const isUntrustedOutputTool = (name) => {
   const n = str(name).toLowerCase()
-  return UNTRUSTED_OUTPUT_TOOLS.has(n) || n.startsWith('mcp__') || isBrowserTool(n)
+  return UNTRUSTED_OUTPUT_TOOLS.has(n) || n.startsWith('mcp__') || n === 'cua' || isBrowserTool(n)
 }
 
 // ── 1. Secret patterns (linear-time, bounded) ───────────────────────────────

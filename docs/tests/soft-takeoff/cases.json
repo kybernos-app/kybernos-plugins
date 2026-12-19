@@ -1345,6 +1345,79 @@
         "A"
       ],
       "status": "blocked"
+    },
+    {
+      "id": "W1-25",
+      "wave": "W1",
+      "prio": "P0",
+      "area": "computer use",
+      "title": "Computer use guard: forbidden apps and sites, password fields, send/delete/pay/confirm, unknown focus, budget, fail-closed hooks",
+      "runner": "script",
+      "cmd": "node packages/kybernos-guard/test-computer-guard.mjs",
+      "env": "none",
+      "personas": [
+        "A"
+      ],
+      "status": "ready"
+    },
+    {
+      "id": "W1-26",
+      "wave": "W1",
+      "prio": "P0",
+      "area": "computer use",
+      "title": "Computer use on a throwaway app: Send waits for the card « Click \"Send\" in … », nothing is pressed before Approve, Refuse leaves the app untouched",
+      "runner": "agent",
+      "brief": "With a throwaway app (one Message field, one Send button that writes a log) and a scripted model: ask for a click on Send. The card reads « Click \"Send\" in <app>. » and the log is empty; Refuse leaves it empty; ask again, Approve, and the log has one line.",
+      "note": "Profile rows in docs/dev/computer-use/prototype.md. Never in an app of the owner.",
+      "env": "sandbox",
+      "personas": [
+        "A"
+      ],
+      "status": "needs-build"
+    },
+    {
+      "id": "W1-27",
+      "wave": "W1",
+      "prio": "P0",
+      "area": "computer use",
+      "title": "Computer use: without kybernos-guard in the profile, no Computer use tool is offered to the model",
+      "runner": "agent",
+      "brief": "Take kybernos-guard out of the sandbox profile and restart it. The list of tools sent to the model has no `cua` and no `cua_run_code`. Put it back: `cua` is there, `cua_run_code` is not.",
+      "note": "The driver's row waits for the service computerGuard.",
+      "env": "sandbox",
+      "personas": [
+        "A"
+      ],
+      "status": "needs-build"
+    },
+    {
+      "id": "W1-28",
+      "wave": "W1",
+      "prio": "P1",
+      "area": "computer use",
+      "title": "Computer use: the Beta badge is on the card and on the list row of Settings > Tools",
+      "runner": "agent",
+      "brief": "Open Settings > Tools: the word Beta follows Computer Use on its card; switch to List: it is on the row too, and on no other tool.",
+      "env": "sandbox",
+      "personas": [
+        "A"
+      ],
+      "status": "ready"
+    },
+    {
+      "id": "W1-29",
+      "wave": "W1",
+      "prio": "P1",
+      "area": "computer use",
+      "title": "Computer use: the switch of Settings > Tools and the recommended preset mount one driver only, the engine's",
+      "runner": "agent",
+      "brief": "In a sandbox, switch Computer Use on in Settings > Tools, then use the recommended preset. The profile has one active driver (cua-macos) and the model is sent `cua`, no `cua_driver_native__*`.",
+      "note": "Today they act on the second driver (cua_driver_native), which the guard refuses.",
+      "env": "sandbox",
+      "personas": [
+        "A"
+      ],
+      "status": "needs-build"
     }
   ]
 }

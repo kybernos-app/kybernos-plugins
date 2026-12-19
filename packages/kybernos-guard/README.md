@@ -12,6 +12,16 @@ Deterministic Pass 1 security guard for DSH tools. Runs locally in the host proc
 4. **Prompt-injection defense (`tools/post-execute`)**: scans untrusted external tool outputs (`web_fetch`, `web_search`, `mcp__*`, `browser_*`) and attaches a structured `additionalContexts` warning when injection markers are detected.
 5. **Browser tools (`tools/pre-execute`, Playwright MCP / Chrome DevTools MCP)**: refuses addresses that are not the public web (loopback in every spelling, private and link-local ranges, `169.254.169.254`, the app ports 3080/3098/3099, a short list of well-known loopback names; a pure rule, no DNS: a name that merely resolves to a private address is not seen); refuses reading cookies or stored tokens (script text or cookie/storage tools); asks before any code run in a page (`evaluate`, `run_code_unsafe`…), before changing sign-ins, before sending a file from disk (credential files refused) and before showing one request's headers.
 
+## Computer use (Beta): `computer-guard.mjs`
+
+The engine's `cua` tool on macOS. Unlike the rest of this package it **fails closed** (what is not recognised, or an error in the rules, is refused) and it ignores the mode (`audit` and `off` do not open it). It remembers the accessibility trees it saw go by, because a call names an element by a number only.
+
+- **Refused**: programs (`cua_run_code`: their Node code can start `osascript` without any tool hook seeing it), any other Computer use driver, forbidden applications (password managers, Keychain, banks, System Settings, terminals and script runners, Kybernos itself) and sites (banks, payment, password vaults, the Kybernos page), password fields, typing when the focused field is not known or was read more than a minute ago, anything in a browser whose site cannot be read, and a task past 120 steps or 15 minutes (a new message of the person starts a new allowance).
+- **Asked**: controls whose words send, delete, pay or confirm (about ten languages), Enter outside a search or address field, Cmd+Enter, Delete outside a text, clicks by coordinates, drags, held keys or buttons, a control with no name, the real mouse or keyboard. With approvals off the engine turns these into refusals.
+- **Not covered**: `osascript` typed in a shell tool, and what a page's button really does behind an innocent label.
+
+The driver's row waits for the guard (`inject: [computerGuard]`), so without it there is no Computer use at all. The profile rows are in [`docs/dev/computer-use/prototype.md`](../../docs/dev/computer-use/prototype.md).
+
 ## Host routes
 
 Under `/kybernos-guard/`, behind the Host fence and Origin guard (`POST` also requires DSH's signed session cookie and a 16 KiB body cap):
@@ -29,7 +39,7 @@ Publishes read-only `globalThis[Symbol.for('kybernos.guard')]` (`{ version: 1, e
 ## Tests
 
 ```bash
-cd packages/kybernos-guard && node test-guard.mjs && node test-write-guard.mjs
+cd packages/kybernos-guard && node test-guard.mjs && node test-computer-guard.mjs && node test-write-guard.mjs
 ```
 
 ## The vault

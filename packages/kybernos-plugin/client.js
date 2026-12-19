@@ -37780,11 +37780,13 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
               bg.saving ? kbToolsTxt({ fr: 'Enregistrement…', en: 'Saving…' }) : kbToolsTxt({ fr: 'Enregistrer', en: 'Save' }))) : null,
           bg.msg !== null ? h('div', { style: { fontSize: 11.5, color: 'var(--dsw-alias-label-secondary)' } }, bg.msg) : null)
       }
+      // Computer use is a beta (decided 2026-12-18): the word is on its card and on its row, in English in every language.
+      const kbt2Beta = (e) => e.id !== 'computer-use' ? null : h('span', { 'data-kb': 'tool-beta', style: { marginLeft: 8, padding: '1px 7px', borderRadius: 999, border: '1px solid var(--dsw-alias-border-l1)', fontSize: 11, fontWeight: 500, color: 'var(--dsw-alias-label-secondary)', verticalAlign: 'middle' } }, 'Beta')
       const kbt2Card = (e, profile, total) => h('article', { className: 'kbt2-card', key: e.id, 'data-kb': 'tool-card' },
         h('div', { className: 'kbt2-card-tete' },
           kbt2Tile(e, false),
           h('div', { className: 'kbt2-card-nom' },
-            h('div', { className: 'kbt2-card-titre' }, kbe(String(e.label))),
+            h('div', { className: 'kbt2-card-titre' }, kbe(String(e.label)), kbt2Beta(e)),
             h('div', { className: 'kbt2-card-sous' }, String(e.prefix !== null && e.prefix !== undefined ? e.prefix : (e.slot !== null && e.slot !== undefined ? e.slot : e.id)))),
           kbt2Pill(e)),
         h('div', { className: 'kbt2-card-desc' },
@@ -37800,7 +37802,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
         h('div', { className: 'kbt2-l-outil' },
           kbt2Tile(e, true),
           h('div', { className: 'kbt2-l-nom' },
-            h('div', { className: 'kbt2-l-titre' }, String(e.label)),
+            h('div', { className: 'kbt2-l-titre' }, String(e.label), kbt2Beta(e)),
             h('code', { className: 'kbt2-l-ns' }, String(e.prefix !== null && e.prefix !== undefined ? e.prefix : e.id)))),
         h('span', { className: 'kbt2-l-type' }, kbt2Type(e)),
         h('span', { className: 'kbt2-l-statut' }, kbt2Pill(e)),

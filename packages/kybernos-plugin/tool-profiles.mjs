@@ -473,7 +473,7 @@ const capabilityCommand = (message) => {
 
 const capabilityOf = (name) => {
   if (/^mcp__playwright-mcp__(?!.*__)[A-Za-z0-9_-]{1,80}$/.test(name)) return 'browser'
-  if (name === 'cua_run_code' || /^(?:mcp__cua-driver-mcp__|cua_driver_native__)(?!.*__)[A-Za-z0-9_-]{1,80}$/.test(name)) return 'computer'
+  if (name === 'cua' || name === 'cua_run_code' || /^(?:mcp__cua-driver-mcp__|cua_driver_native__)(?!.*__)[A-Za-z0-9_-]{1,80}$/.test(name)) return 'computer'
   return null
 }
 

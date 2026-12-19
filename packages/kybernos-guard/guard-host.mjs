@@ -27,6 +27,7 @@ import {
   scanPromptInjection,
   scanSecrets
 } from './guard-rules.mjs'
+import { computerToolKind, createComputerGuard } from './computer-guard.mjs'
 import { writeGuard } from './session-guard.mjs'
 
 /**
@@ -225,7 +226,9 @@ export function createGuardEngine ({ dir, now = () => Date.now() }) {
     mode: policy.mode
   })
 
-  return { getSettings, updateSettings, record, listEvents, stats }
+  const computer = createComputerGuard({ now })
+
+  return { getSettings, updateSettings, record, listEvents, stats, computer }
 }
 
 /**
@@ -235,9 +238,23 @@ export function createGuardEngine ({ dir, now = () => Date.now() }) {
 export function mountGuardHooks (ctx, engine) {
   if (ctx === null || ctx === undefined || typeof ctx.on !== 'function') return () => {}
   const offs = []
+  let hooked = 0
+
+  // Computer use (computer-guard.mjs) fails closed and ignores the guard's mode: an error in its rules is a refusal, unlike every other rule of this file.
+  const computerSession = (exec) => str(exec && exec.agent && exec.agent.session && exec.agent.session.id)
+  const computerRecord = (exec, phase, v) => engine.record({ session: sessionIdOf(exec), tool: exec && exec.name, phase, action: v.action, kind: 'computer', ruleId: v.ruleId })
+  const computerError = Object.freeze({ action: 'block', ruleId: 'computer-error', reason: { en: 'The Computer use guard could not check this call, so it was refused.', fr: 'Contrôle impossible, action refusée.' } })
+  const computerText = (v) => '[kybernos-guard:' + v.ruleId + '] ' + v.reason.en
 
   try {
     const offPre = ctx.on('tools/pre-execute', async (exec, next) => {
+      if (computerToolKind(exec && exec.name) !== null) {
+        let v
+        try { v = engine.computer.pre(computerSession(exec), exec.name, exec.arguments) } catch { v = computerError }
+        if (v.action !== 'allow') computerRecord(exec, 'pre', v)
+        if (v.action === 'block') return { kind: 'deny', reason: computerText(v) }
+        if (v.action === 'ask') return { kind: 'ask', reason: v.reason.en, displayReason: v.reason }
+      }
       try {
         const pol = engine.getSettings()
         const verdict = evaluatePreExecute(exec, pol) // the vault and the DSH secret files come back blocked (`always`) whatever the mode
@@ -272,11 +289,20 @@ export function mountGuardHooks (ctx, engine) {
       return typeof next === 'function' ? next() : { kind: 'allow' }
     }, { prepend: true })
     if (typeof offPre === 'function') offs.push(offPre)
+    hooked += 1
   } catch { /* engine without pre-execute */ }
 
   try {
     const offPost = ctx.on('tools/post-execute', async (exec, result, next) => {
       const upstream = typeof next === 'function' ? await next() : { kind: 'accept' }
+      if (computerToolKind(exec && exec.name) === 'cua' && isObj(result) && result.isError !== true) {
+        let v
+        try { v = engine.computer.post(computerSession(exec), exec.name, exec.arguments, result.value) } catch { v = computerError }
+        if (v !== null) {
+          computerRecord(exec, 'post', v)
+          return { kind: 'block', feedback: [{ type: 'text', text: computerText(v) }] }
+        }
+      }
       try {
         const pol = engine.getSettings()
         if (pol.mode === 'off' || pol.detectInjection !== true) return upstream
@@ -316,7 +342,21 @@ export function mountGuardHooks (ctx, engine) {
       }
     })
     if (typeof offPost === 'function') offs.push(offPost)
+    hooked += 1
   } catch { /* engine without post-execute */ }
+
+  // A message the person wrote starts a new task: a new Computer use allowance.
+  try {
+    const offSession = ctx.on('session/event', (session, event) => {
+      try { if (event && event.type === 'user/message' && event.data && event.data.source && event.data.source.kind === 'user') engine.computer.newTask(session && session.id) } catch { /* never break a session */ }
+    })
+    if (typeof offSession === 'function') offs.push(offSession)
+  } catch { /* engine without session events */ }
+
+  // Read by the driver's row in the profile (`inject: [computerGuard]`): without both hooks the service is absent, and the driver does not start.
+  if (hooked === 2 && typeof ctx.provide === 'function') {
+    try { ctx.provide('computerGuard', Object.freeze({ version: 1 })) } catch { /* already provided */ }
+  }
 
   return () => {
     for (const off of offs.splice(0).reverse()) {
