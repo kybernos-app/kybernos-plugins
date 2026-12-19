@@ -21,5 +21,6 @@ ok('an Ollama that changed inside: said plainly, no useless button', ['ENGINE_MO
 ok('« Local models » off: said, no button; names read: nothing to install', advice({ mode: 'rules', canInstall: false, reason: 'MODEL_ABSENT' }).text === 'noSeam' && advice({ mode: 'names' }).button === null)
 ok('every refusal has its sentence', Object.values(REFUSED).concat(Object.values(['changed', 'failed', 'host'])).every((k) => T[k] !== undefined))
 ok('colours come from the theme', !/#[0-9a-f]{3,8}\b|rgba?\(/i.test(source.slice(source.indexOf('const CSS'), source.indexOf('const ask'))))
+ok('the menu name is read at render time: the language is not known yet when the bundle loads', /label: \(\) => t\('title'\)/.test(source))
 ok('the hooks of the live check are there', ['pii-page', 'pii-state', 'pii-progress', 'pii-error'].every((k) => source.includes("'data-kb': '" + k + "'")) && source.includes("'data-act': 'pii-install'"))
 console.log(bad === 0 ? 'all green' : bad + ' failed'); process.exit(bad === 0 ? 0 : 1)

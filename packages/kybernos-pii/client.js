@@ -98,7 +98,7 @@ window.__ModuleLoader__.load({
         __test: { T, advice, REFUSED },
         apply (ctx) {
           ctx.effect(() => { const s = document.createElement('style'); s.dataset.plugin = '@local/kybernos-pii'; s.textContent = CSS; document.head.append(s); return () => s.remove() }, 'kybernos-pii: styles')
-          ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register({ name: 'settings.section', id: 'kybernos-pii', order: 31, label: t('title') }, Page)), 'kybernos-pii: settings page')
+          ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register({ name: 'settings.section', id: 'kybernos-pii', order: 31, label: () => t('title') }, Page)), 'kybernos-pii: settings page')
         }
       }
     } catch (e) {
