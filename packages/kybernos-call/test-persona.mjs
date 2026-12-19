@@ -93,6 +93,10 @@ console.log('kybernos-call persona: what the agent is told')
   assert.match(auto.systemPrompt, /Speak the language the person speaks/)
   assert.match(auto.systemPrompt, /The person's own instructions for every assistant:\nAlways be brief\./)
   assert.equal(auto.introduction, 'Bonjour, ici Kaby. Comment puis-je t’aider ?', 'with the language on automatic, the first sentence follows the interface language')
+  // heard on a real call (2026-12-19): « I am sending it right away » before the person's yes
+  const acts = buildBrief({ language: 'fr', tools: true }).systemPrompt
+  assert.match(acts, /Never say that you are sending, booking, buying, deleting or publishing something/)
+  assert.match(acts, /before the tool has answered that it IS done/)
   assert.equal(buildBrief({ language: 'ja' }).introduction, null, 'no greeting for a language it has none for: the agent\'s own stays')
   assert.equal(buildBrief(null).systemPrompt.includes('You are Kaby'), true)
   ok('the prompt names the persona, the language, the spoken style, the role\'s instructions and the person\'s own, and says what the call cannot do; the first sentence is a greeting in the call\'s language')

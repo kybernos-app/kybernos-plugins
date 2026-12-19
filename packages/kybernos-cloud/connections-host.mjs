@@ -14,6 +14,8 @@ import { asConnection, asConnectionList, asAppList, asLinked, connectionsFailure
 
 /** A call to an app may run 30 s at the server (ADR 0008 § 5): wait a little longer than that, never less. */
 const TOOL_TIMEOUT_MS = 40000
+/** How long the question to the person waits to learn whether the app is connected (`missingApp`): past it, the question is put as before. */
+const MISSING_WAIT_MS = 4000
 /** What an agent may send as `params` (the server's own bound, checked here first so nothing bigger is sent). */
 const MAX_PARAMS_BYTES = 256 * 1024
 const SYNC_EVERY_MS = 5000
@@ -423,6 +425,7 @@ export const createConnections = ({ apiCall, readState, isConnected, server, pro
   let bridgeAt = 0
   let bridgeBusy = false
   const readKnown = new Map()
+  const appKnown = new Map() // action → its app (missingApp)
   const READ_KNOWN_MAX = 500
 
   const dropAll = () => {
@@ -430,6 +433,7 @@ export const createConnections = ({ apiCall, readState, isConnected, server, pro
     live.clear()
     bridged.clear()
     readKnown.clear()
+    appKnown.clear()
     bridgeAt = 0
   }
 
@@ -491,6 +495,32 @@ export const createConnections = ({ apiCall, readState, isConnected, server, pro
     } catch (e) { return false }
   }
 
+  // The app an action belongs to, when the person has no active connection to it; null otherwise, and in any doubt (no network, a server without these tools, an answer that cannot be read, more than
+  // MISSING_WAIT_MS). The gate asks this before it puts a question: a yes to a mail that cannot leave is a yes for nothing, and the next try asks again (heard on a call, 2026-12-19). The app of an
+  // action does not change and is kept; the connections are read each time. Never throws.
+  const missingApp = async (slug) => {
+    if (!isActionSlug(slug)) return null
+    const key = slug.trim()
+    const look = async () => {
+      const [about, mine] = await Promise.all([appKnown.has(key) ? null : call('connections_describe_tool', { tool_slug: key }), call('connections_list', {})])
+      if (about !== null && about.ok === true) {
+        const app = obj(JSON.parse(about.text)).toolkit
+        if (isToolkit(app)) {
+          if (appKnown.size >= READ_KNOWN_MAX) appKnown.delete(appKnown.keys().next().value)
+          appKnown.set(key, app)
+        }
+      }
+      const app = appKnown.get(key)
+      if (app === undefined || mine.ok !== true) return null
+      const rows = obj(JSON.parse(mine.text)).connections
+      return Array.isArray(rows) && !rows.some((r) => obj(r).toolkit === app) ? app : null
+    }
+    let timer = null
+    try {
+      return await Promise.race([look().catch(() => null), new Promise((done) => { timer = setTimeout(() => done(null), MISSING_WAIT_MS) })])
+    } catch (e) { return null } finally { clearTimeout(timer) }
+  }
+
   const sync = () => {
     if (tools === null) return
     if (wanted() !== true) { dropAll(); return }
@@ -507,7 +537,7 @@ export const createConnections = ({ apiCall, readState, isConnected, server, pro
 
   /** `scope.tools`, when DSH has the tools service; `null` when it goes away. */
   const attach = (toolsService) => { dropAll(); tools = toolsService; sync() }
-  const detach = () => { tools = null; live.clear(); bridged.clear(); readKnown.clear(); bridgeAt = 0 }
+  const detach = () => { tools = null; live.clear(); bridged.clear(); readKnown.clear(); appKnown.clear(); bridgeAt = 0 }
 
   /** Mounted from apply(): the tools follow the connection and the server, checked at start and every few seconds. */
   const mount = (ctx) => {
@@ -527,5 +557,5 @@ export const createConnections = ({ apiCall, readState, isConnected, server, pro
   /** What a tool the server published does to the world ('read', 'own', 'ask'), or null for a name that is not one of them: the gate reads it. */
   const bridgedKind = (name) => bridged.get(name) ?? null
 
-  return { listRoute, appsRoute, logoRoute, itemRoute, linkRoute, deleteRoute, toolDefs, sync, refreshBridge, bridgedKind, readAction, attach, detach, mount, load }
+  return { listRoute, appsRoute, logoRoute, itemRoute, linkRoute, deleteRoute, toolDefs, sync, refreshBridge, bridgedKind, readAction, missingApp, attach, detach, mount, load }
 }

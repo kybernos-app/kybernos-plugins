@@ -5034,6 +5034,19 @@ try {
       assert.match(card.displayReason.fr, /^Application connectée : /)
       assert.deepEqual(await run('connections_list', {}, 'session-someone-else'), { kind: 'allow' }, 'what only reads passes without a question')
       assert.deepEqual(await ordinary({ ...issue, tool_slug: '' }).then((r) => r.kind), 'ask', 'an action with no name still asks')
+      // The app is not connected: said at once, and nobody is asked for a yes to what cannot be done (a call, 2026-12-19).
+      const realMissing = mod.connections.missingApp
+      mod.connections.missingApp = async (slug) => (slug === 'GITHUB_CREATE_AN_ISSUE' ? 'github' : null)
+      try {
+        const none = await ordinary(issue)
+        assert.equal(none.kind, 'deny')
+        assert.match(none.reason, /NOT DONE, and the person was not asked: github is not connected/)
+        fakeApproval = kabyApproval
+        const before = asked.length
+        assert.match((await run('connections_execute', issue)).reason, /github is not connected/, "Kaby's own chat too")
+        assert.equal(asked.length, before, 'no question was put')
+      } finally { mod.connections.missingApp = realMissing }
+      fakeApproval = { request: async () => 'allowed-once', effectivePolicy: () => 'ask' }
       // A chat set to never ask (Full access): the engine rejects every card unseen, so the question is ours (connector-ask.mjs): the call waits, the page lists it, the person's tap answers.
       fakeApproval = { request: async () => { throw new Error('the engine card must not be used under never') }, effectivePolicy: () => 'never' }
       const CHAT = 'session-someone-else'
