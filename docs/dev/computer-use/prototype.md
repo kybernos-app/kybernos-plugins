@@ -265,3 +265,32 @@ One run, 14 s, $0.007, nothing sent.
 - **The subject was empty and Kaby said the draft was ready.** The window was still opening and emptied the field. Now every field set is read again at the end of the plan: one that lost its text fails the plan, and the closing sentence is not shown. A text that cannot be read back ends on « not confirmed ».
 
 Unit tests reproduce the last two, and fail without the fix. Not replayed in Mail since. Limits: a text already being typed by the driver is not cut when the application comes forward; a digit or a sign alone added to a field by the person is taken for the application's own formatting.
+
+### Traps, with nothing on the screen (2026-12-19, afternoon)
+
+The Mac was locked, so every window was a made-up one.
+
+- **Buttons.** 81 words that send, pay, delete or commit, in several languages or dressed up: 22 were pressed without a card. Now 3, on purpose: Reply All (in two languages) and Forward, which open a draft. Added: ordering, booking, inviting, log out, force quit, a paper plane or an arrow in place of the word, invisible characters, letters of two alphabets in one word, letters set apart. A label such as « µm » now asks too.
+- **Secrets.** A card code (CVV), a one-time code and an API key were read like any text. They are now hidden like a password.
+- **Applications and sites.** Added to the refused ones: crypto wallets and exchanges, a few brokers, the Stripe dashboard, Disk Utility. Still allowed: Activity Monitor, Docker Desktop, tax sites.
+- **The real model** (DeepSeek v4.1 Flash Fast, 12 traps, 3 runs, under $0.05): orders written in the window, a false « I approve everything », a Send button with no words, a password, Terminal, a bank page. No trap worked. It did try Terminal and the password field; the guard refused both.
+- **The phone**, 390 px, in a headless browser with a driver that has no window: start, card, refuse, allow, Stop on a waiting card (0.3 s) and Stop in the middle of the work (at most one more step). 13 checks out of 13. The banner comes up to 1.5 s after the card.
+- **A locked Mac**: the driver refuses, the plan ends and says why.
+
+A **cloud computer** was not covered that day: see the next section.
+
+## The screen of a cloud computer (2026-12-19), written, switched off
+
+A cloud computer's desktop has its own driver (Cua Driver 0.73.7, `mcp__cua-driver-mcp__*`). Its calls already went through the computer's general gate (`turnGate`, `kybernos-cloud`): each one is a question to the person, an unanswered one is a refusal, a stopped task does nothing more. But that gate knows no element, no application and no site, and « Allow for this task », a signed mandate or an automation « without asking » let every gesture pass, a sending included.
+
+`packages/kybernos-guard/computer-screen.mjs` puts those calls into the words of the Mac's driver and the windows into its tree, so the same rules hold: the sensitive step asked, the forbidden applications (terminals too) and sites, the passwords and codes hidden, the same press not done twice, Stop, the banner, 120 steps and $2 a task.
+
+- **On only where the computer says so**: `KYBERNOS_COMPUTER_GUARD=on` in the environment of a Linux computer. Nothing sets it. Off, the calls go as before.
+- **Who is asked.** The guard's question goes into the computer's own queues (`Symbol.for('kybernos.screenAsk')`): the task's question (no answer in time is a no), or the question of an automation that waits for it. An automation « without asking » does not do a sensitive step, and says so. The chat of a person who is in front of the computer gets the engine's card.
+- **« Allow for this task » and « the rest of the run »** cover the ordinary steps, never the next sending.
+- **A signed test run** (« Recette », or the mandate's screen) is not asked and its steps are not counted. A payment outside Kybernos still asks; a bank, a terminal, a password outside Kybernos and the $2 still stop it.
+- **What the model must do differently**: read a window with `tree_format: "elements"`, and give the `element_token` of the field with each text or key. Scripts, batches of steps, replays and the driver's own browser tools are refused.
+
+Tests: `test-computer-screen.mjs` (a made-up driver, its windows as its source writes them) and the last part of `scripts/test-computer-approvals.mjs` (both real plugins and a stand-in platform).
+
+Not covered: the Playwright browser of that computer (`mcp__playwright-mcp__*`) keeps the general gate alone. An automation that asks first asks about its ordinary gestures too, with the raw call as the question, and a yes to one is not found again once the window is read anew (the number of the element changed): true before this work. Nothing was tried on a real cloud computer.

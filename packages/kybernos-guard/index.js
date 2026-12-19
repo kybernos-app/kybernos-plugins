@@ -13,7 +13,8 @@ const guardDir = () => join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'ky
 
 export function apply (ctx) {
   try {
-    const engine = createGuardEngine({ dir: guardDir() })
+    // The screen of a cloud computer comes under the Computer use rules only where the computer says so: off, its calls go through kybernos-cloud's own questions alone, as before.
+    const engine = createGuardEngine({ dir: guardDir(), screenGuard: process.platform === 'linux' && process.env.KYBERNOS_COMPUTER_GUARD === 'on' })
     if (process.platform === 'darwin') engine.runningApps = () => new Promise((resolve, reject) => { execFile('/usr/bin/lsappinfo', ['list'], { timeout: 500, maxBuffer: 4e6 }, (e, out) => { const apps = e ? [] : readRunning(out); if (apps.length === 0) reject(e || new Error('none')); else resolve(apps) }) })
     if (process.platform === 'darwin') {
       const ask = (args) => new Promise((resolve, reject) => { execFile('/usr/bin/lsappinfo', args, { timeout: 500 }, (e, out) => (e ? reject(e) : resolve(String(out).trim()))) })
@@ -31,6 +32,7 @@ export function apply (ctx) {
     // Several Computer use steps in one call. `computerUse` is there only while the person has the switch on, so the tool comes and goes with it.
     if (ctx !== null && ctx !== undefined && typeof ctx.inject === 'function') {
       ctx.inject(['computerUse', 'tools'], (host) => {
+        if (process.platform === 'linux') return // computer_do works with the engine's own driver, which Linux does not have: there the tool could only fail
         try { host.tools.register(engine.mountSteps(host.tools)) } catch (e) { console.log('[kybernos-guard] ' + STEPS_TOOL + ' not registered: ' + String(e && e.message ? e.message : e)) }
       })
     }

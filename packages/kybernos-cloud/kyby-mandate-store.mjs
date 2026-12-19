@@ -64,6 +64,8 @@ export function createMandateStore (deps) {
         return { allow: true, why: 'covered' }
       } catch (e) { return { allow: false, why: 'error' } }
     },
+    /** Whether `allow` would say yes to this tool now. Nothing is counted nor written down. */
+    covers (toolName) { try { return decide(readJson(recordFile()), secret(), readJson(usageFile()), toolName, now()).allow === true } catch (e) { return false } },
     /** The block for Kaby's prompt, or ''. Read at most once a second. */
     text () {
       try {

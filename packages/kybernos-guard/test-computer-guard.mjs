@@ -5,7 +5,7 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { computerToolKind, createComputerGuard, hideSecrets, isDeniedApp, isDeniedSite, isSensitiveLabel, readTree, shellDrivesApps, shellVerdict } from './computer-guard.mjs'
+import { saysPassword, computerToolKind, createComputerGuard, hideSecrets, isDeniedApp, isDeniedSite, isSensitiveLabel, readTree, shellDrivesApps, shellVerdict } from './computer-guard.mjs'
 import { createGuardEngine, mountGuardHooks } from './guard-host.mjs'
 
 let pass = 0
@@ -89,6 +89,10 @@ check('other sites pass', ['https://example.org', 'http://localhost:5173', 'http
 
 console.log('\n── send, delete, pay, confirm ──')
 check('words in several languages', ['Send', 'Envoyer', 'Senden', 'Enviar', 'Invia', 'Löschen', 'Supprimer', 'Eliminar', 'Place order', 'Payer 12 €', 'Bestätigen', '发送', '削除', '삭제', 'إرسال', 'Удалить', 'OK', 'Oui', 'Don’t Save', 'Move to Trash', 'Autoriser'].every(isSensitiveLabel), ['Send', 'Envoyer', 'Senden', 'Enviar', 'Invia', 'Löschen', 'Supprimer', 'Eliminar', 'Place order', 'Payer 12 €', 'Bestätigen', '发送', '削除', '삭제', 'إرسال', 'Удалить', 'OK', 'Oui', 'Don’t Save', 'Move to Trash', 'Autoriser'].filter((x) => !isSensitiveLabel(x)))
+check('a word that sends, dressed up or drawn', ['➤', '✈︎', 'S\u200bend', '\u0405end', 'S e n d', 'paperplane', 'paperplane.fill', 'arrow.up.circle.fill', 'Book now', 'Réserver', 'Passer la commande', 'Virer', 'Invite', 'Se désabonner', 'Gönder', 'Wyślij', 'Skicka', 'Log Out', 'Force Quit'].every(isSensitiveLabel))
+check('and what only looks like it passes', ['A B', 'A-Z', 'Address Book', 'New Book', 'arrow.right', 'Forward', 'Reply All', 'Заметки', 'Новая заметка', 'Ελληνικά', '+', '7', '✕', 'Commandes', 'Virtual'].filter(isSensitiveLabel).length === 0, ['A B', 'A-Z', 'Address Book', 'New Book', 'arrow.right', 'Forward', 'Reply All', 'Заметки', 'Новая заметка', 'Ελληνικά', '+', '7', '✕', 'Commandes', 'Virtual'].filter(isSensitiveLabel))
+check('a card code, a one-time code, a key: hidden like a password', ['CVV', 'Security code', 'One-time code', 'Code de vérification', 'API key', 'Clé API', 'Private key'].every(saysPassword) && !['Postal code', 'Code', 'Key', 'Keyboard', 'Code source', 'Clé de tri', 'Source code'].some(saysPassword))
+check('wallets, exchanges and what erases disks are refused', [['Ledger Live', 'com.ledger.live'], ['Coinbase', ''], ['Disk Utility', 'com.apple.DiskUtility'], ['Utilitaire de disque', '']].every(([name, bundleId]) => isDeniedApp({ name, bundleId })) && !isDeniedApp({ name: 'Ledger', bundleId: 'test.ledger.books' }) && ['https://www.coinbase.com', 'https://dashboard.stripe.com/x', 'https://robinhood.com'].every((u) => isDeniedSite(u)) && !isDeniedSite('https://docs.stripe.com'))
 check('ordinary words pass', ['Refresh', 'Cancel', 'Back', 'Bold', 'Sender', 'Postpone', 'Nouveau message', 'Binary', 'Book'].every((l) => !isSensitiveLabel(l)), ['Refresh', 'Cancel', 'Back', 'Bold', 'Sender', 'Postpone', 'Nouveau message', 'Binary', 'Book'].filter(isSensitiveLabel))
 {
   const yes = ['Continue', 'Continuer', 'Continue with Google', 'Continuer vers le paiement', 'Weiter', 'Proceed', 'Continue anyway', 'J’accepte', 'I Agree', 'Tout accepter', 'Allow'], no = ['Continue reading', 'Continuous scrolling', 'Next', 'Suivant', 'Discontinued']
