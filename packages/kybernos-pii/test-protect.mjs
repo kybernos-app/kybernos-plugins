@@ -1,5 +1,5 @@
 // One call through the whole protection, with fakes: what the provider reads, what the chat reads, and every way the reading of names fails.
-import { ORIGINAL, createProtection } from './protect.mjs'
+import { HELD, ORIGINAL, createProtection } from './protect.mjs'
 import { providerReader, staysHere } from './local-route.mjs'
 import { createNames } from './index.js'
 import { EngineError } from './ollama-engine.mjs'
@@ -31,6 +31,8 @@ const world = (more = {}) => {
   await w.say(call(first.concat([user('And Paul Petit, then Ana Ruiz')])))
   ok('the next message keeps the tags of the first', w.sent[1].messages[1].content[0].text === 'And [PERSON_2], then [PERSON_1]' && w.sent[1].messages[0].content[0].text === w.sent[0].messages[0].content[0].text)
   ok('the chat’s counts hold no value', JSON.stringify(w.p.chat('s')) === '{"masked":{"person":2,"email":1},"partial":false}', w.p.chat('s'))
+  const h = w.p.hidden('s')
+  ok('nothing is claimed about a message the app gave no id', JSON.stringify(h.messages) === '{}' && h.all.length === 3 && h.all[0].value === 'Ana Ruiz' && h.all[0].tag === 'PERSON_1' && h.model === 'cloud/m', h)
   ok('no value is logged', w.logs.length === 2 && !/Ruiz|Petit|ana@/.test(w.logs.join()))
   await w.say(call([user('Ana Ruiz')], { provider: 'ollama' }))
   ok('a model of this computer reads the real words', w.sent[2].messages[0].content[0].text === 'Ana Ruiz')
@@ -40,6 +42,33 @@ const world = (more = {}) => {
   await w.say(call([user('Ana Ruiz')], { sessionId: undefined }))
   ok('a call with no chat (a title) is protected too', w.sent[4].messages[0].content[0].text === '[PERSON_1]')
   ok('the seam hides a text for another plugin', await w.p.maskText('Ana Ruiz, 06 12 34 56 78') === '[PERSON_1], [PHONE_1]')
+}
+{
+  const w = world()
+  const mine = (id, text, source) => ({ id, ...user(text), ...(source ? { source: { kind: source } } : {}) })
+  const reply = { role: 'assistant', content: [{ type: 'text', text: 'ok' }] }
+  const one = [mine('m1', 'Paul Petit and Ana Ruiz, then Paul Petit'), mine('ctx', 'Ana Ruiz', 'runtime-context'), mine('job', 'Ana Ruiz', 'background-task')]
+  await w.say(call(one))
+  const list = (id) => w.p.hidden('s').messages[id]
+  ok('each message of the person keeps what it left without, each value once, in its order; a text of the app is not theirs', list('m1').items.map((x) => x.value + '=' + x.tag).join() === 'Paul Petit=PERSON_1,Ana Ruiz=PERSON_2' && list('ctx') === undefined && list('job') === undefined, w.p.hidden('s').messages)
+  await w.say(call(one.concat([reply, mine('m2', 'Hello')])))
+  ok('a message with nothing to hide is known, and empty', list('m2').items.length === 0 && list('m1').items.length === 2)
+  await w.say(call([mine('old', 'Ana Ruiz'), reply, mine('new', 'Ana Ruiz')], { sessionId: 'again' }))
+  const again = w.p.hidden('again').messages
+  ok('nothing is claimed about a message sent before this run of the app', again.old === undefined && again.new.items.length === 1)
+  await w.say(call([mine('here', 'Ana Ruiz')], { sessionId: 'local', provider: 'ollama' }))
+  ok('a chat that stayed on this computer has no list', w.p.hidden('local') === null)
+  // « Private data » inside this plugin: it holds the masked call and says so.
+  const held = world()
+  const gate = (o) => held.p.onStream(o, () => (async function * () { o[HELD]?.(); yield { type: 'finish', reason: { kind: 'stop' } } })(), gate)
+  for await (const c of gate(call([mine('h', 'Ana Ruiz')], { sessionId: 'held' }))) void c
+  ok('a message that was held did not leave: nothing is said of it', held.p.hidden('held') === null, held.p.hidden('held'))
+  await held.say(call([mine('h', 'Ana Ruiz')], { sessionId: 'held' }))
+  ok('sent later, it is', held.p.hidden('held').messages.h.items.length === 1 && held.p.hidden('held').all.length === 1)
+  let ready = false
+  const late = world({ names: { find: async (t) => { if (!ready) throw new Error('x'); return find(['Ana Ruiz'])(t) } } })
+  await late.say(call([mine('m', 'Ana Ruiz')])); ready = true; await late.say(call([mine('m', 'Ana Ruiz')]))
+  ok('what is said of a message is how it first left, not what would be hidden now', late.p.hidden('s').messages.m.items.length === 0 && late.p.hidden('s').messages.m.partial === true && late.p.hidden('s').all.length === 1)
 }
 for (const [label, names] of [['no PII-Tracer', null], ['PII-Tracer fails', { find: async () => { throw new Error('x') } }], ['PII-Tracer never answers', { find: () => new Promise(() => {}) }]]) {
   const w = world({ names, budgetMs: 40 })

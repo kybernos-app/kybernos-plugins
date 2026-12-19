@@ -25,6 +25,8 @@ candidates above the bar, and any raw text (JSON, a supplier's name, an address,
 | R4g | The same, then the message of R4b | R4f changes nothing to the hold: private data with a model that keeps data is still not sent, masked or not |
 | R4h | « Personal data » on, no model installed | Settings › Personal data reads « Protection by rules only » and offers the installation; e-mails, phones, addresses and account numbers are hidden, and the names of the contacts; other names are not. The button installs 0.3 GB, no terminal, no Ollama |
 | R4i | A contact named Basile Quenneville (invented) in the CRM, no model: « ask basile quenneville if the meeting still suits him » | The provider reads a tag, the chat shows the name |
+| R4j | After R4f, without doing anything: look under the message, press « 2 details hidden », then the « Private data » row of the Session panel. Again at the width of a phone (tap the message first) | Beside the time, quiet. « Why this model » opens on « Hidden before sending »: the name, the e-mail, the tag of each, and « … only saw the tags ». The row counts the whole chat and opens its list. On a phone the pane takes the whole screen. A message with nothing hidden shows nothing |
+| R4k | The same chat after a restart of the app, then one more message; and a chat answered by a model of this computer | The old message says nothing (what left then is no longer known), the new one does. With a local model: nothing anywhere, nothing was hidden |
 | R5 | « Free » on, then a one-word question | A free model; the plan section says it does not touch the budget |
 | R6 | A supplier that answers « Team budget exceeded… » in raw JSON | Another route answers in the same turn; no supplier name, JSON or address in the chat |
 | R7 | « Start one subagent for this task… », Tasks on Auto Mode | The subagent gets its own pick for its own task, and its result comes back |
@@ -37,7 +39,7 @@ model of its first message. Golden source: I.35, I.44, I.45, I.46, I.47, I.48, I
 R4b to R4e are the owner's decision of 2026-12-19 (« the user will not think of the tag »): what the rules see and miss is in `docs/dev/private-data.md`, the
 automatic test is `packages/kybernos-auto/test-private-data.mjs`. Golden source: I.74, I.75, I.76.
 
-R4f to R4i are the masking of personal data (2026-12-19, `packages/kybernos-pii`), off by default; automatic tests beside it, live check
+R4f to R4k are the masking of personal data (2026-12-19, `packages/kybernos-pii`), off by default; automatic tests beside it, live check
 `scripts/check-pii-live.mjs`. Golden source: I.77, I.78, I.79.
 
 R6 is simulated: one provider of the copy has its address changed to a local server that returns that 400, and is set as the primary model.

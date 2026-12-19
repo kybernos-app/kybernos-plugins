@@ -36386,6 +36386,16 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
         const tic = setInterval(read, 15000)
         return () => { gone = true; clearInterval(tic) }
       }, [sid, usageKey])
+      // What kybernos-pii hid in this chat before sending (its door, window.__KB_MASKED__), as a number: read with the rest.
+      const [masked, setMasked] = React.useState(0)
+      React.useEffect(() => {
+        if (sid === '') return undefined
+        let gone = false
+        const read = () => { try { const d = window.__KB_MASKED__; if (d) d.read(sid, false).then((j) => { if (!gone) setMasked(j && Number.isFinite(j.total) ? j.total : 0) }).catch(() => {}) } catch (e) { /* no row */ } }
+        read()
+        const tic = setInterval(read, 15000)
+        return () => { gone = true; clearInterval(tic) }
+      }, [sid, usageKey])
       if (sid === '') return null
       const usage = kbUsageStore.bySid[sid] || null
       const stats = kbUsageStore.statsBySid[sid] || null
@@ -36431,6 +36441,7 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
             cachePct !== null ? (door !== null
               ? whyRow('c', kbt('kbui.chat.metrics.cache'), cachePct + '%' + (cacheWord !== '' ? ' · ' + cacheWord : ''), { focus: 'cache', cache: kbe('{p}% of the input tokens of this chat were read from the cache ({r} of {t}).', '{p} % des tokens d’entrée de ce chat ont été lus dans le cache ({r} sur {t}).').replace('{p}', String(cachePct)).replace('{r}', fmtTok(cacheRead)).replace('{t}', fmtTok(inTok)) + (cacheWord !== '' ? ' ' + (cache.state === 'warm' ? kbe('Warm: a call less than 5 minutes ago.', 'Chaud : un appel il y a moins de 5 minutes.') : kbe('Cold: no call for over an hour.', 'Froid : aucun appel depuis plus d’une heure.')) : '') })
               : row('c', kbt('kbui.chat.metrics.cache'), cachePct + '%')) : null,
+            masked > 0 ? whyRow('h', kbe('Private data', 'Données privées'), (masked > 1 ? kbe('{n} hidden', '{n} masquées') : kbe('1 hidden', '1 masquée')).replace('{n}', String(masked)), { focus: 'masked' }) : null,
             prive !== null && door !== null ? whyRow('p', kbe('Private data', 'Données privées'), kbe('{n} blocked · #privacy', '{n} bloqué(s) · #privacy').replace('{n}', String(prive.held)), { focus: 'private' }) : null,
             speed ? row('s', kbt('kbui.chat.metrics.speed'), speed) : null),
         kbUM !== null ? h(kbUM, props) : null)

@@ -17,6 +17,13 @@ answer gets the real values back:
   provider signs that text and wants it back unchanged.
 - A model of this computer, or « My GPU », reads the real words: nothing is masked.
 
+## See what was hidden
+
+Beside the time of a message: « 2 details hidden ». It opens « Why this model » (AI Routing) on the list: each value, its kind, and the tag the model read. The
+Session panel has the same for the whole chat (« Private data: 3 hidden »), what the tools brought back included. Nothing hidden, nothing shown. The list says
+what left **the first time** the message was sent, not what would be hidden now. Without AI Routing the words are there, and open nothing. On a phone the line
+of a message shows at a tap, as before.
+
 ## Three readings
 
 1. **Rules** (`rules.mjs`), always: e-mail, phone, postal address, IBAN, card, social security number, keys, a password with its value, a name behind a title.
@@ -43,6 +50,7 @@ The number both missed is an IBAN with a wrong check digit. Both together find o
 
 - It misses some names (« Antoine Le Goff » cut in two, « Text Grace »). It is a net, not a proof: for a sensitive file, a local model.
 - Illnesses, pay and birth dates are left: hiding them would break the answer. « Private data » (AI Routing) is what holds such a message.
+- What a message left without is known only for messages sent since the app started, and only for a chat with an online model.
 - Pictures and PDFs sent as such, external coding agents (Claude Code, Codex…), voice calls.
 - The system prompt, the project's instructions and the memory notes written there: rules and names already known only, no search for new names.
 - A reading has 12 seconds. What is left then (a very long file) gets the rules alone, and the chat's state says `partial`.
@@ -59,4 +67,6 @@ The number both missed is an IBAN with a wrong check digit. Both together find o
 - The installation goes through « Local models » (`Symbol.for('kybernos.localModels')`), on the person's click; its `capabilities` say who reads the names.
 - `Symbol.for('kybernos.pii.mask')`: `(text) => Promise<text>`, for a plugin that sends a text by another way than a model call.
 
-It stores nothing. No value is logged or answered by a route: `GET /kybernos-pii/state?chat=<id>` gives counts.
+It stores nothing and logs no value. `GET /kybernos-pii/state?chat=<id>` gives counts. One route gives values, from memory, for the list above:
+`GET /kybernos-pii/masked?chat=<id>&values=1`, which wants the person's signed session and shows four letters of a key or a password. The two other plugins
+reach it by `window.__KB_MASKED__.read(chat, withValues)`.

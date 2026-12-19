@@ -20,7 +20,7 @@ const MODELS = Symbol.for('kybernos.localModels')
   }
   apply(ctx)
   ok('it listens to the model calls, inside the plugins that judge the real words (no prepend)', typeof hooks['llm/stream'].f === 'function' && hooks['llm/stream'].o === undefined)
-  ok('it offers its seam and its routes', typeof globalThis[MASK_SEAM] === 'function' && routes.join() === '/kybernos-pii/state,/kybernos-pii/install')
+  ok('it offers its seam and its routes', typeof globalThis[MASK_SEAM] === 'function' && routes.join() === '/kybernos-pii/state,/kybernos-pii/masked,/kybernos-pii/install')
   offs.forEach((f) => f())
   ok('switched off, nothing of it stays', globalThis[MASK_SEAM] === undefined && hooks['llm/stream'] === undefined)
   const say = console.error; console.error = () => {}
@@ -32,8 +32,10 @@ const MODELS = Symbol.for('kybernos.localModels')
 const routes = {}
 const asked = []
 let state = 'MODEL_ABSENT'
+const ANA = { value: 'Ana Ruiz', kind: 'person', tag: 'PERSON_1' }
+const HIDDEN = { all: [ANA, { value: 'sk-live-123456', kind: 'secret', tag: 'SECRET_1' }], partial: false, model: 'cloud/m', messages: { m1: { items: [ANA], partial: false, model: 'cloud/m' } } }
 const names = createNames({ locate: () => '/x', model: async () => { if (state !== 'READY') throw new EngineError(state, 'x'); return '/m' }, engine: { stop () {} } })
-mountRoutes({ register: (r) => { routes[r.path] = r.handler } }, { names, protection: { stats: () => ({ calls: 0 }), chat: () => ({ masked: { person: 1 }, partial: false }) } })
+mountRoutes({ register: (r) => { routes[r.path] = r.handler } }, { names, protection: { stats: () => ({ calls: 0 }), chat: () => ({ masked: { person: 1 }, partial: false }), hidden: (id) => (id === 'c' ? HIDDEN : null) } })
 const hit = async (path, method = 'GET', headers = {}, host = '127.0.0.1:3080') => {
   const out = {}
   await routes[path.split('?')[0]]({ method, url: path, headers: { host, ...headers }, socket: { localPort: 3080 } }, { writeHead (s) { out.status = s }, end (b) { out.body = JSON.parse(b) } })
@@ -51,6 +53,13 @@ ok('a page under another name is turned away', (await hit('/kybernos-pii/state',
 r = await hit(P, 'POST', browserHeaders())
 ok('the person’s click asks « Local models » for this model, nothing else', r.status === 200 && JSON.stringify(asked) === JSON.stringify([{ model: MODEL, by: 'kybernos-pii' }]), asked)
 ok('the progress is the one of « Local models »', (await hit('/kybernos-pii/state')).body.job.percent === 12)
+const M = '/kybernos-pii/masked?chat=c'
+ok('what was hidden: no session 401, a forged one 401, another name 403, POST 405', (await hit(M)).status === 401 && (await hit(M + '&values=1', 'GET', { cookie: sessionCookie(undefined, { secret: OTHER_SECRET }) })).status === 401 && (await hit(M, 'GET', browserHeaders(), 'evil.example:3080')).status === 403 && (await hit(M, 'POST', browserHeaders())).status === 405)
+r = await hit(M, 'GET', browserHeaders())
+ok('it counts, and gives no value unless asked', r.body.total === 2 && r.body.messages.m1.items === 1 && !/Ruiz|sk-/.test(JSON.stringify(r.body)), r.body)
+r = await hit(M + '&values=1', 'GET', browserHeaders())
+ok('asked, the person reads their values, and four letters of a key', r.body.messages.m1.items[0].value === 'Ana Ruiz' && r.body.all[1].value === 'sk-l…', r.body)
+ok('a chat nothing is known of says so', (await hit('/kybernos-pii/masked?chat=x', 'GET', browserHeaders())).body.total === null)
 state = 'READY'
 ok('with the model: names and rules', (await hit('/kybernos-pii/state')).body.mode === 'names')
 delete globalThis[MODELS]

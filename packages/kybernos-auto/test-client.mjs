@@ -298,6 +298,11 @@ ok('the ranking still lists every offer (d.list), not the deduplicated bubbles',
     // Routing recette, 2026-12-18: « capital of Spain? » after a coding question read « coding, normal » with nothing to say why.
     const tr = [{ at: 10 }, { at: 9000 }]
     ok('...a later question on the same reading is said so, the first one and a new reading are not', W.whySuite(tr, [{ at: 10 }, { at: 4000 }, { at: 9000 }], 1, true) === true && W.whySuite(tr, [{ at: 10 }], 0, true) === false && W.whySuite(tr, [{ at: 10 }, { at: 9000 }], 1, true) === false)
+    // « 2 données masquées » under a message opens the pane on its own question (2026-12-19).
+    const qs = [{ at: 1, message: 'a' }, { at: 2, message: 'b' }]
+    ok('why: opened from a message, the pane shows its question; walked elsewhere, that one; unknown message, none', W.whyIndex(-1, 2, qs, 'a') === 0 && W.whyIndex(1, 2, qs, 'a') === 1 && W.whyIndex(-1, 2, qs, 'z') === -1 && W.whyIndex(-1, 2, qs, '') === 1 && W.whyIndex(-1, 0, [], '') === -1)
+    const mk = { ok: true, total: 2, partial: true, model: 'k/m', all: [{ value: 'A' }, { value: 'B' }], messages: { a: { items: [{ value: 'A' }], partial: false, model: 'k/n' } } }
+    ok('...what was hidden is the message’s, or the whole chat’s; nothing known, nothing said', W.whyMasque(mk, 'a', false).items.length === 1 && W.whyMasque(mk, 'a', false).model === 'k/n' && W.whyMasque(mk, '', true).items.length === 2 && W.whyMasque(mk, '', true).partial === true && W.whyMasque(mk, 'b', false) === null && W.whyMasque(null, 'a', false) === null && W.whyMasque({ ok: true, total: null, messages: {} }, '', true) === null)
     // Every message is read again (owner, 2026-12-19): each question says what was done with it, and why.
     const suite = (s, x) => W.whySuiteTxt({ suite: s, from: 'k/haiku', pick: 'k/opus', ...x }, {}, en)
     ok('why: up, kept and forced are said, each with its reason', /^Moved up from .*haiku.* to .*opus.*: harder request\.$/i.test(suite('harder')) && /cache is warm/.test(suite('warm', { pick: 'k/haiku' })) && /^Forced to .*this message holds private data/.test(suite('privacy')) && /an earlier message holds private data/.test(suite('privacy', { priveAvant: true })) && /more thinking/.test(suite('effort')), suite('harder'))

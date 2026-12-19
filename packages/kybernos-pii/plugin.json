@@ -29,6 +29,7 @@
   },
   "permissions": [
     "ui.slot:settings.section",
+    "ui.slot:conversation.chat.user-actions",
     "host.routes:/kybernos-pii:write",
     "net:localhost",
     "exec:ollama",

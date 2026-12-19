@@ -31,6 +31,10 @@ console.log('what is kept of PII-Tracer')
   const s = (kind, w) => ({ kind, start: t.indexOf(w), end: t.indexOf(w) + w.length })
   const got = settle(t, [], [s('person', 'Paul'), s('person', 'AVC'), s('other', '$85,000'), s('account', 'dossier'), s('other', '12AB34567')]).map((x) => t.slice(x.start, x.end))
   ok('a name and a file number yes; an acronym, an amount and a word no', JSON.stringify(got) === '["Paul","12AB34567"]', got)
+  const k = 'open kybernos, write to a@b.fr'
+  ok('an e-mail has its @: the model took « kybernos » for one', JSON.stringify(settle(k, [], [{ kind: 'email', start: 5, end: 13 }, { kind: 'email', start: 24, end: 30 }])) === '[{"kind":"email","start":24,"end":30}]')
+  const kb = createVault(); kb.add('email', 'kybernos'); kb.add('other', 'Kaby')
+  ok('the assistant and its makers are never hidden, whatever the kind', kb.size() === 0)
   const u = 'Son numéro est 06 12 34 56 78'
   ok('a number the rules know keeps its exact edges', settle(u, findByRules(u), [{ kind: 'account', start: 4, end: 29 }]).every((x) => x.start === 15))
 }

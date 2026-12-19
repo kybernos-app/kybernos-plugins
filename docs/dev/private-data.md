@@ -28,4 +28,5 @@ Measured on 40 everyday messages written after the rules were set: 2 wrongly see
 The rule above decides **whether** a message may leave. `packages/kybernos-pii` changes **what** leaves, for the messages that may: names, e-mails, phones,
 addresses, account numbers and keys become tags, and the answer gets the real values back. It is added to the rule and never replaces it: a masked call
 carries the real one (`Symbol.for('kybernos.pii.original')`), and the hold reads that one, whichever plugin is outside (`test-private-data.mjs` tries both
-orders). See [`packages/kybernos-pii/README.md`](../../packages/kybernos-pii/README.md).
+orders). Names are read by a small model of « Local models », the contacts of the business base or the CRM are known without it, and the person sees what left hidden
+beside the time of their message. See [`packages/kybernos-pii/README.md`](../../packages/kybernos-pii/README.md).

@@ -94,12 +94,13 @@ const PAT = 'Marie Exemple, née le 12/03/1971, est diabétique : écris à son 
       const go = (i) => (i === order.length ? (async function * () { sent = o.messages[0].content[0].text; yield { type: 'finish', reason: { kind: 'stop' } } })() : hooks[order[i]](() => go(i + 1)))
       return go(0)
     }
-    for await (const c of stream({ sessionId: 'c', provider: 'cloud', model: 'keeps', tools: [{ name: 'x' }], messages: [um(text)] })) void c
-    return { sent, held: w.d.c?.prive?.held ?? 0 }
+    for await (const c of stream({ sessionId: 'c', provider: 'cloud', model: 'keeps', tools: [{ name: 'x' }], messages: [{ ...um(text), id: 'm' }] })) void c
+    return { sent, held: w.d.c?.prive?.held ?? 0, said: p.hidden('c')?.messages.m?.items.length ?? null }
   }
   for (const order of [['auto', 'pii'], ['pii', 'auto']]) {
     const a = await through(order, PAT)
     const b = await through(order, 'Écris à Paul Martin')
+    check('...and « 1 detail hidden » is said of the one that left, never of the one held (' + order.join(' then ') + ')', a.said === null && b.said === 1, [a, b])
     check('with the masking plugin (' + order.join(' then ') + '): private data is still held, once; an ordinary message goes with its name hidden', a.sent === null && a.held === 1 && b.sent === 'Écris à [PERSON_1]' && b.held === 0, [a, b])
   }
 }

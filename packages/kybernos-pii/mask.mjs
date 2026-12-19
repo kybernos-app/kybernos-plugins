@@ -32,7 +32,7 @@ export function createVault () {
   /** Gives a value its tag. `taken(tag)` says a tag the text already holds by itself. */
   const add = (kind, value, lang = 'en', taken = () => false) => {
     if (byValue.has(value) || !Object.hasOwn(WORDS, kind) || value.length < 2 || /\n/.test(value)) return
-    if (kind === 'person' && (NOT_SOMEONE.test(value) || !/\p{L}{2}/u.test(value))) return
+    if (NOT_SOMEONE.test(value) || (kind === 'person' && !/\p{L}{2}/u.test(value))) return
     const words = wordsOf(value)
     let tag = ''
     let base = ''
@@ -69,7 +69,10 @@ export function createVault () {
       const x = byTag.get(json ? a : a + '_' + b)
       return x === undefined ? raw : json ? JSON.stringify(x.value).slice(1, -1) : x.value
     }))
-  return { add, hide, back, size: () => byValue.size, counts: () => { const o = {}; for (const x of byTag.values()) o[x.kind] = (o[x.kind] || 0) + 1; return o } }
+  const entry = (tag) => ({ value: byTag.get(tag).value, kind: byTag.get(tag).kind, tag })
+  /** What is hidden, each value once, in the order it is met in this text. */
+  const list = (text) => (byValue.size === 0 ? [] : [...new Set([...text.matchAll(pattern())].map((m) => byValue.get(m[0])))].map(entry))
+  return { add, hide, back, list, size: () => byValue.size, counts: () => { const o = {}; for (const x of byTag.values()) o[x.kind] = (o[x.kind] || 0) + 1; return o } }
 }
 
 const AMOUNT = /[$€£¥%]|\b(?:eur|usd|gbp|chf)\b/i
@@ -77,6 +80,7 @@ const AMOUNT = /[$€£¥%]|\b(?:eur|usd|gbp|chf)\b/i
 const useful = (text, s) => {
   const v = text.slice(s.start, s.end)
   if (s.kind === 'person') return !/^\p{Lu}{1,4}$/u.test(v)
+  if (s.kind === 'email') return v.includes('@')
   if (s.kind === 'account' || s.kind === 'phone') return /\d/.test(v)
   if (s.kind === 'address') return /[\p{Lu}\d]/u.test(v)
   return s.kind !== 'other' || (v.replace(/\D/g, '').length >= 5 && !AMOUNT.test(v))
@@ -104,6 +108,17 @@ const strings = (raw) => { const out = []; try { deep(JSON.parse(raw), (s) => { 
 // The app writes user messages of its own beside the person's (the date, the project's instructions, a skill): long, the same at each call,
 // and about nobody in general. The rules and the values already known apply to them; the names are not searched there.
 const OF_THE_APP = ['runtime-context', 'time-context', 'agent-instructions', 'working-directory', 'system-prompt', 'skill', 'context', 'tool-registry']
+const ofTheApp = (m) => m.source !== null && typeof m.source === 'object' && OF_THE_APP.includes(m.source.kind)
+/** Written by the person, their automation or their linked chat app: the same rule as `messagesDeLaPersonne` (kybernos-auto, chat.mjs). */
+const ofThePerson = (m) => m.source === null || typeof m.source !== 'object' || m.source.kind === undefined || ['user', 'connector', 'schedule'].includes(m.source.kind)
+/** The person's messages this call sends for the first time (after the last answer): { id, text }. An older one may have left before this
+ *  app was started, with more or less hidden than now: nothing is claimed about it. */
+export function newMessages (options) {
+  const all = Array.isArray(options.messages) ? options.messages : []
+  return all.slice(all.findLastIndex((m) => m !== null && typeof m === 'object' && m.role === 'assistant') + 1)
+    .filter((m) => m !== null && typeof m === 'object' && m.role === 'user' && typeof m.id === 'string' && m.id !== '' && ofThePerson(m))
+    .map((m) => ({ id: m.id, text: typeof m.content === 'string' ? m.content : (Array.isArray(m.content) ? m.content : []).filter((b) => b !== null && typeof b === 'object' && b.type === 'text' && typeof b.text === 'string').map((b) => b.text).join('\n') }))
+}
 /** Every text of a call, in order: { text, names: is it worth a search for names, person: did the person write it }. */
 export function textsOf (options) {
   const out = []
@@ -111,7 +126,7 @@ export function textsOf (options) {
   push(options.system, false, false)
   for (const m of Array.isArray(options.messages) ? options.messages : []) {
     if (m === null || typeof m !== 'object') continue
-    const app = m.role === 'system' || m.role === 'developer' || (m.source !== null && typeof m.source === 'object' && OF_THE_APP.includes(m.source.kind))
+    const app = m.role === 'system' || m.role === 'developer' || ofTheApp(m)
     if (typeof m.content === 'string') { push(m.content, !app, m.role === 'user'); continue }
     for (const b of Array.isArray(m.content) ? m.content : []) {
       if (b === null || typeof b !== 'object') continue

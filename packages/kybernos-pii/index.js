@@ -1,7 +1,8 @@
 // @local/kybernos-pii — host: personal data is hidden before a message leaves this computer, and put back in the answer.
 // The finding: plain rules (rules.mjs), the names of the contacts (known.mjs), and a small model for the other names. The model is whichever « Local
 // models » has for `pii.detect`; this plugin adds PII-Tracer to it, for whoever already has it in Ollama (tracer.mjs, ollama-engine.mjs).
-// Without a model the rules and the contacts work alone, and the page says so. No value is written to disk, logged, or answered by a route.
+// Without a model the rules and the contacts work alone, and the page says so. No value is written to disk or logged. One route answers values,
+// « what was hidden in this chat », read from memory: it wants the person's signed session, and the first letters are all it says of a key.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createProtection } from './protect.mjs'
@@ -88,6 +89,18 @@ export function mountRoutes (web, { names, protection }) {
     route('/kybernos-pii/state', async (req, res) => {
       if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'method' })
       send(res, 200, await view(new URL(req.url, 'http://x').searchParams.get('chat')))
+    }),
+    // How many values each message of a chat left with hidden; with `values=1`, which ones. Nothing for a chat this run of the app did not send.
+    route('/kybernos-pii/masked', async (req, res) => {
+      if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'method' })
+      const refused = writeGuard(req)
+      if (refused !== null) return send(res, refused.status, { ok: false, error: refused.error })
+      const q = new URL(req.url, 'http://x').searchParams
+      const c = protection.hidden(q.get('chat'))
+      if (c === null) return send(res, 200, { ok: true, total: null, messages: {} })
+      const show = q.get('values') === '1' ? (items) => items.map((x) => (x.kind === 'secret' ? { ...x, value: x.value.slice(0, 4) + '…' } : x)) : (items) => items.length
+      const messages = Object.fromEntries(Object.entries(c.messages).map(([id, m]) => [id, { ...m, items: show(m.items) }]))
+      send(res, 200, { ok: true, total: c.all.length, partial: c.partial, model: c.model, messages, ...(q.get('values') === '1' ? { all: show(c.all) } : {}) })
     }),
     // Downloads 0.3 GB: the person's click, with their signed session.
     route('/kybernos-pii/install', async (req, res) => {

@@ -1,5 +1,6 @@
 // @local/kybernos-pii — client: the « Personal data » Settings page. It says what protects the chats now (names and rules, or the rules alone),
-// and offers the installation of the small model. It never shows a value that was hidden: the host does not give one.
+// and offers the installation of the small model. Under a message of the person that left with something hidden: « 2 données masquées », beside the
+// time, which opens « Why this model » (kybernos-auto) on the list. Without that pane the words stay, as plain text.
 window.__ModuleLoader__.load({
   id: '@local/kybernos-pii',
   factory (require) {
@@ -24,6 +25,8 @@ window.__ModuleLoader__.load({
         host: { fr: 'Kybernos ne répond pas. Recharge la page.', en: 'Kybernos does not answer. Reload the page.' },
         limitsTitle: { fr: 'Ce qui n’est pas couvert', en: 'What is not covered' },
         limits: { fr: 'Les images, les agents de code externes et les appels vocaux. Un nom peut aussi échapper à la lecture : pour un dossier sensible, choisis un modèle local.', en: 'Pictures, external coding agents and voice calls. A name can also escape the reading: for a sensitive file, pick a local model.' },
+        one: { fr: '1 donnée masquée', en: '1 detail hidden' },
+        many: { fr: '{n} données masquées', en: '{n} details hidden' },
         added: { fr: 'Cette protection s’ajoute au réglage « Données privées » du Routage IA. Un message qu’il retient reste retenu.', en: 'This protection adds to the “Private data” setting of AI Routing. A message it holds stays held.' }
       }
       const t = (k) => T[k][lang()]
@@ -38,11 +41,49 @@ window.__ModuleLoader__.load({
 .kpii-btn:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover)}
 .kpii-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
 .kpii-btn:disabled{cursor:not-allowed;opacity:.4}
+.kpii-n{order:-1;flex:none;font:inherit;font-size:13px;line-height:20px;white-space:nowrap;color:var(--dsw-alias-label-secondary)}
+button.kpii-n{padding:0;border:0;background:none;text-decoration:underline dotted var(--dsw-alias-label-tertiary);text-underline-offset:4px;cursor:pointer;transition:color 150ms ease}
+button.kpii-n:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+@media (hover:hover){button.kpii-n:hover{color:var(--dsw-alias-label-primary)}}
 .kpii-bar{width:100%;max-width:360px;height:6px;border-radius:3px;overflow:hidden;background:var(--dsw-alias-border-l2)}
 .kpii-bar>i{display:block;height:100%;background:var(--dsw-alias-brand-primary)}
-@media (pointer:coarse){.kpii-btn{min-height:44px}}
+@media (pointer:coarse){.kpii-btn{min-height:44px}button.kpii-n{position:relative}button.kpii-n::after{content:'';position:absolute;inset:-12px -8px}}
 `
       const ask = async (path, init) => { try { return await (await fetch(path, { cache: 'no-store', ...init })).json() } catch (e) { return { ok: false, error: 'host' } } }
+      // What left hidden, per chat: one reading shared by all its messages. A message is masked just after it is sent, once the names are read
+      // (up to 12 s), so a message with no count yet is looked for a few times, then left alone.
+      const readMasked = (chat, values) => ask('/kybernos-pii/masked?chat=' + encodeURIComponent(chat) + (values ? '&values=1' : ''))
+      const LOOKS = [0, 1500, 4000, 9000, 16000]
+      const chats = new Map() // chat → { at, data, asking, subs }
+      const chatOf = (id) => { if (!chats.has(id)) chats.set(id, { at: 0, data: null, asking: false, subs: new Set() }); return chats.get(id) }
+      const look = async (id) => {
+        const c = chatOf(id)
+        if (c.asking || Date.now() - c.at < 1000) return
+        c.asking = true
+        const r = await readMasked(id, false)
+        c.asking = false; c.at = Date.now()
+        if (r && r.ok === true) { c.data = r; for (const f of c.subs) f() }
+      }
+      /** How many values a message left without; null when nothing is known about it. */
+      const countOf = (data, messageId) => { const m = data && data.messages ? data.messages[messageId] : undefined; return m !== undefined && Number.isFinite(m.items) ? m.items : null }
+      const countText = (n) => (n === 1 ? t('one') : t('many').replace('{n}', String(n)))
+      const MaskedCount = ({ sessionId, messageId }) => {
+        const [, tick] = React.useState(0)
+        React.useEffect(() => {
+          if (!sessionId || !messageId) return undefined
+          const c = chatOf(sessionId)
+          const f = () => tick((n) => n + 1)
+          c.subs.add(f)
+          const ids = LOOKS.map((ms) => setTimeout(() => { if (countOf(c.data, messageId) === null) void look(sessionId) }, ms))
+          return () => { c.subs.delete(f); ids.forEach(clearTimeout) }
+        }, [sessionId, messageId])
+        const n = sessionId ? countOf(chatOf(sessionId).data, messageId) : null
+        if (n === null || n === 0) return null
+        const why = window.__KB_WHY__
+        return why && typeof why.open === 'function'
+          ? h('button', { type: 'button', className: 'kpii-n', 'data-kb': 'masked-count', onClick: () => why.open({ sessionId, focus: 'masked', message: messageId }) }, countText(n))
+          : h('span', { className: 'kpii-n', 'data-kb': 'masked-count' }, countText(n))
+      }
       /** The one sentence under the state, and whether a button can do something about it. */
       const advice = (s) => {
         if (s.mode === 'names') return { text: 'namesText', button: null }
@@ -85,10 +126,13 @@ window.__ModuleLoader__.load({
       return {
         name: 'kybernos-pii',
         inject: ['slots'],
-        __test: { T, advice, REFUSED },
+        __test: { T, advice, REFUSED, countOf, countText },
         apply (ctx) {
           ctx.effect(() => { const s = document.createElement('style'); s.dataset.plugin = '@local/kybernos-pii'; s.textContent = CSS; document.head.append(s); return () => s.remove() }, 'kybernos-pii: styles')
           ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register({ name: 'settings.section', id: 'kybernos-pii', order: 31, label: () => t('title') }, Page)), 'kybernos-pii: settings page')
+          ctx.effect(() => ctx.slots.inject('conversation.chat.user-actions', () => ctx.slots.register({ name: 'conversation.chat.user-actions', id: 'kybernos-pii-masked', order: 5, label: 'Hidden before sending', inject: (sessionId) => ({ sessionId }) }, MaskedCount)), 'kybernos-pii: what left hidden, under a message')
+          // For the « Why this model » pane and the Session panel: `read(chat, withValues)`.
+          ctx.effect(() => { const door = { read: readMasked }; window.__KB_MASKED__ = door; return () => { if (window.__KB_MASKED__ === door) delete window.__KB_MASKED__ } }, 'kybernos-pii: the door')
         }
       }
     } catch (e) {
