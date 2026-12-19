@@ -181,6 +181,11 @@ Where the time outside the model went, on average per task (6.4 s): starting the
 - Task 10 at Groq: the planner used `type` on a field without the cursor, then took the content of the field (« BLUE FOLDER ») for its name.
 - `say` ended no turn: the model sent it once, in task 5, where the step was refused. So two calls remain, not one.
 
+After this, two changes, not played with a real model yet:
+
+- The chat's model plans alone. The planner of another provider stays a setting (`computerPlannerModel`, empty by default).
+- `say` is asked for in every call, and is `""` in three cases only: something is left to do after the call, the person asks for what only the window can tell, or the call only reads. A call without it still runs. The risk to watch: a sentence given with half of the request would end the turn too early, so the tool asks for the whole request in one call.
+
 Seen on the real engine, without a window: the tools are offered and the step listener is in place. Still not seen with a real model: the sentence that ends the turn in the chat and on the phone, the small model's choices, the driver's notice of a foreign key.
 
 ## Left to do

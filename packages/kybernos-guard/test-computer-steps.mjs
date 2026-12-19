@@ -238,6 +238,17 @@ console.log('a plan, then an executor')
   count('a button that changes nothing in the window', p)
   check('a press that shows nothing: no other call, and the sentence says that nothing was seen', p.calls === 1 && p.concluded && d.ends.length === 1 && d.ends[0][0] === 'assistant/message' && d.ends[0][1].message.content[0].text === 'It is done. (Nothing visible changed in the window after "Refresh".)', d.ends)
   check('without a sentence for the person, the turn does not end in silence', !(await play(desk({ onPress: visible }), 'x', [{ call: { app, steps: [{ do: 'click', target: 'Refresh' }] } }, { say: 'ok' }])).concluded)
+  check('the sentence is asked for in every call, and what may leave it empty is said', d.tool.parameters.required.includes('say') && /always write say/.test(d.tool.description) && /"" when work is left/.test(d.tool.parameters.properties.say.description))
+  for (const say of ['', '  ']) {
+    const more = desk({ onPress: visible })
+    p = await play(more, 'Fill it, then tell me what the window says', [{ call: { app, say, steps: [{ do: 'set', target: 'Message', text: 'Lunch' }] } }, { say: 'It says Lunch.' }])
+    check('an empty sentence (' + JSON.stringify(say) + '): the steps run, the model keeps the turn and has the window', p.calls === 2 && !p.concluded && more.ends.length === 0 && p.value.ok && /Lunch/.test(renderSteps(p.value)), renderSteps(p.value))
+  }
+  const bad = desk({ onPress: visible })
+  p = await play(bad, 'x', [{ call: { app, say: 'It is done.', steps: [{ do: 'set', target: 'Message', text: 'Lunch' }, { do: 'click', target: 'Nowhere' }] } }, { say: 'The button is not there.' }])
+  check('a sentence written for a success is never shown after a failure', !p.concluded && bad.ends.length === 0 && !/It is done/.test(renderSteps(p.value)))
+  check('reading only does not end the turn, whatever the sentence', !(await play(desk(), 'x', [{ call: { app, say: 'It is done.' } }, { say: 'ok' }])).concluded)
+  check('no planner unless the person chooses one', createGuardEngine({ dir: null }).getSettings().computerPlannerModel === '' && d.tool.parameters.properties.steps !== undefined)
   const helper = desk({ onPress: visible })
   helper.agent.session.header = { origin: 'subagent', parentSession: 'chat0' }
   check('a helper answers the chat that sent it: its turn does not end there', !(await play(helper, 'x', [{ call: { app, say: 'It is done.', steps: [{ do: 'click', target: 'Refresh' }] } }, { say: 'ok' }])).concluded && helper.ends.length === 0)
