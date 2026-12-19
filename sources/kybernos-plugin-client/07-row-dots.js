@@ -809,6 +809,15 @@ return {
       })
     }
     try { if (typeof window !== 'undefined') window.__KB_SEND__ = kbSendInNewChat } catch (e) { /* outside a browser */ }
+    // A new chat with nothing in it, shown to the person: where a live conversation starts when no chat is open (kybernos-call `talk`). Gives its id, or null.
+    const kbNewChat = async () => {
+      const sid = await kbCreerSessionVierge()
+      if (sid === null) return null
+      try { set({ view: null }) } catch (e) { /* store unavailable */ }
+      try { uiWorkspaceSvc.openSession(sid) } catch (e) { /* already shown */ }
+      return sid
+    }
+    try { if (typeof window !== 'undefined') window.__KB_NEW_CHAT__ = kbNewChat } catch (e) { /* outside a browser */ }
     // « Let the agent help me create a preset » (Settings › Agent presets) opens a Creator-mode chat and nothing else: DSH
     try {
       const svc = uiWorkspaceSvc

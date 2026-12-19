@@ -12,6 +12,7 @@
 // Identity's of the spokesperson. `purpose: 'test'`: the « Call me to test » button), and `window.__KB_CALL__.wakeFace()` (wakes the Kybernos face's card ahead of a call), called by any
 // surface that wants a call (today: the Call / Video buttons of a team member in @local/kybernos).
 // Without this bundle the seam does not exist and those buttons stay hidden.
+// `window.__KB_CALL__.talk()`: the voice call of the chat on screen, else of a new one (the phone app's « Talk live, hands-free »).
 //
 // Loaded through window.__ModuleLoader__.load. The factory must RETURN a plugin object; on any
 // evaluation error a disabled one is returned, so the GUI is preserved.
@@ -2894,7 +2895,21 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           return r !== null && r !== undefined && r.ok === true ? { ok: true, state: String(r.state) } : { ok: false, state: 'refused' }
         } catch (e) { return { ok: false, state: 'error' } }
       }
-      const seam = { version: 1, openMeeting: openMeeting, open: open, hangUp: hangUp, isOpen: () => state !== null, openSettings: () => openCallSettings(null), registerFaceStage: registerFaceStage, wakeFace: wakeFace }
+      // « Talk live » from anywhere, the phone app's included: the call of the chat on screen, else of a new one (a phone opens on « New chat », where no header and no call button exist).
+      let starting = false
+      const talk = async () => {
+        const button = document.querySelector('[data-act="call-voice"]')
+        if (button !== null) { button.click(); return true }
+        if (starting || document.querySelector('[data-act="hangup-header"]') !== null || typeof window.__KB_NEW_CHAT__ !== 'function') return false
+        starting = true
+        try {
+          const sid = await window.__KB_NEW_CHAT__()
+          if (typeof sid !== 'string') return false
+          void startCall(sid, 'voice')
+          return true
+        } catch (e) { return false } finally { starting = false }
+      }
+      const seam = { version: 1, talk: talk, openMeeting: openMeeting, open: open, hangUp: hangUp, isOpen: () => state !== null, openSettings: () => openCallSettings(null), registerFaceStage: registerFaceStage, wakeFace: wakeFace }
 
       return {
         name: 'kybernos-call',

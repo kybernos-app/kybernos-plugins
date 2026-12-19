@@ -155,6 +155,23 @@ console.log('kybernos-call: the plugin object and the seam')
   assert.equal(e.styles[0].attrs['data-plugin'], '@local/kybernos-call')
   assert.match(e.styles[0].textContent, /\.kbcl-hbtn\{/)
   ok('apply registers the panel (overlay), the voice and video buttons in the header of every chat, and the Calls settings page; it publishes window.__KB_CALL__.open and one stylesheet')
+  {
+    const { talk } = e.win.__KB_CALL__
+    const find = e.doc.querySelector
+    let pressed = 0
+    let made = 0
+    e.doc.querySelector = (q) => (q === '[data-act="call-voice"]' ? { click: () => { pressed += 1 } } : null)
+    e.win.__KB_NEW_CHAT__ = async () => { made += 1; return null }
+    assert.equal(await talk(), true)
+    assert.deepEqual([pressed, made], [1, 0])
+    e.doc.querySelector = () => null
+    assert.equal(await talk(), false)
+    assert.equal(made, 1)
+    delete e.win.__KB_NEW_CHAT__
+    assert.equal(await talk(), false)
+    e.doc.querySelector = find
+    ok('talk presses the call button of the chat on screen, and asks for a new chat only when there is none; no chat made, no call')
+  }
   cleanups.forEach((c) => { if (typeof c === 'function') c() })
   assert.equal(e.win.__KB_CALL__, undefined)
   assert.equal(e.styles.length, 0)
