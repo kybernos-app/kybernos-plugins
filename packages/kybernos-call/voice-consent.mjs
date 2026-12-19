@@ -5,14 +5,25 @@
 //   heard(words)           what the person's own words are: 'yes', 'no' or 'unclear'. The WHOLE sentence has to be a yes: « yes but change the time » is not one.
 // The words come from the speech service's transcript of the PERSON's turn, never from what the speech agent says the person said.
 
+import { readFileSync } from 'node:fs'
+
 /** Accents, case and punctuation out, « I'm » and « l'agenda » in two words. */
 const fold = (v) => String(v ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 const set = (words) => new Set(words.split('|'))
 
-const YES = set('oui|ouais|yes|yeah|yep|ok|okay|d accord|vas y|vasy|envoie|envoie le|envoie la|envoyer|confirme|je confirme|c est bon|c est ok|parfait|tres bien|valide|je valide|fais le|go|go ahead|do it|send|send it|confirm|i confirm|sure|that s fine|please do|si|claro|envialo|ja|mach das|senden|sim|manda|نعم|ايوه')
-const NO = set('non|no|nope|nan|annule|annuler|annule ca|stop|arrete|surtout pas|pas maintenant|laisse tomber|cancel|cancel it|don t|do not|don t send it|n envoie pas|ne l envoie pas|not now|never mind|nein|nao|cancela|لا')
+/** What people say, in every language heard: data, next to this module. Without it nothing spoken is a yes (the screen answers), and « stop » still stops. */
+const WORDS = (() => {
+  let raw = {}
+  try { raw = JSON.parse(readFileSync(new URL('./voice-words.json', import.meta.url), 'utf8')) } catch (e) { /* the screen then */ }
+  const list = (v) => (Array.isArray(v) ? v.filter((w) => typeof w === 'string' && w !== '') : [])
+  return { yes: list(raw.yes), no: list(raw.no), stop: ['stop', ...list(raw.stop)], polite: list(raw.polite).filter((w) => /^[a-z ]+$/.test(w)) }
+})()
+const YES = new Set(WORDS.yes)
+const NO = new Set(WORDS.no)
+const STOP = new Set(WORDS.stop)
+
 /** Said around a yes or a no, and changing neither: « oui, s'il te plaît », « yes Kaby ». */
-const POLITE = /\b(?:s il te plait|s il vous plait|stp|please|merci|thanks|thank you|kaby|alors|bah|ben|euh|hum|well|por favor|bitte)\b/g
+const POLITE = WORDS.polite.length > 0 ? new RegExp('\\b(?:' + WORDS.polite.join('|') + ')\\b', 'g') : /^(?!)/g
 
 /** True when `text` is made of the sentences of `known` and nothing else (« oui oui », « oui vas y », « ok send it »). */
 const madeOf = (text, known) => {
@@ -36,7 +47,6 @@ export const heard = (words) => {
   return NO.has(text.split(' ')[0]) ? 'no' : 'unclear'
 }
 
-const STOP = set('stop|stop it|stop everything|stoppe|arrete|arrete tout|arrete toi|annule tout|para|detente|توقف')
 /** « stop », alone, while something is running. */
 export const saysStop = (words) => STOP.has(fold(words).replace(POLITE, ' ').replace(/\s+/g, ' ').trim())
 
