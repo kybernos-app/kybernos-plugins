@@ -277,4 +277,20 @@ The Mac was locked, so every window was a made-up one.
 - **The phone**, 390 px, in a headless browser with a driver that has no window: start, card, refuse, allow, Stop on a waiting card (0.3 s) and Stop in the middle of the work (at most one more step). 13 checks out of 13. The banner comes up to 1.5 s after the card.
 - **A locked Mac**: the driver refuses, the plan ends and says why.
 
-Not covered: a **cloud computer**. Its desktop driver (`mcp__cua-driver-mcp__*`) is not the one this guard knows, and on Linux the guard looks at none of its calls: no card, no refused application, no Stop of ours, no limit in dollars. The trial tasks were not replayed there: no container was running here.
+A **cloud computer** was not covered that day: see the next section.
+
+## The screen of a cloud computer (2026-12-19), written, switched off
+
+A cloud computer's desktop has its own driver (Cua Driver 0.73.7, `mcp__cua-driver-mcp__*`). Its calls already went through the computer's general gate (`turnGate`, `kybernos-cloud`): each one is a question to the person, an unanswered one is a refusal, a stopped task does nothing more. But that gate knows no element, no application and no site, and « Allow for this task », a signed mandate or an automation « without asking » let every gesture pass, a sending included.
+
+`packages/kybernos-guard/computer-screen.mjs` puts those calls into the words of the Mac's driver and the windows into its tree, so the same rules hold: the sensitive step asked, the forbidden applications (terminals too) and sites, the passwords and codes hidden, the same press not done twice, Stop, the banner, 120 steps and $2 a task.
+
+- **On only where the computer says so**: `KYBERNOS_COMPUTER_GUARD=on` in the environment of a Linux computer. Nothing sets it. Off, the calls go as before.
+- **Who is asked.** The guard's question goes into the computer's own queues (`Symbol.for('kybernos.screenAsk')`): the task's question (no answer in time is a no), or the question of an automation that waits for it. An automation « without asking » does not do a sensitive step, and says so. The chat of a person who is in front of the computer gets the engine's card.
+- **« Allow for this task » and « the rest of the run »** cover the ordinary steps, never the next sending.
+- **A signed test run** (« Recette », or the mandate's screen) is not asked and its steps are not counted. A payment outside Kybernos still asks; a bank, a terminal, a password outside Kybernos and the $2 still stop it.
+- **What the model must do differently**: read a window with `tree_format: "elements"`, and give the `element_token` of the field with each text or key. Scripts, batches of steps, replays and the driver's own browser tools are refused.
+
+Tests: `test-computer-screen.mjs` (a made-up driver, its windows as its source writes them) and the last part of `scripts/test-computer-approvals.mjs` (both real plugins and a stand-in platform).
+
+Not covered: the Playwright browser of that computer (`mcp__playwright-mcp__*`) keeps the general gate alone. An automation that asks first asks about its ordinary gestures too, with the raw call as the question, and a yes to one is not found again once the window is read anew (the number of the element changed): true before this work. Nothing was tried on a real cloud computer.

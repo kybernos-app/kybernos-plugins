@@ -31,6 +31,7 @@ window.__ModuleLoader__.load({
     }
     /** How long until the next look: often while it drives, seldom while Computer use is off. */
     const waitOf = (s) => (s === null ? 15000 : s.active ? 1000 : s.on ? 2000 : 15000)
+    const machineOf = (s) => (s !== null && s.cloud === true ? kt('ton ordinateur cloud', 'your cloud computer') : kt('ton Mac', 'your Mac'))
     const isShortcut = (e) => e.ctrlKey === true && e.altKey === true && e.metaKey !== true && e.code === 'KeyS'
 
     const apply = (ctx) => {
@@ -71,7 +72,7 @@ window.__ModuleLoader__.load({
           }
           const set = (name, value) => { const el = bar.querySelector('[data-kb="' + name + '"]'); if (el.textContent !== value) el.textContent = value; return el }
           const paused = pauseOf(state)
-          set('computer-title', note !== null ? note : paused !== null ? paused[0] : kt('Kaby utilise ton Mac', 'Kaby is using your Mac'))
+          set('computer-title', note !== null ? note : paused !== null ? paused[0] : kt('Kaby utilise ', 'Kaby is using ') + machineOf(state))
           set('computer-detail', note !== null ? '' : paused !== null ? paused[1] : detailOf(state))
           bar.querySelector('[data-kb="computer-detail"]').style.whiteSpace = paused !== null ? 'normal' : 'nowrap'
           const b = set('computer-stop', kt('Arrêter', 'Stop'))
@@ -99,7 +100,7 @@ window.__ModuleLoader__.load({
             ok = r.ok && (await r.json()).ok === true
           } catch { ok = false }
           if (ok && state !== null) state = { ...state, active: false }
-          say(ok ? kt('Arrêté. Kaby ne touche plus à ton Mac.', 'Stopped. Kaby no longer touches your Mac.') : kt('L’arrêt a échoué : réessaie, ou quitte Kybernos.', 'Stopping failed: try again, or quit Kybernos.'))
+          say(ok ? kt('Arrêté. Kaby ne touche plus à ', 'Stopped. Kaby no longer touches ') + machineOf(state) + '.' : kt('L’arrêt a échoué : réessaie, ou quitte Kybernos.', 'Stopping failed: try again, or quit Kybernos.'))
           look()
         }
         const onKey = (e) => { if (isShortcut(e) && state !== null && state.active === true) { e.preventDefault(); e.stopPropagation(); stop() } }
@@ -117,6 +118,6 @@ window.__ModuleLoader__.load({
       }, 'kybernos-guard: computer use banner')
     }
     // __test: for test-computer-client.mjs; the loader ignores it.
-    return { name: NAME, inject: [], apply, __test: { detailOf, pauseOf, waitOf, isShortcut } }
+    return { name: NAME, inject: [], apply, __test: { detailOf, pauseOf, waitOf, isShortcut, machineOf } }
   }
 })

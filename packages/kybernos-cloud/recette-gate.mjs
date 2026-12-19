@@ -23,6 +23,8 @@ export function createRecetteGate ({ file = RECETTE_FILE, now = () => Date.now()
   let day = ''
   let used = 0
   return {
+    /** Whether it would pass now, without counting a use. */
+    lasts () { const t = now(); return recetteEnd(file, t) !== 0 && (new Date(t).toISOString().slice(0, 10) !== day || used < perDay) },
     allows (name) {
       if (classOf(name) !== 'screen') return false
       const t = now()

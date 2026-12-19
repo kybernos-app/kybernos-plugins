@@ -28,6 +28,7 @@ import {
   scanSecrets
 } from './guard-rules.mjs'
 import { SENT_BEFORE, SNAPSHOT_MS, computerToolKind, createComputerGuard, hideSecrets, shellVerdict } from './computer-guard.mjs'
+import { createScreenGuard, screenTool } from './computer-screen.mjs'
 import { createModels } from './computer-decide.mjs'
 import { createRecipes } from './computer-recipes.mjs'
 import { oneCall } from './computer-stream.mjs'
@@ -144,7 +145,7 @@ const sessionIdOf = (exec) => {
 /** How long the approval card of a Computer use step waits: as long as a reading of the screen is trusted, no more. */
 export const ASK_MS = SNAPSHOT_MS
 
-export function createGuardEngine ({ dir, now = () => Date.now() }) {
+export function createGuardEngine ({ dir, now = () => Date.now(), screenGuard = false }) {
   const settingsFile = dir ? join(dir, 'settings.json') : null
   const eventsFile = dir ? join(dir, 'events.jsonl') : null
 
@@ -235,7 +236,10 @@ export function createGuardEngine ({ dir, now = () => Date.now() }) {
 
   const computer = createComputerGuard({ now, maxUsd: () => policy.computerMaxUsd })
 
-  return { getSettings, updateSettings, record, listEvents, stats, computer, askMs: ASK_MS, recheckMs: 1000 }
+  // The desktop of a cloud computer. Off until the image says otherwise: it changes what a computer already in use may do on its screen.
+  const screen = screenGuard === true ? createScreenGuard(computer) : null
+
+  return { getSettings, updateSettings, record, listEvents, stats, computer, screen, askMs: ASK_MS, recheckMs: 1000 }
 }
 
 /**
@@ -296,11 +300,46 @@ export function mountGuardHooks (ctx, engine) {
     try { front = await engine.frontApp() } catch { /* not known */ }
     return engine.computer.inFront(computerSession(exec), exec.arguments, front)
   }
+  // ── the screen of a cloud computer (computer-screen.mjs) ── `kybernos-cloud` knows who can be asked there and whether the person signed a test run; without it, the engine's own card.
+  const cloudAsk = () => { const c = globalThis[Symbol.for('kybernos.screenAsk')]; return isObj(c) && c.version === 1 && c.here() === true ? c : null }
+  const testRun = (exec) => { try { const c = cloudAsk(); return c !== null && c.testRun(exec) === true } catch { return false } }
+  const screenPre = async (exec, tool) => {
+    const id = computerSession(exec)
+    let v
+    try { v = engine.screen.pre(id, tool, exec.arguments, exec.callId, testRun(exec)) } catch { v = computerError }
+    if (v.action === 'allow') return null
+    computerRecord(exec, 'pre', v)
+    if (v.action === 'block') return { kind: 'deny', reason: computerText(v) }
+    const cloud = cloudAsk()
+    let answer
+    try { answer = cloud === null ? null : await cloud.ask(exec, v.reason) } catch { answer = { ok: false } }
+    if (answer === null) { // the person is in front of this chat: the engine's own card
+      const card = await askPerson(exec, v); return card.kind === 'allow' ? null : card.kind === 'deny' ? card : { kind: 'deny', reason: computerText(v) + ' Nobody can be asked here.' }
+    }
+    if (isObj(answer) && answer.ok === true && !engine.computer.isStopped(id)) return null
+    engine.record({ session: sessionIdOf(exec), tool: exec.name, phase: 'pre', action: 'block', kind: 'computer', ruleId: 'computer-ask-refused' })
+    return { kind: 'deny', reason: isObj(answer) && str(answer.reason) !== '' ? answer.reason : '[kybernos-guard:' + v.ruleId + '] This step could not be approved. Do not try it another way: say what is done and what is left.' }
+  }
+  const screenPost = (exec, tool, result, upstream) => {
+    const id = computerSession(exec)
+    let r
+    try {
+      if (result.isError === true) { engine.screen.failed(id, tool, exec.arguments, contentTextOf(result.content), exec.callId); return upstream }
+      r = engine.screen.post(id, tool, exec.arguments, result.value, exec.callId, testRun(exec))
+    } catch { r = { verdict: computerError } }
+    if (r === null) return upstream
+    if (r.verdict) { computerRecord(exec, 'post', r.verdict); return { kind: 'block', feedback: [{ type: 'text', text: computerText(r.verdict) }] } }
+    if (!isObj(upstream) || upstream.kind !== 'accept') return upstream
+    const { content, ...rest } = upstream // a content made by another rule was made from the raw reading
+    return { ...rest, value: r.value }
+  }
+  const screenOf = (exec) => (engine.screen ? screenTool(exec && exec.name) : null)
   const computerText = (v) => '[kybernos-guard:' + v.ruleId + '] ' + v.reason.en
 
   try {
     const offPre = ctx.on('tools/pre-execute', async (exec, next) => {
-      if (computerToolKind(exec && exec.name) !== null) {
+      if (screenOf(exec) !== null) { const no = await screenPre(exec, screenOf(exec)); if (no !== null) return no }
+      else if (computerToolKind(exec && exec.name) !== null) {
         let v
         try {
           const own = exec.name === 'cua' && engine.stepsOn === true && !String(exec.callId || '').includes('#') // not a step of computer_do
@@ -358,6 +397,7 @@ export function mountGuardHooks (ctx, engine) {
   try {
     const offPost = ctx.on('tools/post-execute', async (exec, result, next) => {
       let upstream = typeof next === 'function' ? await next() : { kind: 'accept' }
+      if (screenOf(exec) !== null && isObj(result)) { upstream = screenPost(exec, screenOf(exec), result, upstream); if (isObj(upstream) && upstream.kind === 'block') return upstream }
       if (computerToolKind(exec && exec.name) === 'cua' && isObj(result) && result.isError === true) { try { engine.computer.uncertain(computerSession(exec), exec.arguments, contentTextOf(result.content), exec.callId) } catch { /* nothing to remember */ } }
       if (computerToolKind(exec && exec.name) === 'cua' && isObj(result) && result.isError !== true) {
         let v, value = result.value
@@ -423,12 +463,17 @@ export function mountGuardHooks (ctx, engine) {
   const personRecord = (session) => engine.record({ session: str(session && session.id).replace(/^session-/, '').slice(0, 40), tool: 'cua', phase: 'pre', action: 'block', kind: 'computer', ruleId: 'computer-person-typing' })
   // The automations send their request as a message of the person, with their own number on it (RUN_REQUEST_PREFIX, kybernos-plugin/automation-run-guard.mjs).
   const writtenByPerson = (m) => !str(m.source.rpcId).startsWith('kb-task-')
+  /** A message that opens a task. The one that carries the person's answer back to an automation that waited for it (`continueRun`, kybernos-cloud) goes on with the same task: its money and what it did still count. */
+  const opens = (id, messages) => {
+    if (engine.screen && messages.length > 0 && messages.every((m) => str(m.source.rpcId).startsWith('kb-task-answer-'))) engine.computer.goOn(id)
+    else engine.computer.newTask(id, messages.some(writtenByPerson))
+  }
   /** The request that opens a turn, with the window it is about, read while the engine prepares the rest of the step. */
   const openRequest = (payload, messages) => {
     const asked = Array.isArray(messages) ? messages.filter((m) => isObj(m) && isObj(m.source) && m.source.kind === 'user') : []
     const text = asked.map((m) => contentTextOf(m.content)).join('\n'), id = chatOf(payload.agent.session)
     if (text === '' || id !== payload.agent.session.id) return null
-    engine.computer.newTask(id, asked.some(writtenByPerson))
+    opens(id, asked)
     return { text, state: engine.steps.startState(payload.agent, text, payload.signal) }
   }
   const stepOf = new WeakMap(), ending = new WeakMap(), working = new Map() // agent -> the step under way, and the sentence that ends its turn
@@ -532,7 +577,7 @@ export function mountGuardHooks (ctx, engine) {
       try {
         const data = (event && event.data) || {}
         if (event.type === 'user/message' && somebodyElse([data])) { if (engine.computer.personActed(chatOf(session))) personRecord(session) } // in case the hook below was not the last to speak
-        if (event.type === 'user/message' && data.source && data.source.kind === 'user') { if (chatOf(session) === session.id) engine.computer.newTask(session.id, writtenByPerson(data)) }
+        if (event.type === 'user/message' && data.source && data.source.kind === 'user') { if (chatOf(session) === session.id) opens(session.id, [data]) }
         else if (event.type === 'turn/end') { if (chatOf(session) === session.id) { engine.computer.turnEnded(session.id); agents.delete(session.id) } working.delete(session.id) }
         else if (event.type === 'assistant/message') {
           if (isObj(data.usage)) spend(session, (data.message && data.message.source) || {}, data.usage)
@@ -614,7 +659,7 @@ export function mountRoutes (webServer, engine) {
       if (hostOk(req) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
       if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'method-not-allowed' })
       if (originOk(req, false) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
-      return send(res, 200, { ok: true, on: typeof engine.computerOn === 'function' && engine.computerOn(), ...engine.computer.status() })
+      return send(res, 200, { ok: true, on: typeof engine.computerOn === 'function' && engine.computerOn(), ...(engine.screen ? { cloud: true } : {}), ...engine.computer.status() })
     }
   })
 
