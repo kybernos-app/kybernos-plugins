@@ -50,6 +50,31 @@ What the first tries broke on:
 
 One run per task: this shows that the chain works, not how often it does.
 
+## Several steps in one call: `computer_do` (2026-12-19)
+
+In the trial above a click took 16 s, 0.8 s of it on the Mac: the rest was seven round trips to the model. `computer_do` (`packages/kybernos-guard/computer-steps.mjs`) takes `{ app, steps }`, selects the app, reads its window, runs the steps (`set`, `click`, `type`, `key`) and answers with the window as it is afterwards.
+
+- It never talks to the driver: each operation is an ordinary `cua` call dispatched by the engine's registry, so the rules, the approval cards, the budget and Stop apply to each one. The first refusal or failure ends the list.
+- An element is named by its exact words or by its number in the last reading. The window is read again before each step; a number whose element changed, or words that fit several elements, stop the list.
+- It exists only while the switch is on. The first `cua` call that it would do better is answered once with « use computer_do »; a second one goes through (drag, scroll, menus and pictures need `cua`).
+
+Same tasks, same model, before and after (throwaway app; « KO » = stuck on arguments sent as text until the 60 s limit, 120 s for task 1):
+
+| Task | Before | After |
+|---|---|---|
+| 1. Write, then replace the text | KO, 122 s, 21 calls | OK, 27 s, 9 calls |
+| 2. Fill two fields | OK, 19 s, 9 calls | OK, 15 s, 4 calls |
+| 3. Write, press Refresh twice | OK, 33 s, 13 calls | OK, 21 s, 10 calls |
+| 4. Write, Send (approved) | KO, 65 s, 17 calls | OK, 17 s, 5 calls |
+| 5. Write, Send (refused) | KO, 70 s, 8 calls | OK, 18 s, 7 calls |
+| 6. Refresh, then a delete button (refused) | not valid: the script did not press Refuse | OK, 16 s, 4 calls |
+
+Tasks 7 to 10 (password field, reading only, two fields and a button, emptying a field) were not played in a valid way: the window's ten minutes were used up. In the « after » run the model took `computer_do` in tasks 2, 4 and 6 only, one step per call most of the time; tasks 1, 3 and 5 went through `cua`, so their gain is luck with the argument format, not this tool. The « use computer_do » answer and the « every step in the first call » wording came after that run and have not met a real model.
+
+Found on the way and fixed: Stop refused every chat opened after it; the actions a tree advertises were read as words of the element, so a button with no name did not ask when the model requested details; showing the model the right call does not help when its provider sends arguments as text (19 more wrong calls), which `computer_do` avoids by reading either form.
+
+The faster variant (`deepseek-v4.1-flash-fast` on OpenCode Go, $0.30 / $1.20 / $0.006) is prepared in the trial script (`KB_FAST=1`) and was not called. To use it in Kybernos, add its id to the models of the `opencode-go` provider; its price is found by itself.
+
 ## Left to do
 
 - A script already on the disk, or put together in pieces, is not seen by the shell rule; nor is what an outside worker (Claude Code, Codex) runs in its own shell.

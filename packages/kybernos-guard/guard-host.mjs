@@ -263,6 +263,7 @@ export function mountGuardHooks (ctx, engine) {
   const computerError = Object.freeze({ action: 'block', ruleId: 'computer-error', reason: { en: 'The Computer use guard could not check this call, so it was refused.', fr: 'Contrôle impossible, action refusée.' } })
   // The approval card of a Computer use step. It is good for this one call (the engine's « allowed-once » is the only yes there is), and it runs out: after `askMs` the card goes and the answer is
   // no, so that a card left on a phone does not press a button on a screen that has changed since. Without an approval service the engine itself refuses the `ask`.
+  // A step of `computer_do` has the number of its call after a « # »: the card hangs on the call the chat shows.
   const askPerson = async (exec, v) => {
     const plain = { kind: 'ask', reason: v.reason.en, displayReason: v.reason }
     const approval = typeof ctx.get === 'function' ? ctx.get('approval') : undefined
@@ -271,7 +272,7 @@ export function mountGuardHooks (ctx, engine) {
     const timer = setTimeout(() => late.abort(), engine.askMs)
     let outcome = 'unavailable'
     try {
-      outcome = await approval.request({ agent: exec.agent, toolName: exec.name, callId: exec.callId, reason: v.reason.en, displayReason: v.reason, signal: exec.signal ? AbortSignal.any([exec.signal, late.signal]) : late.signal })
+      outcome = await approval.request({ agent: exec.agent, toolName: exec.name, callId: String(exec.callId || '').split('#')[0] || undefined, reason: v.reason.en, displayReason: v.reason, signal: exec.signal ? AbortSignal.any([exec.signal, late.signal]) : late.signal })
     } catch { outcome = 'unavailable' } finally { clearTimeout(timer) }
     if (outcome === 'allowed-once' && !late.signal.aborted && !engine.computer.isStopped(computerSession(exec))) return { kind: 'allow' }
     const why = outcome === 'rejected' ? 'The person refused this step.' : late.signal.aborted ? 'Nobody answered in time, so this step was refused.' : 'This step could not be approved.'
@@ -284,7 +285,10 @@ export function mountGuardHooks (ctx, engine) {
     const offPre = ctx.on('tools/pre-execute', async (exec, next) => {
       if (computerToolKind(exec && exec.name) !== null) {
         let v
-        try { v = engine.computer.pre(computerSession(exec), exec.name, exec.arguments) } catch { v = computerError }
+        try {
+          const own = exec.name === 'cua' && engine.stepsOn === true && !String(exec.callId || '').includes('#') // not a step of computer_do
+          v = (own ? engine.computer.nudge(computerSession(exec), exec.arguments) : null) || engine.computer.pre(computerSession(exec), exec.name, exec.arguments)
+        } catch { v = computerError }
         if (v.action !== 'allow') computerRecord(exec, 'pre', v)
         if (v.action !== 'block' && exec.agent) { const id = computerSession(exec); agents.set(id, (agents.get(id) || new Set()).add(exec.agent)) }
         if (v.action === 'block') return { kind: 'deny', reason: computerText(v) }

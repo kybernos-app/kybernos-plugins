@@ -126,9 +126,15 @@ check('a partial reading (showDiff) is refused: the rules need the whole tree', 
   const g = createComputerGuard({ now: () => 1 })
   const sent = (method, params) => g.pre('s', 'cua', { method, params })
   const plain = sent('getApp', '{"selector": "test.app"}'), nested = sent('getApp', '{"method": "getApp", "params": {"selector": "test.app"}}'), broken = sent('getApp', 'test.app')
-  check('params sent as text is refused with the exact call to send', is(plain, 'block', 'params-text') && plain.reason.en.endsWith('{"method":"getApp","params":{"selector":"test.app"}}'), plain)
+  check('params sent as text is refused with the tool to use and the call to send', is(plain, 'block', 'params-text') && plain.reason.en.endsWith('{"method":"getApp","params":{"selector":"test.app"}}'), plain)
   check('the whole call nested in the text gives the same correction', nested.reason.en === plain.reason.en, nested)
   check('text that is not JSON gets the shape', is(broken, 'block', 'params-text') && broken.reason.en.includes('"selector":"<bundle id>"'), broken)
+}
+{
+  const d = desk()
+  d.open('KBProbe', 'test.kbprobe.app', ['- [0] AXWindow "W" actions=["AXRaise"]', '  - [8] AXButton actions=["AXPress"] bounds=[1,2,3,4]', '  - [1] AXTextField value="" placeholder="Message" actions=["Confirm"]'].join('\n'))
+  check('a button with no name asks, also when the reading lists its actions', is(d.on('invoke', '8'), 'ask', 'unnamed'))
+  check('the actions of a field are not its name', readTree('- [1] AXTextField value="" placeholder="Message" actions=["Confirm"]').elements.get('1').label === 'Message')
 }
 check('setValue in an ordinary field passes', is(probe().on('setValue', '1', { value: 'hello' }), 'allow'))
 
@@ -224,6 +230,9 @@ try {
   await act('click', { appHandle: 'A', snapshotId: 'S', elementId: '7' })
   const halted = engine.stopComputer()
   check('Stop cancels the turn that drives, once, and refuses what follows', halted.stopped === 1 && halted.cancelled === 1 && cancelled.join() === 'user' && /computer-stopped/.test((await act('listApps', {})).reason))
+  check('after a Stop, another chat stays held until the person writes there', /computer-stopped/.test((await hooks['tools/pre-execute']({ name: 'cua', arguments: { method: 'listApps', params: {} }, agent: { session: { id: 'new-chat' } } }, async () => ({ kind: 'allow' }))).reason))
+  say('user/message', { source: { kind: 'user' } }, 'new-chat')
+  check('a message in a new chat is a go for that chat, not for the one that was stopped', (await hooks['tools/pre-execute']({ name: 'cua', arguments: { method: 'listApps', params: {} }, agent: { session: { id: 'new-chat' } } }, async () => ({ kind: 'allow' }))).kind === 'allow' && /computer-stopped/.test((await act('listApps', {})).reason))
   say('user/message', { source: { kind: 'user' } })
   // the card, through the engine's own approval service
   const asks = []

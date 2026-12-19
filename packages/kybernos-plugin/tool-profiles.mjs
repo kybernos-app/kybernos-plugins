@@ -71,7 +71,7 @@ export const CORE_TOOLS = [
   'maquette_comment_reply',
   // Computer use: registered only while the person has it on, and held by kybernos-guard. A prompt that reads as « office » hid it
   // (trial with a real model, 2026-12-19), so the switch was on and the session had no tool.
-  'cua',
+  'cua', 'computer_do',
 ]
 
 /** The workspace's @kaby.app addresses and numbers (`assets-tools.mjs`) and its CRM (`crm-store.mjs`): their prompt sections are always given, so their tools must be too. */

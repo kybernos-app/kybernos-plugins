@@ -28,6 +28,7 @@
     "kybernos": ">=0.1.0"
   },
   "permissions": [
+    "agent.tools",
     "host.routes:/kybernos-guard:write",
     "fs.read:dsh-home",
     "fs.write:dsh-home"

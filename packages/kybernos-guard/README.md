@@ -16,6 +16,7 @@ Deterministic Pass 1 security guard for DSH tools. Runs locally in the host proc
 
 The engine's `cua` tool on macOS. Unlike the rest of this package it **fails closed** (what is not recognised, or an error in the rules, is refused) and it ignores the mode (`audit` and `off` do not open it). It remembers the accessibility trees it saw go by, because a call names an element by a number only.
 
+- **Several steps in one call**: `computer_do` (`computer-steps.mjs`), there only while the switch is on. Each step is an ordinary `cua` call, with every rule below.
 - **Refused**: programs (`cua_run_code`: their Node code can start `osascript` without any tool hook seeing it), any other Computer use driver, forbidden applications (password managers, Keychain, banks, System Settings, terminals and script runners, Kybernos itself) and sites (banks, payment, password vaults, the Kybernos page), password fields, typing when the focused field is not known or was read more than a minute ago, anything in a browser whose site cannot be read, and a task past 120 steps or 15 minutes (a new message of the person starts a new allowance).
 - **Asked**: controls whose words send, delete, pay or confirm (about ten languages), Enter outside a search or address field, Cmd+Enter, Delete outside a text, clicks by coordinates, drags, held keys or buttons, a control with no name, the real mouse or keyboard. With approvals off the engine turns these into refusals.
 - **Not covered**: `osascript` typed in a shell tool, and what a page's button really does behind an innocent label.

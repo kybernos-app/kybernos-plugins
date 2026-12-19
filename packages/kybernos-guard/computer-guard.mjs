@@ -28,7 +28,7 @@ export const paramsHint = (method, text) => {
   try { p = JSON.parse(text) } catch { /* not JSON: the shape alone is given */ }
   if (isObj(p) && p.method === method && isObj(p.params)) p = p.params
   const shape = isObj(p) && text.length <= 2000 ? JSON.stringify({ method, params: p }) : '{"method":"getApp","params":{"selector":"<bundle id>"}}'
-  return 'params was sent as quoted text. It must be a JSON object, with no quotes around it and no backslashes. Send exactly: ' + shape
+  return 'params was sent as quoted text; it must be a JSON object. Use the computer_do tool instead, it takes { app, steps }. If you do not have it, send exactly: ' + shape
 }
 
 /** The tools of the engine's driver, its program tool, and the second driver's (trycua), which this guard does not know how to read. */
@@ -119,7 +119,9 @@ export function parseTreeLine (line) {
   const m = /^(\s*)- (?:\[([^\]]+)\] )?(AX\w+|\S+)(.*)$/.exec(line)
   if (m === null) return null
   const texts = {}
-  const bare = m[4].replace(/(?:([A-Za-z]+)=|(= ))?("(?:[^"\\]|\\.)*")/g, (all, key, eq, quoted) => { const k = key || (eq ? 'value' : 'title'); if (texts[k] === undefined) texts[k] = unquote(quoted); return ' ' })
+  // The advertised actions (`actions=["AXPress"]`) are not words of the element: read as its name, they made a button with no name look named.
+  const rest = m[4].replace(/("(?:[^"\\]|\\.)*")|\sactions=\[(?:"(?:[^"\\]|\\.)*"|[^\]"])*\]/g, (all, quoted) => quoted || '')
+  const bare = rest.replace(/(?:([A-Za-z]+)=|(= ))?("(?:[^"\\]|\\.)*")/g, (all, key, eq, quoted) => { const k = key || (eq ? 'value' : 'title'); if (texts[k] === undefined) texts[k] = unquote(quoted); return ' ' })
   const subrole = (/\bsubrole=(\S+)/.exec(bare) || [])[1] || ''
   const isText = TEXT_ROLES.has(m[3])
   return {
@@ -168,6 +170,7 @@ const ask = (ruleId, en, fr) => verdict('ask', ruleId, en, fr)
 
 const FREE = new Set(['getCapabilities', 'listApps', 'findApps', 'getActionSchema'])
 const READS = new Set(['listWindows', 'listActions', 'mouseMove', 'scroll', 'launchApp', 'show', 'activate'])
+const BY_STEPS = new Set(['getCapabilities', 'getApp', 'listWindows', 'getState', 'invoke', 'setValue', 'typeText'])
 const SAFE_ACTIONS = new Set(['showmenu', 'scrolltovisible', 'raise', 'increment', 'decrement', 'cancel', 'showdefaultui', 'showalternateui'])
 const FREE_KEYS = new Set(['escape', 'esc', 'up', 'down', 'left', 'right', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'uparrow', 'downarrow', 'leftarrow', 'rightarrow', 'pageup', 'pagedown', 'home', 'end', 'tab'])
 const ENTER_KEYS = new Set(['return', 'enter', 'kpenter', 'numpadenter'])
@@ -180,7 +183,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
     const key = str(session) || 'none'
     let s = sessions.get(key)
     if (s === undefined) {
-      s = { apps: new Map(), snapshots: new Map(), seen: new Map(), steps: 0, since: null, usd: 0, tokens: 0, unpriced: 0, driving: false, app: null, stopped: false }
+      s = { apps: new Map(), snapshots: new Map(), seen: new Map(), steps: 0, since: null, usd: 0, tokens: 0, unpriced: 0, driving: false, app: null, stopped: false, told: false }
       sessions.set(key, s)
       if (sessions.size > MAX_SESSIONS) for (const [k, old] of sessions) if (!old.driving && k !== key) { sessions.delete(k); break }
     }
@@ -301,7 +304,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
     pre (session, name, args) {
       const kind = computerToolKind(name, platform)
       if (kind === null) return null
-      if (kind === 'program') return block('program', 'Programs are not allowed for Computer use: their code could act on this computer without any check. Use the cua tool, one call at a time.', 'Programme refusé : son code pourrait agir sur l’ordinateur sans contrôle.')
+      if (kind === 'program') return block('program', 'Programs are not allowed for Computer use: their code could act on this computer without any check. Use the computer_do tool, or cua one call at a time.', 'Programme refusé : son code pourrait agir sur l’ordinateur sans contrôle.')
       if (kind === 'other') return block('other-driver', 'This Computer use driver is not supported by the Kybernos guard.', 'Pilote non pris en charge.')
       const s = stateOf(session)
       if (s.stopped || halted) return block('stopped', 'The person pressed Stop. Do nothing more on this computer until they write again.', 'Arrêté par la personne.')
@@ -309,7 +312,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       if (over !== null) return over
       const method = isObj(args) ? str(args.method) : ''
       // Some models send `params` as quoted text (seen with a real model, 2026-12-19: 13 of 14 calls refused). The engine freezes the
-      // arguments of a call, so they are not rewritten here: the refusal carries the call to send instead.
+      // arguments of a call, so they are not rewritten here. Showing the right call did not help that model (19 more), so the refusal names the tool that reads either form.
       if (isObj(args) && typeof args.params === 'string') return block('params-text', paramsHint(method, args.params), 'Paramètres envoyés en texte.')
       const p = isObj(args) && isObj(args.params) ? args.params : {}
       const v = decide(s, method, p)
@@ -320,6 +323,16 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
         if (seen !== undefined && !(method === 'pressKey' && str(p.key).length === 1 && !(Array.isArray(p.modifiers) && p.modifiers.length > 0) && seen.focus !== null && seen.focus.text)) seen.stale = true
       }
       return v
+    },
+    /**
+     * The first `cua` call the model sends by itself in a task, for something `computer_do` does in fewer calls: told so once, then left alone (drag, menus and pictures need `cua`).
+     * In the series of 2026-12-19 a model with both tools took the slow one in half of the tasks.
+     */
+    nudge (session, args) {
+      const s = stateOf(session)
+      if (s.told || s.stopped || halted || !isObj(args) || !BY_STEPS.has(str(args.method))) return null
+      s.told = true
+      return block('use-steps', 'Use computer_do for this: { "app": "<name or bundle id>", "steps": [...] } selects the app, runs all your steps and shows the window afterwards, in one call. Keep cua for what it cannot do (drag, scroll, menus, screenshots); a second cua call goes through.', 'Outil plus rapide disponible.')
     },
     /** After a call: remembers what it showed. A refusal here keeps the result from the model. */
     post (session, name, args, value) {
@@ -342,10 +355,12 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
     },
     /** A message written by the person starts a new task: a new allowance, and nothing seen before counts as seen. */
     newTask (session) {
+      // Stop holds the chats that were driving (each has its own mark) and whatever they send. A message of the person in any other chat, a new one above all, is their go:
+      // until 2026-12-19 a Stop refused every chat opened after it.
+      halted = false
       const s = sessions.get(str(session) || 'none')
       if (s === undefined) return
-      halted = false
-      s.steps = 0; s.since = null; s.usd = 0; s.tokens = 0; s.unpriced = 0; s.driving = false; s.stopped = false; s.snapshots.clear(); s.seen.clear()
+      s.steps = 0; s.since = null; s.usd = 0; s.tokens = 0; s.unpriced = 0; s.driving = false; s.stopped = false; s.told = false; s.snapshots.clear(); s.seen.clear()
     },
     /** One model call of the task: its price in dollars, or null when the model has none that is known. */
     spend (session, usd, tokens) {
