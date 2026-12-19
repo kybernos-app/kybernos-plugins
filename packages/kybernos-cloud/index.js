@@ -77,7 +77,7 @@ import { createRecetteGate } from './recette-gate.mjs'
 import { createMandateStore } from './kyby-mandate-store.mjs'
 import { shellIsReadOnly } from './turn-gate-rules.mjs'
 import { createConnectorAsks } from './connector-ask.mjs'
-import { createUntrustedChats, riskOf, bringsUntrusted, hostOf, hostsIn, webGuardOn } from './untrusted-turn.mjs'
+import { createUntrustedChats, riskOf, bringsUntrusted, opensAddress, hostOf, hostsIn, webGuardOn } from './untrusted-turn.mjs'
 import { LIST_TEXT, UNATTENDED_NEVER, createUnattended } from './kyby-unattended.mjs'
 import { createKybyNative, isSessionId, readPointer, writePointer } from './kyby-native.mjs'
 import { appendEntry as journalAppend, journalTool, toolsOfTurn, turnEntry as journalEntry } from './kyby-journal.mjs'
@@ -6249,14 +6249,16 @@ const mentionsMandate = (exec) => { try { return /kyby-mandate/i.test(JSON.strin
 //     there to answer) and a host with no approval service are left as they were; a policy that cannot be read counts as « ask ».
 const ORDINARY_ASK_TOOLS = new Set(['connections_execute'])
 const connectorAsks = createConnectorAsks()
-/** The chat a call belongs to: the top of its `parentSession` chain (a sub-agent asks in its parent's chat), or '' when it cannot be told. */
-const chatRootOf = (ctx, agentId) => {
+/** The chat a call belongs to: the top of its `parentSession` chain (a sub-agent asks in its parent's chat), or '' when it cannot be told. With `side`, a side chat is a chat of its
+ *  own: the person speaks in it directly (the temporary chat of a hands-free call is one), so what it has read, and what the person says there, is not its parent's. */
+const chatRootOf = (ctx, agentId, { side = false } = {}) => {
   let current = agentId
   let root = ''
   for (let depth = 0; depth < 8 && typeof current === 'string' && current !== ''; depth += 1) {
     root = current
     const sessions = ctx.get('sessions')
     const live = sessions !== undefined && sessions !== null && typeof sessions.get === 'function' ? sessions.get(current) : undefined
+    if (side && live && live.header && live.header.origin === 'side') break
     const parent = live && live.header ? live.header.parentSession : undefined
     current = typeof parent === 'string' && parent !== '' ? parent : undefined
   }
@@ -6318,7 +6320,7 @@ const cwdOf = (agent) => { try { const c = agent.session.header.cwd; return type
 const currentDirOf = (ctx, agent) => { try { const wd = ctx.get('workingDirectory'); const c = wd !== undefined && wd !== null && typeof wd.get === 'function' ? wd.get(agent.session) : ''; return typeof c === 'string' ? c : '' } catch (e) { return '' } }
 const untrustedAsk = async (ctx, exec, name) => {
   if (exec === null || typeof exec !== 'object' || exec.agent === undefined || exec.agent === null) return null
-  const chat = chatRootOf(ctx, exec.agent.id)
+  const chat = chatRootOf(ctx, exec.agent.id, { side: true })
   if (chat === '' || untrustedChats.tainted(chat) === null || inAutomationRun(exec.agent)) return null
   if (untrustedTurnGrants.has(chat)) return null
   const risk = riskOf(name, exec.arguments, { cwd: cwdOf(exec.agent), current: currentDirOf(ctx, exec.agent), known: (host) => untrustedChats.knows(chat, host) })
@@ -6332,10 +6334,10 @@ const mountUntrusted = (ctx) => {
     try {
       if (exec === null || typeof exec !== 'object' || exec.agent === undefined || exec.agent === null) return
       const name = String(exec.name || '')
-      const chat = chatRootOf(ctx, exec.agent.id)
+      const chat = chatRootOf(ctx, exec.agent.id, { side: true })
       if (chat === '') return
       const failed = result !== null && typeof result === 'object' && result.isError === true
-      if (name === 'web_fetch' && !failed) untrustedChats.know(chat, hostOf(exec.arguments && exec.arguments.url))
+      if (opensAddress(name) && !failed) untrustedChats.know(chat, hostOf(exec.arguments && exec.arguments.url))
       if (!failed && bringsUntrusted(name, result)) untrustedChats.note(chat, name)
     } catch (e) { /* the call is not held up by this */ }
   })
@@ -6345,14 +6347,16 @@ const mountUntrusted = (ctx) => {
       const data = event.data
       const source = data !== null && typeof data === 'object' ? data.source : null
       if (source === null || typeof source !== 'object' || source.kind !== 'user') return
-      const chat = chatRootOf(ctx, session.id)
+      const chat = chatRootOf(ctx, session.id, { side: true })
       // Only the chat itself hears the person: the engine hands a sub-agent its prompt as a user message too, but the model wrote that prompt (maybe on a page's orders).
       if (chat === '' || chat !== session.id) return
-      for (const part of Array.isArray(data.content) ? data.content : []) {
-        if (part !== null && typeof part === 'object' && typeof part.text === 'string') for (const host of hostsIn(part.text)) untrustedChats.know(chat, host)
-      }
-      untrustedChats.clear(chat)
       untrustedTurnGrants.delete(chat)
+      const said = (Array.isArray(data.content) ? data.content : []).filter((part) => part !== null && typeof part === 'object' && typeof part.text === 'string').map((part) => part.text)
+      // A request of a voice call that nobody spoke (kybernos-call): not the person's word either.
+      const unheard = globalThis[Symbol.for('kybernos.voiceRequests')]?.unheard
+      if (typeof unheard === 'function' && said.some((text) => unheard(session.id, text) === true)) return
+      for (const text of said) for (const host of hostsIn(text)) untrustedChats.know(chat, host)
+      untrustedChats.clear(chat)
     } catch (e) { /* a message is not held up by this */ }
   })
   ctx.on('agent/disposed', ({ agent }) => { try { untrustedChats.forget(agent.session.id); untrustedTurnGrants.delete(agent.session.id) } catch (e) { /* gone */ } })

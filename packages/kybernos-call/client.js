@@ -914,10 +914,12 @@ window.__ModuleLoader__.load({
         // The same question in the panel: a temporary chat has no page of its own, and what the voice may not allow is tapped here.
         const askPanel = (q) => patch({ question: q === null ? null : { text: q.text, answer: (tap) => { toConfirm = null; patch({ question: null }); post('/voice-said', { sessionId: work, confirm: q.id, tap: tap }).catch(() => {}) } } })
         let working = false // a request is being worked on: « stop » is listened for
+        let spoke = false // the person said something since the last request: without it, a request is the speech agent's own idea (a web page it was read may have put it there)
         const turnEnded = (m) => {
           const text = typeof m.text === 'string' ? m.text.trim() : ''
           if (m.interrupted === true || m.ignored === true || text === '') return
           if (m.role === 'assistant') { if (toConfirm !== null && /[?\uff1f\u061f]/.test(text)) toConfirm.armed = true; return }
+          if (m.role === 'user') spoke = true
           if (m.role !== 'user' || text.length > 200) return
           const asked = toConfirm !== null && toConfirm.armed ? toConfirm : null
           if (asked === null && !working) return
@@ -941,8 +943,10 @@ window.__ModuleLoader__.load({
           if (stopTyping !== null) stopTyping()
           stopTyping = typingSound()
           working = true
+          const own = spoke
+          spoke = false
           const giveUp = new Promise((resolve) => { const t = setTimeout(() => resolve({ ok: false, code: 'timeout' }), AGENT_TOOL_MS); timers.push(t) })
-          const out = await Promise.race([post('/agent-tool', { sessionId: work, request: request, callId: callId ?? undefined }), giveUp])
+          const out = await Promise.race([post('/agent-tool', { sessionId: work, request: request, own: own, callId: callId ?? undefined }), giveUp])
           endTyping()
           working = out !== null && out !== undefined && typeof out.status === 'string'
           if (!ended) askPanel(working && out.question !== null && typeof out.question === 'object' && typeof out.question.id === 'string' ? out.question : null)

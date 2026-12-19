@@ -72,6 +72,9 @@ const KNOWN = new Set([...WHO, ...WHAT, ...WHEN])
 /** Fields with no effect a person would want to hear. */
 const QUIET = new Set(['user_id', 'is_html', 'thread_id', 'calendar_id', 'parse_mode', 'message_id'])
 export const SPOKEN_MAX = 900
+/** The fields' names as a person says them; the others are their own words. */
+const SAID = { recipient_email: 'to', recipient: 'to', recipients: 'to', extra_recipients: 'also to', chat_id: 'to', phone_number: 'to', body: 'message', message_body: 'message', markdown_text: 'message', text: 'message', content: 'message', start_datetime: 'start', start_time: 'start', end_datetime: 'end', end_time: 'end' }
+const capital = (t) => t.charAt(0).toUpperCase() + t.slice(1)
 
 const plain = (v) => Array.isArray(v) ? v.map(plain).filter((x) => x !== '').join(', ') : (v !== null && typeof v === 'object') ? Object.values(v).map(plain).filter((x) => x !== '').join(', ') : String(v ?? '').replace(/\s+/g, ' ').trim()
 
@@ -94,6 +97,7 @@ export const spokenOf = (question) => {
   lines.sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]))
   const isMessage = has(fold(question.action).split(' ').slice(1), SEND)
   if (!lines.some(([k]) => (isMessage ? WHO : WHAT).includes(k)) || !lines.some(([k]) => WHAT.includes(k))) return null
-  const text = fold(question.action) + '. ' + lines.map(([k, v]) => k.replace(/_/g, ' ') + ': ' + v).join('. ')
+  const [app, ...act] = fold(question.action).replace(/^google(?=[a-z])/, 'google ').split(' ')
+  const text = capital(app) + ', ' + act.join(' ') + '. ' + lines.map(([k, v]) => capital((SAID[k] ?? k).replace(/_/g, ' ')) + ': ' + v).join('. ')
   return text.length > SPOKEN_MAX ? null : text
 }

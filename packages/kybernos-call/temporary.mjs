@@ -62,6 +62,13 @@ export function createTemporary ({ home, fork, archive = async () => {}, stop = 
     await rm(join(root, 'storages', 'session_projcache', 'sessions', id + '.json'), { force: true })
   }
 
+  /** Erased now and once more later: the engine writes its cache of a chat back just after it is archived. Off the list only then. */
+  const remove = async (ids) => {
+    const gone = async () => { for (const x of ids) await erase(x) }
+    await gone()
+    setTimeout(() => { gone().then(() => change((l) => l.filter((x) => !ids.includes(x)))).catch(() => { /* still on the list: the next start */ }) }, againMs).unref?.()
+  }
+
   const end = async (id) => {
     const top = known.get(id)
     if (top === undefined || top.top !== id || top.ended) return { ok: true, removed: 0 }
@@ -69,9 +76,7 @@ export function createTemporary ({ home, fork, archive = async () => {}, stop = 
     try { await stop(id) } catch (e) { /* over already */ }
     const ids = [...known.entries()].filter(([, k]) => k.top === id).map(([x]) => x)
     for (const x of ids) { try { await archive(x) } catch (e) { /* the folder goes all the same */ } }
-    const gone = async () => { for (const x of ids) await erase(x) }
-    await gone()
-    setTimeout(() => { gone().then(() => change((l) => l.filter((x) => !ids.includes(x)))).catch(() => { /* still on the list: the next start */ }) }, againMs).unref?.()
+    await remove(ids)
     return { ok: true, removed: ids.length }
   }
 
@@ -91,8 +96,8 @@ export function createTemporary ({ home, fork, archive = async () => {}, stop = 
   /** At the start of the app: what a crash left. */
   const sweep = async () => {
     const left = (await listed()).filter((id) => !known.has(id))
-    for (const id of left) { try { await archive(id) } catch (e) { /* unknown to the engine */ } await erase(id) }
-    if (left.length > 0) await change((l) => l.filter((id) => !left.includes(id)))
+    for (const id of left) { try { await archive(id) } catch (e) { /* unknown to the engine */ } }
+    if (left.length > 0) await remove(left)
     return left.length
   }
 

@@ -58,6 +58,11 @@ export function createAgentTool (deps = {}) {
   const chains = new Map() // sessionId → the last request still running
   const works = new Map() // sessionId → the turn being followed: { room, after, texts, tools, staleEnd, at, asked }
 
+  // The requests the speech agent made with nobody speaking (`own: false` from the page). They run, but they are not the person's word: what a web page read out could have put there
+  // must not lift the question asked after reading the web (kybernos-cloud, untrusted-turn.mjs, asks here through the `kybernos.voiceRequests` seam).
+  const unheardOf = new Map() // sessionId → the last of those requests
+  const unheard = (sessionId, text) => (unheardOf.get(sessionId) ?? []).includes(String(text).trim())
+
   const drop = (sessionId) => {
     const w = works.get(sessionId)
     if (w === undefined) return
@@ -131,7 +136,9 @@ export function createAgentTool (deps = {}) {
     return out
   }
 
-  const turn = async (sessionId, request) => {
+  const turn = async (sessionId, request, own) => {
+    if (!own) unheardOf.set(sessionId, [...(unheardOf.get(sessionId) ?? []), request].slice(-20))
+    else if (unheard(sessionId, request)) unheardOf.set(sessionId, unheardOf.get(sessionId).filter((r) => r !== request))
     const going = sliced ? works.get(sessionId) : undefined
     const go = /^continue\W*$/i.test(request)
     if (sliced && go && going === undefined) return { ok: true, text: 'Nothing is running any more. What was done is in the chat.', tools: [] }
@@ -167,7 +174,7 @@ export function createAgentTool (deps = {}) {
     if (feed === null || typeof utterance !== 'function') return Promise.resolve({ ok: false, code: 'no-feed', error: 'this computer cannot follow a session\'s answer' })
     if (sliced && works.has(sessionId) && /^stop\W*$/i.test(request)) return stop(sessionId).catch(() => ({ ok: false, code: 'not-sent', error: 'the session could not be stopped' }))
     const before = chains.get(sessionId) ?? Promise.resolve()
-    const run = before.then(() => turn(sessionId, request)).catch((e) => ({ ok: false, code: 'not-sent', error: String(e && e.message ? e.message : e).slice(0, 120) }))
+    const run = before.then(() => turn(sessionId, request, a.own !== false)).catch((e) => ({ ok: false, code: 'not-sent', error: String(e && e.message ? e.message : e).slice(0, 120) }))
     const tail = run.then(() => undefined)
     chains.set(sessionId, tail)
     tail.then(() => { if (chains.get(sessionId) === tail) chains.delete(sessionId) })
@@ -176,5 +183,5 @@ export function createAgentTool (deps = {}) {
 
   /** A voice call goes on with this chat: work of its is being followed. */
   const busy = (sessionId) => works.has(sessionId)
-  return { ask, busy, stop, drop }
+  return { ask, busy, stop, drop, unheard }
 }

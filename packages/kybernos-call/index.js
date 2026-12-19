@@ -57,10 +57,9 @@ export function apply (ctx) {
     try {
       if (typeof ctx.on === 'function') ctx.on('session/created', call.temporary.created)
       ctx.effect(() => {
-        const key = Symbol.for('kybernos.temporarySessions')
-        const mine = Object.freeze({ version: 1, keep: call.temporary.keep })
-        globalThis[key] = mine
-        return () => { if (globalThis[key] === mine) delete globalThis[key] }
+        const seams = [['kybernos.temporarySessions', { version: 1, keep: call.temporary.keep }], ['kybernos.voiceRequests', { version: 1, unheard: call.unheard }]].map(([name, seam]) => [Symbol.for(name), Object.freeze(seam)])
+        for (const [key, mine] of seams) globalThis[key] = mine
+        return () => { for (const [key, mine] of seams) if (globalThis[key] === mine) delete globalThis[key] }
       }, 'kybernos-call: temporary chats')
       call.temporary.sweep().catch((e) => say('temporary chats not swept: ' + String(e && e.message ? e.message : e)))
     } catch (e) { say('temporary chats off: ' + String(e && e.message ? e.message : e)) }

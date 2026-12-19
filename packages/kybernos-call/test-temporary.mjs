@@ -53,7 +53,10 @@ try {
 
   const crashed = await make().start({ sessionId: source, keep: 'actions' })
   assert.equal(await make().sweep(), 1)
-  assert.deepEqual([existsSync(folder(crashed)), existsSync(folder(source)), list()], [false, true, []])
+  assert.deepEqual([existsSync(folder(crashed)), existsSync(folder(source)), list()], [false, true, [crashed]])
+  writeFileSync(cache(crashed), '{}') // the engine writes its cache back once the chat is archived (seen on the real one, 2026-12-19)
+  for (let i = 0; i < 100 && list().length > 0; i += 1) await new Promise((r) => setTimeout(r, 10))
+  assert.deepEqual([existsSync(cache(crashed)), list()], [false, []])
   ok('what a crash left goes at the next start')
 
   await assert.rejects(make({ fork: async () => { throw Error('session/fork-unavailable') } }).start({ sessionId: source, keep: 'nothing' }))
