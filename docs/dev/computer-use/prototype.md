@@ -126,7 +126,29 @@ Added the same night for speed:
 - **Connections**: the calls use the engine's pool, which reuses an open connection but closes one left idle for a few seconds. Keeping it open longer is a setting of the whole engine, so it was not touched.
 - **Planner at another provider**: `computerPlannerModel`, for a later trial (Groq, Cerebras). **Recipes**: prepared, off.
 
-Seen on the real engine, without a window: the tools are offered and the step listener is in place. Not seen: a real model writing these plans, the sentence that ends the turn in the chat and on the phone, the small model's choices, the driver's notice of a foreign key.
+**Played with a real model the same night** (commit 819284db, V4.1 Flash Fast, the ten tasks above, window open 86 s, $0.067 in all): no faster than before.
+
+| Task | Time | Calls | |
+|---|---|---|---|
+| 1 | 5.9 s | 5 | OK |
+| 2 | 5.2 s | 4 | OK |
+| 3 | 7.8 s | 5 | OK |
+| 4 | 7.3 s | 5 | OK |
+| 5 | 6.1 s | 4 | OK |
+| 6 | 5.2 s | 3 | OK |
+| 7 | 6.5 s | 4 | OK |
+| 8 | 5.6 s | 3 and 1 of the planner | OK |
+| 9 | 5.6 s | 3 | OK |
+| 10 | 9.4 s | 5 | KO: the model played its steps a second time |
+
+6.5 s and 4.2 calls on average; on the nine tasks also played before, 6.6 s and 4.3 calls against 6.2 s and 4.7, at $0.007 against $0.009. The small model was never asked; the planner once. About 4 s of each task are the model, 2.5 s the rest. No key reached the window. Why it is not one call:
+
+- In 8 tasks of 10 the first call was `cua getCapabilities`, refused by our own rule: the model follows the engine's manual before it looks at `computer_do`.
+- In 5 of 10 it read the window before acting.
+- A button that changes nothing on screen is answered « Sent but not seen to work ». In tasks 3, 4 and 9 the model read again; in task 10 it redid everything, so Refresh was pressed four times instead of two. With a button that the rules do not know as sensitive, this would be a real double action.
+- `finish: true` was never sent: the requests of the trial ask for a sentence about the result, which rules it out.
+
+Seen on the real engine, without a window: the tools are offered and the step listener is in place. Still not seen: the sentence that ends the turn in the chat and on the phone, the small model's choices, the driver's notice of a foreign key.
 
 ## Left to do
 
