@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FIELDS, LEVELS, STYLES, bullesParModele, decider, donneesPrivees, jsonDansTexte, lectureDecision, lectureSure, lireDemande, lireParRegles, questionsDecision, vueDecision } from './routing.mjs'
 import { catalogue, calibrer, maxima, scoresTexte, scoreImage } from './scores.mjs'
-import { carteDe, CARTE_MAX, catalogueAutorise, politiqueSure, chaineAvecChoix, createChatRouting, decideursDecision, demanderTexte, effortDuStyle, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages, triangleOk } from './chat.mjs'
+import { carteDe, CARTE_MAX, catalogueAutorise, politiqueSure, chaineAvecChoix, createChatRouting, decideursDecision, demanderTexte, effortDuStyle, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages, triangleOk, sansCache } from './chat.mjs'
 import { lecteurEquipes, lireRoles, nomDuMembre } from './equipes.mjs'
 import { chatFacts, cheapestChat, creationEntry } from '../kybernos-cloud/index.js'
 import { creerPoolRoutage, ecrireCarte, lireCartes, lireReglagesAuto, listeEffective, CARTES_FICHIERS_MAX, fichierNuage, monterRoutesRoutage, noterCache, noterRequete, vueCache, vueRequete, workerPour } from './index.js'
@@ -1278,8 +1278,10 @@ console.log('Auto Mode reads every message again (owner, 2026-12-19): up when ha
   const RULE = { id: 'patients', text: 'Patient files', rule: { when: 'any', require: ['local_or_zdr'] } }
   const DUR = 'Analyse le bilan 2025 de ma société : ratio de liquidité et BFR'
   /** A chat played message by message: `dit` sends one, lets the switch send it again, and answers it with a usage on the model it is on. */
-  const chat = (id, { reg = {}, io = {}, off = [], sel = DEFAULT, efforts = [], parDefaut } = {}) => {
+  const chat = (id, { reg = {}, io = {}, off = [], sel = DEFAULT, efforts = [], parDefaut, cache = true } = {}) => {
     const t = { now: 1_000_000 }
+    // A provider that keeps a cache reads the chat from it as soon as the same model answers again.
+    let dernier = null
     const w = routing({ reg: { routingDecider: 'rules', ...reg }, off, llm: { resolveModelInfo: async () => ({ reasoning: { efforts: efforts.map((e) => ({ id: e })), defaultEffort: parDefaut } }) }, io: { now: () => t.now, ...io } })
     const a = fakeAgent(id, sel)
     let n = 0
@@ -1291,7 +1293,9 @@ console.log('Auto Mode reads every message again (owner, 2026-12-19): up when ha
       await new Promise((resolve) => setTimeout(resolve, 2))
       const renvoye = a.sent.length > envois
       if (renvoye) out = await w.chat.onPreStep({ agent: a, step: 1, messages: a.sent.slice(envois).map((x) => x.m), modelSelection: a.sel }, async () => 'next')
-      if (repond) w.chat.onStream({ agent: a, frame: { type: 'chunk', chunk: { type: 'usage', usage: { inputTokens: 5000, cacheReadTokens: 0, outputTokens: 10 } } } })
+      const ici = a.sel.provider + '/' + a.sel.model
+      if (repond) w.chat.onStream({ agent: a, frame: { type: 'chunk', chunk: { type: 'usage', usage: { inputTokens: 5000, cacheReadTokens: cache && dernier === ici ? 4000 : 0, outputTokens: 10 } } } })
+      dernier = ici
       a.session.requestHeader = () => ({ provider: a.sel.provider, model: a.sel.model })
       t.now += 20_000
       const rec = w.decisions[id]
@@ -1316,6 +1320,20 @@ console.log('Auto Mode reads every message again (owner, 2026-12-19): up when ha
     c.t.now += 6 * 60_000
     const q7 = await c.dit('Quelle heure est-il à Tokyo ?')
     check('the cache gone, an easy question goes back to the model that suits it', q7.model === q1.model && q7.suite === 'cold', q7.suite)
+  }
+  {
+    const c = chat('r3n', { cache: false })
+    const q1 = await c.dit('Quelle heure est-il à Tokyo ?')
+    const q2 = await c.dit(DUR)
+    const q3 = await c.dit('merci')
+    const q4 = await c.dit('Quelle est la capitale de l’Espagne ?')
+    check('a provider that serves no cache: seen at the second answer, the next easy question leaves the dear model', q3.model === q2.model && q4.model === q1.model && q4.suite === 'uncached', [q3.suite, q4.suite])
+    const q5 = await c.dit(DUR)
+    check('...and a hard one comes back up', q5.model === q2.model && q5.suite === 'harder', q5.suite)
+    const q = (model, at, input, cached) => ({ model, at, fin: at + 1000, input, cached })
+    check('sansCache: one answer says nothing, the latest pair decides, a short or late one does not count', !sansCache({}, 'a/x') && !sansCache({ c: { questions: [q('a/x', 0, 9000, 0)] } }, 'a/x') &&
+      sansCache({ c: { questions: [q('a/x', 0, 9000, 0), q('a/x', 5000, 9000, 0)] } }, 'a/x') && !sansCache({ c: { questions: [q('a/x', 0, 9000, 0), q('a/x', 5000, 9000, 0)] }, d: { questions: [q('a/x', 10000, 9000, 0), q('a/x', 20000, 9000, 8000)] } }, 'a/x') &&
+      !sansCache({ c: { questions: [q('a/x', 0, 900, 0), q('a/x', 5000, 900, 0)] } }, 'a/x') && !sansCache({ c: { questions: [q('a/x', 0, 9000, 0), q('a/x', 400_000, 9000, 0)] } }, 'a/x') && !sansCache(null, 'a/x'))
   }
   {
     const c = chat('r4', { io: { notesMemoire: () => ({ regles: [RULE], recettes: [] }), catalogue: async () => POOL.filter((m) => m.local !== true).map((m) => ({ ...m, scores: { ...m.scores, medical: m.scores.generic } })) } })

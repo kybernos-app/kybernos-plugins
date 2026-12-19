@@ -190,6 +190,26 @@ export const recommandes = (vue) => {
 
 /** How long a provider keeps a chat's cache after its last answer (Anthropic's and OpenAI's default; the Session panel counts the same). */
 export const CACHE_CHAUD_MS = 5 * 60_000
+/**
+ * Whether a model is known to serve no cache: the last time it answered two messages in a row of one chat, minutes apart, the second one read
+ * the whole chat again at full price (measured 2026-12-19: Claude Sonnet through DeepInfra, 0 token from the cache, « its cache is warm » said for
+ * nothing). Never seen twice in a row: unknown, taken as serving one. Pure.
+ * @param {object} decisions the chats' records, each with its `questions` (model, input, cached, at, fin)
+ */
+export const sansCache = (decisions, cle) => {
+  let vu = null
+  for (const r of Object.values(decisions !== null && typeof decisions === 'object' ? decisions : {})) {
+    const qs = r !== null && typeof r === 'object' && Array.isArray(r.questions) ? r.questions : []
+    for (let i = 1; i < qs.length; i++) {
+      const [a, b] = [qs[i - 1], qs[i]]
+      if (!a || !b || a.model !== cle || b.model !== cle || !Number.isFinite(a.fin) || !Number.isFinite(b.fin) || !(b.at - a.fin < CACHE_CHAUD_MS)) continue
+      // Under a few thousand tokens no provider keeps a cache: it says nothing.
+      if (!(a.input >= 5000 && b.input > 0)) continue
+      if (vu === null || b.fin > vu.fin) vu = { fin: b.fin, lu: b.cached > 0 }
+    }
+  }
+  return vu !== null && !vu.lu
+}
 /** The messages a person (or their automation, their linked chat app) wrote, among what opens a turn: not a job's notice, not a context snapshot. */
 export const messagesDeLaPersonne = (messages) => (Array.isArray(messages) ? messages : []).filter((m) => m !== null && typeof m === 'object' && m.role === 'user' && (m.source === null || typeof m.source !== 'object' || m.source.kind === undefined || ['user', 'connector', 'schedule'].indexOf(m.source.kind) >= 0))
 
@@ -821,11 +841,12 @@ export function createChatRouting (io) {
     const commun = { adopter: undefined, retour: undefined, cause: undefined, suggested: undefined, tried: [], notice: null, sig: d.sig, via: d.via, from: courant, ...sousRegles(d), sansCle: d.sansCle.length > 0 ? d.sansCle : undefined, budget: vide === true ? 'used_up' : undefined, memoire: d.mem !== null ? d.mem.notes : undefined, recette: undefined, priveAvant: d.mem === null && d.sig.sensible !== true && (d.memChat !== null || d.privee) ? true : undefined }
     const media = d.sig.field === 'image' || d.sig.field === 'video'
     const recent = (Array.isArray(ancien.questions) ? ancien.questions : []).filter((q) => q !== null && typeof q === 'object' && typeof q.model === 'string' && Number.isFinite(q.fin) && now() - q.fin < CACHE_CHAUD_MS).reverse()
+    const muets = new Set([...new Set(recent.map((q) => q.model))].filter((c) => sansCache(io.decisions(), c)))
     const fiche = d.cat.find((m) => m && m.cle === courant)
     const interdit = (d.memChat !== null || d.privee) && !(fiche !== undefined && conforme(fiche, d.memChat) && (!d.privee || fiche.local === true || fiche.zdr === true))
     let s = { pick: courant, suite: media ? 'media' : 'fixed' }
     // A picture is made by the creation tools from the chat's own model, unless that model may not read this chat.
-    if (!media && !fixe) s = suiteDuChat({ vue: d.vue, courant, chaud: recent.some((q) => q.model === courant), avant: ancien.sig || null, deja: [...new Set(recent.map((q) => q.model))], prive: interdit, sansNote: d.r.sansNote !== undefined && d.r.sansNote.indexOf(courant) >= 0 })
+    if (!media && !fixe) s = suiteDuChat({ vue: d.vue, courant, chaud: recent.some((q) => q.model === courant) && !muets.has(courant), muet: muets.has(courant), avant: ancien.sig || null, deja: [...new Set(recent.map((q) => q.model))].filter((c) => !muets.has(c)), prive: interdit, sansNote: d.r.sansNote !== undefined && d.r.sansNote.indexOf(courant) >= 0 })
     else if (media && !fixe && interdit) {
       const parole = await decide(texte, { sig: { ...d.sig, field: 'generic' }, couvert, sensible: d.privee })
       d = { ...parole, sig: d.sig, via: d.via, mem: d.mem, memChat: d.memChat, privee: d.privee }
