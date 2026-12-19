@@ -161,3 +161,11 @@ test("the address of the row shown becomes a button, over https only, and is nev
   }
   assert.equal("go" in faceOf(list("https://a.example"), { style: "list", title: "Essai" }), false)
 })
+
+test("a list shows the figure it is sorted by, and names the other one", () => {
+  const columns = [{ key: "name", type: "text", label: "Nom" }, { key: "stock", type: "number", label: "Stock" }, { key: "at", type: "number", label: "Seuil" }]
+  const rows = [{ name: "Bougie", stock: 3, at: 12 }]
+  const of = (sort) => faceOf({ status: "ready", today: "2026-12-19", metrics: [], chart: null, list: { columns, rows, ids: ["a"], total: 1, sort } }, { style: "list" }).rows[0]
+  assert.deepEqual([of("stock").text, of("stock").note], ["3", "Seuil : 12"])
+  assert.equal(of(undefined).text, "12")
+})

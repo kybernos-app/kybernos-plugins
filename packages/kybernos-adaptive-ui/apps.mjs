@@ -101,7 +101,7 @@ export function pagesFrom (args, shape, { base, before = [], newId = () => 'p' +
   const drop = arr(args?.remove).map(String)
   if (asked.length === 0 && drop.length === 0) return { ok: false, errors: ['pages: give at least one page'] }
   const tables = asked.flatMap((p) => (p.kind === 'home' ? arr(p.widgets).filter(isObj).flatMap((w) => [...arr(w.numbers), w.chart, w.list]) : [p, p.items])).filter(isObj).map((p) => p.table)
-  const bases = base !== undefined ? shape.filter((d) => d.id === base) : args.db === undefined || args.db === '' ? shape : shape.filter((d) => d.id === args.db || plain(d.name) === plain(args.db))
+  const bases = base !== undefined ? shape.filter((d) => d.id === base) : args.db === undefined || args.db === '' || shape.length === 1 ? shape : shape.filter((d) => d.id === args.db || plain(d.name) === plain(args.db))
   const db = bases.find((d) => tables.every((t) => named(d.objects, t))) ?? (bases.length === 1 ? bases[0] : undefined)
   if (db === undefined) return { ok: false, errors: ['no database holds all these tables. An App reads one database: ' + shape.map((d) => d.id + ' (' + keysOf(d.objects) + ')').join('; ').slice(0, 1200)] }
   const errors = []
@@ -109,7 +109,7 @@ export function pagesFrom (args, shape, { base, before = [], newId = () => 'p' +
     const at = 'pages[' + i + ']'
     const no = (where, why) => { errors.push(at + '.' + where + ': ' + why); return undefined }
     const old = p.page === undefined || p.page === '' ? undefined : before.find((b) => b.id === p.page)
-    if (p.page !== undefined && p.page !== '' && old === undefined) no('page', 'no such page. Pages: ' + before.map((b) => b.id + ' ' + b.name).join(', '))
+    if (before.length > 0 && p.page !== undefined && p.page !== '' && old === undefined) no('page', 'no such page. Pages: ' + before.map((b) => b.id + ' ' + b.name).join(', '))
     if (!KINDS.includes(p.kind)) return no('kind', 'one of ' + KINDS.join(', '))
     const name = text(p.name ?? old?.name, LIMITS.name)
     if (name === '') no('name', 'a short name, in the language of the person')
@@ -183,19 +183,24 @@ const CANNOT = 'An App shows widgets, boards and galleries of the person\'s own 
 export function appsGuide (shape, apps = []) {
   if (shape.length === 0) return ''
   const made = apps.filter((a) => a.made)
-  return `Apps. An App is a full tool of several pages over the person's own Tables. When they describe work they want to follow from end to end (« I lose track of my quotes »), or ask for an app or a tool, call ${MAKE_APP}: a small first version, 2 to 4 pages, in their words. For one figure or one list, make a widget instead. If the tables it needs do not exist yet, create them first, with their yes. Then answer with one or two short sentences and the \`\`\`kaby-ui block it returns, copied exactly. The person chooses the pages and presses « Create app »; they also keep or undo each change, and publish, by presses of their own: never claim any of it is done. ${CANNOT} To change an App, call ${MAKE_APP} with its id and only the pages that change.${made.length === 0 ? '' : '\nTheir Apps (with the id alone, the tool shows one again):\n' + made.map((a) => '- ' + a.id + ' ' + a.name + ': ' + a.pages.map((p) => p.id + ' ' + p.name + ' (' + p.kind + (p.kind === 'home' ? '' : ' of ' + p.object) + ')').join(', ')).join('\n')}`
+  return `Apps. An App is a full tool of several pages over the person's own Tables. When they describe work they want to follow from end to end (« I lose track of my quotes »), or ask for an app or a tool, call ${MAKE_APP}: without asking questions first. Called with no pages, it answers the tables and their fields: do that rather than search files or databases. Then propose a small first version, 2 to 4 pages, in their words. It is the first choice for anything that works on their Tables, a page where their clients leave a request included; the skill webapp-brief is only for a website or an app that has nothing to do with these Tables. For one figure or one list, make a widget instead. If the tables it needs do not exist yet, create them first, with their yes. Then answer with one or two short sentences and the \`\`\`kaby-ui block it returns, copied exactly. The person chooses the pages and presses « Create app »; they also keep or undo each change, and publish, by presses of their own: never claim any of it is done. ${CANNOT} To change an App, call ${MAKE_APP} with its id and only the pages that change.${made.length === 0 ? '' : '\nTheir Apps (with the id alone, the tool shows one again):\n' + made.map((a) => '- ' + a.id + ' ' + a.name + ': ' + a.pages.map((p) => p.id + ' ' + p.name + ' (' + p.kind + (p.kind === 'home' ? '' : ' of ' + p.object) + ')').join(', ')).join('\n')}`
 }
+
+/** What the tables hold, in one line each: keys, types, options. No row, and no field a page could not show. */
+export const tablesOf = (shape) => shape.flatMap((db) => db.objects.map((o) => (shape.length > 1 ? db.id + ' ' : '') + o.key + ' « ' + o.label + ' »: ' + o.fields
+  .filter((f) => !['sensitive', 'secret'].includes(f.protection) && f.type !== 'relation')
+  .map((f) => f.key + ' ' + f.type + (f.options?.length > 0 ? ' (' + keysOf(f.options) + ')' : '')).join(', '))).slice(0, 40)
 
 const KEYED = (description) => ({ type: 'string', description })
 export function makeAppTool ({ apps, shape = shapeNow }) {
   return {
     name: MAKE_APP,
-    description: 'Proposes an App over the person\'s own Tables, or a change of one of their Apps: several pages, always up to date, no code to write. It reads no row. Table, field and option keys are in your instructions (Databases on this computer) or in db_list. The person sees nothing until your answer contains the ```kaby-ui block it returns, copied exactly.',
+    description: 'Proposes an App over the person\'s own Tables, or a change of one of their Apps: several pages, always up to date, no code to write. It reads no row. Called with no pages, it lists the tables, fields and option keys to use. The person sees nothing until your answer contains the ```kaby-ui block it returns, copied exactly.',
     parameters: {
       title: { type: 'string', description: 'The name of the App, short, in the language of the person.' },
       id: { type: 'string', description: 'The id of an existing App (app:…): alone, it is shown again; with pages or remove, a change is proposed.' },
       db: { type: 'string', description: 'The database id, when there are several.' },
-      pages: { type: 'array', description: 'The pages, 6 at most, in order. To change an App: only the pages that change or are new.', items: { type: 'object', additionalProperties: false, properties: {
+      pages: { type: 'array', description: 'The pages, 6 at most, in order. Left out, the tables are listed. To change an App: only the pages that change or are new.', items: { type: 'object', additionalProperties: false, properties: {
         page: KEYED('The id of the page to replace, when changing an App.'),
         kind: { type: 'string', enum: [...KINDS], description: 'home: widgets side by side. board: the rows of a table by step, each with a button to the next one. gallery: the rows with a picture and a price. form: a page for clients, who leave a request; it only adds a row.' },
         name: KEYED('The name of the page.'),
@@ -214,7 +219,7 @@ export function makeAppTool ({ apps, shape = shapeNow }) {
         fields: { type: 'array', items: { type: 'string' }, description: 'form: the fields the visitor fills in, 8 at most.' },
         labels: { type: 'json', description: 'form: the words the visitor reads for a field, when its name does not suit them, for example { "title": "Your company" }.' },
         set: { type: 'json', description: 'form: the choice or checkbox fields of a new request, for example { "stage": "new" }. Never shown to the visitor.' },
-        items: { type: 'object', additionalProperties: false, description: 'form: a table the visitor picks from, with quantities. Its names, prices and pictures become visible to whoever opens the page.', properties: { table: { type: 'string' }, title: { type: 'string' }, amount: { type: 'string' }, picture: { type: 'string' } } },
+        items: { type: 'object', additionalProperties: false, description: 'form: a table the visitor picks from, with quantities. Use it whenever clients order or ask for a quote and a table holds what is sold. Its names, prices and pictures become visible to whoever opens the page.', properties: { table: { type: 'string' }, title: { type: 'string' }, amount: { type: 'string' }, picture: { type: 'string' } } },
         into: KEYED('form with items: the text field that receives what was picked.'),
         total: KEYED('form with items: the number field that receives the estimate.')
       } } },
@@ -225,6 +230,7 @@ export function makeAppTool ({ apps, shape = shapeNow }) {
       const before = args?.id ? apps.list().find((a) => a.id === args.id) : undefined
       if (args?.id && before === undefined) return { ok: false, status: 'unknown_app', message: 'No App has this id. Leave id out to propose a new one.' }
       if (before !== undefined && arr(args.pages).length === 0 && arr(args.remove).length === 0) return ready(before, 'Here it is.')
+      if (before === undefined && arr(args?.pages).length === 0) return { ok: false, status: 'choose', tables: tablesOf(shape()), message: 'Nothing is made yet. Call the tool again with the pages, using these keys only.' }
       const name = text(args?.title ?? before?.name, LIMITS.name)
       const made = pagesFrom(args, shape(), before === undefined ? {} : { base: before.base, before: before.next ?? before.pages })
       const errors = [...(name === '' ? ['title: a short name for the App'] : []), ...(made.ok ? [] : made.errors)]

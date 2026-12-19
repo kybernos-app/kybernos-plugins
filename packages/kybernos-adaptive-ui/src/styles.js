@@ -84,11 +84,13 @@ function goOf(list, row) {
 function rowsOf(list, skip) {
   const { columns } = list
   const name = columns.find((c) => c.type === "text") ?? columns.find((c) => c !== skip) ?? columns[0]
-  const right = [...columns].reverse().find((c) => c !== name && ["money", "number"].includes(c.type))
+  const figures = columns.filter((c) => c !== name && ["money", "number"].includes(c.type))
+  // The figure the rows are sorted by is the one the list is about (a low stock, not its threshold); the others carry their name.
+  const right = figures.find((c) => c.key === list.sort) ?? figures.at(-1)
   const rest = columns.filter((c) => c !== name && c !== right && c !== skip && c.type !== "url")
   return list.rows.map((r) => {
     const label = shown(name, r[name.key], locale)
-    return { name: label, initials: initials(label), tint: tint(label), note: rest.filter((c) => r[c.key] !== undefined && r[c.key] !== null && r[c.key] !== "").map((c) => shown(c, r[c.key], locale)).join(" · "), text: right && typeof r[right.key] === "number" ? said(right, r[right.key]) : "" }
+    return { name: label, initials: initials(label), tint: tint(label), note: rest.filter((c) => r[c.key] !== undefined && r[c.key] !== null && r[c.key] !== "").map((c) => (c.type === "number" ? `${c.label} : ` : "") + shown(c, r[c.key], locale)).join(" · "), text: right && typeof r[right.key] === "number" ? said(right, r[right.key]) : "" }
   })
 }
 
