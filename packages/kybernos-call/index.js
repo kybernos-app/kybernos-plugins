@@ -50,7 +50,26 @@ export function apply (ctx) {
       }
     } catch (e) { say('voice brief not registered: ' + String(e && e.message ? e.message : e)) }
     const store = createStore()
-    const call = createCall({ pluginDir, feed, store })
+    const seam = (name) => { try { return globalThis[Symbol.for(name)] ?? null } catch (e) { return null } }
+    const archiveSession = async (sessionId) => ctx.get('workspaceRegistry')?.archiveSession?.(sessionId, { stopActivity: true })
+    const call = createCall({ pluginDir, feed, store, archiveSession, connectorAsks: () => seam('kybernos.connectorAsks'), stopTurn: async (sessionId) => seam('kybernos.turns')?.stop?.(sessionId) ?? { ok: false } })
+    // The chats of the calls that keep no text: known from their first event, removed with the call, and at the next start when a crash left one. Other bundles ask here what they may keep.
+    try {
+      if (typeof ctx.on === 'function') ctx.on('session/created', call.temporary.created)
+      ctx.effect(() => {
+        const seams = [['kybernos.temporarySessions', { version: 1, keep: call.temporary.keep }], ['kybernos.voiceRequests', { version: 1, unheard: call.unheard, busy: call.onCall }]].map(([name, seam]) => [Symbol.for(name), Object.freeze(seam)])
+        for (const [key, mine] of seams) globalThis[key] = mine
+        return () => { for (const [key, mine] of seams) if (globalThis[key] === mine) delete globalThis[key] }
+      }, 'kybernos-call: temporary chats')
+      call.temporary.sweep().catch((e) => say('temporary chats not swept: ' + String(e && e.message ? e.message : e)))
+    } catch (e) { say('temporary chats off: ' + String(e && e.message ? e.message : e)) }
+    // An approval asked while a call goes on may be answered out loud (voice-asks.mjs). Ahead of the page's answerer, which keeps its card; outside a call it steps aside.
+    try {
+      if (feed !== null) {
+        ctx.on('session/event', (session, event) => { call.voiceAsks.ingest(session && session.id, event) })
+        ctx.on('approval/request', (req, next) => call.voiceAsks.answerer(req, next), { prepend: true })
+      }
+    } catch (e) { say('spoken approvals off: ' + String(e && e.message ? e.message : e)) }
     const services = createServices()
     const admin = createAdmin({ store, services, call, health: createHealth({ store, services, call }), installer: createInstaller({ pluginDir }) })
     const effect = (fn, label) => ctx.effect(fn, label)

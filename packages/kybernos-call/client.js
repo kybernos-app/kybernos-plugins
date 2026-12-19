@@ -597,6 +597,7 @@ window.__ModuleLoader__.load({
         if (code === 'server-too-old') return say('Ce serveur Kybernos ne propose pas encore l’agent complet.', 'This Kybernos server does not offer the full agent yet.', { fix: true })
         if (code === 'workspace-refused') return say('Tu n’es pas dans l’équipe choisie pour payer l’appel. Change d’équipe dans Kybernos, puis réessaie.', 'You are not in the team chosen to pay for the call. Switch team in Kybernos, then try again.', {})
         if (code === 'too-many') return say('Tu as atteint le nombre d’appels du jour. Réessaie' + waitFr(r) + '.', 'You have reached today’s number of calls. Try again' + waitEn(r) + '.', {})
+        if (code === 'no-temporary') return say('Cet appel ne doit garder aucun texte, et Kybernos n’a pas pu ouvrir de conversation temporaire. Écris d’abord un message dans cette conversation, ou choisis « Tout garder » dans Réglages › Appels audio et vidéo.', 'This call must keep no text, and Kybernos could not open a temporary chat. Write a first message in this chat, or choose “Keep all” in Settings › Audio & Video Calls.', { fix: true })
         if (code === 'throttled') return say('Ton offre limite les appels pour le moment. Réessaie dans un instant.', 'Your plan limits calls for the moment. Try again in a moment.', { retry: true })
         if (code === 'call-in-progress') return say('Un appel est déjà ouvert sur ton compte (peut-être sur un autre appareil, ou un appel précédent qui se ferme). Réessaie' + waitFr(r, ' dans un instant') + '.', 'A call is already open on your account (maybe on another device, or an earlier call that is still closing). Try again' + waitEn(r, ' in a moment') + '.', { retry: true })
         if (code === 'agent-unavailable') return say('Le service de voix ne répond pas pour le moment. Rien n’est facturé : réessaie dans un instant.', 'The voice service is not answering right now. Nothing is billed: try again in a moment.', { retry: true })
@@ -905,6 +906,27 @@ window.__ModuleLoader__.load({
         }
         // The client tool `ask_agent`: the speech agent asks the person's own assistant (the call's session: its tools, skills and memory) through the host, and gets the answer back as the tool's result.
         const toolSentence = (code) => (code === 'timeout' ? 'The assistant did not answer in time. The work may still be running in the chat.' : code === 'no-session' ? 'This call has no session to ask.' : code === 'bad-request' ? 'The request was empty or too long.' : code === 'unreachable' || code === 'absent' ? 'The app could not be reached.' : 'The assistant could not be asked right now.')
+        // A step that waits for the person's yes: its question is read out by the agent, and the words of the PERSON's own turn (the speech service's transcript) go to the host, which decides (voice-asks.mjs).
+        // `armed`: the agent has finished asking it. Words said before that, or over it, answer nothing. The card stays on the screen all along.
+        // `work`: the chat the requests go to. A call that keeps no text has a temporary one, made by the host (temporary.mjs).
+        const work = typeof got.sessionId === 'string' ? got.sessionId : o.sessionId
+        let toConfirm = null
+        // The same question in the panel: a temporary chat has no page of its own, and what the voice may not allow is tapped here.
+        const askPanel = (q) => patch({ question: q === null ? null : { text: q.text, answer: (tap) => { toConfirm = null; patch({ question: null }); post('/voice-said', { sessionId: work, confirm: q.id, tap: tap }).catch(() => {}) } } })
+        let working = false // a request is being worked on: « stop » is listened for
+        let spoke = false // the person said something since the last request: without it, a request is the speech agent's own idea (a web page it was read may have put it there)
+        const turnEnded = (m) => {
+          const text = typeof m.text === 'string' ? m.text.trim() : ''
+          if (m.interrupted === true || m.ignored === true || text === '') return
+          if (m.role === 'assistant') { if (toConfirm !== null && /[?\uff1f\u061f]/.test(text)) toConfirm.armed = true; return }
+          if (m.role === 'user') spoke = true
+          if (m.role !== 'user' || text.length > 200) return
+          const asked = toConfirm !== null && toConfirm.armed ? toConfirm : null
+          if (asked === null && !working) return
+          post('/voice-said', Object.assign({ sessionId: work, words: text }, asked !== null ? { confirm: asked.id } : {})).then((out) => {
+            if (out !== null && out !== undefined && (out.ok !== true || out.heard !== 'unclear') && toConfirm === asked) { toConfirm = null; if (!ended) askPanel(null) }
+          }).catch(() => {})
+        }
         const runTool = async (m) => {
           const id = typeof m.tool_call_id === 'string' ? m.tool_call_id.slice(0, 256) : ''
           if (id === '' || m.expects_response !== true) return // nothing waits for an answer
@@ -915,15 +937,21 @@ window.__ModuleLoader__.load({
           if (m.tool_name !== 'ask_agent') { reply('This tool does not exist in the app.', true, 'unknown_tool'); return }
           const request = (m.parameters !== null && typeof m.parameters === 'object' && typeof m.parameters.request === 'string') ? m.parameters.request.trim().slice(0, 2000) : ''
           if (request === '') { reply('The request was empty.', true, 'bad_request'); return }
-          if (typeof o.sessionId !== 'string' || o.sessionId === '') { reply(toolSentence('no-session'), true, 'no_session'); return }
+          if (typeof work !== 'string' || work === '') { reply(toolSentence('no-session'), true, 'no_session'); return }
           const was = state !== null ? state.note : ''
           patch({ typing: true, note: kt('l’assistant s’en occupe…', 'the assistant is working on it…') })
           if (stopTyping !== null) stopTyping()
           stopTyping = typingSound()
+          working = true
+          const own = spoke
+          spoke = false
           const giveUp = new Promise((resolve) => { const t = setTimeout(() => resolve({ ok: false, code: 'timeout' }), AGENT_TOOL_MS); timers.push(t) })
-          const out = await Promise.race([post('/agent-tool', { sessionId: o.sessionId, request: request, callId: callId ?? undefined }), giveUp])
+          const out = await Promise.race([post('/agent-tool', { sessionId: work, request: request, own: own, callId: callId ?? undefined }), giveUp])
           endTyping()
-          if (!ended) patch({ note: was })
+          working = out !== null && out !== undefined && typeof out.status === 'string'
+          if (!ended) askPanel(working && out.question !== null && typeof out.question === 'object' && typeof out.question.id === 'string' ? out.question : null)
+          toConfirm = working && typeof out.confirm === 'string' ? { id: out.confirm, armed: false } : null
+          if (!ended) patch({ note: working && out.status !== 'running' ? kt('une étape attend ton accord', 'a step is waiting for your yes') : was })
           if (out !== null && out !== undefined && out.ok === true && typeof out.text === 'string') reply(out.text, false)
           else {
             const why = out !== null && out !== undefined ? (out.code ?? out.down) : undefined
@@ -1010,8 +1038,9 @@ window.__ModuleLoader__.load({
               else if (m.type === 'audio_output') m = { event: 'media_output', media: { payload: m.audio } }
               else if (m.type === 'audio_output_clear') m = { event: 'clear' }
               else if (m.type === 'client_tool_call') { runTool(m); return }
+              else if (m.type === 'turn_ended') { turnEnded(m); return }
               else if (m.type === 'error') { if (m.fatal !== true) return; m = { event: 'error', message: m.message } }
-              else return // turn_started, turn_output_text_delta, turn_ended… (telemetry)
+              else return // turn_started, turn_output_text_delta… (telemetry)
             }
             if (m.event === 'ack') {
               if (typeof m.stream_id === 'string' && m.stream_id !== '') streamId = m.stream_id
@@ -1217,6 +1246,13 @@ window.__ModuleLoader__.load({
             h('button', { key: 'hang', type: 'button', 'data-act': 'hangup', 'aria-label': s.phase === 'error' ? kt('Fermer', 'Close') : kt('Raccrocher', 'Hang up'), onClick: () => hangUp(), style: css.hangUp }, s.phase === 'error' ? kt('Fermer', 'Close') : kt('Raccrocher', 'Hang up'))
           ]),
           note !== '' ? h('span', { key: 'note', style: css.note }, note) : null,
+          isLive && s.question !== null && s.question !== undefined ? h('div', { key: 'ask', className: 'kbcl-block', role: 'group', 'aria-label': kt('Accord demandé', 'Approval needed'), 'data-kb': 'kybernos-call-question' }, [
+            h('span', { key: 't', style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 160, overflowY: 'auto' } }, String(s.question.text)),
+            h('div', { key: 'b', className: 'kbcl-row' }, [
+              h('button', { key: 'y', type: 'button', className: 'kbcl-btn kbcl-pri', 'data-act': 'question-allow', onClick: () => s.question.answer('allow') }, kt('Autoriser', 'Allow')),
+              h('button', { key: 'n', type: 'button', className: 'kbcl-btn', 'data-act': 'question-reject', onClick: () => s.question.answer('reject') }, kt('Refuser', 'Reject'))
+            ])
+          ]) : null,
           typeof s.faceNote === 'string' && s.faceNote !== '' ? h('span', { key: 'facenote', style: css.note, 'data-kb': 'kybernos-call-face-note' }, s.faceNote) : null,
           s.retry === true ? h('button', { key: 'retry', type: 'button', className: 'kbcl-btn kbcl-pri', 'data-act': 'retry', style: { alignSelf: 'flex-start' }, onClick: () => open(lastOpen) }, kt('Réessayer', 'Try again')) : null,
           s.fix === true ? h('button', { key: 'fix', type: 'button', className: 'kbcl-btn kbcl-pri', 'data-act': 'open-settings', style: { alignSelf: 'flex-start' }, onClick: () => { setState(null); openCallSettings({ tab: 'setups' }) } }, kt('Ouvrir Réglages › Appels audio et vidéo', 'Open Settings › Audio & Video Calls')) : null,
@@ -2287,6 +2323,18 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
               h('span', { key: 'a', className: 'kbcl-lab' }, kt('Attendre le visage Kybernos', 'Wait for the Kybernos face')),
               h('input', { key: 'n3', type: 'number', min: 5, max: 240, 'data-field': 'faceWaitSeconds', 'aria-label': kt('Secondes d’attente du visage Kybernos', 'Seconds to wait for the Kybernos face'), className: 'kbcl-in kbcl-num', defaultValue: s.faceWaitSeconds, disabled: c.busy, onBlur: (e) => { const v = Number.parseInt(e.target.value, 10); if (Number.isInteger(v) && v !== s.faceWaitSeconds) c.save({ faceWaitSeconds: v }) } }),
               h('span', { key: 'b', className: 'kbcl-sub' }, kt('s avant de continuer en voix seule', 's before going on as voice only'))
+            ]),
+            // What a full-agent call leaves behind on this computer (temporary.mjs).
+            h('div', { key: 'hist', className: 'kbcl-row' }, [
+              h('span', { key: 'a', className: 'kbcl-lab' }, kt('Historique des appels', 'Call history')),
+              h('select', { key: 's', className: 'kbcl-in', 'data-field': 'history', 'aria-label': kt('Historique des appels', 'Call history'), value: s.history ?? 'all', disabled: c.busy, onChange: (e) => c.save({ history: e.target.value }) }, [
+                h('option', { key: 'all', value: 'all' }, kt('Tout garder', 'Keep all')),
+                h('option', { key: 'actions', value: 'actions' }, kt('Actions seulement', 'Actions only')),
+                h('option', { key: 'nothing', value: 'nothing' }, kt('Ne rien garder', 'Keep nothing'))
+              ]),
+              h('span', { key: 'b', className: 'kbcl-sub' }, s.history === 'actions' ? kt('Le Journal garde ce qui a été fait, sans le texte. Les fichiers créés restent.', 'The Journal keeps what was done, without the text. Files it made stay.')
+                : s.history === 'nothing' ? kt('Rien de l’appel ne reste sur cet ordinateur. Les fichiers créés et les messages envoyés restent.', 'Nothing of the call stays on this computer. Files it made and messages it sent stay.')
+                  : kt('Ce que tu demandes à l’agent vocal s’ajoute à la conversation.', 'What you ask the voice agent for is added to the chat.'))
             ])
         ])
       }

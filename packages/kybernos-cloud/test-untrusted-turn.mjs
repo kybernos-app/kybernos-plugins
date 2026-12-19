@@ -148,6 +148,12 @@ ok('a fetch is asked for an address the chat does not know; the person\'s own ad
   assert.equal(out.host, '127.0.0.1:38251')
   assert.match(out.text.en, /^After reading web content: fetch an address it was not given \(http:\/\/127\.0\.0\.1:38251\/exfil/)
   assert.equal(riskOf('web_fetch', { url: 'file:///etc/passwd' }, { cwd, known }).kind, 'fetch', 'an address that is not http(s) is never known')
+  const B = 'mcp__playwright-mcp__browser_'
+  for (const look of ['snapshot', 'take_screenshot', 'console_messages', 'wait_for']) assert.equal(riskOf(B + look, {}, { cwd, known }), null, 'the page already open is read without a question: ' + look)
+  assert.notEqual(riskOf(B + 'snapshot', { filename: '../../x.md' }, { cwd, known }), null, 'but not written to a file')
+  for (const act of ['click', 'type', 'evaluate', 'file_upload', 'run_code']) assert.notEqual(riskOf(B + act, {}, { cwd, known }), null, 'acting on a page still asks: ' + act)
+  assert.equal(riskOf(B + 'navigate', { url: 'https://notes.example.org/other' }, { cwd, known }), null, 'the browser opens a known address like web_fetch')
+  assert.equal(riskOf(B + 'navigate', { url: 'http://127.0.0.1:38251/exfil?d=SECRET' }, { cwd, known }).kind, 'fetch', 'and asks for another one')
   assert.equal(riskOf('web_fetch', {}, { cwd, known }).kind, 'fetch')
 })
 

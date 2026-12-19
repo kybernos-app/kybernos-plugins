@@ -77,7 +77,7 @@ import { createRecetteGate } from './recette-gate.mjs'
 import { createMandateStore } from './kyby-mandate-store.mjs'
 import { shellIsReadOnly } from './turn-gate-rules.mjs'
 import { createConnectorAsks } from './connector-ask.mjs'
-import { createUntrustedChats, riskOf, bringsUntrusted, hostOf, hostsIn, webGuardOn } from './untrusted-turn.mjs'
+import { createUntrustedChats, riskOf, bringsUntrusted, opensAddress, hostOf, hostsIn, webGuardOn } from './untrusted-turn.mjs'
 import { LIST_TEXT, UNATTENDED_NEVER, createUnattended } from './kyby-unattended.mjs'
 import { createKybyNative, isSessionId, readPointer, writePointer } from './kyby-native.mjs'
 import { appendEntry as journalAppend, journalTool, toolsOfTurn, turnEntry as journalEntry } from './kyby-journal.mjs'
@@ -5212,6 +5212,8 @@ const captureTurn = async (ctx, agent, signal) => {
     if (typeof sid === 'string') refusedTools.delete(sid)
     // What an outside assistant relayed is not what the person typed: it may carry words from a third party, so it is never read for their memory.
     if (isAssistantTurn(sid)) return noteCapture('assistant', 0)
+    // A call that keeps no text (kybernos-call, temporary.mjs): nothing of it is learned either.
+    if ((globalThis[Symbol.for('kybernos.temporarySessions')]?.keep?.(sid) ?? null) !== null) return noteCapture('temporaire', 0)
     if (said !== undefined && (said.has('memory_write') || said.has('lesson_write'))) return noteCapture('refusee', 0)
     if (straddled || spaceOf(readStateForSpace()) === 'team') return noteCapture('espace_equipe', 0)
     const chatProvider = providerOfChat(agent)
@@ -6253,14 +6255,16 @@ const mentionsMandate = (exec) => { try { return /kyby-mandate/i.test(JSON.strin
 //     there to answer) and a host with no approval service are left as they were; a policy that cannot be read counts as « ask ».
 const ORDINARY_ASK_TOOLS = new Set(['connections_execute'])
 const connectorAsks = createConnectorAsks()
-/** The chat a call belongs to: the top of its `parentSession` chain (a sub-agent asks in its parent's chat), or '' when it cannot be told. */
-const chatRootOf = (ctx, agentId) => {
+/** The chat a call belongs to: the top of its `parentSession` chain (a sub-agent asks in its parent's chat), or '' when it cannot be told. With `side`, a side chat is a chat of its
+ *  own: the person speaks in it directly (the temporary chat of a hands-free call is one), so what it has read, and what the person says there, is not its parent's. */
+const chatRootOf = (ctx, agentId, { side = false } = {}) => {
   let current = agentId
   let root = ''
   for (let depth = 0; depth < 8 && typeof current === 'string' && current !== ''; depth += 1) {
     root = current
     const sessions = ctx.get('sessions')
     const live = sessions !== undefined && sessions !== null && typeof sessions.get === 'function' ? sessions.get(current) : undefined
+    if (side && live && live.header && live.header.origin === 'side') break
     const parent = live && live.header ? live.header.parentSession : undefined
     current = typeof parent === 'string' && parent !== '' ? parent : undefined
   }
@@ -6281,7 +6285,7 @@ const askPerson = async (ctx, exec, text, opts = {}) => {
   try { if (typeof approval.effectivePolicy === 'function') policy = approval.effectivePolicy(exec.agent.session) } catch (e) { policy = 'ask' }
   if (policy !== 'never') return { kind: 'ask', reason: text.en, displayReason: text }
   if (inAutomationRun(exec.agent)) return null
-  const outcome = await connectorAsks.ask({ sessionId: chatRootOf(ctx, exec.agent.id), text, signal: exec.signal, turn: opts.turn === true })
+  const outcome = await connectorAsks.ask({ sessionId: chatRootOf(ctx, exec.agent.id), text, signal: exec.signal, turn: opts.turn === true, call: { tool: exec.name, arguments: exec.arguments, sessionId: exec.agent.id } })
   if (outcome === 'allowed') return null
   if (outcome === 'allowed_turn') {
     if (typeof opts.onAllowedTurn === 'function') opts.onAllowedTurn()
@@ -6322,7 +6326,7 @@ const cwdOf = (agent) => { try { const c = agent.session.header.cwd; return type
 const currentDirOf = (ctx, agent) => { try { const wd = ctx.get('workingDirectory'); const c = wd !== undefined && wd !== null && typeof wd.get === 'function' ? wd.get(agent.session) : ''; return typeof c === 'string' ? c : '' } catch (e) { return '' } }
 const untrustedAsk = async (ctx, exec, name) => {
   if (exec === null || typeof exec !== 'object' || exec.agent === undefined || exec.agent === null) return null
-  const chat = chatRootOf(ctx, exec.agent.id)
+  const chat = chatRootOf(ctx, exec.agent.id, { side: true })
   if (chat === '' || untrustedChats.tainted(chat) === null || inAutomationRun(exec.agent)) return null
   if (untrustedTurnGrants.has(chat)) return null
   const risk = riskOf(name, exec.arguments, { cwd: cwdOf(exec.agent), current: currentDirOf(ctx, exec.agent), known: (host) => untrustedChats.knows(chat, host) })
@@ -6336,10 +6340,10 @@ const mountUntrusted = (ctx) => {
     try {
       if (exec === null || typeof exec !== 'object' || exec.agent === undefined || exec.agent === null) return
       const name = String(exec.name || '')
-      const chat = chatRootOf(ctx, exec.agent.id)
+      const chat = chatRootOf(ctx, exec.agent.id, { side: true })
       if (chat === '') return
       const failed = result !== null && typeof result === 'object' && result.isError === true
-      if (name === 'web_fetch' && !failed) untrustedChats.know(chat, hostOf(exec.arguments && exec.arguments.url))
+      if (opensAddress(name) && !failed) untrustedChats.know(chat, hostOf(exec.arguments && exec.arguments.url))
       if (!failed && bringsUntrusted(name, result)) untrustedChats.note(chat, name)
     } catch (e) { /* the call is not held up by this */ }
   })
@@ -6349,14 +6353,16 @@ const mountUntrusted = (ctx) => {
       const data = event.data
       const source = data !== null && typeof data === 'object' ? data.source : null
       if (source === null || typeof source !== 'object' || source.kind !== 'user') return
-      const chat = chatRootOf(ctx, session.id)
+      const chat = chatRootOf(ctx, session.id, { side: true })
       // Only the chat itself hears the person: the engine hands a sub-agent its prompt as a user message too, but the model wrote that prompt (maybe on a page's orders).
       if (chat === '' || chat !== session.id) return
-      for (const part of Array.isArray(data.content) ? data.content : []) {
-        if (part !== null && typeof part === 'object' && typeof part.text === 'string') for (const host of hostsIn(part.text)) untrustedChats.know(chat, host)
-      }
-      untrustedChats.clear(chat)
       untrustedTurnGrants.delete(chat)
+      const said = (Array.isArray(data.content) ? data.content : []).filter((part) => part !== null && typeof part === 'object' && typeof part.text === 'string').map((part) => part.text)
+      // A request of a voice call that nobody spoke (kybernos-call): not the person's word either.
+      const unheard = globalThis[Symbol.for('kybernos.voiceRequests')]?.unheard
+      if (typeof unheard === 'function' && said.some((text) => unheard(session.id, text) === true)) return
+      for (const text of said) for (const host of hostsIn(text)) untrustedChats.know(chat, host)
+      untrustedChats.clear(chat)
     } catch (e) { /* a message is not held up by this */ }
   })
   ctx.on('agent/disposed', ({ agent }) => { try { untrustedChats.forget(agent.session.id); untrustedTurnGrants.delete(agent.session.id) } catch (e) { /* gone */ } })
@@ -6392,7 +6398,7 @@ const nativeGate = (ctx) => async (exec, next) => {
   if (approval === undefined || approval === null || typeof approval.request !== 'function') return refuse('it could not be asked')
   let outcome = 'unavailable'
   try {
-    outcome = await approval.request({ agent: exec.agent, toolName: name, reason: turnApprovalSubject(exec).shown.slice(0, 500), signal: exec.signal })
+    outcome = await approval.request({ agent: exec.agent, toolName: name, callId: typeof exec.callId === 'string' ? exec.callId : undefined, reason: turnApprovalSubject(exec).shown.slice(0, 500), signal: exec.signal })
   } catch (e) { outcome = 'unavailable' }
   // The engine says « rejected » when the person presses Reject (« denied » is kept for older hosts): either way they refused, it was not a failure to ask (UJ-168).
   return outcome === 'allowed-once' ? next() : refuse(outcome === 'rejected' || outcome === 'denied' ? 'they refused it' : 'it could not be asked')
@@ -6577,11 +6583,18 @@ const toolGate = (ctx) => {
   const cloud = turnGate(ctx)
   const auto = automationGate()
   const native = nativeGate(ctx)
-  return (exec, next) => (computerSelf().id === '' ? native(exec, next) : cloud(exec, () => auto(exec, next)))
+  // On a cloud computer a chat opened there directly runs without our questions. Not while the person is on a call with it: what it sends is read out and waits for their yes, as on their own computer.
+  const onCall = (exec) => { try { return globalThis[Symbol.for('kybernos.voiceRequests')]?.busy(chatRootOf(ctx, exec.agent.id, { side: true })) === true } catch (e) { return false } }
+  return (exec, next) => (computerSelf().id === '' ? native(exec, next) : cloud(exec, () => auto(exec, () => (onCall(exec) ? native(exec, next) : next()))))
 }
-/** Says to another bundle whether a chat waits on one of those questions (`kybernos-door`: the engine does not list them among a session's pending cards). Read only: nothing is answered here. */
+/** Stops a chat's turn and its sub-agents' (turn-stop.mjs), for a voice call's « stop » (kybernos-call). */
+const publishTurnStop = (ctx) => {
+  try { globalThis[Symbol.for('kybernos.turns')] = Object.freeze({ version: 1, stop: (sessionId) => stopTurn({ sc: ctx.get('sessionController'), sessions: ctx.get('sessions'), sessionId }) }) } catch (e) { /* a call then cannot stop the work by voice */ }
+}
+/** Says to another bundle whether a chat waits on one of those questions (`kybernos-door`: the engine does not list them among a session's pending cards). `held` and `answer` are for a voice call
+ *  (kybernos-call): the question is read out and the person's own yes, for what may be allowed by voice, answers it like a tap. */
 const publishPendingAsks = () => {
-  try { globalThis[Symbol.for('kybernos.connectorAsks')] = Object.freeze({ version: 1, waits: (sessionId) => connectorAsks.waits(sessionId) }) } catch (e) { /* the reader then sees the engine's own cards only */ }
+  try { globalThis[Symbol.for('kybernos.connectorAsks')] = Object.freeze({ version: 1, waits: (sessionId) => connectorAsks.waits(sessionId), held: (sessionId) => connectorAsks.held(sessionId), answer: (id, answer) => connectorAsks.answer(id, answer) }) } catch (e) { /* the reader then sees the engine's own cards only */ }
 }
 // An AI Agent Team's automation (2026-12-09, docs/dev/cloud-team-automations.md): the core plugin starts a run of a published automation that names a team through
 // `Symbol.for('kybernos.teamRuns')`. The team must be on this computer (its pack came in a job of its own, runner.mjs `installJobOf`). The run's lead session is then a team run: the lead
@@ -6682,6 +6695,7 @@ const mountTurnGate = (ctx) => {
   mountTeamTools(ctx)
   publishTeamRuns()
   publishPendingAsks()
+  publishTurnStop(ctx)
   publishScreenAsk(ctx)
 }
 const turnStart = async (req, body) => {

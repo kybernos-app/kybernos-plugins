@@ -71,6 +71,9 @@ export const CORE_TOOLS = [
   'maquette_comment_reply',
   // What Kaby asks the person's phone to do (kybernos-mobile, phone-actions.mjs): « call Samir » can be said in any chat open in the phone app. The app opens filled in; the person makes the last gesture there.
   'phone_open', 'phone_calendar',
+  // The person's connected apps (kybernos-cloud, registered only while signed in): « write to Samir » can be said in any chat, above all out loud in a call
+  // opened in a coding one (hands-free trial of 2026-12-19: hidden, the message could never leave). Each send still asks.
+  'connections_list', 'connections_search_tools', 'connections_execute',
   // Computer use: registered only while the person has it on, and held by kybernos-guard. A prompt that reads as « office » hid it
   // (trial with a real model, 2026-12-19), so the switch was on and the session had no tool.
   'cua', 'computer_do',

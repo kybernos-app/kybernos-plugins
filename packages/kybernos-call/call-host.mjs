@@ -15,6 +15,9 @@ import { resolveCallAvatar } from './anam-avatar.mjs'
 import { createPersona } from './call-persona.mjs'
 import { createAgentSessions } from './call-agent.mjs'
 import { createAgentTool } from './call-tool.mjs'
+import { createTemporary } from './temporary.mjs'
+import { createVoiceAsks } from './voice-asks.mjs'
+import { saysStop } from './voice-consent.mjs'
 import { createFaceSessions } from './call-face.mjs'
 import { configOf, providerById } from './providers.mjs'
 import { settingsForAgent } from './call-store.mjs'
@@ -502,7 +505,48 @@ export function createCall (deps = {}) {
   }
 
   // The client tool of the full-agent call: a request the speech agent cannot answer is run as a turn of the call's own session (call-tool.mjs).
-  const agentTool = deps.agentTool ?? createAgentTool({ feed: feed, utterance: utterance, turnMs: deps.toolTurnMs })
+  // An approval the session asks for meanwhile is read out, and the person's own « yes » may answer it (voice-asks.mjs).
+  const voiceAsks = createVoiceAsks({ onCall: (sessionId) => agentTool.busy(sessionId), seam: deps.connectorAsks })
+  const agentTool = deps.agentTool ?? createAgentTool({ feed: feed, utterance: utterance, sliceMs: deps.toolSliceMs, asks: voiceAsks, stop: deps.stopTurn })
+  // A call that keeps no text works in a temporary chat (temporary.mjs), which goes with it.
+  const temporary = deps.temporary ?? createTemporary({
+    home: dshHome, stop: deps.stopTurn, archive: deps.archiveSession,
+    fork: async (sessionId) => {
+      const auth = await sessionCookie()
+      const made = auth === null ? { ok: false } : await rpc(auth, 'session/fork', { request: { sessionId, origin: 'side' } })
+      if (made.ok !== true) throw Error(String(made.detail ?? made.error ?? 'not made'))
+      return made.value.sessionId
+    }
+  })
+  const temporaryOf = new Map() // the server's call id → its temporary chat
+  const agentSession = async (asked) => {
+    const got = await agentSessions.mint(asked)
+    const settings = store !== null ? await store.readSettings() : null
+    if (got.ok !== true || settings === null || settings.history === 'all' || typeof asked?.sessionId !== 'string') return got
+    try {
+      if (typeof got.callId !== 'string') throw Error('the call has no id')
+      const id = await temporary.start({ sessionId: asked.sessionId, keep: settings.history })
+      temporaryOf.set(got.callId, id)
+      return Object.assign({}, got, { sessionId: id, keep: settings.history })
+    } catch (e) {
+      // Never the chat itself instead: the person asked for nothing to be kept.
+      await agentSessions.end({ callId: got.callId })
+      return { ok: false, code: 'no-temporary', error: 'no temporary chat could be made for this call (' + errText(e).slice(0, 80) + ')' }
+    }
+  }
+  const agentEnd = async (asked) => {
+    const id = temporaryOf.get(asked?.callId)
+    if (id !== undefined) { temporaryOf.delete(asked.callId); await temporary.end(id).catch(() => { /* on its list: the next start */ }) }
+    return agentSessions.end(asked)
+  }
+  /** What the person said, from the speech service's transcript of THEIR turn: the answer to the question `confirm` that was read out, or « stop ». Nothing else is done with it, nothing is kept. */
+  const voiceSaid = async (body) => {
+    const b = body !== null && typeof body === 'object' ? body : {}
+    if (typeof b.confirm === 'string') return voiceAsks.said({ sessionId: b.sessionId, id: b.confirm, words: b.words, tap: b.tap })
+    if (!saysStop(b.words) || !agentTool.busy(b.sessionId)) return { ok: true, heard: 'unclear' }
+    const out = await agentTool.stop(b.sessionId)
+    return out.ok === true ? { ok: true, heard: 'stop' } : out
+  }
 
   /** Is the LiveKit server there, and does it accept this key and secret? A read-only call (list the rooms). */
   const testLiveKit = async () => {
@@ -532,5 +576,5 @@ export function createCall (deps = {}) {
   // `workerAccepts(req)`: is this request the worker of the current run? `dropWorker()`: forget its secret (the plugin stops; the worker, which outlives it, is replaced at the next call).
   const workerAccepts = (req) => workerToken.accepts(req)
   const dropWorker = () => { workerToken.revoke(); workerPid = null }
-  return { readSecrets, accessToken, status, mint, agentSession: agentSessions.mint, agentEnd: agentSessions.end, agentTool: agentTool.ask, agentSignedIn: agentSessions.signedIn, faceSession: faceSessions.session, faceWake: faceSessions.wake, agentStart, agentStop, agentState, utterance, sessionCookie, agentScript, testLiveKit, engineCheck, workerAccepts, dropWorker }
+  return { readSecrets, accessToken, status, mint, agentSession, agentEnd, temporary, agentTool: agentTool.ask, unheard: agentTool.unheard, onCall: agentTool.busy, voiceSaid, voiceAsks, agentSignedIn: agentSessions.signedIn, faceSession: faceSessions.session, faceWake: faceSessions.wake, agentStart, agentStop, agentState, utterance, sessionCookie, agentScript, testLiveKit, engineCheck, workerAccepts, dropWorker }
 }
