@@ -300,13 +300,14 @@ window.__ModuleLoader__.load({
       if (etat.off === true) return kt('Kaby choisit le modèle pour toi', 'Kaby picks the model for you')
       const d = etat.decision
       if (d && d.notice && d.notice.to) return (d.notice.code === 'KEY_REFUSED' ? whyCles({}, d, kt)[0] + ' → ' : nomCourt(d.notice.from) + kt(' n’a pas répondu → ', ' did not answer → ')) + nomCourt(d.notice.to)
+      if (d && d.routed === true && d.pick && whySuiteTxt(d, null, kt) !== '') return whySuiteTxt(d, null, kt)
       if (d && d.routed === true && d.pick) return kt('Kaby a choisi ', 'Kaby picked ') + nomCourt(d.pick) + (raisonChoixTxt(d.pourquoi) !== '' ? ' — ' + raisonChoixTxt(d.pourquoi) : '')
       if (d && d.routed === true && d.pick === null && d.raison === 'local-aucun') return kt('Local seulement : aucun modèle sur cet ordinateur, rien n’est envoyé', 'Local only: no model on this computer, nothing is sent')
       if (d && d.routed === true && d.pick === null && d.raison === 'zdr-aucun') return kt('ZDR seulement : aucun modèle local ou ZDR, rien n’est envoyé', 'ZDR only: no local or ZDR model, nothing is sent')
       if (d && d.routed === true && d.pick === null && d.raison === 'europe-aucun') return kt('Europe seulement : aucun modèle hébergé en Europe, rien n’est envoyé', 'Europe only: no model hosted in Europe, nothing is sent')
       if (d && d.routed === true && d.pick === null && d.raison === 'prive-aucun') return kt('Données privées : aucun modèle local ou ZDR, rien n’est envoyé', 'Private data: no local or ZDR model, nothing is sent')
       if (d && d.cause === 'media') return kt('Image ou vidéo : faite par les outils de création', 'Picture or video: made by the creation tools') + (d.suggested && raisonChoixTxt(d.pourquoi) !== '' ? kt(' — conseillé : ', ' — suggested: ') + nomCourt(d.suggested) + ', ' + raisonChoixTxt(d.pourquoi) : '')
-      return kt('Kaby choisit le modèle à ton premier message', 'Kaby picks the model at your first message')
+      return kt('Kaby choisit le modèle à ton prochain message', 'Kaby picks the model at your next message')
     }
 
     const rendrePanneau = () => {
@@ -1424,7 +1425,7 @@ window.__ModuleLoader__.load({
             ligne(kt('100 % privé', '100 % private'), kt('Aucun appel IA ne sort de tes machines : seulement Mon GPU et les modèles de cet ordinateur. Tout autre modèle est bloqué avant l’envoi, même choisi à la main. Un badge le rappelle dans la zone de saisie.', 'No AI call leaves your machines: only My GPU and the models of this computer. Any other model is held before sending, even picked by hand. A badge says so in the composer.'),
               interrupteur(reg.privateAll === true, 'routingPrivateAll', kt('100 % privé', '100 % private'))),
             h('div', { className: 'kar-sec' }, kt('Règles', 'Rules')),
-            ligne(kt('Le cache d’abord', 'Cache first'), kt('Un chat garde son modèle, pour que le cache du fournisseur continue de servir.', 'A conversation keeps its model, so the provider’s cache keeps working.'), null,
+            ligne(kt('Le cache d’abord', 'Cache first'), kt('Kaby relit chaque message : le chat monte si la demande est plus difficile, et garde sinon son modèle tant que le cache du fournisseur est chaud.', 'Kaby reads every message: the chat moves up when a request is harder, and otherwise keeps its model while the provider’s cache is warm.'), null,
               h('span', { className: 'kar-cmini', 'data-kb': 'routing-cache' }, cacheTxt)),
             ligne(kt('Données privées', 'Private data'), kt('Une pièce d’identité, un RIB, une fiche de paie ou un nom de ta liste privée : cet ordinateur, Mon GPU ou un fournisseur ZDR seulement, quel que soit le mode. C’est vérifié sur cet ordinateur avant tout envoi.', 'An ID, bank details, a payslip or a name of your private list: this computer, My GPU or a ZDR provider only, whatever the mode. Checked on this computer before anything is sent.'),
               interrupteur(reg.prive === true, 'routingPrivate', kt('Données privées', 'Private data'))),
@@ -1653,7 +1654,7 @@ window.__ModuleLoader__.load({
       const routed = t.routed === true
       const pick = routed && typeof t.pick === 'string' ? { nom: whyNom(t.pick, noms), prix: whyPrix(t.pourquoi, kt), phrase: whyPhrase(t, kt) } : null
       const retour = t.retour !== null && typeof t.retour === 'object' && typeof t.retour.model === 'string'
-        ? kt('Retour au modèle 1 ({m}) pour son cache chaud{t}.', 'Back to model 1 ({m}) for its warm cache{t}.').replace('{m}', whyNom(t.retour.model, noms)).replace('{t}', Number.isFinite(t.retour.tokens) ? kt(' : {k} tokens relus du cache', ': {k} tokens read from the cache').replace('{k}', String(t.retour.tokens)) : '')
+        ? (typeof t.suite === 'string' ? kt('Retour à {m}, déjà utilisé dans ce chat : son cache est encore chaud{t}.', 'Back to {m}, used earlier in this chat: its cache is still warm{t}.') : kt('Retour au modèle 1 ({m}) pour son cache chaud{t}.', 'Back to model 1 ({m}) for its warm cache{t}.')).replace('{m}', whyNom(t.retour.model, noms)).replace('{t}', Number.isFinite(t.retour.tokens) ? kt(' : {k} tokens relus du cache', ': {k} tokens read from the cache').replace('{k}', String(t.retour.tokens)) : '')
         : null
       const membres = Array.isArray(t.membres) ? t.membres.map((m) => ({ role: String(m.role || ''), nom: whyNom(m.pick, noms), why: m.why === 'recipe' ? kt('recette #routing', '#routing recipe') : String(m.why || '') })) : null
       return { lu, filtres, note, pick, retour, membres, cause: routed ? '' : whyCause(t, kt), from: typeof t.from === 'string' ? whyNom(t.from, noms) : '' }
@@ -1666,13 +1667,42 @@ window.__ModuleLoader__.load({
       if (n !== null && n.code === 'KEY_REFUSED' && typeof n.from === 'string') { const r = n.from.slice(0, n.from.indexOf('/')); if (routes.indexOf(r) < 0) routes.push(r) }
       return routes.map((r) => kt('Clé {p} refusée, fournisseur écarté', '{p} key refused, skipped').replace('{p}', r.split(/[-_]/).filter((x) => x !== '').map((x) => x[0].toUpperCase() + x.slice(1)).join(' ')))
     }
-    /** Whether question `i` was answered on the reading of an earlier one: a chat is read at its first message, then keeps its model. Pure. */
+    /** What Auto Mode did with a later message of a chat, and why (routing.mjs, `suiteDuChat`). '' for a first message. Pure. */
+    const whySuiteTxt = (t, noms, kt) => {
+      if (t === null || typeof t !== 'object' || typeof t.suite !== 'string') return ''
+      const a = whyNom(t.from, noms), b = whyNom(t.pick, noms)
+      const mot = {
+        harder: kt('Monté de {a} à {b} : demande plus difficile.', 'Moved up from {a} to {b}: harder request.'),
+        below: kt('Passé de {a} à {b} : {a} est sous la barre pour cette demande.', 'Moved from {a} to {b}: {a} is under the bar for this request.'),
+        unscored: kt('Passé de {a} à {b} : {a} n’a pas de score dans ce domaine.', 'Moved from {a} to {b}: {a} has no score in this field.'),
+        privacy: t.priveAvant === true
+          ? kt('Forcé sur {b} : un message plus haut contient des données privées, et le modèle relit tout le chat.', 'Forced to {b}: an earlier message holds private data, and the model reads the whole chat.')
+          : kt('Forcé sur {b} : ce message contient des données privées, que {a} ne doit pas lire.', 'Forced to {b}: this message holds private data that {a} may not read.'),
+        'left-out': kt('Passé de {a} à {b} : {a} n’est plus proposé à Auto Mode (liste A, filtres ou fournisseur en panne).', 'Moved from {a} to {b}: {a} is no longer open to Auto Mode (A list, filters or provider down).'),
+        budget: kt('Passé de {a} à {b} : ton quota est utilisé, {b} est gratuit.', 'Moved from {a} to {b}: your quota is used up, {b} is free.'),
+        pinned: kt('Passé de {a} à {b}, épinglé pour ce domaine et ce niveau.', 'Moved from {a} to {b}, pinned for this field and level.'),
+        recipe: kt('Passé de {a} à {b} : une recette #routing le demande pour ce travail.', 'Moved from {a} to {b}: a #routing recipe asks for it for this work.'),
+        cold: kt('Passé de {a} à {b} : le cache de {a} a expiré et {b} convient mieux à cette demande.', 'Moved from {a} to {b}: the cache of {a} expired and {b} suits this request better.'),
+        effort: kt('{b} gardé, avec plus de réflexion : demande plus difficile.', '{b} kept, with more thinking: harder request.'),
+        warm: kt('{b} gardé : assez bon pour cette demande, et son cache est chaud.', '{b} kept: good enough for this request, and its cache is warm.'),
+        same: kt('{b} gardé : c’est aussi le bon choix pour cette demande.', '{b} kept: it is the right pick for this request too.'),
+        stuck: kt('{b} gardé : les modèles plus adaptés ne répondent pas.', '{b} kept: the models that suit better do not answer.'),
+        media: kt('{b} gardé : une image ou une vidéo est faite par les outils de création.', '{b} kept: a picture or a video is made by the creation tools.'),
+        fixed: kt('{b} gardé : c’est le modèle fixé dans AI Routing.', '{b} kept: it is the model set in AI Routing.')
+      }[t.suite]
+      return mot === undefined ? '' : mot.split('{a}').join(a).split('{b}').join(b)
+    }
+    /** Whether that reason is a change of model (the pick's own reason then follows it). Pure. */
+    const whyBouge = (t) => t !== null && typeof t === 'object' && typeof t.suite === 'string' && typeof t.pick === 'string' && t.from !== t.pick
+    /** Whether question `i` was answered on the reading of an earlier one (a chat older than the reading of every message, a picture alone). Pure. */
     const whySuite = (tours, questions, i, parQ) => parQ === true && i > 0 && whyTourDe(tours, questions[i]) !== null && whyTourDe(tours, questions[i]) === whyTourDe(tours, questions[i - 1])
     /** The questions of a chat (Q1, Q2…), as Auto Mode recorded them. Pure. */
     const whyQuestions = (rec) => (rec !== null && typeof rec === 'object' && Array.isArray(rec.questions) ? rec.questions.filter((q) => q !== null && typeof q === 'object') : [])
     /** The decision a question was answered under: the last turn taken before it (its routing, or a later switch). Pure. */
     const whyTourDe = (tours, q) => {
       if (!Array.isArray(tours) || tours.length === 0) return null
+      // A question that names its decision: that one, or the switch made while it was answered.
+      if (q !== null && q !== undefined && Number.isFinite(q.tour)) { const sien = tours.filter((t) => t.at === q.tour); if (sien.length > 0) return sien[sien.length - 1] }
       if (q === null || q === undefined || !Number.isFinite(q.at)) return tours[tours.length - 1]
       const avant = tours.filter((t) => Number.isFinite(t.at) && t.at <= q.at + 2000)
       return avant.length > 0 ? avant[avant.length - 1] : tours[0]
@@ -1767,7 +1797,7 @@ window.__ModuleLoader__.load({
           corps.push(bloc('read', choisi ? num() : null, kt('Kaby lit la demande', 'Kaby reads it'), h('div', null,
             h('div', { className: 'kwy-sigs' }, v.lu.map((r, j) => h('div', { key: j, className: 'kwy-sig' }, h('small', null, r[0]), h('b', null, r[1])))),
             t.via ? h('p', { className: 'kwy-dim', 'data-kb': 'why-read-by' }, viaTxt(t.via, null)) : null,
-            whySuite(tours, questions, i, parQ) ? h('p', { className: 'kwy-dim', 'data-kb': 'why-kept' }, kt('Lu sur une question précédente. Kaby garde le même modèle dans ce chat : en changer ferait relire tout le contexte au prix fort.', 'Read on an earlier question. Kaby keeps the same model in this chat: changing it would read the whole context again at full price.')) : null,
+            whySuite(tours, questions, i, parQ) ? h('p', { className: 'kwy-dim', 'data-kb': 'why-kept' }, kt('Lu sur une question précédente.', 'Read on an earlier question.')) : null,
             details ? h('pre', { className: 'kwy-json', 'data-kb': 'why-json' }, JSON.stringify({ via: t.via || null, sig: t.sig || null, filters: t.filtres || null, weighed: t.candidats ?? null, bar: t.bar ?? null, reason: t.raison || null }, null, 2)) : null),
           h('button', { type: 'button', className: 'kwy-det', 'data-kb': 'why-details', 'aria-expanded': String(details), onClick: () => setDetails(!details) }, kt('Détails', 'Details'), h('span', { 'aria-hidden': 'true' }, details ? ' ▾' : ' ▸'))))
         }
@@ -1814,7 +1844,8 @@ window.__ModuleLoader__.load({
         if (choisi) {
           const nomRep = repondant !== null ? (ligneRep && ligneRep.nom ? ligneRep.nom : whyNom(repondant, noms)) : v.pick.nom
           const estime = cout === null && ligneRep ? coutTxt(ligneRep, data && data.requete ? data.requete : null) : null
-          const phrase = i > 0 && cout !== null && cout.lus > 0 ? whyChaud(q, cout, carte, nomRep, kt) : ''
+          const suite = whySuiteTxt(t, noms, kt)
+          const phrase = suite !== '' ? suite + (whyBouge(t) && t.suite !== 'pinned' && t.suite !== 'recipe' && t.suite !== 'privacy' && !t.retour ? ' ' + v.pick.phrase : '') : i > 0 && cout !== null && cout.lus > 0 ? whyChaud(q, cout, carte, nomRep, kt) : ''
           corps.push(bloc('pick', num(), kt('Kaby choisit', 'Kaby picks'), h('div', { className: 'kwy-pickc' },
             h('div', { className: 'kwy-pickh' }, ligneRep ? pastille(ligneRep, 34) : null, h('span', null, h('b', { className: 'kwy-pick', 'data-kb': 'why-pick-name' }, nomRep), ligneRep && ligneRep.fournisseur ? h('small', null, ligneRep.fournisseur) : null)),
             cout !== null ? h('p', { className: 'kwy-cost', 'data-kb': 'why-question-cost' }, kt('Cette question : ', 'This question: '), h('b', null, usd(cout.reel)),
@@ -1822,7 +1853,8 @@ window.__ModuleLoader__.load({
               : (estime !== null ? h('p', { className: 'kwy-cost', 'data-kb': 'why-question-cost' }, kt('Cette question, estimée : ', 'This question, estimated: '), h('b', null, estime)) : (v.pick.prix !== '' ? h('p', { className: 'kwy-dim' }, kt('Coût estimé : ', 'Estimated cost: ') + v.pick.prix) : null)),
             q !== null && (Number(q.input) > 0 || Number(q.output) > 0) ? h('p', { className: 'kwy-dim', 'data-kb': 'why-tokens' }, kt('{i} k tokens envoyés, dont {c} k lus du cache · {o} reçus', '{i}k tokens sent, {c}k read from the cache · {o} received').replace('{i}', String(Math.round((Number(q.input) || 0) / 1000))).replace('{c}', String(Math.round((Number(q.cached) || 0) / 1000))).replace('{o}', String(Number(q.output) || 0))) : null,
             ligneRep && ligneRep.tarif ? h('p', { className: 'kwy-dim', 'data-kb': 'why-prices' }, tarifTxt(ligneRep)) : null,
-            h('p', { 'data-kb': 'why-pick-phrase' }, phrase !== '' ? phrase : (i > 0 && parQ ? kt('Le chat garde son modèle pour le cache.', 'The chat keeps its model for the cache.') + ' ' : '') + (phrase === '' ? v.pick.phrase : '')))))
+            h('p', { 'data-kb': 'why-pick-phrase' }, phrase !== '' ? phrase : v.pick.phrase),
+            typeof t.effort === 'string' && t.effort !== '' ? h('p', { className: 'kwy-dim', 'data-kb': 'why-effort' }, kt('Réflexion : {e}', 'Thinking: {e}').replace('{e}', t.effort === 'off' ? kt('coupée', 'off') : t.effort)) : null)))
         } else if (v.cause !== '') corps.push(bloc('kept', null, kt('Modèle', 'Model'), h('p', null, (v.from !== '' ? v.from + ' · ' : '') + v.cause)))
         // Routed, and nothing could take it (local only with no local model, private data with no ZDR provider…): said, not left blank.
         else if (t.routed === true && typeof t.raison === 'string') corps.push(bloc('none', null, kt('Aucun modèle choisi', 'No model picked'), h('p', { 'data-kb': 'why-none' }, raisonTxt({ raison: t.raison, n: 0, bar: t.bar, vite: 0 }))))
@@ -2250,6 +2282,8 @@ window.__ModuleLoader__.load({
       '.kwy-pickh{display:flex;align-items:center;gap:10px}',
       '.kwy-pickh>span{display:flex;flex-direction:column}',
       '.kwy-pickh small{font-size:11.5px;color:var(--dsw-alias-label-secondary)}',
+      // A change of model ends a turn with nothing in it and sends the message again: that « Completed in 1s » above the message is not shown.
+      '[data-chat-flow-kind="turn-process"]:first-child:has(+[data-chat-flow-kind="turn-tail"]),:not([data-chat-flow-kind="user"]):not([data-chat-flow-kind="steering"])+[data-chat-flow-kind="turn-process"]:has(+[data-chat-flow-kind="turn-tail"]){display:none}',
       '.kwy-cost{font-size:13.5px}',
       '.kwy-warm{color:var(--dsw-alias-state-info-primary)}',
       '.kar-warm line{stroke:var(--dsw-alias-state-info-primary);stroke-width:2;stroke-dasharray:4 4}',
@@ -2275,7 +2309,7 @@ window.__ModuleLoader__.load({
       // The pane's pure pieces, for the tests.
       autoPane: { PENCHANTS, penchantDe, triangleDe, phraseAuto, notesRoutage, regleTxt, recetteTxt, AUTO_REGARDER },
       // « Why this model » and the demo (lot 6), for the tests.
-      why: { whyVue, whyCourt, whyPhrase, whyPrix, whyCause, whyNom, whyQuestions, whyTourDe, whySuite, whyCles, whyCout, whyChaud, KbWhyPane, KbDemoBar, KbDemoChoix },
+      why: { whyVue, whyCourt, whyPhrase, whyPrix, whyCause, whyNom, whyQuestions, whyTourDe, whySuite, whySuiteTxt, whyBouge, whyCles, whyCout, whyChaud, KbWhyPane, KbDemoBar, KbDemoChoix },
       inject: ['slots'],
       apply (ctx) {
         const slots = ctx.slots
