@@ -52,7 +52,7 @@ export const isBrowserTool = (name) => {
 
 export const isUntrustedOutputTool = (name) => {
   const n = str(name).toLowerCase()
-  return UNTRUSTED_OUTPUT_TOOLS.has(n) || n.startsWith('mcp__') || isBrowserTool(n)
+  return UNTRUSTED_OUTPUT_TOOLS.has(n) || n.startsWith('mcp__') || n === 'cua' || isBrowserTool(n)
 }
 
 // ── 1. Secret patterns (linear-time, bounded) ───────────────────────────────
@@ -646,6 +646,10 @@ export const DEFAULT_POLICY = Object.freeze({
   detectInjection: true,
   guardBrowser: true,
   browserAllowedDomains: [],
+  computerMaxUsd: 2, // what one Computer use task may spend, in dollars of model calls
+  computerDecisionModel: '', // who picks a button when its name is not clear: '' = automatic, 'off', or 'provider/model'
+  computerPlannerModel: '', // who plans a `goal` of computer_do: '' = the chat's model, or 'provider/model'
+  computerRecipes: false, // plans that worked, proposed again (computer-recipes.mjs): prepared, off
   allowRules: []
 })
 
@@ -665,6 +669,10 @@ export function normalisePolicy (raw) {
     detectInjection: o.detectInjection !== false,
     guardBrowser: o.guardBrowser !== false,
     browserAllowedDomains,
+    computerMaxUsd: typeof o.computerMaxUsd === 'number' && o.computerMaxUsd >= 0.1 && o.computerMaxUsd <= 100 ? Math.round(o.computerMaxUsd * 100) / 100 : DEFAULT_POLICY.computerMaxUsd,
+    computerDecisionModel: typeof o.computerDecisionModel === 'string' && /^(?:off|[\w.-]+\/[\w./:-]+)?$/.test(o.computerDecisionModel) && o.computerDecisionModel.length <= 200 ? o.computerDecisionModel : DEFAULT_POLICY.computerDecisionModel,
+    computerPlannerModel: typeof o.computerPlannerModel === 'string' && /^(?:[\w.-]+\/[\w./:-]+)?$/.test(o.computerPlannerModel) && o.computerPlannerModel.length <= 200 ? o.computerPlannerModel : DEFAULT_POLICY.computerPlannerModel,
+    computerRecipes: o.computerRecipes === true,
     allowRules
   }
 }

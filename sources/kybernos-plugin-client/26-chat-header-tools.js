@@ -1651,7 +1651,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
       // line this page cannot edit safely (an expression, a line it does not know) shows the switch greyed, with the reason.
       const kbt2Switch = (e, compact) => {
         const on = e.disabled !== true
-        const why = e.canSwitch === true ? null : (e.switchWhy === 'expression'
+        const why = e.builtin === true && on !== true && e.blocked !== null && e.blocked !== undefined ? kbe(String(e.blocked)) : e.canSwitch === true ? null : (e.switchWhy === 'expression'
           ? kbToolsTxt({ fr: 'Sa ligne « disabled » est une expression dans le fichier de config : modifie-la à la main.', en: 'Its "disabled" line is an expression in the config file: edit it by hand.' })
           : kbToolsTxt({ fr: 'Cette page ne sait pas modifier la ligne de cet outil.', en: 'This page cannot edit this tool’s line.' }))
         const label = on ? kbToolsTxt({ fr: 'Activé', en: 'On' }) : kbToolsTxt({ fr: 'Désactivé', en: 'Off' })
@@ -1659,7 +1659,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
           ? kbToolsTxt({ fr: 'Désactiver sans désinstaller : Kybernos ne le charge plus, la ligne reste dans la config.', en: 'Switch off without uninstalling: Kybernos stops loading it, the line stays in the config.' })
           : kbToolsTxt({ fr: 'Réactiver : Kybernos le charge de nouveau.', en: 'Switch back on: Kybernos loads it again.' }))
         return h('button', { type: 'button', key: 'sw', className: 'kbt2-sw' + (on ? ' on' : ''), role: 'switch', 'aria-checked': on ? 'true' : 'false', 'data-kb': 'tool-switch',
-          'aria-label': kbToolsTxt({ fr: 'Activé : ', en: 'Enabled: ' }) + String(e.label), title: title, disabled: busy !== null || e.canSwitch !== true,
+          'aria-label': kbToolsTxt({ fr: 'Activé : ', en: 'Enabled: ' }) + String(e.label), title: title, disabled: busy !== null || e.canSwitch !== true || why !== null,
           onClick: () => envoyer(e.id, on ? 'disable' : 'enable', false) },
         h('span', { className: 'kbt2-sw-track', 'aria-hidden': 'true' }, h('span', { className: 'kbt2-sw-knob' })),
         compact === true ? null : h('span', { className: 'kbt2-sw-txt' }, busy === e.id + ':' + (on ? 'disable' : 'enable') ? '…' : label))
@@ -1674,7 +1674,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
             const actif = actifs.filter((d) => d.id === e.driver)[0]
             if (primaryOnly !== true) out.push(h('span', { className: 'kbt2-pilote', key: 'actif' }, kbe('Driver') + kbfSep() + kbe(String(actif !== undefined ? actif.label : e.driver))))
           }
-          out.push(h('button', { type: 'button', key: 'rm', className: 'kbo-btn', disabled: busy !== null, 'data-kb': 'tool-revert', title: primaryOnly === true ? kbe('Remove (restore the backup)') : null, style: { whiteSpace: 'nowrap' }, onClick: () => envoyer(e.id, 'revert', false) },
+          if (e.builtin !== true) out.push(h('button', { type: 'button', key: 'rm', className: 'kbo-btn', disabled: busy !== null, 'data-kb': 'tool-revert', title: primaryOnly === true ? kbe('Remove (restore the backup)') : null, style: { whiteSpace: 'nowrap' }, onClick: () => envoyer(e.id, 'revert', false) },
             busy === e.id + ':revert' ? kbe('Removing…') : (primaryOnly === true ? kbe('Remove') : kbe('Remove (restore the backup)'))))
           return out
         }
@@ -1730,11 +1730,13 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
               bg.saving ? kbToolsTxt({ fr: 'Enregistrement…', en: 'Saving…' }) : kbToolsTxt({ fr: 'Enregistrer', en: 'Save' }))) : null,
           bg.msg !== null ? h('div', { style: { fontSize: 11.5, color: 'var(--dsw-alias-label-secondary)' } }, bg.msg) : null)
       }
+      // Computer use is a beta (decided 2026-12-18): the word is on its card and on its row, in English in every language.
+      const kbt2Beta = (e) => e.id !== 'computer-use' ? null : h('span', { 'data-kb': 'tool-beta', style: { marginLeft: 8, padding: '1px 7px', borderRadius: 999, border: '1px solid var(--dsw-alias-border-l1)', fontSize: 11, fontWeight: 500, color: 'var(--dsw-alias-label-secondary)', verticalAlign: 'middle' } }, 'Beta')
       const kbt2Card = (e, profile, total) => h('article', { className: 'kbt2-card', key: e.id, 'data-kb': 'tool-card' },
         h('div', { className: 'kbt2-card-tete' },
           kbt2Tile(e, false),
           h('div', { className: 'kbt2-card-nom' },
-            h('div', { className: 'kbt2-card-titre' }, kbe(String(e.label))),
+            h('div', { className: 'kbt2-card-titre' }, kbe(String(e.label)), kbt2Beta(e)),
             h('div', { className: 'kbt2-card-sous' }, String(e.prefix !== null && e.prefix !== undefined ? e.prefix : (e.slot !== null && e.slot !== undefined ? e.slot : e.id)))),
           kbt2Pill(e)),
         h('div', { className: 'kbt2-card-desc' },
@@ -1750,7 +1752,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
         h('div', { className: 'kbt2-l-outil' },
           kbt2Tile(e, true),
           h('div', { className: 'kbt2-l-nom' },
-            h('div', { className: 'kbt2-l-titre' }, String(e.label)),
+            h('div', { className: 'kbt2-l-titre' }, String(e.label), kbt2Beta(e)),
             h('code', { className: 'kbt2-l-ns' }, String(e.prefix !== null && e.prefix !== undefined ? e.prefix : e.id)))),
         h('span', { className: 'kbt2-l-type' }, kbt2Type(e)),
         h('span', { className: 'kbt2-l-statut' }, kbt2Pill(e)),

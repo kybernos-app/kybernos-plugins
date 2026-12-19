@@ -2,3 +2,16 @@
 - insert:
     - id: kybernos-guard
       name: '@local/kybernos-guard'
+
+# Computer use: the engine ships its driver switched on. Here it is off until the person turns it on in Settings > Tools, it cannot start
+# without this guard (the service computerGuard), and the model gets the plain `cua` tool, never programs. A profile that names these
+# rows again only changes what it names. On an engine without them the loader says so in its log and goes on.
+- id: cua-provider-registry
+  disabled: true
+- id: cua-macos
+  disabled: true
+  inject: [cuaEnabled, computerGuard]
+  config:
+    agentPreset: false
+    # The engine's manual is written for `cua` and asks to be read before anything: a wasted call in 8 tasks of 10 (2026-12-19). What it protects is held by the guard's rules.
+    offerSkill: false

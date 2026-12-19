@@ -6,7 +6,7 @@ A soft takeoff opens the product to a small invited audience, with a way back. T
 
 | File | What it holds |
 |---|---|
-| `cases.json` | The matrix: 86 cases in six waves, each with a priority, a runner (script, cheap agent or owner), an environment and a status |
+| `cases.json` | The matrix: 96 cases in six waves, each with a priority, a runner (script, cheap agent or owner), an environment and a status |
 | `plugins.json` | The proposed bundle freeze: which of the 61 packages stay on, which go off for the takeoff, and why |
 | `tester-brief.md` | The brief and the verdict format for the cheap tester (`.claude/agents/takeoff-tester.md` loads it) |
 | `ledger.md` | The defect ledger, text only, written by the lead session |
@@ -33,7 +33,7 @@ The owner's order: what is visible first, then models, the cloud computer, billi
 | Wave | Focus | Runs on | Cases (ready now) | Exit |
 |---|---|---|---|---|
 | W0 | Gates and environment | none / replica | 9 (8) | gates green, preflight proves a request reaches the server for both accounts, canaries behave |
-| W1 | What a person sees: first run, new chat, every page, Settings, languages, phone, five walkthroughs | sandbox + replica | 23 (21) | all P0 pass, ledger has no P0/P1 |
+| W1 | What a person sees: first run, new chat, every page, Settings, languages, phone, five walkthroughs | sandbox + replica | 33 (29) | all P0 pass, ledger has no P0/P1 |
 | W2 | Model consumption: Kybernos model, own key, local, free, failures, credit, several accounts | sandbox + replica | 14 (9) | same |
 | W3 | Cloud computer, account B | the server repo's play server + real Fly machines | 13 (6) | same, plus egress played on a real Linux machine (done 2026-11-03: `played` = played by hand on real resources, the kit is in the archive) |
 | W4 | Subscription, billing, team sharing | replica, then staging | 20 (10) | same, plus Stripe test-mode paths |
@@ -90,7 +90,7 @@ run a wave → verdict files → triage → ledger row → fix (one branch per d
 - **Fixes** follow `AGENTS.md`: zero new engine patches, the dead-code rider, English in new text. A fix merges into `dev` only when its case and its ring are green, and gets a cheap regression test so the case becomes a permanent script.
 - **Flaky.** A case that fails once and passes twice on re-run is `flaky` in the ledger and is not counted red (the rule of `run-all-tests.mjs`).
 - **Stop rules.** A `STOP` file in the output folder ends a run between two checks (`check-all-live.mjs` already honours it); any run that reaches port 3080 is aborted; each wave has a token cap.
-- **Time and cost.** Measured on the light wave: a Haiku tester that reads the brief and `cases.json` spends 70k to 100k tokens on a trivial scripted case (three runs: 71k, 87k, 99k, mostly re-read context), far above the 5k first assumed. So **a script case is run by `scripts/soft-takeoff-run.mjs` and costs no model token**; Haiku runs the 12 agent cases (about 150k each, still an estimate: about 1.8M tokens) and re-does one script case in five as a cross-check (about 10 x 80k). The lead pastes the case into the prompt instead of letting the tester read the matrix. The 116-check battery of 2026-10-30 took about 3 hours, so the 20 ready W1 scripts are roughly half an hour; say the duration before each run and replay only suspects on a fresh sandbox. The matrix has 58 scripted cases and 12 agent cases. The other 16 cases are the owner's.
+- **Time and cost.** Measured on the light wave: a Haiku tester that reads the brief and `cases.json` spends 70k to 100k tokens on a trivial scripted case (three runs: 71k, 87k, 99k, mostly re-read context), far above the 5k first assumed. So **a script case is run by `scripts/soft-takeoff-run.mjs` and costs no model token**; Haiku runs the 20 agent cases (about 150k each, still an estimate: about 3M tokens) and re-does one script case in five as a cross-check (about 10 x 80k). The lead pastes the case into the prompt instead of letting the tester read the matrix. The 116-check battery of 2026-10-30 took about 3 hours, so the 17 ready W1 scripts are roughly half an hour; say the duration before each run and replay only suspects on a fresh sandbox. The matrix has 60 scripted cases and 20 agent cases. The other 16 cases are the owner's.
 
 ## 7. Running it, once the go is given
 
