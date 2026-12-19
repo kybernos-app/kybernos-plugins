@@ -4,7 +4,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { STEPS_TOOL } from './computer-steps.mjs'
 import { execFile } from 'node:child_process'
-import { readRunning } from './computer-instant.mjs'
+import { readFront, readRunning } from './computer-instant.mjs'
 import { createGuardEngine, mountGuardHooks, mountRoutes, publishGuardSeam } from './guard-host.mjs'
 
 export const name = 'kybernos-guard'
@@ -15,6 +15,10 @@ export function apply (ctx) {
   try {
     const engine = createGuardEngine({ dir: guardDir() })
     if (process.platform === 'darwin') engine.runningApps = () => new Promise((resolve, reject) => { execFile('/usr/bin/lsappinfo', ['list'], { timeout: 500, maxBuffer: 4e6 }, (e, out) => { const apps = e ? [] : readRunning(out); if (apps.length === 0) reject(e || new Error('none')); else resolve(apps) }) })
+    if (process.platform === 'darwin') {
+      const ask = (args) => new Promise((resolve, reject) => { execFile('/usr/bin/lsappinfo', args, { timeout: 500 }, (e, out) => (e ? reject(e) : resolve(String(out).trim()))) })
+      engine.frontApp = async () => { const front = await ask(['front']); return front === '' ? null : readFront(await ask(['info', '-only', 'bundleid', front])) } // about 10 ms, asked around each Computer use call
+    }
     publishGuardSeam(engine)
 
     const startHooks = () => mountGuardHooks(ctx, engine)

@@ -16,6 +16,7 @@
 // Money is counted on every model call of the task, whatever its outcome: a task that fails has used its tokens too. `maxTokens` stands in when the model has no known price.
 export const BUDGET = Object.freeze({ maxSteps: 120, maxMs: 15 * 60 * 1000, maxUsd: 2, maxTokens: 3000000 })
 export const MAX_REPLANS = 2 // how many times a plan of computer_do that failed may be made again in one task
+export const SENT_BEFORE = ' This step itself was sent.' // after a pause found once the call had run
 export const FRESH_MS = 60 * 1000 // a focus or a site older than this is no longer known: the person uses the same computer
 export const SNAPSHOT_MS = 3 * 60 * 1000
 const MAX_SESSIONS = 200
@@ -197,6 +198,7 @@ export function readTree (tree) {
     // A web button often carries its words in a child: a control without words of its own borrows them.
     for (const up of open) if (up.own === '' && !up.text && el.label !== '' && up.label.length < 200) up.label = (up.label + ' ' + el.label).trim()
     const up = open[open.length - 1]
+    if (el.role === 'AXStaticText' && el.value !== '') { const body = open.find((x) => x.text && x.role === 'AXWebArea'); if (body !== undefined) body.value += (body.value === '' ? '' : '\n') + el.value } // a message holds its text in lines of their own
     if (el.text && el.name === '' && ((last !== null && last.level === el.level && last.role === 'AXStaticText' && saysPassword(last.label)) || (up !== undefined && ['AXGroup', 'AXCell', 'AXRow'].includes(up.role) && saysPassword(up.name)))) el.secure = true
     // A form often has its words beside the field, not on it (« Subject: » in Mail).
     if (el.text && el.name === '' && last !== null && last.level === el.level && last.role === 'AXStaticText' && /^.{1,40}[:：]$/.test(last.label.trim())) el.name = el.label = last.label.trim().replace(/\s*[:：]$/, '')
@@ -334,12 +336,13 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
   const PASSIVE = new Set([...CONTENT_ROLES, 'AXTab', 'AXRadioButton', 'AXPopUpButton', 'AXMenuButton'])
   const signOf = (el) => [el.role, el.subrole, el.identifier, el.name || el.label].join('|')
   const deedOf = (kind, el, more = '') => (!el || el.secure || (kind === 'press' && (el.text || PASSIVE.has(el.role))) ? null : kind + ' ' + more + ' ' + signOf(el))
+  const selectsAll = (p) => fold(p.key) === 'a' && Array.isArray(p.modifiers) && p.modifiers.length === 1 && p.modifiers[0] === 'command'
   const callOf = (s, method, p) => {
     const snap = s.snapshots.get(str(p.snapshotId)), el = snap === undefined ? undefined : snap.elements.get(String(p.elementId))
     const focus = (s.seen.get(p.appHandle) || {}).focus
     if (method === 'click' || method === 'invoke' || (method === 'performAction' && ['press', 'pick', 'open', 'confirm'].includes(fold(p.action).replace(/^ax/, '')))) return deedOf('press', el)
     if (method === 'typeText' || method === 'paste') return deedOf('type', focus, str(p.text))
-    if (method !== 'pressKey') return null
+    if (method !== 'pressKey' || selectsAll(p)) return null
     const keys = [...(Array.isArray(p.modifiers) ? p.modifiers : []), ...(str(p.key).length > 1 ? str(p.key).split('+') : [str(p.key)])].map(fold)
     return FREE_KEYS.has(keys[keys.length - 1].replace(/[^a-z0-9]/g, '')) ? null : deedOf('key', focus, keys.join('+'))
   }
@@ -548,7 +551,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       const s = stateOf(session)
       if (args.method === 'getApp') {
         if (!isObj(value) || str(value.appHandle) === '') return block('unreadable', 'The answer of the driver could not be read.', 'Réponse illisible.')
-        s.apps.set(value.appHandle, { name: str(value.name).slice(0, 60) || 'this app', denied: isDeniedApp(value), browser: isBrowserApp(value) })
+        s.apps.set(value.appHandle, { name: str(value.name).slice(0, 60) || 'this app', denied: isDeniedApp(value), browser: isBrowserApp(value), bundleId: str(value.bundleId), front: undefined })
         return s.apps.get(value.appHandle).denied ? appRefused() : null
       }
       const p = isObj(args.params) ? args.params : {}
@@ -558,7 +561,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       if (args.method === 'performAction' && str(p.action) === 'AXWebArea.AXFocused.Set' && !(isObj(value) && value.dispatched === false)) {
         const el = (s.snapshots.get(str(p.snapshotId)) || { elements: new Map() }).elements.get(String(p.elementId))
         s.led = el !== undefined && el.text ? { handle: str(p.appHandle), sign: signOf(el) } : null
-      } else if (!FREE.has(args.method) && !['getState', 'typeText'].includes(args.method)) s.led = null
+      } else if (!FREE.has(args.method) && !['getState', 'typeText'].includes(args.method) && !(args.method === 'pressKey' && (selectsAll(p) || (p.key === 'left' && !p.modifiers)))) s.led = null // select all, then left: how its text cursor is put there
       if (args.method !== 'getState') { acted(s, args.method, p, false); return null }
       if (!isObj(value) || str(value.snapshotId) === '' || typeof value.tree !== 'string') return block('unreadable', 'The answer of the driver could not be read.', 'Réponse illisible.')
       const app = s.apps.get(str(value.appHandle))
@@ -596,6 +599,19 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       }
       return null
     },
+    /**
+     * Which application has the person's keyboard, asked around every call that acts or reads a window. One that was behind and is now in front takes what the person types: the task
+     * pauses there, whoever brought it (Mail came forward by itself 0.2 s after a click of Kaby, and letters meant for a chat went into the draft, 2026-12-19). `bundleId`: null when not known.
+     */
+    inFront (session, args, bundleId) {
+      const s = stateOf(session), app = s.apps.get(str(isObj(args) && isObj(args.params) ? args.params.appHandle : ''))
+      if (app === undefined || !app.bundleId || typeof bundleId !== 'string' || s.paused !== null) return null
+      const before = app.front
+      app.front = bundleId === app.bundleId
+      if (before !== false || !app.front) return null
+      pause(s, app.name, 'front')
+      return pausedVerdict(s)
+    },
     /** Whether nothing was done yet for this request. */
     untouched (session) { const s = stateOf(session); return s.deeds.length === 0 && s.puts.size === 0 && !s.stopped && s.paused === null },
     /** The plan says that the next thing it does is meant to be done once more. */
@@ -609,6 +625,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       halted = false
       const s = sessions.get(str(session) || 'none')
       if (s === undefined) return
+      for (const app of s.apps.values()) app.front = undefined // where the person has it now is their choice
       s.steps = 0; s.since = null; s.usd = 0; s.tokens = 0; s.unpriced = 0; s.driving = false; s.stopped = false; s.told = false; s.paused = null; s.failed = 0; s.grant = null; s.deeds = []; s.puts.clear(); s.order = 0; s.again = null; s.views.clear(); s.snapshots.clear(); s.seen.clear(); s.fields.clear()
     },
     /** One model call of the task: its price in dollars, or null when the model has none that is known. */
