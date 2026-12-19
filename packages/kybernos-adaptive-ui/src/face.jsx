@@ -185,10 +185,10 @@ const Card = ({ face, size, foot, go, act }) => (
   </div>
 )
 
-/** A face, at the size of its widget, with the name under it. `age` says when the figures were read. */
-export const Face = ({ face, size, age, act, open }) => (
+/** A face, at the size of its widget, with the name under it. `age` says when the figures were read; no `sheet` where the page already has the styles. */
+export const Face = ({ face, size, age, act, open, sheet = true }) => (
   <div className="kf-stage" data-open={on(open)} onClick={open && ((e) => !e.target.closest("a, button") && open())}>
-    <style>{css}</style>
+    {sheet && <style>{css}</style>}
     <Card face={face} size={size} foot={[face.foot, age].filter(Boolean).join(" · ")} go={face.go} act={act} />
     <span className="kf-mark">Kaby</span>
   </div>

@@ -1,5 +1,5 @@
 import React from "react"
-import { beforeHosting, hostTables, onlinePages, putPage, recipeFor, standing, why } from "./online.js"
+import { beforeHosting, hostTables, onlinePages, openWeb, putPage, recipeFor, standing, why } from "./online.js"
 import { readAgain } from "./trade-store.js"
 
 const many = (n, one, more = one + "s") => `${n.toLocaleString("fr-FR")} ${n > 1 ? more : one}`
@@ -48,9 +48,24 @@ function Hosting({ db, card, host, pick }) {
   )
 }
 
-/** Who opens which page. Only a page for clients can be opened by everybody: the others show rows. */
+/** Opens the people page of the web app, signed in. The tab is opened at once, inside the press, or the browser refuses it. */
+async function invite(db) {
+  const tab = window.open("", "_blank")
+  if (!tab) throw Error("Le navigateur a bloqué le nouvel onglet. Autorise-le, puis réessaie.")
+  tab.opener = null
+  try {
+    const url = new URL(await openWeb(db))
+    url.searchParams.set("to", "people")
+    tab.location.href = url.href
+  } catch (e) {
+    tab.close()
+    throw e
+  }
+}
+
+/** Who opens which page. Only a page for clients can be opened by everybody: the others show rows, so they are for the team at most. */
 export function Publish({ app, db, online, children }) {
-  const forms = app.pages.filter((p) => p.kind === "form")
+  const { pages } = app
   const now = (p) => standing(app, p, online.pages)
   const [want, set] = React.useState({})
   const [card, know] = React.useState(null)
@@ -64,7 +79,8 @@ export function Publish({ app, db, online, children }) {
     beforeHosting(db.id).then((c) => { if (here) { know(c); pick(c.hosts?.find((h) => h.id === c.lastHost)?.id ?? c.hosts?.[0]?.id ?? "") } }, (e) => here && say({ bad: true, text: e.message }))
     return () => { here = false }
   }, [db.hosted, db.id])
-  const todo = forms.filter((p) => (open(p) ? now(p) !== "same" : now(p) !== "none"))
+  const team = pages.some((p) => p.kind !== "form" && open(p))
+  const todo = pages.filter((p) => (open(p) ? now(p) !== "same" : now(p) !== "none"))
   const verb = todo.every((p) => !open(p)) && todo.length ? "Unpublish" : todo.every((p) => now(p) === "old") && todo.length ? "Update" : "Publish"
   const ready = todo.length > 0 && online.pages && (db.hosted || (card?.can && host))
   const go = async () => {
@@ -74,10 +90,10 @@ export function Publish({ app, db, online, children }) {
         work("Envoi de tes Tables. Cela peut prendre une minute.")
         await hostTables(db.id, host)
       }
-      work("Mise à jour de la page.")
+      work("Mise à jour des pages.")
       for (const p of todo) online.put(await putPage(db.id, p.id, open(p) ? recipeFor(app, p) : null))
       set({})
-      say({ text: verb === "Unpublish" ? "La page n’est plus en ligne." : "La page est en ligne." })
+      say({ text: (verb === "Unpublish" ? ["La page n’est plus en ligne.", "Les pages ne sont plus en ligne."] : ["La page est en ligne.", "Les pages sont en ligne."])[todo.length > 1 ? 1 : 0] })
     } catch (e) {
       say({ bad: true, text: e.message })
     }
@@ -88,22 +104,22 @@ export function Publish({ app, db, online, children }) {
   return (
     <div className="kapg-pub" data-kb="kybernos-adaptive-ui-publish">
       <div>
-        {app.pages.map((p) => {
+        {pages.map((p) => {
           const url = online.pages?.find((o) => o.recipe.id === p.id)?.url
           return (
             <div className="kapg-who" key={p.id}>
-              <div><b>{p.name}</b>{p.kind !== "form" ? <small>Reste sur ton ordinateur</small> : now(p) === "old" ? <small>En ligne, sans ton dernier changement</small> : url && <small>En ligne</small>}</div>
-              {p.kind === "form"
-                ? <div className="kapg-seg" role="group" aria-label={`Qui ouvre « ${p.name} »`}>{[[false, "Only me"], [true, "Everyone"]].map(([v, text]) => <button type="button" key={text} aria-pressed={open(p) === v} disabled={Boolean(busy)} onClick={() => set({ ...want, [p.id]: v })}>{text}</button>)}</div>
-                : <span>Only me</span>}
+              <div><b>{p.name}</b><small>{now(p) === "old" ? "En ligne, sans ton dernier changement" : url ? "En ligne" : "Sur ton ordinateur"}</small></div>
+              <div className="kapg-seg" role="group" aria-label={`Qui ouvre « ${p.name} »`}>{[[false, "Only me"], [true, p.kind === "form" ? "Everyone" : "My team"]].map(([v, text]) => <button type="button" key={text} aria-pressed={open(p) === v} disabled={Boolean(busy)} onClick={() => set({ ...want, [p.id]: v })}>{text}</button>)}</div>
               {p.kind === "form" && open(p) && <Shows page={p} db={db} />}
-              {url && <div className="kapg-links"><a href={url} target="_blank" rel="noreferrer">View page</a><button type="button" className="quiet" onClick={() => copy(url)}>Copy link</button></div>}
+              {url && <div className="kapg-links">{p.kind === "form" && <a href={url} target="_blank" rel="noreferrer">View page</a>}<button type="button" className="quiet" onClick={() => copy(url)}>Copy link</button></div>}
             </div>
           )
         })}
-        {!db.hosted && forms.some(open) && <Hosting db={db} card={card} host={host} pick={pick} />}
+        {team && <p className="kapg-hint">My team : seules les personnes que tu invites ouvrent ces pages, une fois connectées. Chacune voit et modifie ce que son profil permet.</p>}
+        {!db.hosted && pages.some(open) && <Hosting db={db} card={card} host={host} pick={pick} />}
         {online.failed && <p role="alert">{online.failed}</p>}
-        {(todo.length > 0 || !forms.some(open)) && <button type="button" className="main" disabled={!ready || Boolean(busy)} onClick={trusted(go)}>{verb}</button>}
+        {(todo.length > 0 || !pages.some(open)) && <button type="button" className="main" disabled={!ready || Boolean(busy)} onClick={trusted(go)}>{verb}</button>}
+        {db.hosted && team && <button type="button" className="quiet" disabled={Boolean(busy)} onClick={trusted(() => { say(null); invite(db.id).catch((e) => say({ bad: true, text: e.message })) })}>Invite people</button>}
         {(busy || notice) && <p role={notice?.bad && !busy ? "alert" : "status"}>{busy || notice.text}</p>}
       </div>
       {children}

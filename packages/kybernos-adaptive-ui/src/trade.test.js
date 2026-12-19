@@ -4,7 +4,8 @@ import { patch, validate } from "./contract.js"
 import { decode, project } from "./store.js"
 import { badgeOf, blockOf, cardOf, compute, nextOf, present, shown } from "./trade.js"
 import { keep, keptFor, readView } from "./trade-store.js"
-import { TOOL, VIEW_POINT, offerTool, offeredViews, tellPoint, viewTool, validateView, viewsGuide, viewsHandler } from "../views.mjs"
+import { TOOL, VIEW_POINT, offerTool, offeredViews, tellPoint, viewTool, viewsGuide, viewsHandler } from "../views.mjs"
+import { validateView } from "../view-check.mjs"
 
 const both = (t) => ({ en: t, fr: t })
 const raw = () => ({

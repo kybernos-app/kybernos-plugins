@@ -42,13 +42,15 @@ export function changesOf(app) {
 export const boardKey = (page) => JSON.stringify([page.object, page.by, page.steps])
 
 const rowsOf = (records, object) => list(records[object]?.records).filter((r) => r && !r.deleted && r.values)
-/** The pictures a row holds in one field, at most three, each with the address of the file on this computer. */
-export const picturesOf = (db, object, row, field) =>
+/** Where a file of a row is on this computer. */
+const fileHere = (db, q) => "/kybernos-db/file?" + new URLSearchParams({ db, ...q })
+/** The pictures a row holds in one field, at most three, each with its address. */
+export const picturesOf = (db, object, row, field, fileUrl = fileHere) =>
   list(field && row.values[field]).filter((f) => /^image\/(png|jpeg|webp|gif|avif)$/.test(f?.type)).slice(0, 3)
-    .map((f) => ({ name: String(f.name ?? ""), url: "/kybernos-db/file?" + new URLSearchParams({ db: db.id, object, id: row.id, field, hash: f.hash }) }))
+    .map((f) => ({ name: String(f.name ?? ""), url: fileUrl(db.id, { object, id: row.id, field, hash: f.hash }) }))
 
 /** One page with its rows: `{ status: "missing", what }`, or `{ status: "ready", … }` with what its kind draws. */
-export function readPage(page, base, state, records) {
+export function readPage(page, base, state, records, fileUrl) {
   const db = findDb(state, undefined, base)
   if (!db) return { status: "missing", what: "" }
   if (page.kind === "home") return { status: "ready", widgets: page.widgets.map((w) => compute({ ...w.view, base }, state, records)) }
@@ -62,7 +64,7 @@ export function readPage(page, base, state, records) {
   if (!t) return { status: "missing", what: page.object }
   const cards = (p, fields) => rowsOf(records, p.object).map((r) => ({
     id: r.id, row: r.values, title: r.values[p.title], note: p.note && r.values[p.note], amount: typeof r.values[p.amount] === "number" ? r.values[p.amount] : null,
-    pictures: picturesOf(db, p.object, r, p.picture), fields,
+    pictures: picturesOf(db, p.object, r, p.picture, fileUrl), fields,
   }))
   const total = (rows) => rows.reduce((n, r) => n + (r.amount ?? 0), 0)
   if (page.kind === "board") {

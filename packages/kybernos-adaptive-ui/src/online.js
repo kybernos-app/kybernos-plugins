@@ -1,6 +1,7 @@
-// The page for clients on the web: what is online now, and the presses that change it. All of it goes through the Publish of the person's own Tables (kybernos-db): nothing is sent
+// The pages of an App on the web, for clients or for the team: what is online now, and the presses that change it. All of it goes through the Publish of the person's own Tables (kybernos-db): nothing is sent
 // anywhere else, and the key of the web app never reaches this page.
 import { recipeOf } from "../../kybernos-webapp-creator/templates/tables/lib/client-recipe.mjs"
+import { teamRecipe } from "./team.js"
 
 const WHY = {
   unreachable: "Ton ordinateur cloud ne répond pas. Réessaie dans un moment.",
@@ -32,7 +33,7 @@ async function ask(path, body, send, ms = 30000) {
 }
 
 /** What goes online for one page: its recipe, never a row. */
-export const recipeFor = (app, page) => recipeOf({ ...page, shop: page.shop || app.name })
+export const recipeFor = (app, page) => (page.kind === "form" ? recipeOf({ ...page, shop: page.shop || app.name }) : teamRecipe({ ...page, shop: app.name }))
 /** `none`, `same` as the page on screen, or `old`. */
 export function standing(app, page, online) {
   const there = online?.find((p) => p.recipe.id === page.id)
@@ -45,6 +46,8 @@ export const onlinePages = (db, send = fetch) =>
 export const putPage = async (db, page, recipe, send = fetch) => (await ask("page", { db, page, recipe }, send)).pages
 /** What sending the Tables to a cloud computer means, and the computers there are. */
 export const beforeHosting = (db, send = fetch) => ask("publish-check?db=" + encodeURIComponent(db), null, send)
+/** The address that opens the web app of the Tables as its owner: for ten minutes, once. */
+export const openWeb = async (db, send = fetch) => (await ask("open-web", { db }, send)).url
 /** Sends the Tables to that computer: it can take a minute or two. */
 export const hostTables = (db, host, send = fetch) => ask("publish", { db, host, confirm: true }, send, 300000)
 /** Takes off the pages that are about to disappear here: one that stayed online would have nobody to take it off. */

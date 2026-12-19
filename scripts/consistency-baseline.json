@@ -1,6 +1,10 @@
 {
   "note": "Written by scripts/test-consistency-guards.mjs --update. A value may leave this file at any time; it may only enter it in a reviewed diff.",
   "cssPrefixes": {
+    "kapg": [
+      "kybernos-adaptive-ui",
+      "kybernos-webapp-creator"
+    ],
     "kas": [
       "kybernos-mobile",
       "kybernos-plugin"
@@ -135,6 +139,10 @@
     "kbv": [
       "kybernos-mobile",
       "kybernos-plugin"
+    ],
+    "kf": [
+      "kybernos-adaptive-ui",
+      "kybernos-webapp-creator"
     ],
     "kml": [
       "kybernos-modeles-locaux",

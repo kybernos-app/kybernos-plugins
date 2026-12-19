@@ -26,6 +26,7 @@ import { invitationFault, normEmail, readInvitationToken } from './lib/invitatio
 import { invitePage, notice, peoplePage } from './lib/html.mjs'
 import { linkOnlyMailer, makeResendMailer } from './lib/mailer.mjs'
 import { mountPages } from './lib/pages.mjs'
+import { mountTeamPages, teamPagesFor } from './lib/team-pages.mjs'
 import { makePeople } from './lib/people.mjs'
 import { DEFAULT_REGION, erasePerson } from './lib/privacy.mjs'
 import { makeLimiter } from './lib/ratelimit.mjs'
@@ -298,7 +299,7 @@ export async function buildApp ({ dataDir, authSecret, bootKey, publicUrl, port,
     const done = await openOwner(r.email, deviceHeaders(c))
     if (!done.ok) return c.html(notice('Could not open', 'The owner could not be opened. Try a new link.'), 500)
     note('owner.open', c, { actor: store.owner()?.user_id })
-    return redirect('/', done.headers.getSetCookie())
+    return redirect(c.req.query('to') === 'people' ? '/people' : '/', done.headers.getSetCookie())
   })
 
   // ── the page: the same files for everyone, held in memory; the page asks /api/me who is there and shows the sign-in when nobody is ──
@@ -329,8 +330,9 @@ export async function buildApp ({ dataDir, authSecret, bootKey, publicUrl, port,
   app.get('/api/apps', needMember, (c) => {
     const out = []
     for (const slug of apps.slugs()) {
-      const s = apps.door(slug, c.get('me').actor).state()
-      if (s.ok) for (const d of s.dbs) out.push({ slug, ...d })
+      const d = apps.door(slug, c.get('me').actor)
+      const s = d.state()
+      if (s.ok) for (const db of s.dbs) out.push({ slug, ...db, pages: teamPagesFor(d, pages.team(slug), slug) })
     }
     // the server that hosts the space reads when a member last used it, to know whether the computer may sleep; a member is not told when others last came
     return c.json({ ok: true, apps: out, ...(c.get('bearer') === true && lastMemberRequest !== null ? { last_request_at: new Date(lastMemberRequest).toISOString() } : {}) })
@@ -373,8 +375,9 @@ export async function buildApp ({ dataDir, authSecret, bootKey, publicUrl, port,
   // ── the owner's way in and out for an app: bundles, snapshots, release (lib/transfer.mjs) ──
   transfer.mount(app, { needMember, needOwner })
 
-  // ── the pages the owner opened to everybody, where a visitor leaves a request (lib/pages.mjs) ──
-  mountPages({ app, guards: { needMember, needOwner }, apps, appsDir: join(dataDir, 'apps'), limits, ipOf, logRefusal, note, csrfFor, log })
+  // ── the pages the owner put online: for everybody, where a visitor leaves a request (lib/pages.mjs), and for the team (lib/team-pages.mjs) ──
+  const pages = mountPages({ app, guards: { needMember, needOwner }, apps, appsDir: join(dataDir, 'apps'), limits, ipOf, logRefusal, note, csrfFor, log })
+  mountTeamPages({ app, session, apps, recipes: pages.team, csrfFor })
 
   // ── people: the owner's, as an API and as a plain page over the same calls ──
   /** Ends a person's sessions and erases their account, their sign-in, their invitations and their address in the activity log (lib/privacy.mjs). */
@@ -487,7 +490,10 @@ export async function buildApp ({ dataDir, authSecret, bootKey, publicUrl, port,
     const r = await accept({ token: f.token, email: f.email, name: f.name, password: f.password, headers: deviceHeaders(c) })
     if (r.status !== 200) return c.html(invitePage({ token: String(f.token ?? ''), email: normEmail(f.email), csrf: csrfFor(c), error: r.message }), r.status)
     note('invite.accepted', c, { actor: r.userId, subject: r.userId, detail: { role: r.role, email: r.address } })
-    return redirect('/', r.headers.getSetCookie())
+    // a colleague arrives on the first page made for them, when there is one
+    const actor = actorOf({ user_id: r.userId, role: r.role })
+    const first = apps.slugs().flatMap((slug) => teamPagesFor(apps.door(slug, actor), pages.team(slug), slug))[0]
+    return redirect(first?.at ?? '/', r.headers.getSetCookie())
   })
   app.post('/api/invitations/accept', async (c) => {
     const lim = limits.accept.hit(ipOf(c))

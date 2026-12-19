@@ -319,7 +319,7 @@ async function signIn (email, password) {
   if (r.status === 401 || r.status === 400) return { ok: false, message: 'That email and password do not match.' }
   if (!r.ok) return { ok: false, message: m.readAnswer(r.status, r.body).message }
   S.notice = ''
-  await boot()
+  await boot(true)
   return { ok: true }
 }
 
@@ -394,7 +394,13 @@ const actions = {
 
 // ── start ──
 let listening = false
-async function boot () {
+/** A page for the team the person came from (its sign-in sends here), or the first one made for a colleague who just signed in. Null: the tables. */
+function landing (arriving) {
+  const to = new URLSearchParams(location.search).get('to') ?? ''
+  if (/^\/t\/[a-z][a-z0-9-]{0,39}\/p[0-9a-f]{6}$/.test(to)) return to
+  return arriving && !m.isOwner(S.me) && location.hash === '' ? S.apps.flatMap((a) => a.pages ?? [])[0]?.at ?? null : null
+}
+async function boot (arriving = false) {
   const session = await api.session()
   if (session.ok && session.body === null) { S.me = null; render(); return }
   const me = await api.me()
@@ -404,6 +410,8 @@ async function boot () {
   if (!apps.ok) { fill(root, messageView('Could not load', m.readAnswer(apps.status, apps.body).message, () => { boot() })); return }
   S.me = me.body
   S.apps = apps.body.apps
+  const page = landing(arriving)
+  if (page !== null) { location.replace(page); return }
   S.route = { slug: '', object: '', view: 'table' }
   S.cache.clear()
   S.drawer = null

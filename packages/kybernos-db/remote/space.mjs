@@ -152,7 +152,7 @@ export function makeSpaceClient ({ url, bootKey, fetch: doFetch = globalThis.fet
       const r = await call('POST', path(slug, 'release'), { json: { confirm: slug } })
       return r.ok ? { ok: true } : r
     },
-    /** The pages of an app that are open to everybody. `{ ok, pages: [recipe] }`; `page` with a recipe puts one online, `page` with null takes it off, and both answer the list after it. */
+    /** The pages of an app that are online, for everybody or for the team. `{ ok, pages: [recipe] }`; `page` with a recipe puts one online, `page` with null takes it off, and both answer the list after it. */
     async pages (slug, page, recipe) {
       const bad = slugOk(slug); if (bad) return bad
       if (page !== undefined && !PAGE.test(String(page))) return fail('invalid', 'that is not a page')
