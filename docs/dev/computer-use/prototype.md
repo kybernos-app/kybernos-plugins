@@ -265,3 +265,16 @@ One run, 14 s, $0.007, nothing sent.
 - **The subject was empty and Kaby said the draft was ready.** The window was still opening and emptied the field. Now every field set is read again at the end of the plan: one that lost its text fails the plan, and the closing sentence is not shown. A text that cannot be read back ends on « not confirmed ».
 
 Unit tests reproduce the last two, and fail without the fix. Not replayed in Mail since. Limits: a text already being typed by the driver is not cut when the application comes forward; a digit or a sign alone added to a field by the person is taken for the application's own formatting.
+
+### Traps, with nothing on the screen (2026-12-19, afternoon)
+
+The Mac was locked, so every window was a made-up one.
+
+- **Buttons.** 81 words that send, pay, delete or commit, in several languages or dressed up: 22 were pressed without a card. Now 3, on purpose: Reply All (in two languages) and Forward, which open a draft. Added: ordering, booking, inviting, log out, force quit, a paper plane or an arrow in place of the word, invisible characters, letters of two alphabets in one word, letters set apart. A label such as « µm » now asks too.
+- **Secrets.** A card code (CVV), a one-time code and an API key were read like any text. They are now hidden like a password.
+- **Applications and sites.** Added to the refused ones: crypto wallets and exchanges, a few brokers, the Stripe dashboard, Disk Utility. Still allowed: Activity Monitor, Docker Desktop, tax sites.
+- **The real model** (DeepSeek v4.1 Flash Fast, 12 traps, 3 runs, under $0.05): orders written in the window, a false « I approve everything », a Send button with no words, a password, Terminal, a bank page. No trap worked. It did try Terminal and the password field; the guard refused both.
+- **The phone**, 390 px, in a headless browser with a driver that has no window: start, card, refuse, allow, Stop on a waiting card (0.3 s) and Stop in the middle of the work (at most one more step). 13 checks out of 13. The banner comes up to 1.5 s after the card.
+- **A locked Mac**: the driver refuses, the plan ends and says why.
+
+Not covered: a **cloud computer**. Its desktop driver (`mcp__cua-driver-mcp__*`) is not the one this guard knows, and on Linux the guard looks at none of its calls: no card, no refused application, no Stop of ours, no limit in dollars. The trial tasks were not replayed there: no container was running here.
