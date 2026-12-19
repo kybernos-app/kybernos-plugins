@@ -12,6 +12,7 @@
 // The keyboard is the person's. Nothing here may bring an application to the front, and a window where somebody else writes pauses the task: the reading that shows that text is
 // kept from the model (2026-12-19: the test window took the keyboard, and a message typed for another app went out to a model provider).
 // With approvals off (Full access) the engine turns an `ask` into a refusal, so these never run silently.
+import { isDoubtful, isGrave } from './computer-risk.mjs'
 
 // Money is counted on every model call of the task, whatever its outcome: a task that fails has used its tokens too. `maxTokens` stands in when the model has no known price.
 export const BUDGET = Object.freeze({ maxSteps: 120, maxMs: 15 * 60 * 1000, maxUsd: 2, maxTokens: 3000000 })
@@ -118,6 +119,8 @@ const YES_RE = /^(?:ok|yes|oui|si|ja|sim|да|是|はい|نعم)[.!]?$/iu
 // « Continue » accepts whatever the window says (a welcome window of Calendar went that way without a card, 2026-12-19). « Continue reading » is only a link.
 const GO_ON_RE = /^(?:continue[rz]?|continuar|continua|weiter|fortfahren|proceed|poursuivre)(?:\s+(?:with|as|to|anyway|avec|en tant que|vers|quand meme|mit|con|como)(?!\p{L}).*)?[.!>›→\s]*$/iu
 // A word dressed up: letters of two alphabets in one word, letters set apart (« S e n d »), or a drawing in place of the word.
+// Nothing but the word: « Continue with Google » signs in, « Continue anyway » passes over a warning.
+const BARE_GO_ON_RE = /^(?:continue[rz]?|continuar|continua|weiter|fortfahren|poursuivre)[.!>›→\s]*$/iu
 const MIXED_RE = /(?=[\p{L}]*\p{Script=Latin})(?=[\p{L}]*[\p{Script=Cyrillic}\p{Script=Greek}])\p{L}{2,}/u
 const SENDS_SIGN_RE = /[➢-➤✈✉📤📨🛩🗑]/u
 export const isSensitiveLabel = (label) => {
@@ -274,7 +277,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
     const key = str(session) || 'none'
     let s = sessions.get(key)
     if (s === undefined) {
-      s = { apps: new Map(), snapshots: new Map(), seen: new Map(), views: new Map(), steps: 0, since: null, usd: 0, tokens: 0, unpriced: 0, driving: false, app: null, stopped: false, told: false, paused: null, fields: new Map(), failed: 0, grant: null, deeds: [], puts: new Map(), order: 0, again: null, yes: null, led: null }
+      s = { apps: new Map(), snapshots: new Map(), seen: new Map(), views: new Map(), steps: 0, since: null, usd: 0, tokens: 0, unpriced: 0, driving: false, app: null, stopped: false, told: false, paused: null, fields: new Map(), failed: 0, grant: null, groups: new Set(), deeds: [], puts: new Map(), order: 0, again: null, yes: null, led: null }
       sessions.set(key, s)
       if (sessions.size > MAX_SESSIONS) for (const [k, old] of sessions) if (!old.driving && k !== key) { sessions.delete(k); break }
     }
@@ -429,6 +432,27 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
     return q()
   }
 
+  /**
+   * What a small model may still say about this step (computer-risk.mjs), or null when the rules have the last word: { asked, floor, group, view }.
+   * Asked by the rules: a bare « Continue » or « OK », and Escape or Cancel after something was made, in a window read whole that speaks of nothing a person decides. What Kaby wrote there
+   * makes it « medium » at least: the press may hand it in, or lose it. Not asked by the rules: a button that says little, which a rating can only raise.
+   */
+  const openOf = (s, method, p, v) => {
+    const app = s.apps.get(str(p.appHandle)), seen = s.seen.get(p.appHandle), view = app && s.views.get(app.name)
+    if (!app || !seen || !view || !['click', 'invoke', 'performAction', 'pressKey'].includes(method)) return null
+    const snap = s.snapshots.get(str(p.snapshotId)), el = method === 'pressKey' ? null : snap && snap.elements.get(String(p.elementId))
+    if (method !== 'pressKey' && !el) return null
+    const label = el ? el.label.trim() : '', undoing = v.action === 'ask' && v.ruleId === 'computer-undo'
+    const onward = v.action === 'ask' && v.ruleId === 'computer-sensitive' && (BARE_GO_ON_RE.test(fold(label)) || YES_RE.test(fold(label)))
+    const doubtful = v.action === 'allow' && el && !el.text && !CONTENT_ROLES.has(el.role) && isDoubtful(label)
+    if (!undoing && !onward && !doubtful) return null
+    const words = [...str(view.tree).matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => unquote(m[0])).filter((w) => w.trim() !== '' && w !== label), text = words.join(' · ')
+    if (!doubtful && (seen.exposed || seen.truncated || [...(snap ? snap.elements.values() : [])].some((x) => x.secure) || isGrave(text))) return null
+    const made = madeHere(s, app), wrote = [...s.puts.values()].some((put) => put.app === app.name)
+    const step = undoing ? v.reason.en.split(':')[0] : 'Click "' + label.slice(0, 60) + '"'
+    return { asked: !doubtful, floor: wrote && !doubtful ? 'medium' : 'low', group: app.name + '|' + (undoing ? 'undo' : onward ? 'onward' : 'ending'), view: { app: app.name, step, controls: [...view.labels], text, made, undoing } }
+  }
+
   const decide = (s, method, p) => {
     if (FREE.has(method)) return ALLOW
     if (method === 'getApp') return isDeniedApp({ name: p.selector, bundleId: p.selector }) ? appRefused() : ALLOW
@@ -535,7 +559,10 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
           v = ask('again', 'Do it again in ' + app + ': "' + name + '" was already used for this request.', 'Recommencer dans ' + app + ' : « ' + name + ' » a déjà servi pour cette demande.')
         }
       }
-      if (v.action === 'ask' && s.grant !== null) { const g = s.grant; s.grant = null; if (now() <= g.until && g.grip === gripOf(s, method, p)) { v = ALLOW; s.yes = str(callId) } }
+      let granted = false
+      if (s.grant !== null && v.action !== 'block') { const g = s.grant; if (v.action === 'ask' || g.grip === gripOf(s, method, p)) { s.grant = null; if (now() <= g.until && g.grip === gripOf(s, method, p)) { v = ALLOW; granted = true; s.yes = str(callId) } } }
+      const open = granted ? null : openOf(s, method, p, v)
+      if (open !== null) v = v.action === 'allow' ? { action: 'allow', ruleId: 'computer-risk', reason: { en: open.view.step + ' in ' + open.view.app + '.', fr: 'Cliquer sur « ' + open.view.step.slice(7, -1) + ' » dans ' + open.view.app + '.' }, open } : { ...v, open }
       if (v.action !== 'block' && !FREE.has(method) && method !== 'getApp') { s.driving = true; s.app = (s.apps.get(str(p.appHandle)) || {}).name || null }
       if (v.action !== 'block') acted(s, method, p, true)
       // Marked before the call runs, so that a call sent at the same time does not rely on a focus this one is about to move.
@@ -586,7 +613,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       while (s.snapshots.size > MAX_SNAPSHOTS) s.snapshots.delete(s.snapshots.keys().next().value)
       const title = nameOf(s, value.appHandle), bare = bareTree(value.tree)
       for (const d of s.deeds) if (d.app === title && d.tree !== undefined && d.tree !== bare) d.changed = true
-      s.views.set(title, { tree: bare, controls: controls(read), values: new Map([...read.elements.values()].filter((el) => el.text && !el.secure).map((el) => [title + ' ' + signOf(el), el.value])) })
+      s.views.set(title, { tree: bare, labels: [...read.elements.values()].filter((el) => !el.text && !CONTENT_ROLES.has(el.role) && el.label !== '').map((el) => el.label), controls: controls(read), values: new Map([...read.elements.values()].filter((el) => el.text && !el.secure).map((el) => [title + ' ' + signOf(el), el.value])) })
       s.seen.set(value.appHandle, { at, stale: false, exposed, focus: read.focus, sites: read.sites, sensitive: read.sensitive, truncated: value.truncated === true || value.hasUnreadableElements === true })
       return app !== undefined && app.browser && read.sites.some(deniedSite) ? siteRefused() : null
     },
@@ -615,12 +642,19 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
      * Which application has the person's keyboard, asked around every call that acts or reads a window. One that was behind and is now in front takes what the person types: the task
      * pauses there, whoever brought it (Mail came forward by itself 0.2 s after a click of Kaby, and letters meant for a chat went into the draft, 2026-12-19). `bundleId`: null when not known.
      */
-    inFront (session, args, bundleId) {
+    // `idleMs`: how long nobody has touched the keyboard or the mouse (null: not known). Mail comes forward by itself when its message window opens (2026-12-19, nobody at the Mac): while no
+    // hand has moved since the last look, nothing of the person went astray and the work goes on. The first touch pauses it. Kaby's own keys may count as a touch, so the look that
+    // follows them does not judge; a person writing at that moment shows in the field itself.
+    inFront (session, args, bundleId, idleMs = null, ownKeys = false) {
       const s = stateOf(session), app = s.apps.get(str(isObj(args) && isObj(args.params) ? args.params.appHandle : ''))
       if (app === undefined || !app.bundleId || typeof bundleId !== 'string' || s.paused !== null) return null
-      const before = app.front
+      const before = app.front, looked = app.looked, t = now()
       app.front = bundleId === app.bundleId
-      if (before !== false || !app.front) return null
+      app.looked = t
+      if (!app.front) app.alone = false
+      if (!app.front || (before !== false && app.alone !== true)) return null
+      if (typeof idleMs === 'number' && typeof looked === 'number' && idleMs >= t - looked) { app.alone = true; return null }
+      if (app.alone === true && ownKeys && typeof idleMs === 'number') return null
       pause(s, app.name, 'front')
       return pausedVerdict(s)
     },
@@ -644,8 +678,8 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       halted = false
       const s = sessions.get(str(session) || 'none')
       if (s === undefined) return
-      for (const app of s.apps.values()) app.front = undefined // where the person has it now is their choice
-      s.steps = 0; s.since = null; s.usd = 0; s.tokens = 0; s.unpriced = 0; s.driving = false; s.stopped = false; s.told = false; s.paused = null; s.failed = 0; s.grant = null; s.deeds = []; s.puts.clear(); s.order = 0; s.again = null; s.views.clear(); s.snapshots.clear(); s.seen.clear(); s.fields.clear()
+      for (const app of s.apps.values()) { app.front = undefined; app.alone = false } // where the person has it now is their choice
+      s.steps = 0; s.since = null; s.usd = 0; s.tokens = 0; s.unpriced = 0; s.driving = false; s.stopped = false; s.told = false; s.paused = null; s.failed = 0; s.grant = null; s.groups.clear(); s.deeds = []; s.puts.clear(); s.order = 0; s.again = null; s.views.clear(); s.snapshots.clear(); s.seen.clear(); s.fields.clear()
     },
     /** The same task goes on after a wait (a question answered hours later): its money and what it already did still count, what it saw and the time it waited do not. */
     goOn (session) {
@@ -670,6 +704,9 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       return ids
     },
     isStopped (session) { const s = stateOf(session); return halted || s.stopped || s.paused !== null },
+    /** A yes that covers the steps like this one for the rest of the request. */
+    isGrouped (session, group) { return stateOf(session).groups.has(group) },
+    grouped (session, group) { stateOf(session).groups.add(group) },
     /** The person said yes to this call. */
     saidYes (session, callId) { stateOf(session).yes = str(callId) },
     /** The person said yes after a while: the yes is kept a few seconds for the same action on the same element, once, so that the window is read again in between. */

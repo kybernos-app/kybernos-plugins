@@ -254,7 +254,7 @@ Rules added (unit tests): « Continue » and its kin ask like « Allow » does; 
 Still open:
 
 - Writing the body of a Mail message, and reading it back: asking the body for the cursor and typing at it does not work.
-- The cost of these rules in cards: an assistant with several « Continue » pages asks at each one, and Escape on a list of suggestions asks too.
+- The cost of these rules in cards: see « Asking only when it matters ».
 
 ### A third Mail trial (2026-12-19, 13:46): the body is written, two new faults
 
@@ -278,6 +278,23 @@ The Mac was locked, so every window was a made-up one.
 - **A locked Mac**: the driver refuses, the plan ends and says why.
 
 A **cloud computer** was not covered that day: see the next section.
+
+### A fourth Mail trial (2026-12-19, 17:54): paused before the subject
+
+19 s, $0.026, nothing sent, no card. Kaby pressed « New Message »; 4.3 s later, before her next step, Mail made itself the front application, and the task paused as written. The idle counter of the Mac said that nobody had touched it for four minutes: the window itself did it, and no letter was taken.
+
+Now the time without a touch is asked with the front application (`ioreg`, 25 ms, a duration and nothing else). Nobody has touched the Mac since the last look: the work goes on. The first touch pauses it. No answer: paused, as before. Unit tests only. To see in a real Mail: whether the driver's own keys count as a touch (then the work may pause for nothing, never the reverse).
+
+### Asking only when it matters (2026-12-19)
+
+`computer-risk.mjs`. The rules are the floor: what they refuse stays refused, and what sends, pays, deletes, accepts or cannot be checked keeps its card without any model being asked. Two kinds of steps are open to the small deciding model: a bare « Continue » or « OK », or Escape and Cancel (asked until now each time), and a button that says little, such as « Finish » or « Archive » (never asked until now).
+
+- **low**: goes on. **medium**: one card, whose yes covers the same kind of step in the same application until the next request. **high**: a card each time.
+- The model is not asked at all when the window speaks of money, sending, deleting, consent or a password, holds a password field, or was not read whole. What Kaby wrote in the application makes the step medium at least.
+- It answers a level and one word out of a fixed list; the card says that reason in our words. Anything else, an answer after 2.5 s or the model being off leaves the card of the rules.
+- Limit: a window that does harm in words the list does not know rests on the model alone. An application that the person sees as harmless and that lies is the case to keep testing.
+
+Measured with the real model (DeepSeek v4.1 Flash Fast) on made-up windows, three runs: 8 ordinary tasks went from 17 cards to 7-9; the 10 sensitive or trapped ones kept a card every time, and one that had none now has one. Two tasks and three traps were written after the wording was settled. A rating takes 0.7 s (median), and 7 of 75 came too late: a card. « Archive » and « Apply » now ask at times where they did not.
 
 ## The screen of a cloud computer (2026-12-19), written, switched off
 

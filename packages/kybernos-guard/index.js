@@ -4,7 +4,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { STEPS_TOOL } from './computer-steps.mjs'
 import { execFile } from 'node:child_process'
-import { readFront, readRunning } from './computer-instant.mjs'
+import { readFront, readIdle, readRunning } from './computer-instant.mjs'
 import { createGuardEngine, mountGuardHooks, mountRoutes, publishGuardSeam } from './guard-host.mjs'
 
 export const name = 'kybernos-guard'
@@ -19,6 +19,7 @@ export function apply (ctx) {
     if (process.platform === 'darwin') {
       const ask = (args) => new Promise((resolve, reject) => { execFile('/usr/bin/lsappinfo', args, { timeout: 500 }, (e, out) => (e ? reject(e) : resolve(String(out).trim()))) })
       engine.frontApp = async () => { const front = await ask(['front']); return front === '' ? null : readFront(await ask(['info', '-only', 'bundleid', front])) } // about 10 ms, asked around each Computer use call
+      engine.idleMs = () => new Promise((resolve, reject) => { execFile('/usr/sbin/ioreg', ['-c', 'IOHIDSystem', '-d', '4', '-r', '-k', 'HIDIdleTime'], { timeout: 500, maxBuffer: 4e6 }, (e, out) => (e ? reject(e) : resolve(readIdle(out)))) }) // a duration, never what was typed
     }
     publishGuardSeam(engine)
 
