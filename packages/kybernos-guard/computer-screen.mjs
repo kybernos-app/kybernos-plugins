@@ -13,8 +13,10 @@ export const screenTool = (name) => (typeof name === 'string' && name.startsWith
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const str = (v) => (typeof v === 'string' ? v : '')
-const verdict = (action) => (ruleId, en, fr) => ({ action, ruleId: 'computer-' + ruleId, reason: { en, fr } })
-const block = verdict('block'), ask = verdict('ask'), ALLOW = { action: 'allow' }
+const verdict = (action, ruleId, en, fr) => ({ action, ruleId: 'computer-' + ruleId, reason: { en, fr } })
+const block = (ruleId, en, fr) => verdict('block', ruleId, en, fr)
+const ask = (ruleId, en, fr) => verdict('ask', ruleId, en, fr)
+const ALLOW = { action: 'allow' }
 
 // Looks at nothing that a window holds, or changes only the driver's own pointer.
 const FREE = new Set(['list_apps', 'list_windows', 'get_screen_size', 'get_cursor_position', 'get_session', 'start_session', 'end_session', 'list_sessions', 'check_permissions', 'health_report', 'get_config', 'get_guide', 'move_cursor',
