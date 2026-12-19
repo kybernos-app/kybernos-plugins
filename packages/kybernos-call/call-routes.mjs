@@ -55,6 +55,7 @@ export const ROUTES = {
   agentSession: '/kybernos-call/agent-session',
   agentEnd: '/kybernos-call/agent-end',
   agentTool: '/kybernos-call/agent-tool',
+  voiceSaid: '/kybernos-call/voice-said',
   faceSession: '/kybernos-call/face-session',
   faceWake: '/kybernos-call/face-wake',
   utterance: '/kybernos-call/utterance',
@@ -209,6 +210,16 @@ export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null
       return sendJson(res, out.ok === true ? 200 : (out.code === 'bad-request' ? 400 : 502), out)
     } catch (e) { return sendJson(res, 500, { ok: false, code: 'not-sent', error: errText(e) }) }
   }, 'agent-tool')
+
+  // What the person said after a question was read out to them, or « stop » (voice-asks.mjs). It may allow a step, like the tap on its card: the person's own page only.
+  reg(ROUTES.voiceSaid, async (req, res) => {
+    if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
+    const refused = pageRefusal(req)
+    if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
+    let body = null
+    try { body = await readJsonBody(req, 4096) } catch (e) { return sendJson(res, 400, { ok: false, error: errText(e) }) }
+    try { return sendJson(res, 200, await call.voiceSaid(body)) } catch (e) { return sendJson(res, 500, { ok: false, code: 'server-error', error: errText(e) }) }
+  }, 'voice-said')
 
   // The meeting assistant (meeting.mjs): start, stop and follow the listening of a meeting, and ask the meeting's chat a private question.
   // It starts a program, spends the Groq key and runs turns of the session: the person's own page only (same origin and the signed session).

@@ -5212,6 +5212,8 @@ const captureTurn = async (ctx, agent, signal) => {
     if (typeof sid === 'string') refusedTools.delete(sid)
     // What an outside assistant relayed is not what the person typed: it may carry words from a third party, so it is never read for their memory.
     if (isAssistantTurn(sid)) return noteCapture('assistant', 0)
+    // A call that keeps no text (kybernos-call, temporary.mjs): nothing of it is learned either.
+    if ((globalThis[Symbol.for('kybernos.temporarySessions')]?.keep?.(sid) ?? null) !== null) return noteCapture('temporaire', 0)
     if (said !== undefined && (said.has('memory_write') || said.has('lesson_write'))) return noteCapture('refusee', 0)
     if (straddled || spaceOf(readStateForSpace()) === 'team') return noteCapture('espace_equipe', 0)
     const chatProvider = providerOfChat(agent)
@@ -6275,7 +6277,7 @@ const askPerson = async (ctx, exec, text, opts = {}) => {
   try { if (typeof approval.effectivePolicy === 'function') policy = approval.effectivePolicy(exec.agent.session) } catch (e) { policy = 'ask' }
   if (policy !== 'never') return { kind: 'ask', reason: text.en, displayReason: text }
   if (inAutomationRun(exec.agent)) return null
-  const outcome = await connectorAsks.ask({ sessionId: chatRootOf(ctx, exec.agent.id), text, signal: exec.signal, turn: opts.turn === true })
+  const outcome = await connectorAsks.ask({ sessionId: chatRootOf(ctx, exec.agent.id), text, signal: exec.signal, turn: opts.turn === true, call: { tool: exec.name, arguments: exec.arguments, sessionId: exec.agent.id } })
   if (outcome === 'allowed') return null
   if (outcome === 'allowed_turn') {
     if (typeof opts.onAllowedTurn === 'function') opts.onAllowedTurn()
@@ -6386,7 +6388,7 @@ const nativeGate = (ctx) => async (exec, next) => {
   if (approval === undefined || approval === null || typeof approval.request !== 'function') return refuse('it could not be asked')
   let outcome = 'unavailable'
   try {
-    outcome = await approval.request({ agent: exec.agent, toolName: name, reason: turnApprovalSubject(exec).shown.slice(0, 500), signal: exec.signal })
+    outcome = await approval.request({ agent: exec.agent, toolName: name, callId: typeof exec.callId === 'string' ? exec.callId : undefined, reason: turnApprovalSubject(exec).shown.slice(0, 500), signal: exec.signal })
   } catch (e) { outcome = 'unavailable' }
   // The engine says « rejected » when the person presses Reject (« denied » is kept for older hosts): either way they refused, it was not a failure to ask (UJ-168).
   return outcome === 'allowed-once' ? next() : refuse(outcome === 'rejected' || outcome === 'denied' ? 'they refused it' : 'it could not be asked')
@@ -6545,9 +6547,14 @@ const toolGate = (ctx) => {
   const native = nativeGate(ctx)
   return (exec, next) => (computerSelf().id === '' ? native(exec, next) : cloud(exec, () => auto(exec, next)))
 }
-/** Says to another bundle whether a chat waits on one of those questions (`kybernos-door`: the engine does not list them among a session's pending cards). Read only: nothing is answered here. */
+/** Stops a chat's turn and its sub-agents' (turn-stop.mjs), for a voice call's « stop » (kybernos-call). */
+const publishTurnStop = (ctx) => {
+  try { globalThis[Symbol.for('kybernos.turns')] = Object.freeze({ version: 1, stop: (sessionId) => stopTurn({ sc: ctx.get('sessionController'), sessions: ctx.get('sessions'), sessionId }) }) } catch (e) { /* a call then cannot stop the work by voice */ }
+}
+/** Says to another bundle whether a chat waits on one of those questions (`kybernos-door`: the engine does not list them among a session's pending cards). `held` and `answer` are for a voice call
+ *  (kybernos-call): the question is read out and the person's own yes, for what may be allowed by voice, answers it like a tap. */
 const publishPendingAsks = () => {
-  try { globalThis[Symbol.for('kybernos.connectorAsks')] = Object.freeze({ version: 1, waits: (sessionId) => connectorAsks.waits(sessionId) }) } catch (e) { /* the reader then sees the engine's own cards only */ }
+  try { globalThis[Symbol.for('kybernos.connectorAsks')] = Object.freeze({ version: 1, waits: (sessionId) => connectorAsks.waits(sessionId), held: (sessionId) => connectorAsks.held(sessionId), answer: (id, answer) => connectorAsks.answer(id, answer) }) } catch (e) { /* the reader then sees the engine's own cards only */ }
 }
 // An AI Agent Team's automation (2026-12-09, docs/dev/cloud-team-automations.md): the core plugin starts a run of a published automation that names a team through
 // `Symbol.for('kybernos.teamRuns')`. The team must be on this computer (its pack came in a job of its own, runner.mjs `installJobOf`). The run's lead session is then a team run: the lead
@@ -6648,6 +6655,7 @@ const mountTurnGate = (ctx) => {
   mountTeamTools(ctx)
   publishTeamRuns()
   publishPendingAsks()
+  publishTurnStop(ctx)
 }
 const turnStart = async (req, body) => {
   if (turnAuthorized(req) !== true) return { ok: false, error: 'unavailable' }

@@ -102,12 +102,12 @@ const fakeMeetings = {
 }
 mountCallRoutes(webServer, fakeCall, here, (fn, label) => { effects.push(label); return fn() }, feed, fakeAdmin, fakeMeetings)
 assert.deepEqual([...registered.keys()].sort(), Object.values(ROUTES).sort())
-assert.equal(effects.length, 20)
+assert.equal(effects.length, 21)
 for (const path of registered.keys()) assert.match(path, /^\/kybernos-call\//)
 ok('twenty-one routes, all under /kybernos-call/, each registered through the plugin\'s effect')
 const bare = new Map()
 mountCallRoutes({ register: (r) => { bare.set(r.path, r); return () => {} } }, fakeCall, here, (fn) => fn())
-assert.equal(bare.size, 11)
+assert.equal(bare.size, 12)
 assert.equal(bare.has(ROUTES.speech), false)
 for (const p of [ROUTES.settings, ROUTES.keys, ROUTES.test, ROUTES.clone]) assert.equal(bare.has(p), false)
 ok('without a session event source there is no speech route (a call keeps the worker\'s own voice model), and without the admin part no settings routes')
@@ -120,7 +120,7 @@ res = await run(ROUTES.status, makeReq('POST'))
 assert.equal(res.status, 405)
 ok('status: GET answers, other methods get 405, and it needs no origin (it holds no secret)')
 
-for (const path of [ROUTES.token, ROUTES.agent, ROUTES.agentSession, ROUTES.agentEnd, ROUTES.agentTool, ROUTES.faceSession, ROUTES.faceWake, ROUTES.utterance, ROUTES.meeting]) {
+for (const path of [ROUTES.token, ROUTES.agent, ROUTES.agentSession, ROUTES.agentEnd, ROUTES.agentTool, ROUTES.voiceSaid, ROUTES.faceSession, ROUTES.faceWake, ROUTES.utterance, ROUTES.meeting]) {
   res = await run(path, makeReq('GET'))
   assert.equal(res.status, 405, path)
   res = await run(path, makeReq('POST', { body: {} }))

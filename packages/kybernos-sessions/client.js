@@ -2274,7 +2274,7 @@ window.__ModuleLoader__.load({
       const sectionNote = (titre, corps) => h('section', { className: 'kbs-note-sec', key: titre },
         h('h4', { className: 'kbs-note-t' }, titre), corps)
       const MOTS_CAPTURE = { jamais: ['n’a pas tourné depuis le démarrage de Kybernos', 'has not run since Kybernos started'], hors_connexion: ['non connecté', 'not connected'], desactivee: ['désactivée', 'switched off'],
-        espace_equipe: ['désactivée dans un espace d’équipe', 'off in a team space'], sans_session: ['aucune session', 'no session'], tour_trop_court: ['tour trop court', 'turn too short'],
+        espace_equipe: ['désactivée dans un espace d’équipe', 'off in a team space'], temporaire: ['appel sans historique', 'call with no history'], sans_session: ['aucune session', 'no session'], tour_trop_court: ['tour trop court', 'turn too short'],
         llm_indisponible: ['aucun modèle disponible', 'no model available'], rien_a_retenir: ['rien à retenir', 'nothing worth keeping'], deja_connu: ['déjà connu', 'already known'], erreur: ['a échoué', 'failed'] }
       const ditCapture = (c) => c === null || c === undefined || c.status === undefined ? null
         : (c.status === 'ecrit'
