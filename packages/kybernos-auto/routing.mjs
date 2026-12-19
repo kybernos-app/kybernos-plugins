@@ -360,14 +360,15 @@ export const plusDeReflexion = (avant, style) => (RANG_STYLE[style] ?? 1) > (RAN
  * @param {object} o.vue     this message's decision (vueDecision)
  * @param {string} o.courant the model the chat is on
  * @param {boolean} o.chaud  whether its cache is still warm
+ * @param {boolean} o.muet  whether its provider is known to serve no cache at all: nothing is lost by moving
  * @param {object|null} o.avant the reading the chat was under before this message
  * @param {string[]} o.deja  the chat's other models whose cache is still warm, the latest first: one good enough is better than a new one
  * @param {boolean} o.prive  whether the rules on private data are what keeps `courant` out
  * @param {boolean} o.sansNote whether `courant` is allowed but has no score for this field
  * @returns {{ pick: string|null, suite: string, retour?: string }} `suite`: none, privacy, left-out, unscored, budget, pinned, recipe, harder, below
- *          (it moves), warm, same (it stays), cold (its cache is gone and another model suits better)
+ *          (it moves), warm, same (it stays), cold, uncached (its cache is gone, or it never had one, and another model suits better)
  */
-export const suiteDuChat = ({ vue, courant, chaud = false, avant = null, deja = [], prive = false, sansNote = false }) => {
+export const suiteDuChat = ({ vue, courant, chaud = false, muet = false, avant = null, deja = [], prive = false, sansNote = false }) => {
   if (vue.pick === null) return { pick: null, suite: 'none' }
   const ligne = (c) => vue.list.find((l) => l.cle === c)
   const la = ligne(courant)
@@ -386,7 +387,7 @@ export const suiteDuChat = ({ vue, courant, chaud = false, avant = null, deja = 
   if (voulu && vue.raison === 'epingle') return bouger('pinned')
   if (voulu && vue.raison === 'recette' && (vue.famille || []).indexOf(courant) < 0) return bouger('recipe')
   if (!assez(la)) return bouger(plusDur ? 'harder' : 'below')
-  return chaud ? { pick: courant, suite: 'warm' } : bouger('cold')
+  return chaud ? { pick: courant, suite: 'warm' } : bouger(muet ? 'uncached' : 'cold')
 }
 
 /** The model a decision row names, as its last segment (`anthropic/claude-opus-5-5` and `claude-opus-5-5` are one model), tag and GPU instance stripped. */

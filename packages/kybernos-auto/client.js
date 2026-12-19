@@ -1684,6 +1684,7 @@ window.__ModuleLoader__.load({
         budget: kt('Passé de {a} à {b} : ton quota est utilisé, {b} est gratuit.', 'Moved from {a} to {b}: your quota is used up, {b} is free.'),
         pinned: kt('Passé de {a} à {b}, épinglé pour ce domaine et ce niveau.', 'Moved from {a} to {b}, pinned for this field and level.'),
         recipe: kt('Passé de {a} à {b} : une recette #routing le demande pour ce travail.', 'Moved from {a} to {b}: a #routing recipe asks for it for this work.'),
+        uncached: kt('Passé de {a} à {b} : {a} ne garde pas ce chat en cache chez ce fournisseur, donc le garder ne faisait rien gagner, et {b} convient mieux à cette demande.', 'Moved from {a} to {b}: {a} does not keep this chat in a cache at this provider, so staying saved nothing, and {b} suits this request better.'),
         cold: kt('Passé de {a} à {b} : le cache de {a} a expiré et {b} convient mieux à cette demande.', 'Moved from {a} to {b}: the cache of {a} expired and {b} suits this request better.'),
         effort: kt('{b} gardé, avec plus de réflexion : demande plus difficile.', '{b} kept, with more thinking: harder request.'),
         warm: kt('{b} gardé : assez bon pour cette demande, et son cache est chaud.', '{b} kept: good enough for this request, and its cache is warm.'),
