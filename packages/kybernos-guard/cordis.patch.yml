@@ -13,3 +13,5 @@
   inject: [cuaEnabled, computerGuard]
   config:
     agentPreset: false
+    # The engine's manual is written for `cua` and asks to be read before anything: a wasted call in 8 tasks of 10 (2026-12-19). What it protects is held by the guard's rules.
+    offerSkill: false

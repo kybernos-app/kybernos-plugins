@@ -3872,6 +3872,7 @@ function boot(ctx) {
       // par défaut, comme avant ce correctif).
       const taskModel = typeof task.model === 'string' ? task.model.trim() : ''
       const slash = taskModel.indexOf('/')
+      let modelReady = reused === true || slash <= 0 // nothing to wait for
       if (reused === false && slash > 0 && typeof sc.selectModel === 'function') {
         try {
           const selRes = await sc.selectModel({
@@ -3882,7 +3883,7 @@ function boot(ctx) {
           if (selRes !== null && typeof selRes === 'object' && selRes.ok === false) {
             const msg = selRes.error !== null && selRes.error !== undefined && selRes.error.message !== undefined ? String(selRes.error.message) : String(selRes.error || 'refused')
             console.error('[kybers] task ' + String(task.id) + ': model selection ' + taskModel + ' refused (' + msg + ') — firing with the default model')
-          }
+          } else if (selRes !== null && typeof selRes === 'object' && (selRes.ok === true || (selRes.selected !== null && typeof selRes.selected === 'object'))) modelReady = true
         } catch (e) {
           console.error('[kybers] task ' + String(task.id) + ': model selection ' + taskModel + ' refused (' + String((e && e.message) || e) + ') — firing with the default model')
         }
@@ -3925,8 +3926,8 @@ function boot(ctx) {
         kbTeamRunRoots.add(sessionId)
         if (kbTeamRunRoots.size > 200) kbTeamRunRoots.delete(kbTeamRunRoots.values().next().value)
       }
-      // Laisse la sélection durable se propager avant l'assemblage du tour.
-      await new Promise((resolve) => setTimeout(resolve, 750))
+      // The engine answers with the choice once it is written in the chat; only an answer that does not say so is given time (it was 750 ms for every run until 2026-12-19).
+      if (modelReady !== true) await new Promise((resolve) => setTimeout(resolve, 750))
       const controller = new AbortController()
       const ack = await sc.prompt({
         requestId,

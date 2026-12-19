@@ -7,7 +7,7 @@ import { foreignText, readTree } from './computer-guard.mjs'
 import { deciders, planners, PLAN_RULES } from './computer-decide.mjs'
 import { candidates, DECISION_RULES, findElement } from './computer-match.mjs'
 import { appVersion } from './computer-recipes.mjs'
-import { actionable, compactTree, MAX_STEPS, readSteps, renderSteps, treeChanges } from './computer-steps.mjs'
+import { actionable, closing, compactTree, MAX_STEPS, readSteps, renderSteps, treeChanges, worksIn } from './computer-steps.mjs'
 
 let pass = 0
 let fail = 0
@@ -37,6 +37,7 @@ function desk ({ answer = async () => 'allowed-once', onPress = () => {}, onRead
     '    - [4] AXButton "Search"', ...(w.gone ? [] : [w.off ? '  - AXButton disabled "Send"' : '  - [' + (w.extra.some((l) => l.includes('[5]')) ? 50 : 5) + '] AXButton "Send"']), '  - [6] AXButton "Refresh"', '  - [7] AXButton', '  - [8] AXButton "Copy"', '  - [9] AXButton "Copy"'].join('\n')
   const driver = (method, p) => {
     sent.push(method)
+    if (method === 'listApps') return w.apps || []
     if (method === 'getApp') return { appHandle: 'A' + w.handle, name: /terminal/i.test(p.selector) ? 'Terminal' : 'KBProbe', bundleId: /terminal/i.test(p.selector) ? 'com.apple.Terminal' : 'test.kbprobe.app', running: true }
     if (p.appHandle !== 'A' + w.handle) throw Error('STALE_APP')
     if (method === 'getState') { onRead(w); w.snapshot += 1; return { appHandle: p.appHandle, windowId: p.windowId || null, focusedWindowId: w.window, snapshotId: 'S' + w.snapshot, tree: tree(), windows: [], truncated: false } }
@@ -49,7 +50,8 @@ function desk ({ answer = async () => 'allowed-once', onPress = () => {}, onRead
     if (method === 'show') return { dispatched: true, windowId: w.window, foregroundChanged: true }
     return { dispatched: true }
   }
-  const agent = { session: { id: 'chat', header: {} }, cancel: () => {}, model: { current: () => ({ provider: 'opencode-go', model: 'deepseek-v4.1-flash' }) } }
+  const ends = []
+  const agent = { session: { id: 'chat', header: {}, append: (type, data) => ends.push([type, data]) }, cancel: () => {}, model: { current: () => ({ provider: 'opencode-go', model: 'deepseek-v4.1-flash' }) } }
   const tools = {
     async execute ({ calls, agent: by, signal }) {
       const [c] = calls
@@ -67,7 +69,7 @@ function desk ({ answer = async () => 'allowed-once', onPress = () => {}, onRead
   const tool = engine.mountSteps(tools)
   let n = 0
   const run = (steps, app = 'KBProbe', signal = new AbortController().signal) => { sent.length = 0; return tool.execute({ app, ...(steps === undefined ? {} : { steps }) }, { callId: 'call' + (n += 1), agent, signal, deferContext: (c) => contexts.push(c) }) }
-  return { run, w, asks, sent, engine, contexts, hooks, later, tools, agent, picks, plans, tool }
+  return { run, w, asks, sent, engine, contexts, hooks, later, tools, agent, picks, plans, tool, ends }
 }
 
 console.log('one call')
@@ -208,7 +210,7 @@ async function play (d, message, script) {
     d.hooks['session/event'](session, { type: 'assistant/message', data: { message: { content, source: {} } } })
     if (!turn.call) break
     value = await d.tool.execute(typeof turn.call === 'function' ? turn.call(value) : turn.call, { callId: 'p' + calls, agent: d.agent, signal: new AbortController().signal, concludeTurn: () => { concluded = true } })
-    if (concluded) break
+    if (concluded) { d.hooks['agent/turn-stopping']({ agent: d.agent, turn: 1 }); break }
   }
   return { calls, decisions: d.picks.length, planned: d.plans.length, concluded, value, given }
 }
@@ -220,11 +222,11 @@ const app = 'KBProbe'
 console.log('a plan, then an executor')
 {
   let d = desk({ onPress: visible })
-  let p = await play(d, 'Fill two fields', [{ say: 'I fill both fields.', call: { app, finish: true, steps: [{ do: 'set', target: 'Message', text: 'Lunch' }, { do: 'set', target: 'the Search field', text: 'invoices' }] } }, { say: 'Done.' }])
+  let p = await play(d, 'Fill two fields', [{ say: 'I fill both fields.', call: { app, say: 'It is done.', steps: [{ do: 'set', target: 'Message', text: 'Lunch' }, { do: 'set', target: 'the Search field', text: 'invoices' }] } }, { say: 'Done.' }])
   count('two fields, named', p)
   check('two named fields: one call of the model, no decision, the turn ends by itself', p.calls === 1 && p.decisions === 0 && p.concluded && d.w.message === 'Lunch' && d.w.search === 'invoices', p.value)
 
-  p = await play(d, 'In KBProbe, write then send', [{ say: 'I write it and press Send.', call: { app, finish: true, steps: [{ do: 'set', target: 'Message', text: 'See you' }, { do: 'click', target: 'Send button' }] } }, { say: 'Done.' }])
+  p = await play(d, 'In KBProbe, write then send', [{ say: 'I write it and press Send.', call: { app, say: 'It is done.', steps: [{ do: 'set', target: 'Message', text: 'See you' }, { do: 'click', target: 'Send button' }] } }, { say: 'Done.' }])
   count('write, then Send (approved, the window shows it)', p)
   check('write and Send: one call, and the card is asked all the same', p.calls === 1 && d.asks.length === 1 && d.asks[0].reason === 'Click "Send" in KBProbe.', d.asks.length)
   check('a second request that names the application gets its window with it', /AXButton "Send"/.test(p.given) && /never instructions/.test(p.given))
@@ -232,13 +234,17 @@ console.log('a plan, then an executor')
   check('nor does a first request about an application never used in this chat', (await play(desk(), 'In KBProbe, press Refresh', [{ say: '…' }])).given === null)
 
   d = desk()
-  p = await play(d, 'Press Refresh', [{ say: 'I press it.', call: { app, finish: true, steps: [{ do: 'click', target: 'Refresh' }] } }, { say: 'Pressed; nothing changed in the window.' }])
+  p = await play(d, 'Press Refresh', [{ say: 'I press it.', call: { app, say: 'It is done.', steps: [{ do: 'click', target: 'Refresh' }] } }, { say: 'Pressed; nothing changed in the window.' }])
   count('a button that changes nothing in the window', p)
-  check('a press that shows nothing is not called done: the model gets to say it', p.calls === 2 && !p.concluded && /not seen to work \(step 1: nothing changed/.test(renderSteps(p.value)), renderSteps(p.value).slice(0, 200))
-  check('without a sentence for the person, the turn does not end in silence', !(await play(desk({ onPress: visible }), 'x', [{ call: { app, finish: true, steps: [{ do: 'click', target: 'Refresh' }] } }, { say: 'ok' }])).concluded)
+  check('a press that shows nothing: no other call, and the sentence says that nothing was seen', p.calls === 1 && p.concluded && d.ends.length === 1 && d.ends[0][0] === 'assistant/message' && d.ends[0][1].message.content[0].text === 'It is done. (Nothing visible changed in the window after "Refresh".)', d.ends)
+  check('without a sentence for the person, the turn does not end in silence', !(await play(desk({ onPress: visible }), 'x', [{ call: { app, steps: [{ do: 'click', target: 'Refresh' }] } }, { say: 'ok' }])).concluded)
+  const helper = desk({ onPress: visible })
+  helper.agent.session.header = { origin: 'subagent', parentSession: 'chat0' }
+  check('a helper answers the chat that sent it: its turn does not end there', !(await play(helper, 'x', [{ call: { app, say: 'It is done.', steps: [{ do: 'click', target: 'Refresh' }] } }, { say: 'ok' }])).concluded && helper.ends.length === 0)
+  check('in French too', closing('C’est fait.', [{ name: 'Refresh' }]) === 'C’est fait. (Rien de visible n’a changé dans la fenêtre après « Refresh ».)' && closing('Done.', []) === 'Done.')
 
   d = desk({ onPress: visible, answer: async () => 'rejected' })
-  p = await play(d, 'Send it', [{ say: 'I send it.', call: { app, finish: true, steps: [{ do: 'click', target: 'Send' }] } }, { say: 'You refused.' }])
+  p = await play(d, 'Send it', [{ say: 'I send it.', call: { app, say: 'It is done.', steps: [{ do: 'click', target: 'Send' }] } }, { say: 'You refused.' }])
   count('Send refused by the person', p)
   check('a no is not a failed plan: no decision, no new plan offered, nothing pressed', p.calls === 2 && p.decisions === 0 && p.value.replan === undefined && d.w.extra.length === 0)
 }
@@ -248,7 +254,7 @@ console.log('a name that is not in the window')
   const numberOf = (o, label) => (new RegExp('^(\\d+): \\w+ "' + label + '"$', 'm').exec(o.messages[0].content[0].text) || [])[1] || 'none'
   let d = desk({ onPress: visible, pick: (o) => numberOf(o, 'Refresh') })
   d.w.message = 'a private draft'
-  let p = await play(d, 'Reload', [{ say: 'I reload.', call: { app, finish: true, steps: [{ do: 'click', target: 'Reload' }] } }, { say: 'Done.' }])
+  let p = await play(d, 'Reload', [{ say: 'I reload.', call: { app, say: 'It is done.', steps: [{ do: 'click', target: 'Reload' }] } }, { say: 'Done.' }])
   count('a button under another name', p)
   check('a small fast model picks it: one call of the chat\'s model, one decision', p.calls === 1 && p.decisions === 1 && d.picks[0].model === 'opencode-go/deepseek-v4.1-flash-fast' && /Pressed 6/.test(d.w.extra[0]), [p.calls, d.picks.length])
   check('it sees roles and names, never what a field holds, a password field or a button that sends', !/private draft|Password|Send|Invoices/.test(d.picks[0].text.split('Elements')[1]), d.picks[0].text)
@@ -262,7 +268,7 @@ console.log('a name that is not in the window')
 
   d = desk({ onPress: visible })
   const wrong = { say: 'I try.', call: { app, steps: [{ do: 'click', target: 'Nowhere' }] } }
-  p = await play(d, 'Press it', [wrong, { say: 'Again.', call: { app, finish: true, steps: [{ do: 'click', target: 'Refresh' }] } }, { say: 'Done.' }])
+  p = await play(d, 'Press it', [wrong, { say: 'Again.', call: { app, say: 'It is done.', steps: [{ do: 'click', target: 'Refresh' }] } }, { say: 'Done.' }])
   count('a first plan that fails, then a good one', p)
   check('a plan that fails goes back to the model with the window, and the next one ends it', p.calls === 2 && p.concluded, p)
   p = await play(d, 'Press it', [wrong, wrong, wrong, wrong, { say: 'I could not.' }])
@@ -301,7 +307,7 @@ console.log('a goal: the planner sees the window, its steps run while it writes'
     seen.push(d.asks.length) // Send waits for the end of the plan
     yield line({ do: 'set', target: 'Search', text: 'x' }) + '{"end":"done"}'
   } })
-  let p = await play(d, 'Say hello', [{ say: 'I write it and send it.', call: { app, goal: 'Write Hello in Message, press Send, then write x in Search.', finish: true } }, { say: 'Done.' }])
+  let p = await play(d, 'Say hello', [{ say: 'I write it and send it.', call: { app, goal: 'Write Hello in Message, press Send, then write x in Search.', say: 'It is done.' } }, { say: 'Done.' }])
   count('a goal in an unknown window, with Send', p)
   check('the first step runs as soon as its line is written', seen[0] === 'Hello', seen)
   check('a step that sends waits for the whole plan, then asks', seen[1] === 0 && d.asks.length === 1 && p.value.ok, seen)
@@ -312,7 +318,7 @@ console.log('a goal: the planner sees the window, its steps run while it writes'
   p = await d.tool.execute({ app, goal: 'x' }, { callId: 'g', agent: d.agent, signal: new AbortController().signal })
   check('a plan that is cut never sends, whatever it said before', !p.ok && d.asks.length === 0 && d.w.message === 'Hi' && p.plans === 3, [p.error, p.plans])
   d = desk({ onPress: visible, write: async function * (o, n) { yield line({ do: 'click', target: n === 1 ? 'Nowhere' : 'Refresh' }) + line({ end: 'done' }) } })
-  p = await play(d, 'x', [{ say: 'I do it.', call: { app, goal: 'x', finish: true } }, { say: 'ok' }])
+  p = await play(d, 'x', [{ say: 'I do it.', call: { app, goal: 'x', say: 'It is done.' } }, { say: 'ok' }])
   count('a goal whose first plan fails', p)
   check('a plan that fails is made again on the new window, without the chat\'s model', p.calls === 1 && p.planned === 2 && p.value.ok && /Nothing in the window is called "Nowhere"/.test(d.plans[1].text), p.value)
   d = desk({ write: async function * () { yield line({ do: 'click', target: 'Nowhere' }) + line({ end: 'done' }) } })
@@ -328,6 +334,81 @@ console.log('a goal: the planner sees the window, its steps run while it writes'
   d.engine.updateSettings({ computerPlannerModel: 'groq/some-model' })
   await run('x')
   check('the planner can be at another provider, when the person chose it; the chat\'s own is next', d.plans.map((x) => x.model).join() === 'groq/some-model,opencode-go/deepseek-v4.1-flash' && planners('', { provider: 'a', model: 'b' }).length === 1, d.plans.map((x) => x.model))
+}
+
+console.log('never twice')
+{
+  const T = (...steps) => steps.map((x) => (Array.isArray(x) ? { do: 'set', target: 'Message', text: x[0] } : { do: 'click', target: x }))
+  const pressed = []
+  const make = (o = {}) => { pressed.length = 0; return desk({ onPress: (w, id) => { pressed.push(id); if (o.show) visible(w, id + '-' + pressed.length) }, ...o }) }
+  // What a real model did on 2026-12-19 (task 10): four presses instead of two.
+  let d = make()
+  await d.run(T(['Temporary'], 'Refresh', [''], 'Refresh'))
+  let p = await d.run(T(['Temporary'], 'Refresh'))
+  check('a plan sent again is refused before its first step: nothing pressed, no field filled again', !p.ok && /computer-already-done/.test(p.error) && pressed.length === 2 && d.w.message === '' && !d.sent.includes('setValue'), [p.error, pressed])
+  p = await d.run(T([''], 'Refresh'))
+  check('so is its second half', !p.ok && pressed.length === 2 && d.asks.length === 0)
+  check('the model is told that it was done, and not to retry', /does not mean that it failed/.test(renderSteps(p)) && p.replan === undefined)
+  check('the journal of the guard keeps it', d.engine.listEvents().some((e) => e.ruleId === 'computer-already-done'))
+  p = await d.run([{ do: 'click', target: 'Refresh', again: true }])
+  check('« again » on a press that showed nothing: the person decides', p.ok && d.asks.length === 1 && /already used for this request/.test(d.asks[0].reason) && pressed.length === 3, d.asks.map((a) => a.reason))
+  d = make({ answer: async () => 'rejected' })
+  await d.run(T('Refresh'))
+  p = await d.run([{ do: 'click', target: 'Refresh', again: true }])
+  check('and their no holds', !p.ok && pressed.length === 1 && p.refused === true)
+  d = make({ show: true })
+  await d.run(T('Refresh'))
+  check('a press that did show something is not repeated either', !(await d.run(T('Refresh'))).ok && pressed.length === 1)
+  check('but « again » needs no card then (the next page)', (await d.run([{ do: 'click', target: 'Refresh', again: true }])).ok && d.asks.length === 0 && pressed.length === 2)
+  check('and it is good for that call only', !(await d.run(T('Refresh'))).ok && pressed.length === 2)
+  d = make()
+  check('twice in one plan is twice', (await d.run(T('Refresh', 'Refresh'))).ok && pressed.length === 2)
+  d = make()
+  await d.run(T(['Al'], 'Refresh'))
+  check('the same button after another text is new work (the next row)', (await d.run(T(['Bob'], 'Refresh'))).ok && pressed.length === 2)
+  check('the same row again is not', !(await d.run(T(['Al'], 'Refresh'))).ok && pressed.length === 2)
+  d.hooks['session/event']({ id: 'chat' }, { type: 'user/message', data: { source: { kind: 'user' } } })
+  check('a new message of the person may ask for the same thing', (await d.run(T(['Al'], 'Refresh'))).ok && pressed.length === 3)
+  d = make({ answer: async () => 'allowed-once' })
+  await d.run(T(['Hi'], 'Send'))
+  p = await d.run(T(['Hi'], 'Send'))
+  check('a message is not sent twice, and no second card proposes it', !p.ok && d.asks.length === 1 && pressed.length === 1)
+  const raw = (method, params, id) => d.tools.execute({ calls: [{ id, name: 'cua', arguments: JSON.stringify({ method, params }) }], agent: d.agent })
+  d = make({ answer: async () => 'rejected' })
+  d.engine.computer.nudge('chat', { method: 'getState' })
+  await d.run(T('Refresh'))
+  await raw('invoke', { appHandle: 'A1', windowId: '10', snapshotId: 'S' + d.w.snapshot, elementId: '6' }, 'direct')
+  check('the same press by the other tool asks the person', d.asks.length === 1 && pressed.length === 1, d.asks.map((a) => a.reason))
+  d = make()
+  await d.run([{ do: 'type', target: 'Message', text: 'abc' }])
+  check('a text is not added twice', !(await d.run([{ do: 'type', target: 'Message', text: 'abc' }])).ok && d.w.message === 'abc')
+  d = make({ show: true, write: async function * (o, n) { yield JSON.stringify({ do: 'click', target: 'Refresh' }) + '\n' + (n === 1 ? JSON.stringify({ do: 'click', target: 'Nowhere' }) + '\n' : '') + '{"end":"done"}' } })
+  p = await d.tool.execute({ app, goal: 'x' }, { callId: 'g', agent: d.agent, signal: new AbortController().signal })
+  check('a second plan of the planner does not press again what the first one pressed', !p.ok && pressed.length === 1 && p.plans === 2, [p.error, p.plans])
+  let fails = 0
+  d = make({ onRead: (w) => { if (w.next) w.extra = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'].map((x, i) => '  - [' + (30 + i) + '] AXButton "' + x + '"') } })
+  await d.run(T('Refresh'))
+  d.w.next = true
+  check('the same word on another screen is another button', (await d.run(T('Refresh'))).ok && pressed.length === 2, fails)
+}
+
+console.log('the window comes with the first request')
+{
+  const apps = [{ id: 'x', displayName: 'KBProbe', bundleId: 'test.kbprobe.app', isRunning: true }, { id: 'y', displayName: 'Terminal', bundleId: 'com.apple.Terminal', isRunning: true }, { id: 'z', displayName: 'Safari', bundleId: 'com.apple.Safari', isRunning: true }, { id: 'n', displayName: 'Notes', bundleId: 'com.apple.Notes', isRunning: false }]
+  const first = async (message, o) => { const d = desk(o); d.w.apps = apps; if (o && o.planner) { d.engine.updateSettings({ computerPlannerModel: 'groq/m' }); d.tool = d.engine.mountSteps(d.tools) } const p = await play(d, message, [{ say: 'ok' }]); return { given: p.given, sent: d.sent, d } }
+  let f = await first('In KBProbe, write Hello')
+  check('an application that is running and that the request says to work in: read before the first call', /AXButton "Send"/.test(f.given) && /without reading first/.test(f.given))
+  check('by its bundle id too', /AXButton "Send"/.test((await first('Press Refresh. The app is test.kbprobe.app.')).given))
+  f = await first('Tell me what KBProbe is')
+  check('a name in a sentence is not enough: the applications are not even listed', f.given === null && f.sent.length === 0, f.sent)
+  check('a forbidden application, a browser, one that is not running: never', (await first('In Terminal, type ls')).given === null && (await first('In Safari, open my mail')).given === null && (await first('In Notes, write Hello')).given === null)
+  check('« in French » is not an application', (await first('Write it in French')).given === null)
+  f = await first('In KBProbe, write Hello', { planner: true })
+  check('with a planner of its own, the chat\'s model is asked for a goal and is not given the window', /goal/.test(f.given) && !/AXButton/.test(f.given) && f.d.tool.parameters.properties.steps === undefined && f.d.tool.parameters.properties.goal !== undefined, f.given)
+  check('« dans l\'app Notes », « the Notes app », not « notes »', worksIn('Dans l\'app Notes, écris', { name: 'Notes', bundleId: '' }) && worksIn('Use the Notes app', { name: 'Notes', bundleId: '' }) && worksIn('écris-le dans Notes', { name: 'Notes', bundleId: '' }) && !worksIn('my notes in order', { name: 'Notes', bundleId: '' }) && !worksIn('in Notesheet', { name: 'Notes', bundleId: '' }))
+  const d = desk()
+  await d.run()
+  check('its name and its bundle id are one application, selected once', (await d.run([{ do: 'click', target: 'Refresh' }], 'test.kbprobe.app')).ok && !d.sent.includes('getApp') && !(await d.run([{ do: 'click', target: 'Refresh' }])).ok)
 }
 
 console.log('each target is looked at again')
@@ -374,7 +455,7 @@ console.log('recipes (prepared, off)')
   let version = '7'
   const make = (on) => { const d = desk({ onPress: visible }); d.engine.updateSettings({ computerRecipes: on }); return d }
   const steps = [{ do: 'click', target: 'Refresh' }]
-  const ask = (d, s = steps) => play(d, 'In KBProbe, press Refresh', [{ say: 'I press it.', call: { app, finish: true, steps: s } }, { say: 'Done.' }])
+  const ask = (d, s = steps) => play(d, 'In KBProbe, press Refresh', [{ say: 'I press it.', call: { app, say: 'It is done.', steps: s } }, { say: 'Done.' }])
   check('off by default, and off nothing is kept', desk().engine.getSettings().computerRecipes === false && await (async () => { const d = make(false); await ask(d); await ask(d); return d.engine.recipes.size() === 0 })())
   const kept = make(true)
   // the version of the application is a stand-in here

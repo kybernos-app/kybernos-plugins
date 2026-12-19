@@ -88,7 +88,7 @@ export const isDeniedApp = ({ name = '', bundleId = '' }) => {
 
 const BROWSER_BUNDLES = /^(?:com\.apple\.safari|com\.google\.chrome|org\.chromium|org\.mozilla|com\.microsoft\.edgemac|com\.brave\.browser|company\.thebrowser|com\.operasoftware|com\.vivaldi|com\.kagi|app\.zen-browser|com\.duckduckgo|ai\.perplexity\.comet|com\.openai\.atlas)/
 const BROWSER_NAMES = /\b(?:safari|chrome|chromium|firefox|edge|brave|arc|dia|opera|vivaldi|orion|zen|duckduckgo|comet|atlas|browser|navigateur)\b/
-const isBrowserApp = ({ name = '', bundleId = '' }) => BROWSER_BUNDLES.test(str(bundleId).toLowerCase()) || BROWSER_NAMES.test(fold(name))
+export const isBrowserApp = ({ name = '', bundleId = '' }) => BROWSER_BUNDLES.test(str(bundleId).toLowerCase()) || BROWSER_NAMES.test(fold(name))
 
 // ── forbidden sites ── « bank » anywhere in the host also refuses a food bank: a refusal too many is the side to err on here.
 const DENIED_HOST_RE = /bank|banque|banco|sparkasse|boursorama|fortuneo|bnpparibas|societegenerale|societe-generale|credit-?agricole|credit-?mutuel|caisse-epargne|(?:^|\.)(?:lcl|cic)\.fr$|(?:^|\.)(?:ing|hsbc|n26|revolut|qonto|wise|paypal|chase|wellsfargo|citi|barclays|lloyds|natwest|santander|bbva|bunq|1password|bitwarden|lastpass|dashlane|nordpass)\.[a-z.]{2,}$|^passwords\.google\.com$|(?:^|\.)kybernos\.dev$/
@@ -141,6 +141,7 @@ export function parseTreeLine (line) {
     disabled: /(?:^|\s)disabled(?=\s|$)/.test(bare),
     writable: !/\bvalueWritable=false\b/.test(bare),
     label: [texts.title, texts.description, texts.help, texts.placeholder, isText ? '' : texts.value].filter(Boolean).join(' ').slice(0, 400),
+    name: [texts.title, texts.description, texts.help, texts.placeholder].filter(Boolean).join(' ').slice(0, 400), // the label without the value, which a press may change
     identifier: texts.id || ''
   }
 }
@@ -217,7 +218,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
     const key = str(session) || 'none'
     let s = sessions.get(key)
     if (s === undefined) {
-      s = { apps: new Map(), snapshots: new Map(), seen: new Map(), steps: 0, since: null, usd: 0, tokens: 0, unpriced: 0, driving: false, app: null, stopped: false, told: false, paused: null, fields: new Map(), failed: 0, said: false, grant: null }
+      s = { apps: new Map(), snapshots: new Map(), seen: new Map(), views: new Map(), steps: 0, since: null, usd: 0, tokens: 0, unpriced: 0, driving: false, app: null, stopped: false, told: false, paused: null, fields: new Map(), failed: 0, grant: null, deeds: [], puts: new Map(), order: 0, again: null }
       sessions.set(key, s)
       if (sessions.size > MAX_SESSIONS) for (const [k, old] of sessions) if (!old.driving && k !== key) { sessions.delete(k); break }
     }
@@ -284,6 +285,54 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
     const on = p.elementId !== undefined ? el : focus
     return on === undefined || on === null ? null : JSON.stringify([p.appHandle, method, p.windowId, sign(on), p.action, p.key, p.modifiers, p.text])
   }
+  // ── never twice ── seen 2026-12-19: a model that was not sure its press had worked sent its whole plan again, and a button was pressed four times instead of two.
+  // What a call does that must not be done twice: a press, a key that acts, text added at the cursor. Null for what can be repeated without harm (a field set to a text, a move, a choice in a list).
+  const PASSIVE = new Set([...CONTENT_ROLES, 'AXTab', 'AXRadioButton', 'AXPopUpButton', 'AXMenuButton'])
+  const signOf = (el) => [el.role, el.subrole, el.identifier, el.name || el.label].join('|')
+  const deedOf = (kind, el, more = '') => (!el || el.secure || (kind === 'press' && (el.text || PASSIVE.has(el.role))) ? null : kind + ' ' + more + ' ' + signOf(el))
+  const callOf = (s, method, p) => {
+    const snap = s.snapshots.get(str(p.snapshotId)), el = snap === undefined ? undefined : snap.elements.get(String(p.elementId))
+    const focus = (s.seen.get(p.appHandle) || {}).focus
+    if (method === 'click' || method === 'invoke' || (method === 'performAction' && ['press', 'pick', 'open', 'confirm'].includes(fold(p.action).replace(/^ax/, '')))) return deedOf('press', el)
+    if (method === 'typeText' || method === 'paste') return deedOf('type', focus, str(p.text))
+    if (method !== 'pressKey') return null
+    const keys = [...(Array.isArray(p.modifiers) ? p.modifiers : []), ...(str(p.key).length > 1 ? str(p.key).split('+') : [str(p.key)])].map(fold)
+    return FREE_KEYS.has(keys[keys.length - 1].replace(/[^a-z0-9]/g, '')) ? null : deedOf('key', focus, keys.join('+'))
+  }
+  const nameOf = (s, handle) => (s.apps.get(str(handle)) || {}).name || ''
+  /** The steps sent together (one call of computer_do, one plan of it) count as one: what they repeat, they mean to repeat. */
+  const planOf = (callId) => str(callId).replace(/-\d+$/, '')
+  const controls = (read) => new Set([...read.elements.values()].filter((el) => !el.text && !CONTENT_ROLES.has(el.role)).map(signOf))
+  /**
+   * The same thing, already done for this request by an earlier plan, on the same screen. It is new work, not a repetition, when Kaby has put another text in a field since
+   * (the next row of a form), or when most of the controls are others (the next page of an assistant).
+   */
+  const earlier = (s, app, what, plan, puts) => {
+    const now = (s.views.get(app) || {}).controls || new Set()
+    return s.deeds.findLast((d) => {
+      if (d.app !== app || d.what !== what || d.plan === plan) return false
+      for (const [key, put] of puts) if (put.app === app && put.order > d.order && put.value !== (d.values.get(key) ?? '')) return false
+      const shared = [...d.controls].filter((c) => now.has(c)).length
+      return shared * 2 >= Math.max(d.controls.size, now.size)
+    })
+  }
+  const bareTree = (tree) => str(tree).replace(/("(?:[^"\\]|\\.)*")|\sfocused(?=\s|$)|\sselection=\[[^\]]*\]/gm, (all, quoted) => quoted || '')
+  /** Kaby has acted: kept for the rest of the request. */
+  const note = (s, method, p, callId) => {
+    const app = nameOf(s, p.appHandle), what = callOf(s, method, p), view = s.views.get(app) || { values: new Map(), controls: new Set(), tree: '' }
+    if (what === null && method !== 'setValue') return
+    for (const d of s.deeds) if (d.app === app && d.tree !== undefined) d.tree = undefined // what the window shows from here on is the doing of this one
+    s.order += 1
+    const field = method === 'setValue' ? (s.snapshots.get(str(p.snapshotId)) || { elements: new Map() }).elements.get(String(p.elementId)) : method === 'typeText' ? (s.seen.get(p.appHandle) || {}).focus : null
+    if (what !== null) {
+      s.deeds.push({ app, what, plan: planOf(callId), order: s.order, values: view.values, controls: view.controls, tree: view.tree, changed: false })
+      s.again = null
+    }
+    if (field) s.puts.set(app + ' ' + signOf(field), { app, order: s.order, value: method === 'setValue' ? str(p.value) : field.value + str(p.text) })
+  }
+  const ALREADY = (d) => (d.changed
+    ? 'Already done for this request, and the window changed after it. It was not done again. Say what was done; only when the request itself asks for it one more time (the next page, one more), send the step with again: true.'
+    : 'Already done for this request. Nothing in the window showed it, which is usual for many buttons and does not mean that it failed. It was not done again: do not retry, tell the person it was done once and that nothing visible changed.')
   const pause = (s, app, why) => { s.paused = { app: app || null, why }; s.driving = false; s.snapshots.clear(); s.seen.clear() }
   const PAUSED = {
     typing: ['Paused: somebody is using the window of {app}. What they typed was kept from you. Do nothing more on this computer: say that you paused and why, and wait for their next message.', 'En pause : quelqu’un écrit dans la fenêtre de {app}.'],
@@ -387,7 +436,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
 
   return {
     /** Before a call. Null when the tool is none of our business. */
-    pre (session, name, args) {
+    pre (session, name, args, callId = '') {
       const kind = computerToolKind(name, platform)
       if (kind === null) return null
       if (kind === 'program') return block('program', 'Programs are not allowed for Computer use: their code could act on this computer without any check. Use the computer_do tool, or cua one call at a time.', 'Programme refusé : son code pourrait agir sur l’ordinateur sans contrôle.')
@@ -404,6 +453,16 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       if (isObj(args) && typeof args.params === 'string') return block('params-text', paramsHint(method, args.params), 'Paramètres envoyés en texte.')
       const p = isObj(args) && isObj(args.params) ? args.params : {}
       let v = decide(s, method, p)
+      const what = v.action === 'block' ? null : callOf(s, method, p)
+      const before = what === null ? undefined : earlier(s, nameOf(s, p.appHandle), what, planOf(callId), s.puts)
+      if (before !== undefined) {
+        const steps = str(callId).includes('#'), meant = s.again !== null && s.again === planOf(callId)
+        if (steps && !meant) return block('already-done', ALREADY(before), 'Déjà fait pour cette demande : pas refait.')
+        if (!steps || !before.changed) { // nobody but the person can tell whether the first one worked
+          const name = what.split('|').pop().slice(0, 60), app = nameOf(s, p.appHandle)
+          v = ask('again', 'Do it again in ' + app + ': "' + name + '" was already used for this request.', 'Recommencer dans ' + app + ' : « ' + name + ' » a déjà servi pour cette demande.')
+        }
+      }
       if (v.action === 'ask' && s.grant !== null) { const g = s.grant; s.grant = null; if (now() <= g.until && g.grip === gripOf(s, method, p)) v = ALLOW }
       if (v.action !== 'block' && !FREE.has(method) && method !== 'getApp') { s.driving = true; s.app = (s.apps.get(str(p.appHandle)) || {}).name || null }
       if (v.action !== 'block') acted(s, method, p, true)
@@ -425,7 +484,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       return block('use-steps', 'Use computer_do for this: { "app": "<name or bundle id>", "steps": [...] } selects the app, runs all your steps and shows the window afterwards, in one call. Keep cua for what it cannot do (drag, scroll, menus, screenshots); a second cua call goes through.', 'Outil plus rapide disponible.')
     },
     /** After a call: remembers what it showed. A refusal here keeps the result from the model. */
-    post (session, name, args, value) {
+    post (session, name, args, value, callId = '') {
       if (computerToolKind(name) !== 'cua' || !isObj(args)) return null
       const s = stateOf(session)
       if (args.method === 'getApp') {
@@ -434,6 +493,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
         return s.apps.get(value.appHandle).denied ? appRefused() : null
       }
       const p = isObj(args.params) ? args.params : {}
+      if (!(isObj(value) && value.dispatched === false)) note(s, args.method, p, callId)
       if (isObj(value) && value.foregroundChanged === true) { pause(s, (s.apps.get(str(p.appHandle)) || {}).name, 'front'); return pausedVerdict(s) }
       if (args.method !== 'getState') { acted(s, args.method, p, false); return null }
       if (!isObj(value) || str(value.snapshotId) === '' || typeof value.tree !== 'string') return block('unreadable', 'The answer of the driver could not be read.', 'Réponse illisible.')
@@ -443,9 +503,35 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       const at = now()
       s.snapshots.set(value.snapshotId, { appHandle: value.appHandle, at, elements: read.elements })
       while (s.snapshots.size > MAX_SNAPSHOTS) s.snapshots.delete(s.snapshots.keys().next().value)
+      const title = nameOf(s, value.appHandle), bare = bareTree(value.tree)
+      for (const d of s.deeds) if (d.app === title && d.tree !== undefined && d.tree !== bare) d.changed = true
+      s.views.set(title, { tree: bare, controls: controls(read), values: new Map([...read.elements.values()].filter((el) => el.text && !el.secure).map((el) => [title + ' ' + signOf(el), el.value])) })
       s.seen.set(value.appHandle, { at, stale: false, focus: read.focus, sites: read.sites, sensitive: read.sensitive, truncated: value.truncated === true || value.hasUnreadableElements === true })
       return app !== undefined && app.browser && read.sites.some(deniedSite) ? siteRefused() : null
     },
+    /** A call that ended in an error: unless the driver says that it did nothing, it may have acted. */
+    uncertain (session, args, text, callId) {
+      if (isObj(args) && isObj(args.params) && !/STALE|INVALID|NOT_FOUND|UNKNOWN_|PERMISSION|UNSUPPORTED|DISABLED/.test(text)) note(stateOf(session), str(args.method), args.params, callId)
+    },
+    /**
+     * A plan looked at before its first step: the first one that an earlier plan already did, or null. Refused as a whole, so that the fields are not filled again either.
+     * `items`: { do, el, text, key, again }, the element as it is in the window now (a step whose element is not there yet is checked when it comes).
+     */
+    replayed (session, appHandle, plan, items) {
+      const s = stateOf(session), app = nameOf(s, appHandle), puts = new Map(s.puts)
+      let order = s.order
+      for (const [i, it] of items.entries()) {
+        order += 1
+        if (!it.el) continue
+        if (it.do === 'set') { puts.set(app + ' ' + signOf(it.el), { app, order, value: it.text }); continue }
+        const what = it.do === 'click' ? deedOf('press', it.el) : it.do === 'type' ? deedOf('type', it.el, it.text) : null
+        const before = what === null || it.again === true ? undefined : earlier(s, app, what, plan, puts)
+        if (before !== undefined) return { index: i, reason: ALREADY(before) }
+      }
+      return null
+    },
+    /** The plan says that the next thing it does is meant to be done once more. */
+    meanAgain (session, plan) { stateOf(session).again = plan },
     /** A message written by the person starts a new task: a new allowance, and nothing seen before counts as seen. */
     newTask (session) {
       // Stop holds the chats that were driving (each has its own mark) and whatever they send. A message of the person in any other chat, a new one above all, is their go:
@@ -453,7 +539,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       halted = false
       const s = sessions.get(str(session) || 'none')
       if (s === undefined) return
-      s.steps = 0; s.since = null; s.usd = 0; s.tokens = 0; s.unpriced = 0; s.driving = false; s.stopped = false; s.told = false; s.paused = null; s.failed = 0; s.said = false; s.grant = null; s.snapshots.clear(); s.seen.clear(); s.fields.clear()
+      s.steps = 0; s.since = null; s.usd = 0; s.tokens = 0; s.unpriced = 0; s.driving = false; s.stopped = false; s.told = false; s.paused = null; s.failed = 0; s.grant = null; s.deeds = []; s.puts.clear(); s.order = 0; s.again = null; s.views.clear(); s.snapshots.clear(); s.seen.clear(); s.fields.clear()
     },
     /** One model call of the task: its price in dollars, or null when the model has none that is known. */
     spend (session, usd, tokens) {
@@ -483,9 +569,6 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
     },
     /** A plan failed: how many new ones are still allowed. */
     planFailed (session) { const s = stateOf(session); s.failed += 1; return Math.max(0, MAX_REPLANS + 1 - s.failed) },
-    /** Whether the last answer of the model holds words for the person beside its calls. */
-    spoke (session, yes) { stateOf(session).said = yes },
-    hasSpoken (session) { return stateOf(session).said },
     /** The driver saw a key or a button that is not Kaby's in a window of this task. True when that pauses it now, false when there is nothing to pause. */
     personActed (session) {
       const s = sessions.get(str(session) || 'none')
