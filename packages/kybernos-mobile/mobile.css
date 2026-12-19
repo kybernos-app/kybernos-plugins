@@ -3541,10 +3541,7 @@
   [data-shortcut-modal="settings"] textarea {
     resize: none !important;
   }
-}
-
-/* The small icons of a card are one « … » (client.js, syncActs): the buttons stay behind it, out of sight, in their place. */
-@media (max-width: 600px) {
+  /* The small icons of a card are one « … » (client.js, syncActs): the buttons stay behind it, out of sight, in their place. */
   [data-kbmob-acts] {
     position: relative !important;
     display: flex !important;
