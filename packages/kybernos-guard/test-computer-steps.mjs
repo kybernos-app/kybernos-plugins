@@ -47,6 +47,7 @@ function desk ({ answer = async () => 'allowed-once', onPress = () => {}, onRead
     const id = p.elementId
     if (method === 'setValue') { if (w.lock) return { dispatched: true }; if (id === '1') w.message = p.value; else w.search = p.value; return { dispatched: true } }
     if (method === 'invoke') { onPress(w, id); return { dispatched: id !== '7' } }
+    if (method === 'performAction' && p.action.endsWith('.AXFocused.Set')) { if (w.stuck === 'click') w.focus = Number(id); return { dispatched: true } }
     if (method === 'click' && w.stuck) return { dispatched: true }
     if (method === 'click') { w.focus = Number(id); return { dispatched: true } }
     if (method === 'typeText') { if (w.focus === 1) w.message += p.text; else w.search += p.text; return { dispatched: true } }
@@ -537,6 +538,11 @@ console.log('what Mail showed (2026-12-19)')
   check('one that showed nothing stops, as before', !no.ok && e.w.message === '', no.error)
   const f = desk(); f.w.stuck = true; f.w.focus = 3
   const split = await f.run([{ do: 'click', target: 'Message' }, { do: 'type', text: 'my text' }]), one = await f.run([{ do: 'type', target: 'Message', text: 'my text' }])
+  const led = desk(); led.w.stuck = 'click'; led.w.focus = 3
+  const there = await led.run([{ do: 'type', target: 'Message', text: 'one' }]), after = await led.run([{ do: 'click', target: 'Message' }]), then = await led.run([{ do: 'type', text: ' two' }])
+  check('a click that does not move the cursor: the field is asked for it, then the text goes there', there.ok && after.ok && then.ok && led.w.message === 'one two' && led.w.search === '' && led.asks.length === 0, [there.error, after.error, then.error, led.w.message])
+  const mute = desk({ onRead: (w) => { w.message = '' } }), blind = await mute.run([{ do: 'type', target: 'Message', text: 'my text' }])
+  check('a text that the window never shows: the model is told not to say that it is written', /NOT seen in the window/.test(renderSteps(blind)), blind)
   const apart = desk(); apart.w.stuck = true; apart.w.focus = 3
   await apart.run([{ do: 'click', target: 'Message' }])
   const later = await apart.run([{ do: 'type', text: 'my text' }])

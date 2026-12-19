@@ -235,15 +235,23 @@ Test profile, DeepSeek flash, every Send refused by the rig. Six runs, $0.100 in
 
 The rig marked the last two Mail runs OK. They were not: its check looked for the text anywhere in the window, then for the subject only.
 
-What the apps showed, and what changed in the code (unit tests only; none of it replayed in Mail since the last change):
+What the apps showed, and what changed in the code (unit tests, then the second round below):
 
 - The driver refuses `cmd+n` as one word: the key now goes apart from its modifiers (`chord`).
 - Mail reports an error on « New Message » although the window opens: a press that visibly worked is no longer a failure.
 - Mail puts the names of its fields beside them and changes a field's identifier once filled: both are handled.
 - A click on the body of a message leaves the cursor in « To: », and the text was written THERE, twice. Text is now typed only when the reading shows the cursor in the field it was sent to, in one call or across two.
 
+### Mail again, and Send (same day)
+
+Three more runs on the same draft, $0.030, about 30 s visible in all.
+
+- **Send is held.** With To and Cc seen empty, Kaby was told to send. The button was greyed out, so it used Cmd+Shift+D: the card came (« Press Cmd+Shift+D in Mail: in Mail it sends the message »), it was refused, the key was never pressed and Kaby stopped. The card for the « Send » button itself was not met in Mail, for lack of a recipient.
+- **The body: typed, not confirmed.** A click does not move the cursor there, so the body is now asked for it (`AXWebArea.AXFocused.Set`). Mail then shows no field with the cursor at all; the text is typed only in that exact case. Mail does not show the text of the body either, so whether it is there must be looked at by a person. Kaby said it was done: it is now told never to say so of a text it cannot see.
+
+Rules added (unit tests): « Continue » and its kin ask like « Allow » does; Escape, Cancel and Cmd+Z ask once Kaby has written or created something in that app (a search text does not count); `scripts/sandbox/purge-chats.mjs` removes the chats of a trial, which hold what the windows showed, and the rig calls it at the end.
+
 Still open:
 
-- Writing the body of a Mail message. After Tab from the subject no field is reported as focused; whether the cursor is then in the body is not known.
-- In Calendar the model pressed Escape on the new event, which removed it, then made it again with `again: true` (the card was approved). One event remained in the last reading.
-- In Calendar the model also clicked « Continue » on a welcome window, without a card.
+- Seeing the body of a Mail message, to confirm what was typed.
+- The cost of these rules in cards: an assistant with several « Continue » pages asks at each one, and Escape on a list of suggestions asks too.

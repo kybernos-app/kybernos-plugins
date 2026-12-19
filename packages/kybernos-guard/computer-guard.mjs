@@ -107,10 +107,14 @@ const SENSITIVE_RE = new RegExp('(?<!\\p{L})' + word([
   'post', 'publish', 'publier', 'publicar', 'veroffentlichen', 'pubblica(?:re)?', 'share', 'partager', 'compartir', 'teilen', 'condividi', 'submit', 'soumettre', 'valider', 'call', 'appeler',
   'delete', 'supprimer', 'suppr', 'eliminar?', 'borrar', 'loschen', 'excluir', 'apagar', 'verwijderen', 'удалить', 'remove', 'retirer', 'effacer', 'erase', 'trash', 'bin', 'corbeille', 'papelera', 'papierkorb', 'vider', 'discard', 'don[\'’]?t save', 'ne pas enregistrer',
   'pay', 'payer', 'paiement', 'payment', 'pagar?', 'bezahlen', 'betalen', 'оплатить', 'buy', 'acheter', 'comprar', 'kaufen', 'acquista', 'kopen', 'order', 'commander', 'checkout', 'subscribe', 's[\'’]abonner', 'abonnieren', 'transfer', 'virement', 'uberweisen', 'donate',
-  'confirm', 'confirmer', 'confirmar?', 'bestatigen', 'conferma(?:re)?', 'bevestigen', 'подтвердить', 'approve', 'approuver', 'allow', 'autoriser', 'accept', 'accepter', 'agree', 'sign', 'signer', 'install', 'installer', 'uninstall', 'desinstaller', 'reset', 'reinitialiser'
+  'confirm', 'confirmer', 'confirmar?', 'bestatigen', 'conferma(?:re)?', 'bevestigen', 'подтвердить', 'approve', 'approuver', 'allow', 'autoriser', 'accept', 'accepte', 'accepter', 'aceptar', 'akzeptieren', 'accetta', 'agree', 'autorise', 'permitir', 'erlauben', 'consenti', 'grant', 'sign', 'signer', 'install', 'installer', 'uninstall', 'desinstaller', 'reset', 'reinitialiser'
 ]) + '(?!\\p{L})|发送|傳送|删除|刪除|支付|付款|购买|確認|确认|送信|削除|支払|購入|보내기|삭제|결제|확인|ارسال|إرسال|حذف|دفع|تاكيد|تأكيد', 'iu')
 const YES_RE = /^(?:ok|yes|oui|si|ja|sim|да|是|はい|نعم)[.!]?$/iu
-export const isSensitiveLabel = (label) => { const l = fold(label); return SENSITIVE_RE.test(l) || YES_RE.test(l) }
+// « Continue » accepts whatever the window says (a welcome window of Calendar went that way without a card, 2026-12-19). « Continue reading » is only a link.
+const GO_ON_RE = /^(?:continue[rz]?|continuar|continua|weiter|fortfahren|proceed|poursuivre)(?:\s+(?:with|as|to|anyway|avec|en tant que|vers|quand meme|mit|con|como)(?!\p{L}).*)?[.!>›→\s]*$/iu
+export const isSensitiveLabel = (label) => { const l = fold(label).trim(); return SENSITIVE_RE.test(l) || YES_RE.test(l) || GO_ON_RE.test(l) }
+const CANCEL_RE = /^(?:cancel|annuler|undo|revert|retablir|abbrechen|cancelar|annulla)(?!\p{L})/iu
+const CREATE_RE = /(?<!\p{L})(?:new|add|create|compose|nouveau|nouvelle|ajouter|creer|neu|nuevo|nueva|nuovo)(?!\p{L})/iu
 
 // ── the accessibility tree ──
 const TEXT_ROLES = new Set(['AXTextField', 'AXTextArea', 'AXComboBox'])
@@ -258,7 +262,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
     const key = str(session) || 'none'
     let s = sessions.get(key)
     if (s === undefined) {
-      s = { apps: new Map(), snapshots: new Map(), seen: new Map(), views: new Map(), steps: 0, since: null, usd: 0, tokens: 0, unpriced: 0, driving: false, app: null, stopped: false, told: false, paused: null, fields: new Map(), failed: 0, grant: null, deeds: [], puts: new Map(), order: 0, again: null, yes: null }
+      s = { apps: new Map(), snapshots: new Map(), seen: new Map(), views: new Map(), steps: 0, since: null, usd: 0, tokens: 0, unpriced: 0, driving: false, app: null, stopped: false, told: false, paused: null, fields: new Map(), failed: 0, grant: null, deeds: [], puts: new Map(), order: 0, again: null, yes: null, led: null }
       sessions.set(key, s)
       if (sessions.size > MAX_SESSIONS) for (const [k, old] of sessions) if (!old.driving && k !== key) { sessions.delete(k); break }
     }
@@ -380,6 +384,11 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
   }
   const pausedVerdict = (s) => { const name = s.paused.app || 'this app'; const [en, fr] = PAUSED[s.paused.why]; return block(s.paused.why === 'front' ? 'took-front' : 'person-typing', en.replace('{app}', name), fr.replace('{app}', name)) }
 
+  /** Kaby has written or made something in this app for this request: giving it up is the person's choice (Escape removed an event just made in Calendar, 2026-12-19). A text to search for is nothing to lose. */
+  const madeHere = (s, app) => [...s.puts].some(([key, put]) => put.app === app.name && !key.includes('|AXSearchField|')) || s.deeds.some((d) => d.app === app.name && d.what.startsWith('press ') && CREATE_RE.test(fold(d.what)))
+  const UNDO = { key: { en: 'Press Escape', fr: 'Appuyer sur Échap' }, back: { en: 'Undo', fr: 'Annuler' } }
+  const undo = (app, { en, fr }) => ask('undo', en + ' in ' + app.name + ': it may cancel or delete what was just made there.', fr + ' dans ' + app.name + ' : cela peut annuler ou supprimer ce qui vient d’y être fait.')
+
   /** What pressing this element means: allowed, asked, or refused. */
   const press = (el, app) => {
     if (el.secure) return secureField()
@@ -444,10 +453,13 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       if (method === 'setValue' || method === 'selectText') return ALLOW
       if (method === 'performAction') {
         const name = fold(p.action).replace(/^ax/, '')
+        if (name === 'cancel' && madeHere(s, app)) return undo(app, UNDO.back)
         if (SAFE_ACTIONS.has(name)) return ALLOW
+        if (el.text && name.endsWith('.axfocused.set')) return ALLOW // only moves the cursor
         if (name === 'confirm' && el.subrole === 'AXSearchField') return ALLOW
         if (!['press', 'pick', 'open'].includes(name)) return ask('action', 'Run "' + str(p.action).slice(0, 60) + '" in ' + app.name + '.', 'Lancer « ' + str(p.action).slice(0, 60) + ' » dans ' + app.name + '.')
       }
+      if (!el.text && !CONTENT_ROLES.has(el.role) && CANCEL_RE.test(fold(el.label).trim()) && madeHere(s, app)) return undo(app, { en: 'Click "' + el.label.slice(0, 60) + '"', fr: 'Cliquer sur « ' + el.label.slice(0, 60) + ' »' })
       return press(el, app)
     }
 
@@ -456,6 +468,10 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       const parts = str(p.key).length > 1 ? str(p.key).split('+') : [str(p.key)]
       const key = ['\r', '\n'].includes(p.key) ? 'enter' : fold(parts[parts.length - 1]).replace(/[^a-z0-9]/g, '')
       const modifiers = [...(Array.isArray(p.modifiers) ? p.modifiers : []), ...parts.slice(0, -1)].map(fold)
+      if (method === 'pressKey' && madeHere(s, app)) {
+        if (['escape', 'esc'].includes(key) && !(seen && seen.focus && seen.focus.subrole === 'AXSearchField')) return undo(app, UNDO.key)
+        if (key === 'z' && modifiers.some((m) => ['command', 'cmd', 'meta'].includes(m))) return undo(app, UNDO.back)
+      }
       if (method === 'pressKey' && modifiers.length === 0 && FREE_KEYS.has(key)) return ALLOW
       if (!fresh || seen.focus === null) return readFirst('Which field has the cursor is not known.')
       const f = seen.focus
@@ -539,11 +555,17 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       if (!(isObj(value) && value.dispatched === false)) note(s, args.method, p, callId)
       else if (args.method === 'invoke' && s.yes !== null && s.yes === str(callId)) s.grant = { grip: gripOf(s, 'click', p), until: now() + 10000 } // the element took no press: the click that replaces it has the same yes
       if (isObj(value) && value.foregroundChanged === true) { pause(s, (s.apps.get(str(p.appHandle)) || {}).name, 'front'); return pausedVerdict(s) }
+      if (args.method === 'performAction' && str(p.action) === 'AXWebArea.AXFocused.Set' && !(isObj(value) && value.dispatched === false)) {
+        const el = (s.snapshots.get(str(p.snapshotId)) || { elements: new Map() }).elements.get(String(p.elementId))
+        s.led = el !== undefined && el.text ? { handle: str(p.appHandle), sign: signOf(el) } : null
+      } else if (!FREE.has(args.method) && !['getState', 'typeText'].includes(args.method)) s.led = null
       if (args.method !== 'getState') { acted(s, args.method, p, false); return null }
       if (!isObj(value) || str(value.snapshotId) === '' || typeof value.tree !== 'string') return block('unreadable', 'The answer of the driver could not be read.', 'Réponse illisible.')
       const app = s.apps.get(str(value.appHandle))
       const read = readTree(value.tree)
       if (fieldsOf(s, value, read)) { pause(s, app && app.name, 'typing'); return pausedVerdict(s) }
+      // Mail took the cursor into the body of its message and then shows no field with the cursor at all (2026-12-19). It is there when the body took it, nothing moved it since and no other element has it.
+      if (read.focus === null && s.led !== null && s.led.handle === value.appHandle) { const same = [...read.elements.values()].filter((el) => signOf(el) === s.led.sign); if (same.length === 1) read.focus = same[0] }
       const at = now()
       s.snapshots.set(value.snapshotId, { appHandle: value.appHandle, at, elements: read.elements })
       while (s.snapshots.size > MAX_SNAPSHOTS) s.snapshots.delete(s.snapshots.keys().next().value)

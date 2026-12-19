@@ -258,6 +258,20 @@ export async function runSteps ({ decide = async () => null, plan, failed = () =
       const second = await cua(method, params())
       return second.ok || !/computer-recheck\]/.test(second.error) ? second : { ok: false, error: 'The window changed while the person was answering, so nothing was done.' }
     }
+    /** The cursor in the field found: a click, then, when a reading shows it did not go there (the body of a message in Mail), the field is asked for it. */
+    const cursor = async () => {
+      m.led = false
+      let r = await act('click', () => at(found.id))
+      if (r.ok) r = await again(1)
+      if (!r.ok || m.windowId !== home || holds(readTree(state.value.tree).focus, found.el)) return r
+      const still = same(found.el)
+      if (still === null) return r
+      found = still
+      const asked = await act('performAction', () => ({ ...at(found.id), action: found.el.role + '.AXFocused.Set', argument: true })) // refused or not, the next reading tells where the cursor is
+      m.led = asked.ok && found.el.role === 'AXWebArea' // the body of a message does not show the cursor it has: see `led` in computer-guard.mjs, which has the last word
+      m.why = asked.ok ? '' : ' (' + String(asked.error).slice(0, 120) + ')'
+      return again(1)
+    }
     if (step.again === true) meanAgain(plans)
     let r
     if (Date.now() - readAt > FRESH) { // the end of the plan was waited for
@@ -268,7 +282,7 @@ export async function runSteps ({ decide = async () => null, plan, failed = () =
     }
     if (step.do === 'set' && found.el.role !== 'AXWebArea') r = await act('setValue', () => ({ ...at(found.id), value: step.text }))
     else if (step.do === 'click') {
-      r = await act(found.el.text ? 'click' : 'invoke', () => at(found.id)) // in a field a click is for the cursor
+      r = found.el.text ? await cursor() : await act('invoke', () => at(found.id)) // in a field a click is for the cursor
       if (!r.ok && /NATIVE_ERROR/.test(r.error)) { // the system said no, yet the press may have worked: « New Message » in Mail opens its window and reports an error
         const next = await again(1)
         if (next.ok && compactTree(next.value.tree) !== compactTree(before)) r = { ok: true, value: { dispatched: true } }
@@ -276,16 +290,15 @@ export async function runSteps ({ decide = async () => null, plan, failed = () =
       if (r.ok && isObj(r.value) && r.value.dispatched === false) r = await act('click', () => at(found.id))
     } else {
       if (found !== null) { // the cursor first, then a reading that shows it there: the rules want to see where the text goes
-        r = await act('click', () => at(found.id))
-        if (r.ok) r = await again(1)
+        r = await cursor()
         if (!r.ok) { error = r.error; break }
         m.aimed = found.el
       }
       // The text goes where the cursor is, not where it was sent: in Mail a click on the body left it in « To: », and the text of the message was written there (2026-12-19).
-      if (step.do !== 'key' && m.aimed && !holds(readTree(state.value.tree).focus, m.aimed)) { error = 'The cursor did not go to "' + (m.aimed.label.slice(0, 60) || 'the field') + '", so nothing was typed. Use Tab from the field before it, then type.'; break }
+      if (step.do !== 'key' && m.aimed && !holds(readTree(state.value.tree).focus, m.aimed) && !(m.led && readTree(state.value.tree).focus === null)) { error = 'The cursor did not go to "' + (m.aimed.label.slice(0, 60) || 'the field') + '", so nothing was typed' + (m.why || '') + '. Use Tab from the field before it, then type.'; break }
       r = step.do !== 'key' ? await act('typeText', () => ({ ...inApp(), text: step.text })) : await act('pressKey', () => ({ ...inApp(), ...chord(step.key) }))
     }
-    if (!r.ok) { error = r.error; refused = /computer-(?:sensitive|enter|unnamed|send-key|delete-key|coordinates|again)\]/.test(r.error); break }
+    if (!r.ok) { error = r.error; refused = /computer-(?:sensitive|undo|enter|unnamed|send-key|delete-key|coordinates|again)\]/.test(r.error); break }
     m.aimed = step.do === 'click' && found.el.text ? found.el : null
     sentSteps += 1
     done.push(sentSteps + '. ' + step.do + (called === '' ? '' : ' ' + called) + (step.do === 'key' ? ' ' + step.key : ''))
@@ -351,7 +364,8 @@ export function renderSteps (v) {
   const out = []
   if (v.before !== undefined) out.push('An earlier call was cut while it was written, after: ' + v.before + '. Do not do that again.')
   if (v.done.length > 0) out.push('Sent: ' + v.done.join('; ') + '.')
-  if (Array.isArray(v.unsure) && v.unsure.length > 0) out.push('Done, with nothing to see: ' + v.unsure.map((u) => 'step ' + u.step + ', ' + u.why).join('; ') + '. That is usual for many buttons. Do not send it again, do not read again: tell the person it was done and that nothing visible changed.')
+  if (Array.isArray(v.unsure) && v.unsure.length > 0) out.push('Done, with nothing to see: ' + v.unsure.map((u) => 'step ' + u.step + ', ' + u.why).join('; ') + '. That is usual for many buttons. Do not send it again, do not read again: tell the person it was done and that nothing visible changed.'
+    + (v.unsure.some((u) => u.still !== true) ? ' The text was sent but is NOT seen in the window: never say that it is written, say that you cannot see it and ask the person to look.' : ''))
   if (v.error !== undefined) out.push((v.done.length > 0 || v.left > 0 ? 'Stopped here' + (v.left > 0 ? ' (' + v.left + ' step' + (v.left > 1 ? 's' : '') + ' not done)' : '') + ': ' : '') + v.error)
   if (v.replan !== undefined) out.push(v.replan > 0 ? 'Plan again from the window below: only what is left (' + v.replan + ' new plan' + (v.replan > 1 ? 's' : '') + ' allowed).' : 'No new plan is allowed. Say what is done and what is left.')
   if (v.finished === true) out.push('The turn ends here with your sentence.')
