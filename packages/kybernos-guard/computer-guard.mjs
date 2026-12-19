@@ -138,6 +138,7 @@ export function parseTreeLine (line) {
     url: texts.url || '',
     value: texts.value || '',
     selected: texts.selectedText || '',
+    disabled: /(?:^|\s)disabled(?=\s|$)/.test(bare),
     writable: !/\bvalueWritable=false\b/.test(bare),
     label: [texts.title, texts.description, texts.help, texts.placeholder, isText ? '' : texts.value].filter(Boolean).join(' ').slice(0, 400),
     identifier: texts.id || ''
@@ -149,6 +150,7 @@ export function readTree (tree) {
   const open = []
   let focus = null
   const sites = []
+  const disabled = [] // the driver gives them no number
   let sensitive = false
   for (const line of str(tree).split('\n')) {
     const el = parseTreeLine(line)
@@ -160,11 +162,12 @@ export function readTree (tree) {
     el.inPage = open.some((up) => up.role === 'AXWebArea')
     open.push(el)
     if (el.id !== null) elements.set(el.id, el)
+    if (el.disabled) disabled.push(el)
     if (el.focused) focus = el // the deepest one wins: a window or a web area can be "focused" around it
     if (el.role === 'AXWebArea' && el.url !== '') sites.push(el.url)
   }
   for (const el of elements.values()) if (!el.text && !CONTENT_ROLES.has(el.role) && isSensitiveLabel(el.label)) sensitive = true
-  return { elements, focus, sites, sensitive }
+  return { elements, focus, sites, sensitive, disabled }
 }
 
 // ── somebody else is writing ──
@@ -214,7 +217,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
     const key = str(session) || 'none'
     let s = sessions.get(key)
     if (s === undefined) {
-      s = { apps: new Map(), snapshots: new Map(), seen: new Map(), steps: 0, since: null, usd: 0, tokens: 0, unpriced: 0, driving: false, app: null, stopped: false, told: false, paused: null, fields: new Map(), failed: 0, said: false }
+      s = { apps: new Map(), snapshots: new Map(), seen: new Map(), steps: 0, since: null, usd: 0, tokens: 0, unpriced: 0, driving: false, app: null, stopped: false, told: false, paused: null, fields: new Map(), failed: 0, said: false, grant: null }
       sessions.set(key, s)
       if (sessions.size > MAX_SESSIONS) for (const [k, old] of sessions) if (!old.driving && k !== key) { sessions.delete(k); break }
     }
@@ -271,6 +274,15 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
         if (method === 'paste') w.typed = Infinity
       }
     }
+  }
+  /** What an approval is about: this action on this element (or with the cursor there), whatever its number is in the next reading. */
+  const gripOf = (s, method, p) => {
+    const sign = (el) => [el.role, el.subrole, el.identifier, el.label].join('|')
+    const snap = s.snapshots.get(str(p.snapshotId))
+    const el = snap === undefined ? undefined : snap.elements.get(String(p.elementId))
+    const focus = (s.seen.get(p.appHandle) || {}).focus
+    const on = p.elementId !== undefined ? el : focus
+    return on === undefined || on === null ? null : JSON.stringify([p.appHandle, method, p.windowId, sign(on), p.action, p.key, p.modifiers, p.text])
   }
   const pause = (s, app, why) => { s.paused = { app: app || null, why }; s.driving = false; s.snapshots.clear(); s.seen.clear() }
   const PAUSED = {
@@ -391,7 +403,8 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       // arguments of a call, so they are not rewritten here. Showing the right call did not help that model (19 more), so the refusal names the tool that reads either form.
       if (isObj(args) && typeof args.params === 'string') return block('params-text', paramsHint(method, args.params), 'Paramètres envoyés en texte.')
       const p = isObj(args) && isObj(args.params) ? args.params : {}
-      const v = decide(s, method, p)
+      let v = decide(s, method, p)
+      if (v.action === 'ask' && s.grant !== null) { const g = s.grant; s.grant = null; if (now() <= g.until && g.grip === gripOf(s, method, p)) v = ALLOW }
       if (v.action !== 'block' && !FREE.has(method) && method !== 'getApp') { s.driving = true; s.app = (s.apps.get(str(p.appHandle)) || {}).name || null }
       if (v.action !== 'block') acted(s, method, p, true)
       // Marked before the call runs, so that a call sent at the same time does not rely on a focus this one is about to move.
@@ -440,7 +453,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       halted = false
       const s = sessions.get(str(session) || 'none')
       if (s === undefined) return
-      s.steps = 0; s.since = null; s.usd = 0; s.tokens = 0; s.unpriced = 0; s.driving = false; s.stopped = false; s.told = false; s.paused = null; s.failed = 0; s.said = false; s.snapshots.clear(); s.seen.clear(); s.fields.clear()
+      s.steps = 0; s.since = null; s.usd = 0; s.tokens = 0; s.unpriced = 0; s.driving = false; s.stopped = false; s.told = false; s.paused = null; s.failed = 0; s.said = false; s.grant = null; s.snapshots.clear(); s.seen.clear(); s.fields.clear()
     },
     /** One model call of the task: its price in dollars, or null when the model has none that is known. */
     spend (session, usd, tokens) {
@@ -460,6 +473,14 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       return ids
     },
     isStopped (session) { const s = stateOf(session); return halted || s.stopped || s.paused !== null },
+    /** The person said yes after a while: the yes is kept a few seconds for the same action on the same element, once, so that the window is read again in between. */
+    keepYes (session, args) {
+      const s = stateOf(session), p = isObj(args.params) ? args.params : {}
+      const grip = gripOf(s, args.method, p)
+      if (grip === null) return false
+      s.grant = { grip, until: now() + 10000 }
+      return true
+    },
     /** A plan failed: how many new ones are still allowed. */
     planFailed (session) { const s = stateOf(session); s.failed += 1; return Math.max(0, MAX_REPLANS + 1 - s.failed) },
     /** Whether the last answer of the model holds words for the person beside its calls. */

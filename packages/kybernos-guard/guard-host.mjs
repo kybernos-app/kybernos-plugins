@@ -28,7 +28,8 @@ import {
   scanSecrets
 } from './guard-rules.mjs'
 import { SNAPSHOT_MS, computerToolKind, createComputerGuard, shellVerdict } from './computer-guard.mjs'
-import { createDecider } from './computer-decide.mjs'
+import { createModels } from './computer-decide.mjs'
+import { createRecipes } from './computer-recipes.mjs'
 import { STEPS_TOOL, stepsTool } from './computer-steps.mjs'
 import { writeGuard } from './session-guard.mjs'
 
@@ -233,7 +234,7 @@ export function createGuardEngine ({ dir, now = () => Date.now() }) {
 
   const computer = createComputerGuard({ now, maxUsd: () => policy.computerMaxUsd })
 
-  return { getSettings, updateSettings, record, listEvents, stats, computer, askMs: ASK_MS }
+  return { getSettings, updateSettings, record, listEvents, stats, computer, askMs: ASK_MS, recheckMs: 1000 }
 }
 
 /**
@@ -273,10 +274,15 @@ export function mountGuardHooks (ctx, engine) {
     const late = new AbortController()
     const timer = setTimeout(() => late.abort(), engine.askMs)
     let outcome = 'unavailable'
+    const asked = Date.now()
     try {
       outcome = await approval.request({ agent: exec.agent, toolName: exec.name, callId: String(exec.callId || '').split('#')[0] || undefined, reason: v.reason.en, displayReason: v.reason, signal: exec.signal ? AbortSignal.any([exec.signal, late.signal]) : late.signal })
     } catch { outcome = 'unavailable' } finally { clearTimeout(timer) }
-    if (outcome === 'allowed-once' && !late.signal.aborted && !engine.computer.isStopped(computerSession(exec))) return { kind: 'allow' }
+    if (outcome === 'allowed-once' && !late.signal.aborted && !engine.computer.isStopped(computerSession(exec))) {
+      // While the card waited the window went on living. A step of computer_do reads it again, and the yes holds only for the same element.
+      if (exec.name === 'cua' && String(exec.callId || '').includes('#') && Date.now() - asked >= engine.recheckMs && engine.computer.keepYes(computerSession(exec), exec.arguments)) return { kind: 'deny', reason: '[kybernos-guard:computer-recheck] Approved. The window is read again first.' }
+      return { kind: 'allow' }
+    }
     const why = outcome === 'rejected' ? 'The person refused this step.' : late.signal.aborted ? 'Nobody answered in time, so this step was refused.' : 'This step could not be approved.'
     engine.record({ session: sessionIdOf(exec), tool: exec.name, phase: 'pre', action: 'block', kind: 'computer', ruleId: late.signal.aborted ? 'computer-ask-expired' : 'computer-ask-refused' })
     return { kind: 'deny', reason: '[kybernos-guard:' + v.ruleId + '] ' + why + ' Do not try it another way: say what is done and what is left.' }
@@ -429,9 +435,14 @@ export function mountGuardHooks (ctx, engine) {
   }
   /** `computer_do` (computer-steps.mjs), with this chat's small deciding model, its count of failed plans and its allowance. */
   engine.mountSteps = (tools) => {
-    const decide = createDecider({ llm: () => (typeof ctx.get === 'function' ? ctx.get('llm') : undefined), choice: () => engine.getSettings().computerDecisionModel, spend: (agent, to, usage) => spend(agent.session, to, usage) })
+    const models = createModels({
+      llm: () => (typeof ctx.get === 'function' ? ctx.get('llm') : undefined),
+      decisionModel: () => engine.getSettings().computerDecisionModel, plannerModel: () => engine.getSettings().computerPlannerModel,
+      spend: (agent, to, usage) => spend(agent.session, to, usage)
+    })
+    engine.recipes = createRecipes({ enabled: () => engine.getSettings().computerRecipes, ...(engine.appVersion ? { version: engine.appVersion } : {}) })
     const mayFinish = (agent) => engine.computer.hasSpoken(chatOf(agent.session)) && chatOf(agent.session) === agent.session.id // a helper owes an answer to the chat that sent it
-    const { startState, ...tool } = stepsTool(tools, { decide, failed: (agent) => engine.computer.planFailed(chatOf(agent.session)), mayFinish })
+    const { startState, ...tool } = stepsTool(tools, { decide: models.decide, plan: models.plan, recipes: engine.recipes, failed: (agent) => engine.computer.planFailed(chatOf(agent.session)), mayFinish })
     engine.steps = { startState }
     engine.stepsOn = true
     return tool

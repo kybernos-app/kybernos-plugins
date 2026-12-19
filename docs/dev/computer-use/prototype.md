@@ -117,6 +117,15 @@ The time of a task is its model calls (about 1 s each on the fast model, 2 to 3 
 
 Model calls per task in `test-computer-steps.mjs`, with scripted plans (what the machinery needs, not what a real model does): two named fields 1; write and Send, approved 1; a button under another name 1 and a small one; a button that changes nothing in the window 2; Send refused 2; a failed plan then a good one 2 and a small one.
 
+Added the same night for speed:
+
+- **Each target is looked at again**: never from a reading older than a second; after a card that waited more than a second the window is read again, and the yes holds only for the same element, once. A window that comes in front by itself stops the plan.
+- **A goal instead of steps**: `computer_do { app, goal }` gives the window and the request to a planner, which writes one step per line. The first one runs when its line is complete; a step that sends, deletes, pays or confirms waits for the whole plan. New plans are made there, without the chat's model: 1 call of it and 1 of the planner in a window it does not know. Steps sent directly run when the call is complete: the engine gives a tool its arguments only then.
+- **Less to read**: what can be acted on and the short texts for a plan, then only what changed. A window of 100 buttons: 8,903 characters read, 3,103 for a plan, 66 after a step.
+- **Prompt cache**: the fixed part comes first in both prompts and the tool does not change; the window goes at the end of the messages.
+- **Connections**: the calls use the engine's pool, which reuses an open connection but closes one left idle for a few seconds. Keeping it open longer is a setting of the whole engine, so it was not touched.
+- **Planner at another provider**: `computerPlannerModel`, for a later trial (Groq, Cerebras). **Recipes**: prepared, off.
+
 Seen on the real engine, without a window: the tools are offered and the step listener is in place. Not seen: a real model writing these plans, the sentence that ends the turn in the chat and on the phone, the small model's choices, the driver's notice of a foreign key.
 
 ## Left to do

@@ -4,9 +4,10 @@
 //   node packages/kybernos-guard/test-computer-steps.mjs
 import { createGuardEngine, mountGuardHooks } from './guard-host.mjs'
 import { foreignText, readTree } from './computer-guard.mjs'
-import { deciders } from './computer-decide.mjs'
-import { candidates, findElement } from './computer-match.mjs'
-import { compactTree, MAX_STEPS, readSteps, renderSteps } from './computer-steps.mjs'
+import { deciders, planners, PLAN_RULES } from './computer-decide.mjs'
+import { candidates, DECISION_RULES, findElement } from './computer-match.mjs'
+import { appVersion } from './computer-recipes.mjs'
+import { actionable, compactTree, MAX_STEPS, readSteps, renderSteps, treeChanges } from './computer-steps.mjs'
 
 let pass = 0
 let fail = 0
@@ -15,13 +16,14 @@ const check = (name, ok, detail) => {
 }
 
 /** A window as the driver describes it, its answers, and the engine's registry around it (hooks before and after each call, as in the real one). */
-function desk ({ answer = async () => 'allowed-once', onPress = () => {}, onRead = () => {}, pick = () => 'none' } = {}) {
+function desk ({ answer = async () => 'allowed-once', onPress = () => {}, onRead = () => {}, pick = () => 'none', write = async function * () {} } = {}) {
   const hooks = {}
   const asks = [], sent = [], contexts = []
   const w = { message: '', search: '', focus: 1, extra: [], snapshot: 0, handle: 1, window: '10', stale: false }
   const later = []
+  const plans = [] // what the planner was asked
   const picks = [] // what the small deciding model was asked
-  const llm = { async * stream (o) { picks.push({ model: o.provider + '/' + o.model, text: o.messages[0].content[0].text }); yield { type: 'text-delta', text: pick(o) }; yield { type: 'usage', usage: { inputTokens: 100, outputTokens: 2 } } } }
+  const llm = { async * stream (o) { if (o.messages[0].content[0].text.startsWith(PLAN_RULES)) { plans.push({ model: o.provider + '/' + o.model, text: o.messages[0].content[0].text }); for await (const t of write(o, plans.length, w, sent)) yield { type: 'text-delta', text: t }; return } picks.push({ model: o.provider + '/' + o.model, text: o.messages[0].content[0].text }); yield { type: 'text-delta', text: pick(o) }; yield { type: 'usage', usage: { inputTokens: 100, outputTokens: 2 } } } }
   const services = { llm, approval: { request: (r) => { asks.push(r); return answer(r) } }, computerUse: {}, sessions: { get: () => undefined } }
   const ctx = { inject: (names, f) => { if (names.includes('cuaCompanionLauncher')) f({ on: (n, g, o) => later.push([n, g, o]) }) }, on: (n, f) => { hooks[n] = f; return () => {} }, provide: () => {}, get: (n) => services[n] }
   const engine = createGuardEngine({ dir: null })
@@ -32,7 +34,7 @@ function desk ({ answer = async () => 'allowed-once', onPress = () => {}, onRead
     '  - [1] AXTextField' + (w.focus === 1 ? ' focused' : '') + ' valueWritable=true value=' + q(w.message) + ' placeholder="Message" selection=[0,0] actions=["Confirm"]',
     '  - [2] AXTextField subrole=AXSecureTextField valueWritable=true value="" placeholder="Password"',
     '  - [3] AXTextField subrole=AXSearchField' + (w.focus === 3 ? ' focused' : '') + ' valueWritable=true value=' + q(w.search) + ' placeholder="Search"',
-    '    - [4] AXButton "Search"', '  - [5] AXButton "Send"', '  - [6] AXButton "Refresh"', '  - [7] AXButton', '  - [8] AXButton "Copy"', '  - [9] AXButton "Copy"'].join('\n')
+    '    - [4] AXButton "Search"', ...(w.gone ? [] : [w.off ? '  - AXButton disabled "Send"' : '  - [' + (w.extra.some((l) => l.includes('[5]')) ? 50 : 5) + '] AXButton "Send"']), '  - [6] AXButton "Refresh"', '  - [7] AXButton', '  - [8] AXButton "Copy"', '  - [9] AXButton "Copy"'].join('\n')
   const driver = (method, p) => {
     sent.push(method)
     if (method === 'getApp') return { appHandle: 'A' + w.handle, name: /terminal/i.test(p.selector) ? 'Terminal' : 'KBProbe', bundleId: /terminal/i.test(p.selector) ? 'com.apple.Terminal' : 'test.kbprobe.app', running: true }
@@ -65,7 +67,7 @@ function desk ({ answer = async () => 'allowed-once', onPress = () => {}, onRead
   const tool = engine.mountSteps(tools)
   let n = 0
   const run = (steps, app = 'KBProbe', signal = new AbortController().signal) => { sent.length = 0; return tool.execute({ app, ...(steps === undefined ? {} : { steps }) }, { callId: 'call' + (n += 1), agent, signal, deferContext: (c) => contexts.push(c) }) }
-  return { run, w, asks, sent, engine, contexts, hooks, later, tools, agent, picks, tool }
+  return { run, w, asks, sent, engine, contexts, hooks, later, tools, agent, picks, plans, tool }
 }
 
 console.log('one call')
@@ -208,10 +210,10 @@ async function play (d, message, script) {
     value = await d.tool.execute(typeof turn.call === 'function' ? turn.call(value) : turn.call, { callId: 'p' + calls, agent: d.agent, signal: new AbortController().signal, concludeTurn: () => { concluded = true } })
     if (concluded) break
   }
-  return { calls, decisions: d.picks.length, concluded, value, given }
+  return { calls, decisions: d.picks.length, planned: d.plans.length, concluded, value, given }
 }
 const counts = []
-const count = (name, p) => counts.push([name, p.calls, p.decisions])
+const count = (name, p) => counts.push([name, p.calls, p.decisions, p.planned])
 const visible = (w, id) => { w.extra = ['  - [20] AXStaticText "Pressed ' + id + '"'] }
 const app = 'KBProbe'
 
@@ -285,7 +287,116 @@ console.log('a name that is not in the window')
   const own = { provider: 'anthropic', model: 'm' }
   check('the small model is never, by itself, at a provider the chat does not use', JSON.stringify(deciders('', own)) === JSON.stringify([own]) && deciders('off', own).length === 0 && deciders('x/y', own)[0].provider === 'x' && deciders('', { provider: 'opencode-go', model: 'm' }).map((x) => x.model).join() === 'deepseek-v4.1-flash-fast,m')
 }
-console.log('\n  calls of a model per task (scripted plans)\n' + counts.map(([n, a, b]) => '    ' + n + ': ' + a + (b ? ' + ' + b + ' small' : '')).join('\n') + '\n')
+console.log('a goal: the planner sees the window, its steps run while it writes')
+{
+  const line = (o) => JSON.stringify(o) + '\n'
+  const seen = []
+  let d = desk({ onPress: visible, write: async function * (o, n, w) {
+    yield line({ do: 'set', target: 'Message', text: 'Hello' }).slice(0, 20)
+    yield line({ do: 'set', target: 'Message', text: 'Hello' }).slice(20)
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    seen.push(w.message) // the first step ran while the plan was not finished
+    yield line({ do: 'click', target: 'Send' })
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    seen.push(d.asks.length) // Send waits for the end of the plan
+    yield line({ do: 'set', target: 'Search', text: 'x' }) + '{"end":"done"}'
+  } })
+  let p = await play(d, 'Say hello', [{ say: 'I write it and send it.', call: { app, goal: 'Write Hello in Message, press Send, then write x in Search.', finish: true } }, { say: 'Done.' }])
+  count('a goal in an unknown window, with Send', p)
+  check('the first step runs as soon as its line is written', seen[0] === 'Hello', seen)
+  check('a step that sends waits for the whole plan, then asks', seen[1] === 0 && d.asks.length === 1 && p.value.ok, seen)
+  check('one call of the chat\'s model and one of the planner', p.calls === 1 && p.planned === 1 && p.concluded, [p.calls, p.planned])
+  check('the planner is given the window and the request, after a part that never changes', d.plans[0].text.startsWith(PLAN_RULES) && /\[5\] AXButton "Send"/.test(d.plans[0].text) && d.plans[0].model === 'opencode-go/deepseek-v4.1-flash')
+
+  d = desk({ write: async function * () { yield line({ do: 'set', target: 'Message', text: 'Hi' }) + line({ do: 'click', target: 'Send' }) } })
+  p = await d.tool.execute({ app, goal: 'x' }, { callId: 'g', agent: d.agent, signal: new AbortController().signal })
+  check('a plan that is cut never sends, whatever it said before', !p.ok && d.asks.length === 0 && d.w.message === 'Hi' && p.plans === 3, [p.error, p.plans])
+  d = desk({ onPress: visible, write: async function * (o, n) { yield line({ do: 'click', target: n === 1 ? 'Nowhere' : 'Refresh' }) + line({ end: 'done' }) } })
+  p = await play(d, 'x', [{ say: 'I do it.', call: { app, goal: 'x', finish: true } }, { say: 'ok' }])
+  count('a goal whose first plan fails', p)
+  check('a plan that fails is made again on the new window, without the chat\'s model', p.calls === 1 && p.planned === 2 && p.value.ok && /Nothing in the window is called "Nowhere"/.test(d.plans[1].text), p.value)
+  d = desk({ write: async function * () { yield line({ do: 'click', target: 'Nowhere' }) + line({ end: 'done' }) } })
+  const run = (goal) => d.tool.execute({ app, goal }, { callId: 'g', agent: d.agent, signal: new AbortController().signal })
+  check('two new plans at most', (await run('x')).plans === 3 && /computer-replans/.test((await run('x')).error))
+  d = desk({ write: async function * () { yield '{"end":"missing","why":"no such button"}' } })
+  check('a planner that says no is not asked again', (await run('x')).plans === 1 && d.plans.length === 1)
+  d = desk({ write: async function * () { yield 'I think you should\n' } })
+  check('words that are not steps do nothing', !(await run('x')).ok && d.w.message === '')
+  d = desk({ answer: async () => 'rejected', write: async function * () { yield line({ do: 'click', target: 'Send' }) + line({ end: 'done' }) } })
+  check('a no of the person ends it: no other plan', (await run('x')).plans === 1 && d.asks.length === 1)
+  d = desk()
+  d.engine.updateSettings({ computerPlannerModel: 'groq/some-model' })
+  await run('x')
+  check('the planner can be at another provider, when the person chose it; the chat\'s own is next', d.plans.map((x) => x.model).join() === 'groq/some-model,opencode-go/deepseek-v4.1-flash' && planners('', { provider: 'a', model: 'b' }).length === 1, d.plans.map((x) => x.model))
+}
+
+console.log('each target is looked at again')
+{
+  const ids = []
+  let d = desk({ onPress: (w, id) => ids.push(id), answer: async () => { d.w.extra = ['  - [5] AXButton "Delete all"']; return 'allowed-once' } })
+  d.engine.recheckMs = 0
+  let p = await d.run([{ do: 'click', target: 'Send' }, { do: 'click', target: 'Refresh' }])
+  check('the window changed while the card waited, the element is still there: the yes holds for it alone, once', p.ok && d.asks.length === 1 && ids.join() === '50,6', [p.error, ids])
+  d = desk({ answer: async () => { d.w.gone = true; return 'allowed-once' } })
+  d.engine.recheckMs = 0
+  p = await d.run([{ do: 'click', target: 'Send' }])
+  check('the element is gone: nothing is pressed, in spite of the yes', !p.ok && /while the person was answering/.test(p.error) && !d.sent.includes('invoke'), p.error)
+  d = desk()
+  d.w.off = true
+  p = await d.run([{ do: 'click', target: 'Send' }])
+  check('a button that cannot be used now is said so, and no other is picked instead', /cannot be used now/.test(p.error) && d.picks.length === 0, p.error)
+  let reads = 0
+  d = desk({ onRead: (w) => { reads += 1; if (reads === 3) w.window = '11' } })
+  p = await d.run([{ do: 'set', target: 'Message', text: 'Hi' }, { do: 'click', target: 'Refresh' }])
+  check('another window that comes in front by itself stops the plan', !p.ok && /Another window/.test(p.error) && !d.sent.includes('invoke'), [p.error, d.sent])
+}
+
+console.log('what the model reads of a window')
+{
+  const d = desk()
+  d.w.extra = ['  - AXGroup', '    - AXImage', '    - AXStaticText "Your message"']
+  const whole = await d.run()
+  const after = await d.run([{ do: 'set', target: 'Message', text: 'Hello' }])
+  check('a reading gives everything; after a step, only what changed', /AXImage/.test(whole.tree) && after.changes === true && after.tree.split('\n').length === 2 && /now: \[1\] AXTextField focused value="Hello"/.test(after.tree), after.tree)
+  check('for a plan: what can be acted on and the short texts, not the rest', !/AXGroup|AXImage/.test(actionable(whole.tree)) && /Your message/.test(actionable(whole.tree)) && /\(2 lines/.test(actionable(whole.tree)))
+  check('when a number means something else, the whole is given again', treeChanges('- [1] AXButton "A"\n- [2] AXButton "B"', '- [1] AXButton "New"\n- [2] AXButton "A"') === null)
+  let wholes = 0
+  for (let i = 0; i < 10; i += 1) if ((await d.run([{ do: 'set', target: 'Message', text: 'n' + i }])).changes !== true) wholes += 1
+  check('and every so often, for a long chat', wholes === 1, wholes)
+  const size = (n) => ['- [0] AXWindow "Mail"', ...Array.from({ length: n }, (_, i) => '  - AXGroup\n    - AXImage\n    - [' + (i + 1) + '] AXButton "Item ' + i + '" actions=["AXPress","AXShowMenu"]')].join('\n')
+  const a = compactTree(size(100)), b = actionable(size(100)), c = treeChanges(b, b.replace('Item 5"', 'Item 5" selected'))
+  console.log('    a window of 100 buttons, in characters: ' + size(100).length + ' read, ' + a.length + ' compact, ' + b.length + ' for a plan, ' + c.length + ' after a step')
+  check('it is much shorter', b.length < a.length && c.length < b.length / 20, [a.length, b.length, c.length])
+}
+
+console.log('recipes (prepared, off)')
+{
+  let version = '7'
+  const make = (on) => { const d = desk({ onPress: visible }); d.engine.updateSettings({ computerRecipes: on }); return d }
+  const steps = [{ do: 'click', target: 'Refresh' }]
+  const ask = (d, s = steps) => play(d, 'In KBProbe, press Refresh', [{ say: 'I press it.', call: { app, finish: true, steps: s } }, { say: 'Done.' }])
+  check('off by default, and off nothing is kept', desk().engine.getSettings().computerRecipes === false && await (async () => { const d = make(false); await ask(d); await ask(d); return d.engine.recipes.size() === 0 })())
+  const kept = make(true)
+  // the version of the application is a stand-in here
+  kept.engine.appVersion = async () => version
+  kept.tool = kept.engine.mountSteps(kept.tools)
+  await ask(kept)
+  kept.w.extra = []
+  let p = await ask(kept)
+  check('on: the same request gets the steps that worked, as a suggestion', kept.engine.recipes.size() === 1 && /worked here before/.test(p.given) && p.given.includes(JSON.stringify(steps)), p.given)
+  version = '8'
+  check('another version of the application: no recipe', !/worked here before/.test((await ask(kept)).given))
+  version = '7'
+  await ask(kept, [{ do: 'click', target: 'Nowhere' }])
+  check('the first failure forgets it', !/worked here before/.test((await ask(kept)).given))
+  check('a version that is not certain is no version', await appVersion('a.b', async () => '/A.app\n/B.app') === null && await appVersion('a" || x', async () => '/A.app') === null && await appVersion('a.b', async (f) => (f.endsWith('mdfind') ? '/A.app' : '12')) === '12')
+}
+
+{
+  const d = desk(), e = desk()
+  check('what a provider may cache does not move: the tool, and the first part of each question', JSON.stringify([d.tool.description, d.tool.parameters]) === JSON.stringify([e.tool.description, e.tool.parameters]) && DECISION_RULES.length > 100)
+}
+console.log('\n  calls of a model per task (scripted plans)\n' + counts.map(([n, a, b, c]) => '    ' + n + ': ' + a + (c ? ' + ' + c + ' planner' : '') + (b ? ' + ' + b + ' small' : '')).join('\n') + '\n')
 
 console.log('arguments')
 {

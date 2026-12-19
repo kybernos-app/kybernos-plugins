@@ -29,6 +29,8 @@
   },
   "permissions": [
     "agent.tools",
+    "exec:mdfind",
+    "exec:plutil",
     "host.routes:/kybernos-guard:write",
     "fs.read:dsh-home",
     "fs.write:dsh-home"
