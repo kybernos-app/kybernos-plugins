@@ -1,22 +1,31 @@
 // ═══════════════════════════════════════════════════════════════════════════
-// @local/kybernos-modeles-locaux — host: detect the machine, install a local
-// Ollama model, follow the download. The client half (panel at the bottom of
-// Settings → Models) lives in client.js; the DSH WIRING (the `ollama-local`
-// route of the `llm-pi-ai` namespace) is written by the client through
-// remote.settings.mutate — the same channel as the native Models page.
+// @local/kybernos-modeles-locaux — host: the AI models that run on this
+// computer. Two engines: Ollama (chat, pictures) and ONNX (small specialised
+// models, onnx-engine.mjs); LM Studio is seen when it is there. The other
+// plugins ask for a capability (capabilities.mjs), not for a model. The client
+// half (Settings › AI Providers and Models › Local) lives in client.js; the DSH
+// WIRING (the `ollama-local` route of the `llm-pi-ai` namespace) is written by
+// the client through remote.settings.mutate, like the native Models page.
 //
 // Honesty: this file invents NOTHING. The machine is measured (sysctl,
-// hw.memsize, `ollama --version`, `ollama list`); the catalogue of
-// recommendations lives on the client side with its sources cited; the install
-// runs `ollama pull <id>` (or `brew install ollama` first, explicitly)
-// and does nothing else. No configuration is written here.
+// hw.memsize, `ollama --version`, `ollama list`); the install runs
+// `ollama pull <id>` (Ollama itself first, when it is absent and the person
+// agreed) or downloads pinned files, and does nothing else. No configuration
+// is written here.
 // ═══════════════════════════════════════════════════════════════════════════
 import { execFile, spawn } from 'node:child_process'
-import { homedir } from 'node:os'
+import { homedir, totalmem } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createCapabilities } from './capabilities.mjs'
+import { readLmStudio } from './lmstudio.mjs'
 import { isCloudId } from './modeles-catalogue.mjs'
 import { loadKeys, loadShipped, serveCatalogue } from './modeles-distant.mjs'
+import { ensureServer, installCommand, ollamaProgram } from './ollama-setup.mjs'
+import { createOnnx } from './onnx-engine.mjs'
+import { ONNX_MODELS, onnxModel } from './onnx-models.mjs'
+import { pixels } from './picture.mjs'
+import { canReadText, coverBoxes, readText } from './read-text.mjs'
 import { writeGuard } from './session-guard.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -127,8 +136,9 @@ export const mesurerMachine = async (exec = exec1) => {
     exec('sysctl', ['-n', 'hw.memsize']),
   ])
   const ramGo = /^\d+$/.test(String(memsize === null ? '' : memsize).trim())
-    ? Math.round(Number(memsize.trim()) / (1024 ** 3)) : null
-  const versionBrut = await exec('ollama', ['--version'])
+    ? Math.round(Number(memsize.trim()) / (1024 ** 3)) : (process.platform === 'darwin' ? null : Math.round(totalmem() / (1024 ** 3)))
+  const ollama = ollamaProgram()
+  const versionBrut = await exec(ollama, ['--version'])
   const present = versionBrut !== null
   const version = present ? dernierSegment(versionBrut).replace(/^.*version is\s*/i, '') : null
   let models = []
@@ -137,7 +147,7 @@ export const mesurerMachine = async (exec = exec1) => {
   // then means "unknown", not "none pulled").
   let serveur = null
   if (present === true) {
-    const liste = await exec('ollama', ['list'], 8000)
+    const liste = await exec(ollama, ['list'], 8000)
     serveur = liste !== null
     if (liste !== null) {
       models = liste.split(/\r?\n/).slice(1) // 1st line = the « NAME ID SIZE MODIFIED » header
@@ -157,15 +167,29 @@ export const mesurerMachine = async (exec = exec1) => {
 
 const lireMachine = async (force) => {
   if (force !== true && machineCache !== null && (Date.now() - machineCache.atMs) < MACHINE_TTL_MS) return machineCache.data
-  const data = await mesurerMachine()
+  const [mesure, lmstudio] = await Promise.all([mesurerMachine(), readLmStudio()])
+  const data = { ...mesure, onnx: { models: ONNX_MODELS.filter((m) => onnx.installed(m.id)).map((m) => m.id) }, lmstudio }
   machineCache = { atMs: Date.now(), data }
   return data
 }
 
 // ── the install job: ONE operation at a time ────────────────────────────────
-// target 'ollama' → `brew install ollama` (macOS, explicit consent by the click);
-// target <id>     → `ollama pull <id>`. Nothing else can be executed.
+// target 'ollama' → Ollama itself (explicit consent by the click); an ONNX model →
+// its pinned files; any other <id> → `ollama pull <id>`. Nothing else can be executed.
 let job = null
+
+const onnx = createOnnx({ home: () => resolveDshHome() })
+export const capabilities = createCapabilities()
+for (const m of ONNX_MODELS) {
+  capabilities.provide({
+    capability: m.capability, id: m.id, engine: 'onnx', rank: m.rank, ready: () => onnx.installed(m.id),
+    run: async (input, { signal }) => onnx.run(m.id, m.task === 'image' ? await pixels(input, m.side) : String(input), { signal })
+  })
+}
+// The words of a picture, and black boxes painted on it: the system does both, nothing to install (read-text.mjs).
+const SYSTEM_READER = process.platform === 'darwin' ? 'Vision' : 'Windows.Media.Ocr'
+capabilities.provide({ capability: 'ocr', id: SYSTEM_READER, engine: 'system', ready: () => canReadText(), run: readText })
+capabilities.provide({ capability: 'picture.cover', id: SYSTEM_READER, engine: 'system', ready: () => canReadText(), run: coverBoxes })
 
 const pourcentDe = (txt) => {
   const hit = /(\d{1,3})\s*%/.exec(String(txt === null ? '' : txt))
@@ -177,35 +201,35 @@ const octetsDe = (txt) => {
   return hit === null ? null : { recu: hit[1] + ' ' + hit[2], total: hit[3] + ' ' + hit[4] }
 }
 
+const nouveauJob = (cible, cmd) => ({
+  cible, cmd, demarreA: new Date().toISOString(),
+  running: true, ok: null, code: null, annule: false,
+  pct: null, octets: null, ligne: '',
+  // What « Cancel » stops: the program in progress, or the download.
+  child: null,
+})
+
+// Pinned files, no program: the same job, so the page and the other plugins follow it the same way.
+const lancerOnnx = (m) => {
+  const ctrl = new AbortController()
+  const j = nouveauJob(m.id, 'ONNX ' + m.id)
+  j.child = { kill: () => ctrl.abort() }
+  const mo = (n) => Math.round(n / 1e6) + ' MB'
+  onnx.install(m.id, { signal: ctrl.signal, onProgress: ({ got, total }) => { j.pct = total > 0 ? Math.floor(got / total * 100) : 100; j.octets = { recu: mo(got), total: mo(total) } } })
+    .then(() => { j.ok = true; j.code = 0 }, (e) => { j.ok = false; j.annule = ctrl.signal.aborted; j.ligne = (e && e.code ? e.code + ' ' : '') + String(e && e.message ? e.message : e).slice(0, 180) })
+    .then(() => { machineCache = null; j.running = false })
+  return j
+}
+
 const lancerJob = (cible, chaineMoteur) => {
-  // The steps, in order: 'ollama' → brew alone; a model → pull alone, or
-  // (engine absent, explicit consent by the click — the mockup says
-  // « installed at the 1st download ») brew first then pull. Each step's
-  // progress resets pct/bytes/line for the next one.
+  // The steps, in order: Ollama alone; or a model, with Ollama first when it is
+  // absent and the person agreed. Each step's progress resets pct/bytes/line.
+  const moteur = installCommand()
   const etapes = []
-  if (cible === 'ollama') etapes.push({ cmd: 'brew', args: ['install', 'ollama'] })
-  else {
-    if (chaineMoteur === true) etapes.push({ cmd: 'brew', args: ['install', 'ollama'] })
-    // `ollama pull` needs the server: if it is not running (fresh brew
-    // install — measured 27/09: pull → « could not connect to ollama server »),
-    // it is started detached and we wait for port 11434 (30 s at most). A
-    // `sh -c` shell, because the server must outlive the step.
-    etapes.push({
-      cmd: 'sh',
-      args: ['-c', 'curl -s -o /dev/null -m 2 http://127.0.0.1:11434/ 2>/dev/null && exit 0; (nohup ollama serve >/dev/null 2>&1 &); i=0; until curl -s -o /dev/null -m 2 http://127.0.0.1:11434/ 2>/dev/null; do i=$((i+1)); if [ "$i" -gt 30 ]; then echo "serveur ollama introuvable sur 11434"; exit 20; fi; sleep 1; done'],
-      shim: true,
-    })
-    etapes.push({ cmd: 'ollama', args: ['pull', cible] })
-  }
-  const j = {
-    cible,
-    cmd: etapes.map((x) => x.cmd + ' ' + x.args.join(' ')).join(' && '),
-    demarreA: new Date().toISOString(),
-    running: true, ok: null, code: null, annule: false,
-    pct: null, octets: null, ligne: '',
-    child: null,
-  }
-  let index = 0
+  if (cible === 'ollama' || chaineMoteur === true) etapes.push(moteur)
+  // `ollama pull` needs the server: a fresh installation does not start it (measured 27/09).
+  if (cible !== 'ollama') etapes.push({ cmd: 'ollama', args: ['serve'], serveur: true }, { cmd: 'ollama', args: ['pull', cible] })
+  const j = nouveauJob(cible, etapes.map((x) => x.cmd + ' ' + x.args.join(' ')).join(' && '))
   const absorbe = (txt) => {
     const fin = dernierSegment(txt)
     if (fin.length > 0) j.ligne = fin.slice(0, 200)
@@ -214,34 +238,92 @@ const lancerJob = (cible, chaineMoteur) => {
     const o = octetsDe(txt)
     if (o !== null) j.octets = o
   }
-  const etapeSuivanteOuFin = (code, signal) => {
-    if (signal === 'SIGTERM') { j.running = false; j.ok = false; j.annule = true; return }
-    if (code !== 0) { j.running = false; j.ok = false; j.code = code; return }
-    index += 1
-    if (index >= etapes.length) { j.running = false; j.ok = true; j.code = 0; return }
-    let enfant = null
-    try { enfant = spawn(etapes[index].cmd, etapes[index].args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }) } catch (e) { j.running = false; j.ok = false; j.erreur = 'lancement impossible'; return }
-    j.child = enfant
+  const fin = (ok, plus = {}) => { Object.assign(j, { running: false, ok }, plus) }
+  const lancer = (index) => {
+    if (index >= etapes.length) { fin(true, { code: 0 }); return }
+    const etape = etapes[index]
     j.pct = null; j.octets = null; j.ligne = ''
+    if (etape.serveur === true) {
+      const ctrl = new AbortController()
+      j.child = { kill: () => ctrl.abort() }
+      ensureServer({ signal: ctrl.signal }).then((pret) => {
+        if (ctrl.signal.aborted) fin(false, { annule: true })
+        else if (pret) lancer(index + 1)
+        else { j.ligne = 'ollama server not running on 11434'; fin(false, { code: 20 }) }
+      })
+      return
+    }
+    let enfant = null
+    try { enfant = spawn(etape.cmd === 'ollama' ? ollamaProgram() : etape.cmd, etape.args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }) } catch (e) { fin(false, { erreur: 'lancement impossible' }); return }
+    j.child = enfant
     enfant.stdout.on('data', absorbe)
     enfant.stderr.on('data', absorbe)
-    enfant.on('error', () => { j.running = false; j.ok = false; j.erreur = 'lancement impossible' })
-    enfant.on('close', etapeSuivanteOuFin)
+    enfant.on('error', () => fin(false, { erreur: 'lancement impossible', ligne: etape.cmd + ': command not found' }))
+    enfant.on('close', (code, signal) => {
+      if (j.running !== true) return
+      if (signal === 'SIGTERM') fin(false, { annule: true })
+      else if (code !== 0) fin(false, { code })
+      else lancer(index + 1)
+    })
   }
-  let premier = null
-  try { premier = spawn(etapes[0].cmd, etapes[0].args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }) } catch (e) { return null }
-  j.child = premier
-  premier.stdout.on('data', absorbe)
-  premier.stderr.on('data', absorbe)
-  premier.on('error', () => { j.running = false; j.ok = false; j.erreur = 'lancement impossible' })
-  premier.on('close', etapeSuivanteOuFin)
+  lancer(0)
   return j
 }
 
-// target 'ollama' → brew alone; a library id (qwen3.5:9b) or a Hugging Face
+// A library id (qwen3.5:9b) or a Hugging Face
 // GGUF reference (hf.co/org/repo:Q4_K_M — Ollama can pull hf.co/… since 0.11)
 // — « / » allowed, « .. » refused.
 const ID_VALIDE = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,100}$/
+
+// The cards that come with this bundle's code and not with the catalogue: the ONNX models, and PII-Tracer (a Hugging Face reference Ollama pulls; kybernos-pii reads it).
+const smallCards = () => [
+  { id: 'PII-Tracer', cible: 'hf.co/perplexity-ai/PII-Tracer-GGUF', engine: 'ollama', use: 'privacy', initiale: 'PT', tailleGo: 1.2, licence: 'MIT', role: { fr: 'Même rôle, modèle plus gros', en: 'Same job, a larger model' } },
+  ...ONNX_MODELS.map((m) => ({ id: m.id, engine: 'onnx', use: m.use, initiale: m.initials, tailleGo: Math.round(m.bytes / 1e8) / 10, licence: m.licence, role: m.role, ...(m.reco === true ? { reco: true } : {}) })),
+]
+
+// ── one way to start an installation, for the page's route and for the seam below: what may be installed is decided here only ──
+// Returns { status, body } as the route answers it.
+export const demander = async (cible, veutMoteur) => {
+  const non = (status, error, plus = {}) => ({ status, body: { ok: false, error, ...plus } })
+  if (typeof cible !== 'string' || cible.length === 0) return non(400, 'cible-absente')
+  if (job !== null && job.running === true) return non(409, 'occupe', { cmd: job.cmd })
+  if (cible !== 'ollama' && (ID_VALIDE.test(cible) !== true || cible.indexOf('..') >= 0)) return non(400, 'id-invalide')
+  // A hosted model (`name:cloud`, `name:120b-cloud`) is not installed here: the prompts would go to Ollama's servers while the page says "local".
+  if (cible !== 'ollama' && isCloudId(cible)) return non(400, 'id-cloud')
+  const petit = onnxModel(cible)
+  if (petit !== null) { job = lancerOnnx(petit); return { status: 200, body: { ok: true, demarre: true, cmd: job.cmd } } }
+  let chaine = false
+  if (cible === 'ollama') {
+    if (installCommand() === null) return non(400, 'brew-indisponible', { astuce: "installe Ollama depuis https://ollama.com/download puis reviens" })
+  } else {
+    const m = await lireMachine(false)
+    // No engine: refused, unless the person agreed to it (the « Install » button says so); then Ollama is installed before the pull (Mac, Windows).
+    // An engine already there is never installed again.
+    chaine = m.ollama.present !== true
+    if (chaine && (veutMoteur !== true || installCommand() === null)) return non(409, 'ollama-absent')
+    // Measured above without the wait of a fresh read: a second click during it finds the first one's job.
+    if (job !== null && job.running === true) return non(409, 'occupe', { cmd: job.cmd })
+  }
+  job = lancerJob(cible, chaine)
+  return { status: 200, body: { ok: true, demarre: true, cmd: job.cmd } }
+}
+
+// ── the seam for the other plugins ──────────────────────────────────────────
+// globalThis[Symbol.for('kybernos.localModels')] = { machine(force), job(), install({ model, engine, by }), capabilities }. `capabilities` (capabilities.mjs) answers
+// `run('pii.detect', text)`, `best('ocr')`, `provide({ … })`: what this computer can do by itself, whichever model does it. A plugin that needs a small model on
+// this computer asks here instead of installing by itself. It downloads gigabytes, so the caller must have the person's click behind it
+// (its own route with DSH's signed session); `by` is the caller's name, written in the log. One installation at a time, whoever asks.
+export const LOCAL_MODELS_SEAM = Symbol.for('kybernos.localModels')
+export const localModels = {
+  capabilities,
+  machine: (force) => lireMachine(force === true),
+  job: () => (job === null ? null : { target: job.cible, running: job.running, ok: job.ok, cancelled: job.annule, percent: job.pct, line: job.ligne }),
+  install: async ({ model, engine = false, by = '' } = {}) => {
+    const r = await demander(model, engine === true)
+    if (r.body.ok === true) console.log('[kybernos-modeles-locaux] ' + String(by).slice(0, 60) + ' asked for ' + model)
+    return r.body
+  }
+}
 
 // ── new-model discovery (Refresh button) ────────────────────────────────────
 // The model ids seen by the LAST scan (module state, resets on restart). The
@@ -265,6 +347,8 @@ const listerTagsOllama = async () => {
 
 export function apply(ctx) {
   try {
+    const publier = () => { globalThis[LOCAL_MODELS_SEAM] = localModels; return () => { if (globalThis[LOCAL_MODELS_SEAM] === localModels) delete globalThis[LOCAL_MODELS_SEAM]; onnx.stop() } }
+    if (typeof ctx.effect === 'function') ctx.effect(publier, 'modeles-locaux: seam for the other plugins')
     ctx.inject(['webServer'], (hostCtx) => {
       const webServer = kbFenced(hostCtx.get('webServer'))
 
@@ -291,6 +375,7 @@ export function apply(ctx) {
         readJson: async (r) => { const b = await readBody(r); if (b === null) throw new Error('unreadable body'); return b },
         send: sendJson,
         shipped: () => loadShipped(CATALOGUE_FILE),
+        small: smallCards,
         keys: () => loadKeys(KEYS_FILE),
         }) } }), 'modeles-locaux: catalogue (signed)')
 
@@ -331,34 +416,8 @@ export function apply(ctx) {
         if (refus !== null) { sendJson(res, refus.status, { ok: false, error: refus.error }); return }
         const body = await readBody(req)
         const cible = body !== null && typeof body.cible === 'string' ? body.cible : ''
-        if (cible.length === 0) { sendJson(res, 400, { ok: false, error: 'cible-absente' }); return }
-        if (job !== null && job.running === true) { sendJson(res, 409, { ok: false, error: 'occupe', cmd: job.cmd }); return }
-        if (cible !== 'ollama' && ID_VALIDE.test(cible) !== true) { sendJson(res, 400, { ok: false, error: 'id-invalide' }); return }
-        if (cible !== 'ollama' && cible.indexOf('..') >= 0) { sendJson(res, 400, { ok: false, error: 'id-invalide' }); return }
-        // A hosted model (`name:cloud`, `name:120b-cloud`) is not installed here: the prompts would go to Ollama's servers while the page says "local".
-        if (cible !== 'ollama' && isCloudId(cible)) { sendJson(res, 400, { ok: false, error: 'id-cloud' }); return }
-        const veutMoteur = body !== null && body.installeMoteur === true
-        if (cible === 'ollama') {
-          if (process.platform !== 'darwin') {
-            sendJson(res, 400, { ok: false, error: 'brew-indisponible',
-              astuce: "installe Ollama depuis https://ollama.com/download puis reviens" })
-            return
-          }
-        } else {
-          const m = await lireMachine(false)
-          if (m.ollama.present !== true) {
-            // No engine: refused — UNLESS explicit consent (the mockup's
-            // « Install » button carries installeMoteur), in which case the
-            // job chains brew install ollama then the pull (macOS).
-            if (veutMoteur !== true || process.platform !== 'darwin') {
-              sendJson(res, 409, { ok: false, error: 'ollama-absent' }); return
-            }
-          }
-        }
-        const j = lancerJob(cible, veutMoteur === true && cible !== 'ollama')
-        if (j === null) { sendJson(res, 500, { ok: false, error: 'spawn' }); return }
-        job = j
-        sendJson(res, 200, { ok: true, demarre: true, cmd: j.cmd })
+        const r = await demander(cible, body !== null && body.installeMoteur === true)
+        sendJson(res, r.status, r.body)
       }}), 'modeles-locaux: install (start)')
 
       // Cancel: SIGTERM on the pull in progress. Same rule as the start: it ends a process.
@@ -370,6 +429,20 @@ export function apply(ctx) {
         try { job.child.kill('SIGTERM') } catch (e) { /* already dead */ }
         sendJson(res, 200, { ok: true, annule: true })
       }}), 'modeles-locaux: installation (annulation)')
+
+      // Takes an ONNX model's files away. Same rule as the start: it deletes what the person downloaded.
+      hostCtx.effect(() => webServer.register({ kind: 'exact', path: '/modeles-locaux/supprimer', handler: async (req, res) => {
+        if (req.method !== 'POST') { sendJson(res, 405, { ok: false, error: 'method' }); return }
+        const refus = writeGuard(req)
+        if (refus !== null) { sendJson(res, refus.status, { ok: false, error: refus.error }); return }
+        const body = await readBody(req)
+        const m = onnxModel(body !== null ? body.cible : '')
+        if (m === null) { sendJson(res, 400, { ok: false, error: 'id-invalide' }); return }
+        if (job !== null && job.running === true && job.cible === m.id) { sendJson(res, 409, { ok: false, error: 'occupe' }); return }
+        onnx.remove(m.id)
+        machineCache = null
+        sendJson(res, 200, { ok: true })
+      }}), 'modeles-locaux: remove (ONNX)')
     })
   } catch (bootError) {
     try { console.error('[kybernos-modeles-locaux] montage des routes impossible', bootError) } catch (e2) { /* console indisponible */ }

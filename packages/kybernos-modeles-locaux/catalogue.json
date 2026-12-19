@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "kind": "kybernos-local-models",
-  "publishedAt": "2026-11-23T18:14:24.266Z",
-  "seq": 4,
+  "publishedAt": "2026-12-19T15:00:52.476Z",
+  "seq": 5,
   "models": [
     {
       "id": "qwen3.5:9b",
@@ -25,7 +25,13 @@
         "en": "Best under 10B — fits with DSH + Chrome open (16 GB)."
       },
       "ajoute": "2026-09-27",
-      "ordre": 10
+      "ordre": 10,
+      "use": "chat",
+      "role": {
+        "fr": "Chat général, branché dans le sélecteur",
+        "en": "General chat, wired into the model picker"
+      },
+      "reco": true
     },
     {
       "id": "qwen3.5:4b",
@@ -47,7 +53,12 @@
         "en": "Maximum headroom — the pick for 8 GB machines."
       },
       "ajoute": "2026-09-27",
-      "ordre": 20
+      "ordre": 20,
+      "use": "chat",
+      "role": {
+        "fr": "Chat léger",
+        "en": "Light chat"
+      }
     },
     {
       "id": "qwen3.5:2b",
@@ -387,7 +398,7 @@
       "id": "qwen3-vl:8b",
       "famille": "q",
       "initiale": "Qw",
-      "tailleGo": 6.1,
+      "tailleGo": 6.2,
       "ramMin": 16,
       "score": "Ollama library · 6.1 GB · 256K ctx",
       "input": [
@@ -404,7 +415,13 @@
         "en": "Qwen 3 VL: built for images, with tools and thinking, 256K context."
       },
       "ajoute": "2026-10-15",
-      "ordre": 86
+      "ordre": 86,
+      "use": "vision",
+      "role": {
+        "fr": "Décrit une photo, lit une capture",
+        "en": "Describes a photo, reads a screenshot"
+      },
+      "reco": true
     },
     {
       "id": "gemma3:12b",
@@ -612,6 +629,85 @@
       },
       "ajoute": "2026-10-15",
       "ordre": 106
+    },
+    {
+      "id": "d1:3b",
+      "famille": "l",
+      "initiale": "Li",
+      "tailleGo": 3.7,
+      "ramMin": 8,
+      "score": "Ollama library · 3.7 GB · licence LFM 1.0",
+      "input": [
+        "text"
+      ],
+      "badges": [],
+      "desc": {
+        "fr": "Liquid AI d1, 3B : classe un texte en une étiquette. Licence LFM 1.0 (gratuite sous 10 M$ de revenus).",
+        "en": "Liquid AI d1, 3B: sorts a text into one label. LFM 1.0 licence (free under $10M revenue)."
+      },
+      "ajoute": "2026-12-19",
+      "ordre": 1000,
+      "use": "classify",
+      "role": {
+        "fr": "Lit tes demandes pour Auto Mode et voit les données privées",
+        "en": "Reads your requests for Auto Mode and spots private data"
+      },
+      "reco": true
+    },
+    {
+      "id": "gemma4:e2b",
+      "famille": "g",
+      "initiale": "Gm",
+      "tailleGo": 4.6,
+      "ramMin": 16,
+      "score": "Ollama library · 4.6 GB",
+      "input": [
+        "text",
+        "image",
+        "audio"
+      ],
+      "badges": [
+        "Vision",
+        "Audio"
+      ],
+      "desc": {
+        "fr": "Gemma 4 (Google), le plus petit : comprend le texte, les images et la voix.",
+        "en": "Gemma 4 (Google), the smallest: understands text, pictures and voice."
+      },
+      "ajoute": "2026-12-19",
+      "ordre": 1010,
+      "use": "voice",
+      "role": {
+        "fr": "Dicte et transcrit, sans rien envoyer",
+        "en": "Dictates and transcribes, sends nothing"
+      },
+      "reco": true
+    },
+    {
+      "id": "qwen3-embedding:0.6b",
+      "famille": "q",
+      "initiale": "Qw",
+      "tailleGo": 0.6,
+      "ramMin": 4,
+      "score": "Ollama library · 0.6 GB",
+      "input": [
+        "text"
+      ],
+      "badges": [
+        "Embedding"
+      ],
+      "desc": {
+        "fr": "Transforme un texte en nombres pour le retrouver par le sens. Ne discute pas.",
+        "en": "Turns a text into numbers to find it by meaning. Does not chat."
+      },
+      "ajoute": "2026-12-19",
+      "ordre": 1020,
+      "use": "documents",
+      "role": {
+        "fr": "Retrouve un passage par le sens",
+        "en": "Finds a passage by its meaning"
+      },
+      "reco": true
     }
   ]
 }

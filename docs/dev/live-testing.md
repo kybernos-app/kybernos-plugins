@@ -562,20 +562,21 @@ Two traps: the first click on a sidebar entry right after the shell loaded can o
 own text is there), and the page behind the Settings dialog stays in the document, so a button is counted only where it is the
 topmost element (`elementFromPoint`).
 
-## The Agent presets button and the Ollama search: `check-creator-draft-live.mjs`, `check-ollama-search-live.mjs`
+## The Agent presets button and the Local page: `check-creator-draft-live.mjs`, `check-local-models-live.mjs`
 
 ```bash
 source scripts/sandbox/env.sh && node scripts/check-creator-draft-live.mjs [--shots /tmp/shots]
-source scripts/sandbox/env.sh && node scripts/check-ollama-search-live.mjs [--shots /tmp/shots]
+source scripts/sandbox/env.sh && node scripts/check-local-models-live.mjs [--shots /tmp/shots]
 ```
 
-Both need a sandbox that serves this checkout and refuse `:3080`; neither writes anything.
+Both need a sandbox that serves this checkout and refuse `:3080`. The second first wants `--prepare`, then a sandbox started with the
+stand-in Ollama in its PATH (the commands are at the top of the script); it wires, then removes, one model in the sandbox's own profile.
 
 - **`check-creator-draft-live.mjs`**: « Let the agent help me create a preset » (Settings › Agent presets) must land in a Creator-mode
   chat with the brief already in the composer and Settings closed. DSH ships that button with no draft (`startSession` with
   `agentPreset: 'cordis'` and no `prompt`); the client hands that exact call a prompt
   (`packages/kybernos-plugin/test-creator-draft.mjs` pins the call shape without a browser). The draft is never sent.
-- **`check-ollama-search-live.mjs`**: « Search for new models » runs installed models → this machine → the catalogue, names the one
+- **`check-local-models-live.mjs`**: « Search for new models » runs installed models → this machine → the catalogue, names the one
   that is running, answers, and the page always says where its list comes from. The sandbox has no catalogue key, so the honest
   answer is « not active yet »; the signed path is played against a local server by
   `packages/kybernos-modeles-locaux/test-modeles-catalogue.mjs`. Trap: the button is in the machine tile, which is drawn only

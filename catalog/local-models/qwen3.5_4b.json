@@ -18,5 +18,10 @@
     "en": "Maximum headroom — the pick for 8 GB machines."
   },
   "ajoute": "2026-09-27",
-  "ordre": 20
+  "ordre": 20,
+  "use": "chat",
+  "role": {
+    "fr": "Chat léger",
+    "en": "Light chat"
+  }
 }

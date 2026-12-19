@@ -165,7 +165,8 @@ export const forgetCatalogues = () => catalogues.clear()
 /**
  * The route, with the host's helpers handed in (`io`) so it can be tested without the host.
  * io = { home, sameOriginStrict(req), sameOriginLax(req), readJson(req, maxBytes), send(res, status, body),
- *        shipped(): object, keys(): object[], fetchImpl?, now? }
+ *        shipped(): object, keys(): object[], small?(): object[], fetchImpl?, now? }
+ * `small`: the models that ship with this bundle's code and not with the catalogue (ONNX, PII-Tracer), answered beside it.
  */
 export async function serveCatalogue(req, res, io) {
   if (req.method !== 'GET' && req.method !== 'POST') return io.send(res, 405, fail('GET or POST expected'))
@@ -174,11 +175,12 @@ export async function serveCatalogue(req, res, io) {
     const home = await io.home()
     if (home === null || home === undefined || home === '') return io.send(res, 200, fail('DSH home not found'))
     const catalogue = catalogueFor(join(home, 'kybernos'), io)
-    if (req.method === 'GET') return io.send(res, 200, catalogue.snapshot())
+    const small = typeof io.small === 'function' ? { small: io.small() } : {}
+    if (req.method === 'GET') return io.send(res, 200, { ...catalogue.snapshot(), ...small })
     let body = null
     try { body = await io.readJson(req, MAX_BODY_BYTES) } catch (e) { return io.send(res, 413, fail('request body too large')) }
     if (body === null || typeof body !== 'object' || body.op !== 'refresh') return io.send(res, 400, fail('unknown op'))
-    return io.send(res, 200, await catalogue.refresh())
+    return io.send(res, 200, { ...await catalogue.refresh(), ...small })
   } catch (e) {
     // The page treats any non-ok answer as "no catalogue": never let a host fault escape the route.
     return io.send(res, 500, fail('catalogue failed: ' + errText(e)))

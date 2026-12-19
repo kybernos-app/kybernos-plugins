@@ -27,6 +27,7 @@ import { installerGarde } from './garde-prive.mjs'
 import { writeGuard } from './session-guard.mjs'
 import { localProgram } from './route-auth.mjs'
 import { catalogue as catalogueRoutage, lecteurJson, maxima, scoresTexte } from './scores.mjs'
+import { createLocalReader } from './local-reader.mjs'
 import { TEAM_ID, TOURS_MAX, createChatRouting, decideursDecision, decideursNuage, lireObjet, modelesOllama, lireReglagesRoutage, recommandes, triangleOk, vueWorkers } from './chat.mjs'
 import { lecteurEquipes, nomDuMembre } from './equipes.mjs'
 import { lecteurNotes } from './memoire.mjs'
@@ -704,7 +705,7 @@ export function ecrireCarte (dossier, id, at, carte) {
 export const lireCartes = (dossier, id) => { const o = typeof id === 'string' && id !== '' ? lireObjet(join(dossier, nomCarte(id))) : {}; return o.tours !== null && typeof o.tours === 'object' ? o.tours : {} }
 
 /** The routing of the chats (chat.mjs) wired to the files of this DSH home. */
-export function creerRoutage ({ home = dshHome(), univers, llm = () => null, defaut = () => null, horloge = () => Date.now(), ollama, decide, politique, log, cleActuelle = async () => null } = {}) {
+export function creerRoutage ({ home = dshHome(), univers, llm = () => null, defaut = () => null, horloge = () => Date.now(), ollama, decide, politique, lecteurLocal = ollama || decide ? null : createLocalReader(), log, cleActuelle = async () => null } = {}) {
   const reglagesFichier = join(home, 'kybernos', 'settings.json')
   const sessionsFichier = join(home, 'kybernos', 'auto-sessions.json')
   const decisionsFichier = join(home, 'kybernos', 'routing-decisions.json')
@@ -747,13 +748,20 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
     },
     ollama,
     modelesOllama: ollama ? null : () => modelesOllama(),
+    lecteurLocal,
     // The decision models (Jev…) of Kybernos Cloud, and the seam of kybernos-cloud that asks one (absent: a language model reads instead).
     decideursDecision: () => decideursDecision(pool.nuage()),
     // The owner's AI Routing policy, through kybernos-cloud's seam (absent: the app's own questions and every model).
     politique: politique !== undefined ? politique : () => { const f = globalThis[Symbol.for('kybernos.routingPolicy')]; return typeof f === 'function' ? f() : Promise.resolve(null) },
     // Whether the account's budget turns paid calls away now (kybernos-cloud's seam; absent or unreadable: null, nothing changes).
     budgetVide: () => { const f = globalThis[Symbol.for('kybernos.budget')]; return typeof f === 'function' ? f() : Promise.resolve(null) },
-    demanderDecision: decide !== undefined ? decide : (body) => { const f = globalThis[Symbol.for('kybernos.decide')]; return typeof f === 'function' ? f(body) : Promise.resolve(null) },
+    // The text goes to the cloud: kybernos-pii, when it is on, hides the personal data first (a failure there sends nothing: the rules decide).
+    demanderDecision: decide !== undefined ? decide : async (body) => {
+      const f = globalThis[Symbol.for('kybernos.decide')]
+      if (typeof f !== 'function') return null
+      const masquer = globalThis[Symbol.for('kybernos.pii.mask')]
+      return f(typeof masquer === 'function' ? { ...body, input: await masquer(body.input) } : body)
+    },
     now: horloge,
     // The memory's #privacy rules and #routing recipes (kybernos-memory's lessons), and the recipes' use counts.
     notesMemoire,
@@ -873,6 +881,8 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
       ok: true,
       reglages: chat.reglages(),
       decideurs: decideursNuage(typeof pool.lireTout === 'function' ? await pool.lireTout() : cat),
+      // The decision model of this computer that reads first when nothing else was chosen (none: null).
+      ici: typeof chat.lecteurIci === 'function' ? await chat.lecteurIci() : null,
       decisions: decideursDecision(typeof pool.nuage === 'function' ? pool.nuage() : null),
       portee: typeof pool.portee === 'function' ? pool.portee() : null,
       ollama: opts.ollamaModeles ? await opts.ollamaModeles() : await modelesOllama(),

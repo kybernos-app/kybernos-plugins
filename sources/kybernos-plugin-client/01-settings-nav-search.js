@@ -24,6 +24,8 @@ const KB_NAV_KEYS = {
   'kybernos-door': 'kaby mcp',
   // The local vault of logins, API keys and cards (kybernos-vault).
   'kybernos-vault': 'vault',
+  // What is hidden before a message leaves (kybernos-pii).
+  'kybernos-pii': 'personal data',
   // DSH's own QR / private-link sign-in page, new in 0.2.3-alpha.2: it goes under Devices & cloud, not loose between General and the folds.
   'remote-connection': 'remote connection',
 }
@@ -109,6 +111,7 @@ const KB_SS_INDEX = [
   ['ai routing', '', 'Auto Mode', 'The first line of the composer’s model list, and the default. Pick another model and that chat keeps it: Auto Mode is off for that chat only.', '', 'routage automatique auto mode choix modele bascule routeur'],
   ['ai routing', '', 'Decision model', '', '', 'modele de decision decideur lire la demande classifieur classifier'],
   ['ai routing', '', 'Private data', '', '', 'donnees privees carte identite rib iban fiche de paie zdr local confidentiel'],
+  ['personal data', '', 'Names, addresses and numbers', 'Hidden before a message goes to an online model, and put back in the answer.', 'install the model rules only', 'donnees personnelles masquer masquage anonymiser noms adresses vie privee rgpd gdpr pii confidentiel'],
   ['ai routing', '', 'Try it', '', 'try', 'essayer tester simulation classement scores prix'],
   ['ai providers and models', '', 'Available free models', 'Free models, no account or API key.', 're-check', 'gratuit sans cle opencode gratis'],
   ['kybernos connect', '', 'Kaby MCP', 'Paste a message into Claude Code, Codex or another assistant on this computer: it connects itself to your Kaby.', 'copy the message copy the address copy the token change the token', 'mcp assistant claude code codex brancher connecter outil jeton token adresse serveur agent externe cowork'],
@@ -243,6 +246,7 @@ const KB_SS_FR = {
   'ai routing|Decision model': ['Modèle de décision', ''],
   'ai routing|Private data': ['Données privées', ''],
   'ai routing|Try it': ['Essayer', ''],
+  'personal data|Names, addresses and numbers': ['Noms, adresses et numéros', 'Masqués avant qu’un message parte vers un modèle en ligne, puis remis dans la réponse.'],
   'ai providers and models|Available free models': ['Modèles gratuits disponibles', 'Des modèles gratuits, sans compte ni clé API.'],
   'plugins|Plugins made by other people': ['Les plugins faits par d’autres', 'Ajoute un plugin, allume-le ou éteins-le, lis ce qu’il demande. Le gestionnaire du moteur est à un bouton.'],
   'kybernos connect|Kaby MCP': ['Kaby MCP', 'Colle un message dans Claude Code, Codex ou un autre assistant de cet ordinateur : il se branche tout seul à ton Kaby.'],

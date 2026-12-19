@@ -5,9 +5,10 @@
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { createLocalReader, ollamaBase, questionsFor, readAnswer } from './local-reader.mjs'
 import { FIELDS, LEVELS, STYLES, bullesParModele, decider, donneesPrivees, jsonDansTexte, lectureDecision, lectureSure, lireDemande, lireParRegles, questionsDecision, vueDecision } from './routing.mjs'
 import { catalogue, calibrer, maxima, scoresTexte, scoreImage } from './scores.mjs'
-import { carteDe, CARTE_MAX, catalogueAutorise, politiqueSure, chaineAvecChoix, createChatRouting, decideursDecision, demanderTexte, effortDuStyle, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages, triangleOk, sansCache } from './chat.mjs'
+import { carteDe, CARTE_MAX, catalogueAutorise, politiqueSure, chaineAvecChoix, createChatRouting, decideursDecision, modelesOllama, demanderTexte, effortDuStyle, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages, triangleOk, sansCache } from './chat.mjs'
 import { lecteurEquipes, lireRoles, nomDuMembre } from './equipes.mjs'
 import { chatFacts, cheapestChat, creationEntry } from '../kybernos-cloud/index.js'
 import { creerPoolRoutage, ecrireCarte, lireCartes, lireReglagesAuto, listeEffective, CARTES_FICHIERS_MAX, fichierNuage, monterRoutesRoutage, noterCache, noterRequete, vueCache, vueRequete, workerPour } from './index.js'
@@ -647,6 +648,74 @@ console.log('Decision models (Jev…): Kybernos Cloud classifies the request, a 
   const w4 = routing({ io: { decideursDecision: () => dd, demanderDecision: () => new Promise(() => {}), delaiMs: 30 } })
   const r4 = await w4.chat.decide('Fix the bug in this function')
   check('a decision model that never answers: the rules after the wait', r4.via === 'rules-fallback', r4.via)
+}
+
+console.log('A decision model of this computer (d1:3b) reads first')
+{
+  const tags = (...models) => ({ ok: true, json: async () => ({ models }) })
+  const D1 = { name: 'd1:3b', capabilities: ['decision', 'vision'] }
+  const answers = (o = {}) => ({ ok: true, json: async () => ({ model: 'd1:3b', usage: { input_tokens: 400 }, answers: {
+    field: { type: 'choice', choice: o.field || 'legal', confidence: 0.912, probabilities: { legal: 0.95111, generic: 0.04 } },
+    level: { type: 'choice', choice: o.level || 'normal', confidence: 0.5, probabilities: {} }, style: { type: 'choice', choice: o.style || 'direct', confidence: 0.5, probabilities: {} },
+    ...(o.none === undefined ? {} : { private: { type: 'choice', choice: 'justice', confidence: 0.8, probabilities: { none: o.none, justice: 0.7, health: 0.1 } } }) } }) })
+  const jev = () => { const sent = []; return { sent, io: { decideursDecision: () => [{ cle: 'kybernos/jev', id: 'jev', nom: 'Jev' }], demanderDecision: async (b) => { sent.push(b); return { status: 200, body: { answers: [{ name: 'field', choice: 'coding' }, { name: 'level', choice: 'expert' }] } } } } } }
+  const local = (models, reply, o = {}) => { const calls = []; return { calls, r: createLocalReader({ base: () => 'http://127.0.0.1:1', fetch: async (u, i) => { if (u.endsWith('/api/tags')) return tags(...models); calls.push(JSON.parse(i.body)); return reply(calls.length) }, ...o }) } }
+
+  let l = local([D1], () => answers({ none: 0.9 })); let j = jev()
+  let d = await routing({ io: { ...j.io, lecteurLocal: l.r } }).chat.decide('Combien coûte un divorce ?')
+  check('installed and nothing else chosen: it reads, the cloud’s decision model is never called', d.via === 'local:d1:3b' && d.sig.field === 'legal' && j.sent.length === 0 && l.calls.length === 1 && d.sig.sensible === false, d.via)
+  check('the same questions as the cloud’s, plus the private data; Details keeps request and answer', Object.keys(l.calls[0].questions).join() === 'field,level,style,private' && Object.keys(l.calls[0].questions.field.criteria).join() === FIELDS.join() && d.trace.request.questions.length === 3 && d.trace.answer.answers[0].probabilities[0].probability === 0.95, d.trace)
+
+  l = local([D1], () => answers({ none: 0.1, style: 'direct' })); j = jev()
+  d = await routing({ io: { ...j.io, lecteurLocal: l.r } }).chat.decide('Paul Invente a été condamné en 2019, puis-je lui répondre ?')
+  check('private data the rules did not see: treated as private, with the tools', d.sig.sensible === true && d.sig.prive === 'identity' && d.sig.style === 'agent' && d.vue.chain.every((c) => { const m = POOL.find((x) => x.cle === c); return m.local === true || m.zdr === true }), d.sig)
+  d = await routing({ reg: { routingPrivate: false }, io: { ...j.io, lecteurLocal: l.r } }).chat.decide('Paul Invente a été condamné en 2019')
+  check('« Private data » off: not asked, not said', d.sig.sensible === false && l.calls.at(-1).questions.private === undefined)
+  l = local([D1], () => answers({ none: 0.99 })); j = jev()
+  d = await routing({ io: { ...j.io, lecteurLocal: l.r } }).chat.decide('mon iban FR76 3000 6000 0112 3456 7890 189')
+  check('what the rules saw stays private whatever it says; it reads the field', d.sig.sensible === true && d.via === 'local:d1:3b' && d.sig.field === 'legal')
+  l = local([D1], () => ({ ok: false })); d = await routing({ io: { ...j.io, lecteurLocal: l.r } }).chat.decide('mon iban FR76 3000 6000 0112 3456 7890 189')
+  check('it fails on private data: the rules, never the cloud', d.via === 'prive' && j.sent.length === 0 && d.trace.ici.code === 'error')
+
+  {
+    const between = (p) => ({ ok: true, json: async () => ({ answers: { field: { type: 'choice', choice: 'generic', confidence: 0.4, probabilities: { generic: 0.6, ...p } } } }) })
+    const read = async (p, text) => (await routing({ io: { lecteurLocal: local([D1], () => between(p)).r } }).chat.decide(text)).sig.field
+    check('it hesitates and the plain words name the field: they settle it, never for a picture', await read({ finance: 0.35 }, 'Analyse le bilan de ma société') === 'finance' && await read({ finance: 0.1 }, 'Analyse le bilan de ma société') === 'generic' && await read({ image: 0.37 }, 'Où voir des photos de Saturne ?') === 'generic')
+  }
+
+  l = local([D1], () => new Promise(() => {})); j = jev()
+  const slow = { ...l.r, ask: (m, t, o) => l.r.ask(m, t, { ...o, waitMs: 20 }) }
+  const w = routing({ io: { ...j.io, lecteurLocal: slow } })
+  d = await w.chat.decide('Combien coûte un divorce ?')
+  check('too slow: Jev reads, and Details says why', d.via === 'decision:kybernos/jev' && d.trace.ici.code === 'late' && j.sent.length === 1, d.trace.ici)
+  d = await w.chat.decide('Et une séparation ?')
+  check('while it is still loading, the next message does not wait', d.trace.ici.code === 'busy' && l.calls.length === 1)
+  {
+    let t = 0
+    const s = local([D1], (n) => new Promise((resolve) => setTimeout(() => resolve(answers()), n < 3 ? 25 : 0)), { now: () => t })
+    const codes = []
+    for (let i = 0; i < 2; i++) { codes.push((await s.r.ask('d1:3b', 'x', { waitMs: 5 })).code); await new Promise((r) => setTimeout(r, 40)) }
+    codes.push((await s.r.ask('d1:3b', 'x', { waitMs: 500 })).code); t = 11 * 60_000
+    codes.push((await s.r.ask('d1:3b', 'x', { waitMs: 500 })).body !== undefined)
+    check('late twice running: left alone for ten minutes, then tried again', codes.join() === 'late,late,paused,true', codes)
+  }
+  for (const [why, models, reg] of [['not installed', [{ name: 'qwen3.5:2b', capabilities: ['completion'] }], {}], ['a decision model nobody measured', [{ name: 'tev1:0.8b', capabilities: ['decision'] }], {}], ['Jev picked by hand', [D1], { routingDeciderModel: 'kybernos/jev' }]]) {
+    l = local(models, () => answers()); j = jev()
+    d = await routing({ reg, io: { ...j.io, lecteurLocal: l.r } }).chat.decide('Combien coûte un divorce ?')
+    check(why + ': the cloud’s decision model, as before', d.via === 'decision:kybernos/jev' && l.calls.length === 0 && d.trace.ici === undefined, d.via)
+  }
+  l = local([{ name: 'tev1:0.8b', capabilities: ['decision'] }], () => answers()); j = jev()
+  d = await routing({ reg: { routingDecider: 'local', routingLocalModel: 'tev1:0.8b' }, io: { ...j.io, lecteurLocal: l.r, modelesOllama: async () => ['tev1:0.8b'], ollama: () => { throw new Error('a prompt') } } }).chat.decide('Combien coûte un divorce ?')
+  check('another decision model picked by hand is asked its own way, not with a prompt', d.via === 'local:tev1:0.8b' && l.calls[0].model === 'tev1:0.8b')
+  const note = [{ id: 'n1', rule: { when: 'any', require: ['zdr'], check: false } }]
+  l = local([D1], () => answers()); j = jev()
+  d = await routing({ io: { ...j.io, lecteurLocal: l.r, notesMemoire: () => ({ regles: note, recettes: [] }) } }).chat.decide('mon iban FR76 3000 6000 0112 3456 7890 189')
+  check('a #privacy note still holds, and the request may be read here', d.via === 'local:d1:3b' && d.mem.notes.join() === 'n1' && j.sent.length === 0)
+
+  check('never another machine, never a model Ollama runs in its cloud', ollamaBase({ OLLAMA_HOST: 'gpu.example:11434' }) === 'http://127.0.0.1:11434' && ollamaBase({ OLLAMA_HOST: '127.0.0.1:11600' }) === 'http://127.0.0.1:11600' && await local([{ ...D1, remote_host: 'https://ollama.com' }], () => answers()).r.reader() === null && (await modelesOllama('http://x', async () => tags({ name: 'clef:cloud' }, { name: 'qwen3:4b' }))).join() === 'qwen3:4b')
+  const long = 'a'.repeat(5000) + ' Fix the mistakes.'
+  const body = questionsFor('d1:3b', long)
+  check('a long text: its two ends', body.state.length < 1400 && body.state.endsWith('Fix the mistakes.') && readAnswer({}) === null && readAnswer({ answers: {} }) === null)
 }
 
 console.log('A language model that keeps the stream open past the wait')

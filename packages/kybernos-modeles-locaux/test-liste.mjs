@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// The list of local models as a person reads it (V-21, V-37, V-38): the order (what fits first, the too-heavy last), the pages, the
-// search, the score read from a catalogue line and the steps of its filter, and the install details one click away. The helpers are
-// cut out of the client as they are written; the rest of the page is checked on a real GUI (scripts/check-ollama-search-live.mjs).
+// The Local page as a person reads it: the cards by use with one first choice each (mock-up « IA locales », 2026-12-19), then « More models »: the
+// order (what fits first, the too-heavy last), the pages, the search, the score read from a catalogue line, and the install details one click away. The helpers are
+// cut out of the client as they are written; the rest of the page is checked on a real GUI (scripts/check-local-models-live.mjs).
 //
 //   node packages/kybernos-modeles-locaux/test-liste.mjs
 import { readFileSync } from 'node:fs'
@@ -15,7 +15,7 @@ const check = (name, ok, detail) => { if (ok === true) { pass += 1; console.log(
 const a = src.indexOf('// KB-KML-PURE-BEGIN')
 const b = src.indexOf('// KB-KML-PURE-END')
 check('the pure block is delimited', a > 0 && b > a)
-const { KML_PAGE, kbScoreDe, kbScoreSansII, kbOrdreAjuste, kbPagine, kbChercher, kbPaliers, kbEtatsAmarques } = new Function(src.slice(a, b) + '\nreturn { KML_PAGE, kbScoreDe, kbScoreSansII, kbOrdreAjuste, kbPagine, kbChercher, kbPaliers, kbEtatsAmarques }')()
+const { KML_USES, KML_PAGE, kbScoreDe, kbScoreSansII, kbOrdreAjuste, kbPagine, kbChercher, kbCartes, kbMemeModele } = new Function(src.slice(a, b) + '\nreturn { KML_USES, KML_PAGE, kbScoreDe, kbScoreSansII, kbOrdreAjuste, kbPagine, kbChercher, kbCartes, kbMemeModele }')()
 
 console.log('\n── the score of a catalogue line ──')
 check('« II 32 · MMMU-Pro 69 % · 6.6–7.6 GB » reads 32', kbScoreDe('II 32 · MMMU-Pro 69 % · 6.6–7.6 GB') === 32 && kbScoreDe('II 16') === 16 && kbScoreDe('II 27.5') === 27.5 && kbScoreDe('II 27,5') === 27.5)
@@ -54,35 +54,39 @@ check('every word must be found: « qwen code » is the coder only', kbChercher(
 check('case and accents are ignored (« AVÈRE » finds « s’avère »)', kbChercher(cat, 'AVÈRE', texte).map((x) => x.id).join() === 'gemma4:e4b')
 check('nothing found is an empty list, not an error', kbChercher(cat, 'zzz', texte).length === 0)
 
-console.log('\n── the steps of the score filter ──')
-check('steps only up to the best score of the list', JSON.stringify(kbPaliers([{ score: 'II 32' }, { score: 'II 16' }, { score: 'x' }])) === JSON.stringify([10, 20, 30]))
-check('no line with a score: no filter at all', kbPaliers([{ score: 'Ollama library' }, { score: '' }]).length === 0 && kbPaliers([]).length === 0)
+console.log('\n── the cards: by use, one first choice each ──')
+const c = (id, use, tailleGo, reco, etat = 'compatible') => ({ id, use, tailleGo, reco, etat })
+const page9 = kbCartes([c('light', 'chat', 3.3, false), c('big', 'chat', 6.6, true), c('old', undefined, 5), c('eyes', 'vision', 6.1, true), c('words', 'documents', 0.6, true), c('mask', 'privacy', 0.3, false), c('mask2', 'privacy', 1.2, true)], etat)
+check('only the models that have a use, in the order of the filter, the first choice of each use first', page9.map((x) => x.id).join() === 'big,light,eyes,mask2,mask,words', page9.map((x) => x.id))
+check('one first choice per use', KML_USES.every((u) => page9.filter((x) => x.use === u && x.reco).length <= 1) && page9.filter((x) => x.reco).length === 4)
+const small = kbCartes([c('big', 'chat', 6.6, true, 'lourd'), c('light', 'chat', 3.3, false), c('tiny', 'chat', 1, false), c('eyes', 'vision', 6.1, true, 'lourd')], etat)
+check('a first choice too heavy for this machine gives its place to the largest that fits, or to none', small.filter((x) => x.reco).map((x) => x.id).join() === 'light' && small[0].id === 'light', small)
+check('a use with no first choice marks none', kbCartes([c('a', 'classify', 1, false), c('b', 'classify', 2, false)], etat).every((x) => !x.reco))
+check('Ollama names « x » as « x:latest »: the same model', kbMemeModele('hf.co/a/b:latest', 'hf.co/a/b') && kbMemeModele('q:4b', 'q:4b') && !kbMemeModele('q:4b', 'q:9b'))
 
 console.log('\n── what the page does with them ──')
 const has = (frag) => src.includes(frag)
 check('the page orders by fit, pages the ones that fit, and folds the too-heavy ones (still reachable, one click)', has('const ordonnes = kbOrdreAjuste(trouves, etatListe)') && has("const lourds = ordonnes.filter((mod) => etatListe(mod) === 'lourd')") && has('const pageDe = kbPagine(visibles, page, KML_PAGE)') && has("'data-kml': 'lourds-toggle'") && has("m('kml.lourd.n', { n: lourds.length })"))
 check('with the machine not measured yet nothing counts as too heavy (the list would fold while it is being read)', has("const etatListe = (mod) => (ramGo === null ? 'inconnu' : etatDe(mod))"))
-check('the search and the score steps sit in a bar that stays at the top of the list, and changing them goes back to page 1', has("className: 'kml-barre', 'data-kml': 'barre'") && has('position: sticky; top: 0') && has("'data-kml': 'recherche'") && has('setRecherche(e.target.value); setPage(1)') && has('setScoreMin(n); setPage(1)'))
+check('the page is the line about this computer, one filter, the cards; everything else waits under « More models »', has("'data-kml': 'ordinateur'") && has("'data-kml': 'usages'") && has("'data-kml': 'cartes' }, montrees.map(rangeeDe)") && has("plus === false ? null : h('div', { 'data-kml': 'plus-corps' }") && src.indexOf("'data-kml': 'recherche'") > src.indexOf("'data-kml': 'plus-corps'"))
+check('every use of the filter has its words', KML_USES.concat('tout').every((u) => has("'kml.use." + u + "': { fr: '")))
+check('what runs a model is a plain tag: Ollama, ONNX or LM Studio', has("'data-kml': 'moteur' }, moteurDe(mod)") && has("'ONNX' : (mod.engine === 'lmstudio' ? 'LM Studio' : 'Ollama')"))
+check('a model that chats goes into the picker by itself once installed', has('kbConnect(cible).then(chargerDoc)'))
+check('changing the search goes back to page 1', has('setRecherche(e.target.value); setPage(1)'))
 check('the score shows on the card as « II 32 » with its source in the tooltip', has("'data-kml': 'score'") && has("'II ' + String(kbScoreDe(mod.score))") && has("m('kml.score.badge', { n: kbScoreDe(mod.score) })"))
 check('the card draws the line without the index', has("kbScoreSansII(mod.score) !== '' ? ' · ' + kbScoreSansII(mod.score) : ''"))
 check('the pager reads « 1–8 of 21 models » with previous / next, only when there is more than a page', has("m('kml.page.info', { a: pageDe.debut + 1, b: pageDe.fin, n: pageDe.total })") && has('visibles.length > KML_PAGE') && has("'data-kml': 'page-prev'") && has("'data-kml': 'page-next'"))
 check('V-38: the install shows a bar and a percent on the card; the command, the bytes and the last line are in the model\'s panel on the right (mock-up v11)', has("st.enCours === true ? h('div', { className: 'kml-detail', 'data-kml': 'detail' }") && has("'data-kml': 'detail'") && has("job.pct === null ? m('kml.en.cours') : job.pct + ' %'),") && has("m('kml.detail.cmd')") && has("m('kml.detail.recu')") && has("m('kml.detail.ligne')"))
 const ids = [...src.matchAll(/'(kml\.(?:search|score\.[a-z]+|page\.[a-z]+|lourd\.n|aucun|detail\.[a-z]+))': \{ fr: '((?:[^'\\]|\\.)*)', en: '((?:[^'\\]|\\.)*)' \}/g)]
-check('every new sentence exists in French and English, with the same {variables}', ids.length >= 13 && ids.every((k) => k[2].length > 0 && k[3].length > 0 && (k[2].match(/\{[a-z]+\}/g) || []).sort().join() === (k[3].match(/\{[a-z]+\}/g) || []).sort().join()), ids.length)
+check('every new sentence exists in French and English, with the same {variables}', ids.length >= 11 && ids.every((k) => k[2].length > 0 && k[3].length > 0 && (k[2].match(/\{[a-z]+\}/g) || []).sort().join() === (k[3].match(/\{[a-z]+\}/g) || []).sort().join()), ids.length)
 check('a model is a card of the page\'s provider grid (kbpv-card) and opens the same panel on the right as every provider, with its action at the foot (mock-up v11, 2026-12-08)', has("className: 'kbpv-card kml-card'") && has("className: 'kbpv-cards kml-liste', 'data-kml': 'liste'") && has("h('div', { className: 'kbpv-layer', 'data-kml': 'panneau-modele' }") && has('actionDe(mod, st, true)') && has("modOuvert !== undefined ? panneauDe(modOuvert) : null"))
 const used = [...src.matchAll(/m\('(kml\.(?:search|score\.[a-z]+|page\.[a-z]+|lourd\.n|aucun|detail\.[a-z]+))'/g)].map((x) => x[1])
 check('every one of them that the code asks for is declared', used.every((k) => ids.some((x) => x[1] === k)), used.filter((k) => !ids.some((x) => x[1] === k)))
 
-console.log('\n── the state words, only where they carry something (UX audit 2) ──')
-check('a list where every row fits says nothing: no row keeps its words', kbEtatsAmarques(['compatible', 'compatible', 'compatible']).every((x) => x === false))
-check('one row that differs keeps its words, the shared ones go', JSON.stringify(kbEtatsAmarques(['compatible', 'compatible', 'juste', 'compatible'])) === JSON.stringify([false, false, true, false]))
-check('the minority can be the fits too (six tight, one fits)', JSON.stringify(kbEtatsAmarques(['juste', 'juste', 'compatible', 'juste'])) === JSON.stringify([false, false, true, false]))
-check('an even split marks nothing (either side would be noise)', kbEtatsAmarques(['compatible', 'juste', 'compatible', 'juste']).every((x) => x === false) && kbEtatsAmarques([]).length === 0)
-
 console.log('\n── the screen is the Local filter of AI Providers and Models (2026-12-08) ──')
 check('no Settings section of its own: nothing registers « settings.section » and the bundle no longer asks for slots', !/settings\.section/.test(src) && !/inject: \[[^\]]*'slots'/.test(src))
 check('the Panel is published in the seam and the page is told it is there', /connect: kbConnect,[\s\S]{0,200}Panel,/.test(src) && has("window.dispatchEvent(new Event('kybernos-local:ready'))"))
-check('no title of its own (the page has it): one line says what it is, above the tiles', !/pageHead\(/.test(src) && (src.match(/m\('kml\.soustitre'\)/g) || []).length === 1 && has('.kml-soustitre { margin: 0;') && has("h(window.__KB_HELP__.Help, { id: 'kybernos-modeles-locaux' })"))
+check('no title of its own (the page has it): one line says what this computer can hold', !/pageHead\(/.test(src) && has("m('kml.lead', {") && has('.kml-soustitre { margin: 0;') && has("h(window.__KB_HELP__.Help, { id: 'kybernos-modeles-locaux' })"))
 
 console.log('\n' + pass + ' ✓  ' + fail + ' ✗')
 process.exit(fail === 0 ? 0 : 1)

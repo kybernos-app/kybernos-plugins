@@ -7,7 +7,7 @@
   "type": "module",
   "main": "index.js",
   "scripts": {
-    "test": "node test-guard.mjs && node test-computer-guard.mjs && node test-computer-screen.mjs && node test-computer-steps.mjs && node test-write-guard.mjs && node test-computer-client.mjs"
+    "test": "node test-guard.mjs && node test-computer-guard.mjs && node test-computer-screen.mjs && node test-computer-risk.mjs && node test-computer-steps.mjs && node test-write-guard.mjs && node test-computer-client.mjs"
   },
   "exports": {
     ".": "./index.js",

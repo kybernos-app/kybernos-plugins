@@ -103,6 +103,7 @@
     "kybernos-workers": [],
     "front-desk": [],
     "kybernos-front-desk": [],
+    "kybernos-pii": [],
     "kybernos-webapp-creator": "pending"
   }
 }

@@ -230,6 +230,12 @@
       "why": "The local MCP door for Claude Code on this computer: off by default, opens nothing without the secret token it makes in the profile, and cannot approve a step for the person.",
       "unit": 3
     },
+    "kybernos-pii": {
+      "state": "off",
+      "call": "recommended",
+      "why": "Hides names, addresses and numbers before a message goes to an online model: off by default, new, and the names need a 1.2 GB model the person installs.",
+      "unit": 2
+    },
     "kybernos-no-process": {
       "state": "off",
       "call": "recommended",

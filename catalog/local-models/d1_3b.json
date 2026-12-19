@@ -1,0 +1,24 @@
+{
+  "id": "d1:3b",
+  "famille": "l",
+  "initiale": "Li",
+  "tailleGo": 3.7,
+  "ramMin": 8,
+  "score": "Ollama library · 3.7 GB · licence LFM 1.0",
+  "input": [
+    "text"
+  ],
+  "badges": [],
+  "desc": {
+    "fr": "Liquid AI d1, 3B : classe un texte en une étiquette. Licence LFM 1.0 (gratuite sous 10 M$ de revenus).",
+    "en": "Liquid AI d1, 3B: sorts a text into one label. LFM 1.0 licence (free under $10M revenue)."
+  },
+  "ajoute": "2026-12-19",
+  "ordre": 1000,
+  "use": "classify",
+  "reco": true,
+  "role": {
+    "fr": "Lit tes demandes pour Auto Mode et voit les données privées",
+    "en": "Reads your requests for Auto Mode and spots private data"
+  }
+}

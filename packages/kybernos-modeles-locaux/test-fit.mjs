@@ -82,7 +82,7 @@ ok('a network failure is not mistaken for a missing model', () => {
 
 ok('server, disk and the unknown', () => {
   assert.equal(mod.kbCauseEchec("Error: could not connect to ollama server, run 'ollama serve' to start it").cle, 'kml.echec.serveur')
-  assert.equal(mod.kbCauseEchec('serveur ollama introuvable sur 11434').cle, 'kml.echec.serveur')
+  assert.equal(mod.kbCauseEchec('ollama server not running on 11434').cle, 'kml.echec.serveur')
   assert.equal(mod.kbCauseEchec('Error: write /x/blobs/sha256-1: no space left on device').cle, 'kml.echec.disque')
   const other = mod.kbCauseEchec('Error: something nobody planned for')
   assert.equal(other.cle, null)

@@ -30,6 +30,7 @@ import {
 import { SENT_BEFORE, SNAPSHOT_MS, computerToolKind, createComputerGuard, hideSecrets, shellVerdict } from './computer-guard.mjs'
 import { createScreenGuard, screenTool } from './computer-screen.mjs'
 import { createModels } from './computer-decide.mjs'
+import { RATE_MS, ratingPrompt, readRating, settle } from './computer-risk.mjs'
 import { createRecipes } from './computer-recipes.mjs'
 import { oneCall } from './computer-stream.mjs'
 import { STEPS_TOOL, stepsTool } from './computer-steps.mjs'
@@ -239,7 +240,7 @@ export function createGuardEngine ({ dir, now = () => Date.now(), screenGuard = 
   // The desktop of a cloud computer. Off until the image says otherwise: it changes what a computer already in use may do on its screen.
   const screen = screenGuard === true ? createScreenGuard(computer) : null
 
-  return { getSettings, updateSettings, record, listEvents, stats, computer, screen, askMs: ASK_MS, recheckMs: 1000 }
+  return { getSettings, updateSettings, record, listEvents, stats, computer, screen, askMs: ASK_MS, recheckMs: 1000, rateMs: RATE_MS }
 }
 
 /**
@@ -284,6 +285,7 @@ export function mountGuardHooks (ctx, engine) {
       outcome = await approval.request({ agent: exec.agent, toolName: exec.name, callId: String(exec.callId || '').split('#')[0] || undefined, reason: v.reason.en, displayReason: v.reason, signal: exec.signal ? AbortSignal.any([exec.signal, late.signal]) : late.signal })
     } catch { outcome = 'unavailable' } finally { clearTimeout(timer) }
     if (outcome === 'allowed-once' && !late.signal.aborted && !engine.computer.isStopped(computerSession(exec))) {
+      saidYesTo(exec, v)
       // While the card waited the window went on living. A step of computer_do reads it again, and the yes holds only for the same element.
       if (exec.name === 'cua' && String(exec.callId || '').includes('#') && Date.now() - asked >= engine.recheckMs && engine.computer.keepYes(computerSession(exec), exec.arguments)) return { kind: 'deny', reason: '[kybernos-guard:computer-recheck] Approved. The window is read again first.' }
       engine.computer.saidYes(computerSession(exec), exec.callId)
@@ -294,19 +296,36 @@ export function mountGuardHooks (ctx, engine) {
     return { kind: 'deny', reason: '[kybernos-guard:' + v.ruleId + '] ' + why + ' Do not try it another way: say what is done and what is left.' }
   }
   /** The application in front has changed under the person: the verdict that pauses the task, or null. Not known, or a call that names no application: null. */
-  const inFront = async (exec) => {
+  const inFront = async (exec, after = false) => {
     if (typeof engine.frontApp !== 'function' || exec.name !== 'cua' || !isObj(exec.arguments) || !isObj(exec.arguments.params) || !exec.arguments.params.appHandle) return null
-    let front = null
-    try { front = await engine.frontApp() } catch { /* not known */ }
-    return engine.computer.inFront(computerSession(exec), exec.arguments, front)
+    const known = async (ask) => { try { return typeof ask === 'function' ? await ask() : null } catch { return null } }
+    const [front, idle] = await Promise.all([known(engine.frontApp), known(engine.idleMs)])
+    return engine.computer.inFront(computerSession(exec), exec.arguments, front, idle, after && ['typeText', 'pressKey'].includes(exec.arguments.method))
   }
   // ── the screen of a cloud computer (computer-screen.mjs) ── `kybernos-cloud` knows who can be asked there and whether the person signed a test run; without it, the engine's own card.
   const cloudAsk = () => { const c = globalThis[Symbol.for('kybernos.screenAsk')]; return isObj(c) && c.version === 1 && c.here() === true ? c : null }
   const testRun = (exec) => { try { const c = cloudAsk(); return c !== null && c.testRun(exec) === true } catch { return false } }
+  /** The steps that the rules leave open are rated by the small model (computer-risk.mjs). Its silence leaves them as the rules had them. */
+  const rated = async (exec, v) => {
+    if (!v.open) return v
+    const id = computerSession(exec)
+    let rating = null
+    if (exec.agent) {
+      const late = new AbortController()
+      let timer
+      const tooLate = new Promise((resolve) => { timer = setTimeout(() => { late.abort(); resolve(null) }, engine.rateMs) }) // also for a service that does not heed the signal
+      try { rating = readRating(await Promise.race([tooLate, models().decide(exec.agent, ratingPrompt(v.open.view), exec.signal ? AbortSignal.any([exec.signal, late.signal]) : late.signal)])) } catch { /* not rated */ } finally { clearTimeout(timer) }
+    }
+    if (engine.computer.isStopped(id)) return engine.computer.pre(id, 'cua', { method: 'listApps', params: {} }) // the Stop that came meanwhile, in its own words
+    const s = settle(v, rating, engine.computer.isGrouped(id, v.open.group))
+    if (rating !== null) engine.record({ session: sessionIdOf(exec), tool: exec.name, phase: 'pre', action: s.action, kind: 'computer', ruleId: 'computer-risk-' + (s.risk || 'high') })
+    return s
+  }
+  const saidYesTo = (exec, v) => { if (v.group === true) engine.computer.grouped(computerSession(exec), v.open.group) }
   const screenPre = async (exec, tool) => {
     const id = computerSession(exec)
     let v
-    try { v = engine.screen.pre(id, tool, exec.arguments, exec.callId, testRun(exec)) } catch { v = computerError }
+    try { v = engine.screen.pre(id, tool, exec.arguments, exec.callId, testRun(exec)); v = await rated(exec, v) } catch { v = computerError }
     if (v.action === 'allow') return null
     computerRecord(exec, 'pre', v)
     if (v.action === 'block') return { kind: 'deny', reason: computerText(v) }
@@ -316,7 +335,7 @@ export function mountGuardHooks (ctx, engine) {
     if (answer === null) { // the person is in front of this chat: the engine's own card
       const card = await askPerson(exec, v); return card.kind === 'allow' ? null : card.kind === 'deny' ? card : { kind: 'deny', reason: computerText(v) + ' Nobody can be asked here.' }
     }
-    if (isObj(answer) && answer.ok === true && !engine.computer.isStopped(id)) return null
+    if (isObj(answer) && answer.ok === true && !engine.computer.isStopped(id)) { saidYesTo(exec, v); return null }
     engine.record({ session: sessionIdOf(exec), tool: exec.name, phase: 'pre', action: 'block', kind: 'computer', ruleId: 'computer-ask-refused' })
     return { kind: 'deny', reason: isObj(answer) && str(answer.reason) !== '' ? answer.reason : '[kybernos-guard:' + v.ruleId + '] This step could not be approved. Do not try it another way: say what is done and what is left.' }
   }
@@ -345,6 +364,7 @@ export function mountGuardHooks (ctx, engine) {
           const own = exec.name === 'cua' && engine.stepsOn === true && !String(exec.callId || '').includes('#') // not a step of computer_do
           v = (own ? engine.computer.nudge(computerSession(exec), exec.arguments) : null) || engine.computer.pre(computerSession(exec), exec.name, exec.arguments, exec.callId)
         } catch { v = computerError }
+        if (v.action !== 'block' && v.open) { try { v = await rated(exec, v) } catch { v = computerError } }
         if (v.action !== 'block') v = await inFront(exec) || v
         if (v.action !== 'allow') computerRecord(exec, 'pre', v)
         if (v.action !== 'block' && exec.agent) { const id = computerSession(exec); agents.set(id, (agents.get(id) || new Set()).add(exec.agent)) }
@@ -405,7 +425,7 @@ export function mountGuardHooks (ctx, engine) {
           // What a password field holds is taken out here, before anything reads it: the rules, computer_do, the model and the journal all get the cleaned reading.
           let exposed = false
           if (isObj(value) && typeof value.tree === 'string') { const clean = hideSecrets(value.tree); exposed = clean.exposed; if (clean.tree !== value.tree) value = { ...value, tree: clean.tree } }
-          v = engine.computer.post(computerSession(exec), exec.name, exec.arguments, value, exec.callId, exposed) || await inFront(exec)
+          v = engine.computer.post(computerSession(exec), exec.name, exec.arguments, value, exec.callId, exposed) || await inFront(exec, true)
         } catch { v = computerError }
         if (v !== null) {
           computerRecord(exec, 'post', v)
@@ -518,6 +538,8 @@ export function mountGuardHooks (ctx, engine) {
   // The model's answer as it is written. A request so plain that no model is needed gets its call from here, without one (computer-instant.mjs); otherwise the steps of `computer_do` run while
   // the rest of the call is still being written (computer-stream.mjs). Both end as ordinary calls of the engine, under every rule of this guard.
   const streaming = (options, next) => {
+    // kybernos-pii sends the same call again with its personal data hidden: the answer is followed once, on the call of the chat.
+    if (options !== null && typeof options === 'object' && options[Symbol.for('kybernos.pii.original')] !== undefined) return next()
     let agent = null
     try {
       const mine = engine.steps && options && options.sessionId !== undefined && Array.isArray(options.tools) && options.tools.some((t) => t && t.name === STEPS_TOOL)
@@ -551,13 +573,19 @@ export function mountGuardHooks (ctx, engine) {
     const price = globalThis[Symbol.for('kybernos.usdOf')] // the Suite's own price list; absent = no known price
     engine.computer.spend(chatOf(session), typeof price === 'function' ? price(source.provider, source.model, usage) : null, usage.input + usage.output + usage.cacheRead + usage.cacheWrite)
   }
-  /** `computer_do` (computer-steps.mjs), with this chat's small deciding model, its count of failed plans and its allowance. */
-  engine.mountSteps = (tools) => {
-    const models = createModels({
+  /** The two small model calls (computer-decide.mjs), made once: they remember which model this computer does not offer. */
+  let made = null
+  function models () {
+    made ??= createModels({
       llm: () => (typeof ctx.get === 'function' ? ctx.get('llm') : undefined),
       decisionModel: () => engine.getSettings().computerDecisionModel, plannerModel: () => engine.getSettings().computerPlannerModel,
       spend: (agent, to, usage) => spend(agent.session, to, usage)
     })
+    return made
+  }
+  /** `computer_do` (computer-steps.mjs), with this chat's small deciding model, its count of failed plans and its allowance. */
+  engine.mountSteps = (tools) => {
+    const { decide, plan } = models()
     engine.recipes = createRecipes({ enabled: () => engine.getSettings().computerRecipes, ...(engine.appVersion ? { version: engine.appVersion } : {}) })
     const mayEnd = (agent) => chatOf(agent.session) === agent.session.id // a helper owes an answer to the chat that sent it
     const replayed = (agent, handle, plan, items) => {
@@ -565,7 +593,7 @@ export function mountGuardHooks (ctx, engine) {
       if (twice !== null) engine.record({ session: str(agent.session.id).replace(/^session-/, '').slice(0, 40), tool: STEPS_TOOL, phase: 'pre', action: 'block', kind: 'computer', ruleId: 'computer-already-done' })
       return twice
     }
-    const { startState, instant, forgetInstant, early, ...tool } = stepsTool(tools, { running: engine.runningApps || null, fresh: (agent) => engine.computer.untouched(chatOf(agent.session)), decide: models.decide, plan: models.plan, recipes: engine.recipes, failed: (agent) => engine.computer.planFailed(chatOf(agent.session)), planner: engine.getSettings().computerPlannerModel !== '', replayed, meanAgain: (agent, plan) => engine.computer.meanAgain(chatOf(agent.session), plan), mayEnd, end: (agent, text) => ending.set(agent, text) })
+    const { startState, instant, forgetInstant, early, ...tool } = stepsTool(tools, { running: engine.runningApps || null, fresh: (agent) => engine.computer.untouched(chatOf(agent.session)), decide, plan, recipes: engine.recipes, failed: (agent) => engine.computer.planFailed(chatOf(agent.session)), planner: engine.getSettings().computerPlannerModel !== '', replayed, meanAgain: (agent, plan) => engine.computer.meanAgain(chatOf(agent.session), plan), mayEnd, end: (agent, text) => ending.set(agent, text) })
     engine.steps = { startState, instant, forgetInstant, early }
     engine.stepsOn = true
     return tool

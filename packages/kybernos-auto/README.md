@@ -16,6 +16,26 @@ delegated request by class and keeps the probes, the circuit breaker and the cha
   data is always checked on this computer first and never sent to a cloud decision model. The decision model is a Kybernos Cloud
   model suited to deciding (small, fast, at most $1 per million tokens; `decideursNuage`), a local Ollama model (`qwen3.5:2b` by
   default) or the simple rules, which are also the fallback when the model does not answer in 4 s.
+- **Read on this computer** (`local-reader.mjs`, 2026-12-19): when Ollama has `d1:3b` (Liquid AI, 3.7 GB, installed from Settings › Models › Local)
+  and no decision model was picked by hand, it reads each request first, private ones included, and the cloud's decision model is not called. Not there,
+  late (3.5 s) or failing: what read before reads, and « Try it » says so. Private data never takes that way to the cloud. Late twice running: left alone
+  for ten minutes. It can only add private data to what the plain words saw. Another decision model of Ollama works when it is picked by hand.
+
+  Measured on 2026-12-19 on an M4 with 16 GB, invented requests in French, English, Arabic and Spanish:
+
+  | | d1:3b | Simple rules | Jev (cloud) |
+  | --- | --- | --- | --- |
+  | Field, 60 requests | 54 | 45 | not replayed (needs a key) |
+  | Level, after the app's own corrections | 52 | 53 | |
+  | Style, after the app's own corrections | 54 | 49 | |
+  | Same answer as Jev, the 10 requests whose answer was on file | field 8, style 9; level 9 of 9 | | |
+  | Private texts seen, 14 new ones | 8 (9 with the rules) | 4 | not asked |
+  | Wrong alarms, 30 new ordinary ones | 1 | 0 | |
+  | One request, model loaded | about 0.6 s | under 1 ms | 0.3 to 0.5 s |
+
+  It takes 4 GB of memory while loaded, for 15 minutes after the last message. Loading takes 3 s on a quiet computer and 13 to 52 s on a busy one: the
+  first message after a pause is then read by the cloud's model, as before. A private text it misses
+  (« 3 months of unpaid rent », a paternity test) leaves as before: it is a net, not a proof.
 - **Pick**: bar = top score of the field − margin (draft 28, normal 12, expert 3; the Cheaper↔Better slider moves it by 4 per
   step); the cheapest model above the bar wins; fallbacks are the others above the bar cheapest first, then the best below; then
   Kaby asks. Private data: local or ZDR providers only (ZDR is the person's declaration, `routingZdr`), a local one first when it

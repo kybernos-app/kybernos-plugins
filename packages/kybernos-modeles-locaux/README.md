@@ -1,25 +1,61 @@
-# `@local/kybernos-modeles-locaux` — Ollama local models
+# `@local/kybernos-modeles-locaux` — local models
 
-Settings › AI Providers and Models › Providers › **Local** (its own Settings page until 2026-12-08): measure the machine, recommend the models that fit its memory, install one with Ollama
-and wire it into DSH so it can be used in the model picker. Nothing is downloaded without a click.
+Settings › AI Providers and Models › Providers › **Local**: the AI models that run on this computer, installed in one click.
+Nothing is downloaded without a click, and nothing the models read leaves the computer.
+
+## The page
+
+One line (the computer, its memory, what is left for models), one filter by **use** (chat, read pictures, protect my data, sort,
+voice, documents), one card per model: its role, « Recommended » on one first choice per use (the largest that fits when the
+marked one is too heavy), what runs it as a plain tag, its size, Install. « More models » holds the rest of the catalogue, the
+search, a Hugging Face link and the context of the wired models. Mock-up « IA locales », validated 2026-12-19.
+
+## Three engines
+
+| Engine | What for | Installed by |
+| --- | --- | --- |
+| Ollama | chat, pictures, PII-Tracer | `brew` (Mac) or `winget` (Windows) when absent, then `ollama pull`; its server is started if it is stopped |
+| ONNX | small specialised models (`onnx-models.mjs`) | this plugin downloads the files itself: no terminal, no program, same files on Mac, Windows and Linux |
+| LM Studio | what the person already has there | never installed nor started: seen in its usual folders, usable once its own server is on |
+
+**ONNX** (`onnx-engine.mjs`): ONNX Runtime Web (WebAssembly, one core) and the Hugging Face tokenizers. Every file is pinned in
+the code (address with its revision, size, sha256); one that differs is erased and never runs, and the engine's own files are
+read again against their pins before each start. Kept in `<DSH home>/kybernos/onnx/`. Each model runs in its own thread, stopped
+after five idle minutes. Memory while loaded is far more than the file: 1.5 GB measured for pii-redactor-small (0.3 GB). A cut download goes on where it stopped.
+
+**Not tested:** Windows. The winget line, the two PowerShell picture scripts (`picture.mjs`, `read-text.mjs`) and LM Studio's Windows folders are written from their
+documentation.
+
+## What this computer can do, for the other plugins
+
+```js
+const { capabilities } = globalThis[Symbol.for('kybernos.localModels')]
+await capabilities.best('classify.language')             // { id, engine } or null
+await capabilities.run('classify.language', 'Bonjour')   // { ok: true, by, result: { label: 'fr', score, scores } } or { ok: false, error }
+const off = capabilities.provide({ capability: 'ocr', id: 'mine', rank: 10, ready: () => true, run: async (input, { signal }) => … })
+```
+
+A plugin asks for a capability, never for a model: the best provider that is ready answers, and `error: 'none'` means nothing
+installed can do it.
+
+| Capability | Input | Result |
+| --- | --- | --- |
+| `pii.detect` | text | `[{ kind, start, end }]`, kinds person, email, phone, address, account, secret, other |
+| `classify.phishing` `.language` `.mood` | text | `{ label, score, scores }` |
+| `classify.document` | `{ file }` or `{ bytes }` | `{ label, score, scores }` (16 kinds of page: invoice, form, letter, resume…) |
+
+Measured on an M4 (2026-12-19): 25 to 110 ms a text, 0.2 to 1.1 s the first time. `classify.phishing` is trained on English and
+flags ordinary mail too often (2 of 8 in English, 5 of 8 in French): a hint, not a filter.
 
 ## The path, wired for real
 
-1. **Detect** — `GET /modeles-locaux/machine` (host): chip and RAM (`sysctl`), Ollama (`ollama --version`), pulled models
-   (`ollama list`). Cached 30 s, `?force=1` to force it.
-   If the probe fails (the helper does not answer, or the memory size is unreadable) the page says so in a banner with a
-   Retry and gives **no verdict**: every model reads « Memory not measured » (grey), Install stays available, nothing is
-   « Recommended ». It used to label every model « Too heavy » and disable Install.
-2. **Recommend** — the catalogue (below) filtered by the measured RAM; the recommendation is the largest model that fits.
-3. **Install** — `POST /modeles-locaux/installer`: one job at a time, `brew install ollama` (macOS, explicit) then
-   `ollama pull <id>`; progress read from the process output; `POST /modeles-locaux/annuler` (SIGTERM). The id is held to
-   a safe charset and `..` is refused. A failed install is told **on the row that was pressed**, in plain words (« Install
-   failed: Ollama has no model under this name »; the CLI line is the tooltip) with a Retry in place of Install; only the
-   engine's own install and a Hugging Face reference, which have no row, use the banner at the top.
-4. **Wire** — `remote.settings.mutate('llm-pi-ai', …)` (the channel of DSH's own Models page): declares
-   `providers['ollama-local']` (`api: openai-completions`, `baseURL: http://127.0.0.1:11434/v1`) and its models (context
-   window 32768, editable; `input` from the catalogue). Removed per model; the route goes when the list is empty. If the
-   model is not in the picker, DSH has to be restarted (the panel says so).
+1. **Detect** — `GET /modeles-locaux/machine`: chip and memory, Ollama and its models, the ONNX models on the disk, LM Studio.
+   Cached 30 s, `?force=1` to force it. If the memory cannot be read the page says so with a Retry and gives no verdict.
+2. **Install** — `POST /modeles-locaux/installer`: one job at a time whatever the engine; `POST /modeles-locaux/annuler`. A failed
+   install is told on the card that was pressed, in plain words. `POST /modeles-locaux/supprimer` takes an ONNX model away.
+3. **Wire** — a chat model goes into the picker by itself when its download ends: `remote.settings.mutate('llm-pi-ai', …)`
+   declares `providers['ollama-local']` (or `lmstudio-local`, `http://127.0.0.1:1234/v1`) and its models (context window 32768,
+   editable). Removed per model; the route goes when the list is empty.
 
 ## The catalogue, and what « Search for new models » does
 
@@ -42,7 +78,7 @@ The online catalogue is `local-models.catalog.json` + `local-models.catalog.json
 the same chain of trust as the theme gallery: an Ed25519 signature over the exact bytes, checked against `models-pubkey.json`
 before anything is parsed; an unsigned, wrongly signed, malformed or **older** document (a rollback) is refused and the list
 stays as it was. What is cached is the verified bytes, verified again on every read. An entry's id ends up in `ollama pull`,
-so it must have the library's own shape (`name:tag`: no path, no flag, no namespace).
+so it must have the library's own shape (`name:tag`: no path, no flag, no namespace). `use`, `role` and `reco` (optional) put an entry among the cards.
 
 `models-pubkey.json` holds no key until the maintainer generates one (`keygen --embed`): until then the online catalogue is
 never asked and the page says so (« Online search is not active yet »).
@@ -63,8 +99,8 @@ nothing: a person decides what is recommended (a naive « newest first » would 
 ## What the bundle never writes
 
 No configuration file on the host: `cordis.patch.yml` only inserts the plugin into the stack (without it the bundle is
-skipped at boot); settings writes all go through the harness's validated settings channel. The only thing it caches is the
-verified catalogue, under `<DSH home>/kybernos/modeles-locaux-catalogue/`.
+skipped at boot); settings writes all go through the harness's validated settings channel. It keeps two
+folders of its own under `<DSH home>/kybernos/`: the verified catalogue (`modeles-locaux-catalogue/`) and the ONNX files (`onnx/`).
 
 ## Checks
 
@@ -72,14 +108,16 @@ verified catalogue, under `<DSH home>/kybernos/modeles-locaux-catalogue/`.
 node packages/kybernos-modeles-locaux/test-modeles-catalogue.mjs   # rules of belief, refresh against a local server, the route
 node packages/kybernos-modeles-locaux/test-machine.mjs
 node packages/kybernos-modeles-locaux/test-seam.mjs
+node packages/kybernos-modeles-locaux/test-onnx.mjs                # pins, download, thread
+node packages/kybernos-modeles-locaux/test-capabilities.mjs
 node packages/kybernos-modeles-locaux/test-fit.mjs                 # no verdict on an unmeasured machine; why a pull failed, in words
-source scripts/sandbox/env.sh && node scripts/check-ollama-search-live.mjs   # the real page: the three steps, the answer, where the list comes from
+source scripts/sandbox/env.sh && node scripts/check-local-models-live.mjs   # the real page: the filter, the cards, an ONNX install, the search
 ```
 
 ## Seam for the first-run wizard
 
 `window.__KB_LOCAL__ = { recommend(ramGo), connect(id) }` (published by `apply`, removed on dispose). `recommend` returns
-`{id, tailleGo, ramMin}` (the same choice as the « Recommended » badge, `kbRecommend`, on the list the page currently holds) or
-`null`. `connect(id)` wires an already pulled model with the same profile as the « Wire » button (`kbBuildProfile`) and the same
+`{id, tailleGo, ramMin}` (the largest chat model that fits, `kbRecommend`, on the list the page currently holds) or
+`null`. `connect(id)` wires an already pulled model with the same profile as the « Use » button (`kbBuildProfile`) and the same
 channel (`settings.mutate`); `{ok:true}` or `{ok:false, reason}` (`unknown_model`, `unavailable`, `readonly`,
 `write_refused`, `refused`). The install itself stays the host's job (`/modeles-locaux/installer`).
