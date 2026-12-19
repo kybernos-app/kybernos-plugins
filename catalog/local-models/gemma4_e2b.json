@@ -1,0 +1,29 @@
+{
+  "id": "gemma4:e2b",
+  "famille": "g",
+  "initiale": "Gm",
+  "tailleGo": 4.6,
+  "ramMin": 16,
+  "score": "Ollama library · 4.6 GB",
+  "input": [
+    "text",
+    "image",
+    "audio"
+  ],
+  "badges": [
+    "Vision",
+    "Audio"
+  ],
+  "desc": {
+    "fr": "Gemma 4 (Google), le plus petit : comprend le texte, les images et la voix.",
+    "en": "Gemma 4 (Google), the smallest: understands text, pictures and voice."
+  },
+  "ajoute": "2026-12-19",
+  "ordre": 1010,
+  "use": "voice",
+  "reco": true,
+  "role": {
+    "fr": "Dicte et transcrit, sans rien envoyer",
+    "en": "Dictates and transcribes, sends nothing"
+  }
+}

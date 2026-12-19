@@ -19,5 +19,11 @@
     "en": "Best under 10B — fits with DSH + Chrome open (16 GB)."
   },
   "ajoute": "2026-09-27",
-  "ordre": 10
+  "ordre": 10,
+  "use": "chat",
+  "reco": true,
+  "role": {
+    "fr": "Chat général, branché dans le sélecteur",
+    "en": "General chat, wired into the model picker"
+  }
 }

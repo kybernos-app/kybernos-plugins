@@ -593,7 +593,7 @@
       "area": "local models",
       "title": "Local models: the page searches for new models and says where the list comes from",
       "runner": "script",
-      "cmd": "source scripts/sandbox/env.sh && node scripts/check-ollama-search-live.mjs",
+      "cmd": "source scripts/sandbox/env.sh && node scripts/check-local-models-live.mjs",
       "env": "machine",
       "personas": [
         "A"

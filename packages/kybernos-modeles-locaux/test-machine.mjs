@@ -1,4 +1,4 @@
-// What the "Local engine" tile is told about this machine. Ollama being INSTALLED says nothing about its server running: the tile used to
+// What the Local page is told about this machine. Ollama being INSTALLED says nothing about its server running: the page used to
 // stay green with "localhost:11434" while nothing listened, and an empty list of models read as "none pulled" instead of "unknown".
 //   node packages/kybernos-modeles-locaux/test-machine.mjs
 import { readFileSync } from 'node:fs'
@@ -38,14 +38,13 @@ console.log('Ollama is not installed')
   const r = await mesurerMachine(machine({ ...MAC }))
   check('absent → present false and serveur null (no program, no question)', r.ollama.present === false && r.ollama.serveur === null, JSON.stringify(r.ollama))
 }
-console.log('the tile')
+console.log('the page')
 {
   const client = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'client.js'), 'utf8')
   check('the client reads serveur === false only when the program is present', /ollamaArrete = machine !== null && machine\.ollama\.present === true && machine\.ollama\.serveur === false/.test(client))
-  check('the dot is a warning when the server is stopped', /\(ollamaAbsent === true \|\| ollamaArrete === true\) \? 'warning' : 'done'/.test(client))
-  check('the note says the server is not running instead of "localhost:11434"', /ollamaArrete === true \? m\('kml\.ollama\.arrete'\) : m\('kml\.moteur\.port'\)/.test(client))
-  const e = /'kml\.ollama\.arrete': \{ fr: "([^"]+)", en: '([^']+)' \}/.exec(client)
-  check('the message exists in French and English and says what to do', e !== null && /ollama serve/.test(e[1]) && /ollama serve/.test(e[2]), String(e))
+  check('the page says it, in one line under the machine', /ollamaArrete === true \? h\('p', \{ className: 'kml-scan-source', role: 'status' \}, m\('kml\.ollama\.arrete'\)\)/.test(client))
+  const e = /'kml\.ollama\.arrete': \{ fr: '([^']+)', en: '([^']+)' \}/.exec(client)
+  check('the message exists in French and English and says what to do', e !== null && /ouvre l’app Ollama/.test(e[1]) && /open the Ollama app/.test(e[2]), String(e))
 }
 
 

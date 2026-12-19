@@ -4,12 +4,12 @@
   "kind": "code",
   "version": "1.0.0",
   "name": {
-    "en": "Ollama local models",
-    "fr": "Modèles locaux Ollama"
+    "en": "Local models",
+    "fr": "Modèles locaux"
   },
   "description": {
-    "en": "Local models detected and installed from Settings.",
-    "fr": "Modèles locaux détectés et installés depuis les Réglages."
+    "en": "AI models that run on this computer, installed in one click: chat, pictures, private data, sorting.",
+    "fr": "Des modèles d’IA sur cet ordinateur, installés en un clic : discuter, images, données privées, classement."
   },
   "icon": "home",
   "family": "models",
@@ -31,12 +31,16 @@
     "ui.slot:settings.section",
     "host.routes:/modeles-locaux:write",
     "fs.write:dsh-home",
+    "net:cdn.jsdelivr.net",
+    "net:huggingface.co",
     "net:localhost",
     "net:raw.githubusercontent.com",
     "exec:brew",
     "exec:ollama",
-    "exec:sh",
-    "exec:sysctl"
+    "exec:powershell.exe",
+    "exec:sips",
+    "exec:sysctl",
+    "exec:winget"
   ],
   "claims": {
     "routePrefixes": [
