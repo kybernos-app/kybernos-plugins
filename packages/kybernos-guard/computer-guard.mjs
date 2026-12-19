@@ -282,10 +282,10 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
   }
   const deniedSite = (url) => isDeniedSite(url, { ownPorts })
 
-  const overBudget = (s) => {
+  const overBudget = (s, long) => {
     if (s.since === null) s.since = now()
     s.steps += 1
-    if (s.steps > budget.maxSteps || now() - s.since > budget.maxMs) {
+    if (long !== true && (s.steps > budget.maxSteps || now() - s.since > budget.maxMs)) { // `long`: a test run the person signed for, which has its own count for the day
       return block('budget', 'This task reached its Computer use limit (' + budget.maxSteps + ' steps or ' + Math.round(budget.maxMs / 60000) + ' minutes). Stop here and tell the person what is done and what is left; their next message starts a new allowance.',
         'Cette tâche a atteint sa limite d’usage de l’ordinateur (' + budget.maxSteps + ' étapes ou ' + Math.round(budget.maxMs / 60000) + ' minutes).')
     }
@@ -516,7 +516,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       const s = stateOf(session)
       if (s.stopped || halted) return block('stopped', 'The person pressed Stop. Do nothing more on this computer until they write again.', 'Arrêté par la personne.')
       if (s.paused !== null) return pausedVerdict(s)
-      const over = overBudget(s)
+      const over = overBudget(s, isObj(args) && args.long)
       if (over !== null) return over
       if (s.failed > MAX_REPLANS) return block('replans', 'The plan failed ' + s.failed + ' times. Do nothing more on this computer: say what is done and what is left, and wait for the next message.', 'Le plan a échoué trop de fois.')
       const method = isObj(args) ? str(args.method) : ''
@@ -530,7 +530,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       if (before !== undefined) {
         const steps = str(callId).includes('#'), meant = s.again !== null && s.again === planOf(callId)
         if (steps && !meant) return block('already-done', ALREADY(before), 'Déjà fait pour cette demande : pas refait.')
-        if (!steps || !before.changed) { // nobody but the person can tell whether the first one worked
+        if (steps ? !before.changed : !(args.alone === true && before.changed)) { // nobody but the person can tell whether the first one worked
           const name = what.split('|').pop().slice(0, 60), app = nameOf(s, p.appHandle)
           v = ask('again', 'Do it again in ' + app + ': "' + name + '" was already used for this request.', 'Recommencer dans ' + app + ' : « ' + name + ' » a déjà servi pour cette demande.')
         }
@@ -576,7 +576,9 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       if (!isObj(value) || str(value.snapshotId) === '' || typeof value.tree !== 'string') return block('unreadable', 'The answer of the driver could not be read.', 'Réponse illisible.')
       const app = s.apps.get(str(value.appHandle))
       const read = readTree(value.tree)
-      if (fieldsOf(s, value, read)) { pause(s, app && app.name, 'typing'); return pausedVerdict(s) }
+      if (value.alone !== true && fieldsOf(s, value, read)) { // `alone`: a screen of Kaby's own, where a page that changes a field is nobody typing
+        pause(s, app && app.name, 'typing'); return pausedVerdict(s)
+      }
       // Mail took the cursor into the body of its message and then shows no field with the cursor at all (2026-12-19). It is there when the body took it, nothing moved it since and no other element has it.
       if (read.focus === null && s.led !== null && s.led.handle === value.appHandle) { const same = [...read.elements.values()].filter((el) => signOf(el) === s.led.sign); if (same.length === 1) read.focus = same[0] }
       const at = now()
@@ -622,6 +624,13 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       pause(s, app.name, 'front')
       return pausedVerdict(s)
     },
+    /** The application a reading was made of, or ''. */
+    holderOf (session, snapshotId) { return str((stateOf(session).snapshots.get(str(snapshotId)) || {}).appHandle) },
+    /** Where the next text or key goes, for a driver that takes it with the call instead of saying where the cursor is. `elementId` undefined: not known. */
+    aim (session, handle, snapshotId, elementId) {
+      const s = stateOf(session), seen = s.seen.get(str(handle)), snap = s.snapshots.get(str(snapshotId))
+      if (seen !== undefined) seen.focus = snap !== undefined && snap.appHandle === str(handle) ? snap.elements.get(String(elementId)) || null : null
+    },
     /** Whether nothing was done yet for this request. */
     untouched (session) { const s = stateOf(session); return s.deeds.length === 0 && s.puts.size === 0 && !s.stopped && s.paused === null },
     /** The plan says that the next thing it does is meant to be done once more. */
@@ -637,6 +646,11 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       if (s === undefined) return
       for (const app of s.apps.values()) app.front = undefined // where the person has it now is their choice
       s.steps = 0; s.since = null; s.usd = 0; s.tokens = 0; s.unpriced = 0; s.driving = false; s.stopped = false; s.told = false; s.paused = null; s.failed = 0; s.grant = null; s.deeds = []; s.puts.clear(); s.order = 0; s.again = null; s.views.clear(); s.snapshots.clear(); s.seen.clear(); s.fields.clear()
+    },
+    /** The same task goes on after a wait (a question answered hours later): its money and what it already did still count, what it saw and the time it waited do not. */
+    goOn (session) {
+      const s = sessions.get(str(session) || 'none')
+      if (s !== undefined) { s.since = null; s.snapshots.clear(); s.seen.clear(); s.fields.clear() }
     },
     /** One model call of the task: its price in dollars, or null when the model has none that is known. */
     spend (session, usd, tokens) {

@@ -61,6 +61,7 @@ const server = createServer((req, res) => {
       platform.asked.push({ id, ...body })
       return send(200, { id, state: 'pending', expires_at: new Date(Date.now() + 86400000).toISOString() })
     }
+    if (req.method === 'GET' && url.pathname === '/v1/computer/approvals') return send(200, { id: url.searchParams.get('id'), state: platform.answer })
     if (req.method === 'GET' && url.pathname === '/v1/computer/approvals/decided') return send(200, { approvals: platform.decided.slice() })
     const ack = /^\/v1\/computer\/approvals\/([0-9a-f-]{36})\/ack$/u.exec(url.pathname)
     if (req.method === 'POST' && ack !== null) { platform.acks.push(ack[1]); platform.decided = platform.decided.filter((d) => d.id !== ack[1]); return send(200, { ok: true }) }
@@ -322,6 +323,58 @@ await tasksApi({ action: 'run-now', id: teamTask.id })
 await sleep(80)
 const lastTeam = onDisk().find((t) => t.id === teamTask.id).history.slice(-1)[0]
 eq('a team that is gone: the run does not start, and says why', JSON.stringify([lastTeam.status, /team_missing/.test(String(lastTeam.error))]), JSON.stringify(['error', true]))
+
+// ── 12. the screen of the computer, under the Computer use guard (packages/kybernos-guard, computer-screen.mjs), switched on ──
+const guard = await import(root + 'packages/kybernos-guard/guard-host.mjs')
+const guardHooks = {}
+guard.mountGuardHooks({ on: (n, f) => { guardHooks[n] = f; return () => {} }, provide: () => {}, get: (n) => services[n] }, guard.createGuardEngine({ dir: null, screenGuard: true }))
+const SCREEN = 'mcp__cua-driver-mcp__'
+const screenOf = (agentId) => ({ id: agentId, session: { id: agentId } })
+let screenCalls = 0
+const onScreen = (agentId, name, args) => { const exec = { name: SCREEN + name, arguments: args, callId: 'k' + String(screenCalls += 1), agent: screenOf(agentId) }; return guardHooks['tools/pre-execute'](exec, () => gate(exec)) }
+const lookAt = (agentId, snap) => guardHooks['tools/post-execute']({ name: SCREEN + 'get_window_state', arguments: { pid: 7, tree_format: 'elements' }, callId: 'r', agent: screenOf(agentId) },
+  { isError: false, content: [], value: { content: [], structuredContent: { pid: 7, window_id: 70, app_name: 'Thunderbird', window_title: 'Write', snapshot_id: snap, elements: [{ element_index: 1, role: 'push button', label: 'Send' }, { element_index: 2, role: 'push button', label: 'Attach' }] } } }, async () => ({ kind: 'accept' }))
+const press = (agentId, snap, n) => onScreen(agentId, 'click', { pid: 7, element_token: snap + ':' + n })
+const asks = () => platform.asked.length
+const turnOf = async (jobId) => { await call('/kybernos-cloud/turn', 'POST', JSON.stringify({ prompt: 'Write to the garage', jobId }), { origin: 'http://127.0.0.1:3081', authorization: 'Bearer computer-token' }); return sessionsMade[sessionsMade.length - 1] }
+process.env.KYBERNOS_TURN_GATE_POLL_MS = '5'
+// A task its person follows from afar: « Allow for this task » covers the ordinary steps, never the sending.
+const T1 = await turnOf(randomUUID())
+await lookAt(T1, 's00000001')
+platform.answer = 'allowed_turn'
+let n0 = asks()
+eq('a task: Send is asked once, in words, and done on yes', JSON.stringify([await press(T1, 's00000001', 1), asks() - n0, platform.asked[asks() - 1].summary]), JSON.stringify([PASS, 1, 'On the screen: Click "Send" in Thunderbird.']))
+await lookAt(T1, 's00000002')
+eq('...« for this task » covers an ordinary button', JSON.stringify([await press(T1, 's00000002', 2), asks() - n0]), JSON.stringify([PASS, 1]))
+await lookAt(T1, 's00000003')
+platform.answer = 'expired'
+const late = await press(T1, 's00000003', 1)
+eq('...not a second Send: asked again, and no answer is a refusal', JSON.stringify([late.kind, /did not answer in time/.test(late.reason), asks() - n0]), JSON.stringify(['deny', true, 2]))
+await call('/kybernos-cloud/turn/stop', 'POST', JSON.stringify({ sessionId: T1 }), { origin: 'http://127.0.0.1:3081', authorization: 'Bearer computer-token' })
+await lookAt(T1, 's00000004')
+eq('a stopped task presses nothing more and asks nothing', JSON.stringify([(await press(T1, 's00000004', 1)).kind, (await press(T1, 's00000004', 2)).kind, asks() - n0]), JSON.stringify(['deny', 'deny', 2]))
+// An automation that asks first: the question waits in the queue, the yes is found again although the numbers of the window changed, and it is good for one press.
+await tasksApi({ action: 'run-now', id: stored.id })
+await sleep(80)
+const S7 = sessionsMade[sessionsMade.length - 1]
+await lookAt(S7, 's00000005')
+n0 = asks()
+eq('an automation: Send waits for the person', JSON.stringify([(await press(S7, 's00000005', 1)).kind, asks() - n0, platform.asked[asks() - 1].run_key === S7]), JSON.stringify(['deny', 1, true]))
+const qScreen = platform.asked[asks() - 1]
+platform.decided.push({ id: qScreen.id, state: 'allowed_turn', task_ref: 'task-ask', run_key: S7, kind: qScreen.kind })
+eq('...and goes on when it is answered', await until(() => prompts.some((p) => p.sessionId === S7 && /Send/.test(p.text))), true)
+await lookAt(S7, 's00000006')
+eq('...the same Send passes, read anew', JSON.stringify([await press(S7, 's00000006', 1), asks() - n0]), JSON.stringify([PASS, 1]))
+await lookAt(S7, 's00000007')
+eq('...once, even after « the rest of the run »', JSON.stringify([(await press(S7, 's00000007', 1)).kind, asks() - n0]), JSON.stringify(['deny', 2]))
+// An automation that does not ask: nobody is there, so what needs a person is not done.
+await lookAt(S6, 's00000008')
+n0 = asks()
+eq('an automation « without asking » presses an ordinary button', await press(S6, 's00000008', 2), PASS)
+await lookAt(S6, 's00000009')
+const alone = await press(S6, 's00000009', 1)
+eq('...but does not send', JSON.stringify([alone.kind, /runs without asking/.test(alone.reason), asks() - n0]), JSON.stringify(['deny', true, 0]))
+eq('no signed test run by default', globalThis[Symbol.for('kybernos.screenAsk')].testRun({ name: SCREEN + 'click', agent: screenOf(S6) }), false)
 
 server.close()
 console.log(fails === 0 ? '\nALL PASS' : '\n' + fails + ' FAILURES')

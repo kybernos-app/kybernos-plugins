@@ -38,4 +38,10 @@ ok('the day count stops it, and a new UTC day starts again', () => {
   t = T + 86_400_000
   assert.equal(g.allows('mcp__playwright-mcp__browser_navigate'), true)
 })
+ok('a look does not count, and says what a use would get', () => {
+  const g = createRecetteGate({ file, now: () => T, perDay: 1 })
+  assert.deepEqual([g.lasts(), g.lasts(), g.usedToday()], [true, true, 0])
+  g.allows('mcp__cua-driver-mcp__click')
+  assert.equal(g.lasts(), false)
+})
 console.log(`${n} passed`)
