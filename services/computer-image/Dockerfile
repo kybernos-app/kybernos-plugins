@@ -92,6 +92,9 @@ RUN mkdir -p /opt/kybernos-screen && cd /opt/kybernos-screen && v=$(/home/node/.
     && npm install --ignore-scripts --no-audit --no-fund "@deepseek-ai/dsh-browser-use@$v" "@deepseek-ai/dsh-experimental-browser-use-playwright-mcp@$v" \
          "@deepseek-ai/dsh-computer-use@$v" "@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp@$v" \
     && test -d node_modules/@deepseek-ai/dsh-experimental-browser-use-playwright-mcp
+# One copy of what the engine has too (share-engine.mjs says what two cost: one chat only on the whole computer). The build fails when a version differs.
+COPY services/computer-image/share-engine.mjs /tmp/share-engine.mjs
+RUN node /tmp/share-engine.mjs /opt/kybernos-screen/node_modules "$(readlink -f /home/node/.npm-global/bin/dsh | sed 's#/@deepseek-ai/.*##')" && rm /tmp/share-engine.mjs
 
 # The gate of THIS checkout: it knows the platform's link (the base's own copy was cloned at a release tag that does not).
 COPY packages/kybernos-gate/ /opt/kybernos-plugins/packages/kybernos-gate/
