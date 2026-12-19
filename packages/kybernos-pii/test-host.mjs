@@ -1,0 +1,57 @@
+// The host half mounted on fakes: the hook, the seam, the two routes (the installation needs the person's signed session), and a DSH with
+// nothing in it, which must still start. No Ollama is asked to install anything here.
+import { apply, createNames, mountRoutes, MASK_SEAM } from './index.js'
+import { EngineError, MODEL } from './ollama-engine.mjs'
+import { sessionSource } from './session-guard.mjs'
+import { OTHER_SECRET, SESSION_SECRET, browserHeaders, sessionCookie } from './lib-session-test.mjs'
+
+let bad = 0
+const ok = (name, cond, detail) => { console.log((cond ? '  ✓ ' : '  ✗ ') + name + (cond || detail === undefined ? '' : ' — ' + JSON.stringify(detail))); if (!cond) bad++ }
+sessionSource.secret = () => SESSION_SECRET
+const MODELS = Symbol.for('kybernos.localModels')
+
+{
+  const hooks = {}; const offs = []; const routes = []
+  const ctx = {
+    get: (k) => (k === 'webServer' ? { register: (r) => { routes.push(r.path); return () => {} } } : undefined),
+    on: (e, f, o) => { hooks[e] = { f, o }; return () => { delete hooks[e] } },
+    effect: (f) => { const off = f(); if (off) offs.push(off) },
+    inject: (_n, f) => f(ctx)
+  }
+  apply(ctx)
+  ok('it listens to the model calls, inside the plugins that judge the real words (no prepend)', typeof hooks['llm/stream'].f === 'function' && hooks['llm/stream'].o === undefined)
+  ok('it offers its seam and its routes', typeof globalThis[MASK_SEAM] === 'function' && routes.join() === '/kybernos-pii/state,/kybernos-pii/install')
+  offs.forEach((f) => f())
+  ok('switched off, nothing of it stays', globalThis[MASK_SEAM] === undefined && hooks['llm/stream'] === undefined)
+  const say = console.error; console.error = () => {}
+  let threw = false; try { apply({}); apply({ effect () { throw new Error('x') }, on () {} }) } catch (e) { threw = true }
+  console.error = say
+  ok('a DSH without these services starts all the same', !threw)
+}
+
+const routes = {}
+const asked = []
+let state = 'MODEL_ABSENT'
+const names = createNames({ locate: () => '/x', model: async () => { if (state !== 'READY') throw new EngineError(state, 'x'); return '/m' }, engine: { stop () {} } })
+mountRoutes({ register: (r) => { routes[r.path] = r.handler } }, { names, protection: { stats: () => ({ calls: 0 }), chat: () => ({ masked: { person: 1 }, partial: false }) } })
+const hit = async (path, method = 'GET', headers = {}, host = '127.0.0.1:3080') => {
+  const out = {}
+  await routes[path.split('?')[0]]({ method, url: path, headers: { host, ...headers }, socket: { localPort: 3080 } }, { writeHead (s) { out.status = s }, end (b) { out.body = JSON.parse(b) } })
+  return out
+}
+delete globalThis[MODELS]
+let r = await hit('/kybernos-pii/state?chat=c')
+ok('without the model: rules only, the reason, and no installation when « Local models » is off', r.body.mode === 'rules' && r.body.reason === 'MODEL_ABSENT' && r.body.canInstall === false && r.body.chat.masked.person === 1, r.body)
+ok('asking for it says so', (await hit('/kybernos-pii/install', 'POST', browserHeaders())).body.error === 'local-models-off')
+globalThis[MODELS] = { install: async (x) => { asked.push(x); return { ok: true } }, job: () => ({ target: MODEL, running: true, percent: 12 }) }
+const P = '/kybernos-pii/install'
+ok('no Origin: 403; a foreign one: 403; no session: 401; a forged one: 401; GET: 405; nothing asked', (await hit(P, 'POST')).status === 403 && (await hit(P, 'POST', { ...browserHeaders(), origin: 'http://evil.example' })).status === 403 &&
+  (await hit(P, 'POST', { origin: 'http://127.0.0.1:3080' })).status === 401 && (await hit(P, 'POST', { origin: 'http://127.0.0.1:3080', cookie: sessionCookie(undefined, { secret: OTHER_SECRET }) })).status === 401 && (await hit(P)).status === 405 && asked.length === 0)
+ok('a page under another name is turned away', (await hit('/kybernos-pii/state', 'GET', {}, 'evil.example:3080')).status === 403)
+r = await hit(P, 'POST', browserHeaders())
+ok('the person’s click asks « Local models » for Ollama and this model, nothing else', r.status === 200 && JSON.stringify(asked) === JSON.stringify([{ model: MODEL, engine: true, by: 'kybernos-pii' }]), asked)
+ok('the progress is the one of « Local models »', (await hit('/kybernos-pii/state')).body.job.percent === 12)
+state = 'READY'
+ok('with the model: names and rules', (await hit('/kybernos-pii/state')).body.mode === 'names')
+delete globalThis[MODELS]
+console.log(bad === 0 ? 'all green' : bad + ' failed'); process.exit(bad === 0 ? 0 : 1)

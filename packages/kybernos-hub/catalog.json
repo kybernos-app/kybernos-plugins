@@ -3473,6 +3473,51 @@
       }
     },
     {
+      "id": "kybernos-pii",
+      "nom": "@local/kybernos-pii",
+      "titre": "Personal data",
+      "glyphe": "mask",
+      "famille": "models",
+      "palier": "core",
+      "version": "0.1.0",
+      "socle": false,
+      "defaut": null,
+      "poids_ko": 230,
+      "promesse": {
+        "fr": "Masque les noms, adresses et numéros avant qu’un message parte vers un modèle en ligne, puis remet les vraies valeurs dans la réponse.",
+        "en": "Hides names, addresses and numbers before a message goes to an online model, then puts the real values back in the answer."
+      },
+      "aide": {
+        "what": {
+          "fr": "Masque les données personnelles de tes messages avant qu’ils partent vers un modèle en ligne, puis remet les vraies valeurs dans la réponse.",
+          "en": "Hides the personal data of your messages before they go to an online model, then puts the real values back in the answer."
+        },
+        "steps": [
+          {
+            "fr": "Ouvre la page « Données personnelles » dans les Réglages.",
+            "en": "Open the “Personal data” page in Settings."
+          },
+          {
+            "fr": "Clique sur « Installer » pour que les noms soient repérés aussi, par un petit modèle sur ton ordinateur.",
+            "en": "Click “Install” so that names are found too, by a small model on your computer."
+          },
+          {
+            "fr": "Écris comme d’habitude : le modèle en ligne lit des étiquettes, toi tu lis les vrais noms.",
+            "en": "Write as usual: the online model reads tags, you read the real names."
+          }
+        ],
+        "where": {
+          "fr": "Réglages › Données personnelles",
+          "en": "Settings › Personal data",
+          "page": true
+        },
+        "good": {
+          "fr": "Un nom peut échapper à la lecture. Pour un dossier vraiment sensible, choisis un modèle de ton ordinateur.",
+          "en": "A name can escape the reading. For a truly sensitive file, pick a model of your own computer."
+        }
+      }
+    },
+    {
       "id": "kybernos-vault",
       "nom": "@local/kybernos-vault",
       "titre": "Vault",

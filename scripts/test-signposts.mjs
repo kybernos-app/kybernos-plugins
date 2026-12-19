@@ -42,6 +42,7 @@ const PLACES = {
   about: ['à propos'],
   servers: ['serveurs'],
   'ai routing': ['routage ia'],
+  'personal data': ['données personnelles'],
   'web search': ['recherche web'],
   plugins: [],
   'built-in plugins': ['plugins intégrés', 'plugins integrados'],

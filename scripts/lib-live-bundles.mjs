@@ -31,6 +31,7 @@ export const LIVE_NEEDS = {
   'check-motion-live.mjs': ['kybernos-motion'],
   'check-plugins-live.mjs': ['kybernos-registry'],
   'check-registry-live.mjs': ['kybernos-registry'],
+  'check-pii-live.mjs': ['kybernos-pii'],
   'check-pulse-live.mjs': ['kybernos-pulse'],
   'check-remote-and-connect-live.mjs': ['kybernos-kyber'],
   'check-servers-live.mjs': ['kybernos-servers'],

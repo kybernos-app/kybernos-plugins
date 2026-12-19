@@ -465,6 +465,8 @@ export function mountGuardHooks (ctx, engine) {
   // The model's answer as it is written. A request so plain that no model is needed gets its call from here, without one (computer-instant.mjs); otherwise the steps of `computer_do` run while
   // the rest of the call is still being written (computer-stream.mjs). Both end as ordinary calls of the engine, under every rule of this guard.
   const streaming = (options, next) => {
+    // kybernos-pii sends the same call again with its personal data hidden: the answer is followed once, on the call of the chat.
+    if (options !== null && typeof options === 'object' && options[Symbol.for('kybernos.pii.original')] !== undefined) return next()
     let agent = null
     try {
       const mine = engine.steps && options && options.sessionId !== undefined && Array.isArray(options.tools) && options.tools.some((t) => t && t.name === STEPS_TOOL)

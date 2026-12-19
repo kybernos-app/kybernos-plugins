@@ -1152,6 +1152,8 @@ window.__ModuleLoader__.load({
       files:'<path class="a" d="M3 9a3 3 0 0 1 3-3h6l3 3h11a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z"/><path class="b" d="M3 13h26v11a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z"/><path class="l" d="M3 9a3 3 0 0 1 3-3h6l3 3h11a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM3 13h26M9 18.5l3 3 3-2.5 4 4M20 17.5h4"/>',
       // An open book: local document knowledge base and Markdown wiki (kybernos-knowledge).
       book:'<path class="a" d="M4 6.5c3.5-1 8-1 12 1.5V26c-4-2-8.5-2-12-1z"/><path class="b" d="M28 6.5c-3.5-1-8-1-12 1.5V26c4-2 8.5-2 12-1z"/><path class="l" d="M4 6.5c3.5-1 8-1 12 1.5 4-2.5 8.5-2.5 12-1.5V25c-3.5-1-8-1-12 1-4-2-8.5-2-12-1zM16 8v18M8 12.5h4.5M8 16.5h4.5M19.5 12.5H24M19.5 16.5H24"/>',
+      // A line of text with one word hidden: the personal data that does not leave (kybernos-pii).
+      mask:'<path class="a" d="M5 12.5h22v7H5z"/><path class="b" d="M15 12.5h12v7H15z"/><path class="l" d="M5 12.5h22v7H5zM5 7.5h14M5 24.5h17M10 16h.01M14 16h.01M18 16h.01M22 16h.01"/>',
       // A shield: deterministic security guard for tools and secrets (kybernos-guard).
       shield:'<path class="a" d="M16 3.5L6.5 7.5v8c0 6.2 4.1 10.7 9.5 13 5.4-2.3 9.5-6.8 9.5-13v-8z"/><path class="b" d="M16 3.5v25c5.4-2.3 9.5-6.8 9.5-13v-8z"/><path class="l" d="M16 3.5L6.5 7.5v8c0 6.2 4.1 10.7 9.5 13 5.4-2.3 9.5-6.8 9.5-13v-8zM12 16l2.8 2.8L20.5 13"/>',
       // A smiling face with a small plus: emoji reactions on the chat's messages (kybernos-reactions).
@@ -1263,7 +1265,7 @@ window.__ModuleLoader__.load({
       'kybernos-usage': 'kybernos-usage', 'kybernos-mobile': 'kybernos-mobile', 'kybernos-pulse': 'kybernos-pulse',
       // 2026-12-08 (batch 5): every module that registers a Settings page of its own gets the link on its page here.
       'kybernos-skills': 'kybernos-skills', 'kybernos-cloud': 'kybernos-my-account', 'kybernos-composio': 'kybernos-composio', 'kybernos-kyber': 'kybernos-kyber',
-      'kybernos-log': 'kybernos-log', 'kybernos-servers': 'kybernos-servers', 'kybernos-vault': 'kybernos-vault'
+      'kybernos-log': 'kybernos-log', 'kybernos-servers': 'kybernos-servers', 'kybernos-vault': 'kybernos-vault', 'kybernos-pii': 'kybernos-pii'
     }
     // A module whose screen is a tab of another page: the tab that page opens on (it reads the wish from sessionStorage when it mounts,
     // or from the window event when it is already up). Free LLMs is the « Free models » tab of AI Providers and Models since 2026-12-07.

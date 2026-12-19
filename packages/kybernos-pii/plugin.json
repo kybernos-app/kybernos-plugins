@@ -1,0 +1,46 @@
+{
+  "contract": 1,
+  "id": "kybernos/pii",
+  "kind": "code",
+  "version": "0.1.0",
+  "name": {
+    "en": "Personal data",
+    "fr": "Données personnelles"
+  },
+  "description": {
+    "en": "Hides names, addresses and numbers before a message goes to an online model, then puts the real values back in the answer.",
+    "fr": "Masque les noms, adresses et numéros avant qu’un message parte vers un modèle en ligne, puis remet les vraies valeurs dans la réponse."
+  },
+  "icon": "mask",
+  "family": "models",
+  "author": {
+    "id": "kybernos",
+    "name": "Kybernos"
+  },
+  "license": "Apache-2.0",
+  "pricing": "free",
+  "package": "@local/kybernos-pii",
+  "entry": {
+    "host": "index.js",
+    "client": "client.js"
+  },
+  "requires": {
+    "kybernos": ">=0.1.0"
+  },
+  "permissions": [
+    "ui.slot:settings.section",
+    "host.routes:/kybernos-pii:write",
+    "net:localhost",
+    "exec:ollama",
+    "exec:sh"
+  ],
+  "claims": {
+    "routePrefixes": [
+      "/kybernos-pii"
+    ]
+  },
+  "help": "help.json",
+  "suite": {
+    "default": "off"
+  }
+}

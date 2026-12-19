@@ -25,6 +25,10 @@ import { nomRoute, refusAcces, refusCle } from './cles.mjs'
 import { LEVELS, FIELDS, STYLES, pourquoiChoix, decider, lireDemande, lectureSure, promptDecision, questionsDecision, lectureDecision, jsonDansTexte, vueDecision, reglesApplicables, recetteApplicable, reglesDuChat, conforme, suiteDuChat, plusDeReflexion } from './routing.mjs'
 import { detecterPrivees } from './detection-privee.mjs'
 
+/** On a masked call, the real one it stands for (kybernos-pii, protect.mjs). */
+const APPEL_REEL = Symbol.for('kybernos.pii.original')
+const appelsJuges = new WeakSet()
+
 /** The most chats remembered in the decisions file. */
 export const DECISIONS_MAX = 300
 /** The turns kept per chat for « Why this model » (lot 6): the last ones, each a decision as it was taken. */
@@ -1038,6 +1042,11 @@ export function createChatRouting (io) {
    *  model it was opened with (recette AR-12: « Local only » with no local model answered from Kybernos Cloud, and said nothing).
    *  Only the chat's own turns (they carry tools); a title or another side request goes on. */
   function onLlmStream (options, next) {
+    // A call whose personal data kybernos-pii hid comes through here a second time, with tags for names. It is judged on the REAL words, carried
+    // by the call: already done when that call passed here first; done now when the masking plugin stands outside this one.
+    const reel = options !== null && typeof options === 'object' ? options[APPEL_REEL] : undefined
+    if (reel !== null && typeof reel === 'object') { if (appelsJuges.has(reel)) return next(); options = reel }
+    if (options !== null && typeof options === 'object') appelsJuges.add(options)
     // A demo chat (lot 6) calls no model: its recorded answers are handed back, turn by turn.
     try {
       const sid = options !== null && typeof options === 'object' ? options.sessionId : undefined

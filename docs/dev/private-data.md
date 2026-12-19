@@ -22,3 +22,10 @@ the list, the content of a file or of a tool's result, languages other than Fren
 **Known false alarms.** A public figure or a character and an illness (« Steve Jobs died of cancer »), a figure of speech (« my son is allergic to
 maths »), a subject explained to somebody (« explain how insulin works to my daughter »), an address that is nobody's home (« a table at 221 Baker Street »).
 Measured on 40 everyday messages written after the rules were set: 2 wrongly seen (2026-12-19).
+
+## The second layer: masking (`kybernos-pii`, off by default)
+
+The rule above decides **whether** a message may leave. `packages/kybernos-pii` changes **what** leaves, for the messages that may: names, e-mails, phones,
+addresses, account numbers and keys become tags, and the answer gets the real values back. It is added to the rule and never replaces it: a masked call
+carries the real one (`Symbol.for('kybernos.pii.original')`), and the hold reads that one, whichever plugin is outside (`test-private-data.mjs` tries both
+orders). See [`packages/kybernos-pii/README.md`](../../packages/kybernos-pii/README.md).

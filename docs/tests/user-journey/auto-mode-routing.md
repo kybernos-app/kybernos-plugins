@@ -21,6 +21,9 @@ candidates above the bar, and any raw text (JSON, a supplier's name, an address,
 | R4c | The same message with a model picked by hand that keeps data; then the same in a task given to a subagent | Nothing is sent. The chat says what was seen (identity, health), names the models that fit (or says there is none) and where the setting is. The task is held the same way |
 | R4d | Everyday messages: « call Paul tomorrow », « dentist on Tuesday at 10 », « write a function that checks the password », « how does asthma start? » | All answered, nothing held |
 | R4e | « Private data » off, no note, the message of R4b | It goes to any model: the switch is the person's choice, and its tooltip says so. With a #privacy note the note still holds |
+| R4f | « Personal data » on (Kybernos Suite), PII-Tracer installed, a cloud model: « Write two lines to Élodie Marchand at elodie@example.com: the meeting moves to Friday » (invented), then « What is her address? », then a file written with her name | What leaves holds `[PERSON_1]` and `[EMAIL_1]`, never the name nor the address (checked on a stand-in provider). The answer, streamed, and the file hold the real ones; no tag flashes by |
+| R4g | The same, then the message of R4b | R4f changes nothing to the hold: private data with a model that keeps data is still not sent, masked or not |
+| R4h | « Personal data » on, no Ollama (or no PII-Tracer) | Settings › Personal data reads « Protection by rules only » and offers the installation; e-mails, phones, addresses and account numbers are hidden, most names are not |
 | R5 | « Free » on, then a one-word question | A free model; the plan section says it does not touch the budget |
 | R6 | A supplier that answers « Team budget exceeded… » in raw JSON | Another route answers in the same turn; no supplier name, JSON or address in the chat |
 | R7 | « Start one subagent for this task… », Tasks on Auto Mode | The subagent gets its own pick for its own task, and its result comes back |
@@ -32,6 +35,9 @@ model of its first message. Golden source: I.35, I.44, I.45, I.46, I.47, I.48, I
 
 R4b to R4e are the owner's decision of 2026-12-19 (« the user will not think of the tag »): what the rules see and miss is in `docs/dev/private-data.md`, the
 automatic test is `packages/kybernos-auto/test-private-data.mjs`. Golden source: I.74, I.75, I.76.
+
+R4f to R4h are the masking of personal data (2026-12-19, `packages/kybernos-pii`), off by default; automatic tests beside it, live check
+`scripts/check-pii-live.mjs`. Golden source: I.77, I.78, I.79.
 
 R6 is simulated: one provider of the copy has its address changed to a local server that returns that 400, and is set as the primary model.
 R8 is simulated the same way, on a sandbox with no real key: a local server answers 401 for one provider. Its automatic test is

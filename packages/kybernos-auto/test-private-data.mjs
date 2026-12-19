@@ -81,5 +81,27 @@ const PAT = 'Marie Exemple, née le 12/03/1971, est diabétique : écris à son 
   check('...and a note about Europe does not loosen the default', (await appel(eu, 'cloud', 'zdr', [um(PAT)])).sent === false && (await appel(eu, 'cloud', 'keeps', [um(PAT)])).sent === false)
   check('the switch off, the note still holds', (await appel(monde({ routingPrivate: false }, regle), 'cloud', 'keeps', [um(PAT)])).sent === false)
 }
+{
+  // kybernos-pii hides the names, then sends the call again: the hold reads the real words, whichever of the two plugins stands outside.
+  const { createProtection } = await import('../kybernos-pii/protect.mjs')
+  const pii = () => createProtection({ isLocal: async () => false, names: { find: async (t) => ['Marie Exemple', 'Paul Martin'].filter((n) => t.includes(n)).map((n) => ({ kind: 'person', start: t.indexOf(n), end: t.indexOf(n) + n.length })) } })
+  const through = async (order, text) => {
+    const w = monde()
+    const p = pii()
+    let sent = null
+    const stream = (o) => {
+      const hooks = { auto: (next) => w.chat.onLlmStream(o, next), pii: (next) => p.onStream(o, next, stream) }
+      const go = (i) => (i === order.length ? (async function * () { sent = o.messages[0].content[0].text; yield { type: 'finish', reason: { kind: 'stop' } } })() : hooks[order[i]](() => go(i + 1)))
+      return go(0)
+    }
+    for await (const c of stream({ sessionId: 'c', provider: 'cloud', model: 'keeps', tools: [{ name: 'x' }], messages: [um(text)] })) void c
+    return { sent, held: w.d.c?.prive?.held ?? 0 }
+  }
+  for (const order of [['auto', 'pii'], ['pii', 'auto']]) {
+    const a = await through(order, PAT)
+    const b = await through(order, 'Écris à Paul Martin')
+    check('with the masking plugin (' + order.join(' then ') + '): private data is still held, once; an ordinary message goes with its name hidden', a.sent === null && a.held === 1 && b.sent === 'Écris à [PERSON_1]' && b.held === 0, [a, b])
+  }
+}
 console.log('\n' + passed + ' passed, ' + failed + ' failed')
 process.exit(failed === 0 ? 0 : 1)

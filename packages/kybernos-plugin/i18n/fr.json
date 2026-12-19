@@ -686,6 +686,7 @@
   "menu.page.referral": "Parrainage",
   "menu.page.ai-models": "Fournisseur IA et modèles",
   "menu.page.auto-routing": "Routage IA",
+  "menu.page.personal-data": "Données personnelles",
   "menu.page.free-llms": "Modèles gratuits",
   "menu.page.ollama": "Modèles locaux Ollama",
   "menu.page.usage": "Usage",

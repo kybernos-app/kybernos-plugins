@@ -1,0 +1,119 @@
+// Live check of kybernos-pii on a SANDBOX with no key (never the owner's :3080): a stand-in « cloud » provider records what it receives, and the
+// chat is read on the screen. People and addresses are invented. R4f, R4g and R4h of docs/tests/user-journey/auto-mode-routing.md.
+//   scripts/sandbox/setup.sh; source scripts/sandbox/env.sh; node scripts/check-pii-live.mjs --prepare      (writes the stand-in in the sandbox's profile)
+//   scripts/sandbox/start.sh; node scripts/check-pii-live.mjs [--rules] [--shots <dir>]
+// With PII-Tracer in the Ollama the sandbox was started with ($OLLAMA_HOST): names too. --rules: the sandbox has none, the rules are checked alone.
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { chooseWorkspace, goToSettingsPage, openLivePage, openSettings, waitFor } from './live-page.mjs'
+
+const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null }
+if ((process.env.KB_HOST || '127.0.0.1:3080') === '127.0.0.1:3080' || !/sandbox/.test(process.env.DSH_HOME || '')) { console.error('refused: run it on a sandbox (source scripts/sandbox/env.sh)'); process.exit(2) }
+const PORT = 18998
+const patch = join(process.env.DSH_HOME, 'profiles', 'web', 'cordis.patch.yml')
+if (process.argv.includes('--prepare')) {
+  // A name that resolves to this computer but reads as a web address: the app takes it for an online provider.
+  const route = (id, host) => `      ${id}:\n        api: openai-completions\n        baseURL: http://${host}:${PORT}/v1\n        apiKeyEnv: PII_STAND_IN_KEY\n        models:\n          - id: stand-in\n            name: Stand-in ${id}\n            contextWindow: 200000\n            maxTokens: 8000\n            input:\n              - text\n`
+  let s = readFileSync(patch, 'utf8')
+  if (!s.includes('pii-cloud:')) s = s.replace(/(- id: llm-pi-ai\n  config:\n    providers:\n)/, (m) => m + route('pii-cloud', 'cloud.localtest.me') + route('pii-here', '127.0.0.1'))
+  if (!s.includes('pii-cloud:')) { console.error('no « llm-pi-ai » row in the sandbox profile'); process.exit(2) }
+  s += '\n- id: agent-default-model\n  config:\n    provider: pii-cloud\n    model: stand-in\n'
+  writeFileSync(patch, s)
+  const env = join(process.env.DSH_HOME, '.env')
+  const held = existsSync(env) ? readFileSync(env, 'utf8') : ''
+  if (!held.includes('PII_STAND_IN_KEY')) writeFileSync(env, held + '\nPII_STAND_IN_KEY=stand-in\n')
+  mkdirSync(join(process.env.DSH_HOME, 'kybernos'), { recursive: true })
+  writeFileSync(join(process.env.DSH_HOME, 'kybernos', 'settings.json'), JSON.stringify({ uiLanguage: 'en', routingAuto: false, routingDecider: 'rules' }))
+  console.log('prepared: start the sandbox now'); process.exit(0)
+}
+
+let fail = 0
+const ok = (name, cond, detail = '') => { console.log((cond ? 'ok   ' : 'FAIL ') + name + (cond ? '' : ' — ' + String(detail).slice(0, 600))); if (!cond) fail++ }
+const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
+const rules = process.argv.includes('--rules')
+const shots = arg('--shots')
+if (shots) mkdirSync(shots, { recursive: true })
+
+// ── the stand-in: it repeats the tags it was given, cut in pieces of three letters, and writes a file with them when the message says FILE
+const got = []
+const out = join(tmpdir(), 'kb-pii-live-' + process.pid + '.txt')
+const server = createServer((q, r) => {
+  let raw = ''
+  q.on('data', (d) => { raw += d })
+  q.on('end', () => {
+    let m = {}
+    try { m = JSON.parse(raw) } catch (e) { /* counted as empty */ }
+    if (process.env.PII_LOG) appendFileSync(process.env.PII_LOG, raw + '\n')
+    got.push({ raw, tools: (m.tools || []).length })
+    r.writeHead(200, { 'content-type': 'text/event-stream' })
+    const say = (o) => r.write('data: ' + JSON.stringify({ id: 'c', object: 'chat.completion.chunk', created: 1, model: 'stand-in', ...o }) + '\n\n')
+    const msgs = m.messages || []
+    const said = msgs.filter((x) => x.role === 'user').map((x) => JSON.stringify(x.content)).join(' ')
+    const tags = [...new Set(said.match(/\[[A-Z]+_\d+[a-z]?\]/g) || [])].join(' and ')
+    const write = (m.tools || []).find((t) => /^write/i.test(t.function.name))
+    const since = msgs.slice(msgs.findLastIndex((x) => x.role === 'assistant') + 1)
+    const usage = { prompt_tokens: 1000, completion_tokens: 5, total_tokens: 1005 }
+    if (write && since.some((x) => x.role === 'user' && /FILE/.test(JSON.stringify(x.content)))) {
+      const props = Object.keys(write.function.parameters.properties)
+      const a = JSON.stringify({ [props.find((p) => /path/i.test(p)) || props[0]]: out, [props.find((p) => /content|text/i.test(p)) || props[1]]: 'For ' + tags })
+      say({ choices: [{ index: 0, delta: { role: 'assistant', tool_calls: [{ index: 0, id: 'call_' + Date.now(), type: 'function', function: { name: write.function.name, arguments: '' } }] }, finish_reason: null }] })
+      for (let i = 0; i < a.length; i += 3) say({ choices: [{ index: 0, delta: { tool_calls: [{ index: 0, function: { arguments: a.slice(i, i + 3) } }] }, finish_reason: null }] })
+      say({ choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }], usage })
+    } else {
+      const t = 'Noted for ' + (tags || 'nobody') + '. End.'
+      for (let i = 0; i < t.length; i += 3) say({ choices: [{ index: 0, delta: { role: 'assistant', content: t.slice(i, i + 3) }, finish_reason: null }] })
+      say({ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], usage })
+    }
+    r.end('data: [DONE]\n\n')
+  })
+})
+await new Promise((resolve) => server.listen(PORT, '127.0.0.1', resolve))
+const live = await openLivePage({ width: 1400, height: 900 })
+const { page } = live
+const js = async (expr) => (await page.evalJs(expr, 15000)).val
+const shot = async (n) => { if (shots) await page.shot(join(shots, n + '.png')) }
+const box = `document.querySelector('[data-composer-input]')`
+const send = async (text) => {
+  await js(`${box}.focus(),1`); await page.send('Input.insertText', { text }); await sleep(500)
+  for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' ? { text: '\r' } : {}) })
+}
+const flow = () => js(`(document.querySelector('[data-chat-flow]')||document.querySelector('main')||document.body).innerText`)
+const turn = async (text, wait = 15000) => { const n = got.length; await send(text); for (const end = Date.now() + wait; Date.now() < end && got.length === n;) await sleep(200); await sleep(3000); return got.slice(n) }
+try {
+  if (!(await waitFor(page, `!!${box}`, 25000))) { await chooseWorkspace(page); await waitFor(page, `!!${box}`, 20000) }
+  const state = await js(`fetch('/kybernos-pii/state').then((r) => r.json())`)
+  ok(rules ? 'the app says the rules work alone' : 'the app says names are read', state !== undefined && state.mode === (rules ? 'rules' : 'names'), JSON.stringify(state))
+  await js(`[...document.querySelectorAll('button,a')].find((e)=>/^New chat$/.test((e.innerText||'').trim()))?.click(),1`); await sleep(1800)
+  await waitFor(page, `document.body.innerText.includes('Stand-in pii-cloud')`, 15000)
+  // The sandbox opens a chat « Read Only »: the file of the second message needs the next mode.
+  const press = async (re) => {
+    const at = await js(`(()=>{const e=[...document.querySelectorAll('button,[role^=menuitem],[role=option]')].find((x)=>${re}.test((x.innerText||'').trim())&&x.getBoundingClientRect().width>0);if(!e)return null;const r=e.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()`)
+    if (!Array.isArray(at)) return false
+    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x: at[0], y: at[1], button: 'left', clickCount: 1 })
+    await sleep(900); return true
+  }
+  if (await press('/^Read Only/')) { await shot('0-mode'); if (!(await press('/^Workspace Write/'))) console.log('note: no writing mode found in the menu') }
+  const real = rules ? ['elodie@example.com'] : ['Élodie Marchand', 'elodie@example.com']
+  const one = await turn('Write two lines to Élodie Marchand at elodie@example.com: the meeting moves to Friday')
+  ok('the provider was called and read no real value, in any call', one.length > 0 && real.every((v) => one.every((c) => !c.raw.includes(v))), one.map((c) => c.raw.slice(-500)).join('\n'))
+  ok('it read tags, and what they are', one.some((c) => c.raw.includes('[EMAIL_1]') && c.raw.includes('Privacy: personal details')))
+  const said = await flow()
+  ok('the chat shows the answer with the real values and no tag', real.every((v) => said.split(v).length >= 3) && /Noted for .*End\./.test(said) && !/\[(?:PERSON|EMAIL)_\d/.test(said), said.slice(-400))
+  await shot('1-answer')
+  const two = await turn('Now a FILE with that, please')
+  ok('the next message and the result of the tool are masked too', two.length >= 2 && real.every((v) => two.every((c) => !c.raw.includes(v))), two.length + ' calls')
+  ok('the file written holds the real values', existsSync(out) && real.every((v) => readFileSync(out, 'utf8').includes(v)), existsSync(out) ? readFileSync(out, 'utf8') : 'no file')
+  const three = await turn('Marie Exemple, born 12/03/1971, is diabetic: one sentence about her.', 6000)
+  ok('« Private data » still holds a private message: nothing of it left', three.every((c) => !c.raw.includes('diabetic')) && /holds private data/.test(await flow()), three.length + ' calls; ' + (await flow()).slice(-300))
+  await shot('2-held')
+  await openSettings(page); await goToSettingsPage(page, 'Personal data'); await sleep(1500)
+  const mode = await js(`document.querySelector('[data-kb="pii-state"]')?.innerText`)
+  ok('Settings › Personal data says the same', String(mode).includes(rules ? 'Protection by rules only' : 'Full protection'), mode)
+  if (rules) ok('and offers the installation', (await js(`!!document.querySelector('[data-act="pii-install"]')`)) === true)
+  await shot('3-settings')
+  const errors = (live.errors || []).filter((e) => /kybernos-pii/.test(String(e)))
+  ok('no page error of this plugin', errors.length === 0, errors.join('\n'))
+} catch (e) { ok('the check ran to its end', false, e.stack) } finally { await live.close(); server.close(); rmSync(out, { force: true }) }
+process.exit(fail ? 1 : 0)

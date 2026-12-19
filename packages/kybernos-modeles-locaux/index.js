@@ -243,6 +243,48 @@ const lancerJob = (cible, chaineMoteur) => {
 // — « / » allowed, « .. » refused.
 const ID_VALIDE = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,100}$/
 
+// ── one way to start an installation, for the page's route and for the seam below: what may be installed is decided here only ──
+// Returns { status, body } as the route answers it.
+export const demander = async (cible, veutMoteur) => {
+  const non = (status, error, plus = {}) => ({ status, body: { ok: false, error, ...plus } })
+  if (typeof cible !== 'string' || cible.length === 0) return non(400, 'cible-absente')
+  if (job !== null && job.running === true) return non(409, 'occupe', { cmd: job.cmd })
+  if (cible !== 'ollama' && (ID_VALIDE.test(cible) !== true || cible.indexOf('..') >= 0)) return non(400, 'id-invalide')
+  // A hosted model (`name:cloud`, `name:120b-cloud`) is not installed here: the prompts would go to Ollama's servers while the page says "local".
+  if (cible !== 'ollama' && isCloudId(cible)) return non(400, 'id-cloud')
+  let chaine = false
+  if (cible === 'ollama') {
+    if (process.platform !== 'darwin') return non(400, 'brew-indisponible', { astuce: "installe Ollama depuis https://ollama.com/download puis reviens" })
+  } else {
+    const m = await lireMachine(false)
+    // No engine: refused, unless the person agreed to it (the « Install » button says so); then brew install ollama comes before the pull (macOS).
+    // An engine already there is never installed again.
+    chaine = m.ollama.present !== true
+    if (chaine && (veutMoteur !== true || process.platform !== 'darwin')) return non(409, 'ollama-absent')
+    // Measured above without the wait of a fresh read: a second click during it finds the first one's job.
+    if (job !== null && job.running === true) return non(409, 'occupe', { cmd: job.cmd })
+  }
+  const j = lancerJob(cible, chaine)
+  if (j === null) return non(500, 'spawn')
+  job = j
+  return { status: 200, body: { ok: true, demarre: true, cmd: j.cmd } }
+}
+
+// ── the seam for the other plugins ──────────────────────────────────────────
+// globalThis[Symbol.for('kybernos.localModels')] = { machine(force), job(), install({ model, engine, by }) }: a plugin that needs a small model on
+// this computer asks here instead of installing by itself. It downloads gigabytes, so the caller must have the person's click behind it
+// (its own route with DSH's signed session); `by` is the caller's name, written in the log. One installation at a time, whoever asks.
+export const LOCAL_MODELS_SEAM = Symbol.for('kybernos.localModels')
+export const localModels = {
+  machine: (force) => lireMachine(force === true),
+  job: () => (job === null ? null : { target: job.cible, running: job.running, ok: job.ok, cancelled: job.annule, percent: job.pct, line: job.ligne }),
+  install: async ({ model, engine = false, by = '' } = {}) => {
+    const r = await demander(model, engine === true)
+    if (r.body.ok === true) console.log('[kybernos-modeles-locaux] ' + String(by).slice(0, 60) + ' asked for ' + model)
+    return r.body
+  }
+}
+
 // ── new-model discovery (Refresh button) ────────────────────────────────────
 // The model ids seen by the LAST scan (module state, resets on restart). The
 // first scan seeds the set, so it never reports false "new" for models that
@@ -265,6 +307,8 @@ const listerTagsOllama = async () => {
 
 export function apply(ctx) {
   try {
+    const publier = () => { globalThis[LOCAL_MODELS_SEAM] = localModels; return () => { if (globalThis[LOCAL_MODELS_SEAM] === localModels) delete globalThis[LOCAL_MODELS_SEAM] } }
+    if (typeof ctx.effect === 'function') ctx.effect(publier, 'modeles-locaux: seam for the other plugins')
     ctx.inject(['webServer'], (hostCtx) => {
       const webServer = kbFenced(hostCtx.get('webServer'))
 
@@ -331,34 +375,8 @@ export function apply(ctx) {
         if (refus !== null) { sendJson(res, refus.status, { ok: false, error: refus.error }); return }
         const body = await readBody(req)
         const cible = body !== null && typeof body.cible === 'string' ? body.cible : ''
-        if (cible.length === 0) { sendJson(res, 400, { ok: false, error: 'cible-absente' }); return }
-        if (job !== null && job.running === true) { sendJson(res, 409, { ok: false, error: 'occupe', cmd: job.cmd }); return }
-        if (cible !== 'ollama' && ID_VALIDE.test(cible) !== true) { sendJson(res, 400, { ok: false, error: 'id-invalide' }); return }
-        if (cible !== 'ollama' && cible.indexOf('..') >= 0) { sendJson(res, 400, { ok: false, error: 'id-invalide' }); return }
-        // A hosted model (`name:cloud`, `name:120b-cloud`) is not installed here: the prompts would go to Ollama's servers while the page says "local".
-        if (cible !== 'ollama' && isCloudId(cible)) { sendJson(res, 400, { ok: false, error: 'id-cloud' }); return }
-        const veutMoteur = body !== null && body.installeMoteur === true
-        if (cible === 'ollama') {
-          if (process.platform !== 'darwin') {
-            sendJson(res, 400, { ok: false, error: 'brew-indisponible',
-              astuce: "installe Ollama depuis https://ollama.com/download puis reviens" })
-            return
-          }
-        } else {
-          const m = await lireMachine(false)
-          if (m.ollama.present !== true) {
-            // No engine: refused — UNLESS explicit consent (the mockup's
-            // « Install » button carries installeMoteur), in which case the
-            // job chains brew install ollama then the pull (macOS).
-            if (veutMoteur !== true || process.platform !== 'darwin') {
-              sendJson(res, 409, { ok: false, error: 'ollama-absent' }); return
-            }
-          }
-        }
-        const j = lancerJob(cible, veutMoteur === true && cible !== 'ollama')
-        if (j === null) { sendJson(res, 500, { ok: false, error: 'spawn' }); return }
-        job = j
-        sendJson(res, 200, { ok: true, demarre: true, cmd: j.cmd })
+        const r = await demander(cible, body !== null && body.installeMoteur === true)
+        sendJson(res, r.status, r.body)
       }}), 'modeles-locaux: install (start)')
 
       // Cancel: SIGTERM on the pull in progress. Same rule as the start: it ends a process.
