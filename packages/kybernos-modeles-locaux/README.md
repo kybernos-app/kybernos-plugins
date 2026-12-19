@@ -21,7 +21,7 @@ search, a Hugging Face link and the context of the wired models. Mock-up « IA l
 **ONNX** (`onnx-engine.mjs`): ONNX Runtime Web (WebAssembly, one core) and the Hugging Face tokenizers. Every file is pinned in
 the code (address with its revision, size, sha256); one that differs is erased and never runs, and the engine's own files are
 read again against their pins before each start. Kept in `<DSH home>/kybernos/onnx/`. Each model runs in its own thread, stopped
-after five idle minutes. A cut download goes on where it stopped.
+after five idle minutes. Memory while loaded is far more than the file: 1.5 GB measured for pii-redactor-small (0.3 GB). A cut download goes on where it stopped.
 
 **Not tested:** Windows. The winget line, the PowerShell picture reader and LM Studio's Windows folders are written from their
 documentation.

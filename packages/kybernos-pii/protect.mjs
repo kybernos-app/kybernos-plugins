@@ -14,10 +14,11 @@ export const ORIGINAL = Symbol.for('kybernos.pii.original')
 const MAX_VAULTS = 300
 const MAX_READ = 3000
 
-/** `isLocal(options)`: does the call stay on this computer? `names`: null, or { find(text, signal) } for PII-Tracer. `lang()`: 'fr' | 'en'. */
-export function createProtection ({ isLocal, names = null, lang = () => 'en', budgetMs = 12000, now = Date.now, log = () => {} }) {
+/** `isLocal(options)`: does the call stay on this computer? `names`: null, or { find(text, signal) }, the model that reads names. `known`: { find(text) },
+ *  the contacts. `lang()`: 'fr' | 'en'. */
+export function createProtection ({ isLocal, names = null, known = null, lang = () => 'en', budgetMs = 12000, now = Date.now, log = () => {} }) {
   const vaults = new Map() // chat → its vault
-  const read = new Map() // print of a text → the values found in it by PII-Tracer
+  const read = new Map() // print of a text → the values found in it by the model
   const seen = new Map() // chat → { masked, partial }
   const last = { at: null, partial: 0, calls: 0 }
   const keep = (map, key, value, max) => { map.delete(key); map.set(key, value); if (map.size > max) map.delete(map.keys().next().value); return value }
@@ -48,7 +49,7 @@ export function createProtection ({ isLocal, names = null, lang = () => 'en', bu
     const held = (tag) => texts.some((x) => x.text.includes('[' + tag + ']'))
     const l = lang()
     for (const x of texts) {
-      const found = settle(x.text, findByRules(x.text), x.names ? read.get(print(x.text)) : undefined)
+      const found = settle(x.text, known === null ? findByRules(x.text) : findByRules(x.text).concat(known.find(x.text)), x.names ? read.get(print(x.text)) : undefined)
       for (const s of found) for (const line of x.text.slice(s.start, s.end).split('\n')) vault.add(s.kind, line.trim(), l, held)
     }
     return whole

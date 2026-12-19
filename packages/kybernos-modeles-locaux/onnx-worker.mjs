@@ -1,4 +1,4 @@
-// One model in a thread of its own (onnx-engine.mjs starts it): a long reading never holds the app, and stopping the thread gives its memory back.
+// One model in a thread of its own (onnx-engine.mjs starts it): a long reading never holds the app, and stopping the thread gives most of its memory back.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'

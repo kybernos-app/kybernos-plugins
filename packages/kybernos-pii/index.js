@@ -1,12 +1,14 @@
 // @local/kybernos-pii — host: personal data is hidden before a message leaves this computer, and put back in the answer.
-// The finding: plain rules (rules.mjs), and PII-Tracer for the names, run by the Ollama of this computer (tracer.mjs, ollama-engine.mjs).
-// Without Ollama the rules work alone, and the page says so. No value is written to disk, logged, or answered by a route.
+// The finding: plain rules (rules.mjs), the names of the contacts (known.mjs), and a small model for the other names. The model is whichever « Local
+// models » has for `pii.detect`; this plugin adds PII-Tracer to it, for whoever already has it in Ollama (tracer.mjs, ollama-engine.mjs).
+// Without a model the rules and the contacts work alone, and the page says so. No value is written to disk, logged, or answered by a route.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createProtection } from './protect.mjs'
 import { providerReader, staysHere } from './local-route.mjs'
+import { createKnown, readPeople } from './known.mjs'
 import { findByTracer, loadHeads } from './tracer.mjs'
-import { MODEL, createEngine, findEngine, findModel } from './ollama-engine.mjs'
+import { createEngine, findEngine, findModel } from './ollama-engine.mjs'
 import { dshHome, writeGuard } from './session-guard.mjs'
 
 export const name = 'kybernos-pii'
@@ -15,6 +17,8 @@ export const MASK_SEAM = Symbol.for('kybernos.pii.mask')
 /** Published by kybernos-modeles-locaux: what is installed, and an installation the person asked for. */
 const MODELS_SEAM = Symbol.for('kybernos.localModels')
 const RETRY_MS = 60 * 1000
+/** The model the page offers: measured better than PII-Tracer on 2026-12-19 (README), four times smaller, and it needs no Ollama. */
+export const MODEL = 'pii-redactor-small'
 
 const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
 // Host fence (scripts/test-route-hosts.mjs): a page that rebinds its own name to this machine is turned away.
@@ -25,28 +29,45 @@ const language = () => {
   try { const l = String(JSON.parse(readFileSync(join(dshHome(), 'kybernos', 'settings.json'), 'utf8')).uiLanguage || ''); return l === 'kybernos' || /^fr/i.test(l) ? 'fr' : 'en' } catch (e) { return 'en' }
 }
 
-/** PII-Tracer, or the reason it does not run. After a failure it is tried again a minute later: meanwhile the rules work alone. */
-export function createNames ({ engine = createEngine(), heads = null, locate = findEngine, model = findModel, now = Date.now, log = () => {} } = {}) {
+/** The model that reads names, or the reason there is none. After a failure it is tried again a minute later: meanwhile the rules work alone. */
+export function createNames ({ capabilities = () => localModels()?.capabilities ?? null, engine = createEngine(), heads = null, locate = findEngine, model = findModel, now = Date.now, log = () => {} } = {}) {
   let layer = heads
   let failed = null // { code, at }
   const fail = (e) => { const code = e !== null && typeof e === 'object' && typeof e.code === 'string' ? e.code : 'ENGINE_CHANGED'; failed = { code, at: now() }; log('names are not read: ' + code + ' ' + String(e && e.message)) }
+  const tracer = async (text, signal) => {
+    if (layer === null) layer = loadHeads()
+    return findByTracer(text, (t) => engine.read(t, signal), layer)
+  }
+  const tracerReady = async () => { locate(); await model(); return true }
+  // PII-Tracer joins the providers the first time they are there: « Local models » may start after this plugin, or be switched on later.
+  let joined = null
+  let leave = () => {}
+  const providers = () => {
+    const c = capabilities()
+    if (c !== joined) { leave(); leave = () => {}; joined = c; if (c !== null) leave = c.provide({ capability: 'pii.detect', id: 'PII-Tracer', engine: 'ollama', rank: 10, ready: tracerReady, run: (text, { signal }) => tracer(text, signal) }) }
+    return c
+  }
+  const read = async (text, signal) => {
+    const c = providers()
+    if (c === null) return tracer(text, signal)
+    const r = await c.run('pii.detect', text, { signal })
+    if (!r.ok) throw Object.assign(new Error('pii.detect'), { code: r.error === 'none' ? 'MODEL_ABSENT' : r.error })
+    return r.result
+  }
   return {
     find: async (text, signal) => {
       if (failed !== null && now() - failed.at < RETRY_MS) throw new Error(failed.code)
-      try {
-        if (layer === null) layer = loadHeads()
-        const r = await findByTracer(text, (t) => engine.read(t, signal), layer)
-        failed = null
-        return r
-      } catch (e) { if (signal === undefined || !signal.aborted) fail(e); throw e }
+      try { const r = await read(text, signal); failed = null; return r } catch (e) { if (signal === undefined || !signal.aborted) fail(e); throw e }
     },
-    /** 'READY', or why not: OLLAMA_ABSENT, OLLAMA_STOPPED, MODEL_ABSENT, or a code of ollama-engine.mjs when Ollama changed inside. */
+    /** 'READY', or why not: MODEL_ABSENT, or the code of the last failure. */
     state: async () => {
-      try { locate(); await model() } catch (e) { return e && e.code ? e.code : 'ENGINE_CHANGED' }
-      return failed !== null && !/^OLLAMA_|^MODEL_ABSENT$/.test(failed.code) ? failed.code : 'READY'
+      const c = providers()
+      const there = c === null ? await tracerReady().catch(() => false) : await c.best('pii.detect') !== null
+      if (!there) return 'MODEL_ABSENT'
+      return failed !== null && failed.code !== 'MODEL_ABSENT' ? failed.code : 'READY'
     },
     retry: () => { failed = null },
-    stop: () => engine.stop()
+    stop: () => { leave(); leave = () => {}; joined = null; engine.stop() }
   }
 }
 
@@ -68,7 +89,7 @@ export function mountRoutes (web, { names, protection }) {
       if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'method' })
       send(res, 200, await view(new URL(req.url, 'http://x').searchParams.get('chat')))
     }),
-    // Downloads 1.2 GB, and Ollama itself when it is absent: the person's click, with their signed session.
+    // Downloads 0.3 GB: the person's click, with their signed session.
     route('/kybernos-pii/install', async (req, res) => {
       if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'method' })
       const refused = writeGuard(req)
@@ -76,7 +97,7 @@ export function mountRoutes (web, { names, protection }) {
       const seam = localModels()
       if (seam === null) return send(res, 409, { ok: false, error: 'local-models-off' })
       names.retry()
-      const r = await seam.install({ model: MODEL, engine: true, by: name })
+      const r = await seam.install({ model: MODEL, by: name })
       send(res, r.ok ? 200 : 409, r)
     })
   ]
@@ -89,7 +110,7 @@ export function apply (ctx) {
     const names = createNames({ log })
     const service = (key) => { try { return ctx.get(key) } catch (e) { return undefined } }
     const providers = providerReader(() => service('settings'))
-    const protection = createProtection({ names, lang: language, log, isLocal: async (o) => staysHere(o, await providers()) })
+    const protection = createProtection({ names, known: createKnown({ people: () => readPeople({ home: dshHome }) }), lang: language, log, isLocal: async (o) => staysHere(o, await providers()) })
     ctx.effect(() => ctx.on('llm/stream', (options, next) => protection.onStream(options, next, (o) => service('llm').stream(o))), 'kybernos-pii: hide before sending')
     ctx.effect(() => {
       const mask = (text) => protection.maskText(String(text))

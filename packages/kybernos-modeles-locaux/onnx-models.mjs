@@ -19,7 +19,7 @@ const model = (m) => Object.freeze({ engine: 'onnx', ...m, bytes: m.files.reduce
 
 export const ONNX_MODELS = Object.freeze([
   model({
-    id: 'pii-redactor-small', initials: 'HR', use: 'privacy', licence: 'Apache-2.0', capability: 'pii.detect', task: 'spans', rank: 20,
+    id: 'pii-redactor-small', initials: 'HR', use: 'privacy', licence: 'Apache-2.0', capability: 'pii.detect', task: 'spans', rank: 20, reco: true,
     role: { fr: 'Cache noms, adresses, numéros avant l’envoi, plus de 30 langues', en: 'Hides names, addresses, numbers before sending, 30+ languages' },
     files: at(HF + 'Horizon-Labs/pii-redactor-small/resolve/d68e6d89698de9bd91c1dadc49d16479024b7213/', [
       ['model.onnx', 'onnx/model_quantized.onnx', 268496006, '0866ce86f352b1a1149049e87511aa68b1cb87958a3a4fa5ef5f63536d94ffa0'],

@@ -26,6 +26,7 @@ try {
   const text = 'Élodie 😀 à Lyon'
   const at = places(text, ['<bos>', '▁Élo', 'die', '▁', '<0xF0>', '<0x9F>', '<0x98>', '<0x80>', '▁à', '▁Lyon', '<eos>'], [true, ...Array(9).fill(false), true])
   check('accents and emoji are counted as the text counts them', text.slice(at[1][0], at[2][1]) === 'Élodie' && text.slice(at[9][0], at[9][1]) === ' Lyon' && text.slice(at[4][0], at[7][1]) === '😀', at)
+  check('a text shorter than its first piece (« ok »)', places('ok', ['▁ok'], [false])[0].join() === '0,2')
   let threw = false
   try { places('abc', ['▁xyz'], [false]) } catch (e) { threw = true }
   check('pieces that do not add up are refused, never guessed', threw)

@@ -2,7 +2,7 @@
 // chat is read on the screen. People and addresses are invented. R4f, R4g and R4h of docs/tests/user-journey/auto-mode-routing.md.
 //   scripts/sandbox/setup.sh; source scripts/sandbox/env.sh; node scripts/check-pii-live.mjs --prepare      (writes the stand-in in the sandbox's profile)
 //   scripts/sandbox/start.sh; node scripts/check-pii-live.mjs [--rules] [--shots <dir>]
-// With PII-Tracer in the Ollama the sandbox was started with ($OLLAMA_HOST): names too. --rules: the sandbox has none, the rules are checked alone.
+// With a model for names in the sandbox (Settings › Personal data › Install): names too. --rules: the sandbox has none; the rules and the contacts work alone.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -26,6 +26,7 @@ if (process.argv.includes('--prepare')) {
   if (!held.includes('PII_STAND_IN_KEY')) writeFileSync(env, held + '\nPII_STAND_IN_KEY=stand-in\n')
   mkdirSync(join(process.env.DSH_HOME, 'kybernos'), { recursive: true })
   writeFileSync(join(process.env.DSH_HOME, 'kybernos', 'settings.json'), JSON.stringify({ uiLanguage: 'en', routingAuto: false, routingDecider: 'rules' }))
+  writeFileSync(join(process.env.DSH_HOME, 'kybernos', 'crm-data.json'), JSON.stringify({ version: 1, companies: [], contacts: [{ id: 'ct_live', name: 'Basile Quenneville' }], activities: [] }))
   console.log('prepared: start the sandbox now'); process.exit(0)
 }
 
@@ -99,12 +100,17 @@ try {
   const one = await turn('Write two lines to Élodie Marchand at elodie@example.com: the meeting moves to Friday')
   ok('the provider was called and read no real value, in any call', one.length > 0 && real.every((v) => one.every((c) => !c.raw.includes(v))), one.map((c) => c.raw.slice(-500)).join('\n'))
   ok('it read tags, and what they are', one.some((c) => c.raw.includes('[EMAIL_1]') && c.raw.includes('Privacy: personal details')))
+  const began = Date.now()
+  await waitFor(page, `/End\\./.test((document.querySelector('[data-chat-flow]')||document.body).innerText)`, 15000) // the model is loaded at the first message
+  console.log('     the first answer came ' + (Date.now() - began) + ' ms later')
   const said = await flow()
   ok('the chat shows the answer with the real values and no tag', real.every((v) => said.split(v).length >= 3) && /Noted for .*End\./.test(said) && !/\[(?:PERSON|EMAIL)_\d/.test(said), said.slice(-400))
   await shot('1-answer')
   const two = await turn('Now a FILE with that, please')
   ok('the next message and the result of the tool are masked too', two.length >= 2 && real.every((v) => two.every((c) => !c.raw.includes(v))), two.length + ' calls')
   ok('the file written holds the real values', existsSync(out) && real.every((v) => readFileSync(out, 'utf8').includes(v)), existsSync(out) ? readFileSync(out, 'utf8') : 'no file')
+  const known = await turn('ask basile quenneville if the meeting still suits him')
+  ok('a contact is hidden without its capitals, model or not', known.length > 0 && known.every((c) => !/basile quenneville/i.test(c.raw)) && /basile quenneville\. End|and basile quenneville/i.test(await flow()), known.map((c) => c.raw.slice(-300)).join('\n'))
   const three = await turn('Marie Exemple, born 12/03/1971, is diabetic: one sentence about her.', 6000)
   ok('« Private data » still holds a private message: nothing of it left', three.every((c) => !c.raw.includes('diabetic')) && /holds private data/.test(await flow()), three.length + ' calls; ' + (await flow()).slice(-300))
   await shot('2-held')

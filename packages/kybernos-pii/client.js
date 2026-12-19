@@ -1,5 +1,5 @@
 // @local/kybernos-pii — client: the « Personal data » Settings page. It says what protects the chats now (names and rules, or the rules alone),
-// and offers the installation of Ollama and PII-Tracer. It never shows a value that was hidden: the host does not give one.
+// and offers the installation of the small model. It never shows a value that was hidden: the host does not give one.
 window.__ModuleLoader__.load({
   id: '@local/kybernos-pii',
   factory (require) {
@@ -14,18 +14,13 @@ window.__ModuleLoader__.load({
         names: { fr: 'Protection complète : noms et règles', en: 'Full protection: names and rules' },
         rules: { fr: 'Protection par règles seulement', en: 'Protection by rules only' },
         namesText: { fr: 'Un petit modèle installé sur cet ordinateur repère les noms. Rien ne part pour cette lecture.', en: 'A small model on this computer finds the names. Nothing leaves for this reading.' },
-        rulesText: { fr: 'Les e-mails, téléphones, adresses, numéros de compte et clés sont masqués. La plupart des noms ne le sont pas : il faut pour cela un petit modèle sur cet ordinateur.', en: 'E-mails, phone numbers, addresses, account numbers and keys are hidden. Most names are not: that needs a small model on this computer.' },
-        install: { fr: 'Installer le modèle (1,2 Go)', en: 'Install the model (1.2 GB)' },
-        installBoth: { fr: 'Installer Ollama et le modèle (1,2 Go et plus)', en: 'Install Ollama and the model (1.2 GB and more)' },
-        size: { fr: 'Il prend aussi environ 1,7 Go de mémoire quand il lit, puis la rend au bout de dix minutes sans message.', en: 'It also uses about 1.7 GB of memory while it reads, and frees it after ten minutes without a message.' },
+        rulesText: { fr: 'Les e-mails, téléphones, adresses, numéros de compte, clés et noms de tes contacts sont masqués. Les autres noms ne le sont pas : il faut pour cela un petit modèle sur cet ordinateur.', en: 'E-mails, phone numbers, addresses, account numbers, keys and the names of your contacts are hidden. Other names are not: that needs a small model on this computer.' },
+        install: { fr: 'Installer le modèle (0,3 Go)', en: 'Install the model (0.3 GB)' },
         running: { fr: 'Installation en cours', en: 'Installing' },
         failed: { fr: 'L’installation n’a pas abouti. Réessaie, ou ouvre « Modèles locaux » pour voir ce qui bloque.', en: 'The installation did not finish. Try again, or open “Local models” to see what blocks it.' },
-        noSeam: { fr: 'Active « Modèles locaux Ollama » dans Kybernos Suite pour installer ce modèle.', en: 'Turn on “Ollama local models” in Kybernos Suite to install this model.' },
-        noBrew: { fr: 'Installe Ollama depuis ollama.com/download, puis reviens ici.', en: 'Install Ollama from ollama.com/download, then come back here.' },
+        noSeam: { fr: 'Active « Modèles locaux » dans Kybernos Suite pour installer ce modèle.', en: 'Turn on “Local models” in Kybernos Suite to install this model.' },
         busy: { fr: 'Une autre installation est en cours dans « Modèles locaux ». Attends sa fin.', en: 'Another installation is running in “Local models”. Wait for it to end.' },
-        stopped: { fr: 'Ollama est installé mais ne répond pas. Le bouton le démarre et vérifie le modèle.', en: 'Ollama is installed but does not answer. The button starts it and checks the model.' },
-        changed: { fr: 'Ta version d’Ollama a changé à l’intérieur et ne fait plus cette lecture. Les règles continuent. Une mise à jour de Kybernos est nécessaire.', en: 'Your version of Ollama changed inside and no longer does this reading. The rules go on. Kybernos needs an update.' },
-        slow: { fr: 'Le modèle n’a pas démarré à temps. Nouvel essai au prochain message, une minute plus tard au plus tôt.', en: 'The model did not start in time. It is tried again at a later message, a minute from now at the earliest.' },
+        slow: { fr: 'Le modèle n’a pas répondu. Nouvel essai au prochain message, une minute plus tard au plus tôt.', en: 'The model did not answer. It is tried again at a later message, a minute from now at the earliest.' },
         host: { fr: 'Kybernos ne répond pas. Recharge la page.', en: 'Kybernos does not answer. Reload the page.' },
         limitsTitle: { fr: 'Ce qui n’est pas couvert', en: 'What is not covered' },
         limits: { fr: 'Les images, les agents de code externes et les appels vocaux. Un nom peut aussi échapper à la lecture : pour un dossier sensible, choisis un modèle local.', en: 'Pictures, external coding agents and voice calls. A name can also escape the reading: for a sensitive file, pick a local model.' },
@@ -52,13 +47,9 @@ window.__ModuleLoader__.load({
       const advice = (s) => {
         if (s.mode === 'names') return { text: 'namesText', button: null }
         if (!s.canInstall) return { text: 'noSeam', button: null }
-        if (s.reason === 'OLLAMA_ABSENT') return { text: 'rulesText', button: 'installBoth' }
-        if (s.reason === 'MODEL_ABSENT') return { text: 'rulesText', button: 'install' }
-        if (s.reason === 'OLLAMA_STOPPED') return { text: 'stopped', button: 'install' }
-        if (s.reason === 'ENGINE_SLOW') return { text: 'slow', button: null }
-        return { text: 'changed', button: null }
+        return s.reason === 'MODEL_ABSENT' ? { text: 'rulesText', button: 'install' } : { text: 'slow', button: null }
       }
-      const REFUSED = { 'local-models-off': 'noSeam', 'brew-indisponible': 'noBrew', 'ollama-absent': 'noBrew', occupe: 'busy', host: 'host' }
+      const REFUSED = { 'local-models-off': 'noSeam', occupe: 'busy', host: 'host' }
       const bare = () => { try { return !window.__KB_HELP__ || !window.__KB_HELP__.Title } catch (e) { return true } }
       const pageHead = (props) => { try { if (window.__KB_HELP__ && window.__KB_HELP__.Title) return h(window.__KB_HELP__.Title, props) } catch (e) { /* the bare title below */ } return h(props.as || 'h2', { className: 'kbhp-title' + (props.className ? ' ' + props.className : '') }, props.title, props.after) }
       const Page = () => {
@@ -85,7 +76,6 @@ window.__ModuleLoader__.load({
           h('section', { className: 'kpii-card', 'data-kb': 'pii-state', 'data-mode': s === null ? '' : s.mode },
             h('h3', { role: 'status' }, s === null ? t(error === 'host' ? 'host' : 'loading') : [h('span', { key: 'd', className: 'kpii-dot', 'data-on': String(s.mode === 'names') }), t(s.mode)]),
             a === null ? null : h('p', null, t(a.text)),
-            a !== null && a.button !== null && !running ? h('p', null, t('size')) : null,
             a !== null && a.button !== null && !running ? h('button', { type: 'button', className: 'kpii-btn', 'data-act': 'pii-install', onClick: install }, t(a.button)) : null,
             running ? h('p', { role: 'status', 'data-kb': 'pii-progress' }, t('running') + (job !== null && Number.isFinite(job.percent) ? ' · ' + job.percent + ' %' : '…')) : null,
             running && job !== null && Number.isFinite(job.percent) ? h('div', { className: 'kpii-bar', 'aria-hidden': 'true' }, h('i', { style: { width: job.percent + '%' } })) : null,

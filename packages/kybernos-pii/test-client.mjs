@@ -14,12 +14,11 @@ ok('it loads as a plugin that waits for the slots', entry.id === '@local/kyberno
 const error = console.error; console.error = () => {}
 ok('a broken page is an empty plugin, not a broken app', typeof entry.factory(() => { throw new Error('x') }).apply === 'function'); console.error = error
 ok('every sentence is in French and in English', Object.values(T).every((x) => x.fr.length > 3 && x.en.length > 3))
-ok('without Ollama the state reads « Protection par règles seulement »', T.rules.fr === 'Protection par règles seulement' && T.rules.en === 'Protection by rules only')
+ok('without a model the state reads « Protection par règles seulement »', T.rules.fr === 'Protection par règles seulement' && T.rules.en === 'Protection by rules only')
 const at = (more) => advice({ mode: 'rules', canInstall: true, ...more })
-ok('no Ollama: install both; no model: install it; Ollama stopped: start it', at({ reason: 'OLLAMA_ABSENT' }).button === 'installBoth' && at({ reason: 'MODEL_ABSENT' }).button === 'install' && at({ reason: 'OLLAMA_STOPPED' }).button === 'install')
-ok('an Ollama that changed inside: said plainly, no useless button', ['ENGINE_MOVED', 'SHOW_CHANGED', 'EMBEDDINGS_CHANGED'].every((reason) => at({ reason }).text === 'changed' && at({ reason }).button === null) && at({ reason: 'ENGINE_SLOW' }).text === 'slow')
+ok('no model: install it; a model that did not answer: said, no useless button', at({ reason: 'MODEL_ABSENT' }).button === 'install' && ['TOO_SLOW', 'ENGINE', 'ENGINE_MOVED'].every((reason) => at({ reason }).text === 'slow' && at({ reason }).button === null))
 ok('« Local models » off: said, no button; names read: nothing to install', advice({ mode: 'rules', canInstall: false, reason: 'MODEL_ABSENT' }).text === 'noSeam' && advice({ mode: 'names' }).button === null)
-ok('every refusal has its sentence', Object.values(REFUSED).concat(Object.values(['changed', 'failed', 'host'])).every((k) => T[k] !== undefined))
+ok('every refusal has its sentence', Object.values(REFUSED).concat(Object.values(['slow', 'failed', 'host'])).every((k) => T[k] !== undefined))
 ok('colours come from the theme', !/#[0-9a-f]{3,8}\b|rgba?\(/i.test(source.slice(source.indexOf('const CSS'), source.indexOf('const ask'))))
 ok('the menu name is read at render time: the language is not known yet when the bundle loads', /label: \(\) => t\('title'\)/.test(source))
 ok('the hooks of the live check are there', ['pii-page', 'pii-state', 'pii-progress', 'pii-error'].every((k) => source.includes("'data-kb': '" + k + "'")) && source.includes("'data-act': 'pii-install'"))

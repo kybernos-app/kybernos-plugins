@@ -73,7 +73,7 @@ export function createVault () {
 }
 
 const AMOUNT = /[$€£¥%]|\b(?:eur|usd|gbp|chf)\b/i
-/** A span of PII-Tracer worth hiding. An illness, a pay or an acronym names nobody once the name is hidden, and the answer needs them. */
+/** A span of the model worth hiding. An illness, a pay or an acronym names nobody once the name is hidden, and the answer needs them. */
 const useful = (text, s) => {
   const v = text.slice(s.start, s.end)
   if (s.kind === 'person') return !/^\p{Lu}{1,4}$/u.test(v)

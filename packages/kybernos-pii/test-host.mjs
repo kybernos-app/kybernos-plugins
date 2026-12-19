@@ -1,7 +1,7 @@
 // The host half mounted on fakes: the hook, the seam, the two routes (the installation needs the person's signed session), and a DSH with
-// nothing in it, which must still start. No Ollama is asked to install anything here.
-import { apply, createNames, mountRoutes, MASK_SEAM } from './index.js'
-import { EngineError, MODEL } from './ollama-engine.mjs'
+// nothing in it, which must still start. Nothing is installed here.
+import { apply, createNames, mountRoutes, MASK_SEAM, MODEL } from './index.js'
+import { EngineError } from './ollama-engine.mjs'
 import { sessionSource } from './session-guard.mjs'
 import { OTHER_SECRET, SESSION_SECRET, browserHeaders, sessionCookie } from './lib-session-test.mjs'
 
@@ -49,7 +49,7 @@ ok('no Origin: 403; a foreign one: 403; no session: 401; a forged one: 401; GET:
   (await hit(P, 'POST', { origin: 'http://127.0.0.1:3080' })).status === 401 && (await hit(P, 'POST', { origin: 'http://127.0.0.1:3080', cookie: sessionCookie(undefined, { secret: OTHER_SECRET }) })).status === 401 && (await hit(P)).status === 405 && asked.length === 0)
 ok('a page under another name is turned away', (await hit('/kybernos-pii/state', 'GET', {}, 'evil.example:3080')).status === 403)
 r = await hit(P, 'POST', browserHeaders())
-ok('the person’s click asks « Local models » for Ollama and this model, nothing else', r.status === 200 && JSON.stringify(asked) === JSON.stringify([{ model: MODEL, engine: true, by: 'kybernos-pii' }]), asked)
+ok('the person’s click asks « Local models » for this model, nothing else', r.status === 200 && JSON.stringify(asked) === JSON.stringify([{ model: MODEL, by: 'kybernos-pii' }]), asked)
 ok('the progress is the one of « Local models »', (await hit('/kybernos-pii/state')).body.job.percent === 12)
 state = 'READY'
 ok('with the model: names and rules', (await hit('/kybernos-pii/state')).body.mode === 'names')

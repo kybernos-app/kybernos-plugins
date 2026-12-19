@@ -25,7 +25,7 @@ export function places (text, tokens, skip) {
     if (skip[i]) { out.push(null); return }
     const raw = /^<0x([0-9A-Fa-f]{2})>$/.exec(token)
     let piece = raw !== null ? Buffer.from([parseInt(raw[1], 16)]) : Buffer.from(token.replaceAll('▁', ' '), 'utf8')
-    const fits = (p) => bytes.compare(p, 0, p.length, pos, pos + p.length) === 0
+    const fits = (p) => pos + p.length <= bytes.length && bytes.compare(p, 0, p.length, pos, pos + p.length) === 0
     // The tokenizer puts a space before the first word.
     if (!fits(piece) && piece[0] === 0x20) piece = piece.subarray(1)
     if (!fits(piece)) throw new Error('the pieces of the text do not add up')

@@ -60,7 +60,7 @@ console.log('local or not')
   ok('a model Ollama hosts in its cloud leaves', !staysHere({ provider: 'ollama', model: 'glm-5.3:cloud' }, p) && !staysHere({ provider: 'ollama', model: 'gpt-oss:120b-cloud' }, p))
   ok('the profiles are read from the engine’s settings; unreadable settings make every route an online one', (await providerReader(() => ({ describe: async () => [{ ns: 'llm-pi-ai', value: { providers: p } }] }))()).gpu === p.gpu && Object.keys(await providerReader(() => undefined)()).length === 0)
 }
-console.log('PII-Tracer’s state')
+console.log('the model that reads names')
 {
   let t = 0
   let calls = 0
@@ -71,7 +71,20 @@ console.log('PII-Tracer’s state')
   t = 61000; await tryIt()
   ok('then it is', calls === 2)
   const absent = createNames({ locate: () => { throw new EngineError('OLLAMA_ABSENT', 'x') } })
-  ok('no Ollama is said as such', await absent.state() === 'OLLAMA_ABSENT')
+  ok('no model is said as such', await absent.state() === 'MODEL_ABSENT')
+  const { createCapabilities } = await import('../kybernos-modeles-locaux/capabilities.mjs')
+  const c = createCapabilities()
+  let small = false
+  c.provide({ capability: 'pii.detect', id: 'small', rank: 20, ready: () => small, run: async (text) => [{ kind: 'person', start: 0, end: text.length }] })
+  let up = false
+  const n = createNames({ capabilities: () => c, locate: () => { if (!up) throw new EngineError('OLLAMA_ABSENT', 'x') }, model: async () => '/m', engine: { read: async () => { throw new EngineError('TOOL', 'x') }, stop () {} } })
+  ok('« Local models » with nothing installed: MODEL_ABSENT, whatever Ollama is', await n.state() === 'MODEL_ABSENT' && await n.find('Ana').catch((e) => e.code) === 'MODEL_ABSENT')
+  up = true
+  ok('PII-Tracer, already in Ollama, joins and answers for pii.detect', await n.state() === 'READY' && (await c.best('pii.detect')).id === 'PII-Tracer')
+  small = true; n.retry()
+  ok('the best one installed answers', (await n.find('Ana Ruiz'))[0].end === 8 && (await c.best('pii.detect')).id === 'small')
+  n.stop(); small = false
+  ok('switched off, PII-Tracer leaves the list', (await c.list()).length === 1)
 }
 clearInterval(alive)
 console.log(bad === 0 ? 'all green' : bad + ' failed'); process.exit(bad === 0 ? 0 : 1)
