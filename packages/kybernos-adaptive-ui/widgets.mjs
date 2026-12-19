@@ -114,7 +114,7 @@ export function recipeOf (args, shape) {
   if (!isObj(args)) return { ok: false, errors: ['give a title and what to show'] }
   const parts = [...arr(args.numbers), args.chart, args.list].filter(isObj)
   if (parts.length === 0) return { ok: false, errors: ['give at least one of numbers, chart or list'] }
-  const bases = args.db === undefined || args.db === '' ? shape : shape.filter((d) => d.id === args.db || plain(d.name) === plain(args.db))
+  const bases = args.db === undefined || args.db === '' || shape.length === 1 ? shape : shape.filter((d) => d.id === args.db || plain(d.name) === plain(args.db))
   const db = bases.find((d) => parts.every((p) => named(d.objects, p.table))) ?? (bases.length === 1 ? bases[0] : undefined)
   if (db === undefined) return { ok: false, errors: ['no database holds all these tables. A widget reads one database: ' + shape.map((d) => d.id + ' (' + keysOf(d.objects) + ')').join('; ').slice(0, 1200)] }
 

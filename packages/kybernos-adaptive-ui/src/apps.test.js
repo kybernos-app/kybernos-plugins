@@ -90,6 +90,15 @@ test("an App exists by a press of the person, with the pages they ticked", (t) =
   assert.equal(apps.list().length, MAX_APPS.drafts)
 })
 
+test("with no pages, Kaby is told what the tables hold, and nothing is made", async (t) => {
+  const apps = openApps({ file: jar(t) })
+  const r = await makeAppTool({ apps, shape: () => shape }).execute({ title: "Devis" })
+  assert.equal(r.status, "choose")
+  assert.match(r.tables[0], /^quote « Devis »: client text, .*stage choice \(new, sent, won\)/)
+  assert.doesNotMatch(r.tables.join(), /iban/, "a guarded field is not named")
+  assert.deepEqual(apps.list(), [])
+})
+
 test("a change is tried beside the App, then kept or taken back", async (t) => {
   const { apps, app } = made(jar(t))
   const tool = makeAppTool({ apps, shape: () => shape })
@@ -121,7 +130,7 @@ test("the tool hands over a card the contract takes, and that no patch changes",
   assert.throws(() => validate({ ...card, body: [{ ...card.body[0], app: "app:x" }] }))
   assert.equal((await tool.execute({ id: r.id })).block, r.block)
   assert.equal((await tool.execute({ id: "app:a00000000" })).status, "unknown_app")
-  assert.equal((await tool.execute({ title: "x" })).status, "to_fix")
+  assert.equal((await tool.execute({ title: "x", pages: [{}] })).status, "to_fix")
   assert.equal((await tool.execute()).ok, false)
   assert.doesNotMatch(r.message, /Garder/)
   const walk = (node) => {

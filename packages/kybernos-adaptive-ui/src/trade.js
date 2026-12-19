@@ -175,7 +175,7 @@ export function compute(view, state, records) {
         })
     const by = steps && columns.map((c) => fields.get(c)).find((c) => c.type === "choice")
     const asked = by ? steps.filter((k) => list(by.options).some((o) => o.key === k)) : []
-    return { title, ...(steps && { steps }), ...(buttons && asked.length > 1 && { moves: { db: db.id, object: view.list.object, by, steps: asked } }), ids: sorted.slice(0, limit).map((r) => ids.get(r)), columns: columns.map((c) => fields.get(c)), rows: sorted.slice(0, limit), total: rows.length, ...comingOf(columns, fields, rows, limit, state.today) }
+    return { title, ...(sort && { sort }), ...(steps && { steps }), ...(buttons && asked.length > 1 && { moves: { db: db.id, object: view.list.object, by, steps: asked } }), ids: sorted.slice(0, limit).map((r) => ids.get(r)), columns: columns.map((c) => fields.get(c)), rows: sorted.slice(0, limit), total: rows.length, ...comingOf(columns, fields, rows, limit, state.today) }
   })
   const untouched = (by) => all.filter((r) => r.created?.by === by && (r.modified?.by ?? by) === by).length
   return {
