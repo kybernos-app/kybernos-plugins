@@ -43,6 +43,8 @@ export const subscriptionView = (body) => {
   const failed = isObject(body.payment_failed)
     ? { free_after: when(body.payment_failed.free_after), ai_paused: body.payment_failed.ai_paused === true, now_free: body.payment_failed.now_free === true }
     : null
+  // The free trial the person is IN (kybernos-server ADR 0088 § 7). One they may still have, or had, is not theirs to count days on.
+  const trial = isObject(body.trial) && body.trial.state === 'running' ? { ends_at: when(body.trial.ends_at) } : null
   const may = isObject(body.actions) ? body.actions : {}
   return {
     state,
@@ -58,6 +60,7 @@ export const subscriptionView = (body) => {
     period_end: when(body.current_period_end),
     ends_at: when(body.ends_at),
     payment_failed: failed,
+    ...(trial !== null ? { trial } : {}),
     actions: { stop: may.stop === true, resume: may.resume === true, change: may.change === true, manage_card: may.manage_card === true },
   }
 }

@@ -487,10 +487,18 @@ const readSpacePlan = async (state, id) => {
   // What the person is shown is dollars: the server's own `credit_balance_usd` (a decimal string such as '5.43'), never a conversion made here. Absent = unknown.
   const usd = typeof b.credit_balance_usd === 'string' && b.credit_balance_usd.trim() !== '' ? Number(b.credit_balance_usd) : (typeof b.credit_balance_usd === 'number' ? b.credit_balance_usd : NaN)
   const extra = extraLineOf(b.extra)
+  // In a free trial the person must see how long is left: the plan only says « trialing », the subscription has the date. Unread, the menu still says « Free trial ».
+  let trial = null
+  if (b.status === 'trialing') {
+    const sub = await apiCall('/v1/workspaces/' + encodeURIComponent(id) + '/billing/subscription', { token: state.token })
+    const seen = sub.status === 200 ? subscriptionView(sub.body) : null
+    trial = seen !== null && seen.trial !== undefined ? seen.trial : { ends_at: null }
+  }
   return { workspace_id: id, key, name, level, label, status: typeof b.status === 'string' ? b.status : null,
     credit_balance_credits: Number.isFinite(credits) ? credits : null,
     credit_balance_usd: Number.isFinite(usd) ? usd : null,
     ...(extra !== null ? { extra } : {}),
+    ...(trial !== null ? { trial } : {}),
     ...(res.grace !== null ? { mfa: { state: 'grace', ends: res.grace } } : {}) }
 }
 

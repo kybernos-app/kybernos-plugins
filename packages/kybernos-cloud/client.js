@@ -132,6 +132,11 @@ window.__ModuleLoader__.load({
         joinBrowser: 'Ouvrir dans le navigateur',
         joinNoPlan: 'Tu as rejoint « {name} », qui n\'a pas encore de formule. Tu es toujours dans « {here} ».',
         planNone: 'Aucune formule',
+        trialDays: 'Essai gratuit : {n} jours restants',
+        trialOneDay: 'Essai gratuit : 1 jour restant',
+        trialLastDay: 'Essai gratuit : dernier jour',
+        trialOn: 'Essai gratuit',
+        suTrialEnds: 'Il se termine le {date}. Rien n’est prélevé sans ton accord.',
         extra: 'Budget extra',
         extraNone: 'Aucun — demande à un propriétaire ou à un admin',
         extraShare: '{pct} utilisés sur {cap} · {left} restants',
@@ -1000,6 +1005,11 @@ window.__ModuleLoader__.load({
         joinBrowser: 'Open in the browser',
         joinNoPlan: 'You joined “{name}”, which has no plan yet. You are still in “{here}”.',
         planNone: 'No plan',
+        trialDays: 'Free trial: {n} days left',
+        trialOneDay: 'Free trial: 1 day left',
+        trialLastDay: 'Free trial: last day',
+        trialOn: 'Free trial',
+        suTrialEnds: 'It ends on {date}. Nothing is charged without your yes.',
         extra: 'Extra budget',
         extraNone: 'None — ask an owner or an admin',
         extraShare: '{pct} used of {cap} · {left} left',
@@ -1972,6 +1982,7 @@ body[data-ds-dark-theme] .kbsi-a{color:#8fb4ff}
 .kbmysub-btn:disabled{opacity:.6;cursor:default}
 .kbmysub-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border:1px solid;border-radius:12px;padding:16px 18px}
 .kbmysub-banner[data-kind="stopping"]{border-color:color-mix(in srgb, var(--dsw-alias-state-warn-primary, #e0a33e) 45%, transparent);background:color-mix(in srgb, var(--dsw-alias-state-warn-primary, #e0a33e) 12%, transparent)}
+.kbmysub-banner[data-kind="trial"]{border-color:color-mix(in srgb, var(--dsw-alias-state-info-primary, #3b82f6) 45%, transparent);background:color-mix(in srgb, var(--dsw-alias-state-info-primary, #3b82f6) 10%, transparent)}
 .kbmysub-banner[data-kind="refused"]{border-color:color-mix(in srgb, #d92d20 60%, transparent);background:color-mix(in srgb, #d92d20 14%, transparent)}
 .kbmysub-use{margin-top:12px;display:flex;flex-direction:column;gap:5px}
 .kbmysub-usehead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px}
@@ -2603,6 +2614,13 @@ ${PADLOCK_CSS}
       const said = Math.round((p / w) * 100)
       return p < w ? Math.min(99, Math.max(1, said)) : Math.max(100, said)
     }
+    /** The words for a free trial: the key and the days left (`ends` is the server's date). A started day counts; a date that is not there, or is over, says only « Free trial ». Pure. */
+    const trialWords = (ends, now) => {
+      const left = typeof ends === 'string' ? Date.parse(ends) - now : NaN
+      if (!(left > 0)) return ['trialOn', 0]
+      const n = Math.ceil(left / 86400000)
+      return left < 86400000 ? ['trialLastDay', 0] : (n === 1 ? ['trialOneDay', 1] : ['trialDays', n])
+    }
     // </share-said>
 
     // <space-face:begin> how a workspace and its plan look, in ONE place (test-cloud-client.mjs plays this block on its own, with <share-said>)
@@ -2656,7 +2674,14 @@ ${PADLOCK_CSS}
       return { label: cap(brut), free: brut.toLowerCase() === 'free', none: false }
     }
     /** The plan as the person reads it, in the footer card, the menu and the account card: the name, « No plan » for a team without one, « — » when it is not known. */
-    const planNameOf = (state, user, t) => {
+    /** The running trial of the ACTIVE space, as the host read it, or null. */
+    const trialOfSpace = (state) => {
+      const sp = state !== null && state !== undefined && state.space_plan !== null && typeof state.space_plan === 'object' ? state.space_plan : null
+      return sp !== null && sp.trial !== null && sp.trial !== undefined && typeof sp.trial === 'object' ? sp.trial : null
+    }
+    const planNameOf = (state, user, t, now = Date.now()) => {
+      const trial = trialOfSpace(state)
+      if (trial !== null) { const w = trialWords(trial.ends_at, now); return t(w[0]).replace('{n}', String(w[1])) }
       const info = planDeEspace(state, user)
       return info.none === true ? t('planNone') : (info.label === null ? t('none') : (info.free === true ? t('paFree') : info.label))
     }
@@ -2858,6 +2883,11 @@ ${PADLOCK_CSS}
       const price = s.price !== null && s.currency !== null ? { m: s.price.amount, c: s.currency } : null
       out.title = price !== null ? [s.price.per === 'year' ? 'suPerYear' : 'suPerMonth', { name, price }] : ['suName', { name }]
       const until = s.ends_at !== null ? s.ends_at : s.period_end
+      // In the free trial: how long is left is the first thing the page says, with what happens at the end.
+      if (s.trial !== undefined && s.trial !== null) {
+        const w = trialWords(s.trial.ends_at, now)
+        out.banner = { kind: 'trial', title: [w[0], { n: { n: w[1] } }], text: s.trial.ends_at !== null ? ['suTrialEnds', { date: { d: s.trial.ends_at } }] : null, action: null }
+      }
       const change = (tone) => (s.actions.change ? [{ id: 'change', tone, label: ['suChange', {}] }] : [])
       const budget = { id: 'budget', tone: 'line', label: ['suAddBudget', {}] }
       if (s.state === 'payment_failed') {
@@ -5455,7 +5485,7 @@ ${PADLOCK_CSS}
                 button('web', 'main', t('suOpenWeb'), toWeb)))
           } else {
             const banner = model.banner === null ? null : h('div', { key: 'banner', className: 'kbmysub-banner', 'data-kind': model.banner.kind, 'data-kb': 'sub-banner' },
-              h('div', null, h('p', { className: 'kbmysub-strong' }, say(model.banner.title)), h('p', { className: 'kbmysub-muted' }, say(model.banner.text))),
+              h('div', null, h('p', { className: 'kbmysub-strong' }, say(model.banner.title)), model.banner.text === null ? null : h('p', { className: 'kbmysub-muted' }, say(model.banner.text))),
               model.banner.action !== null ? button(model.banner.action.id === 'card' ? 'banner-card' : model.banner.action.id, 'main', say(model.banner.action.label), () => press(model.banner.action.id)) : null)
             const plan = h('section', { key: 'plan', className: 'kbmysub-card', 'data-kb': 'sub-plan' },
               h('h3', null, say(model.title)),
@@ -6396,7 +6426,7 @@ ${PADLOCK_CSS}
                 h('span', { className: 'kbfp-cardname', title: nomEspace }, nomEspace),
                 switching !== null
                   ? h('span', { className: 'kbfp-cardsub', 'data-kb': 'workspace-card-switching' }, t(switching.dsh === true ? 'teamDshStarting' : 'spaceSwitching'))
-                  : h('span', { className: 'kbfp-cardsub', title: mfaNote !== null ? mfaNote.long : undefined, 'data-kb': mfaNote !== null ? 'workspace-card-mfa' : undefined }, qui + ' · ' + planEspace + ' · ' + (spaceIsPersonal(shownEntry) ? t('spacePrivate') : t('spaceShared')) + (mfaNote !== null ? ' · ⚠ ' + mfaNote.short : '')),
+                  : h('span', { className: 'kbfp-cardsub', title: mfaNote !== null ? mfaNote.long : undefined, 'data-kb': mfaNote !== null ? 'workspace-card-mfa' : undefined }, (trialOfSpace(state) !== null ? '' : qui + ' · ') + planEspace + ' · ' + (spaceIsPersonal(shownEntry) ? t('spacePrivate') : t('spaceShared')) + (mfaNote !== null ? ' · ⚠ ' + mfaNote.short : '')),
                 meter !== null
                   ? h('span', { className: 'kbfp-use', 'data-kb': 'workspace-card-usage', 'data-level': meter.level, 'data-percent': String(meter.percent), title: meter.title },
                     h('span', { className: 'kbfp-usebar', 'aria-hidden': 'true' }, h('span', { className: 'kbfp-usefill', style: { width: meter.percent + '%' } })),
