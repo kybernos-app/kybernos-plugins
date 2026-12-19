@@ -353,6 +353,45 @@ eq('...not a second Send: asked again, and no answer is a refusal', JSON.stringi
 await call('/kybernos-cloud/turn/stop', 'POST', JSON.stringify({ sessionId: T1 }), { origin: 'http://127.0.0.1:3081', authorization: 'Bearer computer-token' })
 await lookAt(T1, 's00000004')
 eq('a stopped task presses nothing more and asks nothing', JSON.stringify([(await press(T1, 's00000004', 1)).kind, (await press(T1, 's00000004', 2)).kind, asks() - n0]), JSON.stringify(['deny', 'deny', 2]))
+// A command in a task on the screen: a question of its own, that « for this task » on the screen's steps did not answer.
+const shellIn = (agentId, command) => gate({ name: 'bash', arguments: { command, description: 'Look' }, callId: 'b' + String(screenCalls += 1), agent: screenOf(agentId) })
+const T0 = await turnOf(randomUUID())
+platform.answer = 'allowed_turn'
+n0 = asks()
+eq('a command before the screen is used: as ever', JSON.stringify([(await shellIn(T0, 'curl -s x')), await shellIn(T0, 'make'), asks() - n0]), JSON.stringify([PASS, PASS, 1]))
+await onScreen(T0, 'list_windows', {})
+eq('the guard off: the screen changes nothing for commands', JSON.stringify([await shellIn(T0, 'curl -s x'), asks() - n0]), JSON.stringify([PASS, 1]))
+process.env.KYBERNOS_COMPUTER_GUARD = 'on'
+const T2 = await turnOf(randomUUID())
+n0 = asks()
+eq('a step on the screen is allowed for the task', JSON.stringify([await onScreen(T2, 'list_windows', {}), asks() - n0]), JSON.stringify([PASS, 1]))
+platform.answer = 'denied'
+eq('...a command asks all the same, and no is no', JSON.stringify([(await shellIn(T2, 'ls')).kind, asks() - n0]), JSON.stringify(['deny', 2]))
+eq('...in plain words', /Kaby wants to run a command on the cloud computer, besides using its screen: Look \(ls\)$/.test(platform.asked[asks() - 1].summary), true)
+platform.answer = 'allowed_turn'
+const both = await Promise.all([shellIn(T2, 'curl -s x'), shellIn(T2, 'ls /data')])
+eq('...two commands sent together share one question', JSON.stringify([both, asks() - n0]), JSON.stringify([[PASS, PASS], 3]))
+eq('...and those that follow are covered', JSON.stringify([await shellIn(T2, 'make'), asks() - n0]), JSON.stringify([PASS, 3]))
+const T3 = await turnOf(randomUUID())
+platform.answer = 'allowed'
+n0 = asks()
+await onScreen(T3, 'list_windows', {})
+eq('a yes to one command is for that one', JSON.stringify([await shellIn(T3, 'ls'), await shellIn(T3, 'ls -la'), asks() - n0]), JSON.stringify([PASS, PASS, 3]))
+const T4 = await turnOf(randomUUID())
+platform.answer = 'allowed'
+n0 = asks()
+await onScreen(T4, 'list_windows', {})
+platform.answer = 'allowed_turn'
+await shellIn(T4, 'ls')
+await onScreen(T4, 'list_windows', {})
+eq('a yes to commands for the task opens no step on the screen', asks() - n0, 3)
+platform.answer = 'expired'
+const T5 = await turnOf(randomUUID())
+await onScreen(T5, 'list_windows', {})
+eq('no answer is a refusal', (await shellIn(T5, 'ls')).kind, 'deny')
+await call('/kybernos-cloud/turn/stop', 'POST', JSON.stringify({ sessionId: T5 }), { origin: 'http://127.0.0.1:3081', authorization: 'Bearer computer-token' })
+delete process.env.KYBERNOS_COMPUTER_GUARD
+platform.answer = 'expired'
 // An automation that asks first: the question waits in the queue, the yes is found again although the numbers of the window changed, and it is good for one press.
 await tasksApi({ action: 'run-now', id: stored.id })
 await sleep(80)
