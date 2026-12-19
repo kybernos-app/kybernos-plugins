@@ -32,23 +32,28 @@ const view = (signedIn, who, choice = {}, preferred = 'EUR') => pay.payOffers(of
 const card = (v, id) => v.cards.find((c) => c.id === id)
 const buttons = (v) => v.cards.map((c) => c.id + ':' + (c.button === null ? '-' : c.button.id + (c.button.disabled === true ? '(off)' : '') + '/' + c.button.tone))
 
-test('on Free: the three cards, the month first, the first level in red, the smallest amount of budget', () => {
+test('on Free: the cards of the levels, the month first, the first level (Starter) in red, the smallest amount of budget', () => {
   const v = view(true, free)
   assert.equal(v.who, 'free')
   assert.equal(v.interval, 'month')
   assert.deepEqual(v.intervals, ['month', 'year'])
-  assert.equal(v.saving, 20, 'a saving said once holds for every level')
-  assert.deepEqual(buttons(v), ['free:current(off)/plain', 'solo:buy/main', 'studio:buy/line', 'max:buy/line'])
+  assert.equal(v.saving, 18, 'a saving said once holds for every level')
+  assert.deepEqual(buttons(v), ['free:current(off)/plain', 'starter:buy/main', 'solo:buy/line', 'studio:buy/line', 'max:buy/line'])
   assert.deepEqual(card(v, 'solo').price, { m: '24.00', c: 'EUR' })
-  assert.deepEqual(card(v, 'solo').features.map((f) => f.line[0]), ['paBudget', 'paComputer', 'paLimits'])
+  assert.deepEqual(card(v, 'starter').price, { m: '11.00', c: 'EUR' })
+  assert.deepEqual(card(v, 'starter').features.map((f) => f.line[0]), ['paBudget', 'paComputer', 'paLimits'])
+  // twenty times a budget of $0.50 is not a reason to choose: no multiple, the budget is already said
+  assert.deepEqual(card(v, 'solo').features.map((f) => f.line[0]), ['paBudget', 'paAllOf'])
   assert.deepEqual(card(v, 'solo').features[0], { line: ['paBudget', { total: { m: '10.00', c: 'USD' } }], note: ['paPool', {}] })
-  assert.deepEqual(card(v, 'studio').features.map((f) => f.line[0]), ['paBudget', 'paTimes', 'paAllOf'])
-  assert.deepEqual(card(v, 'studio').features[1].line, ['paTimes', { times: { n: 2 } }])
+  assert.deepEqual(card(v, 'studio').features.map((f) => f.line[0]), ['paBudget', 'paAllOf'])
+  const before = offersDocument(); before.plans[1].components = before.plans[1].components.filter((c) => c.key !== 'starter')
+  const old = pay.payOffers(offersView(before), true, free, { interval: 'month', currency: null, amount: null }, 'fr', 'EUR')
+  assert.deepEqual(card(old, 'studio').features[1].line, ['paTimes', { times: { n: 2 } }], 'a server without Starter keeps the multiple')
   assert.deepEqual(card(v, 'free').features.map((f) => f.line[0]), ['paFreeKey', 'paFreeGift', 'paFreePhone'])
   // Max: one card for its four sizes, the smallest picked; its one pool said as such (2026-12-10: the app showed no Max at all).
   assert.deepEqual(card(v, 'max').features[0], { line: ['paBudget', { total: { m: '40.00', c: 'USD' } }], note: ['paPool', {}] })
   // A computer sold by itself is bought on the Cloud computers page, and no plan is « a size of Max » because it has one budget.
-  assert.deepEqual(offers.individual.levels.map((l) => l.key), ['solo', 'studio', 'max', 'max-150', 'max-250', 'max-500'])
+  assert.deepEqual(offers.individual.levels.map((l) => l.key), ['starter', 'solo', 'studio', 'max', 'max-150', 'max-250', 'max-500'])
   assert.equal(card(v, 'studio').sizes, undefined)
   assert.deepEqual(card(v, 'max').sizes.map((z) => z.key + (z.on ? '*' : '')), ['max*', 'max-150', 'max-250', 'max-500'])
   assert.equal(card(v, 'solo').sizes, undefined)
@@ -60,7 +65,7 @@ test('on Free: the three cards, the month first, the first level in red, the sma
 
 test('a size of Max picked: its card, its price and its pool, the others still offered', () => {
   const v = view(true, free, { pool: 'max-250' })
-  assert.deepEqual(buttons(v), ['free:current(off)/plain', 'solo:buy/main', 'studio:buy/line', 'max-250:buy/line'])
+  assert.deepEqual(buttons(v), ['free:current(off)/plain', 'starter:buy/main', 'solo:buy/line', 'studio:buy/line', 'max-250:buy/line'])
   assert.deepEqual(card(v, 'max-250').price, { m: '313.00', c: 'EUR' })
   assert.deepEqual(card(v, 'max-250').features[0].line, ['paBudget', { total: { m: '125.00', c: 'USD' } }])
   assert.deepEqual(card(v, 'max-250').sizes.filter((z) => z.on).map((z) => z.key), ['max-250'])
@@ -77,7 +82,7 @@ test('by the year: the price per month, and what is taken once is said on the ca
 test('signed out: the offers are shown, Free starts the sign-in, and the currency may be changed', () => {
   const v = view(false, null)
   assert.equal(v.who, 'out')
-  assert.deepEqual(buttons(v), ['free:start/plain', 'solo:buy/main', 'studio:buy/line', 'max:buy/line'])
+  assert.deepEqual(buttons(v), ['free:start/plain', 'starter:buy/main', 'solo:buy/line', 'studio:buy/line', 'max:buy/line'])
   assert.deepEqual([v.currency, v.other], ['EUR', 'USD'])
   assert.equal(view(false, null, { currency: 'USD' }).currency, 'USD')
 })
@@ -85,9 +90,9 @@ test('signed out: the offers are shown, Free starts the sign-in, and the currenc
 test('with a subscription: it is marked, the other level changes it, and the account keeps its currency', () => {
   const v = view(true, sub({ currency: 'USD' }), { currency: 'EUR' })
   assert.deepEqual([v.currency, v.other], ['USD', null])
-  assert.deepEqual(buttons(v), ['free:-', 'solo:current(off)/plain', 'studio:change/line', 'max:change/line'])
+  assert.deepEqual(buttons(v), ['free:-', 'starter:change/line', 'solo:current(off)/plain', 'studio:change/line', 'max:change/line'])
   assert.equal(v.freeLine, null)
-  assert.deepEqual(buttons(view(true, sub({ actions: { change: false } }))).slice(2), ['studio:change(off)/line', 'max:change(off)/line'])
+  assert.deepEqual(buttons(view(true, sub({ actions: { change: false } }))).slice(3), ['studio:change(off)/line', 'max:change(off)/line'])
 })
 
 test('a refused payment, or a plan bought elsewhere: said, with « My subscription », and nothing to buy twice', () => {
