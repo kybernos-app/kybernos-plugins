@@ -5,7 +5,8 @@
 //     the next ones are almost free;
 //   · gzip answers are decompressed here, so the page sees ordinary bytes;
 //   · the HTML of the DSH page gets a small WebSocket shim: DSH's streaming socket (`/api/remote.mux`) cannot be
-//     intercepted by a service worker, so the page's own `WebSocket` is replaced by one that talks to the phone page.
+//     intercepted by a service worker, so the page's own `WebSocket` is replaced by one that talks to the phone page. A
+//     socket to another host (the voice of a live call) is the browser's own: the computer cannot answer for that host.
 const SHIM = `<script>(()=>{
 const pend=new Map();let n=0;
 class TWS extends EventTarget{
@@ -35,7 +36,8 @@ window.addEventListener('message',(ev)=>{
   s._fire('message',{data})}
  else if(d.kbws==='close'){s.readyState=3;pend.delete(d.id);s._fire('close',{code:d.code||1006,reason:'',wasClean:d.code===1000})}
 });
-window.WebSocket=TWS;
+const own=window.WebSocket,here=(u)=>u.host===location.host||/^(localhost|127\\.0\\.0\\.1|\\[::1\\])$/.test(u.hostname);
+window.WebSocket=new Proxy(TWS,{construct(t,a){let u;try{u=new URL(String(a[0]),location.href)}catch(e){return new own(...a)}return here(u)?new t(...a):new own(...a)}});
 })()</script>`
 
 const CACHE = 'kbmr-assets-v1'

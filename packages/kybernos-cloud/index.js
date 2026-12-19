@@ -6321,10 +6321,18 @@ const askPerson = async (ctx, exec, text, opts = {}) => {
   const why = outcome === 'rejected' ? 'they refused it' : outcome === 'timeout' ? 'they did not answer in time' : outcome === 'cancelled' ? 'the task was stopped' : 'too many questions are waiting'
   return { kind: 'deny', reason: 'The person did not allow this action (' + why + '). Do not try it again: say so in your answer.' }
 }
+/** The refusal of an action whose app the person has not connected, or null: said at once, so that nobody is asked for a yes to what cannot be done (connections-host.mjs, `missingApp`). */
+const appMissing = async (exec, name) => {
+  if (name !== 'connections_execute') return null
+  const app = await connections.missingApp(exec && exec.arguments ? exec.arguments.tool_slug : '')
+  return app === null ? null : { kind: 'deny', reason: 'NOT DONE, and the person was not asked: ' + app + ' is not connected to their Kybernos account (or its connection has ended). Do not try this action again now. Tell them it is not done and that they can connect ' + app + ' in Settings › Connectors; call connections_connect if you have it, to give them the link.' }
+}
 const ordinaryAsk = async (ctx, exec, name) => {
   const bridgedAsk = connections.bridgedKind(name) === 'ask'
   if ((!ORDINARY_ASK_TOOLS.has(name) && !bridgedAsk) || exec === null || typeof exec !== 'object' || exec.agent === undefined || exec.agent === null) return null
   const args = exec.arguments !== null && typeof exec.arguments === 'object' ? exec.arguments : {}
+  const missing = await appMissing(exec, name)
+  if (missing !== null) return missing
   const slug = typeof args.tool_slug === 'string' ? args.tool_slug.trim() : ''
   const [app, ...action] = slug.split('_')
   const shown = (bridgedAsk ? turnApprovalSubject(exec).shown : connectorShown(slug === '' ? 'mcp__connected_app' : 'mcp__' + app.toLowerCase() + '__' + action.join('_').toLowerCase(), args.params)).slice(0, 500)
@@ -6423,6 +6431,8 @@ const nativeGate = (ctx) => async (exec, next) => {
   if (waking) return refuse('it needs a question, and nobody can answer during a scheduled run')
   const approval = ctx.get('approval')
   if (approval === undefined || approval === null || typeof approval.request !== 'function') return refuse('it could not be asked')
+  const missing = await appMissing(exec, name)
+  if (missing !== null) return missing
   let outcome = 'unavailable'
   try {
     outcome = await approval.request({ agent: exec.agent, toolName: name, callId: typeof exec.callId === 'string' ? exec.callId : undefined, reason: turnApprovalSubject(exec).shown.slice(0, 500), signal: exec.signal })

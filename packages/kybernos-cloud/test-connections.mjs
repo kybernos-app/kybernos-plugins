@@ -818,6 +818,35 @@ try {
     ok('is this action a read: only a clear « read_only: true » from the server counts, once per action and kept, a failure or a silence or a malformed answer is not a read (and not kept), nothing is sent for a bad slug or without a connection, a disconnect forgets, the memory is bounded')
   }
 
+  // is the app of this action connected: only a clear answer says no, the app is asked once, the connections each time
+  {
+    const rpcText = (text, isError = false) => ({ status: 200, body: { jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text }], ...(isError ? { isError: true } : {}) } } })
+    const asked = []
+    let mine = () => rpcText(JSON.stringify({ connections: [{ id: 'c1', toolkit: 'slack' }] }))
+    let about = () => rpcText(JSON.stringify({ slug: 'x', toolkit: 'gmail', read_only: false }))
+    const stub = async (path, o = {}) => { const name = o.body.params.name; asked.push(name); return name === 'connections_list' ? mine() : about() }
+    state = { token: TOKEN }
+    profile = profileWith(MCP)
+    const tr = createConnections({ apiCall: stub, readState: () => state, isConnected: (st) => st !== null, server: () => ({ profile }), log: () => {} })
+    assert.equal(await tr.missingApp('GMAIL_SEND_EMAIL'), 'gmail')
+    mine = () => rpcText(JSON.stringify({ connections: [], next_step: 'x' }))
+    assert.equal(await tr.missingApp('GMAIL_SEND_EMAIL'), 'gmail', 'nothing connected at all')
+    mine = () => rpcText(JSON.stringify({ connections: [{ id: 'c2', toolkit: 'gmail' }] }))
+    assert.equal(await tr.missingApp('GMAIL_SEND_EMAIL'), null, 'connected since: seen at once')
+    assert.deepEqual([asked.filter((n) => n === 'connections_describe_tool').length, asked.filter((n) => n === 'connections_list').length], [1, 3])
+    for (const bad of [() => ({ status: 0 }), () => rpcText('not json'), () => rpcText(JSON.stringify({ code: 'x' }), true), () => rpcText('{}')]) {
+      mine = bad
+      assert.equal(await tr.missingApp('GMAIL_SEND_EMAIL'), null, 'a doubt about the connections is not « missing »')
+    }
+    mine = () => rpcText(JSON.stringify({ connections: [] }))
+    about = () => ({ status: 0 })
+    assert.equal(await tr.missingApp('NOTION_CREATE_PAGE'), null, 'a doubt about the app neither')
+    const n = asked.length
+    for (const bad of [undefined, '', 'a b', 7]) assert.equal(await tr.missingApp(bad), null)
+    assert.equal(asked.length, n)
+    ok('is the app of an action connected: the app is kept, the connections are read each time, and any doubt puts the question as before')
+  }
+
   // the background load: the whole catalogue and every logo kept on disk, renewed once a day
   {
     const root = join(dir, 'cache-load')
