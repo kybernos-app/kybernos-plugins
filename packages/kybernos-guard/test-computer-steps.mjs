@@ -249,6 +249,12 @@ console.log('a plan, then an executor')
   check('a sentence written for a success is never shown after a failure', !p.concluded && bad.ends.length === 0 && !/It is done/.test(renderSteps(p.value)))
   check('reading only does not end the turn, whatever the sentence', !(await play(desk(), 'x', [{ call: { app, say: 'It is done.' } }, { say: 'ok' }])).concluded)
   check('no planner unless the person chooses one', createGuardEngine({ dir: null }).getSettings().computerPlannerModel === '' && d.tool.parameters.properties.steps !== undefined)
+  const often = desk(), plain = often.tools.execute, deferred = []
+  const notice = (kind) => ({ role: 'user', source: { kind }, content: [{ type: 'text', text: kind }] })
+  often.tools.execute = async (o) => ({ ...await plain(o), additionalContexts: [notice('repeat-tool-reminder'), notice('other')] })
+  let over = false
+  const asked = await often.tool.execute({ app, say: 'It is done.', steps: [{ do: 'click', target: 'Refresh' }] }, { callId: 'often', agent: often.agent, signal: new AbortController().signal, deferContext: (c) => deferred.push(c.source.kind), concludeTurn: () => { over = true } })
+  check('the engine\'s warning about equal calls is for a model: ours does not open the turn again; any other notice still goes to the model', asked.ok && over && JSON.stringify(deferred) === '["other"]', deferred)
   const helper = desk({ onPress: visible })
   helper.agent.session.header = { origin: 'subagent', parentSession: 'chat0' }
   check('a helper answers the chat that sent it: its turn does not end there', !(await play(helper, 'x', [{ call: { app, say: 'It is done.', steps: [{ do: 'click', target: 'Refresh' }] } }, { say: 'ok' }])).concluded && helper.ends.length === 0)

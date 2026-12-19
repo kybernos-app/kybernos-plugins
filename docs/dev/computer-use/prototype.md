@@ -181,10 +181,17 @@ Where the time outside the model went, on average per task (6.4 s): starting the
 - Task 10 at Groq: the planner used `type` on a field without the cursor, then took the content of the field (« BLUE FOLDER ») for its name.
 - `say` ended no turn: the model sent it once, in task 5, where the step was refused. So two calls remain, not one.
 
-After this, two changes, not played with a real model yet:
+After this, two changes:
 
 - The chat's model plans alone. The planner of another provider stays a setting (`computerPlannerModel`, empty by default).
 - `say` is asked for in every call, and is `""` in three cases only: something is left to do after the call, the person asks for what only the window can tell, or the call only reads. A call without it still runs. The risk to watch: a sentence given with half of the request would end the turn too early, so the tool asks for the whole request in one call.
+
+**Played with them** (commit 0496ebba, the same ten tasks, one run, window open 65 s, $0.044): 10/10, 3.7 s and 1.8 calls on average, $0.004, no action done twice. Task by task: 3.1, 2.1, 4.6, 4.1, 2.9, 4.1, 2.9, 3.5, 4.3 and 5.8 s.
+
+- The model gave its sentence in all eight tasks where one was expected, and left it empty in tasks 3 and 8, which ask about the window. Never with half of the request.
+- Tasks 1 and 2 took one call: 2.6 s on average, against 3.6 s before.
+- Tasks 4, 9 and 10 should have: the sentence was there, but the executor reads the window several times after a press that shows nothing, and the engine's `repeat-tool-reminder` took these equal readings for a model going round in circles. Its notice opened the turn again, for a second call of 0.7 to 1.4 s. Corrected since: that notice is not passed on for the executor's own calls. Not played again.
+- Tasks 5, 6 and 7 hold a refused step: two calls are right.
 
 Seen on the real engine, without a window: the tools are offered and the step listener is in place. Still not seen with a real model: the sentence that ends the turn in the chat and on the phone, the small model's choices, the driver's notice of a foreign key.
 

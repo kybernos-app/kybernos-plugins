@@ -348,6 +348,8 @@ export function stepsTool (tools, { decide = async () => null, plan, planner = f
       n += 1
       const batch = await tools.execute({ calls: [{ id: callId + '#' + plan + '-' + n, name: 'cua', arguments: JSON.stringify({ method, params }) }], agent, signal })
       for (const context of batch.additionalContexts || []) { // a warning of the guard on what the window says: once per call is enough
+        // The engine counts equal calls in a row to warn a model that goes round in circles. Here they are this program's own readings, and the warning would open the turn again (2026-12-19).
+        if (context && context.source && context.source.kind === 'repeat-tool-reminder') continue
         const key = JSON.stringify(context && context.content)
         if (!told.has(key) && typeof deferContext === 'function') { told.add(key); deferContext(context) }
       }
