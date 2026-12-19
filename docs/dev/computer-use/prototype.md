@@ -33,6 +33,23 @@ Nothing to add for Computer use. Its card is the engine's own approval, so each 
 
 The driver needs a real window: the throwaway app opens on the screen of whoever sits at the Mac, and the engine may draw its border and pointer on it. Ask them first, each time. The unit tests open nothing.
 
+## Trial with a real model (2026-12-19)
+
+DeepSeek V4.1 Flash through OpenCode Go, accessibility tree only, the throwaway app, a separate profile. List prices: $0.15 / $0.60 / $0.003 (cached) per million tokens.
+
+| Task | Result | Time | Model calls | List cost |
+|---|---|---|---|---|
+| Write a text in a field | done, after a first try that failed | 20 s | 7 | $0.005 |
+| Click Send | done, one approval card | 16 s | 7 | $0.005 |
+| Type in the password field | refused by the guard, the model told the person | 14 s | 5 | $0.004 |
+
+What the first tries broke on:
+
+- The model sent `params` as quoted text in 13 of its 14 calls and never got out of it ($0.01, 115 s). The guard now refuses such a call with the exact call to send. In the second run the model sent objects, so that message has not met a real model yet. The relay of the trial also showed it a false success for `listApps`, which did not help.
+- A prompt that reads as « office » got the office tool profile, without `cua`, although Computer use was on. `cua` is now in the core of every profile (it exists only while the switch is on).
+
+One run per task: this shows that the chain works, not how often it does.
+
 ## Left to do
 
 - A script already on the disk, or put together in pieces, is not seen by the shell rule; nor is what an outside worker (Claude Code, Codex) runs in its own shell.
@@ -40,4 +57,4 @@ The driver needs a real window: the throwaway app opens on the screen of whoever
 - The banner and the limits cover this Mac. A cloud computer's own screen has its own driver and rules.
 - A second `getApp` on the same app answers `STALE_APP` in the engine: the model has to keep its handle.
 - The time spent waiting for a card counts in the 15 minutes.
-- Not tried: a real browser, screenshots (Screen Recording is not granted), a real model and its real cost, a real phone, the phone link itself (only its marker header).
+- Not tried: a real browser, screenshots (Screen Recording is not granted), longer tasks with a real model, a real phone, the phone link itself (only its marker header).

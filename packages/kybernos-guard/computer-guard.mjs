@@ -22,6 +22,15 @@ const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const str = (v) => (typeof v === 'string' ? v : '')
 const fold = (v) => str(v).normalize('NFKD').replace(/\p{M}/gu, '').normalize('NFC').toLowerCase().trim()
 
+/** What to tell a model that sent `params` as text: the same call with `params` as an object when the text holds one, else the shape. */
+export const paramsHint = (method, text) => {
+  let p = null
+  try { p = JSON.parse(text) } catch { /* not JSON: the shape alone is given */ }
+  if (isObj(p) && p.method === method && isObj(p.params)) p = p.params
+  const shape = isObj(p) && text.length <= 2000 ? JSON.stringify({ method, params: p }) : '{"method":"getApp","params":{"selector":"<bundle id>"}}'
+  return 'params was sent as quoted text. It must be a JSON object, with no quotes around it and no backslashes. Send exactly: ' + shape
+}
+
 /** The tools of the engine's driver, its program tool, and the second driver's (trycua), which this guard does not know how to read. */
 // The second driver is refused on a Mac only: on a cloud computer it is the one that works Kaby's own virtual screen (kybernos-cloud, SCREEN_PREFIXES), which is nobody's desktop.
 export const computerToolKind = (name, platform = process.platform) => {
@@ -299,6 +308,9 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       const over = overBudget(s)
       if (over !== null) return over
       const method = isObj(args) ? str(args.method) : ''
+      // Some models send `params` as quoted text (seen with a real model, 2026-12-19: 13 of 14 calls refused). The engine freezes the
+      // arguments of a call, so they are not rewritten here: the refusal carries the call to send instead.
+      if (isObj(args) && typeof args.params === 'string') return block('params-text', paramsHint(method, args.params), 'Paramètres envoyés en texte.')
       const p = isObj(args) && isObj(args.params) ? args.params : {}
       const v = decide(s, method, p)
       if (v.action !== 'block' && !FREE.has(method) && method !== 'getApp') { s.driving = true; s.app = (s.apps.get(str(p.appHandle)) || {}).name || null }

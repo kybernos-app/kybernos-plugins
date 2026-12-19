@@ -122,6 +122,14 @@ check('a Tab in the text (it would reach the password field) is refused', is(pro
   check('an old screen, an unknown element, another app’s screen: read again', is(d.on('click', '7'), 'block', 'read-first') && is(probe().on('click', '99'), 'block', 'read-first') && is(probe().call('click', { appHandle: 'A', snapshotId: 'other', elementId: '7' }), 'block', 'read-first'))
 }
 check('a partial reading (showDiff) is refused: the rules need the whole tree', is(probe().call('getState', { appHandle: 'A', showDiff: true }), 'block', 'diff'))
+{
+  const g = createComputerGuard({ now: () => 1 })
+  const sent = (method, params) => g.pre('s', 'cua', { method, params })
+  const plain = sent('getApp', '{"selector": "test.app"}'), nested = sent('getApp', '{"method": "getApp", "params": {"selector": "test.app"}}'), broken = sent('getApp', 'test.app')
+  check('params sent as text is refused with the exact call to send', is(plain, 'block', 'params-text') && plain.reason.en.endsWith('{"method":"getApp","params":{"selector":"test.app"}}'), plain)
+  check('the whole call nested in the text gives the same correction', nested.reason.en === plain.reason.en, nested)
+  check('text that is not JSON gets the shape', is(broken, 'block', 'params-text') && broken.reason.en.includes('"selector":"<bundle id>"'), broken)
+}
 check('setValue in an ordinary field passes', is(probe().on('setValue', '1', { value: 'hello' }), 'allow'))
 
 console.log('\n── the limits of a task ──')
