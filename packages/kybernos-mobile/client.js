@@ -636,7 +636,8 @@ window.__ModuleLoader__.load({
             const first = el.children.length >= 2 ? el.children[0] : null
             if (first !== null && first !== undefined) {
               const fs = styleOf(first)
-              if (parseFloat(fs.flexGrow) >= 1 && /^0(px|%)?$/.test(String(fs.flexBasis))) out.push('stack')
+              // (the bars of a chart are boxes side by side too: with no words in them there is no setting to stack)
+              if (parseFloat(fs.flexGrow) >= 1 && /^0(px|%)?$/.test(String(fs.flexBasis)) && String(first.textContent || '').trim() !== '') out.push('stack')
             }
           }
           // an item of a flex row that was squeezed below its content: its content runs out of its box
@@ -1104,18 +1105,26 @@ window.__ModuleLoader__.load({
             const bar = modal.querySelector('[data-kbmob-name]')
             const name = bar === null ? '' : String(bar.getAttribute('data-kbmob-name')).toLowerCase()
             const head = box.querySelector('h1, h2')
-            if (head !== null && name !== '' && String(head.textContent).trim().toLowerCase().indexOf(name) === 0) mark(head, 'data-kbmob-ptitle', '1')
+            // (the Theme page draws its own bar, with its title in it)
+            if (head !== null && head.closest('.kbth-hub') === null && name !== '' && String(head.textContent).trim().toLowerCase().indexOf(name) === 0) mark(head, 'data-kbmob-ptitle', '1')
             for (const c of Array.prototype.slice.call(box.querySelectorAll(CONTROLS), 0, 600)) {
               // the row is at most three boxes above its control
               let row = c.parentElement
               for (let i = 0; i < 3 && row !== null && row !== box; i += 1, row = row.parentElement) {
                 if (row.hasAttribute('data-kbmob-row')) break
-                if (getComputedStyle(row).display !== 'flex') continue
+                // (a page drawn as a column, with one short button at its end, is no row)
+                const flow = getComputedStyle(row)
+                if (flow.display !== 'flex' || /^column/.test(flow.flexDirection)) continue
                 const kind = rowKind(row)
                 if (kind === null) continue
                 mark(row, 'data-kbmob-row', kind)
                 break
               }
+            }
+            // a description cut at two lines says there is more (its row carries the word)
+            for (const row of Array.prototype.slice.call(box.querySelectorAll('[data-kbmob-row]'), 0, 200)) {
+              const cut = Array.prototype.slice.call(row.querySelectorAll(':scope > :first-child > :not(:first-child)')).some((d) => d.hasAttribute('data-kbmob-whole') || d.scrollHeight > d.clientHeight + 4)
+              if (cut) { if (!row.hasAttribute('data-kbmob-more')) mark(row, 'data-kbmob-more', kt('Plus', 'More')) } else if (row.hasAttribute('data-kbmob-more')) row.removeAttribute('data-kbmob-more')
             }
             // a card: a box as wide as the page with a plain line around it. The outermost one only; a dashed box, a notice in colour and a field keep theirs
             for (const c of Array.prototype.slice.call(box.querySelectorAll('div:not([data-kbmob-group]), section:not([data-kbmob-group]), article:not([data-kbmob-group])'), 0, 1200)) {
@@ -1141,8 +1150,12 @@ window.__ModuleLoader__.load({
           try {
             const t = e.target
             if (!narrow() || typeof t.closest !== 'function' || t.closest('button, a') !== null) return
-            const d = t.closest('[data-kbmob-row] > :first-child > :not(:first-child)')
-            if (d !== null) d.toggleAttribute('data-kbmob-whole')
+            const row = t.matches('[data-kbmob-more]') ? t : null
+            const d = row !== null ? row.querySelector(':scope > :first-child > :not(:first-child)') : t.closest('[data-kbmob-row] > :first-child > :not(:first-child)')
+            if (d === null) return
+            const whole = d.toggleAttribute('data-kbmob-whole')
+            const of = d.closest('[data-kbmob-more]')
+            if (of !== null) of.setAttribute('data-kbmob-more', whole ? kt('Moins', 'Less') : kt('Plus', 'More'))
           } catch (err) { /* it stays as it is */ }
         }
         document.addEventListener('click', onDesc)
@@ -1548,7 +1561,8 @@ window.__ModuleLoader__.load({
               if (page === 'usage') {
                 const sub = document.querySelector('[data-kb="account-sub"]')
                 const m = sub === null ? null : /(\d{1,3})\s?%/.exec(String(sub.textContent))
-                if (m !== null) mark(c.el, 'data-kbmob-value', m[1] + '%')
+                // the page it opens says what is left, so the list does too
+                if (m !== null) { const left = Math.max(0, 100 - Number(m[1])); mark(c.el, 'data-kbmob-value', kt('reste ' + left + ' %', left + '% left')) }
               } else if (page === 'language') {
                 const lang = String(document.documentElement.lang || '').slice(0, 2)
                 if (lang !== '' && typeof Intl.DisplayNames === 'function') {

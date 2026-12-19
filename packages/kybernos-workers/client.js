@@ -417,6 +417,8 @@ window.__ModuleLoader__.load({
       '.kbwk-mctrl{display:flex;align-items:center;gap:4px;margin-left:auto}',
       '.kbwk-mini-btn{height:24px;min-width:24px;padding:0 6px;border-radius:6px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);font-size:11px}',
       '.kbwk-mini-btn.on{background:var(--kybernos-accent,var(--dsw-alias-brand-primary));color:var(--kybernos-on-accent,var(--dsw-alias-label-primary-foreground));border-color:transparent;font-weight:600}',
+      // on a phone a model's name has a line of its own, its controls under it (it was left 5 px)
+      '@media (max-width:700px){.kbwk-mrow{flex-wrap:wrap;row-gap:4px}.kbwk-mrow>.kbwk-mctrl{flex:1 1 100%;justify-content:flex-end}.kbwk-iphead .kbwk-note{white-space:normal!important}}',
       '.kbwk-pgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}',
       '@media (max-width:560px){.kbwk-pgrid{grid-template-columns:minmax(0,1fr)}}',
       '.kbwk-ptile{display:flex;align-items:center;gap:9px;height:42px;padding:0 11px;border-radius:10px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:inherit;text-align:left;font-weight:600;font-size:13px}',

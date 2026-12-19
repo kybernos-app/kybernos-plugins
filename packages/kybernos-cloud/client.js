@@ -2426,7 +2426,7 @@ body:not([data-ds-dark-theme]) .kbl-tag.on{color:var(--kybernos-ok-ink,#166534)}
 .kbl-btn:focus-visible,.kbl-link:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4f7cff);outline-offset:2px}
 .kbl-sec{display:block}
 .rfp-hero{display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 24px 22px;border-radius:18px;text-align:center;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary,#f07a2a) 35%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--dsw-alias-brand-primary,#f07a2a) 16%,transparent),color-mix(in srgb,var(--dsw-alias-brand-primary,#f07a2a) 3%,transparent))}
-.rfp-hero-mark{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;background:var(--dsw-alias-brand-primary,#f07a2a);color:#fff}
+.rfp-hero-mark{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;background:var(--dsw-alias-brand-primary,#f07a2a);color:var(--dsw-alias-label-primary-inverted,#fff)}
 .rfp-hero-h{margin:0;font-size:26px;line-height:1.2;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
 .rfp-both{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:520px}
 .rfp-side{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;background:var(--dsw-alias-bg-layer-1,transparent);border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.25));font-size:13px;color:var(--dsw-alias-label-secondary)}
@@ -2460,6 +2460,7 @@ body:not([data-ds-dark-theme]) .kbl-tag.on{color:var(--kybernos-ok-ink,#166534)}
 .kbl-said:empty{position:absolute;width:1px;height:1px;overflow:hidden}
 @media (max-width:560px){.kbl-acc .kbl-row{flex-wrap:wrap}.kbl-acc .kbl-rowtext{flex-basis:auto;min-width:min(100%,260px)}.kbl-acc .kbl-rowctl{justify-content:flex-start}.kbl-acc .kbl-row.short{flex-wrap:nowrap}.kbl-acc .kbl-row.short .kbl-rowtext{min-width:0}}
 /* A phone: nothing on these pages under 15.5 px as seen (mock-up of 2026-11-26), titles and buttons at 17. */
+@media (max-width:600px){.kbl-redeem .kbl-input{flex:1 1 100%;max-width:none;height:44px;font-size:16px}.rfp-svc{height:44px}}
 @media (max-width:600px){.kbl-page :is(.kbl-rowtitle,.kbl-line,.kbl-subtitle,.kbl-quiet,.kbl-avatar,.kbl-card button){font-size:var(--kbmob-t-sub,14px)}.kbl-page :is(.kbl-rowdesc,.kbl-tag,.kbl-sect,.kbl-sect *,.kbl-card button *){font-size:var(--kbmob-t-min,13px)}}
 ${PADLOCK_CSS}
 `

@@ -370,6 +370,8 @@ window.__ModuleLoader__.load({
   .kbvlt-searchrow { padding: 10px 12px 6px; display: flex; flex-direction: column; gap: 8px }
   .kbvlt-searchbox { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-tertiary) }
   @media (max-width: 700px) { .kbvlt-searchbox { height: auto; min-height: 44px } }
+  /* the phone layer's rule of the rows (text, then a control) reads this column as a row and gave the field the column's height: 370 px */
+  @media (max-width: 700px) { .kbvlt-left .kbvlt-searchrow > .kbvlt-searchbox:not(#kb-x):not(#kb-y) { flex: none !important } }
   .kbvlt-searchbox input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 13px; color: var(--dsw-alias-label-primary); outline: 0 }
   .kbvlt-chips { display: flex; gap: 4px; flex-wrap: wrap }
   .kbvlt-list { overflow-y: auto; max-height: 520px; padding: 0 6px 8px }
