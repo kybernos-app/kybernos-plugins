@@ -9,6 +9,8 @@
 // What it refuses: programs (`cua_run_code`: Node code inside can start osascript, which no tool hook sees; proven 2026-12-19), the other driver's tools, forbidden
 // applications and sites, password fields, typing when the focused field is not known, a task over its budget.
 // What it asks the person: send, delete, pay, confirm (by the label, in several languages, or by Enter), anything aimed by coordinates, a control with no name.
+// The keyboard is the person's. Nothing here may bring an application to the front, and a window where somebody else writes pauses the task: the reading that shows that text is
+// kept from the model (2026-12-19: the test window took the keyboard, and a message typed for another app went out to a model provider).
 // With approvals off (Full access) the engine turns an `ask` into a refusal, so these never run silently.
 
 // Money is counted on every model call of the task, whatever its outcome: a task that fails has used its tokens too. `maxTokens` stands in when the model has no known price.
@@ -134,6 +136,8 @@ export function parseTreeLine (line) {
     text: isText,
     url: texts.url || '',
     value: texts.value || '',
+    selected: texts.selectedText || '',
+    writable: !/\bvalueWritable=false\b/.test(bare),
     label: [texts.title, texts.description, texts.help, texts.placeholder, isText ? '' : texts.value].filter(Boolean).join(' ').slice(0, 400),
     identifier: texts.id || ''
   }
@@ -162,6 +166,32 @@ export function readTree (tree) {
   return { elements, focus, sites, sensitive }
 }
 
+// ── somebody else is writing ──
+export const SETTLE_MS = 5000 // how long a press may still change the fields of a window by itself
+const HAS_LETTER = /\p{L}/u
+
+/** What was put into `before` to make `after`, or null when `after` is not `before` with something added. */
+const added = (before, after) => {
+  if (after.length <= before.length) return null
+  let i = 0
+  while (i < before.length && before[i] === after[i]) i += 1
+  return after.endsWith(before.slice(i)) ? after.slice(i, after.length - (before.length - i)) : null
+}
+
+/**
+ * Did somebody else write in this field? `was`: { value, expected } of the reading before, `expected` being what Kaby put there since (undefined: nothing).
+ * `typed`: how many characters Kaby typed since. `moving`: Kaby pressed something just before, which may change a field by itself.
+ */
+export function foreignText (was, el, { typed = 0, moving = false } = {}) {
+  const now = el.value
+  if (now === was.value || now === was.expected) return false
+  if (was.expected !== undefined) { const more = added(was.expected, now); return more !== null && HAS_LETTER.test(more) } // a date or a number the app reformats is not somebody
+  if (typed > 0) return now.length - el.selected.length > was.value.length + typed // a completion the app proposes is selected
+  if (!moving) return true
+  const more = was.value === '' ? null : added(was.value, now)
+  return more !== null && HAS_LETTER.test(more)
+}
+
 // ── verdicts ──
 const ALLOW = Object.freeze({ action: 'allow' })
 const verdict = (action, ruleId, en, fr) => ({ action, ruleId: 'computer-' + ruleId, kind: 'computer', reason: { en, fr } })
@@ -169,9 +199,9 @@ const block = (ruleId, en, fr) => verdict('block', ruleId, en, fr)
 const ask = (ruleId, en, fr) => verdict('ask', ruleId, en, fr)
 
 const FREE = new Set(['getCapabilities', 'listApps', 'findApps', 'getActionSchema'])
-const READS = new Set(['listWindows', 'listActions', 'mouseMove', 'scroll', 'launchApp', 'show', 'activate'])
+const READS = new Set(['listWindows', 'listActions', 'mouseMove', 'scroll', 'launchApp', 'show'])
 const BY_STEPS = new Set(['getCapabilities', 'getApp', 'listWindows', 'getState', 'invoke', 'setValue', 'typeText'])
-const SAFE_ACTIONS = new Set(['showmenu', 'scrolltovisible', 'raise', 'increment', 'decrement', 'cancel', 'showdefaultui', 'showalternateui'])
+const SAFE_ACTIONS = new Set(['showmenu', 'scrolltovisible', 'increment', 'decrement', 'cancel', 'showdefaultui', 'showalternateui'])
 const FREE_KEYS = new Set(['escape', 'esc', 'up', 'down', 'left', 'right', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'uparrow', 'downarrow', 'leftarrow', 'rightarrow', 'pageup', 'pagedown', 'home', 'end', 'tab'])
 const ENTER_KEYS = new Set(['return', 'enter', 'kpenter', 'numpadenter'])
 const ADDRESS_RE = /address|adresse|url|search|recherche|rechercher|buscar|suche/
@@ -183,7 +213,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
     const key = str(session) || 'none'
     let s = sessions.get(key)
     if (s === undefined) {
-      s = { apps: new Map(), snapshots: new Map(), seen: new Map(), steps: 0, since: null, usd: 0, tokens: 0, unpriced: 0, driving: false, app: null, stopped: false, told: false }
+      s = { apps: new Map(), snapshots: new Map(), seen: new Map(), steps: 0, since: null, usd: 0, tokens: 0, unpriced: 0, driving: false, app: null, stopped: false, told: false, paused: null, fields: new Map() }
       sessions.set(key, s)
       if (sessions.size > MAX_SESSIONS) for (const [k, old] of sessions) if (!old.driving && k !== key) { sessions.delete(k); break }
     }
@@ -205,6 +235,48 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
     }
     return null
   }
+
+  /** What was last read of the text fields of one window, what Kaby did to them since, and whether somebody else wrote there. */
+  const fieldsOf = (s, value, read) => {
+    const key = value.appHandle + ' ' + (value.windowId || value.focusedWindowId || '')
+    const old = s.fields.get(key)
+    const site = read.sites.join(' ')
+    const app = s.apps.get(str(value.appHandle)) || {}
+    const count = new Map(), fields = new Map()
+    const sign = (el) => [el.role, el.subrole, el.identifier, el.label].join('|')
+    const texts = [...read.elements.values()].filter((el) => el.text && !el.secure && el.writable && !(app.browser && !el.inPage))
+    for (const el of texts) count.set(sign(el), (count.get(sign(el)) || 0) + 1)
+    let foreign = false
+    for (const el of texts) {
+      const k = sign(el)
+      if (count.get(k) > 1) continue // two fields that look the same cannot be told apart from one reading to the next
+      const was = old !== undefined && old.site === site ? old.fields.get(k) : undefined
+      if (was !== undefined && foreignText(was, el, { typed: old.typed, moving: now() - old.pressed <= SETTLE_MS })) foreign = true
+      fields.set(k, { value: el.value, expected: undefined })
+    }
+    if (!foreign) s.fields.set(key, { site, fields, typed: 0, pressed: old === undefined ? -Infinity : old.pressed, sign })
+    return foreign
+  }
+  /** Kaby is about to act, or has just acted, in an application: what its fields may show next. */
+  const acted = (s, method, p, before) => {
+    if (FREE.has(method) || ['getApp', 'getState', 'listWindows', 'listActions', 'mouseMove', 'scroll', 'screenshot', 'selectText'].includes(method)) return
+    const el = method === 'setValue' ? (s.snapshots.get(str(p.snapshotId)) || { elements: new Map() }).elements.get(String(p.elementId)) : undefined
+    for (const [key, w] of s.fields) {
+      if (!key.startsWith(str(p.appHandle) + ' ')) continue
+      if (method === 'setValue') { const f = el === undefined ? undefined : w.fields.get(w.sign(el)); if (f !== undefined) f.expected = str(p.value) } else {
+        w.pressed = now()
+        if (before && method === 'typeText') w.typed += str(p.text).length
+        if (before && method === 'pressKey' && (str(p.key).length === 1 || fold(p.key) === 'space')) w.typed += 1
+        if (method === 'paste') w.typed = Infinity
+      }
+    }
+  }
+  const pause = (s, app, why) => { s.paused = { app: app || null, why }; s.driving = false; s.snapshots.clear(); s.seen.clear() }
+  const PAUSED = {
+    typing: ['Paused: somebody is using the window of {app}. What they typed was kept from you. Do nothing more on this computer: say that you paused and why, and wait for their next message.', 'En pause : quelqu’un écrit dans la fenêtre de {app}.'],
+    front: ['Paused: {app} came to the front and may have taken the keyboard of the person. Do nothing more on this computer: say that you paused and why, and wait for their next message.', 'En pause : {app} est passée au premier plan.']
+  }
+  const pausedVerdict = (s) => { const name = s.paused.app || 'this app'; const [en, fr] = PAUSED[s.paused.why]; return block(s.paused.why === 'front' ? 'took-front' : 'person-typing', en.replace('{app}', name), fr.replace('{app}', name)) }
 
   /** What pressing this element means: allowed, asked, or refused. */
   const press = (el, app) => {
@@ -239,7 +311,8 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
     const app = s.apps.get(str(p.appHandle))
     if (app === undefined) return block('unknown-app', 'This app was not selected in this task. Call getApp first.', 'Application non sélectionnée.')
     if (app.denied) return appRefused()
-    if (p.useSystemInput === true) return ask('system-input', 'Take over the real mouse or keyboard in ' + app.name + '.', 'Prendre la main sur la vraie souris ou le vrai clavier dans ' + app.name + '.')
+    if (p.useSystemInput === true) return block('system-input', 'The real mouse and keyboard belong to the person. Work in the background.', 'La vraie souris et le vrai clavier restent à la personne.')
+    if (method === 'activate' || (method === 'performAction' && /^(?:ax)?raise$/.test(fold(p.action)))) return block('foreground', 'Never bring an application to the front: it would take the keyboard of the person. Work in the background, or ask the person to do this step.', 'Une application ne passe jamais au premier plan.')
     if (method === 'getState') return p.showDiff === true ? block('diff', 'Read the whole tree: showDiff is not available with Computer use in Kybernos.', 'Lecture complète requise.') : ALLOW
     if (READS.has(method)) return ALLOW
 
@@ -308,6 +381,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       if (kind === 'other') return block('other-driver', 'This Computer use driver is not supported by the Kybernos guard.', 'Pilote non pris en charge.')
       const s = stateOf(session)
       if (s.stopped || halted) return block('stopped', 'The person pressed Stop. Do nothing more on this computer until they write again.', 'Arrêté par la personne.')
+      if (s.paused !== null) return pausedVerdict(s)
       const over = overBudget(s)
       if (over !== null) return over
       const method = isObj(args) ? str(args.method) : ''
@@ -317,6 +391,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       const p = isObj(args) && isObj(args.params) ? args.params : {}
       const v = decide(s, method, p)
       if (v.action !== 'block' && !FREE.has(method) && method !== 'getApp') { s.driving = true; s.app = (s.apps.get(str(p.appHandle)) || {}).name || null }
+      if (v.action !== 'block') acted(s, method, p, true)
       // Marked before the call runs, so that a call sent at the same time does not rely on a focus this one is about to move.
       if (v.action !== 'block' && !FREE.has(method) && !['getApp', 'getState', 'listWindows', 'listActions', 'mouseMove', 'scroll', 'show', 'screenshot', 'typeText', 'paste', 'selectText', 'setValue'].includes(method)) {
         const seen = s.seen.get(p.appHandle)
@@ -330,7 +405,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
      */
     nudge (session, args) {
       const s = stateOf(session)
-      if (s.told || s.stopped || halted || !isObj(args) || !BY_STEPS.has(str(args.method))) return null
+      if (s.told || s.stopped || s.paused !== null || halted || !isObj(args) || !BY_STEPS.has(str(args.method))) return null
       s.told = true
       return block('use-steps', 'Use computer_do for this: { "app": "<name or bundle id>", "steps": [...] } selects the app, runs all your steps and shows the window afterwards, in one call. Keep cua for what it cannot do (drag, scroll, menus, screenshots); a second cua call goes through.', 'Outil plus rapide disponible.')
     },
@@ -343,10 +418,13 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
         s.apps.set(value.appHandle, { name: str(value.name).slice(0, 60) || 'this app', denied: isDeniedApp(value), browser: isBrowserApp(value) })
         return s.apps.get(value.appHandle).denied ? appRefused() : null
       }
-      if (args.method !== 'getState') return null
+      const p = isObj(args.params) ? args.params : {}
+      if (isObj(value) && value.foregroundChanged === true) { pause(s, (s.apps.get(str(p.appHandle)) || {}).name, 'front'); return pausedVerdict(s) }
+      if (args.method !== 'getState') { acted(s, args.method, p, false); return null }
       if (!isObj(value) || str(value.snapshotId) === '' || typeof value.tree !== 'string') return block('unreadable', 'The answer of the driver could not be read.', 'Réponse illisible.')
       const app = s.apps.get(str(value.appHandle))
       const read = readTree(value.tree)
+      if (fieldsOf(s, value, read)) { pause(s, app && app.name, 'typing'); return pausedVerdict(s) }
       const at = now()
       s.snapshots.set(value.snapshotId, { appHandle: value.appHandle, at, elements: read.elements })
       while (s.snapshots.size > MAX_SNAPSHOTS) s.snapshots.delete(s.snapshots.keys().next().value)
@@ -360,7 +438,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       halted = false
       const s = sessions.get(str(session) || 'none')
       if (s === undefined) return
-      s.steps = 0; s.since = null; s.usd = 0; s.tokens = 0; s.unpriced = 0; s.driving = false; s.stopped = false; s.told = false; s.snapshots.clear(); s.seen.clear()
+      s.steps = 0; s.since = null; s.usd = 0; s.tokens = 0; s.unpriced = 0; s.driving = false; s.stopped = false; s.told = false; s.paused = null; s.snapshots.clear(); s.seen.clear(); s.fields.clear()
     },
     /** One model call of the task: its price in dollars, or null when the model has none that is known. */
     spend (session, usd, tokens) {
@@ -379,9 +457,17 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       for (const [id, s] of sessions) if (s.driving) { s.stopped = true; s.driving = false; ids.push(id) }
       return ids
     },
-    isStopped (session) { return halted || stateOf(session).stopped },
+    isStopped (session) { const s = stateOf(session); return halted || s.stopped || s.paused !== null },
+    /** The driver saw a key or a button that is not Kaby's in a window of this task. True when that pauses it now, false when there is nothing to pause. */
+    personActed (session) {
+      const s = sessions.get(str(session) || 'none')
+      if (s === undefined || s.steps === 0 || s.paused !== null || s.stopped) return false
+      pause(s, s.app, 'typing')
+      return true
+    },
     status () {
       for (const [id, s] of sessions) if (s.driving) return { active: true, sessionId: id, app: s.app, steps: s.steps, maxSteps: budget.maxSteps, usd: s.unpriced > 0 && s.usd === 0 ? null : Math.round(s.usd * 1000) / 1000, maxUsd: maxUsd() }
+      for (const [id, s] of sessions) if (s.paused !== null) return { active: false, paused: s.paused.why, sessionId: id, app: s.paused.app, stopped: halted, maxUsd: maxUsd() }
       return { active: false, stopped: halted, maxUsd: maxUsd() }
     },
     forget (session) { sessions.delete(str(session) || 'none') }

@@ -88,11 +88,22 @@ Last run, the same night, with both answers above in place (commit 713a93f6), te
 
 `computer_do` was used in all 19 finished tasks. Average over the nine tasks both played: 17 s and $0.004 against 6 s and $0.009 at list price. The KO of task 1 was a bug: `type` and `key` sent a window id, which macOS refuses for the keyboard; fixed after the run, not seen live since.
 
-(*) 24 keystrokes that no step sent reached the test window after the refusal, so the script's own check said KO; the field was right when the card came. Someone typed, or the window took the focus: to be checked, because what is typed in a window during a task is read with it and goes to the model.
+(*) 24 keystrokes that no step sent reached the test window after the refusal, so the script's own check said KO; the field was right when the card came. The window had the keyboard while the person wrote a message in another app, and that text went to the model provider with the next readings. Fixed since, see below.
 
 Found on the way and fixed: Stop refused every chat opened after it; the actions a tree advertises were read as words of the element, so a button with no name did not ask when the model requested details; showing the model the right call does not help when its provider sends arguments as text (19 more wrong calls), which `computer_do` avoids by reading either form.
 
 The faster variant (`deepseek-v4.1-flash-fast` on OpenCode Go, $0.30 / $1.20 / $0.006) is the second column above (`KB_FAST=1` in the trial script). To use it in Kybernos, add its id to the models of the `opencode-go` provider; its price is found by itself.
+
+## The keyboard stays with the person (2026-12-19)
+
+The test window was an ordinary window of a program started directly, which macOS may activate; no step of the trial asked for the front. Now:
+
+- The rules refuse everything that asks for the front, and a window that comes forward all the same (`foregroundChanged`) pauses the task.
+- Somebody else's words in a field pause the task and never reach the model: the guard compares each reading with the one before and with what Kaby did in between. The driver's notice of foreign input is a second net, at the next model step.
+- The banner says that Kaby paused and why. A message of the person starts again, with a new reading.
+- The test window can no longer be the key window or the active application, and the trial script closes it at the first foreign key.
+
+The incident is replayed in `test-computer-steps.mjs` (« the keyboard is the person's »). It has not been seen on a real screen since.
 
 ## Left to do
 

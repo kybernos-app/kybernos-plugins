@@ -21,6 +21,14 @@ window.__ModuleLoader__.load({
       kt('étape ', 'step ') + s.steps + '/' + s.maxSteps,
       s.usd === null || s.usd === undefined ? kt('coût inconnu', 'cost unknown') : money(s.usd) + kt(' sur ', ' of ') + money(s.maxUsd)
     ].filter(Boolean).join(' · ')
+    /** Why Kaby paused by itself, or null. */
+    const pauseOf = (s) => {
+      if (s === null || !s.paused) return null
+      const app = s.app || kt('une app', 'an app')
+      return s.paused === 'front'
+        ? [kt('Kaby s’est mis en pause', 'Kaby paused'), app + kt(' est passée devant et a pu prendre ton clavier.', ' came to the front and may have taken your keyboard.')]
+        : [kt('Kaby s’est mis en pause : tu utilises ', 'Kaby paused: you are using ') + app, kt('Ce que tu viens d’écrire n’a pas été envoyé. Si tu lui réponds, il relira la fenêtre.', 'What you just wrote was not sent. If you answer, it reads the window again.')]
+    }
     /** How long until the next look: often while it drives, seldom while Computer use is off. */
     const waitOf = (s) => (s === null ? 15000 : s.active ? 1000 : s.on ? 2000 : 15000)
     const isShortcut = (e) => e.ctrlKey === true && e.altKey === true && e.metaKey !== true && e.code === 'KeyS'
@@ -34,7 +42,7 @@ window.__ModuleLoader__.load({
         let state = null
 
         const draw = () => {
-          const shown = note !== null || (state !== null && state.active === true)
+          const shown = note !== null || (state !== null && (state.active === true || pauseOf(state) !== null))
           if (!shown) { if (bar !== null) { bar.remove(); bar = null } return }
           if (bar === null) {
             bar = document.createElement('div')
@@ -62,8 +70,10 @@ window.__ModuleLoader__.load({
             document.body.append(bar)
           }
           const set = (name, value) => { const el = bar.querySelector('[data-kb="' + name + '"]'); if (el.textContent !== value) el.textContent = value; return el }
-          set('computer-title', note !== null ? note : kt('Kaby utilise ton Mac', 'Kaby is using your Mac'))
-          set('computer-detail', note !== null ? '' : detailOf(state))
+          const paused = pauseOf(state)
+          set('computer-title', note !== null ? note : paused !== null ? paused[0] : kt('Kaby utilise ton Mac', 'Kaby is using your Mac'))
+          set('computer-detail', note !== null ? '' : paused !== null ? paused[1] : detailOf(state))
+          bar.querySelector('[data-kb="computer-detail"]').style.whiteSpace = paused !== null ? 'normal' : 'nowrap'
           const b = set('computer-stop', kt('Arrêter', 'Stop'))
           b.title = kt('Arrêter (Contrôle + Option + S)', 'Stop (Control + Option + S)')
           b.style.display = state !== null && state.active === true ? '' : 'none'
@@ -107,6 +117,6 @@ window.__ModuleLoader__.load({
       }, 'kybernos-guard: computer use banner')
     }
     // __test: for test-computer-client.mjs; the loader ignores it.
-    return { name: NAME, inject: [], apply, __test: { detailOf, waitOf, isShortcut } }
+    return { name: NAME, inject: [], apply, __test: { detailOf, pauseOf, waitOf, isShortcut } }
   }
 })

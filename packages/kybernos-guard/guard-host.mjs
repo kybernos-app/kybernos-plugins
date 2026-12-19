@@ -390,11 +390,31 @@ export function mountGuardHooks (ctx, engine) {
     hooked += 1
   } catch { /* engine without post-execute */ }
 
+  // The driver watches for keys and clicks that are not its own in the windows it works in, and says so in a notice added to the next model step. Here that notice ends the turn before
+  // anything goes to the model: a window where the person writes may hold words meant for another app. A field that changed by itself is caught earlier, in the reading (computer-guard.mjs).
+  // The first step of a turn is let through: the person wrote in the chat after using the window, and that is their go.
+  // `cuaCompanionLauncher` is the last thing the driver provides, so this listener is put in front of the driver's own and sees its notice.
+  const somebodyElse = (messages) => Array.isArray(messages) && messages.some((m) => isObj(m) && isObj(m.source) && m.source.kind === 'cua-activity' && /A user or an automated program/.test(contentTextOf(m.content)))
+  const personRecord = (session) => engine.record({ session: str(session && session.id).replace(/^session-/, '').slice(0, 40), tool: 'cua', phase: 'pre', action: 'block', kind: 'computer', ruleId: 'computer-person-typing' })
+  engine.onStep = async (payload, next) => {
+    const decision = await next()
+    if (!isObj(decision) || decision.kind === 'reject' || !(payload && payload.step > 1) || !somebodyElse(decision.messages)) return decision
+    try {
+      if (!engine.computer.personActed(chatOf(payload.agent.session))) return decision // paused already, by a reading that was kept from the model: let it say so
+      personRecord(payload.agent.session)
+    } catch { /* refused below */ }
+    return { kind: 'reject' }
+  }
+  if (typeof ctx.inject === 'function') {
+    try { ctx.inject(['cuaCompanionLauncher'], (host) => { host.on('agent/pre-step', (payload, next) => engine.onStep(payload, next), { prepend: true }) }) } catch { /* engine without the driver: the reading is still checked */ }
+  }
+
   // A message the person wrote starts a new task: a new Computer use allowance.
   try {
     const offSession = ctx.on('session/event', (session, event) => {
       try {
         const data = (event && event.data) || {}
+        if (event.type === 'user/message' && somebodyElse([data])) { if (engine.computer.personActed(chatOf(session))) personRecord(session) } // in case the hook below was not the last to speak
         if (event.type === 'user/message' && data.source && data.source.kind === 'user') { if (chatOf(session) === session.id) engine.computer.newTask(session.id) }
         else if (event.type === 'turn/end') { if (chatOf(session) === session.id) { engine.computer.turnEnded(session.id); agents.delete(session.id) } }
         else if (event.type === 'assistant/message' && isObj(data.usage)) {

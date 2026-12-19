@@ -3,7 +3,7 @@
 //
 //   node packages/kybernos-guard/test-computer-steps.mjs
 import { createGuardEngine, mountGuardHooks } from './guard-host.mjs'
-import { readTree } from './computer-guard.mjs'
+import { foreignText, readTree } from './computer-guard.mjs'
 import { compactTree, findElement, MAX_STEPS, readSteps, renderSteps, stepsTool } from './computer-steps.mjs'
 
 let pass = 0
@@ -13,13 +13,13 @@ const check = (name, ok, detail) => {
 }
 
 /** A window as the driver describes it, its answers, and the engine's registry around it (hooks before and after each call, as in the real one). */
-function desk ({ answer = async () => 'allowed-once', onPress = () => {}, denied = [] } = {}) {
+function desk ({ answer = async () => 'allowed-once', onPress = () => {}, onRead = () => {} } = {}) {
   const hooks = {}
   const asks = [], sent = [], contexts = []
   const w = { message: '', search: '', focus: 1, extra: [], snapshot: 0, handle: 1, window: '10', stale: false }
+  const later = []
   const services = { approval: { request: (r) => { asks.push(r); return answer(r) } }, computerUse: {}, sessions: { get: () => undefined } }
-  const registered = []
-  const ctx = { on: (n, f) => { hooks[n] = f; return () => {} }, provide: () => {}, get: (n) => services[n] }
+  const ctx = { inject: (names, f) => { if (names.includes('cuaCompanionLauncher')) f({ on: (n, g, o) => later.push([n, g, o]) }) }, on: (n, f) => { hooks[n] = f; return () => {} }, provide: () => {}, get: (n) => services[n] }
   const engine = createGuardEngine({ dir: null })
   mountGuardHooks(ctx, engine)
   const q = JSON.stringify
@@ -33,13 +33,14 @@ function desk ({ answer = async () => 'allowed-once', onPress = () => {}, denied
     sent.push(method)
     if (method === 'getApp') return { appHandle: 'A' + w.handle, name: /terminal/i.test(p.selector) ? 'Terminal' : 'KBProbe', bundleId: /terminal/i.test(p.selector) ? 'com.apple.Terminal' : 'test.kbprobe.app', running: true }
     if (p.appHandle !== 'A' + w.handle) throw Error('STALE_APP')
-    if (method === 'getState') { w.snapshot += 1; return { appHandle: p.appHandle, windowId: p.windowId || null, focusedWindowId: w.window, snapshotId: 'S' + w.snapshot, tree: tree(), windows: [], truncated: false } }
+    if (method === 'getState') { onRead(w); w.snapshot += 1; return { appHandle: p.appHandle, windowId: p.windowId || null, focusedWindowId: w.window, snapshotId: 'S' + w.snapshot, tree: tree(), windows: [], truncated: false } }
     if ((method === 'typeText' || method === 'pressKey') && p.windowId !== undefined) throw Error('INVALID_ARGUMENT: macOS keyboard input follows application focus; use the App object') // the real driver's answer
     const id = p.elementId
     if (method === 'setValue') { if (id === '1') w.message = p.value; else w.search = p.value; return { dispatched: true } }
     if (method === 'invoke') { onPress(w, id); return { dispatched: id !== '7' } }
     if (method === 'click') { w.focus = Number(id); return { dispatched: true } }
     if (method === 'typeText') { if (w.focus === 1) w.message += p.text; else w.search += p.text; return { dispatched: true } }
+    if (method === 'show') return { dispatched: true, windowId: w.window, foregroundChanged: true }
     return { dispatched: true }
   }
   const agent = { session: { id: 'chat', header: {} }, cancel: () => {} }
@@ -60,7 +61,7 @@ function desk ({ answer = async () => 'allowed-once', onPress = () => {}, denied
   const tool = stepsTool(tools)
   let n = 0
   const run = (steps, app = 'KBProbe', signal = new AbortController().signal) => { sent.length = 0; return tool.execute({ app, ...(steps === undefined ? {} : { steps }) }, { callId: 'call' + (n += 1), agent, signal, deferContext: (c) => contexts.push(c) }) }
-  return { run, w, asks, sent, engine, contexts, hooks, registered, tool }
+  return { run, w, asks, sent, engine, contexts, hooks, later, tools, agent, tool }
 }
 
 console.log('one call')
@@ -118,6 +119,54 @@ console.log('the rules still hold')
   check('a first cua call that computer_do does better is told so, once', /use-steps/.test((await direct('getCapabilities')).reason) && (await direct('getCapabilities')).kind === 'allow')
   d.hooks['session/event']({ id: 'chat' }, { type: 'user/message', data: { source: { kind: 'user' } } })
   check('what only cua does goes through at once, and so does a step of computer_do', (await direct('listApps')).kind === 'allow' && (await direct('getCapabilities', 'c1#1')).kind === 'allow')
+}
+
+console.log('the keyboard is the person\'s')
+{
+  // What happened on 2026-12-19: the person types a message meant for another app, the window has the keyboard, the words land in the field.
+  const PRIVATE = ' words meant for another app'
+  const said = (v) => JSON.stringify(v) + renderSteps(v)
+  let reads = 0
+  const d = desk({ answer: async () => 'rejected', onRead: (w) => { reads += 1; if (reads === 5) w.message += PRIVATE } })
+  await d.run()
+  const v = await d.run([{ do: 'set', target: 'Message', text: 'Please ignore this note' }, { do: 'click', target: 'Refresh' }, { do: 'click', target: 'Send' }])
+  check('words that Kaby did not write: the list stops there, Send is never reached', !v.ok && /person-typing/.test(v.error) && d.w.message.endsWith(PRIVATE) && d.asks.length === 0, [v.error, d.w.message])
+  check('and those words are nowhere in the answer', !said(v).includes('another app') && d.contexts.length === 0, said(v))
+  const again = await d.run()
+  check('every later call is refused, reading included, and says nothing of them', /person-typing/.test(again.error) && d.sent.length === 0 && !said(again).includes('another app'))
+  check('the page is told that Kaby paused, not what was typed', d.engine.computer.status().paused === 'typing' && d.engine.computer.status().app === 'KBProbe' && !JSON.stringify([d.engine.computer.status(), d.engine.listEvents()]).includes('another app'))
+  d.hooks['session/event']({ id: 'chat' }, { type: 'user/message', data: { source: { kind: 'user' } } })
+  check('a message of the person lets it go on', (await d.run()).ok && d.engine.computer.status().paused === undefined)
+
+  const during = desk({ answer: async () => { during.w.message += PRIVATE; return 'allowed-once' } })
+  const sent = await during.run([{ do: 'set', target: 'Message', text: 'Hi' }, { do: 'click', target: 'Send' }, { do: 'click', target: 'Refresh' }])
+  check('words that arrive while a card waits are kept from the model too', /person-typing/.test(sent.error) && !said(sent).includes('another app'), sent.error)
+
+  const F = (value, selected = '') => ({ value, selected })
+  const f = (before, expected, after, o, selected) => foreignText({ value: before, expected }, F(after, selected), o)
+  check('what Kaby put there, or an app that reformats it, is not somebody', !f('', 'Hello', 'Hello') && !f('', 'Hello', '') && !f('', '0612345678', '06 12 34 56 78') && !f('', '10', '10,00 €'))
+  check('a form that empties or fills itself after a press is not somebody', !f('Hello', undefined, '', { moving: true }) && !f('', undefined, 'Paris', { moving: true }))
+  check('what Kaby types, and the completion an app proposes, is not somebody', !f('a', undefined, 'abc', { typed: 2, moving: true }) && !f('', undefined, 'john@example.com', { typed: 2, moving: true }, 'hn@example.com'))
+  check('more than that is somebody', f('Hi', undefined, 'Hi there', { moving: true }) && f('', undefined, 'abcdef', { typed: 2, moving: true }) && f('', undefined, 'x') && f('', 'Hi', 'Hi x'))
+
+  const front = desk()
+  await front.run()
+  const shown = await front.tools.execute({ calls: [{ id: 'z#1', name: 'cua', arguments: JSON.stringify({ method: 'show', params: { appHandle: 'A1' } }) }], agent: front.agent })
+  check('an application that comes to the front all the same pauses the task', /took-front/.test(shown.results[0].result.content[0].text) && front.engine.computer.status().paused === 'front')
+}
+
+{
+  // The driver's own notice: it saw a key or a click that is not Kaby's.
+  const notice = (who) => ({ role: 'user', source: { kind: 'cua-activity' }, content: [{ type: 'text', text: '<system-reminder>\n' + who + ' interacted with window 10. Check its current state before acting on an earlier observation.\n</system-reminder>' }] })
+  const step = (d, n, ...messages) => d.later[0][1]({ step: n, agent: d.agent }, async () => ({ kind: 'enter', messages }))
+  const d = desk()
+  check('the notice is read in front of the driver\'s own listener', d.later.length === 1 && d.later[0][0] === 'agent/pre-step' && d.later[0][2].prepend === true)
+  check('a chat that does not drive is left alone', (await step(d, 2, notice('A user or an automated program'))).kind === 'enter')
+  await d.run()
+  check('another agent is not the person', (await step(d, 2, notice('Another agent'))).kind === 'enter')
+  check('on the first step the person has just written: it goes on', (await step(d, 1, notice('A user or an automated program'))).kind === 'enter')
+  check('later, the turn ends before anything goes to the model', (await step(d, 3, notice('A user or an automated program'))).kind === 'reject' && d.engine.computer.status().paused === 'typing')
+  check('once paused, Kaby may still say so', (await step(d, 4, notice('A user or an automated program'))).kind === 'enter' && /person-typing/.test((await d.run()).error))
 }
 
 console.log('naming an element')
