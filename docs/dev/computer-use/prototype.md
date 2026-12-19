@@ -105,6 +105,20 @@ The test window was an ordinary window of a program started directly, which macO
 
 The incident is replayed in `test-computer-steps.mjs` (« the keyboard is the person's »). It has not been seen on a real screen since.
 
+## A plan, then an executor (2026-12-19)
+
+The time of a task is its model calls (about 1 s each on the fast model, 2 to 3 s on the other). So `computer_do` now needs a model only to plan:
+
+1. The chat's model sends the steps. For a second request that names an application already used in the chat, the window comes with the message; a first request plans on the person's words, because a name in a sentence is not a reason to read an application.
+2. The executor matches each step with the window (exact words, then the same words written another way), acts through the guard, and checks: the field holds the text, the window changed.
+3. A name that fits nothing: it waits a moment, then a small fast model picks among the elements of the right kind, or none. It sees roles and labels, not the contents of fields. A word that sends, deletes or pays is offered only when the step says one.
+4. A failed plan goes back to the chat's model with the window, twice at most. A refusal, a pause or Stop is not a failed plan.
+5. `finish: true`: when every step was checked and the model wrote its sentence beside the call, the turn ends without another call.
+
+Model calls per task in `test-computer-steps.mjs`, with scripted plans (what the machinery needs, not what a real model does): two named fields 1; write and Send, approved 1; a button under another name 1 and a small one; a button that changes nothing in the window 2; Send refused 2; a failed plan then a good one 2 and a small one.
+
+Seen on the real engine, without a window: the tools are offered and the step listener is in place. Not seen: a real model writing these plans, the sentence that ends the turn in the chat and on the phone, the small model's choices, the driver's notice of a foreign key.
+
 ## Left to do
 
 - A script already on the disk, or put together in pieces, is not seen by the shell rule; nor is what an outside worker (Claude Code, Codex) runs in its own shell.

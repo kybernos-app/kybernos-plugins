@@ -2,7 +2,7 @@
 // Never stops DSH from starting; every hook and route disposes cleanly on unload.
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { stepsTool, STEPS_TOOL } from './computer-steps.mjs'
+import { STEPS_TOOL } from './computer-steps.mjs'
 import { createGuardEngine, mountGuardHooks, mountRoutes, publishGuardSeam } from './guard-host.mjs'
 
 export const name = 'kybernos-guard'
@@ -24,7 +24,7 @@ export function apply (ctx) {
     // Several Computer use steps in one call. `computerUse` is there only while the person has the switch on, so the tool comes and goes with it.
     if (ctx !== null && ctx !== undefined && typeof ctx.inject === 'function') {
       ctx.inject(['computerUse', 'tools'], (host) => {
-        try { host.tools.register(stepsTool(host.tools)); engine.stepsOn = true } catch (e) { console.log('[kybernos-guard] ' + STEPS_TOOL + ' not registered: ' + String(e && e.message ? e.message : e)) }
+        try { host.tools.register(engine.mountSteps(host.tools)) } catch (e) { console.log('[kybernos-guard] ' + STEPS_TOOL + ' not registered: ' + String(e && e.message ? e.message : e)) }
       })
     }
 

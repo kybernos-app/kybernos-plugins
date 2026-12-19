@@ -17,6 +17,7 @@ Deterministic Pass 1 security guard for DSH tools. Runs locally in the host proc
 The engine's `cua` tool on macOS. Unlike the rest of this package it **fails closed** (what is not recognised, or an error in the rules, is refused) and it ignores the mode (`audit` and `off` do not open it). It remembers the accessibility trees it saw go by, because a call names an element by a number only.
 
 - **Several steps in one call**: `computer_do` (`computer-steps.mjs`), there only while the switch is on. Each step is an ordinary `cua` call, with every rule below.
+- **A plan, then an executor**: the chat's model sends the steps; each one is matched with the window (`computer-match.mjs`), done and checked without a model. A name that fits nothing goes to a small fast model (`computer-decide.mjs`), which may only pick one of the window's elements; a plan that fails goes back to the chat's model, twice at most. `computerDecisionModel` in the settings: empty = the fast model of the chat's own provider (`deepseek-v4.1-flash-fast` on OpenCode Go), else the chat's model; `off`; or `provider/model`.
 - **Refused**: programs (`cua_run_code`: their Node code can start `osascript` without any tool hook seeing it), any other Computer use driver, forbidden applications (password managers, Keychain, banks, System Settings, terminals and script runners, Kybernos itself) and sites (banks, payment, password vaults, the Kybernos page), password fields, typing when the focused field is not known or was read more than a minute ago, anything in a browser whose site cannot be read, and a task past 120 steps or 15 minutes (a new message of the person starts a new allowance).
 - **Asked**: controls whose words send, delete, pay or confirm (about ten languages), Enter outside a search or address field, Cmd+Enter, Delete outside a text, clicks by coordinates, drags, held keys or buttons, a control with no name. With approvals off the engine turns these into refusals.
 - **The keyboard is the person's**: nothing brings an application to the front (`activate`, `AXRaise`, the real mouse and keyboard are refused). When somebody else writes in a window Kaby works in, the task pauses until the person's next message, and the reading that shows those words is kept from the model. Two signs: a text field changed in a way Kaby did not cause, and the driver's own notice of a foreign key or click (it ends the turn before the next model call).
@@ -45,7 +46,7 @@ Publishes read-only `globalThis[Symbol.for('kybernos.guard')]` (`{ version: 1, e
 ## Tests
 
 ```bash
-cd packages/kybernos-guard && node test-guard.mjs && node test-computer-guard.mjs && node test-write-guard.mjs && node test-computer-client.mjs
+cd packages/kybernos-guard && node test-guard.mjs && node test-computer-guard.mjs && node test-computer-steps.mjs && node test-write-guard.mjs && node test-computer-client.mjs
 ```
 
 ## The vault

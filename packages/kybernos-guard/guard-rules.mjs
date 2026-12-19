@@ -647,6 +647,7 @@ export const DEFAULT_POLICY = Object.freeze({
   guardBrowser: true,
   browserAllowedDomains: [],
   computerMaxUsd: 2, // what one Computer use task may spend, in dollars of model calls
+  computerDecisionModel: '', // who picks a button when its name is not clear: '' = automatic, 'off', or 'provider/model'
   allowRules: []
 })
 
@@ -667,6 +668,7 @@ export function normalisePolicy (raw) {
     guardBrowser: o.guardBrowser !== false,
     browserAllowedDomains,
     computerMaxUsd: typeof o.computerMaxUsd === 'number' && o.computerMaxUsd >= 0.1 && o.computerMaxUsd <= 100 ? Math.round(o.computerMaxUsd * 100) / 100 : DEFAULT_POLICY.computerMaxUsd,
+    computerDecisionModel: typeof o.computerDecisionModel === 'string' && /^(?:off|[\w.-]+\/[\w./:-]+)?$/.test(o.computerDecisionModel) && o.computerDecisionModel.length <= 200 ? o.computerDecisionModel : DEFAULT_POLICY.computerDecisionModel,
     allowRules
   }
 }

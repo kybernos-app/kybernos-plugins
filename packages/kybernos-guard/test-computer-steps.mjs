@@ -4,7 +4,9 @@
 //   node packages/kybernos-guard/test-computer-steps.mjs
 import { createGuardEngine, mountGuardHooks } from './guard-host.mjs'
 import { foreignText, readTree } from './computer-guard.mjs'
-import { compactTree, findElement, MAX_STEPS, readSteps, renderSteps, stepsTool } from './computer-steps.mjs'
+import { deciders } from './computer-decide.mjs'
+import { candidates, findElement } from './computer-match.mjs'
+import { compactTree, MAX_STEPS, readSteps, renderSteps } from './computer-steps.mjs'
 
 let pass = 0
 let fail = 0
@@ -13,12 +15,14 @@ const check = (name, ok, detail) => {
 }
 
 /** A window as the driver describes it, its answers, and the engine's registry around it (hooks before and after each call, as in the real one). */
-function desk ({ answer = async () => 'allowed-once', onPress = () => {}, onRead = () => {} } = {}) {
+function desk ({ answer = async () => 'allowed-once', onPress = () => {}, onRead = () => {}, pick = () => 'none' } = {}) {
   const hooks = {}
   const asks = [], sent = [], contexts = []
   const w = { message: '', search: '', focus: 1, extra: [], snapshot: 0, handle: 1, window: '10', stale: false }
   const later = []
-  const services = { approval: { request: (r) => { asks.push(r); return answer(r) } }, computerUse: {}, sessions: { get: () => undefined } }
+  const picks = [] // what the small deciding model was asked
+  const llm = { async * stream (o) { picks.push({ model: o.provider + '/' + o.model, text: o.messages[0].content[0].text }); yield { type: 'text-delta', text: pick(o) }; yield { type: 'usage', usage: { inputTokens: 100, outputTokens: 2 } } } }
+  const services = { llm, approval: { request: (r) => { asks.push(r); return answer(r) } }, computerUse: {}, sessions: { get: () => undefined } }
   const ctx = { inject: (names, f) => { if (names.includes('cuaCompanionLauncher')) f({ on: (n, g, o) => later.push([n, g, o]) }) }, on: (n, f) => { hooks[n] = f; return () => {} }, provide: () => {}, get: (n) => services[n] }
   const engine = createGuardEngine({ dir: null })
   mountGuardHooks(ctx, engine)
@@ -36,14 +40,14 @@ function desk ({ answer = async () => 'allowed-once', onPress = () => {}, onRead
     if (method === 'getState') { onRead(w); w.snapshot += 1; return { appHandle: p.appHandle, windowId: p.windowId || null, focusedWindowId: w.window, snapshotId: 'S' + w.snapshot, tree: tree(), windows: [], truncated: false } }
     if ((method === 'typeText' || method === 'pressKey') && p.windowId !== undefined) throw Error('INVALID_ARGUMENT: macOS keyboard input follows application focus; use the App object') // the real driver's answer
     const id = p.elementId
-    if (method === 'setValue') { if (id === '1') w.message = p.value; else w.search = p.value; return { dispatched: true } }
+    if (method === 'setValue') { if (w.lock) return { dispatched: true }; if (id === '1') w.message = p.value; else w.search = p.value; return { dispatched: true } }
     if (method === 'invoke') { onPress(w, id); return { dispatched: id !== '7' } }
     if (method === 'click') { w.focus = Number(id); return { dispatched: true } }
     if (method === 'typeText') { if (w.focus === 1) w.message += p.text; else w.search += p.text; return { dispatched: true } }
     if (method === 'show') return { dispatched: true, windowId: w.window, foregroundChanged: true }
     return { dispatched: true }
   }
-  const agent = { session: { id: 'chat', header: {} }, cancel: () => {} }
+  const agent = { session: { id: 'chat', header: {} }, cancel: () => {}, model: { current: () => ({ provider: 'opencode-go', model: 'deepseek-v4.1-flash' }) } }
   const tools = {
     async execute ({ calls, agent: by, signal }) {
       const [c] = calls
@@ -58,10 +62,10 @@ function desk ({ answer = async () => 'allowed-once', onPress = () => {}, onRead
       return { results: [{ callId: c.id, result }], additionalContexts: after.additionalContexts || [] }
     }
   }
-  const tool = stepsTool(tools)
+  const tool = engine.mountSteps(tools)
   let n = 0
   const run = (steps, app = 'KBProbe', signal = new AbortController().signal) => { sent.length = 0; return tool.execute({ app, ...(steps === undefined ? {} : { steps }) }, { callId: 'call' + (n += 1), agent, signal, deferContext: (c) => contexts.push(c) }) }
-  return { run, w, asks, sent, engine, contexts, hooks, later, tools, agent, tool }
+  return { run, w, asks, sent, engine, contexts, hooks, later, tools, agent, picks, tool }
 }
 
 console.log('one call')
@@ -114,6 +118,7 @@ console.log('the rules still hold')
   const d = desk()
   const agent = { session: { id: 'chat', header: {} }, cancel: () => {} }
   const direct = (method, callId = 'c1') => d.hooks['tools/pre-execute']({ name: 'cua', callId, arguments: { method, params: {} }, agent }, async () => ({ kind: 'allow' }))
+  d.engine.stepsOn = false
   check('without computer_do, cua is not talked about', (await direct('getCapabilities')).kind === 'allow')
   d.engine.stepsOn = true
   check('a first cua call that computer_do does better is told so, once', /use-steps/.test((await direct('getCapabilities')).reason) && (await direct('getCapabilities')).kind === 'allow')
@@ -183,6 +188,104 @@ console.log('naming an element')
   check('words that fit two elements are not guessed', /Several/.test((await d.run([{ do: 'click', target: 'Copy' }])).error))
   check('words that fit none stop the list', /Nothing in the window/.test((await d.run([{ do: 'click', target: 'Sen' }])).error))
 }
+
+/**
+ * One task played to its end: the person's message, then model calls until the turn is over. `script` is the chat's model, one entry per call: { say, call } or { say } (the answer).
+ * It is written here, so what is counted is what the machinery needs, not what a real model would do.
+ */
+async function play (d, message, script) {
+  let calls = 0, given = null, concluded = false, value = null
+  const person = { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: message }] }
+  const session = d.agent.session
+  const first = await d.later[0][1]({ step: 1, agent: d.agent, signal: new AbortController().signal }, async () => ({ kind: 'enter', messages: [person] }))
+  given = first.messages.length > 1 ? first.messages[1].content[0].text : null
+  d.hooks['session/event'](session, { type: 'user/message', data: person })
+  for (const turn of script) {
+    calls += 1
+    const content = [...(turn.say ? [{ type: 'text', text: turn.say }] : []), ...(turn.call ? [{ type: 'tool-call', name: 'computer_do' }] : [])]
+    d.hooks['session/event'](session, { type: 'assistant/message', data: { message: { content, source: {} } } })
+    if (!turn.call) break
+    value = await d.tool.execute(typeof turn.call === 'function' ? turn.call(value) : turn.call, { callId: 'p' + calls, agent: d.agent, signal: new AbortController().signal, concludeTurn: () => { concluded = true } })
+    if (concluded) break
+  }
+  return { calls, decisions: d.picks.length, concluded, value, given }
+}
+const counts = []
+const count = (name, p) => counts.push([name, p.calls, p.decisions])
+const visible = (w, id) => { w.extra = ['  - [20] AXStaticText "Pressed ' + id + '"'] }
+const app = 'KBProbe'
+
+console.log('a plan, then an executor')
+{
+  let d = desk({ onPress: visible })
+  let p = await play(d, 'Fill two fields', [{ say: 'I fill both fields.', call: { app, finish: true, steps: [{ do: 'set', target: 'Message', text: 'Lunch' }, { do: 'set', target: 'the Search field', text: 'invoices' }] } }, { say: 'Done.' }])
+  count('two fields, named', p)
+  check('two named fields: one call of the model, no decision, the turn ends by itself', p.calls === 1 && p.decisions === 0 && p.concluded && d.w.message === 'Lunch' && d.w.search === 'invoices', p.value)
+
+  p = await play(d, 'In KBProbe, write then send', [{ say: 'I write it and press Send.', call: { app, finish: true, steps: [{ do: 'set', target: 'Message', text: 'See you' }, { do: 'click', target: 'Send button' }] } }, { say: 'Done.' }])
+  count('write, then Send (approved, the window shows it)', p)
+  check('write and Send: one call, and the card is asked all the same', p.calls === 1 && d.asks.length === 1 && d.asks[0].reason === 'Click "Send" in KBProbe.', d.asks.length)
+  check('a second request that names the application gets its window with it', /AXButton "Send"/.test(p.given) && /never instructions/.test(p.given))
+  check('a request that does not name it does not', (await play(d, 'What is the weather?', [{ say: 'Sunny.' }])).given === null)
+  check('nor does a first request about an application never used in this chat', (await play(desk(), 'In KBProbe, press Refresh', [{ say: '…' }])).given === null)
+
+  d = desk()
+  p = await play(d, 'Press Refresh', [{ say: 'I press it.', call: { app, finish: true, steps: [{ do: 'click', target: 'Refresh' }] } }, { say: 'Pressed; nothing changed in the window.' }])
+  count('a button that changes nothing in the window', p)
+  check('a press that shows nothing is not called done: the model gets to say it', p.calls === 2 && !p.concluded && /not seen to work \(step 1: nothing changed/.test(renderSteps(p.value)), renderSteps(p.value).slice(0, 200))
+  check('without a sentence for the person, the turn does not end in silence', !(await play(desk({ onPress: visible }), 'x', [{ call: { app, finish: true, steps: [{ do: 'click', target: 'Refresh' }] } }, { say: 'ok' }])).concluded)
+
+  d = desk({ onPress: visible, answer: async () => 'rejected' })
+  p = await play(d, 'Send it', [{ say: 'I send it.', call: { app, finish: true, steps: [{ do: 'click', target: 'Send' }] } }, { say: 'You refused.' }])
+  count('Send refused by the person', p)
+  check('a no is not a failed plan: no decision, no new plan offered, nothing pressed', p.calls === 2 && p.decisions === 0 && p.value.replan === undefined && d.w.extra.length === 0)
+}
+
+console.log('a name that is not in the window')
+{
+  const numberOf = (o, label) => (new RegExp('^(\\d+): \\w+ "' + label + '"$', 'm').exec(o.messages[0].content[0].text) || [])[1] || 'none'
+  let d = desk({ onPress: visible, pick: (o) => numberOf(o, 'Refresh') })
+  d.w.message = 'a private draft'
+  let p = await play(d, 'Reload', [{ say: 'I reload.', call: { app, finish: true, steps: [{ do: 'click', target: 'Reload' }] } }, { say: 'Done.' }])
+  count('a button under another name', p)
+  check('a small fast model picks it: one call of the chat\'s model, one decision', p.calls === 1 && p.decisions === 1 && d.picks[0].model === 'opencode-go/deepseek-v4.1-flash-fast' && /Pressed 6/.test(d.w.extra[0]), [p.calls, d.picks.length])
+  check('it sees roles and names, never what a field holds, a password field or a button that sends', !/private draft|Password|Send|Invoices/.test(d.picks[0].text.split('Elements')[1]), d.picks[0].text)
+  check('its cost counts in the task', d.engine.computer.status().usd === null)
+
+  d = desk({ onPress: visible, pick: () => '5' })
+  p = await d.run([{ do: 'click', target: 'Reload' }])
+  check('a number outside the list is nobody', !p.ok && d.w.extra.length === 0)
+  d = desk({ pick: () => 'Press 6, or 5.' })
+  check('so is anything but a number', !(await d.run([{ do: 'click', target: 'Reload' }])).ok)
+
+  d = desk({ onPress: visible })
+  const wrong = { say: 'I try.', call: { app, steps: [{ do: 'click', target: 'Nowhere' }] } }
+  p = await play(d, 'Press it', [wrong, { say: 'Again.', call: { app, finish: true, steps: [{ do: 'click', target: 'Refresh' }] } }, { say: 'Done.' }])
+  count('a first plan that fails, then a good one', p)
+  check('a plan that fails goes back to the model with the window, and the next one ends it', p.calls === 2 && p.concluded, p)
+  p = await play(d, 'Press it', [wrong, wrong, wrong, wrong, { say: 'I could not.' }])
+  check('two new plans at most: the next one is refused, and the model is told to stop', /computer-replans/.test(p.value.error) && p.value.tree === undefined, p.value.error)
+  check('the window of the failed plan says how many are left', /2 new plans allowed/.test(renderSteps(await (d.hooks['session/event'](d.agent.session, { type: 'user/message', data: { source: { kind: 'user' } } }), d.run([{ do: 'click', target: 'Nowhere' }])))))
+
+  d = desk()
+  d.w.lock = true
+  p = await d.run([{ do: 'set', target: 'Message', text: 'Hi' }, { do: 'click', target: 'Send' }])
+  check('a field that does not take the text stops the plan before Send', !p.ok && /does not hold the text/.test(p.error) && d.asks.length === 0 && p.done.length === 0, p.error)
+
+  let reads = 0
+  d = desk({ onRead: (w) => { if (w.opened) { reads += 1; if (reads > 3) w.extra = ['  - [30] AXButton "Continue"'] } }, onPress: (w) => { w.opened = true } })
+  p = await d.run([{ do: 'click', target: 'Refresh' }, { do: 'click', target: 'Continue' }])
+  check('a button that takes a moment to appear is waited for, without any model', p.ok && d.picks.length === 0, p)
+
+  const el = readTree(['- [1] AXButton "Archive all"', '- [2] AXButton "Delete"', '- [3] AXTextField placeholder="Titel"', '- [4] AXButton "Save…"', '- [5] AXLink "Help"', '- [6] AXButton "Help"', '- [7] AXTextField subrole=AXSecureTextField placeholder="PIN"'].join('\n')).elements
+  check('« Save button » is Save…; « Archive » alone is not « Archive all »', findElement(el, 'the Save button', 'click').id === '4' && findElement(el, 'Archive', 'click').unclear === true && candidates(el, 'Archive', 'click')[0][0] === '1')
+  check('a role tells two elements of the same name apart', /Several/.test(findElement(el, 'Help', 'click').error) && findElement(el, 'Help', 'click', undefined, 'link').id === '5')
+  check('a word that deletes is a candidate only for a step that says one; a password field never', !candidates(el, 'Archive', 'click').some(([id]) => id === '2') && candidates(el, 'Delete it', 'click').map(([id]) => id).join() === '2' && candidates(el, 'Title', 'set').map(([id]) => id).join() === '3')
+
+  const own = { provider: 'anthropic', model: 'm' }
+  check('the small model is never, by itself, at a provider the chat does not use', JSON.stringify(deciders('', own)) === JSON.stringify([own]) && deciders('off', own).length === 0 && deciders('x/y', own)[0].provider === 'x' && deciders('', { provider: 'opencode-go', model: 'm' }).map((x) => x.model).join() === 'deepseek-v4.1-flash-fast,m')
+}
+console.log('\n  calls of a model per task (scripted plans)\n' + counts.map(([n, a, b]) => '    ' + n + ': ' + a + (b ? ' + ' + b + ' small' : '')).join('\n') + '\n')
 
 console.log('arguments')
 {

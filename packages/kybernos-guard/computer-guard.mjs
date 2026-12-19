@@ -15,6 +15,7 @@
 
 // Money is counted on every model call of the task, whatever its outcome: a task that fails has used its tokens too. `maxTokens` stands in when the model has no known price.
 export const BUDGET = Object.freeze({ maxSteps: 120, maxMs: 15 * 60 * 1000, maxUsd: 2, maxTokens: 3000000 })
+export const MAX_REPLANS = 2 // how many times a plan of computer_do that failed may be made again in one task
 export const FRESH_MS = 60 * 1000 // a focus or a site older than this is no longer known: the person uses the same computer
 export const SNAPSHOT_MS = 3 * 60 * 1000
 const MAX_SESSIONS = 200
@@ -213,7 +214,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
     const key = str(session) || 'none'
     let s = sessions.get(key)
     if (s === undefined) {
-      s = { apps: new Map(), snapshots: new Map(), seen: new Map(), steps: 0, since: null, usd: 0, tokens: 0, unpriced: 0, driving: false, app: null, stopped: false, told: false, paused: null, fields: new Map() }
+      s = { apps: new Map(), snapshots: new Map(), seen: new Map(), steps: 0, since: null, usd: 0, tokens: 0, unpriced: 0, driving: false, app: null, stopped: false, told: false, paused: null, fields: new Map(), failed: 0, said: false }
       sessions.set(key, s)
       if (sessions.size > MAX_SESSIONS) for (const [k, old] of sessions) if (!old.driving && k !== key) { sessions.delete(k); break }
     }
@@ -384,6 +385,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       if (s.paused !== null) return pausedVerdict(s)
       const over = overBudget(s)
       if (over !== null) return over
+      if (s.failed > MAX_REPLANS) return block('replans', 'The plan failed ' + s.failed + ' times. Do nothing more on this computer: say what is done and what is left, and wait for the next message.', 'Le plan a échoué trop de fois.')
       const method = isObj(args) ? str(args.method) : ''
       // Some models send `params` as quoted text (seen with a real model, 2026-12-19: 13 of 14 calls refused). The engine freezes the
       // arguments of a call, so they are not rewritten here. Showing the right call did not help that model (19 more), so the refusal names the tool that reads either form.
@@ -438,7 +440,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       halted = false
       const s = sessions.get(str(session) || 'none')
       if (s === undefined) return
-      s.steps = 0; s.since = null; s.usd = 0; s.tokens = 0; s.unpriced = 0; s.driving = false; s.stopped = false; s.told = false; s.paused = null; s.snapshots.clear(); s.seen.clear(); s.fields.clear()
+      s.steps = 0; s.since = null; s.usd = 0; s.tokens = 0; s.unpriced = 0; s.driving = false; s.stopped = false; s.told = false; s.paused = null; s.failed = 0; s.said = false; s.snapshots.clear(); s.seen.clear(); s.fields.clear()
     },
     /** One model call of the task: its price in dollars, or null when the model has none that is known. */
     spend (session, usd, tokens) {
@@ -458,6 +460,11 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       return ids
     },
     isStopped (session) { const s = stateOf(session); return halted || s.stopped || s.paused !== null },
+    /** A plan failed: how many new ones are still allowed. */
+    planFailed (session) { const s = stateOf(session); s.failed += 1; return Math.max(0, MAX_REPLANS + 1 - s.failed) },
+    /** Whether the last answer of the model holds words for the person beside its calls. */
+    spoke (session, yes) { stateOf(session).said = yes },
+    hasSpoken (session) { return stateOf(session).said },
     /** The driver saw a key or a button that is not Kaby's in a window of this task. True when that pauses it now, false when there is nothing to pause. */
     personActed (session) {
       const s = sessions.get(str(session) || 'none')
