@@ -660,10 +660,11 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
     },
     /** The application a reading was made of, or ''. */
     holderOf (session, snapshotId) { return str((stateOf(session).snapshots.get(str(snapshotId)) || {}).appHandle) },
-    /** Where the next text or key goes, for a driver that takes it with the call instead of saying where the cursor is. `elementId` undefined: not known. */
-    aim (session, handle, snapshotId, elementId) {
+    /** Where the next text or key goes, for a driver that takes it with the call instead of saying where the cursor is. `elementId` undefined: not known. `clicked`: nothing but a click on that text field happened since the reading, so it still holds. */
+    aim (session, handle, snapshotId, elementId, clicked = false) {
       const s = stateOf(session), seen = s.seen.get(str(handle)), snap = s.snapshots.get(str(snapshotId))
       if (seen !== undefined) seen.focus = snap !== undefined && snap.appHandle === str(handle) ? snap.elements.get(String(elementId)) || null : null
+      if (seen !== undefined && clicked && seen.focus !== null && seen.focus.text) seen.stale = false
     },
     /** Whether nothing was done yet for this request. */
     untouched (session) { const s = stateOf(session); return s.deeds.length === 0 && s.puts.size === 0 && !s.stopped && s.paused === null },
