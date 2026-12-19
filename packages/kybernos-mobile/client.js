@@ -285,6 +285,9 @@ window.__ModuleLoader__.load({
         const close = () => {
           const top = list()[0]
           if (top === undefined) return false
+          // The shell that asked waits for a report: a Settings page that goes back to its list leaves the same depth and the same top, and without an answer the app stopped
+          // believing anything was open, so Android's Back was dead from then on (measured on a Xiaomi, 2026-12-19). The next report is told even when it repeats the last one.
+          last = ''
           if (top.kind === 'settings' && typeof top.el.hasAttribute === 'function' && top.el.hasAttribute(SETTINGS_PAGE_ATTR)) {
             top.el.removeAttribute(SETTINGS_PAGE_ATTR)
             later(60)

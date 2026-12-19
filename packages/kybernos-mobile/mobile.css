@@ -2296,6 +2296,13 @@
     border-radius: 12px !important;
     corner-shape: round;
   }
+  /* the person's own apps stand under those rows: same start, same icon box (CRM was 10px to the right of Apps on a Xiaomi, 2026-12-19) */
+  html.kb-app:not(#kb-none) [data-slot="sidebar"] .kb4-menu :is([data-kb="pinned-app-row"], [data-kb="pinned-app-add"]) {
+    padding-inline-start: 14px !important;
+  }
+  html.kb-app:not(#kb-none) [data-slot="sidebar"] .kb4-menu :is([data-kb="pinned-app-row"], [data-kb="pinned-app-add"]) > span:first-child {
+    width: 20px !important;
+  }
   html.kb-app [data-slot="sidebar"] .kb4-menu [data-kb-row] > span:first-child {
     width: 20px;
   }

@@ -1650,6 +1650,8 @@ window.__ModuleLoader__.load({
         '.kbky-lcts{font-size:12px;color:var(--dsw-alias-label-tertiary,#888);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
         '.kbky-lccharts{display:flex;flex-wrap:wrap;gap:10px}',
         '.kbky-lcmsghead{display:flex;align-items:center;justify-content:space-between;gap:6px}',
+        // on a phone the message figure takes the whole row: in half of one its two periods stood on top of each other
+        '@media (max-width:600px){.kbky-lcmsgs{grid-column:1/-1}.kbky-lcperiods{flex-wrap:nowrap}}',
         '.kbky-lcmini{min-height:20px;padding:0 7px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l3,rgba(127,127,127,.4));background:transparent;color:inherit;font:inherit;font-size:11px;cursor:pointer}.kbky-lcmini.on{background:var(--dsw-alias-interactive-bg-active,rgba(127,127,127,.18));font-weight:600}',
         '.kbky-lcmsgrow{display:flex;align-items:flex-end;gap:12px;min-width:0}.kbky-lcmsgfig{display:flex;flex-direction:column;gap:2px;flex:none}',
         '.kbky-lcmsgs .kbky-lcbars{flex:1;min-width:60px;height:28px;gap:3px;border-bottom:0}.kbky-lcbar0{height:2px;background:var(--dsw-alias-border-l3,rgba(127,127,127,.4))}',
