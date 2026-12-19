@@ -667,6 +667,9 @@ export function apply (ctx) {
         ctx.on('session/event', (session, event) => {
           try {
             const sid = session !== null && session !== undefined && typeof session.id === 'string' ? session.id : (event && event.sessionId)
+            // A call that keeps no text (kybernos-call, temporary.mjs): nothing of it, or its actions without the title, which is made of the person's words.
+            const keep = globalThis[Symbol.for('kybernos.temporarySessions')]?.keep?.(sid) ?? null
+            if (keep === 'nothing' || (keep !== null && event !== null && typeof event === 'object' && event.type === 'session/title')) return
             const rec = classifyEvent(sid, event, state)
             if (rec === null) return
             const stored = journal.append(rec)

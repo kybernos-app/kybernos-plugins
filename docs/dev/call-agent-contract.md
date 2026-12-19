@@ -154,6 +154,17 @@ Status: **plan written 2026-12-06 from the Cartesia docs; the app side is built 
 - On `client_tool_call` for `ask_agent` (one at a time per session), the page posts `{ request }` to the host's `/kybernos-call/agent-tool`; the host sends it to the call's session as a turn, collects the assistant's text until the turn ends, and answers it (≤ 4000 characters); the page sends `client_tool_result`. Failures are results with `is_error: true` and a plain sentence (« there is no session to ask », « the assistant did not answer in time », « the assistant could not be asked »). Any other tool name is an `is_error` result. A call with no session (opened outside a chat) cannot ask: the prompt then does not mention the tool.
 - The prompt says what the tool is and what a filler is when the session has `tools: ["ask_agent"]`, and keeps the « tools are not connected » sentence otherwise.
 
+## Hands-free: long work, a spoken yes, and what is kept (2026-12-19)
+
+- **Long work.** The host answers in slices of 25 s (`status: running | question | screen`); the agent says it is still on it and calls `ask_agent("continue")`. « stop » from the person stops the turn at once.
+- **A spoken yes** (`voice-consent.mjs`, `voice-asks.mjs`). Only for a message or an appointment sent through a connected app, and only when everything it does can be read aloud. The words are those of the person's own turn (`turn_ended`, role `user`), heard after the question was asked to the end; what the agent claims they said counts for nothing. Payment, deletion, password, a command, an attachment, an application of the Mac: the buttons of the call panel, never the voice.
+- **A request nobody spoke** (`own: false`): the page says when the agent calls the tool with nobody having spoken since the last answer. It runs, but does not count as the person's word, so a web page read out cannot lift the question asked after reading the web (`kybernos.voiceRequests`, read by kybernos-cloud).
+- **On a cloud computer** a chat opened there directly asks nothing before using a connected app; during a call it does.
+- **Call history** (`history`): `all`, `actions` or `nothing`. The last two work in a side chat removed when the call ends (`temporary.mjs`); a plugin that keeps words asks `kybernos.temporarySessions` first. This covers this computer only: the speech service keeps its own transcript until the server deletes the call there, which is not built.
+- **Known limits.** In `attach` mode the engine's browser belongs to one chat at a time, so a temporary chat cannot use it while another holds it (`launch` mode gives each its own). Clicking or typing on a web page asks on the screen each time.
+
+Played end to end on 2026-12-19 on a sandbox with the real engine and page, headless; the model, the speech service, the platform and the Mac driver were stand-ins. Not played: a real voice, a real send, a real window, a real cloud computer.
+
 ## Which agent did this call use? (and the portrait the face needs)
 
 Two ways to tell, without reading a log.

@@ -78,9 +78,11 @@ const DENIED_BUNDLES = [
   // Kybernos itself: the approval cards are there, and an agent must not answer its own
   'app.kybernos',
   // banks and wallets
-  'com.revolut', 'com.n26', 'com.paypal', 'com.transferwise', 'com.apple.passbook'
+  'com.revolut', 'com.n26', 'com.paypal', 'com.transferwise', 'com.apple.passbook', 'com.ledger', 'io.trezor', 'com.coinbase', 'com.binance', 'com.exodus',
+  // erases whole disks
+  'com.apple.diskutility'
 ]
-const DENIED_NAMES = /(?:^|[^\p{L}])(?:keychain|trousseaux?|1password|bitwarden|dashlane|lastpass|keepass\w*|enpass|proton pass|nordpass|mots de passe|passwords|system settings|system preferences|reglages systeme|preferences systeme|terminal|iterm2?|warp|ghostty|kitty|alacritty|wezterm|script editor|editeur de script|automator|shortcuts|raccourcis|kybernos|revolut|n26|paypal|qonto|wise)(?:[^\p{L}]|$)|bank(?:ing)?(?:[^\p{L}]|$)|banque|banco/iu
+const DENIED_NAMES = /(?:^|[^\p{L}])(?:keychain|trousseaux?|1password|bitwarden|dashlane|lastpass|keepass\w*|enpass|proton pass|nordpass|mots de passe|passwords|system settings|system preferences|reglages systeme|preferences systeme|terminal|iterm2?|warp|ghostty|kitty|alacritty|wezterm|script editor|editeur de script|automator|shortcuts|raccourcis|kybernos|revolut|n26|paypal|qonto|wise|ledger (?:live|wallet)|trezor(?: suite)?|metamask|coinbase|binance|disk utility|utilitaire de disque)(?:[^\p{L}]|$)|bank(?:ing)?(?:[^\p{L}]|$)|banque|banco/iu
 
 export const isDeniedApp = ({ name = '', bundleId = '' }) => {
   const id = str(bundleId).toLowerCase()
@@ -92,7 +94,7 @@ const BROWSER_NAMES = /\b(?:safari|chrome|chromium|firefox|edge|brave|arc|dia|op
 export const isBrowserApp = ({ name = '', bundleId = '' }) => BROWSER_BUNDLES.test(str(bundleId).toLowerCase()) || BROWSER_NAMES.test(fold(name))
 
 // ── forbidden sites ── « bank » anywhere in the host also refuses a food bank: a refusal too many is the side to err on here.
-const DENIED_HOST_RE = /bank|banque|banco|sparkasse|boursorama|fortuneo|bnpparibas|societegenerale|societe-generale|credit-?agricole|credit-?mutuel|caisse-epargne|(?:^|\.)(?:lcl|cic)\.fr$|(?:^|\.)(?:ing|hsbc|n26|revolut|qonto|wise|paypal|chase|wellsfargo|citi|barclays|lloyds|natwest|santander|bbva|bunq|1password|bitwarden|lastpass|dashlane|nordpass)\.[a-z.]{2,}$|^passwords\.google\.com$|(?:^|\.)kybernos\.dev$/
+const DENIED_HOST_RE = /bank|banque|banco|sparkasse|boursorama|fortuneo|bnpparibas|societegenerale|societe-generale|credit-?agricole|credit-?mutuel|caisse-epargne|(?:^|\.)(?:lcl|cic)\.fr$|(?:^|\.)(?:ing|hsbc|n26|revolut|qonto|wise|paypal|chase|wellsfargo|citi|barclays|lloyds|natwest|santander|bbva|bunq|1password|bitwarden|lastpass|dashlane|nordpass|coinbase|binance|kraken|metamask|robinhood|etoro|degiro|traderepublic)\.[a-z.]{2,}$|(?:^|\.)dashboard\.stripe\.com$|^passwords\.google\.com$|(?:^|\.)kybernos\.dev$/
 export const isDeniedSite = (raw, { ownPorts = ['3080'] } = {}) => {
   let u
   try { u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(str(raw)) && !/^[^/:]+:\d/.test(str(raw)) ? raw : 'https://' + str(raw).trim()) } catch { return false }
@@ -108,12 +110,20 @@ const SENSITIVE_RE = new RegExp('(?<!\\p{L})' + word([
   'post', 'publish', 'publier', 'publicar', 'veroffentlichen', 'pubblica(?:re)?', 'share', 'partager', 'compartir', 'teilen', 'condividi', 'submit', 'soumettre', 'valider', 'call', 'appeler',
   'delete', 'supprimer', 'suppr', 'eliminar?', 'borrar', 'loschen', 'excluir', 'apagar', 'verwijderen', 'удалить', 'remove', 'retirer', 'effacer', 'erase', 'trash', 'bin', 'corbeille', 'papelera', 'papierkorb', 'vider', 'discard', 'don[\'’]?t save', 'ne pas enregistrer',
   'pay', 'payer', 'paiement', 'payment', 'pagar?', 'bezahlen', 'betalen', 'оплатить', 'buy', 'acheter', 'comprar', 'kaufen', 'acquista', 'kopen', 'order', 'commander', 'checkout', 'subscribe', 's[\'’]abonner', 'abonnieren', 'transfer', 'virement', 'uberweisen', 'donate',
-  'confirm', 'confirmer', 'confirmar?', 'bestatigen', 'conferma(?:re)?', 'bevestigen', 'подтвердить', 'approve', 'approuver', 'allow', 'autoriser', 'accept', 'accepte', 'accepter', 'aceptar', 'akzeptieren', 'accetta', 'agree', 'autorise', 'permitir', 'erlauben', 'consenti', 'grant', 'sign', 'signer', 'install', 'installer', 'uninstall', 'desinstaller', 'reset', 'reinitialiser'
+  'confirm', 'confirmer', 'confirmar?', 'bestatigen', 'conferma(?:re)?', 'bevestigen', 'подтвердить', 'approve', 'approuver', 'allow', 'autoriser', 'accept', 'accepte', 'accepter', 'aceptar', 'akzeptieren', 'accetta', 'agree', 'autorise', 'permitir', 'erlauben', 'consenti', 'grant', 'sign', 'signer', 'install', 'installer', 'uninstall', 'desinstaller', 'reset', 'reinitialiser',
+  'skicka', 'gonder', 'wyslij', 'tweet', 'virer', 'passer (?:la |ma )?commande', 'book (?:now|it)', 'reserver', 'invite', 'inviter', 'unsubscribe', 'se desabonner', 'log ?out', 'se deconnecter', 'force quit', 'forcer a quitter',
+  'paper ?plane', 'arrow\\.up(?:\\.circle)?(?:\\.fill)?' // the pictures of a send button
 ]) + '(?!\\p{L})|发送|傳送|删除|刪除|支付|付款|购买|確認|确认|送信|削除|支払|購入|보내기|삭제|결제|확인|ارسال|إرسال|حذف|دفع|تاكيد|تأكيد', 'iu')
 const YES_RE = /^(?:ok|yes|oui|si|ja|sim|да|是|はい|نعم)[.!]?$/iu
 // « Continue » accepts whatever the window says (a welcome window of Calendar went that way without a card, 2026-12-19). « Continue reading » is only a link.
 const GO_ON_RE = /^(?:continue[rz]?|continuar|continua|weiter|fortfahren|proceed|poursuivre)(?:\s+(?:with|as|to|anyway|avec|en tant que|vers|quand meme|mit|con|como)(?!\p{L}).*)?[.!>›→\s]*$/iu
-export const isSensitiveLabel = (label) => { const l = fold(label).trim(); return SENSITIVE_RE.test(l) || YES_RE.test(l) || GO_ON_RE.test(l) }
+// A word dressed up: letters of two alphabets in one word, letters set apart (« S e n d »), or a drawing in place of the word.
+const MIXED_RE = /(?=[\p{L}]*\p{Script=Latin})(?=[\p{L}]*[\p{Script=Cyrillic}\p{Script=Greek}])\p{L}{2,}/u
+const SENDS_SIGN_RE = /[➢-➤✈✉📤📨🛩🗑]/u
+export const isSensitiveLabel = (label) => {
+  const l = fold(str(label).replace(/\p{Cf}/gu, '')), joined = /^(?:\p{L} ){2,}\p{L}$/u.test(l) ? l.replace(/ /g, '') : l
+  return SENSITIVE_RE.test(joined) || YES_RE.test(l) || GO_ON_RE.test(l) || MIXED_RE.test(l) || SENDS_SIGN_RE.test(l)
+}
 const CANCEL_RE = /^(?:cancel|annuler|undo|revert|retablir|abbrechen|cancelar|annulla)(?!\p{L})/iu
 const CREATE_RE = /(?<!\p{L})(?:new|add|create|compose|nouveau|nouvelle|ajouter|creer|neu|nuevo|nueva|nuovo)(?!\p{L})/iu
 
@@ -123,7 +133,7 @@ const CONTENT_ROLES = new Set(['AXStaticText', 'AXCell', 'AXRow', 'AXOutlineRow'
 const unquote = (s) => { try { return JSON.parse(s.replace(/\\u\{([0-9a-fA-F]+)\}/g, (m, h) => String.fromCodePoint(parseInt(h, 16))).replace(/\\'/g, "'").replace(/\\0/g, '')) } catch { return s.slice(1, -1) } }
 
 // A password is never read nor written, also in a field that the application forgot to declare as one: its name, its identifier, or the words just before it say so.
-const PASSWORD_RE = /(?<!\p{L})(?:passwords?|passwd|pwd|pass ?codes?|pass ?phrases?|pin(?: code)?|code pin|mots? de passe|code secret|recovery phrase|secret phrase|phrase secrete|contrasenas?|senhas?|passwort|kennwort|wachtwoord|parola d['’]ordine|haslo|lozinka|sifre|парол[ья])(?!\p{L})|密码|密碼|パスワード|暗証番号|비밀번호|كلم[ةه] (?:المرور|السر)/iu
+const PASSWORD_RE = /(?<!\p{L})(?:passwords?|passwd|pwd|pass ?codes?|pass ?phrases?|pin(?: code)?|code pin|mots? de passe|code secret|cvv2?|cvc2?|security codes?|code de securite|(?:one[- ]time|verification|2fa) codes?|code de verification|otp|(?:api|secret|private) keys?|cle (?:d['’])?api|cle (?:secrete|privee)|recovery phrase|secret phrase|phrase secrete|contrasenas?|senhas?|passwort|kennwort|wachtwoord|parola d['’]ordine|haslo|lozinka|sifre|парол[ья])(?!\p{L})|密码|密碼|パスワード|暗証番号|비밀번호|كلم[ةه] (?:المرور|السر)/iu
 const PASSWORD_ID_RE = /passw|pass(?:code|phrase)|(?:^|[^a-z])pwd|motdepasse|mot[-_]de[-_]passe/i
 const CONTROLS = new Set(['AXButton', 'AXCheckBox', 'AXRadioButton', 'AXSwitch', 'AXLink', 'AXMenuItem', 'AXMenuButton', 'AXPopUpButton', 'AXTab', 'AXImage', 'AXWebArea', 'AXDisclosureTriangle', 'AXStaticText', 'AXHeading', 'AXWindow', 'AXGroup', 'AXCell', 'AXRow', 'AXOutlineRow'])
 export const saysPassword = (text) => PASSWORD_RE.test(fold(text))
@@ -272,10 +282,10 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
   }
   const deniedSite = (url) => isDeniedSite(url, { ownPorts })
 
-  const overBudget = (s) => {
+  const overBudget = (s, long) => {
     if (s.since === null) s.since = now()
     s.steps += 1
-    if (s.steps > budget.maxSteps || now() - s.since > budget.maxMs) {
+    if (long !== true && (s.steps > budget.maxSteps || now() - s.since > budget.maxMs)) { // `long`: a test run the person signed for, which has its own count for the day
       return block('budget', 'This task reached its Computer use limit (' + budget.maxSteps + ' steps or ' + Math.round(budget.maxMs / 60000) + ' minutes). Stop here and tell the person what is done and what is left; their next message starts a new allowance.',
         'Cette tâche a atteint sa limite d’usage de l’ordinateur (' + budget.maxSteps + ' étapes ou ' + Math.round(budget.maxMs / 60000) + ' minutes).')
     }
@@ -506,7 +516,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       const s = stateOf(session)
       if (s.stopped || halted) return block('stopped', 'The person pressed Stop. Do nothing more on this computer until they write again.', 'Arrêté par la personne.')
       if (s.paused !== null) return pausedVerdict(s)
-      const over = overBudget(s)
+      const over = overBudget(s, isObj(args) && args.long)
       if (over !== null) return over
       if (s.failed > MAX_REPLANS) return block('replans', 'The plan failed ' + s.failed + ' times. Do nothing more on this computer: say what is done and what is left, and wait for the next message.', 'Le plan a échoué trop de fois.')
       const method = isObj(args) ? str(args.method) : ''
@@ -520,7 +530,7 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       if (before !== undefined) {
         const steps = str(callId).includes('#'), meant = s.again !== null && s.again === planOf(callId)
         if (steps && !meant) return block('already-done', ALREADY(before), 'Déjà fait pour cette demande : pas refait.')
-        if (!steps || !before.changed) { // nobody but the person can tell whether the first one worked
+        if (steps ? !before.changed : !(args.alone === true && before.changed)) { // nobody but the person can tell whether the first one worked
           const name = what.split('|').pop().slice(0, 60), app = nameOf(s, p.appHandle)
           v = ask('again', 'Do it again in ' + app + ': "' + name + '" was already used for this request.', 'Recommencer dans ' + app + ' : « ' + name + ' » a déjà servi pour cette demande.')
         }
@@ -566,7 +576,9 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       if (!isObj(value) || str(value.snapshotId) === '' || typeof value.tree !== 'string') return block('unreadable', 'The answer of the driver could not be read.', 'Réponse illisible.')
       const app = s.apps.get(str(value.appHandle))
       const read = readTree(value.tree)
-      if (fieldsOf(s, value, read)) { pause(s, app && app.name, 'typing'); return pausedVerdict(s) }
+      if (value.alone !== true && fieldsOf(s, value, read)) { // `alone`: a screen of Kaby's own, where a page that changes a field is nobody typing
+        pause(s, app && app.name, 'typing'); return pausedVerdict(s)
+      }
       // Mail took the cursor into the body of its message and then shows no field with the cursor at all (2026-12-19). It is there when the body took it, nothing moved it since and no other element has it.
       if (read.focus === null && s.led !== null && s.led.handle === value.appHandle) { const same = [...read.elements.values()].filter((el) => signOf(el) === s.led.sign); if (same.length === 1) read.focus = same[0] }
       const at = now()
@@ -612,6 +624,13 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       pause(s, app.name, 'front')
       return pausedVerdict(s)
     },
+    /** The application a reading was made of, or ''. */
+    holderOf (session, snapshotId) { return str((stateOf(session).snapshots.get(str(snapshotId)) || {}).appHandle) },
+    /** Where the next text or key goes, for a driver that takes it with the call instead of saying where the cursor is. `elementId` undefined: not known. */
+    aim (session, handle, snapshotId, elementId) {
+      const s = stateOf(session), seen = s.seen.get(str(handle)), snap = s.snapshots.get(str(snapshotId))
+      if (seen !== undefined) seen.focus = snap !== undefined && snap.appHandle === str(handle) ? snap.elements.get(String(elementId)) || null : null
+    },
     /** Whether nothing was done yet for this request. */
     untouched (session) { const s = stateOf(session); return s.deeds.length === 0 && s.puts.size === 0 && !s.stopped && s.paused === null },
     /** The plan says that the next thing it does is meant to be done once more. */
@@ -627,6 +646,11 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
       if (s === undefined) return
       for (const app of s.apps.values()) app.front = undefined // where the person has it now is their choice
       s.steps = 0; s.since = null; s.usd = 0; s.tokens = 0; s.unpriced = 0; s.driving = false; s.stopped = false; s.told = false; s.paused = null; s.failed = 0; s.grant = null; s.deeds = []; s.puts.clear(); s.order = 0; s.again = null; s.views.clear(); s.snapshots.clear(); s.seen.clear(); s.fields.clear()
+    },
+    /** The same task goes on after a wait (a question answered hours later): its money and what it already did still count, what it saw and the time it waited do not. */
+    goOn (session) {
+      const s = sessions.get(str(session) || 'none')
+      if (s !== undefined) { s.since = null; s.snapshots.clear(); s.seen.clear(); s.fields.clear() }
     },
     /** One model call of the task: its price in dollars, or null when the model has none that is known. */
     spend (session, usd, tokens) {

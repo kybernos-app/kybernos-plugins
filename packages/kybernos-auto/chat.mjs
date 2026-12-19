@@ -568,6 +568,8 @@ export function createChatRouting (io) {
       if (!neuve && qs.length > 0 && qs[qs.length - 1].cle === cle) return
       let prive = false
       try { prive = lireDemande(texte, { prives: priveRegle }).sensible === true } catch (e) { prive = true }
+      // A call whose text is not kept (kybernos-call, « Call history »): none of its words here either.
+      if ((globalThis[Symbol.for('kybernos.temporarySessions')]?.keep?.(id) ?? null) !== null) prive = true
       const court = texte.replace(/\s+/g, ' ').trim()
       const dernier = messagesDeLaPersonne(perso).at(-1)?.id // what the app calls this message: « Why » opened from it finds its question
       r.questions = qs.concat([{ at: now(), cle, ...(typeof dernier === 'string' && dernier !== '' ? { message: dernier } : {}), texte: prive ? null : (court.length > 80 ? court.slice(0, 79) + '…' : court), model: null, input: 0, cached: 0, output: 0, ...(Number.isFinite(tour) ? { tour } : {}) }]).slice(-QUESTIONS_MAX)

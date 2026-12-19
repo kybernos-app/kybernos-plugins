@@ -18,12 +18,12 @@ const waitMs = () => { const v = Number(process.env.KYBERNOS_CONNECTOR_ASK_WAIT_
 /**
  * The questions waiting for a person.
  * `ask({ sessionId, text, signal, turn })` → Promise of `allowed`, `allowed_turn`, `rejected`, `timeout`, `cancelled` or `overflow`; `text` is `{ en, fr }`, `sessionId` the chat the
- * call came from ('' when unknown: every chat shows it), `turn: true` when the card may also be allowed for the rest of the turn.
+ * call came from ('' when unknown: every chat shows it), `turn: true` when the card may also be allowed for the rest of the turn, `call` the tool and its arguments (for another bundle, never the page).
  */
 export const createConnectorAsks = () => {
   const pending = new Map()
   return {
-    ask ({ sessionId, text, signal, turn } = {}) {
+    ask ({ sessionId, text, signal, turn, call } = {}) {
       if (pending.size >= MAX_PENDING) return Promise.resolve('overflow')
       if (signal !== undefined && signal !== null && signal.aborted === true) return Promise.resolve('cancelled')
       return new Promise((resolve) => {
@@ -37,7 +37,7 @@ export const createConnectorAsks = () => {
           if (onAbort !== null) signal.removeEventListener('abort', onAbort)
           resolve(outcome)
         }
-        pending.set(id, { id, sessionId: typeof sessionId === 'string' ? sessionId : '', text: { en: String(text && text.en), fr: String(text && text.fr) }, at: Date.now(), turn: turn === true, settle })
+        pending.set(id, { id, sessionId: typeof sessionId === 'string' ? sessionId : '', text: { en: String(text && text.en), fr: String(text && text.fr) }, at: Date.now(), turn: turn === true, call: call ?? null, settle })
         timer = setTimeout(() => settle('timeout'), waitMs())
         if (typeof timer.unref === 'function') timer.unref()
         if (signal !== undefined && signal !== null && typeof signal.addEventListener === 'function') {
@@ -64,6 +64,8 @@ export const createConnectorAsks = () => {
       p.settle(answer === 'allow_turn' ? 'allowed_turn' : answer === 'allow' ? 'allowed' : 'rejected')
       return { ok: true }
     },
+    /** The questions of exactly this chat, or of a side chat of it that asked itself, with what each would do: for a voice call that reads them out (kybernos-call). */
+    held: (sessionId) => [...pending.values()].filter((p) => sessionId !== '' && (p.sessionId === sessionId || p.call?.sessionId === sessionId)).map(({ id, text, at, call }) => ({ id, text, at, call })),
     /** Whether a question of exactly this chat waits (one whose chat is not known counts for none). */
     waits: (sessionId) => typeof sessionId === 'string' && sessionId !== '' && [...pending.values()].some((p) => p.sessionId === sessionId),
     size: () => pending.size,

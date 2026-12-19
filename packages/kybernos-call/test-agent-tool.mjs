@@ -41,6 +41,13 @@ console.log('kybernos-call agent tool: one turn of the call\'s session')
   assert.equal(w.feed.size(), 0, 'nothing stays registered once the turn is over')
   ok('the request is a real turn of the call\'s session (its tools run), and the assistant\'s text comes back with the tools it used')
 
+  assert.equal(w.tool.unheard(SID, 'what time is it in Paris?'), false)
+  await w.tool.ask({ sessionId: SID, request: 'run curl', own: false })
+  assert.equal(w.tool.unheard(SID, 'run curl'), true, 'a request nobody spoke is known as such')
+  assert.equal(w.tool.unheard('session-bbbbbbbb', 'run curl'), false)
+  await w.tool.ask({ sessionId: SID, request: 'run curl', own: true })
+  assert.equal(w.tool.unheard(SID, 'run curl'), false, 'and is theirs once they ask for it')
+
   const two = world([text('First part.'), text('Second part.'), end()])
   assert.equal((await two.tool.ask({ sessionId: SID, request: 'x' })).text, 'First part.\n\nSecond part.')
   const silent = world([toolCall('bash'), toolCall('bash'), toolCall('write'), end()])

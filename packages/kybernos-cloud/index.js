@@ -77,7 +77,7 @@ import { createRecetteGate } from './recette-gate.mjs'
 import { createMandateStore } from './kyby-mandate-store.mjs'
 import { shellIsReadOnly } from './turn-gate-rules.mjs'
 import { createConnectorAsks } from './connector-ask.mjs'
-import { createUntrustedChats, riskOf, bringsUntrusted, hostOf, hostsIn, webGuardOn } from './untrusted-turn.mjs'
+import { createUntrustedChats, riskOf, bringsUntrusted, opensAddress, hostOf, hostsIn, webGuardOn } from './untrusted-turn.mjs'
 import { LIST_TEXT, UNATTENDED_NEVER, createUnattended } from './kyby-unattended.mjs'
 import { createKybyNative, isSessionId, readPointer, writePointer } from './kyby-native.mjs'
 import { appendEntry as journalAppend, journalTool, toolsOfTurn, turnEntry as journalEntry } from './kyby-journal.mjs'
@@ -5212,6 +5212,8 @@ const captureTurn = async (ctx, agent, signal) => {
     if (typeof sid === 'string') refusedTools.delete(sid)
     // What an outside assistant relayed is not what the person typed: it may carry words from a third party, so it is never read for their memory.
     if (isAssistantTurn(sid)) return noteCapture('assistant', 0)
+    // A call that keeps no text (kybernos-call, temporary.mjs): nothing of it is learned either.
+    if ((globalThis[Symbol.for('kybernos.temporarySessions')]?.keep?.(sid) ?? null) !== null) return noteCapture('temporaire', 0)
     if (said !== undefined && (said.has('memory_write') || said.has('lesson_write'))) return noteCapture('refusee', 0)
     if (straddled || spaceOf(readStateForSpace()) === 'team') return noteCapture('espace_equipe', 0)
     const chatProvider = providerOfChat(agent)
@@ -6139,6 +6141,8 @@ const doorAsks = (name) => DOOR_ASKED_TOOLS.has(name) || name.startsWith('mcp__'
 /** Whether the action a `connections_execute` call names only reads, by the server's own word. Never throws: a lookup that fails is « not a read », and the call asks. */
 const doorRead = async (exec) => { try { return await connections.readAction(exec && exec.arguments ? exec.arguments.tool_slug : '') === true } catch (e) { return false } }
 const recetteGate = createRecetteGate()
+/** Screen calls whose question the person has just answered (`screenAsk` below): the gates do not ask it a second time. */
+const screenYes = new WeakSet()
 const turnGate = (ctx) => async (exec, next) => {
   if (computerSelf().id === '') return next()
   const root = turnRootOf(ctx, exec && exec.agent ? exec.agent.id : undefined)
@@ -6155,7 +6159,7 @@ const turnGate = (ctx) => async (exec, next) => {
   } catch (e) { /* the work is not shown, the task goes on */ }
   // DSH's own question card has nobody in front of it on a computer: waiting for it would hold the turn until it times out. The question goes in the reply instead.
   if (name === 'ask_user_question') return { kind: 'deny', reason: 'Nobody can answer here: ask the question in your reply to the person, in one short message, and stop.' }
-  if (TURN_GATE_SAFE_TOOLS.has(name) || connections.bridgedKind(name) === 'read' || turnAllowAll.has(root)) return next()
+  if (TURN_GATE_SAFE_TOOLS.has(name) || connections.bridgedKind(name) === 'read' || turnAllowAll.has(root) || screenYes.has(exec)) return next()
   // The vault relay (vault lot 2): on a computer, vault_list reads names and vault_http is asked on the person's OWN computer, on the vault's card, before anything is used
   // (kybernos-vault/relay-host.mjs). Asking here too would be a second question for the same use; every other vault tool is refused on a computer by the vault itself.
   if (name === 'vault_list' || name === 'vault_http') return next()
@@ -6181,6 +6185,11 @@ const turnGate = (ctx) => async (exec, next) => {
     //    A mission the person's own Kybernos handed over (channel `desktop`) is the same: they sent it from a chat they are in front of, and chose this rule (2026-12-08).
     if (isMixedTurn(root) && doorAsks(name) === false) return next()
   }
+  const no = await askInTurn(ctx, exec, root, name, turnApprovalSubject(exec))
+  return no === null ? next() : no
+}
+/** Puts one question of a task to its person, through the platform, and waits for the answer: null when it is yes, else the refusal. */
+async function askInTurn (ctx, exec, root, name, subject) {
   const refuse = (why, byPerson = true) => { noteRefusal(root, name, byPerson); return { kind: 'deny', reason: 'The person did not allow this action (' + why + '). Do not try it again: say so in your answer.' } }
   const jobId = turnJobs.get(root)
   if (jobId === undefined) return refuse('it could not be asked')
@@ -6194,7 +6203,6 @@ const turnGate = (ctx) => async (exec, next) => {
   const budget = turnBudgets.get(root)
   const stop = Math.min(Date.now() + turnGateWaitMs(), budget === undefined ? Infinity : budget.at + budget.ms - turnGateGraceMs())
   if (stop <= Date.now()) return refuse('there was no time left to ask', false)
-  const subject = turnApprovalSubject(exec)
   // A member of a team says who asks (step 4: « writer: send a mail… »), so the person knows which role wants it.
   const askedBy = exec && exec.agent && exec.agent.id !== root ? memberNameOf(ctx, exec.agent) : ''
   const summary = (asked === 0 ? '' : `(${asked + 1}/${TURN_GATE_MAX_ASKS}) `) + (askedBy !== '' ? askedBy + ': ' : '') + subject.shown
@@ -6208,9 +6216,9 @@ const turnGate = (ctx) => async (exec, next) => {
     await new Promise((resolve) => setTimeout(resolve, Number(process.env.KYBERNOS_TURN_GATE_POLL_MS || 2000)))
     const got = await turnPlatform('GET', '/v1/computer/approvals?id=' + encodeURIComponent(id))
     const state = got.status === 200 && got.json !== null ? got.json.state : null
-    if (state === 'allowed') return next()
+    if (state === 'allowed') return null
     // The tap lets THIS call through. In a strict turn it is not kept for the rest of the task: the next consequential call asks again (the cap of questions still holds).
-    if (state === 'allowed_turn') { if (turnStrict.has(root) === false) turnAllowAll.add(root); return next() }
+    if (state === 'allowed_turn') { if (turnStrict.has(root) === false) turnAllowAll.add(root); return null }
     if (state === 'denied') return refuse('they refused it')
     if (state === 'expired') return refuse('they did not answer in time', false)
   }
@@ -6247,14 +6255,16 @@ const mentionsMandate = (exec) => { try { return /kyby-mandate/i.test(JSON.strin
 //     there to answer) and a host with no approval service are left as they were; a policy that cannot be read counts as « ask ».
 const ORDINARY_ASK_TOOLS = new Set(['connections_execute'])
 const connectorAsks = createConnectorAsks()
-/** The chat a call belongs to: the top of its `parentSession` chain (a sub-agent asks in its parent's chat), or '' when it cannot be told. */
-const chatRootOf = (ctx, agentId) => {
+/** The chat a call belongs to: the top of its `parentSession` chain (a sub-agent asks in its parent's chat), or '' when it cannot be told. With `side`, a side chat is a chat of its
+ *  own: the person speaks in it directly (the temporary chat of a hands-free call is one), so what it has read, and what the person says there, is not its parent's. */
+const chatRootOf = (ctx, agentId, { side = false } = {}) => {
   let current = agentId
   let root = ''
   for (let depth = 0; depth < 8 && typeof current === 'string' && current !== ''; depth += 1) {
     root = current
     const sessions = ctx.get('sessions')
     const live = sessions !== undefined && sessions !== null && typeof sessions.get === 'function' ? sessions.get(current) : undefined
+    if (side && live && live.header && live.header.origin === 'side') break
     const parent = live && live.header ? live.header.parentSession : undefined
     current = typeof parent === 'string' && parent !== '' ? parent : undefined
   }
@@ -6275,7 +6285,7 @@ const askPerson = async (ctx, exec, text, opts = {}) => {
   try { if (typeof approval.effectivePolicy === 'function') policy = approval.effectivePolicy(exec.agent.session) } catch (e) { policy = 'ask' }
   if (policy !== 'never') return { kind: 'ask', reason: text.en, displayReason: text }
   if (inAutomationRun(exec.agent)) return null
-  const outcome = await connectorAsks.ask({ sessionId: chatRootOf(ctx, exec.agent.id), text, signal: exec.signal, turn: opts.turn === true })
+  const outcome = await connectorAsks.ask({ sessionId: chatRootOf(ctx, exec.agent.id), text, signal: exec.signal, turn: opts.turn === true, call: { tool: exec.name, arguments: exec.arguments, sessionId: exec.agent.id } })
   if (outcome === 'allowed') return null
   if (outcome === 'allowed_turn') {
     if (typeof opts.onAllowedTurn === 'function') opts.onAllowedTurn()
@@ -6316,7 +6326,7 @@ const cwdOf = (agent) => { try { const c = agent.session.header.cwd; return type
 const currentDirOf = (ctx, agent) => { try { const wd = ctx.get('workingDirectory'); const c = wd !== undefined && wd !== null && typeof wd.get === 'function' ? wd.get(agent.session) : ''; return typeof c === 'string' ? c : '' } catch (e) { return '' } }
 const untrustedAsk = async (ctx, exec, name) => {
   if (exec === null || typeof exec !== 'object' || exec.agent === undefined || exec.agent === null) return null
-  const chat = chatRootOf(ctx, exec.agent.id)
+  const chat = chatRootOf(ctx, exec.agent.id, { side: true })
   if (chat === '' || untrustedChats.tainted(chat) === null || inAutomationRun(exec.agent)) return null
   if (untrustedTurnGrants.has(chat)) return null
   const risk = riskOf(name, exec.arguments, { cwd: cwdOf(exec.agent), current: currentDirOf(ctx, exec.agent), known: (host) => untrustedChats.knows(chat, host) })
@@ -6330,10 +6340,10 @@ const mountUntrusted = (ctx) => {
     try {
       if (exec === null || typeof exec !== 'object' || exec.agent === undefined || exec.agent === null) return
       const name = String(exec.name || '')
-      const chat = chatRootOf(ctx, exec.agent.id)
+      const chat = chatRootOf(ctx, exec.agent.id, { side: true })
       if (chat === '') return
       const failed = result !== null && typeof result === 'object' && result.isError === true
-      if (name === 'web_fetch' && !failed) untrustedChats.know(chat, hostOf(exec.arguments && exec.arguments.url))
+      if (opensAddress(name) && !failed) untrustedChats.know(chat, hostOf(exec.arguments && exec.arguments.url))
       if (!failed && bringsUntrusted(name, result)) untrustedChats.note(chat, name)
     } catch (e) { /* the call is not held up by this */ }
   })
@@ -6343,14 +6353,16 @@ const mountUntrusted = (ctx) => {
       const data = event.data
       const source = data !== null && typeof data === 'object' ? data.source : null
       if (source === null || typeof source !== 'object' || source.kind !== 'user') return
-      const chat = chatRootOf(ctx, session.id)
+      const chat = chatRootOf(ctx, session.id, { side: true })
       // Only the chat itself hears the person: the engine hands a sub-agent its prompt as a user message too, but the model wrote that prompt (maybe on a page's orders).
       if (chat === '' || chat !== session.id) return
-      for (const part of Array.isArray(data.content) ? data.content : []) {
-        if (part !== null && typeof part === 'object' && typeof part.text === 'string') for (const host of hostsIn(part.text)) untrustedChats.know(chat, host)
-      }
-      untrustedChats.clear(chat)
       untrustedTurnGrants.delete(chat)
+      const said = (Array.isArray(data.content) ? data.content : []).filter((part) => part !== null && typeof part === 'object' && typeof part.text === 'string').map((part) => part.text)
+      // A request of a voice call that nobody spoke (kybernos-call): not the person's word either.
+      const unheard = globalThis[Symbol.for('kybernos.voiceRequests')]?.unheard
+      if (typeof unheard === 'function' && said.some((text) => unheard(session.id, text) === true)) return
+      for (const text of said) for (const host of hostsIn(text)) untrustedChats.know(chat, host)
+      untrustedChats.clear(chat)
     } catch (e) { /* a message is not held up by this */ }
   })
   ctx.on('agent/disposed', ({ agent }) => { try { untrustedChats.forget(agent.session.id); untrustedTurnGrants.delete(agent.session.id) } catch (e) { /* gone */ } })
@@ -6386,7 +6398,7 @@ const nativeGate = (ctx) => async (exec, next) => {
   if (approval === undefined || approval === null || typeof approval.request !== 'function') return refuse('it could not be asked')
   let outcome = 'unavailable'
   try {
-    outcome = await approval.request({ agent: exec.agent, toolName: name, reason: turnApprovalSubject(exec).shown.slice(0, 500), signal: exec.signal })
+    outcome = await approval.request({ agent: exec.agent, toolName: name, callId: typeof exec.callId === 'string' ? exec.callId : undefined, reason: turnApprovalSubject(exec).shown.slice(0, 500), signal: exec.signal })
   } catch (e) { outcome = 'unavailable' }
   // The engine says « rejected » when the person presses Reject (« denied » is kept for older hosts): either way they refused, it was not a failure to ask (UJ-168).
   return outcome === 'allowed-once' ? next() : refuse(outcome === 'rejected' || outcome === 'denied' ? 'they refused it' : 'it could not be asked')
@@ -6450,14 +6462,21 @@ const automationGate = () => async (exec, next) => {
   const team = teamRuns.has(run.root)
   const member = team ? noteTeamStep(exec, run.root, name) : ''
   if (TURN_GATE_SAFE_TOOLS.has(name) || connections.bridgedKind(name) === 'read') return next()
+  if (screenYes.has(exec)) return next()
   if (team && await teamRunPasses(exec, name)) return next()
   const subject = turnApprovalSubject(exec)
   if (member !== '') subject.shown = member + ': ' + subject.shown
+  const no = await askInRun(runs, run, subject)
+  return no === null ? next() : no
+}
+/** Puts one question of an automation's run to its person, through the platform: null when it was answered yes already, else the refusal (« stop and wait », the first time). `each`: « the rest of the run » answers this one only. */
+async function askInRun (runs, run, subject, each = false) {
   const key = actionKey(subject.kind, subject.summary)
   // The verdict, and the question to the platform when it is one, under the same lock: two calls of the same step must not put two questions.
   let waited = false
   const decision = await withApprovals(async (items) => {
-    const v = askVerdict(askOfRun(items, run.root), key)
+    const mine = askOfRun(items, run.root)
+    const v = askVerdict(each ? mine.map((r) => (r.state === 'allowed_turn' ? { ...r, state: 'allowed' } : r)) : mine, key)
     if (v.kind === 'pass' && v.use !== undefined) {
       const rec = items.find((r) => r.id === v.use)
       if (rec !== undefined) { rec.used = true; askWrite(approvalsFile(), items) }
@@ -6470,7 +6489,7 @@ const automationGate = () => async (exec, next) => {
     waited = true
     return { kind: 'deny', why: 'waiting' }
   }).catch(() => ({ kind: 'deny', why: 'failed' }))
-  if (decision.kind === 'pass') return next()
+  if (decision.kind === 'pass') return null
   if (waited === true) {
     // The run ends here, waiting: its record in the task list says so (so that it is not reported as ended), and the poller starts looking for the answer.
     try { await runs.wait(run.root, true) } catch (e) { /* the call is refused anyway: the next beat shows the run as it is */ }
@@ -6539,15 +6558,43 @@ const mountAutomationApprovals = () => {
   try { globalThis[Symbol.for('kybernos.computerGate')] = () => computerSelf().id !== '' } catch (e) { /* a frozen global: the core plugin refuses such automations */ }
   approvalPollSoon()
 }
+/**
+ * The questions of the Computer use guard (`kybernos-guard`, computer-screen.mjs) about the screen of this computer, where nobody sees the engine's own card. They use the two queues above, so
+ * an unanswered one is a refusal. They are put whatever else lets screen calls pass (« Allow for this task », the mandate, an automation that does not ask): those cover the ordinary
+ * steps, not a message sent or an order placed. `ask` gives null for a chat its person is in front of: the engine's card serves there.
+ */
+const publishScreenAsk = (ctx) => {
+  const idOf = (exec) => (exec && exec.agent ? exec.agent.id : undefined)
+  const ask = async (exec, reason) => {
+    const name = String((exec && exec.name) || ''), root = turnRootOf(ctx, idOf(exec))
+    // The words of the question are the action: the number of an element changes with each reading, so a yes to the raw call would never be found again by the run that waited for it.
+    const subject = { kind: 'other', summary: 'screen: ' + reason.en, shown: 'On the screen: ' + reason.en }
+    const said = (no) => { if (no === null) screenYes.add(exec); return no === null ? { ok: true } : { ok: false, reason: no.reason } }
+    if (root !== null) return turnStopped.has(root) ? { ok: false, reason: 'The task was stopped. Do nothing more.' } : said(await askInTurn(ctx, exec, root, name, subject))
+    const runs = automationRuns(), run = runs === null ? null : runs.of(exec.agent)
+    if (run !== null && run !== undefined) return said(await askInRun(runs, run, subject, true))
+    if (inAutomationRun(exec.agent)) return { ok: false, reason: 'This automation runs without asking, so this step is not done: it needs the person. Do not try it another way. Say what is done and what is left, and that the automation can be set to ask first.' }
+    return null
+  }
+  const testRun = (exec) => { const root = turnRootOf(ctx, idOf(exec)); return (root === null || turnStrict.has(root) === false) && (recetteGate.lasts() || mandateStore.covers(String(exec.name))) }
+  try { globalThis[Symbol.for('kybernos.screenAsk')] = Object.freeze({ version: 1, here: () => computerSelf().id !== '', ask, testRun }) } catch (e) { /* the guard then refuses what it would ask */ }
+}
 const toolGate = (ctx) => {
   const cloud = turnGate(ctx)
   const auto = automationGate()
   const native = nativeGate(ctx)
-  return (exec, next) => (computerSelf().id === '' ? native(exec, next) : cloud(exec, () => auto(exec, next)))
+  // On a cloud computer a chat opened there directly runs without our questions. Not while the person is on a call with it: what it sends is read out and waits for their yes, as on their own computer.
+  const onCall = (exec) => { try { return globalThis[Symbol.for('kybernos.voiceRequests')]?.busy(chatRootOf(ctx, exec.agent.id, { side: true })) === true } catch (e) { return false } }
+  return (exec, next) => (computerSelf().id === '' ? native(exec, next) : cloud(exec, () => auto(exec, () => (onCall(exec) ? native(exec, next) : next()))))
 }
-/** Says to another bundle whether a chat waits on one of those questions (`kybernos-door`: the engine does not list them among a session's pending cards). Read only: nothing is answered here. */
+/** Stops a chat's turn and its sub-agents' (turn-stop.mjs), for a voice call's « stop » (kybernos-call). */
+const publishTurnStop = (ctx) => {
+  try { globalThis[Symbol.for('kybernos.turns')] = Object.freeze({ version: 1, stop: (sessionId) => stopTurn({ sc: ctx.get('sessionController'), sessions: ctx.get('sessions'), sessionId }) }) } catch (e) { /* a call then cannot stop the work by voice */ }
+}
+/** Says to another bundle whether a chat waits on one of those questions (`kybernos-door`: the engine does not list them among a session's pending cards). `held` and `answer` are for a voice call
+ *  (kybernos-call): the question is read out and the person's own yes, for what may be allowed by voice, answers it like a tap. */
 const publishPendingAsks = () => {
-  try { globalThis[Symbol.for('kybernos.connectorAsks')] = Object.freeze({ version: 1, waits: (sessionId) => connectorAsks.waits(sessionId) }) } catch (e) { /* the reader then sees the engine's own cards only */ }
+  try { globalThis[Symbol.for('kybernos.connectorAsks')] = Object.freeze({ version: 1, waits: (sessionId) => connectorAsks.waits(sessionId), held: (sessionId) => connectorAsks.held(sessionId), answer: (id, answer) => connectorAsks.answer(id, answer) }) } catch (e) { /* the reader then sees the engine's own cards only */ }
 }
 // An AI Agent Team's automation (2026-12-09, docs/dev/cloud-team-automations.md): the core plugin starts a run of a published automation that names a team through
 // `Symbol.for('kybernos.teamRuns')`. The team must be on this computer (its pack came in a job of its own, runner.mjs `installJobOf`). The run's lead session is then a team run: the lead
@@ -6648,6 +6695,8 @@ const mountTurnGate = (ctx) => {
   mountTeamTools(ctx)
   publishTeamRuns()
   publishPendingAsks()
+  publishTurnStop(ctx)
+  publishScreenAsk(ctx)
 }
 const turnStart = async (req, body) => {
   if (turnAuthorized(req) !== true) return { ok: false, error: 'unavailable' }
