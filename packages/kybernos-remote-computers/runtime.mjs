@@ -53,7 +53,8 @@ const LOOK = (job) => [
   'tail -c ' + LIMITS.output + ' "$J/out" 2>/dev/null',
   'exit 0',
 ].join('\n')
-const KILL = (job) => 'P=$(cat ' + sq(job + '/pid') + ' 2>/dev/null); [ -n "$P" ] || exit 0; kill -TERM -- -"$P" 2>/dev/null || kill -TERM "$P" 2>/dev/null; sleep 1; kill -KILL -- -"$P" 2>/dev/null || kill -KILL "$P" 2>/dev/null; exit 0'
+// `-s TERM`, not `-TERM`: before `--`, dash (the `sh` of Debian and Ubuntu) refuses the short form, and only the task's shell died, not what it had started (seen on E2B, 2026-12-19).
+export const KILL = (job) => 'P=$(cat ' + sq(job + '/pid') + ' 2>/dev/null); [ -n "$P" ] || exit 0; kill -s TERM -- -"$P" 2>/dev/null || kill -TERM "$P" 2>/dev/null; sleep 1; kill -s KILL -- -"$P" 2>/dev/null || kill -KILL "$P" 2>/dev/null; exit 0'
 
 /**
  * deps: `store` (store.mjs), `provider(server)` → a promise of the connector with its key (throws no_key), `now()`, `wait(ms, signal)`.

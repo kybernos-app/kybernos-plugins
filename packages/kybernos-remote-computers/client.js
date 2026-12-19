@@ -119,6 +119,7 @@ body:not([data-ds-dark-theme]) .kbrc-says[data-tone="ok"]{color:var(--kybernos-o
         no_server: ['Ce serveur n’est plus dans la liste.', 'This server is no longer in the list.'],
         bad_name: ['Donne-lui un nom.', 'Give it a name.'],
         same_name: ['Un serveur porte déjà ce nom.', 'A server already has this name.'],
+        no_sizes: ['Ce compte E2B ne permet pas de choisir la taille. Laisse CPU et mémoire vides, ou indique un modèle E2B créé à la bonne taille.', 'This E2B account cannot choose the size. Leave CPU and memory empty, or give an E2B template made with the right size.'],
         no_image: ['Le serveur n’a pas pu récupérer cette image. Vérifie son nom.', 'The server could not get this image. Check its name.'],
         too_big: ['Le serveur n’a pas autant de processeurs ou de GPU. Demande moins.', 'The server does not have that many CPUs or GPUs. Ask for less.'],
         bad_image: ['Ce nom d’image n’est pas valide.', 'This image name is not valid.'],

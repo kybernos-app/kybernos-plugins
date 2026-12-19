@@ -78,7 +78,11 @@ export const createE2b = ({ server, key, fetchImpl = fetch }) => {
       const json = { templateID: server.image || 'base', timeout: ttlS, autoPause: true, metadata: { app: 'kybernos', chat } }
       if (server.cpu > 0) json.cpuCount = server.cpu
       if (server.memoryGb > 0) json.memoryMB = server.memoryGb * 1024
-      return connOf(await jsonOf(await rest('/v2/sandboxes', { method: 'POST', json, timeoutMs: 180000, signal })))
+      return connOf(await jsonOf(await rest('/v2/sandboxes', { method: 'POST', json, timeoutMs: 180000, signal }).catch((e) => {
+        // « Resizable templates are not enabled for your team »: what a real account answered on 2026-12-19. The size then comes from the template only.
+        if (e.code === 'refused' && /resiz/i.test(String(e.detail ?? ''))) throw new RemoteError('no_sizes')
+        throw e
+      })))
     },
     /** The connection to a computer already made; a sleeping one wakes up. */
     async attach (id, ttlS) {

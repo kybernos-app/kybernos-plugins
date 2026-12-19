@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createHost } from './host.mjs'
 import { KEY, fakeCredentials, fakeServer } from './test/fake-servers.mjs'
-import { readFacts } from './runtime.mjs'
+import { KILL, readFacts } from './runtime.mjs'
+import { spawn, spawnSync } from 'node:child_process'
 import { createTools, promptText } from './tools.mjs'
 import { whyNotStarted } from './provider-opensandbox.mjs'
 
@@ -16,6 +17,20 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 check('what Docker refuses becomes a sentence; anything else keeps the server\'s words',
   whyNotStarted('Failed to pull image nope/none:1: 404 Client Error') === 'no_image' && whyNotStarted('range of CPUs is from 0.01 to 8.00, as there are only 8 CPUs available') === 'too_big' &&
   whyNotStarted('failed to create shim task: OCI runtime create failed: could not app') === 'too_big' && whyNotStarted('the quota is used up') === null)
+for (const sh of ['/bin/sh', '/bin/dash', '/bin/bash'].filter((p) => existsSync(p))) {
+  const job = mkdtempSync(join(tmpdir(), 'kb-remote-kill-'))
+  const p = spawn('/bin/sh', ['-c', 'sleep 60 & echo $! > "$0/child"; wait', job], { detached: true, stdio: 'ignore' })
+  for (let i = 0; i < 50 && !(existsSync(join(job, 'child')) && readFileSync(join(job, 'child'), 'utf8').trim() !== ''); i += 1) await sleep(50)
+  const child = Number(readFileSync(join(job, 'child'), 'utf8'))
+  writeFileSync(join(job, 'pid'), String(p.pid))
+  spawnSync(sh, ['-c', KILL(job)])
+  await sleep(100)
+  let alive = true
+  try { process.kill(child, 0) } catch (e) { alive = false }
+  if (alive) process.kill(child, 'SIGKILL')
+  check('stopping a task stops what it started, with ' + sh, !alive)
+  rmSync(job, { recursive: true, force: true })
+}
 for (const kind of ['e2b', 'opensandbox']) {
   console.log('\n' + kind)
   const dir = mkdtempSync(join(tmpdir(), 'kb-remote-test-'))

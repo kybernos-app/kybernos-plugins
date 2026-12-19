@@ -2,8 +2,8 @@
 
 For the person who installs the servers of a company that uses Kybernos. The plugin is `packages/kybernos-remote-computers`; this page is about the other side.
 
-> **Status (2026-12-19).** Written from the public documentation and source of OpenSandbox 1.3.1 and E2B. Tried for real on OpenSandbox 1.3.1 in Docker mode, on a rented machine with an NVIDIA L4, reached through an SSH tunnel
-> (`scripts/check-remote-computers-server.mjs`). Not tried for real: Kubernetes, E2B, a server reached directly over a network.
+> **Status (2026-12-19).** Written from the public documentation and source of OpenSandbox 1.3.1 and E2B. Tried for real on OpenSandbox 1.3.1 in Docker mode, on a rented machine with an NVIDIA L4, reached through an SSH tunnel,
+> and on E2B online (`scripts/check-remote-computers-server.mjs`). Not tried for real: Kubernetes, E2B on your own servers, a server reached directly over a network.
 > Follow the projects' own documentation where it differs.
 
 ## Which one
@@ -81,6 +81,12 @@ E2B publishes a setup for one Linux machine (Docker Compose), Kubernetes and Ter
 | 3002 | the computers | found by itself; otherwise « Address of the computers » |
 
 Close every other port of that setup with a firewall, **above all 5008, which controls the machine and asks for no key**. The API key is created during the installation. E2B has no GPU.
+
+## E2B online: mind the size
+
+The standard computer is small: 2 CPU and 0.5 GB of memory on the account tried. That account was also refused another size at the start (« Resizable templates are not enabled for your team »).
+For heavier work, make an E2B template with the CPU and the memory you need (within the limits of your E2B plan) and give its name in « More settings › E2B template », CPU and memory left empty.
+That last step is not tried here.
 
 ## What to know before relying on it
 
