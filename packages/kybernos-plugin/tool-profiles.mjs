@@ -82,6 +82,14 @@ export const CORE_TOOLS = [
   'computer_exec', 'computer_write', 'computer_read', 'computer_list', 'computer_stop',
 ]
 
+/**
+ * The desktop of a cloud computer (its driver registers 66 tools): those kybernos-guard lets through, and only where its rules hold the screen (`KYBERNOS_COMPUTER_GUARD=on`).
+ * Seen on a real cloud computer on 2026-12-19: « write a message and save the draft » read as « office » and Kaby had no screen.
+ */
+export const SCREEN_TOOLS = ['list_windows', 'get_window_state', 'launch_app', 'click', 'double_click', 'right_click', 'type_text', 'set_value', 'press_key', 'hotkey', 'scroll', 'bring_to_front', 'drag', 'invoke_menu', 'get_desktop_state']
+  .map((name) => 'mcp__cua-driver-mcp__' + name)
+const screenTools = (env) => (env !== null && env !== undefined && env.KYBERNOS_COMPUTER_GUARD === 'on' ? SCREEN_TOOLS : [])
+
 /** The workspace's @kaby.app addresses and numbers (`assets-tools.mjs`) and its CRM (`crm-store.mjs`): their prompt sections are always given, so their tools must be too. */
 export const BUSINESS_TOOLS = [
   'kaby_assets_list', 'kaby_assets_list_events', 'kaby_assets_send_email', 'kaby_assets_reply_email', 'kaby_assets_call',
@@ -350,7 +358,7 @@ export const filterFor = (profile, visibleNames, named = [], workerPolicy = null
     if (allow.length < MIN_ALLOWED) return null
     return { allow }
   }
-  const extra = Array.isArray(named) ? named.filter((n) => NAMED_TOOLS.indexOf(n) >= 0) : []
+  const extra = Array.isArray(named) ? named.filter((n) => NAMED_TOOLS.indexOf(n) >= 0 || SCREEN_TOOLS.indexOf(n) >= 0) : []
   const wanted = CORE_TOOLS.concat(PROFILE_TOOLS[profile] === undefined ? [] : PROFILE_TOOLS[profile], extra, [...workerAllow])
   const allow = []
   for (const name of wanted) {
@@ -596,7 +604,7 @@ export function mountToolProfiles(ctx, options = {}) {
     if (tools === undefined || tools === null || typeof tools.restrict !== 'function') return false
     if (alreadyRequested(agent) === true) return false
     const visible = listedNames(tools, agent) ?? []
-    let filter = filterFor(profile, visible, namedTools(text), workerPolicy)
+    let filter = filterFor(profile, visible, namedTools(text).concat(screenTools(options.env === undefined ? process.env : options.env)), workerPolicy)
     if (filter === null) return false
     // Prove the filter is scoped BEFORE trusting it: a global leak would copy this economy
     // rule onto every chat. Undo it and keep the full surface when the global count moves.

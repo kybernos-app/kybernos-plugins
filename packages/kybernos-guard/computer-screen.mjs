@@ -86,6 +86,31 @@ function cleaned (shown, testRun) {
   return { tree: clean, exposed, value: { ...rest, ...(markdown === undefined ? {} : { tree_markdown: clean }), elements: strip(shown.elements), ...(shown.observations === undefined ? {} : { observations: strip(shown.observations) }) } }
 }
 
+// ── writing in a page ── A text given with the token of a field of a page never arrives in Firefox, though the driver says « Typed » (seen on a real cloud computer, 2026-12-19). Real keys
+// do arrive, but they go to whatever has the cursor: they pass only into the field that the click just before them was made on.
+const TEXT_ROLES = new Set(['AXTextField', 'AXTextArea', 'AXComboBox'])
+const HOW = 'click { element_token, delivery_mode: "foreground" } on the field, then type_text { pid, window_id, text, delivery_mode: "foreground" } with no element_token'
+const webFieldsOf = (shown) => new Map(shown.elements.filter((r) => isObj(r) && r.in_web_content === true && Number.isInteger(r.element_index) && TEXT_ROLES.has(roleOf(r)) && !/password/i.test(str(r.role))).map((r) => [String(r.element_index), str(r.role) + '|' + str(r.label)]))
+const EDIT_KEYS = new Set(['home', 'end', 'left', 'right', 'up', 'down', 'backspace', 'delete'])
+/** A key that leaves the cursor in the field it is in. */
+const staysInField = (tool, args) => {
+  const keys = (tool === 'hotkey' ? (Array.isArray(args.keys) ? args.keys : []) : [...(Array.isArray(args.modifiers) ? args.modifiers : []), args.key]).map((k) => str(k).toLowerCase())
+  const key = keys.pop()
+  return (EDIT_KEYS.has(key) && keys.every((k) => k === 'shift' || k === 'ctrl')) || (key === 'a' && keys.length === 1 && keys[0] === 'ctrl')
+}
+
+// ── what the model reads again ── The rules always read the whole window. The model is given what changed, because a reading stays in its context and is paid for at every later step.
+const FULL_EVERY = 8
+/** The rows that differ from the last reading, or null when the whole window is as short to give. */
+export function changesOf (before, after) {
+  const was = new Map()
+  for (const l of before) was.set(l, (was.get(l) || 0) + 1)
+  const out = after.filter((l) => { const n = was.get(l) || 0; if (n > 0) was.set(l, n - 1); return n === 0 || /^\s*- AXWebArea /.test(l) })
+  const idOf = (l) => (/^\s*- \[(\d+)\]/.exec(l) || [])[1], now = new Set(after.map(idOf))
+  const gone = [...was].filter(([l, n]) => n > 0 && idOf(l) !== undefined && !now.has(idOf(l))).map(([l]) => '[' + idOf(l) + ']')
+  return out.length * 2 > after.length ? null : { rows: out, gone }
+}
+
 const inItsWords = (v) => (isObj(v) && isObj(v.reason) ? { ...v, reason: { ...v.reason, en: v.reason.en.replace(/Call getState on this app again, without showDiff/g, 'Read the window again (get_window_state, tree_format "elements")').replace(/Call getApp first/g, 'Read its window first (get_window_state, tree_format "elements")')
   .replace(/getState/g, 'get_window_state').replace(/setValue/g, 'set_value').replace(/Click the field, call/g, 'Give the element_token of the field, call') } } : v)
 
@@ -103,6 +128,9 @@ export function createScreenGuard (guard) {
   const pictures = new Map() // session -> the windows that a picture of the screen must not show
   const of = (map, session, make) => { let v = map.get(session); if (v === undefined) { v = make(); map.set(session, v); if (map.size > 200) map.delete(map.keys().next().value) } return v }
   const tokenOf = (args) => { const m = /^(s[0-9a-f]{8}):(\d+)$/i.exec(str(args.element_token)); return m === null ? null : { snapshotId: m[1].toLowerCase(), elementId: m[2] } }
+  const pages = new Map() // session -> pid -> { snapshot, fields } of the last reading, for a window that shows a page
+  const cursor = new Map() // session -> the field of a page that was just clicked: { pid, window, snapshot, id, name }
+  const given = new Map() // session -> window -> what the model was given of it last
   const own = new Map() // session -> the windows that show Kybernos itself, in a test run
   const pidOf = (args) => { const at = isObj(args.target) ? args.target.pid : undefined, pid = args.pid ?? at; return Number.isInteger(pid) && (at === undefined || at === pid) ? String(pid) : '' }
   /** A point of the screen, or a row by its number: where that lands is not what the token says. */
@@ -128,17 +156,24 @@ export function createScreenGuard (guard) {
     // This driver does not say which field has the cursor: a text goes to the field the call names, never to wherever the cursor may be.
     if (method === 'typeText' || method === 'pressKey') {
       if (token !== null) guard.aim(session, handle, token.snapshotId, token.elementId)
-      else guard.aim(session, handle, null)
+      else {
+        const led = cursor.get(session), here = led !== undefined && led.pid === handle && args.window_id === led.window
+        if (here) guard.aim(session, handle, led.snapshot, led.id, true)
+        else guard.aim(session, handle, null)
+        if (!here && method === 'typeText' && of(pages, session, () => new Map()).has(handle)) return block('web-field', 'No field of this page was just clicked, so the text could land anywhere. Use ' + HOW + '.', 'Champ de la page non choisi.')
+      }
     }
     return { method, params }
   }
 
   const launch = (args) => {
-    const urls = Array.isArray(args.urls) ? args.urls.map(str) : [], program = str(args.launch_path) || str(args.name)
+    // Addresses given as the program's arguments are addresses too (what a real model does first).
+    const more = Array.isArray(args.additional_arguments) ? args.additional_arguments.map(str) : [], sites = more.every((u) => /^https?:\/\/\S+$/i.test(u))
+    const urls = [...(Array.isArray(args.urls) ? args.urls.map(str) : []), ...(sites ? more : [])], program = str(args.launch_path) || str(args.name)
     if (urls.some((u) => isDeniedSite(u) && !isOwn(u))) return block('denied-site', 'Computer use is not allowed on this site (bank, payment, passwords). Ask the person to do this step.', 'Site interdit à l’usage de l’ordinateur.')
     if (program !== '' && program.split(/\s+/).some(isDenied)) return block('denied-app', 'Computer use does not open this application (terminal, passwords, settings). Use your own tools, or ask the person.', 'Application interdite à l’usage de l’ordinateur.')
     const bare = program.replace(/^\/usr\/(?:local\/)?bin\//, '').replace(/\s+%[uf]$/i, '')
-    const plain = (program === '' ? urls.length > 0 : PLAIN_APPS.test(bare)) && !(Array.isArray(args.additional_arguments) && args.additional_arguments.length > 0)
+    const plain = (program === '' ? urls.length > 0 : PLAIN_APPS.test(bare)) && sites
     return plain && urls.every((u) => /^https?:\/\/\S+$/i.test(u)) ? ALLOW : ask('launch', 'Start "' + (program || urls.join(' ')).slice(0, 80) + '".', 'Lancer « ' + (program || urls.join(' ')).slice(0, 80) + ' ».')
   }
 
@@ -150,6 +185,7 @@ export function createScreenGuard (guard) {
       const held = count()
       if (held.action !== 'allow') return held
       if (args.include_accessibility_tree === false) return guard.pre(session, 'cua', { method: 'screenshot', params: { appHandle: pidOf(args) }, long }, callId)
+      if (str(args.query) !== '' && of(pages, session, () => new Map()).has(pidOf(args))) return block('read-elements', 'Read a browser without query: the rules need its address and the whole page. What you get back is short, only what changed is written.', 'Lecture complète requise.')
       return !['elements', 'both'].includes(args.tree_format) || args.since !== undefined ? block('read-elements', 'Read windows with tree_format "elements" and without since: the other form cannot be checked.', 'Lecture complète requise.') : ALLOW
     }
     if (PICTURES.has(tool)) {
@@ -157,11 +193,18 @@ export function createScreenGuard (guard) {
       if (held.action !== 'allow') return held
       return of(pictures, session, () => new Set()).size > 0 ? block('secret-shown', 'A password, a bank page or a forbidden application may be on the screen, so no picture of it is taken. Read one window with get_window_state instead.', 'Écran sensible : pas de capture.') : ALLOW
     }
+    if (tool !== 'mouse_button_up' && !Object.hasOwn(ON_ELEMENT, tool)) cursor.delete(session) // what had the cursor may have lost it
     if (tool === 'launch_app') { const held = count(); return held.action === 'allow' ? launch(args) : held }
     if (tool === 'bring_to_front' || tool === 'set_window_frame' || tool === 'mouse_button_up') return count()
     if (Object.hasOwn(ASKED, tool)) { const held = count(); return held.action === 'allow' ? ask('gesture', ...ASKED[tool]) : held }
     if (!Object.hasOwn(ON_ELEMENT, tool)) return block('program', 'This tool is not allowed on the screen: what it does cannot be checked step by step. Use get_window_state, click, type_text, set_value and press_key, one at a time; for a web page, the browser tools.', 'Outil refusé : ses gestes ne sont pas vérifiables un par un.')
+    const token = tokenOf(args), page = token === null ? undefined : of(pages, session, () => new Map()).get(guard.holderOf(session, token.snapshotId))
+    if ((tool === 'type_text' || tool === 'set_value') && page !== undefined && page.snapshot === token.snapshotId && page.fields.has(token.elementId)) {
+      const held = count()
+      return held.action === 'allow' ? block('web-field', 'A text given with an element_token does not arrive in a page. Use ' + HOW + '.', 'Un champ d’une page se remplit après un clic.') : held
+    }
     const call = translate(session, tool, args)
+    if (!['type_text', 'press_key', 'hotkey'].includes(tool)) cursor.delete(session)
     return call.action !== undefined ? call : guard.pre(session, 'cua', { ...call, alone: true, long }, callId)
   }
 
@@ -184,6 +227,10 @@ export function createScreenGuard (guard) {
       if (Object.hasOwn(ON_ELEMENT, tool)) {
         const call = translate(session, tool, a)
         if (call.action === undefined) guard.post(session, 'cua', call, { dispatched: true }, callId)
+        if (tool === 'click' && call.action === undefined && call.params.snapshotId !== undefined) {
+          const page = of(pages, session, () => new Map()).get(call.params.appHandle), id = call.params.elementId
+          if (page !== undefined && page.snapshot === call.params.snapshotId && page.fields.has(id)) cursor.set(session, { pid: call.params.appHandle, window: page.window, snapshot: page.snapshot, id, name: page.fields.get(id) })
+        } else if (tool !== 'type_text' && !staysInField(tool, a)) cursor.delete(session)
         return null
       }
       if (tool !== 'get_window_state' || a.include_accessibility_tree === false) return null
@@ -202,11 +249,21 @@ export function createScreenGuard (guard) {
       const v = guard.post(session, 'cua', { method: 'getState', params: { appHandle: handle } }, { appHandle: handle, windowId: String(shown.window_id), snapshotId: str(shown.snapshot_id).toLowerCase() || 'none', tree: clean.tree, truncated: shown.truncated === true, alone: true }, callId, clean.exposed)
       if (v !== null) return refused(v)
       if (clean.exposed) secret.add(mark); else secret.delete(mark)
-      const head = str(shown.snapshot_id) === '' ? 'This window gives no element that can be used.' : 'Window ' + shown.window_id + ' of ' + JSON.stringify(name) + ', snapshot ' + shown.snapshot_id + '. The element_token of row [N] is ' + shown.snapshot_id + ':N.' + (shown.truncated === true ? ' Not all of it is here: use query.' : '')
-      return { value: { content: [{ type: 'text', text: head + '\n' + clean.tree }], structuredContent: clean.value } }
+      const snapshot = str(shown.snapshot_id).toLowerCase(), fields = webFieldsOf(shown), page = shown.elements.some((r) => isObj(r) && r.in_web_content === true), led = cursor.get(session)
+      if (page) of(pages, session, () => new Map()).set(handle, { snapshot, window: shown.window_id, fields }); else of(pages, session, () => new Map()).delete(handle)
+      if (led !== undefined && led.pid === handle && led.window === shown.window_id) { if (fields.get(led.id) === led.name) led.snapshot = snapshot; else cursor.delete(session) }
+      const rows = clean.tree.split('\n'), before = of(given, session, () => new Map()), last = before.get(mark), part = str(a.query) !== '' || shown.truncated === true
+      // Written whole again now and then, when asked, and for a new task: the earlier reading may have left the model's context.
+      const changed = part || a.full_output === true || last === undefined || last.times >= FULL_EVERY || guard.holderOf(session, last.snapshot) !== handle ? null : changesOf(last.rows, rows)
+      if (!part) before.set(mark, { rows, snapshot, times: changed === null ? 1 : last.times + 1 })
+      const body = changed === null ? clean.tree : 'Only what changed since your last reading is written here; every other row [N] is as it was, under the new snapshot (full_output: true writes them all).\n' + (changed.rows.join('\n') || '(nothing changed)') + (changed.gone.length > 0 ? '\nGone: ' + changed.gone.slice(0, 60).join(' ') : '')
+      const hint = fields.size > 0 && changed === null ? ' To write in this page: ' + HOW + '.' : ''
+      const head = str(shown.snapshot_id) === '' ? 'This window gives no element that can be used.' : 'Window ' + shown.window_id + ' of ' + JSON.stringify(name) + ', snapshot ' + shown.snapshot_id + '. The element_token of row [N] is ' + shown.snapshot_id + ':N.' + (shown.truncated === true ? (page ? ' Not all of it is here: read again with max_elements: 1000.' : ' Not all of it is here: use query.') : '') + hint
+      return { value: { content: [{ type: 'text', text: head + '\n' + body }], structuredContent: clean.value } }
     },
     failed (session, tool, args, text, callId) {
       if (!Object.hasOwn(ON_ELEMENT, tool)) return
+      cursor.delete(session)
       const call = translate(session, tool, isObj(args) ? args : {})
       if (call.action === undefined) guard.uncertain(session, call, /stale|refus|invalid|not.?found|no longer|missing/i.test(text) ? 'STALE' : text, callId)
     }

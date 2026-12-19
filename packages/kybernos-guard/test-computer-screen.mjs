@@ -67,6 +67,62 @@ console.log('— the same rules as on the Mac')
   is('and again when the window changed', go('click', at(41, 8)), 'allow')
 }
 
+console.log('— writing in a page')
+{
+  const { read, go } = desk()
+  const PAGE = [row(11, 'entry', 'Subject'), row(12, 'entry', 'Message'), row(13, 'push button', 'Save draft'), row(14, 'password text', 'Password')]
+  const key = (n) => ({ pid: 42, window_id: 420, delivery_mode: 'foreground', ...n })
+  const page = (rows = PAGE, more) => read(42, 'firefox-esr', web('http://example.org/mail', rows), more)
+  const first = page().value.content[0].text
+  check('the first reading is whole and says how to write', first.includes('"Subject"') && first.includes('type_text { pid, window_id'), first)
+  is('a text with a token is refused: it never arrives', go('type_text', { ...at(42, 11), text: 'Hi' }), 'block web-field')
+  is('so is a value', go('set_value', { ...at(42, 11), value: 'Hi' }), 'block web-field')
+  is('a password stays refused as a password', go('type_text', { ...at(42, 14), text: 'Hi' }), 'block secure-field')
+  is('a text with no field clicked is refused', go('type_text', key({ text: 'Hi' })), 'block web-field')
+  is('the field is clicked', go('click', { ...at(42, 11), delivery_mode: 'foreground' }), 'allow')
+  is('another window is not it', go('type_text', key({ text: 'Hi', window_id: 421 })), 'block web-field')
+  is('then the text goes in, with no reading between', go('type_text', key({ text: 'Hi' })), 'allow')
+  is('what is there is replaced: select all', go('hotkey', key({ keys: ['ctrl', 'a'] })), 'allow')
+  is('and write', go('type_text', key({ text: 'Trial' })), 'allow')
+  is('Enter there is asked', go('press_key', key({ key: 'enter' })), 'ask enter')
+  is('a Tab leaves the field', go('press_key', key({ key: 'tab' })), 'allow')
+  is('so nothing more is written', go('type_text', key({ text: 'x' })), 'block web-field')
+  page()
+  go('click', { ...at(42, 12), delivery_mode: 'foreground' })
+  page()
+  is('a reading between the click and the text is fine', go('type_text', key({ text: 'Body' })), 'allow')
+  go('click', { ...at(42, 12), delivery_mode: 'foreground' })
+  page([row(11, 'entry', 'Search'), row(12, 'entry', 'Card number')])
+  is('not when the page changed under the cursor', go('type_text', key({ text: 'Body' })), 'block web-field')
+  page()
+  go('click', { ...at(42, 14) })
+  is('a click on a password opens nothing', go('type_text', key({ text: 'Body' })), 'block web-field')
+  const cut = page(PAGE, { truncated: true }).value.content[0].text
+  check('a page cut short says how to have the rest, and not with query', cut.includes('max_elements') && !cut.includes('use query'), cut)
+  is('a browser is not read in part', go('get_window_state', { pid: 42, tree_format: 'elements', query: 'Save' }), 'block read-elements')
+}
+
+console.log('— read again, only what changed')
+{
+  const { core, read, go } = desk()
+  const rows = (value) => [...Array(20)].map((_, i) => row(20 + i, 'push button', 'Button ' + i)).concat(row(50, 'entry', 'Subject', { value }))
+  const text = (value, more, tail = []) => read(43, 'Thunderbird', rows(value).concat(tail), more).value.content[0].text
+  check('whole the first time', text('a').includes('Button 7'))
+  const second = text('b')
+  check('then the row that changed, and nothing else', second.includes('value="b"') && !second.includes('Button 7') && second.includes('Only what changed'), second)
+  check('nothing changed is said', text('b').includes('(nothing changed)'))
+  check('a new row is written', text('b', {}, [row(60, 'push button', 'Send')]).includes('[60] AXButton "Send"'))
+  check('a row that went is named', text('b').includes('Gone: [60]'))
+  text('b', {}, [row(60, 'push button', 'Send')])
+  is('a row left out of the text is still known to the rules', go('click', at(43, 60)), 'ask sensitive')
+  let whole = 0
+  for (let i = 0; i < 10; i += 1) if (text('b').includes('Button 7')) whole += 1
+  check('whole again now and then', whole >= 1 && whole <= 2, whole)
+  check('a window cut short is given as it is', text('b', { truncated: true }).includes('Button 7'))
+  core.newTask('s')
+  check('whole for a new task', text('b').includes('Button 7'))
+}
+
 console.log('— what has no place there')
 {
   const { go, read } = desk()
@@ -76,6 +132,9 @@ console.log('— what has no place there')
   is('so is a difference', go('get_window_state', { pid: 41, tree_format: 'elements', since: 's1' }), 'block read-elements')
   is('a picture of a window that was not read is refused', go('get_window_state', { pid: 41, include_accessibility_tree: false }), 'block unknown-app')
   is('a browser is opened', go('launch_app', { name: 'firefox', urls: ['https://example.org'] }), 'allow')
+  is('also with its address as an argument', go('launch_app', { name: 'firefox', additional_arguments: ['http://127.0.0.1:8765/mail'] }), 'allow')
+  is('a bank given that way is not', go('launch_app', { name: 'firefox', additional_arguments: ['https://www.paypal.com/'] }), 'block denied-site')
+  is('another argument is asked', go('launch_app', { name: 'firefox', additional_arguments: ['--remote-debugging-port=9'] }), 'ask launch')
   is('by its path too', go('launch_app', { launch_path: '/usr/bin/chromium %U' }), 'allow')
   is('a terminal is not', go('launch_app', { name: 'xterm' }), 'block denied-app')
   is('nor a shell by its path', go('launch_app', { launch_path: '/bin/bash -c id' }), 'block denied-app')

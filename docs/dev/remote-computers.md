@@ -4,7 +4,8 @@ For the person who installs the servers of a company that uses Kybernos. The plu
 
 > **Status (2026-12-19).** Written from the public documentation and source of OpenSandbox 1.3.1 and E2B. Tried for real on OpenSandbox 1.3.1 in Docker mode, on a rented machine with an NVIDIA L4, reached through an SSH tunnel,
 > and on E2B online (`scripts/check-remote-computers-server.mjs`). Not tried for real: Kubernetes, E2B on your own servers, a server reached directly over a network.
-> With a real model (DeepSeek V4.1 Flash) and a simulated server: it sends the file, calculates there, brings the result back, waits for a 3-minute task, and stays on the computer when no server is chosen.
+> With a real model (DeepSeek V4.1 Flash) and a simulated server: it sends the file, calculates there, brings the result back, waits for a 3-minute task, stays on the computer when no server is chosen, and asks before working on the computer when the server does not answer.
+> Golden source: K.122 to K.142 (K.135 to K.139 need a rented machine, a key or a company network).
 > Follow the projects' own documentation where it differs.
 
 ## Which one

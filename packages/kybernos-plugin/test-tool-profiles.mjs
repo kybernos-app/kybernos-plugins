@@ -245,6 +245,18 @@ console.log('mount')
   assert.ok([...registry.scoped.get(agent)].indexOf('memory_write') >= 0, 'the switch forces the profile')
   ok('KYBERNOS_TOOL_PROFILES forces a profile')
 }
+// The desktop of a cloud computer: shown in a restricted chat where the guard holds the screen, the checked tools only, and nowhere else (real computer, 2026-12-19).
+for (const [env, want] of [[{ KYBERNOS_COMPUTER_GUARD: 'on' }, true], [{}, false]]) {
+  const host = makeHost()
+  const registry = makeRegistry([...LIVE_TOOL_UNIVERSE, 'mcp__cua-driver-mcp__click', 'mcp__cua-driver-mcp__get_window_state', 'mcp__cua-driver-mcp__run_script'])
+  mountToolProfiles(host.ctx, { env, exists: () => false })
+  const { agent } = makeAgent({ id: 'screen' + want, cwd: '/tmp', requestHeader: () => undefined, registry })
+  host.emit('agent/inbox/claimed', { agent, message: userMsg('write the mail and save the draft'), turn: 1 })
+  const seen = [...registry.scoped.get(agent)]
+  assert.equal(seen.includes('mcp__cua-driver-mcp__click') && seen.includes('mcp__cua-driver-mcp__get_window_state'), want)
+  assert.equal(seen.includes('mcp__cua-driver-mcp__run_script'), false, 'what the guard refuses is not shown')
+}
+ok('the screen of a cloud computer is there when its guard is on')
 {
   const host = makeHost()
   const registry = makeRegistry(LIVE_TOOL_UNIVERSE)
