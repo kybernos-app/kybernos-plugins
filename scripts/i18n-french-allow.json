@@ -87,6 +87,7 @@
     "kybernos-session-msg": [],
     "kybernos-registry": [],
     "kybernos-servers": [],
+    "kybernos-remote-computers": [],
     "kybernos-sessions": [
       "cle api",
       "nouveau reglage"

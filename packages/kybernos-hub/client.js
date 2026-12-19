@@ -1148,6 +1148,8 @@ window.__ModuleLoader__.load({
     // The artwork of a module: a 32px glyph in three tones (a / b translucent fills, l strokes, w solid, d shade), drawn on a
     // tile coloured by the module's family. The catalogue names the glyph (`glyphe`); an unknown name falls back to the cube.
     const GLYPHES = {
+      // Two machines of a rack and an arrow that brings the work back (kybernos-remote-computers).
+      rack:'<rect class="a" x="4" y="4" width="24" height="10" rx="3"/><rect class="b" x="4" y="17" width="13" height="10" rx="3"/><path class="l" d="M7 4h18a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM14 27H7a3 3 0 0 1-3-3v-4a3 3 0 0 1 3-3h7M9 9h.01M14 9h9M9 22h.01M28 22H18M22 18l-4 4 4 4"/>',
       // A folder with a photo and a page sticking out: what Kaby filed for you (kybernos-documents).
       files:'<path class="a" d="M3 9a3 3 0 0 1 3-3h6l3 3h11a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z"/><path class="b" d="M3 13h26v11a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z"/><path class="l" d="M3 9a3 3 0 0 1 3-3h6l3 3h11a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM3 13h26M9 18.5l3 3 3-2.5 4 4M20 17.5h4"/>',
       // An open book: local document knowledge base and Markdown wiki (kybernos-knowledge).
@@ -1263,7 +1265,7 @@ window.__ModuleLoader__.load({
       'kybernos-usage': 'kybernos-usage', 'kybernos-mobile': 'kybernos-mobile', 'kybernos-pulse': 'kybernos-pulse',
       // 2026-12-08 (batch 5): every module that registers a Settings page of its own gets the link on its page here.
       'kybernos-skills': 'kybernos-skills', 'kybernos-cloud': 'kybernos-my-account', 'kybernos-composio': 'kybernos-composio', 'kybernos-kyber': 'kybernos-kyber',
-      'kybernos-log': 'kybernos-log', 'kybernos-servers': 'kybernos-servers', 'kybernos-vault': 'kybernos-vault'
+      'kybernos-log': 'kybernos-log', 'kybernos-servers': 'kybernos-servers', 'kybernos-vault': 'kybernos-vault', 'kybernos-remote-computers': 'kybernos-remote-computers'
     }
     // A module whose screen is a tab of another page: the tab that page opens on (it reads the wish from sessionStorage when it mounts,
     // or from the window event when it is already up). Free LLMs is the « Free models » tab of AI Providers and Models since 2026-12-07.

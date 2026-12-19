@@ -3004,6 +3004,51 @@
       }
     },
     {
+      "id": "kybernos-remote-computers",
+      "nom": "@local/kybernos-remote-computers",
+      "titre": "Remote computers",
+      "glyphe": "rack",
+      "famille": "cloud",
+      "palier": "core",
+      "version": "0.1.0",
+      "socle": false,
+      "defaut": null,
+      "poids_ko": 110,
+      "promesse": {
+        "fr": "Fais tourner les tâches lourdes d’un chat sur les serveurs de ton entreprise et récupère le résultat en fichiers.",
+        "en": "Run a chat’s heavy tasks on your company’s own servers and get the result back as files."
+      },
+      "aide": {
+        "what": {
+          "fr": "Certaines tâches demandent beaucoup de mémoire ou une carte graphique. Kaby peut les faire tourner sur un serveur de ton entreprise, pendant que tu continues à travailler ici.",
+          "en": "Some tasks need a lot of memory or a graphics card. Kaby can run them on your company’s server while you keep working here."
+        },
+        "steps": [
+          {
+            "fr": "Clique « Connecter un serveur », puis saisis l’adresse et la clé données par la personne qui a installé le serveur.",
+            "en": "Click “Connect a server”, then type the address and the key given by the person who set the server up."
+          },
+          {
+            "fr": "« Essayer » démarre un ordinateur, vérifie qu’il répond, puis l’arrête.",
+            "en": "“Try it” starts a computer, checks that it answers, then stops it."
+          },
+          {
+            "fr": "Dans un chat, choisis le serveur sous la zone de message, puis demande ta tâche. Les résultats arrivent dans le dossier « remote ».",
+            "en": "In a chat, choose the server under the message box, then ask for your task. The results arrive in the “remote” folder."
+          }
+        ],
+        "where": {
+          "fr": "Réglages › Ordinateurs distants",
+          "en": "Settings › Remote computers",
+          "page": true
+        },
+        "good": {
+          "fr": "Un ordinateur sans activité s’arrête tout seul, et sur OpenSandbox ses fichiers disparaissent. Demande à Kaby de rapporter les résultats avant la fin.",
+          "en": "An idle computer stops by itself, and on OpenSandbox its files are gone. Ask Kaby to bring the results back before the end."
+        }
+      }
+    },
+    {
       "id": "kybernos-pulse",
       "nom": "@local/kybernos-pulse",
       "titre": "Widget",

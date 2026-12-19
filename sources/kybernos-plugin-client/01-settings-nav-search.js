@@ -6,7 +6,7 @@
 // title the organiser knows. A cell with no known key (a section added later, React internals that moved) keeps its drawn title.
 const KB_NAV_KEYS = {
   general: 'general', 'kybernos-theme': 'theme', 'kybernos-language': 'language', 'kybernos-memory': 'memory & lessons', models: 'models',
-  'kybernos-maintenance': 'about', 'kybernos-servers': 'servers', 'kybernos-auto-page': 'ai routing', 'kybernos-websearch-page': 'web search',
+  'kybernos-maintenance': 'about', 'kybernos-servers': 'servers', 'kybernos-remote-computers': 'remote computers', 'kybernos-auto-page': 'ai routing', 'kybernos-websearch-page': 'web search',
   plugins: 'built-in plugins', 'kybernos-atlas': 'atlas', 'kybernos-models': 'ai providers and models',
   'agent-presets': 'agent presets', voice: 'voice', 'kybernos-slash': 'commands',
   // Settings › Plugins drawn inside Settings by the Suite (batch 5 item 6); the engine's own cell (« built-in plugins ») is hidden when this one is there.
@@ -146,6 +146,7 @@ const KB_SS_INDEX = [
   ['audio & video calls', '', 'Audio & Video Calls', 'Talk live to your assistant, or to a team member, out loud, from any session.', 'check everything', 'appel telephone vocal visio conversation orale llamada'],
 
   ['servers', '', 'Add a server', '', '', 'serveur servidor equipe team entreprise self hosted reseau adresse address ajouter connecter'],
+  ['remote computers', '', 'Connect a server', '', 'e2b opensandbox gpu sandbox', 'ordinateurs distants serveur calcul memoire carte graphique tache lourde servidor'],
   ['kybernos connect', '', 'Your devices', '', 'add a device phone link other browsers', 'telephone mobile qr code telecommande smartphone movil remote control controle a distance appairer relier'],
   ['kybernos connect', '', 'Messaging apps', '', 'telegram whatsapp wechat imessage', 'messagerie canal bot assistant kaby mensajeria'],
   ['kybernos connect', '', 'Kaby’s computer', '', 'this computer cloud computer', 'ordinateur cloud machine ordenador'],
@@ -274,6 +275,7 @@ const KB_SS_FR = {
   'voice|Voice engines': ['Moteurs de voix', '', 'Apple say'],
   'audio & video calls|Audio & Video Calls': ['Appels audio et vidéo', 'Parler en direct à ton assistant ou à un membre de ton équipe, à voix haute, depuis n’importe quelle session.'],
   'servers|Add a server': ['Ajouter un serveur', ''],
+  'remote computers|Connect a server': ['Connecter un serveur', ''],
   'kybernos connect|Your devices': ['Tes appareils', ''],
   'kybernos connect|Messaging apps': ['Messageries', ''],
   'kybernos connect|Kaby’s computer': ['Ordinateur de Kaby', ''],

@@ -127,6 +127,7 @@ export const FICHIERS_CHAUDS = [
   'packages/kybernos-refs/client.js',
   'packages/kybernos-search/client.js',
   'packages/kybernos-servers/client.js',
+  'packages/kybernos-remote-computers/client.js',
   'packages/kybernos-registry/client.js',
   'packages/kybernos-mobile/client.js',
   'packages/kybernos-phone-model/client.js',

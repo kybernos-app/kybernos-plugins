@@ -482,6 +482,15 @@
         "lib_vendor": null
       },
       {
+        "dir": "kybernos-remote-computers",
+        "nom": "@local/kybernos-remote-computers",
+        "tier": 2,
+        "obligatoire": false,
+        "role": "remote computers: the heavy tasks of a chat on the company's own servers (E2B, OpenSandbox), results back as files",
+        "poids_ko": 110,
+        "lib_vendor": null
+      },
+      {
         "dir": "kybernos-webapp-creator",
         "nom": "@local/kybernos-webapp-creator",
         "tier": 2,
@@ -627,6 +636,7 @@
       "@local/kybernos-kaby-customisation",
       "@local/kybernos-search",
       "@local/kybernos-servers",
+      "@local/kybernos-remote-computers",
       "@local/kybernos-session-msg",
       "@local/kybernos-reactions",
       "@local/kybernos-pulse",

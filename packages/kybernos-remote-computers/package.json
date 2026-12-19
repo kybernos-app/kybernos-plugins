@@ -1,0 +1,30 @@
+{
+  "name": "@local/kybernos-remote-computers",
+  "version": "0.1.0",
+  "description": "Runs a chat's heavy tasks (memory, GPU) on the company's own servers, through E2B or OpenSandbox, and brings the results back as files.",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test-runtime.mjs && node test-host.mjs && node test-client.mjs"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-theme"
+      ]
+    }
+  }
+}
