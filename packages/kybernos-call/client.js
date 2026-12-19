@@ -599,7 +599,7 @@ window.__ModuleLoader__.load({
         if (code === 'workspace-refused') return say('Tu n’es pas dans l’équipe choisie pour payer l’appel. Change d’équipe dans Kybernos, puis réessaie.', 'You are not in the team chosen to pay for the call. Switch team in Kybernos, then try again.', {})
         if (code === 'too-many') return say('Tu as atteint le nombre d’appels du jour. Réessaie' + waitFr(r) + '.', 'You have reached today’s number of calls. Try again' + waitEn(r) + '.', {})
         if (code === 'no-temporary') return say('Cet appel ne doit garder aucun texte, et Kybernos n’a pas pu ouvrir de conversation temporaire. Écris d’abord un message dans cette conversation, ou choisis « Tout garder » dans Réglages › Appels audio et vidéo.', 'This call must keep no text, and Kybernos could not open a temporary chat. Write a first message in this chat, or choose “Keep all” in Settings › Audio & Video Calls.', { fix: true })
-        if (code === 'throttled') return say('Ton offre limite les appels pour le moment. Réessaie dans un instant.', 'Your plan limits calls for the moment. Try again in a moment.', { retry: true })
+        if (code === 'throttled') return say('Ton offre limite les appels pour le moment. Réessaie' + waitFr(r, ' dans un instant') + '.', 'Your plan limits calls for the moment. Try again' + waitEn(r, ' in a moment') + '.', { retry: true })
         if (code === 'call-in-progress') return say('Un appel est déjà ouvert sur ton compte (peut-être sur un autre appareil, ou un appel précédent qui se ferme). Réessaie' + waitFr(r, ' dans un instant') + '.', 'A call is already open on your account (maybe on another device, or an earlier call that is still closing). Try again' + waitEn(r, ' in a moment') + '.', { retry: true })
         if (code === 'agent-unavailable') return say('Le service de voix ne répond pas pour le moment. Rien n’est facturé : réessaie dans un instant.', 'The voice service is not answering right now. Nothing is billed: try again in a moment.', { retry: true })
         if (code === 'face-busy') return say('Tous les visages sont en appel en ce moment. Réessaie dans un instant.', 'Every face is in a call right now. Try again in a moment.', { retry: true })
@@ -1291,6 +1291,7 @@ window.__ModuleLoader__.load({
         err: 'var(--dsw-alias-state-error-primary,#f25a5a)', brand: 'var(--dsw-alias-brand-primary,#7aaaff)', info: 'var(--dsw-alias-state-info-primary,#3b82f6)'
       }
       const CSS = `
+html[data-kb-touch="on"] [data-kb="kybernos-call-panel"]{left:0!important;right:0!important;bottom:0!important;padding-bottom:calc(16px + var(--kb-sab,env(safe-area-inset-bottom,0px)))!important}
 .kbcl-page{display:flex;flex-direction:column;gap:16px;max-width:780px;color:${T.text};font-size:14px}
 .kbcl-sub{font-size:12.5px;line-height:1.5;color:${T.mute}}
 .kbcl-block{border:1px solid ${T.line};border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
