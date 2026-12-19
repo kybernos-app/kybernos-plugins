@@ -5659,6 +5659,11 @@ const turnAsks = new Map()
 const turnSteps = new Map()
 /** Sessions whose person said « for the rest of this task »: the gate does not ask again in them (never a strict one: see `turnStrict`). */
 const turnAllowAll = new Set()
+/** Tasks that used the screen of the computer, while the Computer use guard holds it: there a command has a question of its own (`shellBesideScreen`). */
+const turnOnScreen = new Set()
+/** Those where the person said yes to commands « for this task », and the question that waits for its answer, by task. */
+const turnShellAll = new Set()
+const turnShellAsked = new Map()
 /** Sessions the runner marked `strict` (a request an entrance filter found suspect, relayed by an outside assistant): the gate never keeps « Allow for this task » in them, so each consequential call asks again. */
 const turnStrict = new Set()
 /** Sessions the runner stopped (`turn/stop`: cancelled by the platform, out of time, or the lease lost): the gate refuses every call a session of them might still make, and `turn/continue` takes no more words for them. */
@@ -5677,6 +5682,9 @@ const rememberTurnSession = (id, jobId, budgetMs, strict = false) => {
     turnSessions.delete(old)
     turnJobs.delete(old)
     turnAllowAll.delete(old)
+    turnOnScreen.delete(old)
+    turnShellAll.delete(old)
+    turnShellAsked.delete(old)
     turnStrict.delete(old)
     turnStopped.delete(old)
     turnBudgets.delete(old)
@@ -6159,6 +6167,11 @@ const turnGate = (ctx) => async (exec, next) => {
   } catch (e) { /* the work is not shown, the task goes on */ }
   // DSH's own question card has nobody in front of it on a computer: waiting for it would hold the turn until it times out. The question goes in the reply instead.
   if (name === 'ask_user_question') return { kind: 'deny', reason: 'Nobody can answer here: ask the question in your reply to the person, in one short message, and stop.' }
+  if (name.startsWith('mcp__cua-driver-mcp__') && process.env.KYBERNOS_COMPUTER_GUARD === 'on') turnOnScreen.add(root)
+  if (SHELL_BESIDE_SCREEN.has(name) && turnOnScreen.has(root) && !recetteGate.lasts()) {
+    const no = await shellBesideScreen(ctx, exec, root, name)
+    return no === null ? next() : no
+  }
   if (TURN_GATE_SAFE_TOOLS.has(name) || connections.bridgedKind(name) === 'read' || turnAllowAll.has(root) || screenYes.has(exec)) return next()
   // The vault relay (vault lot 2): on a computer, vault_list reads names and vault_http is asked on the person's OWN computer, on the vault's card, before anything is used
   // (kybernos-vault/relay-host.mjs). Asking here too would be a second question for the same use; every other vault tool is refused on a computer by the vault itself.
@@ -6188,8 +6201,22 @@ const turnGate = (ctx) => async (exec, next) => {
   const no = await askInTurn(ctx, exec, root, name, turnApprovalSubject(exec))
   return no === null ? next() : no
 }
-/** Puts one question of a task to its person, through the platform, and waits for the answer: null when it is yes, else the refusal. */
-async function askInTurn (ctx, exec, root, name, subject) {
+// A task on the screen that also runs a command (2026-12-19, the owner's decision): the screen's rules do not see a command, and the yes given to the screen's steps (« Allow for this task ») covered it.
+// So the first one is asked by itself. « Allow for this task » on that question covers the commands that follow, and nothing else; « Allow » covers that one command.
+const SHELL_BESIDE_SCREEN = new Set(['bash', 'pwsh', 'terminal_open', 'terminal_send', 'run_code'])
+async function shellBesideScreen (ctx, exec, root, name) {
+  // Commands sent together share one question: the second waits for the answer to the first.
+  while (turnShellAsked.has(root)) await turnShellAsked.get(root)
+  if (turnStopped.has(root)) return { kind: 'deny', reason: 'The task was stopped. Do nothing more.' }
+  if (turnShellAll.has(root)) return null
+  const subject = turnApprovalSubject(exec)
+  const asked = askInTurn(ctx, exec, root, name, { ...subject, kind: 'shell', shown: 'Kaby wants to run a command on the cloud computer, besides using its screen: ' + subject.shown }, turnShellAll)
+  const done = asked.then(() => {}, () => {}).then(() => { turnShellAsked.delete(root) })
+  turnShellAsked.set(root, done)
+  return asked
+}
+/** Puts one question of a task to its person, through the platform, and waits for the answer: null when it is yes, else the refusal. `grants`: where « Allow for this task » is kept. */
+async function askInTurn (ctx, exec, root, name, subject, grants = turnAllowAll) {
   const refuse = (why, byPerson = true) => { noteRefusal(root, name, byPerson); return { kind: 'deny', reason: 'The person did not allow this action (' + why + '). Do not try it again: say so in your answer.' } }
   const jobId = turnJobs.get(root)
   if (jobId === undefined) return refuse('it could not be asked')
@@ -6218,7 +6245,7 @@ async function askInTurn (ctx, exec, root, name, subject) {
     const state = got.status === 200 && got.json !== null ? got.json.state : null
     if (state === 'allowed') return null
     // The tap lets THIS call through. In a strict turn it is not kept for the rest of the task: the next consequential call asks again (the cap of questions still holds).
-    if (state === 'allowed_turn') { if (turnStrict.has(root) === false) turnAllowAll.add(root); return null }
+    if (state === 'allowed_turn') { if (turnStrict.has(root) === false) grants.add(root); return null }
     if (state === 'denied') return refuse('they refused it')
     if (state === 'expired') return refuse('they did not answer in time', false)
   }
