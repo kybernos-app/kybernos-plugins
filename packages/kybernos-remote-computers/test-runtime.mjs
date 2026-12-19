@@ -61,6 +61,8 @@ for (const kind of ['e2b', 'opensandbox']) {
     check('and the agent is told nothing', promptText(k.host.runtime.chosen()) === '')
     await k.route('choose', { id: saved.id })
     check('once chosen, the agent is told where the work goes', /Lab 2/.test(promptText(k.host.runtime.chosen())))
+    // With « do the heavy work there », a real model ran a small calculation on this machine although the person had chosen the server (2026-12-19).
+    check('for short work too, and it may not fall back here unasked', /even short ones/.test(promptText(k.host.runtime.chosen())) && /ask before doing the work here/.test(promptText(k.host.runtime.chosen())))
 
     const first = await Promise.all([k.use('computer_exec', { command: 'echo "hello $((40 + 2))"; echo oops >&2' }), k.use('computer_exec', { command: 'exit 3' })])
     check('a command answers with its output', first[0].ok === true && /hello 42/.test(first[0].text) && /oops/.test(first[0].text) && /exit code 0/.test(first[0].text), first[0])
