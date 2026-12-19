@@ -146,7 +146,7 @@ console.log('mounting')
   check('then Kaby mode\'s stylesheet route', routes[1] !== undefined && routes[1].path === KABY_ROUTE && routes[1].kind === 'exact', routes.map((r) => r.path))
   check('then the display choice\'s route', routes[2] !== undefined && routes[2].path === MODE_ROUTE && routes[2].kind === 'exact', routes.map((r) => r.path))
   check('then the web-app layer\'s routes, all exact', routes.slice(1 + KABY_COUNT, 1 + KABY_COUNT + PWA_COUNT).length === PWA_COUNT && routes.slice(1 + KABY_COUNT, 1 + KABY_COUNT + PWA_COUNT).every((r) => r.kind === 'exact' && r.path.startsWith(PWA_PREFIX)), routes.map((r) => r.path))
-  check('and the remote half\'s routes after them, all exact', routes.length === 1 + KABY_COUNT + PWA_COUNT + REMOTE_COUNT + 1 && routes[routes.length - 1].path === '/kybernos-mobile/phone' && routes.slice(1 + KABY_COUNT + PWA_COUNT, -1).every((r) => r.kind === 'exact' && r.path.startsWith(REMOTE_PREFIX)), routes.map((r) => r.path))
+  check('and the remote half\'s routes after them, all exact', routes.length === 1 + KABY_COUNT + PWA_COUNT + REMOTE_COUNT + 4 && routes.slice(-4).map((r) => r.path).join() === ['/actions', '/actions/claim', '/actions/answer', ''].map((p) => '/kybernos-mobile/phone' + p).join() && routes.slice(1 + KABY_COUNT + PWA_COUNT, -4).every((r) => r.kind === 'exact' && r.path.startsWith(REMOTE_PREFIX)), routes.map((r) => r.path))
   const table = []
   handlers.get('webserver/index-inject')(table)
   check('the handler adds the web-app tags, then the stylesheet row, then the loading card, then the display mode\'s two (sheet rules, resolver), then Kaby mode\'s two (rules, early class)', table.length === 7 && table[0].html.includes('rel="manifest"') && table[1].html.includes('@media (max-width: 700px)') && table[2].html.startsWith('<style id="kbmob-boot">') && table[3].html.startsWith('<style id="kbmob-mode">') && table[4].html.startsWith('<script>') && table[4].html.includes('kb-simple') && table[5].html.startsWith('<style id="kbmob-kaby">') && table[6].html.startsWith('<script>'), table.map((r) => r.html.slice(0, 40)))
@@ -161,7 +161,7 @@ console.log('mounting')
   const late = []
   const lateCtx = { effect: (fn) => fn(), on: () => () => {}, get: () => undefined, inject: (names, fn) => { late.push(names); fn({ webServer: svc }) } }
   apply(lateCtx)
-  check('without the service yet it waits for it, then mounts the route', JSON.stringify(late) === JSON.stringify([['webServer']]) && routes.length === 2 * (1 + KABY_COUNT + PWA_COUNT + REMOTE_COUNT + 1))
+  check('without the service yet it waits for it, then mounts the route', JSON.stringify(late) === JSON.stringify([['webServer'], ['tools']]) && routes.length === 2 * (1 + KABY_COUNT + PWA_COUNT + REMOTE_COUNT + 4))
   // a DSH without ctx.on (or whose effect throws) must still start
   const broken = { effect: () => { throw new Error('no effect') }, on: () => () => {}, get: () => undefined, inject: () => { throw new Error('no inject') } }
   console.error = () => {}
@@ -200,11 +200,11 @@ console.log('inside the phone app (the embedded engine reports ios or android)')
   const phoneBrokenSp = mountOn('android', { brokenPrompt: true })
   console.error = realError
   if (saved !== undefined) process.env.KYBERNOS_MOBILE_REMOTE = saved; else process.env.KYBERNOS_MOBILE_REMOTE = '0'
-  check('on a computer the link is mounted as before: its routes and its relay link', desktop.routes.length === 1 + KABY_COUNT + PWA_COUNT + REMOTE_COUNT + 1 && desktop.effects.includes('kybernos-mobile: remote link'), desktop.effects)
+  check('on a computer the link is mounted as before: its routes and its relay link', desktop.routes.length === 1 + KABY_COUNT + PWA_COUNT + REMOTE_COUNT + 4 && desktop.effects.includes('kybernos-mobile: remote link'), desktop.effects)
   check('on the phone the layout is untouched: the stylesheet row, its route, Kaby mode\'s, the display choice\'s and the notices route', phone.threw === null && phone.handlers.has('webserver/index-inject') && phone.routes.length === 4 && phone.routes[0].path === ROUTE && phone.routes[1].path === KABY_ROUTE && phone.routes[2].path === MODE_ROUTE && phone.routes[3].path === NOTICES_ROUTE, phone.routes.map((r) => r.path))
   check('and no link routes (a phone never links phones), nor the relay', phone.routes.every((r) => !r.path.startsWith(REMOTE_PREFIX)) && !phone.effects.includes('kybernos-mobile: remote link'), phone.effects)
   check('Android is the same', android.threw === null && android.routes.length === 4 && !android.effects.includes('kybernos-mobile: remote link'))
-  check('on desktop (darwin/linux) no phone runtime prompt is registered', desktop.prompts.length === 0 && linux.prompts.length === 0 && desktop.injects.length === 0 && linux.injects.length === 0)
+  check('on desktop (darwin/linux) no phone runtime prompt is registered', desktop.prompts.length === 0 && linux.prompts.length === 0 && [desktop, linux].every((m) => JSON.stringify(m.injects) === JSON.stringify([['tools']])))
   check('on ios and android the phone runtime prompt is registered via systemPrompt.context', phone.prompts.length === 1 && android.prompts.length === 1 && phone.prompts[0].name === PHONE_PROMPT_NAME && phone.prompts[0].order === PHONE_PROMPT_ORDER && phone.prompts[0].text() === PHONE_RUNTIME_PROMPT && android.prompts[0].text() === PHONE_RUNTIME_PROMPT)
   check('when systemPrompt arrives later via ctx.inject, the phone runtime prompt is still mounted', phoneLate.prompts.length === 1 && phoneLate.prompts[0].text() === PHONE_RUNTIME_PROMPT && phoneLate.injects.some((n) => n.includes('systemPrompt')))
   check('when systemPrompt is absent or throws, the phone engine still boots cleanly', phoneNoSp.threw === null && phoneNoSp.prompts.length === 0 && phoneNoSp.routes.length === 4 && phoneBrokenSp.threw === null && phoneBrokenSp.routes.length === 4)

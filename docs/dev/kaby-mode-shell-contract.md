@@ -74,6 +74,7 @@ Page → shell:
 | `authorize` | the person taps « Connect » on « Kaby wants to connect X » | `id` (string, ours), `url` (https, or http on a loopback address), `app` (the app's slug), `name` (optional label) |
 | `set-mode` | the person taps « Switch to Advanced » (« Need more? » in the app's parts of Settings › About) or « Switch to Simple » (Settings › The Kybernos app); **only when the shell declared `mode`** (section 9) | `mode`: `simple` \| `advanced` |
 | `notifications-ask` | the first approval card of a load, or a reply that finished while the person was away, or the person's tap on « Turn on » | `id`, `why`: `approval` \| `reply` \| `settings` — **nothing else**: no text of the conversation, no name, no title |
+| `phone-action` | Kaby asked the phone for something in the chat on screen; **only when the shell declared the action in `phone`** | `id`, `action`: `call` \| `whatsapp` \| `calendar_add` \| `calendar_read`, `params` (the closed shapes of `packages/kybernos-mobile/phone-actions.mjs`). The shell shows its own card and the person decides; nothing opens without a tap |
 
 The old `{ kybernos: "app-entry", entry: "settings", version: 1 }` is still sent once, after `kaby-ready`, for a shell that waits for it (a shell that drops its own fallback gear on that message keeps dropping it). **The page no longer draws a gear of its own in Simple**: Settings is the avatar → account menu → Settings, the real dialog filtered by the preset (nine pages).
 
@@ -81,9 +82,10 @@ Shell → page:
 
 | type | when | fields |
 |---|---|---|
-| `shell-state` | after `kaby-ready`, and again whenever it changes | `capabilities`: `{ authorize: bool, notifications: bool, mode: bool, screens: [..] }` (`mode`: the shell can switch to Advanced, section 9; absent or false = the page draws no switch line) (screens the shell can open, from the list above); `notifications`: `granted` \| `denied` \| `undetermined` \| `unavailable`; `connection`: `cloud` \| `remote` \| `local` (where this DSH runs: a cloud computer, the person's own computer through the phone link, the engine on the phone) |
+| `shell-state` | after `kaby-ready`, and again whenever it changes | `capabilities`: `{ authorize: bool, notifications: bool, mode: bool, screens: [..], phone: [..] }` (`phone`: the actions of `phone-action` the shell can do; absent = none) (`mode`: the shell can switch to Advanced, section 9; absent or false = the page draws no switch line) (screens the shell can open, from the list above); `notifications`: `granted` \| `denied` \| `undetermined` \| `unavailable`; `connection`: `cloud` \| `remote` \| `local` (where this DSH runs: a cloud computer, the person's own computer through the phone link, the engine on the phone) |
 | `authorize-result` | the sheet is gone | `id` (the `authorize` message's), `state`: `returned` \| `dismissed` \| `failed` \| `unsupported` |
 | `notifications-state` | after a `notifications-ask`, or when the permission changes | `state`: as above |
+| `phone-action-result` | once for each `phone-action` | `id`, and `result` (the closed shape of the action: `{ opened: true }`, or the calendar's `{ events, more }`) or `error`: `refused` \| `no_access` \| `failed` \| `no_answer` |
 
 `window.__KB_APP__` (the seam for the other bundles) keeps `version, platform, appVersion, openSettings, openLog` as before and adds `mode: "kaby"`, `modeVersion`, `receive(message) → boolean`, `shell()`, `requestConnect({ toolkit, name })`, `askNotifications(why)`. `openSettings()` without an argument is the app's own settings link as before; `openSettings('account')` asks the shell for that screen.
 

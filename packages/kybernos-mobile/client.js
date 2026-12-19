@@ -3105,10 +3105,10 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
       const kabyMode = () => { try { return parseKabyMode(window.navigator.userAgent) } catch (e) { return null } }
 
       // The words of the contract. DSH → shell: `postMessage(JSON.stringify({ kybernos: <OUT>, version: 1, ... }))`. Shell → DSH: `window.__KB_APP__.receive(<IN message>)`.
-      const KABY_OUT = Object.freeze({ ready: 'kaby-ready', screen: 'open-screen', authorize: 'authorize', notifications: 'notifications-ask', mode: 'set-mode' })
+      const KABY_OUT = Object.freeze({ ready: 'kaby-ready', screen: 'open-screen', authorize: 'authorize', notifications: 'notifications-ask', mode: 'set-mode', phone: 'phone-action' })
       /** The two modes the shell can switch between (contract §9). `simple` is Kaby mode (the `KabyMode/<n>` token), `advanced` is the full app. */
       const MODES = Object.freeze(['simple', 'advanced'])
-      const KABY_IN = Object.freeze({ shell: 'shell-state', authorized: 'authorize-result', notifications: 'notifications-state' })
+      const KABY_IN = Object.freeze({ shell: 'shell-state', authorized: 'authorize-result', notifications: 'notifications-state', phone: 'phone-action-result' })
       const KABY_SCREENS = Object.freeze(['account', 'plan', 'help', 'where', 'notification-settings'])
       const KABY_NOTIF_STATES = Object.freeze(['granted', 'denied', 'undetermined', 'unavailable'])
       const KABY_AUTH_STATES = Object.freeze(['returned', 'dismissed', 'failed', 'unsupported'])
@@ -3129,10 +3129,11 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
       const buildKabyBridge = (win, host, kaby, opts = {}) => {
         const subs = new Set()
         const authSubs = new Set()
-        const shell = { answered: false, authorize: false, notifications: false, mode: false, screens: [], notificationState: 'unknown', connection: null, push: null }
+        const shell = { answered: false, authorize: false, notifications: false, mode: false, screens: [], phone: [], notificationState: 'unknown', connection: null, push: null }
         // the phone's notification address, given by the shell once the person allowed notifications (the contract, section 7): for this computer's host only, never written in the page
         const takePush = (p) => { if (p !== null && typeof p === 'object' && typeof p.token === 'string' && /^[A-Za-z0-9_:-]{20,1024}$/.test(p.token)) shell.push = { token: p.token, lang: p.lang === 'fr' ? 'fr' : 'en' } }
         const waiting = new Map()
+        const phoneWaits = new Map()
         let notifAsking = null
         let askedThisLoad = false
         let counter = 0
@@ -3160,6 +3161,7 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
               shell.authorize = c.authorize === true
               shell.notifications = c.notifications === true
               shell.mode = c.mode === true
+              shell.phone = Array.isArray(c.phone) ? c.phone.filter((a) => typeof a === 'string' && /^[a-z_]{1,32}$/.test(a)).slice(0, 12) : []
               shell.screens = Array.isArray(c.screens) ? c.screens.filter((s) => KABY_SCREENS.indexOf(s) >= 0) : []
               if (KABY_NOTIF_STATES.indexOf(m.notifications) >= 0) { shell.notificationState = m.notifications; if (m.notifications !== 'undetermined') notifAsking = null }
               if (KABY_CONNECTIONS.indexOf(m.connection) >= 0) shell.connection = m.connection
@@ -3172,6 +3174,13 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
               waiting.delete(m.id)
               for (const f of Array.from(authSubs)) { try { f(m.id, m.state) } catch (e) { /* the flow failed: the card says so */ } }
               emit()
+              return true
+            }
+            if (m.kybernos === KABY_IN.phone) {
+              const f = typeof m.id === 'string' ? phoneWaits.get(m.id) : undefined
+              if (f === undefined) return false
+              phoneWaits.delete(m.id)
+              f(typeof m.error === 'string' ? { error: m.error } : { result: m.result })
               return true
             }
             if (m.kybernos === KABY_IN.notifications) {
@@ -3219,6 +3228,13 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
           emit()
           return true
         }
+        /** Hands the app one thing Kaby asked the phone for; `done` hears how it went, once. False when the app cannot be told. */
+        const phoneAction = (a, done) => {
+          phoneWaits.set(a.id, done)
+          if (post(KABY_OUT.phone, { id: a.id, action: a.action, params: a.params })) return true
+          phoneWaits.delete(a.id)
+          return false
+        }
         /** Asks the shell to switch mode (the shell stores it and reloads its WebView). Only when the shell said it can (`capabilities.mode`), and only for a mode we know: `true` when the message was handed over. */
         const setMode = (mode) => {
           if (shell.mode !== true || MODES.indexOf(mode) < 0) return false
@@ -3226,8 +3242,8 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
         }
         const ready = () => post(KABY_OUT.ready, { mode: 'kaby', modeVersion: kaby.version, platform: host.platform, appVersion: host.version })
         return {
-          post, receive, authorize, openScreen, askNotifications, setMode, ready,
-          shell: () => ({ ...shell, push: shell.push === null ? null : { ...shell.push }, screens: shell.screens.slice() }),
+          post, receive, authorize, openScreen, askNotifications, phoneAction, setMode, ready,
+          shell: () => ({ ...shell, push: shell.push === null ? null : { ...shell.push }, screens: shell.screens.slice(), phone: shell.phone.slice() }),
           canAskNotifications: () => shell.notifications === true && shell.notificationState === 'undetermined' && notifAsking === null && !askedThisLoad,
           /** Whether the question may still be asked in this load: not yet asked, and the shell either has not answered `shell-state` yet or has a permission that is still open. A watcher stops only when this is false. */
           notificationsOpen: () => !askedThisLoad && (shell.answered !== true || (shell.notifications === true && (shell.notificationState === 'undetermined' || shell.notificationState === 'unknown'))),
@@ -3319,6 +3335,55 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
         const unsubscribe = bridge.subscribe(tell)
         tell()
         return { stop: () => { clear(timer); unsubscribe(); try { doc.removeEventListener('visibilitychange', tell) } catch (e) { /* gone */ } } }
+      }
+
+      /**
+       * What Kaby asks this phone to do (phone-actions.mjs is the computer's half): while the app is in front and a chat is on screen, the page waits for a request of THAT chat, takes it, hands it to the app
+       * and brings the answer back. It decides nothing: the app asks the person. `ask(method, path, body, signal)` resolves with the JSON, and rejects when there is none. An older computer answers 404: the page stops asking.
+       */
+      const startPhoneActions = (doc, bridge, chat, ask, opts = {}) => {
+        const set = typeof opts.setInterval === 'function' ? opts.setInterval : (f, ms) => setInterval(f, ms)
+        const clear = typeof opts.clearInterval === 'function' ? opts.clearInterval : (t) => clearInterval(t)
+        const later = typeof opts.setTimeout === 'function' ? opts.setTimeout : (f, ms) => setTimeout(f, ms)
+        let at = null // the wait in course: { key, stop }
+        let fails = 0
+        let held = false
+        let off = false
+        const take = async (id, session) => {
+          const c = await ask('POST', '/claim', { id, chat: session })
+          if (c === null || typeof c !== 'object' || c.ok !== true) return
+          const answer = (r) => { ask('POST', '/answer', { id: c.id, ticket: c.ticket, ...(r.error !== undefined ? { error: r.error } : { result: r.result }) }).catch(() => {}) }
+          if (bridge.phoneAction(c, answer) !== true) answer({ error: 'failed' })
+        }
+        const wait = async (mine, session, can) => {
+          try {
+            const r = await ask('GET', '?chat=' + encodeURIComponent(session) + '&can=' + can.join(','), undefined, mine.signal)
+            fails = 0
+            for (const id of Array.isArray(r.ids) ? r.ids : []) { if (at === mine) await take(id, session) }
+          } catch (e) {
+            if (at === mine) { if (e !== null && typeof e === 'object' && e.status === 404) off = true; else { held = true; later(() => { held = false; look() }, Math.min(30000, 1000 * Math.pow(2, fails++))) } }
+          }
+          if (at === mine) { at = null; look() }
+        }
+        const look = () => {
+          try {
+            const can = bridge.shell().phone
+            const session = chat()
+            const key = off || doc.visibilityState === 'hidden' || can.length === 0 || typeof session !== 'string' || session === '' ? null : session + ' ' + can.join(',')
+            if (at !== null && at.key === key) return
+            if (at !== null) { const old = at; at = null; old.stop() }
+            if (key === null || held) return
+            const ac = typeof AbortController === 'function' ? new AbortController() : null
+            at = { key, signal: ac === null ? undefined : ac.signal, stop: () => { if (ac !== null) ac.abort() } }
+            wait(at, session, can)
+          } catch (e) { /* only a help */ }
+        }
+        const timer = set(look, 1000)
+        try { if (typeof timer.unref === 'function') timer.unref() } catch (e) { /* a browser's timer is a number */ }
+        try { doc.addEventListener('visibilitychange', look) } catch (e) { /* no listener */ }
+        const unsubscribe = bridge.subscribe(look)
+        look()
+        return { stop: () => { off = true; look(); clear(timer); unsubscribe(); try { doc.removeEventListener('visibilitychange', look) } catch (e) { /* gone */ } } }
       }
 
       /**
@@ -4007,9 +4072,20 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
             }, 'kybernos-mobile: kaby mode styles')
             ctx.effect(() => { try { return ui.mount() } catch (e) { try { console.warn('[kybernos-mobile] kaby chip not drawn:', e) } catch (e2) { /* no console */ } return () => {} } }, 'kybernos-mobile: kaby answer chip and connect card')
             ctx.effect(() => { triggers = startNotificationTriggers(window, document, bridge); return () => { try { triggers.stop() } catch (e) { /* gone */ } triggers = null } }, 'kybernos-mobile: kaby notification triggers')
+            const chat = () => { try { const uw = ctx.get('uiWorkspace'); const r = uw === undefined || uw === null ? null : uw.mainReference; return r !== null && r !== undefined && typeof r.sessionId === 'string' ? r.sessionId : null } catch (e) { return null } }
             ctx.effect(() => {
               try {
-                const chat = () => { try { const uw = ctx.get('uiWorkspace'); const r = uw === undefined || uw === null ? null : uw.mainReference; return r !== null && r !== undefined && typeof r.sessionId === 'string' ? r.sessionId : null } catch (e) { return null } }
+                const ask = async (method, path, body, signal) => {
+                  const r = await fetch(new URL('kybernos-mobile/phone/actions', document.baseURI).pathname + path, { method, signal, ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) })
+                  if (!r.ok) throw Object.assign(new Error('phone actions'), { status: r.status })
+                  return r.json()
+                }
+                const w = startPhoneActions(document, bridge, chat, ask)
+                return () => w.stop()
+              } catch (e) { return () => {} }
+            }, 'kybernos-mobile: what Kaby asks the phone for')
+            ctx.effect(() => {
+              try {
                 const say = (body) => { try { fetch(new URL('kybernos-mobile/phone', document.baseURI).pathname, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).catch(() => {}) } catch (e) { /* offline */ } }
                 const w = startPhonePresence(document, bridge, chat, say)
                 return () => w.stop()
@@ -4373,7 +4449,7 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
             }
           } catch (e) { try { console.warn('[kybernos-mobile] phone link disabled:', e) } catch (e2) { /* no console */ } }
         },
-        __test: { takeFirstAsk, startFirstAsk, FIRST_ASKS, FIRST_TRIES, buildModeSeam, buildModeSheet, buildModeCommands, bootMode, MODE_PREFS, modeText, shellModeRequest, handOn, homeState, homeTarget, homeDomDead, startHomeRecovery, HOME_TRIES, HOME_STABLE_MS, HOME_RETRY_MS, HOME_LINE_MS, HOME_FORCE_MS, HOME_LINE_ATTR, parseKabyMode, buildKabyBridge, buildConnectFlow, startNotificationTriggers, startPhonePresence, buildKabyUi, KABY_OUT, KABY_IN, KABY_SCREENS, KABY_WHY, KABY_APPROVAL, computerWords, kabyFetchJson, REPORT_REASONS, REPORT_CONTACT, reportMessage, textBefore, submitReport, reportMailto, parseAppHost, decide, drawerTop, startDrawerTop, DRAWER_TOP_MS, drawerOpen, narrow, toggle, PICKS, KEEP_OPEN, TOGGLE, SIDEBAR_BUTTONS, MEDIA, SHEET_ID, MENU_CLASS, isParked, parkedActions, ACTION_BUTTONS, MORE_BUTTON, swipeCloses, fitKinds, FIT_ATTR, collapseButton, leadTarget, LEAD_ATTR, parseCaps, layerList, createLayers, receiveShell, shellPost, SHEET_SEL, DROPDOWN_SEL, SETTINGS_PAGE_ATTR, buildAppUi, MODES, kabyAsk, placeholderPass, startPlaceholder, COMPOSER_TRIES, composerFocusStep, giveComposerFocus, PHONE_WORDS, PHONE_WORDS_ROOTS, phoneWordsText, phoneWordsPass, startPhoneWords, startAssistantChat, ASSIST_CHAT_CSS, kabyPlace, textZoom, startTextZoom, TEXT_ZOOM_VAR }
+        __test: { takeFirstAsk, startFirstAsk, FIRST_ASKS, FIRST_TRIES, buildModeSeam, buildModeSheet, buildModeCommands, bootMode, MODE_PREFS, modeText, shellModeRequest, handOn, homeState, homeTarget, homeDomDead, startHomeRecovery, HOME_TRIES, HOME_STABLE_MS, HOME_RETRY_MS, HOME_LINE_MS, HOME_FORCE_MS, HOME_LINE_ATTR, parseKabyMode, buildKabyBridge, buildConnectFlow, startNotificationTriggers, startPhonePresence, startPhoneActions, buildKabyUi, KABY_OUT, KABY_IN, KABY_SCREENS, KABY_WHY, KABY_APPROVAL, computerWords, kabyFetchJson, REPORT_REASONS, REPORT_CONTACT, reportMessage, textBefore, submitReport, reportMailto, parseAppHost, decide, drawerTop, startDrawerTop, DRAWER_TOP_MS, drawerOpen, narrow, toggle, PICKS, KEEP_OPEN, TOGGLE, SIDEBAR_BUTTONS, MEDIA, SHEET_ID, MENU_CLASS, isParked, parkedActions, ACTION_BUTTONS, MORE_BUTTON, swipeCloses, fitKinds, FIT_ATTR, collapseButton, leadTarget, LEAD_ATTR, parseCaps, layerList, createLayers, receiveShell, shellPost, SHEET_SEL, DROPDOWN_SEL, SETTINGS_PAGE_ATTR, buildAppUi, MODES, kabyAsk, placeholderPass, startPlaceholder, COMPOSER_TRIES, composerFocusStep, giveComposerFocus, PHONE_WORDS, PHONE_WORDS_ROOTS, phoneWordsText, phoneWordsPass, startPhoneWords, startAssistantChat, ASSIST_CHAT_CSS, kabyPlace, textZoom, startTextZoom, TEXT_ZOOM_VAR }
       }
     } catch (e) {
       try { console.warn('[kybernos-mobile] disabled:', e) } catch (e2) { /* no console */ }

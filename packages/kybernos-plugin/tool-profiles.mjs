@@ -69,6 +69,8 @@ export const CORE_TOOLS = [
   // The answer to a comment left on a file or a page (kybernos-maquettes): a comment can arrive in any chat, a coding one
   // included, and its message asks for this tool by name (live check 2026-12-18: hidden in a « code » session, Kaby could not answer).
   'maquette_comment_reply',
+  // What Kaby asks the person's phone to do (kybernos-mobile, phone-actions.mjs): « call Samir » can be said in any chat open in the phone app. The phone asks the person before anything opens.
+  'phone_open', 'phone_calendar',
 ]
 
 /** The workspace's @kaby.app addresses and numbers (`assets-tools.mjs`) and its CRM (`crm-store.mjs`): their prompt sections are always given, so their tools must be too. */

@@ -104,6 +104,16 @@ Behind `html[data-kb-mode="simple"]`; the first two at any width, the third on a
 - while an answer is being written, a small **animated Kaby** (inline SVG) stands where the engine's running line was; it is still with `prefers-reduced-motion`. Its head is the face the person chose in Settings › Kaby (a drawn character or their picture, from kybernos-plugin's one component, `window.__KB_KABY_FACE__`), drawn again at once on `kb-kaby-profile`; a screen reader hears « <name> is writing », and the composer says « Ask <name> »;
 - the composer's **« + » offers three rows only: Photo, Camera, File**, driving the engine's own file field, and raises no keyboard. The engine's commands stay in Work, and typing « / » still shows them. « Camera » on a real phone needs the app build to declare the camera query (Android) and its usage sentence (iOS).
 
+## What Kaby has the phone do (`phone-actions.mjs`, 2026-12-19)
+
+In a chat open in the Android app (the build made for outside the stores), « Call Samir », « Tell Samir I'll be late », « Add dinner tomorrow at eight », « What do I have tomorrow? » are done on the phone, by two tools: `phone_open` (the dialer, a WhatsApp message, a new event) and `phone_calendar` (the events of 1 to 14 days).
+
+- The app says what it can do in `shell-state` (`capabilities.phone`); the page then waits on `GET /kybernos-mobile/phone/actions?chat=…` while it is in front, takes the action (`POST …/claim`, one time, for that chat only), hands it to the app and brings the answer back (`POST …/answer`, with the action's one-time ticket).
+- **The phone asks the person on a card the app draws itself**, and the last gesture is theirs: Call, Send, Save. The tools say so, so that Kaby never claims a call was made.
+- Names stay on the phone: Kaby says « Samir », the person picks the contact once in Android's own picker, the computer never has the number.
+- The two POSTs come through the phone link (`phoneMayRead`): they start nothing on the computer. The list is closed and every field is checked on both sides; a calendar counts as untrusted content (`kybernos-cloud/untrusted-turn.mjs`).
+- Without such a phone on the chat the tools answer at once that nothing was done.
+
 ## Phone runtime prompt (`index.js`, `onPhoneHost`)
 
 Strictly when the engine runs on the phone (`ios` or `android`, checked by `onPhoneHost()`), the host registers a `systemPrompt.context` chunk (`kybernos:phone-runtime`, order `115`, fail-open if the seam is absent) for every chat on the phone engine. It tells the model that it is running on a phone where external programs, subprocesses and standalone CLIs (such as Node) cannot start, not to propose or retry external CLI commands, to explain plainly that a remote or cloud Kybernos computer is needed, and never to promise automatic routing. Nothing is registered on desktop (`darwin`, `linux`, `win32`).

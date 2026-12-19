@@ -19,6 +19,8 @@ const SOURCE_TOOLS = new Set([
   'connections_execute',
   'kaby_knowledge', 'knowledge_search',
   'kaby_assets_list_events', 'front_desk',
+  // an invitation in the phone's calendar is written by whoever sent it
+  'phone_calendar',
 ])
 const COMMAND_TOOLS = new Set(['bash', 'pwsh', 'terminal_open', 'terminal_send'])
 const WRITE_TOOLS = new Set(['write', 'edit', 'str_replace_editor'])
@@ -56,7 +58,7 @@ const isSafeReadTool = (name) => SAFE_READ_TOOLS.has(name) || name === 'cordis_i
 /** What outlives the turn or leaves the machine: asked whatever the arguments are. */
 const STANDING_TOOLS = new Set(['memory_write', 'lesson_write', 'site_publish', 'site_remove', 'automation_remind', 'automation_save', 'schedule_create', 'schedule_update',
   // What acts elsewhere or on DSH itself: a cloud computer runs what it is given with its own tools, a restart cuts every chat.
-  'cloud_computer_task', 'computer_exec', 'computer_write', 'computer_task', 'relancer_dsh'])
+  'cloud_computer_task', 'computer_exec', 'computer_write', 'computer_task', 'relancer_dsh', 'phone_open'])
 const MAX_CHATS = 200
 const MAX_HOSTS = 200
 const SHOWN = 300
@@ -83,6 +85,7 @@ const TEXT = {
   computer_exec: { en: 'run a command on your cloud computer', fr: 'lancer une commande sur ton ordinateur cloud' },
   computer_write: { en: 'write a file on your cloud computer', fr: 'écrire un fichier sur ton ordinateur cloud' },
   computer_task: { en: 'hand a task to your cloud computer', fr: 'confier une tâche à ton ordinateur cloud' },
+  phone_open: { en: 'open a call, a message or an event on your phone', fr: 'ouvrir un appel, un message ou un événement sur ton téléphone' },
   relancer_dsh: { en: 'restart DSH', fr: 'redémarrer DSH' },
   action: { en: 'use a tool', fr: 'utiliser un outil' },
 }
