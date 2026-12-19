@@ -61,8 +61,10 @@ function nav (ctx) {
   const name = apps.length === 1 ? apps[0].name : 'Team space'
   const who = me.name && me.name !== 'Owner' ? me.name : me.email
   const profile = m.isOwner(me) ? 'Owner' : (apps.find((x) => x.profile !== undefined)?.profile.label ?? me.role)
+  const pages = apps.flatMap((app) => app.pages ?? [])
   return h('nav', { class: 'nav', 'aria-label': 'Main' },
     h('div', { class: 'space' }, h('div', { class: 'logo', 'aria-hidden': 'true' }, m.initials(name)), h('div', { class: 'grow' }, h('b', null, name), h('small', null, location.host))),
+    pages.length > 0 ? [h('div', { class: 'navh' }, 'Pages'), pages.map((p) => h('a', { class: 'nav-item', href: p.at }, icon(p.kind === 'home' ? 'activity' : p.kind === 'board' ? 'arrow' : 'box'), h('span', null, p.name)))] : null,
     lists,
     m.isOwner(me) ? [h('div', { class: 'navh' }, 'Team'),
       h('a', { class: 'nav-item', href: '/people' }, icon('users'), h('span', null, 'People'), ctx.peopleCount === null ? null : h('span', { class: 'n' }, ctx.peopleCount)),

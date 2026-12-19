@@ -42,7 +42,8 @@ function load (language) {
       listeners
     }
   }
-  const document = { getElementById: (id) => { if (!els.has(id)) els.set(id, el()); return els.get(id) }, createElement: () => el(), body: { dataset: {} } }
+  const onPage = {} // what the document and the window were asked to listen to
+  const document = { getElementById: (id) => { if (!els.has(id)) els.set(id, el()); return els.get(id) }, createElement: () => el(), body: { dataset: {} }, visibilityState: 'visible', addEventListener (type, fn) { (onPage[type] = onPage[type] || []).push(fn) } }
   // The DSH page in its frame: what the phone page listens to on it (a touch, a key) can be fired by a test.
   const inFrame = {}
   document.getElementById('app').contentWindow = { addEventListener (type, fn) { (inFrame[type] = inFrame[type] || []).push(fn) }, removeEventListener () {}, postMessage () {} }
@@ -51,7 +52,7 @@ function load (language) {
   document.getElementById('refusal').hidden = true
   const timers = []
   const world = {
-    window: { addEventListener () {}, location: { origin: 'https://phone.example' } },
+    window: { addEventListener (type, fn) { (onPage[type] = onPage[type] || []).push(fn) }, location: { origin: 'https://phone.example' } },
     document,
     navigator: { language, userAgent: 'Mozilla/5.0 (Android)' }, // no service worker: main() ends on its "unsupported" screen, which is what we want here
     location: { origin: 'https://phone.example', hash: '', pathname: '/__kb/', protocol: 'https:', host: 'phone.example' },
@@ -62,7 +63,7 @@ function load (language) {
     Date: { now: () => clock.now }
   }
   const names = Object.keys(world)
-  const body = SOURCE.replace(/^import \* as e2e from '[^']+'\n/m, 'const e2e = { packFrame: (h) => h }\n') + '\nreturn { onFrameFromComputer, onServiceWorkerMessage, session, kb, show, dropTunnel, STR }\n'
+  const body = SOURCE.replace(/^import \* as e2e from '[^']+'\n/m, 'const e2e = { packFrame: (h) => h }\n') + '\nreturn { onFrameFromComputer, onServiceWorkerMessage, session, kb, show, dropTunnel, scheduleResume, STR }\n'
   const handles = new Function(...names, body)(...names.map((n) => world[n]))
   // An open channel to the computer, so a request of the DSH page leaves as it would.
   handles.session.channel = { seal: async (frame) => frame }
@@ -77,7 +78,7 @@ function load (language) {
     handles.onServiceWorkerMessage({ data: { t: 'req', method, path, headers }, ports: [{ postMessage: (m) => got.push(m) }] })
     return { id: 'r' + handles.session.seq, got }
   }
-  return { ...handles, document, timers, touch, wait, ask, box: document.getElementById('refusal'), veilBox: document.getElementById('veil') }
+  return { ...handles, document, onPage, timers, touch, wait, ask, box: document.getElementById('refusal'), veilBox: document.getElementById('veil') }
 }
 /** What the app's side of the tunnel was given for a request (the page must keep answering the DSH page as before). */
 const withPort = (p, id) => { const got = []; p.session.ports.set(id, { postMessage: (m) => got.push(m) }); return got }
@@ -220,6 +221,29 @@ console.log('the line belongs to the DSH page')
   refusedAnswer(p, 'r1', REFUSED)
   p.show('offline', { title: 't', sub: 's' })
   check('when the page leaves the running view (a connection screen), the line is gone', p.box.hidden === true && p.box.textContent === '' && p.timers.filter((x) => x.alive).length === 0)
+}
+
+console.log('a lost connection, and the person who comes back')
+{
+  const p = load('en')
+  const waiting = () => p.timers.filter((t) => t.alive)
+  p.scheduleResume(); p.scheduleResume()
+  check('told twice, it waits for one try, and counts once', waiting().length === 1 && waiting()[0].ms === 1500, waiting().map((t) => t.ms))
+  waiting()[0].alive = false
+  p.timers.at(-1).fn() // the try is made (it fails here: no storage), the next one waits longer
+  p.scheduleResume()
+  check('the next try waits longer', waiting().some((t) => t.ms === 3000), waiting().map((t) => t.ms))
+  const long = waiting().find((t) => t.ms === 3000)
+  p.document.visibilityState = 'hidden'
+  for (const fn of p.onPage.visibilitychange) fn()
+  check('leaving the page changes nothing', long.alive === true)
+  p.document.visibilityState = 'visible'
+  for (const fn of p.onPage.visibilitychange) fn()
+  check('coming back does not wait for the end of the delay', long.alive === false)
+  p.scheduleResume()
+  check('and the delays start again from the shortest', waiting().at(-1).ms === 1500, waiting().map((t) => t.ms))
+  for (const fn of p.onPage.online) fn()
+  check('so does the network coming back', waiting().length === 0, waiting().map((t) => t.ms))
 }
 
 console.log('\n' + pass + ' ✓  ' + fail + ' ✗')

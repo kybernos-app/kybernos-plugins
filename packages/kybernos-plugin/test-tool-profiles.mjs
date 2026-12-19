@@ -138,7 +138,7 @@ console.log('filter')
   const code = filterFor('code', LIVE_TOOL_UNIVERSE)
   assert.ok(code !== null)
   const vault = ['vault_list', 'vault_http', 'vault_feed']
-  const withVault = [...LIVE_TOOL_UNIVERSE, ...vault, 'maquette_comment_reply', 'hubspot_record', 'hubspot_apply', 'show_business_view', 'make_widget', 'cua', 'computer_do', 'vault_run', 'vault_signin', 'vault_owner_signin', 'vault_pay_prepare', 'vault_pay', 'vault_unknown']
+  const withVault = [...LIVE_TOOL_UNIVERSE, ...vault, 'maquette_comment_reply', 'hubspot_record', 'hubspot_apply', 'show_business_view', 'make_widget', 'make_app', 'cua', 'computer_do', 'vault_run', 'vault_signin', 'vault_owner_signin', 'vault_pay_prepare', 'vault_pay', 'vault_unknown']
   const mounted = filterFor('code', withVault)
   for (const core of CORE_TOOLS) assert.ok(mounted.allow.includes(core), 'core tool kept: ' + core)
   // A comment left on a page can reach a coding chat: its answer tool stays (live check 2026-12-18).
@@ -150,7 +150,7 @@ console.log('filter')
     assert.deepEqual(allowed([...LIVE_TOOL_UNIVERSE, 'vault_list']), ['vault_list'], profile + ' respects partial registration')
   }
   assert.equal(filterFor('full', withVault), null, 'full visibility remains unchanged')
-  assert.equal(mounted.allow.length, code.allow.length + 10, 'only the three Vault tools, the comment answer tool, the four card tools and the two of Computer use are added when mounted')
+  assert.equal(mounted.allow.length, code.allow.length + 11, 'only the three Vault tools, the comment answer tool, the five card tools and the two of Computer use are added when mounted')
   for (const profile of Object.keys(PROFILE_TOOLS)) assert.ok(filterFor(profile, withVault).allow.includes('cua') && !filterFor(profile, LIVE_TOOL_UNIVERSE).allow.includes('cua'), profile + ' keeps Computer use when it is on, and only then')
   assert.ok(code.allow.indexOf('mcp__lsp__lsp_diagnostics') >= 0)
   assert.ok(code.allow.indexOf('memory_write') < 0, 'an office tool is hidden from a coding session')

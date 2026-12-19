@@ -1,11 +1,11 @@
 // The widgets a person asks Kaby for: « a widget of my unanswered quotes ». Kaby says WHAT to read in their Tables (make_widget), this file checks it against how the
 // Tables are really made, keeps the recipe on this computer, and the card in the page reads the rows. A recipe never holds a figure and nothing here leaves the computer.
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
+import { openJar } from './jar.mjs'
 import { dshHome, writeGuard } from './session-guard.mjs'
 import { hostOK, readBody } from './record-host.mjs'
-import { LIMITS, validateView } from './views.mjs'
+import { LIMITS, validateView, words } from './view-check.mjs'
 import { BUCKETS, DAYS, EVERY, SIZES, blockOf } from './src/trade.js'
 import { STYLES, STYLE_NAMES, suits, usual } from './src/styles.js'
 import { CODE_LIMIT, carried } from './src/carry.js'
@@ -15,7 +15,7 @@ export const WIDGETS_ROUTE = '/kybernos-adaptive-ui/widgets'
 export const MAX = Object.freeze({ kept: 24, drafts: 20 })
 const OWN = 'mine:'
 const ID = /^w[0-9a-f]{8}$/
-const BASE = /^[0-9A-HJKMNP-TV-Z]{26}$/
+export const BASE = /^[0-9A-HJKMNP-TV-Z]{26}$/
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const arr = (v) => (Array.isArray(v) ? v : [])
 
@@ -36,22 +36,11 @@ function sound (w) {
 export const movesOf = (view) => (view.list?.buttons ? JSON.stringify([view.list.object, view.list.columns, view.list.steps]) : undefined)
 
 export function openWidgets ({ file = () => join(dshHome(), 'kybernos', 'adaptive-ui', 'widgets.json'), now = Date.now } = {}) {
-  const read = () => {
-    let text
-    try { text = readFileSync(file(), 'utf8') } catch (e) { if (e.code === 'ENOENT') return []; throw e }
-    try {
-      const saved = JSON.parse(text)
-      if (saved?.v === 1 && Array.isArray(saved.widgets)) return saved.widgets.map(sound).filter(Boolean)
-    } catch (e) { /* put aside below */ }
-    renameSync(file(), file() + '.damaged-' + now()) // never written over: the person can get it back
-    return []
-  }
+  const jar = openJar({ file, name: 'widgets', sound, now })
+  const read = jar.read
   const write = (widgets) => {
     const drafts = widgets.filter((w) => !w.kept).sort((a, b) => b.at - a.at).slice(0, MAX.drafts)
-    const path = file()
-    mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
-    writeFileSync(path + '.tmp', JSON.stringify({ v: 1, widgets: widgets.filter((w) => w.kept || drafts.includes(w)) }, null, 1) + '\n', { mode: 0o600 })
-    renameSync(path + '.tmp', path)
+    jar.write(widgets.filter((w) => w.kept || drafts.includes(w)))
   }
   const shown = (w) => ({ ...w.view, id: OWN + w.id, base: w.base, size: w.size, kept: w.kept, ...(w.allowed ? { allowed: true } : {}), at: w.at, theme: { en: 'Made for you', fr: 'Créé pour toi' } })
   const find = (all, id) => all.find((w) => OWN + w.id === id)
@@ -100,12 +89,10 @@ export function openWidgets ({ file = () => join(dshHome(), 'kybernos', 'adaptiv
 }
 
 // ── from what Kaby says to a recipe ──────────────────────────────────────────────────────────────────────────
-const plain = (v) => String(v ?? '').normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase()
+export const plain = (v) => String(v ?? '').normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase()
 /** The entry named, by its key or by the label the person sees. */
-const named = (list, v) => list.find((x) => x.key === v) ?? list.find((x) => plain(x.label) === plain(v) || plain(x.key) === plain(v))
-const keysOf = (list) => list.map((x) => x.key).slice(0, 40).join(', ')
-// The same alphabet as validateView: a title is read again in the instructions of the agents.
-const words = (v, max) => { const t = String(v ?? '').replace(/€/g, 'euros').replace(/%/g, 'pour cent').replace(/[^\p{L}\p{M}\p{N} '’(),.·–-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, max).trim(); return { en: t, fr: t } }
+export const named = (list, v) => list.find((x) => x.key === v) ?? list.find((x) => plain(x.label) === plain(v) || plain(x.key) === plain(v))
+export const keysOf = (list) => list.map((x) => x.key).slice(0, 40).join(', ')
 
 /** A carried view in the words of make_widget, so that it passes every check a new widget passes: these Tables, their fields, what is protected. */
 function sayOf ({ name, size, style, metrics, chart, list }) {
@@ -125,7 +112,7 @@ export function recipeOf (args, shape) {
   if (!isObj(args)) return { ok: false, errors: ['give a title and what to show'] }
   const parts = [...arr(args.numbers), args.chart, args.list].filter(isObj)
   if (parts.length === 0) return { ok: false, errors: ['give at least one of numbers, chart or list'] }
-  const bases = args.db === undefined || args.db === '' ? shape : shape.filter((d) => d.id === args.db || plain(d.name) === plain(args.db))
+  const bases = args.db === undefined || args.db === '' || shape.length === 1 ? shape : shape.filter((d) => d.id === args.db || plain(d.name) === plain(args.db))
   const db = bases.find((d) => parts.every((p) => named(d.objects, p.table))) ?? (bases.length === 1 ? bases[0] : undefined)
   if (db === undefined) return { ok: false, errors: ['no database holds all these tables. A widget reads one database: ' + shape.map((d) => d.id + ' (' + keysOf(d.objects) + ')').join('; ').slice(0, 1200)] }
 

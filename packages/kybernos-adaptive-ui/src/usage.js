@@ -6,7 +6,8 @@
 import { catalog } from "./contract.js"
 
 export const EVENTS = Object.freeze(["shown", "revised", "pinned", "plain", "invalid", "error", "kept", "removed", "down_look", "down_figures", "down_card"])
-export const TYPES = Object.freeze([...Object.keys(catalog.fields).filter((t) => t !== "Container"), "none"])
+// « App » counts as none: the list the server accepts does not hold it yet.
+export const TYPES = Object.freeze([...Object.keys(catalog.fields).filter((t) => !["Container", "App"].includes(t)), "none"])
 export const SCHEMA = 1
 // v2: the box also covers the recipes of kept widgets (experience.js). A yes given for the counters alone is asked again.
 const KEY = "kybernos-adaptive-ui:usage:v2"

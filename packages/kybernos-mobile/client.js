@@ -285,6 +285,9 @@ window.__ModuleLoader__.load({
         const close = () => {
           const top = list()[0]
           if (top === undefined) return false
+          // The shell that asked waits for a report: a Settings page that goes back to its list leaves the same depth and the same top, and without an answer the app stopped
+          // believing anything was open, so Android's Back was dead from then on (measured on a Xiaomi, 2026-12-19). The next report is told even when it repeats the last one.
+          last = ''
           if (top.kind === 'settings' && typeof top.el.hasAttribute === 'function' && top.el.hasAttribute(SETTINGS_PAGE_ATTR)) {
             top.el.removeAttribute(SETTINGS_PAGE_ATTR)
             later(60)
@@ -1570,14 +1573,14 @@ window.__ModuleLoader__.load({
           syncWhere()
         }
         // ── « Where Kybernos runs » (menu C2): a pill under the chat's title, « ● On Kaby's computer ˅ », drawn here and only when the shell lists `where` (it lists it when more than one place exists)
-        // AND the page is on a cloud computer; a tap asks the shell for its own bottom sheet (`kybernos://where`). The place comes from the user agent (`KybernosPlace/local|cloud`), « local » when the
+        // AND the page is on a computer (a cloud one, or the person's own, `remote`); a tap asks the shell for its own bottom sheet (`kybernos://where`). The place comes from the user agent (`KybernosPlace/local|cloud|remote`), « local » when the
         // shell does not say. On the phone's own engine (`local`) there is no pill: it would only say « On this phone » over the web app's own chat, which has nothing like it (owner, 2026-11-22: « should
         // it appear here? »); where a choice of places really exists, the web app's composer has its own « Run on » / « Execution environment » control, which Simple keeps. ──
         let whereEl = null
-        const placeKind = () => { try { const m = /(?:^|\s)KybernosPlace\/(local|cloud)(?=\s|$)/.exec(String(window.navigator.userAgent)); return m === null ? 'local' : m[1] } catch (err) { return 'local' } }
+        const placeKind = () => { try { const m = /(?:^|\s)KybernosPlace\/(local|cloud|remote)(?=\s|$)/.exec(String(window.navigator.userAgent)); return m === null ? 'local' : m[1] } catch (err) { return 'local' } }
         const syncWhere = () => {
           try {
-            const want = c2On() && capList.indexOf('where') >= 0 && placeKind() === 'cloud' && document.documentElement.getAttribute('data-kbmob-view') === 'chat'
+            const want = c2On() && capList.indexOf('where') >= 0 && placeKind() !== 'local' && document.documentElement.getAttribute('data-kbmob-view') === 'chat'
             if (!want) { if (whereEl !== null) { whereEl.remove(); whereEl = null } return }
             if (whereEl === null) {
               const b = document.createElement('button')
@@ -1593,7 +1596,7 @@ window.__ModuleLoader__.load({
               whereEl = b
             }
             const kind = placeKind()
-            const word = kind === 'cloud' ? kt('Sur l’ordinateur de Kaby', 'On Kaby’s computer') : kt('Sur ce téléphone', 'On this phone')   // `local` never reaches here (see above); the word stays for a page whose place is read late
+            const word = kind === 'cloud' ? kt('Sur l’ordinateur de Kaby', 'On Kaby’s computer') : kind === 'remote' ? kt('Sur ton ordinateur', 'On your computer') : kt('Sur ce téléphone', 'On this phone')   // `local` never reaches here (see above); the word stays for a page whose place is read late
             const label = whereEl.children[1]
             if (label.textContent !== word) label.textContent = word
             mark(whereEl, 'data-place', kind)
@@ -3075,7 +3078,9 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
       const buildKabyBridge = (win, host, kaby, opts = {}) => {
         const subs = new Set()
         const authSubs = new Set()
-        const shell = { answered: false, authorize: false, notifications: false, mode: false, screens: [], notificationState: 'unknown', connection: null }
+        const shell = { answered: false, authorize: false, notifications: false, mode: false, screens: [], notificationState: 'unknown', connection: null, push: null }
+        // the phone's notification address, given by the shell once the person allowed notifications (the contract, section 7): for this computer's host only, never written in the page
+        const takePush = (p) => { if (p !== null && typeof p === 'object' && typeof p.token === 'string' && /^[A-Za-z0-9_:-]{20,1024}$/.test(p.token)) shell.push = { token: p.token, lang: p.lang === 'fr' ? 'fr' : 'en' } }
         const waiting = new Map()
         let notifAsking = null
         let askedThisLoad = false
@@ -3107,6 +3112,7 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
               shell.screens = Array.isArray(c.screens) ? c.screens.filter((s) => KABY_SCREENS.indexOf(s) >= 0) : []
               if (KABY_NOTIF_STATES.indexOf(m.notifications) >= 0) { shell.notificationState = m.notifications; if (m.notifications !== 'undetermined') notifAsking = null }
               if (KABY_CONNECTIONS.indexOf(m.connection) >= 0) shell.connection = m.connection
+              takePush(m.push)
               emit()
               return true
             }
@@ -3120,6 +3126,7 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
             if (m.kybernos === KABY_IN.notifications) {
               if (KABY_NOTIF_STATES.indexOf(m.state) < 0) return false
               shell.notificationState = m.state
+              takePush(m.push)
               notifAsking = null
               emit()
               return true
@@ -3169,7 +3176,7 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
         const ready = () => post(KABY_OUT.ready, { mode: 'kaby', modeVersion: kaby.version, platform: host.platform, appVersion: host.version })
         return {
           post, receive, authorize, openScreen, askNotifications, setMode, ready,
-          shell: () => ({ ...shell, screens: shell.screens.slice() }),
+          shell: () => ({ ...shell, push: shell.push === null ? null : { ...shell.push }, screens: shell.screens.slice() }),
           canAskNotifications: () => shell.notifications === true && shell.notificationState === 'undetermined' && notifAsking === null && !askedThisLoad,
           /** Whether the question may still be asked in this load: not yet asked, and the shell either has not answered `shell-state` yet or has a permission that is still open. A watcher stops only when this is false. */
           notificationsOpen: () => !askedThisLoad && (shell.answered !== true || (shell.notifications === true && (shell.notificationState === 'undetermined' || shell.notificationState === 'unknown'))),
@@ -3228,6 +3235,39 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
           } catch (e) { return false }
         }
         return { turnDone, stop: () => { stopObserver(); try { if (unsubscribe !== null) unsubscribe() } catch (e) { /* gone */ } try { doc.removeEventListener('visibilitychange', onVisibility) } catch (e) { /* gone */ } } }
+      }
+
+      /**
+       * Tells this computer that the phone is looking, and at which chat, so that it sends a notification only when nobody is (notify.mjs): when the address comes, when the page comes or goes, when the chat
+       * changes, and every 15 s in front. Nothing is said without an address (no app, or notifications not allowed). `chat()` is the id of the chat on screen, `say(body)` sends and never throws.
+       */
+      const startPhonePresence = (doc, bridge, chat, say, opts = {}) => {
+        const every = typeof opts.every === 'number' ? opts.every : 15000
+        const set = typeof opts.setInterval === 'function' ? opts.setInterval : (f, ms) => setInterval(f, ms)
+        const clear = typeof opts.clearInterval === 'function' ? opts.clearInterval : (t) => clearInterval(t)
+        let last = null
+        let lastAt = 0
+        let beat = 0
+        const tell = () => {
+          try {
+            const s = bridge.shell()
+            if (s.push === null) return
+            const off = s.notificationState === 'denied'
+            const visible = doc.visibilityState !== 'hidden'
+            const session = chat()
+            const key = [s.push.token, s.push.lang, visible, session, off].join(' ')
+            if (key === last && (off || !visible || beat - lastAt < every)) return
+            last = key
+            lastAt = beat
+            say({ token: s.push.token, lang: s.push.lang, visible, ...(off ? { off: true } : {}), ...(typeof session === 'string' && session !== '' ? { session } : {}) })
+          } catch (e) { /* only a help */ }
+        }
+        const timer = set(() => { beat += 1000; tell() }, 1000)
+        try { if (typeof timer.unref === 'function') timer.unref() } catch (e) { /* a browser's timer is a number */ }
+        try { doc.addEventListener('visibilitychange', tell) } catch (e) { /* no listener */ }
+        const unsubscribe = bridge.subscribe(tell)
+        tell()
+        return { stop: () => { clear(timer); unsubscribe(); try { doc.removeEventListener('visibilitychange', tell) } catch (e) { /* gone */ } } }
       }
 
       /**
@@ -3577,7 +3617,7 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
       // Language pages…). On the phone's own engine (`KybernosPlace/local`) that machine IS the phone: the words are « ce téléphone » / « this phone ». The texts live in the tables of a dozen
       // plugins, so the swap is made once, here, on what is drawn (the way the Hub says « Kybernos » for « DSH » on the engine's own pages), instead of one more phone variant in each table.
       // Only the demonstrative forms are swapped, on the Settings pages, the menus, the search and the Automations load strip: a text node (or an aria-label, a title), never code, a field, a chat, nor a text the
-      // person wrote (a memory lesson). On a cloud computer (`KybernosPlace/cloud`) « this computer » really is the computer, so nothing is swapped. Idempotent, no state, nothing stored.
+      // person wrote (a memory lesson). On a cloud computer (`KybernosPlace/cloud`) or the person's own (`remote`) « this computer » really is the computer, so nothing is swapped. Idempotent, no state, nothing stored.
       // the phone, as a [fr, en] pair (with its capital and without): the French is only ever written in a pair, and each pattern takes the side of its own language
       const PHONE_CAP = Object.freeze(['Ce téléphone', 'This phone'])
       const PHONE_LOW = Object.freeze(['ce téléphone', 'this phone'])
@@ -3596,7 +3636,7 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
           return o !== null && typeof o === 'object' && o.appPage !== null && typeof o.appPage === 'object' ? o.appPage : {}
         } catch (e) { return {} }
       }
-      const kabyPlace = (ua) => { try { const m = /(?:^|\s)KybernosPlace\/(local|cloud)(?=\s|$)/.exec(String(ua === undefined || ua === null ? '' : ua)); return m === null ? 'local' : m[1] } catch (e) { return 'local' } }
+      const kabyPlace = (ua) => { try { const m = /(?:^|\s)KybernosPlace\/(local|cloud|remote)(?=\s|$)/.exec(String(ua === undefined || ua === null ? '' : ua)); return m === null ? 'local' : m[1] } catch (e) { return 'local' } }
       /** `text` with the desktop's machine called the phone. Pure. */
       const phoneWordsText = (text) => {
         if (typeof text !== 'string' || text === '') return text
@@ -3916,6 +3956,14 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
             }, 'kybernos-mobile: kaby mode styles')
             ctx.effect(() => { try { return ui.mount() } catch (e) { try { console.warn('[kybernos-mobile] kaby chip not drawn:', e) } catch (e2) { /* no console */ } return () => {} } }, 'kybernos-mobile: kaby answer chip and connect card')
             ctx.effect(() => { triggers = startNotificationTriggers(window, document, bridge); return () => { try { triggers.stop() } catch (e) { /* gone */ } triggers = null } }, 'kybernos-mobile: kaby notification triggers')
+            ctx.effect(() => {
+              try {
+                const chat = () => { try { const uw = ctx.get('uiWorkspace'); const r = uw === undefined || uw === null ? null : uw.mainReference; return r !== null && r !== undefined && typeof r.sessionId === 'string' ? r.sessionId : null } catch (e) { return null } }
+                const say = (body) => { try { fetch(new URL('kybernos-mobile/phone', document.baseURI).pathname, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).catch(() => {}) } catch (e) { /* offline */ } }
+                const w = startPhonePresence(document, bridge, chat, say)
+                return () => w.stop()
+              } catch (e) { return () => {} }
+            }, 'kybernos-mobile: kaby phone presence')
             ctx.effect(() => { try { const w = startPlaceholder(window, document, kabyAsk); return () => w.stop() } catch (e) { return () => {} } }, 'kybernos-mobile: kaby composer sentence')
             ctx.effect(() => { try { const w = startPhoneWords(window, document); return () => w.stop() } catch (e) { return () => {} } }, 'kybernos-mobile: kaby phone wording')
             ctx.effect(() => aboutAdd({ id: 'kybernos-app', order: 20, component: () => React.createElement(appUi.Page, { simple: true, embedded: true, lead: React.createElement(ui.SimpleLead) }) }), 'kybernos-mobile: the app’s parts in About (Kaby mode)')
@@ -4274,7 +4322,7 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
             }
           } catch (e) { try { console.warn('[kybernos-mobile] phone link disabled:', e) } catch (e2) { /* no console */ } }
         },
-        __test: { takeFirstAsk, startFirstAsk, FIRST_ASKS, FIRST_TRIES, buildModeSeam, buildModeSheet, buildModeCommands, bootMode, MODE_PREFS, modeText, shellModeRequest, handOn, homeState, homeTarget, homeDomDead, startHomeRecovery, HOME_TRIES, HOME_STABLE_MS, HOME_RETRY_MS, HOME_LINE_MS, HOME_FORCE_MS, HOME_LINE_ATTR, parseKabyMode, buildKabyBridge, buildConnectFlow, startNotificationTriggers, buildKabyUi, KABY_OUT, KABY_IN, KABY_SCREENS, KABY_WHY, KABY_APPROVAL, computerWords, kabyFetchJson, REPORT_REASONS, REPORT_CONTACT, reportMessage, textBefore, submitReport, reportMailto, parseAppHost, decide, drawerTop, startDrawerTop, DRAWER_TOP_MS, drawerOpen, narrow, toggle, PICKS, KEEP_OPEN, TOGGLE, SIDEBAR_BUTTONS, MEDIA, SHEET_ID, MENU_CLASS, isParked, parkedActions, ACTION_BUTTONS, MORE_BUTTON, swipeCloses, fitKinds, FIT_ATTR, collapseButton, leadTarget, LEAD_ATTR, parseCaps, layerList, createLayers, receiveShell, shellPost, SHEET_SEL, DROPDOWN_SEL, SETTINGS_PAGE_ATTR, buildAppUi, MODES, kabyAsk, placeholderPass, startPlaceholder, COMPOSER_TRIES, composerFocusStep, giveComposerFocus, PHONE_WORDS, PHONE_WORDS_ROOTS, phoneWordsText, phoneWordsPass, startPhoneWords, startAssistantChat, ASSIST_CHAT_CSS, kabyPlace, textZoom, startTextZoom, TEXT_ZOOM_VAR }
+        __test: { takeFirstAsk, startFirstAsk, FIRST_ASKS, FIRST_TRIES, buildModeSeam, buildModeSheet, buildModeCommands, bootMode, MODE_PREFS, modeText, shellModeRequest, handOn, homeState, homeTarget, homeDomDead, startHomeRecovery, HOME_TRIES, HOME_STABLE_MS, HOME_RETRY_MS, HOME_LINE_MS, HOME_FORCE_MS, HOME_LINE_ATTR, parseKabyMode, buildKabyBridge, buildConnectFlow, startNotificationTriggers, startPhonePresence, buildKabyUi, KABY_OUT, KABY_IN, KABY_SCREENS, KABY_WHY, KABY_APPROVAL, computerWords, kabyFetchJson, REPORT_REASONS, REPORT_CONTACT, reportMessage, textBefore, submitReport, reportMailto, parseAppHost, decide, drawerTop, startDrawerTop, DRAWER_TOP_MS, drawerOpen, narrow, toggle, PICKS, KEEP_OPEN, TOGGLE, SIDEBAR_BUTTONS, MEDIA, SHEET_ID, MENU_CLASS, isParked, parkedActions, ACTION_BUTTONS, MORE_BUTTON, swipeCloses, fitKinds, FIT_ATTR, collapseButton, leadTarget, LEAD_ATTR, parseCaps, layerList, createLayers, receiveShell, shellPost, SHEET_SEL, DROPDOWN_SEL, SETTINGS_PAGE_ATTR, buildAppUi, MODES, kabyAsk, placeholderPass, startPlaceholder, COMPOSER_TRIES, composerFocusStep, giveComposerFocus, PHONE_WORDS, PHONE_WORDS_ROOTS, phoneWordsText, phoneWordsPass, startPhoneWords, startAssistantChat, ASSIST_CHAT_CSS, kabyPlace, textZoom, startTextZoom, TEXT_ZOOM_VAR }
       }
     } catch (e) {
       try { console.warn('[kybernos-mobile] disabled:', e) } catch (e2) { /* no console */ }

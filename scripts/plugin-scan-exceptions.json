@@ -11,6 +11,7 @@
   ],
   "kybernos-webapp-creator": [
     { "file": "templates/tables/public/js/api.mjs", "categories": ["net"], "why": "Browser code of the hosted team space: the `fetch(` calls run in the person's browser against the app's own origin (connect-src falls back to default-src 'self'). The host code makes no request." },
+    { "file": "templates/tables/public/js/team.mjs", "categories": ["net"], "why": "Browser code of the hosted team space, like api.mjs: it asks the same page again and posts its own forms, in the person's browser, to the app's own origin (connect-src falls back to default-src 'self')." },
     { "file": "templates/tables/lib/mailer.mjs", "categories": ["net"], "why": "Code of the hosted team space, a template that is copied to the server: its one `fetch(` posts an invitation to the mail provider from that server's process, when the operator sets a provider key in the space's own environment. It never runs inside DSH, which makes no request here." }
   ],
   "kybernos-vault": [

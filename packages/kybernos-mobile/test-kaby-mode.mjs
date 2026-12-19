@@ -466,6 +466,30 @@ const bridgeOn = (capabilities, extra = {}) => {
   check('a shell that never answered the first ask does not leave « Turn on » dead: the person\'s tap goes through, the automatic reasons keep waiting', bridge.askNotifications('reply') === false && bridge.askNotifications('settings') === true && posted.filter((m) => m.kybernos === 'notifications-ask').map((m) => m.why).join() === 'approval,settings')
 }
 
+console.log('the phone says it is there')
+{
+  const token = 'phone-a:' + 'x'.repeat(40)
+  const { bridge } = bridgeOn({ authorize: false, notifications: true, screens: [] }, { notifications: 'granted' })
+  const said = []; let beat = null; let chat = 'c1'
+  const doc = { visibilityState: 'visible', addEventListener (ev, fn) { this[ev] = fn }, removeEventListener () { this.visibilitychange = null } }
+  const w = T.startPhonePresence(doc, bridge, () => chat, (b) => said.push(b), { setInterval: (f) => { beat = f; return 1 }, clearInterval: () => { beat = null } })
+  for (let i = 0; i < 30; i += 1) beat()
+  check('without an address, nothing is said', said.length === 0)
+  bridge.receive({ kybernos: 'notifications-state', version: 1, state: 'granted', push: { token: 'https://evil', lang: 'fr' } })
+  check('an address that is not one is dropped', said.length === 0 && bridge.shell().push === null)
+  bridge.receive({ kybernos: 'notifications-state', version: 1, state: 'granted', push: { token, lang: 'fr' } })
+  check('the address is handed over with the chat on screen', JSON.stringify(said) === JSON.stringify([{ token, lang: 'fr', visible: true, session: 'c1' }]), said)
+  for (let i = 0; i < 31; i += 1) beat()
+  check('then a sign every 15 s in front', said.length === 3, said.length)
+  doc.visibilityState = 'hidden'; doc.visibilitychange(); for (let i = 0; i < 40; i += 1) beat()
+  check('leaving is said once, and nothing more while away', said.length === 4 && said[3].visible === false, said.length)
+  doc.visibilityState = 'visible'; doc.visibilitychange(); chat = 'c2'; beat()
+  check('coming back and another chat are said at once', said.length === 6 && said[5].session === 'c2', said)
+  bridge.receive({ kybernos: 'notifications-state', version: 1, state: 'denied' })
+  check('notifications turned off in the phone forget it', said[6].off === true, said[6])
+  w.stop(); check('it stops', beat === null && doc.visibilitychange === null)
+}
+
 console.log('the moments to ask for notifications')
 {
   const realSet = globalThis.setTimeout; const realClear = globalThis.clearTimeout
@@ -893,7 +917,7 @@ console.log('what the person reads')
       && T.phoneWordsText('Cette machine') === 'Ce téléphone' && T.phoneWordsText('Kybernos cannot find this computer’s key') === 'Kybernos cannot find this phone’s key' && T.phoneWordsText('This computer') === 'This phone' && T.phoneWordsText('on this machine') === 'on this phone')
     check('only the demonstrative is swapped: the cloud computer, « Charge de l’ordinateur » and any other computer keep their words', T.phoneWordsText('Son cloud computer') === 'Son cloud computer' && T.phoneWordsText('Sur son ordinateur cloud') === 'Sur son ordinateur cloud' && T.phoneWordsText('Computer load') === 'Computer load' && T.phoneWordsText('cet ordinateurs') === 'cet ordinateurs' && T.phoneWordsText('microcomputer') === 'microcomputer')
     check('a swap is final (idempotent), and anything that is not a text goes through untouched', T.phoneWordsText(T.phoneWordsText('depuis cet ordinateur')) === 'depuis ce téléphone' && T.phoneWordsText('') === '' && T.phoneWordsText(null) === null && T.phoneWordsText(3) === 3)
-    check('the place comes from the user agent: local by default and when the shell does not say, cloud only when it says so', T.kabyPlace('x KybernosPlace/cloud') === 'cloud' && T.kabyPlace('x KybernosPlace/local KabyMode/1') === 'local' && T.kabyPlace(IOS) === 'local' && T.kabyPlace(undefined) === 'local' && T.kabyPlace('x KybernosPlace/clouds') === 'local')
+    check('the place comes from the user agent: local by default and when the shell does not say, cloud only when it says so', T.kabyPlace('x KybernosPlace/remote KybernosPlace/cloud') === 'remote' && T.kabyPlace('x KybernosPlace/cloud') === 'cloud' && T.kabyPlace('x KybernosPlace/local KabyMode/1') === 'local' && T.kabyPlace(IOS) === 'local' && T.kabyPlace(undefined) === 'local' && T.kabyPlace('x KybernosPlace/clouds') === 'local')
   }
   const fakePage = (texts, opts = {}) => {
     const mkEl = (cls, parent) => ({ cls, parent: parent || null, attrs: {}, closest (sel) { for (let e = this; e !== null; e = e.parent) { if (sel.split(',').some((x) => { x = x.trim(); return (x.startsWith('.') && e.cls === x.slice(1)) || x === e.tag }) ) return e } return null } })

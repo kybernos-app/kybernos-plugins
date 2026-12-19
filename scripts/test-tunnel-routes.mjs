@@ -67,6 +67,13 @@ const PHONE_READS = [
     writes: [],
     siblings: ['/kybernos-skills/skill/reveal', '/kybernos-skills/skill/duplicate', '/kybernos-skills/skill/delete', '/kybernos-skills/install', '/kybernos-skills/toggle', '/kybernos-skills/create', '/kybernos-skills/covers/make', '/kybernos-skills/index-source/set'],
   },
+  {
+    bundle: 'kybernos-mobile', path: '/kybernos-mobile/phone', whole: true,
+    why: 'not a read, the one thing a phone says of itself (notify.mjs): its own notification address and the chat it has in front, so that this computer can tell it « Kaby has answered ». It names nothing else, runs nothing, and the address only ever receives two fixed sentences.',
+    read: { token: 'audit-probe-notification-address', visible: false },
+    writes: [],
+    siblings: ['/kybernos-mobile/mode'],
+  },
 ]
 
 const run = spawnSync(process.execPath, [join(root, 'scripts', 'audit-routes.mjs'), '--json', '--tunnel-probes', JSON.stringify(PHONE_READS)], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: 5 * 60 * 1000 })

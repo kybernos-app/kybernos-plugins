@@ -26,6 +26,8 @@ export const offersDocument = (change = {}) => ({
       components: [
         // The server catalogue since 2026-12-18: one credit for each level, and computers sold by themselves (« machine-… »), which the app's plans leave out. Checked against the
         // server's live GET /v1/offers by scripts/test-offers-sources.mjs (and the website grid when that repository is beside this one).
+        // The smallest plan (2026-12-18): the one with a free trial, and a computer of 1 GB.
+        { ...level('starter', 'Starter', { all: '0.50' }, 0.05, '9.00', '11.00'), access_tier: 0, computer: { shape: '1x1g', disk_gb: 10 } },
         machine('machine-2', 'Computer 2 GB', '9.00', '11.00'),
         level('solo', 'Plus', { all: '10.00' }, 1, '19.00', '24.00'),
         machine('machine-4', 'Computer 4 GB', '19.00', '24.00'),
@@ -36,6 +38,7 @@ export const offersDocument = (change = {}) => ({
         level('max-250', 'Max 250', { all: '125.00' }, 12.5, '250.00', '313.00'),
         level('max-500', 'Max 500', { all: '250.00' }, 25, '500.00', '625.00'),
       ],
+      trial: { days: 7, usd: '0.50', level: 'starter', keep_days: 7 },
     },
     {
       key: 'team', kind: 'team', model: 'seat_bands', sort: 2, plan_version: 3, copy: { en: { name: 'Team' } }, currencies: ['EUR'], seats: { min: 2, max: 50 },

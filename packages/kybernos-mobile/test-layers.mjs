@@ -367,7 +367,10 @@ console.log('a page\'s create dropdown and a Settings page, as layers (measured 
   check('Settings open on its list: two layers (the menu under it), one history entry each', layerMessages(w).slice(-1)[0].depth === 2 && layerMessages(w).slice(-1)[0].top === 'settings' && w.history.pushes.length === 2, { m: layerMessages(w).slice(-1), p: w.history.pushes.length })
   settings.setAttribute(T.SETTINGS_PAGE_ATTR, '1') // a page is picked
   check('the page mark is the one the phone look reads (data-kbmob-page)', T.SETTINGS_PAGE_ATTR === 'data-kbmob-page')
+  const told = layerMessages(w).length
   check('Back from a page answers true, shows the list again, sends no Escape and does not close the menu under it', layers.close() === true && !settings.hasAttribute(T.SETTINGS_PAGE_ATTR) && w.events.length === 0 && w.state.closedMenu === 0, { ev: w.events.length, closed: w.state.closedMenu })
+  w.advance(500)
+  check('the shell is told again after that Back, though the depth is the same (no answer made the app\'s Back dead)', layerMessages(w).length === told + 1 && layerMessages(w).slice(-1)[0].depth > 0, layerMessages(w).slice(-2))
   w.advance(500)
   check('Settings is still the top layer', JSON.stringify(layerMessages(w).slice(-1)) === '[{"type":"layers","depth":2,"top":"settings"}]', layerMessages(w).slice(-1))
   // the system Back: the browser has already taken the layer\'s history entry; it is given back because Settings stays open

@@ -1,6 +1,6 @@
 ---
 name: webapp-brief
-description: "Cadrer une app web (Webapp Creator) en 2 à 5 questions fermées et produire le brief webapp.json — pages, entités, style, accès, slug. Use when the person asks to create an app, a site or a webapp (« crée-moi… », « je veux un site de… »)."
+description: "Cadrer une app web (Webapp Creator) en 2 à 5 questions fermées et produire le brief webapp.json — pages, entités, style, accès, slug. Use when the person asks to create an app, a site or a webapp (« crée-moi… », « je veux un site de… ») that does not work on their existing Tables: for those, call make_app when it is available."
 ---
 
 # webapp-brief — du besoin au brief, en cinq questions maximum

@@ -481,6 +481,7 @@ window.__ModuleLoader__.load({
         paFreeAlso: 'Gratuit\u00a0: {amount} offerts pendant {days} jours.',
         paTagPlus: 'Pour tous les jours',
         paTagPro: 'Pour en faire plus',
+        paTagStarter: 'Pour commencer',
         paTagMax: 'Un seul budget, pour tout',
         paPerMonth: '/ mois',
         paEachMonth: 'Payé chaque mois',
@@ -1345,6 +1346,7 @@ window.__ModuleLoader__.load({
         paFreeAlso: 'Free: {amount} on the house for {days} days.',
         paTagPlus: 'For every day',
         paTagPro: 'To do more',
+        paTagStarter: 'To get started',
         paTagMax: 'One budget, for everything',
         paPerMonth: '/ month',
         paEachMonth: 'Paid every month',
@@ -2911,7 +2913,7 @@ ${PADLOCK_CSS}
     }
     const payErrorKey = (res) => { const error = res !== null && res !== undefined ? String(res.error) : 'network'; return Object.prototype.hasOwnProperty.call(PAY_ERRORS, error) ? PAY_ERRORS[error] : 'paErrFailed' }
     /** The short line under a level's name, for the levels the app has words for. */
-    const PAY_TAGLINES = { solo: 'paTagPlus', studio: 'paTagPro' }
+    const PAY_TAGLINES = { starter: 'paTagStarter', solo: 'paTagPlus', studio: 'paTagPro' }
     const PAY_CHIPS = [10, 25, 50, 100]
     const payCents = (v) => Math.round(Number(v) * 100)
     const payMoney = (cents, currency) => ({ m: (cents / 100).toFixed(2), c: currency })
@@ -2976,12 +2978,13 @@ ${PADLOCK_CSS}
         // How much more budget than the first level, said as a round number when it is near one.
         const ratio = payIncluded(budgets) / payIncluded(first.budgets)
         const times = Math.abs(ratio - Math.round(ratio)) <= 0.15 ? Math.round(ratio) : Math.round(ratio * 10) / 10
-        if (times >= 1.4) features.push({ line: ['paTimes', { times: { n: times } }], note: null })
+        // Over a first level that only tries the product (Starter), a huge multiple says nothing: the budget itself is on the line above.
+        if (times >= 1.4 && times <= 10) features.push({ line: ['paTimes', { times: { n: times } }], note: null })
         if (first.features.every((f) => level.features.indexOf(f) >= 0)) features.push({ line: ['paAllOf', { name: payName(first.names, language) }], note: null })
       }
       const here = (who === 'web' || who === 'failed' || who === 'elsewhere') && sub.level_key === level.key && (sub.plan_key === null || sub.plan_key === offers.individual.key)
       const mine = here && (sub.interval === null || sub.interval === interval)
-      const tone = i === 0 ? 'main' : 'line'
+      const tone = i === 0 && who !== 'web' ? 'main' : 'line' // a person who has a plan is not pushed to the smallest one
       let button
       if (mine) button = { id: 'current', tone: 'plain', label: ['paCurrent', {}], disabled: true }
       else if (who === 'web') button = { id: 'change', tone, label: here ? [interval === 'year' ? 'paDoYear' : 'paDoMonth', {}] : ['paDoLevel', { name }], disabled: sub.actions.change !== true }
