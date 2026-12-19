@@ -1585,7 +1585,44 @@ window.__ModuleLoader__.load({
           syncChatBar(view)
           syncNames()
           syncWhere()
+          syncActs()
         }
+        // ── A card's row of small icons with no words (Automations, AI Agent Teams) is one « … » on a phone: a sheet with each action's icon and name, which presses the card's own button.
+        // The buttons stay in the page, out of sight and in their place (mobile.css), so a panel that opens from one still opens there. (Owner's round of 2026-12-19.) ──
+        const ACTS = '.kba-lacts, .kb8-cardacts'
+        const actWord = (b) => {
+          const on = b.classList.contains('on') || b.getAttribute('aria-pressed') === 'true'
+          const word = {
+            'action-edit-chat': kt('Modifier dans le chat', 'Edit in chat'), 'favorite-star': on ? kt('Retirer des favoris', 'Remove from favorites') : kt('Ajouter aux favoris', 'Add to favorites'),
+            'action-clone': kt('Dupliquer', 'Duplicate'), 'action-export': kt('Exporter', 'Export'), 'action-propose': kt('Proposer à l’équipe', 'Propose to the team'),
+            'action-share': kt('Partager', 'Share'), 'action-delete': kt('Supprimer', 'Delete'),
+          }[b.getAttribute('data-kb')]
+          return word !== undefined ? word : String(b.getAttribute('aria-label') || b.getAttribute('title') || b.textContent || '').trim()
+        }
+        const syncActs = () => {
+          for (const c of Array.prototype.slice.call(document.querySelectorAll(ACTS), 0, 400)) {
+            const btns = Array.prototype.slice.call(c.querySelectorAll('button'))
+            // only icons, and more than two of them: a button with a word keeps its place
+            const fold = btns.length > 2 && btns.every((b) => b.querySelector('svg') !== null && String(b.textContent).trim() === '')
+            mark(c, 'data-kbmob-acts', fold ? '1' : null)
+            mark(c, 'role', fold ? 'button' : null)
+            mark(c, 'tabindex', fold ? '0' : null)
+            mark(c, 'aria-haspopup', fold ? 'menu' : null)
+            mark(c, 'aria-label', fold ? kt('Actions', 'Actions') : null)
+          }
+        }
+        const onActs = (e) => {
+          try {
+            const c = phone() && e.isTrusted && typeof e.target.closest === 'function' ? e.target.closest('[data-kbmob-acts]') : null
+            if (c === null || (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return
+            e.preventDefault(); e.stopPropagation()
+            const card = c.closest('article, .kba-rowline, .kb8-card')
+            const name = card === null ? null : card.querySelector('.kba-name, .kb8-name, h3, b')
+            const entries = Array.prototype.slice.call(c.querySelectorAll('button')).filter((b) => !b.disabled).map((b) => ({ label: actWord(b), icon: iconOf(b), run: () => { try { b.click() } catch (err) { /* the card went away */ } } }))
+            openRows(name === null ? kt('Actions', 'Actions') : String(name.textContent).trim(), entries)
+          } catch (err) { /* the icons then */ }
+        }
+        for (const type of ['click', 'keydown']) { document.addEventListener(type, onActs, true); undo.push(() => document.removeEventListener(type, onActs, true)) }
         // ── « Where Kybernos runs » (menu C2): a pill under the chat's title, « ● On Kaby's computer ˅ », drawn here and only when the shell lists `where` (it lists it when more than one place exists)
         // AND the page is on a computer (a cloud one, or the person's own, `remote`); a tap asks the shell for its own bottom sheet (`kybernos://where`). The place comes from the user agent (`KybernosPlace/local|cloud|remote`), « local » when the
         // shell does not say. On the phone's own engine (`local`) there is no pill: it would only say « On this phone » over the web app's own chat, which has nothing like it (owner, 2026-11-22: « should

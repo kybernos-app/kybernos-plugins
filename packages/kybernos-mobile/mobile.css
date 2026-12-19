@@ -3542,3 +3542,52 @@
     resize: none !important;
   }
 }
+
+/* The small icons of a card are one « … » (client.js, syncActs): the buttons stay behind it, out of sight, in their place. */
+@media (max-width: 600px) {
+  [data-kbmob-acts] {
+    position: relative !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center !important;
+    flex: none !important;
+    width: 44px !important;
+    height: 44px;
+    min-height: 44px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-radius: 50%;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    color: var(--dsw-alias-label-secondary);
+    cursor: pointer;
+  }
+  [data-kbmob-acts]::after {
+    content: "";
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: -7px 0 0 currentColor, 7px 0 0 currentColor;
+  }
+  [data-kbmob-acts]:active {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+  [data-kbmob-acts] > * {
+    position: absolute !important;
+    inset: 0;
+    width: 44px !important;
+    height: 44px !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+  .kbmob-sheet-row > svg {
+    width: 22px;
+    height: 22px;
+  }
+  .kba-rowline:has(> [data-kbmob-acts]) {
+    grid-template-columns: minmax(0, 1fr) 44px 40px !important;
+    grid-template-areas: "main acts sw" !important;
+    column-gap: 6px;
+  }
+}
