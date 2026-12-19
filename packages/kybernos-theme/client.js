@@ -1691,7 +1691,7 @@ window.__ModuleLoader__.load({
         ['nccards-grid', ['.kb8-ncs-gr:not(.kb8-ncs-shgr)'], 'display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(96px,(100dvh - 740px)*999,150px),1fr));gap:12px;padding:0 16px'],
         // two large columns on a screen over 740 px high (the minimum width jumps from 96 to 150 px there), three on a shorter one; the cards take the height the title and the message box leave
         ['nccards-grid', ['.kb8-ncs-gr:not(.kb8-ncs-shgr) .kb8-ncs-card'], 'width:auto;height:clamp(92px,(100dvh - 478px)/3,160px)'],
-        ['nccards-grid', ['.kb8-ncs-gr:not(.kb8-ncs-shgr) .kb8-ncs-art'], 'height:calc(100% - 42px)'],
+        ['nccards-grid', ['.kb8-ncs-gr:not(.kb8-ncs-shgr) .kb8-ncs-art'], 'height:calc(100% - 42px);grid-template-rows:minmax(0,1fr)'],
         ['nccards-grid', ['.kb8-ncs-gr:not(.kb8-ncs-shgr) .kb8-ncs-art svg'], 'width:auto;height:69%'],
         ['nccards-grid', ['.kb8-ncs-gr:not(.kb8-ncs-shgr) .kb8-ncs-lbl'], 'font-size:16px'],
         ['nccards-hidden', ['.kb8-ncs'], 'display:none'],

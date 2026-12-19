@@ -62,6 +62,9 @@ export function stop () {
   reach = null
 }
 
+/** A phone was removed here: its notification address goes too (index.js keeps them). */
+const gone = async (done) => { const r = await done; try { (await import('./index.js')).forgetLinkedPhones() } catch (e) { /* none kept */ } return r }
+
 /** What the phone layout can say about the remote half, for the settings page. */
 export async function route (name, req, res) {
   try {
@@ -84,8 +87,8 @@ export async function route (name, req, res) {
     if (name === 'pair/approve') return json(res, 200, await remote.approve())
     if (name === 'pair/deny') return json(res, 200, await remote.deny())
     if (name === 'pair/cancel') return json(res, 200, await remote.cancel())
-    if (name === 'devices/revoke') return json(res, 200, typeof body.id === 'string' && body.id.length < 100 ? await remote.revoke(body.id) : { ok: false, error: 'bad_id' })
-    if (name === 'devices/revoke-all') return json(res, 200, await remote.revokeAll())
+    if (name === 'devices/revoke') return json(res, 200, typeof body.id === 'string' && body.id.length < 100 ? await gone(remote.revoke(body.id)) : { ok: false, error: 'bad_id' })
+    if (name === 'devices/revoke-all') return json(res, 200, await gone(remote.revokeAll()))
     return json(res, 404, { ok: false, error: 'not_found' })
   } catch (e) {
     return json(res, 500, { ok: false, error: 'internal' })

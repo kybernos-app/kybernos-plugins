@@ -460,7 +460,7 @@ async function connectAndHandshake ({ sid, mode, phoneId, hostIdPub, code }) {
   return { ok: true, computer: ready.computer || '' }
 }
 
-let retryTimer = null
+let retryTimer = null // set while a try is waiting: a lost connection is told twice (the socket, then the handshake), it must count once
 let retryDelay = 1500
 /** The encrypted channel is gone (the phone slept, the network changed, the computer went away). The DSH page does not know it:
  *  its tunnelled sockets would stay "open" for ever, so it would never reconnect and the chat would not answer. Tell it:
@@ -480,10 +480,20 @@ function dropTunnel () {
 function onPeerDown () { dropTunnel(); if (kb.state === 'running') { veil(STR.peerDown); scheduleResume() } }
 function onRelayDown () { session.channel = null; dropTunnel(); if (kb.state === 'running') { veil(STR.relayDown); scheduleResume() } else if (kb.state === 'connecting' || kb.state === 'install') scheduleResume() }
 function scheduleResume () {
-  clearTimeout(retryTimer)
-  retryTimer = setTimeout(() => { void resume(true) }, retryDelay)
+  if (retryTimer !== null) return
+  retryTimer = setTimeout(() => { retryTimer = null; void resume(true) }, retryDelay)
   retryDelay = Math.min(30000, retryDelay * 2)
 }
+/** The person is back in front of the page, or the network is: the try that was waiting (up to 30 s) is made now. */
+function resumeNow () {
+  if (retryTimer === null || document.visibilityState === 'hidden') return
+  clearTimeout(retryTimer)
+  retryTimer = null
+  retryDelay = 1500
+  void resume(true)
+}
+document.addEventListener('visibilitychange', resumeNow)
+window.addEventListener('online', resumeNow)
 
 async function startApp () {
   show('running')
@@ -494,6 +504,8 @@ async function startApp () {
 }
 
 async function resume (quiet) {
+  clearTimeout(retryTimer)
+  retryTimer = null
   const saved = session.saved || (await idbGet('phone'))
   if (!saved) { show('scan', { title: STR.scanTitle, sub: ios || standalone ? STR.pasteSub : STR.scanSub, actions: pasteActions() }); return }
   session.saved = saved

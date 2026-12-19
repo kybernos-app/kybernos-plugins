@@ -7675,8 +7675,17 @@ const vaultMeCall = async (p, m, options) => {
 const onThisCloudComputer = () => { const me = computerSelf(); return me.api !== '' && me.token !== '' }
 /** A cloud computer's own calls for the vault relay: its routes only, with the computer's token (`turnPlatform`), which is never handed out. Elsewhere: status 0. */
 const VAULT_COMPUTER_PATH = /^\/v1\/computer\/vault\/(items(\?team=[a-z0-9][a-z0-9_-]{0,63})?|requests|requests\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/u
+/** A cloud computer's own notification to its person's phone (kybernos-mobile, notify.mjs): POST only, one of two fixed sentences, nothing of a chat. */
+const PUSH_COMPUTER_PATH = '/v1/computer/push'
 const cloudSeamComputer = async (path, options) => {
   const p = typeof path === 'string' ? path : ''
+  if (p === PUSH_COMPUTER_PATH) {
+    if (!onThisCloudComputer()) return { status: 0, body: null, error: 'not_a_cloud_computer' }
+    const b = options !== null && typeof options === 'object' ? options.body : null
+    if (b === null || typeof b !== 'object' || !['approval', 'reply'].includes(b.kind)) return { status: 0, body: null, error: 'body_refused' }
+    const r = await turnPlatform('POST', p, { token: String(b.token), kind: b.kind, lang: b.lang === 'fr' ? 'fr' : 'en' })
+    return { status: r.status, body: r.json }
+  }
   const m = VAULT_COMPUTER_PATH.exec(p)
   if (m === null) return { status: 0, body: null, error: 'path_refused' }
   const o = options !== null && typeof options === 'object' ? options : {}
