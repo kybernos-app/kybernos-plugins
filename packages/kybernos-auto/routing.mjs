@@ -12,6 +12,8 @@
 // Pure: no file, no network, no clock. The host feeds it the models (with their field scores and prices, scores.mjs) and
 // the settings; the page draws what it answers.
 
+import { detecterPrivees } from './detection-privee.mjs'
+
 export const FIELDS = ['generic', 'finance', 'legal', 'medical', 'coding', 'writing', 'image', 'video']
 export const LEVELS = ['draft', 'normal', 'expert']
 /** How the answer is made: direct (a plain reply, no thinking), thinking (reasoning on), agent (the tools, as today). */
@@ -27,33 +29,19 @@ export const CHAIN_MAX = 10
 const norm = (t) => String(t === undefined || t === null ? '' : t).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’‘]/g, "'").toLowerCase()
 
 // ── Private data, read on this computer before anything leaves it ────────────────────────────────────────────────────────────
-const PRIVATE_WORDS = /\b(carte d'?identite|piece d'?identite|id card|identity card|passeport|passport|permis de conduire|driving licen[cs]e|iban|\brib\b|releve d'?identite bancaire|bank details|coordonnees bancaires|fiche de paie|bulletin de (?:salaire|paie)|payslip|pay slip|securite sociale|carte vitale|social security|numero fiscal|avis d'?imposition|tax return|dossier medical|medical record|mot de passe|password)/
-// An IBAN (two letters, two digits, then 11 to 30 letters or digits, spaces allowed) and a card number of 13 to 19 digits.
-const IBAN = /\b[a-z]{2}\d{2}(?:\s?[a-z0-9]{4}){2,7}\s?[a-z0-9]{1,4}\b/
-const CARTE = /\b(?:\d[ -]?){13,19}\b/
-// A French social security number: 1 or 2, then 12 digits and a key of 2.
-const SECU = /\b[12]\s?\d{2}\s?\d{2}\s?(?:\d{2}|2a|2b)\s?\d{3}\s?\d{3}\s?\d{2}\b/
-
-/** Does the request carry private data? `prives` is the person's private list (names, words). Answers the reason, or null. */
+// The default rules are in detection-privee.mjs; the wider reading of a #privacy note is `categoriesPrivees`, below.
+/** Does the request carry private data? `prives` is the person's private list (names, words). Answers the kinds found (« identity,health »; 'liste'
+ *  when only a word of that list is there), or null. */
 export const donneesPrivees = (texte, prives = []) => {
-  const t = norm(texte)
-  const m = t.match(PRIVATE_WORDS)
-  if (m !== null) return 'mot:' + m[1]
-  if (IBAN.test(t)) return 'iban'
-  if (SECU.test(t)) return 'secu'
-  if (CARTE.test(t.replace(/\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b/g, ''))) return 'carte'
-  for (const p of Array.isArray(prives) ? prives : []) {
-    const w = norm(p).trim()
-    if (w.length >= 2 && t.indexOf(w) >= 0) return 'liste'
-  }
-  return null
+  const c = detecterPrivees(texte, prives)
+  return c.length === 0 ? null : (c.length === 1 && c[0] === 'list' ? 'liste' : c.join())
 }
 
 // ── The memory's #privacy rules and #routing recipes (Auto Mode lot 4, 2026-12-18) ───────────────────────────────────────────
 // A #privacy note is read ONCE into a rule (kybernos-memory/routing-notes.mjs) and kept with the note; here it is only applied,
 // with the same plain-words detection as above: no model reads the note or the message for it. The categories are kybernos-memory's
 // own (a test pins the two lists together).
-export const PRIVATE_CATEGORIES = ['identity', 'bank', 'payslip', 'social', 'tax', 'health', 'password', 'list']
+export const PRIVATE_CATEGORIES = ['identity', 'bank', 'payslip', 'social', 'tax', 'health', 'contact', 'password', 'list']
 export const REQUIRES = ['local', 'zdr', 'local_or_zdr', 'eu']
 const MOTS_CATEGORIE = {
   // A birth date counts too (real profile, 2026-12-18: « Mme Test, née le 01/01/1970, diabète » went to a cloud model).
@@ -66,6 +54,10 @@ const MOTS_CATEGORIE = {
   password: /\b(mots? de passe|passwords?|mdp)\b/
 }
 
+// As wide as a note needs: a wrong IBAN is still one for it.
+const IBAN = /\b[a-z]{2}\d{2}(?:\s?[a-z0-9]{4}){2,7}\s?[a-z0-9]{1,4}\b/
+const CARTE = /\b(?:\d[ -]?){13,19}\b/
+const SECU = /\b[12]\s?\d{2}\s?\d{2}\s?(?:\d{2}|2a|2b)\s?\d{3}\s?\d{3}\s?\d{2}\b/
 /** Every category of private data the plain words see in a request (an IBAN, a card or a social security number count too). */
 export const categoriesPrivees = (texte, prives = []) => {
   const t = norm(texte)
@@ -73,7 +65,8 @@ export const categoriesPrivees = (texte, prives = []) => {
   for (const c of Object.keys(MOTS_CATEGORIE)) if (MOTS_CATEGORIE[c].test(t)) out.add(c)
   if (IBAN.test(t) || CARTE.test(t.replace(/\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b/g, ''))) out.add('bank')
   if (SECU.test(t)) out.add('social')
-  if (donneesPrivees(texte, prives) === 'liste') out.add('list')
+  // A note only makes things stricter: what the default rules see counts for it too.
+  for (const c of detecterPrivees(texte, prives)) out.add(c)
   return Array.from(out)
 }
 

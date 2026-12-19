@@ -23,6 +23,7 @@ import { scenarioDe, texteDe } from './demo.mjs'
 import { empreinte } from './memoire.mjs'
 import { nomRoute, refusAcces, refusCle } from './cles.mjs'
 import { LEVELS, FIELDS, STYLES, pourquoiChoix, decider, lireDemande, lectureSure, promptDecision, questionsDecision, lectureDecision, jsonDansTexte, vueDecision, reglesApplicables, recetteApplicable, reglesDuChat, conforme, suiteDuChat, plusDeReflexion } from './routing.mjs'
+import { detecterPrivees } from './detection-privee.mjs'
 
 /** The most chats remembered in the decisions file. */
 export const DECISIONS_MAX = 300
@@ -371,9 +372,9 @@ export function createChatRouting (io) {
     const base = { field: regles.field, level: regles.level, style: regles.style, sensible: regles.sensible, prive: regles.prive }
     // The trace: what each reader said, shown as JSON on the « Try it » of the AI Routing page.
     const trace = { rules: { field: regles.field, level: regles.level, style: regles.style, sensible: regles.sensible }, model: null, request: null, ms: null, answer: null, raw: null }
-    if (regles.sensible && reg.prive) return { sig: base, via: 'prive', trace }
     // A #privacy rule of the memory covers this request: it is read here only, never sent to a decision model in the cloud.
     if (mem !== null) { trace.memoire = mem.notes; return { sig: base, via: 'memoire', trace } }
+    if (regles.sensible && reg.prive) return { sig: base, via: 'prive', trace }
     if (reg.decider === 'rules') return { sig: base, via: 'rules', trace }
     const delai = io.delaiMs || DELAI_DECISION_MS
     let brut = null
@@ -1045,13 +1046,14 @@ export function createChatRouting (io) {
     }
     // A #privacy rule of the memory holds everywhere (owner, 2026-12-18: « Oui, partout »): a call whose person's messages it covers goes
     // only to a model it allows, a model picked by hand and a task's included. Anything else is held: the chat reads why and which models fit.
-    if (aDesReglesMemoire()) {
+    // Private data itself holds the same way with no note at all (owner, 2026-12-19), while « Private data » is on.
+    if (protege()) {
       return (async function * () {
         let g = null
         try { g = await gardeMemoire(options) } catch (e) { g = null }
         if (g === null) { yield * suite(options, next); return }
         const cible = (options && options.provider ? options.provider + '/' + options.model : '?')
-        log('routing: a #privacy rule of the memory held a call to ' + cible + ', nothing sent (' + g.conformes.length + ' model(s) that fit: ' + g.conformes.join(', ') + ')')
+        log('routing: ' + (g.defaut ? 'private data' : 'a #privacy rule of the memory') + ' held a call to ' + cible + ', nothing sent (' + g.conformes.length + ' model(s) that fit: ' + g.conformes.join(', ') + ')')
         // The chat's count of held messages and the notes that held them (the Session panel's « Private data » row).
         try {
           // One message is counted once: the chat's own turn (with tools) counts it, not its side calls (title, recap), and the same
@@ -1064,11 +1066,11 @@ export function createChatRouting (io) {
             const p = (io.decisions()[sid] || {}).prive || {}
             if (dernier === '' || p.msg !== dernier) {
               const notesAvant = Array.isArray(p.notes) ? p.notes : []
-              memoire(sid, { prive: { held: (Number.isFinite(p.held) ? p.held : 0) + 1, notes: notesAvant.concat(g.mem.notes.filter((n) => notesAvant.indexOf(n) < 0)).slice(0, 8), last: now(), to: cible, msg: dernier } })
+              memoire(sid, { prive: { held: (Number.isFinite(p.held) ? p.held : 0) + 1, notes: notesAvant.concat(g.mem.notes.filter((n) => notesAvant.indexOf(n) < 0)).slice(0, 8), last: now(), to: cible, msg: dernier, categories: g.mem.categories.slice(0, 8) } })
             }
           }
         } catch (e) { /* a lost count never stops the hold */ }
-        if (!(Array.isArray(options && options.tools) && options.tools.length > 0)) throw new Error('#privacy rule of your memory: ' + cible + ' is not allowed for this data; nothing was sent')
+        if (!(Array.isArray(options && options.tools) && options.tools.length > 0)) throw new Error((g.defaut ? 'private data: ' : '#privacy rule of your memory: ') + cible + ' is not allowed for this data; nothing was sent')
         const text = motMemoire(g, cible)
         yield { type: 'block-start', index: 0, blockType: 'text' }
         yield { type: 'text-delta', index: 0, text }
@@ -1149,6 +1151,19 @@ export function createChatRouting (io) {
   const aDesReglesMemoire = () => {
     try { const n = typeof io.notesMemoire === 'function' ? io.notesMemoire() : null; return n !== null && typeof n === 'object' && Array.isArray(n.regles) && n.regles.length > 0 } catch (e) { return false }
   }
+  /** Whether a call is read at all before it goes: « Private data » is on, or the memory holds a #privacy rule. */
+  const protege = () => { let on = true; try { on = reglages().prive === true } catch (e) { /* unreadable settings protect */ } return on || aDesReglesMemoire() }
+  // The messages the app writes beside the person's: the project's instructions, the date, a folder, a tool's result. No one typed them.
+  const DE_L_APP = ['runtime-context', 'time-context', 'agent-instructions', 'working-directory', 'system-prompt', 'skill', 'context', 'tool', 'tool-registry']
+  /** The private data the person's messages hold by the default rules, each message read by itself: a name here and an illness there make nobody. */
+  const priveesDe = (messages, prives) => {
+    const out = new Set()
+    for (const m of Array.isArray(messages) ? messages : []) {
+      if (m === null || typeof m !== 'object' || m.role !== 'user' || (m.source !== null && typeof m.source === 'object' && DE_L_APP.indexOf(m.source.kind) >= 0)) continue
+      for (const c of detecterPrivees(texteDesMessages([m]), prives)) out.add(c)
+    }
+    return Array.from(out)
+  }
   /** The text the person wrote in a call (their own messages: not the system prompt, not tool results). */
   const texteDeLaPersonne = (messages) => texteDesMessages((Array.isArray(messages) ? messages : []).filter((m) => m !== null && typeof m === 'object' && m.role === 'user'))
   /** Null when the call may go: no rule covers the person's messages, or the model meets every rule that does. Else the rules and the models
@@ -1159,9 +1174,14 @@ export function createChatRouting (io) {
     const texte = texteDeLaPersonne(o.messages)
     if (texte === '') return null
     const reg = reglages()
-    const notes = io.notesMemoire()
-    const mem = reglesApplicables(texte, notes.regles, reg.privateList)
-    if (mem === null) return null
+    let notes = null
+    try { notes = typeof io.notesMemoire === 'function' ? io.notesMemoire() : null } catch (e) { /* an unreadable memory leaves the default rule */ }
+    const regles = notes !== null && typeof notes === 'object' && Array.isArray(notes.regles) ? notes.regles : []
+    const dites = reglesApplicables(texte, regles, reg.privateList)
+    const vues = reg.prive ? priveesDe(o.messages, reg.privateList) : []
+    if (dites === null && vues.length === 0) return null
+    // The default rule: this computer, My GPU or a provider that keeps nothing. A note only adds to it.
+    const mem = dites === null ? { local: false, zdr: true, eu: false, notes: [], categories: vues } : { ...dites, zdr: dites.zdr || vues.length > 0 }
     const cle = o.provider + '/' + o.model
     let cat = []
     try { cat = await io.catalogue() } catch (e) { cat = [] }
@@ -1173,14 +1193,17 @@ export function createChatRouting (io) {
     const lu = lireDemande(texte, { prives: reg.privateList })
     const r = decider({ field: lu.field, level: lu.level, style: lu.style, sensible: true }, cat, { memoire: mem })
     const conformes = r.chain.slice(0, 2).map((x) => x.m.nom || x.m.cle)
-    const textes = notes.regles.filter((x) => mem.notes.indexOf(x.id) >= 0).map((x) => x.text)
-    return { mem, conformes, textes }
+    const textes = regles.filter((x) => mem.notes.indexOf(x.id) >= 0).map((x) => x.text)
+    return { mem, conformes, textes, defaut: dites === null }
   }
   /** One plain paragraph in French and English: which note, nothing sent, the models that fit. */
   const MOTS_MEMOIRE = {
     local: { fr: 'cet ordinateur ou « Mon GPU »', en: 'this computer or “My GPU”' },
     zdr: { fr: 'cet ordinateur, « Mon GPU » ou un fournisseur sans conservation (ZDR)', en: 'this computer, “My GPU” or a zero-retention (ZDR) provider' },
     eu: { fr: 'hébergé en Europe', en: 'hosted in Europe' },
+    defaut: { fr: 'Ce message contient des données privées ({quoi}) : rien n’a été envoyé à {cible}. Par défaut, elles ne vont que vers {ou}.', en: 'This message holds private data ({quoi}): nothing was sent to {cible}. By default it only goes to {ou}.' },
+    reglage: { fr: ' Ce réglage est « Données privées », dans Réglages › Routage IA.', en: ' This is the “Private data” setting, in Settings › AI Routing.' },
+    quoi: { identity: { fr: 'identité', en: 'identity' }, bank: { fr: 'banque', en: 'bank' }, payslip: { fr: 'salaire ou emploi', en: 'pay or employment' }, social: { fr: 'sécurité sociale', en: 'social security' }, tax: { fr: 'impôts', en: 'tax' }, health: { fr: 'santé', en: 'health' }, contact: { fr: 'adresse ou téléphone', en: 'address or phone' }, password: { fr: 'mot de passe', en: 'password' }, list: { fr: 'ta liste privée', en: 'your private list' } },
     phrase: { fr: 'Ta note #privacy {note} couvre ce message : rien n’a été envoyé à {cible}. Ces données ne vont que vers {ou}.', en: 'Your #privacy note {note} covers this message: nothing was sent to {cible}. This data only goes to {ou}.' },
     choix: { fr: ' Choisis par exemple {liste}, ou Auto Mode.', en: ' Pick for example {liste}, or Auto Mode.' },
     aucun: { fr: ' Aucun modèle conforme n’est disponible : installe un modèle local ou déclare un fournisseur ZDR.', en: ' No model that fits is available: install a local model or declare a ZDR provider.' }
@@ -1192,7 +1215,8 @@ export function createChatRouting (io) {
       const ou = []
       if (g.mem.local) ou.push(MOTS_MEMOIRE.local[lang]); else if (g.mem.zdr) ou.push(MOTS_MEMOIRE.zdr[lang])
       if (g.mem.eu) ou.push(MOTS_MEMOIRE.eu[lang])
-      return MOTS_MEMOIRE.phrase[lang].replace('{note}', note).replace('{cible}', cible).replace('{ou}', ou.join(' + ')) + (liste !== '' ? MOTS_MEMOIRE.choix[lang].replace('{liste}', liste) : MOTS_MEMOIRE.aucun[lang])
+      const quoi = g.mem.categories.map((c) => (MOTS_MEMOIRE.quoi[c] ? MOTS_MEMOIRE.quoi[c][lang] : c)).join(', ')
+      return (g.defaut ? MOTS_MEMOIRE.defaut : MOTS_MEMOIRE.phrase)[lang].replace('{quoi}', quoi).replace('{note}', note).replace('{cible}', cible).replace('{ou}', ou.join(' + ')) + (liste !== '' ? MOTS_MEMOIRE.choix[lang].replace('{liste}', liste) : MOTS_MEMOIRE.aucun[lang]) + (g.defaut ? MOTS_MEMOIRE.reglage[lang] : '')
     }
     return une('fr') + '\n\n' + une('en')
   }
@@ -1216,7 +1240,7 @@ export function createChatRouting (io) {
     const ok = []
     for (const c of await joignables(io.sains(rec.chain.filter((x) => { const r = x.slice(0, x.indexOf('/')); return (memeRoute ? x !== appele : r !== route) && !bas.has(r) && deja.indexOf(x) < 0 })))) {
       const coupe = c.indexOf('/')
-      if (aDesReglesMemoire() && (await gardeMemoire({ ...options, provider: c.slice(0, coupe), model: c.slice(coupe + 1) })) !== null) continue
+      if (protege() && (await gardeMemoire({ ...options, provider: c.slice(0, coupe), model: c.slice(coupe + 1) })) !== null) continue
       ok.push(c)
       if (ok.length >= MAX_RELEVES) break
     }

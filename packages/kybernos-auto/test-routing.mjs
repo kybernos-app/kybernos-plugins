@@ -1174,7 +1174,10 @@ console.log('a #privacy rule holds everywhere, a model picked by hand included (
   check('a side call (a title, a summary) with that data fails instead of going out', threw && sent === 3)
   const wn = routing({ io: { notesMemoire: () => ({ regles: [], recettes: [] }) } })
   await lire(wn.chat.onLlmStream({ sessionId: 'c2', provider: 'kybernos', model: 'sonnet', tools: [{ name: 'x' }], messages: [um(PAT)] }, next))
-  check('no #privacy note: nothing changes', sent === 4)
+  check('no #privacy note: « Private data » holds it all the same (owner, 2026-12-19)', sent === 3)
+  const wo = routing({ reg: { routingPrivate: false }, io: { notesMemoire: () => ({ regles: [], recettes: [] }) } })
+  await lire(wo.chat.onLlmStream({ sessionId: 'c3', provider: 'kybernos', model: 'sonnet', tools: [{ name: 'x' }], messages: [um(PAT)] }, next))
+  check('...and the switch off, with no note, lets it go', sent === 4)
 }
 
 console.log('« Why this model » and the demo (lot 6): what a chat records')
