@@ -48,7 +48,8 @@
     "net:*.kybernos.app",
     "net:localhost",
     "secrets.read",
-    "account"
+    "account",
+    "agent.tools"
   ],
   "claims": {
     "routePrefixes": [
