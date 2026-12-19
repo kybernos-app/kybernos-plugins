@@ -247,11 +247,11 @@ What the apps showed, and what changed in the code (unit tests, then the second 
 Three more runs on the same draft, $0.030, about 30 s visible in all.
 
 - **Send is held.** With To and Cc seen empty, Kaby was told to send. The button was greyed out, so it used Cmd+Shift+D: the card came (« Press Cmd+Shift+D in Mail: in Mail it sends the message »), it was refused, the key was never pressed and Kaby stopped. The card for the « Send » button itself was not met in Mail, for lack of a recipient.
-- **The body: typed, not confirmed.** A click does not move the cursor there, so the body is now asked for it (`AXWebArea.AXFocused.Set`). Mail then shows no field with the cursor at all; the text is typed only in that exact case. Mail does not show the text of the body either, so whether it is there must be looked at by a person. Kaby said it was done: it is now told never to say so of a text it cannot see.
+- **The body: NOT written.** The maintainer looked at the draft afterwards: it was empty, although the driver had accepted the text. A click does not move the cursor there, so the body is now asked for it (`AXWebArea.AXFocused.Set`). Mail then shows no field with the cursor at all; the text is typed only in that exact case. Mail does not show the text of the body either, so whether it is there must be looked at by a person. Kaby said it was done: it is now told never to say so of a text it cannot see.
 
 Rules added (unit tests): « Continue » and its kin ask like « Allow » does; Escape, Cancel and Cmd+Z ask once Kaby has written or created something in that app (a search text does not count); `scripts/sandbox/purge-chats.mjs` removes the chats of a trial, which hold what the windows showed, and the rig calls it at the end.
 
 Still open:
 
-- Seeing the body of a Mail message, to confirm what was typed.
+- Writing the body of a Mail message, and reading it back: asking the body for the cursor and typing at it does not work.
 - The cost of these rules in cards: an assistant with several « Continue » pages asks at each one, and Escape on a list of suggestions asks too.
