@@ -110,7 +110,7 @@ In a chat open in the Android app (the build made for outside the stores), « Ca
 
 - The app says what it can do in `shell-state` (`capabilities.phone`); the page then waits on `GET /kybernos-mobile/phone/actions?chat=…` while it is in front, takes the action (`POST …/claim`, one time, for that chat only), hands it to the app and brings the answer back (`POST …/answer`, with the action's one-time ticket).
 - **The phone asks the person on a card the app draws itself**, and the last gesture is theirs: Call, Send, Save. The tools say so, so that Kaby never claims a call was made.
-- Names stay on the phone: Kaby says « Samir », the person picks the contact once in Android's own picker, the computer never has the number.
+- Names stay on the phone: Kaby says « Samir », the person picks the contact once in Android's own picker, the computer never has the number. Each reading of the calendar is allowed on a card that names the days, Android's permission being for good; a team's shared computer is never offered the phone.
 - The two POSTs come through the phone link (`phoneMayRead`): they start nothing on the computer. The list is closed and every field is checked on both sides; a calendar counts as untrusted content (`kybernos-cloud/untrusted-turn.mjs`).
 - Without such a phone on the chat the tools answer at once that nothing was done.
 

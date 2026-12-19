@@ -3231,7 +3231,7 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
         /** Hands the app one thing Kaby asked the phone for; `done` hears how it went, once. False when the app cannot be told. */
         const phoneAction = (a, done) => {
           phoneWaits.set(a.id, done)
-          if (post(KABY_OUT.phone, { id: a.id, action: a.action, params: a.params })) return true
+          if (post(KABY_OUT.phone, { id: a.id, action: a.action, params: a.params, left: a.left })) return true
           phoneWaits.delete(a.id)
           return false
         }

@@ -57,7 +57,7 @@ export const createPhoneActions = ({ now = Date.now, hereMs = 40_000, waitMs = 1
       if (signal?.aborted) return Promise.resolve({ ok: false, error: 'cancelled' })
       if (pending.size >= MAX_PENDING) return Promise.resolve({ ok: false, error: 'busy' })
       return new Promise((resolve) => {
-        const p = { id: randomUUID(), chat, action, params, ticket: null }
+        const p = { id: randomUUID(), chat, action, params, ticket: null, until: now() + waitMs }
         const end = (r) => { if (pending.delete(p.id)) { clearTimeout(timer); signal?.removeEventListener('abort', cancel); resolve({ ...r, taken: p.ticket !== null }) } }
         const cancel = () => end({ ok: false, error: 'cancelled' })
         const timer = setTimeout(() => end({ ok: false, error: 'timeout' }), waitMs)
@@ -84,7 +84,7 @@ export const createPhoneActions = ({ now = Date.now, hereMs = 40_000, waitMs = 1
       const p = typeof id === 'string' ? pending.get(id) : undefined
       if (p === undefined || p.ticket !== null || p.chat !== chat) return { ok: false, error: 'gone' }
       p.ticket = randomBytes(32).toString('base64url')
-      return { ok: true, id, ticket: p.ticket, action: p.action, params: p.params }
+      return { ok: true, id, ticket: p.ticket, action: p.action, params: p.params, left: p.until - now() }
     },
     answer ({ id, ticket, result, error } = {}) {
       const p = typeof id === 'string' ? pending.get(id) : undefined

@@ -230,7 +230,7 @@ export const riskOf = (name, args, { cwd = '', known = () => false, current = ''
   }
   if (STANDING_TOOLS.has(name)) {
     const shown = clip(a.name !== undefined ? a.name : a.title !== undefined ? a.title : a.message !== undefined ? a.message : a.mission !== undefined ? a.mission : a.command !== undefined ? a.command : a.path !== undefined ? a.path : a.content)
-    return { kind: 'standing', text: say(TEXT[name], shown) }
+    return { kind: 'standing', text: say(TEXT[name], name === 'phone_open' ? clip([a.action, a.person, a.number, a.text, a.title].filter((v) => str(v) !== '').join(', ')) : shown) }
   }
   if (isSafeReadTool(name)) return null
   const shown = clip(a.name !== undefined ? a.name : a.title !== undefined ? a.title : a.action !== undefined ? a.action : a.object !== undefined ? a.object : a.path !== undefined ? a.path : a.prompt !== undefined ? a.prompt : '')
