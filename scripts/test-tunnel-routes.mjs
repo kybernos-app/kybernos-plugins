@@ -74,6 +74,20 @@ const PHONE_READS = [
     writes: [],
     siblings: ['/kybernos-mobile/mode'],
   },
+  {
+    bundle: 'kybernos-mobile', path: '/kybernos-mobile/phone/actions/claim', whole: true,
+    why: 'a phone takes one action Kaby is already waiting for in the chat that phone shows (phone-actions.mjs): without a waiting action it is « gone ». It starts nothing on this computer.',
+    read: { id: 'audit-probe', chat: 'audit-probe' },
+    writes: [],
+    siblings: [],
+  },
+  {
+    bundle: 'kybernos-mobile', path: '/kybernos-mobile/phone/actions/answer', whole: true,
+    why: 'the result of that one action, with its one-time ticket and a closed shape (phone-actions.mjs); without the ticket it is « gone ». The text of a calendar goes to Kaby as information, never as an instruction.',
+    read: { id: 'audit-probe', ticket: 'audit-probe', error: 'refused' },
+    writes: [],
+    siblings: [],
+  },
 ]
 
 const run = spawnSync(process.execPath, [join(root, 'scripts', 'audit-routes.mjs'), '--json', '--tunnel-probes', JSON.stringify(PHONE_READS)], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: 5 * 60 * 1000 })

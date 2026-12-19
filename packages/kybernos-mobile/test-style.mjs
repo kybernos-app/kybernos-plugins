@@ -472,6 +472,12 @@ ok('Models page: a provider\'s name is written in full on a phone (it wraps), no
   assert.match(css, /\[data-kbm="prov-voir"\],\s*\*:has\(> \[data-kbm="prov-voir"\]\) \{\s*white-space: normal !important;\s*overflow: visible !important;\s*text-overflow: clip !important;/)
 })
 
+ok('a card\'s small icons are one « … » on a phone only: the buttons stay in their place, out of sight, and the menu button is 44 px', () => {
+  assert.match(look, /\[data-kbmob-acts\] \{[^}]*width: 44px !important;\s*height: 44px;/)
+  assert.match(look, /\[data-kbmob-acts\] > \* \{[^}]*visibility: hidden !important;/)
+  assert.doesNotMatch(cssSrc.slice(0, lookStart), /data-kbmob-acts/, 'a computer keeps the icons')
+})
+
 ok('Home: the line the app writes above a dead composer is a 44 px button in the phone block only', () => {
   assert.match(css, /\[data-kbmob-pick-line\] \{[^}]*min-height: 44px !important;/)
   assert.ok(cssSrc.indexOf('data-kbmob-pick-line') > lookStart, 'only written in the phone look block')

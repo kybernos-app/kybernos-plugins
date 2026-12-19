@@ -819,9 +819,14 @@ console.log('what a page needs to fit a phone')
 
   const setting = box({ scrollWidth: 304 })
   const text = st(box({}), { display: 'flex', flexDirection: 'column', flexGrow: '1', flexBasis: '0%' })
+  text.textContent = 'Language'
   setting.children = [text, box({})]
   st(setting, { display: 'flex' })
   check('a setting (text that takes what is left, then its control) stacks', t.fitKinds(setting, styleOf).indexOf('stack') >= 0)
+  const bars = box({})
+  bars.children = [st(box({}), { flexGrow: '1', flexBasis: '0%' }), st(box({}), { flexGrow: '1', flexBasis: '0%' })]
+  st(bars, { display: 'flex' })
+  check('the bars of a chart, boxes with no words, do not (the first day was 221 px wide, 2026-12-19)', t.fitKinds(bars, styleOf).indexOf('stack') < 0)
   const card = box({ scrollWidth: 304 })
   card.children = [st(box({}), { display: 'block', flexGrow: '0', flexBasis: 'auto' }), box({})]
   st(card, { display: 'flex' })

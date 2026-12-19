@@ -1031,6 +1031,8 @@
             setTimeout(() => { try { URL.revokeObjectURL(blobUrl) } catch (e2) { /* already revoked */ } }, 60000)
           } catch (e) { /* ignore popup errors */ }
         }
+        // On a phone the three actions are icons (pinned-apps.css): their words left the app's own name no room.
+        const topIcon = (name) => h('span', { className: 'kb-pin-topico', 'aria-hidden': 'true' }, Icon(name, 20))
         return h('div', { className: 'kb-pin-canvas', 'data-kb': 'pinned-app-canvas' },
           h('div', { className: 'kb-pin-topbar' },
             h('div', { className: 'kb-pin-topbar-left' },
@@ -1045,28 +1047,31 @@
                 title: kbe('Reload', 'Recharger'),
                 'aria-label': kbe('Reload', 'Recharger'),
                 onClick: () => setReloadKey((k) => k + 1)
-              }, kbe('Reload', 'Recharger')),
+              }, topIcon('refresh'), h('span', null, kbe('Reload', 'Recharger'))),
               isLocalRaw
                 ? h('button', {
                   type: 'button',
                   className: 'kb-pin-topbtn',
                   'data-kb': 'pinned-app-open',
                   disabled: localHtml === null,
+                  'aria-label': kbe('Open in new tab', 'Ouvrir dans un nouvel onglet'),
                   onClick: openLocalInNewTab
-                }, kbe('Open in new tab ↗', 'Ouvrir dans un nouvel onglet ↗'))
+                }, topIcon('externalLink'), h('span', null, kbe('Open in new tab ↗', 'Ouvrir dans un nouvel onglet ↗')))
                 : h('a', {
                   href: safeUrl,
                   target: '_blank',
                   rel: 'noopener noreferrer',
                   className: 'kb-pin-topbtn',
+                  'aria-label': kbe('Open in new tab', 'Ouvrir dans un nouvel onglet'),
                   'data-kb': 'pinned-app-open'
-                }, kbe('Open in new tab ↗', 'Ouvrir dans un nouvel onglet ↗')),
+                }, topIcon('externalLink'), h('span', null, kbe('Open in new tab ↗', 'Ouvrir dans un nouvel onglet ↗'))),
               h('button', {
                 type: 'button',
                 className: 'kb-pin-topbtn',
                 'data-kb': 'pinned-app-unpin',
+                'aria-label': kbe('Unpin', 'Désépingler'),
                 onClick: () => { void kbPinnedRemove(app.id); set({ view: 'artifacts', pinnedAppId: null }) }
-              }, kbe('Unpin', 'Désépingler')))),
+              }, topIcon('x'), h('span', null, kbe('Unpin', 'Désépingler'))))),
           isLocalRaw
             ? (loadErr
               ? h('div', { style: { padding: '24px', opacity: 0.8, fontSize: '13.5px' } }, kbe('Could not load creation preview: ', 'Aperçu de la création impossible à charger : ') + loadErr)
