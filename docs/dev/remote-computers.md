@@ -2,7 +2,8 @@
 
 For the person who installs the servers of a company that uses Kybernos. The plugin is `packages/kybernos-remote-computers`; this page is about the other side.
 
-> **Status (2026-12-19).** Written from the public documentation and source of OpenSandbox 1.3.1 and E2B. The plugin has been tested against simulated servers only.
+> **Status (2026-12-19).** Written from the public documentation and source of OpenSandbox 1.3.1 and E2B. Tried for real on OpenSandbox 1.3.1 in Docker mode, on a rented machine with an NVIDIA L4, reached through an SSH tunnel
+> (`scripts/check-remote-computers-server.mjs`). Not tried for real: Kubernetes, E2B, a server reached directly over a network.
 > Follow the projects' own documentation where it differs.
 
 ## Which one
@@ -34,7 +35,13 @@ uvx opensandbox-server@1.3.1 init-config ~/.sandbox.toml --example docker
 uvx opensandbox-server@1.3.1
 ```
 
-Set an API key in `~/.sandbox.toml` before opening the port to anyone. In Kybernos, the address is `http://<machine>:8080` and the image is any Docker image with the tools the tasks
+In `~/.sandbox.toml`, three lines matter:
+
+- `api_key`: set it before anyone can reach the port.
+- `host`: `127.0.0.1` at first, so nobody else reaches the server. Put the machine's address on the private network.
+- `publish_host` (under `[docker]`): set it to `127.0.0.1`. Otherwise every computer opens ports of its own (40000 to 60000) on all the machine's networks. Kybernos goes through port 8080.
+
+The first start with a new image takes the time of its download. In Kybernos, the address is `http://<machine>:8080` and the image is any Docker image with the tools the tasks
 need (`python:3.12` unless you say otherwise; for CUDA, one that has it).
 
 ### Keep it on a private network
@@ -83,6 +90,8 @@ Close every other port of that setup with a firewall, **above all 5008, which co
 - Deleting a server in Kybernos while it is off cannot stop its computers; they end by themselves after the delay above.
 
 ## Check a real server
+
+Without the app: `node scripts/check-remote-computers-server.mjs --address http://<machine>:8080 --key-file <file> --gpu 1`. In the app:
 
 1. **Connect a server**: the address and the key are right.
 2. **Try it**: a computer starts, the network lets Kybernos reach it, and the CPU, memory and GPU are shown.

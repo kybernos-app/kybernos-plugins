@@ -33,6 +33,9 @@ async function * events (body) {
   if (event !== null) yield event
 }
 
+/** What Docker says when it cannot start a computer, as OpenSandbox passes it on (read on a real server, 2026-12-19) → a sentence the person can act on. */
+export const whyNotStarted = (detail) => (/pull image|manifest unknown|repository does not exist/i.test(detail) ? 'no_image' : /CPUs available|OCI runtime create failed|nvidia|device/i.test(detail) ? 'too_big' : null)
+
 export const createOpenSandbox = ({ server, key, fetchImpl = fetch, pollMs = 1000, readyMs = 600000 }) => {
   const api = server.address.replace(/\/v1$/, '') + '/v1'
   const protocol = new URL(api).protocol
@@ -91,7 +94,7 @@ export const createOpenSandbox = ({ server, key, fetchImpl = fetch, pollMs = 100
       const made = await jsonOf(await rest('/sandboxes', {
         method: 'POST', timeoutMs: readyMs, signal,
         json: { image: { uri: server.image || DEFAULT_IMAGE }, entrypoint: ['tail', '-f', '/dev/null'], timeout: ttlS, resourceLimits, metadata: { app: 'kybernos', chat } },
-      }))
+      }).catch((e) => { const why = e.code === 'refused' ? whyNotStarted(String(e.detail ?? '')) : null; throw why === null ? e : new RemoteError(why) }))
       if (typeof made.id !== 'string') throw new RemoteError('not_this_service')
       try { await ready(made.id, signal); return await connect(made.id, signal) } catch (e) {
         await stop(made.id).catch(() => {})

@@ -7,11 +7,15 @@ import { createHost } from './host.mjs'
 import { KEY, fakeCredentials, fakeServer } from './test/fake-servers.mjs'
 import { readFacts } from './runtime.mjs'
 import { createTools, promptText } from './tools.mjs'
+import { whyNotStarted } from './provider-opensandbox.mjs'
 
 let failed = 0
 const check = (name, ok, detail) => { console.log((ok ? '  ✓ ' : '  ✗ ') + name + (ok || detail === undefined ? '' : '  — ' + JSON.stringify(detail))); if (!ok) failed += 1 }
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
+check('what Docker refuses becomes a sentence; anything else keeps the server\'s words',
+  whyNotStarted('Failed to pull image nope/none:1: 404 Client Error') === 'no_image' && whyNotStarted('range of CPUs is from 0.01 to 8.00, as there are only 8 CPUs available') === 'too_big' &&
+  whyNotStarted('failed to create shim task: OCI runtime create failed: could not app') === 'too_big' && whyNotStarted('the quota is used up') === null)
 for (const kind of ['e2b', 'opensandbox']) {
   console.log('\n' + kind)
   const dir = mkdtempSync(join(tmpdir(), 'kb-remote-test-'))

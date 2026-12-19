@@ -119,6 +119,8 @@ body:not([data-ds-dark-theme]) .kbrc-says[data-tone="ok"]{color:var(--kybernos-o
         no_server: ['Ce serveur n’est plus dans la liste.', 'This server is no longer in the list.'],
         bad_name: ['Donne-lui un nom.', 'Give it a name.'],
         same_name: ['Un serveur porte déjà ce nom.', 'A server already has this name.'],
+        no_image: ['Le serveur n’a pas pu récupérer cette image. Vérifie son nom.', 'The server could not get this image. Check its name.'],
+        too_big: ['Le serveur n’a pas autant de processeurs ou de GPU. Demande moins.', 'The server does not have that many CPUs or GPUs. Ask for less.'],
         bad_image: ['Ce nom d’image n’est pas valide.', 'This image name is not valid.'],
         no_credentials: ['Kybernos ne peut pas garder la clé sur cet ordinateur.', 'Kybernos cannot keep the key on this computer.'],
         too_many_servers: ['Vingt serveurs au plus.', 'Twenty servers at most.'],

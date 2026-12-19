@@ -14,6 +14,8 @@ const SAY = {
   computer_gone: 'The remote computer no longer exists (its time was over, or it was stopped). What was on it is lost; the next command starts a new one.',
   too_many_computers: 'Too many remote computers are running (' + LIMITS.computers + ' at most). Ask the person to stop one in Settings › Remote computers.',
   no_gpu: 'This server has no GPU to offer: E2B does not provide any.',
+  no_image: 'The server could not get the image set for it. Ask the person to check it in Settings › Remote computers.',
+  too_big: 'The server does not have the CPU or the GPU asked for. Ask the person to lower them in Settings › Remote computers.',
   no_task: 'No such task on this chat\'s remote computer.',
   busy: 'The server is at its limit for now. Try later, or ask the person to stop a computer.',
   unavailable: 'The server cannot do this right now.',
@@ -40,7 +42,7 @@ export const promptText = (server) => {
   ].join('\n')
 }
 
-const taskLine = (t) => t.task + ' · ' + (t.state === 'running' ? 'running for ' + t.seconds + ' s' : t.state === 'done' ? 'finished in ' + t.seconds + ' s, exit code ' + t.exitCode : t.state === 'stopped' ? 'stopped' : 'lost (the computer ended it, often for lack of memory)')
+const taskLine = (t) => t.task + ' · ' + (t.state === 'running' ? 'running for ' + t.seconds + ' s' : t.state === 'done' ? 'finished in ' + t.seconds + ' s, exit code ' + t.exitCode + (t.exitCode === 137 ? ' (killed, most often for lack of memory)' : '') : t.state === 'stopped' ? 'stopped' : 'lost (the computer ended it, often for lack of memory)')
 const taskText = (t) => [
   'Task ' + taskLine(t) + '.',
   t.output !== undefined ? (t.cut ? '(only the end of the output)\n' : '') + (t.output.trim() === '' ? '(no output yet)' : t.output) : '',
