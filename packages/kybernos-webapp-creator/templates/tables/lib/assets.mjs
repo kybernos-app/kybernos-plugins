@@ -18,8 +18,10 @@ export const ASSETS = Object.freeze({
   '/js/forms.mjs': ['js/forms.mjs', JS],
   '/js/main.mjs': ['js/main.mjs', JS],
   '/js/model.mjs': ['js/model.mjs', JS],
+  '/js/team.mjs': ['js/team.mjs', JS],
   '/js/values.mjs': ['js/values.mjs', JS],
   '/js/views.mjs': ['js/views.mjs', JS],
+  '/team.css': ['team.css', 'text/css; charset=utf-8'],
 })
 
 /** `Map<address, { body (Buffer), type, etag }>`, read from `dir` (public/ next to app.mjs by default). */

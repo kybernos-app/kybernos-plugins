@@ -14,7 +14,7 @@
 //   POST /kybernos-db/unpublish                     { db } brings the app back to this computer; { db, forget: true, confirm: <name> } keeps the local copy and forgets the hosted one
 //   POST /kybernos-db/open-web                      { db } -> { url }: the one-time link that signs the owner in to the web app (ten minutes, once); the page opens it in a new tab
 //   POST /kybernos-db/refresh                       { db } brings the read-only copy up to date with the web app now
-//   GET  /kybernos-db/pages?db=                     the pages of a published app that anybody can open, each with its recipe and its address
+//   GET  /kybernos-db/pages?db=                     the pages of a published app that are online, for everybody or for the team, each with its recipe and its address
 //   POST /kybernos-db/page                          { db, page, recipe } puts a page online for everybody, or replaces it; { db, page, recipe: null } takes it off
 //   GET  /kybernos-db/core/<file>.mjs               the pure rules of core/, so the browser runs the very code the agent runs
 //   GET  /kybernos-db/vendor/maplibre-gl.js|.css    the map library the Map view loads, and only when the person opens that view (vendor/NOTICES.md)

@@ -73,6 +73,7 @@ export const KINDS = Object.freeze({
   'app.imported': { group: 'transfers', detail: ['app'] },
   'app.released': { group: 'transfers', detail: ['app'] },
   'page.opened': { group: 'pages', detail: ['app'] },
+  'page.team': { group: 'pages', detail: ['app'] },
   'page.closed': { group: 'pages', detail: ['app'] },
   'ratelimit': { group: 'refusals', detail: ['scope'] },
 })
@@ -84,7 +85,7 @@ export const GROUPS = Object.freeze({
   exports: 'Exports',
   owner: 'Owner link and password',
   transfers: 'App transfers',
-  pages: 'Pages open to everyone',
+  pages: 'Pages online',
   refusals: 'Refused requests',
 })
 
@@ -248,6 +249,7 @@ export function sentence (event, names = {}) {
     case 'app.imported': return who + ' put the app ' + (d.app ?? '') + ' in this space.'
     case 'app.released': return who + ' took the app ' + (d.app ?? '') + ' out of this space.'
     case 'page.opened': return who + ' opened a page of the app ' + (d.app ?? '') + ' to everyone.'
+    case 'page.team': return who + ' opened a page of the app ' + (d.app ?? '') + ' to the team.'
     case 'page.closed': return who + ' took a page of the app ' + (d.app ?? '') + ' offline.'
     case 'ratelimit': return 'Too many ' + (SCOPES[d.scope] ?? 'requests') + ' from one network address: further ones were refused for a while.'
     default: return 'Something happened (' + event.kind + ').'

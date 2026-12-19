@@ -14,6 +14,9 @@ const document_ = (title, body) => '<!doctype html>\n<html lang="en"><head><meta
 /** The page for clients (lib/client-page.mjs) as a document: its own style, in its own language. `body` is already markup. */
 export const clientDocument = ({ title, lang, body }) => '<!doctype html>\n<html lang="' + esc(lang) + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="same-origin"><title>' + esc(title) +
   '</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/client.css"><script type="module" src="/js/client.mjs"></script></head>\n<body>' + body + '</body></html>\n'
+/** A page of an App for the team (lib/team-pages.mjs) as a document. `body` is already markup. */
+export const teamDocument = ({ title, body }) => '<!doctype html>\n<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="same-origin"><title>' + esc(title) +
+  '</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/team.css"><script type="module" src="/js/team.mjs"></script></head>\n<body class="kapg kapg-team">' + body + '</body></html>\n'
 /** One card on a pale ground: a notice, the invitation. */
 const card = (title, body) => document_(title, '<div class="auth"><main class="card-auth"><div class="brand">' + KMARK + '<span>Team space</span></div>\n<h1>' + esc(title) + '</h1>\n' + body + '\n' + MADE + LEGAL + '</main></div>')
 

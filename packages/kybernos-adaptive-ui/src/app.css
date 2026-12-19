@@ -1,6 +1,6 @@
 /* An App: its proposal in the chat, and its pages over the whole window. The colours come from the card around it (.kc). */
 .kapg { --sun: #f3cf7a; --ease-out: cubic-bezier(.23, 1, .32, 1); min-width: 0; container-type: inline-size; }
-.kapg :is(h3, h4, p, ul, article) { margin: 0; }
+.kapg :is(h1, h3, h4, p, ul, article) { margin: 0; }
 .kapg h3, .kc.kp-board .kapg h3 { font-size: 24px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; text-wrap: balance; }
 .kapg button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 99px; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; transition: transform 140ms var(--ease-out); }
 .kapg button:active { transform: scale(.97); }
@@ -55,16 +55,16 @@
 .kapg-brand { display: flex; align-items: center; gap: 12px; padding: 0 6px 18px; }
 .kapg-brand > div { min-width: 0; }
 .kapg-brand b, .kapg-brand small { display: block; line-height: 1.25; }
-.kapg-side button { display: flex; align-items: center; gap: 11px; flex: none; padding: 0 12px; border-radius: 14px; font-weight: 500; text-align: start; }
-.kapg-side button svg { flex: none; width: 19px; height: 19px; stroke-width: 1.7; }
-.kapg-side button[aria-pressed="true"] { background: var(--paper); font-weight: 600; box-shadow: 0 1px 3px rgb(15 17 21 / .12); }
+.kapg-side :is(button, a) { display: flex; align-items: center; gap: 11px; flex: none; padding: 0 12px; border-radius: 14px; font-weight: 500; text-align: start; }
+.kapg-side :is(button, a) svg { flex: none; width: 19px; height: 19px; stroke-width: 1.7; }
+.kapg-side :is([aria-pressed="true"], [aria-current]) { background: var(--paper); font-weight: 600; box-shadow: 0 1px 3px rgb(15 17 21 / .12); }
 .kapg-side button span { margin-inline-start: auto; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .kapg-side button[data-new]::after { content: ""; width: 8px; height: 8px; margin-inline-start: auto; border-radius: 9px; background: var(--blue); }
 .kapg-page { box-sizing: border-box; padding: 26px clamp(16px, 3vw, 40px) 112px; overflow-y: auto; }
 .kapg-page > * { max-width: 1180px; }
 .kapg-page > header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 22px; }
 .kapg-page > header > div { flex: 1; min-width: 0; }
-.kapg .kapg-page > header h3 { font-size: 28px; line-height: 1.12; letter-spacing: -.025em; }
+.kapg .kapg-page > header :is(h1, h3) { font-size: 28px; line-height: 1.12; letter-spacing: -.025em; }
 .kapg-page > header p { margin-top: 3px; color: var(--muted); }
 .kapg-page > header button { flex: none; }
 .kapg .kapg-empty { padding: 40px 0; color: var(--muted); }
@@ -115,7 +115,6 @@
 .kapg-pub { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px clamp(20px, 4vw, 48px); align-items: start; }
 .kapg-who { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; min-height: 48px; padding: 14px 0; border-top: 1px solid var(--line); }
 .kapg-who b, .kapg-who small { display: block; }
-.kapg-who > span { color: var(--muted); }
 .kapg-who > .kapg-hint, .kapg-links { grid-column: 1 / -1; }
 .kapg-links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .kapg-links a { display: grid; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 99px; background: var(--ink); color: var(--paper); font-weight: 600; text-decoration: none; }
@@ -125,7 +124,7 @@
 .kapg-host { display: grid; gap: 10px; margin-top: 8px; padding: 18px 20px; border-radius: 22px; background: var(--wash); }
 .kapg-host label { display: grid; gap: 6px; font-weight: 600; }
 .kapg-host select { min-height: 46px; padding: 0 14px; border: 0; border-radius: 14px; background: var(--paper); color: inherit; font: inherit; }
-.kapg-pub > div > button.main { margin-top: 20px; min-width: 150px; }
+.kapg-pub > div > button { margin: 20px 10px 0 0; min-width: 150px; }
 .kapg-pub > div > p[role] { margin-top: 12px; }
 .kapg-pub .kapg-frame { margin-top: 0; max-height: 560px; }
 .kapg-pub .kapg-site { zoom: .5; }

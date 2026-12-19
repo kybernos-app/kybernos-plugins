@@ -9,13 +9,14 @@ var Html = class {
   }
 };
 var flat = (v) => Array.isArray(v) ? v.map(flat).join("") : v instanceof Html ? v.text : v === null || v === void 0 || typeof v === "boolean" ? "" : esc(v);
+var VOID = ["img", "input"];
 var Fragment = /* @__PURE__ */ Symbol("fragment");
 function createElement(type, props, ...children) {
   const { children: inside = children, key, ...rest } = props ?? {};
   if (typeof type === "function") return type({ ...rest, children: inside });
   if (type === Fragment) return new Html(flat(inside));
   const attributes = Object.entries(rest).filter(([, v]) => v !== void 0 && v !== null && v !== false).map(([k, v]) => ` ${name(k)}="${esc(k === "style" ? Object.entries(v).map(([p, x]) => `${dash(p)}:${typeof x === "number" ? x + "px" : x}`).join(";") : v)}"`).join("");
-  return new Html(`<${type}${attributes}>${flat(inside)}</${type}>`);
+  return new Html(`<${type}${attributes}>` + (VOID.includes(type) ? "" : `${flat(inside)}</${type}>`));
 }
 var toText = (node) => flat(node);
 var html_default = { createElement, Fragment };

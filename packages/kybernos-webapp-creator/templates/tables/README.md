@@ -104,6 +104,18 @@ The owner's computer can put a page of an app online for people who have no acco
 - **What a visitor does**: one thing, adding a row (`POST /p/:slug/:page`), signed `visitor` in the journal. Fields outside the recipe are ignored; the estimate is computed here from the table's own prices. Origin and CSRF are checked like any other form, a hidden field stops simple robots, and a network address gets 10 requests per 15 minutes (a page, 300 an hour).
 - **Where the recipes are**: `apps/<slug>/pages.json`. They leave with the app on release and are not part of a snapshot, so an app published again has no page online until the owner says so.
 
+## A page for the team
+
+The same route puts the other pages of an app online (a recipe that says its `kind`: `home`, `board` or `gallery`), at `/t/:slug/:page`, behind the sign-in. `/p/` never serves one of them, and `/t/` never serves a page for everybody.
+
+- **Who reads it**: the members and the owner. A visitor is sent to the sign-in and comes back to the page; the answer is the same when the page does not exist.
+- **What each one sees**: what their profile shows. The rows come through the app's door as that member; a widget that reads a hidden field is not drawn, rather than with a wrong figure, and a page of which nothing is left answers `403` and is not in their menu.
+- **What they do**: on a board, take a row one step further or back (`POST /t/:slug/:page`, Origin and CSRF checked), if their profile changes that field. It is signed with their id in the journal; a row that moved meanwhile is left as it is.
+- **Where it shows**: in the menu under « Pages ». A member who signs in, or accepts their invitation, arrives on the first one.
+- **An open page** asks again every minute while it is on screen, and stops after half an hour without a touch, so that it does not keep the cloud computer awake.
+
+`lib/team-draw.mjs` and `public/team.css` are built by `packages/kybernos-adaptive-ui/build.mjs`: change the sources there.
+
 ## What the hosting server asks of the space
 
 When the space runs on a cloud computer, the Kybernos server that hosts it talks to it with the same owner's token (never a person's session) and needs two things:

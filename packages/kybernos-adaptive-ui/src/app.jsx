@@ -3,27 +3,18 @@ import { clientPage } from "../../kybernos-webapp-creator/templates/tables/lib/c
 import clientCSS from "../../kybernos-webapp-creator/templates/tables/public/client.css"
 import css from "./app.css"
 import { boardKey, changesOf, clientModel, pagesOf, reach } from "./app.js"
-import { Face } from "./face.jsx"
+import { BoardPage, GalleryPage, Gone, HomePage, ICON, Icon, SEARCH_FROM, Tile, many, nameOf, subOf } from "./pages.jsx"
 import { standing, takeOff } from "./online.js"
 import { ago } from "./provenance.js"
 import { useNow } from "./provenance.jsx"
 import { Publish, useOnline } from "./publish.jsx"
-import { faceOf, fitting, usual } from "./styles.js"
-import { shown } from "./trade.js"
 import { changeApp, ownApps, readApps, readPages } from "./trade-store.js"
 import { useRead, useUndo } from "./trade.jsx"
 
 // Names and buttons are in English, as everywhere in Kybernos; the sentences follow this module, in French.
-const locale = "fr-FR"
-const ICON = {
-  home: "M4 11l8-7 8 7v9H4z", board: "M5 4h4v16H5zM11 4h4v10h-4zM17 4h3v6h-3z", gallery: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
-  form: "M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
-}
 const ABOUT = { home: "Tes chiffres et ce qui attend", board: "Chaque ligne, étape par étape", gallery: "En images, avec les prix", form: "Tes clients y laissent une demande" }
-const Icon = ({ d }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>
-const Check = () => <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6 7.4-8" /></svg>
 const plain = (v) => String(v).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
-const many = (n, one, more = one + "s") => `${n.toLocaleString(locale)} ${n > 1 ? more : one}`
+const Check = () => <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6 7.4-8" /></svg>
 const trusted = (run) => (e) => e.isTrusted && run()
 
 function useApps() {
@@ -52,71 +43,12 @@ function usePress(app) {
   return { busy, notice, press }
 }
 
-const styleOf = (w, data, db) => w.view.style ?? usual(w.view, (o, k) => db?.objects.find((x) => x.key === o)?.fields.find((f) => f.key === k)) ?? fitting(data)[0]
-/** One widget of a home page, or why it shows nothing. */
-function Tile({ w, data, db, age, size = w.size }) {
-  const face = faceOf(data, { style: styleOf(w, data, db), title: w.view.name, size }) ?? faceOf(data, { style: fitting(data)[0], title: w.view.name, size })
-  if (face) return <Face face={face} size={size} age={age} />
-  return <div className="kapg-none"><b>{w.view.name.fr}</b><p>{data.status === "missing" ? "Je ne trouve plus ses Tables." : "Rien en ce moment."}</p></div>
-}
-
-const Pictures = ({ of }) => of.length > 0 && <div className="kapg-ph">{of.map((p) => <img key={p.url} src={p.url} alt="" loading="lazy" />)}</div>
-const Gone = () => <p className="kapg-empty">Tes Tables n’ont plus ce que cette page lit. Demande à Kaby de l’adapter.</p>
-
-function HomePage({ page, read, db, age, fresh }) {
-  return (
-    <div className="kapg-bento">
-      {page.widgets.map((w, i) => <div key={i} className="kapg-w" data-size={w.size} data-new={fresh?.includes(i) || undefined}><Tile w={w} data={read.widgets[i]} db={db} age={age} /></div>)}
-    </div>
-  )
-}
-
-function BoardPage({ read, undo, locked }) {
-  const { amount, note } = read.table.fields
-  return (
-    <div className="kapg-cols">
-      {read.steps.map((s) => (
-        <section className="kapg-col" key={s.key}>
-          <h4>{s.label}<span>{amount ? shown(amount, s.total, locale) : s.count}</span></h4>
-          {s.rows.map((r) => (
-            <article className="kapg-card" key={r.id}>
-              <Pictures of={r.pictures} />
-              <div>
-                <b>{r.title ?? "Sans nom"}</b>
-                {note && r.note !== undefined && r.note !== null && r.note !== "" && <p>{shown(note, r.note, locale)}</p>}
-                <div className="kapg-end">
-                  <span>{r.amount !== null && amount ? shown(amount, r.amount, locale) : ""}</span>
-                  {r.next && <button type="button" className="main" disabled={locked || undo.busy} aria-label={`${r.title ?? "Sans nom"} : passer à « ${r.next.label} »`} onClick={trusted(() => undo.move(read.moves, r.id, String(r.title ?? "Sans nom"), r.next))}>{r.next.label}</button>}
-                </div>
-              </div>
-            </article>
-          ))}
-          {s.count === 0 && <p className="kapg-hint">Rien ici.</p>}
-          {s.count > s.rows.length && <p className="kapg-hint">Et {many(s.count - s.rows.length, "autre")}.</p>}
-        </section>
-      ))}
-    </div>
-  )
-}
-
-function GalleryPage({ read }) {
+function Gallery({ read }) {
   const [find, search] = React.useState("")
-  const { amount, note } = read.table.fields
-  const rows = read.rows.filter((r) => plain(r.title ?? "").includes(plain(find.trim())))
   return (
     <>
-      {read.count > 8 && <input className="kapg-find" type="search" value={find} onChange={(e) => search(e.target.value)} placeholder="Search" aria-label="Search" />}
-      <div className="kapg-shop">
-        {rows.map((r) => (
-          <article key={r.id}>
-            <div className="kapg-im" data-none={r.pictures.length === 0 || undefined}>{r.pictures[0] ? <img src={r.pictures[0].url} alt="" loading="lazy" /> : <span aria-hidden="true">{String(r.title ?? "·").slice(0, 1)}</span>}</div>
-            <p><b>{r.title ?? "Sans nom"}</b>{r.amount !== null && amount && <span>{shown(amount, r.amount, locale)}</span>}</p>
-            {note && r.note !== undefined && r.note !== null && <small>{["number", "money"].includes(note.type) ? `${note.label} : ` : ""}{shown(note, r.note, locale)}</small>}
-          </article>
-        ))}
-      </div>
-      {rows.length === 0 && <p className="kapg-empty">{read.count ? "Rien ne correspond." : "Cette table est encore vide."}</p>}
-      {read.count > read.rows.length && <p className="kapg-hint">{read.rows.length} sur {read.count}.</p>}
+      {read.count >= SEARCH_FROM && <input className="kapg-find" type="search" value={find} onChange={(e) => search(e.target.value)} placeholder="Search" aria-label="Search" />}
+      <GalleryPage read={read} rows={read.rows.filter((r) => plain(r.title ?? "").includes(plain(find.trim())))} />
     </>
   )
 }
@@ -133,23 +65,17 @@ export function Site({ app, page, read }) {
 }
 
 const CLIENT_NOTE = { none: "Aperçu. Toi seul la vois : elle n’est pas en ligne.", same: "Aperçu de la page en ligne : toute personne qui a l’adresse peut l’ouvrir.", old: "Aperçu. La page en ligne n’a pas encore ce changement : touche « Publish »." }
-const formsOf = (pages) => pages.filter((p) => p.kind === "form")
 function Page({ app, page, read, db, age, fresh, undo, online }) {
   if (!read || read.status === "missing") return <Gone />
   if (page.kind === "home") return <HomePage page={page} read={read} db={db} age={age} fresh={fresh} />
   // A board being tried has no button yet: pressing « Keep » is the yes to what they change.
-  if (page.kind === "board") return <BoardPage read={read} undo={undo} locked={!app.pages.some((p) => p.kind === "board" && boardKey(p) === boardKey(page))} />
-  if (page.kind === "gallery") return <GalleryPage read={read} />
+  if (page.kind === "board") {
+    const locked = !app.pages.some((p) => p.kind === "board" && boardKey(p) === boardKey(page))
+    const move = (r) => <button type="button" className="main" disabled={locked || undo.busy} aria-label={`${nameOf(r)} : passer à « ${r.next.label} »`} onClick={trusted(() => undo.move(read.moves, r.id, String(nameOf(r)), r.next))}>{r.next.label}</button>
+    return <BoardPage read={read} move={move} />
+  }
+  if (page.kind === "gallery") return <Gallery read={read} />
   return <><p className="kapg-hint">{online.failed || (online.pages ? CLIENT_NOTE[standing(app, page, online.pages)] : "Lecture…")}</p><div className="kapg-frame"><Site app={app} page={page} read={read} /></div></>
-}
-
-const subOf = (page, read) => {
-  if (read?.status !== "ready") return ""
-  const { amount } = read.table?.fields ?? {}
-  if (page.kind === "home") return new Date().toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" })
-  if (page.kind === "board") return many(read.count, "ligne") + (amount ? `, ${shown(amount, read.total, locale)} au total` : "")
-  if (page.kind === "gallery") return many(read.count, "ligne")
-  return ABOUT.form
 }
 
 /** The App, over the whole window: its pages, always up to date. */
@@ -161,7 +87,7 @@ export function AppWindow({ app, close, start }) {
   const { busy, notice, press } = usePress(app)
   const undo = useUndo()
   const [sharing, share] = React.useState(false)
-  const online = useOnline(all?.db, formsOf(app.pages).length > 0)
+  const online = useOnline(all?.db, true)
   const changed = changesOf(app)
   const now = useNow()
   const i = Math.max(0, pages.findIndex((p) => p.id === at))
@@ -178,13 +104,13 @@ export function AppWindow({ app, close, start }) {
     if (first && !changed.has(at)) go(first)
   }, [app.next])
   // A change being tried is kept or undone first: what goes online is what the App is.
-  const can = !app.next && all?.db && formsOf(app.pages).length > 0
+  const can = !app.next && all?.db
   const publishing = sharing && can
-  const live = formsOf(app.pages).some((p) => standing(app, p, online.pages) !== "none")
+  const live = app.pages.some((p) => standing(app, p, online.pages) !== "none")
   const client = pages.findIndex((p) => p.kind === "form")
   const shop = { page: pages[client], read: all?.pages[client] }
   const dock = app.next
-    ? <><p>{changed.has(page.id) || changed.size === 0 ? "Changement à l’essai. Tu le gardes ?" : `Changement à l’essai dans « ${pages.find((p) => changed.has(p.id))?.name} ».`}</p><button type="button" disabled={busy} onClick={trusted(() => press("undo"))}>Undo</button><button type="button" className="main" disabled={busy} onClick={trusted(() => press("keep", {}, () => all?.db?.hosted && takeOff(all.db.id, formsOf(app.pages).filter((p) => !app.next.some((n) => n.id === p.id)))))}>Keep</button></>
+    ? <><p>{changed.has(page.id) || changed.size === 0 ? "Changement à l’essai. Tu le gardes ?" : `Changement à l’essai dans « ${pages.find((p) => changed.has(p.id))?.name} ».`}</p><button type="button" disabled={busy} onClick={trusted(() => press("undo"))}>Undo</button><button type="button" className="main" disabled={busy} onClick={trusted(() => press("keep", {}, () => all?.db?.hosted && takeOff(all.db.id, app.pages.filter((p) => !app.next.some((n) => n.id === p.id)))))}>Keep</button></>
     : undo.said && <><p>{undo.said}</p>{undo.last && <button type="button" disabled={undo.busy} onClick={trusted(undo.undo)}>Undo</button>}</>
   return (
     <dialog ref={dialog} className="kapg-full" aria-label={app.name} data-kb="kybernos-adaptive-ui-app" onCancel={(e) => { e.preventDefault(); close() }}>
@@ -294,8 +220,8 @@ export function OwnApps() {
   const [notice, say] = React.useState("")
   if (!apps.length) return null
   const shownApp = apps.find((a) => a.id === open)
-  // A page for clients goes offline with its App.
-  const remove = (app) => takeOff(app.base, formsOf(app.pages)).then(() => changeApp(app, "remove")).then(() => ask(null), (e) => say(e.message))
+  // The pages online go offline with their App.
+  const remove = (app) => takeOff(app.base, app.pages).then(() => changeApp(app, "remove")).then(() => ask(null), (e) => say(e.message))
   return (
     <div className="kapg kapg-own" data-kb="kybernos-adaptive-ui-apps">
       <style>{css}</style>
@@ -303,7 +229,7 @@ export function OwnApps() {
       {apps.map((a) => (
         <div className="kapg-line" key={a.id}>
           <i aria-hidden="true">{a.name.slice(0, 1).toUpperCase()}</i>
-          <div><b>{a.name}</b><small>{asking === a.id ? "Retirer cette App ? Sa page clients n’est plus en ligne. Tes Tables ne changent pas." : a.next ? "Un changement est à l’essai." : a.pages.map((p) => p.name).join(" · ")}</small></div>
+          <div><b>{a.name}</b><small>{asking === a.id ? "Retirer cette App ? Ses pages ne sont plus en ligne. Tes Tables ne changent pas." : a.next ? "Un changement est à l’essai." : a.pages.map((p) => p.name).join(" · ")}</small></div>
           {asking === a.id
             ? <><button type="button" className="quiet" onClick={() => ask(null)}>Cancel</button><button type="button" className="main" onClick={trusted(() => remove(a))}>Remove</button></>
             : <><button type="button" className="quiet" aria-label={`Remove ${a.name}`} onClick={() => ask(a.id)}>Remove</button><button type="button" className="main" aria-label={`Open ${a.name}`} onClick={() => show(a.id)}>Open app</button></>}

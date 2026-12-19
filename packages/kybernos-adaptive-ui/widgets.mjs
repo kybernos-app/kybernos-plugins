@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { openJar } from './jar.mjs'
 import { dshHome, writeGuard } from './session-guard.mjs'
 import { hostOK, readBody } from './record-host.mjs'
-import { LIMITS, validateView } from './views.mjs'
+import { LIMITS, validateView, words } from './view-check.mjs'
 import { BUCKETS, DAYS, EVERY, SIZES, blockOf } from './src/trade.js'
 import { STYLES, STYLE_NAMES, suits, usual } from './src/styles.js'
 import { CODE_LIMIT, carried } from './src/carry.js'
@@ -93,8 +93,6 @@ export const plain = (v) => String(v ?? '').normalize('NFD').replace(/\p{M}/gu, 
 /** The entry named, by its key or by the label the person sees. */
 export const named = (list, v) => list.find((x) => x.key === v) ?? list.find((x) => plain(x.label) === plain(v) || plain(x.key) === plain(v))
 export const keysOf = (list) => list.map((x) => x.key).slice(0, 40).join(', ')
-// The same alphabet as validateView: a title is read again in the instructions of the agents.
-export const words = (v, max) => { const t = String(v ?? '').replace(/€/g, 'euros').replace(/%/g, 'pour cent').replace(/[^\p{L}\p{M}\p{N} '’(),.·–-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, max).trim(); return { en: t, fr: t } }
 
 /** A carried view in the words of make_widget, so that it passes every check a new widget passes: these Tables, their fields, what is protected. */
 function sayOf ({ name, size, style, metrics, chart, list }) {

@@ -425,12 +425,12 @@ export function makePublisher ({ service, registry, hosting, tmpRoot, ports = {}
     try { return { ok: true, url: f.client.openLink() } } catch (e) { return fail('failed', 'The link could not be made.') }
   }
 
-  /** The pages of a published app that are open to everybody, each with its address; with `page`, after that one was put online (`recipe`) or taken off (`recipe` null). */
+  /** The pages of a published app that are online, each with its address (a page for the team says its `kind` and is behind the sign-in); with `page`, after that one was put online (`recipe`) or taken off (`recipe` null). */
   async function pages (id, page, recipe) {
     const f = found(id)
     if (f === null) return fail('not-published', 'This app is not published.')
     const r = await f.client.pages(f.app.slug, page, recipe)
-    return r.ok ? { ok: true, pages: r.pages.map((p) => ({ recipe: p, url: f.space.url + '/p/' + f.app.slug + '/' + p.id })) } : r
+    return r.ok ? { ok: true, pages: r.pages.map((p) => ({ recipe: p, url: f.space.url + (p.kind === undefined ? '/p/' : '/t/') + f.app.slug + '/' + p.id })) } : r
   }
 
   const REASONS = {

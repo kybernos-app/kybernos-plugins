@@ -17,6 +17,11 @@ const opts = {
 // First: the host half imports it.
 const face = buildSync({ ...opts, minify: false, entryPoints: ["src/face-html.jsx"], alias: { react: "./src/html.js" }, format: "esm" }).outputFiles[0].text
 fs.writeFileSync("face-html.js", "// Built by build.mjs from src/face-html.jsx, src/face.jsx and src/face.css. Do not edit.\n" + face)
+// Then the same pages for the web app of a team: the drawing, and one sheet (the policy of that app allows no inline style).
+const web = "../kybernos-webapp-creator/templates/tables/"
+const team = buildSync({ ...opts, minify: false, entryPoints: ["src/team.jsx"], alias: { react: "./src/html.js" }, format: "esm" }).outputFiles[0].text
+fs.writeFileSync(web + "lib/team-draw.mjs", "// Built by packages/kybernos-adaptive-ui/build.mjs from its src/team.jsx and what that imports. Do not edit.\n" + team)
+fs.writeFileSync(web + "public/team.css", "/* Built by packages/kybernos-adaptive-ui/build.mjs from its src/face.css, app.css and team.css. Do not edit. */\n" + ["face", "app", "team"].map((n) => fs.readFileSync(`src/${n}.css`, "utf8")).join(""))
 const { comparison, sales } = await import("./index.js")
 const body = buildSync({ ...opts, entryPoints: ["src/view.jsx"], external: ["react"], format: "cjs" })
   .outputFiles[0].text

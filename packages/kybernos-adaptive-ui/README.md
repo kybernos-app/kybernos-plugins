@@ -138,12 +138,15 @@ the recipe in `<DSH home>/kybernos/adaptive-ui/apps.json`. `src/app.jsx` draws i
   who leave a request). 6 pages at most, 12 Apps at most.
 - Nothing exists before « Create app », where the person unticks the pages they do not want and reads what the App reads and changes. A change Kaby proposes is tried beside the App until
   « Keep » or « Undo ». An App sends no message, takes no payment, deletes nothing.
-- « Publish » (`src/publish.jsx`, `src/online.js`) concerns the `form` pages only: « Only me » or « Everyone ». The first time, the Tables go to the person's cloud computer by the Publish of
-  kybernos-db; then the recipe of the page is put online there, and the team space serves it (`kybernos-webapp-creator/templates/tables`, *A page open to everybody*). The preview here
-  and the page online are drawn by the same file. Visitors see the names, prices and pictures of the table they choose from, never a row of the one that receives the request.
-- Removing an App, or keeping a change that drops its page for clients, takes that page offline first.
+- « Publish » (`src/publish.jsx`, `src/online.js`) says page by page who opens it. The first time, the Tables go to the person's cloud computer by the Publish of kybernos-db; then the
+  recipes of the pages are put online there, and the team space serves them (`kybernos-webapp-creator/templates/tables`).
+  - A `form` page: « Only me » or « Everyone » (*A page open to everybody* there). Visitors see the names, prices and pictures of the table they choose from, never a row of the one that
+    receives the request.
+  - The others: « Only me » or « My team » (*A page for the team* there). The people invited to the web app of these Tables open them once signed in, each with the rights of their profile.
+    `src/team.jsx` draws them with the same components as here (`src/pages.jsx`); `build.mjs` writes it into the template (`lib/team-draw.mjs`, `public/team.css`).
+- Removing an App, or keeping a change that drops a page, takes the pages concerned offline first.
 
-Limits: the other pages cannot be opened by a team yet (its members use the Tables themselves in the web app); a page for clients speaks French or English and takes no payment.
+Limits: a page for the team opens to everybody invited, not to some of them by name (their profile decides what they see in it); a page for clients speaks French or English and takes no payment.
 
 ## How it works
 

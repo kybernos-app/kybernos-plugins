@@ -129,7 +129,9 @@ async function main () {
   const shop = buildStructure(raw, 'en')
   const made = side.service.create({ name: shop.name, by: 'template', objects: shop.objects })
   const db0 = made.db
-  db0.setProfiles(shop.profiles, 'template')
+  // beside the profile of the theme, one that only sees the orders, and not what they are worth
+  const profiles = [...shop.profiles, { id: 'packer', label: 'Packer', grants: [{ object: 'orders', do: ['read', 'update'], fields: { value: 'hidden' } }] }]
+  db0.setProfiles(profiles, 'template')
   const shopId = db0.info().id
   const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000001e221bc330000000049454e44ae426082', 'hex')
   const png2 = Buffer.concat([png, Buffer.from('a second picture')])
@@ -301,6 +303,76 @@ async function main () {
   const off = await side.publisher.pages(shopId, recipe.id, null)
   check('taken off, it is gone at once; the other stays', off.ok && off.pages.length === 1 && (await visitor.fetch(at)).status === 404 && (await send(visitor, { 'f.name': 'Late' })).status === 404 && (await visitor.fetch('/p/' + slug + '/pabc124')).status === 200)
   check('the activity says so in words', /opened a page of the app/.test(await (await owner.fetch('/activity')).text()))
+
+  // ── 7c. the pages for the team, behind the sign-in ──
+  {
+    group('a page for the team')
+    const board = { id: 'pb0a4d1', kind: 'board', name: 'Orders', shop: 'Wick Co', object: 'orders', title: 'title', amount: 'value', by: 'stage', steps: ['new', 'paid', 'packed'] }
+    const worth = { en: 'Worth', fr: 'Valeur' }
+    const teamPages = [
+      { id: 'pb0a4d0', kind: 'home', name: 'Today', shop: 'Wick Co', widgets: [{ size: 'small', view: { id: 'w00000000', name: worth, desc: worth, db: 'own', metrics: [{ label: worth, object: 'orders', sum: 'value' }], style: 'number' } }] },
+      board,
+      { id: 'pb0a4d2', kind: 'gallery', name: 'Shelf', shop: 'Wick Co', object: 'product', title: 'title', amount: 'price', picture: 'photo' },
+      { id: 'pb0a4d3', kind: 'board', name: 'Products', shop: 'Wick Co', object: 'product', title: 'title', by: 'status', steps: ['draft', 'live'] },
+    ]
+    let online
+    for (const p of teamPages) online = await side.publisher.pages(shopId, p.id, p)
+    seen.push(online)
+    const TEAM = '/t/' + slug + '/'
+    check('the owner puts four pages online for the team, each at its own address behind the sign-in', online.ok && online.pages.filter((p) => p.recipe.kind !== undefined).length === 4 && online.pages.find((p) => p.recipe.id === board.id).url === BASE + TEAM + board.id, JSON.stringify(online).slice(0, 300))
+    const teamBad = []
+    for (const b of [{ ...board, by: 'nope' }, { ...board, steps: ['new'] }, { ...board, shop: '' }, { ...board, kind: 'form' }]) teamBad.push((await side.publisher.pages(shopId, board.id, b)).code)
+    check('a page over a field that is not there, or that is not a whole recipe, is refused', teamBad.join() === 'page-fields,invalid,invalid,invalid', teamBad.join())
+    const stranger = new Browser('10.0.9.7')
+    const shut = await stranger.fetch(TEAM + board.id)
+    const shutToo = await stranger.fetch(TEAM + 'pffffff')
+    check('with no account it opens nothing: the sign-in, the same for a page that does not exist', shut.status === 303 && shut.headers.get('location').endsWith('/?to=' + encodeURIComponent(TEAM + board.id)) && shutToo.status === 303, shut.status + ' ' + shut.headers.get('location'))
+    check('and the address for everybody does not serve it', (await stranger.fetch('/p/' + slug + '/' + board.id)).status === 404 && (await member.fetch(TEAM + 'pabc124')).status === 404)
+    const product = side.service.byId(shopId).db.list('product').find((r) => r.values.title === 'Candle')
+    await side.publisher.forwardWrite({ db: shopId, object: 'product', op: 'update', id: product.id, values: { status: 'draft' } })
+    const order = (await side.publisher.forwardWrite({ db: shopId, object: 'orders', op: 'create', values: { title: 'Order <b>7</b>', stage: 'new', value: 321 } })).record
+    const stageOf = async () => (await owner.j('/api/apps/' + slug + '/records?object=orders')).body.records.find((r) => r.id === order.id).values.stage
+    const opened = await member.fetch(TEAM + board.id)
+    const boardHtml = await opened.text()
+    check('a colleague who is signed in reads the board, with a button to the next step', opened.status === 200 && boardHtml.includes('Order &lt;b&gt;7&lt;/b&gt;') && boardHtml.includes('321') && boardHtml.includes('name="to" value="paid"'), boardHtml.slice(0, 200))
+    check('it carries no inline style and no inline script, which the policy would refuse', !/ style="|<style|<script(?! type="module" src)/.test(boardHtml) && /style-src 'self'/.test(opened.headers.get('content-security-policy')))
+    const shelf = await (await member.fetch(TEAM + 'pb0a4d2')).text()
+    const held = shelf.match(/<img src="([^"]+)"/)?.[1].replaceAll('&amp;', '&')
+    const image = await member.fetch(held ?? '/nope')
+    check('the gallery shows its pictures, to them only', image.status === 200 && Buffer.from(await image.arrayBuffer()).equals(png) && (await stranger.fetch(held)).status === 401, String(held))
+    const teamToken = boardHtml.match(/name="_csrf" value="([^"]+)"/)[1]
+    const press = (who, page, fields, over = {}) => who.fetch(TEAM + page, { method: 'POST', csrf: false, headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ _csrf: teamToken, row: order.id, from: 'new', to: 'paid', ...fields }).toString(), ...over })
+    check('a press from another site, or with no token, is refused', (await press(member, board.id, { _csrf: 'x' })).status === 403 && (await press(member, board.id, {}, { origin: 'https://evil.example' })).status === 403 && await stageOf() === 'new')
+    check('a press is one step of this board, nothing else', (await press(member, board.id, { to: 'packed' })).status === 400 && (await press(member, board.id, { to: 'delivered' })).status === 400 && (await press(member, 'pb0a4d2', {})).status === 400 && await stageOf() === 'new')
+    const pressed = await press(member, board.id, {})
+    const after = await (await member.fetch(pressed.headers.get('location'))).text()
+    check('pressed, the row moves, and the page offers Undo', pressed.status === 303 && await stageOf() === 'paid' && after.includes('>Undo<'), pressed.status + ' ' + pressed.headers.get('location'))
+    const late = await press(member, board.id, {})
+    check('a row that has moved meanwhile is left alone', late.status === 303 && late.headers.get('location').endsWith('?late') && await stageOf() === 'paid')
+    const undone = await press(member, board.id, { from: 'paid', to: 'new', undo: '1' })
+    check('Undo takes it back', undone.status === 303 && await stageOf() === 'new')
+    await side.publisher.refresh(shopId)
+    check('both are signed by that colleague on this computer', mirror().journal({ object: 'orders', record: order.id }).filter((e) => e.by === 'member:' + memberMe.body.id).length === 2)
+    const readOnly = await (await member.fetch(TEAM + 'pb0a4d3')).text()
+    const refused = await press(member, 'pb0a4d3', { row: product.id, from: 'draft', to: 'live' })
+    check('a table their profile only reads has no button, and refuses the press', readOnly.includes('Candle') && !readOnly.includes('<button') && refused.status === 403, String(refused.status))
+    const second2 = await owner.j('/api/people/invitations', { method: 'POST', json: { email: 'pia@example.test', role: 'packer' } })
+    const packer = new Browser('10.0.2.9')
+    const form = await (await packer.fetch('/invite?t=' + new URL(second2.body.link).searchParams.get('t'))).text()
+    const joined = await packer.fetch('/invite', { method: 'POST', csrf: false, headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ _csrf: form.match(/name="_csrf" value="([^"]+)"/)[1], token: new URL(second2.body.link).searchParams.get('t'), name: 'Pia', password: 'packer-password-1' }).toString() })
+    const listed = (await packer.j('/api/apps')).body.apps[0].pages
+    check('a colleague whose profile hides a field does not get the pages that read it', (await packer.fetch(TEAM + board.id)).status === 403 && (await packer.fetch(TEAM + 'pb0a4d2')).status === 403 && listed.length === 0 && joined.headers.get('location').endsWith('/'), JSON.stringify(listed) + ' ' + joined.headers.get('location'))
+    const plainBoard = { ...board, amount: undefined }
+    await side.publisher.pages(shopId, board.id, plainBoard)
+    const forPacker = await (await packer.fetch(TEAM + board.id)).text()
+    check('the page without that field opens to them, and the figure is nowhere in it', forPacker.includes('Order &lt;b&gt;') && !forPacker.includes('321') && (await packer.j('/api/apps')).body.apps[0].pages.map((p) => p.at).join() === TEAM + board.id)
+    check('a page that is replaced keeps its place', (await side.publisher.pages(shopId)).pages.filter((p) => p.recipe.kind).map((p) => p.recipe.id).join() === teamPages.map((p) => p.id).join())
+    check('the owner reads them too, and the activity tells the team from everybody', (await owner.fetch(TEAM + 'pb0a4d0')).status === 200 && /to the team/.test(await (await owner.fetch('/activity')).text()))
+    await side.publisher.forwardWrite({ db: shopId, object: 'orders', op: 'delete', id: order.id })
+    await side.publisher.forwardWrite({ db: shopId, object: 'product', op: 'update', id: product.id, values: { status: product.values.status ?? null } })
+    for (const p of teamPages) online = await side.publisher.pages(shopId, p.id, null)
+    check('taken off, they are gone at once', online.pages.length === 1 && (await member.fetch(TEAM + board.id)).status === 404)
+  }
 
   // ── 8. what is refused ──
   group('what is refused while an app is published')
