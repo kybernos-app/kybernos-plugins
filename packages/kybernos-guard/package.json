@@ -7,16 +7,21 @@
   "type": "module",
   "main": "index.js",
   "scripts": {
-    "test": "node test-guard.mjs && node test-computer-guard.mjs && node test-write-guard.mjs"
+    "test": "node test-guard.mjs && node test-computer-guard.mjs && node test-write-guard.mjs && node test-computer-client.mjs"
   },
   "exports": {
     ".": "./index.js",
+    "./client": "./client.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json"
   },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
     }
   }
 }

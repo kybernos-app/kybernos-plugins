@@ -1651,7 +1651,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
       // line this page cannot edit safely (an expression, a line it does not know) shows the switch greyed, with the reason.
       const kbt2Switch = (e, compact) => {
         const on = e.disabled !== true
-        const why = e.canSwitch === true ? null : (e.switchWhy === 'expression'
+        const why = e.builtin === true && on !== true && e.blocked !== null && e.blocked !== undefined ? kbe(String(e.blocked)) : e.canSwitch === true ? null : (e.switchWhy === 'expression'
           ? kbToolsTxt({ fr: 'Sa ligne « disabled » est une expression dans le fichier de config : modifie-la à la main.', en: 'Its "disabled" line is an expression in the config file: edit it by hand.' })
           : kbToolsTxt({ fr: 'Cette page ne sait pas modifier la ligne de cet outil.', en: 'This page cannot edit this tool’s line.' }))
         const label = on ? kbToolsTxt({ fr: 'Activé', en: 'On' }) : kbToolsTxt({ fr: 'Désactivé', en: 'Off' })
@@ -1659,7 +1659,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
           ? kbToolsTxt({ fr: 'Désactiver sans désinstaller : Kybernos ne le charge plus, la ligne reste dans la config.', en: 'Switch off without uninstalling: Kybernos stops loading it, the line stays in the config.' })
           : kbToolsTxt({ fr: 'Réactiver : Kybernos le charge de nouveau.', en: 'Switch back on: Kybernos loads it again.' }))
         return h('button', { type: 'button', key: 'sw', className: 'kbt2-sw' + (on ? ' on' : ''), role: 'switch', 'aria-checked': on ? 'true' : 'false', 'data-kb': 'tool-switch',
-          'aria-label': kbToolsTxt({ fr: 'Activé : ', en: 'Enabled: ' }) + String(e.label), title: title, disabled: busy !== null || e.canSwitch !== true,
+          'aria-label': kbToolsTxt({ fr: 'Activé : ', en: 'Enabled: ' }) + String(e.label), title: title, disabled: busy !== null || e.canSwitch !== true || why !== null,
           onClick: () => envoyer(e.id, on ? 'disable' : 'enable', false) },
         h('span', { className: 'kbt2-sw-track', 'aria-hidden': 'true' }, h('span', { className: 'kbt2-sw-knob' })),
         compact === true ? null : h('span', { className: 'kbt2-sw-txt' }, busy === e.id + ':' + (on ? 'disable' : 'enable') ? '…' : label))
@@ -1674,7 +1674,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
             const actif = actifs.filter((d) => d.id === e.driver)[0]
             if (primaryOnly !== true) out.push(h('span', { className: 'kbt2-pilote', key: 'actif' }, kbe('Driver') + kbfSep() + kbe(String(actif !== undefined ? actif.label : e.driver))))
           }
-          out.push(h('button', { type: 'button', key: 'rm', className: 'kbo-btn', disabled: busy !== null, 'data-kb': 'tool-revert', title: primaryOnly === true ? kbe('Remove (restore the backup)') : null, style: { whiteSpace: 'nowrap' }, onClick: () => envoyer(e.id, 'revert', false) },
+          if (e.builtin !== true) out.push(h('button', { type: 'button', key: 'rm', className: 'kbo-btn', disabled: busy !== null, 'data-kb': 'tool-revert', title: primaryOnly === true ? kbe('Remove (restore the backup)') : null, style: { whiteSpace: 'nowrap' }, onClick: () => envoyer(e.id, 'revert', false) },
             busy === e.id + ':revert' ? kbe('Removing…') : (primaryOnly === true ? kbe('Remove') : kbe('Remove (restore the backup)'))))
           return out
         }

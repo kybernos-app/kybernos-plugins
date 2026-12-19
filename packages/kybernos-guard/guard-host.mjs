@@ -27,7 +27,7 @@ import {
   scanPromptInjection,
   scanSecrets
 } from './guard-rules.mjs'
-import { computerToolKind, createComputerGuard } from './computer-guard.mjs'
+import { SNAPSHOT_MS, computerToolKind, createComputerGuard, shellVerdict } from './computer-guard.mjs'
 import { writeGuard } from './session-guard.mjs'
 
 /**
@@ -137,6 +137,9 @@ const sessionIdOf = (exec) => {
 /**
  * Creates the guard engine (settings store + sanitised audit ring/log).
  */
+/** How long the approval card of a Computer use step waits: as long as a reading of the screen is trusted, no more. */
+export const ASK_MS = SNAPSHOT_MS
+
 export function createGuardEngine ({ dir, now = () => Date.now() }) {
   const settingsFile = dir ? join(dir, 'settings.json') : null
   const eventsFile = dir ? join(dir, 'events.jsonl') : null
@@ -226,9 +229,9 @@ export function createGuardEngine ({ dir, now = () => Date.now() }) {
     mode: policy.mode
   })
 
-  const computer = createComputerGuard({ now })
+  const computer = createComputerGuard({ now, maxUsd: () => policy.computerMaxUsd })
 
-  return { getSettings, updateSettings, record, listEvents, stats, computer }
+  return { getSettings, updateSettings, record, listEvents, stats, computer, askMs: ASK_MS }
 }
 
 /**
@@ -241,9 +244,40 @@ export function mountGuardHooks (ctx, engine) {
   let hooked = 0
 
   // Computer use (computer-guard.mjs) fails closed and ignores the guard's mode: an error in its rules is a refusal, unlike every other rule of this file.
-  const computerSession = (exec) => str(exec && exec.agent && exec.agent.session && exec.agent.session.id)
+  const agents = new Map() // chat -> the agents that drive for it (the chat's own, its helpers'), so that Stop can cancel their turns
+  // A helper (sub-agent) works for the chat that sent it: one allowance, one Stop. The engine also hands a helper its task as a « user » message, which the model wrote: it is nobody's go.
+  const chatOf = (session) => {
+    let s = session
+    for (let i = 0; i < 8 && isObj(s) && isObj(s.header) && s.header.origin === 'subagent' && str(s.header.parentSession) !== ''; i += 1) {
+      const all = typeof ctx.get === 'function' ? ctx.get('sessions') : undefined
+      const up = all && typeof all.get === 'function' ? all.get(s.header.parentSession) : undefined
+      if (up === undefined || up === null) return str(s.header.parentSession)
+      s = up
+    }
+    return str(s && s.id)
+  }
+  const isComputerUseOn = () => typeof ctx.get !== 'function' || ctx.get('computerUse') !== undefined
+  engine.computerOn = isComputerUseOn
+  const computerSession = (exec) => chatOf(exec && exec.agent && exec.agent.session)
   const computerRecord = (exec, phase, v) => engine.record({ session: sessionIdOf(exec), tool: exec && exec.name, phase, action: v.action, kind: 'computer', ruleId: v.ruleId })
   const computerError = Object.freeze({ action: 'block', ruleId: 'computer-error', reason: { en: 'The Computer use guard could not check this call, so it was refused.', fr: 'Contrôle impossible, action refusée.' } })
+  // The approval card of a Computer use step. It is good for this one call (the engine's « allowed-once » is the only yes there is), and it runs out: after `askMs` the card goes and the answer is
+  // no, so that a card left on a phone does not press a button on a screen that has changed since. Without an approval service the engine itself refuses the `ask`.
+  const askPerson = async (exec, v) => {
+    const plain = { kind: 'ask', reason: v.reason.en, displayReason: v.reason }
+    const approval = typeof ctx.get === 'function' ? ctx.get('approval') : undefined
+    if (approval === undefined || approval === null || typeof approval.request !== 'function' || !exec.agent) return plain
+    const late = new AbortController()
+    const timer = setTimeout(() => late.abort(), engine.askMs)
+    let outcome = 'unavailable'
+    try {
+      outcome = await approval.request({ agent: exec.agent, toolName: exec.name, callId: exec.callId, reason: v.reason.en, displayReason: v.reason, signal: exec.signal ? AbortSignal.any([exec.signal, late.signal]) : late.signal })
+    } catch { outcome = 'unavailable' } finally { clearTimeout(timer) }
+    if (outcome === 'allowed-once' && !late.signal.aborted && !engine.computer.isStopped(computerSession(exec))) return { kind: 'allow' }
+    const why = outcome === 'rejected' ? 'The person refused this step.' : late.signal.aborted ? 'Nobody answered in time, so this step was refused.' : 'This step could not be approved.'
+    engine.record({ session: sessionIdOf(exec), tool: exec.name, phase: 'pre', action: 'block', kind: 'computer', ruleId: late.signal.aborted ? 'computer-ask-expired' : 'computer-ask-refused' })
+    return { kind: 'deny', reason: '[kybernos-guard:' + v.ruleId + '] ' + why + ' Do not try it another way: say what is done and what is left.' }
+  }
   const computerText = (v) => '[kybernos-guard:' + v.ruleId + '] ' + v.reason.en
 
   try {
@@ -252,8 +286,15 @@ export function mountGuardHooks (ctx, engine) {
         let v
         try { v = engine.computer.pre(computerSession(exec), exec.name, exec.arguments) } catch { v = computerError }
         if (v.action !== 'allow') computerRecord(exec, 'pre', v)
+        if (v.action !== 'block' && exec.agent) { const id = computerSession(exec); agents.set(id, (agents.get(id) || new Set()).add(exec.agent)) }
         if (v.action === 'block') return { kind: 'deny', reason: computerText(v) }
-        if (v.action === 'ask') return { kind: 'ask', reason: v.reason.en, displayReason: v.reason }
+        if (v.action === 'ask') return await askPerson(exec, v)
+      }
+      let shell
+      try { shell = shellVerdict(exec && exec.name, exec && exec.arguments, isComputerUseOn) } catch { shell = computerError }
+      if (shell !== null) {
+        computerRecord(exec, 'pre', shell)
+        return shell.action === 'ask' ? await askPerson(exec, shell) : { kind: 'deny', reason: computerText(shell) }
       }
       try {
         const pol = engine.getSettings()
@@ -348,7 +389,18 @@ export function mountGuardHooks (ctx, engine) {
   // A message the person wrote starts a new task: a new Computer use allowance.
   try {
     const offSession = ctx.on('session/event', (session, event) => {
-      try { if (event && event.type === 'user/message' && event.data && event.data.source && event.data.source.kind === 'user') engine.computer.newTask(session && session.id) } catch { /* never break a session */ }
+      try {
+        const data = (event && event.data) || {}
+        if (event.type === 'user/message' && data.source && data.source.kind === 'user') { if (chatOf(session) === session.id) engine.computer.newTask(session.id) }
+        else if (event.type === 'turn/end') { if (chatOf(session) === session.id) { engine.computer.turnEnded(session.id); agents.delete(session.id) } }
+        else if (event.type === 'assistant/message' && isObj(data.usage)) {
+          const u = data.usage
+          const usage = { input: Number(u.inputTokens) || 0, output: Number(u.outputTokens) || 0, cacheRead: Number(u.cacheReadTokens) || 0, cacheWrite: Number(u.cacheWriteTokens) || 0 }
+          const source = (data.message && data.message.source) || {}
+          const price = globalThis[Symbol.for('kybernos.usdOf')] // the Suite's own price list; absent = no known price
+          engine.computer.spend(chatOf(session), typeof price === 'function' ? price(source.provider, source.model, usage) : null, usage.input + usage.output + usage.cacheRead + usage.cacheWrite)
+        }
+      } catch { /* never break a session */ }
     })
     if (typeof offSession === 'function') offs.push(offSession)
   } catch { /* engine without session events */ }
@@ -356,6 +408,18 @@ export function mountGuardHooks (ctx, engine) {
   // Read by the driver's row in the profile (`inject: [computerGuard]`): without both hooks the service is absent, and the driver does not start.
   if (hooked === 2 && typeof ctx.provide === 'function') {
     try { ctx.provide('computerGuard', Object.freeze({ version: 1 })) } catch { /* already provided */ }
+  }
+
+  // Stop: no call passes any more (the rules hold that first), then each turn is cancelled. The engine aborts the call under way and its driver lets go of every key and button it holds.
+  engine.stopComputer = () => {
+    const ids = engine.computer.stop()
+    let cancelled = 0
+    for (const id of ids) {
+      for (const agent of agents.get(id) || []) { try { agent.cancel({ kind: 'user' }); cancelled += 1 } catch { /* already over: the rules refuse what is left */ } }
+      agents.delete(id)
+      engine.record({ session: id.replace(/^session-/, '').slice(0, 40), tool: 'cua', phase: 'pre', action: 'block', kind: 'computer', ruleId: 'computer-stopped' })
+    }
+    return { ok: true, stopped: ids.length, cancelled }
   }
 
   return () => {
@@ -402,6 +466,32 @@ export function mountRoutes (webServer, engine) {
         action: str(p.get('action'))
       })
       return send(res, 200, { ok: true, events, stats: engine.stats() })
+    }
+  })
+
+  // The banner « Kaby is using your Mac » reads this, and its Stop button writes it.
+  add({
+    kind: 'exact',
+    path: '/kybernos-guard/computer',
+    handler: (req, res) => {
+      if (hostOk(req) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
+      if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'method-not-allowed' })
+      if (originOk(req, false) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
+      return send(res, 200, { ok: true, on: typeof engine.computerOn === 'function' && engine.computerOn(), ...engine.computer.status() })
+    }
+  })
+
+  add({
+    kind: 'exact',
+    path: '/kybernos-guard/computer/stop',
+    handler: (req, res) => {
+      if (hostOk(req) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
+      if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'method-not-allowed' })
+      if (originOk(req, true) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
+      // A phone may stop too: this takes power away from Kaby and gives none to the phone, unlike every other write.
+      const refused = writeGuard(req, { phoneMayRead: true })
+      if (refused !== null) return send(res, refused.status, { ok: false, error: refused.error })
+      return send(res, 200, typeof engine.stopComputer === 'function' ? engine.stopComputer() : { ok: false, error: 'no-hooks' })
     }
   })
 

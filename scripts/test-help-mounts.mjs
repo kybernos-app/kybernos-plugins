@@ -51,9 +51,13 @@ const EXEMPT = new Map([
     reason: 'own help on the page: kbln-help-btn + HelpPanel (client.js, kbln-head-row)',
     check: (source) => source.includes('HelpPanel') && source.includes('kbln-help-btn'),
   }],
-  // These three decorate a surface they do NOT own (a chat message's <cite>, the chat queue dock, other bundles' panels):
+  // These decorate a surface they do NOT own (a chat message's <cite>, the chat queue dock, other bundles' panels):
   // measured 0 role="dialog" and 0 settings.section each, so there is no header of their own to hang a pill on. The checks
   // assert exactly that: the day one of them grows a page or a dialog, the exemption fails and it owes the pill.
+  ['kybernos-guard', {
+    reason: 'draws one banner over the page while Computer use acts (what, how much, Stop): no page, no dialog, no header of its own',
+    check: (source) => source.includes('computer-banner') && !source.includes('role="dialog"') && !source.includes('settings.section'),
+  }],
   ['kybernos-refs', {
     reason: 'decorates the <cite> of a chat message: no page, no dialog, no header of its own',
     check: (source) => source.includes('cite') && !source.includes('role="dialog"') && !source.includes('settings.section'),

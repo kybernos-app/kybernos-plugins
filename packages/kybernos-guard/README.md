@@ -20,6 +20,10 @@ The engine's `cua` tool on macOS. Unlike the rest of this package it **fails clo
 - **Asked**: controls whose words send, delete, pay or confirm (about ten languages), Enter outside a search or address field, Cmd+Enter, Delete outside a text, clicks by coordinates, drags, held keys or buttons, a control with no name, the real mouse or keyboard. With approvals off the engine turns these into refusals.
 - **Not covered**: `osascript` typed in a shell tool, and what a page's button really does behind an innocent label.
 
+- **Limits**: 120 steps, 15 minutes and $2 a task (`computerMaxUsd`), helpers included. An approval card runs out after 3 minutes.
+- **Stop**: `client.js` shows « Kaby is using your Mac » with a Stop button (or Control + Option + S); `GET /kybernos-guard/computer`, `POST /kybernos-guard/computer/stop` (the one write a phone may make here).
+- **Shells**: while Computer use is on, commands that drive applications (`osascript`, `shortcuts run`, `automator`…) are refused, and writing such a script asks.
+
 The driver's row waits for the guard (`inject: [computerGuard]`), so without it there is no Computer use at all. The profile rows are in [`docs/dev/computer-use/prototype.md`](../../docs/dev/computer-use/prototype.md).
 
 ## Host routes
@@ -39,7 +43,7 @@ Publishes read-only `globalThis[Symbol.for('kybernos.guard')]` (`{ version: 1, e
 ## Tests
 
 ```bash
-cd packages/kybernos-guard && node test-guard.mjs && node test-computer-guard.mjs && node test-write-guard.mjs
+cd packages/kybernos-guard && node test-guard.mjs && node test-computer-guard.mjs && node test-write-guard.mjs && node test-computer-client.mjs
 ```
 
 ## The vault

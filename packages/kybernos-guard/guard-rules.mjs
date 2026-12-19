@@ -646,6 +646,7 @@ export const DEFAULT_POLICY = Object.freeze({
   detectInjection: true,
   guardBrowser: true,
   browserAllowedDomains: [],
+  computerMaxUsd: 2, // what one Computer use task may spend, in dollars of model calls
   allowRules: []
 })
 
@@ -665,6 +666,7 @@ export function normalisePolicy (raw) {
     detectInjection: o.detectInjection !== false,
     guardBrowser: o.guardBrowser !== false,
     browserAllowedDomains,
+    computerMaxUsd: typeof o.computerMaxUsd === 'number' && o.computerMaxUsd >= 0.1 && o.computerMaxUsd <= 100 ? Math.round(o.computerMaxUsd * 100) / 100 : DEFAULT_POLICY.computerMaxUsd,
     allowRules
   }
 }

@@ -11,25 +11,33 @@ Follows [the spike](spike-cua-2026-12-19.md). It ran in test profiles of its own
 | Can the driver run without the guard? | No: its row waits for the service `computerGuard`. With the guard taken out of the profile, the model is offered no Computer use tool. |
 | Does the approval card work? | Yes, in a real turn with a scripted model: « Click "Send" in KBProbe. », nothing pressed before Approve, pressed after. |
 
-## The profile rows (test profile only)
+## How it is switched on
 
-```yaml
-- id: cua-provider-registry
-  disabled: false
-- id: cua-macos
-  disabled: false
-  inject: [cuaEnabled, computerGuard]
-  config:
-    agentPreset: false
-# one driver only
-- id: computer-use-cua-native
-  disabled: true
-```
+`packages/kybernos-guard/cordis.patch.yml` switches the engine's driver off, makes its row wait for the guard (`inject: [cuaEnabled, computerGuard]`) and takes the program tool away (`agentPreset: false`). Settings › Tools (the switch, and the recommended preset) only writes `disabled: false` on `cua-provider-registry` and `cua-macos` in the profile, and takes the rows of the second driver (`computer-use`, `computer-use-cua-native`, `computer-use-cua-mcp`) out of it, after a dated backup: `packages/kybernos-plugin/computer-use-switch.mjs`. DSH applies it without a restart. macOS only.
+
+## What was added after the first round
+
+| What | How, and what was seen in the sandbox |
+| --- | --- |
+| A shell cannot drive apps around the guard | While Computer use is on, `osascript`, `automator`, `shortcuts run`, `cliclick`, `open x.scpt`, … are refused in every shell-like tool, and writing a script that holds one asks first. A real turn: `osascript -e "return 1+1"` refused. |
+| Stop | Banner button, or Control + Option + S while Kybernos is in front. The rules refuse everything first, then the turn is cancelled. 4000 characters being typed: the last key arrives 0.5 s after Stop (button) and 1.3 s (shortcut), what the app had already been sent; as many keys up as down, no further model call. Nothing starts again before the person writes. |
+| Dollars | `computerMaxUsd` of the guard's settings, $2 a task by default (0.1 to 100). Every model call that reports its tokens counts, a failed task included. A model with no known price is held at 3 million tokens. A helper spends from the chat that sent it. Judged before each step, so the last call can go over. |
+| The card runs out | 3 minutes, as long as a reading of the screen is trusted, then it is a no and the card goes. One yes, one step. |
+| On a phone (390 px, Assistant layout) | Task sent, card refused, card allowed, Stop on a waiting card, Stop while typing, card left to run out: all played. Through the phone link Stop is let in, the settings of the guard are not. |
+
+## « Kaby waits for an answer » on Android
+
+Nothing to add for Computer use. Its card is the engine's own approval, so each one writes `approval/asked` then `approval/decided` in the chat's log, the events `packages/kybernos-mobile/notify.mjs` listens to (branch `claude/project-thread-zzmcen`; server route `/v1/remote/push`, branch `claude/mobile-signup`). To look at when they meet: a notification is sent only for a chat that phone has opened, and after up to 30 s, out of the 3 minutes of the card.
+
+## Before playing it again
+
+The driver needs a real window: the throwaway app opens on the screen of whoever sits at the Mac, and the engine may draw its border and pointer on it. Ask them first, each time. The unit tests open nothing.
 
 ## Left to do
 
-- Settings › Tools still acts on the second driver (its switch, and the recommended preset). It has to act on the rows above.
-- `osascript` in a shell tool also drives applications, with the shell's rules only.
-- Not tried: a real browser, screenshots (Screen Recording is not granted), a real model, the cost in tokens of full readings (`showDiff` is refused).
-- The budget has no dollars, and it counts the time spent waiting for an approval.
-- From the plan, not started: a Stop that is proven, the « Kaby is using your Mac » banner, consent per task.
+- A script already on the disk, or put together in pieces, is not seen by the shell rule; nor is what an outside worker (Claude Code, Codex) runs in its own shell.
+- The shortcut works only while a Kybernos page is in front: a key that works over any app belongs to the desktop shell, which is not in this repository.
+- The banner and the limits cover this Mac. A cloud computer's own screen has its own driver and rules.
+- A second `getApp` on the same app answers `STALE_APP` in the engine: the model has to keep its handle.
+- The time spent waiting for a card counts in the 15 minutes.
+- Not tried: a real browser, screenshots (Screen Recording is not granted), a real model and its real cost, a real phone, the phone link itself (only its marker header).

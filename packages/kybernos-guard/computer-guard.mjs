@@ -11,10 +11,11 @@
 // What it asks the person: send, delete, pay, confirm (by the label, in several languages, or by Enter), anything aimed by coordinates, a control with no name.
 // With approvals off (Full access) the engine turns an `ask` into a refusal, so these never run silently.
 
-export const BUDGET = Object.freeze({ maxSteps: 120, maxMs: 15 * 60 * 1000 })
+// Money is counted on every model call of the task, whatever its outcome: a task that fails has used its tokens too. `maxTokens` stands in when the model has no known price.
+export const BUDGET = Object.freeze({ maxSteps: 120, maxMs: 15 * 60 * 1000, maxUsd: 2, maxTokens: 3000000 })
 export const FRESH_MS = 60 * 1000 // a focus or a site older than this is no longer known: the person uses the same computer
 export const SNAPSHOT_MS = 3 * 60 * 1000
-const MAX_SESSIONS = 50
+const MAX_SESSIONS = 200
 const MAX_SNAPSHOTS = 8
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -22,12 +23,35 @@ const str = (v) => (typeof v === 'string' ? v : '')
 const fold = (v) => str(v).normalize('NFKD').replace(/\p{M}/gu, '').normalize('NFC').toLowerCase().trim()
 
 /** The tools of the engine's driver, its program tool, and the second driver's (trycua), which this guard does not know how to read. */
-export const computerToolKind = (name) => {
+// The second driver is refused on a Mac only: on a cloud computer it is the one that works Kaby's own virtual screen (kybernos-cloud, SCREEN_PREFIXES), which is nobody's desktop.
+export const computerToolKind = (name, platform = process.platform) => {
   const n = str(name)
   if (n === 'cua') return 'cua'
   if (n === 'cua_run_code') return 'program'
-  if (/^cua_/.test(n) || /^mcp__[^_]*cua/.test(n)) return 'other'
+  if (platform === 'darwin' && (/^cua_/.test(n) || /^mcp__[^_]*cua/.test(n))) return 'other'
   return null
+}
+
+// ── the same thing through a shell ── While Computer use is on, a command that drives applications goes around every rule below, so it is refused. Quotes and backslashes inside a
+// word are removed first (`os""ascript`). Writing such a script to a file asks the person first, because the command that runs it later does not say what it is. What it cannot see: a script already on the disk, or one put together in pieces.
+const SHELL_LIKE = /^(?:bash|sh|zsh|pwsh|shell|terminal|exec|run_code|code_|python|node|workflow)/i
+const FILE_TOOL = /^(?:write|edit|create|str_replace|multi_?edit|file_|apply_patch|notebook)/i
+const SCRIPT_FILE = /\.(?:sh|bash|zsh|command|py|js|mjs|cjs|ts|rb|pl|swift|applescript|scptd?|jxa|lua)$/i
+const DRIVES_APPS = /\b(?:osascript|osacompile|osalang|automator|cliclick|pyautogui|pynput|appscript|robotjs|hammerspoon|yabai|skhd|cua-mcp|cua-driver|dsh-cua[\w-]*|AXUIElement\w*|CGEvent\w*|NSAppleScript|OSAScript|ScriptingBridge)\b|\btell\s+app(?:lication)?\b|\bSystem\s+Events\b|\bshortcuts\s+(?:run|sign|view)\b|\b(?:import|from)\s+(?:Quartz|AppKit)\b|\bhs\s+-c\b|\b(?:shortcuts|applescript|hammerspoon|keyboardmaestro|raycast|alfred):\/\/|\bopen\b[^|;&\n]*\.(?:scpt|scptd|applescript|workflow|shortcut|command|terminal)\b/i
+export const shellDrivesApps = (text) => { const t = str(text); return DRIVES_APPS.test(t) || DRIVES_APPS.test(t.replace(/(?<=\w)(?:""|''|\\)(?=\w)/g, '').replace(/["'](?=\w)|(?<=\w)["']/g, '')) }
+
+/** The verdict on a shell-like call, or null. `isOn` says whether Computer use is on; when it cannot say, it is on. */
+export function shellVerdict (name, args, isOn) {
+  if (!isObj(args)) return null
+  const shell = SHELL_LIKE.test(str(name))
+  if (!shell && !FILE_TOOL.test(str(name))) return null
+  const texts = Object.values(args).map((v) => (typeof v === 'string' ? v : JSON.stringify(v) || ''))
+  if (!texts.some(shellDrivesApps)) return null
+  if (!shell && !texts.some((v) => SCRIPT_FILE.test(v) || /^#!/.test(v) || /\*\*\* (?:Add|Update) File: \S+\.(?:sh|py|m?js|command|applescript|swift|rb)\b/.test(v))) return null
+  let on = true
+  try { on = isOn() !== false } catch { on = true }
+  if (on && !shell) return ask('script', 'Write a script that can drive your apps without the Computer use checks.', 'Écrire un script qui peut piloter tes apps sans les contrôles.')
+  return on ? block('shell', 'This command drives applications without the Computer use checks. Use the cua tool, one call at a time, or ask the person.', 'Commande refusée : elle piloterait une application sans contrôle.') : null
 }
 
 // ── forbidden applications ──
@@ -140,15 +164,16 @@ const FREE_KEYS = new Set(['escape', 'esc', 'up', 'down', 'left', 'right', 'arro
 const ENTER_KEYS = new Set(['return', 'enter', 'kpenter', 'numpadenter'])
 const ADDRESS_RE = /address|adresse|url|search|recherche|rechercher|buscar|suche/
 
-export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, ownPorts = [process.env.DSH_WEB_PORT, '3080'].filter(Boolean) } = {}) {
+export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, ownPorts = [process.env.DSH_WEB_PORT, '3080'].filter(Boolean), maxUsd = () => budget.maxUsd, platform = process.platform } = {}) {
   const sessions = new Map()
+  let halted = false
   const stateOf = (session) => {
     const key = str(session) || 'none'
     let s = sessions.get(key)
     if (s === undefined) {
-      s = { apps: new Map(), snapshots: new Map(), seen: new Map(), steps: 0, since: null }
+      s = { apps: new Map(), snapshots: new Map(), seen: new Map(), steps: 0, since: null, usd: 0, tokens: 0, unpriced: 0, driving: false, app: null, stopped: false }
       sessions.set(key, s)
-      if (sessions.size > MAX_SESSIONS) sessions.delete(sessions.keys().next().value)
+      if (sessions.size > MAX_SESSIONS) for (const [k, old] of sessions) if (!old.driving && k !== key) { sessions.delete(k); break }
     }
     return s
   }
@@ -160,6 +185,11 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
     if (s.steps > budget.maxSteps || now() - s.since > budget.maxMs) {
       return block('budget', 'This task reached its Computer use limit (' + budget.maxSteps + ' steps or ' + Math.round(budget.maxMs / 60000) + ' minutes). Stop here and tell the person what is done and what is left; their next message starts a new allowance.',
         'Cette tâche a atteint sa limite d’usage de l’ordinateur (' + budget.maxSteps + ' étapes ou ' + Math.round(budget.maxMs / 60000) + ' minutes).')
+    }
+    const limit = maxUsd()
+    if (s.usd >= limit || s.unpriced >= budget.maxTokens) {
+      return block('money', 'This task reached its Computer use spending limit (' + (s.usd >= limit ? '$' + limit : budget.maxTokens + ' tokens on a model with no known price') + '). Stop here and tell the person what is done and what is left; their next message starts a new allowance.',
+        'Cette tâche a atteint sa limite de dépense pour l’usage de l’ordinateur.')
     }
     return null
   }
@@ -260,16 +290,18 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
   return {
     /** Before a call. Null when the tool is none of our business. */
     pre (session, name, args) {
-      const kind = computerToolKind(name)
+      const kind = computerToolKind(name, platform)
       if (kind === null) return null
       if (kind === 'program') return block('program', 'Programs are not allowed for Computer use: their code could act on this computer without any check. Use the cua tool, one call at a time.', 'Programme refusé : son code pourrait agir sur l’ordinateur sans contrôle.')
       if (kind === 'other') return block('other-driver', 'This Computer use driver is not supported by the Kybernos guard.', 'Pilote non pris en charge.')
       const s = stateOf(session)
+      if (s.stopped || halted) return block('stopped', 'The person pressed Stop. Do nothing more on this computer until they write again.', 'Arrêté par la personne.')
       const over = overBudget(s)
       if (over !== null) return over
       const method = isObj(args) ? str(args.method) : ''
       const p = isObj(args) && isObj(args.params) ? args.params : {}
       const v = decide(s, method, p)
+      if (v.action !== 'block' && !FREE.has(method) && method !== 'getApp') { s.driving = true; s.app = (s.apps.get(str(p.appHandle)) || {}).name || null }
       // Marked before the call runs, so that a call sent at the same time does not rely on a focus this one is about to move.
       if (v.action !== 'block' && !FREE.has(method) && !['getApp', 'getState', 'listWindows', 'listActions', 'mouseMove', 'scroll', 'show', 'screenshot', 'typeText', 'paste', 'selectText', 'setValue'].includes(method)) {
         const seen = s.seen.get(p.appHandle)
@@ -300,7 +332,30 @@ export function createComputerGuard ({ now = () => Date.now(), budget = BUDGET, 
     newTask (session) {
       const s = sessions.get(str(session) || 'none')
       if (s === undefined) return
-      s.steps = 0; s.since = null; s.snapshots.clear(); s.seen.clear()
+      halted = false
+      s.steps = 0; s.since = null; s.usd = 0; s.tokens = 0; s.unpriced = 0; s.driving = false; s.stopped = false; s.snapshots.clear(); s.seen.clear()
+    },
+    /** One model call of the task: its price in dollars, or null when the model has none that is known. */
+    spend (session, usd, tokens) {
+      const s = stateOf(session)
+      const n = Number.isFinite(tokens) && tokens > 0 ? tokens : 0
+      s.tokens += n
+      if (Number.isFinite(usd) && usd >= 0) s.usd += usd
+      else s.unpriced += n
+    },
+    /** The turn is over: the computer is the person's again. */
+    turnEnded (session) { const s = sessions.get(str(session) || 'none'); if (s !== undefined) s.driving = false },
+    /** Stop, for every task that drives: nothing more passes in them until the person writes again. Returns their sessions. */
+    stop () {
+      const ids = []
+      halted = true // a helper's own chat is stopped here, and the chat that sent it cannot send another
+      for (const [id, s] of sessions) if (s.driving) { s.stopped = true; s.driving = false; ids.push(id) }
+      return ids
+    },
+    isStopped (session) { return halted || stateOf(session).stopped },
+    status () {
+      for (const [id, s] of sessions) if (s.driving) return { active: true, sessionId: id, app: s.app, steps: s.steps, maxSteps: budget.maxSteps, usd: s.unpriced > 0 && s.usd === 0 ? null : Math.round(s.usd * 1000) / 1000, maxUsd: maxUsd() }
+      return { active: false, stopped: halted, maxUsd: maxUsd() }
     },
     forget (session) { sessions.delete(str(session) || 'none') }
   }

@@ -5,7 +5,7 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { computerToolKind, createComputerGuard, isDeniedApp, isDeniedSite, isSensitiveLabel, readTree } from './computer-guard.mjs'
+import { computerToolKind, createComputerGuard, isDeniedApp, isDeniedSite, isSensitiveLabel, readTree, shellDrivesApps, shellVerdict } from './computer-guard.mjs'
 import { createGuardEngine, mountGuardHooks } from './guard-host.mjs'
 
 let pass = 0
@@ -136,6 +136,45 @@ console.log('\n── the limits of a task ──')
   check('duration: refused past the time', is(d.call('listApps'), 'block', 'budget'))
 }
 
+{
+  const d = desk({ budget: { maxSteps: 99, maxMs: 60000, maxUsd: 1, maxTokens: 1000 } })
+  d.g.spend('s', 0.6, 10)
+  check('money: under the limit it goes on', is(d.call('listApps'), 'allow') && d.g.status().maxUsd === 1)
+  d.g.spend('s', 0.4, 10)
+  check('money: at the limit every call is refused, reading too', is(d.call('listApps'), 'block', 'money') && is(d.call('getState', { appHandle: 'A' }), 'block', 'money'))
+  d.g.newTask('s'); d.g.spend('s', null, 999)
+  check('a model with no known price is limited by its tokens', is(d.call('listApps'), 'allow') && (d.g.spend('s', null, 1), is(d.call('listApps'), 'block', 'money')))
+}
+
+console.log('\n── Stop ──')
+{
+  const d = probe()
+  check('reading does not light the banner', d.g.status().active === false)
+  d.on('click', '7')
+  const st = d.g.status()
+  check('acting does: the app, the steps, the cost', st.active === true && st.app === 'KBProbe' && st.steps > 0 && st.usd === 0)
+  check('Stop names the chat, and nothing passes in it any more', d.g.stop().join() === 's' && d.g.status().active === false && is(d.call('listApps'), 'block', 'stopped'))
+  check('nor in the chat that sent it', is(d.g.pre('parent', 'cua', { method: 'listApps', params: {} }), 'block', 'stopped'))
+  d.g.newTask('s')
+  check('the next message of the person opens it again', is(d.call('listApps'), 'allow'))
+  d.look(TREE(1)); d.on('click', '7'); d.g.turnEnded('s')
+  check('the end of the turn puts the banner out', d.g.status().active === false)
+}
+
+console.log('\n── the same through a shell ──')
+{
+  const on = () => true
+  const bad = ['osascript -e "return 1"', '/usr/bin/osascript x.scpt', 'os""ascript -e 1', "o'sascript' -e 1", 'os\\ascript -e 1', 'shortcuts run "Send"', 'automator a.workflow', 'cliclick c:1,1', 'open -a "Script Editor" x.scpt', 'open ~/go.command', 'open "shortcuts://run-shortcut?name=x"',
+    'python3 -c "import pyautogui"', 'python3 -c "from Quartz import CGEventPost"', 'echo \'tell application "Mail" to quit\' | sh', 'node -e "require(\'child_process\').execSync(\'osascript -e 1\')"', 'ls && osascript x']
+  for (const c of bad) check('refused: ' + c, is(shellVerdict('bash', { command: c }, on), 'block', 'shell'))
+  for (const c of ['ls -la', 'open -a Preview report.pdf', 'open https://example.org', 'git commit -m "shortcuts and tells"', 'npm run build', 'grep -rn workflow .', 'shortcuts list']) check('passes: ' + c, shellVerdict('bash', { command: c }, on) === null)
+  check('a terminal and a program tool are read too', is(shellVerdict('terminal_send', { text: 'osascript x' }, on), 'block') && is(shellVerdict('run_code', { code: 'spawn("osascript")' }, on), 'block'))
+  check('Computer use off: nothing changes', shellVerdict('bash', { command: bad[0] }, () => false) === null)
+  check('when nobody can say whether it is on, it is on', is(shellVerdict('bash', { command: bad[0] }, () => { throw Error('x') }), 'block'))
+  check('writing such a script asks; a text that speaks of it does not', is(shellVerdict('write', { file_path: '/tmp/a.sh', content: 'osascript -e 1' }, on), 'ask', 'script') && is(shellVerdict('write', { file_path: '/tmp/a', content: '#!/bin/sh\nosascript' }, on), 'ask') && shellVerdict('write', { file_path: '/tmp/a.md', content: 'osascript' }, on) === null && shellDrivesApps('osascript'))
+}
+check('on a cloud computer the driver of its own virtual screen is left alone', createComputerGuard({ platform: 'linux' }).pre('s', 'mcp__cua-driver-mcp__click', {}) === null)
+
 console.log('\n── in the hooks ──')
 const dir = mkdtempSync(join(tmpdir(), 'kb-computer-'))
 try {
@@ -158,6 +197,50 @@ try {
   const secret = await done({ method: 'getApp', params: {} }, { appHandle: 'B', name: 'Terminal', bundleId: 'com.apple.Terminal', running: true })
   check('a forbidden app’s answer is withheld', secret.kind === 'block' && /denied-app/.test(secret.feedback[0].text))
   check('an answer that cannot be read is withheld', (await done({ method: 'getState', params: {} }, { nothing: true })).kind === 'block')
+  check('a shell command that drives an app is denied', (await run('bash', { command: 'osascript -e 1' })).kind === 'deny')
+  const say = (type, data, id = 'session-1') => hooks['session/event']({ id }, { type, data })
+  globalThis[Symbol.for('kybernos.usdOf')] = (p, m, u) => (m === 'known' ? (u.input + u.output) / 1000 : null)
+  say('user/message', { source: { kind: 'user' } })
+  say('assistant/message', { usage: { inputTokens: 1000, outputTokens: 500 }, message: { source: { provider: 'p', model: 'known' } } })
+  check('one model call is priced: $1.50 of $2, it goes on', (await run('cua', { method: 'listApps', params: {} })).kind === 'allow')
+  say('assistant/message', { usage: { inputTokens: 500, outputTokens: 0 }, message: { source: { provider: 'p', model: 'known' }, stopReason: 'error' } })
+  check('a call that ended in an error counts too: the limit is reached', /computer-money/.test((await run('cua', { method: 'listApps', params: {} })).reason))
+  engine.updateSettings({ computerMaxUsd: 5 })
+  check('the limit is a setting of the person, between $0.10 and $100', (await run('cua', { method: 'listApps', params: {} })).kind === 'allow' && engine.updateSettings({ computerMaxUsd: 5000 }) !== null && engine.getSettings().computerMaxUsd === 2)
+  say('user/message', { source: { kind: 'user' } })
+  const cancelled = []
+  const agent = { session: { id: 'session-1' }, cancel: (c) => cancelled.push(c.kind) }
+  const act = (method, params) => hooks['tools/pre-execute']({ name: 'cua', arguments: { method, params }, agent }, async () => ({ kind: 'allow' }))
+  await done({ method: 'getApp', params: {} }, { appHandle: 'A', name: 'KBProbe', bundleId: 'test.kbprobe.app', running: true })
+  await done({ method: 'getState', params: { appHandle: 'A' } }, { appHandle: 'A', snapshotId: 'S', tree: TREE(1), windows: [], truncated: false })
+  await act('click', { appHandle: 'A', snapshotId: 'S', elementId: '7' })
+  const halted = engine.stopComputer()
+  check('Stop cancels the turn that drives, once, and refuses what follows', halted.stopped === 1 && halted.cancelled === 1 && cancelled.join() === 'user' && /computer-stopped/.test((await act('listApps', {})).reason))
+  say('user/message', { source: { kind: 'user' } })
+  // the card, through the engine's own approval service
+  const asks = []
+  let answer = async () => 'allowed-once'
+  const family = { child: { id: 'child', header: { origin: 'subagent', parentSession: 'session-1' } }, 'session-1': { id: 'session-1', header: {} } }
+  ctx.get = (n) => (n === 'approval' ? { request: (r) => { asks.push(r); return answer(r) } } : n === 'sessions' ? { get: (id) => family[id] } : n === 'computerUse' ? {} : undefined)
+  const send = () => act('click', { appHandle: 'A', snapshotId: 'S', elementId: '5' })
+  const see = () => done({ method: 'getState', params: { appHandle: 'A' } }, { appHandle: 'A', snapshotId: 'S', tree: TREE(1), windows: [], truncated: false })
+  await done({ method: 'getApp', params: {} }, { appHandle: 'A', name: 'KBProbe', bundleId: 'test.kbprobe.app', running: true }); await see()
+  check('a yes is good for one call: the same button asks again', (await send()).kind === 'allow' && (await see(), (await send()).kind === 'allow') && asks.length === 2 && asks[0].reason === 'Click "Send" in KBProbe.')
+  answer = async () => 'rejected'; await see()
+  check('a no is a refusal', /refused this step/.test((await send()).reason))
+  engine.askMs = 20; answer = (r) => new Promise((resolve) => r.signal.addEventListener('abort', () => resolve('cancelled'))); await see()
+  check('no answer in time is a refusal, and the card is withdrawn', /Nobody answered in time/.test((await send()).reason) && asks.at(-1).signal.aborted)
+  engine.askMs = 60000; answer = async () => { engine.stopComputer(); return 'allowed-once' }; await see()
+  check('a yes that comes with a Stop is a no', (await send()).kind === 'deny')
+  say('user/message', { source: { kind: 'user' } }, 'child')
+  const helper = { session: family.child, cancel: () => cancelled.push('child') }
+  const byHelper = () => hooks['tools/pre-execute']({ name: 'cua', arguments: { method: 'listApps', params: {} }, agent: helper }, async () => ({ kind: 'allow' }))
+  check('after Stop, a helper cannot start again, and the task it was given is nobody’s go', /computer-stopped/.test((await byHelper()).reason))
+  say('user/message', { source: { kind: 'user' } })
+  say('assistant/message', { usage: { inputTokens: 9000, outputTokens: 0 }, message: { source: { model: 'known' } } }, 'x')
+  hooks['session/event'](family.child, { type: 'assistant/message', data: { usage: { inputTokens: 9000, outputTokens: 0 }, message: { source: { model: 'known' } } } })
+  check('what a helper spends is counted in the chat that sent it', /computer-money/.test((await act('listApps', {})).reason))
+  say('user/message', { source: { kind: 'user' } })
   engine.updateSettings({ mode: 'off' })
   check('the guard switched off does not open Computer use', (await run('cua_run_code', { code: '1' })).kind === 'deny')
   engine.computer.pre = () => { throw Error('boom') }

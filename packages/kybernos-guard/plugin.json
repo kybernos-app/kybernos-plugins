@@ -21,7 +21,8 @@
   "pricing": "free",
   "package": "@local/kybernos-guard",
   "entry": {
-    "host": "index.js"
+    "host": "index.js",
+    "client": "client.js"
   },
   "requires": {
     "kybernos": ">=0.1.0"
