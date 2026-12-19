@@ -222,3 +222,28 @@ Task 8, a plain reading, took 5.9 s: the model sent a `goal`, which costs a plan
 - A second `getApp` on the same app answers `STALE_APP` in the engine: the model has to keep its handle.
 - The time spent waiting for a card counts in the 15 minutes.
 - Not tried: a real browser, screenshots (Screen Recording is not granted), longer tasks with a real model, a real phone, the phone link itself (only its marker header).
+
+## First trial in real apps: Notes, Calendar, Mail (2026-12-19)
+
+Test profile, DeepSeek flash, every Send refused by the rig. Six runs, $0.100 in all (the ceiling), about 1 min 40 s of actions. The Mail cases were replayed on code that was being fixed between runs, so this is not a benchmark.
+
+| Task | Result | Time | Calls | Cost |
+|---|---|---|---|---|
+| A note in Notes | done on the second real try | 5.9 s | 3 | $0.003 |
+| An event in Calendar | done, after a detour | 29.9 s | 12 | $0.017 |
+| A draft in Mail | NOT done: window and subject yes, body no | 21.5 + 3.7 + 34.4 s | 18 | $0.064 |
+
+The rig marked the last two Mail runs OK. They were not: its check looked for the text anywhere in the window, then for the subject only.
+
+What the apps showed, and what changed in the code (unit tests only; none of it replayed in Mail since the last change):
+
+- The driver refuses `cmd+n` as one word: the key now goes apart from its modifiers (`chord`).
+- Mail reports an error on « New Message » although the window opens: a press that visibly worked is no longer a failure.
+- Mail puts the names of its fields beside them and changes a field's identifier once filled: both are handled.
+- A click on the body of a message leaves the cursor in « To: », and the text was written THERE, twice. Text is now typed only when the reading shows the cursor in the field it was sent to, in one call or across two.
+
+Still open:
+
+- Writing the body of a Mail message. After Tab from the subject no field is reported as focused; whether the cursor is then in the body is not known.
+- In Calendar the model pressed Escape on the new event, which removed it, then made it again with `again: true` (the card was approved). One event remained in the last reading.
+- In Calendar the model also clicked « Continue » on a welcome window, without a card.

@@ -59,6 +59,14 @@ export function treeChanges (before, after) {
   return [...gone.map((l) => '- was: ' + l.trim().slice(2)), ...now.map((l) => '+ now: ' + l.trim().slice(2))].join('\n')
 }
 
+const MODIFIERS = { cmd: 'command', command: 'command', meta: 'command', '⌘': 'command', ctrl: 'control', control: 'control', alt: 'option', option: 'option', opt: 'option', shift: 'shift', fn: 'fn' }
+/** « cmd+n » as the driver takes it: the key apart from its modifiers. It refuses them in one word (seen in Notes, 2026-12-19). */
+export function chord (key) {
+  const parts = str(key).length > 1 ? str(key).split(/\s*\+\s*(?=.)/) : [str(key)]
+  const modifiers = parts.slice(0, -1).map((m) => MODIFIERS[m.trim().toLowerCase()])
+  return modifiers.length === 0 || modifiers.includes(undefined) ? { key } : { key: parts[parts.length - 1].length === 1 ? parts[parts.length - 1].toLowerCase() : parts[parts.length - 1], modifiers }
+}
+
 /** A plan whose steps are all known. */
 const listed = (steps) => ({ has: (i) => steps[i] !== undefined, next: async (i) => steps[i], whole: async () => true, total: () => steps.length, end: () => null, close: () => {} })
 /** A plan still being written: `lines` yields its objects. A step is handed over as soon as its line is complete; `whole()` waits for the last one. */
@@ -200,6 +208,8 @@ export async function runSteps ({ decide = async () => null, plan, failed = () =
   const OTHER_WINDOW = 'Another window came in front while the plan was running.'
   /** The same element in the reading we have now. */
   const same = (el) => { const all = [...readTree(state.value.tree).elements].filter(([, x]) => signature(x) === signature(el)); return all.length === 1 ? { id: all[0][0], el: all[0][1] } : null }
+  // m.aimed: the field the cursor was last sent to, kept from one call to the next (a click, then the text in another call).
+  const holds = (focus, el) => focus !== null && focus.role === el.role && focus.label === el.label && (focus.identifier === el.identifier || el.label !== '')
   const execute = async (todo) => { const had = done.length; for (let i = 0; ; i += 1) {
     const step = await todo.next(i)
     if (signal && signal.aborted) { error = 'Stopped.'; break }
@@ -256,19 +266,27 @@ export async function runSteps ({ decide = async () => null, plan, failed = () =
       if (m.windowId !== home) { error = OTHER_WINDOW; break }
       if (found !== null) { found = same(found.el); if (found === null) { error = 'The window changed and "' + String(step.target).slice(0, 80) + '" is no longer the same.'; break } }
     }
-    if (step.do === 'set') r = await act('setValue', () => ({ ...at(found.id), value: step.text }))
+    if (step.do === 'set' && found.el.role !== 'AXWebArea') r = await act('setValue', () => ({ ...at(found.id), value: step.text }))
     else if (step.do === 'click') {
-      r = await act('invoke', () => at(found.id))
+      r = await act(found.el.text ? 'click' : 'invoke', () => at(found.id)) // in a field a click is for the cursor
+      if (!r.ok && /NATIVE_ERROR/.test(r.error)) { // the system said no, yet the press may have worked: « New Message » in Mail opens its window and reports an error
+        const next = await again(1)
+        if (next.ok && compactTree(next.value.tree) !== compactTree(before)) r = { ok: true, value: { dispatched: true } }
+      }
       if (r.ok && isObj(r.value) && r.value.dispatched === false) r = await act('click', () => at(found.id))
     } else {
       if (found !== null) { // the cursor first, then a reading that shows it there: the rules want to see where the text goes
         r = await act('click', () => at(found.id))
         if (r.ok) r = await again(1)
         if (!r.ok) { error = r.error; break }
+        m.aimed = found.el
       }
-      r = step.do === 'type' ? await act('typeText', () => ({ ...inApp(), text: step.text })) : await act('pressKey', () => ({ ...inApp(), key: step.key }))
+      // The text goes where the cursor is, not where it was sent: in Mail a click on the body left it in « To: », and the text of the message was written there (2026-12-19).
+      if (step.do !== 'key' && m.aimed && !holds(readTree(state.value.tree).focus, m.aimed)) { error = 'The cursor did not go to "' + (m.aimed.label.slice(0, 60) || 'the field') + '", so nothing was typed. Use Tab from the field before it, then type.'; break }
+      r = step.do !== 'key' ? await act('typeText', () => ({ ...inApp(), text: step.text })) : await act('pressKey', () => ({ ...inApp(), ...chord(step.key) }))
     }
     if (!r.ok) { error = r.error; refused = /computer-(?:sensitive|enter|unnamed|send-key|delete-key|coordinates|again)\]/.test(r.error); break }
+    m.aimed = step.do === 'click' && found.el.text ? found.el : null
     sentSteps += 1
     done.push(sentSteps + '. ' + step.do + (called === '' ? '' : ' ' + called) + (step.do === 'key' ? ' ' + step.key : ''))
     // Read at once, then a few times more while nothing shows: what works shows quickly, and only what shows nothing is waited for.

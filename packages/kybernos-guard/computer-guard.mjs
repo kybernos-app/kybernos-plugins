@@ -157,7 +157,7 @@ export function parseTreeLine (line) {
   const rest = m[4].replace(/("(?:[^"\\]|\\.)*")|\sactions=\[(?:"(?:[^"\\]|\\.)*"|[^\]"])*\]/g, (all, quoted) => quoted || '')
   const bare = rest.replace(/(?:([A-Za-z]+)=|(= ))?("(?:[^"\\]|\\.)*")/g, (all, key, eq, quoted) => { const k = key || (eq ? 'value' : 'title'); if (texts[k] === undefined) texts[k] = unquote(quoted); return ' ' })
   const subrole = (/\bsubrole=(\S+)/.exec(bare) || [])[1] || ''
-  const isText = TEXT_ROLES.has(m[3])
+  const isText = TEXT_ROLES.has(m[3]) || (m[3] === 'AXWebArea' && texts.url === 'about:blank') // the body of a message being written, in Mail: a page of its own
   const name = [texts.title, texts.description, texts.help, texts.placeholder].filter(Boolean).join(' ').slice(0, 400) // the label without the value, which a press may change
   return {
     level: m[1].length / 2,
@@ -194,6 +194,8 @@ export function readTree (tree) {
     for (const up of open) if (up.own === '' && !up.text && el.label !== '' && up.label.length < 200) up.label = (up.label + ' ' + el.label).trim()
     const up = open[open.length - 1]
     if (el.text && el.name === '' && ((last !== null && last.level === el.level && last.role === 'AXStaticText' && saysPassword(last.label)) || (up !== undefined && ['AXGroup', 'AXCell', 'AXRow'].includes(up.role) && saysPassword(up.name)))) el.secure = true
+    // A form often has its words beside the field, not on it (« Subject: » in Mail).
+    if (el.text && el.name === '' && last !== null && last.level === el.level && last.role === 'AXStaticText' && /^.{1,40}[:：]$/.test(last.label.trim())) el.name = el.label = last.label.trim().replace(/\s*[:：]$/, '')
     const inside = open.some((x) => x.secure)
     if (inside || el.secure) { el.secure = true; secrets.set(at, { el, inside }) }
     last = el

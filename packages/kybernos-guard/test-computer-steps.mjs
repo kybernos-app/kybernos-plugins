@@ -9,7 +9,7 @@ import { candidates, DECISION_RULES, findElement } from './computer-match.mjs'
 import { appVersion } from './computer-recipes.mjs'
 import { argumentReader } from './computer-stream.mjs'
 import { instantRequest, readRunning } from './computer-instant.mjs'
-import { actionable, closing, compactTree, fillSentence, MAX_STEPS, readSteps, renderSteps, treeChanges, worksIn } from './computer-steps.mjs'
+import { actionable, closing, chord, compactTree, fillSentence, MAX_STEPS, readSteps, renderSteps, treeChanges, worksIn } from './computer-steps.mjs'
 
 let pass = 0
 let fail = 0
@@ -47,8 +47,10 @@ function desk ({ answer = async () => 'allowed-once', onPress = () => {}, onRead
     const id = p.elementId
     if (method === 'setValue') { if (w.lock) return { dispatched: true }; if (id === '1') w.message = p.value; else w.search = p.value; return { dispatched: true } }
     if (method === 'invoke') { onPress(w, id); return { dispatched: id !== '7' } }
+    if (method === 'click' && w.stuck) return { dispatched: true }
     if (method === 'click') { w.focus = Number(id); return { dispatched: true } }
     if (method === 'typeText') { if (w.focus === 1) w.message += p.text; else w.search += p.text; return { dispatched: true } }
+    if (method === 'pressKey' && p.key.length > 1 && p.key.includes('+')) throw Error('INVALID_ARGUMENT: Unknown key name: ' + p.key) // the real driver's answer
     if (method === 'show') return { dispatched: true, windowId: w.window, foregroundChanged: true }
     return { dispatched: true }
   }
@@ -511,6 +513,35 @@ const pw = desk(); pw.w.extra = ['  - [20] AXStaticText "Password"', '  - [21] A
   let read = false
   const step = await par.later[0][1]({ step: 1, agent: par.agent, messages: [person], signal: new AbortController().signal }, async () => { for (let i = 0; i < 100 && !read; i += 1) { await new Promise((resolve) => setTimeout(resolve, 5)); read = par.sent.includes('getState') } return { kind: 'enter', messages: [person] } })
   check('the window is read while the engine prepares the step, once', read && step.messages.length === 2 && par.sent.filter((m) => m === 'getApp').length === 1, par.sent)
+}
+
+console.log('shortcuts')
+{
+  const is = (k, key, ...m) => { const c = chord(k); return c.key === key && JSON.stringify(c.modifiers || []) === JSON.stringify(m) }
+  check('the key apart from its modifiers, as the driver takes them', is('cmd+n', 'n', 'command') && is('Cmd+Shift+D', 'd', 'command', 'shift') && is('ctrl+shift+Tab', 'Tab', 'control', 'shift') && is('Enter', 'Enter') && is('+', '+') && is('cmd++', '+', 'command') && is('foo+n', 'foo+n'))
+  const d = desk({ onPress: visible }); await d.run([{ do: 'type', target: 'Message', text: 'a' }])
+  const r = await d.run([{ do: 'key', key: 'cmd+s' }])
+  check('a shortcut goes through the driver', r.ok && d.sent.includes('pressKey'), r.error)
+}
+
+console.log('what Mail showed (2026-12-19)')
+{
+  const t = '- AXStaticText = "Subject:"\n- [7] AXTextField value="" id="Mail.subjectField"\n- AXStaticText = "3 results"\n- [8] AXTextField value=""\n- [2] AXWebArea "message body" url="about:blank"\n- [3] AXWebArea "Page" url="https://example.org/"'
+  const els = readTree(t).elements
+  check('a field takes the words beside it when they end with a colon, the body of a message is a field, a page is not', els.get('7').label === 'Subject' && els.get('8').label === '' && els.get('2').text && !els.get('3').text)
+  const d = desk({ onPress: (w, id) => { w.extra = ['  - [20] AXStaticText "New window"']; throw Error('NATIVE_ERROR: Accessibility perform AXPress failed with error -25205') } })
+  const r = await d.run([{ do: 'click', target: 'Refresh' }, { do: 'set', target: 'Message', text: 'a' }])
+  check('a press that worked and reported an error: the plan goes on', r.ok && d.w.message === 'a', r.error)
+  const e = desk({ onPress: () => { throw Error('NATIVE_ERROR: no') } })
+  const no = await e.run([{ do: 'click', target: 'Refresh' }, { do: 'set', target: 'Message', text: 'a' }])
+  check('one that showed nothing stops, as before', !no.ok && e.w.message === '', no.error)
+  const f = desk(); f.w.stuck = true; f.w.focus = 3
+  const split = await f.run([{ do: 'click', target: 'Message' }, { do: 'type', text: 'my text' }]), one = await f.run([{ do: 'type', target: 'Message', text: 'my text' }])
+  const apart = desk(); apart.w.stuck = true; apart.w.focus = 3
+  await apart.run([{ do: 'click', target: 'Message' }])
+  const later = await apart.run([{ do: 'type', text: 'my text' }])
+  check('the same when the click and the text come in two calls', !later.ok && apart.w.search === '' && !apart.sent.includes('typeText'), later.error)
+  check('a cursor that did not move: nothing is typed in the field it was in', !split.ok && !one.ok && f.w.message === '' && f.w.search === '' && /cursor did not go/.test(split.error) && !f.sent.includes('typeText'), [split.error, one.error])
 }
 
 console.log('a sentence with places to fill')
