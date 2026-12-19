@@ -46,7 +46,7 @@
     "kybernos-flow": [],
     "kybernos-free-llms": [],
     "kybernos-gate": [],
-    "kybernos-guard": [],
+    "kybernos-guard": ["ne pas enregistrer"],
     "kybernos-vault": [],
     "kybernos-hub": [],
     "kybernos-knowledge": [],

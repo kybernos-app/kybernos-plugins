@@ -69,8 +69,11 @@ export const CORE_TOOLS = [
   // The answer to a comment left on a file or a page (kybernos-maquettes): a comment can arrive in any chat, a coding one
   // included, and its message asks for this tool by name (live check 2026-12-18: hidden in a « code » session, Kaby could not answer).
   'maquette_comment_reply',
-  // What Kaby asks the person's phone to do (kybernos-mobile, phone-actions.mjs): « call Samir » can be said in any chat open in the phone app. The phone asks the person before anything opens.
+  // What Kaby asks the person's phone to do (kybernos-mobile, phone-actions.mjs): « call Samir » can be said in any chat open in the phone app. The app opens filled in; the person makes the last gesture there.
   'phone_open', 'phone_calendar',
+  // Computer use: registered only while the person has it on, and held by kybernos-guard. A prompt that reads as « office » hid it
+  // (trial with a real model, 2026-12-19), so the switch was on and the session had no tool.
+  'cua', 'computer_do',
 ]
 
 /** The workspace's @kaby.app addresses and numbers (`assets-tools.mjs`) and its CRM (`crm-store.mjs`): their prompt sections are always given, so their tools must be too. */
@@ -475,7 +478,7 @@ const capabilityCommand = (message) => {
 
 const capabilityOf = (name) => {
   if (/^mcp__playwright-mcp__(?!.*__)[A-Za-z0-9_-]{1,80}$/.test(name)) return 'browser'
-  if (name === 'cua_run_code' || /^(?:mcp__cua-driver-mcp__|cua_driver_native__)(?!.*__)[A-Za-z0-9_-]{1,80}$/.test(name)) return 'computer'
+  if (name === 'cua' || name === 'cua_run_code' || /^(?:mcp__cua-driver-mcp__|cua_driver_native__)(?!.*__)[A-Za-z0-9_-]{1,80}$/.test(name)) return 'computer'
   return null
 }
 

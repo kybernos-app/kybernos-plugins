@@ -28,6 +28,7 @@ const ASKED = new Map([
   ['plugin_manager', ['changer les plugins de Kybernos', 'change the plugins of Kybernos']],
   ['site_publish', ['mettre une page en ligne', 'put a page online']],
   ['site_remove', ['retirer une page en ligne', 'take a page offline']],
+  ['cua', ['agir sur cet ordinateur (souris, clavier, fenêtres)', 'act on this computer (mouse, keyboard, windows)']],
   ['cua_run_code', ['lancer un programme qui peut agir sur tout cet ordinateur', 'run a program that can act on this whole computer']],
   ['connections_execute', ['agir sur une application connectée', 'act on a connected app']],
   ['cloud_computer_task', CLOUD], ['computer_task', CLOUD], ['computer_exec', CLOUD], ['computer_write', CLOUD],

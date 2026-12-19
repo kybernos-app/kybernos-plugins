@@ -86,6 +86,7 @@ import { installerSecoursContexte } from './secours-contexte.mjs'
 import { mountShellCompressor } from './shell-compress.mjs'
 import { mountToolProfiles, mountWorkerExecutionGuard, readHarnessWorkerPolicy } from './tool-profiles.mjs'
 import { setSwitch as toolsSetSwitch, switchOf as toolsSwitchOf } from './tools-patch.mjs'
+import { computerUseState, setComputerUse } from './computer-use-switch.mjs'
 import { poserForceProposition } from './agents-proposition.mjs'
 import { translateBatch as i18nTranslateBatch, modelList as i18nModelList } from './i18n-translate.mjs'
 import { createI18nStore, serveI18nStore } from './i18n-store.mjs'
@@ -3871,6 +3872,7 @@ function boot(ctx) {
       // par défaut, comme avant ce correctif).
       const taskModel = typeof task.model === 'string' ? task.model.trim() : ''
       const slash = taskModel.indexOf('/')
+      let modelReady = reused === true || slash <= 0 // nothing to wait for
       if (reused === false && slash > 0 && typeof sc.selectModel === 'function') {
         try {
           const selRes = await sc.selectModel({
@@ -3881,7 +3883,7 @@ function boot(ctx) {
           if (selRes !== null && typeof selRes === 'object' && selRes.ok === false) {
             const msg = selRes.error !== null && selRes.error !== undefined && selRes.error.message !== undefined ? String(selRes.error.message) : String(selRes.error || 'refused')
             console.error('[kybers] task ' + String(task.id) + ': model selection ' + taskModel + ' refused (' + msg + ') — firing with the default model')
-          }
+          } else if (selRes !== null && typeof selRes === 'object' && (selRes.ok === true || (selRes.selected !== null && typeof selRes.selected === 'object'))) modelReady = true
         } catch (e) {
           console.error('[kybers] task ' + String(task.id) + ': model selection ' + taskModel + ' refused (' + String((e && e.message) || e) + ') — firing with the default model')
         }
@@ -3924,8 +3926,8 @@ function boot(ctx) {
         kbTeamRunRoots.add(sessionId)
         if (kbTeamRunRoots.size > 200) kbTeamRunRoots.delete(kbTeamRunRoots.values().next().value)
       }
-      // Laisse la sélection durable se propager avant l'assemblage du tour.
-      await new Promise((resolve) => setTimeout(resolve, 750))
+      // The engine answers with the choice once it is written in the chat; only an answer that does not say so is given time (it was 750 ms for every run until 2026-12-19).
+      if (modelReady !== true) await new Promise((resolve) => setTimeout(resolve, 750))
       const controller = new AbortController()
       const ack = await sc.prompt({
         requestId,
@@ -5213,16 +5215,21 @@ function boot(ctx) {
     // Coût estimé (EUR) d'un fait réel : split de tokens × tarif models.dev (USD/Mtok),
     // au taux par défaut. Null quand le tarif du modèle ou le split est inconnu —
     // jamais 0 : « — » reste plus honnête qu'un faux zéro.
-    const costEurOfFact = (fact) => {
-      if (fact === null || fact === undefined || typeof fact !== 'object') return null
-      const u = fact.usage !== null && fact.usage !== undefined && typeof fact.usage === 'object' ? fact.usage : null
-      const price = priceFor(fact.provider, fact.model)
+    let usdAskedAt = 0
+    const usdOf = (provider, model, usage) => {
+      const u = usage !== null && usage !== undefined && typeof usage === 'object' ? usage : null
+      if (priceIndex === null && Date.now() - usdAskedAt > 600000) { usdAskedAt = Date.now(); refreshPrices().catch(() => null) } // known from the next call on
+      const price = priceFor(provider, model)
       if (price === null || u === null) return null
       const rates = [price.input, price.output, price.cacheRead, price.cacheWrite].filter((r) => typeof r === 'number')
       if (rates.length === 0) return null
       const per = (n, rate) => (typeof n === 'number' && typeof rate === 'number' ? (n / 1e6) * rate : 0)
-      const usd = per(u.input, price.input) + per(u.output, price.output) + per(u.cacheRead, price.cacheRead) + per(u.cacheWrite, price.cacheWrite)
-      return usd * DEFAULT_USD_EUR
+      return per(u.input, price.input) + per(u.output, price.output) + per(u.cacheRead, price.cacheRead) + per(u.cacheWrite, price.cacheWrite)
+    }
+    const costEurOfFact = (fact) => {
+      if (fact === null || fact === undefined || typeof fact !== 'object') return null
+      const usd = usdOf(fact.provider, fact.model, fact.usage)
+      return usd === null ? null : usd * DEFAULT_USD_EUR
     }
 
     // ── token usage of one session, from the projection cache ───────────────
@@ -14226,13 +14233,10 @@ function boot(ctx) {
             { id: 'browser-use-devtools', name: '@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp', label: 'Chrome DevTools MCP',
               config: { userDataDir: nodePathJoin(dshHomeSync(), 'kybernos', 'browser-profile') } },
             { id: 'browser-use-stagehand', name: '@deepseek-ai/dsh-experimental-browser-use-stagehand-native', label: 'Stagehand' } ] },
-        { id: 'computer-use', group: 'exp', label: 'Computer Use',
-          registry: { id: 'computer-use', name: '@deepseek-ai/dsh-computer-use' },
-          slot: 'computerUse', prefix: 'cua_driver_native__', toolCount: 55,
-          needs: 'Screen Recording + Accessibility (System Settings > Privacy).',
-          drivers: [
-            { id: 'computer-use-cua-native', name: '@deepseek-ai/dsh-experimental-computer-use-cua-driver-native', label: 'Cua native driver', def: true },
-            { id: 'computer-use-cua-mcp', name: '@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp', label: 'Cua Driver MCP' } ] },
+        // The engine ships its driver: nothing to install, the profile only says on or off (computer-use-switch.mjs). It runs with kybernos-guard or not at all.
+        { id: 'computer-use', group: 'exp', label: 'Computer Use', engine: '@deepseek-ai/dsh-cua-macos',
+          slot: 'computerUse', prefix: 'cua', toolCount: 1, supported: process.platform === 'darwin',
+          needs: 'Uses the apps of this Mac, one checked step at a time. Asks before sending, deleting or paying. Needs Accessibility + Screen Recording (System Settings > Privacy).' },
         { id: 'auto-review', group: 'exp', label: 'Auto review', known: false,
           why: 'An engine capability (the current model reviews its own work): no package to mount from this plugin.' },
         { id: 'codex', group: 'ext', label: 'Codex', workers: true, connection: '@deepseek-ai/dsh-subagent-codex' },
@@ -14279,6 +14283,14 @@ function boot(ctx) {
         fallbackNames: e.registry !== undefined ? [e.registry.name] : [],
         ids: e.mcp !== undefined ? [e.mcp.id] : []
       })
+      // A tool the engine ships (Computer Use): null when it can be switched on here, else the sentence that says why not.
+      const kbToolsEngineReady = (e) => {
+        if (globalThis[Symbol.for('kybernos.guard')] === undefined) return 'Computer Use only runs with the security guard: switch kybernos-guard on first.'
+        try {
+          for (let dir = dirname(realpathSync(process.argv[1])); dir !== dirname(dir); dir = dirname(dir)) if (existsSync(nodePathJoin(dir, 'node_modules', e.engine))) return null
+        } catch (err) { /* told below */ }
+        return 'This version of the engine has no Computer Use driver.'
+      }
       const kbToolsSwitchRefusal = (why, label) => (why === 'no-row' ? label + ' is not mounted in this profile: nothing to switch.'
         : (why === 'expression' ? 'The "disabled" line of ' + label + ' is an expression (!!js) in the config file: only its owner can change it, edit it by hand.'
           : 'Could not check the change before writing it: nothing was written.'))
@@ -14286,8 +14298,9 @@ function boot(ctx) {
       // config stay. Dated backup first (its own name, so "Remove (restore the backup)" never restores a switch), then an atomic rewrite that keeps
       // the file's mode. DSH reloads the file by itself a few seconds later.
       const kbToolsSwitchWrite = (cur, entry, raw, off, dry) => {
-        if (raw === null) return { ok: false, error: 'no config file in ' + cur.profile }
-        const res = toolsSetSwitch(raw, kbToolsSwitchTarget(entry), off)
+        if (raw === null && entry.engine === undefined) return { ok: false, error: 'no config file in ' + cur.profile }
+        if (entry.engine !== undefined && off !== true && kbToolsEngineReady(entry) !== null) return { ok: false, error: kbToolsEngineReady(entry) }
+        const res = entry.engine !== undefined ? setComputerUse(raw, off !== true) : toolsSetSwitch(raw, kbToolsSwitchTarget(entry), off)
         if (res.ok !== true) return { ok: false, error: kbToolsSwitchRefusal(res.error, entry.label) }
         const action = off ? 'disable' : 'enable'
         const path = kbToolsPatchPath(cur.profile)
@@ -14298,7 +14311,7 @@ function boot(ctx) {
         const backupName = 'cordis.patch.yml.bak-outils-onoff-' + entry.id + '-' + kbToolsStamp()
         const temp = path + '.tmp-' + String(process.pid) + '-' + Date.now().toString(36)
         try {
-          writeFileSync(joinPath(joinPath(bkDir, cur.profile), backupName), raw, 'utf8')
+          writeFileSync(joinPath(joinPath(bkDir, cur.profile), backupName), raw === null ? '' : raw, 'utf8')
           let mode = null
           try { mode = statSync(path).mode & 0o777 } catch (e) { mode = null }
           writeFileSync(temp, res.after, 'utf8')
@@ -14318,12 +14331,14 @@ function boot(ctx) {
         const entries = KB_TOOLS_CATALOG.map((e) => {
           const isConn = e.connection !== undefined
           const isMcp = e.mcp !== undefined
-          const mounted = e.registry !== undefined ? (txt.indexOf(e.registry.name) !== -1) : (isConn ? (txt.indexOf(e.connection) !== -1) : (isMcp ? (txt.indexOf(e.mcp.id) !== -1) : null))
+          const mounted = e.engine !== undefined ? true : e.registry !== undefined ? (txt.indexOf(e.registry.name) !== -1) : (isConn ? (txt.indexOf(e.connection) !== -1) : (isMcp ? (txt.indexOf(e.mcp.id) !== -1) : null))
           let driver = null
           if (Array.isArray(e.drivers)) for (let i = 0; i < e.drivers.length; i++) if (txt.indexOf(e.drivers[i].name) !== -1) { driver = e.drivers[i].id; break }
           // On/off, read the way the loader reads the file (the row's own `disabled`, or a patch entry aimed at its id): `disabled` is
           // true when the row stays in the file but DSH does not load it; `canSwitch` false says why not in `switchWhy`.
-          const sw = mounted === true ? toolsSwitchOf(txt, kbToolsSwitchTarget(e)) : { disabled: null, can: false, why: 'no-row' }
+          const eng = e.engine !== undefined ? computerUseState(txt) : null
+          const sw = eng !== null ? { disabled: eng.on === null ? null : eng.on !== true, can: eng.can, why: eng.why }
+            : mounted === true ? toolsSwitchOf(txt, kbToolsSwitchTarget(e)) : { disabled: null, can: false, why: 'no-row' }
           return {
             id: e.id, group: e.group, label: e.label,
             disabled: sw.disabled, canSwitch: sw.can, switchWhy: sw.why, worker: e.workers === true,
@@ -14333,7 +14348,7 @@ function boot(ctx) {
             toolCount: e.toolCount !== undefined ? e.toolCount : null,
             needs: e.needs !== undefined ? e.needs : null,
             why: e.why !== undefined ? e.why : null,
-            mounted, driver,
+            mounted, driver, builtin: e.engine !== undefined, blocked: e.engine !== undefined ? kbToolsEngineReady(e) : null,
             packages: e.registry !== undefined
               ? [e.registry.name].concat(Array.isArray(e.drivers) ? e.drivers.map((d) => d.name) : [])
               : (isConn ? [e.connection] : []),
@@ -14406,9 +14421,10 @@ function boot(ctx) {
         const entry = KB_TOOLS_CATALOG.filter((e) => e.id === family)[0]
         if (entry === undefined) return { ok: false, error: 'unknown family: ' + family }
         const path = kbToolsPatchPath(cur.profile)
-        if (b.action === 'disable' || b.action === 'enable') {
+        // « Install » (the recommended preset) and « remove » of a tool the engine ships are its switch: a backup put back would undo the rest of the file too.
+        if (b.action === 'disable' || b.action === 'enable' || entry.engine !== undefined) {
           if (entry.known === false || entry.supported === false) return { ok: false, error: entry.why !== undefined ? entry.why : 'unsupported tool' }
-          return kbToolsSwitchWrite(cur, entry, kbToolsReadPatch(cur.profile), b.action === 'disable', b.dry === true)
+          return kbToolsSwitchWrite(cur, entry, kbToolsReadPatch(cur.profile), b.action === 'disable' || b.action === 'revert', b.dry === true)
         }
         if (b.action === 'revert') {
           const want = 'cordis.patch.yml.bak-outils-' + entry.id + '-'
@@ -14578,6 +14594,8 @@ function boot(ctx) {
     // Bundles that write files into a session's project (Motion) ask the core where a session may work and whether a
     // path is allowed (resolve-then-compare, symlinks included), instead of each re-deriving it. Read on every call by
     // the other bundles; absent, they fall back to their own store.
+    // The price of one model call in dollars, for the guard's spending limit on Computer use; null when the model has no known price.
+    try { globalThis[Symbol.for('kybernos.usdOf')] = usdOf } catch (e) { /* a frozen global: the guard counts tokens instead */ }
     try { globalThis[Symbol.for('kybernos.workspace')] = { sessionCwd: kbSessionCwd, pathAllowed: cheminAutorise } } catch (e) { /* a frozen global: the other bundles degrade */ }
     if (ctx.get('webServer') !== undefined) mountWebRoutes(ctx.get('webServer'))
     else ctx.inject(['webServer'], (hostCtx) => mountWebRoutes(hostCtx.webServer))
