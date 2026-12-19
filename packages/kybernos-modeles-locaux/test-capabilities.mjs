@@ -28,7 +28,7 @@ console.log('capabilities')
   let threw = 0
   for (const bad of [{ capability: 'OCR!', id: 'a', run () {} }, { capability: 'ocr', id: '', run () {} }, { capability: 'ocr', id: 'a' }]) { try { c.provide(bad) } catch (e) { threw++ } }
   check('a provider with no name or no run() is refused', threw === 3)
-  check('the plugin offers its own through the seam', localModels.capabilities === capabilities && (await capabilities.list()).map((p) => p.capability).join() === 'classify.document,classify.language,classify.mood,classify.phishing,pii.detect')
+  check('the plugin offers its own through the seam', localModels.capabilities === capabilities && (await capabilities.list()).map((p) => p.capability).join() === 'classify.document,classify.language,classify.mood,classify.phishing,ocr,picture.cover,pii.detect')
 }
 console.log('LM Studio')
 {

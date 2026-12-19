@@ -19,6 +19,9 @@ const NOT_SOMEONE = /^(?:kaby|kybernos|claude|chatgpt|gemini|mistral|grok|deepse
 /** What the model is told when tags are in what it reads. */
 export const NOTE = 'Privacy: personal details in this conversation were replaced by tags such as [PERSON_1], [EMAIL_1] or [PHONE_1] before they reached you. Each tag stands for one real value, and the app puts the real values back in your answer and in your tool calls. Use a tag exactly as it is written, brackets included, wherever you would write the value; [PERSON_1b] is the person [PERSON_1], named another way. Never guess a value, and never mention the tags.'
 
+/** What the model is told when a picture it reads was covered. */
+export const NOTE_PICTURE = 'Privacy: black boxes in the attached pictures hide personal details. Work without them, never guess what is under a box, and say what is missing only when the answer needs it.'
+
 const wordsOf = (v) => v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^\p{L}\p{N}]+/u).filter((w) => w !== '')
 const within = (a, b) => a.every((w) => b.includes(w))
 const escape = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -72,7 +75,9 @@ export function createVault () {
   const entry = (tag) => ({ value: byTag.get(tag).value, kind: byTag.get(tag).kind, tag })
   /** What is hidden, each value once, in the order it is met in this text. */
   const list = (text) => (byValue.size === 0 ? [] : [...new Set([...text.matchAll(pattern())].map((m) => byValue.get(m[0])))].map(entry))
-  return { add, hide, back, list, size: () => byValue.size, counts: () => { const o = {}; for (const x of byTag.values()) o[x.kind] = (o[x.kind] || 0) + 1; return o } }
+  /** Where the hidden values are in this text: [{ start, end, tag }]. */
+  const spans = (text) => (byValue.size === 0 ? [] : [...text.matchAll(pattern())].map((m) => ({ start: m.index, end: m.index + m[0].length, tag: byValue.get(m[0]) })))
+  return { add, hide, back, list, spans, entry, size: () => byValue.size, counts: () => { const o = {}; for (const x of byTag.values()) o[x.kind] = (o[x.kind] || 0) + 1; return o } }
 }
 
 const AMOUNT = /[$€£¥%]|\b(?:eur|usd|gbp|chf)\b/i
@@ -111,13 +116,24 @@ const OF_THE_APP = ['runtime-context', 'time-context', 'agent-instructions', 'wo
 const ofTheApp = (m) => m.source !== null && typeof m.source === 'object' && OF_THE_APP.includes(m.source.kind)
 /** Written by the person, their automation or their linked chat app: the same rule as `messagesDeLaPersonne` (kybernos-auto, chat.mjs). */
 const ofThePerson = (m) => m.source === null || typeof m.source !== 'object' || m.source.kind === undefined || ['user', 'connector', 'schedule'].includes(m.source.kind)
-/** The person's messages this call sends for the first time (after the last answer): { id, text }. An older one may have left before this
+/** The pictures the person attached, each once: the app's own references. A picture a tool brought back is not theirs. */
+export function picturesOf (options) {
+  const out = new Map()
+  for (const m of Array.isArray(options.messages) ? options.messages : []) {
+    if (m === null || typeof m !== 'object' || m.role !== 'user' || !Array.isArray(m.content) || !ofThePerson(m)) continue
+    for (const id of imagesIn(m.content)) if (!out.has(id)) out.set(id, m.content.find((b) => idOf(b) === id).attachment)
+  }
+  return [...out.values()]
+}
+const idOf = (b) => (b !== null && typeof b === 'object' && b.type === 'image' && b.attachment !== null && typeof b.attachment === 'object' && typeof b.attachment.attachmentId === 'string' ? b.attachment.attachmentId : null)
+const imagesIn = (content) => (Array.isArray(content) ? content : []).map(idOf).filter((id) => id !== null)
+/** The person's messages this call sends for the first time (after the last answer): { id, text, pictures: ids }. An older one may have left before this
  *  app was started, with more or less hidden than now: nothing is claimed about it. */
 export function newMessages (options) {
   const all = Array.isArray(options.messages) ? options.messages : []
   return all.slice(all.findLastIndex((m) => m !== null && typeof m === 'object' && m.role === 'assistant') + 1)
     .filter((m) => m !== null && typeof m === 'object' && m.role === 'user' && typeof m.id === 'string' && m.id !== '' && ofThePerson(m))
-    .map((m) => ({ id: m.id, text: typeof m.content === 'string' ? m.content : (Array.isArray(m.content) ? m.content : []).filter((b) => b !== null && typeof b === 'object' && b.type === 'text' && typeof b.text === 'string').map((b) => b.text).join('\n') }))
+    .map((m) => ({ id: m.id, text: typeof m.content === 'string' ? m.content : (Array.isArray(m.content) ? m.content : []).filter((b) => b !== null && typeof b === 'object' && b.type === 'text' && typeof b.text === 'string').map((b) => b.text).join('\n'), pictures: imagesIn(m.content) }))
 }
 /** Every text of a call, in order: { text, names: is it worth a search for names, person: did the person write it }. */
 export function textsOf (options) {
@@ -137,12 +153,15 @@ export function textsOf (options) {
   return out
 }
 
-/** The same call with its values hidden and the note for the model, or the call itself when it holds nothing to hide. Never edits its input. */
-export function hideCall (options, vault) {
+/** The same call with its values hidden and the note for the model, or the call itself when it holds nothing to hide. Never edits its input.
+ *  `pictures`: id of a picture → { block, covered }: what goes instead of it, and whether it carries black boxes. */
+export function hideCall (options, vault, pictures = new Map()) {
   let touched = false
+  let covered = false
   const hide = (t) => { const r = vault.hide(t); if (r !== t) touched = true; return r }
   const block = (b) => {
     if (b === null || typeof b !== 'object') return b
+    if (b.type === 'image') { const other = pictures.get(idOf(b)); if (other === undefined) return b; if (other.covered) covered = true; touched = touched || !other.covered; return other.block }
     if ((b.type === 'text' || b.type === 'reasoning') && typeof b.text === 'string') { const text = hide(b.text); return text === b.text ? b : { ...b, text } }
     if (b.type === 'tool-call' && typeof b.arguments === 'string') { const a = hideArguments(b.arguments, hide); return a === b.arguments ? b : { ...b, arguments: a } }
     return b
@@ -156,12 +175,13 @@ export function hideCall (options, vault) {
   })
   const out = { ...options, messages }
   if (typeof options.system === 'string') out.system = hide(options.system)
-  if (!touched) return options
+  if (!touched && !covered) return options
+  const note = [touched ? NOTE : '', covered ? NOTE_PICTURE : ''].filter(Boolean).join('\n\n')
   const at = messages.findIndex((m) => m !== null && typeof m === 'object' && m.role === 'system')
-  if (typeof out.system === 'string' || at < 0) out.system = (out.system ? out.system + '\n\n' : '') + NOTE
+  if (typeof out.system === 'string' || at < 0) out.system = (out.system ? out.system + '\n\n' : '') + note
   else {
     const c = messages[at].content
-    messages[at] = { ...messages[at], content: typeof c === 'string' ? c + '\n\n' + NOTE : c.concat([{ type: 'text', text: '\n\n' + NOTE }]) }
+    messages[at] = { ...messages[at], content: typeof c === 'string' ? c + '\n\n' + note : c.concat([{ type: 'text', text: '\n\n' + note }]) }
   }
   return out
 }

@@ -25,6 +25,7 @@ import { ensureServer, installCommand, ollamaProgram } from './ollama-setup.mjs'
 import { createOnnx } from './onnx-engine.mjs'
 import { ONNX_MODELS, onnxModel } from './onnx-models.mjs'
 import { pixels } from './picture.mjs'
+import { canReadText, coverBoxes, readText } from './read-text.mjs'
 import { writeGuard } from './session-guard.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -185,6 +186,10 @@ for (const m of ONNX_MODELS) {
     run: async (input, { signal }) => onnx.run(m.id, m.task === 'image' ? await pixels(input, m.side) : String(input), { signal })
   })
 }
+// The words of a picture, and black boxes painted on it: the system does both, nothing to install (read-text.mjs).
+const SYSTEM_READER = process.platform === 'darwin' ? 'Vision' : 'Windows.Media.Ocr'
+capabilities.provide({ capability: 'ocr', id: SYSTEM_READER, engine: 'system', ready: () => canReadText(), run: readText })
+capabilities.provide({ capability: 'picture.cover', id: SYSTEM_READER, engine: 'system', ready: () => canReadText(), run: coverBoxes })
 
 const pourcentDe = (txt) => {
   const hit = /(\d{1,3})\s*%/.exec(String(txt === null ? '' : txt))

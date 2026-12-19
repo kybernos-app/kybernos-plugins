@@ -9,11 +9,12 @@ export const staysHere = (options, providers) => {
   try { return LOOP.test(new URL(String(p.baseURL)).hostname) } catch (e) { return false }
 }
 
-/** The provider profiles of the engine, 15 s at most old; {} when they cannot be read. */
+/** The provider profiles of the engine, 15 s at most old; {} when they cannot be read. `.first()`: the model of a chat where none was picked, or null. */
 export const providerReader = (settings, now = Date.now) => {
   let cache = {}
   let at = -Infinity
-  return async () => {
+  let first = null
+  const read = async () => {
     if (now() - at < 15000) return cache
     try {
       const s = settings()
@@ -21,8 +22,11 @@ export const providerReader = (settings, now = Date.now) => {
       if (list && !Array.isArray(list) && list.value && Array.isArray(list.value.namespaces)) list = list.value.namespaces
       const ns = Array.isArray(list) ? list.find((x) => x !== null && typeof x === 'object' && x.ns === 'llm-pi-ai') : undefined
       cache = ns && ns.value && ns.value.providers && typeof ns.value.providers === 'object' ? ns.value.providers : {}
-    } catch (e) { cache = {} }
+      const d = Array.isArray(list) ? list.find((x) => x !== null && typeof x === 'object' && x.ns === 'agent-default-model') : undefined
+      first = d && d.value && typeof d.value.provider === 'string' && typeof d.value.model === 'string' ? { provider: d.value.provider, model: d.value.model } : null
+    } catch (e) { cache = {}; first = null }
     at = now()
     return cache
   }
+  return Object.assign(read, { first: async () => { await read(); return first } })
 }

@@ -1,13 +1,15 @@
 // @local/kybernos-pii — host: personal data is hidden before a message leaves this computer, and put back in the answer.
 // The finding: plain rules (rules.mjs), the names of the contacts (known.mjs), and a small model for the other names. The model is whichever « Local
 // models » has for `pii.detect`; this plugin adds PII-Tracer to it, for whoever already has it in Ollama (tracer.mjs, ollama-engine.mjs).
-// Without a model the rules and the contacts work alone, and the page says so. No value is written to disk or logged. One route answers values,
+// Without a model the rules and the contacts work alone, and the page says so. The pictures a person attaches are read here too, and leave covered
+// (pictures.mjs). No value is written to disk or logged. One route answers values,
 // « what was hidden in this chat », read from memory: it wants the person's signed session, and the first letters are all it says of a key.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createProtection } from './protect.mjs'
 import { providerReader, staysHere } from './local-route.mjs'
 import { createKnown, readPeople } from './known.mjs'
+import { createPictures } from './pictures.mjs'
 import { findByTracer, loadHeads } from './tracer.mjs'
 import { createEngine, findEngine, findModel } from './ollama-engine.mjs'
 import { dshHome, writeGuard } from './session-guard.mjs'
@@ -74,7 +76,12 @@ export function createNames ({ capabilities = () => localModels()?.capabilities 
 
 const localModels = () => { const s = globalThis[MODELS_SEAM]; return s !== null && typeof s === 'object' && typeof s.install === 'function' ? s : null }
 
-export function mountRoutes (web, { names, protection }) {
+const PICTURE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
+const MAX_PICTURE = 32 * 1024 * 1024
+const bodyOf = async (req, max) => { const parts = []; let n = 0; for await (const c of req) { n += c.length; if (n > max) return null; parts.push(c) } return Buffer.concat(parts) }
+
+/** `stays(provider, model)`: does this model run on this computer? Its pictures are then neither read nor covered. */
+export function mountRoutes (web, { names, protection, pictures = null, stays = async () => false }) {
   const route = (path, handler) => web.register({ kind: 'exact', path, handler: async (req, res) => {
     if (!hostOk(req)) return send(res, 403, { ok: false, error: 'origin refused' })
     try { await handler(req, res) } catch (e) { send(res, 500, { ok: false, error: 'failed' }) }
@@ -100,7 +107,35 @@ export function mountRoutes (web, { names, protection }) {
       if (c === null) return send(res, 200, { ok: true, total: null, messages: {} })
       const show = q.get('values') === '1' ? (items) => items.map((x) => (x.kind === 'secret' ? { ...x, value: x.value.slice(0, 4) + '…' } : x)) : (items) => items.length
       const messages = Object.fromEntries(Object.entries(c.messages).map(([id, m]) => [id, { ...m, items: show(m.items) }]))
-      send(res, 200, { ok: true, total: c.all.length, partial: c.partial, model: c.model, messages, ...(q.get('values') === '1' ? { all: show(c.all) } : {}) })
+      const unread = Object.values(c.messages).flatMap((m) => m.pictures ?? []).filter((p) => p.state === 'unread' || p.state === 'none').length
+      send(res, 200, { ok: true, total: c.all.length, unread, partial: c.partial, model: c.model, messages, ...(q.get('values') === '1' ? { all: show(c.all) } : {}) })
+    }),
+    // A picture the person is attaching, before it is sent: the boxes it would leave with. The body is the picture; the app's own store keeps it, as it
+    // does for the attachment itself. No value is answered, only places and kinds.
+    route('/kybernos-pii/picture', async (req, res) => {
+      if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'method' })
+      const refused = writeGuard(req)
+      if (refused !== null) return send(res, refused.status, { ok: false, error: refused.error })
+      const q = new URL(req.url, 'http://x').searchParams
+      const type = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase()
+      if (pictures === null || !q.get('chat') || !PICTURE_TYPES.includes(type)) return send(res, 400, { ok: false, error: 'bad-request' })
+      if (await stays(q.get('provider'), q.get('model'))) return send(res, 200, { ok: true, state: 'local', boxes: [] })
+      const data = await bodyOf(req, MAX_PICTURE)
+      if (data === null) return send(res, 413, { ok: false, error: 'too-big' })
+      const ref = await pictures.admit(new Uint8Array(data), type)
+      send(res, 200, { ok: true, id: ref.attachmentId, ...await protection.preview(q.get('chat'), ref) })
+    }),
+    // The boxes the person took off this picture, for this chat: the whole list, each time.
+    route('/kybernos-pii/picture/open', async (req, res) => {
+      if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'method' })
+      const refused = writeGuard(req)
+      if (refused !== null) return send(res, refused.status, { ok: false, error: refused.error })
+      const raw = await bodyOf(req, 64 * 1024)
+      let b = null
+      try { b = JSON.parse(String(raw)) } catch (e) { /* refused below */ }
+      if (pictures === null || b === null || typeof b !== 'object' || typeof b.chat !== 'string' || typeof b.id !== 'string' || !Array.isArray(b.keys) || !b.keys.every((k) => typeof k === 'string')) return send(res, 400, { ok: false, error: 'bad-request' })
+      pictures.choose(b.chat, b.id, b.keys)
+      send(res, 200, { ok: true })
     }),
     // Downloads 0.3 GB: the person's click, with their signed session.
     route('/kybernos-pii/install', async (req, res) => {
@@ -123,7 +158,11 @@ export function apply (ctx) {
     const names = createNames({ log })
     const service = (key) => { try { return ctx.get(key) } catch (e) { return undefined } }
     const providers = providerReader(() => service('settings'))
-    const protection = createProtection({ names, known: createKnown({ people: () => readPeople({ home: dshHome }) }), lang: language, log, isLocal: async (o) => staysHere(o, await providers()) })
+    const pictures = createPictures({
+      log, store: () => service('attachments'),
+      run: async (capability, input, o) => { const c = localModels()?.capabilities; return c ? c.run(capability, input, o) : { ok: false, error: 'none' } }
+    })
+    const protection = createProtection({ names, pictures, known: createKnown({ people: () => readPeople({ home: dshHome }) }), lang: language, log, isLocal: async (o) => staysHere(o, await providers()) })
     ctx.effect(() => ctx.on('llm/stream', (options, next) => protection.onStream(options, next, (o) => service('llm').stream(o))), 'kybernos-pii: hide before sending')
     ctx.effect(() => {
       const mask = (text) => protection.maskText(String(text))
@@ -132,7 +171,7 @@ export function apply (ctx) {
     }, 'kybernos-pii: the seam, the engine')
     const quit = () => names.stop()
     ctx.effect(() => { process.once('exit', quit); return () => process.off('exit', quit) }, 'kybernos-pii: the engine stops with the app')
-    ctx.inject(['webServer'], (h) => { h.effect(() => mountRoutes(h.get('webServer'), { names, protection }), 'kybernos-pii: routes') })
+    ctx.inject(['webServer'], (h) => { h.effect(() => mountRoutes(h.get('webServer'), { names, protection, pictures, stays: async (provider, model) => { const m = provider ? { provider, model } : await providers.first(); return m !== null && staysHere(m, await providers()) } }), 'kybernos-pii: routes') })
   } catch (e) {
     console.error('[kybernos-pii] disabled: ' + String(e && e.message ? e.message : e))
   }

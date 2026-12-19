@@ -1,5 +1,5 @@
 // Live check of kybernos-pii on a SANDBOX with no key (never the owner's :3080): a stand-in « cloud » provider records what it receives, and the
-// chat is read on the screen. People and addresses are invented. R4f to R4j of docs/tests/user-journey/auto-mode-routing.md.
+// chat is read on the screen. People and addresses are invented. R4f to R4o of docs/tests/user-journey/auto-mode-routing.md.
 //   scripts/sandbox/setup.sh; source scripts/sandbox/env.sh; node scripts/check-pii-live.mjs --prepare      (writes the stand-in in the sandbox's profile)
 //   scripts/sandbox/start.sh; node scripts/check-pii-live.mjs [--rules] [--shots <dir>]
 // With a model for names in the sandbox (Settings › Personal data › Install): names too. --rules: the sandbox has none; the rules and the contacts work alone.
@@ -7,6 +7,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileS
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { readText } from '../packages/kybernos-modeles-locaux/read-text.mjs'
 import { chooseWorkspace, goToSettingsPage, openLivePage, openSettings, waitFor } from './live-page.mjs'
 
 const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null }
@@ -15,7 +16,7 @@ const PORT = 18998
 const patch = join(process.env.DSH_HOME, 'profiles', 'web', 'cordis.patch.yml')
 if (process.argv.includes('--prepare')) {
   // A name that resolves to this computer but reads as a web address: the app takes it for an online provider.
-  const route = (id, host) => `      ${id}:\n        api: openai-completions\n        baseURL: http://${host}:${PORT}/v1\n        apiKeyEnv: PII_STAND_IN_KEY\n        models:\n          - id: stand-in\n            name: Stand-in ${id}\n            contextWindow: 200000\n            maxTokens: 8000\n            input:\n              - text\n`
+  const route = (id, host) => `      ${id}:\n        api: openai-completions\n        baseURL: http://${host}:${PORT}/v1\n        apiKeyEnv: PII_STAND_IN_KEY\n        models:\n          - id: stand-in\n            name: Stand-in ${id}\n            contextWindow: 200000\n            maxTokens: 8000\n            input:\n              - text\n              - image\n`
   let s = readFileSync(patch, 'utf8')
   if (!s.includes('pii-cloud:')) s = s.replace(/(- id: llm-pi-ai\n  config:\n    providers:\n)/, (m) => m + route('pii-cloud', 'cloud.localtest.me') + route('pii-here', '127.0.0.1'))
   if (!s.includes('pii-cloud:')) { console.error('no « llm-pi-ai » row in the sandbox profile'); process.exit(2) }
@@ -82,6 +83,98 @@ const send = async (text) => {
 }
 const flow = () => js(`(document.querySelector('[data-chat-flow]')||document.querySelector('main')||document.body).innerText`)
 const turn = async (text, wait = 15000) => { const n = got.length; await send(text); for (const end = Date.now() + wait; Date.now() < end && got.length === n;) await sleep(200); await sleep(3000); return got.slice(n) }
+// ── pictures: drawn here, on a canvas, and pasted in the composer. Read on a Mac (Windows reads too, but says neither « doubtful » nor « unreadable »).
+const paste = async (how) => {
+  await js(`(async()=>{const c=document.createElement('canvas');c.width=900;c.height=620;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,900,620);if(${how === 'blur'}){g.filter='blur(7px)';g.translate(40,0);g.rotate(0.06)}
+    g.fillStyle='#111';['FICHE DE RENDEZ-VOUS','Client : Élodie Marchand','14 rue des Lilas, 69003 Lyon','06 12 34 56 78','elodie@example.com','Jeudi 10 h : devis pour la cuisine'].forEach((l,i)=>{g.font=(i?'22px':'bold 28px')+' Helvetica';g.fillText(l,40,80+i*56)})
+    if(${how === 'signed'}){g.font='16px Helvetica';g.fillText('Signature du client :',40,450);g.strokeStyle='#24438a';g.lineWidth=3;g.beginPath();g.moveTo(50,520);g.bezierCurveTo(64,474,82,546,104,510);g.bezierCurveTo(120,480,126,534,150,502);g.bezierCurveTo(166,474,178,524,200,492);g.bezierCurveTo(216,466,230,512,260,486);g.bezierCurveTo(280,464,294,500,314,474);g.stroke()}
+    const b=await new Promise((r)=>c.toBlob(r,'image/png'));const d=new DataTransfer();d.items.add(new File([b],'sheet.png',{type:'image/png'}));const e=${box};e.focus();e.dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true}));return 1})()`)
+  return waitFor(page, `!!document.querySelector('[data-composer-card] button > img[src^="blob:"]')`, 8000)
+}
+const PRIVATE = /Marchand|Lilas|06 12|elodie@/i
+/** What the provider's copy of the picture still says. */
+const readGot = async (calls) => { for (const c of calls.slice().reverse()) { const m = /data:image\/[a-z]+;base64,([A-Za-z0-9+/=]+)/.exec(c.raw); if (m) return (await readText(Buffer.from(m[1], 'base64'))).lines.map((l) => l.text).join(' | ') } return null }
+const boxesIn = (sel) => js(`document.querySelectorAll(${JSON.stringify(sel)}).length`)
+const pictures = async () => {
+  if (process.platform !== 'darwin') { console.log('note: the pictures are checked on a Mac only'); return }
+  const COMPOSER = '[data-composer-card] [data-kb="picture-box"]'
+  ok('a picture is pasted in the composer', await paste('clean'))
+  ok('its boxes are on the thumbnail: name, address, phone, e-mail', await waitFor(page, `document.querySelectorAll('${COMPOSER}').length===${rules ? 3 : 4}`, 70000), await boxesIn(COMPOSER) + ' boxes')
+  ok('everything was read: not a word is said', (await js(`!document.querySelector('[data-kb="picture-say"],[data-kb="picture-ring"]')`)) === true)
+  await shot('4-picture')
+  const clean = await turn('Prepare the quote for this appointment')
+  const left = await readGot(clean)
+  ok('the copy that left: the private lines are black, the rest is readable', left !== null && /RENDEZ-VOUS/.test(left) && /cuisine/.test(left) && !PRIVATE.test(rules ? left.replace(/Marchand/, '') : left), left)
+  ok('its note tells the model what the boxes are', clean.some((c) => c.raw.includes('black boxes in the attached pictures')))
+  const last = `[...document.querySelectorAll('[data-chat-flow-kind="user"]')].at(-1)`
+  ok('in the chat: the same boxes on the picture, and their number', await waitFor(page, `${last}.querySelectorAll('[data-kb="picture-box"]').length===${rules ? 3 : 4}&&/^${rules ? 3 : 4} details hidden/.test(${last}.querySelector('[data-kb="masked-count"]')?.innerText||'')`, 15000), await js(`${last}.innerText`))
+  await shot('4b-sent')
+  await js(`${last}.querySelector('button > img').closest('button').click(),1`); await sleep(700)
+  ok('opened large: the boxes follow, nothing to press', (await boxesIn('body > [role="dialog"] i[data-kb="picture-box"]')) === (rules ? 3 : 4) && /as it left/.test(String(await js(`document.querySelector('[data-kb="picture-caption"]')?.innerText`))))
+  await shot('4c-sent-large')
+  await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await sleep(400)
+  await js(`${last}.querySelector('[data-kb="masked-count"]').click(),1`); await waitFor(page, `!!document.querySelector('[data-kb="why-masked"]')`, 8000); await sleep(600)
+  const listed = String(await js(`document.querySelector('[data-kb="why-masked"]')?.innerText`))
+  ok('the pane lists what is under the boxes', /06 12 34 56 78/.test(listed) && /black box/.test(listed) && /got the picture with these boxes/.test(listed), listed)
+  await shot('4d-pane'); await js(`document.querySelector('[data-kb="why-close"]')?.click(),1`); await sleep(500)
+
+  // A doubtful zone: hidden, said, and taken off by hand.
+  await paste('signed')
+  await waitFor(page, `!!document.querySelector('[data-kb="picture-say"]')`, 30000)
+  ok('a signature: hidden to be safe, and said', /^1 doubtful zone, hidden to be safe\. Show$/.test(String(await js(`document.querySelector('[data-kb="picture-say"]')?.innerText`)).trim()) && (await boxesIn('[data-kb="picture-ring"]')) === 1, await js(`document.querySelector('[data-kb="picture-say"]')?.innerText`))
+  await shot('5-doubt')
+  await js(`document.querySelector('[data-kb="picture-see"]').click(),1`); await sleep(700)
+  const large = await boxesIn('body > [role="dialog"] button[data-kb="picture-box"]')
+  ok('« Show » opens the picture with its boxes as buttons', large === (rules ? 4 : 5), large)
+  await shot('5b-doubt-large')
+  await js(`document.querySelector('body > [role="dialog"] button[data-sure="false"]').click(),1`); await sleep(600)
+  ok('one press takes the box off', (await js(`document.querySelector('body > [role="dialog"] button[data-sure="false"]').dataset.open`)) === 'true')
+  for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
+  ok('the keyboard reaches the boxes', (await js(`document.activeElement.tagName==='BUTTON'&&!!document.activeElement.closest('[role="dialog"]')`)) === true)
+  await shot('5c-off')
+  await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await sleep(500)
+  ok('back in the composer, nothing is doubtful any more', (await js(`!document.querySelector('[data-kb="picture-say"],[data-kb="picture-ring"]')`)) === true)
+  const signed = await turn('And this signed one')
+  ok('the message says what left hidden, without the box that was taken off', await waitFor(page, `/^${rules ? 3 : 4} details hidden/.test(${last}.querySelector('[data-kb="masked-count"]')?.innerText||'')`, 15000) && !PRIVATE.test(rules ? '' : await readGot(signed)), await js(`${last}.innerText`))
+
+  const drawn = () => js(`JSON.stringify([...document.querySelectorAll('[data-chat-flow-kind="user"]')].map((r)=>[r.querySelectorAll('button > img').length,[...r.querySelectorAll('[data-kb="picture-box"]')].filter((b)=>{const p=r.querySelector('button > img').getBoundingClientRect(),q=b.getBoundingClientRect();return q.left>=p.left-1&&q.right<=p.right+1&&q.top>=p.top-1&&q.bottom<=p.bottom+1}).length]).filter((x)=>x[0]>0))`)
+  const two = `[[1,${rules ? 3 : 4}],[1,${rules ? 3 : 4}]]`
+  ok('each picture of the chat wears its boxes', (await drawn()) === two, await drawn())
+
+  // Pasted and sent at once: the message waits for the reading, then leaves covered, by itself.
+  await js(`(${box}).focus(),1`); await page.send('Input.insertText', { text: 'One more, quickly' }); await sleep(400)
+  const quick = got.length
+  await paste('signed')
+  for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' ? { text: '\r' } : {}) })
+  for (const end = Date.now() + 20000; Date.now() < end && got.length === quick;) await sleep(100)
+  await sleep(2500)
+  const fast = await readGot(got.slice(quick))
+  ok('sent at once: it waits for the reading, then leaves covered by itself', fast !== null && /RENDEZ-VOUS/.test(fast) && !PRIVATE.test(rules ? fast.replace(/Marchand/, '') : fast), fast)
+
+  // A page nobody can read, at the width of a phone: the first press is held, the second one sends.
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(1500)
+  // The box taken off this very picture stays off in this chat.
+  const three = `[[1,${rules ? 3 : 4}],[1,${rules ? 3 : 4}],[1,${rules ? 3 : 4}]]`
+  ok('phone: the pictures keep them', (await drawn()) === three, await drawn())
+  await paste('blur')
+  ok('a page that cannot be read: said at once', await waitFor(page, `/cannot read this picture/.test(document.querySelector('[data-kb="picture-say"]')?.innerText||'')`, 30000))
+  await shot('6-unread-phone')
+  const fits = await js(`document.documentElement.scrollWidth`)
+  ok('phone: nothing sticks out', fits <= 390, fits)
+  const held = got.length
+  await send('What does it say?'); await sleep(2500)
+  ok('the first press sends nothing', got.length === held, (got.length - held) + ' calls')
+  await js(`[...document.querySelectorAll('[data-composer-card] button[aria-busy]')].find((b)=>!b.querySelector('img')).click(),1`)
+  for (const end = Date.now() + 15000; Date.now() < end && got.length === held;) await sleep(200)
+  ok('the second one does, by the button', got.length > held); await sleep(2500)
+  if ((await js(`document.documentElement.getAttribute('data-kb-msg-actions')`)) === 'tap') { await js(`${last}.scrollIntoView({block:'center'}),1`); await js(`(${last}.querySelector('p')||${last}).click(),1`); await sleep(600) }
+  ok('and the message says so', await waitFor(page, `(${last}.querySelector('[data-kb="masked-count"]')?.innerText||'')==='Picture sent as it is'`, 12000), await js(`${last}.innerText`))
+  await shot('6b-sent-phone')
+  await js(`${last}.querySelector('[data-kb="masked-count"]')?.click(),1`); await sleep(1500)
+  ok('the pane says why', /Nothing was hidden/.test(String(await js(`document.querySelector('[data-kb="why-pane"]')?.innerText`))) && /could not be read/.test(String(await js(`document.querySelector('[data-kb="why-pane"]')?.innerText`))), await js(`document.querySelector('[data-kb="why-pane"]')?.innerText`))
+  await shot('6c-pane-phone'); await js(`document.querySelector('[data-kb="why-close"]')?.click(),1`)
+  await page.send('Emulation.clearDeviceMetricsOverride', {}); await sleep(1200)
+}
 try {
   if (!(await waitFor(page, `!!${box}`, 25000))) { await chooseWorkspace(page); await waitFor(page, `!!${box}`, 20000) }
   const state = await js(`fetch('/kybernos-pii/state').then((r) => r.json())`)
@@ -134,6 +227,7 @@ try {
   ok('phone: the pane takes the width, nothing sticks out', Array.isArray(fits) && fits[0] === 0 && fits[1] === 390 && fits[2] <= 390, JSON.stringify(fits))
   await shot('1e-phone-pane'); await closePane()
   await page.send('Emulation.clearDeviceMetricsOverride', {}); await sleep(1200); await shot('1f-back')
+  await pictures()
   const two = await turn('Now a FILE with that, please')
   ok('the next message and the result of the tool are masked too', two.length >= 2 && real.every((v) => two.every((c) => !c.raw.includes(v))), two.length + ' calls')
   ok('the file written holds the real values', existsSync(out) && real.every((v) => readFileSync(out, 'utf8').includes(v)), existsSync(out) ? readFileSync(out, 'utf8') : 'no file')

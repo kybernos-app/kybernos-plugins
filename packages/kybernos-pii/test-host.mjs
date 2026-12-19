@@ -20,7 +20,7 @@ const MODELS = Symbol.for('kybernos.localModels')
   }
   apply(ctx)
   ok('it listens to the model calls, inside the plugins that judge the real words (no prepend)', typeof hooks['llm/stream'].f === 'function' && hooks['llm/stream'].o === undefined)
-  ok('it offers its seam and its routes', typeof globalThis[MASK_SEAM] === 'function' && routes.join() === '/kybernos-pii/state,/kybernos-pii/masked,/kybernos-pii/install')
+  ok('it offers its seam and its routes', typeof globalThis[MASK_SEAM] === 'function' && routes.join() === '/kybernos-pii/state,/kybernos-pii/masked,/kybernos-pii/picture,/kybernos-pii/picture/open,/kybernos-pii/install')
   offs.forEach((f) => f())
   ok('switched off, nothing of it stays', globalThis[MASK_SEAM] === undefined && hooks['llm/stream'] === undefined)
   const say = console.error; console.error = () => {}
@@ -60,6 +60,27 @@ ok('it counts, and gives no value unless asked', r.body.total === 2 && r.body.me
 r = await hit(M + '&values=1', 'GET', browserHeaders())
 ok('asked, the person reads their values, and four letters of a key', r.body.messages.m1.items[0].value === 'Ana Ruiz' && r.body.all[1].value === 'sk-l…', r.body)
 ok('a chat nothing is known of says so', (await hit('/kybernos-pii/masked?chat=x', 'GET', browserHeaders())).body.total === null)
+{
+  const seen = []; const pr = {}
+  const pictures = { admit: async (data, type) => { seen.push([data.length, type]); return { attachmentId: 'sha256:a' } }, choose: (...a) => seen.push(a) }
+  const protection = { preview: async (chat, ref) => ({ state: 'read', boxes: [{ key: 'k', box: [0, 0, 1, 1], kind: 'person', sure: true, open: false }], chat, ref: ref.attachmentId }), hidden: () => ({ all: [], partial: false, model: 'c/m', messages: { a: { items: [], pictures: [{ state: 'unread', boxes: [] }] }, b: { items: [], pictures: [{ state: 'read', boxes: [] }] } } }) }
+  mountRoutes({ register: (x) => { pr[x.path] = x.handler } }, { names, protection, pictures, stays: async (p) => p === 'ollama' })
+  const post = async (path, body, headers, method = 'POST') => {
+    const out = {}
+    await pr[path.split('?')[0]]({ method, url: path, headers: { host: '127.0.0.1:3080', ...headers }, socket: { localPort: 3080 }, async * [Symbol.asyncIterator] () { yield Buffer.from(body) } }, { writeHead (s) { out.status = s }, end (b) { out.body = JSON.parse(b) } })
+    return out
+  }
+  const PIC = '/kybernos-pii/picture?chat=c&provider=cloud&model=m'
+  const png = { ...browserHeaders(), 'content-type': 'image/png' }
+  ok('a picture: no session 401, another type 400, no chat 400, GET 405; nothing is kept', (await post(PIC, 'x', { origin: 'http://127.0.0.1:3080', 'content-type': 'image/png' })).status === 401 && (await post(PIC, 'x', { ...browserHeaders(), 'content-type': 'text/html' })).status === 400 && (await post('/kybernos-pii/picture', 'x', png)).status === 400 && (await post(PIC, '', png, 'GET')).status === 405 && seen.length === 0)
+  const p = await post(PIC, 'abc', png)
+  ok('it answers the boxes it would leave with', p.status === 200 && p.body.id === 'sha256:a' && p.body.state === 'read' && p.body.boxes.length === 1 && JSON.stringify(seen) === '[[3,"image/png"]]', p.body)
+  ok('for a model of this computer it is not even read', (await post('/kybernos-pii/picture?chat=c&provider=ollama&model=m', 'abc', png)).body.state === 'local' && seen.length === 1)
+  const OPEN = '/kybernos-pii/picture/open'
+  ok('a box taken off: 401 without a session, 400 for anything odd', (await post(OPEN, '{}', { origin: 'http://127.0.0.1:3080' })).status === 401 && (await post(OPEN, 'no', browserHeaders())).status === 400 && (await post(OPEN, '{"chat":"c","id":"a","keys":[1]}', browserHeaders())).status === 400 && seen.length === 1)
+  ok('else it is remembered for this chat', (await post(OPEN, '{"chat":"c","id":"a","keys":["k"]}', browserHeaders())).status === 200 && JSON.stringify(seen[1]) === '["c","a",["k"]]')
+  ok('the pictures that left unread are counted', (await post('/kybernos-pii/masked?chat=c', '', browserHeaders(), 'GET')).body.unread === 1)
+}
 state = 'READY'
 ok('with the model: names and rules', (await hit('/kybernos-pii/state')).body.mode === 'names')
 delete globalThis[MODELS]

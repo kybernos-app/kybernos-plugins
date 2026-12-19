@@ -23,7 +23,7 @@ the code (address with its revision, size, sha256); one that differs is erased a
 read again against their pins before each start. Kept in `<DSH home>/kybernos/onnx/`. Each model runs in its own thread, stopped
 after five idle minutes. Memory while loaded is far more than the file: 1.5 GB measured for pii-redactor-small (0.3 GB). A cut download goes on where it stopped.
 
-**Not tested:** Windows. The winget line, the PowerShell picture reader and LM Studio's Windows folders are written from their
+**Not tested:** Windows. The winget line, the two PowerShell picture scripts (`picture.mjs`, `read-text.mjs`) and LM Studio's Windows folders are written from their
 documentation.
 
 ## What this computer can do, for the other plugins

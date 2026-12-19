@@ -37,6 +37,7 @@
     "net:raw.githubusercontent.com",
     "exec:brew",
     "exec:ollama",
+    "exec:osascript",
     "exec:powershell.exe",
     "exec:sips",
     "exec:sysctl",

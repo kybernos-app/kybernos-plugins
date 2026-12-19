@@ -28,8 +28,10 @@
     "kybernos": ">=0.1.0"
   },
   "permissions": [
+    "ui.dom",
     "ui.slot:settings.section",
     "ui.slot:conversation.chat.user-actions",
+    "ui.slot:conversation.input.dock",
     "host.routes:/kybernos-pii:write",
     "net:localhost",
     "exec:ollama",

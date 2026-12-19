@@ -17,6 +17,19 @@ answer gets the real values back:
   provider signs that text and wants it back unchanged.
 - A model of this computer, or « My GPU », reads the real words: nothing is masked.
 
+## Pictures
+
+A picture attached to a message is read on this computer as soon as it is in the composer (`ocr` of « Local models »: Vision on a Mac, 0.2 s; the first one
+after a start of the Mac can take half a minute). Its words go through the same three readings, and what is private leaves under black boxes, painted in the
+copy that is sent. The picture in the chat stays whole, with the same boxes drawn on it.
+
+- Everything was read: the boxes are on the thumbnail, nothing is said. Open it to take a box off, for this chat.
+- **A doubtful zone** (writing seen and not read, a line the system doubts, pen strokes on a page that asks for a signature) is covered by default, and said.
+- **A page nobody can read** holds the first press of « Send ». The second one sends it as it is, and the message says « Picture sent as it is ».
+- Sent before the end of the reading: the message waits for it, then leaves by itself.
+- Boxes that cannot be painted: the picture does not leave. The model is told one was there.
+- A model of this computer gets the picture itself.
+
 ## See what was hidden
 
 Beside the time of a message: « 2 details hidden ». It opens « Why this model » (AI Routing) on the list: each value, its kind, and the tag the model read. The
@@ -51,7 +64,13 @@ The number both missed is an IBAN with a wrong check digit. Both together find o
 - It misses some names (« Antoine Le Goff » cut in two, « Text Grace »). It is a net, not a proof: for a sensitive file, a local model.
 - Illnesses, pay and birth dates are left: hiding them would break the answer. « Private data » (AI Routing) is what holds such a message.
 - What a message left without is known only for messages sent since the app started, and only for a chat with an online model.
-- Pictures and PDFs sent as such, external coding agents (Claude Code, Codex…), voice calls.
+- In a picture: faces, logos, plates too small to read, and small writing on a photograph that is not a page. A letter read wrong can hide nothing: look at the
+  boxes before sending.
+- Pictures a tool brings back (a screenshot, a page read by the browser) are not covered: an agent that drives the screen needs to see it.
+- A picture that comes from WhatsApp or Telegram is covered the same way, but a page nobody can read leaves at once: nobody is there to press again.
+- On Windows the reader is written and has never been tried; it knows neither doubtful zones nor unreadable pages. On Linux (the cloud computer) there is none:
+  a picture leaves as it is, and the message says so.
+- PDFs sent as such, external coding agents (Claude Code, Codex…), voice calls.
 - The system prompt, the project's instructions and the memory notes written there: rules and names already known only, no search for new names.
 - A reading has 12 seconds. What is left then (a very long file) gets the rules alone, and the chat's state says `partial`.
 - The tags are in memory only. After a restart they are dealt again, from the chat itself.
@@ -65,6 +84,8 @@ The number both missed is an IBAN with a wrong check digit. Both together find o
   assumptions broke; at run time the rules go on alone and the page says why.
 - `ollama-engine.mjs`, `tracer.mjs` and `heads/` are PII-Tracer only. `heads/` is its last layer (156 KB, MIT, licence beside it): it is not in the file Ollama downloads.
 - The installation goes through « Local models » (`Symbol.for('kybernos.localModels')`), on the person's click; its `capabilities` say who reads the names.
+- `pictures.mjs`: the covered copy goes through the app's own attachment service, so any provider sends it like another picture. In the page, the boxes are drawn
+  over the app's own thumbnail and preview (`data-composer-card`, `data-chat-flow-kind`), and a press of « Send » is stopped on its way only while a picture asks.
 - `Symbol.for('kybernos.pii.mask')`: `(text) => Promise<text>`, for a plugin that sends a text by another way than a model call.
 
 It stores nothing and logs no value. `GET /kybernos-pii/state?chat=<id>` gives counts. One route gives values, from memory, for the list above:
