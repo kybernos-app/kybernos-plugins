@@ -91,6 +91,16 @@ export function openStudio (file, { now = Date.now } = {}) {
     check(row, 'missing_revision')
     return row.at
   }
+  function history (key) {
+    const current = head(key)
+    check(current, 'missing_revision')
+    const snapshot = one('SELECT parent FROM snapshots WHERE project=? AND version=?', key, current.version)
+    check(snapshot, 'missing_revision')
+    return {
+      canUndo: snapshot.parent !== null,
+      canRedo: Boolean(one('SELECT 1 AS present FROM redo WHERE project=? LIMIT 1', key))
+    }
+  }
 
   function create (options) {
     const project = createProject(options)
@@ -117,7 +127,7 @@ export function openStudio (file, { now = Date.now } = {}) {
     return { base, project: previewEdits(project, commands) }
   }
 
-  function commit (key, request) {
+  function commit (key, request, validate = undefined) {
     id(key)
     const { requestId, base, action, commands } = request
     const editing = action === 'edit'
@@ -139,7 +149,9 @@ export function openStudio (file, { now = Date.now } = {}) {
     let body
     if (editing) {
       const { project } = read(key, base)
-      body = JSON.stringify(applyEdits(project, commands))
+      const next = applyEdits(project, commands)
+      if (validate !== undefined) validate(next)
+      body = JSON.stringify(next)
       check(body !== JSON.stringify(project), 'unchanged')
     }
     const saved = write(() => {
@@ -163,11 +175,12 @@ export function openStudio (file, { now = Date.now } = {}) {
         version = next.version
         run('DELETE FROM redo WHERE project=? AND seq=?', key, next.seq)
       }
+      if (!editing && validate !== undefined) validate(read(key, version).project)
       run('INSERT INTO revisions VALUES (?,?,?,?,?)', key, rev, version, requestId, payload)
       run('INSERT INTO activity VALUES (?,?,?)', key, rev, now())
       return rev
     })
     return read(key, saved)
   }
-  return { create, read, preview, commit, list, updatedAt, close: () => db.close() }
+  return { create, read, preview, commit, list, updatedAt, history, close: () => db.close() }
 }

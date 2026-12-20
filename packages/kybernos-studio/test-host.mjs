@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync 
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { Readable } from 'node:stream'
-import { apply, ROUTE, MEDIA_ROUTE, BODY_MAX, MEDIA_MAX_FILE, MEDIA_QUOTA, createStudioHost, activeScope } from './index.js'
+import { apply, ROUTE, MEDIA_ROUTE, EDITOR_ROUTE, BODY_MAX, MEDIA_MAX_FILE, MEDIA_QUOTA, createStudioHost, activeScope } from './index.js'
 import { receiveMedia } from './media.mjs'
 import { sessionCookie, installSession, OTHER_SECRET } from './lib-session-test.mjs'
 
@@ -28,7 +28,7 @@ async function start (options = {}) {
   const webServer = {
     register (route) {
       assert.equal(route.kind, 'exact')
-      assert.ok(route.path === ROUTE || route.path === MEDIA_ROUTE)
+      assert.ok([ROUTE, MEDIA_ROUTE, EDITOR_ROUTE].includes(route.path))
       assert.equal(route.auth, 'required')
       assert.equal(registered.has(route.path), false)
       registered.set(route.path, route.handler)
@@ -345,7 +345,7 @@ try {
     const paths = new Set()
     const server = { register (route) {
       assert.equal(route.kind, 'exact')
-      assert.ok(route.path === ROUTE || route.path === MEDIA_ROUTE)
+      assert.ok([ROUTE, MEDIA_ROUTE, EDITOR_ROUTE].includes(route.path))
       assert.equal(route.auth, 'required')
       paths.add(route.path)
       registrations += 1
@@ -359,10 +359,10 @@ try {
     apply(ctx, { home, now, scopeOf: () => 'local' })
     assert.equal(registrations, 0)
     inject({ get: (name) => name === 'webServer' ? server : undefined })
-    assert.equal(registrations, 2)
-    assert.deepEqual([...paths].sort(), [MEDIA_ROUTE, ROUTE])
+    assert.equal(registrations, 3)
+    assert.deepEqual([...paths].sort(), [EDITOR_ROUTE, MEDIA_ROUTE, ROUTE])
     cleanup()
-    assert.equal(removals, 2)
+    assert.equal(removals, 3)
   }
 
   // Local media import: guarded routes, signatures, dedupe, Range, persistence and quota.

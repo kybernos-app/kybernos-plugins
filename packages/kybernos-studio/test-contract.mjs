@@ -14,7 +14,7 @@ const fr = readJson('locale/fr.json')
 const help = readJson('help.json')
 
 assert.equal(pkg.name, '@local/kybernos-studio')
-assert.equal(pkg.version, '0.2.0')
+assert.equal(pkg.version, '0.3.0')
 assert.equal(pkg.private, true)
 assert.equal(pkg.type, 'module')
 assert.equal(pkg.license, 'Apache-2.0')
@@ -34,6 +34,7 @@ assert.equal(pkg.dsh.client.platform, 'web')
 assert.equal(pkg.dsh.client.immediately, true)
 
 const shipped = new Set(pkg.files)
+for (const file of ['exports.mjs', 'render.mjs']) assert.ok(shipped.has(file) && exists(file))
 assert.ok(shipped.has('serve-user-file.mjs') && exists('serve-user-file.mjs'))
 for (const required of ['index.js', 'studio-host.mjs', 'session-guard.mjs', 'client.js', 'cordis.patch.yml', 'plugin.json', 'help.json', 'locale/*.json', 'docs', 'core', 'media.mjs', 'store.mjs', 'README.md']) {
   assert.ok(shipped.has(required), `package.json files must include ${required}`)
@@ -45,7 +46,7 @@ for (const script of ['test-timeline.mjs', 'test-store.mjs', 'test-random.mjs', 
 assert.equal(manifest.contract, 1)
 assert.equal(manifest.id, 'kybernos/studio')
 assert.equal(manifest.kind, 'code')
-assert.equal(manifest.version, '0.2.0')
+assert.equal(manifest.version, '0.3.0')
 assert.equal(manifest.version, pkg.version)
 assert.equal(manifest.package, pkg.name)
 assert.equal(manifest.entry.host, pkg.exports['.'].replace(/^\.\//, ''))
@@ -65,7 +66,8 @@ assert.deepEqual(manifest.permissions, [
   'ui.slot:main.kybernos-business',
   'host.routes:/kybernos-studio:write',
   'fs.read:dsh-home',
-  'fs.write:dsh-home'
+  'fs.write:dsh-home',
+  'exec:ffmpeg'
 ])
 assert.deepEqual(manifest.claims, { routePrefixes: ['/kybernos-studio'] })
 assert.equal(manifest.help, 'help.json')

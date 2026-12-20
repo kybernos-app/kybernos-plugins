@@ -1,4 +1,4 @@
-import { check, fields, id, ticks, validateProject } from './model.mjs'
+import { check, fields, id, ticks, validateMeta, validateProject } from './model.mjs'
 
 const track = (id, kind) => ({ id, kind, locked: false, gain: 1, muted: false })
 
@@ -22,7 +22,9 @@ const edits = new Map(Object.entries({
   'clip.fade': ['fadeIn', 'fadeOut']
 }))
 const manual = new Map(Object.entries({
-  'project.rename': ['title'], 'track.addAudio': [], 'track.removeEmpty': [], 'track.lock': ['locked']
+  'project.rename': ['title'], 'track.addAudio': [], 'track.removeEmpty': [], 'track.lock': ['locked'],
+  'asset.add': ['kind', 'duration'], 'project.meta': ['meta'], 'project.restore': ['project'],
+  'clip.swap': ['otherId']
 }))
 export const proposalTypes = Object.freeze([...edits.keys()])
 
@@ -59,6 +61,30 @@ function edit (p, cmd, preview) {
   if (type === 'project.rename') {
     check(key === p.id, 'wrong_project')
     p.title = cmd.title
+  } else if (type === 'project.meta') {
+    check(key === p.id, 'wrong_project')
+    validateMeta(cmd.meta)
+    p.meta = structuredClone(cmd.meta)
+  } else if (type === 'project.restore') {
+    check(key === p.id, 'wrong_project')
+    const restored = structuredClone(validateProject(cmd.project))
+    check(restored.id === p.id, 'wrong_project')
+    // A manual restore may return to another state, but locked tracks and
+    // every clip they hold stay exactly as the person locked them.
+    for (const currentTrack of p.tracks) {
+      if (!currentTrack.locked) continue
+      const targetTrack = restored.tracks.find(item => item.id === currentTrack.id)
+      check(targetTrack && ['id', 'kind', 'locked', 'gain', 'muted'].every(key => targetTrack[key] === currentTrack[key]), 'locked')
+      const currentClips = p.clips.filter(item => item.trackId === currentTrack.id)
+      const targetClips = restored.clips.filter(item => item.trackId === currentTrack.id)
+      check(currentClips.length === targetClips.length && currentClips.every(item => {
+        const other = targetClips.find(row => row.id === item.id)
+        return other && ['id', 'trackId', 'assetId', 'start', 'offset', 'duration', 'linkedId', 'gain', 'fadeIn', 'fadeOut']
+          .every(key => other[key] === item[key])
+      }), 'locked')
+    }
+    for (const key of Object.keys(p)) delete p[key]
+    Object.assign(p, restored)
   } else if (type === 'track.addAudio') {
     p.tracks.push(track(key, 'audio'))
   } else if (type.startsWith('track.')) {
@@ -76,12 +102,29 @@ function edit (p, cmd, preview) {
     writable(cmd.trackId)
     const { trackId, assetId, start, offset, duration } = cmd
     p.clips.push({ id: key, trackId, assetId, start, offset, duration, linkedId: null, gain: 1, fadeIn: 0, fadeOut: 0 })
+  } else if (type === 'asset.add') {
+    p.assets.push({ id: key, kind: cmd.kind, duration: cmd.duration })
   } else {
     const c = clip(key)
     if (type === 'clip.gain' || type === 'clip.fade') {
       check(writable(c.trackId).kind === 'audio', 'not_audio')
       if (type === 'clip.gain') c.gain = cmd.gain
       else { c.fadeIn = cmd.fadeIn; c.fadeOut = cmd.fadeOut }
+      return
+    }
+    if (type === 'clip.swap') {
+      const other = clip(id(cmd.otherId))
+      check(c.id !== other.id, 'invalid_swap')
+      const lane = p.tracks.find(t => t.id === c.trackId)
+      check(lane && lane.kind === 'video' && other.trackId === c.trackId, 'invalid_swap')
+      const left = c.start < other.start ? c : other
+      const right = left === c ? other : c
+      check(left.start + left.duration === right.start, 'invalid_swap')
+      const leftPeer = left.linkedId === null ? null : clip(left.linkedId)
+      const rightPeer = right.linkedId === null ? null : clip(right.linkedId)
+      const origin = left.start
+      for (const item of [right, rightPeer]) if (item) item.start = origin
+      for (const item of [left, leftPeer]) if (item) item.start = origin + right.duration
       return
     }
     const peer = c.linkedId === null ? null : clip(c.linkedId)

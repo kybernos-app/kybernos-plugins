@@ -1,10 +1,10 @@
 {
   "name": "@local/kybernos-studio",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
-  "description": "Local video projects: import and preview video, audio and images. Reopen projects with their own media library.",
+  "description": "Local video editor with multitrack audio, editable project backups and MP4 export via FFmpeg.",
   "main": "index.js",
   "exports": {
     ".": "./index.js",
@@ -31,11 +31,14 @@
     "docs",
     "core",
     "media.mjs",
+    "exports.mjs",
+    "render.mjs",
     "store.mjs",
     "README.md"
   ],
   "scripts": {
-    "test": "node test-timeline.mjs && node test-store.mjs && node test-random.mjs && node test-contract.mjs && node test-host.mjs && node test-client.mjs"
+    "build": "node build-client.mjs",
+    "test": "node build-client.mjs --check && node test-timeline.mjs && node test-store.mjs && node test-random.mjs && node test-contract.mjs && node test-host.mjs && node test-client.mjs && node check-edits.mjs && node check-exports.mjs && node check-render.mjs && node check-monitor.mjs && node check-tracks.mjs && node check-assets.mjs && node check-inspector.mjs && node check-recipes.mjs && node check-notes.mjs && node check-portable.mjs && node check-e2e.mjs"
   },
   "engines": {
     "node": ">=22.19"

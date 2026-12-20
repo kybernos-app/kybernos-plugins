@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { ROUTE } from './index.js'
+import { createProject, applyEdits } from './core/timeline.mjs'
 
 // Test the actual Kybernos row registry, not a second implementation of it.
 const source = readFileSync(new URL('../kybernos-plugin/client.js', import.meta.url), 'utf8')
@@ -116,4 +117,32 @@ answer = Response.json({ ok: false, error: 'workspace_changed' }, { status: 409 
 await assert.rejects(mediaRequest('p', 's', null, file), /workspace_changed/)
 answer = new Response('', { status: 404 })
 await assert.rejects(mediaRequest('p', 's'), /media_unavailable/)
+const { placement, editorUrl, editorCall } = plugin.__test
+const initial = createProject({ id: 'one', title: 'Edit', fps: { num: 30000, den: 1001 } })
+let n = 0
+const video = { id: 'me_movie', kind: 'video' }
+const place = (p, media, lane, at) => JSON.parse(JSON.stringify(placement(p, media, { duration: 2, hasAudio: true }, lane, at, () => 'clip' + ++n)))
+const placed = place(initial, video, 'v1')
+const first = applyEdits(initial, placed.commands)
+assert.equal(first.clips.length, 2)
+assert.equal(first.clips[0].duration, 59 * 8008)
+assert.equal(first.clips[1].linkedId, placed.id)
+assert.equal(first.clips[1].assetId, 'sound_me_movie')
+const second = place(first, video, 'v1')
+assert.equal(second.start, first.clips[0].duration)
+assert.equal(second.commands.length, 3)
+const film = applyEdits(first, second.commands)
+const score = applyEdits(film, place(film, { id: 'me_score', kind: 'audio' }, 'a2').commands)
+assert.equal(score.clips.at(-1).start, 0)
+assert.equal(score.clips.at(-1).trackId, 'a2')
+assert.throws(() => place(initial, video, 'a2'), /wrong_track/)
+assert.equal(editorUrl('p', 's', 'j'), '/kybernos-studio/editor?project=p&scope=s&download=j')
+answer = Response.json({ ok: true, project: initial, rev: 0 })
+assert.equal((await editorCall('one', 'ws')).rev, 0)
+assert.equal(sent.opts.method, 'GET')
+answer = Response.json({ ok: true, project: first, rev: 1 })
+await editorCall('one', 'ws', { action: 'edit', commands: placed.commands, base: 0, requestId: 'save' })
+assert.equal(sent.opts.headers['X-Studio-Scope'], 'ws')
+assert.equal(sent.opts.method, 'POST')
+assert.deepEqual(JSON.parse(sent.opts.body).commands, placed.commands)
 console.log('Studio: sidebar registry, page registration, teardown, search, locales and transport passed')

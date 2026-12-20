@@ -3663,36 +3663,36 @@
       "glyphe": "studio",
       "famille": "create",
       "palier": "core",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "socle": false,
       "defaut": "developpement",
       "poids_ko": 160,
       "promesse": {
-        "fr": "Projets vidéo locaux : crée ou ouvre un projet, importe vidéos, sons et images jusqu’à 512 Mio, prévisualise-les dans le navigateur et garde une copie locale durable. Le montage et l’export ne sont pas encore disponibles.",
-        "en": "Local video projects: create or open a project, import video, audio and image files up to 512 MiB, preview them in the browser and keep a durable local copy. Timeline editing and export are not available yet."
+        "fr": "Monteur vidéo local : importe vidéos, images et sons, dispose les clips sur une piste vidéo et des pistes Voix, Musique et Bruitages, rogne, coupe, mélange, étalonne, prévisualise les propositions locales et exporte un MP4 avec FFmpeg.",
+        "en": "Local video editor: import video, images and audio, arrange clips on a video track plus voice, music and SFX tracks, trim, split, mix, grade, preview local edit proposals and export an MP4 with FFmpeg on this computer."
       },
       "maturite": "alpha",
       "aide": {
         "what": {
-          "fr": "Studio garde tes projets vidéo locaux : crée ou ouvre un projet, puis importe images, sons et vidéos par glisser-déposer. Chaque fichier reste copié sur cet ordinateur.",
-          "en": "Studio keeps your local video projects: create or open a project, then import images, audio and video by drag and drop. Every file stays copied on this computer."
+          "fr": "Studio monte tes vidéos en local : crée un projet, importe vidéos, images et sons, puis dispose, rogne, mélange, étalonne et exporte un MP4 sur cet ordinateur.",
+          "en": "Studio edits your videos locally: create a project, import videos, images and audio, then arrange, trim, mix, grade and export an MP4 on this computer."
         },
         "steps": [
           {
-            "fr": "Choisis « Partir de fichiers » pour créer un projet à partir de tes médias, ou ouvre un projet existant.",
-            "en": "Choose “Start from files” to create a project from your media, or open an existing project."
+            "fr": "Choisis « Nouveau projet » ou « Partir de fichiers » : le projet s’ouvre sur le Montage ou sur Assets pour importer tes médias.",
+            "en": "Choose “New project” or “Start from files”: the project opens on the Montage, or on Assets to import or drop your media."
           },
           {
-            "fr": "Clique sur « Importer des médias » ou dépose plusieurs fichiers vidéo, audio ou image dans le projet.",
-            "en": "Choose “Import media” or drop several video, audio or image files onto the project."
+            "fr": "Dans Assets, importe ou dépose vidéos, images et sons, sélectionne un élément puis ajoute-le à la timeline ou à une piste audio.",
+            "en": "In Assets, import or drop videos, images and audio, select an item, then add it to the timeline or one of the audio tracks."
           },
           {
-            "fr": "Prévisualise chaque original dans le navigateur et lis sa taille, ses dimensions ou sa durée quand elles sont connues.",
-            "en": "Preview each original in the browser and read its size, dimensions or duration when available."
+            "fr": "Monte sur la piste vidéo ou les pistes Voix, Musique et Bruitages : déplace, rogne, coupe, mélange, étalonne et ajoute des notes minutées.",
+            "en": "Edit on the video track or the Voice, Music and SFX tracks: drag, trim, split, mix, grade and add timed notes."
           },
           {
-            "fr": "Chaque fichier fait au plus 512 Mio et reste dans le projet, sur cet ordinateur.",
-            "en": "Each file is at most 512 MiB and stays in the project on this computer."
+            "fr": "Prévisualise les propositions locales de Kaby avant de les appliquer, puis exporte tout le montage ou une sélection en MP4 avec FFmpeg.",
+            "en": "Preview local Kaby proposals before applying them, then export the whole timeline or a selection to MP4 with FFmpeg."
           }
         ],
         "where": {
@@ -3701,8 +3701,8 @@
           "page": true
         },
         "good": {
-          "fr": "Studio copie les fichiers sur l’ordinateur qui héberge ton espace. Il ne modifie pas les originaux. Le montage et l’export ne sont pas encore disponibles.",
-          "en": "Studio copies files to the computer hosting your workspace. Originals are unchanged. Timeline editing and export are not available yet."
+          "fr": "Chaque espace garde ses projets, ses médias et son historique sur l’ordinateur qui exécute Studio ; tes originaux restent intacts. Aucune fonction d’IA ni export de sous-titres n’est promis.",
+          "en": "Each workspace keeps its own projects, media and history on the computer running Studio; originals stay untouched. No AI feature or subtitle export is promised."
         }
       }
     }

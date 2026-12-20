@@ -48,12 +48,98 @@ function gain (n) {
   check(Number.isFinite(n) && n >= 0 && n <= 4, 'invalid_gain')
 }
 
+export const META_MAX_BYTES = 256 * 1024
+export const META_MAX_NOTES = 2000
+export const META_MAX_CAPTIONS = 2000
+export const META_MAX_FAVORITES = 10000
+const META_FIELDS = ['notes', 'captions', 'favorites', 'grade', 'aspect']
+const GRADE_FIELDS = ['brightness', 'contrast', 'saturation']
+const ASPECTS = ['16:9', '9:16', '1:1']
+const metaPlain = (value) => value !== null && typeof value === 'object' && !Array.isArray(value) &&
+  Object.getPrototypeOf(value) === Object.prototype
+
+function metaFields (value, names) {
+  check(metaPlain(value) && Object.keys(value).length === names.length && names.every(key => Object.hasOwn(value, key)), 'invalid_meta')
+}
+
+function metaText (value, max) {
+  check(typeof value === 'string' && value.trim().length > 0 && value.length <= max && !value.includes('\0'), 'invalid_meta')
+}
+
+function metaBox (value) {
+  check(value === null || (Array.isArray(value) && value.length === 4), 'invalid_meta')
+  if (value === null) return
+  check(value.every(n => typeof n === 'number' && Number.isFinite(n)), 'invalid_meta')
+  const [x, y, w, h] = value
+  check(x >= 0 && y >= 0 && x <= 1 && y <= 1 && w > 0 && h > 0 && w <= 1 && h <= 1 &&
+    x + w <= 1 + 1e-9 && y + h <= 1 + 1e-9, 'invalid_meta')
+}
+
+/** Validate optional project annotations and display preferences. */
+export function validateMeta (meta) {
+  check(metaPlain(meta), 'invalid_meta')
+  const keys = Object.keys(meta)
+  check(keys.every(key => META_FIELDS.includes(key)), 'invalid_meta')
+  if (Object.hasOwn(meta, 'notes')) {
+    check(Array.isArray(meta.notes) && meta.notes.length <= META_MAX_NOTES, 'invalid_meta')
+    const seen = new Set()
+    for (const note of meta.notes) {
+      metaFields(note, ['id', 'text', 'at', 'end', 'clipId', 'box', 'resolved'])
+      check(!seen.has(id(note.id)), 'duplicate_id')
+      seen.add(note.id)
+      metaText(note.text, 4000)
+      const at = ticks(note.at)
+      const end = ticks(note.end)
+      check(end >= at, 'invalid_meta')
+      check(note.clipId === null || typeof note.clipId === 'string', 'invalid_meta')
+      if (note.clipId !== null) id(note.clipId)
+      metaBox(note.box)
+      check(typeof note.resolved === 'boolean', 'invalid_meta')
+    }
+  }
+  if (Object.hasOwn(meta, 'captions')) {
+    check(Array.isArray(meta.captions) && meta.captions.length <= META_MAX_CAPTIONS, 'invalid_meta')
+    const seen = new Set()
+    for (const caption of meta.captions) {
+      metaFields(caption, ['id', 'text', 'at', 'end'])
+      check(!seen.has(id(caption.id)), 'duplicate_id')
+      seen.add(caption.id)
+      metaText(caption.text, 1000)
+      check(ticks(caption.end) >= ticks(caption.at), 'invalid_meta')
+    }
+  }
+  if (Object.hasOwn(meta, 'favorites')) {
+    check(Array.isArray(meta.favorites) && meta.favorites.length <= META_MAX_FAVORITES, 'invalid_meta')
+    const seen = new Set()
+    for (const mediaId of meta.favorites) {
+      check(typeof mediaId === 'string', 'invalid_meta')
+      id(mediaId)
+      check(!seen.has(mediaId), 'duplicate_id')
+      seen.add(mediaId)
+    }
+  }
+  if (Object.hasOwn(meta, 'grade')) {
+    check(metaPlain(meta.grade) && Object.keys(meta.grade).every(key => GRADE_FIELDS.includes(key)), 'invalid_meta')
+    for (const key of Object.keys(meta.grade)) {
+      check(Number.isInteger(meta.grade[key]) && meta.grade[key] >= 0 && meta.grade[key] <= 200, 'invalid_meta')
+    }
+  }
+  if (Object.hasOwn(meta, 'aspect')) check(ASPECTS.includes(meta.aspect), 'invalid_meta')
+  const bytes = new TextEncoder().encode(JSON.stringify(meta)).length
+  check(bytes <= META_MAX_BYTES, 'invalid_meta')
+  return meta
+}
+
+const PROJECT_FIELDS = ['version', 'id', 'title', 'fps', 'assets', 'tracks', 'clips']
+
 // Also used before trusting a persisted snapshot. Only JSON data belongs here.
 export function validateProject (p) {
-  fields(p, ['version', 'id', 'title', 'fps', 'assets', 'tracks', 'clips'])
+  check(metaPlain(p) && PROJECT_FIELDS.every(key => Object.hasOwn(p, key)) &&
+    Object.keys(p).every(key => PROJECT_FIELDS.includes(key) || key === 'meta'), 'invalid_fields')
   check(p.version === 1, 'unsupported_version')
   id(p.id)
   check(typeof p.title === 'string' && p.title.trim() && p.title.length <= 160 && !/[\x00-\x1f]/.test(p.title), 'invalid_title')
+  if (Object.hasOwn(p, 'meta')) validateMeta(p.meta)
   const frame = frameTicks(p.fps)
   const assets = index(p.assets, 10000)
   const tracks = index(p.tracks, 65)

@@ -1,44 +1,63 @@
 # Studio
 
-Studio is an opt-in DSH plugin. **Studio → My projects** opens a workspace's local video projects. Choose **New project**, type a name, choose a fixed frame rate and create. Open a card for project details and **Rename**. The most recently modified projects come first. Use the search button to filter the list. Theme → Menu can show or reposition the row when a custom menu hides it.
+Studio is an opt-in DSH plugin for local video projects and editing. **Studio → My projects** lists the projects of the active workspace, most recently modified first, with search. Choose **New project** (name, frame rate, optional media), **Start from files** (pick media before naming the project) or **Import project** (portable Studio 0.3 JSON project). Open a project card to rename or edit it. Theme → Menu can show or reposition the row when a custom menu hides it.
 
-## Media import
+## Projects and the editor
 
-Choose **Start from files** to pick media before naming a new project. In any new or existing project, choose **Import media** or drop several video, audio and image files into the media area. Studio copies each accepted file (up to 512 MiB) into that project's storage on the computer running Studio, scoped by workspace. Moving the original will not break the project. Select a file to preview it and see its size and, when supported by the browser, dimensions or duration. Import does not transcode, and there is no timeline editing UI or export yet.
+A project opens on the **Montage** editor or on **Assets**, the media library; switch between them while editing.
+
+**Assets** imports or accepts dropped videos, images and audio (MP4, WebM, MOV, MP3, WAV, M4A, Ogg, JPEG, PNG, WebP, GIF; up to 512 MiB per file). It shows categories (All, Video, Images, Audio, Favorites), search, sorting, a preview with size and, when the browser knows them, dimensions or duration, and favorites saved with the project. Select an item and **Add to timeline**: video and images go to the video track; audio goes to the Voice, Music or SFX track you choose.
+
+**Montage** edits one video track plus Voice, Music and SFX audio tracks (up to 64 audio tracks in the project core):
+
+- A video clip's original sound stays as a linked audio clip on its own track: moving, trimming and splitting the picture moves or cuts the linked sound with it; unlink or link them again to edit them independently.
+- Drag clips on the timeline, trim their ends and split them at the playhead. A split preserves outer fades and refuses a cut inside a fade.
+- Undo and redo are persisted in the project's local history and survive reloads and restarts; a new edit after undo clears forward history but keeps old revisions readable.
+- Mix audio with track and clip gain, fade in/out and mute; the video track has neither gain nor mute.
+- Timed notes annotate a moment or range of the edit, optionally tied to a clip. They are annotations, not subtitles.
+- Grade adjusts brightness, contrast and saturation for the project.
+- **Local Kaby proposals**: Kaby can prepare a local set of edit proposals (plain edit commands). Studio previews the result before applying it; nothing changes until you apply the proposals yourself. This is local edit data, not an AI feature: Studio makes no model call.
+- Playback previews the edit in the browser from the workspace media copy.
+
+## Export and portable projects
+
+Export renders the **whole timeline** or a **selection** to an MP4 file with FFmpeg on the computer hosting the workspace. The export job runs locally, reports its status and can be cancelled; the finished file downloads from Studio. Nothing is sent to an external conversion service. Rendering captions requires FFmpeg with drawtext and a supported local font. Timed notes are private, not subtitles.
+
+A portable **Studio 0.3 JSON** project file can be exported and imported, up to **40 MiB**; private notes are left out. Media originals are never modified.
+
+## Limits and non-goals
+
+- One file is at most 512 MiB; a workspace holds at most 2 GiB of media (the workspace media quota).
+- A portable Studio 0.3 project file is at most 40 MiB and leaves out private notes.
+- Timeline time is at most 24 hours; the project core allows one video track and up to 64 audio tracks, up to 10,000 assets and 10,000 clips, 2000 timed notes and 256 KiB of serialized project metadata (see `core/model.mjs`).
+- Export and media probing require FFmpeg installed and available on the computer running Studio.
+- Import does not transcode; browser preview depends on codec support. Studio keeps its own copy per project, so moving the original does not break the project.
+- No model call, publication, external media request or agent write tool.
 
 ## Integration boundary
 
-The client registers the `studio` row and the keyed `main.kybernos-business` page, and removes both on unload. It needs the Kybernos core menu. The host accepts project list, create and rename routes and media routes under `/kybernos-studio`, checks the signed session and restricts writes to the same origin. The browser never chooses a storage path. Each workspace has its own local database and its own project media copies, not a shared cloud drive. A changed workspace or project revision requires a refresh. Retrying an identical submission with its original request ID does not duplicate a project.
+The client registers the `studio` row and the keyed `main.kybernos-business` page, and removes both on unload. It needs the Kybernos core menu. The host accepts project list, create and rename routes under `/kybernos-studio/projects`, media upload, list and stream routes under `/kybernos-studio/media`, and editor state, edits, preview, undo/redo, media probe and local export job routes under `/kybernos-studio/editor`. The host checks the signed session and restricts writes to the same origin. The browser never chooses a storage path. Each workspace has its own local database and its own project media copies, not a shared cloud drive: projects, media, editor state and export downloads are scoped to the active workspace and refused across workspaces. A changed workspace or project revision requires a refresh. Retrying an identical submission with its original request ID does not duplicate a project or an edit.
 
-There is no timeline editing UI, export, encoder, publication, agent write tool or external media request. The editing library takes immutable asset descriptors; `media.mjs` owns the imported bytes and their metadata and maps each asset version to a distinct ID. Input is plain JSON data, not executable configuration.
+## Timeline core
 
-## Timeline
+`core/model.mjs` defines project time: 240,000 ticks per second, representing both 48 kHz audio samples and common integer and fractional video frames exactly; any time is at most 24 hours. `core/timeline.mjs` exports `createProject({id, title, fps, assets})`, `applyEdits(project, commands)` and `previewEdits(project, commands)`. A project has one picture track (`v1`) and initially one audio track (`a1`), with at most 65 tracks (64 audio plus the video track). Each asset has `{id, kind, duration}`; `kind` is `audio`, `video` or `image`. Imported video sound has its own audio descriptor. IDs are 1–96 ASCII letters, digits, underscores or hyphens; the caller allocates fresh occurrence IDs, not file paths.
 
-`core/timeline.mjs` exports `createProject({id, title, fps, assets})`, `applyEdits(project, commands)` and `previewEdits(project, commands)`. A project has one picture track (`v1`) and initially one audio track (`a1`), with at most 64 audio tracks. Each asset has `{id, kind, duration}`; `kind` is `audio`, `video` or `image`. An image's duration is its available hold. Imported video sound must have its own audio descriptor. IDs are 1–96 ASCII letters, digits, underscores or hyphens; the caller must allocate fresh occurrence IDs, not file paths.
+All times are integer ticks at 240,000 per second, at most 24 hours. Rates use `{num, den}` and must give an integer frame length, including 30000/1001. Video positions, durations and source offsets lie on the project frame grid. Audio can follow a fractional frame cut. `core/plan.mjs` produces the same deterministic event list for browser preview and rendering; audio sample positions are rounded from absolute boundaries at 48 kHz, uncovered intervals stay gaps and muted tracks still affect duration. No media is decoded by the core.
 
-All times are integer ticks at 240,000 per second, at most 24 hours. Rates use `{num, den}` and must give an integer frame length, including 30000/1001. Video positions, durations and source offsets lie on the project frame grid. Audio can follow a fractional frame cut. `core/plan.mjs` produces the same event list for a future player and renderer. Audio sample positions are rounded from **absolute** boundaries at 48 kHz. Uncovered intervals remain gaps; muted tracks still affect duration. No media is decoded here.
+Each command has `type` and `id` (the target or new ID). One to 20 ordered commands produce a new project or throw with an error `code`; each intermediate state must stay valid. A failed operation never changes the input. `previewEdits` is pure and restricted to the first eleven edit types: `clip.place`, `clip.move`, `clip.trim`, `clip.split`, `clip.lift`, `clip.link`, `clip.unlink`, `track.gain`, `track.mute`, `clip.gain`, `clip.fade`. Other manual commands are `project.rename`, `project.meta`, `project.restore`, `asset.add`, `clip.swap`, `track.addAudio`, `track.removeEmpty` and `track.lock`. Preview is not an approval.
 
-Every command has `type` and `id` (the target or new ID). One to 20 ordered commands produce a new project or throw with an error `code`; each intermediate state must be valid. A failed operation never changes the input. Preview is pure and restricted to the first eleven operations below; it is not an approval.
-
-| Type | Additional fields | Effect |
-| --- | --- | --- |
-| `clip.place` | `assetId, trackId, start, offset, duration` | Insert without overlap. |
-| `clip.move` | `start` | Translate the clip and its linked peer. |
-| `clip.trim` | `start, duration` | Set absolute bounds; adjust source offset by the start delta. |
-| `clip.split` | `at, rightId` and `peerRightId` only for pairs | Cut at absolute time, preserving outer fades. Refuse a cut inside a fade. |
-| `clip.lift` | — | Remove the occurrence and linked peer, never the source. |
-| `clip.link` / `clip.unlink` | `otherId` for link only | Pair one picture and audio occurrence with matching bounds, or separate them. |
-| `track.gain` / `clip.gain` | `gain` | Linear audio amplitude multiplier, 0–4. |
-| `track.mute` | `muted` | Persist audio track mute, independent of temporary monitoring. |
-| `clip.fade` | `fadeIn, fadeOut` | Fade lengths in ticks, without overlap. |
-| `track.addAudio` / `track.removeEmpty` | — | Manual audio track management. |
-| `track.lock` | `locked` | Manual edit protection. A linked operation checks both tracks. |
-| `project.rename` | `title` | Manual rename; `id` must match the project. |
+Project metadata (`meta`, optional, at most 256 KiB serialized) holds timed notes, captions, favorites, grade (`brightness`, `contrast`, `saturation`, each 0–200) and aspect (`16:9`, `9:16`, `1:1`). Notes and captions are capped at 2000 entries each and favorites at 10,000. A manual restore keeps locked tracks and every clip they hold unchanged.
 
 ## Local history
 
-`openStudio(file)` in `store.mjs` lazily loads `node:sqlite` (target Node 22.19+). Use a dedicated database in a trusted, isolated workspace, off the UI thread. `create(options)` makes revision zero. `read(projectId, rev?)` returns `{rev, project}`. `preview(projectId, base, commands)` cannot write. Only a trusted host may call `commit(projectId, {requestId, base, action, commands})` with `action: 'edit'` or `action: 'undo' | 'redo'` without commands. No approval or authentication service is exposed by this library.
+`openStudio(file, {now})` in `store.mjs` lazily loads `node:sqlite` (target Node 22.19+). Use a dedicated database in a trusted, isolated workspace. `create(options)` makes revision zero. `read(projectId, rev?)` returns `{rev, project}`. `preview(projectId, base, commands)` cannot write. Only a trusted host may call `commit(projectId, {requestId, base, action, commands})` with `action: 'edit'` or `action: 'undo' | 'redo'` without commands. No approval or authentication service is exposed by this library.
 
-Validation runs outside the SQLite write lock. An immediate transaction rechecks the head, records one snapshot per accepted edit batch and advances a monotone revision for every undo and redo. An identical request (same ID and serialized payload) returns its original revision, not necessarily today's head. A different payload under that ID is refused. Re-read the head after a stale revision. A new edit after undo clears forward navigation but keeps old revisions readable. History is unpruned in this first cut; storage quotas, long-term retention and media garbage collection belong to later integration. Close each connection with `close()`.
+Validation runs outside the SQLite write lock. An immediate transaction rechecks the head, records one snapshot per accepted edit batch and advances a monotone revision for every undo and redo. An identical request (same ID and serialized payload) returns its original revision, not necessarily today's head. A different payload under that ID is refused. Re-read the head after a stale revision. A new edit after undo clears forward navigation but keeps old revisions readable. History is unpruned in this cut; storage quotas, long-term retention and media garbage collection belong to later integration. Close each connection with `close()`.
 
-From the repository root, run `node scripts/run-all-tests.mjs --only kybernos-studio`. The tests cover deterministic random edits, transactional rollback, two connections, process restart, history branches and frame/sample boundaries. No checkout configuration is required.
+## Changing the interface
+
+The client interface lives in `ui/*`. Edit those sources and run `node build-client.mjs` in this directory to regenerate `client.js`, the file shipped to DSH; do not edit `client.js` by hand. The interface picks French or English with `kt(fr, en)`; plugin metadata is in `locale/en.json` and `locale/fr.json`.
+
+## Tests
+
+From the repository root, run `npm --prefix packages/kybernos-studio test`. The tests cover deterministic random edits, transactional rollback, connections, process restart, history branches, media import, editor routes and render/export checks. Use a host with FFmpeg installed for the media tests.

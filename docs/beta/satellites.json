@@ -601,7 +601,7 @@
         "tier": 2,
         "obligatoire": false,
         "defaut": "developpement",
-        "role": "Studio: create, rename and reopen local video projects. Import video, audio and images (512 MiB per file) with browser preview of the project copy. No timeline editing, export or transcoding yet.",
+        "role": "Studio: local video editor for projects in an isolated workspace. New project, Start from files or Import project; opens on Montage or Assets to import or drop video, images and audio (512 MiB per file) and add them to the timeline by selection. One video track plus Voice, Music and SFX, linked separate original sound, drag, trim, split, persisted undo/redo, mix, timed notes, grade. Local Kaby proposals are previewed then applied by the person, not AI. FFmpeg exports MP4 for the whole timeline or a selection; portable Studio 0.3 JSON up to 40 MiB without private notes. No AI feature or subtitle export promised.",
         "poids_ko": 160,
         "lib_vendor": null
       }

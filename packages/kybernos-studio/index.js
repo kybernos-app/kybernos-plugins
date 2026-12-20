@@ -6,10 +6,14 @@ import { MEDIA_MAX_FILE, MEDIA_QUOTA, PREFIX_MAX, detectMedia, parseByteRange, p
 import { sendUserFile, userFileHeaders } from './serve-user-file.mjs'
 import { writeGuard } from './session-guard.mjs'
 import { createStudioHost } from './studio-host.mjs'
+import { createExports } from './exports.mjs'
+import { fields } from './core/model.mjs'
 
 export const name = 'kybernos-studio'
 export const ROUTE = '/kybernos-studio/projects'
 export const MEDIA_ROUTE = '/kybernos-studio/media'
+export const EDITOR_ROUTE = '/kybernos-studio/editor'
+const EDITOR_LIMIT = 1024 * 1024
 export const BODY_MAX = 16 * 1024
 export { MEDIA_MAX_FILE, MEDIA_QUOTA } from './media.mjs'
 
@@ -30,7 +34,11 @@ const STATUS = {
   invalid_request: 400, invalid_fields: 400, invalid_title: 400, invalid_id: 400,
   invalid_revision: 400, invalid_time: 400, invalid_collection: 400, unsupported_rate: 400,
   unsupported_command: 400, unsupported_version: 400, invalid_asset: 400, invalid_track: 400,
-  video_track_count: 400, invalid_range: 400, source_bounds: 400, invalid_fade: 400,
+  video_track_count: 400, source_bounds: 400, invalid_fade: 400,
+  wrong_track: 400, invalid_meta: 400, invalid_swap: 400, missing_media: 400, invalid_action: 400,
+  nothing_to_undo: 409, nothing_to_redo: 409, invalid_export: 400, invalid_height: 400,
+  export_busy: 409, export_not_found: 404, export_not_ready: 409, ffmpeg_unavailable: 503,
+  probe_failed: 422, probe_busy: 429, render_failed: 422, export_limit: 422,
   not_audio: 400, off_frame: 400, subsample_clip: 400, invalid_link: 400, overlap: 400,
   batch_size: 400, invalid_cut: 400, cut_in_fade: 400, track_in_use: 400, already_linked: 400,
   not_linked: 400, locked: 400, invalid_split_ids: 400, invalid_gain: 400, missing_track: 400,
@@ -142,7 +150,7 @@ function readJson (req, limit) {
       if (tooLarge) return
       const part = typeof chunk === 'string' ? Buffer.from(chunk) : chunk
       size += part.length
-      if (size > limit) { tooLarge = true; chunks.length = 0; return }
+      if (size > limit) { tooLarge = true; chunks.length = 0; finish({ ok: false, status: 413, error: 'request_too_large' }); return }
       chunks.push(part)
     })
     req.on('end', () => {
@@ -275,14 +283,91 @@ export function mediaHandler (host) {
   }
 }
 
-/** Mount the exact route and return the disposers given by the host. */
-export function mountRoutes (webServer, host) {
+// Only completed, workspace-bound renders are downloadable. No client-supplied path or name.
+async function sendRender (req, res, jobs, id, scope, jobId) {
+  const file = await open(jobs.download(id, scope, jobId), constants.O_RDONLY | (constants.O_NOFOLLOW || 0))
+  try {
+    const stat = await file.stat()
+    if (!stat.isFile() || !stat.size) mediaFail('export_not_ready')
+    jobs.download(id, scope, jobId)
+    let range
+    try { if (req.headers.range !== undefined) range = parseByteRange(req.headers.range, stat.size) } catch { return refuse(res, 416, 'invalid_range', { 'content-range': `bytes */${stat.size}` }) }
+    const { start, end } = range || { start: 0, end: stat.size - 1 }
+    res.writeHead(range ? 206 : 200, {
+      'accept-ranges': 'bytes', ...(range && { 'content-range': `bytes ${start}-${end}/${stat.size}` }),
+      'content-disposition': 'attachment; filename="studio.mp4"', 'content-type': 'video/mp4',
+      'content-length': String(end - start + 1), 'cache-control': 'private, no-store',
+      'content-security-policy': "default-src 'none'; sandbox", 'x-content-type-options': 'nosniff'
+    })
+    await pipeline(file.createReadStream({ start, end }), res)
+  } finally { await file.close() }
+}
+
+export function editorHandler (host, jobs) {
+  return async (req, res) => {
+    try {
+      if (!hostOk(req)) return refuse(res, 403, 'origin refused')
+      const denied = writeGuard(req)
+      if (denied) return refuse(res, denied.status, denied.error)
+      if (!['GET', 'POST'].includes(req.method)) return refuse(res, 405, 'method not allowed', { allow: 'GET, POST' })
+      const { pathname, searchParams: params } = new URL(req.url, 'http://127.0.0.1')
+      if (pathname !== EDITOR_ROUTE) mediaFail('invalid_request')
+      const id = params.get('project'), scope = params.get('scope'), download = params.get('download')
+      if (!id || !scope || params.size !== (download ? 3 : 2)) mediaFail('invalid_request')
+      if (scope !== host.scope()) mediaFail('workspace_changed')
+      if (req.method === 'GET') {
+        if (download) return await sendRender(req, res, jobs, id, scope, download)
+        return sendJson(res, 200, { ok: true, ...host.editor(id, scope) })
+      }
+      if (download || !jsonContent(req)) mediaFail('invalid_request')
+      if (req.headers['x-studio-scope'] !== scope) mediaFail('workspace_changed')
+      if (declaredLength(req) > EDITOR_LIMIT) { req.resume(); return refuse(res, 413, 'request_too_large', { connection: 'close' }) }
+      const parsed = await readJson(req, EDITOR_LIMIT)
+      if (!parsed.ok) return refuse(res, parsed.status, parsed.error, { connection: 'close' })
+      if (scope !== host.scope()) mediaFail('workspace_changed')
+      const body = parsed.value
+      let job
+      switch (body.action) {
+        case 'edit': case 'preview': case 'undo': case 'redo':
+          return sendJson(res, 200, { ok: true, ...host.edit(id, scope, body) })
+        case 'probe': {
+          fields(body, ['action', 'mediaId'])
+          const info = await jobs.probe(id, scope, body.mediaId)
+          if (scope !== host.scope()) mediaFail('workspace_changed')
+          return sendJson(res, 200, { ok: true, info })
+        }
+        case 'start': {
+          fields(body, ['action', 'base', 'start', 'end', 'height'])
+          const { base, start, end, height } = body
+          job = jobs.start(id, scope, { base, start, end, height })
+          break
+        }
+        case 'status': fields(body, ['action']); job = jobs.status(id, scope); break
+        case 'cancel': fields(body, ['action', 'jobId']); job = jobs.cancel(id, scope, body.jobId); break
+        default: mediaFail('invalid_action')
+      }
+      return sendJson(res, 200, { ok: true, job })
+    } catch (error) {
+      if (res.destroyed || res.writableEnded || res.headersSent) return
+      const code = error?.code
+      if (typeof code !== 'string' || !Object.hasOwn(STATUS, code)) return refuse(res, 500, 'failed')
+      return refuse(res, STATUS[code], code)
+    }
+  }
+}
+
+/** Mount the exact routes and return the disposers given by the host. */
+export function mountRoutes (webServer, host, options = {}) {
   const offs = []
   try {
+    const jobs = createExports(host, { home: options.home })
+    offs.push(() => jobs.close())
     const first = webServer.register({ kind: 'exact', path: ROUTE, auth: 'required', handler: projectsHandler(host) })
     if (typeof first === 'function') offs.push(first)
     const second = webServer.register({ kind: 'exact', path: MEDIA_ROUTE, auth: 'required', handler: mediaHandler(host) })
     if (typeof second === 'function') offs.push(second)
+    const editor = webServer.register({ kind: 'exact', path: EDITOR_ROUTE, auth: 'required', handler: editorHandler(host, jobs) })
+    if (typeof editor === 'function') offs.push(editor)
   } catch (error) {
     for (const off of offs.splice(0).reverse()) { try { off() } catch { /* already removed */ } }
     throw error
@@ -306,7 +391,7 @@ export function apply (ctx, options = {}) {
     const start = (webServer) => {
       if (disposed || host !== null || webServer === undefined || webServer === null || typeof webServer.register !== 'function') return
       host = createStudioHost({ home: options.home, scopeOf: options.scopeOf, now: options.now, mediaQuota: options.mediaQuota })
-      offs = mountRoutes(webServer, host)
+      offs = mountRoutes(webServer, host, options)
     }
     if (typeof ctx?.get === 'function' && ctx.get('webServer') !== undefined) start(ctx.get('webServer'))
     else if (typeof ctx?.inject === 'function') ctx.inject(['webServer'], scope => {

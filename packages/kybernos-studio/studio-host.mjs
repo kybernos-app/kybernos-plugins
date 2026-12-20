@@ -164,6 +164,89 @@ export function createStudioHost ({ home = dshHome(), scopeOf = activeScope, now
     return projectId
   }
 
+  function editorState (store, key, row) {
+    const history = store.history(key)
+    return {
+      project: row.project, rev: row.rev,
+      canUndo: history.canUndo, canRedo: history.canRedo,
+      updatedAt: store.updatedAt(key, row.rev)
+    }
+  }
+
+  function editorContext (projectId, expectedScope) {
+    const current = currentScope()
+    if (expectedScope !== current.stamp) fail('workspace_changed')
+    const key = checkProjectId(projectId)
+    const store = storeForScope(current.scope)
+    try { store.read(key) } catch (error) {
+      if (error?.code === 'missing_revision') fail('project_not_found')
+      throw error
+    }
+    return { current, key, store }
+  }
+
+  /** Validate editor assets against media actually imported into this project. */
+  function validateProjectMedia (project, library, projectId) {
+    const media = new Map(library.list(projectId).map(item => [item.id, item]))
+    for (const asset of project.assets) {
+      if (asset.id.startsWith('sound_')) {
+        if (asset.kind !== 'audio') fail('invalid_asset')
+        const source = media.get(asset.id.slice('sound_'.length))
+        if (!source) fail('missing_media')
+        if (source.kind !== 'video') fail('invalid_asset')
+      } else {
+        const source = media.get(asset.id)
+        if (!source) fail('missing_media')
+        if (source.kind !== asset.kind) fail('invalid_asset')
+      }
+    }
+    if (project.meta?.favorites) {
+      for (const mediaId of project.meta.favorites) if (!media.has(mediaId)) fail('missing_media')
+    }
+  }
+
+  /** Read one project at its current revision for the trusted editor only. */
+  function editor (projectId, expectedScope) {
+    const { key, store } = editorContext(projectId, expectedScope)
+    let row
+    try { row = store.read(key) } catch (error) {
+      if (error?.code === 'missing_revision') fail('project_not_found')
+      throw error
+    }
+    return editorState(store, key, row)
+  }
+
+  /** Apply one idempotent edit, undo/redo, or a read-only preview with media checks. */
+  function edit (projectId, expectedScope, request) {
+    const { current, key, store } = editorContext(projectId, expectedScope)
+    if (!plain(request)) fail('invalid_request')
+    if (!['edit', 'undo', 'redo', 'preview'].includes(request.action)) fail('invalid_action')
+    if (request.action === 'preview') {
+      exact(request, ['action', 'base', 'requestId', 'commands'])
+      validId(request.requestId)
+      if (!Number.isSafeInteger(request.base) || request.base < 0) fail('invalid_revision')
+      let preview
+      try { preview = store.preview(key, request.base, request.commands) } catch (error) {
+        if (error?.code === 'missing_revision') fail('project_not_found')
+        throw error
+      }
+      validateProjectMedia(preview.project, libraryForScope(current.scope), key)
+      return editorState(store, key, { rev: preview.base, project: preview.project })
+    }
+    const library = libraryForScope(current.scope)
+    let saved
+    try {
+      saved = store.commit(key, request, project => validateProjectMedia(project, library, key))
+    } catch (error) {
+      if (error?.code === 'missing_revision') {
+        if (!exists(store, key)) fail('project_not_found')
+        fail('stale_revision')
+      }
+      throw error
+    }
+    return editorState(store, key, saved)
+  }
+
   /** Bind a media operation to the active workspace and an existing project. */
   function mediaContext (projectId, expectedScope) {
     const current = boundScope(expectedScope)
@@ -226,6 +309,7 @@ export function createStudioHost ({ home = dshHome(), scopeOf = activeScope, now
 
   return {
     list, scope, create, rename, close,
+    editor, edit,
     listMedia, openMedia, reserveMediaUpload, commitMediaUpload, discardMediaUpload
   }
 }
