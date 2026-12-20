@@ -466,6 +466,13 @@ window.__ModuleLoader__.load({
             return table(PROVIDERS['teams.lessons'].columns, rows)
           },
         },
+        'agents.progress': {
+          label: 'Agents', about: 'Latest observed turn per agent since startup, up to 512 agents. Stopped turns expire after an hour. Quiet means ten minutes without a tool result, not a confirmed stall.',
+          params: {}, period: false,
+          columns: [col('label', 'Agent', 'string'), col('at', 'Last event', 'time'), col('steps', 'Tool results', 'number'), col('running', 'Running', 'number'), col('state', 'State', 'state'), col('alerts', 'Alerts', 'number'), col('quiet', 'Quiet', 'number')],
+          routes: () => [{ key: 'activity', method: 'GET', path: '/kybernos-dashboards/progress' }],
+          build: (parts) => table(PROVIDERS['agents.progress'].columns, parts?.activity?.rows ?? []),
+        },
         'approvals.pending': {
           label: 'Waiting for your yes',
           about: 'What Kaby prepared and that waits for the person: e-mails, replies and calls to send, actions of the cloud computer, and chats stopped on a tool approval. One row per request, newest first. Read only: deciding happens on the request\'s own card.',
@@ -1301,7 +1308,7 @@ window.__ModuleLoader__.load({
 
       const colType = (t, id) => { const c = arr(t.columns).find((x) => x.id === id); return c === undefined ? 'string' : c.type }
       /** The colour a run state keeps in every chart: done is green, failed red, queued amber; the others are quiet greys. */
-      const stateTone = (v) => ({ done: 'ok', failed: 'err', queued: 'warn', upcoming: 'idle', paused: 'mute', none: 'mute' })[String(v)]
+      const stateTone = (v) => ({ done: 'ok', failed: 'err', queued: 'warn', upcoming: 'idle', paused: 'mute', none: 'mute', stopped: 'mute', warning: 'warn', review: 'err' })[String(v)]
 
       /** The distinct sources the nodes of a flow read: [{ key, source }], key = the source as a string (what the page indexes its tables by). */
       function flowSources (w) {
@@ -3295,8 +3302,19 @@ window.__ModuleLoader__.load({
             if (useSample === true) { setSt({ state: 'ok', table: sampleTable(source), at: Date.now(), partial: false, sample: true }); return undefined }
             let dead = false
             setSt((s) => ({ state: s.table !== null ? 'refreshing' : 'loading', table: s.table, at: s.at, partial: false }))
-            readSource(source, false).then((r) => { if (!dead) setSt({ state: r.state, table: r.table, at: r.at, partial: r.partial }) })
-            return () => { dead = true }
+            let timer
+            const read = async () => {
+              if (dead) return
+              if (!timer || !document.hidden) {
+                const r = await readSource(source, false)
+                if (dead) return
+                setSt({ state: r.state, table: r.table, at: r.at, partial: r.partial })
+              }
+              // Only mounted monitors refresh. The route cache shares one read across all cards.
+              if (source.provider === 'agents.progress') timer = setTimeout(read, 30000)
+            }
+            read()
+            return () => { dead = true; if (timer) clearTimeout(timer) }
           }, [key, tick, useSample === true])
           return st
         }
@@ -3326,7 +3344,7 @@ window.__ModuleLoader__.load({
         const Skeleton = ({ type }) => h('div', { className: 'kbdb-sk' }, type === 'card' ? [bone('46%', 28), bone('64%', 12)] : [bone('100%', 12), bone('100%', 12), h('div', { className: 'kbdb-bone', style: { flex: 1, borderRadius: 10 } })])
         const Empty = ({ children }) => h('div', { className: 'kbdb-empty' }, children)
 
-        const STATE_DOT = { done: '', failed: 'err', queued: 'idle', upcoming: 'idle', paused: 'pause', none: 'idle' }
+        const STATE_DOT = { done: '', failed: 'err', queued: 'idle', upcoming: 'idle', paused: 'pause', none: 'idle', warning: 'warn', review: 'err', stopped: 'idle' }
         const dotClass = (state) => 'kbdb-dot' + (STATE_DOT[state] ? ' ' + STATE_DOT[state] : '')
 
         /* ── card ── */
@@ -4514,6 +4532,7 @@ window.__ModuleLoader__.load({
           const noteFoot = ((isNote || !bound) && !liveFlow) ? h('div', { className: 'kbdb-wf' }, h('span', { className: 'sp' }, Ic(wd.rules ? 'check' : 'pencil', 12), ' ', wd.rules ? kt('Ce que Kybernos fait toujours', 'What Kybernos always does') : isNote ? kt('Écrit ici, enregistré dans ce dashboard', 'Written here, saved in this dashboard') : (wd.type === 'flow' ? kt('Dessiné ici, enregistré dans ce dashboard', 'Drawn here, saved in this dashboard') : kt('Tes cartes, enregistrées dans ce dashboard', 'Cards are yours, saved in this dashboard')))) : null
           const foot = noteFoot !== null ? noteFoot : h('div', { className: 'kbdb-wf' },
             h('span', { className: 'kbdb-dot' + (status.state === 'error' ? ' err' : (status.partial || status.state === 'refreshing' ? ' warn' : '')) }),
+            wd.source?.provider === 'agents.progress' && status.state === 'ok' && !status.sample && status.at ? h('span', { className: 'sp' }, footLabel + ' · ' + new Date(status.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) :
             h('span', { className: 'sp', title: status.table && status.table.meta.note ? status.table.meta.note : '' }, status.sample === true ? footLabel + ' · ' + kt('données d’exemple', 'sample data') : footLabel + ' · ' + (status.state === 'error' ? kt('illisible', 'unreadable') : (status.at ? kt('lu ', 'read ') + ago(status.at) : kt('lecture…', 'reading…'))) + (status.table && status.table.meta.note ? ' · ⓘ' : '')))
           const edit_ = h('div', { className: 'kbdb-we' },
             h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Glisser pour déplacer', 'Drag to move'), title: kt('Glisser pour déplacer', 'Drag to move'), onMouseDown: () => { if (root.current) root.current.setAttribute('draggable', 'true') } }, Ic('grip', 14)),

@@ -63,13 +63,25 @@ export const costOf = (usd, n) => {
   return intPart + '.' + decimals
 }
 
-/** How many creation models one catalogue read keeps (the server lists them all; Vercel alone brings a few dozen picture models). */
-export const MAX_MODELS = 100
+/** How many creation models one catalogue read keeps for selection: the server's unpaged `GET /v1/models` answers up to 1000. Display lists keep their own smaller bounds. */
+export const MAX_MODELS = 1000
+
+/**
+ * Whether an image or video model's provider(s) still need this workspace's acceptance, conservatively: the summary reports the worst provider, while the explicit provider list can show another
+ * provider that is `accepted` or `not_required`. The server filters individual targets, so a mixed model with such a provider works; without that evidence, a required summary stays blocked.
+ */
+export const waitsForMediaAcceptance = (e) => {
+  const pv = e !== null && typeof e === 'object' && e.provider !== null && typeof e.provider === 'object' ? e.provider : null
+  if (pv === null) return false
+  const providers = Array.isArray(pv.providers) ? pv.providers.filter((p) => typeof p?.id === 'string' && p.id.trim() !== '') : []
+  const pending = new Set(providers.filter((p) => p.acceptance === 'required').map((p) => p.id))
+  const alternative = pending.size > 0 && providers.some((p) => !pending.has(p.id) && (p.acceptance === 'accepted' || p.acceptance === 'not_required'))
+  return (pv.acceptance === 'required' || pending.size > 0) && !alternative
+}
 
 /**
  * The creation models of one kind in a `GET /v1/models` answer, the server's own order first: `[{ id, name, usd, blocked }]`. `usd` is the price of one `unit` (image, second).
- * `blocked` is true when the server says a provider of the model still needs this workspace's acceptance (`provider.acceptance: required`, server ADR 0048): the model is listed,
- * but a call is refused `403 provider_not_accepted` until an owner or admin accepts it.
+ * `blocked` is true when the model is outside the workspace plan (`available: false`) or its provider(s) wait for an acceptance with no explicit eligible provider.
  */
 export const creationModels = (body, kind, unit) => {
   const rows = body !== null && typeof body === 'object' && Array.isArray(body.data) ? body.data : []
@@ -77,8 +89,9 @@ export const creationModels = (body, kind, unit) => {
   for (const e of rows) {
     if (e === null || typeof e !== 'object' || e.kind !== kind || typeof e.id !== 'string' || e.id === '' || e.id.length > 120) continue
     const up = e.unit_pricing !== null && typeof e.unit_pricing === 'object' ? e.unit_pricing : null
-    const pv = e.provider !== null && typeof e.provider === 'object' ? e.provider : null
-    found.push({ id: e.id, name: typeof e.display_name === 'string' && e.display_name.trim() !== '' ? e.display_name.trim() : e.id, usd: up !== null && up.unit === unit && typeof up.usd === 'string' ? up.usd : null, blocked: pv !== null && pv.acceptance === 'required' })
+    const blocked = e.available === false || waitsForMediaAcceptance(e)
+    found.push({ id: e.id, name: typeof e.display_name === 'string' && e.display_name.trim() !== '' ? e.display_name.trim() : e.id, usd: up !== null && up.unit === unit && typeof up.usd === 'string' ? up.usd : null, blocked })
+    if (e.available === false) found[found.length - 1].outsidePlan = true
     if (found.length >= MAX_MODELS) break
   }
   return found
@@ -95,10 +108,11 @@ export const ACCEPTANCE_HELP = 'The person accepts that provider once for the wo
  */
 export const modelsSentence = (models, line, max = 30) => {
   const usable = models.filter((m) => !m.blocked)
-  const waiting = models.filter((m) => m.blocked)
+  const waiting = models.filter((m) => m.blocked && !m.outsidePlan)
   const parts = []
   parts.push('Usable now: ' + (usable.length === 0 ? 'none' : usable.slice(0, max).map(line).join('; ') + (usable.length > max ? '; and ' + (usable.length - max) + ' more' : '')) + '.')
   if (waiting.length > 0) parts.push('Waiting for the workspace to accept their provider: ' + waiting.slice(0, max).map((m) => dataLine(m.id, 60)).join(', ') + (waiting.length > max ? ' and ' + (waiting.length - max) + ' more' : '') + '. ' + ACCEPTANCE_HELP)
+  if (models.some((m) => m.outsidePlan)) parts.push('Some models are outside the workspace plan.')
   return parts.join(' ')
 }
 
@@ -137,6 +151,7 @@ export const chooseModel = (available, asked, kindWord, line, rankedIds) => {
     if (available === null) return { error: 'The ' + kindWord + ' models could not be read right now. Say so in one line.' }
     if (available.length === 0) return { error: 'This account has no ' + kindWord + ' model yet, so a ' + kindWord + ' cannot be made. Say so in one line and stop: do not look for another way.' }
     const usable = available.filter((m) => !m.blocked)
+    if (usable.length === 0 && available.some((m) => m.outsidePlan)) return { error: 'No eligible ' + kindWord + ' model. ' + modelsSentence(available, line) }
     if (usable.length === 0) return { error: 'Every ' + kindWord + ' model of this account waits for the workspace to accept its provider. ' + ACCEPTANCE_HELP + ' Say so in one line and stop.' }
     if (Array.isArray(rankedIds) && usable.length > 1) {
       const top = topMediaChoices(available, rankedIds, 3)
@@ -150,6 +165,7 @@ export const chooseModel = (available, asked, kindWord, line, rankedIds) => {
   const tails = available.filter((m) => m.id.toLowerCase().split('/').pop() === low)
   const found = available.find((m) => m.id === asked) || (tails.length === 1 ? tails[0] : undefined)
   if (found === undefined) return { error: '"' + dataLine(asked, 60) + '" is not a ' + kindWord + ' model of this account. ' + (available.length === 0 ? 'There is none yet.' : modelsSentence(available, line)) }
+  if (found.outsidePlan) return { error: 'The requested ' + kindWord + ' model is not included in the workspace plan (model_not_in_plan). ' + modelsSentence(available, line) }
   if (found.blocked) return { error: '"' + dataLine(asked, 60) + '" cannot be used yet: the workspace has not accepted its provider. ' + modelsSentence(available, line) + ' Offer a usable model, or wait for the acceptance.' }
   return { model: found.id }
 }
@@ -173,6 +189,15 @@ export const sayRefusal = (res) => {
   const err = res !== null && res !== undefined && res.body !== null && typeof res.body === 'object' && res.body.error !== null && typeof res.body.error === 'object' ? res.body.error : {}
   const code = typeof err.code === 'string' ? err.code : (res !== null && res !== undefined && res.body !== null && typeof res.body === 'object' && typeof res.body.error === 'string' ? res.body.error : '')
   const message = typeof err.message === 'string' ? dataLine(err.message, 200) : ''
+  if (code === 'budget_not_configured') return 'The workspace budget is not configured (budget_not_configured). Ask the owner to check billing. Stop.'
+  if (code === 'payment_past_due') return 'Payment is overdue (payment_past_due). Check billing before trying again. Stop.'
+  if (code === 'extra_cap_exhausted') return 'The extra spending limit was reached (extra_cap_exhausted). Stop.'
+  if (code === 'computer_budget_exhausted') return 'The cloud computer has reached its monthly model budget (computer_budget_exhausted). Stop.'
+  if (code === 'model_not_in_plan') return 'This model is not included in the workspace plan (model_not_in_plan). Stop.'
+  if (code === 'provider_not_allowed') return 'The workspace provider policy excludes this model (provider_not_allowed). Stop.'
+  if (code === 'workspace_not_found') return 'The selected workspace is unavailable (workspace_not_found). Check the active workspace.'
+  if (code === 'budget_held' || code === 'computer_budget_held') return 'Running requests have reserved the remaining budget (' + code + '). Wait for them to finish.'
+  if (code === 'model_unavailable') return 'No deployment is available for this model (model_unavailable). Stop.'
   if (code === 'insufficient_quota' || status === 402) return 'The budget of this account is used up for now, so no picture was made and nothing was charged. Say so in one line and stop.'
   if (code === 'model_not_found' || status === 404) return 'That picture model does not exist on this account.'
   if (code === 'model_kind') return 'That model is not a picture model.'

@@ -32,10 +32,18 @@ process.env.DSH_HOME = home
 const Index = await import(join(pkg, 'index.js'))
 const { createHost, runTool } = await import(join(pkg, 'dashboard-host.mjs'))
 const { fixturesAt } = await import(join(pkg, 'lib-fixtures.mjs'))
+const { sessionSource } = await import(join(pkg, 'session-guard.mjs'))
+const { SESSION_SECRET, sessionCookie } = await import(join(pkg, 'lib-session-test.mjs'))
+sessionSource.secret = () => SESSION_SECRET
 const { DSH_TOKENS_CSS } = await import(join(root, 'packages', 'kybernos-sessions', 'dsh-css.js'))
 const host = createHost({ fs: fsp, home, log: () => {} })
 const routes = new Map()
-Index.mountRoutes({ register: (r) => routes.set(r.path, r) }, host)
+let progressReads = 0
+let monitor
+Index.mountRoutes({ register: (r) => routes.set(r.path, r) }, host, () => {
+  progressReads++
+  return monitor ? monitor() : fx.PARTS['agents.progress'].activity.rows
+})
 const fx = fixturesAt(Date.now())
 
 async function hostCall (method, url, bodyText) {
@@ -47,6 +55,7 @@ async function hostCall (method, url, bodyText) {
     req.url = u.pathname + u.search
     req.headers = { host: '127.0.0.1:3080', origin: 'http://127.0.0.1:3080', ...(bodyText ? { 'content-type': 'application/json' } : {}) }
     req.socket = { localPort: 3080 }
+    req.headers.cookie = sessionCookie(req.headers.host)
     const o = { status: 0, body: '{}' }
     await r.handler(req, { headersSent: false, writeHead: (s) => { o.status = s }, end: (t) => { o.body = t } })
     return o
@@ -124,6 +133,53 @@ const walk = async (page) => {
   await settle(page)
 }
 const shot = (page, name, opts) => page.screenshot({ path: join(out, name + '.png'), fullPage: !(opts && opts.viewport) })
+if (process.argv.includes('--progress')) {
+  try {
+    const made = JSON.parse((await hostCall('POST', '/kybernos-dashboards/preset', JSON.stringify({ preset: 'quiet-progress' }))).body)
+    if (!made.ok) throw new Error('Preset creation failed: ' + JSON.stringify(made))
+    for (const width of [1100, 480, 375]) {
+      const dark = width !== 1100
+      const { ctx, page } = await open({ width, dark, scheme: dark ? 'dark' : 'light', reduced: true })
+      const { progressMonitor } = await import(join(pkg, 'progress.mjs'))
+      const hooks = {}
+      monitor = progressMonitor({ on: (key, fn) => { hooks[key] = fn } })
+      const status = (id, status) => hooks['agent/status']({ agent: { session: { id } }, status })
+      const result = (id, isError) => hooks['session/event']({ id }, { type: 'tool/result', data: { message: { isError } } })
+      for (const id of [1, 2, 3]) {
+        status(id, 'running')
+        for (let i = 0; i < 5; i++) result(id, id === 2)
+      }
+      status(3, 'idle')
+      progressReads = 0
+      await page.clock.install()
+      page.setDefaultTimeout(4000)
+      await mount(page, PAGE)
+      const screen = await page.waitForSelector('[data-screen="gallery"], [data-screen="dash"]')
+      if (await screen.getAttribute('data-screen') === 'gallery') await page.click('[data-kb="dashboards-card"][data-id="' + made.id + '"]')
+      await loaded(page)
+      await walk(page)
+      await shot(page, `progress-${width}`)
+      const activity = page.locator('.kbdb-w').filter({ hasText: 'Agent 2' })
+      if (progressReads !== 1 || await activity.locator('.kbdb-dot.warn').count() !== 1) throw new Error('Expected a single shared read and warning: ' + progressReads)
+      result(2, false)
+      status(4, 'running')
+      await page.clock.fastForward(31000)
+      await page.getByText('Agent 4', { exact: true }).waitFor()
+      if (progressReads !== 2 || await activity.locator('.kbdb-dot.warn').count()) throw new Error('Recovery did not refresh in one read: ' + progressReads)
+      await page.evaluate(() => Object.defineProperty(document, 'hidden', { value: true, configurable: true }))
+      await page.clock.fastForward(61000)
+      if (progressReads !== 2) throw new Error('Background tab kept reading progress')
+      await page.evaluate(() => { delete document.hidden })
+      status(5, 'running')
+      await page.clock.fastForward(31000)
+      await page.getByText('Agent 5', { exact: true }).waitFor()
+      if (progressReads !== 3) throw new Error('Unexpected refresh burst after tab resume')
+      if (await page.locator('.kbdb-w').count() !== 6 || !(await page.locator('body').innerText()).includes('Agent 2') || await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error('Progress render failed at ' + width)
+      await ctx.close()
+    }
+  } finally { await browser.close() }
+  process.exit(0)
+}
 
 // ── 1. the gallery of a new user ─────────────────────────────────────────────
 console.log('gallery')

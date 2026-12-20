@@ -434,6 +434,15 @@
     // window.__KB_OPEN__.kaby(section): Kaby's sheet in AI Agent Teams, on one of its parts (« voice », « wake »…) or its first. Settings › Kaby and
     // `__KB_KABY__.open()` (kybernos-kaby-customisation) lead here.
     kbOpenPage.kaby = (section) => kbOpenPage({ nav: 'kybers', view: 'kaby', kabySection: typeof section === 'string' ? section : null, detailPath: null, detailRoot: null })
+    // window.__KB_OPEN__.conversation(): leave a Kybernos page for the Conversation it was opened from. The page is a global main panel,
+    // so the current Session, its Workspace and its draft are still there; selecting null keeps them (layout.selectPanel(null)).
+    kbOpenPage.conversation = () => {
+      try {
+        if (layoutSvc === undefined || layoutSvc === null || typeof layoutSvc.selectPanel !== 'function') return false
+        layoutSvc.selectPanel(null)
+        return true
+      } catch (e) { return false }
+    }
     try { if (typeof window !== 'undefined') window.__KB_OPEN__ = kbOpenPage } catch (e) { /* outside a browser */ }
     // <kb-domain-menu>
     // The wording of the Kybernos menu follows the person's field of work (docs/dev/domain-packs.md): the labels the domain pack gives and the rows

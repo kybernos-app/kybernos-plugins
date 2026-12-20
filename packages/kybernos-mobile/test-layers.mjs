@@ -402,7 +402,8 @@ console.log('the web\'s account menu is a sheet that closes by its own card')
 
 console.log('an in-page screen is the lowest layer: Back leaves the page, then the drawer, then the app (step 6, contract §8)')
 {
-  // The real page: `pageOpen` reads `data-kbmob-view="page"`; `leavePage` clicks the Kaby row (the page goes) and, 300 ms later, opens the drawer over the screen it was opened from.
+  // The real page: `pageOpen` reads `data-kbmob-view="page"`; `leavePage` returns to the Conversation through `__KB_OPEN__.conversation()`
+  // when the Kybernos plugin seam is there (the Kaby row / openChat hook is the fallback) and, 300 ms later, opens the drawer over it.
   const world = () => {
     const w = makeWorld()
     w.state.page = false
@@ -476,7 +477,7 @@ console.log('an in-page screen is the lowest layer: Back leaves the page, then t
     check('a page left by a tap on a row (not by Back): the shell is told depth 0 again', JSON.stringify(last(w)) === '{"type":"layers","depth":0}', last(w))
     layers.stop()
   }
-  check('the page half: it says `page` only on a phone (the same view mark the page already keeps) and leaves through the Kaby row', /pageOpen = \(\) => \{ try \{ return phone\(\) && document\.documentElement\.getAttribute\('data-kbmob-view'\) === 'page'/.test(SOURCE) && /querySelector\('\[data-kb-row="kyber"\]'\)/.test(SOURCE))
+  check('the page half: it says `page` only on a phone (the same view mark the page already keeps) and leaves through the Conversation seam first, the Kaby row being the fallback', /pageOpen = \(\) => \{ try \{ return phone\(\) && document\.documentElement\.getAttribute\('data-kbmob-view'\) === 'page'/.test(SOURCE) && /typeof o\.conversation === 'function'[\s\S]{0,300}back\.conversation\(\) === true[\s\S]{0,900}querySelector\('\[data-kb-row="kyber"\]'\)/.test(SOURCE))
   check('...and with the Kaby row hidden (the phone\'s Simple) the row\'s own action is done by the Kaby plugin\'s hook (`__KB_KYBER__.openChat`), then the drawer opens as before; neither row nor hook = the drawer opens over the page', /const k = window\.__KB_KYBER__; hook = k !== undefined && k !== null && typeof k\.openChat === 'function' \? k : null/.test(SOURCE) && /if \(row !== null && row !== undefined && typeof row\.click === 'function'\) row\.click\(\); else hook\.openChat\(\)/.test(SOURCE) && /\|\| hook !== null\) \{/.test(SOURCE))
 }
 

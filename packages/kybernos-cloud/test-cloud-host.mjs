@@ -1589,6 +1589,34 @@ try {
   const creationList = await hit('/kybernos-cloud/models', 'GET')
   assert.deepEqual(creationList.body.models.creation.map((c) => c.id), ['seedream-5.0', 'wan-3.0', 'fish-s2.1-pro', 'odd-price', 'fine-price', 'too-fine', 'jev'], 'the Models page reads them from the models route')
   assert.equal(leaks(creationList.body), false, 'never the token')
+  // Image and video follow the media tools' admission: plan (`available`), mixed providers (one pending is usable when another is accepted or not_required),
+  // conservative block when the summary says required without such evidence. Speech and decision keep the summary rule.
+  catalog = { object: 'list', data: [
+    { id: 'mixed-image', object: 'model', owned_by: 'kybernos', kind: 'image', unit_pricing: { unit: 'image', usd: '0.03' }, available: true, provider: { acceptance: 'required', providers: [{ id: 'pending', name: null, acceptance: 'required' }, { id: 'ready', name: null, acceptance: 'accepted' }] } },
+    { id: 'pending-image', object: 'model', owned_by: 'kybernos', kind: 'image', unit_pricing: { unit: 'image', usd: '0.04' }, available: true, provider: { acceptance: 'required', providers: [{ id: 'pending', name: null, acceptance: 'required' }] } },
+    { id: 'mixed-video', object: 'model', owned_by: 'kybernos', kind: 'video', unit_pricing: { unit: 'second', usd: '0.10' }, available: true, provider: { acceptance: 'required', providers: [{ id: 'pending', name: null, acceptance: 'required' }, { id: 'free', name: null, acceptance: 'not_required' }] } },
+    { id: 'outside-image', object: 'model', owned_by: 'kybernos', kind: 'image', unit_pricing: { unit: 'image', usd: '0.05' }, available: false, provider: { acceptance: 'accepted', providers: [{ id: 'ready', name: null, acceptance: 'accepted' }] } },
+    { id: 'outside-mixed-video', object: 'model', owned_by: 'kybernos', kind: 'video', unit_pricing: { unit: 'second', usd: '0.20' }, available: false, provider: { acceptance: 'required', providers: [{ id: 'pending', name: null, acceptance: 'required' }, { id: 'ready', name: null, acceptance: 'accepted' }] } },
+    { id: 'old-image', object: 'model', owned_by: 'kybernos', kind: 'image', unit_pricing: { unit: 'image', usd: '0.06' }, available: true, provider: { acceptance: 'required' } },
+    { id: 'doubt-image', object: 'model', owned_by: 'kybernos', kind: 'image', unit_pricing: { unit: 'image', usd: '0.07' }, available: true, provider: { acceptance: 'required', providers: [{ id: 'pending', name: null, acceptance: 'required' }, { id: 'other', name: null, acceptance: 'unknown' }] } },
+    { id: 'accepted-video', object: 'model', owned_by: 'kybernos', kind: 'video', unit_pricing: { unit: 'second', usd: '0.30' }, available: true, provider: { acceptance: 'accepted', providers: [{ id: 'ready', name: null, acceptance: 'accepted' }] } },
+    { id: 'speech-required', object: 'model', owned_by: 'kybernos', kind: 'speech', unit_pricing: { unit: 'thousand_characters', usd: '0.06' }, available: true, provider: { acceptance: 'required', providers: [{ id: 'pending', name: null, acceptance: 'required' }, { id: 'ready', name: null, acceptance: 'accepted' }] } },
+    { id: 'decision-required', object: 'model', owned_by: 'kybernos', kind: 'decision', pricing: { input_usd_per_million: '0.01', output_usd_per_million: '0' }, provider: { acceptance: 'required', providers: [{ id: 'pending', name: null, acceptance: 'required' }, { id: 'ready', name: null, acceptance: 'accepted' }] } },
+  ] }
+  const admitted = await hit('/kybernos-cloud/models/sync', 'POST')
+  assert.equal(admitted.body.ok, true)
+  const admittedById = new Map(admitted.body.models.creation.map((c) => [c.id, c]))
+  assert.equal(admittedById.get('mixed-image')?.blocked, undefined, 'image: a mixed model with an accepted provider is usable')
+  assert.equal(admittedById.get('mixed-video')?.blocked, undefined, 'video: a mixed model with a not_required provider is usable')
+  assert.equal(admittedById.get('accepted-video')?.blocked, undefined, 'video: an accepted provider is usable')
+  assert.equal(admittedById.get('pending-image')?.blocked, true, 'image: the only provider pending blocks')
+  assert.equal(admittedById.get('outside-image')?.blocked, true, 'image: outside the plan blocks even with an accepted provider')
+  assert.equal(admittedById.get('outside-mixed-video')?.blocked, true, 'video: outside the plan blocks a mixed model too')
+  assert.equal(admittedById.get('old-image')?.blocked, true, 'image: a required summary without provider evidence stays blocked')
+  assert.equal(admittedById.get('doubt-image')?.blocked, true, 'image: no explicit eligible provider stays blocked when in doubt')
+  assert.equal(admittedById.get('speech-required')?.blocked, true, 'speech keeps the summary rule')
+  assert.equal(admittedById.get('decision-required')?.blocked, true, 'decision keeps the summary rule')
+  ok('creation models: image and video follow plan and mixed-provider admission, conservative when in doubt; speech and decision unchanged')
   // A catalogue without any creation model (an older server) leaves an empty list, and the plugin\'s next import writes it back.
   catalog = beforeCreation
   const plain = await hit('/kybernos-cloud/models/sync', 'POST')
