@@ -71,3 +71,5 @@ The client interface lives in `ui/*`. Edit those sources and run `node build-cli
 ## Tests
 
 From the repository root, run `npm --prefix packages/kybernos-studio test`. The tests cover deterministic random edits, transactional rollback, connections, process restart, history branches, media import, editor routes and render/export checks. Use a host with FFmpeg installed for the media tests.
+
+For the in-process DSH integration check run `node packages/kybernos-studio/check-runtime.mjs <engine-directory>` with a trusted engine installation containing `node_modules`. This assembles the actual system prompt and dispatches scripted JSON calls through Cordis and the native tool registry. It checks unload, resume, duplicate rejection, corrections and export. The session, approval decisions and video provider are fixtures; no model, profile, web server or remote service is used. This is not a live conversation test. Run `node --test services/computer-image/studio.test.mjs` separately for the two-mission transport fixture.
