@@ -48,6 +48,9 @@ const mount = async () => {
   assert.match(guidance.text, /studio_film/)
   assert.match(guidance.text, /cloud_computer_task/)
   assert.deepEqual(prompt.tools.map(t => t.name).sort(), ['create_video', 'studio_film'])
+  const film = prompt.tools.find(t => t.name === 'studio_film')
+  assert.match(film.description, /stage edit, immediately export with film and rev/)
+  assert.match(film.description, /not playback: supply film, rev, clip, edit/)
   for (const t of ctx.tools.getAll(agent)) {
     assertSupportedJsonSchema(t.parameters)
     assertSupportedJsonSchema(t.output.schema)

@@ -22,7 +22,7 @@ const properties = {
 export function directorTool (director) {
   return {
     name: 'studio_film',
-    description: 'Direct a film from one sentence in Kaby. Plan requires brief, title, story, style and 1–24 shots (120 s total). Returns the next stage. Authorize asks for real approval, never takes an approval flag. Assemble creates an editable Studio project; correct asks before changing it. Export makes a local film and, when it fits, a portable project.',
+    description: 'Direct a film from one sentence in Kaby. Plan requires brief, title, story, style and 1–24 shots (120 s total). Authorize asks for real approval, never takes an approval flag. After assemble or correct returns stage edit, immediately export with film and rev for the MP4 and portable project. Preview is only a dry run of a specific correction, not playback: supply film, rev, clip, edit and the change parameters. If the proposed change matches the request, repeat those arguments with action correct to ask for approval.',
     parameters: { type: 'object', additionalProperties: false, properties, required: ['action'] },
     output: { schema: { type: 'object', properties: { ok: { type: 'boolean' }, text: { type: 'string' } }, required: ['ok', 'text'] }, render: (_, r) => [{ type: 'text', text: r.text }] },
     async execute (args, exec) {
