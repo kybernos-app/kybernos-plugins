@@ -7,7 +7,7 @@ import { isAbsolute, join, relative, resolve } from 'node:path'
 import { check } from '../core/model.mjs'
 import { dshHome } from '../session-guard.mjs'
 import { checkFilmEncoders } from '../render.mjs'
-import { assemble, change, describe, deliver } from './studio.mjs'
+import { assemble, change, checkSources, describe, deliver, inspectSources } from './studio.mjs'
 
 export const hash = data => createHash('sha256').update(data).digest('hex')
 const text = (s, max) => {
@@ -148,16 +148,19 @@ export function production ({ host, jobs, home = dshHome(), cwdOf, now = Date.no
     check(args && args.studio_shot === ref && shot.unit === plan.quote.unit && shot.model === args.model &&
       shot.prompt === args.prompt && shot.duration === args.seconds && shot.aspect_ratio === args.aspect_ratio &&
       shot.name === args.name && shot.folder === args.folder && realpathSync(shot.cwd) === c.cwd, 'shot_changed')
+    checkSources(c)
     c.folder()
     guard()
     log.put('claim-' + index, { at: now() })
-    const finish = (file, bytes, billed) => {
+    const finish = async (file, bytes, billed) => {
       guard()
       check(billed === args.seconds, 'duration_changed')
       const ref = file.replaceAll('\\', '/')
       check(ref.startsWith(args.folder + '/'), 'invalid_media_path')
-      c.source(ref, true)
-      log.put('shot-' + index, { file: ref, sha256: hash(bytes), billed })
+      // Do not advance to the next paid shot on a truncated provider result.
+      const [{ version }] = await inspectSources(c, [{ ...plan.shots[index], file: ref }], true)
+      guard()
+      log.put('shot-' + index, { file: ref, version, sha256: hash(bytes), billed })
     }
     finish.checkFolder = () => { guard(); c.folder() }
     return finish
@@ -203,7 +206,8 @@ export function production ({ host, jobs, home = dshHome(), cwdOf, now = Date.no
       const q = plan.quote, current = await prices()
       check(current.some(m => m.id === q.model && m.usd === q.unit), 'price_changed')
       await checkFilmEncoders(c.signal)
-      for (const row of [...plan.shots, ...plan.tracks]) if (row.file) c.source(row.file)
+      const inputs = await inspectSources(c, [...plan.shots, ...plan.tracks])
+      checkSources(c, inputs)
       c.folder()
       guard()
       log.put('asked', { at: now() })
@@ -213,7 +217,7 @@ export function production ({ host, jobs, home = dshHome(), cwdOf, now = Date.no
         `Generate the film shots for ${info}? Shot descriptions will go to the provider.`
       )) === true
       guard()
-      log.put('decision', { allowed, until: now() + 3600000 })
+      log.put('decision', { allowed, inputs, until: now() + 3600000 })
       return { ...base, ...progress(c) }
     }
     check(action === 'assemble' && next.stage === 'assemble', 'not_ready')

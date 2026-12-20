@@ -1,14 +1,14 @@
 // Only fresh director projects can be assembled. User revisions are never
 // reconstructed from the script; every subsequent change goes through preview.
 import { createHash, randomUUID } from 'node:crypto'
-import { constants, linkSync, realpathSync, unlinkSync } from 'node:fs'
+import { constants, linkSync, lstatSync, realpathSync, unlinkSync } from 'node:fs'
 import { copyFile, mkdtemp, open, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, relative } from 'node:path'
 import { Readable } from 'node:stream'
 import { setTimeout as delay } from 'node:timers/promises'
 import { check, TICKS, validateProject } from '../core/model.mjs'
-import { receiveMedia } from '../media.mjs'
-import { verifyFilm } from '../render.mjs'
+import { detectMedia, MEDIA_MAX_FILE, PREFIX_MAX, receiveMedia, validMediaName } from '../media.mjs'
+import { probeMedia, verifyFilm } from '../render.mjs'
 import { score } from './score.mjs'
 
 const frame = TICKS / 24
@@ -16,9 +16,62 @@ const sample = n => Math.round(n * 48000) * 5
 const endOf = p => Math.max(0, ...p.clips.map(x => x.start + x.duration))
 const decimal = ticks => Number((ticks / TICKS).toFixed(6))
 const digest = value => createHash('sha256').update(value).digest('hex')
+const shotOffset = shot => Math.round((shot.offset || 0) * 24) * frame
 export const describe = ({ project, rev }) => ({ rev, title: project.title, seconds: decimal(endOf(project)),
   clips: project.clips.map(x => ({ id: x.id, track: x.trackId, at: decimal(x.start), seconds: decimal(x.duration), gain: x.gain,
     fadeIn: decimal(x.fadeIn), fadeOut: decimal(x.fadeOut), linked: x.linkedId })) })
+
+// Catch incompatible local inputs before asking for money. A stat stamp is
+// cheap to recheck before each subsequent dispatch, even for long sources.
+function stamp (path) {
+  const s = lstatSync(path, { bigint: true })
+  check(s.isFile(), 'unsafe_media_path')
+  return [s.dev, s.ino, s.size, s.ctimeNs, s.mtimeNs].join(':')
+}
+
+export function checkSources (c, inputs = c.log.get('decision')?.inputs) {
+  check(Array.isArray(inputs), 'approval_expired')
+  for (const { file, version } of inputs) check(stamp(c.source(file)) === version, 'media_changed')
+  for (const [i, shot] of c.plan.shots.entries()) {
+    const receipt = shot.request && c.log.get('shot-' + i)
+    if (receipt) check(stamp(c.source(receipt.file, true)) === receipt.version, 'media_changed')
+  }
+}
+
+export async function inspectSources (c, rows, generated = false) {
+  const seen = new Map()
+  for (const row of rows) {
+    if (!row.file) continue
+    c.guard()
+    const path = c.source(row.file, generated)
+    if (!seen.has(row.file)) {
+      validMediaName(basename(path))
+      const version = stamp(path)
+      const handle = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW || 0))
+      let kind
+      try {
+        const { size } = await handle.stat()
+        check(size <= MEDIA_MAX_FILE, 'media_too_large')
+        const prefix = Buffer.alloc(Math.min(size, PREFIX_MAX))
+        const { bytesRead } = await handle.read(prefix, 0, prefix.length, 0)
+        kind = detectMedia(prefix.subarray(0, bytesRead), size)?.kind
+        check(kind, 'unsupported_media_type')
+      } finally { await handle.close() }
+      const info = await probeMedia(path, { signal: c.signal })
+      c.guard()
+      check(stamp(c.source(row.file, generated)) === version, 'media_changed')
+      seen.set(row.file, { kind, info, version })
+    }
+    const { kind, info } = seen.get(row.file)
+    if (row.role) check(kind === 'audio' && info.hasAudio && info.duration > 0, 'audio_required')
+    else {
+      check((kind === 'video' || (!generated && kind === 'image')) && info.width && info.height, 'picture_required')
+      const span = Math.round((kind === 'image' ? 86400 : info.duration) * TICKS)
+      check(shotOffset(row) + row.frames * frame <= span, 'source_too_short')
+    }
+  }
+  return Array.from(seen, ([file, { version }]) => ({ file, version }))
+}
 
 async function ingest (c, project, ref, expected) {
   const { host, scope, jobs, guard } = c
@@ -46,6 +99,7 @@ async function ingest (c, project, ref, expected) {
 
 export async function assemble (c) {
   const { plan, host, scope, log, guard } = c
+  if (plan.quote) checkSources(c)
   const { id } = host.create({ action: 'create', requestId: 'film_' + plan.id, title: plan.title, fps: { num: 24, den: 1 } }, scope)
   const original = host.editor(id, scope)
   // Replaying the same request after a crash must not overwrite a manual edit.
@@ -68,7 +122,7 @@ export async function assemble (c) {
     const receipt = log.get('shot-' + i)
     const media = await ingest(c, id, shot.file ?? receipt.file, receipt?.sha256)
     check(media.item.kind !== 'audio', 'picture_required')
-    const start = shot.frame * frame, length = shot.frames * frame, offset = Math.round((shot.offset || 0) * 24) * frame
+    const start = shot.frame * frame, length = shot.frames * frame, offset = shotOffset(shot)
     const sound = shot.keepSound && media.info.hasAudio
     const key = 'shot' + (i + 1), fx = 'source' + (i + 1)
     place(key, 'v1', media, start, length, offset, 1, sound ? fx : null)

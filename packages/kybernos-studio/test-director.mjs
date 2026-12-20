@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { basename, dirname, join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, copyFileSync, symlinkSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync, copyFileSync, symlinkSync } from 'node:fs'
 import { apply, createStudioHost } from './index.js'
 import { videoTool } from '../kybernos-cloud/kyby-video.mjs'
 import { validateProject } from './core/model.mjs'
@@ -85,6 +85,20 @@ export async function testDirector ({ receiveMission, sendBack, user } = {}) {
     const video = videoTool({ workingFolder: () => cwd, models: async () => ({ status: 200, body: { data: [{ id: 'test-video', kind: 'video', unit_pricing: { unit: 'second', usd: price } }] } }),
       async generate ({ duration }) { calls++; if (fail) throw new Error('test timeout'); return { status: 200, body: { seconds: duration, data: [{ b64_json: readFileSync(source).toString('base64') }] } } },
       io: { mkdir: d => mkdirSync(d, { recursive: true }), writeFile: (path, data, exclusive) => { assert.equal(exclusive, true); writeFileSync(path, data, { flag: 'wx' }) } } })
+    const mixed = { ...plan, shots: [{ action: 'Source', seconds: 1, file: 'fixture.mp4' }, plan.shots[0]] }
+    const authorize = async (input, error) => go({ action: 'authorize', film: (await go(input)).film }, error)
+    await authorize({ ...mixed, shots: [{ ...mixed.shots[0], offset: 1.5 }, mixed.shots[1]] }, 'source_too_short')
+    writeFileSync(join(cwd, 'invalid.mp4'), 'not a video')
+    await authorize({ ...mixed, shots: [{ ...mixed.shots[0], file: 'invalid.mp4' }, mixed.shots[1]] }, 'unsupported_media_type')
+    copyFileSync(source, join(cwd, 'wrong.wav'))
+    await authorize({ ...mixed, audio: [{ file: 'wrong.wav', role: 'voice' }] }, 'audio_required')
+    assert.equal(asked, 2, 'invalid media must not prompt for payment')
+    copyFileSync(source, join(cwd, 'changing.mp4'))
+    const changing = await authorize({ ...mixed, shots: [{ ...mixed.shots[0], file: 'changing.mp4' }, mixed.shots[1]] })
+    writeFileSync(join(cwd, 'changing.mp4'), 'changed')
+    assert.equal((await video.execute(changing.args, exec)).ok, false)
+    assert.equal(calls, 0, 'media replaced after approval must stop the provider call')
+    console.log('PASS mixed-source preflight, offset bounds, media roles and post-approval replacement')
     assert.equal((await video.execute({ ...first.args, seconds: 3 }, exec)).ok, false)
     price = '0.09'
     assert.equal((await video.execute(first.args, exec)).ok, false)
@@ -180,6 +194,21 @@ export async function testDirector ({ receiveMission, sendBack, user } = {}) {
     }
     const db = createStudioHost({ home, scopeOf: () => 'local' })
     try { assert.equal(db.list().projects.length, user ? 2 : 1) } finally { db.close() }
+    fail = false
+    const short = await authorize({ ...plan, shots: [{ ...plan.shots[0], seconds: 3 }, plan.shots[1]] })
+    assert.equal((await video.execute(short.args, exec)).ok, false, 'a two-second fixture cannot fill three seconds')
+    assert.equal((await go({ action: 'status', film: short.film })).stage, 'uncertain')
+    assert.equal((await video.execute(short.args, exec)).ok, false)
+    assert.equal(calls, 4, 'an unusable returned shot permits neither retry nor the next shot')
+    const changed = await authorize(plan)
+    assert.equal((await video.execute(changed.args, exec)).ok, true)
+    const folder = join(cwd, changed.args.folder)
+    const [file] = readdirSync(folder)
+    writeFileSync(join(folder, file), 'changed')
+    const next = await go({ action: 'status', film: changed.film })
+    assert.equal((await video.execute(next.args, exec)).ok, false)
+    assert.equal(calls, 5, 'a replaced first shot stops generation of the second')
+    console.log('PASS unusable first provider result stops further generation')
     if (!receiveMission) return
 
     // The production runner handles both directions. Only the transport and
@@ -236,7 +265,7 @@ export async function testDirector ({ receiveMission, sendBack, user } = {}) {
     const fixed = await go({ ...move, action: 'correct' })
     const revised = await deliver(fixed.rev)
     assert.deepEqual((await sendBack(other, nextMission, { bytes })).sent.sort(), [basename(revised.video), basename(revised.editable)].sort())
-    assert.equal(calls, 4, 'the correction made no provider call')
+    assert.equal(calls, 6, 'the correction made no provider call')
     active = false
     await go({ action: 'status', film: remote.film }, 'mission_unavailable')
     console.log('PASS isolated missions: inbox, native generation fixture, two verified outputs, approval to reopen, correction without regeneration, stopped mission')
