@@ -20,6 +20,14 @@ const empty = createProject({ id: 'p', title: 'Untitled', fps, assets: [
 const cmd = (type, id, fields) => ({ type, id, ...fields })
 const place = (id, assetId, trackId, start = 0) => cmd('clip.place', id, { assetId, trackId, start, offset: f, duration: f * 20 })
 const linked = [place('x', 'v', 'v1'), place('y', 'a', 'a1'), cmd('clip.link', 'x', { otherId: 'y' })]
+for (let i = 1; i <= 100; i++) {
+  const start = f * i
+  const clip = { ...place('a', 'a', 'a1', start), offset: 0 }
+  const parts = applyEdits(empty, [clip, cmd('clip.split', 'a', { at: start + f, rightId: 'b' })])
+  const [left, right] = playbackPlan(parts).audio
+  assert.equal(left.sourceSample + left.endSample - left.startSample, right.sourceSample)
+  assert.equal(left.endSample, right.startSample)
+}
 const p = applyEdits(empty, linked)
 assert.deepEqual(p, previewEdits(empty, linked))
 assert.equal(empty.clips.length, 0)

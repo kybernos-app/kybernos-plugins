@@ -18,8 +18,12 @@ export function playbackPlan (project) {
     if (track.kind === 'video') {
       picture.push({ ...event, kind: assets.get(assetId).kind })
     } else {
+      // Round the source-to-timeline displacement once. It is invariant across
+      // splits, unlike rounding each new source offset independently.
+      const startSample = sampleAt(start)
+      const sourceSample = startSample + Math.round((offset - start) * AUDIO_RATE / TICKS)
       audio.push({ ...event, gain: track.muted ? 0 : track.gain * clip.gain,
-        startSample: sampleAt(start), endSample: sampleAt(end), sourceSample: sampleAt(offset),
+        startSample, endSample: sampleAt(end), sourceSample,
         fadeInEnd: sampleAt(start + fadeIn), fadeOutStart: sampleAt(end - fadeOut) })
     }
   }
