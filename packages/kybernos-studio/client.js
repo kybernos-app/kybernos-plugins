@@ -211,7 +211,7 @@ window.__ModuleLoader__.load({
           }
           return h('section', { className: 'kbst', 'data-kb': 'studio' }, h('style', null, css),
             h('header', { className: 'kb6-headrow' }, h('div', { className: 'kb6-headcol' }, h('div', { className: 'kb6-titlerow' }, h('h1', { className: 'kb6-title', tabIndex: -1, ref: heading }, title),
-              typeof window !== 'undefined' && window.__KB_HELP__?.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-studio' }) : null)),
+              typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-studio' }) : null)),
               !editing && (project ? action(home, back, false, icon('M20 12H4m7-7-7 7 7 7')) : projects?.length ? create : null)), body)
         }
       }
