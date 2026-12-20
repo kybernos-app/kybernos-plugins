@@ -1,29 +1,34 @@
 // Kaby makes a short video: `create_video` asks one of the account's video models (the creation models of kind `video` in the server's catalogue, priced by the second) through
 // `POST /v1/videos/generations`, writes the clip in the working folder and says what it cost. The twin of kyby-image.mjs: the server owns the price, the budget, the wait on the provider and
-// the refusals; this file owns what a computer may ask (a bounded prompt, 1 to 10 seconds, three shapes), where the bytes may land (inside the working folder) and what Kaby is told back.
+// the refusals; this file owns the duration and local reference checks and where the clip may land.
 // Pure: the network, the folder and the disk are given by `deps`, so the tool is tested without DSH and without a server.
 import { basename, isAbsolute, join, relative, resolve } from 'node:path'
 import { dataLine } from './kyby-identity.mjs'
-import { chooseModel, costOf, creationModels, modelsSentence, sayRefusal as sayImageRefusal, slugOf } from './kyby-image.mjs'
+import { chooseModel, costOf, creationModels, imageKind, modelsSentence, sayRefusal as sayImageRefusal, slugOf } from './kyby-image.mjs'
+import { constants } from 'node:fs'
 
 export const TOOL = 'create_video'
 export const MAX_PROMPT = 4000
 export const MAX_SECONDS = 10
+const HEYGEN_MAX = 15
+const MAX_PICTURES = 9
+const MAX_REFERENCE_BYTES = 204 * 1024
 export const DEFAULT_SECONDS = 5
 export const RATIOS = ['16:9', '9:16', '1:1']
 export const DEFAULT_FOLDER = 'videos'
 /** A clip larger than this is not written (a few seconds of video are a few megabytes). */
 export const MAX_BYTES = 200 * 1024 * 1024
 
-export const DESCRIPTION = 'Makes a short video clip (1 to ' + MAX_SECONDS + ' seconds) with the account\'s own video models and saves it as a video file in the working folder: a product teaser, a '
+export const DESCRIPTION = 'Makes a short video clip with the account\'s own video models and saves it as a video file in the working folder: a product teaser, a '
   + 'background loop, a social clip. Use it for EVERY request for a video instead of looking for another generator or writing code. Describe the shot in "prompt" (subject, action, camera, light, style; '
-  + 'English works best; no text to be written in the picture unless asked). "seconds" is 1 to ' + MAX_SECONDS + ' (default ' + DEFAULT_SECONDS + '), each second is paid. "aspect_ratio" is 16:9 '
+  + 'English works best; no text to be written in the picture unless asked). Each second is paid. Never omit requested references or shorten a clip on refusal. "aspect_ratio" is 16:9 '
   + '(landscape), 9:16 (vertical, for TikTok or Reels) or 1:1. Leave "model" out to use the account\'s default video model. A video takes one to a few minutes to make. The answer gives the file path '
   + 'and the price; say both in one line, and hand the file over with deliver_files. If the answer says the budget is used up or no video model exists, say so in one line and stop: do not look for another way.'
 
 export const PARAMETERS = {
   prompt: { type: 'string', description: 'What the video shows. Up to ' + MAX_PROMPT + ' characters.' },
-  seconds: { type: 'integer', description: 'Length in seconds, 1 to ' + MAX_SECONDS + ' (default ' + DEFAULT_SECONDS + '). Each second is paid.' },
+  seconds: { type: 'integer', minimum: 1, maximum: HEYGEN_MAX, description: 'Whole seconds (default 5): 5–15 for heygen-video-1, 1–10 otherwise.' },
+  reference_images: { type: 'array', minItems: 1, maxItems: MAX_PICTURES, items: { type: 'string' }, description: 'HeyGen Video 1 only: 1–9 ordered local JPEG/PNG paths relative to this chat (204 KiB total). Sent to the provider after approval. Use <Picture 1>, <Picture 2> etc. in the prompt.' },
   aspect_ratio: { type: 'string', description: '16:9, 9:16 or 1:1. Default: the model\'s own.' },
   model: { type: 'string', description: 'A video model\'s id. Leave it out for the account\'s default.' },
   name: { type: 'string', description: 'A short name for the file (letters and digits). Default: the first words of the prompt.' },
@@ -36,6 +41,32 @@ const out = () => ({
 })
 
 const fail = (text) => ({ ok: false, text })
+
+// Read the exact, bounded bytes we ask to send. Reject hidden files, links and special files.
+export async function videoPictures (fs, cwd, paths) {
+  const root = await fs.realpath(cwd)
+  const result = []
+  let room = MAX_REFERENCE_BYTES
+  for (const name of paths) {
+    if (typeof name !== 'string' || name.length > 200 || !/^[\p{L}\p{N} _./-]+\.(?:png|jpe?g)$/iu.test(name) || name.split('/').some(part => !part || part.startsWith('.'))) throw Error('path')
+    const file = resolve(root, name)
+    if (isAbsolute(name) || isAbsolute(relative(root, file)) || relative(root, file).startsWith('..') || await fs.realpath(file) !== file) throw Error('path')
+    const fd = await fs.open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+    try {
+      const st = await fd.stat()
+      if (!st.isFile() || st.nlink !== 1 || st.size < 8 || st.size > room || await fs.realpath(file) !== file) throw Error('file')
+      const verified = await fs.stat(file)
+      if (verified.dev !== st.dev || verified.ino !== st.ino) throw Error('changed')
+      const bytes = Buffer.alloc(st.size)
+      if ((await fd.read(bytes, 0, st.size, 0)).bytesRead !== st.size) throw Error('read')
+      const ext = imageKind(bytes)?.ext
+      if (ext !== (/\.png$/iu.test(name) ? 'png' : 'jpg') || (ext === 'png' && bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a')) throw Error('format')
+      result.push(bytes.toString('base64'))
+      room -= bytes.length
+    } finally { await fd.close() }
+  }
+  return result
+}
 
 /** The kind of video a run of bytes is, by its first bytes: `{ ext, mime }` or null. */
 export const videoKind = (b) => {
@@ -73,7 +104,9 @@ export function videoTool (deps) {
       if (prompt === '') return fail('Say what the video shows: "prompt" is empty.')
       if (prompt.length > MAX_PROMPT) return fail('The prompt is longer than ' + MAX_PROMPT + ' characters: shorten it.')
       const seconds = a.seconds === undefined || a.seconds === null ? DEFAULT_SECONDS : a.seconds
-      if (!Number.isInteger(seconds) || seconds < 1 || seconds > MAX_SECONDS) return fail('"seconds" is a whole number from 1 to ' + MAX_SECONDS + '.')
+      if (!Number.isInteger(seconds) || seconds < 1 || seconds > HEYGEN_MAX) return fail('Use whole seconds, up to 15 for HeyGen or 10 otherwise.')
+      const refs = a.reference_images
+      if (refs !== undefined && (!Array.isArray(refs) || !refs.length || refs.length > MAX_PICTURES)) return fail('Give 1–9 local reference images.')
       const ratio = typeof a.aspect_ratio === 'string' ? a.aspect_ratio.trim() : ''
       if (ratio !== '' && !RATIOS.includes(ratio)) return fail('"aspect_ratio" is one of ' + RATIOS.join(', ') + '.')
       const folderGiven = typeof a.folder === 'string' && a.folder.trim() !== '' ? a.folder.trim() : DEFAULT_FOLDER
@@ -87,6 +120,7 @@ export function videoTool (deps) {
       try { catalogue = await deps.models() } catch (e) { catalogue = null }
       const available = catalogue !== null && catalogue !== undefined && catalogue.status === 200 ? videoModels(catalogue.body) : null
       const asked = typeof a.model === 'string' ? a.model.trim() : ''
+      if (refs && !asked) return fail('Specify model "heygen-video-1" for a reference video. No files were sent.')
       let rankedIds = null
       if (asked === '') {
         const recFn = typeof deps.recommend === 'function' ? deps.recommend : (typeof globalThis !== 'undefined' && typeof globalThis[Symbol.for('kybernos.recommendMedia')] === 'function' ? globalThis[Symbol.for('kybernos.recommendMedia')] : null)
@@ -95,8 +129,30 @@ export function videoTool (deps) {
       const chosen = chooseModel(available, asked, 'video', priceLine, rankedIds)
       if (chosen.error !== undefined) return fail(chosen.error)
       const model = chosen.model
-
+      const heygen = model === 'heygen-video-1' || model === 'heygen/heygen-video-1'
+      if (heygen ? seconds < 5 : seconds > MAX_SECONDS) return fail(heygen ? 'HeyGen accepts 5–15 seconds.' : 'Only HeyGen Video 1 supports more than 10 seconds here.')
       const body = { model, prompt, duration: seconds, ...(ratio !== '' ? { aspect_ratio: ratio } : {}) }
+      if (refs !== undefined || seconds > MAX_SECONDS) {
+        const row = available && catalogue.body.data.find(m => m?.id === model && m.kind === 'video')
+        if (!heygen || row?.video_references !== 'heygen-v1') return fail('This server or model does not advertise extended HeyGen video. No change to a text-only or shorter clip was made.')
+        const quote = costOf(row.unit_pricing?.usd, seconds)
+        if (row.unit_pricing?.unit !== 'second' || !quote) return fail('No current video price. Nothing was sent.')
+        if (refs) {
+          try { body.reference_images = await videoPictures(deps.referenceFs, cwd, refs) } catch { return fail('Use regular JPEG/PNG files inside the working folder, no links and at most 204 KiB combined. Nothing was sent.') }
+        }
+        const reason = `HeyGen Video 1 · ${seconds}s · ${quote} USD. ` + (refs ? `Send to provider: ${refs.join(', ')}` : 'Text only.')
+        const reasonFr = `HeyGen Video 1 · ${seconds} s · ${quote.replace('.', ',')} USD. ` + (refs ? `Envoyer au fournisseur : ${refs.join(', ')}` : 'Texte seul.')
+        let allowed = false
+        try { allowed = await deps.confirmVideo(exec, reason, reasonFr) } catch { /* No approval channel: stop. */ }
+        if (allowed !== true || exec?.signal?.aborted) return fail('No approval for this clip. Nothing was sent. Do not retry.')
+        // A card may sit for minutes. Recheck the supported request and unit price before sending the approved bytes.
+        let current
+        try {
+          const fresh = await deps.models()
+          if (fresh.status === 200) current = fresh.body.data.find(m => m?.id === model && m.kind === 'video')
+        } catch { /* No fresh quote: stop. */ }
+        if (exec?.signal?.aborted || current?.video_references !== 'heygen-v1' || current.provider?.acceptance === 'required' || current.unit_pricing?.unit !== 'second' || costOf(current.unit_pricing.usd, seconds) !== quote) return fail('The supported model or price could not be reconfirmed. Nothing was sent.')
+      }
       let res
       try { res = await deps.generate(body, exec) } catch (e) { res = { status: 0, body: null } }
       if (res === null || res === undefined || res.status !== 200) {

@@ -6020,6 +6020,21 @@ const mountKabyImages = (ctx) => {
   // A video: the same doors and folder, a longer wait (the server waits on the provider up to nine minutes), and a clip the provider may hand back by address (fetched here, size-capped).
   const videoDeps = {
     ...deps,
+    referenceFs: fsPromises,
+    async confirmVideo (exec, reason, reasonFr) {
+      if (!exec?.agent || onComputer() || inAutomationRun(exec.agent)) return false
+      const approval = ctx.get('approval')
+      if (!approval) return false
+      // Full access rejects native cards. Ask only in this chat, never for the whole turn.
+      if (approval.effectivePolicy?.(exec.agent.session) === 'never') {
+        const sessionId = chatRootOf(ctx, exec.agent.id)
+        if (!sessionId) return false
+        const outcome = await connectorAsks.ask({ sessionId, text: { en: reason, fr: reasonFr }, signal: exec.signal })
+        return outcome === 'allowed'
+      }
+      const answer = await approval.request({ agent: exec.agent, toolName: 'create_video', callId: exec.callId, reason, signal: exec.signal })
+      return answer === 'allowed-once'
+    },
     generate: (body) => call('POST', '/v1/videos/generations', body, VIDEO_TIMEOUT_MS),
     async download (url) {
       const res = await fetch(url, { signal: AbortSignal.timeout(VIDEO_DOWNLOAD_TIMEOUT_MS), redirect: 'follow' })
