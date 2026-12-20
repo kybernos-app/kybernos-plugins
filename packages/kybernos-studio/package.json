@@ -1,19 +1,50 @@
 {
-  "name": "@kybernos/studio-core",
+  "name": "@local/kybernos-studio",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
-  "description": "Non-destructive timeline, playback plan and local SQLite revision store.",
+  "description": "Local video projects with a non-destructive editing core: project library, timeline, playback plan and persistent revision store.",
+  "main": "index.js",
   "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./docs/icon.svg",
     "./package.json": "./package.json",
-    ".": "./core/timeline.mjs",
+    "./timeline": "./core/timeline.mjs",
     "./model": "./core/model.mjs",
     "./plan": "./core/plan.mjs",
     "./store": "./store.mjs"
   },
+  "files": [
+    "index.js",
+    "studio-host.mjs",
+    "session-guard.mjs",
+    "client.js",
+    "cordis.patch.yml",
+    "plugin.json",
+    "help.json",
+    "locale/*.json",
+    "docs",
+    "core",
+    "store.mjs",
+    "README.md"
+  ],
   "scripts": {
-    "test": "node test-timeline.mjs && node test-store.mjs && node test-random.mjs"
+    "test": "node test-timeline.mjs && node test-store.mjs && node test-random.mjs && node test-contract.mjs && node test-host.mjs && node test-client.mjs"
   },
-  "engines": { "node": ">=22.19" }
+  "engines": {
+    "node": ">=22.19"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
 }

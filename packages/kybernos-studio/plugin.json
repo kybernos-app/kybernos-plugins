@@ -1,0 +1,49 @@
+{
+  "contract": 1,
+  "id": "kybernos/studio",
+  "kind": "code",
+  "version": "0.1.0",
+  "name": {
+    "en": "Studio",
+    "fr": "Studio"
+  },
+  "description": {
+    "en": "Local video projects: create, rename and open a project to see its frame rate. Media import and timeline editing are not available yet.",
+    "fr": "Projets vidéo locaux : crée, renomme et ouvre un projet pour voir sa cadence. L’import de médias et le montage ne sont pas encore disponibles."
+  },
+  "icon": "studio",
+  "family": "create",
+  "author": {
+    "id": "kybernos",
+    "name": "Kybernos"
+  },
+  "license": "Apache-2.0",
+  "pricing": "free",
+  "package": "@local/kybernos-studio",
+  "entry": {
+    "host": "index.js",
+    "client": "client.js"
+  },
+  "requires": {
+    "kybernos": ">=0.1.0",
+    "plugins": {
+      "kybernos/core": "^1.0"
+    }
+  },
+  "permissions": [
+    "ui.slot:main.kybernos-business",
+    "host.routes:/kybernos-studio:write",
+    "fs.read:dsh-home",
+    "fs.write:dsh-home"
+  ],
+  "claims": {
+    "routePrefixes": [
+      "/kybernos-studio"
+    ]
+  },
+  "help": "help.json",
+  "suite": {
+    "default": "off",
+    "stage": "alpha"
+  }
+}

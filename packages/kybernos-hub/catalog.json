@@ -3655,6 +3655,56 @@
           "en": "Everything stays on this computer, with no external server or extra key. Secret files (.env, private keys) are skipped automatically."
         }
       }
+    },
+    {
+      "id": "kybernos-studio",
+      "nom": "@local/kybernos-studio",
+      "titre": "Studio",
+      "glyphe": "studio",
+      "famille": "create",
+      "palier": "core",
+      "version": "0.1.0",
+      "socle": false,
+      "defaut": "developpement",
+      "poids_ko": 160,
+      "promesse": {
+        "fr": "Projets vidéo locaux : crée, renomme et ouvre un projet pour voir sa cadence. L’import de médias et le montage ne sont pas encore disponibles.",
+        "en": "Local video projects: create, rename and open a project to see its frame rate. Media import and timeline editing are not available yet."
+      },
+      "maturite": "alpha",
+      "aide": {
+        "what": {
+          "fr": "Studio garde tes projets vidéo locaux : crée-en un, renomme-le et ouvre-le pour voir sa cadence. L’écran de montage et l’import de médias viendront ensuite.",
+          "en": "Studio keeps your local video projects: create one, rename it and open it to see its frame rate. The editing screen and media import are coming later."
+        },
+        "steps": [
+          {
+            "fr": "Ouvre Studio dans la barre latérale, puis choisis « Nouveau projet ».",
+            "en": "Open Studio in the sidebar, then choose “New project”."
+          },
+          {
+            "fr": "Donne-lui un nom et une cadence, puis crée-le.",
+            "en": "Give it a name and a frame rate, then create it."
+          },
+          {
+            "fr": "Sélectionne un projet pour voir ses détails ; renomme-le au besoin.",
+            "en": "Select a project to see its details; rename it when you need to."
+          },
+          {
+            "fr": "Le projet reste sur cet ordinateur pour ta prochaine session.",
+            "en": "The project stays on this computer for your next session."
+          }
+        ],
+        "where": {
+          "fr": "Barre latérale gauche › Studio",
+          "en": "Left sidebar › Studio",
+          "page": true
+        },
+        "good": {
+          "fr": "Les projets restent sur cet ordinateur ; rien n’est envoyé en ligne. Cette première version n’a encore ni import de médias ni éditeur de montage.",
+          "en": "Projects stay on this computer; nothing is sent online. This first version has no media import or timeline editor yet."
+        }
+      }
     }
   ],
   "fonctions": [

@@ -594,6 +594,16 @@
         "role": "local document knowledge base and auto-maintained Markdown wiki (.md, .txt, .csv, .docx, .pdf) with citable BM25 search for Workspaces, Kaby and Front Desk",
         "poids_ko": 44,
         "lib_vendor": null
+      },
+      {
+        "dir": "kybernos-studio",
+        "nom": "@local/kybernos-studio",
+        "tier": 2,
+        "obligatoire": false,
+        "defaut": "developpement",
+        "role": "Studio: local video projects in the main sidebar — create, rename and open a project; timeline and revision store core in place, no media import or editing yet",
+        "poids_ko": 160,
+        "lib_vendor": null
       }
     ]
   },
@@ -661,7 +671,8 @@
       "@local/kybernos-guard",
       "@local/kybernos-vault",
       "@local/kybernos-knowledge",
-      "@local/kybernos-pii"
+      "@local/kybernos-pii",
+      "@local/kybernos-studio"
     ]
   }
 }

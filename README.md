@@ -63,6 +63,7 @@ Each folder under [`packages/`](packages) is an independent DSH bundle (`package
 | [`dsh-subagent-maison`](packages/dsh-subagent-maison/README.md) | Workers connectors: the subagent providers for OpenCode, Gemini CLI, Qwen Code and Hermes (no page: the Workers page turns them on) |
 | [`kybernos-slides`](packages/kybernos-slides/README.md) | Slide decks driven by chat |
 | [`kybernos-motion`](packages/kybernos-motion/README.md) | Motion design driven by chat: titles, charts, particles, 3D, characters, sound, MP4 export |
+| [`kybernos-studio`](packages/kybernos-studio/README.md) | Studio: local video projects in the left sidebar — create, rename and open a project; timeline and revision store core in place, no media import or editing yet |
 | [`kybernos-modeleur`](packages/kybernos-modeleur/README.md) | 2D/3D models driven by chat |
 | [`kybernos-miniapps`](packages/kybernos-miniapps/README.md) | "Install as app" for right-sidebar mini-apps |
 | [`kybernos-webapp-creator`](packages/kybernos-webapp-creator/README.md) | Create web apps with a mini SQLite base and run them locally (POC; publishing next) |
@@ -129,10 +130,9 @@ node scripts/smoke-gui.mjs --token <token>                                      
 
 ## Standalone tools
 
-Libraries and services have their own tests; use the commands in their folders.
+None of these is a DSH bundle. All but the first are separate processes, with their own tests (`node --test test/*.test.mjs` in their folder); the first is a library for now.
 
 - [`packages/kybernos-db`](packages/kybernos-db): user- and agent-defined databases: the rules (field types, filter, sort, views, rights, operations; pure, shared with the server), the SQLite file with its journal and attachments, and the agent's tools, prompt block and `db-builder` skill. Test them with `node packages/kybernos-db/test-core.mjs`, `test-store.mjs`, `test-agent.mjs` and `test-host.mjs`.
-- [`packages/kybernos-studio`](packages/kybernos-studio): the non-destructive timeline and local revision store, not an installed editor. Run `node scripts/run-all-tests.mjs --only kybernos-studio`.
 - [`packages/kybernos-gate`](packages/kybernos-gate): the sign-in gate for a hosted DSH (see [Install on a server or with Docker](#install-on-a-server-or-with-docker)). Run it with `node bin/kybernos-gate.mjs`; it refuses to start without a password.
 - [`packages/front-desk`](packages/front-desk): "Accueil client", the public assistant of one shop on a public link (closed action menu, budget caps, anonymous chat, text inbox for the owner); running it on the cloud computer needs a Kybernos Computer Cloud subscription. Try it with `node bin/front-desk.mjs --dry-run --fiche examples/atelier-lune.json` in that folder.
 - [`packages/kybernos-front-desk`](packages/kybernos-front-desk): the DSH side of the front desk: starts and watches that service on the owner's computer, shows its Atelier and Inbox pages in a « Front desk » page, and gives Kaby a `front_desk` tool (draft, check, publish behind an approval card). Test it with `npm test` in that folder.

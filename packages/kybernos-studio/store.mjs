@@ -18,9 +18,14 @@ const schema = `
   CREATE TABLE IF NOT EXISTS redo (
     project TEXT NOT NULL, seq INTEGER NOT NULL, version INTEGER NOT NULL,
     PRIMARY KEY (project, seq), FOREIGN KEY (project, version) REFERENCES snapshots(project, version)
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS activity (
+    project TEXT NOT NULL, rev INTEGER NOT NULL, at INTEGER NOT NULL,
+    PRIMARY KEY (project, rev),
+    FOREIGN KEY (project, rev) REFERENCES revisions(project, rev)
   ) STRICT;`
 
-export function openStudio (file) {
+export function openStudio (file, { now = Date.now } = {}) {
   let DatabaseSync
   try { ({ DatabaseSync } = createRequire(import.meta.url)('node:sqlite')) } catch {
     check(false, 'sqlite_unavailable')
@@ -49,12 +54,21 @@ export function openStudio (file) {
     db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 100')
     write(() => {
       const version = one('PRAGMA user_version').user_version
-      check(version === 0 || version === 1, 'unsupported_store')
+      check(version === 0 || version === 1 || version === 2, 'unsupported_store')
       if (!version) {
         check(!one('PRAGMA application_id').application_id && !one('SELECT 1 FROM sqlite_schema LIMIT 1'), 'not_studio')
-        db.exec(schema + 'PRAGMA user_version = 1; PRAGMA application_id = 1263752277;')
+        db.exec(schema + 'PRAGMA user_version = 2; PRAGMA application_id = 1263752277;')
       }
       check(one('PRAGMA application_id').application_id === 1263752277, 'not_studio')
+      if (version === 1) {
+        db.exec(`CREATE TABLE IF NOT EXISTS activity (
+          project TEXT NOT NULL, rev INTEGER NOT NULL, at INTEGER NOT NULL,
+          PRIMARY KEY (project, rev),
+          FOREIGN KEY (project, rev) REFERENCES revisions(project, rev)
+        ) STRICT;`)
+        run('INSERT OR IGNORE INTO activity SELECT project, rev, ? FROM revisions', now())
+        db.exec('PRAGMA user_version = 2')
+      }
     })
   } catch (error) {
     db.close()
@@ -72,6 +86,11 @@ export function openStudio (file) {
     check(project.id === key, 'wrong_project')
     return { rev: row.rev, project }
   }
+  function updatedAt (key, rev) {
+    const row = one('SELECT at FROM activity WHERE project=? AND rev=?', id(key), rev)
+    check(row, 'missing_revision')
+    return row.at
+  }
 
   function create (options) {
     const project = createProject(options)
@@ -80,8 +99,15 @@ export function openStudio (file) {
       check(!head(project.id), 'project_exists')
       run('INSERT INTO snapshots VALUES (?,0,NULL,?)', project.id, body)
       run('INSERT INTO revisions VALUES (?,0,0,NULL,NULL)', project.id)
+      run('INSERT INTO activity VALUES (?,0,?)', project.id, now())
       return { rev: 0, project }
     })
+  }
+
+  function list () {
+    const heads = db.prepare('SELECT project, MAX(rev) AS rev FROM revisions GROUP BY project').all()
+    return heads.map(row => ({ ...read(row.project, row.rev), updatedAt: updatedAt(row.project, row.rev) }))
+      .sort((a, b) => b.updatedAt - a.updatedAt || a.project.id.localeCompare(b.project.id))
   }
 
   // Preview never takes a write lock, nor is a caller-supplied snapshot writable.
@@ -138,9 +164,10 @@ export function openStudio (file) {
         run('DELETE FROM redo WHERE project=? AND seq=?', key, next.seq)
       }
       run('INSERT INTO revisions VALUES (?,?,?,?,?)', key, rev, version, requestId, payload)
+      run('INSERT INTO activity VALUES (?,?,?)', key, rev, now())
       return rev
     })
     return read(key, saved)
   }
-  return { create, read, preview, commit, close: () => db.close() }
+  return { create, read, preview, commit, list, updatedAt, close: () => db.close() }
 }

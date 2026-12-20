@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Studio",
+    "description": "Projets vidéo locaux : crée, renomme et ouvre un projet pour voir sa cadence. L’import de médias et le montage ne sont pas encore disponibles.",
+    "detail": "docs/DETAIL.md"
+  }
+}

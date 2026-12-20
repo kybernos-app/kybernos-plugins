@@ -32,7 +32,7 @@ const SOCLE = SATS.socle.bundles.map((b) => b.nom)
 console.log('── who is in development today ──')
 {
   const dirs = SATS.satellites.bundles.filter((s) => s.defaut === 'developpement').map((s) => s.dir).sort()
-  ok('Auto Routing, Knowledge Base and the Widget (edit this line when one is promoted or added)', JSON.stringify(dirs) === '["kybernos-auto","kybernos-knowledge","kybernos-pulse"]', dirs)
+  ok('Auto Routing, Knowledge Base, the Widget and Studio (edit this line when one is promoted or added)', JSON.stringify(dirs) === '["kybernos-auto","kybernos-knowledge","kybernos-pulse","kybernos-studio"]', dirs)
   ok('Templates too, a switch of the core', FEATURES.templates?.defaut === 'developpement', FEATURES)
   ok('docs/dev/plugins-in-development.md names each of them', (() => { const doc = readFileSync(join(REPO, 'docs', 'dev', 'plugins-in-development.md'), 'utf8'); return [...dirs, ...Object.keys(FEATURES)].every((d) => doc.includes('`' + d + '`')) })())
 }

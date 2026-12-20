@@ -339,10 +339,10 @@
       "unit": 3
     },
     "kybernos-studio": {
-      "state": "service",
+      "state": "off",
       "call": "recommended",
-      "why": "Editing core library only. No DSH bundle, routes or user interface.",
-      "unit": 3
+      "why": "New Studio project workspace: private development plugin, opt-in for testing; no media import or timeline editor yet.",
+      "unit": 6
     },
     "kybernos-summary": {
       "state": "on",

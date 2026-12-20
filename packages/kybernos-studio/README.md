@@ -1,6 +1,12 @@
-# Studio Core
+# Studio
 
-An internal editing library, not a loaded DSH bundle. No UI, agent tools, file import, backup, encoder or network access. The caller supplies immutable asset descriptors; the next media layer owns the bytes and maps each asset version to a distinct ID. Input is plain JSON data, not executable configuration.
+Studio is an opt-in DSH plugin. **Studio → My projects** opens a workspace's local video projects. Choose **New project**, type a name, choose a fixed frame rate and create. Open a card for project details and **Rename**. The most recently modified projects come first. Use the search button to filter the list. Theme → Menu can show or reposition the row when a custom menu hides it.
+
+## Integration boundary
+
+The client registers the `studio` row and the keyed `main.kybernos-business` page, and removes both on unload. It needs the Kybernos core menu. The host only accepts list, create and rename on `/kybernos-studio/projects`, checks the signed session and restricts writes to the same origin. The browser never chooses a storage path. Each workspace has its own local database, not a shared cloud drive. A changed workspace or project revision requires a refresh. Retrying an identical submission with its original request ID does not duplicate a project.
+
+This first page is for project management, not playback or timeline editing. There is no agent write tool, file import, encoder, publication or external media request. The editing library takes immutable asset descriptors; the future media layer owns the bytes and maps each asset version to a distinct ID. Input is plain JSON data, not executable configuration.
 
 ## Timeline
 

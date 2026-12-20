@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Studio",
+    "description": "Local video projects: create, rename and open a project to see its frame rate. Media import and timeline editing are not available yet.",
+    "detail": "docs/DETAIL.md"
+  }
+}
