@@ -92,7 +92,7 @@ import { makeJournalLink, pagesDir } from './kyby-journal-link.mjs'
 import { accountTool } from './kyby-account.mjs'
 import { createSiteTools, siteShown } from './site-publish.mjs'
 import { imageTool, imageShown } from './kyby-image.mjs'
-import { videoTool, videoShown, MAX_BYTES as VIDEO_MAX_BYTES } from './kyby-video.mjs'
+import { videoTool, videoShown, videoModels, MAX_BYTES as VIDEO_MAX_BYTES } from './kyby-video.mjs'
 import { createShopTools, shopShown } from './shop-stock.mjs'
 import { createLazyRetouch } from './shop-photo.mjs'
 import { createPageMap, createSitePages } from './site-page.mjs'
@@ -5991,7 +5991,7 @@ const mountKabyImages = (ctx) => {
       } catch (e) { /* the folder the session header names stands in */ }
       return agent === undefined ? '' : (currentDirOf(ctx, agent) || cwdOf(agent))
     },
-    io: { mkdir: (dir) => mkdirSync(dir, { recursive: true }), writeFile: (file, bytes) => writeFileSync(file, bytes, { mode: 0o644 }) },
+    io: { mkdir: (dir) => mkdirSync(dir, { recursive: true }), writeFile: (file, bytes, exclusive) => writeFileSync(file, bytes, exclusive === true ? { flag: 'wx', mode: 0o600 } : { mode: 0o644 }) },
     // Only a cloud computer inside one of its turns keeps a picture on the person's account: the turn's id tags it, so that the door can find what this task made.
     async keep (file, exec) {
       if (!onComputer()) return null
@@ -6030,6 +6030,43 @@ const mountKabyImages = (ctx) => {
       return bytes.length > VIDEO_MAX_BYTES ? null : bytes
     }
   }
+  // Studio gets public unit prices and a single, explicit decision. It never gets a token,
+  // a generic HTTP function, a generator, or a way to answer its own approval.
+  try { ctx.effect(() => {
+    const key = Symbol.for('kybernos.filmQuote')
+    const api = Object.freeze({
+      // Only a runner-authenticated desktop turn has a mission inbox/outbox.
+      // Never derive these roots from model arguments or from the prompt.
+      mission (exec) {
+        if (!onComputer()) return currentComputerTarget() === null ? null : false
+        const root = turnRootOf(ctx, exec?.agent?.id)
+        if (root === null) return false
+        const job = turnJobs.get(root)
+        if (turnChannels.get(root) !== 'desktop' || turnStopped.has(root) || !job) return false
+        return join(process.env.KYBERNOS_MISSIONS_DIR || join(homedir(), 'missions'), job)
+      },
+      async prices () {
+        const r = await deps.models()
+        return r?.status === 200 ? videoModels(r.body).filter(m => !m.blocked && m.usd !== null).map(({ id, usd }) => ({ id, usd })) : []
+      },
+      async ask (exec, text) {
+        const agent = exec?.agent
+        if (!agent?.id || exec.signal?.aborted || inAutomationRun(agent)) return false
+        const root = turnRootOf(ctx, agent.id)
+        if (root !== null) {
+          if (turnStopped.has(root) || turnChannels.get(root) !== 'desktop') return false
+          return await askInTurn(ctx, exec, root, 'studio_film', { kind: 'other', shown: text.en }, new Set()) === null
+        }
+        if (onComputer()) return false
+        const sessionId = chatRootOf(ctx, agent.id)
+        if (!sessionId) return false
+        return await connectorAsks.ask({ sessionId, text, signal: exec.signal, turn: false,
+          call: { tool: 'studio_film', arguments: { action: exec.arguments?.action }, sessionId: agent.id } }) === 'allowed'
+      }
+    })
+    globalThis[key] = api
+    return () => { if (globalThis[key] === api) delete globalThis[key] }
+  }, 'kybernos-cloud: film quote') } catch { console.error('[kybernos-cloud] Studio quote unavailable') }
   ctx.inject(['tools'], (scope) => { scope.tools.register(imageTool(deps)); scope.tools.register(videoTool(videoDeps)) })
 }
 

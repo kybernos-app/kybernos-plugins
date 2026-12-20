@@ -13,7 +13,8 @@ Studio is the local video library and editor for Kaby Studio on Kybernos. It add
 - Mixes audio with track and clip gain, fades and mute.
 - Adds timed notes to a moment or range of the edit. They are annotations, not subtitles.
 - Grades the project: brightness, contrast and saturation.
-- Previews **local Kaby proposals** (plain local edit proposals) before applying them. Nothing changes until you apply them yourself. This is not an AI feature: Studio makes no model call.
+- Previews local edit proposals without calling a model. Nothing changes until you apply them yourself.
+- In chat, Kaby can turn a sentence into a script and a new editable project. Existing media, locally composed music and supplied sound files need no video generation. New video shots use the account’s native video tool after approval of a priced plan. The provider receives the shot descriptions. Corrections to the project require a separate confirmation.
 - Exports the **whole timeline** or a **selection** to an MP4 file with FFmpeg on the computer running Studio. The finished file downloads locally; nothing is sent to an external conversion service.
 - Exports and imports a **portable Studio 0.3 JSON project** up to 40 MiB. Private notes are left out of the portable file.
 - Keeps each workspace isolated: its own projects, media copies and history on this computer, separate from other workspaces. Originals are never modified.
@@ -26,7 +27,7 @@ Studio is the local video library and editor for Kaby Studio on Kybernos. It add
 - A portable Studio 0.3 JSON project is at most 40 MiB and leaves out private notes.
 - Export and media probing need FFmpeg installed and available on the computer running Studio.
 - Timed notes are not subtitles: subtitle burn-in or subtitle export is not promised.
-- No AI feature, generation, publication or external media request is part of this version. Features not described above are not promised.
+- Chat productions are limited to 24 shots and 120 seconds. Voice files are supplied, not synthesized. On a selected Cloud Computer only files up to 25 MiB each return through the mission. No automatic publishing.
 
 ## Display metadata
 

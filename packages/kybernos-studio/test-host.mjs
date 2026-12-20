@@ -327,7 +327,7 @@ try {
     let registrations = 0
     const ctx = {
       get () { return undefined },
-      inject (names, callback) { assert.deepEqual(names, ['webServer']); inject = callback },
+      inject (names, callback) { assert.ok(['webServer', 'tools', 'systemPrompt'].includes(names[0])); if (names[0] === 'webServer') inject = callback },
       effect (fn) { cleanup = fn() }
     }
     apply(ctx, { home, now, scopeOf: () => 'local' })
@@ -353,7 +353,7 @@ try {
     } }
     const ctx = {
       get () { return undefined },
-      inject (names, callback) { assert.deepEqual(names, ['webServer']); inject = callback },
+      inject (names, callback) { assert.ok(['webServer', 'tools', 'systemPrompt'].includes(names[0])); if (names[0] === 'webServer') inject = callback },
       effect (fn) { cleanup = fn() }
     }
     apply(ctx, { home, now, scopeOf: () => 'local' })

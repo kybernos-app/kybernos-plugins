@@ -496,6 +496,15 @@ try {
   assert.equal(appended.project.clips.length, restored.project.clips.length + 2)
   assert.equal((await client.editorCall(projectId, stampA)).rev, source.rev)
   console.log('  ok   shipped client backup, restore, linked insertion and unchanged original')
+  if (process.env.STUDIO_CHECK_ARCHIVE) {
+    const bytes = readFileSync(process.env.STUDIO_CHECK_ARCHIVE)
+    const archive = JSON.parse(bytes)
+    const imported = await client.studioRestore(new Blob([bytes]), stampA)
+    const state = await client.editorCall(imported.id, stampA)
+    assert.deepEqual(state.project.clips, archive.project.clips)
+    assert.equal((await client.mediaRequest(imported.id, stampA)).items.length, archive.media.length)
+    console.log('  ok   director archive opened by shipped Studio:', state.project.clips.length, 'clips')
+  }
 
   console.log('PASS Studio e2e: old project, media upload/probe, edit/preview/undo/redo, restart, isolation, MP4 export/range/decode')
 } catch (error) {

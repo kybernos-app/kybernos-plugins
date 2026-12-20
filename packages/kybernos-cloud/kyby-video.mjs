@@ -19,9 +19,11 @@ export const DESCRIPTION = 'Makes a short video clip (1 to ' + MAX_SECONDS + ' s
   + 'background loop, a social clip. Use it for EVERY request for a video instead of looking for another generator or writing code. Describe the shot in "prompt" (subject, action, camera, light, style; '
   + 'English works best; no text to be written in the picture unless asked). "seconds" is 1 to ' + MAX_SECONDS + ' (default ' + DEFAULT_SECONDS + '), each second is paid. "aspect_ratio" is 16:9 '
   + '(landscape), 9:16 (vertical, for TikTok or Reels) or 1:1. Leave "model" out to use the account\'s default video model. A video takes one to a few minutes to make. The answer gives the file path '
-  + 'and the price; say both in one line, and hand the file over with deliver_files. If the answer says the budget is used up or no video model exists, say so in one line and stop: do not look for another way.'
+  + 'and the price; say both in one line, and hand the file over with deliver_files. If the answer says the budget is used up or no video model exists, say so in one line and stop: do not look for another way. '
+  + 'For a finished film or a multi-shot edit when studio_film is available, start there and generate only its authorized shots here. Do not deliver the intermediate clips.'
 
 export const PARAMETERS = {
+  studio_shot: { type: 'string', description: 'Only for a film in Studio: pass the one-use reference from studio_film unchanged, along with its exact shot arguments. Never retry a failed shot.' },
   prompt: { type: 'string', description: 'What the video shows. Up to ' + MAX_PROMPT + ' characters.' },
   seconds: { type: 'integer', description: 'Length in seconds, 1 to ' + MAX_SECONDS + ' (default ' + DEFAULT_SECONDS + '). Each second is paid.' },
   aspect_ratio: { type: 'string', description: '16:9, 9:16 or 1:1. Default: the model\'s own.' },
@@ -97,6 +99,14 @@ export function videoTool (deps) {
       const model = chosen.model
 
       const body = { model, prompt, duration: seconds, ...(ratio !== '' ? { aspect_ratio: ratio } : {}) }
+      let finishShot
+      if (a.studio_shot !== undefined || /^studio-film-/i.test(rel)) {
+        try {
+          const unit = available?.find(m => m.id === model && !m.blocked)?.usd
+          finishShot = await globalThis[Symbol.for('kybernos.filmShot')](exec, a.studio_shot, { ...body, unit, cwd, folder: folderGiven, name: a.name })
+          if (typeof finishShot !== 'function' || exec?.signal?.aborted) throw new Error()
+        } catch { return fail('Studio could not verify this shot, its approval, or its price. No generation started. Stop and check studio_film status.') }
+      }
       let res
       try { res = await deps.generate(body, exec) } catch (e) { res = { status: 0, body: null } }
       if (res === null || res === undefined || res.status !== 200) {
@@ -117,14 +127,25 @@ export function videoTool (deps) {
       const stamp = now().toISOString().replace(/[-:]/gu, '').replace(/\.\d+Z$/u, '').replace('T', '-')
       const file = join(dir, stem + '-' + stamp + '.' + kind.ext)
       try {
-        await deps.io.mkdir(dir)
-        await deps.io.writeFile(file, bytes)
+        if (finishShot) {
+          finishShot.checkFolder()
+          await deps.io.writeFile(file, bytes, true)
+        } else {
+          await deps.io.mkdir(dir)
+          await deps.io.writeFile(file, bytes)
+        }
       } catch (e) {
         return fail('The video was made (and paid) but could not be written in the working folder. Say so in one line.')
       }
 
       const picked = available !== null ? available.find((m) => m.id === model) : undefined
       const price = picked !== undefined && picked.usd !== null ? costOf(picked.usd, billed) : null
+      if (finishShot) {
+        try {
+          await finishShot(relative(cwd, file), bytes, billed)
+          return { ok: true, text: `Studio recorded ${relative(cwd, file)} (${price} USD). Continue with studio_film status; deliver the finished film, not this intermediate file.` }
+        } catch { return fail('A paid clip was written but its Studio receipt is uncertain. Stop; do not generate again.') }
+      }
       let link = null
       if (typeof deps.keep === 'function') { try { link = await deps.keep({ name: basename(file), mime: kind.mime, bytes, title: dataLine(prompt, 80) }, exec) } catch (e) { link = null } }
       const lines = [

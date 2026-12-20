@@ -168,6 +168,24 @@ function runFFmpeg (args, { signal, timeoutMs, failureCode = 'media_decode_faile
   })
 }
 
+// Fail before requesting a paid shot if this machine cannot finish the edit.
+export async function checkFilmEncoders (signal) {
+  const { stdout } = await runFFmpeg(['-nostdin', '-hide_banner', '-encoders'], { signal, timeoutMs: 10000 })
+  if (!/\blibx264\s/.test(stdout) || !/\baac\s/.test(stdout)) throw fail('film_encoders_unavailable')
+}
+
+// MP4 duration alone can describe the soundtrack while the last video frame
+// is missing. Decode both tracks, counting original frames without duplication.
+export async function verifyFilm (file, seconds, signal) {
+  const { stdout } = await runFFmpeg(['-nostdin', '-v', 'error', '-xerror', '-nostats', '-progress', 'pipe:1',
+    '-protocol_whitelist', 'file', '-format_whitelist', 'mov,mp4,m4a,3gp,3g2,mj2', '-i', mediaPath(file),
+    '-map', '0:v:0', '-map', '0:a:0', '-fps_mode', 'passthrough', '-f', 'null', '-'],
+  { signal, timeoutMs: 120000, failureCode: 'film_decode_failed' })
+  const frames = Number([...stdout.matchAll(/^frame=\s*(\d+)/gm)].at(-1)?.[1])
+  if (!stdout.includes('progress=end') || frames !== Math.ceil(seconds * 24 - 1e-8)) throw fail('film_duration_mismatch')
+  return { frames, fps: 24, audio: true }
+}
+
 function parseProbeMetadata (text) {
   const input = text.split(/\nOutput #0/)[0]
   let duration = 0
@@ -386,6 +404,10 @@ export async function renderMovie ({ project, resolveMedia, output, start, end, 
     // Picture composition: a black base plus per-clip overlays at absolute timeline positions.
     let inputIndex = 0
     let last = 'vbase'
+    // The base and every normalized overlay have the same frame clock. A
+    // rounded decimal time (73/24 for example) can exclude the first frame.
+    const ticksPerFrame = TICKS * core.fps.den / core.fps.num
+    const frameAt = t => Math.ceil((t - start) / ticksPerFrame)
     filters.push(`color=c=black:s=${width}x${outHeight}:r=${fps}:duration=${seconds(end - start)}[vbase]`)
     let pictureIndex = 0
     for (const segment of selectedPicture) {
@@ -416,13 +438,13 @@ export async function renderMovie ({ project, resolveMedia, output, start, end, 
         ...(eq.length ? ['eq=' + eq.join(':')] : []),
         `pad=${width}:${outHeight}:(ow-iw)/2:(oh-ih)/2:color=black`,
         'setsar=1', 'format=yuv420p',
-        `setpts=PTS-STARTPTS+${seconds(segStart - start)}/TB`
+        `setpts=PTS-STARTPTS+${frameAt(segStart)}`
       ].join(',')
       filters.push(`[${source}:v:0]${clipFilter}[p${pictureIndex}]`)
       const next = `v${pictureIndex}`
-      const relStart = seconds(segStart - start)
-      const relEnd = seconds(segEnd - start)
-      filters.push(`[${last}][p${pictureIndex}]overlay=0:0:eof_action=pass:repeatlast=0:shortest=0:enable='between(t,${relStart},${relEnd})'[${next}]`)
+      const relStart = frameAt(segStart)
+      const relEnd = frameAt(segEnd)
+      filters.push(`[${last}][p${pictureIndex}]overlay=0:0:eof_action=pass:repeatlast=0:shortest=0:enable='gte(n,${relStart})*lt(n,${relEnd})'[${next}]`)
       last = next
       pictureIndex++
     }
@@ -460,7 +482,9 @@ export async function renderMovie ({ project, resolveMedia, output, start, end, 
     }
 
     // Final video normalization and optional captions.
-    filters.push(`[${last}]fps=${fps},trim=duration=${durationText},setpts=PTS-STARTPTS,format=yuv420p[vclean]`)
+    // Do not resample the already CFR composite: fps can discard the last
+    // frame when framesync emits EOF at its timestamp rather than one later.
+    filters.push(`[${last}]trim=end_frame=${frameAt(end)},setpts=PTS-STARTPTS,format=yuv420p[vclean]`)
     let videoLabel = 'vclean'
     const rangeCaptions = meta.captions.filter(caption => Math.min(caption.end, end) > Math.max(caption.at, start))
     if (rangeCaptions.length > 0) {
@@ -493,6 +517,9 @@ export async function renderMovie ({ project, resolveMedia, output, start, end, 
       ...inputs.flat(),
       '-filter_complex', filters.join(';'),
       '-map', '[vout]', '-map', '[aout]',
+      // Give the final packet a full frame duration. Otherwise MP4's edit
+      // list can hide frame 49 of 49 even though the encoder reports 49.
+      '-r', fps, '-fps_mode', 'cfr',
       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p',
       '-c:a', 'aac', '-b:a', '192k', '-ar', String(RENDER_SAMPLE_RATE), '-ac', '2',
       '-map_metadata', '-1', '-movflags', '+faststart', '-f', 'mp4',

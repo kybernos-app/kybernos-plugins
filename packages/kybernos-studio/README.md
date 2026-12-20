@@ -2,6 +2,16 @@
 
 Studio is an opt-in DSH plugin for local video projects and editing. **Studio → My projects** lists the projects of the active workspace, most recently modified first, with search. Choose **New project** (name, frame rate, optional media), **Start from files** (pick media before naming the project) or **Import project** (portable Studio 0.3 JSON project). Open a project card to rename or edit it. Theme → Menu can show or reposition the row when a custom menu hides it.
 
+## Directing a short film in chat
+
+Ask Kaby, for example: “Make a ten-second suspense film about two robots racing to restart a lighthouse.” The chat model writes the story, a shared style and time-coded shots. `studio_film` validates the plan (1–24 shots, 120 s total, 24 fps), keeps it in the current workspace and chat, and tells the model the next step. A standalone raw clip still uses `create_video` directly.
+
+- Named local material is imported without a generation request. If new shots are needed, Kaby quotes the model and seconds in USD. Approval sends shot descriptions to the account’s video provider through `create_video`, not local video files. Chat inference may itself run remotely. The account budget and provider terms still apply.
+- A decision applies only to that plan for one hour. Recheck the catalog price before each shot. An interrupted or uncertain shot is not retried automatically: check what the provider actually charged before starting another production.
+- Assembly creates a new, editable project. Each soundtrack can use a locally composed instrumental bed, source audio and supplied voice or effects files. No synthesized narration. Ask for a change such as “halve the music for the last two seconds.” Kaby previews a gain, fade, move or trim, asks on a separate card, then edits the checked revision. Undo in Studio. No new generation for a mix change.
+- Exports are decoded with FFmpeg before handoff. A portable project is included when it fits. The MP4 and backup are separate files, not a publication.
+- For a selected Cloud Computer the desktop sends a single mission with the authorized sources. The machine needs Studio, FFmpeg and the matching Cloud plugin. Only finalized outputs go to the mission outbox (25 MiB per file); lower the height if the MP4 exceeds the limit. The returned MP4 name contains a reference for a later mission on that computer. Reopening requires consent and grants no right to generate. The cloud workspace and the desktop do not automatically share an edit history.
+
 ## Projects and the editor
 
 A project opens on the **Montage** editor or on **Assets**, the media library; switch between them while editing.
@@ -16,7 +26,7 @@ A project opens on the **Montage** editor or on **Assets**, the media library; s
 - Mix audio with track and clip gain, fade in/out and mute; the video track has neither gain nor mute.
 - Timed notes annotate a moment or range of the edit, optionally tied to a clip. They are annotations, not subtitles.
 - Grade adjusts brightness, contrast and saturation for the project.
-- **Local Kaby proposals**: Kaby can prepare a local set of edit proposals (plain edit commands). Studio previews the result before applying it; nothing changes until you apply the proposals yourself. This is local edit data, not an AI feature: Studio makes no model call.
+- **Local Kaby proposals**: the editor previews plain edit commands without a model call. Applying them in Studio and approving a chat correction are separate actions.
 - Playback previews the edit in the browser from the workspace media copy.
 
 ## Export and portable projects
@@ -32,7 +42,7 @@ A portable **Studio 0.3 JSON** project file can be exported and imported, up to 
 - Timeline time is at most 24 hours; the project core allows one video track and up to 64 audio tracks, up to 10,000 assets and 10,000 clips, 2000 timed notes and 256 KiB of serialized project metadata (see `core/model.mjs`).
 - Export and media probing require FFmpeg installed and available on the computer running Studio.
 - Import does not transcode; browser preview depends on codec support. Studio keeps its own copy per project, so moving the original does not break the project.
-- No model call, publication, external media request or agent write tool.
+- The editor has no model or publication endpoint. Only the chat director coordinates generation through the account’s existing native video tool.
 
 ## Integration boundary
 

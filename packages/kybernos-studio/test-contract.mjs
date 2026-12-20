@@ -67,9 +67,15 @@ assert.deepEqual(manifest.permissions, [
   'host.routes:/kybernos-studio:write',
   'fs.read:dsh-home',
   'fs.write:dsh-home',
+  'fs.read:workspace',
+  'fs.write:workspace',
+  'agent.tools',
+  'agent.prompt',
   'exec:ffmpeg'
 ])
 assert.deepEqual(manifest.claims, { routePrefixes: ['/kybernos-studio'] })
+assert.ok(shipped.has('director') && exists('director/tool.mjs'))
+assert.ok(pkg.scripts.test.includes('node test-director.mjs'))
 assert.equal(manifest.help, 'help.json')
 assert.deepEqual(manifest.suite, { default: 'off', stage: 'alpha' })
 

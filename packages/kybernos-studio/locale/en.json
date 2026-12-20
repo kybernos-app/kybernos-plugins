@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Studio",
-    "description": "Local video editor: import video, images and audio, arrange clips on a video track plus voice, music and SFX tracks, trim, split, mix, grade, preview local edit proposals and export an MP4 with FFmpeg on this computer.",
+    "description": "Describe a short film to Kaby. Edit the resulting video, voices, music and effects in Studio and export an MP4 with FFmpeg. Optional new shots use the account’s video provider after approval of the quote.",
     "detail": "docs/DETAIL.md"
   }
 }

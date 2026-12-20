@@ -2291,6 +2291,15 @@ try {
             // computer asks (and the person answers in Kybernos, from GET /v1/me/approvals).
             const desk = await turnOf('s-desk', { channel: 'desktop' })
             assert.equal(mod.isDesktopTurn('s-desk'), true)
+            const director = globalThis[Symbol.for('kybernos.filmQuote')]
+            const desktopExec = { agent: { id: desk } }
+            assert.ok(director.mission(desktopExec).endsWith('/' + JOB))
+            assert.equal(director.mission({ agent: { id: doorSuspect } }), false)
+            const filmQuestions = questions()
+            answers = ['allowed_turn', 'denied']
+            assert.equal(await director.ask(desktopExec, { en: 'Approve the film quote?' }), true)
+            assert.equal(await director.ask(desktopExec, { en: 'Approve a separate mix change?' }), false)
+            assert.equal(questions(), filmQuestions + 2, 'a quote does not approve later changes')
             assert.equal(mod.isAssistantTurn('s-desk'), false, 'not an outside assistant: its words are the person\'s own mission')
             const beforeDesk = questions()
             for (const [name, args] of [['bash', { command: 'echo "$(date)" > hello.txt; ls -la' }], ['write', { file_path: '/home/node/hello.txt', content: 'x' }], ['edit', { file_path: '/home/node/hello.txt' }]]) {
@@ -2841,6 +2850,7 @@ try {
       const picked = await hit('/kybernos-cloud/computer/target/set', 'POST', undefined, { computer_id: COMPUTER_ID, name: 'Home' })
       assert.deepEqual(picked.body, { ok: true, target: { computer_id: COMPUTER_ID, name: 'Home' } })
       assert.deepEqual((await hit('/kybernos-cloud/computer/target', 'GET')).body.target, { computer_id: COMPUTER_ID, name: 'Home' })
+      assert.equal(globalThis[Symbol.for('kybernos.filmQuote')].mission({ agent: { id: 'local' } }), false, 'no silent local production while a computer is selected')
       assert.deepEqual(JSON.parse(readFileSync(join(targetHome, 'kybernos-cloud-computer.json'), 'utf8')), { version: 1, computer_id: COMPUTER_ID, name: 'Home' }, 'the choice is a small file of the DSH home')
       assert.ok(section.text().includes('“Home”') && section.text().includes('cloud_computer_task'), 'the agent is told where the work goes')
       assert.equal((await hit('/kybernos-cloud/computer/target/set', 'POST', undefined, { computer_id: 'not-a-uuid' })).body.error, 'ordinateur_invalide')
@@ -5059,6 +5069,23 @@ try {
         return res
       }
       const waitingOf = async (chat) => (await hit('/kybernos-cloud/connector-asks?session=' + encodeURIComponent(chat), 'GET')).body.asks
+      // Studio decisions use a one-shot question even under a full mandate.
+      const films = globalThis[Symbol.for('kybernos.filmQuote')]
+      assert.equal(typeof films.prices, 'function')
+      for (const answer of ['reject', 'allow']) {
+        const request = { agent: { id: CHAT }, arguments: { action: 'authorize' } }
+        assert.equal(films.mission(request), null)
+        const decision = films.ask(request, { en: 'Film: 1 USD?', fr: 'Film : 1 USD ?' })
+        const [card] = await waitingOf(CHAT)
+        assert.equal(card.text.en, 'Film: 1 USD?')
+        assert.equal(card.turn, undefined)
+        assert.deepEqual(await waitingOf(KABY), [])
+        assert.equal((await answer_({ id: card.id, answer: 'allow_turn' })).body.error, 'bad_answer')
+        assert.equal((await answer_({ id: card.id, answer }, { cookie: false })).status, 401)
+        assert.equal((await answer_({ id: card.id, answer })).body.ok, true)
+        assert.equal(await decision, answer === 'allow')
+        assert.deepEqual(await waitingOf(CHAT), [])
+      }
       let held = ordinary(issue)
       let settledEarly = false
       held.then(() => { settledEarly = true })

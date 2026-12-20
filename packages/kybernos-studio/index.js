@@ -1,4 +1,4 @@
-// Host routes for the Studio projects page. No UI, tools or engine changes.
+// Studio host: the editor and film director share a single project authority.
 import { open } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { pipeline } from 'node:stream/promises'
@@ -8,6 +8,7 @@ import { writeGuard } from './session-guard.mjs'
 import { createStudioHost } from './studio-host.mjs'
 import { createExports } from './exports.mjs'
 import { fields } from './core/model.mjs'
+import { mountDirector } from './director/tool.mjs'
 
 export const name = 'kybernos-studio'
 export const ROUTE = '/kybernos-studio/projects'
@@ -360,8 +361,8 @@ export function editorHandler (host, jobs) {
 export function mountRoutes (webServer, host, options = {}) {
   const offs = []
   try {
-    const jobs = createExports(host, { home: options.home })
-    offs.push(() => jobs.close())
+    const jobs = options.jobs ?? createExports(host, { home: options.home })
+    if (!options.jobs) offs.push(() => jobs.close())
     const first = webServer.register({ kind: 'exact', path: ROUTE, auth: 'required', handler: projectsHandler(host) })
     if (typeof first === 'function') offs.push(first)
     const second = webServer.register({ kind: 'exact', path: MEDIA_ROUTE, auth: 'required', handler: mediaHandler(host) })
@@ -388,16 +389,21 @@ export function apply (ctx, options = {}) {
   }
   try {
     if (typeof ctx?.effect === 'function') ctx.effect(() => dispose, 'kybernos-studio: routes')
+    host = createStudioHost({ home: options.home, scopeOf: options.scopeOf, now: options.now, mediaQuota: options.mediaQuota })
+    const jobs = createExports(host, { home: options.home })
+    offs.push(() => jobs.close())
+    let mounted = false
     const start = (webServer) => {
-      if (disposed || host !== null || webServer === undefined || webServer === null || typeof webServer.register !== 'function') return
-      host = createStudioHost({ home: options.home, scopeOf: options.scopeOf, now: options.now, mediaQuota: options.mediaQuota })
-      offs = mountRoutes(webServer, host, options)
+      if (disposed || mounted || typeof webServer?.register !== 'function') return
+      offs.push(...mountRoutes(webServer, host, { jobs }))
+      mounted = true
     }
     if (typeof ctx?.get === 'function' && ctx.get('webServer') !== undefined) start(ctx.get('webServer'))
     else if (typeof ctx?.inject === 'function') ctx.inject(['webServer'], scope => {
       const server = scope !== null && scope !== undefined && typeof scope.get === 'function' ? scope.get('webServer') : scope?.webServer
       start(server)
     })
+    if (typeof ctx?.inject === 'function') mountDirector(ctx, { host, jobs, home: options.home, now: options.now }, offs, () => disposed)
   } catch {
     try { console.log('[kybernos-studio] routes not mounted') } catch { /* console unavailable */ }
     dispose()

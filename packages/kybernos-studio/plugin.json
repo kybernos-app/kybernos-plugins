@@ -8,8 +8,8 @@
     "fr": "Studio"
   },
   "description": {
-    "en": "Local video editor: import video, images and audio, arrange clips on a video track plus voice, music and SFX tracks, trim, split, mix, grade, preview local edit proposals and export an MP4 with FFmpeg on this computer.",
-    "fr": "Monteur vidéo local : importe vidéos, images et sons, dispose les clips sur une piste vidéo et des pistes Voix, Musique et Bruitages, rogne, coupe, mélange, étalonne, prévisualise les propositions locales et exporte un MP4 avec FFmpeg."
+    "en": "Describe a short film to Kaby. Edit the resulting video, voices, music and effects in Studio and export an MP4 with FFmpeg. Optional new shots use the account’s video provider after approval of the quote.",
+    "fr": "Décris ton film à Kaby. Ajuste le montage, les voix, la musique et les bruitages dans Studio et exporte un MP4 avec FFmpeg. Pour créer de nouveaux plans, Kaby te demande d’abord de valider le devis du fournisseur vidéo."
   },
   "icon": "studio",
   "family": "create",
@@ -35,6 +35,10 @@
     "host.routes:/kybernos-studio:write",
     "fs.read:dsh-home",
     "fs.write:dsh-home",
+    "fs.read:workspace",
+    "fs.write:workspace",
+    "agent.tools",
+    "agent.prompt",
     "exec:ffmpeg"
   ],
   "claims": {
