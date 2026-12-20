@@ -14,6 +14,7 @@ const fr = readJson('locale/fr.json')
 const help = readJson('help.json')
 
 assert.equal(pkg.name, '@local/kybernos-studio')
+assert.equal(pkg.version, '0.2.0')
 assert.equal(pkg.private, true)
 assert.equal(pkg.type, 'module')
 assert.equal(pkg.license, 'Apache-2.0')
@@ -33,7 +34,8 @@ assert.equal(pkg.dsh.client.platform, 'web')
 assert.equal(pkg.dsh.client.immediately, true)
 
 const shipped = new Set(pkg.files)
-for (const required of ['index.js', 'studio-host.mjs', 'session-guard.mjs', 'client.js', 'cordis.patch.yml', 'plugin.json', 'help.json', 'locale/*.json', 'docs', 'core', 'store.mjs', 'README.md']) {
+assert.ok(shipped.has('serve-user-file.mjs') && exists('serve-user-file.mjs'))
+for (const required of ['index.js', 'studio-host.mjs', 'session-guard.mjs', 'client.js', 'cordis.patch.yml', 'plugin.json', 'help.json', 'locale/*.json', 'docs', 'core', 'media.mjs', 'store.mjs', 'README.md']) {
   assert.ok(shipped.has(required), `package.json files must include ${required}`)
 }
 for (const script of ['test-timeline.mjs', 'test-store.mjs', 'test-random.mjs', 'test-contract.mjs', 'test-host.mjs', 'test-client.mjs']) {
@@ -43,6 +45,7 @@ for (const script of ['test-timeline.mjs', 'test-store.mjs', 'test-random.mjs', 
 assert.equal(manifest.contract, 1)
 assert.equal(manifest.id, 'kybernos/studio')
 assert.equal(manifest.kind, 'code')
+assert.equal(manifest.version, '0.2.0')
 assert.equal(manifest.version, pkg.version)
 assert.equal(manifest.package, pkg.name)
 assert.equal(manifest.entry.host, pkg.exports['.'].replace(/^\.\//, ''))
@@ -68,7 +71,7 @@ assert.deepEqual(manifest.claims, { routePrefixes: ['/kybernos-studio'] })
 assert.equal(manifest.help, 'help.json')
 assert.deepEqual(manifest.suite, { default: 'off', stage: 'alpha' })
 
-for (const file of ['index.js', 'client.js', 'cordis.patch.yml', 'help.json', 'plugin.json', 'store.mjs', 'studio-host.mjs', 'session-guard.mjs', 'docs/DETAIL.md', 'docs/icon.svg', 'locale/en.json', 'locale/fr.json', 'README.md']) {
+for (const file of ['index.js', 'client.js', 'cordis.patch.yml', 'help.json', 'plugin.json', 'store.mjs', 'studio-host.mjs', 'media.mjs', 'session-guard.mjs', 'docs/DETAIL.md', 'docs/icon.svg', 'locale/en.json', 'locale/fr.json', 'README.md']) {
   assert.ok(exists(file), `declared file is missing: ${file}`)
 }
 

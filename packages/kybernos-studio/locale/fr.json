@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Studio",
-    "description": "Projets vidéo locaux : crée, renomme et ouvre un projet pour voir sa cadence. L’import de médias et le montage ne sont pas encore disponibles.",
+    "description": "Projets vidéo locaux : crée ou ouvre un projet, importe vidéos, sons et images jusqu’à 512 Mio, prévisualise-les dans le navigateur et garde une copie locale durable. Le montage et l’export ne sont pas encore disponibles.",
     "detail": "docs/DETAIL.md"
   }
 }

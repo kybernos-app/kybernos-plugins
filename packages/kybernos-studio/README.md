@@ -2,11 +2,15 @@
 
 Studio is an opt-in DSH plugin. **Studio → My projects** opens a workspace's local video projects. Choose **New project**, type a name, choose a fixed frame rate and create. Open a card for project details and **Rename**. The most recently modified projects come first. Use the search button to filter the list. Theme → Menu can show or reposition the row when a custom menu hides it.
 
+## Media import
+
+Choose **Start from files** to pick media before naming a new project. In any new or existing project, choose **Import media** or drop several video, audio and image files into the media area. Studio copies each accepted file (up to 512 MiB) into that project's storage on the computer running Studio, scoped by workspace. Moving the original will not break the project. Select a file to preview it and see its size and, when supported by the browser, dimensions or duration. Import does not transcode, and there is no timeline editing UI or export yet.
+
 ## Integration boundary
 
-The client registers the `studio` row and the keyed `main.kybernos-business` page, and removes both on unload. It needs the Kybernos core menu. The host only accepts list, create and rename on `/kybernos-studio/projects`, checks the signed session and restricts writes to the same origin. The browser never chooses a storage path. Each workspace has its own local database, not a shared cloud drive. A changed workspace or project revision requires a refresh. Retrying an identical submission with its original request ID does not duplicate a project.
+The client registers the `studio` row and the keyed `main.kybernos-business` page, and removes both on unload. It needs the Kybernos core menu. The host accepts project list, create and rename routes and media routes under `/kybernos-studio`, checks the signed session and restricts writes to the same origin. The browser never chooses a storage path. Each workspace has its own local database and its own project media copies, not a shared cloud drive. A changed workspace or project revision requires a refresh. Retrying an identical submission with its original request ID does not duplicate a project.
 
-This first page is for project management, not playback or timeline editing. There is no agent write tool, file import, encoder, publication or external media request. The editing library takes immutable asset descriptors; the future media layer owns the bytes and maps each asset version to a distinct ID. Input is plain JSON data, not executable configuration.
+There is no timeline editing UI, export, encoder, publication, agent write tool or external media request. The editing library takes immutable asset descriptors; `media.mjs` owns the imported bytes and their metadata and maps each asset version to a distinct ID. Input is plain JSON data, not executable configuration.
 
 ## Timeline
 

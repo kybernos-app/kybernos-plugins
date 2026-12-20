@@ -1,6 +1,6 @@
 # Studio
 
-Studio is the local project library for Kaby Studio on Kybernos. It adds a Studio row to the left sidebar and opens the My projects page.
+Studio is the local video project library for Kaby Studio on Kybernos. It adds a Studio row to the left sidebar and opens the My projects page.
 
 ## What this version does
 
@@ -8,13 +8,18 @@ Studio is the local project library for Kaby Studio on Kybernos. It adds a Studi
 - Creates a project with a name and a frame rate.
 - Renames an existing project.
 - Opens a project's details, including its frame rate.
+- Offers **Start from files** on the home page and **Import media** inside every project.
+- Imports several video, audio and image files at once, chosen from disk or dropped onto the project, up to 512 MiB each.
+- Copies every accepted file durably into local storage under the project, scoped by workspace, so the original can move or disappear.
+- Shows each imported file's size and, when the browser supports reading them, image or video dimensions or audio or video duration.
+- Plays or previews the local original in the browser.
 - Keeps project history in a local SQLite store on this computer.
 
 ## Limits
 
-This first version does not import media, play video, or edit a timeline. The non-destructive timeline core and persistent revision store ship with it for the next stages, but the user interface currently stops at the project library.
+This version does not include timeline editing UI, export or transcoding. The non-destructive timeline core and persistent revision store ship with it for the next stages. Files larger than 512 MiB are refused.
 
-Studio does not call network services. Projects stay in the local workspace; nothing is uploaded or shared.
+Studio copies files to the computer hosting the workspace. It does not publish them or send them to a conversion service.
 
 ## Display metadata
 

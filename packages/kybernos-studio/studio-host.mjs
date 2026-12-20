@@ -2,15 +2,19 @@
 // workspace or a filesystem path: both come from the trusted host.
 import { createHash } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
+import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { id as validId, validateProject } from './core/model.mjs'
 import { createProject } from './core/timeline.mjs'
+import { createMediaLibrary, MEDIA_MAX_FILE, MEDIA_QUOTA } from './media.mjs'
 import { dshHome } from './session-guard.mjs'
 import { openStudio } from './store.mjs'
 
 const fail = (code) => { throw Object.assign(new Error(code), { code }) }
 const SCOPE = /^(?:local|ws-[A-Za-z0-9_-]{1,60})$/
 const WORKSPACE = /^[A-Za-z0-9_-]{1,60}$/
+const PROJECT = /^st_[0-9a-f]{32}$/
+const MAX_INFLIGHT_UPLOADS = 2
 const plain = (value) => value !== null && typeof value === 'object' && !Array.isArray(value) &&
   Object.getPrototypeOf(value) === Object.prototype
 const scopeStamp = (scope) => 'sc_' + createHash('sha256')
@@ -42,9 +46,11 @@ function shape (project, rev, updatedAt) {
   return { id: project.id, title: project.title, fps: { num: project.fps.num, den: project.fps.den }, rev, clips: project.clips.length, duration, updatedAt }
 }
 
-export function createStudioHost ({ home = dshHome(), scopeOf = activeScope, now = Date.now } = {}) {
+export function createStudioHost ({ home = dshHome(), scopeOf = activeScope, now = Date.now, mediaQuota = MEDIA_QUOTA } = {}) {
   const root = join(home, 'kybernos', 'studio')
   const opened = new Map()
+  const libraries = new Map()
+  const pendingTemps = new Set()
   let closed = false
 
   function currentScope () {
@@ -68,6 +74,20 @@ export function createStudioHost ({ home = dshHome(), scopeOf = activeScope, now
     }
     opened.set(scope, store)
     return store
+  }
+
+  function libraryForScope (scope) {
+    const cached = libraries.get(scope)
+    if (cached !== undefined) return cached
+    // The scope directory already exists when storeForScope opened projects.db.
+    let library
+    try { library = createMediaLibrary({ dir: join(root, scopeStamp(scope), 'media'), quota: mediaQuota, now }) } catch (error) {
+      if (error?.code === 'invalid_name') fail('storage_unavailable')
+      if (error?.code === 'storage_unavailable') throw error
+      fail('storage_unavailable')
+    }
+    libraries.set(scope, library)
+    return library
   }
 
   function summaryAt (store, key, rev) {
@@ -139,14 +159,73 @@ export function createStudioHost ({ home = dshHome(), scopeOf = activeScope, now
     return currentScope().stamp
   }
 
+  function checkProjectId (projectId) {
+    if (typeof projectId !== 'string' || !PROJECT.test(projectId)) fail('invalid_id')
+    return projectId
+  }
+
+  /** Bind a media operation to the active workspace and an existing project. */
+  function mediaContext (projectId, expectedScope) {
+    const current = boundScope(expectedScope)
+    const project = checkProjectId(projectId)
+    const store = storeForScope(current.scope)
+    if (!exists(store, project)) fail('project_not_found')
+    return { current, project, library: libraryForScope(current.scope) }
+  }
+
+  function listMedia (projectId, expectedScope) {
+    const context = mediaContext(projectId, expectedScope)
+    return context.library.list(context.project)
+  }
+
+  function openMedia (projectId, itemId, expectedScope) {
+    const context = mediaContext(projectId, expectedScope)
+    return context.library.open(context.project, itemId)
+  }
+
+  function reserveMediaUpload (projectId, expectedScope, declaredSize) {
+    const context = mediaContext(projectId, expectedScope)
+    if (pendingTemps.size >= MAX_INFLIGHT_UPLOADS) fail('too_many_uploads')
+    if (declaredSize !== undefined && declaredSize !== null) {
+      if (!Number.isSafeInteger(declaredSize) || declaredSize < 0) fail('invalid_length')
+      if (declaredSize > MEDIA_MAX_FILE) fail('media_too_large')
+    }
+    const tempPath = context.library.createTempPath()
+    pendingTemps.add(tempPath)
+    return tempPath
+  }
+
+  function commitMediaUpload (projectId, expectedScope, upload) {
+    if (closed) fail('storage_unavailable')
+    const context = mediaContext(projectId, expectedScope)
+    const result = context.library.commit(context.project, upload)
+    if (typeof upload?.tempPath === 'string') pendingTemps.delete(upload.tempPath)
+    return result
+  }
+
+  function discardMediaUpload (tempPath) {
+    if (typeof tempPath !== 'string' || !pendingTemps.has(tempPath)) return
+    pendingTemps.delete(tempPath)
+    for (const library of libraries.values()) library.discardTemp(tempPath)
+  }
+
   function close () {
     if (closed) return
     closed = true
+    for (const tempPath of pendingTemps) {
+      for (const library of libraries.values()) library.discardTemp(tempPath)
+      try { rmSync(tempPath, { force: true }) } catch { /* already gone */ }
+    }
+    pendingTemps.clear()
+    libraries.clear()
     for (const store of opened.values()) {
       try { store.close() } catch { /* already closed or failed to close */ }
     }
     opened.clear()
   }
 
-  return { list, scope, create, rename, close }
+  return {
+    list, scope, create, rename, close,
+    listMedia, openMedia, reserveMediaUpload, commitMediaUpload, discardMediaUpload
+  }
 }

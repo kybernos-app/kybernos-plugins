@@ -3663,36 +3663,36 @@
       "glyphe": "studio",
       "famille": "create",
       "palier": "core",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "socle": false,
       "defaut": "developpement",
       "poids_ko": 160,
       "promesse": {
-        "fr": "Projets vidéo locaux : crée, renomme et ouvre un projet pour voir sa cadence. L’import de médias et le montage ne sont pas encore disponibles.",
-        "en": "Local video projects: create, rename and open a project to see its frame rate. Media import and timeline editing are not available yet."
+        "fr": "Projets vidéo locaux : crée ou ouvre un projet, importe vidéos, sons et images jusqu’à 512 Mio, prévisualise-les dans le navigateur et garde une copie locale durable. Le montage et l’export ne sont pas encore disponibles.",
+        "en": "Local video projects: create or open a project, import video, audio and image files up to 512 MiB, preview them in the browser and keep a durable local copy. Timeline editing and export are not available yet."
       },
       "maturite": "alpha",
       "aide": {
         "what": {
-          "fr": "Studio garde tes projets vidéo locaux : crée-en un, renomme-le et ouvre-le pour voir sa cadence. L’écran de montage et l’import de médias viendront ensuite.",
-          "en": "Studio keeps your local video projects: create one, rename it and open it to see its frame rate. The editing screen and media import are coming later."
+          "fr": "Studio garde tes projets vidéo locaux : crée ou ouvre un projet, puis importe images, sons et vidéos par glisser-déposer. Chaque fichier reste copié sur cet ordinateur.",
+          "en": "Studio keeps your local video projects: create or open a project, then import images, audio and video by drag and drop. Every file stays copied on this computer."
         },
         "steps": [
           {
-            "fr": "Ouvre Studio dans la barre latérale, puis choisis « Nouveau projet ».",
-            "en": "Open Studio in the sidebar, then choose “New project”."
+            "fr": "Choisis « Partir de fichiers » pour créer un projet à partir de tes médias, ou ouvre un projet existant.",
+            "en": "Choose “Start from files” to create a project from your media, or open an existing project."
           },
           {
-            "fr": "Donne-lui un nom et une cadence, puis crée-le.",
-            "en": "Give it a name and a frame rate, then create it."
+            "fr": "Clique sur « Importer des médias » ou dépose plusieurs fichiers vidéo, audio ou image dans le projet.",
+            "en": "Choose “Import media” or drop several video, audio or image files onto the project."
           },
           {
-            "fr": "Sélectionne un projet pour voir ses détails ; renomme-le au besoin.",
-            "en": "Select a project to see its details; rename it when you need to."
+            "fr": "Prévisualise chaque original dans le navigateur et lis sa taille, ses dimensions ou sa durée quand elles sont connues.",
+            "en": "Preview each original in the browser and read its size, dimensions or duration when available."
           },
           {
-            "fr": "Le projet reste sur cet ordinateur pour ta prochaine session.",
-            "en": "The project stays on this computer for your next session."
+            "fr": "Chaque fichier fait au plus 512 Mio et reste dans le projet, sur cet ordinateur.",
+            "en": "Each file is at most 512 MiB and stays in the project on this computer."
           }
         ],
         "where": {
@@ -3701,8 +3701,8 @@
           "page": true
         },
         "good": {
-          "fr": "Les projets restent sur cet ordinateur ; rien n’est envoyé en ligne. Cette première version n’a encore ni import de médias ni éditeur de montage.",
-          "en": "Projects stay on this computer; nothing is sent online. This first version has no media import or timeline editor yet."
+          "fr": "Studio copie les fichiers sur l’ordinateur qui héberge ton espace. Il ne modifie pas les originaux. Le montage et l’export ne sont pas encore disponibles.",
+          "en": "Studio copies files to the computer hosting your workspace. Originals are unchanged. Timeline editing and export are not available yet."
         }
       }
     }

@@ -1,10 +1,10 @@
 {
   "name": "@local/kybernos-studio",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
-  "description": "Local video projects with a non-destructive editing core: project library, timeline, playback plan and persistent revision store.",
+  "description": "Local video projects: import and preview video, audio and images. Reopen projects with their own media library.",
   "main": "index.js",
   "exports": {
     ".": "./index.js",
@@ -22,6 +22,7 @@
     "index.js",
     "studio-host.mjs",
     "session-guard.mjs",
+    "serve-user-file.mjs",
     "client.js",
     "cordis.patch.yml",
     "plugin.json",
@@ -29,6 +30,7 @@
     "locale/*.json",
     "docs",
     "core",
+    "media.mjs",
     "store.mjs",
     "README.md"
   ],

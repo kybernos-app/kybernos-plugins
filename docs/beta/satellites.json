@@ -601,7 +601,7 @@
         "tier": 2,
         "obligatoire": false,
         "defaut": "developpement",
-        "role": "Studio: local video projects in the main sidebar — create, rename and open a project; timeline and revision store core in place, no media import or editing yet",
+        "role": "Studio: create, rename and reopen local video projects. Import video, audio and images (512 MiB per file) with browser preview of the project copy. No timeline editing, export or transcoding yet.",
         "poids_ko": 160,
         "lib_vendor": null
       }

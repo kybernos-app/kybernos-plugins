@@ -1,10 +1,17 @@
 // Host routes for the Studio projects page. No UI, tools or engine changes.
+import { open } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { pipeline } from 'node:stream/promises'
+import { MEDIA_MAX_FILE, MEDIA_QUOTA, PREFIX_MAX, detectMedia, parseByteRange, parseMediaName, receiveMedia } from './media.mjs'
+import { sendUserFile, userFileHeaders } from './serve-user-file.mjs'
 import { writeGuard } from './session-guard.mjs'
 import { createStudioHost } from './studio-host.mjs'
 
 export const name = 'kybernos-studio'
 export const ROUTE = '/kybernos-studio/projects'
+export const MEDIA_ROUTE = '/kybernos-studio/media'
 export const BODY_MAX = 16 * 1024
+export { MEDIA_MAX_FILE, MEDIA_QUOTA } from './media.mjs'
 
 const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
 
@@ -29,20 +36,98 @@ const STATUS = {
   not_linked: 400, locked: 400, invalid_split_ids: 400, invalid_gain: 400, missing_track: 400,
   missing_clip: 400, missing_asset: 400, wrong_project: 400, duplicate_id: 400,
   project_not_found: 404, missing_revision: 404,
+  media_not_found: 404,
   stale_revision: 409, request_conflict: 409, unchanged: 409, project_exists: 409, studio_busy: 409,
   workspace_changed: 409,
+  invalid_name: 400, invalid_media: 400, invalid_length: 400, upload_interrupted: 400,
+  unsupported_media_type: 415, media_too_large: 413, invalid_range: 416, too_many_uploads: 429, media_quota: 507,
   sqlite_unavailable: 503, unsupported_store: 503, not_studio: 503,
   workspace_unavailable: 503, storage_unavailable: 503
 }
 
+const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
+
 const sendJson = (res, status, body, headers = {}) => {
   if (res.headersSent || res.writableEnded) return
   try {
-    res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...headers })
+    res.writeHead(status, { ...JSON_HEADERS, ...headers })
     res.end(JSON.stringify(body))
   } catch { try { res.end() } catch { /* socket closed */ } }
 }
 const refuse = (res, status, error, headers) => sendJson(res, status, { ok: false, error }, headers)
+const sendHeadJson = (res, status, body, headers = {}) => {
+  if (res.headersSent || res.writableEnded) return
+  try {
+    const raw = JSON.stringify(body)
+    res.writeHead(status, { ...JSON_HEADERS, ...headers, 'content-length': String(Buffer.byteLength(raw)) })
+    res.end()
+  } catch { try { res.end() } catch { /* socket closed */ } }
+}
+const mediaFail = (code) => { throw Object.assign(new Error(code), { code }) }
+
+function parseMediaUrl (req, allowId) {
+  let url
+  try { url = new URL(String(req.url || ''), 'http://127.0.0.1') } catch { mediaFail('invalid_request') }
+  if (url.pathname !== MEDIA_ROUTE) mediaFail('invalid_request')
+  const allowed = allowId ? new Set(['project', 'scope', 'id']) : new Set(['project', 'scope'])
+  const values = new Map()
+  for (const [key, value] of url.searchParams) {
+    if (!allowed.has(key) || values.has(key)) mediaFail('invalid_request')
+    values.set(key, value)
+  }
+  const project = values.get('project')
+  const scope = values.get('scope')
+  if (typeof project !== 'string' || project === '' || typeof scope !== 'string' || scope === '') mediaFail('invalid_request')
+  const id = values.get('id')
+  if (id !== undefined && id === '') mediaFail('invalid_request')
+  return { project, scope, id }
+}
+
+function mediaContentType (req) {
+  return String(req.headers?.['content-type'] || '').split(';')[0].trim().toLowerCase()
+}
+
+function declaredLength (req) {
+  const raw = req.headers?.['content-length']
+  if (raw === undefined) return null
+  if (typeof raw !== 'string' || !/^\d+$/.test(raw.trim())) mediaFail('invalid_length')
+  const value = Number(raw.trim())
+  if (!Number.isSafeInteger(value) || value < 0) mediaFail('invalid_length')
+  return value
+}
+
+async function streamMedia (media, res, range, head) {
+  // Sniff the actual file again, even for a seek. The manifest never supplies an HTTP type.
+  const file = await open(media.path, constants.O_RDONLY | (constants.O_NOFOLLOW || 0))
+  try {
+    const stat = await file.stat()
+    if (!stat.isFile() || stat.size !== media.size) mediaFail('storage_unavailable')
+    const prefix = Buffer.alloc(Math.min(media.size, PREFIX_MAX))
+    const { bytesRead } = await file.read(prefix, 0, prefix.length, 0)
+    const type = detectMedia(prefix, media.size)
+    if (bytesRead !== prefix.length || !type || type.mime !== media.item.mime) mediaFail('invalid_media')
+    const headers = userFileHeaders(prefix)
+    if (headers['content-disposition']) mediaFail('invalid_media')
+    // The shared audio helper labels both ISO containers as audio/mp4 and WebM as audio/webm.
+    // Only upgrade these three video signatures. Keep its no-script sandbox on every response.
+    if (type.mime === 'video/mp4') headers['content-type'] = 'video/mp4'
+    if (type.mime === 'video/quicktime') headers['content-type'] = 'video/quicktime'
+    if (type.mime === 'video/webm') headers['content-type'] = 'video/webm'
+    if (headers['content-type'] !== type.mime) mediaFail('invalid_media')
+    if (!head && !range && type.kind === 'image' && prefix.length === media.size) {
+      res.setHeader('accept-ranges', 'bytes')
+      return sendUserFile(res, prefix)
+    }
+    const { start, end } = range || { start: 0, end: media.size - 1 }
+    headers['content-length'] = String(end - start + 1)
+    headers['accept-ranges'] = 'bytes'
+    headers['cache-control'] = 'private, no-store'
+    if (range) headers['content-range'] = `bytes ${start}-${end}/${media.size}`
+    res.writeHead(range ? 206 : 200, headers)
+    if (head) return res.end()
+    await pipeline(file.createReadStream({ start, end }), res)
+  } finally { await file.close() }
+}
 
 const jsonContent = (req) => String(req?.headers?.['content-type'] || '').split(';')[0].trim().toLowerCase() === 'application/json'
 
@@ -114,10 +199,95 @@ export function projectsHandler (host) {
   }
 }
 
+/** The guarded HTTP handler for /kybernos-studio/media. */
+export function mediaHandler (host) {
+  return async (req, res) => {
+    const method = String(req.method || 'GET').toUpperCase()
+    try {
+      if (hostOk(req) !== true) return refuse(res, 403, 'origin refused')
+      if (method !== 'GET' && method !== 'HEAD' && method !== 'POST') return refuse(res, 405, 'method not allowed', { allow: 'GET, HEAD, POST' })
+      const denied = writeGuard(req)
+      if (denied !== null) return refuse(res, denied.status, denied.error)
+
+      if (method === 'POST') {
+        const query = parseMediaUrl(req, false)
+        const current = host.scope()
+        if (query.scope !== current) mediaFail('workspace_changed')
+        const headerScope = req.headers?.['x-studio-scope']
+        if (typeof headerScope !== 'string' || headerScope !== current) mediaFail('workspace_changed')
+        if (mediaContentType(req) !== 'application/octet-stream') mediaFail('unsupported_media_type')
+        const name = parseMediaName(req.headers?.['x-studio-name'])
+        const declared = declaredLength(req)
+        if (declared !== null && declared > MEDIA_MAX_FILE) mediaFail('media_too_large')
+        if (declared === 0) mediaFail('invalid_media')
+        const tempPath = host.reserveMediaUpload(query.project, current, declared === null ? undefined : declared)
+        try {
+          const file = await receiveMedia(req, tempPath, MEDIA_MAX_FILE)
+          if (declared !== null && file.size !== declared) mediaFail('invalid_length')
+          if (file.size === 0) mediaFail('invalid_media')
+          const result = host.commitMediaUpload(query.project, current, {
+            tempPath, name, size: file.size, sha256: file.sha256, prefix: file.prefix
+          })
+          return sendJson(res, 200, { ok: true, item: result.item, duplicate: result.duplicate === true })
+        } finally {
+          host.discardMediaUpload(tempPath)
+        }
+      }
+
+      const query = parseMediaUrl(req, true)
+      const current = host.scope()
+      if (query.scope !== current) mediaFail('workspace_changed')
+      if (query.id === undefined) {
+        const body = { ok: true, items: host.listMedia(query.project, current) }
+        return method === 'HEAD' ? sendHeadJson(res, 200, body) : sendJson(res, 200, body)
+      }
+
+      const media = host.openMedia(query.project, query.id, current)
+      let range = null
+      if (req.headers?.range !== undefined) {
+        try { range = parseByteRange(req.headers.range, media.size) } catch (error) {
+          if (error?.code !== 'invalid_range') throw error
+          const headers = { 'accept-ranges': 'bytes', 'content-range': `bytes */${media.size}` }
+          if (method === 'HEAD') {
+            res.writeHead(416, { ...JSON_HEADERS, ...headers })
+            res.end()
+            return
+          }
+          return sendJson(res, 416, { ok: false, error: 'invalid_range' }, headers)
+        }
+      }
+      await streamMedia(media, res, range, method === 'HEAD')
+    } catch (error) {
+      const code = typeof error?.code === 'string' ? error.code : 'failed'
+      const status = STATUS[code] || 500
+      const answer = status === 500 ? 'failed' : code
+      if (status === 500) try { console.log('[kybernos-studio] media request failed: internal error') } catch { /* console unavailable */ }
+      if (method === 'POST') { try { req.resume() } catch { /* already closed */ } }
+      if (res.destroyed) return
+      if (res.headersSent || res.writableEnded) {
+        try { if (!res.writableEnded) res.end() } catch { /* socket closed */ }
+        return
+      }
+      const headers = status === 413 ? { connection: 'close' } : undefined
+      if (method === 'HEAD') return sendHeadJson(res, status, { ok: false, error: answer }, headers)
+      return refuse(res, status, answer, headers)
+    }
+  }
+}
+
 /** Mount the exact route and return the disposers given by the host. */
 export function mountRoutes (webServer, host) {
-  const off = webServer.register({ kind: 'exact', path: ROUTE, auth: 'required', handler: projectsHandler(host) })
-  return typeof off === 'function' ? [off] : []
+  const offs = []
+  try {
+    const first = webServer.register({ kind: 'exact', path: ROUTE, auth: 'required', handler: projectsHandler(host) })
+    if (typeof first === 'function') offs.push(first)
+    const second = webServer.register({ kind: 'exact', path: MEDIA_ROUTE, auth: 'required', handler: mediaHandler(host) })
+    if (typeof second === 'function') offs.push(second)
+  } catch (error) {
+    for (const off of offs.splice(0).reverse()) { try { off() } catch { /* already removed */ } }
+    throw error
+  }
+  return offs
 }
 
 export function apply (ctx, options = {}) {
@@ -135,7 +305,7 @@ export function apply (ctx, options = {}) {
     if (typeof ctx?.effect === 'function') ctx.effect(() => dispose, 'kybernos-studio: routes')
     const start = (webServer) => {
       if (disposed || host !== null || webServer === undefined || webServer === null || typeof webServer.register !== 'function') return
-      host = createStudioHost({ home: options.home, scopeOf: options.scopeOf, now: options.now })
+      host = createStudioHost({ home: options.home, scopeOf: options.scopeOf, now: options.now, mediaQuota: options.mediaQuota })
       offs = mountRoutes(webServer, host)
     }
     if (typeof ctx?.get === 'function' && ctx.get('webServer') !== undefined) start(ctx.get('webServer'))
