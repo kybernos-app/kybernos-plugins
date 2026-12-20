@@ -6,6 +6,7 @@
   "license": "Apache-2.0",
   "description": "Non-destructive timeline, playback plan and local SQLite revision store.",
   "exports": {
+    "./package.json": "./package.json",
     ".": "./core/timeline.mjs",
     "./model": "./core/model.mjs",
     "./plan": "./core/plan.mjs",
