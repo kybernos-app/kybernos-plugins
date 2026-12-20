@@ -991,6 +991,75 @@ eq('...nothing grants it afterwards', [afterRefusal.ok, afterRefusal.error], [fa
   note('gate-check-options', 'nowMs + gate')
 }
 
+// ── 16d. Frequent consent proof: save, gate, changed cadence and legacy ────────────────────────────────────────────
+{
+  const frequentTask = {
+    name: 'Two-minute probe',
+    prompt: 'Check the queue and save a status draft.',
+    schedule: { mode: 'cron', cron: '*/2 * * * *', tz: 'Europe/Paris' },
+    approvals: 'ask',
+    active: false,
+    confirmFrequent: true,
+  }
+  const saved = (await api({ action: 'create', task: frequentTask })).json
+  ok('a confirmed every-2-minute automation is saved', saved.ok === true && saved.task !== null && saved.task !== undefined && typeof saved.task.id === 'string' && saved.task.schedule.cron === '*/2 * * * *', JSON.stringify(saved))
+  const frequentId = saved.task !== null && saved.task !== undefined && typeof saved.task.id === 'string' ? saved.task.id : 'st-missing'
+  if (saved.ok === true) {
+    const checked = (await api({ action: 'gate-check', id: frequentId })).json
+    ok('...and its gate-check passes the static checks', checked.ok === true && checked.gate !== null && checked.gate !== undefined && checked.gate.status === 'static-passed', JSON.stringify(checked))
+    const changed = {
+      name: saved.task.name,
+      prompt: saved.task.prompt,
+      schedule: { mode: 'cron', cron: '*/3 * * * *', tz: 'Europe/Paris' },
+      approvals: 'ask',
+      active: false,
+    }
+    const denied = (await api({ action: 'update', id: frequentId, task: changed })).json
+    ok('...changing the cadence to every 3 minutes without consent is refused', denied.ok === false && denied.error === 'frequent schedule', JSON.stringify(denied))
+    eq('...and the saved cadence stays every 2 minutes', taskOnDisk(frequentId).schedule.cron, '*/2 * * * *')
+    const renamed = { ...changed, name: 'Renamed probe', schedule: frequentTask.schedule }
+    const rename = (await api({ action: 'update', id: frequentId, task: renamed })).json
+    eq('a rename keeps the confirmed cadence', rename.ok, true)
+    eq('the renamed task still passes', (await api({ action: 'gate-check', id: frequentId })).json.gate.status, 'static-passed')
+    const shifted = { ...renamed, schedule: { ...renamed.schedule, tz: 'UTC' } }
+    eq('timezone changes need new consent', (await api({ action: 'update', id: frequentId, task: shifted })).json.error, 'frequent schedule')
+  }
+  // A legacy row written straight to tasks.json has an every-2-minute cadence but no stored consent proof.
+  const legacyId = 'st-legacy-frequent-1'
+  const legacyTask = {
+    id: legacyId,
+    name: 'Legacy frequent probe',
+    prompt: 'Check the queue and save a status draft.',
+    schedule: { mode: 'cron', cron: '*/2 * * * *', tz: 'Europe/Paris' },
+    runsOn: 'local',
+    approvals: 'ask',
+    active: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    history: [],
+    lastRun: null,
+    nextRun: null,
+  }
+  const file = onDisk(tasksFile)
+  file.push(legacyTask)
+  writeFileSync(tasksFile, JSON.stringify(file, null, 2))
+  const legacyCheck = (await api({ action: 'gate-check', id: legacyId })).json
+  ok('a legacy every-2-minute task without proof is refused by the gate', legacyCheck.ok === false || (legacyCheck.ok === true && legacyCheck.gate !== null && legacyCheck.gate !== undefined && legacyCheck.gate.status !== 'static-passed'), JSON.stringify(legacyCheck))
+  const legacyUpdate = (await api({
+    action: 'update',
+    id: legacyId,
+    task: {
+      name: 'Legacy frequent probe renamed',
+      prompt: legacyTask.prompt,
+      schedule: legacyTask.schedule,
+      approvals: 'ask',
+      active: false,
+    },
+  })).json
+  ok('...and updating it without a new consent is refused', legacyUpdate.ok === false && legacyUpdate.error === 'frequent schedule', JSON.stringify(legacyUpdate))
+  eq('...and the legacy row is left as it was', taskOnDisk(legacyId).name, 'Legacy frequent probe')
+}
+
 // ── 17. The initiative queue: the two route actions and the two agent tools ─────────────────────────────────────────
 const initiativeRecord = main.tools.find((t) => t.name === 'initiative_record')
 const initiativeList = main.tools.find((t) => t.name === 'initiative_list')

@@ -462,17 +462,25 @@ const kbCronCanFire = (cronExpr) => kbGateMod.gateCronCanFire(cronExpr)
 // starts a real model session, so a schedule below KB_FREQUENT_MINUTES needs the person's confirmation (A5-24).
 const KB_FREQUENT_MINUTES = 5
 const kbCronGapMinutes = (cronExpr) => { const g = kbGateMod.gateCronGapMinutes(cronExpr); return g === null ? Infinity : g }
+// Store only the exact accepted cadence, never a reusable request flag or a gate approval.
+const kbFrequentKey = (schedule) => schedule?.mode === 'cron' && typeof schedule.cron === 'string' && kbCronGapMinutes(schedule.cron) < KB_FREQUENT_MINUTES
+  ? JSON.stringify([schedule.cron, schedule.tz ?? null]) : null
+const kbHasFrequentConsent = (task) => typeof task.frequentConsent === 'string' && task.frequentConsent === kbFrequentKey(task.schedule)
+const kbRecordFrequency = (task, request, previous) => {
+  const key = kbFrequentKey(task.schedule)
+  if (key !== null && (request?.confirmFrequent === true || (previous?.frequentConsent === key && kbHasFrequentConsent(previous)))) task.frequentConsent = key
+  else delete task.frequentConsent
+}
 // The refusal of a request that would run more often than every 5 minutes and that the person has not confirmed
 // (`confirmFrequent: true` in the request, which the sanitizer does not store). `previous` is the stored task of an
-// update: a cron it already had is not asked again (renaming an every-minute automation is not a new decision).
+// update: only an unchanged, explicitly confirmed cadence can be reused.
 const kbFrequentRefusal = (cleanTask, requestTask, previous) => {
   const sc = cleanTask !== null && typeof cleanTask === 'object' ? cleanTask.schedule : null
   if (sc === null || typeof sc !== 'object' || sc.mode !== 'cron') return null
   const gap = kbCronGapMinutes(sc.cron)
   if (gap >= KB_FREQUENT_MINUTES) return null
   if (requestTask !== null && typeof requestTask === 'object' && requestTask.confirmFrequent === true) return null
-  const before = previous !== null && previous !== undefined && typeof previous === 'object' && previous.schedule !== null && typeof previous.schedule === 'object' ? previous.schedule : null
-  if (before !== null && before.mode === 'cron' && before.cron === sc.cron) return null
+  if (previous && kbHasFrequentConsent(previous) && previous.frequentConsent === kbFrequentKey(sc)) return null
   return { ok: false, error: 'frequent schedule', everyMinutes: gap }
 }
 // Generic nextRun (ms epoch): a one-time date that has passed never comes back.
@@ -2453,6 +2461,7 @@ function boot(ctx, workerScope) {
     }
     // The draft B1 certifies: the five definition fields of a stored automation, never its running state.
     const kbGateDraftOf = (task) => ({
+      confirmFrequent: kbHasFrequentConsent(task),
       name: typeof task.name === 'string' ? task.name : '',
       prompt: typeof task.prompt === 'string' ? task.prompt : '',
       schedule: task.schedule === undefined ? null : task.schedule,
@@ -3409,6 +3418,7 @@ function boot(ctx, workerScope) {
         const id = kbTaskId()
         const now = new Date().toISOString()
         const task = Object.assign({ id, createdAt: now, updatedAt: now, history: [], lastRun: null }, clean.task)
+        kbRecordFrequency(task, body.task, null)
         const nx = kbComputeNextRun(task, Date.now())
         if (kbNeverRuns(task, nx) === true) return { ok: false, error: kbNoNextRunError(task) }
         task.nextRun = nx === null ? null : new Date(nx).toISOString()
@@ -3440,6 +3450,7 @@ function boot(ctx, workerScope) {
         if (frequent !== null) return frequent
         const now = new Date().toISOString()
         const task = Object.assign({ id: kbTaskId(), createdAt: now, updatedAt: now, history: [], lastRun: null, nextRun: null }, autoSuggestedTask(clean.task, body.proof, now))
+        kbRecordFrequency(task, raw, null)
         let refused = null
         await kbTasksMutate(async (tasks) => {
           refused = autoSuggestRefusal(tasks, task.name)
@@ -3564,6 +3575,7 @@ function boot(ctx, workerScope) {
               if (frequentUpdate !== null) break
               const merged = Object.assign({}, t, clean.task, { id, createdAt: t.createdAt, updatedAt: new Date().toISOString(), history: Array.isArray(t.history) === true ? t.history : [] })
               if (restricting && !merged.deniedTools.length) delete merged.deniedTools
+              kbRecordFrequency(merged, restricting || publishing ? null : body.task, t)
               if (t.suggested === true) merged.active = false
               // While it lives on a cloud computer the copy here stays paused, whatever the form says.
               if (t.cloud !== null && typeof t.cloud === 'object') { merged.active = false; merged.nextRun = null }
@@ -4278,6 +4290,7 @@ function boot(ctx, workerScope) {
         const on = body.turnOn === true && missingApps.length === 0
         const now = new Date().toISOString()
         const task = Object.assign({ id: kbTaskId(), createdAt: now, updatedAt: now, history: [], lastRun: null }, clean.task, { active: on })
+        kbRecordFrequency(task, body, null)
         if (task.schedule.mode === 'webhook') task.trigger = kbMintHook()
         const nx = kbComputeNextRun(task, Date.now())
         if (kbNeverRuns(task, nx) === true) return kbTeamInvalid('schedule')
@@ -4309,6 +4322,7 @@ function boot(ctx, workerScope) {
         }
         const now = new Date().toISOString()
         const merged = teamReplaceTask(task, def, clean.task, plan.followsSchedule, now)
+        kbRecordFrequency(merged, plan.followsSchedule === true ? body : null, task)
         // Only a schedule that followed the team is worked out again: the person's own rhythm (and its next run) stays as it was.
         if (plan.followsSchedule === true) {
           if (merged.schedule.mode === 'webhook' && (merged.trigger === null || typeof merged.trigger !== 'object')) merged.trigger = kbMintHook()
