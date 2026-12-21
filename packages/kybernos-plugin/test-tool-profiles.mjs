@@ -269,7 +269,7 @@ ok('the screen of a cloud computer is there when its guard is on')
   const host = makeHost()
   const registry = makeRegistry(LIVE_TOOL_UNIVERSE)
   mountToolProfiles(host.ctx, { env: {}, exists: () => false })
-  // A resumed session, or one that already sent a request, must not have its surface changed.
+  // Without an attributed profile, never reclassify an existing conversation.
   const { agent, sections } = makeAgent({ id: 'a4', cwd: join(here, '..', '..'), requestHeader: () => undefined, registry })
   host.emit('agent/created', { agent, source: 'resume' })
   assert.equal(registry.scoped.has(agent), false)
@@ -277,7 +277,7 @@ ok('the screen of a cloud computer is there when its guard is on')
   host.emit('agent/created', { agent: sent, source: 'fresh' })
   assert.equal(registry.scoped.has(sent), false, 'a session that already sent a request is left alone')
   assert.equal(sections.length + sentSections.length, 0)
-  ok('resumed and already-requesting sessions are left alone')
+  ok('unattributed resumed and already-requesting sessions are left alone')
 }
 {
   const host = makeHost()
@@ -487,8 +487,63 @@ console.log('named tools (a shipped automation calls its one tool by name)')
   registry.global.delete(computer)
   send(9, 'Disable Computer Use')
   assert.deepEqual([...registry.scoped.get(agent)], base)
+  send(10, 'Explain Enable Memory Tools')
+  send(11, 'Enable Worker Tools')
+  send(12, 'Enable Memory Tools', { ...userMsg('Enable Memory Tools'), source: { kind: 'runtime-context' } })
+  assert.deepEqual([...registry.scoped.get(agent)], base)
+  send(13, 'Enable Memory Tools')
+  send(14, 'Enable History Tools')
+  assert.ok(registry.scoped.get(agent).has('lesson_search'))
+  assert.ok(registry.scoped.get(agent).has('session_event_read'))
+  assert.ok(!registry.scoped.get(agent).has('plugin_manager'))
+  assert.deepEqual([...registry.scoped.get(other)], base)
+  send(15, 'Disable Memory Tools')
+  send(16, 'Disable History Tools')
+  assert.deepEqual([...registry.scoped.get(agent)], base, 'history off preserves the built-in session_search')
   assert.equal(layers.get(agent).size, 1)
   ok('explicit capability changes are turn-bound, scoped, reversible and atomic')
+}
+
+{
+  // Reproduce a 51-tool profile on a 195-tool host without a personal log.
+  const browser = 'mcp__playwright-mcp__browser_navigate'
+  const base = [...new Set([...CORE_TOOLS, ...PROFILE_TOOLS.code])].slice(0, 51)
+  const names = [...new Set([...base, browser, 'plugin_manager', 'subagent_codex', 'skill_scout', 'records_list', 'lesson_read', 'cua_run_code'])]
+  while (names.length < 195) names.push('extra_' + names.length)
+  const registry = makeRegistry(names, { alpha3: true })
+  const host = makeHost()
+  const { profiles } = mountToolProfiles(host.ctx, { env: {}, exists: () => false, workerPolicyFor: () => ({ deny: ['codex'] }) })
+  const section = { name: 'kybernos:tool-profile', state: 'active', order: 9600, contentIndex: 0 }
+  const event = (sections, reset = false) => ({ type: 'system/message', data: { message: {
+    source: { kind: 'system-prompt', sections, reset }, content: [{ type: 'text', text: profileNote('code') }],
+  } } })
+  const resume = async (id, prior, latest = event([]), signal) => {
+    const requestHeader = () => ({ tools: prior.map(name => ({ name })) })
+    const { agent, sections } = makeAgent({ id, registry, requestHeader })
+    agent.session.surface = { nodes: [1, 200], systemNodes: [{ seq: 1 }, { seq: 200 }] }
+    agent.session.readEvents = async (start, end) => {
+      assert.equal(end, start + 1)
+      return [start === 1 ? event([section]) : latest]
+    }
+    await host.emit('agent/created', { agent, source: 'resume', signal })
+    return { agent, sections, kept: registry.scoped.get(agent) }
+  }
+  const restored = await resume('restored', base)
+  assert.equal(profiles.get('restored'), 'code')
+  assert.deepEqual(restored.kept, new Set(base))
+  assert.equal(restored.sections.length, 1)
+  assert.equal(registry.global.size, 195)
+  const inflated = await resume('inflated', names)
+  assert.deepEqual(inflated.kept, new Set(base), 'a full snapshot is not explicit widening')
+  const expanded = [...base.filter(n => n !== 'cua'), browser, 'records_list', 'skill_scout']
+  const widened = await resume('widened', [...expanded, 'subagent_codex', 'unmounted_tool'])
+  assert.deepEqual(widened.kept, new Set(expanded), 'restore explicit changes but not revoked workers or unmounted tools')
+  for (const latest of [event([{ ...section, state: 'retired' }]), event([], true), event([{ ...section, name: 'other' }], true),
+    { ...event([section]), type: 'user/message' }]) {
+    assert.equal((await resume('unproven', base, latest)).kept, undefined)
+  }
+  assert.equal((await resume('cancelled', base, event([]), AbortSignal.abort())).kept, undefined)
+  ok('synthetic restart: 195 → 51 tools; trusted attribution, explicit widening, worker revocations and cancellation')
 }
 
 console.log('Phase 0: worker policy single-pass composition, proven scopes and execution guard')

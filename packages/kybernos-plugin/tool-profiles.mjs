@@ -244,6 +244,16 @@ const normalizeWorkerSet = (list) => {
 
 /** What the agent is told about its own profile: one stable paragraph, no timestamp, no per-turn noise. */
 export const PROFILE_NOTE_HEAD = '[KYBERNOS TOOL PROFILE]'
+const PROFILE_SECTION = 'kybernos:tool-profile'
+
+// Only these exact names may be added by a specialist command. No wildcards,
+// worker tools, or execution proxies: the native registry and guards still decide.
+const SPECIALISTS = {
+  memory: ['memory_search', 'memory_write', 'lesson_search', 'lesson_read', 'lesson_write'],
+  history: ['session_search', 'session_trace', 'session_event_search', 'session_event_read', 'session_event_trace'],
+  tables: ['db_list', 'records_list', 'records_get', 'records_create', 'records_update'],
+  automation: ['automation_home', 'automation_suggest', 'automation_save', 'schedule_list', 'schedule_create', 'schedule_update', 'schedule_delete'],
+}
 
 /**
  * The note registered as a system-prompt section for a restricted session. It is
@@ -254,10 +264,11 @@ export const PROFILE_NOTE_HEAD = '[KYBERNOS TOOL PROFILE]'
 export const profileNote = (profile) => {
   if (typeof profile !== 'string' || profile === '' || profile === 'full' || PROFILE_NAMES.indexOf(profile) < 0) return ''
   const base = PROFILE_NOTE_HEAD + ' This session runs the "' + profile + '" tool profile chosen at session start: tools that belong to other tasks are hidden to keep the prompt small. For mounted browser or desktop capabilities the user can send a standalone message: "Enable Browser Use" or "Enable Computer Use" (translate the verb for French). These commands do not install a driver. If browser tools are still absent, do not ask for a different language or repeat the command. Suggest checking the Playwright driver in Tools. Disable reverses inherited tools only; switch off agent-local drivers in Tools. Visibility is not permission to act. Verify availability in the current tool list. Never call or describe a tool that is not in your tool list.'
+  const guidance = base + ' For specialist tools the user can send "Enable Memory Tools" (or History, Tables, Automation); Disable removes only the added tools.'
   if (profile === 'code') {
-    return base + ' For coding subagents via subagent, pass agent_preset: "code-worker" and prefer a fast model; prefer mcp__repomap__code_map / code_read_symbol, mcp__lsp__*, grep/glob and batched parallel tool calls over serial reads.'
+    return guidance + ' For coding subagents via subagent, pass agent_preset: "code-worker" and prefer a fast model; prefer mcp__repomap__code_map / code_read_symbol, mcp__lsp__*, grep/glob and batched parallel tool calls over serial reads.'
   }
-  return base
+  return guidance
 }
 
 /** Normalised text used by the classification (accents and case ignored). */
@@ -490,14 +501,37 @@ const capabilityCommand = (message) => {
   if (message?.source?.kind !== 'user' || !Array.isArray(message.content) || message.content.length !== 1) return null
   const block = message.content[0]
   if (block?.type !== 'text' || typeof block.text !== 'string') return null
-  const match = /^(active|désactive|desactive|enable|disable) +(browser|computer) +use[.!]?$/.exec(block.text.trim().toLowerCase())
-  return match && { family: match[2], enable: match[1] === 'active' || match[1] === 'enable' }
+  const match = /^(active|désactive|desactive|enable|disable) +(?:(browser|computer) +use|([a-z]+) +tools)[.!]?$/.exec(block.text.trim().toLowerCase())
+  if (!match || (!match[2] && !Object.hasOwn(SPECIALISTS, match[3]))) return null
+  return { family: match[2] || match[3], enable: match[1] === 'active' || match[1] === 'enable' }
 }
 
 const capabilityOf = (name) => {
   if (/^mcp__playwright-mcp__(?!.*__)[A-Za-z0-9_-]{1,80}$/.test(name)) return 'browser'
   if (name === 'cua' || name === 'cua_run_code' || /^(?:mcp__cua-driver-mcp__|cua_driver_native__)(?!.*__)[A-Za-z0-9_-]{1,80}$/.test(name)) return 'computer'
+  for (const [family, names] of Object.entries(SPECIALISTS)) if (names.includes(name)) return family
   return null
+}
+
+// DSH commits system sections incrementally. Read only their surface nodes,
+// newest first, never prompt-shaped user text or an entire conversation log.
+async function savedProfile(session) {
+  const nodes = session.surface?.systemNodes
+  if (!Array.isArray(nodes) || typeof session.readEvents !== 'function') return
+  for (let i = nodes.length - 1; i >= 0; --i) {
+    const { seq } = nodes[i]
+    const [event] = await session.readEvents(seq, seq + 1)
+    const message = event?.data?.message
+    if (event?.type !== 'system/message' || message?.source?.kind !== 'system-prompt' || !Array.isArray(message.source.sections)) return
+    const section = message.source.sections.find(s => s.name === PROFILE_SECTION)
+    if (section) {
+      if (section.state !== 'active') return
+      const block = message.content?.[section.contentIndex]
+      if (block?.type !== 'text') return
+      return PROFILE_NAMES.find(p => p !== 'full' && block.text.startsWith(`${PROFILE_NOTE_HEAD} This session runs the "${p}" tool profile chosen at session start:`))
+    }
+    if (message.source.reset) return
+  }
 }
 
 // The Playwright provider binds one client per agent at creation. When Tools loads
@@ -600,19 +634,37 @@ export function mountToolProfiles(ctx, options = {}) {
     } catch (e) { return null }
   }
 
-  const install = (agent, profile, text, withNote = true) => {
+  const install = (agent, profile, text, withNote = true, previous = null) => {
     if (profile === null || profile === undefined) return false
     const workerPolicy = policyOf(agent)
     if (profile === 'full' && (workerPolicy === null || !Array.isArray(workerPolicy.deny) || workerPolicy.deny.length === 0)) return false
     const tools = serviceOf(agent, 'tools')
     if (tools === undefined || tools === null || typeof tools.restrict !== 'function') return false
-    if (alreadyRequested(agent) === true) return false
+    if (!previous && alreadyRequested(agent) === true) return false
     const visible = listedNames(tools, agent) ?? []
-    let filter = filterFor(profile, visible, namedTools(text).concat(screenTools(options.env === undefined ? process.env : options.env)), workerPolicy)
+    const screen = screenTools(options.env === undefined ? process.env : options.env)
+    let filter = filterFor(profile, visible, namedTools(text).concat(screen), workerPolicy)
     if (filter === null) return false
+    if (previous) {
+      // Rebuild from today's profile and worker policy. Never replay arbitrary names
+      // from a header (it may itself have been recorded after a broken restart).
+      const inherited = new Set(listedNames(tools) ?? [])
+      const clean = inherited.size > 0 && ![...previous].some(name => inherited.has(name) && !filter.allow.includes(name) &&
+        !isWorkerTool(name) && !NAMED_TOOLS.includes(name) && !capabilityOf(name))
+      if (clean) {
+        filter.allow = filter.allow.filter(name => capabilityOf(name) !== 'computer' || previous.has(name))
+        for (const name of visible) {
+          if (!previous.has(name) || filter.allow.includes(name)) continue
+          if (SCREEN_TOOLS.includes(name) && !screen.includes(name)) continue
+          if (NAMED_TOOLS.includes(name) || capabilityOf(name)) filter.allow.push(name)
+        }
+        if (filter.allow.length < MIN_ALLOWED) return false
+      }
+    }
     // Prove the filter is scoped BEFORE trusting it: a global leak would copy this economy
     // rule onto every chat. Undo it and keep the full surface when the global count moves.
-    const before = globalCount(tools)
+    const root = listedNames(tools)
+    const before = root?.length ?? -1
     let undo
     let exempt = 0
     try {
@@ -641,7 +693,8 @@ export function mountToolProfiles(ctx, options = {}) {
       return false
     }
     profiles.set(String(agent.id === undefined ? '' : agent.id), profile)
-    installed.set(agent, { profile, filter, undo, visible })
+    const preset = visible.filter(name => capabilityOf(name) && root && !root.includes(name))
+    installed.set(agent, { profile, filter, undo, visible, preset })
     const sid = (() => { try { return String(agent.session.id || '') } catch (e) { return '' } })()
     console.log('[kybernos] tool profile "' + profile + '" on ' + (sid === '' ? 'an agent' : sid) + ': ' + String(filter.allow.length + exempt) + ' of ' + String(visible.length) + ' tools kept')
     if (withNote !== true) return true
@@ -651,7 +704,7 @@ export function mountToolProfiles(ctx, options = {}) {
       const prompt = serviceOf(agent, 'systemPrompt')
       const note = profileNote(profile)
       if (note !== '' && prompt !== undefined && prompt !== null && typeof prompt.section === 'function') {
-        prompt.section({ name: 'kybernos:tool-profile', order: 9600, interpolate: false, text: () => note })
+        prompt.section({ name: PROFILE_SECTION, order: 9600, interpolate: false, text: () => note })
       }
     } catch (e) { /* the restriction is what matters; the note is guidance */ }
     return true
@@ -666,13 +719,15 @@ export function mountToolProfiles(ctx, options = {}) {
     if (!registered) return
     // Preset tools can be inherited without appearing in the unscoped root. Keep the
     // original allow-list intact; only reconcile the optional capability entries.
-    const live = new Set(registered)
+    const live = new Set([...registered, ...was.preset])
+    const denied = normalizeWorkerSet(policyOf(agent)?.deny)
+    const baseline = PROFILE_TOOLS[was.profile]
     const allow = was.filter.allow.filter(name => {
       const family = capabilityOf(name)
-      return family === null || (family !== command.family && live.has(name))
+      return !denied.has(name) && (family === null || baseline.includes(name) || (family !== command.family && live.has(name)))
     })
     if (command.enable) {
-      const additions = registered.filter(name => capabilityOf(name) === command.family)
+      const additions = [...live].filter(name => capabilityOf(name) === command.family && !allow.includes(name))
       if (!additions.length) return
       allow.push(...additions)
     }
@@ -712,11 +767,22 @@ export function mountToolProfiles(ctx, options = {}) {
   // at creation, long before its first step. When the workspace is not decisive, the profile
   // waits for the first human message and is installed in the same synchronous tick, before
   // the first assembly: still a start-of-session decision, never a mid-session switch.
-  const onCreated = (payload) => {
+  const onCreated = async (payload) => {
     try {
       const agent = payload === null || payload === undefined ? undefined : payload.agent
       if (agent === null || agent === undefined || decided.has(agent)) return
-      if (payload.source !== undefined && FRESH_START_SOURCES.has(payload.source) === false && !(payload.source === 'resume' && isBlankResumedSession(agent))) { decided.add(agent); return }
+      if (payload.source === 'resume' && !isBlankResumedSession(agent)) {
+        decided.add(agent)
+        const schemas = agent.session.requestHeader?.()?.tools
+        if (!Array.isArray(schemas) || schemas.length < MIN_ALLOWED || !schemas.every(s => typeof s?.name === 'string')) return
+        // agent/created is serial: the host awaits this read before admitting work.
+        const profile = await savedProfile(agent.session)
+        if (!profile || payload.signal?.aborted) return
+        const selected = mode === 'auto' ? profile : mode
+        install(agent, selected, '', true, selected === profile ? new Set(schemas.map(s => s.name)) : new Set())
+        return
+      }
+      if (payload.source !== undefined && payload.source !== 'resume' && !FRESH_START_SOURCES.has(payload.source)) { decided.add(agent); return }
       if (alreadyRequested(agent) === true) { decided.add(agent); return }
       const profile = classify(agent, '')
       if (profile === 'full') {

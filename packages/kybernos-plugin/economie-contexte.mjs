@@ -80,6 +80,10 @@ export const BUDGET_PRUNEUR = { thresholdChars: 2000, headChars: 800, tailChars:
  */
 export const PLAFOND_PRUNEUR = { thresholdChars: 3000, headChars: 1200, tailChars: 400 }
 
+// Scope tighter limits to pressure-triggered compaction in code workers.
+// The native pruner keeps the original event and marks the omitted middle.
+const WORKER_CEILING = { thresholdChars: 1600, headChars: 640, tailChars: 300 }
+
 const NOM_COMPACTION = '@deepseek-ai/dsh-compaction-basic'
 const estCompaction = (row) => row.id === ID_RANGEE_COMPACTION || row.name === NOM_COMPACTION
 const estPruneur = (row) => row.id === ID_PRUNEUR || row.name === NOM_PRUNEUR
@@ -257,7 +261,7 @@ export async function poserEconomieContexte(ctx, ratio = RATIO_ECONOMIE, budget 
         equipped.push(id)
       }
       if (plafondActif === true) {
-        const t = resserrerPruneur(registration?.config)
+        const t = resserrerPruneur(registration?.config, id === 'code-worker' ? WORKER_CEILING : PLAFOND_PRUNEUR)
         if (t > 0) {
           resserres += t
           tightenedPresets.push(id)

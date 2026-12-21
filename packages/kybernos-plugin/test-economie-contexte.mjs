@@ -34,6 +34,12 @@ const registry = (definitions) => ({
   },
 })
 
+{
+  const worker = preset(), main = preset()
+  await poserEconomieContexte(registry({ 'code-worker': worker, standard: main }))
+  const threshold = p => p.plugins[0].config[1].config.thresholdChars
+  check('worker pressure budget is isolated from main', threshold(worker) === 1600 && threshold(main) === 3000)
+}
 console.log('the compaction row is found wherever the preset puts it')
 {
   const found = rangerCompaction(preset())

@@ -18,7 +18,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 export const DEFAULT_THRESHOLD_CHARS = 8000
-export const DEFAULT_TARGET_CHARS = 5500
+export const DEFAULT_TARGET_CHARS = 3800
 export const MAX_SAVED_LOGS = 50
 export const SHELL_TOOLS = new Set(['bash', 'pwsh', 'terminal_read'])
 
@@ -243,7 +243,7 @@ export function mountShellCompressor (ctx, opts = {}) {
       if (!isObj(upstream) || upstream.kind !== 'accept') return upstream
       if (upstream.content !== undefined || upstream.value !== undefined) return upstream
       if (!isObj(exec) || !SHELL_TOOLS.has(str(exec.name))) return upstream
-      if (!isObj(result) || !Array.isArray(result.content) || result.content.length === 0) return upstream
+      if (!isObj(result) || result.isError === true || !Array.isArray(result.content) || result.content.length === 0) return upstream
 
       const thresholdChars = opts.thresholdChars ?? thresholdFromEnv(env)
       const targetChars = opts.targetChars ?? Math.min(DEFAULT_TARGET_CHARS, thresholdChars)
@@ -252,8 +252,11 @@ export function mountShellCompressor (ctx, opts = {}) {
         if (!isObj(block) || block.type !== 'text' || typeof block.text !== 'string') return block
         if (block.text.length <= thresholdChars) return block
         const savedLogPath = saveLogs ? saveRawShellLog(logDir, block.text, now) : ''
+        if (!savedLogPath) return block
         const res = compressShellOutput(block.text, { thresholdChars, targetChars, savedLogPath })
         if (!res.changed) return block
+        // Never omit a diagnostic that cannot fit in the excerpt budget.
+        if (block.text.split('\n').some(line => ERROR_LINE_RE.test(line) && !res.text.includes(line))) return block
         anyChanged = true
         return { ...block, text: res.text }
       })

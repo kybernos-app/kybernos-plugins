@@ -104,6 +104,15 @@ try {
   const customDec = await hook({ name: 'bash', arguments: { command: 'x' } }, { content: [{ type: 'text', text: huge }], isError: false }, async () => ({ kind: 'accept', content: [{ type: 'text', text: 'already replaced' }] }))
   check('preserves downstream content override untouched', customDec.kind === 'accept' && customDec.content[0].text === 'already replaced')
 
+  const failedResult = await hook({ name: 'bash' }, { isError: true, content: [{ type: 'text', text: huge }] })
+  check('never replaces an error result', failedResult.content === undefined)
+  const errors = Array.from({ length: 500 }, (_, i) => 'fatal: diagnostic number ' + i).join('\n')
+  const overflow = await hook({ name: 'bash' }, { content: [{ type: 'text', text: errors }] })
+  check('an overflowing diagnostic section stays lossless', overflow.content === undefined)
+  const sample = Array.from({ length: 500 }, (_, i) => i === 263 ? 'fatal: test' : 'sample data ' + i + ' xxxxxxxxxxxxxxxxxxx').join('\n')
+  const before = compressShellOutput(sample, { targetChars: 5500 })
+  const after = compressShellOutput(sample)
+  check('shorter default excerpt retains the middle diagnostic', after.text.length < before.text.length && after.text.includes('fatal: test'))
   off()
   check('disposer detaches listener cleanly', disposed === true && hook === null)
 
