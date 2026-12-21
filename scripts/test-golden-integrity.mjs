@@ -74,6 +74,15 @@ assert.equal(proposals.filter(c => c.origin === 'KPM / case_proposal').length, 2
 assert.equal(proposals.filter(c => c.origin === 'KPM / golden_demande').length, 7);
 assert.equal(proposals.filter(c => c.condition.endsWith('governance only')).length, 4);
 const packages = new Set(suite.cases.filter(c => c.phase === 'K').map(c => c.package));
+for (const id of ['K.1201','K.1202','K.1203','K.1204','Z.1201','Z.1202','Z.1203','Z.1204','Z.1205','Z.1206']) {
+  const c = byId.get(id);
+  assert.equal(c?.origin, 'USB acceptance', id);
+  assert.ok(c.condition, id);
+  if (id.startsWith('Z.') || id === 'K.1204') {
+    assert.equal(c.who, 'MILED');
+    assert.equal(c.lifecycle, 'pending_env');
+  }
+}
 for (const entry of readdirSync(join(root, 'packages'), {withFileTypes:true})) {
   if (entry.isDirectory() && !entry.name.startsWith('.')) assert.ok(packages.has(entry.name), `Uncovered package: ${entry.name}`);
 }

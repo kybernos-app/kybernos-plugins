@@ -2,12 +2,12 @@
  "source": "golden-source.md",
  "title": "Kybernos / Kaby acceptance",
  "schema": 2,
- "count": 1381,
- "total": 1790,
+ "count": 1384,
+ "total": 1800,
  "retired": 46,
  "counts": {
-  "active": 1381,
-  "pending_env": 322,
+  "active": 1384,
+  "pending_env": 329,
   "retired": 46,
   "roadmap": 41
  },
@@ -11784,6 +11784,66 @@
    ],
    "origin": "Review Dec 21",
    "package": "kybernos-phone-usb"
+  },
+  {
+   "id": "K.1201",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Run the USB host, ADB and client fixture suites with two simulated targets and disconnect the selected one",
+   "expect": "No operation moves to another phone. Missing selection, offline and unauthorized states block input.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P1-money-sec",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "Simulated only",
+   "origin": "USB acceptance",
+   "package": "kybernos-phone-usb",
+   "condition": "Fake ADB only"
+  },
+  {
+   "id": "K.1202",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Refuse an install and a shell request; try an APK outside the fixture workspace",
+   "expect": "No rejected request reaches ADB. Paths outside the workspace are refused.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P1-money-sec",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "Approval and dispatch counters",
+   "origin": "USB acceptance",
+   "package": "kybernos-phone-usb",
+   "condition": "Fake ADB only"
+  },
+  {
+   "id": "K.1203",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Check the active bundle inventory and GET /kybernos-phone-usb/status in an authenticated session alongside a known working host route",
+   "expect": "The enabled bundle returns HTTP 200 with JSON containing adb availability and a devices array. A missing route is not a successful empty device list.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P0-smoke",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "Do not record serials",
+   "origin": "USB acceptance",
+   "package": "kybernos-phone-usb",
+   "condition": "Authenticated local test host"
   },
   {
    "id": "K.641",
@@ -25971,6 +26031,26 @@
    "package": "kybernos-servers"
   },
   {
+   "id": "K.1204",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Compare the phone selected in Android USB settings with the chat pill and android_status, then disconnect it",
+   "expect": "Both surfaces agree. After disconnect the chat cannot capture or interact until explicit selection.",
+   "who": "MILED",
+   "runner": "owner",
+   "lifecycle": "pending_env",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "Verify actual loaded host, not direct ADB",
+   "origin": "USB acceptance",
+   "package": "kybernos-phone-usb",
+   "condition": "Enabled plugin and consent on a test profile"
+  },
+  {
    "id": "K.1101",
    "phase": "K",
    "phase_title": "Tous les plugins de Kybernos Suite",
@@ -29595,6 +29675,126 @@
    "origin": "suite-kpm-07 / change / NAV-03",
    "proposal": "G-DRAWER",
    "condition": "Review required; not approved for execution"
+  },
+  {
+   "id": "Z.1201",
+   "phase": "Z",
+   "phase_title": "Mobile web (référence de l'app mobile)",
+   "step": "Compare the USB driver and Android device manager for the approved physical target",
+   "expect": "One authorized USB device matches model, Android SDK and screen size. Stop on ambiguity or lock before input.",
+   "who": "MILED",
+   "runner": "owner",
+   "lifecycle": "pending_env",
+   "tier": "P0-smoke",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui",
+    "webapp-testing"
+   ],
+   "look": "Never publish serials",
+   "origin": "USB acceptance",
+   "package": "kybernos-phone-usb",
+   "condition": "Owner-approved USB device"
+  },
+  {
+   "id": "Z.1202",
+   "phase": "Z",
+   "phase_title": "Mobile web (référence de l'app mobile)",
+   "step": "Resolve the installed Kybernos launcher and time a cold launch without clearing data",
+   "expect": "The expected activity starts successfully, stays foreground and renders a chat. Record launch time separately from readiness.",
+   "who": "MILED",
+   "runner": "owner",
+   "lifecycle": "pending_env",
+   "tier": "P0-smoke",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui",
+    "webapp-testing"
+   ],
+   "look": "Android version and app build",
+   "origin": "USB acceptance",
+   "package": "kybernos-phone-usb",
+   "condition": "Unlocked test handset"
+  },
+  {
+   "id": "Z.1203",
+   "phase": "Z",
+   "phase_title": "Mobile web (référence de l'app mobile)",
+   "step": "Compare portrait composer hints before workspace readiness and after loading",
+   "expect": "The workspace instruction is fully readable without ellipsis and the ready composer is usable.",
+   "who": "MILED",
+   "runner": "owner",
+   "lifecycle": "pending_env",
+   "tier": "P2-e2e",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui",
+    "webapp-testing"
+   ],
+   "look": "Check large type and dark mode",
+   "origin": "USB acceptance",
+   "package": "kybernos-phone-usb",
+   "condition": "Approved handset and empty chat"
+  },
+  {
+   "id": "Z.1204",
+   "phase": "Z",
+   "phase_title": "Mobile web (référence de l'app mobile)",
+   "step": "Check foreground and open the drawer using the USB driver, then inspect accessible controls",
+   "expect": "Drawer shows navigation, named interactive nodes and no unexpected system dialog. Do not retain account text.",
+   "who": "MILED",
+   "runner": "owner",
+   "lifecycle": "pending_env",
+   "tier": "P2-e2e",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui",
+    "webapp-testing"
+   ],
+   "look": "UI node counts only",
+   "origin": "USB acceptance",
+   "package": "kybernos-phone-usb",
+   "condition": "Approved handset with app visible"
+  },
+  {
+   "id": "Z.1205",
+   "phase": "Z",
+   "phase_title": "Mobile web (référence de l'app mobile)",
+   "step": "Press Android Back once with the drawer open and check the app process and crash buffer",
+   "expect": "Drawer closes, chat remains foreground with same process and no new fatal event.",
+   "who": "MILED",
+   "runner": "owner",
+   "lifecycle": "pending_env",
+   "tier": "P2-e2e",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui",
+    "webapp-testing"
+   ],
+   "look": "Aggregate crash count only",
+   "origin": "USB acceptance",
+   "package": "kybernos-phone-usb",
+   "condition": "Approved handset with drawer visible"
+  },
+  {
+   "id": "Z.1206",
+   "phase": "Z",
+   "phase_title": "Mobile web (référence de l'app mobile)",
+   "step": "Resolve connected and signout custom links and an unrelated HTTPS domain against the installed package without opening any URL",
+   "expect": "Only the two custom links resolve to the expected activity. Do not infer authentication handling from manifest resolution.",
+   "who": "MILED",
+   "runner": "owner",
+   "lifecycle": "pending_env",
+   "tier": "P1-money-sec",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui",
+    "webapp-testing"
+   ],
+   "look": "T.59 covers behavior separately",
+   "origin": "USB acceptance",
+   "package": "kybernos-phone-usb",
+   "condition": "Approved physical Android test device"
   }
  ]
 }
