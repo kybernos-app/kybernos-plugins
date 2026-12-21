@@ -71,7 +71,7 @@ check('every write route that an Origin alone lets through is written down with 
 
 // ── 3. the eight bundles that had no session-guard ──────────────────────────────────────────────────────────────
 const FAMILY = {
-  'kybernos-hub': 5, 'kybernos-workers': 4, 'kybernos-servers': 5, 'kybernos-remote-computers': 6, 'kybernos-skills': 28,
+  'kybernos-hub': 5, 'kybernos-workers': 4, 'kybernos-servers': 5, 'kybernos-remote-computers': 6, 'kybernos-phone-usb': 6, 'kybernos-skills': 28,
   'kybernos-search': 3, 'kybernos-websearch': 4, 'kybernos-sessions': 13, 'kybernos-door': 2,
 }
 const WRITES = ['POST', 'PUT', 'PATCH', 'DELETE']

@@ -25,7 +25,7 @@ const read = (...p) => readFileSync(join(REPO, ...p), 'utf8')
 // ── The nav, as it is drawn in English (the id of each section is the React key of its cell, the same in every language).
 const NAV = {
   general: 'General', models: 'Models', 'kybernos-theme': 'Theme', 'kybernos-language': 'Language', 'kybernos-memory': 'Memory & Lessons',
-  'kybernos-maintenance': 'About', 'kybernos-servers': 'Servers', 'kybernos-remote-computers': 'Remote computers', 'kybernos-auto-page': 'AI Routing', 'kybernos-pii': 'Personal data', 'kybernos-websearch-page': 'Web Search',
+  'kybernos-maintenance': 'About', 'kybernos-servers': 'Servers', 'kybernos-remote-computers': 'Remote computers', 'kybernos-phone-usb': 'Android USB', 'kybernos-auto-page': 'AI Routing', 'kybernos-pii': 'Personal data', 'kybernos-websearch-page': 'Web Search',
   plugins: 'Built-in plugins', 'kybernos-atlas': 'Atlas', 'kybernos-models': 'AI Providers and Models', 'agent-presets': 'Agent presets', voice: 'Voice',
   'kybernos-slash': 'Commands', 'kybernos-suite': 'Kybernos Suite', 'kybernos-tools': 'Tools',
   'kybernos-workers': 'Workers', 'kybernos-call': 'Audio & Video Calls', 'kybernos-kaby-customisation': 'Kaby', 'kybernos-usage': 'Usage', 'kybernos-pulse': 'Widget', 'kybernos-log': 'Activity log', 'kybernos-automations': 'Automations', 'kybernos-skills': 'Skills', 'kybernos-skills-learned': 'Learned skills',

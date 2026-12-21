@@ -6267,7 +6267,7 @@ async function askInTurn (ctx, exec, root, name, subject, grants = turnAllowAll)
 // The tools of our plugins that change something outside the chat (a memory or a lesson, a connected app, a cloud sandbox, DSH itself) ask the person through DSH's own approval card
 // (`approval.request`, the same one the engine uses for a command), in Kaby's chat only. The engine's tools (a command, a file) keep DSH's own policy, which the chat is set to
 // « ask » when it is made, so they are not asked twice here. What only reads is not asked. With no way to ask, or a failed ask, the answer is no.
-const NATIVE_ASK_TOOLS = new Set(['memory_write', 'lesson_write', 'kaby_file', 'connections_execute', 'computer_exec', 'computer_write', 'computer_start', 'computer_stop', 'computer_pause', 'computer_resume', 'computer_task', 'relancer_dsh', 'site_publish', 'site_remove'])
+const NATIVE_ASK_TOOLS = new Set(['memory_write', 'lesson_write', 'kaby_file', 'connections_execute', 'computer_exec', 'computer_write', 'computer_start', 'computer_stop', 'computer_pause', 'computer_resume', 'computer_task', 'relancer_dsh', 'site_publish', 'site_remove', 'android_install', 'android_app', 'android_interact', 'android_shell'])
 const nativeRootOf = (ctx, id) => {
   const pointer = readPointer(kybyPointerFile())
   if (pointer === null) return null

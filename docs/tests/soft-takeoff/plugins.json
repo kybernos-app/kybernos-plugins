@@ -302,6 +302,12 @@
       "why": "Heavy tasks on the company's own servers (E2B, OpenSandbox): new, 3 unit tests, one live check, no real server tried yet.",
       "unit": 3
     },
+    "kybernos-phone-usb": {
+      "state": "off",
+      "call": "owner",
+      "why": "Android USB control over ADB (install APK, launch, inspect screen/UI tree, tap/swipe/type, logcat): new, 3 unit tests.",
+      "unit": 3
+    },
     "kybernos-servers": {
       "state": "off",
       "call": "owner",
