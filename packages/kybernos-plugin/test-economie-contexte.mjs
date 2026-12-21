@@ -1,9 +1,10 @@
 // Compaction economy: earlier compaction in every preset, in memory, at boot.
 //   node packages/kybernos-plugin/test-economie-contexte.mjs
 import {
-  BUDGET_PRUNEUR, ID_PRUNEUR, ID_RANGEE_COMPACTION, NOM_PRUNEUR, PLAFOND_PRUNEUR, RATIO_ECONOMIE, appliquerRatio,
+  BUDGET_PRUNEUR, HEADROOM_ECONOMIE, ID_PRUNEUR, ID_RANGEE_COMPACTION, NOM_PRUNEUR, PLAFOND_PRUNEUR,
+  RATIO_ECONOMIE, RETRIES_COMPACTION, appliquerPlancherCompaction, appliquerRatio,
   MODELE_RESUME, PROVIDER_RESUME, poserEconomieContexte, poserFiletResume, poserPruneur, rangerCompaction,
-  rangerGroupesCompaction, resserrerPruneur,
+  rangerGroupesCompaction, resserrerPruneur, synchroniserPresetMonte,
 } from './economie-contexte.mjs'
 
 let failed = 0
@@ -54,7 +55,7 @@ console.log('the ratio is written, nothing else is touched')
   const changed = appliquerRatio(def)
   const row = rangerCompaction(def)[0]
   check('one row changed', changed === 1)
-  check('ratio is the economy default', row.config.thresholdRatio === RATIO_ECONOMIE && RATIO_ECONOMIE === 0.2)
+  check('ratio is the economy default', row.config.thresholdRatio === RATIO_ECONOMIE && RATIO_ECONOMIE === 0.6)
   check('the other settings of the row survive', row.config.headroomTokens === 65536 && row.config.retainRatio === 0.16)
   check('the ratio alone pins no summary model (that is the other function\'s job)', !/summarizationProvider|summarizationModel/.test(JSON.stringify(row.config)))
   check('the neighbour row is untouched', def.plugins[0].config[1].config.thresholdChars === 8192)
@@ -85,31 +86,80 @@ console.log('a custom ratio overrides the policy')
   check('ratio 0.35 written', rangerCompaction(def)[0].config.thresholdRatio === 0.35)
 }
 
+console.log('headroom and retry caps protect narrow windows against compaction loops')
+{
+  const def = preset()
+  const changed = appliquerPlancherCompaction(def)
+  const row = rangerCompaction(def)[0]
+  check('one row updated', changed === 1)
+  check('headroom lowered from 65536 to HEADROOM_ECONOMIE', row.config.headroomTokens === HEADROOM_ECONOMIE && HEADROOM_ECONOMIE === 24576)
+  check('compactionRetries set to 0', row.config.compactionRetries === RETRIES_COMPACTION && RETRIES_COMPACTION === 0)
+  check('retainRatio preserved', row.config.retainRatio === 0.16)
+  check('idempotent on second call', appliquerPlancherCompaction(def) === 0)
+
+  const tight = preset()
+  tight.plugins[0].config[0].config = { headroomTokens: 512, retainRatio: 0.16, compactionRetries: 0 }
+  check('tighter per-preset headroom (512) is never raised', appliquerPlancherCompaction(tight) === 0 && tight.plugins[0].config[0].config.headroomTokens === 512)
+}
+
 console.log('every definition of the live registry is covered')
 {
   const ctx = registry({ standard: preset(), minimal: { plugins: [{ id: 'tools' }] }, cordis: preset() })
   const r = await poserEconomieContexte(ctx)
   check('two presets touched, two rows', r.rows === 2 && r.presets.length === 2, JSON.stringify(r))
   check('the ratio came back in the tally', r.ratio === RATIO_ECONOMIE)
+  check('headroom and retries floored on both presets', r.planchers === 2, JSON.stringify(r))
   check('the preset without compaction is left alone', !r.presets.includes('minimal'))
-  check('the summary target is reported too', r.resumes === 2 && r.presetsResume.length === 2, JSON.stringify(r))
-  check('the reported target is the pinned one', r.providerResume === PROVIDER_RESUME && r.modeleResume === MODELE_RESUME)
+  check('default preserves warm session KV cache (no summary pin unless KB_RESUME_PIN=1)', r.resumes === 0 && r.filetActif === false, JSON.stringify(r))
 }
 
-console.log('the pin can be switched off without touching the code')
+console.log('the summary pin is opt-in via KB_RESUME_PIN=1')
 {
   const previous = process.env.KB_RESUME_PIN
-  process.env.KB_RESUME_PIN = '0'
+  process.env.KB_RESUME_PIN = '1'
   try {
     const r = await poserEconomieContexte(registry({ standard: preset() }))
-    const row = rangerCompaction(registry({ standard: preset() }).agentPresets.definitions.get('standard').config)[0]
-    check('KB_RESUME_PIN=0 leaves the summary on the session route', r.resumes === 0 && r.filetActif === false)
-    check('the ratio is still applied when the pin is off', r.rows === 1)
-    void row
+    check('KB_RESUME_PIN=1 pins summary to the big-payload route', r.resumes === 1 && r.filetActif === true && r.providerResume === PROVIDER_RESUME && r.modeleResume === MODELE_RESUME)
+    check('the ratio is still applied when the pin is on', r.rows === 1)
   } finally {
     if (previous === undefined) delete process.env.KB_RESUME_PIN
     else process.env.KB_RESUME_PIN = previous
   }
+}
+
+console.log('DSH 0.3 eagerly mounted presets are synced in place')
+{
+  const def = preset()
+  const updates = []
+  const liveEntries = [
+    { id: 'compaction.compaction-basic', options: { id: 'compaction-basic', name: '@deepseek-ai/dsh-compaction-basic', config: { headroomTokens: 65536, retainRatio: 0.16 } } },
+    { id: 'compaction.tool-result-pruner', options: { id: 'tool-result-pruner', name: '@deepseek-ai/dsh-compaction-tool-result-pruner', config: { thresholdChars: 8192 } } },
+  ]
+  const registration = {
+    config: def,
+    generation: {
+      mount: {
+        tree: {
+          entries: () => liveEntries,
+          update: async (id, patch) => {
+            updates.push({ id, config: patch.config })
+            const target = liveEntries.find((e) => e.id === id)
+            if (target) target.options = { ...target.options, config: patch.config }
+          },
+        },
+      },
+    },
+  }
+  const ctx = { agentPresets: { definitions: new Map([['standard', registration]]) } }
+  const r = await poserEconomieContexte(ctx)
+  check('both live compaction and pruner entries synced', r.synchronises === 2 && updates.length === 2, JSON.stringify({ r, updates }))
+  check('live compaction entry got ratio 0.6, headroom 24576, retries 0',
+    updates[0].id === 'compaction.compaction-basic'
+    && updates[0].config.thresholdRatio === 0.6
+    && updates[0].config.headroomTokens === 24576
+    && updates[0].config.compactionRetries === 0)
+  check('live pruner entry got tightened ceiling', updates[1].id === 'compaction.tool-result-pruner' && updates[1].config.thresholdChars === PLAFOND_PRUNEUR.thresholdChars)
+  check('second sync is a no-op', (await synchroniserPresetMonte(registration)) === 0)
 }
 
 console.log('the seam never takes the boot down')

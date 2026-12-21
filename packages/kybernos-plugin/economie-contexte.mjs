@@ -41,8 +41,14 @@
 /** Compaction row id, as the engine presets mount it. */
 export const ID_RANGEE_COMPACTION = 'compaction-basic'
 
-/** Engine default is 0.8; 0.2 is the economy policy measured above (2026-11-25: median Kimi prompt 502k at 0.5). */
-export const RATIO_ECONOMIE = 0.2
+/** Engine default is 0.8; 0.6 keeps a safe margin above fixed tool/prompt prefixes (~58–72K on 272K routes). */
+export const RATIO_ECONOMIE = 0.6
+
+/** Engine default headroom is 65536; 24576 frees ~41K of prompt runway while keeping a large summary cap. */
+export const HEADROOM_ECONOMIE = 24576
+
+/** Engine default is 1 retry; 0 avoids an immediate second summary pass over the single checkpoint just created. */
+export const RETRIES_COMPACTION = 0
 
 /** Tool-result pruner row: a sibling of the compaction row, inside the same isolate group. */
 export const ID_PRUNEUR = 'tool-result-pruner'
@@ -61,9 +67,9 @@ export const NOM_PRUNEUR = '@deepseek-ai/dsh-compaction-tool-result-pruner'
  * 384 000 of output, retryPolicy normal with 10 attempts and backoff). It is the route that resumed the very session
  * above, after the switch.
  *
- * The cost, stated plainly: the summary leaves the session's warm prefix cache and may need its own key. The retired
- * kybernos-compact alias refused that trade. It is accepted here because the alternative, measured twice, is a dead
- * session. Opt out with KB_RESUME_PIN=0; aim elsewhere with KB_RESUME_PROVIDER / KB_RESUME_MODEL.
+ * The cost, stated plainly: the summary leaves the session's warm prefix cache and may need its own key. Since
+ * 2026-12-21, keeping the session's own route is the default so warm KV cache is reused; opt in with KB_RESUME_PIN=1,
+ * and aim elsewhere with KB_RESUME_PROVIDER / KB_RESUME_MODEL.
  */
 export const PROVIDER_RESUME = process.env.KB_RESUME_PROVIDER || 'opencode-go'
 export const MODELE_RESUME = process.env.KB_RESUME_MODEL || 'deepseek-v4.1-flash'
@@ -156,6 +162,96 @@ export function appliquerRatio(definition, ratio = RATIO_ECONOMIE) {
 }
 
 /**
+ * Caps overly conservative compaction headroom (default 65536) and disables back-to-back retry loops (default 1)
+ * on every compaction row of one definition, in place. Tighter per-preset headrooms (e.g. phone 512) are preserved.
+ * @param {object} definition preset definition
+ * @param {{headroomTokens?: number, compactionRetries?: number}} [limits]
+ * @returns {number} how many rows were changed
+ */
+export function appliquerPlancherCompaction(
+  definition,
+  limits = { headroomTokens: HEADROOM_ECONOMIE, compactionRetries: RETRIES_COMPACTION },
+) {
+  const maxHeadroom = typeof limits?.headroomTokens === 'number' && Number.isInteger(limits.headroomTokens) && limits.headroomTokens >= 0
+    ? limits.headroomTokens : HEADROOM_ECONOMIE
+  const maxRetries = typeof limits?.compactionRetries === 'number' && Number.isInteger(limits.compactionRetries) && limits.compactionRetries >= 0
+    ? limits.compactionRetries : RETRIES_COMPACTION
+  let changed = 0
+  for (const row of rangerCompaction(definition)) {
+    const config = row.config !== null && typeof row.config === 'object' && !Array.isArray(row.config) ? row.config : {}
+    const next = { ...config }
+    let dirty = false
+    const curHeadroom = typeof config.headroomTokens === 'number' && Number.isInteger(config.headroomTokens) ? config.headroomTokens : 65536
+    if (curHeadroom > maxHeadroom || config.headroomTokens === undefined) {
+      if (config.headroomTokens !== maxHeadroom) {
+        next.headroomTokens = maxHeadroom
+        dirty = true
+      }
+    }
+    const curRetries = typeof config.compactionRetries === 'number' && Number.isInteger(config.compactionRetries) ? config.compactionRetries : 1
+    if (curRetries > maxRetries || config.compactionRetries === undefined) {
+      if (config.compactionRetries !== maxRetries) {
+        next.compactionRetries = maxRetries
+        dirty = true
+      }
+    }
+    if (dirty === true) {
+      row.config = next
+      changed += 1
+    }
+  }
+  return changed
+}
+
+/**
+ * Collects every tool-result-pruner row of a preset definition.
+ * @param {object} definition preset definition
+ * @returns {object[]}
+ */
+const rangerPruneurs = (definition) => {
+  const rows = []
+  for (const group of rangerGroupesCompaction(definition)) {
+    for (const child of group.config) {
+      if (child !== null && typeof child === 'object' && !Array.isArray(child) && estPruneur(child) === true) rows.push(child)
+    }
+  }
+  return rows
+}
+
+const sameConfig = (a, b) => {
+  try { return JSON.stringify(a ?? {}) === JSON.stringify(b ?? {}) } catch { return false }
+}
+
+/**
+ * Pushes updated compaction-basic and tool-result-pruner configs into a preset that DSH 0.3 already eagerly
+ * mounted at register() time (`registration.generation.mount.tree`). Fail-open: never throws.
+ * @param {object} registration live preset registration from `agentPresets.definitions`
+ * @returns {Promise<number>} how many live mounted entries were updated
+ */
+export async function synchroniserPresetMonte(registration) {
+  const tree = registration?.generation?.mount?.tree
+  if (tree === null || tree === undefined || typeof tree.entries !== 'function' || typeof tree.update !== 'function') return 0
+  const compRow = rangerCompaction(registration?.config)[0]
+  const pruneRow = rangerPruneurs(registration?.config)[0]
+  let updated = 0
+  let entries = []
+  try { entries = Array.from(tree.entries()) } catch { return 0 }
+  for (const entry of entries) {
+    const opts = entry?.options
+    if (opts === null || opts === undefined || typeof opts !== 'object') continue
+    let desired = null
+    if (estCompaction(opts) === true && compRow !== undefined && compRow.config !== undefined) desired = compRow.config
+    else if (estPruneur(opts) === true && pruneRow !== undefined && pruneRow.config !== undefined) desired = pruneRow.config
+    if (desired === null || sameConfig(opts.config, desired) === true) continue
+    try {
+      await tree.update(entry.id, { config: { ...desired } })
+      updated += 1
+    } catch { /* fail-open: never break boot on a single live preset sync */ }
+  }
+  return updated
+}
+
+/**
  * Pins the summarization target on every compaction row of one definition, in place — the field pair the engine reads
  * at lib/index.js (`summarizationProvider` / `summarizationModel`, both defaulting to '' = the session's own route,
  * which is the route that just overflowed). Idempotent: a row already pointing there is left untouched.
@@ -230,21 +326,25 @@ export async function poserEconomieContexte(ctx, ratio = RATIO_ECONOMIE, budget 
   const definitions = ctx?.agentPresets?.definitions
   if (definitions === undefined || definitions === null || typeof definitions.keys !== 'function') {
     return {
-      rows: 0, presets: [], ratio, pruneurs: 0, presetsPruneur: [], resserres: 0, presetsResserres: [], resumes: 0, presetsResume: [],
+      rows: 0, presets: [], ratio, planchers: 0, pruneurs: 0, presetsPruneur: [], resserres: 0, presetsResserres: [],
+      resumes: 0, presetsResume: [], synchronises: 0, presetsSynchronises: [],
       raison: 'unreadable registry (definitions)',
     }
   }
   let ids = []
   try { ids = Array.from(definitions.keys()) } catch { ids = [] }
   let rows = 0
+  let planchers = 0
   let pruneurs = 0
   let resserres = 0
   let resumes = 0
+  let synchronises = 0
   const touched = []
   const equipped = []
   const tightenedPresets = []
   const pinned = []
-  const filetActif = process.env.KB_RESUME_PIN !== '0'
+  const syncedPresets = []
+  const filetActif = process.env.KB_RESUME_PIN === '1'
   const plafondActif = process.env.KB_PRUNEUR_CEILING !== '0'
   for (const id of ids) {
     let registration = null
@@ -255,6 +355,8 @@ export async function poserEconomieContexte(ctx, ratio = RATIO_ECONOMIE, budget 
         rows += changed
         touched.push(id)
       }
+      const floored = appliquerPlancherCompaction(registration?.config)
+      if (floored > 0) planchers += floored
       const mounted = poserPruneur(registration?.config, budget)
       if (mounted > 0) {
         pruneurs += mounted
@@ -267,7 +369,7 @@ export async function poserEconomieContexte(ctx, ratio = RATIO_ECONOMIE, budget 
           tightenedPresets.push(id)
         }
       }
-      // The call that dies when it overflows is the summary: pin it on a route that can carry the whole history.
+      // Optional big-payload summary pin (opt-in via KB_RESUME_PIN=1; default keeps the session's warm KV cache).
       if (filetActif === true) {
         const pin = poserFiletResume(registration?.config)
         if (pin > 0) {
@@ -275,11 +377,18 @@ export async function poserEconomieContexte(ctx, ratio = RATIO_ECONOMIE, budget 
           pinned.push(id)
         }
       }
+      // DSH 0.3 eagerly mounts presets at register() time: push updated configs into the live tree too.
+      const synced = await synchroniserPresetMonte(registration)
+      if (synced > 0) {
+        synchronises += synced
+        syncedPresets.push(id)
+      }
     } catch { continue }
   }
   return {
-    rows, presets: touched, ratio, pruneurs, presetsPruneur: equipped,
+    rows, presets: touched, ratio, planchers, pruneurs, presetsPruneur: equipped,
     resserres, presetsResserres: tightenedPresets,
     resumes, presetsResume: pinned, providerResume: PROVIDER_RESUME, modeleResume: MODELE_RESUME, filetActif,
+    synchronises, presetsSynchronises: syncedPresets,
   }
 }
