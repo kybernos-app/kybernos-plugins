@@ -18,7 +18,14 @@ const load = name => import(pathToFileURL(fromEngine.resolve('@deepseek-ai/' + n
 const { Context } = await load('cordis')
 const { default: SystemPrompt } = await load('dsh-system-prompt')
 const { default: Tools, assertSupportedJsonSchema } = await load('dsh-tools')
-const native = await load('dsh-tool-registry-native')
+// Cloud images pinned to DSH 0.2.2 expose the previous native executor.
+// Do not hide a broken import inside an installed registry.
+let nativeName = 'dsh-tool-registry-native'
+try { fromEngine.resolve('@deepseek-ai/' + nativeName) } catch (error) {
+  if (error.code !== 'MODULE_NOT_FOUND' || typeof Tools.prototype.definitions !== 'function') throw error
+  nativeName = 'dsh-tool-executor-native'
+}
+const native = await load(nativeName)
 const key = Symbol.for('kybernos.filmQuote'), claim = Symbol.for('kybernos.filmShot')
 assert.equal(globalThis[key], undefined)
 assert.equal(globalThis[claim], undefined)
@@ -51,7 +58,9 @@ const mount = async () => {
   const film = prompt.tools.find(t => t.name === 'studio_film')
   assert.match(film.description, /stage edit, immediately export with film and rev/)
   assert.match(film.description, /not playback: supply film, rev, clip, edit/)
-  for (const t of ctx.tools.getAll(agent)) {
+  const definitions = nativeName === 'dsh-tool-executor-native' ? ctx.tools.definitions(agent) : ctx.tools.getAll(agent)
+  assert.deepEqual(definitions.map(t => t.name).sort(), ['create_video', 'studio_film'])
+  for (const t of definitions) {
     assertSupportedJsonSchema(t.parameters)
     assertSupportedJsonSchema(t.output.schema)
   }
