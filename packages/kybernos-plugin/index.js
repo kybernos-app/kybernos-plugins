@@ -85,7 +85,8 @@ const pluginDir = dirname(fileURLToPath(import.meta.url))
 // résumé ÉPINGLÉ. (Sans config, `resolveConfig` laisse « » et l'engine tombe sur
 // le modèle de session — c'est là que le compactage meurt.)
 import { poserPresetLegacy, replierSurStandard, activerSubagentClaude } from './preset-legacy.mjs'
-import { poserEconomieContexte } from './economie-contexte.mjs'
+import { BUDGET_PRUNEUR, RATIO_ECONOMIE, poserEconomieContexte } from './economie-contexte.mjs'
+import { mountCompactionWatchdog } from './compaction-watchdog.mjs'
 import { installerSecoursContexte } from './secours-contexte.mjs'
 import { mountShellCompressor } from './shell-compress.mjs'
 import { mountToolProfiles, mountWorkerExecutionGuard, readHarnessWorkerPolicy } from './tool-profiles.mjs'
@@ -2930,7 +2931,14 @@ function boot(ctx) {
     // « Kybernos compact » is retired as a choice (DSH compacts natively in the Standard preset): its id stays registered as a
     // plain copy because stored sessions carry it and the registry rejects an id it does not know on reload, and the default
     // of new chats goes back to Standard when it still pointed at it. Nothing here may stop the boot.
+    let livePresetsRef = null
+    let compactionWatchdog = { active: false, snapshot: () => ({ active: false, trackedSessions: 0, healedRoutes: {}, incidents: [] }) }
+    try {
+      compactionWatchdog = mountCompactionWatchdog(ctx, { getPresets: () => livePresetsRef || (typeof ctx.get === 'function' ? ctx.get('agentPresets') : undefined) })
+      if (compactionWatchdog.active === true) console.log('[kybers] compaction watchdog: active (KB_COMPACTION_WATCHDOG=0 to disable)')
+    } catch (e) { console.log('[kybers] compaction watchdog: failed — ' + errText(e)) }
     const poserPresetCompactage = (service) => {
+      livePresetsRef = service
       const resoudreReglages = () => new Promise((resoudre) => {
         if (settings !== undefined && settings !== null) { resoudre(settings); return }
         try { ctx.inject(['settings'], (c) => resoudre(c.settings)) } catch (e) { resoudre(undefined) }
@@ -2981,15 +2989,17 @@ function boot(ctx) {
           const repli = await replierSurStandard({ agentPresets: service, settings: reglages })
           if (repli.ecrit === true) console.log('[kybers] default preset put back on ' + repli.id + ' (' + repli.ns + ')')
           else console.log('[kybers] default preset left as it is — ' + repli.raison)
-          // Compaction economy (27/10/2026): the native trigger is 80 % of the window, so a 262K route grows to ~188K
-          // before it condenses. Lower it in every preset, in memory, at boot — no file, survives upgrades. Rollback:
-          // delete this call (or set RATIO_ECONOMIE to 0.8).
-          // Since 13/12/2026 it also pins the SUMMARIZATION target on a big-payload route: a 413 payload_too_large is
-          // a body-size error, so a lower threshold cannot prevent it, and the summary request (the whole history) is
-          // the first thing to hit the ceiling. KB_RESUME_PIN=0 opts out.
+          // Compaction economy + preventive model budget guard + DSH 0.3 live preset sync.
           try {
-            const economie = await poserEconomieContexte({ agentPresets: service })
+            let patchTextForBudget = null
+            try {
+              const home = dshHomeSync()
+              const prof = (typeof process.env.DSH_PROFILE === 'string' && /^[A-Za-z0-9_-]+$/.test(process.env.DSH_PROFILE)) ? process.env.DSH_PROFILE : 'web'
+              patchTextForBudget = readFileSync(nodePathJoin(home, 'profiles', prof, 'cordis.patch.yml'), 'utf8')
+            } catch (e) { patchTextForBudget = null }
+            const economie = await poserEconomieContexte({ agentPresets: service }, RATIO_ECONOMIE, BUDGET_PRUNEUR, { patchText: patchTextForBudget })
             if (economie.rows > 0) console.log('[kybers] compaction economy: ratio ' + economie.ratio + ' on ' + economie.rows + ' row(s) (' + economie.presets.join(', ') + ')')
+            if (economie.politiquesModeles > 0) console.log('[kybers] compaction model guard: ' + economie.modelesProteges.length + ' model(s) protected (' + economie.modelesProteges.join(', ') + ')')
             // The model-free half: a preset without a tool-result pruner sends its whole history to the summarizer, and
             // that call is the one that dies on a quota or a payload limit. Mounted before any session reads it.
             if (economie.pruneurs > 0) console.log('[kybers] compaction pruner: mounted in ' + economie.pruneurs + ' preset(s) (' + economie.presetsPruneur.join(', ') + ')')
@@ -2997,7 +3007,7 @@ function boot(ctx) {
             // Optional summary pin (KB_RESUME_PIN=1); default keeps the session's warm KV cache.
             if (economie.resumes > 0) console.log('[kybers] summarization pinned to ' + economie.providerResume + '/' + economie.modeleResume + ' in ' + economie.resumes + ' preset(s) (' + economie.presetsResume.join(', ') + ')')
             if (economie.raison !== undefined) console.log('[kybers] compaction economy — ' + economie.raison)
-            else if (economie.rows === 0 && economie.pruneurs === 0 && economie.resumes === 0 && economie.synchronises === 0) console.log('[kybers] compaction economy already in place')
+            else if (economie.rows === 0 && economie.pruneurs === 0 && economie.resumes === 0 && economie.synchronises === 0 && economie.politiquesModeles === 0) console.log('[kybers] compaction economy already in place')
           } catch (e) { console.log('[kybers] compaction economy: failed — ' + errText(e)) }
         })
         .catch((e) => console.log('[kybers] legacy preset: failed — ' + errText(e)))
@@ -12409,6 +12419,14 @@ function boot(ctx) {
         if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
         sendJson(res, 200, await deleteWorkspace(await readJsonBody(req)))
       } }), 'kybernos: route workspace-delete')
+      // ── Self-healing context watchdog status: GET /kybernos/context-watchdog ──
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/context-watchdog', handler: async (req, res) => {
+        if (req.method !== 'GET') return sendJson(res, 405, { ok: false, error: 'GET expected' })
+        try {
+          sendJson(res, 200, { ok: true, ...compactionWatchdog.snapshot() })
+        } catch (e) { sendJson(res, 500, { ok: false, error: errText(e) }) }
+      } }), 'kybernos: route context-watchdog')
+
       // ── A registered workspace whose folder has vanished: GET /kybernos/workspaces-health ──
       // The browser cannot test a path, and a session resumed in a dead folder fails every file
       // tool with a raw `rg` error (bêta 93953fad, 28/10: the old repository was renamed). Read-only:

@@ -3,7 +3,8 @@
 import {
   BUDGET_PRUNEUR, HEADROOM_ECONOMIE, ID_PRUNEUR, ID_RANGEE_COMPACTION, NOM_PRUNEUR, PLAFOND_PRUNEUR,
   RATIO_ECONOMIE, RETRIES_COMPACTION, appliquerPlancherCompaction, appliquerRatio,
-  MODELE_RESUME, PROVIDER_RESUME, poserEconomieContexte, poserFiletResume, poserPruneur, rangerCompaction,
+  extraireModelesProfil, MODELE_RESUME, PROVIDER_RESUME, politiquesSecuriteModeles, poserEconomieContexte, poserFiletResume,
+  poserPolitiquesModeles, poserPruneur, rangerCompaction,
   rangerGroupesCompaction, resserrerPruneur, synchroniserPresetMonte,
 } from './economie-contexte.mjs'
 
@@ -154,6 +155,81 @@ console.log('DSH 0.3 eagerly mounted presets are synced in place')
     && updates[0].config.compactionRetries === 0)
   check('live pruner entry got tightened ceiling', updates[1].id === 'compaction.tool-result-pruner' && updates[1].config.thresholdChars === PLAFOND_PRUNEUR.thresholdChars)
   check('second sync is a no-op', (await synchroniserPresetMonte(registration)) === 0)
+}
+
+console.log('DSH 0.3 sync waits for an in-flight registration.ready before patching the live tree')
+{
+  const def = preset()
+  const updates = []
+  const liveEntries = [
+    { id: 'compaction.compaction-basic', options: { id: 'compaction-basic', name: '@deepseek-ai/dsh-compaction-basic', config: { headroomTokens: 65536 } } },
+  ]
+  const registration = { config: def }
+  registration.ready = new Promise((resolve) => {
+    setTimeout(() => {
+      registration.generation = {
+        mount: {
+          tree: {
+            entries: () => liveEntries,
+            update: async (id, patch) => {
+              updates.push({ id, config: patch.config })
+              liveEntries[0].options = { ...liveEntries[0].options, config: patch.config }
+            },
+          },
+        },
+      }
+      resolve()
+    }, 15)
+  })
+  const r = await poserEconomieContexte({ agentPresets: { definitions: new Map([['standard', registration]]) } })
+  check('awaited registration.ready and synced live entry once generation existed', r.synchronises === 1 && updates.length === 1, JSON.stringify({ r, updates }))
+}
+
+console.log('boot-time model budget guard protects cramped and narrow-window models')
+{
+  const yaml = [
+    '- id: llm-pi-ai',
+    '  config:',
+    '    providers:',
+    '      openai-codex:',
+    '        models:',
+    '          - id: gpt-6.3-astra',
+    '            contextWindow: 272000',
+    '            maxTokens: 128000',
+    '      local-gpu:',
+    '        models:',
+    '          - id: hy4-flash',
+    '            contextWindow: 65536',
+    '            maxTokens: 8192',
+    '      opencode-go:',
+    '        models:',
+    '          - id: deepseek-v4.1-flash',
+    '            contextWindow: 1000000',
+    '            maxTokens: 384000',
+  ].join('\n')
+  const parsed = extraireModelesProfil(yaml)
+  check('extracted all three declared models from profile YAML', parsed.length === 3 && parsed[0].provider === 'openai-codex' && parsed[0].maxTokens === 128000, JSON.stringify(parsed))
+
+  const policies = politiquesSecuriteModeles(parsed)
+  const codex = policies.find((p) => p.provider === 'openai-codex' && p.model === 'gpt-6.3-astra')
+  const local = policies.find((p) => p.provider === 'local-gpu' && p.model === 'hy4-flash')
+  const roomy = policies.find((p) => p.provider === 'opencode-go' && p.model === 'deepseek-v4.1-flash')
+  check('cramped 272k/128k route receives a safe preventive modelPolicy',
+    codex !== undefined && codex.headroomTokens <= 24576 && codex.retainRatio < codex.thresholdRatio && codex.compactionRetries === 0,
+    JSON.stringify(codex))
+  check('small 65k local model receives a tight headroom policy so it never fails resolveCompactSpec',
+    local !== undefined && local.headroomTokens <= 8192 && (65536 - 8192 - local.headroomTokens) > 40000,
+    JSON.stringify(local))
+  check('roomy 1M route needs no override', roomy === undefined, JSON.stringify(roomy))
+
+  const ctx = registry({ standard: preset() })
+  const r = await poserEconomieContexte(ctx, RATIO_ECONOMIE, BUDGET_PRUNEUR, { patchText: yaml })
+  const row = rangerCompaction(ctx.agentPresets.definitions.get('standard').config)[0]
+  check('poserEconomieContexte installs preventive modelPolicies from patchText',
+    r.politiquesModeles === 1 && Array.isArray(row.config.modelPolicies) && row.config.modelPolicies.length === policies.length,
+    JSON.stringify({ r, policies: row.config.modelPolicies }))
+  check('poserPolitiquesModeles is idempotent and preserves existing policies unless overwrite:true',
+    poserPolitiquesModeles(ctx.agentPresets.definitions.get('standard').config, policies) === 0)
 }
 
 console.log('the seam never takes the boot down')

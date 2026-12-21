@@ -218,13 +218,251 @@ const sameConfig = (a, b) => {
   try { return JSON.stringify(a ?? {}) === JSON.stringify(b ?? {}) } catch { return false }
 }
 
+/** Max wait for an eagerly-mounting DSH 0.3 preset registration.ready before syncing its live tree. */
+const READY_TIMEOUT_MS = 5000
+
+const waitPresetReady = async (registration, timeoutMs = READY_TIMEOUT_MS) => {
+  const ready = registration?.ready
+  if (ready === undefined || ready === null || typeof ready.then !== 'function') return
+  let timer = null
+  try {
+    await Promise.race([
+      ready.catch(() => {}),
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, timeoutMs)
+        if (typeof timer.unref === 'function') timer.unref()
+      }),
+    ])
+  } finally {
+    if (timer !== null) clearTimeout(timer)
+  }
+}
+
+/**
+ * Extracts declared `(provider, model, contextWindow, maxTokens)` entries from a `cordis.patch.yml` text.
+ * Pure, zero-dependency, fail-open: ignores comments and malformed lines.
+ * @param {string|null|undefined} yamlText
+ * @returns {Array<{provider: string, model: string, contextWindow: number, maxTokens: number}>}
+ */
+export function extraireModelesProfil(yamlText) {
+  if (typeof yamlText !== 'string' || yamlText.trim() === '') return []
+  const models = []
+  const seen = new Set()
+  const lines = yamlText.split(/\r?\n/)
+  let inProviders = false
+  let providersIndent = -1
+  let provider = ''
+  let providerIndent = -1
+  let inModels = false
+  let modelsIndent = -1
+  let current = null
+
+  const flush = () => {
+    if (current !== null && provider !== '' && current.model !== '' && current.contextWindow > 0) {
+      const key = `${provider}\0${current.model}`
+      if (!seen.has(key)) {
+        seen.add(key)
+        models.push({
+          provider,
+          model: current.model,
+          contextWindow: current.contextWindow,
+          maxTokens: current.maxTokens > 0 ? current.maxTokens : 0,
+        })
+      }
+    }
+    current = null
+  }
+
+  for (const raw of lines) {
+    const trimmed = raw.trim()
+    if (trimmed === '' || trimmed.startsWith('#')) continue
+    const indent = raw.length - raw.trimStart().length
+    if (!inProviders) {
+      if (trimmed === 'providers:') {
+        inProviders = true
+        providersIndent = indent
+      }
+      continue
+    }
+    if (indent <= providersIndent) {
+      flush()
+      inProviders = false
+      provider = ''
+      inModels = false
+      if (trimmed === 'providers:') {
+        inProviders = true
+        providersIndent = indent
+      }
+      continue
+    }
+    if (!inModels || indent <= providerIndent) {
+      if (indent <= providerIndent) {
+        flush()
+        inModels = false
+      }
+      const pMatch = /^([A-Za-z0-9._-]+):\s*$/.exec(trimmed)
+      if (pMatch !== null && (providerIndent === -1 || indent === providerIndent)) {
+        flush()
+        provider = pMatch[1]
+        providerIndent = indent
+        inModels = false
+        continue
+      }
+    }
+    if (provider !== '' && indent > providerIndent && trimmed === 'models:') {
+      flush()
+      inModels = true
+      modelsIndent = indent
+      continue
+    }
+    if (inModels && indent <= modelsIndent) {
+      flush()
+      inModels = false
+      const pMatch = /^([A-Za-z0-9._-]+):\s*$/.exec(trimmed)
+      if (pMatch !== null && indent === providerIndent) {
+        provider = pMatch[1]
+      }
+      continue
+    }
+    if (!inModels) continue
+    const idMatch = /^-\s+id:\s*['"]?([^'"#\s]+)['"]?/.exec(trimmed)
+    if (idMatch !== null) {
+      flush()
+      current = { model: idMatch[1], contextWindow: 0, maxTokens: 0 }
+      continue
+    }
+    if (current === null) continue
+    const cwMatch = /^contextWindow:\s*(\d+)/.exec(trimmed)
+    if (cwMatch !== null) current.contextWindow = Number(cwMatch[1])
+    const mtMatch = /^maxTokens:\s*(\d+)/.exec(trimmed)
+    if (mtMatch !== null) current.maxTokens = Number(mtMatch[1])
+  }
+  flush()
+  return models
+}
+
+/**
+ * Computes preventive `modelPolicies` entries for models whose declared `(contextWindow, maxTokens)`
+ * would otherwise produce an unusable or loop-prone compaction threshold under DSH's `resolveCompactSpec`.
+ * Every emitted policy satisfies DSH's strict validation (`headroomTokens >= 1024`, `maxTokens >= 1`,
+ * `0 < retainRatio < thresholdRatio <= 1`, `retainTokens < thresholdTokens`, `pressureBudget > 0`).
+ * @param {Array<{provider: string, model: string, contextWindow: number, maxTokens?: number}>} models
+ * @param {{thresholdRatio?: number, headroomTokens?: number, retainRatio?: number}} [defaults]
+ * @returns {Array<object>}
+ */
+export function politiquesSecuriteModeles(
+  models,
+  defaults = { thresholdRatio: RATIO_ECONOMIE, headroomTokens: HEADROOM_ECONOMIE, retainRatio: 0.16 },
+) {
+  if (!Array.isArray(models) || models.length === 0) return []
+  const baseRatio = typeof defaults?.thresholdRatio === 'number' && defaults.thresholdRatio > 0 && defaults.thresholdRatio <= 1
+    ? defaults.thresholdRatio : RATIO_ECONOMIE
+  const baseHeadroom = typeof defaults?.headroomTokens === 'number' && Number.isInteger(defaults.headroomTokens) && defaults.headroomTokens >= 0
+    ? defaults.headroomTokens : HEADROOM_ECONOMIE
+  const baseRetain = typeof defaults?.retainRatio === 'number' && defaults.retainRatio > 0 && defaults.retainRatio < 1
+    ? defaults.retainRatio : 0.16
+  const policies = []
+  const seen = new Set()
+
+  for (const m of models) {
+    if (m === null || typeof m !== 'object') continue
+    const provider = typeof m.provider === 'string' ? m.provider.trim() : ''
+    const model = typeof m.model === 'string' ? m.model.trim() : ''
+    const W = Number(m.contextWindow)
+    const O = Number.isInteger(m.maxTokens) && m.maxTokens >= 0 ? m.maxTokens : 0
+    if (provider === '' || model === '' || !Number.isInteger(W) || W <= 2048) continue
+    const key = `${provider}\0${model}`
+    if (seen.has(key)) continue
+    seen.add(key)
+
+    const messageBudget = W - O
+    if (messageBudget <= 2048) continue
+
+    const pressure = messageBudget - baseHeadroom
+    const threshold = Math.floor(Math.min(W * baseRatio, pressure))
+    const retain = Math.floor(messageBudget * baseRetain)
+    const runway = threshold - retain
+
+    const broken = pressure <= 0 || retain >= threshold
+    const crampedLarge = W >= 128000 && (pressure < Math.min(Math.floor(W * 0.5), 135000) || runway < 65000)
+    const oversizedHeadroom = baseHeadroom > Math.floor(messageBudget * 0.25)
+    if (!broken && !crampedLarge && !oversizedHeadroom) continue
+
+    const headroomTokens = Math.max(1024, Math.min(baseHeadroom, Math.floor(messageBudget * 0.12)))
+    const safePressure = messageBudget - headroomTokens
+    if (safePressure <= 1024) continue
+    const maxTokens = Math.max(1024, Math.min(16384, headroomTokens))
+    const targetRatio = Math.min(0.75, Math.max(baseRatio, Number((safePressure / W).toFixed(2))))
+    const safeThreshold = Math.floor(Math.min(W * targetRatio, safePressure))
+    const rawRetain = Math.min(baseRetain, Number(((safeThreshold * 0.3) / messageBudget).toFixed(2)))
+    const retainRatio = Math.max(0.05, Math.min(rawRetain, Number((targetRatio - 0.05).toFixed(2))))
+    const safeRetain = Math.floor(messageBudget * retainRatio)
+    if (retainRatio <= 0 || retainRatio >= targetRatio || safeRetain >= safeThreshold) continue
+
+    policies.push({
+      provider,
+      model,
+      thresholdRatio: targetRatio,
+      headroomTokens,
+      maxTokens,
+      retainRatio,
+      compactionRetries: RETRIES_COMPACTION,
+    })
+  }
+  return policies
+}
+
+/**
+ * Merges `modelPolicies` entries into every compaction row of a preset definition, in place.
+ * Existing policies for the same `(provider, model)` are preserved unless `overwrite: true`.
+ * @param {object} definition preset definition
+ * @param {Array<object>} policies validated policy entries
+ * @param {{overwrite?: boolean}} [options]
+ * @returns {number} how many rows were changed
+ */
+export function poserPolitiquesModeles(definition, policies, options = {}) {
+  if (!Array.isArray(policies) || policies.length === 0) return 0
+  const overwrite = options?.overwrite === true
+  let changed = 0
+  for (const row of rangerCompaction(definition)) {
+    const config = row.config !== null && typeof row.config === 'object' && !Array.isArray(row.config) ? row.config : {}
+    const existing = Array.isArray(config.modelPolicies) ? config.modelPolicies.map((p) => ({ ...p })) : []
+    const byKey = new Map(existing.map((p, i) => [`${p.provider}\0${p.model}`, i]))
+    let dirty = false
+    for (const policy of policies) {
+      if (policy === null || typeof policy !== 'object') continue
+      if (typeof policy.provider !== 'string' || policy.provider === '' || typeof policy.model !== 'string' || policy.model === '') continue
+      const key = `${policy.provider}\0${policy.model}`
+      if (byKey.has(key)) {
+        if (!overwrite) continue
+        const idx = byKey.get(key)
+        if (sameConfig(existing[idx], policy)) continue
+        existing[idx] = { ...policy }
+        dirty = true
+      } else {
+        byKey.set(key, existing.length)
+        existing.push({ ...policy })
+        dirty = true
+      }
+    }
+    if (dirty === true) {
+      row.config = { ...config, modelPolicies: existing }
+      changed += 1
+    }
+  }
+  return changed
+}
+
 /**
  * Pushes updated compaction-basic and tool-result-pruner configs into a preset that DSH 0.3 already eagerly
- * mounted at register() time (`registration.generation.mount.tree`). Fail-open: never throws.
+ * mounted at register() time (`registration.generation.mount.tree`). Awaits `registration.ready` (bounded)
+ * so an in-flight boot mount finishes before we patch its live tree. Fail-open: never throws.
  * @param {object} registration live preset registration from `agentPresets.definitions`
+ * @param {{readyTimeoutMs?: number}} [options]
  * @returns {Promise<number>} how many live mounted entries were updated
  */
-export async function synchroniserPresetMonte(registration) {
+export async function synchroniserPresetMonte(registration, options = {}) {
+  await waitPresetReady(registration, options?.readyTimeoutMs)
   const tree = registration?.generation?.mount?.tree
   if (tree === null || tree === undefined || typeof tree.entries !== 'function' || typeof tree.update !== 'function') return 0
   const compRow = rangerCompaction(registration?.config)[0]
@@ -318,22 +556,31 @@ export function resserrerPruneur(definition, ceiling = PLAFOND_PRUNEUR) {
  * @param {number} [ratio] threshold ratio to write
  * @param {{thresholdChars: number, headChars: number, tailChars: number}} [budget] budget for the rows we add
  */
-export async function poserEconomieContexte(ctx, ratio = RATIO_ECONOMIE, budget = BUDGET_PRUNEUR) {
+export async function poserEconomieContexte(ctx, ratio = RATIO_ECONOMIE, budget = BUDGET_PRUNEUR, options = {}) {
   const definitions = ctx?.agentPresets?.definitions
   if (definitions === undefined || definitions === null || typeof definitions.keys !== 'function') {
     return {
       rows: 0, presets: [], ratio, planchers: 0, pruneurs: 0, presetsPruneur: [], resserres: 0, presetsResserres: [],
-      resumes: 0, presetsResume: [], synchronises: 0, presetsSynchronises: [],
+      resumes: 0, presetsResume: [], politiquesModeles: 0, synchronises: 0, presetsSynchronises: [],
       raison: 'unreadable registry (definitions)',
     }
   }
   let ids = []
   try { ids = Array.from(definitions.keys()) } catch { ids = [] }
+  const declaredModels = Array.isArray(options?.models)
+    ? options.models
+    : (typeof options?.patchText === 'string' ? extraireModelesProfil(options.patchText) : [])
+  const safePolicies = politiquesSecuriteModeles(declaredModels, {
+    thresholdRatio: ratio,
+    headroomTokens: HEADROOM_ECONOMIE,
+    retainRatio: 0.16,
+  })
   let rows = 0
   let planchers = 0
   let pruneurs = 0
   let resserres = 0
   let resumes = 0
+  let politiquesModeles = 0
   let synchronises = 0
   const touched = []
   const equipped = []
@@ -353,6 +600,10 @@ export async function poserEconomieContexte(ctx, ratio = RATIO_ECONOMIE, budget 
       }
       const floored = appliquerPlancherCompaction(registration?.config)
       if (floored > 0) planchers += floored
+      if (safePolicies.length > 0) {
+        const appliedPolicies = poserPolitiquesModeles(registration?.config, safePolicies)
+        if (appliedPolicies > 0) politiquesModeles += appliedPolicies
+      }
       const mounted = poserPruneur(registration?.config, budget)
       if (mounted > 0) {
         pruneurs += mounted
@@ -373,8 +624,8 @@ export async function poserEconomieContexte(ctx, ratio = RATIO_ECONOMIE, budget 
           pinned.push(id)
         }
       }
-      // DSH 0.3 eagerly mounts presets at register() time: push updated configs into the live tree too.
-      const synced = await synchroniserPresetMonte(registration)
+      // DSH 0.3 eagerly mounts presets at register() time: wait for ready and push updated configs into the live tree.
+      const synced = await synchroniserPresetMonte(registration, options)
       if (synced > 0) {
         synchronises += synced
         syncedPresets.push(id)
@@ -385,6 +636,7 @@ export async function poserEconomieContexte(ctx, ratio = RATIO_ECONOMIE, budget 
     rows, presets: touched, ratio, planchers, pruneurs, presetsPruneur: equipped,
     resserres, presetsResserres: tightenedPresets,
     resumes, presetsResume: pinned, providerResume: PROVIDER_RESUME, modeleResume: MODELE_RESUME, filetActif,
+    politiquesModeles, modelesProteges: safePolicies.map((p) => `${p.provider}/${p.model}`),
     synchronises, presetsSynchronises: syncedPresets,
   }
 }
