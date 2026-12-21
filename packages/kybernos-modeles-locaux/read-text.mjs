@@ -154,7 +154,8 @@ export const readText = (bytes, { signal, platform = process.platform, exec = ru
   // A fast reading is not trusted for redaction: cover the whole of each detected line.
   if (fallback) {
     if (result.lines.length === 0) throw broken()
-    for (const line of result.lines) line.doubt = true
+    // Keep even short, uncertain observations that the normal icon filter discards.
+    result.lines = raw.lines.map(({ text, box, words }) => ({ text, box, words, doubt: true }))
   }
   return result
 })

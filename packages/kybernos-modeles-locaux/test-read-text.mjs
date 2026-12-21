@@ -45,6 +45,13 @@ console.log('elsewhere, and what goes wrong')
   }
   const read = () => readText(new Uint8Array([1]), { platform: 'darwin', exec, signal: controller.signal })
   const fallback = await read()
+  const retry = data => readText(new Uint8Array([1]), { platform: 'darwin', exec: async (_, args) => {
+    if (args.at(-1) === 'accurate') throw Object.assign(new Error(), { visionFailed: true })
+    return JSON.stringify(data)
+  } })
+  const short = [0.6, 0.6, 0.1, 0.05]
+  const mixed = await retry(raw({ lines: [...raw().lines, l('42', short, 0.1)], shapes: [short] }))
+  check('a short uncertain number is still covered beside readable lines', mixed.lines.some(line => line.text === '42' && line.doubt))
   check('a Vision failure retries once locally; even confident fallback lines need full coverage', modes.join() === 'accurate,fast' && fallback.lines.length === 2 && fallback.lines.every(line => line.doubt))
   controller.abort()
   check('an aborted read never starts the fallback', await code(read) === 'PICTURE' && modes.filter(mode => mode === 'fast').length === 1)
