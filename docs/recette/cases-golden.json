@@ -2,12 +2,12 @@
  "source": "golden-source.md",
  "title": "Kybernos / Kaby acceptance",
  "schema": 2,
- "count": 1400,
- "total": 1817,
+ "count": 1407,
+ "total": 1827,
  "retired": 46,
  "counts": {
-  "active": 1400,
-  "pending_env": 331,
+  "active": 1407,
+  "pending_env": 334,
   "retired": 46,
   "roadmap": 40
  },
@@ -23166,6 +23166,146 @@
     "chasse-bugs-ui",
     "webapp-testing"
    ]
+  },
+  {
+   "id": "Z.1301",
+   "phase": "Z",
+   "phase_title": "Mobile web (référence de l'app mobile)",
+   "step": "From the public homepage follow Get started, compare monthly and annual Starter, return to monthly and open the trial on desktop and touch web.",
+   "expect": "Plan, interval, amount, trial duration and next commitment are consistent and understandable without developer vocabulary. The selected offer is identifiable before typing an address.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui",
+    "webapp-testing"
+   ],
+   "look": "Compare screenshots and actual link parameters, never submit payment.",
+   "origin": "First use / discovery",
+   "package": "kybernos-plugin",
+   "condition": "Local site and isolated server only"
+  },
+  {
+   "id": "Z.1302",
+   "phase": "Z",
+   "phase_title": "Mobile web (référence de l'app mobile)",
+   "step": "From the selected offer enter a new synthetic email, read the local inbox, confirm the code and inspect the next decision. Repeat at phone width.",
+   "expect": "One account is authenticated. The selected offer survives verification. A plain-language next step and safe exit are visible before any paid action.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui",
+    "webapp-testing"
+   ],
+   "look": "Check session and rendered state separately. Never capture codes.",
+   "origin": "First use / activation",
+   "package": "kybernos-plugin",
+   "condition": "Disposable replica and fake mailbox"
+  },
+  {
+   "id": "Z.1303",
+   "phase": "Z",
+   "phase_title": "Mobile web (référence de l'app mobile)",
+   "step": "From the website open Sign in, switch to Create account, return to Sign in, then create an account with a password.",
+   "expect": "Heading, action and guidance always describe the current mode. An unavailable social provider cannot be mistaken for the main action. No server configuration knowledge needed.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui",
+    "webapp-testing"
+   ],
+   "look": "Compare form labels after every switch in French and English.",
+   "origin": "First use / clarity",
+   "package": "kybernos-plugin",
+   "condition": "Isolated account and fake inbox"
+  },
+  {
+   "id": "Z.1304",
+   "phase": "Z",
+   "phase_title": "Mobile web (référence de l'app mobile)",
+   "step": "Submit a wrong email code once, correct it without re-entering the address and complete verification.",
+   "expect": "A localized actionable error appears near the code. Focus permits correction, no duplicate account and no authentication before the correct code.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui",
+    "webapp-testing"
+   ],
+   "look": "Check the HTTP result, visible error and focus, not a toast alone.",
+   "origin": "First use / recovery",
+   "package": "kybernos-plugin",
+   "condition": "One negative attempt on a disposable account"
+  },
+  {
+   "id": "Z.1305",
+   "phase": "Z",
+   "phase_title": "Mobile web (référence de l'app mobile)",
+   "step": "Create a test account on desktop, reload, sign out, sign in from a separate narrow touch browser and sign out again.",
+   "expect": "Both sessions show the same test identity and workspace after login. After each logout private content stays inaccessible on Back and reload.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui",
+    "webapp-testing"
+   ],
+   "look": "Prove authenticated and unauthenticated states. Never copy cookies between devices.",
+   "origin": "First use / continuity",
+   "package": "kybernos-plugin",
+   "condition": "Separate browser contexts and local replica"
+  },
+  {
+   "id": "Z.1306",
+   "phase": "Z",
+   "phase_title": "Mobile web (référence de l'app mobile)",
+   "step": "Repeat homepage, pricing, sign-in, email verification and the signed-in decision at 320, 390, 768 and 1280 CSS pixels in light and dark.",
+   "expect": "No page-wide horizontal scroll, clipped instruction or obscured primary action. Interactive targets at least 24 by 24 CSS pixels or adequately spaced. Check contrast and focus.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui",
+    "webapp-testing"
+   ],
+   "look": "Record viewport, actual bounds and matched screenshots. Touch emulation is not a physical phone pass.",
+   "origin": "First use / reflow",
+   "package": "kybernos-plugin",
+   "condition": "Real browser and local builds"
+  },
+  {
+   "id": "Z.1307",
+   "phase": "Z",
+   "phase_title": "Mobile web (référence de l'app mobile)",
+   "step": "Starting from a compact navigation menu, find sign-in and local installation, open the relevant instructions then return to pricing.",
+   "expect": "Returning and new users can find their path without a direct URL. Phone users know whether a computer is needed. Browser Back does not trap them.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui",
+    "webapp-testing"
+   ],
+   "look": "Compare navigation labels, primary actions, spacing and product names against desktop.",
+   "origin": "First use / navigation",
+   "package": "kybernos-plugin",
+   "condition": "Local builds, no download"
   }
  ],
  "backlog": [
@@ -30139,6 +30279,66 @@
    "origin": "USB acceptance",
    "package": "kybernos-phone-usb",
    "condition": "Approved physical Android test device"
+  },
+  {
+   "id": "Z.1308",
+   "phase": "Z",
+   "phase_title": "Mobile web (référence de l'app mobile)",
+   "step": "On an approved handset start with an empty workspace, open the keyboard, enter a long draft, rotate, background, resume and send to a local test assistant.",
+   "expect": "Draft and workspace survive. Send stays reachable above the keyboard and safe area. Exactly one reply appears. Back closes overlays before leaving the conversation.",
+   "who": "MILED",
+   "runner": "owner",
+   "lifecycle": "pending_env",
+   "tier": "P2-e2e",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui",
+    "webapp-testing"
+   ],
+   "look": "Record portrait and landscape with large text, never expose private notifications.",
+   "origin": "First use / handset",
+   "package": "kybernos-phone-usb",
+   "condition": "Physical test device and isolated chat"
+  },
+  {
+   "id": "Z.1309",
+   "phase": "Z",
+   "phase_title": "Mobile web (référence de l'app mobile)",
+   "step": "Start a harmless task on web, continue it in the paired phone app, reopen the result on web, disconnect the phone and retry.",
+   "expect": "Same task, language and status on both sides, no duplicate submission. Disconnection is clearly explained and the next step is available without a terminal.",
+   "who": "MILED",
+   "runner": "owner",
+   "lifecycle": "pending_env",
+   "tier": "P2-e2e",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui",
+    "webapp-testing"
+   ],
+   "look": "Use synthetic text only, no QR or credentials in evidence.",
+   "origin": "First use / handoff",
+   "package": "kybernos-phone-usb",
+   "condition": "Approved handset and isolated paired workspace"
+  },
+  {
+   "id": "Z.1310",
+   "phase": "Z",
+   "phase_title": "Mobile web (référence de l'app mobile)",
+   "step": "Give a first-time nontechnical tester only the goal: start a conversation, find its result on the phone and explain the trial cost and how to leave.",
+   "expect": "Tester completes without hints and accurately describes charges and cancellation. Record first hesitation, wrong turns, elapsed time and any intervention.",
+   "who": "MILED",
+   "runner": "owner",
+   "lifecycle": "pending_env",
+   "tier": "P2-e2e",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui",
+    "webapp-testing"
+   ],
+   "look": "A scripted replay is not evidence of human comprehension. No purchase or personal data.",
+   "origin": "First use / comprehension",
+   "package": "kybernos-phone-usb",
+   "condition": "Consenting novice and isolated test account"
   }
  ]
 }
