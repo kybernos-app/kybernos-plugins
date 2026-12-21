@@ -231,18 +231,20 @@ const sameConfig = (a, b) => {
 export async function synchroniserPresetMonte(registration) {
   const tree = registration?.generation?.mount?.tree
   if (tree === null || tree === undefined || typeof tree.entries !== 'function' || typeof tree.update !== 'function') return 0
-  const compRow = rangerCompaction(registration?.config)[0]
-  const pruneRow = rangerPruneurs(registration?.config)[0]
+  // Never copy the first group's model or retention settings into another isolate.
+  const compRows = rangerCompaction(registration?.config)
+  const pruneRows = rangerPruneurs(registration?.config)
   let updated = 0
   let entries = []
   try { entries = Array.from(tree.entries()) } catch { return 0 }
   for (const entry of entries) {
     const opts = entry?.options
     if (opts === null || opts === undefined || typeof opts !== 'object') continue
-    let desired = null
-    if (estCompaction(opts) === true && compRow !== undefined && compRow.config !== undefined) desired = compRow.config
-    else if (estPruneur(opts) === true && pruneRow !== undefined && pruneRow.config !== undefined) desired = pruneRow.config
-    if (desired === null || sameConfig(opts.config, desired) === true) continue
+    const rows = estCompaction(opts) ? compRows : estPruneur(opts) ? pruneRows : []
+    const matches = rows.length > 1 ? rows.filter(row => row.id && row.id === opts.id) : rows
+    if (matches.length !== 1) continue
+    const desired = matches[0].config
+    if (!desired || sameConfig(opts.config, desired)) continue
     try {
       await tree.update(entry.id, { config: { ...desired } })
       updated += 1

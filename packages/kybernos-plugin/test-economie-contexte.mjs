@@ -127,6 +127,30 @@ console.log('the summary pin is opt-in via KB_RESUME_PIN=1')
   }
 }
 
+// Synthetic pressure check using the DSH 0.3 resolveCompactSpec formula, not a model benchmark.
+{
+  const def = preset()
+  const margin = ({ thresholdRatio, headroomTokens, retainRatio }, reserved) => {
+    const budget = 272000 - reserved
+    return Math.floor(Math.min(272000 * thresholdRatio, budget - headroomTokens))
+      - Math.floor(budget * retainRatio) - 72000 - 2406
+  }
+  const old = { ...rangerCompaction(def)[0].config, thresholdRatio: 0.2 }
+  await poserEconomieContexte(registry({ standard: def }))
+  const current = rangerCompaction(def)[0].config
+  check('a large fixed prefix no longer triggers another summary immediately',
+    margin(old, 32000) < 0 && margin(current, 32000) === 50394)
+  check('a larger output reservation still caps the threshold', margin(current, 128000) === 21978)
+}
+{
+  const config = preset()
+  config.plugins.push(preset().plugins[0])
+  const entries = config.plugins[2].config.map(row => ({ id: 'other.' + row.id, options: { id: row.id } }))
+  let writes = 0
+  const tree = { entries: () => entries, update: async () => { writes++ } }
+  await synchroniserPresetMonte({ config, generation: { mount: { tree } } })
+  check('ambiguous group ids never overwrite another mounted policy', writes === 0)
+}
 console.log('DSH 0.3 eagerly mounted presets are synced in place')
 {
   const def = preset()
