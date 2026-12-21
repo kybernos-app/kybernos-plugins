@@ -2,11 +2,11 @@
  "source": "golden-source.md",
  "title": "Kybernos / Kaby acceptance",
  "schema": 2,
- "count": 1390,
- "total": 1807,
+ "count": 1400,
+ "total": 1817,
  "retired": 46,
  "counts": {
-  "active": 1390,
+  "active": 1400,
   "pending_env": 331,
   "retired": 46,
   "roadmap": 40
@@ -12448,6 +12448,206 @@
    "look": "P3; accessibility tree",
    "origin": "R21-PLG-23",
    "condition": "UX review before closure"
+  },
+  {
+   "id": "K.1401",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "In Workspace Goals attach a simulated price feed to two manual observations: variation at 1% and trend without a threshold. Start periodic checks on each at 60 s. Advance a fake clock through 100 then 102, pause variation, sample 105, restart at 105 and advance to 108.",
+   "expect": "No automatic read before explicit start. Both share one fetch per due snapshot but keep separate baselines. Only variation alerts at 102. Its history stays frozen after pause; trend reaches +8% without an alert. The repeated 105 adds no duplicate after restart.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "Independent notes and checkpoints; no action or external alert",
+   "origin": "Workspace Goals / test-goal-observation-host.mjs",
+   "package": "kybernos-plugin",
+   "condition": "Disposable workspace and offline feed only"
+  },
+  {
+   "id": "K.1402",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "In a disposable local browser compare two solid black and white images, discard, then repeat and Save reading. Separately opt in for a synthetic audio file, Transcribe and choose Save number only. Reload.",
+   "expect": "The image change is 100%. Discard creates no history. Each save adds exactly one number to its own history. Only Transcribe sends a bounded excerpt to the local preview. No notes, raw media or transcript persist.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "File inputs never offer timed capture",
+   "origin": "Workspace Goals / one-shot review",
+   "package": "kybernos-plugin",
+   "condition": "Synthetic files and local speech fixture only"
+  },
+  {
+   "id": "K.1403",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Stub all browser device APIs before loading Goals. For camera, screen and microphone open Prepare check then Set up a longer check · 15–60 s. Try a scripted click, then a trusted Allow once click with sample preparation off. Run 15, 30 and 60 s respectively with a fake clock.",
+   "expect": "Opening, configuring and scripted clicks request zero grants. Each trusted start requests one grant. From acquisition the runs yield 3, 6 and 12 five-second peaks. All tracks stop before review. No media preview, automatic save or restart.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P0-smoke",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "Check the default unchecked state where local inference is available",
+   "origin": "Workspace V6 / test-goal-follow-stream.mjs",
+   "package": "kybernos-plugin",
+   "condition": "Loopback sandbox with synthetic devices only; block native access"
+  },
+  {
+   "id": "K.1404",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "At a saved visual threshold of 25%, review three 15 s fixtures with peaks [25,0,40], [25,40,0] and [25,40,25]. Compare Threshold reached, Two consecutive peaks and Back below threshold.",
+   "expect": "Respectively the match triples are yes/no/no, yes/yes/yes and yes/yes/no. Hit counts are 2, 2 and 3; longest runs are 1, 2 and 3. Equality counts as a hit, not a recovery. Review does not write or execute the suggestion.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "Peak is 40% in all three; policy, not peak alone, determines the alert",
+   "origin": "Workspace V6 / test-goal-follow-decision.mjs",
+   "package": "kybernos-plugin",
+   "condition": "Synthetic readings only"
+  },
+  {
+   "id": "K.1405",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "With fake tracks repeat a timed check for denial, Stop and discard, hidden tab, pagehide, lost track and an empty window. Also delay a grant until after cancellation and pause the observation from a second tab during capture.",
+   "expect": "No partial review, save, preview or automatic restart. Every acquired track stops, including the late grant. A failed scope check ends capture and discards any pending sample.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P1-money-sec",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "Compare history and note counts before and after each run",
+   "origin": "Workspace V6 / cancellation",
+   "package": "kybernos-plugin",
+   "condition": "Isolated loopback, simulated devices and two test tabs only"
+  },
+  {
+   "id": "K.1406",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "In a 15 s synthetic camera check at 10%, opt in for Apple Vision and choose Two consecutive peaks. Alternate high-contrast OPEN and CLOSED panels in every window. After review try a scripted click, then click Compare locally once.",
+   "expect": "Three hits. Only the trusted preview click submits one pair of adjacent reduced JPEGs from 5–10 s to loopback. The two texts appear in frame order, separate from the suggested note. No inference during capture, upload, persistent image or automatic action.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "Record the fixture order; a missing engine is blocked, not a pass",
+   "origin": "Workspace V6 / Apple Vision",
+   "package": "kybernos-plugin",
+   "condition": "Disposable macOS profile with local Vision and fake camera only"
+  },
+  {
+   "id": "K.1407",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "With a synthetic microphone choose Back below threshold at −40 dBFS and opt in for Whisper. Speak a synthesized meeting time in the first window only, followed by two silent windows. Select Transcribe locally then Save summary only. Repeat with a final peak at threshold.",
+   "expect": "First run: 1/3 hits, match, one local transcription of 0–5 s only, at most 160000 PCM bytes. The time is recognizable; reload shows no transcript or note. Second run: no recovery and no transcription control or preview request.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "No continuous transcription or cloud fallback",
+   "origin": "Workspace V6 / Whisper",
+   "package": "kybernos-plugin",
+   "condition": "Preinstalled local speech model and synthetic stream only"
+  },
+  {
+   "id": "K.1408",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Return a synthetic preview containing instruction-like text after a match. Fill the draft to 1000 characters, shorten it, Add to draft, edit it and Save summary and note. Repeat separately with an encoder failure and a failed local preview.",
+   "expect": "Inclusion is disabled above the combined limit. Adding alone writes nothing. Save adds exactly one edited note and one summary to this observation together. Neither failure prevents numeric review or Save summary only. No instruction executes or triggers a retry.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P1-money-sec",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "Check at 390 and 1450 px in light and dark themes; no clipped actions",
+   "origin": "Workspace V6 / draft review",
+   "package": "kybernos-plugin",
+   "condition": "Disposable local profile; injected fixtures, no real devices or external traffic"
+  },
+  {
+   "id": "K.1409",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Submit invalid follow saves against an isolated host: stale revision, wrong workspace or source, inactive linked goal, incomplete series, forged alert, raw sample and absent confirmation. Then race two identical valid saves for sustained peaks [0,40,20] at 25%, with count 10 per window. Reload after editing the threshold.",
+   "expect": "All invalid attempts leave storage unchanged. Exactly one racing save succeeds. The record retains peak 40, count 10, 15 s, original 25% threshold, one hit, streak one, sustained policy and no alert. No series, media, suggestion or note persists.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P1-money-sec",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "Recompute the decision on save; no writes to another observation",
+   "origin": "Workspace V6 / test-goal-follow-host.mjs",
+   "package": "kybernos-plugin",
+   "condition": "Offline host fixture and disposable journal only"
+  },
+  {
+   "id": "K.1410",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "In the signed local route fixture repeat check-follow, review-follow and save-follow with a Forwarded header. Try preview-media with the preview header absent and with X-Kybernos-Preview set to 0. Finally invalidate the goal link during an authorized mock inference.",
+   "expect": "Forwarded follow requests and the invalid header value return 403. Omitting the header cannot reach preview. None of these attempts starts inference. The authorized result finishing after link invalidation is discarded. History and notes are unchanged, with zero external requests.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P1-money-sec",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "Test the route as well as the host; do not open a real tunnel",
+   "origin": "Workspace V6 / local boundary",
+   "package": "kybernos-plugin",
+   "condition": "Isolated loopback and mock engines only"
   },
   {
    "id": "L.1",

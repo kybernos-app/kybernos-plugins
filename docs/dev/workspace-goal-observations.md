@@ -19,9 +19,17 @@ In **Goals → New observation → Input**, choose two images, a muted video, sc
 
 When preparing a reading on the local browser, explicitly opt in before measuring. Only **Compare** or **Transcribe** sends a reduced sample to the signed same-origin loopback host for one non-writing preview. No automatic download, cloud fallback or analysis through a tunnel. If the local runtime is unavailable, the numeric workflow still works.
 
-* Apple Vision on macOS requires Swift from Command Line Tools or Xcode. It compares two JPEGs (longest side at most 512 pixels), using the selected pair or the first and last sampled frames. It reports tentative categories and visible text, not identities, intent or the events between the two frames.
+* Apple Vision on macOS requires Swift from Command Line Tools or Xcode. It compares two JPEGs (longest side at most 512 pixels), using the selected pair or the first and last sampled frames. Classification and accurate OCR run sequentially within a single 15-second deadline. It reports tentative categories and visible text, not identities, intent or the events between the two frames.
 * Whisper.cpp reads up to five seconds of mono 16 kHz audio through stdin. It auto-detects the spoken language. The default local model is `~/.local/share/whisper-cpp/ggml-large-v3-turbo-q5_0.bin`; optional `KYBERNOS_WHISPER_CLI` and `KYBERNOS_WHISPER_MODEL` must be absolute local paths. Very short or noisy clips can be misheard.
 * Check the draft, including any sensitive visible or spoken text. Discard it, save just the number, or edit and **Save both**. Only the last option adds a note, atomically with the reading. No raw samples enter the store. These notes are untrusted data, not commands. Only the numeric reading can trigger an alert.
+
+## Timed checks on this computer (V6)
+
+For camera, screen or microphone, choose **Timed check**, a duration (15, 30 or 60 seconds) and a criterion. Only **Allow once** requests a new browser grant. The timer starts on acquisition, not on the first reading. This requires a visible tab and the local host. Stop, hiding the page or leaving the panel discards the session. The client rechecks the observation revision and active link every four seconds during capture. A failed check, lost track or missing window prevents review. No automatic restart.
+
+The browser reports one peak per five-second window. Compare against the saved threshold: any peak at or above it, two consecutive qualifying windows, or a qualifying peak followed by a final window strictly below it. Consecutive peaks do not imply continuous activity. After the tracks stop, the host checks the readings and offers a rule-based suggestion, not a diagnosis or automatic action. **Save summary only** keeps the peak and its sample count, criterion, duration, threshold, hit count and longest streak, not the series. **Save summary and note** also keeps the edited draft. Saving revalidates the scope and recomputes the decision.
+
+By default no media leaves the browser. Opt in before starting to prepare one candidate in memory: two adjacent reduced frames around a qualifying change, or up to five seconds of audio from the qualifying window. For consecutive peaks this is the second window of the first matching pair. For recovery it is the first high window, discarded if the final peak stays high. Only a separate click after a match sends the sample to the V5 local preview. Check the result before adding it to the draft; adding is not saving. If encoding or interpretation fails, the numeric review remains available. This is not continuous scene understanding or speech recognition.
 
 ## Boundaries and recovery
 
@@ -30,5 +38,7 @@ The signed, same-origin `/kybernos/goal-observations` route rejects paired-devic
 The polling path has no LLM dependency. A separate, explicitly confirmed summary uses only that goal's bounded data, with no tools or cloud fallback. Without an eligible local model, the deterministic results still work. No automatic external actions or device capture.
 
 ## Offline acceptance
+
+Run `node packages/kybernos-plugin/test-goal-follow-stream.mjs`, `node packages/kybernos-plugin/test-goal-follow-decision.mjs` and `node packages/kybernos-plugin/test-goal-follow-host.mjs` for synthetic grants, optional sample selection, cancellation, threshold policies, scope and storage checks.
 
 Run `node packages/kybernos-plugin/test-goal-observation-host.mjs`. It feeds simulated quotes to two goals. A 1% variation rule alerts at 100 → 102; a threshold-free trend reports the direction. Pause the first goal, advance to 105, recreate the host, replay 105 and advance to 108: the second goal should report +8% with no duplicate. It also checks native goal completion, workspace isolation, a second feed via the V2 webhook, scoped summary consent and a corrupt link. No live network or model is required.
