@@ -1622,6 +1622,36 @@ try {
   const videoList = await hit('/kybernos-cloud/models/sync', 'POST')
   assert.deepEqual(videoList.body.models.creation.at(-1), { id: 'heygen-video-1', name: 'heygen-video-1', kind: 'video',
     unit: 'second', usd: '0.042', referenceUsd: '0.06', resolution: '768p' })
+  {
+    const quotes = globalThis[Symbol.for('kybernos.filmQuote')]
+    const eligible = [{ id: 'mixed-video', usd: '0.10' }, { id: 'accepted-video', usd: '0.30' }]
+    const hey = catalog.data.at(-1)
+    const quote = { id: hey.id, usd: '0.042', referenceUsd: '0.06', resolution: '768p' }
+    assert.deepEqual(await quotes.prices(), [...eligible, quote], 'only eligible priced video models reach Studio')
+    const refreshOnce = async (field, expected) => {
+      const count = settingsCalls.length
+      await hit('/kybernos-cloud/refresh', 'POST')
+      assert.ok(settingsCalls.length > count, field + ' alone invalidates the import')
+      assert.equal(readState().models.creation.find(c => c.id === hey.id)[field], expected)
+      const current = settingsCalls.length
+      await hit('/kybernos-cloud/refresh', 'POST')
+      assert.equal(settingsCalls.length, current, 'no repeat write for ' + field)
+    }
+    const stale = readState()
+    delete stale.models.creation.find(c => c.id === hey.id).resolution
+    writeFileSync(statePath, JSON.stringify(stale), { mode: 0o600 })
+    await refreshOnce('resolution', '768p')
+    hey.video_reference_pricing.usd = '0.07'
+    await refreshOnce('referenceUsd', '0.07')
+    assert.deepEqual(await quotes.prices(), [...eligible, { ...quote, referenceUsd: '0.07' }])
+    hey.available = false
+    await refreshOnce('blocked', true)
+    assert.deepEqual(await quotes.prices(), eligible, 'a priced but unavailable model cannot be quoted')
+    hey.available = true
+    delete hey.video_reference_pricing
+    assert.deepEqual(await quotes.prices(), eligible, 'missing reference rates never fall back to the text price')
+    ok('Studio quotes respect admission and reference rates; isolated catalogue changes refresh once')
+  }
   // A catalogue without any creation model (an older server) leaves an empty list, and the plugin\'s next import writes it back.
   catalog = beforeCreation
   const plain = await hit('/kybernos-cloud/models/sync', 'POST')
