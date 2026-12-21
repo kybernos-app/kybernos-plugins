@@ -12507,7 +12507,8 @@ function boot(ctx) {
         return sendJson(res, 200, wsSources.update(await readJsonBody(req)))
       } }), 'kybernos: route workspace-sources')
       // Authenticated machine input: a per-connection bearer only, never a browser request or an automation trigger.
-      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/workspace-event', auth: 'anonymous', handler: async (req, res) => {
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/workspace-event', auth: request => request.method === 'POST' ? localProgram(request) : 'required', handler: async (req, res) => {
+        if (localProgram(req) !== 'anonymous') return sendJson(res, 403, { ok: false })
         const status = await wsSources.receive(req, readRawBody)
         return sendJson(res, status, { ok: status === 202 })
       } }), 'kybernos: route workspace-event')

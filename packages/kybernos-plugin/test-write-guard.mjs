@@ -55,7 +55,12 @@ const mod = await import(pathToFileURL(join(here, 'index.js')).href)
 await Promise.race([Promise.resolve(mod.apply(ctx)), new Promise((r) => setTimeout(r, 5000))])
 const routeOf = (path) => routes.find((r) => r.path === path && typeof r.handler === 'function')
 assert.ok(mountedTools.has('workspace_device') && mountedTools.has('workspace_sources'))
-assert.equal(routeOf('/kybernos/workspace-event').auth, 'anonymous', 'A sender authenticates with its own bearer, not a DSH browser session')
+const eventAuth = routeOf('/kybernos/workspace-event').auth
+const sender = { headers: { host: '127.0.0.1:3080' }, socket: { remoteAddress: '127.0.0.1' }, method: 'POST' }
+assert.equal(eventAuth(sender), 'anonymous', 'A local POST authenticates with its own bearer, not a DSH browser session')
+assert.equal(eventAuth({ ...sender, method: 'GET' }), 'required')
+assert.equal(eventAuth({ ...sender, socket: { remoteAddress: '192.0.2.1' } }), 'required')
+assert.equal(eventAuth({ ...sender, headers: { host: 'outside.invalid' } }), 'required')
 for (const path of ['workspace-device/claim', 'workspace-sources', 'workspace-memory']) assert.notEqual(routeOf('/kybernos/' + path).auth, 'anonymous')
 
 const server = http.createServer((req, res) => {
@@ -172,6 +177,22 @@ const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
 
 try {
   console.log('Kybernos plugin: the socle writes need the signed session')
+  // Exercise the real loopback socket and Host checks, without a DSH cookie or any linked source.
+  const catalogKey = Symbol.for('kybernos.sourceCatalog')
+  const previousCatalog = globalThis[catalogKey]
+  const hook = { id: 'src_test', name: 'Local test', kind: 'webhook', updatedAt: 'v1', secret: 'f'.repeat(48) }
+  globalThis[catalogKey] = { list: () => [hook], get: id => id === hook.id ? hook : null }
+  try {
+    const path = '/kybernos/workspace-event'
+    const authorization = 'Bearer ' + hook.secret
+    assert.equal((await send(path, {}, {})).status, 401)
+    assert.equal((await send(path, { authorization, origin }, {})).status, 403)
+    assert.equal((await send(path, { authorization }, {})).status, 409)
+    ok('loopback webhook: missing secret, browser request and no active source are distinguished')
+  } finally {
+    if (previousCatalog === undefined) delete globalThis[catalogKey]
+    else globalThis[catalogKey] = previousCatalog
+  }
   const forged = cookie({ secret: OTHER_SECRET })
   for (const [path, body] of WRITES) {
     for (const [headers, want, label] of [

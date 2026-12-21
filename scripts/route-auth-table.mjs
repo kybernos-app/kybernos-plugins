@@ -35,6 +35,8 @@ export const SESSIONLESS = [
   { bundle: 'kybernos-door', path: '/kybernos-door/mcp', who: 'anyone', fence: 'token',
     reason: 'Kaby MCP: an assistant on this computer, with the door\'s bearer token; the handler also refuses any Host but the loopback and any Origin (door-http.mjs).' },
   // ── programs of this computer ─────────────────────────────────────────────────────────────────────────────────
+  { bundle: 'kybernos-plugin', path: '/kybernos/workspace-event', who: 'local', methods: ['POST'], fence: 'secret',
+    reason: 'A loopback sender has no browser session. Its per-connection bearer only supplies the latest event to enabled workspace sources; cookies and browser origins are refused.' },
   { bundle: 'kybernos-hub', path: '/kybernos-hub/state', who: 'local', fence: 'host',
     reason: 'The start and « open » scripts (kybernos-open, dsh-lifecycle, the desktop launcher) ask it to know DSH and its plugins are up.' },
   { bundle: 'kybernos-plugin', paths: ['/kybernos/voice/transcribe', '/kybernos/models/audio/listen', '/kybernos/tts/speak'], who: 'local', fence: 'token',

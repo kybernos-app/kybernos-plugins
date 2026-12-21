@@ -94,7 +94,8 @@ switch off, delete.
     and unique (case-insensitive). Stream URLs must be `https` on port 443 (or none), on a public host (localhost, private, link-local
     and single-label hosts are refused), with no credentials and no query after `?`. MQTT is anonymous `mqtts://` on port 8883 (or none),
     one exact topic (no `+`/`#`), no clientId/username/password. The webhook takes a name only; the host generates a random secret and
-    returns it **once** in the add answer with the incoming path (`/kybernos/workspace-event`), never in a list again. The store is
+    returns it **once** in the add answer with the incoming path (`/kybernos/workspace-event`), never in a list again. Only a loopback
+    POST with the connection bearer and no browser cookie, Origin or query string is accepted. No public listener is created. The store is
     `<DSH home>/kybernos/source-connections.json` (0600, corrupt files are never overwritten and a copy is kept); the page lists the
     saved rows in the MCP servers tab (edit, remove with confirmation). Both GET and POST need DSH's signed session. The workspace half
     reads `globalThis[Symbol.for('kybernos.sourceCatalog')]` (`list()` = `{id, name, kind, updatedAt}` metadata, `get(id)` = the
