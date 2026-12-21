@@ -1124,7 +1124,9 @@
             return { word: p === '' ? kbe('Kybernos goal') : p, color: null }
           }
           return goalRows.length === 0
-            ? emptyX({ kb: 'project-goals-empty', title: kbe('No goal yet', 'Aucun objectif'), text: kbe('Type /goal followed by what you want done, in one of this project’s chats: the AI keeps working, round after round, until it is done. The goal is followed here.', 'Tape /goal suivi de ce que tu veux obtenir, dans un chat de ce projet : l’IA continue, tour après tour, jusqu’à ce que ce soit fait. L’objectif est suivi ici.'), action: chatAction(kbe('Open a chat in this project', 'Ouvrir un chat dans ce projet')) })
+            ? q.trim()
+              ? emptyX({ kb: 'project-goals-empty-search', title: kbe('No matching chat goal', 'Aucun objectif de chat correspondant'), text: kbe('Try another search.', 'Essaie un autre terme.'), action: null })
+              : emptyX({ kb: 'project-goals-empty', title: kbe('No chat goal yet', 'Aucun objectif de chat'), text: kbe('Type /goal followed by what you want done in a workspace chat.', 'Tape /goal suivi de ce que tu veux obtenir dans un chat de cet espace.'), action: chatAction(kbe('Open a chat in this project', 'Ouvrir un chat dans ce projet')) })
             : h(React.Fragment, null,
               pagerTop(goalsVp),
               h('div', { className: 'kb8-rows', 'data-kb': 'project-goals-list' }, pageOf(goalRows, goalsVp).map((g) => {
@@ -1481,8 +1483,11 @@
         h('div', { className: 'kbprojectv2-frame' },
           h(KbWorkspaceTabs, { tabs: TABS, tab, chooseTab, icon: (t) => tabIcons[allTabs.indexOf(t)] }),
           h('div', { className: 'kbprojectv2-panel' },
+            tab === kbt('kbui.objectifs') ? h(React.Fragment, null,
+              h(KbGoalObservations, { key: ws.workspaceId, ws, goals: projData && Array.isArray(projData.goals) ? projData.goals : [], openSources: () => chooseTab('Sources') }),
+              h('h3', { style: { fontSize: '15px', margin: '22px 0 10px' } }, kbe('Chat goals', 'Objectifs des chats'))) : null,
             tab === kbt('kbui.connecteurs') ? h(KbWorkspaceApps, { key: ws.workspaceId, ws, openApps, sources: () => chooseTab('Sources') }) : null,
-            ((tab === 'Sources' || tab === memoryTab || tab === kbt('kbui.budget') || tab === kbt('kbui.details') || tab === kbt('kbui.devices') || tab === kbt('kbui.dangerzone') || tab === kbe('Vault', 'Coffre')) ? null : h('div', { className: 'kb8-search' }, Icon('search', 15), h('input', { value: q, onChange: (e) => setQ(e.target.value), placeholder: kbt('kbui.search') + tab.toLowerCase() + kbt('kbui.frag.inproject') }))),
+            ((tab === 'Sources' || tab === memoryTab || (tab === kbt('kbui.objectifs') && !projData?.goals?.length) || tab === kbt('kbui.budget') || tab === kbt('kbui.details') || tab === kbt('kbui.devices') || tab === kbt('kbui.dangerzone') || tab === kbe('Vault', 'Coffre')) ? null : h('div', { className: 'kb8-search' }, Icon('search', 15), h('input', { value: q, onChange: (e) => setQ(e.target.value), placeholder: kbt('kbui.search') + tab.toLowerCase() + kbt('kbui.frag.inproject') }))),
             pane)))
     }
     // La langue est resolue a l'APPEL, jamais a la definition : `kbCtx` n'est

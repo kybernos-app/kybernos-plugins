@@ -61,7 +61,7 @@ assert.equal(eventAuth(sender), 'anonymous', 'A local POST authenticates with it
 assert.equal(eventAuth({ ...sender, method: 'GET' }), 'required')
 assert.equal(eventAuth({ ...sender, socket: { remoteAddress: '192.0.2.1' } }), 'required')
 assert.equal(eventAuth({ ...sender, headers: { host: 'outside.invalid' } }), 'required')
-for (const path of ['workspace-device/claim', 'workspace-sources', 'workspace-memory']) assert.notEqual(routeOf('/kybernos/' + path).auth, 'anonymous')
+for (const path of ['workspace-device/claim', 'workspace-sources', 'workspace-memory', 'goal-observations']) assert.notEqual(routeOf('/kybernos/' + path).auth, 'anonymous')
 
 const server = http.createServer((req, res) => {
   const route = routeOf(new URL(req.url, 'http://x').pathname)
@@ -124,6 +124,7 @@ const WRITES = [
 const FAMILY = [
   ['/kybernos/workspace-memory', { workspaceId: 'w-write-guard', text: 'Private project note.' }, ['kybernos/workspace-memory.json']],
   ['/kybernos/workspace-sources', { workspaceId: 'w-write-guard', action: 'add', ref: 'app:gmail', name: 'Test source', revision: '', rev: 0 }],
+  ['/kybernos/goal-observations', { workspaceId: 'w-write-guard', action: 'watch', id: 'invalid', rev: 0 }],
   // What the agent follows or can do.
   // A project with a folder, as DSH's workspace table lists it (set up below): the text lands in the store and, asked to, in the folder's AGENTS.md.
   ['/kybernos/workspace-instructions', { workspaceId: 'w-write-guard', text: 'A line a shell tried to put in the prompt of every chat of a project.', alsoAgents: true }, ['kybernos/workspace-instructions.json', 'proj-write-guard/AGENTS.md']],
@@ -218,6 +219,7 @@ try {
   mkdirSync(join(process.env.DSH_HOME, 'profiles', 'web'), { recursive: true })
   writeFileSync(join(process.env.DSH_HOME, 'storages', 'workspace.json'), JSON.stringify({ tables: { workspaces: { 'w-write-guard': { title: 'Write guard', path: join(process.env.DSH_HOME, 'proj-write-guard'), sessionIds: [] } } } }))
   const there = (files) => files.filter((f) => existsSync(join(process.env.DSH_HOME, f)))
+  assert.equal((await send('/kybernos/goal-observations', { origin, cookie: cookie(), 'x-kybernos-tunnel': '1' }, {})).status, 403)
   for (const [path, body, files = []] of FAMILY) {
     assert.ok(routeOf(path) !== undefined, path + ' is mounted — the table above is stale')
     assert.deepEqual(there(files), [], path + ': nothing of its own is there before the first request')
