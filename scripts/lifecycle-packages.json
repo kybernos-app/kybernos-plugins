@@ -248,6 +248,10 @@
     {
       "dir": "kybernos-knowledge",
       "nom": "@local/kybernos-knowledge"
+    },
+    {
+      "dir": "kybernos-studio",
+      "nom": "@local/kybernos-studio"
     }
   ],
   "retires": [

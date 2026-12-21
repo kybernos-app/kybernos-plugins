@@ -1,0 +1,56 @@
+{
+  "name": "@local/kybernos-studio",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Local video editor with multitrack audio, editable project backups and MP4 export via FFmpeg.",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./docs/icon.svg",
+    "./package.json": "./package.json",
+    "./timeline": "./core/timeline.mjs",
+    "./model": "./core/model.mjs",
+    "./plan": "./core/plan.mjs",
+    "./store": "./store.mjs"
+  },
+  "files": [
+    "index.js",
+    "studio-host.mjs",
+    "session-guard.mjs",
+    "serve-user-file.mjs",
+    "client.js",
+    "cordis.patch.yml",
+    "plugin.json",
+    "help.json",
+    "locale/*.json",
+    "docs",
+    "core",
+    "director",
+    "media.mjs",
+    "exports.mjs",
+    "render.mjs",
+    "store.mjs",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node build-client.mjs",
+    "test": "node build-client.mjs --check && node test-timeline.mjs && node test-store.mjs && node test-random.mjs && node test-contract.mjs && node test-host.mjs && node test-client.mjs && node check-edits.mjs && node check-exports.mjs && node check-render.mjs && node check-monitor.mjs && node check-tracks.mjs && node check-assets.mjs && node check-inspector.mjs && node check-recipes.mjs && node check-notes.mjs && node check-portable.mjs && node check-e2e.mjs && node check-score.mjs && node test-continuity.mjs && node test-director.mjs"
+  },
+  "engines": {
+    "node": ">=22.19"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}

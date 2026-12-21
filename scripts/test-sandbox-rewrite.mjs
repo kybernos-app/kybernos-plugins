@@ -72,6 +72,18 @@ try {
   check('it is idempotent: nothing more added, the profile identical, the workspace file untouched', r2.status === 0 && /"bundlesAdded":\[\]/.test(r2.stdout) && /"workspaceSeeded":false/.test(r2.stdout) && readFileSync(join(profile, 'package.json'), 'utf8') === before && readFileSync(join(dshHome, 'storages', 'workspace.json'), 'utf8') === wsBefore, r2.stdout)
   check('a bundle is listed once', new Set(JSON.parse(readFileSync(join(profile, 'package.json'), 'utf8')).dsh.profile.bundles).size === 3)
 
+  pkg('kybernos-studio', '@local/kybernos-studio', { dsh: {} })
+  const previous = join(real, 'artifacts', 'kybernos-studio-0.3.0')
+  p1.dependencies['@local/kybernos-studio'] = 'link:' + previous
+  p1.dsh.profile.bundles.push('@local/kybernos-studio')
+  writeFileSync(join(profile, 'package.json'), JSON.stringify(p1))
+  writeFileSync(join(profile, 'pnpm-lock.yaml'), `  '@local/kybernos-studio':\n    specifier: link:${previous}\n    version: link:${previous}\n`)
+  const studio = join(work, 'packages', 'kybernos-studio')
+  check('a versioned Studio artifact follows the checkout on repeated setup', run().status === 0 && run().status === 0 &&
+    readlinkSync(join(profile, 'node_modules', '@local', 'kybernos-studio')) === studio &&
+    JSON.parse(readFileSync(join(profile, 'package.json'))).dependencies['@local/kybernos-studio'] === 'link:' + studio &&
+    readFileSync(join(profile, 'pnpm-lock.yaml'), 'utf8').includes('specifier: link:' + studio))
+
   console.log('the refusals')
   const bad = run([join(real, '.dsh', 'profiles', 'web'), work, dshHome, real])
   check('it refuses a profile under the real ~/.dsh', bad.status === 3 && /refusing/.test(bad.stderr), bad.stderr)

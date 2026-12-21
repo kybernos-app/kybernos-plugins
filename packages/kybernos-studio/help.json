@@ -1,0 +1,33 @@
+{
+  "what": {
+    "fr": "Studio monte tes vidéos en local : crée un projet, importe vidéos, images et sons, puis dispose, rogne, mélange, étalonne et exporte un MP4 sur cet ordinateur.",
+    "en": "Studio edits your videos locally: create a project, import videos, images and audio, then arrange, trim, mix, grade and export an MP4 on this computer."
+  },
+  "steps": [
+    {
+      "fr": "Choisis « Nouveau projet » ou « Partir de fichiers » : le projet s’ouvre sur le Montage ou sur Assets pour importer tes médias.",
+      "en": "Choose “New project” or “Start from files”: the project opens on the Montage, or on Assets to import or drop your media."
+    },
+    {
+      "fr": "Dans Assets, importe ou dépose vidéos, images et sons, sélectionne un élément puis ajoute-le à la timeline ou à une piste audio.",
+      "en": "In Assets, import or drop videos, images and audio, select an item, then add it to the timeline or one of the audio tracks."
+    },
+    {
+      "fr": "Monte sur la piste vidéo ou les pistes Voix, Musique et Bruitages : déplace, rogne, coupe, mélange, étalonne et ajoute des notes minutées.",
+      "en": "Edit on the video track or the Voice, Music and SFX tracks: drag, trim, split, mix, grade and add timed notes."
+    },
+    {
+      "fr": "Prévisualise les propositions locales de Kaby avant de les appliquer, puis exporte tout le montage ou une sélection en MP4 avec FFmpeg.",
+      "en": "Preview local Kaby proposals before applying them, then export the whole timeline or a selection to MP4 with FFmpeg."
+    }
+  ],
+  "where": {
+    "fr": "Barre latérale gauche › Studio",
+    "en": "Left sidebar › Studio",
+    "page": true
+  },
+  "good": {
+    "fr": "Chaque espace garde ses projets, ses médias et son historique sur l’ordinateur qui exécute Studio ; tes originaux restent intacts. Aucune fonction d’IA ni export de sous-titres n’est promis.",
+    "en": "Each workspace keeps its own projects, media and history on the computer running Studio; originals stay untouched. No AI feature or subtitle export is promised."
+  }
+}

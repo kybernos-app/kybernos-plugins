@@ -2,6 +2,7 @@
 // The app you use, kept apart from the code you change.
 //
 //   node scripts/stable.mjs status
+//   node scripts/stable.mjs stage <full commit>  test a new clone without touching the app or its profile
 //   node scripts/stable.mjs promote [ref]     put a validated version (default: dev) under the app you use
 //   node scripts/stable.mjs rollback          go back to what ran before the last promote
 //   node scripts/stable.mjs pulse             build (if needed) and start the menu-bar widget of the app you use (also done by promote and rollback)
@@ -221,6 +222,25 @@ const status = () => {
   say('can go back to     : ' + (s.previous ?? (s.backup !== null ? 'the profile as it was before the last change' : 'nothing yet')))
 }
 
+const validateClone = (dir, sha) => {
+  const tested = join(dir, '.kb-tested')
+  if (existsSync(tested)) return
+  const g = gate(dir)
+  if (!g.ok) stop('The tests of ' + sha + ' fail (' + g.log + '). Nothing was changed.')
+  if (git(dir, 'rev-parse', '--short=12', 'HEAD') !== sha || git(dir, 'status', '--porcelain', '--untracked-files=no')) stop('The candidate changed during testing.')
+  writeFileSync(tested, new Date().toISOString() + '\n')
+}
+
+const stage = () => {
+  if (args.length !== 2 || !/^[a-f0-9]{40}$/.test(args[1])) stop('Expected one full commit id.')
+  const tree = sourceTree()
+  const sha = git(tree, 'rev-parse', '--short=12', args[1] + '^{commit}')
+  const dir = join(root, 'versions', sha)
+  if (lstatSync(dir, { throwIfNoEntry: false }) || pointed() === sha) stop('The destination already exists. Nothing was changed.')
+  validateClone(prepare(tree, sha), sha)
+  say('Validated ' + sha + '. The running app was not changed.')
+}
+
 const promote = async () => {
   const tree = sourceTree()
   const sha = git(tree, 'rev-parse', '--short=12', (words[1] || 'dev') + '^{commit}')
@@ -229,7 +249,11 @@ const promote = async () => {
   say('version in use : ' + (from ?? 'the code being changed'))
   say('new version    : ' + sha + ' — ' + git(tree, 'log', '-1', '--format=%s', sha))
   if (s.current !== null && s.current !== sha) say(...git(tree, 'log', '--no-merges', '--format=  + %s', s.current + '..' + sha).split('\n').filter(Boolean).slice(0, 15))
-  const plan = planRelink({ profileDir, fromRoots: staleRoots(tree), toRoot: current })
+  // A local plugin can be newer than the pinned revision. Only move checkout
+  // packages present in that revision; links into expiring versions must move.
+  const checkoutPackages = new Set(git(tree, 'ls-tree', '-d', '--name-only', sha + ':packages').split('\n'))
+  const relink = () => planRelink({ profileDir, fromRoots: staleRoots(tree), toRoot: current, checkoutRoots: spellings(tree), checkoutPackages })
+  const plan = relink()
   say('profile        : ' + plan.links.length + ' package link(s) to re-point' + (plan.links.length === 0 ? ' (already separated)' : ''))
   if (from === null) {
     // Until the first promotion the app loads the checkout itself, uncommitted work included.
@@ -240,12 +264,7 @@ const promote = async () => {
 
   refuseWhileBusy('Nothing was changed')
   const dir = prepare(tree, sha)
-  const tested = join(dir, '.kb-tested')
-  if (!flag('--no-gate') && !existsSync(tested)) {
-    const g = gate(dir)
-    if (!g.ok) stop('The tests of ' + sha + ' fail (' + g.log + '). Nothing was changed.')
-    writeFileSync(tested, new Date().toISOString() + '\n')
-  }
+  if (!flag('--no-gate')) validateClone(dir, sha)
   // Asked again: the tests take minutes, long enough for a chat to have started.
   refuseWhileBusy('The version is ready and the app was not touched: run this again when they are done')
   const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)
@@ -266,7 +285,7 @@ const promote = async () => {
   }
 
   pointAt(current, dir)
-  applyRelink(planRelink({ profileDir, fromRoots: staleRoots(tree), toRoot: current }))
+  applyRelink(relink())
   const satellites = readJson(join(dir, 'docs', 'beta', 'satellites.json'), {})
   const reasons = installerReasons({ profileDir, toRoot: current, core: (satellites.socle?.bundles ?? []).map((b) => b.nom) })
   if (reasons.length > 0) {
@@ -306,11 +325,11 @@ const rollback = async () => {
 
 // `pulse`: only the menu-bar widget step, without promoting anything (to bring it back by hand).
 const pulse = () => { say('menu-bar widget : ' + pulseHelper()) }
-const commands = { status, promote, rollback, pulse }
+const commands = { status, stage, promote, rollback, pulse }
 // --force acknowledges busy chats, not loss of the process that owns the rollback.
 if (process.env.DSH_SESSION_ID && flag('--apply') && ['promote', 'rollback'].includes(words[0])) {
   stop('Cannot restart from a hosted chat. Use Maintenance for a detached update or an external terminal for rollback. Nothing was changed.')
 }
-if (!Object.hasOwn(commands, words[0] ?? '')) stop('Usage: node scripts/stable.mjs status | promote [ref] [--apply] | rollback [--apply] | pulse', 64)
+if (!Object.hasOwn(commands, words[0] ?? '')) stop('Usage: node scripts/stable.mjs status | stage <full commit> | promote [ref] [--apply] | rollback [--apply] | pulse', 64)
 if (!existsSync(join(profileDir, 'package.json'))) stop('No DSH profile at ' + profileDir)
 await commands[words[0]]()
