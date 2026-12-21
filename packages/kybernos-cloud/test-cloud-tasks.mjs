@@ -110,6 +110,22 @@ const world = (opts = {}) => {
 }
 
 {
+  // « Effacer » takes the finished tasks off the card for good, and leaves the running ones alone.
+  const w = world({ jobs: { [J1]: { status: 'claimed' }, [J2]: { status: 'done' } } })
+  w.tasks.add({ id: J1, workspace: WS, thread: TH, title: 'a', startedAt: w.now() })
+  w.tasks.add({ id: J2, workspace: WS, thread: TH, title: 'b', startedAt: w.now() })
+  await w.tasks.refresh()
+  assert.equal(w.tasks.view().tasks.length, 2)
+  assert.deepEqual(w.tasks.dismiss(), { ok: true })
+  const left = w.tasks.view().tasks
+  assert.deepEqual(left.map((x) => x.id), [J1], 'only the finished task is dropped')
+  assert.deepEqual(w.stored().map((x) => x.id), [J1], 'the stored list forgets it too')
+  const again = world({ stored: w.stored(), jobs: { [J1]: { status: 'claimed' } } })
+  assert.deepEqual(again.tasks.view().tasks.map((x) => x.id), [J1], 'it stays gone after a restart')
+  ok('« Effacer » drops the finished tasks for good and keeps the running ones')
+}
+
+{
   // The stored list survives a restart, is cut to 20 and to a day, and a broken file reads as nothing.
   const w = world({ jobs: {} })
   for (let i = 0; i < TASKS_MAX + 5; i++) w.tasks.add({ id: '00000000-0000-4000-8000-' + String(i).padStart(12, '0'), workspace: WS, thread: TH, title: 't' + i, startedAt: w.now() })

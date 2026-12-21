@@ -70,6 +70,11 @@ const used = new Set([...clientSource.matchAll(/\bt\('([A-Za-z][A-Za-z0-9_]*)'\)
 assert.deepEqual([...used].filter((k) => frKeys.has(k) !== true), [], 'cles fr manquantes')
 assert.deepEqual([...used].filter((k) => enKeys.has(k) !== true), [], 'cles en manquantes')
 sok(String(used.size) + ' cles litterales presentes en fr ET en')
+// The « Cloud tasks » card offers to clear the finished tasks: the control, the route and both labels are wired.
+for (const needle of ["'data-kb': 'cloud-tasks-dismiss'", "'/kybernos-cloud/tasks/dismiss'", "ctDismiss: 'Effacer'", "ctDismiss: 'Clear'"]) {
+  assert.ok(clientSource.includes(needle), 'nettoyage des taches terminees manquant: ' + needle)
+}
+sok('la carte Taches dans le cloud peut effacer les taches terminees (fr et en)')
 // « Open the console in your browser » is gone: it asked the server for a link the old stack does not have (the tab opened, then closed with no word) and
 // it repeated « Teams settings ». The menu has ONE entry for the team console, and nothing in the client opens a tab for it.
 for (const needle of ["entree('space-browser'", "menuTeamsBrowser", "onSpaceBrowser", "ouvrirEspaceNavigateur", "window.open('', '_blank')"]) {

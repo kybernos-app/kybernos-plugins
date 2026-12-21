@@ -200,5 +200,13 @@ export function createCloudTasks (deps) {
         return { ok: true, state: t.state }
       } catch (e) { return { ok: false, error: 'refused' } }
     },
+    /** « Effacer »: drops the tasks that are over from the card (the running ones stay), and remembers it across a restart. */
+    dismiss () {
+      try {
+        list = all().filter((t) => !FINAL.has(t.state))
+        persist()
+        return { ok: true }
+      } catch (e) { return { ok: false, error: 'refused' } }
+    },
   }
 }

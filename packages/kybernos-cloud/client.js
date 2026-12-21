@@ -717,6 +717,7 @@ window.__ModuleLoader__.load({
         caRegion: 'Accords demandés par ton ordinateur cloud',
         ctRegion: 'Tâches dans le cloud',
         ctSummary: 'Tâches dans le cloud · {n} en cours · {d} terminée(s)',
+        ctDismiss: 'Effacer',
         ctWaiting: 'En attente',
         ctRunning: 'En cours',
         ctDone: 'Terminée',
@@ -1587,6 +1588,7 @@ window.__ModuleLoader__.load({
         caRegion: 'OKs your cloud computer asks for',
         ctRegion: 'Cloud tasks',
         ctSummary: 'Cloud tasks · {n} running · {d} finished',
+        ctDismiss: 'Clear',
         ctWaiting: 'Waiting',
         ctRunning: 'Running',
         ctDone: 'Done',
@@ -7016,6 +7018,17 @@ ${PADLOCK_CSS}
                     read()
                   })
               }
+              const dismiss = () => {
+                setBusy('dismiss')
+                fetch('/kybernos-cloud/tasks/dismiss', { method: 'POST', credentials: 'same-origin' })
+                  .then((r) => r.json()).catch(() => ({ ok: false }))
+                  .then((j) => {
+                    setBusy('')
+                    // The server dropped the finished ones: take them off the card at once, the next read brings what is left.
+                    if (j !== null && typeof j === 'object' && j.ok === true) setItems((prev) => prev.filter((x) => x.state === 'waiting' || x.state === 'running' || x.state === 'stopping'))
+                    read()
+                  })
+              }
               if (items.length === 0) return null
               const LABEL = { waiting: 'ctWaiting', running: 'ctRunning', stopping: 'ctStopping', done: 'ctDone', failed: 'ctFailed', stopped: 'ctStopped' }
               // A step in words: the tool is a closed code (kyby-steps.mjs), the label a name. A step with no tool (kept by an older version) is its label.
@@ -7034,6 +7047,7 @@ ${PADLOCK_CSS}
               return h('div', { role: 'region', 'aria-label': t('ctRegion'), 'data-kb': 'cloud-tasks', className: 'kbba', 'data-kind': 'cloud-tasks', 'data-tone': 'info' },
                 h('div', { className: 'kbctask-head' },
                   h('p', { className: 'kbba-title kbctask-name', 'data-kb': 'cloud-tasks-summary' }, summary),
+                  items.length - live > 0 ? h('button', { type: 'button', className: 'kbba-link', 'data-kb': 'cloud-tasks-dismiss', disabled: busy === 'dismiss', onClick: dismiss }, t('ctDismiss')) : null,
                   h('button', { type: 'button', className: 'kbba-link', 'aria-expanded': open ? 'true' : 'false', 'data-kb': 'cloud-tasks-toggle', onClick: () => setOpen(!open) }, open ? t('ctClose') : t('ctOpen'))),
                 open ? items.map((x) => h('div', { key: x.id, className: 'kbctask-row', 'data-kb': 'cloud-task', 'data-state': x.state },
                   h('div', { className: 'kbctask-head' },
