@@ -41,8 +41,27 @@ export const offersDocument = (change = {}) => ({
       trial: { days: 7, usd: '0.50', level: 'starter', keep_days: 7 },
     },
     {
-      key: 'team', kind: 'team', model: 'seat_bands', sort: 2, plan_version: 3, copy: { en: { name: 'Team' } }, currencies: ['EUR'], seats: { min: 2, max: 50 },
-      components: [{ key: 'band:0', copy: { en: { name: '2-10 seats' } }, access_tier: 2, features: ['team.members'], prices: { EUR: { month: '29.00' } }, up_to: 10, price_mode: 'unit' }],
+      key: 'team', kind: 'team', model: 'seat_bands', sort: 2, plan_version: 3, copy: { en: { name: 'Team' } }, currencies: ['EUR', 'USD'], seats: { min: 2, max: 999 },
+      components: [
+        // The Team grid of 2026-12-18 (catalogue/team.json): one band from 2 to 999 seats, 49 a month per seat (39 on a yearly commitment), in EUR and USD, each with its own
+        // 2x4g computer and 20.00 of credit a month.
+        {
+          key: 'band:0', copy: { en: { name: 'Per seat' } }, access_tier: 2,
+          features: ['team.members', 'team.lessons', 'team.skills', 'team.automations', 'byok', 'connections', 'hosted_runs', 'computers', 'computers.always_on', 'calls.agent', 'mcp.kaby'],
+          usage_multiple: 2, budgets: { all: '20.00' }, computer: { shape: '2x4g', disk_gb: 25 },
+          prices: { EUR: { year: '39.00', month: '49.00' }, USD: { year: '39.00', month: '49.00' } },
+          up_to: 999, price_mode: 'unit',
+        },
+      ],
+      shared_computer: { shape: '2x4g', disk_gb: 25 },
+      extra_computers: [
+        { key: 'machine-2', copy: { en: { name: 'Computer 2 GB' } }, computer: { shape: '2x2g', disk_gb: 10 }, usd: '0.00', prices: { EUR: { year: '9.00', month: '11.00' }, USD: { year: '9.00', month: '11.00' } } },
+        { key: 'machine-2-credit', copy: { en: { name: 'Computer 2 GB with credit' } }, computer: { shape: '2x2g', disk_gb: 10 }, usd: '10.00', prices: { EUR: { year: '19.00', month: '24.00' }, USD: { year: '19.00', month: '24.00' } } },
+        { key: 'machine-4', copy: { en: { name: 'Computer 4 GB' } }, computer: { shape: '2x4g', disk_gb: 25 }, usd: '0.00', prices: { EUR: { year: '19.00', month: '24.00' }, USD: { year: '19.00', month: '24.00' } } },
+        { key: 'machine-4-credit', copy: { en: { name: 'Computer 4 GB with credit' } }, computer: { shape: '2x4g', disk_gb: 25 }, usd: '20.00', prices: { EUR: { year: '39.00', month: '49.00' }, USD: { year: '39.00', month: '49.00' } } },
+        { key: 'machine-8', copy: { en: { name: 'Computer 8 GB' } }, computer: { shape: '4x8g', disk_gb: 50 }, usd: '0.00', prices: { EUR: { year: '38.00', month: '47.00' }, USD: { year: '38.00', month: '47.00' } } },
+        { key: 'machine-8-credit', copy: { en: { name: 'Computer 8 GB with credit' } }, computer: { shape: '4x8g', disk_gb: 50 }, usd: '40.00', prices: { EUR: { year: '78.00', month: '98.00' }, USD: { year: '78.00', month: '98.00' } } },
+      ],
     },
     {
       key: 'topup', kind: 'topup', model: 'amount', sort: 3, plan_version: 3, copy: { en: { name: 'Top-up' } }, currencies: ['EUR', 'USD'],

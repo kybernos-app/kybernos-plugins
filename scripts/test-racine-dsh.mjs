@@ -11,6 +11,7 @@
 // Usage : node scripts/test-racine-dsh.mjs   (0 = tout vert)
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { racineDeclaree, basesPossibles, resoudreCopie, versionDuMoteur } from './racine-dsh.mjs'
@@ -30,7 +31,7 @@ verifie('--dsh suivi d\'une option ne déclare rien', racineDeclaree(['--dsh', '
 verifie('--dsh vide ne déclare rien', racineDeclaree(['--dsh', '   ']) === null)
 verifie('--dsh --check ne mange pas l\'option suivante', racineDeclaree(['--check', '--dsh']) === null)
 verifie('--dsh relatif est résolu en absolu', racineDeclaree(['--dsh', '.']) === resolve('.'))
-verifie('--dsh est lu même après --check', racineDeclaree(['--check', '--dsh', '/tmp/x']) === '/tmp/x')
+verifie('--dsh est lu même après --check', racineDeclaree(['--check', '--dsh', join(tmpdir(), 'x')]) === join(tmpdir(), 'x'))
 
 // ── 2. les bases mesurées sous DSH 0.1.7 ────────────────────────────────────
 const PKG = '@deepseek-ai/dsh-client-ui-workspace'
@@ -119,7 +120,7 @@ for (const [script] of SCRIPTS) {
 // aller AU-DELÀ du contrôle de racine (donc sortir en 1 — écart mesuré — et
 // jamais en 2, qui est le refus de racine). C'est ce qui distingue « j'ai
 // regardé la copie que tu m'as donnée » de « j'ai cherché ailleurs ».
-const banc = join('/tmp', 'kb-racine-banc-' + process.pid)
+const banc = join(tmpdir(), 'kb-racine-banc-' + process.pid)
 try {
   for (const [, cible, autres = []] of SCRIPTS) for (const paquet of [cible].concat(autres)) mkdirSync(join(banc, 'node_modules', paquet), { recursive: true })
   for (const [script] of SCRIPTS) {

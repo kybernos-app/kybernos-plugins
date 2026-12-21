@@ -318,6 +318,7 @@ console.log('« New chat » and the keyboard that goes down (the 7 Nov defect: t
   globalThis.window.visualViewport = vv
   globalThis.window.innerHeight = 880
   globalThis.window.innerWidth = 406
+  dom.doc.documentElement = { style: { setProperty () {} }, toggleAttribute (key, active) { this[key] = active } }
   plugin.apply({ effect: (fn) => fn() })
   const comp = dom.listeners.find((l) => l.ev === 'focusin' && l.cap === true)
   const down = dom.listeners.find((l) => l.ev === 'pointerdown' && l.cap === true)
@@ -343,6 +344,19 @@ console.log('« New chat » and the keyboard that goes down (the 7 Nov defect: t
   down.fn({ target: newBtn }); dom.doc.activeElement = rot; comp.fn({ target: rot })
   vv.width = 880; globalThis.window.innerHeight = 406; resize(406); vv.width = 406; globalThis.window.innerHeight = 880; resize(880)
   check('a turn of the screen (the viewport changes width) is not taken for a keyboard going down', rot.blurs === 0, rot.blurs)
+  const values = {}
+  dom.doc.documentElement.style.setProperty = (key, value) => { values[key] = value }
+  globalThis.window.matchMedia = query => ({ matches: query.includes('pointer: coarse') })
+  vv.width = globalThis.window.innerWidth = 844
+  globalThis.window.innerHeight = 390
+  resize(170)
+  check('a landscape phone uses the mobile layout above the keyboard', values['--kbmob-kbd'] === '220px' && values['--kbmob-vvh'] === '170px', values)
+  check('the input leaves room for the header', dom.doc.documentElement['data-kbmob-compact-input'] === true)
+  resize(390)
+  check('closing the keyboard restores the input', dom.doc.documentElement['data-kbmob-compact-input'] === false)
+  globalThis.window.matchMedia = () => ({ matches: false })
+  resize(170)
+  check('a short desktop window keeps its normal layout', values['--kbmob-kbd'] === '0px' && values['--kbmob-vvh'] === '100dvh', values)
   delete globalThis.window.visualViewport
 }
 

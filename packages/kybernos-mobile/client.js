@@ -822,7 +822,9 @@ window.__ModuleLoader__.load({
               let kbdUp = false
               const sync = () => {
                 try {
-                  const covered = phone() ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0
+                  // Match the CSS layout, including touch phones rotated beyond the narrow drawer breakpoint.
+                  const mobileLayout = window.matchMedia(MEDIA).matches
+                  const covered = mobileLayout ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0
                   // the keyboard that « New chat » raised goes down (Back, or the key that hides it) while the field it gave the focus to still has it: the field lets go, no caret left in a field with no keyboard
                   if (Math.round(vv.width) !== fullW) { fullW = Math.round(vv.width); fullH = 0 }   // a turn of the screen is not a keyboard
                   fullH = Math.max(fullH, Math.round(vv.height))
@@ -830,13 +832,14 @@ window.__ModuleLoader__.load({
                   if (kbdUp && !up && granted) { granted = false; dropKeyboard() }
                   kbdUp = up
                   root.style.setProperty('--kbmob-kbd', covered + 'px')
-                  root.style.setProperty('--kbmob-vvh', phone() ? Math.round(vv.height) + 'px' : '100dvh')
+                  root.style.setProperty('--kbmob-vvh', mobileLayout ? Math.round(vv.height) + 'px' : '100dvh')
+                  root.toggleAttribute('data-kbmob-compact-input', mobileLayout && vv.height < 270)
                 } catch (err) { /* no measure: the sheet stays where the engine put it */ }
               }
               vv.addEventListener('resize', sync)
               vv.addEventListener('scroll', sync)
               sync()
-              undo.push(() => { try { vv.removeEventListener('resize', sync); vv.removeEventListener('scroll', sync); root.style.removeProperty('--kbmob-kbd'); root.style.removeProperty('--kbmob-vvh') } catch (err) { /* gone */ } })
+                undo.push(() => { try { vv.removeEventListener('resize', sync); vv.removeEventListener('scroll', sync); root.style.removeProperty('--kbmob-kbd'); root.style.removeProperty('--kbmob-vvh'); root.removeAttribute('data-kbmob-compact-input') } catch (err) { /* gone */ } })
             }
           } catch (err) { /* no visual viewport */ }
           // The notices mobile.css keeps above the composer card (a connected app's question, the quota warning): the chat keeps room for them, from their measured height.

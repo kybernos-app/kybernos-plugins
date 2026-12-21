@@ -1636,6 +1636,16 @@ const CSS = `
 .kb2-footbtn:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
 .kb2-footlabel{white-space:nowrap}
 .kbg-search input,.kbg-root input{box-sizing:border-box;max-width:100%}
+/* Keep native question actions large enough to tap without changing desktop controls. */
+@media (max-width:700px){
+  [data-question-key] footer{flex-wrap:wrap;row-gap:4px}
+  [data-question-key] footer button{min-height:44px;min-width:44px;flex-shrink:0}
+  [data-question-key] footer > :last-child{margin-inline-start:auto;flex-wrap:wrap;justify-content:flex-end}
+}
+@media (max-width:380px){
+  [data-question-key] footer{display:flex;flex-direction:column;align-items:center}
+  [data-question-key] footer > :last-child{margin-inline:0;justify-content:center}
+}
 .kb4-menu{display:flex;flex-direction:column;padding-bottom:.3em;font-size:var(--dsh-content-font-size,13px);width:100%;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;overscroll-behavior:contain}
 .kb4-newchat{display:flex;align-items:center;gap:.75em;width:100%;margin:.2em 0 .55em;padding:.5em .9em;border:none;border-radius:.95em;background:var(--dsw-alias-brand-primary, var(--dsw-alias-button-primary-fill));color:var(--dsw-alias-label-primary-foreground, var(--dsw-alias-bg-base));cursor:pointer;text-align:left;font:inherit}
 .kb4-newchat:hover{filter:brightness(1.06)}
@@ -1780,6 +1790,11 @@ html:not([data-windows-titlebar]) [class*="_root"]:not([class*="_collapsed"]) > 
    On aligne la ligne en haut et on la laisse prendre la hauteur de son contenu. */
 [class*="collapsed"] [class*="panelRow"]:has(.kb4-menu){align-items:flex-start !important;justify-content:flex-start !important;min-height:0 !important;height:auto !important;overflow:visible !important}
 [class*="collapsed"] .kb4-menu{flex:0 0 auto;min-height:0;padding-bottom:2px}
+/* In a short rail the account footer otherwise covers the last navigation buttons. */
+@media (max-height:540px){
+  [class*="_collapsed"] [class*="_scrollArea"]:has(.kb4-menu){overflow-y:auto;overflow-x:hidden;scrollbar-width:none;overscroll-behavior:contain}
+  [class*="_collapsed"] [class*="_scrollArea"] .kb4-menu{overscroll-behavior:auto}
+}
 [class*="collapsed"] .kb4-menu .kb4-ncwrap{height:auto}
 [class*="collapsed"] .kb4-menu .kb4-ncwrap{width:36px;margin:0 auto}
 [class*="collapsed"] .kb4-menu .kb4-split .kb4-newchat{width:36px;height:36px;margin:0;padding:0;justify-content:center;border-radius:12px}

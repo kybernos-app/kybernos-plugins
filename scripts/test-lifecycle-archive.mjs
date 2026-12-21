@@ -180,6 +180,16 @@ if (a.startsWith('prefix -g')) { console.log(process.env.FAKE_NPM_PREFIX); proce
 if (a.startsWith('root -g')) { console.log(require('path').join(process.env.FAKE_NPM_PREFIX, 'lib', 'node_modules')); process.exit(0) }
 process.exit(1)`)
   fake('pnpm', `console.log('11.0.0')`)
+  // A disposable home must not query or reconfigure the user's real launchd domain.
+  // Model an unloaded service and an empty disabled list. Record any other request.
+  const unexpectedLaunchctl = join(RACINE, 'unexpected-launchctl')
+  if (process.platform === 'darwin') fake('launchctl', `
+    const verb = process.argv[2]
+    if (verb === 'print-disabled') process.exit(0)
+    if (verb === 'print') process.exit(1)
+    require('node:fs').appendFileSync(${JSON.stringify(unexpectedLaunchctl)}, verb + '\\n')
+    process.exit(1)
+  `)
 
   const HOME = join(RACINE, 'home')
   const DSH_HOME = join(HOME, '.dsh')
@@ -356,6 +366,7 @@ process.exit(1)`)
   ok('a corrupt lock file is stale too', r.status === 0 && existsSync(verrouFichier) === false, sortie(r).slice(-300))
   r = lancer(v2, ['upgrade', '--source', v2])
 
+  if (process.platform === 'darwin') ok('no launchd changes were requested', !existsSync(unexpectedLaunchctl))
   writeFileSync(join(dossierTar, 'bon', '..tar.gz'), octets)
   ok('an archive whose NAME would resolve to the paquets folder itself is refused before anything is deleted', lancer(v2, ['upgrade', '--source', join(dossierTar, 'bon', '..tar.gz')]).status === 1 && existsSync(installe) && verif(installe).ok === true)
 }
