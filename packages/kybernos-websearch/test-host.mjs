@@ -50,7 +50,7 @@ const svc = createWebSearch(makeIo())
 ok('the provider has the id the profile patch pins', svc.provider.id === PROVIDER_ID && PROVIDER_ID === 'kybernos-search')
 ok('the provider is usable out of the box (free engines on)', svc.provider.available() === true)
 let st = await svc.state()
-ok('state lists the 15 engines in the default order, free ones configured', st.engines.length === 15 && st.engines[0].id === 'searxng' && st.engines.find((e) => e.id === 'brave-web').configured === true)
+ok('state lists the 16 engines in the default order, free ones configured', st.engines.length === 16 && st.engines[0].id === 'searxng' && st.engines.find((e) => e.id === 'brave-web').configured === true)
 ok('state: keyed engines are not configured until a key is there; the encyclopedia is off', st.engines.find((e) => e.id === 'tavily').configured === false && st.engines.find((e) => e.id === 'wikipedia').enabled === false)
 ok('state says whether DSH is pinned to this provider', st.pinned === PROVIDER_ID && st.registered === true)
 
@@ -66,7 +66,7 @@ ok('the provider searches through the keyed engine first and returns the seam\'s
 ok('the key reached the request (header), not the page', calls.some((c) => c.init.headers && JSON.stringify(c.init.headers).includes(SECRET)))
 
 svc.update({ order: ['wikipedia', 'tavily'], enabled: { wikipedia: false }, domains: 'example.org' })
-ok('update persists through io.write and keeps the full engine list', doc.order[0] === 'wikipedia' && doc.order.length === 15 && doc.domains === 'example.org')
+ok('update persists through io.write and keeps the full engine list', doc.order[0] === 'wikipedia' && doc.order.length === 16 && doc.domains === 'example.org')
 const filtered = await svc.provider.search({ query: 'another query', maxResults: 5 }).catch((e) => e)
 ok('the domain filter now removes the only result: every engine "found nothing", that is an error, not a silent empty answer', filtered instanceof Error && filtered.code === 'WEB_PROVIDER_ERROR')
 
@@ -74,7 +74,7 @@ r = await svc.clearKey('TAVILY_API_KEY')
 ok('a key can be removed', r.ok === true && !store.has('TAVILY_API_KEY'))
 const t = await svc.test('brave-web', 'hello')
 ok('the test action returns a result and never throws', t.ok === false && typeof t.kind === 'string')
-ok('available() follows the switches', createWebSearch(makeIo({ read: () => ({ enabled: Object.fromEntries(['searxng', 'custom', 'brave-api', 'tavily', 'serper', 'exa', 'kagi', 'google-pse', 'jina', 'perplexity', 'deepseek', 'brave-web', 'exa-free', 'duckduckgo', 'wikipedia'].map((id) => [id, false])) }) })).provider.available() === false)
+ok('available() follows the switches', createWebSearch(makeIo({ read: () => ({ enabled: Object.fromEntries(['searxng', 'custom', 'brave-api', 'tavily', 'serper', 'exa', 'kagi', 'google-pse', 'jina', 'perplexity', 'octen', 'deepseek', 'brave-web', 'exa-free', 'duckduckgo', 'wikipedia'].map((id) => [id, false])) }) })).provider.available() === false)
 ok('a settings file that is garbage gives the defaults, not an exception', createWebSearch(makeIo({ read: () => { throw new Error('boom') } })).provider.available() === true)
 
 console.log('— routes')
@@ -98,7 +98,7 @@ const call = async (path, req) => { const res = fakeRes(); await route(path).han
 const SAME = { host: '127.0.0.1:3080', origin: 'http://127.0.0.1:3080', cookie: sessionCookie('127.0.0.1:3080') }
 
 let out = await call(ROUTES.state, fakeReq('GET', { host: '127.0.0.1:3080' }))
-ok('GET state answers the state', out.status === 200 && out.json.ok === true && out.json.engines.length === 15)
+ok('GET state answers the state', out.status === 200 && out.json.ok === true && out.json.engines.length === 16)
 out = await call(ROUTES.state, fakeReq('GET', { host: 'attacker.example:3080' }))
 ok('a foreign Host is refused on a read too (DNS rebinding)', out.status === 403)
 out = await call(ROUTES.state, fakeReq('POST', { host: '127.0.0.1:3080' }))

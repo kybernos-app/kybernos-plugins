@@ -82,7 +82,7 @@ try {
   await press('[data-act="more"]')
   await sleep(400)
   const list = await rows()
-  check('15 engines once unfolded, the person\'s own address first among the folded', list.length === 15 && list.find((r) => r.id === 'searxng') !== undefined, list.map((r) => r.id))
+  check('16 engines once unfolded, the person\'s own address first among the folded', list.length === 16 && list.find((r) => r.id === 'searxng') !== undefined, list.map((r) => r.id))
   check('free engines say No key, keyed ones Key, address ones Address', list.find((r) => r.id === 'exa-free').badge === 'No key' && list.find((r) => r.id === 'tavily').badge === 'Key' && list.find((r) => r.id === 'searxng').badge === 'Address', list.slice(0, 3))
   check('a keyed engine with no key says so', /Key missing/.test(list.find((r) => r.id === 'tavily').status), list.find((r) => r.id === 'tavily'))
   check('the encyclopedia is drawn as off exactly when it is off', list.find((r) => r.id === 'wikipedia').off === !wikiWasOn)

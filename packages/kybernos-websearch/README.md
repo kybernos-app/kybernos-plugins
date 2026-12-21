@@ -37,6 +37,7 @@ every engine did, and then the model is told which ones and what to do, not what
 | SearXNG (`searxng`) | the address of your instance | not played (no instance). Public instances were measured to refuse JSON or answer 429, so there is no default one |
 | Custom address (`custom`) | an address, key optional | offline only. OpenWebUI's "external search" contract: `POST {query, count}`, `[{link, title, snippet}]` |
 | Brave Search API, Tavily, Serper, Exa (API), Kagi, Google Programmable Search, Jina, Perplexity | a key (+ the engine id for Google) | **not played** (no keys): request and answer shapes are from each provider's public documentation and OpenWebUI's open source, and the offline tests assert both |
+| Octen (`octen`) | `OCTEN_API_KEY` | not played (no key). Request and answer shape from Octen's public API reference (`POST /search`, Bearer or `x-api-key`), asserted offline |
 | DeepSeek native search (`deepseek`) | `DEEPSEEK_API_KEY` | not played. The engine's own default (one model turn per search), kept so a DeepSeek user loses nothing |
 
 Looked at and **not shipped** because a script gets nothing usable from them: Bing's HTML page (returns unrelated
@@ -64,7 +65,7 @@ results to a client without a browser session), Mojeek's HTML page (a script cha
   pin comes back. The page shows a banner when DSH is pinned elsewhere or the provider is not registered.
 - **Keys** go to DSH's credentials store (the same one the Models page writes) under the conventional names
   `BRAVE_API_KEY`, `TAVILY_API_KEY`, `SERPER_API_KEY`, `EXA_API_KEY`, `KAGI_API_KEY`, `GOOGLE_PSE_API_KEY`,
-  `JINA_API_KEY`, `PERPLEXITY_API_KEY`, `DEEPSEEK_API_KEY`, `KYBERNOS_WEBSEARCH_CUSTOM_KEY`. A key you already exported
+  `JINA_API_KEY`, `PERPLEXITY_API_KEY`, `OCTEN_API_KEY`, `DEEPSEEK_API_KEY`, `KYBERNOS_WEBSEARCH_CUSTOM_KEY`. A key you already exported
   in the shell or in `~/.dsh/.env` is found without being entered again. The page is told *whether* a key is there,
   never what it is; the key route only accepts these names.
 - **Settings** live in `<DSH_HOME>/kybernos/websearch/settings.json` (no secret in it).

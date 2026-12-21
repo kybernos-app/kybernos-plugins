@@ -34,6 +34,7 @@ window.__ModuleLoader__.load({
         'google-pse': { name: 'Google Programmable Search', fr: 'Google, limité aux sites que tu choisis.', en: 'Google, limited to the sites you choose.' },
         jina: { name: 'Jina Search', fr: 'Recherche avec contenu des pages.', en: 'Search with page content.' },
         perplexity: { name: 'Perplexity Search', fr: 'API de recherche de Perplexity.', en: 'Perplexity’s search API.' },
+        octen: { name: 'Octen', fr: 'Recherche web temps réel pour agents.', en: 'Real-time web search for agents.' },
         deepseek: { name: { fr: 'Recherche native DeepSeek', en: 'DeepSeek native search' }, fr: 'Le moteur d’origine de Kybernos : un tour de modèle par recherche.', en: 'Kybernos’s own default: one model turn per search.' },
         'brave-web': { name: 'Brave Search', fr: 'La page de résultats de Brave, sans clé. Peut demander un captcha.', en: 'Brave’s results page, no key. May ask for a captcha.' },
         'exa-free': { name: 'Exa', fr: 'Quota gratuit d’Exa, sans clé.', en: 'Exa’s free quota, no key.' },

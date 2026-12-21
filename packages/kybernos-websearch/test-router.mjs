@@ -225,7 +225,7 @@ ok('explain(): only engine ids and fixed phrases', !/https?:/.test(explain([{ id
 console.log('— settings')
 {
   const s = normalizeSettings({ order: ['tavily', 'nope', 'tavily', 'brave-web'], enabled: { tavily: false, 'brave-web': 'yes' }, searxngUrl: 'ftp://x', customUrl: 'https://u.example/q', googleCx: 'bad cx!', wikiLang: 'FR', domains: 'a.com, !b.com', cacheMinutes: 999, timeoutS: 0 })
-  ok('order keeps the known ids once, then appends the missing ones in default order', s.order[0] === 'tavily' && s.order[1] === 'brave-web' && s.order.length === 15 && new Set(s.order).size === 15)
+  ok('order keeps the known ids once, then appends the missing ones in default order', s.order[0] === 'tavily' && s.order[1] === 'brave-web' && s.order.length === 16 && new Set(s.order).size === 16)
   ok('enabled is a boolean per engine; unknown values fall back to the default', s.enabled.tavily === false && s.enabled['brave-web'] === true && s.enabled.wikipedia === false)
   ok('addresses must be http(s), ids and languages must look like ids and languages', s.searxngUrl === '' && s.customUrl === 'https://u.example/q' && s.googleCx === '' && s.wikiLang === 'en')
   ok('numbers are clamped', s.cacheMinutes === 60 && s.timeoutS === 3 && s.domains === 'a.com, !b.com')
