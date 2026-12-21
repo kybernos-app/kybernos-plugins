@@ -21926,7 +21926,7 @@
    ],
    "origin": "suite-kpm-07 / change / Plan canonique",
    "proposal": "G-SOURCE",
-   "condition": "Review required; not approved for execution"
+   "condition": "Review required; not approved for execution; governance only"
   },
   {
    "id": "0.817",
@@ -21943,7 +21943,7 @@
    ],
    "origin": "suite-kpm-07 / change / Génération",
    "proposal": "G-LOSS",
-   "condition": "Review required; not approved for execution"
+   "condition": "Review required; not approved for execution; governance only"
   },
   {
    "id": "A.20",
@@ -22063,8 +22063,9 @@
     "ux-bug-hunter",
     "webapp-testing"
    ],
-   "origin": "Review Dec 21",
-   "proposal": "T16"
+   "origin": "KPM / golden_demande",
+   "proposal": "T16",
+   "condition": "Review required; not approved for execution"
   },
   {
    "id": "A.711",
@@ -22081,8 +22082,9 @@
     "ux-bug-hunter",
     "webapp-testing"
    ],
-   "origin": "Review Dec 21",
-   "proposal": "T12"
+   "origin": "KPM / golden_demande",
+   "proposal": "T12",
+   "condition": "Review required; not approved for execution"
   },
   {
    "id": "A.712",
@@ -22099,8 +22101,9 @@
     "ux-bug-hunter",
     "webapp-testing"
    ],
-   "origin": "Review Dec 21",
-   "proposal": "GAP-WEB-16"
+   "origin": "KPM / golden_demande",
+   "proposal": "GAP-WEB-16",
+   "condition": "Review required; not approved for execution"
   },
   {
    "id": "A.800",
@@ -22769,8 +22772,9 @@
    "skills": [
     "recette-kybernos"
    ],
-   "origin": "Review Dec 21",
-   "proposal": "CG-PROP-T07.6"
+   "origin": "KPM / case_proposal",
+   "proposal": "CG-PROP-T07.6",
+   "condition": "Review required; not approved for execution"
   },
   {
    "id": "F.9",
@@ -22889,7 +22893,7 @@
    ],
    "origin": "suite-kpm-07 / change / G.29 G.30",
    "proposal": "G-INVITES",
-   "condition": "Review required; not approved for execution"
+   "condition": "Review required; not approved for execution; governance only"
   },
   {
    "id": "H.25",
@@ -23044,8 +23048,9 @@
     "dsh-update-recette",
     "chasse-bugs-ui"
    ],
-   "origin": "Review Dec 21",
-   "proposal": "LIMITE-1"
+   "origin": "KPM / golden_demande",
+   "proposal": "LIMITE-1",
+   "condition": "Review required; not approved for execution"
   },
   {
    "id": "H.711",
@@ -23062,8 +23067,9 @@
     "dsh-update-recette",
     "chasse-bugs-ui"
    ],
-   "origin": "Review Dec 21",
-   "proposal": "VISU-4"
+   "origin": "KPM / golden_demande",
+   "proposal": "VISU-4",
+   "condition": "Review required; not approved for execution"
   },
   {
    "id": "H.811",
@@ -23475,8 +23481,9 @@
    "skills": [
     "recette-kybernos"
    ],
-   "origin": "Review Dec 21",
-   "proposal": "CG-PROP-V12-B1"
+   "origin": "KPM / case_proposal",
+   "proposal": "CG-PROP-V12-B1",
+   "condition": "Review required; not approved for execution"
   },
   {
    "id": "I.830",
@@ -23688,7 +23695,7 @@
    ],
    "origin": "suite-kpm-07 / change / T06.6",
    "proposal": "G-SOON",
-   "condition": "Review required; not approved for execution"
+   "condition": "Review required; not approved for execution; governance only"
   },
   {
    "id": "K.18",
@@ -24793,8 +24800,9 @@
     "dsh-local-recette",
     "plugin-bug-hunter"
    ],
-   "origin": "Review Dec 21",
-   "proposal": "LIMITE-2"
+   "origin": "KPM / golden_demande",
+   "proposal": "LIMITE-2",
+   "condition": "Review required; not approved for execution"
   },
   {
    "id": "K.802",
@@ -25632,8 +25640,9 @@
     "recette-kybernos",
     "chasse-bugs-ui"
    ],
-   "origin": "Review Dec 21",
-   "proposal": "L0-4"
+   "origin": "KPM / golden_demande",
+   "proposal": "L0-4",
+   "condition": "Review required; not approved for execution"
   },
   {
    "id": "M.4",

@@ -68,6 +68,11 @@ for (const key of ['K.18','K.30','M.4','M.10','M.18','M.20','E.14','E.15','H.43'
 const proposals = all.filter(c => c.proposal);
 assert.equal(new Set(proposals.map(c => c.proposal)).size, 48);
 assert.ok(proposals.every(c => c.lifecycle === 'pending_env'));
+assert.ok(proposals.every(c => c.condition?.includes('not approved for execution')));
+assert.equal(proposals.filter(c => c.origin.startsWith('suite-kpm-07 /')).length, 39);
+assert.equal(proposals.filter(c => c.origin === 'KPM / case_proposal').length, 2);
+assert.equal(proposals.filter(c => c.origin === 'KPM / golden_demande').length, 7);
+assert.equal(proposals.filter(c => c.condition.endsWith('governance only')).length, 4);
 const packages = new Set(suite.cases.filter(c => c.phase === 'K').map(c => c.package));
 for (const entry of readdirSync(join(root, 'packages'), {withFileTypes:true})) {
   if (entry.isDirectory() && !entry.name.startsWith('.')) assert.ok(packages.has(entry.name), `Uncovered package: ${entry.name}`);
