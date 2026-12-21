@@ -165,6 +165,21 @@ assert.ok(Math.abs(withCrews.stats.costEur - 0.4) < 1e-9)
 assert.equal(withCrews.stats.tokens.crews, 5000)
 ok('each run is a crew moment with its members, its real model and its cost; a failed run is an error of the chat')
 
+const crewModels = deriveStory(
+  [user(0, 'go', {}), reply(1000, 'done', { inputTokens: 100, outputTokens: 20 }, 'openai', 'gpt-main')],
+  {
+    sessionId: 's',
+    costOf: (provider, model, usage) => (model === 'gpt-main' ? (usage.input + usage.output) / 1e6 : null),
+    runs: [{
+      runId: 'r1', name: 'Sub-agents', startedAt: T0 + 2000, endedAt: T0 + 5000, stopReason: 'completed', declaredFrom: 'subagent-sessions',
+      totals: { durationMs: 3000, failed: 0, tokens: 50, costEur: 0.01 },
+      members: [{ label: 'Scout', outcome: 'completed', actual: { provider: 'deepseek', model: 'flash', tokens: 50, calls: 2, costEur: 0.01 } }],
+    }],
+  }
+)
+assert.deepEqual(crewModels.models.map((m) => [m.model, m.calls, m.tokens, m.costEur]), [['gpt-main', 1, 120, 0.00012], ['flash', 2, 50, 0.01]])
+ok('the model usage counts the sub-agents\' models beside the lead\'s, the lead\'s own model staying first')
+
 // ── an automation chat, and garbage in the log ──────────────────────────────────────────
 const auto = deriveStory([user(0, 'Tick', { kind: 'user', rpcId: 'kb-task-st-abc-1' }), user(MIN, 'Tick', { kind: 'user', rpcId: 'kb-task-st-abc-2' })], { sessionId: 's', runs: [] })
 assert.deepEqual(auto.trigger, { kind: 'automation', rpcId: 'kb-task-st-abc-1' })

@@ -194,6 +194,7 @@ export function deriveStory(events, opts) {
   let lastWork = null
   let lastReply = null
   let selectionSeen = false
+  let primaryKey = null
   // The thinking mode (reasoning effort) the agent's requests are sent with: the chosen one (`model/selection`), else what the
   // last main request carried (`request/header`, the effort actually used). Each answer and model change carries it beside the model.
   let effort = null
@@ -263,6 +264,7 @@ export function deriveStory(events, opts) {
         const cost = costOf(provider, model, usage)
         if (cost === null || cost === undefined) { if (usage.input + usage.output > 0) unpriced += 1 } else costEur = (costEur === null ? 0 : costEur) + cost
         const key = (provider === null ? '' : provider) + '|' + (model === null ? '' : model)
+        primaryKey = key
         if (models[key] === undefined) models[key] = { provider: provider, model: model, calls: 0, tokens: 0, costEur: null }
         models[key].calls += 1
         models[key].tokens += usage.input + usage.output
@@ -287,6 +289,11 @@ export function deriveStory(events, opts) {
       const cfg = isObj(data.header) === true && isObj(data.header.config) === true ? data.header.config : null
       const e = cfg !== null ? str(cfg.reasoningEffort) : null
       if (e !== null) effort = e
+      if (cfg !== null) {
+        const p = str(cfg.provider)
+        const mdl = str(cfg.model)
+        if (p !== null || mdl !== null) primaryKey = (p === null ? '' : p) + '|' + (mdl === null ? '' : mdl)
+      }
       continue
     }
 
@@ -294,6 +301,7 @@ export function deriveStory(events, opts) {
       const provider = str(data.provider)
       const mdl = str(data.model)
       if (mdl === null) continue
+      primaryKey = (provider === null ? '' : provider) + '|' + mdl
       effort = str(data.reasoningEffort)
       push({ kind: 'model', at: at, seq: seq, provider: provider, model: mdl, effort: effort, initial: selectionSeen === false })
       selectionSeen = true
@@ -544,7 +552,8 @@ export function deriveStory(events, opts) {
       members: members.slice(0, MAX_ITEMS).map((m) => ({
         label: str(m.label), phase: str(m.phase), outcome: str(m.outcome), durMs: num(m.durationMs), childId: str(m.childId),
         provider: isObj(m.actual) === true ? str(m.actual.provider) : null, model: isObj(m.actual) === true ? str(m.actual.model) : null,
-        tokens: isObj(m.actual) === true ? num(m.actual.tokens) : null, costEur: isObj(m.actual) === true ? num(m.actual.costEur) : null,
+        tokens: isObj(m.actual) === true ? num(m.actual.tokens) : null, calls: isObj(m.actual) === true ? num(m.actual.calls) : null,
+        costEur: isObj(m.actual) === true ? num(m.actual.costEur) : null,
       })),
     }
     crews.push(crew)
@@ -552,6 +561,29 @@ export function deriveStory(events, opts) {
     if (crew.tokens !== null) crewTokens += crew.tokens
     if (crew.startedAt !== null) moments.push({ id: 'c' + (r + 1), kind: 'crew', at: crew.startedAt, seq: null, endAt: crew.endedAt, crewId: crew.id, status: state })
   }
+  // A crew's members run models of their own: the chat's model usage counts them beside the lead's, never only the lead's.
+  for (let r = 0; r < crews.length; r += 1) {
+    const crew = crews[r]
+    for (let k = 0; k < crew.members.length; k += 1) {
+      const m = crew.members[k]
+      if (m.model === null && m.provider === null) continue
+      const key = (m.provider === null ? '' : m.provider) + '|' + (m.model === null ? '' : m.model)
+      if (models[key] === undefined) models[key] = { provider: m.provider, model: m.model, calls: 0, tokens: 0, costEur: null }
+      const entry = models[key]
+      if (m.calls !== null && m.calls !== undefined) entry.calls += m.calls
+      if (m.tokens !== null && m.tokens !== undefined) entry.tokens += m.tokens
+      if (m.costEur !== null && m.costEur !== undefined) entry.costEur = (entry.costEur === null ? 0 : entry.costEur) + m.costEur
+    }
+  }
+  const modelList = Object.keys(models).map((k) => models[k])
+  modelList.sort((a, b) => {
+    if (primaryKey !== null) {
+      const ap = ((a.provider === null ? '' : a.provider) + '|' + (a.model === null ? '' : a.model)) === primaryKey
+      const bp = ((b.provider === null ? '' : b.provider) + '|' + (b.model === null ? '' : b.model)) === primaryKey
+      if (ap !== bp) return ap === true ? -1 : 1
+    }
+    return (b.tokens - a.tokens) || ((b.costEur || 0) - (a.costEur || 0)) || (b.calls - a.calls)
+  })
   moments.sort((a, b) => (a.at === null ? 0 : a.at) - (b.at === null ? 0 : b.at) || (a.seq === null ? 0 : a.seq) - (b.seq === null ? 0 : b.seq))
   const dropped = moments.length > MAX_MOMENTS ? moments.length - MAX_MOMENTS : 0
   const kept = dropped > 0 ? moments.slice(dropped) : moments
@@ -617,7 +649,7 @@ export function deriveStory(events, opts) {
       toolCalls: toolTotal, deliverables: deliverables.length,
     },
     series: thin,
-    models: Object.keys(models).map((k) => models[k]).sort((a, b) => (b.tokens - a.tokens) || ((b.costEur || 0) - (a.costEur || 0)) || (b.calls - a.calls)),
+    models: modelList,
     connectors: Object.keys(connectors).map((k) => connectors[k]),
     workers: Object.keys(workersMap).map((k) => workersMap[k]),
     crews: crews,
