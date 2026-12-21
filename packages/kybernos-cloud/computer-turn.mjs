@@ -116,7 +116,8 @@ export function createComputerTurn(deps) {
         const mission = input !== null && input !== undefined && typeof input.mission === 'string' ? input.mission.trim() : ''
         if (mission === '') return { ok: false, error: 'mission_vide', hint: 'The mission is empty.' }
         if (mission.length > MISSION_MAX) return { ok: false, error: 'mission_trop_longue', hint: 'The mission is too long: send the essentials, under ' + String(MISSION_MAX) + ' characters.' }
-        const computer = deps.target()
+        const targetExec = exec !== null && exec !== undefined ? exec : (input !== null && input !== undefined && typeof input.sessionId === 'string' && input.sessionId !== '' ? { agent: { session: { id: input.sessionId } } } : null)
+        const computer = deps.target(targetExec)
         if (typeof computer !== 'string' || !UUID.test(computer)) return { ok: false, error: 'aucun_ordinateur_choisi', hint: 'No cloud computer is chosen: the person picks one in the composer\'s menu.' }
         if (typeof deps.paid === 'function') {
           const paid = await deps.paid()
@@ -217,7 +218,7 @@ export function createComputerTurn(deps) {
           }
           if (deps.now() >= deadline) break
         }
-        const waiting = typeof deps.asksWaiting === 'function' ? await deps.asksWaiting().catch(() => 0) : 0
+        const waiting = typeof deps.asksWaiting === 'function' ? await deps.asksWaiting(exec).catch(() => 0) : 0
         const asking = waiting > 0 ? ' It is waiting for the person\'s OK on an action that leaves the computer: they answer it in Kybernos, in the card above the message box. Tell them so.' : ''
         const later = tf !== undefined && tf !== null && jobId !== null ? ' Files it makes will be put in the chat\'s folder, under cloud/, when it is done.' : ''
         const where = th.own === true
@@ -307,10 +308,10 @@ const ASK_DECISIONS = ['allowed', 'allowed_turn', 'denied']
  * what the computer wrote, shown as plain text. deps: `apiCall`, `token()`, `target()` (as above). Never throws.
  */
 export function createComputerAsks (deps) {
-  const list = async () => {
+  const list = async (sessionId) => {
     try {
       const token = deps.token()
-      const computer = deps.target()
+      const computer = deps.target(sessionId)
       if (token === null || typeof computer !== 'string' || !UUID.test(computer)) return { ok: true, approvals: [] }
       const res = await deps.apiCall('/v1/me/approvals', { method: 'GET', token, timeoutMs: 10000 })
       if (res !== null && res !== undefined && res.status === 404) return { ok: true, approvals: [] }
@@ -426,4 +427,3 @@ export async function sheetFilesFolder (sessionId, { creationsFolder, fallback }
   } catch (e) { /* the fallback below */ }
   return fallback()
 }
-

@@ -66,9 +66,13 @@ export const createRuntime = ({ store, provider, now = () => Date.now(), wait = 
   const inUse = new Map()
   const state = () => store.get()
   const serverOf = (id) => { const s = state().servers.find((x) => x.id === id); if (s === undefined) throw new RemoteError('no_server'); return s }
-  const chosen = () => { const s = state(); return s.servers.find((x) => x.id === s.chosen) ?? null }
+  const chosen = (chat) => {
+    const s = state()
+    const id = typeof chat === 'string' && chat !== '' ? s.chosenBySession[chat] : null
+    return s.servers.find((x) => x.id === id) ?? null
+  }
   const ttlOf = (server) => Math.round(server.aloneHours * 3600)
-  const computerOf = (chat) => { const s = chosen(); return s === null ? undefined : state().computers.find((c) => c.chat === chat && c.server === s.id) }
+  const computerOf = (chat) => { const s = chosen(chat); return s === null ? undefined : state().computers.find((c) => c.chat === chat && c.server === s.id) }
   const forget = (computer) => {
     const s = state()
     s.computers = s.computers.filter((c) => c !== computer)
@@ -115,7 +119,7 @@ export const createRuntime = ({ store, provider, now = () => Date.now(), wait = 
     return facts
   }
   const make = async (chat, signal) => {
-    const server = chosen()
+    const server = chosen(chat)
     if (server === null) throw new RemoteError('not_chosen')
     if (state().computers.filter((c) => c.state !== 'asleep').length + starting.size >= LIMITS.computers) throw new RemoteError('too_many_computers')
     const p = await provider(server)
@@ -134,7 +138,8 @@ export const createRuntime = ({ store, provider, now = () => Date.now(), wait = 
   const ensure = (chat, signal) => {
     const have = computerOf(chat)
     if (have !== undefined) return Promise.resolve(have)
-    const key = chat + '|' + state().chosen
+    const server = chosen(chat)
+    const key = chat + '|' + (server === null ? '' : server.id)
     if (!starting.has(key)) starting.set(key, make(chat, signal).finally(() => starting.delete(key)))
     return starting.get(key)
   }

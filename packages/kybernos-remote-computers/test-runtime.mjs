@@ -58,11 +58,12 @@ for (const kind of ['e2b', 'opensandbox']) {
 
     const before = await k.use('computer_exec', { command: 'echo hi' })
     check('no tool works before the person chose the server in « Run on »', before.ok === false && /Run on/.test(before.text) && fake.computers.size === 0, before)
-    check('and the agent is told nothing', promptText(k.host.runtime.chosen()) === '')
-    await k.route('choose', { id: saved.id })
-    check('once chosen, the agent is told where the work goes', /Lab 2/.test(promptText(k.host.runtime.chosen())))
+    check('and the agent is told nothing', promptText(k.host.runtime.chosen('chat-1')) === '')
+    await k.route('choose', { id: saved.id, sessionId: 'chat-1' })
+    check('once chosen, the agent is told where the work goes', /Lab 2/.test(promptText(k.host.runtime.chosen('chat-1'))))
+    check('another chat keeps its own choice', k.host.runtime.chosen('chat-2') === null && promptText(k.host.runtime.chosen('chat-2')) === '')
     // With « do the heavy work there », a real model ran a small calculation on this machine although the person had chosen the server (2026-12-19).
-    check('for short work too, and it may not fall back here unasked', /even short ones/.test(promptText(k.host.runtime.chosen())) && /ask before doing the work here/.test(promptText(k.host.runtime.chosen())))
+    check('for short work too, and it may not fall back here unasked', /even short ones/.test(promptText(k.host.runtime.chosen('chat-1'))) && /ask before doing the work here/.test(promptText(k.host.runtime.chosen('chat-1'))))
 
     const first = await Promise.all([k.use('computer_exec', { command: 'echo "hello $((40 + 2))"; echo oops >&2' }), k.use('computer_exec', { command: 'exit 3' })])
     check('a command answers with its output', first[0].ok === true && /hello 42/.test(first[0].text) && /oops/.test(first[0].text) && /exit code 0/.test(first[0].text), first[0])
@@ -105,6 +106,9 @@ for (const kind of ['e2b', 'opensandbox']) {
     const stopped = await k.use('computer_exec', { command: 'sleep 30' }, { signal: ctl.signal })
     check('Stop ends the wait and the work', stopped.ok === false && Date.now() - t0 < 15000 && k.host.store.get().computers[0].tasks.at(-1).state === 'stopped', stopped)
 
+    const notChosen = await k.use('computer_exec', { command: 'ls' }, { chat: 'chat-2' })
+    check('a chat with no choice of its own does not use the other chat\'s server', notChosen.ok === false && /Run on/.test(notChosen.text), notChosen)
+    await k.route('choose', { id: saved.id, sessionId: 'chat-2' })
     const other = await k.use('computer_exec', { command: 'ls' }, { chat: 'chat-2' })
     check('another chat has its own computer and cannot see the first one\'s tasks', other.ok === true && fake.computers.size === 2 && /No such task/.test((await k.use('computer_list', { task: id }, { chat: 'chat-2' })).text), other)
     await k.route('stop', { id: k.host.runtime.computerOf('chat-2').id })
@@ -141,7 +145,7 @@ for (const kind of ['e2b', 'opensandbox']) {
     check('a web page is not a server', (await k.route('check', { id: saved.id })).error === 'not_this_service')
     fake.fail()
     const removed = await k.route('remove', { id: saved.id })
-    check('removing a server stops its computers and forgets its key', removed.stopped === true && fake.computers.size === 0 && credentials.kept.size === 0 && k.host.store.get().chosen === null)
+    check('removing a server stops its computers and forgets its key', removed.stopped === true && fake.computers.size === 0 && credentials.kept.size === 0 && Object.keys(k.host.store.get().chosenBySession).length === 0)
   } finally { fake.close(); rmSync(dir, { recursive: true, force: true }) }
 }
 
