@@ -14986,30 +14986,33 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       kbPoucesNatifsObserver = new MutationObserver(() => kbCacherPoucesNatifs())
       kbPoucesNatifsObserver.observe(document.body, { childList: true, subtree: true })
     }
-    // ── Badge de goal « Inactive Goal » → « Goal atteint »
-    // Demande du 28/09/2026 : le bundle natif dsh-client-ui-goal (0.2.0) ne
-    // connaît pas d'état « atteint » — un goal terminé reste affiché
-    // « Inactive Goal », ce qui se lit comme une panne. Le plugin réécrit le
-    // badge (barre au-dessus du composer ET carte de tour) quand son texte
-    // exact est « Inactive Goal » : un attribut par nœud évite les
-    // retraitements. « Ongoing » et « Paused » restent natifs. Inerte si le
-    // shell ne pose aucun badge (aucune erreur possible).
+    // The native goal bar and turn card call a completed goal “Inactive Goal”.
+    // Only alias exact leaf labels, once per node; leave paused/ongoing alone.
     let kbGoalBadgeObserver = null
-    const kbRenommerGoalBadge = () => {
-      document.querySelectorAll('span, div').forEach((n) => {
-        if (n.getAttribute('data-kb-goal-badge') === 'alias') return
-        if (n.children.length !== 0) return
-        const t = (n.textContent || '').trim()
-        if (t !== 'Inactive Goal') return
-        n.setAttribute('data-kb-goal-badge', 'alias')
-        n.textContent = kbe('Goal achieved')
-      })
+    const kbGoalBadgeSelector = 'span, div'
+    const kbRenommerGoalBadge = (n) => {
+      if (n.children.length !== 0 || n.getAttribute('data-kb-goal-badge') === 'alias') return
+      if ((n.textContent || '').trim() !== 'Inactive Goal') return
+      n.setAttribute('data-kb-goal-badge', 'alias')
+      n.textContent = kbe('Goal achieved')
     }
     const kbActiverGoalBadge = () => {
       if (kbGoalBadgeObserver !== null || typeof document === 'undefined') return
-      kbRenommerGoalBadge()
-      kbGoalBadgeObserver = new MutationObserver(() => kbRenommerGoalBadge())
-      kbGoalBadgeObserver.observe(document.body, { childList: true, subtree: true })
+      document.querySelectorAll(kbGoalBadgeSelector).forEach(kbRenommerGoalBadge)
+      kbGoalBadgeObserver = new MutationObserver(records => {
+        // A text edit or removal can turn the target itself into a badge.
+        // Only newly inserted elements can introduce other candidate leaves.
+        for (const record of records) {
+          const target = record.type === 'characterData' ? record.target.parentElement : record.target
+          if (target?.isConnected && target.matches(kbGoalBadgeSelector)) kbRenommerGoalBadge(target)
+          for (const node of record.addedNodes) {
+            if (node.nodeType !== 1 || !node.isConnected) continue
+            if (node.matches(kbGoalBadgeSelector)) kbRenommerGoalBadge(node)
+            node.querySelectorAll(kbGoalBadgeSelector).forEach(kbRenommerGoalBadge)
+          }
+        }
+      })
+      kbGoalBadgeObserver.observe(document.body, { childList: true, characterData: true, subtree: true })
     }
     // ── Actions de message révélées au survol du message
     // Demande du 27/09/2026 : copie, lecture, notation « How was this
