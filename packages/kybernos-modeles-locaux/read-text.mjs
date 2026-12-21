@@ -11,7 +11,12 @@ import { join } from 'node:path'
 const LIMIT_MS = 60000
 const broken = () => Object.assign(new Error('cannot read this picture'), { code: 'PICTURE' })
 const run = (cmd, args, { env, signal } = {}) => new Promise((resolve, reject) => {
-  execFile(cmd, args, { timeout: LIMIT_MS, windowsHide: true, maxBuffer: 16 * 1024 * 1024, signal, env: env === undefined ? process.env : { ...process.env, ...env } }, (e, out) => (e === null ? resolve(String(out)) : reject(broken())))
+  execFile(cmd, args, { timeout: LIMIT_MS, windowsHide: true, maxBuffer: 16 * 1024 * 1024, signal, env: env === undefined ? process.env : { ...process.env, ...env } }, (e, out, err) => {
+    if (e === null) return resolve(String(out))
+    const error = broken()
+    if (e.signal === 'SIGSEGV' || String(err).includes('Error: not read')) error.visionFailed = true
+    reject(error)
+  })
 })
 
 // ── Mac ─────────────────────────────────────────────────────────────────────
@@ -23,7 +28,7 @@ function run (argv) {
   if (rep.isNil()) throw new Error('not a picture')
   const each = (req, f) => { const out = []; const r = req.results; if (r.isNil()) return out; for (let i = 0; i < r.count; i++) { const v = f(r.objectAtIndex(i)); if (v !== null) out.push(v) } return out }
   const words = $.VNRecognizeTextRequest.alloc.init
-  words.recognitionLevel = 0; words.usesLanguageCorrection = false; words.recognitionLanguages = $(['fr-FR', 'en-US'])
+  words.recognitionLevel = argv[1] === 'fast' ? 1 : 0; words.usesLanguageCorrection = false; words.recognitionLanguages = $(['fr-FR', 'en-US'])
   const shapes = $.VNDetectTextRectanglesRequest.alloc.init
   const kind = $.VNClassifyImageRequest.alloc.init
   const strokes = $.VNDetectContoursRequest.alloc.init
@@ -132,12 +137,26 @@ export const readText = (bytes, { signal, platform = process.platform, exec = ru
   const from = join(dir, 'in')
   writeFileSync(from, bytes, { mode: 0o600 })
   if (!canReadText(platform)) throw broken()
-  const said = platform === 'darwin'
-    ? await exec('/usr/bin/osascript', ['-l', 'JavaScript', '-e', READ_JXA, from], { signal })
-    : await exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', READ_PS], { env: { KB_IN: from }, signal })
+  let said, fallback = false
+  if (platform === 'darwin') {
+    // On macOS 27 the accurate model can fail inside Vision, even for a valid PNG.
+    // Retry once in a fresh local process. Never retry a bad picture or a cancellation.
+    const read = mode => exec('/usr/bin/osascript', ['-l', 'JavaScript', '-e', READ_JXA, from, mode], { signal })
+    try { said = await read('accurate') } catch (error) {
+      if (!error?.visionFailed || signal?.aborted) throw error
+      fallback = true
+      said = await read('fast')
+    }
+  } else said = await exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', READ_PS], { env: { KB_IN: from }, signal })
   let raw
   try { raw = JSON.parse(said) } catch (e) { throw broken() }
-  return sortOut(platform === 'darwin' ? raw : { ...raw, lines: linesOfWindows(raw) })
+  const result = sortOut(platform === 'darwin' ? raw : { ...raw, lines: linesOfWindows(raw) })
+  // A fast reading is not trusted for redaction: cover the whole of each detected line.
+  if (fallback) {
+    if (result.lines.length === 0) throw broken()
+    for (const line of result.lines) line.doubt = true
+  }
+  return result
 })
 
 /** The same picture with these boxes painted black: { data, mediaType }. The pixels under them are gone. */

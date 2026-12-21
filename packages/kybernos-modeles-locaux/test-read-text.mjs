@@ -36,6 +36,18 @@ console.log('elsewhere, and what goes wrong')
   const code = async (f) => { try { await f(); return '' } catch (e) { return e.code } }
   check('no reader on Linux: said, not thrown at the person', canReadText('linux') === false && await code(() => readText(new Uint8Array(), { platform: 'linux' })) === 'PICTURE')
   check('an answer that is not one', await code(() => readText(new Uint8Array(), { platform: 'darwin', exec: async () => 'oops' })) === 'PICTURE')
+  const modes = []
+  const controller = new AbortController()
+  const exec = async (cmd, args) => {
+    modes.push(args.at(-1))
+    if (args.at(-1) === 'accurate') throw Object.assign(new Error(), { code: 'PICTURE', visionFailed: true })
+    return JSON.stringify(raw())
+  }
+  const read = () => readText(new Uint8Array([1]), { platform: 'darwin', exec, signal: controller.signal })
+  const fallback = await read()
+  check('a Vision failure retries once locally; even confident fallback lines need full coverage', modes.join() === 'accurate,fast' && fallback.lines.length === 2 && fallback.lines.every(line => line.doubt))
+  controller.abort()
+  check('an aborted read never starts the fallback', await code(read) === 'PICTURE' && modes.filter(mode => mode === 'fast').length === 1)
 }
 if (process.platform === 'darwin') {
   console.log('this Mac')
