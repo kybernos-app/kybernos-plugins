@@ -241,7 +241,10 @@ export const parseUiXml = (xml, maxElements = LIMITS.maxUiElements) => {
     const clickable = attrs.clickable === 'true'
     const longClickable = attrs['long-clickable'] === 'true'
     const scrollable = attrs.scrollable === 'true'
-    const editable = /EditText|AutoCompleteTextView/.test(cls) || attrs.focused === 'true'
+    // Buttons and containers also receive focus. Older dumps omit editable.
+    const editable = attrs.editable === undefined
+      ? /(?:EditText|AutoCompleteTextView)$/.test(cls)
+      : attrs.editable === 'true'
     const checkable = attrs.checkable === 'true'
     const checked = attrs.checked === 'true'
     const enabled = attrs.enabled !== 'false'
