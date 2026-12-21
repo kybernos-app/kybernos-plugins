@@ -123,6 +123,10 @@ export async function testDirector ({ receiveMission, sendBack, user } = {}) {
     assert.equal(attempts.filter(x => x.ok).length, 1, JSON.stringify(attempts))
     assert.equal(calls, 1)
     dispose(); assert.equal(globalThis[claim], undefined); start()
+    const effects = () => ({ calls, files: readdirSync(cwd, { recursive: true }).sort() })
+    const beforeReplay = effects()
+    assert.equal((await video.execute(first.args, exec)).ok, false, 'a consumed shot stays consumed after restart')
+    assert.deepEqual(effects(), beforeReplay, 'replay must not generate or add files')
     const second = await status()
     assert.equal(second.shot, 2)
     assert.equal((await video.execute(second.args, exec)).ok, true)
@@ -151,6 +155,10 @@ export async function testDirector ({ receiveMission, sendBack, user } = {}) {
     assert.equal(v2.rev, 2)
     await go({ ...edit, action: 'correct' }, 'stale_revision')
     dispose(); start()
+    assert.deepEqual(await status(), v2)
+    const beforeStale = effects()
+    await go({ action: 'export', film, rev: cut.rev, height: 360 }, 'stale_revision')
+    assert.deepEqual(effects(), beforeStale, 'a stale export must not generate or add files')
     assert.deepEqual(await status(), v2)
     const result = await go({ action: 'export', film, rev: 2, height: 360 })
     assert.equal(result.stage, 'ready')
@@ -306,6 +314,10 @@ export async function testDirector ({ receiveMission, sendBack, user } = {}) {
         // Cloud missions may still plan normal legacy text clips, never refs or over 10s.
         const missionDir = join(root, 'cloud-mission'); mkdirSync(missionDir)
         activeMission = missionDir
+        const lamp = await go({ ...details, title: 'Paper lamp', shots: ['Dusk', 'Light', 'Lamp'].map(action => ({ action, seconds: 10 })) })
+        assert.equal(lamp.quote.usd, '1.26')
+        assert.equal(lamp.stage, 'authorize')
+        assert.equal(refAsked, beforeBad, 'planning three text shots must not request payment')
         await go({ ...details, shots: [{ action: 'x', seconds: 5, reference_images: ['ref-a.jpg'] }] }, 'local_references_only')
         await go({ ...details, shots: [{ action: 'x', seconds: 15 }] }, 'extended_clip_local_only')
         refPrices = [{ id: 'legacy-video', usd: '0.05' }]
