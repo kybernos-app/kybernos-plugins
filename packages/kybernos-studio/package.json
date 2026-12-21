@@ -39,7 +39,7 @@
   ],
   "scripts": {
     "build": "node build-client.mjs",
-    "test": "node build-client.mjs --check && node test-timeline.mjs && node test-store.mjs && node test-random.mjs && node test-contract.mjs && node test-host.mjs && node test-client.mjs && node check-edits.mjs && node check-exports.mjs && node check-render.mjs && node check-monitor.mjs && node check-tracks.mjs && node check-assets.mjs && node check-inspector.mjs && node check-recipes.mjs && node check-notes.mjs && node check-portable.mjs && node check-e2e.mjs && node check-score.mjs && node test-director.mjs"
+    "test": "node build-client.mjs --check && node test-timeline.mjs && node test-store.mjs && node test-random.mjs && node test-contract.mjs && node test-host.mjs && node test-client.mjs && node check-edits.mjs && node check-exports.mjs && node check-render.mjs && node check-monitor.mjs && node check-tracks.mjs && node check-assets.mjs && node check-inspector.mjs && node check-recipes.mjs && node check-notes.mjs && node check-portable.mjs && node check-e2e.mjs && node check-score.mjs && node test-continuity.mjs && node test-director.mjs"
   },
   "engines": {
     "node": ">=22.19"

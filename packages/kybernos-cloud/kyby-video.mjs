@@ -30,8 +30,8 @@ export const DESCRIPTION = 'Makes a short video clip with the account\'s own vid
 export const PARAMETERS = {
   studio_shot: { type: 'string', description: 'Only for a film in Studio: pass the one-use reference from studio_film unchanged, along with its exact shot arguments. Never retry a failed shot.' },
   prompt: { type: 'string', description: 'What the video shows. Up to ' + MAX_PROMPT + ' characters.' },
-  seconds: { type: 'integer', minimum: 1, maximum: HEYGEN_MAX, description: 'Whole seconds (default 5): 5–15 for heygen-video-1, 1–10 otherwise.' },
-  reference_images: { type: 'array', minItems: 1, maxItems: MAX_PICTURES, items: { type: 'string' }, description: 'HeyGen Video 1 only: 1–9 ordered local JPEG/PNG paths relative to this chat (204 KiB total). Sent to the provider after approval. Use <Picture 1>, <Picture 2> etc. in the prompt.' },
+  seconds: { type: 'integer', description: 'Whole seconds (default 5): 5–15 for heygen-video-1, 1–10 otherwise.' },
+  reference_images: { type: 'array', items: { type: 'string' }, description: 'HeyGen Video 1 only: 1–9 ordered local JPEG/PNG paths relative to this chat (204 KiB total). Sent to the provider after approval. Use <Picture 1>, <Picture 2> etc. in the prompt.' },
   aspect_ratio: { type: 'string', description: '16:9, 9:16 or 1:1. Default: the model\'s own.' },
   model: { type: 'string', description: 'A video model\'s id. Leave it out for the account\'s default.' },
   name: { type: 'string', description: 'A short name for the file (letters and digits). Default: the first words of the prompt.' },
@@ -164,9 +164,21 @@ export function videoTool (deps) {
       const quote = costOf(unit, seconds)
       if (!quote || (heygen && !picked?.resolution)) return fail('No confirmed price for this video mode. Nothing was sent. Do not retry or change the request.')
       if (picked.resolution) body.expected_unit_usd = unit
+      const inStudio = a.studio_shot !== undefined || /^studio-film-/i.test(rel)
+      const claimArgs = () => {
+        const { reference_images: pictures, ...request } = body
+        return [exec, a.studio_shot, {
+          ...request, unit, cwd, folder: folderGiven, name: a.name, resolution: picked.resolution,
+          ...(pictures ? { referencePaths: refs, referenceHashes: pictureHashes(pictures) } : {})
+        }]
+      }
+      const studioError = 'Studio could not verify this shot, its approval, or its price. No generation started. Stop and check studio_film status.'
       if (refs !== undefined || seconds > MAX_SECONDS) {
         if (refs) {
           try { body.reference_images = await videoPictures(deps.referenceFs, cwd, refs) } catch { return fail('Use regular JPEG/PNG files inside the working folder, no links and at most 204 KiB combined. Nothing was sent.') }
+        }
+        if (inStudio) {
+          try { await globalThis[Symbol.for('kybernos.filmShot')].preflight(...claimArgs()) } catch { return fail(studioError) }
         }
         const detail = refs
           ? { fr: 'Envoyer au fournisseur : ', en: 'Send to provider: ' }
@@ -186,15 +198,11 @@ export function videoTool (deps) {
         if (exec?.signal?.aborted || current?.resolution !== picked.resolution || (refs ? current.referenceUsd : current.usd) !== unit) return fail('The supported model or price could not be reconfirmed. Nothing was sent.')
       }
       let finishShot
-      if (a.studio_shot !== undefined || /^studio-film-/i.test(rel)) {
+      if (inStudio) {
         try {
-          const { reference_images: pictures, ...request } = body
-          finishShot = await globalThis[Symbol.for('kybernos.filmShot')](exec, a.studio_shot, {
-            ...request, unit, cwd, folder: folderGiven, name: a.name, resolution: picked?.resolution,
-            ...(pictures ? { referencePaths: refs, referenceHashes: pictureHashes(pictures) } : {})
-          })
+          finishShot = await globalThis[Symbol.for('kybernos.filmShot')](...claimArgs())
           if (typeof finishShot !== 'function' || exec?.signal?.aborted) throw new Error()
-        } catch { return fail('Studio could not verify this shot, its approval, or its price. No generation started. Stop and check studio_film status.') }
+        } catch { return fail(studioError) }
       }
       let res
       try { res = await deps.generate(body, exec) } catch (e) { res = { status: 0, body: null } }

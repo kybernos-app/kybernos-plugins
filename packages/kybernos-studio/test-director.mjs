@@ -2,11 +2,12 @@
 // network boundary is replaced by a deterministic clip fixture.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync, copyFileSync, symlinkSync } from 'node:fs'
+import * as fsPromises from 'node:fs/promises'
 import { apply, createStudioHost } from './index.js'
-import { videoTool } from '../kybernos-cloud/kyby-video.mjs'
+import { videoTool, pictureHashes, videoPictures } from '../kybernos-cloud/kyby-video.mjs'
 import { validateProject } from './core/model.mjs'
 import { hash } from './director/production.mjs'
 import { randomUUID } from 'node:crypto'
@@ -53,6 +54,8 @@ export async function testDirector ({ receiveMission, sendBack, user } = {}) {
   const plan = { action: 'plan', brief: 'A lighthouse blinks twice.', title: 'The signal', story: 'The fog lifts. A second light answers.', style: 'Foggy coast at dusk, blue atmosphere', mood: 'calm', shots: [{ action: 'Island', seconds: 1 }, { action: 'Beam', seconds: 2 }] }
   const deny = await go(plan)
   assert.equal(deny.quote.usd, '0.1764')
+  const continuity = { scene: 'coast', camera: 'wide', axis: 'A', focus: 'lamp', entry: 'dark', exit: 'dark' }
+  await go({ ...plan, shots: [{ ...plan.shots[0], continuity }, { ...plan.shots[1], continuity: { ...continuity, entry: 'lit' } }] }, 'continuity_reset')
   assert.equal(deny.stage, 'authorize')
   await go({ action: 'authorize', film: deny.film, approved: true }, 'invalid_fields')
   if (spawnSync('ffmpeg', ['-version']).status !== 0) {
@@ -209,6 +212,203 @@ export async function testDirector ({ receiveMission, sendBack, user } = {}) {
     assert.equal((await video.execute(next.args, exec)).ok, false)
     assert.equal(calls, 5, 'a replaced first shot stops generation of the second')
     console.log('PASS unusable first provider result stops further generation')
+
+    // HeyGen references and 15s shots through the native video tool with the
+    // quote bridge mocked: exact mixed prices, consent files, plan validation
+    // and drift before each paid shot. No provider call leaves this process.
+    {
+      const jpeg = Buffer.from('ffd8ff010203040506ffd9', 'hex')
+      const refA = join(cwd, 'ref-a.jpg'), refB = join(cwd, 'ref-b.jpg')
+      writeFileSync(refA, jpeg); writeFileSync(refB, Buffer.concat([jpeg, jpeg]))
+      writeFileSync(join(cwd, 'not-image.jpg'), 'text')
+      if (process.platform !== 'win32') symlinkSync(refA, join(cwd, 'ref-link.jpg'))
+      const longSource = join(cwd, 'long.mp4')
+      ff('-f', 'lavfi', '-i', 'testsrc2=size=160x90:rate=24', '-t', '15', '-c:v', 'libx264', '-preset', 'ultrafast', longSource)
+      const savedGate = globalThis[gate]
+      const heygenId = 'heygen-video-1'
+      let refPrices = [{ id: heygenId, usd: '0.042', referenceUsd: '0.06', resolution: '768p' }]
+      let refAllowed = true, refAsked = 0, activeMission = null, refConfirm = 0
+      const questionsSeen = [], confirmReasons = [], hashCalls = [], generatedBodies = []
+      const refGate = {
+        prices: async who => { assert.equal(who, exec); return refPrices.map(row => ({ ...row })) },
+        ask: async (_, text) => { refAsked++; questionsSeen.push(text.en ?? text); return refAllowed },
+        mission: () => activeMission,
+        pictureHashes: async (exec, paths) => {
+          hashCalls.push([...paths])
+          return pictureHashes(await videoPictures(fsPromises, cwd, paths))
+        }
+      }
+      const catalogueRow = () => ({ id: heygenId, kind: 'video', display_name: 'HeyGen Video 1', unit_pricing: { unit: 'second', usd: '0.042' },
+        video_references: 'heygen-v2', video_resolution: '768p', video_reference_pricing: { unit: 'second', usd: '0.06' } })
+      const heygenVideo = videoTool({
+        referenceFs: fsPromises, workingFolder: () => cwd, models: async () => ({ status: 200, body: { data: [catalogueRow()] } }),
+        confirmVideo: async (_, reason) => { refConfirm++; confirmReasons.push(reason); return true },
+        async generate (body) {
+          generatedBodies.push(body)
+          return { status: 200, body: { seconds: body.duration, data: [{ b64_json: readFileSync(longSource).toString('base64') }] } }
+        },
+        io: { mkdir: d => mkdirSync(d, { recursive: true }), writeFile: (path, data, exclusive) => { assert.equal(exclusive, true); writeFileSync(path, data, { flag: 'wx' }) } }
+      })
+      try {
+        globalThis[gate] = refGate
+        const details = { action: 'plan', brief: 'Two lights answer over the water.', title: 'Mixed lights', story: 'A wide sky opens on two signals, then a close look at the beacon.', style: 'Blue dusk, steady camera', mood: 'calm', model: heygenId }
+        const mixedShots = [{ action: 'Wide sky, both beacons', seconds: 15 },
+          { action: 'Close on <Picture 1> and <Picture 2>, bearings turning', seconds: 5, reference_images: ['ref-a.jpg', 'ref-b.jpg'] }]
+        const mixed = await go({ ...details, shots: mixedShots })
+        refPrices.unshift({ id: 'plain-video', usd: '0.01' })
+        const auto = await go({ ...details, model: undefined, shots: mixedShots })
+        assert.equal(auto.quote.model, heygenId, 'references require the advertised model even if not first')
+        refPrices.shift()
+        assert.equal(mixed.quote.usd, '0.93')
+        assert.equal(mixed.quote.unit, undefined, 'mixed rates are not collapsed into one unit')
+        assert.equal(mixed.quote.seconds, 20)
+        assert.equal(mixed.quote.model, heygenId)
+        assert.equal(generatedBodies.length, 0)
+        assert.deepEqual(hashCalls, [mixedShots[1].reference_images, mixedShots[1].reference_images], 'one ordered hash check for each plan')
+        console.log('PASS HeyGen mixed quote: 15s text at 0.042 plus 5s reference at 0.06 is exactly 0.93 USD')
+
+        // Invalid references, lengths and non-HeyGen fallbacks never prompt or quote.
+        const beforeBad = refAsked
+        await go({ ...details, shots: [{ action: 'x', seconds: 5, reference_images: [] }] }, 'invalid_references')
+        await go({ ...details, shots: [{ action: 'x', seconds: 5, reference_images: Array(10).fill('ref-a.jpg') }] }, 'invalid_references')
+        await go({ ...details, shots: [{ action: 'x', seconds: 5, reference_images: ['../escape.jpg'] }] }, 'invalid_media_path')
+        await go({ ...details, shots: [{ action: 'x', seconds: 5, reference_images: ['/ref-a.jpg'] }] }, 'invalid_media_path')
+        await go({ ...details, shots: [{ action: 'x', seconds: 5, reference_images: ['.hidden.jpg'] }] }, 'invalid_media_path')
+        await go({ ...details, shots: [{ action: 'x', seconds: 5, reference_images: ['text.txt'] }] }, 'invalid_media_path')
+        await go({ ...details, shots: [{ action: 'x', seconds: 5, reference_images: ['not-image.jpg'] }] }, 'invalid_references')
+        await go({ ...details, shots: [{ action: 'x', seconds: 5, reference_images: ['missing.jpg'] }] }, 'missing_media')
+        if (process.platform !== 'win32') await go({ ...details, shots: [{ action: 'x', seconds: 5, reference_images: ['ref-link.jpg'] }] }, 'invalid_references')
+        await go({ ...details, shots: [{ action: 'x', seconds: 4 }] }, 'invalid_generation_length')
+        await go({ ...details, shots: [{ action: 'x', seconds: 16 }] }, 'invalid_generation_length')
+        await go({ ...details, shots: [{ action: 'x', seconds: 5.5 }] }, 'invalid_generation_length')
+        await go({ ...details, shots: [{ action: 'Source', seconds: 1, file: 'fixture.mp4', reference_images: ['ref-a.jpg'] }, mixedShots[0]] }, 'invalid_references')
+        refPrices = [{ id: 'legacy-video', usd: '0.05' }]
+        await go({ ...details, model: 'legacy-video', shots: [{ action: 'x', seconds: 5, reference_images: ['ref-a.jpg'] }] }, 'price_unavailable')
+        await go({ ...details, model: 'legacy-video', shots: [{ action: 'x', seconds: 11 }] }, 'invalid_generation_length')
+        refPrices = [{ id: heygenId, usd: '0.042', referenceUsd: '0.06', resolution: '768p' }]
+        assert.equal(refAsked, beforeBad, 'invalid plans must never ask for payment')
+        console.log('PASS invalid reference input and length limits refused before approval')
+
+        // Cloud missions may still plan normal legacy text clips, never refs or over 10s.
+        const missionDir = join(root, 'cloud-mission'); mkdirSync(missionDir)
+        activeMission = missionDir
+        await go({ ...details, shots: [{ action: 'x', seconds: 5, reference_images: ['ref-a.jpg'] }] }, 'local_references_only')
+        await go({ ...details, shots: [{ action: 'x', seconds: 15 }] }, 'extended_clip_local_only')
+        refPrices = [{ id: 'legacy-video', usd: '0.05' }]
+        const cloudPlan = await go({ ...details, model: 'legacy-video', title: 'Cloud text', shots: [{ action: 'A cloud text shot', seconds: 2 }] })
+        assert.equal(cloudPlan.quote.usd, '0.10')
+        assert.equal(cloudPlan.stage, 'authorize')
+        activeMission = null
+        refPrices = [{ id: heygenId, usd: '0.042', referenceUsd: '0.06', resolution: '768p' }]
+        console.log('PASS cloud mission blocks references and extended clips, keeps legacy text up to 10s')
+
+        // Stale prices: text usd, referenceUsd and advertised resolution must all still match.
+        const drift = await go({ ...details, shots: mixedShots })
+        refPrices[0].usd = '0.05'
+        await go({ action: 'authorize', film: drift.film }, 'price_changed')
+        refPrices[0].usd = '0.042'
+        refPrices[0].referenceUsd = '0.07'
+        await go({ action: 'authorize', film: drift.film }, 'price_changed')
+        refPrices[0].referenceUsd = '0.06'
+        refPrices[0].resolution = '1080p'
+        await go({ action: 'authorize', film: drift.film }, 'price_changed')
+        refPrices[0].resolution = '768p'
+        assert.equal(refAsked, beforeBad, 'stale quotes do not ask for approval')
+        console.log('PASS stale text, reference or resolution prices refuse authorization')
+
+        // Direct claim checks (no cloud tool): altered hashes, paths, unit,
+        // resolution, price drift and file drift are refused before a claim.
+        const direct = await go({ ...details, title: 'Direct claim', shots: [{ action: 'Close on <Picture 1>', seconds: 5, reference_images: ['ref-a.jpg'] }] })
+        refAllowed = true
+        const directAuth = await go({ action: 'authorize', film: direct.film })
+        assert.equal(directAuth.stage, 'create_video')
+        const claimFn = globalThis[claim]
+        const directArgs = directAuth.args, directId = directAuth.film
+        const directShot = { ...directArgs, duration: directArgs.seconds, unit: '0.06', resolution: '768p', cwd,
+          folder: directArgs.folder, name: directArgs.name, prompt: directArgs.prompt, referencePaths: ['ref-a.jpg'],
+          referenceHashes: [hash(readFileSync(refA))] }
+        for (const change of [
+          { unit: '0.042' }, { resolution: '1080p' }, { referencePaths: ['ref-b.jpg'] }, { referenceHashes: [hash(readFileSync(refB))] },
+          { referencePaths: undefined }, { referenceHashes: undefined }, { model: 'legacy-video' }, { duration: 6 }
+        ]) {
+          await assert.rejects(() => claimFn(exec, directArgs.studio_shot, { ...directShot, ...change }), { code: 'shot_changed' })
+        }
+        refPrices[0].referenceUsd = '0.07'
+        await assert.rejects(() => claimFn(exec, directArgs.studio_shot, directShot), { code: 'price_changed' })
+        refPrices[0].referenceUsd = '0.06'
+        writeFileSync(refA, Buffer.concat([jpeg, jpeg, jpeg]))
+        await assert.rejects(() => claimFn(exec, directArgs.studio_shot, directShot), { code: 'media_changed' })
+        writeFileSync(refA, jpeg)
+        assert.equal((await go({ action: 'status', film: directId })).stage, 'create_video', 'a failed claim never records or bills the shot')
+        console.log('PASS direct claim rejects altered references, prices, unit, resolution and hashes')
+
+        // Main mixed film through the native video tool.
+        refAllowed = false
+        const deniedPlan = await go({ ...details, title: 'Denied references', shots: mixedShots })
+        const denied = await go({ action: 'authorize', film: deniedPlan.film })
+        assert.equal(denied.stage, 'not_approved')
+        assert.match(questionsSeen.at(-1), /0\.93 USD/)
+        assert.match(questionsSeen.at(-1), /ref-a\.jpg, ref-b\.jpg/, 'the film consent lists each reference file')
+        refAllowed = true
+        const approvalStart = refAsked
+        const approved = await go({ action: 'authorize', film: mixed.film })
+        assert.equal(approved.stage, 'create_video')
+        assert.equal(approved.shot, 1)
+        assert.equal(approved.args.seconds, 15)
+        assert.equal(approved.args.reference_images, undefined)
+        assert.equal(refAsked, approvalStart + 1)
+        assert.ok(hashCalls.length >= 2, 'authorization rechecks references before consent')
+
+        // Reference file drift after consent stops even the first, text-only paid shot.
+        writeFileSync(refA, Buffer.concat([jpeg, jpeg, jpeg]))
+        const beforeDrift = refConfirm
+        assert.equal((await heygenVideo.execute(approved.args, exec)).ok, false)
+        assert.equal(refConfirm, beforeDrift, 'do not ask the owner to approve stale media')
+        assert.equal(generatedBodies.length, 0, 'a pending reference change blocks the next paid shot')
+        writeFileSync(refA, jpeg)
+
+        const firstText = await heygenVideo.execute(approved.args, exec)
+        assert.equal(firstText.ok, true, firstText.text)
+        assert.equal(generatedBodies.length, 1)
+        assert.equal(generatedBodies[0].duration, 15)
+        assert.equal(generatedBodies[0].expected_unit_usd, '0.042')
+        assert.equal(generatedBodies[0].model, heygenId)
+        assert.equal(generatedBodies[0].reference_images, undefined)
+        const afterFirst = await go({ action: 'status', film: mixed.film })
+        assert.equal(afterFirst.stage, 'create_video')
+        assert.equal(afterFirst.shot, 2)
+        assert.deepEqual(afterFirst.args.reference_images, ['ref-a.jpg', 'ref-b.jpg'])
+        assert.equal(/[0-9a-f]{64}/.test(JSON.stringify(afterFirst)), false, 'no reference digest reaches the model')
+
+        // Altered or unapproved references never reach the generator.
+        const callCount = generatedBodies.length
+        const beforeAltered = refConfirm
+        assert.equal((await heygenVideo.execute({ ...afterFirst.args, reference_images: ['ref-b.jpg', 'ref-a.jpg'] }, exec)).ok, false)
+        assert.equal((await heygenVideo.execute({ ...afterFirst.args, reference_images: ['ref-a.jpg'] }, exec)).ok, false)
+        assert.equal(generatedBodies.length, callCount, 'reordered or truncated references stop before generation')
+        assert.equal(refConfirm, beforeAltered, 'invalid reference order never prompts')
+
+        const secondRef = await heygenVideo.execute(afterFirst.args, exec)
+        assert.equal(secondRef.ok, true, secondRef.text)
+        assert.equal(generatedBodies.length, callCount + 1)
+        const sent = generatedBodies.at(-1)
+        assert.equal(sent.duration, 5)
+        assert.equal(sent.expected_unit_usd, '0.06')
+        assert.deepEqual(sent.reference_images, [jpeg, Buffer.concat([jpeg, jpeg])].map(bytes => bytes.toString('base64')))
+        assert.match(confirmReasons.at(-1), /ref-a\.jpg, ref-b\.jpg/)
+        const assembled = await go({ action: 'assemble', film: mixed.film })
+        assert.equal(assembled.stage, 'edit')
+        assert.equal(assembled.seconds, 20)
+        assert.equal(assembled.clips.filter(c => c.track === 'v1').length, 2)
+        console.log('PASS native video tool mixed claim: 15s text, ordered references, altered-reference refusal and assembly')
+      } finally {
+        refAllowed = true
+        activeMission = null
+        refPrices = [{ id: heygenId, usd: '0.042', referenceUsd: '0.06', resolution: '768p' }]
+        writeFileSync(refA, jpeg); writeFileSync(refB, Buffer.concat([jpeg, jpeg]))
+        globalThis[gate] = savedGate
+      }
+    }
     if (!receiveMission) return
 
     // The production runner handles both directions. Only the transport and
