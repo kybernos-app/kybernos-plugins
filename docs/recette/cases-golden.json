@@ -2,14 +2,14 @@
  "source": "golden-source.md",
  "title": "Kybernos / Kaby acceptance",
  "schema": 2,
- "count": 1384,
+ "count": 1385,
  "total": 1800,
  "retired": 46,
  "counts": {
-  "active": 1384,
+  "active": 1385,
   "pending_env": 329,
   "retired": 46,
-  "roadmap": 41
+  "roadmap": 40
  },
  "cases": [
   {
@@ -11550,6 +11550,26 @@
     "dsh-local-recette",
     "plugin-bug-hunter"
    ]
+  },
+  {
+   "id": "K.902",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "From the repository root run `npm --prefix packages/kybernos-studio test` with FFmpeg and ffprobe available, an isolated home and temporary directory, and only loopback networking.",
+   "expect": "The command exits 0. The generated client matches its sources. Media probes, rendering, linked audio, cancellation, project recovery, offline scoring, continuity and director checks pass. No tracked file changes and no media checks are skipped.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "Check the render and export results, not just the exit code.",
+   "origin": "Studio acceptance",
+   "package": "kybernos-studio",
+   "condition": "Local fixtures only; FFmpeg and ffprobe required"
   },
   {
    "id": "K.910",
@@ -25863,22 +25883,6 @@
    "origin": "KPM / golden_demande",
    "proposal": "LIMITE-2",
    "condition": "Review required; not approved for execution"
-  },
-  {
-   "id": "K.902",
-   "phase": "K",
-   "phase_title": "Tous les plugins de Kybernos Suite",
-   "step": "From the repository root run `npm --prefix packages/kybernos-studio test` (the package's packaged checks: build-client --check and every check-*.mjs); run it once with FFmpeg available for the media and render checks.",
-   "expect": "The packaged check command exits 0: `build-client.mjs --check` passes and all check scripts (edits, exports, render, monitor, tracks, assets, inspector, recipes, notes, portable, e2e) pass; no build artifact is stale or missing; with FFmpeg the media and render checks pass; no file outside the package's temp or test fixture area is written. The `packages/kybernos-studio` package is absent on audit21/golden-safe and exists only on the Studio branches.",
-   "who": "AUTO",
-   "runner": "agent",
-   "lifecycle": "roadmap",
-   "tier": "P2-e2e",
-   "skills": [
-    "dsh-update-recette",
-    "dsh-local-recette",
-    "plugin-bug-hunter"
-   ]
   },
   {
    "id": "K.802",
