@@ -92,7 +92,7 @@ import { makeJournalLink, pagesDir } from './kyby-journal-link.mjs'
 import { accountTool } from './kyby-account.mjs'
 import { createSiteTools, siteShown } from './site-publish.mjs'
 import { imageTool, imageShown } from './kyby-image.mjs'
-import { videoTool, videoShown, videoModels, MAX_BYTES as VIDEO_MAX_BYTES } from './kyby-video.mjs'
+import { videoTool, videoShown, videoModels, videoRates, videoPictures, pictureHashes, MAX_BYTES as VIDEO_MAX_BYTES } from './kyby-video.mjs'
 import { createShopTools, shopShown } from './shop-stock.mjs'
 import { createLazyRetouch } from './shop-photo.mjs'
 import { createPageMap, createSitePages } from './site-page.mjs'
@@ -1516,10 +1516,10 @@ const creationEntry = (e) => {
     : (e.unit_pricing !== null && typeof e.unit_pricing === 'object' && Array.isArray(e.unit_pricing) === false ? e.unit_pricing : null)
   const priced = up !== null && CREATION_UNITS.indexOf(up.unit) >= 0 && typeof up.usd === 'string' && /^\d{1,6}(?:\.\d{1,9})?$/.test(up.usd)
   const shown = typeof e.display_name === 'string' && e.display_name.trim() !== '' ? e.display_name.trim().slice(0, 80) : id
-  return { id, name: shown, kind: e.kind, unit: priced ? up.unit : null, usd: priced ? up.usd : null, ...(waitsForAcceptance(e) ? { blocked: true } : {}) }
+  return { id, name: shown, kind: e.kind, unit: priced ? up.unit : null, usd: priced ? up.usd : null, ...videoRates(e), ...(waitsForAcceptance(e) ? { blocked: true } : {}) }
 }
 /** Sorted `id|kind|unit|usd` lines: what the comparison of two catalogues looks at. */
-const creationKey = (list) => (Array.isArray(list) ? list : []).map((c) => [c.id, c.kind, c.unit, c.usd, c.blocked === true].join('|')).sort()
+const creationKey = (list) => (Array.isArray(list) ? list : []).map((c) => [c.id, c.kind, c.unit, c.usd, c.resolution, c.referenceUsd, c.blocked === true].join('|')).sort()
 
 /** The cheapest general chat model of the server's catalogue, by its prices (input plus output, per million tokens), or null when no price reads.
  *  The first run starts a new person on it. A model of the workspace's own keys (`source: 'workspace'`) shows no price of the platform and is left
@@ -6062,7 +6062,12 @@ const mountKabyImages = (ctx) => {
       },
       async prices () {
         const r = await deps.models()
-        return r?.status === 200 ? videoModels(r.body).filter(m => !m.blocked && m.usd !== null).map(({ id, usd }) => ({ id, usd })) : []
+        return r?.status === 200 ? videoModels(r.body).filter(m => !m.blocked && m.usd !== null).map(({ id, usd, resolution, referenceUsd }) =>
+          ({ id, usd, ...(resolution ? { resolution, referenceUsd } : {}) })) : []
+      },
+      async pictureHashes (exec, paths) {
+        if (!exec?.agent || exec.signal?.aborted || onComputer() || inAutomationRun(exec.agent)) throw Error('local_references_only')
+        return pictureHashes(await videoPictures(fsPromises, await deps.workingFolder(exec), paths))
       },
       async ask (exec, text) {
         const agent = exec?.agent

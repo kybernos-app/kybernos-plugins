@@ -127,13 +127,26 @@ ok('the gate shows the video, not the arguments', videoShown({ prompt: 'waves', 
     const calls = []
     const tool = videoTool({
       referenceFs: fs, workingFolder: () => root, models: () => ({ status: 200, body: { data: [row] } }),
-      confirmVideo: async (_, text, fr) => { reason = text; requests++; if (changePrice) row.unit_pricing.usd = '0.2'; return allowed && fr.includes('1,71 USD') },
+      confirmVideo: async (_, text, fr) => {
+        reason = text; requests++
+        if (changePrice) row.video_reference_pricing.usd = '0.2'
+        return allowed && fr.includes('768p') && fr.includes(text.includes('a.jpg') ? '0,90 USD' : '0,63 USD')
+      },
       generate: async body => { calls.push(body); return { status: 200, body: { data: [{ b64_json: MP4.toString('base64') }] } } },
       io: { mkdir () {}, writeFile () {} }, now: () => new Date()
     })
     const shot = { model, prompt: 'A storm', seconds: 15, reference_images: ['a.jpg', 'b.jpg', 'a.jpg', 'b.jpg'] }
     assert.equal((await tool.execute({ ...shot, seconds: 10 })).ok, false, 'no silent downgrade when an old server drops pictures')
     row.video_references = 'heygen-v1'
+    assert.equal((await tool.execute(shot)).ok, false, 'no maximum-rate fallback on legacy servers')
+    row.video_references = 'heygen-v2'
+    row.video_resolution = '768p'
+    row.unit_pricing.usd = '0.042'
+    for (const bad of [undefined, null, { unit: 'image', usd: '0.06' }, { unit: 'second', usd: 'NaN' }]) {
+      row.video_reference_pricing = bad
+      assert.equal((await tool.execute(shot)).ok, false, 'never substitute text pricing for missing or invalid reference pricing')
+    }
+    row.video_reference_pricing = { unit: 'second', usd: '0.06' }
     assert.equal((await tool.execute({ ...shot, model: undefined })).ok, false)
     for (const change of [{ seconds: 4 }, { seconds: 16 }, {seconds: 10.1}, ...[[], ['../a.jpg'], ['/a.jpg'], ['alias.jpg'], ['text.jpg'], ['huge.jpg'], ['.hidden.jpg'], [false], Array(10).fill('a.jpg')].map(reference_images => ({ reference_images }))]) {
       assert.equal((await tool.execute({ ...shot, ...change })).ok, false)
@@ -146,14 +159,23 @@ ok('the gate shows the video, not the arguments', videoShown({ prompt: 'waves', 
     changePrice = true
     assert.equal((await tool.execute(shot)).ok, false, 'a price change invalidates approval')
     assert.equal(calls.length, 0)
-    row.unit_pricing.usd = '0.114'
+    row.video_reference_pricing.usd = '0.06'
     changePrice = false
-    assert.equal((await tool.execute(shot)).ok, true)
-    assert.match(reason, /1\.71 USD.*a\.jpg, b\.jpg/)
+    const receipt = await tool.execute(shot)
+    assert.equal(receipt.ok, true)
+    assert.match(receipt.text, /0\.90 USD/)
+    assert.match(reason, /768p.*0\.90 USD.*a\.jpg, b\.jpg/)
+    assert.equal(calls[0].expected_unit_usd, '0.06')
     assert.equal(calls[0].duration, 15)
     assert.deepEqual(calls[0].reference_images, shot.reference_images.map(x => (x === 'a.jpg' ? ref : Buffer.concat([ref,ref])).toString('base64')))
-    assert.equal((await tool.execute({model, seconds: 15, prompt: 'Ocean'})).ok, true)
-    assert.deepEqual(calls[1], { model, duration: 15, prompt: 'Ocean' })
+    const text = await tool.execute({model, seconds: 15, prompt: 'Ocean'})
+    assert.equal(text.ok, true)
+    assert.match(text.text, /0\.63 USD/)
+    assert.deepEqual(calls[1], { model, duration: 15, prompt: 'Ocean', expected_unit_usd: '0.042' })
+    assert.match(sayRefusal({ status: 409, body: { error: { code: 'unit_price_changed' } } }), /quote changed/)
+    row.video_resolution = '2k'
+    assert.equal((await tool.execute(shot)).ok, false)
+    assert.equal(calls.length, 2)
     ok('HeyGen 15s: four ordered files, explicit approval with price, no unsupported sends', true)
   } finally { await fs.rm(root, { recursive: true, force: true }) }
 }

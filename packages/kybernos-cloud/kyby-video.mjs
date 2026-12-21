@@ -6,6 +6,7 @@ import { basename, isAbsolute, join, relative, resolve } from 'node:path'
 import { dataLine } from './kyby-identity.mjs'
 import { chooseModel, costOf, creationModels, imageKind, modelsSentence, sayRefusal as sayImageRefusal, slugOf } from './kyby-image.mjs'
 import { constants } from 'node:fs'
+import { createHash } from 'node:crypto'
 
 export const TOOL = 'create_video'
 export const MAX_PROMPT = 4000
@@ -46,6 +47,7 @@ const fail = (text) => ({ ok: false, text })
 
 // Read the exact, bounded bytes we ask to send. Reject hidden files, links and special files.
 export async function videoPictures (fs, cwd, paths) {
+  if (!Array.isArray(paths) || !paths.length || paths.length > MAX_PICTURES || !cwd) throw Error('references')
   const root = await fs.realpath(cwd)
   const result = []
   let room = MAX_REFERENCE_BYTES
@@ -70,6 +72,10 @@ export async function videoPictures (fs, cwd, paths) {
   return result
 }
 
+// Studio can bind consent to the same bytes and order as the provider request
+// without having to duplicate the file checks or retain any base64 payloads.
+export const pictureHashes = pictures => pictures.map(b64 => createHash('sha256').update(b64, 'base64').digest('hex'))
+
 /** The kind of video a run of bytes is, by its first bytes: `{ ext, mime }` or null. */
 export const videoKind = (b) => {
   if (b.length >= 12 && b.toString('latin1', 4, 8) === 'ftyp') return b.toString('latin1', 8, 10) === 'qt' ? { ext: 'mov', mime: 'video/quicktime' } : { ext: 'mp4', mime: 'video/mp4' }
@@ -77,14 +83,33 @@ export const videoKind = (b) => {
   return null
 }
 
-/** The video models of a `GET /v1/models` answer, the server's own order first: `[{ id, name, usd, blocked }]` (usd a second). */
-export const videoModels = (body) => creationModels(body, 'video', 'second')
+const heygenModel = id => id === 'heygen-video-1' || id === 'heygen/heygen-video-1'
 
-const priceLine = (m) => dataLine(m.id, 60) + (m.name !== m.id ? ' (' + dataLine(m.name, 40) + ')' : '') + (m.usd !== null ? ', ' + m.usd + ' USD a second' : '')
+// Only the server knows the actual billed rates. Never reconstruct them from a
+// provider list or treat a missing reference rate as the text-only rate.
+export function videoRates (row) {
+  if (!heygenModel(row?.id) || row.kind !== 'video') return {}
+  const ref = row.video_reference_pricing
+  if (row.video_references !== 'heygen-v2' || row.video_resolution !== '768p' ||
+    row.unit_pricing?.unit !== 'second' || !costOf(row.unit_pricing.usd, 1) ||
+    ref?.unit !== 'second' || !costOf(ref.usd, 1)) return {}
+  return { resolution: row.video_resolution, referenceUsd: ref.usd }
+}
+
+export const videoModels = body => creationModels(body, 'video', 'second').map(m => {
+  if (!heygenModel(m.id)) return m
+  const rows = body.data.filter(row => row?.kind === 'video' && row.id === m.id)
+  const rates = rows.length === 1 ? videoRates(rows[0]) : {}
+  return rates.resolution ? { ...m, ...rates } : { ...m, usd: null }
+})
+
+const priceLine = (m) => dataLine(m.id, 60) + (m.name !== m.id ? ' (' + dataLine(m.name, 40) + ')' : '') + (m.usd !== null ? ', ' + m.usd + ' USD a second' : '') +
+  (m.referenceUsd ? ` for text, ${m.referenceUsd} USD a second with references (${m.resolution})` : '')
 
 /** What the server said, in a sentence for Kaby: the picture sentences, said of a video. */
 export const sayRefusal = (res) => {
   const status = res !== null && res !== undefined && Number.isFinite(res.status) ? res.status : 0
+  if (status === 409 && res.body?.error?.code === 'unit_price_changed') return 'The video quote changed. No generation started. Stop and request a new quote.'
   if (status === 504) return 'The video took too long to make, so nothing was charged. Say so in one line; the person may try once more later.'
   return sayImageRefusal(res).replace(/pictures?/gu, (w) => (w === 'pictures' ? 'videos' : 'video'))
 }
@@ -131,14 +156,15 @@ export function videoTool (deps) {
       const chosen = chooseModel(available, asked, 'video', priceLine, rankedIds)
       if (chosen.error !== undefined) return fail(chosen.error)
       const model = chosen.model
-      const heygen = model === 'heygen-video-1' || model === 'heygen/heygen-video-1'
+      const heygen = heygenModel(model)
       if (heygen ? seconds < 5 : seconds > MAX_SECONDS) return fail(heygen ? 'HeyGen accepts 5–15 seconds.' : 'Only HeyGen Video 1 supports more than 10 seconds here.')
       const body = { model, prompt, duration: seconds, ...(ratio !== '' ? { aspect_ratio: ratio } : {}) }
+      const picked = available?.find(m => m.id === model && !m.blocked)
+      const unit = refs ? picked?.referenceUsd : picked?.usd
+      const quote = costOf(unit, seconds)
+      if (!quote || (heygen && !picked?.resolution)) return fail('No confirmed price for this video mode. Nothing was sent. Do not retry or change the request.')
+      if (picked.resolution) body.expected_unit_usd = unit
       if (refs !== undefined || seconds > MAX_SECONDS) {
-        const row = available && catalogue.body.data.find(m => m?.id === model && m.kind === 'video')
-        if (!heygen || row?.video_references !== 'heygen-v1') return fail('This server or model does not advertise extended HeyGen video. No change to a text-only or shorter clip was made.')
-        const quote = costOf(row.unit_pricing?.usd, seconds)
-        if (row.unit_pricing?.unit !== 'second' || !quote) return fail('No current video price. Nothing was sent.')
         if (refs) {
           try { body.reference_images = await videoPictures(deps.referenceFs, cwd, refs) } catch { return fail('Use regular JPEG/PNG files inside the working folder, no links and at most 204 KiB combined. Nothing was sent.') }
         }
@@ -146,8 +172,8 @@ export function videoTool (deps) {
           ? { fr: 'Envoyer au fournisseur : ', en: 'Send to provider: ' }
           : { fr: 'Texte seul.', en: 'Text only.' }
         const files = refs ? refs.join(', ') : ''
-        const reason = `HeyGen Video 1 · ${seconds}s · ${quote} USD. ${detail.en}${files}`
-        const reasonFr = `HeyGen Video 1 · ${seconds} s · ${quote.replace('.', ',')} USD. ${detail.fr}${files}`
+        const reason = `HeyGen Video 1 · ${picked.resolution} · ${seconds}s · ${quote} USD. ${detail.en}${files}`
+        const reasonFr = `HeyGen Video 1 · ${picked.resolution} · ${seconds} s · ${quote.replace('.', ',')} USD. ${detail.fr}${files}`
         let allowed = false
         try { allowed = await deps.confirmVideo(exec, reason, reasonFr) } catch { /* No approval channel: stop. */ }
         if (allowed !== true || exec?.signal?.aborted) return fail('No approval for this clip. Nothing was sent. Do not retry.')
@@ -155,15 +181,18 @@ export function videoTool (deps) {
         let current
         try {
           const fresh = await deps.models()
-          if (fresh.status === 200) current = fresh.body.data.find(m => m?.id === model && m.kind === 'video')
+          if (fresh.status === 200) current = videoModels(fresh.body).find(m => m.id === model && !m.blocked)
         } catch { /* No fresh quote: stop. */ }
-        if (exec?.signal?.aborted || current?.video_references !== 'heygen-v1' || current.provider?.acceptance === 'required' || current.unit_pricing?.unit !== 'second' || costOf(current.unit_pricing.usd, seconds) !== quote) return fail('The supported model or price could not be reconfirmed. Nothing was sent.')
+        if (exec?.signal?.aborted || current?.resolution !== picked.resolution || (refs ? current.referenceUsd : current.usd) !== unit) return fail('The supported model or price could not be reconfirmed. Nothing was sent.')
       }
       let finishShot
       if (a.studio_shot !== undefined || /^studio-film-/i.test(rel)) {
         try {
-          const unit = available?.find(m => m.id === model && !m.blocked)?.usd
-          finishShot = await globalThis[Symbol.for('kybernos.filmShot')](exec, a.studio_shot, { ...body, unit, cwd, folder: folderGiven, name: a.name })
+          const { reference_images: pictures, ...request } = body
+          finishShot = await globalThis[Symbol.for('kybernos.filmShot')](exec, a.studio_shot, {
+            ...request, unit, cwd, folder: folderGiven, name: a.name, resolution: picked?.resolution,
+            ...(pictures ? { referencePaths: refs, referenceHashes: pictureHashes(pictures) } : {})
+          })
           if (typeof finishShot !== 'function' || exec?.signal?.aborted) throw new Error()
         } catch { return fail('Studio could not verify this shot, its approval, or its price. No generation started. Stop and check studio_film status.') }
       }
@@ -198,8 +227,7 @@ export function videoTool (deps) {
         return fail('The video was made (and paid) but could not be written in the working folder. Say so in one line.')
       }
 
-      const picked = available !== null ? available.find((m) => m.id === model) : undefined
-      const price = picked !== undefined && picked.usd !== null ? costOf(picked.usd, billed) : null
+      const price = costOf(unit, billed)
       if (finishShot) {
         try {
           await finishShot(relative(cwd, file), bytes, billed)

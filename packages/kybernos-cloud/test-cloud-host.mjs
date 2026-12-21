@@ -1589,6 +1589,11 @@ try {
   const creationList = await hit('/kybernos-cloud/models', 'GET')
   assert.deepEqual(creationList.body.models.creation.map((c) => c.id), ['seedream-5.0', 'wan-3.0', 'fish-s2.1-pro', 'odd-price', 'fine-price', 'too-fine', 'jev'], 'the Models page reads them from the models route')
   assert.equal(leaks(creationList.body), false, 'never the token')
+  catalog.data.push({ id: 'heygen-video-1', kind: 'video', video_resolution: '768p', video_references: 'heygen-v2',
+    unit_pricing: { unit: 'second', usd: '0.042' }, video_reference_pricing: { unit: 'second', usd: '0.06' } })
+  const videoList = await hit('/kybernos-cloud/models/sync', 'POST')
+  assert.deepEqual(videoList.body.models.creation.at(-1), { id: 'heygen-video-1', name: 'heygen-video-1', kind: 'video',
+    unit: 'second', usd: '0.042', referenceUsd: '0.06', resolution: '768p' })
   // A catalogue without any creation model (an older server) leaves an empty list, and the plugin\'s next import writes it back.
   catalog = beforeCreation
   const plain = await hit('/kybernos-cloud/models/sync', 'POST')
