@@ -91,7 +91,7 @@ import { routeIdsOf, routeHolds } from './route-live.mjs'
 import { makeJournalLink, pagesDir } from './kyby-journal-link.mjs'
 import { accountTool } from './kyby-account.mjs'
 import { createSiteTools, siteShown } from './site-publish.mjs'
-import { imageTool, imageShown } from './kyby-image.mjs'
+import { imageTool, imageShown, waitsForMediaAcceptance } from './kyby-image.mjs'
 import { videoTool, videoShown, MAX_BYTES as VIDEO_MAX_BYTES } from './kyby-video.mjs'
 import { createShopTools, shopShown } from './shop-stock.mjs'
 import { createLazyRetouch } from './shop-photo.mjs'
@@ -1516,7 +1516,10 @@ const creationEntry = (e) => {
     : (e.unit_pricing !== null && typeof e.unit_pricing === 'object' && Array.isArray(e.unit_pricing) === false ? e.unit_pricing : null)
   const priced = up !== null && CREATION_UNITS.indexOf(up.unit) >= 0 && typeof up.usd === 'string' && /^\d{1,6}(?:\.\d{1,9})?$/.test(up.usd)
   const shown = typeof e.display_name === 'string' && e.display_name.trim() !== '' ? e.display_name.trim().slice(0, 80) : id
-  return { id, name: shown, kind: e.kind, unit: priced ? up.unit : null, usd: priced ? up.usd : null, ...(waitsForAcceptance(e) ? { blocked: true } : {}) }
+  // Image and video models follow the tools' plan and mixed-provider admission; speech and decision keep their existing rule.
+  const media = e.kind === 'image' || e.kind === 'video'
+  const blocked = media ? (e.available === false || waitsForMediaAcceptance(e)) : waitsForAcceptance(e)
+  return { id, name: shown, kind: e.kind, unit: priced ? up.unit : null, usd: priced ? up.usd : null, ...(blocked ? { blocked: true } : {}) }
 }
 /** Sorted `id|kind|unit|usd` lines: what the comparison of two catalogues looks at. */
 const creationKey = (list) => (Array.isArray(list) ? list : []).map((c) => [c.id, c.kind, c.unit, c.usd, c.blocked === true].join('|')).sort()

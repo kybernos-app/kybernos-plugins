@@ -460,6 +460,13 @@ export const PROVIDERS = {
       return table(PROVIDERS['teams.lessons'].columns, rows)
     },
   },
+  'agents.progress': {
+    label: 'Agents', about: 'Latest observed turn per agent since startup, up to 512 agents. Stopped turns expire after an hour. Quiet means ten minutes without a tool result, not a confirmed stall.',
+    params: {}, period: false,
+    columns: [col('label', 'Agent', 'string'), col('at', 'Last event', 'time'), col('steps', 'Tool results', 'number'), col('running', 'Running', 'number'), col('state', 'State', 'state'), col('alerts', 'Alerts', 'number'), col('quiet', 'Quiet', 'number')],
+    routes: () => [{ key: 'activity', method: 'GET', path: '/kybernos-dashboards/progress' }],
+    build: (parts) => table(PROVIDERS['agents.progress'].columns, parts?.activity?.rows ?? []),
+  },
   'approvals.pending': {
     label: 'Waiting for your yes',
     about: 'What Kaby prepared and that waits for the person: e-mails, replies and calls to send, actions of the cloud computer, and chats stopped on a tool approval. One row per request, newest first. Read only: deciding happens on the request\'s own card.',
@@ -1295,7 +1302,7 @@ export function formatNumber (v, format) {
 
 const colType = (t, id) => { const c = arr(t.columns).find((x) => x.id === id); return c === undefined ? 'string' : c.type }
 /** The colour a run state keeps in every chart: done is green, failed red, queued amber; the others are quiet greys. */
-export const stateTone = (v) => ({ done: 'ok', failed: 'err', queued: 'warn', upcoming: 'idle', paused: 'mute', none: 'mute' })[String(v)]
+export const stateTone = (v) => ({ done: 'ok', failed: 'err', queued: 'warn', upcoming: 'idle', paused: 'mute', none: 'mute', stopped: 'mute', warning: 'warn', review: 'err' })[String(v)]
 
 /** The distinct sources the nodes of a flow read: [{ key, source }], key = the source as a string (what the page indexes its tables by). */
 export function flowSources (w) {

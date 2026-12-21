@@ -211,7 +211,10 @@ const webServer = { register: (r) => { routes.set(r.path, r) } }
     return out
   }
   const page = { origin: 'http://127.0.0.1:3080' }
-  const expected = ['state', 'list', 'kaby-journal', 'kaby-session', 'presets', 'overview', 'overview-copy', 'dashboard', 'revisions', 'capture', 'save', 'preset', 'preset-copy', 'clone', 'flags', 'discard', 'open', 'restore']
+  const expected = ['state', 'list', 'progress', 'kaby-journal', 'kaby-session', 'presets', 'overview', 'overview-copy', 'dashboard', 'revisions', 'capture', 'save', 'preset', 'preset-copy', 'clone', 'flags', 'discard', 'open', 'restore']
+  ok('GET progress: missing monitor is not reported as zero activity', (await call('GET', 'progress')).status === 503)
+  ok('GET progress: signed session required', (await call('GET', 'progress', { headers: { cookie: '' } })).status === 401)
+  ok('POST progress: read only', (await call('POST', 'progress', { headers: page })).status === 405)
   ok('routes: every route is mounted exactly under /kybernos-dashboards/', expected.every((e) => routes.has('/kybernos-dashboards/' + e)) && routes.size === expected.length, [...routes.keys()])
 
   ok('GET list: empty at first', same((await call('GET', 'list')).body.dashboards, []))

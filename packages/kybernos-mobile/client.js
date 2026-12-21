@@ -1709,11 +1709,35 @@ window.__ModuleLoader__.load({
         undo.push(() => document.removeEventListener('click', onAccountMenuTap, true))
         // The layers (contract §8): told to the shell, closed on its `close-layer` or on the system Back, a scrim behind the sheets, a swipe down closes one.
         try {
-          // An in-page screen (Reminders, Apps…) is the lowest layer (contract §8). Leaving it goes to the Kaby row (the screen it was opened from, the chat) and opens the drawer over that
-          // screen. With no Kaby row (the phone's Simple hides it) the row's own action is done without it: Kaby's conversation is opened by the Kaby plugin's hook, the way the row does; with no hook
-          // either, the drawer opens over the page so the person can choose.
+          // An in-page screen (Reminders, Apps…) is the lowest layer (contract §8). Leaving it first asks the Kybernos plugin
+          // (`__KB_OPEN__.conversation()`) to return to the Conversation the page was opened from, keeping the Session, Workspace and draft;
+          // only without that seam does it fall back to the Kaby row (or, with no row, the Kaby plugin's openChat hook). With neither the
+          // drawer opens over the page so the person can choose. The drawer is opened over the screen in every case.
           const pageOpen = () => { try { return phone() && document.documentElement.getAttribute('data-kbmob-view') === 'page' } catch (e) { return false } }
           const leavePage = () => {
+            // A Kybernos page is a global main panel: leaving it for the Conversation keeps the Session, Workspace and draft it was
+            // opened from (layout.selectPanel(null)), never a jump to Kaby's own chat through the Kaby row.
+            let back = null
+            try { const o = window.__KB_OPEN__; back = o !== undefined && o !== null && typeof o.conversation === 'function' ? o : null } catch (e) { back = null }
+            if (back !== null) {
+              let done = false
+              try { done = back.conversation() === true } catch (e) { done = false }
+              if (done === true) {
+                // Never open over a slow panel or a newly selected page.
+                const reveal = (left) => {
+                  try {
+                    if (!phone() || drawerOpen()) return
+                    if (pageOpen()) {
+                      if (left > 0) setTimeout(() => reveal(left - 1), 60)
+                      return
+                    }
+                    if (document.querySelector('[data-composer-card]') !== null) { opened = true; flip() }
+                  } catch (e) { /* no drawer */ }
+                }
+                setTimeout(() => reveal(8), 300)
+                return true
+              }
+            }
             let row = null
             try { row = document.querySelector('[data-kb-row="kyber"]') } catch (e) { row = null }
             let hook = null

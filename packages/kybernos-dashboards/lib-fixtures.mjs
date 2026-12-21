@@ -157,6 +157,7 @@ export function fixturesAt (now) {
     'sessions.runs': { index: runsIndex() },
     'deliverables.list': { load: load() },
     'db.rows': tables(),
+    'agents.progress': { activity: { rows: ['running', 'warning', 'stopped'].map((state, i) => ({ label: `Agent ${i + 1}`, state, at: iso(now - 60000 * (i + 1)), running: Number(i < 2), alerts: Number(i === 1), steps: i + 4, quiet: 0 })) } },
     'approvals.pending': approvals(),
     'kaby.journal': { journal: kabyJournal() },
     'log.connectors': { log: connectorEvents() },

@@ -159,6 +159,15 @@ export const PRESETS = [
     ],
   },
   {
+    id: 'quiet-progress', name: 'Agent progress',
+    desc: 'Latest observed turns on this host. Finished turns stay for one hour. A quiet agent may still be working.',
+    widgets: [
+      ...[['Running agents', 'running'], ['Quiet ≥ 10 min', 'quiet'], ['Alerts', 'alerts'], ['Tool results', 'steps']].map(([title, field]) => ({ type: 'card', title, source: { provider: 'agents.progress' }, metric: { agg: 'sum', field }, w: 3, h: 2 })),
+      { type: 'list', title: 'Latest activity', source: { provider: 'agents.progress' }, label: 'label', sub: 'state', state: 'state', when: 'at', sort: '-at', w: 6, h: 4 },
+      { type: 'list', title: 'Waiting for approval', source: { provider: 'approvals.pending' }, label: 'title', when: 'at', state: 'state', w: 6, h: 4 },
+    ],
+  },
+  {
     id: 'kaby-activity',
     name: 'Kaby activity',
     desc: 'What was done on this computer and its cloud computers, by Kaby or in every chat: what waits for your yes, the tasks done by channel, the apps used, the automations, the teams and what the AI cost.',

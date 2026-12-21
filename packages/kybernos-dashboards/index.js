@@ -6,6 +6,7 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHost, toolOptions, TOOL } from './dashboard-host.mjs'
+import { progressMonitor, localReview } from './progress.mjs'
 import { PRESETS } from './presets.mjs'
 import { CAPTURE_PREFIX, shapeOf, sourcesOf, validateDashboard } from './model.mjs'
 import { seedSkills } from './seed-skills.mjs'
@@ -151,7 +152,7 @@ export const presetSummary = (list = PRESETS) => list.map((p) => {
   return out
 })
 
-export function mountRoutes (webServer, host) {
+export function mountRoutes (webServer, host, progress) {
   const get = (suffix, run) => webServer.register({ kind: 'exact', path: ROUTE + suffix, handler: async (req, res) => {
     try {
       if (hostOk(req) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
@@ -186,6 +187,7 @@ export function mountRoutes (webServer, host) {
     send(res, 200, { ok: true, current: cur ? { id: cur.id, name: cur.name, at: cur.at } : null, now: Date.now(), suggested })
   })
   get('list', async (req, res) => { send(res, 200, { ok: true, ...(await host.list()) }) })
+  get('progress', async (req, res) => { send(res, progress ? 200 : 503, progress ? { rows: progress() } : { ok: false }) })
   // Kaby's journal for the `kaby.journal` source (model.mjs): read-only, under the same fences and DSH's signed session as every read here
   get('kaby-session', async (req, res) => { send(res, 200, { ok: true, kaby: await host.kabySession() }) })
   get('kaby-journal', async (req, res) => { send(res, 200, { ok: true, entries: await host.kabyJournal(Number(q(req).get('hours')) || 24), kaby: await host.kabySession() }) })
@@ -283,6 +285,8 @@ export function apply (ctx, options) {
   if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') ctx.effect(() => kbRetirerRoutes, 'kybernos-dashboards: routes')
   try {
     const host = createHost({ fs: fsp, home: DSH_HOME, log: dire, presets: livePresets })
+    let progress
+    try { progress = progressMonitor(ctx, { escalate: localReview(options?.localProgressModel) }) } catch { dire('Agent progress unavailable') }
     try {
       for (const r of seedSkills({ home: DSH_HOME, sourceDir: SKILLS_DIR, names: SEEDED_SKILLS })) {
         if (r.error) dire(`skill ${r.name}: ${r.error}`)
@@ -293,7 +297,7 @@ export function apply (ctx, options) {
       const webServer = c.get('webServer')
       if (tools !== undefined) registerTool(tools, host).catch((e) => dire(`tool not registered: ${e?.message ?? e}`))
       if (webServer !== undefined) {
-        try { mountRoutes(kbSuivi(webServer), host) } catch (e) { dire(`routes not mounted: ${e?.message ?? e}`) }
+        try { mountRoutes(kbSuivi(webServer), host, progress) } catch (e) { dire(`routes not mounted: ${e?.message ?? e}`) }
       }
     }
     if (ctx.get('tools') !== undefined && ctx.get('webServer') !== undefined) start(ctx)

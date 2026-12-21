@@ -86,6 +86,9 @@ try {
   check('an unknown app: refused', (await post('/kybernos-webapp-creator/restore', { slug: 'nope' })).error === 'unknown app')
   check('nothing was written outside the throw-away home', existsSync(join(home, 'kybers', 'boutique', 'donnees.sqlite')))
 } finally {
+  // A failed assertion or route must not orphan the fixture's server.
+  const { stopApp } = await import('./lib/runtime.mjs')
+  await stopApp(join(home, 'kybers', 'boutique'))
   if (saved === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = saved
   rmSync(home, { recursive: true, force: true })
 }
