@@ -308,11 +308,11 @@ window.__ModuleLoader__.load({
       'composio.savedlive': { fr: 'Clé enregistrée.', en: 'Key saved.' },
       'composio.savedunchecked': { fr: 'Clé enregistrée, mais Composio ne répond pas : elle n’a pas pu être vérifiée.', en: 'Key saved, but Composio does not answer: it could not be checked.' },
       // ── the MCP servers tab ──
-      'kb.cp.tab.mcp': { fr: 'Serveurs MCP', en: 'MCP servers' },
-      'kb.cp.add': { fr: 'Ajouter un serveur MCP', en: 'Add an MCP server' },
-      'kb.cp.add.form': { fr: 'Remplir un formulaire', en: 'Fill in a form' },
+      'kb.cp.tab.mcp': { fr: 'MCP, API et flux', en: 'MCP, APIs & feeds' },
+      'kb.cp.add': { fr: 'Ajouter une connexion', en: 'Add a connection' },
+      'kb.cp.add.form': { fr: 'Serveur MCP par formulaire', en: 'MCP server from a form' },
       'kb.cp.add.formhint': { fr: 'HTTP distant ou commande locale', en: 'Remote HTTP or local command' },
-      'kb.cp.add.json': { fr: 'Coller du JSON', en: 'Paste JSON' },
+      'kb.cp.add.json': { fr: 'Serveur MCP par JSON', en: 'MCP server from JSON' },
       'kb.cp.add.jsonhint': { fr: 'Le bloc « mcpServers » d’une documentation', en: 'The "mcpServers" block of a documentation page' },
       'kb.cp.mcp.empty': { fr: 'Aucun serveur MCP. Ajoute-en un avec un formulaire ou en collant du JSON.', en: 'No MCP server yet. Add one with a form or by pasting JSON.' },
       'kb.cp.mcp.error': { fr: 'La liste des serveurs n’a pas pu être lue : {why}', en: 'The server list could not be read: {why}' },
@@ -550,6 +550,73 @@ window.__ModuleLoader__.load({
       'kb.cp.add.ai': { fr: 'Ajouter avec l’IA', en: 'Add with AI' },
       'kb.cp.add.aihint': { fr: 'Dis ce que tu veux brancher, l’IA cherche comment', en: 'Say what you want to connect, the AI finds how' },
       'kb.cp.add.new': { fr: 'Nouveau', en: 'New' },
+      // Source connections: public web and audio streams, MQTT over TLS, inbound webhook (sources.mjs).
+      'kb.cp.add.web': { fr: 'Flux web (HTTPS public)', en: 'Web stream (public HTTPS)' },
+      'kb.cp.add.webhint': { fr: 'Lire un extrait de texte, JSON ou XML', en: 'Read a text, JSON or XML excerpt' },
+      'kb.cp.add.audio': { fr: 'Flux audio (HTTPS public)', en: 'Audio stream (public HTTPS)' },
+      'kb.cp.add.audiohint': { fr: 'Vérifier la disponibilité et le format du flux', en: 'Check feed availability and format' },
+      'kb.cp.add.mqtt': { fr: 'MQTT (TLS)', en: 'MQTT (TLS)' },
+      'kb.cp.add.mqtthint': { fr: 'Lire un message sur un sujet précis', en: 'Read one message from an exact topic' },
+      'kb.cp.add.webhook': { fr: 'Webhook (entrant)', en: 'Webhook (inbound)' },
+      'kb.cp.add.webhookhint': { fr: 'Recevoir les événements qu’un service envoie à cet ordinateur', en: 'Receive events a service sends to this computer' },
+      'kb.cp.src.tag': { fr: 'Source', en: 'Source' },
+      'kb.cp.src.kind.web-stream': { fr: 'Flux web', en: 'Web stream' },
+      'kb.cp.src.kind.audio-stream': { fr: 'Flux audio', en: 'Audio stream' },
+      'kb.cp.src.kind.mqtt': { fr: 'MQTT (TLS)', en: 'MQTT (TLS)' },
+      'kb.cp.src.kind.webhook': { fr: 'Webhook (entrant)', en: 'Webhook (inbound)' },
+      'kb.cp.src.title.web-stream': { fr: 'Ajouter un flux web', en: 'Add a web stream' },
+      'kb.cp.src.title.audio-stream': { fr: 'Ajouter un flux audio', en: 'Add an audio stream' },
+      'kb.cp.src.title.mqtt': { fr: 'Ajouter une connexion MQTT', en: 'Add an MQTT connection' },
+      'kb.cp.src.title.webhook': { fr: 'Ajouter un webhook entrant', en: 'Add an inbound webhook' },
+      'kb.cp.src.edit': { fr: 'Modifier la connexion', en: 'Edit the connection' },
+      'kb.cp.src.name': { fr: 'Nom de la connexion', en: 'Connection name' },
+      'kb.cp.src.nameph': { fr: 'Ma boutique en direct', en: 'My live storefront' },
+      'kb.cp.src.url': { fr: 'Adresse HTTPS publique', en: 'Public HTTPS address' },
+      'kb.cp.src.urlph': { fr: 'https://exemple.com/direct.m3u8', en: 'https://example.com/live.m3u8' },
+      'kb.cp.src.audioph': { fr: 'https://exemple.com/flux-audio.mp3', en: 'https://example.com/audio-feed.mp3' },
+      'kb.cp.src.urlhint': { fr: 'HTTPS sur le port 443 uniquement, sans identifiant et sans rien après « ? ». Rien n’est lu à l’ajout.', en: 'HTTPS on port 443 only, with no credentials and nothing after “?”. Nothing is read when you add it.' },
+      'kb.cp.src.audiohint': { fr: 'HTTPS public, port 443, sans identifiant ni paramètres. Seules les métadonnées sont lues à la demande, sans écouter ni enregistrer le son.', en: 'Public HTTPS, port 443, no credentials or query. Only metadata is read on request, without listening to or saving the audio.' },
+      'kb.cp.src.broker': { fr: 'Adresse du courtier (TLS)', en: 'Broker address (TLS)' },
+      'kb.cp.src.topic': { fr: 'Sujet exact', en: 'Exact topic' },
+      'kb.cp.src.mqtthint': { fr: 'MQTTS sur le port 8883 uniquement, anonyme (sans identifiant ni mot de passe), un sujet exact sans + ni #. Aucun abonnement n’est ouvert à l’ajout.', en: 'MQTTS on port 8883 only, anonymous (no username or password), one exact topic without + or #. No subscription is opened when you add it.' },
+      'kb.cp.src.webhookhint': { fr: 'Un service extérieur enverra des événements à cet ordinateur. Rien n’est ouvert au public ni mis en écoute à l’ajout ; le secret s’affiche une seule fois après la création.', en: 'An external service will send events to this computer. Nothing is opened to the public or listened to when you add it; the secret is shown only once after creation.' },
+      'kb.cp.src.add': { fr: 'Ajouter', en: 'Add' },
+      'kb.cp.src.adding': { fr: 'Ajout…', en: 'Adding…' },
+      'kb.cp.src.save': { fr: 'Enregistrer', en: 'Save' },
+      'kb.cp.src.added': { fr: 'Connexion ajoutée.', en: 'Connection added.' },
+      'kb.cp.src.saved': { fr: 'Modifications enregistrées.', en: 'Changes saved.' },
+      'kb.cp.src.removed': { fr: 'Connexion retirée.', en: 'Connection removed.' },
+      'kb.cp.src.editbtn': { fr: 'Modifier', en: 'Edit' },
+      'kb.cp.src.remove': { fr: 'Retirer', en: 'Remove' },
+      'kb.cp.src.removeconfirm': { fr: 'Retirer « {name} » ? Sa configuration est supprimée de cet ordinateur.', en: 'Remove “{name}”? Its configuration is deleted from this computer.' },
+      'kb.cp.src.secret.title': { fr: 'Secret du webhook — à copier maintenant', en: 'Webhook secret — copy it now' },
+      'kb.cp.src.secret.once': { fr: 'Ce secret ne s’affiche qu’une seule fois. Ne le donne qu’au service qui doit prévenir cet ordinateur.', en: 'This secret is shown only once. Give it only to the service that should notify this computer.' },
+      'kb.cp.src.secret.label': { fr: 'Secret (en-tête Authorization: Bearer …)', en: 'Secret (Authorization: Bearer … header)' },
+      'kb.cp.src.secret.path': { fr: 'Adresse d’envoi : POST {origin}{path}', en: 'Send to: POST {origin}{path}' },
+      'kb.cp.src.secret.header': { fr: 'En-tête : Authorization: Bearer <secret>', en: 'Header: Authorization: Bearer <secret>' },
+      'kb.cp.src.secret.body': { fr: 'Corps : text/plain ou application/json, 16 Kio au plus.', en: 'Body: text/plain or application/json, at most 16 KiB.' },
+      'kb.cp.src.secret.copy': { fr: 'Copier le secret', en: 'Copy the secret' },
+      'kb.cp.src.secret.copied': { fr: 'Secret copié', en: 'Secret copied' },
+      'kb.cp.src.secret.done': { fr: 'J’ai copié', en: 'I copied it' },
+      'kb.cp.src.err.bad_input': { fr: 'Demande invalide.', en: 'Invalid request.' },
+      'kb.cp.src.err.bad_kind': { fr: 'Type de connexion inconnu.', en: 'Unknown connection type.' },
+      'kb.cp.src.err.bad_name': { fr: 'Nom invalide : 1 à 65 caractères.', en: 'Invalid name: 1 to 65 characters.' },
+      'kb.cp.src.err.name_taken': { fr: 'Ce nom est déjà utilisé par une autre connexion.', en: 'That name is already used by another connection.' },
+      'kb.cp.src.err.bad_url': { fr: 'Adresse invalide : une adresse HTTPS publique complète est attendue.', en: 'Invalid address: a complete public HTTPS address is expected.' },
+      'kb.cp.src.err.https_required': { fr: 'HTTPS est obligatoire (pas http://).', en: 'HTTPS is required (not http://).' },
+      'kb.cp.src.err.credentials_in_url': { fr: 'Pas d’identifiant dans l’adresse : cette connexion n’en prend pas.', en: 'No credentials in the address: this connection takes none.' },
+      'kb.cp.src.err.port_not_allowed': { fr: 'Port non autorisé : 443 pour HTTPS, 8883 pour MQTT.', en: 'Port not allowed: 443 for HTTPS, 8883 for MQTT.' },
+      'kb.cp.src.err.search_not_allowed': { fr: 'Retire tout ce qui suit « ? » dans l’adresse : aucun paramètre ni jeton dans l’URL.', en: 'Remove everything after “?” in the address: no parameter or token in the URL.' },
+      'kb.cp.src.err.public_host_required': { fr: 'L’adresse doit être publique : ni localhost, ni adresse privée.', en: 'The address must be public: no localhost or private address.' },
+      'kb.cp.src.err.tls_required': { fr: 'MQTT exige TLS : utilise mqtts:// (pas mqtt://).', en: 'MQTT requires TLS: use mqtts:// (not mqtt://).' },
+      'kb.cp.src.err.bad_broker': { fr: 'Adresse de courtier invalide : mqtts://nom du courtier[:8883] attendu.', en: 'Invalid broker address: mqtts://broker-name[:8883] expected.' },
+      'kb.cp.src.err.bad_topic': { fr: 'Sujet invalide : un sujet exact (sans + ni #), 256 caractères au plus.', en: 'Invalid topic: one exact topic (no + or #), 256 characters at most.' },
+      'kb.cp.src.err.bad_id': { fr: 'Connexion inconnue.', en: 'Unknown connection.' },
+      'kb.cp.src.err.not_found': { fr: 'Cette connexion n’existe plus.', en: 'This connection no longer exists.' },
+      'kb.cp.src.err.store_corrupt': { fr: 'Le fichier des connexions est illisible : rien n’a été modifié. Vérifie source-connections.json dans le dossier kybernos.', en: 'The connections file cannot be read: nothing was changed. Check source-connections.json in the kybernos folder.' },
+      'kb.cp.src.err.store_write_failed': { fr: 'L’enregistrement a échoué sur cet ordinateur.', en: 'Saving failed on this computer.' },
+      'kb.cp.src.err.unknown_action': { fr: 'Action inconnue.', en: 'Unknown action.' },
+      'kb.cp.src.err.other': { fr: 'Échec ({code}).', en: 'Failed ({code}).' },
       'kb.cp.api.title': { fr: 'Ajouter une API depuis une spec OpenAPI', en: 'Add an API from an OpenAPI spec' },
       'kb.cp.api.step1': { fr: 'Étape 1 sur 2 · Kybernos lit la spec et transforme chaque opération en outil que tes agents peuvent appeler.', en: 'Step 1 of 2 · Kybernos reads the spec and turns each operation into a tool your agents can call.' },
       'kb.cp.api.step2': { fr: 'Étape 2 sur 2 · Choisis ce que tes agents peuvent faire. Les opérations en lecture sont cochées ; ce qui modifie des données reste décoché tant que tu ne l’actives pas.', en: 'Step 2 of 2 · Choose what your agents may do. Read-only operations are on; anything that changes data stays off until you turn it on.' },
@@ -848,6 +915,10 @@ window.__ModuleLoader__.load({
       braces: ['M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1', 'M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1'],
       globe: ['M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0', 'M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20', 'M2 12h20'],
       sparkles: ['M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z', 'M20 3v4', 'M22 5h-4', 'M4 17v2', 'M5 18H3'],
+      // the source connections' rows (Lucide: radio, audio-lines, webhook)
+      radio: ['M4.9 19.1C1 15.2 1 8.8 4.9 4.9', 'M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5', 'M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5', 'M19.1 4.9C23 8.8 23 15.1 19.1 19', 'M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z'],
+      audio: ['M2 10v3', 'M6 6v11', 'M10 3v18', 'M14 8v7', 'M18 5v13', 'M22 10v3'],
+      webhook: ['M18 16.98h-5.99c-1.1 0-1.95.94-2.48 1.9A4 4 0 0 1 2 17c.01-.7.2-1.4.57-2', 'm6 17 3.13-5.78c.53-.97.1-2.18-.5-3.1a4 4 0 1 1 6.89-4.06', 'm12 6 3.13 5.73C15.66 12.7 16.9 13 18 13a4 4 0 0 1 0 8'],
     }
     // ── Kybernos connections: the second mode of "Yours" (ADR 0008 of the Kybernos server) ──────────────────────
     // The person's apps, linked once to their Kybernos account through the server's own Composio project: every agent
@@ -1320,7 +1391,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
 .kb7-ferr{font-size:12px;color:#f87171}
 /* ── MCP servers tab: list rows whose actions appear on hover, add menu, JSON import ── */
 .kbcp-addwrap{position:relative;display:inline-flex;flex:none}
-.kbcp-menu{position:absolute;right:0;top:calc(100% + 6px);min-width:260px;background:var(--dsw-alias-bg-layer-2,#232324);border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.35));border-radius:12px;padding:6px;z-index:30;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+.kbcp-menu{position:absolute;right:0;top:calc(100% + 6px);min-width:min(260px,80vw);max-height:65dvh;overflow:auto;background:var(--dsw-alias-bg-layer-2,#232324);border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.35));border-radius:12px;padding:6px;z-index:30;box-shadow:0 12px 32px rgba(0,0,0,.35)}
 .kbcp-menu button{display:flex;align-items:flex-start;width:100%;gap:10px;padding:8px 10px;border:0;background:transparent;color:inherit;border-radius:8px;text-align:left;cursor:pointer;font:inherit;font-size:13px}
 .kbcp-menu button>svg{flex:none;margin-top:2px}
 .kbcp-mtxt{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0;flex:1 1 auto}
@@ -2033,6 +2104,125 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
       }))
     }
 
+    // ── Source connections (sources.mjs): web stream, audio stream, MQTT over TLS, inbound webhook ───────────────
+    // The host validates and keeps the configuration; the page never returns a credential in a list, and a webhook's
+    // secret comes back once in the answer to its creation (shown in SourceSecretModal, never stored by the page).
+    const KB_CP_WEBHOOK_PATH = '/kybernos/workspace-event'
+    const kbCpSrcErr = (word) => {
+      const k = 'kb.cp.src.err.' + String(word)
+      return STR[k] !== undefined ? kbt(k) : kbt('kb.cp.src.err.other').replace('{code}', word === undefined || word === null ? '?' : String(word))
+    }
+    const SourceModal = (props) => {
+      const initial = props.initial !== null && props.initial !== undefined ? props.initial : null
+      const kind = initial !== null ? initial.kind : props.kind
+      const editing = initial !== null
+      const [name, setName] = React.useState(initial !== null ? String(initial.name || '') : '')
+      const [url, setUrl] = React.useState(initial !== null && typeof initial.url === 'string' ? initial.url : '')
+      const [broker, setBroker] = React.useState(initial !== null && typeof initial.brokerUrl === 'string' ? initial.brokerUrl : '')
+      const [topic, setTopic] = React.useState(initial !== null && typeof initial.topic === 'string' ? initial.topic : '')
+      const [busy, setBusy] = React.useState(false)
+      const [err, setErr] = React.useState(null)
+      const isStream = kind === 'web-stream' || kind === 'audio-stream'
+      const isMqtt = kind === 'mqtt'
+      const title = kbt(editing ? 'kb.cp.src.edit' : 'kb.cp.src.title.' + kind)
+      const canSave = busy !== true && name.trim() !== '' && (isStream !== true || url.trim() !== '') && (isMqtt !== true || (broker.trim() !== '' && topic.trim() !== ''))
+      const submit = async () => {
+        setBusy(true); setErr(null)
+        const body = { action: editing ? 'update' : 'add', name: name.trim() }
+        if (editing) body.id = initial.id
+        else body.kind = kind
+        if (isStream) body.url = url.trim()
+        if (isMqtt) { body.brokerUrl = broker.trim(); body.topic = topic.trim() }
+        const r = await kbCpHost('/sources', 'POST', body)
+        setBusy(false)
+        if (r.status !== 200 || r.json === null || r.json.ok !== true) { setErr(kbCpSrcErr(r.json !== null && r.json.error !== undefined ? r.json.error : 'network')); return }
+        props.onDone(r.json, editing)
+      }
+      const hintKey = isStream ? (kind === 'audio-stream' ? 'kb.cp.src.audiohint' : 'kb.cp.src.urlhint') : (isMqtt ? 'kb.cp.src.mqtthint' : 'kb.cp.src.webhookhint')
+      return h('div', { className: 'kb7-overlay', onClick: props.onClose },
+        h('div', { className: 'kb7-modal', style: { maxWidth: 560 }, role: 'dialog', 'aria-modal': 'true', 'aria-label': title, 'data-kb': 'source-modal', onClick: (e) => e.stopPropagation() },
+          h('div', { className: 'kb7-mhead' },
+            h('div', { style: { flex: 1, minWidth: 0 } },
+              h('div', { className: 'kb7-mname' }, title),
+              h('div', { className: 'kb7-mcat' }, kbt('kb.cp.src.kind.' + kind))),
+            h('button', { type: 'button', className: 'kbcp-btn', onClick: props.onClose, 'aria-label': kbt('kb.cp.close') }, Icon('x', 14))),
+          h('div', { className: 'kb7-form' },
+            h('div', { key: 'n' },
+              h('label', { className: 'kb7-flabel', htmlFor: 'kbcp-src-name' }, kbt('kb.cp.src.name')),
+              h('input', { className: 'kb7-finput', id: 'kbcp-src-name', value: name, maxLength: 65, spellCheck: false, autoComplete: 'off', autoFocus: true, placeholder: kbt('kb.cp.src.nameph'), onChange: (e) => { setName(e.target.value); setErr(null) } })),
+            isStream ? h('div', { key: 'u' },
+              h('label', { className: 'kb7-flabel', htmlFor: 'kbcp-src-url' }, kbt('kb.cp.src.url')),
+              h('input', { className: 'kb7-finput', id: 'kbcp-src-url', value: url, spellCheck: false, autoComplete: 'off', placeholder: kbt(kind === 'audio-stream' ? 'kb.cp.src.audioph' : 'kb.cp.src.urlph'), onChange: (e) => { setUrl(e.target.value); setErr(null) } })) : null,
+            isMqtt ? h('div', { key: 'b' },
+              h('label', { className: 'kb7-flabel', htmlFor: 'kbcp-src-broker' }, kbt('kb.cp.src.broker')),
+              h('input', { className: 'kb7-finput', id: 'kbcp-src-broker', value: broker, spellCheck: false, autoComplete: 'off', placeholder: 'mqtts://broker.example.com:8883', onChange: (e) => { setBroker(e.target.value); setErr(null) } }),
+              h('label', { className: 'kb7-flabel', htmlFor: 'kbcp-src-topic', style: { display: 'block', marginTop: 10 } }, kbt('kb.cp.src.topic')),
+              h('input', { className: 'kb7-finput', id: 'kbcp-src-topic', value: topic, spellCheck: false, autoComplete: 'off', placeholder: 'studio/temperature', onChange: (e) => { setTopic(e.target.value); setErr(null) } })) : null,
+            h('div', { key: 'h', className: 'kbcp-help2' }, kbt(hintKey)),
+            err !== null ? h('div', { className: 'kbcp-note bad', role: 'alert' }, err) : null,
+            h('div', { className: 'kb7-actions', style: { justifyContent: 'flex-end' } },
+              h('button', { type: 'button', className: 'kbcp-btn', onClick: props.onClose }, kbt('kb.cp.form.cancel')),
+              h('button', { type: 'button', className: 'kbcp-btn primary', 'data-act': editing ? 'src-save' : 'src-add', disabled: !canSave, onClick: submit }, busy ? kbt('kb.cp.src.adding') : kbt(editing ? 'kb.cp.src.save' : 'kb.cp.src.add'))))))
+    }
+
+    /** The webhook secret shown ONCE right after creation, with where the core bundle waits for events. */
+    const SourceSecretModal = (props) => {
+      const [copied, setCopied] = React.useState(false)
+      const origin = (() => { try { return window.location.origin } catch (e) { return '' } })()
+      const path = typeof props.path === 'string' && props.path.startsWith('/') ? props.path : KB_CP_WEBHOOK_PATH
+      const copy = async () => {
+        try { await navigator.clipboard.writeText(props.secret); setCopied(true) } catch (e) { /* the field stays selectable */ }
+      }
+      return h('div', { className: 'kb7-overlay', onClick: props.onClose },
+        h('div', { className: 'kb7-modal', style: { maxWidth: 560 }, role: 'dialog', 'aria-modal': 'true', 'aria-label': kbt('kb.cp.src.secret.title'), 'data-kb': 'source-secret', onClick: (e) => e.stopPropagation() },
+          h('div', { className: 'kb7-mhead' },
+            h('div', { style: { flex: 1, minWidth: 0 } },
+              h('div', { className: 'kb7-mname' }, kbt('kb.cp.src.secret.title')),
+              h('div', { className: 'kb7-mcat' }, props.name)),
+            h('button', { type: 'button', className: 'kbcp-btn', onClick: props.onClose, 'aria-label': kbt('kb.cp.close') }, Icon('x', 14))),
+          h('div', { className: 'kb7-form' },
+            h('div', { className: 'kbcp-note', role: 'status' }, kbt('kb.cp.src.secret.once')),
+            h('div', { key: 's' },
+              h('label', { className: 'kb7-flabel', htmlFor: 'kbcp-src-secret' }, kbt('kb.cp.src.secret.label')),
+              h('input', { className: 'kb7-finput', id: 'kbcp-src-secret', readOnly: true, value: props.secret, 'data-kb': 'source-secret-value', onFocus: (e) => { try { e.target.select() } catch (e2) { /* selection is a convenience */ } } })),
+            h('div', { key: 'p', className: 'kbcp-help2' }, kbt('kb.cp.src.secret.path').replace('{origin}', origin).replace('{path}', path)),
+            h('div', { key: 'h', className: 'kbcp-help2' }, kbt('kb.cp.src.secret.header')),
+            h('div', { key: 'b', className: 'kbcp-help2' }, kbt('kb.cp.src.secret.body')),
+            h('div', { className: 'kb7-actions', style: { justifyContent: 'flex-end' } },
+              h('button', { type: 'button', className: 'kbcp-btn', 'data-act': 'secret-copy', onClick: copy }, copied ? kbt('kb.cp.src.secret.copied') : kbt('kb.cp.src.secret.copy')),
+              h('button', { type: 'button', className: 'kbcp-btn primary', 'data-act': 'secret-done', onClick: props.onClose }, kbt('kb.cp.src.secret.done'))))))
+    }
+
+    /** The saved source connections, in the MCP servers tab next to the MCP servers and the API connectors: edit and remove. */
+    const SourceList = (props) => {
+      const [confirmDel, setConfirmDel] = React.useState(null)
+      const remove = async (it) => {
+        setConfirmDel(null)
+        const r = await kbCpHost('/sources', 'POST', { action: 'remove', id: it.id })
+        if (r.status === 200 && r.json !== null && r.json.ok === true) props.onRemoved()
+        else props.toast(kbCpSrcErr(r.json !== null && r.json.error !== undefined ? r.json.error : 'network'))
+      }
+      const target = (it) => {
+        if (it.kind === 'mqtt') return it.topic + ' · ' + it.brokerUrl
+        if (it.kind === 'webhook') return KB_CP_WEBHOOK_PATH
+        return typeof it.url === 'string' ? it.url : (it.host || '')
+      }
+      const icon = (it) => (it.kind === 'web-stream' ? 'globe' : it.kind === 'audio-stream' ? 'audio' : it.kind === 'mqtt' ? 'radio' : 'webhook')
+      return h('div', { className: 'kbcp-mlist' + (props.view === 'cards' ? ' cards' : ''), 'data-kb': 'source-list', style: { marginTop: 12 } }, props.items.map((it) =>
+        h('div', { className: 'kbcp-mrow', key: it.id, 'data-kb-source': it.id },
+          h('div', { className: 'kbcp-mmain' },
+            h('div', { className: 'kbcp-mid' },
+              h('div', { className: 'kbcp-mname' }, Icon(icon(it), 16), it.name, h('span', { className: 'kb7-cxtype' }, kbt('kb.cp.src.kind.' + it.kind))),
+              h('div', { className: 'kbcp-mtarget' }, target(it))),
+            h('div', { className: 'kbcp-macts' },
+              h('button', { type: 'button', className: 'kbcp-btn', 'data-kb': 'source-edit', onClick: () => props.onEdit(it) }, kbt('kb.cp.src.editbtn')),
+              h('button', { type: 'button', className: 'kbcp-btn', 'aria-label': kbt('kb.cp.src.remove') + ' ' + it.name, 'data-kb': 'source-remove', onClick: () => setConfirmDel(it.id) }, Icon('trash', 13)))),
+          confirmDel === it.id ? h('div', { className: 'kbcp-confirm' },
+            h('p', null, kbt('kb.cp.src.removeconfirm').replace('{name}', it.name)),
+            h('button', { type: 'button', className: 'kbcp-btn', style: { color: 'var(--dsw-alias-state-error-primary,#f25a5a)' }, 'data-kb': 'source-remove-confirm', onClick: () => remove(it) }, kbt('kb.cp.src.remove')),
+            h('button', { type: 'button', className: 'kbcp-btn', onClick: () => setConfirmDel(null) }, kbt('kb.cp.form.cancel'))) : null)))
+    }
+
     /** « Add with AI »: a new chat with the request written, handed to kybernos-plugin's bridge (it opens the chat, nothing is sent). */
     const AiModal = (props) => {
       const [what, setWhat] = React.useState('')
@@ -2602,6 +2792,10 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
       const [apiOpen, setApiOpen] = React.useState(false)
       const [aiOpen, setAiOpen] = React.useState(false)
       const [apis, setApis] = React.useState([])
+      const [sources, setSources] = React.useState([])
+      // The source-connection form (null, or { kind, initial }) and the one-time webhook secret ({ name, secret, path }).
+      const [sourceForm, setSourceForm] = React.useState(null)
+      const [sourceSecret, setSourceSecret] = React.useState(null)
       const [recent, setRecent] = React.useState({})
       // Kybernos connections, the second mode of "Yours": null until the cloud half has answered, { offered: false } when this server
       // (or an older cloud half on this machine) does not offer it, and then the mode is not shown at all.
@@ -2644,6 +2838,11 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
         const r = await kbCpHost('/openapi')
         setApis(r.status === 200 && r.json !== null && r.json.ok === true && Array.isArray(r.json.items) ? r.json.items : [])
       }, [])
+      const loadSources = React.useCallback(async () => {
+        const r = await kbCpHost('/sources')
+        setSources(r.status === 200 && r.json !== null && r.json.ok === true && Array.isArray(r.json.items) ? r.json.items : [])
+      }, [])
+      React.useEffect(() => { loadSources() }, [loadSources])
       React.useEffect(() => {
         let dead = false
         loadApis()
@@ -2861,7 +3060,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
       // convention as the Teams view, which also reads types[0]).
       // The type facet means a category on the apps tabs and a kind (http / stdio / api) on the MCP servers tab: each tab reads only its own
       // values, so a choice made on one never empties the other.
-      const KB_MCP_KINDS = ['http', 'stdio', 'api']
+      const KB_MCP_KINDS = ['http', 'stdio', 'api', 'source']
       const tbTypes = tbState !== null && Array.isArray(tbState.types) === true ? tbState.types.map(String) : []
       const chip = tbState === null ? chipFb : (tbTypes.filter((t) => KB_MCP_KINDS.indexOf(t) < 0)[0] || 'all')
       const mcpKinds = tbTypes.filter((t) => KB_MCP_KINDS.indexOf(t) >= 0)
@@ -3053,7 +3252,11 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
         .filter((a) => qn.length === 0 || hay(a.name, a.title, a.host).indexOf(qn) >= 0)
         .filter((a) => mcpKinds.length === 0 || mcpKinds.indexOf('api') >= 0)
         .slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'fr') * mcpDir)
-      const mcpFacet = ['http', 'stdio', 'api'].map((k) => ({ id: k, label: k === 'api' ? kbt('kb.cp.api.tag') : k, count: k === 'api' ? apis.length : cx.filter((c) => kindOfServer(c) === k).length })).filter((o) => o.count > 0)
+      const sourcesShown = sources
+        .filter((s) => qn.length === 0 || hay(s.name, s.kind, s.url, s.brokerUrl, s.topic, s.host).indexOf(qn) >= 0)
+        .filter((s) => mcpKinds.length === 0 || mcpKinds.indexOf('source') >= 0)
+        .slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'fr') * mcpDir)
+      const mcpFacet = ['http', 'stdio', 'api', 'source'].map((k) => ({ id: k, label: k === 'api' ? kbt('kb.cp.api.tag') : (k === 'source' ? kbt('kb.cp.src.tag') : k), count: k === 'api' ? apis.length : (k === 'source' ? sources.length : cx.filter((c) => kindOfServer(c) === k).length) })).filter((o) => o.count > 0)
       const gridCls = viewMode === 'list' ? 'kb7-list' : 'kb7-grid'
       // One app, as a card or as a row: the same facts, the same click.
       const appRow = (a, inPop, tag) => {
@@ -3084,10 +3287,18 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
                 h('hr', null),
                 h('button', { type: 'button', role: 'menuitem', 'data-kb': 'add-api', onClick: () => { setMenuOpen(false); setApiOpen(true) } }, Icon('globe', 16),
                   h('span', { className: 'kbcp-mtxt' }, h('span', { style: { display: 'flex', width: '100%', alignItems: 'center', gap: 8 } }, kbt('kb.cp.add.api'), h('span', { className: 'kbcp-new' }, kbt('kb.cp.add.new'))), h('small', null, kbt('kb.cp.add.apihint')))),
+                h('button', { type: 'button', role: 'menuitem', 'data-kb': 'add-web', onClick: () => { setMenuOpen(false); setSourceForm({ kind: 'web-stream', initial: null }) } }, Icon('globe', 16),
+                  h('span', { className: 'kbcp-mtxt' }, kbt('kb.cp.add.web'), h('small', null, kbt('kb.cp.add.webhint')))),
+                h('button', { type: 'button', role: 'menuitem', 'data-kb': 'add-audio', onClick: () => { setMenuOpen(false); setSourceForm({ kind: 'audio-stream', initial: null }) } }, Icon('audio', 16),
+                  h('span', { className: 'kbcp-mtxt' }, kbt('kb.cp.add.audio'), h('small', null, kbt('kb.cp.add.audiohint')))),
+                h('button', { type: 'button', role: 'menuitem', 'data-kb': 'add-mqtt', onClick: () => { setMenuOpen(false); setSourceForm({ kind: 'mqtt', initial: null }) } }, Icon('radio', 16),
+                  h('span', { className: 'kbcp-mtxt' }, kbt('kb.cp.add.mqtt'), h('small', null, kbt('kb.cp.add.mqtthint')))),
+                h('button', { type: 'button', role: 'menuitem', 'data-kb': 'add-webhook', onClick: () => { setMenuOpen(false); setSourceForm({ kind: 'webhook', initial: null }) } }, Icon('webhook', 16),
+                  h('span', { className: 'kbcp-mtxt' }, kbt('kb.cp.add.webhook'), h('small', null, kbt('kb.cp.add.webhookhint')))),
                 h('button', { type: 'button', role: 'menuitem', 'data-kb': 'add-ai', onClick: () => { setMenuOpen(false); setAiOpen(true) } }, Icon('sparkles', 16),
                   h('span', { className: 'kbcp-mtxt' }, h('span', { style: { display: 'flex', width: '100%', alignItems: 'center', gap: 8 } }, kbt('kb.cp.add.ai'), h('span', { className: 'kbcp-new' }, kbt('kb.cp.add.new'))), h('small', null, kbt('kb.cp.add.aihint'))))) : null)
       // No items on the tab: no bar (the template), and the action alone keeps its place.
-      const barShown = vtab === 'mcp' ? cx.length + apis.length > 0 : (vtab === 'discover' ? apps.length > 0 : (kcMode ? kc.connections.length > 0 : yoursPool.length > 0))
+      const barShown = vtab === 'mcp' ? cx.length + apis.length + sources.length > 0 : (vtab === 'discover' ? apps.length > 0 : (kcMode ? kc.connections.length > 0 : yoursPool.length > 0))
       // The animated help of the page (the Suite publishes window.__KB_HELP__.Intro): it opens the first time the page is visited, and the card
       // of the « ? How it works » button can bring it back. The words are the page's own.
       const introNode = (typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Intro
@@ -3123,8 +3334,8 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
             searchPlaceholder: kbt('kb.cp.search'),
             sortOptions: [{ id: 'name', label: kbt('kbui.sort.az') }],
             facets: { type: { options: vtab === 'mcp' ? mcpFacet : (vtab === 'discover' ? facetOptions : (kcMode ? [] : yoursFacet)) } },
-            total: vtab === 'mcp' ? cx.length + apis.length : (vtab === 'discover' ? apps.length : (kcMode ? kc.connections.length : yoursPool.length)),
-            shown: vtab === 'mcp' ? cxShown.length + apisShown.length : (vtab === 'discover' ? list.length : (kcMode ? kc.connections.length : yoursList.length)),
+            total: vtab === 'mcp' ? cx.length + apis.length + sources.length : (vtab === 'discover' ? apps.length : (kcMode ? kc.connections.length : yoursPool.length)),
+            shown: vtab === 'mcp' ? cxShown.length + apisShown.length + sourcesShown.length : (vtab === 'discover' ? list.length : (kcMode ? kc.connections.length : yoursList.length)),
             hideView: vtab === 'yours' && kcMode === true,
             views: ['cards', 'list'],
             showFav: false,
@@ -3141,7 +3352,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
             h('button', { type: 'button', role: 'tab', 'aria-selected': vtab === 'yours' ? 'true' : 'false', className: 'kb7-subtab' + (vtab === 'yours' ? ' on' : ''), 'data-kb': 'subtab-yours', onClick: () => setVtab('yours') },
               kbt('kb.cp.tab.yours'), (kcMode ? kc.count : totalConn) > 0 ? h('span', { className: 'kb7-cxcount' }, String(kcMode ? kc.count : totalConn)) : null),
             assistant ? null : h('button', { type: 'button', role: 'tab', 'aria-selected': vtab === 'mcp' ? 'true' : 'false', className: 'kb7-subtab' + (vtab === 'mcp' ? ' on' : ''), 'data-kb': 'subtab-mcp', onClick: () => setVtab('mcp') },
-              kbt('kb.cp.tab.mcp'), cx.length + apis.length > 0 ? h('span', { className: 'kb7-cxcount' }, String(cx.length + apis.length)) : null)),
+              kbt('kb.cp.tab.mcp'), cx.length + apis.length + sources.length > 0 ? h('span', { className: 'kb7-cxcount' }, String(cx.length + apis.length + sources.length)) : null)),
           // Refresh and « load the full catalog » belong to Discover: on the tabs' row, so the bar stays the same on every tab.
           vtab === 'discover' && kbTb !== null ? h('div', { className: 'kb7-discact' },
             sessionPill,
@@ -3181,9 +3392,10 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
         ) : null,
         // ── MCP servers ─────────────────────────────────────────────────────
         vtab === 'mcp' ? h('div', null,
-          cx.length > 0 || apis.length === 0 ? h(McpPanel, { items: cxShown, view: viewMode, filtered: cx.length > 0 && cxShown.length === 0, hostOld: hostOld, error: mcpErr, note: cxNote, recent: recent, touch: touch, reload: loadConnecteurs, toast: flash, edit: (c) => setCxForm({ initial: c }) }) : null,
+          cx.length > 0 || (apis.length === 0 && sources.length === 0) ? h(McpPanel, { items: cxShown, view: viewMode, filtered: cx.length > 0 && cxShown.length === 0, hostOld: hostOld, error: mcpErr, note: cxNote, recent: recent, touch: touch, reload: loadConnecteurs, toast: flash, edit: (c) => setCxForm({ initial: c }) }) : null,
           apisShown.length > 0 ? h(ApiList, { items: apisShown, view: viewMode, reload: loadApis, toast: flash }) : null,
-          cx.length + apis.length > 0 && cxShown.length + apisShown.length === 0 ? h('div', { className: 'kb7-emptybox' }, h('div', { className: 'kb7-empty' }, kbt('kb.cp.empty'))) : null) : null,
+          sourcesShown.length > 0 ? h(SourceList, { items: sourcesShown, view: viewMode, toast: flash, onEdit: (it) => setSourceForm({ kind: it.kind, initial: it }), onRemoved: () => { loadSources(); flash(kbt('kb.cp.src.removed')) } }) : null,
+          cx.length + apis.length + sources.length > 0 && cxShown.length + apisShown.length + sourcesShown.length === 0 ? h('div', { className: 'kb7-emptybox' }, h('div', { className: 'kb7-empty' }, kbt('kb.cp.empty'))) : null) : null,
         // ── Discover ────────────────────────────────────────────────────────
         vtab === 'discover' ? h('div', { className: 'kb7-panel' },
           // The unified bar lives in the control row above;
@@ -3231,7 +3443,20 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
           onClose: () => setImportOpen(false),
         }) : null,
         apiOpen === true ? h(ApiModal, { onClose: () => setApiOpen(false), onDone: (n) => { setApiOpen(false); setVtab('mcp'); loadApis(); flash(kbtN('kb.cp.api.added', n)) } }) : null,
-        aiOpen === true ? h(AiModal, { onClose: () => setAiOpen(false) }) : null)
+        aiOpen === true ? h(AiModal, { onClose: () => setAiOpen(false) }) : null,
+        sourceForm !== null ? h(SourceModal, {
+          kind: sourceForm.kind,
+          initial: sourceForm.initial,
+          onClose: () => setSourceForm(null),
+          onDone: (res, editing) => {
+            setSourceForm(null)
+            setVtab('mcp')
+            loadSources()
+            if (res !== null && res !== undefined && typeof res.secret === 'string' && res.secret.length > 0) setSourceSecret({ name: res.item !== null && res.item !== undefined && typeof res.item.name === 'string' ? res.item.name : '', secret: res.secret, path: typeof res.path === 'string' ? res.path : KB_CP_WEBHOOK_PATH })
+            else flash(kbt(editing ? 'kb.cp.src.saved' : 'kb.cp.src.added'))
+          },
+        }) : null,
+        sourceSecret !== null ? h(SourceSecretModal, { name: sourceSecret.name, secret: sourceSecret.secret, path: sourceSecret.path, onClose: () => setSourceSecret(null) }) : null)
     }
 
     // ── resource cards in the chat ───────────────────────────────────────────

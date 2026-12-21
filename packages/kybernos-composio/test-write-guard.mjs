@@ -29,6 +29,7 @@ const WRITES = [
   { name: 'accounts: add or remove', path: '/kybernos/composio/accounts', method: 'POST', body: { action: 'add', toolkit: 'gmail' } },
   { name: 'provider: choose', path: '/kybernos/composio/provider', method: 'POST', body: { provider: 'composio' } },
   { name: 'API connectors: read, add, test, remove', path: '/kybernos/composio/openapi', method: 'POST', body: { action: 'remove', name: 'nothing' } },
+  { name: 'source connections: add, update, remove', path: '/kybernos/composio/sources', method: 'POST', body: { action: 'remove', id: 'src_000000000000' } },
 ]
 const refused = (r) => r.code === 401 || r.code === 403
 

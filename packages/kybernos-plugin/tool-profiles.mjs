@@ -54,6 +54,8 @@ export const CORE_TOOLS = [
   'job_list', 'job_output', 'job_kill', 'todo_write',
   'ask_user_question', 'present', 'skill', 'working_directory', 'subagent',
   'send_message', 'list_agents',
+  // Both resolve the session's workspace on the host. A device still needs one foreground approval for every capture.
+  'workspace_sources', 'workspace_device',
   // Keep the masked API path when mounted. Vault still enforces caller, origin and approval.
   // Do not widen command execution, browser sign-in or payment visibility here.
   'vault_list', 'vault_http',

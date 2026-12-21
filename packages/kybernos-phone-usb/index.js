@@ -19,6 +19,25 @@ export function apply (ctx) {
     const host = createHost({
       approval: () => { try { return ctx.get('approval') ?? null } catch { return null } },
     })
+    // The workspace consent card can request just one frame, never a command or a new selection.
+    part('workspace screenshot', () => {
+      const key = Symbol.for('kybernos.workspacePhone')
+      const phone = {
+        selected: () => host.runtime.chosenSerial(),
+        async screenshot (serial, signal) {
+          if (!serial || signal?.aborted || serial !== host.runtime.chosenSerial()) throw new Error('unavailable')
+          if (await host.runtime.requireChosen(signal) !== serial || signal?.aborted || serial !== host.runtime.chosenSerial()) throw new Error('unavailable')
+          const shot = await host.runtime.adb.screenshot(serial, { signal })
+          if (signal?.aborted || serial !== host.runtime.chosenSerial()) throw new Error('unavailable')
+          host.runtime.bump('screenshots')
+          return shot.buffer
+        }
+      }
+      ctx.effect(() => {
+        globalThis[key] = phone
+        return () => { if (globalThis[key] === phone) delete globalThis[key] }
+      }, 'kybernos-phone-usb: workspace single frame')
+    })
     const folderOf = async (exec) => {
       try {
         if (workingDirectory === null || typeof workingDirectory.ensure !== 'function') return null

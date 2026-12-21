@@ -42,17 +42,21 @@ sessionSource.secret = () => SESSION_SECRET
 
 // ── Mount the bundle's routes, as scripts/test-route-hosts.mjs does ──────────────────────────────────────────────────
 const routes = []
+const mountedTools = new Set()
 const service = { register: (r) => { routes.push(r); return () => {} }, registerRoute: (r) => { routes.push(r); return () => {} } }
 const ctx = new Proxy({
   get: (name) => (name === 'webServer' ? service : (name === 'fs' ? {} : undefined)),
   inject: (_list, cb) => { try { cb(ctx) } catch (e) { /* a service that is not here */ } },
   effect: (fn) => { try { return fn() } catch (e) { return undefined } },
-  on: () => {}, systemPrompt: { context: () => {} }, tools: { register: () => () => {} }, config: {},
+  on: () => {}, systemPrompt: { context: () => {} }, tools: { register: (tool) => { mountedTools.add(tool.name); return () => {} } }, config: {},
   log: { info: () => {}, warn: () => {}, error: () => {} }, webServer: service,
 }, { get: (t, k) => (k in t ? t[k] : (() => undefined)) })
 const mod = await import(pathToFileURL(join(here, 'index.js')).href)
 await Promise.race([Promise.resolve(mod.apply(ctx)), new Promise((r) => setTimeout(r, 5000))])
 const routeOf = (path) => routes.find((r) => r.path === path && typeof r.handler === 'function')
+assert.ok(mountedTools.has('workspace_device') && mountedTools.has('workspace_sources'))
+assert.equal(routeOf('/kybernos/workspace-event').auth, 'anonymous', 'A sender authenticates with its own bearer, not a DSH browser session')
+for (const path of ['workspace-device/claim', 'workspace-sources', 'workspace-memory']) assert.notEqual(routeOf('/kybernos/' + path).auth, 'anonymous')
 
 const server = http.createServer((req, res) => {
   const route = routeOf(new URL(req.url, 'http://x').pathname)
@@ -113,6 +117,8 @@ const WRITES = [
 // A third entry lists the files (relative to the DSH home) that the real pair leaves behind in this throw-away home: they must be absent after the four refusals and present after
 // the real pair, so « nothing written » is measured on a write that does happen. The routes without one stop at the handler's own refusal in this harness (no model, no key).
 const FAMILY = [
+  ['/kybernos/workspace-memory', { workspaceId: 'w-write-guard', text: 'Private project note.' }, ['kybernos/workspace-memory.json']],
+  ['/kybernos/workspace-sources', { workspaceId: 'w-write-guard', action: 'add', ref: 'app:gmail', name: 'Test source', revision: '', rev: 0 }],
   // What the agent follows or can do.
   // A project with a folder, as DSH's workspace table lists it (set up below): the text lands in the store and, asked to, in the folder's AGENTS.md.
   ['/kybernos/workspace-instructions', { workspaceId: 'w-write-guard', text: 'A line a shell tried to put in the prompt of every chat of a project.', alsoAgents: true }, ['kybernos/workspace-instructions.json', 'proj-write-guard/AGENTS.md']],

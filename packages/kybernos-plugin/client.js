@@ -18363,7 +18363,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       for (const d of declaredTools) if (declaredSlugs.indexOf(d.slug) < 0) declaredSlugs.push(d.slug)
       // L'onglet montre les deux verites reunies : ce que les kybers du projet
       // declarent, puis ce que le compte a connecte en plus (sans doublon).
-      const connsReal = kbConnMerge(declaredSlugs, tab === kbt('kbui.connecteurs'))
+      const connsReal = kbConnMerge(declaredSlugs, tab === kbt('kbui.connecteurs') || tab === 'Sources')
       const connRows = kbConnRowsOf(connsReal, declaredTools, hit, connPickList).connRows
       const connSelCount = connRows.reduce((acc, x) => (x.selected === true && acc.indexOf(x.slug) < 0 ? acc.concat([x.slug]) : acc), []).length
       // Objectifs : ceux des threads du projet (service `goals` du host).
@@ -18584,13 +18584,20 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       // Meme liste que celle des hooks : les livrables du projet, filtre de
       // recherche compris.
       const mine = delivMine
-      const TABS = ['Threads', kbt('kbui.details'), kbt('kbui.instructions'), kbt('kbui.documents'), kbt('kbui.objectifs'), 'Deliverables', kbt('kbui.skills'), kbt('kbui.connecteurs'), kbe('Vault', 'Coffre'), kbt('kbui.devices'), kbt('kbui.budget'), kbt('kbui.insight'), kbt('kbui.dangerzone')].filter((t) => kbProjectTabHidden(t) === false && (t !== kbt('kbui.devices') || kbMdExtras('devices', ws) !== null))
+      const memoryTab = kbe('Memory', 'Mémoire')
+      const allTabs = ['Threads', kbt('kbui.details'), kbt('kbui.instructions'), memoryTab, kbt('kbui.documents'), kbt('kbui.objectifs'), 'Deliverables', kbt('kbui.skills'), kbt('kbui.connecteurs'), 'Sources', kbe('Vault', 'Coffre'), kbt('kbui.devices'), kbt('kbui.budget'), kbt('kbui.insight'), kbt('kbui.dangerzone')]
+      const tabIcons = ['message-square', 'settings-2', 'scroll-text', 'brain', 'folder', 'target', 'gallery-horizontal-end', 'puzzle', 'blocks', 'radio', 'vault', 'monitor-smartphone', 'wallet', 'chart-bar', 'shield-check']
+      const TABS = allTabs.filter((t) => kbProjectTabHidden(t) === false && (t !== kbt('kbui.devices') || kbMdExtras('devices', ws) !== null))
+      const chooseTab = (t) => { setTab(t); setQ(''); try { set({ projectTab: t }) } catch (e) { /* store unavailable */ } }
+      const openApps = () => set({ view: 'connectors' })
       const rowStyle = { display: 'flex', alignItems: 'center', gap: '13px', padding: '14px 16px', borderBottom: '1px solid var(--dsw-alias-border-l1)' }
       const pillStyle = { fontFamily: 'ui-monospace,monospace', fontSize: '10px', letterSpacing: '.06em', borderRadius: '999px', padding: '4px 10px', border: '1px solid var(--dsw-alias-border-l1)', color: 'var(--dsw-alias-label-secondary)', whiteSpace: 'nowrap' }
       const editing = saveState === 'pending' || saveState === 'saving'
       const saveLabel = saveState === 'saving' ? kbt('kbui.saving') : (saveState === 'pending' ? kbt('kbui.unsaved') : (saveState === 'ok' ? kbt('kbui.saved.check') : (saveState === 'err' ? kbt('kbui.retry.save') : kbt('kbui.autosave'))))
       const saveColor = saveState === 'err' ? 'var(--dsw-alias-state-error-primary)' : (saveState === 'ok' ? 'var(--dsw-alias-state-success-primary)' : 'var(--dsw-alias-label-secondary)')
       const pane = (() => {
+        if (tab === memoryTab) return h(KbWorkspaceMemory, { key: ws.workspaceId, ws })
+        if (tab === 'Sources') return h(KbWorkspaceSources, { key: ws.workspaceId, ws, connsReal, openApps, startChatHere })
         if (tab === kbt('kbui.insight')) return h(KbiProjetWsInsight, { variante: 'projet', sessionIds: (Array.isArray(ws.sessionIds) === true ? ws.sessionIds : []), kyberId: null, rootId: null, sessionId: currentSid })
         if (tab === kbt('kbui.instructions')) return h(KbWsInstructions, { ws: ws })
         if (tab === kbt('kbui.dangerzone')) {
@@ -19108,9 +19115,13 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               h('span', { style: { fontSize: '12.5px', color: saveColor } }, saveLabel),
               h('button', { type: 'button', className: 'kb8-chip', onClick: () => saveDetails() }, kbt('kbui.save.now')))
             : null)),
-        h('div', { className: 'kb8-tabs' }, TABS.map((t) => h('button', { type: 'button', key: t, className: 'kb8-tab' + (tab === t ? ' on' : ''), 'data-kb': 'project-tab-' + t.toLowerCase(), onClick: () => { setTab(t); try { set({ projectTab: t }) } catch (e) { /* store unavailable */ } } }, t === 'Deliverables' ? kbt('menu.deliverables') : t))),
-        ((tab === kbt('kbui.budget') || tab === kbt('kbui.details') || tab === kbt('kbui.devices') || tab === kbt('kbui.dangerzone') || tab === kbe('Vault', 'Coffre')) ? null : h('div', { className: 'kb8-search' }, Icon('search', 15), h('input', { value: q, onChange: (e) => setQ(e.target.value), placeholder: kbt('kbui.search') + tab.toLowerCase() + kbt('kbui.frag.inproject') }))),
-        pane)
+        h('style', null, kbWorkspaceStyles),
+        h('div', { className: 'kbprojectv2-frame' },
+          h(KbWorkspaceTabs, { tabs: TABS, tab, chooseTab, icon: (t) => tabIcons[allTabs.indexOf(t)] }),
+          h('div', { className: 'kbprojectv2-panel' },
+            tab === kbt('kbui.connecteurs') ? h(KbWorkspaceApps, { key: ws.workspaceId, ws, openApps, sources: () => chooseTab('Sources') }) : null,
+            ((tab === 'Sources' || tab === memoryTab || tab === kbt('kbui.budget') || tab === kbt('kbui.details') || tab === kbt('kbui.devices') || tab === kbt('kbui.dangerzone') || tab === kbe('Vault', 'Coffre')) ? null : h('div', { className: 'kb8-search' }, Icon('search', 15), h('input', { value: q, onChange: (e) => setQ(e.target.value), placeholder: kbt('kbui.search') + tab.toLowerCase() + kbt('kbui.frag.inproject') }))),
+            pane)))
     }
     // La langue est resolue a l'APPEL, jamais a la definition : `kbCtx` n'est
     // renseigne qu'apres apply(), et le service `locale` peut ne pas etre injecte.
@@ -19131,6 +19142,843 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       } catch (e) { /* langue par defaut : en */ }
       return 'en'
     }
+    // ── Workspace memory panel
+    // Notes saved for ONE workspace (host: workspace-memory.mjs, route /kybernos/workspace-memory). A note is only added by the
+    // person; nothing here learns from chats, edits or deletes a saved note, or reads the account memory. Only the notes of the
+    // workspace shown are ever loaded, and the host refuses an unknown workspace.
+    const KbWorkspaceMemory = (p) => {
+      const ws = p.ws
+      const url = kbApiBase() + '/workspace-memory'
+      const name = (ws !== null && ws !== undefined && typeof ws.title === 'string' && ws.title.trim() !== '') ? ws.title.trim() : kbe('this workspace', 'cet espace')
+      const pair = React.useState({ loading: true, notes: [], useInChats: true, max: 240, error: null })
+      const st = pair[0]
+      const setSt = pair[1]
+      const viewPair = React.useState('settings')
+      const view = viewPair[0]
+      const setView = viewPair[1]
+      const tickPair = React.useState(0)
+      const tick = tickPair[0]
+      const setTick = tickPair[1]
+      const qPair = React.useState('')
+      const q = qPair[0]
+      const setQ = qPair[1]
+      const tagPair = React.useState('')
+      const tag = tagPair[0]
+      const setTag = tagPair[1]
+      const draftPair = React.useState('')
+      const draft = draftPair[0]
+      const setDraft = draftPair[1]
+      const draftTagPair = React.useState('')
+      const draftTag = draftTagPair[0]
+      const setDraftTag = draftTagPair[1]
+      const busyPair = React.useState(null)
+      const busy = busyPair[0]
+      const setBusy = busyPair[1]
+      const errPair = React.useState(null)
+      const err = errPair[0]
+      const setErr = errPair[1]
+      const openPair = React.useState(null)
+      const openId = openPair[0]
+      const setOpenId = openPair[1]
+
+      React.useEffect(() => {
+        let dead = false
+        setSt((x) => Object.assign({}, x, { loading: true, error: null }))
+        setView('settings'); setQ(''); setTag(''); setDraft(''); setDraftTag(''); setErr(null); setOpenId(null)
+        fetch(url + '?workspaceId=' + encodeURIComponent(ws.workspaceId), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
+          if (dead === true) return
+          if (j !== null && j !== undefined && j.ok === true && Array.isArray(j.notes) === true) {
+            setSt({ loading: false, notes: j.notes, useInChats: j.useInChats !== false, max: (typeof j.max === 'number' && j.max > 0) ? j.max : 240, error: null })
+          } else {
+            setSt({ loading: false, notes: [], useInChats: true, max: 240, error: 'load' })
+          }
+        }).catch(() => { if (dead === false) setSt({ loading: false, notes: [], useInChats: true, max: 240, error: 'load' }) })
+        return () => { dead = true }
+      }, [ws.workspaceId, tick])
+
+      const errText = (code) => {
+        if (code === 'too-long') return kbe('This note is too long (' + String(st.max) + ' characters at most).', 'Cette note est trop longue (' + String(st.max) + ' caractères au plus).')
+        if (code === 'too-many') return kbe('This workspace already holds the maximum number of notes.', 'Cet espace contient déjà le nombre maximal de notes.')
+        if (code === 'empty-text' || code === 'bad-text') return kbe('Write a note first.', 'Écris d’abord une note.')
+        if (code === 'bad-tag') return kbe('This tag is not available.', 'Ce tag n’est pas disponible.')
+        if (code === 'unknown-workspace') return kbe('This workspace is no longer known on this computer.', 'Cet espace n’est plus connu sur cet ordinateur.')
+        if (code === 'pref') return kbe('The setting could not be saved. It was not changed.', 'Le réglage n’a pas pu être enregistré. Il n’a pas été modifié.')
+        return kbe('The note could not be saved. Nothing was changed.', 'La note n’a pas pu être enregistrée. Rien n’a été modifié.')
+      }
+
+      const flipPref = () => {
+        if (busy !== null || st.loading === true || st.error !== null) return
+        const next = st.useInChats !== true
+        setBusy('pref'); setErr(null)
+        fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ workspaceId: ws.workspaceId, op: 'prefs', useInChats: next }) })
+          .then((r) => r.json()).then((j) => {
+            if (j !== null && j !== undefined && j.ok === true) setSt((x) => Object.assign({}, x, { useInChats: j.useInChats !== false }))
+            else setErr('pref')
+            setBusy(null)
+          }).catch(() => { setBusy(null); setErr('pref') })
+      }
+
+      const addNote = (ev) => {
+        if (ev !== null && ev !== undefined && typeof ev.preventDefault === 'function') ev.preventDefault()
+        const text = draft.trim()
+        if (text === '' || busy !== null) return
+        setBusy('add'); setErr(null)
+        fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ workspaceId: ws.workspaceId, text: text, tag: draftTag }) })
+          .then((r) => r.json()).then((j) => {
+            if (j !== null && j !== undefined && j.ok === true && j.note !== null && j.note !== undefined && typeof j.note.id === 'string') {
+              const note = j.note
+              setSt((x) => Object.assign({}, x, { notes: [note].concat(x.notes.filter((n) => n !== null && n !== undefined && n.id !== note.id)) }))
+              setDraft(''); setDraftTag(''); setQ(''); setTag(''); setOpenId(null); setErr(null)
+            } else setErr(j !== null && j !== undefined && typeof j.error === 'string' ? j.error : 'add')
+            setBusy(null)
+          }).catch(() => { setBusy(null); setErr('add') })
+      }
+
+      const nq = q.trim().toLowerCase()
+      const shown = st.notes.filter((n) => {
+        if (n === null || n === undefined || typeof n.text !== 'string') return false
+        const nt = typeof n.tag === 'string' ? n.tag : ''
+        if (tag !== '' && nt !== tag) return false
+        if (nq === '') return true
+        return (n.text + ' #' + nt).toLowerCase().indexOf(nq) >= 0
+      })
+
+      const card = { background: 'var(--dsw-alias-bg-layer-1)', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '16px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '11px' }
+      const row = { display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }
+      const sub = { fontSize: '12.5px', color: 'var(--dsw-alias-label-secondary)' }
+      const errStyle = { fontSize: '12.5px', color: 'var(--dsw-alias-state-error-primary)' }
+      const tagName = (t) => (t === 'routing' ? '#routing' : (t === 'privacy' ? '#privacy' : ''))
+      const tagWhy = (t) => t === 'privacy'
+        ? kbe('#privacy · Restricts where data can be processed.', '#privacy · Restreint où les données peuvent être traitées.')
+        : (t === 'routing'
+          ? kbe('#routing · A preference among eligible models, not permission to bypass privacy rules.', '#routing · Une préférence entre modèles éligibles, pas une permission de contourner les règles de confidentialité.')
+          : kbe('Workspace context only. Not a routing rule.', 'Contexte de l’espace uniquement. Pas une règle de routage.'))
+      const whenText = (at) => {
+        try {
+          if (typeof at !== 'number' || Number.isFinite(at) !== true || at <= 0) return ''
+          return new Date(at).toLocaleDateString(typeof kbLocaleTag === 'function' ? kbLocaleTag() : undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+        } catch (e) { return '' }
+      }
+
+      const settingsView = () => h('div', { style: { display: 'flex', flexDirection: 'column', gap: '14px' }, 'data-kb': 'project-memory' },
+        h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+          h('h2', { style: { fontSize: '20px', fontWeight: 600, margin: 0, lineHeight: '26px' } }, kbe('Memory', 'Mémoire')),
+          h('span', { className: 'kb8-sub' }, kbe('These settings apply to « ' + name + ' » only.', 'Ces réglages s’appliquent à « ' + name + ' » uniquement.'))),
+        h('div', { style: card },
+          h('div', { style: row },
+            h('span', { style: { display: 'flex', flexDirection: 'column', gap: '3px', flex: '1 1 200px' } },
+              h('span', { style: { fontSize: '14px' } }, kbe('Use memory in chats', 'Utiliser la mémoire dans les conversations')),
+              h('span', { className: 'kb8-sub' }, kbe('Let Kaby use the saved notes of this workspace in its chats here.', 'Laisse Kaby utiliser les notes enregistrées de cet espace dans ses conversations ici.'))),
+            h('button', { type: 'button', role: 'switch', 'aria-checked': st.useInChats === true ? 'true' : 'false', 'aria-label': kbe('Use memory in chats', 'Utiliser la mémoire dans les conversations'), 'data-kb': 'project-memory-use', disabled: st.loading === true || st.error !== null || busy !== null, onClick: flipPref, style: { position: 'relative', flex: 'none', width: '40px', height: '22px', padding: 0, borderRadius: '11px', border: '1px solid var(--dsw-alias-border-l1)', background: st.useInChats === true ? 'var(--dsw-alias-brand-primary)' : 'var(--dsw-alias-bg-layer-2)', cursor: (st.loading === true || st.error !== null || busy !== null) ? 'default' : 'pointer', opacity: (st.loading === true || st.error !== null) ? 0.5 : 1 } },
+              h('span', { style: { position: 'absolute', top: '2px', left: st.useInChats === true ? '20px' : '2px', width: '16px', height: '16px', borderRadius: '50%', background: st.useInChats === true ? 'var(--dsw-alias-label-primary-foreground)' : 'var(--dsw-alias-label-secondary)' } }))),
+          (err === 'pref' ? h('span', { role: 'alert', style: errStyle }, errText('pref')) : null)),
+        h('div', { style: card },
+          h('div', { style: row },
+            h('span', { style: { display: 'flex', flexDirection: 'column', gap: '3px', flex: '1 1 200px' } },
+              h('span', { style: { fontSize: '14px' } }, kbe('Workspace memory', 'Mémoire de l’espace')),
+              h('span', { className: 'kb8-sub' }, st.loading === true
+                ? kbe('Loading…', 'Chargement…')
+                : (st.error !== null
+                  ? kbe('The saved notes could not be read. Nothing is used in chats.', 'Les notes enregistrées n’ont pas pu être lues. Rien n’est utilisé dans les conversations.')
+                  : (String(st.notes.length) + ' ' + (st.notes.length === 1 ? kbe('note', 'note') : kbe('notes', 'notes')) + ' · ' + kbe('Search notes and review routing and privacy rules.', 'Recherche les notes et revois les règles de routage et de confidentialité.'))))),
+            (st.error !== null
+              ? h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'project-memory-retry', onClick: () => setTick((n) => n + 1) }, kbe('Try again', 'Réessayer'))
+              : h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'project-memory-manage', disabled: st.loading === true, onClick: () => { setErr(null); setView('notes') } }, kbe('Manage', 'Gérer'))))),
+        h('p', { style: { margin: 0, display: 'flex', alignItems: 'flex-start', gap: '7px', fontSize: '12.5px', color: 'var(--dsw-alias-label-secondary)' } },
+          Icon('lock', 14),
+          h('span', null, kbe('Only this workspace’s notes are shown. Your personal memory is not displayed or changed. Notes are added by hand: Kaby does not learn from chats on its own.', 'Seules les notes de cet espace sont affichées. Ta mémoire personnelle n’est ni affichée ni modifiée. Les notes s’ajoutent à la main : Kaby n’apprend pas seul des conversations.'))))
+
+      const notesView = () => h('div', { style: { display: 'flex', flexDirection: 'column', gap: '14px' }, 'data-kb': 'project-memory-notes' },
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' } },
+          h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'project-memory-back', onClick: () => { setView('settings'); setOpenId(null) } }, Icon('arrowLeft', 14), kbe('Memory', 'Mémoire'))),
+        h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+          h('h2', { style: { fontSize: '20px', fontWeight: 600, margin: 0, lineHeight: '26px' } }, kbe('Workspace memory', 'Mémoire de l’espace')),
+          h('span', { className: 'kb8-sub' }, kbe('Notes for « ' + name + ' ». Kept on this computer, for this workspace only.', 'Notes pour « ' + name + ' ». Conservées sur cet ordinateur, pour cet espace uniquement.'))),
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' } },
+          h('label', { style: { display: 'flex', alignItems: 'center', gap: '8px', flex: '1 1 200px', maxWidth: '340px', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '12px', padding: '8px 12px', background: 'var(--dsw-alias-bg-layer-1)' } },
+            Icon('search', 15),
+            h('input', { type: 'search', value: q, placeholder: kbe('Search memory', 'Rechercher dans la mémoire'), 'aria-label': kbe('Search memory', 'Rechercher dans la mémoire'), 'data-kb': 'project-memory-search', onChange: (ev) => setQ(ev.target.value), style: { border: '0', outline: 'none', background: 'transparent', flex: 1, minWidth: 0, fontSize: '14px', color: 'var(--dsw-alias-label-primary)' } })),
+          ['', 'routing', 'privacy'].map((t) => h('button', { key: t === '' ? 'all' : t, type: 'button', className: 'kb8-chip' + (tag === t ? ' on' : ''), 'aria-pressed': tag === t ? 'true' : 'false', 'data-kb': 'project-memory-tag-' + (t === '' ? 'all' : t), onClick: () => setTag(t) }, t === '' ? kbe('All tags', 'Tous les tags') : '#' + t))),
+        h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+          h('span', { className: 'kb8-parent' }, kbe('About this workspace', 'À propos de cet espace')),
+          (st.loading === true
+            ? h('span', { className: 'kb8-sub' }, kbe('Loading…', 'Chargement…'))
+            : (st.error !== null
+              ? h('span', { role: 'alert', style: errStyle }, kbe('The saved notes could not be read. Nothing is used in chats.', 'Les notes enregistrées n’ont pas pu être lues. Rien n’est utilisé dans les conversations.'))
+              : (shown.length === 0
+                ? h('span', { className: 'kb8-sub' }, st.notes.length === 0 ? kbe('No notes saved in this workspace yet.', 'Aucune note enregistrée dans cet espace pour le moment.') : kbe('No note matches.', 'Aucune note ne correspond.'))
+                : h('div', { style: { border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '14px', overflow: 'hidden', background: 'var(--dsw-alias-bg-layer-1)' } },
+                  shown.map((n, i) => {
+                    const open = openId === n.id
+                    return h('div', { key: n.id, 'data-kb': 'project-memory-item', style: { borderBottom: i === shown.length - 1 ? '0' : '1px solid var(--dsw-alias-border-l1)' } },
+                      h('button', { type: 'button', 'aria-expanded': open === true ? 'true' : 'false', 'data-kb': 'project-memory-note', onClick: () => setOpenId(open === true ? null : n.id), style: { display: 'flex', alignItems: 'flex-start', gap: '10px', width: '100%', textAlign: 'left', padding: '11px 12px', border: '0', background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: '14px' } },
+                        h('span', { style: { flex: 1, overflowWrap: 'anywhere', lineHeight: '1.45' } }, n.text),
+                        (tagName(n.tag) !== '' ? h('span', { className: 'kb8-parent', style: { flex: 'none', fontSize: '12.5px' } }, tagName(n.tag)) : null),
+                        Icon('chevronRight', 15)),
+                      (open === true ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px', padding: '0 12px 12px 12px' } },
+                        h('span', { className: 'kb8-sub' }, tagWhy(n.tag)),
+                        h('span', { style: sub }, (whenText(n.at) !== '' ? whenText(n.at) + ' · ' : '') + kbe('Saved in this workspace only. Notes are not edited or removed here.', 'Enregistrée dans cet espace uniquement. Les notes ne sont ni modifiées ni supprimées ici.'))) : null))
+                  }))))))
+        ,
+        h('form', { onSubmit: addNote, 'data-kb': 'project-memory-form', style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '14px', padding: '8px 10px 8px 14px', background: 'var(--dsw-alias-bg-layer-1)' } },
+            h('input', { value: draft, maxLength: st.max, placeholder: kbe('Tell Kaby something to remember…', 'Dis à Kaby quelque chose à retenir…'), 'aria-label': kbe('New note', 'Nouvelle note'), 'data-kb': 'project-memory-text', disabled: st.loading === true || st.error !== null, onChange: (ev) => { setDraft(ev.target.value); if (err !== null && err !== 'pref') setErr(null) }, style: { border: '0', outline: 'none', background: 'transparent', flex: '1 1 180px', minWidth: 0, fontSize: '14px', color: 'var(--dsw-alias-label-primary)' } }),
+            h('select', { value: draftTag, 'aria-label': kbe('Tag', 'Tag'), 'data-kb': 'project-memory-tag-select', disabled: st.loading === true || st.error !== null, onChange: (ev) => setDraftTag(ev.target.value), style: { border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '10px', background: 'var(--dsw-alias-bg-layer-1)', color: 'var(--dsw-alias-label-primary)', fontSize: '13px', padding: '6px 8px' } },
+              h('option', { value: '' }, kbe('No tag', 'Sans tag')),
+              h('option', { value: 'routing' }, '#routing'),
+              h('option', { value: 'privacy' }, '#privacy')),
+            h('button', { type: 'submit', className: 'kb8-chip', disabled: draft.trim() === '' || busy !== null || st.loading === true || st.error !== null, 'aria-label': kbe('Add note', 'Ajouter la note'), 'data-kb': 'project-memory-add' }, Icon('plus', 14), kbe('Add', 'Ajouter'))),
+          (err !== null && err !== 'pref' ? h('span', { role: 'alert', style: errStyle }, errText(err)) : null),
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' } },
+            h('span', { className: 'kb8-sub', style: { fontSize: '12.5px', flex: 1 } }, kbe('Notes are added by hand; Kaby never learns from chats on its own. Existing notes are not changed here.', 'Les notes sont ajoutées à la main ; Kaby n’apprend jamais seul des conversations. Les notes existantes ne sont pas modifiées ici.')),
+            h('span', { style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, String(draft.length) + '/' + String(st.max)))))
+
+      return view === 'notes' ? notesView() : settingsView()
+    }
+    // ── Workspace sources panel
+    // A compact navigation when the actual workspace column is narrow, including split view.
+    const kbWorkspaceStyles = `
+.kbprojectv2-frame{container:kbws / inline-size;display:flex;flex-wrap:wrap;align-items:flex-start;gap:16px clamp(20px,4vw,48px);min-width:0;width:100%}
+.kbprojectv2-nav{width:177px;flex:none;position:sticky;top:0;display:grid;gap:6px;max-height:calc(100dvh - 100px);overflow:auto}
+.kbprojectv2-nav .kb8-tab{border-radius:13px;font-weight:500;gap:10px;text-align:left;min-height:36px;padding:7px 14px;line-height:1.35;overflow-wrap:anywhere}
+.kbprojectv2-nav .kb8-tab.on,.kbprojectv2-nav .kb8-tab:hover,.kbprojectv2-btn:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
+.kbprojectv2-nav .kb8-tab.on{font-weight:650;border-color:var(--dsw-alias-label-primary)}
+.kbprojectv2-nav .kbprojectv2-select{display:none}
+.kbprojectv2-panel,.kbprojectv2-stack{display:flex;flex-direction:column;gap:18px;min-width:0;flex:1;color:var(--dsw-alias-label-primary)}
+.kbprojectv2-panel{container:kbpanel / inline-size}.kbprojectv2-stack{gap:24px;flex:auto;font-size:14px}
+@container kbpanel (max-width:480px){.kbprojectv2-panel [data-kb=project-memory-text]{flex-basis:100%!important;min-height:32px}.kbprojectv2-panel [data-kb=project-memory-tag-select]{flex:1}.kbprojectv2-panel [data-kb=project-memory-search]{max-width:100%}}
+.kbprojectv2-line{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between}
+.kbprojectv2-info{flex:1 1 175px;min-width:0;overflow-wrap:anywhere}.kbprojectv2-title{font-size:20px;line-height:1.35;font-weight:700;letter-spacing:-.4px}
+.kbprojectv2-sub,.kbprojectv2-note,.kbprojectv2-state{font-size:13px;line-height:1.5;color:var(--dsw-alias-label-secondary)}.kbprojectv2-sub{margin-top:3px}.kbprojectv2-note{display:flex;align-items:center;gap:8px;margin-top:10px}.kbprojectv2-note svg{flex:none}
+.kbprojectv2-group{font-weight:680;font-size:15px;letter-spacing:-.2px}.kbprojectv2-group small{font-weight:500;margin-left:7px;color:var(--dsw-alias-label-secondary)}
+.kbprojectv2-stack .kb8-rows{margin-top:11px}.kbprojectv2-stack .kb8-row{cursor:default;min-height:70px;box-sizing:border-box;gap:13px;text-align:left}.kbprojectv2-stack .kb8-row:last-child{border-bottom:0}
+.kbprojectv2-stack .kb8-row .kbprojectv2-info{flex:1 1 0}.kbprojectv2-stack .kb8-row strong{font-weight:650}.kbprojectv2-state{font-size:12px;display:inline-flex;align-items:center;gap:6px}
+.kbprojectv2-state:before{content:'';width:6px;height:6px;flex:none;background:currentColor;border-radius:50%}.kbprojectv2-state.on:before{background:var(--dsw-alias-success-primary,currentColor)}
+.kbprojectv2-ico{height:36px;width:36px;flex:none;display:grid;place-items:center;border-radius:11px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-2)}
+.kbprojectv2-btn,.kbprojectv2-source-link,.kbprojectv2-field{font:inherit;font-size:13px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:11px;min-height:35px;padding:7px 13px;box-sizing:border-box;max-width:100%;min-width:0}
+.kbprojectv2-btn,.kbprojectv2-source-link{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:600;cursor:pointer}.kbprojectv2-source-link{background:none;color:var(--dsw-alias-label-secondary);border:0;padding:5px 2px}.kbprojectv2-source-link:hover{text-decoration:underline}
+.kbprojectv2-stack .kb8-primary,.kbprojectv2-line .kb8-primary{border-radius:11px;min-height:36px;padding:8px 15px;font-size:13px}.kbprojectv2-stack button:disabled{opacity:.55;cursor:default}
+.kbprojectv2-stack .kb8-search{width:min(100%,182px);box-sizing:border-box;padding:0 10px;height:36px;border-radius:11px}.kbprojectv2-stack .kb8-search input{font-size:13px;width:100%;min-width:0}
+.kbprojectv2-form{padding:16px;display:grid;gap:12px;border:1px solid var(--dsw-alias-border-l1);border-radius:16px;background:var(--dsw-alias-bg-layer-1)}
+.kbprojectv2-form label{display:grid;gap:5px;font-weight:600;font-size:13px;min-width:0}.kbprojectv2-form .kbprojectv2-field{background:var(--dsw-alias-bg-layer-2);width:100%;font-weight:400}.kbprojectv2-form select option,.kbprojectv2-select option{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}
+@container kbws (max-width:740px){.kbprojectv2-nav{position:static;width:100%;overflow:visible}.kbprojectv2-nav .kb8-tab{display:none}.kbprojectv2-nav .kbprojectv2-select{display:block;width:100%;height:39px;font-size:14px;font-weight:600}.kbprojectv2-panel{flex-basis:100%}}
+@container kbpanel (max-width:480px){.kbprojectv2-stack .kb8-row{padding:12px;gap:10px;flex-wrap:wrap}.kbprojectv2-stack .kb8-row .kbprojectv2-info{flex-basis:calc(100% - 58px)}.kbprojectv2-stack .kb8-row .kbprojectv2-state{margin-left:46px}.kbprojectv2-stack .kb8-row button{margin-left:auto}.kbprojectv2-stack .kb8-search{width:100%}.kbprojectv2-stack{gap:20px}.kbprojectv2-title{font-size:18px}.kbprojectv2-stack .kbprojectv2-line>.kbprojectv2-info{flex-basis:100%}}
+`
+    const KbWorkspaceTabs = ({ tabs, tab, chooseTab, icon }) => {
+      const label = t => t === 'Deliverables' ? kbt('menu.deliverables') : t
+      const title = kbe('Workspace sections', 'Rubriques de l’espace')
+      return h('nav', { className: 'kbprojectv2-nav', 'aria-label': title },
+        h('select', { className: 'kbprojectv2-field kbprojectv2-select', 'aria-label': title, 'data-kb': 'project-section', value: tab, onChange: e => chooseTab(e.target.value) }, tabs.map(t => h('option', { key: t, value: t }, label(t)))),
+        tabs.map(t => h('button', { type: 'button', key: t, className: 'kb8-tab' + (tab === t ? ' on' : ''), 'aria-current': tab === t ? 'page' : undefined, 'data-kb': 'project-tab-' + t.toLowerCase(), onClick: () => chooseTab(t) }, h(KbDynIcon, { name: icon(t), size: 15 }), label(t))))
+    }
+    const kbWsAction = (key, text, click, cls, icon, disabled) => h('button', { type: 'button', className: cls || 'kbprojectv2-btn', 'data-kb': 'ws-' + key, onClick: click, disabled: !!disabled }, icon ? h(KbDynIcon, { name: icon, size: 15 }) : null, text)
+    const kbWsTitle = (title, sub) => h('div', { className: 'kbprojectv2-info' }, h('div', { className: 'kbprojectv2-title' }, title), h('div', { className: 'kbprojectv2-sub' }, sub))
+    const KbWorkspaceApps = ({ openApps, sources }) => h('div', { className: 'kbprojectv2-line' },
+      kbWsTitle(kbt('kbui.connecteurs'), kbe('Connect once, then choose which inputs this workspace can use.', 'Connecte tes services, puis choisis les sources de cet espace.')),
+      kbWsAction('to-sources', 'Sources', sources), kbWsAction('add-connection', kbe('Manage connections', 'Gérer les connexions'), openApps, 'kb8-primary', 'blocks'))
+    const KbWorkspaceSources = ({ ws, connsReal, openApps, startChatHere }) => {
+      const [data, setData] = React.useState(null)
+      const [error, setError] = React.useState('')
+      const [busy, setBusy] = React.useState(false)
+      const [draft, setDraft] = React.useState(null)
+      const [search, setSearch] = React.useState('')
+      const [reload, setReload] = React.useState(0)
+      const wid = ws.workspaceId
+      const url = kbApiBase() + '/workspace-sources'
+      const retry = () => { setError(''); setDraft(null); setReload(x => x + 1) }
+      React.useEffect(() => {
+        const ctl = new AbortController()
+        fetch(url + '?workspaceId=' + encodeURIComponent(wid), { signal: ctl.signal, cache: 'no-store' }).then(r => r.json()).then(j => {
+          if (!ctl.signal.aborted) { if (j.ok) setData(j); else setError('read') }
+        }).catch(() => { if (!ctl.signal.aborted) setError('read') })
+        return () => ctl.abort()
+      }, [wid, reload])
+      const save = async change => {
+        if (busy || !data) return
+        setBusy(true); setError('')
+        try {
+          const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...change, workspaceId: wid, rev: data.rev }) })
+          const j = await r.json()
+          if (!j.ok) { setError(j.error || 'write'); return }
+          setData(j); setDraft(null); setSearch('')
+        } catch { setError('write') } finally { setBusy(false) }
+      }
+      const kinds = { app: kbe('App', 'Appli'), api: 'API', mcp: 'MCP', 'web-stream': kbe('Web stream', 'Flux web'), 'audio-stream': kbe('Audio stream · metadata only', 'Flux audio · métadonnées uniquement'), mqtt: 'MQTT', webhook: 'Webhook' }
+      const icons = { app: 'blocks', api: 'braces', mcp: 'plug', 'web-stream': 'globe', 'audio-stream': 'audio-lines', mqtt: 'radio', webhook: 'webhook' }
+      const connected = c => c.kind !== 'app' || (connsReal && !connsReal.stale && !connsReal.offline && (connsReal.connections || []).some(a => a.toolkit === c.name && (a.accounts || []).some(b => ['active', 'connected'].includes(String(b.status || a.status).toLowerCase()))))
+      const rows = data ? data.rows : []
+      const choices = data ? data.choices.filter(c => connected(c) && !rows.some(r => r.ref === c.ref)) : []
+      const selected = choices.find(c => draft && c.ref === draft.ref) || (draft && !draft.id && choices[0])
+      const describe = c => c.name + ' · ' + kinds[c.kind]
+      const row = (key, icon, name, sub, actions) => h('div', { key, className: 'kb8-row' }, h('span', { className: 'kbprojectv2-ico' }, h(KbDynIcon, { name: icon, size: 18 })), h('div', { className: 'kbprojectv2-info' }, h('strong', null, name), h('div', { className: 'kbprojectv2-sub' }, sub)), actions)
+      const device = (icon, name, sub) => row(icon, icon, name, sub)
+      const manage = kbWsAction('manage-apps', kbe('Manage connections in Apps', 'Gérer les connexions dans Apps'), openApps, 'kbprojectv2-source-link', 'arrow-up-right')
+      const filtered = rows.filter(r => (r.name + ' ' + r.ref.split(':')[0]).toLowerCase().includes(search.trim().toLowerCase()))
+      const form = !draft ? null : h('form', { className: 'kbprojectv2-form', 'data-kb': 'source-form', onSubmit: e => {
+        e.preventDefault()
+        if (draft.remove) return
+        if (draft.id) save({ action: 'edit', id: draft.id, name: draft.name, enabled: draft.enabled })
+        else if (selected) save({ action: 'add', name: draft.name, ref: selected.ref, revision: selected.revision })
+      } },
+        h('div', { className: 'kbprojectv2-line' }, h('strong', null, draft.id ? kbe('Edit source', 'Modifier la source') : kbe('Add a source', 'Ajouter une source')), kbWsAction('cancel', kbe('Cancel', 'Annuler'), () => { setDraft(null); setError('') }, 'kbprojectv2-source-link', null, busy)),
+        draft.id ? null : choices.length ? h('label', null, kbe('Connection', 'Connexion'), h('select', { className: 'kbprojectv2-field', 'data-kb': 'source-connection', value: draft.ref, onChange: e => { const c = choices.find(a => a.ref === e.target.value); setDraft({ ref: c.ref, name: c.name }) } }, choices.map(c => h('option', { key: c.ref, value: c.ref }, describe(c))))) : h('div', { className: 'kbprojectv2-sub' }, kbe('No unused connection. Select a connected app in this workspace’s Apps tab, or add an API, MCP, web or audio stream, MQTT or webhook in Apps.', 'Aucune connexion disponible. Sélectionne une appli connectée dans l’onglet Apps de cet espace, ou ajoute une API, un MCP, un flux web ou audio, MQTT ou un webhook dans Apps.')),
+        draft.id || selected ? h(React.Fragment, null,
+          h('label', null, kbe('Source name', 'Nom de la source'), h('input', { className: 'kbprojectv2-field', 'data-kb': 'source-name', value: draft.name, required: true, maxLength: 72, onChange: e => setDraft({ ...draft, name: e.target.value }) })),
+          draft.id ? null : h('div', { className: 'kbprojectv2-sub' }, kbe('Added paused. Enable it when you want Kaby to use it on request.', 'Ajout en pause. Active la source pour que Kaby puisse la consulter à la demande.')),
+          draft.remove ? h('div', { className: 'kbprojectv2-line' }, kbe('Unlink from this workspace? The connection stays in Apps.', 'Retirer de cet espace ? La connexion reste dans Apps.'), kbWsAction('confirm-remove', kbe('Unlink', 'Retirer'), () => save({ action: 'remove', id: draft.id }), null, null, busy)) : h('div', { className: 'kbprojectv2-line' },
+            draft.id ? kbWsAction('remove-source', kbe('Unlink source', 'Retirer la source'), () => setDraft({ ...draft, remove: true }), 'kbprojectv2-source-link', 'unlink', busy) : manage,
+            h('button', { className: 'kb8-primary', 'data-kb': 'save-source', type: 'submit', disabled: busy || !draft.name.trim() }, draft.id ? kbe('Save', 'Enregistrer') : kbe('Add source', 'Ajouter la source')))) : manage)
+      const sourceRow = r => {
+        const c = data.choices.find(a => a.ref === r.ref)
+        const available = r.available && c && connected(c)
+        const detail = c ? describe(c) : kinds[r.ref.split(':')[0]]
+        const state = !available ? kbe('Unavailable', 'Indisponible') : r.enabled ? kbe('Enabled', 'Activée') : kbe('Paused', 'En pause')
+        const toggle = () => save({ action: 'edit', id: r.id, name: r.name, enabled: !r.enabled })
+        return row(r.id, icons[r.ref.split(':')[0]], r.name, detail,
+          h(React.Fragment, null, h('span', { className: 'kbprojectv2-state' + (available && r.enabled ? ' on' : '') }, state),
+            available ? kbWsAction('toggle-source', r.enabled ? kbe('Pause', 'Suspendre') : kbe('Enable', 'Activer'), toggle, null, null, busy || !!draft) : null,
+            kbWsAction('edit-source', kbe('Edit', 'Modifier'), () => { setDraft(r); setError('') }, 'kbprojectv2-source-link', 'pencil', busy || !!draft)))
+      }
+      return h('section', { className: 'kbprojectv2-stack', 'data-kb': 'project-sources' },
+        h('div', { className: 'kbprojectv2-line' }, kbWsTitle('Sources', kbe('What Kaby can read in this workspace.', 'Ce que Kaby peut consulter dans cet espace.')),
+          kbWsAction('add-source', kbe('Add source', 'Ajouter une source'), () => { const c = choices[0]; setDraft({ ref: c ? c.ref : '', name: c ? c.name : '' }); setError('') }, 'kb8-primary', 'plus', !data || busy || !!draft)),
+        error ? h('div', { className: 'kbprojectv2-line', role: 'alert' }, error === 'duplicate' ? kbe('This source or name is already in use.', 'Cette source ou ce nom existe déjà.') : error === 'changed' ? kbe('Sources changed. Reload before editing.', 'Les sources ont changé. Actualise avant de modifier.') : kbe('Cannot load or save sources.', 'Impossible de charger ou d’enregistrer les sources.'), kbWsAction('retry', kbe('Reload', 'Actualiser'), retry)) : null,
+        form,
+        h('div', null, h('div', { className: 'kbprojectv2-line' }, h('div', { className: 'kbprojectv2-group' }, kbe('On your devices', 'Sur tes appareils')), kbWsAction('source-chat', kbe('New thread', 'Nouveau fil'), startChatHere, 'kbprojectv2-source-link', 'message-square')),
+          h('div', { className: 'kb8-rows' },
+            device('monitor', kbe('Computer', 'Ordinateur'), kbe('One screenshot of a tab, a window or the entire screen', 'Une capture d’un onglet, d’une fenêtre ou de l’écran entier')),
+            device('smartphone', kbe('Phone or tablet', 'Téléphone ou tablette'), kbe('One screenshot of the selected Android device over USB', 'Une capture de l’appareil Android sélectionné en USB')),
+            device('mic', kbe('Microphone', 'Microphone'), kbe('A short audio clip from your microphone', 'Un court extrait audio du microphone'))),
+          h('div', { className: 'kbprojectv2-note' }, Icon('lock', 15), kbe('No setup here. Kaby asks for your approval in the thread before each capture.', 'Rien à configurer ici. Kaby te demande ton accord dans le fil avant chaque capture.'))),
+        h('div', null, h('div', { className: 'kbprojectv2-line' }, h('div', { className: 'kbprojectv2-group' }, kbe('From Apps', 'Depuis Apps'), data ? h('small', null, rows.length) : null),
+          rows.length ? h('div', { className: 'kb8-search' }, Icon('search', 15), h('input', { type: 'search', 'aria-label': kbe('Search sources', 'Rechercher une source'), placeholder: kbe('Search sources', 'Rechercher une source'), value: search, onChange: e => setSearch(e.target.value) })) : null),
+          h('div', { className: 'kb8-rows' }, filtered.length ? filtered.map(sourceRow) : h('div', { className: 'kb8-row kbprojectv2-sub' }, !data ? (error ? '—' : kbt('kbui.loading')) : rows.length ? kbe('No matching sources.', 'Aucune source trouvée.') : kbe('No sources linked to this workspace yet.', 'Aucune source associée à cet espace pour le moment.'))),
+          h('div', { className: 'kbprojectv2-note' }, manage),
+          rows.length ? h('div', { className: 'kbprojectv2-sub' }, kbe('Enabled does not mean listening. Kaby reads on request. Webhooks keep only the latest event in memory until paused or restarted. App, API and MCP permissions stay unchanged.', 'Activée ne signifie pas en écoute. Kaby lit à la demande. Les webhooks gardent le dernier événement en mémoire jusqu’à la pause ou au redémarrage. Les droits Apps, API et MCP restent inchangés.')) : null))
+    }
+    // ── Workspace device request
+    // One-shot device capture asked by Kaby from this workspace chat (host: workspace-device.mjs, routes /kybernos/workspace-device/*).
+    // The card lives above the message box of the requesting chat only. Hidden tabs, other chats and the paired-phone link cannot claim it or
+    // answer it. Allow is the person's real click: the browser opens its own screen/microphone prompt; ONE frame or about 5 s of audio is taken,
+    // then the capture stops and its tracks are released. The file goes only to this chat's working folder under device/, through a
+    // same-origin loopback POST to this computer's DSH host (never an external service, not presented as end-to-end encrypted).
+    const KBD_BASE = '/kybernos/workspace-device'
+    const KBD_CSS = `
+.kbwd-dock{position:relative;width:calc(100% - 32px);max-width:var(--dsh-chat-content-max-width,760px);margin:0 auto 8px;box-sizing:border-box;padding:12px 14px;border:1px solid var(--dsw-alias-border-l2,#d9d9de);border-radius:14px;background:var(--dsw-alias-bg-layer-2,#fff);color:var(--dsw-alias-label-primary,#16161A);display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:1.45;box-shadow:0 8px 24px rgba(0,0,0,.08)}
+.kbwd-head{display:flex;align-items:flex-start;gap:10px}
+.kbwd-badge{flex:none;width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--dsw-alias-brand-primary,#4f46e5) 14%,transparent);color:var(--dsw-alias-brand-primary,#4f46e5)}
+.kbwd-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.kbwd-title{margin:0;font-size:13.5px;font-weight:600;line-height:1.35}
+.kbwd-sub{margin:0;font-size:12.5px;color:var(--dsw-alias-label-secondary,#666);line-height:1.45}
+.kbwd-dest{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--dsw-alias-label-secondary,#666)}
+.kbwd-path{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;padding:2px 6px;border-radius:6px;border:1px solid var(--dsw-alias-border-l1,#e6e6ea);background:var(--dsw-alias-bg-layer-1,#f6f6f8);color:var(--dsw-alias-label-primary,#16161A);overflow-wrap:anywhere}
+.kbwd-purpose{margin:0;padding:7px 9px;border-left:2px solid var(--dsw-alias-border-l2,#d9d9de);font-size:12.5px;color:var(--dsw-alias-label-primary,#16161A);overflow-wrap:anywhere}
+.kbwd-purpose span{color:var(--dsw-alias-label-secondary,#666)}
+.kbwd-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.kbwd-fine{flex:1;min-width:150px;font-size:11.5px;color:var(--dsw-alias-label-secondary,#666);line-height:1.4}
+.kbwd-count{font-size:11.5px;color:var(--dsw-alias-label-secondary,#666);font-variant-numeric:tabular-nums;white-space:nowrap}
+.kbwd-acts{display:flex;gap:8px;flex:none}
+.kbwd-act{height:34px;padding:0 14px;border-radius:9px;border:1px solid var(--dsw-alias-border-l2,#d9d9de);background:transparent;color:var(--dsw-alias-label-primary,#16161A);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.kbwd-act:hover{border-color:var(--dsw-alias-border-l1,#b9b9c2)}
+.kbwd-act.pri{border-color:var(--dsw-alias-brand-primary,#4f46e5);background:var(--dsw-alias-brand-primary,#4f46e5);color:var(--dsw-alias-label-primary-foreground,#fff)}
+.kbwd-act:disabled{opacity:.5;cursor:default}
+.kbwd-progress{margin:0;padding:8px 10px;border-radius:9px;border:1px solid var(--dsw-alias-border-l1,#e6e6ea);background:var(--dsw-alias-bg-layer-1,#f6f6f8);font-size:12.5px;color:var(--dsw-alias-label-primary,#16161A);line-height:1.45}
+.kbwd-notice{padding:8px 10px;border-radius:9px;border:1px solid var(--dsw-alias-border-l1,#e6e6ea);font-size:12.5px;line-height:1.45;overflow-wrap:anywhere}
+.kbwd-notice[data-tone="ok"]{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary,#4f46e5) 40%,var(--dsw-alias-border-l1,#e6e6ea));background:color-mix(in srgb,var(--dsw-alias-brand-primary,#4f46e5) 8%,transparent)}
+.kbwd-notice[data-tone="err"]{border-color:var(--dsw-alias-state-error-primary,#d93025);color:var(--dsw-alias-state-error-primary,#d93025)}
+.kbwd-notice[data-tone="muted"]{color:var(--dsw-alias-label-secondary,#666)}
+.kbwd-solo{flex-direction:row;align-items:center;gap:10px}
+.kbwd-solo .kbwd-notice{flex:1;min-width:0}
+.kbwd-x{flex:none;width:26px;height:26px;border-radius:8px;border:0;background:transparent;color:var(--dsw-alias-label-secondary,#666);font-size:16px;line-height:1;cursor:pointer}
+.kbwd-x:hover{background:var(--dsw-alias-bg-layer-1,#f6f6f8)}
+@media (max-width:600px){.kbwd-dock{width:calc(100% - 16px);padding:10px 12px}.kbwd-foot{gap:8px}.kbwd-acts{width:100%}.kbwd-act{flex:1;height:40px}}
+`
+    const kbdMakeClientId = () => {
+      try {
+        if (typeof crypto !== 'undefined' && crypto !== null && typeof crypto.randomUUID === 'function') return 'c-' + crypto.randomUUID()
+      } catch (e) { /* fallback below */ }
+      let s = 'c-'
+      for (let i = 0; i < 24; i += 1) s += 'abcdef0123456789'[Math.floor(Math.random() * 16)]
+      return s
+    }
+    const kbdPost = (action, body, opts) => {
+      const extra = opts !== null && opts !== undefined && typeof opts === 'object' ? opts : {}
+      try {
+        return fetch(KBD_BASE + '/' + action, {
+          method: 'POST',
+          credentials: 'same-origin',
+          keepalive: extra.keepalive === true,
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body)
+        }).then((r) => r.json().catch(() => null)).catch(() => null)
+      } catch (e) { return Promise.resolve(null) }
+    }
+    const kbdStopStream = (stream) => {
+      if (stream === null || stream === undefined) return
+      try {
+        const tracks = stream.getTracks()
+        for (const t of tracks) { try { t.stop() } catch (e) { /* already stopped */ } }
+      } catch (e) { /* not a stream */ }
+    }
+    // Called directly inside the Allow click handler so the native browser prompt keeps the user gesture.
+    const kbdStartScreen = () => {
+      try {
+        const md = (typeof navigator !== 'undefined' && navigator !== null) ? navigator.mediaDevices : null
+        if (md === null || md === undefined || typeof md.getDisplayMedia !== 'function') return Promise.reject(new Error('no-display-api'))
+        return md.getDisplayMedia({ video: true, audio: false })
+      } catch (e) { return Promise.reject(e) }
+    }
+    const kbdStartMic = () => {
+      try {
+        const md = (typeof navigator !== 'undefined' && navigator !== null) ? navigator.mediaDevices : null
+        if (md === null || md === undefined || typeof md.getUserMedia !== 'function') return Promise.reject(new Error('no-mic-api'))
+        return md.getUserMedia({ audio: true, video: false })
+      } catch (e) { return Promise.reject(e) }
+    }
+    // One PNG frame from the stream the person chose in the browser picker; every track is stopped before resolving or rejecting.
+    const kbdCaptureFrame = (stream) => new Promise((resolve, reject) => {
+      let done = false
+      let started = false
+      let timer = null
+      const video = document.createElement('video')
+      const cleanup = () => {
+        if (timer !== null) { clearTimeout(timer); timer = null }
+        try { video.pause() } catch (e) { /* not playing */ }
+        try { video.srcObject = null } catch (e) { /* already gone */ }
+        kbdStopStream(stream)
+      }
+      const fail = (err) => {
+        if (done) return
+        done = true
+        cleanup()
+        reject(err instanceof Error ? err : new Error('capture'))
+      }
+      const grab = () => {
+        if (done) return
+        const w0 = Number(video.videoWidth) || 0
+        const h0 = Number(video.videoHeight) || 0
+        if (w0 <= 0 || h0 <= 0) { fail(new Error('empty-frame')); return }
+        try {
+          const max = 2560
+          const scale = Math.min(1, max / Math.max(w0, h0))
+          const w = Math.max(1, Math.round(w0 * scale))
+          const h = Math.max(1, Math.round(h0 * scale))
+          const canvas = document.createElement('canvas')
+          canvas.width = w
+          canvas.height = h
+          const g = canvas.getContext('2d')
+          if (g === null || g === undefined || typeof g.drawImage !== 'function') { fail(new Error('no-canvas')); return }
+          g.drawImage(video, 0, 0, w, h)
+          canvas.toBlob((blob) => {
+            if (done) return
+            if (blob === null || blob === undefined || blob.size === 0) { fail(new Error('no-blob')); return }
+            done = true
+            cleanup()
+            resolve(blob)
+          }, 'image/png')
+        } catch (e) { fail(e) }
+      }
+      const ready = () => {
+        if (done || started) return
+        started = true
+        try {
+          const p = video.play()
+          if (p !== undefined && p !== null && typeof p.then === 'function') {
+            p.then(() => { if (done) return; setTimeout(grab, 80) }, () => { if (done) return; setTimeout(grab, 120) })
+          } else { setTimeout(grab, 80) }
+        } catch (e) { setTimeout(grab, 80) }
+      }
+      video.onloadedmetadata = ready
+      video.onerror = () => fail(new Error('screen-element'))
+      timer = setTimeout(() => fail(new Error('screen-timeout')), 5000)
+      video.muted = true
+      video.playsInline = true
+      try { video.setAttribute('playsinline', '') } catch (e) { /* older element */ }
+      try { video.srcObject = stream } catch (e) { fail(e); return }
+      if (video.readyState >= 2) ready()
+    })
+    // Mono float chunks at srcRate -> 16 kHz 16-bit PCM WAV.
+    const kbdWavFromMono = (mono, srcRate, dstRate) => {
+      const rate = typeof dstRate === 'number' && dstRate > 0 ? dstRate : 16000
+      const sr = (typeof srcRate === 'number' && srcRate > 0) ? srcRate : rate
+      const frames = mono.length
+      const outLen = Math.max(1, Math.round(frames * rate / sr))
+      const bytes = new ArrayBuffer(44 + outLen * 2)
+      const view = new DataView(bytes)
+      const wstr = (off, s) => { for (let i = 0; i < s.length; i += 1) view.setUint8(off + i, s.charCodeAt(i)) }
+      wstr(0, 'RIFF'); view.setUint32(4, 36 + outLen * 2, true); wstr(8, 'WAVE'); wstr(12, 'fmt ')
+      view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true)
+      view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true)
+      wstr(36, 'data'); view.setUint32(40, outLen * 2, true)
+      for (let i = 0; i < outLen; i += 1) {
+        const at = i * sr / rate
+        const i0 = Math.floor(at)
+        const i1 = Math.min(frames - 1, i0 + 1)
+        const f = at - i0
+        const v = Math.max(-1, Math.min(1, mono[i0] * (1 - f) + mono[i1] * f))
+        view.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true)
+      }
+      return bytes
+    }
+    // About 5 s of microphone audio; stops itself by sample count (and releases the microphone in every path).
+    const kbdMicRecord = (stream) => new Promise((resolve, reject) => {
+      const AC = (typeof window !== 'undefined') ? (window.AudioContext || window.webkitAudioContext) : null
+      if (typeof AC !== 'function') { kbdStopStream(stream); reject(new Error('no-audio-context')); return }
+      let ac = null
+      let proc = null
+      let src = null
+      let mute = null
+      let timer = null
+      let done = false
+      const chunks = []
+      let totalFrames = 0
+      let rate = 16000
+      const finish = (err) => {
+        if (done) return
+        done = true
+        if (timer !== null) { clearTimeout(timer); timer = null }
+        try { if (proc !== null) { proc.onaudioprocess = null; proc.disconnect() } } catch (e) { /* disconnected */ }
+        try { if (mute !== null) mute.disconnect() } catch (e) { /* disconnected */ }
+        try { if (src !== null) src.disconnect() } catch (e) { /* disconnected */ }
+        try { if (ac !== null && typeof ac.close === 'function') { const c = ac.close(); if (c !== undefined && c !== null && typeof c.catch === 'function') c.catch(() => {}) } } catch (e) { /* closed */ }
+        kbdStopStream(stream)
+        if (err !== null && err !== undefined) { reject(err); return }
+        try {
+          if (chunks.length === 0 || totalFrames < Math.round(rate * 0.2)) { reject(new Error('too-short')); return }
+          const merged = new Float32Array(totalFrames)
+          let at = 0
+          for (const c of chunks) { merged.set(c, at); at += c.length }
+          const wav = kbdWavFromMono(merged, rate, 16000)
+          if (wav.byteLength <= 44) { reject(new Error('empty-wav')); return }
+          resolve(new Blob([wav], { type: 'audio/wav' }))
+        } catch (e) { reject(e) }
+      }
+      try {
+        ac = new AC()
+        rate = (typeof ac.sampleRate === 'number' && ac.sampleRate > 0) ? ac.sampleRate : 16000
+        src = ac.createMediaStreamSource(stream)
+        if (typeof ac.createScriptProcessor !== 'function') { finish(new Error('no-script-processor')); return }
+        proc = ac.createScriptProcessor(4096, 1, 1)
+        mute = ac.createGain()
+        mute.gain.value = 0
+        const limit = Math.max(1, Math.round(rate * 5))
+        proc.onaudioprocess = (e) => {
+          if (done) return
+          const ch = e.inputBuffer.getChannelData(0)
+          const copy = new Float32Array(ch.length)
+          copy.set(ch)
+          chunks.push(copy)
+          totalFrames += ch.length
+          if (totalFrames >= limit) finish(null)
+        }
+        src.connect(proc)
+        proc.connect(mute)
+        mute.connect(ac.destination)
+        if (typeof ac.resume === 'function' && ac.state !== 'running') {
+          try { const p = ac.resume(); if (p !== undefined && p !== null && typeof p.catch === 'function') p.catch(() => {}) } catch (e) { /* the next click allows it */ }
+        }
+        try {
+          const tracks = stream.getAudioTracks()
+          for (const t of tracks) { try { t.addEventListener('ended', () => finish(null), { once: true }) } catch (e) { /* no ended event */ } }
+        } catch (e) { /* no tracks list */ }
+        timer = setTimeout(() => finish(null), 6500)
+      } catch (e) {
+        finish(e instanceof Error ? e : new Error('mic-failed'))
+      }
+    })
+    const kbdIcon = (kind) => {
+      if (kind === 'mic') {
+        return h('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' }, [
+          h('rect', { key: 'a', x: 9, y: 2, width: 6, height: 12, rx: 3 }), h('path', { key: 'b', d: 'M5 10v2a7 7 0 0 0 14 0v-2M12 19v3' })])
+      }
+      if (kind === 'phone') {
+        return h('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' }, [
+          h('rect', { key: 'a', x: 6, y: 2, width: 12, height: 20, rx: 2.5 }), h('path', { key: 'b', d: 'M11 18h2' })])
+      }
+      return h('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' }, [
+        h('rect', { key: 'a', x: 3, y: 4, width: 18, height: 12, rx: 2 }), h('path', { key: 'b', d: 'M8 20h8M12 16v4' })])
+    }
+    const kbdKindCopy = (kind) => {
+      if (kind === 'mic') {
+        return {
+          title: kbe('Allow a 5-second microphone recording?', 'Autoriser un enregistrement micro de 5 secondes ?'),
+          sub: kbe('The browser will ask for your microphone. Recording stops by itself after about 5 seconds and releases the microphone. Nothing runs in the background.', 'Le navigateur te demandera ton micro. L’enregistrement s’arrête seul après environ 5 secondes et libère le micro. Rien ne tourne en arrière-plan.'),
+          fine: kbe('One-shot · auto-stop · microphone released', 'Une seule fois · arrêt automatique · micro libéré')
+        }
+      }
+      if (kind === 'phone') {
+        return {
+          title: kbe('Allow one screenshot of the selected phone?', 'Autoriser une capture d’écran du téléphone sélectionné ?'),
+          sub: kbe('ONE screenshot of the Android USB phone currently selected in Settings › Android USB. No tap, swipe, typing, shell command or other phone action is run.', 'UNE capture d’écran du téléphone Android USB actuellement sélectionné dans Réglages › Android USB. Aucun toucher, glissement, texte, commande shell ni autre action sur le téléphone n’est exécuté.'),
+          fine: kbe('One-shot · one screenshot · no USB command', 'Une seule fois · une capture · aucune commande USB')
+        }
+      }
+      return {
+        title: kbe('Allow one screenshot?', 'Autoriser une capture d’écran ?'),
+        sub: kbe('The browser will ask you to choose a screen, window or tab. ONE frame is taken, then capture stops and no stream stays open.', 'Le navigateur te demandera de choisir un écran, une fenêtre ou un onglet. UNE seule image est prise, puis la capture s’arrête et aucun flux ne reste ouvert.'),
+        fine: kbe('One-shot · auto-stop · no background capture', 'Une seule fois · arrêt automatique · aucune capture en arrière-plan')
+      }
+    }
+    const kbdProgressText = (kind) => kind === 'screen'
+      ? kbe('Choose a screen, window or tab in the browser box. One frame is taken, then capture stops.', 'Choisis un écran, une fenêtre ou un onglet dans la fenêtre du navigateur. Une seule image est prise, puis la capture s’arrête.')
+      : (kind === 'mic'
+        ? kbe('Recording… up to 5 seconds. It stops by itself and releases the microphone.', 'Enregistrement… 5 secondes au plus. Il s’arrête seul et libère le micro.')
+        : kbe('Taking one screenshot of the selected phone…', 'Capture d’une seule image du téléphone sélectionné…'))
+    const KbWorkspaceDeviceDock = (props) => {
+      const p = props !== null && props !== undefined ? props : {}
+      const sid = typeof p.sessionId === 'string' && p.sessionId.length > 0 ? p.sessionId : ((typeof kbSid === 'string' && kbSid.length > 0) ? kbSid : '')
+      const [clientId] = React.useState(() => kbdMakeClientId())
+      const [req, setReq] = React.useState(null)
+      const [phase, setPhase] = React.useState('idle')
+      const [note, setNote] = React.useState(null)
+      const [, setSecTick] = React.useState(0)
+      const ref = React.useRef(null)
+      if (ref.current === null) ref.current = { req: null, phase: 'idle', busy: false, stream: null, aborted: false, noteTimer: null, disposed: false }
+      const st = ref.current
+      const showNote = (n) => {
+        if (st.noteTimer !== null) { clearTimeout(st.noteTimer); st.noteTimer = null }
+        setNote(n)
+        if (n !== null) st.noteTimer = setTimeout(() => { st.noteTimer = null; setNote(null) }, 7000)
+      }
+      const dropReq = (r) => {
+        st.req = null
+        setReq(null)
+        if (r !== null && r !== undefined) void kbdPost('release', { id: r.id, sessionId: sid, clientId: clientId, claimToken: r.claimToken }, { keepalive: true })
+      }
+      const abortActive = () => {
+        if (st.phase !== 'working' || st.req === null) return
+        const cur = st.req
+        st.aborted = true
+        if (st.stream !== null) { kbdStopStream(st.stream); st.stream = null }
+        void kbdPost('cancel', { id: cur.id, sessionId: sid, clientId: clientId, claimToken: cur.claimToken, reason: 'cancelled' }, { keepalive: true })
+        st.busy = false; st.req = null; st.phase = 'idle'
+        setReq(null); setPhase('idle')
+        showNote({ tone: 'muted', text: kbe('Capture interrupted.', 'Capture interrompue.') })
+      }
+      React.useEffect(() => {
+        if (sid === '') return undefined
+        let dead = false
+        st.disposed = false
+        const poll = async () => {
+          if (dead || st.busy === true || st.phase === 'working') return
+          const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden'
+          if (hidden) { if (st.req !== null) dropReq(st.req); return }
+          const j = await kbdPost('claim', { sessionId: sid, clientId: clientId })
+          if (dead || st.busy === true || st.phase === 'working') return
+          if (j === null || j === undefined || j.ok !== true || document.visibilityState === 'hidden') { if (st.req !== null) dropReq(st.req); return }
+          if (j.pending !== null && j.pending !== undefined) {
+            st.req = j.pending
+            setReq(j.pending)
+          } else if (st.req !== null) {
+            st.req = null
+            setReq(null)
+            showNote({ tone: 'muted', text: kbe('The request is no longer waiting. Nothing was captured.', 'La demande n’attend plus. Rien n’a été capturé.') })
+          }
+        }
+        void poll()
+        const iv = setInterval(() => { void poll() }, 2000)
+        const onVis = () => {
+          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+            if (st.phase === 'working') abortActive()
+            else if (st.req !== null) dropReq(st.req)
+          } else { void poll() }
+        }
+        if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis)
+        return () => {
+          dead = true
+          clearInterval(iv)
+          if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVis)
+        }
+      }, [sid, clientId, st])
+      React.useEffect(() => () => {
+        st.disposed = true
+        st.aborted = true
+        if (st.noteTimer !== null) { clearTimeout(st.noteTimer); st.noteTimer = null }
+        if (st.stream !== null) { kbdStopStream(st.stream); st.stream = null }
+        if (st.req !== null) {
+          const old = st.req
+          const base = { id: old.id, sessionId: sid, clientId: clientId, claimToken: old.claimToken }
+          if (st.phase === 'working') void kbdPost('cancel', Object.assign({}, base, { reason: 'cancelled' }), { keepalive: true })
+          else void kbdPost('release', base, { keepalive: true })
+          st.req = null
+        }
+      }, [st, sid, clientId])
+      const reqId = req !== null ? req.id : ''
+      React.useEffect(() => {
+        if (reqId === '') return undefined
+        const iv = setInterval(() => { setSecTick((n) => n + 1) }, 1000)
+        return () => clearInterval(iv)
+      }, [reqId])
+      const finishUi = (outcome) => {
+        st.busy = false
+        st.aborted = false
+        if (st.stream !== null) { kbdStopStream(st.stream); st.stream = null }
+        st.req = null; st.phase = 'idle'
+        setReq(null); setPhase('idle')
+        if (outcome.ok === true) {
+          showNote({ tone: 'ok', text: kbe('Saved in this chat’s folder: ', 'Enregistré dans le dossier de ce chat : ') + outcome.relPath })
+        } else if (outcome.error === 'denied') {
+          showNote({ tone: 'muted', text: kbe('Refused. Nothing was captured.', 'Refusé. Rien n’a été capturé.') })
+        } else if (outcome.error === 'timeout') {
+          showNote({ tone: 'muted', text: kbe('Request timed out. Nothing was captured.', 'Demande expirée. Rien n’a été capturé.') })
+        } else if (outcome.error === 'cancelled') {
+          showNote({ tone: 'muted', text: kbe('Cancelled. Nothing was saved.', 'Annulé. Rien n’a été enregistré.') })
+        } else {
+          showNote({ tone: 'err', text: kbe('Capture did not work or was too large. Nothing was saved.', 'La capture n’a pas abouti ou était trop lourde. Rien n’a été enregistré.') })
+        }
+      }
+      const runNative = async (cur, nativeOutcome) => {
+        let stream = null
+        try {
+          const allowed = await kbdPost('allow', { id: cur.id, sessionId: sid, clientId: clientId, claimToken: cur.claimToken })
+          const first = await nativeOutcome
+          if (st.aborted || st.disposed || st.req !== cur || document.visibilityState === 'hidden') { if (first.ok === true) kbdStopStream(first.stream); return }
+          if (allowed === null || allowed === undefined || allowed.ok !== true) {
+            if (first.ok === true) kbdStopStream(first.stream)
+            finishUi({ ok: false, error: allowed !== null && allowed !== undefined && typeof allowed.error === 'string' ? allowed.error : 'capture-failed' })
+            return
+          }
+          if (first.ok !== true) {
+            void kbdPost('cancel', { id: cur.id, sessionId: sid, clientId: clientId, claimToken: cur.claimToken, reason: 'cancelled' })
+            finishUi({ ok: false, error: 'cancelled' })
+            return
+          }
+          stream = first.stream
+          st.stream = stream
+          let blob = null
+          try {
+            blob = cur.kind === 'screen' ? await kbdCaptureFrame(stream) : await kbdMicRecord(stream)
+          } catch (e) {
+            if (st.aborted === true) return
+            void kbdPost('cancel', { id: cur.id, sessionId: sid, clientId: clientId, claimToken: cur.claimToken, reason: 'failed' })
+            finishUi({ ok: false, error: 'capture-failed' })
+            return
+          } finally {
+            if (st.stream === stream) st.stream = null
+            kbdStopStream(stream)
+          }
+          if (st.aborted === true) return
+          if (blob === null || blob === undefined || blob.size === 0 || (typeof cur.maxBytes === 'number' && cur.maxBytes > 0 && blob.size > cur.maxBytes)) {
+            void kbdPost('cancel', { id: cur.id, sessionId: sid, clientId: clientId, claimToken: cur.claimToken, reason: 'failed' })
+            finishUi({ ok: false, error: 'capture-failed' })
+            return
+          }
+          let res = null
+          try {
+            const r = await fetch(KBD_BASE + '/upload', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: {
+                'content-type': cur.kind === 'screen' ? 'image/png' : 'audio/wav',
+                'x-kb-device-id': cur.id,
+                'x-kb-device-session': sid,
+                'x-kb-device-client': clientId,
+                'x-kb-device-claim': cur.claimToken
+              },
+              body: blob
+            })
+            res = await r.json().catch(() => null)
+          } catch (e) { res = null }
+          if (st.aborted === true) return
+          if (res !== null && res !== undefined && res.ok === true) finishUi({ ok: true, relPath: res.relPath })
+          else finishUi({ ok: false, error: res !== null && res !== undefined && typeof res.error === 'string' ? res.error : 'capture-failed' })
+        } catch (e) {
+          if (st.aborted !== true) {
+            void kbdPost('cancel', { id: cur.id, sessionId: sid, clientId: clientId, claimToken: cur.claimToken, reason: 'failed' })
+            finishUi({ ok: false, error: 'capture-failed' })
+          }
+        } finally {
+          if (stream !== null) { kbdStopStream(stream); if (st.stream === stream) st.stream = null }
+          if (st.aborted !== true) { st.busy = false }
+        }
+      }
+      const runPhone = async (cur) => {
+        try {
+          const r = await kbdPost('allow', { id: cur.id, sessionId: sid, clientId: clientId, claimToken: cur.claimToken })
+          if (st.aborted === true) return
+          if (r !== null && r !== undefined && r.ok === true) finishUi({ ok: true, relPath: r.relPath })
+          else finishUi({ ok: false, error: r !== null && r !== undefined && typeof r.error === 'string' ? r.error : 'capture-failed' })
+        } catch (e) {
+          if (st.aborted !== true) finishUi({ ok: false, error: 'capture-failed' })
+        } finally {
+          if (st.aborted !== true) st.busy = false
+        }
+      }
+      const onAllow = (event) => {
+        if (event.isTrusted !== true || document.visibilityState !== 'visible' || req === null || req !== st.req || req.expiresAt <= Date.now() || st.busy) return
+        const cur = req
+        st.busy = true
+        st.aborted = false
+        st.stream = null
+        st.phase = 'working'
+        setPhase('working')
+        if (cur.kind === 'phone') { void runPhone(cur); return }
+        // Start the native prompt synchronously inside the click; attach a handler at once so a rejection is never unhandled.
+        const raw = cur.kind === 'screen' ? kbdStartScreen() : kbdStartMic()
+        const nativeOutcome = Promise.resolve(raw).then((stream) => {
+          if (st.aborted || st.disposed || st.req !== cur || document.visibilityState !== 'visible') { kbdStopStream(stream); return { ok: false } }
+          st.stream = stream
+          return { ok: true, stream }
+        }, () => ({ ok: false }))
+        const deadline = setTimeout(() => { if (st.req === cur) abortActive() }, 59000)
+        void runNative(cur, nativeOutcome).finally(() => clearTimeout(deadline))
+      }
+      const onDeny = async () => {
+        if (req === null || st.busy === true) return
+        const cur = req
+        st.busy = true
+        const r = await kbdPost('deny', { id: cur.id, sessionId: sid, clientId: clientId, claimToken: cur.claimToken })
+        st.busy = false
+        st.req = null
+        setReq(null)
+        showNote({ tone: 'muted', text: r !== null && r !== undefined && r.ok === true ? kbe('Refused. Nothing was captured.', 'Refusé. Rien n’a été capturé.') : kbe('The request is no longer waiting.', 'La demande n’attend plus.') })
+      }
+      if (sid === '') return null
+      if (req === null) {
+        if (note === null) return null
+        return h('div', { className: 'kbwd-dock kbwd-solo', 'data-kb': 'workspace-device-notice', 'data-tone': note.tone, role: 'status' }, [
+          h('div', { key: 'n', className: 'kbwd-notice', 'data-tone': note.tone }, note.text),
+          h('button', { key: 'x', type: 'button', className: 'kbwd-x', 'aria-label': kbe('Close', 'Fermer'), onClick: () => { if (st.noteTimer !== null) { clearTimeout(st.noteTimer); st.noteTimer = null } setNote(null) } }, '×')
+        ])
+      }
+      const copy = kbdKindCopy(req.kind)
+      const working = phase === 'working'
+      const left = typeof req.expiresAt === 'number' ? Math.max(0, Math.ceil((req.expiresAt - Date.now()) / 1000)) : 0
+      const clock = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')
+      return h('div', { className: 'kbwd-dock', role: 'region', 'aria-label': kbe('Kaby asks for a one-shot device capture', 'Kaby demande une capture ponctuelle'), 'data-kb': 'workspace-device', 'data-kind': req.kind, 'data-phase': phase }, [
+        h('div', { key: 'head', className: 'kbwd-head' }, [
+          h('span', { key: 'b', className: 'kbwd-badge' }, kbdIcon(req.kind)),
+          h('div', { key: 't', className: 'kbwd-txt' }, [
+            h('p', { key: 'ti', className: 'kbwd-title' }, copy.title),
+            h('p', { key: 's', className: 'kbwd-sub' }, copy.sub),
+            h('div', { key: 'd', className: 'kbwd-dest' }, [
+              h('span', { key: 'l' }, kbe('Saved only in this chat’s folder:', 'Enregistré uniquement dans le dossier de ce chat :')),
+              h('code', { key: 'p', className: 'kbwd-path', 'data-kb': 'workspace-device-path' }, req.relPath)
+            ])
+          ])
+        ]),
+        (typeof req.purpose === 'string' && req.purpose !== '')
+          ? h('p', { key: 'why', className: 'kbwd-purpose', 'data-kb': 'workspace-device-purpose' }, [h('span', { key: 'l' }, kbe('Reason: ', 'Motif : ')), req.purpose])
+          : null,
+        working
+          ? h('p', { key: 'w', className: 'kbwd-progress', role: 'status', 'data-kb': 'workspace-device-progress' }, kbdProgressText(req.kind))
+          : h('div', { key: 'foot', className: 'kbwd-foot' }, [
+            h('span', { key: 'f', className: 'kbwd-fine' }, copy.fine),
+            h('span', { key: 'c', className: 'kbwd-count', 'aria-label': kbe('Time left', 'Temps restant') }, kbe('Expires in ', 'Expire dans ') + clock),
+            h('div', { key: 'a', className: 'kbwd-acts' }, [
+              h('button', { key: 'd', type: 'button', className: 'kbwd-act', 'data-kb': 'workspace-device-deny', onClick: () => { void onDeny() } }, kbe('Refuse', 'Refuser')),
+              h('button', { key: 'y', type: 'button', className: 'kbwd-act pri', 'data-kb': 'workspace-device-allow', onClick: onAllow }, kbe('Allow', 'Autoriser'))
+            ])
+          ]),
+        note !== null ? h('div', { key: 'n', className: 'kbwd-notice', 'data-tone': note.tone, role: note.tone === 'err' ? 'alert' : 'status', 'data-kb': 'workspace-device-note' }, note.text) : null
+      ])
+    }
+    try {
+      ctx.effect(() => styles.insert(KBD_CSS), 'kybers: workspace device styles')
+      ctx.effect(() => slots.inject('conversation.input.dock', () => slots.register(
+        { name: 'conversation.input.dock', id: 'kybernos-workspace-device', order: 16 },
+        (props) => { try { return h(KbWorkspaceDeviceDock, Object.assign({}, props, { key: props?.sessionId || kbSid })) } catch (e) { return null } })), 'kybers: workspace device request card')
+    } catch (e) { /* a missing seam must never break the page */ }
     // ── typage des livrables ──
     // `tint` et `color` etaient lus par KbArtCard mais absents de cette table :
     // badges et pastilles de type sortaient donc sans couleur. Teintes

@@ -16,6 +16,9 @@ import { applyWorkflow, cleanStages, cleanWorkflowList, readWorkflowList } from 
 import { readRolePromptBlock } from './kyber-role-prompt.mjs'
 import { planTrash, moveToTrash } from './kyber-trash.mjs'
 import { createWorkspaceInstructions } from './workspace-instructions.mjs'
+import { createWorkspaceMemory } from './workspace-memory.mjs'
+import { createWorkspaceSources } from './workspace-sources.mjs'
+import { mountWorkspaceDevice } from './workspace-device.mjs'
 import { createWorkspaceContext } from './workspace-context.mjs'
 import { TEAMS_CHUNK_NAME, TEAMS_CHUNK_ORDER, createAgentTeamsPrompt } from './agent-teams-prompt.mjs'
 import { workspaceHealthRows, requestedWorkspaceId } from './workspace-health.mjs'
@@ -12480,6 +12483,45 @@ function boot(ctx) {
         if (writeRefused(req, res)) return
         sendJson(res, 200, await saveWorkspaceConnectors(await readJsonBody(req)))
       } }), 'kybernos: route workspace-connectors')
+      // Private workspace settings. Neither the browser nor an agent supplies a file path.
+      const wsMemory = createWorkspaceMemory({ home: dshHomeSync() })
+      const wsSources = createWorkspaceSources({ home: dshHomeSync() })
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/workspace-memory', handler: async (req, res) => {
+        if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+        if (writeRefused(req, res)) return
+        if (req.method === 'GET') {
+          const q = queryOf(req)
+          return sendJson(res, 200, wsMemory.get(str(q.get('workspaceId')), { query: str(q.get('q')), tag: str(q.get('tag')) }))
+        }
+        if (req.method !== 'POST') return sendJson(res, 405, { ok: false })
+        const body = await readJsonBody(req) || {}
+        if (body.op === 'prefs') return sendJson(res, 200, wsMemory.setPrefs(body))
+        if (body.op !== undefined && body.op !== 'add') return sendJson(res, 400, { ok: false })
+        return sendJson(res, 200, wsMemory.add(body))
+      } }), 'kybernos: route workspace-memory')
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/workspace-sources', handler: async (req, res) => {
+        if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+        if (writeRefused(req, res)) return
+        if (req.method === 'GET') return sendJson(res, 200, wsSources.get(str(queryOf(req).get('workspaceId'))))
+        if (req.method !== 'POST') return sendJson(res, 405, { ok: false })
+        return sendJson(res, 200, wsSources.update(await readJsonBody(req)))
+      } }), 'kybernos: route workspace-sources')
+      // Authenticated machine input: a per-connection bearer only, never a browser request or an automation trigger.
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/workspace-event', auth: 'anonymous', handler: async (req, res) => {
+        const status = await wsSources.receive(req, readRawBody)
+        return sendJson(res, status, { ok: status === 202 })
+      } }), 'kybernos: route workspace-event')
+      ctx.inject(['tools'], (scope) => {
+        try { scope.tools.register(wsSources.tool) } catch { /* No tools on this profile. */ }
+      })
+      ctx.inject(['systemPrompt'], (scope) => {
+        try {
+          scope.systemPrompt.context({
+            name: 'kybernos:workspace-memory', order: 149, interpolate: false,
+            text: (context) => { try { return wsMemory.promptFor(context.agent.session.id) } catch { return '' } }
+          })
+        } catch { /* No system prompt on this profile. */ }
+      })
       // ── Instructions of a workspace: a text sent with the prompt of its sessions (private store, optional AGENTS.md section) ──
       const wsInstructions = createWorkspaceInstructions({ home: dshHomeSync() })
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/workspace-instructions', handler: async (req, res) => {
@@ -15535,6 +15577,7 @@ export function apply(ctx) {
             console.error('[kybers] kybernos.calls projection not registered — client on polling', kbProjError)
         } catch (e4) { /* console indisponible */ }
     }
+    try { mountWorkspaceDevice(ctx, { kbFenced, home: dshHomeSync() }) } catch { /* Optional, never block the other tools. */ }
     // Agent tool `kybernos_report_feedback` (skill `report-feedback`). Outside
     // the block above: it is an OPTIONAL capability (it needs the `harness`
     // global of the sandboxed host half), and its absence must not take the rest

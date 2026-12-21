@@ -28,6 +28,7 @@ import { probeHttp, probeStdio, redactDeep } from './mcp-probe.mjs'
 import { readConnector } from './block-read.mjs'
 import { readProvider, writeProvider } from './provider.mjs'
 import { createOpenapi } from './openapi.mjs'
+import { createSources, readSources, readSourceConfig, SOURCE_CATALOG_SEAM } from './sources.mjs'
 import { UNDERSCORE_TOOLKIT_SLUGS } from './toolkit-slugs.mjs'
 import { keepCorruptCopy } from './corrupt-copy.mjs'
 import { writeGuard } from './session-guard.mjs'
@@ -2100,11 +2101,22 @@ export function apply(ctx) {
     globalThis[CONNECTOR_SEAM] = seam
     if (typeof ctx.effect === 'function') ctx.effect(() => () => { try { if (globalThis[CONNECTOR_SEAM] === seam) delete globalThis[CONNECTOR_SEAM] } catch (e) { /* a frozen global */ } }, 'kybernos-composio: connector seam')
   } catch (e) { log('[composio] connector seam not published: ' + fsMessage('error', e)) }
+  // The workspace half reads the saved source connections through this seam (no cross-bundle import):
+  // list() gives metadata only (id, name, kind, updatedAt); get(id) gives the local-only reader configuration.
+  try {
+    const seam = {
+      list: () => readSources(resolveDshHome()),
+      get: (id) => readSourceConfig(resolveDshHome(), id),
+    }
+    globalThis[SOURCE_CATALOG_SEAM] = seam
+    if (typeof ctx.effect === 'function') ctx.effect(() => () => { try { if (globalThis[SOURCE_CATALOG_SEAM] === seam) delete globalThis[SOURCE_CATALOG_SEAM] } catch (e) { /* a frozen global */ } }, 'kybernos-composio: source catalog seam')
+  } catch (e) { log('[composio] source catalog seam not published: ' + fsMessage('error', e)) }
 }
 
 // ── Settings › Connectors: the provider choice, and API connectors from an OpenAPI spec ─────────────────────────
 const PROVIDER_ROUTE = '/kybernos/composio/provider'
 const OPENAPI_ROUTE = '/kybernos/composio/openapi'
+const SOURCES_ROUTE = '/kybernos/composio/sources'
 
 /** GET: { provider } (null = nothing chosen). POST { provider: 'composio' | 'kybernos' | null }: keeps the choice (provider.mjs). */
 async function serveProvider(ctx, req, res) {
@@ -2139,6 +2151,29 @@ async function serveOpenapi(openapi, req, res) {
   return sendJson(res, 200, out)
 }
 
+/**
+ * GET: the saved source connections (web stream, audio stream, MQTT, webhook) without credentials.
+ * POST { action: add | update | remove, … }: see sources.mjs.
+ * Both need DSH's signed session: GET returns the person's own addresses and topics, and the
+ * webhook secret comes back ONCE in the add answer.
+ */
+async function serveSources(sources, req, res) {
+  if (req.method === 'GET') {
+    if (writeAllowed(req, res) !== true) return
+    return sendJson(res, 200, sources.list())
+  }
+  if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'GET/POST expected' })
+  const got = await jsonBody(req, res)
+  if (got === null) return
+  const b = got.body
+  let out
+  if (b.action === 'add') out = sources.add(b)
+  else if (b.action === 'update') out = sources.update(b)
+  else if (b.action === 'remove') out = sources.remove(b)
+  else out = { ok: false, error: 'unknown_action' }
+  return sendJson(res, 200, out)
+}
+
 function mountRoutes(ctx, log) {
   // Last-resort net: the read route must never reject towards the web server, or an
   // unexpected request would bring the Connectors page down.
@@ -2161,6 +2196,12 @@ function mountRoutes(ctx, log) {
     }
   }
   const openapi = createOpenapi({ home: resolveDshHome(), log: (m) => log('[composio] api connectors: ' + m) })
+  const sources = createSources({ home: resolveDshHome() })
+  const serveSourcesSafe = async (req, res) => {
+    try { await serveSources(sources, req, res) } catch (e) {
+      try { if (res.headersSent !== true) sendJson(res, 500, { ok: false, error: fsMessage('internal error', e) }) } catch (e2) { /* socket closed */ }
+    }
+  }
   // The chosen operations of each API connector are native tools: they exist while DSH has the tools service, and follow the store.
   try {
     ctx.inject(['tools'], (scope) => { openapi.attach(scope.tools) })
@@ -2171,6 +2212,7 @@ function mountRoutes(ctx, log) {
     webServerSvc = kbFenced(webServerSvc)
     ctx.effect(() => webServerSvc.register({ kind: 'exact', path: PROVIDER_ROUTE, handler: guarded(serveProvider) }), 'kybernos-composio: provider route')
     ctx.effect(() => webServerSvc.register({ kind: 'exact', path: OPENAPI_ROUTE, handler: async (req, res) => { try { await serveOpenapi(openapi, req, res) } catch (e) { try { if (res.headersSent !== true) sendJson(res, 500, { ok: false, error: fsMessage('internal error', e) }) } catch (e2) { /* socket closed */ } } } }), 'kybernos-composio: api connectors route')
+    ctx.effect(() => webServerSvc.register({ kind: 'exact', path: SOURCES_ROUTE, handler: serveSourcesSafe }), 'kybernos-composio: source connections route')
     ctx.effect(() => webServerSvc.register({ kind: 'exact', path: KEY_ROUTE, handler: guarded(serveKey) }), 'kybernos-composio: key route')
     ctx.effect(() => webServerSvc.register({ kind: 'exact', path: ACCOUNTS_ROUTE, handler: guarded(serveAccounts) }), 'kybernos-composio: accounts route')
     ctx.effect(() => webServerSvc.register({ kind: 'exact', path: CONNECTEURS_TEST_ROUTE, handler: guarded(serveConnecteurTest) }), 'kybernos-composio: connector test route')

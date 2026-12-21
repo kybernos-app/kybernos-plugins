@@ -88,6 +88,17 @@ switch off, delete.
     (0600) and goes only to the API's own address; responses are cut at 100 KB, redirects are not followed, https only (plain http for
     this computer). The test button only ever runs a read.
   - Add with AI: opens a new chat through `kb-open-chat-text` with the request written (skill `connecteur-personnalise`); nothing is sent.
+  - Source connections (`sources.mjs`, routes `GET|POST /kybernos/composio/sources`): four additions to the Add menu next to MCP and API —
+    **Web stream (public HTTPS)**, **Audio stream (public HTTPS)**, **MQTT (TLS)** and **Webhook (inbound)**. Adding one stores its
+    configuration and starts nothing: no listener, no subscription, no public endpoint, no network call. The name is 1 to 65 characters
+    and unique (case-insensitive). Stream URLs must be `https` on port 443 (or none), on a public host (localhost, private, link-local
+    and single-label hosts are refused), with no credentials and no query after `?`. MQTT is anonymous `mqtts://` on port 8883 (or none),
+    one exact topic (no `+`/`#`), no clientId/username/password. The webhook takes a name only; the host generates a random secret and
+    returns it **once** in the add answer with the incoming path (`/kybernos/workspace-event`), never in a list again. The store is
+    `<DSH home>/kybernos/source-connections.json` (0600, corrupt files are never overwritten and a copy is kept); the page lists the
+    saved rows in the MCP servers tab (edit, remove with confirmation). Both GET and POST need DSH's signed session. The workspace half
+    reads `globalThis[Symbol.for('kybernos.sourceCatalog')]` (`list()` = `{id, name, kind, updatedAt}` metadata, `get(id)` = the
+    local-only configuration for its readers), published by `apply()` and removed with it; there is no cross-bundle import.
 - Settings › Connectors: the two provider cards (Composio — your own key, Kybernos Cloud) are folded by default to their header row and one status line;
   the chevron (`data-kb="provider-toggle-<id>"`, `aria-expanded`, `aria-controls`) shows the rest and never changes the choice (the radio and the name choose). Nothing is
   remembered between visits. The settings search presses a folded toggle when the label it is looking for is not on screen.
@@ -133,6 +144,7 @@ fixable from here; `reconnect.maxAttempts` can be raised in the patch if that is
 | `GET`, `POST`, `DELETE /kybernos/composio/connecteurs[?nom=]` | the servers: each with `source` (`form` or `skill`), `editable` (and `readOnlyReason`), `live`, `secretsSet`; `POST` saves (or renames with `renameFrom`); strict same-origin and DSH's session cookie (`session-guard.mjs`), JSON required; body at most 200000 bytes (413) |
 | `POST /kybernos/composio/connecteurs/test` | `{ nom }` for a saved server (run as DSH starts it, whatever folder its command is in), or a full draft with the secrets typed in the form (held to the rules of a save); returns the tools or a coded failure |
 | `GET`, `POST`, `DELETE /kybernos/composio/connecteurs/commande` | `GET ?command=npx` says where a program is and whether its folder is trusted; `POST { dir }` confirms a folder; `DELETE ?dir=` forgets it |
+| `GET`, `POST /kybernos/composio/sources` | the source connections (web stream, audio stream, MQTT over TLS, inbound webhook): `GET` lists metadata and safe display fields, never a password or the webhook secret; `POST { action: 'add' \| 'update' \| 'remove', … }`; both need the signed session; the webhook secret is returned only in the answer to its creation; see `sources.mjs` |
 
 `connections` never answers 5xx. Composio's gateway answers 502 for roughly half of the requests at times (measured on a real account, 2026-10-06: 11 of 20 with one session, 12 of 20 initializes, 7 of 20 with no session at all; any method, any toolkit), so a read, and the `initialize` before it, is asked again up to 4 times on a 502, 503 or 504; a write (add, remove) never is, because an add could create a second pending account. `error` says what failed, so an empty list that comes with an error is not
 "nothing connected": `no-credential`, `401` (key rejected, also when a tool error says so), `429`,

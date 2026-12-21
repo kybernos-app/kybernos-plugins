@@ -109,7 +109,7 @@ rmSync(home, { recursive: true, force: true })
 {
   const client = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'client.js'), 'utf8')
   const index = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'index.js'), 'utf8')
-  assert.ok(/kbt\('kbui\.details'\), kbt\('kbui\.instructions'\), kbt\('kbui\.documents'\)/.test(client), 'an Instructions tab sits right after Details on the workspace page')
+  assert.ok(/kbt\('kbui\.details'\), kbt\('kbui\.instructions'\), memoryTab, kbt\('kbui\.documents'\)/.test(client), 'Instructions sits after Details, followed by Memory and Documents')
   assert.ok(/if \(tab === kbt\('kbui\.instructions'\)\) return h\(KbWsInstructions, \{ ws: ws \}\)/.test(client), 'and shows the editor')
   assert.ok(/'\/workspace-instructions'/.test(client) && /workspaceId: ws\.workspaceId, text: st\.text, alsoAgents: st\.also/.test(client), 'the page sends the workspace id, never a path')
   for (const k of ['kbui.instructions', 'kbwi.head', 'kbwi.lead', 'kbwi.order', 'kbwi.also', 'kbwi.also.sub', 'kbwi.save', 'kbwi.err.too-long', 'kbwi.err.folder-missing', 'kbwi.err.agents-write-failed', 'kbwi.err.generic']) {
