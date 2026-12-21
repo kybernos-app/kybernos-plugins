@@ -55,6 +55,17 @@ check('parses PNG dimensions and rejects non-PNG buffers', parsePngDimensions(FA
 const ui = parseUiXml(FAKE_XML)
 check('parses UI XML, decodes entities, computes center, masks passwords', ui.length === 2 && ui[0].text === 'Sign in & continue' && ui[0].resourceId === 'btn_login' && ui[0].cx === 540 && ui[0].cy === 1280 && ui[1].text === '(password)' && ui[1].editable === true, ui)
 
+const controls = parseUiXml(`<hierarchy>
+  <node class="android.widget.Button" focused="true" clickable="true" bounds="[0,0][40,40]" />
+  <node class="android.view.View" focused="true" scrollable="true" bounds="[0,40][40,80]" />
+  <node class="android.widget.EditText" focused="false" bounds="[0,80][40,120]" />
+  <node class="android.widget.AutoCompleteTextView" bounds="[0,120][40,160]" />
+  <node class="custom.Editor" editable="true" bounds="[0,160][40,200]" />
+  <node class="android.widget.EditText" editable="false" text="Read only" bounds="[0,200][40,240]" />
+</hierarchy>`)
+check('focus does not imply input; explicit editability wins over class hints',
+  controls.map(c => c.editable).join(',') === 'false,false,true,true,true,false', controls)
+
 check('validators reject bad serials, packages, keys, URLs and shell chars',
   validateSerial('R5CW30ABCDE') === 'R5CW30ABCDE' &&
   errCode(() => validateSerial('abc; rm -rf /')) === 'bad_serial' &&

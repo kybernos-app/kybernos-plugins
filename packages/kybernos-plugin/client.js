@@ -7308,6 +7308,16 @@ const CSS = `
 .kb2-footbtn:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
 .kb2-footlabel{white-space:nowrap}
 .kbg-search input,.kbg-root input{box-sizing:border-box;max-width:100%}
+/* Keep native question actions large enough to tap without changing desktop controls. */
+@media (max-width:700px){
+  [data-question-key] footer{flex-wrap:wrap;row-gap:4px}
+  [data-question-key] footer button{min-height:44px;min-width:44px;flex-shrink:0}
+  [data-question-key] footer > :last-child{margin-inline-start:auto;flex-wrap:wrap;justify-content:flex-end}
+}
+@media (max-width:380px){
+  [data-question-key] footer{display:flex;flex-direction:column;align-items:center}
+  [data-question-key] footer > :last-child{margin-inline:0;justify-content:center}
+}
 .kb4-menu{display:flex;flex-direction:column;padding-bottom:.3em;font-size:var(--dsh-content-font-size,13px);width:100%;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;overscroll-behavior:contain}
 .kb4-newchat{display:flex;align-items:center;gap:.75em;width:100%;margin:.2em 0 .55em;padding:.5em .9em;border:none;border-radius:.95em;background:var(--dsw-alias-brand-primary, var(--dsw-alias-button-primary-fill));color:var(--dsw-alias-label-primary-foreground, var(--dsw-alias-bg-base));cursor:pointer;text-align:left;font:inherit}
 .kb4-newchat:hover{filter:brightness(1.06)}
@@ -7452,6 +7462,11 @@ html:not([data-windows-titlebar]) [class*="_root"]:not([class*="_collapsed"]) > 
    On aligne la ligne en haut et on la laisse prendre la hauteur de son contenu. */
 [class*="collapsed"] [class*="panelRow"]:has(.kb4-menu){align-items:flex-start !important;justify-content:flex-start !important;min-height:0 !important;height:auto !important;overflow:visible !important}
 [class*="collapsed"] .kb4-menu{flex:0 0 auto;min-height:0;padding-bottom:2px}
+/* In a short rail the account footer otherwise covers the last navigation buttons. */
+@media (max-height:540px){
+  [class*="_collapsed"] [class*="_scrollArea"]:has(.kb4-menu){overflow-y:auto;overflow-x:hidden;scrollbar-width:none;overscroll-behavior:contain}
+  [class*="_collapsed"] [class*="_scrollArea"] .kb4-menu{overscroll-behavior:auto}
+}
 [class*="collapsed"] .kb4-menu .kb4-ncwrap{height:auto}
 [class*="collapsed"] .kb4-menu .kb4-ncwrap{width:36px;margin:0 auto}
 [class*="collapsed"] .kb4-menu .kb4-split .kb4-newchat{width:36px;height:36px;margin:0;padding:0;justify-content:center;border-radius:12px}
@@ -33263,6 +33278,15 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     // window.__KB_OPEN__.kaby(section): Kaby's sheet in AI Agent Teams, on one of its parts (« voice », « wake »…) or its first. Settings › Kaby and
     // `__KB_KABY__.open()` (kybernos-kaby-customisation) lead here.
     kbOpenPage.kaby = (section) => kbOpenPage({ nav: 'kybers', view: 'kaby', kabySection: typeof section === 'string' ? section : null, detailPath: null, detailRoot: null })
+    // window.__KB_OPEN__.conversation(): leave a Kybernos page for the Conversation it was opened from. The page is a global main panel,
+    // so the current Session, its Workspace and its draft are still there; selecting null keeps them (layout.selectPanel(null)).
+    kbOpenPage.conversation = () => {
+      try {
+        if (layoutSvc === undefined || layoutSvc === null || typeof layoutSvc.selectPanel !== 'function') return false
+        layoutSvc.selectPanel(null)
+        return true
+      } catch (e) { return false }
+    }
     try { if (typeof window !== 'undefined') window.__KB_OPEN__ = kbOpenPage } catch (e) { /* outside a browser */ }
     // <kb-domain-menu>
     // The wording of the Kybernos menu follows the person's field of work (docs/dev/domain-packs.md): the labels the domain pack gives and the rows
@@ -42682,6 +42706,8 @@ html[data-kb-theme="dark"] .kbfc-th-mx{--cv-bg:#141A1E;--cv-dot:#27323A;--nd-bg:
     // `KybernosHost/<version> (ios|android)`) never shows the notice either: the app has its own first-run screens, and a
     // store build must not open with another product's pre-release text.
     const kbIsAppHost = (userAgent) => typeof userAgent === 'string' && /\bKybernosHost\/\S+ \((ios|android)\)/.test(userAgent)
+    // RC3 still ships the 0.2 paragraph. Do not pin another version or rewrite future copy.
+    const kbPreviewCopy = (text) => text.replace(/^DeepSeek Harness 0\.2 is still in preview,/, 'DeepSeek Harness is still in preview,')
     // KB-HOSTED-CORE-END
 
     let kbBrandOverride = null
@@ -42764,12 +42790,26 @@ html[data-kb-theme="dark"] .kbfc-th-mx{--cv-bg:#141A1E;--cv-dot:#27323A;--nd-bg:
     ctx.effect(() => slots.inject('sidebar.brand.name', () => slots.register(
       { name: 'sidebar.brand.name', priority: -1 }, KybernosSidebarName)), 'kybers: kybernos name')
     // Hosted instance (a browser that is not on loopback): DSH cannot remember its preview notice there, so do not show it
-    // at every load. On loopback DSH remembers the acknowledgement itself and the notice stays as it is, except in the phone app.
+    // at every load. On loopback DSH still owns the dialog and persists the acknowledgement.
     const kbHideDshNotice = !kbIsLoopbackHost(globalThis.location !== undefined ? globalThis.location.hostname : '') ||
       kbIsAppHost(globalThis.navigator !== undefined ? globalThis.navigator.userAgent : '')
     if (kbHideDshNotice) {
       ctx.effect(() => slots.inject('settings.onboarding', () => slots.register(
         { name: 'settings.onboarding', id: 'welcome-notice', order: -100, priority: -1 }, () => null)), 'kybers: Kybernos pre-release notice (remote browser or phone app)')
+    } else {
+      ctx.effect(() => {
+        // The native modal focuses its title on mount. Only touch the first text node of this notice.
+        const update = () => {
+          const node = document.querySelector('[role="dialog"][aria-modal="true"][aria-label="Preview Notice"] p')?.firstChild
+          if (node?.nodeType !== 3) return
+          const next = kbPreviewCopy(node.data)
+          if (next !== node.data) node.data = next
+        }
+        const onFocus = (event) => { if (event.target?.tagName === 'H2') update() }
+        document.addEventListener('focusin', onFocus)
+        update()
+        return () => document.removeEventListener('focusin', onFocus)
+      }, 'kybers: version-neutral preview copy')
     }
     ctx.effect(() => slots.inject('conversation.hero.brand.mark', () => slots.register(
       { name: 'conversation.hero.brand.mark' }, (p) => h(KybernosMark, { height: (p !== null && p !== undefined && typeof p.size === 'number' ? p.size : 34) + 10 }))), 'kybers: logo hero')
@@ -43471,7 +43511,6 @@ html[data-kb-theme="dark"] .kbfc-th-mx{--cv-bg:#141A1E;--cv-dot:#27323A;--nd-bg:
 .kbfb-link:hover{color:var(--dsw-alias-brand-primary)}
 @media (pointer:coarse){.kbfb-btn,.kbfb-type{height:44px}.kbfb-link{min-height:44px}}
 `), 'kybers: feedback form')
-
     // ── barre d'outils du pied de sidebar (thème, notifications, feedback, aide) ──
     const KbUtilButton = (props) => h('button', {
       type: 'button', title: props.title, 'aria-label': props.title,

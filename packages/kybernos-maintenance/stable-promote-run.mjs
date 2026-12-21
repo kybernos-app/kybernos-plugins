@@ -6,10 +6,11 @@
 // what happened to `<root>/app-promote.json` (the page reads it again once the app is back) and the output to `<root>/app-promote.log`, readable by its owner only.
 // `--force` only with `force`, sent when the person chose « stop the running chats and update »; otherwise a running chat makes the promote refuse and the page says so.
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 
-const [root, script, port, force] = process.argv.slice(2)
+const [root, script, port, force, candidate] = process.argv.slice(2)
 const fichier = join(root, 'app-promote.json')
 const lire = () => { try { return JSON.parse(readFileSync(fichier, 'utf8')) } catch (e) { return {} } }
 const ecrire = (objet) => {
@@ -24,7 +25,24 @@ ecrire({ ...debut, state: 'running', pid: process.pid })
 let sortie = ''
 let code = 1
 try {
-  const r = spawnSync(process.execPath, [script, 'promote', '--apply', '--no-gate', '--port', String(port), ...(force === 'force' ? ['--force'] : [])], { encoding: 'utf8', env: process.env, maxBuffer: 32 * 1024 * 1024 })
+  // A local candidate has not passed the dev merge gate. Never force it, never skip
+  // the clone tests, and never replace a version that changed while waiting for idle.
+  const pinned = force === 'candidate'
+  if (pinned) {
+    if (!/^[a-f0-9]{40}$/.test(candidate) || debut.to !== candidate) throw new Error('Invalid candidate')
+    const deadline = Date.now() + 15 * 60 * 1000
+    while (true) {
+      if (basename(realpathSync(join(root, 'current'))) !== debut.from || lire().pid !== process.pid) throw new Error('Update superseded')
+      const active = spawnSync(process.execPath, [join(dirname(script), 'dsh-relance.mjs'), 'actives', '--json', '--port', port], { encoding: 'utf8', timeout: 15000 })
+      if (active.status !== 0) throw new Error('Cannot tell whether a chat is running')
+      const state = JSON.parse(active.stdout)
+      if (state.current === null && Array.isArray(state.others) && !state.others.length) break
+      if (Date.now() >= deadline) throw new Error('chat(s) running; no update')
+      await delay(15000)
+    }
+  }
+  const argv = pinned ? ['promote', candidate, '--apply', '--port', String(port)] : ['promote', '--apply', '--no-gate', '--port', String(port), ...(force === 'force' ? ['--force'] : [])]
+  const r = spawnSync(process.execPath, [script, ...argv], { encoding: 'utf8', env: process.env, maxBuffer: 32 * 1024 * 1024 })
   sortie = String(r.stdout ?? '') + String(r.stderr ?? '')
   code = r.status === null ? 1 : r.status
 } catch (e) { sortie = String(e?.message ?? e) }

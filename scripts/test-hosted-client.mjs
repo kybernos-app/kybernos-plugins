@@ -10,13 +10,18 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const src = readFileSync(root + 'packages/kybernos-plugin/client.js', 'utf8')
 const m = src.match(/\/\/ KB-HOSTED-CORE-BEGIN([\s\S]*?)\/\/ KB-HOSTED-CORE-END/)
 if (m === null) { console.error('BLOCK KB-HOSTED-CORE NOT FOUND in packages/kybernos-plugin/client.js'); process.exit(1) }
-const mod = await import('data:text/javascript,' + encodeURIComponent(m[1] + '\nexport { kbIsLoopbackHost, kbIsAppHost }'))
+const mod = await import('data:text/javascript,' + encodeURIComponent(m[1] + '\nexport { kbIsLoopbackHost, kbIsAppHost, kbPreviewCopy }'))
 
 let fails = 0
 const eq = (label, got, want) => {
   if (got !== want) { fails++; console.log('FAIL', label, '| got', JSON.stringify(got), '| want', JSON.stringify(want)) } else console.log('ok  ', label)
 }
 
+const preview = 'DeepSeek Harness 0.2 is still in preview, and many areas need continued improvement and refinement.'
+eq('leave the preview warning but remove the stale version', mod.kbPreviewCopy(preview), preview.replace(' 0.2', ''))
+for (const other of [preview.replace('0.2', '0.3'), 'Quote: ' + preview, 'DeepSeek Harness 0.2.1', 'A different notice']) {
+  eq('other text stays unchanged', mod.kbPreviewCopy(other), other)
+}
 // Same rule as DSH's own `isLoopbackHostname` (dsh-client-connection): localhost, [::1], 127.x.x.x.
 for (const host of ['localhost', 'LOCALHOST', '127.0.0.1', '127.1.2.3', '[::1]']) eq(`${host} is loopback`, mod.kbIsLoopbackHost(host), true)
 for (const host of ['kb.localhost', 'dsh.example.com', 'dsh-kb-test.188.245.44.122.sslip.io', '10.0.0.5', '192.168.1.20', '127.0.0.256', '127.0.0', '127.0.0.1.evil.example', 'localhost.evil.example', '[2001:db8::1]']) {

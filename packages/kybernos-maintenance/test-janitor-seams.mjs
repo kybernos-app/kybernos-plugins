@@ -190,6 +190,30 @@ try {
   const reportFile = applyJanitor.reportPath
   for (let i = 0; i < JANITOR.REPORT_MAX_LINES + 20; i += 1) janitorModule.appendBounded(reportFile, JSON.stringify({ i }), { maxLines: JANITOR.REPORT_MAX_LINES, maxBytes: JANITOR.REPORT_MAX_BYTES })
   check('the report keeps the last 200 lines', readFileSync(reportFile, 'utf8').split('\n').filter((l) => l.trim() !== '').length === JANITOR.REPORT_MAX_LINES)
+
+  // ── the real wall clock: the five-hour boundary through Date.now() ───────
+  console.log('── real clock: the five-hour boundary through Date.now() ──')
+  const realDir = join(ROOT, 'real-clock')
+  mkdirSync(realDir, { recursive: true })
+  const realNotices = []
+  const realClock = createJanitor({ dir: realDir, env: {}, random: () => 0, ports: { notify: (notice) => realNotices.push(notice) } })   // NO `now` port: the janitor reads the real clock
+  const seedLastSuccess = (msAgo) => {
+    const s = janitorModule.emptyState()
+    s.lastSuccessfulAt = new Date(Date.now() - msAgo).toISOString()
+    janitorModule.writeState(s, realDir)
+  }
+  seedLastSuccess(JANITOR.INTERVAL_MS - 60 * 1000)
+  const notYet = realClock.status().due
+  const idleTick = await realClock.tick()
+  check('real clock, one minute before five hours: not due, the tick does nothing', notYet.due === false && notYet.why === 'not_due' && idleTick.ran === false && idleTick.why === 'not_due' && reportLines(realClock.reportPath).length === 0, { notYet, idleTick })
+  seedLastSuccess(JANITOR.INTERVAL_MS + 1000)
+  const dueNow = realClock.status().due
+  const realTick = await realClock.tick()
+  check('real clock, past five hours: due (interval) and the tick runs the janitor', dueNow.due === true && dueNow.why === 'interval' && typeof realTick.runId === 'string' && realTick.apply === false, { dueNow, realTick })
+  const realLines = reportLines(realClock.reportPath)
+  check('the real-clock tick wrote one scan-only report line', realLines.length === 1 && realLines[0].runId === realTick.runId && realLines[0].status === 'dirty', realLines)
+  check('the real-clock run changed no store and notified nobody', realTick.merges === 0 && realTick.archives === 0 && realTick.backupPath === null && realNotices.length === 0, { merges: realTick.merges, archives: realTick.archives, backupPath: realTick.backupPath, notices: realNotices.length })
+  check('the account server answered real HTTP: GET /v1/memories and DELETE /v1/memories/:id', seen.some((s) => s.method === 'GET' && s.path === '/v1/memories') && seen.some((s) => s.method === 'DELETE' && s.path.startsWith('/v1/memories/')), seen.slice(0, 6))
 } catch (e) {
   ko += 1
   console.log('  ✗ the test crashed: ' + String((e && e.stack) || e))
@@ -197,7 +221,7 @@ try {
   try { server.close() } catch (e) { /* closed */ }
 }
 
-console.log('SKIPPED: a real five-hour wall-clock wait: the interval is exercised on an injected clock')
+console.log('SKIPPED: a five-hour wait; the boundary uses Date.now() with a seeded timestamp instead')
 console.log('SKIPPED: the real Kybernos API and the live ~/.dsh stores: a local HTTP server and mkdtemp fixtures stand in for them')
 console.log('')
 console.log(ok + ' passed, ' + ko + ' failed — ' + ROOT)

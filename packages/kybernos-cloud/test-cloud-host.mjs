@@ -1589,6 +1589,69 @@ try {
   const creationList = await hit('/kybernos-cloud/models', 'GET')
   assert.deepEqual(creationList.body.models.creation.map((c) => c.id), ['seedream-5.0', 'wan-3.0', 'fish-s2.1-pro', 'odd-price', 'fine-price', 'too-fine', 'jev'], 'the Models page reads them from the models route')
   assert.equal(leaks(creationList.body), false, 'never the token')
+  // Image and video follow the media tools' admission: plan (`available`), mixed providers (one pending is usable when another is accepted or not_required),
+  // conservative block when the summary says required without such evidence. Speech and decision keep the summary rule.
+  catalog = { object: 'list', data: [
+    { id: 'mixed-image', object: 'model', owned_by: 'kybernos', kind: 'image', unit_pricing: { unit: 'image', usd: '0.03' }, available: true, provider: { acceptance: 'required', providers: [{ id: 'pending', name: null, acceptance: 'required' }, { id: 'ready', name: null, acceptance: 'accepted' }] } },
+    { id: 'pending-image', object: 'model', owned_by: 'kybernos', kind: 'image', unit_pricing: { unit: 'image', usd: '0.04' }, available: true, provider: { acceptance: 'required', providers: [{ id: 'pending', name: null, acceptance: 'required' }] } },
+    { id: 'mixed-video', object: 'model', owned_by: 'kybernos', kind: 'video', unit_pricing: { unit: 'second', usd: '0.10' }, available: true, provider: { acceptance: 'required', providers: [{ id: 'pending', name: null, acceptance: 'required' }, { id: 'free', name: null, acceptance: 'not_required' }] } },
+    { id: 'outside-image', object: 'model', owned_by: 'kybernos', kind: 'image', unit_pricing: { unit: 'image', usd: '0.05' }, available: false, provider: { acceptance: 'accepted', providers: [{ id: 'ready', name: null, acceptance: 'accepted' }] } },
+    { id: 'outside-mixed-video', object: 'model', owned_by: 'kybernos', kind: 'video', unit_pricing: { unit: 'second', usd: '0.20' }, available: false, provider: { acceptance: 'required', providers: [{ id: 'pending', name: null, acceptance: 'required' }, { id: 'ready', name: null, acceptance: 'accepted' }] } },
+    { id: 'old-image', object: 'model', owned_by: 'kybernos', kind: 'image', unit_pricing: { unit: 'image', usd: '0.06' }, available: true, provider: { acceptance: 'required' } },
+    { id: 'doubt-image', object: 'model', owned_by: 'kybernos', kind: 'image', unit_pricing: { unit: 'image', usd: '0.07' }, available: true, provider: { acceptance: 'required', providers: [{ id: 'pending', name: null, acceptance: 'required' }, { id: 'other', name: null, acceptance: 'unknown' }] } },
+    { id: 'accepted-video', object: 'model', owned_by: 'kybernos', kind: 'video', unit_pricing: { unit: 'second', usd: '0.30' }, available: true, provider: { acceptance: 'accepted', providers: [{ id: 'ready', name: null, acceptance: 'accepted' }] } },
+    { id: 'speech-required', object: 'model', owned_by: 'kybernos', kind: 'speech', unit_pricing: { unit: 'thousand_characters', usd: '0.06' }, available: true, provider: { acceptance: 'required', providers: [{ id: 'pending', name: null, acceptance: 'required' }, { id: 'ready', name: null, acceptance: 'accepted' }] } },
+    { id: 'decision-required', object: 'model', owned_by: 'kybernos', kind: 'decision', pricing: { input_usd_per_million: '0.01', output_usd_per_million: '0' }, provider: { acceptance: 'required', providers: [{ id: 'pending', name: null, acceptance: 'required' }, { id: 'ready', name: null, acceptance: 'accepted' }] } },
+  ] }
+  const admitted = await hit('/kybernos-cloud/models/sync', 'POST')
+  assert.equal(admitted.body.ok, true)
+  const admittedById = new Map(admitted.body.models.creation.map((c) => [c.id, c]))
+  assert.equal(admittedById.get('mixed-image')?.blocked, undefined, 'image: a mixed model with an accepted provider is usable')
+  assert.equal(admittedById.get('mixed-video')?.blocked, undefined, 'video: a mixed model with a not_required provider is usable')
+  assert.equal(admittedById.get('accepted-video')?.blocked, undefined, 'video: an accepted provider is usable')
+  assert.equal(admittedById.get('pending-image')?.blocked, true, 'image: the only provider pending blocks')
+  assert.equal(admittedById.get('outside-image')?.blocked, true, 'image: outside the plan blocks even with an accepted provider')
+  assert.equal(admittedById.get('outside-mixed-video')?.blocked, true, 'video: outside the plan blocks a mixed model too')
+  assert.equal(admittedById.get('old-image')?.blocked, true, 'image: a required summary without provider evidence stays blocked')
+  assert.equal(admittedById.get('doubt-image')?.blocked, true, 'image: no explicit eligible provider stays blocked when in doubt')
+  assert.equal(admittedById.get('speech-required')?.blocked, true, 'speech keeps the summary rule')
+  assert.equal(admittedById.get('decision-required')?.blocked, true, 'decision keeps the summary rule')
+  ok('creation models: image and video follow plan and mixed-provider admission, conservative when in doubt; speech and decision unchanged')
+  catalog.data.push({ id: 'heygen-video-1', kind: 'video', video_resolution: '768p', video_references: 'heygen-v2',
+    unit_pricing: { unit: 'second', usd: '0.042' }, video_reference_pricing: { unit: 'second', usd: '0.06' } })
+  const videoList = await hit('/kybernos-cloud/models/sync', 'POST')
+  assert.deepEqual(videoList.body.models.creation.at(-1), { id: 'heygen-video-1', name: 'heygen-video-1', kind: 'video',
+    unit: 'second', usd: '0.042', referenceUsd: '0.06', resolution: '768p' })
+  {
+    const quotes = globalThis[Symbol.for('kybernos.filmQuote')]
+    const eligible = [{ id: 'mixed-video', usd: '0.10' }, { id: 'accepted-video', usd: '0.30' }]
+    const hey = catalog.data.at(-1)
+    const quote = { id: hey.id, usd: '0.042', referenceUsd: '0.06', resolution: '768p' }
+    assert.deepEqual(await quotes.prices(), [...eligible, quote], 'only eligible priced video models reach Studio')
+    const refreshOnce = async (field, expected) => {
+      const count = settingsCalls.length
+      await hit('/kybernos-cloud/refresh', 'POST')
+      assert.ok(settingsCalls.length > count, field + ' alone invalidates the import')
+      assert.equal(readState().models.creation.find(c => c.id === hey.id)[field], expected)
+      const current = settingsCalls.length
+      await hit('/kybernos-cloud/refresh', 'POST')
+      assert.equal(settingsCalls.length, current, 'no repeat write for ' + field)
+    }
+    const stale = readState()
+    delete stale.models.creation.find(c => c.id === hey.id).resolution
+    writeFileSync(statePath, JSON.stringify(stale), { mode: 0o600 })
+    await refreshOnce('resolution', '768p')
+    hey.video_reference_pricing.usd = '0.07'
+    await refreshOnce('referenceUsd', '0.07')
+    assert.deepEqual(await quotes.prices(), [...eligible, { ...quote, referenceUsd: '0.07' }])
+    hey.available = false
+    await refreshOnce('blocked', true)
+    assert.deepEqual(await quotes.prices(), eligible, 'a priced but unavailable model cannot be quoted')
+    hey.available = true
+    delete hey.video_reference_pricing
+    assert.deepEqual(await quotes.prices(), eligible, 'missing reference rates never fall back to the text price')
+    ok('Studio quotes respect admission and reference rates; isolated catalogue changes refresh once')
+  }
   // A catalogue without any creation model (an older server) leaves an empty list, and the plugin\'s next import writes it back.
   catalog = beforeCreation
   const plain = await hit('/kybernos-cloud/models/sync', 'POST')
@@ -2291,6 +2354,15 @@ try {
             // computer asks (and the person answers in Kybernos, from GET /v1/me/approvals).
             const desk = await turnOf('s-desk', { channel: 'desktop' })
             assert.equal(mod.isDesktopTurn('s-desk'), true)
+            const director = globalThis[Symbol.for('kybernos.filmQuote')]
+            const desktopExec = { agent: { id: desk } }
+            assert.ok(director.mission(desktopExec).endsWith('/' + JOB))
+            assert.equal(director.mission({ agent: { id: doorSuspect } }), false)
+            const filmQuestions = questions()
+            answers = ['allowed_turn', 'denied']
+            assert.equal(await director.ask(desktopExec, { en: 'Approve the film quote?' }), true)
+            assert.equal(await director.ask(desktopExec, { en: 'Approve a separate mix change?' }), false)
+            assert.equal(questions(), filmQuestions + 2, 'a quote does not approve later changes')
             assert.equal(mod.isAssistantTurn('s-desk'), false, 'not an outside assistant: its words are the person\'s own mission')
             const beforeDesk = questions()
             for (const [name, args] of [['bash', { command: 'echo "$(date)" > hello.txt; ls -la' }], ['write', { file_path: '/home/node/hello.txt', content: 'x' }], ['edit', { file_path: '/home/node/hello.txt' }]]) {
@@ -2841,6 +2913,7 @@ try {
       const picked = await hit('/kybernos-cloud/computer/target/set', 'POST', undefined, { computer_id: COMPUTER_ID, name: 'Home' })
       assert.deepEqual(picked.body, { ok: true, target: { computer_id: COMPUTER_ID, name: 'Home' } })
       assert.deepEqual((await hit('/kybernos-cloud/computer/target', 'GET')).body.target, { computer_id: COMPUTER_ID, name: 'Home' })
+      assert.equal(globalThis[Symbol.for('kybernos.filmQuote')].mission({ agent: { id: 'local' } }), false, 'no silent local production while a computer is selected')
       assert.deepEqual(JSON.parse(readFileSync(join(targetHome, 'kybernos-cloud-computer.json'), 'utf8')), { version: 1, computer_id: COMPUTER_ID, name: 'Home' }, 'the choice is a small file of the DSH home')
       assert.ok(section.text().includes('“Home”') && section.text().includes('cloud_computer_task'), 'the agent is told where the work goes')
       assert.equal((await hit('/kybernos-cloud/computer/target/set', 'POST', undefined, { computer_id: 'not-a-uuid' })).body.error, 'ordinateur_invalide')
@@ -5059,6 +5132,23 @@ try {
         return res
       }
       const waitingOf = async (chat) => (await hit('/kybernos-cloud/connector-asks?session=' + encodeURIComponent(chat), 'GET')).body.asks
+      // Studio decisions use a one-shot question even under a full mandate.
+      const films = globalThis[Symbol.for('kybernos.filmQuote')]
+      assert.equal(typeof films.prices, 'function')
+      for (const answer of ['reject', 'allow']) {
+        const request = { agent: { id: CHAT }, arguments: { action: 'authorize' } }
+        assert.equal(films.mission(request), null)
+        const decision = films.ask(request, { en: 'Film: 1 USD?', fr: 'Film : 1 USD ?' })
+        const [card] = await waitingOf(CHAT)
+        assert.equal(card.text.en, 'Film: 1 USD?')
+        assert.equal(card.turn, undefined)
+        assert.deepEqual(await waitingOf(KABY), [])
+        assert.equal((await answer_({ id: card.id, answer: 'allow_turn' })).body.error, 'bad_answer')
+        assert.equal((await answer_({ id: card.id, answer }, { cookie: false })).status, 401)
+        assert.equal((await answer_({ id: card.id, answer })).body.ok, true)
+        assert.equal(await decision, answer === 'allow')
+        assert.deepEqual(await waitingOf(CHAT), [])
+      }
       let held = ordinary(issue)
       let settledEarly = false
       held.then(() => { settledEarly = true })

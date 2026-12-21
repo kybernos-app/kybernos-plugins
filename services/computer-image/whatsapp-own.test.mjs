@@ -326,18 +326,19 @@ test('the program: exit 1 is started again after the back-off', async (t) => {
 test('the program: a machine that stops ends the bridge with SIGTERM', async () => {
   const bridge = fakeBridge()
   const p = await program({ answer: () => ({ run: true, connection_id: ID, token: LINK_TOKEN, state: 'paired' }), bridge })
-  await until('the bridge started', () => bridge.starts().length === 1)
-  await p.close()
+  try {
+    await until('the bridge started', () => bridge.starts().length === 1)
+  } finally { await p.close() }
   assert.ok(bridge.runs().some((r) => r.signal === 'SIGTERM'))
 })
 
-test('the program: an image with no bridge ends at once and asks nothing', async () => {
+test('the program: an image with no bridge ends at once and asks nothing', async (t) => {
   const empty = { dir: mkdtempSync(join(tmpdir(), 'kb-wa-none-')) }
   const p = await program({ answer: () => ({ run: false }), bridge: empty })
+  t.after(p.close)
   assert.equal(await p.exited, 0)
   assert.equal(p.seen.length, 0)
   assert.match(p.output(), /carries no WhatsApp bridge/)
-  await p.close()
 })
 
 // ── the image ─────────────────────────────────────────────────────────────────────────────────────

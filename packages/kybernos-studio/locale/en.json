@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Studio",
+    "description": "Describe a short film to Kaby. Edit the resulting video, voices, music and effects in Studio and export an MP4 with FFmpeg. Optional new shots use the account’s video provider after approval of the quote.",
+    "detail": "docs/DETAIL.md"
+  }
+}

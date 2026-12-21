@@ -367,6 +367,13 @@
     background: var(--dsw-alias-bg-base);
     pointer-events: none;
   }
+  /* Keep the header clear when a landscape keyboard leaves room for just one line. */
+  html[data-kbmob-compact-input] [data-composer-card] [data-composer-input] {
+    min-height: clamp(32px, calc(var(--kbmob-vvh, 100dvh) - 138px), 60px) !important;
+  }
+  html[data-kbmob-compact-input] [data-composer-card] [data-input-scroll] {
+    max-height: max(32px, calc(var(--kbmob-vvh, 100dvh) - 138px)) !important;
+  }
   /* --kbmob-notice: the height of the notices above the card, measured by client.js (0 without one): the chat keeps room for them too, so its last line can be read. */
   [data-slot="root"] div:has(> div > [data-slot="conversation.composer"] [data-composer-card]) {
     padding-bottom: calc(156px + var(--kbmob-notice, 0px)) !important;
@@ -1264,6 +1271,11 @@
  * drawing itself: the chosen segment spilled out of its track and the chosen tab became a rounded square against its word. They keep the drawing, and a transparent pseudo-element gives the finger its
  * 44 px, as for the switches. Same in Settings for the arrows of the font size, the filter pills and a status tag; two boxes that spilled there are held back too. */
 @media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
+  /* Pinned dashboards have their own toolbar outside the main slot. */
+  html .kb-pin-canvas :is(button.kb-pin-topbtn, button.kbdb-ib, button.kbdb-chip) {
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
   [data-slot="main"] :is(button.kb6-tb-vbtn, button.kb6-utab, button.kbtd-chip, button.kbtd-imp, button.kbld-btn, .kbs-pager button) {
     position: relative;
     min-height: 36px !important;

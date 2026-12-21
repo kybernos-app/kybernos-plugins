@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Studio",
+    "description": "Décris ton film à Kaby. Ajuste le montage, les voix, la musique et les bruitages dans Studio et exporte un MP4 avec FFmpeg. Pour créer de nouveaux plans, Kaby te demande d’abord de valider le devis du fournisseur vidéo.",
+    "detail": "docs/DETAIL.md"
+  }
+}

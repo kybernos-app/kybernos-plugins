@@ -1,5 +1,5 @@
 // Re-points a CLONED dsh profile (the sandbox copy, never the real one) at a worktree.
-// Idempotent: it derives every target from the basename of the link it finds, so running it
+// Idempotent: resolve versioned artifacts by package identity and ordinary links by basename, so running it
 // on an already rewritten profile gives the same result.
 //
 //   node sandbox-rewrite.mjs <profileDir> <worktree> <dshHome> <realHome>
@@ -38,8 +38,19 @@ const pkgsDir = join(worktree, 'packages')
 const readText = (p) => readFileSync(p, 'utf8')
 const writeIfChanged = (p, next) => { if (readText(p) !== next) writeFileSync(p, next) }
 
+// An unpacked release can be linked as artifacts/<name>-<version>. Use
+// only identities declared by this worktree, never a path from the dependency key.
+const packages = new Map()
+for (const dir of readdirSync(pkgsDir)) {
+  try {
+    const meta = JSON.parse(readText(join(pkgsDir, dir, 'package.json')))
+    if (meta?.dsh !== undefined && typeof meta.name === 'string' && meta.name.startsWith('@local/')) packages.set(meta.name, dir)
+  } catch { /* not a bundle */ }
+}
+const artifacts = new Map()
 /** abs path -> new abs path (worktree when the package exists there, else unchanged). */
 const retarget = (abs) => {
+  if (artifacts.has(abs)) return artifacts.get(abs)
   const name = basename(abs)
   return existsSync(join(pkgsDir, name, 'package.json')) ? join(pkgsDir, name) : abs
 }
@@ -52,6 +63,11 @@ for (const [dep, spec] of Object.entries(pkg.dependencies || {})) {
   if (typeof spec !== 'string' || !spec.startsWith('link:')) continue
   const raw = spec.slice(5)
   const abs = raw.startsWith('/') ? raw : resolve(profileDir, raw)
+  const dir = packages.get(dep)
+  const artifact = basename(abs)
+  if (dir && basename(dirname(abs)) === 'artifacts' && artifact.startsWith(dir + '-') && /^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(artifact.slice(dir.length + 1))) {
+    artifacts.set(abs, join(pkgsDir, dir))
+  }
   links[dep] = retarget(abs)
   pkg.dependencies[dep] = 'link:' + links[dep]
 }
@@ -66,16 +82,13 @@ if (Array.isArray(bundles)) {
 // with it the engine's `subprocess` never starts and no chat can be mounted).
 const SKIP = new Set(['@local/kybernos-relance', '@local/kybernos-no-process'])
 const bundlesAdded = []
-for (const dir of readdirSync(pkgsDir)) {
-  let meta = null
-  try { meta = JSON.parse(readText(join(pkgsDir, dir, 'package.json'))) } catch (e) { continue }
-  if (meta === null || meta.dsh === undefined || typeof meta.name !== 'string' || !meta.name.startsWith('@local/') || SKIP.has(meta.name)) continue
-  if (pkg.dependencies && pkg.dependencies[meta.name] !== undefined) continue
+for (const [name, dir] of packages) {
+  if (SKIP.has(name) || pkg.dependencies?.[name] !== undefined) continue
   pkg.dependencies = pkg.dependencies || {}
-  pkg.dependencies[meta.name] = 'link:' + join(pkgsDir, dir)
-  links[meta.name] = join(pkgsDir, dir)
-  if (pkg.dsh && pkg.dsh.profile && Array.isArray(pkg.dsh.profile.bundles) && !pkg.dsh.profile.bundles.includes(meta.name)) pkg.dsh.profile.bundles.push(meta.name)
-  bundlesAdded.push(meta.name)
+  pkg.dependencies[name] = 'link:' + join(pkgsDir, dir)
+  links[name] = join(pkgsDir, dir)
+  if (Array.isArray(pkg.dsh?.profile?.bundles) && !pkg.dsh.profile.bundles.includes(name)) pkg.dsh.profile.bundles.push(name)
+  bundlesAdded.push(name)
 }
 writeIfChanged(pkgPath, JSON.stringify(pkg, null, 2) + '\n')
 

@@ -6,7 +6,8 @@
 // The server's catalogue is the source (`GET /v1/offers`: one credit for each level since 2026-12-18). Checked:
 //   1. the app's reader (packages/kybernos-cloud/pay.mjs `offersView`) on the server's live document keeps EVERY individual level (a computer sold by itself is not one), each
 //      with its credit;
-//   2. the app's test fixture (lib-offers-test.mjs) has the server's levels, prices and budgets;
+//   2. the app's test fixture (lib-offers-test.mjs) has the server's levels, prices and budgets, and its Team plan's seats,
+//      per-seat prices and credit (the Team figures are also asserted offline, without the server);
 //   3. the website's grid (kybernos-website/src/data/pricing-catalogue.ts, when that repository is beside this one) has the same prices,
 //      the same credit for Plus and Pro, and the same Max sizes.
 //
@@ -37,6 +38,30 @@ const cents = (v) => Math.round(Number(v) * 100)
 /** A level as compared: key, monthly and yearly USD price, budgets in cents by pot. */
 const shape = (l) => ({ key: l.key, month: cents(l.prices.USD.month), year: cents(l.prices.USD.year), budgets: Object.fromEntries(Object.entries(l.budgets).map(([k, v]) => [k, cents(v)])) })
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+/** The Team plan as compared: the seats it sells and its one per-seat band's prices, credit and seat range. */
+const teamShape = (p) => {
+  const band = Array.isArray(p.components) ? p.components.find((c) => c.key === 'band:0') : undefined
+  const sorted = (o) => o === undefined ? null : Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]]))
+  return {
+    seats: p.seats === undefined ? null : { min: p.seats.min, max: p.seats.max },
+    prices: band === undefined || band.prices === undefined ? null : Object.fromEntries(Object.keys(band.prices).sort().map((cur) => [cur, { year: band.prices[cur].year, month: band.prices[cur].month }])),
+    budgets: band === undefined ? null : sorted(band.budgets),
+    up_to: band === undefined ? null : band.up_to,
+    price_mode: band === undefined ? null : band.price_mode,
+    usage_multiple: band === undefined ? null : band.usage_multiple,
+  }
+}
+
+const doc = offersDocument()
+const fixture = offersView(doc).individual.levels.map(shape)
+const fixtureTeam = doc.plans.find((p) => p.key === 'team')
+const band = fixtureTeam === undefined ? undefined : fixtureTeam.components.find((c) => c.key === 'band:0')
+console.log('the app\'s test fixture — Team, offline')
+check('Team sells 2 to 999 seats', fixtureTeam !== undefined && fixtureTeam.seats !== undefined && fixtureTeam.seats.min === 2 && fixtureTeam.seats.max === 999, JSON.stringify(fixtureTeam && fixtureTeam.seats))
+const prices = band === undefined || band.prices === undefined ? null : band.prices
+const perSeat = (currency, interval) => cents(prices !== null && prices[currency] !== undefined ? prices[currency][interval] : NaN) === (interval === 'month' ? 4900 : 3900)
+check('Team is 49.00 a month per seat, 39.00 a month on a yearly commitment, in EUR and USD', band !== undefined && band.price_mode === 'unit' && band.up_to === 999 && band.usage_multiple === 2 && ['EUR', 'USD'].every((c) => perSeat(c, 'month') && perSeat(c, 'year')), JSON.stringify(prices))
+check('each Team seat carries 20.00 of credit a month', band !== undefined && band.budgets !== undefined && cents(band.budgets.all) === 2000, JSON.stringify(band && band.budgets))
 
 console.log('the server\'s offers (' + URL_OFFERS + ')')
 let live = null
@@ -44,7 +69,6 @@ try {
   const r = await fetch(URL_OFFERS, { signal: AbortSignal.timeout(10000), headers: { accept: 'application/json' } })
   if (r.ok) live = await r.json()
 } catch (e) { live = null }
-const fixture = offersView(offersDocument()).individual.levels.map(shape)
 if (live === null) {
   if (REQUIRE) check('the server answers its offers', false); else skip('the server\'s offers', 'not reachable')
 } else {
@@ -59,6 +83,10 @@ if (live === null) {
     const server = view.individual.levels.map(shape)
     check('the app\'s test fixture has the server\'s levels, prices and budgets', same(server, fixture), '\n      server  ' + JSON.stringify(server) + '\n      fixture ' + JSON.stringify(fixture))
   }
+  const liveTeam = (live.plans || []).find((p) => p.key === 'team')
+  const serverTeam = liveTeam === undefined ? null : teamShape(liveTeam)
+  const ourTeam = fixtureTeam === undefined ? null : teamShape(fixtureTeam)
+  check('the app\'s test fixture has the server\'s Team seats, prices and credit', liveTeam !== undefined && same(serverTeam, ourTeam), '\n      server  ' + JSON.stringify(serverTeam) + '\n      fixture ' + JSON.stringify(ourTeam))
 }
 
 console.log('the website\'s grid (' + WEBSITE + ')')

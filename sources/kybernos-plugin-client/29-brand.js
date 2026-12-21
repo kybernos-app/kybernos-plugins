@@ -83,6 +83,8 @@
     // `KybernosHost/<version> (ios|android)`) never shows the notice either: the app has its own first-run screens, and a
     // store build must not open with another product's pre-release text.
     const kbIsAppHost = (userAgent) => typeof userAgent === 'string' && /\bKybernosHost\/\S+ \((ios|android)\)/.test(userAgent)
+    // RC3 still ships the 0.2 paragraph. Do not pin another version or rewrite future copy.
+    const kbPreviewCopy = (text) => text.replace(/^DeepSeek Harness 0\.2 is still in preview,/, 'DeepSeek Harness is still in preview,')
     // KB-HOSTED-CORE-END
 
     let kbBrandOverride = null
@@ -165,12 +167,26 @@
     ctx.effect(() => slots.inject('sidebar.brand.name', () => slots.register(
       { name: 'sidebar.brand.name', priority: -1 }, KybernosSidebarName)), 'kybers: kybernos name')
     // Hosted instance (a browser that is not on loopback): DSH cannot remember its preview notice there, so do not show it
-    // at every load. On loopback DSH remembers the acknowledgement itself and the notice stays as it is, except in the phone app.
+    // at every load. On loopback DSH still owns the dialog and persists the acknowledgement.
     const kbHideDshNotice = !kbIsLoopbackHost(globalThis.location !== undefined ? globalThis.location.hostname : '') ||
       kbIsAppHost(globalThis.navigator !== undefined ? globalThis.navigator.userAgent : '')
     if (kbHideDshNotice) {
       ctx.effect(() => slots.inject('settings.onboarding', () => slots.register(
         { name: 'settings.onboarding', id: 'welcome-notice', order: -100, priority: -1 }, () => null)), 'kybers: Kybernos pre-release notice (remote browser or phone app)')
+    } else {
+      ctx.effect(() => {
+        // The native modal focuses its title on mount. Only touch the first text node of this notice.
+        const update = () => {
+          const node = document.querySelector('[role="dialog"][aria-modal="true"][aria-label="Preview Notice"] p')?.firstChild
+          if (node?.nodeType !== 3) return
+          const next = kbPreviewCopy(node.data)
+          if (next !== node.data) node.data = next
+        }
+        const onFocus = (event) => { if (event.target?.tagName === 'H2') update() }
+        document.addEventListener('focusin', onFocus)
+        update()
+        return () => document.removeEventListener('focusin', onFocus)
+      }, 'kybers: version-neutral preview copy')
     }
     ctx.effect(() => slots.inject('conversation.hero.brand.mark', () => slots.register(
       { name: 'conversation.hero.brand.mark' }, (p) => h(KybernosMark, { height: (p !== null && p !== undefined && typeof p.size === 'number' ? p.size : 34) + 10 }))), 'kybers: logo hero')
@@ -872,4 +888,3 @@
 .kbfb-link:hover{color:var(--dsw-alias-brand-primary)}
 @media (pointer:coarse){.kbfb-btn,.kbfb-type{height:44px}.kbfb-link{min-height:44px}}
 `), 'kybers: feedback form')
-

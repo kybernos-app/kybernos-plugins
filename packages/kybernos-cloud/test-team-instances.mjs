@@ -10,7 +10,7 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  PERSONAL_ONLY_BUNDLES, TEAM_IDLE_MS, activeAutomationsIn, createTeamInstances, ensureTeamHome, leaveOutPersonalBundles, personalOnlyRoute, pickPort, seedOnboarding, readRegistry, retarget, shouldExit, spawnSpec, teamHomeOf, teamOfEnv, personalHomeOf, signedAddressOf } from './team-instances.mjs'
+  PERSONAL_ONLY_BUNDLES, TEAM_IDLE_MS, activeAutomationsIn, createTeamInstances, ensureTeamHome, leaveOutPersonalBundles, personalOnlyRoute, pickPort, seedOnboarding, readRegistry, writeRegistry, retarget, shouldExit, spawnSpec, teamHomeOf, teamOfEnv, personalHomeOf, signedAddressOf } from './team-instances.mjs'
 
 let pass = 0
 const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
@@ -57,15 +57,36 @@ const seedPersonal = () => {
 // The launcher's port window, outside every system's ephemeral range (macOS hands out 49152 and up one after the other, Linux 32768 and up): a window taken from listen(0)
 // was exactly the next ports any other test file got, so in the parallel suite one of them took the port between the launcher's check and the stand-in's bind (2026-11-08).
 const portFree = (p) => new Promise((done) => { const s = createServer(); s.once('error', () => done(false)); s.listen(p, '127.0.0.1', () => s.close(() => done(true))) })
-const freeBase = await (async () => {
-  for (let tries = 0; tries < 40; tries += 1) {
-    const base = 20000 + Math.floor(Math.random() * 10000)
-    let all = true
-    for (let p = base + 1; p <= base + 40 && all; p += 1) all = await portFree(p)
-    if (all) return base
+// Opt-in fixed test base port (KYBERNOS_TEST_TEAM_PORT_BASE): the first path uses base + 1 .. base + 40
+// (injected into the launcher), and the second path (the production route, below) honours base itself
+// through the registry's remembered port. The production route only picks inside 3300..3399, so the
+// whole dedicated window (base .. base + 40) must sit in it; any value outside is refused.
+const fixedBase = (() => {
+  const raw = process.env.KYBERNOS_TEST_TEAM_PORT_BASE
+  if (raw === undefined || raw.trim() === '') return null
+  const text = raw.trim()
+  const base = Number(text)
+  if (!/^[0-9]+$/u.test(text) || base < 3300 || base + 40 > 3399) {
+    throw new Error('KYBERNOS_TEST_TEAM_PORT_BASE must be an integer between 3300 and 3359 (41 dedicated consecutive ports, base .. base + 40, inside the production team range 3300..3399); got ' + JSON.stringify(raw))
   }
-  throw new Error('no free window of 40 ports between 20000 and 30040')
+  return base
 })()
+const freeWindow = async (from, to) => {
+  for (let p = from; p <= to; p += 1) if (!(await portFree(p))) return false
+  return true
+}
+const freeBase = fixedBase !== null
+  ? await (async () => {
+    if (!(await freeWindow(fixedBase, fixedBase + 40))) throw new Error('KYBERNOS_TEST_TEAM_PORT_BASE=' + fixedBase + ': ports ' + fixedBase + '..' + (fixedBase + 40) + ' are not all free')
+    return fixedBase
+  })()
+  : await (async () => {
+    for (let tries = 0; tries < 40; tries += 1) {
+      const base = 20000 + Math.floor(Math.random() * 10000)
+      if (await freeWindow(base + 1, base + 40)) return base
+    }
+    throw new Error('no free window of 40 ports between 20000 and 30040')
+  })()
 const instances = []
 const spawned = []
 const ENV_KEYS = ['KYBERNOS_DOCUMENTS_DIR', 'DSH_HOME', 'KYBERNOS_CLOUD_STATE', 'KYBERNOS_SERVERS_FILE', 'KYBERNOS_CLOUD_API', 'KYBERNOS_TEAM_DSH_BIN', 'KYBERNOS_PERSONAL_HOME', 'KYBERNOS_TEAM_ID']
@@ -363,9 +384,17 @@ try {
   for (const [body, error] of [[{}, 'espace_inconnu'], [{ workspace_id: 'nope' }, 'espace_inconnu'], [{ workspace_id: 7 }, 'espace_inconnu'], [{ workspace_id: 'w-personal' }, 'espace_personnel']]) {
     assert.equal((await call('/kybernos-cloud/team-dsh/open', body)).error, error, JSON.stringify(body))
   }
+  // The production route below reads its own launcher (default port window 3300..3399): point its
+  // registry memory at the fixed base so the second path is dedicated too.
+  if (fixedBase !== null) {
+    const registryPath = join(personal, 'kybernos', 'team-instances.json')
+    const registry = readRegistry(registryPath)
+    writeRegistry(registryPath, { ...registry, ports: { ...registry.ports, t1: fixedBase } })
+  }
   const opened = await call('/kybernos-cloud/team-dsh/open', { workspace_id: 't1' })
   assert.equal(opened.ok, true, JSON.stringify(opened))
   assert.equal(opened.started, true)
+  if (fixedBase !== null) assert.equal(opened.port, fixedBase, 'the route path uses the fixed test base port')
   assert.deepEqual((await call('/kybernos-cloud/team-dsh/list')).teams.map((row) => [row.team_id, row.running]), [['t1', true]])
   assert.equal(existsSync(join(personal, 'teams', 't1', 'team-home.json')), true)
   const stateOf = (team) => readdirSync(join(personal, 'teams', team)).filter((n) => /^kybernos-cloud.*\.json$/u.test(n))

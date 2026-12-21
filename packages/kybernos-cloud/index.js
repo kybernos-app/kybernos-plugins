@@ -91,8 +91,8 @@ import { routeIdsOf, routeHolds } from './route-live.mjs'
 import { makeJournalLink, pagesDir } from './kyby-journal-link.mjs'
 import { accountTool } from './kyby-account.mjs'
 import { createSiteTools, siteShown } from './site-publish.mjs'
-import { imageTool, imageShown } from './kyby-image.mjs'
-import { videoTool, videoShown, MAX_BYTES as VIDEO_MAX_BYTES } from './kyby-video.mjs'
+import { imageTool, imageShown, waitsForMediaAcceptance } from './kyby-image.mjs'
+import { videoTool, videoShown, videoModels, videoRates, videoPictures, pictureHashes, MAX_BYTES as VIDEO_MAX_BYTES } from './kyby-video.mjs'
 import { createShopTools, shopShown } from './shop-stock.mjs'
 import { createLazyRetouch } from './shop-photo.mjs'
 import { createPageMap, createSitePages } from './site-page.mjs'
@@ -1516,10 +1516,13 @@ const creationEntry = (e) => {
     : (e.unit_pricing !== null && typeof e.unit_pricing === 'object' && Array.isArray(e.unit_pricing) === false ? e.unit_pricing : null)
   const priced = up !== null && CREATION_UNITS.indexOf(up.unit) >= 0 && typeof up.usd === 'string' && /^\d{1,6}(?:\.\d{1,9})?$/.test(up.usd)
   const shown = typeof e.display_name === 'string' && e.display_name.trim() !== '' ? e.display_name.trim().slice(0, 80) : id
-  return { id, name: shown, kind: e.kind, unit: priced ? up.unit : null, usd: priced ? up.usd : null, ...(waitsForAcceptance(e) ? { blocked: true } : {}) }
+  // Image and video models follow the tools' plan and mixed-provider admission; speech and decision keep their existing rule.
+  const media = e.kind === 'image' || e.kind === 'video'
+  const blocked = media ? (e.available === false || waitsForMediaAcceptance(e)) : waitsForAcceptance(e)
+  return { id, name: shown, kind: e.kind, unit: priced ? up.unit : null, usd: priced ? up.usd : null, ...videoRates(e), ...(blocked ? { blocked: true } : {}) }
 }
 /** Sorted `id|kind|unit|usd` lines: what the comparison of two catalogues looks at. */
-const creationKey = (list) => (Array.isArray(list) ? list : []).map((c) => [c.id, c.kind, c.unit, c.usd, c.blocked === true].join('|')).sort()
+const creationKey = (list) => (Array.isArray(list) ? list : []).map((c) => [c.id, c.kind, c.unit, c.usd, c.resolution, c.referenceUsd, c.blocked === true].join('|')).sort()
 
 /** The cheapest general chat model of the server's catalogue, by its prices (input plus output, per million tokens), or null when no price reads.
  *  The first run starts a new person on it. A model of the workspace's own keys (`source: 'workspace'`) shows no price of the platform and is left
@@ -5991,7 +5994,7 @@ const mountKabyImages = (ctx) => {
       } catch (e) { /* the folder the session header names stands in */ }
       return agent === undefined ? '' : (currentDirOf(ctx, agent) || cwdOf(agent))
     },
-    io: { mkdir: (dir) => mkdirSync(dir, { recursive: true }), writeFile: (file, bytes) => writeFileSync(file, bytes, { mode: 0o644 }) },
+    io: { mkdir: (dir) => mkdirSync(dir, { recursive: true }), writeFile: (file, bytes, exclusive) => writeFileSync(file, bytes, exclusive === true ? { flag: 'wx', mode: 0o600 } : { mode: 0o644 }) },
     // Only a cloud computer inside one of its turns keeps a picture on the person's account: the turn's id tags it, so that the door can find what this task made.
     async keep (file, exec) {
       if (!onComputer()) return null
@@ -6020,6 +6023,21 @@ const mountKabyImages = (ctx) => {
   // A video: the same doors and folder, a longer wait (the server waits on the provider up to nine minutes), and a clip the provider may hand back by address (fetched here, size-capped).
   const videoDeps = {
     ...deps,
+    referenceFs: fsPromises,
+    async confirmVideo (exec, reason, reasonFr) {
+      if (!exec?.agent || onComputer() || inAutomationRun(exec.agent)) return false
+      const approval = ctx.get('approval')
+      if (!approval) return false
+      // Full access rejects native cards. Ask only in this chat, never for the whole turn.
+      if (approval.effectivePolicy?.(exec.agent.session) === 'never') {
+        const sessionId = chatRootOf(ctx, exec.agent.id)
+        if (!sessionId) return false
+        const outcome = await connectorAsks.ask({ sessionId, text: { en: reason, fr: reasonFr }, signal: exec.signal })
+        return outcome === 'allowed'
+      }
+      const answer = await approval.request({ agent: exec.agent, toolName: 'create_video', callId: exec.callId, reason, signal: exec.signal })
+      return answer === 'allowed-once'
+    },
     generate: (body) => call('POST', '/v1/videos/generations', body, VIDEO_TIMEOUT_MS),
     async download (url) {
       const res = await fetch(url, { signal: AbortSignal.timeout(VIDEO_DOWNLOAD_TIMEOUT_MS), redirect: 'follow' })
@@ -6030,6 +6048,48 @@ const mountKabyImages = (ctx) => {
       return bytes.length > VIDEO_MAX_BYTES ? null : bytes
     }
   }
+  // Studio gets public unit prices and a single, explicit decision. It never gets a token,
+  // a generic HTTP function, a generator, or a way to answer its own approval.
+  try { ctx.effect(() => {
+    const key = Symbol.for('kybernos.filmQuote')
+    const api = Object.freeze({
+      // Only a runner-authenticated desktop turn has a mission inbox/outbox.
+      // Never derive these roots from model arguments or from the prompt.
+      mission (exec) {
+        if (!onComputer()) return currentComputerTarget() === null ? null : false
+        const root = turnRootOf(ctx, exec?.agent?.id)
+        if (root === null) return false
+        const job = turnJobs.get(root)
+        if (turnChannels.get(root) !== 'desktop' || turnStopped.has(root) || !job) return false
+        return join(process.env.KYBERNOS_MISSIONS_DIR || join(homedir(), 'missions'), job)
+      },
+      async prices () {
+        const r = await deps.models()
+        return r?.status === 200 ? videoModels(r.body).filter(m => !m.blocked && m.usd !== null).map(({ id, usd, resolution, referenceUsd }) =>
+          ({ id, usd, ...(resolution ? { resolution, referenceUsd } : {}) })) : []
+      },
+      async pictureHashes (exec, paths) {
+        if (!exec?.agent || exec.signal?.aborted || onComputer() || inAutomationRun(exec.agent)) throw Error('local_references_only')
+        return pictureHashes(await videoPictures(fsPromises, await deps.workingFolder(exec), paths))
+      },
+      async ask (exec, text) {
+        const agent = exec?.agent
+        if (!agent?.id || exec.signal?.aborted || inAutomationRun(agent)) return false
+        const root = turnRootOf(ctx, agent.id)
+        if (root !== null) {
+          if (turnStopped.has(root) || turnChannels.get(root) !== 'desktop') return false
+          return await askInTurn(ctx, exec, root, 'studio_film', { kind: 'other', shown: text.en }, new Set()) === null
+        }
+        if (onComputer()) return false
+        const sessionId = chatRootOf(ctx, agent.id)
+        if (!sessionId) return false
+        return await connectorAsks.ask({ sessionId, text, signal: exec.signal, turn: false,
+          call: { tool: 'studio_film', arguments: { action: exec.arguments?.action }, sessionId: agent.id } }) === 'allowed'
+      }
+    })
+    globalThis[key] = api
+    return () => { if (globalThis[key] === api) delete globalThis[key] }
+  }, 'kybernos-cloud: film quote') } catch { console.error('[kybernos-cloud] Studio quote unavailable') }
   ctx.inject(['tools'], (scope) => { scope.tools.register(imageTool(deps)); scope.tools.register(videoTool(videoDeps)) })
 }
 

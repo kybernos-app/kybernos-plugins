@@ -213,18 +213,28 @@ export async function runBot ({ url, out, name = BOT_NAME, chrome, headful = fal
   ]
   if (!headful) args.unshift('--headless=new')
   if (process.platform === 'linux') args.unshift('--no-sandbox')
-  const proc = spawn(exe, args, { stdio: 'ignore' })
+  let proc
   let ws = null
   const pending = new Map()
   let seq = 0
   const send = (method, params = {}) => new Promise((resolve) => { const id = ++seq; pending.set(id, resolve); try { ws.send(JSON.stringify({ id, method, params })) } catch (e) { pending.delete(id); resolve({}) } })
   const evalJs = async (expression) => { const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }); return r?.result?.result?.value }
   let stopping = false
-  const cleanup = () => { try { proc.kill('SIGKILL') } catch (e) { /* gone */ } try { rmSync(profile, { recursive: true, force: true }) } catch (e) { /* left in tmp */ } }
   // The bot's Chrome never outlives the program that drives it (a crash, a kill, a test that failed half-way).
-  const onExit = () => { try { proc.kill('SIGKILL') } catch (e) { /* gone */ } }
+  const onExit = () => { try { proc?.kill('SIGKILL') } catch (e) { /* gone */ } }
   process.once('exit', onExit)
   try {
+    try {
+      proc = spawn(exe, args, { stdio: 'ignore' })
+      await new Promise((resolve, reject) => {
+        proc.once('error', reject)
+        proc.once('spawn', resolve)
+      })
+    } catch (error) {
+      const denied = error?.code === 'EPERM' || error?.code === 'EACCES'
+      fail('no-chrome', denied ? 'Chrome launch denied' : 'Chrome could not be launched')
+      return
+    }
     let target = null
     for (let i = 0; i < 60 && target === null; i += 1) {
       await sleep(250)
@@ -286,7 +296,8 @@ export async function runBot ({ url, out, name = BOT_NAME, chrome, headful = fal
     fail('crashed', String(e && e.message ? e.message : e).slice(0, 200))
   } finally {
     try { ws?.close() } catch (e) { /* closed */ }
-    cleanup()
+    onExit()
+    try { rmSync(profile, { recursive: true, force: true }) } catch (e) { /* left in tmp */ }
     process.removeListener('exit', onExit)
   }
 }

@@ -1,8 +1,8 @@
 // The whole chain on a real service child: supervisor -> service (--dry-run: a scripted model, no key, no cost) -> proxy and routes -> the front_desk
 // tool and its approval card. Only DSH itself is faked. Takes a few seconds.
 import http from 'node:http'
-import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { spawn as nodeSpawn } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -25,7 +25,23 @@ const ok = (n, cond, detail) => { console.log((cond ? '  ok   ' : '  FAIL ') + n
 const config = createConfigStore({ home: dsh })
 const KEY = 'sk-test-0123456789abcdef'
 config.write({ model: { baseUrl: 'https://gw.invalid/v1', name: 'm1', apiKey: KEY }, publicUrl: 'https://shop.example' })
-const supervisor = createSupervisor({ config, serviceDir: join(here, 'service'), extraArgs: ['--dry-run'], preferredPort: 0, startWaitMs: 20_000 })
+// Recent macOS no longer shows another process's environment (ps eww, KERN_PROCARGS2): a probe inside the
+// child computes facts about its environment before the service starts. Only booleans are written, never values.
+const factsFile = join(home, 'child-env-facts.json')
+const probe = join(home, 'child-env-probe.cjs')
+writeFileSync(probe, `
+  const e = process.env
+  require('node:fs').writeFileSync(${JSON.stringify(factsFile)}, JSON.stringify({
+    sentinel: Object.values(e).some((value) => value.includes('leak-check-DSH-key')),
+    ownerToken: Boolean(e.FRONT_DESK_OWNER_TOKEN),
+    modelKey: Boolean(e.MODEL_API_KEY),
+    port: Boolean(e.FRONT_DESK_PORT)
+  }))
+`)
+const supervisor = createSupervisor({
+  config, serviceDir: join(here, 'service'), extraArgs: ['--dry-run'], preferredPort: 0, startWaitMs: 20_000,
+  spawn: (cmd, args, opts) => nodeSpawn(cmd, ['--require', probe, ...args], opts),
+})
 
 let pid = null
 const finish = async () => { try { await supervisor.stop() } catch (e) { /* gone */ } try { rmSync(home, { recursive: true, force: true }) } catch (e) { /* temp */ } }
@@ -65,10 +81,9 @@ try {
   ok('state: the shop made from the starter fiche, the links, no secret', state.json.shop && state.json.shop.slug === 'my-shop' && state.json.localLink.endsWith('/c/my-shop') && state.json.publicLink === 'https://shop.example/c/my-shop' && !state.text.includes(KEY) && !state.text.includes(config.ownerToken()))
 
   // ── the child's world ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  let env = ''
-  try { env = execFileSync('ps', ['eww', '-p', String(pid)], { encoding: 'utf8' }) } catch (e) { env = '' }
-  if (env.includes('FRONT_DESK_PORT')) ok('the child has none of the owner\'s DSH keys, and the ones it needs', !env.includes('leak-check-DSH-key') && env.includes('FRONT_DESK_OWNER_TOKEN') && env.includes('MODEL_API_KEY'))
-  else console.log('  SKIPPED: the child environment check, this system does not show a process environment')
+  let facts = null
+  try { facts = JSON.parse(readFileSync(factsFile, 'utf8')) } catch (e) { facts = null }
+  ok('the child has none of the owner\'s DSH keys, and the ones it needs', facts !== null && facts.sentinel === false && facts.ownerToken === true && facts.modelKey === true && facts.port === true, JSON.stringify(facts))
   ok('the service listens on the loopback only', (await fetch(`http://127.0.0.1:${supervisor.target().port}/api/status`, { headers: { authorization: 'Bearer wrong' } })).status === 401)
   ok('the pid file and the log are there, owner-only', existsSync(config.pidFile) && existsSync(config.logFile) && (readFileSync(config.logFile, 'utf8').match(/front-desk:/g) || []).length >= 1)
   ok('the log never holds a key or the token', !supervisor.logs(200).includes(KEY) && !supervisor.logs(200).includes(config.ownerToken()) && !readFileSync(config.logFile, 'utf8').includes(KEY))

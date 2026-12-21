@@ -1,0 +1,5 @@
+# dsh bundle patch: insert this module in the profile's plugin stack.
+# The profile must also list the package in `dsh.profile.bundles`.
+- insert:
+    - id: kybernos-studio
+      name: '@local/kybernos-studio'

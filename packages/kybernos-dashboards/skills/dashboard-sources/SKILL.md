@@ -22,6 +22,7 @@ on this computer and read what DSH already holds. Get the exact list and columns
 | State of each automation | `automations.list` | last result: done, failed, none, paused |
 | What is planned or happened this week | `automations.timeline` | past runs and planned runs, Monday to Sunday |
 | Agent Teams, roles, skills | `teams.list` | no period: current state |
+| Observed agents and tool results | `agents.progress` | Since host start, latest turn per agent (512 max), finished turns retained for one hour. Quiet does not mean blocked. |
 | What teams learned | `teams.lessons` | no period |
 | Installed skills | `skills.list` | no period |
 | Sessions that carry runs | `sessions.runs` | no period |
