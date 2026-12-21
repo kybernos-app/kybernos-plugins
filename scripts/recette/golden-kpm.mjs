@@ -4,10 +4,12 @@ import { pathToFileURL } from 'node:url'
 
 export function prepare(suite, input = {}) {
   const index = new Map()
-  const golden_case = [...suite.cases, ...suite.backlog].map(({id, phase, tier, lifecycle, runner}) => {
+  const golden_case = [...suite.cases, ...suite.backlog].map(({id, phase, tier, lifecycle, runner, origin}) => {
     if (index.has(id)) throw Error('Duplicate case')
     index.set(id, lifecycle)
-    return {ref:id, phase, tier, lifecycle, runner}
+    const row = {ref:id, phase, tier, lifecycle, runner}
+    if (/^R21-(PLG|IMP)-\d{2}$/.test(origin)) row.source_ref = origin
+    return row
   })
   const seen = new Set()
   const totals = new Map()

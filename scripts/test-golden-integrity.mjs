@@ -83,6 +83,24 @@ const sample = {campaign:'fixture', golden_case:suite.cases[0].id, verdict:'pass
 const check = (...test_run) => prepare(suite, {test_run});
 assert.equal(check(sample).campaigns[0].pass, 1);
 assert.equal(check(sample).golden_case.length, suite.total);
+const links = prepare(suite).golden_case.filter(row => row.source_ref?.startsWith('R21-'));
+assert.equal(links.length, 30);
+for (const [kind, base, size] of [['PLG',1000,23], ['IMP',1100,7]]) {
+  for (let i=1; i<=size; i++) {
+    const ref = `R21-${kind}-${String(i).padStart(2,'0')}`;
+    const id = `K.${base+i}`, item = byId.get(id);
+    assert.equal(item.origin, ref);
+    assert.equal(links.find(row => row.ref === id)?.source_ref, ref);
+    assert.ok(!item.proposal);
+    if (kind === 'IMP') {
+      assert.equal(item.lifecycle, 'roadmap');
+      assert.throws(() => check({...sample, golden_case:id}), /inactive/);
+    } else {
+      assert.ok(item.look.startsWith(i<=6 ? 'P1;' : i<=21 ? 'P2;' : 'P3;'));
+      assert.equal(check({...sample, golden_case:id}).campaigns[0].pass, 1);
+    }
+  }
+}
 assert.throws(() => check(sample, sample), /Duplicate/);
 assert.throws(() => check({...sample, golden_case:'K.18'}), /inactive/);
 assert.throws(() => check({...sample, proof_sha256:''}), /evidence/);

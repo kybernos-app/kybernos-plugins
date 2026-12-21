@@ -29,6 +29,8 @@ Only `cases` forms the active denominator. `backlog` retains `pending_env`, `roa
 
 ## KPM review boundary
 
+R21 (Plugins and Settings, December 21, observed on `cd6a2002cef3`): K.1001–K.1023 reference existing bugs, K.1101–K.1107 reference existing improvements. The offline `source_ref` is a lookup key, not a request to create records. Match PLG to bugs and IMP to improvements by exact reference; stop on missing or ambiguous matches. The 48 earlier proposals remain separate. Rerun the six smoke checks first on an isolated candidate. For UI checks record the build, locale, theme and viewport (390 and 1400 px). Never transfer the earlier run's verdicts to a new build.
+
 The offline adapter emits minimal `golden_case` rows keyed by `ref`. Optional JSON input contains `test_run`, `bug`, `case_proposal` lists. Runs require an active case, campaign, full plugin/server revisions, verdict and evidence SHA-256. A campaign/case pair is unique. Hash format is validated, not the underlying proof; verify the artifact separately. The adapter does not write to Tables. Before an approved import, compare existing rows by reference, resolve the case relation, reject duplicate or stale rows and review diffs. Never repurpose old tickets or delete tables based on this plan.
 
 Review queue: V1-B2 → A.700; V1-B10 and V1-B12 → A.704; V1-B14 → A.705; V11-B4 → T.700. Relevant changes are in Git history, not proof of rollout. Recheck unresolved UX opinions, severity and missing case links before bulk import. Keep staging data and raw session identifiers out of the public repository. Production, native devices and external services were not exercised by the catalogue migration.

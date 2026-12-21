@@ -2,14 +2,14 @@
  "source": "golden-source.md",
  "title": "Kybernos / Kaby acceptance",
  "schema": 2,
- "count": 1358,
- "total": 1760,
+ "count": 1381,
+ "total": 1790,
  "retired": 46,
  "counts": {
-  "active": 1358,
+  "active": 1381,
   "pending_env": 322,
   "retired": 46,
-  "roadmap": 34
+  "roadmap": 41
  },
  "cases": [
   {
@@ -11820,6 +11820,454 @@
    ],
    "origin": "Review Dec 21",
    "package": "kybernos-remote-computers"
+  },
+  {
+   "id": "K.1001",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Fail a fixture Suite install after writing module state, with and without a pre-existing file",
+   "expect": "Restore the previous bytes or original absence. Default-on modules remain on and concurrent edits survive.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P0-smoke",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "P1; C.52",
+   "origin": "R21-PLG-01",
+   "package": "kybernos-hub",
+   "condition": "Disposable profile"
+  },
+  {
+   "id": "K.1002",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Toggle a fixture bundle with failed, guarded and restart-required replies",
+   "expect": "Explain each outcome, restore rejected switches and distinguish pending restart from effective state after reload.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P0-smoke",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "P1; B.826",
+   "origin": "R21-PLG-02",
+   "package": "kybernos-hub",
+   "condition": "Stub host"
+  },
+  {
+   "id": "K.1003",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Expand Models & routing and Devices & cloud; search Providers, Routing, Usage, Calls and Cloud GPU",
+   "expect": "All five pages appear once under their group, none at root. Navigation and search checks finish without exceptions.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P0-smoke",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "P1; M.14, K.122",
+   "origin": "R21-PLG-03",
+   "package": "kybernos-plugin",
+   "condition": "Full settings fixture"
+  },
+  {
+   "id": "K.1004",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Activate Referral Share by pointer and keyboard with a mock share API, then without it",
+   "expect": "Each activation opens one mock share dialog or provides a working copy fallback with feedback. Nothing is sent.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P0-smoke",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "P1; B.14",
+   "origin": "R21-PLG-04",
+   "condition": "Fake clipboard and share target"
+  },
+  {
+   "id": "K.1005",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Trace passive navigation to Language at 1400 px and Voice at 390 px",
+   "expect": "No 405 on the adaptive experience route; any request uses a supported method and receives a successful response.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P0-smoke",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "P1; HTTP trace",
+   "origin": "R21-PLG-05",
+   "package": "kybernos-adaptive-ui",
+   "condition": "Isolated development host"
+  },
+  {
+   "id": "K.1006",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Inject factory and apply failures one bundle at a time including Sessions and Cloud",
+   "expect": "Each failure is reported locally. The shell boots and unrelated bundles still mount without uncaught errors.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P0-smoke",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "P1; boot log",
+   "origin": "R21-PLG-06",
+   "condition": "Isolated bundle harness"
+  },
+  {
+   "id": "K.1007",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Measure title and help bounds on every visible Settings page including General, Language, GPU and Calls",
+   "expect": "Each header has one reachable help action with positive spacing and no clipped text at 390 and 1400 px.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "P2; V.20",
+   "origin": "R21-PLG-07",
+   "condition": "UX review before closure"
+  },
+  {
+   "id": "K.1008",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Change the fixture brand accent in Servers, Remote Computers, Reactions and Motion",
+   "expect": "All four computed accents follow the theme, without a duplicated token suffix or fixed blue fallback.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "P2; computed styles",
+   "origin": "R21-PLG-08",
+   "condition": "Fixture theme"
+  },
+  {
+   "id": "K.1009",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Follow Suite settings links for Kaby customisation, Door and Mobile",
+   "expect": "Customisation opens its visible page. Door and Mobile reach Kybernos Connect rather than hidden sections.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "P2; destination IDs",
+   "origin": "R21-PLG-09",
+   "package": "kybernos-hub",
+   "condition": "Test profile"
+  },
+  {
+   "id": "K.1010",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Load a newer cached remote catalogue missing a locally installed module",
+   "expect": "The merged list preserves local-only modules once and keeps their installed versions and activation states.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "P2; catalogue diff",
+   "origin": "R21-PLG-10",
+   "package": "kybernos-hub",
+   "condition": "Offline catalogue"
+  },
+  {
+   "id": "K.1011",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Disable in-place updates in a fixture and follow an unknown Suite fragment",
+   "expect": "Update explains an alternative or is explicitly unavailable. An unknown module offers a working return path.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "P2; C.11",
+   "origin": "R21-PLG-11",
+   "package": "kybernos-hub",
+   "condition": "UX review before closure"
+  },
+  {
+   "id": "K.1012",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Open Routing, Commands and Calls in English and toggle free, machines and Europe filters separately",
+   "expect": "All six routing examples and other labels are English. Each action names the actual filter being changed.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "P2; localized labels",
+   "origin": "R21-PLG-12",
+   "condition": "Synthetic fixtures"
+  },
+  {
+   "id": "K.1013",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Mount and unload client and server bundles three times with resource counters",
+   "expect": "Timers, observers, injected slots, styles and server subscriptions return to baseline after each unload.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P3-deep",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "P2; resource deltas",
+   "origin": "R21-PLG-13",
+   "condition": "Isolated host"
+  },
+  {
+   "id": "K.1014",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Reject saves in Pulse, Kaby customisation and Skills; type rapidly in Web Search and toggle Usage",
+   "expect": "Failures are visible and recoverable. Typing does not POST per keystroke. A successful Usage change survives reopening.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "P2; mock request count",
+   "origin": "R21-PLG-14",
+   "condition": "Mock persistence"
+  },
+  {
+   "id": "K.1015",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Switch locale without reload, then check Web Search, Pulse and Kyber switches in RTL and Activity log in dark mode",
+   "expect": "All registered labels update including Usage. Switches mirror correctly and dark log rows remain distinguishable.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "P2; V.19",
+   "origin": "R21-PLG-15",
+   "condition": "Disposable profile"
+  },
+  {
+   "id": "K.1016",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Start four concurrent fixture runtimes repeatedly with the first candidate port occupied",
+   "expect": "Each returns a distinct bound port serving its own fixture. No collision, leaked listener or interference with the occupied port.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P3-deep",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "P2; bound ports",
+   "origin": "R21-PLG-16",
+   "package": "kybernos-webapp-creator",
+   "condition": "Loopback only"
+  },
+  {
+   "id": "K.1017",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Check a stale Pulse helper and run package validation with real client size and scan fixtures for Atlas, Modeleur and Pulse",
+   "expect": "Stale helper is rebuilt or rejected before use. Current helper supports desktopcheck. Size and scan gates pass without skipping negative controls.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P3-deep",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "P2; gate logs",
+   "origin": "R21-PLG-17",
+   "package": "kybernos-pulse",
+   "condition": "Disposable build with compatible helper toolchain"
+  },
+  {
+   "id": "K.1018",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Simulate a clean tracked-files promotion layout and resolve the local Studio link without applying a promotion",
+   "expect": "No dangling dependency on ignored artifacts. Missing required Studio content stops preflight before switching versions.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P3-deep",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "P2; K.902",
+   "origin": "R21-PLG-18",
+   "condition": "Synthetic layout only; ops review before closure"
+  },
+  {
+   "id": "K.1019",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Compare Suite and Plugins breadcrumbs and publisher labels; select every tab at 390 px",
+   "expect": "Attribution matches metadata. The current tab stays visible and the breadcrumb leads back to the correct page.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "P2; K.825",
+   "origin": "R21-PLG-19",
+   "condition": "UX review before closure"
+  },
+  {
+   "id": "K.1020",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Open nested Settings dialogs and menus; tab, dismiss and inspect Workers, Vault and Search accessibility trees",
+   "expect": "Escape closes only the top layer. Dialog focus is contained and restored. Controls have names, valid pressed states and search combobox semantics.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "P2; H.901, H.902",
+   "origin": "R21-PLG-20",
+   "condition": "UX review before closure"
+  },
+  {
+   "id": "K.1021",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Finish a simulated Hub update with success then failure; start a mock CLI update after each",
+   "expect": "Status returns to idle after each terminal state and reflects the subsequent CLI job without restarting.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "P2; C.11",
+   "origin": "R21-PLG-21",
+   "package": "kybernos-hub",
+   "condition": "Fake clock and update runner"
+  },
+  {
+   "id": "K.1022",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Navigate to Theme at 390 px, open a touch popover and return to Settings",
+   "expect": "Theme keeps the shared header scale, back navigation and aligned popover coordinates without taking over the screen.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "P3; geometry",
+   "origin": "R21-PLG-22",
+   "package": "kybernos-theme",
+   "condition": "UX review before closure"
+  },
+  {
+   "id": "K.1023",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Inspect long labels in Activity log, Workers, Usage and Routing; enumerate Suite icons and validate menu SVG",
+   "expect": "Full text is available on focus and hover. Cards have visible icons, nonzero SVG bounds and no repeated attributes.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "P3; accessibility tree",
+   "origin": "R21-PLG-23",
+   "condition": "UX review before closure"
   },
   {
    "id": "L.1",
@@ -25521,6 +25969,139 @@
    ],
    "origin": "Review Dec 21",
    "package": "kybernos-servers"
+  },
+  {
+   "id": "K.1101",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Render narrow, wide and full Settings pages with the proposed shared kit",
+   "expect": "Header, cards, rows, switches and notifications share spacing and keyboard behavior across plugins.",
+   "who": "MILED",
+   "runner": "owner",
+   "lifecycle": "roadmap",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "Settings kit",
+   "origin": "R21-IMP-01",
+   "condition": "Design approval required"
+  },
+  {
+   "id": "K.1102",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Stack Settings, a dialog and a menu with the proposed layer manager",
+   "expect": "One Escape listener unwinds one layer per press, restores focus and unregisters on teardown.",
+   "who": "MILED",
+   "runner": "owner",
+   "lifecycle": "roadmap",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "K.1020",
+   "origin": "R21-IMP-02",
+   "condition": "Design approval required"
+  },
+  {
+   "id": "K.1103",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Exercise schema controls with failed auto-save and explicit Reset and Save",
+   "expect": "Immediate edits report failure and revert. Explicit edits show unsaved state, reset locally and persist once on Save. Secrets stay masked.",
+   "who": "MILED",
+   "runner": "owner",
+   "lifecycle": "roadmap",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "K.1014",
+   "origin": "R21-IMP-03",
+   "condition": "Design approval required"
+  },
+  {
+   "id": "K.1104",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Register a plugin, search a keyword inside a collapsed tab and unregister it",
+   "expect": "Search reveals and focuses the control. Removal clears its entry. Only one observer is scoped to the open Settings dialog.",
+   "who": "MILED",
+   "runner": "owner",
+   "lifecycle": "roadmap",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "K.1003",
+   "origin": "R21-IMP-04",
+   "condition": "Design approval required"
+  },
+  {
+   "id": "K.1105",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Locate official modules, third-party extensions and advanced options in the proposed navigation",
+   "expect": "The two sources are distinguishable without duplicate cards. Technical options are discoverable under Advanced.",
+   "who": "MILED",
+   "runner": "owner",
+   "lifecycle": "roadmap",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "K.1019",
+   "origin": "R21-IMP-05",
+   "condition": "Design approval required"
+  },
+  {
+   "id": "K.1106",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Resize the Settings container across 600 px within a fixed wide viewport and simulate coarse input",
+   "expect": "Layout follows container width without CSS zoom. Touch controls measure at least 44 by 44 CSS pixels.",
+   "who": "MILED",
+   "runner": "owner",
+   "lifecycle": "roadmap",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "K.1022",
+   "origin": "R21-IMP-06",
+   "condition": "Design approval required"
+  },
+  {
+   "id": "K.1107",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Run the proposed Settings contract gate with a valid section and broken label, grouping and save fixtures",
+   "expect": "The main suite discovers the gate. Each invalid section fails with its plugin name and the valid one passes.",
+   "who": "MILED",
+   "runner": "owner",
+   "lifecycle": "roadmap",
+   "tier": "P3-deep",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "CI contract",
+   "origin": "R21-IMP-07",
+   "condition": "Design approval required"
   },
   {
    "id": "L.6",
