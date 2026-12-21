@@ -110,6 +110,25 @@ export async function demarrerMiseAJour ({ root, racine, port, force }, dep) {
   return { ok: true, startedAt, from: copie.courant, to: copie.dev }
 }
 
+/** Local Maintenance only, never an HTTP parameter. Use the clean candidate's
+ * updater so its relink rules apply to this upgrade too. Require a fast-forward. */
+export async function startLocalCandidate (sha) {
+  const root = stableRoot()
+  const racine = fileURLToPath(new URL('../../', import.meta.url))
+  if (!/^[a-f0-9]{40}$/.test(sha) || process.env.KB_SOURCE_TREE || process.env.KB_STABLE_ACTIVES) throw new Error('Invalid candidate or source override')
+  const git = async (...args) => (await defauts.git(racine, args)).trim()
+  const from = basename(realpathSync(join(root, 'current')))
+  if (!/^[a-f0-9]{12}$/.test(from) || sha.startsWith(from) || await git('rev-parse', 'HEAD') !== sha || await git('status', '--porcelain')) throw new Error('Candidate or base changed')
+  await git('merge-base', '--is-ancestor', from, sha)
+  if (dernierRun(root)?.state === 'running') throw new Error('Update already running')
+  const startedAt = Date.now()
+  ecrireRun(root, { state: 'running', pid: null, startedAt, from, to: sha })
+  const env = { ...process.env }
+  delete env.DSH_SESSION_ID
+  defauts.lancer(process.execPath, [RUNNER, root, join(racine, 'scripts', 'stable.mjs'), '3080', 'candidate', sha], { detached: true, stdio: 'ignore', env })
+  return { startedAt, from, to: sha }
+}
+
 /**
  * The route, without the HTTP: `{ method, origin, corps, root, racine, port }` → `{ status, body }`. The caller has already checked the Origin is local (origineOK);
  * a write also needs one to be present at all, and the boolean `confirm: true`.
