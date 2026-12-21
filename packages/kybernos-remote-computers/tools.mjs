@@ -104,7 +104,7 @@ export const createTools = ({ runtime, chatOf, folderOf, textResult }) => {
       if (names.length === 0 || names.length > 20) bad()
       const root = await folder(exec)
       const computer = runtime.computerOf(chatOf(exec))
-      if (computer === undefined) return runtime.chosen() === null ? SAY.not_chosen : 'No remote computer runs for this chat, so there is nothing to bring back.'
+      if (computer === undefined) return runtime.chosen(chatOf(exec)) === null ? SAY.not_chosen : 'No remote computer runs for this chat, so there is nothing to bring back.'
       const dir = await backFolder(root, new Date().toISOString().slice(0, 10) + ' ' + runtime.serverOf(computer.server).name)
       if (dir === null) throw Object.assign(new Error('no folder'), { code: 'no_folder' })
       const saved = []
@@ -125,7 +125,7 @@ export const createTools = ({ runtime, chatOf, folderOf, textResult }) => {
       task, wait_s: { type: 'number', description: 'With `task`: how long to wait for its end (0 by default, ' + LIMITS.waitMaxS + ' at most).' },
     }, [], async (a, exec) => {
       if (typeof a.task === 'string' && a.task !== '') return taskText(await runtime.look(chatOf(exec), a.task, a.wait_s ?? 0, signalOf(exec)))
-      const server = runtime.chosen()
+      const server = runtime.chosen(chatOf(exec))
       if (server === null) return SAY.not_chosen
       const computer = runtime.computerOf(chatOf(exec))
       if (computer === undefined) return 'Remote computer “' + server.name + '”: not started yet. The first command starts it.'

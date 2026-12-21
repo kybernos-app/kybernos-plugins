@@ -41,10 +41,17 @@ export const createHost = ({ file = join(dshHome(), 'kybernos', 'remote-computer
   const runtime = createRuntime({ store, provider })
   const known = (body) => runtime.serverOf(String(body.id ?? ''))
 
-  const status = () => {
+  const SESSION_RE = /^[A-Za-z0-9_:.-]{1,128}$/
+  const sessionOf = (req, body) => {
+    const fromBody = body !== null && typeof body === 'object' && typeof body.sessionId === 'string' ? body.sessionId : ''
+    if (SESSION_RE.test(fromBody)) return fromBody
+    try { const fromQuery = new URL(req.url, 'http://x').searchParams.get('session') || ''; return SESSION_RE.test(fromQuery) ? fromQuery : '' } catch (e) { return '' }
+  }
+  const status = (_body, req) => {
     const s = store.get()
+    const sessionId = sessionOf(req, null)
     return {
-      ok: true, chosen: s.chosen, servers: s.servers, uses: s.uses,
+      ok: true, chosen: sessionId !== '' && Object.prototype.hasOwnProperty.call(s.chosenBySession, sessionId) ? s.chosenBySession[sessionId] : null, servers: s.servers, uses: s.uses,
       computers: s.computers.map(({ id, server, state, startedAt, cpu, memoryGb, gpu, tasks }) => ({ id, server, state, startedAt, cpu, memoryGb, gpu, tasks: tasks.filter((t) => t.state === 'running').map((t) => ({ id: t.id, command: t.command, startedAt: t.startedAt })) })),
     }
   }
@@ -77,7 +84,7 @@ export const createHost = ({ file = join(dshHome(), 'kybernos', 'remote-computer
     const s = store.get()
     s.servers = s.servers.filter((x) => x.id !== server.id)
     s.computers = s.computers.filter((c) => c.server !== server.id)
-    if (s.chosen === server.id) s.chosen = null
+    for (const [session, id] of Object.entries(s.chosenBySession)) if (id === server.id) delete s.chosenBySession[session]
     store.save()
     try { await keys().unset(refOf(server.id)) } catch (e) { /* no key was kept */ }
     return { ok: true, stopped }
@@ -88,7 +95,16 @@ export const createHost = ({ file = join(dshHome(), 'kybernos', 'remote-computer
     { path: '/kybernos-remote-computers/check', method: 'POST', run: async (body) => { await (await provider(known(body))).check(); return { ok: true } } },
     { path: '/kybernos-remote-computers/try', method: 'POST', run: async (body) => ({ ok: true, facts: await runtime.attempt(known(body)) }) },
     { path: '/kybernos-remote-computers/remove', method: 'POST', run: remove },
-    { path: '/kybernos-remote-computers/choose', method: 'POST', run: (body) => { const id = body.id === null ? null : known(body).id; store.get().chosen = id; store.save(); return { ok: true, chosen: id } } },
+    { path: '/kybernos-remote-computers/choose', method: 'POST', run: (body, req) => {
+      const sessionId = sessionOf(req, body)
+      if (sessionId === '') throw new RemoteError('bad_request')
+      const id = body.id === null ? null : known(body).id
+      const chosenBySession = store.get().chosenBySession
+      if (id === null) delete chosenBySession[sessionId]
+      else chosenBySession[sessionId] = id
+      store.save()
+      return { ok: true, chosen: id }
+    } },
     { path: '/kybernos-remote-computers/stop', method: 'POST', run: async (body) => { await runtime.stopComputer(String(body.id ?? '')); return { ok: true } } },
   ]
   return { store, runtime, routes }
@@ -139,7 +155,7 @@ export const handlerOf = (route) => async (req, res) => {
   try {
     const body = route.method === 'POST' ? await readBody(req) : {}
     if (body === null) return sendJson(res, 400, { ok: false, error: 'bad_request' })
-    return sendJson(res, 200, await route.run(body))
+    return sendJson(res, 200, await route.run(body, req))
   } catch (e) {
     if (e instanceof RemoteError) return sendJson(res, 200, { ok: false, error: e.code, detail: e.detail })
     console.error('[kybernos-remote-computers] ' + route.path + ': ' + String((e && e.message) || e))

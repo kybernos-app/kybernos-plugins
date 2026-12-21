@@ -5414,7 +5414,7 @@ const mountMemoryPrompt = (ctx) => {
     { name: 'kybernos:memory', order: MEMORY_INJECT_ORDER, text: (agent) => renderMemoryPrompt(readStateForSpace(), { sessionId: sessionIdOfAgent(agent) }) },
     { name: TEAM_CHUNK_NAME, order: TEAM_CHUNK_ORDER, text: (agent) => renderTeamPrompt(readState(), sessionIdOfAgent(agent)) },
     // Where the person wants this work done (the composer's cloud computer choice); empty while none is chosen. Just after E2B's chunk (8700).
-    { name: 'kybernos:cloud-computer-target', order: 8710, text: () => renderTargetPrompt(currentComputerTarget()) },
+    { name: 'kybernos:cloud-computer-target', order: 8710, text: (agent) => renderTargetPrompt(currentComputerTarget(targetSessionOfAgent(agent))) },
   ])
   // The human's message of each turn, to pick the memories that match it (see « The memories that matter »). Kept in a team space too: it writes nothing,
   // and the team lessons block ranks its lessons with the same word.
@@ -6056,7 +6056,7 @@ const mountKabyImages = (ctx) => {
       // Only a runner-authenticated desktop turn has a mission inbox/outbox.
       // Never derive these roots from model arguments or from the prompt.
       mission (exec) {
-        if (!onComputer()) return currentComputerTarget() === null ? null : false
+        if (!onComputer()) return currentComputerTarget(targetSessionOfExec(exec)) === null ? null : false
         const root = turnRootOf(ctx, exec?.agent?.id)
         if (root === null) return false
         const job = turnJobs.get(root)
@@ -7158,18 +7158,59 @@ const kyby = createKybyRoutes({ readState, isConnected, apiCall, deviceLabel })
 // Kaby's own chat is a native DSH conversation (kyby-native.mjs): which session it is, who Kaby is there, and the end of its turns written
 // on the person's thread. The hooks are mounted below (mountKybyNative); the page asks for the session through the two routes under /kyby/native.
 const kybyPointerFile = () => join(dshHome(), 'kybernos-kyby.json')
-// The cloud computer a chat on this machine hands its work to (computer-turn.mjs): the composer's menu sets it, a prompt section tells the agent and the tool `cloud_computer_task` carries the
-// mission. The choice is a small file of the DSH home (a computer's id and name, no secret), read once per file and kept until a write; no choice reads as null and changes nothing.
+// The cloud computer a chat on this machine hands its work to (computer-turn.mjs): the composer's menu sets it FOR THIS CHAT, a prompt section tells the agent and the tool
+// `cloud_computer_task` carries the mission. The choices are a small file of the DSH home (each chat's computer id and name, no secret), read once per file and kept until a
+// write; no choice reads as null and changes nothing. A choice made in one chat never applies to another (fixed 2026-12-21).
 const computerTargetFile = () => join(dshHome(), 'kybernos-cloud-computer.json')
-let computerTargetCache = { file: '', value: null }
-const currentComputerTarget = () => {
+const TARGET_SESSIONS_MAX = 200
+const TARGET_SESSION_RE = /^[A-Za-z0-9_:.-]{1,128}$/
+let computerTargetCache = { file: '', sessions: {} }
+const readComputerTargets = () => {
   const file = computerTargetFile()
-  if (computerTargetCache.file === file) return computerTargetCache.value
-  let value = null
-  try { value = targetOf(JSON.parse(readFileSync(file, 'utf8'))) } catch (e) { value = null }
-  computerTargetCache = { file, value }
-  return value
+  if (computerTargetCache.file === file) return computerTargetCache.sessions
+  let sessions = {}
+  try {
+    const raw = JSON.parse(readFileSync(file, 'utf8'))
+    // Version 1 kept ONE computer for every chat (the bug): it is not carried over into any session.
+    if (raw !== null && typeof raw === 'object' && raw.version === 2 && raw.sessions !== null && typeof raw.sessions === 'object' && !Array.isArray(raw.sessions)) {
+      for (const [key, value] of Object.entries(raw.sessions)) {
+        if (!TARGET_SESSION_RE.test(key)) continue
+        const target = targetOf(value)
+        if (target !== null) sessions[key] = target
+      }
+    }
+  } catch (e) { sessions = {} }
+  computerTargetCache = { file, sessions }
+  return sessions
 }
+const saveComputerTargets = (sessions) => {
+  const file = computerTargetFile()
+  const keys = Object.keys(sessions)
+  if (keys.length === 0) {
+    rmSync(file, { force: true })
+    computerTargetCache = { file, sessions: {} }
+    return
+  }
+  const kept = {}
+  for (const key of keys.slice(-TARGET_SESSIONS_MAX)) kept[key] = sessions[key]
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, JSON.stringify({ version: 2, sessions: kept }), { mode: 0o600 })
+  computerTargetCache = { file, sessions: kept }
+}
+const currentComputerTarget = (sessionId) => {
+  if (typeof sessionId !== 'string' || !TARGET_SESSION_RE.test(sessionId)) return null
+  const sessions = readComputerTargets()
+  return Object.prototype.hasOwnProperty.call(sessions, sessionId) ? sessions[sessionId] : null
+}
+/** The chat id behind an agent (a sub-agent belongs to its parent's chat): the key both a choice and a mission use. */
+const targetSessionOfAgent = (agent) => {
+  if (agent === null || typeof agent !== 'object') return ''
+  const sid = sessionIdOfAgent(agent)
+  const id = typeof sid === 'string' && sid !== '' ? sid : (typeof agent.id === 'string' ? agent.id : '')
+  if (id === '') return ''
+  try { return chatRootOf(hostCtx, id) || id } catch (e) { return id }
+}
+const targetSessionOfExec = (exec) => targetSessionOfAgent(exec !== null && exec !== undefined ? exec.agent : null)
 /** Whether the account's plan opens this beta (owner, 2026-12-08: paid accounts only): the plan of the PERSONAL space, the one the computers and Kaby's conversation belong to
  *  (`computersRoute`, `GET /v1/me/kyby`). The server's existing read (`GET /v1/workspaces/{id}/plan`, readSpacePlan), kept a minute per token; the plan already read for the active
  *  space stands in when the read fails. True / false / null (unknown: signed in but no personal space listed, or no reading at all). Never throws. */
@@ -7192,24 +7233,25 @@ const computerPlanPaid = async () => {
 }
 /** Forgets the kept answer (the tests change the plan between two reads). */
 computerPlanPaid.forget = () => { computerPlanCache = { at: 0, token: '', value: null } }
-const computerTargetRoute = async () => ({ ok: true, target: currentComputerTarget(), paid: await computerPlanPaid() })
+const computerTargetRoute = async (req) => ({ ok: true, target: currentComputerTarget(queryOf(req).get('session') || ''), paid: await computerPlanPaid() })
 /** `{ computer_id, name }` chooses a computer, `{ computer_id: null }` takes the choice away. The server decides later whether the person may use it; a plan known NOT to open the
  *  beta is refused here already (the menu greys the row, this is the second lock). Taking the choice away is always allowed. */
 const computerTargetSet = async (req, body) => {
-  const file = computerTargetFile()
   const raw = body !== null && typeof body === 'object' ? body : {}
+  const sessionId = typeof raw.sessionId === 'string' ? raw.sessionId : (queryOf(req).get('session') || '')
+  if (!TARGET_SESSION_RE.test(sessionId)) return { ok: false, error: 'session_requise' }
   try {
+    const sessions = readComputerTargets()
     if (raw.computer_id === null) {
-      rmSync(file, { force: true })
-      computerTargetCache = { file, value: null }
+      const next = { ...sessions }
+      delete next[sessionId]
+      saveComputerTargets(next)
       return { ok: true, target: null }
     }
     const target = targetOf(raw)
     if (target === null) return { ok: false, error: 'ordinateur_invalide' }
     if ((await computerPlanPaid()) === false) return { ok: false, error: 'abonnement_requis' }
-    mkdirSync(dirname(file), { recursive: true })
-    writeFileSync(file, JSON.stringify({ version: 1, ...target }), { mode: 0o600 })
-    computerTargetCache = { file, value: target }
+    saveComputerTargets({ ...sessions, [sessionId]: target })
     return { ok: true, target }
   } catch (e) { return { ok: false, error: 'ecriture_impossible' } }
 }
@@ -7225,9 +7267,10 @@ const computerTaskModel = () => {
   } catch (e) { return null }
 }
 const computerTurnToken = () => { try { const s = readState(); return isConnected(s) === true && typeof s.token === 'string' ? s.token : null } catch (e) { return null } }
-const computerTurnTarget = () => { const t = currentComputerTarget(); return t === null ? null : t.computer_id }
+const computerTurnTarget = (exec) => { const t = currentComputerTarget(targetSessionOfExec(exec)); return t === null ? null : t.computer_id }
+const computerAsksTarget = (sessionId) => { const t = currentComputerTarget(sessionId); return t === null ? null : t.computer_id }
 // What the chosen computer asks before an action that leaves it, answered from the card above the message box (computer-turn.mjs, createComputerAsks).
-const computerAsks = createComputerAsks({ apiCall, token: computerTurnToken, target: computerTurnTarget })
+const computerAsks = createComputerAsks({ apiCall, token: computerTurnToken, target: computerAsksTarget })
 // A mission's files (step 2): sent as they are (bytes, not JSON) and read back as bytes, so this is a call of its own beside apiFetch. Same server, same token, no redirect,
 // a bounded answer. Never throws: `{ status: 0 }` when nothing came back.
 const apiBinary = async (o) => {
@@ -7378,7 +7421,7 @@ const computerTurn = createComputerTurn({
   tasks: cloudTasks,
   model: computerTaskModel,
   paid: computerPlanPaid,
-  asksWaiting: async () => { const r = await computerAsks.list(); return r.ok === true ? r.approvals.length : 0 },
+  asksWaiting: async (exec) => { const r = await computerAsks.list(targetSessionOfExec(exec)); return r.ok === true ? r.approvals.length : 0 },
   apiCall,
   token: computerTurnToken,
   target: computerTurnTarget,
@@ -7393,7 +7436,8 @@ const teamTaskRoute = async (body) => {
   const mission = body !== null && typeof body === 'object' && typeof body.mission === 'string' ? body.mission : ''
   if (!TEAM_ID.test(team)) return { ok: false, error: 'team_unknown' }
   const root = await sheetFilesFolder(body !== null && typeof body === 'object' ? body.sessionId : null, { creationsFolder: globalThis[Symbol.for('kybernos.creationsFolder')], fallback: () => join(folderDeps.documents(), 'Kybernos', 'Cloud') })
-  const r = await computerTurn.run({ mission, team, wait: false, root }, null)
+  const sessionId = typeof body.sessionId === 'string' && body.sessionId !== '' ? body.sessionId : ''
+  const r = await computerTurn.run({ mission, team, wait: false, root, sessionId }, null)
   return r.ok === true ? { ok: true, task_id: r.task_id, roles_on_default_model: Array.isArray(r.roles_on_default_model) ? r.roles_on_default_model : [] } : { ok: false, error: r.error, hint: r.hint }
 }
 // The name the person gave Kaby: kybernos-kaby-customisation publishes its profile under this symbol (no bundle imports another). It is validated again
@@ -7484,7 +7528,7 @@ const ROUTES = [
   { path: '/kybernos-cloud/computer/target', method: 'GET', guarded: true, run: computerTargetRoute },
   { path: '/kybernos-cloud/computer/target/set', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: computerTargetSet },
   // What the chosen computer asks before an action that leaves it (a mission from Kybernos, « mixed » rule): the card reads it; answering lets an action out, so same origin strictly AND the signed session.
-  { path: '/kybernos-cloud/computer/approvals', method: 'GET', guarded: true, run: () => computerAsks.list() },
+  { path: '/kybernos-cloud/computer/approvals', method: 'GET', guarded: true, run: (req) => computerAsks.list(queryOf(req).get('session') || '') },
   // What Kaby did on the person's cloud computers (the journal the computer sent to the platform): the dashboard shows it with the rest of Kaby's activity.
   { path: '/kybernos-cloud/kaby-journal/cloud', method: 'GET', guarded: true, run: (req) => cloudJournal.read(queryOf(req)) },
   { path: '/kybernos-cloud/computer/approvals/decide', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 512, run: (req, body) => computerAsks.decide(body) },

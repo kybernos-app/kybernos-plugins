@@ -341,20 +341,21 @@ body:not([data-ds-dark-theme]) .kbrc-says[data-tone="ok"]{color:var(--kybernos-o
             h('span', { className: 'kbrc-spot' }), h('span', null, on.name), h('span', { 'aria-hidden': 'true' }, '▾')),
           open ? h('div', { className: 'kbrc-menu', role: 'menu' }, options.map((o) => h('button', { key: o.id, type: 'button', className: 'kbrc-opt', role: 'menuitemradio', 'aria-checked': String(o.id === on.id), 'data-kb': 'remote-run-on-' + o.id.split(':')[0], disabled: o.disabled === true, onClick: () => act.choose(o) }, h('b', null, o.name), h('span', null, o.sub)))) : null)
       }
-      const RunOn = () => {
+      const RunOn = (props) => {
+        const sessionId = props !== null && typeof props === 'object' && typeof props.sessionId === 'string' ? props.sessionId : ''
         const [known, setKnown] = React.useState(null)
         const [open, setOpen] = React.useState(false)
         const boxRef = React.useRef(null)
         const alive = React.useRef(true)
         const read = React.useCallback(async () => {
-          const mine = await api('status')
+          const mine = await call('/kybernos-remote-computers/status?session=' + encodeURIComponent(sessionId))
           const servers = mine.ok === true ? mine.servers : []
           if (servers.length === 0) { if (alive.current) setKnown({ servers, cloud: [], paid: false, chosen: 'here' }); return }
-          const [list, target] = await Promise.all([call('/kybernos-cloud/computers'), call('/kybernos-cloud/computer/target')])
+          const [list, target] = await Promise.all([call('/kybernos-cloud/computers'), call('/kybernos-cloud/computer/target?session=' + encodeURIComponent(sessionId))])
           const cloud = list.ok === true && list.connected === true && Array.isArray(list.computers) ? list.computers.filter((c) => c !== null && typeof c === 'object' && typeof c.id === 'string').map((c) => ({ id: c.id, name: String(c.name || ''), state: String(c.state || 'off') })) : []
           const at = target.ok === true && target.target !== null && typeof target.target === 'object' ? String(target.target.computer_id) : null
           if (alive.current) setKnown({ servers, cloud, paid: target.paid === true, chosen: mine.chosen !== null ? 'remote:' + mine.chosen : at !== null ? 'cloud:' + at : 'here' })
-        }, [])
+        }, [sessionId])
         React.useEffect(() => {
           alive.current = true
           void read()
@@ -384,9 +385,9 @@ body:not([data-ds-dark-theme]) .kbrc-says[data-tone="ok"]{color:var(--kybernos-o
           const cloudId = o.id.startsWith('cloud:') ? o.id.slice(6) : null
           const remoteId = o.id.startsWith('remote:') ? o.id.slice(7) : null
           // The other choice is cleared first: the agent is never told two places at once.
-          if (cloudId === null && known.chosen.startsWith('cloud:')) { const r = await call('/kybernos-cloud/computer/target/set', { computer_id: null }); if (r.ok !== true) return }
-          const r = await api('choose', { id: remoteId })
-          if (r.ok === true && cloudId !== null) await call('/kybernos-cloud/computer/target/set', { computer_id: cloudId, name: o.name })
+          if (cloudId === null && known.chosen.startsWith('cloud:')) { const r = await call('/kybernos-cloud/computer/target/set', { computer_id: null, sessionId }); if (r.ok !== true) return }
+          const r = await api('choose', { id: remoteId, sessionId })
+          if (r.ok === true && cloudId !== null) await call('/kybernos-cloud/computer/target/set', { computer_id: cloudId, name: o.name, sessionId })
           void read()
         }
         return h(Menu, { options: optionsOf(known), chosen: known.chosen, open, boxRef, act: { toggle: () => setOpen(!open), choose } })
@@ -408,7 +409,7 @@ body:not([data-ds-dark-theme]) .kbrc-says[data-tone="ok"]{color:var(--kybernos-o
           const slots = ctx.slots
           part('styles', installCss)
           part('page', () => slots.inject('settings.section', () => slots.register({ name: 'settings.section', id: 'kybernos-remote-computers', order: 15, label: kt('Ordinateurs distants', 'Remote computers') }, () => h(Page))))
-          part('menu', () => slots.inject('conversation.input.left', () => slots.register({ name: 'conversation.input.left', id: 'kybernos-remote-computers-run-on', order: 60 }, () => h(RunOn))))
+          part('menu', () => slots.inject('conversation.input.left', () => slots.register({ name: 'conversation.input.left', id: 'kybernos-remote-computers-run-on', order: 60 }, (props) => h(RunOn, props))))
         },
         __test: { View, Menu, optionsOf, say, ERR, KINDS, NEW_FORM, formOf, CSS, Page, RunOn },
       }

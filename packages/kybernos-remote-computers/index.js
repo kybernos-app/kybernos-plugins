@@ -24,7 +24,13 @@ export function apply (ctx) {
     }))
     part('working folder', () => ctx.inject(['workingDirectory'], (scope) => { workingDirectory = scope.workingDirectory }))
     part('prompt', () => ctx.inject(['systemPrompt'], (scope) => {
-      scope.systemPrompt.context({ name: 'kybernos:remote-computer', order: 8700, text: () => { try { return promptText(host.runtime.chosen()) } catch (e) { return '' } } })
+      scope.systemPrompt.context({ name: 'kybernos:remote-computer', order: 8700, text: (context) => {
+        try {
+          const agent = context !== null && context !== undefined ? context.agent : undefined
+          const chat = chatOf(ctx, { agent })
+          return promptText(host.runtime.chosen(chat))
+        } catch (e) { return '' }
+      } })
     }))
     // Registered with the plugin, not with the first server: a chat's tools are fixed when it opens (kybernos-plugin/tool-profiles.mjs), so a chat that was open before the person
     // connected a server would be told to work there and have nothing to do it with (seen live, 2026-12-19). With no server chosen each one says so and does nothing.

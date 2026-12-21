@@ -6622,7 +6622,8 @@ ${PADLOCK_CSS}
             return await res.json().catch(() => null)
           } catch (e) { return null }
         }
-        const RunOn = () => {
+        const RunOn = (props) => {
+          const sessionId = props !== null && typeof props === 'object' && typeof props.sessionId === 'string' ? props.sessionId : ''
           const [open, setOpen] = React.useState(false)
           const [list, setList] = React.useState(null)
           const [target, setTarget] = React.useState(null)
@@ -6635,7 +6636,7 @@ ${PADLOCK_CSS}
               if (window.__KB_ENV_SELECTOR__ === true) return
               const k = await runOnCall('/kybernos-cloud/computers', 'GET')
               if (alive === true) setList(k !== null && k.ok === true && k.connected === true && Array.isArray(k.computers) ? k.computers.filter((c) => c !== null && typeof c === 'object' && typeof c.id === 'string').map((c) => ({ id: c.id, name: String(c.name || ''), state: String(c.state || 'off') })) : null)
-              const g = await runOnCall('/kybernos-cloud/computer/target', 'GET')
+              const g = await runOnCall('/kybernos-cloud/computer/target?session=' + encodeURIComponent(sessionId), 'GET')
               if (alive === true && g !== null && g.ok === true) {
                 setTarget(g.target !== null && typeof g.target === 'object' ? { id: String(g.target.computer_id), name: String(g.target.name || '') } : null)
                 setPaid(g.paid === true ? true : (g.paid === false ? false : null))
@@ -6646,14 +6647,14 @@ ${PADLOCK_CSS}
             const again = () => { bump((n) => n + 1); void probe() }
             window.addEventListener('kybernos-env-selector', again)
             return () => { alive = false; clearInterval(timer); window.removeEventListener('kybernos-env-selector', again) }
-          }, [])
+          }, [sessionId])
           // A computer that is gone from the list (deleted, or another account signed in), or a plan that no longer opens the beta, is no longer the choice: the host forgets it,
           // so the agent is not told to use it.
           React.useEffect(() => {
             if (list === null || target === null || (paid !== false && list.some((c) => c.id === target.id) === true)) return
             setTarget(null)
-            void runOnCall('/kybernos-cloud/computer/target/set', 'POST', { computer_id: null })
-          }, [list, target, paid])
+            void runOnCall('/kybernos-cloud/computer/target/set', 'POST', { computer_id: null, sessionId })
+          }, [list, target, paid, sessionId])
           React.useEffect(() => {
             if (open !== true) return
             const away = (e) => { if (boxRef.current !== null && boxRef.current.contains(e.target) !== true) setOpen(false) }
@@ -6669,7 +6670,7 @@ ${PADLOCK_CSS}
             setOpen(false)
             const row = id === '' ? undefined : list.find((c) => c.id === id)
             if (id !== '' && row === undefined) return
-            const set = await runOnCall('/kybernos-cloud/computer/target/set', 'POST', id === '' ? { computer_id: null } : { computer_id: id, name: row.name })
+            const set = await runOnCall('/kybernos-cloud/computer/target/set', 'POST', id === '' ? { computer_id: null, sessionId } : { computer_id: id, name: row.name, sessionId })
             if (set === null || set.ok !== true) { if (set !== null && set.error === 'abonnement_requis') setPaid(false); return }
             setTarget(set.target !== null && typeof set.target === 'object' ? { id: String(set.target.computer_id), name: String(set.target.name || '') } : null)
           }
@@ -6703,7 +6704,7 @@ ${PADLOCK_CSS}
         }
         try {
           ctx.effect(() => slots.inject('conversation.input.left', () => slots.register(
-            { name: 'conversation.input.left', id: 'kybernos-cloud-run-on', order: 61 }, () => { try { return h(RunOn, null) } catch (e) { return null } })), 'kybernos-cloud: where the work runs (cloud computer)')
+            { name: 'conversation.input.left', id: 'kybernos-cloud-run-on', order: 61 }, (props) => { try { return h(RunOn, props) } catch (e) { return null } })), 'kybernos-cloud: where the work runs (cloud computer)')
         } catch (e) { /* the composer stays as DSH draws it */ }
         // The cues of a team space: the pills (a list slot each in the composer's dock and the new chat's options row, beside the other pills), the placeholder, and the accessor the
         // core plugin reads for the new chat's heading. A failure here leaves the composer as DSH draws it.
@@ -6929,12 +6930,13 @@ ${PADLOCK_CSS}
         try {
           ctx.inject(['slots'], (scope) => {
             if (inPhoneApp === true) return
-            const KbComputerAsk = () => {
+            const KbComputerAsk = (props) => {
+              const sessionId = props !== null && typeof props === 'object' && typeof props.sessionId === 'string' ? props.sessionId : ''
               const [items, setItems] = React.useState([])
               const [said, setSaid] = React.useState({})
               const [busy, setBusy] = React.useState('')
-              const read = React.useCallback(() => fetch('/kybernos-cloud/computer/approvals', { cache: 'no-store', credentials: 'same-origin' })
-                .then((r) => r.json()).then((j) => { if (j !== null && typeof j === 'object' && j.ok === true && Array.isArray(j.approvals)) setItems(j.approvals) }).catch(() => null), [])
+              const read = React.useCallback(() => fetch('/kybernos-cloud/computer/approvals?session=' + encodeURIComponent(sessionId), { cache: 'no-store', credentials: 'same-origin' })
+                .then((r) => r.json()).then((j) => { if (j !== null && typeof j === 'object' && j.ok === true && Array.isArray(j.approvals)) setItems(j.approvals) }).catch(() => null), [sessionId])
               React.useEffect(() => {
                 read()
                 const timer = window.setInterval(read, 10000)
@@ -6966,7 +6968,7 @@ ${PADLOCK_CSS}
                     h('button', { type: 'button', className: 'kbba-btn', 'data-kb': 'computer-ask-deny', disabled: busy !== '', onClick: () => answer(a.id, 'denied') }, t('caDeny'))))))
             }
             scope.effect(() => scope.slots.inject('conversation.input.dock', () => scope.slots.register(
-              { name: 'conversation.input.dock', id: 'kybernos-cloud-computer-ask', order: 16 }, () => { try { return h(KbComputerAsk) } catch (e) { return null } })), 'kybernos-cloud: what the cloud computer asks, above the message box')
+              { name: 'conversation.input.dock', id: 'kybernos-cloud-computer-ask', order: 16 }, (props) => { try { return h(KbComputerAsk, props) } catch (e) { return null } })), 'kybernos-cloud: what the cloud computer asks, above the message box')
           })
         } catch (e) { /* no slots: no card */ }
 
@@ -7084,7 +7086,7 @@ ${PADLOCK_CSS}
               const [state, setState] = React.useState({ busy: false, said: '', ok: false })
               const show = () => {
                 setOpen(true); setState({ busy: false, said: '', ok: false })
-                fetch('/kybernos-cloud/computer/target', { cache: 'no-store', credentials: 'same-origin' }).then((r) => r.json()).then((j) => setTarget(j !== null && typeof j === 'object' && j.target !== null && typeof j.target === 'object' ? j.target : null)).catch(() => setTarget(null))
+                fetch('/kybernos-cloud/computer/target' + (typeof team.sessionId === 'string' && team.sessionId !== '' ? '?session=' + encodeURIComponent(team.sessionId) : ''), { cache: 'no-store', credentials: 'same-origin' }).then((r) => r.json()).then((j) => setTarget(j !== null && typeof j === 'object' && j.target !== null && typeof j.target === 'object' ? j.target : null)).catch(() => setTarget(null))
               }
               const send = () => {
                 if (mission.trim() === '' || state.busy) return
