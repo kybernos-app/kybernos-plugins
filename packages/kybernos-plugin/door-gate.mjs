@@ -23,6 +23,7 @@ const CLOUD = ['confier du travail à ton ordinateur cloud', 'hand work to your 
 const SCRIPT = ['lancer un script que le dossier de la tâche ne retient pas', 'run a script that the task folder does not hold in']
 const SHOP = ['modifier ta boutique', 'change your shop']
 const LATER = ['programmer un travail qui se lancera plus tard', 'plan work that runs later']
+const PHONE_USB = ['agir sur ton téléphone Android branché en USB', 'act on your Android phone connected over USB']
 const ASKED = new Map([
   ['relancer_dsh', ['redémarrer Kybernos', 'restart Kybernos']],
   ['plugin_manager', ['changer les plugins de Kybernos', 'change the plugins of Kybernos']],
@@ -36,6 +37,7 @@ const ASKED = new Map([
   // Not in the door's preset; asked all the same for a task that had to be opened with the person's own preset.
   ['schedule_create', LATER], ['schedule_edit', LATER],
   ['shop_connect', SHOP], ['shop_define', SHOP], ['shop_photo', SHOP], ['shop_stock', SHOP], ['shop_terms_save', SHOP],
+  ['android_install', PHONE_USB], ['android_app', PHONE_USB], ['android_interact', PHONE_USB], ['android_shell', PHONE_USB],
 ])
 
 const argsOf = (a) => {

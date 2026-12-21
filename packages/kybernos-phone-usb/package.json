@@ -1,0 +1,30 @@
+{
+  "name": "@local/kybernos-phone-usb",
+  "version": "0.1.0",
+  "description": "Control an Android phone connected by USB (ADB): install APKs, launch and test apps, inspect the screen and UI tree, tap/swipe/type, and read logcat.",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test-adb.mjs && node test-host.mjs && node test-client.mjs"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-theme"
+      ]
+    }
+  }
+}
