@@ -20,6 +20,7 @@
     { "file": "14a-workspace-memory.js", "from": "// ── Workspace memory panel" },
     { "file": "14b-workspace-sources.js", "from": "// ── Workspace sources panel" },
     { "file": "14c-workspace-device.js", "from": "// ── Workspace device request" },
+    { "file": "14d-goal-observations.js", "from": "// ── Goal observations panel" },
     { "file": "15-deliverables-renderers.js", "from": "// ── typage des livrables ──" },
     { "file": "16-miniapp-runtime.js", "from": "// ── Runtime MiniApp générique" },
     { "file": "17-automations-page.js", "from": "// ── Page Tâches planifiées" },

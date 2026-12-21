@@ -192,5 +192,5 @@ export function createWorkspaceSources ({ home, catalog = () => globalThis[Symbo
       return { ok: true, sources: snapshot.rows.filter(r => r.enabled).map(r => ({ id: r.id, name: r.name, kind: r.ref.split(':')[0] })) }
     }
   }
-  return { get, update, receive, tool, sample }
+  return { get, update, receive, tool, sample, scope }
 }

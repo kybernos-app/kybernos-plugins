@@ -63,7 +63,7 @@ assert.ok(danger.includes("className: 'kbpd-danger'") && danger.includes("'data-
 assert.ok(danger.includes('wsDelete()') && danger.includes('wsSetArchived('))
 ok('the Danger zone tab (lot 4) holds the separated Archive and Delete blocks')
 assert.ok(client.includes("if (tab === kbt('kbui.devices')) return kbMdExtras('devices', ws)"))
-assert.ok(client.includes("(tab === 'Sources' || tab === memoryTab || tab === kbt('kbui.budget') || tab === kbt('kbui.details') || tab === kbt('kbui.devices') || tab === kbt('kbui.dangerzone') || tab === kbe('Vault', 'Coffre')) ? null : h('div', { className: 'kb8-search' }"))
+assert.ok(client.includes("(tab === 'Sources' || tab === memoryTab || (tab === kbt('kbui.objectifs') && !projData?.goals?.length) || tab === kbt('kbui.budget') || tab === kbt('kbui.details') || tab === kbt('kbui.devices') || tab === kbt('kbui.dangerzone') || tab === kbe('Vault', 'Coffre')) ? null : h('div', { className: 'kb8-search' }"))
 ok('the Devices tab shows the satellite\'s body and has no search box')
 assert.ok(/\(tab === kbt\('kbui\.details'\)\s*\? h\('div', \{ className: 'kbpd-save', 'data-kb': 'project-save' \}/.test(client))
 ok('Auto-save and Save now sit in the page header, on the Details tab')
