@@ -89,6 +89,7 @@ const clean = (t) => {
  */
 export function createCloudTasks (deps) {
   let list = null
+  const cancellations = new Map()
   const all = () => {
     if (list === null) {
       let raw = null
@@ -131,6 +132,8 @@ export function createCloudTasks (deps) {
         if (a !== undefined) t.answer = a.content.slice(0, 600)
       }
     }
+    // A GET started before cancel can finish after the POST or a final GET.
+    if (FINAL.has(t.state) || (t.state === 'stopping' && !FINAL.has(state))) return
     t.state = state
     if (FINAL.has(state) && t.endedAt === null) {
       const at = Date.parse(job.body.job.finished_at)
@@ -183,7 +186,8 @@ export function createCloudTasks (deps) {
         .map((t) => ({ id: t.id, title: t.title, state: t.state, startedAt: new Date(t.startedAt).toISOString(), endedAt: t.endedAt === null ? null : new Date(t.endedAt).toISOString(), steps: t.steps.map((x) => ({ tool: x.tool, label: x.label, ...(x.who !== undefined ? { who: x.who } : {}) })), answer: t.answer, files: t.files.slice(), team: t.team === null ? null : { id: t.team.id, name: t.team.name, roles: t.team.roles.map((r) => ({ id: r.id, fellBack: r.fellBack, ...(r.lead === true ? { lead: true } : {}) })) } }))
       return { ok: true, tasks }
     },
-    /** « Arrêter »: the server cancels the job, and the computer stops its turn. */
+    state (id) { return find(id)?.state },
+    /** Chat Stop and the task card can race. Share one request per job. */
     async stop (body) {
       try {
         const token = deps.token()
@@ -191,13 +195,24 @@ export function createCloudTasks (deps) {
         const t = body !== null && typeof body === 'object' ? find(body.id) : undefined
         if (t === undefined) return { ok: false, error: 'unknown' }
         if (FINAL.has(t.state)) return { ok: false, error: 'over' }
-        const res = await deps.apiCall('/v1/workspaces/' + encodeURIComponent(t.workspace) + '/runner/jobs/' + encodeURIComponent(t.id) + '/cancel', { method: 'POST', token, timeoutMs: 15000 })
-        if (res === null || res === undefined || (res.status !== 200 && res.status !== 202)) return { ok: false, error: res && res.status === 409 ? 'over' : 'refused' }
-        await readOne(token, t).catch(() => null)
-        // The server took the stop: the card says so at once, without waiting for the computer's acknowledgement.
-        if (t.state === 'waiting' || t.state === 'running') t.state = 'stopping'
-        persist()
-        return { ok: true, state: t.state }
+        if (t.state === 'stopping') return { ok: true, state: t.state }
+        if (cancellations.has(t.id)) return await cancellations.get(t.id)
+        const request = (async () => {
+          const res = await deps.apiCall('/v1/workspaces/' + encodeURIComponent(t.workspace) + '/runner/jobs/' + encodeURIComponent(t.id) + '/cancel', { method: 'POST', token, timeoutMs: 15000 })
+          if (res === null || res === undefined || (res.status !== 200 && res.status !== 202)) return { ok: false, error: res && res.status === 409 ? 'over' : 'refused' }
+          // Acknowledge immediately; the regular refresh checks the runner's acknowledgement.
+          if (!FINAL.has(t.state)) {
+            const job = res.body?.job
+            if (job?.id === t.id && job.status === 'canceled') {
+              t.state = 'stopped'
+              t.endedAt = deps.now()
+            } else t.state = 'stopping'
+          }
+          persist()
+          return { ok: true, state: t.state }
+        })()
+        cancellations.set(t.id, request)
+        try { return await request } finally { cancellations.delete(t.id) }
       } catch (e) { return { ok: false, error: 'refused' } }
     },
     /** « Effacer »: drops the tasks that are over from the card (the running ones stay), and remembers it across a restart. */
