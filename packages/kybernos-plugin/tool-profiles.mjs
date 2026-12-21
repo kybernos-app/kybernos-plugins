@@ -501,7 +501,13 @@ const capabilityCommand = (message) => {
   if (message?.source?.kind !== 'user' || !Array.isArray(message.content) || message.content.length !== 1) return null
   const block = message.content[0]
   if (block?.type !== 'text' || typeof block.text !== 'string') return null
-  const match = /^(active|désactive|desactive|enable|disable) +(?:(browser|computer) +use|([a-z]+) +tools)[.!]?$/.exec(block.text.trim().toLowerCase())
+  const text = block.text.trim().toLowerCase()
+  const french = /^(active|désactive|desactive) +les +outils +(mémoire|memoire|historique|tables|automatisation)[.!]?$/.exec(text)
+  if (french) {
+    const family = { 'mémoire': 'memory', memoire: 'memory', historique: 'history', tables: 'tables', automatisation: 'automation' }[french[2]]
+    return { family, enable: french[1] === 'active' }
+  }
+  const match = /^(active|désactive|desactive|enable|disable) +(?:(browser|computer) +use|([a-z]+) +tools)[.!]?$/.exec(text)
   if (!match || (!match[2] && !Object.hasOwn(SPECIALISTS, match[3]))) return null
   return { family: match[2] || match[3], enable: match[1] === 'active' || match[1] === 'enable' }
 }

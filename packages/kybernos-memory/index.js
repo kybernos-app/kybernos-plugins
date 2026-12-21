@@ -23,10 +23,10 @@
 // cannot share code.
 // ═════════════════════════════════════════════════════════════════════════════
 
-import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { dirname, join } from 'node:path'
-import { LESSONS_NEAR_COUNT, LESSON_MAX_CHARS, activeKybers, addLesson, deleteLesson, dshHome, isKyberId, listKybers, listLessons, markUsed, readLessons, searchLessons, updateLesson, restoreLessons, retouchLesson, lessonId, parseLessonId, lessonHeads, clipWords, archiveLessons, LESSON_TITLE_MAX, LESSON_SUMMARY_MAX, figerToutesLesRegles } from './lessons-store.mjs'
+import { dirname, join, resolve } from 'node:path'
+import { LESSONS_NEAR_COUNT, LESSON_MAX_CHARS, activeKyberEntries, activeKybers, addLesson, deleteLesson, dshHome, isKyberId, listKybers, listLessons, markUsed, readLessons, searchLessons, updateLesson, restoreLessons, retouchLesson, lessonId, parseLessonId, lessonHeads, clipWords, archiveLessons, LESSON_TITLE_MAX, LESSON_SUMMARY_MAX, figerToutesLesRegles } from './lessons-store.mjs'
 import { findDuplicateGroups, unclearPairs } from './dedupe.mjs'
 import { rank } from './relevance.mjs'
 import { writeGuard } from './session-guard.mjs'
@@ -53,13 +53,48 @@ const settingsFile = () => {
   return typeof own === 'string' && own.trim() !== '' ? own.trim() : join(dshHome(), 'kybernos-memory.json')
 }
 
-/** Read at every prompt assembly (a tiny file): no cache to invalidate when another process writes. */
-export const readSettings = () => {
-  let raw = {}
+// Small stat-validated cache for the repeated memory switch reads only (readSettings). The key is the fully resolved
+// path, never just a file name: two DSH homes or two KYBERNOS_MEMORY_SETTINGS values never share an entry, so no
+// setting can leak from one context into another. A stat change (size, inode, mtime or ctime at nanosecond precision)
+// re-reads the file, so another process writing it is seen at once; our own writer also invalidates the entry. Only a
+// successful object read is cached: a missing, unreadable or malformed file returns the defaults without caching that
+// fallback, and evicts any stale entry. Values are cloned so a caller mutating its copy cannot poison the cache.
+const CONFIG_CACHE_MAX = 4
+const configCache = new Map()
+const configKey = (file) => resolve(file)
+const configSignature = (key) => {
   try {
-    const parsed = JSON.parse(readFileSync(settingsFile(), 'utf8'))
-    if (parsed !== null && typeof parsed === 'object') raw = parsed
-  } catch (e) { /* no file yet: defaults */ }
+    const st = statSync(key, { bigint: true })
+    return String(st.ino) + ':' + String(st.size) + ':' + String(st.mtimeNs) + ':' + String(st.ctimeNs)
+  } catch (e) { return null }
+}
+const invalidateConfigCache = (file) => { configCache.delete(configKey(file)) }
+const rememberConfig = (key, sig, value) => {
+  configCache.delete(key)
+  configCache.set(key, { sig, value })
+  while (configCache.size > CONFIG_CACHE_MAX) configCache.delete(configCache.keys().next().value)
+}
+const readCachedJson = (file, fallback) => {
+  const key = configKey(file)
+  const sig = configSignature(key)
+  if (sig === null) { configCache.delete(key); return fallback }
+  const hit = configCache.get(key)
+  if (hit !== undefined && hit.sig === sig) {
+    configCache.delete(key)
+    configCache.set(key, hit)
+    return structuredClone(hit.value)
+  }
+  try {
+    const parsed = JSON.parse(readFileSync(file, 'utf8'))
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed) === true) { configCache.delete(key); return fallback }
+    rememberConfig(key, sig, structuredClone(parsed))
+    return structuredClone(parsed)
+  } catch (e) { configCache.delete(key); return fallback }
+}
+
+/** Read at every prompt assembly; the stat-validated cache avoids re-reading and re-parsing an unchanged file. */
+export const readSettings = () => {
+  const raw = readCachedJson(settingsFile(), {})
   const out = {}
   for (const key of SETTING_KEYS) out[key] = typeof raw[key] === 'boolean' ? raw[key] : true
   return out
@@ -70,12 +105,20 @@ const writeSettings = (settings) => {
   try { mkdirSync(dirname(file), { recursive: true, mode: 0o700 }) } catch (e) { /* already there */ }
   writeFileSync(file, JSON.stringify(settings) + '\n', { mode: 0o600 })
   try { chmodSync(file, 0o600) } catch (e) { /* exotic filesystem */ }
+  invalidateConfigCache(file)
 }
 
 // ── Prompt chunk ────────────────────────────────────────────────────────────
 const CHUNK_NAME = 'kybernos:lessons'
 const CHUNK_ORDER = 135
 const CHUNK_MAX_CHARS = 2400
+// The budget adapts to the role and the mission of the session instead of spending the same 2,400 characters
+// everywhere: a delegated worker or a mission-scoped chat needs fewer general reminders than a main chat with no
+// declared mission. The default stays the historical 2,400 characters so existing sessions render as before.
+export const CHUNK_BUDGETS = Object.freeze({
+  main: Object.freeze({ general: CHUNK_MAX_CHARS, mission: 2000 }),
+  worker: Object.freeze({ general: 1400, mission: 1200 }),
+})
 // The frame (head, index note, "more" line, closing instruction) counts inside the cap: the cap bounds the whole injected
 // text, not only the lesson lines. Each part is measured, not guessed.
 const INDEX_NOTE = 'The other lessons, one line each (id title : summary). Before you rely on one, read its full text with lesson_read (up to 5 ids per call).'
@@ -194,6 +237,86 @@ export const pickRelevant = (sessionId, candidates) => {
   return next.map((id) => byId.get(id)).filter((l) => l !== undefined)
 }
 
+// ── Role/mission adaptive budget ─────────────────────────────────────────────
+// `role` and `mission` are read from what the prompt assembly already has in hand (no extra I/O): the session
+// header's origin/delegationDepth/agentPreset for the role, and the active kyber registry's free-text `scope`
+// (already read by activeKyberEntries) for the mission. An explicit `role`/`mission` on the context or in the
+// planLessons options overrides them, which keeps the pure planner easy to test.
+const WORKER_ROLE = /(^|[-_\s])(worker|subagent|delegate|delegated|teammate|task)([-_\s]|$)/i
+const roleClassOf = (value) => {
+  if (typeof value !== 'string' || value.trim() === '') return null
+  const text = value.trim()
+  if (/^(main|lead|orchestrator|primary|chat|human|user)$/i.test(text)) return 'main'
+  if (WORKER_ROLE.test(text) || /worker|subagent/i.test(text)) return 'worker'
+  return 'main'
+}
+const contextAgent = (context) => (context !== null && typeof context === 'object' && context.agent !== null && typeof context.agent === 'object' ? context.agent : null)
+const contextSession = (context) => {
+  const agent = contextAgent(context)
+  if (agent !== null && agent.session !== null && typeof agent.session === 'object') return agent.session
+  return context !== null && typeof context === 'object' && context.session !== null && typeof context.session === 'object' ? context.session : null
+}
+/** The role class ('main' or 'worker') of the agent a context describes; absent metadata stays 'main'. */
+export const roleOfContext = (context) => {
+  const explicit = context !== null && typeof context === 'object'
+    ? (typeof context.role === 'string' ? context.role : (contextAgent(context) !== null && typeof contextAgent(context).role === 'string' ? contextAgent(context).role : null))
+    : null
+  if (explicit !== null) return roleClassOf(explicit) || 'main'
+  const session = contextSession(context)
+  const header = session !== null && session.header !== null && typeof session.header === 'object' ? session.header : null
+  if (header !== null) {
+    if (header.origin === 'subagent') return 'worker'
+    if (Number.isFinite(header.delegationDepth) && header.delegationDepth > 0) return 'worker'
+    if (typeof header.agentPreset === 'string' && roleClassOf(header.agentPreset) === 'worker') return 'worker'
+  }
+  return 'main'
+}
+/** The explicit mission on a context, or '' when the active registry's scope is the only source. */
+export const missionOfContext = (context) => {
+  if (context === null || typeof context !== 'object') return ''
+  const direct = typeof context.mission === 'string' ? context.mission : ''
+  if (direct.trim() !== '') return direct.trim()
+  const agent = contextAgent(context)
+  return agent !== null && typeof agent.mission === 'string' ? agent.mission.trim() : ''
+}
+/** The injected lessons budget in characters, chosen by role class and mission focus. */
+export const lessonBudget = ({ role = 'main', mission = '' } = {}) => {
+  const tier = roleClassOf(role) === 'worker' ? 'worker' : 'main'
+  const focused = typeof mission === 'string' && mission.trim() !== ''
+  return CHUNK_BUDGETS[tier][focused ? 'mission' : 'general']
+}
+
+// ── Deduplicate identical rendered lesson lines ──────────────────────────────
+// A hand-written or imported lessons file can hold two rows with the same id: they render to the same line in both
+// the full and index forms. Keeping one row frees room for another lesson; a pinned row wins over an identical
+// unpinned one, then the most used, then the newest, then the first in file order. Two different ids that render the
+// same full line are also collapsed when both are picked in full; index lines keep their id, so they stay distinct
+// unless a hand-edited line is byte-identical (renderLessonsChunk drops an exact duplicate line as a last guard).
+const isPinned = (lesson) => lesson !== null && typeof lesson === 'object' && lesson.pinned === true
+const duplicateWinner = (a, b) => {
+  const pinned = Number(isPinned(a)) - Number(isPinned(b))
+  if (pinned !== 0) return pinned > 0
+  const uses = (Number.isFinite(a.uses) ? a.uses : 0) - (Number.isFinite(b.uses) ? b.uses : 0)
+  if (uses !== 0) return uses > 0
+  const when = (Date.parse(a.ts) || 0) - (Date.parse(b.ts) || 0)
+  if (when !== 0) return when > 0
+  return false
+}
+const dedupeByKey = (rows, keyOf) => {
+  const out = []
+  const at = new Map()
+  for (const row of rows) {
+    const key = keyOf(row)
+    if (!at.has(key)) { at.set(key, out.length); out.push(row); continue }
+    const i = at.get(key)
+    if (duplicateWinner(row, out[i])) out[i] = row
+  }
+  return out
+}
+const dedupeLessonRows = (rows) => {
+  return dedupeByKey(rows, (row) => row.id)
+}
+
 /**
  * Which lessons a session reads, and how. The block is an INDEX, like the skills list: the lessons that clearly match the user's
  * latest message are written in full (at most their own share of the budget), every other lesson that fits is one line,
@@ -206,40 +329,52 @@ export const pickRelevant = (sessionId, candidates) => {
  * `sessionId` also decides the relevance pick: the page (no session) shows the base selection, the prompt shows both.
  */
 export const planLessons = (sessionId, options = {}) => {
-  const running = activeKybers(sessionId)
+  const entries = activeKyberEntries(sessionId)
+  const running = entries.map((entry) => entry.id)
   const actives = running.filter((kyber) => kyber !== 'default')
   const kybers = [...actives, 'default']
   const frame = headLine(running).length + 1 + INDEX_NOTE.length + 1 + moreLine(999).length + 1 + 1 + RECORD_LINE.length
-  const budget = Math.max(0, CHUNK_MAX_CHARS - frame)
-  const all = kybers.flatMap((kyber) => readLessons(kyber).map((l) => ({ ...l, kyber, id: lessonId(kyber, l) })))
+  const explicitMission = typeof options.mission === 'string' ? options.mission.trim() : ''
+  const mission = explicitMission !== '' ? explicitMission : entries.map((entry) => entry.scope).filter((scope) => scope !== '').join(' · ')
+  const cap = lessonBudget({ role: options.role === undefined ? 'main' : options.role, mission })
+  const budget = Math.max(0, cap - frame)
+  const all = dedupeLessonRows(kybers.flatMap((kyber) => readLessons(kyber).map((l) => ({ ...l, kyber, id: lessonId(kyber, l) }))))
   const wantRelevant = options.relevant === true && typeof sessionId === 'string'
-  const preferred = wantRelevant ? pickRelevant(sessionId, all) : []
+  const preferred = wantRelevant ? dedupeByKey(pickRelevant(sessionId, all), (lesson) => lessonLine(lesson)) : []
   const relevantCap = Math.floor(budget * RELEVANCE_TUNING.share)
   const activeCap = Math.floor(budget * ACTIVE_SHARE / Math.max(1, actives.filter((kyber) => all.some((l) => l.kyber === kyber)).length))
   const groupUsed = kybers.map(() => 0)
   const full = []
+  const fullIds = new Set()
   let used = 0
   let relevantUsed = 0
   // what matches the question, in full, BEFORE anything else and within its own share
   for (const lesson of preferred) {
+    if (fullIds.has(lesson.id)) continue
     const i = kybers.indexOf(lesson.kyber)
     const cost = lessonLine(lesson).length + 1
     if (relevantUsed + cost > relevantCap || used + cost > budget || (i < actives.length && groupUsed[i] + cost > activeCap)) continue
     full.push(lesson)
+    fullIds.add(lesson.id)
     used += cost
     relevantUsed += cost
     groupUsed[i] += cost
   }
   const rest = []
-  kybers.forEach((kyber, i) => { for (const lesson of all.filter((l) => l.kyber === kyber && !full.includes(l)).sort(usefulFirst)) rest.push({ lesson, i, k: rest.length }) })
+  kybers.forEach((kyber, i) => { for (const lesson of all.filter((l) => l.kyber === kyber && !fullIds.has(l.id)).sort(usefulFirst)) rest.push({ lesson, i, k: rest.length }) })
   const fill = (width) => {
     const g = groupUsed.slice()
     let u = used
     const shown = []
+    const seenIds = new Set(fullIds)
+    const seenLines = new Set(full.map((lesson) => lessonLine(lesson)))
     const take = (x, capped) => {
       const line = indexLine(x.lesson, width)
+      if (seenIds.has(x.lesson.id) || seenLines.has(line)) return true
       const cost = line.length + 1
       if (u + cost > budget || (capped && x.i < actives.length && g[x.i] + cost > activeCap)) return false
+      seenIds.add(x.lesson.id)
+      seenLines.add(line)
       shown.push({ lesson: x.lesson, line, k: x.k })
       u += cost
       g[x.i] += cost
@@ -262,12 +397,16 @@ export const planLessons = (sessionId, options = {}) => {
   for (let w = 1; w < INDEX_WIDTHS.length && index.omitted > 0; w++) index = fill(INDEX_WIDTHS[w])
   return {
     kybers: running, full, index: index.shown.map((x) => ({ id: x.lesson.id, line: x.line })), chosen: [...full, ...index.shown.map((x) => x.lesson)],
-    picked: full.map((l) => l.id), used: index.used, omitted: index.omitted, width: index.width, cap: CHUNK_MAX_CHARS,
+    picked: full.map((l) => l.id), used: index.used, omitted: index.omitted, width: index.width, cap,
   }
 }
 
 const sessionIdOf = (context) => {
-  try { return context.agent.session.id } catch (e) { return undefined }
+  try {
+    if (context !== null && typeof context === 'object' && context.agent !== null && typeof context.agent === 'object' && context.agent.session !== null && typeof context.agent.session === 'object') return context.agent.session.id
+    if (context !== null && typeof context === 'object' && context.session !== null && typeof context.session === 'object') return context.session.id
+  } catch (e) { /* no session */ }
+  return undefined
 }
 
 /** The text injected at each assembly. Synchronous, and it never throws. */
@@ -282,12 +421,25 @@ export const renderLessonsChunk = (context) => {
     // Recording is on but nothing is injected (context off, or no lesson yet): the one door is still named, in one short line.
     const door = CHUNK_HEAD + ' ' + RECORD_LINE
     if (settings.context !== true) return door
-    const plan = planLessons(sessionIdOf(context), { relevant: settings.relevant === true })
+    const plan = planLessons(sessionIdOf(context), { relevant: settings.relevant === true, role: roleOfContext(context), mission: missionOfContext(context) })
     if (plan.chosen.length === 0) return door
-    const lines = [headLine(plan.kybers)]
-    plan.full.forEach((l) => lines.push(lessonLine(l)))
-    if (plan.index.length > 0) lines.push(INDEX_NOTE, ...plan.index.map((x) => x.line))
-    if (plan.omitted > 0) lines.push(moreLine(plan.omitted))
+    // Mandatory frame lines are always emitted. Lesson lines are emitted once: an exact duplicate rendered line is
+    // dropped (already removed before planning), and a pinned line is never dropped in favour of an unpinned duplicate.
+    const lines = []
+    const seen = new Set()
+    const push = (line, keep) => {
+      if (keep !== true && seen.has(line)) return
+      lines.push(line)
+      seen.add(line)
+    }
+    const pinnedIds = new Set(plan.chosen.filter(isPinned).map((lesson) => lesson.id))
+    push(headLine(plan.kybers), true)
+    plan.full.forEach((lesson) => push(lessonLine(lesson), isPinned(lesson)))
+    if (plan.index.length > 0) {
+      push(INDEX_NOTE, true)
+      plan.index.forEach((entry) => push(entry.line, pinnedIds.has(entry.id)))
+    }
+    if (plan.omitted > 0) push(moreLine(plan.omitted), true)
     lines.push('', RECORD_LINE)
     return lines.join('\n')
   } catch (e) {

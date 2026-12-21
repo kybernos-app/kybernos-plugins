@@ -3525,6 +3525,11 @@ try {
   const pinnedAll = Array.from({ length: 40 }, (_, i) => mkMem(i + 1, true, '2026-08-' + String(10 + (i % 18)).padStart(2, '0') + ' 10:00:00+00:00'))
   const looseAll = Array.from({ length: 200 }, (_, i) => mkMem(100 + i, false, '2026-09-' + String(1 + Math.floor(i / 10)).padStart(2, '0') + ' 1' + (i % 10) + ':00:00+00:00'))
   const sel = mod.selectForPrompt(pinnedAll.concat(looseAll), 5000, 0.6)
+  const same = [looseAll[0], { ...looseAll[0], id: 501 }, { ...looseAll[0], id: 502, pinned: true }]
+  const unique = mod.selectForPrompt(same, 5000, 0.6)
+  assert.equal(unique.chosen.length, 2, 'only byte-identical rendered lines collapse; pinned attribution stays')
+  assert.equal(unique.omitted, 1)
+  assert.equal(same.length, 3, 'the source records are untouched')
   const chosenIds = new Set(sel.chosen.map((m) => m.id))
   assert.ok(sel.used <= 5000, 'le budget n est jamais depasse')
   assert.equal(sel.omitted, 240 - sel.chosen.length)

@@ -732,7 +732,7 @@ window.__ModuleLoader__.load({
     // the same window as `lireJournalSession` — the classification does not change,
     // only the depth of the read does.
     const JOURNAL_LU = 400
-    let LISTE = { t: 0, items: [] }
+    let LISTE = { t: 0, items: [], parId: new Map(), parTitre: new Map() }
 
     // The recorded title carries its glyph (🎨 …), the one rendered in the row
     // no longer does: we compare the two in the same form.
@@ -740,6 +740,29 @@ window.__ModuleLoader__.load({
       .replace(/^[\p{Extended_Pictographic}\uFE0E\uFE0F\u200D\s]+/u, '')
       .replace(/\s+/g, ' ')
       .trim()
+
+    // The state cache is keyed by session id when the row or list gives one,
+    // so two projects with the same chat title do not share a verdict. Old
+    // title-keyed entries stay readable as a fallback for rows without an id.
+    const sessionCacheKey = (id) => {
+      const nu = String(id || '').replace(/^session-/, '')
+      return nu === '' ? '' : 'id:' + nu
+    }
+    const sessionCacheGet = (id, titre) => {
+      const key = sessionCacheKey(id)
+      if (key !== '') {
+        const hit = CACHE_ETATS.get(key)
+        if (hit !== undefined) return hit
+      }
+      const t = titreNu(titre)
+      return t === '' ? undefined : CACHE_ETATS.get(t)
+    }
+    const sessionCacheSet = (id, titre, value) => {
+      const key = sessionCacheKey(id)
+      if (key !== '') { CACHE_ETATS.set(key, value); return }
+      const t = titreNu(titre)
+      if (t !== '') CACHE_ETATS.set(t, value)
+    }
 
     const appelApi = async (methode, args) => {
       if (typeof fetch !== 'function') return null
@@ -979,12 +1002,123 @@ window.__ModuleLoader__.load({
     // row within half a minute at the latest.
     // Share concurrent journal and sidebar reads, but never let a response
     // started before a commit overwrite its invalidation or a newer list.
+    // The list is projected down to the fields used here and indexed once per
+    // refresh, so lookups by session id or title do not rescan the raw payload.
+    const projectSession = (x) => {
+      if (!x || typeof x !== 'object') return null
+      const p = x.projections && typeof x.projections === 'object' ? x.projections : {}
+      const values = p.values && typeof p.values === 'object' ? p.values : {}
+      return {
+        sessionId: x.sessionId,
+        cwd: x.cwd,
+        updatedAt: x.updatedAt,
+        parentSessionId: x.parentSessionId,
+        projections: { asOfSeq: p.asOfSeq, values: { title: values.title } }
+      }
+    }
+    const indexSessions = (rawItems) => {
+      const items = []
+      const parId = new Map()
+      const parTitre = new Map()
+      for (let i = 0; i < rawItems.length; i++) {
+        const it = projectSession(rawItems[i])
+        if (it === null) continue
+        items.push(it)
+        const idNu = String(it.sessionId || '').replace(/^session-/, '')
+        if (idNu !== '' && parId.has(idNu) === false) parId.set(idNu, it)
+        const t = titreNu(((it.projections || {}).values || {}).title || '')
+        if (t !== '') {
+          const bucket = parTitre.get(t)
+          if (bucket === undefined) parTitre.set(t, [it])
+          else bucket.push(it)
+        }
+      }
+      return { items, parId, parTitre }
+    }
+
+    // Session pages are shared by session id and sequence: the pills, the
+    // sidebar refresh and the changes view often ask for the same journal at
+    // once. In-flight reads are coalesced under a small bound; settled pages
+    // (400 messages can be megabytes) are kept only briefly in a tiny LRU.
+    // Commit invalidation clears both, and failed or malformed responses are
+    // never kept so the next caller can retry.
+    const SESSION_PAGE_PENDING_LIMIT = 64
+    const SESSION_PAGE_DONE_LIMIT = 8
+    const SESSION_PAGE_TTL = 3000
+    const SESSION_PAGE_PENDING = new Map()
+    const SESSION_PAGE_DONE = new Map()
+    let SESSION_PAGE_EPOCH = 0
+    const sessionPageKey = (sessionId, seq) => String(sessionId) + '\u0000' + String(seq)
+    const invalidateSessionPages = () => {
+      SESSION_PAGE_EPOCH += 1
+      SESSION_PAGE_PENDING.clear()
+      SESSION_PAGE_DONE.clear()
+    }
+    const readSessionPage = (sessionId, seq) => {
+      const key = sessionPageKey(sessionId, seq)
+      const done = SESSION_PAGE_DONE.get(key)
+      if (done !== undefined) {
+        if (Date.now() - done.at <= SESSION_PAGE_TTL) {
+          SESSION_PAGE_DONE.delete(key)
+          SESSION_PAGE_DONE.set(key, done)
+          return Promise.resolve(done.value)
+        }
+        SESSION_PAGE_DONE.delete(key)
+      }
+      const pending = SESSION_PAGE_PENDING.get(key)
+      if (pending !== undefined) return pending
+      const epoch = SESSION_PAGE_EPOCH
+      const raw = Promise.resolve().then(() => appelApi('session/page', {
+        request: { address: { kind: 'session', sessionId }, throughSeq: seq, maxMessages: JOURNAL_LU }
+      }))
+      const request = raw.then((v) => {
+        if (SESSION_PAGE_PENDING.get(key) === request) SESSION_PAGE_PENDING.delete(key)
+        const valid = v !== null && v !== undefined && typeof v === 'object' && Array.isArray(v.records)
+        if (valid && epoch === SESSION_PAGE_EPOCH) {
+          SESSION_PAGE_DONE.delete(key)
+          SESSION_PAGE_DONE.set(key, { value: v, at: Date.now() })
+          while (SESSION_PAGE_DONE.size > SESSION_PAGE_DONE_LIMIT) {
+            const oldest = SESSION_PAGE_DONE.keys().next().value
+            if (oldest === key) break
+            SESSION_PAGE_DONE.delete(oldest)
+          }
+        }
+        return v
+      }, (e) => {
+        if (SESSION_PAGE_PENDING.get(key) === request) SESSION_PAGE_PENDING.delete(key)
+        throw e
+      })
+      SESSION_PAGE_PENDING.set(key, request)
+      while (SESSION_PAGE_PENDING.size > SESSION_PAGE_PENDING_LIMIT) {
+        const oldest = SESSION_PAGE_PENDING.keys().next().value
+        if (oldest === key) break
+        SESSION_PAGE_PENDING.delete(oldest)
+      }
+      return request
+    }
+    const readSessionEvents = async (sessionId, seq) => {
+      const v = await readSessionPage(sessionId, seq)
+      const records = v && Array.isArray(v.records) ? v.records : []
+      const events = []
+      for (let i = 0; i < records.length; i++) if (records[i] && records[i].event) events.push(records[i].event)
+      return events
+    }
+
+    const invalidateSessions = () => {
+      LISTE.t = 0
+      pendingList = null
+      invalidateSessionPages()
+    }
+
     let pendingList = null
     const listerSessions = async (maintenant) => {
       if (LISTE.items.length && maintenant - LISTE.t <= 20000) return LISTE.items
       if (pendingList) return pendingList
       const request = appelApi('session/list', { _request: {} }).then(v => {
-        if (pendingList === request && v && Array.isArray(v.items)) LISTE = { t: maintenant, items: v.items }
+        if (pendingList === request && v && Array.isArray(v.items)) {
+          const indexed = indexSessions(v.items)
+          LISTE = { t: maintenant, items: indexed.items, parId: indexed.parId, parTitre: indexed.parTitre }
+        }
         return LISTE.items
       })
       pendingList = request
@@ -994,19 +1128,12 @@ window.__ModuleLoader__.load({
     const lireJournalSession = async (sessionId) => {
       const id = String(sessionId || '')
       if (id === '') return null
-      const items = await listerSessions(Date.now())
+      await listerSessions(Date.now())
       const nu = id.replace(/^session-/, '')
-      let it = null
-      for (let i = 0; i < items.length; i++) {
-        const x = items[i]
-        if (String((x && x.sessionId) || '').replace(/^session-/, '') === nu) { it = x; break }
-      }
-      if (it === null) return null
+      const it = LISTE.parId.get(nu)
+      if (it === undefined) return null
       const seq = ((it.projections || {}).asOfSeq) || 0
-      const v = await appelApi('session/page', { request: { address: { kind: 'session', sessionId: it.sessionId }, throughSeq: seq, maxMessages: JOURNAL_LU } })
-      const records = v && Array.isArray(v.records) ? v.records : []
-      const events = []
-      for (let i = 0; i < records.length; i++) if (records[i] && records[i].event) events.push(records[i].event)
+      const events = await readSessionEvents(it.sessionId, seq)
       return { events, cwd: String(it.cwd || '') }
     }
 
@@ -1052,13 +1179,13 @@ window.__ModuleLoader__.load({
         if (el === null || el === undefined) continue
         const marque = el.querySelector('.kbs-titre-ico')
         if (marque === null || marque === undefined) continue
-        const etat = CACHE_ETATS.get(titreNu(el.textContent || ''))
+        const etat = sessionCacheGet(idDeLigne(lignes[i]), el.textContent || '')
         if (peindre(marque, etat !== undefined && etat.fait === true)) n++
       }
       return n
     }
 
-    const etatSession = (titre) => CACHE_ETATS.get(titreNu(titre)) || null
+    const etatSession = (titre, id) => sessionCacheGet(id, titre) || null
 
     // ── chat list: the DEFAULT display ────────────────────────────
     // Rule decided on 2026-09-21: by default the chat menu only shows
@@ -1121,7 +1248,7 @@ window.__ModuleLoader__.load({
 
     // State of THIS row: committed (true), in progress (false), unknown (null).
     const etatDeLigne = (ligne) => {
-      const e = CACHE_ETATS.get(titreDeLigne(ligne))
+      const e = sessionCacheGet(idDeLigne(ligne), titreDeLigne(ligne))
       return e === undefined ? null : e.fait
     }
 
@@ -1215,19 +1342,20 @@ window.__ModuleLoader__.load({
       const maintenant = Date.now()
       await listerSessions(maintenant)
       if (LISTE.items.length === 0) return 0
-      const parTitre = new Map()
-      for (let i = 0; i < LISTE.items.length; i++) {
-        const it = LISTE.items[i]
-        const t = titreNu((((it.projections || {}).values || {}).title) || '')
-        if (t !== '' && parTitre.has(t) === false) parTitre.set(t, it)
-      }
       let n = 0
       for (let i = 0; i < lignes.length && n < 12; i++) {
+        const rowId = String(idDeLigne(lignes[i]) || '').replace(/^session-/, '')
         const el = lignes[i].querySelector('[class*="title"]')
         if (el === null || el === undefined) continue
         const titre = titreNu(el.textContent || '')
         if (titre === '') continue
-        const it = parTitre.get(titre)
+        let it = rowId !== '' ? LISTE.parId.get(rowId) : undefined
+        if (it === undefined) {
+          const candidates = LISTE.parTitre.get(titre) || []
+          for (let c = 0; c < candidates.length; c++) {
+            if (!candidates[c].parentSessionId) { it = candidates[c]; break }
+          }
+        }
         if (it === undefined || it.parentSessionId) continue
         // The memo is the safeguard: a journal is not re-read for nothing. But
         // `updatedAt` does NOT ADVANCE while the agent works (it only moves on
@@ -1235,14 +1363,11 @@ window.__ModuleLoader__.load({
         // row kept its grey after a commit. So we ALSO follow the sequence
         // number of the session (`asOfSeq`), which advances at every event.
         const seq = ((it.projections || {}).asOfSeq) || 0
-        const deja = CACHE_ETATS.get(titre)
+        const deja = sessionCacheGet(it.sessionId, titre)
         if (deja !== undefined && deja.updatedAt === it.updatedAt && deja.asOfSeq === seq) continue
-        const v = await appelApi('session/page', { request: { address: { kind: 'session', sessionId: it.sessionId }, throughSeq: seq, maxMessages: JOURNAL_LU } })
-        const records = v && Array.isArray(v.records) ? v.records : []
-        const events = []
-        for (let k = 0; k < records.length; k++) if (records[k].event) events.push(records[k].event)
+        const events = await readSessionEvents(it.sessionId, seq)
         const c = events.length > 0 ? classerJournal(events, String(it.cwd || '')) : { fait: false, quoi: 'unreadable journal' }
-        CACHE_ETATS.set(titre, { id: it.sessionId, updatedAt: it.updatedAt, asOfSeq: seq, fait: c.fait, quoi: c.quoi })
+        sessionCacheSet(it.sessionId, titre, { id: it.sessionId, updatedAt: it.updatedAt, asOfSeq: seq, fait: c.fait, quoi: c.quoi })
         n++
       }
       if (n > 0) ecrireCache()
@@ -1284,7 +1409,7 @@ window.__ModuleLoader__.load({
         provisoire.innerHTML = SVG_GLYPHE(CATEGORIE_DEFAUT.ico, 15)
         if (ancre === null) el.appendChild(provisoire)
         else el.insertBefore(provisoire, ancre)
-        const inconnu = etatSession(texte)
+        const inconnu = etatSession(texte, idDeLigne(ligne))
         peindre(provisoire, inconnu !== null && inconnu.fait === true)
         return true
       }
@@ -1300,7 +1425,7 @@ window.__ModuleLoader__.load({
           deja.removeAttribute('data-provisoire')
           deja.setAttribute('data-mot', trouve.mot)
           deja.innerHTML = SVG_GLYPHE(trouve.ico, 15)
-          const connu = etatSession(texte)
+          const connu = etatSession(texte, idDeLigne(ligne))
           peindre(deja, connu !== null && connu.fait === true)
           return true
         }
@@ -1313,7 +1438,7 @@ window.__ModuleLoader__.load({
       marque.innerHTML = SVG_GLYPHE(trouve.ico, 15)
       if (ancre === null) el.appendChild(marque)
       else { el.insertBefore(marque, ancre); noeud.nodeValue = texte.slice(legacy === null ? 0 : legacy.graphe.length) }
-      const connu = etatSession(texte)
+      const connu = etatSession(texte, idDeLigne(ligne))
       peindre(marque, connu !== null && connu.fait === true)
       return true
     }
@@ -1364,8 +1489,7 @@ window.__ModuleLoader__.load({
     let dernierePompe = 0
     const planifier = (mutations) => {
       if (commitDansMutations(mutations) && typeof relire === 'function') {
-        LISTE.t = 0
-        pendingList = null
+        invalidateSessions()
         const t = Date.now()
         if (t - relirePrevue > 2000) {
           relirePrevue = t
@@ -3043,7 +3167,10 @@ window.__ModuleLoader__.load({
       // the entry stays « loading » (the same contract as kybernos/kybernos-theme).
       inject: ['slots'],
       // Pure pieces, exposed for test-journal.mjs, test-sante.mjs and test-language.mjs.
-      __test: { classerJournal, choisirLignes, estVivant, statutDe, noeudTexte, ancreDeTexte, memoireDuJournal, santeVue, santeCause, suivreSante, faitsChangements, genreDeCode, descripteur, kt, direErreur, ERR_REGLAGES, motAffiche, CATEGORIE_PAR_SLUG, MOTS_FR, ReglagesKybernos, rgRenommerGeneral, Pills, PlanAction, Pop, Copier },
+      __test: { classerJournal, choisirLignes, estVivant, statutDe, noeudTexte, ancreDeTexte, memoireDuJournal, santeVue, santeCause, suivreSante, faitsChangements, genreDeCode, descripteur, kt, direErreur, ERR_REGLAGES, motAffiche, CATEGORIE_PAR_SLUG, MOTS_FR, ReglagesKybernos, rgRenommerGeneral, Pills, PlanAction, Pop, Copier,
+        projectSession, indexSessions, readSessionPage, readSessionEvents, invalidateSessions, listerSessions, lireJournalSession, rafraichirEtats,
+        SESSION_PAGE_PENDING_LIMIT, SESSION_PAGE_DONE_LIMIT, SESSION_PAGE_TTL, sessionPagePendingSize: () => SESSION_PAGE_PENDING.size, sessionPageDoneSize: () => SESSION_PAGE_DONE.size,
+        sessionCacheGet, sessionList: () => LISTE },
       apply
     }
   }

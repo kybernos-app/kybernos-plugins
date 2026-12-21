@@ -455,18 +455,32 @@ const activeFileNames = (sessionId) => {
 /**
  * The kybers a session runs, in the order they were activated: `<kybers>/.active/<sessionId>` holds `{ kybers: [{ id, scope, since }] }`
  * (what the agent writes) and/or the older `{ kyber, ts }`. Both count; a kyber whose folder is gone is dropped.
+ * Also returns the free-text `scope` (the mission of the run) already present in the same read, so callers need no extra I/O.
  */
-export const activeKybers = (sessionId) => {
+export const activeKyberEntries = (sessionId) => {
   for (const name of activeFileNames(sessionId)) {
     let row = null
     try { row = JSON.parse(readFileSync(join(kybersRoot(), '.active', name), 'utf8')) } catch (e) { continue }
     if (row === null || typeof row !== 'object') continue
-    const ids = (Array.isArray(row.kybers) ? row.kybers.map((entry) => (entry !== null && typeof entry === 'object' ? entry.id : null)) : []).concat(row.kyber)
-    const found = [...new Set(ids.filter((id) => isKyberId(id) && isDir(join(kybersRoot(), id))))]
+    const found = []
+    const seen = new Set()
+    for (const entry of Array.isArray(row.kybers) ? row.kybers : []) {
+      if (entry === null || typeof entry !== 'object') continue
+      const id = entry.id
+      if (!isKyberId(id) || seen.has(id) || !isDir(join(kybersRoot(), id))) continue
+      seen.add(id)
+      found.push({ id, scope: typeof entry.scope === 'string' ? entry.scope.trim() : '' })
+    }
+    if (typeof row.kyber === 'string' && isKyberId(row.kyber) && !seen.has(row.kyber) && isDir(join(kybersRoot(), row.kyber))) {
+      seen.add(row.kyber)
+      found.push({ id: row.kyber, scope: '' })
+    }
     if (found.length > 0) return found.slice(-ACTIVE_KYBERS_MAX)
   }
   return []
 }
+
+export const activeKybers = (sessionId) => activeKyberEntries(sessionId).map((entry) => entry.id)
 
 /**
  * Puts lessons back EXACTLY as they were (ts, tags, uses, lastUsed, from): the Undo of a tidy-up. Never evicts: when the kyber

@@ -3379,12 +3379,17 @@ const selectForPrompt = (items, budget, pinnedShare, preferred = [], preferredSh
   const relevance = options.relevance === true
   const cost = (m) => memoryLine(m).length + 1
   const chosen = new Set()
+  // Deduplicate only within one injection scope; keep priority and the stored rows intact.
+  const sentLines = new Set()
   let used = 0
   const take = (m, cap) => {
-    const c = cost(m)
-    if (chosen.has(m) || used + c > cap) return
+    const line = memoryLine(m)
+    const c = line.length + 1
+    if (sentLines.has(line) || used + c > cap) return false
+    sentLines.add(line)
     chosen.add(m)
     used += c
+    return true
   }
   const isPolicy = (m) => m.pinned === true && m.kind === 'policy'
   const pinned = items.filter((m) => m.pinned === true).sort(newestFirst)
@@ -3406,8 +3411,7 @@ const selectForPrompt = (items, budget, pinnedShare, preferred = [], preferredSh
   for (const m of preferred) {
     const c = cost(m)
     if (chosen.has(m) || relevantUsed + c > relevantCap || used + c > budget) continue
-    take(m, budget)
-    relevantUsed += c
+    if (take(m, budget)) relevantUsed += c
   }
   if (options.core !== true) loose.forEach((m) => take(m, budget))
   // Of the budget left free (few free memories): pinned ones are put back into it — but never with a relevance
