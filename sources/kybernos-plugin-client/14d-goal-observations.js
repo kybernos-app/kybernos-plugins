@@ -243,8 +243,20 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
       } catch (e) { text = String(d) }
       return (d > 0 ? '+' : '') + text + ' %'
     }
+    const kbGoalMediaRule = rule => rule === 'vision' || rule === 'sound'
+    const kbGoalMediaUnit = rule => rule === 'vision' ? ' %' : rule === 'sound' ? ' dBFS' : ''
+    const kbGoalMediaNames = () => ({
+      'local-images': kbe('Two images', 'Deux images'),
+      'local-video': kbe('Video file', 'Fichier vidéo'),
+      'local-screen': kbe('Screen or window', 'Écran ou fenêtre'),
+      'local-camera': kbe('Camera', 'Caméra'),
+      'local-audio': kbe('Audio file', 'Fichier audio'),
+      'local-mic': kbe('Microphone', 'Microphone')
+    })
+    const kbGoalMediaLabel = rule => rule === 'vision' ? kbe('Visual change', 'Changement visuel') : kbe('Sound level', 'Niveau sonore')
     const kbGoalRuleText = (rule, threshold) => {
       const t = typeof threshold === 'number' && Number.isFinite(threshold) ? threshold : 0
+      if (kbGoalMediaRule(rule)) return kbGoalMediaLabel(rule) + ' ≥ ' + t + kbGoalMediaUnit(rule)
       if (rule === 'variation') return kbe('Variation', 'Variation') + ' ≥ ' + String(t) + ' %'
       if (rule === 'trend') return t > 0 ? kbe('Trend', 'Tendance') + ' ≥ ' + String(t) + ' %' : kbe('Trend (direction)', 'Tendance (direction)')
       return kbe('Text change', 'Changement de texte')
@@ -263,6 +275,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
       const [rowErr, setRowErr] = React.useState(null)
       const [noteDrafts, setNoteDrafts] = React.useState({})
       const [confirmId, setConfirmId] = React.useState('')
+      const [mediaId, setMediaId] = React.useState('')
       const [analysis, setAnalysis] = React.useState({})
       const aliveRef = React.useRef(true)
       const revRef = React.useRef(-1)
@@ -273,7 +286,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
       }, [])
       React.useEffect(() => {
         setData(null); setLoadErr(''); setForm(null); setFormErr(''); setBusyKey(''); setRowErr(null)
-        setNoteDrafts({}); setConfirmId(''); setAnalysis({})
+        setNoteDrafts({}); setConfirmId(''); setMediaId(''); setAnalysis({})
         revRef.current = -1; lockRef.current = false
       }, [wid])
       React.useEffect(() => {
@@ -317,6 +330,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
       const goals = data && Array.isArray(data.goals) ? data.goals : []
       const sources = data && Array.isArray(data.sources) ? data.sources : []
       const watching = goals.some(g => g && g.mode === 'watch')
+      React.useEffect(() => { setMediaId('') }, [data?.rev])
       React.useEffect(() => {
         if (!watching) return undefined
         const timer = setInterval(silentRefresh, 15000)
@@ -325,7 +339,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
       if (wid === '') return null
 
       const base = kbApiBase() + '/goal-observations'
-      const anyBusy = busyKey !== ''
+      const anyBusy = busyKey !== '' || mediaId !== ''
       const begin = (key) => { if (lockRef.current) return false; lockRef.current = true; setBusyKey(key); return true }
       const end = () => { lockRef.current = false; setBusyKey('') }
       const handleOpenSources = () => { try { if (openSources) openSources() } catch (e) { /* navigation is optional */ } }
@@ -350,6 +364,8 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
         } catch (e) { return { ok: false, error: 'unavailable' } }
       }
       const sourceName = (id) => {
+        const names = kbGoalMediaNames()
+        if (Object.hasOwn(names, id)) return names[id]
         for (const s of sources) if (s && s.id === id) return typeof s.name === 'string' && s.name !== '' ? s.name : kbe('Unknown source', 'Source inconnue')
         return kbe('Unknown source', 'Source inconnue')
       }
@@ -368,7 +384,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
       }
       const openEdit = (row) => {
         setRowErr(null); setFormErr(''); setConfirmId('')
-        const rule = row.rule === 'variation' || row.rule === 'trend' ? row.rule : 'change'
+        const rule = row.rule
         const t = typeof row.threshold === 'number' && Number.isFinite(row.threshold) ? row.threshold : 0
         setForm({
           id: row.id,
@@ -377,7 +393,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
           sourceIds: Array.isArray(row.sourceIds) ? row.sourceIds.slice() : [],
           link: kbGoalLinkKeyForRow(row, nativeGoals),
           rule,
-          threshold: rule === 'change' ? '' : (t > 0 ? String(t) : ''),
+          threshold: rule === 'change' || (rule === 'trend' && !t) ? '' : String(t),
           path: typeof row.path === 'string' ? row.path : '',
           intervalSec: String(typeof row.intervalSec === 'number' && Number.isFinite(row.intervalSec) ? row.intervalSec : 300),
           wasWatch: row.mode === 'watch',
@@ -400,7 +416,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
         if (!form || !data) return
         const name = String(form.name === undefined || form.name === null ? '' : form.name).trim()
         const sourceIds = Array.isArray(form.sourceIds) ? form.sourceIds.slice() : []
-        const rule = form.rule === 'variation' || form.rule === 'trend' ? form.rule : 'change'
+        const rule = form.rule
         const path = String(form.path === undefined || form.path === null ? '' : form.path).trim()
         const intervalText = String(form.intervalSec === undefined || form.intervalSec === null ? '' : form.intervalSec).trim()
         const intervalSec = Number(intervalText)
@@ -411,6 +427,8 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
         }
         if (name === '') { setFormErr(kbGoalErrText('invalid-name')); return }
         if (sourceIds.length === 0) { setFormErr(kbGoalErrText('invalid-sources')); return }
+        if (rule === 'vision' && !(threshold > 0 && threshold <= 100)) { setFormErr(kbe('Enter a percentage above 0 and up to 100.', 'Saisis un pourcentage supérieur à 0 et inférieur ou égal à 100.')); return }
+        if (rule === 'sound' && !(threshold > -100 && threshold <= 0)) { setFormErr(kbe('Use a level above −100 and up to 0 dBFS.', 'Choisis un niveau supérieur à −100 et inférieur ou égal à 0 dBFS.')); return }
         if (rule === 'variation' && !(Number.isFinite(threshold) && threshold > 0 && threshold <= 1e9)) { setFormErr(kbGoalErrText('invalid-threshold')); return }
         if (rule === 'trend' && !(Number.isFinite(threshold) && threshold >= 0 && threshold <= 1e9)) { setFormErr(kbGoalErrText('invalid-threshold')); return }
         if (path.length > 200) { setFormErr(kbGoalErrText('invalid-path')); return }
@@ -436,11 +454,13 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
         }
         end()
       }
-      const runAction = async (row, action) => {
+      const runAction = async (row, action, fields) => {
         if (!row || !row.id) return
         if (!begin(row.id + ':' + action)) return
         setRowErr(null)
-        const j = await send({ action, id: row.id })
+        const j = await send({ action, id: row.id, ...fields })
+        if (aliveRef.current && action === 'prepare-media' && j.ok && j.rev === revRef.current) setMediaId(row.id)
+        if (aliveRef.current && j.ok && (action === 'media' || action === 'pause')) setMediaId('')
         if (aliveRef.current && !j.ok) setRowErr({ id: row.id, error: j.error })
         end()
       }
@@ -501,6 +521,13 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
         const srcs = sources.slice()
         for (const sid of form.sourceIds) if (!srcs.some(s => s && s.id === sid)) srcs.push({ id: sid, name: kbe('Unknown source', 'Source inconnue'), kind: '', enabled: false, available: false, missing: true })
         const rule = form.rule
+        const media = kbGoalMediaRule(rule)
+        const chooseInput = e => {
+          const id = e.target.value
+          const next = !id ? 'change' : ['local-mic', 'local-audio'].includes(id) ? 'sound' : 'vision'
+          setForm({ ...form, sourceIds: id ? [id] : [], rule: next, path: '', intervalSec: '300', threshold: next === 'vision' ? '10' : next === 'sound' ? '-30' : '' })
+          setFormErr('')
+        }
         const numeric = rule === 'variation' || rule === 'trend'
         const every = kbGoalEvery(form.intervalSec)
         const usableCount = srcs.filter(s => s && s.enabled === true && s.available !== false && !s.missing).length
@@ -518,15 +545,23 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
           h('h4', { className: 'kbgoalobs-form-title', 'data-kb': 'goalobs-form-title' }, editing ? kbe('Edit observation', 'Modifier l’observation') : kbe('New observation', 'Nouvelle observation')),
           h('label', { className: 'kbgoalobs-field' },
             h('span', { className: 'kbgoalobs-field-label' }, kbe('Name', 'Nom')),
-            h('input', { className: 'kbgoalobs-input', type: 'text', 'data-kb': 'goalobs-name', value: form.name, maxLength: 120, autoComplete: 'off', placeholder: kbe('e.g. Price against my savings goal', 'Ex. prix face à mon objectif d’épargne'), onChange: e => setField('name', e.target.value) })),
-          h('fieldset', { className: 'kbgoalobs-fieldset' },
+            h('input', { className: 'kbgoalobs-input', type: 'text', 'data-kb': 'goalobs-name', value: form.name, maxLength: 120, autoComplete: 'off', placeholder: media ? (rule === 'sound' ? kbe('e.g. Studio sound check', 'Ex. niveau sonore du studio') : kbe('e.g. Compare two views', 'Ex. comparer deux vues')) : kbe('e.g. Price against my savings goal', 'Ex. prix face à mon objectif d’épargne'), onChange: e => setField('name', e.target.value) })),
+          h('label', { className: 'kbgoalobs-field' },
+            h('span', { className: 'kbgoalobs-field-label' }, kbe('Input', 'Entrée')),
+            h('select', { className: 'kbgoalobs-input', 'data-kb': 'goalobs-input', value: media ? form.sourceIds[0] : '', disabled: editing, onChange: chooseInput },
+              h('option', { value: '' }, kbe('Workspace feeds', 'Flux de l’espace')),
+              Object.entries(kbGoalMediaNames()).map(([id, name]) => h('option', { key: id, value: id }, name)))),
+          media ? h('label', { className: 'kbgoalobs-field' },
+            h('span', { className: 'kbgoalobs-field-label' }, kbGoalMediaLabel(rule) + ' · ' + kbe('Alert threshold', 'Seuil d’alerte') + ' (' + kbGoalMediaUnit(rule).trim() + ')'),
+            h('input', { className: 'kbgoalobs-input', 'data-kb': 'goalobs-threshold', type: 'number', step: 'any', min: rule === 'vision' ? 0.01 : -99.99, max: rule === 'vision' ? 100 : 0, value: form.threshold, onChange: e => setField('threshold', e.target.value) }),
+            h('span', { className: 'kbgoalobs-hint' }, rule === 'vision' ? kbe('Largest share of pixels that change in brightness. No object recognition.', 'Part maximale de pixels dont la luminosité change. Pas de reconnaissance d’objets.') : kbe('Highest short-term RMS level. Closer to 0 means louder. No transcription.', 'Niveau RMS maximal sur de courts extraits. Plus il est proche de 0, plus le son est fort. Aucune transcription.'))) : h('fieldset', { className: 'kbgoalobs-fieldset' },
             h('legend', { className: 'kbgoalobs-legend' }, kbe('Sources', 'Sources'), h('span', { className: 'kbgoalobs-hint' }, kbe('enabled and available only', 'activées et disponibles uniquement'))),
             srcs.length === 0
               ? h('div', { className: 'kbgoalobs-hint', 'data-kb': 'goalobs-no-sources' }, kbe('No web stream, audio stream, MQTT or webhook source in this workspace yet.', 'Aucune source flux web, flux audio, MQTT ou webhook dans cet espace pour le moment.'))
               : h('div', { className: 'kbgoalobs-sources', 'data-kb': 'goalobs-sources', role: 'group', 'aria-label': kbe('Sources to observe', 'Sources à observer') }, srcs.map(renderSourceRow)),
             srcs.length > 0 && usableCount === 0 ? h('p', { className: 'kbgoalobs-hint' }, kbe('Enable a source in Sources first; a paused or unavailable source cannot be observed.', 'Active d’abord une source dans Sources ; une source en pause ou indisponible ne peut pas être observée.')) : null,
             openSources ? h('div', { className: 'kbgoalobs-sources-foot' }, h('button', { type: 'button', className: 'kbgoalobs-btn quiet sm', 'data-kb': 'goalobs-open-sources', onClick: handleOpenSources }, kbe('Open Sources', 'Ouvrir Sources'))) : null),
-          h('div', { className: 'kbgoalobs-row' },
+          media ? null : h('div', { className: 'kbgoalobs-row' },
             h('label', { className: 'kbgoalobs-field' },
               h('span', { className: 'kbgoalobs-field-label' }, kbe('Rule', 'Règle')),
               h('select', { className: 'kbgoalobs-input', 'data-kb': 'goalobs-rule', value: rule, onChange: e => setField('rule', e.target.value) },
@@ -537,24 +572,24 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
               h('span', { className: 'kbgoalobs-field-label' }, kbe('Threshold (%)', 'Seuil (%)')),
               h('input', { className: 'kbgoalobs-input', type: 'number', inputMode: 'decimal', step: 'any', min: '0', 'data-kb': 'goalobs-threshold', value: form.threshold, disabled: !numeric, placeholder: rule === 'variation' ? '2' : (rule === 'trend' ? kbe('optional', 'facultatif') : '—'), onChange: e => setField('threshold', e.target.value) }),
               h('span', { className: 'kbgoalobs-hint' }, numeric ? kbe('Percent move that raises an alert.', 'Variation en pourcentage qui déclenche une alerte.') : kbe('Not used for a text change.', 'Inutilisé pour un changement de texte.')))),
-          h('label', { className: 'kbgoalobs-field' },
+          media ? null : h('label', { className: 'kbgoalobs-field' },
             h('span', { className: 'kbgoalobs-field-label' }, kbe('Numeric JSON path (optional)', 'Chemin JSON numérique (facultatif)')),
             h('input', { className: 'kbgoalobs-input', type: 'text', 'data-kb': 'goalobs-path', value: form.path, disabled: !numeric, maxLength: 200, autoComplete: 'off', placeholder: 'price', onChange: e => setField('path', e.target.value) }),
             h('span', { className: 'kbgoalobs-hint' }, numeric
               ? kbe('Dotted path in a JSON answer (e.g. result.price). Empty reads a plain number or the “price” field.', 'Chemin en points dans une réponse JSON (ex. result.price). Vide : lit un nombre brut ou le champ « price ».')
               : kbe('The source text is compared as-is.', 'Le texte de la source est comparé tel quel.'))),
-          h('div', { className: 'kbgoalobs-row' },
+          h('div', { className: media ? 'kbgoalobs-block' : 'kbgoalobs-row' },
             h('label', { className: 'kbgoalobs-field' },
               h('span', { className: 'kbgoalobs-field-label' }, kbe('Linked goal (optional)', 'Objectif lié (facultatif)')),
               h('select', { className: 'kbgoalobs-input', 'data-kb': 'goalobs-goal', value: form.link, onChange: e => setField('link', e.target.value) },
                 h('option', { value: '' }, kbe('None — standalone observation', 'Aucun — observation autonome')),
                 linkOpts.map(o => h('option', { key: o.key, value: o.key }, o.label)))),
-            h('label', { className: 'kbgoalobs-field' },
+            media ? null : h('label', { className: 'kbgoalobs-field' },
               h('span', { className: 'kbgoalobs-field-label' }, kbe('Interval (seconds)', 'Intervalle (secondes)')),
               h('input', { className: 'kbgoalobs-input', type: 'number', inputMode: 'numeric', step: '1', min: '60', max: '86400', 'data-kb': 'goalobs-interval', value: form.intervalSec, onChange: e => setField('intervalSec', e.target.value) }),
               h('span', { className: 'kbgoalobs-hint', 'data-kb': 'goalobs-interval-hint' }, every ? kbe('Every ' + every + ' while watching.', 'Toutes les ' + every + ' en suivi.') : kbe('60 to 86400 seconds.', 'De 60 à 86 400 secondes.')))),
           h('p', { className: 'kbgoalobs-hint', 'data-kb': 'goalobs-form-hint' },
-            rule === 'change'
+            media ? kbe('Manual only. Creating an observation does not open a file or start a device.', 'Mode manuel uniquement. Créer une observation n’ouvre aucun fichier et n’active aucun appareil.') : rule === 'change'
               ? kbe('The first reading is the baseline. Each change raises an alert.', 'La première lecture sert de référence. Chaque changement déclenche une alerte.')
               : rule === 'trend'
                 ? kbe('Compares up to five readings per source. Leave the threshold blank for direction only, without alerts.', 'Compare jusqu’à cinq relevés par source. Laisse le seuil vide pour suivre la tendance sans alerte.')
@@ -571,7 +606,8 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
         const history = Array.isArray(row.history) ? row.history : []
         const notes = Array.isArray(row.notes) ? row.notes : []
         const sourceIds = Array.isArray(row.sourceIds) ? row.sourceIds : []
-        const rule = row.rule === 'variation' || row.rule === 'trend' ? row.rule : 'change'
+        const rule = row.rule
+        const media = kbGoalMediaRule(rule)
         const threshold = typeof row.threshold === 'number' && Number.isFinite(row.threshold) ? row.threshold : 0
         const intervalSec = typeof row.intervalSec === 'number' && Number.isFinite(row.intervalSec) ? row.intervalSec : 300
         const every = kbGoalEvery(intervalSec)
@@ -601,17 +637,21 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
               h('h4', { className: 'kbgoalobs-item-name', 'data-kb': 'goalobs-item-name' }, typeof row.name === 'string' ? row.name : ''),
               h('span', { className: 'kbgoalobs-pill' + (mode === 'watch' ? ' on' : mode === 'paused' ? ' off' : ''), 'data-kb': 'goalobs-mode', 'data-mode': mode }, mode === 'watch' ? kbe('Periodic', 'Périodique') : mode === 'paused' ? kbe('Paused', 'En pause') : kbe('Manual', 'Manuel'))),
             h('div', { className: 'kbgoalobs-actions' },
-              mode === 'manual' ? h('button', { type: 'button', className: 'kbgoalobs-btn pri', 'data-kb': 'goalobs-sample', disabled: anyBusy, onClick: () => runAction(row, 'sample') }, Icon('eye', 14), busy === 'sample' ? kbe('Reading…', 'Lecture…') : kbe('Read now', 'Lire maintenant')) : null,
-              mode === 'watch' ? h('button', { type: 'button', className: 'kbgoalobs-btn', 'data-kb': 'goalobs-pause', disabled: anyBusy, onClick: () => runAction(row, 'pause') }, Icon('pause', 13), busy === 'pause' ? kbe('Pausing…', 'Mise en pause…') : kbe('Pause', 'Mettre en pause')) : null,
+              mode === 'manual' ? h('button', { type: 'button', className: 'kbgoalobs-btn pri', 'data-kb': 'goalobs-sample', disabled: anyBusy || (media && !!form), onClick: () => {
+                if (!media) return runAction(row, 'sample')
+                setConfirmId(''); return runAction(row, 'prepare-media', { sourceId: sourceIds[0] })
+              } }, Icon('eye', 14), media ? kbe('Prepare check', 'Préparer la mesure') : busy === 'sample' ? kbe('Reading…', 'Lecture…') : kbe('Read now', 'Lire maintenant')) : null,
+              mode === 'watch' || (media && mode === 'manual') ? h('button', { type: 'button', className: 'kbgoalobs-btn', 'data-kb': 'goalobs-pause', disabled: anyBusy, onClick: () => runAction(row, 'pause') }, Icon('pause', 13), busy === 'pause' ? kbe('Pausing…', 'Mise en pause…') : kbe('Pause', 'Mettre en pause')) : null,
               mode === 'paused' ? h('button', { type: 'button', className: 'kbgoalobs-btn', 'data-kb': 'goalobs-manual', disabled: anyBusy, onClick: () => runAction(row, 'manual') }, Icon('eye', 14), busy === 'manual' ? kbe('Resuming…', 'Reprise…') : kbe('Resume manual', 'Reprendre en manuel')) : null,
-              mode !== 'watch' ? h('button', { type: 'button', className: mode === 'paused' ? 'kbgoalobs-btn pri' : 'kbgoalobs-btn', 'data-kb': 'goalobs-watch', disabled: anyBusy, onClick: () => runAction(row, 'watch') }, Icon('play', 13), busy === 'watch' ? kbe('Starting…', 'Démarrage…') : kbe('Start periodic checks', 'Démarrer le suivi périodique')) : null,
+              !media && mode !== 'watch' ? h('button', { type: 'button', className: mode === 'paused' ? 'kbgoalobs-btn pri' : 'kbgoalobs-btn', 'data-kb': 'goalobs-watch', disabled: anyBusy, onClick: () => runAction(row, 'watch') }, Icon('play', 13), busy === 'watch' ? kbe('Starting…', 'Démarrage…') : kbe('Start periodic checks', 'Démarrer le suivi périodique')) : null,
               h('button', { type: 'button', className: 'kbgoalobs-btn', 'data-kb': 'goalobs-edit', disabled: anyBusy || form !== null, onClick: () => openEdit(row) }, Icon('pencil', 13), kbe('Edit', 'Modifier')),
               h('button', { type: 'button', className: 'kbgoalobs-btn', 'data-kb': 'goalobs-analyze', disabled: anyBusy || history.length === 0, 'aria-expanded': confirmId === row.id ? 'true' : 'false', title: history.length === 0 ? kbe('Run Read now first: there is no observation data yet.', 'Lance d’abord Lire maintenant : il n’y a pas encore de données d’observation.') : undefined, onClick: () => { if (!anyBusy && history.length > 0) setConfirmId(confirmId === row.id ? '' : row.id) } }, Icon('sparkles', 13), kbe('AI summary', 'Résumé IA')))),
+          media && mediaId === row.id && mode === 'manual' ? h(KbGoalMediaReview, { key: wid + row.id + ':' + data.rev, row, rev: data.rev, busy: !!busyKey, close: () => setMediaId(''), save: fields => runAction(row, 'media', fields) }) : null,
           h('div', { className: 'kbgoalobs-meta', 'data-kb': 'goalobs-meta' },
             h('span', { className: 'kbgoalobs-meta-item' }, kbe('Sources', 'Sources') + ' ', h('span', { className: 'kbgoalobs-meta-v' }, names || '—')),
             h('span', { className: 'kbgoalobs-meta-item' }, kbe('Rule', 'Règle') + ' ', h('span', { className: 'kbgoalobs-meta-v' }, kbGoalRuleText(rule, threshold))),
             rule !== 'change' && typeof row.path === 'string' && row.path !== '' ? h('span', { className: 'kbgoalobs-meta-item' }, kbe('Path', 'Chemin') + ' ', h('span', { className: 'kbgoalobs-meta-v' }, row.path)) : null,
-            h('span', { className: 'kbgoalobs-meta-item' }, kbe('Interval', 'Intervalle') + ' ', h('span', { className: 'kbgoalobs-meta-v' }, every))),
+            media ? null : h('span', { className: 'kbgoalobs-meta-item' }, kbe('Interval', 'Intervalle') + ' ', h('span', { className: 'kbgoalobs-meta-v' }, every))),
           row.sessionId ? h('div', { className: 'kbgoalobs-meta', 'data-kb': 'goalobs-item-goal' }, h('span', { className: 'kbgoalobs-meta-item' }, kbe('Linked goal', 'Objectif lié') + ' ', h('span', { className: 'kbgoalobs-meta-v' }, rowLinkedLabel(row)))) : null,
           h('div', { className: 'kbgoalobs-last' },
             h('span', { className: 'kbgoalobs-last-main', 'data-kb': 'goalobs-last' }, Icon('clock', 13), lastCheckAt > 0 ? kbe('Last check ', 'Dernière vérification ') + kbGoalWhen(lastCheckAt) : kbe('Never checked', 'Jamais vérifiée')),
@@ -649,10 +689,10 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
                 return h('div', { key: String(i) + ':' + String(at), className: 'kbgoalobs-hrow' + (alert ? ' alert' : ''), role: 'listitem', 'data-kb': 'goalobs-history-row', 'data-kind': kind, 'data-alert': alert ? 'true' : 'false', 'data-source-id': entry && typeof entry.sourceId === 'string' ? entry.sourceId : '' },
                   h('time', { className: 'kbgoalobs-time', dateTime: kbGoalIso(at) }, kbGoalWhen(at)),
                   h('span', { className: 'kbgoalobs-hsource' }, sourceName(entry ? entry.sourceId : '')),
-                  h('span', { className: 'kbgoalobs-hkind' }, kbGoalKindWord(kind)),
-                  typeof s.value === 'number' && Number.isFinite(s.value) ? h('span', { className: 'kbgoalobs-hnum', 'data-kb': 'goalobs-value' }, String(s.value)) : null,
+                  h('span', { className: 'kbgoalobs-hkind' }, media ? kbGoalMediaLabel(kind) : kbGoalKindWord(kind)),
+                  typeof s.value === 'number' && Number.isFinite(s.value) ? h('span', { className: 'kbgoalobs-hnum', 'data-kb': 'goalobs-value' }, String(s.value) + kbGoalMediaUnit(kind)) : null,
                   typeof s.deltaPct === 'number' && Number.isFinite(s.deltaPct) ? h('span', { className: 'kbgoalobs-hnum', 'data-kb': 'goalobs-delta' }, kbGoalPct(s.deltaPct)) : null,
-                  typeof s.count === 'number' && Number.isFinite(s.count) ? h('span', { className: 'kbgoalobs-hnum', 'data-kb': 'goalobs-count' }, kbe('window ', 'fenêtre ') + String(s.count)) : null,
+                  !media && typeof s.count === 'number' && Number.isFinite(s.count) ? h('span', { className: 'kbgoalobs-hnum', 'data-kb': 'goalobs-count' }, kbe('window ', 'fenêtre ') + String(s.count)) : null,
                   alert ? h('span', { className: 'kbgoalobs-alerttag', 'data-kb': 'goalobs-alert' }, kbe('Alert', 'Alerte')) : null)
               }))),
           h('div', { className: 'kbgoalobs-block' },
@@ -675,7 +715,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
         h('div', { className: 'kbgoalobs-head' },
           h('div', { className: 'kbgoalobs-heading' },
             h('h3', { className: 'kbgoalobs-title' }, Icon('target', 16), h('span', null, kbe('Goal observations', 'Observations d’objectifs')), data && goals.length > 0 ? h('span', { className: 'kbgoalobs-total', 'data-kb': 'goalobs-total' }, String(goals.length)) : null),
-            h('p', { className: 'kbgoalobs-sub' }, kbe('Read sources on demand or start periodic checks while Kybernos is running.', 'Lis tes sources à la demande ou active le suivi périodique pendant que Kybernos fonctionne.'))),
+            h('p', { className: 'kbgoalobs-sub' }, kbe('Check a feed, compare images or measure sound. Only feeds support periodic checks.', 'Consulte un flux, compare des images ou mesure un son. Seuls les flux acceptent le suivi périodique.'))),
           h('div', { className: 'kbgoalobs-head-acts' },
             h('button', { type: 'button', className: 'kbgoalobs-btn quiet', 'data-kb': 'goalobs-reload', disabled: loadErr === '' && data === null, 'aria-label': kbe('Reload observations', 'Actualiser les observations'), title: kbe('Reload', 'Actualiser'), onClick: () => { setLoadErr(''); setReloadTick(x => x + 1) } }, Icon('refresh', 14)),
             h('button', { type: 'button', className: 'kbgoalobs-btn pri', 'data-kb': 'goalobs-new', disabled: !data || anyBusy || form !== null, onClick: openNew }, Icon('plus', 14), kbe('New observation', 'Nouvelle observation')))),
@@ -684,6 +724,6 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
         data === null
           ? (loadErr === '' ? h('div', { className: 'kbgoalobs-loading', 'data-kb': 'goalobs-loading', role: 'status' }, kbe('Loading…', 'Chargement…')) : null)
           : goals.length === 0
-            ? (form ? null : h('div', { className: 'kbgoalobs-empty', 'data-kb': 'goalobs-empty' }, kbe('Choose sources and a rule to get started. New observations start in manual mode.', 'Choisis tes sources et une règle. Chaque observation démarre en mode manuel.')))
+            ? (form ? null : h('div', { className: 'kbgoalobs-empty', 'data-kb': 'goalobs-empty' }, kbe('Choose a workspace feed, a file or a device. All observations start in manual mode.', 'Choisis un flux de l’espace, un fichier ou un appareil. Chaque observation démarre en mode manuel.')))
             : h('div', { className: 'kbgoalobs-list', 'data-kb': 'goalobs-list' }, goals.map(renderItem)))
     }

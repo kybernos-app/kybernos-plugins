@@ -32,10 +32,12 @@ const validId = x => typeof x === 'string' && /^[A-Za-z0-9_.-]{1,80}$/.test(x) &
 const validName = x => typeof x === 'string' && x.length > 0 && x.length <= 120 && !control.test(x)
 const short = (x, max = 60) => (typeof x === 'string' ? x.replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, max) : '')
 
-const RULES = ['change', 'variation', 'trend']
+const MEDIA = { vision: ['images', 'video', 'screen', 'camera'], sound: ['audio', 'mic'] }
+const isMedia = rule => rule === 'vision' || rule === 'sound'
+const RULES = ['change', 'variation', 'trend', ...Object.keys(MEDIA)]
 const MODES = ['manual', 'watch', 'paused']
-const ACTIONS = ['create', 'edit', 'watch', 'pause', 'manual', 'sample', 'note']
-const KINDS = ['baseline', 'change', 'variation', 'trend', 'stable']
+const ACTIONS = ['create', 'edit', 'watch', 'pause', 'manual', 'sample', 'note', 'media', 'prepare-media']
+const KINDS = ['baseline', ...RULES, 'stable']
 const SOURCE_KINDS = ['web-stream', 'audio-stream', 'mqtt', 'webhook']
 const MAX_GOALS = 100
 const MAX_SOURCES = 20
@@ -51,7 +53,9 @@ const TASK_CONCURRENCY = 4 // native resolutions and goals in flight per tick
 const SAMPLE_CONCURRENCY = 4 // source reads in flight per goal
 
 const clampInterval = x => Number.isInteger(x) && x >= MIN_INTERVAL && x <= MAX_INTERVAL
-const validThreshold = (t, rule) => typeof t === 'number' && Number.isFinite(t) && t >= 0 && t <= 1e9 && (rule !== 'variation' || t > 0)
+const validThreshold = (t, rule) => Number.isFinite(t) && (rule === 'sound' ? t > -100 && t <= 0 : rule === 'vision' ? t > 0 && t <= 100 : t >= 0 && t <= 1e9 && (rule !== 'variation' || t > 0))
+const validMediaSource = (ids, rule) => Array.isArray(ids) && ids.length === 1 && MEDIA[rule].some(input => ids[0] === 'local-' + input)
+const validReading = (rule, value, count) => Number.isFinite(value) && (rule === 'sound' ? value >= -100 && value <= 0 : value >= 0 && value <= 100) && Number.isInteger(count) && count >= 1 && count <= 500
 const hashText = text => createHash('sha256').update(text, 'utf8').digest('hex')
 
 async function mapLimit (items, limit, fn) {
@@ -104,12 +108,14 @@ function validStored (g) {
   if (!RULES.includes(g.rule) || !validThreshold(g.threshold, g.rule)) return false
   if (typeof g.path !== 'string' || g.path.length > MAX_PATH || control.test(g.path)) return false
   if (!clampInterval(g.intervalSec) || !MODES.includes(g.mode)) return false
+  if (isMedia(g.rule) && (!validMediaSource(g.sourceIds, g.rule) || g.mode === 'watch' || g.path !== '')) return false
   if (!Array.isArray(g.notes) || g.notes.length > MAX_NOTES || !Array.isArray(g.history) || g.history.length > MAX_HISTORY) return false
   // Never recover a partially damaged native binding as an unconstrained watch.
   if (('sessionId' in g || 'goalId' in g) && (!validKey(g.sessionId) || !validKey(g.goalId))) return false
   if (!Number.isSafeInteger(g.epoch) || g.epoch < 1 || !Number.isFinite(g.lastCheckAt) || !obj(g.perSource)) return false
   if (!g.notes.every(n => typeof n?.text === 'string' && n.text.length <= MAX_NOTE && Number.isFinite(n.at))) return false
   if (!g.history.every(h => validId(h?.sourceId) && Number.isFinite(h.at) && normSignal(h.signal))) return false
+  if (isMedia(g.rule) && !g.history.every(h => h.sourceId === g.sourceIds[0] && h.signal.kind === g.rule && validReading(g.rule, h.signal.value, h.signal.count))) return false
   for (const [sid, checkpoint] of Object.entries(g.perSource)) {
     if (!g.sourceIds.includes(sid) || !obj(checkpoint) || !Number.isFinite(checkpoint.at) || !/^[a-f0-9]{64}$/.test(checkpoint.hash) || !obj(checkpoint.state)) return false
   }
@@ -217,7 +223,8 @@ export function createGoalObserver ({ home, sources, resolveGoal, now = Date.now
     return { ok: true, kind }
   }
 
-  function validateSourceIds (value, rows) {
+  function validateSourceIds (value, rows, rule) {
+    if (isMedia(rule)) return validMediaSource(value, rule) ? { ok: true, sourceIds: value.slice() } : fail('invalid-sources')
     if (!Array.isArray(value) || value.length < 1 || value.length > MAX_SOURCES) return fail('invalid-sources')
     const seen = new Set()
     for (const sid of value) {
@@ -391,13 +398,14 @@ export function createGoalObserver ({ home, sources, resolveGoal, now = Date.now
     if (action === 'create') {
       const name = cleanName(body.name)
       if (!name) return fail('invalid-name')
-      const srcs = validateSourceIds(body.sourceIds, rows)
-      if (!srcs.ok) return srcs
       const rule = body.rule === undefined ? 'change' : body.rule
       if (!RULES.includes(rule)) return fail('invalid-rule')
+      const srcs = validateSourceIds(body.sourceIds, rows, rule)
+      if (!srcs.ok) return srcs
       const threshold = body.threshold === undefined ? 0 : body.threshold
       if (!validThreshold(threshold, rule)) return fail('invalid-threshold')
       const path = body.path === undefined ? '' : body.path
+      if (isMedia(rule) && (path !== '' || body.threshold === undefined)) return fail('invalid-request')
       if (typeof path !== 'string' || path.length > MAX_PATH || control.test(path)) return fail('invalid-path')
       const intervalSec = body.intervalSec === undefined ? 300 : body.intervalSec
       if (!clampInterval(intervalSec)) return fail('invalid-interval')
@@ -415,7 +423,7 @@ export function createGoalObserver ({ home, sources, resolveGoal, now = Date.now
       // Recheck after the await: the workspace sources are still the same and valid.
       const ws2 = readSources(wid)
       if (!ws2 || ws2.ok !== true) return fail('source-unavailable')
-      const again = validateSourceIds(srcs.sourceIds, ws2.rows)
+      const again = validateSourceIds(srcs.sourceIds, ws2.rows, rule)
       if (!again.ok) return again
       item.goals.push(makeGoal({ name, sourceIds: srcs.sourceIds, rule, threshold, path, intervalSec, sessionId: sessionId.value, goalId: linkGoalId }, t))
       return commit()
@@ -427,10 +435,43 @@ export function createGoalObserver ({ home, sources, resolveGoal, now = Date.now
     if (!g) return fail('unknown-goal')
     const touch = () => { g.epoch++; g.updatedAt = t }
 
+    // The browser reviews one reading before posting. No media payload, device
+    // permission, path, client timestamp or client-supplied alert is accepted.
+    if (action === 'media' || action === 'prepare-media') {
+      if (!isMedia(g.rule) || g.mode !== 'manual') return fail('manual-mode-required')
+      const { sourceId, value, count } = body
+      const preparing = action === 'prepare-media'
+      const keys = ['action', 'workspaceId', 'rev', 'id', 'sourceId']
+      if (!preparing) {
+        if (body.confirmed !== true) return fail('confirmation-required')
+        if (!validReading(g.rule, value, count) || (sourceId === 'local-images' && count !== 1)) return fail('invalid-request')
+        keys.push('value', 'count', 'confirmed')
+      }
+      if (sourceId !== g.sourceIds[0] || Object.keys(body).some(k => !keys.includes(k))) return fail('invalid-request')
+      const native = await checkNative(wid, g)
+      if (!native.ok) return fail(native.error)
+      if (aborted || !readSources(wid)?.ok) return fail('unavailable')
+      const fresh = load()
+      const current = fresh.items[wid]
+      const goal = current?.goals.find(x => x.id === id)
+      if (!goal || current.rev !== rev || goal.epoch !== g.epoch || goal.mode !== 'manual') return fail('changed')
+      if (preparing) return snapshot(fresh, wid)
+      const at = now()
+      goal.history.push({ at, sourceId, signal: { kind: goal.rule, value, count, alert: value >= goal.threshold } })
+      goal.history = goal.history.slice(-MAX_HISTORY)
+      goal.lastCheckAt = goal.lastAt = goal.updatedAt = at
+      current.rev++
+      save(fresh)
+      return snapshot(fresh, wid)
+    }
+
     if (action === 'edit') {
       const next = {}
       if (body.name !== undefined) { const name = cleanName(body.name); if (!name) return fail('invalid-name'); next.name = name }
-      if (body.sourceIds !== undefined) { const srcs = validateSourceIds(body.sourceIds, rows); if (!srcs.ok) return srcs; next.sourceIds = srcs.sourceIds }
+      if (isMedia(g.rule) || isMedia(body.rule)) {
+        if ((body.rule !== undefined && body.rule !== g.rule) || (body.sourceIds !== undefined && body.sourceIds?.[0] !== g.sourceIds[0]) || (body.path !== undefined && body.path !== '')) return fail('invalid-request')
+      }
+      if (body.sourceIds !== undefined) { const srcs = validateSourceIds(body.sourceIds, rows, g.rule); if (!srcs.ok) return srcs; next.sourceIds = srcs.sourceIds }
       if (body.rule !== undefined) { if (!RULES.includes(body.rule)) return fail('invalid-rule'); next.rule = body.rule }
       if (body.threshold !== undefined) next.threshold = body.threshold
       if (body.path !== undefined) { if (typeof body.path !== 'string' || body.path.length > MAX_PATH || control.test(body.path)) return fail('invalid-path'); next.path = body.path }
@@ -460,7 +501,7 @@ export function createGoalObserver ({ home, sources, resolveGoal, now = Date.now
       if (!fitem || fitem.rev !== rev || !fg || fg.epoch !== g.epoch) return fail('changed')
       const ws2 = readSources(wid)
       if (!ws2 || ws2.ok !== true) return fail('source-unavailable')
-      const srcsNext = next.sourceIds === undefined ? { ok: true, sourceIds: fg.sourceIds.slice() } : validateSourceIds(next.sourceIds, ws2.rows)
+      const srcsNext = next.sourceIds === undefined ? { ok: true, sourceIds: fg.sourceIds.slice() } : validateSourceIds(next.sourceIds, ws2.rows, fg.rule)
       if (!srcsNext.ok) return srcsNext
       const ruleChanged = next.rule !== undefined && next.rule !== fg.rule
       const pathChanged = next.path !== undefined && next.path !== fg.path
@@ -490,6 +531,7 @@ export function createGoalObserver ({ home, sources, resolveGoal, now = Date.now
     }
 
     if (action === 'watch') {
+      if (isMedia(g.rule)) return fail('manual-mode-required')
       const linked = typeof g.sessionId === 'string' && g.sessionId.length > 0
       if (!linked && g.goalId) return fail('goal-required')
       let native = { ok: true, standalone: true }
@@ -561,7 +603,7 @@ export function createGoalObserver ({ home, sources, resolveGoal, now = Date.now
       if (!item || item.rev !== rev) return { fail: 'changed' }
       const g = item.goals.find(x => x.id === id)
       if (!g) return { fail: 'unknown-goal' }
-      if (g.mode !== 'manual') return { fail: 'manual-mode-required' }
+      if (g.mode !== 'manual' || isMedia(g.rule)) return { fail: 'manual-mode-required' }
       return { ok: true, goal: { epoch: g.epoch, sessionId: g.sessionId, goalId: g.goalId, sourceIds: g.sourceIds.slice() } }
     })
     if (pre.fail) return fail(pre.fail)

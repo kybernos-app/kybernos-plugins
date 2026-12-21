@@ -20244,8 +20244,20 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
       } catch (e) { text = String(d) }
       return (d > 0 ? '+' : '') + text + ' %'
     }
+    const kbGoalMediaRule = rule => rule === 'vision' || rule === 'sound'
+    const kbGoalMediaUnit = rule => rule === 'vision' ? ' %' : rule === 'sound' ? ' dBFS' : ''
+    const kbGoalMediaNames = () => ({
+      'local-images': kbe('Two images', 'Deux images'),
+      'local-video': kbe('Video file', 'Fichier vidéo'),
+      'local-screen': kbe('Screen or window', 'Écran ou fenêtre'),
+      'local-camera': kbe('Camera', 'Caméra'),
+      'local-audio': kbe('Audio file', 'Fichier audio'),
+      'local-mic': kbe('Microphone', 'Microphone')
+    })
+    const kbGoalMediaLabel = rule => rule === 'vision' ? kbe('Visual change', 'Changement visuel') : kbe('Sound level', 'Niveau sonore')
     const kbGoalRuleText = (rule, threshold) => {
       const t = typeof threshold === 'number' && Number.isFinite(threshold) ? threshold : 0
+      if (kbGoalMediaRule(rule)) return kbGoalMediaLabel(rule) + ' ≥ ' + t + kbGoalMediaUnit(rule)
       if (rule === 'variation') return kbe('Variation', 'Variation') + ' ≥ ' + String(t) + ' %'
       if (rule === 'trend') return t > 0 ? kbe('Trend', 'Tendance') + ' ≥ ' + String(t) + ' %' : kbe('Trend (direction)', 'Tendance (direction)')
       return kbe('Text change', 'Changement de texte')
@@ -20264,6 +20276,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
       const [rowErr, setRowErr] = React.useState(null)
       const [noteDrafts, setNoteDrafts] = React.useState({})
       const [confirmId, setConfirmId] = React.useState('')
+      const [mediaId, setMediaId] = React.useState('')
       const [analysis, setAnalysis] = React.useState({})
       const aliveRef = React.useRef(true)
       const revRef = React.useRef(-1)
@@ -20274,7 +20287,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
       }, [])
       React.useEffect(() => {
         setData(null); setLoadErr(''); setForm(null); setFormErr(''); setBusyKey(''); setRowErr(null)
-        setNoteDrafts({}); setConfirmId(''); setAnalysis({})
+        setNoteDrafts({}); setConfirmId(''); setMediaId(''); setAnalysis({})
         revRef.current = -1; lockRef.current = false
       }, [wid])
       React.useEffect(() => {
@@ -20318,6 +20331,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
       const goals = data && Array.isArray(data.goals) ? data.goals : []
       const sources = data && Array.isArray(data.sources) ? data.sources : []
       const watching = goals.some(g => g && g.mode === 'watch')
+      React.useEffect(() => { setMediaId('') }, [data?.rev])
       React.useEffect(() => {
         if (!watching) return undefined
         const timer = setInterval(silentRefresh, 15000)
@@ -20326,7 +20340,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
       if (wid === '') return null
 
       const base = kbApiBase() + '/goal-observations'
-      const anyBusy = busyKey !== ''
+      const anyBusy = busyKey !== '' || mediaId !== ''
       const begin = (key) => { if (lockRef.current) return false; lockRef.current = true; setBusyKey(key); return true }
       const end = () => { lockRef.current = false; setBusyKey('') }
       const handleOpenSources = () => { try { if (openSources) openSources() } catch (e) { /* navigation is optional */ } }
@@ -20351,6 +20365,8 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
         } catch (e) { return { ok: false, error: 'unavailable' } }
       }
       const sourceName = (id) => {
+        const names = kbGoalMediaNames()
+        if (Object.hasOwn(names, id)) return names[id]
         for (const s of sources) if (s && s.id === id) return typeof s.name === 'string' && s.name !== '' ? s.name : kbe('Unknown source', 'Source inconnue')
         return kbe('Unknown source', 'Source inconnue')
       }
@@ -20369,7 +20385,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
       }
       const openEdit = (row) => {
         setRowErr(null); setFormErr(''); setConfirmId('')
-        const rule = row.rule === 'variation' || row.rule === 'trend' ? row.rule : 'change'
+        const rule = row.rule
         const t = typeof row.threshold === 'number' && Number.isFinite(row.threshold) ? row.threshold : 0
         setForm({
           id: row.id,
@@ -20378,7 +20394,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
           sourceIds: Array.isArray(row.sourceIds) ? row.sourceIds.slice() : [],
           link: kbGoalLinkKeyForRow(row, nativeGoals),
           rule,
-          threshold: rule === 'change' ? '' : (t > 0 ? String(t) : ''),
+          threshold: rule === 'change' || (rule === 'trend' && !t) ? '' : String(t),
           path: typeof row.path === 'string' ? row.path : '',
           intervalSec: String(typeof row.intervalSec === 'number' && Number.isFinite(row.intervalSec) ? row.intervalSec : 300),
           wasWatch: row.mode === 'watch',
@@ -20401,7 +20417,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
         if (!form || !data) return
         const name = String(form.name === undefined || form.name === null ? '' : form.name).trim()
         const sourceIds = Array.isArray(form.sourceIds) ? form.sourceIds.slice() : []
-        const rule = form.rule === 'variation' || form.rule === 'trend' ? form.rule : 'change'
+        const rule = form.rule
         const path = String(form.path === undefined || form.path === null ? '' : form.path).trim()
         const intervalText = String(form.intervalSec === undefined || form.intervalSec === null ? '' : form.intervalSec).trim()
         const intervalSec = Number(intervalText)
@@ -20412,6 +20428,8 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
         }
         if (name === '') { setFormErr(kbGoalErrText('invalid-name')); return }
         if (sourceIds.length === 0) { setFormErr(kbGoalErrText('invalid-sources')); return }
+        if (rule === 'vision' && !(threshold > 0 && threshold <= 100)) { setFormErr(kbe('Enter a percentage above 0 and up to 100.', 'Saisis un pourcentage supérieur à 0 et inférieur ou égal à 100.')); return }
+        if (rule === 'sound' && !(threshold > -100 && threshold <= 0)) { setFormErr(kbe('Use a level above −100 and up to 0 dBFS.', 'Choisis un niveau supérieur à −100 et inférieur ou égal à 0 dBFS.')); return }
         if (rule === 'variation' && !(Number.isFinite(threshold) && threshold > 0 && threshold <= 1e9)) { setFormErr(kbGoalErrText('invalid-threshold')); return }
         if (rule === 'trend' && !(Number.isFinite(threshold) && threshold >= 0 && threshold <= 1e9)) { setFormErr(kbGoalErrText('invalid-threshold')); return }
         if (path.length > 200) { setFormErr(kbGoalErrText('invalid-path')); return }
@@ -20437,11 +20455,13 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
         }
         end()
       }
-      const runAction = async (row, action) => {
+      const runAction = async (row, action, fields) => {
         if (!row || !row.id) return
         if (!begin(row.id + ':' + action)) return
         setRowErr(null)
-        const j = await send({ action, id: row.id })
+        const j = await send({ action, id: row.id, ...fields })
+        if (aliveRef.current && action === 'prepare-media' && j.ok && j.rev === revRef.current) setMediaId(row.id)
+        if (aliveRef.current && j.ok && (action === 'media' || action === 'pause')) setMediaId('')
         if (aliveRef.current && !j.ok) setRowErr({ id: row.id, error: j.error })
         end()
       }
@@ -20502,6 +20522,13 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
         const srcs = sources.slice()
         for (const sid of form.sourceIds) if (!srcs.some(s => s && s.id === sid)) srcs.push({ id: sid, name: kbe('Unknown source', 'Source inconnue'), kind: '', enabled: false, available: false, missing: true })
         const rule = form.rule
+        const media = kbGoalMediaRule(rule)
+        const chooseInput = e => {
+          const id = e.target.value
+          const next = !id ? 'change' : ['local-mic', 'local-audio'].includes(id) ? 'sound' : 'vision'
+          setForm({ ...form, sourceIds: id ? [id] : [], rule: next, path: '', intervalSec: '300', threshold: next === 'vision' ? '10' : next === 'sound' ? '-30' : '' })
+          setFormErr('')
+        }
         const numeric = rule === 'variation' || rule === 'trend'
         const every = kbGoalEvery(form.intervalSec)
         const usableCount = srcs.filter(s => s && s.enabled === true && s.available !== false && !s.missing).length
@@ -20519,15 +20546,23 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
           h('h4', { className: 'kbgoalobs-form-title', 'data-kb': 'goalobs-form-title' }, editing ? kbe('Edit observation', 'Modifier l’observation') : kbe('New observation', 'Nouvelle observation')),
           h('label', { className: 'kbgoalobs-field' },
             h('span', { className: 'kbgoalobs-field-label' }, kbe('Name', 'Nom')),
-            h('input', { className: 'kbgoalobs-input', type: 'text', 'data-kb': 'goalobs-name', value: form.name, maxLength: 120, autoComplete: 'off', placeholder: kbe('e.g. Price against my savings goal', 'Ex. prix face à mon objectif d’épargne'), onChange: e => setField('name', e.target.value) })),
-          h('fieldset', { className: 'kbgoalobs-fieldset' },
+            h('input', { className: 'kbgoalobs-input', type: 'text', 'data-kb': 'goalobs-name', value: form.name, maxLength: 120, autoComplete: 'off', placeholder: media ? (rule === 'sound' ? kbe('e.g. Studio sound check', 'Ex. niveau sonore du studio') : kbe('e.g. Compare two views', 'Ex. comparer deux vues')) : kbe('e.g. Price against my savings goal', 'Ex. prix face à mon objectif d’épargne'), onChange: e => setField('name', e.target.value) })),
+          h('label', { className: 'kbgoalobs-field' },
+            h('span', { className: 'kbgoalobs-field-label' }, kbe('Input', 'Entrée')),
+            h('select', { className: 'kbgoalobs-input', 'data-kb': 'goalobs-input', value: media ? form.sourceIds[0] : '', disabled: editing, onChange: chooseInput },
+              h('option', { value: '' }, kbe('Workspace feeds', 'Flux de l’espace')),
+              Object.entries(kbGoalMediaNames()).map(([id, name]) => h('option', { key: id, value: id }, name)))),
+          media ? h('label', { className: 'kbgoalobs-field' },
+            h('span', { className: 'kbgoalobs-field-label' }, kbGoalMediaLabel(rule) + ' · ' + kbe('Alert threshold', 'Seuil d’alerte') + ' (' + kbGoalMediaUnit(rule).trim() + ')'),
+            h('input', { className: 'kbgoalobs-input', 'data-kb': 'goalobs-threshold', type: 'number', step: 'any', min: rule === 'vision' ? 0.01 : -99.99, max: rule === 'vision' ? 100 : 0, value: form.threshold, onChange: e => setField('threshold', e.target.value) }),
+            h('span', { className: 'kbgoalobs-hint' }, rule === 'vision' ? kbe('Largest share of pixels that change in brightness. No object recognition.', 'Part maximale de pixels dont la luminosité change. Pas de reconnaissance d’objets.') : kbe('Highest short-term RMS level. Closer to 0 means louder. No transcription.', 'Niveau RMS maximal sur de courts extraits. Plus il est proche de 0, plus le son est fort. Aucune transcription.'))) : h('fieldset', { className: 'kbgoalobs-fieldset' },
             h('legend', { className: 'kbgoalobs-legend' }, kbe('Sources', 'Sources'), h('span', { className: 'kbgoalobs-hint' }, kbe('enabled and available only', 'activées et disponibles uniquement'))),
             srcs.length === 0
               ? h('div', { className: 'kbgoalobs-hint', 'data-kb': 'goalobs-no-sources' }, kbe('No web stream, audio stream, MQTT or webhook source in this workspace yet.', 'Aucune source flux web, flux audio, MQTT ou webhook dans cet espace pour le moment.'))
               : h('div', { className: 'kbgoalobs-sources', 'data-kb': 'goalobs-sources', role: 'group', 'aria-label': kbe('Sources to observe', 'Sources à observer') }, srcs.map(renderSourceRow)),
             srcs.length > 0 && usableCount === 0 ? h('p', { className: 'kbgoalobs-hint' }, kbe('Enable a source in Sources first; a paused or unavailable source cannot be observed.', 'Active d’abord une source dans Sources ; une source en pause ou indisponible ne peut pas être observée.')) : null,
             openSources ? h('div', { className: 'kbgoalobs-sources-foot' }, h('button', { type: 'button', className: 'kbgoalobs-btn quiet sm', 'data-kb': 'goalobs-open-sources', onClick: handleOpenSources }, kbe('Open Sources', 'Ouvrir Sources'))) : null),
-          h('div', { className: 'kbgoalobs-row' },
+          media ? null : h('div', { className: 'kbgoalobs-row' },
             h('label', { className: 'kbgoalobs-field' },
               h('span', { className: 'kbgoalobs-field-label' }, kbe('Rule', 'Règle')),
               h('select', { className: 'kbgoalobs-input', 'data-kb': 'goalobs-rule', value: rule, onChange: e => setField('rule', e.target.value) },
@@ -20538,24 +20573,24 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
               h('span', { className: 'kbgoalobs-field-label' }, kbe('Threshold (%)', 'Seuil (%)')),
               h('input', { className: 'kbgoalobs-input', type: 'number', inputMode: 'decimal', step: 'any', min: '0', 'data-kb': 'goalobs-threshold', value: form.threshold, disabled: !numeric, placeholder: rule === 'variation' ? '2' : (rule === 'trend' ? kbe('optional', 'facultatif') : '—'), onChange: e => setField('threshold', e.target.value) }),
               h('span', { className: 'kbgoalobs-hint' }, numeric ? kbe('Percent move that raises an alert.', 'Variation en pourcentage qui déclenche une alerte.') : kbe('Not used for a text change.', 'Inutilisé pour un changement de texte.')))),
-          h('label', { className: 'kbgoalobs-field' },
+          media ? null : h('label', { className: 'kbgoalobs-field' },
             h('span', { className: 'kbgoalobs-field-label' }, kbe('Numeric JSON path (optional)', 'Chemin JSON numérique (facultatif)')),
             h('input', { className: 'kbgoalobs-input', type: 'text', 'data-kb': 'goalobs-path', value: form.path, disabled: !numeric, maxLength: 200, autoComplete: 'off', placeholder: 'price', onChange: e => setField('path', e.target.value) }),
             h('span', { className: 'kbgoalobs-hint' }, numeric
               ? kbe('Dotted path in a JSON answer (e.g. result.price). Empty reads a plain number or the “price” field.', 'Chemin en points dans une réponse JSON (ex. result.price). Vide : lit un nombre brut ou le champ « price ».')
               : kbe('The source text is compared as-is.', 'Le texte de la source est comparé tel quel.'))),
-          h('div', { className: 'kbgoalobs-row' },
+          h('div', { className: media ? 'kbgoalobs-block' : 'kbgoalobs-row' },
             h('label', { className: 'kbgoalobs-field' },
               h('span', { className: 'kbgoalobs-field-label' }, kbe('Linked goal (optional)', 'Objectif lié (facultatif)')),
               h('select', { className: 'kbgoalobs-input', 'data-kb': 'goalobs-goal', value: form.link, onChange: e => setField('link', e.target.value) },
                 h('option', { value: '' }, kbe('None — standalone observation', 'Aucun — observation autonome')),
                 linkOpts.map(o => h('option', { key: o.key, value: o.key }, o.label)))),
-            h('label', { className: 'kbgoalobs-field' },
+            media ? null : h('label', { className: 'kbgoalobs-field' },
               h('span', { className: 'kbgoalobs-field-label' }, kbe('Interval (seconds)', 'Intervalle (secondes)')),
               h('input', { className: 'kbgoalobs-input', type: 'number', inputMode: 'numeric', step: '1', min: '60', max: '86400', 'data-kb': 'goalobs-interval', value: form.intervalSec, onChange: e => setField('intervalSec', e.target.value) }),
               h('span', { className: 'kbgoalobs-hint', 'data-kb': 'goalobs-interval-hint' }, every ? kbe('Every ' + every + ' while watching.', 'Toutes les ' + every + ' en suivi.') : kbe('60 to 86400 seconds.', 'De 60 à 86 400 secondes.')))),
           h('p', { className: 'kbgoalobs-hint', 'data-kb': 'goalobs-form-hint' },
-            rule === 'change'
+            media ? kbe('Manual only. Creating an observation does not open a file or start a device.', 'Mode manuel uniquement. Créer une observation n’ouvre aucun fichier et n’active aucun appareil.') : rule === 'change'
               ? kbe('The first reading is the baseline. Each change raises an alert.', 'La première lecture sert de référence. Chaque changement déclenche une alerte.')
               : rule === 'trend'
                 ? kbe('Compares up to five readings per source. Leave the threshold blank for direction only, without alerts.', 'Compare jusqu’à cinq relevés par source. Laisse le seuil vide pour suivre la tendance sans alerte.')
@@ -20572,7 +20607,8 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
         const history = Array.isArray(row.history) ? row.history : []
         const notes = Array.isArray(row.notes) ? row.notes : []
         const sourceIds = Array.isArray(row.sourceIds) ? row.sourceIds : []
-        const rule = row.rule === 'variation' || row.rule === 'trend' ? row.rule : 'change'
+        const rule = row.rule
+        const media = kbGoalMediaRule(rule)
         const threshold = typeof row.threshold === 'number' && Number.isFinite(row.threshold) ? row.threshold : 0
         const intervalSec = typeof row.intervalSec === 'number' && Number.isFinite(row.intervalSec) ? row.intervalSec : 300
         const every = kbGoalEvery(intervalSec)
@@ -20602,17 +20638,21 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
               h('h4', { className: 'kbgoalobs-item-name', 'data-kb': 'goalobs-item-name' }, typeof row.name === 'string' ? row.name : ''),
               h('span', { className: 'kbgoalobs-pill' + (mode === 'watch' ? ' on' : mode === 'paused' ? ' off' : ''), 'data-kb': 'goalobs-mode', 'data-mode': mode }, mode === 'watch' ? kbe('Periodic', 'Périodique') : mode === 'paused' ? kbe('Paused', 'En pause') : kbe('Manual', 'Manuel'))),
             h('div', { className: 'kbgoalobs-actions' },
-              mode === 'manual' ? h('button', { type: 'button', className: 'kbgoalobs-btn pri', 'data-kb': 'goalobs-sample', disabled: anyBusy, onClick: () => runAction(row, 'sample') }, Icon('eye', 14), busy === 'sample' ? kbe('Reading…', 'Lecture…') : kbe('Read now', 'Lire maintenant')) : null,
-              mode === 'watch' ? h('button', { type: 'button', className: 'kbgoalobs-btn', 'data-kb': 'goalobs-pause', disabled: anyBusy, onClick: () => runAction(row, 'pause') }, Icon('pause', 13), busy === 'pause' ? kbe('Pausing…', 'Mise en pause…') : kbe('Pause', 'Mettre en pause')) : null,
+              mode === 'manual' ? h('button', { type: 'button', className: 'kbgoalobs-btn pri', 'data-kb': 'goalobs-sample', disabled: anyBusy || (media && !!form), onClick: () => {
+                if (!media) return runAction(row, 'sample')
+                setConfirmId(''); return runAction(row, 'prepare-media', { sourceId: sourceIds[0] })
+              } }, Icon('eye', 14), media ? kbe('Prepare check', 'Préparer la mesure') : busy === 'sample' ? kbe('Reading…', 'Lecture…') : kbe('Read now', 'Lire maintenant')) : null,
+              mode === 'watch' || (media && mode === 'manual') ? h('button', { type: 'button', className: 'kbgoalobs-btn', 'data-kb': 'goalobs-pause', disabled: anyBusy, onClick: () => runAction(row, 'pause') }, Icon('pause', 13), busy === 'pause' ? kbe('Pausing…', 'Mise en pause…') : kbe('Pause', 'Mettre en pause')) : null,
               mode === 'paused' ? h('button', { type: 'button', className: 'kbgoalobs-btn', 'data-kb': 'goalobs-manual', disabled: anyBusy, onClick: () => runAction(row, 'manual') }, Icon('eye', 14), busy === 'manual' ? kbe('Resuming…', 'Reprise…') : kbe('Resume manual', 'Reprendre en manuel')) : null,
-              mode !== 'watch' ? h('button', { type: 'button', className: mode === 'paused' ? 'kbgoalobs-btn pri' : 'kbgoalobs-btn', 'data-kb': 'goalobs-watch', disabled: anyBusy, onClick: () => runAction(row, 'watch') }, Icon('play', 13), busy === 'watch' ? kbe('Starting…', 'Démarrage…') : kbe('Start periodic checks', 'Démarrer le suivi périodique')) : null,
+              !media && mode !== 'watch' ? h('button', { type: 'button', className: mode === 'paused' ? 'kbgoalobs-btn pri' : 'kbgoalobs-btn', 'data-kb': 'goalobs-watch', disabled: anyBusy, onClick: () => runAction(row, 'watch') }, Icon('play', 13), busy === 'watch' ? kbe('Starting…', 'Démarrage…') : kbe('Start periodic checks', 'Démarrer le suivi périodique')) : null,
               h('button', { type: 'button', className: 'kbgoalobs-btn', 'data-kb': 'goalobs-edit', disabled: anyBusy || form !== null, onClick: () => openEdit(row) }, Icon('pencil', 13), kbe('Edit', 'Modifier')),
               h('button', { type: 'button', className: 'kbgoalobs-btn', 'data-kb': 'goalobs-analyze', disabled: anyBusy || history.length === 0, 'aria-expanded': confirmId === row.id ? 'true' : 'false', title: history.length === 0 ? kbe('Run Read now first: there is no observation data yet.', 'Lance d’abord Lire maintenant : il n’y a pas encore de données d’observation.') : undefined, onClick: () => { if (!anyBusy && history.length > 0) setConfirmId(confirmId === row.id ? '' : row.id) } }, Icon('sparkles', 13), kbe('AI summary', 'Résumé IA')))),
+          media && mediaId === row.id && mode === 'manual' ? h(KbGoalMediaReview, { key: wid + row.id + ':' + data.rev, row, rev: data.rev, busy: !!busyKey, close: () => setMediaId(''), save: fields => runAction(row, 'media', fields) }) : null,
           h('div', { className: 'kbgoalobs-meta', 'data-kb': 'goalobs-meta' },
             h('span', { className: 'kbgoalobs-meta-item' }, kbe('Sources', 'Sources') + ' ', h('span', { className: 'kbgoalobs-meta-v' }, names || '—')),
             h('span', { className: 'kbgoalobs-meta-item' }, kbe('Rule', 'Règle') + ' ', h('span', { className: 'kbgoalobs-meta-v' }, kbGoalRuleText(rule, threshold))),
             rule !== 'change' && typeof row.path === 'string' && row.path !== '' ? h('span', { className: 'kbgoalobs-meta-item' }, kbe('Path', 'Chemin') + ' ', h('span', { className: 'kbgoalobs-meta-v' }, row.path)) : null,
-            h('span', { className: 'kbgoalobs-meta-item' }, kbe('Interval', 'Intervalle') + ' ', h('span', { className: 'kbgoalobs-meta-v' }, every))),
+            media ? null : h('span', { className: 'kbgoalobs-meta-item' }, kbe('Interval', 'Intervalle') + ' ', h('span', { className: 'kbgoalobs-meta-v' }, every))),
           row.sessionId ? h('div', { className: 'kbgoalobs-meta', 'data-kb': 'goalobs-item-goal' }, h('span', { className: 'kbgoalobs-meta-item' }, kbe('Linked goal', 'Objectif lié') + ' ', h('span', { className: 'kbgoalobs-meta-v' }, rowLinkedLabel(row)))) : null,
           h('div', { className: 'kbgoalobs-last' },
             h('span', { className: 'kbgoalobs-last-main', 'data-kb': 'goalobs-last' }, Icon('clock', 13), lastCheckAt > 0 ? kbe('Last check ', 'Dernière vérification ') + kbGoalWhen(lastCheckAt) : kbe('Never checked', 'Jamais vérifiée')),
@@ -20650,10 +20690,10 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
                 return h('div', { key: String(i) + ':' + String(at), className: 'kbgoalobs-hrow' + (alert ? ' alert' : ''), role: 'listitem', 'data-kb': 'goalobs-history-row', 'data-kind': kind, 'data-alert': alert ? 'true' : 'false', 'data-source-id': entry && typeof entry.sourceId === 'string' ? entry.sourceId : '' },
                   h('time', { className: 'kbgoalobs-time', dateTime: kbGoalIso(at) }, kbGoalWhen(at)),
                   h('span', { className: 'kbgoalobs-hsource' }, sourceName(entry ? entry.sourceId : '')),
-                  h('span', { className: 'kbgoalobs-hkind' }, kbGoalKindWord(kind)),
-                  typeof s.value === 'number' && Number.isFinite(s.value) ? h('span', { className: 'kbgoalobs-hnum', 'data-kb': 'goalobs-value' }, String(s.value)) : null,
+                  h('span', { className: 'kbgoalobs-hkind' }, media ? kbGoalMediaLabel(kind) : kbGoalKindWord(kind)),
+                  typeof s.value === 'number' && Number.isFinite(s.value) ? h('span', { className: 'kbgoalobs-hnum', 'data-kb': 'goalobs-value' }, String(s.value) + kbGoalMediaUnit(kind)) : null,
                   typeof s.deltaPct === 'number' && Number.isFinite(s.deltaPct) ? h('span', { className: 'kbgoalobs-hnum', 'data-kb': 'goalobs-delta' }, kbGoalPct(s.deltaPct)) : null,
-                  typeof s.count === 'number' && Number.isFinite(s.count) ? h('span', { className: 'kbgoalobs-hnum', 'data-kb': 'goalobs-count' }, kbe('window ', 'fenêtre ') + String(s.count)) : null,
+                  !media && typeof s.count === 'number' && Number.isFinite(s.count) ? h('span', { className: 'kbgoalobs-hnum', 'data-kb': 'goalobs-count' }, kbe('window ', 'fenêtre ') + String(s.count)) : null,
                   alert ? h('span', { className: 'kbgoalobs-alerttag', 'data-kb': 'goalobs-alert' }, kbe('Alert', 'Alerte')) : null)
               }))),
           h('div', { className: 'kbgoalobs-block' },
@@ -20676,7 +20716,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
         h('div', { className: 'kbgoalobs-head' },
           h('div', { className: 'kbgoalobs-heading' },
             h('h3', { className: 'kbgoalobs-title' }, Icon('target', 16), h('span', null, kbe('Goal observations', 'Observations d’objectifs')), data && goals.length > 0 ? h('span', { className: 'kbgoalobs-total', 'data-kb': 'goalobs-total' }, String(goals.length)) : null),
-            h('p', { className: 'kbgoalobs-sub' }, kbe('Read sources on demand or start periodic checks while Kybernos is running.', 'Lis tes sources à la demande ou active le suivi périodique pendant que Kybernos fonctionne.'))),
+            h('p', { className: 'kbgoalobs-sub' }, kbe('Check a feed, compare images or measure sound. Only feeds support periodic checks.', 'Consulte un flux, compare des images ou mesure un son. Seuls les flux acceptent le suivi périodique.'))),
           h('div', { className: 'kbgoalobs-head-acts' },
             h('button', { type: 'button', className: 'kbgoalobs-btn quiet', 'data-kb': 'goalobs-reload', disabled: loadErr === '' && data === null, 'aria-label': kbe('Reload observations', 'Actualiser les observations'), title: kbe('Reload', 'Actualiser'), onClick: () => { setLoadErr(''); setReloadTick(x => x + 1) } }, Icon('refresh', 14)),
             h('button', { type: 'button', className: 'kbgoalobs-btn pri', 'data-kb': 'goalobs-new', disabled: !data || anyBusy || form !== null, onClick: openNew }, Icon('plus', 14), kbe('New observation', 'Nouvelle observation')))),
@@ -20685,8 +20725,734 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
         data === null
           ? (loadErr === '' ? h('div', { className: 'kbgoalobs-loading', 'data-kb': 'goalobs-loading', role: 'status' }, kbe('Loading…', 'Chargement…')) : null)
           : goals.length === 0
-            ? (form ? null : h('div', { className: 'kbgoalobs-empty', 'data-kb': 'goalobs-empty' }, kbe('Choose sources and a rule to get started. New observations start in manual mode.', 'Choisis tes sources et une règle. Chaque observation démarre en mode manuel.')))
+            ? (form ? null : h('div', { className: 'kbgoalobs-empty', 'data-kb': 'goalobs-empty' }, kbe('Choose a workspace feed, a file or a device. All observations start in manual mode.', 'Choisis un flux de l’espace, un fichier ou un appareil. Chaque observation démarre en mode manuel.')))
             : h('div', { className: 'kbgoalobs-list', 'data-kb': 'goalobs-list' }, goals.map(renderItem)))
+    }
+    // ── Goal media metrics
+    // Pure browser math for workspace goal watches: a small visual frame-difference measure and an audio loudness
+    // measure. No capture, no effects, no API, no DOM, no model and no image: callers pass the pixel or audio buffers
+    // they already hold. The visual state is ephemeral (a 576-byte luminance Uint8Array returned as next), never kept
+    // by these functions or sent anywhere.
+    const KBGOALVIS_WIDTH = 32
+    const KBGOALVIS_HEIGHT = 18
+    const KBGOALVIS_PIXELS = KBGOALVIS_WIDTH * KBGOALVIS_HEIGHT
+    const KBGOALVIS_CHANGE = 24
+    const KBGOALAUDIO_FLOOR = -100
+    // Cross-realm safe type tags: buffers built outside the page realm (tests, workers) still pass.
+    const kbGoalTag = value => Object.prototype.toString.call(value)
+    // Compare one 32x18 RGBA frame to the previous luminance state.
+    // Returns { next, value }: next is the state to pass as previous on the following call; value is null on the first
+    // frame (reference), otherwise the rounded percentage of pixels whose luminance moved by at least 24 of 255.
+    // Approximate Rec. 709 luma with (54 R + 183 G + 19 B) >> 8, so a grey step of exactly 24 counts and 23
+    // does not. Alpha is ignored.
+    const kbGoalVisualMetric = (rgba, previous) => {
+      if (kbGoalTag(rgba) !== '[object Uint8ClampedArray]' || rgba.length !== KBGOALVIS_PIXELS * 4) {
+        throw new TypeError('kbGoalVisualMetric expects a 32x18 Uint8ClampedArray RGBA frame')
+      }
+      const hasPrevious = previous !== undefined && previous !== null
+      if (hasPrevious && (kbGoalTag(previous) !== '[object Uint8Array]' || previous.length !== KBGOALVIS_PIXELS)) {
+        throw new TypeError('kbGoalVisualMetric expects the previous luminance state returned as next')
+      }
+      const next = new Uint8Array(KBGOALVIS_PIXELS)
+      let changed = 0
+      for (let i = 0; i < KBGOALVIS_PIXELS; i++) {
+        const o = i * 4
+        const luma = (54 * rgba[o] + 183 * rgba[o + 1] + 19 * rgba[o + 2]) >> 8
+        next[i] = luma
+        if (hasPrevious && Math.abs(luma - previous[i]) >= KBGOALVIS_CHANGE) changed++
+      }
+      if (!hasPrevious) return { next, value: null }
+      const value = Math.round((changed * 10000) / KBGOALVIS_PIXELS) / 100
+      return { next, value }
+    }
+    // Loudness of normalized time-domain samples as RMS level in dBFS, clamped to -100..0 and rounded to 2 decimals.
+    // Silence (all zeros) reads -100; full-scale square waves read 0; non-finite samples are rejected. Samples are
+    // never modified.
+    const kbGoalAudioMetric = (samples) => {
+      if (kbGoalTag(samples) !== '[object Float32Array]' || samples.length === 0) {
+        throw new TypeError('kbGoalAudioMetric expects a non-empty Float32Array of normalized samples')
+      }
+      let sum = 0
+      for (let i = 0; i < samples.length; i++) {
+        const s = samples[i]
+        if (!Number.isFinite(s)) throw new RangeError('kbGoalAudioMetric expects finite normalized samples')
+        sum += s * s
+      }
+      const rms = Math.sqrt(sum / samples.length)
+      if (rms === 0) return KBGOALAUDIO_FLOOR
+      const db = 20 * Math.log10(rms)
+      const clamped = Math.max(KBGOALAUDIO_FLOOR, Math.min(0, db))
+      const rounded = Math.round(clamped * 100) / 100
+      return rounded === 0 ? 0 : rounded
+    }
+    // ── Local goal media reader
+    // One explicit read of local media for a workspace goal watch, started by the UI on a direct click only and never
+    // by a timer, a page load or a remote URL: camera/screen/mic live capture, two local images, one local audio file or
+    // one local muted video clip. Frames are reduced to 32x18 pixels and fed to the metrics defined just above; audio is
+    // measured in 100 ms RMS windows. Nothing is fetched, stored or sent: no fetch, no XHR, no storage, no model. The
+    // caller keeps the AbortSignal that visibilitychange, pagehide and Cancel use. The return value is exactly
+    // { value, count }: value is the MAX changed brightness (0..100) or the peak short-window RMS in dBFS (-100..0),
+    // count the number of comparisons/windows that contributed (integer 1..500). Every exit path - success, abort,
+    // track ended, timeout or failure - stops all tracks (including a permission granted after an abort), clears
+    // timers and listeners, closes the audio context and bitmaps, revokes object URLs and removes the hidden elements.
+    const KBGOALREAD_SAMPLE_MS = 200
+    const KBGOALREAD_ANALYSIS_MS = 5000
+    const KBGOALREAD_START_MS = 5000
+    const KBGOALREAD_AUDIO_WINDOW_MS = 100
+    const KBGOALREAD_MAX_COUNT = 500
+    const KBGOALREAD_IMAGE_MAX = 20 * 1024 * 1024
+    const KBGOALREAD_AUDIO_MAX = 64 * 1024 * 1024
+    const KBGOALREAD_VIDEO_MAX = 256 * 1024 * 1024
+    const KBGOALREAD_CODES = new Set(['invalid-input', 'unsupported', 'aborted', 'denied', 'no-device', 'busy', 'insecure', 'timeout', 'ended', 'no-data', 'failed'])
+    const KBGOALREAD_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp'])
+    const KBGOALREAD_PLAYLIST_TYPES = new Set(['application/vnd.apple.mpegurl', 'application/x-mpegurl', 'audio/mpegurl', 'audio/x-mpegurl', 'audio/x-scpls'])
+    const KBGOALREAD_IMAGE_EXT = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' }
+    const KBGOALREAD_AUDIO_EXT = { mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', flac: 'audio/flac', webm: 'audio/webm' }
+    const KBGOALREAD_VIDEO_EXT = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', ogv: 'video/ogg', mkv: 'video/x-matroska', '3gp': 'video/3gpp' }
+    const kbGoalReadError = (code) => {
+      const err = new Error(code)
+      err.code = code
+      return err
+    }
+    const kbGoalReadTag = (value) => Object.prototype.toString.call(value)
+    const kbGoalReadIsBlob = (value) => value !== null && typeof value === 'object' && typeof value.size === 'number' && typeof value.slice === 'function' && typeof value.type === 'string' && (kbGoalReadTag(value) === '[object Blob]' || kbGoalReadTag(value) === '[object File]')
+    const kbGoalReadNow = () => (typeof performance !== 'undefined' && performance && typeof performance.now === 'function') ? performance.now() : Date.now()
+    const kbGoalReadExt = (file) => {
+      const name = typeof file.name === 'string' ? file.name : ''
+      const dot = name.lastIndexOf('.')
+      return dot >= 0 ? name.slice(dot + 1).toLowerCase() : ''
+    }
+    const kbGoalReadMime = (file, kind) => {
+      const raw = typeof file.type === 'string' ? file.type.toLowerCase().split(';')[0].trim() : ''
+      if (raw) return raw
+      const ext = kbGoalReadExt(file)
+      const table = kind === 'images' ? KBGOALREAD_IMAGE_EXT : kind === 'audio' ? KBGOALREAD_AUDIO_EXT : KBGOALREAD_VIDEO_EXT
+      return Object.prototype.hasOwnProperty.call(table, ext) ? table[ext] : ''
+    }
+    const kbGoalReadIsPlaylist = (file, mime) => /\.(m3u8?|pls)$/i.test(typeof file.name === 'string' ? file.name : '') || KBGOALREAD_PLAYLIST_TYPES.has(mime)
+    const kbGoalReadMapMediaError = (err) => {
+      const name = err && err.name
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') return kbGoalReadError('denied')
+      if (name === 'NotFoundError' || name === 'DevicesNotFoundError') return kbGoalReadError('no-device')
+      if (name === 'NotReadableError' || name === 'TrackStartError') return kbGoalReadError('busy')
+      if (name === 'SecurityError') return kbGoalReadError('insecure')
+      return kbGoalReadError('failed')
+    }
+    const kbGoalReadMedia = async ({ input, files, signal } = {}) => {
+      const kind = input
+      if (kind !== 'camera' && kind !== 'screen' && kind !== 'mic' && kind !== 'images' && kind !== 'audio' && kind !== 'video') {
+        throw kbGoalReadError('invalid-input')
+      }
+      const list = files === undefined || files === null ? [] : files
+      if (!Array.isArray(list)) throw kbGoalReadError('invalid-input')
+      const sig = signal === undefined || signal === null ? null : signal
+      if (sig !== null) {
+        if (typeof sig !== 'object' || typeof sig.addEventListener !== 'function' || typeof sig.removeEventListener !== 'function') throw kbGoalReadError('invalid-input')
+        if (sig.aborted) throw kbGoalReadError('aborted')
+      }
+      let fileMime = ''
+      if (kind === 'images') {
+        if (list.length !== 2) throw kbGoalReadError('invalid-input')
+        for (const file of list) {
+          if (!kbGoalReadIsBlob(file) || !(file.size > 0) || file.size > KBGOALREAD_IMAGE_MAX) throw kbGoalReadError('invalid-input')
+          if (!KBGOALREAD_IMAGE_TYPES.has(kbGoalReadMime(file, 'images'))) throw kbGoalReadError('invalid-input')
+        }
+      } else if (kind === 'audio' || kind === 'video') {
+        if (list.length !== 1) throw kbGoalReadError('invalid-input')
+        const file = list[0]
+        if (!kbGoalReadIsBlob(file) || !(file.size > 0)) throw kbGoalReadError('invalid-input')
+        if (file.size > (kind === 'audio' ? KBGOALREAD_AUDIO_MAX : KBGOALREAD_VIDEO_MAX)) throw kbGoalReadError('invalid-input')
+        fileMime = kbGoalReadMime(file, kind)
+        if (!fileMime || kbGoalReadIsPlaylist(file, fileMime)) throw kbGoalReadError('invalid-input')
+        if (fileMime.indexOf(kind + '/') !== 0) throw kbGoalReadError('invalid-input')
+      }
+
+      let disposed = false
+      let cancelMain = null
+      const cancelFns = new Set()
+      const listeners = []
+      const timers = new Set()
+      const intervals = new Set()
+      const bitmaps = []
+      let activeStream = null
+      let videoEl = null
+      let audioEl = null
+      let audioCtx = null
+      let sourceNode = null
+      let procNode = null
+      let gainNode = null
+      let objectUrl = ''
+      let liveDeadline = 0
+
+      const fireCancel = () => {
+        const fns = Array.from(cancelFns)
+        cancelFns.clear()
+        for (const fn of fns) { try { fn() } catch (e) {} }
+      }
+      const registerCancel = (fn) => {
+        cancelFns.add(fn)
+        return () => { cancelFns.delete(fn) }
+      }
+      const listen = (target, type, fn) => {
+        if (!target || typeof target.addEventListener !== 'function') return () => {}
+        target.addEventListener(type, fn)
+        const off = () => { try { target.removeEventListener(type, fn) } catch (e) {} }
+        listeners.push(off)
+        return off
+      }
+      const later = (fn, ms) => {
+        const id = setTimeout(fn, ms)
+        timers.add(id)
+        return id
+      }
+      const clearLater = (id) => {
+        timers.delete(id)
+        clearTimeout(id)
+      }
+      const every = (fn, ms) => {
+        const id = setInterval(fn, ms)
+        intervals.add(id)
+        return id
+      }
+      const clearEvery = (id) => {
+        intervals.delete(id)
+        clearInterval(id)
+      }
+      const stopTracks = (stream) => {
+        if (!stream || typeof stream.getTracks !== 'function') return
+        let tracks = []
+        try { tracks = stream.getTracks() || [] } catch (e) { tracks = [] }
+        for (const track of tracks) {
+          try { if (track && typeof track.stop === 'function') track.stop() } catch (e) {}
+        }
+      }
+      const closeBitmap = (bitmap) => {
+        try { if (bitmap && typeof bitmap.close === 'function') bitmap.close() } catch (e) {}
+      }
+      const releaseBitmap = (bitmap) => {
+        const i = bitmaps.indexOf(bitmap)
+        if (i >= 0) bitmaps.splice(i, 1)
+        closeBitmap(bitmap)
+      }
+      const removeElement = (el) => {
+        if (!el) return
+        try { if (typeof el.pause === 'function') el.pause() } catch (e) {}
+        try { el.srcObject = null } catch (e) {}
+        try { if (typeof el.removeAttribute === 'function') el.removeAttribute('src') } catch (e) {}
+        try { if (typeof el.load === 'function') el.load() } catch (e) {}
+        try { if (el.parentNode && typeof el.parentNode.removeChild === 'function') el.parentNode.removeChild(el) } catch (e) {}
+      }
+      const cleanup = () => {
+        for (const id of Array.from(timers)) { try { clearTimeout(id) } catch (e) {} }
+        timers.clear()
+        for (const id of Array.from(intervals)) { try { clearInterval(id) } catch (e) {} }
+        intervals.clear()
+        for (const off of listeners.splice(0)) { try { off() } catch (e) {} }
+        if (activeStream) { stopTracks(activeStream); activeStream = null }
+        if (procNode) { try { procNode.onaudioprocess = null } catch (e) {} }
+        if (sourceNode) { try { if (typeof sourceNode.disconnect === 'function') sourceNode.disconnect() } catch (e) {}; sourceNode = null }
+        if (procNode) { try { if (typeof procNode.disconnect === 'function') procNode.disconnect() } catch (e) {}; procNode = null }
+        if (gainNode) { try { if (typeof gainNode.disconnect === 'function') gainNode.disconnect() } catch (e) {}; gainNode = null }
+        if (audioCtx) {
+          const ctx = audioCtx
+          audioCtx = null
+          try {
+            if (typeof ctx.close === 'function') {
+              const closed = ctx.close()
+              if (closed && typeof closed.catch === 'function') closed.catch(() => {})
+            }
+          } catch (e) {}
+        }
+        if (videoEl) { removeElement(videoEl); videoEl = null }
+        if (audioEl) { removeElement(audioEl); audioEl = null }
+        if (objectUrl) {
+          const url = objectUrl
+          objectUrl = ''
+          try { if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url) } catch (e) {}
+        }
+        for (const bitmap of bitmaps.splice(0)) closeBitmap(bitmap)
+      }
+
+      const obtainStream = (request) => new Promise((resolve, reject) => {
+        let pending
+        try { pending = request() } catch (e) { reject(kbGoalReadMapMediaError(e)); return }
+        let cancelled = false
+        let offCancel = null
+        const settle = (fn, value) => {
+          if (cancelled) return
+          cancelled = true
+          if (offCancel) offCancel()
+          fn(value)
+        }
+        offCancel = registerCancel(() => settle(reject, kbGoalReadError('aborted')))
+        Promise.resolve(pending).then((stream) => {
+          if (disposed || cancelled || (sig && sig.aborted)) {
+            stopTracks(stream)
+            settle(reject, kbGoalReadError('aborted'))
+            return
+          }
+          if (!stream || typeof stream.getTracks !== 'function') { settle(reject, kbGoalReadError('failed')); return }
+          activeStream = stream
+          liveDeadline = kbGoalReadNow() + KBGOALREAD_ANALYSIS_MS
+          settle(resolve, stream)
+        }, (err) => settle(reject, kbGoalReadMapMediaError(err)))
+      })
+
+      const startMedia = (el, deadline) => new Promise((resolve, reject) => {
+        let done = false
+        let timerId = null
+        let offCancel = null
+        let offError = () => {}
+        let offPlaying = () => {}
+        const finish = (err) => {
+          if (done) return
+          done = true
+          if (timerId !== null) clearLater(timerId)
+          if (offCancel) offCancel()
+          offError()
+          offPlaying()
+          if (err) reject(err); else resolve()
+        }
+        offCancel = registerCancel(() => finish(kbGoalReadError('aborted')))
+        offError = listen(el, 'error', () => finish(kbGoalReadError('failed')))
+        const timeoutMs = deadline ? Math.max(0, deadline - kbGoalReadNow()) : KBGOALREAD_START_MS
+        timerId = later(() => finish(kbGoalReadError('timeout')), timeoutMs)
+        let played
+        try { played = el.play() } catch (e) { finish(kbGoalReadMapMediaError(e)); return }
+        if (played && typeof played.then === 'function') {
+          played.then(() => finish(), (err) => {
+            const name = err && err.name
+            if (name === 'NotAllowedError' || name === 'PermissionDeniedError') finish(kbGoalReadError('denied'))
+            else if (err && KBGOALREAD_CODES.has(err.code)) finish(err)
+            else finish(kbGoalReadError('failed'))
+          })
+        } else {
+          offPlaying = listen(el, 'playing', () => finish())
+        }
+      })
+
+      const runImages = async () => {
+        if (typeof createImageBitmap !== 'function') throw kbGoalReadError('unsupported')
+        if (typeof document === 'undefined' || !document || typeof document.createElement !== 'function') throw kbGoalReadError('unsupported')
+        const canvas = document.createElement('canvas')
+        if (!canvas) throw kbGoalReadError('unsupported')
+        canvas.width = 32
+        canvas.height = 18
+        const ctx = typeof canvas.getContext === 'function' ? canvas.getContext('2d', { willReadFrequently: true }) : null
+        if (!ctx) throw kbGoalReadError('unsupported')
+        let previous = null
+        let best = null
+        let count = 0
+        for (const file of list) {
+          let bitmap
+          try {
+            bitmap = await createImageBitmap(file)
+          } catch (e) {
+            if (e && e.name === 'AbortError') throw kbGoalReadError('aborted')
+            throw kbGoalReadError('failed')
+          }
+          bitmaps.push(bitmap)
+          if (disposed || (sig && sig.aborted)) { releaseBitmap(bitmap); throw kbGoalReadError('aborted') }
+          if (!bitmap || !(bitmap.width > 0) || !(bitmap.height > 0)) { releaseBitmap(bitmap); throw kbGoalReadError('failed') }
+          try {
+            ctx.clearRect(0, 0, 32, 18)
+            ctx.drawImage(bitmap, 0, 0, 32, 18)
+            const image = ctx.getImageData(0, 0, 32, 18)
+            const result = kbGoalVisualMetric(image.data, previous)
+            previous = result.next
+            if (result.value !== null && count < KBGOALREAD_MAX_COUNT) {
+              count++
+              if (best === null || result.value > best) best = result.value
+            }
+          } catch (e) {
+            releaseBitmap(bitmap)
+            if (e && typeof e.code === 'string' && KBGOALREAD_CODES.has(e.code)) throw e
+            throw kbGoalReadError('failed')
+          }
+          releaseBitmap(bitmap)
+        }
+        if (count < 1 || best === null) throw kbGoalReadError('no-data')
+        return { value: best, count }
+      }
+
+      const runVisual = async (file) => {
+        if (typeof document === 'undefined' || !document || typeof document.createElement !== 'function') throw kbGoalReadError('unsupported')
+        const el = document.createElement('video')
+        if (!el) throw kbGoalReadError('unsupported')
+        videoEl = el
+        el.muted = true
+        el.defaultMuted = true
+        el.playsInline = true
+        el.preload = 'auto'
+        if (typeof el.setAttribute === 'function') {
+          try { el.setAttribute('muted', ''); el.setAttribute('playsinline', ''); el.setAttribute('preload', 'auto') } catch (e) {}
+        }
+        if (el.style) el.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:2px;height:2px;opacity:0;pointer-events:none'
+        const canvas = document.createElement('canvas')
+        if (!canvas) throw kbGoalReadError('unsupported')
+        canvas.width = 32
+        canvas.height = 18
+        const ctx = typeof canvas.getContext === 'function' ? canvas.getContext('2d', { willReadFrequently: true }) : null
+        if (!ctx) throw kbGoalReadError('unsupported')
+        let clipEnded = false
+        let onClipEnd = null
+        if (file) {
+          if (typeof URL === 'undefined' || !URL || typeof URL.createObjectURL !== 'function' || typeof URL.revokeObjectURL !== 'function') throw kbGoalReadError('unsupported')
+          if (typeof el.canPlayType !== 'function' || el.canPlayType(fileMime) === '') throw kbGoalReadError('invalid-input')
+          try { objectUrl = URL.createObjectURL(file) } catch (e) { throw kbGoalReadError('failed') }
+          el.src = objectUrl
+          listen(el, 'ended', () => { clipEnded = true; if (onClipEnd) onClipEnd() })
+        } else {
+          const stream = activeStream
+          const tracks = stream && typeof stream.getTracks === 'function' ? stream.getTracks() : []
+          const videoTracks = stream && typeof stream.getVideoTracks === 'function' ? stream.getVideoTracks() : tracks
+          if (!videoTracks || videoTracks.length === 0) throw kbGoalReadError('no-data')
+          for (const track of tracks) {
+            if (track && track.readyState === 'ended') throw kbGoalReadError('ended')
+            listen(track, 'ended', () => { if (cancelMain) cancelMain('ended') })
+          }
+          el.srcObject = stream
+        }
+        listen(el, 'error', () => { if (cancelMain) cancelMain('failed') })
+        if (document.body && typeof document.body.appendChild === 'function') document.body.appendChild(el)
+        const deadline = file ? 0 : liveDeadline
+        await startMedia(el, deadline)
+        if (disposed || (sig && sig.aborted)) throw kbGoalReadError('aborted')
+        if (!(Number(el.videoWidth) > 0) || !(Number(el.videoHeight) > 0)) throw kbGoalReadError('failed')
+        let previous = null
+        let best = null
+        let count = 0
+        const sampleFrame = () => {
+          ctx.clearRect(0, 0, 32, 18)
+          ctx.drawImage(el, 0, 0, 32, 18)
+          const image = ctx.getImageData(0, 0, 32, 18)
+          const result = kbGoalVisualMetric(image.data, previous)
+          previous = result.next
+          if (result.value !== null && count < KBGOALREAD_MAX_COUNT) {
+            count++
+            if (best === null || result.value > best) best = result.value
+          }
+        }
+        sampleFrame()
+        let analysisActive = true
+        let resolveAnalysis = null
+        let rejectAnalysis = null
+        const analysis = new Promise((resolve, reject) => { resolveAnalysis = resolve; rejectAnalysis = reject })
+        let offAnalysisCancel = null
+        let tickId = null
+        let endId = null
+        const endAnalysis = (err) => {
+          if (!analysisActive) return
+          analysisActive = false
+          if (tickId !== null) clearEvery(tickId)
+          if (endId !== null) clearLater(endId)
+          if (offAnalysisCancel) offAnalysisCancel()
+          if (err) rejectAnalysis(err); else resolveAnalysis()
+        }
+        offAnalysisCancel = registerCancel(() => endAnalysis(kbGoalReadError('aborted')))
+        onClipEnd = () => {
+          if (!analysisActive) return
+          try { sampleFrame() } catch (e) { endAnalysis(kbGoalReadError('failed')); return }
+          endAnalysis()
+        }
+        if (clipEnded) onClipEnd()
+        const started = deadline ? deadline - KBGOALREAD_ANALYSIS_MS : kbGoalReadNow()
+        const tick = () => {
+          if (!analysisActive) return
+          const now = kbGoalReadNow()
+          if (now - started >= KBGOALREAD_ANALYSIS_MS) { endAnalysis(); return }
+          try { sampleFrame() } catch (e) { endAnalysis(kbGoalReadError('failed')) }
+        }
+        tickId = every(tick, KBGOALREAD_SAMPLE_MS)
+        endId = later(() => endAnalysis(), deadline ? Math.max(0, deadline - kbGoalReadNow()) : KBGOALREAD_ANALYSIS_MS)
+        await analysis
+        if (count < 1 || best === null) throw kbGoalReadError('no-data')
+        return { value: best, count }
+      }
+
+      const runAudio = async (file, micApi) => {
+        if (typeof document === 'undefined' || !document || typeof document.createElement !== 'function') throw kbGoalReadError('unsupported')
+        let el = null
+        if (file) {
+          el = document.createElement('audio')
+          if (!el) throw kbGoalReadError('unsupported')
+          audioEl = el
+          el.preload = 'auto'
+          if (el.style) el.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:2px;height:2px;opacity:0;pointer-events:none'
+          if (typeof el.canPlayType !== 'function' || el.canPlayType(fileMime) === '') throw kbGoalReadError('invalid-input')
+          if (typeof URL === 'undefined' || !URL || typeof URL.createObjectURL !== 'function' || typeof URL.revokeObjectURL !== 'function') throw kbGoalReadError('unsupported')
+          try { objectUrl = URL.createObjectURL(file) } catch (e) { throw kbGoalReadError('failed') }
+          el.src = objectUrl
+          listen(el, 'error', () => { if (cancelMain) cancelMain('failed') })
+          if (document.body && typeof document.body.appendChild === 'function') document.body.appendChild(el)
+        }
+        // Chromium only starts an AudioContext while the initiating click is active: create and resume it before any
+        // await (a microphone permission prompt lasts longer than the gesture).
+        const AudioCtor = (typeof AudioContext !== 'undefined' && AudioContext) ? AudioContext : ((typeof webkitAudioContext !== 'undefined' && webkitAudioContext) ? webkitAudioContext : null)
+        if (!AudioCtor) throw kbGoalReadError('unsupported')
+        try { audioCtx = new AudioCtor() } catch (e) { throw kbGoalReadMapMediaError(e) }
+        const ctx = audioCtx
+        if (!ctx || (typeof ctx.createScriptProcessor !== 'function' && typeof ctx.createJavaScriptNode !== 'function')) throw kbGoalReadError('unsupported')
+        let resumePromise = null
+        let resumeFailure = null
+        if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+          try { resumePromise = ctx.resume() } catch (e) { throw kbGoalReadMapMediaError(e) }
+          if (resumePromise && typeof resumePromise.then === 'function') {
+            // Attach the rejection handler in the same turn as resume(): while a permission prompt is open, a refused
+            // resume must never become an unhandled rejection.
+            resumePromise.catch((e) => {
+              resumeFailure = kbGoalReadMapMediaError(e)
+              if (cancelMain) cancelMain(resumeFailure.code)
+            })
+          }
+        }
+        let stream = null
+        if (!file) {
+          if (typeof micApi.getUserMedia !== 'function') throw kbGoalReadError('unsupported')
+          stream = await obtainStream(() => micApi.getUserMedia({ audio: true, video: false }))
+          if (disposed || (sig && sig.aborted)) throw kbGoalReadError('aborted')
+          const audioTracks = stream && typeof stream.getAudioTracks === 'function' ? stream.getAudioTracks() : []
+          if (!audioTracks || audioTracks.length === 0) throw kbGoalReadError('no-data')
+          const tracks = typeof stream.getTracks === 'function' ? stream.getTracks() : []
+          for (const track of tracks) {
+            if (track && track.readyState === 'ended') throw kbGoalReadError('ended')
+            listen(track, 'ended', () => { if (cancelMain) cancelMain('ended') })
+          }
+        }
+        if (resumeFailure) throw resumeFailure
+        if (disposed || (sig && sig.aborted)) throw kbGoalReadError('aborted')
+        let proc = null
+        let gain = null
+        let source = null
+        try {
+          const makeProc = typeof ctx.createScriptProcessor === 'function' ? ctx.createScriptProcessor : ctx.createJavaScriptNode
+          proc = makeProc.call(ctx, 1024, 1, 1)
+          if (!proc) throw kbGoalReadError('unsupported')
+          if (typeof ctx.createGain === 'function') {
+            gain = ctx.createGain()
+            if (gain && gain.gain) gain.gain.value = 0
+          }
+          if (file) {
+            if (typeof ctx.createMediaElementSource !== 'function') throw kbGoalReadError('unsupported')
+            source = ctx.createMediaElementSource(el)
+          } else {
+            if (typeof ctx.createMediaStreamSource !== 'function') throw kbGoalReadError('unsupported')
+            source = ctx.createMediaStreamSource(stream)
+          }
+          if (!source || typeof source.connect !== 'function') throw kbGoalReadError('unsupported')
+          source.connect(proc)
+          if (gain) {
+            proc.connect(gain)
+            if (typeof gain.connect === 'function') gain.connect(ctx.destination)
+          } else {
+            proc.connect(ctx.destination)
+          }
+        } catch (e) {
+          if (e && typeof e.code === 'string' && KBGOALREAD_CODES.has(e.code)) throw e
+          throw kbGoalReadError('failed')
+        }
+        sourceNode = source
+        procNode = proc
+        gainNode = gain
+        // local file: playback starts the 5 s analysis clock; live mic: its clock started when the stream arrived
+        if (el) await startMedia(el, 0)
+        if (disposed || (sig && sig.aborted)) throw kbGoalReadError('aborted')
+        if (!liveDeadline) liveDeadline = kbGoalReadNow() + KBGOALREAD_ANALYSIS_MS
+        const rate = Number(ctx.sampleRate) > 0 ? ctx.sampleRate : 48000
+        const windowLength = Math.max(1, Math.round(rate * KBGOALREAD_AUDIO_WINDOW_MS / 1000))
+        // A local file knows its duration: no window is counted past it, so buffers drained after 'ended' cannot add
+        // silent windows. Live microphones have no known duration and only use the 5 s clock.
+        const windowCap = file && Number.isFinite(el.duration) && el.duration > 0
+          ? Math.max(1, Math.min(KBGOALREAD_MAX_COUNT, Math.ceil((el.duration * rate) / windowLength)))
+          : KBGOALREAD_MAX_COUNT
+        const buffer = new Float32Array(windowLength)
+        let filled = 0
+        let best = null
+        let count = 0
+        let analysisActive = true
+        let resolveAnalysis = null
+        let rejectAnalysis = null
+        const analysis = new Promise((resolve, reject) => { resolveAnalysis = resolve; rejectAnalysis = reject })
+        let offAnalysisCancel = null
+        let stopTimer = null
+        let drainTimer = null
+        const flushWindow = () => {
+          if (filled === 0) return
+          const segment = filled === windowLength ? buffer : buffer.slice(0, filled)
+          const value = kbGoalAudioMetric(segment)
+          if (count < windowCap) {
+            count++
+            if (best === null || value > best) best = value
+          }
+          filled = 0
+        }
+        const endAnalysis = (err) => {
+          if (!analysisActive) return
+          analysisActive = false
+          if (stopTimer !== null) clearLater(stopTimer)
+          if (drainTimer !== null) clearLater(drainTimer)
+          if (offAnalysisCancel) offAnalysisCancel()
+          if (proc) proc.onaudioprocess = null
+          let failure = err || null
+          if (!failure) {
+            try { flushWindow() } catch (e) { failure = kbGoalReadError('failed') }
+          }
+          if (failure) { rejectAnalysis(failure); return }
+          if (count < 1 || best === null) { rejectAnalysis(kbGoalReadError('no-data')); return }
+          resolveAnalysis({ value: best, count })
+        }
+        offAnalysisCancel = registerCancel(() => endAnalysis(kbGoalReadError('aborted')))
+        const started = liveDeadline - KBGOALREAD_ANALYSIS_MS
+        proc.onaudioprocess = (event) => {
+          if (!analysisActive || !event) return
+          let input = null
+          try { input = event.inputBuffer } catch (e) { input = null }
+          if (!input || typeof input.getChannelData !== 'function') return
+          let data = null
+          try { data = input.getChannelData(0) } catch (e) { data = null }
+          if (!data || !data.length) return
+          let offset = 0
+          while (offset < data.length) {
+            if (kbGoalReadNow() - started >= KBGOALREAD_ANALYSIS_MS) { endAnalysis(); return }
+            const take = Math.min(windowLength - filled, data.length - offset)
+            for (let j = 0; j < take; j++) buffer[filled + j] = data[offset + j]
+            filled += take
+            offset += take
+            if (filled === windowLength) {
+              try { flushWindow() } catch (e) { endAnalysis(kbGoalReadError('failed')); return }
+              if (count >= windowCap) { endAnalysis(); return }
+            }
+          }
+        }
+        stopTimer = later(() => endAnalysis(), Math.max(0, liveDeadline - kbGoalReadNow()))
+        if (el) {
+          listen(el, 'ended', () => {
+            if (!analysisActive || drainTimer !== null) return
+            // Chromium can deliver the last audio callbacks just after the element's ended event: let them drain,
+            // capped by the 5 s timer that stays armed.
+            drainTimer = later(() => { drainTimer = null; endAnalysis() }, 250)
+          })
+        }
+        await analysis
+        if (count < 1 || best === null) throw kbGoalReadError('no-data')
+        return { value: best, count }
+      }
+
+      const run = async () => {
+        if (kind === 'images') return runImages()
+        if (kind === 'camera' || kind === 'mic' || kind === 'screen') {
+          if (typeof navigator === 'undefined' || !navigator || !navigator.mediaDevices) throw kbGoalReadError('unsupported')
+          const mediaApi = navigator.mediaDevices
+          if (kind === 'mic') return runAudio(null, mediaApi)
+          if (kind === 'screen') {
+            if (typeof mediaApi.getDisplayMedia !== 'function') throw kbGoalReadError('unsupported')
+            await obtainStream(() => mediaApi.getDisplayMedia({ video: true, audio: false }))
+            if (disposed) throw kbGoalReadError('aborted')
+            return runVisual(null)
+          }
+          if (typeof mediaApi.getUserMedia !== 'function') throw kbGoalReadError('unsupported')
+          await obtainStream(() => mediaApi.getUserMedia({ video: true, audio: false }))
+          if (disposed) throw kbGoalReadError('aborted')
+          return runVisual(null)
+        }
+        if (kind === 'audio') return runAudio(list[0], null)
+        return runVisual(list[0])
+      }
+
+      const work = run().catch((err) => {
+        if (err && typeof err.code === 'string' && KBGOALREAD_CODES.has(err.code)) throw err
+        throw kbGoalReadError('failed')
+      })
+      try {
+        return await new Promise((resolve, reject) => {
+          let settled = false
+          let offAbort = null
+          const settle = (fn, value) => {
+            if (settled) return
+            settled = true
+            if (offAbort) { try { offAbort() } catch (e) {}; offAbort = null }
+            fireCancel()
+            fn(value)
+          }
+          cancelMain = (code) => settle(reject, kbGoalReadError(typeof code === 'string' && KBGOALREAD_CODES.has(code) ? code : 'failed'))
+          if (sig) {
+            const onAbort = () => settle(reject, kbGoalReadError('aborted'))
+            sig.addEventListener('abort', onAbort)
+            offAbort = () => sig.removeEventListener('abort', onAbort)
+            if (sig.aborted) onAbort()
+          }
+          work.then((value) => settle(resolve, value), (err) => settle(reject, err))
+        })
+      } finally {
+        disposed = true
+        fireCancel()
+        cleanup()
+      }
+    }
+    // ── Goal media review
+    // No effects start a capture. Opening the panel or choosing a file is not consent.
+    const KbGoalMediaReview = ({ row, rev, busy, close, save }) => {
+      const sourceId = row.sourceIds[0]
+      const input = sourceId.slice(6)
+      const label = kbGoalMediaNames()[sourceId]
+      const accept = { images: 'image/png,image/jpeg,image/webp', audio: 'audio/wav,audio/mpeg,audio/mp4,audio/ogg,audio/webm', video: 'video/mp4,video/webm' }[input]
+      const picker = React.useRef(null)
+      const active = React.useRef(null)
+      const [running, setRunning] = React.useState(false)
+      const [result, setResult] = React.useState(null)
+      const [error, setError] = React.useState('')
+      const [ready, setReady] = React.useState(!accept)
+      const cancel = () => { active.current?.abort(); close() }
+      React.useEffect(() => {
+        const leave = () => { if (active.current) cancel() }
+        const hide = () => { if (document.hidden) leave() }
+        document.addEventListener('visibilitychange', hide)
+        window.addEventListener('pagehide', leave)
+        return () => {
+          active.current?.abort()
+          document.removeEventListener('visibilitychange', hide)
+          window.removeEventListener('pagehide', leave)
+        }
+      }, [])
+      const read = async () => {
+        if (busy || active.current || document.hidden || !ready || result) return
+        const ctl = new AbortController()
+        active.current = ctl
+        setRunning(true); setError('')
+        try {
+          const files = Array.from(picker.current?.files || [])
+          if (picker.current) { picker.current.value = ''; setReady(false) }
+          const { value, count } = await kbGoalReadMedia({ input, files, signal: ctl.signal })
+          if (!Number.isFinite(value) || !Number.isInteger(count) || count < 1) throw new Error('invalid')
+          if (!ctl.signal.aborted) setResult({ value, count })
+        } catch (e) {
+          if (!ctl.signal.aborted) setError(e?.code === 'unsupported' ? kbe('This browser does not support this input.', 'Ce navigateur ne prend pas en charge cette entrée.') : accept
+            ? kbe('Cannot read this selection. Check the file format and size.', 'Lecture impossible. Vérifie le format et la taille des fichiers.')
+            : kbe('Permission denied or source unavailable. No reading saved.', 'Accès refusé ou source indisponible. Aucune mesure enregistrée.'))
+        } finally {
+          active.current = null
+          if (!ctl.signal.aborted) setRunning(false)
+        }
+      }
+      const description = input === 'images' ? kbe('Choose two PNG, JPEG or WebP images (20 MB each at most).', 'Choisis deux images PNG, JPEG ou WebP (20 Mo maximum par image).')
+        : accept ? kbe('Choose one file. Only the first five seconds are measured.', 'Choisis un fichier. Seules les cinq premières secondes sont mesurées.') + (input === 'audio' ? kbe(' Limit: 64 MB.', ' Limite : 64 Mo.') : kbe(' Limit: 256 MB.', ' Limite : 256 Mo.'))
+          : kbe('One check, up to 5 seconds. You can stop at any time.', 'Une seule mesure de 5 secondes maximum. Tu peux arrêter à tout moment.')
+      return h('div', { className: 'kbgoalobs-confirm', 'data-kb': 'goalobs-review', role: 'group', 'aria-label': label },
+        h('strong', null, label),
+        result ? h('p', { role: 'status', 'data-kb': 'goalobs-preview' },
+          h('strong', null, result.value + kbGoalMediaUnit(row.rule)), ' · ', result.value >= row.threshold ? kbe('Alert threshold reached', 'Seuil d’alerte atteint') : kbe('Below the alert threshold', 'Sous le seuil d’alerte'))
+          : h('p', { role: 'status' }, running ? kbe('Waiting for access or measuring…', 'Autorisation ou mesure en cours…') : description),
+        h('p', { className: 'kbgoalobs-hint' }, kbe('Media stays in this browser. Only the numeric result is saved if you confirm.', 'Le média reste dans ce navigateur. Seul le résultat chiffré est enregistré si tu confirmes.')),
+        accept && !result ? h('input', { ref: picker, type: 'file', className: 'kbgoalobs-input', 'aria-label': label, 'data-kb': 'goalobs-file', accept, multiple: input === 'images', disabled: running, onChange: e => {
+          const n = e.target.files.length
+          const ok = n === (input === 'images' ? 2 : 1)
+          setReady(ok); setError(ok || !n ? '' : description)
+        } }) : null,
+        error ? h('p', { role: 'alert' }, error) : null,
+        h('div', { className: 'kbgoalobs-confirm-acts' },
+          h('button', { type: 'button', className: 'kbgoalobs-btn', 'data-kb': 'goalobs-discard', disabled: busy, onClick: cancel }, running ? kbe('Stop', 'Arrêter') : result ? kbe('Discard', 'Ignorer') : kbe('Cancel', 'Annuler')),
+          result ? h('button', { type: 'button', className: 'kbgoalobs-btn pri', 'data-kb': 'goalobs-keep', disabled: busy, onClick: () => save({ rev, sourceId, confirmed: true, value: result.value, count: result.count }) }, kbe('Save reading', 'Enregistrer la mesure'))
+            : running ? null : h('button', { type: 'button', className: 'kbgoalobs-btn pri', 'data-kb': 'goalobs-measure', disabled: !ready || busy, onClick: read }, accept ? kbe('Measure locally', 'Mesurer en local') : kbe('Allow once and measure', 'Autoriser une mesure'))))
     }
     // ── typage des livrables ──
     // `tint` et `color` etaient lus par KbArtCard mais absents de cette table :
