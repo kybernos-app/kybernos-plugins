@@ -191,6 +191,7 @@ export function subagentRun(rows, now) {
         provider: provider,
         model: model,
         tokens: t,
+        calls: fact !== null ? num(fact.calls) : null,
         usage: fact !== null && fact.usage !== null && fact.usage !== undefined && typeof fact.usage === 'object' ? fact.usage : null,
         costEur: c,
         source: fact !== null ? str(fact.source) : 'subagent/descriptor',

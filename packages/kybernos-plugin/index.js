@@ -1517,6 +1517,7 @@ const snapshotFactOf = (snap) => {
     provider: str(snap.provider),
     model: str(snap.model),
     tokens: typeof snap.tokens === 'number' && Number.isFinite(snap.tokens) === true ? snap.tokens : null,
+    calls: typeof snap.calls === 'number' && Number.isFinite(snap.calls) === true ? snap.calls : null,
     usage: snap.usage !== null && snap.usage !== undefined && typeof snap.usage === 'object'
       ? {
           input: typeof snap.usage.input === 'number' ? snap.usage.input : null,
@@ -2847,6 +2848,7 @@ export function routeFactFromEvents(events) {
   let output = 0
   let cacheRead = 0
   let cacheWrite = 0
+  let calls = 0
   let sawUsage = false
   let sawContext = false
   let sawHeader = false
@@ -2876,6 +2878,7 @@ export function routeFactFromEvents(events) {
       const u = data.usage !== null && data.usage !== undefined && typeof data.usage === 'object' ? data.usage : null
       if (u === null) continue
       sawUsage = true
+      calls += 1
       const inTok = usageCount(u.inputTokens)
       const outTok = usageCount(u.outputTokens)
       const readTok = usageCount(u.cacheReadTokens)
@@ -2892,6 +2895,7 @@ export function routeFactFromEvents(events) {
     provider: provider,
     model: model,
     tokens: tokens,
+    calls: calls > 0 ? calls : null,
     usage: sawUsage === true ? { input: input, output: output, cacheRead: cacheRead, cacheWrite: cacheWrite } : null,
     source: provider !== null || model !== null
       ? (sawContext === true ? 'sessionLog.requestContext' : 'sessionLog.requestHeader')
