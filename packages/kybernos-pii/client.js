@@ -32,6 +32,8 @@ window.__ModuleLoader__.load({
         many: { fr: '{n} données masquées', en: '{n} details hidden' },
         asIs: { fr: 'Image envoyée telle quelle', en: 'Picture sent as it is' },
         withheld: { fr: 'Image non envoyée', en: 'Picture not sent' },
+        excluded: { fr: 'Masquage impossible. Appuie à nouveau pour envoyer le message sans les images concernées.', en: 'Masking failed. Press send again to send the message without the affected pictures.' },
+        mixed: { fr: 'Les images impossibles à masquer seront exclues. Les images illisibles risquent de partir sans masquage. Appuie à nouveau pour confirmer.', en: 'Pictures that cannot be masked will be excluded. Unreadable pictures may be sent unmasked. Press send again to confirm.' },
         unsure: { fr: '1 zone incertaine, cachée par précaution.', en: '1 doubtful zone, hidden to be safe.' },
         unsures: { fr: '{n} zones incertaines, cachées par précaution.', en: '{n} doubtful zones, hidden to be safe.' },
         see: { fr: 'Voir', en: 'Show' },
@@ -195,7 +197,7 @@ button:has(>.kpii-cov,>.kpii-ring){position:relative}
           : h('span', { ref: at, className: 'kpii-n', 'data-kb': 'masked-count' }, text),
         pictures.length > 0 ? h(SentBoxes, { at, pictures }) : null)
       }
-      // The pictures of the composer: address of the thumbnail (the browser's own copy) → { state: 'reading' | 'read' | 'unread' | 'local' | 'none', id, boxes, warned, saving }.
+      // The pictures of the composer: address of the thumbnail (the browser's own copy) → { state: 'reading' | 'read' | 'unread' | 'withheld' | 'local' | 'none', id, boxes, warned, saving }.
       const drafts = new Map()
       const READABLE = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
       /** Reads one, in this chat, for this model. A refusal of the host is « not read »: the person is told before it leaves. */
@@ -210,9 +212,12 @@ button:has(>.kpii-cov,>.kpii-ring){position:relative}
         } catch (e) { mine.state = 'unread' }
       }
       /** May the message leave? 'wait' (a picture is being read), 'hold' (one could not be read, and the person was not told yet) or 'go'. Pure. */
-      const gateOf = (list) => (list.some((d) => d === undefined || d.state === 'reading' || d.saving > 0) ? 'wait' : list.some((d) => d.state === 'unread' && !d.warned) ? 'hold' : 'go')
+      const needsWarning = (d) => d !== undefined && (d.state === 'unread' || d.state === 'withheld')
+      const gateOf = (list) => (list.some((d) => d === undefined || d.state === 'reading' || d.saving > 0) ? 'wait' : list.some((d) => needsWarning(d) && !d.warned) ? 'hold' : 'go')
       const sayOf = (list) => {
-        if (list.some((d) => d !== undefined && d.state === 'unread')) return t('unread')
+        const unread = list.some((d) => d !== undefined && d.state === 'unread')
+        if (list.some((d) => d !== undefined && d.state === 'withheld')) return t(unread ? 'mixed' : 'excluded')
+        if (unread) return t('unread')
         const n = list.reduce((s, d) => s + (d === undefined ? 0 : d.boxes.filter((b) => !b.sure && !b.open).length), 0)
         return n === 0 ? '' : n === 1 ? t('unsure') : t('unsures').replace('{n}', String(n))
       }
@@ -254,8 +259,8 @@ button:has(>.kpii-cov,>.kpii-ring){position:relative}
         // The app sends nothing while a picture goes up to it: a press made then waits too, and is not lost.
         const gate = uploading ? 'wait' : gateOf(list)
         const hold = () => {
-          for (const d of list) if (d.state === 'unread') d.warned = true
-          if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) imgs.forEach((img, i) => { if (list[i].state === 'unread') img.closest('button').animate([0, -4, 4, 0].map((x) => ({ transform: 'translateX(' + x + 'px)' })), { duration: 180 }) })
+          for (const d of list) if (needsWarning(d)) d.warned = true
+          if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) imgs.forEach((img, i) => { if (needsWarning(list[i])) img.closest('button').animate([0, -4, 4, 0].map((x) => ({ transform: 'translateX(' + x + 'px)' })), { duration: 180 }) })
           again()
         }
         // « Send » is the app's: the press is stopped on its way, only while a picture of this composer asks for it.
@@ -312,8 +317,8 @@ button:has(>.kpii-cov,>.kpii-ring){position:relative}
         return h(React.Fragment, null,
           imgs.map((img, i) => h(React.Fragment, { key: sources[i] },
             list[i] !== undefined && list[i].boxes.length > 0 ? h(Covers, { img, boxes: list[i].boxes }) : null,
-            list[i] !== undefined && (list[i].state === 'unread' || list[i].boxes.some((b) => !b.sure && !b.open)) ? portal(h('span', { className: 'kpii-ring', 'data-kb': 'picture-ring', 'aria-hidden': 'true' }), img.parentElement) : null)),
-          say === '' || seat === null ? null : portal(h('p', { className: 'kpii-say', role: 'status', 'data-kb': 'picture-say', 'data-under': String(under) }, say, !waiting && first !== undefined && !list.some((d) => d && d.state === 'unread') ? [' ', h('button', { key: 'see', type: 'button', 'data-kb': 'picture-see', onClick: () => first.closest('button').click() }, t('see'))] : null), seat),
+            list[i] !== undefined && (needsWarning(list[i]) || list[i].boxes.some((b) => !b.sure && !b.open)) ? portal(h('span', { className: 'kpii-ring', 'data-kb': 'picture-ring', 'aria-hidden': 'true' }), img.parentElement) : null)),
+          say === '' || seat === null ? null : portal(h('p', { className: 'kpii-say', role: 'status', 'data-kb': 'picture-say', 'data-under': String(under) }, say, !waiting && first !== undefined && !list.some(needsWarning) ? [' ', h('button', { key: 'see', type: 'button', 'data-kb': 'picture-see', onClick: () => first.closest('button').click() }, t('see'))] : null), seat),
           bigDraft !== undefined && bigDraft.boxes.length > 0 ? [h(Covers, { key: 'big', img: big, boxes: bigDraft.boxes, onToggle: (key) => toggle(bigDraft, key) }), h(Caption, { key: 'cap', img: big, text: t('before') })] : null)
       }
       /** The one sentence under the state, and whether a button can do something about it. */

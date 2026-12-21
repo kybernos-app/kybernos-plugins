@@ -134,6 +134,7 @@ export function createProtection ({ isLocal, names = null, known = null, picture
     /** A picture before it is sent: the boxes it would leave with, in this chat. { state, boxes: [{ key, box, kind, sure, open }] }. */
     preview: async (chat, ref) => {
       const reading = await pictures.look(ref)
+      if (reading.unsafe) return { state: 'withheld', boxes: [] }
       const vault = vaultOf(chat)
       await learn(vault, wordsOfPictures([{ ref: { ...ref, name: undefined }, reading }]))
       return { state: reading.state, boxes: boxesOf(reading, vault).map(({ key, box, kind, sure }) => ({ key, box, kind, sure, open: pictures.isOpen(chat, ref.attachmentId, key) })) }
