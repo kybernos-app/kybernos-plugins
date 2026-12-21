@@ -110,7 +110,12 @@ export function createComputerTurn(deps) {
     async run(input, exec) {
       let sentIds = []
       let token = null
+      const signal = exec?.signal
+      let onAbort = null
+      let dispatched = false
+      const cancelled = () => ({ ok: false, error: 'cancelled', hint: 'Stopped before dispatch. Do not retry.' })
       try {
+        if (signal?.aborted) return cancelled()
         token = deps.token()
         if (token === null) return { ok: false, error: 'compte_kybernos_non_connecte', hint: 'The Kybernos account is not connected on this machine.' }
         const mission = input !== null && input !== undefined && typeof input.mission === 'string' ? input.mission.trim() : ''
@@ -128,7 +133,9 @@ export function createComputerTurn(deps) {
         }
         const picked = typeof deps.model === 'function' ? deps.model() : null
         const model = typeof picked === 'string' && /^[A-Za-z0-9._:/-]{1,100}$/.test(picked) ? picked : null
+        if (signal?.aborted) return cancelled()
         const kaby = await thread(token)
+        if (signal?.aborted) return cancelled()
         if (kaby === null) return { ok: false, error: 'assistant_indisponible', hint: 'This server has no assistant conversation to run the task in (an older server, or none made yet).' }
         // An AI Agent Team (step 4): the one the tool names, else the one this chat has turned on. Its folder goes with the mission, unless this computer already has the same pack.
         const asked = input !== null && input !== undefined && typeof input.team === 'string' && input.team.trim() !== '' ? input.team.trim() : null
@@ -142,7 +149,9 @@ export function createComputerTurn(deps) {
             if (asked !== null) return { ok: false, error: pack.error === 'team_unknown' ? 'team_unknown' : 'team_unpackable', hint: REFUSALS[pack.error === 'team_unknown' ? 'team_unknown' : 'team_unpackable'] }
           } else team = pack
         }
+        if (signal?.aborted) return cancelled()
         const th = (await taskThread(token, kaby, team !== null ? team.name + ' · ' + mission : mission)) || kaby
+        if (signal?.aborted) return cancelled()
         // The package (step 2): what the chat already settled, and the files named, read from the chat's own folder. A secret, a file outside the folder or past the limits stays.
         const context = input !== null && input !== undefined && typeof input.context === 'string' ? input.context.trim().slice(0, CONTEXT_MAX) : ''
         const named = input !== null && input !== undefined && Array.isArray(input.files) ? input.files.filter((p) => typeof p === 'string' && p.trim() !== '').slice(0, NAMED_FILES_MAX) : []
@@ -153,6 +162,7 @@ export function createComputerTurn(deps) {
           if (tf === undefined || tf === null) left = named.map((p) => ({ path: p, why: 'unsupported' }))
           else {
             const picked = await tf.pick(named, exec)
+            if (signal?.aborted) return cancelled()
             root = picked.root
             left = picked.left
             if (picked.files.length > 0) {
@@ -162,9 +172,9 @@ export function createComputerTurn(deps) {
             }
           }
         }
-        if (team !== null) {
+        if (team !== null && !signal?.aborted) {
           const known = typeof teams.sent === 'function' ? await teams.sent(computer, team.id) : null
-          if (known !== team.hash) {
+          if (known !== team.hash && !signal?.aborted) {
             if (tf === undefined || tf === null) return { ok: false, error: 'team_unpackable', hint: REFUSALS.team_unpackable }
             const up = await tf.upload(token, [{ path: packName(team.id), name: packName(team.id), bytes: team.bytes, size: team.bytes.length, sha256: team.hash }])
             if (up.ids.length !== 1) {
@@ -176,6 +186,12 @@ export function createComputerTurn(deps) {
         }
         const body = context === '' ? mission : mission + '\n\nWhat the person\'s chat already settled (for context):\n' + context
         const message = team !== null ? teamLine(team.id, team.hash) + '\n' + body : body
+        if (signal?.aborted) {
+          if (sentIds.length) await tf.withdraw(token, sentIds)
+          return cancelled()
+        }
+        // Do not abort the dispatch HTTP request: its response gives us the job to stop.
+        dispatched = true
         const sent = await deps.apiCall('/v1/kybers/' + encodeURIComponent(th.kyber) + '/threads/dispatch', {
           method: 'POST', token, timeoutMs: 30000,
           // `origin: desktop` (2026-12-08): the computer runs its own commands and files with no question and asks only for what leaves it, a question the person answers in
@@ -188,11 +204,30 @@ export function createComputerTurn(deps) {
           return withFiles(refusal(sent), [], left, [])
         }
         sentIds = []
-        if (team !== null && typeof teams.remember === 'function') await teams.remember(computer, team.id, team.hash)
         const jobId = sent.body !== null && typeof sent.body === 'object' && sent.body.job !== null && typeof sent.body.job === 'object' && typeof sent.body.job.id === 'string' ? sent.body.job.id : null
         const workspace = jobId !== null && typeof sent.body.job.workspace_id === 'string' ? sent.body.job.workspace_id : null
         const tasks = deps.tasks
         if (tasks !== undefined && tasks !== null && jobId !== null && workspace !== null) tasks.add({ id: jobId, workspace, thread: th.thread, title: team !== null ? team.name + ' · ' + mission : mission, startedAt: deps.now(), computer, ...(team !== null ? { team: { id: team.id, name: team.name, roles: team.roles.map((r) => ({ id: r.id, fellBack: r.fellBack, ...(r.kind === 'lead' ? { lead: true } : {}) })) } } : {}) })
+        let stopping = null
+        let wake
+        const aborted = new Promise(resolve => { wake = resolve })
+        onAbort = () => {
+          if (stopping) return
+          stopping = Promise.resolve().then(() => jobId && workspace && tasks?.stop?.({ id: jobId })).catch(() => null)
+          wake()
+        }
+        signal?.addEventListener?.('abort', onAbort, { once: true })
+        if (signal?.aborted) onAbort()
+        const interrupted = () => stopping || (jobId && ['stopping', 'stopped'].includes(tasks?.state?.(jobId)))
+        const stopResult = async () => {
+          const result = await stopping
+          const state = result?.state || tasks?.state?.(jobId)
+          if (state === 'stopped') return { ok: false, error: 'cancelled', hint: 'The cloud task stopped. Do not retry.' }
+          if (state === 'stopping') return { ok: false, error: 'stopping', hint: 'Stop requested. Await confirmation in Cloud tasks. Do not retry.' }
+          return { ok: false, error: 'stop_unconfirmed', hint: 'Cloud stop not confirmed. Check Cloud tasks. Do not send the mission again.' }
+        }
+        if (interrupted()) return await stopResult()
+        if (team !== null && typeof teams.remember === 'function') await teams.remember(computer, team.id, team.hash)
         const gone = named.length === 0 ? [] : named.filter((p) => !left.some((l) => l.path === p.slice(0, 300)))
         if (tf !== undefined && tf !== null && jobId !== null) {
           if (root === null) { const r = await tf.pick([], exec); root = r.root }
@@ -200,6 +235,7 @@ export function createComputerTurn(deps) {
           if (root === null && typeof input.root === 'string' && input.root !== '') root = input.root
           if (root !== null) tf.remember(jobId, root, mission)
         }
+        if (interrupted()) return await stopResult()
         const fell = team !== null ? team.roles.filter((r) => r.fellBack).map((r) => r.id) : []
         const teamNote = team !== null ? { team: team.name, roles: team.roles.map((r) => r.id), ...(fell.length > 0 ? { roles_on_default_model: fell } : {}) } : {}
         if (input !== null && input !== undefined && input.wait === false) return { ok: true, pending: true, task_id: jobId, ...teamNote }
@@ -207,8 +243,10 @@ export function createComputerTurn(deps) {
         if (position === null) return { ok: false, error: 'reponse_inattendue', hint: 'The server accepted the task but did not say where its answer will be.' }
         const deadline = deps.now() + MAX_WAIT_MS
         for (;;) {
-          await deps.sleep(POLL_MS)
-          const answer = await answerAfter(token, th, position)
+          await Promise.race([deps.sleep(POLL_MS), aborted])
+          if (interrupted()) return await stopResult()
+          const answer = await Promise.race([answerAfter(token, th, position), aborted])
+          if (interrupted()) return await stopResult()
           if (answer !== null) {
             const back = tf !== undefined && tf !== null && jobId !== null ? await tf.finish(token, jobId) : { saved: [], failed: 0 }
             if (tasks !== undefined && tasks !== null && jobId !== null) tasks.filesBack(jobId, back.saved)
@@ -219,6 +257,7 @@ export function createComputerTurn(deps) {
           if (deps.now() >= deadline) break
         }
         const waiting = typeof deps.asksWaiting === 'function' ? await deps.asksWaiting(exec).catch(() => 0) : 0
+        if (interrupted()) return await stopResult()
         const asking = waiting > 0 ? ' It is waiting for the person\'s OK on an action that leaves the computer: they answer it in Kybernos, in the card above the message box. Tell them so.' : ''
         const later = tf !== undefined && tf !== null && jobId !== null ? ' Files it makes will be put in the chat\'s folder, under cloud/, when it is done.' : ''
         const where = th.own === true
@@ -227,7 +266,10 @@ export function createComputerTurn(deps) {
         return withFiles({ ok: false, error: 'toujours_en_cours', pending: true, ...teamNote, hint: 'The cloud computer is still working on it: ' + where + ' Say so, and do not send the task again. Another task may be sent meanwhile: up to three run at once.' + asking + later }, gone, left, [])
       } catch (e) {
         if (sentIds.length > 0 && token !== null) { try { await deps.transfer.withdraw(token, sentIds) } catch (e2) { /* they expire anyway */ } }
+        if (signal?.aborted) return dispatched ? { ok: false, error: 'stop_unconfirmed', hint: 'Check Cloud tasks. Do not resend.' } : cancelled()
         return { ok: false, error: 'erreur_interne', hint: 'The task could not be sent.' }
+      } finally {
+        if (onAbort) signal?.removeEventListener?.('abort', onAbort)
       }
     },
     /**
