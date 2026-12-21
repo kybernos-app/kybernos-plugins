@@ -18777,9 +18777,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             return { word: p === '' ? kbe('Kybernos goal') : p, color: null }
           }
           return goalRows.length === 0
-            ? projLoading ? projSkel() : h('div', { 'data-kb': 'project-goals-empty', style: { padding: '10px 0', color: 'var(--dsw-alias-label-secondary)', fontSize: '13px', lineHeight: 1.5 } },
-              q.trim() ? kbe('No matching chat goal.', 'Aucun objectif de chat correspondant.') : kbe('Type /goal followed by what you want done in a workspace chat.', 'Tape /goal suivi de ce que tu veux obtenir dans un chat de cet espace.'),
-              q.trim() ? null : h('div', { style: { marginTop: '10px' } }, h('button', { type: 'button', className: 'kb8-chip', onClick: startChatHere }, kbe('Open a chat in this project', 'Ouvrir un chat dans ce projet'))))
+            ? q.trim()
+              ? emptyX({ kb: 'project-goals-empty-search', title: kbe('No matching chat goal', 'Aucun objectif de chat correspondant'), text: kbe('Try another search.', 'Essaie un autre terme.'), action: null })
+              : emptyX({ kb: 'project-goals-empty', title: kbe('No chat goal yet', 'Aucun objectif de chat'), text: kbe('Type /goal followed by what you want done in a workspace chat.', 'Tape /goal suivi de ce que tu veux obtenir dans un chat de cet espace.'), action: chatAction(kbe('Open a chat in this project', 'Ouvrir un chat dans ce projet')) })
             : h(React.Fragment, null,
               pagerTop(goalsVp),
               h('div', { className: 'kb8-rows', 'data-kb': 'project-goals-list' }, pageOf(goalRows, goalsVp).map((g) => {
