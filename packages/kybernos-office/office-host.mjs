@@ -136,10 +136,19 @@ export function createHost ({ fs, home, userHome = null, log = () => {}, now = D
   }
 
   /** Temp file next to the target, then a rename: a crash leaves the old file or the new one, never half of either. The mode of the old file is kept. */
-  const writeAtomic = async (target, data, mode) => {
+  const writeAtomic = async (target, data, previous) => {
     const tmp = join(dirname(target), '.' + basename(target) + '.ky-' + randomBytes(4).toString('hex') + '.tmp')
+    const file = await fs.open(tmp, 'wx', previous ? 0o600 : 0o644)
     try {
-      await fs.writeFile(tmp, data, { flag: 'wx', mode: typeof mode === 'number' ? mode & 0o777 : 0o644 })
+      try {
+        await file.writeFile(data)
+        if (previous && process.platform !== 'win32') {
+          // Creation applies umask. Restore access only for the same owner and group.
+          const created = await file.stat()
+          if (created.uid !== previous.uid || created.gid !== previous.gid) throw new Error('Cannot preserve file ownership.')
+          await file.chmod(previous.mode & 0o777)
+        }
+      } finally { await file.close() }
       await fs.rename(tmp, target)
     } catch (e) { await fs.rm(tmp, { force: true }).catch(() => {}); throw e }
   }
@@ -175,7 +184,7 @@ export function createHost ({ fs, home, userHome = null, log = () => {}, now = D
     try { current = await fs.readFile(t.path) } catch (e) { return refuse(404, 'not-found', 'The file is not there any more.') }
     const nowHash = sha256(current)
     if (base === null || nowHash !== base) { await bump(t.format, 'conflicts'); return refuse(409, 'changed-on-disk', 'The file changed since it was opened.') }
-    const st = await fs.stat(t.path).catch(() => null)
+    const st = await fs.stat(t.path)
     const dir = snapDir(t.path)
     await fs.mkdir(dir, { recursive: true })
     const meta = (await readMeta(t.path)) || { path: t.path, origHash: null }
@@ -184,7 +193,7 @@ export function createHost ({ fs, home, userHome = null, log = () => {}, now = D
     const savedHash = sha256(data)
     meta.prevHash = nowHash; meta.savedHash = savedHash; meta.path = t.path
     await fs.writeFile(join(dir, 'meta.json'), JSON.stringify(meta))
-    await writeAtomic(t.path, data, st === null ? null : st.mode)
+    await writeAtomic(t.path, data, st)
     t.hash = savedHash; t.savedHash = savedHash
     await bump(t.format, 'saves')
     return { ok: true, hash: savedHash, size: data.length, undo: true }
@@ -200,8 +209,8 @@ export function createHost ({ fs, home, userHome = null, log = () => {}, now = D
     try { current = await fs.readFile(t.path) } catch (e) { return refuse(404, 'not-found', 'The file is not there any more.') }
     if (force !== true && sha256(current) !== m.savedHash) { await bump(t.format, 'conflicts'); return refuse(409, 'changed-since', 'The file changed since your last save: restoring would overwrite that change.') }
     const prev = await fs.readFile(join(snapDir(t.path), 'prev.bin'))
-    const st = await fs.stat(t.path).catch(() => null)
-    await writeAtomic(t.path, prev, st === null ? null : st.mode)
+    const st = await fs.stat(t.path)
+    await writeAtomic(t.path, prev, st)
     await fs.rm(join(snapDir(t.path), 'prev.bin'), { force: true })
     m.prevHash = null; m.savedHash = null
     await fs.writeFile(join(snapDir(t.path), 'meta.json'), JSON.stringify(m))

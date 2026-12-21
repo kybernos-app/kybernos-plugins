@@ -113,6 +113,21 @@ const docPath = put('report.docx', docx({ text: 'Original' }))
 }
 
 // ── undo ───────────────────────────────────────────────────────────────────────
+if (process.platform !== 'win32') {
+  const mask = process.umask(0o077)
+  try {
+    const p = put('private-save.xlsx', plainSheet)
+    chmodSync(p, 0o640)
+    const o = await host.open(p)
+    const saved = await host.save(o.token, xlsx({ cell: 'Changed' }), { base: o.hash })
+    check('a restrictive umask does not strip existing group read access', saved.ok && (statSync(p).mode & 0o777) === 0o640)
+    chmodSync(p, 0o640)
+    const restored = await host.undo(o.token)
+    check('undo preserves permissions under a restrictive umask', restored.ok && (statSync(p).mode & 0o777) === 0o640)
+    const copy = await host.save(o.token, plainSheet, { mode: 'copy' })
+    check('a new copy still respects the restrictive umask', copy.ok && (statSync(copy.path).mode & 0o777) === 0o600)
+  } finally { process.umask(mask) }
+}
 {
   const original = xlsx({ cell: 'Keep me' })
   const p = put('undo.xlsx', original)
