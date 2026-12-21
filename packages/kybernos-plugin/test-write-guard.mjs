@@ -220,6 +220,15 @@ try {
   writeFileSync(join(process.env.DSH_HOME, 'storages', 'workspace.json'), JSON.stringify({ tables: { workspaces: { 'w-write-guard': { title: 'Write guard', path: join(process.env.DSH_HOME, 'proj-write-guard'), sessionIds: [] } } } }))
   const there = (files) => files.filter((f) => existsSync(join(process.env.DSH_HOME, f)))
   assert.equal((await send('/kybernos/goal-observations', { origin, cookie: cookie(), 'x-kybernos-tunnel': '1' }, {})).status, 403)
+  const previewHeaders = { origin, cookie: cookie(), 'x-kybernos-preview': '1' }
+  const previewPath = '/kybernos/goal-observations'
+  for (const header of ['x-forwarded-host', 'x-forwarded-for', 'forwarded', 'x-kybernos-tunnel']) {
+    assert.equal((await send(previewPath, { ...previewHeaders, [header]: 'outside.invalid' }, {})).status, 403)
+  }
+  assert.equal((await send(previewPath, { origin, 'x-kybernos-preview': '1' }, {})).status, 401)
+  assert.equal((await send(previewPath, previewHeaders, { sample: 'x'.repeat(448000) })).status, 413)
+  const wrongAction = await send(previewPath, previewHeaders, { workspaceId: 'w-write-guard', action: 'create', rev: 0 })
+  assert.equal(wrongAction.status, 200); assert.equal(JSON.parse(wrongAction.text).error, 'invalid-request')
   for (const [path, body, files = []] of FAMILY) {
     assert.ok(routeOf(path) !== undefined, path + ' is mounted — the table above is stale')
     assert.deepEqual(there(files), [], path + ': nothing of its own is there before the first request')

@@ -36,7 +36,8 @@ const MEDIA = { vision: ['images', 'video', 'screen', 'camera'], sound: ['audio'
 const isMedia = rule => rule === 'vision' || rule === 'sound'
 const RULES = ['change', 'variation', 'trend', ...Object.keys(MEDIA)]
 const MODES = ['manual', 'watch', 'paused']
-const ACTIONS = ['create', 'edit', 'watch', 'pause', 'manual', 'sample', 'note', 'media', 'prepare-media']
+const ACTIONS = ['create', 'edit', 'watch', 'pause', 'manual', 'sample', 'note', 'media', 'media-note', 'prepare-media']
+const validNote = text => typeof text === 'string' && text.trim().length > 0 && text.trim().length <= MAX_NOTE && !control.test(text.trim().replace(/[\n\r\t]/g, ' '))
 const KINDS = ['baseline', ...RULES, 'stable']
 const SOURCE_KINDS = ['web-stream', 'audio-stream', 'mqtt', 'webhook']
 const MAX_GOALS = 100
@@ -437,7 +438,7 @@ export function createGoalObserver ({ home, sources, resolveGoal, now = Date.now
 
     // The browser reviews one reading before posting. No media payload, device
     // permission, path, client timestamp or client-supplied alert is accepted.
-    if (action === 'media' || action === 'prepare-media') {
+    if (action === 'media' || action === 'media-note' || action === 'prepare-media') {
       if (!isMedia(g.rule) || g.mode !== 'manual') return fail('manual-mode-required')
       const { sourceId, value, count } = body
       const preparing = action === 'prepare-media'
@@ -446,6 +447,11 @@ export function createGoalObserver ({ home, sources, resolveGoal, now = Date.now
         if (body.confirmed !== true) return fail('confirmation-required')
         if (!validReading(g.rule, value, count) || (sourceId === 'local-images' && count !== 1)) return fail('invalid-request')
         keys.push('value', 'count', 'confirmed')
+        if (action === 'media-note') {
+          if (body.keepText !== true) return fail('confirmation-required')
+          if (!validNote(body.text)) return fail('invalid-text')
+          keys.push('keepText', 'text')
+        }
       }
       if (sourceId !== g.sourceIds[0] || Object.keys(body).some(k => !keys.includes(k))) return fail('invalid-request')
       const native = await checkNative(wid, g)
@@ -457,6 +463,10 @@ export function createGoalObserver ({ home, sources, resolveGoal, now = Date.now
       if (!goal || current.rev !== rev || goal.epoch !== g.epoch || goal.mode !== 'manual') return fail('changed')
       if (preparing) return snapshot(fresh, wid)
       const at = now()
+      if (action === 'media-note') {
+        if (goal.notes.length >= MAX_NOTES) return fail('note-limit')
+        goal.notes.push({ at, text: body.text.trim() })
+      }
       goal.history.push({ at, sourceId, signal: { kind: goal.rule, value, count, alert: value >= goal.threshold } })
       goal.history = goal.history.slice(-MAX_HISTORY)
       goal.lastCheckAt = goal.lastAt = goal.updatedAt = at
@@ -575,7 +585,7 @@ export function createGoalObserver ({ home, sources, resolveGoal, now = Date.now
 
     if (action === 'note') {
       const text = typeof body.text === 'string' ? body.text.trim() : ''
-      if (text.length === 0 || text.length > MAX_NOTE || control.test(text.replace(/[\n\r\t]/g, ' '))) return fail('invalid-text')
+      if (!validNote(text)) return fail('invalid-text')
       if (g.notes.length >= MAX_NOTES) return fail('note-limit')
       g.notes.push({ text, at: t })
       g.updatedAt = t

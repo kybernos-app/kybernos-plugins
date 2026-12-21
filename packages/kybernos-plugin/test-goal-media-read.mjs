@@ -72,6 +72,7 @@ const makeEnv = (config = {}) => {
   const clock = config.clock || new Clock()
   const env = {
     clock, config,
+    canvases: [], encodes: [], pcmBuffers: [],
     created: [], body: [], procs: [], gains: [], sources: [], ctxs: [], bitmaps: [], streams: [],
     urls: new Map(), urlSeq: 0, revoked: [], userMediaCalls: [], displayMediaCalls: [],
   }
@@ -121,7 +122,16 @@ const makeEnv = (config = {}) => {
         return { data: new Uint8ClampedArray(drawn), width: w, height: h }
       },
     }
-    return { tagName: 'CANVAS', width: 0, height: 0, getContext(type) { return type === '2d' ? ctx : null } }
+    const canvas = {
+      tagName: 'CANVAS', width: 0, height: 0, getContext(type) { return type === '2d' ? ctx : null },
+      toDataURL(type, quality) {
+        env.encodes.push([type, this.width, this.height, quality])
+        const payload = Buffer.from([255, 216, 255, drawn[0], 255, 217]).toString('base64')
+        return `data:${type};base64,` + (config.oversize >= env.encodes.length ? payload.repeat(27501) : payload)
+      },
+    }
+    env.canvases.push(canvas)
+    return canvas
   }
   const makeMediaEl = (tag) => {
     const map = new Map()
@@ -261,6 +271,10 @@ const makeEnv = (config = {}) => {
     }
   }
   const context = {
+    btoa,
+    DataView: class extends DataView {
+      constructor(buffer) { super(buffer); env.pcmBuffers.push(new Uint8Array(buffer)) }
+    },
     setTimeout: (fn, ms) => clock.setTimeout(fn, ms),
     clearTimeout: (id) => clock.clearTimeout(id),
     setInterval: (fn, ms) => clock.setInterval(fn, ms),
@@ -313,6 +327,8 @@ const assertConstraints = (constraints, video, audio) => {
   assert.deepEqual(Object.keys(constraints).sort(), ['audio', 'video'])
 }
 const assertClean = (env) => {
+  for (const canvas of env.canvases.slice(1)) assert.deepEqual([canvas.width, canvas.height], [0, 0])
+  for (const bytes of env.pcmBuffers) assert.ok(bytes.every((v) => v === 0), 'PCM cleared')
   assert.equal(env.body.length, 0, 'no DOM element left')
   assert.equal(env.clock.pending(), 0, 'no timer left')
   for (const bmp of env.bitmaps) assert.ok(bmp.closed >= 1, 'bitmap closed')
@@ -855,6 +871,98 @@ for (const [name, code] of [['NotAllowedError', 'denied'], ['PermissionDeniedErr
   env.videoEl.dispatch('ended')
   const res = await p
   assertResult(res, 0, 4)
+  assertClean(env)
+}
+
+// V5: only literal true enables extra capture buffers. No device, file or codec is used here.
+const sampleOf = (result, key) => {
+  assert.deepEqual(Object.keys(result).sort(), ['count', 'sample', 'value'])
+  assert.deepEqual(Object.keys(result.sample), [key])
+  return result.sample[key]
+}
+const checkFrames = (result, expected) => {
+  const frames = sampleOf(result, 'frames')
+  assert.equal(frames.length, 2)
+  for (const [i, frame] of frames.entries()) {
+    assert.ok(frame.length <= 220000)
+    assert.equal(frame, Buffer.from([255, 216, 255, expected[i], 255, 217]).toString('base64'))
+  }
+}
+const pictures = [18, 220].map((v) => fakeFile('x.jpg', 'image/jpeg', 100, { _frame: grayFrame(v) }))
+for (const includeSample of [undefined, false, 1, 'true', {}]) {
+  const env = makeEnv({ sampleRate: 16000 })
+  assertResult(await env.reader.kbGoalReadMedia({ input: 'images', files: pictures, includeSample }), 100, 1)
+  assert.equal(env.canvases.length, 1)
+  assert.equal(env.encodes.length, 0)
+  const p = env.reader.kbGoalReadMedia({ input: 'mic', includeSample })
+  await flush()
+  env.feed(constantSamples(1600, 0.5))
+  env.clock.advance(5000)
+  assertResult(await p, -6.02, 1)
+  assert.equal(env.pcmBuffers.length, 0)
+  assertClean(env)
+}
+{
+  const env = makeEnv({ oversize: 1 })
+  env.config.createImageBitmap = (file) => Object.assign(env.makeBitmap(file._frame), { width: 720, height: 1440 })
+  const result = await env.reader.kbGoalReadMedia({ input: 'images', files: pictures, includeSample: true })
+  checkFrames(result, [18, 220])
+  assert.deepEqual([result.value, result.count], [100, 1])
+  assert.equal(env.encodes.length, 3)
+  for (const call of env.encodes) assert.deepEqual(call.slice(0, 3), ['image/jpeg', 256, 512])
+  assertClean(env)
+}
+{
+  const env = makeEnv({ oversize: Infinity })
+  await expectCode(env.reader.kbGoalReadMedia({ input: 'images', files: pictures, includeSample: true }), 'failed')
+  assertClean(env)
+}
+for (const input of ['camera', 'screen', 'video']) {
+  const env = makeEnv()
+  const files = input === 'video' ? [fakeFile('v.mp4', 'video/mp4', 100)] : []
+  const p = env.reader.kbGoalReadMedia({ input, files, includeSample: true })
+  await flush()
+  env.videoEl._frame = grayFrame(40)
+  env.clock.advance(400)
+  env.videoEl._frame = grayFrame(200)
+  if (input === 'video') env.videoEl.dispatch('ended')
+  else env.clock.advance(4600)
+  checkFrames(await p, [100, 200])
+  assert.equal(env.encodes.length, 2)
+  assertClean(env)
+}
+{
+  const env = makeEnv({ sampleRate: 48000, mediaDuration: 0.115 })
+  const p = env.reader.kbGoalReadMedia({ input: 'audio', files: [fakeFile('a.wav', 'audio/wav', 100)], includeSample: true })
+  await flush()
+  assert.equal(env.proc.inCh, 1)
+  env.feed(Float32Array.of(-1, -1))
+  env.feed(Float32Array.of(-1, 1, 1, 1, 0, 0, 0))
+  env.feed(constantSamples(9600, 0.5))
+  const bytes = Buffer.from(sampleOf(await p, 'pcm'), 'base64')
+  assert.equal(bytes.length, 3680)
+  assert.deepEqual([...bytes.subarray(0, 8)], [0, 128, 255, 127, 0, 0, 0, 64])
+  assertClean(env)
+}
+for (const [sampleRate, length, expected] of [[44100, 264600, 160000], [8000, 81, 324], [44100, 441, 320]]) {
+  const env = makeEnv({ sampleRate })
+  const p = env.reader.kbGoalReadMedia({ input: 'mic', includeSample: true })
+  await flush()
+  env.feed(constantSamples(length, -0.5))
+  env.clock.advance(5000)
+  const bytes = Buffer.from(sampleOf(await p, 'pcm'), 'base64')
+  assert.equal(bytes.length, expected)
+  assert.equal(bytes.readInt16LE(expected - 2), -16384)
+  assertClean(env)
+}
+for (const input of ['mic', 'screen']) {
+  const env = makeEnv({ sampleRate: 16000 })
+  const ctrl = new AbortController()
+  const p = env.reader.kbGoalReadMedia({ input, signal: ctrl.signal, includeSample: true })
+  await flush()
+  if (input === 'mic') env.feed(constantSamples(1600, 1))
+  ctrl.abort()
+  await expectCode(p, 'aborted')
   assertClean(env)
 }
 

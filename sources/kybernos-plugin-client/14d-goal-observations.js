@@ -276,6 +276,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
       const [noteDrafts, setNoteDrafts] = React.useState({})
       const [confirmId, setConfirmId] = React.useState('')
       const [mediaId, setMediaId] = React.useState('')
+      const [localAI, setLocalAI] = React.useState(false)
       const [analysis, setAnalysis] = React.useState({})
       const aliveRef = React.useRef(true)
       const revRef = React.useRef(-1)
@@ -459,8 +460,10 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
         if (!begin(row.id + ':' + action)) return
         setRowErr(null)
         const j = await send({ action, id: row.id, ...fields })
-        if (aliveRef.current && action === 'prepare-media' && j.ok && j.rev === revRef.current) setMediaId(row.id)
-        if (aliveRef.current && j.ok && (action === 'media' || action === 'pause')) setMediaId('')
+        if (aliveRef.current && action === 'prepare-media' && j.ok && j.rev === revRef.current) {
+          setLocalAI(j.localAI === true); setMediaId(row.id)
+        }
+        if (aliveRef.current && j.ok && (action === 'media' || action === 'media-note' || action === 'pause')) setMediaId('')
         if (aliveRef.current && !j.ok) setRowErr({ id: row.id, error: j.error })
         end()
       }
@@ -554,7 +557,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
           media ? h('label', { className: 'kbgoalobs-field' },
             h('span', { className: 'kbgoalobs-field-label' }, kbGoalMediaLabel(rule) + ' · ' + kbe('Alert threshold', 'Seuil d’alerte') + ' (' + kbGoalMediaUnit(rule).trim() + ')'),
             h('input', { className: 'kbgoalobs-input', 'data-kb': 'goalobs-threshold', type: 'number', step: 'any', min: rule === 'vision' ? 0.01 : -99.99, max: rule === 'vision' ? 100 : 0, value: form.threshold, onChange: e => setField('threshold', e.target.value) }),
-            h('span', { className: 'kbgoalobs-hint' }, rule === 'vision' ? kbe('Largest share of pixels that change in brightness. No object recognition.', 'Part maximale de pixels dont la luminosité change. Pas de reconnaissance d’objets.') : kbe('Highest short-term RMS level. Closer to 0 means louder. No transcription.', 'Niveau RMS maximal sur de courts extraits. Plus il est proche de 0, plus le son est fort. Aucune transcription.'))) : h('fieldset', { className: 'kbgoalobs-fieldset' },
+            h('span', { className: 'kbgoalobs-hint' }, rule === 'vision' ? kbe('Largest share of pixels that change in brightness. Scene analysis is optional.', 'Part maximale de pixels dont la luminosité change. L’analyse de scène est facultative.') : kbe('Highest short-term RMS level. Closer to 0 means louder. Transcription is optional.', 'Niveau RMS maximal sur de courts extraits. Plus il est proche de 0, plus le son est fort. La transcription est facultative.'))) : h('fieldset', { className: 'kbgoalobs-fieldset' },
             h('legend', { className: 'kbgoalobs-legend' }, kbe('Sources', 'Sources'), h('span', { className: 'kbgoalobs-hint' }, kbe('enabled and available only', 'activées et disponibles uniquement'))),
             srcs.length === 0
               ? h('div', { className: 'kbgoalobs-hint', 'data-kb': 'goalobs-no-sources' }, kbe('No web stream, audio stream, MQTT or webhook source in this workspace yet.', 'Aucune source flux web, flux audio, MQTT ou webhook dans cet espace pour le moment.'))
@@ -646,7 +649,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
               !media && mode !== 'watch' ? h('button', { type: 'button', className: mode === 'paused' ? 'kbgoalobs-btn pri' : 'kbgoalobs-btn', 'data-kb': 'goalobs-watch', disabled: anyBusy, onClick: () => runAction(row, 'watch') }, Icon('play', 13), busy === 'watch' ? kbe('Starting…', 'Démarrage…') : kbe('Start periodic checks', 'Démarrer le suivi périodique')) : null,
               h('button', { type: 'button', className: 'kbgoalobs-btn', 'data-kb': 'goalobs-edit', disabled: anyBusy || form !== null, onClick: () => openEdit(row) }, Icon('pencil', 13), kbe('Edit', 'Modifier')),
               h('button', { type: 'button', className: 'kbgoalobs-btn', 'data-kb': 'goalobs-analyze', disabled: anyBusy || history.length === 0, 'aria-expanded': confirmId === row.id ? 'true' : 'false', title: history.length === 0 ? kbe('Run Read now first: there is no observation data yet.', 'Lance d’abord Lire maintenant : il n’y a pas encore de données d’observation.') : undefined, onClick: () => { if (!anyBusy && history.length > 0) setConfirmId(confirmId === row.id ? '' : row.id) } }, Icon('sparkles', 13), kbe('AI summary', 'Résumé IA')))),
-          media && mediaId === row.id && mode === 'manual' ? h(KbGoalMediaReview, { key: wid + row.id + ':' + data.rev, row, rev: data.rev, busy: !!busyKey, close: () => setMediaId(''), save: fields => runAction(row, 'media', fields) }) : null,
+          media && mediaId === row.id && mode === 'manual' ? h(KbGoalMediaReview, { key: wid + row.id + ':' + data.rev, row, rev: data.rev, wid, localAI, busy: !!busyKey, close: () => setMediaId(''), save: fields => runAction(row, fields.keepText ? 'media-note' : 'media', fields) }) : null,
           h('div', { className: 'kbgoalobs-meta', 'data-kb': 'goalobs-meta' },
             h('span', { className: 'kbgoalobs-meta-item' }, kbe('Sources', 'Sources') + ' ', h('span', { className: 'kbgoalobs-meta-v' }, names || '—')),
             h('span', { className: 'kbgoalobs-meta-item' }, kbe('Rule', 'Règle') + ' ', h('span', { className: 'kbgoalobs-meta-v' }, kbGoalRuleText(rule, threshold))),

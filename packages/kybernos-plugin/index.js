@@ -12515,11 +12515,21 @@ function boot(ctx) {
         if (writeRefused(req, res)) return
         if (req.method === 'GET') return sendJson(res, 200, observations.get(str(queryOf(req).get('workspaceId'))))
         if (req.method !== 'POST') return sendJson(res, 405, { ok: false })
-        const body = await readJsonBody(req)
+        // A preview can only reach the non-writing handler on this same loopback listener.
+        const preview = req.headers?.['x-kybernos-preview'] !== undefined
+        const local = localProgram(req) === 'anonymous' && ['http://', 'https://'].some(p => req.headers.origin === p + req.headers.host) &&
+          !['forwarded', 'x-forwarded-host', 'x-forwarded-for'].some(k => req.headers[k] !== undefined)
+        if (preview && (!local || req.headers['x-kybernos-preview'] !== '1')) return sendJson(res, 403, { ok: false, error: 'local-only' })
+        const body = await readJsonBody(req, preview ? 448000 : 65536)
         const controller = new AbortController()
         const stop = () => controller.abort()
         res.once?.('close', stop)
-        try { return sendJson(res, 200, await observations.update(body, controller.signal)) }
+        try {
+          if (preview) return sendJson(res, 200, await observations.preview(body, controller.signal))
+          const result = await observations.update(body, controller.signal)
+          if (local && body?.action === 'prepare-media' && result.ok) result.localAI = observations.available(body.sourceId)
+          return sendJson(res, 200, result)
+        }
         finally { res.off?.('close', stop) }
       } }), 'kybernos: route goal-observations')
       // Authenticated machine input: a per-connection bearer only, never a browser request or an automation trigger.

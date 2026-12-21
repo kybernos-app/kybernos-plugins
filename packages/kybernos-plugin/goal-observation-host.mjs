@@ -2,6 +2,7 @@
 // signed workspace route. A native chat goal can constrain, never grant, access.
 import { createGoalObserver } from './goal-observer.mjs'
 import { createGoalAnalysis } from './goal-analysis.mjs'
+import { createMediaPreview } from './goal-media-preview.mjs'
 import { goalFromEvents } from './project-goals.mjs'
 
 const fail = error => ({ ok: false, error })
@@ -73,5 +74,5 @@ export function createObservationHost (options) {
       return result
     } catch { return fail('analysis-unavailable') } finally { analyzing = false }
   }
-  return { start, get, update, tick: observer.tick }
+  return { start, get, update, tick: observer.tick, ...createMediaPreview(observer, lifetime.signal, options.mediaEngines) }
 }

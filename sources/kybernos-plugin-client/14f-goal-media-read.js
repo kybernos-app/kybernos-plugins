@@ -3,7 +3,8 @@
     // by a timer, a page load or a remote URL: camera/screen/mic live capture, two local images, one local audio file or
     // one local muted video clip. Frames are reduced to 32x18 pixels and fed to the metrics defined just above; audio is
     // measured in 100 ms RMS windows. Nothing is fetched, stored or sent: no fetch, no XHR, no storage, no model. The
-    // caller keeps the AbortSignal that visibilitychange, pagehide and Cancel use. The return value is exactly
+    // caller keeps the AbortSignal that visibilitychange, pagehide and Cancel use. Only includeSample === true adds
+    // a transient sample ({ frames } or { pcm }) to the otherwise numeric return value:
     // { value, count }: value is the MAX changed brightness (0..100) or the peak short-window RMS in dBFS (-100..0),
     // count the number of comparisons/windows that contributed (integer 1..500). Every exit path - success, abort,
     // track ended, timeout or failure - stops all tracks (including a permission granted after an abort), clears
@@ -51,7 +52,61 @@
       if (name === 'SecurityError') return kbGoalReadError('insecure')
       return kbGoalReadError('failed')
     }
-    const kbGoalReadMedia = async ({ input, files, signal } = {}) => {
+    const kbGoalReadFrame = (canvas, source) => {
+      const width = source.videoWidth || source.width
+      const height = source.videoHeight || source.height
+      if (!(width > 0 && height > 0)) throw kbGoalReadError('no-data')
+      const scale = Math.min(1, 512 / Math.max(width, height))
+      canvas.width = Math.max(1, Math.round(width * scale))
+      canvas.height = Math.max(1, Math.round(height * scale))
+      canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height)
+    }
+    const kbGoalReadJpeg = (canvas) => {
+      const prefix = 'data:image/jpeg;base64,'
+      for (const quality of [0.8, 0.6, 0.4]) {
+        const url = canvas.toDataURL('image/jpeg', quality)
+        if (!url.startsWith(prefix)) throw kbGoalReadError('failed')
+        const frame = url.slice(prefix.length)
+        if (frame.length <= 220000 && frame.startsWith('/9j/')) return frame
+      }
+      throw kbGoalReadError('failed')
+    }
+    // The processor already mixes to mono. Average each output interval in integer time units,
+    // carrying fractional input samples across RMS windows without buffering the source audio.
+    const kbGoalReadPcm = (rate) => {
+      const hz = 16000
+      const bytes = new Uint8Array(2 * hz * KBGOALREAD_ANALYSIS_MS / 1000)
+      const view = new DataView(bytes.buffer)
+      let offset = 0, phase = 0, sum = 0
+      return {
+        append(segment) {
+          for (let i = 0; i < segment.length && offset < bytes.length; i++) {
+            let remaining = hz
+            while (remaining > 0 && offset < bytes.length) {
+              const weight = Math.min(remaining, rate - phase)
+              sum += segment[i] * weight
+              phase += weight
+              remaining -= weight
+              if (phase === rate) {
+                const value = Math.max(-1, Math.min(1, sum / rate))
+                view.setInt16(offset, Math.round(value * (value < 0 ? 32768 : 32767)), true)
+                offset += 2
+                phase = sum = 0
+              }
+            }
+          }
+        },
+        encode(duration) {
+          const end = Number.isFinite(duration) && duration >= 0 ? Math.min(offset, 2 * Math.floor(duration * hz)) : offset
+          if (!end) throw kbGoalReadError('no-data')
+          let binary = ''
+          for (let i = 0; i < end; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, Math.min(i + 8192, end)))
+          return btoa(binary)
+        },
+        clear() { bytes.fill(0); phase = sum = offset = 0 },
+      }
+    }
+    const kbGoalReadMedia = async ({ input, files, signal, includeSample } = {}) => {
       const kind = input
       if (kind !== 'camera' && kind !== 'screen' && kind !== 'mic' && kind !== 'images' && kind !== 'audio' && kind !== 'video') {
         throw kbGoalReadError('invalid-input')
@@ -96,6 +151,8 @@
       let gainNode = null
       let objectUrl = ''
       let liveDeadline = 0
+      let sampleCanvas = null
+      let pcm = null
 
       const fireCancel = () => {
         const fns = Array.from(cancelFns)
@@ -156,6 +213,8 @@
         try { if (el.parentNode && typeof el.parentNode.removeChild === 'function') el.parentNode.removeChild(el) } catch (e) {}
       }
       const cleanup = () => {
+        if (sampleCanvas) { sampleCanvas.width = sampleCanvas.height = 0; sampleCanvas = null }
+        if (pcm) { pcm.clear(); pcm = null }
         for (const id of Array.from(timers)) { try { clearTimeout(id) } catch (e) {} }
         timers.clear()
         for (const id of Array.from(intervals)) { try { clearInterval(id) } catch (e) {} }
@@ -256,6 +315,8 @@
         let previous = null
         let best = null
         let count = 0
+        const frames = includeSample === true ? [] : null
+        if (frames) sampleCanvas = document.createElement('canvas')
         for (const file of list) {
           let bitmap
           try {
@@ -273,6 +334,10 @@
             const image = ctx.getImageData(0, 0, 32, 18)
             const result = kbGoalVisualMetric(image.data, previous)
             previous = result.next
+            if (frames) {
+              kbGoalReadFrame(sampleCanvas, bitmap)
+              frames.push(kbGoalReadJpeg(sampleCanvas))
+            }
             if (result.value !== null && count < KBGOALREAD_MAX_COUNT) {
               count++
               if (best === null || result.value > best) best = result.value
@@ -285,7 +350,7 @@
           releaseBitmap(bitmap)
         }
         if (count < 1 || best === null) throw kbGoalReadError('no-data')
-        return { value: best, count }
+        return frames ? { value: best, count, sample: { frames } } : { value: best, count }
       }
 
       const runVisual = async (file) => {
@@ -335,12 +400,18 @@
         let previous = null
         let best = null
         let count = 0
+        let first = null
+        if (includeSample === true) sampleCanvas = document.createElement('canvas')
         const sampleFrame = () => {
           ctx.clearRect(0, 0, 32, 18)
           ctx.drawImage(el, 0, 0, 32, 18)
           const image = ctx.getImageData(0, 0, 32, 18)
           const result = kbGoalVisualMetric(image.data, previous)
           previous = result.next
+          if (sampleCanvas) {
+            kbGoalReadFrame(sampleCanvas, el)
+            if (first === null) first = kbGoalReadJpeg(sampleCanvas)
+          }
           if (result.value !== null && count < KBGOALREAD_MAX_COUNT) {
             count++
             if (best === null || result.value > best) best = result.value
@@ -380,6 +451,7 @@
         endId = later(() => endAnalysis(), deadline ? Math.max(0, deadline - kbGoalReadNow()) : KBGOALREAD_ANALYSIS_MS)
         await analysis
         if (count < 1 || best === null) throw kbGoalReadError('no-data')
+        if (sampleCanvas) return { value: best, count, sample: { frames: [first, kbGoalReadJpeg(sampleCanvas)] } }
         return { value: best, count }
       }
 
@@ -479,6 +551,7 @@
           ? Math.max(1, Math.min(KBGOALREAD_MAX_COUNT, Math.ceil((el.duration * rate) / windowLength)))
           : KBGOALREAD_MAX_COUNT
         const buffer = new Float32Array(windowLength)
+        if (includeSample === true) pcm = kbGoalReadPcm(rate)
         let filled = 0
         let best = null
         let count = 0
@@ -493,6 +566,7 @@
           if (filled === 0) return
           const segment = filled === windowLength ? buffer : buffer.slice(0, filled)
           const value = kbGoalAudioMetric(segment)
+          if (pcm) pcm.append(segment)
           if (count < windowCap) {
             count++
             if (best === null || value > best) best = value
@@ -512,7 +586,7 @@
           }
           if (failure) { rejectAnalysis(failure); return }
           if (count < 1 || best === null) { rejectAnalysis(kbGoalReadError('no-data')); return }
-          resolveAnalysis({ value: best, count })
+          resolveAnalysis()
         }
         offAnalysisCancel = registerCancel(() => endAnalysis(kbGoalReadError('aborted')))
         const started = liveDeadline - KBGOALREAD_ANALYSIS_MS
@@ -548,6 +622,7 @@
         }
         await analysis
         if (count < 1 || best === null) throw kbGoalReadError('no-data')
+        if (pcm) return { value: best, count, sample: { pcm: pcm.encode(el ? el.duration : undefined) } }
         return { value: best, count }
       }
 
