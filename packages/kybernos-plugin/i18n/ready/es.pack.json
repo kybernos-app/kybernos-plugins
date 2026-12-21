@@ -4258,6 +4258,7 @@
     "cloud.caRegion": "Aprobaciones que pide tu ordenador en la nube",
     "cloud.ctRegion": "Tareas en la nube",
     "cloud.ctSummary": "Tareas en la nube · {n} en curso · {d} terminada(s)",
+    "cloud.ctDismiss": "Borrar",
     "cloud.ctWaiting": "En espera",
     "cloud.ctRunning": "En curso",
     "cloud.ctDone": "Terminada",
