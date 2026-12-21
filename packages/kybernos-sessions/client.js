@@ -977,12 +977,18 @@ window.__ModuleLoader__.load({
     // next cycle (a green icon several minutes late). 20 s is enough to
     // avoid the hail of calls, and the 30 s pass then re-reads every
     // row within half a minute at the latest.
+    // Share concurrent journal and sidebar reads, but never let a response
+    // started before a commit overwrite its invalidation or a newer list.
+    let pendingList = null
     const listerSessions = async (maintenant) => {
-      if (LISTE.items.length === 0 || maintenant - LISTE.t > 20000) {
-        const v = await appelApi('session/list', { _request: {} })
-        if (v && Array.isArray(v.items)) LISTE = { t: maintenant, items: v.items }
-      }
-      return LISTE.items
+      if (LISTE.items.length && maintenant - LISTE.t <= 20000) return LISTE.items
+      if (pendingList) return pendingList
+      const request = appelApi('session/list', { _request: {} }).then(v => {
+        if (pendingList === request && v && Array.isArray(v.items)) LISTE = { t: maintenant, items: v.items }
+        return LISTE.items
+      })
+      pendingList = request
+      try { return await request } finally { if (pendingList === request) pendingList = null }
     }
 
     const lireJournalSession = async (sessionId) => {
@@ -1359,6 +1365,7 @@ window.__ModuleLoader__.load({
     const planifier = (mutations) => {
       if (commitDansMutations(mutations) && typeof relire === 'function') {
         LISTE.t = 0
+        pendingList = null
         const t = Date.now()
         if (t - relirePrevue > 2000) {
           relirePrevue = t
@@ -1418,6 +1425,7 @@ window.__ModuleLoader__.load({
       // re-read the states of the work. A title renamed with no emoji thus gets
       // its SVG on the next cycle (30 s), without ever staying without an icon.
       const revoir = () => {
+        if (document.hidden === true) return
         lireCategories()
           .then(() => { decorerTitres(); pomperAutocat(); return rafraichirEtats() })
           .catch(() => {})
