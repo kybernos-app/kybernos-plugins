@@ -26,7 +26,10 @@ func inspect(_ encoded: String) throws -> Scene {
     ocr.recognitionLevel = .accurate
     ocr.usesLanguageCorrection = false
     ocr.minimumTextHeight = 0.045
-    try VNImageRequestHandler(data: data, options: [:]).perform([classifier, ocr])
+    // Avoid starting both Vision models together on a cold preview. Fast OCR
+    // scores clear text below the confidence floor on some macOS versions.
+    try VNImageRequestHandler(data: data, options: [:]).perform([classifier])
+    try VNImageRequestHandler(data: data, options: [:]).perform([ocr])
     let labels = (classifier.results ?? []).filter { $0.confidence >= 0.3 }
         .sorted { $0.confidence > $1.confidence }.prefix(24)
         .map { Candidate(value: $0.identifier, score: $0.confidence) }

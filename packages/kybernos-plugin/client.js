@@ -21475,6 +21475,12 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
       }
     }
     // ── Goal media review
+    const kbGoalLocalPreview = async (scope, sample, signal) => {
+      const body = JSON.stringify({ ...scope, action: 'preview-media', confirmed: true, lang: kbe('en', 'fr'), sample })
+      const response = await fetch('/kybernos/goal-observations', { method: 'POST', mode: 'same-origin', redirect: 'error', cache: 'no-store', signal,
+        headers: { 'Content-Type': 'application/json', 'X-Kybernos-Preview': '1' }, body })
+      return response.json()
+    }
     // No effects start a capture. Opening the panel or choosing a file is not consent.
     const KbGoalMediaReview = ({ row, rev, wid, localAI, canFollow, busy, close, save }) => {
       const sourceId = row.sourceIds[0]
@@ -21537,11 +21543,9 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
         active.current = ctl
         setRunning(true); setError('')
         try {
-          const body = JSON.stringify({ action: 'preview-media', workspaceId: wid, id: row.id, rev, sourceId, confirmed: true, lang: kbe('en', 'fr'), sample: sample.current })
+          const pending = kbGoalLocalPreview({ workspaceId: wid, id: row.id, rev, sourceId }, sample.current, ctl.signal)
           sample.current = null
-          const response = await fetch('/kybernos/goal-observations', { method: 'POST', mode: 'same-origin', redirect: 'error', cache: 'no-store', signal: ctl.signal,
-            headers: { 'Content-Type': 'application/json', 'X-Kybernos-Preview': '1' }, body })
-          const j = await response.json()
+          const j = await pending
           if (ctl.signal.aborted) return
           if (j?.ok === true && typeof j.text === 'string' && j.text.trim()) setDraft(j.text)
           else if (j?.error === 'no-speech') setError(kbe('No clear speech detected.', 'Aucune parole distincte détectée.'))
@@ -21560,7 +21564,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
         return save({ rev, sourceId, confirmed: true, value: result.value, count: result.count,
           ...(withText ? { keepText: true, text: draft.trim() } : {}) })
       }
-      if (follow) return h(KbGoalFollow, { row, rev, wid, input, label, busy, close, save })
+      if (follow) return h(KbGoalFollow, { row, rev, wid, input, label, busy, close, save, canUseAI })
       const description = input === 'images' ? kbe('Choose two PNG, JPEG or WebP images (20 MB each at most).', 'Choisis deux images PNG, JPEG ou WebP (20 Mo maximum par image).')
         : accept ? kbe('Choose one file. Only the first five seconds are measured.', 'Choisis un fichier. Seules les cinq premières secondes sont mesurées.') + (input === 'audio' ? kbe(' Limit: 64 MB.', ' Limite : 64 Mo.') : kbe(' Limit: 256 MB.', ' Limite : 256 Mo.'))
           : kbe('One check, up to 5 seconds. You can stop at any time.', 'Une seule mesure de 5 secondes maximum. Tu peux arrêter à tout moment.')
@@ -21596,7 +21600,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
           draft !== null ? h('button', { type: 'button', className: 'kbgoalobs-btn pri', 'data-kb': 'goalobs-keep-both', disabled: busy || !draft.trim(), onClick: () => keep(true) }, kbe('Save both', 'Enregistrer les deux')) : null))
     }
     // ── Goal follow stream
-    // One click, one grant. Only numeric peaks leave the browser-side sampler.
+    // One click, one grant. Only an explicit opt-in enables the transient evidence slot.
     const kbGoalFollowStream = async (options) => {
       const { input, seconds, signal, onReading, confirmed } = options || {}
       if (confirmed !== true) throw kbGoalReadError('denied')
@@ -21609,13 +21613,21 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
       const cancelled = () => signal.aborted || document.hidden || document.visibilityState !== 'visible'
       if (cancelled()) throw kbGoalReadError('aborted')
       const mic = input === 'mic'
+      const evidence = options.includeSample === true && typeof options.onSample === 'function' &&
+        Number.isFinite(options.threshold) && ['any', 'sustained', 'recovery'].includes(options.policy)
       const devices = navigator.mediaDevices
       const method = input === 'screen' ? 'getDisplayMedia' : 'getUserMedia'
       if (typeof devices?.[method] !== 'function') throw kbGoalReadError('unsupported')
 
       return new Promise((resolve, reject) => {
-        let done = false, delivered = false, count = 0, peak = -Infinity
+        let done = false, delivered = false, count = 0, filled = 0, peak = -Infinity
         let stream, video, canvas, previous, audio, source, processor, samples
+        let armed = evidence, reference, frames, pcm, previousHit = false, windowIndex = 0
+        const clearEvidence = () => {
+          armed = false; frames = null; pcm?.clear(); pcm = null
+          if (reference) reference.width = reference.height = 0
+          reference = null
+        }
         let permissionTimer, startupTimer, deadlineTimer, windowTimer, frameTimer, deadline
         const listeners = []
         const listen = (target, event, fn) => {
@@ -21632,6 +21644,22 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
           count++
         }
         const publish = () => {
+          windowIndex++
+          // A partial RMS block must not attribute an earlier sound to the next excerpt.
+          filled = 0
+          if (armed) {
+            const hit = count > 0 && peak >= options.threshold
+            if (hit && (options.policy !== 'sustained' || previousHit)) {
+              // Keep one candidate only. A recovery still requires a final low window.
+              safely(() => {
+                const sample = mic ? { pcm: pcm.encode(5) } : frames && { frames }
+                if (sample) options.onSample(sample, windowIndex)
+              })
+              clearEvidence()
+            } else {
+              previousHit = hit; frames = null; pcm?.clear()
+            }
+          }
           if (!count) return
           const reading = { value: peak, count }
           count = 0
@@ -21663,6 +21691,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
             try { publish() } catch { code = 'failed' }
             if (!delivered) code = 'no-data'
           }
+          clearEvidence()
           if (code) reject(kbGoalReadError(code))
           else resolve()
         }
@@ -21693,6 +21722,19 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
             const image = ctx.getImageData(0, 0, canvas.width, canvas.height)
             const result = kbGoalVisualMetric(image.data, previous)
             previous = result.next // Keep the baseline even when the peak resets.
+            if (armed && !frames) {
+              try {
+                // Compare the actual adjacent frames, including a change across a window boundary.
+                if (reference && result.value >= options.threshold && (options.policy !== 'sustained' || previousHit)) {
+                  const before = kbGoalReadJpeg(reference)
+                  kbGoalReadFrame(reference, video)
+                  frames = [before, kbGoalReadJpeg(reference)]
+                } else {
+                  reference ??= document.createElement('canvas')
+                  kbGoalReadFrame(reference, video)
+                }
+              } catch { clearEvidence() }
+            }
             add(result.value)
           })
           Promise.resolve(video.play()).then(() => run(() => {
@@ -21704,11 +21746,16 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
         const startAudio = () => {
           // Mono input only. The processor's output buffer stays silent.
           samples = new Float32Array(Math.max(1, Math.round(audio.sampleRate * KBGOALREAD_AUDIO_WINDOW_MS / 1000)))
-          let filled = 0
+          if (armed) {
+            try { pcm = kbGoalReadPcm(audio.sampleRate) } catch { clearEvidence() }
+          }
           source = audio.createMediaStreamSource(stream)
           processor = audio.createScriptProcessor(1024, 1, 1)
           processor.onaudioprocess = event => run(() => {
             const data = event.inputBuffer.getChannelData(0)
+            if (armed) {
+              try { pcm.append(data) } catch { clearEvidence() }
+            }
             for (let i = 0; i < data.length; i++) {
               samples[filled++] = data[i]
               if (filled === samples.length) {
@@ -21769,7 +21816,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
         default: return kbe('No match. Repeat only if you need more readings.', 'Critère non atteint. Refais une mesure si nécessaire.')
       }
     }
-    const KbGoalFollow = ({ row, rev, wid, input, label, busy, close, save }) => {
+    const KbGoalFollow = ({ row, rev, wid, input, label, busy, close, save, canUseAI }) => {
       const [seconds, setSeconds] = React.useState(15)
       const [policy, setPolicy] = React.useState('any')
       const [phase, setPhase] = React.useState('checking')
@@ -21777,6 +21824,11 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
       const [decision, setDecision] = React.useState(null)
       const [draft, setDraft] = React.useState('')
       const [error, setError] = React.useState('')
+      const [optIn, setOptIn] = React.useState(false)
+      const [detail, setDetail] = React.useState('')
+      const evidence = React.useRef(null)
+      const analysis = React.useRef(null)
+      const speech = input === 'mic'
       const live = React.useRef(null)
       const scope = { workspaceId: wid, rev, sourceId: row.sourceIds[0], id: row.id }
       const unit = kbGoalMediaUnit(row.rule)
@@ -21791,9 +21843,9 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
       }
       const fail = (ctl, message) => {
         if (ctl.signal.aborted) return
-        ctl.abort(); setRows([]); setError(message); setPhase('failed')
+        evidence.current = null; ctl.abort(); setRows([]); setError(message); setPhase('failed')
       }
-      const cancel = () => { live.current?.abort(); close() }
+      const cancel = () => { evidence.current = null; analysis.current?.abort(); live.current?.abort(); close() }
       React.useEffect(() => {
         const ctl = new AbortController()
         live.current = ctl
@@ -21813,6 +21865,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
         document.addEventListener('visibilitychange', hide)
         check()
         return () => {
+          evidence.current = null; analysis.current?.abort()
           ctl.abort()
           window.removeEventListener('pagehide', cancel)
           document.removeEventListener('visibilitychange', hide)
@@ -21825,9 +21878,10 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
         const readings = []
         setPhase('running')
         try {
-          await kbGoalFollowStream({ input, seconds, signal: ctl.signal, confirmed: true, onReading: reading => {
-            readings.push(reading); setRows(readings.slice())
-          } })
+          await kbGoalFollowStream({ input, seconds, signal: ctl.signal, confirmed: true,
+            includeSample: canUseAI && optIn, policy, threshold: row.threshold,
+            onSample: (sample, index) => { if (!ctl.signal.aborted) evidence.current = { sample, index } },
+            onReading: reading => { readings.push(reading); setRows(readings.slice()) } })
           if (ctl.signal.aborted) return
           if (readings.length !== total) return fail(ctl, kbe('Incomplete session. No result saved.', 'Suivi incomplet. Aucun résultat enregistré.'))
           setPhase('reviewing')
@@ -21836,6 +21890,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
             const result = await request(ctl, 'review-follow', { policy, seconds, readings, confirmed: true })
             if (ctl.signal.aborted) return
             if (result.decision?.windows !== total) throw new Error('invalid')
+            if (!result.decision.match) evidence.current = null
             setDecision(result.decision); setDraft(kbGoalFollowTip(result.decision.suggestion)); setPhase('done')
             ctl.abort()
           } finally { clearTimeout(timer) }
@@ -21844,23 +21899,50 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
             : kbe('Session interrupted or source unavailable. Nothing saved.', 'Suivi interrompu ou source indisponible. Rien n’a été enregistré.'))
         }
       }
-      const keep = withNote => save({ rev, sourceId: scope.sourceId, seconds, policy, readings: rows, confirmed: true,
-        ...(withNote ? { keepText: true, text: draft.trim() } : {}) })
+      const interpret = async event => {
+        if (!event.isTrusted || phase !== 'done' || busy || analysis.current || !decision?.match || !canUseAI || !optIn || !evidence.current || document.hidden) return
+        const ctl = new AbortController()
+        analysis.current = ctl; setPhase('interpreting')
+        const fallback = kbe('No reliable result. The numeric summary is still available.', 'Aucun résultat fiable. Le bilan chiffré reste disponible.')
+        try {
+          const pending = kbGoalLocalPreview(scope, evidence.current.sample, ctl.signal)
+          evidence.current = null
+          const j = await pending
+          if (!ctl.signal.aborted) {
+            if (j?.ok === true && typeof j.text === 'string' && j.text.trim()) setDetail(j.text)
+            else setError(fallback)
+          }
+        } catch { if (!ctl.signal.aborted) setError(fallback) }
+        finally { analysis.current = null; if (!ctl.signal.aborted) setPhase('done') }
+      }
+      const keep = withNote => {
+        if (phase !== 'done' || busy) return
+        evidence.current = null
+        return save({ rev, sourceId: scope.sourceId, seconds, policy, readings: rows, confirmed: true,
+          ...(withNote ? { keepText: true, text: draft.trim() } : {}) })
+      }
       const button = (key, title, action, primary, disabled) => h('button', { type: 'button', className: 'kbgoalobs-btn' + (primary ? ' pri' : ''),
         'data-kb': 'goalobs-follow-' + key, disabled: busy || !!disabled, onClick: action }, title)
       const select = (key, title, value, change, choices, text) => h('label', { className: 'kbgoalobs-field' }, title,
         h('select', { className: 'kbgoalobs-input', 'data-kb': 'goalobs-follow-' + key, value, onChange: e => change(e.target.value) },
           choices.map(v => h('option', { key: v, value: v }, text(v)))))
       const ready = phase === 'ready' || phase === 'checking'
+      const combined = [draft.trim(), detail.trim()].filter(Boolean).join('\n')
       return h('div', { className: 'kbgoalobs-confirm', 'data-kb': 'goalobs-follow-panel', role: 'group', 'aria-label': label },
-        h('strong', null, label + ' · ' + (active ? kbe('Access requested or tracking', 'Autorisation demandée ou suivi en cours') : kbe('Timed check', 'Suivi limité'))),
+        h('strong', null, label + ' · ' + (active ? rows.length ? kbe('Tracking', 'Suivi en cours') : kbe('Waiting for first reading', 'En attente de la première mesure') : kbe('Timed check', 'Suivi limité'))),
         ready ? h('div', { className: 'kbgoalobs-row' },
           select('duration', kbe('Duration', 'Durée'), seconds, v => setSeconds(Number(v)), [15, 30, 60], v => v + ' s'),
           select('policy', kbe('Look for', 'Critère'), policy, setPolicy, ['any', 'sustained', 'recovery'], kbGoalFollowLabel)) : null,
         ready ? h('p', null, kbe('One peak every 5 s. ', 'Un pic toutes les 5 s. '),
           policy === 'recovery' ? kbe('The last peak must drop below ', 'Le dernier pic doit repasser sous ')
             : policy === 'sustained' ? kbe('Two consecutive peaks must reach ', 'Deux pics consécutifs doivent atteindre ') : kbe('One peak must reach ', 'Un pic doit atteindre '), row.threshold + unit + '.') : null,
-        ready || active ? h('p', { className: 'kbgoalobs-hint' }, kbe('Stay on this tab. Hiding it stops the check. Only numbers go to the local app. No recording or AI.', 'Reste sur cet onglet. Le masquer arrête le suivi. Seuls les chiffres passent à l’appli locale. Ni enregistrement média ni IA.')) : null,
+        ready && canUseAI ? h('label', { className: 'kbgoalobs-check' },
+          h('input', { type: 'checkbox', 'data-kb': 'goalobs-follow-opt-in', checked: optIn, onChange: e => setOptIn(e.target.checked) }),
+          speech ? kbe('Prepare an excerpt for Whisper', 'Préparer un extrait pour Whisper') : kbe('Prepare a pair of images for Apple Vision', 'Préparer deux images pour Apple Vision')) : null,
+        ready || active ? h('p', { className: 'kbgoalobs-hint' }, kbe('Hiding this tab stops the check. ', 'Masquer cet onglet arrête le suivi. '),
+          !optIn ? kbe('Only numbers go to the local app. No recording or AI.', 'Seuls les chiffres passent à l’appli locale. Aucun média conservé, aucune IA.')
+            : speech ? kbe('Up to 5 s of sound held in memory for a match. Only a separate click starts local transcription.', 'Jusqu’à 5 s de son en mémoire si le critère est atteint. Un autre clic sera nécessaire pour transcrire en local.')
+              : kbe('Two reduced images, including visible text, held in memory for a match. Only a separate click starts local analysis.', 'Deux images réduites, texte visible compris, en mémoire si le critère est atteint. L’analyse locale nécessite un autre clic.')) : null,
         active || decision ? h('div', { className: 'kbgoalobs-strip', 'aria-hidden': true }, Array.from({ length: total }, (_, i) => h('span', { key: i, className: !rows[i] ? '' : rows[i].value >= row.threshold ? 'hit' : 'measured' }))) : null,
         active ? h('p', { role: 'status', 'data-kb': 'goalobs-follow-progress' }, rows.length + '/' + total + ' · ' + seconds + ' s', rows.length ? ' · ' + rows[rows.length - 1].value + unit : '') : null,
         phase === 'reviewing' ? h('p', { role: 'status' }, kbe('Device stopped. Checking results…', 'Appareil arrêté. Vérification des résultats…')) : null,
@@ -21869,13 +21951,19 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
           h('strong', { role: 'status' }, kbGoalFollowLabel(policy), ' · ', decision.match ? kbe('Match', 'Critère atteint') : kbe('No match', 'Critère non atteint')),
           h('p', null, kbe('Peak: ', 'Pic : '), decision.value + unit + ' · ' + decision.hits + '/' + total + ' ≥ ' + row.threshold + unit + ' · ' + seconds + ' s'),
           h('p', { className: 'kbgoalobs-hint' }, rows.map((r, i) => (i + 1) * 5 + ' s : ' + r.value + unit).join(' · ')),
+          evidence.current ? h('div', { className: 'kbgoalobs-confirm-acts' }, button('interpret', (speech ? kbe('Transcribe locally', 'Transcrire en local') : kbe('Compare locally', 'Comparer en local')) + ' · ' + (evidence.current.index - 1) * 5 + '–' + evidence.current.index * 5 + ' s', interpret)) : null,
+          phase === 'interpreting' ? h('p', { role: 'status' }, kbe('Local analysis in progress…', 'Analyse locale en cours…')) : null,
+          detail ? h('div', { className: 'kbgoalobs-ai' }, h('strong', null, kbe('Check before including', 'À vérifier avant ajout')),
+            h('p', { 'data-kb': 'goalobs-follow-detail' }, detail),
+            button('include', kbe('Add to draft', 'Ajouter au brouillon'), () => { setDraft(combined); setDetail('') }, false, combined.length > 1000),
+            combined.length > 1000 ? h('p', { role: 'status' }, kbe('Shorten the draft to fit 1,000 characters.', 'Raccourcis le brouillon pour tenir en 1 000 caractères.')) : null) : null,
           h('label', { className: 'kbgoalobs-field' }, kbe('Suggested note · no action taken', 'Note proposée · aucune action lancée'),
             h('textarea', { className: 'kbgoalobs-input', rows: 2, maxLength: 1000, disabled: busy, spellCheck: false, value: draft, 'data-kb': 'goalobs-follow-draft', onChange: e => setDraft(e.target.value) }))) : null,
         h('div', { className: 'kbgoalobs-confirm-acts' },
           button('cancel', active ? kbe('Stop and discard', 'Arrêter et ignorer') : decision ? kbe('Discard', 'Ignorer') : kbe('Close', 'Fermer'), cancel),
           ready ? button('start', kbe('Allow once · ', 'Autoriser une fois · ') + seconds + ' s', start, true, phase !== 'ready') : null,
-          decision ? button('keep', kbe('Save summary only', 'Bilan seul'), () => keep(false)) : null,
-          decision ? button('note', kbe('Save summary and note', 'Enregistrer bilan et note'), () => keep(true), true, !draft.trim()) : null))
+          phase === 'done' ? button('keep', kbe('Save summary only', 'Bilan seul'), () => keep(false)) : null,
+          phase === 'done' ? button('note', kbe('Save summary and note', 'Enregistrer bilan et note'), () => keep(true), true, !draft.trim()) : null))
     }
     // ── typage des livrables ──
     // `tint` et `color` etaient lus par KbArtCard mais absents de cette table :

@@ -45,11 +45,22 @@ function fixture(input = 'camera', seconds = 15) {
     }
   }
   const video = target({ videoWidth: 640, videoHeight: 480, readyState: 4, play() {}, pause() {} })
-  const canvas = { getContext: () => ({
-    drawImage() {},
-    getImageData: () => ({ data: new Uint8ClampedArray(32 * 18 * 4).fill(now >= 5000 ? 255 : 0) }),
-  }) }
-  const document = target({ visibilityState: 'visible', createElement: name => ({ canvas, video })[name] })
+  const canvases = [], encoded = []
+  const scene = { value: () => now >= 5000 ? 255 : 0 }
+  const createCanvas = () => {
+    let pixel
+    const canvas = { getContext: () => ({
+      drawImage() { pixel = scene.value(now) },
+      getImageData: () => ({ data: new Uint8ClampedArray(32 * 18 * 4).fill(pixel) }),
+    }), toDataURL() {
+      encoded.push(pixel)
+      if (scene.fail) throw new Error('encoder unavailable')
+      return 'data:image/jpeg;base64,/9j/' + (pixel ? 'AAAA' : 'BBBB')
+    } }
+    canvases.push(canvas)
+    return canvas
+  }
+  const document = target({ visibilityState: 'visible', createElement: name => name === 'canvas' ? createCanvas() : video })
   const node = () => ({ connect() {}, disconnect() { this.disconnected = true } })
   const processor = node(), source = node()
   const audio = {
@@ -58,7 +69,7 @@ function fixture(input = 'camera', seconds = 15) {
     createScriptProcessor: () => processor, createMediaStreamSource: () => source,
   }
   const window = target({ AudioContext: class { constructor() { return audio } } })
-  const start = script.runInNewContext({ window, document, navigator: { mediaDevices }, performance: { now: () => now },
+  const start = script.runInNewContext({ window, document, btoa, navigator: { mediaDevices }, performance: { now: () => now },
     setTimeout: schedule(false), setInterval: schedule(true), clearInterval: key => tasks.delete(key), clearTimeout: key => tasks.delete(key) })
   const run = overrides => start({ input, seconds, signal: controller.signal, confirmed: true,
     onReading: reading => readings.push([now, { ...reading }]), ...overrides })
@@ -70,14 +81,14 @@ function fixture(input = 'camera', seconds = 15) {
       }
     }
     assert.ok(video.srcObject == null)
-    if (canvas.width !== undefined) assert.equal(canvas.width, 0)
+    for (const canvas of canvases) assert.equal(canvas.width, 0)
     if (audio.resumed) assert.equal(audio.closed, true)
     if (processor.onaudioprocess !== undefined) {
       assert.equal(processor.onaudioprocess, null)
       assert.ok(source.disconnected && processor.disconnected)
     }
   }
-  return { run, calls, readings, stops, controller, track, stream, audio, processor, video, document, window, advance, check, mediaDevices }
+  return { run, calls, readings, stops, controller, track, stream, audio, processor, video, document, window, advance, check, mediaDevices, scene, encoded }
 }
 
 {
@@ -199,4 +210,39 @@ for (const input of ['camera', 'mic']) {
   assert.equal(f.stops.length, 1)
   f.check()
 }
-console.log('Goal follow stream: synthetic grants, metrics, timing, cancellation and cleanup passed')
+for (const [policy, includeSample, fail, expected] of [
+  ['any', false, false, 0], ['any', true, true, 0], ['any', true, false, 2],
+  ['recovery', true, false, 2], ['sustained', true, false, 0],
+]) {
+  const f = fixture(), clips = []
+  f.scene.fail = fail
+  const p = f.run({ policy, includeSample, threshold: 10, onSample: ({ frames }, index) => clips.push([index, ...frames]) })
+  await settle(); f.advance(15000); await p
+  assert.deepEqual(f.readings.map(([, r]) => r.value), [0, 100, 0])
+  assert.deepEqual(clips, expected ? [[expected, '/9j/BBBB', '/9j/AAAA']] : [])
+  if (!includeSample || policy === 'sustained') assert.deepEqual(f.encoded, [])
+  f.check()
+}
+{
+  const f = fixture('screen'), clips = []
+  f.scene.value = now => Math.floor(now / 400) % 2 * 255
+  const p = f.run({ policy: 'sustained', includeSample: true, threshold: 10, onSample: (_, index) => clips.push(index) })
+  await settle(); f.advance(15000); await p
+  assert.deepEqual(clips, [2]); assert.equal(f.encoded.length, 2)
+  f.check()
+}
+{
+  const f = fixture('mic'), clips = []
+  const p = f.run({ policy: 'any', includeSample: true, threshold: -30,
+    onSample: ({ pcm }, index) => clips.push([index, Buffer.from(pcm, 'base64')]) })
+  await settle()
+  for (const value of [0, 0.5, 1]) {
+    f.processor.onaudioprocess({ inputBuffer: { getChannelData: () => new Float32Array(240001).fill(value) } })
+    f.advance(5000)
+  }
+  await p
+  assert.equal(clips.length, 1); assert.equal(clips[0][0], 2)
+  assert.equal(clips[0][1].length, 160000); assert.equal(clips[0][1].readInt16LE(0), 16384)
+  f.check()
+}
+console.log('Goal follow stream: synthetic grants, metrics, optional samples, timing, cancellation and cleanup passed')

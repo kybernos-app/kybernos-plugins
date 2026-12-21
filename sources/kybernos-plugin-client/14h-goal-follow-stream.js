@@ -1,5 +1,5 @@
     // ── Goal follow stream
-    // One click, one grant. Only numeric peaks leave the browser-side sampler.
+    // One click, one grant. Only an explicit opt-in enables the transient evidence slot.
     const kbGoalFollowStream = async (options) => {
       const { input, seconds, signal, onReading, confirmed } = options || {}
       if (confirmed !== true) throw kbGoalReadError('denied')
@@ -12,13 +12,21 @@
       const cancelled = () => signal.aborted || document.hidden || document.visibilityState !== 'visible'
       if (cancelled()) throw kbGoalReadError('aborted')
       const mic = input === 'mic'
+      const evidence = options.includeSample === true && typeof options.onSample === 'function' &&
+        Number.isFinite(options.threshold) && ['any', 'sustained', 'recovery'].includes(options.policy)
       const devices = navigator.mediaDevices
       const method = input === 'screen' ? 'getDisplayMedia' : 'getUserMedia'
       if (typeof devices?.[method] !== 'function') throw kbGoalReadError('unsupported')
 
       return new Promise((resolve, reject) => {
-        let done = false, delivered = false, count = 0, peak = -Infinity
+        let done = false, delivered = false, count = 0, filled = 0, peak = -Infinity
         let stream, video, canvas, previous, audio, source, processor, samples
+        let armed = evidence, reference, frames, pcm, previousHit = false, windowIndex = 0
+        const clearEvidence = () => {
+          armed = false; frames = null; pcm?.clear(); pcm = null
+          if (reference) reference.width = reference.height = 0
+          reference = null
+        }
         let permissionTimer, startupTimer, deadlineTimer, windowTimer, frameTimer, deadline
         const listeners = []
         const listen = (target, event, fn) => {
@@ -35,6 +43,22 @@
           count++
         }
         const publish = () => {
+          windowIndex++
+          // A partial RMS block must not attribute an earlier sound to the next excerpt.
+          filled = 0
+          if (armed) {
+            const hit = count > 0 && peak >= options.threshold
+            if (hit && (options.policy !== 'sustained' || previousHit)) {
+              // Keep one candidate only. A recovery still requires a final low window.
+              safely(() => {
+                const sample = mic ? { pcm: pcm.encode(5) } : frames && { frames }
+                if (sample) options.onSample(sample, windowIndex)
+              })
+              clearEvidence()
+            } else {
+              previousHit = hit; frames = null; pcm?.clear()
+            }
+          }
           if (!count) return
           const reading = { value: peak, count }
           count = 0
@@ -66,6 +90,7 @@
             try { publish() } catch { code = 'failed' }
             if (!delivered) code = 'no-data'
           }
+          clearEvidence()
           if (code) reject(kbGoalReadError(code))
           else resolve()
         }
@@ -96,6 +121,19 @@
             const image = ctx.getImageData(0, 0, canvas.width, canvas.height)
             const result = kbGoalVisualMetric(image.data, previous)
             previous = result.next // Keep the baseline even when the peak resets.
+            if (armed && !frames) {
+              try {
+                // Compare the actual adjacent frames, including a change across a window boundary.
+                if (reference && result.value >= options.threshold && (options.policy !== 'sustained' || previousHit)) {
+                  const before = kbGoalReadJpeg(reference)
+                  kbGoalReadFrame(reference, video)
+                  frames = [before, kbGoalReadJpeg(reference)]
+                } else {
+                  reference ??= document.createElement('canvas')
+                  kbGoalReadFrame(reference, video)
+                }
+              } catch { clearEvidence() }
+            }
             add(result.value)
           })
           Promise.resolve(video.play()).then(() => run(() => {
@@ -107,11 +145,16 @@
         const startAudio = () => {
           // Mono input only. The processor's output buffer stays silent.
           samples = new Float32Array(Math.max(1, Math.round(audio.sampleRate * KBGOALREAD_AUDIO_WINDOW_MS / 1000)))
-          let filled = 0
+          if (armed) {
+            try { pcm = kbGoalReadPcm(audio.sampleRate) } catch { clearEvidence() }
+          }
           source = audio.createMediaStreamSource(stream)
           processor = audio.createScriptProcessor(1024, 1, 1)
           processor.onaudioprocess = event => run(() => {
             const data = event.inputBuffer.getChannelData(0)
+            if (armed) {
+              try { pcm.append(data) } catch { clearEvidence() }
+            }
             for (let i = 0; i < data.length; i++) {
               samples[filled++] = data[i]
               if (filled === samples.length) {

@@ -1,4 +1,10 @@
     // ── Goal media review
+    const kbGoalLocalPreview = async (scope, sample, signal) => {
+      const body = JSON.stringify({ ...scope, action: 'preview-media', confirmed: true, lang: kbe('en', 'fr'), sample })
+      const response = await fetch('/kybernos/goal-observations', { method: 'POST', mode: 'same-origin', redirect: 'error', cache: 'no-store', signal,
+        headers: { 'Content-Type': 'application/json', 'X-Kybernos-Preview': '1' }, body })
+      return response.json()
+    }
     // No effects start a capture. Opening the panel or choosing a file is not consent.
     const KbGoalMediaReview = ({ row, rev, wid, localAI, canFollow, busy, close, save }) => {
       const sourceId = row.sourceIds[0]
@@ -61,11 +67,9 @@
         active.current = ctl
         setRunning(true); setError('')
         try {
-          const body = JSON.stringify({ action: 'preview-media', workspaceId: wid, id: row.id, rev, sourceId, confirmed: true, lang: kbe('en', 'fr'), sample: sample.current })
+          const pending = kbGoalLocalPreview({ workspaceId: wid, id: row.id, rev, sourceId }, sample.current, ctl.signal)
           sample.current = null
-          const response = await fetch('/kybernos/goal-observations', { method: 'POST', mode: 'same-origin', redirect: 'error', cache: 'no-store', signal: ctl.signal,
-            headers: { 'Content-Type': 'application/json', 'X-Kybernos-Preview': '1' }, body })
-          const j = await response.json()
+          const j = await pending
           if (ctl.signal.aborted) return
           if (j?.ok === true && typeof j.text === 'string' && j.text.trim()) setDraft(j.text)
           else if (j?.error === 'no-speech') setError(kbe('No clear speech detected.', 'Aucune parole distincte détectée.'))
@@ -84,7 +88,7 @@
         return save({ rev, sourceId, confirmed: true, value: result.value, count: result.count,
           ...(withText ? { keepText: true, text: draft.trim() } : {}) })
       }
-      if (follow) return h(KbGoalFollow, { row, rev, wid, input, label, busy, close, save })
+      if (follow) return h(KbGoalFollow, { row, rev, wid, input, label, busy, close, save, canUseAI })
       const description = input === 'images' ? kbe('Choose two PNG, JPEG or WebP images (20 MB each at most).', 'Choisis deux images PNG, JPEG ou WebP (20 Mo maximum par image).')
         : accept ? kbe('Choose one file. Only the first five seconds are measured.', 'Choisis un fichier. Seules les cinq premières secondes sont mesurées.') + (input === 'audio' ? kbe(' Limit: 64 MB.', ' Limite : 64 Mo.') : kbe(' Limit: 256 MB.', ' Limite : 256 Mo.'))
           : kbe('One check, up to 5 seconds. You can stop at any time.', 'Une seule mesure de 5 secondes maximum. Tu peux arrêter à tout moment.')
