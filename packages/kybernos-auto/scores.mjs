@@ -65,32 +65,52 @@ export const cibles = (id, nom) => {
   return Array.from(new Set(out.filter((x) => x !== '')))
 }
 
-/** The AA entry of a model: its release (or its own slug) names the model; among the variants, the « Default » one, else the best. */
-export const matchAa = (aa, ids) => {
-  const trouves = []
+// Build once per catalogue. Bucket positions preserve snapshot order on ties,
+// even if a model matches several aliases or two entries share a name.
+const addAlias = (index, alias, row) => {
+  if (!index.has(alias)) index.set(alias, [])
+  index.get(alias).push(row)
+}
+const indexAa = (aa) => {
+  const index = new Map()
+  let position = 0
   for (const slug of Object.keys(aa || {})) {
     const e = aa[slug]
     if (e === null || typeof e !== 'object' || e.deprecated === true) continue
     const rel = typeof e.release === 'string' ? kbNorm(e.release) : ''
-    if (ids.indexOf(slug) >= 0 || (rel !== '' && ids.indexOf(rel) >= 0) || ids.indexOf(kbNorm(String(e.name || '').replace(/\([^)]*\)/g, ' '))) >= 0) trouves.push(e)
+    const row = { e, position: position++ }
+    addAlias(index, slug, row)
+    if (rel !== '') addAlias(index, rel, row)
+    addAlias(index, kbNorm(String(e.name || '').replace(/\([^)]*\)/g, ' ')), row)
   }
+  return index
+}
+const indexBl = (bl) => {
+  const index = new Map()
+  for (const e of Object.values(bl || {})) if (e !== null && typeof e === 'object') addAlias(index, kbNorm(e.name), e)
+  return index
+}
+export const matchAa = (aa, ids, index = indexAa(aa)) => {
+  const rows = new Set(ids.flatMap(id => index.get(id) || []))
+  const trouves = [...rows].sort((a, b) => a.position - b.position).map(row => row.e)
   if (trouves.length === 0) return null
   const defaut = trouves.filter((e) => /default/i.test(String(e.suffix || '')))
   const pool = defaut.length > 0 ? defaut : trouves
   pool.sort((a, b) => (num(b.intelligenceIndex) || -1) - (num(a.intelligenceIndex) || -1))
   return pool[0]
 }
-export const matchBl = (bl, ids) => {
+export const matchBl = (bl, ids, index) => {
   for (const id of ids) if (bl !== null && bl !== undefined && bl[id] !== undefined && bl[id] !== null) return bl[id]
-  const trouves = Object.values(bl || {}).filter((e) => e !== null && typeof e === 'object' && ids.indexOf(kbNorm(e.name)) >= 0)
+  const names = index || indexBl(bl)
+  const trouves = [...new Set(ids)].flatMap(id => names.get(id) || [])
   return trouves.length === 1 ? trouves[0] : null
 }
 
 /** The field scores of one text model: `{ scores: { field: 0..100 }, estimes: { field: true } }`, or null when nothing is known. */
-export const scoresTexte = (snap, mx, id, nom) => {
+export const scoresTexte = (snap, mx, id, nom, indexes) => {
   const ids = cibles(id, nom)
-  const a = matchAa(snap && snap.aa, ids)
-  const b = matchBl(snap && snap.benchlm, ids)
+  const a = matchAa(snap && snap.aa, ids, indexes?.aa)
+  const b = matchBl(snap && snap.benchlm, ids, indexes?.bl)
   const ep = snap && snap.epoch !== null && typeof snap.epoch === 'object' ? (ids.map((i) => snap.epoch[i]).find((x) => x !== undefined && x !== null) || null) : null
   if (a === null && b === null) return null
   const scores = {}
@@ -208,6 +228,7 @@ export const ROUTE_GPU = 'kybernos-gpu'
 export const ROUTES_EUROPE = ['mistral', 'scaleway', 'ovhcloud', 'ionos', 'infomaniak', 'regolo', 'berget']
 export const catalogue = ({ cles, connus, snap, nuage, zdr = [], routeNuage = 'kybernos', gratuite = 'opencode-free' }) => {
   const mx = maxima(snap)
+  const indexes = { aa: indexAa(snap && snap.aa), bl: indexBl(snap && snap.benchlm) }
   const parCle = new Map((Array.isArray(connus) ? connus : []).map((x) => [x.cle, x]))
   const prixNuage = nuage !== null && nuage !== undefined && nuage.models !== null && typeof nuage.models === 'object' && nuage.models.prices !== null && typeof nuage.models.prices === 'object' ? nuage.models.prices : {}
   // What Kybernos Cloud says of each model's provider (zero retention, region), when it says it (kybernos-cloud `chatFacts`).
@@ -229,7 +250,7 @@ export const catalogue = ({ cles, connus, snap, nuage, zdr = [], routeNuage = 'k
     // « Mon GPU » (kybernos-cloud's route at this DSH's own address): private like this computer, paid by the credits by the second, and never
     // a pick of an ordinary request (routing.mjs: only in « Private » mode or for private data).
     const gpu = route === ROUTE_GPU
-    const s = scoresTexte(snap, mx, id, k.nom)
+    const s = scoresTexte(snap, mx, id, k.nom, indexes)
     let prix = null
     let prixEstime = false
     const pn = route === routeNuage ? prixNuage[id] : undefined
