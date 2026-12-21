@@ -288,6 +288,9 @@ window.__ModuleLoader__.load(((m) => {
             // made chips transform each other (cascade measured on 26/09: 42 cites → 1 938 in a few passes).
             if (link.closest('.kyb-refs-cite')) return
             if (link.closest('pre, code')) return
+            // Local tools and numeric hosts are destinations, not citation brands.
+            // Keep the original label, port and click target in the sentence.
+            if (/^(?:localhost\.?|(?:\d+\.){3}\d+|\[.*\])$/i.test(link.hostname)) return
             var block = blockOf(link)
             if (!block) return
             if (!perBlock.has(block)) perBlock.set(block, [])

@@ -88,6 +88,7 @@ if (JSDOM === null) {
     '<pre id="code"><a href="https://code.example/1">in code</a></pre>' +
     '</div>' +
     '<div id="outside"><a href="https://outside.example/1">outside</a></div>' +
+    '<div class="G5Nw3G_markdown"><p id="local"><a href="http://127.0.0.1:3080/">Open Studio</a> <a href="http://localhost:3080/">3080</a> <a href="http://[::1]:3080/">Studio</a></p></div>' +
     // DSH alpha.4 hashes the module class as `G5Nw3G_markdown` (no trailing underscore): it is a message too (K.39); a neighbour class
     // that only starts with `_markdown` is not.
     '<div class="G5Nw3G_markdown"><p id="h">Hashed <a href="https://help.kybernos.app/en/">help</a></p></div>' +
@@ -105,6 +106,8 @@ if (JSDOM === null) {
   const doc = w.document
   const $ = (s) => doc.querySelector(s)
   const cites = (s) => Array.from($(s).children).filter((c) => c.classList.contains('kyb-refs-cite'))
+  assert.equal(cites('#local').length, 0, 'local links have no numeric source badge')
+  assert.equal(doc.querySelectorAll('#local a[href]:not([data-kyb-replaced])').length, 3)
 
   assert.equal(cites('#a').length, 1, 'ONE chip for the two links of a block (they used to be two chips that swapped)')
   const chipA = cites('#a')[0].querySelector('.kyb-refs-chip')
