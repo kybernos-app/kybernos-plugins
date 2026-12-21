@@ -91,8 +91,8 @@ export function countLogMarkers(text, marker) {
  */
 export function cwdOfLogText(text) {
   if (typeof text !== 'string' || text.length === 0) return null
-  const lines = text.split('\n')
-  for (let i = 0; i < lines.length && i < 5; i += 1) {
+  const lines = text.split('\n', 5)
+  for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i].trim()
     if (line.length === 0) continue
     let obj = null

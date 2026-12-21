@@ -21,6 +21,13 @@ test('log indexing and event replay tolerate a broken frame and malformed rows',
   assert.deepEqual(log.eventsFromLogText(text), [{ type: 'tool-workflow/run-start', data: { runId: 'r' } }])
 })
 
+test('workspace lookup respects the five physical line limit', () => {
+  const header = '{"type":"session","cwd":"/demo"}\r\n'
+  const prefix = 'bad\r\n\r\n{}\n\n'
+  assert.equal(log.cwdOfLogText(prefix + header + '{}\n'.repeat(10000)), '/demo')
+  assert.equal(log.cwdOfLogText(prefix + '\n' + header), null)
+})
+
 test('workflow projections attach actual child usage only when available', () => {
   const actual = log.routeFactFromEvents([
     { type: 'request/header', data: { header: { config: { provider: 'local', model: 'fallback' } } } },
