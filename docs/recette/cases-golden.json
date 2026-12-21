@@ -2,12 +2,12 @@
  "source": "golden-source.md",
  "title": "Kybernos / Kaby acceptance",
  "schema": 2,
- "count": 1385,
- "total": 1800,
+ "count": 1390,
+ "total": 1807,
  "retired": 46,
  "counts": {
-  "active": 1385,
-  "pending_env": 329,
+  "active": 1390,
+  "pending_env": 331,
   "retired": 46,
   "roadmap": 40
  },
@@ -11864,6 +11864,106 @@
    "origin": "USB acceptance",
    "package": "kybernos-phone-usb",
    "condition": "Authenticated local test host"
+  },
+  {
+   "id": "K.1301",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "On the designated DEV Cloud Computer (test3), check the original mission result and files_back first. Record the installed DSH, plugin and server revisions. Inspect the native tools and mission bridge, probe FFmpeg libx264 and AAC, then call studio_film status with a nonexistent film ID.",
+   "expect": "The target exposes studio_film and create_video through the bridge, the codecs work and status returns a film-level error rather than a missing tool. Report missing evidence explicitly. Block dependent checks without verified target access; a proposed image or local replay proves nothing about installation.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P0-smoke",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "No mission replay, installation, profile change or cleanup",
+   "origin": "Studio acceptance",
+   "package": "kybernos-studio",
+   "condition": "Authorized read-only DEV access only"
+  },
+  {
+   "id": "K.1302",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "On the verified target ask for a 30 s paper lamp ad at dusk in one sentence. Inspect the story, shot list and quote from studio_film plan for heygen-video-1 at 768p, three 10 s shots, no references. STOP before authorize.",
+   "expect": "Stage is authorize. Compare the total to 30 times the effective text-only USD rate (1.26 at 0.042/s); record rate and quote. No provider job, hold or debit. Flag any mismatch and stop.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "Do not upload media or accept a quote",
+   "origin": "Studio acceptance",
+   "package": "kybernos-studio",
+   "condition": "K.1301 passed; free planning only"
+  },
+  {
+   "id": "K.1303",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "In a separate disposable Studio project on test3 import a synthetic moving chart with steady tone, 6 s in three 2 s clips. Export at 360p, then preview volume factor 0.5 on the middle audio clip only.",
+   "expect": "First MP4 plays with picture and sound. Preview proposes only that gain change, leaves the saved revision untouched and starts no generation or billing. Keep the baseline and proposed edit for K.1304.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "Never substitute generated footage",
+   "origin": "Studio acceptance",
+   "package": "kybernos-studio",
+   "condition": "K.1301 passed; synthetic fixture and local rendering only"
+  },
+  {
+   "id": "K.1304",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Apply the preview via correct only after the actual confirmation card is accepted. Export the new revision at 360p. Open both returned MP4s from files_back, decode fully and compare video frame hashes and per-clip RMS away from cuts. Run review on both.",
+   "expect": "Both last 6 s, all corresponding decoded frames match, middle RMS falls 6.0 ± 0.5 dB and neighbors change by at most 0.5 dB. Record LUFS and true peak below 0 dBTP; no decode errors, black, freeze or silence alerts, new provider jobs or charges.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "No consent means no edit and a blocked result",
+   "origin": "Studio acceptance",
+   "package": "kybernos-studio",
+   "condition": "K.1303 and real edit confirmation required; synthetic media only"
+  },
+  {
+   "id": "K.1305",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "With a fake provider and isolated ledger, change the price after quoting, then separately replay a consumed shot and export with a stale edit revision. Compare reservation, generation and debit counters around each rejection.",
+   "expect": "Stale price returns HTTP 409 before reservation. Duplicate shot and stale revision are refused. None of the rejected attempts adds a hold, generation, export or debit.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P1-money-sec",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "Keep simulated evidence separate from DEV billing",
+   "origin": "Studio acceptance",
+   "package": "kybernos-studio",
+   "condition": "Offline fixtures only; no paid POST"
   },
   {
    "id": "K.641",
@@ -26053,6 +26153,46 @@
    "origin": "USB acceptance",
    "package": "kybernos-phone-usb",
    "condition": "Enabled plugin and consent on a test profile"
+  },
+  {
+   "id": "K.1306",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "With separate approval for the current quote and spend cap, produce the K.1302 film once. Open the returned 30 s MP4, decode fully, review the first and last frames, both cuts, lamp continuity and audio sync. Reopen the timeline, preview and confirm a middle gain edit, re-export and review both versions.",
+   "expect": "Three coherent shots, audible mix, no unexplained black, freeze, silence or clipping. Log timecoded findings, LUFS and true peak. Compare frames and relative gain as in K.1304. Match each shot reservation and actual debit to the approved quote, all holds released, zero additional generation or debit for editing and re-export.",
+   "who": "MILED",
+   "runner": "owner",
+   "lifecycle": "pending_env",
+   "tier": "P1-money-sec",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "Stop on price drift, missing confirmation or uncertain job state; never retry a paid shot",
+   "origin": "Studio acceptance",
+   "package": "kybernos-studio",
+   "condition": "K.1302 and K.1305 passed; explicit paid approval and separate edit confirmation; no real media transfer without consent"
+  },
+  {
+   "id": "K.1307",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Only under a separate GPU rental and load-test budget, compare the same brief and acceptance rubric against the API. Include startup, idle time, failed takes and retries in total cost; measure queue and render time up to ten concurrent beta users within the cap.",
+   "expect": "Report accepted seconds, quality rejects, total USD per accepted second and measured break-even volume or why it cannot be established. Zero usable seconds is not a zero cost. Confirm rental termination and final cost.",
+   "who": "MILED",
+   "runner": "owner",
+   "lifecycle": "pending_env",
+   "tier": "P3-deep",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "Remain API-only without consent; projections are not measurements",
+   "origin": "Studio acceptance",
+   "package": "kybernos-studio",
+   "condition": "Independent approval for rental, load, cost ceiling and shutdown plan required"
   },
   {
    "id": "K.1101",
