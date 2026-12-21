@@ -1,11 +1,26 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { followDecision } from './goal-follow-decision.mjs'
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
 
 const windows = (...values) => values.map((value, i) => ({ value, count: i + 1 }))
 const base = { rule: 'vision', threshold: 50, seconds: 15, readings: windows(50), policy: 'any' }
 const decide = overrides => followDecision({ ...base, ...overrides })
 const reject = overrides => assert.throws(() => decide(overrides), TypeError)
+
+test('explain recovery and distinguish separated peaks from consecutive peaks in both languages', () => {
+  const piece = readFileSync(new URL('../../sources/kybernos-plugin-client/14i-goal-follow.js', import.meta.url), 'utf8')
+  for (const fr of [false, true]) {
+    const explain = runInNewContext(piece + '\nkbGoalFollowExplanation', { kbe: (en, french) => fr ? french : en })
+    const review = (policy, ...values) => explain(policy, '50%', decide({ policy, readings: windows(...values) }))
+    assert.match(explain('recovery', '50%'), fr ? /atteindre 50%.*dernier.*sous/ : /reach 50%.*last.*below/)
+    assert.match(review('recovery', 10, 20, 30), fr ? /Aucun pic/ : /No peak/)
+    assert.match(review('recovery', 50, 20, 50), fr ? /dernier pic/ : /last peak/)
+    assert.match(review('sustained', 90, 0, 90), /1.*2/)
+    assert.match(review('sustained', 90, 80, 90), /3.*2/)
+  }
+})
 
 test('inclusive hit, partial duration, exact output and no mutation', () => {
   const input = Object.freeze({ ...base, readings: Object.freeze(base.readings.map(Object.freeze)) })

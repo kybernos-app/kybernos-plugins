@@ -18,6 +18,7 @@ const React = {
 }
 const fixture = { ok: true, rev: 1, sources: [{ id: 's', name: 'Market', kind: 'webhook', enabled: true, available: true }], goals: [] }
 const events = new EventTarget()
+events.location = { hostname: 'localhost' }
 let captured = 0, mediaGoal
 const component = runInNewContext(code + '\nKbGoalObservations', {
   document: events, window: events,
@@ -34,7 +35,7 @@ const component = runInNewContext(code + '\nKbGoalObservations', {
     assert.equal(body.workspaceId, 'w')
     if (body.action === 'analyze') return { json: async () => ({ ok: true, text: 'Local summary' }) }
     if (body.rule === 'sound') mediaGoal = { ...body, id: 'b', mode: 'manual', history: [], notes: [] }
-    if (mediaGoal) return { json: async () => ({ ...fixture, rev: body.action === 'media' ? 4 : 3, goals: [mediaGoal] }) }
+    if (mediaGoal) return { json: async () => ({ ...fixture, canFollow: true, localAI: true, rev: body.action === 'media' ? 4 : 3, goals: [mediaGoal] }) }
     assert.equal(body.action, 'create')
     return { json: async () => ({ ...fixture, rev: 2, goals: [{ ...body, id: 'a', mode: 'manual', history: [{ at: 1000, sourceId: 's', signal: { kind: 'trend', value: 105, deltaPct: 5, alert: false } }], lastAt: 1000, notes: [] }] }) }
   }
@@ -80,8 +81,16 @@ await get('form').onSubmit({ preventDefault () {} }); render()
 assert.deepEqual(calls.at(-1).sourceIds, ['local-mic']); assert.ok(!nodes.has('goalobs-watch'))
 await get('sample').onClick(); render()
 assert.equal(calls.at(-1).action, 'prepare-media'); assert.equal(captured, 0)
+assert.equal(get('follow').disabled, false)
+get('opt-in').onChange({ target: { checked: true } }); render()
+assert.equal(get('follow').disabled, true); get('follow-hint')
+get('follow').onClick(); render(); get('measure'); assert.equal(captured, 0)
+get('opt-in').onChange({ target: { checked: false } }); render()
+assert.equal(get('follow').disabled, false)
 await get('measure').onClick(); render()
 assert.equal(captured, 1); get('preview'); assert.equal(calls.at(-1).action, 'prepare-media')
+assert.equal(get('follow').disabled, true); get('follow-hint')
+get('follow').onClick(); render(); get('preview'); assert.equal(captured, 1)
 await get('keep').onClick(); render()
 assert.deepEqual(calls.at(-1), { workspaceId: 'w', action: 'media', id: 'b', sourceId: 'local-mic', value: -12, count: 15, confirmed: true, rev: 3 })
 assert.ok(!nodes.has('goalobs-review'))

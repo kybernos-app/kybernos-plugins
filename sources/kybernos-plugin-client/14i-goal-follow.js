@@ -1,6 +1,15 @@
     // ── Goal follow review
     const kbGoalFollowLabel = policy => policy === 'any' ? kbe('Threshold reached', 'Seuil atteint')
       : policy === 'sustained' ? kbe('Two consecutive peaks', 'Deux pics consécutifs') : kbe('Back below threshold', 'Retour sous le seuil')
+    const kbGoalFollowExplanation = (policy, threshold, decision) => {
+      if (policy === 'recovery') {
+        if (decision && !decision.hits) return kbe('No peak reached ', 'Aucun pic n’a atteint ') + threshold + '.'
+        if (decision && !decision.match) return kbe('The last peak did not fall below ', 'Le dernier pic n’est pas repassé sous ') + threshold + '.'
+        return kbe('One peak must reach ', 'Un pic doit atteindre ') + threshold + kbe(' and the last peak must be below it.', ' et le dernier pic doit être sous ce seuil.')
+      }
+      if (policy === 'sustained' && decision) return kbe('Longest run at or above the threshold: ', 'Plus longue série au seuil ou au-dessus : ') + decision.streak + kbe(' (minimum: 2).', ' (minimum : 2).')
+      return (policy === 'sustained' ? kbe('Two consecutive peaks must reach ', 'Deux pics consécutifs doivent atteindre ') : kbe('One peak must reach ', 'Un pic doit atteindre ')) + threshold + '.'
+    }
     const kbGoalFollowTip = suggestion => {
       switch (suggestion) {
         case 'review-sound': return kbe('Check the sound source before adjusting the level.', 'Vérifie la source sonore avant de régler le niveau.')
@@ -127,8 +136,7 @@
           select('duration', kbe('Duration', 'Durée'), seconds, v => setSeconds(Number(v)), [15, 30, 60], v => v + ' s'),
           select('policy', kbe('Look for', 'Critère'), policy, setPolicy, ['any', 'sustained', 'recovery'], kbGoalFollowLabel)) : null,
         ready ? h('p', null, kbe('One peak every 5 s. ', 'Un pic toutes les 5 s. '),
-          policy === 'recovery' ? kbe('The last peak must drop below ', 'Le dernier pic doit repasser sous ')
-            : policy === 'sustained' ? kbe('Two consecutive peaks must reach ', 'Deux pics consécutifs doivent atteindre ') : kbe('One peak must reach ', 'Un pic doit atteindre '), row.threshold + unit + '.') : null,
+          kbGoalFollowExplanation(policy, row.threshold + unit)) : null,
         ready && canUseAI ? h('label', { className: 'kbgoalobs-check' },
           h('input', { type: 'checkbox', 'data-kb': 'goalobs-follow-opt-in', checked: optIn, onChange: e => setOptIn(e.target.checked) }),
           speech ? kbe('Prepare an excerpt for Whisper', 'Préparer un extrait pour Whisper') : kbe('Prepare a pair of images for Apple Vision', 'Préparer deux images pour Apple Vision')) : null,
@@ -143,6 +151,7 @@
         decision ? h('div', { className: 'kbgoalobs-block', 'data-kb': 'goalobs-follow-result' },
           h('strong', { role: 'status' }, kbGoalFollowLabel(policy), ' · ', decision.match ? kbe('Match', 'Critère atteint') : kbe('No match', 'Critère non atteint')),
           h('p', null, kbe('Peak: ', 'Pic : '), decision.value + unit + ' · ' + decision.hits + '/' + total + ' ≥ ' + row.threshold + unit + ' · ' + seconds + ' s'),
+          policy === 'sustained' || (policy === 'recovery' && !decision.match) ? h('p', null, kbGoalFollowExplanation(policy, row.threshold + unit, decision)) : null,
           h('p', { className: 'kbgoalobs-hint' }, rows.map((r, i) => (i + 1) * 5 + ' s : ' + r.value + unit).join(' · ')),
           evidence.current ? h('div', { className: 'kbgoalobs-confirm-acts' }, button('interpret', (speech ? kbe('Transcribe locally', 'Transcrire en local') : kbe('Compare locally', 'Comparer en local')) + ' · ' + (evidence.current.index - 1) * 5 + '–' + evidence.current.index * 5 + ' s', interpret)) : null,
           phase === 'interpreting' ? h('p', { role: 'status' }, kbe('Local analysis in progress…', 'Analyse locale en cours…')) : null,

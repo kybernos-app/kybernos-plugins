@@ -89,12 +89,18 @@
           ...(withText ? { keepText: true, text: draft.trim() } : {}) })
       }
       if (follow) return h(KbGoalFollow, { row, rev, wid, input, label, busy, close, save, canUseAI })
+      const followBlocked = !!(busy || running || result || optIn)
+      const followHint = running ? kbe('Wait for the current check to finish.', 'Attends la fin de la mesure en cours.')
+        : result ? kbe('Save or discard this reading, then reopen the panel for a timed check.', 'Enregistre ou ignore cette mesure, puis rouvre le panneau pour configurer le suivi.')
+          : optIn ? kbe('Uncheck local analysis first. You can choose it again in the timed check.', 'Décoche l’analyse locale. Tu pourras la réactiver dans le suivi.') : ''
       const description = input === 'images' ? kbe('Choose two PNG, JPEG or WebP images (20 MB each at most).', 'Choisis deux images PNG, JPEG ou WebP (20 Mo maximum par image).')
         : accept ? kbe('Choose one file. Only the first five seconds are measured.', 'Choisis un fichier. Seules les cinq premières secondes sont mesurées.') + (input === 'audio' ? kbe(' Limit: 64 MB.', ' Limite : 64 Mo.') : kbe(' Limit: 256 MB.', ' Limite : 256 Mo.'))
           : kbe('One check, up to 5 seconds. You can stop at any time.', 'Une seule mesure de 5 secondes maximum. Tu peux arrêter à tout moment.')
       return h('div', { className: 'kbgoalobs-confirm', 'data-kb': 'goalobs-review', role: 'group', 'aria-label': label },
         h('strong', null, label),
-        canFollow && !running && !result && !optIn ? h('button', { type: 'button', className: 'kbgoalobs-btn', 'data-kb': 'goalobs-follow', disabled: busy, onClick: () => setFollow(true) }, kbe('Set up a longer check · 15–60 s', 'Configurer un suivi de 15 à 60 s')) : null,
+        canFollow ? h('button', { type: 'button', className: 'kbgoalobs-btn', 'data-kb': 'goalobs-follow', disabled: followBlocked,
+          onClick: () => { if (!followBlocked && !active.current && !sample.current) setFollow(true) } }, kbe('Set up a longer check · 15–60 s', 'Configurer un suivi de 15 à 60 s')) : null,
+        canFollow && followHint ? h('p', { className: 'kbgoalobs-hint', 'data-kb': 'goalobs-follow-hint' }, followHint) : null,
         result ? h('p', { role: 'status', 'data-kb': 'goalobs-preview' },
           h('strong', null, result.value + kbGoalMediaUnit(row.rule)), ' · ', result.value >= row.threshold ? kbe('Alert threshold reached', 'Seuil d’alerte atteint') : kbe('Below the alert threshold', 'Sous le seuil d’alerte'))
           : h('p', { role: 'status' }, running ? kbe('Waiting for access or measuring…', 'Autorisation ou mesure en cours…') : description),
