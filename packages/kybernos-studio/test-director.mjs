@@ -10,6 +10,7 @@ import { apply, createStudioHost } from './index.js'
 import { videoTool, pictureHashes, videoPictures } from '../kybernos-cloud/kyby-video.mjs'
 import { validateProject } from './core/model.mjs'
 import { hash } from './director/production.mjs'
+import { verifyFilm } from './render.mjs'
 import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
@@ -61,6 +62,17 @@ export async function testDirector ({ receiveMission, sendBack, user } = {}) {
   if (spawnSync('ffmpeg', ['-version']).status !== 0) {
     console.log('SKIPPED: director encoding and authorization require FFmpeg')
   } else {
+    const blank = join(root, 'blank.mp4')
+    ff('-nostdin', '-f', 'lavfi', '-i', 'color=black:s=160x90:r=24:d=1', '-f', 'lavfi', '-i', 'anullsrc=r=48000:d=1',
+      '-c:v', 'libx264', '-c:a', 'aac', blank)
+    const { review } = await verifyFilm(blank, 1)
+    assert.equal(review.status, 'measured')
+    assert.deepEqual(review.cues.map(c => c.kind).sort(), ['black', 'freeze', 'silence'])
+    assert.ok(review.cues.every(c => c.at === 0))
+    assert.equal(review.truePeakDb, null)
+    assert.equal(review.omitted, 0)
+    await assert.rejects(verifyFilm(blank, 2), { code: 'film_duration_mismatch' })
+    console.log('PASS black, freeze and silence cues without waiving frame count verification')
     assert.equal((await go({ action: 'authorize', film: deny.film })).stage, 'not_approved')
     assert.match(controls[0], /0\.1764 USD/)
     await go({ action: 'authorize', film: deny.film }, 'not_awaiting_approval')
@@ -143,6 +155,8 @@ export async function testDirector ({ receiveMission, sendBack, user } = {}) {
     const result = await go({ action: 'export', film, rev: 2, height: 360 })
     assert.equal(result.stage, 'ready')
     assert.deepEqual(result.checked, { frames: 72, fps: 24, audio: true })
+    assert.equal(result.review.status, 'measured')
+    assert.ok(Number.isFinite(result.review.truePeakDb) && result.review.integratedLufs > -70)
     ff('-i', join(cwd, result.video), '-map', '0:v', '-map', '0:a', '-f', 'null', '-')
     const luma = r => ff('-i', join(cwd, r.video), '-vf', 'scale=1:1,format=gray', '-fps_mode', 'passthrough', '-f', 'rawvideo', '-')
     assert.equal(luma(result).length, 72)

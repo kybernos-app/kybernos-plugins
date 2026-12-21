@@ -241,7 +241,7 @@ export async function deliver (c, { project, rev }, height) {
   check(host.editor(id, scope).rev === rev, 'stale_revision')
   const src = jobs.download(id, scope, key)
   if (c.mission && (await stat(src)).size > 25 * 1024 * 1024) return { stage: 'too_large', rev, height, limitMiB: 25 }
-  const checked = await verifyFilm(src, seconds, c.signal)
+  const { review, ...checked } = await verifyFilm(src, seconds, c.signal)
   guard()
   check(host.editor(id, scope).rev === rev, 'stale_revision')
   const dir = c.output(), out = join(dir, `film-${c.mission ? c.id + '-' : ''}v${rev}-${height}p-${randomUUID().slice(0, 8)}`)
@@ -264,6 +264,6 @@ export async function deliver (c, { project, rev }, height) {
   } finally {
     if (dirname(temp) === parent && basename(temp).startsWith('.studio-') && realpathSync(temp) === temp) await rm(temp, { recursive: true })
   }
-  return { stage: 'ready', rev, height, checked, seconds: decimal(endOf(project)), video: relative(c.mission || c.cwd, out + '.mp4'),
+  return { stage: 'ready', rev, height, checked, review, seconds: decimal(endOf(project)), video: relative(c.mission || c.cwd, out + '.mp4'),
     ...(backup ? { editable: relative(c.mission || c.cwd, out + '.kaby.json') } : { warning: 'portable_too_large' }) }
 }

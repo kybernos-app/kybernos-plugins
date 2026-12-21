@@ -158,6 +158,9 @@ function runFFmpeg (args, { signal, timeoutMs, failureCode = 'media_decode_faile
       if (callbackError) { finish(callbackError); return }
       if (code === 0) { finish(null, { stderr, stdout: stdoutText }); return }
       const lower = stderr.toLowerCase()
+      if (failureCode === 'film_decode_failed' && /no such filter: ['"]?(blackdetect|freezedetect|silencedetect|ebur128)\b/.test(lower)) {
+        finish(fail('review_filter_unavailable')); return
+      }
       const mapped = failureCode === 'media_decode_failed' && /no such file or directory|not a file/.test(lower)
         ? 'media_not_found'
         : failureCode === 'media_decode_failed' && /stream specifier .* matches no streams|does not contain any stream/.test(lower)
@@ -174,16 +177,38 @@ export async function checkFilmEncoders (signal) {
   if (!/\blibx264\s/.test(stdout) || !/\baac\s/.test(stdout)) throw fail('film_encoders_unavailable')
 }
 
+// Technical cues, not a verdict on a creative choice. Only emit numbers and
+// fixed tags; neither filenames nor raw FFmpeg diagnostics belong in the chat.
+function reviewSignals (log) {
+  const integrated = /^\s*I:\s*(-?\d+(?:\.\d+)?) LUFS/m.exec(log)
+  const peak = /^\s*Peak:\s*(-?\d+(?:\.\d+)?|-inf) dBFS/m.exec(log)
+  if (!integrated || !peak || log.length >= MAX_STDERR_BYTES) return { status: 'unavailable' }
+  const cues = []
+  for (const m of log.matchAll(/^\[[^\]\n]+\] (?:lavfi\.freezedetect\.)?(black|freeze|silence)_start:\s*(\d+(?:\.\d+)?)/gm)) {
+    if (Number.isFinite(Number(m[2]))) cues.push({ kind: m[1], at: Number(m[2]) })
+  }
+  const peakDb = peak[1] === '-inf' ? null : Number(peak[1])
+  return { status: 'measured', integratedLufs: Number(integrated[1]), truePeakDb: peakDb,
+    cues: cues.sort((a, b) => a.at - b.at).slice(0, 24), omitted: Math.max(0, cues.length - 24) }
+}
+
 // MP4 duration alone can describe the soundtrack while the last video frame
 // is missing. Decode both tracks, counting original frames without duplication.
 export async function verifyFilm (file, seconds, signal) {
-  const { stdout } = await runFFmpeg(['-nostdin', '-v', 'error', '-xerror', '-nostats', '-progress', 'pipe:1',
+  const decode = filters => runFFmpeg(['-nostdin', '-hide_banner', '-v', filters.length ? 'info' : 'error', '-xerror', '-nostats', '-progress', 'pipe:1',
     '-protocol_whitelist', 'file', '-format_whitelist', 'mov,mp4,m4a,3gp,3g2,mj2', '-i', mediaPath(file),
-    '-map', '0:v:0', '-map', '0:a:0', '-fps_mode', 'passthrough', '-f', 'null', '-'],
+    '-map', '0:v:0', '-map', '0:a:0', ...filters, '-fps_mode', 'passthrough', '-f', 'null', '-'],
   { signal, timeoutMs: 120000, failureCode: 'film_decode_failed' })
+  const { stdout, stderr } = await decode(['-vf', 'blackdetect=d=0.04:pix_th=0.04:pic_th=0.98,freezedetect=n=-50dB:d=0.5',
+    '-af', 'silencedetect=n=-50dB:d=0.5,ebur128=peak=true:framelog=verbose']).catch(error => {
+    // A lean build may omit an analysis filter. Never waive the full decode,
+    // repeat a generation, or turn a corrupt stream into a successful review.
+    if (error.code !== 'review_filter_unavailable') throw error
+    return decode([])
+  })
   const frames = Number([...stdout.matchAll(/^frame=\s*(\d+)/gm)].at(-1)?.[1])
   if (!stdout.includes('progress=end') || frames !== Math.ceil(seconds * 24 - 1e-8)) throw fail('film_duration_mismatch')
-  return { frames, fps: 24, audio: true }
+  return { frames, fps: 24, audio: true, review: reviewSignals(stderr) }
 }
 
 function parseProbeMetadata (text) {
