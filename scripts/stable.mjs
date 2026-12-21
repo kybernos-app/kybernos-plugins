@@ -249,7 +249,11 @@ const promote = async () => {
   say('version in use : ' + (from ?? 'the code being changed'))
   say('new version    : ' + sha + ' — ' + git(tree, 'log', '-1', '--format=%s', sha))
   if (s.current !== null && s.current !== sha) say(...git(tree, 'log', '--no-merges', '--format=  + %s', s.current + '..' + sha).split('\n').filter(Boolean).slice(0, 15))
-  const plan = planRelink({ profileDir, fromRoots: staleRoots(tree), toRoot: current })
+  // A local plugin can be newer than the pinned revision. Only move checkout
+  // packages present in that revision; links into expiring versions must move.
+  const checkoutPackages = new Set(git(tree, 'ls-tree', '-d', '--name-only', sha + ':packages').split('\n'))
+  const relink = () => planRelink({ profileDir, fromRoots: staleRoots(tree), toRoot: current, checkoutRoots: spellings(tree), checkoutPackages })
+  const plan = relink()
   say('profile        : ' + plan.links.length + ' package link(s) to re-point' + (plan.links.length === 0 ? ' (already separated)' : ''))
   if (from === null) {
     // Until the first promotion the app loads the checkout itself, uncommitted work included.
@@ -281,7 +285,7 @@ const promote = async () => {
   }
 
   pointAt(current, dir)
-  applyRelink(planRelink({ profileDir, fromRoots: staleRoots(tree), toRoot: current }))
+  applyRelink(relink())
   const satellites = readJson(join(dir, 'docs', 'beta', 'satellites.json'), {})
   const reasons = installerReasons({ profileDir, toRoot: current, core: (satellites.socle?.bundles ?? []).map((b) => b.nom) })
   if (reasons.length > 0) {

@@ -55,12 +55,16 @@ export const versionRoots = (profileDir, versionsDir) => {
 }
 
 /** What re-pointing the profile would change, computed without writing: `{ files: [{ path, next }], links: [{ path, was, next }] }`. */
-export const planRelink = ({ profileDir, fromRoots, toRoot }) => {
+export const planRelink = ({ profileDir, fromRoots, toRoot, checkoutRoots = fromRoots, checkoutPackages }) => {
   // Locally installed artifacts are not tracked in the promoted clone. Keep their
   // original paths in the manifest, both locks and node_modules as one unit.
   const packageTarget = (path) => {
     const next = moved(path, fromRoots, toRoot)
-    return next?.startsWith(join(toRoot, 'artifacts') + '/') && existsSync(join(path, 'package.json')) ? null : next
+    if (next && moved(path, checkoutRoots, toRoot) && existsSync(join(path, 'package.json'))) {
+      const [area, name] = relative(toRoot, next).split('/')
+      if (area === 'artifacts' || (area === 'packages' && checkoutPackages && !checkoutPackages.has(name))) return null
+    }
+    return next
   }
   const files = []
   const keep = (path, was, next) => { if (was !== next) files.push({ path, next }) }

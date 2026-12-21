@@ -81,6 +81,17 @@ check('locally installed Studio survives a promotion without rewriting its manif
   assert.deepEqual(planRelink({ profileDir: p, fromRoots: [tree], toRoot: current }), { files: [], links: [] })
 })
 
+check('a checkout-only USB plugin stays linked when the pinned version predates it', () => {
+  const usb = join(tree, 'packages', 'phone-usb')
+  put(join(tree, '.git', 'info', 'exclude'), '/packages/phone-usb/\n')
+  put(join(usb, 'package.json'), '{}')
+  link(join(profile, 'node_modules', 'phone-usb'), usb)
+  const result = stable('promote', first)
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stdout, /2 package link\(s\) to re-point/)
+  assert.equal(readlinkSync(join(profile, 'node_modules', 'phone-usb')), usb)
+})
+
 const dry = stable('promote')
 check('without --apply nothing is written', () => {
   assert.equal(dry.status, 0, dry.stderr)
@@ -133,6 +144,7 @@ for (const [path, target] of [[join(profile, 'node_modules', '@local', 'alpha'),
 const done = stable('promote', '--apply')
 check('promote makes the version and points the profile at it', () => {
   assert.equal(done.status, 0, done.stdout + done.stderr)
+  assert.equal(readlinkSync(join(profile, 'node_modules', 'phone-usb')), join(tree, 'packages', 'phone-usb'))
   assert.equal(readlinkSync(current), join(root, 'versions', first))
   assert.equal(JSON.parse(readFileSync(join(profile, 'package.json'), 'utf8')).dependencies['@local/alpha'], 'link:' + join(current, 'packages', 'alpha'))
   assert.equal(readlinkSync(join(profile, 'node_modules', '@local', 'alpha')), join(current, 'packages', 'alpha'))
