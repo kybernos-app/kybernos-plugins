@@ -56,6 +56,10 @@ export function createObservationHost (options) {
     if (!body || typeof body !== 'object' || Array.isArray(body) || typeof body.workspaceId !== 'string') return fail('invalid-request')
     const { workspaceId, id } = body
     if (lifetime.signal.aborted || signal?.aborted) return fail('unavailable')
+    if (body.action === 'review-follow' || body.action === 'check-follow') {
+      const result = await observer.update(body)
+      return lifetime.signal.aborted || signal?.aborted ? fail('unavailable') : result
+    }
     if (body.action !== 'analyze') return present(await observer.update(body))
     if (body.confirmed !== true || typeof id !== 'string') return fail('confirmation-required')
     if (analyzing) return fail('busy')

@@ -12521,13 +12521,17 @@ function boot(ctx) {
           !['forwarded', 'x-forwarded-host', 'x-forwarded-for'].some(k => req.headers[k] !== undefined)
         if (preview && (!local || req.headers['x-kybernos-preview'] !== '1')) return sendJson(res, 403, { ok: false, error: 'local-only' })
         const body = await readJsonBody(req, preview ? 448000 : 65536)
+        if (!local && ['check-follow', 'review-follow', 'save-follow'].includes(body?.action)) return sendJson(res, 403, { ok: false, error: 'local-only' })
         const controller = new AbortController()
         const stop = () => controller.abort()
         res.once?.('close', stop)
         try {
           if (preview) return sendJson(res, 200, await observations.preview(body, controller.signal))
           const result = await observations.update(body, controller.signal)
-          if (local && body?.action === 'prepare-media' && result.ok) result.localAI = observations.available(body.sourceId)
+          if (local && body?.action === 'prepare-media' && result.ok) {
+            result.localAI = observations.available(body.sourceId)
+            result.canFollow = ['local-camera', 'local-screen', 'local-mic'].includes(body.sourceId)
+          }
           return sendJson(res, 200, result)
         }
         finally { res.off?.('close', stop) }

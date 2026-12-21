@@ -101,6 +101,11 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
 .kbgoalobs-confirm{display:flex;flex-direction:column;gap:8px;min-width:0;padding:9px 11px;border:1px solid var(--dsw-alias-border-l2);border-radius:11px;background:var(--dsw-alias-bg-layer-2);font-size:12.5px;line-height:1.45}
 .kbgoalobs-confirm p{margin:0;overflow-wrap:anywhere}
 .kbgoalobs-confirm-acts{display:flex;flex-wrap:wrap;gap:6px}
+.kbgoalobs-strip{display:flex;gap:4px;min-width:0}
+.kbgoalobs-strip span{flex:1;height:7px;border-radius:4px;background:var(--dsw-alias-border-l2)}
+.kbgoalobs-strip span.measured{background:var(--dsw-alias-label-secondary)}
+.kbgoalobs-strip span.hit{background:var(--dsw-alias-state-error-primary,var(--dsw-alias-label-primary))}
+.kbgoalobs-confirm .kbgoalobs-btn{white-space:normal;overflow-wrap:anywhere;min-height:34px}
 .kbgoalobs-ai{display:flex;flex-direction:column;gap:4px;min-width:0;padding:9px 11px;border:1px solid var(--dsw-alias-border-l1);border-radius:11px;background:var(--dsw-alias-bg-layer-2);font-size:12.5px;line-height:1.5}
 .kbgoalobs-ai-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:12px;font-weight:650}
 .kbgoalobs-ai-head>svg{flex:none}
@@ -276,6 +281,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
       const [noteDrafts, setNoteDrafts] = React.useState({})
       const [confirmId, setConfirmId] = React.useState('')
       const [mediaId, setMediaId] = React.useState('')
+      const [canFollow, setCanFollow] = React.useState(false)
       const [localAI, setLocalAI] = React.useState(false)
       const [analysis, setAnalysis] = React.useState({})
       const aliveRef = React.useRef(true)
@@ -461,9 +467,9 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
         setRowErr(null)
         const j = await send({ action, id: row.id, ...fields })
         if (aliveRef.current && action === 'prepare-media' && j.ok && j.rev === revRef.current) {
-          setLocalAI(j.localAI === true); setMediaId(row.id)
+          setCanFollow(j.canFollow === true); setLocalAI(j.localAI === true); setMediaId(row.id)
         }
-        if (aliveRef.current && j.ok && (action === 'media' || action === 'media-note' || action === 'pause')) setMediaId('')
+        if (aliveRef.current && j.ok && ['media', 'media-note', 'save-follow', 'pause'].includes(action)) setMediaId('')
         if (aliveRef.current && !j.ok) setRowErr({ id: row.id, error: j.error })
         end()
       }
@@ -649,7 +655,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
               !media && mode !== 'watch' ? h('button', { type: 'button', className: mode === 'paused' ? 'kbgoalobs-btn pri' : 'kbgoalobs-btn', 'data-kb': 'goalobs-watch', disabled: anyBusy, onClick: () => runAction(row, 'watch') }, Icon('play', 13), busy === 'watch' ? kbe('Starting…', 'Démarrage…') : kbe('Start periodic checks', 'Démarrer le suivi périodique')) : null,
               h('button', { type: 'button', className: 'kbgoalobs-btn', 'data-kb': 'goalobs-edit', disabled: anyBusy || form !== null, onClick: () => openEdit(row) }, Icon('pencil', 13), kbe('Edit', 'Modifier')),
               h('button', { type: 'button', className: 'kbgoalobs-btn', 'data-kb': 'goalobs-analyze', disabled: anyBusy || history.length === 0, 'aria-expanded': confirmId === row.id ? 'true' : 'false', title: history.length === 0 ? kbe('Run Read now first: there is no observation data yet.', 'Lance d’abord Lire maintenant : il n’y a pas encore de données d’observation.') : undefined, onClick: () => { if (!anyBusy && history.length > 0) setConfirmId(confirmId === row.id ? '' : row.id) } }, Icon('sparkles', 13), kbe('AI summary', 'Résumé IA')))),
-          media && mediaId === row.id && mode === 'manual' ? h(KbGoalMediaReview, { key: wid + row.id + ':' + data.rev, row, rev: data.rev, wid, localAI, busy: !!busyKey, close: () => setMediaId(''), save: fields => runAction(row, fields.keepText ? 'media-note' : 'media', fields) }) : null,
+          media && mediaId === row.id && mode === 'manual' ? h(KbGoalMediaReview, { key: wid + row.id + ':' + data.rev, row, rev: data.rev, wid, localAI, canFollow, busy: !!busyKey, close: () => setMediaId(''), save: fields => runAction(row, fields.readings ? 'save-follow' : fields.keepText ? 'media-note' : 'media', fields) }) : null,
           h('div', { className: 'kbgoalobs-meta', 'data-kb': 'goalobs-meta' },
             h('span', { className: 'kbgoalobs-meta-item' }, kbe('Sources', 'Sources') + ' ', h('span', { className: 'kbgoalobs-meta-v' }, names || '—')),
             h('span', { className: 'kbgoalobs-meta-item' }, kbe('Rule', 'Règle') + ' ', h('span', { className: 'kbgoalobs-meta-v' }, kbGoalRuleText(rule, threshold))),
@@ -694,6 +700,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
                   h('span', { className: 'kbgoalobs-hsource' }, sourceName(entry ? entry.sourceId : '')),
                   h('span', { className: 'kbgoalobs-hkind' }, media ? kbGoalMediaLabel(kind) : kbGoalKindWord(kind)),
                   typeof s.value === 'number' && Number.isFinite(s.value) ? h('span', { className: 'kbgoalobs-hnum', 'data-kb': 'goalobs-value' }, String(s.value) + kbGoalMediaUnit(kind)) : null,
+                  media && s.follow ? h('span', { className: 'kbgoalobs-hint', 'data-kb': 'goalobs-follow-history' }, kbGoalFollowLabel(s.follow.policy) + ' · ' + s.follow.seconds + ' s · ' + s.follow.hits + '/' + s.follow.seconds / 5 + ' ≥ ' + s.follow.threshold + kbGoalMediaUnit(kind)) : null,
                   typeof s.deltaPct === 'number' && Number.isFinite(s.deltaPct) ? h('span', { className: 'kbgoalobs-hnum', 'data-kb': 'goalobs-delta' }, kbGoalPct(s.deltaPct)) : null,
                   !media && typeof s.count === 'number' && Number.isFinite(s.count) ? h('span', { className: 'kbgoalobs-hnum', 'data-kb': 'goalobs-count' }, kbe('window ', 'fenêtre ') + String(s.count)) : null,
                   alert ? h('span', { className: 'kbgoalobs-alerttag', 'data-kb': 'goalobs-alert' }, kbe('Alert', 'Alerte')) : null)

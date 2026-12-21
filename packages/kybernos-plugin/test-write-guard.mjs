@@ -222,6 +222,10 @@ try {
   assert.equal((await send('/kybernos/goal-observations', { origin, cookie: cookie(), 'x-kybernos-tunnel': '1' }, {})).status, 403)
   const previewHeaders = { origin, cookie: cookie(), 'x-kybernos-preview': '1' }
   const previewPath = '/kybernos/goal-observations'
+  for (const action of ['check-follow', 'review-follow', 'save-follow']) {
+    assert.equal((await send(previewPath, { origin, cookie: cookie(), 'x-forwarded-for': 'outside' }, { action })).status, 403)
+    assert.equal((await send(previewPath, { origin }, { action })).status, 401)
+  }
   for (const header of ['x-forwarded-host', 'x-forwarded-for', 'forwarded', 'x-kybernos-tunnel']) {
     assert.equal((await send(previewPath, { ...previewHeaders, [header]: 'outside.invalid' }, {})).status, 403)
   }

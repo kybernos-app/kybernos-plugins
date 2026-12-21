@@ -23,6 +23,7 @@ import { readFileSync, writeFileSync, mkdirSync, renameSync, unlinkSync } from '
 import { join } from 'node:path'
 import { randomUUID, createHash } from 'node:crypto'
 import { evaluateGoalSample } from './goal-signals.mjs'
+import { followDecision } from './goal-follow-decision.mjs'
 
 const fail = error => ({ ok: false, error })
 const obj = x => x !== null && typeof x === 'object' && !Array.isArray(x)
@@ -36,7 +37,8 @@ const MEDIA = { vision: ['images', 'video', 'screen', 'camera'], sound: ['audio'
 const isMedia = rule => rule === 'vision' || rule === 'sound'
 const RULES = ['change', 'variation', 'trend', ...Object.keys(MEDIA)]
 const MODES = ['manual', 'watch', 'paused']
-const ACTIONS = ['create', 'edit', 'watch', 'pause', 'manual', 'sample', 'note', 'media', 'media-note', 'prepare-media']
+const FOLLOW = ['check-follow', 'review-follow', 'save-follow']
+const ACTIONS = ['create', 'edit', 'watch', 'pause', 'manual', 'sample', 'note', 'media', 'media-note', 'prepare-media', ...FOLLOW]
 const validNote = text => typeof text === 'string' && text.trim().length > 0 && text.trim().length <= MAX_NOTE && !control.test(text.trim().replace(/[\n\r\t]/g, ' '))
 const KINDS = ['baseline', ...RULES, 'stable']
 const SOURCE_KINDS = ['web-stream', 'audio-stream', 'mqtt', 'webhook']
@@ -83,6 +85,13 @@ function normSignal (s) {
     }
   }
   out.alert = s.alert
+  if (s.follow !== undefined) {
+    if (!isMedia(s.kind) || !obj(s.follow)) return null
+    const { policy, seconds, hits, streak, threshold } = s.follow
+    if (!['any', 'sustained', 'recovery'].includes(policy) || ![15, 30, 60].includes(seconds) || !validThreshold(threshold, s.kind) ||
+        !Number.isInteger(hits) || hits < 0 || hits > seconds / 5 || !Number.isInteger(streak) || streak < 0 || streak > hits) return null
+    out.follow = { policy, seconds, hits, streak, threshold }
+  }
   if (s.count !== undefined) {
     if (!Number.isSafeInteger(s.count) || s.count < 0) return null
     out.count = s.count
@@ -436,14 +445,31 @@ export function createGoalObserver ({ home, sources, resolveGoal, now = Date.now
     if (!g) return fail('unknown-goal')
     const touch = () => { g.epoch++; g.updatedAt = t }
 
-    // The browser reviews one reading before posting. No media payload, device
+    // The browser posts numbers only. No media payload, device
     // permission, path, client timestamp or client-supplied alert is accepted.
-    if (action === 'media' || action === 'media-note' || action === 'prepare-media') {
+    const following = FOLLOW.includes(action)
+    if (following || action === 'media' || action === 'media-note' || action === 'prepare-media') {
       if (!isMedia(g.rule) || g.mode !== 'manual') return fail('manual-mode-required')
-      const { sourceId, value, count } = body
+      const { sourceId, seconds, policy, readings } = body
+      let { value, count } = body
+      let decision
       const preparing = action === 'prepare-media'
       const keys = ['action', 'workspaceId', 'rev', 'id', 'sourceId']
-      if (!preparing) {
+      if (following) {
+        if (!['local-camera', 'local-screen', 'local-mic'].includes(sourceId)) return fail('invalid-request')
+        if (action !== 'check-follow') {
+          if (body.confirmed !== true) return fail('confirmation-required')
+          keys.push('seconds', 'policy', 'readings', 'confirmed')
+          try { decision = followDecision({ rule: g.rule, threshold: g.threshold, seconds, readings, policy }) }
+          catch { return fail('invalid-request') }
+          if (decision.windows !== seconds / 5) return fail('invalid-request')
+          value = decision.value; count = decision.count
+          if (action === 'save-follow' && body.keepText === true) {
+            if (!validNote(body.text)) return fail('invalid-text')
+            keys.push('keepText', 'text')
+          }
+        }
+      } else if (!preparing) {
         if (body.confirmed !== true) return fail('confirmation-required')
         if (!validReading(g.rule, value, count) || (sourceId === 'local-images' && count !== 1)) return fail('invalid-request')
         keys.push('value', 'count', 'confirmed')
@@ -462,12 +488,16 @@ export function createGoalObserver ({ home, sources, resolveGoal, now = Date.now
       const goal = current?.goals.find(x => x.id === id)
       if (!goal || current.rev !== rev || goal.epoch !== g.epoch || goal.mode !== 'manual') return fail('changed')
       if (preparing) return snapshot(fresh, wid)
+      if (action === 'check-follow') return { ok: true }
+      if (action === 'review-follow') return { ok: true, decision }
       const at = now()
-      if (action === 'media-note') {
+      if (action === 'media-note' || (following && body.keepText === true)) {
         if (goal.notes.length >= MAX_NOTES) return fail('note-limit')
         goal.notes.push({ at, text: body.text.trim() })
       }
-      goal.history.push({ at, sourceId, signal: { kind: goal.rule, value, count, alert: value >= goal.threshold } })
+      const signal = { kind: goal.rule, value, count, alert: decision ? decision.match : value >= goal.threshold }
+      if (decision) signal.follow = { policy, seconds, hits: decision.hits, streak: decision.streak, threshold: goal.threshold }
+      goal.history.push({ at, sourceId, signal })
       goal.history = goal.history.slice(-MAX_HISTORY)
       goal.lastCheckAt = goal.lastAt = goal.updatedAt = at
       current.rev++
