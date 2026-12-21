@@ -6,6 +6,7 @@
  *
  *  Usage: node packages/kybernos-plugin/test-phone-width.mjs   (exit 0 = all pass; KB_PLUGIN_CLIENT=<file> to test another copy) */
 import assert from 'node:assert/strict'
+import { runInNewContext } from 'node:vm'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -63,9 +64,59 @@ const rule = (sel) => { const m = new RegExp('(?:^|\\n)' + esc(sel) + '\\{([^}]*
     const at = src.indexOf('const ' + name + ' = ')
     assert.ok(at > 0, name + ' is where the test expects it')
     const body = src.slice(at, src.indexOf('if (typeof texte !== \'string\'', at))
-    assert.match(body, /new ResizeObserver\(calc\)/, name + ' follows the width of its card')
+    const cover = name === 'KbArtLiveVisual'
+    assert.ok(body.includes(`usePreviewScale(texte, ${cover})`))
+    const box = { clientWidth: 300, clientHeight: 220 }
+    let resize, cleanup, scale, disconnected = false, cleared = false
+    const hook = src.slice(src.indexOf('const usePreviewScale ='), src.indexOf('const KbArtLiveVisual ='))
+    runInNewContext(hook + '\nusePreviewScale("content", cover)', {
+      cover,
+      React: {
+        useRef: () => ({ current: box }), useState: initial => [initial, v => { scale = v }],
+        useLayoutEffect: fn => { cleanup = fn() }
+      },
+      ResizeObserver: class {
+        constructor(fn) { resize = fn }
+        observe(node) { assert.equal(node, box) }
+        disconnect() { disconnected = true }
+      },
+      setTimeout(fn, delay) { assert.equal(delay, 150); return 42 },
+      clearTimeout(id) { cleared = id === 42 }
+    })
+    assert.equal(scale, cover ? 0.5 : 0.25)
+    box.clientWidth = 900
+    resize()
+    assert.equal(scale, 0.75)
+    cleanup()
+    assert.ok(disconnected && cleared)
   }
   ok('Creations cards: the thumbnail keeps its 1200 px and its scale follows the card')
+}
+
+{
+  const listeners = new Map()
+  const document = {
+    addEventListener(type, fn, capture) { listeners.set(type, { fn, capture }) },
+    removeEventListener(type, fn, capture) { assert.deepEqual(listeners.get(type), { fn, capture }); listeners.delete(type) }
+  }
+  const code = src.slice(src.indexOf('const useMenuDismiss ='), src.indexOf('const KbChatTools ='))
+  let closed = 0, cleanup
+  const dismiss = runInNewContext(code + '\nuseMenuDismiss', { document, React: { useEffect: fn => { cleanup = fn() } } })
+  const root = { current: { contains: target => target === 'inside' } }
+  const run = open => dismiss(open, root, value => { assert.equal(value, false); closed++ })
+  run(false)
+  assert.equal(listeners.size, 0)
+  run(true)
+  assert.equal(listeners.get('pointerdown').capture, true)
+  listeners.get('pointerdown').fn({ target: 'inside' })
+  listeners.get('keydown').fn({ key: 'Enter' })
+  assert.equal(closed, 0)
+  listeners.get('keydown').fn({ key: 'Escape' })
+  listeners.get('pointerdown').fn({ target: 'outside' })
+  assert.equal(closed, 2)
+  cleanup()
+  assert.equal(listeners.size, 0)
+  ok('Header menus dismiss on outside pointer or Escape only')
 }
 
 // Home (A1-06): the text of the Cloud Computer line was cut by an ellipsis at 1400 px, with no tooltip.

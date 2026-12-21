@@ -172,18 +172,7 @@
       if (t === undefined) return null
       try { return kbChatToolIcon(t.icon, { sessionId: '', title: '' }, 18) } catch (e) { return null }
     }
-    const KbChatTools = (props) => {
-      const sessionId = props !== undefined && props !== null && typeof props.sessionId === 'string' ? props.sessionId : ''
-      const title = props !== undefined && props !== null && typeof props.title === 'string' ? props.title : ''
-      const openPair = React.useState(false)
-      const open = openPair[0]
-      const setOpen = openPair[1]
-      const setVer = React.useState(0)[1]
-      const racine = React.useRef(null)
-      // An entry added or removed by another bundle (it loads after this one, or leaves) redraws the menu.
-      React.useEffect(() => kbChatToolsApi.subscribe(() => setVer((n) => n + 1)), [])
-      // The native menu took the entries over (or left): the « + » goes, or comes back.
-      React.useEffect(() => { const f = () => setVer((n) => n + 1); kbNativeMenu.subs.add(f); return () => { kbNativeMenu.subs.delete(f) } }, [])
+    const useMenuDismiss = (open, racine, setOpen) => {
       React.useEffect(() => {
         if (open !== true) return undefined
         const ailleurs = (e) => {
@@ -200,6 +189,20 @@
           document.removeEventListener('keydown', touche)
         }
       }, [open])
+    }
+    const KbChatTools = (props) => {
+      const sessionId = props !== undefined && props !== null && typeof props.sessionId === 'string' ? props.sessionId : ''
+      const title = props !== undefined && props !== null && typeof props.title === 'string' ? props.title : ''
+      const openPair = React.useState(false)
+      const open = openPair[0]
+      const setOpen = openPair[1]
+      const setVer = React.useState(0)[1]
+      const racine = React.useRef(null)
+      // An entry added or removed by another bundle (it loads after this one, or leaves) redraws the menu.
+      React.useEffect(() => kbChatToolsApi.subscribe(() => setVer((n) => n + 1)), [])
+      // The native menu took the entries over (or left): the « + » goes, or comes back.
+      React.useEffect(() => { const f = () => setVer((n) => n + 1); kbNativeMenu.subs.add(f); return () => { kbNativeMenu.subs.delete(f) } }, [])
+      useMenuDismiss(open, racine, setOpen)
       if (sessionId === '') return null
       const o = { sessionId: sessionId, title: title }
       const tools = kbChatToolsApi.list().filter((t) => { try { return typeof t.available !== 'function' || t.available(o) === true } catch (e) { return false } })
@@ -1332,21 +1335,7 @@
         const stop = kbRevPushEffect(sessionId, refresh)
         return () => { dead = true; stop() }
       }, [sessionId])
-      React.useEffect(() => {
-        if (open !== true) return undefined
-        const ailleurs = (e) => {
-          const r = racine.current
-          if (r !== null && r !== undefined && typeof r.contains === 'function' && e !== null && e !== undefined && r.contains(e.target) === true) return
-          setOpen(false)
-        }
-        const touche = (e) => { if (e !== null && e !== undefined && e.key === 'Escape') setOpen(false) }
-        document.addEventListener('pointerdown', ailleurs, true)
-        document.addEventListener('keydown', touche)
-        return () => {
-          document.removeEventListener('pointerdown', ailleurs, true)
-          document.removeEventListener('keydown', touche)
-        }
-      }, [open])
+      useMenuDismiss(open, racine, setOpen)
       if (sessionId === '') return null
       const ouvrirCrew = () => {
         // Ouvre Crew v2, ciblé sur l'appel en attente de validation s'il y en

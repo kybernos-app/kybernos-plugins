@@ -23785,12 +23785,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       'hr{border:none;border-top:1px solid #e5e7eb;margin:18px 0}strong{font-weight:650}' +
       '[data-kb-theme=dark]{color-scheme:dark}[data-kb-theme=dark] body{background:transparent;color:#e7e5df}[data-kb-theme=dark] :is(h2,hr){border-color:#ffffff1f}' +
       '[data-kb-theme=dark] code{background:#ffffff10;border-color:#ffffff1c}[data-kb-theme=dark] blockquote{background:#ffffff0a;border-color:#ffffff33;color:#aeaca4}'
-    const KbArtLiveVisual = (p0) => {
-      const pair = React.useState(null)
-      const texte = pair[0]
-      const setTexte = pair[1]
-      // Même contract que la vignette miniapp : l'échelle se cale sur la
-      // largeur réelle de la carte, mesurée après montage.
+    // Live documents cover the frame; mini apps scale to its width only.
+    const usePreviewScale = (text, cover) => {
       const boxRef = React.useRef(null)
       const scalePair = React.useState(0.25)
       const scale = scalePair[0]
@@ -23798,13 +23794,9 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       React.useLayoutEffect(() => {
         const box = boxRef.current
         if (box === null) return undefined
-        // Échelle COVER (demande du 27/09 : « pas de padding dans le content
-        // intérieur ») : on prend le plus GRAND des deux rapports, l'iframe
-        // couvre toute la boîte et l'excès est rogné — plus aucun letterbox.
         const calc = () => {
           const w = box.clientWidth
-          const ht = box.clientHeight
-          if (w > 40) setScale(Math.max(w / 1200, ht / 440))
+          if (w > 40) setScale(cover ? Math.max(w / 1200, box.clientHeight / 440) : w / 1200)
         }
         calc()
         const t = setTimeout(calc, 150)
@@ -23812,7 +23804,14 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         let ro = null
         try { if (typeof ResizeObserver === 'function') { ro = new ResizeObserver(calc); ro.observe(box) } } catch (e) { ro = null }
         return () => { clearTimeout(t); if (ro !== null) { try { ro.disconnect() } catch (e) { /* gone */ } } }
-      }, [texte])
+      }, [text, cover])
+      return { boxRef, scale }
+    }
+    const KbArtLiveVisual = (p0) => {
+      const pair = React.useState(null)
+      const texte = pair[0]
+      const setTexte = pair[1]
+      const { boxRef, scale } = usePreviewScale(texte, true)
       React.useEffect(() => {
         let mort = false
         if (typeof p0.read !== 'function') return undefined
@@ -23835,23 +23834,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const texte = pair[0]
       const setTexte = pair[1]
       const chemin = p0.path
-      // L'échelle se cale sur la largeur RÉELLE de la carte (mesurée après
-      // montage) : la vignette remplit la carte quelle que soit sa colonne.
-      const boxRef = React.useRef(null)
-      const scalePair = React.useState(0.25)
-      const scale = scalePair[0]
-      const setScale = scalePair[1]
-      React.useLayoutEffect(() => {
-        const box = boxRef.current
-        if (box === null) return undefined
-        const calc = () => { const w = box.clientWidth; if (w > 40) setScale(w / 1200) }
-        calc()
-        const t = setTimeout(calc, 150)
-        // the card changes width without being remounted (a window resized, a phone turned, a sidebar opened): follow it
-        let ro = null
-        try { if (typeof ResizeObserver === 'function') { ro = new ResizeObserver(calc); ro.observe(box) } } catch (e) { ro = null }
-        return () => { clearTimeout(t); if (ro !== null) { try { ro.disconnect() } catch (e) { /* gone */ } } }
-      }, [texte])
+      const { boxRef, scale } = usePreviewScale(texte, false)
       React.useEffect(() => {
         let mort = false
         if (typeof p0.read !== 'function') return undefined
@@ -38712,18 +38695,7 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       if (t === undefined) return null
       try { return kbChatToolIcon(t.icon, { sessionId: '', title: '' }, 18) } catch (e) { return null }
     }
-    const KbChatTools = (props) => {
-      const sessionId = props !== undefined && props !== null && typeof props.sessionId === 'string' ? props.sessionId : ''
-      const title = props !== undefined && props !== null && typeof props.title === 'string' ? props.title : ''
-      const openPair = React.useState(false)
-      const open = openPair[0]
-      const setOpen = openPair[1]
-      const setVer = React.useState(0)[1]
-      const racine = React.useRef(null)
-      // An entry added or removed by another bundle (it loads after this one, or leaves) redraws the menu.
-      React.useEffect(() => kbChatToolsApi.subscribe(() => setVer((n) => n + 1)), [])
-      // The native menu took the entries over (or left): the « + » goes, or comes back.
-      React.useEffect(() => { const f = () => setVer((n) => n + 1); kbNativeMenu.subs.add(f); return () => { kbNativeMenu.subs.delete(f) } }, [])
+    const useMenuDismiss = (open, racine, setOpen) => {
       React.useEffect(() => {
         if (open !== true) return undefined
         const ailleurs = (e) => {
@@ -38740,6 +38712,20 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
           document.removeEventListener('keydown', touche)
         }
       }, [open])
+    }
+    const KbChatTools = (props) => {
+      const sessionId = props !== undefined && props !== null && typeof props.sessionId === 'string' ? props.sessionId : ''
+      const title = props !== undefined && props !== null && typeof props.title === 'string' ? props.title : ''
+      const openPair = React.useState(false)
+      const open = openPair[0]
+      const setOpen = openPair[1]
+      const setVer = React.useState(0)[1]
+      const racine = React.useRef(null)
+      // An entry added or removed by another bundle (it loads after this one, or leaves) redraws the menu.
+      React.useEffect(() => kbChatToolsApi.subscribe(() => setVer((n) => n + 1)), [])
+      // The native menu took the entries over (or left): the « + » goes, or comes back.
+      React.useEffect(() => { const f = () => setVer((n) => n + 1); kbNativeMenu.subs.add(f); return () => { kbNativeMenu.subs.delete(f) } }, [])
+      useMenuDismiss(open, racine, setOpen)
       if (sessionId === '') return null
       const o = { sessionId: sessionId, title: title }
       const tools = kbChatToolsApi.list().filter((t) => { try { return typeof t.available !== 'function' || t.available(o) === true } catch (e) { return false } })
@@ -39872,21 +39858,7 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
         const stop = kbRevPushEffect(sessionId, refresh)
         return () => { dead = true; stop() }
       }, [sessionId])
-      React.useEffect(() => {
-        if (open !== true) return undefined
-        const ailleurs = (e) => {
-          const r = racine.current
-          if (r !== null && r !== undefined && typeof r.contains === 'function' && e !== null && e !== undefined && r.contains(e.target) === true) return
-          setOpen(false)
-        }
-        const touche = (e) => { if (e !== null && e !== undefined && e.key === 'Escape') setOpen(false) }
-        document.addEventListener('pointerdown', ailleurs, true)
-        document.addEventListener('keydown', touche)
-        return () => {
-          document.removeEventListener('pointerdown', ailleurs, true)
-          document.removeEventListener('keydown', touche)
-        }
-      }, [open])
+      useMenuDismiss(open, racine, setOpen)
       if (sessionId === '') return null
       const ouvrirCrew = () => {
         // Ouvre Crew v2, ciblé sur l'appel en attente de validation s'il y en

@@ -2198,12 +2198,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       'hr{border:none;border-top:1px solid #e5e7eb;margin:18px 0}strong{font-weight:650}' +
       '[data-kb-theme=dark]{color-scheme:dark}[data-kb-theme=dark] body{background:transparent;color:#e7e5df}[data-kb-theme=dark] :is(h2,hr){border-color:#ffffff1f}' +
       '[data-kb-theme=dark] code{background:#ffffff10;border-color:#ffffff1c}[data-kb-theme=dark] blockquote{background:#ffffff0a;border-color:#ffffff33;color:#aeaca4}'
-    const KbArtLiveVisual = (p0) => {
-      const pair = React.useState(null)
-      const texte = pair[0]
-      const setTexte = pair[1]
-      // Même contract que la vignette miniapp : l'échelle se cale sur la
-      // largeur réelle de la carte, mesurée après montage.
+    // Live documents cover the frame; mini apps scale to its width only.
+    const usePreviewScale = (text, cover) => {
       const boxRef = React.useRef(null)
       const scalePair = React.useState(0.25)
       const scale = scalePair[0]
@@ -2211,13 +2207,9 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       React.useLayoutEffect(() => {
         const box = boxRef.current
         if (box === null) return undefined
-        // Échelle COVER (demande du 27/09 : « pas de padding dans le content
-        // intérieur ») : on prend le plus GRAND des deux rapports, l'iframe
-        // couvre toute la boîte et l'excès est rogné — plus aucun letterbox.
         const calc = () => {
           const w = box.clientWidth
-          const ht = box.clientHeight
-          if (w > 40) setScale(Math.max(w / 1200, ht / 440))
+          if (w > 40) setScale(cover ? Math.max(w / 1200, box.clientHeight / 440) : w / 1200)
         }
         calc()
         const t = setTimeout(calc, 150)
@@ -2225,7 +2217,14 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         let ro = null
         try { if (typeof ResizeObserver === 'function') { ro = new ResizeObserver(calc); ro.observe(box) } } catch (e) { ro = null }
         return () => { clearTimeout(t); if (ro !== null) { try { ro.disconnect() } catch (e) { /* gone */ } } }
-      }, [texte])
+      }, [text, cover])
+      return { boxRef, scale }
+    }
+    const KbArtLiveVisual = (p0) => {
+      const pair = React.useState(null)
+      const texte = pair[0]
+      const setTexte = pair[1]
+      const { boxRef, scale } = usePreviewScale(texte, true)
       React.useEffect(() => {
         let mort = false
         if (typeof p0.read !== 'function') return undefined
@@ -2248,23 +2247,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const texte = pair[0]
       const setTexte = pair[1]
       const chemin = p0.path
-      // L'échelle se cale sur la largeur RÉELLE de la carte (mesurée après
-      // montage) : la vignette remplit la carte quelle que soit sa colonne.
-      const boxRef = React.useRef(null)
-      const scalePair = React.useState(0.25)
-      const scale = scalePair[0]
-      const setScale = scalePair[1]
-      React.useLayoutEffect(() => {
-        const box = boxRef.current
-        if (box === null) return undefined
-        const calc = () => { const w = box.clientWidth; if (w > 40) setScale(w / 1200) }
-        calc()
-        const t = setTimeout(calc, 150)
-        // the card changes width without being remounted (a window resized, a phone turned, a sidebar opened): follow it
-        let ro = null
-        try { if (typeof ResizeObserver === 'function') { ro = new ResizeObserver(calc); ro.observe(box) } } catch (e) { ro = null }
-        return () => { clearTimeout(t); if (ro !== null) { try { ro.disconnect() } catch (e) { /* gone */ } } }
-      }, [texte])
+      const { boxRef, scale } = usePreviewScale(texte, false)
       React.useEffect(() => {
         let mort = false
         if (typeof p0.read !== 'function') return undefined
