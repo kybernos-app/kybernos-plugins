@@ -78,6 +78,14 @@ r = await run('perplexity', f, { keymap: { PERPLEXITY_API_KEY: 'pplx-123456789' 
 ok('perplexity: POST api.perplexity.ai/search with a Bearer', f.calls[0].url === 'https://api.perplexity.ai/search' && JSON.parse(f.calls[0].body).max_results === 5)
 eq('perplexity: maps the date', r[0].publishedAt, '2026-04-04')
 
+f = fake({ body: { code: 0, msg: 'success', data: { results: [{ url: 'https://o.example/', title: 'O', highlight: 'oh', time_published: '2026-05-05T00:00:00Z' }] } } })
+r = await run('octen', f, { keymap: { OCTEN_API_KEY: 'oc-123456789' }, count: 200 })
+const oc = JSON.parse(f.calls[0].body)
+ok('octen: POST api.octen.ai/search with a Bearer, count capped at 100', f.calls[0].url === 'https://api.octen.ai/search' && header(f.calls[0], 'authorization') === 'Bearer oc-123456789' && oc.query === 'kybernos search' && oc.count === 100)
+eq('octen: maps highlight to snippet and time_published', r[0], { url: 'https://o.example/', title: 'O', snippet: 'oh', publishedAt: '2026-05-05T00:00:00Z' })
+e = await rejects(run('octen', fake({ status: 403, body: { code: 403, msg: 'Insufficient balance in account' } }), { keymap: { OCTEN_API_KEY: 'oc-123456789' } }))
+ok('octen: HTTP 403 is a quota error (insufficient balance)', e instanceof EngineError && e.kind === 'quota')
+
 const DEEPSEEK = { content: [
   { type: 'text', text: 'ok', citations: [{ url: 'https://d.example/', cited_text: 'cited excerpt' }] },
   { type: 'web_search_tool_result', content: [{ type: 'web_search_result', url: 'https://d.example/', title: 'D', page_age: 'April 1, 2026' }, { type: 'other' }] }
@@ -91,7 +99,7 @@ e = await rejects(run('deepseek', fake({ body: { content: [{ type: 'text', text:
 ok('deepseek: no result block is a parse error, not an empty answer', e instanceof EngineError && e.kind === 'parse')
 
 console.log('— keyed engines: failures')
-for (const id of ['brave-api', 'tavily', 'serper', 'exa', 'kagi', 'google-pse', 'jina', 'perplexity', 'deepseek']) {
+for (const id of ['brave-api', 'tavily', 'serper', 'exa', 'kagi', 'google-pse', 'jina', 'perplexity', 'octen', 'deepseek']) {
   const err = await rejects(run(id, fake({ body: {} }), { opt: { googleCx: 'cx' } }))
   ok(id + ': no key is a config error and no request is made', err instanceof EngineError && err.kind === 'config')
 }

@@ -34,6 +34,7 @@
     "net:*.wikipedia.org",
     "net:api.deepseek.com",
     "net:api.exa.ai",
+    "net:api.octen.ai",
     "net:api.perplexity.ai",
     "net:api.search.brave.com",
     "net:api.tavily.com",

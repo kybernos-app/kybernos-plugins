@@ -100,6 +100,7 @@ try {
   assert.deepEqual(story.crews[0].members.map((m) => [m.label, m.model]), [['Researcher', 'glm-5.3'], ['Checker', 'glm-5.3'], ['Writer', 'gpt-x']])
   assert.equal(story.stats.tokens.crews, 1500)
   assert.ok(Math.abs(story.stats.costEur - 0.015) < 1e-9)
+  assert.deepEqual(story.models.map((m) => [m.provider, m.model, m.tokens]), [['zai', 'glm-5.3', 1500], ['openai', 'gpt-x', 0]])
   ok('the Journal story shows the sub-agents as a crew and adds their tokens and cost to the chat\'s')
 
   console.log('\n' + pass + ' checks passed')

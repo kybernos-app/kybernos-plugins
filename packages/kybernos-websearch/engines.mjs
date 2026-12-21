@@ -247,6 +247,26 @@ export const ENGINES = [
     }
   },
   {
+    id: 'octen',
+    access: 'key',
+    refs: [{ ref: 'OCTEN_API_KEY' }],
+    home: 'https://octen.ai/platform/api-keys',
+    async run ({ query, count, signal, http, key }) {
+      const k = need(await key('OCTEN_API_KEY'), 'OCTEN_API_KEY')
+      const res = await http('https://api.octen.ai/search', {
+        method: 'POST',
+        headers: json({ authorization: 'Bearer ' + k }),
+        body: JSON.stringify({ query, count: Math.max(1, Math.min(count, 100)) }),
+        signal
+      })
+      // Octen answers 403 when the account has no balance left, not only for a refused key.
+      if (res.status === 403) throw new EngineError('quota', 'Octen: insufficient balance in account', 403)
+      const body = jsonOf(res, 'Octen')
+      if (typeof body.code === 'number' && body.code !== 0) throw new EngineError('server', 'Octen: ' + str(body.msg))
+      return arr(body.data && body.data.results).map((r) => row(str(r.url), str(r.title), str(r.highlight), str(r.time_published)))
+    }
+  },
+  {
     // The engine's own default: DeepSeek's native search through the Anthropic-compatible Messages API (one model turn).
     id: 'deepseek',
     access: 'key',
@@ -381,8 +401,7 @@ export const ENGINES = [
 
 
 /** The order a fresh install uses: what the person owns first, then keyed engines, then the free ones, the encyclopedia last. */
-export const DEFAULT_ORDER = ['searxng', 'custom', 'brave-api', 'tavily', 'serper', 'exa', 'kagi', 'google-pse', 'jina', 'perplexity', 'deepseek', 'brave-web', 'exa-free', 'duckduckgo', 'wikipedia']
+export const DEFAULT_ORDER = ['searxng', 'custom', 'brave-api', 'tavily', 'serper', 'exa', 'kagi', 'google-pse', 'jina', 'perplexity', 'octen', 'deepseek', 'brave-web', 'exa-free', 'duckduckgo', 'wikipedia']
 
 /** Engines that start switched off: the encyclopedia is a different thing from a web search. */
 export const OFF_BY_DEFAULT = ['wikipedia']
-
