@@ -72,6 +72,10 @@ export function createProtection ({ isLocal, names = null, known = null, picture
     const out = new Map()
     for (const { ref, reading } of list) {
       const id = ref.attachmentId
+      if (reading.unsafe) {
+        out.set(id, { state: 'withheld', boxes: [], block: WITHHELD, covered: false })
+        continue
+      }
       const boxes = boxesOf(reading, vault).filter((b) => !pictures.isOpen(chat, id, b.key))
       const name = typeof ref.name === 'string' ? { name: vault.hide(ref.name) } : {}
       const mine = { state: reading.state, boxes, block: name.name === ref.name ? undefined : { type: 'image', attachment: { ...ref, ...name } }, covered: boxes.length > 0 }

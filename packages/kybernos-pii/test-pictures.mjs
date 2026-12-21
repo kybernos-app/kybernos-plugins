@@ -39,6 +39,11 @@ const world = ({ read = async () => ({ ok: true, result: sheet }), cover = async
 const image = (r) => ({ type: 'image', attachment: r })
 const mine = (id, ...content) => ({ id, role: 'user', content })
 const call = (messages, more = {}) => Object.freeze({ provider: 'cloud', model: 'm', sessionId: 's', tools: [], messages: Object.freeze(messages), ...more })
+for (const box of [[], null, [0, 0, 0, 0.1], [1.1, 0, 0.1, 0.1], [0, 0, null, 0.2]]) {
+  const w = world({ read: async () => ({ ok: true, result: { ...sheet, lines: [line('Example', 0.1, { doubt: true, box })] } }) })
+  const left = await w.say(call([mine('m1', image(ref('a')))]))
+  ok('invalid OCR geometry withholds the picture without painting', left.messages[0].content[0].type === 'text' && w.painted.length === 0 && w.p.hidden('s').messages.m1.pictures[0].state === 'withheld')
+}
 {
   const w = world()
   const c = call([mine('m1', image(ref('a', 'CV Ana Ruiz.png')), { type: 'text', text: 'Prepare the quote' })])

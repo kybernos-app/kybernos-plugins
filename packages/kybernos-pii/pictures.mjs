@@ -6,6 +6,10 @@ import { createHash } from 'node:crypto'
 
 const MAX_READ = 200
 const FAILED = { state: 'unread', lines: [], zones: [] }
+const validBox = b => Array.isArray(b) && b.length === 4 && b.every(Number.isFinite) && b[0] >= 0 && b[0] < 1 && b[1] >= 0 && b[1] < 1 && b[2] >= 0.0001 && b[3] >= 0.0001
+const maskable = r => r && Number.isFinite(r.width) && r.width > 0 && Number.isFinite(r.height) && r.height > 0 &&
+  Array.isArray(r.zones) && r.zones.every(validBox) && Array.isArray(r.lines) && r.lines.every(l =>
+    l && typeof l.text === 'string' && validBox(l.box) && (l.doubt || (Array.isArray(l.words) && l.words.every(w => w && (w.box === null || validBox(w.box))))))
 const round = (n) => Math.round(Math.min(1, Math.max(0, n)) * 10000) / 10000
 /** A box with a little air around it, inside the picture. `tall`: height over width of the picture. */
 const grow = ([x, y, w, h], tall) => {
@@ -52,6 +56,8 @@ export function createPictures ({ run, store, budgetMs = 60000, log = () => {} }
   const read = async (ref) => {
     const signal = AbortSignal.timeout(budgetMs)
     const r = await run('ocr', await bytesOf(ref, signal), { signal })
+    // A malformed success is not a missing reader: never offer the original as a substitute.
+    if (r.ok && !maskable(r.result)) return { ...FAILED, unsafe: true }
     if (r.ok) return { ...r.result, state: r.result.unreadable ? 'unread' : 'read' }
     if (r.error === 'none') return { ...FAILED, state: 'none' }
     throw new Error(r.error)
