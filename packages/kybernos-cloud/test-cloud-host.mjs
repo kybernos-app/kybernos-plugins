@@ -795,7 +795,7 @@ try {
     // The Kybernos skill catalogue (skill-catalogue.mjs; test-skill-catalogue.mjs holds its rules).
     '/kybernos-cloud/skill-catalogue', '/kybernos-cloud/skill-catalogue/fetch',
     // The « Cloud tasks » card (cloud-tasks.mjs, step 3; test-cloud-tasks.mjs holds its rules).
-    '/kybernos-cloud/tasks', '/kybernos-cloud/tasks/stop',
+    '/kybernos-cloud/tasks', '/kybernos-cloud/tasks/stop', '/kybernos-cloud/tasks/dismiss',
     // An AI Agent Team sent to the cloud computer from its sheet (step 4).
     '/kybernos-cloud/computer/team-task',
     // The person's AI Agent Teams, for the « Team » row of an automation that runs in the cloud (2026-12-09).

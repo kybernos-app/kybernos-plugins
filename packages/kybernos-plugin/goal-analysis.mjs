@@ -43,8 +43,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-export const RULES = Object.freeze(['change', 'variation', 'trend'])
-export const KINDS = Object.freeze(['baseline', 'change', 'variation', 'trend', 'stable'])
+export const RULES = Object.freeze(['change', 'variation', 'trend', 'vision', 'sound'])
+export const KINDS = Object.freeze(['baseline', ...RULES, 'stable'])
 export const NOTES_MAX = 20
 export const HISTORY_MAX = 50
 export const NAME_MAX = 160
@@ -175,7 +175,7 @@ const cleanHistoryEntry = (entry) => {
  */
 export const sanitizeGoal = (goal) => {
   if (!isObject(goal)) return { ok: false, error: 'invalid goal' }
-  if (RULES.indexOf(goal.rule) < 0) return { ok: false, error: 'invalid goal: rule must be change, variation or trend' }
+  if (RULES.indexOf(goal.rule) < 0) return { ok: false, error: 'invalid goal: unknown rule' }
   if (goal.threshold !== undefined && goal.threshold !== null && !(typeof goal.threshold === 'number' && Number.isFinite(goal.threshold))) {
     return { ok: false, error: 'invalid goal: threshold must be a finite number' }
   }
@@ -183,6 +183,8 @@ export const sanitizeGoal = (goal) => {
   const history = (Array.isArray(goal.history) ? goal.history : []).map(cleanHistoryEntry).filter((h) => h !== null).slice(-HISTORY_MAX)
   if (notes.length === 0 && history.length === 0) return { ok: false, error: 'nothing to summarize: no observations' }
   const data = { name: cleanUntrusted(goal.name, NAME_MAX), rule: goal.rule }
+  if (goal.rule === 'vision') data.measure = 'Maximum percentage of thumbnail pixels with changed brightness. No object or person recognition.'
+  if (goal.rule === 'sound') data.measure = 'Highest short-window RMS level in dBFS. No transcription, voice identification or physical sound pressure measurement.'
   if (typeof goal.threshold === 'number' && Number.isFinite(goal.threshold)) data.threshold = goal.threshold
   const byKind = {}
   let alerts = 0

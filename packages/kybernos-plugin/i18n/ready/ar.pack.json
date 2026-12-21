@@ -4175,6 +4175,7 @@
     "cloud.caRegion": "موافقات يطلبها حاسوبك السحابي",
     "cloud.ctRegion": "المهام في السحابة",
     "cloud.ctSummary": "المهام في السحابة · {n} قيد التنفيذ · {d} منتهية",
+    "cloud.ctDismiss": "مسح",
     "cloud.ctWaiting": "في الانتظار",
     "cloud.ctRunning": "قيد التنفيذ",
     "cloud.ctDone": "منتهية",

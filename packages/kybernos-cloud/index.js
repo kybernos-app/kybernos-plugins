@@ -7493,6 +7493,7 @@ const ROUTES = [
   // « Run in the cloud » on an AI Agent Team's sheet (step 4): the team and a mission, to the chosen cloud computer, without waiting; the « Cloud tasks » card follows it. It spends the person's budget: strict origin AND the signed session.
   { path: '/kybernos-cloud/computer/team-task', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 24000, run: (req, body) => teamTaskRoute(body) },
   { path: '/kybernos-cloud/tasks/stop', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 256, run: (req, body) => cloudTasks.stop(body) },
+  { path: '/kybernos-cloud/tasks/dismiss', method: 'POST', guarded: true, strict: true, session: true, run: () => cloudTasks.dismiss() },
   { path: '/kybernos-cloud/computers', method: 'GET', guarded: true, run: computersRoute },
   // Sends (or takes away) automations on a computer: it writes on the person's behalf, so same origin strictly AND DSH's signed browser session.
   { path: '/kybernos-cloud/computers/publish', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 100000, run: (req, body) => computersPublish.publish(body) },
