@@ -69,6 +69,18 @@ check('a path of the source tree moves under the new root, any other stays', () 
   assert.equal(moved('/a/src-other/x', ['/a/src'], '/b/current'), null)
 })
 
+check('locally installed Studio survives a promotion without rewriting its manifest, lockfiles or link', () => {
+  const p = join(sandbox, 'manual-profile')
+  const studio = join(tree, 'artifacts', 'studio')
+  put(join(studio, 'package.json'), '{}')
+  put(join(p, 'package.json'), JSON.stringify({ dependencies: { studio: 'link:' + studio } }))
+  for (const file of ['pnpm-lock.yaml', 'node_modules/.pnpm/lock.yaml']) {
+    put(join(p, file), '  specifier: link:' + studio + '\n  version: link:../source/artifacts/studio\n')
+  }
+  link(join(p, 'node_modules', 'studio'), '../../source/artifacts/studio')
+  assert.deepEqual(planRelink({ profileDir: p, fromRoots: [tree], toRoot: current }), { files: [], links: [] })
+})
+
 const dry = stable('promote')
 check('without --apply nothing is written', () => {
   assert.equal(dry.status, 0, dry.stderr)

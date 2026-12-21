@@ -56,6 +56,12 @@ export const versionRoots = (profileDir, versionsDir) => {
 
 /** What re-pointing the profile would change, computed without writing: `{ files: [{ path, next }], links: [{ path, was, next }] }`. */
 export const planRelink = ({ profileDir, fromRoots, toRoot }) => {
+  // Locally installed artifacts are not tracked in the promoted clone. Keep their
+  // original paths in the manifest, both locks and node_modules as one unit.
+  const packageTarget = (path) => {
+    const next = moved(path, fromRoots, toRoot)
+    return next?.startsWith(join(toRoot, 'artifacts') + '/') && existsSync(join(path, 'package.json')) ? null : next
+  }
   const files = []
   const keep = (path, was, next) => { if (was !== next) files.push({ path, next }) }
   const pkgPath = join(profileDir, 'package.json')
@@ -64,7 +70,7 @@ export const planRelink = ({ profileDir, fromRoots, toRoot }) => {
   let touched = false
   for (const [name, spec] of Object.entries(pkg.dependencies || {})) {
     if (typeof spec !== 'string' || !spec.startsWith('link:')) continue
-    const next = moved(resolve(profileDir, spec.slice(5)), fromRoots, toRoot)
+    const next = packageTarget(resolve(profileDir, spec.slice(5)))
     if (next !== null) { pkg.dependencies[name] = 'link:' + next; touched = true }
   }
   if (touched) keep(pkgPath, pkgText, JSON.stringify(pkg, null, 2) + '\n')
@@ -73,13 +79,13 @@ export const planRelink = ({ profileDir, fromRoots, toRoot }) => {
     if (!existsSync(path)) continue
     const text = readFileSync(path, 'utf8')
     keep(path, text, text.replace(LOCK_PAIR, (whole, indent, spec, indent2) => {
-      const next = moved(resolve(profileDir, spec), fromRoots, toRoot)
+      const next = packageTarget(resolve(profileDir, spec))
       return next === null ? whole : indent + 'specifier: link:' + next + '\n' + indent2 + 'version: link:' + relative(profileDir, next)
     }))
   }
   const links = []
   for (const { path, target } of profileLinks(profileDir)) {
-    const next = moved(resolve(dirname(path), target), fromRoots, toRoot)
+    const next = packageTarget(resolve(dirname(path), target))
     if (next !== null) links.push({ path, was: target, next })
   }
   return { files, links }

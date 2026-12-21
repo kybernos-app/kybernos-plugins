@@ -194,6 +194,26 @@ const gitDouble = (rep = {}) => async (dir, args) => {
   assert.deepEqual(JSON.parse(readFileSync(join(fait.rt, 'argv.json'), 'utf8')), ['promote', '--apply', '--no-gate', '--port', '3080'], 'never --force: a chat that runs is never cut from a button')
   assert.match(fait.log, /bbb is running/)
   assert.equal(statSync(join(fait.rt, 'app-promote.log')).mode & 0o077, 0, 'the log is the owner\'s alone')
+  const pinned = join(bac, 'pinned')
+  const sha = '1'.repeat(40)
+  const target = join(pinned, 'stable.mjs')
+  put(target, argvOut)
+  mkdirSync(join(pinned, 'current'))
+  const runPinned = (from, to, status) => {
+    put(join(pinned, 'app-promote.json'), JSON.stringify({ state: 'running', from, to }))
+    put(join(pinned, 'dsh-relance.mjs'), `console.log(${JSON.stringify(status)})`)
+    const r = spawnSync(process.execPath, [join(ici, 'stable-promote-run.mjs'), pinned, target, '3080', 'candidate', to], { env: { ...process.env, FAKE_ARGV_OUT: join(pinned, 'argv.json') }, timeout: 5000 })
+    assert.equal(r.status, 0)
+    return JSON.parse(readFileSync(join(pinned, 'app-promote.json'), 'utf8')).state
+  }
+  const idle = '{"current":null,"others":[]}'
+  assert.equal(runPinned('different', sha, idle), 'failed')
+  assert.equal(runPinned('current', '--force', idle), 'failed')
+  assert.equal(runPinned('current', sha, 'invalid response'), 'failed')
+  assert.equal(existsSync(join(pinned, 'argv.json')), false)
+  assert.equal(runPinned('current', sha, idle), 'done')
+  assert.deepEqual(JSON.parse(readFileSync(join(pinned, 'argv.json'), 'utf8')), ['promote', sha, '--apply', '--port', '3080'])
+  ok('local candidate requires an idle app, a fixed commit and a matching base; keeps the clone gate and never forces')
   const manuel = cas('manual', "console.log('✓ bbb is in place. Restart Kybernos to load it.')", 0)
   assert.equal(manuel.res.state, 'done'); assert.equal(manuel.res.why, 'restart-needed', 'no restart program: installed, but the person restarts')
   const occupe = cas('busy', "console.error('2 chat(s) running. Nothing was changed (--force to go on).')", 1)

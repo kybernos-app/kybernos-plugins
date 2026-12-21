@@ -140,8 +140,12 @@ export function videoTool (deps) {
         if (refs) {
           try { body.reference_images = await videoPictures(deps.referenceFs, cwd, refs) } catch { return fail('Use regular JPEG/PNG files inside the working folder, no links and at most 204 KiB combined. Nothing was sent.') }
         }
-        const reason = `HeyGen Video 1 · ${seconds}s · ${quote} USD. ` + (refs ? `Send to provider: ${refs.join(', ')}` : 'Text only.')
-        const reasonFr = `HeyGen Video 1 · ${seconds} s · ${quote.replace('.', ',')} USD. ` + (refs ? `Envoyer au fournisseur : ${refs.join(', ')}` : 'Texte seul.')
+        const detail = refs
+          ? { fr: 'Envoyer au fournisseur : ', en: 'Send to provider: ' }
+          : { fr: 'Texte seul.', en: 'Text only.' }
+        const files = refs ? refs.join(', ') : ''
+        const reason = `HeyGen Video 1 · ${seconds}s · ${quote} USD. ${detail.en}${files}`
+        const reasonFr = `HeyGen Video 1 · ${seconds} s · ${quote.replace('.', ',')} USD. ${detail.fr}${files}`
         let allowed = false
         try { allowed = await deps.confirmVideo(exec, reason, reasonFr) } catch { /* No approval channel: stop. */ }
         if (allowed !== true || exec?.signal?.aborted) return fail('No approval for this clip. Nothing was sent. Do not retry.')
