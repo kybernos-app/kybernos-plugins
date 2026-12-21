@@ -2993,11 +2993,11 @@ function boot(ctx) {
             // The model-free half: a preset without a tool-result pruner sends its whole history to the summarizer, and
             // that call is the one that dies on a quota or a payload limit. Mounted before any session reads it.
             if (economie.pruneurs > 0) console.log('[kybers] compaction pruner: mounted in ' + economie.pruneurs + ' preset(s) (' + economie.presetsPruneur.join(', ') + ')')
-            // The summary leaves the session's route: the one call that must not fail gets the biggest window there is.
+            if (economie.synchronises > 0) console.log('[kybers] compaction live preset sync: ' + economie.synchronises + ' entry/entries updated (' + economie.presetsSynchronises.join(', ') + ')')
+            // Optional summary pin (KB_RESUME_PIN=1); default keeps the session's warm KV cache.
             if (economie.resumes > 0) console.log('[kybers] summarization pinned to ' + economie.providerResume + '/' + economie.modeleResume + ' in ' + economie.resumes + ' preset(s) (' + economie.presetsResume.join(', ') + ')')
-            else if (economie.filetActif === false) console.log('[kybers] summarization pin skipped (KB_RESUME_PIN=0)')
             if (economie.raison !== undefined) console.log('[kybers] compaction economy — ' + economie.raison)
-            else if (economie.rows === 0 && economie.pruneurs === 0 && economie.resumes === 0) console.log('[kybers] compaction economy already in place')
+            else if (economie.rows === 0 && economie.pruneurs === 0 && economie.resumes === 0 && economie.synchronises === 0) console.log('[kybers] compaction economy already in place')
           } catch (e) { console.log('[kybers] compaction economy: failed — ' + errText(e)) }
         })
         .catch((e) => console.log('[kybers] legacy preset: failed — ' + errText(e)))
