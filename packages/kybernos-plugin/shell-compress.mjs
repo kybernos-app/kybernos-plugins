@@ -39,6 +39,7 @@ const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 export function cleanTerminalNoise (raw) {
   const noAnsi = str(raw).replace(ANSI_CSI_RE, '').replace(ANSI_OSC_RE, '')
   const normalized = noAnsi.replace(/\r\n/g, '\n')
+  if (!normalized.includes('\r')) return normalized
   const lines = normalized.split('\n')
   const out = []
   for (const line of lines) {
@@ -57,6 +58,10 @@ export function cleanTerminalNoise (raw) {
  * preserving any line that matches `ERROR_LINE_RE`.
  */
 export function collapseVerboseRuns (lines) {
+  return collapseLines(lines)
+}
+
+function collapseLines (lines, diagnostics) {
   const out = []
   let run = []
   const flush = () => {
@@ -72,7 +77,9 @@ export function collapseVerboseRuns (lines) {
   }
 
   for (const line of lines) {
-    if (!ERROR_LINE_RE.test(line) && PASS_OR_NOISE_RE.test(line)) {
+    const diagnostic = ERROR_LINE_RE.test(line)
+    if (diagnostic && diagnostics) diagnostics.push(line)
+    if (!diagnostic && PASS_OR_NOISE_RE.test(line)) {
       run.push(line)
     } else {
       flush()
@@ -113,6 +120,10 @@ const takeTailChars = (lines, startMinIdx, maxChars) => {
  * Pure function. Returns `{ changed, text, originalChars, compressedChars, savedPct }`.
  */
 export function compressShellOutput (rawText, opts = {}) {
+  return compressOutput(rawText, opts, false)
+}
+
+function compressOutput (rawText, opts, guardDiagnostics) {
   const raw = str(rawText)
   const threshold = Number.isFinite(opts.thresholdChars) && opts.thresholdChars > 0 ? opts.thresholdChars : DEFAULT_THRESHOLD_CHARS
   const target = Number.isFinite(opts.targetChars) && opts.targetChars > 0 ? Math.min(opts.targetChars, threshold) : Math.min(DEFAULT_TARGET_CHARS, threshold)
@@ -124,11 +135,19 @@ export function compressShellOutput (rawText, opts = {}) {
   // Pass 1: clean ANSI escapes and carriage-return spinner overwrites.
   const cleaned = cleanTerminalNoise(raw)
   // Pass 2: collapse consecutive passing/progress runs.
-  const lines = collapseVerboseRuns(cleaned.split('\n'))
-  let body = lines.join('\n')
+  // Reuse the first classification for the hook's lossless guard, but only
+  // when terminal normalization has not changed the original diagnostic text.
+  const diagnostics = guardDiagnostics && cleaned === raw ? [] : null
+  const lines = collapseLines(cleaned.split('\n'), diagnostics)
+  let body = ''
 
   // Pass 3: if still above targetChars, keep head + error excerpts + tail.
-  if (body.length > target) {
+  let size = lines.length - 1
+  for (const line of lines) {
+    size += line.length
+    if (size > target) break
+  }
+  if (size > target) {
     const headBudget = Math.floor(target * 0.27)
     const errBudget = Math.floor(target * 0.33)
     const tailBudget = Math.floor(target * 0.40)
@@ -137,22 +156,19 @@ export function compressShellOutput (rawText, opts = {}) {
     const tail = takeTailChars(lines, head.endIdx, tailBudget)
 
     // Collect error lines (with +-1 context line) strictly in the middle gap.
-    const errIndexes = new Set()
-    for (let i = head.endIdx; i < tail.startIdx; i += 1) {
-      if (ERROR_LINE_RE.test(lines[i])) {
-        if (i - 1 >= head.endIdx) errIndexes.add(i - 1)
-        errIndexes.add(i)
-        if (i + 1 < tail.startIdx) errIndexes.add(i + 1)
-      }
-    }
-
+    // Consecutive windows are already ordered. Skip overlap and stop as soon
+    // as the next line would exceed the excerpt budget.
     const errLines = []
     let errChars = 0
-    for (const i of Array.from(errIndexes).sort((a, b) => a - b)) {
-      const l = lines[i]
-      if (errChars + l.length + 1 > errBudget) break
-      errLines.push(l)
-      errChars += l.length + 1
+    let next = head.endIdx
+    excerpts: for (let i = head.endIdx; i < tail.startIdx; i += 1) {
+      if (!ERROR_LINE_RE.test(lines[i])) continue
+      for (let j = Math.max(next, i - 1); j <= i + 1 && j < tail.startIdx; j += 1) {
+        errChars += lines[j].length + 1
+        if (errChars > errBudget) break excerpts
+        errLines.push(lines[j])
+        next = j + 1
+      }
     }
 
     const middleCount = Math.max(0, tail.startIdx - head.endIdx - errLines.length)
@@ -166,6 +182,8 @@ export function compressShellOutput (rawText, opts = {}) {
     }
     if (tail.lines.length > 0) sections.push(tail.lines.join('\n'))
     body = sections.join('\n')
+  } else {
+    body = lines.join('\n')
   }
 
   // Only replace if we saved at least 15 % (otherwise keep original lossless).
@@ -175,6 +193,12 @@ export function compressShellOutput (rawText, opts = {}) {
   const finalText = body + marker
 
   if (finalText.length >= raw.length * 0.85) {
+    return { changed: false, text: raw, originalChars: raw.length, compressedChars: raw.length, savedPct: 0 }
+  }
+
+  if (guardDiagnostics && (diagnostics
+    ? diagnostics.some(line => !finalText.includes(line))
+    : raw.split('\n').some(line => ERROR_LINE_RE.test(line) && !finalText.includes(line)))) {
     return { changed: false, text: raw, originalChars: raw.length, compressedChars: raw.length, savedPct: 0 }
   }
 
@@ -253,10 +277,8 @@ export function mountShellCompressor (ctx, opts = {}) {
         if (block.text.length <= thresholdChars) return block
         const savedLogPath = saveLogs ? saveRawShellLog(logDir, block.text, now) : ''
         if (!savedLogPath) return block
-        const res = compressShellOutput(block.text, { thresholdChars, targetChars, savedLogPath })
+        const res = compressOutput(block.text, { thresholdChars, targetChars, savedLogPath }, true)
         if (!res.changed) return block
-        // Never omit a diagnostic that cannot fit in the excerpt budget.
-        if (block.text.split('\n').some(line => ERROR_LINE_RE.test(line) && !res.text.includes(line))) return block
         anyChanged = true
         return { ...block, text: res.text }
       })

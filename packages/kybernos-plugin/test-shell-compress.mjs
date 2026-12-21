@@ -109,6 +109,14 @@ try {
   const errors = Array.from({ length: 500 }, (_, i) => 'fatal: diagnostic number ' + i).join('\n')
   const overflow = await hook({ name: 'bash' }, { content: [{ type: 'text', text: errors }] })
   check('an overflowing diagnostic section stays lossless', overflow.content === undefined)
+  const decorated = huge.replace('TypeError:', '\x1b[31m TypeError:\x1b[0m')
+  const ansi = await hook({ name: 'bash' }, { content: [{ type: 'text', text: decorated }] })
+  check('raw diagnostics still win when ANSI normalization changed them', ansi.content === undefined)
+  const context = ['before', 'fatal: first', 'error: second', 'shared', 'failed: third', 'after']
+  const padding = 'ordinary line of output\n'.repeat(250)
+  const excerpt = compressShellOutput(padding + context.join('\n') + '\n' + padding)
+  check('overlapping diagnostic windows retain context exactly once in order',
+    excerpt.text.includes('--- error/diagnostic lines preserved ---\n' + context.join('\n') + '\n... ('))
   const sample = Array.from({ length: 500 }, (_, i) => i === 263 ? 'fatal: test' : 'sample data ' + i + ' xxxxxxxxxxxxxxxxxxx').join('\n')
   const before = compressShellOutput(sample, { targetChars: 5500 })
   const after = compressShellOutput(sample)
