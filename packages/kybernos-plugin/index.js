@@ -18,6 +18,7 @@ import { planTrash, moveToTrash } from './kyber-trash.mjs'
 import { createWorkspaceInstructions } from './workspace-instructions.mjs'
 import { createWorkspaceMemory } from './workspace-memory.mjs'
 import { createWorkspaceSources } from './workspace-sources.mjs'
+import { createObservationHost } from './goal-observation-host.mjs'
 import { mountWorkspaceDevice } from './workspace-device.mjs'
 import { createWorkspaceContext } from './workspace-context.mjs'
 import { TEAMS_CHUNK_NAME, TEAMS_CHUNK_ORDER, createAgentTeamsPrompt } from './agent-teams-prompt.mjs'
@@ -9074,6 +9075,7 @@ function boot(ctx) {
           liveGoal[sid] = true
           goals.push({
             sessionId: sid,
+            goalId: typeof g.id === 'string' ? g.id : null,
             objective: typeof g.objective === 'string' ? g.objective : null,
             phase: typeof g.phase === 'string' ? g.phase : null,
             roundsStarted: typeof g.roundsStarted === 'number' ? g.roundsStarted : null,
@@ -9184,7 +9186,7 @@ function boot(ctx) {
           }
           if (saved === null) continue
           goals.push({
-            sessionId: sid, objective: saved.objective, phase: saved.phase, roundsStarted: saved.roundsStarted, maxGoalRounds: saved.maxGoalRounds,
+            sessionId: sid, goalId: saved.id, objective: saved.objective, phase: saved.phase, roundsStarted: saved.roundsStarted, maxGoalRounds: saved.maxGoalRounds,
             blockedReason: saved.blockedReason, updatedAt: saved.updatedAt, live: false,
           })
         }
@@ -12506,6 +12508,20 @@ function boot(ctx) {
         if (req.method !== 'POST') return sendJson(res, 405, { ok: false })
         return sendJson(res, 200, wsSources.update(await readJsonBody(req)))
       } }), 'kybernos: route workspace-sources')
+      const observations = createObservationHost({ home: dshHomeSync(), sources: wsSources, ctx, agentsSvc, goalsSvc, persistence })
+      ctx.effect(() => observations.start(), 'kybernos: goal observation clock')
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/goal-observations', handler: async (req, res) => {
+        if (sameOriginStrict(req) === false || req.headers?.['x-kybernos-tunnel'] !== undefined) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+        if (writeRefused(req, res)) return
+        if (req.method === 'GET') return sendJson(res, 200, observations.get(str(queryOf(req).get('workspaceId'))))
+        if (req.method !== 'POST') return sendJson(res, 405, { ok: false })
+        const body = await readJsonBody(req)
+        const controller = new AbortController()
+        const stop = () => controller.abort()
+        res.once?.('close', stop)
+        try { return sendJson(res, 200, await observations.update(body, controller.signal)) }
+        finally { res.off?.('close', stop) }
+      } }), 'kybernos: route goal-observations')
       // Authenticated machine input: a per-connection bearer only, never a browser request or an automation trigger.
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/workspace-event', auth: request => request.method === 'POST' ? localProgram(request) : 'required', handler: async (req, res) => {
         if (localProgram(req) !== 'anonymous') return sendJson(res, 403, { ok: false })

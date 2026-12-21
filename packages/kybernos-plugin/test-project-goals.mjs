@@ -130,7 +130,7 @@ try {
       return { header: headers[id] || {}, read: async () => ({ events: logs[id] }), close: async () => {} }
     },
   }
-  const liveView = { objective: 'Running now', phase: 'active', roundsStarted: 3, maxGoalRounds: 10 }
+  const liveView = { id: 'live-goal', objective: 'Running now', phase: 'active', roundsStarted: 3, maxGoalRounds: 10 }
   const agents = { get: (sid) => (sid === 'session-live' ? { id: sid } : null), currentInitiator: () => null }
   const goals = { get: (agent) => (agent !== null && agent.id === 'session-live' ? liveView : null) }
   const registered = {}
@@ -161,6 +161,8 @@ try {
   assert.deepEqual(Object.keys(bySession).sort(), ['session-late', 'session-live', 'session-saved'])
   ok('the route lists the live goal and the saved goals; cleared, none, sub-agent, unreadable and oversized sessions give none')
   assert.equal(bySession['session-live'].objective, 'Running now')
+  assert.equal(bySession['session-live'].goalId, 'live-goal')
+  assert.equal(bySession['session-saved'].goalId, 'g1')
   assert.equal(bySession['session-live'].live, true)
   assert.equal(r.goals.filter((x) => x.sessionId === 'session-live').length, 1)
   ok('a goal the running DSH knows is the live one, not the old saved copy')
