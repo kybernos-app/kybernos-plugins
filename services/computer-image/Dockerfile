@@ -62,7 +62,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends nftables \
 # XTest, the accessibility bus). About 450 MB more in the image.
 RUN apt-get update && apt-get install -y --no-install-recommends \
       xvfb x11-utils openbox dbus dbus-x11 at-spi2-core libxi6 libxtst6 \
-      chromium firefox-esr fonts-liberation fonts-dejavu-core fonts-noto-color-emoji \
+      chromium firefox-esr fonts-liberation fonts-dejavu-core fonts-noto-color-emoji ffmpeg \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
 # An address opened on the screen goes to Firefox: Debian's default was Chromium, which does not start here without its sandbox, so every address the desktop driver opened failed
@@ -108,6 +108,14 @@ COPY packages/kybernos-gate/ /opt/kybernos-plugins/packages/kybernos-gate/
 # measured on dev with image p13). It fills a computer's account (e-mail) from the server and tells the page it is on a computer. The page bundle
 # of kybernos-plugin is patched, not replaced (it differs by hundreds of lines): see patch-console.mjs, which fails the build when its anchors are not found.
 COPY packages/kybernos-cloud/ /opt/kybernos-plugins/packages/kybernos-cloud/
+# Keep the native generator, editor and director on the same revision. Refuse
+# an image without the decoder, H.264/AAC encoders or a loadable Studio host.
+COPY packages/kybernos-studio/ /opt/kybernos-plugins/packages/kybernos-studio/
+COPY services/computer-image/profile-bundles.mjs /tmp/profile-bundles.mjs
+RUN ffmpeg -hide_banner -loglevel error -f lavfi -i color=s=32x32:r=24 -f lavfi -i anullsrc -t 0.125 -c:v libx264 -c:a aac -f mp4 /tmp/studio-probe.mp4 \
+    && ffmpeg -loglevel error -xerror -i /tmp/studio-probe.mp4 -map 0:v -map 0:a -f null - \
+    && node /tmp/profile-bundles.mjs --seed-studio \
+    && rm /tmp/profile-bundles.mjs /tmp/studio-probe.mp4
 COPY services/computer-image/patch-console.mjs /tmp/patch-console.mjs
 RUN node /tmp/patch-console.mjs /opt/kybernos-plugins/packages/kybernos-plugin/client.js && rm /tmp/patch-console.mjs
 

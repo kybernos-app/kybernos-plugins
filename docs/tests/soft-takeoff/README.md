@@ -56,7 +56,7 @@ W4's replica journeys do not need W3: they can start as soon as W2 is green. W3 
 
 ## 4. The plugin freeze
 
-`plugins.json` is a proposal: **36 on, 26 off, 2 services** (not DSH bundles), of which 16 are judgement calls marked `owner`. Off for the takeoff: Widget (`kybernos-pulse`), Kaby (`kybernos-kyber`, `kybernos-kaby-customisation`), the front desk, the two mini-app style creators (mini-apps, Webapp creator), and the other bundles that have no live check yet. A bundle comes back one at a time once its own live check is green.
+`plugins.json` is a proposal: **36 on, 27 off, 2 services** (not DSH bundles), of which 16 are judgement calls marked `owner`. Off for the takeoff: Widget (`kybernos-pulse`), Kaby (`kybernos-kyber`, `kybernos-kaby-customisation`), the front desk, the two mini-app style creators (mini-apps, Webapp creator), the Studio project workspace (private development plugin), and the other bundles that have no live check yet. A bundle comes back one at a time once its own live check is green.
 
 The freeze is applied to **sandbox profiles only**; the owner's real profile is never edited by this recette. Two things to check before it is final: turning Kaby off must not break a bundle that calls it (the boot and bundle-fault checks W0-05 and W5-05 must pass with it off), and `kybernos-computers` is the E2B sandbox with the person's own key, not the Kybernos Cloud Computer (that one lives in `kybernos-cloud`).
 

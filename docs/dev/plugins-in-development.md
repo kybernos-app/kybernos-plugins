@@ -11,6 +11,7 @@ A plugin that is not ready for users is **switched off in the code**, and shown 
 | Auto Routing | `kybernos-auto` | satellite |
 | Knowledge Base | `kybernos-knowledge` | satellite |
 | Widget | `kybernos-pulse` | satellite |
+| Studio | `kybernos-studio` | satellite |
 | More themes | `templates` | switch of the core |
 
 Change this table in the same commit as the manifest (`scripts/test-in-development.mjs` checks the names).
@@ -32,7 +33,7 @@ While something is in development:
 
 ## Switching one on (developers)
 
-The names today: `kybernos-auto`, `kybernos-knowledge`, `kybernos-pulse`, `templates`. Name only what was asked for. These commands write the **real profile** (`~/.dsh`) of the machine they run on: look at the plan of the update first, which writes nothing.
+The names today: `kybernos-auto`, `kybernos-knowledge`, `kybernos-pulse`, `kybernos-studio`, `templates`. Name only what was asked for. These commands write the **real profile** (`~/.dsh`) of the machine they run on: look at the plan of the update first, which writes nothing.
 
 Where the app you use runs from a promoted copy ([stable-and-dev.md](stable-and-dev.md)), these commands are run from
 that copy. On a machine without one, run them from the checkout (`./kybernos-update`).
@@ -42,7 +43,7 @@ that copy. On a machine without one, run them from the checkout (`./kybernos-upd
 ```
 
 ```bash
-node ~/.kybernos-stable/current/scripts/dsh-lifecycle.mjs satellites --activer kybernos-auto kybernos-knowledge kybernos-pulse templates
+node ~/.kybernos-stable/current/scripts/dsh-lifecycle.mjs satellites --activer kybernos-auto kybernos-knowledge kybernos-pulse kybernos-studio templates
 ```
 
 ```bash

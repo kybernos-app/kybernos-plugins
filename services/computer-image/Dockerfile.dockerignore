@@ -4,4 +4,9 @@
 packages/kybernos-cloud/test-*
 packages/kybernos-cloud/lib-*-test.mjs
 packages/kybernos-cloud/README.md
+!packages/kybernos-studio
+packages/kybernos-studio/test-*
+packages/kybernos-studio/check-*
+packages/kybernos-studio/node_modules
+packages/kybernos-studio/ui
 !services/computer-image

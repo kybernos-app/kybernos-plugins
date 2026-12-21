@@ -12,7 +12,8 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, renameSyn
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const ON_A_COMPUTER = ['@local/kybernos-vault']
+const STUDIO = '@local/kybernos-studio'
+export const ON_A_COMPUTER = ['@local/kybernos-vault', STUDIO]
 
 const readJson = (file) => { try { return JSON.parse(readFileSync(file, 'utf8')) } catch (e) { return null } }
 const isLink = (path) => { try { return lstatSync(path).isSymbolicLink() } catch (e) { return false } }
@@ -51,7 +52,25 @@ export function addMissingBundles ({ seed, live, names = ON_A_COMPUTER }) {
   return added
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// Image build only, before any user volume is attached. Use an absolute link
+// like the other seed bundles so it still works after the boot-time copy.
+export async function seedStudio (seed, target) {
+  const file = join(seed, 'package.json'), pkg = readJson(file)
+  if (!Array.isArray(pkg?.dsh?.profile?.bundles) || readJson(join(target, 'package.json'))?.name !== STUDIO ||
+      typeof (await import(join(target, 'index.js'))).apply !== 'function') throw new Error('Invalid Studio seed')
+  const link = join(seed, 'node_modules', ...STUDIO.split('/'))
+  mkdirSync(join(link, '..'), { recursive: true })
+  if (!exists(link)) symlinkSync(target, link)
+  if (!isLink(link) || readlinkSync(link) !== target) throw new Error('Unexpected Studio seed link')
+  pkg.dependencies ??= {}
+  pkg.dependencies[STUDIO] = 'link:' + target
+  if (!pkg.dsh.profile.bundles.includes(STUDIO)) pkg.dsh.profile.bundles.push(STUDIO)
+  writeFileSync(file, JSON.stringify(pkg, null, 2) + '\n')
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === '--seed-studio') {
+  await seedStudio('/opt/dsh-seed/profiles/web', '/opt/kybernos-plugins/packages/kybernos-studio')
+} else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const seed = process.argv[2] || '/opt/dsh-seed/profiles/web'
   const live = process.argv[3] || join(process.env.DSH_HOME || '/data/dsh', 'profiles', 'web')
   if (existsSync(seed) && existsSync(live)) {

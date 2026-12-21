@@ -5,7 +5,7 @@ import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, symlinkS
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { addMissingBundles, ON_A_COMPUTER } from './profile-bundles.mjs'
+import { addMissingBundles, ON_A_COMPUTER, seedStudio } from './profile-bundles.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const profile = (root, bundles) => {
@@ -56,9 +56,25 @@ test('a seed without it, a profile that already has it, a broken profile or some
   assert.deepEqual(pkg(live3).dsh.profile.bundles, [])
 })
 
-test('the list is the vault, the image copies the script and post-claim runs it before DSH starts', () => {
-  assert.deepEqual(ON_A_COMPUTER, ['@local/kybernos-vault'])
+test('a fresh seed and a previously provisioned computer both load Studio once', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'kb-seed-'))
+  const seed = profile(join(root, 'seed'), ['@local/kybernos-cloud'])
+  const live = profile(join(root, 'live'), ['@local/kybernos-cloud'])
+  const target = join(here, '../../packages/kybernos-studio')
+  await seedStudio(seed, target)
+  await seedStudio(seed, target)
+  assert.deepEqual(pkg(seed).dsh.profile.bundles, ['@local/kybernos-cloud', '@local/kybernos-studio'])
+  assert.deepEqual(addMissingBundles({ seed, live }), ['@local/kybernos-studio'])
+  assert.deepEqual(addMissingBundles({ seed, live }), [])
+  assert.equal(readlinkSync(join(live, 'node_modules/@local/kybernos-studio')), target)
+})
+
+test('the image copies the script and post-claim runs it before DSH starts', () => {
+  assert.deepEqual(ON_A_COMPUTER, ['@local/kybernos-vault', '@local/kybernos-studio'])
   const docker = readFileSync(join(here, 'Dockerfile'), 'utf8')
+  assert.match(docker, /COPY packages\/kybernos-studio\//)
+  assert.match(docker, /ffmpeg .*libx264 .*aac/)
+  assert.match(docker, /--seed-studio/)
   assert.match(docker, /services\/computer-image\/profile-bundles\.mjs/)
   const post = readFileSync(join(here, 'post-claim.sh'), 'utf8')
   const at = post.indexOf('profile-bundles.mjs')
