@@ -42,6 +42,7 @@ const PLACES = {
   about: ['à propos'],
   servers: ['serveurs'],
   'remote computers': ['ordinateurs distants'],
+  'android usb': ['android usb'],
   'ai routing': ['routage ia'],
   'personal data': ['données personnelles'],
   'web search': ['recherche web'],

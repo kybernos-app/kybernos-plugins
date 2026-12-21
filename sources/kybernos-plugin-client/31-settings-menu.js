@@ -33,7 +33,7 @@
         { id: 'voice', titre: kbt('settings.group.voice'), pliable: true, icone: 'voice', mots: ['voix', 'voice'] },
         { id: 'look', titre: kbt('settings.group.look'), pliable: true, icone: 'appearance', mots: ['theme', 'templates', 'langue', 'language'] },
         // Widget moved under System (owner, 2026-12-09); Devices & cloud auto-hides when only hidden remote connection remains.
-        { id: 'devices', titre: kbt('settings.group.devices'), pliable: true, icone: 'servers', mots: ['remote connection', 'ordinateurs distants', 'remote computers'] },
+        { id: 'devices', titre: kbt('settings.group.devices'), pliable: true, icone: 'servers', mots: ['remote connection', 'ordinateurs distants', 'remote computers', 'android usb'] },
         { id: 'system', titre: kbt('settings.group.system'), pliable: true, icone: 'kybernos suite', mots: ['widget', 'journal', 'activity log', 'journal d’activite', 'journal d\'activite', 'kybernos suite', 'plugins', 'listing', 'built-in plugins', 'models', 'plugins kybernos', 'kybernos plugins', 'serveurs', 'servers', 'about', 'a propos'] }
       ]
       // The open group is remembered under one key of its own (the shared fold store keeps booleans, an accordion needs a name).
@@ -64,6 +64,7 @@
         'serveurs': '<rect x="2" y="2" width="20" height="8" rx="2" ' + trait + '/><rect x="2" y="14" width="20" height="8" rx="2" ' + trait + '/><line x1="6" y1="6" x2="6.01" y2="6" ' + trait + '/><line x1="6" y1="18" x2="6.01" y2="18" ' + trait + '/>',
         'servers': '<rect x="2" y="2" width="20" height="8" rx="2" ' + trait + '/><rect x="2" y="14" width="20" height="8" rx="2" ' + trait + '/><line x1="6" y1="6" x2="6.01" y2="6" ' + trait + '/><line x1="6" y1="18" x2="6.01" y2="18" ' + trait + '/>',
         'remote computers': '<rect x="3" y="3" width="18" height="7" rx="2" ' + trait + '/><path d="M11 21H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h6M7 6.5h.01M7 17.5h.01M21 17.5h-6M18 14.5l-3 3 3 3" ' + trait + '/>',
+        'android usb': '<rect x="6" y="2" width="12" height="17" rx="2.5" ' + trait + '/><path d="M10.5 16h3M12 19v3M9.5 22h5" ' + trait + '/>',
         'general': '<path d="M4 7h10M18 7h2M4 17h2M10 17h10" ' + trait + '/><circle cx="16" cy="7" r="2" ' + trait + '/><circle cx="8" cy="17" r="2" ' + trait + '/>',
         // The activity log's own page (kybernos-log): a journal sheet with its lines and a live dot.
         'activity log': '<path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2z" ' + trait + '/><path d="M9 8h6M9 12h6M9 16h4" ' + trait + '/><circle cx="17.5" cy="16" r="1.5" ' + trait + '/>',

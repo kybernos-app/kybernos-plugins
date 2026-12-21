@@ -80,6 +80,8 @@ export const CORE_TOOLS = [
   // The remote computer the person chose in the composer (kybernos-remote-computers): registered only while that plugin is on, and the prompt names them in any chat.
   // Seen live on 2026-12-19: a chat in a code folder was told to work there and had no tool to do it.
   'computer_exec', 'computer_write', 'computer_read', 'computer_list', 'computer_stop',
+  // The USB Android phone the person chose in Settings or the composer (kybernos-phone-usb): registered only while that plugin is on, and inert until a phone is chosen.
+  'android_status', 'android_install', 'android_app', 'android_screen', 'android_interact', 'android_logs', 'android_shell',
 ]
 
 /**

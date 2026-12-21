@@ -194,6 +194,10 @@
       "nom": "@local/kybernos-remote-computers"
     },
     {
+      "dir": "kybernos-phone-usb",
+      "nom": "@local/kybernos-phone-usb"
+    },
+    {
       "dir": "kybernos-pulse",
       "nom": "@local/kybernos-pulse"
     },
