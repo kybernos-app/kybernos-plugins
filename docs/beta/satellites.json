@@ -491,6 +491,15 @@
         "lib_vendor": null
       },
       {
+        "dir": "kybernos-phone-usb",
+        "nom": "@local/kybernos-phone-usb",
+        "tier": 2,
+        "obligatoire": false,
+        "role": "Android USB control over ADB: install APKs, launch and test apps, inspect the screen and UI tree, tap/swipe/type, and read logcat",
+        "poids_ko": 70,
+        "lib_vendor": null
+      },
+      {
         "dir": "kybernos-webapp-creator",
         "nom": "@local/kybernos-webapp-creator",
         "tier": 2,
@@ -647,6 +656,7 @@
       "@local/kybernos-search",
       "@local/kybernos-servers",
       "@local/kybernos-remote-computers",
+      "@local/kybernos-phone-usb",
       "@local/kybernos-session-msg",
       "@local/kybernos-reactions",
       "@local/kybernos-pulse",

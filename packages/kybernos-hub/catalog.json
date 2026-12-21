@@ -3049,6 +3049,51 @@
       }
     },
     {
+      "id": "kybernos-phone-usb",
+      "nom": "@local/kybernos-phone-usb",
+      "titre": "Android USB",
+      "glyphe": "usbphone",
+      "famille": "connect",
+      "palier": "core",
+      "version": "0.1.0",
+      "socle": false,
+      "defaut": null,
+      "poids_ko": 70,
+      "promesse": {
+        "fr": "Pilote un téléphone Android branché en USB : installe un APK, lance l’application, inspecte l’écran, clique ou écris et lis les journaux.",
+        "en": "Control an Android phone connected over USB: install an APK, launch the app, inspect the screen, tap or type, and read crash logs."
+      },
+      "aide": {
+        "what": {
+          "fr": "Branche ton téléphone Android par câble USB pour laisser Kaby installer une application, la lancer, voir l’écran, la tester et lire ses journaux d’erreur.",
+          "en": "Plug your Android phone in over USB so Kaby can install an app, launch it, inspect the screen, test it and read its crash logs."
+        },
+        "steps": [
+          {
+            "fr": "Active le débogage USB sur ton téléphone Android puis branche-le sur cet ordinateur et accepte la fenêtre d’autorisation.",
+            "en": "Turn on USB debugging on your Android phone, plug it into this computer and accept the trust prompt on screen."
+          },
+          {
+            "fr": "Ouvre Réglages › Android USB (ou le menu sous la zone de message) et sélectionne ton téléphone pour autoriser les chats à l’utiliser.",
+            "en": "Open Settings › Android USB (or the menu under the message box) and select your phone to let chats use it."
+          },
+          {
+            "fr": "Demande à Kaby d’installer un fichier APK, de lancer l’application, de la tester ou de relever les erreurs.",
+            "en": "Ask Kaby to install an APK file, launch the app, run through a test flow or check the error logs."
+          }
+        ],
+        "where": {
+          "fr": "Réglages › Android USB",
+          "en": "Settings › Android USB",
+          "page": true
+        },
+        "good": {
+          "fr": "Aucun outil ne touche ton téléphone tant que tu ne l’as pas sélectionné. L’installation, la désinstallation et les commandes système demandent toujours ta validation.",
+          "en": "No tool touches your phone until you select it. Installing, uninstalling and system commands always ask for your approval."
+        }
+      }
+    },
+    {
       "id": "kybernos-pulse",
       "nom": "@local/kybernos-pulse",
       "titre": "Widget",

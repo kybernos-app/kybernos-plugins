@@ -44,6 +44,7 @@ const SAFE_READ_TOOLS = new Set([
   'records_list', 'records_get', 'records_search',
   'crm_list_contacts', 'crm_get_contact', 'crm_search_contacts',
   'dashboard_list', 'module_list', 'kaby_assets_list_events',
+  'android_status', 'android_screen', 'android_logs',
 ])
 /** The server segment of an `mcp__<server>__<tool>` name, or '' when it is not an MCP tool. */
 const mcpServerOf = (name) => {
@@ -71,7 +72,9 @@ export const opensAddress = (name) => name === 'web_fetch' || name === BROWSER +
 /** What outlives the turn or leaves the machine: asked whatever the arguments are. */
 const STANDING_TOOLS = new Set(['memory_write', 'lesson_write', 'site_publish', 'site_remove', 'automation_remind', 'automation_save', 'schedule_create', 'schedule_update',
   // What acts elsewhere or on DSH itself: a cloud computer or a remote one (kybernos-remote-computers) runs what it is given with its own tools, a restart cuts every chat.
-  'cloud_computer_task', 'computer_exec', 'computer_write', 'computer_task', 'relancer_dsh', 'phone_open'])
+  'cloud_computer_task', 'computer_exec', 'computer_write', 'computer_task', 'relancer_dsh', 'phone_open',
+  // What acts on a physical Android phone over USB (kybernos-phone-usb).
+  'android_install', 'android_app', 'android_interact', 'android_shell'])
 const MAX_CHATS = 200
 const MAX_HOSTS = 200
 const SHOWN = 300
@@ -99,6 +102,10 @@ const TEXT = {
   computer_write: { en: 'send files to the remote computer', fr: 'envoyer des fichiers à l’ordinateur distant' },
   computer_task: { en: 'hand a task to your cloud computer', fr: 'confier une tâche à ton ordinateur cloud' },
   phone_open: { en: 'open a call, a message or an event on your phone', fr: 'ouvrir un appel, un message ou un événement sur ton téléphone' },
+  android_install: { en: 'install, uninstall or clear an app on your Android phone', fr: 'installer, désinstaller ou effacer une application sur ton téléphone Android' },
+  android_app: { en: 'launch, stop or open a link on your Android phone', fr: 'lancer, arrêter ou ouvrir un lien sur ton téléphone Android' },
+  android_interact: { en: 'tap, swipe, type or press keys on your Android phone', fr: 'cliquer, glisser, taper du texte ou presser une touche sur ton téléphone Android' },
+  android_shell: { en: 'run a shell command on your Android phone', fr: 'lancer une commande shell sur ton téléphone Android' },
   relancer_dsh: { en: 'restart DSH', fr: 'redémarrer DSH' },
   screen: { en: 'use this computer’s screen for this request: click, type, open. Sending, paying and deleting are still asked', fr: 'utiliser l’écran de cet ordinateur pour cette demande : cliquer, écrire, ouvrir. Envoyer, payer et supprimer restent demandés' },
   action: { en: 'use a tool', fr: 'utiliser un outil' },
