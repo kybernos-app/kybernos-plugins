@@ -12430,7 +12430,7 @@ function boot(ctx) {
       // nothing of the person is read, kept or sent, and a server that is silent changes nothing.
       const templatesShelf = createShelf({
         dir: () => nodePathJoin(dshHomeSync(), 'kybernos', 'templates-catalogue'),
-        api: () => { const s = kbFeedbackCloudState(dshHomeSync()); return s !== null && typeof s.api === 'string' && s.api !== '' ? s.api : KB_FEEDBACK_API_DEFAULT },
+        api: () => feedbackApiFromState(kbFeedbackCloudState(dshHomeSync())),
         publicBase: typeof process.env.KYBERNOS_TEMPLATES_BASE === 'string' ? process.env.KYBERNOS_TEMPLATES_BASE : SHELF_PUBLIC_BASE,
         log: (m) => { try { console.error('[kybers] templates shelf: ' + m) } catch (e) { /* console unavailable */ } },
       })
@@ -14821,6 +14821,7 @@ const KB_FEEDBACK_MAILTO_MAX = 1200
 // GO-LIVE: the built-in server's address, used only when the cloud plugin's state file records none. This block is cut out and run by
 // tests, so it cannot import server-profile.mjs; scripts/test-no-legacy-hosts.mjs fails when it differs from BUILTIN_API there.
 const KB_FEEDBACK_API_DEFAULT = 'https://server.kybernos.app'
+const feedbackApiFromState = (state) => typeof state?.api === 'string' && state.api !== '' ? state.api : KB_FEEDBACK_API_DEFAULT
 
 const kbFeedbackClip = (value, limit) => (typeof value === 'string' ? value.slice(0, limit) : '')
 
@@ -15187,7 +15188,7 @@ const kbFeedbackSendPublic = async (api, report, attachments) => {
  *  exception. The person's account is not involved, and the image is stored by the team's server until its report is swept. */
 const kbFeedbackUploadAttachment = async (type, bytes) => {
   const state = kbFeedbackCloudState(dshHomeSync())
-  const base = state !== null && typeof state.api === 'string' && state.api !== '' ? state.api : KB_FEEDBACK_API_DEFAULT
+  const base = feedbackApiFromState(state)
   try {
     const wait = Number(process.env.KYBERNOS_FEEDBACK_TIMEOUT_MS)
     const res = await fetch(String(base).replace(/\/+$/, '') + '/v1/feedback/attachment', {
@@ -15322,7 +15323,7 @@ const kbFeedbackExecute = async (args, opts) => {
 
   const state = kbFeedbackCloudState(dsh)
   const token = state !== null && typeof state.token === 'string' ? state.token : ''
-  const api = state !== null && typeof state.api === 'string' && state.api !== '' ? state.api : KB_FEEDBACK_API_DEFAULT
+  const api = feedbackApiFromState(state)
   if (token === '') {
     // Not signed in: the PUBLIC door takes the report with no account and no token. It is stored by the team's server, not turned
     // into an issue, so there is no address back — and the outbox keeps the same record, so the report is never lost either.

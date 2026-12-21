@@ -5427,8 +5427,14 @@ const mountMemoryPrompt = (ctx) => {
     try { if (spaceOf(readStateForSpace()) === 'team') teamTurns.add(agent.session.id) } catch (e) { /* never break a turn */ }
   })
   const state = readState()
-  // Fire-and-forget: a rejection here would be an unhandled one, which ends DSH. Each refresh also guards itself; this is the second wall.
-  if (isConnected(state) === true) setTimeout(() => { void refreshMemoryCache(readState(), true).catch(() => {}); void refreshTeamCache(readState(), true).catch(() => {}) }, 1500)
+  if (isConnected(state) === true) setTimeout(() => refreshCaches(true), 1500)
+}
+
+// One fresh account snapshot per tick. Neither rejection may stop the host.
+const refreshCaches = (force) => {
+  const state = readState()
+  void refreshMemoryCache(state, force).catch(() => {})
+  void refreshTeamCache(state, force).catch(() => {})
 }
 
 const mountComputerTaskTool = (ctx) => {
@@ -5458,7 +5464,7 @@ const mountMemoryTools = (ctx) => {
  */
 const mountMemoryRefresh = (ctx) => {
   ctx.effect(() => {
-    const timer = setInterval(() => { void refreshMemoryCache(readState(), false).catch(() => {}); void refreshTeamCache(readState(), false).catch(() => {}) }, MEMORY_TUNING.tickMs)
+    const timer = setInterval(() => refreshCaches(false), MEMORY_TUNING.tickMs)
     if (typeof timer.unref === 'function') timer.unref()
     return () => clearInterval(timer)
   }, 'kybernos-cloud: rafraichissement memoire')

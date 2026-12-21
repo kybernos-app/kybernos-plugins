@@ -97,6 +97,22 @@ export function createComputerTurn(deps) {
     return typeof id === 'string' && UUID.test(id) ? { kyber: th.kyber, thread: id, own: true } : null
   }
 
+  const selectedModel = () => {
+    const picked = typeof deps.model === 'function' ? deps.model() : null
+    return typeof picked === 'string' && /^[A-Za-z0-9._:/-]{1,100}$/.test(picked) ? picked : null
+  }
+  // Desktop origin keeps external actions subject to approval. Callers own cleanup and cancellation.
+  const dispatch = (token, th, computer, message, ids, model) => deps.apiCall('/v1/kybers/' + encodeURIComponent(th.kyber) + '/threads/dispatch', {
+    method: 'POST', token, timeoutMs: 30000,
+    body: { thread_id: th.thread, message, client_turn_id: deps.turnId(), computer_id: computer, origin: 'desktop',
+      ...(ids.length ? { file_ids: ids } : {}), ...(model !== null ? { model } : {}) },
+  })
+  const accepted = (sent) => sent?.status === 202 || sent?.status === 200
+  const dispatchPosition = ({ body }) => {
+    const message = typeof body === 'object' ? body?.message : null
+    return typeof message === 'object' && Number.isInteger(message?.position) ? message.position : null
+  }
+
   /** Reads what the thread holds after the person's message: the first answer, or null while there is none. */
   const answerAfter = async (token, th, position) => {
     const res = await deps.apiCall('/v1/threads/' + encodeURIComponent(th.thread) + '/messages?after=' + String(position) + '&limit=5', { method: 'GET', token, timeoutMs: 15000 })
@@ -131,8 +147,7 @@ export function createComputerTurn(deps) {
             return { ok: false, error: code, hint: PAID_ONLY[code] }
           }
         }
-        const picked = typeof deps.model === 'function' ? deps.model() : null
-        const model = typeof picked === 'string' && /^[A-Za-z0-9._:/-]{1,100}$/.test(picked) ? picked : null
+        const model = selectedModel()
         if (signal?.aborted) return cancelled()
         const kaby = await thread(token)
         if (signal?.aborted) return cancelled()
@@ -192,13 +207,8 @@ export function createComputerTurn(deps) {
         }
         // Do not abort the dispatch HTTP request: its response gives us the job to stop.
         dispatched = true
-        const sent = await deps.apiCall('/v1/kybers/' + encodeURIComponent(th.kyber) + '/threads/dispatch', {
-          method: 'POST', token, timeoutMs: 30000,
-          // `origin: desktop` (2026-12-08): the computer runs its own commands and files with no question and asks only for what leaves it, a question the person answers in
-          // Kybernos (createComputerAsks below). A server that does not know the field ignores it, and the computer then asks as for the phone app.
-          body: { thread_id: th.thread, message, client_turn_id: deps.turnId(), computer_id: computer, origin: 'desktop', ...(sentIds.length > 0 ? { file_ids: sentIds } : {}), ...(model !== null ? { model } : {}) },
-        })
-        if (sent === null || sent === undefined || (sent.status !== 202 && sent.status !== 200)) {
+        const sent = await dispatch(token, th, computer, message, sentIds, model)
+        if (!accepted(sent)) {
           if (sent !== null && sent !== undefined && sent.status === 404) identity = { at: 0, token: '', value: null }
           if (sentIds.length > 0) await tf.withdraw(token, sentIds)
           return withFiles(refusal(sent), [], left, [])
@@ -239,7 +249,7 @@ export function createComputerTurn(deps) {
         const fell = team !== null ? team.roles.filter((r) => r.fellBack).map((r) => r.id) : []
         const teamNote = team !== null ? { team: team.name, roles: team.roles.map((r) => r.id), ...(fell.length > 0 ? { roles_on_default_model: fell } : {}) } : {}
         if (input !== null && input !== undefined && input.wait === false) return { ok: true, pending: true, task_id: jobId, ...teamNote }
-        const position = sent.body !== null && typeof sent.body === 'object' && sent.body.message !== null && typeof sent.body.message === 'object' && Number.isInteger(sent.body.message.position) ? sent.body.message.position : null
+        const position = dispatchPosition(sent)
         if (position === null) return { ok: false, error: 'reponse_inattendue', hint: 'The server accepted the task but did not say where its answer will be.' }
         const deadline = deps.now() + MAX_WAIT_MS
         for (;;) {
@@ -297,18 +307,14 @@ export function createComputerTurn(deps) {
         const up = await tf.upload(token, [{ path: packName(team.id), name: packName(team.id), bytes: team.bytes, size: team.bytes.length, sha256: team.hash }])
         if (up.ids.length !== 1) return { ok: false, error: 'team_unpackable' }
         sentIds = up.ids
-        const picked = typeof deps.model === 'function' ? deps.model() : null
-        const model = typeof picked === 'string' && /^[A-Za-z0-9._:/-]{1,100}$/.test(picked) ? picked : null
-        const sent = await deps.apiCall('/v1/kybers/' + encodeURIComponent(th.kyber) + '/threads/dispatch', {
-          method: 'POST', token, timeoutMs: 30000,
-          body: { thread_id: th.thread, message: installLine(team.id, team.hash), client_turn_id: deps.turnId(), computer_id: computer, origin: 'desktop', file_ids: sentIds, ...(model !== null ? { model } : {}) },
-        })
-        if (sent === null || sent === undefined || (sent.status !== 202 && sent.status !== 200)) {
+        const model = selectedModel()
+        const sent = await dispatch(token, th, computer, installLine(team.id, team.hash), sentIds, model)
+        if (!accepted(sent)) {
           await tf.withdraw(token, sentIds)
           return { ok: false, error: refusal(sent).error }
         }
         sentIds = []
-        const position = sent.body !== null && typeof sent.body === 'object' && sent.body.message !== null && typeof sent.body.message === 'object' && Number.isInteger(sent.body.message.position) ? sent.body.message.position : null
+        const position = dispatchPosition(sent)
         if (position === null) return { ok: false, error: 'team_installing' }
         const deadline = deps.now() + MAX_WAIT_MS
         for (;;) {
