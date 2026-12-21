@@ -4876,7 +4876,7 @@ function boot(ctx) {
       runsIndexTitleCache.set(titlePath, { mtimeMs: st.mtimeMs, size: st.size, title: title })
       return title
     }
-    // Tous les journaux de session (v3 sinon v2), tous workspaces, tries par mtime decroissant.
+    // All workspaces, newest journal first. Probe each version only once.
     const listIndexJournals = async () => {
       const dsh = await dshHomeOrNull()
       if (dsh === null) return { journals: [], notes: ['DSH home not found'] }
@@ -4884,6 +4884,7 @@ function boot(ctx) {
       let workspaces = []
       try { workspaces = readdirSync(root, { withFileTypes: true }) } catch (e) { return { journals: [], notes: ['unreadable session journals: ' + errText(e)] } }
       const journals = []
+      const versions = ['session.v4.jsonl.zstd', 'session.v3.jsonl.zstd', 'session.jsonl.zstd']
       for (let i = 0; i < workspaces.length; i += 1) {
         const w = workspaces[i]
         if (w === null || w === undefined || w.isDirectory() !== true) continue
@@ -4894,20 +4895,14 @@ function boot(ctx) {
           const d = dirs[k]
           if (d === null || d === undefined || d.isDirectory() !== true) continue
           const base = joinPath(wsDir, d.name)
-          // v4 est le format courant depuis le 22/09/2026 ; v3 puis v2 restent
-          // pour les sessions plus anciennes. L'ordre compte : la premiere
-          // version trouvee gagne.
-          const v4 = joinPath(base, 'session.v4.jsonl.zstd')
-          const v3 = joinPath(base, 'session.v3.jsonl.zstd')
-          const v2 = joinPath(base, 'session.jsonl.zstd')
-          let path = null
-          if (existsSync(v4) === true) path = v4
-          else if (existsSync(v3) === true) path = v3
-          else if (existsSync(v2) === true) path = v2
-          if (path === null) continue
-          let st = null
-          try { st = statSync(path) } catch (e) { continue }
-          journals.push({ path: path, sessionId: d.name, mtimeMs: st.mtimeMs, size: st.size })
+          for (const version of versions) {
+            const path = joinPath(base, version)
+            let st
+            try { st = statSync(path, { throwIfNoEntry: false }) } catch (e) { continue }
+            if (st === undefined) continue
+            journals.push({ path: path, sessionId: d.name, mtimeMs: st.mtimeMs, size: st.size })
+            break
+          }
         }
       }
       journals.sort((a, b) => b.mtimeMs - a.mtimeMs)
