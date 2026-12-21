@@ -24,7 +24,7 @@ function interpreter() {
 export function goalSceneAvailable() { return Boolean(interpreter()) }
 
 // A closed vocabulary prevents labels about identity or personal attributes reaching the description.
-const vocabulary = {
+const labelsByLanguage = { fr: {
   outdoor: 'extérieur', interior_room: 'intérieur', building: 'bâtiment', cityscape: 'paysage urbain',
   house_single: 'maison', street: 'rue', road: 'route', bridge: 'pont', park: 'parc', sky: 'ciel',
   blue_sky: 'ciel bleu', cloudy: 'nuages', mountain: 'montagne', beach: 'plage', water: 'eau', lake: 'lac',
@@ -36,7 +36,13 @@ const vocabulary = {
   computer_monitor: 'écran', computer_keyboard: 'clavier', phone: 'téléphone', book: 'livre', document: 'document',
   sign: 'panneau', whiteboard: 'tableau blanc', screenshot: 'capture d’écran', illustrations: 'illustrations',
   chart: 'graphique', diagram: 'schéma', dashboard: 'tableau de bord',
-}
+} }
+const vocabulary = labelsByLanguage.fr
+const descriptions = { en: {
+  both: 'In both frames: ', start: 'Detected only at the start: ', end: 'Detected only at the end: ', warning: 'Tentative interpretation. ',
+}, fr: {
+  both: 'Sur les deux images : ', start: 'Détecté seulement au début : ', end: 'Détecté seulement à la fin : ', warning: 'Interprétation incertaine. ',
+} }
 
 function observations({ labels, lines }, fr) {
   if (!Array.isArray(labels) || !Array.isArray(lines)) throw new TypeError()
@@ -65,11 +71,12 @@ function compare(output, fr) {
   }
   // Retain weaker matches to avoid reporting a change due only to threshold jitter.
   const strong = map => [...map.keys()].filter(key => map.get(key) >= 0.6)
-  add(fr ? 'Sur les deux images : ' : 'In both frames: ', strong(first).filter(key => last.get(key) >= 0.6))
-  add(fr ? 'Détecté seulement au début : ' : 'Detected only at the start: ', strong(first).filter(key => !last.has(key)))
-  add(fr ? 'Détecté seulement à la fin : ' : 'Detected only at the end: ', strong(last).filter(key => !first.has(key)))
+  const copy = fr ? descriptions.fr : descriptions.en
+  add(copy.both, strong(first).filter(key => last.get(key) >= 0.6))
+  add(copy.start, strong(first).filter(key => !last.has(key)))
+  add(copy.end, strong(last).filter(key => !first.has(key)))
   if (!parts.length) return { ok: false, error: 'no-scene' }
-  return { ok: true, text: (fr ? 'Interprétation incertaine. ' : 'Tentative interpretation. ') + parts.join(' ') }
+  return { ok: true, text: copy.warning + parts.join(' ') }
 }
 
 export async function describeGoalScene({ frames, lang, signal } = {}) {
