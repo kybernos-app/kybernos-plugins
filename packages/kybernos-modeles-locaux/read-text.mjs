@@ -150,10 +150,10 @@ export const readText = (bytes, { signal, platform = process.platform, exec = ru
   } else said = await exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', READ_PS], { env: { KB_IN: from }, signal })
   let raw
   try { raw = JSON.parse(said) } catch (e) { throw broken() }
+  if (fallback && (!Array.isArray(raw?.lines) || !raw.lines.length || raw.lines.some(l => typeof l?.text !== 'string'))) throw broken()
   const result = sortOut(platform === 'darwin' ? raw : { ...raw, lines: linesOfWindows(raw) })
   // A fast reading is not trusted for redaction: cover the whole of each detected line.
   if (fallback) {
-    if (result.lines.length === 0) throw broken()
     // Keep even short, uncertain observations that the normal icon filter discards.
     result.lines = raw.lines.map(({ text, box, words }) => ({ text, box, words, doubt: true }))
   }
