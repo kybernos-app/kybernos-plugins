@@ -7,7 +7,7 @@ A soft takeoff opens the product to a small invited audience, with a way back. T
 | File | What it holds |
 |---|---|
 | `cases.json` | The matrix: 96 cases in six waves, each with a priority, a runner (script, cheap agent or owner), an environment and a status |
-| `plugins.json` | The proposed bundle freeze: which of the 64 packages stay on, which go off for the takeoff, and why |
+| `plugins.json` | The proposed bundle freeze: which of the 65 packages stay on, which go off for the takeoff, and why |
 | `tester-brief.md` | The brief and the verdict format for the cheap tester (`.claude/agents/takeoff-tester.md` loads it) |
 | `ledger.md` | The defect ledger, text only, written by the lead session |
 | `scripts/soft-takeoff-run.mjs` | Runs the script cases and writes one verdict file each: the reference a cheap tester is compared with (`--light` runs the first wave) |

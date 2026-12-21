@@ -313,11 +313,13 @@ export function production ({ host, jobs, home = dshHome(), cwdOf, now = Date.no
       log.put('asked', { at: now() })
       const info = `${q.usd} USD · ${q.seconds} s · ${q.model} · ${plan.title}`
       const listing = plan.shots.flatMap((s, i) => s.request?.reference_images?.length ? [{ shot: i + 1, files: s.request.reference_images }] : [])
-      const filesFr = listing.length ? ` Images de référence envoyées au fournisseur : ${listing.map(x => `plan ${x.shot} : ${x.files.join(', ')}`).join(' ; ')}.` : ''
-      const filesEn = listing.length ? ` Reference images sent to the provider: ${listing.map(x => `shot ${x.shot}: ${x.files.join(', ')}`).join('; ')}.` : ''
+      const files = listing.length ? question(
+        ` Images de référence envoyées au fournisseur : ${listing.map(x => `plan ${x.shot} : ${x.files.join(', ')}`).join(' ; ')}.`,
+        ` Reference images sent to the provider: ${listing.map(x => `shot ${x.shot}: ${x.files.join(', ')}`).join('; ')}.`
+      ) : question('', '')
       const allowed = await c.ask(question(
-        `Générer les plans vidéo pour ${info} ? Les descriptions de plans seront envoyées au fournisseur.${filesFr}`,
-        `Generate the film shots for ${info}? Shot descriptions will go to the provider.${filesEn}`
+        `Générer les plans vidéo pour ${info} ? Les descriptions de plans seront envoyées au fournisseur.${files.fr}`,
+        `Generate the film shots for ${info}? Shot descriptions will go to the provider.${files.en}`
       )) === true
       guard()
       log.put('decision', { allowed, inputs, until: now() + 3600000 })
