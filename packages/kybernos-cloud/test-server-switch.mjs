@@ -120,8 +120,8 @@ console.log('a server whose LLM is a separate service')
 {
   writeRegistry('e')
   const out = await route('/kybernos-cloud/server/apply', 'POST').run({})
-  // The account address is asked one thing: the text models of « Mon GPU » (an account feature, not the LLM service's).
-  check('the catalogue is read from the LLM service, not from the account address', out.ok === true && out.models.ids.join() === 'kybernos/llm-only' && L.seen.some((x) => x.url.startsWith('/v1/models')) && E.seen.every((x) => x.url.startsWith('/v1/gpu/models')), JSON.stringify(out) + ' E=' + JSON.stringify(E.seen))
+  // The account address is asked about « Mon GPU » only: its text models and its offer (an account feature, not the LLM service's).
+  check('the catalogue is read from the LLM service, not from the account address', out.ok === true && out.models.ids.join() === 'kybernos/llm-only' && L.seen.some((x) => x.url.startsWith('/v1/models')) && E.seen.every((x) => x.url.startsWith('/v1/gpu/models') || x.url.startsWith('/v1/gpu/offer')), JSON.stringify(out) + ' E=' + JSON.stringify(E.seen))
   check('chat is sent to the LLM service the profile names, never to a host deduced from the account', providerRoute().baseURL === L.url + '/v1' && providerRoute().baseURL !== E.url + '/v1')
 }
 

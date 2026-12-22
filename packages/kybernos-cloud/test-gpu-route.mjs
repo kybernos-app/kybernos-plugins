@@ -143,7 +143,8 @@ try {
   assert.equal(res.status, 402)
   const j = await res.json()
   assert.equal(j.error.code, 'gpu_balance_too_low')
-  assert.match(j.error.message, /pas assez de crédits/)
+  assert.match(j.error.message, /solde est trop bas/)
+  assert.doesNotMatch(j.error.message, /crédit/i)
   assert.equal(calls.filter((c) => c[0] === 'end').length, 0)
   ok('a refusal of the server is said in the person\'s words, nothing is sent to a GPU')
 

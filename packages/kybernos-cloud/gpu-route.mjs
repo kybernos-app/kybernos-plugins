@@ -115,12 +115,12 @@ const failure = (res, status, code, message) => {
 
 /** What a refusal of the server means for the person, in their words. */
 const SAID = {
-  gpu_balance_too_low: ['Mon GPU : pas assez de crédits pour démarrer une tâche. Recharge tes crédits.', 'My GPU: not enough credits to start a task. Top up your credits.'],
-  gpu_activation_credit: ['Mon GPU : la première tâche demande un crédit de départ. Recharge tes crédits.', 'My GPU: the first task needs a starting credit. Top up your credits.'],
+  gpu_balance_too_low: ['Mon GPU : le solde est trop bas pour démarrer une tâche. Recharge-le dans Mon compte.', 'My GPU: the balance is too low to start a task. Top it up in My account.'],
+  gpu_activation_credit: ['Mon GPU : la première tâche demande un solde de départ. Recharge-le dans Mon compte.', 'My GPU: the first task needs a starting balance. Top it up in My account.'],
   gpu_not_allowed: ['Mon GPU : les règles de l’équipe ne te permettent pas ce GPU.', 'My GPU: the team’s rules do not allow you this GPU.'],
   gpu_model_not_allowed: ['Mon GPU : les règles de l’équipe ne permettent pas ce modèle.', 'My GPU: the team’s rules do not allow this model.'],
   gpu_daily_cap: ['Mon GPU : la limite du jour est atteinte.', 'My GPU: today’s limit is reached.'],
-  gpu_credit_exhausted: ['Mon GPU : crédits épuisés. Recharge tes crédits.', 'My GPU: credits used up. Top up your credits.'],
+  gpu_credit_exhausted: ['Mon GPU : le solde est épuisé. Recharge-le dans Mon compte.', 'My GPU: the balance is used up. Top it up in My account.'],
   gpu_kybernos_not_allowed: ['Mon GPU : l’équipe ne permet pas le GPU Kybernos à ses membres.', 'My GPU: the team does not allow the Kybernos GPU to its members.'],
   gpu_off_for_computer: ['Mon GPU : cet ordinateur cloud n’a pas le droit d’utiliser les GPU de l’équipe.', 'My GPU: this cloud computer may not use the team’s GPUs.'],
   gpu_no_card: ['Mon GPU : aucune carte libre pour ce modèle en ce moment.', 'My GPU: no free card for this model right now.'],

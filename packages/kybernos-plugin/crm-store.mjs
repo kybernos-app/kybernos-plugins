@@ -498,8 +498,10 @@ export function updateContact (filePath, id, patch, opts) {
 }
 
 /**
- * Creates a contact, or updates the one it matches: by `id`, else by e-mail (case-insensitive). The answer says which, so a caller never merges silently:
- * `created`, `matchedBy` ('id' | 'email' | null), `merged` (true when an e-mail, not an id, found the existing contact) and `changed` (the fields that differ).
+ * Creates a contact, or updates the one it matches: by `id`, else by e-mail (case-insensitive), else by the same phone AND the same name (a call gives a
+ * number, not an e-mail; a number alone may be a shop's shared line, and two e-mails that differ are two people). The answer says which, so a caller never
+ * merges silently: `created`, `matchedBy` ('id' | 'email' | 'phone' | null), `merged` (true when it was not an id that found the existing contact) and
+ * `changed` (the fields that differ).
  */
 export function upsertContact (filePath, input, opts) {
   if (input === null || typeof input !== 'object') return { ok: false, error: 'invalid_payload' }
@@ -516,15 +518,22 @@ export function upsertContact (filePath, input, opts) {
     idx = data.contacts.findIndex((c) => c.email.toLowerCase() === targetEmail)
     if (idx >= 0) matchedBy = 'email'
   }
+  if (idx < 0 && typeof input.phone === 'string' && typeof input.name === 'string' && nameKey(input.name) !== '') {
+    const mail = typeof input.email === 'string' ? input.email.trim() : ''
+    idx = data.contacts.findIndex((c) => nameKey(c.name) === nameKey(input.name) && phonesMatch(c.phone, input.phone) && (mail === '' || c.email.trim() === ''))
+    if (idx >= 0) matchedBy = 'phone'
+  }
   if (idx >= 0) {
     const keptId = data.contacts[idx].id
     const before = data.contacts[idx]
     // Found by e-mail: the two addresses are equal ignoring case, so the stored spelling stays (the match key is never an edit).
-    const merged = normalizeContact({ ...before, ...input, ...(matchedBy === 'email' ? { email: before.email } : {}), id: keptId }, keptId)
+    // Found by phone: same for the number and the name, and an empty e-mail never erases the one already there.
+    const kept = matchedBy === 'email' ? { email: before.email } : (matchedBy === 'phone' ? { phone: before.phone, name: before.name, email: before.email || input.email } : {})
+    const merged = normalizeContact({ ...before, ...input, ...kept, id: keptId }, keptId)
     if (!merged) return { ok: false, error: 'invalid_contact' }
     data.contacts[idx] = merged
     const entry = commitCrm(filePath, snap, data, { op: 'upsert_contact', kind: 'contact', id: keptId }, opts)
-    return { ok: true, created: false, matchedBy, merged: matchedBy === 'email', changed: changedFields(before, merged), contact: merged, data, changeId: entry ? entry.id : null }
+    return { ok: true, created: false, matchedBy, merged: matchedBy !== 'id', changed: changedFields(before, merged), contact: merged, data, changeId: entry ? entry.id : null }
   }
   const created = normalizeContact(input)
   if (!created) return { ok: false, error: 'invalid_contact' }
@@ -711,6 +720,9 @@ function extractContactNameFromSubject (subject, formattedPhone) {
   if (/^(?:client|caller|contact|customer|phone|number|num[eé]ro|appelant)\s*[+\d\s().-]+$/i.test(cand)) return fallback
   return cand
 }
+
+/** A name as it is compared: no case, accent or extra space. */
+const nameKey = (v) => String(v || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim()
 
 function phonesMatch (a, b) {
   const da = normalizePhoneDigits(a)
@@ -1112,7 +1124,7 @@ export function crmToolDefinitions (filePath) {
     },
     {
       name: 'crm_upsert_contact',
-      description: 'Create or update a contact in the shared Kybernos CRM store. It updates the existing contact it matches (by id, else by e-mail) instead of creating a duplicate, and the answer says which it did (created, or updated and matched by id or e-mail) and which fields changed: tell the user when you updated an existing contact. To change one field of a contact, give its id and only that field.',
+      description: 'Create or update a contact in the shared Kybernos CRM store. It updates the existing contact it matches (by id, else by e-mail, else by the same name and phone) instead of creating a duplicate, and the answer says which it did (created, or updated and matched by id, e-mail or phone) and which fields changed: tell the user when you updated an existing contact. To change one field of a contact, give its id and only that field.',
       parameters: {
         type: 'object',
         properties: {
@@ -1135,7 +1147,7 @@ export function crmToolDefinitions (filePath) {
         if (res.created) {
           return { ok: true, created: true, contact: c, changeId: res.changeId, text: `Created CRM contact “${c.name}” (id: ${c.id}, stage: ${c.stage}, deal: $${c.dealValue}).` + undoHint(res.changeId) }
         }
-        const how = res.matchedBy === 'email' ? `an existing contact with the same e-mail (${c.email}), NOT a new one` : 'the existing contact with that id'
+        const how = res.matchedBy === 'email' ? `an existing contact with the same e-mail (${c.email}), NOT a new one` : res.matchedBy === 'phone' ? `an existing contact with the same name and phone (${c.phone}), NOT a new one` : 'the existing contact with that id'
         const what = res.changed.length > 0 ? `changed: ${res.changed.join(', ')}` : 'nothing changed'
         return { ok: true, created: false, matchedBy: res.matchedBy, merged: res.merged, changed: res.changed, contact: c, changeId: res.changeId, text: `Updated ${how}: “${c.name}” (id: ${c.id}); ${what}.` + undoHint(res.changeId) }
       },

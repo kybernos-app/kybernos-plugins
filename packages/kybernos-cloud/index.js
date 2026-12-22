@@ -1637,9 +1637,24 @@ const gpuRoute = createGpuRoute({
 /** The catalogue, then « Mon GPU » beside it (its failures never change the catalogue's answer). */
 const importCatalog = async (cause, options = {}) => {
   const out = await importLlmCatalog(cause, options)
-  // Awaited (it never throws): the request it makes belongs to this import, not to whatever comes next.
-  await gpuRoute.sync()
+  // Awaited (they never throw): the requests they make belong to this import, not to whatever comes next.
+  await Promise.all([gpuRoute.sync(), noteGpuBlocked()])
   return out
+}
+/** Whether the Kybernos GPU refuses this space's next task for want of balance (`start_blocked`): Auto Mode then never sends a chat there (R22-36: a phone
+ *  number in a message sent it to a GPU nobody had paid for, and the chat stopped). An answer that is not one changes nothing. */
+const noteGpuBlocked = async () => {
+  try {
+    const st = readState()
+    if (isConnected(st) !== true || server().profile.services.llm === false) return
+    const space = espaceActif(st)
+    const r = await apiFetch('/v1/gpu/offer', { token: st.token, headers: spaceHeaders(st) })
+    if (r.status !== 200 || r.body === null || typeof r.body !== 'object') return
+    const now = readState()
+    const blocked = r.body.start_blocked === true || r.body.enabled === false
+    if (isConnected(now) !== true || espaceActif(now) !== space || (now.gpu_blocked === true) === blocked) return
+    writeState(keepingLatestChoice(Object.assign({}, latestOr(now), { gpu_blocked: blocked })))
+  } catch (e) { /* the last known answer stays */ }
 }
 
 /** Public view of the import: no token, no secret — only the facts. */

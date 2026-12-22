@@ -342,6 +342,12 @@ console.log('Auto Mode at the first message of a chat')
     const d2 = fakeAgent('g2', DEFAULT)
     await g.chat.onPreStep({ agent: d2, step: 1, messages: [msg('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR')], modelSelection: DEFAULT }, async () => 'next')
     check('...and the next new chat routes around that route', typeof g.decisions.g2.pick === 'string' && g.decisions.g2.pick.indexOf('kybernos/') !== 0, g.decisions.g2.pick)
+    const nb = routing({ reg: { routingDecider: 'rules' } })
+    const e2 = fakeAgent('g3', DEFAULT)
+    await nb.chat.onPreStep({ agent: e2, step: 1, messages: [msg('Corrige ce bug dans mon projet')], modelSelection: DEFAULT }, async () => 'next')
+    const pris = nb.decisions.g3.pick
+    await nb.chat.onRequestError({ agent: e2, failure: { code: 'PI_AI_ERROR', message: 'Provider is not configured: ' + pris.split('/')[0] }, signal: new AbortController().signal }, async () => undefined)
+    check('a provider that is not signed in: the chat leaves its whole route', nb.decisions.g3.notice.from === pris && (nb.decisions.g3.notice.to === null || nb.decisions.g3.notice.to.split('/')[0] !== pris.split('/')[0]), nb.decisions.g3.notice)
     const h = routing({ reg: { routingDecider: 'rules' } })
     const e = fakeAgent('h1', DEFAULT)
     await h.chat.onPreStep({ agent: e, step: 1, messages: [msg('Corrige ce bug dans mon projet')], modelSelection: DEFAULT }, async () => 'next')
@@ -1010,6 +1016,12 @@ console.log('Auto Mode in the model picker: the « A » list and the four chips 
 console.log('« Mon GPU » and « 100 % privé » (step 4, 2026-12-11)')
 {
   const INST = '3f2a5b6c-1d2e-4f50-8a9b-0c1d2e3f4a5b'
+  // Recette 2026-12-22, R22-36: the space's balance cannot start a Kybernos GPU task, so it is no pick; a GPU the space rents itself still is.
+  {
+    const cles = ['kybernos-gpu/qwen4-35b-a3b', 'kybernos-gpu/qwen4-35b-a3b@' + INST, 'kybernos/claude-sonnet-5.5']
+    const noms = (o) => catalogue({ cles, connus: [], snap: null, nuage: o }).map((m) => m.cle)
+    check('a Kybernos GPU the balance cannot start is never a pick', noms({ gpu_blocked: true }).join() === cles.slice(1).join() && noms({ gpu_blocked: false }).length === 3 && noms(null).length === 3, noms({ gpu_blocked: true }))
+  }
   // The catalogue: « Mon GPU » is the kybernos-gpu route at this DSH's own address, so the host sees it as local; an instance model keeps its model's scores.
   const snap = { aa: { 'qwen4-35b-a3b': { slug: 'qwen4-35b-a3b', name: 'Qwen4 35B A3B', intelligenceIndex: 40, evaluations: {} } } }
   const cat = catalogue({ cles: ['kybernos-gpu/qwen4-35b-a3b@' + INST, 'ollama/qwen3.5:2b', 'kybernos/claude-sonnet-5.5'], connus: [{ cle: 'kybernos-gpu/qwen4-35b-a3b@' + INST, route: 'kybernos-gpu', id: 'qwen4-35b-a3b@' + INST, locale: true }, { cle: 'ollama/qwen3.5:2b', route: 'ollama', id: 'qwen3.5:2b', locale: true }], snap, nuage: null })

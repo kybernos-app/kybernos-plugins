@@ -411,6 +411,16 @@ test('an upsert says whether it created, which way it found the existing contact
     const created = upsertContact(t.file, { name: 'Elena Vance', email: 'elena@vance.io' }, { author: 'kaby' })
     assert.deepEqual([created.created, created.matchedBy, created.merged, created.changed], [true, null, false, []])
 
+    // A call gives a name and a number, never an e-mail: said twice, however it is written, it stays one contact (recette 2026-12-22, two « Nora Petit »).
+    const nora = upsertContact(t.file, { name: 'Nora Petit', phone: '0600000001' }, { author: 'kaby' })
+    const again = upsertContact(t.file, { name: 'nora  PETIT', phone: '+33 6 00 00 00 01', role: 'Acheteuse', email: 'nora@halles.fr' }, { author: 'kaby' })
+    assert.deepEqual([again.created, again.matchedBy, again.merged, again.contact.id, again.changed.sort()], [false, 'phone', true, nora.contact.id, ['email', 'role']])
+    assert.deepEqual([again.contact.name, again.contact.phone], ['Nora Petit', '0600000001'])
+    // The same name with another number, another person on a shared line, or the same line with another e-mail: other contacts.
+    assert.equal(upsertContact(t.file, { name: 'Nora Petit', phone: '0600000002' }, { author: 'kaby' }).created, true)
+    assert.equal(upsertContact(t.file, { name: 'Paul Petit', phone: '0600000001' }, { author: 'kaby' }).created, true)
+    assert.equal(upsertContact(t.file, { name: 'Nora Petit', phone: '0600000001', email: 'autre@halles.fr' }, { author: 'kaby' }).created, true)
+
     // The plain create route overwrites a known id as before, and now says so.
     assert.equal(createContact(t.file, { id: 'ct_2', name: 'Replaced' }, { author: 'person' }).replaced, true)
     assert.equal(createContact(t.file, { name: 'Brand New' }, { author: 'person' }).replaced, false)

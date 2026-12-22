@@ -647,7 +647,7 @@ export function creerPoolRoutage ({ home, univers, reglagesFichier, horloge = ()
     joignablesListe = reg.scope === 'custom' ? reg.whitelist.filter((c) => cles.indexOf(c) >= 0).length : null
     if (joignablesListe === 0) cles = await joignable(await listeEffective({ scope: 'all', whitelist: [] }, univers))
     const snap = scores()
-    const cle = cles.join('|') + '#' + (snap && snap.at) + '#' + rr.zdr.join(',') + '#' + (nuage() && nuage().models && nuage().models.imported_at)
+    const cle = cles.join('|') + '#' + (snap && snap.at) + '#' + rr.zdr.join(',') + '#' + (nuage() && nuage().models && nuage().models.imported_at) + '#' + (nuage() && nuage().gpu_blocked === true)
     if (memo !== null && memo.cle === cle && horloge() - memo.at < 60000) return memo.cat
     const cat = catalogueRoutage({ cles, connus: univers.cache(), snap, nuage: nuage(), zdr: rr.zdr })
     memo = { cle, at: horloge(), cat }

@@ -250,6 +250,9 @@ export const catalogue = ({ cles, connus, snap, nuage, zdr = [], routeNuage = 'k
     // « Mon GPU » (kybernos-cloud's route at this DSH's own address): private like this computer, paid by the credits by the second, and never
     // a pick of an ordinary request (routing.mjs: only in « Private » mode or for private data).
     const gpu = route === ROUTE_GPU
+    // The Kybernos GPU while the space's balance cannot start a task (kybernos-cloud `noteGpuBlocked`): every call is refused, so it is no pick. A GPU
+    // the space rents itself (`<model>@<instance>`) is not concerned.
+    if (gpu && !id.includes('@') && nuage !== null && nuage !== undefined && nuage.gpu_blocked === true) continue
     const s = scoresTexte(snap, mx, id, k.nom, indexes)
     let prix = null
     let prixEstime = false

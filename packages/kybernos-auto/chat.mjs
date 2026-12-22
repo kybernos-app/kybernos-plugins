@@ -941,6 +941,8 @@ export function createChatRouting (io) {
   }
 
   const IMMEDIATE = ['AUTH', CODE_CLE, 'UNKNOWN_MODEL', 'INVALID_MODEL', 'NO_ADAPTER', CODE_INDISPONIBLE]
+  /** The engine holds a route but nothing signs it in: no retry helps, and nothing was sent. */
+  const NON_BRANCHE = /provider is not configured/i
   const TRANSIENT = ['RATE_LIMIT', 'QUOTA', 'OVERLOADED', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'NETWORK']
 
   /** `agent/request-error`: a routed chat whose model failed moves to the next model of its chain, from the next message. */
@@ -953,7 +955,7 @@ export function createChatRouting (io) {
       rec = id === '' ? undefined : io.decisions()[id]
       if (rec === undefined || rec.routed !== true || (payload.signal && payload.signal.aborted === true)) return next()
       const m0 = payload.failure && typeof payload.failure.message === 'string' ? payload.failure.message : ''
-      if (IMMEDIATE.indexOf(code) < 0 && TRANSIENT.indexOf(code) < 0 && !ROUTE_BAS.test(m0)) return next()
+      if (IMMEDIATE.indexOf(code) < 0 && TRANSIENT.indexOf(code) < 0 && !ROUTE_BAS.test(m0) && !NON_BRANCHE.test(m0)) return next()
     } catch (e) { return next() }
     const downstream = await next()
     if (downstream !== undefined && downstream !== null && downstream.kind === 'retry') return downstream
@@ -969,7 +971,7 @@ export function createChatRouting (io) {
       const msg = payload.failure && typeof payload.failure.message === 'string' ? payload.failure.message : ''
       const route = failed.slice(0, failed.indexOf('/'))
       const compte = /budget_held|budget for the last|insufficient_quota/i.test(msg)
-      const enPanne = ROUTE_BAS.test(msg) || code === CODE_INDISPONIBLE
+      const enPanne = ROUTE_BAS.test(msg) || NON_BRANCHE.test(msg) || code === CODE_INDISPONIBLE
       if (enPanne) { routesBas.set(route, now() + ROUTE_BAS_MS); log('routing: route ' + route + ' turns every call away (its provider budget is spent): new chats avoid it for ' + Math.round(ROUTE_BAS_MS / 60_000) + ' min') }
       let prix = null
       if (compte) {
