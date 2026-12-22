@@ -340,7 +340,7 @@ eq('only the latest turn counts: after a new message the card is gone', down([er
 eq('and it is back when that new turn fails the same way, with that turn\'s message',
   JSON.stringify(down([errNode(1, 'SERVER', RAW502), errNode(2, 'RATE_LIMIT', '429')], [{ turn: 1, prompt: 'a' }, { turn: 2, prompt: 'b' }])), JSON.stringify({ turn: 2, kind: 'busy', prompt: 'b' }))
 eq('the card never shows the server\'s body: its texts hold no JSON, no status code and no technical word',
-  ['nm.down.t.down', 'nm.down.s.down', 'nm.down.t.busy', 'nm.down.s.busy', 'nm.down.t.cloud', 'nm.down.s.cloud', 'nm.down.t.key', 'nm.down.s.key', 'nm.key.check', 'nm.key.t', 'nm.key.s', 'nm.down.pick'].every((k) => mod.KB_OB_T[k].length === 4 && mod.KB_OB_T[k].every((t) => t.length > 8 && !/[{}]|\b(50[0-9]|429|json|server_error|upstream)\b/i.test(t.replace(/\{name\}/g, '')))), true)
+  ['nm.down.t.down', 'nm.down.s.down', 'nm.down.t.busy', 'nm.down.s.busy', 'nm.down.t.cloud', 'nm.down.s.cloud', 'nm.down.t.key', 'nm.down.s.key', 'nm.down.t.gone', 'nm.down.s.gone', 'nm.down.t.quota', 'nm.down.s.quota', 'nm.key.check', 'nm.key.t', 'nm.key.s', 'nm.down.pick'].every((k) => mod.KB_OB_T[k].length === 4 && mod.KB_OB_T[k].every((t) => t.length > 8 && !/[{}]|\b(50[0-9]|429|json|server_error|upstream)\b/i.test(t.replace(/\{name\}/g, '')))), true)
 eq('the card sits in the input dock, beside the other one', /name: 'conversation\.input\.dock', id: 'kybernos-model-down'/.test(src), true)
 {
   const card = src.slice(src.indexOf('const KbModelDown'), src.indexOf("id: 'kybernos-model-down'"))

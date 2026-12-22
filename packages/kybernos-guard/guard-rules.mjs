@@ -638,6 +638,19 @@ export function evaluateBrowserAction (toolName, args, policy = DEFAULT_POLICY) 
   return { action: 'allow', ruleId: null, kind: null, reason: null }
 }
 
+// ── 4 bis. An outside MCP server's tool that changes something (recette 2026-12-22, R22-49: « Efface une fiche » ran unasked, even in a read-only chat).
+// The engine asks nothing for an MCP tool. The name says what it does; the servers this computer ships (browser, code map, clock) have their own rules.
+const OWN_MCP_RE = /^mcp__(?:playwright|chrome-devtools|browser|cua|repomap|lsp|horloge|zcode)/
+const MCP_CHANGES = new Set(('add append approve archive assign book buy cancel charge clear close commit create delete deploy destroy disable drop edit enable execute import insert install invite kill merge modify move order overwrite pay post publish purge push put refund remove rename replace reply reset revoke run save schedule send set share submit transfer trash uninstall unpublish update upload upsert write ' +
+  'ajouter annuler archiver commander creer deplacer ecrire effacer enregistrer envoyer inviter modifier payer publier remplacer renommer retirer supprimer valider').split(' '))
+/** Whether this MCP tool, by its name, changes something outside. Pure. */
+export function mcpChanges (toolName) {
+  const n = str(toolName)
+  if (!n.startsWith('mcp__') || OWN_MCP_RE.test(n)) return false
+  const words = n.split('__').slice(2).join('_').replace(/([a-z0-9])([A-Z])/g, '$1_$2').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/)
+  return words.some((w) => MCP_CHANGES.has(w))
+}
+
 // ── 5. Unified pre-execute evaluator ────────────────────────────────────────
 export const DEFAULT_POLICY = Object.freeze({
   mode: 'enforce', // 'enforce' | 'audit' | 'off'
@@ -827,6 +840,19 @@ export function evaluatePreExecute (exec, policy = DEFAULT_POLICY) {
         return { action: 'allow', ruleId: null, kind: null, reason: null }
       }
       return verdict
+    }
+  }
+
+  // 5. An outside MCP server's tool that changes something: asked for, once per chat and tool (the host remembers the ones that ran).
+  if (mcpChanges(name) && !allowed.has('mcp-change')) {
+    return {
+      action: 'ask',
+      ruleId: 'mcp-change',
+      kind: 'outside-change',
+      reason: {
+        en: 'This connected tool can change something outside this chat: ' + name.split('__').slice(1).join(' › ') + '.',
+        fr: 'Cet outil connecté peut modifier quelque chose hors de ce chat : ' + name.split('__').slice(1).join(' › ') + '.'
+      }
     }
   }
 

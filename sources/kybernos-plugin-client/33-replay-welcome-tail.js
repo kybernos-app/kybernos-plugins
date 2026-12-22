@@ -679,9 +679,10 @@
       const lang = kbNmLang()
       const L = KB_OB_LANGS.find((l) => l.id === lang) || KB_OB_LANGS[0]
       const T = (key, vars) => kbObText(lang, key, vars)
-      const which = down.kind === 'busy' || down.kind === 'cloud' || down.kind === 'key' ? down.kind : 'down'
-      const title = which === 'key' ? T('nm.down.t.key') : which === 'cloud' ? T('nm.down.t.cloud') : which === 'busy' ? T('nm.down.t.busy') : T('nm.down.t.down')
-      const sentence = which === 'key' ? T('nm.down.s.key') : which === 'cloud' ? T('nm.down.s.cloud') : which === 'busy' ? T('nm.down.s.busy') : T('nm.down.s.down')
+      const which = down.kind
+      const says = { down: [T('nm.down.t.down'), T('nm.down.s.down')], busy: [T('nm.down.t.busy'), T('nm.down.s.busy')], cloud: [T('nm.down.t.cloud'), T('nm.down.s.cloud')], key: [T('nm.down.t.key'), T('nm.down.s.key')], gone: [T('nm.down.t.gone'), T('nm.down.s.gone')], quota: [T('nm.down.t.quota'), T('nm.down.s.quota')] }
+      const title = says[which][0]
+      const sentence = says[which][1]
       const putBack = () => { try { kbPrefillDraft(down.prompt, 0, sid) } catch (e) { /* the person types it again */ } phasePair[1]('back') }
       // The model selector of this same conversation (two chats can be open side by side).
       const pick = (ev) => { let box = ev.currentTarget; while (box !== null && box.querySelector('.kbmsl-trigger') === null) box = box.parentElement; if (box !== null) box.querySelector('.kbmsl-trigger').click() }

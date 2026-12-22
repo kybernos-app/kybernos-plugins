@@ -13,7 +13,7 @@ export const DELAI_DEFAUT = 8000
 // KB-PROBE-BEGIN — the SAME text lives in packages/kybernos-sessions/brain-health.mjs (bundles ship one by one and cannot
 // import each other); packages/kybernos-auto/test-resilience.mjs fails if the two copies differ.
 /** Failures that are not the model's fault (it answers, or nothing gets through). */
-const CODES_LIMITE = ['RATE_LIMIT', 'QUOTA', 'OVERLOADED']
+const CODES_LIMITE = ['RATE_LIMIT', 'QUOTA', 'PROVIDER_QUOTA', 'OVERLOADED']
 const CODES_RESEAU = ['TRANSPORT', 'SERVER', 'NETWORK']
 
 /** A refusal that says « this is not a language model » is not an outage:

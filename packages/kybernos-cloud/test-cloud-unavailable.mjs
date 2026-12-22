@@ -20,6 +20,11 @@ const GPU_RAW = '500: {"message":"My GPU: the server refused the task (internal_
 const gpu = (await run('kybernos-gpu', end(GPU_RAW, 'SERVER'))).out[0].reason.failure
 check('« My GPU » says its sentence alone, without JSON or internal code', gpu.message === 'My GPU: the server refused the task.' && gpu.code === 'SERVER', gpu)
 check('...a message that is not JSON is kept', (await run('kybernos-gpu', end('fetch failed', 'NETWORK'))).out[0].reason.failure.message === 'fetch failed')
+// Recette 2026-12-22, R22-50 and R22-51.
+const gone = (await run('my-gateway', [{ type: 'finish', reason: { kind: 'error', failure: { message: '404: {"message":"model faux-2 not found","type":"error"}', code: 'PI_AI_ERROR', status: 404 } } }])).out[0].reason.failure
+check('a model its provider no longer serves is said in words', gone.code === 'MODEL_GONE' && !/[{}]|404/.test(gone.message), gone)
+const quota = (await run('my-gateway', end('402: {"message":"insufficient_quota"}', 'QUOTA'))).out[0].reason.failure
+check('another provider\'s quota has its own code, so it is not explained with the Kybernos allowance', quota.code === 'PROVIDER_QUOTA' && quota.message.includes('my-gateway'), quota)
 const text = [{ type: 'text-delta', index: 0, text: 'Vercel AI Gateway budgets' }, { type: 'finish', reason: { kind: 'stop' } }]
 check('an answer that talks about the supplier is untouched', JSON.stringify((await run('kybernos', text)).out) === JSON.stringify(text))
 check('the bundle mounts it outermost', /ctx\.on\('llm\/stream', \(options, next\) => cleanCloudStream\([^\n]+\{ prepend: true \}\)/.test(readFileSync(new URL('./index.js', import.meta.url), 'utf8')))

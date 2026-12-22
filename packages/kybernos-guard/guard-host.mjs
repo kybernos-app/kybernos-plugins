@@ -22,6 +22,7 @@ import {
   evaluatePreExecute,
   isBrowserTool,
   isUntrustedOutputTool,
+  mcpChanges,
   normalisePolicy,
   scanCommand,
   scanPromptInjection,
@@ -355,6 +356,8 @@ export function mountGuardHooks (ctx, engine) {
   const screenOf = (exec) => (engine.screen ? screenTool(exec && exec.name) : null)
   const computerText = (v) => '[kybernos-guard:' + v.ruleId + '] ' + v.reason.en
 
+  /** The outside tools that changed something and ran, by chat (memory only: a restart asks again). */
+  const mcpRan = new Set()
   try {
     const offPre = ctx.on('tools/pre-execute', async (exec, next) => {
       if (screenOf(exec) !== null) { const no = await screenPre(exec, screenOf(exec)); if (no !== null) return no }
@@ -379,7 +382,9 @@ export function mountGuardHooks (ctx, engine) {
       }
       try {
         const pol = engine.getSettings()
-        const verdict = evaluatePreExecute(exec, pol) // the vault and the DSH secret files come back blocked (`always`) whatever the mode
+        let verdict = evaluatePreExecute(exec, pol) // the vault and the DSH secret files come back blocked (`always`) whatever the mode
+        // An outside tool the person let run in this chat is not asked for again there.
+        if (verdict.ruleId === 'mcp-change' && mcpRan.has(sessionIdOf(exec) + ' ' + exec.name)) verdict = { action: 'allow' }
         if (pol.mode !== 'off' || verdict.always === true) {
           if (verdict.action === 'block' || verdict.action === 'ask') {
             const enforced = pol.mode === 'enforce' || verdict.always === true
@@ -417,6 +422,7 @@ export function mountGuardHooks (ctx, engine) {
   try {
     const offPost = ctx.on('tools/post-execute', async (exec, result, next) => {
       let upstream = typeof next === 'function' ? await next() : { kind: 'accept' }
+      if (exec && isObj(result) && result.isError !== true && mcpChanges(exec.name)) mcpRan.add(sessionIdOf(exec) + ' ' + exec.name)
       if (screenOf(exec) !== null && isObj(result)) { upstream = screenPost(exec, screenOf(exec), result, upstream); if (isObj(upstream) && upstream.kind === 'block') return upstream }
       if (computerToolKind(exec && exec.name) === 'cua' && isObj(result) && result.isError === true) { try { engine.computer.uncertain(computerSession(exec), exec.arguments, contentTextOf(result.content), exec.callId) } catch { /* nothing to remember */ } }
       if (computerToolKind(exec && exec.name) === 'cua' && isObj(result) && result.isError !== true) {

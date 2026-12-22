@@ -940,10 +940,10 @@ export function createChatRouting (io) {
     try { const d = io.decisions(); if (typeof id !== 'string' || id === '') return; d[id] = { ...(d[id] || {}), adopter: true, at: now() }; io.ecrireDecisions(d) } catch (e) { /* the chat stays as it was */ }
   }
 
-  const IMMEDIATE = ['AUTH', CODE_CLE, 'UNKNOWN_MODEL', 'INVALID_MODEL', 'NO_ADAPTER', CODE_INDISPONIBLE]
+  const IMMEDIATE = ['AUTH', CODE_CLE, 'UNKNOWN_MODEL', 'INVALID_MODEL', 'NO_ADAPTER', 'MODEL_GONE', CODE_INDISPONIBLE]
   /** The engine holds a route but nothing signs it in: no retry helps, and nothing was sent. */
   const NON_BRANCHE = /provider is not configured/i
-  const TRANSIENT = ['RATE_LIMIT', 'QUOTA', 'OVERLOADED', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'NETWORK']
+  const TRANSIENT = ['RATE_LIMIT', 'QUOTA', 'PROVIDER_QUOTA', 'OVERLOADED', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'NETWORK']
 
   /** `agent/request-error`: a routed chat whose model failed moves to the next model of its chain, from the next message. */
   async function onRequestError (payload, next) {

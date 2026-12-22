@@ -30,9 +30,9 @@ import { etatDisjoncteur, triCandidats } from './resilience.mjs'
 import { classerCode, decouperCle } from './sonde.mjs'
 
 /** Retrying cannot fix these: the next model is served at once. */
-export const IMMEDIATE_CODES = ['AUTH', 'KEY_REFUSED', 'UNKNOWN_MODEL', 'INVALID_MODEL', 'NO_ADAPTER']
+export const IMMEDIATE_CODES = ['AUTH', 'KEY_REFUSED', 'UNKNOWN_MODEL', 'INVALID_MODEL', 'MODEL_GONE', 'NO_ADAPTER']
 /** These may pass: the engine's own retries go first, the next model is served when they gave up. */
-export const TRANSIENT_CODES = ['RATE_LIMIT', 'QUOTA', 'OVERLOADED', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'NETWORK']
+export const TRANSIENT_CODES = ['RATE_LIMIT', 'QUOTA', 'PROVIDER_QUOTA', 'OVERLOADED', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'NETWORK']
 /** The most agents followed at once; the oldest is forgotten past it. */
 const AGENTS_MAX = 200
 
@@ -41,7 +41,7 @@ const AGENTS_MAX = 200
 export function issueOf (code, message) {
   const base = classerCode(code, message)
   if (base.etat === 'limite' || base.etat === 'hors-jeu') return base
-  if (code === 'AUTH' || code === 'KEY_REFUSED' || code === 'UNKNOWN_MODEL' || code === 'INVALID_MODEL') return base
+  if (code === 'AUTH' || code === 'KEY_REFUSED' || code === 'UNKNOWN_MODEL' || code === 'INVALID_MODEL' || code === 'MODEL_GONE') return base
   return { etat: 'bascule', code, message }
 }
 

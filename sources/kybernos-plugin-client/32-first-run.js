@@ -331,6 +331,10 @@
       'nm.key.check': ['Check the key', 'Vérifier la clé', 'Revisar la clave', 'التحقق من المفتاح'],
       'nm.key.t': ['{name} refused your API key', '{name} a refusé ta clé API', '{name} rechazó tu clave API', 'رفض {name} مفتاح API الخاص بك'],
       'nm.key.s': ['Another model answered. Auto Mode leaves {name} out until you change this key.', 'Un autre modèle a répondu. Auto Mode écarte {name} tant que tu n’as pas changé cette clé.', 'Respondió otro modelo. Auto Mode deja fuera a {name} hasta que cambies esta clave.', 'أجاب نموذج آخر. يستبعد Auto Mode المزوّد {name} حتى تغيّر هذا المفتاح.'],
+      'nm.down.t.gone': ['This model is no longer available', 'Ce modèle n’est plus disponible', 'Este modelo ya no está disponible', 'لم يعد هذا النموذج متاحًا'],
+      'nm.down.s.gone': ['The provider does not serve it any more. Pick another model in the selector below, then send your message again.', 'Le fournisseur ne le propose plus. Choisis un autre modèle dans le sélecteur ci-dessous, puis renvoie ton message.', 'El proveedor ya no lo ofrece. Elige otro modelo en el selector de abajo y reenvía tu mensaje.', 'لم يعد المزوّد يوفّره. اختر نموذجًا آخر من المحدد أدناه ثم أعد إرسال رسالتك.'],
+      'nm.down.t.quota': ['This provider has no quota left', 'Le quota de ce fournisseur est épuisé', 'No queda cuota en este proveedor', 'نفدت الحصة لدى هذا المزوّد'],
+      'nm.down.s.quota': ['Nothing was charged elsewhere. Pick another model, or come back when the quota is renewed.', 'Rien n’a été facturé ailleurs. Choisis un autre modèle, ou reviens quand le quota est renouvelé.', 'No se ha cobrado nada en otro sitio. Elige otro modelo o vuelve cuando se renueve la cuota.', 'لم يُحتسب أي مبلغ في مكان آخر. اختر نموذجًا آخر أو عُد عند تجديد الحصة.'],
       'nm.down.pick': ['Pick another model', 'Choisir un autre modèle', 'Elegir otro modelo', 'اختيار نموذج آخر'],
       'mem.site': ['Website: {v}.', 'Site web : {v}.', 'Sitio web: {v}.', 'الموقع: {v}.'],
       'mem.profile': ['Profile: {v}.', 'Profil : {v}.', 'Perfil: {v}.', 'الملف الشخصي: {v}.'],
@@ -640,7 +644,7 @@
       let hit = null
       for (const n of nodes) {
         if (n === null || n === undefined || typeof n !== 'object' || n.kind !== 'turn-error' || n.data === null || typeof n.data !== 'object') continue
-        const kind = n.data.code === 'RATE_LIMIT' ? 'busy' : n.data.code === 'SERVER' ? 'down' : n.data.code === 'CLOUD_UNAVAILABLE' ? 'cloud' : n.data.code === 'KEY_REFUSED' ? 'key' : null
+        const kind = n.data.code === 'RATE_LIMIT' ? 'busy' : n.data.code === 'SERVER' ? 'down' : n.data.code === 'CLOUD_UNAVAILABLE' ? 'cloud' : n.data.code === 'KEY_REFUSED' ? 'key' : n.data.code === 'PROVIDER_QUOTA' ? 'quota' : n.data.code === 'MODEL_GONE' ? 'gone' : null
         if (kind === null) continue
         const turn = typeof n.data.turn === 'number' ? n.data.turn : null
         if (hit === null || (turn !== null && (hit.turn === null || turn >= hit.turn))) hit = { turn: turn, kind: kind }

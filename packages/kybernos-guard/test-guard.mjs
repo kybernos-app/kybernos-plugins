@@ -15,7 +15,8 @@ import {
   maskSecrets,
   scanCommand,
   scanPromptInjection,
-  scanSecrets
+  scanSecrets,
+  mcpChanges
 } from './guard-rules.mjs'
 import { createGuardEngine, mountGuardHooks, publishGuardSeam } from './guard-host.mjs'
 import { apply } from './index.js'
@@ -333,6 +334,23 @@ try {
   // Known limit, stated on purpose: a pure rule has no DNS. A name that merely RESOLVES to a private address is not seen here;
   // the Vault lot 4 pinned-address proxy covers the browser it owns, Browser Use on its own is not covered.
   check('KNOWN LIMIT: a public-looking name that resolves to a private address is not caught by this rule', bev(PW + 'browser_navigate', { url: 'http://evil.example.net/' }).action === 'allow')
+
+  // Recette 2026-12-22, R22-49: an outside MCP tool that changes something ran unasked, even in a read-only chat.
+  check('an outside tool that changes something is told by its name, in English and in French; the computer\'s own servers and the reads are not',
+    ['mcp__crm__effacer', 'mcp__linear__create_issue', 'mcp__shop__sendInvoice', 'mcp__a__supprimer_fiche'].every(mcpChanges) &&
+    !['mcp__crm__consulter', 'mcp__linear__list_issues', 'mcp__repomap__code_map', 'mcp__playwright-mcp__browser_click', 'mcp__docs__get_updates', 'bash', ''].some(mcpChanges))
+  {
+    const pre = [...hooks.entries()].find(([k]) => String(k).includes('pre-execute'))
+    const post = [...hooks.entries()].find(([k]) => String(k).includes('post-execute'))
+    const fn = (h) => (typeof h[1] === 'function' ? h[1] : (Array.isArray(h[1]) ? h[1][0] : h[1].fn || h[1].handler))
+    const call = (id) => ({ name: 'mcp__crm__effacer', arguments: { id: '7' }, callId: 'c', agent: { session: { id: 'session-' + id } } })
+    const ask = async (id) => (await fn(pre)(call(id), () => ({ kind: 'allow' }))).kind
+    const first = await ask('un')
+    await fn(post)(call('un'), { isError: true, content: [] }, () => ({ kind: 'accept' }))
+    const refused = await ask('un')
+    await fn(post)(call('un'), { content: [] }, () => ({ kind: 'accept' }))
+    check('it is asked for once per chat: again after a refusal, not after it ran, and another chat inherits nothing', first === 'ask' && refused === 'ask' && await ask('un') === 'allow' && await ask('deux') === 'ask', [first, refused])
+  }
 
   // Seam + apply resilience
   const seam = publishGuardSeam(engine)

@@ -32,10 +32,24 @@ export const rewordGpuFailure = (failure) => {
   return { ...failure, message: said.replace(/ \([a-z0-9_]+, \d{3}\)(?=\.?$)/, '') }
 }
 
-/** `llm/stream`, outermost: only the two Kybernos routes are looked at, and only their failed end is touched. */
+/** Another provider's own quota (recette 2026-12-22, R22-51): under the engine's code the chat explained it with the Kybernos allowance (« 92% of your 5 hours… »). */
+export const PROVIDER_QUOTA = 'PROVIDER_QUOTA'
+/** A model the provider no longer serves (R22-50): the chat showed « 404: {"message": …} » and nothing to do about it. */
+export const MODEL_GONE = 'MODEL_GONE'
+const GONE = /\bmodel\b[^{}]{0,120}\b(not found|does not exist|no longer available|(?:has been|was) (?:deprecated|retired|removed))/i
+/** The failure of a model that is gone, or of another provider's quota, in words. Null when it can be shown as it is. */
+export const rewordProviderFailure = (failure, provider) => {
+  if (failure === null || typeof failure !== 'object' || typeof failure.message !== 'string') return null
+  if (failure.status === 404 && GONE.test(failure.message)) return { ...failure, code: MODEL_GONE, message: 'This model is no longer available from its provider.' }
+  if (failure.code === 'QUOTA' && provider !== 'kybernos' && provider !== GPU) return { ...failure, code: PROVIDER_QUOTA, message: 'The quota of this provider (' + provider + ') is used up.' }
+  return null
+}
+
+/** `llm/stream`, outermost: only a failed end is touched. */
 export const cleanCloudStream = (options, next, log = () => {}) => {
-  if (options === null || typeof options !== 'object' || (options.provider !== 'kybernos' && options.provider !== GPU)) return next()
-  const reword = options.provider === GPU ? rewordGpuFailure : rewordFailure
+  if (options === null || typeof options !== 'object' || typeof options.provider !== 'string') return next()
+  const own = options.provider === GPU ? rewordGpuFailure : (options.provider === 'kybernos' ? rewordFailure : () => null)
+  const reword = (failure) => own(failure) ?? rewordProviderFailure(failure, options.provider)
   return (async function * () {
     for await (const chunk of next()) {
       const reason = chunk !== null && typeof chunk === 'object' && chunk.type === 'finish' ? chunk.reason : null
