@@ -23,7 +23,7 @@ import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { creerHub, monterRoutes, monterSuite } from './hub-host.mjs'
 import { URL_PAR_DEFAUT } from './catalogue-distant.mjs'
-import { bundlesDuProfil, detecterHebergement, idsCoupes, plateformeDe, sansRangeesCoupees } from './suite-host.mjs'
+import { bundlesDuProfil, charge, detecterHebergement, idsCoupes, plateformeDe, sansRangeesCoupees } from './suite-host.mjs'
 import { balayerOrphelins, creerTelechargeurs } from './telechargement.mjs'
 import { ecrirePaire, lirePaire } from './cache-paire.mjs'
 import { fichierVerrou, lireVerrou } from './install-lock.mjs'
@@ -156,6 +156,21 @@ const dire = (message) => console.log('[kybernos-hub] ' + message)
 /** Who the agent says it works in: the product's name, not the engine's. */
 export const identitySection = (systemPrompt) => ({ name: 'harness:identity', order: systemPrompt.getSectionOrder('HARNESS_IDENTITY'), interpolate: false, text: 'You are an AI agent of Kybernos.' })
 
+/**
+ * What the agent is told of the modules that are off: someone who asks for a presentation while Slides is off got no word about it (R22-57). `state` is what the
+ * Suite's panel reads (`charge`). Empty when nothing is off. What is in development is not offered.
+ */
+export const offModulesText = (state) => {
+  const cut = new Set(state?.coupes ?? [])
+  // the profile says what is really loaded; the wish is only read when it cannot be
+  const loaded = Array.isArray(state?.profilBundles) && state.profilBundles.length > 0 ? new Set(state.profilBundles.filter((b) => b.enabled).map((b) => b.name)) : null
+  const off = (state?.modules ?? []).filter((m) => m.socle !== true && m.experimental !== true && m.id !== 'kybernos-no-process' && ((loaded === null ? m.voulu !== true : !loaded.has(m.nom)) || cut.has(m.nom)))
+  if (off.length === 0) return ''
+  return 'Kybernos modules that are switched off on this computer, so their tools are missing here:\n' +
+    off.map((m) => '- ' + m.titre + ': ' + String(m.promesse?.en ?? '').trim()).join('\n') +
+    '\nWhen the person asks for what one of them does, say in one sentence that the module is off and that they can switch it on in Settings › Kybernos Suite (Kybernos then asks to restart), and offer what you can do without it. Never switch one on yourself, and do not mention them otherwise.'
+}
+
 export function apply (ctx) {
   try {
     const dshHome = process.env.DSH_HOME || join(homedir(), '.dsh')
@@ -193,6 +208,16 @@ export function apply (ctx) {
         try { scope.systemPrompt.section(identitySection(scope.systemPrompt)) } catch (erreur) { dire('identity not set: ' + String(erreur?.message ?? erreur)) }
       })
     } catch (erreur) { dire('identity not set: ' + String(erreur?.message ?? erreur)) }
+    try {
+      ctx.inject(['systemPrompt'], (scope) => {
+        try {
+          const deps = suiteDeps(dshHome, hub)
+          // read once: a switch takes effect at the next start, and the prompt must not change in the middle of a chat
+          const text = offModulesText(charge({ catalogue: deps.catalogue, brut: deps.lireActivation(), coupes: deps.lireCoupes(), profilBundles: deps.lireProfilBundles() }))
+          if (text !== '') scope.systemPrompt.section({ name: 'kybernos:modules-off', order: 142, interpolate: false, text: () => text })
+        } catch (erreur) { dire('modules that are off not told: ' + String(erreur?.message ?? erreur)) }
+      })
+    } catch (erreur) { dire('modules that are off not told: ' + String(erreur?.message ?? erreur)) }
     const monter = (webServer) => {
       try { monterRoutes(webServer, hub, liens); dire('routes mounted') } catch (erreur) { dire('routes not mounted: ' + String(erreur?.message ?? erreur)) }
       // The Suite panel is separate from the boot guard: if it cannot start, the guard above still runs.

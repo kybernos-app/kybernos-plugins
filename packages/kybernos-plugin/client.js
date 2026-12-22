@@ -43066,6 +43066,8 @@ body[data-ds-dark-theme] .kb8-iconbtn.on.col{border-color:var(--kb8-pgd);color:v
 .kba-rowbtn,.kba-rowhead{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.2fr) minmax(150px,236px) 112px 64px;column-gap:14px;align-items:center;min-width:0}
 .kba-oncol{display:flex;align-items:center;justify-content:center}
 .kba-namecell{display:flex;flex-direction:column;min-width:0}
+/* A name takes two lines before it is cut (R22-31). */
+.kba-rowbtn .kba-name{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 /* The row's actions: at the right, on hover and on focus; always on a touch screen. A starred row keeps its star. */
 .kba-lacts{display:flex;align-items:center;justify-content:flex-end;gap:2px}
 .kba-lacts .kb-favbtn{opacity:0;transition:opacity .12s}
@@ -43074,7 +43076,7 @@ body[data-ds-dark-theme] .kb8-iconbtn.on.col{border-color:var(--kb8-pgd);color:v
 .kba-lcard .kba-toggle{width:34px;height:20px;border-radius:10px;justify-self:center}
 .kba-lcard .kba-toggle-knob{top:2px;left:2px;width:14px;height:14px;border-radius:7px}
 .kba-lcard .kba-toggle.on .kba-toggle-knob{left:16px}
-@container (max-width:939px){
+@container (max-width:1099px){
   .kba-rowbtn,.kba-rowhead{grid-template-columns:minmax(0,1.3fr) minmax(0,1.4fr) 150px}
   .kba-rowbtn>:nth-child(n+4),.kba-rowhead>:nth-child(n+4){display:none}
 }
@@ -43082,7 +43084,6 @@ body[data-ds-dark-theme] .kb8-iconbtn.on.col{border-color:var(--kb8-pgd);color:v
   .kba-rowline-head{display:none}
   .kba-rowbtn{grid-template-columns:minmax(0,1fr);row-gap:4px;padding:10px 0}
   .kba-rowbtn .kba-ell{white-space:normal;overflow:visible;text-overflow:clip}
-  .kba-rowbtn .kba-name{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 }
 @container (max-width:519px){
   .kba-rowline{grid-template-columns:minmax(0,1fr) 40px;grid-template-areas:"main sw" "acts acts";padding:0 12px 6px}
