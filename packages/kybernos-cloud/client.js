@@ -6266,7 +6266,12 @@ ${PADLOCK_CSS}
           }
           // « Upgrade », « See plans », a screen that needs a paid plan: the person's own plan is bought here; a team's is managed on the website.
           const openOffers = (screen, preset) => {
-            if (inPhoneApp === true) return
+            // In the phone app the app's own plan screen answers (it knows what this build may sell), the same as the menu's « My plan »; it did nothing, and said nothing (R19-MOB-28).
+            if (inPhoneApp === true) {
+              if (shellCan('plans') === true) { try { window.location.assign('kybernos://plans'); return } catch (e) { /* the bridge below */ } }
+              try { if (window.__KB_APP__.openSettings('plan') === true) return } catch (e) { /* no bridge */ }
+              setFlashSwitch(false); setFlash(t('myaPlanWeb')); return
+            }
             const entry = phase === 'connected' ? espaceActifEntry(state) : null
             if (planSpaceIsTeam(entry)) { openAccountPage('plan', entry.id); return }
             setPayPreset(preset !== null && typeof preset === 'object' && typeof preset.level === 'string' ? preset.level : null)

@@ -324,6 +324,22 @@ sok('application connectee en Full access : la carte du moteur dans le dock du c
   assert.equal(load('Mozilla/5.0 (Macintosh) KybernosCaps/signin', false, preset([])).shellCan('signin'), false, 'a browser that carries the words but not the app\'s own token is not the app')
   assert.equal(load(APP + ' KybernosCaps/signin', false, preset([])).shellCan('signin'), true, 'the full app\'s WebView (no KabyMode token) too: the list is the same contract')
   sok('the shell\'s sign-in door: `signin` in the user agent\'s KybernosCaps, only inside the app, and only when listed')
+  {
+    // R19-MOB-28: « Add budget » in the phone app opens the app's own plan screen; it did nothing at all.
+    const from = clientSource.indexOf('          const openOffers = (screen, preset) => {')
+    const body = clientSource.slice(from, clientSource.indexOf('          openOffersRef.current = openOffers', from))
+    const press = (caps, bridge) => {
+      const seen = []
+      const win = { location: { assign: (u) => seen.push(u) }, __KB_APP__: bridge === undefined ? undefined : { openSettings: (x) => { seen.push('bridge:' + x); return bridge } } }
+      new Function('inPhoneApp', 'shellCan', 'window', 'setFlashSwitch', 'setFlash', 't', 'phase', body + '\nopenOffers("topup")')(true, (w) => caps.includes(w), win, () => {}, (x) => seen.push('said:' + x), (k) => k, 'connected')
+      return seen
+    }
+    assert.deepEqual(press(['plans']), ['kybernos://plans'])
+    assert.deepEqual(press([], true), ['bridge:plan'])
+    assert.deepEqual(press([], false), ['bridge:plan', 'said:myaPlanWeb'])
+    assert.deepEqual(press([]), ['said:myaPlanWeb'])
+    sok('« Add budget » in the phone app: the app\'s plan screen, else its bridge, else a sentence; never nothing')
+  }
   const rows = (kaby, locked) => load(APP + ' KabyMode/1', kaby, locked).padlockRows()
   assert.deepEqual(rows(true, preset(['tasks', 'connectors'])), ['tasks', 'connectors'])
   assert.deepEqual(rows(true, preset(['connectors', 'kyber', 'x', 'tasks'])), ['tasks', 'connectors'], 'only rows that have a sentence can be locked, whatever the preset lists')
