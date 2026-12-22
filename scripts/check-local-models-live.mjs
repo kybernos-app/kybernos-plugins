@@ -7,6 +7,7 @@
 //
 // --prepare writes a stand-in « ollama » in the sandbox's own folder: no model is pulled, the Ollama of this computer is not touched. --onnx installs
 // the real 90 MB dit-base-rvlcdip from Hugging Face in the sandbox, then deletes it. Refuses :3080. Exit code 0 / 1 / 3.
+import { execFileSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { openLivePage } from './live-page.mjs'
@@ -38,6 +39,13 @@ esac
   process.exit(0)
 }
 
+// Without the stand-in this check installs real models in the Ollama of this computer (it did on 2026-12-22: 3.7 GB): the sandbox must have been started with it.
+{
+  const bin = join(process.env.KB_SANDBOX_STATE || '', 'bin')
+  let started = ''
+  try { started = execFileSync('ps', ['-Eww', '-o', 'command=', '-p', readFileSync(join(process.env.KB_SANDBOX_STATE, 'sandbox.pid'), 'utf8').trim()], { encoding: 'utf8' }) } catch { /* not running */ }
+  if (!existsSync(join(bin, 'ollama')) || !started.includes(bin + ':')) { console.error('○ inconclusive: run --prepare, then start the sandbox with PATH="' + bin + ':$PATH".'); process.exit(3) }
+}
 const live = await openLivePage({ width: 1500, height: 1000 }).catch((e) => { console.error('○ inconclusive: ' + e.message); process.exit(3) })
 const { page } = live
 const val = async (e, ms) => (await page.evalJs(e, ms)).val
