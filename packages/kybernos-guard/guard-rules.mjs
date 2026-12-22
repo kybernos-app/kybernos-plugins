@@ -172,8 +172,8 @@ export const COMMAND_RULES = [
     kind: 'destructive',
     re: /\bgit\s+(?:-[A-Za-z]\s+\S+\s+)*push\b[^\n]*(?:--force(?:-with-lease)?|\s-f(?:\s|$))/,
     reason: {
-      en: 'Force-pushing git history requires confirmation.',
-      fr: 'Forcer l’envoi de l’historique git demande confirmation.'
+      en: 'Replace the history of the code online, for everyone (git push --force).',
+      fr: 'Remplacer l’historique du code en ligne, pour tout le monde (git push --force).'
     }
   },
   {
@@ -182,8 +182,8 @@ export const COMMAND_RULES = [
     kind: 'destructive',
     re: /\bgit\s+(?:-[A-Za-z]\s+\S+\s+)*(?:reset\s+--hard|clean\s+-[A-Za-z]*f[A-Za-z]*d|clean\s+-[A-Za-z]*d[A-Za-z]*f)/,
     reason: {
-      en: 'Discarding uncommitted work with git reset --hard / git clean requires confirmation.',
-      fr: 'Effacer le travail non committé avec git reset --hard / git clean demande confirmation.'
+      en: 'Throw away code changes that were not saved. They cannot be brought back (git reset --hard / git clean).',
+      fr: 'Jeter des changements du code qui n’ont pas été enregistrés. Ils ne reviendront pas (git reset --hard / git clean).'
     }
   },
   {
@@ -192,8 +192,8 @@ export const COMMAND_RULES = [
     kind: 'destructive',
     re: /\b(?:DROP\s+(?:TABLE|DATABASE|SCHEMA)|TRUNCATE\s+TABLE)\b/i,
     reason: {
-      en: 'Destructive SQL statement (DROP/TRUNCATE) requires confirmation.',
-      fr: 'Requête SQL destructrice (DROP/TRUNCATE) soumise à confirmation.'
+      en: 'Empty or delete a table, or a whole database (DROP/TRUNCATE).',
+      fr: 'Vider ou supprimer une table, ou toute une base de données (DROP/TRUNCATE).'
     }
   },
   {
@@ -202,8 +202,8 @@ export const COMMAND_RULES = [
     kind: 'destructive',
     re: /(?:^|[;&|]\s*)sudo\s+/,
     reason: {
-      en: 'Elevated command (sudo) requires confirmation.',
-      fr: 'Commande avec droits administrateur (sudo) soumise à confirmation.'
+      en: 'Run a command with full rights over this computer (sudo).',
+      fr: 'Lancer une commande avec tous les droits sur cet ordinateur (sudo).'
     }
   },
   {
@@ -211,12 +211,42 @@ export const COMMAND_RULES = [
     action: 'ask',
     kind: 'destructive',
     re: /\brm\s+-[A-Za-z]*(?:r[A-Za-z]*f|f[A-Za-z]*r)[A-Za-z]*\s+/,
-    reason: {
-      en: 'Recursive forced deletion (rm -rf) requires confirmation.',
-      fr: 'Suppression récursive forcée (rm -rf) soumise à confirmation.'
-    }
+    reason: deletionReason
   }
 ]
+
+/**
+ * What a `rm -rf` deletes, in words a person can judge (R22-86): the names, never the command. A name is given only when every target of every `rm` was read for sure; anything else
+ * (a variable set elsewhere, a pattern, a substitution) says so, because a card that names less than what goes would get a yes for the wrong thing.
+ */
+function deletionReason (cmd) {
+  const vars = {}
+  for (const m of cmd.matchAll(/(?:^|[;&|\n]\s*)([A-Za-z_]\w*)=(?:"([^"$`\\]*)"|'([^']*)'|([^\s;&|"'$`\\]+))(?=\s*(?:[;&\n]|$))/g)) {
+    // Set or named anywhere else (a second value, « += », « for », « read »): its value is not known for sure.
+    vars[m[1]] = [...cmd.matchAll(new RegExp('(?<![$\\w]|\\$\\{)' + m[1] + '(?!\\w)', 'g'))].length === 1 ? m[2] ?? m[3] ?? m[4] : null
+  }
+  const names = []; let sure = !/[<>]\(|\bxargs\b|-exec\b|\beval\b|\b(?:ba|z|da)?sh\s+-c\b/.test(cmd)
+  for (const m of cmd.matchAll(/\brm\s+([^;&|\n]*)/g)) {
+    for (const w of m[1].trim().split(/\s+(?=(?:[^"']|"[^"]*"|'[^']*')*$)/)) {
+      if (w === '' || w === '2>/dev/null' || /^-[A-Za-z-]*$/.test(w)) continue
+      if (!/^(?:"[^"]*"|'[^']*'|[^"'<>]+)$/.test(w)) { sure = false; continue }
+      const quoted = /^["']/.test(w); let v = quoted ? w.slice(1, -1) : w
+      const ref = w[0] === "'" ? null : /^\$\{?([A-Za-z_]\w*)\}?$/.exec(v)
+      if (ref) v = vars[ref[1]] ?? ''
+      if (/^\.{0,2}\/?$/.test(v) || v.length > 200 || (ref && !quoted && /[\s*?[]/.test(v)) || (w[0] !== "'" && !ref && /[$`\\]/.test(v)) || (!quoted && !ref && /[*?[\]{}]/.test(v))) { sure = false; continue }
+      names.push(v)
+    }
+  }
+  const end = { en: 'This cannot be undone.', fr: 'C’est définitif.' }
+  if (!sure || names.length === 0) return { en: 'Delete files or folders for good; which ones is in the command below. ' + end.en, fr: 'Supprimer des fichiers ou des dossiers ; lesquels est écrit dans la commande ci-dessous. ' + end.fr }
+  // The folder's own name, with what holds it when the path is short enough to matter (« / », « ~/Documents »).
+  const short = names.map((n) => { const parts = n.replace(/\/+$/, '').split('/').filter(Boolean); return parts.length > 3 ? '…/' + parts.slice(-2).join('/') : n })
+  const list = short.slice(0, 3).join(', '), more = short.length - 3
+  return {
+    en: 'Delete for good: ' + list + (more > 0 ? ' and ' + more + ' more' : '') + '. ' + end.en,
+    fr: 'Supprimer : ' + list + (more > 0 ? ' et ' + more + ' de plus' : '') + '. ' + end.fr
+  }
+}
 
 /** Classifies a shell command into block / ask / allow. Pure function. */
 export function scanCommand (command, { blockSecrets = true } = {}) {
@@ -252,7 +282,7 @@ export function scanCommand (command, { blockSecrets = true } = {}) {
 
   for (const rule of COMMAND_RULES) {
     if (rule.re.test(cmd)) {
-      return { action: rule.action, ruleId: rule.id, kind: rule.kind, reason: rule.reason }
+      return { action: rule.action, ruleId: rule.id, kind: rule.kind, reason: typeof rule.reason === 'function' ? rule.reason(cmd) : rule.reason }
     }
   }
   return { action: 'allow', ruleId: null, kind: null, reason: null }
