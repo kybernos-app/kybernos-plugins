@@ -4635,7 +4635,7 @@ window.__ModuleLoader__.load({
           // the kaby-activity preset: its titles, lines and rules
           'Tasks done': 'Tâches faites', 'Done without a hitch': 'Faites sans accroc', 'AI cost': 'Coût IA', Failures: 'Échecs', 'Waiting for your yes': 'À valider', 'Where people reach Kaby': 'Par où on parle à Kaby', 'Live journal': 'Journal en direct',
           Teams: 'Équipes', Models: 'Modèles', 'Where Kaby acts': 'Là où Kaby agit', Governance: 'Gouvernance', Waiting: 'En attente',
-          '{v} tools run': '{v} outils lancés', 'no refusal, no failure': 'sans refus ni échec', 'at public prices, {v} unpriced': 'aux prix publics, {v} sans prix', '{v} of them automations': 'dont {v} automatisations',
+          '{v} tools run': '{v} outils lancés', '{v} with no refusal, no failure': '{v} sans refus ni échec', 'at public prices, {v} unpriced': 'aux prix publics, {v} sans prix', '{v} of them automations': 'dont {v} automatisations',
           Requests: 'Demandes', 'Tokens per model': 'Tokens par modèle', 'Automation runs': 'Exécutions des automatisations', 'Lessons per AI Agent Team': 'Leçons par équipe', 'Connector calls': 'Appels aux apps',
           runs: 'exécutions', run: 'exécution', actions: 'actions', action: 'action', tokens: 'tokens',
           'Who does what, live': 'Qui fait quoi, en direct', 'What Kaby saves you': 'Ce que Kaby te fait gagner', 'Who does what': 'Qui fait quoi',
