@@ -33,6 +33,7 @@ const world = (options = {}) => {
     io: { mkdir: () => { if (options.diskFull === true) throw new Error('ENOSPC') }, writeFile: (f, b) => { disk.set(f, b) } },
     now: () => new Date('2026-12-08T10:04:05.678Z')
   }
+  if (options.confirmPaid !== undefined) deps.confirmPaid = options.confirmPaid
   return { tool: videoTool(deps), disk, calls }
 }
 
@@ -178,6 +179,14 @@ ok('the gate shows the video, not the arguments', videoShown({ prompt: 'waves', 
     assert.equal(calls.length, 2)
     ok('HeyGen 15s: four ordered files, explicit approval with price, no unsupported sends', true)
   } finally { await fs.rm(root, { recursive: true, force: true }) }
+}
+{
+  const asked = []
+  const no = world({ confirmPaid: async (...x) => { asked.push(x.slice(1)); return false } })
+  const r = await no.tool.execute({ prompt: 'waves', seconds: 3, model: 'veo-std' })
+  ok('a paid clip asks with the model, the length and the price; a no sends nothing', r.ok === false && no.calls.generate.length === 0 && asked.length === 1 && /veo-std · 3 s · 4\.80 USD/.test(asked[0][1]), { asked, r })
+  const yes = world({ confirmPaid: async () => true })
+  ok('...a yes makes it', (await yes.tool.execute({ prompt: 'waves', seconds: 3, model: 'veo-std' })).ok === true && yes.calls.generate.length === 1)
 }
 if (fail > 0) { console.log(fail + ' failed'); process.exit(1) }
 console.log('all passed')

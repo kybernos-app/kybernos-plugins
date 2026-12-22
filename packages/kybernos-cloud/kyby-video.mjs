@@ -197,6 +197,13 @@ export function videoTool (deps) {
         } catch { /* No fresh quote: stop. */ }
         if (exec?.signal?.aborted || current?.resolution !== picked.resolution || (refs ? current.referenceUsd : current.usd) !== unit) return fail('The supported model or price could not be reconfirmed. Nothing was sent.')
       }
+      // The longer or referenced clips asked above; every other paid clip asks when « Ask before a paid image or video » is on.
+      else if (!inStudio && Number(unit) !== 0 && typeof deps.confirmPaid === 'function') {
+        const name = dataLine(model, 60)
+        let yes = false
+        try { yes = await deps.confirmPaid(exec, 'create_video', name + ' · ' + seconds + ' s · ' + quote + ' USD.', name + ' · ' + seconds + ' s · ' + quote.replace('.', ',') + ' USD.') } catch { /* No approval channel: stop. */ }
+        if (yes !== true || exec?.signal?.aborted) return fail('The person did not allow this video. Nothing was sent and nothing was charged. Do not retry.')
+      }
       let finishShot
       if (inStudio) {
         try {

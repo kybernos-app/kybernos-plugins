@@ -259,6 +259,15 @@ export function imageTool (deps) {
       if (chosen.error !== undefined) return fail(chosen.error)
       const model = chosen.model
 
+      const listed = available !== null ? available.find((m) => m.id === model) : undefined
+      if (typeof deps.confirmPaid === 'function' && !(listed !== undefined && listed.usd !== null && Number(listed.usd) === 0)) {
+        const quote = listed !== undefined && listed.usd !== null ? costOf(listed.usd, n) : null
+        const name = dataLine(model, 60)
+        let yes = false
+        try { yes = await deps.confirmPaid(exec, 'create_image', n + (n > 1 ? ' pictures' : ' picture') + ' with ' + name + (quote !== null ? ', ' + quote + ' USD.' : ', price not known.'), n + (n > 1 ? ' images' : ' image') + ' avec ' + name + (quote !== null ? ', ' + quote.replace('.', ',') + ' USD.' : ', prix inconnu.')) } catch (e) { yes = false }
+        if (yes !== true || (exec && exec.signal && exec.signal.aborted)) return fail('The person did not allow this picture. Nothing was sent and nothing was charged. Do not retry.')
+      }
+
       let res
       try { res = await deps.generate({ model, prompt, n, size }, exec) } catch (e) { res = { status: 0, body: null } }
       if (res === null || res === undefined || res.status !== 200) {

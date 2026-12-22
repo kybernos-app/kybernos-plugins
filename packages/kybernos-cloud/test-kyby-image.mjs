@@ -40,6 +40,7 @@ const world = (options = {}) => {
   }
   if (options.keep !== undefined) deps.keep = async (file) => { kept.push(file); return options.keep(file) }
   if (options.recommend !== undefined) deps.recommend = options.recommend
+  if (options.confirmPaid !== undefined) deps.confirmPaid = options.confirmPaid
   return { tool: imageTool(deps), disk, calls, kept }
 }
 
@@ -261,6 +262,21 @@ ok('the question is the picture asked for, never the arguments, and it is cut an
   const r = await w.tool.execute({ prompt: 'a minimalist bakery logo' }, {})
   ok('without a model and with AI Routing, create_image asks the user among the top 3 in AI Routing order and generates nothing',
     r.ok === false && w.calls.generate.length === 0 && /1\. recraft-v4[\s\S]*2\. flux-pro[\s\S]*3\. flux-klein/.test(r.text) && !/seedream/.test(r.text), r.text)
+}
+
+// « Ask before a paid image or video » (recette 2026-12-22: the switch was on, and nothing read it).
+{
+  const asked = []
+  const no = world({ confirmPaid: async (...x) => { asked.push(x.slice(1)); return false } })
+  const r = await no.tool.execute({ prompt: 'a red cube', model: 'flux-2-dev', n: 3 }, {})
+  ok('a paid picture asks with the model and the whole price; a no sends nothing', r.ok === false && no.calls.generate.length === 0 && asked.length === 1 && asked[0][0] === 'create_image' && /3 pictures with flux-2-dev, 0\.09 USD/.test(asked[0][1]) && /0,09 USD/.test(asked[0][2]) && /nothing was charged/.test(r.text), { asked, r })
+  const lost = world({ confirmPaid: async () => { throw new Error('no channel') } })
+  ok('...nobody to ask is a no', (await lost.tool.execute({ prompt: 'a red cube', model: 'flux-2-dev' }, {})).ok === false && lost.calls.generate.length === 0)
+  const yes = world({ confirmPaid: async () => true })
+  ok('...a yes makes it, once', (await yes.tool.execute({ prompt: 'a red cube', model: 'flux-2-dev' }, {})).ok === true && yes.calls.generate.length === 1)
+  let free = 0
+  const libre = world({ catalogue: { status: 200, body: { data: [{ id: 'free-pic', kind: 'image', unit_pricing: { unit: 'image', usd: '0' } }] } }, confirmPaid: async () => { free += 1; return false } })
+  ok('...a free model asks nothing', (await libre.tool.execute({ prompt: 'a red cube', model: 'free-pic' }, {})).ok === true && free === 0)
 }
 
 console.log(fail === 0 ? '\nall good' : `\n${fail} failed`)

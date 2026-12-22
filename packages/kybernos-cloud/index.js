@@ -5817,7 +5817,30 @@ const mountKabyImages = (ctx) => {
     return apiFetch(path, { method, token, base: api, ...(body === undefined ? {} : { body }), ...(timeoutMs === undefined ? {} : { timeoutMs }) })
   }
   const call = (method, path, body, timeoutMs) => (onComputer() ? viaComputer : viaAccount)(method, path, body, timeoutMs)
+  /** One yes in this chat for one paid picture or video. False with nobody to answer. */
+  const askSpend = async (exec, toolName, reason, reasonFr) => {
+    if (!exec?.agent) return false
+    const approval = ctx.get('approval')
+    if (!approval) return false
+    // Full access rejects native cards. Ask only in this chat, never for the whole turn.
+    if (approval.effectivePolicy?.(exec.agent.session) === 'never') {
+      const sessionId = chatRootOf(ctx, exec.agent.id)
+      if (!sessionId) return false
+      const outcome = await connectorAsks.ask({ sessionId, text: { en: reason, fr: reasonFr }, signal: exec.signal })
+      return outcome === 'allowed'
+    }
+    const answer = await approval.request({ agent: exec.agent, toolName, callId: exec.callId, reason, displayReason: { en: reason, fr: reasonFr }, signal: exec.signal })
+    return answer === 'allowed-once'
+  }
+  /** « Ask before a paid image or video » (Settings › AI Routing, on unless turned off): the switch was shown and nothing read it (recette 2026-12-22). A cloud computer's task has its own gate and
+   *  an automation was approved as a whole: neither is asked here. */
+  const confirmPaid = async (exec, toolName, reason, reasonFr) => {
+    if (onComputer() || inAutomationRun(exec?.agent)) return true
+    try { if (JSON.parse(readFileSync(join(dshHome(), 'kybernos', 'settings.json'), 'utf8')).routingAskPaidMedia === false) return true } catch (e) { /* no settings yet: it asks */ }
+    return askSpend(exec, toolName, reason, reasonFr)
+  }
   const deps = {
+    confirmPaid,
     models: () => call('GET', '/v1/models'),
     generate: (body) => call('POST', '/v1/images/generations', body, IMAGE_TIMEOUT_MS),
     // The folder a relative path starts from, as the engine resolves it for this chat (it follows a change of folder).
@@ -5862,20 +5885,7 @@ const mountKabyImages = (ctx) => {
   const videoDeps = {
     ...deps,
     referenceFs: fsPromises,
-    async confirmVideo (exec, reason, reasonFr) {
-      if (!exec?.agent || onComputer() || inAutomationRun(exec.agent)) return false
-      const approval = ctx.get('approval')
-      if (!approval) return false
-      // Full access rejects native cards. Ask only in this chat, never for the whole turn.
-      if (approval.effectivePolicy?.(exec.agent.session) === 'never') {
-        const sessionId = chatRootOf(ctx, exec.agent.id)
-        if (!sessionId) return false
-        const outcome = await connectorAsks.ask({ sessionId, text: { en: reason, fr: reasonFr }, signal: exec.signal })
-        return outcome === 'allowed'
-      }
-      const answer = await approval.request({ agent: exec.agent, toolName: 'create_video', callId: exec.callId, reason, signal: exec.signal })
-      return answer === 'allowed-once'
-    },
+    confirmVideo: (exec, reason, reasonFr) => (onComputer() || inAutomationRun(exec?.agent) ? false : askSpend(exec, 'create_video', reason, reasonFr)),
     generate: (body) => call('POST', '/v1/videos/generations', body, VIDEO_TIMEOUT_MS),
     async download (url) {
       const res = await fetch(url, { signal: AbortSignal.timeout(VIDEO_DOWNLOAD_TIMEOUT_MS), redirect: 'follow' })
