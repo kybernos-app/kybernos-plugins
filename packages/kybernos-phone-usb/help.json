@@ -23,7 +23,7 @@
     "page": true
   },
   "good": {
-      "fr": "Chaque chat garde son propre choix ; débrancher, passer hors ligne ou redémarrer le révoque. L’installation, la désinstallation et les commandes système demandent toujours ta validation.",
-      "en": "Each chat keeps its own choice; unplugging, going offline or restarting revokes it. Installing, uninstalling and system commands always ask for your approval."
+    "fr": "Pour arrêter l’accès, choisis Désactivé dans ce chat. Une déconnexion détectée ou un redémarrage de Kaby annule le choix. Les demandes de validation se règlent dans Android USB.",
+    "en": "Choose Off in this chat to stop access. A detected disconnect or a Kaby restart clears the selection. Manage approval prompts in Android USB settings."
   }
 }
