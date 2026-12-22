@@ -910,6 +910,8 @@ window.__ModuleLoader__.load(((m) => {
         rfpErrUnknown: 'Le serveur n’a pas répondu correctement : impossible de dire si le code a été utilisé. Réessaie ; s’il l’a été, ce sera dit.',
         rfpErrBrowser: 'Le serveur demande de le faire depuis le web : ouvre la page Parrainage.',
         rfpOpenWeb: 'Ouvrir sur le web',
+        rfpOnWebTitle: 'Ton lien de parrainage est sur ton compte',
+        rfpOnWeb: 'Un ordinateur cloud n’y a pas accès. Ouvre la page Parrainage sur le web pour copier ton lien.',
         kyGuidNote: 'La consigne de ton métier, ajoutée aux nouvelles conversations. Tu peux la modifier ou la retirer : c’est une consigne, pas une garantie.',
         kyGuidReset: 'Texte du métier',
         kyGuidRemove: 'Retirer',
@@ -1781,6 +1783,8 @@ window.__ModuleLoader__.load(((m) => {
         rfpErrUnknown: 'The server did not answer properly, so we cannot tell whether the code was used. Try again: if it was used, you will be told.',
         rfpErrBrowser: 'The server asks for this to be done on the web: open the Referral page.',
         rfpOpenWeb: 'Open on the web',
+        rfpOnWebTitle: 'Your referral link is on your account',
+        rfpOnWeb: 'A cloud computer cannot read it. Open the Referral page on the web to copy your link.',
         kyGuidNote: 'The instruction of your field, added to new chats. Edit it or remove it: it is an instruction, not a guarantee.',
         kyGuidReset: 'Use the field’s text',
         kyGuidRemove: 'Remove',
@@ -2446,7 +2450,7 @@ body:not([data-ds-dark-theme]) .kbl-tag.on{color:var(--kybernos-ok-ink,#166534)}
 .rfp-both{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:520px}
 .rfp-side{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;background:var(--dsw-alias-bg-layer-1,transparent);border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.25));font-size:13px;color:var(--dsw-alias-label-secondary)}
 .rfp-side b{color:var(--dsw-alias-label-primary);font-size:14px}
-.rfp-cta{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.rfp-cta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
 .kbl-btn.rfp-big{height:42px;padding:0 26px;font-size:15px;font-weight:600}
 .rfp-mode{display:inline-flex;padding:3px;border-radius:999px;background:var(--dsw-alias-bg-layer-1,rgba(127,127,127,.1));border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.25))}
 .rfp-mode button{border:none;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;padding:5px 14px;border-radius:999px;cursor:pointer}
@@ -3672,6 +3676,248 @@ ${PADLOCK_CSS}
       return { left: Math.max(8, Math.min(Math.round(cardRect.left), viewportWidth - width - 8)), bottom, width, maxHeight: Math.max(160, viewportHeight - bottom - 8) }
     }
     // <teams-menu:end>
+
+    // ── The « To approve » page: the one thread (approvals-thread.mjs) ────────────────────────────────────────────────────────────────────────
+    // Everything that waits for the person, from every circuit, in one list. The host keeps nothing it does not have to and decides nothing; this page shows what it reads word for word and
+    // sends the person's own click back. « Approve » starts a few seconds during which « Do not send » really stops it: the host holds it, not this page.
+    const APPROVALS_ID = 'approvals'
+    const APPROVALS_READ_MS = 5000
+    /** A tap this soon after the list moved was meant for what was there before (a thumb on a phone). */
+    const APPROVALS_STILL_MS = 400
+    const APPROVALS_CSS = `
+.kbap{color:var(--dsw-alias-label-primary);font-size:13.5px;line-height:1.5;display:flex;flex-direction:column;gap:14px;min-width:0;max-width:860px;margin:0 auto;width:100%}
+.kbap *{box-sizing:border-box}
+.kbap button,.kbap input{font:inherit}
+.kbap p,.kbap h1,.kbap h2,.kbap dl,.kbap dd,.kbap ol{margin:0;padding:0}
+.kbap ol{list-style:none;display:flex;flex-direction:column;gap:12px}
+.kbap :focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.kbap-mut{color:var(--dsw-alias-label-secondary)}
+.kbap-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.kbap-tab{min-height:34px;padding:0 13px;border-radius:17px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.kbap-tab[aria-selected="true"]{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-weight:600}
+.kbap-n{margin-inline-start:6px;font-variant-numeric:tabular-nums}
+.kbap-card{border:1px solid var(--dsw-alias-border-l2);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:11px;background:var(--dsw-alias-bg-base)}
+.kbap-top{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.kbap-top>div{min-width:0}
+.kbap-card h2{font-size:16px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.kbap-bd{flex:none;border-radius:11px;padding:2px 9px;font-size:12px;line-height:18px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);white-space:nowrap}
+.kbap-bd[data-tone="soon"]{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#c98216) 16%,transparent);color:var(--dsw-alias-label-primary)}
+.kbap-bd[data-tone="good"]{background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#2e8b57) 16%,transparent);color:var(--dsw-alias-label-primary)}
+.kbap-bd[data-tone="bad"]{background:color-mix(in srgb,var(--dsw-alias-state-error-primary,#d92d20) 14%,transparent);color:var(--dsw-alias-label-primary)}
+.kbap-facts{display:grid;grid-template-columns:minmax(90px,max-content) 1fr;gap:5px 14px}
+.kbap-facts dt{color:var(--dsw-alias-label-secondary)}
+.kbap-facts dd{overflow-wrap:anywhere;font-weight:550}
+.kbap-facts s{font-weight:400;color:var(--dsw-alias-label-secondary);margin-inline-end:7px}
+.kbap-text{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;padding:11px 13px;border-radius:10px;background:var(--dsw-alias-bg-layer-1,var(--dsw-alias-bg-layer-2))}
+.kbap-acts{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.kbap-btn{min-height:36px;padding:0 15px;border-radius:10px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font-weight:550;cursor:pointer}
+.kbap-btn:hover{background:var(--dsw-alias-bg-layer-2)}
+.kbap-btn[data-main="true"]{background:var(--dsw-alias-brand-primary);border-color:transparent;color:var(--dsw-alias-label-primary-foreground,#fff);font-weight:650}
+.kbap-btn:disabled{opacity:.55;cursor:default}
+.kbap-in{min-height:36px;min-width:0;padding:0 11px;border-radius:10px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:inherit}
+.kbap-why{flex:1 1 220px}
+.kbap-go{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.kbap-line{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:12px 2px;border-bottom:1px solid var(--dsw-alias-border-l1,var(--dsw-alias-border-l2))}
+.kbap-line>div{min-width:0;overflow-wrap:anywhere}
+.kbap ol.kbap-lines{gap:0}
+.kbap-rule{display:flex;gap:10px;align-items:center;flex-wrap:wrap;min-height:40px}
+.kbap-rule input[type="checkbox"]{width:18px;height:18px;flex:none}
+.kbap-rule input[type="number"]{width:76px}
+.kbap .kbap-note{padding:10px 13px;border-radius:10px;background:var(--dsw-alias-bg-layer-2)}
+@media (max-width:640px){.kbap-card{padding:14px}.kbap-btn,.kbap-tab,.kbap-in{min-height:44px}.kbap-card .kbap-acts .kbap-btn{flex:1 1 auto}.kbap-top{flex-wrap:wrap}.kbap-facts{grid-template-columns:1fr;gap:0}.kbap-facts dd{margin-bottom:7px}}
+`
+    /** `{ Page, watch }`. `lang()` is the language of the app; `call(method, path, body)` reaches the host. */
+    const makeApprovals = ({ lang, call, now = () => Date.now() }) => {
+      const fe = (fr, en) => (lang() === 'fr' ? fr : en)
+      const say = (v) => (typeof v === 'string' ? v : v !== null && typeof v === 'object' ? String((lang() === 'fr' ? v.fr : v.en) ?? v.en ?? '') : '')
+      const fold = (s) => String(s).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+      const clock = (at) => new Date(at).toLocaleTimeString(lang(), { hour: '2-digit', minute: '2-digit' })
+      const dayOf = (at) => { const d = new Date(at); d.setHours(0, 0, 0, 0); return d.getTime() }
+      /** « today at 18:00 », « Thursday at 18:00 », « 8 January at 09:00 ». */
+      const when = (at, t) => {
+        const days = Math.round((dayOf(at) - dayOf(t)) / 86400000)
+        const day = days === 0 ? fe('aujourd’hui', 'today') : days === 1 ? fe('demain', 'tomorrow') : days === -1 ? fe('hier', 'yesterday')
+          : new Date(at).toLocaleDateString(lang(), Math.abs(days) < 7 && days > 0 ? { weekday: 'long' } : { day: 'numeric', month: 'long' })
+        return day + fe(' à ', ' at ') + clock(at)
+      }
+      const minutes = (item, t) => Math.max(1, Math.ceil((item.expiresAt - t) / 60000))
+      const agentName = (x) => (x.agent === null || x.agent === undefined || x.agent === 'main' ? 'Kaby' : String(x.agent))
+      const outside = (item) => ['sends', 'computers', 'connectors'].indexOf(item.source) >= 0
+      const failed = (code) => ({
+        late: fe('Trop tard : la demande a expiré ou a reçu une réponse ailleurs. Rien n’est parti d’ici.', 'Too late: the request ran out or was answered elsewhere. Nothing left from here.'),
+        changed: fe('Le contenu a changé entre-temps. Rien n’a été fait.', 'The content changed in the meantime. Nothing was done.'),
+        not_from_page: fe('La demande a changé depuis que tu l’as lue. Relis-la avant de répondre.', 'The request changed since you read it. Read it again before you answer.'),
+        unreachable: fe('Pas de réponse du serveur. Rien n’a été fait, réessaie.', 'The server did not answer. Nothing was done, try again.'),
+      }[code] || fe('Ça n’a pas marché. Rien n’a été fait.', 'It did not work. Nothing was done.'))
+      /** What the person reads first: the soonest deadline; without one, last. */
+      const order = { deadline: (a, b) => (a.expiresAt || Infinity) - (b.expiresAt || Infinity), arrival: (a, b) => (b.at || 0) - (a.at || 0) }
+      const wordsOf = (x) => fold([say(x.title), say(x.module), say(x.text), agentName(x), x.reason, ...(x.facts || []).flatMap((f) => [say(f.label), say(f.was), say(f.now)])].filter(Boolean).join(' '))
+      const pick = (items, bar) => {
+        const q = fold((bar.query || '').trim())
+        const groups = bar.groups || {}
+        const inGroup = (id, v) => !Array.isArray(groups[id]) || groups[id].length === 0 || groups[id].indexOf(v) >= 0
+        const rows = items.filter((x) => (q === '' || wordsOf(x).includes(q)) && inGroup('module', say(x.module)) && inGroup('agent', agentName(x)) && inGroup('outcome', x.outcome))
+        if (bar.sort === undefined) return rows
+        const by = [...rows].sort(order[bar.sort] || order.deadline)
+        return bar.dir === (bar.sort === 'arrival' ? 'asc' : 'desc') ? by.reverse() : by
+      }
+      const facet = (id, label, items, of) => {
+        const counts = new Map()
+        for (const x of items) counts.set(of(x), (counts.get(of(x)) || 0) + 1)
+        return { id, label, options: [...counts].map(([v, count]) => ({ id: v, label: v, count })) }
+      }
+      const Bar = ({ kit, state, onUpdate, placeholder, groups, sorts }) => (kit !== null && typeof kit.KbToolbar === 'function'
+        ? h(kit.KbToolbar, { state, onUpdate, hideView: true, showFav: false, searchPlaceholder: placeholder, facets: { groups }, ...(sorts === undefined ? { hideSort: true } : { sortOptions: sorts }) })
+        : h('input', { type: 'search', className: 'kbap-in', value: state.query, 'aria-label': placeholder, placeholder, onChange: (e) => onUpdate({ query: e.target.value }) }))
+
+      const Card = ({ item, t, act, still }) => {
+        const [refusing, setRefusing] = React.useState(false)
+        const [why, setWhy] = React.useState('')
+        const [busy, setBusy] = React.useState(false)
+        const [error, setError] = React.useState('')
+        const title = 'kbap-' + item.key
+        const send = async (path, body) => { setBusy(true); setError(''); const r = await act(path, { key: item.key, ...body }); setBusy(false); if (r.ok !== true) setError(failed(r.error)); else setRefusing(false) }
+        const approve = (decision) => (e) => {
+          // a click a script made, or one that was meant for what stood here a moment ago
+          if ((e.nativeEvent && e.nativeEvent.isTrusted === false) || !still()) return
+          send('answer', { decision, nonce: item.nonce })
+        }
+        const secs = item.leavesAt === undefined ? 0 : Math.max(0, Math.ceil((item.leavesAt - t) / 1000))
+        const soon = Number.isFinite(item.expiresAt) && item.expiresAt - t < 3600000
+        const text = say(item.text)
+        return h('li', { className: 'kbap-card', 'data-kb': 'approval', 'data-id': item.key, 'aria-labelledby': title },
+          h('div', { className: 'kbap-top' },
+            h('div', null, h('h2', { id: title }, say(item.title)),
+              h('p', { className: 'kbap-mut' }, [say(item.module), agentName(item) + (item.person ? fe(', pour ', ', for ') + item.person : ''), item.via === 'automation' ? fe('par une automatisation', 'by an automation') : '', item.at ? when(item.at, t) : ''].filter((x) => x !== '').join(' · '))),
+            Number.isFinite(item.expiresAt) ? h('span', { className: 'kbap-bd', 'data-kb': 'approval-deadline', ...(soon ? { 'data-tone': 'soon' } : {}) }, soon ? fe('Encore ' + minutes(item, t) + ' min', minutes(item, t) + ' min left') : fe('Avant ', 'Before ') + when(item.expiresAt, t)) : null),
+          (item.facts || []).length > 0 ? h('dl', { className: 'kbap-facts' }, item.facts.map((f, i) => h(React.Fragment, { key: i }, h('dt', null, say(f.label)),
+            h('dd', null, f.was ? h('s', null, say(f.was)) : null, f.now ? say(f.now) : fe('vide', 'empty'))))) : null,
+          text !== '' ? h('div', { className: 'kbap-text', 'data-kb': 'approval-text', tabIndex: 0, role: 'group', 'aria-label': fe('Le contenu exact', 'The exact content') }, text) : null,
+          (item.files || []).length > 0 ? h('p', null, h('b', null, fe('Fichiers : ', 'Files: ')), item.files.map((f) => f.name + (f.size === null ? '' : ' (' + Math.max(1, Math.round(f.size / 1024)) + ' ' + fe('Ko', 'KB') + ')')).join(', ')) : null,
+          item.reason ? h('p', null, h('b', null, fe('Motif donné par l’agent : ', 'The agent’s reason: ')), item.reason) : null,
+          h('p', { className: 'kbap-mut' }, item.why ? fe('Pourquoi cette demande : ', 'Why you are asked: ') + say(item.why) + ' ' : '',
+            Number.isFinite(item.expiresAt) ? (outside(item) ? fe('Sans réponse, rien ne part.', 'Without an answer, nothing is done.') : fe('Sans réponse, rien ne change.', 'Without an answer, nothing changes.')) : ''),
+          item.leavesAt !== undefined
+            ? h('div', { className: 'kbap-go' }, h('p', { role: 'status', 'data-kb': 'approval-leaving' }, secs > 0 ? fe('Approuvé. Ça part dans ' + secs + ' s.', 'Approved. It leaves in ' + secs + ' s.') : fe('C’est en train de partir.', 'It is leaving now.')),
+              h('button', { type: 'button', className: 'kbap-btn', 'data-kb': 'approval-stop', disabled: busy || secs === 0, onClick: () => send('stop', {}) }, fe('Ne pas lancer', 'Do not send')))
+            : refusing
+              ? h('form', { className: 'kbap-acts', onSubmit: (e) => { e.preventDefault(); send('answer', { decision: 'denied', reason: why }) } },
+                h('input', { className: 'kbap-in kbap-why', autoFocus: true, value: why, maxLength: 300, 'data-kb': 'approval-why', 'aria-label': fe('Motif du refus, facultatif', 'Why you refuse, optional'), placeholder: fe('Pourquoi ? (facultatif)', 'Why? (optional)'), onChange: (e) => setWhy(e.target.value), onKeyDown: (e) => { if (e.key === 'Escape') setRefusing(false) } }),
+                h('button', { type: 'submit', className: 'kbap-btn', 'data-main': 'true', 'data-kb': 'approval-refuse-send', disabled: busy }, fe('Refuser', 'Refuse')),
+                h('button', { type: 'button', className: 'kbap-btn', onClick: () => setRefusing(false) }, fe('Retour', 'Back')))
+              : h('div', { className: 'kbap-acts' },
+                h('button', { type: 'button', className: 'kbap-btn', 'data-main': 'true', 'data-kb': 'approval-allow', disabled: busy, 'aria-describedby': title, onClick: approve('allowed') }, fe('Approuver', 'Approve')),
+                item.turn === true ? h('button', { type: 'button', className: 'kbap-btn', 'data-kb': 'approval-allow-turn', disabled: busy, onClick: approve('allowed_turn') }, fe('Approuver jusqu’à la fin de ce travail', 'Approve until this work ends')) : null,
+                h('button', { type: 'button', className: 'kbap-btn', 'data-kb': 'approval-refuse', disabled: busy, 'aria-describedby': title, onClick: () => setRefusing(true) }, fe('Refuser', 'Refuse'))),
+          error !== '' ? h('p', { className: 'kbap-note', role: 'alert' }, error) : null)
+      }
+
+      const OUTCOME = { approved: ['good', () => fe('Approuvé et fait', 'Approved and done')], denied: ['', () => fe('Refusé', 'Refused')], expired: ['', () => fe('Expiré, rien n’a été fait', 'Ran out, nothing was done')], failed: ['bad', () => fe('Approuvé, pas fait', 'Approved, not done')] }
+      const Done = ({ d, t }) => {
+        const [tone, word] = OUTCOME[d.outcome] || ['', () => '']
+        return h('li', { className: 'kbap-line', 'data-kb': 'approval-done', 'data-outcome': d.outcome },
+          h('div', null, h('b', null, d.title ? say(d.title) : say(d.module)), h('p', { className: 'kbap-mut' }, [say(d.module), agentName(d), when(d.at, t), d.by && d.by.name ? fe('réponse de ', 'answered by ') + d.by.name : ''].filter((x) => x !== '').join(' · ')),
+            d.reason ? h('p', null, fe('Motif : ', 'Why: ') + d.reason) : null, d.error ? h('p', { className: 'kbap-mut' }, failed(d.error)) : null),
+          h('span', { className: 'kbap-bd', ...(tone === '' ? {} : { 'data-tone': tone }) }, word()))
+      }
+
+      const Rules = ({ rules, save }) => {
+        const r = rules.products
+        const number = (key, max, before, after) => {
+          const on = r[key] !== null
+          return h('div', { className: 'kbap-rule' }, h('input', { type: 'checkbox', id: 'kbap-r-' + key, 'data-kb': 'rule-' + key, checked: on, onChange: () => save({ [key]: on ? null : (key === 'price' ? 20 : 10) }) }), h('label', { htmlFor: 'kbap-r-' + key }, before),
+            h('input', { type: 'number', className: 'kbap-in', min: 1, max, step: 1, disabled: !on, key: String(r[key]), defaultValue: on ? r[key] : '', 'aria-label': before + ' ' + after, 'data-kb': 'rule-' + key + '-n',
+              onBlur: (e) => { const v = Number(e.target.value); if (Number.isInteger(v) && v >= 1 && v <= max) { if (v !== r[key]) save({ [key]: v }) } else e.target.value = r[key] ?? '' }, onKeyDown: (e) => { if (e.key === 'Enter') e.target.blur() } }), after)
+        }
+        const yes = (key, text) => h('div', { className: 'kbap-rule' }, h('input', { type: 'checkbox', id: 'kbap-r-' + key, 'data-kb': 'rule-' + key, checked: r[key], onChange: () => save({ [key]: !r[key] }) }), h('label', { htmlFor: 'kbap-r-' + key }, text))
+        return h('section', { className: 'kbap', 'data-kb': 'approval-rules' },
+          r ? h('div', { className: 'kbap-card' }, h('h2', null, fe('Produits : un agent te demande avant de…', 'Products: an agent asks you before it…')),
+            number('price', 100, fe('baisser un prix de', 'lowers a price by'), fe('% ou plus', '% or more')), number('stock', 1000000, fe('changer un stock de', 'moves a stock by'), fe('unités ou plus', 'units or more')),
+            yes('sale', fe('mettre un produit en vente', 'puts a product on sale')), yes('remove', fe('retirer un produit de la vente ou le supprimer', 'takes a product off sale or deletes it')),
+            h('p', { className: 'kbap-mut' }, fe('Plusieurs petites baisses dans la même journée comptent ensemble. Tes propres changements ne demandent rien.', 'Several small changes in one day count together. Your own changes ask nothing.')))
+            : h('p', { className: 'kbap-mut' }, fe('Les règles des produits apparaissent ici quand l’app Produits est installée.', 'The rules of the products show here once the Products app is there.')),
+          h('p', { className: 'kbap-mut' }, fe('Un agent ne peut ni répondre ici, ni changer ces règles.', 'An agent can neither answer here nor change these rules.')))
+      }
+
+      const Page = (props) => {
+        const kit = props !== null && props !== undefined && props.toolbar ? props.toolbar : null
+        const [data, setData] = React.useState(null)
+        const [down, setDown] = React.useState(false)
+        const [tab, setTab] = React.useState('wait')
+        const [bar, setBar] = React.useState({ query: '', sort: 'deadline', dir: 'asc', groups: {} })
+        const [past, setPast] = React.useState({ query: '', groups: {} })
+        const [note, setNote] = React.useState('')
+        const [t, setT] = React.useState(now())
+        const left = React.useRef(new Set())
+        const asked = React.useRef(0)
+        const moved = React.useRef({ keys: '', at: 0 })
+        const read = React.useCallback(async () => {
+          asked.current += 1
+          const mine = asked.current
+          const r = await call('GET', '/approvals')
+          if (mine !== asked.current) return
+          if (r.ok !== true) { setDown(true); return }
+          setDown(false)
+          // the host's clock tells the time left, whatever the computer's own says
+          r.skew = r.now - now()
+          const keys = new Set(r.items.map((i) => i.key))
+          for (const key of left.current) {
+            if (keys.has(key)) continue
+            left.current.delete(key)
+            const d = r.done.find((x) => x.key === key)
+            setNote(d === undefined || d.outcome === 'approved' ? fe('C’est fait : ', 'Done: ') + say(d && d.title) : failed(d.error))
+          }
+          for (const i of r.items) if (i.leavesAt !== undefined) left.current.add(i.key); else left.current.delete(i.key)
+          setData(r)
+          setT(now() + r.skew)
+          publish(r.items)
+        }, [])
+        const leaving = data !== null && data.items.some((i) => i.leavesAt !== undefined)
+        React.useEffect(() => { read(); return () => { asked.current += 1 } }, [read])
+        React.useEffect(() => {
+          const timer = window.setInterval(() => { if (document.hidden !== true) read() }, leaving ? 1000 : APPROVALS_READ_MS)
+          window.addEventListener('focus', read)
+          return () => { window.clearInterval(timer); window.removeEventListener('focus', read) }
+        }, [read, leaving])
+        const act = async (path, body) => { const r = await call('POST', '/approvals/' + path, body); if (r.ok === true) setNote(r.state === 'denied' ? fe('Refusé. Rien n’a été fait.', 'Refused. Nothing was done.') : r.state === 'waiting' ? fe('Arrêté. Rien n’est parti, la demande attend toujours.', 'Stopped. Nothing left, the request still waits.') : ''); await read(); return r }
+        const save = async (rules) => { const r = await call('POST', '/approvals/rules', { source: 'products', rules }); if (r.ok === true) setNote(fe('Règle enregistrée.', 'Rule saved.')); await read() }
+        const items = data === null ? [] : data.items
+        const rows = pick(items, bar)
+        const keys = rows.map((i) => i.key).join(' ')
+        if (moved.current.keys !== keys) moved.current = { keys, at: now() }
+        const still = () => now() - moved.current.at >= APPROVALS_STILL_MS
+        const patch = (set) => (p) => set((b) => Object.assign({}, b, p))
+        const tabs = [['wait', fe('À valider', 'To approve'), items.length], ['done', fe('Déjà répondu', 'Answered'), 0], ['rules', fe('Règles', 'Rules'), 0]]
+        const filtered = (b) => (b.query || '').trim() !== '' || Object.values(b.groups || {}).some((g) => g.length > 0)
+        const none = (b, text) => h('p', { className: 'kbap-mut', 'data-kb': 'approvals-empty' }, filtered(b) ? fe('Rien ne correspond à ta recherche ou à tes filtres.', 'Nothing matches your search or filters.') : text)
+        const done = data === null ? [] : data.done
+        return h('div', { className: 'kbap', 'data-kb': 'approvals-page' },
+          pageHead({ as: 'h1', className: 'kb6-title', title: fe('À valider', 'To approve') }),
+          h('p', { className: 'kbap-mut' }, fe('Tout ce qui attend ta réponse, quel que soit le module. Tu lis exactement ce qui partira, puis tu décides.', 'Everything that waits for your answer, whatever the module. You read exactly what will be sent, then you decide.')),
+          h('div', { className: 'kbap-tabs', role: 'tablist' }, tabs.map(([id, label, n]) => h('button', { key: id, type: 'button', role: 'tab', className: 'kbap-tab', 'data-kb': 'approvals-tab-' + id, 'aria-selected': tab === id ? 'true' : 'false', onClick: () => setTab(id) }, label, n > 0 ? h('span', { className: 'kbap-n' }, n) : null))),
+          h('div', { role: 'status', 'aria-live': 'polite' }, note !== '' ? h('p', { className: 'kbap-note', 'data-kb': 'approvals-note' }, note) : null),
+          down ? h('p', { className: 'kbap-note', role: 'alert' }, fe('La liste n’a pas pu être lue. Nouvel essai dans quelques secondes.', 'The list could not be read. Trying again in a few seconds.')) : null,
+          data !== null && data.unreachable.length > 0 && tab === 'wait' ? h('p', { className: 'kbap-note', role: 'alert', 'data-kb': 'approvals-partial' }, fe('Certaines demandes n’ont pas pu être lues : la liste peut être incomplète.', 'Some requests could not be read: the list may be incomplete.')) : null,
+          data === null ? (down ? null : h('p', { className: 'kbap-mut', role: 'status' }, fe('Lecture des demandes…', 'Reading the requests…')))
+            : tab === 'wait' ? h(React.Fragment, null,
+              items.length > 0 ? h(Bar, { kit, state: bar, onUpdate: patch(setBar), placeholder: fe('Chercher une demande', 'Search the requests'), groups: [facet('module', fe('Module', 'Module'), items, (x) => say(x.module)), facet('agent', fe('Demandé par', 'Asked by'), items, agentName)], sorts: [{ id: 'deadline', label: fe('Échéance', 'Deadline') }, { id: 'arrival', label: fe('Arrivée', 'Arrival') }] }) : null,
+              rows.length > 0 ? h('ol', null, rows.map((item) => h(Card, { key: item.key, item, t, act, still }))) : none(bar, fe('Rien à valider. Tes agents travaillent, tu seras prévenu ici.', 'Nothing to approve. Your agents are at work, you will be told here.')))
+              : tab === 'done' ? h(React.Fragment, null,
+                done.length > 0 ? h(Bar, { kit, state: past, onUpdate: patch(setPast), placeholder: fe('Chercher une réponse', 'Search the answers'), groups: [facet('module', fe('Module', 'Module'), done, (x) => say(x.module)), { id: 'outcome', label: fe('Résultat', 'Outcome'), options: Object.entries(OUTCOME).map(([id, o]) => ({ id, label: o[1](), count: done.filter((d) => d.outcome === id).length })).filter((o) => o.count > 0) }] }) : null,
+                pick(done, past).length > 0 ? h('ol', { className: 'kbap-lines' }, pick(done, past).map((d) => h(Done, { key: d.key + d.at, d, t }))) : none(past, fe('Aucune réponse pour l’instant.', 'No answer yet.')))
+                : h(Rules, { rules: data.rules, save }))
+      }
+
+      /** The dot of the menu row. */
+      const publish = (items) => { try { window.__KB_MENU_STATE__.set(APPROVALS_ID, { need: items.filter((i) => i.leavesAt === undefined).length }) } catch (e) { /* an older core: no dot */ } }
+      const watch = () => {
+        const look = () => { if (document.hidden !== true) call('GET', '/approvals').then((r) => { if (r.ok === true) publish(r.items) }) }
+        look()
+        const timer = window.setInterval(look, 30000)
+        return () => window.clearInterval(timer)
+      }
+      return { Page, watch, pick, when }
+    }
 
     // <join-link:begin> joining a team with an invitation link (plan « Équipes », step 4; test-join-link.mjs plays this block on its own)
     // Pure. A pasted link is only a CARRIER for the token: its host is read to warn, never to call anything. The host route sends the token to the ACTIVE server's own API and to
@@ -6893,6 +7139,30 @@ ${PADLOCK_CSS}
           })
         } catch (e) { /* an engine without a model directory: no alert */ }
 
+        // ── The « To approve » page and its menu row (approvals-thread.mjs) ─────────────────────────────────────────────────────────────────────
+        try {
+          const callApprovals = (method, path, body) => fetch('/kybernos-cloud' + path, { method, cache: 'no-store', credentials: 'same-origin', ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) })
+            .then((r) => r.json()).then((j) => (j !== null && typeof j === 'object' ? j : { ok: false })).catch(() => ({ ok: false, error: 'unreachable' }))
+          const approvals = makeApprovals({ lang, call: callApprovals })
+          ctx.effect(() => styles.insert(APPROVALS_CSS), 'kybernos-cloud: style of the approvals page')
+          ctx.effect(() => slots.inject('main.kybernos-business', () => slots.register({ name: 'main.kybernos-business', key: APPROVALS_ID }, approvals.Page)), 'kybernos-cloud: approvals page')
+          ctx.effect(() => {
+            let off = null
+            let timer = null
+            let tries = 0
+            // the core publishes its registry when IT is applied, which may be after this bundle
+            const declare = () => {
+              timer = null
+              try { if (window.__KB_MENU__ && typeof window.__KB_MENU__.register === 'function') { off = window.__KB_MENU__.register({ id: APPROVALS_ID, group: 'business', icon: 'shield', label: { en: 'To approve', fr: 'À valider' }, order: 5 }); return } } catch (e) { return }
+              tries += 1
+              if (tries < 100) timer = setTimeout(declare, 100)
+            }
+            declare()
+            const stop = approvals.watch()
+            return () => { if (timer !== null) clearTimeout(timer); stop(); try { if (typeof off === 'function') off() } catch (e) { /* already taken back */ } }
+          }, 'kybernos-cloud: approvals menu row')
+        } catch (e) { /* the cards above the message box still ask */ }
+
         // ── What Kaby asked to send, waiting for the person's « Allow » (`conversation.input.dock`) ───────────────────────────────────────────────
         // The server keeps every e-mail, reply and call a device asked for until the person answers (ADR 0071 § 5.4). This card shows each one word for word, read again
         // every 10 s and when the window comes back, and carries the answer; « Allow » is what sends. Nothing here decides: the server checks and sends.
@@ -7833,6 +8103,9 @@ ${PADLOCK_CSS}
             !top ? null : (answer.done === true
               ? accCard({ kb: 'rfp-done', mark: '✓', name: t('rfpOkTitle'), text: answer.text })
               : accSmall('rfp-refused', answer.text)))
+          if (data !== null && data.ok !== true && data.error === 'browser') {
+            return page(accCard({ kb: 'rfp-on-web', mark: h(GiftMenuIcon, { size: 20 }), name: t('rfpOnWebTitle'), text: t('rfpOnWeb'), action: webButton('rfp-web', t('rfpOpenWeb'), 'referral', 'primary') }))
+          }
           const waiting = accStateCard(data, again, { loading: t('rfpLoading'), signedOut: t('rfpSignedOut'), failed: t('rfpFailed') })
           if (waiting !== null) return page(waiting, outcome)
           const card = data.card

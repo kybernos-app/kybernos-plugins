@@ -461,6 +461,13 @@ ok('structure changes are refused with a reason, and leave the file as it was', 
   assert.equal(db.create('note', { name: 'x' }, 'noor').code, 'invalid')
 })
 
+ok('the decimals of an amount can grow, never shrink', () => {
+  const { db } = make()
+  assert.equal(db.addObject({ key: 'bill', label: 'Bills', fields: [{ key: 'name', type: 'text', label: 'Name' }, { key: 'due', type: 'money', label: 'Due', currency: 'EUR', precision: 0 }] }, 'noor').ok, true)
+  assert.equal(db.updateField('bill', 'due', { precision: 2 }, 'noor').field.precision, 2)
+  assert.equal(db.updateField('bill', 'due', { precision: 1 }, 'noor').errors[0].code, 'precision', 'a cent stored is never lost')
+})
+
 ok('a field can be relabelled, protected and given more options; nothing else changes and nothing is removed', () => {
   const { dir, db, file } = make()
   const v = db.info().version

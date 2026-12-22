@@ -26,8 +26,10 @@ import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { COLORS, FIELD_TYPES, PROTECTION, can, checkFilter, checkSorts, prepareFilter, queryRecords } from '../core/index.mjs'
 import { findObject } from '../store/catalog.mjs'
+import { createRow, updateRow } from '../modules/stock.mjs'
 import { cardFor, protectedCard, shareCard } from './cards.mjs'
 import { IMPORT_ID, MAX_IMPORT_BYTES, coerceRows, parseImport, planColumns } from './import.mjs'
+import { makeSigner } from './signer.mjs'
 import { fieldLine, short } from './words.mjs'
 
 export const NAMES = ['db_list', 'db_create', 'object_define', 'field_add', 'relation_add', 'field_update', 'view_save', 'records_list', 'records_get', 'records_create', 'records_update', 'records_import', 'dashboard_share', 'records_delete', 'records_restore', 'db_archive', 'db_restore']
@@ -35,6 +37,9 @@ export const LIST_DEFAULT = 20
 export const LIST_MAX = 100
 export const BATCH_MAX = 50
 
+/** Said after any answer when a part of the call waits for the person (held.mjs). */
+export const WAITING = (v) => (v.waitingError !== undefined ? '. NOT done: ' + v.waitingError : v.waiting === undefined ? '' : '. ' + v.waiting.changes + ' change(s) NOT made: they wait for the person, who answers in « To approve » before ' + v.waiting.until + '. Do not send them again or try another way: tell the person')
+export const NOT_HELD = Object.freeze({ take: () => null, close: () => ({}) })
 const AGENT = Object.freeze({ kind: 'agent', role: 'owner' })
 const BY = 'agent'
 const TEXT = (text) => [{ type: 'text', text }]
@@ -108,12 +113,15 @@ const FIELD = {
 const FILTER_HELP = 'A filter: { "conj": "and"|"or", "items": [ { "k": <field key>, "op": <operator>, "v": <value> }, or a group { "conj", "items" } ] }. Operators: text contains, ncontains, is, isnot, empty, nempty; number or money eq, ne, lt, gt, le, ge, empty, nempty; '
   + 'date is, before, after (v is { "d": "2026-10-30" } or { "n": days from today }), within (v is next7, next30, past7 or past30), empty, nempty; checkbox checked, unchecked; choice, person, one-record relation is, isnot, empty, nempty and in, nin (v is a list of keys or ids); '
   + 'multichoice or many-record relation in, nin, all (v is a list), empty, nempty. empty, nempty, checked and unchecked take no v.'
+const REASON = { type: 'string', description: 'Why, in one short sentence the person will read in the journal of this table (200 characters at most). Who you are is recorded without you.' }
 const SORTS_HELP = 'Up to three sorts: [ { "k": <field key>, "dir": "asc"|"desc" } ]. Empty values go last.'
 
 // ── the tools ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-/** `service` is agent/service.mjs; `ports.today()` gives « today » as YYYY-MM-DD (a test fixes it). */
+/** `service` is agent/service.mjs; `ports.today()` gives « today » as YYYY-MM-DD (a test fixes it); `ports.signer(exec, reason)` signs what a call writes (signer.mjs). */
 export function tools (service, ports = {}) {
   const today = typeof ports.today === 'function' ? ports.today : localDay
+  const signer = typeof ports.signer === 'function' ? ports.signer : makeSigner()
+  const hold = typeof ports.hold === 'function' ? ports.hold : () => NOT_HELD
 
   /** The db and the object a call means, or `{ err }` with the answer to give. */
   const aim = (a, needObject = true) => {
@@ -394,13 +402,13 @@ export function tools (service, ports = {}) {
     name: 'records_create',
     description: 'Creates records: `records` is a list (up to ' + BATCH_MAX + ') of { field key: value } maps. Values: text as a string, number or money as a number, date as "YYYY-MM-DD", checkbox as true/false, choice as the option key, multichoice as a list of option keys, person as a member id, relation as the id of the linked record (a list when `many`). '
       + 'Nothing is coerced: "12" is not a number. Empty is null. The answer lists what was created and what was refused, with the reason. Writing a protected field asks the person.',
-    parameters: { type: 'object', additionalProperties: false, properties: { db: DB, object: OBJECT, records: { type: 'array', items: { type: 'object' } } }, required: ['object', 'records'] },
+    parameters: { type: 'object', additionalProperties: false, properties: { db: DB, object: OBJECT, records: { type: 'array', items: { type: 'object' } }, reason: REASON }, required: ['object', 'records'] },
     output: {
       schema: { type: 'object', properties: { ok: { type: 'boolean' }, created: { type: 'array' }, failed: { type: 'array' } }, required: ['ok'] },
       render: (args, value) => TEXT(value.created === undefined ? 'Records not created: ' + String(value.error) + (value.detail === undefined ? '' : ' — ' + String(value.detail))
-        : value.created.length + ' record(s) created' + (value.failed.length ? ', ' + value.failed.length + ' refused: ' + value.failed.map((f) => '#' + f.index + ' ' + f.error + (f.detail ? ' (' + f.detail + ')' : '')).join('; ') : '')),
+        : value.created.length + ' record(s) created' + (value.failed.length ? ', ' + value.failed.length + ' refused: ' + value.failed.map((f) => '#' + f.index + ' ' + f.error + (f.detail ? ' (' + f.detail + ')' : '')).join('; ') : '') + WAITING(value)),
     },
-    async execute (args) {
+    async execute (args, exec) {
       const a = plain(args) ? args : {}
       const t = aim(a)
       if (t.err) return t.err
@@ -408,25 +416,29 @@ export function tools (service, ports = {}) {
       if (list === null) return tooMany('records')
       const created = []
       const failed = []
+      const sign = signer(exec, a.reason)
+      const held = hold(t.db, sign, a.reason)
       for (const [index, values] of list.entries()) {
-        const r = await t.db.create(t.obj.key, values, BY)
+        const kept = plain(values) ? held.take({ op: 'create', object: t.obj.key, values }) : null
+        if (kept !== null) { if (!kept.held) failed.push({ index, ...kept }); continue }
+        const r = await createRow(t.db, t.obj.key, values, BY, sign)
         if (r.ok) created.push(shape(t.obj, r.record, new Set()))
         else failed.push({ index, error: r.code, detail: r.message })
       }
-      return { ok: failed.length === 0, created, failed }
+      return { ok: failed.length === 0, created, failed, ...held.close() }
     },
   }
 
   const updateRecords = {
     name: 'records_update',
     description: 'Changes records: `updates` is a list (up to ' + BATCH_MAX + ') of { "id": <record id>, "values": { field key: new value } }. Only the fields you name change; null empties one. A deleted record cannot be changed (restore it first). Writing a protected field asks the person.',
-    parameters: { type: 'object', additionalProperties: false, properties: { db: DB, object: OBJECT, updates: { type: 'array', items: { type: 'object', additionalProperties: false, properties: { id: { type: 'string' }, values: { type: 'object' } }, required: ['id', 'values'] } } }, required: ['object', 'updates'] },
+    parameters: { type: 'object', additionalProperties: false, properties: { db: DB, object: OBJECT, updates: { type: 'array', items: { type: 'object', additionalProperties: false, properties: { id: { type: 'string' }, values: { type: 'object' } }, required: ['id', 'values'] } }, reason: REASON }, required: ['object', 'updates'] },
     output: {
       schema: { type: 'object', properties: { ok: { type: 'boolean' }, updated: { type: 'array' }, failed: { type: 'array' } }, required: ['ok'] },
       render: (args, value) => TEXT(value.updated === undefined ? 'Records not changed: ' + String(value.error) + (value.detail === undefined ? '' : ' — ' + String(value.detail))
-        : value.updated.length + ' record(s) changed' + (value.failed.length ? ', ' + value.failed.length + ' refused: ' + value.failed.map((f) => '#' + f.index + ' ' + f.error + (f.detail ? ' (' + f.detail + ')' : '')).join('; ') : '')),
+        : value.updated.length + ' record(s) changed' + (value.failed.length ? ', ' + value.failed.length + ' refused: ' + value.failed.map((f) => '#' + f.index + ' ' + f.error + (f.detail ? ' (' + f.detail + ')' : '')).join('; ') : '') + WAITING(value)),
     },
-    async execute (args) {
+    async execute (args, exec) {
       const a = plain(args) ? args : {}
       const t = aim(a)
       if (t.err) return t.err
@@ -434,13 +446,17 @@ export function tools (service, ports = {}) {
       if (list === null) return tooMany('updates')
       const updated = []
       const failed = []
+      const sign = signer(exec, a.reason)
+      const held = hold(t.db, sign, a.reason)
       for (const [index, u] of list.entries()) {
         if (!plain(u)) { failed.push({ index, error: 'invalid', detail: 'an update is { id, values }' }); continue }
-        const r = await t.db.update(t.obj.key, u.id, u.values, BY)
+        const kept = plain(u.values) ? held.take({ op: 'update', object: t.obj.key, id: u.id, values: u.values }) : null
+        if (kept !== null) { if (!kept.held) failed.push({ index, id: u.id, ...kept }); continue }
+        const r = await t.db.update(t.obj.key, u.id, u.values, BY, sign)
         if (r.ok) updated.push(shape(t.obj, r.record, new Set()))
         else failed.push({ index, id: u.id, error: r.code, detail: r.message })
       }
-      return { ok: failed.length === 0, updated, failed }
+      return { ok: failed.length === 0, updated, failed, ...held.close() }
     },
   }
 
@@ -470,6 +486,7 @@ export function tools (service, ports = {}) {
         key: { type: 'string', description: 'A field key (from `columns`, not protected) that identifies a row: existing records with the same value are updated, new values are added.' },
         dryRun: { type: 'boolean', description: 'Check and count, write nothing.' },
         skipRefused: { type: 'boolean', description: 'Write the valid rows and leave the refused ones out (default: write nothing when any row is refused).' },
+        reason: REASON,
       },
       required: ['object', 'import', 'columns'],
     },
@@ -478,9 +495,9 @@ export function tools (service, ports = {}) {
       render: (args, value) => TEXT(value.rows === undefined ? 'Import not done: ' + String(value.error) + (value.detail === undefined ? '' : ' — ' + String(value.detail))
         : (value.dryRun ? 'Import checked, nothing written: ' : value.ok ? 'Import done: ' : 'Import stopped: ') + value.rows + ' row(s), ' + value.valid + ' valid'
           + (value.dryRun ? '' : ', ' + value.created + ' created, ' + value.updated + ' updated, ' + value.unchanged + ' unchanged') + (value.refused ? ', ' + value.refused + ' refused' : '')
-          + (value.ok === false && value.detail ? ' — ' + String(value.detail) : '')),
+          + (value.ok === false && value.detail ? ' — ' + String(value.detail) : '') + WAITING(value)),
     },
-    async execute (args) {
+    async execute (args, exec) {
       const a = plain(args) ? args : {}
       const t = aim(a)
       if (t.err) return t.err
@@ -550,14 +567,18 @@ export function tools (service, ports = {}) {
       }
       if (refusedRows.length && a.skipRefused !== true) return { ok: false, error: 'rows_refused', detail: refusedRows.length + ' row(s) are refused and nothing was written: fix the mapping, or give skipRefused to write the others', ...report }
       const failed = []
+      const sign = signer(exec, a.reason)
+      const held = hold(t.db, sign, a.reason)
       for (const [n, op] of ops.entries()) {
         if (n % 200 === 199) await new Promise((resolve) => setImmediate(resolve))
-        const r = op.kind === 'create' ? await t.db.create(t.obj.key, op.values, BY) : await t.db.update(t.obj.key, op.id, op.changes, BY)
+        const kept = held.take(op.kind === 'create' ? { op: 'create', object: t.obj.key, values: op.values } : { op: 'update', object: t.obj.key, id: op.id, values: op.changes })
+        if (kept !== null) { if (!kept.held) failed.push({ row: op.r, ...kept }); continue }
+        const r = op.kind === 'create' ? await createRow(t.db, t.obj.key, op.values, BY, sign) : await updateRow(t.db, t.obj.key, op.id, op.changes, BY, sign, a.reason || read.head.source)
         if (!r.ok) { failed.push({ row: op.r, error: r.code, detail: r.message }); continue }
         if (op.kind === 'create') report.created += 1
         else report.updated += 1
       }
-      return { ok: failed.length === 0, ...report, failed: failed.slice(0, IMPORT_SHOWN), failedCount: failed.length }
+      return { ok: failed.length === 0, ...report, failed: failed.slice(0, IMPORT_SHOWN), failedCount: failed.length, ...held.close() }
     },
   }
 
@@ -611,12 +632,12 @@ export function tools (service, ports = {}) {
   const mark = (name, method, done, description) => ({
     name,
     description,
-    parameters: { type: 'object', additionalProperties: false, properties: { db: DB, object: OBJECT, ids: { type: 'array', items: { type: 'string' }, description: 'Record ids, up to ' + BATCH_MAX + '.' } }, required: ['object', 'ids'] },
+    parameters: { type: 'object', additionalProperties: false, properties: { db: DB, object: OBJECT, ids: { type: 'array', items: { type: 'string' }, description: 'Record ids, up to ' + BATCH_MAX + '.' }, reason: REASON }, required: ['object', 'ids'] },
     output: {
       schema: { type: 'object', properties: { ok: { type: 'boolean' }, done: { type: 'integer' }, failed: { type: 'array' } }, required: ['ok'] },
-      render: (args, value) => TEXT(value.failed === undefined ? name + ': ' + String(value.error) + (value.detail === undefined ? '' : ' — ' + String(value.detail)) : value.done + ' record(s) ' + done + (value.failed.length ? ', ' + value.failed.length + ' refused' : '')),
+      render: (args, value) => TEXT(value.failed === undefined ? name + ': ' + String(value.error) + (value.detail === undefined ? '' : ' — ' + String(value.detail)) : value.done + ' record(s) ' + done + (value.failed.length ? ', ' + value.failed.length + ' refused' : '') + WAITING(value)),
     },
-    async execute (args) {
+    async execute (args, exec) {
       const a = plain(args) ? args : {}
       const t = aim(a)
       if (t.err) return t.err
@@ -624,11 +645,15 @@ export function tools (service, ports = {}) {
       if (ids === null) return tooMany('ids')
       let n = 0
       const failed = []
+      const sign = signer(exec, a.reason)
+      const held = hold(t.db, sign, a.reason)
       for (const [index, id] of ids.entries()) {
-        const r = await t.db[method](t.obj.key, id, BY)
+        const kept = held.take({ op: method === 'remove' ? 'delete' : 'restore', object: t.obj.key, id })
+        if (kept !== null) { if (!kept.held) failed.push({ index, id, ...kept }); continue }
+        const r = await t.db[method](t.obj.key, id, BY, sign)
         if (r.ok) { if (r.applied) n += 1 } else failed.push({ index, id, error: r.code, detail: r.message })
       }
-      return { ok: failed.length === 0, done: n, failed }
+      return { ok: failed.length === 0, done: n, failed, ...held.close() }
     },
   })
 

@@ -11,6 +11,7 @@ import { SECTION_NAME, SECTION_ORDER } from './agent/context.mjs'
 import { makeService } from './agent/service.mjs'
 import { NAMES } from './agent/tools.mjs'
 import { MODULE_NAMES } from './agent/module-tools.mjs'
+import { STOCK_NAMES } from './agent/stock-tools.mjs'
 import { LINK_NAMES } from './agent/link-tools.mjs'
 import { DB_TEMPLATE_POINT } from './template.mjs'
 import { SEAM, SEEDED_SKILLS, SKILLS_DIR, apply, dbsDir, deferred, dshHome, lazyService, name, publishSeam, tellPoint, tellWhenReady } from './index.js'
@@ -76,7 +77,7 @@ await ok('it registers the thirteen tools, the approval, and cleans all of it up
   const home = fresh()
   const ctx = fakeCtx()
   apply(ctx, options(home))
-  assert.deepEqual([...ctx.registered.keys()], [...NAMES, ...MODULE_NAMES, ...LINK_NAMES])
+  assert.deepEqual([...ctx.registered.keys()], [...NAMES, ...MODULE_NAMES, ...STOCK_NAMES, 'app_comment_reply', ...LINK_NAMES])
   assert.ok(ctx.handlers.has('tools/pre-execute'))
   assert.equal(ctx.effects.length, 1)
   assert.match(ctx.effects[0].label, /kybernos-db/)
@@ -107,7 +108,7 @@ await ok('the tools are registered when the tools service appears later', () => 
   apply(ctx, options(fresh()))
   assert.equal(ctx.registered.size, 0)
   ctx.late()
-  assert.deepEqual([...ctx.registered.keys()], [...NAMES, ...MODULE_NAMES, ...LINK_NAMES])
+  assert.deepEqual([...ctx.registered.keys()], [...NAMES, ...MODULE_NAMES, ...STOCK_NAMES, 'app_comment_reply', ...LINK_NAMES])
 })
 
 await ok('a tools service that refuses a tool does not stop the others, nor DSH', () => {

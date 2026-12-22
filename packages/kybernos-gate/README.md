@@ -152,6 +152,8 @@ and let Coolify's proxy carry the domain and the TLS certificate. Do **not** als
   closed socket) when `Sec-Fetch-Site` is `same-site` or `cross-site`, or `Origin` is present and is not the gate's own public host
   (`null` included). A client that sends neither header is not a browser and is let through. Reads stay open: the browser does
   not let the other host see the answer.
+- **Who is there:** on a cloud computer several people may open one DSH, whose own cookie names nobody. A request that changes something is forwarded with `x-kybernos-person`: the person's id and the time, signed
+  with DSH's session secret, so the journal of the tables can name them. One sent by a browser is always dropped, and an application on `appsHost` is never told.
 - **Cookie name:** over HTTPS the session cookie is `__Host-kybernos_gate`, and a cookie named `kybernos_gate` is ignored there
   (it is the name for plain-HTTP local use only). Why: when several gates share one registrable domain that is not on the Public
   Suffix List (`a.kybernos.dev`, `b.kybernos.dev`), code on one host could set `kybernos_gate` with `Domain=kybernos.dev` for all of

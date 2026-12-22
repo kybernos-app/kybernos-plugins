@@ -10,7 +10,7 @@ page: `api.mjs` + `routes.mjs` (the host's door for it) and `client.js` (the « 
 templates (`template.mjs`, `instantiate.mjs`), and `remote/`, what moves an app between a computer and a team space and keeps it there (« Moving an app » and « Publish », below).**
 
 ```bash
-node packages/kybernos-db/test-agent.mjs && node packages/kybernos-db/test-live.mjs && node packages/kybernos-db/test-host.mjs && node packages/kybernos-db/test-routes.mjs && node packages/kybernos-db/test-client.mjs && node packages/kybernos-db/test-remote.mjs && node packages/kybernos-db/test-publish.mjs
+node packages/kybernos-db/test-agent.mjs && node packages/kybernos-db/test-sign.mjs && node packages/kybernos-db/test-history.mjs && node packages/kybernos-db/test-products.mjs && node packages/kybernos-db/test-live.mjs && node packages/kybernos-db/test-host.mjs && node packages/kybernos-db/test-routes.mjs && node packages/kybernos-db/test-client.mjs && node packages/kybernos-db/test-remote.mjs && node packages/kybernos-db/test-publish.mjs
 ```
 
 The agent tests were checked by 35 mutations (a secret field shown, a mask that leaks, a protected value that can be searched, a lowering allowed, a view that
@@ -113,6 +113,56 @@ The registry of the modules is the meta key `modules` of the base (`db.modules()
 
 Tests: `test-modules.mjs`.
 
+## Products and their stock (`modules/products*`, `modules/stock.mjs`, since 2026-12-22)
+
+The `products` module: `product`, `product_variant`, `stock_move`, `product_promo` (`modules/products.json`). **The stock is the sum of its movements**: it is stored nowhere, so nothing can
+disagree with it. Two rules of the store carry this, and any table may use them:
+
+- a field with `total: { of, field, by }` is worked out when a record is read (`store/totals.mjs`): the sum of `field` over the live rows of `of` whose link `by` points at the record. No
+  door can type it (`computed`). No row means no total (null: never counted), not zero. The stock of a product adds up its variants', which add up their movements;
+- an object with `log: true` is only added to: a line is never changed, deleted nor undone (`log`), and it must say what it counts for. A mistake is put right by another line.
+
+A field may also name a `unique` group: two live records cannot hold one text in it, whatever the case (references across products and variants, barcodes).
+
+- **Two gestures** (`countStock`, `adjustStock`): « there are 12 » keeps the difference, « 2 broken » needs its reason. Page: `GET /kybernos-db/products` (variants, price of the day, margin,
+  state: `none`, `out`, `low`, `ok`) and `POST /kybernos-db/stock { op: count|adjust, product | variant, quantity, reason }`; a member needs the right to add a movement. Agent: `stock_count`,
+  `stock_adjust`. A stock in a new row, or in an imported file, becomes a movement (`createRow`, `updateRow`).
+- **A product always has a variant**, made with it (« Standard »). A blank price, VAT, cost, reference or reorder level is the product's: one variant is edited as if there were none.
+  A price is what the customer pays, VAT included; the margin takes both off.
+- A product an agent creates is a draft.
+- **Products already there** (`upgradeProducts`, at start and after the shop theme): the whole change is rehearsed on a throw-away copy, a copy to go back to is kept, then it is done in one
+  transaction, kept only if every product shows the quantity it had. The status « Out of stock » goes back to « Live »: the stock says it now. The numbers typed before stay in the file.
+
+Not here yet: a published app counts nothing from its web copy; a version of Kybernos older than this one shows the numbers typed before the move; the shop's own `reorder` views compare the
+whole product with its level, `GET /products` looks at each variant. Sales channels, reserved and expected quantities, and supplier prices come with the shop and the purchases.
+
+Tests: `test-products.mjs`.
+
+The **Products screen** (`client.js`, `ProductsScreen` and `ProductCard`) replaces the plain table of `product` once the module is on; « Full table » brings the plain one back. Cards or list, two groups of filters and more in the
+standard bar, what runs low said on top. In a product: count, adjust (a reason is asked), price and status, and one history that holds its price changes and its stock movements (`journal` with `linked`). The last movement of a
+variant is taken back by an opposite movement. Prices are brought to the cents of their currency when the module goes in: the shop theme had them in whole euros, which rounded 19.90 to 20.
+
+## What an agent may not do alone (`held.mjs`, since 2026-12-22)
+
+In the products, four simple rules: a price lowered by 20% or more (a promotion or a variant's price counts), a stock moved by 10 units or more, a product put on sale, a product taken off sale or
+deleted. An agent's change that meets one writes nothing: it waits in the « To approve » thread (`kybernos-cloud/approvals-thread.mjs`), three days at most, one request per call. Small changes of
+one day add up. Approved, it is made with the agent's signature and the person's beside it (`approval`, `approver`), if the row still says what the person was shown; several rows are made
+together or not at all. The person sets the rules on that page; no tool reaches them. Without a thread (the Kybernos account's bundle is off), such a change is refused, with what to tell the person.
+A person at the page, a feed and a shop's orders are not held. Not covered: an app published on the web.
+
+## Comments on the screens (`screen-comments.mjs`, since 2026-12-22)
+
+« Comment » in the header of an app: click a row, a cell, a column or the screen, say what to change, and it goes to Kaby in a chat.
+
+- **A comment is on ids, not on a place.** `{ object, record?, field? }`; the page writes the same three on what it draws (`data-mark="object/record/field"`), so the pin follows its row under a
+  sort, a filter or another view. A comment whose row is not on screen opens it. A new screen only has to spread `mark(object, record, field)` on what it draws.
+- **One chat per app**: the one chosen, else the last chat whose agent changed this app, else a new one. The message holds titles and ids, never a value; a protected title is left out.
+- **Kaby answers with `app_comment_reply`** (`applied`, `question`, `declined`); only the chat the comment was sent to may.
+- **Undo is the host's, not her word.** Comments sent together are one pass: what the agents of that chat wrote from the moment the message reached its turn to the last answer (`sign.chat`), plus
+  what waited in « To approve » and was approved since. Rows, new rows, views and column names go back; a stock gets an opposite movement; what somebody changed since is kept and named.
+- Routes: `GET /kybernos-db/comments?db=`, `POST /kybernos-db/comment { db, op: add|send|reply|resolve|delete|undo }`. Kept in `<dsh home>/kybernos/kybernos-db/comments.json`.
+- Not covered: an app published on the web; new tables and columns stay (they are named); the map's pins cannot be commented; something else the person asks in that chat before the last answer is part of the pass.
+
 ## Live orders (`live/`, since 2026-12-12)
 
 An app another piece of software fills **by API, by the second, with no model in the way** (lot 8, design 3). « New app » › « Live orders » installs the `live-orders` module
@@ -185,6 +235,31 @@ products and edits their stock.
 `can(actor, action, resource)` answers for a member too (`{ kind: 'member', role, profile }`, `resource.object`, `resource.field`); `api.as(actor)` is the door that asks it **on every call**: the owner gets the door the page uses, a member
 gets lists without the tables they have no grant for and without any hidden field, writes refused field by field (`forbidden`, with the reason) and journalled as `member:<id>`, no view, no archive, no delete; anything else gets a door that refuses
 everything. The profile is read from the app by the member's role, never from the request. `test-door.mjs` is the rights matrix over a real db built from the e-commerce template; `vectors/rights.json` holds the shared cases for any other implementation.
+
+## Who made a change (`core/sign.mjs`, since 2026-12-22)
+
+`by` in the journal says which door a write came through (`person`, `agent`, `member:<id>`, `feed:<id>`) and its meaning has not moved. Beside it, `journal()` gives a `sign`: the agent (`{ id, name }`), the
+person who acted or the agent works for, where it came from (`page`, `chat`, `automation`, `assistant`), the reason, the call it was part of (`batch`), the agent's session, the chat at the top and the automation.
+
+- **An agent does not choose its name.** `agent/signer.mjs` reads it from the engine's session: `main` for the chat's own agent, and for a sub-agent the name its lead gave it. `reason` is the one thing an
+  agent says itself (an optional parameter of `records_create`, `_update`, `_import`, `_delete` and `_restore`): a claim, to be shown as such.
+- **The person at the page** is the account of this computer on its own address (loopback). On a cloud computer Kybernos Gate says who it is, signed (`page-person.mjs`); when nobody says, the person is left out.
+- **Kept apart**, in the table `op_signs`, made by the first signed write and in the same transaction as the change. The format of the file stays 1: an older Kybernos opens it and leaves the table alone.
+- **It travels with the file**, like the journal: an app that is moved or published takes the names and reasons already recorded with it.
+- **Not signed yet:** changes of structure, modules, feeds and links, raw SQL (its `by` is `sql`), and the rows of a published app, whose writes happen on the hosted side.
+- **Not a wall against an agent that has a shell:** it can write in the file itself. The signature says who used the tools and the page.
+
+## The Journal (`history.mjs`, since 2026-12-22)
+
+A tab of every app, and « History » in a row's drawer: who did what, for whom, from where, why, each value before and after. `GET /kybernos-db/journal` answers it newest first
+(`{ db, object?, record?, linked?, who?, days?, q?, batch?, before?, limit? }`; `linked` tells the history of a row with that of the rows that point at it); the filters run on the host, so they cover the whole journal and not the page on screen. More than three changes of one call are three lines and a count.
+
+- **Undo is one more change** (`POST /kybernos-db/undo { db, id }`), signed by who asked, with `undoes`. It goes through the ordinary write of that person's door, so it needs the same rights. It is refused
+  (`changed`) when a field it would put back has moved since, or when anything came after a row was added, deleted or restored.
+- **A member** gets the tables their profile reads and the fields it sees; a change made only of hidden fields is not listed.
+- **A secret** is never sent, old values included. **After 12 months** a line keeps who, when and what: its values are no longer sent and it cannot be undone. They are still in the file, because
+  `verify()` replays them: erasing them needs a new starting point for the journal, and is not built yet.
+- A **published** app shows the journal of its mirror, without Undo.
 
 ## Moving an app (`remote/`)
 

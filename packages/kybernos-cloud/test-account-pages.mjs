@@ -148,6 +148,9 @@ console.log('the referral card')
   answers = world({ 'GET /v1/referral': { status: 200, body: { code: 'ABCD2345', share_url: origin + '/r/ABCD2345' } } })
   const old = await referral()
   check('an older server\'s short answer is an error, not a half card', old.ok === false && old.error === 'invalid_card', JSON.stringify(old))
+  answers = world({ 'GET /v1/referral': { status: 403, body: { error: 'forbidden' } } })
+  const machine = await referral()
+  check('the token of a cloud computer may not read it: the page sends to the web, never « try again »', machine.ok === false && machine.connected === true && machine.error === 'browser', JSON.stringify(machine))
 }
 
 console.log('using a code')

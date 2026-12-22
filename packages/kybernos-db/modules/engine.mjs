@@ -16,6 +16,7 @@ import { isPlain, isUlid } from '../core/index.mjs'
 import { findObject } from '../store/catalog.mjs'
 import { openDb } from '../store/index.mjs'
 import { languagesOf, pick } from '../template.mjs'
+import { createRow } from './stock.mjs'
 import { checkModule, mergeProfiles, splitStructure, validateModule } from './spec.mjs'
 
 export const CORE_ID = 'core'
@@ -64,10 +65,10 @@ export function snapshot (db, dir, label, now = Date.now()) {
 
 /**
  * Installs a resolved module (spec.mjs) into a base. `{ db, module, source, by, snapshots?, now? }`. A module already active at this version answers `skipped`; one that was turned off
- * or taken back is turned on again (`reactivated`). Answers `{ ok: true, installed | reactivated | skipped, entry }` or `{ ok: false, code, message, errors? }`. On a write that fails
+ * or taken back is turned on again (`reactivated`). `taken` names a copy the caller already made. Answers `{ ok: true, installed | reactivated | skipped, entry }` or `{ ok: false, code, message, errors? }`. On a write that fails
  * half way, the tables it made are archived again and the list of modules is left as it was.
  */
-export function installModule ({ db, module: mod, source = 'shipped', by = 'kybernos', snapshots, now = Date.now(), from }) {
+export function installModule ({ db, module: mod, source = 'shipped', by = 'kybernos', snapshots, taken = null, now = Date.now(), from }) {
   const there = entryOf(db, mod.id)
   if (there !== undefined && there.state === 'active') return { ok: true, skipped: true, entry: there }
   if (there !== undefined) return setModuleState({ db, id: mod.id, on: true, by, now })
@@ -77,8 +78,8 @@ export function installModule ({ db, module: mod, source = 'shipped', by = 'kybe
   const check = checkModule(mod, db.objects({ all: true }), { custom: source === 'kaby' })
   if (!check.ok) return fail('invalid', 'the module does not fit this base', { errors: check.errors })
   const plan = check.plan
-  let snap = null
-  try { snap = snapshot(db, snapshots, mod.id + '-' + mod.version, now) } catch (e) { return fail('snapshot', 'the copy of the base could not be made: nothing was changed') }
+  let snap = taken
+  try { if (snap === null) snap = snapshot(db, snapshots, mod.id + '-' + mod.version, now) } catch (e) { return fail('snapshot', 'the copy of the base could not be made: nothing was changed') }
   const made = []
   const views = []
   try {
@@ -283,7 +284,7 @@ export function copyRows ({ from, to, by }) {
         ids.set(src.key + '/' + rec.id, twin.id)
         merged += 1
       } else {
-        const r = to.create(src.key, values, by)
+        const r = createRow(to, src.key, values, by)
         if (!r.ok) throw new Error(src.key + ' ' + rec.id + ': ' + (r.message || r.code))
         ids.set(src.key + '/' + rec.id, r.record.id)
         const k = src.key === 'contact' ? emailKey(rec.values.email) : null
@@ -325,7 +326,7 @@ export function convertApp ({ service, business, sourceId, moduleId, by = 'migra
   if (src.info().archived !== null) return fail('archived', 'that app is already archived')
   const coreEntry = entryOf(business, CORE_ID)
   if (coreEntry === undefined) return fail('core', 'the business base has no core')
-  const core = business.objects().filter((o) => o.key === 'contact' || o.key === 'note')
+  const core = business.objects().filter((o) => ['contact', 'note', 'product'].includes(o.key))
   const mod = splitStructure(structureOf(src), core, { id: moduleId, name: src.info().name })
   const inst = installModule({ db: business, module: mod, source: 'app', by, snapshots, now, from: sourceId })
   if (!inst.ok) return inst

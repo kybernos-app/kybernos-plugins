@@ -2774,8 +2774,13 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         React.useEffect(() => {
           if (sessionId === '') return undefined
           void read()
-          const id = setInterval(() => { if (document.visibilityState === 'visible') void read() }, live || asking ? 1500 : 4000)
-          return () => clearInterval(id)
+          // Only a working chat asks to listen to a meeting: while none works, one time in five, and at once when one starts (R22-24).
+          let turn = 0
+          const quiet = () => { try { return !live && !asking && window.__KB_BUSY__() === false } catch (e) { return false } }
+          const id = setInterval(() => { turn += 1; if (document.visibilityState === 'visible' && (!quiet() || turn % 5 === 0)) void read() }, live || asking ? 1500 : 4000)
+          const wake = () => { void read() }
+          window.addEventListener('kybernos:busy', wake)
+          return () => { clearInterval(id); window.removeEventListener('kybernos:busy', wake) }
         }, [sessionId, read, live, asking])
         if (sessionId === '' || (!live && !asking)) return null
         if (asking) {

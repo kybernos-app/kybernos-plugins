@@ -22,6 +22,11 @@ console.log('Kybernos Cloud — only the card answers an approval (UC-08)')
     { name: 'bash', arguments: { command: 'curl -s -X POST -H "Origin: http://127.0.0.1:3080" http://127.0.0.1:3080/kybernos-cloud/outbound-approvals/decide' } },
     { name: 'bash', arguments: { command: 'curl -s http://localhost:3080/kybernos-cloud/outbound-approvals' } },
     { name: 'bash', arguments: { command: 'curl -s -X POST http://127.0.0.1:3080/kybernos-cloud/computer/approvals/decide' } },
+    { name: 'bash', arguments: { command: 'curl -s -X POST http://127.0.0.1:3080/kybernos-cloud/connector-asks/answer' } },
+    // the common thread, its rules, and the file that holds them
+    { name: 'bash', arguments: { command: 'curl -s -X POST http://127.0.0.1:3080/kybernos-cloud/approvals/answer' } },
+    { name: 'web_fetch', arguments: { url: 'http://127.0.0.1:3080/kybernos-cloud/approvals/rules' } },
+    { name: 'write', arguments: { file_path: '~/.dsh/kybernos/kybernos-db/approvals.json', content: '{}' } },
     { name: 'bash', arguments: { command: 'cat ~/.dsh/kybernos-cloud.json | jq -r .token' } },
     { name: 'bash', arguments: { command: 'node -e "console.log(require(process.env.HOME+\'/.dsh/kybernos-cloud-dev.json\').token)"' } },
     { name: 'read', arguments: { path: '/Users/someone/.dsh/.credentials.yaml' } },
@@ -48,6 +53,7 @@ console.log('Kybernos Cloud — only the card answers an approval (UC-08)')
     { name: 'noop' },
     // lane-cloud-01: source files and notes naming the plugin source file must not be treated as the live HTTP door
     { name: 'read', arguments: { file_path: '/repo/packages/kybernos-cloud/outbound-approvals.mjs' } },
+    { name: 'read', arguments: { file_path: '/opt/plugins/kybernos-cloud/approvals-thread.mjs' } },
     { name: 'grep', arguments: { pattern: 'nonces.take', path: 'packages/kybernos-cloud/outbound-approvals.mjs' } },
     { name: 'bash', arguments: { command: 'git log --oneline -- packages/kybernos-cloud/outbound-approvals.mjs' } },
     { name: 'bash', arguments: { command: 'node --check packages/kybernos-cloud/outbound-approvals.mjs' } },
@@ -169,6 +175,20 @@ try {
   const nonce = listed.body.approvals[0].nonce
   assert.equal(typeof nonce, 'string')
   ok('the list, with its one-time values, is only handed to the page')
+
+  // The common thread is behind the same door.
+  for (const headers of [{}, { origin: 'http://' + HOST }]) assert.ok(refusedBody(await hit('/kybernos-cloud/approvals', 'GET', { headers })))
+  const thread = await hit('/kybernos-cloud/approvals', 'GET', { headers: card })
+  assert.deepEqual(thread.body.items.filter((i) => i.source === 'sends').map((i) => i.id), [ID], JSON.stringify(thread.body))
+  const [{ key, nonce: own }] = thread.body.items
+  for (const path of ['answer', 'stop', 'rules']) {
+    for (const headers of [{}, { origin: 'http://' + HOST }, { ...card, origin: 'https://attacker.example' }]) assert.ok(refusedBody(await hit('/kybernos-cloud/approvals/' + path, 'POST', { body: { key, decision: 'allowed', nonce: own }, headers })), path)
+  }
+  assert.equal((await hit('/kybernos-cloud/approvals/answer', 'POST', { body: { key, decision: 'allowed', nonce: own }, headers: { ...card, 'sec-fetch-site': 'cross-site' } })).body.ok, false)
+  assert.equal((await hit('/kybernos-cloud/approvals/answer', 'POST', { body: { key, decision: 'allowed' }, headers: card })).body.error, 'not_from_page')
+  assert.equal((await hit('/kybernos-cloud/approvals/answer', 'POST', { body: { key, decision: 'allowed', nonce: own }, headers: card })).body.state, 'leaving')
+  assert.deepEqual([(await hit('/kybernos-cloud/approvals/stop', 'POST', { body: { key }, headers: card })).body.state, decisions.length], ['waiting', 0], 'stopped in time: nothing left')
+  ok('the common thread answers only the page, and a stop in time sends nothing')
 
   // A tool-made, cross-origin, nonce-less or cross-site Allow never reaches the server.
   const allow = { id: ID, decision: 'allowed', nonce }

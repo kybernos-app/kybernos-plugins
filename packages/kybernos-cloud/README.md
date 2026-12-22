@@ -445,6 +445,20 @@ file is its launcher; the account menu calls it (`openOwnDsh` in `client.js`), a
   `packages/kybernos-cloud/test-team-personal-only.mjs` plays the refusals through the route wrapper on a real HTTP server, and `scripts/check-team-hidden-live.mjs` opens the real page of a team's DSH
   next to the personal one on the sandbox and compares them.
 
+## « To approve »: one thread (`approvals-thread.mjs`, since 2026-12-22)
+
+Everything that waits for the person, in one page of the menu: the e-mails and calls the server holds, what the cloud computers and their automations ask, the connected apps of a chat set to
+« never ask », and what another bundle adds through `Symbol.for('kybernos.approvals')` (`kybernos-db/held.mjs` does). Each circuit keeps its own requests and its cards above the message box; the
+thread reads them together, once each (the platform tells some questions by two doors).
+
+- « Approve » carries back a one-time value tied to the content that was read, then waits 6 seconds on the host: « Do not send » stops it for real. The request is read again before it leaves; one
+  that ran out, was answered elsewhere or says something else is not carried out. A host that stops in between sends nothing.
+- « Refuse » is immediate, with an optional reason. A request without an answer does nothing at its deadline.
+- What was answered is kept in `<dsh home>/kybernos/kybernos-cloud/approvals-done.json` (the last 500; the title and the reason go after a year), never with the text of a message.
+- An agent has no tool for it, and a call that names these routes or the rules' file is refused (`approval-guard.mjs`). Best effort: a shell that hides what it does is stopped by the session
+  and the one-time value for the routes, by nothing for the file of the rules.
+- Not in it: the engine's own cards (they hold a turn and stay in their chat) and the « Needs you » of the front desk.
+
 ## Team skills (server half)
 
 A Team's private catalogue of skills: any member proposes one, an owner or admin approves it, every member can install it. This

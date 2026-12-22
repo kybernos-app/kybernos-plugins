@@ -1,16 +1,17 @@
 // Reverse proxy to DSH: plain HTTP (streamed, so server-sent events work) and WebSocket upgrades.
 // The gate's own cookie is removed before a request is forwarded: DSH must never see it.
 import http from 'node:http'
+import { PERSON_HEADER } from './person-header.mjs'
 import { GATE_COOKIES, stripCookie } from './session.mjs'
 
 const HOP_BY_HOP = new Set(['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade'])
 
-/** Request headers to send upstream: no hop-by-hop headers, no gate cookie (under either name). `Host` is kept as the browser sent it. */
-export function forwardHeaders (incoming, { websocket = false } = {}) {
+/** Request headers to send upstream: no hop-by-hop headers, no gate cookie (under either name), no person but the one the gate names. `Host` is kept as the browser sent it. */
+export function forwardHeaders (incoming, { websocket = false, person = null } = {}) {
   const out = {}
   for (const [name, value] of Object.entries(incoming)) {
     const key = name.toLowerCase()
-    if (HOP_BY_HOP.has(key)) continue
+    if (HOP_BY_HOP.has(key) || key === PERSON_HEADER) continue
     if (key === 'cookie') {
       const kept = stripCookie(Array.isArray(value) ? value.join('; ') : value, GATE_COOKIES)
       if (kept !== undefined) out.cookie = kept
@@ -18,6 +19,7 @@ export function forwardHeaders (incoming, { websocket = false } = {}) {
     }
     out[key] = value
   }
+  if (person !== null) out[PERSON_HEADER] = person
   if (websocket) { out.connection = 'Upgrade'; out.upgrade = 'websocket' }
   return out
 }
@@ -30,9 +32,10 @@ const rawHead = (statusLine, rawHeaders) => {
 
 /**
  * @param {URL} upstream where DSH listens
+ * @param {(session: object, method: string) => string | null} [personOf] the person header of a request, for DSH only (an application is never told)
  * @returns {{ web: Function, upgrade: Function, closeTunnels: Function, sessions: Function, closeFor: Function }}
  */
-export function createProxy (upstream) {
+export function createProxy (upstream, personOf = () => null) {
   const target = { hostname: upstream.hostname, port: upstream.port === '' ? 80 : Number(upstream.port) }
   // Upgraded sockets leave the HTTP server's own bookkeeping: keep them here so a shutdown can close them.
   const tunnels = new Set()
@@ -43,7 +46,7 @@ export function createProxy (upstream) {
   /** Forward one HTTP request. `onUnavailable(err)` is called when DSH cannot be reached before any byte was sent back. */
   function web (req, res, onUnavailable, session) {
     hold(res, session)
-    const upstreamReq = http.request({ ...target, method: req.method, path: req.url, headers: forwardHeaders(req.headers) }, (upstreamRes) => {
+    const upstreamReq = http.request({ ...target, method: req.method, path: req.url, headers: forwardHeaders(req.headers, { person: personOf(session, req.method) }) }, (upstreamRes) => {
       const headers = {}
       for (const [name, value] of Object.entries(upstreamRes.headers)) if (!HOP_BY_HOP.has(name)) headers[name] = value
       res.writeHead(upstreamRes.statusCode ?? 502, upstreamRes.statusMessage, headers)

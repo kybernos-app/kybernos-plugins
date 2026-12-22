@@ -2849,13 +2849,15 @@ window.__ModuleLoader__.load({
         // KB-PROBE-BEGIN  (the same text in every bundle that asks its host for news; test-probe-pace.mjs compares them)
         // Looks for news again and again, and never has two questions in flight: with a fixed timer a slow line (a phone on Kybernos Connect) piled them up until nothing else got
         // through (acceptance pass of 2026-12-22, R22-24). `look()` says true when something moved: it then looks every `lively` ms for 15 seconds, else every `rest` ms, and always
-        // waits four times what the last answer took. A page nobody sees asks nothing, and looks at once when it is seen again. Returns the stop.
+        // waits four times what the last answer took. While no chat works (`__KB_BUSY__`, said by the core) nothing new can come: it rests five times longer, and looks at once when a chat
+        // starts or ends. A page nobody sees asks nothing, and looks at once when it is seen again. Returns the stop.
         const kbProbe = (look, rest, lively) => {
           let over = false
           let busy = false
           let timer = 0
           let until = 0
           const unseen = () => typeof document !== 'undefined' && document.visibilityState === 'hidden'
+          const resting = () => { try { return window.__KB_BUSY__() === false ? rest * 5 : rest } catch (e) { return rest } }
           const run = async () => {
             timer = 0
             if (over || busy || unseen()) return
@@ -2867,12 +2869,13 @@ window.__ModuleLoader__.load({
             clearTimeout(late)
             busy = false
             if (moved === true) until = Date.now() + 15000
-            if (!over) timer = setTimeout(run, Math.max(Date.now() < until ? lively : rest, 4 * (Date.now() - from)))
+            if (!over) timer = setTimeout(run, Math.max(Date.now() < until ? lively : resting(), 4 * (Date.now() - from)))
           }
           const seen = () => { if (!unseen() && !busy) { clearTimeout(timer); void run() } }
           if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('visibilitychange', seen)
+          if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('kybernos:busy', seen)
           void run()
-          return () => { over = true; clearTimeout(timer); if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') document.removeEventListener('visibilitychange', seen) }
+          return () => { over = true; clearTimeout(timer); if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') document.removeEventListener('visibilitychange', seen); if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') window.removeEventListener('kybernos:busy', seen) }
         }
         // KB-PROBE-END
         const setSession = (id) => { SESSION_ID = typeof id === 'string' ? id : '' }
@@ -4726,6 +4729,7 @@ window.__ModuleLoader__.load({
         // src/page.js: the Dashboards page, the right-pane tab and the player of the MiniApp door (assembled by scripts/build.mjs).
         // In scope: React, `model`, `chart`, the painters, data.js helpers and widgets.js components.
 
+        let WANT_LIST = false // the Applications tile asks for the list itself, once: nothing is opened on the person's behalf
         let WANT_OPEN_ID = null // set by the pane ("Open full page") for the page to pick up
 
         /** The last dashboard looked at, per browser (a convenience: the host stays the truth). */
@@ -4895,6 +4899,8 @@ window.__ModuleLoader__.load({
               // a suggestion of Kaby waits in its block of the gallery: it is never opened by itself, not even as the only dashboard
               const live = (l.dashboards || []).filter((d) => !d.archived && d.suggested !== true)
               const want = WANT_OPEN_ID; WANT_OPEN_ID = null
+              const wantList = WANT_LIST; WANT_LIST = false
+              if (wantList && want === null) { setScreen('gallery'); return }
               // the one asked for, the default, the one looked at last, else the only one there is (unless a suggestion waits: then the gallery shows it); with several and no choice, the gallery
               const pick = (want !== null && live.find((d) => d.id === want)) || live.find((d) => d.id === l.default) || live.find((d) => d.id === lastOpened.get()) || (live.length === 1 && !(l.dashboards || []).some((d) => d.suggested === true && !d.archived) ? live[0] : null)
               if (pick) await open(pick.id); else setScreen('gallery')
@@ -5289,6 +5295,27 @@ window.__ModuleLoader__.load({
           } catch (e) { /* the player is optional */ }
         }
 
+        // Declares `entries` in one of the core's registries (`window[name]`), which may not be there yet when this plugin is applied (the order is DSH's): asked again until it is.
+        const declareIn = (name, entries) => () => {
+          let offs = []
+          let timer = null
+          let tries = 0
+          const declare = () => {
+            timer = null
+            try {
+              if (window[name] && typeof window[name].register === 'function') { offs = entries().map((e) => window[name].register(e)); return }
+            } catch (e) { return }
+            tries += 1
+            if (tries < 40) timer = setTimeout(declare, 250)
+          }
+          declare()
+          return () => {
+            try { if (timer !== null) clearTimeout(timer) } catch (e) { /* no timers */ }
+            tries = 40
+            for (const off of offs.splice(0)) { try { if (typeof off === 'function') off() } catch (e) { /* already taken back */ } }
+          }
+        }
+
         // The dashboards as a source of Creations (the core's registry, window.__KB_CREATIONS__): one item per dashboard, opened on the Dashboards page. While this is
         // declared the core takes the « Dashboards » row out of the menu (`foldsRow`); `home` is the way into the page when there is no dashboard yet.
         const creationSource = () => ({
@@ -5311,6 +5338,8 @@ window.__ModuleLoader__.load({
           open: (item) => { if (window.__KB_DASHBOARDS__ && typeof window.__KB_DASHBOARDS__.open === 'function') window.__KB_DASHBOARDS__.open(item.id) },
           home: () => { if (typeof window.__KB_OPEN__ === 'function') window.__KB_OPEN__({ view: 'dashboards' }) },
         })
+        // The way in from the Applications page (the core's registry, window.__KB_LAUNCHER__).
+        const launcherTile = () => ({ id: 'dashboards', label: { en: 'Dashboards', fr: 'Dashboards' }, art: 'dashboards', group: 4, order: 30, open: () => { WANT_LIST = true; creationSource().home() } })
 
         function apply (ctx) {
           CTX = ctx
@@ -5328,27 +5357,8 @@ window.__ModuleLoader__.load({
           ctx.effect(() => ctx.slots.inject(SLOT_PAGE, () => ctx.slots.register({ name: SLOT_PAGE }, DashboardsPage)), 'kybernos-dashboards: page')
 
           // Creations lists the dashboards. The registry is the core's and may not be there yet when this plugin is applied (the order is DSH's): asked again until it is.
-          ctx.effect(() => {
-            let off = null
-            let timer = null
-            let tries = 0
-            const declare = () => {
-              timer = null
-              try {
-                if (window.__KB_CREATIONS__ && typeof window.__KB_CREATIONS__.register === 'function') { off = window.__KB_CREATIONS__.register(creationSource()); return }
-              } catch (e) { return }
-              tries += 1
-              if (tries < 40) timer = setTimeout(declare, 250)
-            }
-            declare()
-            return () => {
-              try { if (timer !== null) clearTimeout(timer) } catch (e) { /* no timers */ }
-              timer = null
-              tries = 40
-              try { if (typeof off === 'function') off() } catch (e) { /* already taken back */ }
-              off = null
-            }
-          }, 'kybernos-dashboards: Creations source')
+          ctx.effect(declareIn('__KB_CREATIONS__', () => [creationSource()]), 'kybernos-dashboards: Creations source')
+          ctx.effect(declareIn('__KB_LAUNCHER__', () => [launcherTile()]), 'kybernos-dashboards: Applications tiles')
 
           // The dashboard an installed template ships (kybernos/dashboards#preset) is one of the presets of the gallery: no menu row of its own, the menu is fixed.
 
@@ -5551,7 +5561,7 @@ window.__ModuleLoader__.load({
           // `uiWorkspace` too: an undeclared service is never handed to `ctx.get`, and the approvals card's « Open the chat » did nothing.
           inject: ['slots', 'sidebarRightTabs', 'uiWorkspace'],
           apply,
-          __test: { creationSource, DashboardsPage, DashboardEmbed, DashboardView, FilterBar, filterChoices, model, chart, fmtLabel, paintColumns, paintBars, paintLine, paintDonut, paintHeatmap, miniGlyph, paintSankey, paintFlow, paintSpark, legendHtml, fmtWhen, parisTimeOf, hhmm, clock, rowSignatures, ago, changedIds, createMessage, improveMessage, addMessage, UnreadableNotice, CSS, BoardBody, TableBody, Widget, Thumb, cellInner, nextTableSort, resizeSize },
+          __test: { creationSource, launcherTile, DashboardsPage, DashboardEmbed, DashboardView, FilterBar, filterChoices, model, chart, fmtLabel, paintColumns, paintBars, paintLine, paintDonut, paintHeatmap, miniGlyph, paintSankey, paintFlow, paintSpark, legendHtml, fmtWhen, parisTimeOf, hhmm, clock, rowSignatures, ago, changedIds, createMessage, improveMessage, addMessage, UnreadableNotice, CSS, BoardBody, TableBody, Widget, Thumb, cellInner, nextTableSort, resizeSize },
         }
       })(model, chart, sample)
     } catch (error) {

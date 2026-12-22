@@ -8,8 +8,11 @@ import { buildStructure, languagesOf, validateSample, validateTemplate } from '.
 import { isPlain, isUlid } from '../core/index.mjs'
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { BUSINESS_FILE, convertApp, ensureBusiness, installModule, languageOfDb, markMigrated, readBusiness, rollbackModule } from './engine.mjs'
+import { upgradeProducts } from './products.mjs'
 import { splitStructure } from './spec.mjs'
 
+/** The tables several modules share: a theme that has one of its own adds to the one already there. */
+const SHARED = ['contact', 'note', 'product']
 const fail = (error, detail, errors) => ({ ok: false, error, ...(detail !== undefined ? { detail } : {}), ...(errors !== undefined ? { errors } : {}) })
 
 /** The files of the modules beside the dbs folder: `{ business, markers, snapshots(id), trial }`. */
@@ -43,7 +46,7 @@ export function installTemplateModule ({ service, template, sample, lang, photo,
   const there = db.modules().find((m) => m.id === t.value.id)
   if (there !== undefined && there.state === 'active') { setMarker(paths.markers, t.value.id, b.id); return { ok: true, skipped: true, db: b.id } }
   const built = buildStructure(t.value, language)
-  const core = db.objects().filter((o) => o.key === 'contact' || o.key === 'note')
+  const core = db.objects().filter((o) => SHARED.includes(o.key))
   const mod = splitStructure(built, core, { id: t.value.id, name: built.name })
   const r = installModule({ db, module: mod, source: 'shipped', by, snapshots: paths.snapshots(b.id) })
   if (!r.ok) return fail(r.code === 'invalid' ? 'template' : 'failed', r.message, r.errors)
@@ -58,6 +61,7 @@ export function installTemplateModule ({ service, template, sample, lang, photo,
     }
   }
   setMarker(paths.markers, t.value.id, b.id)
+  upgradeProducts({ service, paths, by })
   return { ok: true, db: b.id, name: db.info().name, lang: language, counts }
 }
 
@@ -88,5 +92,6 @@ export function migrateTemplateApps ({ service, log = () => {} }) {
     log('app ' + templateId + ' moved into the business base: ' + JSON.stringify(r.counts))
     out.push({ template: templateId, ok: true, counts: r.counts })
   }
+  upgradeProducts({ service, paths, log })
   return out
 }

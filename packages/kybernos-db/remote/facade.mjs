@@ -26,7 +26,7 @@ export const doorShape = (r) => (r.ok === true ? r : {
 /** Reads the mirror answers, by the store's own method names. */
 export const MIRROR_READS = Object.freeze(['info', 'fingerprint', 'objects', 'profiles', 'listViews', 'getView', 'viewStamps', 'get', 'backlinks', 'list', 'count', 'journal', 'verify', 'referenced'])
 /** Everything the store has that changes a db and is not a write of a row: refused while the app is published. */
-export const REFUSED = Object.freeze(['addObject', 'archiveObject', 'restoreObject', 'deleteObject', 'archive', 'unarchive', 'addField', 'updateObject', 'updateField', 'saveView', 'removeView', 'setProfiles', 'apply', 'seal', 'gc', 'attach', 'backup'])
+export const REFUSED = Object.freeze(['addObject', 'archiveObject', 'restoreObject', 'deleteObject', 'archive', 'unarchive', 'addField', 'updateObject', 'updateField', 'saveView', 'removeView', 'setProfiles', 'apply', 'seal', 'gc', 'attach', 'backup', 'together'])
 
 /**
  * `rawOf()` gives `{ ok, db }` for the live mirror (store/db.mjs's handle, reopened after each refresh). `row({ op, object, id?, values?, by })` writes one row to the hosted app and

@@ -2,7 +2,7 @@
 
 The menu is **fixed**: Dashboards, Automations, Connectors, Skills, Agent Teams, Apps, Creations. There is no « Business » group header, no
 Templates row and no Overview row (the sector dashboard is reached from Dashboards). The core knows no business plugin by name; Apps is the one row a
-plugin declares today (`kybernos-db`, row id `tables`). Four seams, all in `packages/kybernos-plugin/client.js` (the pure parts are the blocks
+plugin declares today (`kybernos-db`, row id `tables`; `kybernos-cloud` declares « To approve », `approvals`). Four seams, all in `packages/kybernos-plugin/client.js` (the pure parts are the blocks
 `<kb-business-menu>`, `<kb-menu-entries>` and `<kb-menu-prefs>`, the drawing is `<kb-business-ui>` and `SalesMenu`). « Fixed » is the default: a person can hide, reorder and rename
 the rows in the Theme page (section 4).
 

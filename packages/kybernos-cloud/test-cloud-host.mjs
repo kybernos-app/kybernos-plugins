@@ -786,6 +786,8 @@ try {
     '/kybernos-cloud/team-dsh/open', '/kybernos-cloud/team-dsh/stop', '/kybernos-cloud/team-dsh/list', '/kybernos-cloud/team-dsh/personal',
     // The card of a connected app in a chat set to never ask (connector-ask.mjs).
     '/kybernos-cloud/connector-asks', '/kybernos-cloud/connector-asks/answer',
+    // The « To approve » page, every circuit in one list (approvals-thread.mjs; test-approvals-thread.mjs holds its rules).
+    '/kybernos-cloud/approvals', '/kybernos-cloud/approvals/answer', '/kybernos-cloud/approvals/stop', '/kybernos-cloud/approvals/rules',
     // The card of an e-mail or a call Kaby asked for, waiting for the person's Allow (outbound-approvals.mjs; test-outbound-approvals.mjs holds its rules).
     '/kybernos-cloud/outbound-approvals', '/kybernos-cloud/outbound-approvals/decide',
     // The Settings pages « My account » and « Referral » (account-pages.mjs; test-account-pages.mjs holds their rules).

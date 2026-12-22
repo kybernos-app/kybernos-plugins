@@ -116,6 +116,7 @@ Turning that refusal into a list of writes the phone may make (decision DL-11 of
 
 **Approval answers (recette 2026-12, UC-08).** Kaby holds the same device token as the person, so the « Allow » of an e-mail or a call Kaby asked for must come from the card only
 (`packages/kybernos-cloud/approval-guard.mjs`). `GET /kybernos-cloud/outbound-approvals` is strict and needs the session (it hands the card a one-time value per request);
+The common « To approve » thread (`/kybernos-cloud/approvals`, `approvals-thread.mjs`) follows the same rule for its read and its three writes (`answer`, `stop`, `rules`).
 `POST …/outbound-approvals/decide` also refuses a `Sec-Fetch-Site` other than `same-origin`, and an Allow without that value (`not_from_card`). A `tools/pre-execute` gate refuses any tool
 call whose arguments name `/v1/me/approvals`, the approval routes, `kybernos-cloud*.json` (the token) or `.credentials.yaml` (the session secret). Test: `test-approval-guard.mjs`.
 

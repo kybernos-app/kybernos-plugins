@@ -69,6 +69,7 @@ import { stopTurn } from './turn-stop.mjs'
 import { createPublish } from './computers-publish.mjs'
 import { createOutboundApprovals } from './outbound-approvals.mjs'
 import { approvalDoorGate, fromAnotherSite } from './approval-guard.mjs'
+import { computersSource, connectorsSource, createApprovalsThread, register as approvalsRegister, sendsSource } from './approvals-thread.mjs'
 import { createEmailSignIn } from './signin-email.mjs'
 import { createSubscription } from './subscription.mjs'
 import { createPayments } from './pay.mjs'
@@ -6661,6 +6662,7 @@ const mountTurnGate = (ctx) => {
   mountTeamTools(ctx)
   publishTeamRuns()
   publishPendingAsks()
+  mountApprovalsThread(ctx)
   publishTurnStop(ctx)
   publishScreenAsk(ctx)
 }
@@ -7119,6 +7121,21 @@ const computerTurnTarget = (exec) => { const t = currentComputerTarget(targetSes
 const computerAsksTarget = (sessionId) => { const t = currentComputerTarget(sessionId); return t === null ? null : t.computer_id }
 // What the chosen computer asks before an action that leaves it, answered from the card above the message box (computer-turn.mjs, createComputerAsks).
 const computerAsks = createComputerAsks({ apiCall, token: computerTurnToken, target: computerAsksTarget })
+// The one « To approve » thread: the three circuits above and below, and what another bundle asks (approvals-thread.mjs).
+const threadComputers = async () => {
+  if (!isConnected(readState())) return []
+  const r = await computersRoute()
+  return r.error === undefined ? r.computers.map(({ id, name }) => ({ id, name })) : null
+}
+const threadSources = [sendsSource(outboundAsk), computersSource({ computers: threadComputers, publish: computersPublish, missions: computerAsks }), connectorsSource(connectorAsks)]
+const approvalsThread = createApprovalsThread({ sources: () => [...threadSources, ...approvalsRegister().sources.values()], file: () => join(dshHome(), 'kybernos', 'kybernos-cloud', 'approvals-done.json') })
+/** Who is at the page, when a bundle can tell (kybernos-db reads what the gate signed); left out otherwise: nothing is guessed. */
+const threadPerson = (req) => { for (const s of approvalsRegister().sources.values()) { try { if (typeof s.who === 'function') return s.who(req) } catch (e) { /* unknown */ } } return undefined }
+const mountApprovalsThread = (ctx) => {
+  const reg = approvalsRegister()
+  reg.open = true
+  if (typeof ctx.effect === 'function') ctx.effect(() => () => { reg.open = false; approvalsThread.close() }, 'kybernos-cloud: the approvals thread')
+}
 // A mission's files (step 2): sent as they are (bytes, not JSON) and read back as bytes, so this is a call of its own beside apiFetch. Same server, same token, no redirect,
 // a bounded answer. Never throws: `{ status: 0 }` when nothing came back.
 const apiBinary = async (o) => {
@@ -7397,6 +7414,11 @@ const ROUTES = [
   { path: '/kybernos-cloud/outbound-approvals', method: 'GET', guarded: true, strict: true, session: true, run: () => outboundAsk.list() },
   // Allowing sends an e-mail or places a call in the person's name: same origin strictly AND DSH's signed browser session, and never from the phone link's replay.
   { path: '/kybernos-cloud/outbound-approvals/decide', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => (fromAnotherSite(req) ? { ok: false, error: 'not_from_card' } : outboundAsk.decide(body)) },
+  // The « To approve » page: every request of every circuit, once. The read hands out the one-time values « Approve » carries back, so it is guarded like the write; every answer is the person's own click.
+  { path: '/kybernos-cloud/approvals', method: 'GET', guarded: true, strict: true, session: true, run: () => approvalsThread.list() },
+  { path: '/kybernos-cloud/approvals/answer', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 2000, run: (req, body) => (fromAnotherSite(req) ? { ok: false, error: 'not_from_page' } : approvalsThread.answer(body, threadPerson(req))) },
+  { path: '/kybernos-cloud/approvals/stop', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 512, run: (req, body) => approvalsThread.stop(body) },
+  { path: '/kybernos-cloud/approvals/rules', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => (fromAnotherSite(req) ? { ok: false, error: 'not_from_page' } : approvalsThread.setRules(body)) },
   { path: '/kybernos-cloud/computers/approvals/decide', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 2000, run: (req, body) => computersPublish.decide(body) },
   // The sign-in by e-mail code: it signs this computer in, so same origin strictly AND the signed session.
   { path: '/kybernos-cloud/signin/code', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => emailSignIn.sendCode(body) },
@@ -7794,9 +7816,17 @@ const personSeamRead = () => {
     return name === null && device === null ? null : { name: name, device: device }
   } catch (e) { return null }
 }
+// `id()` is the account's own id, or null: two people may share a name, and a name changes. It is asked for apart, so that `read()` stays safe to show. The journal of the tables keeps
+// it on this computer (kybernos-db core/sign.mjs), and Kybernos Gate names people by the same id.
+const personSeamId = () => {
+  try {
+    const state = readState()
+    return isConnected(state) && state.user !== null && typeof state.user === 'object' ? personText(state.user.id) : null
+  } catch (e) { return null }
+}
 const PERSON_SEAM = Symbol.for('kybernos.person')
 const publishPersonSeam = (target = globalThis) => {
-  try { target[PERSON_SEAM] = Object.freeze({ version: 1, read: personSeamRead }) } catch (e) { /* a frozen global: the Journal records no name */ }
+  try { target[PERSON_SEAM] = Object.freeze({ version: 1, read: personSeamRead, id: personSeamId }) } catch (e) { /* a frozen global: the Journal records no name */ }
 }
 
 // ── The snapshots seam: a page that is shared as a link (the chat Journal; the shared dashboards later) ──────────────────────────────────────

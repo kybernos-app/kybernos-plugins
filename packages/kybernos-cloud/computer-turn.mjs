@@ -356,19 +356,34 @@ const ASK_DECISIONS = ['allowed', 'allowed_turn', 'denied']
  * what the computer wrote, shown as plain text. deps: `apiCall`, `token()`, `target()` (as above). Never throws.
  */
 export function createComputerAsks (deps) {
+  /** Every question of the person's computers: `{ ok, approvals: [{ id, kind, summary, expiresAt, computerId }] }`. */
+  const read = async (token) => {
+    const res = await deps.apiCall('/v1/me/approvals', { method: 'GET', token, timeoutMs: 10000 })
+    if (res !== null && res !== undefined && res.status === 404) return { ok: true, approvals: [] }
+    if (res === null || res === undefined || res.status !== 200 || res.body === null || typeof res.body !== 'object' || !Array.isArray(res.body.approvals)) return { ok: false, error: 'unreachable' }
+    const approvals = res.body.approvals
+      .filter((a) => a !== null && typeof a === 'object' && typeof a.id === 'string' && UUID.test(a.id) && typeof a.computer_id === 'string')
+      .map((a) => ({ id: a.id, kind: ASK_KINDS.indexOf(a.kind) >= 0 ? a.kind : 'other', summary: typeof a.summary === 'string' ? a.summary.slice(0, 400) : '', expiresAt: typeof a.expires_at === 'string' ? a.expires_at.slice(0, 40) : null, computerId: a.computer_id }))
+    return { ok: true, approvals }
+  }
+  /** Those of the computer this chat chose, for its card. */
   const list = async (sessionId) => {
     try {
       const token = deps.token()
       const computer = deps.target(sessionId)
       if (token === null || typeof computer !== 'string' || !UUID.test(computer)) return { ok: true, approvals: [] }
-      const res = await deps.apiCall('/v1/me/approvals', { method: 'GET', token, timeoutMs: 10000 })
-      if (res !== null && res !== undefined && res.status === 404) return { ok: true, approvals: [] }
-      if (res === null || res === undefined || res.status !== 200 || res.body === null || typeof res.body !== 'object' || !Array.isArray(res.body.approvals)) return { ok: false, error: 'unreachable' }
-      const approvals = res.body.approvals
-        .filter((a) => a !== null && typeof a === 'object' && typeof a.id === 'string' && UUID.test(a.id) && typeof a.computer_id === 'string' && a.computer_id.toLowerCase() === computer.toLowerCase())
-        .slice(0, 5)
-        .map((a) => ({ id: a.id, kind: ASK_KINDS.indexOf(a.kind) >= 0 ? a.kind : 'other', summary: typeof a.summary === 'string' ? a.summary.slice(0, 400) : '', expiresAt: typeof a.expires_at === 'string' ? a.expires_at.slice(0, 40) : null }))
-      return { ok: true, approvals }
+      const r = await read(token)
+      if (r.ok !== true) return r
+      return { ok: true, approvals: r.approvals.filter((a) => a.computerId.toLowerCase() === computer.toLowerCase()).slice(0, 5).map(({ computerId, ...a }) => a) }
+    } catch (e) { return { ok: false, error: 'unreachable' } }
+  }
+  /** Those of every computer, for the common thread (approvals-thread.mjs). */
+  const listAll = async () => {
+    try {
+      const token = deps.token()
+      if (token === null) return { ok: true, approvals: [] }
+      const r = await read(token)
+      return r.ok === true ? { ok: true, approvals: r.approvals.slice(0, 50) } : r
     } catch (e) { return { ok: false, error: 'unreachable' } }
   }
   const decide = async (body) => {
@@ -383,7 +398,7 @@ export function createComputerAsks (deps) {
       return { ok: false, error: 'refused' }
     } catch (e) { return { ok: false, error: 'refused' } }
   }
-  return { list, decide }
+  return { list, listAll, decide }
 }
 
 /** The tool's answer with what travelled: the files sent, the ones that stayed here and why (the person is told), the ones that came back. */

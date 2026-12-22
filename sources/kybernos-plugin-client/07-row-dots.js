@@ -347,6 +347,33 @@ const kbPinsWatchNative = () => {
     kbPinsAdoptNative()
   } catch (e) { /* retried on the next scan */ }
 }
+// KB-BUSY-BEGIN
+// Is a chat working? `window.__KB_BUSY__()` says true, false, or undefined when nobody knows (R22-24). What a bundle asks its host for (a deck, a scene, a capture, a meeting) only
+// ever comes from a working chat: while none works, the pages that ask again and again ask five times less, and « kybernos:busy » on the window wakes them when one starts or ends.
+// Ten seconds of grace after the end: what a chat wrote last still arrives at the quick pace.
+const KB_BUSY_GRACE_MS = 10000
+const kbBusyState = { value: undefined, timer: 0 }
+const kbBusyAny = (map) => {
+  if (map === null || map === undefined || typeof map !== 'object') return undefined
+  const all = typeof map.values === 'function' ? Array.from(map.values()) : Object.values(map)
+  return all.some((s) => s !== null && typeof s === 'object' && s.running === true)
+}
+const kbBusySay = (value) => {
+  if (kbBusyState.value === value) return
+  kbBusyState.value = value
+  try { window.__KB_BUSY__ = () => kbBusyState.value; window.dispatchEvent(new Event('kybernos:busy')) } catch (e) { /* no window */ }
+}
+const kbBusyLook = (src) => {
+  let now
+  try { now = src === null ? undefined : kbBusyAny(src.getSnapshot()) } catch (e) { now = undefined }
+  if (now === false && kbBusyState.value === true) {
+    if (kbBusyState.timer === 0) kbBusyState.timer = setTimeout(() => { kbBusyState.timer = 0; kbBusySay(false) }, KB_BUSY_GRACE_MS)
+    return
+  }
+  if (kbBusyState.timer !== 0) { clearTimeout(kbBusyState.timer); kbBusyState.timer = 0 }
+  kbBusySay(now)
+}
+// KB-BUSY-END
 /** The dots follow DSH's session status (a chat starts, stops, asks, finishes): one subscription, retried on each scan until the service is there. */
 let kbPinsStatusWatched = false
 let kbPinsStatusOff = null
@@ -355,9 +382,10 @@ const kbPinsWatchStatus = () => {
   const src = kbPinsStatusSource()
   if (src === null) return
   try {
-    const off = src.subscribe(() => kbPinsEmit())
+    const off = src.subscribe(() => { kbBusyLook(src); kbPinsEmit() })
     kbPinsStatusOff = typeof off === 'function' ? off : null
     kbPinsStatusWatched = true
+    kbBusyLook(src)
   } catch (e) { /* retried on the next scan */ }
 }
 /** The injected status service arrives (or goes: `null`): the old subscription is dropped, the new one taken, and the dots are drawn again at once. */
@@ -365,6 +393,7 @@ const kbPinsStatusAdopt = (src) => {
   if (kbPinsStatusOff !== null) { try { kbPinsStatusOff() } catch (e) { /* already gone */ } kbPinsStatusOff = null }
   kbPinsStatusWatched = false
   kbPinsStatusInjected = kbPinsStatusUsable(src)
+  if (kbPinsStatusInjected === null) kbBusyLook(null)
   kbPinsWatchStatus()
   kbPinsEmit()
 }

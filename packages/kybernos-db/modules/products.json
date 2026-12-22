@@ -1,0 +1,142 @@
+{
+  "id": "products",
+  "version": "1.0.0",
+  "name": {"en": "Products", "fr": "Produits"},
+  "description": {
+    "en": "What you sell: the products, their variants, every movement of their stock, and prices for a time. The stock is the sum of its movements, never typed.",
+    "fr": "Ce que tu vends : les produits, leurs variantes, chaque mouvement de leur stock, et les prix pour un temps. Le stock est la somme de ses mouvements, jamais saisi."
+  },
+  "requires": ["core"],
+  "objects": [
+    {
+      "key": "product",
+      "label": {"en": "Products", "fr": "Produits"},
+      "title": "title",
+      "fields": [
+        {"key": "title", "type": "text", "label": {"en": "Title", "fr": "Titre"}, "required": true},
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {"en": "Status", "fr": "Statut"},
+          "options": [
+            {"key": "draft", "label": {"en": "Draft", "fr": "Brouillon"}, "color": "gray"},
+            {"key": "live", "label": {"en": "Active", "fr": "Actif"}, "color": "green"},
+            {"key": "archived", "label": {"en": "Archived", "fr": "Archivé"}, "color": "amber"}
+          ]
+        },
+        {"key": "description", "type": "longtext", "label": {"en": "Description", "fr": "Description"}},
+        {
+          "key": "category",
+          "type": "choice",
+          "label": {"en": "Category", "fr": "Catégorie"},
+          "options": [{"key": "other", "label": {"en": "Other", "fr": "Autre"}, "color": "gray"}]
+        },
+        {
+          "key": "tags",
+          "type": "multichoice",
+          "label": {"en": "Tags", "fr": "Étiquettes"},
+          "options": [{"key": "new", "label": {"en": "new", "fr": "nouveau"}}, {"key": "seasonal", "label": {"en": "seasonal", "fr": "de saison"}}]
+        },
+        {"key": "sku", "type": "text", "label": {"en": "Reference", "fr": "Référence"}},
+        {"key": "price", "type": "money", "label": {"en": "Price", "fr": "Prix"}, "currency": "EUR"},
+        {"key": "vat", "type": "number", "label": {"en": "VAT (%)", "fr": "TVA (%)"}},
+        {"key": "cost", "type": "money", "label": {"en": "Cost", "fr": "Coût"}, "currency": "EUR"},
+        {"key": "stock", "type": "number", "label": {"en": "Stock", "fr": "Stock"}},
+        {"key": "reorder_at", "type": "number", "label": {"en": "Reorder at", "fr": "Seuil de réassort"}},
+        {"key": "photo", "type": "attachment", "label": {"en": "Photo", "fr": "Photo"}}
+      ]
+    },
+    {
+      "key": "product_variant",
+      "label": {"en": "Variants", "fr": "Variantes"},
+      "title": "title",
+      "fields": [
+        {"key": "title", "type": "text", "label": {"en": "Variant", "fr": "Variante"}, "required": true},
+        {"key": "product", "type": "relation", "label": {"en": "Product", "fr": "Produit"}, "to": "product", "inverse": {"en": "Variants", "fr": "Variantes"}},
+        {"key": "sku", "type": "text", "label": {"en": "Reference", "fr": "Référence"}},
+        {"key": "barcode", "type": "text", "label": {"en": "Barcode", "fr": "Code-barres"}},
+        {"key": "price", "type": "money", "label": {"en": "Own price", "fr": "Prix propre"}, "currency": "EUR"},
+        {"key": "vat", "type": "number", "label": {"en": "Own VAT (%)", "fr": "TVA propre (%)"}},
+        {"key": "cost", "type": "money", "label": {"en": "Own cost", "fr": "Coût propre"}, "currency": "EUR"},
+        {"key": "reorder_at", "type": "number", "label": {"en": "Own reorder level", "fr": "Seuil propre"}},
+        {"key": "stock", "type": "number", "label": {"en": "Stock", "fr": "Stock"}},
+        {"key": "photo", "type": "attachment", "label": {"en": "Photo", "fr": "Photo"}}
+      ]
+    },
+    {
+      "key": "stock_move",
+      "label": {"en": "Stock movements", "fr": "Mouvements de stock"},
+      "title": "reason",
+      "fields": [
+        {"key": "reason", "type": "text", "label": {"en": "Reason", "fr": "Motif"}, "required": true},
+        {
+          "key": "kind",
+          "type": "choice",
+          "label": {"en": "Kind", "fr": "Nature"},
+          "required": true,
+          "options": [
+            {"key": "opening", "label": {"en": "Opening stock", "fr": "Stock de départ"}, "color": "gray"},
+            {"key": "count", "label": {"en": "Stock count", "fr": "Comptage"}, "color": "blue"},
+            {"key": "adjust", "label": {"en": "Adjustment", "fr": "Ajustement"}, "color": "amber"}
+          ]
+        },
+        {"key": "quantity", "type": "number", "label": {"en": "Quantity", "fr": "Quantité"}, "required": true},
+        {"key": "counted", "type": "number", "label": {"en": "Counted", "fr": "Compté"}},
+        {"key": "product", "type": "relation", "label": {"en": "Product", "fr": "Produit"}, "to": "product", "inverse": {"en": "Stock movements", "fr": "Mouvements de stock"}},
+        {
+          "key": "variant",
+          "type": "relation",
+          "label": {"en": "Variant", "fr": "Variante"},
+          "to": "product_variant",
+          "inverse": {"en": "Stock movements", "fr": "Mouvements de stock"}
+        },
+        {"key": "document", "type": "text", "label": {"en": "Document", "fr": "Pièce"}}
+      ]
+    },
+    {
+      "key": "product_promo",
+      "label": {"en": "Promotional prices", "fr": "Prix promotionnels"},
+      "title": "title",
+      "fields": [
+        {"key": "title", "type": "text", "label": {"en": "Title", "fr": "Titre"}, "required": true},
+        {
+          "key": "product",
+          "type": "relation",
+          "label": {"en": "Product", "fr": "Produit"},
+          "to": "product",
+          "inverse": {"en": "Promotional prices", "fr": "Prix promotionnels"}
+        },
+        {
+          "key": "variant",
+          "type": "relation",
+          "label": {"en": "Only this variant", "fr": "Seulement cette variante"},
+          "to": "product_variant",
+          "inverse": {"en": "Promotional prices", "fr": "Prix promotionnels"}
+        },
+        {"key": "price", "type": "money", "label": {"en": "Price", "fr": "Prix"}, "currency": "EUR"},
+        {"key": "starts", "type": "date", "label": {"en": "From", "fr": "Du"}},
+        {"key": "ends", "type": "date", "label": {"en": "To (included)", "fr": "Au (inclus)"}}
+      ]
+    }
+  ],
+  "views": [
+    {"object": "product", "id": "products-gallery", "name": {"en": "Gallery", "fr": "Galerie"}, "kind": "cards", "fav": true, "cover": true},
+    {"object": "product", "id": "products-list", "name": {"en": "List", "fr": "Liste"}, "kind": "table", "fav": true},
+    {"object": "product", "id": "products-by-status", "name": {"en": "By status", "fr": "Par statut"}, "kind": "board", "by": "status"},
+    {"object": "product_variant", "id": "products-variants", "name": {"en": "List", "fr": "Liste"}, "kind": "table", "fav": true},
+    {"object": "stock_move", "id": "products-moves", "name": {"en": "List", "fr": "Liste"}, "kind": "table", "fav": true},
+    {"object": "product_promo", "id": "products-promos", "name": {"en": "List", "fr": "Liste"}, "kind": "table", "fav": true}
+  ],
+  "profiles": [
+    {
+      "id": "member",
+      "label": {"en": "Team member", "fr": "Membre de l’équipe"},
+      "grants": [
+        {"object": "product", "do": ["read"], "fields": {"cost": "hidden"}},
+        {"object": "product_variant", "do": ["read"], "fields": {"cost": "hidden"}},
+        {"object": "product_promo", "do": ["read"]},
+        {"object": "stock_move", "do": ["read", "create"]}
+      ]
+    }
+  ]
+}

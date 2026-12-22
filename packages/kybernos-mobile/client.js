@@ -2493,7 +2493,9 @@ window.__ModuleLoader__.load(((m) => {
               } else if (live) setPhone(null)
             }
             const heard = () => { phoneUntil.current = Date.now() + 5 * 60000; void tick() }
-            const t = setInterval(() => { void tick() }, 3000)
+            // Every 3 s while a phone is being linked, every 6 s for the request of another browser (R22-24).
+            let turn = 0
+            const t = setInterval(() => { turn += 1; if (turn % 2 === 0 || Date.now() < phoneUntil.current) void tick() }, 3000)
             void tick()
             try { window.addEventListener('kybernos-mobile:changed', heard) } catch (e) { /* no window events */ }
             return () => { live = false; clearInterval(t); try { window.removeEventListener('kybernos-mobile:changed', heard) } catch (e) { /* gone */ } }

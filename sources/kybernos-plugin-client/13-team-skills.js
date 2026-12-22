@@ -157,11 +157,20 @@
     const kbRevPushEffect = (sessionId, refresh) => {
       // abonnement push + repli polling qui s'auto-coupe quand le push vit.
       const off = kbRevSubscribe(sessionId, (sid2) => { if (sid2 === sessionId) refresh() })
+      // Quick while a chat works or the person has just done something (what is read here changes by one or the other), one turn in five otherwise, never on a page nobody sees (R22-24).
+      let turn = 0
+      let gesture = 0
+      const touched = () => { gesture = Date.now() }
       const timer = setInterval(() => {
         if (kbRevLive(sessionId) === true) { clearInterval(timer); return }
+        if (document.visibilityState === 'hidden') return
+        turn += 1
+        if (kbBusyState.value === false && Date.now() - gesture > 15000 && turn % 5 !== 0) return
         refresh()
       }, KB2_POLL_MS)
-      return () => { clearInterval(timer); off() }
+      document.addEventListener('pointerdown', touched, true)
+      document.addEventListener('keydown', touched, true)
+      return () => { clearInterval(timer); off(); document.removeEventListener('pointerdown', touched, true); document.removeEventListener('keydown', touched, true) }
     }
     // Badges to-do « [Dev #n] » par convention de texte (v1, plan WP3) : la
     // mention dans un libellé devient une puce mono or. v2 : clic → vue to-do.
@@ -817,6 +826,45 @@
       [15, "Connectors", 6, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><g transform=\"rotate(45 36 36)\"><rect x=\"18\" y=\"5\" width=\"36\" height=\"28\" rx=\"13\" fill=\"#3869ef\"></rect><rect x=\"18\" y=\"39\" width=\"36\" height=\"28\" rx=\"13\" fill=\"#0bc6ab\"></rect><rect x=\"26\" y=\"27\" width=\"6\" height=\"18\" rx=\"3\" fill=\"#263aa6\"></rect><rect x=\"40\" y=\"27\" width=\"6\" height=\"18\" rx=\"3\" fill=\"#263aa6\"></rect></g></svg>"],
       [16, "App Studio", 6, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><rect x=\"6\" y=\"8\" width=\"60\" height=\"56\" rx=\"8\" fill=\"#9042ab\"></rect><rect x=\"6\" y=\"8\" width=\"60\" height=\"15\" rx=\"6\" fill=\"#fc6180\"></rect><circle cx=\"15\" cy=\"15\" r=\"2\" fill=\"#fff\"></circle><circle cx=\"22\" cy=\"15\" r=\"2\" fill=\"#fff\"></circle><rect x=\"14\" y=\"29\" width=\"15\" height=\"28\" rx=\"3\" fill=\"#fff\"></rect><rect x=\"35\" y=\"29\" width=\"23\" height=\"11\" rx=\"3\" fill=\"#ffb132\"></rect><rect x=\"35\" y=\"46\" width=\"23\" height=\"11\" rx=\"3\" fill=\"#0bc6ab\"></rect></svg>"]
     ]
+    // <kb-launcher-tiles>
+    // The tiles a plugin puts on the Applications page (docs/dev/business-menu.md, « A tile on the Applications page »). The core knows no such plugin by name; the artwork stays here.
+    //   window.__KB_LAUNCHER__.register({ id, label: { en, fr }, art, group, order, open: () => void, ready: () => Promise<boolean> })
+    const kbLauncherArt = {
+      products: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path fill="#ffb132" d="M6 24h60v34q0 7-7 7H13q-7 0-7-7Z"></path><path fill="#ff861a" d="M36 24h30v34q0 7-7 7H36Z"></path><path fill="#ffcb52" d="M15 8h42l9 16H6Z"></path><path fill="#3869ef" d="M29 8h14l3 16v15l-10-6-10 6V24Z"></path><rect x="14" y="50" width="16" height="6" rx="3" fill="#fff"></rect></svg>',
+      journal: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><rect x="8" y="6" width="46" height="60" rx="8" fill="#0bc6ab"></rect><path fill="#007f82" d="M8 14q0-8 8-8h4v60h-4q-8 0-8-8Z"></path><rect x="27" y="17" width="20" height="5" rx="2" fill="#fff"></rect><rect x="27" y="28" width="13" height="5" rx="2" fill="#fff"></rect><circle cx="50" cy="49" r="17" fill="#3869ef"></circle><path d="M50 39v11l7 4" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path></svg>',
+      dashboards: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><rect x="6" y="9" width="60" height="54" rx="9" fill="#3869ef"></rect><path fill="#263aa6" d="M6 18q0-9 9-9h42q9 0 9 9v4H6Z"></path><rect x="15" y="42" width="8" height="13" rx="2" fill="#0bc6ab"></rect><rect x="26" y="34" width="8" height="21" rx="2" fill="#ffb132"></rect><rect x="37" y="29" width="8" height="26" rx="2" fill="#fc6180"></rect><circle cx="55" cy="35" r="6" fill="#fff"></circle><rect x="49" y="48" width="12" height="6" rx="3" fill="#fff"></rect></svg>',
+    }
+    const KB_TILE_MAX = 12
+    /** The tile as the page keeps it, or `null` when the entry is not one. Never throws. */
+    const kbTileOf = (e, taken) => {
+      if (e === null || typeof e !== 'object' || typeof e.id !== 'string' || !/^[a-z][a-z0-9-]{1,23}$/.test(e.id) || taken.includes(e.id) || taken.length >= KB_TILE_MAX) return null
+      const word = (v) => typeof v === 'string' && v.trim() !== '' && v.length <= 40
+      if (e.label === null || typeof e.label !== 'object' || !word(e.label.en) || typeof e.open !== 'function' || !Object.hasOwn(kbLauncherArt, e.art)) return null
+      return Object.freeze({
+        id: e.id, label: Object.freeze({ en: e.label.en, fr: word(e.label.fr) ? e.label.fr : e.label.en }), art: e.art, open: e.open,
+        group: [2, 3, 4, 5, 6].includes(e.group) ? e.group : 3, order: Number.isFinite(e.order) ? e.order : 100, ready: typeof e.ready === 'function' ? e.ready : null,
+      })
+    }
+    const kbLauncherTiles = (() => {
+      let tiles = []
+      const subs = new Set()
+      const put = (next) => { tiles = next; subs.forEach((f) => { try { f() } catch (e) { /* a listener that is gone */ } }) }
+      const api = {
+        v: 1,
+        /** Declares a tile; returns the function that takes it back, or `null` when the entry is refused. */
+        register: (entry) => {
+          const tile = kbTileOf(entry, tiles.map((t) => t.id))
+          if (tile === null) { try { console.warn('[kybernos] application tile refused') } catch (e) { /* no console */ } return null }
+          put(tiles.concat(tile).sort((a, b) => a.order - b.order))
+          return () => { if (tiles.includes(tile)) put(tiles.filter((t) => t !== tile)) }
+        },
+        list: () => tiles,
+        subscribe: (f) => { subs.add(f); return () => { subs.delete(f) } },
+      }
+      try { if (typeof window !== 'undefined') window.__KB_LAUNCHER__ = api } catch (e) { /* outside a browser */ }
+      return api
+    })()
+    // </kb-launcher-tiles>
     const kbLauncherPin = (a) => ['CRM', 'Growth Marketing'].includes(a.title) && !!kbPinnedSafeUrl(a.url)
     const kbLauncherCss = `
 .khla{height:100%;width:100%;min-height:0;overflow:auto;container-type:inline-size;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit}
@@ -835,7 +883,7 @@
 .khla-tile:hover .khla-star,.khla-star:focus-visible,.khla .khla-star[aria-pressed=true]{opacity:1}
 .khla nav{display:flex;justify-content:center;flex-wrap:wrap;gap:8px}.khla nav button,.khla .khla-back{border-radius:24px;border:1px solid var(--dsw-alias-border-l2);padding:8px 14px;font-weight:550;font-size:14px}
 .khla nav button:hover,.khla .khla-back:hover{border-color:currentColor}.khla nav [aria-pressed=true]{background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-base)}
-.khla section{width:min(100%,520px);margin:auto;text-align:center}.khla section input{width:100%;box-sizing:border-box;color:inherit;background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:12px;margin:12px 0}
+.khla section{width:min(100%,520px);margin:12vh auto auto;text-align:center}.khla section p{line-height:1.5;color:var(--dsw-alias-label-secondary)}.khla-acts{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:20px}.khla section input{width:100%;box-sizing:border-box;color:inherit;background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:12px;margin:12px 0}
 @media(pointer:coarse){.khla .khla-star{opacity:1}}
 @container(max-width:1020px){.khla-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @container(max-width:730px){.khla-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -851,23 +899,38 @@
       const [detail, show] = React.useState(null)
       const [drafts, draft] = React.useState({})
       const [down, offline] = React.useState(false)
+      const [tiles, setTiles] = React.useState(kbLauncherTiles.list)
+      const [empty, setEmpty] = React.useState([])
+      React.useEffect(() => { setTiles(kbLauncherTiles.list()); return kbLauncherTiles.subscribe(() => setTiles(kbLauncherTiles.list())) }, [])
+      React.useEffect(() => {
+        let on = true
+        void Promise.all(tiles.map(async (t) => { try { return t.ready !== null && (await t.ready()) === false ? t.id : null } catch (e) { return null } })).then((ids) => { if (on) setEmpty(ids.filter((id) => id !== null)) })
+        return () => { on = false }
+      }, [tiles])
       const tags = [kbe('All','Tout'), kbe('Favorites','Favoris'), 'Web & commerce', kbe('Sales','Ventes'), kbe('Creation','Création'), kbe('AI','IA'), kbe('Customization','Personnalisation')]
       const routes = {17:'kaby-docs',9:'studio',18:'artifacts',12:'gallery',13:'tasks',14:'skills',15:'connectors'}
       const pin = name => pins.find(a => kbLauncherPin(a) && a.title === name)
       const studio = kbe('Help me create an app, change an existing app or create a view. Ask which one, then show a preview before any change.', 'Kaby, aide-moi à créer une app, modifier une app ou créer une vue. Demande-moi laquelle, puis utilise le constructeur de mes Tables ou, pour une app web indépendante, la compétence webapp-brief. Propose un aperçu avant toute modification.')
+      const restart = kbe('Start the Growth Marketing app again: its server on this computer no longer answers at http://127.0.0.1:4321. Find its folder, start it in simulation mode, and send or publish nothing.', 'Redémarre l’application Growth Marketing : son serveur, sur cet ordinateur, ne répond plus à http://127.0.0.1:4321. Trouve son dossier, démarre-la en mode simulation, et n’envoie ni ne publie rien.')
+      const stopped = (name) => (pin(name)
+        ? kbe('This app runs on its own server, on this computer, and that server is stopped. Start it, then retry.','Cette application a son propre serveur, sur cet ordinateur, et il est arrêté. Démarre-le, puis réessaie.')
+        : kbe('This app is not in your menu yet. Add its address with “Add app”, under the title ' + name + '.','Cette application n’est pas encore dans ton menu. Ajoute son adresse avec « Ajouter une app », sous le titre ' + name + '.'))
       const status = (i,name) => {
+        if (typeof i === 'string') return empty.includes(i) ? kbe('To create','À créer') : ''
         if ([0,2,6].includes(i)) return kbe('To define','À définir')
         if (i === 4 || i === 7) return !pin(name) || (i === 7 && down) ? kbe('Unavailable','Indisponible') : ''
         return routes[i] || i === 16 ? '' : kbe('Demo','Démo')
       }
       const open = async ([i,name]) => {
+        const tile = tiles.find((t) => t.id === i)
+        if (tile) { try { await tile.open() } catch (e) { /* the page of the tile says it */ } return }
         if (routes[i]) { set(i === 12 ? {view:'gallery',nav:'kybers',detailPath:null,detailRoot:null} : {view:routes[i]}); return }
         if (i === 16 && window.__KB_OPEN__?.chat?.(studio)) return
         const app = pin(name)
         if (app) {
-          // Probe only the local dashboard explicitly opened by the person. No credentials or redirects.
+          // Probe only the local dashboard explicitly opened by the person. No credentials. A no-cors request must follow redirects: the browser refuses it otherwise.
           if (i === 7 && /^http:\/\/127\.0\.0\.1:4321\/?$/.test(app.url)) {
-            try { await fetch(app.url,{mode:'no-cors',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(2500)}) }
+            try { await fetch(app.url,{mode:'no-cors',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(2500)}) }
             catch (e) { offline(true); show(i); return }
           }
           if (state.view === 'applications') set({view:'pinned-app',pinnedAppId:app.id})
@@ -875,16 +938,21 @@
         }
         show(i)
       }
-      const cards = kbLauncherCards.filter(([i,,group]) => tag === 0 || (tag === 1 ? fav.includes(i) : group === tag))
+      // The plugins' tiles come right after the CRM.
+      const at = kbLauncherCards.findIndex(([i]) => i === 4) + 1
+      const all = kbLauncherCards.slice(0, at).concat(tiles.map((t) => [t.id, kbe(t.label.en, t.label.fr), t.group, kbLauncherArt[t.art]]), kbLauncherCards.slice(at))
+      const cards = all.filter(([i,,group]) => tag === 0 || (tag === 1 ? fav.includes(i) : group === tag))
       const item = kbLauncherCards.find(([i]) => i === detail)
       const demo = item && status(detail,item[1]) === kbe('Demo','Démo')
       const examples = {1:kbe('Product','Produit'),3:kbe('Item','Article'),5:kbe('Reply','Réponse'),8:kbe('Document','Document'),10:kbe('Task','Tâche'),11:kbe('Source','Source')}
       return h('div',{className:'khla'}, h('style',null,kbLauncherCss), h('main',null,
         h('h2',null,'Applications'),
         item ? h('section',null,h('h3',null,item[1]+' · '+status(detail,item[1])),
-          demo ? h('label',null,examples[detail],h('input',{value:drafts[detail] || '',onChange:e=>draft({...drafts,[detail]:e.target.value}),placeholder:kbe('Temporary draft','Brouillon temporaire')}),h('p',null,kbe('Preview only. Nothing is sent or saved.','Aperçu uniquement. Aucun envoi ni enregistrement.'))) : h('p',null,detail === 16 ? studio : [4,7].includes(detail) ? kbe('Check the pinned app and its server.','Vérifie l’application épinglée et son serveur.') : kbe('This page has not been defined yet.','Le contenu de cette page reste à définir.')),
-          detail === 7 && pin(item[1]) ? h('button',{className:'khla-back',onClick:()=>open(item)},kbe('Retry','Réessayer')) : null,
-          h('button',{className:'khla-back',onClick:()=>show(null)},kbe('Back to applications','Retour aux applications'))) :
+          demo ? h('label',null,examples[detail],h('input',{value:drafts[detail] || '',onChange:e=>draft({...drafts,[detail]:e.target.value}),placeholder:kbe('Temporary draft','Brouillon temporaire')}),h('p',null,kbe('Preview only. Nothing is sent or saved.','Aperçu uniquement. Aucun envoi ni enregistrement.'))) : h('p',null,detail === 16 ? studio : [4,7].includes(detail) ? stopped(item[1]) : kbe('This page has not been defined yet.','Le contenu de cette page reste à définir.')),
+          h('div',{className:'khla-acts'},
+            detail === 7 && pin(item[1]) ? h('button',{className:'khla-back',onClick:()=>open(item)},kbe('Retry','Réessayer')) : null,
+            detail === 7 && pin(item[1]) ? h('button',{className:'khla-back',onClick:()=>{ window.__KB_OPEN__?.chat?.(restart) }},kbe('Ask Kaby to start it','Demander à Kaby de la démarrer')) : null,
+            h('button',{className:'khla-back',onClick:()=>show(null)},kbe('Back to applications','Retour aux applications')))) :
         h('div',{className:'khla-grid'},cards.length === 0 ? h('p',{style:{gridColumn:'1/-1',textAlign:'center'}},kbe('Select a star to add a favorite.','Sélectionne une étoile pour ajouter un favori.')) : cards.map(card=>{
           const [i,name,,svg] = card
           const label = status(i,name), active = fav.includes(i)

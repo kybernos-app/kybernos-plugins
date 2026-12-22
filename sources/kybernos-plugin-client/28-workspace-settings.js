@@ -766,6 +766,8 @@ body[data-ds-dark-theme] .kb8-iconbtn.on.col{border-color:var(--kb8-pgd);color:v
 .kb6-tb-ctrllab{max-width:150px;overflow:hidden;text-overflow:ellipsis}
 .kb6-tb-pop{position:absolute;right:0;left:auto;max-width:calc(100vw - 24px);top:calc(100% + 6px);z-index:60;min-width:230px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:13px;padding:8px;display:flex;flex-direction:column;gap:2px;box-shadow:0 14px 34px rgba(0,0,0,.3)}
 .kb6-tb-pop.wide{min-width:300px}
+.kb6-tb-pop.groups{max-height:min(70vh,560px);overflow-y:auto;overscroll-behavior:contain}
+.kb6-tb-pop.groups>*{flex-shrink:0}
 .kb6-tb-pophead{font-family:ui-monospace,monospace;font-size:10px;color:var(--dsw-alias-label-secondary);padding:6px 10px 4px}
 .kb6-tb-pophead.row{display:flex;align-items:center;justify-content:space-between;padding-right:2px}
 .kb6-tb-popsep{height:1px;background:var(--dsw-alias-border-l1);margin:6px 4px}

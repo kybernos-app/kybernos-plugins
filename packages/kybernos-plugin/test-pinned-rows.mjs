@@ -172,7 +172,7 @@ const rule = (sel) => {
 }
 {
   assert.ok(/kbPinsCtx\.get\('uiSession'\)/.test(plugin) && /svc\.sessionStatus/.test(plugin), 'the source is DSH\'s session-status service')
-  assert.ok(/src\.subscribe\(\(\) => kbPinsEmit\(\)\)/.test(plugin) && /kbPinsWatchStatus\(\)\n(?:  kbWsCollapseEnsure\(\)\n)?  for \(const el of/.test(plugin), 'a status change refreshes the section, subscribed on each scan until the service is there')
+  assert.ok(/src\.subscribe\(\(\) => \{ kbBusyLook\(src\); kbPinsEmit\(\) \}\)/.test(plugin) && /kbPinsWatchStatus\(\)\n(?:  kbWsCollapseEnsure\(\)\n)?  for \(const el of/.test(plugin), 'a status change refreshes the section, subscribed on each scan until the service is there')
   assert.ok(/data-kbpin-sig'\) === sig\) \{ kbPinsStatusApply\(section\); return \}/.test(plugin), 'the dots are updated in place even when the rows did not change (no rebuild under the user\'s fingers)')
   assert.ok(/section\.appendChild\(rows\)\n  kbPinsStatusApply\(section\)/.test(plugin), 'and after a rebuild')
   assert.match(rule('.kbpin_state'), /position:absolute;inset-inline-start:8px;[^']*pointer-events:none/, 'the dot sits in the free 28px at the row\'s start and takes no click')
@@ -270,7 +270,7 @@ const rule = (sel) => {
   const d = plugin.indexOf('/** A mutation made inside OUR section')
   assert.ok(a > 0 && b > a && c > b && d > c, 'the source and its adoption are found')
   const ctx = vm.createContext({})
-  vm.runInContext('let kbPinsCtx = null; let emitted = 0; const kbPinsEmit = () => { emitted += 1 }\n' + plugin.slice(a, b) + '\n' + plugin.slice(c, d) +
+  vm.runInContext('let kbPinsCtx = null; let emitted = 0; const kbPinsEmit = () => { emitted += 1 }\n' + plugin.slice(a, b) + '\n' + plugin.slice(plugin.indexOf('// KB-BUSY-BEGIN'), plugin.indexOf('// KB-BUSY-END')) + '\n' + plugin.slice(c, d) +
     '\n;Object.assign(globalThis, { kbPinsStatusSource, kbPinsStatusAdopt, setCtx: (v) => { kbPinsCtx = v }, emitted: () => emitted })', ctx)
   const status = (log) => ({ getSnapshot: () => new Map(), subscribe: () => { log.push('on'); return () => { log.push('off') } } })
   // an engine of 0.2.2-rc.2 or later, the plugin not injected: the property throws
