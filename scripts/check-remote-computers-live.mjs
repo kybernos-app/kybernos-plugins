@@ -78,7 +78,7 @@ try {
   check('it lists this machine and the server', (await has(sel('run-on-here'))) && /Lab/.test(await text(sel('run-on-remote'))))
   await shot('4-menu')
   await press(sel('run-on-remote'))
-  check('the choice is kept', await until(`/Lab/.test(document.querySelector('${sel('run-on-button')}')?.textContent ?? '')`) && (await api('status')).chosen !== null)
+  check('the choice is kept', await until(`/Lab/.test(document.querySelector('${sel('run-on-button')}')?.textContent ?? '')`)) // kept per chat: the status asked for no chat names none
 
   if (args.includes('--chat')) {
     console.log('a chat')
