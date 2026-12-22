@@ -3356,10 +3356,15 @@ ${PADLOCK_CSS}
       try { return new URL('kybernos-cloud', document.baseURI).pathname.replace(/\/$/, '') } catch (e) { return '/kybernos-cloud' }
     }
 
+    /** The language Kybernos shows, as a language tag (« kybernos » is the French of the shell): the server writes its e-mails in it, not in the browser's. */
+    const pageLanguage = () => {
+      try { const l = String(window.__KB_LANG_RESOLVE__()); return l === 'kybernos' ? 'fr' : (/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(l) ? l : null) } catch (e) { return null }
+    }
     const callLocal = async (path, method, payload) => {
+      const lang = pageLanguage()
       const res = await fetch(apiBase() + path, {
         method: method === undefined ? 'GET' : method,
-        headers: { 'content-type': 'application/json' },
+        headers: Object.assign({ 'content-type': 'application/json' }, lang === null ? {} : { 'accept-language': lang }),
         body: method === 'POST' ? JSON.stringify(payload === undefined ? {} : payload) : undefined,
       })
       const body = await res.json().catch(() => null)

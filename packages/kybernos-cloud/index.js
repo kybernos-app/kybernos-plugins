@@ -35,6 +35,7 @@
 // client only sees `publicState()` (profile, workspaces, state, summary of the
 // catalogue). The subscription (glm, deepseek… available depending on the plan) is
 // applied by the proxy on every request — this plugin filters nothing.
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
 import * as fsPromises from 'node:fs/promises'
@@ -968,6 +969,14 @@ const privateAllOn = (file = join(dshHome(), 'kybernos', 'settings.json')) => {
   privateAllRead = { at: Date.now(), on }
   return on
 }
+// The language of the page whose request is being answered, passed on to the server: it writes its e-mails (a payment, a plan, an invitation, a support answer) in the
+// first language it is told, English when none is (R22-13).
+const pageLanguage = new AsyncLocalStorage()
+export const languageOfRequest = (req) => {
+  const raw = req && req.headers ? req.headers['accept-language'] : undefined
+  const first = typeof raw === 'string' ? raw.split(',')[0].split(';')[0].trim() : ''
+  return /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(first) && first.length <= 35 ? first : null
+}
 const apiFetch = async (path, options = {}) => {
   if (typeof path === 'string' && PRIVATE_AI_PATH.test(path) && privateAllOn()) return { status: 403, body: { error: 'private_mode', message: '100 % private: no AI call leaves your machines.' } }
   const method = typeof options.method === 'string' ? options.method : 'GET'
@@ -978,6 +987,8 @@ const apiFetch = async (path, options = {}) => {
   const timer = setTimeout(() => ctrl.abort(), Number.isFinite(options.timeoutMs) && options.timeoutMs > 0 ? options.timeoutMs : REQUEST_TIMEOUT_MS)
   try {
     const headers = { 'content-type': 'application/json' }
+    const spoken = pageLanguage.getStore()
+    if (typeof spoken === 'string') headers['accept-language'] = spoken
     if (options.headers !== undefined && options.headers !== null && typeof options.headers === 'object') Object.assign(headers, options.headers)
     if (token !== null) headers.authorization = 'Bearer ' + token
     const res = await fetch((typeof options.base === 'string' ? options.base : resolveApi()) + path, {
@@ -7604,7 +7615,7 @@ const mountWebRoutes = (ctx, webServer) => {
         // `body: true` → JSON body read here (bounded by `cap`) and passed to the
         // handler with the request; the other handlers ignore these arguments.
         const body = !readVariant && route.body === true ? await readJsonBody(req, route.cap) : null
-        const out = readVariant ? await route.get(req) : await route.run(req, body)
+        const out = await pageLanguage.run(languageOfRequest(req), () => (readVariant ? route.get(req) : route.run(req, body)))
         if (route.raw === true) return sendRaw(res, out)
         sendJson(res, 200, out)
       } catch (e) {
