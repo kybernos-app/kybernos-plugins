@@ -21,6 +21,8 @@ export const STYLES = ['direct', 'thinking', 'agent']
 /** best, free first, this computer only, or private: this computer and « Mon GPU » (the person's or the team's own GPUs). */
 export const MODES = ['best', 'free', 'local', 'private']
 export const MARGIN = { draft: 28, normal: 12, expert: 3 }
+/** From this price, in dollars per million tokens, a model is dear: being alone ahead is not enough for it to take an ordinary request. */
+export const CHER = 5
 /** The bar of a plain reply: an absolute score any decent model clears. */
 export const BAR_DIRECT = 35
 /** How many models the chain keeps (the pick and its fallbacks). */
@@ -296,10 +298,16 @@ export const decider = (sig, modeles, opts = {}) => {
   const ecarte = horsOptions === undefined || (list.length > 0 && score(horsOptions) <= list[0].sc) ? null
     : { cle: horsOptions.cle, nom: horsOptions.nom || horsOptions.cle, score: Math.round(score(horsOptions) * 10) / 10, cause: opts.zdrTout === true && horsOptions.local !== true && horsOptions.zdr !== true ? 'zdr' : (opts.europe === true && horsOptions.local !== true && horsOptions.europe !== true ? 'europe' : (opts.gratuitSeul === true && horsOptions.prix !== 0 ? 'gratuit' : (opts.machinesSeul === true && horsOptions.local !== true ? 'machines' : 'memoire'))) }
   if (list.length === 0) return { ecarte, list, bar: 0, pick: null, ok: [], chain: [], raison: mem !== null ? 'memoire-aucun' : privee ? 'prive-aucun' : (mode === 'local' ? 'local-aucun' : mode === 'private' ? 'private-aucun' : (opts.zdrTout === true ? 'zdr-aucun' : (opts.europe === true ? 'europe-aucun' : (opts.gratuitSeul === true ? 'gratuit-aucun' : (opts.machinesSeul === true ? 'machines-aucun' : 'aucun'))))), n: 0, sansScore: pool.length }
-  const top = list[0].sc
+  // One model alone ahead must not make itself the only choice of an ordinary request: seen on 2026-12-22, the dearest model of the list ($19 per million
+  // tokens, 13 points ahead) took « add this contact » and spent 0.6 $ a message. The next score then sets the bar, when it is close enough (within twice
+  // the margin). Only for a dear model (CHER); an expert request, or a preference for « Better », keeps the best.
+  let top = list[0].sc
+  const marge = Math.max(1, MARGIN[level] - biais * 4)
+  const second = list.find((x) => x.sc < top)
+  if (level !== 'expert' && biais <= 0 && prixTri(list[0].m) >= CHER && second !== undefined && top - second.sc > marge && top - second.sc <= 2 * marge) top = second.sc
   // A plain reply (a greeting, small talk, a quick fact) needs no strong model: any decent one clears the bar, and the cheapest wins
   // (Miled, 2026-12-08: « bonjour » must not go to Haiku when many models cost far less).
-  const barRelative = Math.max(0, Math.round((top - Math.max(1, MARGIN[level] - biais * 4)) * 10) / 10)
+  const barRelative = Math.max(0, Math.round((top - marge) * 10) / 10)
   const bar = sig.style === 'direct' ? Math.min(barRelative, BAR_DIRECT + biais * 5) : barRelative
   let ok = list.filter((x) => x.sc >= bar)
   const assezBons = ok

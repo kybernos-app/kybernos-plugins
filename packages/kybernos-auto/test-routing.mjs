@@ -59,6 +59,14 @@ console.log('the pick')
   check('…and only the best qualifies, so it is picked', r.pick.m.cle === 'kybernos/fable')
   const n = decider({ field: 'coding', level: 'normal' }, POOL)
   check('normal coding: several qualify, the cheapest above the bar is picked', n.pick.m.cle === 'kybernos/haiku' && n.bar === 82, [n.pick.m.cle, n.bar])
+  // Recette 2026-12-22, R22-48: the dearest model, alone ahead, took « add this contact » (0.6 $ a message).
+  {
+    const l = [M('k/astra', 19.2, { generic: 100 }), M('k/opus', 9.6, { generic: 86.7 }), M('k/terra', 2.4, { generic: 78.7 }), M('k/mini', 0.3, { generic: 60 })]
+    const de = (level, o = {}) => decider({ field: 'generic', level, style: 'agent', sensible: false }, l, o).pick.m.cle
+    check('a dear model alone ahead does not take an ordinary request, only an expert one or a preference for « Better »', de('normal') === 'k/terra' && de('expert') === 'k/astra' && de('normal', { biais: 2 }) === 'k/astra', [de('normal'), de('expert'), de('normal', { biais: 2 })])
+    const loin = [M('k/astra', 19.2, { generic: 100 }), M('k/mini', 0.3, { generic: 60 })]
+    check('...and it keeps the request when the next model is far behind', decider({ field: 'generic', level: 'normal', style: 'agent', sensible: false }, loin, {}).pick.m.cle === 'k/astra')
+  }
   check('fallbacks: the others above the bar cheapest first, then the best below', n.chain.map((x) => x.m.cle).join() === 'kybernos/haiku,kybernos/sonnet,kybernos/fable,mistral/large,kybernos/flash,ollama-local/qwen', n.chain.map((x) => x.m.cle))
   const better = decider({ field: 'coding', level: 'normal' }, POOL, { biais: 2 })
   check('leaning to Better raises the bar (fewer qualify)', better.bar > n.bar && better.n < n.n, [better.bar, better.n])
