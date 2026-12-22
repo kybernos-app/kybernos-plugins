@@ -9,8 +9,8 @@
       "en": "Turn on USB debugging on your Android phone, plug it into this computer and accept the trust prompt on screen."
     },
     {
-      "fr": "Ouvre Réglages › Android USB (ou le menu sous la zone de message) et sélectionne ton téléphone pour autoriser les chats à l’utiliser.",
-      "en": "Open Settings › Android USB (or the menu under the message box) and select your phone to let chats use it."
+      "fr": "Choisis ton téléphone dans le menu Android USB sous la zone de message. Chaque chat garde son propre choix ; les autres sont refusés.",
+      "en": "Choose your phone from the Android USB menu under the message box. Each chat keeps its own choice; other chats are refused."
     },
     {
       "fr": "Demande à Kaby d’installer un fichier APK, de lancer l’application, de la tester ou de relever les erreurs.",
@@ -23,7 +23,7 @@
     "page": true
   },
   "good": {
-    "fr": "Aucun outil ne touche ton téléphone tant que tu ne l’as pas sélectionné. L’installation, la désinstallation et les commandes système demandent toujours ta validation.",
-    "en": "No tool touches your phone until you select it. Installing, uninstalling and system commands always ask for your approval."
+      "fr": "Chaque chat garde son propre choix ; débrancher, passer hors ligne ou redémarrer le révoque. L’installation, la désinstallation et les commandes système demandent toujours ta validation.",
+      "en": "Each chat keeps its own choice; unplugging, going offline or restarting revokes it. Installing, uninstalling and system commands always ask for your approval."
   }
 }

@@ -21,6 +21,8 @@ window.__ModuleLoader__.load({
         } catch (e) { /* no dictionary: English */ }
         return en
       }
+      const CHAT_RE = /^[A-Za-z0-9_.:-]{1,160}$/u
+      const validChatId = (v) => typeof v === 'string' && CHAT_RE.test(v) && v !== '__proto__' && v !== 'constructor' && v !== 'prototype'
 
       const CSS = `
 .kbau-page,.kbau-page *,.kbau-root,.kbau-root *{box-sizing:border-box}
@@ -88,7 +90,10 @@ window.__ModuleLoader__.load({
 
       const ERR = {
         adb_not_found: ['ADB est introuvable sur cet ordinateur.', 'ADB was not found on this computer.'],
-        no_device_chosen: ['Aucun téléphone n’est sélectionné.', 'No phone is selected.'],
+        no_session: ['Ce chat ne peut pas être identifié de façon fiable.', 'This chat cannot be identified reliably.'],
+        no_device_chosen: ['Aucun téléphone n’est sélectionné dans ce chat.', 'No phone is selected in this chat.'],
+        device_changed: ['Le téléphone sélectionné pour ce chat a changé.', 'The phone selected for this chat changed.'],
+        device_reserved: ['Ce téléphone est déjà sélectionné dans un autre chat. Déconnecte-le là-bas d’abord.', 'This phone is already selected in another chat. Disconnect it there first.'],
         device_not_found: ['Ce téléphone n’est plus branché en USB.', 'This phone is no longer connected over USB.'],
         device_unauthorized: ['Déverrouille le téléphone et accepte la fenêtre de débogage USB.', 'Unlock the phone and accept the USB debugging prompt.'],
         device_offline: ['Le téléphone est hors ligne : rebranche le câble USB.', 'The phone is offline: reconnect the USB cable.'],
@@ -128,7 +133,7 @@ window.__ModuleLoader__.load({
 
       const LEAD = () => kt('Branche un téléphone Android en USB pour installer un APK, piloter l’écran et tester tes applications.', 'Plug in an Android phone over USB to install an APK, control the screen and test your apps.')
 
-      const DeviceRow = ({ d, chosen, busy, act }) => {
+      const DeviceRow = ({ d, chosen, busy, act, canChoose }) => {
         const active = chosen === d.serial
         const ready = d.state === 'device'
         const meta = [
@@ -144,15 +149,18 @@ window.__ModuleLoader__.load({
               h('div', { className: 'kbau-name' },
                 h('span', null, d.model || d.serial),
                 h('span', { className: 'kbau-badge', 'data-state': d.state }, stateLabel(d.state)),
-                active ? h('span', { className: 'kbau-badge', 'data-state': 'device' }, kt('Actif dans les chats', 'Active in chats')) : null),
+                active ? h('span', { className: 'kbau-badge', 'data-state': 'device' }, kt('Actif dans ce chat', 'Active in this chat')) : null),
               h('span', { className: 'kbau-meta' }, meta)),
-            active
-              ? h('button', { type: 'button', className: 'kbau-btn', 'data-small': 'true', 'data-kb': 'phone-usb-disconnect', disabled: busy, onClick: () => act.choose(null) }, kt('Déconnecter', 'Disconnect'))
-              : h('button', { type: 'button', className: 'kbau-btn', 'data-primary': 'true', 'data-small': 'true', 'data-kb': 'phone-usb-choose', disabled: busy || !ready, onClick: () => act.choose(d.serial) }, kt('Utiliser dans les chats', 'Use in chats'))))
+            canChoose === true
+              ? (active
+                  ? h('button', { type: 'button', className: 'kbau-btn', 'data-small': 'true', 'data-kb': 'phone-usb-disconnect', disabled: busy, onClick: () => act.choose(null) }, kt('Déconnecter', 'Disconnect'))
+                  : h('button', { type: 'button', className: 'kbau-btn', 'data-primary': 'true', 'data-small': 'true', 'data-kb': 'phone-usb-choose', disabled: busy || !ready, onClick: () => act.choose(d.serial) }, kt('Utiliser dans ce chat', 'Use in this chat')))
+              : null))
       }
 
-      const View = ({ data, ui, act }) => {
-        const activeDevice = data && data.chosen ? data.devices.find((d) => d.serial === data.chosen && d.state === 'device') || null : null
+      const View = ({ data, ui, act, scoped = true }) => {
+        const inChat = scoped !== false
+        const activeDevice = inChat && data && data.chosen ? data.devices.find((d) => d.serial === data.chosen && d.state === 'device') || null : null
         return h('div', { className: 'kbau-page', 'data-kb': 'phone-usb-page' },
           h('div', { className: 'kbau-head' },
             h('div', null, pageHead({ id: 'kybernos-phone-usb', title: kt('Android USB', 'Android USB'), lead: LEAD(), className: 'kbau-title' }), subFallback(LEAD())),
@@ -172,7 +180,11 @@ window.__ModuleLoader__.load({
                         h('h3', null, kt('Aucun téléphone Android branché', 'No Android phone connected')),
                         h('p', null, kt('Active le débogage USB dans les options développeur de ton téléphone, branche le câble USB puis clique sur Actualiser.', 'Enable USB debugging in your phone’s Developer options, plug in the USB cable and click Refresh.')),
                         h('p', { className: 'kbau-note' }, data.adb.version))
-                    : h('div', { className: 'kbau-list' }, data.devices.map((d) => h(DeviceRow, { key: d.serial, d, chosen: data.chosen, busy: ui.busy, act }))),
+                    : h('div', { className: 'kbau-list' }, data.devices.map((d) => h(DeviceRow, { key: d.serial, d, chosen: data.chosen, busy: ui.busy, act, canChoose: inChat }))),
+
+                !inChat
+                  ? h('p', { className: 'kbau-note', 'data-kb': 'phone-usb-chat-scope' }, kt('La sélection se fait dans le menu Android USB sous la zone de message d’un chat. Chaque chat garde son propre téléphone.', 'Select the phone from the Android USB menu under a chat message box. Each chat keeps its own phone.'))
+                  : null,
 
                 ui.note ? h('p', { className: 'kbau-says', 'data-tone': ui.note.tone, role: ui.note.tone === 'bad' ? 'alert' : 'status', 'data-kb': 'phone-usb-says' }, ui.note.text) : null,
 
@@ -252,11 +264,21 @@ window.__ModuleLoader__.load({
           return j !== null && typeof j === 'object' ? j : { ok: false, error: 'internal' }
         } catch { return { ok: false, error: 'internal' } }
       }
-      const api = (name, body) => call('/kybernos-phone-usb/' + name, body)
+      const api = (name, body, sessionId) => {
+        const sid = validChatId(sessionId) ? sessionId : null
+        if (name === 'status' && body === undefined) {
+          return call('/kybernos-phone-usb/status' + (sid === null ? '' : '?sessionId=' + encodeURIComponent(sid)))
+        }
+        const payload = Object.assign({}, body)
+        if (sid !== null) payload.sessionId = sid
+        return call('/kybernos-phone-usb/' + name, payload)
+      }
       const CHANGED = 'kybernos-phone-usb:changed'
       const tell = (name) => { try { window.dispatchEvent(new Event(name)) } catch { /* no window */ } }
 
-      const Page = () => {
+      const Page = (props) => {
+        const sessionId = validChatId(props && props.sessionId) ? props.sessionId : null
+        const scoped = sessionId !== null
         const [data, setData] = React.useState(null)
         const [failed, setFailed] = React.useState(null)
         const [busy, setBusy] = React.useState(false)
@@ -267,7 +289,7 @@ window.__ModuleLoader__.load({
         const alive = React.useRef(true)
 
         const load = React.useCallback(async () => {
-          const s = await api('status')
+          const s = await api('status', undefined, sessionId)
           if (!alive.current) return
           if (s.ok === true) {
             setData(s)
@@ -276,7 +298,7 @@ window.__ModuleLoader__.load({
           } else {
             setFailed(say(s))
           }
-        }, [])
+        }, [sessionId])
 
         React.useEffect(() => {
           alive.current = true
@@ -303,42 +325,42 @@ window.__ModuleLoader__.load({
           refresh: async () => { setBusy(true); await load(); if (alive.current) setBusy(false) },
           setField: (k, v) => setFields((f) => Object.assign({}, f, { [k]: v })),
           choose: async (serial) => {
-            const r = await run(() => api('choose', { serial }), serial ? kt('Téléphone activé pour les chats.', 'Phone enabled for chats.') : kt('Téléphone déconnecté des chats.', 'Phone disconnected from chats.'))
+            const r = await run(() => api('choose', { serial }, sessionId), serial ? kt('Téléphone activé pour ce chat.', 'Phone enabled for this chat.') : kt('Téléphone déconnecté de ce chat.', 'Phone disconnected from this chat.'))
             if (r) { if (!serial) setScreen(null); tell(CHANGED); void load() }
           },
           screenshot: async () => {
-            const r = await run(() => api('screenshot', {}))
+            const r = await run(() => api('screenshot', {}, sessionId))
             if (r) setScreen({ image: r.image, width: r.width, height: r.height })
           },
           tap: async (x, y) => {
-            const r = await run(() => api('interact', { action: 'tap', x, y }))
+            const r = await run(() => api('interact', { action: 'tap', x, y }, sessionId))
             if (r) {
-              const s = await api('screenshot', {})
+              const s = await api('screenshot', {}, sessionId)
               if (alive.current && s.ok === true) setScreen({ image: s.image, width: s.width, height: s.height })
             }
           },
           key: async (key) => {
-            const r = await run(() => api('interact', { action: 'key', key }))
+            const r = await run(() => api('interact', { action: 'key', key }, sessionId))
             if (r) {
-              const s = await api('screenshot', {})
+              const s = await api('screenshot', {}, sessionId)
               if (alive.current && s.ok === true) setScreen({ image: s.image, width: s.width, height: s.height })
             }
           },
           type: async () => {
-            const r = await run(() => api('interact', { action: 'type', text: fields.typeText, submit: false }), kt('Texte envoyé.', 'Text sent.'))
+            const r = await run(() => api('interact', { action: 'type', text: fields.typeText, submit: false }, sessionId), kt('Texte envoyé.', 'Text sent.'))
             if (r) setFields((f) => Object.assign({}, f, { typeText: '' }))
           },
           install: async () => {
-            await run(() => api('install', { action: 'install', apkPath: fields.apkPath.trim() }), kt('APK installé.', 'APK installed.'))
+            await run(() => api('install', { action: 'install', apkPath: fields.apkPath.trim() }, sessionId), kt('APK installé.', 'APK installed.'))
           },
           launch: async () => {
-            await run(() => api('install', { action: 'launch', package: fields.pkg.trim() }), kt('Application lancée.', 'App launched.'))
+            await run(() => api('install', { action: 'launch', package: fields.pkg.trim() }, sessionId), kt('Application lancée.', 'App launched.'))
           },
           stop: async () => {
-            await run(() => api('install', { action: 'stop', package: fields.pkg.trim() }), kt('Application arrêtée.', 'App stopped.'))
+            await run(() => api('install', { action: 'stop', package: fields.pkg.trim() }, sessionId), kt('Application arrêtée.', 'App stopped.'))
           },
           logs: async () => {
-            const r = await run(() => api('logs', { package: fields.pkg.trim(), level: 'W', lines: 80 }))
+            const r = await run(() => api('logs', { package: fields.pkg.trim(), level: 'W', lines: 80 }, sessionId))
             if (r) setLogs(r.text || '')
           },
           toggleApproval: async (k, val) => {
@@ -353,7 +375,7 @@ window.__ModuleLoader__.load({
           },
         }
 
-        return h(View, { data, ui: { failed, busy, note, screen, logs, ...fields }, act })
+        return h(View, { data, ui: { failed, busy, note, screen, logs, ...fields }, act, scoped })
       }
 
       // ── Composer pill: shown only when an Android USB phone is plugged in or selected ──
@@ -377,33 +399,41 @@ window.__ModuleLoader__.load({
                 h('button', {
                   type: 'button', className: 'kbau-opt', role: 'menuitemradio', 'aria-checked': String(chosen === null),
                   'data-kb': 'phone-usb-opt-off', onClick: () => act.choose(null),
-                }, h('b', null, kt('Désactivé', 'Off')), h('span', null, kt('Les chats ne touchent pas le téléphone.', 'Chats do not touch the phone.'))),
+                }, h('b', null, kt('Désactivé', 'Off')), h('span', null, kt('Aucun accès depuis ce chat.', 'No access from this chat.'))),
                 devices.map((d) => h('button', {
                   key: d.serial, type: 'button', className: 'kbau-opt', role: 'menuitemradio',
                   'aria-checked': String(chosen === d.serial), disabled: d.state !== 'device',
                   'data-kb': 'phone-usb-opt-device', onClick: () => act.choose(d.serial),
-                }, h('b', null, d.model || d.serial), h('span', null, d.state === 'device' ? (d.androidVersion ? 'Android ' + d.androidVersion + ' · ' : '') + d.serial : stateLabel(d.state)))))
+                }, h('b', null, d.model || d.serial), h('span', null, d.state === 'device' ? kt('Ce chat uniquement', 'This chat only') + ' · ' + d.serial.slice(-4) : stateLabel(d.state)))))
             : null)
       }
 
-      const ComposerPill = () => {
+      const ComposerPill = (props) => {
+        const sessionId = validChatId(props && props.sessionId) ? props.sessionId : null
         const [state, setState] = React.useState(null)
         const [open, setOpen] = React.useState(false)
         const boxRef = React.useRef(null)
         const alive = React.useRef(true)
+        const sessionRef = React.useRef(sessionId)
+        sessionRef.current = sessionId
 
         const read = React.useCallback(async () => {
-          const s = await api('status')
-          if (alive.current && s.ok === true) setState({ devices: s.devices || [], chosen: s.chosen || null })
-        }, [])
+          const sid = sessionId
+          if (sid === null) return
+          const s = await api('status', undefined, sid)
+          if (alive.current && sessionRef.current === sid) setState(s.ok === true ? { sid, devices: s.devices || [], chosen: s.chosen || null } : null)
+        }, [sessionId])
 
         React.useEffect(() => {
           alive.current = true
+          setState(null)
+          setOpen(false)
+          if (sessionId === null) return () => { alive.current = false }
           void read()
           const timer = setInterval(() => { if (document.hidden !== true) void read() }, 12000)
           window.addEventListener(CHANGED, read)
           return () => { alive.current = false; clearInterval(timer); window.removeEventListener(CHANGED, read) }
-        }, [read])
+        }, [read, sessionId])
 
         React.useEffect(() => {
           if (!open) return undefined
@@ -414,12 +444,13 @@ window.__ModuleLoader__.load({
           return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc) }
         }, [open])
 
-        if (state === null || (state.devices.length === 0 && state.chosen === null)) return null
+        if (sessionId === null || state === null || state.sid !== sessionId || (state.devices.length === 0 && state.chosen === null)) return null
         const choose = async (serial) => {
           setOpen(false)
-          const r = await api('choose', { serial })
+          const sid = sessionId
+          const r = await api('choose', { serial }, sid)
           if (r.ok === true) tell(CHANGED)
-          void read()
+          if (sessionRef.current === sid) void read()
         }
         return h(PillMenu, { devices: state.devices, chosen: state.chosen, open, boxRef, act: { toggle: () => setOpen(!open), choose } })
       }
@@ -441,10 +472,10 @@ window.__ModuleLoader__.load({
           }
           const slots = ctx.slots
           part('styles', installCss)
-          part('page', () => slots.inject('settings.section', () => slots.register({ name: 'settings.section', id: 'kybernos-phone-usb', order: 16, label: kt('Android USB', 'Android USB') }, () => h(Page))))
-          part('pill', () => slots.inject('conversation.input.left', () => slots.register({ name: 'conversation.input.left', id: 'kybernos-phone-usb-pick', order: 62 }, () => h(ComposerPill))))
+          part('page', () => slots.inject('settings.section', () => slots.register({ name: 'settings.section', id: 'kybernos-phone-usb', order: 16, label: kt('Android USB', 'Android USB') }, (props) => h(Page, props))))
+          part('pill', () => slots.inject('conversation.input.left', () => slots.register({ name: 'conversation.input.left', id: 'kybernos-phone-usb-pick', order: 62 }, (props) => h(ComposerPill, props))))
         },
-        __test: { View, PillMenu, say, ERR, stateLabel, CSS, Page, ComposerPill },
+        __test: { View, PillMenu, say, ERR, stateLabel, CSS, Page, ComposerPill, validChatId },
       }
     } catch (e) {
       try { console.warn('[kybernos-phone-usb] disabled:', e) } catch (e2) { /* no console */ }

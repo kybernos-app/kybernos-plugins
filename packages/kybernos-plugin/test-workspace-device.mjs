@@ -223,13 +223,29 @@ ok('PNG and WAV validators accept synthetic files and refuse arbitrary bytes')
   } finally { env.cleanup() }
 }
 
+// ── phone: an old global seam without a lease is refused before any request ──
+{
+  const env = makeEnv()
+  try {
+    let captured = 0
+    const oldSeam = { selected: () => 'SERIAL-1234', screenshot: async () => { captured += 1; return PNG } }
+    const device = createWorkspaceDevice({ home: env.home, folderOf: async () => env.chat, phone: () => oldSeam, requestTimeoutMs: 200 })
+    try {
+      const old = await device.tool.execute({ kind: 'phone' }, { agent: { session: { id: 's1' } } })
+      assert.equal(old.ok, false); assert.equal(old.error, 'no-phone')
+      assert.equal(device.activeCount(), 0); assert.equal(captured, 0)
+      ok('an old workspacePhone seam without a selection lease is refused without a request or capture')
+    } finally { device.dispose() }
+  } finally { env.cleanup() }
+}
+
 // ── phone: ONE screenshot of the selected USB phone only, serial never shown, same serial checked at Allow ──
 {
   const env = makeEnv()
   try {
     let serial = 'SERIAL-1234'
     const calls = []
-    const seam = { selected: () => serial, screenshot: async (s, signal) => { calls.push({ s, aborted: signal.aborted }); return PNG } }
+    const seam = { selected: () => serial, lease: () => ({ serial, version: 1, transportId: '1' }), screenshot: async (s, signal) => { calls.push({ s, aborted: signal.aborted }); return PNG } }
     const device = createWorkspaceDevice({ home: env.home, folderOf: async () => env.chat, phone: () => seam, requestTimeoutMs: 200 })
     try {
       const run = await startScreen(device, 's1', { kind: 'phone', purpose: 'Check the dialog' })
@@ -255,7 +271,7 @@ ok('PNG and WAV validators accept synthetic files and refuse arbitrary bytes')
 
       // seam returns something that is not a PNG
       serial = 'SERIAL-1234'
-      const badSeam = { selected: () => serial, screenshot: async () => NOT_PNG }
+      const badSeam = { selected: () => serial, lease: () => ({ serial, version: 1, transportId: '1' }), screenshot: async () => NOT_PNG }
       const device2 = createWorkspaceDevice({ home: env.home, folderOf: async () => env.chat, phone: () => badSeam, requestTimeoutMs: 200 })
       try {
         const run2 = await startScreen(device2, 's2', { kind: 'phone' })
@@ -264,6 +280,50 @@ ok('PNG and WAV validators accept synthetic files and refuse arbitrary bytes')
         assert.equal((await run2.promise).error, 'capture-failed')
       } finally { device2.dispose() }
       ok('phone capture is one PNG from the seam for the same selected serial, saved to device/phone-*.png; changed serial or non-PNG refuses')
+    } finally { device.dispose() }
+  } finally { env.cleanup() }
+}
+
+// ── phone: another chat is refused; the session id and selection lease are checked at Allow ──
+{
+  const env = makeEnv()
+  try {
+    let serial = 'SERIAL-1234'
+    let version = 1
+    let selectedChat = 's1'
+    const calls = []
+    const seam = {
+      selected: (sessionId) => (sessionId === selectedChat ? serial : null),
+      lease: (sessionId) => (sessionId === selectedChat ? { serial, version, transportId: '1' } : null),
+      screenshot: async (s, signal, sessionId) => { calls.push({ s, signal, sessionId }); return PNG }
+    }
+    const device = createWorkspaceDevice({ home: env.home, folderOf: async () => env.chat, phone: () => seam, requestTimeoutMs: 200 })
+    try {
+      const subagent = await device.tool.execute({ kind: 'phone' }, { agent: { session: { id: 's1', header: { origin: 'subagent' } } } })
+      assert.equal(subagent.ok, false); assert.equal(subagent.error, 'no-session')
+      assert.equal(device.activeCount(), 0)
+      const wrongChat = await startScreen(device, 's2', { kind: 'phone' })
+      assert.equal((await wrongChat.promise).error, 'no-phone')
+      assert.equal(calls.length, 0, 'the seam is never called for a chat that did not select the phone')
+
+      const run = await startScreen(device, 's1', { kind: 'phone' })
+      const req = device.claim({ sessionId: 's1', clientId: 'client-aaaa' }).pending
+      assert.equal(JSON.stringify(req).includes('SERIAL'), false)
+      const allowed = await device.allow({ id: req.id, sessionId: 's1', clientId: 'client-aaaa', claimToken: req.claimToken })
+      assert.equal(allowed.ok, true)
+      assert.equal(calls.length, 1)
+      assert.equal(calls[0].sessionId, 's1')
+      assert.equal((await run.promise).ok, true)
+
+      // A revoked and re-selected phone with the same serial has a new lease version: the old request is refused.
+      const stale = await startScreen(device, 's1', { kind: 'phone' })
+      const req2 = device.claim({ sessionId: 's1', clientId: 'client-aaaa' }).pending
+      version = 2
+      const refused = await device.allow({ id: req2.id, sessionId: 's1', clientId: 'client-aaaa', claimToken: req2.claimToken })
+      assert.equal(refused.error, 'phone-changed')
+      assert.equal(calls.length, 1, 'the stale request does not invoke the seam again')
+      assert.equal((await stale.promise).error, 'phone-changed')
+      ok('phone capture is bound to the requesting session and its selection lease; another chat or a new lease refuses')
     } finally { device.dispose() }
   } finally { env.cleanup() }
 }

@@ -7,8 +7,10 @@
 //  - The person's click on Allow is the consent, and for `screen` / `mic` it is the native browser user gesture that opens the screen picker or asks for
 //    the microphone. `screen`: one PNG frame (the browser picker chooses screen, window or tab), then every track is stopped. `mic`: about 5 s of WAV
 //    audio (16 kHz mono 16-bit), stopped by the client itself, then every track is stopped. `phone`: ONE screenshot of the Android USB phone already
-//    selected by the person, taken through the optional host seam `globalThis[Symbol.for('kybernos.workspacePhone')] = { selected(), screenshot(serial, signal) }`;
-//    no USB command, no tap, no tap/swipe/type, no other tool.
+//    selected by the person in THAT chat, taken through the current host seam
+//    `globalThis[Symbol.for('kybernos.workspacePhone')] = { selected(sessionId), lease(sessionId), screenshot(serial, signal, sessionId) }`;
+//    the session id and selection lease are required on every call, so another chat's phone is never used and an
+//    old global seam without a lease is refused. No USB command, tap, swipe, type or other tool is exposed.
 //  - Files are written atomically (temp then rename) ONLY inside the requesting chat's working folder, under `device/`, at the exact relative path shown
 //    in the request. No client-supplied path, name or folder is ever used. Denial, cancellation, browser-chooser refusal, timeout, changed phone or a bad
 //    file save nothing. There is no continuous capture, no background capture and no stream kept open.
@@ -323,8 +325,13 @@ export function createWorkspaceDevice (deps = {}) {
     if (!stillInWorkspace(req)) { fail(req, 'workspace-changed'); return { ok: false, error: 'workspace-changed' } }
     const seam = phoneSeam()
     let selected = ''
-    try { selected = seam !== null && typeof seam === 'object' && typeof seam.selected === 'function' ? seam.selected() : null } catch (e) { selected = null }
-    if (seam === null || typeof seam.screenshot !== 'function' || selected !== req.serial) {
+    let selectedLease = null
+    try { selected = seam !== null && typeof seam === 'object' && typeof seam.selected === 'function' ? seam.selected(req.sessionId) : null } catch (e) { selected = null }
+    try { selectedLease = seam !== null && typeof seam === 'object' && typeof seam.lease === 'function' ? seam.lease(req.sessionId) : null } catch (e) { selectedLease = null }
+    if (seam === null || typeof seam.lease !== 'function' || typeof seam.screenshot !== 'function' || selected !== req.serial ||
+      req.lease === null || selectedLease === null ||
+      selectedLease.serial !== req.serial || selectedLease.version !== req.lease.version ||
+      selectedLease.transportId !== req.lease.transportId) {
       fail(req, 'phone-changed')
       return { ok: false, error: 'phone-changed' }
     }
@@ -340,7 +347,7 @@ export function createWorkspaceDevice (deps = {}) {
     let shot = null
     try {
       timer = timers.setTimeout(() => { ctl.abort(); if (!req.done) fail(req, 'timeout') }, phoneTimeoutMs)
-      shot = await seam.screenshot(req.serial, ctl.signal)
+      shot = await seam.screenshot(req.serial, ctl.signal, req.sessionId)
     } catch (e) { shot = null } finally {
       if (timer !== null) { try { timers.clearTimeout(timer) } catch (e) { /* gone */ } }
       if (onOuter !== null && req.signal !== null && req.signal !== undefined) { try { req.signal.removeEventListener('abort', onOuter) } catch (e) { /* gone */ } }
@@ -350,6 +357,17 @@ export function createWorkspaceDevice (deps = {}) {
       const error = req.signal !== null && req.signal !== undefined && req.signal.aborted ? 'cancelled' : 'capture-failed'
       fail(req, error)
       return { ok: false, error }
+    }
+    let stillSelected = ''
+    let stillLease = null
+    try { stillSelected = seam !== null && typeof seam === 'object' && typeof seam.selected === 'function' ? seam.selected(req.sessionId) : null } catch (e) { stillSelected = null }
+    try { stillLease = seam !== null && typeof seam === 'object' && typeof seam.lease === 'function' ? seam.lease(req.sessionId) : null } catch (e) { stillLease = null }
+    if (typeof seam.lease !== 'function' || stillSelected !== req.serial ||
+      req.lease === null || stillLease === null ||
+      stillLease.serial !== req.serial || stillLease.version !== req.lease.version ||
+      stillLease.transportId !== req.lease.transportId) {
+      fail(req, 'phone-changed')
+      return { ok: false, error: 'phone-changed' }
     }
     const buf = Buffer.isBuffer(shot) ? shot : (shot instanceof Uint8Array ? Buffer.from(shot) : null)
     if (buf === null || buf.length === 0 || buf.length > maxUploadBytes || !isPng(buf)) {
@@ -484,9 +502,17 @@ export function createWorkspaceDevice (deps = {}) {
       if (args === null || typeof args !== 'object' || Array.isArray(args)) return refused('bad-request')
       const kind = args.kind
       if (KINDS.indexOf(kind) < 0) return refused('invalid-kind')
-      const sessionId = exec !== null && exec !== undefined && exec.agent !== null && exec.agent !== undefined
+      // Screen and mic keep the original workspace request scope. Only the phone capture bridge requires a
+      // reliable chat session id (never agent.id) and refuses DSH subagents, even with the parent's session id.
+      let sessionId = exec !== null && exec !== undefined && exec.agent !== null && exec.agent !== undefined
         ? (exec.agent.session !== null && exec.agent.session !== undefined && exec.agent.session.id !== undefined ? exec.agent.session.id : exec.agent.id)
         : null
+      if (kind === 'phone') {
+        const session = exec !== null && exec !== undefined && exec.agent !== null && exec.agent !== undefined ? exec.agent.session : null
+        const isSubagent = session !== null && session !== undefined && session.header !== null &&
+          session.header !== undefined && session.header.origin === 'subagent'
+        sessionId = isSubagent ? null : (session !== null && session !== undefined && session.id !== undefined ? session.id : null)
+      }
       if (!validId(sessionId)) return refused('no-session')
       const workspaceId = workspaceOf(sessionId)
       if (workspaceId === null) return refused('no-workspace')
@@ -497,10 +523,15 @@ export function createWorkspaceDevice (deps = {}) {
       if (bySession.has(sessionId)) return refused('busy')
       if (pending.size >= maxPending) return refused('too-many')
       let serial = ''
+      let phoneLease = null
       if (kind === 'phone') {
         const seam = phoneSeam()
-        try { serial = seam !== null && typeof seam === 'object' && typeof seam.selected === 'function' ? seam.selected() : null } catch (e) { serial = null }
-        if (seam === null || typeof seam.screenshot !== 'function' || !validSerial(serial)) return refused('no-phone')
+        try { serial = seam !== null && typeof seam === 'object' && typeof seam.selected === 'function' ? seam.selected(sessionId) : null } catch (e) { serial = null }
+        if (seam === null || typeof seam.lease !== 'function' || typeof seam.screenshot !== 'function' || !validSerial(serial)) return refused('no-phone')
+        try { phoneLease = seam.lease(sessionId) } catch (e) { phoneLease = null }
+        if (phoneLease === null || typeof phoneLease !== 'object' || phoneLease.serial !== serial ||
+          !Number.isInteger(phoneLease.version) || phoneLease.version < 0 ||
+          typeof phoneLease.transportId !== 'string') return refused('no-phone')
       }
       const id = newId()
       if (!validId(id) || pending.has(id) || !/[A-Za-z0-9]/.test(id)) return refused('bad-request')
@@ -512,7 +543,7 @@ export function createWorkspaceDevice (deps = {}) {
       const req = {
         id, kind, purpose, sessionId, workspaceId, folder, relPath,
         state: 'pending', createdAt: now(), expiresAt: now() + requestTimeoutMs,
-        claim: null, serial: kind === 'phone' ? serial : '', captureUntil: null,
+        claim: null, serial: kind === 'phone' ? serial : '', lease: kind === 'phone' ? phoneLease : null, captureUntil: null,
         done: false, resolve: resolveTool, signal: exec.signal ?? null, onAbort: null,
         timer: null, deadline: null
       }

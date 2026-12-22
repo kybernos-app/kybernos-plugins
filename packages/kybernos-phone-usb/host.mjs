@@ -3,6 +3,7 @@
 import { existsSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { LIMITS, PhoneError, createAdb, resolveAdbBinary } from './adb.mjs'
+import { isChatId } from './identity.mjs'
 import { createRuntime } from './runtime.mjs'
 import { dshHome, writeGuard } from './session-guard.mjs'
 import { DEFAULT_APPROVALS, createStore } from './store.mjs'
@@ -22,31 +23,65 @@ export const createHost = ({
   })
   const runtime = createRuntime({ store, adb, approval })
 
-  const status = async () => {
+  const status = async (body = {}) => {
+    let sessionId = null
+    if (Object.prototype.hasOwnProperty.call(body, 'sessionId')) {
+      if (!isChatId(body.sessionId)) throw new PhoneError('no_session', 'This chat cannot be identified reliably.')
+      sessionId = body.sessionId
+    }
     const s = store.get()
     const ver = await adb.version()
     let devices = []
     if (ver.available) {
-      try { devices = await adb.listDevices({ enrich: true }) } catch { devices = [] }
+      try {
+        const base = await adb.listDevices({ enrich: false })
+        runtime.reconcileDevices(base)
+        devices = await Promise.all(base.map(async (d) => {
+          // Device discovery is enough before selection. Never query a phone on behalf of an idle chat.
+          if (d.state !== 'device' || !sessionId || runtime.chosenSerial(sessionId) !== d.serial) {
+            return { ...d, androidVersion: '', sdk: '', screen: null, battery: null }
+          }
+          try {
+            const info = await adb.deviceDetails(d.serial)
+            return {
+              ...d,
+              model: info.model || d.model || d.serial,
+              androidVersion: info.androidVersion,
+              sdk: info.sdk,
+              screen: info.screen,
+              battery: info.battery,
+            }
+          } catch {
+            return { ...d, androidVersion: '', sdk: '', screen: null, battery: null }
+          }
+        }))
+      } catch { devices = [] }
     }
     return {
       ok: true,
       adb: ver,
-      devices,
-      chosen: s.chosen,
+      // Re-read ownership after the last await. Other chats cannot list, identify or pick a reserved phone.
+      devices: devices.filter((d) => !Object.entries(store.get().chosenByChat || {}).some(([id, serial]) => id !== sessionId && serial === d.serial)),
+      chosen: sessionId === null ? null : runtime.chosenSerial(sessionId),
       config: { adbPath: s.adbPath, requireApproval: { ...s.requireApproval } },
       counters: { ...s.counters },
     }
   }
 
+  const chatOf = (body) => {
+    if (!isChatId(body && body.sessionId)) throw new PhoneError('no_session', 'This chat cannot be identified reliably.')
+    return body.sessionId
+  }
+
   const choose = async (body) => {
+    const chatId = chatOf(body)
     const raw = body.serial
     if (raw === null || raw === undefined || raw === '') {
-      const res = await runtime.choose(null)
+      const res = await runtime.choose(chatId, null)
       return { ok: true, chosen: res.chosen }
     }
     if (typeof raw !== 'string') throw new PhoneError('bad_serial')
-    const res = await runtime.choose(raw)
+    const res = await runtime.choose(chatId, raw)
     return { ok: true, chosen: res.chosen }
   }
 
@@ -71,13 +106,19 @@ export const createHost = ({
     return { ok: true, adb: ver, config: { adbPath: s.adbPath, requireApproval: { ...s.requireApproval } } }
   }
 
-  const screenshot = async () => {
-    const serial = await runtime.requireChosen()
+  const actionScope = async (body) => {
+    const chatId = chatOf(body)
+    const serial = await runtime.requireChosen(chatId)
+    return { chatId, serial, lease: runtime.leaseOf(chatId, serial) }
+  }
+
+  const screenshot = async (body = {}) => {
+    const { serial, lease } = await actionScope(body)
     const shot = await adb.screenshot(serial)
+    await runtime.recheckLease(lease)
     runtime.bump('screenshots')
     return {
       ok: true,
-      serial,
       width: shot.width,
       height: shot.height,
       image: 'data:image/png;base64,' + shot.buffer.toString('base64'),
@@ -85,7 +126,7 @@ export const createHost = ({
   }
 
   const interact = async (body) => {
-    const serial = await runtime.requireChosen()
+    const { serial } = await actionScope(body)
     const action = typeof body.action === 'string' ? body.action : ''
     if (action === 'tap') {
       const res = await adb.tap(serial, body.x, body.y)
@@ -116,7 +157,7 @@ export const createHost = ({
   }
 
   const installOrApp = async (body) => {
-    const serial = await runtime.requireChosen()
+    const { serial } = await actionScope(body)
     const action = typeof body.action === 'string' ? body.action : 'install'
     if (action === 'install') {
       const raw = typeof body.apkPath === 'string' ? body.apkPath.trim() : ''
@@ -150,7 +191,7 @@ export const createHost = ({
   }
 
   const logs = async (body) => {
-    const serial = await runtime.requireChosen()
+    const { serial } = await actionScope(body)
     const res = await adb.logs(serial, {
       packageName: typeof body.package === 'string' ? body.package : '',
       level: typeof body.level === 'string' ? body.level : 'W',
@@ -232,8 +273,14 @@ export const handlerOf = (route) => async (req, res) => {
   const refused = writeGuard(req)
   if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
   try {
-    const body = route.method === 'POST' ? await readBody(req) : {}
+    let body = route.method === 'POST' ? await readBody(req) : {}
     if (body === null) return sendJson(res, 400, { ok: false, error: 'bad_request' })
+    if (route.method === 'GET' && typeof req.url === 'string') {
+      try {
+        const query = new URL(req.url, 'http://localhost').searchParams
+        if (query.has('sessionId')) body = { ...body, sessionId: query.get('sessionId') }
+      } catch { return sendJson(res, 400, { ok: false, error: 'bad_request' }) }
+    }
     return sendJson(res, 200, await route.run(body))
   } catch (e) {
     if (e instanceof PhoneError) return sendJson(res, 200, { ok: false, error: e.code, detail: e.detail })

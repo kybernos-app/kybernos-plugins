@@ -2,6 +2,7 @@
 // Zero engine patches: mounts guarded web-server routes, a conditional system prompt note, and agent tools.
 import { createHost, handlerOf, kbFenced } from './host.mjs'
 import { createTools, promptText } from './tools.mjs'
+import { chatIdOfContext, isChatId } from './identity.mjs'
 
 export const name = 'kybernos-phone-usb'
 
@@ -13,6 +14,27 @@ const part = (what, fn) => {
 }
 const textResult = (text) => [{ type: 'text', text }]
 
+/** The host seam consumed by workspace_device's one-shot phone capture. Every call is chat-scoped. */
+export const createWorkspacePhoneSeam = (runtime) => ({
+  selected: (sessionId) => (isChatId(sessionId) ? runtime.chosenSerial(sessionId) : null),
+  lease: (sessionId) => {
+    if (!isChatId(sessionId)) return null
+    const serial = runtime.chosenSerial(sessionId)
+    return serial === null ? null : runtime.leaseOf(sessionId, serial)
+  },
+  async screenshot (serial, signal, sessionId) {
+    if (!isChatId(sessionId) || !serial || signal?.aborted || serial !== runtime.chosenSerial(sessionId)) throw new Error('unavailable')
+    if (await runtime.requireChosen(sessionId, signal) !== serial || signal?.aborted || serial !== runtime.chosenSerial(sessionId)) throw new Error('unavailable')
+    const lease = runtime.leaseOf(sessionId, serial)
+    if (lease === null) throw new Error('unavailable')
+    const shot = await runtime.adb.screenshot(serial, { signal })
+    if (signal?.aborted || serial !== runtime.chosenSerial(sessionId)) throw new Error('unavailable')
+    if (await runtime.recheckLease(lease, signal) !== serial) throw new Error('unavailable')
+    runtime.bump('screenshots')
+    return shot.buffer
+  },
+})
+
 export function apply (ctx) {
   part('disabled', () => {
     let workingDirectory = null
@@ -22,17 +44,7 @@ export function apply (ctx) {
     // The workspace consent card can request just one frame, never a command or a new selection.
     part('workspace screenshot', () => {
       const key = Symbol.for('kybernos.workspacePhone')
-      const phone = {
-        selected: () => host.runtime.chosenSerial(),
-        async screenshot (serial, signal) {
-          if (!serial || signal?.aborted || serial !== host.runtime.chosenSerial()) throw new Error('unavailable')
-          if (await host.runtime.requireChosen(signal) !== serial || signal?.aborted || serial !== host.runtime.chosenSerial()) throw new Error('unavailable')
-          const shot = await host.runtime.adb.screenshot(serial, { signal })
-          if (signal?.aborted || serial !== host.runtime.chosenSerial()) throw new Error('unavailable')
-          host.runtime.bump('screenshots')
-          return shot.buffer
-        }
-      }
+      const phone = createWorkspacePhoneSeam(host.runtime)
       ctx.effect(() => {
         globalThis[key] = phone
         return () => { if (globalThis[key] === phone) delete globalThis[key] }
@@ -57,7 +69,7 @@ export function apply (ctx) {
       scope.systemPrompt.context({
         name: 'kybernos:phone-usb',
         order: 8750,
-        text: () => { try { return promptText(host.runtime.chosenSerial()) } catch { return '' } },
+        text: (context) => { try { return promptText(host.runtime.chosenSerial(chatIdOfContext(context))) } catch { return '' } },
       })
     }))
     // Registered with the plugin so open chats immediately see the tools once a phone is chosen;

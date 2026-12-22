@@ -1,7 +1,8 @@
 // Host tests for kybernos-phone-usb: plugin mounting safety, route origin/cookie/tunnel guards,
+// per-chat selection and identity checks, revocation, transport_id, enriched reads, workspace seam,
 // and end-to-end HTTP control routes against a fake ADB runner.
 //   node packages/kybernos-phone-usb/test-host.mjs
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -26,7 +27,7 @@ const FAKE_PNG = Buffer.concat([
 
 const home = mkdtempSync(join(tmpdir(), 'kb-phone-host-'))
 process.env.DSH_HOME = home
-const { apply } = await import('./index.js')
+const { apply, createWorkspacePhoneSeam } = await import('./index.js')
 
 console.log('mounting')
 const mounted = { routes: new Map(), tools: new Map(), prompts: [] }
@@ -54,13 +55,24 @@ check('mounts 7 routes, 7 tools, and 1 prompt section', mounted.routes.size === 
   routes: [...mounted.routes.keys()],
   tools: [...mounted.tools.keys()],
 })
-check('prompt is silent and tools are inert when no phone is selected', mounted.prompts[0].text() === '' && (await mounted.tools.get('android_status').execute({}, { agent: { id: 'a' } })).ok === false)
+check('prompt is silent and tools are inert when no phone is selected',
+  mounted.prompts[0].text({ agent: { session: { id: 'chat-a' } } }) === '' &&
+  (await mounted.tools.get('android_status').execute({}, { agent: { session: { id: 'chat-a' } } })).ok === false)
 
 console.log('route guards and fake ADB HTTP API')
+const fakeDevices = [
+  { serial: 'USB123', state: 'device', model: 'Pixel_9', transportId: '1' },
+  { serial: 'USB456', state: 'device', model: 'Pixel_8', transportId: '2' },
+]
+const fakeCalls = []
 const fakeExec = async (_bin, args) => {
+  fakeCalls.push(args)
   const joined = args.join(' ')
   if (args[0] === 'version') return { stdout: 'Android Debug Bridge version 1.0.41\n', stderr: '' }
-  if (args[0] === 'devices') return { stdout: 'List of devices attached\nUSB123 device model:Pixel_9 transport_id:1\n', stderr: '' }
+  if (args[0] === 'devices') {
+    const lines = ['List of devices attached', ...fakeDevices.map((d) => `${d.serial} ${d.state}${d.model ? ' model:' + d.model : ''}${d.transportId ? ' transport_id:' + d.transportId : ''}`)]
+    return { stdout: lines.join('\n') + '\n', stderr: '' }
+  }
   if (joined.includes('getprop ro.product.manufacturer')) return { stdout: 'Google\n', stderr: '' }
   if (joined.includes('getprop ro.product.model')) return { stdout: 'Pixel 9\n', stderr: '' }
   if (joined.includes('getprop ro.build.version.release')) return { stdout: '15\n', stderr: '' }
@@ -107,30 +119,110 @@ check('missing session cookie is refused on writes and status read (401)', (awai
 check('phone tunnel may read status but cannot write (403)', (await each({ 'x-kybernos-tunnel': '1' })).every((x) => x === 403) && (await ask('status', undefined, { 'x-kybernos-tunnel': '1' })).ok === true)
 
 const st0 = await ask('status')
-check('GET /status lists detected USB devices and ADB availability', st0.ok === true && st0.adb.available === true && st0.devices.length === 1 && st0.devices[0].serial === 'USB123' && st0.chosen === null, st0)
+check('GET /status lists detected USB devices and ADB availability', st0.ok === true && st0.adb.available === true && st0.devices.length === 2 && st0.devices[0].serial === 'USB123' && st0.chosen === null, st0)
 
-const ch = await ask('choose', { serial: 'USB123' })
-check('POST /choose selects a connected device', ch.ok === true && ch.chosen === 'USB123', ch)
+const noIdChoose = await ask('choose', { serial: 'USB123' })
+check('POST /choose without a chat identity is refused', noIdChoose.ok === false && noIdChoose.error === 'no_session', noIdChoose)
+const badIdChoose = await ask('choose', { serial: 'USB123', sessionId: '../chat' })
+check('POST /choose with an unsafe chat identity is refused', badIdChoose.ok === false && badIdChoose.error === 'no_session', badIdChoose)
 
-const shot = await ask('screenshot', {})
-check('POST /screenshot returns base64 PNG data URL and dimensions', shot.ok === true && shot.width === 1080 && shot.height === 2400 && shot.image.startsWith('data:image/png;base64,'), { ok: shot.ok, width: shot.width, height: shot.height })
+const subChoose = await ask('choose', { serial: 'USB123', sessionId: 'chat-a' })
+check('POST /choose selects a connected device for that chat only', subChoose.ok === true && subChoose.chosen === 'USB123', subChoose)
 
-const tap = await ask('interact', { action: 'tap', x: 100, y: 200 })
-check('POST /interact dispatches tap', tap.ok === true && tap.x === 100 && tap.y === 200, tap)
+const shellCallsOn = (serial) => fakeCalls.filter((a) => a[0] === '-s' && a[1] === serial).length
+const beforeBStatus = shellCallsOn('USB123')
+const statusB = await ask('status?sessionId=chat-b')
+const afterBStatus = shellCallsOn('USB123')
+check('reserved devices have no selectable row or serial in another chat',
+  statusB.devices.length === 1 && statusB.devices[0].serial === 'USB456' && !JSON.stringify(statusB).includes('USB123'))
+check('another chat sees no chosen phone and causes no enriched ADB read on the reserved phone',
+  statusB.ok === true && statusB.chosen === null && afterBStatus === beforeBStatus, { statusB, added: afterBStatus - beforeBStatus })
+
+const reserved = await ask('choose', { serial: 'USB123', sessionId: 'chat-b' })
+check('another chat cannot force-take the reserved phone', reserved.ok === false && reserved.error === 'device_reserved' && (await ask('status?sessionId=chat-a')).chosen === 'USB123' && (await ask('status?sessionId=chat-b')).chosen === null, reserved)
+
+const chB = await ask('choose', { serial: 'USB456', sessionId: 'chat-b' })
+check('a second chat can explicitly select another free phone', chB.ok === true && chB.chosen === 'USB456', chB)
+
+const beforeAnon = shellCallsOn('USB123') + shellCallsOn('USB456')
+const stAnon = await ask('status')
+const afterAnon = shellCallsOn('USB123') + shellCallsOn('USB456')
+check('anonymous status omits reserved devices without any enriched ADB read', stAnon.ok === true && stAnon.devices.length === 0 && stAnon.chosen === null && afterAnon === beforeAnon, { stAnon, added: afterAnon - beforeAnon })
+
+const noIdShot = await ask('screenshot', {})
+check('POST /screenshot without a chat identity is refused', noIdShot.ok === false && noIdShot.error === 'no_session', noIdShot)
+const beforeWrongShot = shellCallsOn('USB123')
+const wrongShot = await ask('screenshot', { sessionId: 'chat-c' })
+check('POST /screenshot for an unselected chat is refused before touching the phone', wrongShot.ok === false && wrongShot.error === 'no_device_chosen' && shellCallsOn('USB123') === beforeWrongShot, wrongShot)
+
+const shot = await ask('screenshot', { sessionId: 'chat-a' })
+check('POST /screenshot returns base64 PNG data URL, dimensions and no serial', shot.ok === true && shot.width === 1080 && shot.height === 2400 && shot.image.startsWith('data:image/png;base64,') && shot.serial === undefined && !JSON.stringify(shot).includes('USB123'), { ok: shot.ok, width: shot.width, height: shot.height })
+
+const tap = await ask('interact', { action: 'tap', x: 100, y: 200, sessionId: 'chat-a' })
+check('POST /interact dispatches tap only for the selecting chat', tap.ok === true && tap.x === 100 && tap.y === 200 && (await ask('interact', { action: 'tap', x: 1, y: 2, sessionId: 'chat-c' })).ok === false, tap)
 
 const apkFile = join(home, 'demo.apk')
 writeFileSync(apkFile, Buffer.from('PK\x03\x04apk'))
-const inst = await ask('install', { action: 'install', apkPath: apkFile })
-check('POST /install installs an APK on the chosen device', inst.ok === true && /Success/.test(inst.output), inst)
+const inst = await ask('install', { action: 'install', apkPath: apkFile, sessionId: 'chat-a' })
+const instNoId = await ask('install', { action: 'install', apkPath: apkFile })
+check('POST /install installs an APK only for the selecting chat', inst.ok === true && /Success/.test(inst.output) && instNoId.ok === false && instNoId.error === 'no_session', { inst, instNoId })
 
-const logRes = await ask('logs', { level: 'W', lines: 50 })
-check('POST /logs returns logcat output', logRes.ok === true && /warning line/.test(logRes.text), logRes)
+const logRes = await ask('logs', { level: 'W', lines: 50, sessionId: 'chat-a' })
+const logWrong = await ask('logs', { level: 'W', lines: 50, sessionId: 'chat-c' })
+check('POST /logs returns logcat only for the selecting chat', logRes.ok === true && /warning line/.test(logRes.text) && logWrong.ok === false, { logRes, logWrong })
 
 const cfg = await ask('config', { requireApproval: { input: true } })
 check('POST /config updates approval toggles', cfg.ok === true && cfg.config.requireApproval.input === true && cfg.config.requireApproval.install === true, cfg)
 
-const off = await ask('choose', { serial: null })
-check('POST /choose with null disconnects the phone', off.ok === true && off.chosen === null, off)
+const off = await ask('choose', { serial: null, sessionId: 'chat-a' })
+check('POST /choose with null disconnects only the requesting chat', off.ok === true && off.chosen === null && (await ask('status?sessionId=chat-a')).chosen === null && (await ask('status?sessionId=chat-b')).chosen === 'USB456', off)
+
+console.log('revocation, transport_id and workspacePhone seam')
+await ask('choose', { serial: 'USB123', sessionId: 'chat-a' })
+fakeDevices[0].state = 'offline'
+const statusOffline = await ask('status?sessionId=chat-a')
+fakeDevices[0].state = 'device'
+const afterOffline = await ask('status?sessionId=chat-a')
+check('offline revokes the selection and coming back online does not inherit it', statusOffline.chosen === null && afterOffline.chosen === null, { statusOffline, afterOffline })
+
+await ask('choose', { serial: 'USB123', sessionId: 'chat-a' })
+fakeDevices[0].state = 'unauthorized'
+const statusUnauthorized = await ask('status?sessionId=chat-a')
+fakeDevices[0].state = 'device'
+const afterUnauthorized = await ask('status?sessionId=chat-a')
+check('unauthorized revokes the selection and re-authorizing does not inherit it', statusUnauthorized.chosen === null && afterUnauthorized.chosen === null, { statusUnauthorized, afterUnauthorized })
+
+await ask('choose', { serial: 'USB123', sessionId: 'chat-a' })
+fakeDevices[0].transportId = '7'
+const statusTransport = await ask('status?sessionId=chat-a')
+fakeDevices[0].transportId = '1'
+const afterTransport = await ask('status?sessionId=chat-a')
+check('a changed ADB transport_id revokes the selection', statusTransport.chosen === null && afterTransport.chosen === null, { statusTransport, afterTransport })
+
+await ask('choose', { serial: 'USB123', sessionId: 'chat-a' })
+fakeDevices.splice(0, 1)
+const statusUnplug = await ask('status?sessionId=chat-a')
+fakeDevices.unshift({ serial: 'USB123', state: 'device', model: 'Pixel_9', transportId: '1' })
+const afterUnplug = await ask('status?sessionId=chat-a')
+check('unplugging revokes and replugging does not restore the selection', statusUnplug.chosen === null && afterUnplug.chosen === null, { statusUnplug, afterUnplug })
+
+await ask('choose', { serial: 'USB123', sessionId: 'chat-a' })
+const seam = createWorkspacePhoneSeam(host.runtime)
+const aborted = new AbortController()
+let seamNoId = 'allowed'
+let seamWrong = 'allowed'
+try { await seam.screenshot('USB123', aborted.signal) } catch { seamNoId = 'refused' }
+try { await seam.screenshot('USB123', aborted.signal, 'chat-b') } catch { seamWrong = 'refused' }
+const seamOwn = await seam.screenshot('USB123', aborted.signal, 'chat-a')
+check('workspacePhone seam requires the selecting chat and refuses another chat',
+  seam.selected('chat-a') === 'USB123' && seam.selected('chat-b') === 'USB456' && seam.selected('chat-c') === null && seam.selected() === null &&
+  seamNoId === 'refused' && seamWrong === 'refused' && Buffer.isBuffer(seamOwn) && seamOwn.length === FAKE_PNG.length, { seamNoId, seamWrong, own: seamOwn?.length })
+
+const hostFile = JSON.parse(readFileSync(join(home, 'phone-usb.json'), 'utf8'))
+check('the host state file never stores a selection authorization', hostFile.chosen === undefined && hostFile.chosenByChat === undefined && !JSON.stringify(hostFile).includes('USB123'), hostFile)
+const restarted = createHost({ file: join(home, 'phone-usb.json'), execFileImpl: fakeExec })
+const restartedStatus = await restarted.routes.find((r) => r.path.endsWith('/status')).run({ sessionId: 'chat-a' })
+check('a restart does not inherit any selected chat phone', restartedStatus.ok === true && restartedStatus.chosen === null, restartedStatus)
 
 srv.close()
 srv.closeAllConnections()

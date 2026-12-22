@@ -1,7 +1,9 @@
-// Agent-facing side of kybernos-phone-usb: the system prompt note (emitted only when a phone is
-// actively selected) and the seven Android USB tools. No tool takes a device serial: the person's
-// selection in Settings or the composer pill is the explicit consent boundary.
+// Agent-facing side of kybernos-phone-usb: the system prompt note (emitted only for a chat that
+// selected a phone) and the seven Android USB tools. No tool takes a device serial: the per-chat
+// selection in the composer pill is the explicit consent boundary, and every tool rechecks it
+// after an approval settles.
 import { PhoneError } from './adb.mjs'
+import { chatIdOfExec } from './identity.mjs'
 
 const SAY = {
   adb_not_found: 'ADB is not installed or not found on this computer. Ask the person to install Android Platform Tools or set the ADB path in Settings › Android USB.',
@@ -27,6 +29,8 @@ const SAY = {
   refused: 'The person refused this action on the phone.',
   no_folder: 'This chat has no working folder.',
   bad_request: 'The tool call arguments are incomplete or invalid.',
+  no_session: 'This chat cannot be identified reliably, so no Android phone can be used here.',
+  device_changed: 'The Android phone selected for this chat changed; the action was cancelled.',
 }
 
 export const explain = (e) => {
@@ -39,7 +43,7 @@ export const explain = (e) => {
 export const promptText = (chosenSerial) => {
   if (typeof chosenSerial !== 'string' || chosenSerial === '') return ''
   return [
-    '## Connected Android phone (USB · ' + chosenSerial + ')',
+    '## Connected Android phone (USB)',
     'The person selected an Android phone connected over USB. You have dedicated Android tools (`android_status`, `android_install`, `android_app`, `android_screen`, `android_interact`, `android_logs`, `android_shell`) — prefer them over raw shell `adb` commands.',
     'Testing loop: build/locate the `.apk` in the workspace -> `android_install` -> `android_app` (`launch`) -> `android_screen` (captures a screenshot in `phone/` you can inspect with `read_image` AND returns numbered UI controls) -> `android_interact` (tap by element `#id` or coordinates, type, swipe, keys) -> `android_logs` to check for crashes or errors.',
     'Never invent UI coordinates blindly: call `android_screen` after transitions. If the person refuses an approval card, stop and report what was completed.',
@@ -47,15 +51,15 @@ export const promptText = (chosenSerial) => {
 }
 
 const APPROVAL_TEXT = {
-  install: { en: 'Install APK "{apk}" ({kb} KB) on Android phone {serial}', fr: 'Installer l’APK « {apk} » ({kb} Ko) sur le téléphone Android {serial}' },
-  uninstall: { en: 'Uninstall app "{pkg}" from Android phone {serial}', fr: 'Désinstaller l’application « {pkg} » du téléphone Android {serial}' },
-  clear: { en: 'Clear all app data for "{pkg}" on Android phone {serial}', fr: 'Effacer les données de l’application « {pkg} » sur le téléphone Android {serial}' },
-  tap: { en: 'Tap {target} on Android phone {serial}', fr: 'Toucher {target} sur le téléphone Android {serial}' },
-  long_press: { en: 'Long-press {target} on Android phone {serial}', fr: 'Appui long sur {target} sur le téléphone Android {serial}' },
-  swipe: { en: 'Swipe from ({x1},{y1}) to ({x2},{y2}) on Android phone {serial}', fr: 'Glisser de ({x1},{y1}) vers ({x2},{y2}) sur le téléphone Android {serial}' },
-  type: { en: 'Type text into Android phone {serial}', fr: 'Saisir du texte sur le téléphone Android {serial}' },
-  key: { en: 'Press key "{key}" on Android phone {serial}', fr: 'Appuyer sur la touche « {key} » sur le téléphone Android {serial}' },
-  shell: { en: 'Run on Android phone {serial}: {cmd}', fr: 'Exécuter sur le téléphone Android {serial} : {cmd}' },
+  install: { en: 'Install APK "{apk}" ({kb} KB) on the selected Android phone', fr: 'Installer l’APK « {apk} » ({kb} Ko) sur le téléphone Android sélectionné' },
+  uninstall: { en: 'Uninstall app "{pkg}" from the selected Android phone', fr: 'Désinstaller l’application « {pkg} » du téléphone Android sélectionné' },
+  clear: { en: 'Clear all app data for "{pkg}" on the selected Android phone', fr: 'Effacer les données de l’application « {pkg} » sur le téléphone Android sélectionné' },
+  tap: { en: 'Tap {target} on the selected Android phone', fr: 'Toucher {target} sur le téléphone Android sélectionné' },
+  long_press: { en: 'Long-press {target} on the selected Android phone', fr: 'Appui long sur {target} sur le téléphone Android sélectionné' },
+  swipe: { en: 'Swipe from ({x1},{y1}) to ({x2},{y2}) on the selected Android phone', fr: 'Glisser de ({x1},{y1}) vers ({x2},{y2}) sur le téléphone Android sélectionné' },
+  type: { en: 'Type text into the selected Android phone', fr: 'Saisir du texte sur le téléphone Android sélectionné' },
+  key: { en: 'Press key "{key}" on the selected Android phone', fr: 'Appuyer sur la touche « {key} » sur le téléphone Android sélectionné' },
+  shell: { en: 'Run on the selected Android phone: {cmd}', fr: 'Exécuter sur le téléphone Android sélectionné : {cmd}' },
 }
 
 const approvalReason = (kind, vars) => {
@@ -107,6 +111,18 @@ export const createTools = ({ runtime, folderOf, textResult }) => {
 
   const signalOf = (exec) => (exec !== null && exec !== undefined ? exec.signal : undefined)
   const bad = (msg) => { throw new PhoneError('bad_request', msg) }
+  const scopeOf = async (exec) => {
+    const chatId = chatIdOfExec(exec)
+    if (chatId === null) throw new PhoneError('no_session', 'This chat cannot be identified reliably, so no Android phone can be used here.')
+    const signal = signalOf(exec)
+    const serial = await runtime.requireChosen(chatId, signal)
+    const lease = runtime.leaseOf(chatId, serial)
+    return { chatId, signal, serial, lease }
+  }
+  const afterApproval = async (chatId, serial, signal, lease) => {
+    if (signal !== undefined && signal !== null && signal.aborted) throw new PhoneError('timeout', 'The operation was cancelled.')
+    return runtime.recheckLease(lease, signal)
+  }
 
   return [
     tool(
@@ -118,11 +134,10 @@ export const createTools = ({ runtime, folderOf, textResult }) => {
       },
       [],
       async (a, exec) => {
-        const signal = signalOf(exec)
-        const serial = await runtime.requireChosen(signal)
+        const { signal, serial } = await scopeOf(exec)
         const info = await runtime.adb.deviceDetails(serial, signal)
         const lines = [
-          'Android USB phone ready: ' + (info.model || serial) + ' (' + serial + ').',
+          'Android USB phone ready: ' + (info.model || 'Android phone') + '.',
           'Android ' + (info.androidVersion || '?') + (info.sdk ? ' (API ' + info.sdk + ')' : '') +
             (info.screen ? ', screen ' + info.screen.width + 'x' + info.screen.height : '') +
             (info.battery !== null ? ', battery ' + info.battery + '%' : '') + '.',
@@ -147,32 +162,34 @@ export const createTools = ({ runtime, folderOf, textResult }) => {
       },
       [],
       async (a, exec) => {
-        const signal = signalOf(exec)
-        const serial = await runtime.requireChosen(signal)
+        const { chatId, signal, serial, lease } = await scopeOf(exec)
         const action = a.action || 'install'
         if (action === 'install') {
           const dir = await folderOf(exec)
           const apk = runtime.resolveWorkspaceApk(dir, a.apk_path)
           await runtime.checkApproval('install', exec, approvalReason('install', { apk: apk.relPath, kb: Math.max(1, Math.round(apk.size / 1024)), serial }))
+          await afterApproval(chatId, serial, signal, lease)
           const res = await runtime.adb.installApk(serial, apk.realPath, {
             replace: a.replace !== false,
             grantPermissions: a.grant_permissions !== false,
             signal,
           })
           runtime.bump('installs')
-          return 'Installed ' + apk.relPath + ' on ' + serial + '.\n' + res.output
+          return 'Installed ' + apk.relPath + ' on the selected Android phone.\n' + res.output
         }
         if (action === 'uninstall') {
           if (typeof a.package !== 'string' || a.package.trim() === '') bad('Provide `package` to uninstall.')
           await runtime.checkApproval('uninstall', exec, approvalReason('uninstall', { pkg: a.package.trim(), serial }))
+          await afterApproval(chatId, serial, signal, lease)
           const res = await runtime.adb.uninstallApp(serial, a.package, { signal })
-          return 'Uninstalled ' + a.package.trim() + ' from ' + serial + '.\n' + res.output
+          return 'Uninstalled ' + a.package.trim() + ' from the selected Android phone.\n' + res.output
         }
         if (action === 'clear') {
           if (typeof a.package !== 'string' || a.package.trim() === '') bad('Provide `package` to clear.')
           await runtime.checkApproval('uninstall', exec, approvalReason('clear', { pkg: a.package.trim(), serial }))
+          await afterApproval(chatId, serial, signal, lease)
           await runtime.adb.clearAppData(serial, a.package, { signal })
-          return 'Cleared app data for ' + a.package.trim() + ' on ' + serial + '.'
+          return 'Cleared app data for ' + a.package.trim() + ' on the selected Android phone.'
         }
         bad('Unknown action: ' + String(action))
       },
@@ -189,8 +206,7 @@ export const createTools = ({ runtime, folderOf, textResult }) => {
       },
       ['action'],
       async (a, exec) => {
-        const signal = signalOf(exec)
-        const serial = await runtime.requireChosen(signal)
+        const { signal, serial } = await scopeOf(exec)
         if (a.action === 'launch') {
           const res = await runtime.adb.launchApp(serial, a.package, { activity: a.activity || '', signal })
           runtime.bump('actions')
@@ -218,8 +234,7 @@ export const createTools = ({ runtime, folderOf, textResult }) => {
       },
       [],
       async (a, exec) => {
-        const signal = signalOf(exec)
-        const serial = await runtime.requireChosen(signal)
+        const { chatId, signal, serial, lease } = await scopeOf(exec)
         const mode = a.mode || 'both'
         const parts = []
         if (mode === 'both' || mode === 'screenshot') {
@@ -235,7 +250,7 @@ export const createTools = ({ runtime, folderOf, textResult }) => {
         }
         if (mode === 'both' || mode === 'tree') {
           const tree = await runtime.adb.uiTree(serial, { signal })
-          runtime.rememberUi(serial, tree.elements)
+          runtime.rememberUi(chatId, serial, tree.elements)
           if (tree.elements.length === 0) {
             parts.push('UI tree: no visible or interactive elements found (screen may be off or WebView/Canvas-only).')
           } else {
@@ -263,13 +278,12 @@ export const createTools = ({ runtime, folderOf, textResult }) => {
       },
       ['action'],
       async (a, exec) => {
-        const signal = signalOf(exec)
-        const serial = await runtime.requireChosen(signal)
+        const { chatId, signal, serial, lease } = await scopeOf(exec)
         const action = a.action
 
         const resolveCoords = () => {
           if (Number.isInteger(a.element)) {
-            const el = runtime.elementById(serial, a.element)
+            const el = runtime.elementById(chatId, serial, a.element)
             if (el === null) throw new PhoneError('bad_request', 'Element #' + a.element + ' not found. Call android_screen first.')
             return { x: el.cx, y: el.cy, label: '#' + el.id + (el.text ? ' "' + el.text + '"' : el.desc ? ' "' + el.desc + '"' : '') }
           }
@@ -279,6 +293,7 @@ export const createTools = ({ runtime, folderOf, textResult }) => {
         if (action === 'tap' || action === 'long_press') {
           const target = resolveCoords()
           await runtime.checkApproval('input', exec, approvalReason(action, { target: target.label, serial }))
+          await afterApproval(chatId, serial, signal, lease)
           const res = action === 'tap'
             ? await runtime.adb.tap(serial, target.x, target.y, { signal })
             : await runtime.adb.longPress(serial, target.x, target.y, a.duration_ms, { signal })
@@ -287,18 +302,21 @@ export const createTools = ({ runtime, folderOf, textResult }) => {
         }
         if (action === 'swipe') {
           await runtime.checkApproval('input', exec, approvalReason('swipe', { x1: a.x, y1: a.y, x2: a.x2, y2: a.y2, serial }))
+          await afterApproval(chatId, serial, signal, lease)
           const res = await runtime.adb.swipe(serial, a.x, a.y, a.x2, a.y2, a.duration_ms, { signal })
           runtime.bump('actions')
           return 'Swiped from (' + res.x1 + ',' + res.y1 + ') to (' + res.x2 + ',' + res.y2 + ') in ' + res.durationMs + ' ms.'
         }
         if (action === 'type') {
           await runtime.checkApproval('input', exec, approvalReason('type', { serial }))
+          await afterApproval(chatId, serial, signal, lease)
           const res = await runtime.adb.typeText(serial, a.text, { submit: a.submit === true, signal })
           runtime.bump('actions')
           return 'Typed ' + res.length + ' character(s)' + (res.submit ? ' and pressed Enter' : '') + '.'
         }
         if (action === 'key') {
           await runtime.checkApproval('input', exec, approvalReason('key', { key: String(a.key || ''), serial }))
+          await afterApproval(chatId, serial, signal, lease)
           const res = await runtime.adb.pressKey(serial, a.key, { signal })
           runtime.bump('actions')
           return 'Pressed ' + res.keycode + '.'
@@ -318,8 +336,7 @@ export const createTools = ({ runtime, folderOf, textResult }) => {
       },
       [],
       async (a, exec) => {
-        const signal = signalOf(exec)
-        const serial = await runtime.requireChosen(signal)
+        const { signal, serial } = await scopeOf(exec)
         const res = await runtime.adb.logs(serial, {
           packageName: typeof a.package === 'string' ? a.package : '',
           level: a.level || 'W',
@@ -327,7 +344,7 @@ export const createTools = ({ runtime, folderOf, textResult }) => {
           clear: a.clear === true,
           signal,
         })
-        if (res.cleared) return 'Cleared Android logcat buffer on ' + serial + '.'
+        if (res.cleared) return 'Cleared Android logcat buffer on the selected Android phone.'
         const head = 'logcat (*:' + res.level + (res.pid ? ', pid ' + res.pid : '') + (res.truncated ? ', truncated' : '') + '):'
         return head + '\n' + (res.text || '(no matching log lines)')
       },
@@ -341,11 +358,11 @@ export const createTools = ({ runtime, folderOf, textResult }) => {
       },
       ['command'],
       async (a, exec) => {
-        const signal = signalOf(exec)
-        const serial = await runtime.requireChosen(signal)
+        const { chatId, signal, serial, lease } = await scopeOf(exec)
         const cmd = typeof a.command === 'string' ? a.command.trim() : ''
         if (cmd === '') bad('Provide a shell command.')
         await runtime.checkApproval('shell', exec, approvalReason('shell', { serial, cmd: cmd.slice(0, 180) }))
+        await afterApproval(chatId, serial, signal, lease)
         const res = await runtime.adb.shell(serial, cmd, { signal })
         runtime.bump('actions')
         return (res.truncated ? '(output truncated)\n' : '') + (res.output || '(no output)')
