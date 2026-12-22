@@ -17554,7 +17554,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       let notes = []
       try { const a = JSON.parse(localStorage.getItem(scope)); if (Array.isArray(a)) notes = a } catch (e) { /* unavailable */ }
       const box = add(host, 'dialog', '', 'box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(420px,94vw);max-height:85dvh;overflow:auto;background:var(--surface,var(--dsw-alias-bg-primary,Canvas));color:var(--text,var(--dsw-alias-label-primary,CanvasText));border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:16px;padding:20px;box-shadow:0 15px 70px #0003;font:14px/1.5 system-ui;white-space:normal')
-      box.setAttribute('aria-label', tr('App comments', 'Commentaires de l’application'))
+      box.setAttribute('aria-label', tr('kbui.appreview.title'))
       let point = '', shield = null
       const clear = () => { if (shield) shield.remove(); shield = null; document.removeEventListener('keydown', escape, true) }
       const escape = e => { if (e.key === 'Escape') clear() }
@@ -17565,7 +17565,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         if (w < 1 || height < 1) return
         box.close(); clear()
         shield = add(document.body, 'div', '', `position:fixed;z-index:2147483646;cursor:crosshair;left:${x}px;top:${y}px;width:${w}px;height:${height}px;background:#6377cc20;box-shadow:inset 0 0 0 2px #7185e8`)
-        btn(shield, tr('Select a point · Cancel', 'Pointer une zone · Annuler'), e => { e.stopPropagation(); clear(); box.showModal() }).style.cssText += ';background:#232534;color:white;margin:8px'
+        btn(shield, tr('kbui.appreview.pick'), e => { e.stopPropagation(); clear(); box.showModal() }).style.cssText += ';background:#232534;color:white;margin:8px'
         document.addEventListener('keydown', escape, true)
         shield.onclick = e => {
           point = `X ${Math.round((e.clientX-x)*100/w)} % · Y ${Math.round((e.clientY-y)*100/height)} % (${Math.round(w)} × ${Math.round(height)})`
@@ -17575,11 +17575,11 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const headline = add(box, 'strong', title, 'display:block;font-size:17px;overflow-wrap:anywhere')
       const locationLabel = add(box, 'small', '', 'display:block;margin:6px 0')
       const input = add(box, 'textarea', '', 'display:block;box-sizing:border-box;margin:12px 0;width:100%;min-height:90px;padding:10px;font:inherit;border:1px solid #8888;border-radius:10px;background:transparent;color:inherit')
-      input.placeholder = tr('What should change?', 'Que faut-il changer ?'); input.setAttribute('aria-label', input.placeholder); input.maxLength = 2000
+      input.placeholder = tr('kbui.appreview.ask'); input.setAttribute('aria-label', input.placeholder); input.maxLength = 2000
       const actions = add(box, 'div', '', 'display:flex;flex-wrap:wrap;gap:6px')
       const info = add(box, 'small', '', 'display:block;margin:10px 0'); info.setAttribute('role','status')
       const log = add(box, 'div', '', 'overflow-wrap:anywhere;white-space:pre-wrap')
-      const label = tr('Comments','Commentaires')
+      const label = tr('kbui.appreview.comments')
       const show = () => { box.showModal(); input.focus() }
       const comments = btn(host, label, show)
       function render () {
@@ -17588,25 +17588,25 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         for (const note of notes) {
           const row = add(log, 'div', '', 'padding:10px 0;border-top:1px solid #8885')
           add(row, 'small', note.point || title); add(row, 'p', note.text, 'margin:6px 0')
-          btn(row, tr('Reuse','Reprendre'), () => { input.value = note.text; point = note.point; locationLabel.textContent = point; input.focus() })
+          btn(row, tr('kbui.appreview.reuse'), () => { input.value = note.text; point = note.point; locationLabel.textContent = point; input.focus() })
         }
       }
-      btn(actions, tr('Point','Pointer'), pick)
-      btn(actions, tr('Save','Enregistrer'), () => {
+      btn(actions, tr('kbui.appreview.point'), pick)
+      btn(actions, tr('kbui.appreview.save'), () => {
         if (!input.value.trim()) { input.focus(); return }
         const next = [{ point, text: input.value.trim() }, ...notes]
-        try { localStorage.setItem(scope, JSON.stringify(next)) } catch (e) { info.textContent = tr('Storage unavailable','Stockage indisponible'); return }
-        notes = next; input.value = ''; point = ''; locationLabel.textContent = ''; render(); info.textContent = tr('Saved locally','Enregistré sur ce navigateur')
+        try { localStorage.setItem(scope, JSON.stringify(next)) } catch (e) { info.textContent = tr('kbui.appreview.nostore'); return }
+        notes = next; input.value = ''; point = ''; locationLabel.textContent = ''; render(); info.textContent = tr('kbui.appreview.saved')
       })
-      btn(actions, draft ? tr('Prepare for Kaby','Préparer pour Kaby') : tr('Copy for Kaby','Copier pour Kaby'), async () => {
+      btn(actions, draft ? tr('kbui.appreview.prepare') : tr('kbui.appreview.copy'), async () => {
         const body = input.value.trim() ? [point,input.value.trim()].filter(Boolean).join(' : ') : notes.map(n => [n.point,n.text].filter(Boolean).join(' : ')).join(String.fromCharCode(10))
         if (!body) { input.focus(); return }
-        const text = tr('App comments: ', 'Commentaires sur l’application : ') + title + String.fromCharCode(10) + body
+        const text = tr('kbui.appreview.lead') + ' ' + title + String.fromCharCode(10) + body
         if (draft) { box.close(); draft(text); return }
-        try { await navigator.clipboard.writeText(text); info.textContent = tr('Paste in Kaby chat','À coller dans le chat Kaby') } catch (e) { input.value = text; input.select() }
+        try { await navigator.clipboard.writeText(text); info.textContent = tr('kbui.appreview.paste') } catch (e) { input.value = text; input.select() }
       })
-      btn(actions, tr('Close','Fermer'), () => box.close())
-      btn(host, 'Kaby', () => { info.textContent = tr('Review before sending. Empty field: use saved comments.', 'Relire avant envoi. Champ vide : reprendre les commentaires enregistrés.'); show() })
+      btn(actions, tr('kbui.appreview.close'), () => box.close())
+      btn(host, 'Kaby', () => { info.textContent = tr('kbui.appreview.review'); show() })
       render()
       return () => { clear(); box.close(); host.replaceChildren() }
     }
@@ -17626,7 +17626,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         React.useEffect(() => {
           const frame = frameRef.current
           if (!frame || !reviewRef.current || !app) return
-          const dispose = kbAppReview(reviewRef.current, frame, app.id, app.title, kbStartChatText, kbe)
+          const dispose = kbAppReview(reviewRef.current, frame, app.id, app.title, kbStartChatText, kbt)
           const send = () => {
             const css = getComputedStyle(document.body)
             const color = css.getPropertyValue('--kb8-acc').trim()
