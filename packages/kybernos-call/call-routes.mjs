@@ -102,6 +102,12 @@ export const sameOriginStrict = (req) => {
 
 /** The page's routes that act: the strict Origin and the signed session. `null` lets the request go on, otherwise `{ status, error }` is the refusal. */
 const pageRefusal = (req) => (sameOriginStrict(req) === false ? { status: 403, error: 'origin refused' } : writeGuard(req))
+/**
+ * The routes that open, carry and end a call: a paired phone may use them too (R19-MOB-01). The phone already talks to the agent by text, under DSH's own approvals; a call is
+ * the same conversation by voice. What a call is made with (settings, keys, voices, the meeting assistant) stays the computer's: those keep `pageRefusal`.
+ * `phoneMayRead` is the guard's word for « checked by the caller »; scripts/test-tunnel-routes.mjs lists these routes one by one.
+ */
+const callRefusal = (req) => (sameOriginStrict(req) === false ? { status: 403, error: 'origin refused' } : writeGuard(req, { phoneMayRead: true }))
 /** The routes the worker calls: the strict Origin, then the worker's one-run secret or the signed session. */
 const workerRefusal = (call, req) => (sameOriginStrict(req) === false ? { status: 403, error: 'origin refused' } : workerOrSession(req, call !== null && call !== undefined && typeof call.workerAccepts === 'function' ? call.workerAccepts : null))
 
@@ -159,7 +165,7 @@ export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null
   // …then the room token, which is only handed to the person's own page (it also wakes the worker and dispatches it: LiveKit's, not free).
   reg(ROUTES.token, async (req, res) => {
     if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
-    const refused = pageRefusal(req)
+    const refused = callRefusal(req)
     if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
     let body = null
     try { body = await readJsonBody(req) } catch (e) { return sendJson(res, 400, { ok: false, error: errText(e) }) }
@@ -172,7 +178,7 @@ export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null
   // the session is short and is only given to the person's own page (it is what a call costs).
   reg(ROUTES.agentSession, async (req, res) => {
     if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
-    const refused = pageRefusal(req)
+    const refused = callRefusal(req)
     if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
     let body = null
     try { body = await readJsonBody(req) } catch (e) { return sendJson(res, 400, { ok: false, error: errText(e) }) }
@@ -187,7 +193,7 @@ export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null
   // at the real duration. Same origin and the signed session, like the route that opened it; the answer is not waited for by a page that is leaving.
   reg(ROUTES.agentEnd, async (req, res) => {
     if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
-    const refused = pageRefusal(req)
+    const refused = callRefusal(req)
     if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
     let body = null
     try { body = await readJsonBody(req, 4096) } catch (e) { return sendJson(res, 400, { ok: false, error: errText(e) }) }
@@ -201,7 +207,7 @@ export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null
   // It makes the session work, so it is the person's own page's alone, like the route that opened the call. It can take a minute: the answer is `{ ok, text }` or `{ ok: false, code, error }`.
   reg(ROUTES.agentTool, async (req, res) => {
     if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
-    const refused = pageRefusal(req)
+    const refused = callRefusal(req)
     if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
     let body = null
     try { body = await readJsonBody(req, 16384) } catch (e) { return sendJson(res, 400, { ok: false, error: errText(e) }) }
@@ -214,7 +220,7 @@ export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null
   // What the person said after a question was read out to them, or « stop » (voice-asks.mjs). It may allow a step, like the tap on its card: the person's own page only.
   reg(ROUTES.voiceSaid, async (req, res) => {
     if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
-    const refused = pageRefusal(req)
+    const refused = callRefusal(req)
     if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
     let body = null
     try { body = await readJsonBody(req, 4096) } catch (e) { return sendJson(res, 400, { ok: false, error: errText(e) }) }
@@ -249,7 +255,7 @@ export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null
   // so both are the person's own page's alone: same origin and the signed session. The quality is never taken from the request: only from the settings.
   const faceRoute = (path, label, run) => reg(path, async (req, res) => {
     if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
-    const refused = pageRefusal(req)
+    const refused = callRefusal(req)
     if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
     let body = null
     try { body = await readJsonBody(req, 8192) } catch (e) { return sendJson(res, 400, { ok: false, error: errText(e) }) }
@@ -264,7 +270,7 @@ export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null
   // The call agent: started by the host, never by the client blindly. It starts and stops a process, so it is the page's alone (the worker never calls it).
   reg(ROUTES.agent, async (req, res) => {
     if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
-    const refused = pageRefusal(req)
+    const refused = callRefusal(req)
     if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
     let body = null
     try { body = await readJsonBody(req) } catch (e) { return sendJson(res, 400, { ok: false, error: errText(e) }) }

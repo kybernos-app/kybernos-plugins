@@ -10,7 +10,8 @@
 // without touching this file, and it fails here until it refuses the marker.
 //
 // The exceptions are the table below, and nothing else: a POST that only READS may be made by a phone, because the phone's pages ask for lists with
-// a POST (the Automations list, the live model list) and a phone that cannot list is not a phone that can be used. Each entry says why it is a read,
+// a POST (the Automations list, the live model list) and a phone that cannot list is not a phone that can be used; plus the few acts of the
+// phone itself (its notification address, a voice call), each argued in its entry. Each entry says why it is a read,
 // where in the source that was checked, and what the same route refuses (a write body, or the sibling routes that act).
 //
 //   node scripts/test-tunnel-routes.mjs
@@ -88,6 +89,15 @@ const PHONE_READS = [
     writes: [],
     siblings: [],
   },
+  // Not reads: a voice call from the phone (R19-MOB-01). The phone already writes to the agent, under the same approvals; the call is that conversation by voice, and its
+  // cost is capped by the account like a message's. What a call is made with (settings, keys, voices, engine, meeting assistant) stays refused.
+  ...['token', 'agent', 'agent-session', 'agent-end', 'agent-tool', 'voice-said', 'face-session', 'face-wake'].map((name) => ({
+    bundle: 'kybernos-call', path: '/kybernos-call/' + name, whole: true,
+    why: 'one step of a voice call the person holds from their phone (call-routes.mjs `callRefusal`).',
+    read: {},
+    writes: [],
+    siblings: ['settings', 'keys', 'test', 'clone', 'avatars', 'photo-face', 'health', 'engine', 'meeting'].map((x) => '/kybernos-call/' + x),
+  })),
 ]
 
 const run = spawnSync(process.execPath, [join(root, 'scripts', 'audit-routes.mjs'), '--json', '--tunnel-probes', JSON.stringify(PHONE_READS)], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: 5 * 60 * 1000 })
