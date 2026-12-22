@@ -250,7 +250,7 @@
       const rows = list.map((x, i) => {
         const on = sel === i
         const key = x.kind === 'page' ? x.key : x.e.page
-        const common = { key: i, role: 'option', 'aria-selected': on ? 'true' : 'false', className: 'kbs-rr' + (on ? ' on' : ''), onClick: () => openResult(x), onMouseEnter: () => setSel(i) }
+        const common = { key: i, id: 'kbs-opt-' + i, role: 'option', 'aria-selected': on ? 'true' : 'false', className: 'kbs-rr' + (on ? ' on' : ''), onClick: () => openResult(x), onMouseEnter: () => setSel(i) }
         if (x.kind === 'page') {
           return h('li', common, h('span', { className: 'kbs-ri' }, iconOf(key)),
             h('div', { className: 'kbs-rt' }, h('div', { className: 'kbs-rn' }, kbSsMark(titles[x.key] || x.key, query)), h('div', { className: 'kbs-rp' }, kbt('settings.search.page'))),
@@ -274,7 +274,7 @@
             h('div', { className: 'kbs-tries' }, kbt('settings.search.try').split('|').map((t) => h('button', { type: 'button', key: t, className: 'kbs-try', onClick: () => { setQ(t); setSel(0) } }, t))))
           : h(React.Fragment, null,
             h('p', { className: 'kbs-rh' }, kbSsFill(list.length === 1 ? 'settings.search.found1' : 'settings.search.foundN', { n: list.length, q: query }), ' · ', kbt('settings.search.scope')),
-            h('ul', { className: 'kbs-rl', role: 'listbox', 'aria-label': kbt('settings.search') }, rows),
+            h('ul', { className: 'kbs-rl', id: 'kbs-results', role: 'listbox', 'aria-label': kbt('settings.search') }, rows),
             h('div', { className: 'kbs-res-hint' }, kbt('settings.search.hint')))
         panel = kbPortal(h('div', { className: 'kbs-res', style: { left: geo.left, top: geo.top } }, h('div', { className: 'kbs-res-in' }, body)), dlg)
       }
@@ -288,7 +288,8 @@
         h('div', { className: 'kbs-search', ref: root },
           Icon('search', 14),
           h('input', {
-            type: 'search', value: q, placeholder: ph, 'aria-label': ph,
+            type: 'search', value: q, placeholder: ph, 'aria-label': ph, role: 'combobox', 'aria-autocomplete': 'list',
+            'aria-expanded': list.length > 0 ? 'true' : 'false', 'aria-controls': 'kbs-results', 'aria-activedescendant': list.length > 0 ? 'kbs-opt-' + Math.min(sel, list.length - 1) : undefined,
             onChange: (e) => { setQ(e.target.value); setSel(0) },
             onKeyDown,
           })),
@@ -296,6 +297,35 @@
     }
     ctx.effect(() => slots.inject('settings.header', () => slots.register(
       { name: 'settings.header', priority: -1 }, KbSettingsBack)), 'kybers: back to workspace in the settings')
+    // Tab stays inside a window opened by one of our pages (`aria-modal`, drawn by a plugin: the engine's own dialogs keep theirs), and once that
+    // window is closed the next Tab starts again from the button that opened it. One place for every page (R21-PLG-20); a window with a trap of
+    // its own has already used the key (`defaultPrevented`).
+    ctx.effect(() => {
+      if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return () => {}
+      const OURS = '[aria-modal="true"][data-kb],[aria-modal="true"][class^="kb"]'
+      const seen = (el) => el.getClientRects().length > 0
+      let opener = null
+      const onFocus = (ev) => { const el = ev.target; if (el !== null && typeof el.closest === 'function' && el.closest(OURS) === null) opener = el }
+      const onTab = (ev) => {
+        if (ev.key !== 'Tab' || ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey) return
+        const open = Array.from(document.querySelectorAll(OURS)).filter(seen)
+        const at = document.activeElement
+        if (open.length === 0) {
+          if ((at === null || at === document.body) && opener !== null && opener.isConnected && seen(opener)) { ev.preventDefault(); opener.focus() }
+          return
+        }
+        const box = open[open.length - 1]
+        const list = Array.from(box.querySelectorAll('button,a[href],input,select,textarea,[tabindex]')).filter((x) => x.disabled !== true && x.tabIndex >= 0 && seen(x))
+        if (list.length === 0) return
+        const first = list[0]; const last = list[list.length - 1]
+        if (!box.contains(at)) { ev.preventDefault(); (ev.shiftKey ? last : first).focus() }
+        else if (ev.shiftKey && (at === first || at === box)) { ev.preventDefault(); last.focus() }
+        else if (!ev.shiftKey && at === last) { ev.preventDefault(); first.focus() }
+      }
+      document.addEventListener('focusin', onFocus)
+      document.addEventListener('keydown', onTab)
+      return () => { document.removeEventListener('focusin', onFocus); document.removeEventListener('keydown', onTab) }
+    }, 'kybers: Tab stays in an open window')
     ctx.effect(() => styles.insert(`
 /* Le popup Settings en plein ecran : la modale occupe toute la fenetre. On la
    cible par son CONTENU (le seul [role=dialog] qui porte la navigation des

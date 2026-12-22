@@ -645,6 +645,14 @@ window.__ModuleLoader__.load({
         const profileRef = React.useRef(null)
         const handled = React.useRef({})
 
+        // Escape closes the « Add worker » window and nothing else: earlier (window, capture) than the Settings dialog's own listener.
+        React.useEffect(() => {
+          if (wizard === null) return undefined
+          const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); setWizard(null) } }
+          window.addEventListener('keydown', esc, true)
+          return () => window.removeEventListener('keydown', esc, true)
+        }, [wizard !== null])
+
         const ACCENTS = ['#3b82f6', '#22c55e', '#e67a2e', '#a78bfa', '#ec4899', '#14b8a6', '#f59e0b']
         const slugInst = (s) => String(s || '').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64)
 
@@ -1288,12 +1296,12 @@ window.__ModuleLoader__.load({
                   blocked ? h('span', { className: 'kbwk-chip', style: { fontSize: 10 } }, kt('Déjà ajouté', 'Added')) : null)
                 }))
                 : (wizard.step === 2 ? h('div', null,
-                  h('div', { className: 'kbwk-frow' }, h('div', null, h('b', null, kt('Libellé', 'Label'))), h('input', { className: 'kbwk-inp', value: wizard.label, onChange: (e) => setWizard(Object.assign({}, wizard, { label: e.target.value, id: slugInst(e.target.value) })) })),
-                  h('div', { className: 'kbwk-frow' }, h('div', null, h('b', null, kt('ID d’instance', 'Instance ID'))), h('input', { className: 'kbwk-inp kbwk-mono', value: wizard.id, onChange: (e) => setWizard(Object.assign({}, wizard, { id: e.target.value })) })),
-                  h('div', { className: 'kbwk-frow' }, h('div', null, h('b', null, kt('Couleur d’accent', 'Accent color'))), h('div', { className: 'kbwk-dots' }, ACCENTS.map((c) => h('button', { key: c, type: 'button', className: 'kbwk-cdot' + (wizard.accent === c ? ' on' : ''), style: { background: c }, onClick: () => setWizard(Object.assign({}, wizard, { accent: c })) })))))
+                  h('div', { className: 'kbwk-frow' }, h('div', null, h('b', null, kt('Libellé', 'Label'))), h('input', { 'aria-label': kt('Libellé', 'Label'), className: 'kbwk-inp', value: wizard.label, onChange: (e) => setWizard(Object.assign({}, wizard, { label: e.target.value, id: slugInst(e.target.value) })) })),
+                  h('div', { className: 'kbwk-frow' }, h('div', null, h('b', null, kt('ID d’instance', 'Instance ID'))), h('input', { 'aria-label': kt('ID d’instance', 'Instance ID'), className: 'kbwk-inp kbwk-mono', value: wizard.id, onChange: (e) => setWizard(Object.assign({}, wizard, { id: e.target.value })) })),
+                  h('div', { className: 'kbwk-frow' }, h('div', null, h('b', null, kt('Couleur d’accent', 'Accent color'))), h('div', { className: 'kbwk-dots' }, ACCENTS.map((c) => h('button', { key: c, type: 'button', className: 'kbwk-cdot' + (wizard.accent === c ? ' on' : ''), 'aria-label': kt('Couleur ', 'Color ') + c, 'aria-pressed': wizard.accent === c ? 'true' : 'false', style: { background: c }, onClick: () => setWizard(Object.assign({}, wizard, { accent: c })) })))))
                   : h('div', null,
-                    h('div', { className: 'kbwk-frow' }, h('div', null, h('b', null, kt('Chemin binaire', 'Binary path'))), h('input', { className: 'kbwk-inp kbwk-mono', value: wizard.binaryPath, onChange: (e) => setWizard(Object.assign({}, wizard, { binaryPath: e.target.value })) })),
-                    (def.supportsShadow === true || wizard.driverId === 'codex') ? h('div', { className: 'kbwk-frow' }, h('div', null, h('b', null, kt('Dossier isolé (Shadow home)', 'Shadow home path'))), h('input', { className: 'kbwk-inp kbwk-mono', value: wizard.shadowHomePath, onChange: (e) => setWizard(Object.assign({}, wizard, { shadowHomePath: e.target.value })) })) : null,
+                    h('div', { className: 'kbwk-frow' }, h('div', null, h('b', null, kt('Chemin binaire', 'Binary path'))), h('input', { 'aria-label': kt('Chemin binaire', 'Binary path'), className: 'kbwk-inp kbwk-mono', value: wizard.binaryPath, onChange: (e) => setWizard(Object.assign({}, wizard, { binaryPath: e.target.value })) })),
+                    (def.supportsShadow === true || wizard.driverId === 'codex') ? h('div', { className: 'kbwk-frow' }, h('div', null, h('b', null, kt('Dossier isolé (Shadow home)', 'Shadow home path'))), h('input', { 'aria-label': kt('Dossier isolé (Shadow home)', 'Shadow home path'), className: 'kbwk-inp kbwk-mono', value: wizard.shadowHomePath, onChange: (e) => setWizard(Object.assign({}, wizard, { shadowHomePath: e.target.value })) })) : null,
                     wizard.discovering
                       ? h('p', { className: 'kbwk-note', style: { marginTop: 10 } }, kt('Récupération automatique des modèles…', 'Discovering models automatically…'))
                       : h('div', { style: { marginTop: 10 } },

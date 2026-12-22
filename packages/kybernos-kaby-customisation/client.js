@@ -1057,6 +1057,15 @@ const readWake = async () => {
         }
         const closeCustom = () => { try { if (rec.current !== null) rec.current.recorder.stop() } catch (e) { /* stopped */ } setCv(null) }
 
+        // Escape closes what is open here and nothing else: the Settings dialog listens too (capture, on the document), so this one is earlier (capture, on the window).
+        const closeCustomRef = useRef(null); closeCustomRef.current = closeCustom
+        useEffect(() => {
+          if (cv === null) return undefined
+          const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeCustomRef.current() } }
+          window.addEventListener('keydown', esc, true)
+          return () => window.removeEventListener('keydown', esc, true)
+        }, [cv !== null])
+
         // ── face
         const providers = profile !== null ? profile.providers : []
         const viewed = providers.find((p) => p.id === faceView) || providers[0]
@@ -1353,7 +1362,7 @@ const readWake = async () => {
           ])
         ])
 
-        const customWindow = cv === null ? null : h('div', { className: 'kbkc-veil', role: 'presentation' }, h('div', { className: 'kbkc-modal', role: 'dialog', 'aria-label': kt('Créer une voix perso', 'Create a custom voice'), 'data-kb': 'kaby-custom-cv' }, [
+        const customWindow = cv === null ? null : h('div', { className: 'kbkc-veil', role: 'presentation' }, h('div', { className: 'kbkc-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': kt('Créer une voix perso', 'Create a custom voice'), 'data-kb': 'kaby-custom-cv' }, [
           h('div', { key: 'h', className: 'kbkc-row' }, [h('b', { key: 't', style: { fontSize: 16, flex: '1 1 auto' } }, kt('Créer une voix perso', 'Create a custom voice')), h('button', { key: 'x', type: 'button', className: 'kbkc-btn sm', 'aria-label': kt('Fermer', 'Close'), 'data-act': 'close-cv', onClick: closeCustom }, '×')]),
           h('div', { key: 'd', className: 'kbkc-help' }, kt('Enregistre ou importe un consentement et un échantillon. L’échantillon reste sur cet ordinateur.', 'Record or upload a consent and a sample. The sample stays on this computer.')),
           h('div', { key: 's1', className: 'kbkc-step' }, [

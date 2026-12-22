@@ -1928,6 +1928,13 @@ html[dir="rtl"] .kbln-qp-back svg{transform:scaleX(-1)}
           document.addEventListener('click', close)
           return () => document.removeEventListener('click', close)
         }, [menuFor])
+        // Escape closes what is open here and nothing else: the Settings dialog listens too (capture, on the document), so this one is earlier (capture, on the window).
+        React.useEffect(() => {
+          if (menuFor === null && askRemove === null) return undefined
+          const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); if (menuFor !== null) setMenuFor(null); else setAskRemove(null) } }
+          window.addEventListener('keydown', esc, true)
+          return () => window.removeEventListener('keydown', esc, true)
+        }, [menuFor, askRemove])
 
         const langs = getAvailableLangs()
         // Where the translations are kept: on the disk (shared by every browser), or in this

@@ -514,7 +514,7 @@ window.__ModuleLoader__.load({
   .kbvlt-opt { display: flex; align-items: center; gap: 9px; border: 0; background: transparent; font: inherit; font-size: 13px; color: var(--dsw-alias-label-primary); padding: 5px 6px; border-radius: 8px; cursor: pointer; text-align: start }
   .kbvlt-opt:hover { background: var(--dsw-alias-interactive-bg-hover) }
   .kbvlt-box { width: 16px; height: 16px; flex: none; border-radius: 5px; border: 1px solid var(--dsw-alias-border-l3, var(--dsw-alias-border-l2)); display: inline-flex; align-items: center; justify-content: center; font-size: 11px }
-  .kbvlt-opt[aria-pressed='true'] .kbvlt-box { background: var(--dsw-alias-label-primary); color: var(--dsw-alias-bg-layer-1); border-color: transparent }
+  .kbvlt-opt[aria-checked='true'] .kbvlt-box { background: var(--dsw-alias-label-primary); color: var(--dsw-alias-bg-layer-1); border-color: transparent }
   .kbvsc { display: flex; flex-direction: column; gap: 10px; max-width: 760px }
   .kbvsc-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap }
   .kbvsc-search { flex: 1; min-width: 200px; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary) }
@@ -637,6 +637,17 @@ window.__ModuleLoader__.load({
           }
           useEffect(() => { hideAll(); setConfirm((c) => (c !== null && c.field === 'kit' && pane === 'kit' ? c : null)); setDelAsk(false) }, [sel, pane]) // eslint-disable-line
           useEffect(() => () => { alive.current = false; for (const k of Object.keys(timers.current)) clearTimeout(timers.current[k]); importText.current = null }, [])
+          // Escape closes what is open here and nothing else: the Settings dialog listens too (capture, on the document), so this one is earlier (capture, on the window).
+          useEffect(() => {
+            if (!menu && !help && confirm === null && !delAsk && !kitAsk) return undefined
+            const esc = (e) => {
+              if (e.key !== 'Escape') return
+              e.stopPropagation()
+              if (menu || help) { setMenu(false); setHelp(false) } else if (confirm !== null) setConfirm(null); else if (delAsk) setDelAsk(false); else setKitAsk(false)
+            }
+            window.addEventListener('keydown', esc, true)
+            return () => window.removeEventListener('keydown', esc, true)
+          }, [menu, help, confirm, delAsk, kitAsk])
           // the countdown of a shown 2FA code and of the kit
           const anyTimed = Object.keys(shown).some((k) => /\/totp$/.test(k)) || kit !== null
           useEffect(() => { if (!anyTimed) return undefined; const i = setInterval(() => setTick((t) => t + 1), 500); return () => clearInterval(i) }, [anyTimed])
@@ -669,12 +680,12 @@ window.__ModuleLoader__.load({
             return () => { try { if (ro !== null) ro.disconnect(); else window.removeEventListener('resize', measure) } catch (e) { /* gone */ } }
           }, [status === null])
 
-          // menus close on a click elsewhere or Escape
+          // menus close on a click elsewhere (Escape: above)
           useEffect(() => {
             if (!menu && !help) return undefined
-            const off = (e) => { try { if (e.type === 'keydown' ? e.key === 'Escape' : !e.target.closest('[data-kb-pop]')) { setMenu(false); setHelp(false) } } catch (x) { /* gone */ } }
-            document.addEventListener('mousedown', off); document.addEventListener('keydown', off)
-            return () => { document.removeEventListener('mousedown', off); document.removeEventListener('keydown', off) }
+            const off = (e) => { try { if (!e.target.closest('[data-kb-pop]')) { setMenu(false); setHelp(false) } } catch (x) { /* gone */ } }
+            document.addEventListener('mousedown', off)
+            return () => document.removeEventListener('mousedown', off)
           }, [menu, help])
 
           // ── icons: asked of the host, lazily, once per site; none for an engine that does not have them ────────────────────────────
@@ -1109,7 +1120,7 @@ window.__ModuleLoader__.load({
             const all = ['chats'].concat(sc.teams.map((t) => 'team:' + t.id)).concat(sc.workspaces.map((w) => 'workspace:' + w.id))
             for (const g of cur) if (all.indexOf(g) < 0) all.push(g)
             const ql = accessQ.trim().toLowerCase()
-            const opt = (g) => h('button', { type: 'button', key: g, className: 'kbvlt-opt', role: 'checkbox', 'data-act': 'grant', 'data-v': g, 'aria-pressed': cur.indexOf(g) >= 0, 'aria-checked': cur.indexOf(g) >= 0, disabled: busyG !== '', onClick: () => flip(g) },
+            const opt = (g) => h('button', { type: 'button', key: g, className: 'kbvlt-opt', role: 'checkbox', 'data-act': 'grant', 'data-v': g, 'aria-checked': cur.indexOf(g) >= 0, disabled: busyG !== '', onClick: () => flip(g) },
               h('span', { className: 'kbvlt-box', 'aria-hidden': 'true' }, cur.indexOf(g) >= 0 ? '✓' : ''), grantLabel(g))
             const group = (id, title, list) => {
               const shown = list.filter((g) => ql === '' || grantLabel(g).toLowerCase().indexOf(ql) >= 0)
