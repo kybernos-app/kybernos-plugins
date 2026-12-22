@@ -139,6 +139,7 @@ export function mountComments ({ host, target: given, id, title, kbe: say, send 
   let pop = null
   let shield = null
   let set = null
+  let aside = null // the agent of what we draw over a frame (the dashboard the CRM keeps a place for)
   let where = null // the element or frame being commented on
   let ready = false
   const el = (tag, cls, text) => { const x = doc.createElement(tag); if (cls) x.className = cls; if (text !== undefined) x.textContent = text; return x }
@@ -155,9 +156,16 @@ export function mountComments ({ host, target: given, id, title, kbe: say, send 
   const isFrame = () => where !== null && where.tagName === 'IFRAME'
   const colour = (name) => view.getComputedStyle(doc.body).getPropertyValue(name).trim()
 
+  /** What stands over the frame is not in it: it is listened to from here. */
+  const lay = (pins) => {
+    const root = where.parentElement?.querySelector(':scope > .kb-pin-dash')
+    if (!root) return
+    if (aside === null || aside.root !== root) { aside = commentAgent(root, (m) => heard(m.pick ? { pick: { ...m.pick, local: true } } : m)); aside.root = root }
+    aside({ on, pins })
+  }
   const sync = () => {
     const pins = kept().map((n, i) => ({ path: n.path, label: n.label, n: i + 1 })).filter((p) => p.path !== undefined)
-    if (isFrame()) { if (where.contentWindow) where.contentWindow.postMessage({ kbCommentSet: { on, pins, accent: colour('--dsw-alias-brand-primary'), ink: colour('--dsw-alias-label-primary-foreground') } }, '*') } else if (set !== null) set({ on, pins })
+    if (isFrame()) { if (where.contentWindow) where.contentWindow.postMessage({ kbCommentSet: { on, pins, accent: colour('--dsw-alias-brand-primary'), ink: colour('--dsw-alias-label-primary-foreground') } }, '*'); lay(pins) } else if (set !== null) set({ on, pins })
   }
   const draw = () => {
     const list = kept()

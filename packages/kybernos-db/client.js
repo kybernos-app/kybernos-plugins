@@ -1011,7 +1011,7 @@ window.__ModuleLoader__.load({
         .kbtb-tab{height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-secondary);font-size:13px;cursor:pointer;transition:background .16s,color .16s,border-color .16s,transform .14s}
         .kbtb-tab:hover{color:var(--dsw-alias-label-primary);background:color-mix(in srgb,var(--dsw-alias-label-primary) 5%,transparent)}
         .kbtb-tab:active{transform:scale(.96)}
-        .kbtb-tab[aria-selected="true"]{background:var(--dsw-alias-label-primary);border-color:transparent;color:var(--dsw-alias-bg-base);font-weight:600}
+        .kbtb-tab[aria-selected="true"]{background:var(--dsw-alias-brand-primary);border-color:transparent;color:var(--dsw-alias-label-primary-foreground);font-weight:600}
 
         .kbtb-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-height:24px}
         .kbtb-chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 4px 0 10px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:12px;max-width:100%}
@@ -1400,7 +1400,7 @@ window.__ModuleLoader__.load({
         .kbtb .kb6-headrow{gap:12px 24px;align-items:center}.kbtb .kb6-headcol{max-width:none}
         .kbtb-tbrow .kbtb-vgrp{flex:none;box-sizing:border-box;height:38px;padding:3px}
         .kbtb-menusolo{display:none}
-        @media (max-width:600px){.kbtb .kb6-headrow>.kb6-headcol>.kb6-titlerow{gap:0;padding-inline-end:92px}.kbtb .kb6-headrow>.kbtb-actions{position:fixed;top:var(--kb-sat,env(safe-area-inset-top,0px));inset-inline-end:8px;z-index:4;height:var(--kbmob-head,56px);flex-wrap:nowrap;gap:2px}.kbtb .kb6-headrow .kbtb-actions .kbtb-btn{position:relative;width:40px;height:40px;padding:0;border-color:transparent}.kbtb-actions .kbtb-btn .kbtb-cw{display:none}.kbtb-actions .kbtb-btn .kbtb-cmn{position:absolute;top:-2px;inset-inline-end:-2px}.kbtb .kb6-headrow{min-height:0}}
+        @media (max-width:600px){.kbtb .kb6-headrow>.kb6-headcol>.kb6-titlerow{gap:0;padding-inline-end:136px}.kbtb .kb6-headrow>.kbtb-actions{position:fixed;top:var(--kb-sat,env(safe-area-inset-top,0px));inset-inline-end:8px;z-index:4;height:var(--kbmob-head,56px);flex-wrap:nowrap;gap:2px}.kbtb .kb6-headrow .kbtb-actions .kbtb-btn{position:relative;width:40px;height:40px;padding:0;border-color:transparent}.kbtb-actions .kbtb-btn .kbtb-cw{display:none}.kbtb-actions .kbtb-btn .kbtb-cmn{position:absolute;top:-2px;inset-inline-end:-2px}.kbtb .kb6-headrow{min-height:0}}
         @media (max-width:640px){.kb6-tb-tools .kbtb-pop{inset-inline:8px}.kbtb-solo{display:none!important}.kbtb-menusolo{display:block}.kbtb-tbrow .kbtb-vgrp .kbtb-vl{display:none}.kbtb-tbrow .kbtb-vgrp{height:auto}.kbtb-tbrow .kbtb-vbtn{padding:0 11px}.kbtb-tbrow .kbtb-tp{width:40px;height:40px;padding:0;justify-content:center}.kbtb-tbrow .kbtb-tp .kbtb-tl{display:none}.kbtb-addgrid{grid-template-columns:1fr}.kbtb-addgrid .kbtb-inp,.kbtb-addgrid .kbtb-sel{font-size:16px}}
         .kbtb-apptile{display:inline-grid;place-items:center;width:46px;height:46px;flex:none;border-radius:14px;background:hsl(var(--kbtb-h) 70% 50% / .16);color:color-mix(in srgb,hsl(var(--kbtb-h) 70% 46%) 78%,var(--dsw-alias-label-primary));font-size:20px;font-weight:650}
         .kbtb-apptile.s{width:34px;height:34px;border-radius:10px;font-size:16px}
@@ -3148,7 +3148,7 @@ window.__ModuleLoader__.load({
             if (!r.ok) { p.say(errorText(r)); return }
             p.closeDrawer(); p.say(kt('Supprimé. Tu peux annuler dans le Journal.', 'Deleted. You can undo it in the Journal.')); await p.refresh()
           }
-          return h('button', { type: 'button', className: 'kbtb-btn' + (sure ? ' danger' : ''), 'data-kb': 'tables-drawer-delete', disabled: busy, onClick: go, onBlur: () => setSure(false) }, sure ? kt('Confirmer la suppression', 'Confirm the deletion') : kt('Supprimer', 'Delete'))
+          return h('button', { type: 'button', className: 'kbtb-btn' + (sure ? ' danger' : ''), 'data-kb': 'tables-drawer-delete', disabled: busy, onClick: go, onBlur: () => setSure(false) }, sure ? kt('Confirmer ?', 'Confirm?') : kt('Supprimer', 'Delete'))
         }
         const Drawer = ({ p }) => {
           const d = p.drawer
@@ -4741,7 +4741,7 @@ window.__ModuleLoader__.load({
                   : canPublishVia(data.hosting) ? h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'apps-publish', title: kt('Publier…', 'Publish…'), onClick: () => openPublish(db.id) }, svg('upload', 15), h('span', { className: 'kbtb-cw' }, kt('Publier…', 'Publish…'))) : null,
                 ready && (liveFeed !== null || (obj.key === 'live_orders' && liveLink === null)) && pub === null ? h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'live-header', title: kt('Commandes en direct', 'Live orders'), onClick: openLive }, svg('bolt', 15), h('span', { className: 'kbtb-cw' }, liveFeed !== null ? kt('Flux en direct', 'Live feed') : kt('Brancher la boutique', 'Connect the shop'))) : null,
                 pub === null && db.objects.length > 0 ? h('button', { type: 'button', className: 'kbtb-btn' + (comments.on ? ' on' : ''), 'data-kb': 'comments-mode', 'aria-pressed': comments.on ? 'true' : 'false', title: comments.on ? kt('Terminer (Échap)', 'Done (Esc)') : comments.waiting > 0 ? kt('Kaby te demande quelque chose', 'Kaby has a question for you') : kt('Commenter (C)', 'Comment (C)'), onClick: comments.toggle }, svg('comment', 15), h('span', { className: 'kbtb-cw' }, comments.on ? kt('Terminer', 'Done') : kt('Commenter', 'Comment')), comments.list.length > 0 ? h('span', { className: 'kbtb-cmn' }, String(comments.list.length)) : null) : null,
-                h('button', { type: 'button', className: 'kb8-primary kbtb-new', 'data-kb': 'tables-ask-kaby', onClick: () => askKaby() }, svg('sparkle', 15), kt('Demander à Kaby', 'Ask Kaby')),
+                h('button', { type: 'button', className: 'kb-ask', 'data-kb': 'tables-ask-kaby', 'aria-label': kt('Demander à Kaby', 'Ask Kaby'), onClick: () => askKaby() }, svg('sparkle', 15), h('span', null, kt('Demander à Kaby', 'Ask Kaby'))),
                 h(AppMenu, { p })) })
             if (db.objects.length === 0) {
               body = h('div', { className: 'kbtb-empty big', 'data-kb': 'tables-none' }, h('b', null, kt('Pas encore de table', 'No table yet')), h('span', null, kt('Dis à Kaby ce que tu veux suivre dans cette app : elle construit les tables et les champs, tu vois ce qui change avant que ce soit fait.', 'Tell Kaby what you want to keep track of in this app: she builds the tables and the fields, and you see what changes before it is done.')),

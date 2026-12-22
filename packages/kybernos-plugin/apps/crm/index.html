@@ -1296,6 +1296,7 @@ body { font-size: 15px; overflow: hidden; }
   }
   function applyTheme(mode) {
     document.documentElement.setAttribute('data-theme', mode);
+    document.documentElement.style.colorScheme = mode;
     paintThemeToggles();
     try { localStorage.setItem(THEME_KEY, mode); } catch (e) {}
   }

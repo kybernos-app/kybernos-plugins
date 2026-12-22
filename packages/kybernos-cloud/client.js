@@ -3685,7 +3685,7 @@ ${PADLOCK_CSS}
     /** A tap this soon after the list moved was meant for what was there before (a thumb on a phone). */
     const APPROVALS_STILL_MS = 400
     const APPROVALS_CSS = `
-.kbap{color:var(--dsw-alias-label-primary);font-size:13.5px;line-height:1.5;display:flex;flex-direction:column;gap:14px;min-width:0;width:100%}
+.kbap{box-sizing:border-box;color:var(--dsw-alias-label-primary);font-size:13.5px;line-height:1.5;display:flex;flex-direction:column;gap:14px;min-width:0;width:100%}
 .kbap>:not(.kb6-headrow){max-width:860px}
 .kbap *{box-sizing:border-box}
 .kbap button,.kbap input{font:inherit}
@@ -3705,7 +3705,7 @@ ${PADLOCK_CSS}
 .kbap-bd[data-tone="soon"]{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#c98216) 16%,transparent);color:var(--dsw-alias-label-primary)}
 .kbap-bd[data-tone="good"]{background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#2e8b57) 16%,transparent);color:var(--dsw-alias-label-primary)}
 .kbap-bd[data-tone="bad"]{background:color-mix(in srgb,var(--dsw-alias-state-error-primary,#d92d20) 14%,transparent);color:var(--dsw-alias-label-primary)}
-.kbap-facts{display:grid;grid-template-columns:minmax(90px,max-content) 1fr;gap:5px 14px}
+.kbap-facts{display:grid;grid-template-columns:fit-content(45%) minmax(0,1fr);gap:5px 14px}
 .kbap-facts dt{color:var(--dsw-alias-label-secondary)}
 .kbap-facts dd{overflow-wrap:anywhere;font-weight:550}
 .kbap-facts s{font-weight:400;color:var(--dsw-alias-label-secondary);margin-inline-end:7px}
