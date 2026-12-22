@@ -1340,6 +1340,7 @@
     "cloud.rowNoAdapter": "Este modelo viene de tu cuenta de Kybernos y esta aplicación ya no está conectada a ella. Vuelve a iniciar sesión para usarlo.",
     "cloud.rowProviderNotAccepted": "El proveedor de este modelo debe aceptarse primero para tu cuenta o tu equipo. No es una clave no válida, y no se ha cobrado nada. Un propietario o un administrador lo acepta una vez en Proveedores y modelos de IA, o elige otro modelo.",
     "cloud.rowProviderNotAcceptedOpen": "Abrir los proveedores",
+    "cloud.rowConnectionCut": "La conexión con el modelo se cortó antes de terminar la respuesta. Lo que ya estaba hecho se conserva. Comprueba tu conexión a internet (o que tu modelo local está en marcha) y envía «Continúa».",
     "cloud.rowTooDearForBudget": "Con este modelo, esta petición cuesta más de lo que queda de tu presupuesto: no se ha gastado nada. Vuelve a enviarla con un modelo más barato (en modo Auto se elige solo) o en una conversación más corta.",
     "cloud.rowNoBudgetConfigured": "No hay ningún presupuesto configurado para tu cuenta en este equipo: no se ha gastado nada. Pide a un administrador que establezca uno.",
     "cloud.rowRetryDown": "El servidor de Kybernos «{name}» ({host}) no responde: la aplicación sigue intentándolo",

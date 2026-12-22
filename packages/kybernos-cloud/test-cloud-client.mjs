@@ -494,7 +494,7 @@ const mains = registrations.filter((r) => r.options.name === 'main')
 assert.deepEqual(mains.map((r) => r.options.key), [], 'no `main` page in the bundle')
 ok('slot main : plus aucune page locale (ni profil, ni espace)')
 
-assert.equal(inserted.length, 1)
+assert.equal(inserted.length, 2, 'the card and footer sheet, then the approvals page sheet')
 assert.ok(inserted[0].textContent.includes('.kbc-scrim'), 'le CSS de la carte doit etre injecte')
 assert.ok(inserted[0].textContent.includes('.kbf-root'), 'le CSS de la rangee d identite doit etre injecte')
 ok('CSS injecte via styles.insert')
@@ -502,7 +502,7 @@ ok('CSS injecte via styles.insert')
 // Our Settings sections: the account's two pages.
 const settingsSections = registrations.filter((r) => r.options.name === 'settings.section')
 assert.deepEqual(settingsSections.map((r) => r.options.id), ['kybernos-my-account', 'kybernos-referral'], 'this bundle registers two Settings sections')
-assert.deepEqual(settingsSections.map((r) => r.options.label), ['My account', 'Referral'])
+assert.deepEqual(settingsSections.map((r) => (typeof r.options.label === 'function' ? r.options.label() : r.options.label)), ['My account', 'Referral'])
 assert.deepEqual(settingsSections.map((r) => r.options.order), [12, 13])
 ok('deux sections Settings : My account, Referral')
 
@@ -1101,7 +1101,7 @@ ok('instructions de la personne : le panneau prete a la page Instructions de Kab
   assert.ok(page.get('rfp-quiet') !== null && page.get('rfp-code') === null && page.get('rfp-have') === null && page.html().includes('No referral offer can be used right now'), 'nothing to offer: said, never blank')
   await page.close()
   // On a cloud computer the server keeps the referral for the person's own sign-in: the page says where the link is and opens it, with no « Try again » (R22-72).
-  world.answers = { ...answer(card), '/kybernos-cloud/account/referral': { ok: false, connected: true, error: 'browser' } }
+  world.answers = { ...answer(card), '/account/referral': { ok: false, connected: true, error: 'browser' } }
   page = await draw(Referral)
   assert.ok(page.get('rfp-on-web') !== null && page.get('rfp-web') !== null && page.get('acc-retry') === null && page.html().includes('Your referral link is on your account'), 'a cloud computer: sent to the web, not asked to try again')
   await page.close()
@@ -1515,6 +1515,16 @@ ok('selecteur d equipe : route du choix, evenement d ouverture, message d equipe
     key.root.unmount()
     ok('failure row: a provider the workspace has not accepted is said as such (not « API key is invalid »), with the way to accept it')
   }
+  // 2b. The network or the model's server went away (R22-87): what happened and what to do, never the engine's socket error nor its code.
+  for (const [code, message] of [['TRANSPORT', 'Connection error.: other side closed (UND_ERR_SOCKET)'], ['TIMEOUT', 'Request timed out.']]) {
+    const cut = await draw({ node: node({ code, message }), t: T })
+    const said = seen[seen.length - 1].node.data
+    assert.ok(said.message.startsWith('The connection to the model was cut') && said.message.includes('What was already done is kept') && said.code === undefined, 'a cut connection is said in words')
+    assert.ok(!cut.html.includes('UND_ERR_SOCKET') && !cut.html.includes('turn-error-action'), 'no socket error, no button')
+    cut.root.unmount()
+  }
+  ok('failure row: a cut connection says what is kept and what to do')
+
   // 3. QUOTA on a team with no plan: the sentence and « Choose a plan » (which asks the footer for the plan page, with the team's id).
   {
     const c = await draw({ node: node({ code: 'QUOTA', message: 'Request quota exhausted.' }), t: T }, { ok: true, no_plan: true, payment_blocked: false, usage: [], workspace: { id: 'ws-9', name: 'Alpha crew', role: 'owner', personal: false } })

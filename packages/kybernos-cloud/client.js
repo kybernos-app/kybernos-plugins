@@ -248,6 +248,7 @@ window.__ModuleLoader__.load(((m) => {
         rowRouteStale: 'Tes messages seraient facturés à {name}. Réessaie.',
         rowProviderNotAccepted: 'Le fournisseur de ce modèle doit d’abord être accepté pour ton compte ou ton équipe. Ce n’est pas une clé invalide, et rien n’a été facturé. Un propriétaire ou un administrateur l’accepte une fois dans Fournisseurs et modèles IA, ou choisis un autre modèle.',
         rowProviderNotAcceptedOpen: 'Ouvrir les fournisseurs',
+        rowConnectionCut: 'La connexion au modèle a été coupée avant la fin de la réponse. Ce qui a déjà été fait est gardé. Vérifie ta connexion internet (ou que ton modèle local est lancé), puis envoie « Continue ».',
         rowTooDearForBudget: 'Avec ce modèle, cette demande coûte plus que ce qui reste de ton budget : rien n’a été dépensé. Renvoie-la avec un modèle moins cher (en mode Auto, il est choisi tout seul) ou dans une conversation plus courte.',
         rowNoBudgetConfigured: 'Aucun budget n’est configuré pour ton compte dans cette équipe : rien n’a été dépensé. Demande à un administrateur d’en définir un.',
         rowTeamLeft: 'Tu n\'es plus dans cette équipe, donc le message n\'est pas parti. Cette fenêtre reste liée à cette équipe : ouvre Personal pour continuer.',
@@ -1123,6 +1124,7 @@ window.__ModuleLoader__.load(((m) => {
         rowRouteStale: 'Your messages would be billed to {name}. Try again.',
         rowProviderNotAccepted: 'This model’s provider must first be accepted for your account or team. It is not an invalid key, and nothing was charged. An owner or an admin accepts it once in AI Providers and Models, or pick another model.',
         rowProviderNotAcceptedOpen: 'Open the providers',
+        rowConnectionCut: 'The connection to the model was cut before its answer ended. What was already done is kept. Check your internet connection (or that your local model is running), then send “Continue”.',
         rowTooDearForBudget: 'With this model, this request costs more than what is left of your budget: nothing was spent. Send it again with a cheaper model (in Auto mode one is picked for you) or in a shorter conversation.',
         rowNoBudgetConfigured: 'No budget is configured for your account in this team: nothing was spent. Ask an admin to set one.',
         rowTeamLeft: 'You are no longer in this team, so the message was not sent. This window stays with that team: open Personal to carry on.',
@@ -7473,6 +7475,8 @@ ${PADLOCK_CSS}
             const staleRoute = typeof data.message === 'string' ? KB_ROUTE_STALE.exec(data.message) : null
             const phoneNoProcess = (typeof data.message === 'string' && KB_PHONE_NO_PROCESS.test(data.message)) || (data.code === 'EPERM' && phoneRuntime())
             const quotaRefused = data.code === 'QUOTA'
+            // The network, or the model's server, went away and the engine's own retries are over: its row said « Connection error.: other side closed (UND_ERR_SOCKET) TRANSPORT » (R22-87).
+            const connectionCut = data.code === 'TRANSPORT' || data.code === 'TIMEOUT'
             const notAccepted = typeof data.message === 'string' && KB_PROVIDER_NOT_ACCEPTED.test(data.message)
             const factsPair = React.useState(null)
             const facts = factsPair[0]
@@ -7515,6 +7519,8 @@ ${PADLOCK_CSS}
             } else if (phoneNoProcess === true) {
               const openWhere = whereScreenDoor()
               say = { text: t('rowPhoneNoProcess'), label: openWhere !== null ? t('rowPhoneConnectComputer') : null, run: openWhere }
+            } else if (connectionCut === true) {
+              say = { text: t('rowConnectionCut'), label: null, run: null }
             } else if (notAccepted === true) {
               say = { text: t('rowProviderNotAccepted'), label: t('rowProviderNotAcceptedOpen'), run: () => { ouvrirReglagesCompte('AI Providers and Models', 'kybernos-models') } }
             } else if (noAdapter === true) {
