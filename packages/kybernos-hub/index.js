@@ -27,6 +27,7 @@ import { bundlesDuProfil, detecterHebergement, idsCoupes, plateformeDe, sansRang
 import { balayerOrphelins, creerTelechargeurs } from './telechargement.mjs'
 import { ecrirePaire, lirePaire } from './cache-paire.mjs'
 import { fichierVerrou, lireVerrou } from './install-lock.mjs'
+import { sweepStaleCaptures } from './stale-captures.mjs'
 
 export const name = 'kybernos-hub'
 
@@ -174,6 +175,14 @@ export function apply (ctx) {
       dire('  See the exact action with:  node scripts/dsh-lifecycle.mjs safe-mode status')
     }
     const liens = { effect: (fn, etiquette) => ctx.effect(fn, etiquette) }
+    // The folders a cut engine left in the temp directory (up to several GB), a minute after the start.
+    ctx.effect(() => {
+      const t = setTimeout(() => {
+        sweepStaleCaptures().then((names) => { if (names.length > 0) dire('removed ' + names.length + ' abandoned temp folder(s) of the engine') }, () => {})
+      }, 60000)
+      if (typeof t.unref === 'function') t.unref()
+      return () => clearTimeout(t)
+    }, 'kybernos-hub: abandoned temp folders')
     const monter = (webServer) => {
       try { monterRoutes(webServer, hub, liens); dire('routes mounted') } catch (erreur) { dire('routes not mounted: ' + String(erreur?.message ?? erreur)) }
       // The Suite panel is separate from the boot guard: if it cannot start, the guard above still runs.
