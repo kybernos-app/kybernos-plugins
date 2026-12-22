@@ -142,6 +142,7 @@
     ],
     "kf": [
       "kybernos-adaptive-ui",
+      "kybernos-plugin",
       "kybernos-webapp-creator"
     ],
     "kml": [
