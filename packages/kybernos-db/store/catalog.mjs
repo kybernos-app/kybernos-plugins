@@ -61,16 +61,18 @@ export function normalizeObject (def) {
   return { ok: false, errors }
 }
 
-const CHANGEABLE_FIELD = ['label', 'protection', 'options', 'inverse', 'total', 'unique']
+const CHANGEABLE_FIELD = ['label', 'protection', 'options', 'inverse', 'total', 'unique', 'precision']
 
 /**
- * A field after a change: `{ ok: true, field }` or `{ ok: false, errors }`. Only the label, the protection, the options of a choice, the inverse, the total and the unique group can change (null takes one of the last two off): a field
+ * A field after a change: `{ ok: true, field }` or `{ ok: false, errors }`. Only the label, the protection, the options of a choice, the inverse, the total, the unique group and the decimals of an amount (more, never fewer) can change (null takes one of the last two off): a field
  * never changes type or key, and an option is never removed (a record may use it), so a structure under sync only ever grows.
  */
 export function changeField (field, changes) {
   if (!isPlain(changes) || Object.keys(changes).length === 0) return { ok: false, errors: [{ path: '', code: 'empty', message: 'say what changes' }] }
   const errors = Object.keys(changes).filter((k) => !CHANGEABLE_FIELD.includes(k)).map((k) => ({ path: k, code: 'not-changeable', message: k + ' cannot change once the field exists' }))
   if (errors.length) return { ok: false, errors }
+  // what is stored stays exact with more decimals, not with fewer
+  if (changes.precision !== undefined && field.type === 'money' && changes.precision < field.precision) return { ok: false, errors: [{ path: 'precision', code: 'precision', message: 'the decimals of an amount can grow, not shrink' }] }
   const n = normalizeField({ ...field, ...changes })
   if (!n.ok) return n
   if (changes.options !== undefined) {

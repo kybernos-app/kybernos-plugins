@@ -138,6 +138,10 @@ whole product with its level, `GET /products` looks at each variant. Sales chann
 
 Tests: `test-products.mjs`.
 
+The **Products screen** (`client.js`, `ProductsScreen` and `ProductCard`) replaces the plain table of `product` once the module is on; « Full table » brings the plain one back. Cards or list, two groups of filters and more in the
+standard bar, what runs low said on top. In a product: count, adjust (a reason is asked), price and status, and one history that holds its price changes and its stock movements (`journal` with `linked`). The last movement of a
+variant is taken back by an opposite movement. Prices are brought to the cents of their currency when the module goes in: the shop theme had them in whole euros, which rounded 19.90 to 20.
+
 ## Live orders (`live/`, since 2026-12-12)
 
 An app another piece of software fills **by API, by the second, with no model in the way** (lot 8, design 3). « New app » › « Live orders » installs the `live-orders` module
@@ -227,7 +231,7 @@ person who acted or the agent works for, where it came from (`page`, `chat`, `au
 ## The Journal (`history.mjs`, since 2026-12-22)
 
 A tab of every app, and « History » in a row's drawer: who did what, for whom, from where, why, each value before and after. `GET /kybernos-db/journal` answers it newest first
-(`{ db, object?, record?, who?, days?, q?, batch?, before?, limit? }`); the filters run on the host, so they cover the whole journal and not the page on screen. More than three changes of one call are three lines and a count.
+(`{ db, object?, record?, linked?, who?, days?, q?, batch?, before?, limit? }`; `linked` tells the history of a row with that of the rows that point at it); the filters run on the host, so they cover the whole journal and not the page on screen. More than three changes of one call are three lines and a count.
 
 - **Undo is one more change** (`POST /kybernos-db/undo { db, id }`), signed by who asked, with `undoes`. It goes through the ordinary write of that person's door, so it needs the same rights. It is refused
   (`changed`) when a field it would put back has moved since, or when anything came after a row was added, deleted or restored.

@@ -183,6 +183,23 @@ await ok('after a year a line says who, when and what, no value, and is not undo
   assert.deepEqual([e.aged, e.stuck, e.changes, e.sign.person.name], [true, 'aged', [{ field: 'price' }], 'Ada'])
 })
 
+await ok('the history of a row can hold that of the rows that point at it, of the tables asked for, and shows nothing through a link one may not see', () => {
+  const { api, db, add, set, read } = shop()
+  const [acme, other] = ['Acme', 'Other'].map((name) => db.create('brand', { name }, 'person', PERSON).record.id)
+  const mug = add({ name: 'Mug', brand: acme })
+  add({ name: 'Bowl', brand: other })
+  set(mug, { price: 12 })
+  const kinds = (q) => read({ record: acme, ...q }).entries.map((e) => e.object + ':' + e.kind)
+  assert.deepEqual(kinds(), ['brand:create'])
+  assert.deepEqual(kinds({ linked: '1' }), ['product:update', 'product:create', 'brand:create'])
+  assert.deepEqual(kinds({ linked: '1', object: 'brand' }), ['brand:create'])
+  set(mug, { brand: other })
+  assert.deepEqual(kinds({ linked: '1' }), ['product:create', 'brand:create'], 'what it no longer points at keeps the change that named it')
+  const seen = readHistory({ db, q: { record: other, linked: '1' }, may: { object: () => true, field: (o, f) => f.key !== 'brand' } }).entries
+  assert.deepEqual(seen.map((e) => e.object), ['brand'])
+  assert.equal(api.journal({ record: 'nothing', linked: '1' }).entries.length, 0)
+})
+
 await ok('raw SQL cannot pass for somebody', async () => {
   const { add, db, read } = shop()
   const id = add({ name: 'Mug', price: 10 })

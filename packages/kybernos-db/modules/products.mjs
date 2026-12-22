@@ -34,6 +34,15 @@ const RULES = [
   [VARIANT, 'sku', { unique: 'sku' }],
   [VARIANT, 'barcode', { unique: 'barcode' }],
 ]
+/** How many decimals a currency has (2 for the euro, none for the yen). */
+const decimalsOf = (currency) => { try { return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits } catch (e) { return 2 } }
+/** Prices to the cent, whatever the table had: one made with whole prices would round 19.90 to 20 without a word. */
+function keepCents (db, by) {
+  for (const key of ['price', 'cost']) {
+    const f = findObject(db.objects(), PRODUCT).fields.find((x) => x.key === key)
+    if (f.precision < decimalsOf(f.currency)) must(db.updateField(PRODUCT, key, { precision: decimalsOf(f.currency) }, by), key)
+  }
+}
 const REASON = { en: 'Quantity taken over by the update', fr: 'Quantité reprise à la mise à jour' }
 
 /** The stock every product shows, deleted ones included (one can be restored). */
@@ -49,12 +58,16 @@ function convert (db, { by, taken, now }) {
   const old = there === undefined ? [] : db.list(PRODUCT, { deleted: 'all' })
   const clash = (there?.fields ?? []).find((f) => manifest.objects.find((o) => o.key === PRODUCT).fields.some((x) => x.key === f.key && x.type !== f.type))
   if (clash !== undefined) return no('fields', 'the field "' + clash.label + '" of the products is a ' + clash.type + ', which the module cannot use')
+  // the tables added speak the currency the products already have
+  const { currency } = there?.fields.find((f) => f.key === 'price') ?? {}
+  if (currency !== undefined) for (const o of manifest.objects) for (const f of o.fields) if (f.type === 'money') Object.assign(f, { currency, precision: decimalsOf(currency) })
   // the module that owns the table takes this one with it when it is turned off
   const owner = db.modules().filter((m) => m.state === 'active' && (m.objects || []).includes(PRODUCT)).map((m) => m.id)
   const mod = there === undefined ? manifest : { ...splitStructure(manifest, [there], manifest), requires: [...manifest.requires, ...owner] }
   must(installModule({ db, module: mod, source: 'shipped', by, now, taken }), 'the module')
   must(db.updateObject(MOVE, { log: true }, by), MOVE)
   for (const [object, field, change] of RULES) must(db.updateField(object, field, change, by), object + '.' + field)
+  keepCents(db, by)
 
   // Straight operations, not `create`: a deleted product takes its movement too, and a link to it would be refused.
   const nextId = makeUlid({ now: () => now, random: (n) => randomBytes(n) })

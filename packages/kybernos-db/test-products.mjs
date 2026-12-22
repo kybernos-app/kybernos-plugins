@@ -257,6 +257,20 @@ const oldBase = () => {
   return { service, paths, db: b.db }
 }
 
+await ok('prices are kept to the cent after the update, in the currency the products had', () => {
+  const { service } = before()
+  assert.equal(migrateTemplateApps({ service })[0].ok, true)
+  const db = business(service)
+  const p = db.list('product')[0]
+  assert.equal(db.update('product', p.id, { price: 19.9, cost: 7.25 }, 'person').record.values.price, 19.9)
+  assert.equal(db.get('product', p.id).values.cost, 7.25)
+  const other = oldBase()
+  other.db.addField('product', { key: 'price', type: 'money', label: 'Price', currency: 'JPY', precision: 0 }, 't')
+  assert.equal(upgradeProducts(other).ok, true)
+  const money = (o) => other.db.objects().find((x) => x.key === o).fields.filter((f) => f.type === 'money').map((f) => [f.currency, f.precision])
+  for (const o of ['product', 'product_variant', 'product_promo']) for (const m of money(o)) assert.deepEqual(m, ['JPY', 0], o)
+})
+
 await ok('a deleted product keeps its quantity for the day it comes back; two old products with one reference stay as they are', () => {
   const { service, paths, db } = oldBase()
   const gone = db.create('product', { title: 'Gone', stock: 4, sku: 'S' }, 't').record

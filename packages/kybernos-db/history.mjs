@@ -30,6 +30,15 @@ const blank = (v) => v === undefined || v === null
 /** Everything may be read: the owner's own door. */
 const ALL = Object.freeze({ object: () => true, field: () => true })
 const keysOf = (op) => Object.keys(op.set || {})
+/** The rows of the tables `only` that point at `record` through a field this person may see. */
+const pointing = (db, objects, may, only, record) => {
+  const home = objects.find((o) => db.get(o.key, record) !== null)
+  if (home === undefined) return []
+  return db.backlinks(home.key, record, { limit: 200 }).filter((g) => {
+    const from = objects.find((o) => o.key === g.object)
+    return from !== undefined && (only === null || only.includes(from.key)) && may.field(from, from.fields.find((f) => f.key === g.field))
+  }).flatMap((g) => g.ids)
+}
 const isAged = (op, now) => now - Date.parse(op.at) > JOURNAL_VALUES_DAYS * DAY_MS
 
 /** Whether a change can still be taken back: null when it can, else why not. */
@@ -56,6 +65,9 @@ export function readHistory ({ db, q, may = ALL, now = Date.now() }) {
   const text = typeof q.q === 'string' ? fold(q.q.slice(0, 200).trim()) : ''
   const batch = typeof q.batch === 'string' && q.batch !== '' ? q.batch : null
   const record = typeof q.record === 'string' && q.record !== '' ? q.record : undefined
+  // `linked`: the history of a row told with that of the rows that point at it (a product, its variants and its stock movements)
+  const about = record !== undefined && (q.linked === '1' || q.linked === true) ? { ids: [record, ...pointing(db, objects, may, only, record)], names: record } : undefined
+  const around = about === undefined ? null : new Set(about.ids)
   const published = db.published === true
 
   const titleOf = (obj, id) => {
@@ -96,6 +108,7 @@ export function readHistory ({ db, q, may = ALL, now = Date.now() }) {
   const matches = (op) => {
     const obj = byKey.get(op.object)
     if (obj === undefined || (only !== null && !only.includes(op.object)) || (who !== null && !who.includes(whoOf(op)))) return false
+    if (around !== null && !around.has(op.record) && !obj.fields.some((f) => f.type === 'relation' && may.field(obj, f) && [op.set?.[f.key]].flat().includes(record))) return false
     return batch === null || op.sign?.batch === batch
   }
   const found = (e) => {
@@ -109,7 +122,7 @@ export function readHistory ({ db, q, may = ALL, now = Date.now() }) {
   let before = whole(q.before) ?? undefined
   let run = { batch: null, n: 0 }
   for (let scanned = 0; scanned < SCAN_MAX;) {
-    const ops = db.journal({ newest: true, before, record, limit: PAGE })
+    const ops = db.journal({ newest: true, before, ...(about === undefined ? { record } : { about }), limit: PAGE })
     for (const op of ops) {
       if (days !== null && now - Date.parse(op.at) > days * DAY_MS) return { ok: true, entries, next: null }
       if (matches(op)) {

@@ -311,7 +311,8 @@ function makeDb (handle, file, ports) {
     return op
   }
   /** The journal, in the order things happened: `[{ seq, source, id, kind, object, record, set?, prev?, by, at, sign? }]`; `sign` is there when the change was signed (core/sign.mjs). `after` is the last `seq` already seen.
-   * `newest: true` reads it from the end instead (`before` is then the oldest `seq` already seen); `op` asks for one operation. `undone: true` marks a change that another one took back. */
+   * `newest: true` reads it from the end instead (`before` is then the oldest `seq` already seen); `op` asks for one operation. `undone: true` marks a change that another one took back.
+   * `about: { ids, names }` asks for the operations on any of the records `ids`, and for those that wrote the id `names` in another record (a link to it). */
   const journal = (opts = {}) => {
     seal()
     const where = ['seq > ?']
@@ -320,6 +321,7 @@ function makeDb (handle, file, ports) {
     if (opts.op !== undefined) { where.push('id = ?'); args.push(opts.op) }
     if (opts.object !== undefined) { where.push('object = ?'); args.push(opts.object) }
     if (opts.record !== undefined) { where.push('record = ?'); args.push(opts.record) }
+    if (opts.about !== undefined) { where.push('(record IN (SELECT value FROM json_each(?)) OR instr(set_json, ?) > 0)'); args.push(JSON.stringify(opts.about.ids), opts.about.names) }
     const limit = Number.isInteger(opts.limit) && opts.limit > 0 ? Math.min(opts.limit, 10000) : 1000
     const rows = prepare(`SELECT * FROM ops WHERE ${where.join(' AND ')} ORDER BY seq ${opts.newest === true ? 'DESC' : 'ASC'} LIMIT ${limit}`).all(...args)
     const signed = rows.length > 0 && hasSigns() ? prepare('SELECT * FROM op_signs WHERE op = ?') : null

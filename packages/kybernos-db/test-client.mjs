@@ -1059,6 +1059,72 @@ ok('many changes made at once are one thing to open', () => {
   calls.length = 0
 })
 
+console.log('── the products ──')
+const GOODS = { key: 'product', label: 'Products', title: 'title', fields: [field('title', 'text', 'Title'), field('status', 'choice', 'Status', { options: [{ key: 'draft', label: 'Draft' }, { key: 'live', label: 'Active' }, { key: 'archived', label: 'Archived' }] }),
+  field('category', 'choice', 'Category', { options: [{ key: 'table', label: 'Tableware' }] }), field('price', 'money', 'Price', { currency: 'EUR', precision: 2 }), field('sku', 'text', 'Reference'), field('stock', 'number', 'Stock', { total: { of: 'product_variant', field: 'stock', by: 'product' } }), field('photo', 'attachment', 'Photo')] }
+const variant = (id, extra) => Object.assign({ id, title: 'Standard', sku: 'M-1', barcode: null, price: 19.9, regular: 19.9, promo: null, cost: null, margin: null, stock: 12, reorder_at: 5, state: 'ok' }, extra || {})
+const product = (id, extra) => Object.assign({ id, title: 'Mug', status: 'live', category: 'table', price: 19.9, sku: 'M-1', stock: 12, state: 'ok', variants: [variant(id + 'v')] }, extra || {})
+const TWO = [variant('red', { title: 'Red' }), variant('blue', { title: 'Blue', price: 15, regular: 24, promo: { id: 'x', title: 'Winter', ends: '2026-12-31' }, stock: 2, state: 'low' })]
+const LOTS = [product('p1'), product('p2', { title: 'Théière', stock: 0, state: 'out' }), product('p3', { title: 'Bowl', status: 'archived' }), product('p4', { title: 'Plate', status: 'draft', state: 'none', stock: null }), product('p5', { title: 'Apron', category: null, stock: 14, state: 'low', variants: TWO })]
+const goods = (extra) => pageApi(Object.assign({ db: { id: 'db1', name: 'Shop', objects: [GOODS] }, obj: GOODS, all: [], rows: [], toolbarKit: null, setPlainTable: spy('setPlainTable'), refresh: spy('refresh'), openRow: spy('openRow') }, extra || {}))
+const BAR = { query: '', sort: 'name', dir: 'asc', fav: false, viewMode: 'cards', groups: {} }
+const screenOf = (bar, extra) => tree(React.createElement(P.ProductsScreen, { p: goods(extra), st: { status: 'ok', products: LOTS, error: null }, bar: Object.assign({}, BAR, bar), setBar: spy('setBar'), favs: { p2: true }, toggleFav: spy('toggleFav'), limit: 200, more: () => {}, adding: false, setAdding: spy('setAdding') }))
+const shownIds = (t) => kb(t, 'product-open').map((n) => n.props['data-id'])
+ok('the screen is for the products of the module only: an older table keeps its plain page', () => {
+  assert.equal(T.isShop(GOODS), true)
+  assert.equal(T.isShop(Object.assign({}, GOODS, { fields: GOODS.fields.map((f) => (f.key === 'stock' ? field('stock', 'number', 'Stock') : f)) })), false)
+  assert.equal(T.isShop(TASK), false); assert.equal(T.isShop(null), false)
+})
+ok('cards and list show the same products; archived ones wait for their filter; two groups of filters narrow together', () => {
+  assert.deepEqual(shownIds(screenOf()), ['p5', 'p1', 'p4', 'p2'])
+  assert.deepEqual(shownIds(screenOf({ viewMode: 'list', dir: 'desc' })), ['p2', 'p4', 'p1', 'p5'])
+  assert.deepEqual(shownIds(screenOf({ groups: { status: ['archived'] } })), ['p3'])
+  assert.deepEqual(shownIds(screenOf({ groups: { status: ['live'], stock: ['low', 'out'] } })), ['p5', 'p2'])
+  assert.deepEqual(shownIds(screenOf({ fav: true })), ['p2'])
+  assert.deepEqual(shownIds(screenOf({ query: 'theiere' })), ['p2']); assert.deepEqual(shownIds(screenOf({ query: 'blue' })), ['p5'], 'by a variant')
+  assert.deepEqual(shownIds(screenOf({ sort: 'stock', dir: 'desc' })).slice(-1), ['p4'], 'what has no stock is last')
+  assert.equal(kb(screenOf({ query: 'zzz' }), 'products-none').length, 1)
+})
+ok('what runs low is said once, and leads to the products it speaks of', () => {
+  calls.length = 0
+  const t = screenOf()
+  assert.ok(text(kb(t, 'products-low')[0]).includes('2 products to restock'))
+  click(kb(t, 'products-low-show')[0]); click(kb(t, 'product-grid')[0]); click(kb(t, 'product-open')[0])
+  assert.deepEqual(calls, [['setBar', { groups: { status: ['live'], stock: ['low', 'out'] } }], ['setPlainTable', true], ['openRecord', 'p5']])
+})
+ok('the words for a stock and a price: a promotion strikes the regular one, variants that differ say « from »', () => {
+  const said = (x) => T.stockChip(x).text
+  assert.deepEqual([said(LOTS[0]), said(LOTS[1]), said(LOTS[3]), said(LOTS[4]), said(TWO[1])], ['12 in stock', 'Out of stock', 'Stock not counted', '14 in stock, 1 variant low', 'Only 2 left'])
+  assert.deepEqual(T.priceOf(GOODS.fields[3], LOTS[4]), { text: 'from €15.00', was: '€24.00' })
+  assert.deepEqual([T.typedNumber('19,90'), T.typedNumber('1 200 €'), T.typedNumber('abc'), T.typedNumber('')], [19.9, 1200, null, null])
+})
+const card = (x, extra, act) => tree(React.createElement(P.ProductCard, { p: goods(Object.assign({ drawer: { id: x.id } }, extra || {})), product: x, waiting: false, act: act || null, setAct: spy('setAct'), pick: null, setPick: spy('setPick'), busy: false, error: '', move: spy('move'), history: null }))
+ok('the sheet: variants are shown from two on, the one that runs low comes first in mind; a published app has no gesture', () => {
+  assert.equal(kb(card(LOTS[0]), 'product-variants').length, 0)
+  const t = card(LOTS[4])
+  assert.deepEqual(kb(t, 'product-variant').map((n) => n.props['aria-pressed']), ['false', 'true'])
+  assert.ok(text(kb(t, 'product-promo')[0]).includes('Winter')); assert.equal(text(kb(t, 'product-figure-stock')[0]), '2In stock')
+  const pub = card(LOTS[0], { db: { id: 'db1', name: 'Shop', objects: [GOODS], published: { url: 'https://x.test' } } })
+  for (const hook of ['product-count-open', 'product-adjust-open', 'product-price']) { assert.equal(kb(card(LOTS[0]), hook).length, 1); assert.equal(kb(pub, hook).length, 0) }
+})
+ok('counting asks one number; adjusting asks which way, how many and why', () => {
+  const count = card(LOTS[0], {}, 'count'); const adjust = card(LOTS[0], {}, 'adjust')
+  assert.equal(kb(count, 'product-quantity').length, 1); assert.equal(kb(count, 'product-reason').length, 0)
+  assert.equal(kb(adjust, 'product-reason').length, 1); assert.deepEqual(kb(adjust, 'product-reason-pick').map(text), ['Broken', 'Lost or stolen', 'Given away'])
+})
+const moved = (id, values, extra) => change(Object.assign({ id, kind: 'create', object: 'stock_move', record: id, title: values.reason, stuck: 'log', sign: { via: 'page', person: { name: 'Ada' } }, changes: Object.entries(Object.assign({ variant: 'v1' }, values)).map(([k, to]) => ({ field: k, from: null, to })) }, extra || {}))
+ok('the history tells a movement in one line; only the last one of a variant is taken back, by another movement', () => {
+  calls.length = 0
+  const entries = [moved('m3', { kind: 'adjust', quantity: -2, reason: 'Broken' }), moved('m2', { kind: 'count', quantity: 3, counted: 12, reason: 'Stock count' }), moved('m4', { kind: 'adjust', quantity: 5, reason: 'Undone: Lost', variant: 'v2' }), moved('m1', { kind: 'opening', quantity: 9, reason: 'Opening stock', variant: 'v3' })]
+  const t = tree(React.createElement(P.ProductLog, { p: goods({ db: { id: 'db1', name: 'Shop', objects: [GOODS, { key: 'stock_move', label: 'Movements', title: 'reason', fields: [] }] } }), product: LOTS[0], onMove: spy('move'), busy: false, state: { log: { status: 'ok', entries, next: null, error: null }, busy: false, undo: spy('undo'), retry: () => {}, more: () => {} } }))
+  const lines = kb(t, 'product-move').map(text)
+  assert.ok(lines[0].startsWith('−2Broken')); assert.ok(lines[1].startsWith('+3Counted: 12'))
+  const undo = kb(t, 'product-move-undo'); assert.equal(undo.length, 1)
+  click(undo[0]); assert.deepEqual(calls, [['move', { op: 'adjust', variant: 'v1', quantity: 2, reason: 'Undone: Broken' }]])
+  assert.equal(T.moveOf(moved('old', { quantity: 1 }, { aged: true })), null)
+  calls.length = 0
+})
+
 console.log('── publish: an app that lives in a web app ──')
 const NOW = Date.parse('2026-10-31T12:00:00.000Z')
 const PUB_OLD = { slug: 'shop', url: 'https://team.example.test', since: '2026-10-30T08:00:00.000Z', lastSync: '2026-10-31T11:57:00.000Z', syncError: null, host: null, hostGone: false }
