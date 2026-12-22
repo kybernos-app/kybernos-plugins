@@ -30,7 +30,7 @@ const matcher = (pat, chemin) => {
   if (a.length !== b.length) return null
   const params = {}
   for (let i = 0; i < a.length; i++) {
-    if (a[i].charAt(0) === ':') { params[a[i].slice(1)] = decodeURIComponent(b[i]); continue }
+    if (a[i].charAt(0) === ':') { try { params[a[i].slice(1)] = decodeURIComponent(b[i]) } catch (e) { return null }; continue }
     if (a[i] !== b[i]) return null
   }
   return params

@@ -11,7 +11,9 @@ const ROOT = path.join(__dirname, 'public')
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' }
 
 const serveStatic = (req, res) => {
-  const url = decodeURIComponent(String(req.url || '/').split('?')[0])
+  let url
+  // An address that is not one (`/%`): refused. Thrown here, it stopped the whole app.
+  try { url = decodeURIComponent(String(req.url || '/').split('?')[0]) } catch (e) { res.writeHead(400, { 'content-type': 'text/plain' }); res.end('bad address'); return }
   let file = path.normalize(path.join(ROOT, url))
   if (file !== ROOT && file.startsWith(ROOT + path.sep) !== true) { res.writeHead(403, { 'content-type': 'text/plain' }); res.end('forbidden'); return }
   if (fs.existsSync(file) === true && fs.statSync(file).isDirectory() === true) file = path.join(file, 'index.html')
