@@ -32,7 +32,7 @@
     "dsh-subagent-maison": [],
     "kybernos-atlas": [],
     "kybernos-auto": [],
-    "kybernos-call": [],
+    "kybernos-call": ["Ma chaîne"],
     "kybernos-kaby-customisation": [],
     "kybernos-changes": [],
     "kybernos-cloud": [],

@@ -188,7 +188,7 @@ console.log('kybernos-call setups: the Calls page')
   const dup = saves.pop().setups
   assert.equal(dup.length, 2)
   assert.match(dup[1].id, /^s-[a-z0-9]+$/)
-  assert.equal(dup[1].name, 'Ma chaîne (copy)')
+  assert.equal(dup[1].name, 'My chain (copy)')
   const kybDetail = find(t.Setups({ calls: Object.assign({}, calls, { data: Object.assign({}, data, { settings: Object.assign({}, data.settings, { defaultSetup: 'kybernos-video' }) }) }) }), (p, n) => n.type === t.SetupDetail)
   await kybDetail.props.onDuplicate()
   const fromK = saves.pop().setups[1]

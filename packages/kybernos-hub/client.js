@@ -1413,7 +1413,7 @@ window.__ModuleLoader__.load(((m) => {
       }
 
       // ── A plugin's own page ────────────────────────────────────────────────────────────────────────────────────────
-      const Fiche = ({ id, registre, installes, mgr, retour, ouvrirDlg, rechargerLe, relance }) => {
+      const Fiche = ({ id, page, registre, installes, mgr, retour, ouvrirDlg, rechargerLe, relance }) => {
         const p = registre.plugins.find((x) => x.id === id)
         const [onglet, setOnglet] = React.useState('description')
         const [apercu, setApercu] = React.useState(null)
@@ -1429,7 +1429,7 @@ window.__ModuleLoader__.load(((m) => {
         }, [id, statut])
         if (p === undefined) {
           return h('div', { className: 'kbsu-fiche', style: { display: 'flex', flexDirection: 'column', gap: 14 } },
-            h('div', { className: 'kbsu-crumb' }, h('button', { type: 'button', className: 'kbsu-btn ghost sm', onClick: retour }, ic('back'), 'Kybernos Suite')),
+            h('div', { className: 'kbsu-crumb' }, h('button', { type: 'button', className: 'kbsu-btn ghost sm', onClick: retour }, ic('back'), page || 'Kybernos Suite')),
             h('div', { className: 'kbsu-empty' }, kt('Ce plugin n’est plus installé.', 'This plugin is no longer installed.')))
         }
         const bundle = installes.get(p.package)
@@ -1494,7 +1494,7 @@ window.__ModuleLoader__.load(((m) => {
             p.status === 'ok' && p.consented ? h('p', { className: 'kbsu-st', 'data-kb': 'plugin-accepted' }, ic('check'), kt('Tu as accepté ce qu’il apporte. ', 'You accepted what it brings. '), h('button', { type: 'button', className: 'kbsu-btn ghost sm', disabled: occupe, onClick: retirerAccord }, kt('Retirer mon accord', 'Withdraw my OK'))) : null)
         }
         return h('div', { className: 'kbsu-fiche', 'data-kb': 'plugin-fiche', 'data-id': p.id, style: { display: 'flex', flexDirection: 'column', gap: 14 } },
-          h('div', { className: 'kbsu-crumb' }, h('button', { type: 'button', className: 'kbsu-btn ghost sm', 'data-kb': 'plugin-retour', onClick: retour }, ic('back'), 'Kybernos Suite'), h('span', null, '/'), h('span', null, p.name)),
+          h('div', { className: 'kbsu-crumb' }, h('button', { type: 'button', className: 'kbsu-btn ghost sm', 'data-kb': 'plugin-retour', onClick: retour }, ic('back'), page || 'Kybernos Suite'), h('span', null, '/'), h('span', null, p.name)),
           h('section', { className: 'kbsu-hero' }, tuile(p, 'big'),
             h('div', { className: 'kbsu-htitle' }, h('h4', null, p.name), h('p', null, p.description || p.reason || ''),
               h('div', { className: 'kbsu-badges' }, h('span', { className: 'kbsu-chip fam' }, T(niveauPlugin(p))), h('span', { className: 'kbsu-chip fam' }, T(genrePlugin(p))), h('span', { className: 'kbsu-b' }, prix(p)),
@@ -2368,9 +2368,11 @@ window.__ModuleLoader__.load(((m) => {
                 : h('button', { type: 'button', className: 'kbsu-btn sm accent', onClick: () => setConfirmerRelance(true) }, kt('Relancer Kybernos', 'Restart Kybernos')),
             relance === 'busy' ? h('span', { className: 'kbsu-st bad', role: 'alert', 'data-kb': 'suite-relance-occupee' }, kt('Une installation est en cours : attends qu’elle se termine avant de relancer Kybernos.', 'An installation is running: wait until it ends before restarting Kybernos.')) : null,
             relance === 'error' ? h('span', { className: 'kbsu-st bad' }, kt('Relance impossible depuis ici : arrête « dsh web » dans ton terminal, puis relance-le.', 'Cannot restart from here: stop “dsh web” in your terminal, then start it again.')) : null) : null,
+          pluginsPage && registre === null ? h('div', { className: 'kbsu-banner', role: 'status', 'data-kb': 'plugins-unavailable' }, h('strong', null, ic('alert'), kt('Liste des plugins indisponible.', 'Plugin list unavailable.')), h('span', null, kt('Voici les modules de la Suite en attendant.', 'The Suite’s own modules are shown instead.'))) : null,
           (mgr === null || bundlesIndispo) ? h('div', { className: 'kbsu-banner', role: 'status', 'data-kb': 'suite-mgr-unavailable' }, h('strong', null, ic('alert'), kt('Gestionnaire de plugins indisponible.', 'Plugin manager unavailable.')), h('span', null, kt('Le catalogue s’affiche, mais l’état installé et les interrupteurs ne sont pas disponibles sur cette version de Kybernos.', 'The catalogue shows, but installed state and switches are unavailable on this Kybernos version.'))) : null,
           detail !== null || groupeVu !== null ? null : h('div', { className: 'kbsu-bar' },
-            h('div', { className: 'kbsu-seg', role: 'group', 'aria-label': kt('Filtre', 'Filter') },
+            // The Plugins page is one list: the module filters belong to the Suite's page (they were the same bar on both).
+            pluginsPage && enPlugins ? null : h('div', { className: 'kbsu-seg', role: 'group', 'aria-label': kt('Filtre', 'Filter') },
               segment('featured', kt('À la une', 'Featured'), nbVedettes), segment('all', kt('Tous', 'All'), vus.length), segment('installed', kt('Installés', 'Installed'), nbInstalles), segment('available', kt('Disponibles', 'Available'), nbDisponibles), segment('updates', kt('Mises à jour', 'Updates'), nbMaj), registre !== null ? segment('plugins', 'Plugins', registre.plugins.length) : null),
             h('label', { className: 'kbsu-search' }, ic('search'), h('input', { type: 'search', value: requete, placeholder: enPlugins ? kt('Rechercher dans tes plugins…', 'Search your plugins…') : kt('Rechercher un module…', 'Search a module…'), 'aria-label': enPlugins ? kt('Rechercher dans tes plugins', 'Search your plugins') : kt('Rechercher un module', 'Search a module'), onChange: (e) => { setRequete(e.target.value); setResume('') } })),
             h('span', { className: 'kbsu-right' },
@@ -2379,7 +2381,7 @@ window.__ModuleLoader__.load(((m) => {
               custom && !enPlugins ? h('button', { type: 'button', className: 'kbsu-btn ghost sm', 'data-kb': 'suite-order-reset', onClick: resetOrder }, ic('reset'), kt('Réinitialiser l’ordre', 'Reset order')) : null)),
           detail !== null || enPlugins || groupeVu !== null ? null : h('div', { className: 'kbsu-fams', role: 'group', 'aria-label': kt('Famille', 'Family') }, familleBtn('', kt('Toutes les familles', 'All families'), null), suite.catalogue.familles.map((f) => familleBtn(f.id, kt(f.fr, f.en), f.couleur))),
           detail !== null || groupeVu !== null ? null : (enPlugins ? h('div', { className: 'kbsu-subbar' },
-            h('div', { className: 'kbsu-summary', role: 'status', 'aria-live': 'polite', 'data-kb': 'plugins-summary' }, cptPlugins.total + (cptPlugins.total === 1 ? kt(' plugin · ', ' plugin · ') : kt(' plugins · ', ' plugins · ')) + cptPlugins.actifs + kt(' actif(s) · faits par d’autres, des données seulement', ' on · made by other people, data only')),
+            h('div', { className: 'kbsu-summary', role: 'status', 'aria-live': 'polite', 'data-kb': 'plugins-summary' }, cptPlugins.total + (cptPlugins.total === 1 ? kt(' plugin · ', ' plugin · ') : kt(' plugins · ', ' plugins · ')) + cptPlugins.actifs + kt(' actif(s) · des données seulement, aucun programme', ' on · data only, no program')),
             h('span', { className: 'kbsu-st' }, kt('Aucun ne peut empêcher Kybernos de démarrer.', 'None of them can stop Kybernos from starting.'))) : h('div', { className: 'kbsu-subbar' },
             h('div', { className: 'kbsu-summary', role: 'status', 'aria-live': 'polite' }, resume || (nbInstalles + kt(' installés · ', ' installed · ') + nbDisponibles + kt(' disponibles', ' available') + (nbVerrouillees > 0 ? ' · ' + nbVerrouillees + kt(' expérimentaux', ' experimental') : '') + (nbMaj > 0 ? ' · ' + nbMaj + kt(' mise(s) à jour', ' update(s)') : ''))),
             h('span', { className: 'kbsu-st' + (custom && !orderSaved ? ' warn' : ''), 'data-kb': 'suite-order-status' }, orderLine),
@@ -2393,7 +2395,7 @@ window.__ModuleLoader__.load(((m) => {
           detail !== null || enPlugins ? null : h('div', { style: { display: 'flex', flexDirection: 'column', gap: 22 } }, view === 'list' && (filtre !== 'featured' || groupeVu !== null)
             ? (entrees.length > 0 ? h('ul', { className: 'kbsu-list', role: 'list', 'data-kb': 'suite-list' }, entrees.map((e) => estGroupe(e) ? rowGroupe(e) : row(e, visibleIds.indexOf(e.id), visibleIds.length))) : aucun)
             : (entrees.length > 0 ? h('div', { className: filtre === 'featured' && groupeVu === null ? 'kbsu-fgrid' : 'kbsu-grid', 'data-kb': 'suite-grid' }, entrees.map((e) => estGroupe(e) ? carteGroupe(e) : carte(e, filtre === 'featured' && groupeVu === null))) : aucun)),
-          detail !== null && idPlugin !== null && registre !== null ? h(Plugins.Fiche, { id: idPlugin, registre, installes, mgr, retour: () => setDetail(null), ouvrirDlg: setDlg, rechargerLe: recharger, relance: relancePlugin }) : null,
+          detail !== null && idPlugin !== null && registre !== null ? h(Plugins.Fiche, { page: pluginsPage ? 'Plugins' : 'Kybernos Suite', id: idPlugin, registre, installes, mgr, retour: () => setDetail(null), ouvrirDlg: setDlg, rechargerLe: recharger, relance: relancePlugin }) : null,
           detail !== null && idPlugin === null && modules.some((m) => m.id === detail) ? fiche(modules.filter((m) => m.id === detail)[0]) : null,
           // A link to something this copy does not have: say so and give the way back, never an empty page (R21-PLG-11).
           detail !== null && (idPlugin !== null ? registre === null : !modules.some((m) => m.id === detail)) ? h('div', { className: 'kbsu-empty', role: 'status', 'data-kb': 'suite-introuvable' },

@@ -1964,7 +1964,8 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
       const SOURCE_GROUPS = [['kybernos', kt('Kybernos', 'Kybernos')], ['key', kt('Tes clés', 'Your keys')], ['models', kt('Tes Modèles', 'Your Models')], ['local', kt('Sur cet ordinateur', 'On this computer')], ['free', kt('Gratuit, en ligne', 'Free, online')]]
       const sourceOf = (p) => (p.source === 'server' ? 'kybernos' : p.source === 'key' ? 'key' : p.source === 'models' ? 'models' : p.local === true ? 'local' : 'free')
       const setupHealth = (st) => (['live', 'web', 'phone'].some((id) => st.channels[id].state === 'ok') ? 'ok' : Object.keys(st.channels).some((id) => st.channels[id].state === 'warn') ? 'warn' : 'no')
-      const setupName = (st) => (st.managed ? tx(st.name) : String(st.name))
+      // « Ma chaîne » is the name the migration gave (s-mine), never typed by the person: it follows the language until they rename it.
+      const setupName = (st) => (st.managed ? tx(st.name) : st.id === 's-mine' && st.name === 'Ma chaîne' ? kt('Ma chaîne', 'My chain') : String(st.name))
       const cents = (n) => (n === null || n === undefined ? '' : n === 0 ? kt('gratuit', 'free') : (n < 1 ? n.toFixed(2) : n.toFixed(1)) + ' ¢')
       // What a setup of the person's own is on disk (the host keeps only these fields; what it works out is sent back with each read).
       const ownSetup = (st) => Object.assign({ id: st.id, name: String(st.name), blocks: Object.assign({}, st.blocks), line: st.line.slice(), voice: st.voice || null }, st.from ? { from: st.from } : {})
@@ -2147,7 +2148,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
             h('span', { key: 'g', className: 'kbcl-glyph' + (locked ? ' kbcl-glyph-k' : '') }, locked ? kMark(20) : Ico(st.mode === 'agent' ? 'radio' : 'sliders', 18)),
             h('div', { key: 't', className: 'kbcl-grow', style: { minWidth: '200px' } }, [
               locked ? h('div', { key: 'n', style: { fontSize: '16px', fontWeight: 650 } }, setupName(st))
-                : h('input', { key: st.id, className: 'kbcl-name', 'data-field': 'setup-name', 'aria-label': kt('Nom du setup', 'Setup name'), defaultValue: st.name, maxLength: 60, disabled: c.busy, onKeyDown: (e) => { if (e.key === 'Enter') e.target.blur() }, onBlur: (e) => { const v = e.target.value.trim(); if (v !== '' && v !== st.name) { const next = ownSetup(st); next.name = v; props.onSave(next) } } }),
+                : h('input', { key: st.id, className: 'kbcl-name', 'data-field': 'setup-name', 'aria-label': kt('Nom du setup', 'Setup name'), defaultValue: setupName(st), maxLength: 60, disabled: c.busy, onKeyDown: (e) => { if (e.key === 'Enter') e.target.blur() }, onBlur: (e) => { const v = e.target.value.trim(); if (v !== '' && v !== setupName(st)) { const next = ownSetup(st); next.name = v; props.onSave(next) } } }),
               h('div', { key: 's', className: 'kbcl-sub' }, [String(linked.length) + ' ' + kt('agent(s) relié(s)', 'linked agent(s)'),
                 locked ? (st.cost !== null ? ' · ' + cents(st.cost) + kt(' la minute', ' per minute') : '') : ' · ≈ ' + cents(st.cost) + kt(' la minute', ' per minute'),
                 ' · ' + nOk + '/' + d.channels.length + kt(' canaux prêts', ' channels ready')].join(''))
