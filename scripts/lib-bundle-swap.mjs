@@ -64,6 +64,6 @@ export async function swapBundles(page, list, opts = {}) {
   await page.send('Network.enable', {})
   await page.send('Network.setCacheDisabled', { cacheDisabled: true })
   // `Fetch.enable` replaces the patterns of an earlier call: whoever else intercepts passes theirs in `extraPatterns`.
-  await page.send('Fetch.enable', { patterns: (opts.extraPatterns || []).concat([{ urlPattern: '*plugins/??*', requestStage: 'Response' }]) })
+  await page.send('Fetch.enable', { patterns: (opts.extraPatterns || []).concat([{ urlPattern: '*plugins/\\?\\?*', requestStage: 'Response' }]) })
   return { report: () => jobs.map((j) => ({ file: j.file, replaced: j.replaced })) }
 }

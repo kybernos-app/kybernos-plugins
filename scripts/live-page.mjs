@@ -360,6 +360,6 @@ export async function swapPluginClient(page, id, file) {
   // a bundle served from the HTTP cache never reaches the response stage: the page must go to the network
   await page.send('Network.enable', {})
   await page.send('Network.setCacheDisabled', { cacheDisabled: true })
-  await page.send('Fetch.enable', { patterns: [{ urlPattern: '*plugins/??*', requestStage: 'Response' }] })
+  await page.send('Fetch.enable', { patterns: [{ urlPattern: '*plugins/\\?\\?*', requestStage: 'Response' }] })
   return state
 }

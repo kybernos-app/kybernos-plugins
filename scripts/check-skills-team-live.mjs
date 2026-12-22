@@ -159,7 +159,7 @@ try {
   }
   page.on('Fetch.requestPaused', (p) => { answer(p).catch(() => { page.send('Fetch.continueRequest', { requestId: p.requestId }) }) })
   await page.send('Fetch.enable', { patterns: [
-    { urlPattern: '*plugins/??*', requestStage: 'Response' },
+    { urlPattern: '*plugins/\\?\\?*', requestStage: 'Response' },
     { urlPattern: '*/kybernos-skills/skills*', requestStage: 'Response' },
     { urlPattern: '*/kybernos-cloud/team/skills*', requestStage: 'Request' },
     { urlPattern: '*/kybernos-skills/team/*', requestStage: 'Request' }
