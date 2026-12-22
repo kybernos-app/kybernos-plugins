@@ -8,6 +8,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { isPlain, normalizeValue } from './core/index.mjs'
+import { createRow } from './modules/stock.mjs'
 import { buildStructure, isPhotoValue, isRefValue, languagesOf, validateSample, validateTemplate } from './template.mjs'
 
 export const MARKER_FILE = 'templates.json'
@@ -154,7 +155,7 @@ export function writeSample ({ db, objects, sample, by, photo }) {
           if (files.length > 0) values[f.key] = files
         } else values[f.key] = v
       }
-      const r = db.create(obj.key, values, by)
+      const r = createRow(db, obj.key, values, by)
       if (!r.ok) throw new Error('row ' + obj.key + (row.ref ? '/' + row.ref : '') + ': ' + (r.message || r.code))
       rows += 1
       if (row.ref !== undefined) ids.set(obj.key + '/' + row.ref, r.record.id)

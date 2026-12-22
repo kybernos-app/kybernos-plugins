@@ -135,9 +135,20 @@
           "agg": "count",
           "where": [
             {
+              "field": "stock",
+              "op": "not_empty"
+            },
+            {
+              "field": "stock",
+              "op": "<=",
+              "value": 0
+            },
+            {
               "field": "status_key",
-              "op": "=",
-              "value": "out"
+              "op": "not_in",
+              "value": [
+                "draft"
+              ]
             }
           ]
         }

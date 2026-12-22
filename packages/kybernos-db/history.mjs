@@ -34,6 +34,7 @@ const isAged = (op, now) => now - Date.parse(op.at) > JOURNAL_VALUES_DAYS * DAY_
 
 /** Whether a change can still be taken back: null when it can, else why not. */
 function blocked (db, obj, op, now) {
+  if (obj.log === true) return 'log'
   if (isAged(op, now)) return 'aged'
   const rec = db.get(obj.key, op.record)
   if (rec === null) return 'gone'
@@ -132,6 +133,7 @@ const no = (error, message) => ({ ok: false, error, message })
 const WHY = {
   changed: 'the row has changed since: undoing this would lose what came after',
   gone: 'the row no longer exists',
+  log: 'a line of this table is never taken back: add another one that puts it right',
   aged: 'this change is too old to be undone',
 }
 

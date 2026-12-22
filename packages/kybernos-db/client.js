@@ -1665,6 +1665,7 @@ window.__ModuleLoader__.load({
       const logStuck = (why) => ({
         changed: kt('La ligne a changé depuis : annuler effacerait ce qui a suivi.', 'The row has changed since: undoing this would lose what came after.'),
         gone: kt('La ligne n’existe plus.', 'The row no longer exists.'),
+        log: kt('Un mouvement ne s’efface pas : un autre le corrige.', 'A movement is never erased: another one puts it right.'),
         aged: kt('Après 12 mois, le Journal ne montre plus les valeurs.', 'After 12 months the Journal no longer shows the values.'),
         published: kt('Cette app est publiée : le changement se fait dans l’app web.', 'This app is published: changes are made in the web app.'),
         hidden: kt('Ce changement touche un champ qui n’est plus visible ici.', 'This change holds a field that is no longer shown here.'),

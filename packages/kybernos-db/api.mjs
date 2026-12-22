@@ -18,12 +18,15 @@
 //   write({ db, object, op, id?, values? })   op: create | update | delete | restore
 //   upload({ db, object, field, name, type, bytes })   stores a file for an attachment field and gives the value to write (the file waits, unheld, until a row holds it)
 //   file({ db, object, id, field, hash })     one file a row holds, with its bytes
+//   products({ db })                     the products with their variants, the price of today, the margin and the state of the stock (modules/stock.mjs)
+//   stock({ db, op, product | variant, quantity, reason?, document? })   op: count | adjust; a movement is added, nothing is overwritten
 //   view({ db, object, op, view?, id? })      op: save | remove
 
 import { can, fieldAccess, grantOf, grantUpdates, isGroup, profileOf, queryRecords } from './core/index.mjs'
 import { findObject } from './store/catalog.mjs'
 import { planUndo, readHistory } from './history.mjs'
 import { rollbackModule, setModuleState } from './modules/engine.mjs'
+import { MOVE, PRODUCT, VARIANT, adjustStock, countStock, createRow, readProducts } from './modules/stock.mjs'
 
 /** The most records one answer holds, and what it holds when the caller does not say (a dashboard reads a whole sales file: 50,000 is what an import may load). A caller may ask for fewer with `limit`. */
 export const RECORDS_MAX = 50000
@@ -105,10 +108,26 @@ export function makeApi ({ service, ports = {} }) {
     return plan.ok ? door.write({ ...plan.write, db: t.a.db }, { ...sign, undoes: t.a.id }) : plan
   }
 
+  const stockBy = (by) => (body, sign) => {
+    const t = base(body)
+    if (t.err) return t.err
+    if (t.db.published === true) return fail('published', PUBLISHED_MESSAGE)
+    const { op, product, variant, quantity, reason, document } = t.a
+    const act = { count: countStock, adjust: adjustStock }[op]
+    if (act === undefined) return fail('invalid', 'op is count or adjust')
+    const r = act(t.db, { product, variant, quantity, reason, document }, by, { ...sign, reason })
+    return r.ok ? { ok: true, move: shape(r.move), variant: r.variant, before: r.before, after: r.after } : { ...fromStore(r), ...(r.variants === undefined ? {} : { variants: r.variants }) }
+  }
+
   /** The owner's door, writing as `by`. */
   const ownerDoor = (by) => ({
     journal (q) { const t = base(q); return t.err ? t.err : readHistory({ db: t.db, q: t.a }) },
     undo (body, sign) { return undoBy(this)(body, sign) },
+
+    /** The products with their variants, and what is worked out from them (modules/stock.mjs `readProducts`). */
+    products (q) { const t = base(q); if (t.err) return t.err; const r = readProducts({ db: t.db, today: today() }); return r.ok ? { ...r, fingerprint: t.db.fingerprint() } : fromStore(r) },
+    /** The stock counted or adjusted: `{ db, op: count|adjust, product | variant, quantity, reason?, document? }`. */
+    stock: stockBy(by),
 
     state () {
       const dbs = []
@@ -258,7 +277,7 @@ export function makeApi ({ service, ports = {} }) {
       const { db, obj, a } = t
       if (db.published === true) return fail('published', PUBLISHED_MESSAGE)
       switch (a.op) {
-        case 'create': { const r = db.create(obj.key, plain(a.values) ? a.values : {}, by, sign); return r.ok ? { ok: true, record: shape(r.record) } : fromStore(r) }
+        case 'create': { const r = createRow(db, obj.key, plain(a.values) ? a.values : {}, by, sign); return r.ok ? { ok: true, record: shape(r.record) } : fromStore(r) }
         case 'update': { const r = db.update(obj.key, a.id, plain(a.values) ? a.values : {}, by, sign); return r.ok ? { ok: true, record: shape(r.record), applied: r.applied !== false } : fromStore(r) }
         case 'delete': case 'restore': { const r = db[a.op === 'delete' ? 'remove' : 'restore'](obj.key, a.id, by, sign); return r.ok ? { ok: true, record: shape(r.record), applied: r.applied !== false } : fromStore(r) }
         default: return fail('invalid', 'op is create, update, delete or restore')
@@ -279,7 +298,7 @@ export function makeApi ({ service, ports = {} }) {
   /** A door that refuses everything: for an actor that is neither the owner nor a member. */
   const closedDoor = () => {
     const no = () => forbidden('not-allowed')
-    return { state: no, app: no, module: no, impact: no, journal: no, undo: no, records: no, links: no, upload: no, file: no, write: no, view: no }
+    return { state: no, app: no, module: no, impact: no, journal: no, undo: no, products: no, stock: no, records: no, links: no, upload: no, file: no, write: no, view: no }
   }
 
   /** The door of a team member: every call is asked of `can()`, from the profile the app holds for their role. */
@@ -320,6 +339,25 @@ export function makeApi ({ service, ports = {} }) {
         const t = base(body)
         if (t.err) return t.err
         return mayRead(t.db) === null ? forbidden('no-profile') : undoBy(this, mayRead)(body, sign)
+      },
+
+      products (q) {
+        const t = base(q)
+        if (t.err) return t.err
+        const may = mayRead(t.db)
+        if (may === null) return forbidden('no-profile')
+        if (![PRODUCT, VARIANT].every((key) => may.object({ key }))) return forbidden('no-access')
+        const r = readProducts({ db: t.db, today: today(), may })
+        return r.ok ? { ...r, fingerprint: t.db.fingerprint() } : fromStore(r)
+      },
+      // a gesture on the stock adds a movement: whoever may add one may count and adjust
+      stock (body, sign) {
+        const t = within({ ...(plain(body) ? body : {}), object: MOVE })
+        if (t.err) return t.err
+        const v = ask(t, 'record.create')
+        if (v.effect !== 'allow') return denied(v)
+        const r = owner.stock(body, sign)
+        return r.ok ? { ...r, move: { ...r.move, values: values(t.who.profile, t.obj, r.move) } } : r
       },
 
       state () {

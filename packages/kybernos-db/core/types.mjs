@@ -168,12 +168,14 @@ export function textOf (field, value, ctx) {
 }
 
 const tidy = (s, max) => typeof s === 'string' && s.trim().length >= 1 && s.trim().length <= max && !CONTROL.test(s)
-const FIELD_KEYS = ['key', 'type', 'label', 'required', 'protection', 'options', 'currency', 'precision', 'to', 'many', 'inverse', 'maxBytes']
-const ONLY_FOR = { options: ['choice', 'multichoice'], currency: ['money'], precision: ['money'], to: ['relation'], many: ['relation'], inverse: ['relation'], maxBytes: ['attachment'] }
+const FIELD_KEYS = ['key', 'type', 'label', 'required', 'protection', 'options', 'currency', 'precision', 'to', 'many', 'inverse', 'maxBytes', 'total', 'unique']
+const ONLY_FOR = { total: ['number', 'money'], unique: ['text'], options: ['choice', 'multichoice'], currency: ['money'], precision: ['money'], to: ['relation'], many: ['relation'], inverse: ['relation'], maxBytes: ['attachment'] }
 
 /**
  * Checks a field definition and fills its defaults: `{ ok: true, field }`, or `{ ok: false, errors: [{ path, code, message }] }`.
  *   { key, type, label, required?, protection?, options? (choice, multichoice), currency + precision? (money), to + many + inverse? (relation), maxBytes? (attachment) }
+ * A `total: { of, field, by }` makes a number computed, never typed: the sum of `field` over the live rows of the object `of` whose link `by` points at the record (store/totals.mjs).
+ * `unique` is the name of a group: two live records cannot hold the same text in fields of one group, whatever the case (a reference, a barcode).
  * An `inverse` is the name the link shows under on the object it points to (« Orders » on a customer); without one the page says the label of the object it comes from.
  */
 export function normalizeField (def) {
@@ -227,6 +229,16 @@ export function normalizeField (def) {
   if (def.type === 'attachment') {
     if (def.maxBytes !== undefined && !(Number.isInteger(def.maxBytes) && def.maxBytes >= 1 && def.maxBytes <= MAX_ATTACHMENT_BYTES)) fail('maxBytes', 'maxBytes', 'a whole number of bytes, at most ' + MAX_ATTACHMENT_BYTES)
     field.maxBytes = def.maxBytes === undefined ? MAX_ATTACHMENT_BYTES : def.maxBytes
+  }
+  if (def.total !== undefined && def.total !== null) {
+    const t = def.total
+    if (!isPlain(t) || Object.keys(t).sort().join() !== 'by,field,of' || ![t.of, t.field, t.by].every((k) => typeof k === 'string' && FIELD_KEY.test(k))) fail('total', 'total', 'a total is { of: an object, field: its number, by: its link to this object }')
+    else if (def.required === true) fail('total', 'total', 'a computed field cannot be required')
+    else field.total = { of: t.of, field: t.field, by: t.by }
+  }
+  if (def.unique !== undefined && def.unique !== null) {
+    if (typeof def.unique !== 'string' || !FIELD_KEY.test(def.unique)) fail('unique', 'unique', 'the name of the group of fields that share no value')
+    else field.unique = def.unique
   }
   return errors.length ? { ok: false, errors } : { ok: true, field }
 }

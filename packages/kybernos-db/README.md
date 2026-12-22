@@ -10,7 +10,7 @@ page: `api.mjs` + `routes.mjs` (the host's door for it) and `client.js` (the « 
 templates (`template.mjs`, `instantiate.mjs`), and `remote/`, what moves an app between a computer and a team space and keeps it there (« Moving an app » and « Publish », below).**
 
 ```bash
-node packages/kybernos-db/test-agent.mjs && node packages/kybernos-db/test-sign.mjs && node packages/kybernos-db/test-history.mjs && node packages/kybernos-db/test-live.mjs && node packages/kybernos-db/test-host.mjs && node packages/kybernos-db/test-routes.mjs && node packages/kybernos-db/test-client.mjs && node packages/kybernos-db/test-remote.mjs && node packages/kybernos-db/test-publish.mjs
+node packages/kybernos-db/test-agent.mjs && node packages/kybernos-db/test-sign.mjs && node packages/kybernos-db/test-history.mjs && node packages/kybernos-db/test-products.mjs && node packages/kybernos-db/test-live.mjs && node packages/kybernos-db/test-host.mjs && node packages/kybernos-db/test-routes.mjs && node packages/kybernos-db/test-client.mjs && node packages/kybernos-db/test-remote.mjs && node packages/kybernos-db/test-publish.mjs
 ```
 
 The agent tests were checked by 35 mutations (a secret field shown, a mask that leaks, a protected value that can be searched, a lowering allowed, a view that
@@ -112,6 +112,31 @@ The registry of the modules is the meta key `modules` of the base (`db.modules()
 - The page: a Modules tab on the base; `POST /kybernos-db/module { db, id, op: on|off|rollback }`, owner only. The dashboards find a trade's db through `templates`.
 
 Tests: `test-modules.mjs`.
+
+## Products and their stock (`modules/products*`, `modules/stock.mjs`, since 2026-12-22)
+
+The `products` module: `product`, `product_variant`, `stock_move`, `product_promo` (`modules/products.json`). **The stock is the sum of its movements**: it is stored nowhere, so nothing can
+disagree with it. Two rules of the store carry this, and any table may use them:
+
+- a field with `total: { of, field, by }` is worked out when a record is read (`store/totals.mjs`): the sum of `field` over the live rows of `of` whose link `by` points at the record. No
+  door can type it (`computed`). No row means no total (null: never counted), not zero. The stock of a product adds up its variants', which add up their movements;
+- an object with `log: true` is only added to: a line is never changed, deleted nor undone (`log`), and it must say what it counts for. A mistake is put right by another line.
+
+A field may also name a `unique` group: two live records cannot hold one text in it, whatever the case (references across products and variants, barcodes).
+
+- **Two gestures** (`countStock`, `adjustStock`): « there are 12 » keeps the difference, « 2 broken » needs its reason. Page: `GET /kybernos-db/products` (variants, price of the day, margin,
+  state: `none`, `out`, `low`, `ok`) and `POST /kybernos-db/stock { op: count|adjust, product | variant, quantity, reason }`; a member needs the right to add a movement. Agent: `stock_count`,
+  `stock_adjust`. A stock in a new row, or in an imported file, becomes a movement (`createRow`, `updateRow`).
+- **A product always has a variant**, made with it (« Standard »). A blank price, VAT, cost, reference or reorder level is the product's: one variant is edited as if there were none.
+  A price is what the customer pays, VAT included; the margin takes both off.
+- A product an agent creates is a draft.
+- **Products already there** (`upgradeProducts`, at start and after the shop theme): the whole change is rehearsed on a throw-away copy, a copy to go back to is kept, then it is done in one
+  transaction, kept only if every product shows the quantity it had. The status « Out of stock » goes back to « Live »: the stock says it now. The numbers typed before stay in the file.
+
+Not here yet: a published app counts nothing from its web copy; a version of Kybernos older than this one shows the numbers typed before the move; the shop's own `reorder` views compare the
+whole product with its level, `GET /products` looks at each variant. Sales channels, reserved and expected quantities, and supplier prices come with the shop and the purchases.
+
+Tests: `test-products.mjs`.
 
 ## Live orders (`live/`, since 2026-12-12)
 

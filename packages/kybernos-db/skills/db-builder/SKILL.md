@@ -72,6 +72,14 @@ If the person asks for something the engine refuses (a retype, a delete), say so
 - For a whole new part of the business (repairs, rentals, a club's members…), write a module with `module_draft` instead of tables one by one: its tables are named after its id, it may extend the contacts. The draft is tried in a copy; tell the person what it adds, then `module_apply` (they approve a card).
 - To stop using a part: `module_turn` off (archived, comes back on); `module_rollback` to take it back. The core never turns off.
 
+## 5d. Products and their stock
+
+- A product has one or more variants (`product_variant`). With one variant, work on the product alone: price, reference and reorder level are its own, and a variant only fills what differs.
+- The stock is **worked out** from the movements (`stock_move`) and is never written: `records_update` refuses it. Somebody counted → `stock_count` with what they found. Something was broken, lost, given or found → `stock_adjust` with a signed quantity and the person's reason; if they gave none, ask.
+- A movement is never changed nor deleted. To put a wrong one right, count again or adjust the other way, and say so.
+- A new product may carry a `stock`: it becomes its first movement. A product you create is always a draft (`status`): the person decides when it goes on sale.
+- A price for a time goes in `product_promo` with its two dates, never over the normal price.
+
 ## 6. Answer questions from the data
 
 Use `records_list` with a `filter` and `sorts` instead of reading everything and counting by hand. A saved view's filter and sorts apply when you pass its id as `view`. The `total` in the answer is the real count, `count` the page you got; read the next page with `offset` when you need it.

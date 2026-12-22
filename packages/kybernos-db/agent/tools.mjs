@@ -26,6 +26,7 @@ import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { COLORS, FIELD_TYPES, PROTECTION, can, checkFilter, checkSorts, prepareFilter, queryRecords } from '../core/index.mjs'
 import { findObject } from '../store/catalog.mjs'
+import { createRow, updateRow } from '../modules/stock.mjs'
 import { cardFor, protectedCard, shareCard } from './cards.mjs'
 import { IMPORT_ID, MAX_IMPORT_BYTES, coerceRows, parseImport, planColumns } from './import.mjs'
 import { makeSigner } from './signer.mjs'
@@ -413,7 +414,7 @@ export function tools (service, ports = {}) {
       const failed = []
       const sign = signer(exec, a.reason)
       for (const [index, values] of list.entries()) {
-        const r = await t.db.create(t.obj.key, values, BY, sign)
+        const r = await createRow(t.db, t.obj.key, values, BY, sign)
         if (r.ok) created.push(shape(t.obj, r.record, new Set()))
         else failed.push({ index, error: r.code, detail: r.message })
       }
@@ -559,7 +560,7 @@ export function tools (service, ports = {}) {
       const sign = signer(exec, a.reason)
       for (const [n, op] of ops.entries()) {
         if (n % 200 === 199) await new Promise((resolve) => setImmediate(resolve))
-        const r = op.kind === 'create' ? await t.db.create(t.obj.key, op.values, BY, sign) : await t.db.update(t.obj.key, op.id, op.changes, BY, sign)
+        const r = op.kind === 'create' ? await createRow(t.db, t.obj.key, op.values, BY, sign) : await updateRow(t.db, t.obj.key, op.id, op.changes, BY, sign, a.reason || read.head.source)
         if (!r.ok) { failed.push({ row: op.r, error: r.code, detail: r.message }); continue }
         if (op.kind === 'create') report.created += 1
         else report.updated += 1

@@ -1,7 +1,8 @@
 // The catalog: which objects a db has and which fields each one has. Pure.
 //
 // Every change to the structure writes a new version of the whole catalog (`{ objects: [...] }`) to the `catalog` table, so the file says what its structure was and
-// who changed it. An object is `{ key, label, title, fields, archived? }`; `title` is the key of the text field that names a record in lists and links.
+// who changed it. An object is `{ key, label, title, fields, log?, archived? }`; `title` is the key of the text field that names a record in lists and links.
+// `log: true` makes a table of lines that are only ever added: a line is never changed nor deleted, a mistake is put right by another line. It is set once and for all.
 // `archived` is `{ by, at }` once the object is put away: it keeps its table and its records, hides from the lists, and takes no write until it is restored.
 
 import { isPlain, normalizeField } from '../core/index.mjs'
@@ -10,7 +11,7 @@ export const OBJECT_KEY = /^[a-z][a-z0-9_]{0,39}$/
 export const MAX_OBJECTS = 100
 export const MAX_FIELDS = 60
 
-const OBJECT_KEYS = ['key', 'label', 'title', 'fields', 'archived']
+const OBJECT_KEYS = ['key', 'label', 'title', 'fields', 'archived', 'log']
 const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
 const CONTROL = /[\u0000-\u001f\u007f]/
 
@@ -41,6 +42,8 @@ export function normalizeObject (def) {
     })
   }
 
+  if (def.log !== undefined && def.log !== true) fail('log', 'log', 'log is true, or not there')
+
   let archived
   if (def.archived !== undefined) {
     const a = def.archived
@@ -53,15 +56,15 @@ export function normalizeObject (def) {
     const f = fields.find((x) => x.key === title)
     if (!f) fail('title', 'title', 'the title is the key of one of the fields')
     else if (f.type !== 'text') fail('title', 'title', 'the title field is a text')
-    else return { ok: true, object: { key: def.key, label, title, fields, ...(archived === undefined ? {} : { archived }) } }
+    else return { ok: true, object: { key: def.key, label, title, fields, ...(def.log === true ? { log: true } : {}), ...(archived === undefined ? {} : { archived }) } }
   }
   return { ok: false, errors }
 }
 
-const CHANGEABLE_FIELD = ['label', 'protection', 'options', 'inverse']
+const CHANGEABLE_FIELD = ['label', 'protection', 'options', 'inverse', 'total', 'unique']
 
 /**
- * A field after a change: `{ ok: true, field }` or `{ ok: false, errors }`. Only the label, the protection and the options of a choice can change: a field
+ * A field after a change: `{ ok: true, field }` or `{ ok: false, errors }`. Only the label, the protection, the options of a choice, the inverse, the total and the unique group can change (null takes one of the last two off): a field
  * never changes type or key, and an option is never removed (a record may use it), so a structure under sync only ever grows.
  */
 export function changeField (field, changes) {
@@ -78,10 +81,10 @@ export function changeField (field, changes) {
   return { ok: true, field: n.field }
 }
 
-/** An object after a change of its label or its title field: `{ ok: true, object }` or `{ ok: false, errors }`. */
+/** An object after a change of its label or its title field, or once it becomes a log: `{ ok: true, object }` or `{ ok: false, errors }`. */
 export function changeObject (obj, changes) {
   if (!isPlain(changes) || Object.keys(changes).length === 0) return { ok: false, errors: [{ path: '', code: 'empty', message: 'say what changes' }] }
-  const errors = Object.keys(changes).filter((k) => !['label', 'title'].includes(k)).map((k) => ({ path: k, code: 'not-changeable', message: k + ' cannot change once the object exists' }))
+  const errors = Object.keys(changes).filter((k) => !['label', 'title', 'log'].includes(k)).map((k) => ({ path: k, code: 'not-changeable', message: k + ' cannot change once the object exists' }))
   if (errors.length) return { ok: false, errors }
-  return normalizeObject({ ...obj, ...changes })
+  return normalizeObject({ ...obj, ...changes, ...(obj.log === true ? { log: true } : {}) })
 }

@@ -105,7 +105,7 @@ export const BUSINESS_TOOLS = [
 /** What an ordinary office request makes: a table and its records, a dashboard, a deck, a file handed over, an automation. Hidden, Kaby said the tool did not exist (recette 2026-12-22). */
 export const MAKING_TOOLS = [
   'db_list', 'db_create', 'object_define', 'field_add', 'field_update', 'relation_add', 'view_save',
-  'records_list', 'records_get', 'records_create', 'records_update', 'records_delete', 'records_restore', 'records_import',
+  'records_list', 'records_get', 'records_create', 'records_update', 'records_delete', 'records_restore', 'records_import', 'stock_count', 'stock_adjust',
   'make_widget', 'kybernos_dashboard', 'dashboard_share', 'create_deck', 'creer_slides', 'create_image', 'deliver_files',
   'automation_home', 'automation_suggest', 'automation_save',
 ]
