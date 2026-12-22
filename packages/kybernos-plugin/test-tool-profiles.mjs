@@ -129,6 +129,14 @@ assert.equal(profileFor({ cwd: '/tmp', text: 'schedule the automation' }), 'auto
 // The person's language comes from the data file next to the module (task-keywords.json): a French task is classified too.
 assert.equal(profileFor({ cwd: '/tmp', text: 'écris le compte rendu de la réunion et la facture du contrat' }), 'office')
 assert.equal(profileFor({ cwd: '/tmp', text: 'relance la collecte nocturne de prospection' }), 'automation')
+// Recette 2026-12-22: keywords were found inside words (« ci » in « société », « api » in « rapide ») and ordinary French became a coding session.
+for (const text of ['Merci d’ajouter ce contact et sa société, rapidement', 'Ajoute Nora Petit de la société Halles dans le CRM, c’est rapide', 'Add this contact to the CRM: a special customer, rapid follow-up', 'Crée une présentation de 3 diapos sur une boulangerie', 'Crée un tableau de bord de mes devis']) {
+  for (const cwd of ['/tmp', join(here, '..', '..')]) assert.equal(profileFor({ cwd, text }), 'office', text + ' in ' + cwd)
+}
+assert.equal(profileFor({ cwd: '/tmp', text: 'Merci, fais vite, c’est rapide et facile' }), 'full', 'a piece of a word is not a keyword')
+assert.equal(profileFor({ cwd: '/tmp', text: 'Crée une automatisation : chaque lundi à 9 h, résume mes ventes' }), 'automation')
+assert.equal(profileFor({ cwd: '/tmp', text: 'fix the bugs and run the tests' }), 'code', 'a plural counts')
+for (const profile of ['office', 'automation']) for (const tool of ['crm_upsert_contact', 'db_create', 'records_create', 'make_widget', 'kybernos_dashboard', 'creer_slides', 'create_deck', 'automation_save']) assert.ok(PROFILE_TOOLS[profile].includes(tool), profile + ' keeps ' + tool)
 assert.equal(profileFor({}), 'full', 'an empty input never fails')
 assert.equal(profileFor(undefined), 'full')
 ok('code/office/automation from the task, code from the workspace, full when uncertain')

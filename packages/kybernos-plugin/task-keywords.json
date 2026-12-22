@@ -5,12 +5,31 @@
     "reunion",
     "rendez-vous",
     "compte rendu",
-    "lettre"
+    "lettre",
+    "client",
+    "cliente",
+    "prospect",
+    "entreprise",
+    "societe",
+    "devis",
+    "tableau de bord",
+    "presentation",
+    "diaporama",
+    "diapo",
+    "classeur",
+    "courrier"
   ],
   "automation": [
     "collecte",
     "nuit",
     "nocturne",
-    "prospection"
+    "prospection",
+    "automatisation",
+    "automatise",
+    "chaque jour",
+    "chaque lundi",
+    "chaque semaine",
+    "chaque matin",
+    "tous les jours"
   ]
 }

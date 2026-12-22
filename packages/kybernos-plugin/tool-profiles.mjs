@@ -102,6 +102,14 @@ export const BUSINESS_TOOLS = [
   'crm_list_activities', 'crm_add_activity', 'crm_list_changes', 'crm_undo_change',
 ]
 
+/** What an ordinary office request makes: a table and its records, a dashboard, a deck, a file handed over, an automation. Hidden, Kaby said the tool did not exist (recette 2026-12-22). */
+export const MAKING_TOOLS = [
+  'db_list', 'db_create', 'object_define', 'field_add', 'field_update', 'relation_add', 'view_save',
+  'records_list', 'records_get', 'records_create', 'records_update', 'records_delete', 'records_restore', 'records_import',
+  'make_widget', 'kybernos_dashboard', 'dashboard_share', 'create_deck', 'creer_slides', 'create_image', 'deliver_files',
+  'automation_home', 'automation_suggest', 'automation_save',
+]
+
 /** Tool sets per profile, on top of {@link CORE_TOOLS}. `full` is the fallback: no restriction. */
 export const PROFILE_TOOLS = {
   code: [
@@ -126,12 +134,13 @@ export const PROFILE_TOOLS = {
     'instructions_suggest', 'skill_propose',
     // The workspace's own mailbox, numbers and CRM (recette 2026-12-07: « résume mes mails » found the tools described in the prompt and hidden from the session).
     ...BUSINESS_TOOLS,
+    ...MAKING_TOOLS,
   ],
   automation: [
     'schedule_create', 'schedule_list', 'schedule_update', 'schedule_delete',
     // an automation that sorts the received mail or files a contact
     ...BUSINESS_TOOLS,
-    'automation_home', 'automation_suggest', 'automation_save',
+    ...MAKING_TOOLS,
     'web_search', 'web_fetch', 'read_image',
     'memory_search', 'lesson_search', 'lesson_read', 'lesson_write', 'memory_tidy',
     'terminal_open', 'terminal_read', 'terminal_send', 'terminal_signal', 'terminal_close',
@@ -275,7 +284,7 @@ export const profileNote = (profile) => {
 const words = (text) => String(text === undefined || text === null ? '' : text).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
 const CODE_WORDS = ['code', 'bug', 'fix', 'test', 'tests', 'refactor', 'commit', 'merge', 'branch', 'lint', 'build', 'compile', 'error', 'stack', 'trace', 'regex', 'function', 'module', 'api', 'endpoint', 'typescript', 'javascript', 'python', 'rust', 'sql', 'docker', 'ci', 'patch', 'diff', 'pull request', 'repo', 'repository', 'git']
-const OFFICE_WORDS = ['document', 'documents', 'word', 'docx', 'excel', 'xlsx', 'spreadsheet', 'csv', 'slide', 'slides', 'presentation', 'deck', 'report', 'letter', 'mail', 'email', 'invoice', 'contract', 'note', 'notes', 'meeting', 'appointment', 'appointments', 'knowledge', 'memory', 'resume', 'cv', 'translation', 'translate']
+const OFFICE_WORDS = ['document', 'documents', 'word', 'docx', 'excel', 'xlsx', 'spreadsheet', 'csv', 'slide', 'slides', 'presentation', 'deck', 'report', 'letter', 'mail', 'email', 'invoice', 'contract', 'note', 'notes', 'meeting', 'appointment', 'appointments', 'knowledge', 'memory', 'resume', 'cv', 'translation', 'translate', 'crm', 'contact', 'customer', 'client', 'prospect', 'lead', 'company', 'quote', 'dashboard', 'table', 'database']
 const AUTOMATION_WORDS = ['schedule', 'scheduled', 'cron', 'automation', 'automate', 'pipeline', 'collect', 'scrape', 'scraping', 'monitor', 'watch', 'background', 'every day', 'every hour', 'every week', 'routine']
 
 // The person's own language. These are DATA, not user-facing text: they sit in a JSON file next to this module so the
@@ -293,10 +302,18 @@ const FRENCH_TASK_WORDS = frenchTaskWords()
 const OFFICE_TERMS = OFFICE_WORDS.concat(FRENCH_TASK_WORDS.office)
 const AUTOMATION_TERMS = AUTOMATION_WORDS.concat(FRENCH_TASK_WORDS.automation)
 
-/** How many distinct keywords of a list appear in the text (a rough but deterministic signal). */
+/**
+ * How many distinct keywords of a list the text holds, as whole words (a plural counts). Not as pieces of words: « ci » is in « société » and « merci », « api » in « rapide »,
+ * and two such pieces made an ordinary French request a coding session, without the CRM (recette 2026-12-22).
+ */
+const PATTERNS = new Map()
+const patternOf = (word) => {
+  if (!PATTERNS.has(word)) PATTERNS.set(word, new RegExp('(?:^|[^a-z0-9])' + word.replace(/[^a-z0-9]+/g, '[^a-z0-9]+') + '(?:s|es|x)?(?![a-z0-9])'))
+  return PATTERNS.get(word)
+}
 const hits = (text, list) => {
   let n = 0
-  for (const word of list) if (text.indexOf(word) >= 0) n += 1
+  for (const word of list) if (patternOf(word).test(text)) n += 1
   return n
 }
 
@@ -332,7 +349,8 @@ export const profileFor = (input = {}) => {
     if (office >= 2 && office > code && office > automation) return 'office'
     if (automation >= 2 && automation > code && automation > office) return 'automation'
     if (code >= 2 && code > office && code > automation) return 'code'
-    if (looksLikeCodeWorkspace(input.cwd, { exists: input.exists }) === true) return 'code'
+    // A checkout is a coding workspace unless the request speaks of office work or an automation and of no code at all.
+    if ((code > 0 || (office === 0 && automation === 0)) && looksLikeCodeWorkspace(input.cwd, { exists: input.exists }) === true) return 'code'
     if (office >= 1 && office >= code && office >= automation) return 'office'
     if (automation >= 1 && automation > code && automation > office) return 'automation'
     return 'full'
