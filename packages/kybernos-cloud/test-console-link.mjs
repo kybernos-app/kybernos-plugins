@@ -175,6 +175,30 @@ console.log('opening the system browser (the server only accepts a link a person
   check('only a true « open » opens anything', r.opened === undefined && opened.length === 0, JSON.stringify(r))
 }
 
+console.log('on a cloud computer')
+{
+  writeState(connected)
+  answer = good
+  const loopback = { socket: { remoteAddress: '127.0.0.1' }, headers: {} }
+  const opened = []
+  const deps = { openExternal: async (url) => { opened.push(url); return true } }
+  process.env.KYBERNOS_POOL_SLOT = 'slot-1'
+  seen.length = 0
+  let r = await mod.consoleLink(loopback, { open: true, section: 'referral' }, deps)
+  check('no browser is opened in the cloud, and the page gets the plain account address, with no sign-in link asked for', r.ok === true && r.opened === false && r.url === origin + '/account#referral&ws=' + W1.toLowerCase() && opened.length === 0 && seen.length === 0, JSON.stringify([r, opened, seen.length]))
+  r = await mod.consoleLink(loopback, { open: true, section: 'members', workspace_id: W1 }, deps)
+  check('the team asked for is named in the address', r.url === origin + '/account#members&ws=' + W1.toLowerCase(), JSON.stringify(r))
+  r = await mod.consoleLink(loopback, { open: true, section: 'plan', workspace_id: WX }, deps)
+  check('a team that is not theirs is still refused', r.ok === false && r.error === 'espace_inconnu', JSON.stringify(r))
+  writeState({ ...connected, workspaces: [...connected.workspaces, { ...connected.workspaces[0], id: '33333333-3333-4333-8333-333333333333' }] })
+  r = await mod.consoleLink(loopback, { open: true, section: 'plan' }, deps)
+  check('with several workspaces and none asked for, none is guessed', r.url === origin + '/account#plan', JSON.stringify(r))
+  writeState(connected)
+  delete process.env.KYBERNOS_POOL_SLOT
+  r = await mod.consoleLink(loopback, { open: true }, deps)
+  check('back on the person\'s own machine: its browser is opened', r.opened === true && opened.length === 1, JSON.stringify(r))
+}
+
 console.log('the system opener itself')
 {
   const make = (events) => {

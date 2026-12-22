@@ -2066,13 +2066,15 @@ const UUID_SRC = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 /** Where a console link may land (`/account#<section>`): a short slug of the server's own page names, never a path or an address. */
 const LINK_SECTION_RE = /^[a-z][a-z0-9-]{0,31}$/
 
+/** This host is a cloud computer: a browser it opens is on a screen nobody looks at, in the cloud, while the person is in theirs. */
+const onCloudComputer = () => computerSelf().id !== '' || String(process.env.KYBERNOS_POOL_SLOT || '') !== ''
 /** « open: true »: this host runs on the person's machine, so it opens the SYSTEM browser with the address. Only for a caller on this machine; the address is handed back
  *  (opened: false) when no browser could be opened, and is NOT when one was. `extra` is merged into the answer (what the call is about). */
 const openOrHandBack = async (req, body, url, deps, extra) => {
   if (body !== null && typeof body === 'object' && body.open === true) {
     const peer = req !== null && req !== undefined && req.socket !== null && req.socket !== undefined ? String(req.socket.remoteAddress || '') : ''
     let opened = false
-    if (['127.0.0.1', '::1', '::ffff:127.0.0.1'].indexOf(peer) >= 0) {
+    if (onCloudComputer() !== true && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].indexOf(peer) >= 0) {
       try { opened = (await (deps.openExternal || openExternal)(url)) === true } catch (e) { opened = false }
     }
     return opened ? Object.assign({ ok: true, opened: true }, extra) : Object.assign({ ok: true, opened: false, url }, extra)
@@ -2088,6 +2090,13 @@ const consoleLink = async (req, body, deps = {}) => {
   const known = Array.isArray(state.workspaces) ? state.workspaces : []
   const mine = (id) => known.some((w) => w !== null && typeof w === 'object' && String(w.id).toLowerCase() === id)
   if (asked !== '' && (new RegExp('^' + UUID_SRC + '$', 'i').test(asked) !== true || mine(asked) !== true)) return { ok: false, error: 'espace_inconnu' }
+  // On a cloud computer the page is shown in the person's own browser, where they are signed in: it gets the plain address of the account page. A single-use link would be refused there
+  // (see below), and a link that signs in has no business on a machine an agent drives. Seen 2026-12-22: the button said « opening in your browser » and opened it in the cloud.
+  // The computer belongs to one workspace: with none asked for, the page opens on that one, not on the first team the person is in.
+  if (onCloudComputer()) {
+    const ws = asked !== '' ? asked : (known.length === 1 && known[0] !== null && typeof known[0] === 'object' && new RegExp('^' + UUID_SRC + '$', 'i').test(String(known[0].id)) ? String(known[0].id).toLowerCase() : '')
+    return openOrHandBack(req, body, new URL('/account#' + (section === '' ? 'plan' : section) + (ws === '' ? '' : '&ws=' + ws), resolveApi()).toString(), deps)
+  }
   const ask = (page) => apiCall('/v1/console/link', { method: 'POST', token: state.token, body: Object.assign(asked === '' ? {} : { workspace_id: asked }, page !== '' ? { section: page } : {}) })
   let res = await ask(section)
   // A server that does not know `section` yet either ignores it (the link lands on its plan page) or refuses the body: ask again, with the nearest page it may know
