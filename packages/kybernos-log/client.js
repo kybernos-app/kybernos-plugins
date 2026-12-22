@@ -743,7 +743,7 @@ window.__ModuleLoader__.load({
           h('span', { className: 'kblg-t' }, clock(r.at)),
           icon(chipOf(r.type)),
           h('span', { className: 'kblg-w' }, h('b', null, nameOf(r)), h('small', null, subOf(r) || '\u00a0'), h('small', { className: 'kblg-chat2' }, chatOf(r))),
-          h('span', { className: 'kblg-chat' }, chatOf(r)),
+          h('span', { className: 'kblg-chat', title: chatOf(r) || undefined }, chatOf(r)),
           h('span', null, pill === '' ? null : h('span', { className: 'kblg-pill ' + (r.state === 'retry' ? 'is-warn' : 'is-err') }, pill + (r.repeats.length > 1 ? ' \u00d7' + r.repeats.length : ''))),
           h('span', { className: 'kblg-n' }, tokens > 0 ? fmt(tokens) : ''))]
           if (isOpen) out.push(detail(r))

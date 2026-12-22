@@ -1150,7 +1150,7 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
                 h('div', { className: 'kbus-axis' }, h('span', null, u.daily.length > 0 ? u.daily[0].day.slice(5) : ''), h('span', null, L('pToday'))))) : null,
             h('div', { className: 'kbus-list', 'data-kb': 'kybernos-usage-plan-list' },
               u.rows.map((r) => h('div', { className: 'kbus-row', key: r.key },
-                h('div', { className: 'nm' }, r.model, h('small', null, fmtTok(r.tokens) + ' tokens')),
+                h('div', { className: 'nm', title: r.model }, r.model, h('small', null, fmtTok(r.tokens) + ' tokens')),
                 h('div', { className: 'sh' }, h('i', { style: { width: (r.tokens / top * 100) + '%' } })),
                 h('div', { className: 'am' }, h('span', { className: 'kbus-chip' }, L('viaPlanChip')))))),
             h('p', { className: 'kbus-line' }, L('planNote')))
@@ -1176,7 +1176,7 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
           if (tab === 'models') {
             const top = Math.max(1, ...a.rows.map((r) => r.cost === null ? 0 : r.cost))
             rows = a.rows.map((r) => h('div', { className: 'kbus-row', key: r.key },
-              h('div', { className: 'nm' }, r.model, h('small', null, fmtTok(r.tokens) + ' tokens · ' + (r.provider || '—'))),
+              h('div', { className: 'nm', title: r.model }, r.model, h('small', null, fmtTok(r.tokens) + ' tokens · ' + (r.provider || '—'))),
               h('div', { className: 'sh' }, r.kind === 'priced' ? h('i', { style: { width: (r.cost / top * 100) + '%' } }) : null),
               h('div', { className: 'am' }, r.kind === 'priced' ? fmtMoney(r.cost)
                 : (r.kind === 'plan' ? h('span', { className: 'kbus-chip' }, L('viaPlanChip'))
@@ -1185,7 +1185,7 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
             const list = (summary.sessions || []).map((s) => ({ s, c: sessionCost(s.models, prices) }))
             const top = Math.max(1, ...list.map((x) => x.c.cost))
             rows = list.map(({ s, c }) => h('div', { className: 'kbus-row', key: s.id },
-              h('div', { className: 'nm' }, s.title !== '' ? s.title : s.id.slice(0, 8), h('small', null, fmtTok(c.tokens) + ' tokens')),
+              h('div', { className: 'nm', title: s.title || undefined }, s.title !== '' ? s.title : s.id.slice(0, 8), h('small', null, fmtTok(c.tokens) + ' tokens')),
               h('div', { className: 'sh' }, h('i', { style: { width: (c.cost / top * 100) + '%' } })),
               h('div', { className: 'am' }, c.cost > 0 ? fmtMoney(c.cost) : h('span', { className: 'kbus-chip' }, c.unknown > 0 ? L('unknownChip') : L('freeChip')))))
           }

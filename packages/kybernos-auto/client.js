@@ -1468,7 +1468,7 @@ window.__ModuleLoader__.load(((m) => {
               h('div', { className: 'kar-try' },
                 h('input', { 'data-kb': 'routing-try', 'aria-label': kt('Essaie une demande', 'Try a request'), placeholder: kt('Tape une demande, puis Essayer', 'Type a request, then Try'), value: texte, onChange: (e) => setTexte(e.target.value), onKeyDown: (e) => { if (e.key === 'Enter') lancer(texte) } })),
               h('button', { type: 'button', className: 'kaa-ajout-btn kar-trybtn', 'data-kb': 'routing-try-btn', disabled: calcul || texte.trim() === '', onClick: () => lancer(texte) }, calcul ? kt('Lecture…', 'Reading…') : kt('Essayer', 'Try'))),
-            h('div', { className: 'kar-exs' }, exemples().map((e) => h('button', { key: e, type: 'button', className: 'kar-tag' + (e === demande ? ' on' : ''), onClick: () => lancer(e) }, e))),
+            h('div', { className: 'kar-exs' }, exemples().map((e) => h('button', { key: e, type: 'button', className: 'kar-tag' + (e === demande ? ' on' : ''), title: e, onClick: () => lancer(e) }, e))),
             resultat,
             msg !== '' ? h('p', { className: 'kaa-err' }, msg) : null)),
         h('button', { type: 'button', className: 'kaa-pli', 'data-kb': 'auto-advanced', 'aria-expanded': String(avance), onClick: () => setAvance(!avance) },
