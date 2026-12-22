@@ -2915,6 +2915,12 @@ window.__ModuleLoader__.load({
           return promise
         }
         const clearRoutes = () => routeCache.clear()
+        // The figures of an open dashboard are read again on their own (recette 2026-12-22, R22-58: a row changed from the chat left the old total beside it).
+        const FIGURES_REFRESH_MS = 20000
+        const useFreshFigures = (setTick) => useEffect(() => {
+          const t = setInterval(() => { if (document.hidden) return; clearRoutes(); setTick((x) => x + 1) }, FIGURES_REFRESH_MS)
+          return () => clearInterval(t)
+        }, [])
 
         /** Read a widget's source: { state: 'ok' | 'error', table, at, partial }. */
         async function readSource (source, fresh) {
@@ -4836,6 +4842,7 @@ window.__ModuleLoader__.load({
           const [dash, setDash] = useState(null) // { id, dashboard, rev, history, isDefault }
           const [edit, setEdit] = useState(false)
           const [tick, setTick] = useState(0)
+          useFreshFigures(setTick)
           const [busy, setBusy] = useState(false)
           const [showHidden, setShowHidden] = useState(false)
           const [showArchived, setShowArchived] = useState(false)
@@ -5093,6 +5100,7 @@ window.__ModuleLoader__.load({
           const [cur, setCur] = useState(null) // { id, name }
           const [dash, setDash] = useState(null)
           const [tick, setTick] = useState(0)
+          useFreshFigures(setTick)
           const [flash, setFlash] = useState(null)
           const [note, setNote] = useState('')
           const dashRef = useRef(null)
