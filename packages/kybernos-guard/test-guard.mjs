@@ -352,6 +352,22 @@ try {
     check('it is asked for once per chat: again after a refusal, not after it ran, and another chat inherits nothing', first === 'ask' && refused === 'ask' && await ask('un') === 'allow' && await ask('deux') === 'ask', [first, refused])
   }
 
+  // Recette 2026-12-22, R22-42: the engine's reviewer failed, the call was refused and lost.
+  {
+    const failedReview = { kind: 'deny', reason: 'Auto review of tool "x" failed', info: { name: 'E', code: 'AUTO_REVIEW_FAILED' } }
+    const run = async (override, answer) => {
+      const h = new Map()
+      const stop = mountGuardHooks({ on: (ev, fn, opts) => { h.set(ev, fn); return () => {} }, get: (n) => (n === 'approval' && override !== null ? { overrideOf: () => override } : undefined) }, createGuardEngine({ dir: join(root, 'review-dir') }), { reviewDelayMs: 0 })
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      const out = await h.get('tools/pre-execute')({ name: 'records_update', arguments: {}, callId: 'c', agent: { session: { id: 'session-r' } } }, () => answer)
+      if (typeof stop === 'function') stop()
+      return out
+    }
+    check('a reviewer that gives no answer hands the decision to the person', (await run('ask', failedReview)).kind === 'ask')
+    check('...a real refusal, a chat where nobody can be asked and an unknown engine keep the refusal',
+      (await run('ask', { kind: 'deny', reason: 'no', info: { code: 'AUTO_REVIEW_DENIED' } })).kind === 'deny' && (await run('never', failedReview)).kind === 'deny' && (await run(null, failedReview)).kind === 'deny')
+  }
+
   // Seam + apply resilience
   const seam = publishGuardSeam(engine)
   check('publishes read-only kybernos.guard host seam', globalThis[Symbol.for('kybernos.guard')] === seam && seam.version === 1)

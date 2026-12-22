@@ -248,7 +248,7 @@ export function createGuardEngine ({ dir, now = () => Date.now(), screenGuard = 
  * Mounts DSH `tools/pre-execute` and `tools/post-execute` hooks.
  * Returns a disposer function. Never throws.
  */
-export function mountGuardHooks (ctx, engine) {
+export function mountGuardHooks (ctx, engine, { reviewDelayMs = 5000 } = {}) {
   if (ctx === null || ctx === undefined || typeof ctx.on !== 'function') return () => {}
   const offs = []
   let hooked = 0
@@ -356,8 +356,27 @@ export function mountGuardHooks (ctx, engine) {
   const screenOf = (exec) => (engine.screen ? screenTool(exec && exec.name) : null)
   const computerText = (v) => '[kybernos-guard:' + v.ruleId + '] ' + v.reason.en
 
+  /**
+   * « Auto » approvals: when the engine's reviewer gives no usable answer (a model that does not write the asked JSON, too many calls at once), the engine
+   * refuses the call and the work is lost (recette 2026-12-22, R22-42). The person decides instead. A chat where nobody can be asked keeps the refusal.
+   */
+  const reviewFailed = (exec, decision) => {
+    if (!isObj(decision) || decision.kind !== 'deny' || !isObj(decision.info) || decision.info.code !== 'AUTO_REVIEW_FAILED') return decision
+    try {
+      const approval = typeof ctx.get === 'function' ? ctx.get('approval') : null
+      if (!approval || typeof approval.overrideOf !== 'function' || approval.overrideOf(exec.agent.session) === 'never') return decision
+    } catch { return decision }
+    return { kind: 'ask', reason: 'The automatic check gave no answer for "' + exec.name + '".', displayReason: { en: 'The automatic check gave no answer. Do you allow this action: ' + exec.name + '?', fr: 'La vérification automatique n’a pas répondu. Autorises-tu cette action : ' + exec.name + ' ?' } }
+  }
   /** The outside tools that changed something and ran, by chat (memory only: a restart asks again). */
   const mcpRan = new Set()
+  // Outside the engine's reviewer, which also puts itself first: mounted once the start is over, so it sees the reviewer's answer.
+  const mountReviewFailed = () => {
+    try { const off = ctx.on('tools/pre-execute', async (exec, next) => reviewFailed(exec, await next()), { prepend: true }); if (typeof off === 'function') offs.push(off) } catch { /* engine without pre-execute */ }
+  }
+  const reviewTimer = setTimeout(mountReviewFailed, reviewDelayMs)
+  if (typeof reviewTimer.unref === 'function') reviewTimer.unref()
+  offs.push(() => clearTimeout(reviewTimer))
   try {
     const offPre = ctx.on('tools/pre-execute', async (exec, next) => {
       if (screenOf(exec) !== null) { const no = await screenPre(exec, screenOf(exec)); if (no !== null) return no }
