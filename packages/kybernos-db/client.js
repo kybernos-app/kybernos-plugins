@@ -4637,6 +4637,27 @@ window.__ModuleLoader__.load({
       }
 
       // ── the plugin ──────────────────────────────────────────────────────────────────────────────────────────────────────
+      // Declares `entries` in one of the core's registries (`window[name]`), which may not be there yet when this plugin is applied (the order is DSH's): asked again until it is.
+      const declareIn = (name, entries) => () => {
+        let offs = []
+        let timer = null
+        let tries = 0
+        const declare = () => {
+          timer = null
+          try {
+            if (window[name] && typeof window[name].register === 'function') { offs = entries().map((e) => window[name].register(e)); return }
+          } catch (e) { return }
+          tries += 1
+          if (tries < MENU_TRIES) timer = setTimeout(declare, MENU_WAIT_MS)
+        }
+        declare()
+        return () => {
+          try { if (timer !== null) clearTimeout(timer) } catch (e) { /* no timers */ }
+          tries = MENU_TRIES
+          for (const off of offs.splice(0)) { try { if (typeof off === 'function') off() } catch (e) { /* already taken back */ } }
+        }
+      }
+
       // The apps as a source of Creations (the core's registry, window.__KB_CREATIONS__): one item per app, opened on the Apps page on that app. While this is declared
       // the core takes the « Apps » row out of the menu (`foldsRow`); `home` is the way into the page (the gallery, « New app ») when there is no app yet.
       const creationSource = () => {
@@ -4658,17 +4679,41 @@ window.__ModuleLoader__.load({
               mtimeMs: null,
             }))
           },
-          open: (item) => {
-            // The page reads its selection when it mounts: write the app there, then open the page.
+          open: (item, object = '') => {
+            // The page reads its selection when it mounts: write the app there (and its tab), then open the page.
             try {
               let cur = null
               try { cur = JSON.parse(localStorage.getItem(SEL_KEY) || 'null') } catch (e) { cur = null }
-              localStorage.setItem(SEL_KEY, JSON.stringify({ db: item.id, object: '', views: plain(cur) && plain(cur.views) ? cur.views : {} }))
+              localStorage.setItem(SEL_KEY, JSON.stringify({ db: item.id, object, views: plain(cur) && plain(cur.views) ? cur.views : {} }))
             } catch (e) { /* private mode: the page opens on the gallery */ }
             openPage()
           },
           home: openPage,
         }
+      }
+
+      // Two tiles of the Applications page (the core's registry, window.__KB_LAUNCHER__): the products and the journal of the shop, or of the app that was open last. With no such app
+      // the tile says « To create » and opens the Apps page, where one is made.
+      const launcherTiles = () => {
+        const find = async (product) => {
+          const r = await call('GET', '/state')
+          const dbs = (r.ok && Array.isArray(r.dbs) ? r.dbs : []).filter((d) => plain(d) && typeof d.id === 'string' && Array.isArray(d.objects) && d.objects.length > 0)
+          const shops = dbs.filter((d) => d.objects.some(isShop))
+          const from = product || shops.length > 0 ? shops : dbs
+          let last = null
+          try { last = JSON.parse(localStorage.getItem(SEL_KEY) || 'null') } catch (e) { last = null }
+          return { ok: r.ok === true, db: from.find((d) => plain(last) && d.id === last.db) || from[0] || null }
+        }
+        const tile = (id, label, order, product) => ({
+          id, label, art: id, group: 3, order,
+          ready: async () => { const f = await find(product); return !f.ok || f.db !== null },
+          open: async () => {
+            const { db } = await find(product)
+            if (db === null) creationSource().home()
+            else creationSource().open({ id: db.id }, product ? PRODUCT : LOG_TAB)
+          },
+        })
+        return [tile('products', { en: 'Products', fr: 'Produits' }, 10, true), tile('journal', { en: 'Journal', fr: 'Journal' }, 20, false)]
       }
 
       // ── in the chat: the comments the host sent (screen-comments.mjs `compose`), as one card instead of the text written for Kaby ──────────────────────
@@ -4740,27 +4785,8 @@ window.__ModuleLoader__.load({
           else if (typeof ctx.inject === 'function') ctx.inject(['uiConversation'], readCards)
           ctx.effect(() => slots.inject(CARD_SLOT, () => slots.register({ name: CARD_SLOT, key: CARD_ID, priority: 200 }, sentCard(React))), 'kybernos-db: comments card')
           // Creations lists the apps and the menu row steps aside while it does (the registry is waited for, as the menu's is).
-          ctx.effect(() => {
-            let off = null
-            let timer = null
-            let tries = 0
-            const declare = () => {
-              timer = null
-              try {
-                if (window.__KB_CREATIONS__ && typeof window.__KB_CREATIONS__.register === 'function') { off = window.__KB_CREATIONS__.register(creationSource()); return }
-              } catch (e) { return }
-              tries += 1
-              if (tries < MENU_TRIES) timer = setTimeout(declare, MENU_WAIT_MS)
-            }
-            declare()
-            return () => {
-              try { if (timer !== null) clearTimeout(timer) } catch (e) { /* no timers */ }
-              timer = null
-              tries = MENU_TRIES
-              try { if (typeof off === 'function') off() } catch (e) { /* already taken back */ }
-              off = null
-            }
-          }, 'kybernos-db: Creations source')
+          ctx.effect(declareIn('__KB_CREATIONS__', () => [creationSource()]), 'kybernos-db: Creations source')
+          ctx.effect(declareIn('__KB_LAUNCHER__', launcherTiles), 'kybernos-db: Applications tiles')
         } catch (e) { console.warn('[kybernos-db] page not mounted:', e) }
       }
 
@@ -4768,7 +4794,7 @@ window.__ModuleLoader__.load({
         name: NAME,
         inject: ['slots'],
         apply: start,
-        __test: { readSent, sentRule, isShop, stockChip, priceOf, pickProducts, typedNumber, moveOf, toOrder, logWho, logVerb, logFrom, logStuck, logChange, creationSource, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
+        __test: { readSent, sentRule, isShop, stockChip, priceOf, pickProducts, typedNumber, moveOf, toOrder, logWho, logVerb, logFrom, logStuck, logChange, creationSource, launcherTiles, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
       }
     } catch (e) {
       console.warn('[kybernos-db] disabled:', e)

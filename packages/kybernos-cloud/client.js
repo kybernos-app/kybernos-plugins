@@ -7153,7 +7153,7 @@ ${PADLOCK_CSS}
             // the core publishes its registry when IT is applied, which may be after this bundle
             const declare = () => {
               timer = null
-              try { if (window.__KB_MENU__ && typeof window.__KB_MENU__.register === 'function') { off = window.__KB_MENU__.register({ id: APPROVALS_ID, group: 'business', icon: 'shield-check', label: { en: 'To approve', fr: 'À valider' }, order: 5 }); return } } catch (e) { return }
+              try { if (window.__KB_MENU__ && typeof window.__KB_MENU__.register === 'function') { off = window.__KB_MENU__.register({ id: APPROVALS_ID, group: 'business', icon: 'shield', label: { en: 'To approve', fr: 'À valider' }, order: 5 }); return } } catch (e) { return }
               tries += 1
               if (tries < 100) timer = setTimeout(declare, 100)
             }
