@@ -1,0 +1,61 @@
+// The modules that are not built yet, as mock-ups to click through (launcher/demo/): their names, their icons, and the frame they run in.
+// A mock-up saves nothing and reaches nothing: its frame has no origin, and its policy lets no request out.
+const BASE = '/kybernos-technique/launcher/demo/'
+export const DEMOS = Object.freeze([
+  { id: 'projects', page: 'Projets', en: 'Project', fr: 'Projets', art: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path d="M9 35l26-14 28 14v14L36 64 9 49" fill="#2643b6"></path><path d="M9 34l27-14 27 14-27 15" fill="#438fff"></path><path d="M9 19L36 5l27 14v10L36 44 9 29" fill="#2860df"></path><path d="M9 19L36 5l27 14-27 15" fill="#48c9ff"></path><path d="M26 19l7 4 13-7" fill="none" stroke="white" stroke-width="4" stroke-linecap="round"></path></svg>' },
+  { id: 'discussions', page: 'Discussions', en: 'Discussions', fr: 'Discussions', art: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path d="M6 16q0-9 9-9h30q9 0 9 9v16q0 9-9 9H27L14 52V41q-8 0-8-9Z" fill="#9042ab"></path><path d="M26 35q0-8 8-8h24q8 0 8 8v14q0 8-8 8v10L46 57H34q-8 0-8-8Z" fill="#ffb132"></path><circle cx="38" cy="42" r="3.200" fill="#fff"></circle><circle cx="46" cy="42" r="3.200" fill="#fff"></circle><circle cx="54" cy="42" r="3.200" fill="#fff"></circle></svg>' },
+  { id: 'shop', page: 'Boutique', en: 'eCommerce', fr: 'Boutique', art: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path d="M23 27V20a13 13 0 0 1 26 0v7" fill="none" stroke="#9042ab" stroke-width="6"></path><path fill="#fc6180" d="M11 23h50l4 34q0 7-7 7H14q-7 0-7-7z"></path><path fill="#9042ab" d="M11 23H44Q42 55 7 57Z"></path><path fill="#b52472" d="M7 57Q42 55 44 23L31 64H14Q7 64 7 57"></path></svg>' },
+  { id: 'pos', page: 'Caisse', en: 'Point of Sale', fr: 'Caisse', art: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><rect x="10" y="27" width="52" height="36" rx="5" fill="#9042ab"></rect><rect x="19" y="42" width="15" height="21" rx="2" fill="#ffffff"></rect><rect x="40" y="42" width="14" height="12" rx="2" fill="#ffb132"></rect><path fill="#ffb132" d="M14 10h11L21 30a7.5 7.5 0 0 1-15 0Z"></path><path fill="#fc6180" d="M25 10h11L36 30a7.5 7.5 0 0 1-15 0Z"></path><path fill="#ffb132" d="M36 10h11L51 30a7.5 7.5 0 0 1-15 0Z"></path><path fill="#fc6180" d="M47 10h11L66 30a7.5 7.5 0 0 1-15 0Z"></path></svg>' },
+  { id: 'website', page: 'Site-web', en: 'Website', fr: 'Site web', art: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><circle cx="36" cy="36" r="29" fill="#16bedc"></circle><path fill="#3869ef" d="M7 36a29 29 0 0 0 58 0Q52 12 36 36T7 36"></path><path fill="#0bc6ab" d="M7 36Q18 17 36 32T65 36A29 29 0 0 0 7 36"></path><path fill="#007f82" d="M15 28Q24 14 46 20Q27 20 15 28"></path></svg>' },
+  { id: 'blog', page: 'Blog', en: 'Blog', fr: 'Blog', art: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><rect x="11" y="7" width="43" height="57" rx="7" fill="#3869ef"></rect><rect x="19" y="18" width="26" height="5" rx="2" fill="#ffffff"></rect><rect x="19" y="29" width="16" height="5" rx="2" fill="#ffffff"></rect><path fill="#ffb132" d="M29 52L57 24l9 9-28 28-13 4z"></path><path fill="#ff772a" d="M29 52l9 9-13 4z"></path></svg>' },
+  { id: 'requests', page: 'Demandes', en: 'Requests', fr: 'Demandes', art: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path d="M10 14q0-7 7-7h38q7 0 7 7v26H10Z" fill="#ffb132"></path><rect x="18" y="16" width="30" height="5" rx="2.5" fill="#fff"></rect><rect x="18" y="26" width="20" height="5" rx="2.5" fill="#fff"></rect><path d="M6 36h17q3 11 13 11t13-11h17v22q0 8-8 8H14q-8 0-8-8Z" fill="#ff7641"></path></svg>' },
+  { id: 'chat', page: 'Chat-direct', en: 'Live Chat', fr: 'Chat en direct', art: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path fill="#3869ef" d="M6 17q0-9 10-9h29q10 0 10 10v17q0 10-10 10H25L10 56V44Q6 42 6 36Z"></path><path fill="#0bc6ab" d="M26 27h31q9 0 9 10v12q0 8-7 9v9L45 58H32q-10 0-10-10V35q0-8 4-8"></path><rect x="22" y="27" width="33" height="18" rx="7" fill="#007f82"></rect><circle cx="30" cy="36" r="2" fill="#fff"></circle><circle cx="38" cy="36" r="2" fill="#fff"></circle><circle cx="46" cy="36" r="2" fill="#fff"></circle></svg>' },
+  { id: 'phone', page: 'Telephone', en: 'Phone', fr: 'Téléphone', art: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path fill="#0bc6ab" d="M10 10q5-4 14-4l9 18-10 9q6 12 17 16l9-10 18 9q0 17-13 18C28 63 8 41 6 18Z"></path><path fill="#007f82" d="M24 6l9 18-10 9-8-24zM40 49l9-10 18 9-12 9Z"></path><path fill="#16bedc" d="M40 6q24 2 26 26h-7Q56 15 40 13zM40 19q12 1 13 13h-7q0-5-6-6z"></path></svg>' },
+  { id: 'appointments', page: 'Rendez-vous', en: 'Appointments', fr: 'Rendez-vous', art: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><rect x="8" y="12" width="56" height="52" rx="10" fill="#0bc6ab"></rect><path d="M8 22q0-10 10-10h36q10 0 10 10v7H8Z" fill="#3869ef"></path><rect x="20" y="5" width="7" height="15" rx="3.5" fill="#263aa6"></rect><rect x="45" y="5" width="7" height="15" rx="3.5" fill="#263aa6"></rect><path d="M24 46l8 8 16-16" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"></path></svg>' },
+  { id: 'knowledge', page: 'Connaissances', en: 'Knowledge', fr: 'Connaissances', art: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path fill="#0bc6ab" d="M5 11Q21 7 36 18V63Q20 53 5 56Z"></path><path fill="#3869ef" d="M67 11Q51 7 36 18V63Q52 53 67 56Z"></path><path fill="#263aa6" d="M36 18L45 14V58L36 63Z"></path><path fill="#ffb132" d="M48 13l10-2v25l-5-4-5 5z"></path></svg>' },
+  { id: 'purchases', page: 'Achats', en: 'Purchases', fr: 'Achats', art: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path d="M4 18h40v32H4Z" fill="#0bc6ab"></path><path d="M44 28h13l11 12v10H44Z" fill="#007f82"></path><circle cx="18" cy="53" r="9" fill="#263aa6"></circle><circle cx="54" cy="53" r="9" fill="#263aa6"></circle><circle cx="18" cy="53" r="3.5" fill="#fff"></circle><circle cx="54" cy="53" r="3.5" fill="#fff"></circle></svg>' },
+  { id: 'contracts', page: 'Contrats', en: 'Contracts', fr: 'Contrats', art: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><rect x="10" y="5" width="44" height="60" rx="7" fill="#9042ab"></rect><rect x="18" y="16" width="28" height="5" rx="2.5" fill="#fff"></rect><rect x="18" y="27" width="20" height="5" rx="2.5" fill="#fff"></rect><path d="M22 54q6-12 10-3t9-4l19-22 7 6-20 22q-8 7-14 3t-11-2Z" fill="#fc6180"></path></svg>' },
+  { id: 'people', page: 'Equipe', en: 'People', fr: 'Équipe', art: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><circle cx="17" cy="45" r="10" fill="#0bc6ab"></circle><rect x="3" y="56" width="28" height="10" rx="5" fill="#0bc6ab"></rect><circle cx="55" cy="45" r="10" fill="#3869ef"></circle><rect x="41" y="56" width="28" height="10" rx="5" fill="#3869ef"></rect><circle cx="36" cy="19" r="10" fill="#9042ab"></circle><rect x="22" y="30" width="28" height="10" rx="5" fill="#9042ab"></rect><path fill="#ffb132" d="M56 3l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z"></path></svg>' },
+])
+export const demoSrc = (d) => 'data:image/svg+xml,' + encodeURIComponent(d.art)
+
+let shared = null
+const text = async (file) => { const r = await fetch(BASE + file, { credentials: 'same-origin' }); if (!r.ok) throw Error(file); return r.text() }
+const POLICY = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:"
+/** The whole document of a mock-up, for the `srcdoc` of its frame. */
+export async function demoPage (id, dark) {
+  shared ??= Promise.all([text('demo.css'), text('demo.js')])
+  let parts
+  try { parts = await shared } catch (e) { shared = null; throw e }
+  const own = await text(id + '.html')
+  return '<!doctype html><html lang="fr" data-theme="' + (dark ? 'dark' : 'light') + '"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="' + POLICY + '"><style>' + parts[0] + '</style><div id="demo"></div><script>' + parts[1] + '</script>' + own
+}
+
+export function makeDemo ({ React, kbe }) {
+  const h = React.createElement
+  /** One mock-up over the whole page, always under the line that says what it is. */
+  return function KbDemo ({ id, close, open, chat }) {
+    const [doc, setDoc] = React.useState(null)
+    const frame = React.useRef(null)
+    const demo = DEMOS.find((d) => d.id === id)
+    React.useEffect(() => {
+      let on = true
+      setDoc(null)
+      demoPage(id, document.body.hasAttribute('data-ds-dark-theme')).then((t) => { if (on) setDoc(t) }, () => { if (on) setDoc('') })
+      const go = (e) => {
+        if (e.source !== frame.current?.contentWindow || typeof e.data?.kbDemo !== 'string') return
+        const to = DEMOS.find((d) => d.page === e.data.kbDemo)
+        if (to) open(to.id); else if (e.data.kbDemo === 'Main') close()
+      }
+      window.addEventListener('message', go)
+      return () => { on = false; window.removeEventListener('message', go) }
+    }, [id])
+    const name = kbe(demo.en, demo.fr)
+    return h('section', { className: 'khh-demo', 'aria-label': name },
+      h('header', null, h('button', { type: 'button', className: 'khh-btn', autoFocus: true, onClick: close }, kbe('Back to Applications', 'Retour aux applications')), h('b', null, name), h('span', { className: 'khh-tag' }, kbe('Mock-up', 'Maquette')),
+        h('p', null, kbe('This module is not built yet. The figures are invented and nothing is saved.', 'Ce module n’est pas encore développé. Les chiffres sont inventés et rien n’est enregistré.')), h('span', { className: 'khh-gap' }),
+        chat ? h('button', { type: 'button', className: 'khh-btn', onClick: () => chat(kbe('About the “' + demo.en + '” mock-up of the Applications page: here is what I want to change or add before it is built: ', 'À propos de la maquette « ' + demo.fr + ' » de la page Applications, voici ce que je veux changer ou ajouter avant qu’elle soit développée : ')) }, kbe('Give my opinion', 'Donner mon avis')) : null),
+      doc === '' ? h('p', { className: 'khh-note', role: 'alert' }, kbe('The mock-up could not be read. Go back and try again.', 'La maquette n’a pas pu être lue. Reviens en arrière et réessaie.'))
+        : doc === null ? null : h('iframe', { ref: frame, title: name, sandbox: 'allow-scripts', srcDoc: doc }))
+  }
+}

@@ -228,6 +228,43 @@ ok('an item opens the page on that app (the selection the page reads at mount), 
   } finally { globalThis.localStorage = keep; delete window.__KB_OPEN__ }
 })
 
+await okAsync('a module of the Applications page opens alone on the app that holds it, the way in of Apps forgets it, and a missing module is asked of Kaby', async () => {
+  const store = {}, pages = [], asked = []
+  const keep = globalThis.localStorage, real = globalThis.fetch
+  globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v) } }
+  window.__KB_OPEN__ = (p) => { pages.push(p.view); return true }
+  window.__KB_ASK__ = (t) => { asked.push(t); return true }
+  const app = (id, ...keys) => ({ id, name: id, objects: keys.map((key) => ({ key, fields: [] })) })
+  let dbs = [app('shop', 'contact', 'property'), app('qa', 'scenario', 'improvement', 'bug')]
+  globalThis.fetch = async () => ({ status: 200, json: async () => ({ ok: true, dbs }) })
+  try {
+    const tile = (id) => T.launcherTiles().find((t) => t.id === id)
+    const sel = () => JSON.parse(store['kybernos.db.selection'])
+    assert.deepEqual(T.launcherTiles().map((t) => t.id), ['products', 'properties', 'issues', 'journal'])
+    await tile('issues').open()
+    assert.deepEqual(sel(), { db: 'qa', object: 'bug', views: {}, solo: 'issues' })
+    await tile('properties').open()
+    assert.equal(sel().db + '/' + sel().object, 'shop/property')
+    T.creationSource().home()
+    assert.deepEqual([sel().db, sel().solo], ['', undefined])
+    assert.deepEqual(pages, ['tables', 'tables', 'tables'])
+    dbs = [app('qa', 'scenario', 'improvement')]
+    assert.equal(await tile('issues').ready(), false, 'ideas for later are not a bug tracker')
+    await tile('issues').open()
+    assert.ok(asked.length === 1 && asked[0].includes('Issue Tracking') && pages.length === 3)
+  } finally { globalThis.localStorage = keep; globalThis.fetch = real; delete window.__KB_OPEN__; delete window.__KB_ASK__ }
+})
+ok('the contacts of an app linked to the CRM have one screen: the app opens on its next table', () => {
+  const d = { id: 'x', modules: [{ id: 'crm', state: 'active' }], objects: [{ key: 'contact' }, { key: 'order' }] }
+  try {
+    assert.equal(T.homeOf(d).key, 'contact', 'no CRM in the menu: the table stays')
+    window.__KB_OPEN__ = Object.assign(() => true, { crm: () => {} })
+    assert.equal(T.homeOf(d).key, 'order')
+    assert.equal(T.homeOf({ ...d, modules: [] }).key, 'contact')
+    assert.equal(T.homeOf({ ...d, objects: [{ key: 'contact' }] }).key, 'contact')
+  } finally { delete window.__KB_OPEN__ }
+})
+
 console.log('── words ──')
 ok('every operator has words in both languages, and the numbers read as signs', () => {
   for (const [lang, expect] of [['en', 'is not empty'], ['fr', 'n’est pas vide']]) {

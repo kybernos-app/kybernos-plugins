@@ -6,6 +6,8 @@ plugin declares today (`kybernos-db`, row id `tables`; `kybernos-cloud` declares
 `<kb-business-menu>`, `<kb-menu-entries>` and `<kb-menu-prefs>`, the drawing is `<kb-business-ui>` and `SalesMenu`). « Fixed » is the default: a person can hide, reorder and rename
 the rows in the Theme page (section 4).
 
+The **Applications** page and the tiles a plugin puts on it: [applications-page.md](applications-page.md).
+
 ## 1. Declare the row
 
 ```js

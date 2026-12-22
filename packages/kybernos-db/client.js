@@ -999,6 +999,7 @@ window.__ModuleLoader__.load({
         .kbtb-ib.on svg{fill:currentColor}
         .kbtb-ib[disabled]{opacity:.35;cursor:not-allowed}
         .kbtb-lnk,.kbtb-link{border:none;background:transparent;color:var(--dsw-alias-label-secondary);text-decoration:underline;cursor:pointer;padding:4px 6px;font-size:12px;border-radius:6px}
+        .kbtb-solo{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--dsw-alias-label-secondary)}.kbtb-solo select{max-width:220px;height:30px;padding:0 8px;border-radius:9px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit}
         .kbtb-link{display:inline-flex;align-items:center;gap:6px;text-decoration:none;margin-inline-start:auto}
         .kbtb-lnk:hover,.kbtb-link:hover{color:var(--dsw-alias-label-primary)}
         .kbtb-banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-radius:14px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary)}
@@ -1730,6 +1731,25 @@ window.__ModuleLoader__.load({
       const MOD_TAB = '@modules'
       /** The Journal tab: every change of the app's rows, whoever made it. */
       const LOG_TAB = '@journal'
+      // The modules of the Applications page this plugin shows alone, each with its own tables. `any`: every app has one (the Journal).
+      const MODULES = Object.freeze([
+        { id: 'products', label: { en: 'Products', fr: 'Produits' }, tables: ['product'], order: 10 },
+        { id: 'properties', label: { en: 'Properties', fr: 'Biens' }, tables: ['property'], order: 12 },
+        { id: 'issues', label: { en: 'Issue Tracking', fr: 'Issue Tracking' }, tables: ['bug', 'issue', 'ticket', 'improvement'], needs: ['bug', 'issue', 'ticket'], order: 14 },
+        { id: 'journal', label: { en: 'Journal', fr: 'Journal' }, tables: [LOG_TAB], any: true, order: 20 },
+      ])
+      /** The table a module opens on in this database. */
+      const firstOf = (m, d) => m.tables.find((k) => k === LOG_TAB || d.objects.some((o) => o.key === k)) || ''
+      /** Whether this database holds what the module shows. */
+      const holds = (m, d) => plain(d) && typeof d.id === 'string' && Array.isArray(d.objects) && d.objects.length > 0 && (m.any === true || (m.id === 'products' ? d.objects.some(isShop) : d.objects.some((o) => (m.needs || m.tables).includes(o.key))))
+      /** The way to the CRM when this app's contacts are the CRM's (one list, one screen: the CRM), else null: its Contacts tab then opens the CRM. */
+      const crmOf = (d) => {
+        if (!plain(d) || !Array.isArray(d.modules) || !d.modules.some((m) => m.id === 'crm' && m.state === 'active')) return null
+        try { const go = window.__KB_OPEN__ && window.__KB_OPEN__.crm; return typeof go === 'function' ? go : null } catch (e) { return null }
+      }
+      const CONTACT = 'contact'
+      /** The table an app opens on: its first one, never the contacts the CRM shows. */
+      const homeOf = (d) => (crmOf(d) !== null && d.objects.find((o) => o.key !== CONTACT)) || d.objects[0] || null
       const LOG_SEARCH_MS = 250
       const LOG_PAGE = 40
 
@@ -3214,6 +3234,13 @@ window.__ModuleLoader__.load({
                 : h('button', { type: 'button', role: 'menuitem', className: 'kbtb-mi2', 'data-kb': 'apps-menu-archive', onClick: () => p.confirmArchive(p.db.id, null) }, svg('archive', 15), kt('Ranger l’app…', 'Archive app…'))) : null,
             p.menu === 'archt' ? h(Pop, { label: kt('Tables rangées', 'Archived tables'), cls: 'archt' }, h(PopHead, { title: kt('Tables rangées', 'Archived tables') }), h('div', { className: 'kbtb-alist' }, away.map(row))) : null)
         }
+        /** Beside the title of a module shown alone: the app its rows are in, to change it, and the way to that whole app. */
+        const SoloApp = ({ p }) => {
+          const from = p.dbs.filter((d) => holds(p.solo, d))
+          return h('span', { className: 'kbtb-solo', 'data-kb': 'module-app' },
+            from.length > 1 ? h('select', { value: p.db.id, 'aria-label': kt('App', 'App'), onChange: (e) => p.openModule(p.solo, e.target.value) }, from.map((d) => h('option', { key: d.id, value: d.id }, d.name))) : h('span', null, p.db.name),
+            h('button', { type: 'button', className: 'kbtb-link flat', 'data-kb': 'module-whole-app', onClick: () => p.openApp(p.db.id) }, kt('Voir toute l’app', 'See the whole app')))
+        }
         const AppHeader = ({ p, tile, title, pill, sub, back, backLabel, actions }) => h('header', { className: 'kb6-headrow' },
           h('div', { className: 'kb6-headcol' },
             h('div', { className: 'kb6-titlerow kbtb-titlerow' },
@@ -3221,8 +3248,17 @@ window.__ModuleLoader__.load({
               tile || null, h('h1', { className: 'kb6-title' }, title), pill || null, help(sub ? { lead: sub, title } : null)),
             subFallback('kb8-sub', sub)),
           actions || null)
-        const Tabs = ({ p }) => h('div', { className: 'kbtb-tabs kbtb-tabs2', role: 'tablist', 'aria-label': kt('Tables', 'Tables'), 'data-kb': 'tables-tabs' },
-          p.db.objects.map((o) => h('button', { key: o.key, type: 'button', role: 'tab', className: 'kbtb-tab', 'aria-selected': !p.relTab && !p.modTab && !p.logTab && p.obj !== null && o.key === p.obj.key ? 'true' : 'false', 'data-kb': 'tables-tab', 'data-object': o.key, onClick: () => p.openTable(o.key) }, o.label)),
+        const Tabs = ({ p }) => {
+          if (!p.solo) return h(AllTabs, { p })
+          const own = p.db.objects.filter((o) => p.solo.tables.includes(o.key))
+          if (own.length < 2 && (p.obj === null || p.solo.tables.includes(p.obj.key))) return null // a row of another table was followed: the tab is the way back
+          return h('div', { className: 'kbtb-tabs kbtb-tabs2', role: 'tablist', 'aria-label': p.solo.label[kt('fr', 'en')], 'data-kb': 'tables-tabs' },
+            own.map((o) => h('button', { key: o.key, type: 'button', role: 'tab', className: 'kbtb-tab', 'aria-selected': p.obj !== null && o.key === p.obj.key ? 'true' : 'false', 'data-kb': 'tables-tab', 'data-object': o.key, onClick: () => p.openTable(o.key) }, o.label)))
+        }
+        const AllTabs = ({ p }) => h('div', { className: 'kbtb-tabs kbtb-tabs2', role: 'tablist', 'aria-label': kt('Tables', 'Tables'), 'data-kb': 'tables-tabs' },
+          p.db.objects.map((o) => o.key === CONTACT && crmOf(p.db) !== null && (p.obj === null || p.obj.key !== CONTACT) // a linked contact was followed: its table is on screen, its tab too
+            ? h('button', { key: o.key, type: 'button', className: 'kbtb-tab rel', 'data-kb': 'tables-crm', title: kt('Les contacts s’ouvrent dans le CRM', 'Contacts open in the CRM'), onClick: () => crmOf(p.db)() }, svg('external', 15), 'CRM')
+            : h('button', { key: o.key, type: 'button', role: 'tab', className: 'kbtb-tab', 'aria-selected': !p.relTab && !p.modTab && !p.logTab && p.obj !== null && o.key === p.obj.key ? 'true' : 'false', 'data-kb': 'tables-tab', 'data-object': o.key, onClick: () => p.openTable(o.key) }, o.label)),
           p.db.objects.length > 1 ? [
             h('span', { key: 'sep', className: 'kbtb-tabsep', 'aria-hidden': 'true' }),
             h('button', { key: REL_TAB, type: 'button', role: 'tab', className: 'kbtb-tab rel', 'aria-selected': p.relTab ? 'true' : 'false', 'data-kb': 'tables-tab-relations', onClick: () => p.openTable(REL_TAB) }, svg('nodes', 15), kt('Relations', 'Relations'))] : null,
@@ -4036,11 +4072,13 @@ window.__ModuleLoader__.load({
         const Dialogs = ({ p }) => (p.dialog === null ? null : p.dialog.kind === 'template' ? h(TemplateDialog, { p }) : p.dialog.kind === 'publish' ? h(PublishDialog, { p }) : p.dialog.kind === 'unpublish' ? h(UnpublishDialog, { p }) : p.dialog.kind === 'live' ? h(LiveDialog, { p }) : h(AppDialog, { p }))
 
         // ── the page ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+        /** The module the Applications page opened, or `null`: only its own tables are offered, never the other ones of the database. */
+        const soloOf = (id) => MODULES.find((m) => m.id === id) || null
         const EMPTY_SEL = { db: '', object: '', views: {} }
         const readSel = () => {
           try {
             const v = JSON.parse(localStorage.getItem(SEL_KEY) || 'null')
-            return plain(v) ? { db: typeof v.db === 'string' ? v.db : '', object: typeof v.object === 'string' ? v.object : '', views: plain(v.views) ? v.views : {}, plainShop: v.plainShop === true } : EMPTY_SEL
+            return plain(v) ? { db: typeof v.db === 'string' ? v.db : '', object: typeof v.object === 'string' ? v.object : '', views: plain(v.views) ? v.views : {}, plainShop: v.plainShop === true, ...(soloOf(v.solo) ? { solo: v.solo } : {}) } : EMPTY_SEL
           } catch (e) { return EMPTY_SEL }
         }
         const writeSel = (s) => { try { localStorage.setItem(SEL_KEY, JSON.stringify(s)) } catch (e) { /* private mode: the choice lasts until the page closes */ } return s }
@@ -4095,7 +4133,8 @@ window.__ModuleLoader__.load({
           const relTab = db !== null && sel.object === REL_TAB && db.objects.length > 1
           const modTab = db !== null && sel.object === MOD_TAB && modulesOf(db).length > 0
           const logTab = db !== null && sel.object === LOG_TAB && db.objects.length > 0
-          const obj = db !== null && !relTab && !modTab && !logTab ? (db.objects.find((o) => o.key === sel.object) || db.objects[0] || null) : null
+          const solo = db !== null ? soloOf(sel.solo) : null
+          const obj = db !== null && !relTab && !modTab && !logTab ? (db.objects.find((o) => o.key === sel.object) || homeOf(db)) : null
           const ready = coreState === 'ok' && db !== null && obj !== null
           // the products have a screen of their own; their plain table stays one click away
           const shop = isShop(obj) && sel.plainShop !== true
@@ -4242,8 +4281,9 @@ window.__ModuleLoader__.load({
           const openTable = (key) => { setQuery(''); setDrawer(null); setMenu(null); choose({ object: key }) }
           /** Opens a row from a page that shows no table (the Journal). */
           const openRow = (key, id) => { openTable(key); setDrawer({ id }) }
-          const openApp = (id) => { setQuery(''); setDrawer(null); setMenu(null); setDialog(null); setNewApp(false); choose({ db: id, object: '' }) }
-          const goGallery = () => { setQuery(''); setDrawer(null); setMenu(null); setDialog(null); setNewApp(false); choose({ db: '' }) }
+          const openApp = (id) => { setQuery(''); setDrawer(null); setMenu(null); setDialog(null); setNewApp(false); choose({ db: id, object: '', solo: '' }) }
+          const openModule = (m, id) => { const d = data.dbs.find((x) => x.id === id); setQuery(''); setDrawer(null); setMenu(null); choose({ db: id, object: firstOf(m, d), solo: m.id }) }
+          const goGallery = () => { setQuery(''); setDrawer(null); setMenu(null); setDialog(null); setNewApp(false); choose({ db: '', solo: '' }) }
           const startNew = () => { setMenu(null); setDrawer(null); setNewApp(true) }
           live.current.openLinked = openLinked
 
@@ -4546,7 +4586,7 @@ window.__ModuleLoader__.load({
             setMenu, setFlt, editView, sortBy, filterBy, clearAll, selectView, askKaby, say,
             favView: (id) => updateView(id, (v) => { v.fav = !v.fav; return v }, true),
             setPlainTable: (on) => { setMenu(null); choose({ plainShop: on }) },
-            openRecord, openLinked, goBack, openTable, openApp, goGallery, newApp: startNew, closeDrawer: () => setDrawer(null),
+            openRecord, openLinked, goBack, openTable, openApp, openModule, solo, goGallery, newApp: startNew, closeDrawer: () => setDrawer(null),
             confirmArchive, confirmDelete, restoreApp, restoreTable, setModule, closeDialog: () => setDialog(null), runDialog, openTemplate, setTemplateOpt,
             hosting: data.hosting, syncBusy, openPublish, retryPublish, pickHost, orderComputer, openUnpublish, startForget, openWeb, refreshNow,
             setMonth: (id, ym) => setMonths((m) => Object.assign({}, m, { [id]: ym })),
@@ -4582,7 +4622,9 @@ window.__ModuleLoader__.load({
             body = h(Gallery, { p })
           } else {
             const pub = pubOf(db)
-            head = h(AppHeader, { p, tile: h(Tile, { app: db, size: 's' }), title: db.name, pill: pub !== null ? h(PubPill, { pub, hd: true }) : null, back: goGallery, backLabel: kt('Toutes les apps', 'All apps'),
+            head = h(AppHeader, { p, ...(solo === null
+              ? { tile: h(Tile, { app: db, size: 's' }), title: db.name, back: goGallery, backLabel: kt('Toutes les apps', 'All apps'), pill: pub !== null ? h(PubPill, { pub, hd: true }) : null }
+              : { title: solo.label[kt('fr', 'en')], back: () => { if (typeof window.__KB_OPEN__ === 'function') window.__KB_OPEN__({ view: 'applications' }) }, backLabel: kt('Retour aux applications', 'Back to Applications'), pill: h(SoloApp, { p }) }),
               actions: h('div', { className: 'kbtb-actions' },
                 pub !== null ? h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'apps-open-web', onClick: () => openWeb(db.id) }, svg('external', 15), kt('Ouvrir l’app web', 'Open web app'))
                   : canPublishVia(data.hosting) ? h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'apps-publish', onClick: () => openPublish(db.id) }, svg('upload', 15), kt('Publier…', 'Publish…')) : null,
@@ -4679,42 +4721,46 @@ window.__ModuleLoader__.load({
               mtimeMs: null,
             }))
           },
-          open: (item, object = '') => {
+          open: (item, object = '', solo = '') => {
             // The page reads its selection when it mounts: write the app there (and its tab), then open the page.
             try {
               let cur = null
               try { cur = JSON.parse(localStorage.getItem(SEL_KEY) || 'null') } catch (e) { cur = null }
-              localStorage.setItem(SEL_KEY, JSON.stringify({ db: item.id, object, views: plain(cur) && plain(cur.views) ? cur.views : {} }))
+              localStorage.setItem(SEL_KEY, JSON.stringify({ db: item.id, object, views: plain(cur) && plain(cur.views) ? cur.views : {}, ...(solo === '' ? {} : { solo }) }))
             } catch (e) { /* private mode: the page opens on the gallery */ }
             openPage()
           },
-          home: openPage,
+          home: () => {
+            // the way in is the gallery: a module opened alone before does not come back in its place
+            try { const cur = JSON.parse(localStorage.getItem(SEL_KEY) || 'null'); if (plain(cur) && cur.solo) localStorage.setItem(SEL_KEY, JSON.stringify({ ...cur, db: '', object: '', solo: undefined })) } catch (e) { /* the page opens as it can */ }
+            openPage()
+          },
         }
       }
 
-      // Two tiles of the Applications page (the core's registry, window.__KB_LAUNCHER__): the products and the journal of the shop, or of the app that was open last. With no such app
-      // the tile says « To create » and opens the Apps page, where one is made.
-      const launcherTiles = () => {
-        const find = async (product) => {
+      // The modules of this plugin on the Applications page (the core's registry, window.__KB_LAUNCHER__), each opened alone on the app that holds it: the one open last, else the first.
+      // With no such app the tile says « To create », and asks Kaby for one (the page of the apps when no chat can open).
+      const launcherTiles = () => MODULES.map((m) => {
+        const find = async () => {
           const r = await call('GET', '/state')
-          const dbs = (r.ok && Array.isArray(r.dbs) ? r.dbs : []).filter((d) => plain(d) && typeof d.id === 'string' && Array.isArray(d.objects) && d.objects.length > 0)
-          const shops = dbs.filter((d) => d.objects.some(isShop))
-          const from = product || shops.length > 0 ? shops : dbs
+          const from = (r.ok && Array.isArray(r.dbs) ? r.dbs : []).filter((d) => holds(m, d))
+          const shops = m.any === true ? from.filter((d) => d.objects.some(isShop)) : []
           let last = null
           try { last = JSON.parse(localStorage.getItem(SEL_KEY) || 'null') } catch (e) { last = null }
-          return { ok: r.ok === true, db: from.find((d) => plain(last) && d.id === last.db) || from[0] || null }
+          return { ok: r.ok === true, db: from.find((d) => plain(last) && d.id === last.db) || shops[0] || from[0] || null }
         }
-        const tile = (id, label, order, product) => ({
-          id, label, art: id, group: 3, order,
-          ready: async () => { const f = await find(product); return !f.ok || f.db !== null },
+        return {
+          id: m.id, label: m.label, art: m.id, group: 3, order: m.order,
+          ready: async () => { const f = await find(); return !f.ok || f.db !== null },
           open: async () => {
-            const { db } = await find(product)
-            if (db === null) creationSource().home()
-            else creationSource().open({ id: db.id }, product ? PRODUCT : LOG_TAB)
+            const f = await find()
+            if (f.db !== null) return creationSource().open({ id: f.db.id }, firstOf(m, f.db), m.id)
+            const wish = kt('Crée-moi le module « ' + m.label.fr + ' » dans mes Tables, avec quelques vues utiles. Montre-moi ce que tu vas créer avant de le faire.', 'Create the “' + m.label.en + '” module in my Tables, with a few useful views. Show me what you will create before doing it.')
+            try { if (f.ok && m.any !== true && typeof window.__KB_ASK__ === 'function' && window.__KB_ASK__(wish) !== false) return undefined } catch (e) { /* the chat could not open */ }
+            return creationSource().home()
           },
-        })
-        return [tile('products', { en: 'Products', fr: 'Produits' }, 10, true), tile('journal', { en: 'Journal', fr: 'Journal' }, 20, false)]
-      }
+        }
+      })
 
       // ── in the chat: the comments the host sent (screen-comments.mjs `compose`), as one card instead of the text written for Kaby ──────────────────────
       const CARD_ID = 'kb-app-comments'
@@ -4794,7 +4840,7 @@ window.__ModuleLoader__.load({
         name: NAME,
         inject: ['slots'],
         apply: start,
-        __test: { readSent, sentRule, isShop, stockChip, priceOf, pickProducts, typedNumber, moveOf, toOrder, logWho, logVerb, logFrom, logStuck, logChange, creationSource, launcherTiles, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
+        __test: { readSent, sentRule, isShop, stockChip, priceOf, pickProducts, typedNumber, moveOf, toOrder, logWho, logVerb, logFrom, logStuck, logChange, creationSource, launcherTiles, homeOf, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
       }
     } catch (e) {
       console.warn('[kybernos-db] disabled:', e)

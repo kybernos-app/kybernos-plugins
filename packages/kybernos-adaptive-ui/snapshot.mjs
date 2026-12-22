@@ -3,6 +3,8 @@
 import { compute, objectsOf, findDb, shown, sized } from './src/trade.js'
 import { STYLES, faceOf } from './src/styles.js'
 import { faceCss, faceHtml } from './face-html.js'
+import { hostOK } from './record-host.mjs'
+import { writeGuard } from './session-guard.mjs'
 
 export const SEAM = Symbol.for('kybernos.widgets')
 const LOCALE = 'fr-FR' // the cards speak French, like the rest of this module
@@ -14,8 +16,9 @@ export function draw (view, data, at) {
   if (data.status !== 'ready') return head
   const { metrics, chart, list, samples, unknown, rows, broken, partial } = sized(data, view.size)
   // A phone draws nothing but faces: a widget nobody chose a style for goes there in the one that says most of it. The screens of the Mac keep it in full.
+  // The same for a chosen style that no longer suits what the Tables hold: another face rather than an empty place.
   // No size: it is the finger that gives the phone's widget its size, so the face holds what the largest one shows.
-  const style = view.style ?? ['curve', 'ranking', 'agenda', 'list', 'board', 'number'].find((s) => STYLES[s].fits(data))
+  const style = STYLES[view.style]?.fits(data) ? view.style : ['curve', 'ranking', 'agenda', 'list', 'board', 'number'].find((s) => STYLES[s].fits(data))
   const face = faceOf(data, { style, title: view.name })
   return {
     ...head,
@@ -23,7 +26,7 @@ export function draw (view, data, at) {
     examples: samples === rows ? 'all' : samples + unknown > 0 ? 'some' : null,
     incomplete: broken > 0 || partial === true,
     ...(face && { face }),
-    ...(face && view.style && { html: faceHtml(faceOf(data, { style, title: view.name, size: view.size }), view.size), foot: face.foot }),
+    ...(face && view.style === style && { html: faceHtml(faceOf(data, { style, title: view.name, size: view.size }), view.size), foot: face.foot }),
     metrics: metrics.map((m) => ({ label: word(m.label), text: shown(m.field, m.value, LOCALE) })),
     ...(chart && { chart: { title: word(chart.title), show: view.chart.show[0], points: chart.points.map((p) => ({ label: word(p.label), value: p.value, text: shown(chart.field, p.value, LOCALE) })) } }),
     ...(list && { list: { title: word(list.title), head: list.columns.map((c) => word(c.label)), rows: list.rows.map((r) => list.columns.map((c) => shown(c, r[c.key], LOCALE))), total: list.total } })
@@ -68,4 +71,32 @@ export function publishWidgets (list) {
   const seam = Object.freeze({ version: 1, snapshot: openSnapshot({ list }), css: faceCss })
   globalThis[SEAM] = seam
   return () => { if (globalThis[SEAM] === seam) delete globalThis[SEAM] }
+}
+
+export const FACES_ROUTE = '/kybernos-adaptive-ui/faces'
+const escaped = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+
+/**
+ * GET: the widgets of the Applications page (kybernos-plugin, launcher/), drawn and ready to place: the ones the person keeps and the ones their theme offers.
+ * `?ids=a,b` reads only these. No size in the face: it takes the one of the cells it is given.
+ */
+export const facesHandler = ({ kept, offered, guard = writeGuard, open = openSnapshot }) => {
+  let wanted = null
+  const read = open({ list: () => [...kept().filter((v) => v.kept), ...offered().map((v) => ({ ...v, kept: true }))].filter((v) => wanted === null || wanted.includes(v.id)) })
+  return (req, res) => {
+    const send = (status, body) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)) }
+    try {
+      if (!hostOK(req)) return send(403, { ok: false, error: 'refused' })
+      if (req.method !== 'GET') return send(405, { ok: false, error: 'method' })
+      const refusal = guard(req)
+      if (refusal !== null) return send(refusal.status, { ok: false, error: 'refused' })
+      const ids = new URL(req.url, 'http://localhost').searchParams.get('ids')
+      wanted = ids === null ? null : ids.split(',').slice(0, 200)
+      const widgets = read().map(({ id, title, status, examples, incomplete, face }) => ({
+        id, title, status, examples: examples ?? null, incomplete: incomplete === true,
+        ...(face && { html: faceHtml(face).replace('%FOOT%', () => escaped(face.foot)) }),
+      }))
+      return send(200, { ok: true, css: faceCss, widgets })
+    } catch (e) { return send(500, { ok: false, error: 'error' }) }
+  }
 }

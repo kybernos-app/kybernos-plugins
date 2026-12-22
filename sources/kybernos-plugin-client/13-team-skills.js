@@ -811,15 +811,6 @@
       [18, kbe('Creations', 'Créations'), 4, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path fill=\"#9555ee\" d=\"M36 3l29 16v34L36 69 7 53V19Z\"></path><path fill=\"#6444cd\" d=\"M36 36l29-17v34L36 69Z\"></path><path fill=\"#ca89fa\" d=\"M7 19L36 3l29 16-29 17Z\"></path><path fill=\"#fff\" d=\"M33 8l4 9 10 3-10 4-4 9-4-9-9-4 9-3Z\"></path></svg>"],
       [4, "CRM", 3, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><circle cx=\"47\" cy=\"22\" r=\"11\" fill=\"#ffb43c\"></circle><rect x=\"30\" y=\"36\" width=\"34\" height=\"23\" rx=\"11.5\" fill=\"#ff7641\"></rect><circle cx=\"24\" cy=\"24\" r=\"13\" fill=\"#f84776\"></circle><path d=\"M5 56a19 19 0 0 1 38 0v5H12a7 7 0 0 1-7-5\" fill=\"#dc317d\"></path><path d=\"M37 38a19 19 0 0 1 6 14v7h-3a12 12 0 0 1-3-21\" fill=\"#a32474\"></path></svg>"],
       [7, "Growth Marketing", 3, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path d=\"M6 57V38L27 17v19L6 57\" fill=\"#39dace\"></path><path d=\"M6 57h22l22-22H28\" fill=\"#079788\"></path><path d=\"M24 59L55 28\" stroke=\"#19be92\" stroke-width=\"14\" stroke-linecap=\"round\"></path><path d=\"M32 10h31v31Z\" fill=\"#12bc93\"></path><path d=\"M42 20l10 10-12 12-10-10\" fill=\"#007b72\"></path></svg>"],
-      [10, "Project", 4, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path d=\"M9 35l26-14 28 14v14L36 64 9 49\" fill=\"#2643b6\"></path><path d=\"M9 34l27-14 27 14-27 15\" fill=\"#438fff\"></path><path d=\"M9 19L36 5l27 14v10L36 44 9 29\" fill=\"#2860df\"></path><path d=\"M9 19L36 5l27 14-27 15\" fill=\"#48c9ff\"></path><path d=\"M26 19l7 4 13-7\" fill=\"none\" stroke=\"white\" stroke-width=\"4\" stroke-linecap=\"round\"></path></svg>"],
-      [0, "Website", 2, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><circle cx=\"36\" cy=\"36\" r=\"29\" fill=\"#16bedc\"></circle><path fill=\"#3869ef\" d=\"M7 36a29 29 0 0 0 58 0Q52 12 36 36T7 36\"></path><path fill=\"#0bc6ab\" d=\"M7 36Q18 17 36 32T65 36A29 29 0 0 0 7 36\"></path><path fill=\"#007f82\" d=\"M15 28Q24 14 46 20Q27 20 15 28\"></path></svg>"],
-      [1, "eCommerce", 2, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path d=\"M23 27V20a13 13 0 0 1 26 0v7\" fill=\"none\" stroke=\"#9042ab\" stroke-width=\"6\"></path><path fill=\"#fc6180\" d=\"M11 23h50l4 34q0 7-7 7H14q-7 0-7-7z\"></path><path fill=\"#9042ab\" d=\"M11 23H44Q42 55 7 57Z\"></path><path fill=\"#b52472\" d=\"M7 57Q42 55 44 23L31 64H14Q7 64 7 57\"></path></svg>"],
-      [2, "Blog", 2, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><rect x=\"11\" y=\"7\" width=\"43\" height=\"57\" rx=\"7\" fill=\"#3869ef\"></rect><rect x=\"19\" y=\"18\" width=\"26\" height=\"5\" rx=\"2\" fill=\"#ffffff\"></rect><rect x=\"19\" y=\"29\" width=\"16\" height=\"5\" rx=\"2\" fill=\"#ffffff\"></rect><path fill=\"#ffb132\" d=\"M29 52L57 24l9 9-28 28-13 4z\"></path><path fill=\"#ff772a\" d=\"M29 52l9 9-13 4z\"></path></svg>"],
-      [3, "Point of Sale", 2, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><rect x=\"10\" y=\"27\" width=\"52\" height=\"36\" rx=\"5\" fill=\"#9042ab\"></rect><rect x=\"19\" y=\"42\" width=\"15\" height=\"21\" rx=\"2\" fill=\"#ffffff\"></rect><rect x=\"40\" y=\"42\" width=\"14\" height=\"12\" rx=\"2\" fill=\"#ffb132\"></rect><path fill=\"#ffb132\" d=\"M14 10h11L21 30a7.5 7.5 0 0 1-15 0Z\"></path><path fill=\"#fc6180\" d=\"M25 10h11L36 30a7.5 7.5 0 0 1-15 0Z\"></path><path fill=\"#ffb132\" d=\"M36 10h11L51 30a7.5 7.5 0 0 1-15 0Z\"></path><path fill=\"#fc6180\" d=\"M47 10h11L66 30a7.5 7.5 0 0 1-15 0Z\"></path></svg>"],
-      [5, "Live Chat", 3, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path fill=\"#3869ef\" d=\"M6 17q0-9 10-9h29q10 0 10 10v17q0 10-10 10H25L10 56V44Q6 42 6 36Z\"></path><path fill=\"#0bc6ab\" d=\"M26 27h31q9 0 9 10v12q0 8-7 9v9L45 58H32q-10 0-10-10V35q0-8 4-8\"></path><rect x=\"22\" y=\"27\" width=\"33\" height=\"18\" rx=\"7\" fill=\"#007f82\"></rect><circle cx=\"30\" cy=\"36\" r=\"2\" fill=\"#fff\"></circle><circle cx=\"38\" cy=\"36\" r=\"2\" fill=\"#fff\"></circle><circle cx=\"46\" cy=\"36\" r=\"2\" fill=\"#fff\"></circle></svg>"],
-      [6, "Phone", 3, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path fill=\"#0bc6ab\" d=\"M10 10q5-4 14-4l9 18-10 9q6 12 17 16l9-10 18 9q0 17-13 18C28 63 8 41 6 18Z\"></path><path fill=\"#007f82\" d=\"M24 6l9 18-10 9-8-24zM40 49l9-10 18 9-12 9Z\"></path><path fill=\"#16bedc\" d=\"M40 6q24 2 26 26h-7Q56 15 40 13zM40 19q12 1 13 13h-7q0-5-6-6z\"></path></svg>"],
-      [8, "Office", 4, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><g transform=\"rotate(-16 32 35)\"><rect x=\"9\" y=\"12\" width=\"36\" height=\"48\" rx=\"5\" fill=\"#ffb132\"></rect></g><g transform=\"rotate(12 40 36)\"><rect x=\"26\" y=\"11\" width=\"36\" height=\"49\" rx=\"5\" fill=\"#0bc6ab\"></rect></g><rect x=\"17\" y=\"7\" width=\"36\" height=\"52\" rx=\"5\" fill=\"#3869ef\"></rect><rect x=\"24\" y=\"20\" width=\"22\" height=\"4\" rx=\"2\" fill=\"#fff\"></rect><rect x=\"24\" y=\"30\" width=\"22\" height=\"4\" rx=\"2\" fill=\"#fff\"></rect><rect x=\"24\" y=\"40\" width=\"14\" height=\"4\" rx=\"2\" fill=\"#fff\"></rect></svg>"],
-      [11, "Knowledge", 4, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path fill=\"#0bc6ab\" d=\"M5 11Q21 7 36 18V63Q20 53 5 56Z\"></path><path fill=\"#3869ef\" d=\"M67 11Q51 7 36 18V63Q52 53 67 56Z\"></path><path fill=\"#263aa6\" d=\"M36 18L45 14V58L36 63Z\"></path><path fill=\"#ffb132\" d=\"M48 13l10-2v25l-5-4-5 5z\"></path></svg>"],
       [12, "AI Teams", 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><circle cx=\"17\" cy=\"45\" r=\"10\" fill=\"#0bc6ab\"></circle><rect x=\"3\" y=\"56\" width=\"28\" height=\"10\" rx=\"5\" fill=\"#0bc6ab\"></rect><circle cx=\"55\" cy=\"45\" r=\"10\" fill=\"#3869ef\"></circle><rect x=\"41\" y=\"56\" width=\"28\" height=\"10\" rx=\"5\" fill=\"#3869ef\"></rect><circle cx=\"36\" cy=\"19\" r=\"10\" fill=\"#9042ab\"></circle><rect x=\"22\" y=\"30\" width=\"28\" height=\"10\" rx=\"5\" fill=\"#9042ab\"></rect><path fill=\"#ffb132\" d=\"M56 3l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z\"></path></svg>"],
       [13, "Automations", 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><rect x=\"6\" y=\"12\" width=\"41\" height=\"17\" rx=\"8\" fill=\"#3869ef\"></rect><rect x=\"25\" y=\"43\" width=\"41\" height=\"17\" rx=\"8\" fill=\"#0bc6ab\"></rect><path fill=\"#ffb132\" d=\"M40 4L15 41h17L28 68l29-39H39Z\"></path><path fill=\"#f68132\" d=\"M32 41l25-12H32Z\"></path></svg>"],
       [14, "Skills", 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path fill=\"#9042ab\" d=\"M36 3l10 19 21 5-15 16 3 23-19-10-20 10 4-23L4 27l22-5Z\"></path><path fill=\"#fc6180\" d=\"M4 27l32 9 31-9-21-5L36 3 26 22Z\"></path><path fill=\"#ffb132\" d=\"M36 36l19 30-3-23 15-16Z\"></path></svg>"],
@@ -830,6 +821,8 @@
     // The tiles a plugin puts on the Applications page (docs/dev/business-menu.md, « A tile on the Applications page »). The core knows no such plugin by name; the artwork stays here.
     //   window.__KB_LAUNCHER__.register({ id, label: { en, fr }, art, group, order, open: () => void, ready: () => Promise<boolean> })
     const kbLauncherArt = {
+      properties: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path d="M36 6L5 32h9v32h44V32h9Z" fill="#fc6180"></path><path d="M36 6v58h22V32h9Z" fill="#9042ab"></path><rect x="29" y="42" width="14" height="22" rx="2" fill="#ffb132"></rect><rect x="20" y="33" width="10" height="9" rx="2" fill="#fff"></rect><rect x="42" y="33" width="10" height="9" rx="2" fill="#fff"></rect></svg>',
+      issues: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path d="M10 24l13 8M8 43h15M12 62l13-10M62 24l-13 8M64 43H49M60 62L47 52" stroke="#263aa6" stroke-width="6" stroke-linecap="round" fill="none"></path><path fill="#fc6180" d="M20 36q0-12 16-12t16 12v12q0 17-16 17T20 48Z"></path><path fill="#dc317d" d="M36 24q16 0 16 12v12q0 17-16 17Z"></path><path fill="#ffb132" d="M23 23q0-15 13-15t13 15q-5 5-13 5t-13-5"></path></svg>',
       products: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path fill="#ffb132" d="M6 24h60v34q0 7-7 7H13q-7 0-7-7Z"></path><path fill="#ff861a" d="M36 24h30v34q0 7-7 7H36Z"></path><path fill="#ffcb52" d="M15 8h42l9 16H6Z"></path><path fill="#3869ef" d="M29 8h14l3 16v15l-10-6-10 6V24Z"></path><rect x="14" y="50" width="16" height="6" rx="3" fill="#fff"></rect></svg>',
       journal: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><rect x="8" y="6" width="46" height="60" rx="8" fill="#0bc6ab"></rect><path fill="#007f82" d="M8 14q0-8 8-8h4v60h-4q-8 0-8-8Z"></path><rect x="27" y="17" width="20" height="5" rx="2" fill="#fff"></rect><rect x="27" y="28" width="13" height="5" rx="2" fill="#fff"></rect><circle cx="50" cy="49" r="17" fill="#3869ef"></circle><path d="M50 39v11l7 4" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path></svg>',
       dashboards: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><rect x="6" y="9" width="60" height="54" rx="9" fill="#3869ef"></rect><path fill="#263aa6" d="M6 18q0-9 9-9h42q9 0 9 9v4H6Z"></path><rect x="15" y="42" width="8" height="13" rx="2" fill="#0bc6ab"></rect><rect x="26" y="34" width="8" height="21" rx="2" fill="#ffb132"></rect><rect x="37" y="29" width="8" height="26" rx="2" fill="#fc6180"></rect><circle cx="55" cy="35" r="6" fill="#fff"></circle><rect x="49" y="48" width="12" height="6" rx="3" fill="#fff"></rect></svg>',
@@ -869,10 +862,12 @@
     const kbLauncherCss = `
 .khla{height:100%;width:100%;min-height:0;overflow:auto;container-type:inline-size;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit}
 .khla main{box-sizing:border-box;min-height:100%;padding:24px 4%;display:flex;flex-direction:column;align-items:center;gap:32px;background:radial-gradient(ellipse at top right,color-mix(in srgb,var(--dsw-alias-brand-primary) 6%,transparent),transparent 70%)}
-.khla h2{align-self:flex-start;margin:0;font:inherit;font-weight:650;font-size:1.15em}
+.khla-top{align-self:stretch;display:flex;align-items:center;gap:14px}
+.khla h2{margin:0;font:inherit;font-weight:650;font-size:1.15em}
 .khla button{border:0;background:none;color:inherit;cursor:pointer;padding:0;font:inherit}
 .khla button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .khla-grid{display:grid;width:100%;max-width:1078px;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:32px;margin:12px auto auto}
+.khla-apart{width:100%;max-width:1078px;border-top:1px solid var(--dsw-alias-border-l2);padding-top:22px}.khla-apart p{margin:6px 0 0;color:var(--dsw-alias-label-secondary)}
 .khla-tile{position:relative;text-align:center;min-width:0}
 .khla .khla-open{display:flex;align-items:center;flex-direction:column;width:100%;gap:9px;font-weight:600;line-height:1.25;font-size:14px;overflow-wrap:anywhere}
 .khla-pic{display:grid;place-items:center;box-sizing:border-box;width:82px;height:82px;background:var(--dsw-alias-bg-layer-1,var(--dsw-alias-bg-base));border:1px solid var(--dsw-alias-border-l2);border-radius:17px;box-shadow:0 3px 8px color-mix(in srgb,currentColor 6%,transparent)}
@@ -890,14 +885,21 @@
 @container(max-width:560px){.khla-grid{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:22px}.khla .khla-open,.khla nav button{font-size:12px}.khla-pic{width:60px;height:60px;border-radius:13px}.khla .khla-star{left:calc(50% + 13px)}.khla nav button{padding:8px 10px}}
 @container(max-width:370px){.khla-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 `
+    // The page arranged like a phone (launcher/, served by the host: client.js is at its 4 MB cap). While it loads: nothing; if it cannot load: the list below, as before.
+    let kbHome = null
+    const kbHomeLoad = () => (kbHome !== null ? Promise.resolve(kbHome) : Promise.all([import('/kybernos-technique/launcher/home.js'), import('/kybernos-technique/launcher/demos.js')]).then(([m, d]) => (kbHome = { Home: m.makeHome({ React, kbe }), Demo: d.makeDemo({ React, kbe }), DEMOS: d.DEMOS, demoSrc: d.demoSrc })))
+    const kbSvgSrc = (svg) => 'data:image/svg+xml,' + encodeURIComponent(svg)
     const KbLauncher = () => {
       const pins = useKbPinnedApps()
+      const [home, setHome] = React.useState(kbHome === null ? 'loading' : 'ready')
+      const [list, setList] = React.useState(false)
+      React.useEffect(() => { let on = true; kbHomeLoad().then(() => { if (on) setHome('ready') }, () => { if (on) setHome('none') }); return () => { on = false } }, [])
       const [tag, filter] = React.useState(0)
       const [fav, star] = React.useState(() => {
         try { const ids = JSON.parse(localStorage.getItem('kb.launcher.stars') || '[]'); return Array.isArray(ids) ? ids : [] } catch (e) { return [] }
       })
       const [detail, show] = React.useState(null)
-      const [drafts, draft] = React.useState({})
+      const [demo, showDemo] = React.useState(null)
       const [down, offline] = React.useState(false)
       const [tiles, setTiles] = React.useState(kbLauncherTiles.list)
       const [empty, setEmpty] = React.useState([])
@@ -912,21 +914,26 @@
       const pin = name => pins.find(a => kbLauncherPin(a) && a.title === name)
       const studio = kbe('Help me create an app, change an existing app or create a view. Ask which one, then show a preview before any change.', 'Kaby, aide-moi à créer une app, modifier une app ou créer une vue. Demande-moi laquelle, puis utilise le constructeur de mes Tables ou, pour une app web indépendante, la compétence webapp-brief. Propose un aperçu avant toute modification.')
       const restart = kbe('Start the Growth Marketing app again: its server on this computer no longer answers at http://127.0.0.1:4321. Find its folder, start it in simulation mode, and send or publish nothing.', 'Redémarre l’application Growth Marketing : son serveur, sur cet ordinateur, ne répond plus à http://127.0.0.1:4321. Trouve son dossier, démarre-la en mode simulation, et n’envoie ni ne publie rien.')
-      const stopped = (name) => (pin(name)
+      const stopped = (name) => (name === 'Growth Marketing'
         ? kbe('This app runs on its own server, on this computer, and that server is stopped. Start it, then retry.','Cette application a son propre serveur, sur cet ordinateur, et il est arrêté. Démarre-le, puis réessaie.')
         : kbe('This app is not in your menu yet. Add its address with “Add app”, under the title ' + name + '.','Cette application n’est pas encore dans ton menu. Ajoute son adresse avec « Ajouter une app », sous le titre ' + name + '.'))
       const status = (i,name) => {
         if (typeof i === 'string') return empty.includes(i) ? kbe('To create','À créer') : ''
-        if ([0,2,6].includes(i)) return kbe('To define','À définir')
+        if (i === 7 && !pin(name)) return kbe('To connect','À brancher')
         if (i === 4 || i === 7) return !pin(name) || (i === 7 && down) ? kbe('Unavailable','Indisponible') : ''
-        return routes[i] || i === 16 ? '' : kbe('Demo','Démo')
+        return ''
       }
       const open = async ([i,name]) => {
         const tile = tiles.find((t) => t.id === i)
         if (tile) { try { await tile.open() } catch (e) { /* the page of the tile says it */ } return }
         if (routes[i]) { set(i === 12 ? {view:'gallery',nav:'kybers',detailPath:null,detailRoot:null} : {view:routes[i]}); return }
         if (i === 16 && window.__KB_OPEN__?.chat?.(studio)) return
-        const app = pin(name)
+        let app = pin(name)
+        const growth = 'http://127.0.0.1:4321/'
+        if (!app && i === 7) {
+          // Not in the menu yet, but its server may be running on this computer: the click connects it (the same address « Add app » would be given).
+          try { await fetch(growth,{mode:'no-cors',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(2500)}); app = (await kbPinnedAdd({ title: name, url: growth, source: 'external' }))?.app } catch (e) { /* stopped: the page says it */ }
+        }
         if (app) {
           // Probe only the local dashboard explicitly opened by the person. No credentials. A no-cors request must follow redirects: the browser refuses it otherwise.
           if (i === 7 && /^http:\/\/127\.0\.0\.1:4321\/?$/.test(app.url)) {
@@ -943,27 +950,38 @@
       const all = kbLauncherCards.slice(0, at).concat(tiles.map((t) => [t.id, kbe(t.label.en, t.label.fr), t.group, kbLauncherArt[t.art]]), kbLauncherCards.slice(at))
       const cards = all.filter(([i,,group]) => tag === 0 || (tag === 1 ? fav.includes(i) : group === tag))
       const item = kbLauncherCards.find(([i]) => i === detail)
-      const demo = item && status(detail,item[1]) === kbe('Demo','Démo')
-      const examples = {1:kbe('Product','Produit'),3:kbe('Item','Article'),5:kbe('Reply','Réponse'),8:kbe('Document','Document'),10:kbe('Task','Tâche'),11:kbe('Source','Source')}
+      const chat = typeof window.__KB_OPEN__?.chat === 'function' ? (text) => window.__KB_OPEN__.chat(text) : null
+      // The modules that are not built yet: mock-ups to click through, apart from what works (launcher/demos.js).
+      const demos = home === 'ready' ? kbHome.DEMOS : []
+      if (demo !== null && home === 'ready') return h('div',{className:'khh'},h(kbHome.Demo,{ id: demo, open: showDemo, close: () => showDemo(null), chat }))
+      if (!item && !list && home !== 'none') {
+        const placed = all.map((card) => {
+          const label = status(card[0],card[1])
+          return { id: typeof card[0] === 'number' ? 'core:' + card[0] : 'tile:' + card[0], name: card[1], src: kbSvgSrc(card[3]), label, off: label !== '', open: () => open(card) }
+        }).concat(demos.map((d) => ({ id: 'demo:' + d.id, name: kbe(d.en, d.fr), src: kbHome.demoSrc(d), label: kbe('Mock-up','Maquette'), demo: true, open: () => showDemo(d.id) })), pins.filter((a) => !kbLauncherPin(a) && kbPinnedSafeUrl(a.url)).map((a) => ({ id: 'pin:' + a.id, name: a.title, icon: kbPinnedIconOf(a), tint: kbPinnedColorOf(a), extra: true, open: () => set({view:'pinned-app',pinnedAppId:a.id}) })))
+        return h('div',{style:{width:'100%',height:'100%',minHeight:0}},home === 'ready' ? h(kbHome.Home,{ apps: placed, showAll: () => setList(true), chat }) : null)
+      }
       return h('div',{className:'khla'}, h('style',null,kbLauncherCss), h('main',null,
-        h('h2',null,'Applications'),
+        h('div',{className:'khla-top'},h('h2',null,'Applications'),item || home === 'none' ? null : h('button',{className:'khla-back',onClick:()=>setList(false)},kbe('My page','Ma page'))),
         item ? h('section',null,h('h3',null,item[1]+' · '+status(detail,item[1])),
-          demo ? h('label',null,examples[detail],h('input',{value:drafts[detail] || '',onChange:e=>draft({...drafts,[detail]:e.target.value}),placeholder:kbe('Temporary draft','Brouillon temporaire')}),h('p',null,kbe('Preview only. Nothing is sent or saved.','Aperçu uniquement. Aucun envoi ni enregistrement.'))) : h('p',null,detail === 16 ? studio : [4,7].includes(detail) ? stopped(item[1]) : kbe('This page has not been defined yet.','Le contenu de cette page reste à définir.')),
+          h('p',null,detail === 16 ? studio : stopped(item[1])),
           h('div',{className:'khla-acts'},
-            detail === 7 && pin(item[1]) ? h('button',{className:'khla-back',onClick:()=>open(item)},kbe('Retry','Réessayer')) : null,
-            detail === 7 && pin(item[1]) ? h('button',{className:'khla-back',onClick:()=>{ window.__KB_OPEN__?.chat?.(restart) }},kbe('Ask Kaby to start it','Demander à Kaby de la démarrer')) : null,
+            detail === 7 ? h('button',{className:'khla-back',onClick:()=>open(item)},kbe('Retry','Réessayer')) : null,
+            detail === 7 ? h('button',{className:'khla-back',onClick:()=>{ window.__KB_OPEN__?.chat?.(restart) }},kbe('Ask Kaby to start it','Demander à Kaby de la démarrer')) : null,
             h('button',{className:'khla-back',onClick:()=>show(null)},kbe('Back to applications','Retour aux applications')))) :
         h('div',{className:'khla-grid'},cards.length === 0 ? h('p',{style:{gridColumn:'1/-1',textAlign:'center'}},kbe('Select a star to add a favorite.','Sélectionne une étoile pour ajouter un favori.')) : cards.map(card=>{
           const [i,name,,svg] = card
           const label = status(i,name), active = fav.includes(i)
           return h('div',{key:i,className:'khla-tile'},h('button',{className:'khla-open','data-kh-app':i,onClick:()=>open(card)},
-            h('span',{className:'khla-pic'+(label && !examples[i] ? ' khla-off' : '')},h('img',{src:'data:image/svg+xml,'+encodeURIComponent(svg),alt:''})),name,label ? h('small',null,label) : null),
+            h('span',{className:'khla-pic'+(label ? ' khla-off' : '')},h('img',{src:kbSvgSrc(svg),alt:''})),name,label ? h('small',null,label) : null),
             h('button',{className:'khla-star','aria-label':tags[1]+' · '+name,'aria-pressed':active,onClick:()=>{
               const next = active ? fav.filter(x=>x!==i) : fav.concat(i)
               star(next); try { localStorage.setItem('kb.launcher.stars',JSON.stringify(next)) } catch (e) { /* in-memory only */ }
             }},active ? '★' : '☆'))
         })),
-        item ? null : h('nav',{'aria-label':kbe('Filters','Filtres')},tags.map((t,i)=>h('button',{key:i,'aria-pressed':tag===i,onClick:()=>filter(i)},t)))) )
+        item || demos.length === 0 || tag !== 0 ? null : h('div',{className:'khla-apart'},h('h2',null,kbe('Mock-ups','Maquettes')),h('p',null,kbe('Not built yet. Click through them and say what you want changed.','Pas encore développées. Parcours-les et dis ce que tu veux changer.')),
+          h('div',{className:'khla-grid'},demos.map((d) => h('div',{key:d.id,className:'khla-tile'},h('button',{className:'khla-open','data-kh-app':'demo:'+d.id,onClick:()=>showDemo(d.id)},h('span',{className:'khla-pic'},h('img',{src:kbHome.demoSrc(d),alt:''})),kbe(d.en,d.fr)))))),
+        item ? null : h('nav',{'aria-label':kbe('Filters','Filtres')},tags.map((t,i)=>i > 1 && !all.some((c) => c[2] === i) ? null : h('button',{key:i,'aria-pressed':tag===i,onClick:()=>filter(i)},t)))) )
     }
     const KbPinnedAppsBlock = (props) => {
       try {

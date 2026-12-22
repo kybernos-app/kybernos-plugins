@@ -1,0 +1,151 @@
+/* The Applications page arranged like a phone (launcher/home.js). Everything is under .khh; the colours are the ones of the shell. */
+.khh { --bg: var(--dsw-alias-bg-base); --surface: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base)); --line: var(--dsw-alias-border-l2); --soft: var(--dsw-alias-label-secondary); --accent: var(--dsw-alias-brand-primary); --on-accent: var(--dsw-alias-label-primary-foreground, #fff); position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; overflow: hidden; color: var(--dsw-alias-label-primary); background: var(--bg); background-position: center; background-size: cover; font: inherit; font-size: 14px; }
+.khh *, .khh *::before, .khh *::after { box-sizing: border-box; }
+.khh button { border: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.khh button:disabled { cursor: default; }
+.khh :is(button, input, [data-item]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.khh :is(h2, h3, p) { margin: 0; font-size: 16px; font-weight: 650; }
+.khh p { font-size: 14px; font-weight: 400; line-height: 1.5; color: var(--soft); }
+.khh input:not([type=file]) { width: 100%; min-width: 0; min-height: 34px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: inherit; font: inherit; }
+.khh label { display: grid; gap: 5px; font-size: 13px; color: var(--soft); }
+.khh header { flex: none; display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 9px 22px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.khh-gap { flex: 1; }
+.khh-row { display: flex; align-items: center; gap: 8px; }
+.khh .khh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 6px 13px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--dsw-alias-label-primary); font-weight: 550; white-space: nowrap; }
+.khh .khh-btn:hover:not(:disabled) { border-color: currentColor; }
+.khh .khh-btn:disabled { opacity: .45; }
+.khh .khh-btn.main { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.khh .khh-btn[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+.khh-seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: 10px; background: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent); }
+.khh .khh-seg button { min-height: 30px; padding: 4px 12px; border-radius: 8px; color: var(--soft); font-weight: 550; }
+.khh .khh-seg [aria-pressed=true] { background: var(--bg); color: var(--dsw-alias-label-primary); box-shadow: 0 1px 2px rgb(0 0 0 / .14); }
+.khh .khh-note { flex: none; padding: 8px 22px; }
+.khh-mid { flex: 1; display: flex; min-height: 0; }
+.khh-stage { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.khh-view { flex: 1; min-height: 0; overflow: hidden auto; touch-action: pan-y; }
+.khh-strip { display: flex; height: 100%; min-height: 576px; transition: transform .32s cubic-bezier(.3, .8, .3, 1); }
+.khh-page { flex: 0 0 100%; min-width: 0; padding: 14px 22px 0; visibility: hidden; transition: visibility 0s .32s; }
+.khh-page.on { visibility: visible; transition-delay: 0s; }
+.khh-grid { position: relative; display: grid; width: 100%; max-width: 1120px; height: 100%; max-height: 800px; margin: 0 auto; border-radius: 22px; grid-template: repeat(6, minmax(0, 1fr)) / repeat(8, minmax(0, 1fr)); }
+.khh.m .khh-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.khh.ed .khh-grid { --rule: var(--line); background-image: linear-gradient(to right, var(--rule) 1px, transparent 1px), linear-gradient(to bottom, var(--rule) 1px, transparent 1px); background-size: 12.5% 16.6667%; box-shadow: inset 0 0 0 1px var(--rule); }
+.khh.ed.m .khh-grid { background-size: 25% 16.6667%; }
+.khh.ed.pic .khh-grid { --rule: rgb(255 255 255 / .22); }
+.khh-item { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0; border-radius: 20px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.khh-item.widget { padding: 7px; }
+.khh.ed :is(.khh-item, [data-dock]) { cursor: grab; }
+.khh.ed :is(.khh-item, [data-dock]) button { cursor: inherit; }
+.khh-item.sel { outline: 2px solid var(--accent); outline-offset: -3px; }
+.khh-held { opacity: .25; }
+.khh .khh-app { position: relative; display: grid; place-items: center; align-content: center; gap: 6px; width: 100%; height: 100%; min-width: 0; }
+.khh-app > b, .khh-big > b { max-width: 100%; padding: 0 4px; overflow: hidden; font-size: 13px; font-weight: 600; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.khh-pic { display: grid; place-items: center; width: 64px; height: 64px; overflow: hidden; border: 1px solid var(--line); border-radius: 17px; background: var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / .07); font-size: 24px; }
+.khh-pic img { width: 74%; height: 74%; }
+.khh-pic > svg { width: 44%; height: 44%; }
+.khh-pic.off > * { filter: grayscale(.85); opacity: .65; }
+.khh:not(.ed) .khh-app:hover > .khh-pic { border-color: currentColor; transform: translateY(-2px); }
+.khh-label { grid-row: 1; grid-column: 1; align-self: end; z-index: 1; margin-bottom: -5px; padding: 1px 7px; border: 1px solid var(--line); border-radius: 99px; background: var(--bg); color: var(--soft); font-size: 11px; font-style: normal; font-weight: 550; line-height: 15px; white-space: nowrap; }
+.khh-app > .khh-pic { grid-row: 1; grid-column: 1; }
+.khh .khh-four { display: grid; grid-template: 1fr 1fr / 1fr 1fr; gap: 5px; padding: 8px; background: color-mix(in srgb, var(--dsw-alias-label-primary) 9%, var(--bg)); }
+.khh .khh-pic .khh-pic, .khh .khh-more .khh-pic { width: 100%; height: 100%; min-height: 0; border: 0; border-radius: 7px; box-shadow: none; font-size: 12px; }
+.khh-big { display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; gap: 4px; min-height: 0; padding: 8px 10px 2px; overflow: hidden; }
+.khh-in { display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 12px; height: 100%; max-width: 100%; min-height: 0; aspect-ratio: 1; padding: 16px; border-radius: 26px; background: color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent); }
+.khh-in > button { min-width: 0; min-height: 0; border-radius: 15px; }
+.khh-in > button > .khh-pic { width: 100%; height: 100%; border-radius: 15px; }
+.khh .khh-more { display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 4px; }
+.khh .khh-widget { width: 100%; height: 100%; min-height: 0; text-align: start; border-radius: 24px; }
+.khh-face { position: relative; width: 100%; height: 100%; min-height: 0; }
+.khh-kf, .khh-kf > .kf-stage { width: 100%; height: 100%; }
+.khh .khh-kf > .kf-stage.kf-bare { --paper: var(--surface); background: none; }
+.khh .khh-kf .kf { width: 100%; max-width: none; height: 100%; border: 1px solid var(--line); }
+.khh-none { display: grid; align-content: center; gap: 5px; height: 100%; padding: 14px 16px; overflow: hidden; border: 1px dashed var(--line); border-radius: 24px; background: var(--surface); color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 1.35; }
+.khh-none span { color: var(--soft); }
+.khh-mark { position: absolute; right: 12px; bottom: -6px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 99px; background: var(--bg); color: var(--soft); font-size: 11px; font-style: normal; line-height: 16px; }
+.khh .khh-off { position: absolute; z-index: 3; left: calc(50% - 46px); top: calc(50% - 56px); display: grid; place-items: center; width: 26px; height: 26px; border: 2px solid var(--bg); border-radius: 50%; background: var(--dsw-alias-label-primary); color: var(--bg); cursor: pointer; }
+.khh-off::before { content: ''; width: 10px; height: 2px; border-radius: 2px; background: currentColor; }
+.khh-off::after { content: ''; position: absolute; inset: -9px; }
+.khh :is(.widget, .G) > .khh-off { left: 0; top: 0; }
+.khh [data-dock] > .khh-off { left: -9px; top: -9px; }
+.khh-grip { position: absolute; z-index: 3; right: 0; bottom: 0; width: 34px; height: 34px; cursor: nwse-resize; touch-action: none; }
+.khh-grip::after { content: ''; position: absolute; right: 5px; bottom: 5px; width: 17px; height: 17px; border: solid var(--accent); border-width: 0 5px 5px 0; border-radius: 0 0 16px; }
+.khh-ghost { position: absolute; z-index: 1; display: none; border: 2px dashed var(--accent); border-radius: 22px; background: color-mix(in srgb, var(--accent) 12%, transparent); pointer-events: none; }
+.khh-ghost.into { z-index: 4; border-style: solid; background: none; }
+.khh .khh-fly { position: fixed; z-index: 60; left: 0; top: 0; margin: 0; opacity: .95; pointer-events: none; filter: drop-shadow(0 14px 22px rgb(16 24 40 / .28)); }
+.khh-fly :is(.khh-off, .khh-grip), .khh-fly.small :is(b, .khh-label) { display: none; }
+.khh-fly.small .khh-pic { scale: .72; }
+.khh-dots { flex: none; display: flex; justify-content: center; gap: 6px; min-height: 12px; padding: 4px 12px 8px; overflow-x: auto; }
+.khh .khh-dots button { min-height: 32px; padding: 5px 14px; border: 1px solid transparent; border-radius: 99px; color: var(--soft); font-size: 13px; white-space: nowrap; }
+.khh .khh-dots [aria-current] { border-color: var(--line); background: var(--surface); color: var(--dsw-alias-label-primary); font-weight: 600; }
+.khh-dock { flex: none; align-self: center; display: flex; align-items: center; justify-content: center; gap: 14px; min-width: 220px; max-width: calc(100% - 24px); min-height: 76px; margin: 0 12px 12px; padding: 9px 16px; border: 1px solid var(--line); border-radius: 26px; background: color-mix(in srgb, var(--surface) 84%, transparent); color: var(--soft); }
+.khh-dock.none { min-height: 0; margin: 0; padding: 0; border: 0; }
+.khh-dock.over { outline: 2px dashed var(--accent); outline-offset: 3px; }
+.khh-dock > [data-dock] { position: relative; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.khh-dock .khh-pic { width: 56px; height: 56px; border-radius: 16px; }
+.khh-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 58px; padding: 10px 22px; border-top: 1px solid var(--line); background: var(--bg); }
+.khh-bar > b { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.khh-bar label { grid-auto-flow: column; align-items: center; gap: 8px; white-space: nowrap; }
+.khh-bar form { flex: 1 1 280px; display: flex; gap: 8px; max-width: 480px; }
+.khh-add { flex: none; display: flex; flex-direction: column; width: 340px; min-height: 0; border-left: 1px solid var(--line); background: var(--bg); }
+.khh-head { display: grid; gap: 10px; padding: 14px 16px 12px; border-bottom: 1px solid var(--line); }
+.khh-head > .khh-seg > button { flex: 1; }
+.khh-list { flex: 1; display: grid; align-content: start; gap: 18px; padding: 14px 16px 24px; overflow: auto; }
+.khh-list :is(article, form) { display: grid; gap: 8px; }
+.khh-preview { height: 158px; border-radius: 26px; }
+.khh-preview[data-new], .khh-line [data-new] { cursor: grab; }
+.khh-preview .khh-face { pointer-events: none; }
+.khh-soft, .khh small { font-size: 12px; color: var(--soft); font-weight: 500; }
+.khh-line { display: flex; align-items: center; gap: 12px; }
+.khh-line > b { flex: 1; display: grid; font-weight: 600; }
+.khh-line .khh-pic { width: 44px; height: 44px; border-radius: 12px; }
+.khh .khh-wall { display: grid; gap: 7px; text-align: start; }
+.khh-wall > span { display: block; height: 92px; border: 1px solid var(--line); border-radius: 14px; background-color: var(--surface); }
+.khh-wall[aria-pressed=true] > span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.khh-file { position: relative; }
+.khh-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.khh-over { position: absolute; z-index: 40; inset: 0; display: grid; place-items: center; padding: 20px; background: rgb(16 24 40 / .38); backdrop-filter: blur(10px); }
+.khh-dialog { display: grid; gap: 18px; width: min(460px, 100%); max-height: 100%; padding: 22px; overflow: auto; border-radius: 26px; background: var(--bg); color: var(--dsw-alias-label-primary); box-shadow: 0 16px 40px rgb(16 24 40 / .28); }
+.khh-dialog > :is(h3, input) { text-align: center; }
+.khh-dialog.wide > .khh-face { height: min(382px, 60vh); }
+.khh-dialog > .khh-row { justify-content: flex-end; }
+.khh-inside { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 8px; }
+.khh-inside > div { display: grid; justify-items: center; align-content: start; gap: 6px; }
+.khh-empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; }
+.khh-empty > b { font-size: 16px; }
+.khh-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.khh-toast { position: absolute; z-index: 50; left: 50%; bottom: 112px; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100% - 24px); padding: 11px 15px; border-radius: 12px; background: var(--dsw-alias-label-primary); color: var(--bg); box-shadow: 0 10px 30px rgb(0 0 0 / .25); transform: translateX(-50%); }
+.khh-toast button:not([aria-label]) { font-weight: 700; text-decoration: underline; }
+.khh.ed .khh-toast { bottom: 172px; }
+
+/* A mock-up over the page (demos.js). */
+.khh-demo { position: absolute; z-index: 45; inset: 0; display: flex; flex-direction: column; background: var(--bg); }
+.khh-demo > header { flex-wrap: wrap; }
+.khh-demo iframe { flex: 1; width: 100%; min-height: 0; border: 0; }
+.khh-tag { padding: 2px 9px; border-radius: 99px; background: #fde68a; color: #713f12; font-size: 12px; font-weight: 650; }
+
+/* On a picture, what is written on it is white. */
+.khh.pic :is(.khh-app > b, .khh-big > b, .khh-empty) { color: #fff; text-shadow: 0 1px 3px rgb(0 0 0 / .65); }
+.khh.pic :is(.khh-dialog, .khh-add) .khh-app > b { color: inherit; text-shadow: none; }
+.khh.pic .khh-in { background: rgb(24 28 38 / .5); backdrop-filter: blur(8px); }
+.khh.pic .khh-dots button:not([aria-current]) { background: rgb(15 20 32 / .45); color: #fff; }
+.khh.pic .khh-dock:not(.none) { border-color: rgb(255 255 255 / .2); background: rgb(255 255 255 / .24); backdrop-filter: blur(14px); color: #fff; }
+
+/* The phone. */
+.khh.m header { gap: 6px; min-height: 52px; padding: 6px 12px; }
+.khh.m.ed header h2 { display: none; }
+.khh.m .khh-page { padding: 8px 8px 0; }
+.khh.m .khh-pic { width: 58px; height: 58px; border-radius: 15px; }
+.khh.m .khh-dock { gap: 14px; min-height: 70px; padding: 7px 14px; margin-bottom: 8px; }
+.khh.m .khh-dock.none { min-height: 0; padding: 0; margin: 0; }
+.khh.m .khh-in { gap: 8px; padding: 11px; border-radius: 22px; }
+.khh.m .khh-item.widget { padding: 5px; }
+.khh.m .khh-app > b { font-size: 12px; }
+.khh.m .khh-bar { gap: 8px; max-height: 132px; padding: 8px 12px; overflow: auto; }
+.khh.m :is(.khh-btn, .khh-dots button) { min-height: 40px; }
+.khh.m .khh-add { position: absolute; z-index: 30; inset: auto 0 0; width: auto; height: 72%; border: 0; border-radius: 22px 22px 0 0; box-shadow: 0 -14px 44px rgb(16 24 40 / .28); }
+.khh.m .khh-line .khh-pic { width: 44px; height: 44px; border-radius: 12px; }
+@media (prefers-reduced-motion: reduce) { .khh-strip, .khh-page { transition: none; } }
+
+/* Drawn wallpapers: no file, no request. */
+.khh.wall-mountain, .khh .wall-mountain{background:url("data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1600 1000%22 preserveAspectRatio=%22xMidYMid slice%22><defs><linearGradient id=%22a%22 x2=%220%22 y2=%221%22><stop stop-color=%22%234a6080%22/><stop offset=%22.55%22 stop-color=%22%23a9a3ad%22/><stop offset=%221%22 stop-color=%22%23e0b08c%22/></linearGradient><linearGradient id=%22b%22 x2=%220%22 y2=%221%22><stop stop-color=%22%23c8704a%22/><stop offset=%22.6%22 stop-color=%22%235a4a55%22/></linearGradient></defs><rect width=%221600%22 height=%221000%22 fill=%22url(%23a)%22/><path d=%22M0,1000L0,560L25,566L50,578L75,607L100,623L125,624L150,623L175,633L200,639L225,637L250,644L275,659L300,661L325,672L350,676L375,679L400,668L425,688L450,696L475,700L500,709L525,702L550,699L575,698L600,707L625,695L650,693L675,672L700,663L725,654L750,651L775,657L800,660L825,650L850,656L875,653L900,645L925,635L950,629L975,629L1000,634L1025,637L1050,631L1075,643L1100,656L1125,671L1150,691L1175,698L1200,705L1225,696L1250,681L1275,671L1300,673L1325,667L1350,647L1375,635L1400,637L1425,640L1450,637L1475,628L1500,610L1525,600L1550,603L1575,594L1600,576L1600,1000Z%22 fill=%22url(%23b)%22/><path d=%22M0,1000L0,690L25,687L50,675L75,678L100,680L125,668L150,664L175,656L200,658L225,667L250,665L275,669L300,675L325,680L350,693L375,699L400,694L425,698L450,701L475,709L500,712L525,718L550,715L575,722L600,734L625,740L650,749L675,766L700,774L725,786L750,805L775,813L800,815L825,805L850,804L875,810L900,811L925,820L950,825L975,834L1000,833L1025,832L1050,822L1075,819L1100,816L1125,803L1150,797L1175,780L1200,771L1225,755L1250,739L1275,727L1300,715L1325,706L1350,708L1375,705L1400,693L1425,687L1450,680L1475,676L1500,667L1525,664L1550,668L1575,662L1600,663L1600,1000Z%22 fill=%22%233a4354%22/><path d=%22M0,1000L0,810L25,809L50,809L75,808L100,804L125,808L150,812L175,814L200,810L225,810L250,804L275,798L300,797L325,796L350,801L375,797L400,798L425,803L450,803L475,802L500,803L525,796L550,787L575,784L600,783L625,788L650,793L675,793L700,796L725,799L750,804L775,808L800,810L825,809L850,806L875,809L900,807L925,800L950,791L975,792L1000,787L1025,795L1050,798L1075,802L1100,799L1125,803L1150,805L1175,806L1200,812L1225,818L1250,818L1275,822L1300,819L1325,825L1350,824L1375,822L1400,820L1425,817L1450,812L1475,803L1500,798L1525,802L1550,802L1575,798L1600,794L1600,1000Z%22 fill=%22%231f2632%22/></svg>") center/cover}
+.khh.wall-night, .khh .wall-night{background:url("data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1600 1000%22 preserveAspectRatio=%22xMidYMid slice%22><defs><radialGradient id=%22a%22 cx=%22.75%22 cy=%22.95%22 r=%221%22><stop stop-color=%22%235a8f98%22/><stop offset=%22.4%22 stop-color=%22%2323486b%22/><stop offset=%221%22 stop-color=%22%2310172f%22/></radialGradient></defs><rect width=%221600%22 height=%221000%22 fill=%22url(%23a)%22/><g fill=%22%23fff%22><circle cx=%22115%22 cy=%2293%22 r=%220.8%22 opacity=%220.6%22/><circle cx=%22346%22 cy=%22753%22 r=%221.2%22 opacity=%220.6%22/><circle cx=%221240%22 cy=%22217%22 r=%222.3%22 opacity=%220.4%22/><circle cx=%221190%22 cy=%22697%22 r=%221%22 opacity=%220.6%22/><circle cx=%221307%22 cy=%22402%22 r=%222.3%22 opacity=%220.6%22/><circle cx=%221114%22 cy=%22958%22 r=%221.6%22 opacity=%220.9%22/><circle cx=%22549%22 cy=%22922%22 r=%220.8%22 opacity=%220.4%22/><circle cx=%22745%22 cy=%22476%22 r=%221.2%22 opacity=%220.6%22/><circle cx=%22867%22 cy=%22913%22 r=%222.3%22 opacity=%220.4%22/><circle cx=%221147%22 cy=%22181%22 r=%221%22 opacity=%220.4%22/><circle cx=%2248%22 cy=%22180%22 r=%221.2%22 opacity=%220.4%22/><circle cx=%22279%22 cy=%22522%22 r=%222.3%22 opacity=%220.6%22/><circle cx=%221052%22 cy=%22690%22 r=%222.3%22 opacity=%220.4%22/><circle cx=%22912%22 cy=%22815%22 r=%221.6%22 opacity=%220.9%22/><circle cx=%221075%22 cy=%22928%22 r=%221.2%22 opacity=%220.9%22/><circle cx=%22724%22 cy=%22370%22 r=%221.6%22 opacity=%220.4%22/><circle cx=%221544%22 cy=%22409%22 r=%221.6%22 opacity=%220.9%22/><circle cx=%221086%22 cy=%22255%22 r=%221.6%22 opacity=%220.6%22/><circle cx=%221020%22 cy=%22512%22 r=%222.3%22 opacity=%220.6%22/><circle cx=%221355%22 cy=%22904%22 r=%221.6%22 opacity=%220.6%22/><circle cx=%22718%22 cy=%22581%22 r=%222.3%22 opacity=%220.9%22/><circle cx=%22935%22 cy=%22498%22 r=%221%22 opacity=%220.6%22/><circle cx=%221432%22 cy=%22855%22 r=%221%22 opacity=%220.9%22/><circle cx=%22549%22 cy=%22791%22 r=%221.6%22 opacity=%220.6%22/><circle cx=%22621%22 cy=%22980%22 r=%222.3%22 opacity=%220.9%22/><circle cx=%221060%22 cy=%22519%22 r=%222.3%22 opacity=%220.9%22/><circle cx=%22832%22 cy=%22319%22 r=%221%22 opacity=%220.6%22/><circle cx=%221048%22 cy=%22375%22 r=%222.3%22 opacity=%220.4%22/><circle cx=%22699%22 cy=%22743%22 r=%220.8%22 opacity=%220.4%22/><circle cx=%221525%22 cy=%22108%22 r=%220.8%22 opacity=%220.9%22/><circle cx=%221337%22 cy=%2250%22 r=%221.2%22 opacity=%220.9%22/><circle cx=%22464%22 cy=%22698%22 r=%220.8%22 opacity=%220.9%22/><circle cx=%22279%22 cy=%22874%22 r=%221.2%22 opacity=%220.4%22/><circle cx=%22431%22 cy=%22966%22 r=%220.8%22 opacity=%220.6%22/><circle cx=%221468%22 cy=%22777%22 r=%220.8%22 opacity=%220.4%22/><circle cx=%22742%22 cy=%22368%22 r=%221%22 opacity=%220.4%22/><circle cx=%221377%22 cy=%2224%22 r=%220.8%22 opacity=%220.4%22/><circle cx=%22138%22 cy=%2225%22 r=%220.8%22 opacity=%220.9%22/><circle cx=%2243%22 cy=%22382%22 r=%221.2%22 opacity=%220.4%22/><circle cx=%22321%22 cy=%22752%22 r=%221%22 opacity=%220.9%22/><circle cx=%221416%22 cy=%221%22 r=%221.6%22 opacity=%220.9%22/><circle cx=%2288%22 cy=%22813%22 r=%221%22 opacity=%220.4%22/><circle cx=%2274%22 cy=%224%22 r=%221.2%22 opacity=%220.9%22/><circle cx=%221285%22 cy=%22760%22 r=%220.8%22 opacity=%220.6%22/><circle cx=%22690%22 cy=%22500%22 r=%220.8%22 opacity=%220.6%22/><circle cx=%22918%22 cy=%22564%22 r=%222.3%22 opacity=%220.9%22/><circle cx=%2293%22 cy=%22923%22 r=%221.2%22 opacity=%220.6%22/><circle cx=%221273%22 cy=%22722%22 r=%221%22 opacity=%220.6%22/><circle cx=%22461%22 cy=%2295%22 r=%221.2%22 opacity=%220.4%22/><circle cx=%2249%22 cy=%22458%22 r=%221%22 opacity=%220.9%22/><circle cx=%221197%22 cy=%22799%22 r=%221.6%22 opacity=%220.6%22/><circle cx=%221054%22 cy=%22335%22 r=%221%22 opacity=%220.6%22/><circle cx=%22530%22 cy=%22268%22 r=%222.3%22 opacity=%220.6%22/><circle cx=%221337%22 cy=%2218%22 r=%222.3%22 opacity=%220.4%22/><circle cx=%221373%22 cy=%2258%22 r=%221.2%22 opacity=%220.4%22/><circle cx=%22269%22 cy=%22165%22 r=%221%22 opacity=%220.4%22/><circle cx=%22928%22 cy=%22650%22 r=%221%22 opacity=%220.9%22/><circle cx=%221450%22 cy=%22956%22 r=%220.8%22 opacity=%220.4%22/><circle cx=%22476%22 cy=%22731%22 r=%221.6%22 opacity=%220.4%22/><circle cx=%22513%22 cy=%2282%22 r=%222.3%22 opacity=%220.4%22/><circle cx=%221278%22 cy=%22810%22 r=%222.3%22 opacity=%220.9%22/><circle cx=%22736%22 cy=%22262%22 r=%221.6%22 opacity=%220.6%22/><circle cx=%221077%22 cy=%22768%22 r=%220.8%22 opacity=%220.4%22/><circle cx=%2272%22 cy=%22393%22 r=%221.6%22 opacity=%220.4%22/><circle cx=%22227%22 cy=%22524%22 r=%220.8%22 opacity=%220.4%22/><circle cx=%22208%22 cy=%22102%22 r=%220.8%22 opacity=%220.4%22/><circle cx=%221537%22 cy=%22237%22 r=%220.8%22 opacity=%220.4%22/><circle cx=%2250%22 cy=%22533%22 r=%221.6%22 opacity=%220.6%22/><circle cx=%22634%22 cy=%22548%22 r=%221.6%22 opacity=%220.4%22/><circle cx=%221402%22 cy=%22928%22 r=%221%22 opacity=%220.9%22/><circle cx=%22888%22 cy=%22435%22 r=%222.3%22 opacity=%220.4%22/><circle cx=%221190%22 cy=%22605%22 r=%220.8%22 opacity=%220.6%22/><circle cx=%221075%22 cy=%22595%22 r=%221%22 opacity=%220.4%22/><circle cx=%221358%22 cy=%22821%22 r=%221.6%22 opacity=%220.6%22/><circle cx=%2239%22 cy=%22531%22 r=%220.8%22 opacity=%220.9%22/><circle cx=%22750%22 cy=%22296%22 r=%221.2%22 opacity=%220.6%22/><circle cx=%2239%22 cy=%22895%22 r=%221.6%22 opacity=%220.4%22/><circle cx=%22215%22 cy=%22313%22 r=%221%22 opacity=%220.9%22/><circle cx=%2232%22 cy=%22831%22 r=%221.6%22 opacity=%220.4%22/><circle cx=%22841%22 cy=%22652%22 r=%221.6%22 opacity=%220.6%22/><circle cx=%22426%22 cy=%22910%22 r=%222.3%22 opacity=%220.9%22/><circle cx=%22151%22 cy=%225%22 r=%221.2%22 opacity=%220.4%22/><circle cx=%22763%22 cy=%22313%22 r=%220.8%22 opacity=%220.4%22/><circle cx=%221546%22 cy=%22502%22 r=%221%22 opacity=%220.4%22/><circle cx=%221170%22 cy=%22382%22 r=%221.6%22 opacity=%220.9%22/><circle cx=%22948%22 cy=%22143%22 r=%221.2%22 opacity=%220.6%22/><circle cx=%22249%22 cy=%22260%22 r=%220.8%22 opacity=%220.4%22/><circle cx=%22164%22 cy=%22631%22 r=%221.2%22 opacity=%220.9%22/><circle cx=%22800%22 cy=%22982%22 r=%221%22 opacity=%220.9%22/><circle cx=%22215%22 cy=%2225%22 r=%222.3%22 opacity=%220.9%22/><circle cx=%22963%22 cy=%22795%22 r=%220.8%22 opacity=%220.9%22/><circle cx=%221445%22 cy=%22509%22 r=%221.2%22 opacity=%220.6%22/><circle cx=%22936%22 cy=%22144%22 r=%221.2%22 opacity=%220.6%22/><circle cx=%22991%22 cy=%22538%22 r=%221.6%22 opacity=%220.9%22/><circle cx=%221490%22 cy=%22823%22 r=%221.6%22 opacity=%220.6%22/><circle cx=%221393%22 cy=%22303%22 r=%221.6%22 opacity=%220.4%22/><circle cx=%22320%22 cy=%22500%22 r=%222.3%22 opacity=%220.6%22/><circle cx=%221123%22 cy=%22437%22 r=%220.8%22 opacity=%220.9%22/><circle cx=%221490%22 cy=%22837%22 r=%222.3%22 opacity=%220.4%22/><circle cx=%22145%22 cy=%22364%22 r=%221%22 opacity=%220.9%22/><circle cx=%22300%22 cy=%22825%22 r=%221.6%22 opacity=%220.4%22/><circle cx=%22176%22 cy=%22933%22 r=%220.8%22 opacity=%220.4%22/><circle cx=%22606%22 cy=%22399%22 r=%221%22 opacity=%220.9%22/><circle cx=%221373%22 cy=%22906%22 r=%221.2%22 opacity=%220.6%22/><circle cx=%22353%22 cy=%22536%22 r=%221.2%22 opacity=%220.4%22/><circle cx=%22319%22 cy=%22553%22 r=%221.6%22 opacity=%220.4%22/><circle cx=%22673%22 cy=%22528%22 r=%221%22 opacity=%220.9%22/><circle cx=%221053%22 cy=%22263%22 r=%221%22 opacity=%220.4%22/><circle cx=%22944%22 cy=%22970%22 r=%221%22 opacity=%220.6%22/><circle cx=%22734%22 cy=%22801%22 r=%222.3%22 opacity=%220.9%22/><circle cx=%22296%22 cy=%22477%22 r=%221.6%22 opacity=%220.9%22/><circle cx=%2260%22 cy=%22829%22 r=%222.3%22 opacity=%220.6%22/><circle cx=%221508%22 cy=%22184%22 r=%221.6%22 opacity=%220.9%22/><circle cx=%22109%22 cy=%22494%22 r=%221.2%22 opacity=%220.6%22/><circle cx=%22519%22 cy=%22727%22 r=%221.6%22 opacity=%220.9%22/><circle cx=%221326%22 cy=%22483%22 r=%221.2%22 opacity=%220.9%22/><circle cx=%22677%22 cy=%22730%22 r=%220.8%22 opacity=%220.9%22/><circle cx=%22460%22 cy=%22545%22 r=%222.3%22 opacity=%220.4%22/><circle cx=%22824%22 cy=%22835%22 r=%221.6%22 opacity=%220.9%22/><circle cx=%2223%22 cy=%22320%22 r=%221.6%22 opacity=%220.9%22/><circle cx=%221457%22 cy=%22928%22 r=%221.6%22 opacity=%220.9%22/><circle cx=%22363%22 cy=%22835%22 r=%220.8%22 opacity=%220.4%22/><circle cx=%22825%22 cy=%22965%22 r=%221%22 opacity=%220.9%22/><circle cx=%221165%22 cy=%22620%22 r=%221.6%22 opacity=%220.4%22/><circle cx=%22205%22 cy=%22399%22 r=%222.3%22 opacity=%220.4%22/><circle cx=%22561%22 cy=%22762%22 r=%222.3%22 opacity=%220.9%22/><circle cx=%22392%22 cy=%22501%22 r=%222.3%22 opacity=%220.4%22/><circle cx=%2217%22 cy=%22627%22 r=%221.6%22 opacity=%220.6%22/><circle cx=%22519%22 cy=%22525%22 r=%222.3%22 opacity=%220.4%22/><circle cx=%22956%22 cy=%22729%22 r=%221%22 opacity=%220.4%22/><circle cx=%22717%22 cy=%223%22 r=%221.6%22 opacity=%220.9%22/><circle cx=%221370%22 cy=%22674%22 r=%220.8%22 opacity=%220.9%22/><circle cx=%22993%22 cy=%22947%22 r=%221.2%22 opacity=%220.6%22/><circle cx=%22546%22 cy=%22898%22 r=%222.3%22 opacity=%220.6%22/><circle cx=%2256%22 cy=%2281%22 r=%222.3%22 opacity=%220.6%22/><circle cx=%22355%22 cy=%22777%22 r=%221.6%22 opacity=%220.6%22/><circle cx=%221382%22 cy=%22640%22 r=%221%22 opacity=%220.4%22/><circle cx=%22332%22 cy=%22511%22 r=%221.6%22 opacity=%220.6%22/><circle cx=%221383%22 cy=%22301%22 r=%221%22 opacity=%220.4%22/><circle cx=%22578%22 cy=%22570%22 r=%221.6%22 opacity=%220.4%22/><circle cx=%22750%22 cy=%2234%22 r=%222.3%22 opacity=%220.6%22/><circle cx=%221155%22 cy=%22453%22 r=%221%22 opacity=%220.9%22/><circle cx=%22631%22 cy=%22510%22 r=%221%22 opacity=%220.6%22/><circle cx=%221412%22 cy=%22551%22 r=%221.2%22 opacity=%220.4%22/><circle cx=%22528%22 cy=%22844%22 r=%221.2%22 opacity=%220.6%22/><circle cx=%22683%22 cy=%22661%22 r=%221.2%22 opacity=%220.9%22/><circle cx=%221316%22 cy=%22402%22 r=%222.3%22 opacity=%220.4%22/><circle cx=%221041%22 cy=%22648%22 r=%221%22 opacity=%220.6%22/><circle cx=%221221%22 cy=%22543%22 r=%221%22 opacity=%220.9%22/><circle cx=%221287%22 cy=%2291%22 r=%221.2%22 opacity=%220.4%22/><circle cx=%22477%22 cy=%22972%22 r=%221.6%22 opacity=%220.9%22/><circle cx=%22475%22 cy=%22535%22 r=%221.2%22 opacity=%220.4%22/><circle cx=%22229%22 cy=%22114%22 r=%221.6%22 opacity=%220.6%22/><circle cx=%22437%22 cy=%22326%22 r=%221.2%22 opacity=%220.4%22/><circle cx=%22685%22 cy=%22468%22 r=%221.2%22 opacity=%220.4%22/><circle cx=%221019%22 cy=%22452%22 r=%221.2%22 opacity=%220.6%22/><circle cx=%22274%22 cy=%22943%22 r=%221.6%22 opacity=%220.9%22/><circle cx=%22442%22 cy=%22951%22 r=%221.2%22 opacity=%220.6%22/><circle cx=%22325%22 cy=%22101%22 r=%221%22 opacity=%220.6%22/><circle cx=%22388%22 cy=%22770%22 r=%221.2%22 opacity=%220.4%22/><circle cx=%22729%22 cy=%22143%22 r=%221%22 opacity=%220.4%22/><circle cx=%22550%22 cy=%22827%22 r=%222.3%22 opacity=%220.9%22/><circle cx=%22774%22 cy=%22409%22 r=%221.2%22 opacity=%220.6%22/><circle cx=%221474%22 cy=%22948%22 r=%222.3%22 opacity=%220.9%22/><circle cx=%221189%22 cy=%22706%22 r=%221.2%22 opacity=%220.9%22/><circle cx=%22818%22 cy=%22769%22 r=%221.2%22 opacity=%220.9%22/><circle cx=%221274%22 cy=%22652%22 r=%220.8%22 opacity=%220.6%22/><circle cx=%22631%22 cy=%22404%22 r=%221.6%22 opacity=%220.4%22/><circle cx=%22528%22 cy=%22980%22 r=%221.2%22 opacity=%220.6%22/><circle cx=%22976%22 cy=%2289%22 r=%221%22 opacity=%220.6%22/></g></svg>") center/cover}
+.khh.wall-dawn, .khh .wall-dawn{background:linear-gradient(160deg,#3b4a86,#a8668f 52%,#eba27c)}
