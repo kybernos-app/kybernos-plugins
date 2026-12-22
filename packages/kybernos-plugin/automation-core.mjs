@@ -23,6 +23,9 @@ const PHONE_PLATFORMS = ['android', 'ios']
 /** The core automations made for a computer and never made by itself on a phone: a night run of the memory tidy would cost a phone's battery and a small
  * model's turn for lessons and notes that live on the computer; nobody chose it there. A phone that already holds one keeps it ('exists'). */
 export const CORE_NOT_ON_PHONE = [CORE_MEMORY_TIDY, CORE_KABY_REVIEW]
+/** Nor on a cloud computer: every run there is paid from the person's credit and wakes the machine. Made by themselves, the two spent about $0.45 on each new
+ * computer before anyone had asked for anything (acceptance pass of 2026-12-22, R22-01 and R22-16). The person adds them from their cards; one already there stays. */
+export const CORE_NOT_IN_CLOUD = [CORE_MEMORY_TIDY, CORE_KABY_REVIEW]
 
 /** The ledger's file name, next to tasks.json. */
 export const CORE_LEDGER_FILE = 'core-automations.json'
@@ -128,17 +131,19 @@ export const coreLedgerParse = (text) => {
 
 /**
  * What to do for one core automation: `exists` (a task carries it), `deleted` (the ledger says it was made or deleted
- * once, and the person removed it since), `not-on-phone` (nothing made, nothing recorded: see CORE_NOT_ON_PHONE), or `create`.
+ * once, and the person removed it since), `not-on-phone` or `not-in-cloud` (nothing made, nothing recorded: see CORE_NOT_ON_PHONE and CORE_NOT_IN_CLOUD), or `create`.
  * @param {unknown[]} tasks the stored tasks
  * @param {object} ledger a parsed ledger
  * @param {string} id a core id
  * @param {string} [platform] `process.platform` of this engine
+ * @param {boolean} [cloud] whether this engine runs on a cloud computer
  */
-export const corePlan = (tasks, ledger, id, platform) => {
+export const corePlan = (tasks, ledger, id, platform, cloud = false) => {
   if ((Array.isArray(tasks) ? tasks : []).some((t) => coreOf(t) === id)) return 'exists'
   const entry = plain(ledger) === true && plain(ledger[id]) === true ? ledger[id] : null
   if (entry !== null && (typeof entry.seededAt === 'string' || typeof entry.deletedAt === 'string')) return 'deleted'
   if (PHONE_PLATFORMS.indexOf(platform) >= 0 && CORE_NOT_ON_PHONE.indexOf(id) >= 0) return 'not-on-phone'
+  if (cloud === true && CORE_NOT_IN_CLOUD.indexOf(id) >= 0) return 'not-in-cloud'
   return 'create'
 }
 

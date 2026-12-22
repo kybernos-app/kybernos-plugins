@@ -60,7 +60,7 @@ import { mountAutomationTools } from './automation-tools.mjs'
 import { mountTeamCreateTool } from './team-create-tool.mjs'
 import { BUILTIN_APPS, handlePinnedAppsRequest, registerPinnedAppsTools } from './pinned-apps.mjs'
 import { handleCrmRequest, registerCrmTools, syncAssetEventsToCrm } from './crm-store.mjs'
-import { fetchAssetEventRecording, registerAssetsTools } from './assets-tools.mjs'
+import { fetchAssetEventRecording, onCloudComputer, registerAssetsTools } from './assets-tools.mjs'
 import { CORE_IDS as AUTO_CORE_IDS, CORE_LEDGER_FILE as AUTO_CORE_LEDGER_FILE, coreTaskInput as autoCoreTaskInput, coreOf as autoCoreOf, coreLedgerParse as autoCoreLedgerParse, corePlan as autoCorePlan, coreLedgerWith as autoCoreLedgerWith } from './automation-core.mjs'
 import { reminderInput as autoRemindInput, reminderRefusal as autoRemindRefusal, sameReminder as autoRemindSame, mountNativeReminderDenial, mountReminderAsk, REMIND_RECIPE as AUTO_REMIND_RECIPE } from './automation-remind.mjs'
 // Three modules of other batches (the static gate, the trial and its proof, the initiative queue). NAMESPACE imports and
@@ -4066,7 +4066,7 @@ function boot(ctx) {
         await kbTasksMutate(async (tasks) => {
           const lg = await kbCoreLedgerRead()
           if (lg.ok !== true) { try { console.error('[kybers] core automation ' + core + ': ' + AUTO_CORE_LEDGER_FILE + ' unreadable, nothing made') } catch (e) { /* console */ } return }
-          const plan = autoCorePlan(tasks, lg.ledger, core, process.platform)
+          const plan = autoCorePlan(tasks, lg.ledger, core, process.platform, onCloudComputer())
           if (plan === 'exists') { mark = lg.ledger[core] === undefined || typeof lg.ledger[core].seededAt !== 'string'; return }
           if (plan !== 'create') return
           const clean = kbSanitizeTaskInput(autoCoreTaskInput(core))

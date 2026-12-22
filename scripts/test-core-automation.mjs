@@ -119,6 +119,15 @@ const machineTz = Intl.DateTimeFormat().resolvedOptions().timeZone
   eq('a fresh store on a phone: no core automation is made, and no ledger is written', [cores(home).length, ledgerOf(home)], [0, null])
 }
 
+// On a cloud computer, or a machine kept ready to become one, every run is paid by the person: nothing is made by itself (R22-01, R22-16).
+for (const name of ['KYBERNOS_COMPUTER_ID', 'KYBERNOS_POOL_SLOT']) {
+  const home = newHome('cloud-' + name.toLowerCase())
+  process.env[name] = 'x1'
+  try { await boot(home) } finally { delete process.env[name] }
+  eq('a fresh store with ' + name + ': no core automation is made, and no ledger is written', [cores(home).length, ledgerOf(home)], [0, null])
+}
+eq('the plan in the cloud: one already there stays, a deletion is still a deletion', [core.corePlan([{ core: 'memory-tidy' }], {}, 'memory-tidy', 'linux', true), core.corePlan([], { 'memory-tidy': { deletedAt: 'x' } }, 'memory-tidy', 'linux', true), core.corePlan([], {}, 'kaby-review', 'linux', true)], ['exists', 'deleted', 'not-in-cloud'])
+
 {
   const home = newHome('fresh')
   const h = await boot(home)
