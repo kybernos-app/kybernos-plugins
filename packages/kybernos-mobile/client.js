@@ -19,7 +19,20 @@
 //
 // CONTRACT OF THE RUNNER: the factory must RETURN a plugin object (`apply`). On any failure it returns a disabled one:
 // the GUI is preserved.
-window.__ModuleLoader__.load({
+window.__ModuleLoader__.load(((m) => {
+  // A fault here disables this plugin, never the page (AGENTS.md rule 2; test-client-factory-guard.mjs).
+  const make = m.factory
+  const off = (e) => { try { console.error('[' + m.id + '] load failed: plugin disabled, GUI preserved', e) } catch (e2) { /* no console */ } }
+  m.factory = (...given) => {
+    try {
+      const made = make(...given)
+      const start = made.apply
+      if (typeof start === 'function') made.apply = function (...ctx) { try { return start.apply(this, ctx) } catch (e) { off(e) } }
+      return made
+    } catch (e) { off(e); return { apply () { /* disabled after a load error */ } } }
+  }
+  return m
+})({
   id: '@local/kybernos-mobile',
   factory(require) {
     try {
@@ -4483,4 +4496,4 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
       return { name: 'kybernos-mobile', apply () {} }
     }
   }
-})
+}))

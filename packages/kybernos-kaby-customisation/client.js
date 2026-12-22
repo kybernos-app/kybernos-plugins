@@ -23,7 +23,20 @@
 // Everything is wrapped in try/catch: this page is optional, never the reason another page fails to load.
 // ═══════════════════════════════════════════════════════
 
-window.__ModuleLoader__.load({
+window.__ModuleLoader__.load(((m) => {
+  // A fault here disables this plugin, never the page (AGENTS.md rule 2; test-client-factory-guard.mjs).
+  const make = m.factory
+  const off = (e) => { try { console.error('[' + m.id + '] load failed: plugin disabled, GUI preserved', e) } catch (e2) { /* no console */ } }
+  m.factory = (...given) => {
+    try {
+      const made = make(...given)
+      const start = made.apply
+      if (typeof start === 'function') made.apply = function (...ctx) { try { return start.apply(this, ctx) } catch (e) { off(e) } }
+      return made
+    } catch (e) { off(e); return { apply () { /* disabled after a load error */ } } }
+  }
+  return m
+})({
   id: '@local/kybernos-kaby-customisation',
   factory: (require) => {
     const NAME = 'kybernos-kaby-customisation'
@@ -1491,4 +1504,4 @@ const readWake = async () => {
       __test: { summary, buildPanel, openKaby, EMBED_SECTIONS, buildCards, fill, draftOf, draftPreset, presetOrder, mandateChip, mandateProblem, whereChip, dateText, presetLabel, PRESET_ORDER, MANDATE, TASKS, NATIVE, LOAD, WAKE_CRON, wakePrompt, wakeInput, wakeTaskOf, wakeApproved, wakeChip, wakeProblem, readWake, prettyVoice, NOVELTY_VOICES, isNovelty, splitVoice, langName, kt, tx, lang, nameText, portraitProblem, portraitPrompt, voicePills, sameVoice, voiceSummary, sampleLine, providerState, publish, store, CSS, NAME_MAX, PILLS_SHOWN, TAB_IDS }
     }
   }
-})
+}))

@@ -18,7 +18,20 @@
 // Canvas 2D partout, zéro dépendance : pas de CDN, pas de node_modules.
 // ═══════════════════════════════════════════════════════════════════════════
 
-window.__ModuleLoader__.load({
+window.__ModuleLoader__.load(((m) => {
+  // A fault here disables this plugin, never the page (AGENTS.md rule 2; test-client-factory-guard.mjs).
+  const make = m.factory
+  const off = (e) => { try { console.error('[' + m.id + '] load failed: plugin disabled, GUI preserved', e) } catch (e2) { /* no console */ } }
+  m.factory = (...given) => {
+    try {
+      const made = make(...given)
+      const start = made.apply
+      if (typeof start === 'function') made.apply = function (...ctx) { try { return start.apply(this, ctx) } catch (e) { off(e) } }
+      return made
+    } catch (e) { off(e); return { apply () { /* disabled after a load error */ } } }
+  }
+  return m
+})({
   id: '@local/kybernos-modeleur',
   factory (require) {
     const React = require('react')
@@ -1501,4 +1514,4 @@ function t(t,e,s){if(t&&t.length){const[n,o]=e,a=Math.PI/180*s,h=Math.cos(a),r=M
       __test: { oublierSiAutre, interroger, vue: () => ({ modele: MODELE, sessionVue: SESSION_VUE, version: ETAT.version, sessionId: SESSION_ID }), poserVue: (modele, sid) => { MODELE = modele; SESSION_VUE = sid; VERSION_VUE = 3; publier({ version: 3, sessionId: sid, total: 1 }) }, titleOf, kt, normaliser2D, normaliser3D, bornes2D, bornes3D, dessiner2D, dessiner3D, construire, DEMOS, makeCam, OPS_2D, OPS_3D, parserChemin, ordonnerFacettes, tracerAnnotations, graineDe, traitsAnn: () => ANN.traits, poserTraits: (t) => { ANN.traits = t }, pinceau: PINCEAU },
     }
   }
-})
+}))

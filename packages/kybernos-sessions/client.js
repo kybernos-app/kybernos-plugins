@@ -20,7 +20,20 @@
 // Settings › General has an English base and a French twin (a pair helper `kt(fr, en)`, French in « tu »).
 // ═══════════════════════════════════════════════════════════════════════════
 
-window.__ModuleLoader__.load({
+window.__ModuleLoader__.load(((m) => {
+  // A fault here disables this plugin, never the page (AGENTS.md rule 2; test-client-factory-guard.mjs).
+  const make = m.factory
+  const off = (e) => { try { console.error('[' + m.id + '] load failed: plugin disabled, GUI preserved', e) } catch (e2) { /* no console */ } }
+  m.factory = (...given) => {
+    try {
+      const made = make(...given)
+      const start = made.apply
+      if (typeof start === 'function') made.apply = function (...ctx) { try { return start.apply(this, ctx) } catch (e) { off(e) } }
+      return made
+    } catch (e) { off(e); return { apply () { /* disabled after a load error */ } } }
+  }
+  return m
+})({
   id: '@local/kybernos-sessions',
   factory (require) {
     const React = require('react')
@@ -3174,4 +3187,4 @@ window.__ModuleLoader__.load({
       apply
     }
   }
-})
+}))

@@ -46174,7 +46174,7 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
         { id: 'voice', titre: kbt('settings.group.voice'), pliable: true, icone: 'voice', mots: ['voix', 'voice'] },
         { id: 'look', titre: kbt('settings.group.look'), pliable: true, icone: 'appearance', mots: ['theme', 'templates', 'langue', 'language'] },
         // Widget moved under System (owner, 2026-12-09); Devices & cloud auto-hides when only hidden remote connection remains.
-        { id: 'devices', titre: kbt('settings.group.devices'), pliable: true, icone: 'servers', mots: ['remote connection', 'ordinateurs distants', 'remote computers', 'android usb'] },
+        { id: 'devices', titre: kbt('settings.group.devices'), pliable: true, icone: 'servers', mots: ['remote connection', 'ordinateurs distants', 'remote computers', 'android usb', 'cloud gpu'] },
         { id: 'system', titre: kbt('settings.group.system'), pliable: true, icone: 'kybernos suite', mots: ['widget', 'journal', 'activity log', 'journal d’activite', 'journal d\'activite', 'kybernos suite', 'plugins', 'listing', 'built-in plugins', 'models', 'plugins kybernos', 'kybernos plugins', 'serveurs', 'servers', 'about', 'a propos'] }
       ]
       // The open group is remembered under one key of its own (the shared fold store keeps booleans, an accordion needs a name).

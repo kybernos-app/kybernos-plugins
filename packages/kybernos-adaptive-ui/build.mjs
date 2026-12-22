@@ -25,9 +25,10 @@ fs.writeFileSync(web + "public/team.css", "/* Built by packages/kybernos-adaptiv
 const { comparison, sales } = await import("./index.js")
 const body = buildSync({ ...opts, entryPoints: ["src/view.jsx"], external: ["react"], format: "cjs" })
   .outputFiles[0].text
+// a fault disables this plugin, never the page (AGENTS.md rule 2, scripts/test-client-factory-guard.mjs)
 fs.writeFileSync(
   "client.js",
-  `window.__ModuleLoader__.load({id:'@local/kybernos-adaptive-ui',factory(require){const module={exports:{}};const kbHelpPill=(h)=>(typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-adaptive-ui' }) : null);${body}\nreturn {inject:['slots','sidebarRightTabs','sidebarRight','sessions','conversation'],apply:module.exports.apply}}});`,
+  `window.__ModuleLoader__.load({id:'@local/kybernos-adaptive-ui',factory(require){const off=(e)=>{try{console.error('[kybernos-adaptive-ui] load failed: plugin disabled, GUI preserved',e)}catch(e2){}};try{const module={exports:{}};const kbHelpPill=(h)=>(typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-adaptive-ui' }) : null);${body}\nreturn {inject:['slots','sidebarRightTabs','sidebarRight','sessions','conversation'],apply(ctx){try{return module.exports.apply(ctx)}catch(e){off(e)}}}}catch(e){off(e);return{apply(){}}}}});`,
 )
 const runs = JSON.parse(fs.readFileSync("live.json", "utf8"))
 const counts = { KabyCard: 0, KabyPatch: 0, Text: 0 }

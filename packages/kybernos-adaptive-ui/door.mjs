@@ -14,6 +14,6 @@ export const door = (ops, { guard = writeGuard, limit } = {}) => async (req, res
     try { body = JSON.parse(await readBody(req, limit)) } catch (e) { if (e?.code === 'too_large') return send(413, { ok: false, error: 'too_large' }) }
     if (!Object.hasOwn(ops, body?.op)) return send(400, { ok: false, error: 'bad_request' })
     const r = await ops[body.op](body)
-    return send(r.ok ? 200 : 502, r)
+    return send(r.ok || r.offered === false ? 200 : 502, r) // « not offered here » is an answer, not a failure
   } catch (e) { return send(500, { ok: false, error: 'error' }) }
 }

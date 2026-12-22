@@ -22,7 +22,20 @@
 // nothing: levels and notes are computed host side.
 // ═══════════════════════════════════════════════════════════════════════════
 
-window.__ModuleLoader__.load({
+window.__ModuleLoader__.load(((m) => {
+  // A fault here disables this plugin, never the page (AGENTS.md rule 2; test-client-factory-guard.mjs).
+  const make = m.factory
+  const off = (e) => { try { console.error('[' + m.id + '] load failed: plugin disabled, GUI preserved', e) } catch (e2) { /* no console */ } }
+  m.factory = (...given) => {
+    try {
+      const made = make(...given)
+      const start = made.apply
+      if (typeof start === 'function') made.apply = function (...ctx) { try { return start.apply(this, ctx) } catch (e) { off(e) } }
+      return made
+    } catch (e) { off(e); return { apply () { /* disabled after a load error */ } } }
+  }
+  return m
+})({
   id: '@local/kybernos-maintenance',
   factory (require) {
     const React = require('react')
@@ -1511,4 +1524,4 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
       __test: { fusionnerSigne, fusionnerOrdinateur, ordinateurFetch, updOrdinateurRun, motOrdinateur, updDialog, modeMiseAJour, updRelancer, updRun, updAttendreRetour, updPublish, progressMaj, fusionnerPromue, stableFetch, updPromuRun, motMaj, ligneVersion, versionPlugin, versionApp, zoneTexte, statutDe, etatValide, lireOuvert, ecrireOuvert, CLE_DETAILS, ID_DETAILS, modeSimple, Page, FR, EN }
     }
   }
-})
+}))

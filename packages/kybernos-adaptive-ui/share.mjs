@@ -17,4 +17,6 @@ export async function share (report, seam = () => globalThis[Symbol.for('kyberno
   return r.status === 202 ? { ok: true } : { ok: false, error: r.error ?? 'status_' + r.status }
 }
 
-export const shareHandler = ({ seam, guard } = {}) => door({ state: () => ({ ok: true }), send: ({ report }) => share(report, seam) }, { guard, limit: 64 * 1024 })
+/** The page asks `state` first. A module that does not send still answers it: with no route at all, the page's question came back as a 405 error (R21-PLG-05). */
+const NOT_OFFERED = { ok: false, offered: false, error: 'not_offered' }
+export const shareHandler = ({ seam, guard, on = true } = {}) => door({ state: () => (on ? { ok: true } : NOT_OFFERED), send: ({ report }) => (on ? share(report, seam) : NOT_OFFERED) }, { guard, limit: 64 * 1024 })

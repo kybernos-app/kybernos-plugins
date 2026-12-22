@@ -31,5 +31,17 @@ try {
   assert.equal((await ask(signed, { op: 'send', report })).status, 502)
   cloud = undefined
   assert.equal((await (await ask(signed, { op: 'send', report })).json()).error, 'not_connected')
+  // R21-PLG-05: a module that does not send says so, and sends nothing whatever it is asked
+  cloud = { version: 1, call: async (path, o) => { calls.push([path, o]); return answer } }
+  const before = calls.length
+  const closed = createServer(shareHandler({ seam: () => cloud, on: false }))
+  await new Promise((resolve) => closed.listen(0, '127.0.0.1', resolve))
+  const there = '127.0.0.1:' + closed.address().port
+  for (const body of [{ op: 'state' }, { op: 'send', report }]) {
+    const r = await fetch('http://' + there + ROUTE, { method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://' + there, cookie: sessionCookie(there) }, body: JSON.stringify(body) })
+    assert.deepEqual([r.status, await r.json()], [200, { ok: false, offered: false, error: 'not_offered' }])
+  }
+  assert.equal(calls.length, before)
+  closed.closeAllConnections(); closed.close()
   console.log('help improve Kybernos: fixed words, signed session, one address, ALL GOOD')
 } finally { server.closeAllConnections(); server.close() }

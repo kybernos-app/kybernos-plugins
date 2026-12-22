@@ -369,7 +369,7 @@ test('a refusal « managed on the website » says it is a team’s and opens the
 test('the page is drawn on <body>, never in the phone app, and a team is sent to the website', () => {
   assert.ok(component.includes("return onBody(h('div', { className: 'kbpay'") && component.includes("'data-kb': 'upgrade-dialog'"))
   assert.ok(/payScreen !== null && inPhoneApp !== true\s*\? h\(PayPage/.test(source))
-  assert.ok(/const openOffers = \(screen, preset\) => \{\s*if \(inPhoneApp === true\) return[\s\S]{0,200}openAccountPage\('plan', entry\.id\)/.test(source))
+  assert.ok(/const openOffers = \(screen, preset\) => \{\s*if \(inPhoneApp === true\) \{[^}]*\}[\s\S]{0,300}setFlash\(t\('myaPlanWeb'\)\); return\s*\}[\s\S]{0,200}openAccountPage\('plan', entry\.id\)/.test(source))
 })
 
 console.log('\nkybernos-cloud offers and payment page — ' + passed + ' checks OK')

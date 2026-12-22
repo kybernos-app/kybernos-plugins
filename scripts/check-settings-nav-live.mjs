@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Checks the Settings menu against the REAL GUI: General and the person's own pages at the root (My account, Referral, Remote control,
-// Kybernos Connect: no fold, owner 2026-12-06), then the folds (an accordion: one group open at a time), the group of
+// Kybernos Connect: no fold, owner 2026-12-06; the models, routing, usage and calls pages, owner 2026-12-09), then the folds (an accordion: one group open at a time), the group of
 // the page you are on opens by itself, the choice is remembered, a header never takes a tap for « a page was picked », About closes the
 // list, and tab names are one notch smaller than the shell's.
 //
@@ -28,11 +28,11 @@ const live = await openLivePage({ width: 1500, height: 950 }).catch((e) => { con
 const { page } = live
 const ev = async (js) => { const r = await page.evalJs(js, 8000); return r.err ? null : r.val }
 const click = async (x, y) => { for (const t of ['mouseMoved', 'mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type: t, x, y, button: 'left', clickCount: 1 }) }
-const GROUPS = ['Models & routing', 'Agents', 'Skills & tools', 'Memory & context', 'Voice & calls', 'Interface', 'Devices & cloud', 'System']
+const GROUPS = ['Agents', 'Skills & tools', 'Memory & context', 'Voice & calls', 'Interface', 'Devices & cloud', 'System']
 // Devices & cloud is not drawn when neither of its pages (DSH's remote connection, the widget) is there.
 const OPTIONAL_GROUPS = ['Devices & cloud']
 // The pages drawn at the root, above the folds, each only when its plugin is there (General always is, and first).
-const ROOT = ['General', 'My workspace', 'My account', 'Referral', 'Remote control', 'Kybernos Connect', 'Kybernos app']
+const ROOT = ['General', 'My workspace', 'My account', 'Referral', 'Remote control', 'Kybernos Connect', 'Kybernos app', 'AI Providers and Models', 'AI Routing', 'Personal data', 'Usage', 'Audio & Video Calls']
 // The menu as drawn: rows that have a height, top to bottom. Headers carry their open state, cells their page.
 const SEE = `(() => {
   const list = [...document.querySelectorAll('[class*="navList"]')].find((l) => l.querySelector('[class*="navCell"]'))
@@ -53,7 +53,7 @@ try {
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] })
   await waitFor(page, `document.readyState === 'complete'`, 15000); await sleep(2500)
   if (await openSettings(page, { minCells: 3, fold: 'keep' }) !== true) { console.error('○ inconclusive: the Settings dialog did not open (is the GUI loaded?)'); process.exit(3) }
-  await waitFor(page, `document.querySelectorAll('[data-kb="settings-group"]').length >= 7`, 12000)
+  await waitFor(page, `document.querySelectorAll('[data-kb="settings-group"]').length >= 6`, 12000)
   await sleep(1200)
 
   console.log('the groups')
@@ -109,18 +109,18 @@ try {
   await press('Interface', true)
   m = await see()
   check('shutting the group of the page you are on hides its pages but keeps the header drawn stronger: you still see where you are', m.rows.length === SHUT && m.rows.find((r) => r.head && r.t === 'Interface').here === true && m.rows.find((r) => r.head && r.t === 'Interface').open === false, { shut: SHUT, rows: m.rows.map((r) => r.t + (r.here ? '*' : '') + (r.open ? '+' : '')) })
-  await ev(`(() => { const c = [...document.querySelectorAll('[class*="navCell"]')].find((e) => (e.textContent || '').trim() === 'Usage'); if (c) c.click() })()`)
+  await ev(`(() => { const c = [...document.querySelectorAll('[class*="navCell"]')].find((e) => (e.textContent || '').trim() === 'Vault'); if (c) c.click() })()`)
   await sleep(900)
   m = await see()
-  check('landing on a page of a shut group (a deep link, a help pointer: its cell is pressed while hidden) opens that group', m.rows.some((r) => r.cur && r.t === 'Usage') && m.rows.find((r) => r.head && r.t === 'Models & routing').open === true, m.rows.map((r) => r.t))
+  check('landing on a page of a shut group (a deep link, a help pointer: its cell is pressed while hidden) opens that group', m.rows.some((r) => r.cur && r.t === 'Vault') && m.rows.find((r) => r.head && r.t === 'Skills & tools').open === true, m.rows.map((r) => r.t))
   if (shotsDir !== null) await page.shot(shotsDir + '/nav-2-landed.png')
   await page.send('Page.reload', { ignoreCache: true })
   await sleep(3500)
   if (await openSettings(page, { minCells: 3, fold: 'keep' }) !== true) { console.error('○ inconclusive: the dialog did not reopen after the reload'); process.exit(3) }
-  await waitFor(page, `document.querySelectorAll('[data-kb="settings-group"]').length >= 7`, 12000)
+  await waitFor(page, `document.querySelectorAll('[data-kb="settings-group"]').length >= 6`, 12000)
   await sleep(1200)
   m = await see()
-  check('the open group survives a reload (the browser remembers it)', m.rows.find((r) => r.head && r.t === 'Models & routing').open === true || m.open === 'models', m.open)
+  check('the open group survives a reload (the browser remembers it)', m.rows.find((r) => r.head && r.t === 'Skills & tools').open === true || m.open === 'tools', m.open)
 } finally { await live.close() }
 
 console.log('\n' + (fail === 0 ? 'ALL GREEN' : String(fail) + ' FAILED') + ' (' + String(pass + fail) + ' checks)')

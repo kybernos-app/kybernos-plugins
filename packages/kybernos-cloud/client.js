@@ -12,7 +12,20 @@
 // /kybernos-cloud/*, which alone hold the `kys-…` token (0600 file,
 // ~/.dsh/kybernos-cloud.json). The password is typed in the BROWSER,
 // on the page served by Kybernos — never here.
-window.__ModuleLoader__.load({
+window.__ModuleLoader__.load(((m) => {
+  // A fault here disables this plugin, never the page (AGENTS.md rule 2; test-client-factory-guard.mjs).
+  const make = m.factory
+  const off = (e) => { try { console.error('[' + m.id + '] load failed: plugin disabled, GUI preserved', e) } catch (e2) { /* no console */ } }
+  m.factory = (...given) => {
+    try {
+      const made = make(...given)
+      const start = made.apply
+      if (typeof start === 'function') made.apply = function (...ctx) { try { return start.apply(this, ctx) } catch (e) { off(e) } }
+      return made
+    } catch (e) { off(e); return { apply () { /* disabled after a load error */ } } }
+  }
+  return m
+})({
   id: '@local/kybernos-cloud',
   factory(require) {
     const React = require('react')
@@ -7781,7 +7794,11 @@ ${PADLOCK_CSS}
             }
             try { navigator.clipboard.writeText(text).then(() => pageToast(done), failed) } catch (e) { failed() }
           }
-          const share = (url) => { try { navigator.share({ title: 'Kybernos', text: t('rfpShareText'), url }).catch(() => null) } catch (e) { /* refused: the link is on the page */ } }
+          // The system refused to open its share sheet: the link is copied instead, and it is said (R21-PLG-04). `AbortError` is the person closing the sheet.
+          const share = (url) => {
+            const refused = (e) => { if (e === null || e === undefined || e.name !== 'AbortError') copy(url, linkRef, t('rfpCopiedLink')) }
+            try { navigator.share({ title: 'Kybernos', text: t('rfpShareText'), url }).catch(refused) } catch (e) { refused(e) }
+          }
           const use = () => {
             if (sending === true) return
             const code = typed.trim()
@@ -7931,4 +7948,4 @@ ${PADLOCK_CSS}
       },
     }
   },
-})
+}))

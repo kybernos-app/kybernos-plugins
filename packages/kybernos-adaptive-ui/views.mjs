@@ -130,8 +130,8 @@ function mountPhone (ctx, web) {
   }, 'kybernos-adaptive-ui: widgets to the phone')
 }
 
-function mountShare (ctx, web) {
-  const off = web.register({ kind: 'exact', path: SHARE_ROUTE, handler: shareHandler() })
+function mountShare (ctx, web, on) {
+  const off = web.register({ kind: 'exact', path: SHARE_ROUTE, handler: shareHandler({ on }) })
   if (typeof off === 'function') ctx.effect(() => off, 'kybernos-adaptive-ui: ' + SHARE_ROUTE)
 }
 
@@ -160,7 +160,7 @@ export function mountViews (ctx, config) {
       if (typeof off === 'function') ctx.effect(() => off, 'kybernos-adaptive-ui: ' + path)
     }
   }
-  const start = (web) => { mount(web); if (phoneOffered(config)) mountPhone(ctx, web); if (shareOffered(config)) mountShare(ctx, web) }
+  const start = (web) => { mount(web); if (phoneOffered(config)) mountPhone(ctx, web); mountShare(ctx, web, shareOffered(config)) }
   const web = ctx.get('webServer')
   if (web !== undefined && web !== null) start(web)
   else ctx.inject(['webServer'], (c) => start(c.get('webServer')))

@@ -18,7 +18,20 @@
 //   writes it (measured), so a saved MCP server needs no restart: the row shows
 //   what DSH says of it (loaded, how many tools) and asks again while it loads.
 // ═══════════════════════════════════════════════════════════════════════════
-window.__ModuleLoader__.load({
+window.__ModuleLoader__.load(((m) => {
+  // A fault here disables this plugin, never the page (AGENTS.md rule 2; test-client-factory-guard.mjs).
+  const make = m.factory
+  const off = (e) => { try { console.error('[' + m.id + '] load failed: plugin disabled, GUI preserved', e) } catch (e2) { /* no console */ } }
+  m.factory = (...given) => {
+    try {
+      const made = make(...given)
+      const start = made.apply
+      if (typeof start === 'function') made.apply = function (...ctx) { try { return start.apply(this, ctx) } catch (e) { off(e) } }
+      return made
+    } catch (e) { off(e); return { apply () { /* disabled after a load error */ } } }
+  }
+  return m
+})({
   id: '@local/kybernos-composio',
   factory(require) {
     const React = require('react')
@@ -3948,4 +3961,4 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
       composio: { needOffMap: kbCpNeedOffMap, needWho: kbCpNeedWho, needLossKey: kbCpNeedLossKey, needDismiss: kbCpNeedDismiss, needOff: kbCpNeedOff, yoursHas: kbCpYoursHas, firstTab: kbCpFirstTab, yoursClean: kbCpYoursClean, yoursSnap: kbCpYoursSnap, yoursApps: kbCpYoursApps, needView: kbCpNeedView, modeEffective: kbCpModeEffective, providerEffective: kbCpProviderEffective, cloudView: kbCpCloudView, cloudMerge: kbCpCloudMerge, cloudErr: kbCpCloudErr, connState: kbCpConnState, connActions: kbCpConnActions, failedText: kbCpFailedText, appsMatch: kbCpAppsMatch, fullRows: kbCpFullRows, topCats: kbCpTopCats, logoUrl: kbCpLogoUrl, modeGet: kbCpModeGet, modeSet: kbCpModeSet, page: ComposioPage, settingsPage: ComposioSettingsPage, hostIsOld: kbCpHostIsOld, getLink: kbCpGetLink, saveLink: kbCpSaveLink, event: 'kbcp-key', webUrl: kbCpWebUrl, carteHtml: carteHtml, carteAccepter: carteAccepter, carteAcceptMax: CARTE_ACCEPT_MAX, match: kbCpMatch, joinArgs: kbCpJoinArgs, t: kbt, errText: kbCpErrText, keyState: kbCpKeyState, testErr: kbCpTestErr, statusOf: kbCpStatusOf, importParse: kbCpImportParse, httpUrl: kbCpHttpUrl, tN: kbtN, importBody: kbCpImportBody, safeName: kbCpSafeName, targetOf: kbCpTargetOf, formOf: kbCpFormOf, bodyOf: kbCpBodyOf },
     }
   },
-})
+}))
