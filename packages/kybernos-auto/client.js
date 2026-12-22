@@ -1972,10 +1972,17 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         if (sid === '') return undefined
         let parti = false
-        const lire = () => lireWhy(sid).then((j) => { if (!parti) setRec(j && j.decision ? j.decision : null) })
-        lire()
-        const tic = setInterval(lire, 2500)
-        return () => { parti = true; clearInterval(tic) }
+        // Every chat has this bar, a demo is rare: a chat that is not one is asked again every 15 seconds, and never before the last answer (R22-24).
+        let tic = 0
+        const lire = async () => {
+          const j = await lireWhy(sid).catch(() => null)
+          if (parti) return
+          const d = j && j.decision ? j.decision : null
+          setRec(d)
+          tic = setTimeout(lire, d !== null && d.demo !== null && typeof d.demo === 'object' ? 2500 : 15000)
+        }
+        void lire()
+        return () => { parti = true; clearTimeout(tic) }
       }, [sid])
       const demo = rec !== null && rec.demo !== null && typeof rec.demo === 'object' ? rec.demo : null
       React.useEffect(() => {

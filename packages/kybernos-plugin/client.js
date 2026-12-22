@@ -19781,12 +19781,17 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       React.useEffect(() => {
         if (sid === '') return undefined
         let dead = false
+        let asking = false // never a second question before the answer: on a slow line they piled up (R22-24)
+        let turn = 0
         st.disposed = false
         const poll = async () => {
           if (dead || st.busy === true || st.phase === 'working') return
           const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden'
           if (hidden) { if (st.req !== null) dropReq(st.req); return }
-          const j = await kbdPost('claim', { sessionId: sid, clientId: clientId })
+          if (asking) return
+          asking = true
+          let j = null
+          try { j = await kbdPost('claim', { sessionId: sid, clientId: clientId }) } finally { asking = false }
           if (dead || st.busy === true || st.phase === 'working') return
           if (j === null || j === undefined || j.ok !== true || document.visibilityState === 'hidden') { if (st.req !== null) dropReq(st.req); return }
           if (j.pending !== null && j.pending !== undefined) {
@@ -19799,7 +19804,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           }
         }
         void poll()
-        const iv = setInterval(() => { void poll() }, 2000)
+        // A request on screen is held by a lease of 4 seconds: asked again every 2. Otherwise nothing is waiting and every 4 is enough.
+        const iv = setInterval(() => { turn += 1; if (st.req !== null || turn % 2 === 0) void poll() }, 2000)
         const onVis = () => {
           if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
             if (st.phase === 'working') abortActive()
