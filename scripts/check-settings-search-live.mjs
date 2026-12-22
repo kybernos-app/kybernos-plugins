@@ -170,7 +170,7 @@ try {
     for (const k of KEYS) {
       const rows = KB_SS_INDEX.filter((r) => r[0] === k)
       const pressed = await ev(`(() => { const c = [...document.querySelectorAll('[class*="navList"] [data-kb-t]')].find((x) => x.dataset.kbT === ${JSON.stringify(k)}); if (!c) return false; c.click(); return true })()`)
-      if (pressed !== true) { skipped.push(k + ' (not in the menu)'); continue } // a page the menu does not have gives no result either: kbSsSearch reads the menu
+      if (pressed !== true) { if (args.indexOf('--frozen') >= 0) { skipped.push(k); continue } missing.push(k + ': no such page in the menu'); continue }
       await sleep(1400)
       // The Theme page opens on its simple view (the look studio); the editor with the tabs is folded under it, and the studio has chips of its own that share some of the tabs' names.
       if (k === 'theme') await openThemeAdvanced(page)
