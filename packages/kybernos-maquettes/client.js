@@ -737,6 +737,7 @@ window.__ModuleLoader__.load({
           }
 
           const title = h('header', { className: 'kb6-headrow' }, h('div', { className: 'kb6-titlerow kbmq-titlerow' },
+            typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Home ? h(window.__KB_MODULE__.Home) : null,
             session !== null ? h('button', { type: 'button', className: 'kbmq-ib', 'data-kb': 'maquettes-back', title: kt('Retour à la liste', 'Back to the list'), 'aria-label': kt('Retour à la liste', 'Back to the list'), onClick: () => { setSession(null); refresh() } }, h(Icon, { d: ICON.back, size: 18 })) : null,
             h('h1', { className: 'kb6-title' }, session !== null ? session.name : kt('Maquettes', 'Mockups')),
             session === null ? help() : null))

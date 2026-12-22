@@ -89,4 +89,8 @@ function run (Component) { // eslint-disable-line no-unused-vars
   // A link of a mock-up goes to another one: the page around the frame decides.
   document.addEventListener('click', (e) => { const a = e.target.closest?.('a[href]'); if (!a) return; e.preventDefault(); const to = /([\w-]+)\.dc\.html/.exec(a.getAttribute('href')); if (to) parent.postMessage({ kbDemo: to[1] }, '*') })
   document.addEventListener('submit', (e) => e.preventDefault())
+  // The frame allows no form, so the browser never says « submit »: the button and the Enter key say it.
+  const submit = (e, form) => { e.preventDefault(); if (form.reportValidity()) form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) }
+  document.addEventListener('click', (e) => { const b = e.target.closest?.('button'); if (b?.form && b.type === 'submit') submit(e, b.form) })
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.target.tagName === 'INPUT' && e.target.form) submit(e, e.target.form) })
 }

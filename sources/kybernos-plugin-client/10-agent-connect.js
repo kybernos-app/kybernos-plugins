@@ -1463,6 +1463,7 @@
         h('div', { className: 'kb6-headrow' },
           h('div', { className: 'kb6-headcol' },
             h('div', { className: 'kb6-titlerow' },
+              h(KbHomeButton),
               h('h1', { className: 'kb6-title' }, kbDomainTitle('aiteams', kbt('kbui.kybers'))),
               h(KbHelpButton, { open: helpOpen === true, dataKb: 'kybers-help', title: kbt('kbui.kybers.vs.at'), onClick: () => setHelpOpen(helpOpen !== true) }))),
           // Barre « épurée » (maquette v2) : dans la rangée d'en-tête, à droite

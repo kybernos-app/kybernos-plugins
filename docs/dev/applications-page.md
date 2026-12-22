@@ -23,9 +23,25 @@ the module has no data yet (the tile then says « To create »).
 
 ## One module, one page
 
-A tile opens its module **alone**: no other module shown as a tab. The Tables plugin declares its modules in `MODULES` (`packages/kybernos-db/client.js`): Products, Properties, Issue
-Tracking, Journal, each with the tables it shows. The page keeps the way to the whole app (« See the whole app ») and, when several apps hold the module, the choice of the app.
+A tile opens its module **alone**: no other module shown as a tab. The Tables plugin declares its modules in `MODULES` (`packages/kybernos-db/client.js`): Products, Real estate agency (id `properties`:
+properties, lettings, sales), Issue Tracking, Journal, each with the tables it shows. The page keeps the way to the whole app (« See the whole app ») and, when several apps hold the module, the choice of the app.
 Contacts have one screen, the CRM: when the CRM is linked to an app and present in the menu, that app's Contacts tab opens the CRM (`window.__KB_OPEN__.crm`).
+
+## What every module has at the top
+
+One header, whatever the plugin that draws it: the way home (nine dots), the title, then « Comment », « Ask Kaby » and « ⋯ » at the right. Under it one bar: search, favourites, view switch,
+filters and sort at the left; the page's own buttons at the right (`KbToolbar` with `page: true`; `viewSwitch` and `tools` take the saved views and the filters of a table).
+
+The core gives the shared parts as `window.__KB_MODULE__ = { Home, Comment }`:
+
+- `Home`: the nine dots; opens this page. A header draws it first in its title row, and draws its own arrow only when it is missing (an older core).
+- `Comment({ id, title, target })`: « Comment » on a screen that is not a table. `target` is a React ref: an element, or the frame of an app. `launcher/comments.js` draws it.
+
+« Comment » is one gesture everywhere: press it (or C), click what should change, write, « Send to Kaby » or « Keep for later », « Done » (or Escape) to leave. On a table the remark sits on the
+row and Kaby answers there (kybernos-db, `useComments`). On another screen the remarks are kept in the browser and « Send » opens a chat with them written in it. In a frame we write ourselves
+(`srcdoc`) `FRAME_AGENT` names the thing that was clicked; in an app on its own server only the place of the click is known.
+
+The CRM wears the colours of the chosen theme: the page around it sends them (`tokens` of the `kb-theme` message).
 
 ## Widgets
 

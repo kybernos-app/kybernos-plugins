@@ -10582,7 +10582,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     //   searchPlaceholder, sortOptions[{id,label}], facets{type:{options:[{id,label,count}]}, period:true},
     //   views:['cards','list','calendar','columns','map'], facets.type.label (the heading of the first facet, « Type » by default),
     //   facets.groups:[{id,label,options:[{id,label,count}]}] (one heading each, picks in state.groups: a row must match every group that has picks, and any pick inside a group), viewLabels:true (names beside the icons), hideSort:true (a view that is not an ordered
-    //   list), total, shown, showFav:false, hideView:true, onAdd, addLabel, trailing
+    //   list), total, shown, showFav:false, hideView:true, onAdd, addLabel, trailing,
+    //   page:true (the bar has a row of its own under the header: the tools at the left, the search open, the actions at the right), viewSwitch and tools (a page's own view switch and
+    //   buttons, where the bar draws its own: the saved views of a table)
     const KbToolbar = (props) => {
       const st = (props.state !== null && typeof props.state === 'object') ? props.state : {}
       const upd = typeof props.onUpdate === 'function' ? props.onUpdate : (() => {})
@@ -10613,7 +10615,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const searchPair = React.useState(false)
       const searchOpen = searchPair[0]
       const setSearchOpen = searchPair[1]
-      const searchShown = searchOpen === true || query.trim().length > 0
+      const page = props.page === true
+      const pinned = page === true && kbNarrowPhone() !== true // the field stays open
+      const searchShown = pinned === true || searchOpen === true || query.trim().length > 0
       const wrapRef = React.useRef(null)
       // The field is not displayed until the magnifier is pressed: once it is, it takes the focus, so typing goes into it.
       const searchInputRef = React.useRef(null)
@@ -10700,7 +10704,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           segBtn('da', kbt('tb.dir.asc'), dir === 'asc', () => { upd({ dir: 'asc' }) }),
           segBtn('dd', kbt('tb.dir.desc'), dir === 'desc', () => { upd({ dir: 'desc' }) })))
       }
-      return h('div', { className: 'kb6-toolbar', 'data-kb': 'toolbar', ref: wrapRef },
+      return h('div', { className: 'kb6-toolbar' + (page === true ? ' page' : ''), 'data-kb': 'toolbar', ref: wrapRef },
         h('div', { className: 'kb6-tb-row' },
           h('div', { className: 'kb6-tb-tools' },
             // On a phone the magnifier stays where it is while the search is open (pressed look, the field on a row of its own below the controls), so the controls never move; it then closes the search, or puts the cursor back in the field when something is typed.
@@ -10708,15 +10712,17 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             h('div', { className: 'kb6-search kb6-search-inline kb6-tb-search' + (searchShown === true ? '' : ' closed'), role: 'search' },
               Icon('search', 14),
               h('input', { ref: searchInputRef, type: 'search', value: query, onChange: (e) => upd({ query: e.target.value }), placeholder: props.searchPlaceholder || 'Search\u2026', 'aria-label': props.searchPlaceholder || 'Search' }),
-              (searchShown === true ? h('button', { type: 'button', className: 'kb6-tb-clear', 'aria-label': query.length > 0 ? kbt('tb.clear.search') : kbt('tb.search.toggle'), title: query.length > 0 ? kbt('tb.clear.search') : kbt('tb.search.toggle'), onClick: () => { if (query.length > 0) upd({ query: '' }); else setSearchOpen(false) } }, Icon('x', 12)) : null)),
+              (searchShown === true && (pinned !== true || query.length > 0) ? h('button', { type: 'button', className: 'kb6-tb-clear', 'aria-label': query.length > 0 ? kbt('tb.clear.search') : kbt('tb.search.toggle'), title: query.length > 0 ? kbt('tb.clear.search') : kbt('tb.search.toggle'), onClick: () => { if (query.length > 0) upd({ query: '' }); else setSearchOpen(false) } }, Icon('x', 12)) : null)),
             (showFav === true ? h('button', { type: 'button', 'data-kb': 'toggle-favorites', className: 'kb6-tb-ghost' + (fav === true ? ' on' : ''), title: fav === true ? kbt('kbui.showall') : kbt('kbui.favorites.only'), 'aria-label': kbt('kbui.toggle.favorites'), 'aria-pressed': fav === true ? 'true' : 'false', onClick: () => upd({ fav: !(fav === true) }) }, Icon('star', 17)) : null),
+            props.viewSwitch || null,
             (hideView === true ? null : h('div', { className: 'kb6-tb-viewgrp', role: 'group', 'aria-label': kbt('tb.view') },
               viewIds.map((id) => h('button', { type: 'button', key: id, className: 'kb6-tb-vbtn' + (viewMode === id ? ' on' : '') + (viewLabels === true ? ' lab' : ''), 'data-kb': 'view-' + id, 'aria-label': viewLabel(id), 'aria-pressed': viewMode === id ? 'true' : 'false', title: viewLabel(id), onClick: () => upd({ viewMode: id }) }, viewIcon(id), (viewLabels === true ? h('span', { className: 'kb6-tb-vlab' }, viewLabel(id)) : null))))),
             (hasMenu === true ? h('div', { className: 'kb6-tb-mwrap', 'data-kb': 'order-control' },
               h('button', { type: 'button', className: 'kb6-tb-ghost' + (menu === 'main' ? ' open' : ''), 'aria-label': kbt('tb.menu.aria'), title: kbt('tb.menu.aria'), 'aria-expanded': menu === 'main' ? 'true' : 'false', 'aria-haspopup': 'menu', onClick: () => setMenu(menu === 'main' ? null : 'main') },
                 Icon('sliders-horizontal', 17),
                 (filterActive === true ? h('span', { className: 'kb6-tb-dot' }) : null)),
-              (menu === 'main' ? h('div', { className: 'kb6-tb-pop wide' + (groups.length > 0 ? ' groups' : ''), role: 'menu' }, menuKids) : null)) : null)),
+              (menu === 'main' ? h('div', { className: 'kb6-tb-pop wide' + (groups.length > 0 ? ' groups' : ''), role: 'menu' }, menuKids) : null)) : null),
+            props.tools || null),
           (props.trailing !== null && props.trailing !== undefined ? h('div', { className: 'kb6-tb-trailing' }, props.trailing) : null),
           (typeof props.onAdd === 'function' ? h('button', { type: 'button', className: 'kb8-primary kb6-tb-add', onClick: props.onAdd }, Icon('plus', 14), props.addLabel || ('+ ' + kbt('kbui.new'))) : null)))
     }
@@ -13706,6 +13712,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         h('div', { className: 'kb6-headrow' },
           h('div', { className: 'kb6-headcol' },
             h('div', { className: 'kb6-titlerow' },
+              h(KbHomeButton),
               h('h1', { className: 'kb6-title' }, kbDomainTitle('aiteams', kbt('kbui.kybers'))),
               h(KbHelpButton, { open: helpOpen === true, dataKb: 'kybers-help', title: kbt('kbui.kybers.vs.at'), onClick: () => setHelpOpen(helpOpen !== true) }))),
           // Barre « épurée » (maquette v2) : dans la rangée d'en-tête, à droite
@@ -17505,7 +17512,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
 `
     // The page arranged like a phone (launcher/, served by the host: client.js is at its 4 MB cap). While it loads: nothing; if it cannot load: the list below, as before.
     let kbHome = null
-    const kbHomeLoad = () => (kbHome !== null ? Promise.resolve(kbHome) : Promise.all([import('/kybernos-technique/launcher/home.js'), import('/kybernos-technique/launcher/demos.js')]).then(([m, d]) => (kbHome = { Home: m.makeHome({ React, kbe }), Demo: d.makeDemo({ React, kbe }), DEMOS: d.DEMOS, demoSrc: d.demoSrc })))
+    const kbHomeLoad = () => (kbHome !== null ? Promise.resolve(kbHome) : Promise.all([import('/kybernos-technique/launcher/home.js'), import('/kybernos-technique/launcher/demos.js')]).then(([m, d]) => (kbHome = { Home: m.makeHome({ React, kbe }), Demo: d.makeDemo({ React, kbe, Comment: KbScreenComment }), DEMOS: d.DEMOS, demoSrc: d.demoSrc })))
     const kbSvgSrc = (svg) => 'data:image/svg+xml,' + encodeURIComponent(svg)
     const KbLauncher = () => {
       const pins = useKbPinnedApps()
@@ -17675,78 +17682,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             : null)
       } catch (e) { return null }
     }
-    function kbAppReview (host, target, key, title, draft, tr) {
-      const add = (parent, tag, text, css) => {
-        const node = document.createElement(tag)
-        node.textContent = text
-        if (css) node.style.cssText = css
-        parent.append(node)
-        return node
-      }
-      const btn = (parent, label, action) => {
-        const b = add(parent, 'button', label, 'background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer;border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:9px;padding:8px 10px;white-space:nowrap')
-        b.type = 'button'; b.onclick = action; return b
-      }
-      const scope = 'kb-app-review-v1:' + key
-      let notes = []
-      try { const a = JSON.parse(localStorage.getItem(scope)); if (Array.isArray(a)) notes = a } catch (e) { /* unavailable */ }
-      const box = add(host, 'dialog', '', 'box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(420px,94vw);max-height:85dvh;overflow:auto;background:var(--surface,var(--dsw-alias-bg-primary,Canvas));color:var(--text,var(--dsw-alias-label-primary,CanvasText));border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:16px;padding:20px;box-shadow:0 15px 70px #0003;font:14px/1.5 system-ui;white-space:normal')
-      box.setAttribute('aria-label', tr('kbui.appreview.title'))
-      let point = '', shield = null
-      const clear = () => { if (shield) shield.remove(); shield = null; document.removeEventListener('keydown', escape, true) }
-      const escape = e => { if (e.key === 'Escape') clear() }
-      function pick () {
-        const rect = target.getBoundingClientRect()
-        const x = Math.max(0, rect.x), y = Math.max(0, rect.y)
-        const w = Math.min(innerWidth, rect.right) - x, height = Math.min(innerHeight, rect.bottom) - y
-        if (w < 1 || height < 1) return
-        box.close(); clear()
-        shield = add(document.body, 'div', '', `position:fixed;z-index:2147483646;cursor:crosshair;left:${x}px;top:${y}px;width:${w}px;height:${height}px;background:#6377cc20;box-shadow:inset 0 0 0 2px #7185e8`)
-        btn(shield, tr('kbui.appreview.pick'), e => { e.stopPropagation(); clear(); box.showModal() }).style.cssText += ';background:#232534;color:white;margin:8px'
-        document.addEventListener('keydown', escape, true)
-        shield.onclick = e => {
-          point = `X ${Math.round((e.clientX-x)*100/w)} % · Y ${Math.round((e.clientY-y)*100/height)} % (${Math.round(w)} × ${Math.round(height)})`
-          clear(); locationLabel.textContent = point; box.showModal(); input.focus()
-        }
-      }
-      const headline = add(box, 'strong', title, 'display:block;font-size:17px;overflow-wrap:anywhere')
-      const locationLabel = add(box, 'small', '', 'display:block;margin:6px 0')
-      const input = add(box, 'textarea', '', 'display:block;box-sizing:border-box;margin:12px 0;width:100%;min-height:90px;padding:10px;font:inherit;border:1px solid #8888;border-radius:10px;background:transparent;color:inherit')
-      input.placeholder = tr('kbui.appreview.ask'); input.setAttribute('aria-label', input.placeholder); input.maxLength = 2000
-      const actions = add(box, 'div', '', 'display:flex;flex-wrap:wrap;gap:6px')
-      const info = add(box, 'small', '', 'display:block;margin:10px 0'); info.setAttribute('role','status')
-      const log = add(box, 'div', '', 'overflow-wrap:anywhere;white-space:pre-wrap')
-      const label = tr('kbui.appreview.comments')
-      const show = () => { box.showModal(); input.focus() }
-      const comments = btn(host, label, show)
-      function render () {
-        comments.textContent = label + (notes.length ? ' · ' + notes.length : '')
-        log.replaceChildren()
-        for (const note of notes) {
-          const row = add(log, 'div', '', 'padding:10px 0;border-top:1px solid #8885')
-          add(row, 'small', note.point || title); add(row, 'p', note.text, 'margin:6px 0')
-          btn(row, tr('kbui.appreview.reuse'), () => { input.value = note.text; point = note.point; locationLabel.textContent = point; input.focus() })
-        }
-      }
-      btn(actions, tr('kbui.appreview.point'), pick)
-      btn(actions, tr('kbui.appreview.save'), () => {
-        if (!input.value.trim()) { input.focus(); return }
-        const next = [{ point, text: input.value.trim() }, ...notes]
-        try { localStorage.setItem(scope, JSON.stringify(next)) } catch (e) { info.textContent = tr('kbui.appreview.nostore'); return }
-        notes = next; input.value = ''; point = ''; locationLabel.textContent = ''; render(); info.textContent = tr('kbui.appreview.saved')
-      })
-      btn(actions, draft ? tr('kbui.appreview.prepare') : tr('kbui.appreview.copy'), async () => {
-        const body = input.value.trim() ? [point,input.value.trim()].filter(Boolean).join(' : ') : notes.map(n => [n.point,n.text].filter(Boolean).join(' : ')).join(String.fromCharCode(10))
-        if (!body) { input.focus(); return }
-        const text = tr('kbui.appreview.lead') + ' ' + title + String.fromCharCode(10) + body
-        if (draft) { box.close(); draft(text); return }
-        try { await navigator.clipboard.writeText(text); info.textContent = tr('kbui.appreview.paste') } catch (e) { input.value = text; input.select() }
-      })
-      btn(actions, tr('kbui.appreview.close'), () => box.close())
-      btn(host, 'Kaby', () => { info.textContent = tr('kbui.appreview.review'); show() })
-      render()
-      return () => { clear(); box.close(); host.replaceChildren() }
-    }
+    const KB_PIN_TOKENS = { bg: '--dsw-alias-bg-base', surface: '--dsw-alias-bg-layer-1', 'surface-2': '--dsw-alias-bg-layer-2', 'surface-hover': '--dsw-alias-bg-layer-3', border: '--dsw-alias-border-l1', 'border-strong': '--dsw-alias-border-l2', ink: '--dsw-alias-label-primary', 'ink-2': '--dsw-alias-label-secondary', 'ink-3': '--dsw-alias-label-secondary', accent: '--dsw-alias-brand-primary' }
     const KbPinnedAppView = () => {
       try {
         kbPinnedEnsureCss()
@@ -17754,36 +17690,46 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         const [reloadKey, setReloadKey] = React.useState(0)
         const [localHtml, setLocalHtml] = React.useState(null)
         const [loadErr, setLoadErr] = React.useState('')
+        const [more, setMore] = React.useState(false)
+        React.useEffect(() => {
+          if (!more) return undefined
+          const out = (e) => { if (!(e.target instanceof Element) || e.target.closest('.kb-pin-more') === null) setMore(false) }
+          document.addEventListener('pointerdown', out, true)
+          window.addEventListener('blur', out) // a click in the app's own frame
+          return () => { document.removeEventListener('pointerdown', out, true); window.removeEventListener('blur', out) }
+        }, [more])
         const frameRef = React.useRef(null)
-        const reviewRef = React.useRef(null)
         const crmFrameRef = React.useRef(false)
         const [dashSlot, setDashSlot] = React.useState(null) // a dashboard the CRM's Dashboard page shows over its own slot (dash:show)
         const app = apps.find((a) => a.id === state.pinnedAppId) || null
         const safeUrl = app ? kbPinnedSafeUrl(app.url) : ''
+        const isLocalRaw = safeUrl.indexOf('/kybernos/art-raw?') === 0 || safeUrl.indexOf('/kybernos/apps/') === 0
         React.useEffect(() => {
           const frame = frameRef.current
-          if (!frame || !reviewRef.current || !app) return
-          const dispose = kbAppReview(reviewRef.current, frame, app.id, app.title, kbStartChatText, kbt)
+          if (!frame || !app) return
           const send = () => {
             const css = getComputedStyle(document.body)
             const color = css.getPropertyValue('--kb8-acc').trim()
-            frame.contentWindow?.postMessage({ type:'kb-theme', theme:kbThemeNow(), accent:/^#[0-9a-f]{6}$/i.test(color) ? color : '' , review:true }, '*')
+            // `tokens`: the colours of the theme chosen in Settings, for a page of ours to wear (the CRM)
+            const tokens = isLocalRaw ? Object.fromEntries(Object.entries(KB_PIN_TOKENS).map(([k, v]) => [k, css.getPropertyValue(v).trim()])) : undefined
+            frame.contentWindow?.postMessage({ type:'kb-theme', theme:kbThemeNow(), accent:/^#[0-9a-f]{6}$/i.test(color) ? color : '' , review:true, tokens }, '*')
           }
           const observer = new MutationObserver(send)
           for (const root of [document.documentElement, document.body]) observer.observe(root, { attributes:true, attributeFilter:['class','style','data-ds-dark-theme','data-kb-theme'] })
           frame.addEventListener('load',send); send()
-          return () => { observer.disconnect(); frame.removeEventListener('load',send); dispose() }
+          return () => { observer.disconnect(); frame.removeEventListener('load',send) }
         }, [app?.id, safeUrl, localHtml, reloadKey])
         crmFrameRef.current = safeUrl === '/kybernos/apps/crm'
         React.useEffect(() => { setDashSlot(null) }, [safeUrl, reloadKey])
-        const isLocalRaw = safeUrl.indexOf('/kybernos/art-raw?') === 0 || safeUrl.indexOf('/kybernos/apps/') === 0
         React.useEffect(() => {
           if (!isLocalRaw || !safeUrl) { setLocalHtml(null); setLoadErr(''); return }
           let alive = true
           setLocalHtml(null); setLoadErr('')
+          // what lets « Comment » name the thing that was clicked travels in the page (comments.js, FRAME_AGENT); without it, the place alone is given
+          const agent = kbCommentsLoad().then((m) => m.FRAME_AGENT, () => '')
           fetch(safeUrl, { credentials: 'same-origin' })
             .then((r) => { if (!r.ok) throw new Error('HTTP ' + String(r.status)); return r.text() })
-            .then((txt) => { if (alive) setLocalHtml(txt) })
+            .then(async (txt) => { const own = await agent; if (alive) setLocalHtml(txt + own) })
             .catch((e) => { if (alive) setLoadErr(String(e && e.message ? e.message : 'Failed to load')) })
           return () => { alive = false }
         }, [isLocalRaw, safeUrl, reloadKey])
@@ -17926,48 +17872,25 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             setTimeout(() => { try { URL.revokeObjectURL(blobUrl) } catch (e2) { /* already revoked */ } }, 60000)
           } catch (e) { /* ignore popup errors */ }
         }
-        // On a phone the three actions are icons (pinned-apps.css): their words left the app's own name no room.
-        const topIcon = (name) => h('span', { className: 'kb-pin-topico', 'aria-hidden': 'true' }, Icon(name, 20))
+        const topIcon = (name) => h('span', { className: 'kb-pin-topico', 'aria-hidden': 'true' }, Icon(name, 16))
         return h('div', { className: 'kb-pin-canvas', 'data-kb': 'pinned-app-canvas' },
           h('div', { className: 'kb-pin-topbar' },
             h('div', { className: 'kb-pin-topbar-left' },
+              h(KbHomeButton),
               h('span', { 'aria-hidden': 'true', style: { fontSize: '14px', flexShrink: 0, display: 'inline-flex', alignItems: 'center' } }, kbPinnedIconOf(app)),
               h('span', { className: 'kb-pin-topbar-title', title: app.title }, app.title),
               domain ? h('span', { className: 'kb-pin-pill', title: safeUrl }, domain) : null),
-            h('div', { className: 'kb-pin-topbar-right', style:{ flexWrap:'wrap' } },
-              h('div', { ref:reviewRef, style:{display:'flex',gap:'5px'} }),
-              h('button', {
-                type: 'button',
-                className: 'kb-pin-topbtn',
-                'data-kb': 'pinned-app-reload',
-                title: kbe('Reload', 'Recharger'),
-                'aria-label': kbe('Reload', 'Recharger'),
-                onClick: () => setReloadKey((k) => k + 1)
-              }, topIcon('refresh'), h('span', null, kbe('Reload', 'Recharger'))),
-              isLocalRaw
-                ? h('button', {
-                  type: 'button',
-                  className: 'kb-pin-topbtn',
-                  'data-kb': 'pinned-app-open',
-                  disabled: localHtml === null,
-                  'aria-label': kbe('Open in new tab', 'Ouvrir dans un nouvel onglet'),
-                  onClick: openLocalInNewTab
-                }, topIcon('externalLink'), h('span', null, kbe('Open in new tab ↗', 'Ouvrir dans un nouvel onglet ↗')))
-                : h('a', {
-                  href: safeUrl,
-                  target: '_blank',
-                  rel: 'noopener noreferrer',
-                  className: 'kb-pin-topbtn',
-                  'aria-label': kbe('Open in new tab', 'Ouvrir dans un nouvel onglet'),
-                  'data-kb': 'pinned-app-open'
-                }, topIcon('externalLink'), h('span', null, kbe('Open in new tab ↗', 'Ouvrir dans un nouvel onglet ↗'))),
-              h('button', {
-                type: 'button',
-                className: 'kb-pin-topbtn',
-                'data-kb': 'pinned-app-unpin',
-                'aria-label': kbe('Unpin', 'Désépingler'),
-                onClick: () => { void kbPinnedRemove(app.id); set({ view: 'artifacts', pinnedAppId: null }) }
-              }, topIcon('x'), h('span', null, kbe('Unpin', 'Désépingler'))))),
+            h('div', { className: 'kb-pin-topbar-right' },
+              localHtml === null && isLocalRaw ? null : h(KbScreenComment, { id: app.id, title: app.title, target: frameRef, version: reloadKey }),
+              h('button', { type: 'button', className: 'kb8-primary kb-pin-ask', 'data-kb': 'pinned-app-ask', 'aria-label': kbe('Ask Kaby', 'Demander à Kaby'), onClick: () => kbStartChatText(kbe('About the app “' + app.title + '”: ', 'À propos de l’app « ' + app.title + ' » : ')) }, Icon('sparkles', 15), h('span', null, kbe('Ask Kaby', 'Demander à Kaby'))),
+              h('span', { className: 'kb-pin-more' },
+                h('button', { type: 'button', className: 'kb-pin-topbtn', 'data-kb': 'pinned-app-more', 'aria-haspopup': 'menu', 'aria-expanded': more ? 'true' : 'false', title: kbe('More actions', 'Plus d’actions'), 'aria-label': kbe('More actions', 'Plus d’actions'), onClick: () => setMore(!more) }, topIcon('more')),
+                more ? h('div', { className: 'kb-pin-menu', role: 'menu', onClick: () => setMore(false), onKeyDown: (e) => { if (e.key === 'Escape') setMore(false) } },
+                  h('button', { type: 'button', role: 'menuitem', 'data-kb': 'pinned-app-reload', onClick: () => setReloadKey((k) => k + 1) }, topIcon('refresh'), kbe('Reload', 'Recharger')),
+                  isLocalRaw
+                    ? h('button', { type: 'button', role: 'menuitem', 'data-kb': 'pinned-app-open', disabled: localHtml === null, onClick: openLocalInNewTab }, topIcon('externalLink'), kbe('Open in new tab', 'Ouvrir dans un nouvel onglet'))
+                    : h('a', { href: safeUrl, target: '_blank', rel: 'noopener noreferrer', role: 'menuitem', 'data-kb': 'pinned-app-open' }, topIcon('externalLink'), kbe('Open in new tab', 'Ouvrir dans un nouvel onglet')),
+                  h('button', { type: 'button', role: 'menuitem', 'data-kb': 'pinned-app-unpin', onClick: () => { void kbPinnedRemove(app.id); set({ view: 'applications', pinnedAppId: null }) } }, topIcon('x'), kbe('Unpin', 'Désépingler'))) : null))),
           isLocalRaw
             ? (loadErr
               ? h('div', { style: { padding: '24px', opacity: 0.8, fontSize: '13.5px' } }, kbe('Could not load creation preview: ', 'Aperçu de la création impossible à charger : ') + loadErr)
@@ -18323,7 +18246,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       return h('div', { className: 'kb8-page' },
         h('div', { className: 'kb6-headrow' },
           h('div', { className: 'kb6-headcol' },
-            h('div', { className: 'kb6-titlerow' }, h('h1', { className: 'kb6-title' }, kbDomainTitle('projects', kbt('kbui.projects'))), kbPagePill('workspaces', kbt('kbui.project.holds'), kbDomainTitle('projects', kbt('kbui.projects')))),
+            h('div', { className: 'kb6-titlerow' }, h(KbHomeButton), h('h1', { className: 'kb6-title' }, kbDomainTitle('projects', kbt('kbui.projects'))), kbPagePill('workspaces', kbt('kbui.project.holds'), kbDomainTitle('projects', kbt('kbui.projects')))),
             kbSubFallback('kb8-sub', kbt('kbui.project.holds'))),
           (items.length > 0
             ? h(KbToolbar, { state: tbProjectsView, onUpdate: onProjectsUpdate, searchPlaceholder: kbt('kbui.search.project'), sortOptions: [{ id: 'name', label: kbt('kbui.sort.az') }, { id: 'threads', label: kbt('kbui.sort.mostthreads') }, { id: 'deliverables', label: kbt('kbui.sort.mostdeliverables') }], total: items.length, shown: projectsVisible.length, trailing: h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, archToggleBtn, projCreateBtn) })
@@ -25399,7 +25322,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       })()
       const headRow = h('div', { className: 'kb6-headrow' },
         h('div', { className: 'kb6-headcol' },
-          h('div', { className: 'kb6-titlerow' }, h('h1', { className: 'kb6-title' }, kbDomainTitle('deliverables', kbt('deliverables.title'))), kbPagePill('creations', kbt('deliverables.desc'), kbDomainTitle('deliverables', kbt('deliverables.title')))),
+          h('div', { className: 'kb6-titlerow' }, h(KbHomeButton), h('h1', { className: 'kb6-title' }, kbDomainTitle('deliverables', kbt('deliverables.title'))), kbPagePill('creations', kbt('deliverables.desc'), kbDomainTitle('deliverables', kbt('deliverables.title')))),
           kbSubFallback('kb6-desc', kbt('deliverables.desc'), 'div')),
         h(KbToolbar, { state: Object.assign({}, tbArts[0], { query: q }), onUpdate: tbArts[1], searchPlaceholder: kbt('deliverables.search'), sortOptions: [{ id: 'modified', label: kbt('deliverables.sort.date') }, { id: 'name', label: kbt('deliverables.sort.name') }, { id: 'size', label: kbt('deliverables.sort.size') }], facets: { type: { options: tilesShown.map((d) => ({ id: d.id, label: d.label, count: d.count })) }, period: true }, total: hasPayload === true ? typed.length + srcAll.length : 0, shown: hasPayload === true ? sorted.length + srcShown.length : 0, trailing: h('button', { type: 'button', className: 'kb-createai', onClick: () => { try { kbCreateWithAI() } catch (e) { /* rien */ } } }, Icon('sparkles', 14), ' ' + kbt('deliv.createAI')) }))
       // Nothing has been read yet. The page used to draw seven invented files (a mock-up) until the host answered; it now
@@ -29268,6 +29191,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         h('div', { className: 'kb6-headrow' },
           h('div', { className: 'kb6-headcol' },
             h('div', { className: 'kb6-titlerow' },
+              h(KbHomeButton),
               h('h1', { className: 'kb6-title' }, kbDomainTitle('tasks', kbt('tasks.title'))),
               // The empty « Yours » tab already shows the home the « ? » would open: there the button would do nothing visible, so it is not drawn (UJ-15).
               // On a phone the home below is cut down to its three doors and its button, and the words that were around them wait behind this « ? ».
@@ -35610,6 +35534,26 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       } catch (e) { return false }
     }
     try { if (typeof window !== 'undefined') window.__KB_OPEN__ = kbOpenPage } catch (e) { /* outside a browser */ }
+    // <kb-module-bar>
+    // What every module has in its header, whatever the plugin that draws it: window.__KB_MODULE__ = { Home, Comment } (docs/dev/applications-page.md).
+    // Home: the way back to the Applications page. Comment: « Comment » on a screen that is not a table (launcher/comments.js, served by the host: client.js is at its 4 MB cap).
+    const KbHomeButton = () => h('button', { type: 'button', className: 'kb-home', 'data-kb': 'module-home', title: kbe('Home: all the applications', 'Home : toutes les applications'), 'aria-label': kbe('Home: all the applications', 'Home : toutes les applications'), onClick: () => window.__KB_OPEN__({ view: 'applications' }) },
+      h('svg', { width: 18, height: 18, viewBox: '0 0 18 18', fill: 'currentColor', 'aria-hidden': 'true' }, [3, 9, 15].map((y) => [3, 9, 15].map((x) => h('circle', { key: x + '-' + y, cx: x, cy: y, r: 1.9 })))))
+    const kbCommentsLoad = () => import('/kybernos-technique/launcher/comments.js')
+    const KbScreenComment = (props) => {
+      const host = React.useRef(null)
+      const now = React.useRef(props)
+      now.current = props
+      React.useEffect(() => {
+        let off = null
+        let live = true
+        kbCommentsLoad().then((m) => { if (live && host.current !== null) off = m.mountComments({ host: host.current, target: () => now.current.target.current, id: props.id, title: props.title, kbe, send: (text) => window.__KB_OPEN__.chat(text) }) }, () => { /* an older host: no button */ })
+        return () => { live = false; if (off !== null) off() }
+      }, [props.id, props.title, props.version])
+      return h('span', { ref: host })
+    }
+    try { if (typeof window !== 'undefined') window.__KB_MODULE__ = { Home: KbHomeButton, Comment: KbScreenComment } } catch (e) { /* outside a browser */ }
+    // </kb-module-bar>
     // <kb-domain-menu>
     // The wording of the Kybernos menu follows the person's field of work (docs/dev/domain-packs.md): the labels the domain pack gives and the rows
     // it hides. The pack is read at boot and each time the choice is saved (`kb-domain-reload`), from the onboarding file and the packs the host
@@ -43225,6 +43169,17 @@ body[data-ds-dark-theme] .kb8-iconbtn.on.col{border-color:var(--kb8-pgd);color:v
 .kb6-tb-vbtn{width:38px;height:calc(var(--kb6-tb-h) - 8px);border-radius:999px;border:0;background:transparent;color:var(--dsw-alias-label-secondary);display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
 .kb6-tb-vbtn.on{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 1px 3px rgba(20,20,19,.14)}
 .kb6-tb-search.closed{display:none}
+/* The bar on a row of its own (KbToolbar page:true): tools at the left, actions at the right. */
+.kb6-toolbar.page{margin:0}
+.kb6-toolbar.page .kb6-tb-tools{margin-inline-start:0;padding-top:0;gap:6px;justify-content:flex-start}
+.kb6-toolbar.page .kb6-tb-trailing{padding-top:0;gap:8px}
+.kb6-toolbar.page .kb6-tb-search{flex:0 1 auto;width:260px}
+@media (max-width:900px){.kb6-toolbar.page .kb6-tb-pop{inset-inline:0 auto}}
+@media (max-width:600px){.kb6-toolbar.page .kb6-tb-pop{position:fixed;inset:auto 8px 8px;width:auto;max-width:none;max-height:72dvh;overflow:auto}}
+/* The way back to the Applications page: nine dots before the title of every module (KbHomeButton). */
+.kb-home{flex:none;display:inline-grid;place-items:center;width:38px;height:38px;margin-inline-start:-6px;padding:0;border:0;border-radius:12px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.kb-home:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
+.kb-home:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
 /* (fin v4) */
 .kb6-tb-ctrlbtn{display:inline-flex;align-items:center;gap:7px;height:var(--kb6-tb-h);padding:0 13px;border-radius:11px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
 .kb6-tb-ctrlbtn:hover,.kb6-tb-ctrlbtn.open{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary)}

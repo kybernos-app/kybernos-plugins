@@ -2177,8 +2177,8 @@ window.__ModuleLoader__.load({
         .kbdb-crumb{display:flex;align-items:center;gap:6px;color:var(--kbdb-t3);font-size:12px;min-height:18px}
         .kbdb-crumb button{border:0;background:none;padding:0;color:inherit;text-decoration:underline;text-underline-offset:3px}
         .kbdb-title{margin:0;font-size:26px;line-height:1.25;font-weight:800;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
-        .kbdb-title button{border:0;background:none;padding:0;display:inline-flex;align-items:center;gap:8px;font:inherit;letter-spacing:inherit;color:inherit}
-        .kbdb-title button svg{color:var(--kbdb-t3)}
+        .kbdb-title .kbdb-rel>button{border:0;background:none;padding:0;display:inline-flex;align-items:center;gap:8px;font:inherit;letter-spacing:inherit;color:inherit}
+        .kbdb-title .kbdb-rel>button svg{color:var(--kbdb-t3)}
         .kbdb-sub{margin:2px 0 0;color:var(--kbdb-t2);max-width:70ch}
         .kbdb-ph-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
         .kbdb-built{display:inline-flex;align-items:center;gap:8px;color:var(--kbdb-t2);font-size:12px}
@@ -4838,6 +4838,7 @@ window.__ModuleLoader__.load({
 
         function DashboardsPage (props) {
           const rootRef = useRef(null)
+          const bodyRef = useRef(null) // what « Comment » is about: the dashboard, not its header
           const [list, setList] = useState(null)
           const [presets, setPresets] = useState([])
           const [failed, setFailed] = useState(false)
@@ -4988,7 +4989,7 @@ window.__ModuleLoader__.load({
             ? h('header', { className: 'kbdb-ph' },
               h('div', { className: 'kbdb-ph-l' },
                 h('div', { className: 'kbdb-crumb' }, h('button', { type: 'button', 'data-kb': 'crumb-gallery', onClick: toGallery }, pageName(), sug.length > 0 ? h('i', { className: 'kb-ping', role: 'img', 'aria-label': kt('Suggestions de Kaby à voir', 'Kaby suggestions to review') }) : null), h('span', null, '/'), h('span', null, D.name), dash.isDefault ? h('span', { className: 'kbdb-pill def' }, kt('Par défaut', 'Default')) : null),
-                h('h1', { className: 'kbdb-title' }, h('span', { className: 'kbdb-rel' },
+                h('h1', { className: 'kbdb-title' }, typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Home ? h(window.__KB_MODULE__.Home) : null, h('span', { className: 'kbdb-rel' },
                   h('button', { type: 'button', 'aria-haspopup': 'listbox', 'aria-expanded': pop === 'switch', onClick: () => setPop(pop === 'switch' ? '' : 'switch') }, D.name, Ic('chev', 16)),
                   pop === 'switch' ? h('div', { className: 'kbdb-pop', role: 'listbox' },
                     h('span', { className: 'hd' }, kt('Tes dashboards', 'Your dashboards')),
@@ -5011,14 +5012,15 @@ window.__ModuleLoader__.load({
                     revs.length === 0 ? h('span', { className: 'foot' }, kt('Aucune révision.', 'No revisions.')) : revs.map((rv) => h('button', { key: rv.r, type: 'button', className: 'o', disabled: rv.r === dash.rev, onClick: async () => { setPop(''); const r = await api('POST', 'restore', { id: dash.id, rev: rv.r }); if (r.ok) { await load(dash.id); setTick((x) => x + 1); say(kt('Révision ', 'Revision ') + rv.r + kt(' restaurée.', ' restored.')) } } },
                       'r' + rv.r + ' · ' + (rv.by === 'agent' ? kt('IA', 'AI') : (rv.by === 'preset' ? 'preset' : kt('toi', 'you'))), h('span', { className: 'sub' }, rv.what || '')))) : null),
                 h('button', { type: 'button', className: 'kbdb-btn', 'aria-pressed': edit, 'data-act': 'edit', onClick: () => setEdit((v) => !v) }, Ic('pencil', 14), edit ? kt('Terminé', 'Done') : kt('Modifier la mise en page', 'Edit layout')),
-                h('button', { type: 'button', className: 'kbdb-btn primary', 'data-act': 'improve', onClick: askImprove }, Ic('spark', 14), kt('Améliorer avec l’IA', 'Improve with AI'))))
+                typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Comment ? h(window.__KB_MODULE__.Comment, { id: 'dashboard:' + dash.id, title: kt('Dashboard : ', 'Dashboard: ') + D.name, target: bodyRef }) : null,
+                h('button', { type: 'button', className: 'kbdb-btn primary', 'data-act': 'improve', onClick: askImprove }, Ic('spark', 14), kt('Demander à Kaby', 'Ask Kaby'))))
             // The gallery's header is the template of the other listing pages (title and sentence on the left, the primary action on
             // the right at the same height and size): `kb6-*` / `kb8-primary` belong to the core plugin's stylesheet, present in the
             // document where this page mounts. The page has no search, filter or order of its own, so the action stands where the
             // bar's trailing action does elsewhere.
             : h('header', { className: 'kbdb-gal-head kb6-headrow' },
               h('div', { className: 'kb6-headcol' },
-                h('div', { className: 'kb6-titlerow' }, h('h1', { className: 'kb6-title' }, pageName()), typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-dashboards', lead: galleryLead(), title: pageName() }) : null),
+                h('div', { className: 'kb6-titlerow' }, typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Home ? h(window.__KB_MODULE__.Home) : null, h('h1', { className: 'kb6-title' }, pageName()), typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-dashboards', lead: galleryLead(), title: pageName() }) : null),
                 subFallback('kb8-sub', galleryLead())),
               h('div', { className: 'kb6-headacts' },
                 hiddenCount > 0 ? h('button', { type: 'button', className: 'kbdb-btn', 'aria-pressed': showHidden, onClick: () => setShowHidden((v) => !v) }, Ic('eyeoff', 14), kt('Masqués', 'Hidden'), h('span', { style: { color: 'var(--kbdb-t3)' } }, hiddenCount)) : null,
@@ -5090,7 +5092,7 @@ window.__ModuleLoader__.load({
             menuItem('hide', 'eyeoff', menuFor.hidden ? kt('Afficher à nouveau', 'Show again') : kt('Masquer', 'Hide'), () => act('flags', { id: menuFor.id, hidden: !menuFor.hidden }, menuFor.hidden ? kt('Visible à nouveau.', 'Visible again.') : kt('Masqué. Utilise « Masqués » pour le retrouver.', 'Hidden. Use “Hidden” to bring it back.'))))
 
           return h('div', { ref: rootRef, className: 'kbdb kbdb-page' + (edit && screen === 'dash' ? ' kbdb-editing' : ''), 'data-kb': 'dashboards-page', 'data-screen': screen },
-            header, body, fpop, toast !== '' ? h('div', { className: 'kbdb-toast', role: 'status' }, toast) : null)
+            header, h('div', { ref: bodyRef, style: { display: 'contents' } }, body), fpop, toast !== '' ? h('div', { className: 'kbdb-toast', role: 'status' }, toast) : null)
         }
 
         /* ── the right-pane tab ── */

@@ -531,9 +531,11 @@ ok('the calendar shows six weeks, Monday first, and moves from month to month ac
 })
 
 console.log('── the page, piece by piece ──')
-ok('the bar has the views, four menus and the table menu, each with a hook, and nothing that writes a row', () => {
-  const t = tree(React.createElement(P.Bar, { p: pageApi() }))
-  for (const hook of ['tables-bar', 'tables-menu-views', 'tables-menu-fields', 'tables-menu-filter', 'tables-menu-sort', 'tables-menu-topt']) assert.equal(kb(t, hook).length, 1, hook)
+/** The row under the header, as the page puts it together: the views, filters and sort at the left, the rest at the right. */
+const barOf = (p) => tree(React.createElement('div', null, React.createElement(P.ViewSwitch, { p }), React.createElement(P.Narrow, { p }), React.createElement(P.Bar, { p })))
+ok('the bar has the views, one button for the filters and the sort, two menus and the table menu, each with a hook, and nothing that writes a row', () => {
+  const t = barOf(pageApi())
+  for (const hook of ['tables-bar', 'tables-menu-views', 'tables-menu-fields', 'tables-menu-filter', 'tables-menu-topt']) assert.equal(kb(t, hook).length, 1, hook)
   for (const gone of ['tables-menu-modify', 'tables-new']) assert.equal(kb(t, gone).length, 0, gone + ' is gone: Kaby changes rows')
   assert.equal(kb(t, 'tables-view').length, 1)
   click(kb(t, 'tables-menu-filter')[0]); click(kb(t, 'tables-view')[0])
@@ -541,20 +543,39 @@ ok('the bar has the views, four menus and the table menu, each with a hook, and 
 })
 ok('a badge counts what is active, and a calendar has no fields menu', () => {
   const v = view({ state: { flt: { conj: 'and', items: [{ k: 'status', op: 'is', v: 'todo' }, { k: 'flag', op: 'checked' }] }, sorts: [{ k: 'due', dir: 'asc' }], hidden: ['email', 'token', 'tags'] } })
-  const t = tree(React.createElement(P.Bar, { p: pageApi({ view: v }) }))
+  const t = barOf(pageApi({ view: v }))
   const badge = (hook) => text(kb(t, hook)[0]).replace(/\D+/g, ' ').trim()
-  assert.equal(badge('tables-menu-filter'), '2'); assert.equal(badge('tables-menu-sort'), '1'); assert.equal(badge('tables-menu-fields'), '3')
+  assert.equal(badge('tables-menu-filter'), '3', 'two conditions and a sort'); assert.equal(badge('tables-menu-fields'), '3')
   const cal = tree(React.createElement(P.Bar, { p: pageApi({ view: view({ kind: 'calendar', date: 'due' }) }) }))
   assert.equal(kb(cal, 'tables-menu-fields').length, 0)
 })
 ok('only the open menu draws its panel, and it is labelled as a dialog', () => {
-  for (const id of ['views', 'fields', 'filter', 'sort', 'topt']) {
-    const t = tree(React.createElement(P.Bar, { p: pageApi({ menu: id }) }))
+  for (const id of ['views', 'fields', 'filter', 'topt']) {
+    const t = barOf(pageApi({ menu: id }))
     const pops = all(t, (n) => n.props.role === 'dialog')
     assert.equal(pops.length, 1, id)
     assert.equal(kb(t, 'tables-menu-' + id)[0].props['aria-expanded'], 'true')
   }
-  assert.equal(all(tree(React.createElement(P.Bar, { p: pageApi() })), (n) => n.props.role === 'dialog').length, 0)
+  assert.equal(all(barOf(pageApi()), (n) => n.props.role === 'dialog').length, 0)
+})
+ok('a module shown alone adds a row by hand: a form of plain fields, nothing protected, the first column of the board chosen', () => {
+  const solo = { id: 'issues', tables: ['task'] }
+  const board = view({ kind: 'board', by: 'status' })
+  assert.equal(kb(tree(React.createElement(P.Bar, { p: pageApi({ solo }) })), 'tables-new').length, 1)
+  const p = pageApi({ solo, views: [board] })
+  const t = tree(React.createElement(P.AddForm, { p, label: 'New', onClose: () => {} }))
+  for (const f of p.obj.fields.filter((x) => x.protection !== 'normal')) assert.equal(kb(t, 'tables-new-' + f.key).length, 0, f.key + ' is protected')
+  assert.equal(kb(t, 'tables-new-' + p.obj.title).length, 1)
+  assert.equal(kb(t, 'tables-new-status')[0].props.value, p.obj.fields.find((f) => f.key === 'status').options[0].key)
+})
+ok('the header has the way home when the core gives one, and the arrow when it does not', () => {
+  const Home = () => React.createElement('button', { 'data-kb': 'module-home' })
+  const head = (more) => tree(React.createElement(P.AppHead, { p: pageApi(), title: 'Products', back: () => {}, backLabel: 'Back', ...more }))
+  const alone = head({ solo: true, Home })
+  assert.equal(kb(alone, 'module-home').length, 1); assert.equal(kb(alone, 'apps-back').length, 0)
+  assert.equal(kb(head({ solo: true, Home: null }), 'apps-back').length, 1)
+  const app = head({ solo: false, Home })
+  assert.equal(kb(app, 'module-home').length + kb(app, 'apps-back').length, 2, 'an app keeps its way to the other apps')
 })
 ok('the filter panel draws a row per condition and a group, and a change goes to setFlt as a whole tree', () => {
   const flt = { conj: 'and', items: [{ k: 'status', op: 'is', v: 'todo' }, { conj: 'or', items: [{ k: 'flag', op: 'checked' }, { k: 'name', op: 'contains', v: 'x' }] }] }
@@ -1047,9 +1068,9 @@ ok('every piece draws in French too, with no English left in the words it speaks
   try {
     const flt = { conj: 'and', items: [{ k: 'status', op: 'is', v: 'todo' }] }
     const p = pageApi({ menu: 'filter', flt, view: view({ state: { flt, sorts: [], hidden: [] } }) })
-    const t = tree(React.createElement(P.Bar, { p }))
+    const t = barOf(p)
     const said = text(t)
-    for (const w of ['Filtre', 'Tri', 'Champs', 'Vues']) assert.ok(said.includes(w), w)
+    for (const w of ['Filtre', 'Trier par', 'Champs', 'Vues']) assert.ok(said.includes(w), w)
     assert.ok(said.includes('Où'), 'the filter panel')
     const chips = text(tree(React.createElement(P.Chips, { p: pageApi() })))
     assert.ok(chips.includes('4 lignes'))

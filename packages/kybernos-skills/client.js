@@ -3864,7 +3864,7 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
           KbBar !== null
             ? h('div', { className: 'kb6-headrow' },
               h('div', { className: 'kb6-headcol' },
-                h('div', { className: 'kb6-titlerow' }, h('h1', { className: 'kb6-title' }, pageTitle()), helpBtn),
+                h('div', { className: 'kb6-titlerow' }, typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Home ? h(window.__KB_MODULE__.Home) : null, h('h1', { className: 'kb6-title' }, pageTitle()), helpBtn),
                 capTxt !== '' ? h('p', { className: 'kb8-sub', title: capTxt }, capTxt) : null),
               barShown === true
                 ? h(KbBar, {

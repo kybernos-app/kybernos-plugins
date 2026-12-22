@@ -887,7 +887,7 @@
 `
     // The page arranged like a phone (launcher/, served by the host: client.js is at its 4 MB cap). While it loads: nothing; if it cannot load: the list below, as before.
     let kbHome = null
-    const kbHomeLoad = () => (kbHome !== null ? Promise.resolve(kbHome) : Promise.all([import('/kybernos-technique/launcher/home.js'), import('/kybernos-technique/launcher/demos.js')]).then(([m, d]) => (kbHome = { Home: m.makeHome({ React, kbe }), Demo: d.makeDemo({ React, kbe }), DEMOS: d.DEMOS, demoSrc: d.demoSrc })))
+    const kbHomeLoad = () => (kbHome !== null ? Promise.resolve(kbHome) : Promise.all([import('/kybernos-technique/launcher/home.js'), import('/kybernos-technique/launcher/demos.js')]).then(([m, d]) => (kbHome = { Home: m.makeHome({ React, kbe }), Demo: d.makeDemo({ React, kbe, Comment: KbScreenComment }), DEMOS: d.DEMOS, demoSrc: d.demoSrc })))
     const kbSvgSrc = (svg) => 'data:image/svg+xml,' + encodeURIComponent(svg)
     const KbLauncher = () => {
       const pins = useKbPinnedApps()
@@ -1057,78 +1057,7 @@
             : null)
       } catch (e) { return null }
     }
-    function kbAppReview (host, target, key, title, draft, tr) {
-      const add = (parent, tag, text, css) => {
-        const node = document.createElement(tag)
-        node.textContent = text
-        if (css) node.style.cssText = css
-        parent.append(node)
-        return node
-      }
-      const btn = (parent, label, action) => {
-        const b = add(parent, 'button', label, 'background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer;border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:9px;padding:8px 10px;white-space:nowrap')
-        b.type = 'button'; b.onclick = action; return b
-      }
-      const scope = 'kb-app-review-v1:' + key
-      let notes = []
-      try { const a = JSON.parse(localStorage.getItem(scope)); if (Array.isArray(a)) notes = a } catch (e) { /* unavailable */ }
-      const box = add(host, 'dialog', '', 'box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(420px,94vw);max-height:85dvh;overflow:auto;background:var(--surface,var(--dsw-alias-bg-primary,Canvas));color:var(--text,var(--dsw-alias-label-primary,CanvasText));border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:16px;padding:20px;box-shadow:0 15px 70px #0003;font:14px/1.5 system-ui;white-space:normal')
-      box.setAttribute('aria-label', tr('kbui.appreview.title'))
-      let point = '', shield = null
-      const clear = () => { if (shield) shield.remove(); shield = null; document.removeEventListener('keydown', escape, true) }
-      const escape = e => { if (e.key === 'Escape') clear() }
-      function pick () {
-        const rect = target.getBoundingClientRect()
-        const x = Math.max(0, rect.x), y = Math.max(0, rect.y)
-        const w = Math.min(innerWidth, rect.right) - x, height = Math.min(innerHeight, rect.bottom) - y
-        if (w < 1 || height < 1) return
-        box.close(); clear()
-        shield = add(document.body, 'div', '', `position:fixed;z-index:2147483646;cursor:crosshair;left:${x}px;top:${y}px;width:${w}px;height:${height}px;background:#6377cc20;box-shadow:inset 0 0 0 2px #7185e8`)
-        btn(shield, tr('kbui.appreview.pick'), e => { e.stopPropagation(); clear(); box.showModal() }).style.cssText += ';background:#232534;color:white;margin:8px'
-        document.addEventListener('keydown', escape, true)
-        shield.onclick = e => {
-          point = `X ${Math.round((e.clientX-x)*100/w)} % · Y ${Math.round((e.clientY-y)*100/height)} % (${Math.round(w)} × ${Math.round(height)})`
-          clear(); locationLabel.textContent = point; box.showModal(); input.focus()
-        }
-      }
-      const headline = add(box, 'strong', title, 'display:block;font-size:17px;overflow-wrap:anywhere')
-      const locationLabel = add(box, 'small', '', 'display:block;margin:6px 0')
-      const input = add(box, 'textarea', '', 'display:block;box-sizing:border-box;margin:12px 0;width:100%;min-height:90px;padding:10px;font:inherit;border:1px solid #8888;border-radius:10px;background:transparent;color:inherit')
-      input.placeholder = tr('kbui.appreview.ask'); input.setAttribute('aria-label', input.placeholder); input.maxLength = 2000
-      const actions = add(box, 'div', '', 'display:flex;flex-wrap:wrap;gap:6px')
-      const info = add(box, 'small', '', 'display:block;margin:10px 0'); info.setAttribute('role','status')
-      const log = add(box, 'div', '', 'overflow-wrap:anywhere;white-space:pre-wrap')
-      const label = tr('kbui.appreview.comments')
-      const show = () => { box.showModal(); input.focus() }
-      const comments = btn(host, label, show)
-      function render () {
-        comments.textContent = label + (notes.length ? ' · ' + notes.length : '')
-        log.replaceChildren()
-        for (const note of notes) {
-          const row = add(log, 'div', '', 'padding:10px 0;border-top:1px solid #8885')
-          add(row, 'small', note.point || title); add(row, 'p', note.text, 'margin:6px 0')
-          btn(row, tr('kbui.appreview.reuse'), () => { input.value = note.text; point = note.point; locationLabel.textContent = point; input.focus() })
-        }
-      }
-      btn(actions, tr('kbui.appreview.point'), pick)
-      btn(actions, tr('kbui.appreview.save'), () => {
-        if (!input.value.trim()) { input.focus(); return }
-        const next = [{ point, text: input.value.trim() }, ...notes]
-        try { localStorage.setItem(scope, JSON.stringify(next)) } catch (e) { info.textContent = tr('kbui.appreview.nostore'); return }
-        notes = next; input.value = ''; point = ''; locationLabel.textContent = ''; render(); info.textContent = tr('kbui.appreview.saved')
-      })
-      btn(actions, draft ? tr('kbui.appreview.prepare') : tr('kbui.appreview.copy'), async () => {
-        const body = input.value.trim() ? [point,input.value.trim()].filter(Boolean).join(' : ') : notes.map(n => [n.point,n.text].filter(Boolean).join(' : ')).join(String.fromCharCode(10))
-        if (!body) { input.focus(); return }
-        const text = tr('kbui.appreview.lead') + ' ' + title + String.fromCharCode(10) + body
-        if (draft) { box.close(); draft(text); return }
-        try { await navigator.clipboard.writeText(text); info.textContent = tr('kbui.appreview.paste') } catch (e) { input.value = text; input.select() }
-      })
-      btn(actions, tr('kbui.appreview.close'), () => box.close())
-      btn(host, 'Kaby', () => { info.textContent = tr('kbui.appreview.review'); show() })
-      render()
-      return () => { clear(); box.close(); host.replaceChildren() }
-    }
+    const KB_PIN_TOKENS = { bg: '--dsw-alias-bg-base', surface: '--dsw-alias-bg-layer-1', 'surface-2': '--dsw-alias-bg-layer-2', 'surface-hover': '--dsw-alias-bg-layer-3', border: '--dsw-alias-border-l1', 'border-strong': '--dsw-alias-border-l2', ink: '--dsw-alias-label-primary', 'ink-2': '--dsw-alias-label-secondary', 'ink-3': '--dsw-alias-label-secondary', accent: '--dsw-alias-brand-primary' }
     const KbPinnedAppView = () => {
       try {
         kbPinnedEnsureCss()
@@ -1136,36 +1065,46 @@
         const [reloadKey, setReloadKey] = React.useState(0)
         const [localHtml, setLocalHtml] = React.useState(null)
         const [loadErr, setLoadErr] = React.useState('')
+        const [more, setMore] = React.useState(false)
+        React.useEffect(() => {
+          if (!more) return undefined
+          const out = (e) => { if (!(e.target instanceof Element) || e.target.closest('.kb-pin-more') === null) setMore(false) }
+          document.addEventListener('pointerdown', out, true)
+          window.addEventListener('blur', out) // a click in the app's own frame
+          return () => { document.removeEventListener('pointerdown', out, true); window.removeEventListener('blur', out) }
+        }, [more])
         const frameRef = React.useRef(null)
-        const reviewRef = React.useRef(null)
         const crmFrameRef = React.useRef(false)
         const [dashSlot, setDashSlot] = React.useState(null) // a dashboard the CRM's Dashboard page shows over its own slot (dash:show)
         const app = apps.find((a) => a.id === state.pinnedAppId) || null
         const safeUrl = app ? kbPinnedSafeUrl(app.url) : ''
+        const isLocalRaw = safeUrl.indexOf('/kybernos/art-raw?') === 0 || safeUrl.indexOf('/kybernos/apps/') === 0
         React.useEffect(() => {
           const frame = frameRef.current
-          if (!frame || !reviewRef.current || !app) return
-          const dispose = kbAppReview(reviewRef.current, frame, app.id, app.title, kbStartChatText, kbt)
+          if (!frame || !app) return
           const send = () => {
             const css = getComputedStyle(document.body)
             const color = css.getPropertyValue('--kb8-acc').trim()
-            frame.contentWindow?.postMessage({ type:'kb-theme', theme:kbThemeNow(), accent:/^#[0-9a-f]{6}$/i.test(color) ? color : '' , review:true }, '*')
+            // `tokens`: the colours of the theme chosen in Settings, for a page of ours to wear (the CRM)
+            const tokens = isLocalRaw ? Object.fromEntries(Object.entries(KB_PIN_TOKENS).map(([k, v]) => [k, css.getPropertyValue(v).trim()])) : undefined
+            frame.contentWindow?.postMessage({ type:'kb-theme', theme:kbThemeNow(), accent:/^#[0-9a-f]{6}$/i.test(color) ? color : '' , review:true, tokens }, '*')
           }
           const observer = new MutationObserver(send)
           for (const root of [document.documentElement, document.body]) observer.observe(root, { attributes:true, attributeFilter:['class','style','data-ds-dark-theme','data-kb-theme'] })
           frame.addEventListener('load',send); send()
-          return () => { observer.disconnect(); frame.removeEventListener('load',send); dispose() }
+          return () => { observer.disconnect(); frame.removeEventListener('load',send) }
         }, [app?.id, safeUrl, localHtml, reloadKey])
         crmFrameRef.current = safeUrl === '/kybernos/apps/crm'
         React.useEffect(() => { setDashSlot(null) }, [safeUrl, reloadKey])
-        const isLocalRaw = safeUrl.indexOf('/kybernos/art-raw?') === 0 || safeUrl.indexOf('/kybernos/apps/') === 0
         React.useEffect(() => {
           if (!isLocalRaw || !safeUrl) { setLocalHtml(null); setLoadErr(''); return }
           let alive = true
           setLocalHtml(null); setLoadErr('')
+          // what lets « Comment » name the thing that was clicked travels in the page (comments.js, FRAME_AGENT); without it, the place alone is given
+          const agent = kbCommentsLoad().then((m) => m.FRAME_AGENT, () => '')
           fetch(safeUrl, { credentials: 'same-origin' })
             .then((r) => { if (!r.ok) throw new Error('HTTP ' + String(r.status)); return r.text() })
-            .then((txt) => { if (alive) setLocalHtml(txt) })
+            .then(async (txt) => { const own = await agent; if (alive) setLocalHtml(txt + own) })
             .catch((e) => { if (alive) setLoadErr(String(e && e.message ? e.message : 'Failed to load')) })
           return () => { alive = false }
         }, [isLocalRaw, safeUrl, reloadKey])
@@ -1308,48 +1247,25 @@
             setTimeout(() => { try { URL.revokeObjectURL(blobUrl) } catch (e2) { /* already revoked */ } }, 60000)
           } catch (e) { /* ignore popup errors */ }
         }
-        // On a phone the three actions are icons (pinned-apps.css): their words left the app's own name no room.
-        const topIcon = (name) => h('span', { className: 'kb-pin-topico', 'aria-hidden': 'true' }, Icon(name, 20))
+        const topIcon = (name) => h('span', { className: 'kb-pin-topico', 'aria-hidden': 'true' }, Icon(name, 16))
         return h('div', { className: 'kb-pin-canvas', 'data-kb': 'pinned-app-canvas' },
           h('div', { className: 'kb-pin-topbar' },
             h('div', { className: 'kb-pin-topbar-left' },
+              h(KbHomeButton),
               h('span', { 'aria-hidden': 'true', style: { fontSize: '14px', flexShrink: 0, display: 'inline-flex', alignItems: 'center' } }, kbPinnedIconOf(app)),
               h('span', { className: 'kb-pin-topbar-title', title: app.title }, app.title),
               domain ? h('span', { className: 'kb-pin-pill', title: safeUrl }, domain) : null),
-            h('div', { className: 'kb-pin-topbar-right', style:{ flexWrap:'wrap' } },
-              h('div', { ref:reviewRef, style:{display:'flex',gap:'5px'} }),
-              h('button', {
-                type: 'button',
-                className: 'kb-pin-topbtn',
-                'data-kb': 'pinned-app-reload',
-                title: kbe('Reload', 'Recharger'),
-                'aria-label': kbe('Reload', 'Recharger'),
-                onClick: () => setReloadKey((k) => k + 1)
-              }, topIcon('refresh'), h('span', null, kbe('Reload', 'Recharger'))),
-              isLocalRaw
-                ? h('button', {
-                  type: 'button',
-                  className: 'kb-pin-topbtn',
-                  'data-kb': 'pinned-app-open',
-                  disabled: localHtml === null,
-                  'aria-label': kbe('Open in new tab', 'Ouvrir dans un nouvel onglet'),
-                  onClick: openLocalInNewTab
-                }, topIcon('externalLink'), h('span', null, kbe('Open in new tab ↗', 'Ouvrir dans un nouvel onglet ↗')))
-                : h('a', {
-                  href: safeUrl,
-                  target: '_blank',
-                  rel: 'noopener noreferrer',
-                  className: 'kb-pin-topbtn',
-                  'aria-label': kbe('Open in new tab', 'Ouvrir dans un nouvel onglet'),
-                  'data-kb': 'pinned-app-open'
-                }, topIcon('externalLink'), h('span', null, kbe('Open in new tab ↗', 'Ouvrir dans un nouvel onglet ↗'))),
-              h('button', {
-                type: 'button',
-                className: 'kb-pin-topbtn',
-                'data-kb': 'pinned-app-unpin',
-                'aria-label': kbe('Unpin', 'Désépingler'),
-                onClick: () => { void kbPinnedRemove(app.id); set({ view: 'artifacts', pinnedAppId: null }) }
-              }, topIcon('x'), h('span', null, kbe('Unpin', 'Désépingler'))))),
+            h('div', { className: 'kb-pin-topbar-right' },
+              localHtml === null && isLocalRaw ? null : h(KbScreenComment, { id: app.id, title: app.title, target: frameRef, version: reloadKey }),
+              h('button', { type: 'button', className: 'kb8-primary kb-pin-ask', 'data-kb': 'pinned-app-ask', 'aria-label': kbe('Ask Kaby', 'Demander à Kaby'), onClick: () => kbStartChatText(kbe('About the app “' + app.title + '”: ', 'À propos de l’app « ' + app.title + ' » : ')) }, Icon('sparkles', 15), h('span', null, kbe('Ask Kaby', 'Demander à Kaby'))),
+              h('span', { className: 'kb-pin-more' },
+                h('button', { type: 'button', className: 'kb-pin-topbtn', 'data-kb': 'pinned-app-more', 'aria-haspopup': 'menu', 'aria-expanded': more ? 'true' : 'false', title: kbe('More actions', 'Plus d’actions'), 'aria-label': kbe('More actions', 'Plus d’actions'), onClick: () => setMore(!more) }, topIcon('more')),
+                more ? h('div', { className: 'kb-pin-menu', role: 'menu', onClick: () => setMore(false), onKeyDown: (e) => { if (e.key === 'Escape') setMore(false) } },
+                  h('button', { type: 'button', role: 'menuitem', 'data-kb': 'pinned-app-reload', onClick: () => setReloadKey((k) => k + 1) }, topIcon('refresh'), kbe('Reload', 'Recharger')),
+                  isLocalRaw
+                    ? h('button', { type: 'button', role: 'menuitem', 'data-kb': 'pinned-app-open', disabled: localHtml === null, onClick: openLocalInNewTab }, topIcon('externalLink'), kbe('Open in new tab', 'Ouvrir dans un nouvel onglet'))
+                    : h('a', { href: safeUrl, target: '_blank', rel: 'noopener noreferrer', role: 'menuitem', 'data-kb': 'pinned-app-open' }, topIcon('externalLink'), kbe('Open in new tab', 'Ouvrir dans un nouvel onglet')),
+                  h('button', { type: 'button', role: 'menuitem', 'data-kb': 'pinned-app-unpin', onClick: () => { void kbPinnedRemove(app.id); set({ view: 'applications', pinnedAppId: null }) } }, topIcon('x'), kbe('Unpin', 'Désépingler'))) : null))),
           isLocalRaw
             ? (loadErr
               ? h('div', { style: { padding: '24px', opacity: 0.8, fontSize: '13.5px' } }, kbe('Could not load creation preview: ', 'Aperçu de la création impossible à charger : ') + loadErr)

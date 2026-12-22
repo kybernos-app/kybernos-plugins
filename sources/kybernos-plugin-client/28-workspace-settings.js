@@ -760,6 +760,17 @@ body[data-ds-dark-theme] .kb8-iconbtn.on.col{border-color:var(--kb8-pgd);color:v
 .kb6-tb-vbtn{width:38px;height:calc(var(--kb6-tb-h) - 8px);border-radius:999px;border:0;background:transparent;color:var(--dsw-alias-label-secondary);display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
 .kb6-tb-vbtn.on{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 1px 3px rgba(20,20,19,.14)}
 .kb6-tb-search.closed{display:none}
+/* The bar on a row of its own (KbToolbar page:true): tools at the left, actions at the right. */
+.kb6-toolbar.page{margin:0}
+.kb6-toolbar.page .kb6-tb-tools{margin-inline-start:0;padding-top:0;gap:6px;justify-content:flex-start}
+.kb6-toolbar.page .kb6-tb-trailing{padding-top:0;gap:8px}
+.kb6-toolbar.page .kb6-tb-search{flex:0 1 auto;width:260px}
+@media (max-width:900px){.kb6-toolbar.page .kb6-tb-pop{inset-inline:0 auto}}
+@media (max-width:600px){.kb6-toolbar.page .kb6-tb-pop{position:fixed;inset:auto 8px 8px;width:auto;max-width:none;max-height:72dvh;overflow:auto}}
+/* The way back to the Applications page: nine dots before the title of every module (KbHomeButton). */
+.kb-home{flex:none;display:inline-grid;place-items:center;width:38px;height:38px;margin-inline-start:-6px;padding:0;border:0;border-radius:12px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.kb-home:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
+.kb-home:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
 /* (fin v4) */
 .kb6-tb-ctrlbtn{display:inline-flex;align-items:center;gap:7px;height:var(--kb6-tb-h);padding:0 13px;border-radius:11px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
 .kb6-tb-ctrlbtn:hover,.kb6-tb-ctrlbtn.open{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary)}

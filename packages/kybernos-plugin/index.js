@@ -11275,6 +11275,7 @@ function boot(ctx) {
         '/kybernos-technique/launcher/layout.mjs': ['launcher-layout.mjs', 'text/javascript; charset=utf-8'],
         '/kybernos-technique/launcher/home.css': ['launcher/home.css', 'text/css; charset=utf-8'],
         '/kybernos-technique/launcher/demos.js': ['launcher/demos.js', 'text/javascript; charset=utf-8'],
+        '/kybernos-technique/launcher/comments.js': ['launcher/comments.js', 'text/javascript; charset=utf-8'],
         '/kybernos-technique/launcher/demo/demo.css': ['launcher/demo/demo.css', 'text/css; charset=utf-8'],
         // The mock-ups travel as TEXT: opened as a page on this origin they would run with the person's session. Their frame is made by demos.js.
         '/kybernos-technique/launcher/demo/demo.js': ['launcher/demo/demo.js', 'text/plain; charset=utf-8'],

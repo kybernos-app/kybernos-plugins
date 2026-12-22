@@ -1,5 +1,7 @@
 // The modules that are not built yet, as mock-ups to click through (launcher/demo/): their names, their icons, and the frame they run in.
 // A mock-up saves nothing and reaches nothing: its frame has no origin, and its policy lets no request out.
+import { FRAME_AGENT } from './comments.js'
+
 const BASE = '/kybernos-technique/launcher/demo/'
 export const DEMOS = Object.freeze([
   { id: 'projects', page: 'Projets', en: 'Project', fr: 'Projets', art: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path d="M9 35l26-14 28 14v14L36 64 9 49" fill="#2643b6"></path><path d="M9 34l27-14 27 14-27 15" fill="#438fff"></path><path d="M9 19L36 5l27 14v10L36 44 9 29" fill="#2860df"></path><path d="M9 19L36 5l27 14-27 15" fill="#48c9ff"></path><path d="M26 19l7 4 13-7" fill="none" stroke="white" stroke-width="4" stroke-linecap="round"></path></svg>' },
@@ -16,6 +18,9 @@ export const DEMOS = Object.freeze([
   { id: 'purchases', page: 'Achats', en: 'Purchases', fr: 'Achats', art: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path d="M4 18h40v32H4Z" fill="#0bc6ab"></path><path d="M44 28h13l11 12v10H44Z" fill="#007f82"></path><circle cx="18" cy="53" r="9" fill="#263aa6"></circle><circle cx="54" cy="53" r="9" fill="#263aa6"></circle><circle cx="18" cy="53" r="3.5" fill="#fff"></circle><circle cx="54" cy="53" r="3.5" fill="#fff"></circle></svg>' },
   { id: 'contracts', page: 'Contrats', en: 'Contracts', fr: 'Contrats', art: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><rect x="10" y="5" width="44" height="60" rx="7" fill="#9042ab"></rect><rect x="18" y="16" width="28" height="5" rx="2.5" fill="#fff"></rect><rect x="18" y="27" width="20" height="5" rx="2.5" fill="#fff"></rect><path d="M22 54q6-12 10-3t9-4l19-22 7 6-20 22q-8 7-14 3t-11-2Z" fill="#fc6180"></path></svg>' },
   { id: 'people', en: 'People', fr: 'Équipe', art: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><circle cx="17" cy="45" r="10" fill="#0bc6ab"></circle><rect x="3" y="56" width="28" height="10" rx="5" fill="#0bc6ab"></rect><circle cx="55" cy="45" r="10" fill="#3869ef"></circle><rect x="41" y="56" width="28" height="10" rx="5" fill="#3869ef"></rect><circle cx="36" cy="19" r="10" fill="#9042ab"></circle><rect x="22" y="30" width="28" height="10" rx="5" fill="#9042ab"></rect><path fill="#ffb132" d="M56 3l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z"></path></svg>' },
+  { id: 'expenses', en: 'Expenses', fr: 'Dépenses', art: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path d="M12 6h40v58l-7-5-7 5-6-5-7 5-6-5-7 5Z" fill="#fff" stroke="#263aa6" stroke-width="4" stroke-linejoin="round"></path><rect x="20" y="17" width="24" height="5" rx="2.5" fill="#263aa6"></rect><rect x="20" y="28" width="15" height="5" rx="2.5" fill="#16bedc"></rect><circle cx="52" cy="47" r="16" fill="#ffb132"></circle><path d="M58 41a8 8 0 1 0 0 12M42 45h10M42 50h9" fill="none" stroke="#263aa6" stroke-width="3.500" stroke-linecap="round"></path></svg>' },
+  { id: 'signatures', en: 'Signatures', fr: 'Signatures', art: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><rect x="9" y="5" width="42" height="56" rx="7" fill="#3869ef"></rect><rect x="17" y="15" width="26" height="5" rx="2.500" fill="#fff"></rect><rect x="17" y="25" width="17" height="5" rx="2.500" fill="#fff"></rect><path d="M12 55q8-15 13-6t10-3" fill="none" stroke="#fff" stroke-width="4.500" stroke-linecap="round"></path><path d="M36 50L57 23l9 7-21 27-11 4Z" fill="#ffb132"></path><path d="M36 50l9 7-11 4Z" fill="#263aa6"></path></svg>' },
+  { id: 'forms', en: 'Forms', fr: 'Formulaires', art: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><rect x="10" y="4" width="52" height="64" rx="9" fill="#0bc6ab"></rect><rect x="19" y="14" width="34" height="7" rx="3.5" fill="#fff"></rect><circle cx="24" cy="35" r="5.500" fill="#fff"></circle><circle cx="24" cy="35" r="2.800" fill="#263aa6"></circle><rect x="34" y="32" width="19" height="6" rx="3" fill="#fff"></rect><circle cx="24" cy="52" r="5.500" fill="#fff"></circle><rect x="34" y="49" width="19" height="6" rx="3" fill="#fff"></rect></svg>' },
 ])
 export const demoSrc = (d) => 'data:image/svg+xml,' + encodeURIComponent(d.art)
 
@@ -28,12 +33,12 @@ export async function demoPage (id, dark) {
   let parts
   try { parts = await shared } catch (e) { shared = null; throw e }
   const own = await text(id + '.html')
-  return '<!doctype html><html lang="fr" data-theme="' + (dark ? 'dark' : 'light') + '"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="' + POLICY + '"><style>' + parts[0] + '</style><div id="demo"></div><script>' + parts[1] + '</script>' + own
+  return '<!doctype html><html lang="fr" data-theme="' + (dark ? 'dark' : 'light') + '"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="' + POLICY + '"><style>' + parts[0] + '</style><div id="demo"></div><script>' + parts[1] + '</script>' + own + FRAME_AGENT
 }
 
 const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '') // the name of a page holds no accent
 
-export function makeDemo ({ React, kbe: say }) {
+export function makeDemo ({ React, kbe: say, Comment = null }) {
   const kbe = (en, fr) => say(en, fr)
   const h = React.createElement
   /** One mock-up over the whole page, always under the line that says what it is. */
@@ -55,9 +60,10 @@ export function makeDemo ({ React, kbe: say }) {
     }, [id])
     const name = kbe(demo.en, demo.fr)
     return h('section', { className: 'khh-demo', 'aria-label': name },
-      h('header', null, h('button', { type: 'button', className: 'khh-btn', autoFocus: true, onClick: close }, kbe('Back to Applications', 'Retour aux applications')), h('b', null, name), h('span', { className: 'khh-tag' }, kbe('Mock-up', 'Maquette')),
+      h('header', null, h('button', { type: 'button', className: 'kb-home', 'data-kb': 'module-home', autoFocus: true, title: kbe('Home: all the applications', 'Home : toutes les applications'), 'aria-label': kbe('Home: all the applications', 'Home : toutes les applications'), onClick: close }, h('svg', { width: 18, height: 18, viewBox: '0 0 18 18', fill: 'currentColor', 'aria-hidden': 'true' }, [3, 9, 15].flatMap((y) => [3, 9, 15].map((x) => h('circle', { key: x + '-' + y, cx: x, cy: y, r: 1.9 }))))), h('h1', { className: 'kb6-title' }, name), h('span', { className: 'khh-tag' }, kbe('Mock-up', 'Maquette')),
         h('p', null, kbe('This module is not built yet. The figures are invented and nothing is saved.', 'Ce module n’est pas encore développé. Les chiffres sont inventés et rien n’est enregistré.')), h('span', { className: 'khh-gap' }),
-        chat ? h('button', { type: 'button', className: 'khh-btn', onClick: () => chat(kbe('About the “' + demo.en + '” mock-up of the Applications page: here is what I want to change or add before it is built: ', 'À propos de la maquette « ' + demo.fr + ' » de la page Applications, voici ce que je veux changer ou ajouter avant qu’elle soit développée : ')) }, kbe('Give my opinion', 'Donner mon avis')) : null),
+        Comment && doc ? h(Comment, { id: 'demo:' + id, title: kbe('Mock-up: ' + demo.en, 'Maquette : ' + demo.fr), target: frame }) : null,
+        chat ? h('button', { type: 'button', className: 'khh-btn main', onClick: () => chat(kbe('About the “' + demo.en + '” mock-up of the Applications page: here is what I want to change or add before it is built: ', 'À propos de la maquette « ' + demo.fr + ' » de la page Applications, voici ce que je veux changer ou ajouter avant qu’elle soit développée : ')) }, kbe('Ask Kaby', 'Demander à Kaby')) : null),
       doc === '' ? h('p', { className: 'khh-note', role: 'alert' }, kbe('The mock-up could not be read. Go back and try again.', 'La maquette n’a pas pu être lue. Reviens en arrière et réessaie.'))
         : doc === null ? null : h('iframe', { ref: frame, title: name, sandbox: 'allow-scripts', srcDoc: doc }))
   }

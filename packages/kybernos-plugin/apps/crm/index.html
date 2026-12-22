@@ -1281,8 +1281,18 @@ body { font-size: 15px; overflow: hidden; }
     applyTheme(kb === 'dark' || kb === 'light' ? kb : (saved || (prefersDark ? 'dark' : 'light')));
     window.addEventListener('message', (ev) => {
       const m = ev.data;
-      if (ev.source === window.parent && m && m.type === 'kb-theme' && (m.theme === 'dark' || m.theme === 'light')) applyTheme(m.theme);
+      if (ev.source === window.parent && m && m.type === 'kb-theme' && (m.theme === 'dark' || m.theme === 'light')) { applyTheme(m.theme); wearTokens(m.tokens); }
     });
+  }
+  // The colours of the theme chosen in Settings: the page wears them instead of its own.
+  function wearTokens(tokens) {
+    if (!tokens || typeof tokens !== 'object') return;
+    const root = document.documentElement.style;
+    for (const k of ['bg', 'surface', 'surface-2', 'surface-hover', 'border', 'border-strong', 'ink', 'ink-2', 'ink-3', 'accent']) {
+      const v = tokens[k];
+      if (typeof v === 'string' && v !== '' && CSS.supports('color', v)) root.setProperty('--' + k, v); else root.removeProperty('--' + k);
+    }
+    root.setProperty('--accent-soft', 'color-mix(in srgb, var(--accent) 14%, transparent)');
   }
   function applyTheme(mode) {
     document.documentElement.setAttribute('data-theme', mode);
