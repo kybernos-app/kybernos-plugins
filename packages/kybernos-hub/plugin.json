@@ -39,7 +39,8 @@
     "net:registry.npmjs.org",
     "exec:node",
     "exec:tar",
-    "engine.patch"
+    "engine.patch",
+    "agent.prompt"
   ],
   "claims": {
     "routePrefixes": [
