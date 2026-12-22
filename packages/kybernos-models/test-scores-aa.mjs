@@ -41,7 +41,8 @@ check('image arena: one Elo per model, the first table wins', img !== null && Ob
   const timers = []
   const realT = globalThis.setTimeout
   const realI = globalThis.setInterval
-  globalThis.setTimeout = (fn) => { timers.push(fn); return { unref () {} } }
+  const waits = []
+  globalThis.setTimeout = (fn, ms) => { timers.push(fn); waits.push(ms); return { unref () {} } }
   globalThis.setInterval = (fn) => { timers.push(fn); return { unref () {} } }
   let refreshed = 0
   const now = 10 * 86400000
@@ -57,6 +58,7 @@ check('image arena: one Elo per model, the first table wins', img !== null && Ob
   timers.splice(0)[0]()
   await new Promise((r) => realT(r, 5))
   check('no snapshot yet: refreshed', refreshed === 2)
+  check('the first look: 10 minutes after the start, 20 seconds when there is nothing to rank with', waits.join() === '600000,600000,20000', waits)
   process.env.KB_SCORES_AUTO = '0'
   kbScoresSchedule({ refresh: async () => { refreshed += 1 }, read: () => null, now: () => now })
   check('KB_SCORES_AUTO=0: no timer at all', timers.length === 0)

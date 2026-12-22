@@ -1257,10 +1257,10 @@ export const kbBootRefresh = (services, { waitMs = 4000, fetch: doFetch } = {}) 
   } catch (e) { resolve([]) }
 })
 
-/** The scores refresh by themselves once a day (AI Routing ranks models with them): a first look 10 minutes after the start, then
- *  every hour; a snapshot younger than 24 h is left alone, so this costs the four page reads once a day. `KB_SCORES_AUTO=0` turns
+/** The scores refresh by themselves once a day (AI Routing ranks models with them): a first look 10 minutes after the start
+ *  (20 seconds when there is no snapshot at all: on a fresh install Auto Mode had no model to rank for its first 10 minutes, recette 2026-12-22), then every hour; a snapshot younger than 24 h is left alone, so this costs the four page reads once a day. `KB_SCORES_AUTO=0` turns
  *  it off (tests, a machine with no network). The timers never keep the process alive. Returns the stop function. */
-export const kbScoresSchedule = ({ refresh = () => kbScoresRefresh(), read = () => kbScoresRead(false), now = () => Date.now(), firstMs = 10 * 60 * 1000, everyMs = 60 * 60 * 1000 } = {}) => {
+export const kbScoresSchedule = ({ refresh = () => kbScoresRefresh(), read = () => kbScoresRead(false), now = () => Date.now(), firstMs, freshMs = 20 * 1000, everyMs = 60 * 60 * 1000 } = {}) => {
   if (process.env.KB_SCORES_AUTO === '0') return () => {}
   const look = () => {
     try {
@@ -1270,7 +1270,9 @@ export const kbScoresSchedule = ({ refresh = () => kbScoresRefresh(), read = () 
       Promise.resolve().then(refresh).catch(() => { /* the status carries the error */ })
     } catch (e) { /* a failed look never stops the next one */ }
   }
-  const first = setTimeout(look, firstMs)
+  let none = false
+  try { const snap = read(); none = snap === null || snap === undefined || typeof snap.at !== 'number' } catch (e) { /* looked at again below */ }
+  const first = setTimeout(look, firstMs ?? (none ? freshMs : 10 * 60 * 1000))
   const every = setInterval(look, everyMs)
   if (typeof first.unref === 'function') first.unref()
   if (typeof every.unref === 'function') every.unref()
