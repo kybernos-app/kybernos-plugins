@@ -2869,6 +2869,35 @@ window.__ModuleLoader__.load({
           // KB-TABICON-BEGIN
           const KB_TAB_ICON = (props) => { const px = (props !== null && props !== undefined && typeof props.size === 'number') ? props.size : 22; return React.createElement('svg', { width: px, height: px, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', className: (props !== null && props !== undefined) ? props.className : undefined }, ['M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z', 'm6.2 5.3 3.1 3.9', 'm12.4 3.4 3.1 4', 'M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z'].map((d, i) => React.createElement('path', { key: i, d }))) }
           // KB-TABICON-END
+          // KB-PROBE-BEGIN  (the same text in every bundle that asks its host for news; test-probe-pace.mjs compares them)
+          // Looks for news again and again, and never has two questions in flight: with a fixed timer a slow line (a phone on Kybernos Connect) piled them up until nothing else got
+          // through (acceptance pass of 2026-12-22, R22-24). `look()` says true when something moved: it then looks every `lively` ms for 15 seconds, else every `rest` ms, and always
+          // waits four times what the last answer took. A page nobody sees asks nothing, and looks at once when it is seen again. Returns the stop.
+          const kbProbe = (look, rest, lively) => {
+            let over = false
+            let busy = false
+            let timer = 0
+            let until = 0
+            const unseen = () => typeof document !== 'undefined' && document.visibilityState === 'hidden'
+            const run = async () => {
+              timer = 0
+              if (over || busy || unseen()) return
+              busy = true
+              const from = Date.now()
+              let moved = false
+              let late = 0
+              try { moved = await Promise.race([look(), new Promise((resolve) => { late = setTimeout(() => resolve(false), 20000) })]) } catch (e) { moved = false }
+              clearTimeout(late)
+              busy = false
+              if (moved === true) until = Date.now() + 15000
+              if (!over) timer = setTimeout(run, Math.max(Date.now() < until ? lively : rest, 4 * (Date.now() - from)))
+            }
+            const seen = () => { if (!unseen() && !busy) { clearTimeout(timer); void run() } }
+            if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('visibilitychange', seen)
+            void run()
+            return () => { over = true; clearTimeout(timer); if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') document.removeEventListener('visibilitychange', seen) }
+          }
+          // KB-PROBE-END
           // KB-TABGATE-BEGIN
           // A tool of the right column shows only in a chat that has something for it: its tile of the « Start » page is hidden (a style sheet, no engine patch)
           // and a tab of it left in such a chat closes itself. ONE registry per page (the first bundle to load makes it, the others join it): one poll, one
@@ -2892,7 +2921,7 @@ window.__ModuleLoader__.load({
               if (e === undefined || sid === '') return null
               const ck = kind + '|' + sid
               const c = G.cache.get(ck)
-              if (!fresh && c !== undefined && Date.now() - c.at < 1000) return c.v
+              if (!fresh && c !== undefined && Date.now() - c.at < 4000) return c.v
               let v = null
               try { v = await Promise.race([Promise.resolve(e.has(sid)), new Promise((r) => setTimeout(() => r(null), 3000))]) } catch (x) { v = null }
               v = v === true || v === false ? v : null
@@ -3022,17 +3051,17 @@ window.__ModuleLoader__.load({
               LAST_STATE = s.json
               const at = s.json.current ? s.json.current.at : null
               const first = !seenBy.has(sid)
-              if (at !== null && seenBy.get(sid) !== at) {
+              const changed = at !== null && seenBy.get(sid) !== at
+              if (changed) {
                 seenBy.set(sid, at)
                 // the first sight of a chat once another one was watched = the person switched to it: nothing arrived, the panel stays as it is
                 if (first && probedOnce) { /* remembered, not opened */ } else if (!first || Date.now() - at < 15000) requestOpen()
               }
               probedOnce = true
               if (WANT_OPEN_UNTIL > Date.now()) { if (panelShown()) WANT_OPEN_UNTIL = 0; else openTab() }
+              return changed || WANT_OPEN_UNTIL > Date.now()
             }
-            probe()
-            const t = setInterval(probe, 1200)
-            return () => clearInterval(t)
+            return kbProbe(probe, 3000, 1200)
           }, 'kybernos-motion: open-on-arrival probe')
 
           registerPlayer()

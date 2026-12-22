@@ -136,6 +136,9 @@ ok('q: builds a query string, skipping empties', T.q({ a: 'x y', b: '', c: null,
 {
   const timers = []
   const realSetInterval = globalThis.setInterval
+  const realSetTimeout = globalThis.setTimeout
+  let next = null // what the open-on-arrival probe has planned (kbProbe: a timeout after each answer, never an interval)
+  globalThis.setTimeout = (f, ms, ...rest) => { if (ms >= 1000 && ms < 20000) { next = f; return 0 } return realSetTimeout(f, ms, ...rest) }
   let opened = 0
   doc.querySelector = () => (opened > 0 ? { getClientRects: () => [1] } : null) // the panel is on screen once opened
   globalThis.setInterval = (f) => { timers.push(f); return timers.length }
@@ -161,7 +164,7 @@ ok('q: builds a query string, skipping empties', T.q({ a: 'x y', b: '', c: null,
   }
   plugin.apply(ctx)
   const settle = () => new Promise((r) => setTimeout(r, 20))
-  const probe = timers[timers.length - 1] // the open-on-arrival probe is the last interval apply() sets
+  const probe = async () => { const f = next; next = null; await f() }
   await settle()
   ok('first sight of the page: a scene that just arrived opens the panel', opened === 1, String(opened))
   screenKey = 'chat-B'
@@ -176,6 +179,7 @@ ok('q: builds a query string, skipping empties', T.q({ a: 'x y', b: '', c: null,
   ok('a scene that really arrives in the chat on screen still opens the panel', opened === 2, String(opened))
   for (const e of effects) { try { if (typeof e.cleanup === 'function') e.cleanup() } catch (x) { /* the intervals */ } }
   globalThis.setInterval = realSetInterval
+  globalThis.setTimeout = realSetTimeout
   delete doc.querySelector
 }
 

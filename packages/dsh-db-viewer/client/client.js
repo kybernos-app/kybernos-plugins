@@ -1022,7 +1022,7 @@ window.__ModuleLoader__.load({
               if (e === undefined || sid === '') return null
               const ck = kind + '|' + sid
               const c = G.cache.get(ck)
-              if (!fresh && c !== undefined && Date.now() - c.at < 1000) return c.v
+              if (!fresh && c !== undefined && Date.now() - c.at < 4000) return c.v
               let v = null
               try { v = await Promise.race([Promise.resolve(e.has(sid)), new Promise((r) => setTimeout(() => r(null), 3000))]) } catch (x) { v = null }
               v = v === true || v === false ? v : null

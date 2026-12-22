@@ -709,6 +709,35 @@ let SESSION_ID = ''
 let GATE = null // the right-column gate (see KB-TABGATE): the tab closes itself in a chat that has no dashboard
 // '' is a real answer too: the chat on screen may have no key yet, and keeping the last one made the previous
 // chat's dashboard the current one (person, 2026-10-30).
+// KB-PROBE-BEGIN  (the same text in every bundle that asks its host for news; test-probe-pace.mjs compares them)
+// Looks for news again and again, and never has two questions in flight: with a fixed timer a slow line (a phone on Kybernos Connect) piled them up until nothing else got
+// through (acceptance pass of 2026-12-22, R22-24). `look()` says true when something moved: it then looks every `lively` ms for 15 seconds, else every `rest` ms, and always
+// waits four times what the last answer took. A page nobody sees asks nothing, and looks at once when it is seen again. Returns the stop.
+const kbProbe = (look, rest, lively) => {
+  let over = false
+  let busy = false
+  let timer = 0
+  let until = 0
+  const unseen = () => typeof document !== 'undefined' && document.visibilityState === 'hidden'
+  const run = async () => {
+    timer = 0
+    if (over || busy || unseen()) return
+    busy = true
+    const from = Date.now()
+    let moved = false
+    let late = 0
+    try { moved = await Promise.race([look(), new Promise((resolve) => { late = setTimeout(() => resolve(false), 20000) })]) } catch (e) { moved = false }
+    clearTimeout(late)
+    busy = false
+    if (moved === true) until = Date.now() + 15000
+    if (!over) timer = setTimeout(run, Math.max(Date.now() < until ? lively : rest, 4 * (Date.now() - from)))
+  }
+  const seen = () => { if (!unseen() && !busy) { clearTimeout(timer); void run() } }
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('visibilitychange', seen)
+  void run()
+  return () => { over = true; clearTimeout(timer); if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') document.removeEventListener('visibilitychange', seen) }
+}
+// KB-PROBE-END
 const setSession = (id) => { SESSION_ID = typeof id === 'string' ? id : '' }
 const sessionId = () => SESSION_ID
 /** The pulse on the Dashboards row of the menu: how many suggestions of Kaby wait. The core plugin draws it from its shared store; without it, nothing happens. */
@@ -2987,11 +3016,10 @@ function DashboardsPane (props) {
       if (d === null || d.id !== c.id) { loadDash(c.id, false); return }
       if (pending.current !== null) return // the person's own change is on its way: a poll must not undo it
       const r = await api('GET', 'dashboard?id=' + encodeURIComponent(c.id))
-      if (!dead && r.ok && r.json.rev > d.rev) { setFlash(changedIds(d.dashboard.widgets, r.json.dashboard.widgets)); setDash({ id: c.id, dashboard: r.json.dashboard, rev: r.json.rev }); setTick((x) => x + 1) }
+      if (!dead && r.ok && r.json.rev > d.rev) { setFlash(changedIds(d.dashboard.widgets, r.json.dashboard.widgets)); setDash({ id: c.id, dashboard: r.json.dashboard, rev: r.json.rev }); setTick((x) => x + 1); return true }
     }
-    probe()
-    const t = setInterval(probe, 1500)
-    return () => { dead = true; clearInterval(t) }
+    const stop = kbProbe(probe, 3000, 1500)
+    return () => { dead = true; stop() }
   }, [])
   const full = () => { try { window.__KB_DASHBOARDS__.open(curId) } catch (e) { /* the page is not available */ } }
   useInView(rootRef)
@@ -3208,7 +3236,7 @@ function apply (ctx) {
       if (e === undefined || sid === '') return null
       const ck = kind + '|' + sid
       const c = G.cache.get(ck)
-      if (!fresh && c !== undefined && Date.now() - c.at < 1000) return c.v
+      if (!fresh && c !== undefined && Date.now() - c.at < 4000) return c.v
       let v = null
       try { v = await Promise.race([Promise.resolve(e.has(sid)), new Promise((r) => setTimeout(() => r(null), 3000))]) } catch (x) { v = null }
       v = v === true || v === false ? v : null
@@ -3348,11 +3376,10 @@ function apply (ctx) {
       if (s.ok) publishWaiting(s.json.suggested)
       if (sessionId() !== chat) return // the answer is for the chat that was on screen a moment ago
       const at = s.ok && s.json.current ? Number(s.json.current.at) || 0 : 0
-      if (kbDashDecide(memo, chat, at, Date.now(), panelShown())) { openTab(); armCloseCheck(chat, at) }
+      if (kbDashDecide(memo, chat, at, Date.now(), panelShown())) { openTab(); armCloseCheck(chat, at); return true }
     }
-    probe()
-    const t = setInterval(probe, 1500)
-    return () => { clearInterval(t); if (closeTimer) clearTimeout(closeTimer) }
+    const stop = kbProbe(probe, 3000, 1500)
+    return () => { stop(); if (closeTimer) clearTimeout(closeTimer) }
   }, 'kybernos-dashboards: open-on-arrival probe')
 
   registerPlayer()

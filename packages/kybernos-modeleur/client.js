@@ -61,7 +61,37 @@ function t(t,e,s){if(t&&t.length){const[n,o]=e,a=Math.PI/180*s,h=Math.cos(a),r=M
 
       return at
     })()
-    const CADENCE_MS = 400
+    const REPOS_MS = 2500 // nothing is being drawn
+    const CADENCE_MS = 400 // a model has just changed
+    // KB-PROBE-BEGIN  (the same text in every bundle that asks its host for news; test-probe-pace.mjs compares them)
+    // Looks for news again and again, and never has two questions in flight: with a fixed timer a slow line (a phone on Kybernos Connect) piled them up until nothing else got
+    // through (acceptance pass of 2026-12-22, R22-24). `look()` says true when something moved: it then looks every `lively` ms for 15 seconds, else every `rest` ms, and always
+    // waits four times what the last answer took. A page nobody sees asks nothing, and looks at once when it is seen again. Returns the stop.
+    const kbProbe = (look, rest, lively) => {
+      let over = false
+      let busy = false
+      let timer = 0
+      let until = 0
+      const unseen = () => typeof document !== 'undefined' && document.visibilityState === 'hidden'
+      const run = async () => {
+        timer = 0
+        if (over || busy || unseen()) return
+        busy = true
+        const from = Date.now()
+        let moved = false
+        let late = 0
+        try { moved = await Promise.race([look(), new Promise((resolve) => { late = setTimeout(() => resolve(false), 20000) })]) } catch (e) { moved = false }
+        clearTimeout(late)
+        busy = false
+        if (moved === true) until = Date.now() + 15000
+        if (!over) timer = setTimeout(run, Math.max(Date.now() < until ? lively : rest, 4 * (Date.now() - from)))
+      }
+      const seen = () => { if (!unseen() && !busy) { clearTimeout(timer); void run() } }
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('visibilitychange', seen)
+      void run()
+      return () => { over = true; clearTimeout(timer); if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') document.removeEventListener('visibilitychange', seen) }
+    }
+    // KB-PROBE-END
     const RAD = Math.PI / 180
     const TAU = Math.PI * 2
 
@@ -1002,6 +1032,7 @@ function t(t,e,s){if(t&&t.length){const[n,o]=e,a=Math.PI/180*s,h=Math.cos(a),r=M
         }
         if (etat.version === VERSION_VUE && etat.sessionId === SESSION_VUE) return
         appliquer(etat)
+        return true
       } catch (e) {
         if (!enPanne) { enPanne = true; publier({ desc: kt('hôte injoignable — ', 'host unreachable — ') + String(e?.message ?? e) }) }
       }
@@ -1032,7 +1063,7 @@ function t(t,e,s){if(t&&t.length){const[n,o]=e,a=Math.PI/180*s,h=Math.cos(a),r=M
 
       React.useLayoutEffect(() => {
         const id = props && (props.sessionId || props.session)
-        if (typeof id === 'string' && id.length > 0 && id !== SESSION_ID) { SESSION_ID = id; VERSION_VUE = -1 }
+        if (typeof id === 'string' && id.length > 0 && id !== SESSION_ID) { SESSION_ID = id; VERSION_VUE = -1; void interroger() }
         if (oublierSiAutre(id)) { reveiller(); maj() }
       }, [props])
 
@@ -1352,7 +1383,7 @@ function t(t,e,s){if(t&&t.length){const[n,o]=e,a=Math.PI/180*s,h=Math.cos(a),r=M
           if (e === undefined || sid === '') return null
           const ck = kind + '|' + sid
           const c = G.cache.get(ck)
-          if (!fresh && c !== undefined && Date.now() - c.at < 1000) return c.v
+          if (!fresh && c !== undefined && Date.now() - c.at < 4000) return c.v
           let v = null
           try { v = await Promise.race([Promise.resolve(e.has(sid)), new Promise((r) => setTimeout(() => r(null), 3000))]) } catch (x) { v = null }
           v = v === true || v === false ? v : null
@@ -1456,9 +1487,7 @@ function t(t,e,s){if(t&&t.length){const[n,o]=e,a=Math.PI/180*s,h=Math.cos(a),r=M
         { name: SLOT, key: TYPE_ID }, PanneauModeleur)), 'kybernos-modeleur: panel body')
 
       ctx.effect(() => {
-        interroger()
-        const t = setInterval(interroger, CADENCE_MS)
-        return () => clearInterval(t)
+        return kbProbe(interroger, REPOS_MS, CADENCE_MS)
       }, 'kybernos-modeleur: host probe')
     }
 

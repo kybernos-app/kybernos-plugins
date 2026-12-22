@@ -347,7 +347,15 @@ window.__ModuleLoader__.load({
         window.document.head.appendChild(s)
       }
       for (const conf of PANNEAUX.concat(panneauxDynamiques())) majBouton(conf)
-      // état réel des installs connues
+      lireInstalls(maintenant)
+    }
+
+    // What the host has installed. The sweep above runs up to five times a second while an answer is being written: it asked the host each time (acceptance pass of
+    // 2026-12-22, R22-24). An install made here is known at once (`installe`), so once a minute is enough for the others; a refusal is asked again after five seconds.
+    let prochaineLecture = 0
+    function lireInstalls (maintenant) {
+      if (maintenant < prochaineLecture) return
+      prochaineLecture = maintenant + 60000
       window.fetch('/kybernos-miniapps/list', { cache: 'no-store' })
         .then((r) => r.json())
         .then((r) => {
@@ -356,7 +364,7 @@ window.__ModuleLoader__.load({
           for (const it of r.items) installe.set(it.id, { auto: it.auto === true })
           for (const conf of PANNEAUX.concat(panneauxDynamiques())) majBouton(conf)
         })
-        .catch(() => {})
+        .catch(() => { prochaineLecture = maintenant + 5000 })
     }
 
     function apply (ctx) {

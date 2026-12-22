@@ -38,6 +38,35 @@
     const ROUTE_STATE = '/kybernos-slides/state'
     const ROUTE_PUSH = '/kybernos-slides/push'
     const CADENCE_MS = 500
+    // KB-PROBE-BEGIN  (the same text in every bundle that asks its host for news; test-probe-pace.mjs compares them)
+    // Looks for news again and again, and never has two questions in flight: with a fixed timer a slow line (a phone on Kybernos Connect) piled them up until nothing else got
+    // through (acceptance pass of 2026-12-22, R22-24). `look()` says true when something moved: it then looks every `lively` ms for 15 seconds, else every `rest` ms, and always
+    // waits four times what the last answer took. A page nobody sees asks nothing, and looks at once when it is seen again. Returns the stop.
+    const kbProbe = (look, rest, lively) => {
+      let over = false
+      let busy = false
+      let timer = 0
+      let until = 0
+      const unseen = () => typeof document !== 'undefined' && document.visibilityState === 'hidden'
+      const run = async () => {
+        timer = 0
+        if (over || busy || unseen()) return
+        busy = true
+        const from = Date.now()
+        let moved = false
+        let late = 0
+        try { moved = await Promise.race([look(), new Promise((resolve) => { late = setTimeout(() => resolve(false), 20000) })]) } catch (e) { moved = false }
+        clearTimeout(late)
+        busy = false
+        if (moved === true) until = Date.now() + 15000
+        if (!over) timer = setTimeout(run, Math.max(Date.now() < until ? lively : rest, 4 * (Date.now() - from)))
+      }
+      const seen = () => { if (!unseen() && !busy) { clearTimeout(timer); void run() } }
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('visibilitychange', seen)
+      void run()
+      return () => { over = true; clearTimeout(timer); if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') document.removeEventListener('visibilitychange', seen) }
+    }
+    // KB-PROBE-END
     const L = 1600
     const H = 900
 
@@ -501,16 +530,17 @@
             // composant pendant le rendu d'un autre). L'ouverture automatique
             // est du ressort de la sonde au niveau module, différée hors rendu.
             reveiller()
+            return true
           } else if (S.deck !== null && progression(S) < 1) {
             // Onglet masqué : rAF est mis en pause par Chrome, l'horloge de
             // frappe (t0 de l'hôte) reste juste mais plus personne ne repeint —
             // le sondage (intervalle, jamais asphyxié) prend le relais.
             reveiller()
+            return true
           }
         }
-        interroger()
-        const t = setInterval(interroger, CADENCE_MS)
-        return () => { vivant = false; clearInterval(t) }
+        const arreter = kbProbe(interroger, 2500, CADENCE_MS)
+        return () => { vivant = false; arreter() }
       }, [])
 
       // ── horloge de frappe : rattrape t0 de l'hôte, puis stoppe ─────────
@@ -1129,7 +1159,7 @@
           if (e === undefined || sid === '') return null
           const ck = kind + '|' + sid
           const c = G.cache.get(ck)
-          if (!fresh && c !== undefined && Date.now() - c.at < 1000) return c.v
+          if (!fresh && c !== undefined && Date.now() - c.at < 4000) return c.v
           let v = null
           try { v = await Promise.race([Promise.resolve(e.has(sid)), new Promise((r) => setTimeout(() => r(null), 3000))]) } catch (x) { v = null }
           v = v === true || v === false ? v : null
@@ -1272,12 +1302,13 @@
             if (sondeUneFois && data !== null && data !== undefined && !data.vide) { sondes.set(cle, { versionVue: data.version, dejaOuvert: false }); return }
             etat = { versionVue: null, dejaOuvert: false }
           }
-          sondes.set(cle, pasSonde(etat, data, ouvrirOnglet))
+          const suite = pasSonde(etat, data, ouvrirOnglet)
+          const change = suite.versionVue !== etat.versionVue
+          sondes.set(cle, suite)
           if (data !== null && data !== undefined) sondeUneFois = true
+          return change
         }
-        sonder()
-        const t = setInterval(sonder, 1200)
-        return () => clearInterval(t)
+        return kbProbe(sonder, 3000, 1200)
       }, 'kybernos-slides: opening probe')
     }
 
