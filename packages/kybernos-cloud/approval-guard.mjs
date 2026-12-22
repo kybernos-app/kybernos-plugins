@@ -16,7 +16,9 @@ const APPROVAL_DOORS = Object.freeze([
   // the server's answer routes (every kind: outbound, a computer's questions), whatever host is written before them
   /\/v1\/me\/approvals/i,
   // this host's routes that carry the answer (and the reads that hand out the card's one-time value); never source paths like packages/kybernos-cloud/outbound-approvals.mjs
-  /(?<!packages)\/kybernos-cloud\/+(?:outbound-approvals|computers?\/+approvals)(?!\.(?:m?js|ts)\b)/i,
+  /(?<!packages)\/kybernos-cloud\/+(?:outbound-approvals|connector-asks|approvals|computers?\/+approvals)(?![\w-]*\.(?:m?js|ts)\b)/i,
+  // the rules that say what an agent may not do alone in the products, and what waits for the person (kybernos-db/held.mjs)
+  /kybernos-db\/+approvals\.json/i,
   // the vault relay (vault lot 2): the server's routes of the person's computer, and the vault's own card routes on this host
   /\/v1\/me\/vault\//i,
   /(?<!packages)\/kybernos-vault\/+relay(?![\w-]*\.(?:m?js|ts)\b)/i,

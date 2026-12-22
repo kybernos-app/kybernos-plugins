@@ -6,6 +6,7 @@
 //   agent    { id, name? }   the agent that wrote; absent when a person did it by hand. `name` is the one the session was given, never an argument of the call
 //   person   { id?, name? }  the one who acted (page), or the one the agent works for; absent when it is not known: nothing is guessed
 //   reason   the agent's own words, for the reader: a claim, not a proof
+//   approval the request a person approved before the change was made (held.mjs), and `approver` { id?, name? } who that was, when it is known
 //   batch    the same for every change of one call, so that they are read (and undone) together
 //   undoes   the change this one takes back (history.mjs)
 //   session  the agent's own session; `chat` the conversation at the top of it (the same when the agent is the chat's own); `task` the automation
@@ -40,7 +41,8 @@ export function normalizeSign (sign) {
   put('via', VIAS.includes(sign.via) ? sign.via : undefined)
   put('agent', who(sign.agent))
   put('person', who(sign.person))
+  put('approver', who(sign.approver))
   put('reason', line(sign.reason, REASON_MAX))
-  for (const key of ['batch', 'undoes', 'session', 'chat', 'task']) put(key, line(sign[key], ID_MAX))
+  for (const key of ['approval', 'batch', 'undoes', 'session', 'chat', 'task']) put(key, line(sign[key], ID_MAX))
   return Object.keys(out).length === 0 ? null : out
 }

@@ -99,7 +99,7 @@ export function readHistory ({ db, q, may = ALL, now = Date.now() }) {
     // a change made only of what this person may not see is not theirs to know about
     if (op.kind === 'update' && changes.length === 0) return null
     const s = op.sign
-    const sign = s === undefined ? null : { via: s.via, agent: s.agent, person: s.person, reason: s.reason, batch: s.batch, undo: s.undoes !== undefined }
+    const sign = s === undefined ? null : { via: s.via, agent: s.agent, person: s.person, reason: s.reason, batch: s.batch, undo: s.undoes !== undefined, approved: s.approval !== undefined, approver: s.approver }
     return {
       id: op.id, seq: op.seq, at: op.at, kind: op.kind, object: obj.key, record: op.record, title: titleOf(obj, op.record), who: whoOf(op), sign, changes, names, aged,
       undone: op.undone === true, stuck: published ? 'published' : hidden ? 'hidden' : blocked(db, obj, op, now),

@@ -33,6 +33,7 @@
     "ui.slot:conversation.input.dock",
     "ui.slot:conversation.input.left",
     "ui.slot:conversation.hero.options",
+    "ui.slot:main.kybernos-business",
     "ui.slot:settings.section",
     "ui.slot:shell.quota-notice",
     "ui.slot:sidebar.footer.action",

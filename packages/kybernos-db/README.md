@@ -142,6 +142,14 @@ The **Products screen** (`client.js`, `ProductsScreen` and `ProductCard`) replac
 standard bar, what runs low said on top. In a product: count, adjust (a reason is asked), price and status, and one history that holds its price changes and its stock movements (`journal` with `linked`). The last movement of a
 variant is taken back by an opposite movement. Prices are brought to the cents of their currency when the module goes in: the shop theme had them in whole euros, which rounded 19.90 to 20.
 
+## What an agent may not do alone (`held.mjs`, since 2026-12-22)
+
+In the products, four simple rules: a price lowered by 20% or more (a promotion or a variant's price counts), a stock moved by 10 units or more, a product put on sale, a product taken off sale or
+deleted. An agent's change that meets one writes nothing: it waits in the « To approve » thread (`kybernos-cloud/approvals-thread.mjs`), three days at most, one request per call. Small changes of
+one day add up. Approved, it is made with the agent's signature and the person's beside it (`approval`, `approver`), if the row still says what the person was shown; several rows are made
+together or not at all. The person sets the rules on that page; no tool reaches them. Without a thread (the Kybernos account's bundle is off), such a change is refused, with what to tell the person.
+A person at the page, a feed and a shop's orders are not held. Not covered: an app published on the web.
+
 ## Live orders (`live/`, since 2026-12-12)
 
 An app another piece of software fills **by API, by the second, with no model in the way** (lot 8, design 3). « New app » › « Live orders » installs the `live-orders` module

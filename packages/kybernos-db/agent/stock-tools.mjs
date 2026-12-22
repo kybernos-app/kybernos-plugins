@@ -7,6 +7,7 @@
 
 import { DEFAULT_VARIANT, PRODUCT, VARIANT, adjustStock, countStock } from '../modules/stock.mjs'
 import { makeSigner } from './signer.mjs'
+import { NOT_HELD, WAITING } from './tools.mjs'
 
 export const STOCK_NAMES = ['stock_count', 'stock_adjust']
 const LINES_MAX = 50
@@ -33,7 +34,8 @@ function named (db, variant) {
 
 export function stockTools (service, ports = {}) {
   const signer = typeof ports.signer === 'function' ? ports.signer : makeSigner()
-  const tool = (name, description, quantity, required, act) => ({
+  const hold = typeof ports.hold === 'function' ? ports.hold : () => NOT_HELD
+  const tool = (name, description, quantity, required, gesture, act) => ({
     name,
     description,
     parameters: {
@@ -43,7 +45,7 @@ export function stockTools (service, ports = {}) {
     output: {
       schema: { type: 'object', properties: { ok: { type: 'boolean' }, done: { type: 'array' }, failed: { type: 'array' } }, required: ['ok'] },
       render: (args, v) => [{ type: 'text', text: v.done === undefined ? 'Stock not changed: ' + v.error + (v.detail ? ' — ' + v.detail : '')
-        : [...v.done.map((d) => d.name + ': ' + (d.before ?? 'not counted yet') + ' → ' + d.after), ...v.failed.map((f) => 'line ' + (f.index + 1) + ' refused: ' + f.detail + (f.variants ? ' (' + f.variants.map((x) => x.title + ' = ' + x.id).join(', ') + ')' : ''))].join('\n') }],
+        : [...v.done.map((d) => d.name + ': ' + (d.before ?? 'not counted yet') + ' → ' + d.after), ...v.failed.map((f) => 'line ' + (f.index + 1) + ' refused: ' + f.detail + (f.variants ? ' (' + f.variants.map((x) => x.title + ' = ' + x.id).join(', ') + ')' : ''))].join('\n') + WAITING(v) }],
     },
     async execute (args, exec) {
       const a = plain(args) ? args : {}
@@ -52,20 +54,24 @@ export function stockTools (service, ports = {}) {
       if (t.db.published === true) return problem('published', 'This app is published: its stock is counted in the web app.')
       if (!Array.isArray(a.lines) || a.lines.length < 1 || a.lines.length > LINES_MAX) return problem('invalid', '`lines` is a list of 1 to ' + LINES_MAX)
       const sign = signer(exec, a.reason)
+      const held = hold(t.db, sign, a.reason)
       const done = []
       const failed = []
       for (const [index, line] of a.lines.entries()) {
+        const { quantity: units, ...about } = plain(line) ? line : {}
+        const kept = held.take({ op: gesture, about, quantity: units })
+        if (kept !== null) { if (!kept.held) failed.push({ index, ...kept }); continue }
         const r = act(t.db, { ...(plain(line) ? line : {}), reason: a.reason }, BY, sign)
         if (r.ok) done.push({ variant: r.variant, name: named(t.db, r.variant), before: r.before, after: r.after })
         else failed.push({ index, error: r.code, detail: r.message, ...(r.variants ? { variants: r.variants } : {}) })
       }
-      return { ok: failed.length === 0, done, failed }
+      return { ok: failed.length === 0, done, failed, ...held.close() }
     },
   })
   return [
     tool('stock_count', 'Records what somebody COUNTED: the stock of each line becomes `quantity`, and the difference is kept as a movement. Use it only for a count (« there are 12 left »), never to correct a guess. The stock of a product is never written with records_update: it is the sum of its movements.',
-      'How many there are.', [], countStock),
+      'How many there are.', [], 'count', countStock),
     tool('stock_adjust', 'Adds units to the stock, or takes some off (a minus sign), for a REASON the person gave: broken, lost, given, found. Without a reason it is refused: ask for it, never make one up. Movements are never changed: a wrong one is put right by another.',
-      'Units to add, or to take off with a minus sign (-2).', ['reason'], adjustStock),
+      'Units to add, or to take off with a minus sign (-2).', ['reason'], 'adjust', adjustStock),
   ]
 }

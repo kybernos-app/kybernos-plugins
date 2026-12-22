@@ -158,10 +158,11 @@ function makeDb (handle, file, ports) {
     if (!hasSigns()) { handle.exec(SIGNS_DDL); signs = true }
     const agent = s.agent || {}
     const person = s.person || {}
-    const row = { ...s, agent: agent.id, agent_name: agent.name, person: person.id, person_name: person.name }
+    const approver = s.approver || {}
+    const row = { ...s, agent: agent.id, agent_name: agent.name, person: person.id, person_name: person.name, approver: approver.id, approver_name: approver.name }
     prepare(`INSERT INTO op_signs (op, ${SIGN_COLUMNS.join(', ')}) VALUES (?${', ?'.repeat(SIGN_COLUMNS.length)})`).run(opId, ...SIGN_COLUMNS.map((c) => (row[c] === undefined ? null : row[c])))
   }
-  const signOf = (row) => normalizeSign({ ...row, agent: { id: row.agent, name: row.agent_name }, person: { id: row.person, name: row.person_name } })
+  const signOf = (row) => normalizeSign({ ...row, agent: { id: row.agent, name: row.agent_name }, person: { id: row.person, name: row.person_name }, approver: { id: row.approver, name: row.approver_name } })
 
   /**
    * Applies a finished operation (it has its id, author and time): the way to replay what another device did. Applying the same operation twice does nothing.

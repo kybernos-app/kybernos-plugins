@@ -26,6 +26,7 @@ import { makeService } from './agent/service.mjs'
 import { approvalGate, tools as dbTools } from './agent/tools.mjs'
 import { makeSigner } from './agent/signer.mjs'
 import { moduleGate, moduleTools } from './agent/module-tools.mjs'
+import { joinThread, makeHeld } from './held.mjs'
 import { stockTools } from './agent/stock-tools.mjs'
 import { linkGate, linkTools } from './agent/link-tools.mjs'
 import { makeLinks } from './live/links.mjs'
@@ -33,6 +34,7 @@ import { MARKER_FILE, readMarkers } from './instantiate.mjs'
 import { installTemplateModule, migrateTemplateApps, pathsOf } from './modules/host.mjs'
 import { contactsDoor } from './modules/contacts.mjs'
 import { makeSharing } from './share/service.mjs'
+import { pagePerson } from './page-person.mjs'
 import { mountRoutes } from './routes.mjs'
 import { seedSkills } from './seed-skills.mjs'
 import { cloudHosting } from './remote/cloud-hosting.mjs'
@@ -333,12 +335,17 @@ export function apply (ctx, options = {}) {
     if (ctx.get('webServer') !== undefined) mountWeb(ctx)
     else ctx.inject(['webServer'], mountWeb)
 
+    // What an agent may not change alone in the products waits for the person in the one « To approve » thread (held.mjs).
+    let held = null
+    try { held = makeHeld({ service, file: join(dirname(dbsDir(home)), 'approvals.json') }); retraits.push(joinThread({ ...held.source, who: pagePerson })) } catch (e) { say('changes that wait for a person not available: ' + why(e)) }
+
     const mountTools = (c) => {
       try {
         const registry = c.get('tools')
         if (registry === undefined) return
         const signer = makeSigner({ get: (name) => ctx.get(name) })
-        for (const tool of [...dbTools(service, { importsDir: join(home, 'kybernos', 'imports'), share, signer, ...options.toolPorts }), ...moduleTools(service, { paths: pathsOf(dbsDir(home)) }), ...stockTools(service, { signer }), ...(live !== null && live.links ? linkTools(live.links) : [])]) { const retrait = registry.register(tool); if (typeof retrait === 'function') retraits.push(retrait) }
+        const hold = held === null ? undefined : held.call
+        for (const tool of [...dbTools(service, { importsDir: join(home, 'kybernos', 'imports'), share, signer, hold, ...options.toolPorts }), ...moduleTools(service, { paths: pathsOf(dbsDir(home)) }), ...stockTools(service, { signer, hold }), ...(live !== null && live.links ? linkTools(live.links) : [])]) { const retrait = registry.register(tool); if (typeof retrait === 'function') retraits.push(retrait) }
       } catch (e) { say('tools not registered: ' + why(e)) }
     }
     if (ctx.get('tools') !== undefined) mountTools(ctx)

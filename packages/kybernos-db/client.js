@@ -1724,7 +1724,8 @@ window.__ModuleLoader__.load({
       const logFrom = (e) => {
         const s = e.sign || {}
         const via = { page: kt('à la main', 'by hand'), chat: kt('dans un chat', 'in a chat'), automation: kt('par une automatisation', 'by an automation'), assistant: kt('par un assistant extérieur', 'through an outside assistant') }[s.via]
-        return [e.who === 'agent' && s.person && s.person.name ? kt('pour ', 'for ') + s.person.name : '', via || ''].filter((x) => x !== '').join(' · ')
+        return [e.who === 'agent' && s.person && s.person.name ? kt('pour ', 'for ') + s.person.name : '', via || '',
+          s.approved ? (s.approver && s.approver.name ? kt('avec l’accord de ', 'approved by ') + s.approver.name : kt('avec ton accord', 'with your approval')) : ''].filter((x) => x !== '').join(' · ')
       }
       const logStuck = (why) => ({
         changed: kt('La ligne a changé depuis : annuler effacerait ce qui a suivi.', 'The row has changed since: undoing this would lose what came after.'),
