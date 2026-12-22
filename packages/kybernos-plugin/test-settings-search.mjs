@@ -144,8 +144,8 @@ console.log('the Kaby row goes to text the page draws')
 console.log('French: the results read as the French pages do')
 {
   const key = (r) => r[0] + '|' + r[2]
-  // The rows the French pages draw in English (DSH's own rows): they keep their English text, which is what the page shows.
-  const NATIVE = ['general|Permission', 'general|Appearance', 'general|Font size', 'general|Work details', 'general|When to Collapse Work Details', 'general|Show coding view', 'general|Keyboard shortcuts', 'general|Send behavior while busy', 'general|Performance & usage', 'agent presets|Standard mode', 'built-in plugins|Session plugins']
+  // The rows the French pages draw in English: they keep their English text, which is what the page shows (DSH's own rows speak French since 0.3).
+  const NATIVE = ['built-in plugins|Session plugins']
   check('every French twin is a row of the index (no orphan: a renamed label would drop its French silently)', Object.keys(KB_SS_FR).every((k) => KB_SS_INDEX.some((r) => key(r) === k)), Object.keys(KB_SS_FR).filter((k) => !KB_SS_INDEX.some((r) => key(r) === k)))
   const bare = KB_SS_INDEX.filter((r) => KB_SS_FR[key(r)] === undefined && NATIVE.indexOf(key(r)) < 0).map(key)
   check('every row has its French, except the ones the French pages draw in English: a new row needs its French line', bare.length === 0, bare)
@@ -155,9 +155,9 @@ console.log('French: the results read as the French pages do')
   const FR = kbSsBuild(KB_SS_INDEX, 'kybernos', null)
   const frRun = (q) => kbSsSearch(q, FR, TITLES).list
   const frLabels = (list) => list.filter((x) => x.kind === 'item').map((x) => x.e.page + '/' + x.e.label)
-  check('the result is drawn with the French label and tab of the page', frLabels(frRun('rayons')).indexOf('theme/Rayons') === 0 && frRun('rayons')[0].e.sec === 'Texte et forme', frLabels(frRun('rayons')))
-  check('« taille du texte » finds the row that is called that on its French page first, and the same setting on General (English there) as « also in »', frRun('taille du texte')[0].e.label === 'Taille du texte' && frRun('taille du texte')[0].also.length === 1 && frRun('taille du texte')[0].also[0].label === 'Font size', frLabels(frRun('taille du texte')))
-  check('a French reader can still type the English words: « font size », « api key »', frLabels(frRun('font size'))[0] === 'general/Font size' && frLabels(frRun('api key')).indexOf('connectors/Clé Composio') >= 0, frLabels(frRun('api key')))
+  check('the result is drawn with the French label and tab of the page', frLabels(frRun('rayons')).indexOf('theme/Rayons') === 0 && frRun('rayons')[0].e.sec === 'Formes', frLabels(frRun('rayons')))
+  check('« taille du texte » finds the row that is called that on its French page first, and the same setting on General as « also in »', frRun('taille du texte')[0].e.label === 'Taille du texte' && frRun('taille du texte')[0].also.length === 1 && frRun('taille du texte')[0].also[0].label === 'Taille de la police', frLabels(frRun('taille du texte')))
+  check('a French reader can still type the English words: « font size », « api key »', frLabels(frRun('font size'))[0] === 'general/Taille de la police' && frLabels(frRun('api key')).indexOf('connectors/Clé Composio') >= 0, frLabels(frRun('api key')))
   check('« nommer conversation » finds the French label', frLabels(frRun('nommer conversation'))[0] === 'general/Nommer chaque conversation à sa fin', frLabels(frRun('nommer conversation')))
   check('a typo is forgiven in French too: « apparance » finds the mode on the Theme page', frLabels(frRun('apparance')).indexOf('theme/Apparence') >= 0, frLabels(frRun('apparance')))
   check('a row with its own target keeps it in French (Kaby\'s identity, the engine of the version)', FR.find((e) => e.key === 'kaby|Name, portrait and voice').at === 'Identité' && FR.find((e) => e.key === 'about|Version').at === 'Moteur')

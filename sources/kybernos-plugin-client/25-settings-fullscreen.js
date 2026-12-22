@@ -101,8 +101,8 @@
         tries += 1
         const pane = dlg.querySelector('[data-slot="settings.section"]')
         if (pane !== null) {
-          // The Theme page opens on the twelve themes: a setting lives in the editor behind « Personnaliser », asked for first.
-          if (e.page === 'theme' && e.sec !== '' && pane.querySelector('[data-kb="theme-hub"]') !== null && tries < 20) {
+          // The Theme page opens on the studio: these settings live in the classic editor, asked for first.
+          if (e.page === 'theme' && e.sec !== '' && pane.querySelector('[data-kb="theme-hub"], [data-kb="theme-studio8"]') !== null && tries < 20) {
             try { window.dispatchEvent(new CustomEvent('kb-theme-editor')) } catch (er) { /* no events */ }
             setTimeout(walk, 150); return
           }

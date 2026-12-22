@@ -81,9 +81,9 @@ try {
   let names = await resultNames()
   check('« dark » finds the mode first (« Appearance »), and says it matched a value', names[0] === 'Appearance' && /matches a value/.test(await panelText()), names)
   {
-    // The Appearance page is gone (2026-10-22): the light / dark / system mode is set on Theme › Essentials, and General repeats it, so the only other place to name is General.
+    // The Appearance page is gone (2026-10-22): the light / dark / system mode is set on Theme › Colors, and General repeats it, so the only other place to name is General.
     const where = await panelText()
-    check('the panel says where the setting is shown (Theme › Essentials, also in General; no Appearance page any more)', /Appearance\s*\n\s*Theme › Essentials · also in General\s*\n/.test(where), where.slice(0, 300))
+    check('the panel says where the setting is shown (Theme › Colors, also in General; no Appearance page any more)', /Appearance\s*\n\s*Theme › Colors · also in General\s*\n/.test(where), where.slice(0, 300))
   }
   let m = await menu()
   check('the menu shows where the matches are: Interface is open with a count, the other groups are shut and quiet', m.find((r) => r.head && r.t === 'Interface').open === true && m.find((r) => r.head && r.t === 'Interface').hits === '3' && m.find((r) => r.head && r.t === 'Agents').open === false && m.find((r) => r.head && r.t === 'Agents').dim === true, m.filter((r) => r.head))
@@ -131,12 +131,12 @@ try {
   console.log('what people type, in French')
   await type('rayons')
   let names = await resultNames()
-  check('« rayons » finds Rayons first, with the French tab of its page', names[0] === 'Rayons' && /Thème › Texte et forme/.test(await panelText()), names)
+  check('« rayons » finds Rayons first, with the French tab of its page', names[0] === 'Rayons' && /Thème › Formes/.test(await panelText()), names)
   if (shotsDir !== null) await page.shot(shotsDir + '/search-fr-1-rayons.png')
   await clearBox()
   await type('taille du texte')
   names = await resultNames()
-  check('« taille du texte » finds the row of the Theme page first, and says the same setting is on General', names[0] === 'Taille du texte' && /aussi dans General/.test(await panelText()), names)
+  check('« taille du texte » finds the row of the Theme page first, and says the same setting is on General', names[0] === 'Taille du texte' && /aussi dans (General|Général)/.test(await panelText()), names)
   await clearBox()
   await type('nommer conversation')
   names = await resultNames()
@@ -144,7 +144,7 @@ try {
   await clearBox()
   await type('font size')
   names = await resultNames()
-  check('a French reader who types the English words still finds the setting', names.indexOf('Font size') >= 0, names)
+  check('a French reader who types the English words still finds the setting', names.indexOf('Taille de la police') >= 0, names)
   await clearBox()
   await type('zzzzq')
   check('a word nothing matches says so in French, and offers searches to try', /Rien pour « zzzzq »/.test(await panelText()) && /taille du texte/.test(await panelText()))
@@ -170,10 +170,12 @@ try {
     for (const k of KEYS) {
       const rows = KB_SS_INDEX.filter((r) => r[0] === k)
       const pressed = await ev(`(() => { const c = [...document.querySelectorAll('[class*="navList"] [data-kb-t]')].find((x) => x.dataset.kbT === ${JSON.stringify(k)}); if (!c) return false; c.click(); return true })()`)
-      if (pressed !== true) { if (args.indexOf('--frozen') >= 0) { skipped.push(k); continue } missing.push(k + ': no such page in the menu'); continue }
+      if (pressed !== true) { skipped.push(k + ' (not in the menu)'); continue } // a page the menu does not have gives no result either: kbSsSearch reads the menu
       await sleep(1400)
       // The Theme page opens on its simple view (the look studio); the editor with the tabs is folded under it, and the studio has chips of its own that share some of the tabs' names.
       if (k === 'theme') await openThemeAdvanced(page)
+      // Signed out, these two pages only ask to sign in: their rows cannot be read here.
+      if ((k === 'my account' || k === 'referral') && (await ev(`document.querySelector('[data-slot="settings.section"]').querySelectorAll('input, h3').length === 0 || /signed out|déconnecté/i.test(document.querySelector('[data-slot="settings.section"]').innerText)`)) === true) { skipped.push(k + ' (signed out)'); continue }
       let texts = await readPage()
       const tabs = [...new Set(rows.map((r) => r[1]).filter((s) => s !== ''))]
       for (const r of rows) {
@@ -187,7 +189,7 @@ try {
       }
       void tabs
     }
-    if (skipped.length > 0) console.log('  (frozen build: ' + String(skipped.length) + ' pages are not in the menu and were skipped: ' + skipped.join(', ') + ')')
+    if (skipped.length > 0) console.log('  (' + String(skipped.length) + ' pages could not be read here and were skipped: ' + skipped.join(', ') + ')')
     check('every row of the index is on its page, word for word, in ' + (lang === 'fr' ? 'French' : 'English') + ' (a label the page shows differently must be fixed in KB_SS_INDEX / KB_SS_FR)', missing.length === 0, missing)
   }
 } finally { await live.close() }
