@@ -24,6 +24,7 @@ import { makeApi } from './api.mjs'
 import { SECTION_NAME, SECTION_ORDER, renderBlock } from './agent/context.mjs'
 import { makeService } from './agent/service.mjs'
 import { approvalGate, tools as dbTools } from './agent/tools.mjs'
+import { makeSigner } from './agent/signer.mjs'
 import { moduleGate, moduleTools } from './agent/module-tools.mjs'
 import { linkGate, linkTools } from './agent/link-tools.mjs'
 import { makeLinks } from './live/links.mjs'
@@ -335,7 +336,7 @@ export function apply (ctx, options = {}) {
       try {
         const registry = c.get('tools')
         if (registry === undefined) return
-        for (const tool of [...dbTools(service, { importsDir: join(home, 'kybernos', 'imports'), share, ...options.toolPorts }), ...moduleTools(service, { paths: pathsOf(dbsDir(home)) }), ...(live !== null && live.links ? linkTools(live.links) : [])]) { const retrait = registry.register(tool); if (typeof retrait === 'function') retraits.push(retrait) }
+        for (const tool of [...dbTools(service, { importsDir: join(home, 'kybernos', 'imports'), share, signer: makeSigner({ get: (name) => ctx.get(name) }), ...options.toolPorts }), ...moduleTools(service, { paths: pathsOf(dbsDir(home)) }), ...(live !== null && live.links ? linkTools(live.links) : [])]) { const retrait = registry.register(tool); if (typeof retrait === 'function') retraits.push(retrait) }
       } catch (e) { say('tools not registered: ' + why(e)) }
     }
     if (ctx.get('tools') !== undefined) mountTools(ctx)

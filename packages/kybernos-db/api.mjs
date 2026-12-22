@@ -232,15 +232,16 @@ export function makeApi ({ service, ports = {} }) {
       return { ok: true, file, bytes }
     },
 
-    write (body) {
+    // `sign` is who is at the page (core/sign.mjs), told by the host beside the request: nothing in the body is ever read as one
+    write (body, sign) {
       const t = aim(body)
       if (t.err) return t.err
       const { db, obj, a } = t
       if (db.published === true) return fail('published', PUBLISHED_MESSAGE)
       switch (a.op) {
-        case 'create': { const r = db.create(obj.key, plain(a.values) ? a.values : {}, by); return r.ok ? { ok: true, record: shape(r.record) } : fromStore(r) }
-        case 'update': { const r = db.update(obj.key, a.id, plain(a.values) ? a.values : {}, by); return r.ok ? { ok: true, record: shape(r.record), applied: r.applied !== false } : fromStore(r) }
-        case 'delete': case 'restore': { const r = db[a.op === 'delete' ? 'remove' : 'restore'](obj.key, a.id, by); return r.ok ? { ok: true, record: shape(r.record), applied: r.applied !== false } : fromStore(r) }
+        case 'create': { const r = db.create(obj.key, plain(a.values) ? a.values : {}, by, sign); return r.ok ? { ok: true, record: shape(r.record) } : fromStore(r) }
+        case 'update': { const r = db.update(obj.key, a.id, plain(a.values) ? a.values : {}, by, sign); return r.ok ? { ok: true, record: shape(r.record), applied: r.applied !== false } : fromStore(r) }
+        case 'delete': case 'restore': { const r = db[a.op === 'delete' ? 'remove' : 'restore'](obj.key, a.id, by, sign); return r.ok ? { ok: true, record: shape(r.record), applied: r.applied !== false } : fromStore(r) }
         default: return fail('invalid', 'op is create, update, delete or restore')
       }
     },
@@ -366,7 +367,7 @@ export function makeApi ({ service, ports = {} }) {
         return owner.file(q)
       },
 
-      write (body) {
+      write (body, sign) {
         const t = within(body)
         if (t.err) return t.err
         const op = t.a.op
@@ -382,7 +383,7 @@ export function makeApi ({ service, ports = {} }) {
             if (f.effect !== 'allow') return denied(f)
           }
         }
-        const r = owner.write(body)
+        const r = owner.write(body, sign)
         return r.ok && r.record !== undefined ? { ...r, record: { ...r.record, values: values(t.who.profile, t.obj, r.record) } } : r
       },
     }

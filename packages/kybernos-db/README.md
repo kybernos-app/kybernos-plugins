@@ -10,7 +10,7 @@ page: `api.mjs` + `routes.mjs` (the host's door for it) and `client.js` (the « 
 templates (`template.mjs`, `instantiate.mjs`), and `remote/`, what moves an app between a computer and a team space and keeps it there (« Moving an app » and « Publish », below).**
 
 ```bash
-node packages/kybernos-db/test-agent.mjs && node packages/kybernos-db/test-live.mjs && node packages/kybernos-db/test-host.mjs && node packages/kybernos-db/test-routes.mjs && node packages/kybernos-db/test-client.mjs && node packages/kybernos-db/test-remote.mjs && node packages/kybernos-db/test-publish.mjs
+node packages/kybernos-db/test-agent.mjs && node packages/kybernos-db/test-sign.mjs && node packages/kybernos-db/test-live.mjs && node packages/kybernos-db/test-host.mjs && node packages/kybernos-db/test-routes.mjs && node packages/kybernos-db/test-client.mjs && node packages/kybernos-db/test-remote.mjs && node packages/kybernos-db/test-publish.mjs
 ```
 
 The agent tests were checked by 35 mutations (a secret field shown, a mask that leaks, a protected value that can be searched, a lowering allowed, a view that
@@ -185,6 +185,19 @@ products and edits their stock.
 `can(actor, action, resource)` answers for a member too (`{ kind: 'member', role, profile }`, `resource.object`, `resource.field`); `api.as(actor)` is the door that asks it **on every call**: the owner gets the door the page uses, a member
 gets lists without the tables they have no grant for and without any hidden field, writes refused field by field (`forbidden`, with the reason) and journalled as `member:<id>`, no view, no archive, no delete; anything else gets a door that refuses
 everything. The profile is read from the app by the member's role, never from the request. `test-door.mjs` is the rights matrix over a real db built from the e-commerce template; `vectors/rights.json` holds the shared cases for any other implementation.
+
+## Who made a change (`core/sign.mjs`, since 2026-12-22)
+
+`by` in the journal says which door a write came through (`person`, `agent`, `member:<id>`, `feed:<id>`) and its meaning has not moved. Beside it, `journal()` gives a `sign`: the agent (`{ id, name }`), the
+person who acted or the agent works for, where it came from (`page`, `chat`, `automation`, `assistant`), the reason, the call it was part of (`batch`), the agent's session, the chat at the top and the automation.
+
+- **An agent does not choose its name.** `agent/signer.mjs` reads it from the engine's session: `main` for the chat's own agent, and for a sub-agent the name its lead gave it. `reason` is the one thing an
+  agent says itself (an optional parameter of `records_create`, `_update`, `_import`, `_delete` and `_restore`): a claim, to be shown as such.
+- **The person at the page** is the account of this computer on its own address (loopback). On a cloud computer Kybernos Gate says who it is, signed (`page-person.mjs`); when nobody says, the person is left out.
+- **Kept apart**, in the table `op_signs`, made by the first signed write and in the same transaction as the change. The format of the file stays 1: an older Kybernos opens it and leaves the table alone.
+- **It travels with the file**, like the journal: an app that is moved or published takes the names and reasons already recorded with it.
+- **Not signed yet:** changes of structure, modules, feeds and links, raw SQL (its `by` is `sql`), and the rows of a published app, whose writes happen on the hosted side.
+- **Not a wall against an agent that has a shell:** it can write in the file itself. The signature says who used the tools and the page.
 
 ## Moving an app (`remote/`)
 

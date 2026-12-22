@@ -7794,9 +7794,17 @@ const personSeamRead = () => {
     return name === null && device === null ? null : { name: name, device: device }
   } catch (e) { return null }
 }
+// `id()` is the account's own id, or null: two people may share a name, and a name changes. It is asked for apart, so that `read()` stays safe to show. The journal of the tables keeps
+// it on this computer (kybernos-db core/sign.mjs), and Kybernos Gate names people by the same id.
+const personSeamId = () => {
+  try {
+    const state = readState()
+    return isConnected(state) && state.user !== null && typeof state.user === 'object' ? personText(state.user.id) : null
+  } catch (e) { return null }
+}
 const PERSON_SEAM = Symbol.for('kybernos.person')
 const publishPersonSeam = (target = globalThis) => {
-  try { target[PERSON_SEAM] = Object.freeze({ version: 1, read: personSeamRead }) } catch (e) { /* a frozen global: the Journal records no name */ }
+  try { target[PERSON_SEAM] = Object.freeze({ version: 1, read: personSeamRead, id: personSeamId }) } catch (e) { /* a frozen global: the Journal records no name */ }
 }
 
 // ── The snapshots seam: a page that is shared as a link (the chat Journal; the shared dashboards later) ──────────────────────────────────────

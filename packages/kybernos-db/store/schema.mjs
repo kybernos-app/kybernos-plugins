@@ -5,6 +5,7 @@
 //   ctl       one switch, `quiet`: the engine sets it to 1 inside its own transaction so that its writes are not journaled twice
 //   catalog   one row per version of the structure (objects and fields), never rewritten
 //   ops       the journal: every change to a record, one row per operation, in the order they were made
+//   op_signs  who really made an operation, for whom and why (core/sign.mjs): one row per signed operation, made with the first of them, so an older file has none
 //   views     the saved ways of looking at an object (core/view.mjs), one row per view, edited in place (a revision counts the saves)
 //   r_<key>   one table per object, one column per field, plus the record's envelope (id, rev, created/modified/deleted by and at)
 //
@@ -21,6 +22,12 @@ export const APPLICATION_ID = 0x4b594442
 export const NOW_SQL = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')"
 const STAMP_GLOB = "'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'"
 const QUIET = "(SELECT v FROM ctl WHERE k = 'quiet') = 0"
+
+/**
+ * Beside `ops` and not in it: the format stays 1, so an older Kybernos still opens the file (it leaves this table alone) and going back a version loses nothing.
+ */
+export const SIGN_COLUMNS = ['via', 'agent', 'agent_name', 'person', 'person_name', 'reason', 'batch', 'session', 'chat', 'task']
+export const SIGNS_DDL = `CREATE TABLE IF NOT EXISTS op_signs (op TEXT PRIMARY KEY NOT NULL CHECK (length(op) = 26), ${SIGN_COLUMNS.map((c) => c + ' TEXT').join(', ')}) WITHOUT ROWID`
 
 export const q = (name) => '"' + String(name).replace(/"/g, '""') + '"'
 const lit = (text) => "'" + String(text).replace(/'/g, "''") + "'"

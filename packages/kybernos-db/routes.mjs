@@ -31,6 +31,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { MAX_ATTACHMENT_BYTES, isUlid } from './core/index.mjs'
+import { pagePerson } from './page-person.mjs'
 import { doorShape } from './remote/facade.mjs'
 import { sendUserFile } from './serve-user-file.mjs'
 import { writeGuard } from './session-guard.mjs'
@@ -129,7 +130,7 @@ export const routeTable = (api, publisher) => ({
   state: { method: 'GET', run: () => api.state() },
   records: { method: 'GET', run: (q) => api.records(q) },
   links: { method: 'GET', run: (q) => api.links(q) },
-  write: { method: 'POST', run: (b) => { const forwarded = publisher ? publisher.forwardWrite(b) : null; return forwarded !== null ? forwarded : api.write(b) } },
+  write: { method: 'POST', run: (b, req) => { const forwarded = publisher ? publisher.forwardWrite(b) : null; return forwarded !== null ? forwarded : api.write(b, { via: 'page', person: pagePerson(req) }) } },
   view: { method: 'POST', run: (b) => api.view(b) },
   app: { method: 'POST', run: (b) => api.app(b) },
   module: { method: 'POST', run: (b) => api.module(b) },
@@ -157,7 +158,7 @@ const handlerFor = (route) => async (req, res) => {
       input = await readBody(req, res)
       if (input === null) return undefined
     } else input = queryOf(req)
-    const answer = await route.run(input)
+    const answer = await route.run(input, req)
     return sendJson(res, statusOf(answer), answer)
   } catch (e) {
     console.log('[kybernos-db] route failed: ' + String((e && e.message) || e).slice(0, 200))
