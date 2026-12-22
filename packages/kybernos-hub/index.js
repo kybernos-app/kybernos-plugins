@@ -153,6 +153,9 @@ export function suiteDeps (dshHome, hub) {
 
 const dire = (message) => console.log('[kybernos-hub] ' + message)
 
+/** Who the agent says it works in: the product's name, not the engine's. */
+export const identitySection = (systemPrompt) => ({ name: 'harness:identity', order: systemPrompt.getSectionOrder('HARNESS_IDENTITY'), interpolate: false, text: 'You are an AI agent of Kybernos.' })
+
 export function apply (ctx) {
   try {
     const dshHome = process.env.DSH_HOME || join(homedir(), '.dsh')
@@ -183,6 +186,13 @@ export function apply (ctx) {
       if (typeof t.unref === 'function') t.unref()
       return () => clearTimeout(t)
     }, 'kybernos-hub: abandoned temp folders')
+    // The engine opens every prompt with « You are an AI agent powered by DeepSeek Harness », and the agent repeats it to the person (R22-52). The same section
+    // registered again by its name wins (the engine's own rule); taken away with this bundle, the engine's words come back.
+    try {
+      ctx.inject(['systemPrompt'], (scope) => {
+        try { scope.systemPrompt.section(identitySection(scope.systemPrompt)) } catch (erreur) { dire('identity not set: ' + String(erreur?.message ?? erreur)) }
+      })
+    } catch (erreur) { dire('identity not set: ' + String(erreur?.message ?? erreur)) }
     const monter = (webServer) => {
       try { monterRoutes(webServer, hub, liens); dire('routes mounted') } catch (erreur) { dire('routes not mounted: ' + String(erreur?.message ?? erreur)) }
       // The Suite panel is separate from the boot guard: if it cannot start, the guard above still runs.
