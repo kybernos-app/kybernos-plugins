@@ -31,7 +31,7 @@ const text = async (file) => { const r = await fetch(BASE + file, { credentials:
 const POLICY = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:"
 /** What the page around a mock-up already has goes (its title, its way back, its « Comment »), and it wears the theme chosen in Settings. */
 const worn = (tokens) => '<style>main>header>:is(h1,.back,.cbt),aside>.brand,aside .foot>a[href="Main.dc.html"]{display:none!important}main>header{justify-content:flex-start}main>header>.btn.p{margin-inline-start:auto}.k{' +
-  Object.entries(tokens).filter(([k, v]) => /^[\w-]+$/.test(k) && /^[#\w(),.%/ -]+$/.test(v)).map(([k, v]) => '--' + k + ':' + v + '!important;').join('') + (tokens.accent ? '--accent-soft:color-mix(in srgb,var(--accent) 12%,transparent)!important' : '') + '}.k[data-t=Sombre] :is(.rw,.fxl){background:var(--surface-2)}</style>'
+  Object.entries(tokens).filter(([k, v]) => /^[\w-]+$/.test(k) && /^[#\w(),.%/ -]+$/.test(v)).map(([k, v]) => '--' + k + ':' + v + '!important;').join('') + (tokens.accent ? '--accent-soft:color-mix(in srgb,var(--accent) 12%,transparent)!important' : '') + '}.k[data-t=Sombre] :is(.rw,.fxl,.th9,.edl,.qv){background:var(--surface-2)}</style>'
 /** The whole document of a mock-up, for the `srcdoc` of its frame. */
 export async function demoPage (id, dark, tokens = {}) {
   shared ??= Promise.all([text('demo.css'), text('demo.js')])
