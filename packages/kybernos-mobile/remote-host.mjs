@@ -20,6 +20,8 @@ import * as e2e from './remote-e2e.mjs'
 export const REMOTE_TUNING = Object.freeze({
   verifyMs: 120000, // how long a 4-digit check may wait for the person
   retryMinMs: 2000,
+  retrySoonMaxMs: 5000, // the longest wait while the cut is recent: a phone in the hand is not kept waiting after the relay is back (R22-54)
+  retrySoonForMs: 2 * 60 * 1000,
   retryMaxMs: 60000,
   entitlementRetryMs: 10 * 60 * 1000,
   chunkBytes: 48 * 1024,
@@ -132,6 +134,15 @@ const cleanLabel = (v, fallback) => {
   const s = typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f<>]/gu, ' ').replace(/\s+/gu, ' ').trim().slice(0, 60) : ''
   return s === '' ? fallback : s
 }
+/** The wait before the next attempt. While the cut is recent, some link of this computer tries every 5 s or so: `count` phones take turns, `place` is this one's (0 first), because
+ *  the server's limit on tickets is one for the whole account, the phone's own included. Then each wait doubles, up to a minute. Pure. */
+export const retryAfter = ({ last = 0, downFor = 0, place = 0, count = 1 }, T) => {
+  const turn = Math.min(T.retrySoonMaxMs, T.retryMaxMs)
+  if (last === 0) return T.retryMinMs + place * turn
+  if (downFor < T.retrySoonForMs) return Math.min(turn * count, T.retryMaxMs)
+  return Math.min(T.retryMaxMs, Math.max(T.retryMinMs, last * 2))
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const te = new TextEncoder()
 const td = new TextDecoder()
@@ -381,16 +392,29 @@ export function createRemote (deps) {
 
   function scheduleRetry (link) {
     if (link.closed || !running) return
-    link.retry = Math.min(T.retryMaxMs, Math.max(T.retryMinMs, link.retry * 2 || T.retryMinMs))
+    if (link.retry === 0) link.lostAt = now()
+    const paired = [...links.values()]
+    link.retry = retryAfter({ last: link.retry, downFor: now() - link.lostAt, place: Math.max(0, paired.indexOf(link)), count: paired.length }, T)
     clearTimeout(link.timer)
     link.timer = setTimeout(() => { void reopen(link) }, link.retry)
     if (typeof link.timer.unref === 'function') link.timer.unref()
   }
 
+  /** One link is back, so the relay answers again: the other phones do not wait for their turn. */
+  function wakeOthers (up) {
+    for (const link of links.values()) {
+      if (link === up || link.closed || link.deviceId === null || link.ws !== null || link.state === 'locked') continue
+      clearTimeout(link.timer)
+      link.timer = setTimeout(() => { void reopen(link) }, 100)
+      if (typeof link.timer.unref === 'function') link.timer.unref()
+    }
+  }
+
   async function reopen (link) {
-    if (link.closed || !running || link.deviceId === null) return
+    if (link.closed || !running || link.deviceId === null || link.asking === true) return
     // The address of the channel goes with the request: the server keeps only its digest, so this is also what proves the caller made the channel.
-    const r = await call('/v1/remote/devices/' + encodeURIComponent(link.deviceId) + '/ticket', { method: 'POST', body: { sid: link.sid } })
+    link.asking = true // its own turn and another phone's return may fall together: one ticket, one socket
+    const r = await call('/v1/remote/devices/' + encodeURIComponent(link.deviceId) + '/ticket', { method: 'POST', body: { sid: link.sid } }).finally(() => { link.asking = false })
     noteEntitlement(r)
     if (r.status === 200 && r.body !== null && typeof r.body.host_ticket === 'string' && typeof r.body.relay_ws === 'string') {
       link.ticket = r.body.host_ticket
@@ -426,7 +450,7 @@ export function createRemote (deps) {
   }
 
   function onControl (link, m) {
-    if (m.t === 'auth-ok') { link.up = true; link.retry = 0; if (link.state === 'connecting') link.state = 'waiting'; changed(); return }
+    if (m.t === 'auth-ok') { link.up = true; link.retry = 0; if (link.state === 'connecting') link.state = 'waiting'; wakeOthers(link); changed(); return }
     if (m.t === 'peer') {
       link.peerUp = m.state === 'up'
       if (!link.peerUp && link.state === 'serving') { stopServing(link); link.state = 'waiting' }
