@@ -8135,9 +8135,11 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
       const studioFonts = ['dsh','system-ui','georgia','mono','inter','manrope','nunito','roboto','dm-sans','space-grotesk','plus-jakarta-sans','jetbrains-mono','montserrat','lora','playfair']
       const studioRows = ['tasks','connectors','skills','aiteams','kaby-docs','studio','deliverables','tables']
       const studioMenu = () => menuView(lib.menu, menuRows()).filter(r => r.shown && studioRows.includes(r.id)).map(r => studioRows.indexOf(r.id))
-      let studioResources = null
+      let studioResources = null, studioResourcesLang = ''
       function studioLoad () {
-        if (!studioResources) studioResources = fetch(new URL('kybernos-theme/studio-v8',document.baseURI), {credentials:'same-origin',redirect:'error'}).then(async response => {
+        const pageLang = frPage() ? 'fr' : 'en'
+        if (studioResourcesLang !== pageLang) { studioResources = null; studioResourcesLang = pageLang }
+        if (!studioResources) studioResources = fetch(new URL('kybernos-theme/studio-v8?lang='+pageLang,document.baseURI), {credentials:'same-origin',redirect:'error'}).then(async response => {
           if (!response.ok) throw Error('Studio unavailable')
           const file = await response.json()
           if (typeof file.body !== 'string' || !file.icons) throw Error('Invalid studio assets')

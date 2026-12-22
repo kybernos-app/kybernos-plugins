@@ -246,7 +246,7 @@ function mountRoutes(ctx, webServerSvc) {
   }
   mount(ROUTES.studio, (req, res) => {
     if (req.method !== 'GET' || !sameOriginLax(req)) return sendJson(res, 403, { ok: false })
-    try { return sendJson(res, 200, studioPage()) } catch (e) { logError('studio unavailable', e); return sendJson(res, 503, { ok: false }) }
+    try { return sendJson(res, 200, studioPage(/[?&]lang=en(?:&|$)/.test(String(req.url)) ? 'en' : 'fr')) } catch (e) { logError('studio unavailable', e); return sendJson(res, 503, { ok: false }) }
   }, 'kybernos-theme: studio assets')
   mount(ROUTES.store, (req, res) => serveLoaderStore(req, res, {
     home: dshHomeOrNull, sameOriginStrict, sameOriginLax, readJson: readJsonBody, send: sendJson,

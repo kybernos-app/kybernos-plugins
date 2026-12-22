@@ -34,10 +34,10 @@
         + studioFr.order_65 + I('GripVertical') + '</button>'
         + '<button type="button" class="edit8" data-a="symbol:' + id + studioFr.order_66 + name + studioFr.order_67 + name + '">' + symbolHTML(draft,id) + '</button>'
         + '<span class="o7-label" title="' + name + '">' + name + '</span>'
-        + '<span class="o7-moves" role="group" aria-label="Position de ' + name + '">'
-        + '<button type="button" class="o7-move" data-a="up:' + id + '" aria-label="Monter ' + name + '" title="Monter"'
+        + '<span class="o7-moves" role="group" aria-label="' + studioFr.order_471 + name + '">'
+        + '<button type="button" class="o7-move" data-a="up:' + id + '" aria-label="' + studioFr.order_472 + name + '" title="' + studioFr.order_473 + '"'
         + (pos === 0 ? ' disabled' : '') + '>' + I('ArrowUp') + '</button>'
-        + '<button type="button" class="o7-move" data-a="down:' + id + '" aria-label="Descendre ' + name + '" title="Descendre"'
+        + '<button type="button" class="o7-move" data-a="down:' + id + '" aria-label="' + studioFr.order_474 + name + '" title="' + studioFr.order_475 + '"'
         + (pos === order.length - 1 ? ' disabled' : '') + '>' + I('ArrowDown') + '</button>'
         + '</span>'
         + '<button type="button" class="o7-switch" data-a="item:' + id + '" role="switch" aria-checked="' + on + '"'
@@ -45,7 +45,7 @@
         + '<span class="o7-knob" aria-hidden="true"></span></button>'
         + '</div>';
     }).join('');
-    return '<div class="order7" role="list" aria-label="Ordre du menu">' + rows
+    return '<div class="order7" role="list" aria-label="' + studioFr.order_476 + '">' + rows
       + '<span class="o7-live" role="status" aria-live="polite"></span></div>';
   };
 
@@ -94,7 +94,7 @@
         var row = root.querySelector('[data-order-row="' + id + '"]');
         var label = row ? row.querySelector('.o7-label') : null;
         var pos = row ? rowsOf(root).indexOf(row) + 1 : 0;
-        live.textContent = (label ? label.textContent : '') + ', position ' + pos + ' sur ' + rowsOf(root).length;
+        live.textContent = (label ? label.textContent : '') + ', position ' + pos + studioFr.order_477 + rowsOf(root).length;
       }
     });
   }

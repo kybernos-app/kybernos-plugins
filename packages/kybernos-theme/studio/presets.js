@@ -7,7 +7,7 @@ const Library = (() => {
   const TITLE_ID = 'libDialogTitle';
   const DESC_ID = 'libDialogDesc';
   const DRAFT_KEYS = ['id', 'accent', 'font', 'mode', 'density', 'round', 'trade', 'wall', 'icon', 'items', 'anim', 'shadow', 'order', 'extra', 'symbols', 'paint'];
-  const MODE_NAMES = ['Clair', 'Sombre', 'Auto'];
+  const MODE_NAMES = [studioFr.app_427, studioFr.app_428, 'Auto'];
 
   const presets = [];
   let nextUid = 1;
@@ -487,7 +487,7 @@ const Library = (() => {
 
   function nameError(name) {
     if (!name) return studioFr.presets_342;
-    if (name.length > MAX_NAME_LENGTH) return 'Le nom doit contenir ' + MAX_NAME_LENGTH + studioFr.presets_343;
+    if (name.length > MAX_NAME_LENGTH) return studioFr.presets_489 + MAX_NAME_LENGTH + studioFr.presets_343;
     return '';
   }
 
@@ -658,7 +658,7 @@ const Library = (() => {
   }
 
   function reportImportError(message) {
-    const text = 'Import impossible : ' + message;
+    const text = studioFr.presets_490 + message;
     if (dialog && dialog.open && activeView === 'list' && activeAlert && activeAlert.isConnected) setAlert(text, 'error');
     else notify(text);
   }
@@ -702,7 +702,7 @@ const Library = (() => {
       );
       const form = el('div', { className: 'libForm', attrs: { role: 'form' } });
       const body = el('div', { className: 'libBody' });
-      if (isSave) body.appendChild(buildSnapshot(draft, 'Brouillon actuel'));
+      if (isSave) body.appendChild(buildSnapshot(draft, studioFr.presets_491));
       const label = el('label', { className: 'libLabel', attrs: { for: 'libNameInput' }, text: studioFr.presets_350 });
       const input = el('input', {
         id: 'libNameInput',
@@ -783,7 +783,7 @@ const Library = (() => {
         showList({
           focusUid: target.uid,
           focusAction: 'rename',
-          notice: studioFr.presets_359 + name + ' ».',
+          notice: studioFr.presets_359 + name + studioFr.presets_535,
           noticeTone: 'ok'
         });
       });
@@ -814,7 +814,7 @@ const Library = (() => {
         showList({
           focusUid: nextEntry ? nextEntry.uid : null,
           focusAction: 'preview',
-          notice: '« ' + entry.name + studioFr.presets_367,
+          notice: studioFr.presets_534 + entry.name + studioFr.presets_367,
           noticeTone: 'ok'
         });
       });
@@ -871,13 +871,13 @@ const Library = (() => {
           })
         ]);
         body.appendChild(empty);
-        const importButton = makeButton('Importer un JSON', 'libBtn libBtnPrimary', () => importFromFile());
+        const importButton = makeButton(studioFr.presets_492, 'libBtn libBtnPrimary', () => importFromFile());
         const closeButton = makeButton(studioFr.picker_145, 'libBtn', () => closeDialog());
         const foot = el('div', { className: 'libFoot' }, [closeButton, importButton]);
         return { name: 'list', compact: false, children: [header.node, body, foot], focus: importButton, alert: alert };
       }
 
-      const importButton = makeButton('Importer un JSON', 'libBtn libBtnSm', () => importFromFile());
+      const importButton = makeButton(studioFr.presets_492, 'libBtn libBtnSm', () => importFromFile());
       body.appendChild(el('div', { className: 'libToolbar' }, [
         el('p', { className: 'libCount', text: count === 1 ? studioFr.presets_378 : count + studioFr.presets_379 }),
         importButton
@@ -889,18 +889,18 @@ const Library = (() => {
         const swatch = el('span', { className: 'libSwatch', attrs: { 'aria-hidden': 'true' } });
         swatch.style.setProperty('--lib-swatch', entry.draft.accent);
         const previewButton = makeButton(studioFr.presets_381, 'libBtn libBtnPrimary libBtnSm', () => previewEntry(entry), {
-          'aria-label': studioFr.presets_371 + entry.name + ' »'
+          'aria-label': studioFr.presets_371 + entry.name + studioFr.presets_499
         });
         const renameButton = makeButton(studioFr.presets_355, 'libBtn libBtnSm', () => openNameView('rename', { entry: entry }), {
-          'aria-label': studioFr.presets_382 + entry.name + ' »'
+          'aria-label': studioFr.presets_382 + entry.name + studioFr.presets_499
         });
-        const exportButton = makeButton('Exporter JSON', 'libBtn libBtnSm', () => {
+        const exportButton = makeButton(studioFr.presets_493, 'libBtn libBtnSm', () => {
           const result = downloadDraft(entry.draft);
-          if (result.ok) setAlert('Export JSON de « ' + entry.name + studioFr.presets_383, 'ok');
-          else setAlert('Export impossible : ' + result.error, 'error');
-        }, { 'aria-label': 'Exporter JSON de « ' + entry.name + ' »' });
+          if (result.ok) setAlert(studioFr.presets_494 + entry.name + studioFr.presets_383, 'ok');
+          else setAlert(studioFr.presets_495 + result.error, 'error');
+        }, { 'aria-label': studioFr.presets_496 + entry.name + studioFr.presets_499 });
         const deleteButton = makeButton(studioFr.presets_365, 'libBtn libBtnSm libBtnQuietDanger', () => openConfirmView(entry), {
-          'aria-label': studioFr.presets_363 + entry.name + ' »'
+          'aria-label': studioFr.presets_363 + entry.name + studioFr.presets_499
         });
         focusByUid.set(entry.uid, {
           preview: previewButton,
@@ -969,7 +969,7 @@ const Library = (() => {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : String(reader.result || ''));
-      reader.onerror = () => reject(reader.error || new Error('Lecture impossible'));
+      reader.onerror = () => reject(reader.error || new Error(studioFr.presets_497));
       reader.readAsText(file);
     });
   }
@@ -1012,11 +1012,11 @@ const Library = (() => {
         showList({
           focusUid: entry.uid,
           focusAction: 'preview',
-          notice: '« ' + entry.name + studioFr.presets_389,
+          notice: studioFr.presets_534 + entry.name + studioFr.presets_389,
           noticeTone: 'ok'
         });
       } else {
-        notify('« ' + entry.name + studioFr.presets_390);
+        notify(studioFr.presets_534 + entry.name + studioFr.presets_390);
       }
       return entry;
     } catch (error) {
@@ -1074,7 +1074,7 @@ const Library = (() => {
   function exportDraft(draft) {
     const result = downloadDraft(draft);
     if (!result.ok) {
-      notify('Export JSON impossible : ' + result.error);
+      notify(studioFr.presets_498 + result.error);
       return false;
     }
     notify(studioFr.presets_394 + result.filename + '.');

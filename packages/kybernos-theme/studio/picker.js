@@ -11,13 +11,13 @@
   'use strict';
 
   var PALETTE = [
-    ['#427aff', 'Bleu'],
-    ['#1684d4', 'Azur'],
+    ['#427aff', studioFr.app_454],
+    ['#1684d4', studioFr.picker_482],
     ['#815aca', 'Violet'],
-    ['#e44195', 'Rose'],
-    ['#ef4444', 'Rouge'],
-    ['#f59e0b', 'Ambre'],
-    ['#228052', 'Vert'],
+    ['#e44195', studioFr.app_455],
+    ['#ef4444', studioFr.picker_483],
+    ['#f59e0b', studioFr.picker_484],
+    ['#228052', studioFr.picker_485],
     ['#414859', 'Anthracite']
   ];
   var PALETTE_MAP = Object.create(null);
@@ -243,7 +243,7 @@
     studioFr.picker_292,
     '    <p class="kbth8-kp-sub"></p>',
     '  </div>',
-    '  <button type="button" class="kbth8-kp-btn kbth8-kp-close" aria-label="Fermer" title="Fermer">×</button>',
+    '  <button type="button" class="kbth8-kp-btn kbth8-kp-close" aria-label="' + studioFr.picker_478 + '" title="' + studioFr.picker_478 + '">×</button>',
     '</div>',
     '<div class="kbth8-kp-body">',
     '  <div class="kbth8-kp-preview">',
@@ -261,17 +261,17 @@
     '  <p class="kbth8-kp-status" role="status" aria-live="polite"></p>',
     studioFr.picker_296,
     '  <div class="kbth8-kp-import-row">',
-    '    <button type="button" class="kbth8-kp-btn kbth8-kp-btn-ghost kbth8-kp-import-btn">Importer une image</button>',
+    '    <button type="button" class="kbth8-kp-btn kbth8-kp-btn-ghost kbth8-kp-import-btn">' + studioFr.picker_479 + '</button>',
     studioFr.picker_297,
-    '    <span class="kbth8-kp-hint">PNG, JPEG, WebP ou SVG</span>',
+    '    <span class="kbth8-kp-hint">' + studioFr.picker_480 + '</span>',
     '    <input type="file" class="kbth8-kp-file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.png,.jpg,.jpeg,.webp,.svg">',
     '  </div>',
     '  <p class="kbth8-kp-error" role="alert" hidden></p>',
     '</div>',
     '<div class="kbth8-kp-actions">',
     studioFr.picker_298,
-    '  <button type="button" class="kbth8-kp-btn kbth8-kp-btn-ghost kbth8-kp-cancel">Annuler</button>',
-    '  <button type="button" class="kbth8-kp-btn kbth8-kp-btn-primary kbth8-kp-validate">Valider</button>',
+    '  <button type="button" class="kbth8-kp-btn kbth8-kp-btn-ghost kbth8-kp-cancel">' + studioFr.app_43 + '</button>',
+    '  <button type="button" class="kbth8-kp-btn kbth8-kp-btn-primary kbth8-kp-validate">' + studioFr.picker_481 + '</button>',
     '</div>'
   ].join('\n');
 
@@ -288,13 +288,14 @@
 
   function humanize(key) {
     return String(key)
+      .replace(/\d+$/, '')
       .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
       .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
       .replace(/^./, function (c) { return c.toUpperCase(); });
   }
 
   function frOf(name) {
-    return Object.prototype.hasOwnProperty.call(FR, name) ? FR[name] : null;
+    return studioLang === 'fr' && Object.prototype.hasOwnProperty.call(FR, name) ? FR[name] : null;
   }
 
   function labelOf(name) {
@@ -631,7 +632,7 @@
       } finally {
         if (seq === importSeq && dialog.isConnected) {
           busy = false;
-          importBtn.textContent = 'Importer une image';
+          importBtn.textContent = studioFr.picker_479;
           sync();
         }
       }
@@ -660,7 +661,7 @@
     resetBtn.addEventListener('click', function () {
       importSeq++;
       busy = false;
-      importBtn.textContent = 'Importer une image';
+      importBtn.textContent = studioFr.picker_479;
       state.name = '';
       state.color = '';
       state.image = '';
