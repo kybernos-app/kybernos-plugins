@@ -59,8 +59,7 @@ import { learnTask as autoLearnTask, isLearnName as autoIsLearnName, LEARN_ID as
 import { mountAutomationTools } from './automation-tools.mjs'
 import { mountTeamCreateTool } from './team-create-tool.mjs'
 import { BUILTIN_APPS, handlePinnedAppsRequest, registerPinnedAppsTools } from './pinned-apps.mjs'
-import { DEMOS as LAUNCHER_DEMO_LIST } from './launcher/demos.js'
-import { ARRANGE, LAUNCHER_ROUTE, PHOTO_MAX, PHOTO_ROUTE, arrangeTool, handleLauncher, openLauncher } from './launcher/store.mjs'
+import { ARRANGE, LAUNCHER_ROUTE, PHOTO_MAX, PHOTO_ROUTE, arrangeTool, handleLauncher, openLauncher } from './launcher-store.mjs'
 import { handleCrmRequest, registerCrmTools, syncAssetEventsToCrm } from './crm-store.mjs'
 import { fetchAssetEventRecording, onCloudComputer, registerAssetsTools } from './assets-tools.mjs'
 import { CORE_IDS as AUTO_CORE_IDS, CORE_LEDGER_FILE as AUTO_CORE_LEDGER_FILE, coreTaskInput as autoCoreTaskInput, coreOf as autoCoreOf, coreLedgerParse as autoCoreLedgerParse, corePlan as autoCorePlan, coreLedgerWith as autoCoreLedgerWith } from './automation-core.mjs'
@@ -2230,7 +2229,7 @@ function boot(ctx) {
       return kbPinnedAppsFileSync()
     }
     try { registerPinnedAppsTools(ctx, kbPinnedAppsFileSync()) } catch (e) { /* never stop DSH from starting */ }
-    // The Applications page arranged by the person (launcher/): one store for the page's route and for Kaby's tool.
+    // The Applications page arranged by the person (launcher-store.mjs): one store for the page's route and for Kaby's tool.
     const kbLauncherStore = openLauncher()
     try {
       ctx.inject(['tools'], (scope) => { try { scope.tools?.register?.(arrangeTool(kbLauncherStore)) } catch (e) { console.error('[kybers] ' + ARRANGE + ':', errText(e)) } })
@@ -11247,6 +11246,8 @@ function boot(ctx) {
       // qu'à la première ouverture d'une miniapp `technique`, et une écriture
       // dans le fichier chaud ne les concerne plus. Deux noms, rien d'autre :
       // pas de traversée possible.
+      let launcherDemos = []
+      try { launcherDemos = readdirSync(nodePathJoin(pluginDir, 'launcher/demo')).filter((f) => /^[a-z]+\.html$/.test(f)) } catch (e) { /* no mock-ups: the page says one could not be read */ }
       const TECHNIQUE_FICHIERS = {
         // The sidebar's pinned apps stylesheet, kept out of client.js (its 4 MB cap).
         '/kybernos-technique/pinned-apps.css': ['pinned-apps.css', 'text/css; charset=utf-8'],
@@ -11271,13 +11272,13 @@ function boot(ctx) {
         '/kybernos-technique/icons-modern.json': ['icons-modern.json', 'application/json; charset=utf-8'],
         // The Applications page arranged like a phone (launcher/), imported by the client when the page opens.
         '/kybernos-technique/launcher/home.js': ['launcher/home.js', 'text/javascript; charset=utf-8'],
-        '/kybernos-technique/launcher/layout.mjs': ['launcher/layout.mjs', 'text/javascript; charset=utf-8'],
+        '/kybernos-technique/launcher/layout.mjs': ['launcher-layout.mjs', 'text/javascript; charset=utf-8'],
         '/kybernos-technique/launcher/home.css': ['launcher/home.css', 'text/css; charset=utf-8'],
         '/kybernos-technique/launcher/demos.js': ['launcher/demos.js', 'text/javascript; charset=utf-8'],
         '/kybernos-technique/launcher/demo/demo.css': ['launcher/demo/demo.css', 'text/css; charset=utf-8'],
         // The mock-ups travel as TEXT: opened as a page on this origin they would run with the person's session. Their frame is made by demos.js.
         '/kybernos-technique/launcher/demo/demo.js': ['launcher/demo/demo.js', 'text/plain; charset=utf-8'],
-        ...Object.fromEntries(LAUNCHER_DEMO_LIST.map(({ id }) => ['/kybernos-technique/launcher/demo/' + id + '.html', ['launcher/demo/' + id + '.html', 'text/plain; charset=utf-8']])),
+        ...Object.fromEntries(launcherDemos.map((f) => ['/kybernos-technique/launcher/demo/' + f, ['launcher/demo/' + f, 'text/plain; charset=utf-8']])),
       }
       for (const [route, [relatif, type]] of Object.entries(TECHNIQUE_FICHIERS)) {
         ctx.effect(() => webServerSvc.register({ kind: 'exact', path: route, handler: async (req, res) => {

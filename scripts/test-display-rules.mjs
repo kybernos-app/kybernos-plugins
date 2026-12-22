@@ -33,6 +33,7 @@ const walk = (dir) => {
   for (const name of readdirSync(dir)) {
     if (name === 'node_modules' || name === 'vendor' || name === 'skills') continue
     const path = join(dir, name)
+    if (path.endsWith(join('kybernos-plugin', 'launcher', 'demo'))) continue // mock-ups in a sandboxed frame: a document of their own, that no look recolours
     if (statSync(path).isDirectory()) walk(path)
     else if (/(client\.js|\.css)$/.test(name) && name !== 'shared-ui.css') files.push(path)
   }

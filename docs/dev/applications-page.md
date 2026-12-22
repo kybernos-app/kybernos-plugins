@@ -7,8 +7,8 @@ pages, folders, a bottom bar, a background, widgets. The phone keeps a layout of
 |---|---|
 | `client.js`, `KbLauncher` | gathers the apps (the core's cards, the plugins' tiles, the pinned apps, the mock-ups), opens them, draws « Toutes » |
 | `launcher/home.js`, `home.css` | the page itself: drawing, dragging, keyboard, editing. Loaded on demand; when it cannot load, the page falls back to « Toutes » |
-| `launcher/layout.mjs` | the pure part: 8 columns (4 on a phone) by 6 rows, place, push, folders, sizes. No I/O; tests in `test-launcher-layout.mjs` |
-| `launcher/store.mjs` | the host: `GET`/`POST /kybernos/launcher`, `/kybernos/launcher/photo`, the file `<DSH home>/kybernos/launcher/layout.json`, 20 steps of undo, Kaby's tool `arrange_applications` |
+| `launcher-layout.mjs` | the pure part: 8 columns (4 on a phone) by 6 rows, place, push, folders, sizes. No I/O; tests in `test-launcher-layout.mjs` |
+| `launcher-store.mjs` | the host: `GET`/`POST /kybernos/launcher`, `/kybernos/launcher/photo`, the file `<DSH home>/kybernos/launcher/layout.json`, 20 steps of undo, Kaby's tool `arrange_applications` |
 | `launcher/demos.js`, `launcher/demo/` | the mock-ups of the modules that are not built |
 
 Two windows: a save names the revision it started from; an older one is refused and the page reads again.

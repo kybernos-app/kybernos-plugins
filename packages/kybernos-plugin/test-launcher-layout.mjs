@@ -1,11 +1,11 @@
-// The Applications page arranged like a phone: the pure layout (launcher/layout.mjs), what is kept on disk and Kaby's tool (launcher/store.mjs).
+// The Applications page arranged like a phone: the pure layout (launcher-layout.mjs), what is kept on disk and Kaby's tool (launcher-store.mjs).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import * as L from './launcher/layout.mjs'
-import { arrangeTool, handleLauncher, openLauncher } from './launcher/store.mjs'
+import * as L from './launcher-layout.mjs'
+import { arrangeTool, handleLauncher, openLauncher } from './launcher-store.mjs'
 
 const W = L.COLS.wide
 const ids = (n) => Array.from({ length: n }, (_, i) => 'a' + i)

@@ -15,7 +15,7 @@ export const DEMOS = Object.freeze([
   { id: 'knowledge', page: 'Connaissances', en: 'Knowledge', fr: 'Connaissances', art: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path fill="#0bc6ab" d="M5 11Q21 7 36 18V63Q20 53 5 56Z"></path><path fill="#3869ef" d="M67 11Q51 7 36 18V63Q52 53 67 56Z"></path><path fill="#263aa6" d="M36 18L45 14V58L36 63Z"></path><path fill="#ffb132" d="M48 13l10-2v25l-5-4-5 5z"></path></svg>' },
   { id: 'purchases', page: 'Achats', en: 'Purchases', fr: 'Achats', art: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path d="M4 18h40v32H4Z" fill="#0bc6ab"></path><path d="M44 28h13l11 12v10H44Z" fill="#007f82"></path><circle cx="18" cy="53" r="9" fill="#263aa6"></circle><circle cx="54" cy="53" r="9" fill="#263aa6"></circle><circle cx="18" cy="53" r="3.5" fill="#fff"></circle><circle cx="54" cy="53" r="3.5" fill="#fff"></circle></svg>' },
   { id: 'contracts', page: 'Contrats', en: 'Contracts', fr: 'Contrats', art: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><rect x="10" y="5" width="44" height="60" rx="7" fill="#9042ab"></rect><rect x="18" y="16" width="28" height="5" rx="2.5" fill="#fff"></rect><rect x="18" y="27" width="20" height="5" rx="2.5" fill="#fff"></rect><path d="M22 54q6-12 10-3t9-4l19-22 7 6-20 22q-8 7-14 3t-11-2Z" fill="#fc6180"></path></svg>' },
-  { id: 'people', page: 'Equipe', en: 'People', fr: 'Équipe', art: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><circle cx="17" cy="45" r="10" fill="#0bc6ab"></circle><rect x="3" y="56" width="28" height="10" rx="5" fill="#0bc6ab"></rect><circle cx="55" cy="45" r="10" fill="#3869ef"></circle><rect x="41" y="56" width="28" height="10" rx="5" fill="#3869ef"></rect><circle cx="36" cy="19" r="10" fill="#9042ab"></circle><rect x="22" y="30" width="28" height="10" rx="5" fill="#9042ab"></rect><path fill="#ffb132" d="M56 3l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z"></path></svg>' },
+  { id: 'people', en: 'People', fr: 'Équipe', art: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><circle cx="17" cy="45" r="10" fill="#0bc6ab"></circle><rect x="3" y="56" width="28" height="10" rx="5" fill="#0bc6ab"></rect><circle cx="55" cy="45" r="10" fill="#3869ef"></circle><rect x="41" y="56" width="28" height="10" rx="5" fill="#3869ef"></rect><circle cx="36" cy="19" r="10" fill="#9042ab"></circle><rect x="22" y="30" width="28" height="10" rx="5" fill="#9042ab"></rect><path fill="#ffb132" d="M56 3l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z"></path></svg>' },
 ])
 export const demoSrc = (d) => 'data:image/svg+xml,' + encodeURIComponent(d.art)
 
@@ -31,7 +31,10 @@ export async function demoPage (id, dark) {
   return '<!doctype html><html lang="fr" data-theme="' + (dark ? 'dark' : 'light') + '"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="' + POLICY + '"><style>' + parts[0] + '</style><div id="demo"></div><script>' + parts[1] + '</script>' + own
 }
 
-export function makeDemo ({ React, kbe }) {
+const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '') // the name of a page holds no accent
+
+export function makeDemo ({ React, kbe: say }) {
+  const kbe = (en, fr) => say(en, fr)
   const h = React.createElement
   /** One mock-up over the whole page, always under the line that says what it is. */
   return function KbDemo ({ id, close, open, chat }) {
@@ -44,7 +47,7 @@ export function makeDemo ({ React, kbe }) {
       demoPage(id, document.body.hasAttribute('data-ds-dark-theme')).then((t) => { if (on) setDoc(t) }, () => { if (on) setDoc('') })
       const go = (e) => {
         if (e.source !== frame.current?.contentWindow || typeof e.data?.kbDemo !== 'string') return
-        const to = DEMOS.find((d) => d.page === e.data.kbDemo)
+        const to = DEMOS.find((d) => (d.page ?? plain(d.fr)) === e.data.kbDemo)
         if (to) open(to.id); else if (e.data.kbDemo === 'Main') close()
       }
       window.addEventListener('message', go)

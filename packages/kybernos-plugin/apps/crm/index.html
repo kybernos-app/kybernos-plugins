@@ -2141,7 +2141,7 @@ body { font-size: 15px; overflow: hidden; }
       const st = await bridgeCall('db:business', {}, 10000);
       const base = st && Array.isArray(st.dbs) ? st.dbs.find((d) => Array.isArray(d.modules) && d.modules.some((m) => m.source !== 'core' && m.state === 'active')) : null;
       bizState.db = base ? base.id : null;
-      bizState.modules = base ? base.modules.filter((m) => m.source !== 'core' && m.state === 'active' && Array.isArray(m.objects) && m.objects.length > 0) : [];
+      bizState.modules = base ? base.modules.filter((m) => m.source !== 'core' && m.id !== 'crm-activities' /* its own Activities page */ && m.state === 'active' && Array.isArray(m.objects) && m.objects.length > 0) : [];
       bizState.objects = base ? base.objects : [];
       bizState.crmLinked = Boolean(base && base.modules.some((m) => m.id === 'crm' && m.state === 'active'));
       bizState.error = '';

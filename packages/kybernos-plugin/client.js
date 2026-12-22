@@ -17571,13 +17571,13 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const chat = typeof window.__KB_OPEN__?.chat === 'function' ? (text) => window.__KB_OPEN__.chat(text) : null
       // The modules that are not built yet: mock-ups to click through, apart from what works (launcher/demos.js).
       const demos = home === 'ready' ? kbHome.DEMOS : []
-      if (demo !== null && home === 'ready') return h('div',{className:'khh'},h(kbHome.Demo,{ id: demo, open: showDemo, close: () => showDemo(null), chat }))
+      if (demo !== null && home === 'ready') return h('div',{className:'khh','data-kb-pw-full':''},h(kbHome.Demo,{ id: demo, open: showDemo, close: () => showDemo(null), chat }))
       if (!item && !list && home !== 'none') {
         const placed = all.map((card) => {
           const label = status(card[0],card[1])
           return { id: typeof card[0] === 'number' ? 'core:' + card[0] : 'tile:' + card[0], name: card[1], src: kbSvgSrc(card[3]), label, off: label !== '', open: () => open(card) }
         }).concat(demos.map((d) => ({ id: 'demo:' + d.id, name: kbe(d.en, d.fr), src: kbHome.demoSrc(d), label: kbe('Mock-up','Maquette'), demo: true, open: () => showDemo(d.id) })), pins.filter((a) => !kbLauncherPin(a) && kbPinnedSafeUrl(a.url)).map((a) => ({ id: 'pin:' + a.id, name: a.title, icon: kbPinnedIconOf(a), tint: kbPinnedColorOf(a), extra: true, open: () => set({view:'pinned-app',pinnedAppId:a.id}) })))
-        return h('div',{style:{width:'100%',height:'100%',minHeight:0}},home === 'ready' ? h(kbHome.Home,{ apps: placed, showAll: () => setList(true), chat }) : null)
+        return h('div',{'data-kb-pw-full':'',style:{boxSizing:'border-box',width:'100%',height:'100%',minHeight:0}},home === 'ready' ? h(kbHome.Home,{ apps: placed, showAll: () => setList(true), chat }) : null)
       }
       return h('div',{className:'khla'}, h('style',null,kbLauncherCss), h('main',null,
         h('div',{className:'khla-top'},h('h2',null,'Applications'),item || home === 'none' ? null : h('button',{className:'khla-back',onClick:()=>setList(false)},kbe('My page','Ma page'))),

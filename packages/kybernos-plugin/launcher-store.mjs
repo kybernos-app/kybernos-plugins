@@ -4,8 +4,8 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
-import { dshHomeSync } from '../dsh-home.mjs'
-import { COLS, PAGES_MAX, ROWS, WALLS, add, appsOn, cleanLayout, intoFolder, place, remove, resize, toDock } from './layout.mjs'
+import { dshHomeSync } from './dsh-home.mjs'
+import { COLS, PAGES_MAX, ROWS, WALLS, add, appsOn, cleanLayout, intoFolder, place, remove, resize, toDock } from './launcher-layout.mjs'
 
 export const LAUNCHER_ROUTE = '/kybernos/launcher'
 export const PHOTO_ROUTE = '/kybernos/launcher/photo'

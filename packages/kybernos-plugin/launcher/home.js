@@ -35,7 +35,8 @@ function sheet () {
  * The page as a component. `apps`: what can stand on it, in the order of a page nobody arranged, `[{ id, name, src | icon, tint?, label?, off?, extra?, open }]`
  * (`extra`: offered in « Add », never put there on its own; `demo`: a mock-up, on a page of its own). `showAll` opens the plain list, `chat(text)` a conversation with Kaby.
  */
-export function makeHome ({ React, kbe }) {
+export function makeHome ({ React, kbe: say }) {
+  const kbe = (en, fr) => say(en, fr)
   const h = React.createElement
   sheet()
   const { useState, useEffect, useRef, useMemo } = React
@@ -372,6 +373,7 @@ export function makeHome ({ React, kbe }) {
     const open = scr?.items.find((i) => i.id === folder && i.k === 'folder')
     const wall = doc?.wall ?? 'plain'
     const leave = () => { setEd(false); setSel(null); setAdding(false) }
+    // `data-kbmob-fit` present and empty: the phone layout (kybernos-mobile) measures no wrap for these rows, their pages stand side by side off screen on purpose
     return h('div', { ref: root, className: 'khh wall-' + wall + (wall === 'plain' ? '' : ' pic') + (ed ? ' ed' : '') + (narrow ? ' m' : ''), style: wall === 'photo' ? { backgroundImage: `url("${ROUTE}/photo?v=${photo}")` } : undefined },
       h('style', null, faces.css),
       h('header', null, h('h2', null, 'Applications'),
@@ -382,14 +384,14 @@ export function makeHome ({ React, kbe }) {
       can.unread ? h('p', { className: 'khh-note', role: 'status' }, kbe('Your arrangement could not be read. Here are all your apps; reload to try again.', 'Ta disposition n’a pas pu être lue. Voici toutes tes applications ; recharge la page pour réessayer.')) : null,
       h('div', { className: 'khh-mid' },
         h('div', { className: 'khh-stage' },
-          h('div', { className: 'khh-view' }, h('div', { className: 'khh-strip', style: { transform: `translateX(${-100 * page}%)` } }, pages.map((p) => {
+          h('div', { className: 'khh-view' }, h('div', { className: 'khh-strip', 'data-kbmob-fit': '', style: { transform: `translateX(${-100 * page}%)` } }, pages.map((p) => {
             const items = scr.items.filter((i) => i.p === p)
-            return h('div', { key: p, className: 'khh-page' + (p === page ? ' on' : ''), 'aria-hidden': p !== page }, h('div', { className: 'khh-grid' }, items.map(tile), h('div', { className: 'khh-ghost' }),
+            return h('div', { key: p, className: 'khh-page' + (p === page ? ' on' : ''), 'aria-hidden': p !== page }, h('div', { className: 'khh-grid', 'data-kbmob-fit': '' }, items.map(tile), h('div', { className: 'khh-ghost' }),
               items.length === 0 && !extra ? h('div', { className: 'khh-empty' }, h('b', null, kbe('This page is empty', 'Cette page est vide')), h('span', null, kbe('Put apps or widgets here, wherever you like.', 'Pose ici des applications ou des widgets, où tu veux.')), h('button', { type: 'button', className: 'khh-btn main', disabled: can.unread, onClick: () => { setEd(true); setAdding(true) } }, kbe('Add', 'Ajouter'))) : null))
           }))),
           h('nav', { className: 'khh-dots', 'aria-label': 'Pages' }, count > 1 ? pages.map((p) => h('button', { key: p, type: 'button', 'aria-current': p === page ? 'page' : undefined, onClick: () => { setPage(p); setSel(null) } }, pageName(p))) : null,
             ed && count < L.PAGES_MAX ? h('button', { type: 'button', onClick: () => { const n = scr.pages.length; if (change({ ...scr, pages: [...scr.pages, { name: '' }] }, kbe('New page', 'Nouvelle page'))) { setPage(n); setSel(null) } } }, '+ Page') : null),
-          ed || (scr?.dock.length ?? 0) > 0 ? h('div', { className: 'khh-dock', role: 'group', 'aria-label': kbe('Bar at the bottom', 'Barre du bas') }, (scr?.dock ?? []).map((id) => (byId.has(id) || ed ? h('div', { key: id, 'data-dock': id }, h('button', { type: 'button', className: 'khh-app', 'data-kh-app': id, title: nameOf({ k: 'app', id }), 'aria-label': nameOf({ k: 'app', id }), onClick: () => byId.get(id)?.open() }, App({ id, small: true })), offButton(nameOf({ k: 'app', id }), () => act.off({ k: 'app', id }))) : null)),
+          ed || (scr?.dock.length ?? 0) > 0 ? h('div', { className: 'khh-dock', 'data-kbmob-fit': '', role: 'group', 'aria-label': kbe('Bar at the bottom', 'Barre du bas') }, (scr?.dock ?? []).map((id) => (byId.has(id) || ed ? h('div', { key: id, 'data-dock': id }, h('button', { type: 'button', className: 'khh-app', 'data-kh-app': id, title: nameOf({ k: 'app', id }), 'aria-label': nameOf({ k: 'app', id }), onClick: () => byId.get(id)?.open() }, App({ id, small: true })), offButton(nameOf({ k: 'app', id }), () => act.off({ k: 'app', id }))) : null)),
             scr?.dock.length === 0 ? h('span', null, kbe('Drag your favourite apps here', 'Glisse ici tes applications préférées')) : null) : h('div', { className: 'khh-dock none' }),
           ed ? h('div', { className: 'khh-bar' }, chosen ? h(React.Fragment, null, h('b', null, nameOf(chosen)),
             chosen.k !== 'app' ? h(Seg, { of: SIZES[chosen.k], value: chosen.s, pick: (s) => act.size(chosen, s), label: kbe('Size', 'Taille') }) : null,

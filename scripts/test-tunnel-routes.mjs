@@ -89,6 +89,15 @@ const PHONE_READS = [
     writes: [],
     siblings: [],
   },
+  // Not a read: the person arranges the icons of their own Applications page from the phone, which has a layout of its own. It places, names and removes icons and sets
+  // the background; it opens no app, runs nothing and reaches no other file (launcher-store.mjs). Every step can be undone.
+  {
+    bundle: 'kybernos-plugin', path: '/kybernos/launcher', whole: true,
+    why: 'the arrangement of the Applications page, the phone\'s own included.',
+    read: {},
+    writes: [],
+    siblings: ['/kybernos/pinned-apps'],
+  },
   // Not reads: a voice call from the phone (R19-MOB-01). The phone already writes to the agent, under the same approvals; the call is that conversation by voice, and its
   // cost is capped by the account like a message's. What a call is made with (settings, keys, voices, engine, meeting assistant) stays refused.
   ...['token', 'agent', 'agent-session', 'agent-end', 'agent-tool', 'voice-said', 'face-session', 'face-wake'].map((name) => ({
