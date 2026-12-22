@@ -1409,6 +1409,35 @@ window.__ModuleLoader__.load({
         .kbtb-sh{margin:0;font-size:15px;font-weight:650}
         .kbtb-sub{margin:0;max-width:640px;color:var(--dsw-alias-label-secondary);font-size:13px}
         .kbtb-relations{display:flex;flex-direction:column;gap:10px}
+        .kbtb-journal,.kbtb-loglist{display:flex;flex-direction:column;gap:14px;min-width:0}
+        .kbtb-loghead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+        .kbtb-loghead .kbtb-sub{flex:1 1 260px;margin:0}
+        .kbtb-logs-ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+        .kbtb-log{display:flex;align-items:flex-start;gap:12px;padding:12px 2px;border-bottom:1px solid var(--dsw-alias-border-l1)}
+        .kbtb-log:last-child{border-bottom:none}
+        .kbtb-log.off .kbtb-logb{opacity:.6}
+        .kbtb-logic{flex:none;width:28px;height:28px;display:grid;place-items:center;border-radius:999px;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-secondary)}
+        .kbtb-logic.agent{color:var(--dsw-alias-brand-primary)}
+        .kbtb-logb{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+        .kbtb-logb p{margin:0;overflow-wrap:anywhere}
+        .kbtb-logt{font-size:14px}
+        .kbtb-logrow{padding:0;border:none;background:none;color:inherit;font:inherit;font-weight:600;text-align:start;text-decoration:underline;text-decoration-color:var(--dsw-alias-border-l2);text-underline-offset:3px;cursor:pointer}
+        .kbtb-logrow:hover{text-decoration-color:currentColor}
+        .kbtb-logtab{margin-inline-start:8px;padding:1px 8px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font-size:11px;white-space:nowrap}
+        .kbtb-logs,.kbtb-logn{color:var(--dsw-alias-label-secondary);font-size:12px}
+        .kbtb-logy{color:var(--dsw-alias-label-secondary);font-size:13px}
+        .kbtb-logd{margin:2px 0 0;display:flex;flex-direction:column;gap:3px;font-size:13px;max-width:100%}
+        .kbtb-logd>div{display:flex;flex-wrap:wrap;gap:2px 10px;min-width:0}
+        .kbtb-logd dt{color:var(--dsw-alias-label-secondary)}
+        .kbtb-logd dd{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:2px 7px;min-width:0;overflow-wrap:anywhere}
+        .kbtb-logd dd span{min-width:0}
+        .kbtb-logd .was{color:var(--dsw-alias-label-secondary);text-decoration:line-through}
+        .kbtb-logd .to{display:inline-grid;color:var(--dsw-alias-label-tertiary)}
+        .kbtb-loga{flex:none;min-height:28px;display:flex;align-items:center}
+        .kbtb-logn.tip{display:grid;place-items:center;width:28px;height:28px}
+        .kbtb-rowlog{padding:4px 18px 14px;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+        .kbtb-rowlog .kbtb-loglist{width:100%}
+        .kbtb-rowlog .kbtb-logic{display:none}
         .kbtb-mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:10px}
         .kbtb-mod{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1)}
         .kbtb-mod.off{opacity:.72}
@@ -1585,6 +1614,7 @@ window.__ModuleLoader__.load({
         clip: ['M21 11.5l-8.5 8.5a5 5 0 0 1-7-7L14 4.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L15 7'],
         link: ['M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1', 'M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'],
         arrow: ['M5 12h14', 'M12 5l7 7-7 7'],
+        clock: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M12 7v5l3.5 2'],
         lock: ['M5 11h14v10H5z', 'M8 11V7a4 4 0 0 1 8 0v4'],
         map: ['M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z', 'M9 4v13.5', 'M15 6.5V20'],
         layers: ['M12 3l9 5-9 5-9-5z', 'M3 13l9 5 9-5'],
@@ -1610,6 +1640,44 @@ window.__ModuleLoader__.load({
       const REL_TAB = '@relations'
       /** The Modules tab of the business base (« Mon entreprise »): its parts, turned on and off by the person. */
       const MOD_TAB = '@modules'
+      /** The Journal tab: every change of the app's rows, whoever made it. */
+      const LOG_TAB = '@journal'
+      const LOG_SEARCH_MS = 250
+      const LOG_PAGE = 40
+
+      // ── the journal in words (the host decides what is shown: history.mjs) ───────────────────────────────────────────
+      /** Who made a change: the agent by its name, the person by theirs. Nothing is guessed when it was not recorded. */
+      const logWho = (e) => {
+        const s = e.sign || {}
+        if (e.who === 'agent') return (s.agent && (s.agent.name || (s.agent.id === 'main' ? 'Kaby' : ''))) || kt('Un agent', 'An agent')
+        if (e.who === 'person') return (s.person && s.person.name) || kt('Une personne', 'A person')
+        if (e.who === 'feed') return kt('Une app connectée', 'A connected app')
+        return kt('Le système', 'The system')
+      }
+      const logVerb = (e) => (e.sign && e.sign.undo ? kt('a annulé un changement sur', 'undid a change on')
+        : e.kind === 'create' ? kt('a ajouté', 'added') : e.kind === 'delete' ? kt('a supprimé', 'deleted') : e.kind === 'restore' ? kt('a rétabli', 'restored') : kt('a modifié', 'changed'))
+      /** Where it came from and for whom, on the second line. */
+      const logFrom = (e) => {
+        const s = e.sign || {}
+        const via = { page: kt('à la main', 'by hand'), chat: kt('dans un chat', 'in a chat'), automation: kt('par une automatisation', 'by an automation'), assistant: kt('par un assistant extérieur', 'through an outside assistant') }[s.via]
+        return [e.who === 'agent' && s.person && s.person.name ? kt('pour ', 'for ') + s.person.name : '', via || ''].filter((x) => x !== '').join(' · ')
+      }
+      const logStuck = (why) => ({
+        changed: kt('La ligne a changé depuis : annuler effacerait ce qui a suivi.', 'The row has changed since: undoing this would lose what came after.'),
+        gone: kt('La ligne n’existe plus.', 'The row no longer exists.'),
+        aged: kt('Après 12 mois, le Journal ne montre plus les valeurs.', 'After 12 months the Journal no longer shows the values.'),
+        published: kt('Cette app est publiée : le changement se fait dans l’app web.', 'This app is published: changes are made in the web app.'),
+        hidden: kt('Ce changement touche un champ qui n’est plus visible ici.', 'This change holds a field that is no longer shown here.'),
+      }[why] || '')
+      /** One changed field: `{ label, from, to }` as text (`null` for a side that is not shown). */
+      const logChange = (obj, e, c) => {
+        const f = obj.fields.find((x) => x.key === c.field) || { key: c.field, label: c.field, type: 'text', protection: 'normal' }
+        if (e.aged) return { label: f.label, from: null, to: null }
+        if (c.secret) return { label: f.label, from: c.had ? MASK : '', to: c.has ? MASK : '' }
+        const ctx = { label: (field, id) => (e.names && e.names[id]) || kt('Ligne sans nom', 'Unnamed row') }
+        const text = (v) => (f.type === 'checkbox' && v === false ? kt('Non', 'No') : cellText(f, v, ctx))
+        return { label: f.label, from: e.kind === 'create' ? null : text(c.from), to: text(c.to) }
+      }
       const modulesOf = (db) => (db !== null && db !== undefined && Array.isArray(db.modules) ? db.modules : [])
       /** The templates the core offers, if it does: `{ list(): Promise<[template]>, add(id, { sample, kit }): Promise<{ ok, appId? }> }`. None, and the page shows no templates. */
       const tplSeam = () => { try { const s = window.__KB_TEMPLATES__; return plain(s) && typeof s.list === 'function' && typeof s.add === 'function' ? s : null } catch (e) { return null } }
@@ -2695,6 +2763,7 @@ window.__ModuleLoader__.load({
             p.liveFeed || p.liveLink ? h(LiveStatus, { p, rec }) : null,
             h('div', { className: 'kbtb-dfields' }, ordered.map((f) => h(FieldRow, { key: f.key, field: f, rec, p }))),
             h(LinkedFrom, { p, id: rec.id }),
+            h(RowHistory, { p, id: rec.id }),
             h('div', { className: 'kbtb-dfoot split' },
               h('span', { className: 'kbtb-stamp' }, kt('Créée le ', 'Created ') + fmtStamp(rec.created.at), h('br'), kt('Modifiée le ', 'Modified ') + fmtStamp(rec.modified.at)),
               h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'tables-drawer-ask', onClick: () => p.askKaby() }, svg('sparkle', 14), kt('Demander à Kaby', 'Ask Kaby'))))
@@ -2871,11 +2940,12 @@ window.__ModuleLoader__.load({
             subFallback('kb8-sub', sub)),
           actions || null)
         const Tabs = ({ p }) => h('div', { className: 'kbtb-tabs kbtb-tabs2', role: 'tablist', 'aria-label': kt('Tables', 'Tables'), 'data-kb': 'tables-tabs' },
-          p.db.objects.map((o) => h('button', { key: o.key, type: 'button', role: 'tab', className: 'kbtb-tab', 'aria-selected': !p.relTab && !p.modTab && p.obj !== null && o.key === p.obj.key ? 'true' : 'false', 'data-kb': 'tables-tab', 'data-object': o.key, onClick: () => p.openTable(o.key) }, o.label)),
+          p.db.objects.map((o) => h('button', { key: o.key, type: 'button', role: 'tab', className: 'kbtb-tab', 'aria-selected': !p.relTab && !p.modTab && !p.logTab && p.obj !== null && o.key === p.obj.key ? 'true' : 'false', 'data-kb': 'tables-tab', 'data-object': o.key, onClick: () => p.openTable(o.key) }, o.label)),
           p.db.objects.length > 1 ? [
             h('span', { key: 'sep', className: 'kbtb-tabsep', 'aria-hidden': 'true' }),
             h('button', { key: REL_TAB, type: 'button', role: 'tab', className: 'kbtb-tab rel', 'aria-selected': p.relTab ? 'true' : 'false', 'data-kb': 'tables-tab-relations', onClick: () => p.openTable(REL_TAB) }, svg('nodes', 15), kt('Relations', 'Relations'))] : null,
-          modulesOf(p.db).length > 0 ? h('button', { key: MOD_TAB, type: 'button', role: 'tab', className: 'kbtb-tab rel', 'aria-selected': p.modTab ? 'true' : 'false', 'data-kb': 'tables-tab-modules', onClick: () => p.openTable(MOD_TAB) }, svg('archive', 15), kt('Modules', 'Modules')) : null)
+          modulesOf(p.db).length > 0 ? h('button', { key: MOD_TAB, type: 'button', role: 'tab', className: 'kbtb-tab rel', 'aria-selected': p.modTab ? 'true' : 'false', 'data-kb': 'tables-tab-modules', onClick: () => p.openTable(MOD_TAB) }, svg('archive', 15), kt('Modules', 'Modules')) : null,
+          p.db.objects.length > 0 ? h('button', { key: LOG_TAB, type: 'button', role: 'tab', className: 'kbtb-tab rel', 'aria-selected': p.logTab ? 'true' : 'false', 'data-kb': 'tables-tab-journal', onClick: () => p.openTable(LOG_TAB) }, svg('clock', 15), kt('Journal', 'Journal')) : null)
 
         // ── how the tables connect: the map and the list of links ─────────────────────────────────────────────────────────────
         const linkAskText = (db) => kt(
@@ -2912,6 +2982,106 @@ window.__ModuleLoader__.load({
         const moduleAskText = (db) => kt(
           'Dans ma base « ' + db.name + ' » (base ' + db.id + '), crée-moi un module pour suivre : … Écris-le avec module_draft, montre-moi ce qu’il ajoute, puis applique-le avec module_apply.',
           'In my base “' + db.name + '” (database ' + db.id + '), make me a module to keep track of: … Write it with module_draft, show me what it adds, then apply it with module_apply.')
+        /** One change: who did what to which row, the values, why, and the way back. */
+        const LogLine = ({ p, e, onUndo, onBatch, busy, bare }) => {
+          const obj = p.db.objects.find((o) => o.key === e.object)
+          const from = logFrom(e)
+          const reason = e.sign && e.sign.reason
+          const [all, setAll] = useState(false)
+          const changes = all ? e.changes : e.changes.slice(0, 4)
+          const name = e.title !== '' ? e.title : kt('Ligne sans nom', 'Unnamed row')
+          return h('li', { className: 'kbtb-log' + (e.undone && e.stuck !== null ? ' off' : ''), 'data-kb': 'journal-line', 'data-id': e.id, 'data-who': e.who },
+            h('span', { className: 'kbtb-logic ' + e.who, 'aria-hidden': 'true' }, svg(e.who === 'agent' ? 'sparkle' : e.who === 'person' ? 'edit' : e.who === 'feed' ? 'bolt' : 'db', 13)),
+            h('div', { className: 'kbtb-logb' },
+              h('p', { className: 'kbtb-logt' }, h('b', null, logWho(e)), ' ', logVerb(e), ' ',
+                bare ? kt('cette ligne', 'this row') : h('button', { type: 'button', className: 'kbtb-logrow', 'data-kb': 'journal-open', onClick: () => p.openRow(e.object, e.record) }, name),
+                bare ? null : h('span', { className: 'kbtb-logtab' }, obj.label)),
+              h('p', { className: 'kbtb-logs' }, h('time', { dateTime: e.at, title: fmtStamp(e.at) }, agoWord(e.at)), from !== '' ? ' · ' + from : null),
+              reason ? h('p', { className: 'kbtb-logy' }, '« ' + reason + ' »') : null,
+              changes.length > 0 ? h('dl', { className: 'kbtb-logd' }, changes.map((c) => {
+                const x = logChange(obj, e, c)
+                return h('div', { key: c.field }, h('dt', null, x.label), x.to === null ? null : h('dd', null,
+                  x.from === null ? null : [h('span', { key: 'f', className: 'was' }, x.from === '' ? kt('vide', 'empty') : x.from), h('span', { key: 'a', className: 'to', 'aria-label': kt('devient', 'becomes') }, svg('arrow', 12))],
+                  h('span', { className: 'now' }, x.to === '' ? kt('vide', 'empty') : x.to)))
+              })) : null,
+              !all && e.changes.length > changes.length ? h('button', { type: 'button', className: 'kbtb-link flat', onClick: () => setAll(true) }, kt('Voir les ' + e.changes.length + ' champs', 'Show all ' + e.changes.length + ' fields')) : null,
+              e.more && onBatch ? h('button', { type: 'button', className: 'kbtb-link flat', 'data-kb': 'journal-batch', onClick: () => onBatch(e.sign.batch) },
+                kt('Et ' + fmtNumber(e.more) + ' ' + (e.more === 1 ? 'autre changement fait' : 'autres changements faits') + ' en même temps', 'And ' + fmtNumber(e.more) + ' more ' + (e.more === 1 ? 'change' : 'changes') + ' made at the same time')) : null),
+            h('div', { className: 'kbtb-loga' },
+              e.stuck === null ? h('button', { type: 'button', className: 'kbtb-btn sm', 'data-kb': 'journal-undo', disabled: busy, 'aria-label': kt('Annuler ce changement : ', 'Undo this change: ') + name, onClick: () => onUndo(e) }, svg('undo', 13), kt('Annuler', 'Undo'))
+                : e.undone ? h('span', { className: 'kbtb-logn' }, kt('Annulé', 'Undone'))
+                  : e.stuck === 'published' ? null : h('span', { className: 'kbtb-logn tip', title: logStuck(e.stuck), tabIndex: 0, 'aria-label': logStuck(e.stuck) }, svg('info', 14))))
+        }
+        /**
+         * The lines the host gives for `query` (an object of texts), read again when the app changes; `more()` asks for the next ones, `undo(e)` takes one back. A page read while another
+         * was asked is dropped: the last question wins.
+         */
+        const useLog = (p, query) => {
+          const [log, setLog] = useState({ status: 'loading', entries: [], next: null, error: null })
+          const [busy, setBusy] = useState(false)
+          const asked = useRef(0)
+          const read = (before) => {
+            const mine = ++asked.current
+            // read again, the list keeps the length the person has unrolled (up to what one answer holds)
+            const keep = !before && log.entries.length > LOG_PAGE ? { limit: String(Math.min(log.entries.length, 100)) } : {}
+            const params = new URLSearchParams(Object.assign({ db: p.db.id }, keep, query, before ? { before: String(before) } : {}))
+            return call('GET', '/journal?' + params.toString()).then((r) => {
+              if (mine !== asked.current) return
+              setLog((l) => (r.ok ? { status: 'ok', entries: before ? l.entries.concat(r.entries) : r.entries, next: r.next, error: null } : { status: 'error', entries: l.entries, next: null, error: r }))
+            })
+          }
+          useEffect(() => { read(); return () => { asked.current += 1 } }, [p.db.id, p.db.fingerprint, JSON.stringify(query)])
+          const undo = async (e) => {
+            setBusy(true)
+            const r = await call('POST', '/undo', { db: p.db.id, id: e.id })
+            setBusy(false)
+            p.say(r.ok ? kt('C’est annulé. Le Journal garde les deux lignes.', 'Undone. The Journal keeps both lines.') : logStuck(r.error) || errorText(r))
+            read()
+            if (r.ok) p.refresh()
+          }
+          return { log, busy, undo, retry: () => read(), more: () => read(log.next) }
+        }
+        const LogList = ({ p, state, empty: none, onBatch, bare }) => {
+          const { log } = state
+          if (log.status === 'loading') return h('div', { role: 'status', className: 'kbtb-muted' }, kt('Chargement du Journal…', 'Loading the Journal…'))
+          return h('div', { className: 'kbtb-loglist' },
+            log.status === 'error' ? h('div', { className: 'kbtb-banner warn', role: 'alert', 'data-kb': 'journal-error' }, svg('alert', 16), h('span', { className: 'sp' }, errorText(log.error)),
+              h('button', { type: 'button', className: 'kbtb-btn sm', onClick: state.retry }, kt('Réessayer', 'Try again'))) : null,
+            log.entries.length > 0 ? h('ol', { className: 'kbtb-logs-ol' }, log.entries.map((e) => h(LogLine, { key: e.id, p, e, bare, onBatch, busy: state.busy, onUndo: state.undo })))
+              : log.status === 'ok' && log.next === null ? h('p', { className: 'kbtb-muted', 'data-kb': 'journal-empty' }, none) : null,
+            log.next !== null ? h('div', { className: 'kbtb-pager' }, h('button', { type: 'button', className: 'kbtb-btn sm', 'data-kb': 'journal-more', onClick: state.more }, kt('Voir plus ancien', 'Show older'))) : null)
+        }
+        const WHO_OPTIONS = () => [{ id: 'agent', label: kt('Agents', 'Agents') }, { id: 'person', label: kt('Personnes', 'People') }, { id: 'feed', label: kt('Apps connectées', 'Connected apps') }, { id: 'other', label: kt('Système', 'System') }]
+        const JournalView = ({ p }) => {
+          const [bar, setBar] = useState({ query: '', groups: {}, period: 'all' })
+          const [batch, setBatch] = useState('')
+          const [typed, setTyped] = useState('')
+          useEffect(() => { const t = setTimeout(() => setTyped(bar.query.trim()), LOG_SEARCH_MS); return () => clearTimeout(t) }, [bar.query])
+          const picks = (id) => (Array.isArray(bar.groups[id]) ? bar.groups[id].join(',') : '')
+          const query = {}
+          for (const [k, v] of [['q', typed], ['object', picks('object')], ['who', picks('who')], ['days', bar.period === 'all' ? '' : bar.period], ['batch', batch]]) if (v !== '') query[k] = v
+          const state = useLog(p, query)
+          const placeholder = kt('Rechercher dans le Journal', 'Search the Journal')
+          return h('section', { className: 'kbtb-journal', 'data-kb': 'tables-journal', 'aria-label': kt('Journal', 'Journal') },
+            h('div', { className: 'kbtb-loghead' },
+              h('p', { className: 'kbtb-sub' }, kt('Qui a changé quoi, et pourquoi. Annuler remet l’ancienne valeur et ajoute une ligne.', 'Who changed what, and why. Undo puts the old value back and adds a line.')),
+              p.toolbarKit !== null
+                ? h(p.toolbarKit.KbToolbar, { state: bar, onUpdate: (patch) => setBar((b) => Object.assign({}, b, patch)), hideView: true, hideSort: true, showFav: false, searchPlaceholder: placeholder,
+                  facets: { period: true, groups: [{ id: 'object', label: kt('Table', 'Table'), options: p.db.objects.map((o) => ({ id: o.key, label: o.label })) }, { id: 'who', label: kt('Fait par', 'Made by'), options: WHO_OPTIONS() }] } })
+                : h('label', { className: 'kbtb-find' }, svg('search', 14), h('input', { type: 'search', value: bar.query, 'aria-label': placeholder, placeholder, onChange: (e) => { const v = e.target.value; setBar((b) => Object.assign({}, b, { query: v })) } }))),
+            batch !== '' ? h('div', { className: 'kbtb-banner', role: 'status' }, svg('info', 16), h('span', { className: 'sp' }, kt('Tu vois les changements faits en une seule fois.', 'You are seeing the changes made in one go.')),
+              h('button', { type: 'button', className: 'kbtb-btn sm', 'data-kb': 'journal-all', onClick: () => setBatch('') }, kt('Tout le Journal', 'The whole Journal'))) : null,
+            h(LogList, { p, state, onBatch: setBatch, empty: Object.keys(query).length > 0 ? kt('Aucun changement ne correspond.', 'No change matches.') : kt('Aucun changement pour l’instant.', 'No change yet.') }))
+        }
+        /** The history of the row in the drawer, read when it is opened. */
+        const RowHistory = ({ p, id }) => {
+          const [open, setOpen] = useState(false)
+          return h('section', { className: 'kbtb-rowlog', 'data-kb': 'tables-history' },
+            h('button', { type: 'button', className: 'kbtb-link flat', 'aria-expanded': open ? 'true' : 'false', 'data-kb': 'tables-history-open', onClick: () => setOpen(!open) }, svg(open ? 'chevD' : 'chevR', 13), kt('Historique', 'History')),
+            open ? h(RowLog, { p, id }) : null)
+        }
+        const RowLog = ({ p, id }) => h(LogList, { p, bare: true, state: useLog(p, { object: p.obj.key, record: id, limit: '10' }), empty: kt('Aucun changement pour l’instant.', 'No change yet.') })
+
         const ModulesView = ({ p }) => {
           const [ask, setAsk] = useState(null)
           const [busy, setBusy] = useState(false)
@@ -3360,7 +3530,8 @@ window.__ModuleLoader__.load({
           const db = data.dbs.find((d) => d.id === sel.db) || null
           const relTab = db !== null && sel.object === REL_TAB && db.objects.length > 1
           const modTab = db !== null && sel.object === MOD_TAB && modulesOf(db).length > 0
-          const obj = db !== null && !relTab && !modTab ? (db.objects.find((o) => o.key === sel.object) || db.objects[0] || null) : null
+          const logTab = db !== null && sel.object === LOG_TAB && db.objects.length > 0
+          const obj = db !== null && !relTab && !modTab && !logTab ? (db.objects.find((o) => o.key === sel.object) || db.objects[0] || null) : null
           const ready = coreState === 'ok' && db !== null && obj !== null
           const screen = newApp ? 'new' : db !== null ? 'app' : 'gallery'
           const serverViews = ready ? (obj.views.length > 0 ? obj.views : [defaultView(obj)]) : []
@@ -3502,6 +3673,8 @@ window.__ModuleLoader__.load({
             if (prev.object !== live.current.obj.key) { setQuery(''); choose({ object: prev.object }) }
           }
           const openTable = (key) => { setQuery(''); setDrawer(null); setMenu(null); choose({ object: key }) }
+          /** Opens a row from a page that shows no table (the Journal). */
+          const openRow = (key, id) => { openTable(key); setDrawer({ id }) }
           const openApp = (id) => { setQuery(''); setDrawer(null); setMenu(null); setDialog(null); setNewApp(false); choose({ db: id, object: '' }) }
           const goGallery = () => { setQuery(''); setDrawer(null); setMenu(null); setDialog(null); setNewApp(false); choose({ db: '' }) }
           const startNew = () => { setMenu(null); setDrawer(null); setNewApp(true) }
@@ -3802,7 +3975,7 @@ window.__ModuleLoader__.load({
           // ── the page API the screens, the bar and the popovers share ──
           const p = {
             dbs: data.dbs, archived: data.archived, templates, fold, setFold, dialog,
-            db, obj, relTab, modTab, view, views, rows, all: mine.rows, rec: mine, ctx, related, flt, menu, drawer, query, months,
+            db, obj, relTab, modTab, logTab, toolbarKit: tb, refresh, openRow, view, views, rows, all: mine.rows, rec: mine, ctx, related, flt, menu, drawer, query, months,
             setMenu, setFlt, editView, sortBy, filterBy, clearAll, selectView, askKaby, say,
             favView: (id) => updateView(id, (v) => { v.fav = !v.fav; return v }, true),
             openRecord, openLinked, goBack, openTable, openApp, goGallery, newApp: startNew, closeDrawer: () => setDrawer(null),
@@ -3851,6 +4024,7 @@ window.__ModuleLoader__.load({
                 h('button', { type: 'button', className: 'kbtb-btn primary', onClick: () => askKaby() }, svg('sparkle', 14), kt('Demander à Kaby', 'Ask Kaby')))
             } else if (relTab) body = h(RelationsView, { p })
             else if (modTab) body = h(ModulesView, { p })
+            else if (logTab) body = h(JournalView, { key: db.id, p })
             else if (mine.status === 'loading') body = h('div', { role: 'status', 'data-kb': 'tables-loading', className: 'kbtb-muted' }, kt('Chargement des lignes…', 'Loading rows…'))
             else if (mine.status === 'error') {
               body = h('div', { className: 'kbtb-banner warn', role: 'alert', 'data-kb': 'tables-error' }, svg('alert', 16), h('span', { className: 'sp' }, h('b', null, kt('Les lignes ne sont pas lisibles.', 'The rows cannot be read.')), ' ', errorText(mine.error)),
@@ -3882,7 +4056,7 @@ window.__ModuleLoader__.load({
             toast !== null ? h('div', { className: 'kbtb-toast', role: 'status', 'data-kb': 'tables-toast', key: toast.id }, svg('check', 15), h('span', null, toast.text), toast.action ? h('button', { type: 'button', className: 'kbtb-tact', 'data-kb': 'tables-toast-action', onClick: () => { const run = toast.action.run; setToast(null); run() } }, toast.action.label) : null) : null)
         }
         // the pieces, handed out for the tests (they render each one in a state the page takes a while to reach)
-        Page.parts = { LiveStrip, LinkStrip, LiveDialog, LiveStatus, PubPill, PublishedNote, PublishDialog, HostPicker, WhereBlock, UnpublishDialog, Bar, MenuButton, ActionMenu, TableMenu, ViewsPop, FieldsPop, FilterPop, SortPop, ValueCell, TableView, BoardView, CardsView, CalendarView, GeoView, MapSwitch, RealMap, MapView, Chips, Drawer, FieldRow, Empty, Gallery, AppCard, ArchivedCard, NewApp, TemplateCard, AppHeader, AppMenu, Tabs, RelationsView, ModulesView, AppDialog, TemplateDialog, Dialogs, Cell, Opt, LinkChips, LinkedFrom, LinkedGroups, LinkMap, Thumb, FileChips, FileDetail, AudioFile }
+        Page.parts = { JournalView, LogLine, RowHistory, LiveStrip, LinkStrip, LiveDialog, LiveStatus, PubPill, PublishedNote, PublishDialog, HostPicker, WhereBlock, UnpublishDialog, Bar, MenuButton, ActionMenu, TableMenu, ViewsPop, FieldsPop, FilterPop, SortPop, ValueCell, TableView, BoardView, CardsView, CalendarView, GeoView, MapSwitch, RealMap, MapView, Chips, Drawer, FieldRow, Empty, Gallery, AppCard, ArchivedCard, NewApp, TemplateCard, AppHeader, AppMenu, Tabs, RelationsView, ModulesView, AppDialog, TemplateDialog, Dialogs, Cell, Opt, LinkChips, LinkedFrom, LinkedGroups, LinkMap, Thumb, FileChips, FileDetail, AudioFile }
         return Page
       }
 
@@ -3980,7 +4154,7 @@ window.__ModuleLoader__.load({
         name: NAME,
         inject: ['slots'],
         apply: start,
-        __test: { creationSource, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
+        __test: { logWho, logVerb, logFrom, logStuck, logChange, creationSource, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
       }
     } catch (e) {
       console.warn('[kybernos-db] disabled:', e)

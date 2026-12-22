@@ -26,8 +26,9 @@ const QUIET = "(SELECT v FROM ctl WHERE k = 'quiet') = 0"
 /**
  * Beside `ops` and not in it: the format stays 1, so an older Kybernos still opens the file (it leaves this table alone) and going back a version loses nothing.
  */
-export const SIGN_COLUMNS = ['via', 'agent', 'agent_name', 'person', 'person_name', 'reason', 'batch', 'session', 'chat', 'task']
-export const SIGNS_DDL = `CREATE TABLE IF NOT EXISTS op_signs (op TEXT PRIMARY KEY NOT NULL CHECK (length(op) = 26), ${SIGN_COLUMNS.map((c) => c + ' TEXT').join(', ')}) WITHOUT ROWID`
+export const SIGN_COLUMNS = ['via', 'agent', 'agent_name', 'person', 'person_name', 'reason', 'batch', 'undoes', 'session', 'chat', 'task']
+export const SIGNS_DDL = `CREATE TABLE IF NOT EXISTS op_signs (op TEXT PRIMARY KEY NOT NULL CHECK (length(op) = 26), ${SIGN_COLUMNS.map((c) => c + ' TEXT').join(', ')}) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS op_signs_undoes ON op_signs (undoes) WHERE undoes IS NOT NULL`
 
 export const q = (name) => '"' + String(name).replace(/"/g, '""') + '"'
 const lit = (text) => "'" + String(text).replace(/'/g, "''") + "'"

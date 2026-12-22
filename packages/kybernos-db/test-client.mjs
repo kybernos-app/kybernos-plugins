@@ -1025,6 +1025,40 @@ ok('every piece draws in French too, with no English left in the words it speaks
   } finally { resolved = 'en' }
 })
 
+console.log('── the journal ──')
+const change = (extra) => Object.assign({ id: 'op1', seq: 9, at: '2026-10-30T10:00:00.000Z', kind: 'update', object: 'task', record: 'r1', title: 'Write the brief', who: 'agent', aged: false, undone: false, stuck: null, names: { p1: 'Launch' },
+  sign: { via: 'automation', agent: { id: 'subagent', name: 'Pricer' }, person: { name: 'Ada' }, reason: 'Supplier went up', batch: 'b1', undo: false }, changes: [{ field: 'amount', from: 10, to: 12.5 }, { field: 'token', secret: true, had: false, has: true }, { field: 'project', from: null, to: 'p1' }] }, extra || {})
+const line = (e, props) => tree(React.createElement(P.LogLine, Object.assign({ p: pageApi({ openRow: spy('openRow') }), e, onUndo: spy('undo'), onBatch: spy('batch'), busy: false }, props || {})))
+ok('a line says who, for whom, from where, why, and each value before and after; a secret is masked', () => {
+  const t = text(line(change()))
+  for (const w of ['Pricer', 'changed', 'Write the brief', 'Tasks', 'for Ada', 'by an automation', 'Supplier went up', '€10.00', '€12.50', T.MASK, 'Launch']) assert.ok(t.includes(w), w + ' in ' + t)
+})
+ok('Undo is offered only when it can work; else the line says why, and an undone one says so', () => {
+  calls.length = 0
+  click(kb(line(change()), 'journal-undo')[0]); click(kb(line(change()), 'journal-open')[0])
+  assert.equal(calls[0][0], 'undo'); assert.deepEqual(calls[1], ['openRow', 'task', 'r1'])
+  for (const why of ['changed', 'gone', 'aged', 'published', 'hidden']) { assert.equal(kb(line(change({ stuck: why })), 'journal-undo').length, 0); assert.notEqual(T.logStuck(why), '') }
+  assert.ok(text(line(change({ stuck: 'changed', undone: true }))).includes('Undone'))
+})
+ok('nobody is made up: an old line says « A person » or « An agent », and the main agent is Kaby', () => {
+  assert.equal(T.logWho(change({ sign: null })), 'An agent')
+  assert.equal(T.logWho(change({ sign: null, who: 'person' })), 'A person')
+  assert.equal(T.logWho(change({ sign: { agent: { id: 'main' } } })), 'Kaby')
+  assert.equal(T.logFrom(change({ sign: null })), '')
+})
+ok('after a year a line names the fields and no value; a new row has no « before »', () => {
+  assert.deepEqual(T.logChange(TASK, change({ aged: true }), { field: 'amount' }), { label: 'Amount', from: null, to: null })
+  assert.equal(T.logChange(TASK, change({ kind: 'create' }), { field: 'name', from: null, to: 'X' }).from, null)
+})
+ok('many changes made at once are one thing to open', () => {
+  calls.length = 0
+  const t = line(change({ more: 1200 }))
+  assert.ok(text(t).includes('1,200 more changes'))
+  click(kb(t, 'journal-batch')[0])
+  assert.deepEqual(calls, [['batch', 'b1']])
+  calls.length = 0
+})
+
 console.log('── publish: an app that lives in a web app ──')
 const NOW = Date.parse('2026-10-31T12:00:00.000Z')
 const PUB_OLD = { slug: 'shop', url: 'https://team.example.test', since: '2026-10-30T08:00:00.000Z', lastSync: '2026-10-31T11:57:00.000Z', syncError: null, host: null, hostGone: false }

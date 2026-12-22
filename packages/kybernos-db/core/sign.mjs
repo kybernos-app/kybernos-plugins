@@ -7,6 +7,7 @@
 //   person   { id?, name? }  the one who acted (page), or the one the agent works for; absent when it is not known: nothing is guessed
 //   reason   the agent's own words, for the reader: a claim, not a proof
 //   batch    the same for every change of one call, so that they are read (and undone) together
+//   undoes   the change this one takes back (history.mjs)
 //   session  the agent's own session; `chat` the conversation at the top of it (the same when the agent is the chat's own); `task` the automation
 //
 // The host makes a signature, never the caller: no route reads one from a request and no tool takes one as an argument (`reason` apart).
@@ -40,6 +41,6 @@ export function normalizeSign (sign) {
   put('agent', who(sign.agent))
   put('person', who(sign.person))
   put('reason', line(sign.reason, REASON_MAX))
-  for (const key of ['batch', 'session', 'chat', 'task']) put(key, line(sign[key], ID_MAX))
+  for (const key of ['batch', 'undoes', 'session', 'chat', 'task']) put(key, line(sign[key], ID_MAX))
   return Object.keys(out).length === 0 ? null : out
 }

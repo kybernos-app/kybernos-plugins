@@ -10,7 +10,7 @@ page: `api.mjs` + `routes.mjs` (the host's door for it) and `client.js` (the « 
 templates (`template.mjs`, `instantiate.mjs`), and `remote/`, what moves an app between a computer and a team space and keeps it there (« Moving an app » and « Publish », below).**
 
 ```bash
-node packages/kybernos-db/test-agent.mjs && node packages/kybernos-db/test-sign.mjs && node packages/kybernos-db/test-live.mjs && node packages/kybernos-db/test-host.mjs && node packages/kybernos-db/test-routes.mjs && node packages/kybernos-db/test-client.mjs && node packages/kybernos-db/test-remote.mjs && node packages/kybernos-db/test-publish.mjs
+node packages/kybernos-db/test-agent.mjs && node packages/kybernos-db/test-sign.mjs && node packages/kybernos-db/test-history.mjs && node packages/kybernos-db/test-live.mjs && node packages/kybernos-db/test-host.mjs && node packages/kybernos-db/test-routes.mjs && node packages/kybernos-db/test-client.mjs && node packages/kybernos-db/test-remote.mjs && node packages/kybernos-db/test-publish.mjs
 ```
 
 The agent tests were checked by 35 mutations (a secret field shown, a mask that leaks, a protected value that can be searched, a lowering allowed, a view that
@@ -198,6 +198,18 @@ person who acted or the agent works for, where it came from (`page`, `chat`, `au
 - **It travels with the file**, like the journal: an app that is moved or published takes the names and reasons already recorded with it.
 - **Not signed yet:** changes of structure, modules, feeds and links, raw SQL (its `by` is `sql`), and the rows of a published app, whose writes happen on the hosted side.
 - **Not a wall against an agent that has a shell:** it can write in the file itself. The signature says who used the tools and the page.
+
+## The Journal (`history.mjs`, since 2026-12-22)
+
+A tab of every app, and « History » in a row's drawer: who did what, for whom, from where, why, each value before and after. `GET /kybernos-db/journal` answers it newest first
+(`{ db, object?, record?, who?, days?, q?, batch?, before?, limit? }`); the filters run on the host, so they cover the whole journal and not the page on screen. More than three changes of one call are three lines and a count.
+
+- **Undo is one more change** (`POST /kybernos-db/undo { db, id }`), signed by who asked, with `undoes`. It goes through the ordinary write of that person's door, so it needs the same rights. It is refused
+  (`changed`) when a field it would put back has moved since, or when anything came after a row was added, deleted or restored.
+- **A member** gets the tables their profile reads and the fields it sees; a change made only of hidden fields is not listed.
+- **A secret** is never sent, old values included. **After 12 months** a line keeps who, when and what: its values are no longer sent and it cannot be undone. They are still in the file, because
+  `verify()` replays them: erasing them needs a new starting point for the journal, and is not built yet.
+- A **published** app shows the journal of its mirror, without Undo.
 
 ## Moving an app (`remote/`)
 

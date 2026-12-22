@@ -22,6 +22,7 @@
 
 import { can, fieldAccess, grantOf, grantUpdates, isGroup, profileOf, queryRecords } from './core/index.mjs'
 import { findObject } from './store/catalog.mjs'
+import { planUndo, readHistory } from './history.mjs'
 import { rollbackModule, setModuleState } from './modules/engine.mjs'
 
 /** The most records one answer holds, and what it holds when the caller does not say (a dashboard reads a whole sales file: 50,000 is what an import may load). A caller may ask for fewer with `limit`. */
@@ -89,8 +90,26 @@ export function makeApi ({ service, ports = {} }) {
     return { db: r.db, obj, a }
   }
 
+  /** The db a request about the journal means, whatever the table. */
+  const base = (q) => {
+    const a = plain(q) ? q : {}
+    const r = service.resolve(typeof a.db === 'string' && a.db !== '' ? a.db : undefined)
+    return r.ok ? { db: r.db, a } : { err: fail(r.code, r.message) }
+  }
+  /** Takes one change back with an ordinary write through `door`, so whoever asks needs the right to make that write. */
+  const undoBy = (door, may) => (body, sign) => {
+    const t = base(body)
+    if (t.err) return t.err
+    if (t.db.published === true) return fail('published', PUBLISHED_MESSAGE)
+    const plan = planUndo({ db: t.db, id: t.a.id, ...(may === undefined ? {} : { may: may(t.db) }) })
+    return plan.ok ? door.write({ ...plan.write, db: t.a.db }, { ...sign, undoes: t.a.id }) : plan
+  }
+
   /** The owner's door, writing as `by`. */
   const ownerDoor = (by) => ({
+    journal (q) { const t = base(q); return t.err ? t.err : readHistory({ db: t.db, q: t.a }) },
+    undo (body, sign) { return undoBy(this)(body, sign) },
+
     state () {
       const dbs = []
       const archived = []
@@ -260,7 +279,7 @@ export function makeApi ({ service, ports = {} }) {
   /** A door that refuses everything: for an actor that is neither the owner nor a member. */
   const closedDoor = () => {
     const no = () => forbidden('not-allowed')
-    return { state: no, app: no, module: no, impact: no, records: no, links: no, upload: no, file: no, write: no, view: no }
+    return { state: no, app: no, module: no, impact: no, journal: no, undo: no, records: no, links: no, upload: no, file: no, write: no, view: no }
   }
 
   /** The door of a team member: every call is asked of `can()`, from the profile the app holds for their role. */
@@ -283,7 +302,26 @@ export function makeApi ({ service, ports = {} }) {
     const values = (profile, obj, record) => { const out = {}; for (const { field } of seen(profile, obj)) out[field.key] = record.values[field.key]; return out }
     const shapeFor = (profile, obj, rec) => ({ ...shape(rec), values: values(profile, obj, rec) })
 
+    /** What of the journal this profile may see: the tables it reads, the fields it sees. Null without a profile in that app. */
+    const mayRead = (db) => {
+      const profile = profileOf(db.profiles(), actor.role)
+      if (profile === undefined) return null
+      return { object: (o) => can({ ...who, profile }, 'record.read', { object: o.key }).effect === 'allow', field: (o, f) => fieldAccess(profile, o.key, f) !== 'hidden' }
+    }
+
     return {
+      journal (q) {
+        const t = base(q)
+        if (t.err) return t.err
+        const may = mayRead(t.db)
+        return may === null ? forbidden('no-profile') : readHistory({ db: t.db, q: t.a, may })
+      },
+      undo (body, sign) {
+        const t = base(body)
+        if (t.err) return t.err
+        return mayRead(t.db) === null ? forbidden('no-profile') : undoBy(this, mayRead)(body, sign)
+      },
+
       state () {
         const dbs = []
         const made = templates()

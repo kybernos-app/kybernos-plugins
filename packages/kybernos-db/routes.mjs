@@ -131,6 +131,8 @@ export const routeTable = (api, publisher) => ({
   records: { method: 'GET', run: (q) => api.records(q) },
   links: { method: 'GET', run: (q) => api.links(q) },
   write: { method: 'POST', run: (b, req) => { const forwarded = publisher ? publisher.forwardWrite(b) : null; return forwarded !== null ? forwarded : api.write(b, { via: 'page', person: pagePerson(req) }) } },
+  journal: { method: 'GET', run: (q) => api.journal(q) },
+  undo: { method: 'POST', run: (b, req) => api.undo(b, { via: 'page', person: pagePerson(req) }) },
   view: { method: 'POST', run: (b) => api.view(b) },
   app: { method: 'POST', run: (b) => api.app(b) },
   module: { method: 'POST', run: (b) => api.module(b) },

@@ -263,20 +263,24 @@ function makeDb (handle, file, ports) {
     if (row.prev_json !== null) op.prev = JSON.parse(row.prev_json)
     return op
   }
-  /** The journal, in the order things happened: `[{ seq, source, id, kind, object, record, set?, prev?, by, at, sign? }]`; `sign` is there when the change was signed (core/sign.mjs). `after` is the last `seq` already seen. */
+  /** The journal, in the order things happened: `[{ seq, source, id, kind, object, record, set?, prev?, by, at, sign? }]`; `sign` is there when the change was signed (core/sign.mjs). `after` is the last `seq` already seen.
+   * `newest: true` reads it from the end instead (`before` is then the oldest `seq` already seen); `op` asks for one operation. `undone: true` marks a change that another one took back. */
   const journal = (opts = {}) => {
     seal()
     const where = ['seq > ?']
     const args = [Number.isInteger(opts.after) ? opts.after : 0]
+    if (Number.isInteger(opts.before)) { where.push('seq < ?'); args.push(opts.before) }
+    if (opts.op !== undefined) { where.push('id = ?'); args.push(opts.op) }
     if (opts.object !== undefined) { where.push('object = ?'); args.push(opts.object) }
     if (opts.record !== undefined) { where.push('record = ?'); args.push(opts.record) }
     const limit = Number.isInteger(opts.limit) && opts.limit > 0 ? Math.min(opts.limit, 10000) : 1000
-    const rows = prepare(`SELECT * FROM ops WHERE ${where.join(' AND ')} ORDER BY seq LIMIT ${limit}`).all(...args)
+    const rows = prepare(`SELECT * FROM ops WHERE ${where.join(' AND ')} ORDER BY seq ${opts.newest === true ? 'DESC' : 'ASC'} LIMIT ${limit}`).all(...args)
     const signed = rows.length > 0 && hasSigns() ? prepare('SELECT * FROM op_signs WHERE op = ?') : null
+    const undone = signed === null ? null : prepare('SELECT 1 AS x FROM op_signs WHERE undoes = ? LIMIT 1')
     return rows.map((row) => {
       const s = signed === null ? undefined : signed.get(row.id)
       const sign = s === undefined ? null : signOf(s)
-      return { seq: Number(row.seq), source: row.source, ...toOp(row), ...(sign === null ? {} : { sign }) }
+      return { seq: Number(row.seq), source: row.source, ...toOp(row), ...(sign === null ? {} : { sign }), ...(undone !== null && undone.get(row.id) !== undefined ? { undone: true } : {}) }
     })
   }
 
