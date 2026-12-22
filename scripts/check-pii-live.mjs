@@ -12,6 +12,8 @@ import { chooseWorkspace, goToSettingsPage, openLivePage, openSettings, waitFor 
 
 const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null }
 if ((process.env.KB_HOST || '127.0.0.1:3080') === '127.0.0.1:3080' || !/sandbox/.test(process.env.DSH_HOME || '')) { console.error('refused: run it on a sandbox (source scripts/sandbox/env.sh)'); process.exit(2) }
+// --contact: somebody already in the sandbox's business base (once there is one, the CRM's old file written by --prepare is not read any more).
+const CONTACT = arg('--contact') ?? 'Basile Quenneville'
 const PORT = 18998
 const patch = join(process.env.DSH_HOME, 'profiles', 'web', 'cordis.patch.yml')
 if (process.argv.includes('--prepare')) {
@@ -231,8 +233,8 @@ try {
   const two = await turn('Now a FILE with that, please')
   ok('the next message and the result of the tool are masked too', two.length >= 2 && real.every((v) => two.every((c) => !c.raw.includes(v))), two.length + ' calls')
   ok('the file written holds the real values', existsSync(out) && real.every((v) => readFileSync(out, 'utf8').includes(v)), existsSync(out) ? readFileSync(out, 'utf8') : 'no file')
-  const known = await turn('ask basile quenneville if the meeting still suits him')
-  ok('a contact is hidden without its capitals, model or not', known.length > 0 && known.every((c) => !/basile quenneville/i.test(c.raw)) && /basile quenneville\. End|and basile quenneville/i.test(await flow()), known.map((c) => c.raw.slice(-300)).join('\n'))
+  const known = await turn('ask ' + CONTACT.toLowerCase() + ' if the meeting still suits them')
+  ok('a contact is hidden without its capitals, model or not', known.length > 0 && known.every((c) => !c.raw.toLowerCase().includes(CONTACT.toLowerCase())) && (await flow()).toLowerCase().includes(CONTACT.toLowerCase()), known.map((c) => c.raw.slice(-300)).join('\n'))
   const three = await turn('Marie Exemple, born 12/03/1971, is diabetic: one sentence about her.', 6000)
   ok('« Private data » still holds a private message: nothing of it left', three.every((c) => !c.raw.includes('diabetic')) && /holds private data/.test(await flow()), three.length + ' calls; ' + (await flow()).slice(-300))
   ok('and nothing is said hidden of it', (await js(`(()=>{const m=[...document.querySelectorAll('[data-chat-flow-kind="user"]')].filter((e)=>/diabetic/.test(e.innerText)).at(-1);return m?m.querySelectorAll('[data-kb="masked-count"]').length:'no message'})()`)) === 0)
