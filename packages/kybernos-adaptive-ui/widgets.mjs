@@ -105,6 +105,8 @@ function sayOf ({ name, size, style, metrics, chart, list }) {
   }
 }
 
+/** A figure named as a share of something, in the languages of the app. */
+const RATE = /[%٪％]|\b(?:taux|rate|ratio|pourcentage|percent(?:age)?)\b|نسبة|معدل|比率|百分比|率$/iu
 /** `{ ok: true, base, size, view }`, or `{ ok: false, errors }` in words Kaby can act on. Pure. */
 export function recipeOf (args, shape) {
   const errors = []
@@ -146,7 +148,10 @@ export function recipeOf (args, shape) {
       const p = isObj(m) ? part(m, 'numbers[' + i + ']') : null
       if (p === null) return undefined
       const sum = m.sum === undefined ? undefined : p.field(m.sum, 'sum', ['number', 'money'])?.key
-      return { label: words(m.label, LIMITS.label), object: p.object, where: p.where, ...(sum ? { sum } : {}) }
+      const label = words(m.label, LIMITS.label)
+      // A count under « Success rate (%) » reads 1 for 1 won out of 3 (R22-44).
+      if (sum === undefined && RATE.test(Object.values(label).join(' '))) return no('numbers[' + i + ']: a widget counts rows or adds up a field, it cannot work out a rate or a percentage. Show the two counts it is made of under honest names, or make a dashboard card with kybernos_dashboard (metric agg "share", match = the rows that count)')
+      return { label, object: p.object, where: p.where, ...(sum ? { sum } : {}) }
     })
   }
   if (isObj(args.chart)) {
@@ -214,7 +219,7 @@ export function makeTool ({ widgets, shape = shapeNow }) {
       title: { type: 'string', description: 'A short name, in the language of the person. Left out only to show a widget again.' },
       id: { type: 'string', description: 'The id of an existing widget (mine:…): alone, it is shown again; with the rest, it is changed.' },
       db: { type: 'string', description: 'The database id, when there are several.' },
-      numbers: { type: 'array', description: 'Up to 4 figures. Each counts the rows, or adds up the field in sum.', items: { type: 'object', additionalProperties: false, properties: { label: { type: 'string', description: 'What it counts, 32 characters at most.' }, table: TABLE, sum: { type: 'string' }, where: WHERE } } },
+      numbers: { type: 'array', description: 'Up to 4 figures. Each counts the rows, or adds up the field in sum; never a rate or a percentage (kybernos_dashboard does those).', items: { type: 'object', additionalProperties: false, properties: { label: { type: 'string', description: 'What it counts, 32 characters at most.' }, table: TABLE, sum: { type: 'string' }, where: WHERE } } },
       chart: { type: 'object', additionalProperties: false, description: 'One chart: the rows by a choice or a text field, or over time by a date field, counted, or added up with sum.', properties: { title: { type: 'string' }, table: TABLE, by: { type: 'string' }, sum: { type: 'string' }, where: WHERE, every: { type: 'string', enum: Object.keys(EVERY), description: 'With a date field in by: the last 7 days, 8 weeks or 6 months.' }, better: { type: 'string', enum: ['more', 'less'], description: 'less when a rise is bad news (late payments).' }, show: { type: 'string', enum: [...BUCKETS] } } },
       list: { type: 'object', additionalProperties: false, description: 'Some rows, up to 4 columns.', properties: { title: { type: 'string' }, table: TABLE, columns: { type: 'array', items: { type: 'string' } }, where: WHERE, sort: { type: 'string', description: 'The field to sort by, smallest or oldest first.' }, limit: { type: 'number' }, steps: { type: 'array', items: { type: 'string' }, description: 'For the style steps: 2 to 5 option keys of the choice column, in order.' }, buttons: { type: 'boolean', description: 'With steps: each row gets a button that moves it to its next step, once the person allowed it.' } } },
       style: { type: 'string', enum: [...STYLE_NAMES], description: 'How it looks. ' + STYLE_NAMES.map((s) => s + ': ' + STYLES[s].use + ', needs ' + STYLES[s].needs).join('. ') + '. The person can change it.' },

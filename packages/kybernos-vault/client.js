@@ -1468,10 +1468,12 @@ window.__ModuleLoader__.load({
             const look = async () => {
               try { if (typeof document !== 'undefined' && document.hidden === true) return } catch (e) { /* no document */ }
               const r = await call('pay/pending?session=' + encodeURIComponent(sessionId))
+              // On a cloud computer there is no vault, for good: asking every second would only be refused every second (R22-06).
+              if (r.ok !== true && r.error === 'on_cloud_computer') { clearInterval(timer); return }
               if (alive && r.ok === true && Array.isArray(r.requests)) setReqs((prev) => (JSON.stringify(prev) === JSON.stringify(r.requests) ? prev : r.requests))
             }
-            look()
             const timer = setInterval(look, 1000)
+            look()
             return () => { alive = false; clearInterval(timer) }
           }, [sessionId])
           const first = reqs[0]

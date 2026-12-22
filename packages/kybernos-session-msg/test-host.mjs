@@ -146,6 +146,12 @@ const lastPrompt = () => prompts[prompts.length - 1].content[0].text
     ok(short + ' answers 405 to the other method', wrong.status === 405, String(wrong.status))
   }
   ok('hostOK accepts loopback only', hostOK({ headers: { host: 'localhost:3080' } }) === true && hostOK({ headers: { host: '127.0.0.1:3080' } }) === true && hostOK({ headers: { host: 'evil.test:3080' } }) === false)
+  {
+    const key = Symbol.for('kybernos.trustedAuthority'); const before = globalThis[key]
+    globalThis[key] = (h) => h === 'mon-ordinateur.kybernos.dev'
+    ok('hostOK accepts the name a cloud computer was declared under, and no other (R22-06)', hostOK({ headers: { host: 'mon-ordinateur.kybernos.dev' } }) === true && hostOK({ headers: { host: 'evil.test' } }) === false)
+    if (before === undefined) delete globalThis[key]; else globalThis[key] = before
+  }
 }
 
 // ── 2. the contract of the V-11 route ──────────────────────────────────────

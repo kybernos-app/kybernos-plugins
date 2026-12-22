@@ -411,9 +411,11 @@ const json = (res, status, value) => {
 const refuse = (res, refusal) => json(res, refusal.status, { ok: false, error: refusal.error })
 
 /** Host fence: DSH before 0.2.3 serves plugin routes before its own auth, so a rebound Host must be refused here too. */
+// A cloud computer is reached under its own name, declared to the engine with --trusted-host: the same rule as session-guard.mjs (R22-06).
+const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
 export function hostOK (req) {
   const host = String((req !== null && req.headers !== null && req.headers.host) || '')
-  return ['127.0.0.1', 'localhost', '[::1]'].indexOf(host.replace(/:\d+$/, '')) >= 0
+  return ['127.0.0.1', 'localhost', '[::1]'].indexOf(host.replace(/:\d+$/, '')) >= 0 || kbTrusted(host)
 }
 
 /** Read the body with a cap; a bigger one is refused without buffering it all. */

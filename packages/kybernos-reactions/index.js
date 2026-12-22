@@ -26,9 +26,11 @@ const errText = (e) => (e !== null && e !== undefined && typeof e.message === 's
 const json = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)) }
 
 /** DSH before 0.2.3 serves plugin routes before its own auth: a rebound Host is refused here too. */
+// A cloud computer is reached under its own name, declared to the engine with --trusted-host: the same rule as session-guard.mjs (R22-06).
+const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
 export function hostOK (req) {
   const host = String((req !== null && req.headers !== null && req.headers.host) || '')
-  return ['127.0.0.1', 'localhost', '[::1]'].indexOf(host.replace(/:\d+$/, '')) >= 0
+  return ['127.0.0.1', 'localhost', '[::1]'].indexOf(host.replace(/:\d+$/, '')) >= 0 || kbTrusted(host)
 }
 
 function readBody (req, max = BODY_MAX) {
