@@ -64,7 +64,7 @@ const css = cssMatch === null ? '' : cssMatch[1]
 // A backtick inside the CSS template literal ends the literal and turns the rest into code (measured 2026-10-28: plugin disabled).
 ok('the CSS block carries no stray backtick', !css.includes('`'))
 ok('the CSS uses DSH tokens only (no hard-coded colour without a var)', !/#[0-9a-f]{3,8}\b/i.test(css.replace(/var\([^)]*\)/g, '')) && !/rgba?\(/.test(css.replace(/var\((?:[^()]|\([^()]*\))*\)/g, '')))
-ok('every rule is prefixed kblg-', css.split('\n').filter((l) => /^[.a-z]/i.test(l) && !l.startsWith('/*')).every((l) => /^(\.kblg-|button\.kblg-)/.test(l)))
+ok('every rule is prefixed kblg-', css.split('\n').filter((l) => /^[.a-z]/i.test(l) && !l.startsWith('/*')).every((l) => /^(body:not\(\[data-ds-dark-theme\]\) )?(\.kblg-|button\.kblg-)/.test(l)))
 ok('colour is for states only: the marks take currentColor', src.includes("stroke: 'currentColor'") && !/fill: '#/.test(src))
 ok('narrow: the chat column hides and its sub line shows', css.includes('.kblg-page.kblg-narrow .kblg-row > .kblg-chat{display:none}') && css.includes('.kblg-page.kblg-narrow .kblg-w .kblg-chat2{display:block}') && css.includes('.kblg-w .kblg-chat2{display:none}'))
 ok('the day header is sticky', /\.kblg-day\{position:sticky;top:0/.test(css))

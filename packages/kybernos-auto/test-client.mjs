@@ -120,7 +120,7 @@ ok('a click inside the panel does not close the native menu (pointerdown stopped
 // What a person reads on the page is a sentence (audit 2026-10-16): no HTTP route inside a paragraph, no debug « scope: session » line,
 // and one spelling of the page's name, the one of the Settings menu.
 ok('the page shows no HTTP route and no debug line (« POST /kybernos-auto/report », « scope: session »)', !/\(POST \/kybernos-auto/.test(src) && !/scope: session/.test(src) && src.indexOf('kaa-foot') === -1)
-ok('the page title is « AI Routing », as the Settings menu says it', src.indexOf("title: kt('Routage IA', 'AI Routing') })") !== -1 && src.indexOf("label: kt('Routage IA', 'AI Routing') }") !== -1)
+ok('the page title is « AI Routing », as the Settings menu says it', src.indexOf("title: kt('Routage IA', 'AI Routing') })") !== -1 && src.indexOf("label: () => kt('Routage IA', 'AI Routing') }") !== -1)
 ok('Try it reads the request only on the button, Enter or an example (not while typing)', src.indexOf("onKeyDown: (e) => { if (e.key === 'Enter') lancer(texte) }") !== -1 && src.indexOf("onClick: () => lancer(texte)") !== -1 && src.indexOf("onClick: () => lancer(e)") !== -1 && src.indexOf("onChange: (e) => setTexte(e.target.value)") !== -1)
 ok('« Refresh now » asks the scores route for a fresh reading', src.indexOf("fetch('/kybernos-models/scores/sync'") !== -1 && src.indexOf('JSON.stringify({ force: true })') !== -1)
 ok('the cache is one muted line inside the « Cache first » rule, not a stats box', src.indexOf("h('span', { className: 'kar-cmini', 'data-kb': 'routing-cache' }, cacheTxt)") !== -1 && src.indexOf('kpi') === -1)

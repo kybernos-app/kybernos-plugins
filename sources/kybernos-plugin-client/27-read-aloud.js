@@ -455,5 +455,5 @@
         (vue.etat === 'ok' ? h('div', { className: 'kbt-cols' }, listeMoteurs, fiche) : null))
     }
     ctx.effect(() => slots.inject('settings.section', () => slots.register(
-      { name: 'settings.section', id: 'voice', order: 25, label: kbt('kbui.voice') },
+      { name: 'settings.section', id: 'voice', order: 25, label: () => kbt('kbui.voice') },
       KbttsReglages)), 'kybers: voice settings section')

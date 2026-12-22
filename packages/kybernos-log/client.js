@@ -872,7 +872,7 @@ window.__ModuleLoader__.load({
       // Colour only for states (error, warn, success); everything else is the theme's text and border tokens, with fallbacks.
       const CSS = `
 .kblg-page{display:flex;flex-direction:column;gap:14px;max-width:100%;min-width:0}
-.kblg-page{--dsw-alias-label-tertiary:var(--dsw-alias-label-secondary,#575d65)}
+body:not([data-ds-dark-theme]) .kblg-page{--dsw-alias-label-tertiary:var(--dsw-alias-label-secondary,#575d65)}
 .kblg-lead{margin:0;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-secondary,#9aa1a8)}
 .kblg-priv{margin:0;font-size:12px;color:var(--dsw-alias-label-tertiary,#8a9096)}
 .kblg-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}

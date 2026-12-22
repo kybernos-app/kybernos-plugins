@@ -494,7 +494,7 @@ body:not([data-ds-dark-theme]) .kbu-rel-src{color:color-mix(in srgb,var(--dsw-al
     }
     ;[['kybernos-automations', 28, 'kbui.automations.set', KbAutomationsSettings]].forEach((s) => {
       ctx.effect(() => slots.inject('settings.section', () => slots.register(
-        { name: 'settings.section', id: s[0], order: s[1], label: kbt(s[2]) }, s[3])), 'kybers: settings section ' + s[0])
+        { name: 'settings.section', id: s[0], order: s[1], label: () => kbt(s[2]) }, s[3])), 'kybers: settings section ' + s[0])
     })
     ctx.effect(() => styles.insert(`
 [data-slot="settings.section"]:has(.kbac-page){width:100%;max-width:none}

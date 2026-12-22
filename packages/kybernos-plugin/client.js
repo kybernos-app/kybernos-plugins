@@ -41480,7 +41480,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
         kbFeatureOn('templates').then((on) => {
           if (on !== true || gone) return
           leave = slots.inject('settings.section', () => slots.register(
-            { name: 'settings.section', id: 'kybernos-themes-market', order: 30, label: marketSay(['Plus de thèmes', 'More themes'], kbMarketLang()) },
+            { name: 'settings.section', id: 'kybernos-themes-market', order: 30, label: () => marketSay(['Plus de thèmes', 'More themes'], kbMarketLang()) },
             KbThemesMarket))
         }).catch(() => { /* no section: the rest of the plugin is there */ })
         return () => { gone = true; if (typeof leave === 'function') leave() }
@@ -41489,7 +41489,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
     ctx.effect(() => { try { return styles.insert(KB_MARKET_CSS) } catch (e) { return undefined } }, 'kybers: themes market styles')
     // KB-MARKET-UI-END
     ctx.effect(() => slots.inject('settings.section', () => slots.register(
-      { name: 'settings.section', id: 'kybernos-tools', order: 29, label: kbt('kbui.tools') },
+      { name: 'settings.section', id: 'kybernos-tools', order: 29, label: () => kbt('kbui.tools') },
       KbToolsPage)), 'kybers: tools settings section')
     ctx.effect(() => styles.insert(`
 .kbo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
@@ -42085,7 +42085,7 @@ body:not([data-ds-dark-theme]) .kbt2-pill.warn{color:color-mix(in srgb,var(--dsw
         (vue.etat === 'ok' ? h('div', { className: 'kbt-cols' }, listeMoteurs, fiche) : null))
     }
     ctx.effect(() => slots.inject('settings.section', () => slots.register(
-      { name: 'settings.section', id: 'voice', order: 25, label: kbt('kbui.voice') },
+      { name: 'settings.section', id: 'voice', order: 25, label: () => kbt('kbui.voice') },
       KbttsReglages)), 'kybers: voice settings section')
     // ── Réglages du workspace (30/09 → retiré le 01/10) : la section lien
     // « Workspace settings » est supprimée du menu — la nouvelle console vit
@@ -45975,7 +45975,7 @@ body:not([data-ds-dark-theme]) .kbu-rel-src{color:color-mix(in srgb,var(--dsw-al
     }
     ;[['kybernos-automations', 28, 'kbui.automations.set', KbAutomationsSettings]].forEach((s) => {
       ctx.effect(() => slots.inject('settings.section', () => slots.register(
-        { name: 'settings.section', id: s[0], order: s[1], label: kbt(s[2]) }, s[3])), 'kybers: settings section ' + s[0])
+        { name: 'settings.section', id: s[0], order: s[1], label: () => kbt(s[2]) }, s[3])), 'kybers: settings section ' + s[0])
     })
     ctx.effect(() => styles.insert(`
 [data-slot="settings.section"]:has(.kbac-page){width:100%;max-width:none}

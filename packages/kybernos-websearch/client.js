@@ -415,8 +415,8 @@ window.__ModuleLoader__.load({
         '.kwse-switch{width:34px;height:20px;border:0;border-radius:999px;cursor:pointer;position:relative;flex:none;background:var(--dsw-alias-border-l3,#bbb)}',
         '.kwse-switch.on{background:var(--dsw-alias-brand-primary,#36c)}',
         '.kwse-switch::before{content:"";position:absolute;inset:-2px 0}',
-        '.kwse-switch span{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--dsw-alias-label-secondary,#666);transition:left 120ms ease}',
-        '.kwse-switch.on span{left:16px;background:var(--dsw-alias-label-primary-foreground,#fff)}',
+        '.kwse-switch span{position:absolute;top:2px;inset-inline-start:2px;width:16px;height:16px;border-radius:50%;background:var(--dsw-alias-label-secondary,#666);transition:inset-inline-start 120ms ease}',
+        '.kwse-switch.on span{inset-inline-start:16px;background:var(--dsw-alias-label-primary-foreground,#fff)}',
         '.kwse-detail{padding:2px 12px 12px 36px;display:flex;flex-direction:column;gap:8px}',
         '.kwse-desc{margin:0;font-size:12.5px;color:var(--dsw-alias-label-secondary,#666)}',
         '.kwse-field{display:flex;flex-wrap:wrap;align-items:center;gap:8px}',
@@ -462,7 +462,7 @@ window.__ModuleLoader__.load({
           try {
             ctx.effect(() => {
               const off = slots.inject('settings.section', () => slots.register(
-                { name: 'settings.section', id: 'kybernos-websearch-page', order: 15, label: kt('Recherche web', 'Web Search') },
+                { name: 'settings.section', id: 'kybernos-websearch-page', order: 15, label: () => kt('Recherche web', 'Web Search') },
                 () => h(Page)))
               return () => { try { off() } catch (e) { /* gone */ } try { if (tag !== null) tag.remove() } catch (e) { /* gone */ } }
             }, 'kybernos-websearch: settings page')

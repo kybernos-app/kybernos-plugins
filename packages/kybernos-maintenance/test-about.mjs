@@ -249,13 +249,13 @@ console.log('── the section ──')
   lang = 'en'
   modele.apply({ slots })
   check('one section, same id and slot as before, same order', enregistre.length === 1 && enregistre[0].nom === 'settings.section' && enregistre[0].meta.id === 'kybernos-maintenance' && enregistre[0].meta.order === 13 && enregistre[0].meta.name === 'settings.section', enregistre.map((e) => e.meta))
-  check('the label is « About » in English', enregistre[0].meta.label === 'About', enregistre[0].meta.label)
+  check('the label is « About » in English', enregistre[0].meta.label() === 'About', enregistre[0].meta.label())
   lang = 'fr'
   modele.apply({ slots })
-  check('the label is « À propos » in French', enregistre[1].meta.label === 'À propos', enregistre[1].meta.label)
+  check('the label is « À propos » in French, for a section registered before the language changed too', enregistre[1].meta.label() === 'À propos' && enregistre[0].meta.label() === 'À propos', enregistre[1].meta.label())
   lang = 'de'
   modele.apply({ slots })
-  check('any language but French falls back to English, like kbt', enregistre[2].meta.label === 'About')
+  check('any language but French falls back to English, like kbt', enregistre[2].meta.label() === 'About')
   check('inject: slots only', JSON.stringify(modele.inject) === JSON.stringify(['slots']))
   const sans = []
   const log = console.error

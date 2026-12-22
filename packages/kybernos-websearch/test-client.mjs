@@ -47,7 +47,7 @@ const ctx = {
 plugin.apply(ctx)
 ok('apply() adds exactly one Settings section', slotsLog.length === 1 && slotsLog[0] === 'settings.section' && registered.length === 1)
 const registerArgs = registered[0]
-ok('the section is « Web Search », order 15, id kybernos-websearch-page', registerArgs.meta.id === 'kybernos-websearch-page' && registerArgs.meta.label === 'Web Search' && registerArgs.meta.order === 15 && registerArgs.meta.name === 'settings.section')
+ok('the section is « Web Search », order 15, id kybernos-websearch-page', registerArgs.meta.id === 'kybernos-websearch-page' && registerArgs.meta.label() === 'Web Search' && registerArgs.meta.order === 15 && registerArgs.meta.name === 'settings.section')
 ok('a missing slots service is not an error', (() => { try { plugin.apply({}); return true } catch (e) { return false } })())
 
 // ── what the page says about an engine ─────────────────────────────────────────────────────────────
@@ -184,7 +184,7 @@ ok('the CSS prefix is private to this bundle', (src.match(/\.kwse-/g) || []).len
 }
 
 // The Settings menu draws the label the section is registered with: a fixed English string would stay English under the French.
-ok('the nav label follows the language (Recherche web / Web Search)', /label: kt\('Recherche web', 'Web Search'\) \}/.test(src))
+ok('the nav label follows the language (Recherche web / Web Search)', /label: \(\) => kt\('Recherche web', 'Web Search'\) \}/.test(src))
 
 console.log('\n' + (fail === 0 ? 'ALL CHECKS OK' : fail + ' check(s) FAILED'))
 process.exit(fail === 0 ? 0 : 1)

@@ -2553,7 +2553,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
         kbFeatureOn('templates').then((on) => {
           if (on !== true || gone) return
           leave = slots.inject('settings.section', () => slots.register(
-            { name: 'settings.section', id: 'kybernos-themes-market', order: 30, label: marketSay(['Plus de thèmes', 'More themes'], kbMarketLang()) },
+            { name: 'settings.section', id: 'kybernos-themes-market', order: 30, label: () => marketSay(['Plus de thèmes', 'More themes'], kbMarketLang()) },
             KbThemesMarket))
         }).catch(() => { /* no section: the rest of the plugin is there */ })
         return () => { gone = true; if (typeof leave === 'function') leave() }
@@ -2562,7 +2562,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
     ctx.effect(() => { try { return styles.insert(KB_MARKET_CSS) } catch (e) { return undefined } }, 'kybers: themes market styles')
     // KB-MARKET-UI-END
     ctx.effect(() => slots.inject('settings.section', () => slots.register(
-      { name: 'settings.section', id: 'kybernos-tools', order: 29, label: kbt('kbui.tools') },
+      { name: 'settings.section', id: 'kybernos-tools', order: 29, label: () => kbt('kbui.tools') },
       KbToolsPage)), 'kybers: tools settings section')
     ctx.effect(() => styles.insert(`
 .kbo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}

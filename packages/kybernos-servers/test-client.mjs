@@ -227,7 +227,7 @@ console.log('SRV-02 every host error is a sentence, in both languages, never a r
 console.log('the page registers as a Settings section')
 {
   const registered = []
-  const slots = { inject: (name, cb) => { registered.push(['inject', name]); cb() }, register: (d) => { registered.push(['register', d.name, d.id, d.label]) } }
+  const slots = { inject: (name, cb) => { registered.push(['inject', name]); cb() }, register: (d) => { registered.push(['register', d.name, d.id, d.name === 'settings.section' ? d.label() : d.label]) } }
   mod.apply({ slots })
   check('one « settings.section », id kybernos-servers, labelled « Servers » (or « Serveurs »), so the Settings nav files it under Devices', registered.some((r) => r[0] === 'register' && r[1] === 'settings.section' && r[2] === 'kybernos-servers' && /^(Servers|Serveurs)$/.test(r[3])), registered)
   check('without slots it does not throw', (() => { try { mod.apply({}); return true } catch (e) { return false } })())

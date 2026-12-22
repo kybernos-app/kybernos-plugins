@@ -166,7 +166,7 @@ console.log('mounting')
 const calls = { slot: [], effects: [] }
 const ctx = { slots: { inject: (name, cb) => { cb(); return () => {} }, register: (meta, comp) => { calls.slot.push({ meta, comp }); return () => {} } }, effect: (fn, label) => { const d = fn(); calls.effects.push({ label, d }) } }
 mod.apply(ctx)
-check('registers one settings section (its drawn place is the shell menu grouping\'s: scripts/test-live-checks.mjs)',calls.slot.length === 2 && calls.slot[0].meta.name === 'settings.section' && calls.slot[0].meta.name === 'settings.section' && calls.slot[0].meta.id === 'kybernos-memory' && calls.slot[0].meta.order === 3 && calls.slot[0].meta.label === 'Memory & Lessons')
+check('registers one settings section (its drawn place is the shell menu grouping\'s: scripts/test-live-checks.mjs)',calls.slot.length === 2 && calls.slot[0].meta.name === 'settings.section' && calls.slot[0].meta.name === 'settings.section' && calls.slot[0].meta.id === 'kybernos-memory' && calls.slot[0].meta.order === 3 && calls.slot[0].meta.label() === 'Memory & Lessons')
 check('the section renders the page component', typeof calls.slot[0].comp === 'function')
 check('styles are inserted once, tagged with the plugin, and can be removed', tags.length === 1 && tags[0].dataset.plugin === '@local/kybernos-memory' && typeof calls.effects[0].d === 'function')
 check('the « Noted » line is registered at the end of an answer (conversation.chat.turnTail)', calls.slot.length === 2 && calls.slot[1].meta.name === 'conversation.chat.turnTail' && calls.slot[1].meta.id === 'kybernos-memory-noted' && typeof calls.slot[1].comp === 'function')
@@ -199,7 +199,7 @@ check('the page never calls a cloud URL directly: only same-origin local routes'
 console.log('settings nav')
 {
   // The nav label is the page's own title, said in the language in use (English at the base).
-  const label = /id: 'kybernos-memory', order: 3, label: pageTitle\(\) \}/.test(SOURCE) && /const PAGE_TITLE = 'Memory & Lessons'/.test(SOURCE) ? 'Memory & Lessons' : undefined
+  const label = /id: 'kybernos-memory', order: 3, label: \(\) => pageTitle\(\) \}/.test(SOURCE) && /const PAGE_TITLE = 'Memory & Lessons'/.test(SOURCE) ? 'Memory & Lessons' : undefined
   const nav = readFileSync(join(HERE, '..', 'kybernos-plugin', 'client.js'), 'utf8')
   const at0 = nav.indexOf('const GROUPES = [')
   const groups = [...nav.slice(at0, at0 + 4000).matchAll(/\{ id: '([a-z]+)', titre: (?:null|kbt\('[^']+'\))[^\n]*?mots: \[([^\]]*)\]/g)]

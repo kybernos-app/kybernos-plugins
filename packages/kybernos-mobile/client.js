@@ -4443,7 +4443,7 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
                     }, 'kybernos-mobile: app page styles')
                     if (slots !== null && slots !== undefined && typeof slots.inject === 'function') {
                       ctx.effect(() => slots.inject('settings.section', () => slots.register(
-                        { name: 'settings.section', id: 'kybernos-mobile', order: 45, label: kt('L’app Kybernos', 'The Kybernos app') },
+                        { name: 'settings.section', id: 'kybernos-mobile', order: 45, label: () => kt('L’app Kybernos', 'The Kybernos app') },
                         () => React.createElement(appUi.Page))), 'kybernos-mobile: app settings section')
                     }
                     // The report control under each finished answer (store rules: a way to flag an AI answer from inside the app). `turnTail` runs for completed turns only.
@@ -4481,7 +4481,7 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
                   }, 'kybernos-mobile: remote card seam for Kybernos Connect')
                   if (slots !== null && slots !== undefined && typeof slots.inject === 'function') {
                     ctx.effect(() => slots.inject('settings.section', () => slots.register(
-                      { name: 'settings.section', id: 'kybernos-mobile', order: 45, label: kt('Contrôle à distance', 'Remote control') },
+                      { name: 'settings.section', id: 'kybernos-mobile', order: 45, label: () => kt('Contrôle à distance', 'Remote control') },
                       () => React.createElement(ui.Page))), 'kybernos-mobile: settings section')
                   }
                 } catch (e) { try { console.warn('[kybernos-mobile] phone link not mounted:', e) } catch (e2) { /* no console */ } }

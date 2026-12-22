@@ -7940,10 +7940,10 @@ ${PADLOCK_CSS}
             running ? accSmall('rfp-limits', t('rfpLimits')) : null)
         }
         ctx.effect(() => slots.inject('settings.section', () => slots.register(
-          { name: 'settings.section', id: 'kybernos-my-account', order: 12, label: t('myaNav') }, MyAccountSettings)),
+          { name: 'settings.section', id: 'kybernos-my-account', order: 12, label: () => t('myaNav') }, MyAccountSettings)),
         'kybernos-cloud: Settings, My account')
         ctx.effect(() => slots.inject('settings.section', () => slots.register(
-          { name: 'settings.section', id: 'kybernos-referral', order: 13, label: t('rfpNav') }, ReferralSettings)),
+          { name: 'settings.section', id: 'kybernos-referral', order: 13, label: () => t('rfpNav') }, ReferralSettings)),
         'kybernos-cloud: Settings, Referral')
       },
     }

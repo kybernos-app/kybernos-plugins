@@ -1761,8 +1761,8 @@ window.__ModuleLoader__.load({
         '.kbky-sw{position:relative;width:40px;height:24px;flex:none;padding:0;border:0;border-radius:99px;cursor:pointer;background:var(--dsw-alias-border-l2,rgba(127,127,127,.45))}',
         '.kbky-sw.on{background:var(--dsw-alias-state-success-primary,#22a559)}',
         '@media (max-width:700px),(pointer:coarse){.kbky-sw::before{content:"";position:absolute;inset:-10px -2px}}',
-        '.kbky-swk{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:99px;background:var(--dsw-alias-label-secondary,#61666b);transition:transform .15s}',
-        '.kbky-sw.on .kbky-swk{transform:translateX(16px);background:var(--dsw-alias-label-primary-foreground,#fff)}',
+        '.kbky-swk{position:absolute;top:3px;inset-inline-start:3px;width:18px;height:18px;border-radius:99px;background:var(--dsw-alias-label-secondary,#61666b);transition:inset-inline-start .15s}',
+        '.kbky-sw.on .kbky-swk{inset-inline-start:19px;background:var(--dsw-alias-label-primary-foreground,#fff)}',
         '.kbky-sw[disabled]{opacity:.45;cursor:default}',
         '@media (prefers-reduced-motion: reduce){.kbky-swk{transition:none}}',
         '.kbky-tb{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}',
@@ -1880,7 +1880,7 @@ window.__ModuleLoader__.load({
             () => { try { return h(KybyWatch) } catch (e) { return null } }
           )), 'kybernos-kyber: state read while a chat is open')
           ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register(
-            { name: 'settings.section', id: 'kybernos-kyber', order: 46, label: L('connectPage') },
+            { name: 'settings.section', id: 'kybernos-kyber', order: 46, label: () => L('connectPage') },
             () => { try { return h(ConnectPage) } catch (e) { return null } }
           )), 'kybernos-kyber: Settings › Kybernos Connect')
           ctx.effect(() => ctx.slots.inject(SLOT_PANE, () => ctx.slots.register(

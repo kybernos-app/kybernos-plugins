@@ -1516,7 +1516,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
           return
         }
         slots.inject('settings.section', () => slots.register(
-          { name: 'settings.section', id: 'kybernos-maintenance', order: 13, label: kt('À propos', 'About') },
+          { name: 'settings.section', id: 'kybernos-maintenance', order: 13, label: () => kt('À propos', 'About') },
           () => h(Conteneur)))
         // Update detection: never blocks startup.
         try { updBoot() } catch (e) { try { console.warn('[kybernos-maintenance] update detection unavailable', e) } catch (e2) { /* console */ } }

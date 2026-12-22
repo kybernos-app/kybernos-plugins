@@ -399,7 +399,7 @@ window.__ModuleLoader__.load({
             const slots = ctx.get('slots')
             if (slots === undefined || slots === null) return undefined
             return slots.inject('settings.section', () => slots.register(
-              { name: 'settings.section', id: 'kybernos-door', order: 30, label: m('kdm.page.titre') },
+              { name: 'settings.section', id: 'kybernos-door', order: 30, label: () => m('kdm.page.titre') },
               Panel))
           }, 'kybernos-door: settings section')
         },

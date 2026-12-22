@@ -2624,7 +2624,7 @@ html[dir="rtl"] .kbln-qp-back svg{transform:scaleX(-1)}
 
           if (ctx !== null && ctx !== undefined && ctx.slots !== null && ctx.slots !== undefined) {
             ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register(
-              { name: 'settings.section', id: 'kybernos-language', order: 2, label: kblLabel() },
+              { name: 'settings.section', id: 'kybernos-language', order: 2, label: () => kblLabel() },
               (props) => h(Page, props))), 'kybernos-language: language settings section')
 
             ctx.effect(() => styles.insert(css), 'kybernos-language: styles')

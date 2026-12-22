@@ -2945,7 +2945,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
               return () => { clearInterval(t); if (off !== null) off() }
             }, 'kybernos-call: video call and call settings in the chat menu')
             ctx.effect(() => slots.inject('settings.section', () => slots.register(
-              { name: 'settings.section', id: 'kybernos-call', order: 31, label: kt('Appels audio et vidéo', 'Audio & Video Calls') },
+              { name: 'settings.section', id: 'kybernos-call', order: 31, label: () => kt('Appels audio et vidéo', 'Audio & Video Calls') },
               () => h(SettingsPage))), 'kybernos-call: settings page')
             // The page closing or reloading ends the call: the server is told, or it bills the call at its longest.
             ctx.effect(() => {

@@ -488,7 +488,7 @@ body[data-ds-dark-theme] .kbsv-ent-kick{color:color-mix(in srgb,var(--dsw-alias-
             const slots = ctx.slots
             if (slots === undefined || slots === null) { console.error('[kybernos-servers] slots service unavailable: no interface'); return }
             slots.inject('settings.section', () => slots.register(
-              { name: 'settings.section', id: 'kybernos-servers', order: 14, label: kt('Serveurs', 'Servers') },
+              { name: 'settings.section', id: 'kybernos-servers', order: 14, label: () => kt('Serveurs', 'Servers') },
               () => h(Conteneur)))
           } catch (e) { try { console.error('[kybernos-servers] page not registered: ' + String((e && e.message) || e)) } catch (e2) { /* console */ } }
         },

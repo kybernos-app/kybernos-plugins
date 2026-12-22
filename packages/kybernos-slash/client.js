@@ -2501,7 +2501,7 @@ button.kbsl-tile.lg:hover{border-color:var(--kb-accent)}
         // language (Spanish, Arabic…) used to read « Commandes » in the Settings menu.
         const kbslLabel = (fr, en) => (kbslLang() === 'fr' ? fr : en)
         ctx.effect(() => slots.inject('settings.section', () => slots.register(
-          { name: 'settings.section', id: 'kybernos-slash', order: 27, label: kbslLabel('Commandes', 'Commands') }, KbSettings)), 'kybernos-slash: section reglages')
+          { name: 'settings.section', id: 'kybernos-slash', order: 27, label: () => kbslLabel('Commandes', 'Commands') }, KbSettings)), 'kybernos-slash: section reglages')
       }
 
       return {

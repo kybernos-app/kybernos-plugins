@@ -58,7 +58,7 @@ check('Skills: the title of its settings page is the nav entry, in both language
 
 const slash = read('packages', 'kybernos-slash', 'client.js')
 const slTitle = /pageHead\(\{ id: 'kybernos-slash', lead: pageLead, title: L\(\{ fr: '([^']+)', en: '([^']+)' \}\), className: 'kbsl-h1' \}\)/.exec(slash)
-const slNav = /label: kbslLabel\('([^']+)', '([^']+)'\)/.exec(slash)
+const slNav = /label: \(\) => kbslLabel\('([^']+)', '([^']+)'\)/.exec(slash)
 check('Commands: the title of its page is the nav entry, in both languages (not « Commands & actions »)', slTitle !== null && slNav !== null && slTitle[1] === slNav[1] && slTitle[2] === slNav[2] && slTitle[2] === NAV['kybernos-slash'], [slTitle && slTitle[0], slNav && slNav[0]])
 
 const ollama = read('packages', 'kybernos-modeles-locaux', 'client.js')

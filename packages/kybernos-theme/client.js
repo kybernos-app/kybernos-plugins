@@ -8463,7 +8463,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
 
           if (ctx !== null && ctx !== undefined && ctx.slots !== null && ctx.slots !== undefined) {
             ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register(
-              { name: 'settings.section', id: 'kybernos-theme', order: 1, label: kbthLabel('Thème', 'Theme') },
+              { name: 'settings.section', id: 'kybernos-theme', order: 1, label: () => kbthLabel('Thème', 'Theme') },
               (props) => h(ThemeSection, { ...props, ctx }))), 'kybernos-theme: theme settings section')
 
             ctx.effect(() => styles.insert(css), 'kybernos-theme: styles')

@@ -472,7 +472,7 @@ window.__ModuleLoader__.load({
           }
           const slots = ctx.slots
           part('styles', installCss)
-          part('page', () => slots.inject('settings.section', () => slots.register({ name: 'settings.section', id: 'kybernos-phone-usb', order: 16, label: kt('Android USB', 'Android USB') }, (props) => h(Page, props))))
+          part('page', () => slots.inject('settings.section', () => slots.register({ name: 'settings.section', id: 'kybernos-phone-usb', order: 16, label: () => kt('Android USB', 'Android USB') }, (props) => h(Page, props))))
           part('pill', () => slots.inject('conversation.input.left', () => slots.register({ name: 'conversation.input.left', id: 'kybernos-phone-usb-pick', order: 62 }, (props) => h(ComposerPill, props))))
         },
         __test: { View, PillMenu, say, ERR, stateLabel, CSS, Page, ComposerPill, validChatId },

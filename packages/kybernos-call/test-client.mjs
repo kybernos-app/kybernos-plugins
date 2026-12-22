@@ -148,7 +148,7 @@ console.log('kybernos-call: the plugin object and the seam')
     ['settings.section', 'kybernos-call']
   ])
   assert.equal(registered[3].r.meta.order, 50)
-  assert.equal(registered[4].r.meta.label, 'Audio & Video Calls')
+  assert.equal(registered[4].r.meta.label(), 'Audio & Video Calls')
   assert.equal(typeof e.win.__KB_CALL__.open, 'function')
   assert.equal(e.win.__KB_CALL__.version, 1)
   assert.equal(e.styles.length, 1)

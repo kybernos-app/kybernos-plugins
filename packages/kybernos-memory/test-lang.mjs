@@ -56,7 +56,7 @@ check('the English help is still English and untouched in shape', Object.keys(he
 
 // The Settings menu draws the label the section is registered with: a fixed English string would stay English under the French.
 console.log('the nav entry')
-check('the nav label is the page title, said in the language in use', /id: 'kybernos-memory', order: 3, label: pageTitle\(\) \}/.test(SOURCE) && /const pageTitle = \(\) => kt\('Mémoire & Leçons', PAGE_TITLE\)/.test(SOURCE))
+check('the nav label is the page title, said in the language in use', /id: 'kybernos-memory', order: 3, label: \(\) => pageTitle\(\) \}/.test(SOURCE) && /const pageTitle = \(\) => kt\('Mémoire & Leçons', PAGE_TITLE\)/.test(SOURCE))
 
 console.log('\n' + (pass + fail) + ' verifications, ' + fail + ' failure(s)')
 process.exit(fail === 0 ? 0 : 1)

@@ -408,7 +408,7 @@ body:not([data-ds-dark-theme]) .kbrc-says[data-tone="ok"]{color:var(--kybernos-o
           const part = (what, fn) => { try { ctx.effect(fn, 'kybernos-remote-computers: ' + what) } catch (e) { console.error('[kybernos-remote-computers] ' + what + ': ' + String((e && e.message) || e)) } }
           const slots = ctx.slots
           part('styles', installCss)
-          part('page', () => slots.inject('settings.section', () => slots.register({ name: 'settings.section', id: 'kybernos-remote-computers', order: 15, label: kt('Ordinateurs distants', 'Remote computers') }, () => h(Page))))
+          part('page', () => slots.inject('settings.section', () => slots.register({ name: 'settings.section', id: 'kybernos-remote-computers', order: 15, label: () => kt('Ordinateurs distants', 'Remote computers') }, () => h(Page))))
           part('menu', () => slots.inject('conversation.input.left', () => slots.register({ name: 'conversation.input.left', id: 'kybernos-remote-computers-run-on', order: 60 }, (props) => h(RunOn, props))))
         },
         __test: { View, Menu, optionsOf, say, ERR, KINDS, NEW_FORM, formOf, CSS, Page, RunOn },

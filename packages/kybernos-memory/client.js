@@ -2201,7 +2201,7 @@ window.__ModuleLoader__.load({
           ctx.effect(() => styles.insert(css), 'kybernos-memory: styles')
           navLabel = pageTitle()
           ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register(
-            { name: 'settings.section', id: 'kybernos-memory', order: 3, label: pageTitle() },
+            { name: 'settings.section', id: 'kybernos-memory', order: 3, label: () => pageTitle() },
             (props) => h(Page, props))), 'kybernos-memory: memory & lessons settings section')
           // At the end of the last answer of a chat: what Kaby just noted from THIS chat. A failure here never touches the settings section above.
           try {

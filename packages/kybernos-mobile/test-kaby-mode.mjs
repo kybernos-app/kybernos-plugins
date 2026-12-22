@@ -356,7 +356,7 @@ console.log('the switch, in the page')
   check('KabyMode/0 is off, as is no token, a browser, null and undefined', [IOS + ' KabyMode/0', IOS, 'Mozilla/5.0 (Macintosh) KabyMode/1', null, undefined, ''].every((ua) => p(ua) === null))
 
   const full = runPage({ ua: IOS })
-  check('the full app is as it was: the seam has no Kaby field, the section is « The Kybernos app », no Kaby bar, no Kaby class, one message to the shell', Object.keys(full.win.__KB_APP__).sort().join() === 'appVersion,openLog,openSettings,platform,receive,version' && full.registered.some((r) => r.name === 'settings.section' && r.label === 'The Kybernos app') && !full.classes.has('kb-kaby') && full.roots.length === 0 && JSON.stringify(full.kinds()) === '["app-entry"]', { keys: Object.keys(full.win.__KB_APP__), kinds: full.kinds(), classes: [...full.classes] })
+  check('the full app is as it was: the seam has no Kaby field, the section is « The Kybernos app », no Kaby bar, no Kaby class, one message to the shell', Object.keys(full.win.__KB_APP__).sort().join() === 'appVersion,openLog,openSettings,platform,receive,version' && full.registered.some((r) => r.name === 'settings.section' && r.label() === 'The Kybernos app') && !full.classes.has('kb-kaby') && full.roots.length === 0 && JSON.stringify(full.kinds()) === '["app-entry"]', { keys: Object.keys(full.win.__KB_APP__), kinds: full.kinds(), classes: [...full.classes] })
   full.win.__KB_APP__.openSettings()
   check('the full app\'s openSettings is still the app\'s own link', JSON.stringify(full.assigned) === '["kybernos://settings"]', full.assigned)
   const off = runPage({ ua: IOS + ' KabyMode/0' })
