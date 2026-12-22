@@ -437,6 +437,8 @@ export function assetsToolDefinitions (options = {}) {
   const withFiles = (text, names) => (names.length === 0 ? text : `${text} Attached: ${names.join(', ')}.`)
   const ATTACHMENTS_PARAM = { type: 'array', items: { type: 'string' }, description: 'Optional files to attach, each by its path inside this chat\'s folder (e.g. "devis.pdf" or "mail-attachments/plan.pdf"); never a path outside it. At most 5 files, 10 MB together; PDF, pictures, text, CSV, Office and OpenDocument files.' }
 
+  /** The server answers `{ phones, emails }`; this read `assets`, which no answer holds, so Kaby never found an address or a number (recette 2026-12-22). */
+  const assetsOf = (data) => [...(Array.isArray(data?.emails) ? data.emails : []), ...(Array.isArray(data?.phones) ? data.phones : []), ...(Array.isArray(data?.assets) ? data.assets : [])]
   const resolveWs = (args) => {
     const cfg = getConfig() || {}
     const wsId = (args && cleanStr(args.workspace_id)) || cleanStr(cfg.workspaceId)
@@ -450,7 +452,7 @@ export function assetsToolDefinitions (options = {}) {
     if (given) return { ok: true, id: given }
     const res = await callAssetsApi(cfg, `/v1/workspaces/${encodeURIComponent(cfg.workspaceId)}/assets`, { method: 'GET', fetchImpl })
     if (!res.ok) return res
-    const assets = Array.isArray(res.data && res.data.assets) ? res.data.assets : (Array.isArray(res.data) ? res.data : [])
+    const assets = assetsOf(res.data)
     const found = assets.find((a) => a && a.kind === kind && (a.status === undefined || a.status === 'active'))
     if (!found) return { ok: false, error: 'no_asset', text: `This workspace has no active ${kind === 'phone' ? 'phone number' : 'email address'}.` }
     return { ok: true, id: String(found.id) }
@@ -470,7 +472,7 @@ export function assetsToolDefinitions (options = {}) {
         const cfg = resolveWs(args)
         const res = await callAssetsApi(cfg, `/v1/workspaces/${encodeURIComponent(cfg.workspaceId)}/assets`, { method: 'GET', fetchImpl })
         if (!res.ok) return res
-        const assets = Array.isArray(res.data && res.data.assets) ? res.data.assets : (Array.isArray(res.data) ? res.data : [])
+        const assets = assetsOf(res.data)
         if (assets.length === 0) return { ok: true, assets: [], text: 'No workspace assets are provisioned yet.' }
         const lines = assets.map((a) => `• ${a.kind || a.type || 'asset'}: ${a.address || a.value || a.label || a.id} (id: ${a.id || 'n/a'}, status: ${a.status || 'active'})`)
         return { ok: true, assets, text: `Workspace assets (${assets.length}):\n` + lines.join('\n') }

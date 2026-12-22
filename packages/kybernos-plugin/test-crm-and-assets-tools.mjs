@@ -247,7 +247,7 @@ test('Kaby Workspace Assets tools handle missing config cleanly and call kyberno
         return
       }
       if (req.url === '/v1/workspaces/ws_test/assets' && req.method === 'GET') {
-        res.end(JSON.stringify({ assets: [{ id: 'ast_mail_1', kind: 'email', address: 'sales@acme.kybernos.app', status: 'active' }] }))
+        res.end(JSON.stringify({ phones: [], emails: [{ id: 'ast_mail_1', kind: 'email', value: 'sales@acme.kybernos.app', status: 'active' }], quotas: {} }))
         return
       }
       if (req.url.startsWith('/v1/workspaces/ws_test/asset-events') && req.method === 'GET') {
@@ -800,7 +800,7 @@ test('Kaby Mail attachments: listed, saved into the chat folder, attached by ref
         return json(403, { error: 'attachment_blocked', message: '« facture.pdf.exe » is a type that can run code: it is listed, never opened here.' })
       }
       if (u.pathname === '/v1/me/mission-files' && init.method === 'POST') return json(201, { id: '0190aaaa-0000-7000-8000-00000000000' + calls.filter((c) => c.path.startsWith('/v1/me/mission-files')).length })
-      if (u.pathname === '/v1/workspaces/ws_a/assets' ) return json(200, { assets: [{ id: 'ast_m', kind: 'email', status: 'active' }] })
+      if (u.pathname === '/v1/workspaces/ws_a/assets' ) return json(200, { phones: [], emails: [{ id: 'ast_m', kind: 'email', status: 'active' }] })
       if (u.pathname === '/v1/workspaces/ws_a/assets/ast_m/send-email') return json(202, { status: 'pending_approval', approval_id: '01a2f000-0000-7000-8000-000000000001', expires_at: '2026-12-09T12:00:00.000Z' })
       return json(404, { error: 'not_found' })
     }
