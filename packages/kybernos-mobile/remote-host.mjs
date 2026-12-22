@@ -98,6 +98,22 @@ export function refusedOnPhone (method, path) {
   return null
 }
 
+/**
+ * The one settings write a phone may make: Light, Dark or System, the row of its own menu (R19-MOB-03). Returns the body to send, REBUILT from the values that were
+ * checked and never the phone's own bytes, or `null` for anything else (another namespace, another key, a second edit, an extra field in an edit).
+ */
+export function lightOrDarkWrite (method, path, body) {
+  if (method !== 'POST' || sentPath(path) !== '/api/settings/mutate' || body.length > 1024) return null
+  let q = null
+  try { q = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body)) } catch (e) { return null }
+  const args = q?.payload?.args
+  const op = Array.isArray(args?.ops) && args.ops.length === 1 ? args.ops[0] : null
+  if (q?.type !== 'client-request' || q.method !== 'settings/mutate' || typeof q.rpcId !== 'string' || args.ns !== 'ui-theme' || op === null || typeof op !== 'object') return null
+  if (op.op !== 'set' || !Array.isArray(op.path) || op.path.length !== 1 || op.path[0] !== 'preference' || !['light', 'dark', 'system'].includes(op.value)) return null
+  const clean = { ns: 'ui-theme', ops: [{ op: 'set', path: ['preference'], value: op.value }], ...(Number.isSafeInteger(args.expectedRevision) ? { expectedRevision: args.expectedRevision } : {}) }
+  return new TextEncoder().encode(JSON.stringify({ type: 'client-request', rpcId: q.rpcId, method: 'settings/mutate', payload: { args: clean } }))
+}
+
 const DROP_REQUEST = new Set(['host', 'origin', 'referer', 'cookie', 'connection', 'content-length', 'transfer-encoding', 'upgrade', 'accept-encoding', 'authorization', 'proxy-authorization', 'x-kybernos-tunnel', 'keep-alive', 'te'])
 export function pickRequestHeaders (headers) {
   const out = {}
@@ -267,7 +283,9 @@ export function createRemote (deps) {
       await sendFrame(link, { t: 'chunk', id }, te.encode(JSON.stringify({ ok: false, error: code })))
       await sendFrame(link, { t: 'end', id })
     }
-    const why = refusedOnPhone(method, h.path)
+    const mode = typeof h.path === 'string' ? lightOrDarkWrite(method, h.path, body) : null
+    if (mode !== null) body = mode
+    const why = mode !== null ? null : refusedOnPhone(method, h.path)
     if (why !== null) { refused += 1; changed(); return refuse(why === 'refused_on_phone' ? 403 : 400, why) }
     if (link.reqs.size >= T.maxInflight) return refuse(429, 'too_many_requests')
     if (body.length > T.maxBodyBytes) return refuse(413, 'too_large')

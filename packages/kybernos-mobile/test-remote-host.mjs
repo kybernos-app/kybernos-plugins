@@ -253,6 +253,18 @@ try {
   ok('a phone cannot manage phones', pairRoute.head.status === 403 && dshHits.length === hitsBefore)
   ok('refusals are counted', (await remote.status()).refused === 2)
 
+  // R19-MOB-03: Light, Dark and System of the phone's menu are one settings write; it alone goes through, rebuilt from what was checked.
+  const edit = (over = {}, op = {}) => JSON.stringify({ type: 'client-request', rpcId: 'r', method: 'settings/mutate', payload: { args: { ns: 'ui-theme', ops: [{ op: 'set', path: ['preference'], value: 'dark', ...op }], expectedRevision: 3, ...over } } })
+  const mutate = (id, text) => phone.request({ t: 'req', id, method: 'POST', path: '/api/settings/mutate', headers: { 'content-type': 'application/json' } }, te.encode(text))
+  const dark = await mutate('m1', edit({ smuggled: 1 }, { smuggled: 2 }))
+  ok('Dark from the phone reaches DSH, without what was added to it', dark.head.status !== 403 && dshHits.length === hitsBefore + 1 && !/smuggled/.test(td.decode(await bodyOf(dark))), dark.head)
+  const others = [edit({ ns: 'agent-loop' }), edit({}, { path: ['fontSize'] }), edit({}, { path: ['preference', 'x'] }), edit({}, { value: 'pink' }), edit({}, { op: 'unset' }),
+    edit({ ops: [{ op: 'set', path: ['preference'], value: 'dark' }, { op: 'set', path: ['x'], value: 1 }] }), edit().replace('"method":"settings/mutate"', '"method":"settings/replace"'), 'null', '{']
+  let leaked = null
+  for (const [i, text] of others.entries()) { const r = await mutate('m2' + i, text); if (r.head.status !== 403) leaked = text }
+  ok('every other settings write stays refused and never reaches DSH', leaked === null && dshHits.length === hitsBefore + 1, leaked)
+  dshHits.length = hitsBefore
+
   // The bypasses of the deny list, through the tunnel (audit L3-10): DSH's router reads « /./api/credentials/set » as « /api/credentials/set », so nothing that reads
   // as a listed route may reach it, in whatever spelling. The stand-in DSH records every request it receives, after fetch has normalised the address.
   const bypasses = [
