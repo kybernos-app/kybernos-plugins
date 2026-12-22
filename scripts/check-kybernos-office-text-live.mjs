@@ -64,6 +64,15 @@ const fq = async (js, ms = 15000) => {
   return r.err ? { __err: r.err } : r.val
 }
 const frameLogs = () => (frameConn ? frameConn.logs.slice() : [])
+// Chrome 159 refuses a scripted focus() in a frame the person never touched (« focus-without-user-activation »): a real click comes first, as a person's would.
+let clicked = null
+const touchFrame = async () => {
+  const at = await q(`(() => { const f = document.querySelector('[data-kb="office-frame"]'); if (!f) return null; const r = f.getBoundingClientRect(); return { x: r.right - 24, y: r.bottom - 24, src: f.src } })()`)
+  if (at === null || at === undefined || at.src === clicked) return
+  clicked = at.src
+  for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', clickCount: 1 })
+  await sleep(150)
+}
 const typeKeys = async (text) => {
   for (const ch of text) {
     await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: ch, text: ch, unmodifiedText: ch })
@@ -103,6 +112,7 @@ try {
   check('the frame logged no error or CSP violation while loading', frameLogs().filter((l) => !/favicon/.test(l)).length === 0, JSON.stringify(frameLogs()))
   check('opened clean: No changes, Save off', /No changes/.test(await status()) && (await saveEnabled()) === false, await status())
   await page.shot(join(shotDir, '1-csv-table.png'))
+  await touchFrame()
   await fq(`(() => { const i = document.querySelector('input[data-r="1"][data-c="1"]'); i.focus(); i.select() })()`)
   await typeKeys('9')
   await sleep(500)
@@ -111,8 +121,10 @@ try {
   await saved()
   check('the cell changed and nothing else: byte-order mark, CRLF and the quoting are as they were', disk(files.orders) === '﻿name,qty\r\n"Smith, J",9\r\nJones,5\r\n', JSON.stringify(disk(files.orders)))
   await fq(`document.getElementById('tx-add-row').click()`)
+  await touchFrame()
   await fq(`(() => { const i = document.querySelector('input[data-r="2"][data-c="0"]'); i.focus(); i.select() })()`)
   await typeKeys('Lee')
+  await touchFrame()
   await fq(`(() => { const i = document.querySelector('input[data-r="2"][data-c="1"]'); i.focus(); i.select() })()`)
   await typeKeys('7')
   await sleep(400)
@@ -130,6 +142,7 @@ try {
   // ── JSON: valid, not valid with its place, Format
   await openIn(files.config, 'config.json')
   check('a JSON file opens as text (no table), saying it is valid', (await until(`!document.getElementById('tx-text').hidden && /Valid JSON|JSON valide/.test(document.getElementById('tx-info').textContent) && document.getElementById('tx-m-table') === null`, 15000, true)) === true)
+  await touchFrame()
   await fq(`(() => { const t = document.getElementById('tx-text'); t.focus(); t.setSelectionRange(t.value.length - 1, t.value.length - 1) })()`)
   await typeKeys(',')
   await sleep(500)
@@ -151,6 +164,7 @@ try {
   // ── a plain text file
   await openIn(files.note, 'note.txt')
   check('a text file opens as text and counts its lines', (await until(`/1 line/.test(document.getElementById('tx-info').textContent)`, 15000, true)) === true)
+  await touchFrame()
   await fq(`(() => { const t = document.getElementById('tx-text'); t.focus(); t.setSelectionRange(5, 5) })()`)
   await typeKeys(' world')
   await sleep(400)

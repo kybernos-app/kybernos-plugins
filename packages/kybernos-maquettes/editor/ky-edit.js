@@ -719,6 +719,7 @@
     const a = anchor.getBoundingClientRect(), vw = document.documentElement.clientWidth;
     const floor = (on && anchor !== bar ? bar.getBoundingClientRect().top : innerHeight) - 8;   // never under the bottom bar
     el.style.maxHeight = Math.min(640, Math.max(160, floor - 16)) + 'px'; el.style.overflowY = 'auto';
+    el.style.maxWidth = (vw - 16) + 'px';   // 100vw in the style sheet counts the scroll bar, this does not
     const w = el.offsetWidth, h = el.offsetHeight;
     let top = above ? a.top - h - 8 : a.bottom + 8;
     if (!above && top + h > floor) top = a.top - h - 8;   // no room below: above the anchor
