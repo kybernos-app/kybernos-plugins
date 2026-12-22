@@ -323,8 +323,11 @@
           }
         }
         void poll()
-        // A request on screen is held by a lease of 4 seconds: asked again every 2. Otherwise nothing is waiting and every 4 is enough.
-        const iv = setInterval(() => { turn += 1; if (st.req !== null || turn % 2 === 0) void poll() }, 2000)
+        // A request on screen is held by a lease of 4 seconds: asked again every 2. Otherwise nothing is waiting: every 4 is enough while a chat works, every 20 when none does (only a
+        // working chat asks for a capture, and its start is heard).
+        const iv = setInterval(() => { turn += 1; if (st.req !== null || turn % (kbBusyState.value === false ? 10 : 2) === 0) void poll() }, 2000)
+        const onBusy = () => { void poll() }
+        window.addEventListener('kybernos:busy', onBusy)
         const onVis = () => {
           if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
             if (st.phase === 'working') abortActive()
@@ -334,7 +337,7 @@
         if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis)
         return () => {
           dead = true
-          clearInterval(iv)
+          window.removeEventListener('kybernos:busy', onBusy); clearInterval(iv)
           if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVis)
         }
       }, [sid, clientId, st])

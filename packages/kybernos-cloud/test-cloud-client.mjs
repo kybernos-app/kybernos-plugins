@@ -1100,6 +1100,11 @@ ok('instructions de la personne : le panneau prete a la page Instructions de Kab
   page = await draw(Referral)
   assert.ok(page.get('rfp-quiet') !== null && page.get('rfp-code') === null && page.get('rfp-have') === null && page.html().includes('No referral offer can be used right now'), 'nothing to offer: said, never blank')
   await page.close()
+  // On a cloud computer the server keeps the referral for the person's own sign-in: the page says where the link is and opens it, with no « Try again » (R22-72).
+  world.answers = { ...answer(card), '/kybernos-cloud/account/referral': { ok: false, connected: true, error: 'browser' } }
+  page = await draw(Referral)
+  assert.ok(page.get('rfp-on-web') !== null && page.get('rfp-web') !== null && page.get('acc-retry') === null && page.html().includes('Your referral link is on your account'), 'a cloud computer: sent to the web, not asked to try again')
+  await page.close()
   world.answers = answer({ ...card, referred: true, can_redeem: false, cannot_redeem: 'already_referred' })
   page = await draw(Referral)
   assert.ok(page.get('rfp-referred') !== null && page.get('rfp-have') === null)

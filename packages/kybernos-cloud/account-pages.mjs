@@ -141,6 +141,8 @@ export const createAccountPages = (deps) => {
     if (deps.isConnected(state) !== true) return signedOut()
     const res = await deps.apiCall('/v1/referral', { token: state.token })
     if (await deps.sessionEndedBy(res, state.token)) return revoked()
+    // A cloud computer holds a token of its own, and the server keeps the referral for the person's own sign-in: asking again changes nothing, the page sends to the web (R22-72).
+    if (res.status === 403) return { ok: false, connected: true, error: 'browser' }
     if (res.status !== 200) return failed(res)
     const card = referralCardView(res.body, deps.apiBase())
     if (card === null) return { ok: false, connected: true, error: 'invalid_card' }

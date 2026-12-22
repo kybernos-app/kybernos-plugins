@@ -157,11 +157,20 @@
     const kbRevPushEffect = (sessionId, refresh) => {
       // abonnement push + repli polling qui s'auto-coupe quand le push vit.
       const off = kbRevSubscribe(sessionId, (sid2) => { if (sid2 === sessionId) refresh() })
+      // Quick while a chat works or the person has just done something (what is read here changes by one or the other), one turn in five otherwise, never on a page nobody sees (R22-24).
+      let turn = 0
+      let gesture = 0
+      const touched = () => { gesture = Date.now() }
       const timer = setInterval(() => {
         if (kbRevLive(sessionId) === true) { clearInterval(timer); return }
+        if (document.visibilityState === 'hidden') return
+        turn += 1
+        if (kbBusyState.value === false && Date.now() - gesture > 15000 && turn % 5 !== 0) return
         refresh()
       }, KB2_POLL_MS)
-      return () => { clearInterval(timer); off() }
+      document.addEventListener('pointerdown', touched, true)
+      document.addEventListener('keydown', touched, true)
+      return () => { clearInterval(timer); off(); document.removeEventListener('pointerdown', touched, true); document.removeEventListener('keydown', touched, true) }
     }
     // Badges to-do « [Dev #n] » par convention de texte (v1, plan WP3) : la
     // mention dans un libellé devient une puce mono or. v2 : clic → vue to-do.

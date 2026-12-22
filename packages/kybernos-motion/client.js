@@ -1943,6 +1943,7 @@ window.__ModuleLoader__.load({
         function requestOpen () {
           WANT_OPEN_UNTIL = Date.now() + 60000
           openTab()
+          try { window.dispatchEvent(new Event('kybernos:busy')) } catch (e) { /* the probe looks at its own pace */ }
         }
         const panelShown = () => { const p = document.querySelector('[data-kb="motion-panel"]'); return !!p && p.getClientRects().length > 0 } // mounted AND on screen: a hidden chat keeps its tabs in the page
 
@@ -2872,13 +2873,15 @@ window.__ModuleLoader__.load({
           // KB-PROBE-BEGIN  (the same text in every bundle that asks its host for news; test-probe-pace.mjs compares them)
           // Looks for news again and again, and never has two questions in flight: with a fixed timer a slow line (a phone on Kybernos Connect) piled them up until nothing else got
           // through (acceptance pass of 2026-12-22, R22-24). `look()` says true when something moved: it then looks every `lively` ms for 15 seconds, else every `rest` ms, and always
-          // waits four times what the last answer took. A page nobody sees asks nothing, and looks at once when it is seen again. Returns the stop.
+          // waits four times what the last answer took. While no chat works (`__KB_BUSY__`, said by the core) nothing new can come: it rests five times longer, and looks at once when a chat
+          // starts or ends. A page nobody sees asks nothing, and looks at once when it is seen again. Returns the stop.
           const kbProbe = (look, rest, lively) => {
             let over = false
             let busy = false
             let timer = 0
             let until = 0
             const unseen = () => typeof document !== 'undefined' && document.visibilityState === 'hidden'
+            const resting = () => { try { return window.__KB_BUSY__() === false ? rest * 5 : rest } catch (e) { return rest } }
             const run = async () => {
               timer = 0
               if (over || busy || unseen()) return
@@ -2890,12 +2893,13 @@ window.__ModuleLoader__.load({
               clearTimeout(late)
               busy = false
               if (moved === true) until = Date.now() + 15000
-              if (!over) timer = setTimeout(run, Math.max(Date.now() < until ? lively : rest, 4 * (Date.now() - from)))
+              if (!over) timer = setTimeout(run, Math.max(Date.now() < until ? lively : resting(), 4 * (Date.now() - from)))
             }
             const seen = () => { if (!unseen() && !busy) { clearTimeout(timer); void run() } }
             if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('visibilitychange', seen)
+            if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('kybernos:busy', seen)
             void run()
-            return () => { over = true; clearTimeout(timer); if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') document.removeEventListener('visibilitychange', seen) }
+            return () => { over = true; clearTimeout(timer); if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') document.removeEventListener('visibilitychange', seen); if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') window.removeEventListener('kybernos:busy', seen) }
           }
           // KB-PROBE-END
           // KB-TABGATE-BEGIN

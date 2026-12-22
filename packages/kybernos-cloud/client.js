@@ -910,6 +910,8 @@ window.__ModuleLoader__.load(((m) => {
         rfpErrUnknown: 'Le serveur n’a pas répondu correctement : impossible de dire si le code a été utilisé. Réessaie ; s’il l’a été, ce sera dit.',
         rfpErrBrowser: 'Le serveur demande de le faire depuis le web : ouvre la page Parrainage.',
         rfpOpenWeb: 'Ouvrir sur le web',
+        rfpOnWebTitle: 'Ton lien de parrainage est sur ton compte',
+        rfpOnWeb: 'Un ordinateur cloud n’y a pas accès. Ouvre la page Parrainage sur le web pour copier ton lien.',
         kyGuidNote: 'La consigne de ton métier, ajoutée aux nouvelles conversations. Tu peux la modifier ou la retirer : c’est une consigne, pas une garantie.',
         kyGuidReset: 'Texte du métier',
         kyGuidRemove: 'Retirer',
@@ -1781,6 +1783,8 @@ window.__ModuleLoader__.load(((m) => {
         rfpErrUnknown: 'The server did not answer properly, so we cannot tell whether the code was used. Try again: if it was used, you will be told.',
         rfpErrBrowser: 'The server asks for this to be done on the web: open the Referral page.',
         rfpOpenWeb: 'Open on the web',
+        rfpOnWebTitle: 'Your referral link is on your account',
+        rfpOnWeb: 'A cloud computer cannot read it. Open the Referral page on the web to copy your link.',
         kyGuidNote: 'The instruction of your field, added to new chats. Edit it or remove it: it is an instruction, not a guarantee.',
         kyGuidReset: 'Use the field’s text',
         kyGuidRemove: 'Remove',
@@ -2446,7 +2450,7 @@ body:not([data-ds-dark-theme]) .kbl-tag.on{color:var(--kybernos-ok-ink,#166534)}
 .rfp-both{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:520px}
 .rfp-side{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;background:var(--dsw-alias-bg-layer-1,transparent);border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.25));font-size:13px;color:var(--dsw-alias-label-secondary)}
 .rfp-side b{color:var(--dsw-alias-label-primary);font-size:14px}
-.rfp-cta{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.rfp-cta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
 .kbl-btn.rfp-big{height:42px;padding:0 26px;font-size:15px;font-weight:600}
 .rfp-mode{display:inline-flex;padding:3px;border-radius:999px;background:var(--dsw-alias-bg-layer-1,rgba(127,127,127,.1));border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.25))}
 .rfp-mode button{border:none;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;padding:5px 14px;border-radius:999px;cursor:pointer}
@@ -7833,6 +7837,9 @@ ${PADLOCK_CSS}
             !top ? null : (answer.done === true
               ? accCard({ kb: 'rfp-done', mark: '✓', name: t('rfpOkTitle'), text: answer.text })
               : accSmall('rfp-refused', answer.text)))
+          if (data !== null && data.ok !== true && data.error === 'browser') {
+            return page(accCard({ kb: 'rfp-on-web', mark: h(GiftMenuIcon, { size: 20 }), name: t('rfpOnWebTitle'), text: t('rfpOnWeb'), action: webButton('rfp-web', t('rfpOpenWeb'), 'referral', 'primary') }))
+          }
           const waiting = accStateCard(data, again, { loading: t('rfpLoading'), signedOut: t('rfpSignedOut'), failed: t('rfpFailed') })
           if (waiting !== null) return page(waiting, outcome)
           const card = data.card

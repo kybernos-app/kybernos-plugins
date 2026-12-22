@@ -35,7 +35,9 @@ const page = () => {
   const setTimeout = (f, ms) => { id += 1; timers.push({ id, at: now + ms, f }); return id }
   const clearTimeout = (x) => { timers = timers.filter((t) => t.id !== x) }
   const settle = async () => { for (let i = 0; i < 20; i++) await null }
-  const context = vm.createContext({ document, setTimeout, clearTimeout, Date: { now: () => now }, Promise, Math })
+  const heard = []
+  const window = { addEventListener: (_, f) => heard.push(f), removeEventListener: (_, f) => heard.splice(heard.indexOf(f), 1) }
+  const context = vm.createContext({ document, window, setTimeout, clearTimeout, Date: { now: () => now }, Promise, Math })
   return {
     kbProbe: vm.runInContext(canon + '\nkbProbe', context),
     answer: (ms, value) => new Promise((resolve) => setTimeout(() => resolve(value), ms)),
@@ -54,6 +56,8 @@ const page = () => {
     },
     show: (state) => { document.visibilityState = state; for (const f of [...listeners]) f() },
     listeners,
+    heard,
+    busy: (value) => { window.__KB_BUSY__ = () => value; for (const f of [...heard]) f() },
   }
 }
 /** Starts a probe whose answer takes `line` ms, and counts. */
@@ -89,6 +93,30 @@ const start = (p, line, value = () => false) => {
   check('an answer that never comes does not stop it for ever', n > 5, n)
   const q = page(); let m = 0; q.kbProbe(async () => { m += 1; throw new Error('gone') }, 3000, 1000); await q.run(30000)
   check('nor does a host that is gone', m > 5, m)
+}
+{
+  const p = page(); const c = start(p, 10); p.busy(false); await p.run(100); const n = c.asked; await p.run(60000)
+  check('no chat works: about one question every fifteen seconds', c.asked - n >= 3 && c.asked - n <= 5, c.asked - n)
+  const before = c.asked; p.busy(true); await p.run(20)
+  check('a chat starts: it looks at once', c.asked === before + 1, c.asked - before)
+  await p.run(30000); check('and at the usual pace while the chat works', c.asked - before >= 10, c.asked - before)
+  c.stop(); check('stopped, it leaves nothing on the window', p.heard.length === 0)
+}
+{
+  // The signal itself, cut out of the core: true at once, false ten seconds after the last chat ended, unknown when the service goes.
+  const core = readFileSync(join(ROOT, 'kybernos-plugin', 'client.js'), 'utf8')
+  const block = core.slice(core.indexOf('// KB-BUSY-BEGIN'), core.indexOf('// KB-BUSY-END'))
+  let said = 0; let map = new Map([['a', { running: false }]]); const timers = []
+  const window = { dispatchEvent: () => { said += 1 } }
+  const look = vm.runInNewContext(block + '\nkbBusyLook', { window, Event: class {}, setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length }, clearTimeout: (i) => { timers[i - 1].f = () => {} } })
+  const src = { getSnapshot: () => map }
+  look(src); const idle = window.__KB_BUSY__(); map = new Map([['a', { running: false }], ['b', { running: true }]]); look(src); look(src)
+  check('a chat that works is said once', idle === false && window.__KB_BUSY__() === true && said === 2, { idle, said })
+  map = new Map(); look(src); const grace = window.__KB_BUSY__(); timers.at(-1).f()
+  check('its end is said ten seconds later', grace === true && timers.at(-1).ms === 10000 && window.__KB_BUSY__() === false && said === 3, said)
+  map = new Map([['b', { running: true }]]); look(src); map = new Map(); look(src); map = new Map([['b', { running: true }]]); look(src); timers.at(-1).f()
+  check('a chat that starts again meanwhile stays said', window.__KB_BUSY__() === true)
+  look(null); check('no service, no answer: every page keeps its usual pace', window.__KB_BUSY__() === undefined)
 }
 {
   const mini = readFileSync(join(ROOT, 'kybernos-miniapps', 'client.js'), 'utf8')

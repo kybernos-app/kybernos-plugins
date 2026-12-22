@@ -2442,10 +2442,20 @@ window.__ModuleLoader__.load(((m) => {
         try {
           // Read again every few seconds: Kaby's pick lands after the first message.
           const appliquerAuMontage = () => { try { lireChip(sessionIdCourante()) } catch (e4) { /* no page yet */ } }
+          // While no chat works (`__KB_BUSY__`) and the same chat stays on screen, nothing can change it but the menu, which reads for itself: one time in five (R22-24).
           effet(() => {
             appliquerAuMontage()
-            const tic = setInterval(appliquerAuMontage, 3000)
-            return () => { clearInterval(tic) }
+            let tour = 0
+            const tic = setInterval(() => {
+              if (document.visibilityState === 'hidden') return
+              tour += 1
+              let calme = false
+              try { calme = window.__KB_BUSY__() === false && etatChip !== null && etatChip.sid === sessionIdCourante() } catch (e5) { calme = false }
+              if (!calme || tour % 5 === 0) appliquerAuMontage()
+            }, 3000)
+            const ecoute = typeof window.addEventListener === 'function' && typeof window.removeEventListener === 'function'
+            if (ecoute) window.addEventListener('kybernos:busy', appliquerAuMontage)
+            return () => { clearInterval(tic); if (ecoute) window.removeEventListener('kybernos:busy', appliquerAuMontage) }
           }, 'kybernos-auto: mount state')
         } catch (e3) { /* sans DOM */ }
         } catch (e) { console.error('[kybernos-auto] montage client impossible', e) }
