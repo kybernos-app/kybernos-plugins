@@ -8,7 +8,7 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync,
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { applyRelink, expired, installerReasons, moved, notActivated, planRelink, versionRoots } from './stable-lib.mjs'
+import { CORE_ROUTES, mustAnswer, applyRelink, expired, installerReasons, moved, notActivated, planRelink, versionRoots } from './stable-lib.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const sandbox = realpathSync(mkdtempSync(join(tmpdir(), 'kb-stable-')))
@@ -239,6 +239,11 @@ check('a core package not linked yet, or a package gone, asks for the installer'
   })
 }
 check('old versions go, never the ones in use', () => assert.deepEqual(expired(['a', 'b', 'c', 'd', 'e'], 2, ['a']), ['b', 'c']))
+check('after a restart, what answered before must answer; the app being off, what the profile loads (R22-35)', () => {
+  assert.deepEqual(mustAnswer(['/kybernos-hub/state'], ['@local/kybernos']), ['/kybernos-hub/state'])
+  assert.deepEqual(mustAnswer([], ['@local/kybernos', '@local/other']), [CORE_ROUTES.kybernos])
+  assert.deepEqual(mustAnswer([], undefined), [])
+})
 check('the count of entries that did not start is the last one said', () => {
   assert.equal(notActivated('dsh: warning: 5 entries did not activate\n…\ndsh: warning: 1 entry did not activate\n'), 1)
   assert.equal(notActivated('all fine'), 0)

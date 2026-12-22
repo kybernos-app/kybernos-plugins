@@ -24,7 +24,7 @@ import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { cookieDeSession } from './cdp-lib.mjs'
-import { applyRelink, expired, installerReasons, notActivated, planRelink, pointAt, restoreProfile, saveProfile, versionRoots } from './stable-lib.mjs'
+import { CORE_ROUTES, mustAnswer, applyRelink, expired, installerReasons, notActivated, planRelink, pointAt, restoreProfile, saveProfile, versionRoots } from './stable-lib.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const args = process.argv.slice(2)
@@ -137,24 +137,29 @@ const logFrom = (offset) => { try { return readFileSync(errLog).subarray(offset)
 const logSize = () => { try { return statSync(errLog).size } catch (e) { return 0 } }
 const pause = (ms) => new Promise((r) => setTimeout(r, ms))
 
-/** The app answers a signed-in request, its plugins answer, and no more entries fail to start than before. */
-const healthy = async ({ offset, before }) => {
-  const base = 'http://127.0.0.1:' + port
-  const answers = async (path) => {
-    const c = cookieDeSession('127.0.0.1:' + port)
-    if (c === null) return false
-    try { return (await fetch(base + path, { headers: { cookie: c.nom + '=' + c.valeur } })).status === 200 } catch (e) { return false }
-  }
+const answers = async (path) => {
+  const c = cookieDeSession('127.0.0.1:' + port)
+  if (c === null) return false
+  try { return (await fetch('http://127.0.0.1:' + port + path, { headers: { cookie: c.nom + '=' + c.valeur }, signal: AbortSignal.timeout(10000) })).status === 200 } catch (e) { return false }
+}
+const silent = async (paths) => { const got = await Promise.all(paths.map(answers)); return paths.filter((_, i) => got[i] !== true) }
+
+/** The app answers a signed-in request, the essential plugins answer, and no more entries fail to start than before. */
+const healthy = async ({ offset, before, routes }) => {
   const deadline = Date.now() + 120000
+  let missing = null
   while (Date.now() < deadline) {
-    if (await answers('/') && await answers('/kybernos-models/status')) {
-      await pause(4000)
-      const now = notActivated(logFrom(offset))
-      return now <= before ? { ok: true } : { ok: false, why: now + ' entries did not start (before: ' + before + ')' }
+    if (await answers('/')) {
+      missing = await silent(routes)
+      if (missing.length === 0) {
+        await pause(4000)
+        const now = notActivated(logFrom(offset))
+        return now <= before ? { ok: true } : { ok: false, why: now + ' entries did not start (before: ' + before + ')' }
+      }
     }
     await pause(2000)
   }
-  return { ok: false, why: 'the app did not answer on port ' + port }
+  return { ok: false, why: missing === null ? 'the app did not answer on port ' + port : 'the app answers, but not ' + missing.join(', ') }
 }
 
 /**
@@ -199,9 +204,12 @@ const restart = async () => {
   if (!isRunnable(program)) return { done: false }
   const offset = logSize()
   const before = notActivated(logFrom(Math.max(0, offset - 400000)))
+  const known = Object.values(CORE_ROUTES)
+  const quiet = await silent(known)
+  const routes = mustAnswer(known.filter((p) => !quiet.includes(p)), readJson(join(profileDir, 'package.json'), {})?.dsh?.profile?.bundles)
   const r = run(program, [], { env: { ...process.env, DSH_HOME: dshHome } })
   if (r.status !== 0) return { done: true, ok: false, why: 'the restart program failed' }
-  return { done: true, ...(await healthy({ offset, before })) }
+  return { done: true, ...(await healthy({ offset, before, routes })) }
 }
 
 /** Puts `current` back on a version, or removes the link when there was none (the profile then loads the code being changed again). */

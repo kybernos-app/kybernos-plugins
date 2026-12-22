@@ -163,6 +163,16 @@ export const expired = (names, count, protect = []) => {
 }
 
 /** The number of entries DSH said it could not activate in a piece of its error log (0 when it said nothing). Pure. */
+/** One address per plugin the app cannot do without. The engine starts without a plugin that fails and says so only in its log, which is not where we look when the app was started
+ *  another way (R22-35): an address that stops answering is seen whatever the log. */
+export const CORE_ROUTES = { kybernos: '/kybernos/onboarding', 'kybernos-hub': '/kybernos-hub/state', 'kybernos-models': '/kybernos-models/status', 'kybernos-guard': '/kybernos-guard/status', 'kybernos-cloud': '/kybernos-cloud/status' }
+/** What must answer after a restart: what answered before it; when nothing did (the app was off), what the profile loads. Pure. */
+export const mustAnswer = (answeredBefore, bundles) => {
+  if (answeredBefore.length > 0) return answeredBefore
+  const list = Array.isArray(bundles) ? bundles : []
+  return Object.entries(CORE_ROUTES).filter(([name]) => list.includes('@local/' + name)).map(([, path]) => path)
+}
+
 export const notActivated = (log) => {
   const all = [...String(log).matchAll(/warning: (\d+) entr(?:y|ies) did not activate/g)]
   return all.length === 0 ? 0 : Number(all[all.length - 1][1])
