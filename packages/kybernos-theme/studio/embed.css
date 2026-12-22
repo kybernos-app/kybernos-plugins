@@ -3,3 +3,7 @@ body,body.dark{display:block;grid-template-columns:none;margin:0}body #main{widt
 @media(min-width:981px){#main .split{align-items:stretch;grid-template-rows:minmax(0,1fr);height:max(415px,calc(100dvh - 219px))}#main .split>.demo,#main .split>.editor{position:relative;inset:auto;min-height:0;max-height:none;height:100%;box-sizing:border-box;border-radius:16px}#main .split>.editor{overflow-y:auto}#main .demo #preview{flex:1;min-height:0;max-height:none;height:auto}#main .demo #preview .mock{height:100%;max-height:100%}}
 @media(max-width:680px){#main header [data-a=legacy] span,#main header .activeNow{display:none}#main header{gap:3px}#main header h1{font-size:16px}}
 @media(max-width:410px){#main header h1{display:none}#main header [data-a=legacy]{padding-inline:3px}}
+@media(min-width:681px) and (max-width:980px){
+  #main .footer{position:sticky;bottom:0;z-index:5;background:var(--panelbg)}
+  #main .split:has(.editor:not([hidden])) .editor{max-height:52dvh;overflow-y:auto}
+}

@@ -8197,9 +8197,8 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         const frame=React.useRef(null)
         React.useEffect(() => {
           const el=frame.current
-          const dialog=el.parentElement
-          dialog.showModal()
-          const fit=()=>{dialog.style.zoom='1';dialog.style.zoom=String(1/(dialog.currentCSSZoom || 1))}
+          // The mobile shell zooms its settings. Keep iframe hit targets in CSS pixels.
+          const fit=()=>{el.parentElement.style.zoom='1';el.parentElement.style.zoom=String(1/(el.currentCSSZoom || 1))}
           fit()
           window.addEventListener('resize',fit)
           let alive=true, port=null
@@ -8207,9 +8206,6 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           const timer=setTimeout(()=>{if(alive)props.fallback()},10000)
           studioLoad().then(file=>{
             if(!alive)return
-            el.style.setProperty('max-width','none','important')
-            el.style.setProperty('width','100vw','important')
-            el.style.setProperty('height','100dvh','important')
             el.onload=()=>{
               if(port || !alive)return
               fit()
@@ -8219,7 +8215,6 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
               port.onmessage=({data})=>{
                 if(!alive || !data)return
                 if(data.type==='legacy')return props.done()
-                if(data.type==='advanced')return props.fallback()
                 if(data.type==='ready'){
                   clearTimeout(timer)
                   const st=readState()
@@ -8265,7 +8260,12 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           }).catch(()=>{if(alive)props.fallback()})
           return ()=>{alive=false;window.removeEventListener('resize',fit);clearTimeout(timer);el.onload=null;if(port)port.close()}
         },[])
-        return h('dialog',{onCancel:props.done,style:{padding:0,border:0,margin:0,maxWidth:'none',maxHeight:'none',width:'100vw',height:'100dvh',overflow:'hidden'}},h('iframe',{ref:frame,'data-kb':'theme-studio8',title:kt('Personnaliser le thème', 'Customize theme'),sandbox:'allow-scripts allow-downloads',style:{display:'block',width:'100%',height:'100%',border:0,background:'var(--dsw-alias-bg-base)'}}))
+        return h(React.Fragment,null,
+          h('style',null,`[role="dialog"]:has(iframe[data-kb="theme-studio8"]) > [class$="_header"]{display:none!important}
+            [class$="_options"]:has([data-kb="theme-studio8"]){position:relative!important;padding:0!important;overflow:hidden!important}
+            iframe[data-kb="theme-studio8"]{position:absolute;inset:0;display:block;width:100%!important;height:100%!important;max-width:none!important;border:0;background:var(--dsw-alias-bg-base)}`),
+          h('div',{style:{position:'absolute',inset:0,maxWidth:'none'}},
+            h('iframe',{ref:frame,'data-kb':'theme-studio8',title:kt('Personnaliser le thème', 'Customize theme'),sandbox:'allow-scripts allow-downloads'})))
       }
       function ThemeSection (props) {
         // Every locale starts in the studio. The trade gallery stays one step away.
