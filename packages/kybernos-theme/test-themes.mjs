@@ -468,7 +468,13 @@ section('the page (react-dom/server)')
     check('on Assistant: « Ton thème », no « Personnaliser », no « Annuler »', kbs(a).indexOf('theme-yours') >= 0 && kbs(a).indexOf('theme-customize') < 0 && kbs(a).indexOf('theme-undo') < 0 && /Ton thème/.test(a) && !/Aperçu/.test(a))
     check('the way back, the dark switch and the starter kit are there', ['theme-back', 'theme-dark', 'theme-kit'].every((k) => kbs(a).indexOf(k) >= 0) && /Kit de départ/.test(a) && /aria-label="Mode sombre"/.test(a))
     check('one card is the one looked at, and it is the one in use', (a.match(/aria-pressed="true" aria-label="Assistant · Actif"/g) || []).length === 1)
-    check('the page opens on the themes, not on the editor', kbs(draw(P.ThemeSection)).indexOf('theme-hub') >= 0 && !/theme-classic/.test(draw(P.ThemeSection)))
+    const savedLanguage = LANG
+    for (const locale of ['en', 'fr', 'kybernos', 'es']) {
+      LANG = locale
+      const section = draw(P.ThemeSection)
+      check(locale + ': Theme opens the studio directly', section.includes('data-kb="theme-studio8"') && !/theme-hub|theme-classic/.test(section))
+    }
+    LANG = savedLanguage
     fresh({}, 'simple', 'droit')
     tab.set(P.THEME_UNDO_KEY, json({ id: 'assistant', look: P.lookOf(P.DEF), record: null, field: null }))
     const b = draw(P.ThemeHub)

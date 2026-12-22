@@ -8268,15 +8268,15 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         return h('dialog',{onCancel:props.done,style:{padding:0,border:0,margin:0,maxWidth:'none',maxHeight:'none',width:'100vw',height:'100dvh',overflow:'hidden'}},h('iframe',{ref:frame,'data-kb':'theme-studio8',title:kt('Personnaliser le thème', 'Customize theme'),sandbox:'allow-scripts allow-downloads',style:{display:'block',width:'100%',height:'100%',border:0,background:'var(--dsw-alias-bg-base)'}}))
       }
       function ThemeSection (props) {
-        // { page: 'hub' | 'custom' | 'editor', tab: the editor tab asked for }
-        const [view, setView] = React.useState({ page: 'hub' })
+        // Every locale starts in the studio. The trade gallery stays one step away.
+        const [view, setView] = React.useState({ page: 'studio' })
         const go = (page, tab) => setView({ page, tab })
         React.useEffect(() => {
           const open = () => go('editor')
           window.addEventListener('kb-theme-editor', open)
           return () => window.removeEventListener('kb-theme-editor', open)
         }, [])
-        if (view.page === 'hub') return h(ThemeHub, { customize: () => go(kt('studio','custom')) })
+        if (view.page === 'hub') return h(ThemeHub, { customize: () => go('studio') })
         if (view.page === 'studio') return h(StudioEditor, { done: () => go('hub'), fallback: () => go('custom') })
         if (view.page === 'custom') return h(ThemeCustom, { done: () => go('hub'), openEditor: (tab) => go('editor', typeof tab === 'string' ? tab : undefined) })
         return h('div', { className: 'kbth-editor' },
