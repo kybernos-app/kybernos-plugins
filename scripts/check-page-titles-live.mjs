@@ -57,7 +57,8 @@ const MEASURE = `(() => {
     nLines: lines.length,
     last: last === null ? null : { l: Math.round(last.left), r: Math.round(last.right), t: Math.round(last.top), b: Math.round(last.bottom) },
     btn: b === null ? null : { l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), b: Math.round(b.bottom), x: b.left + b.width / 2, y: b.top + b.height / 2 },
-    gap: b === null || last === null ? null : Math.round(rtl ? last.left - b.right : b.left - last.right),
+    // to the drawing, not to the 44 px touch zone around it: the zone is pulled over the end of the title on purpose
+    gap: b === null || last === null ? null : (() => { const g = (btn.querySelector('.kbhp-q') || btn).getBoundingClientRect(); return Math.round(rtl ? last.left - g.right : g.left - last.right) })(),
     dy: b === null || last === null ? null : Math.round(Math.abs((b.top + b.bottom) / 2 - (last.top + last.bottom) / 2)),
     inside: b === null ? null : (b.left >= 0 && b.right <= window.innerWidth && b.top >= 0 && b.bottom <= window.innerHeight),
     sideways: document.documentElement.scrollWidth > window.innerWidth + 1,

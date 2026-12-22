@@ -28,8 +28,14 @@ const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.tr
 const hostOk = (req) => { try { const host = String((req && req.headers && req.headers.host) || '').toLowerCase(); return /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(host) || kbTrusted(host) } catch (e) { return false } }
 const send = (res, status, body) => { try { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)) } catch (e) { /* closed */ } }
 
-const language = () => {
-  try { const l = String(JSON.parse(readFileSync(join(dshHome(), 'kybernos', 'settings.json'), 'utf8')).uiLanguage || ''); return l === 'kybernos' || /^fr/i.test(l) ? 'fr' : 'en' } catch (e) { return 'en' }
+/** The language of the app, for the words of the tags: DSH's own setting, kept in the profile (it used to be read from a file nobody writes, so a French person got English tags). */
+export const language = (home = dshHome()) => {
+  try {
+    const patch = readFileSync(join(home, 'profiles', 'web', 'cordis.patch.yml'), 'utf8')
+    const at = patch.indexOf('dsh-client-locale')
+    if (at < 0) return 'en'
+    return /^[^\n]*(?:\n(?!- )[^\n]*)*?\n\s+preference:\s*["']?(?:fr\b|kybernos\b)/i.test(patch.slice(at)) ? 'fr' : 'en'
+  } catch (e) { return 'en' }
 }
 
 /** The model that reads names, or the reason there is none. After a failure it is tried again a minute later: meanwhile the rules work alone. */
@@ -162,7 +168,7 @@ export function apply (ctx) {
       log, store: () => service('attachments'),
       run: async (capability, input, o) => { const c = localModels()?.capabilities; return c ? c.run(capability, input, o) : { ok: false, error: 'none' } }
     })
-    const protection = createProtection({ names, pictures, known: createKnown({ people: () => readPeople({ home: dshHome }) }), lang: language, log, isLocal: async (o) => staysHere(o, await providers()) })
+    const protection = createProtection({ names, pictures, known: createKnown({ people: () => readPeople({ home: dshHome }) }), lang: () => language(), log, isLocal: async (o) => staysHere(o, await providers()) })
     ctx.effect(() => ctx.on('llm/stream', (options, next) => protection.onStream(options, next, (o) => service('llm').stream(o))), 'kybernos-pii: hide before sending')
     ctx.effect(() => {
       const mask = (text) => protection.maskText(String(text))

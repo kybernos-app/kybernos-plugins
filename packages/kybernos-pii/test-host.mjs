@@ -1,6 +1,9 @@
 // The host half mounted on fakes: the hook, the seam, the two routes (the installation needs the person's signed session), and a DSH with
 // nothing in it, which must still start. Nothing is installed here.
-import { apply, createNames, mountRoutes, MASK_SEAM, MODEL } from './index.js'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { apply, createNames, language, mountRoutes, MASK_SEAM, MODEL } from './index.js'
 import { EngineError } from './ollama-engine.mjs'
 import { sessionSource } from './session-guard.mjs'
 import { OTHER_SECRET, SESSION_SECRET, browserHeaders, sessionCookie } from './lib-session-test.mjs'
@@ -84,4 +87,12 @@ ok('a chat nothing is known of says so', (await hit('/kybernos-pii/masked?chat=x
 state = 'READY'
 ok('with the model: names and rules', (await hit('/kybernos-pii/state')).body.mode === 'names')
 delete globalThis[MODELS]
+{
+  const home = mkdtempSync(join(tmpdir(), 'kb-pii-'))
+  mkdirSync(join(home, 'profiles', 'web'), { recursive: true })
+  const said = (text) => { writeFileSync(join(home, 'profiles', 'web', 'cordis.patch.yml'), text); return language(home) }
+  const row = (p) => `- id: ui-locale\n  name: '@deepseek-ai/dsh-client-locale'\n  config:\n    preference: ${p}\n- id: other\n  config:\n    preference: fr\n`
+  ok('the tags follow the language of the app', language(join(home, 'none')) === 'en' && said(row('fr-FR')) === 'fr' && said(row('kybernos')) === 'fr' && said(row('en')) === 'en' && said('- id: other\n') === 'en')
+  rmSync(home, { recursive: true, force: true })
+}
 console.log(bad === 0 ? 'all green' : bad + ' failed'); process.exit(bad === 0 ? 0 : 1)
