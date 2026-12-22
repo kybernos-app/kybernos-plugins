@@ -654,6 +654,97 @@ test('a password and a ticket service can both be on, and half a ticket configur
   await assert.rejects(() => loadConfig({ KYBERNOS_GATE_TICKET_URL: 'http://api.example.com/x', KYBERNOS_GATE_TICKET_TOKEN: 'kyd_x', DSH_HOME: home }), /must be https/)
 })
 
+// ── who may still use it (acceptance pass of 2026-12-22, SEC-15 to SEC-17) ──
+/** A platform that names who came in and answers for each person as the test says. */
+async function startPeopleGate () {
+  const state = { allowed: true, down: false, checks: 0, clock: Date.now() }
+  const server = http.createServer((req, res) => {
+    const chunks = []
+    req.on('data', (c) => chunks.push(c))
+    req.on('end', () => {
+      const body = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+      const say = (status, out) => { res.writeHead(status, { 'content-type': 'application/json', connection: 'close' }); res.end(JSON.stringify(out)) }
+      if (req.url === '/v1/computer/people/check') {
+        state.checks += 1
+        return state.down ? say(503, {}) : say(200, { allowed: state.allowed && body.person === 'person-0001' })
+      }
+      return String(body.ticket).startsWith('good') ? say(200, { ok: true, person: 'person-0001' }) : say(410, { error: 'ticket_invalid' })
+    })
+  })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  const env = { ...noPassword, KYBERNOS_GATE_TICKET_URL: `http://127.0.0.1:${server.address().port}/v1/computer/tickets/redeem`, KYBERNOS_GATE_TICKET_TOKEN: 'kyd_the-computers-own-token' }
+  const started = await startGate(env, { now: () => state.clock })
+  const open = async () => {
+    const r = await request(started.port, 'GET', '/__gate/ticket?t=' + GOOD, { headers: NAV })
+    return { status: r.status, cookie: [].concat(r.headers['set-cookie'] ?? []).map((c) => c.split(';')[0]).join('; ') }
+  }
+  const visit = async (cookie) => (await request(started.port, 'GET', '/', { headers: { cookie } })).status
+  const close = async () => { await started.gate.close(); server.closeAllConnections?.(); await new Promise((r) => server.close(() => r())) }
+  return { ...started, state, open, visit, close }
+}
+const tunnel = (port, cookie) => new Promise((resolve, reject) => {
+  const req = http.request({ host: '127.0.0.1', port, path: '/socket', headers: { cookie, connection: 'Upgrade', upgrade: 'websocket', origin: `http://127.0.0.1:${port}` } })
+  req.on('upgrade', (_res, socket) => { socket.on('error', () => {}); resolve(socket) })
+  req.on('response', (res) => { res.resume(); reject(new Error('answered ' + res.statusCode)) })
+  req.on('error', reject)
+  req.end()
+})
+
+test('a person removed from the team loses the computer within a minute, and what they have open is closed', async () => {
+  const { gate, port, state, open, visit, close } = await startPeopleGate()
+  try {
+    const { cookie } = await open()
+    assert.equal(await visit(cookie), 200)
+    assert.equal(state.checks, 0, 'the ticket itself was the answer')
+    const socket = await tunnel(port, cookie)
+    const closed = new Promise((r) => socket.on('close', r))
+    state.allowed = false
+    state.clock += 61000
+    await gate.recheck()
+    await closed
+    assert.equal(await visit(cookie), 401)
+    await assert.rejects(() => tunnel(port, cookie), /answered 401|hang up|ECONNRESET|401/)
+  } finally { await close() }
+})
+
+test('a platform that does not answer keeps the people it just let in, not for ever', async () => {
+  const { state, open, visit, close } = await startPeopleGate()
+  try {
+    const { cookie } = await open()
+    state.down = true
+    state.clock += 5 * 60000
+    assert.equal(await visit(cookie), 200)
+    state.clock += 11 * 60000
+    assert.equal(await visit(cookie), 401)
+    state.down = false
+    assert.equal(await visit(cookie), 200, 'asked again as soon as it answers')
+  } finally { await close() }
+})
+
+test('signing out ends the session itself: a copy of the cookie is worth nothing, after a restart too', async () => {
+  const { port, config, open, visit, close } = await startPeopleGate()
+  try {
+    const { cookie } = await open()
+    const other = await open()
+    const out = await request(port, 'POST', '/__gate/logout', { headers: { cookie, origin: `http://127.0.0.1:${port}` } })
+    assert.equal(out.status, 200)
+    assert.equal(await visit(cookie), 401)
+    assert.equal(await visit(other.cookie), 200, 'the other browser stays signed in')
+    const again = createGate(config, { log: () => {} })
+    const { port: p2 } = await again.listen()
+    assert.equal(await request(p2, 'GET', '/', { headers: { cookie } }).then((r) => r.status), 401)
+    await again.close()
+  } finally { await close() }
+})
+
+test('bad links from a stranger do not keep the owner out', async () => {
+  const { port, open, close } = await startPeopleGate()
+  try {
+    for (let i = 0; i < 25; i++) assert.equal((await request(port, 'GET', '/__gate/ticket?t=' + 'x'.repeat(24) + i)).status, 403)
+    assert.equal((await open()).status, 200)
+  } finally { await close() }
+})
+
 // ── the Journal page a cloud computer hands out for a few minutes (page-link.mjs) ──
 const COMPUTER_TOKEN = 'kyd_the-computers-own-token'
 const b64url = (buf) => Buffer.from(buf).toString('base64url')
@@ -716,7 +807,8 @@ test('a page link that is over, forged, for another computer or for a page that 
       assert.ok(r.status === 404 || r.status === 429, t + ' -> ' + r.status)
       assert.doesNotMatch(r.text, /journal/)
     }
-    // Five refusals in, the same client is locked, and a good link is refused for the lock's time too.
+    // Thirty refusals in, the same client is slowed down, and a good link is refused for that time too.
+    for (let i = 0; i < 30; i++) await request(port, 'GET', '/__gate/page/x')
     const locked = await request(port, 'GET', '/__gate/page/' + good)
     assert.equal(locked.status, 429)
     assert.ok(Number(locked.headers['retry-after']) >= 1)

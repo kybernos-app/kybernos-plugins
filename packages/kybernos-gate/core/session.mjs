@@ -17,9 +17,12 @@ const b64 = (buf) => Buffer.from(buf).toString('base64').replaceAll('+', '-').re
 const unb64 = (text) => (/^[A-Za-z0-9_-]+$/u.test(text) ? Buffer.from(text.replaceAll('-', '+').replaceAll('_', '/'), 'base64') : null)
 const mac = (secret, body) => createHmac('sha256', secret).update(body).digest()
 
-/** Create a session value valid for `ttlMs` from `now`. */
-export function signSession (secret, { now = Date.now(), ttlMs }) {
-  const body = b64(Buffer.from(JSON.stringify({ v: 1, iat: now, exp: now + ttlMs, sid: b64(randomBytes(12)) }), 'utf8'))
+/**
+ * Create a session value valid for `ttlMs` from `now`. `person` is who the platform said came in (a cloud computer), `from` the
+ * session this one was made from (an application's): ending that one ends this one.
+ */
+export function signSession (secret, { now = Date.now(), ttlMs, person, from }) {
+  const body = b64(Buffer.from(JSON.stringify({ v: 1, iat: now, exp: now + ttlMs, sid: b64(randomBytes(12)), ...(person === undefined ? {} : { p: person }), ...(from === undefined ? {} : { from }) }), 'utf8'))
   return `v1.${body}.${b64(mac(secret, body))}`
 }
 

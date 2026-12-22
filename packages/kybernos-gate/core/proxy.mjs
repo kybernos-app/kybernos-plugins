@@ -30,15 +30,19 @@ const rawHead = (statusLine, rawHeaders) => {
 
 /**
  * @param {URL} upstream where DSH listens
- * @returns {{ web: Function, upgrade: Function, closeTunnels: Function }}
+ * @returns {{ web: Function, upgrade: Function, closeTunnels: Function, sessions: Function, closeFor: Function }}
  */
 export function createProxy (upstream) {
   const target = { hostname: upstream.hostname, port: upstream.port === '' ? 80 : Number(upstream.port) }
   // Upgraded sockets leave the HTTP server's own bookkeeping: keep them here so a shutdown can close them.
   const tunnels = new Set()
+  // Every open answer and tunnel with the session it was opened by, so that a session that ends takes them with it.
+  const open = new Map()
+  const hold = (stream, session) => { if (session !== undefined) { open.set(stream, session); stream.on('close', () => open.delete(stream)) } }
 
   /** Forward one HTTP request. `onUnavailable(err)` is called when DSH cannot be reached before any byte was sent back. */
-  function web (req, res, onUnavailable) {
+  function web (req, res, onUnavailable, session) {
+    hold(res, session)
     const upstreamReq = http.request({ ...target, method: req.method, path: req.url, headers: forwardHeaders(req.headers) }, (upstreamRes) => {
       const headers = {}
       for (const [name, value] of Object.entries(upstreamRes.headers)) if (!HOP_BY_HOP.has(name)) headers[name] = value
@@ -52,7 +56,8 @@ export function createProxy (upstream) {
   }
 
   /** Forward a WebSocket upgrade (the caller has already authenticated it). */
-  function upgrade (req, socket, head) {
+  function upgrade (req, socket, head, session) {
+    hold(socket, session)
     socket.setNoDelay(true)
     socket.setTimeout(0)
     const upstreamReq = http.request({ ...target, method: req.method, path: req.url, headers: forwardHeaders(req.headers, { websocket: true }) })
@@ -84,5 +89,10 @@ export function createProxy (upstream) {
   /** Destroy every open tunnel (shutdown). */
   const closeTunnels = () => { for (const t of tunnels) t.destroy(); tunnels.clear() }
 
-  return { web, upgrade, closeTunnels }
+  /** The sessions that have something open now. */
+  const sessions = () => [...new Set(open.values())]
+  /** Destroy what the sessions picked by `match` have open. */
+  const closeFor = (match) => { for (const [stream, session] of [...open]) if (match(session)) stream.destroy() }
+
+  return { web, upgrade, closeTunnels, sessions, closeFor }
 }

@@ -19,5 +19,6 @@ export const appPort = (text) => (/^808[0-9]$/u.test(text) ? Number(text) : null
 
 const keyOf = (secret, what, port) => createHmac('sha256', secret).update(`kybernos-app|${what}|${port}`).digest()
 export const appSecret = (secret, port) => keyOf(secret, 'session', port)
-export const makePass = (secret, port, now) => signSession(keyOf(secret, 'pass', port), { now, ttlMs: PASS_MS })
-export const readPass = (secret, port, pass, now) => verifySession(keyOf(secret, 'pass', port), pass, now) !== null
+/** A pass carries who it is for and the session it came from: the application's own session ends with it. */
+export const makePass = (secret, port, now, session) => signSession(keyOf(secret, 'pass', port), { now, ttlMs: PASS_MS, person: session.p, from: session.sid })
+export const readPass = (secret, port, pass, now) => verifySession(keyOf(secret, 'pass', port), pass, now)

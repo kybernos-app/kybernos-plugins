@@ -18,24 +18,38 @@ import { createProxy } from './proxy.mjs'
 import { pageCsp, pickLanguage, renderLogin, renderStarting, safeNext } from './page.mjs'
 import { dshCookieName, mintDshCookie, readDshSecret } from './dsh-session.mjs'
 import { readPageToken } from './page-link.mjs'
+import { createPeople } from './people.mjs'
+import { createRevoked } from './revoked.mjs'
 import { appHost, appOf, appPort, appSecret, makePass, readPass } from './apps.mjs'
 
 const PREFIX = '/__gate/'
+// The person of a session made by a platform too old to say who came in.
+const UNNAMED = '-'
 const MAX_BODY = 4096
 const MAX_CONCURRENT_LOGINS = 8
 // The biggest page the gate hands out for a link (a Journal page with its logos is a few hundred kilobytes).
 const MAX_PAGE_BYTES = 8 * 1024 * 1024
+// How often the people with something open are asked about again.
+const RECHECK_MS = 60000
 const sha256 = (text) => createHash('sha256').update(text, 'utf8').digest()
 
 /**
  * @param {Awaited<ReturnType<import('./config.mjs').loadConfig>>} config
- * @param {{ limiter?: ReturnType<typeof createLimiter>, log?: (line: string) => void, now?: () => number }} [deps]
+ * @param {{ limiter?: ReturnType<typeof createLimiter>, linkLimiter?: ReturnType<typeof createLimiter>, log?: (line: string) => void, now?: () => number, recheckMs?: number }} [deps]
  */
-export function createGate (config, { limiter = createLimiter(), log = (line) => console.log(line), now = () => Date.now() } = {}) {
+export function createGate (config, {
+  limiter = createLimiter(),
+  // Links are 256 random bits: nobody guesses one, so this only slows a flood. It never locks everybody (a stranger's bad links must
+  // not keep the owner out, SEC-17) and leaves room for someone behind the same address.
+  linkLimiter = createLimiter({ maxTries: 30, maxLockMs: 45000, globalMax: Infinity }),
+  log = (line) => console.log(line), now = () => Date.now(), recheckMs = RECHECK_MS
+} = {}) {
   const proxy = createProxy(config.upstream)
   const ttlMs = config.sessionDays * 86400000
   const userDigest = sha256(config.user)
   const attemptsInFlight = new Set()
+  const people = config.ticket === null ? null : createPeople(config.ticket, { now, log })
+  const revoked = createRevoked(join(config.dshHome, 'kybernos', 'gate-ended-sessions.json'), { now, log })
   let activeLogins = 0
   let warnedDsh = false
 
@@ -76,13 +90,34 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
   const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
   // Over HTTPS only the `__Host-` cookie counts: a plain-named copy may have been set by a sibling host of the same site, and one
   // signed in before the prefix existed is simply asked to sign in again (its next sign-in also deletes the old cookie).
-  const isAuthed = (req) => verifySession(config.secret, readCookie(req.headers.cookie, sessionCookieName(isSecure(req))), now()) !== null
+  const sessionOf = (req, secret) => verifySession(secret, readCookie(req.headers.cookie, sessionCookieName(isSecure(req))), now())
+  /** Whether a well-signed session still stands: not signed out, and its person may still use this computer. */
+  const stands = async (session) => {
+    if (session === null || revoked.has(session.sid) || revoked.has(session.from)) return false
+    // A password's session names nobody. A cloud computer has no password: one that names nobody there is from before people were asked about, and « Open » makes a new one.
+    if (session.p === undefined) return config.verifier !== null
+    if (people === null) return false
+    return session.p === UNNAMED || people.allowed(session.p)
+  }
+  const signedIn = async (req, secret = config.secret) => { const s = sessionOf(req, secret); return await stands(s) ? s : null }
   const proxies = new Map()
   const appProxy = (port) => {
     if (!proxies.has(port)) proxies.set(port, createProxy(new URL(`http://127.0.0.1:${port}`)))
     return proxies.get(port)
   }
-  const appAuthed = (req, port) => verifySession(appSecret(config.secret, port), readCookie(req.headers.cookie, sessionCookieName(isSecure(req))), now()) !== null
+  const allProxies = () => [proxy, ...proxies.values()]
+  const closeFor = (match) => { for (const p of allProxies()) p.closeFor(match) }
+  // Someone who only keeps a page open asks for nothing more: they are asked about here, and what they have open is closed.
+  let rechecking = false
+  const recheck = async () => {
+    if (rechecking) return
+    rechecking = true
+    try {
+      for (const s of new Set(allProxies().flatMap((p) => p.sessions()))) if (!await stands(s)) closeFor((o) => o === s)
+    } finally { rechecking = false }
+  }
+  const recheckTimer = setInterval(() => { recheck().catch(() => {}) }, recheckMs)
+  recheckTimer.unref()
   const isNavigation = (req) => (req.method === 'GET' || req.method === 'HEAD') && String(req.headers.accept ?? '').includes('text/html')
 
   const baseHeaders = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }
@@ -131,9 +166,9 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
   }
 
   /** The cookies of a signed-in browser: the gate's own session and, once, DSH's (one sign-in). */
-  const signedInCookies = (req) => {
+  const signedInCookies = (req, person) => {
     const secure = isSecure(req)
-    const cookies = [serializeCookie(sessionCookieName(secure), signSession(config.secret, { now: now(), ttlMs }), { maxAgeSeconds: Math.floor(ttlMs / 1000), secure })]
+    const cookies = [serializeCookie(sessionCookieName(secure), signSession(config.secret, { now: now(), ttlMs, person }), { maxAgeSeconds: Math.floor(ttlMs / 1000), secure })]
     // The cookie of the old name, from before the `__Host-` prefix, is deleted (it is never read over HTTPS any more).
     if (secure) cookies.push(clearCookie(SESSION_COOKIE, { secure }))
     if (config.dshSignIn) {
@@ -154,16 +189,17 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
     if (config.ticket === null) return sendText(res, 404, 'not found')
     if (req.method !== 'GET') return sendText(res, 405, 'method not allowed', { allow: 'GET' })
     const key = clientIp(req)
-    const state = limiter.check(key)
+    const state = linkLimiter.check(key)
     if (state.locked) return sendText(res, 429, 'too many attempts', { 'retry-after': String(state.retryAfter) })
     const t = url.searchParams.get('t') ?? ''
     const refuse = () => {
-      const after = limiter.fail(key)
+      const after = linkLimiter.fail(key)
       log(`[gate] ticket refused from ${key}${after.locked ? ` (locked ${after.retryAfter}s)` : ''}`)
       return sendText(res, 403, 'This link is not valid any more: open the computer again from the Kybernos console.')
     }
     if (!/^[A-Za-z0-9_-]{20,128}$/u.test(t)) return refuse()
     let answered
+    let person = UNNAMED
     try {
       const r = await fetch(config.ticket.url, {
         method: 'POST',
@@ -172,21 +208,23 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
         signal: AbortSignal.timeout(8000)
       })
       answered = r.status
-      await r.text().catch(() => '')
+      const body = await r.json().catch(() => null)
+      if (typeof body?.person === 'string' && /^[A-Za-z0-9-]{8,64}$/u.test(body.person)) person = body.person
     } catch (e) {
       log('[gate] ticket service unreachable')
       return sendText(res, 502, 'The platform could not be reached: try again in a moment.', { 'retry-after': '3' })
     }
     if (answered === 429 || answered >= 500) return sendText(res, 503, 'The platform is busy: try again in a moment.', { 'retry-after': '3' })
     if (answered !== 200) return refuse()
-    limiter.succeed(key)
+    linkLimiter.succeed(key)
+    if (person !== UNNAMED) people.welcome(person)
     log(`[gate] ticket ok from ${key}`)
     const n = nonce()
     const next = safeNext(url.searchParams.get('next') ?? '/')
     const html = `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Opening…</title>` +
       `<p style="font:16px system-ui;margin:3rem auto;max-width:28rem">Opening your computer…</p>` +
       `<script nonce="${n}">location.replace(${JSON.stringify(next)})</script>`
-    return sendHtml(res, 200, html, n, { 'set-cookie': signedInCookies(req) })
+    return sendHtml(res, 200, html, n, { 'set-cookie': signedInCookies(req, person) })
   }
 
   async function login (req, res, url) {
@@ -246,6 +284,11 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
   function logout (req, res) {
     if (!originOk(req)) return sendJson(res, 403, { ok: false, error: 'origin' })
     const secure = isSecure(req)
+    const session = sessionOf(req, config.secret)
+    if (session !== null) {
+      revoked.add(session.sid, session.exp)
+      closeFor((s) => s.sid === session.sid || s.from === session.sid)
+    }
     const cookies = [clearCookie(sessionCookieName(secure), { secure })]
     if (secure) cookies.push(clearCookie(SESSION_COOKIE, { secure }))
     const dshName = dshCookieName(req.headers.host)
@@ -261,11 +304,11 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
     if (config.pageKey === null) return sendText(res, 404, 'not found')
     if (req.method !== 'GET' && req.method !== 'HEAD') return sendText(res, 405, 'method not allowed', { allow: 'GET, HEAD' })
     const key = clientIp(req)
-    const state = limiter.check(key)
+    const state = linkLimiter.check(key)
     if (state.locked) return sendText(res, 429, 'too many attempts', { 'retry-after': String(state.retryAfter) })
     const read = readPageToken(config.pageKey, route.slice('page/'.length), now())
     if (read === null) {
-      const after = limiter.fail(key)
+      const after = linkLimiter.fail(key)
       log(`[gate] page link refused from ${key}${after.locked ? ` (locked ${after.retryAfter}s)` : ''}`)
       return sendText(res, 404, 'not found')
     }
@@ -288,7 +331,7 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
     res.end(req.method === 'HEAD' ? undefined : body)
   }
 
-  function gateRoute (req, res, url) {
+  async function gateRoute (req, res, url) {
     const route = url.pathname.slice(PREFIX.length)
     if (route === 'health') return req.method === 'GET' || req.method === 'HEAD' ? sendText(res, 200, 'ok') : sendText(res, 405, 'method not allowed')
     if (route === 'ticket') return ticket(req, res, url)
@@ -298,7 +341,7 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
       if (req.method === 'POST') return login(req, res, url)
       if (req.method !== 'GET' && req.method !== 'HEAD') return sendText(res, 405, 'method not allowed', { allow: 'GET, HEAD, POST' })
       const next = safeNext(url.searchParams.get('next') ?? '/')
-      if (isAuthed(req)) return redirect(res, next)
+      if (await signedIn(req) !== null) return redirect(res, next)
       const n = nonce()
       return sendHtml(res, 200, renderLogin({ lang: pickLanguage(req.headers['accept-language']), nonce: n, next, sessionDays: config.sessionDays }), n, LOGIN_PAGE_HEADERS)
     }
@@ -329,38 +372,43 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
     return sendHtml(res, 200, `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Opening…</title><script nonce="${n}">location.replace(${JSON.stringify(address)})</script>`, n, extra)
   }
   /** Everything asked of an application's address. */
-  function application (req, res, url, port) {
+  async function application (req, res, url, port) {
     const scheme = isSecure(req) ? 'https' : 'http'
     if (url.pathname === `${PREFIX}enter`) {
       if (req.method !== 'GET') return sendText(res, 405, 'method not allowed', { allow: 'GET' })
-      if (!readPass(config.secret, port, url.searchParams.get('t'), now())) return goTo(res, `${scheme}://${config.appsHost}${PREFIX}app/${port}`)
+      const pass = readPass(config.secret, port, url.searchParams.get('t'), now())
+      if (!await stands(pass)) return goTo(res, `${scheme}://${config.appsHost}${PREFIX}app/${port}`)
       const secure = isSecure(req)
-      const cookie = serializeCookie(sessionCookieName(secure), signSession(appSecret(config.secret, port), { now: now(), ttlMs }), { maxAgeSeconds: Math.floor(ttlMs / 1000), secure })
+      const cookie = serializeCookie(sessionCookieName(secure), signSession(appSecret(config.secret, port), { now: now(), ttlMs, person: pass.p, from: pass.from }), { maxAgeSeconds: Math.floor(ttlMs / 1000), secure })
       return goTo(res, '/', { 'set-cookie': cookie })
     }
     if (url.pathname.startsWith(PREFIX)) return sendText(res, 404, 'not found')
-    if (!appAuthed(req, port)) return isNavigation(req) ? goTo(res, `${scheme}://${config.appsHost}${PREFIX}app/${port}`) : sendJson(res, 401, { error: 'unauthorized' })
+    const session = await signedIn(req, appSecret(config.secret, port))
+    if (session === null) return isNavigation(req) ? goTo(res, `${scheme}://${config.appsHost}${PREFIX}app/${port}`) : sendJson(res, 401, { error: 'unauthorized' })
     if (!SAFE_METHODS.has(req.method) && fromElsewhere(req)) return sendJson(res, 403, { error: 'origin' })
-    return appProxy(port).web(req, res, () => sendText(res, 502, 'This application is not running.'))
+    return appProxy(port).web(req, res, () => sendText(res, 502, 'This application is not running.'), session)
   }
 
-  function handle (req, res) {
+  async function handle (req, res) {
     let url
     try { url = new URL(req.url ?? '/', 'http://gate.invalid') } catch (e) { return sendText(res, 400, 'bad request') }
     const app = config.appsHost === null ? null : appOf(config.appsHost, publicHost(req))
     if (app !== null) return application(req, res, url, app)
-    if (config.appsHost !== null && url.pathname.startsWith(`${PREFIX}app/`) && isAuthed(req)) {
+    // Asked once, and not for the gate's own pages that need no one signed in (health, a ticket).
+    const asksForApp = config.appsHost !== null && url.pathname.startsWith(`${PREFIX}app/`)
+    const session = asksForApp || !url.pathname.startsWith(PREFIX) ? await signedIn(req) : null
+    if (asksForApp && session !== null) {
       const port = appPort(url.pathname.slice(`${PREFIX}app/`.length))
       if (port === null || req.method !== 'GET') return sendText(res, 404, 'not found')
-      return redirect(res, `${isSecure(req) ? 'https' : 'http'}://${appHost(config.appsHost, port)}${PREFIX}enter?t=${makePass(config.secret, port, now())}`)
+      return redirect(res, `${isSecure(req) ? 'https' : 'http'}://${appHost(config.appsHost, port)}${PREFIX}enter?t=${makePass(config.secret, port, now(), session)}`)
     }
-    if (config.appsHost !== null && url.pathname.startsWith(`${PREFIX}app/`) && isNavigation(req)) {
+    if (asksForApp && isNavigation(req)) {
       return config.verifier === null ? toPlatform(req, res) : redirect(res, `${PREFIX}login?next=${encodeURIComponent(safeNext(url.pathname))}`)
     }
     if (url.pathname.startsWith(PREFIX)) return gateRoute(req, res, url)
-    if (isAuthed(req)) {
+    if (session !== null) {
       if (!SAFE_METHODS.has(req.method) && fromElsewhere(req)) return sendJson(res, 403, { error: 'origin' })
-      return proxy.web(req, res, () => unavailable(req, res))
+      return proxy.web(req, res, () => unavailable(req, res), session)
     }
     // The query string is dropped on purpose: it may carry a token and has no business in the sign-in URL.
     if (isNavigation(req) && config.verifier === null) return toPlatform(req, res)
@@ -371,18 +419,25 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
   const server = http.createServer((req, res) => {
     Promise.resolve().then(() => handle(req, res)).catch(() => { if (!res.headersSent) sendText(res, 500, 'internal error'); else res.destroy() })
   })
-  server.on('upgrade', (req, socket, head) => {
+  const upgrade = async (req, socket, head) => {
     const refuse = (line) => socket.end(`HTTP/1.1 ${line}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)
     if (String(req.url ?? '').startsWith(PREFIX)) return refuse('404 Not Found')
     const app = config.appsHost === null ? null : appOf(config.appsHost, publicHost(req))
     if (app !== null) {
-      if (!appAuthed(req, app)) return refuse('401 Unauthorized')
+      const session = await signedIn(req, appSecret(config.secret, app))
+      if (session === null) return refuse('401 Unauthorized')
       if (fromElsewhere(req)) return refuse('403 Forbidden')
-      return appProxy(app).upgrade(req, socket, head)
+      return appProxy(app).upgrade(req, socket, head, session)
     }
-    if (!isAuthed(req)) return refuse('401 Unauthorized')
+    const session = await signedIn(req)
+    if (session === null) return refuse('401 Unauthorized')
     if (fromElsewhere(req)) return refuse('403 Forbidden')
-    return proxy.upgrade(req, socket, head)
+    return proxy.upgrade(req, socket, head, session)
+  }
+  server.on('upgrade', (req, socket, head) => {
+    // The browser may leave while the platform is asked: its error is nobody's crash.
+    socket.on('error', () => socket.destroy())
+    upgrade(req, socket, head).catch(() => socket.destroy())
   })
   server.keepAliveTimeout = 65000
 
@@ -392,6 +447,7 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
       server.once('error', reject)
       server.listen(config.port, config.host, () => { server.off('error', reject); resolve(server.address()) })
     }),
-    close: () => new Promise((resolve) => { server.close(() => resolve()); server.closeAllConnections?.(); proxy.closeTunnels(); for (const p of proxies.values()) p.closeTunnels() })
+    recheck,
+    close: () => new Promise((resolve) => { clearInterval(recheckTimer); server.close(() => resolve()); server.closeAllConnections?.(); proxy.closeTunnels(); for (const p of proxies.values()) p.closeTunnels() })
   }
 }
