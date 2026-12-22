@@ -126,7 +126,7 @@ const through = (publisher, input, fn) => { const t = dbOf(input); return t.err 
  * One row per route: the method, and what it does with the parsed query (GET) or body (POST); `run` may answer with a Promise. `publisher` (remote/publisher.mjs) is optional: without
  * it a write is always the local door's and the publish routes do not exist.
  */
-export const routeTable = (api, publisher) => ({
+export const routeTable = (api, publisher, comments) => ({
   state: { method: 'GET', run: () => api.state() },
   records: { method: 'GET', run: (q) => api.records(q) },
   links: { method: 'GET', run: (q) => api.links(q) },
@@ -139,6 +139,10 @@ export const routeTable = (api, publisher) => ({
   app: { method: 'POST', run: (b) => api.app(b) },
   module: { method: 'POST', run: (b) => api.module(b) },
   impact: { method: 'GET', run: (q) => api.impact(q) },
+  ...(comments ? {
+    comments: { method: 'GET', run: (q) => comments.read(q) },
+    comment: { method: 'POST', run: (b, req) => comments.act(b, pagePerson(req)) },
+  } : {}),
   ...(publisher ? {
     'publish-check': { method: 'GET', run: (q) => through(publisher, q, (id) => publisher.check(id)) },
     publish: { method: 'POST', run: (b) => through(publisher, b, (id) => publisher.publish(id, { confirm: b.confirm === true, host: typeof b.host === 'string' ? b.host : undefined })) },
@@ -260,9 +264,9 @@ export const vendorHandler = (file, type, dir = VENDOR_DIR) => async (req, res) 
 }
 
 /** Mounts the routes on the web server service; answers what `register` gave back so the caller can take them off again. `publisher` is optional (see routeTable). */
-export function mountRoutes (webServer, api, publisher) {
+export function mountRoutes (webServer, api, publisher, comments) {
   const off = []
-  for (const [name, route] of Object.entries(routeTable(api, publisher))) {
+  for (const [name, route] of Object.entries(routeTable(api, publisher, comments))) {
     const retrait = webServer.register({ kind: 'exact', path: ROUTE + name, handler: handlerFor(route) })
     if (typeof retrait === 'function') off.push(retrait)
   }

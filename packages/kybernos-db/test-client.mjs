@@ -1559,6 +1559,20 @@ ok('the query string leaves out what is empty and encodes the rest', () => {
   assert.equal(T.qs({ deleted: true }), '?deleted=1')
 })
 
+console.log('── comments on the screen ──')
+ok('what a screen draws says which row and which field it is, so a comment finds it again', () => {
+  const marks = [...source.matchAll(/mark\((?:p\.obj\.key|PRODUCT|VARIANT), [a-z]+\.id/g)]
+  assert.ok(marks.length >= 10, String(marks.length))
+  for (const kind of ['kbtb-bcard', 'kbtb-tile', 'kbtb-ce', 'kbtb-pcard', 'kbtb-df', 'kbtb-pvar']) assert.match(source, new RegExp('mark\\([^)]*\\),[^\\n]{0,40}className: \'' + kind + "'"), kind)
+})
+ok('in the chat the message is a card: the places and the words, nothing written for Kaby', () => {
+  const text = ['[[kb-app-comments db="01A" pass="p3" ids="c1,c2"]]', 'Comments from the user on the screens of the app « Shop » (database 01A):',
+    '1. [c1] table « Products » (product), row « Mug » (id 9), field « Price » (price)', '   You answered: « Which one? »', '   Round it', '   to 25', '2. [c2] table « Products » (product), the whole screen', '   Bigger', 'Make the changes'].join('\n')
+  assert.deepEqual(T.readSent(text), { db: '01A', app: 'Shop', items: [{ id: 'c1', where: 'Products · Mug · Price', text: 'Round it\nto 25' }, { id: 'c2', where: 'Products', text: 'Bigger' }] })
+  assert.equal(T.readSent('hello'), null)
+  assert.equal(T.sentRule.match(text, 4), undefined)
+})
+
 console.log('── promises a browser would only break late ──')
 ok('the page imports the core from the host it came from, and asks one other host, for the map and only the map, without a cookie', () => {
   assert.ok(source.includes("const BASE = '/kybernos-db'") && source.includes("const CORE_URL = BASE + '/core/index.mjs'"))

@@ -150,6 +150,19 @@ one day add up. Approved, it is made with the agent's signature and the person's
 together or not at all. The person sets the rules on that page; no tool reaches them. Without a thread (the Kybernos account's bundle is off), such a change is refused, with what to tell the person.
 A person at the page, a feed and a shop's orders are not held. Not covered: an app published on the web.
 
+## Comments on the screens (`screen-comments.mjs`, since 2026-12-22)
+
+« Comment » in the header of an app: click a row, a cell, a column or the screen, say what to change, and it goes to Kaby in a chat.
+
+- **A comment is on ids, not on a place.** `{ object, record?, field? }`; the page writes the same three on what it draws (`data-mark="object/record/field"`), so the pin follows its row under a
+  sort, a filter or another view. A comment whose row is not on screen opens it. A new screen only has to spread `mark(object, record, field)` on what it draws.
+- **One chat per app**: the one chosen, else the last chat whose agent changed this app, else a new one. The message holds titles and ids, never a value; a protected title is left out.
+- **Kaby answers with `app_comment_reply`** (`applied`, `question`, `declined`); only the chat the comment was sent to may.
+- **Undo is the host's, not her word.** Comments sent together are one pass: what the agents of that chat wrote from the moment the message reached its turn to the last answer (`sign.chat`), plus
+  what waited in « To approve » and was approved since. Rows, new rows, views and column names go back; a stock gets an opposite movement; what somebody changed since is kept and named.
+- Routes: `GET /kybernos-db/comments?db=`, `POST /kybernos-db/comment { db, op: add|send|reply|resolve|delete|undo }`. Kept in `<dsh home>/kybernos/kybernos-db/comments.json`.
+- Not covered: an app published on the web; new tables and columns stay (they are named); the map's pins cannot be commented; something else the person asks in that chat before the last answer is part of the pass.
+
 ## Live orders (`live/`, since 2026-12-12)
 
 An app another piece of software fills **by API, by the second, with no model in the way** (lot 8, design 3). « New app » › « Live orders » installs the `live-orders` module

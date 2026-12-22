@@ -27,6 +27,7 @@ import { approvalGate, tools as dbTools } from './agent/tools.mjs'
 import { makeSigner } from './agent/signer.mjs'
 import { moduleGate, moduleTools } from './agent/module-tools.mjs'
 import { joinThread, makeHeld } from './held.mjs'
+import { makeScreenComments } from './screen-comments.mjs'
 import { stockTools } from './agent/stock-tools.mjs'
 import { linkGate, linkTools } from './agent/link-tools.mjs'
 import { makeLinks } from './live/links.mjs'
@@ -321,10 +322,15 @@ export function apply (ctx, options = {}) {
       retraits.push(() => clearInterval(timer))
     } catch (e) { live = null; say('live orders not available: ' + why(e)) }
     const fingerprintOf = (id) => { try { const r = service.byId(id); return r.ok ? r.db.fingerprint() : null } catch (e) { return null } }
+    // What an agent may not change alone in the products waits for the person in the one « To approve » thread (held.mjs).
+    let held = null
+    try { held = makeHeld({ service, file: join(dirname(dbsDir(home)), 'approvals.json') }); retraits.push(joinThread({ ...held.source, who: pagePerson })) } catch (e) { say('changes that wait for a person not available: ' + why(e)) }
+    // Comments on the screens of an app, sent to a chat and taken back (screen-comments.mjs).
+    const comments = makeScreenComments({ service, file: join(dirname(dbsDir(home)), 'comments.json'), controller: () => ctx.get('sessionController'), waiting: () => (held === null ? [] : held.source.list().items) })
     const mountWeb = (c) => {
       try {
         const webServer = c.get('webServer')
-        if (webServer !== undefined) retraits.push(...mountRoutes(webServer, api, publisher === null ? undefined : publisher))
+        if (webServer !== undefined) retraits.push(...mountRoutes(webServer, api, publisher === null ? undefined : publisher, comments))
         if (webServer !== undefined && live !== null) retraits.push(...mountLiveRoutes(webServer, live, fingerprintOf))
       } catch (e) { say('routes not mounted: ' + why(e)) }
     }
@@ -335,17 +341,13 @@ export function apply (ctx, options = {}) {
     if (ctx.get('webServer') !== undefined) mountWeb(ctx)
     else ctx.inject(['webServer'], mountWeb)
 
-    // What an agent may not change alone in the products waits for the person in the one « To approve » thread (held.mjs).
-    let held = null
-    try { held = makeHeld({ service, file: join(dirname(dbsDir(home)), 'approvals.json') }); retraits.push(joinThread({ ...held.source, who: pagePerson })) } catch (e) { say('changes that wait for a person not available: ' + why(e)) }
-
     const mountTools = (c) => {
       try {
         const registry = c.get('tools')
         if (registry === undefined) return
         const signer = makeSigner({ get: (name) => ctx.get(name) })
         const hold = held === null ? undefined : held.call
-        for (const tool of [...dbTools(service, { importsDir: join(home, 'kybernos', 'imports'), share, signer, hold, ...options.toolPorts }), ...moduleTools(service, { paths: pathsOf(dbsDir(home)) }), ...stockTools(service, { signer, hold }), ...(live !== null && live.links ? linkTools(live.links) : [])]) { const retrait = registry.register(tool); if (typeof retrait === 'function') retraits.push(retrait) }
+        for (const tool of [...dbTools(service, { importsDir: join(home, 'kybernos', 'imports'), share, signer, hold, ...options.toolPorts }), ...moduleTools(service, { paths: pathsOf(dbsDir(home)) }), ...stockTools(service, { signer, hold }), comments.tool(signer), ...(live !== null && live.links ? linkTools(live.links) : [])]) { const retrait = registry.register(tool); if (typeof retrait === 'function') retraits.push(retrait) }
       } catch (e) { say('tools not registered: ' + why(e)) }
     }
     if (ctx.get('tools') !== undefined) mountTools(ctx)
@@ -361,6 +363,8 @@ export function apply (ctx, options = {}) {
         return gate === null ? next() : gate
       })
       if (typeof retrait === 'function') retraits.push(retrait)
+      const heard = ctx.on('session/event', (session, event) => { try { comments.heard(session?.id, event) } catch (e) { /* never break a session */ } })
+      if (typeof heard === 'function') retraits.push(heard)
     }
 
     try { retraits.push(mountPrompt(ctx, service)) } catch (e) { say('prompt block not mounted: ' + why(e)) }

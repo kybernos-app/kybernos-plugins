@@ -1,0 +1,403 @@
+// Comments on the screens of an app: the person clicks a row, a cell, a column or a screen and asks Kaby for a change; the comment goes to one chat, Kaby changes things with her ordinary
+// tools, answers with `app_comment_reply`, and the person can take the whole of it back.
+//
+//   where a comment is   `{ object, record?, field? }`, ids of the database and never a place on the page: it stays on its row whatever the sort, the filter or the view.
+//   a pass               the comments sent in one message. It remembers where the journal and the views stood when Kaby began and when she last answered, so what the agents of that chat
+//                        changed in between is known, whatever she says she did. `undo` takes back a pass, never half of it by surprise: what could not go back is listed.
+//   the chat             one per app: the one the person chose, else the last chat whose agent changed this app, else a new one.
+//
+// Kept in one small file (`comments.json`), written then renamed. No value of a row is kept or sent, only its title when that field is not protected. Nothing here is for an app published
+// on the web: its rows are written there.
+
+import { randomUUID } from 'node:crypto'
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { isPlain, sameJson } from './core/index.mjs'
+import { MOVE, VARIANT, adjustStock } from './modules/stock.mjs'
+
+export const REPLY_TOOL = 'app_comment_reply'
+export const REPLIES = Object.freeze(['applied', 'question', 'declined'])
+export const TEXT_MAX = 2000
+export const COMMENTS_MAX = 300
+const SEND_MAX = 40
+const CHATS_SHOWN = 12
+const PASS_RE = /^\[\[kb-app-comments [^\]]*\bpass="(p\d+)"/
+const TEXT = (text) => [{ type: 'text', text }]
+
+// what can hide words from the person who reads the chat
+const HIDDEN = /[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\u00ad]/g
+const clean = (v) => (typeof v === 'string' ? v.replace(HIDDEN, '').trim() : '')
+const oneLine = (v, max = 120) => clean(String(v ?? '')).replace(/\s+/g, ' ').slice(0, max).replace(/["[\]«»]/g, ' ').trim()
+const no = (error, message) => ({ ok: false, error, message })
+const isId = (v) => typeof v === 'string' && v !== '' && v.length <= 200
+
+/** What a comment is on, as ids that exist, or null. */
+export function placeOf (db, at) {
+  if (!isPlain(at)) return null
+  const obj = db.objects().find((o) => o.key === at.object)
+  if (obj === undefined) return null
+  const out = { object: obj.key }
+  if (at.record !== undefined) { if (!isId(at.record) || db.get(obj.key, at.record) === null) return null; out.record = at.record }
+  if (at.field !== undefined) { if (!obj.fields.some((f) => f.key === at.field)) return null; out.field = at.field }
+  return out
+}
+
+/** The words for a place, read from the app each time: `{ object, record, field, gone }`. */
+export function nameOf (db, at) {
+  const obj = db.objects().find((o) => o.key === at.object)
+  if (obj === undefined) return { object: at.object, record: null, field: null, gone: true }
+  const rec = at.record === undefined ? null : db.get(obj.key, at.record)
+  const title = obj.fields.find((f) => f.key === obj.title)
+  const said = rec !== null && title !== undefined && title.protection === 'normal' ? oneLine(rec.values[title.key]) : ''
+  return {
+    object: obj.label,
+    record: at.record === undefined ? null : said,
+    field: at.field === undefined ? null : obj.fields.find((f) => f.key === at.field)?.label ?? at.field,
+    gone: at.record !== undefined && (rec === null || rec.deleted !== null),
+  }
+}
+
+/** The message Kaby receives. The first line is for the chat, which draws a card of it (client.js). */
+export function compose ({ db, id, pass, comments }) {
+  const where = (at) => {
+    const n = nameOf(db, at)
+    const parts = [at.record === undefined ? (at.field === undefined ? 'the whole screen' : 'column « ' + oneLine(n.field) + ' » (field ' + at.field + ')') : 'row ' + (n.record === '' ? '' : '« ' + n.record + ' » ') + '(id ' + at.record + ')']
+    if (at.record !== undefined && at.field !== undefined) parts.push('field « ' + oneLine(n.field) + ' » (' + at.field + ')')
+    return 'table « ' + oneLine(n.object) + ' » (' + at.object + '), ' + parts.join(', ')
+  }
+  const name = oneLine(db.info().name)
+  return [
+    '[[kb-app-comments db="' + id + '" pass="' + pass + '" ids="' + comments.map((c) => c.id).join(',') + '"]]',
+    'Comments from the user on the screens of the app « ' + name + ' » (database ' + id + '):',
+    ...comments.flatMap((c, i) => [
+      (i + 1) + '. [' + c.id + '] ' + where(c.at),
+      ...c.messages.slice(0, -1).slice(-4).map((m) => '   ' + (m.who === 'kaby' ? 'You answered' : 'The user wrote') + ': « ' + oneLine(m.text, 600) + ' »'),
+      '   ' + c.messages.at(-1).text.replace(/\r?\n/g, '\n   '),
+    ]),
+    'Make the changes with your usual database tools, one comment after the other, then CALL ' + REPLY_TOOL + ' once per comment, after its changes (comment id, status, one short sentence in the user\'s language). If a comment is unclear, answer with status question and change nothing for it. If a tool says a change waits for the person, say so in your answer.',
+  ].join('\n')
+}
+
+const viewsNow = (db) => Object.fromEntries(db.objects().map((o) => [o.key, { stamps: db.viewStamps(o.key), views: Object.fromEntries(db.listViews(o.key).map((v) => [v.id, v])), labels: Object.fromEntries(o.fields.map((f) => [f.key, f.label])) }]))
+const seqNow = (db) => db.journal({ newest: true, limit: 1 })[0]?.seq ?? 0
+
+/** The views and the column names the agents changed between two moments. A view the person touched last is theirs. */
+function shapeDiff (before, after) {
+  const out = []
+  for (const [object, b] of Object.entries(after)) {
+    const a = before[object]
+    if (a === undefined) { out.push({ object, kind: 'table' }); continue }
+    for (const [id, view] of Object.entries(b.views)) {
+      if (b.stamps[id]?.by === 'agent' && !sameJson(a.views[id] ?? null, view)) out.push({ object, kind: 'view', id, was: a.views[id] ?? null, now: view })
+    }
+    for (const [key, label] of Object.entries(b.labels)) {
+      if (a.labels[key] === undefined) out.push({ object, kind: 'column', key })
+      else if (a.labels[key] !== label) out.push({ object, kind: 'label', key, was: a.labels[key], now: label })
+    }
+  }
+  return out
+}
+
+/** What the agents of the pass's chat wrote, oldest first: from the first word of the message to the last answer, plus what waited for the person and was approved since. */
+function opsOf (db, pass) {
+  const mine = []
+  for (let after = pass.from; ;) {
+    const page = db.journal({ after, limit: 1000 })
+    for (const op of page) {
+      if (op.by !== 'agent' || op.sign?.chat !== pass.chat) continue
+      if (pass.to !== null && op.seq <= pass.to ? true : (pass.approvals || []).includes(op.sign.approval)) mine.push(op)
+    }
+    if (page.length < 1000) return mine
+    after = page.at(-1).seq
+  }
+}
+
+/**
+ * Takes a pass back in one transaction, each row to where it was when the pass began: `{ back, kept: [{ object, name, why }] }`. A field somebody changed since keeps what they wrote. A stock
+ * is put right by an opposite movement, since a movement never goes away.
+ */
+export function undoPass (db, pass, sign) {
+  let back = 0
+  const kept = []
+  const keep = (object, record, why) => kept.push({ ...nameOf(db, { object, ...(record === undefined ? {} : { record }) }), why })
+  const ops = opsOf(db, pass)
+  const moves = new Map()
+  const rows = new Map()
+  for (const op of ops) {
+    if (op.object === MOVE && op.kind === 'create') { moves.set(op.set.variant, (moves.get(op.set.variant) ?? 0) + op.set.quantity); continue }
+    if (!rows.has(op.record)) rows.set(op.record, [])
+    rows.get(op.record).push(op)
+  }
+  db.together(() => {
+    const made = new Set([...rows.values()].filter((list) => list[0].kind === 'create').map((list) => list[0].record))
+    for (const [variant, quantity] of moves) {
+      // a variant made by the pass leaves with its movements
+      if (made.has(variant) || quantity === 0) continue
+      const r = adjustStock(db, { variant, quantity: -quantity, reason: sign.reason }, 'person', sign)
+      if (r.ok) back += 1; else keep(VARIANT, variant, 'refused')
+    }
+    for (const [record, list] of [...rows].reverse()) {
+      const { object } = list[0]
+      const obj = db.objects().find((o) => o.key === object)
+      const rec = obj === undefined ? null : db.get(object, record)
+      if (rec === null) { kept.push({ object, record: '', field: null, gone: true, why: 'gone' }); continue }
+      const known = new Set(ops.map((op) => op.id))
+      const later = db.journal({ object, record, after: list.at(-1).seq, limit: 1000 }).filter((op) => !known.has(op.id))
+      const s = { ...sign, undoes: list.at(-1).id }
+      if (obj.log === true) { keep(object, record, 'log'); continue }
+      if (made.has(record)) {
+        if (rec.deleted !== null) continue
+        if (later.length > 0) { keep(object, record, 'changed'); continue }
+        const r = db.remove(object, record, 'person', s)
+        if (r.ok) back += 1; else keep(object, record, 'refused')
+        continue
+      }
+      const was = {}
+      const now = {}
+      for (const op of list) if (op.kind === 'update') for (const k of Object.keys(op.set)) { if (!(k in was)) was[k] = op.prev?.[k] ?? null; now[k] = op.set[k] ?? null }
+      const turns = list.filter((op) => op.kind === 'delete' || op.kind === 'restore')
+      let done = false
+      let refused = false
+      const goneBefore = turns.length > 0 && turns[0].kind === 'restore'
+      const flip = turns.length > 0 && (rec.deleted !== null) !== goneBefore
+      if (flip && !goneBefore) { const r = db.restore(object, record, 'person', s); if (r.ok) done = true; else refused = true }
+      const values = {}
+      let changed = false
+      if (!refused) {
+        for (const k of Object.keys(was)) {
+          if (!obj.fields.some((f) => f.key === k)) { changed = true; continue }
+          if (sameJson(rec.values[k] ?? null, was[k])) continue
+          if (sameJson(rec.values[k] ?? null, now[k])) values[k] = was[k]; else changed = true
+        }
+        if (Object.keys(values).length > 0) { const r = db.update(object, record, values, 'person', s); if (r.ok) done = true; else refused = true }
+        if (flip && goneBefore) { const r = db.remove(object, record, 'person', s); if (r.ok) done = true; else refused = true }
+      }
+      if (done) back += 1
+      if (refused || changed) keep(object, record, refused ? 'refused' : 'changed')
+    }
+    for (const c of pass.shape || []) {
+      const views = db.objects().some((o) => o.key === c.object)
+      if (c.kind === 'table' || c.kind === 'column' || !views) { keep(c.object, undefined, c.kind === 'column' ? 'column' : 'table'); continue }
+      if (c.kind === 'view') {
+        const cur = db.getView(c.object, c.id)
+        if (cur === null) continue
+        if (!sameJson(cur, c.now)) { keep(c.object, undefined, 'changed'); continue }
+        const r = c.was === null ? db.removeView(c.object, c.id) : db.saveView(c.object, c.was, 'person')
+        if (r.ok) back += 1; else keep(c.object, undefined, 'refused')
+        continue
+      }
+      const field = db.objects().find((o) => o.key === c.object).fields.find((f) => f.key === c.key)
+      if (field === undefined || field.label !== c.now) { keep(c.object, undefined, 'changed'); continue }
+      const r = db.updateField(c.object, c.key, { label: c.was }, 'person')
+      if (r.ok) back += 1; else keep(c.object, undefined, 'refused')
+    }
+    return { ok: true }
+  })
+  return { back, kept }
+}
+
+const chatTitle = (row) => { const v = row?.projections?.values; const t = [v?.title, row?.title].find((x) => typeof x === 'string' && x.trim() !== ''); return t === undefined ? '' : oneLine(t, 80) }
+const isChat = (row) => isPlain(row) && isId(row.sessionId) && row.origin !== 'subagent' && !row.parentSessionId && !row.subagent
+
+/** `controller()` is the engine's `sessionController`; `waiting()` the requests that wait for the person (held.mjs). */
+export function makeScreenComments ({ service, file, controller = () => null, waiting = () => [], now = Date.now }) {
+  let kept = null
+  const load = () => {
+    if (kept !== null) return kept
+    let raw = {}
+    try { raw = JSON.parse(readFileSync(file, 'utf8')) } catch (e) { raw = {} }
+    kept = { next: Number.isInteger(raw?.next) ? raw.next : 1, chats: isPlain(raw?.chats) ? raw.chats : {}, comments: Array.isArray(raw?.comments) ? raw.comments.filter((c) => isPlain(c) && isPlain(c.at) && Array.isArray(c.messages)) : [], passes: Array.isArray(raw?.passes) ? raw.passes.filter(isPlain) : [] }
+    return kept
+  }
+  const save = (next) => {
+    // a pass no comment names any more has nothing left to take back from
+    const passes = next.passes.filter((p) => next.comments.some((c) => c.pass === p.id))
+    kept = { ...next, passes }
+    mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+    const tmp = file + '.' + randomUUID().slice(0, 8) + '.tmp'
+    writeFileSync(tmp, JSON.stringify({ version: 1, ...kept }), { mode: 0o600 })
+    renameSync(tmp, file)
+  }
+  const patch = (id, change) => { const s = load(); save({ ...s, comments: s.comments.map((c) => (c.id === id ? { ...c, ...change, updatedAt: now() } : c)) }) }
+  const passPatch = (id, change) => { const s = load(); save({ ...s, passes: s.passes.map((p) => (p.id === id ? { ...p, ...change } : p)) }) }
+
+  /** The pass goes up to now. Asked again at each answer, it only grows. */
+  const close = (db, pass) => passPatch(pass.id, { to: seqNow(db), shape: shapeDiff(pass.before, viewsNow(db)), approvals: [...new Set([...(pass.approvals || []), ...waiting().filter((i) => i.session === pass.chat && i.at >= pass.at).map((i) => i.id)])] })
+
+  const open = (id) => {
+    const t = service.byId(String(id))
+    if (!t.ok) return { err: no(t.code, t.message) }
+    return t.db.published === true ? { err: no('published', 'this app is published: its rows are written on the web') } : { db: t.db }
+  }
+
+  /** The chats of this computer, newest first; null when they cannot be read. */
+  const chats = async () => {
+    try { const r = await controller().list({}); return (r?.items ?? r?.value?.items).filter(isChat).sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0)) } catch (e) { return null }
+  }
+  /** The chat a comment on this app goes to: `null` is a new one. */
+  const chatOf = (dbId, db, rows) => {
+    const there = (id) => rows.some((r) => r.sessionId === id)
+    const chosen = load().chats[dbId]
+    if (chosen !== undefined && there(chosen)) return chosen
+    return db.journal({ newest: true, limit: 500 }).find((op) => op.sign?.via === 'chat' && op.by === 'agent' && there(op.sign.chat))?.sign.chat ?? null
+  }
+
+  const canUndo = (db, pass) => pass.to !== null && pass.undone !== true && ((pass.shape || []).length > 0 || opsOf(db, pass).length > 0)
+  const shown = (db, c, undoable) => {
+    const pass = load().passes.find((p) => p.id === c.pass)
+    return { id: c.id, at: c.at, name: nameOf(db, c.at), status: c.status, messages: c.messages, updatedAt: c.updatedAt, undo: undoable.has(c.pass) ? { pass: pass.id, comments: load().comments.filter((x) => x.pass === pass.id).length } : null, undone: pass?.undone === true }
+  }
+
+  async function read ({ db: id } = {}) {
+    const t = open(id)
+    if (t.err) return t.err
+    const rows = await chats()
+    const chat = rows === null ? null : chatOf(id, t.db, rows)
+    const undoable = new Set(load().passes.filter((p) => p.db === id && canUndo(t.db, p)).map((p) => p.id))
+    return {
+      ok: true, comments: load().comments.filter((c) => c.db === id).map((c) => shown(t.db, c, undoable)),
+      reachable: rows !== null, chat,
+      chats: (rows ?? []).filter((r, i) => i < CHATS_SHOWN || r.sessionId === chat).map((r) => ({ id: r.sessionId, title: chatTitle(r) })),
+    }
+  }
+
+  const textOf = (v) => { const s = clean(v); return s === '' || s.length > TEXT_MAX ? null : s }
+  const said = (text) => ({ who: 'me', text, at: now() })
+
+  let line = Promise.resolve()
+  /** One send at a time: two clicks never make two chats, nor send a comment twice. */
+  const inLine = (run) => { const next = line.then(run, run); line = next.catch(() => {}); return next }
+
+  const deliver = async (id, db, picked, wanted) => {
+    const sc = controller()
+    const rows = await chats()
+    if (rows === null || typeof sc?.prompt !== 'function') return no('no_chat', 'the chats cannot be reached right now')
+    let chat = wanted === 'new' ? null : isId(wanted) ? wanted : chatOf(id, db, rows)
+    if (chat !== null && !rows.some((r) => r.sessionId === chat)) return no('chat_gone', 'this chat is not there any more')
+    try {
+      if (chat === null) {
+        const made = await sc.create({})
+        chat = made?.ok === false ? null : (made?.value ?? made)?.sessionId ?? null
+        if (!isId(chat)) return no('no_chat', 'a new chat could not be opened')
+      }
+    } catch (e) { return no('no_chat', 'a new chat could not be opened') }
+    const s = load()
+    const pass = { id: 'p' + s.next, db: id, chat, from: seqNow(db), to: null, before: viewsNow(db), at: now() }
+    const ids = picked.map((c) => c.id)
+    const was = new Map(picked.map((c) => [c.id, c]))
+    // kept before it leaves: an answer that comes at once finds its comment
+    save({ ...s, next: s.next + 1, chats: { ...s.chats, [id]: chat }, passes: [...s.passes, pass], comments: s.comments.map((c) => (ids.includes(c.id) ? { ...c, ...was.get(c.id), status: 'sent', pass: pass.id, updatedAt: now() } : c)) })
+    let refused = false
+    try {
+      const ack = await sc.prompt({ requestId: 'kb-app-' + randomUUID(), sessionId: chat, mode: 'queue', content: TEXT(compose({ db, id, pass: pass.id, comments: picked })) }, AbortSignal.timeout(15000))
+      refused = ack?.ok === false
+    } catch (e) { refused = true }
+    if (!refused) return { ok: true, chat }
+    const cur = load()
+    const before = new Map(s.comments.map((c) => [c.id, c]))
+    save({ ...cur, passes: [...cur.passes.filter((p) => p.id !== pass.id)], comments: cur.comments.map((c) => (ids.includes(c.id) ? before.get(c.id) : c)) })
+    return no('no_chat', 'the chat refused the comments')
+  }
+
+  /** What the person does: `{ db, op, … }`. `person` signs what is taken back. */
+  function act (body, person) {
+    const b = isPlain(body) ? body : {}
+    const t = open(b.db)
+    if (t.err) return t.err
+    const find = () => load().comments.find((c) => c.id === b.id && c.db === b.db)
+    const missing = no('missing', 'this comment is not there any more')
+    const ops = {
+      add () {
+        const at = placeOf(t.db, b.at)
+        const text = textOf(b.text)
+        if (at === null || text === null) return no('invalid', 'a comment is on something of the app and has 1 to ' + TEXT_MAX + ' characters')
+        const s = load()
+        if (s.comments.filter((c) => c.db === b.db).length >= COMMENTS_MAX) return no('too_many', 'at most ' + COMMENTS_MAX + ' comments on one app: delete some first')
+        const c = { id: 'c' + s.next, db: b.db, at, status: 'draft', messages: [said(text)], updatedAt: now() }
+        save({ ...s, next: s.next + 1, comments: [...s.comments, c] })
+        return { ok: true, id: c.id }
+      },
+      send: () => inLine(async () => {
+        const want = Array.isArray(b.ids) ? b.ids : null
+        const picked = load().comments.filter((c) => c.db === b.db && c.status === 'draft' && (want === null || want.includes(c.id))).slice(0, SEND_MAX)
+        return picked.length === 0 ? no('nothing', 'no comment waits to be sent') : deliver(b.db, t.db, picked, b.chat)
+      }),
+      reply: () => inLine(async () => {
+        const c = find()
+        const text = textOf(b.text)
+        if (c === undefined) return missing
+        if (text === null) return no('invalid', 'an answer has 1 to ' + TEXT_MAX + ' characters')
+        if (c.status === 'sent') return no('busy', 'Kaby is reading this comment')
+        const next = { ...c, messages: [...c.messages, said(text)] }
+        return deliver(b.db, t.db, [next], undefined)
+      }),
+      // done with it, answered or not: what was changed for it can still be taken back
+      resolve () {
+        const c = find()
+        if (c === undefined) return missing
+        const pass = load().passes.find((p) => p.id === c.pass)
+        if (pass !== undefined && pass.to === null) close(t.db, pass)
+        patch(b.id, { status: 'resolved' })
+        return { ok: true }
+      },
+      delete () { if (find() === undefined) return missing; const s = load(); save({ ...s, comments: s.comments.filter((c) => c.id !== b.id) }); return { ok: true } },
+      undo () {
+        const c = find()
+        const pass = c === undefined ? undefined : load().passes.find((p) => p.id === c.pass)
+        if (pass === undefined || pass.to === null) return missing
+        if (pass.undone === true) return no('undone', 'this has already been taken back')
+        const r = undoPass(t.db, pass, { via: 'page', person, reason: 'Comment ' + c.id + ' taken back' })
+        passPatch(pass.id, { undone: true })
+        return { ok: true, ...r }
+      },
+    }
+    return Object.hasOwn(ops, b.op) ? ops[b.op]() : no('invalid', 'unknown op')
+  }
+
+  /** Kaby's answer. `chat` is the conversation the call comes from, as the engine says it. */
+  function answer (chat, { comment, status, text } = {}) {
+    const c = load().comments.find((x) => x.id === comment)
+    const pass = c === undefined ? undefined : load().passes.find((p) => p.id === c.pass)
+    if (pass === undefined || !isId(chat) || pass.chat !== chat) return no('unknown_comment', 'no comment with this id was sent to this chat')
+    const words = textOf(text)
+    if (!REPLIES.includes(status) || words === null) return no('invalid', 'status is ' + REPLIES.join(', ') + '; text is one short sentence')
+    const t = open(c.db)
+    if (t.err) return t.err
+    if (pass.undone !== true) close(t.db, pass)
+    patch(c.id, { status: c.status === 'resolved' ? 'resolved' : status, messages: [...c.messages, { who: 'kaby', text: words, at: now() }] })
+    return { ok: true, comment: c.id, status }
+  }
+
+  /** The message has reached its turn: what the chat did before that is not part of it. */
+  function heard (sessionId, event) {
+    if (event?.type !== 'user/message') return
+    const content = event.data?.content ?? event.data?.message?.content
+    const text = Array.isArray(content) ? content.find((x) => x?.type === 'text')?.text : content
+    const id = typeof text === 'string' ? PASS_RE.exec(text)?.[1] : undefined
+    const pass = id === undefined ? undefined : load().passes.find((p) => p.id === id && p.chat === String(sessionId) && p.to === null)
+    const t = pass === undefined ? undefined : open(pass.db)
+    if (t !== undefined && !t.err) passPatch(pass.id, { from: seqNow(t.db), before: viewsNow(t.db) })
+  }
+
+  const tool = (signer) => ({
+    name: REPLY_TOOL,
+    description: 'Answers a comment the user left on the screen of an app, after its changes are made. Only for the comments sent to this chat (« [c12] » in the message).',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        comment: { type: 'string', description: 'The id of the comment, such as "c12".' },
+        status: { type: 'string', enum: [...REPLIES], description: 'applied: the change is made, or waits for the person\'s approval; question: you need an answer first; declined: it cannot be done here.' },
+        text: { type: 'string', description: 'One short sentence for the user, in their language: what changed, the question, or why not.' },
+      },
+      required: ['comment', 'status', 'text'],
+    },
+    output: {
+      schema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'] },
+      render: (args, v) => TEXT(v.ok === true ? 'Answered: ' + v.comment + ' (' + v.status + ')' : 'Not answered: ' + String(v.error) + ' (' + String(v.message) + ')'),
+    },
+    async execute (args, exec) { return answer(signer(exec)?.chat, isPlain(args) ? args : {}) },
+  })
+
+  return { read, act, answer, heard, tool }
+}
