@@ -971,6 +971,78 @@
             : null)
       } catch (e) { return null }
     }
+    function kbAppReview (host, target, key, title, draft, tr) {
+      const add = (parent, tag, text, css) => {
+        const node = document.createElement(tag)
+        node.textContent = text
+        if (css) node.style.cssText = css
+        parent.append(node)
+        return node
+      }
+      const btn = (parent, label, action) => {
+        const b = add(parent, 'button', label, 'background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer;border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:9px;padding:8px 10px;white-space:nowrap')
+        b.type = 'button'; b.onclick = action; return b
+      }
+      const scope = 'kb-app-review-v1:' + key
+      let notes = []
+      try { const a = JSON.parse(localStorage.getItem(scope)); if (Array.isArray(a)) notes = a } catch (e) { /* unavailable */ }
+      const box = add(host, 'dialog', '', 'box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(420px,94vw);max-height:85dvh;overflow:auto;background:var(--surface,var(--dsw-alias-bg-primary,Canvas));color:var(--text,var(--dsw-alias-label-primary,CanvasText));border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:16px;padding:20px;box-shadow:0 15px 70px #0003;font:14px/1.5 system-ui;white-space:normal')
+      box.setAttribute('aria-label', tr('App comments', 'Commentaires de l’application'))
+      let point = '', shield = null
+      const clear = () => { if (shield) shield.remove(); shield = null; document.removeEventListener('keydown', escape, true) }
+      const escape = e => { if (e.key === 'Escape') clear() }
+      function pick () {
+        const rect = target.getBoundingClientRect()
+        const x = Math.max(0, rect.x), y = Math.max(0, rect.y)
+        const w = Math.min(innerWidth, rect.right) - x, height = Math.min(innerHeight, rect.bottom) - y
+        if (w < 1 || height < 1) return
+        box.close(); clear()
+        shield = add(document.body, 'div', '', `position:fixed;z-index:2147483646;cursor:crosshair;left:${x}px;top:${y}px;width:${w}px;height:${height}px;background:#6377cc20;box-shadow:inset 0 0 0 2px #7185e8`)
+        btn(shield, tr('Select a point · Cancel', 'Pointer une zone · Annuler'), e => { e.stopPropagation(); clear(); box.showModal() }).style.cssText += ';background:#232534;color:white;margin:8px'
+        document.addEventListener('keydown', escape, true)
+        shield.onclick = e => {
+          point = `X ${Math.round((e.clientX-x)*100/w)} % · Y ${Math.round((e.clientY-y)*100/height)} % (${Math.round(w)} × ${Math.round(height)})`
+          clear(); locationLabel.textContent = point; box.showModal(); input.focus()
+        }
+      }
+      const headline = add(box, 'strong', title, 'display:block;font-size:17px;overflow-wrap:anywhere')
+      const locationLabel = add(box, 'small', '', 'display:block;margin:6px 0')
+      const input = add(box, 'textarea', '', 'display:block;box-sizing:border-box;margin:12px 0;width:100%;min-height:90px;padding:10px;font:inherit;border:1px solid #8888;border-radius:10px;background:transparent;color:inherit')
+      input.placeholder = tr('What should change?', 'Que faut-il changer ?'); input.setAttribute('aria-label', input.placeholder); input.maxLength = 2000
+      const actions = add(box, 'div', '', 'display:flex;flex-wrap:wrap;gap:6px')
+      const info = add(box, 'small', '', 'display:block;margin:10px 0'); info.setAttribute('role','status')
+      const log = add(box, 'div', '', 'overflow-wrap:anywhere;white-space:pre-wrap')
+      const label = tr('Comments','Commentaires')
+      const show = () => { box.showModal(); input.focus() }
+      const comments = btn(host, label, show)
+      function render () {
+        comments.textContent = label + (notes.length ? ' · ' + notes.length : '')
+        log.replaceChildren()
+        for (const note of notes) {
+          const row = add(log, 'div', '', 'padding:10px 0;border-top:1px solid #8885')
+          add(row, 'small', note.point || title); add(row, 'p', note.text, 'margin:6px 0')
+          btn(row, tr('Reuse','Reprendre'), () => { input.value = note.text; point = note.point; locationLabel.textContent = point; input.focus() })
+        }
+      }
+      btn(actions, tr('Point','Pointer'), pick)
+      btn(actions, tr('Save','Enregistrer'), () => {
+        if (!input.value.trim()) { input.focus(); return }
+        const next = [{ point, text: input.value.trim() }, ...notes]
+        try { localStorage.setItem(scope, JSON.stringify(next)) } catch (e) { info.textContent = tr('Storage unavailable','Stockage indisponible'); return }
+        notes = next; input.value = ''; point = ''; locationLabel.textContent = ''; render(); info.textContent = tr('Saved locally','Enregistré sur ce navigateur')
+      })
+      btn(actions, draft ? tr('Prepare for Kaby','Préparer pour Kaby') : tr('Copy for Kaby','Copier pour Kaby'), async () => {
+        const body = input.value.trim() ? [point,input.value.trim()].filter(Boolean).join(' : ') : notes.map(n => [n.point,n.text].filter(Boolean).join(' : ')).join(String.fromCharCode(10))
+        if (!body) { input.focus(); return }
+        const text = tr('App comments: ', 'Commentaires sur l’application : ') + title + String.fromCharCode(10) + body
+        if (draft) { box.close(); draft(text); return }
+        try { await navigator.clipboard.writeText(text); info.textContent = tr('Paste in Kaby chat','À coller dans le chat Kaby') } catch (e) { input.value = text; input.select() }
+      })
+      btn(actions, tr('Close','Fermer'), () => box.close())
+      btn(host, 'Kaby', () => { info.textContent = tr('Review before sending. Empty field: use saved comments.', 'Relire avant envoi. Champ vide : reprendre les commentaires enregistrés.'); show() })
+      render()
+      return () => { clear(); box.close(); host.replaceChildren() }
+    }
     const KbPinnedAppView = () => {
       try {
         kbPinnedEnsureCss()
@@ -979,10 +1051,25 @@
         const [localHtml, setLocalHtml] = React.useState(null)
         const [loadErr, setLoadErr] = React.useState('')
         const frameRef = React.useRef(null)
+        const reviewRef = React.useRef(null)
         const crmFrameRef = React.useRef(false)
         const [dashSlot, setDashSlot] = React.useState(null) // a dashboard the CRM's Dashboard page shows over its own slot (dash:show)
         const app = apps.find((a) => a.id === state.pinnedAppId) || null
         const safeUrl = app ? kbPinnedSafeUrl(app.url) : ''
+        React.useEffect(() => {
+          const frame = frameRef.current
+          if (!frame || !reviewRef.current || !app) return
+          const dispose = kbAppReview(reviewRef.current, frame, app.id, app.title, kbStartChatText, kbe)
+          const send = () => {
+            const css = getComputedStyle(document.body)
+            const color = css.getPropertyValue('--kb8-acc').trim()
+            frame.contentWindow?.postMessage({ type:'kb-theme', theme:kbThemeNow(), accent:/^#[0-9a-f]{6}$/i.test(color) ? color : '' , review:true }, '*')
+          }
+          const observer = new MutationObserver(send)
+          for (const root of [document.documentElement, document.body]) observer.observe(root, { attributes:true, attributeFilter:['class','style','data-ds-dark-theme','data-kb-theme'] })
+          frame.addEventListener('load',send); send()
+          return () => { observer.disconnect(); frame.removeEventListener('load',send); dispose() }
+        }, [app?.id, safeUrl, localHtml, reloadKey])
         crmFrameRef.current = safeUrl === '/kybernos/apps/crm'
         React.useEffect(() => { setDashSlot(null) }, [safeUrl, reloadKey])
         const isLocalRaw = safeUrl.indexOf('/kybernos/art-raw?') === 0 || safeUrl.indexOf('/kybernos/apps/') === 0
@@ -1143,7 +1230,8 @@
               h('span', { 'aria-hidden': 'true', style: { fontSize: '14px', flexShrink: 0, display: 'inline-flex', alignItems: 'center' } }, kbPinnedIconOf(app)),
               h('span', { className: 'kb-pin-topbar-title', title: app.title }, app.title),
               domain ? h('span', { className: 'kb-pin-pill', title: safeUrl }, domain) : null),
-            h('div', { className: 'kb-pin-topbar-right' },
+            h('div', { className: 'kb-pin-topbar-right', style:{ flexWrap:'wrap' } },
+              h('div', { ref:reviewRef, style:{display:'flex',gap:'5px'} }),
               h('button', {
                 type: 'button',
                 className: 'kb-pin-topbtn',
