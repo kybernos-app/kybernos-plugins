@@ -852,6 +852,16 @@ export function createChatRouting (io) {
     nouvelleQuestion(id, payload.messages, reg.privateList, true, at)
     return true
   }
+  /** Where a chat goes when its route is down and no scored model is left: a model it came from, else the default one. Null: it stays. */
+  const modeleDeSecours = async (courant, ancien, def, d) => {
+    const route = (c) => c.slice(0, c.indexOf('/'))
+    const bas = new Set([...routesEnPanne(), ...(await clesRefusees())])
+    if (!bas.has(route(courant))) return null
+    const avant = (Array.isArray(ancien.tours) ? ancien.tours : []).map((t) => t && t.from).concat(def === null ? [] : [def.provider + '/' + def.model])
+    const permis = (c) => { if (d.memChat === null && !d.privee) return true; const m = d.cat.find((x) => x && x.cle === c); return m !== undefined && conforme(m, d.memChat) && (!d.privee || m.local === true || m.zdr === true) }
+    const ok = await joignables(io.sains([...new Set(avant)].filter((c) => typeof c === 'string' && c.indexOf('/') > 0 && c !== courant && !bas.has(route(c)) && permis(c))))
+    return ok.length > 0 ? ok[0] : null
+  }
   /** A message of a chat that already has a model: read again, then moved up, moved away or kept (routing.mjs, `suiteDuChat`). A model
    *  picked by hand since Auto Mode's last choice is never replaced, until the person turns Auto Mode on again for the chat. */
   async function onPreStepSuite (payload, next, agent, id, rec, reg, sel, def) {
@@ -899,7 +909,13 @@ export function createChatRouting (io) {
     const rien = (raison) => nouvelleQuestion(id, payload.messages, reg.privateList, true, memoire(id, { ...commun, routed: true, suite: 'none', pick: null, chain: [], raison, pourquoi: null, effort: effortIci, ...etendue(d) }))
     if (s.pick === null) {
       rien(d.vue.raison)
-      return next()
+      // Nothing scored can answer and the chat stands on a route that turns every call away: it goes back to a model it had, or to the
+      // default one, rather than failing at every message. Never when a filter or a privacy rule is what left nothing.
+      const secours = d.vue.raison === 'aucun' && !interdit && !media ? await modeleDeSecours(courant, ancien, def, d) : null
+      if (secours === null) return next()
+      memoire(id, { pick: secours, suite: 'stuck' })
+      log('routing: ' + id + ' ' + courant + ' → ' + secours + ' (its route is down, nothing else is scored)')
+      return basculer(agent, payload, secours)
     }
     const suivants = (Array.isArray(d.vue.chain) && !media ? d.vue.chain : (media && s.suite === 'privacy' ? d.vue.chain : [])).filter((c) => c !== s.pick)
     let chain = [s.pick].concat(suivants)
@@ -943,6 +959,20 @@ export function createChatRouting (io) {
   const IMMEDIATE = ['AUTH', CODE_CLE, 'UNKNOWN_MODEL', 'INVALID_MODEL', 'NO_ADAPTER', 'MODEL_GONE', CODE_INDISPONIBLE]
   /** The engine holds a route but nothing signs it in: no retry helps, and nothing was sent. */
   const NON_BRANCHE = /provider is not configured/i
+  /** The account's own budget refused the call: another model of the route may cost less, a retry never helps. */
+  const COMPTE = /budget_held|budget for the last|insufficient_quota/i
+  /** Failures in a row of one model in one chat (a call with tools: the chat's own turn), forgotten after two minutes or at its first answer. */
+  const pannes = new Map()
+  const encoreEnPanne = (options, route) => {
+    const id = typeof options.sessionId === 'string' && Array.isArray(options.tools) && options.tools.length > 0 ? options.sessionId : ''
+    if (id === '') return 0
+    const de = route + '/' + options.model
+    const p = pannes.get(id)
+    const n = p !== undefined && p.de === de && now() - p.at < 120_000 ? p.n + 1 : 1
+    pannes.delete(id); pannes.set(id, { de, n, at: now() })
+    if (pannes.size > 200) pannes.delete(pannes.keys().next().value)
+    return n
+  }
   const TRANSIENT = ['RATE_LIMIT', 'QUOTA', 'PROVIDER_QUOTA', 'OVERLOADED', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'NETWORK']
 
   /** `agent/request-error`: a routed chat whose model failed moves to the next model of its chain, from the next message. */
@@ -970,7 +1000,7 @@ export function createChatRouting (io) {
       // another route may take over, and on the same route only a model that costs less than the one that failed.
       const msg = payload.failure && typeof payload.failure.message === 'string' ? payload.failure.message : ''
       const route = failed.slice(0, failed.indexOf('/'))
-      const compte = /budget_held|budget for the last|insufficient_quota/i.test(msg)
+      const compte = COMPTE.test(msg)
       const enPanne = ROUTE_BAS.test(msg) || NON_BRANCHE.test(msg) || code === CODE_INDISPONIBLE
       if (enPanne) { routesBas.set(route, now() + ROUTE_BAS_MS); log('routing: route ' + route + ' turns every call away (its provider budget is spent): new chats avoid it for ' + Math.round(ROUTE_BAS_MS / 60_000) + ' min') }
       let prix = null
@@ -1333,7 +1363,7 @@ export function createChatRouting (io) {
       if (!estFinEnErreur(c)) {
         if (ecrit) { yield c; continue }
         attente.push(c)
-        if (estContenu(c)) { ecrit = true; if (typeof io.cleMarche === 'function') io.cleMarche(route); yield * attente.splice(0) }
+        if (estContenu(c)) { ecrit = true; pannes.delete(options.sessionId); if (typeof io.cleMarche === 'function') io.cleMarche(route); yield * attente.splice(0) }
         continue
       }
       const f = c.reason.failure !== null && typeof c.reason.failure === 'object' ? c.reason.failure : {}
@@ -1347,17 +1377,20 @@ export function createChatRouting (io) {
       if (cleKo && typeof io.refuserCle === 'function') await io.refuserCle(route)
       // (A probe, which has no chat, keeps the engine's own code: the health of the models reads it.)
       const fin = cleKo && options.sessionId ? { ...c, reason: { ...c.reason, failure: { ...f, code: CODE_CLE, message: 'The ' + nomRoute(route) + ' key was refused. Check it in AI Providers and Models.' } } } : c
-      if (!acces && !ROUTE_BAS.test(msg) && f.code !== CODE_INDISPONIBLE && route !== ROUTE_GPU) { yield * attente.splice(0); yield c; continue }
+      // Out of order for a moment (500, 429, no network): the engine tries the same model again by itself. At the third failure in a row of the
+      // same model in a chat, the next model of its chain answers this very message rather than letting the turn end in red.
+      const passager = !acces && !ROUTE_BAS.test(msg) && f.code !== CODE_INDISPONIBLE && route !== ROUTE_GPU
+      if (passager && !(TRANSIENT.indexOf(f.code) >= 0 && !COMPTE.test(msg) && encoreEnPanne(options, route) >= 3)) { yield * attente.splice(0); yield c; continue }
       const de = route + '/' + options.model
-      log('routing: ' + (options.sessionId || 'a call') + ': ' + de + ' was turned away' + (acces ? ' (access refused): ' : ', its route is set aside: ') + msg.slice(0, 400))
-      if (!acces) routesBas.set(route, now() + ROUTE_BAS_MS)
+      log('routing: ' + (options.sessionId || 'a call') + ': ' + de + ' was turned away' + (acces ? ' (access refused): ' : passager ? ' (three failures in a row): ' : ', its route is set aside: ') + msg.slice(0, 400))
+      if (passager) { io.note(de, { etat: 'bascule', code: f.code, message: msg.slice(0, 300) }) } else if (!acces) routesBas.set(route, now() + ROUTE_BAS_MS)
       else if (!cleKo) io.note(de, { etat: 'bascule', code: 'AUTH', message: msg.slice(0, 300) })
       if (!ecrit && !(options.signal && options.signal.aborted === true)) {
         let suivants = []
-        try { suivants = await releveurs(options, route, acces && !cleKo) } catch (e) { suivants = [] }
+        try { suivants = await releveurs(options, route, passager || (acces && !cleKo)) } catch (e) { suivants = [] }
         for (const vers of suivants) {
           if (options.signal && options.signal.aborted === true) break
-          if (yield * relever(options, de, vers, cleKo ? CODE_CLE : (acces ? 'AUTH' : CODE_INDISPONIBLE))) return
+          if (yield * relever(options, de, vers, cleKo ? CODE_CLE : (acces ? 'AUTH' : passager ? f.code : CODE_INDISPONIBLE))) return
         }
       }
       yield * attente.splice(0)

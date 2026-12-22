@@ -72,6 +72,11 @@ ok('a model on this machine is told apart (loopback address)', lus.find((x) => x
 ok('a remote settings service ({ok, value:{namespaces}}) reads the same', (await modelesConnus({ settings: { describe: async () => ({ ok: true, value: { namespaces: [{ ns: 'llm-pi-ai', value: { providers: { a: { models: [{ id: 'm' }] } } } }] } }) } })).map((x) => x.cle).join() === 'a/m')
 ok('no service, a service that throws, or no llm-pi-ai namespace: null (nothing known), never an exception', await modelesConnus({}) === null && await modelesConnus({ settings: { describe: async () => { throw new Error('boom') } } }) === null && await modelesConnus({ settings: { describe: async () => [{ ns: 'x', value: {} }] } }) === null && await modelesConnus() === null)
 ok('a credentials service that fails reads as connected (a wrongly skipped model would cost more than a failing call)', (await modelesConnus({ settings, credentials: { describe: async () => { throw new Error('x') } } })).every((x) => x.connecte === true))
+{
+  const compte = { describe: async () => [{ ns: 'llm-pi-ai', value: { providers: { 'openai-codex': { models: [{ id: 'gpt-x' }] } } } }] }
+  const lu = async (credentials) => (await modelesConnus({ settings: compte, credentials }))[0].connecte
+  ok('a subscription route is connected only while the engine holds its sign-in', await lu({ describeRecord: async (k) => ({ configured: k !== 'llm-pi-ai/openai-codex' }) }) === false && await lu({ describeRecord: async () => ({ configured: true }) }) === true && await lu({ describeRecord: async () => { throw new Error('x') } }) === true)
+}
 ok('the key itself is never asked for, only whether it exists', (await (async () => { const asked = []; await modelesConnus({ settings, credentials: { describe: async (r) => { asked.push(r); return { configured: true, value: 'SECRET' } } } }); return asked.every((r) => typeof r === 'string') })()))
 
 console.log('\n' + (ko === 0 ? 'MODELES VERT — ' + ok0 + ' contrôles ✓' : ko + ' échec(s) sur ' + (ok0 + ko)))

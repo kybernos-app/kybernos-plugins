@@ -124,9 +124,12 @@ export async function cleDeRoute (services, route) {
   } catch (e) { return null }
 }
 
+/** The routes opened by a subscription sign-in of the engine (« Continue with ChatGPT »), never by a key. */
+const COMPTES = ['openai-codex']
+
 /**
  * Every configured model, with whether its provider is connected: a provider is connected when its profile names no key (a local
- * engine, an account) or when the key it names exists. Only the EXISTENCE of a key is asked of the credentials service. An unreadable
+ * engine), when its subscription is signed in, or when the key it names exists. Only the EXISTENCE of a key is asked of the credentials service. An unreadable
  * settings service gives `null` (nothing known); an unreadable credentials service gives a provider taken as connected.
  * @returns {Promise<Array<{route:string,id:string,cle:string,connecte:boolean,locale:boolean}>|null>}
  */
@@ -152,6 +155,11 @@ export async function modelesConnus (services = {}) {
       }
       return connus.get(ref)
     }
+    // A subscription route names no key: it is connected when the engine holds its sign-in (the profile stays after a sign-out).
+    const compteOuvert = async (route) => {
+      if (credentials === null || credentials === undefined || typeof credentials.describeRecord !== 'function') return true
+      try { const d = await credentials.describeRecord('llm-pi-ai/' + route); return d !== null && typeof d === 'object' ? d.configured === true : true } catch (e) { return true }
+    }
     const sortie = []
     for (const route of Object.keys(profils)) {
       const profil = profils[route] !== null && typeof profils[route] === 'object' ? profils[route] : {}
@@ -160,7 +168,7 @@ export async function modelesConnus (services = {}) {
       const dessus = profil.modelOverrides !== null && typeof profil.modelOverrides === 'object' ? profil.modelOverrides : {}
       for (const id of Object.keys(dessus)) if (id !== '') ids.push(id)
       if (ids.length === 0) continue
-      const est = await connecte(profil)
+      const est = COMPTES.indexOf(route) >= 0 && !profil.apiKeyEnv ? await compteOuvert(route) : await connecte(profil)
       const locale = profilLocal(route, profil)
       const vu = new Set()
       for (const id of ids) {

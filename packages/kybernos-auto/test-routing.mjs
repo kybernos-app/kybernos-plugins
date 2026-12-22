@@ -356,6 +356,17 @@ console.log('Auto Mode at the first message of a chat')
     const pris = nb.decisions.g3.pick
     await nb.chat.onRequestError({ agent: e2, failure: { code: 'PI_AI_ERROR', message: 'Provider is not configured: ' + pris.split('/')[0] }, signal: new AbortController().signal }, async () => undefined)
     check('a provider that is not signed in: the chat leaves its whole route', nb.decisions.g3.notice.from === pris && (nb.decisions.g3.notice.to === null || nb.decisions.g3.notice.to.split('/')[0] !== pris.split('/')[0]), nb.decisions.g3.notice)
+    // Seen in the recette of 2026-12-22: the only scored model sat on a subscription that was signed out. Every message then failed on it.
+    {
+      const un = [{ ...POOL.find((m) => m.cle === pris), cle: 'openai-codex/gpt-x', route: 'openai-codex' }, M('mine/m1', null, {})]
+      const sc = routing({ reg: { routingDecider: 'rules' }, io: { catalogue: async () => un, defaut: () => ({ provider: 'mine', model: 'm1' }) } })
+      const c4 = fakeAgent('g4', { provider: 'mine', model: 'm1' })
+      await sc.chat.onPreStep({ agent: c4, step: 1, messages: [msg('Bonjour')], modelSelection: c4.sel }, async () => 'next')
+      const parti = c4.sel.provider
+      await sc.chat.onRequestError({ agent: c4, failure: { code: 'PI_AI_ERROR', message: 'Provider is not configured: openai-codex' }, signal: new AbortController().signal }, async () => undefined)
+      await sc.chat.onPreStep({ agent: c4, step: 1, messages: [{ ...msg('Et ensuite ?'), id: 'm2' }], modelSelection: c4.sel }, async () => 'next')
+      check('...and with no scored model left, its next message goes back to the model it had', parti === 'openai-codex' && c4.sel.provider === 'mine' && sc.decisions.g4.pick === 'mine/m1', { parti, sel: c4.sel, pick: sc.decisions.g4.pick, raison: sc.decisions.g4.raison })
+    }
     const h = routing({ reg: { routingDecider: 'rules' } })
     const e = fakeAgent('h1', DEFAULT)
     await h.chat.onPreStep({ agent: e, step: 1, messages: [msg('Corrige ce bug dans mon projet')], modelSelection: DEFAULT }, async () => 'next')
@@ -393,6 +404,16 @@ console.log('Auto Mode at the first message of a chat')
     const rien = await scene(ko('boom', 'SERVER'))
     const out3 = await tout(rien.w.chat.onLlmStream(rien.opts, ko()))
     check('nobody can take over: the failure stays, once, for kybernos-cloud to word', out3.filter((x) => x.type === 'finish').length === 1 && out3[out3.length - 1].reason.kind === 'error' && rien.a.sel.provider === 'kybernos')
+    const passe = await scene(bon)
+    const passeDe = passe.opts.provider + '/' + passe.opts.model
+    const essais = []
+    for (let i = 0; i < 3; i++) essais.push(await tout(passe.w.chat.onLlmStream(passe.opts, ko('500: boom', 'SERVER'))))
+    check('out of order for a moment (500): the engine tries again twice, then the next model answers this very message', essais.slice(0, 2).every((o) => o[o.length - 1].reason.kind === 'error') && /^ok /.test(texte(essais[2])) && essais[2].filter((x) => x.type === 'finish').length === 1 && passe.w.decisions.rel.notice.from === passeDe && passe.w.decisions.rel.notice.code === 'SERVER', { texte: texte(essais[2]), notice: passe.w.decisions.rel.notice })
+    const alterne = await scene(bon)
+    for (const r of [ko('500: boom', 'SERVER'), ko('500: boom', 'SERVER'), () => bon(alterne.opts), ko('500: boom', 'SERVER')]) essais.push(await tout(alterne.w.chat.onLlmStream(alterne.opts, r)))
+    const budget = await scene(bon)
+    for (let i = 0; i < 4; i++) essais.push(await tout(budget.w.chat.onLlmStream(budget.opts, ko('429: budget_held', 'RATE_LIMIT'))))
+    check('...an answer in between starts the count again, and a budget refusal is not an outage', alterne.appels.length === 0 && budget.appels.length === 0)
     const ecrit = await scene(bon)
     const out4 = await tout(ecrit.w.chat.onLlmStream(ecrit.opts, () => (async function * () { yield { type: 'text-delta', index: 0, text: 'half' }; yield * ko()() })()))
     check('an answer already begun is never continued by another model', ecrit.appels.length === 0 && texte(out4) === 'half' && out4[out4.length - 1].reason.kind === 'error')
