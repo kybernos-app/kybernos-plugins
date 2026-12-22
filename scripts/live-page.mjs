@@ -313,10 +313,10 @@ export async function goToSettingsPage(page, label, opts = {}) {
   return false
 }
 
-/** Settings › Theme opens on the twelve themes; the editor (the studio and what is folded under it) is behind « Personnaliser ». Asks for it with the window event the
+/** Settings › Theme opens on the studio. Ask for the classic editor with the window event the
  *  settings search sends, and waits until it is drawn. Resolves true when it is. */
 export async function openThemeEditor(page) {
-  return (await waitFor(page, `(() => { if (document.querySelector('.kbth-page')) return true; if (document.querySelector('[data-kb="theme-hub"]')) window.dispatchEvent(new CustomEvent('kb-theme-editor')); return false })()`, 15000)) !== null
+  return (await waitFor(page, `(() => { if (document.querySelector('.kbth-page')) return true; if (document.querySelector('[data-kb="theme-studio8"], [data-kb="theme-hub"]')) window.dispatchEvent(new CustomEvent('kb-theme-editor')); return false })()`, 15000)) !== null
 }
 
 /** The editor opens on its simple view (the look studio); the editor of the nine tabs, with the mode cards, the shipped themes and the tabs, sits folded under it.

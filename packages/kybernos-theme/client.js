@@ -466,6 +466,10 @@ window.__ModuleLoader__.load({
         { id: 'poppins', name: 'Poppins', stack: 'Poppins, system-ui, sans-serif' },
         { id: 'nunito', name: 'Nunito', stack: 'Nunito, system-ui, sans-serif' },
         { id: 'space-grotesk', name: 'Space Grotesk', stack: "'Space Grotesk', system-ui, sans-serif" },
+        { id: 'manrope', name: 'Manrope', stack: 'Manrope, system-ui, sans-serif' },
+        { id: 'dm-sans', name: 'DM Sans', stack: "'DM Sans', system-ui, sans-serif" },
+        { id: 'plus-jakarta-sans', name: 'Plus Jakarta Sans', stack: "'Plus Jakarta Sans', system-ui, sans-serif" },
+        { id: 'lora', name: 'Lora', stack: 'Lora, Georgia, serif' },
         // Serif
         { id: 'georgia', name: 'Georgia', stack: "Georgia, 'Times New Roman', serif" },
         { id: 'iapono', name: 'Iowan Old Style', stack: "'Iowan Old Style', 'Palatino Linotype', Palatino, serif" },
@@ -7892,16 +7896,388 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
       }
 
       /** Settings › Theme: the themes first, « Personnaliser » for the one on, and the editor (every setting) behind « Plus de réglages » and the settings search. */
+      const STUDIO_SYMBOL_ID = 'studio-symbol'
+      const STUDIO_WALL_ID = 'kb-studio-look-wall'
+      let studioLookDispose = null
+
+      const studioLookHex = (v) => {
+        if (typeof v !== 'string') return null
+        const s = v.trim()
+        const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s)
+        if (m === null) return null
+        const x = m[1].length === 3 ? m[1].split('').map((c) => c + c).join('') : m[1]
+        return '#' + x.toLowerCase()
+      }
+      const studioLookInt = (v, min, max) => {
+        const n = typeof v === 'number' ? v : (typeof v === 'string' && /^-?\d+$/.test(v.trim()) ? Number(v) : NaN)
+        if (!Number.isFinite(n)) return null
+        return Math.max(min, Math.min(max, Math.round(n)))
+      }
+      const studioLookBool = (v) => (v === true || v === 1 ? true : (v === false || v === 0 ? false : null))
+      const studioLookEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+      const studioLookClone = (x) => { try { return JSON.parse(JSON.stringify(x)) } catch (e) { return null } }
+      const studioLookReadable = (hex) => {
+        const h = studioLookHex(hex)
+        if (h === null) return '#ffffff'
+        const lin = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((t) => (t <= 0.04045 ? t / 12.92 : Math.pow((t + 0.055) / 1.055, 2.4)))
+        const lum = lin[0] * 0.2126 + lin[1] * 0.7152 + lin[2] * 0.0722
+        return lum > 0.179 ? '#101010' : '#ffffff'
+      }
+      const studioLookWords = (raw) => {
+        const seen = new Set()
+        return String(raw === undefined || raw === null ? '' : raw).split(',')
+          .map((s) => s.trim().slice(0, 40))
+          .filter((s) => {
+            if (s === '') return false
+            const key = s.toLowerCase()
+            if (seen.has(key)) return false
+            seen.add(key)
+            return true
+          })
+          .slice(0, 40)
+      }
+
+      /** Reduces a V8 draft (or an already normalised look) to the fields this bridge owns. Idempotent. */
+      function studioLookNormalize(d) {
+        if (d === null || typeof d !== 'object' || Array.isArray(d)) return null
+        const out = {}
+        const ex = (d.extra !== null && typeof d.extra === 'object' && !Array.isArray(d.extra)) ? d.extra : d
+        const paintIn = (d.paint !== null && typeof d.paint === 'object' && !Array.isArray(d.paint)) ? d.paint : null
+        const paint = {}
+        if (paintIn !== null) {
+          ;['ink', 'userInk', 'side', 'wall', 'composer', 'anim'].forEach((k) => {
+            if (typeof paintIn[k] === 'string') {
+              const h = studioLookHex(paintIn[k])
+              if (h !== null) paint[k] = h
+              else if (paintIn[k].trim() === '') paint[k] = ''
+            }
+          })
+        }
+        if (typeof d.accent === 'string') { const h = studioLookHex(d.accent); if (h !== null) out.accent = h }
+        const modes = { 0: 'light', 1: 'dark', 2: 'system', light: 'light', dark: 'dark', system: 'system', auto: 'system' }
+        if (d.mode !== undefined && modes[d.mode] !== undefined) out.mode = modes[d.mode]
+        const density = studioLookInt(d.density, 0, 2); if (density !== null) out.density = density
+        const round = studioLookInt(d.round, 0, 30); if (round !== null) out.round = round
+        const shadow = studioLookBool(d.shadow); if (shadow !== null) out.shadow = shadow
+        const wall = studioLookInt(d.wall, 0, 3); if (wall !== null) out.wall = wall
+        const anim = studioLookInt(d.anim, 0, 35); if (anim !== null) out.anim = anim
+        if (ex !== null && typeof ex === 'object') {
+          const bubble = studioLookInt(ex.bubble, 0, 3); if (bubble !== null) out.bubble = bubble
+          const reply = studioLookInt(ex.reply, 0, 3); if (reply !== null) out.reply = reply
+          const ink = studioLookInt(ex.ink, 0, 7); if (ink !== null) out.ink = ink
+          const userInk = studioLookInt(ex.userInk, 0, 7); if (userInk !== null) out.userInk = userInk
+          const fill = studioLookHex(ex.fill); if (fill !== null) out.fill = fill
+          const tint = studioLookHex(ex.tint); if (tint !== null) out.tint = tint
+          const size = studioLookInt(ex.size, 0, 3); if (size !== null) out.size = size
+          const scale = studioLookInt(ex.scale, 0, 2); if (scale !== null) out.scale = scale
+          const composer = studioLookInt(ex.composer, 0, 2); if (composer !== null) out.composer = composer
+          const side = studioLookInt(ex.side, 0, 2); if (side !== null) out.side = side
+          const rate = studioLookInt(ex.rate, 0, 1); if (rate !== null) out.rate = rate
+          const pack = studioLookInt(ex.pack, 0, 12); if (pack !== null) out.pack = pack
+          const speed = studioLookInt(ex.speed, 0, 2); if (speed !== null) out.speed = speed
+          const brand = studioLookBool(ex.brand); if (brand !== null) out.brand = brand
+          const glow = studioLookBool(ex.glow); if (glow !== null) out.glow = glow
+          const show = studioLookBool(ex.show); if (show !== null) out.show = show
+          const widgets = studioLookInt(ex.widgets, 0, 7); if (widgets !== null) out.widgets = widgets
+          if (typeof ex.words === 'string') out.words = ex.words.slice(0, 160)
+          if (typeof ex.symbol === 'string') out.symbol = ex.symbol.slice(0, 10)
+        }
+        if (Object.keys(paint).length > 0) out.paint = paint
+        return Object.keys(out).length > 0 ? out : null
+      }
+
+      /** Native state patch for a normalised look. */
+      function studioLookStatePatch(look) {
+        const patch = {}
+        if (look.mode !== undefined) patch.mode = look.mode
+        if (look.accent !== undefined) patch.acc = look.accent
+        if (look.round !== undefined) patch.radius = look.round <= 5 ? 'sharp' : (look.round <= 18 ? 'standard' : 'soft')
+        if (look.shadow !== undefined) patch.shadow = look.shadow ? 'soft' : 'none'
+        if (look.bubble !== undefined) {
+          if (look.bubble === 0) patch.bubbleUser = 'auto'
+          else if (look.bubble === 1) patch.bubbleUser = 'accent'
+          else if (look.bubble === 2) patch.bubbleUser = 'dark'
+          else patch.bubbleUser = look.fill || '#385e9d'
+        }
+        const pUserInk = look.paint !== undefined && look.paint.userInk !== undefined ? look.paint.userInk : undefined
+        if (look.userInk !== undefined || pUserInk !== undefined) {
+          const painted = studioLookHex(pUserInk)
+          patch.textUser = painted !== null ? painted : (look.userInk >= 1 && look.userInk <= 7 ? ST_INKS[look.userInk - 1] : null)
+        }
+        if (look.reply !== undefined) {
+          patch.replyBg = ['none', 'card', 'outline', 'tint'][look.reply]
+          patch.replyColor = look.reply === 3 ? (look.tint || '#6376be') : null
+        }
+        const pInk = look.paint !== undefined && look.paint.ink !== undefined ? look.paint.ink : undefined
+        if (look.ink !== undefined || pInk !== undefined) {
+          const painted = studioLookHex(pInk)
+          patch.textReply = painted !== null ? painted : (look.ink >= 1 && look.ink <= 7 ? ST_INKS[look.ink - 1] : null)
+        }
+        if (look.side !== undefined) patch.sideTone = ['auto', 'tinted', 'darker'][look.side]
+        if (look.brand !== undefined) patch.showBrand = look.brand
+        if (look.glow !== undefined) patch.glow = look.glow
+        if (look.rate !== undefined) patch.rating = look.rate === 1 ? 'stars' : 'thumbs'
+        if (look.widgets !== undefined) {
+          patch.wgSessions = (look.widgets & 1) !== 0
+          patch.wgChanges = (look.widgets & 2) !== 0
+          patch.wgUsage = (look.widgets & 4) !== 0
+        }
+        if (look.composer !== undefined) patch.composerSize = look.composer === 2 ? 'large' : 'standard'
+        if (look.size !== undefined) {
+          patch.messageSize = ['compact', 'standard', 'large', 'xlarge'][look.size]
+          patch.fs = [13, 15, 16, 17][look.size]
+        }
+        const pWall = look.paint !== undefined && look.paint.wall ? look.paint.wall : null
+        if (pWall !== null) patch.wp = 'none'
+        else if (look.wall !== undefined) patch.wp = ['none', 'aurore', 'carreaux', 'crepuscule'][look.wall]
+        return patch
+      }
+
+      /** Adds/updates the local loader used for the V8 free symbol (anim 35). It is local only. */
+      function studioLookEnsureSymbol(symbol) {
+        try {
+          const glyph = String(symbol === undefined || symbol === null ? '' : symbol).trim().slice(0, 10) || '✦'
+          const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">'
+            + '<text x="24" y="34" text-anchor="middle" font-family="system-ui,Apple Color Emoji,Segoe UI Emoji,Noto Color Emoji,sans-serif" font-size="34">'
+            + studioLookEsc(glyph) + '</text></svg>'
+          const rec = { id: STUDIO_SYMBOL_ID, name: glyph, type: 'svg', kind: 'color', source: 'studio', local: true, data: svg, size: svg.length, createdAt: Date.now() }
+          if (Array.isArray(ld.mine)) {
+            ld.mine = ld.mine.filter((x) => x === null || x === undefined || x.id !== STUDIO_SYMBOL_ID).concat([rec])
+          }
+        } catch (e) { /* the loader store is optional */ }
+      }
+
+      /** Loader settings for a normalised look: { patch, words }. `words` is null unless the custom pack is selected. */
+      function studioLookLoaderPatch(look) {
+        const patch = {}
+        let words = null
+        if (look.anim !== undefined) {
+          if (look.anim === 0) patch.sel = []
+          else if (look.anim === 35) {
+            studioLookEnsureSymbol(look.symbol)
+            patch.sel = [STUDIO_SYMBOL_ID]
+          } else if (Array.isArray(LD_PRESETS) && LD_PRESETS[look.anim - 1] !== undefined) {
+            patch.sel = [LD_PRESETS[look.anim - 1].id]
+          }
+        }
+        if (look.pack !== undefined) {
+          if (look.pack === 12) {
+            words = studioLookWords(look.words || '')
+            patch.pack = words.length > 0 ? 'perso' : 'dsh'
+          } else if (Array.isArray(LD_PACKS) && LD_PACKS[look.pack] !== undefined) {
+            patch.pack = LD_PACKS[look.pack].id
+          }
+        }
+        if (look.speed !== undefined) patch.speed = [0.6, 1, 1.6][look.speed]
+        if (look.scale !== undefined) patch.size = ['compact', 'standard', 'large'][look.scale]
+        if (look.show !== undefined) patch.keep = look.show
+        return { patch, words }
+      }
+
+      /** Complementary CSS for what native state cannot express exactly. */
+      function studioLookCss(look) {
+        const css = []
+        const density = look.density !== undefined ? look.density : 1
+        const pad = [7, 11, 15][density]
+        const round = look.round !== undefined ? look.round : 12
+        const composerH = look.composer !== undefined ? [38, 49, 65][look.composer] : 49
+        css.push('html{--kb-st-pad:' + pad + 'px;--kb-st-round:' + round + 'px;--kb-st-composer-h:' + composerH + 'px}')
+        if (look.density !== undefined) {
+          css.push('html[data-kb-st-density="' + ['compact', 'normal', 'aere'][look.density] + '"]{--kb-st-pad:' + pad + 'px}')
+          css.push('[data-composer-card]{padding:calc(var(--kb-st-pad) + 2px) 14px!important}')
+          css.push('[data-chat-flow-kind="user"]{padding:calc(var(--kb-st-pad) * .82) calc(var(--kb-st-pad) * 1.27)!important}')
+          css.push('[data-slot="sidebar"] nav [data-row-key]{padding-block:calc(var(--kb-st-pad) * .45)!important}')
+        }
+        if (look.composer !== undefined) css.push('[data-composer-card] [data-composer-input]{min-height:var(--kb-st-composer-h)!important}')
+        const paint = look.paint !== undefined ? look.paint : {}
+        if (paint.composer) {
+          const fg = studioLookReadable(paint.composer)
+          css.push('[data-composer-card]{background:' + paint.composer + '!important;--dsw-alias-label-primary:' + fg + ';--dsw-alias-label-secondary:' + fg + ';--dsw-alias-label-tertiary:' + fg + '}')
+        }
+        if (paint.side) {
+          const fg = studioLookReadable(paint.side)
+          css.push('[data-slot="sidebar"]{background:' + paint.side + '!important;--dsw-specific-sidebar-fill:' + paint.side + ';--dsw-alias-label-primary:' + fg + ';--dsw-alias-label-secondary:' + fg + ';--dsw-alias-label-tertiary:' + fg + '}')
+        }
+        if (paint.anim) {
+          css.push('[data-kb-ld-run]{--kb-tint:' + paint.anim + '!important}')
+          css.push('[data-chat-running]{--dsw-alias-label-deep-diving:' + paint.anim + ';--dsw-alias-label-deep-diving-shimmer:' + paint.anim + '}')
+        }
+        if (paint.wall) css.push('body{--dsw-alias-bg-base:transparent!important}')
+        return css.join('\n')
+      }
+
+      function studioLookWall(hex) {
+        try {
+          if (typeof document === 'undefined' || document.body === null || document.body === undefined) return
+          let el = document.getElementById(STUDIO_WALL_ID)
+          if (!hex) { if (el !== null) el.remove(); return }
+          if (el === null) {
+            el = document.createElement('div')
+            el.id = STUDIO_WALL_ID
+            el.style.cssText = 'position:fixed;inset:0;z-index:-1;pointer-events:none;'
+            document.body.prepend(el)
+          }
+          el.style.background = hex
+        } catch (e) { /* no page */ }
+      }
+
+      function studioLookRemoveCss() {
+        if (studioLookDispose !== null) { try { studioLookDispose() } catch (e) { /* already removed */ } studioLookDispose = null }
+        studioLookWall('')
+        try { if (typeof document !== 'undefined' && document.documentElement) document.documentElement.removeAttribute('data-kb-st-density') } catch (e) { /* no page */ }
+      }
+
+      // The embedded editor can submit drafts only through its own MessagePort. No
+      // markup or selectors cross back from the editor into the application.
+      const studioKey = () => 'kybernos.theme.studio8.' + activeThemeId()
+      const studioLibraryKey = 'kybernos.theme.studio8.library'
+      const studioRead = key => { try { return JSON.parse(localStorage.getItem(key)) } catch (e) { return null } }
+      const studioFonts = ['dsh','system-ui','georgia','mono','inter','manrope','nunito','roboto','dm-sans','space-grotesk','plus-jakarta-sans','jetbrains-mono','montserrat','lora','playfair']
+      const studioRows = ['tasks','connectors','skills','aiteams','kaby-docs','studio','deliverables','tables']
+      const studioMenu = () => menuView(lib.menu, menuRows()).filter(r => r.shown && studioRows.includes(r.id)).map(r => studioRows.indexOf(r.id))
+      let studioResources = null
+      function studioLoad () {
+        if (!studioResources) studioResources = fetch(new URL('kybernos-theme/studio-v8',document.baseURI), {credentials:'same-origin',redirect:'error'}).then(async response => {
+          if (!response.ok) throw Error('Studio unavailable')
+          const file = await response.json()
+          if (typeof file.body !== 'string' || !file.icons) throw Error('Invalid studio assets')
+          return file
+        }).catch(err => { studioResources = null; throw err })
+        return studioResources
+      }
+      function studioArrange (d) {
+        const rows = menuRows()
+        const order = d.order.map(n => studioRows[n]).filter(id=>rows.some(row=>row.id===id && !row.off))
+        const shown = new Set(d.items.map(n => studioRows[n]))
+        const next = menuEdit(lib.menu,rows,list => {
+          const managed = list.filter(row => order.includes(row.id)).sort((a,b) => order.indexOf(a.id)-order.indexOf(b.id))
+          let i=0
+          list.forEach((row,index) => {
+            if (!order.includes(row.id)) return
+            const item=managed[i++]
+            list[index]={...item,shown:shown.has(item.id)}
+          })
+        })
+        if (next === undefined) throw Error('Menu locked')
+        menuUse(next)
+      }
+      function studioDraw (d, icons) {
+        studioLookRemoveCss()
+        const look = studioLookNormalize(d)
+        if (!look) return
+        const css = [studioLookCss(look)]
+        studioRows.forEach((id,index) => {
+          const s = d.symbols[index]
+          const slot = 'button[data-kb-row="'+id+'"] > .kb4-ico'
+          const color = studioLookHex(s.color) || studioLookHex(d.paint.icon) || (d.icon===2 ? ['#ec8051','#5887f6','#8e6de3','#46a28a'][index%4] : '')
+          if (color) css.push(slot+'{color:'+color+'!important}')
+          if (d.icon===1) css.push(slot+' svg *{stroke-width:2.3!important}')
+          const png = typeof s.image==='string' && /^data:image\/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABA[A-Za-z0-9+/=]+$/.test(s.image) ? s.image : ''
+          const glyph = Object.hasOwn(icons,s.name) ? icons[s.name] : ''
+          if (!png && !glyph) return
+          const src = png || 'data:image/svg+xml,' + encodeURIComponent(glyph.replace('stroke-width="1.75"',d.icon===1?'stroke-width="2.3"':'stroke-width="1.75"'))
+          const image='url("'+src+'") center/contain no-repeat'
+          css.push(slot+'>*{display:none!important}'+slot+'::before{content:"";display:block;width:18px;height:18px;'+(png&&!s.color?'background:'+image:'background:currentColor;mask:'+image)+'}')
+        })
+        studioLookDispose = styles.insert(css.join('\n'))
+        studioLookWall(look.paint && look.paint.wall)
+      }
+      function studioStartup () {
+        let alive=true
+        const refresh = () => {
+          const saved=studioRead(studioKey())
+          studioLookRemoveCss()
+          if (saved) studioLoad().then(file=>{if(alive && saved.trade===activeThemeId())studioDraw(saved,file.icons)}).catch(()=>{})
+        }
+        refresh()
+        const unsubscribe=themesSeam.subscribe(refresh)
+        return () => {alive=false;unsubscribe();studioLookRemoveCss()}
+      }
+      function StudioEditor (props) {
+        const frame=React.useRef(null)
+        React.useEffect(() => {
+          const el=frame.current
+          // The mobile shell zooms its settings. Keep iframe hit targets in CSS pixels.
+          const fit=()=>{el.parentElement.style.zoom='1';el.parentElement.style.zoom=String(1/(el.currentCSSZoom || 1))}
+          fit()
+          window.addEventListener('resize',fit)
+          let alive=true, port=null
+          const trade=activeThemeId()
+          const timer=setTimeout(()=>{if(alive)props.fallback()},10000)
+          studioLoad().then(file=>{
+            if(!alive)return
+            el.onload=()=>{
+              if(port || !alive)return
+              fit()
+              const ch=new MessageChannel()
+              port=ch.port1
+              let base=null
+              port.onmessage=({data})=>{
+                if(!alive || !data)return
+                if(data.type==='legacy')return props.done()
+                if(data.type==='ready'){
+                  clearTimeout(timer)
+                  const st=readState()
+                  port.postMessage({type:'init',trade,saved:studioRead(studioKey()),menu:studioMenu(),available:studioRows.map(id=>menuRows().some(row=>row.id===id && !row.off)),font:studioFonts.indexOf(st.fontText),library:studioRead(studioLibraryKey),dark:schemeSombre(st),mode:['light','dark','system'].indexOf(st.mode),accent:st.acc,access:{less:!!st.reduceMotion,large:!!st.largeTargets,contrast:st.contrastMode!=='standard'}})
+                }
+                if(data.type==='baseline' && !base)base=data.payload
+                if(data.type==='save'){
+                  try{localStorage.setItem(studioLibraryKey,JSON.stringify(data.payload))}catch(e){port.postMessage({type:'notice',text:kt('Stockage plein. Exporte ton thème en JSON.', 'Storage full. Export your theme as JSON.')})}
+                }
+                if(data.type!=='apply'||!base)return
+                const {value:d,access}=data.payload
+                if(activeThemeId()!==trade || d.trade!==trade)return port.postMessage({type:'result',ok:false,reason:kt('Sélectionne d’abord ce métier dans Thèmes.', 'Select this trade in Themes first.')})
+                const key=studioKey(), old=studioRead(key), native=readState()
+                try{
+                  const reorder=JSON.stringify(d.items)!==JSON.stringify(base.items)
+                  if(reorder && (lib.menu?.locked || !menuRows().length))throw Error('Menu unavailable')
+                  localStorage.setItem(key,JSON.stringify(d))
+                  const look=studioLookNormalize(d)
+                  const patch=studioLookStatePatch(look)
+                  const initial=studioLookStatePatch(studioLookNormalize(base))
+                  if(base.id===d.id)for(const k of Object.keys(patch))if(initial[k]===patch[k])delete patch[k]
+                  if(base.font!==d.font || d.id!==base.id)patch.fontText=studioFonts[d.font]
+                  patch.reduceMotion=!!access.less;patch.largeTargets=!!access.large
+                  patch.contrastMode=access.contrast?(native.contrastMode==='max'?'max':'plus'):'standard'
+                  if(seamApply(seamCtx,patch)!==null)throw Error('Theme refused')
+                  studioDraw(d,file.icons)
+                  if(reorder)studioArrange(d)
+                  if(d.anim!==base.anim || ['symbol','speed','scale','pack','words','show'].some(k=>d.extra[k]!==base.extra[k])){
+                    const loader=studioLookLoaderPatch(look)
+                    ldSet(loader.patch)
+                    if(loader.words!==null)ldPutWords(loader.words).catch(()=>port.postMessage({type:'notice',text:kt('Phrases non enregistrées.', 'Phrases not saved.')}))
+                  }
+                  base=d
+                  port.postMessage({type:'result',ok:true,value:d})
+                }catch(e){
+                  try{if(old)localStorage.setItem(key,JSON.stringify(old));else localStorage.removeItem(key);seamApply(seamCtx,native);if(old)studioDraw(old,file.icons);else studioLookRemoveCss()}catch(ignore){}
+                  port.postMessage({type:'result',ok:false,reason:kt('Application impossible. Vérifie le menu et le stockage local.', 'Check your menu and local storage.')})
+                }
+              }
+              el.contentWindow.postMessage({type:'studio-connect'},'*',[ch.port2])
+            }
+            el.srcdoc=file.body
+          }).catch(()=>{if(alive)props.fallback()})
+          return ()=>{alive=false;window.removeEventListener('resize',fit);clearTimeout(timer);el.onload=null;if(port)port.close()}
+        },[])
+        return h(React.Fragment,null,
+          h('style',null,`[role="dialog"]:has(iframe[data-kb="theme-studio8"]) > [class$="_header"]{display:none!important}
+            [class$="_options"]:has([data-kb="theme-studio8"]){position:relative!important;padding:0!important;overflow:hidden!important}
+            iframe[data-kb="theme-studio8"]{position:absolute;inset:0;display:block;width:100%!important;height:100%!important;max-width:none!important;border:0;background:var(--dsw-alias-bg-base)}`),
+          h('div',{style:{position:'absolute',inset:0,maxWidth:'none'}},
+            h('iframe',{ref:frame,'data-kb':'theme-studio8',title:kt('Personnaliser le thème', 'Customize theme'),sandbox:'allow-scripts allow-downloads'})))
+      }
       function ThemeSection (props) {
-        // { page: 'hub' | 'custom' | 'editor', tab: the editor tab asked for }
-        const [view, setView] = React.useState({ page: 'hub' })
+        // Every locale starts in the studio. The trade gallery stays one step away.
+        const [view, setView] = React.useState({ page: 'studio' })
         const go = (page, tab) => setView({ page, tab })
         React.useEffect(() => {
           const open = () => go('editor')
           window.addEventListener('kb-theme-editor', open)
           return () => window.removeEventListener('kb-theme-editor', open)
         }, [])
-        if (view.page === 'hub') return h(ThemeHub, { customize: () => go('custom') })
+        if (view.page === 'hub') return h(ThemeHub, { customize: () => go('studio') })
+        if (view.page === 'studio') return h(StudioEditor, { done: () => go('hub'), fallback: () => go('custom') })
         if (view.page === 'custom') return h(ThemeCustom, { done: () => go('hub'), openEditor: (tab) => go('editor', typeof tab === 'string' ? tab : undefined) })
         return h('div', { className: 'kbth-editor' },
           h('button', { type: 'button', className: 'kbth-hubback', 'data-kb': 'theme-to-hub', onClick: () => go('hub') }, hubIcon(HUB_BACK, 16), kt('Thèmes', 'Themes')),
@@ -8072,6 +8448,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           // The themes: the seam the other bundles read, the display followed, the way back to the Theme page after a reload.
           try {
             if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') ctx.effect(() => themesStart(), 'kybernos-theme: themes')
+            if (ctx && typeof ctx.effect === 'function') ctx.effect(studioStartup, 'kybernos-theme: studio')
             if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') ctx.effect(() => { document.addEventListener('click', rememberSettingsCell, true); return () => document.removeEventListener('click', rememberSettingsCell, true) }, 'kybernos-theme: remembers the settings page')
           } catch (e) {
             try { console.error('[kybernos-theme] themes not started', e) } catch (e2) { /* console indisponible */ }

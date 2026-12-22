@@ -32,6 +32,7 @@
 // route that cannot be registered or a skill that cannot be copied is logged and the
 // rest still starts. Not yet built: the wallpaper in the boot sheet (it is a div the browser
 // half adds, so it still appears with the bundle).
+import { studioPage } from './studio-page.mjs'
 import { createHash } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -87,7 +88,7 @@ export const SEEDED_SKILLS = ['loader', 'loading-text']
 export const THEME_IDS = ['assistant', 'cowork', 'creator', 'edu', 'sante', 'immo', 'droit', 'fin', 'com', 'mkt', 'dev', 'recrutement']
 export const COVERS_DIR = join(here, 'covers')
 export const COVER_ROUTES = THEME_IDS.map((id) => ({ id, path: '/kybernos-theme/covers/' + id + '.jpg', file: join(COVERS_DIR, id + '.jpg') }))
-export const ROUTES = { store: '/kybernos-theme/loader-store', presets: '/kybernos-theme/preset-store', gallery: '/kybernos-theme/gallery', boot: '/kybernos-theme/boot', lottie: '/kybernos-theme/vendor/lottie.js' }
+export const ROUTES = { studio: '/kybernos-theme/studio-v8', store: '/kybernos-theme/loader-store', presets: '/kybernos-theme/preset-store', gallery: '/kybernos-theme/gallery', boot: '/kybernos-theme/boot', lottie: '/kybernos-theme/vendor/lottie.js' }
 export const FIGTREE_DIR = join(here, 'vendor', 'figtree')
 /** The font routes, one exact route per file (the names are the route table: nothing else of the folder is reachable). */
 export const FIGTREE_ROUTES = FIGTREE_FILES.map((name) => ({ name, path: FIGTREE_ROUTE + name, file: join(FIGTREE_DIR, name) }))
@@ -243,6 +244,10 @@ function mountRoutes(ctx, webServerSvc) {
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path, handler }), label)
     } catch (e) { logError('route ' + path + ' not mounted', e) }
   }
+  mount(ROUTES.studio, (req, res) => {
+    if (req.method !== 'GET' || !sameOriginLax(req)) return sendJson(res, 403, { ok: false })
+    try { return sendJson(res, 200, studioPage()) } catch (e) { logError('studio unavailable', e); return sendJson(res, 503, { ok: false }) }
+  }, 'kybernos-theme: studio assets')
   mount(ROUTES.store, (req, res) => serveLoaderStore(req, res, {
     home: dshHomeOrNull, sameOriginStrict, sameOriginLax, readJson: readJsonBody, send: sendJson,
   }), 'kybernos-theme: route loader-store')
