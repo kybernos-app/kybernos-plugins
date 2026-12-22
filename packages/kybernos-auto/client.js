@@ -758,13 +758,13 @@ window.__ModuleLoader__.load(((m) => {
     const NIVEAUX = { draft: ['Brouillon', 'Draft'], normal: ['Normal', 'Normal'], expert: ['Expert', 'Expert'] }
     const champTxt = (f) => { const t = CHAMPS[f] || CHAMPS.generic; return kt(t[0], t[1]) }
     const niveauTxt = (l) => { const t = NIVEAUX[l] || NIVEAUX.normal; return kt(t[0], t[1]) }
-    const EXEMPLES = [
-      'Analyse le bilan 2025 de ma société : ratio de liquidité et BFR',
-      'Brouillon de logo pour une boulangerie',
-      'Quelle heure est-il à Tokyo ?',
-      'Corrige ce bug dans mon projet',
-      'Relis ce contrat de bail commercial, clauses à risque',
-      'Vérifie cette carte d’identité'
+    const exemples = () => [
+      kt('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR', 'Analyse my company’s 2025 balance sheet: liquidity ratio and working capital'),
+      kt('Brouillon de logo pour une boulangerie', 'Draft a logo for a bakery'),
+      kt('Quelle heure est-il à Tokyo ?', 'What time is it in Tokyo?'),
+      kt('Corrige ce bug dans mon projet', 'Fix this bug in my project'),
+      kt('Relis ce contrat de bail commercial, clauses à risque', 'Review this commercial lease, risky clauses'),
+      kt('Vérifie cette carte d’identité', 'Check this identity card')
     ]
     const prixTxt = (x) => {
       if (x.tarif !== null && x.tarif !== undefined && x.tarif.source === 'gpu') return kt('Mon GPU', 'My GPU')
@@ -1264,7 +1264,7 @@ window.__ModuleLoader__.load(((m) => {
     const KbRoutingPage = () => {
       const [info, setInfo] = React.useState(null)
       const [echec, setEchec] = React.useState(false)
-      const [texte, setTexte] = React.useState(EXEMPLES[0])
+      const [texte, setTexte] = React.useState(exemples()[0])
       const [sig, setSig] = React.useState(null)
       const [res, setRes] = React.useState(null)
       const [calcul, setCalcul] = React.useState(false)
@@ -1283,7 +1283,7 @@ window.__ModuleLoader__.load(((m) => {
       }, [info])
       // Try it: the request is read only when the person presses Try (or Enter, or an example), on the whole text. A change of
       // the settings or a corrected label re-ranks the same reading without asking the decision model again.
-      const [demande, setDemande] = React.useState(EXEMPLES[0])
+      const [demande, setDemande] = React.useState(exemples()[0])
       const reg = info !== null ? info.reglages : null
       const lancer = (t) => { const v = String(t).trim(); if (v === '') return; setSig(null); setDemande(v); setTexte(v); setTour((n) => n + 1) }
       const [tour, setTour] = React.useState(0)
@@ -1468,7 +1468,7 @@ window.__ModuleLoader__.load(((m) => {
               h('div', { className: 'kar-try' },
                 h('input', { 'data-kb': 'routing-try', 'aria-label': kt('Essaie une demande', 'Try a request'), placeholder: kt('Tape une demande, puis Essayer', 'Type a request, then Try'), value: texte, onChange: (e) => setTexte(e.target.value), onKeyDown: (e) => { if (e.key === 'Enter') lancer(texte) } })),
               h('button', { type: 'button', className: 'kaa-ajout-btn kar-trybtn', 'data-kb': 'routing-try-btn', disabled: calcul || texte.trim() === '', onClick: () => lancer(texte) }, calcul ? kt('Lecture…', 'Reading…') : kt('Essayer', 'Try'))),
-            h('div', { className: 'kar-exs' }, EXEMPLES.map((e) => h('button', { key: e, type: 'button', className: 'kar-tag' + (e === demande ? ' on' : ''), onClick: () => lancer(e) }, e))),
+            h('div', { className: 'kar-exs' }, exemples().map((e) => h('button', { key: e, type: 'button', className: 'kar-tag' + (e === demande ? ' on' : ''), onClick: () => lancer(e) }, e))),
             resultat,
             msg !== '' ? h('p', { className: 'kaa-err' }, msg) : null)),
         h('button', { type: 'button', className: 'kaa-pli', 'data-kb': 'auto-advanced', 'aria-expanded': String(avance), onClick: () => setAvance(!avance) },

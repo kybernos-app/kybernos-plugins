@@ -238,6 +238,7 @@ window.__ModuleLoader__.load({
         const [state, setState] = React.useState(null)
         const [msg, setMsg] = React.useState('')
         const [domains, setDomains] = React.useState(null)
+        const [typed, setTyped] = React.useState({})
         const [openId, setOpenId] = React.useState(null)
         const [showMore, setShowMore] = React.useState(false)
         const [seam, setSeam] = React.useState(null)
@@ -296,6 +297,18 @@ window.__ModuleLoader__.load({
             .then((j) => { setSeamBusy(false); if (j && j.ok === true) { setSeam(j.result); setState(j.state) } else setSeam({ ok: false, message: String((j && j.error) || 'Rejected.') }) })
             .catch((err) => { setSeamBusy(false); setSeam({ ok: false, message: String((err && err.message) || err) }) })
         }
+        // Saved when the person leaves the field or presses Enter, not at every digit: « 15 » used to save 1 first, and an emptied field 0.
+        const num = (key, min, max, kb) => h('input', { className: 'kwse-num', type: 'number', min, max, 'data-kb': kb, value: typed[key] !== undefined ? typed[key] : state.settings[key],
+          onChange: (ev) => { const v = ev.target.value; setTyped((was) => ({ ...was, [key]: v })) },
+          onKeyDown: (ev) => { if (ev.key === 'Enter') ev.currentTarget.blur() },
+          onBlur: () => {
+            const v = typed[key]
+            if (v === undefined) return
+            const n = Math.min(max, Math.max(min, Math.round(Number(v))))
+            const done = () => setTyped((was) => { const next = { ...was }; delete next[key]; return next })
+            if (String(v).trim() === '' || !Number.isFinite(n) || n === state.settings[key]) return done()
+            patch({ [key]: n }).then(done)
+          } })
         const saveDomains = () => { if (domains !== null) { patch({ domains }); setDomains(null) } }
         const s = state.settings
         const used = state.engines.filter((e) => e.configured)
@@ -342,9 +355,9 @@ window.__ModuleLoader__.load({
             h('b', null, kt('Mémoire et délai', 'Cache and timeout')),
             h('div', { className: 'kwse-inline' },
               h('label', null, kt('Garder une réponse (minutes)', 'Keep an answer (minutes)'),
-                h('input', { className: 'kwse-num', type: 'number', min: 0, max: 60, value: s.cacheMinutes, 'data-kb': 'websearch-cache', onChange: (ev) => patch({ cacheMinutes: Number(ev.target.value) }) })),
+                num('cacheMinutes', 0, 60, 'websearch-cache')),
               h('label', null, kt('Délai par moteur (secondes)', 'Timeout per engine (seconds)'),
-                h('input', { className: 'kwse-num', type: 'number', min: 3, max: 60, value: s.timeoutS, 'data-kb': 'websearch-timeout', onChange: (ev) => patch({ timeoutS: Number(ev.target.value) }) })))),
+                num('timeoutS', 3, 60, 'websearch-timeout')))),
           h('p', { className: 'kwse-last', 'data-kb': 'websearch-last' }, last === null || last === undefined
             ? kt('Aucune recherche depuis le démarrage.', 'No search since Kybernos started.')
             : (last.engine !== null

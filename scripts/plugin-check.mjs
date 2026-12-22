@@ -43,7 +43,7 @@ const SCHEMA = JSON.parse(readFileSync(SCHEMA_FILE, 'utf8'))
 /** The most messages one line prints: a validator's list is bounded, so the report cannot run away. */
 const MAX_ERRORS = 6
 /** The biggest text file the scan opens: the repository guard's own cap (scripts/garde-depot.mjs), so a module's client.js is read and a picture is not. */
-const MAX_TEXT_BYTES = 4 * 1024 * 1024
+const MAX_TEXT_BYTES = 5 * 1024 * 1024
 /** The column the check ids are padded to, as the frozen sample of the batch prints them. */
 const ID_COLUMN = 20
 

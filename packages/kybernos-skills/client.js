@@ -4293,7 +4293,7 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
         const [notices, setNotices] = React.useState(null)
         const loadNotices = React.useCallback(() => getJson('/kybernos-skills/learned/notice/list').then((j) => { if (alive.current === true && j !== null && typeof j === 'object' && j.ok === true && Array.isArray(j.patterns)) setNotices(j) }).catch(() => null), [])
         React.useEffect(() => { loadNotices() }, [])
-        const forget = (id) => postJson('/kybernos-skills/learned/notice/forget', { id }).then(() => loadNotices()).catch(() => null)
+        const forget = (id) => postJson('/kybernos-skills/learned/notice/forget', { id }).then(() => loadNotices()).catch(() => { if (alive.current === true) setErr(t('err.unavail', { r: 'learned/notice/forget' })) })
         const save = (patch) => {
           setErr(''); setSaved(false)
           return postJson('/kybernos-skills/learned/settings/set', patch).then((j) => {

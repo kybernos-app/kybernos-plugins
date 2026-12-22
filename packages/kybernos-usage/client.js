@@ -1081,7 +1081,8 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
           } finally { setWorkersRefreshing(false) }
         }
 
-        const saveBudget = async () => {
+        const saveBudget = async (asked) => {
+          const budget = asked
           const usd = budget.usd === '' ? null : Number(budget.usd)
           const r = await postJson('/kybernos-usage/budget', { usd: usd === null || !Number.isFinite(usd) ? null : usd, alert: budget.alert })
           setFlash(r !== null && r.ok === true ? L('saved') : L('readFail'))
@@ -1217,10 +1218,10 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
               h('input', { id: 'kbus-budget', type: 'number', min: 0, step: 1, value: budget.usd, onChange: (e) => setBudget(Object.assign({}, budget, { usd: e.target.value })) }),
               h('span', { className: 'kbus-line', style: { margin: 0 } }, L('budgetPerMonth'))),
             h('div', { className: 'kbus-field' },
-              h('button', { type: 'button', className: 'kbus-sw', role: 'switch', 'aria-checked': budget.alert ? 'true' : 'false', 'aria-label': L('budgetAlert'), 'data-act': 'alert', onClick: () => setBudget(Object.assign({}, budget, { alert: !budget.alert })) }),
+              h('button', { type: 'button', className: 'kbus-sw', role: 'switch', 'aria-checked': budget.alert ? 'true' : 'false', 'aria-label': L('budgetAlert'), 'data-act': 'alert', onClick: () => { const next = Object.assign({}, budget, { alert: !budget.alert }); setBudget(next); void saveBudget(next) } }),
               h('span', null, L('budgetAlert'))),
             h('div', { className: 'kbus-field' },
-              h('button', { type: 'button', className: 'kbus-btn2', 'data-act': 'save-budget', onClick: saveBudget }, L('save')),
+              h('button', { type: 'button', className: 'kbus-btn2', 'data-act': 'save-budget', onClick: () => { void saveBudget(budget) } }, L('save')),
               flash !== '' ? h('span', { className: 'kbus-line', style: { margin: 0 }, role: 'status' }, flash) : null),
             h('p', { className: 'kbus-line', style: { margin: 0 } }, L('budgetNote'))))
 

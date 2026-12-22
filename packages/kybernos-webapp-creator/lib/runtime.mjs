@@ -7,6 +7,7 @@
 import { spawn } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 export const PORT_MIN = 4400
@@ -50,6 +51,23 @@ const portLibre = (port) => new Promise((resoudre) => {
   s.once('error', () => resoudre(false))
   s.listen(port, '127.0.0.1', () => s.close(() => resoudre(true)))
 })
+
+// One start at a time per port, across processes: on a busy computer the loser of a race was still alive after the wait below, and the winner's port was reported as its own.
+const claimPath = (port) => join(tmpdir(), 'kybernos-webapp-port-' + port + '.lock')
+const claim = (port) => {
+  for (let i = 0; i < 2; i++) {
+    try { writeFileSync(claimPath(port), String(process.pid), { flag: 'wx' }); return true } catch (e) {
+      if (e?.code !== 'EEXIST') return true // no place for a lock: the wait below still guards
+      let holder = NaN
+      try { holder = Number(readFileSync(claimPath(port), 'utf8')) } catch (e2) { /* just released */ }
+      // a process that died in the middle of a start left it; one that is writing it right now has no number yet
+      if (holder === process.pid || !(holder > 0) || isAlive(holder) === true) return false
+      try { rmSync(claimPath(port), { force: true }) } catch (e2) { return false }
+    }
+  }
+  return false
+}
+const release = (port) => { try { rmSync(claimPath(port), { force: true }) } catch (e) { /* nothing to release */ } }
 
 /** First free port of the range, or null; `exclus` are ports to skip (the ones a start just lost to someone else). */
 export async function freePort (exclus = []) {
@@ -97,6 +115,7 @@ export async function startApp (dir) {
   for (let essai = 0; essai < 8; essai++) {
     const port = await freePort(perdus)
     if (port === null) return { ok: false, error: 'no free port in ' + PORT_MIN + '-' + PORT_MAX }
+    if (claim(port) !== true) { perdus.push(port); continue }
     try {
       mkdirSync(join(dir, LOG_REP), { recursive: true })
       appendFileSync(logPath(dir), '\n--- start ' + new Date().toISOString() + ' ---\n')
@@ -119,7 +138,7 @@ export async function startApp (dir) {
       perdus.push(port)
     } catch (e) {
       return { ok: false, error: 'start failed: ' + String(e && e.message || e).slice(0, 120) }
-    }
+    } finally { release(port) }
   }
   return dernier
 }

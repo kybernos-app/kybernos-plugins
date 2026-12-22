@@ -571,7 +571,8 @@ window.__ModuleLoader__.load({
           const snap = pair[0]
           const s = snap !== null ? snap.settings : null
           const supported = pipSupported()
-          const set = (patch) => { void patchSettings(patch) }
+          const [unsaved, setUnsaved] = React.useState(false)
+          const set = (patch) => { setUnsaved(false); void patchSettings(patch).then((kept) => setUnsaved(kept !== true)) }
           const toggleFloating = async () => {
             busy[1](true); note[1]('')
             try {
@@ -593,6 +594,7 @@ window.__ModuleLoader__.load({
           return h('div', { className: 'kbpu-page', 'data-kb': 'pulse-page' },
             h('div', null, pageHead({ id: 'kybernos-pulse', lead: lead, title: title, className: 'kbpu-title' }), leadFallback()),
             store.error && snap === null ? h('p', { className: 'kbpu-note', role: 'alert', 'data-kb': 'pulse-error' }, kt('Cette page n’a pas de réponse de son assistant. Si l’appli vient d’être mise à jour, redémarre-la.', 'This page\'s helper is not answering. If the app was just updated, restart it.')) : null,
+            unsaved ? h('p', { className: 'kbpu-note', role: 'alert', 'data-kb': 'pulse-unsaved' }, kt('Ce réglage n’a pas été enregistré. Réessaie.', 'This setting was not saved. Try again.')) : null,
             h('div', { className: 'kbpu-block', 'data-kb': 'pulse-where' },
               h('h3', null, kt('Où il vit', 'Where it lives')),
               h('div', { className: 'kbpu-line' },
