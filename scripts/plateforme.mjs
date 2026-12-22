@@ -241,10 +241,17 @@ export const nomSuperviseur = (fam) => {
 // BYTE, otherwise this plan is only an intention. Linux and Windows are written
 // from the systemd and schtasks documentation, and say so.
 export const PROVENANCE_SUPERVISION = Object.freeze({
-  mac: 'measured: reproduces the plist loaded on 2026-09-23',
+  mac: 'measured: the plist loaded on 2026-09-23, with the wait for a busy port added on 2026-12-22',
   linux: 'written from systemd --user, not measured here',
   windows: 'written from schtasks /create /xml, not measured here',
 })
+
+/**
+ * What a unit runs before DSH: it waits, looking every 30 seconds, while something already answers on the port. Without it a DSH started elsewhere (by the app, by an
+ * update) made the supervisor start a second one that died on the busy port every 10 seconds: 9,200 failed starts and 834 MB of logs in two days on the owner's
+ * machine (acceptance pass of 2026-12-22, R22-19). When the other one stops, the unit takes over. No `&`, `<`, `$`, `%` or single quote: it goes into XML, sh and systemd.
+ */
+export const attendrePort = (port) => 'var n=require("net");(function t(){var s=n.connect(' + Number(port) + ',"127.0.0.1");s.once("connect",function(){s.destroy();setTimeout(t,30000)});s.once("error",function(){process.exit(0)})})()'
 
 /** The families for which we know how to write a unit. */
 export const famillesSupervisables = () => ['mac', 'linux', 'windows']
@@ -276,6 +283,9 @@ export const planSupervision = (fam, opts = {}) => {
 
   <key>ProgramArguments</key>
   <array>
+    <string>/bin/sh</string>
+    <string>-c</string>
+    <string>"$0" -e '${attendrePort(port)}'; exec "$0" "$@"</string>
     <string>${node}</string>
     <string>${dsh}</string>
     <string>web</string>
@@ -320,7 +330,7 @@ export const planSupervision = (fam, opts = {}) => {
       installer: [['launchctl', 'bootstrap', domaine, chemin]],
       desinstaller: [['launchctl', 'bootout', domaine + '/' + label]],
       etat: [['launchctl', 'print', domaine + '/' + label]],
-      remarque: 'KeepAlive: launchd restarts DSH by itself. A `dsh web` started by hand holds the port — free it first.',
+      remarque: 'KeepAlive: launchd restarts DSH by itself. While a `dsh web` started by hand holds the port, the unit waits and takes over when it stops.',
     }
   }
   if (fam === 'linux') {
@@ -332,6 +342,8 @@ Documentation=https://github.com/kybernos-app/kybernos-plugins
 [Service]
 Type=simple
 WorkingDirectory=${travail}
+ExecStartPre=${node} -e '${attendrePort(port)}'
+TimeoutStartSec=infinity
 ExecStart=${node} ${dsh} web --no-open --port ${port}
 Restart=always
 RestartSec=10

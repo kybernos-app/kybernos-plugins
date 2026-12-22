@@ -256,7 +256,27 @@ const planFixture = planSupervision('mac', {
   home: '/Users/me', node: '/opt/homebrew/bin/node', dsh: '/opt/homebrew/bin/dsh',
   port: 3080, travail: '/Users/me/dyad-apps/dsh-kybernos', journaux: '/Users/me/.dsh/logs', uid: 501,
 })
-verifie('MESURÉ : le plist engendré est le plist chargé le 2026-09-23, octet pour octet', planFixture.contenu === fixture)
+const sansAttente = planFixture.contenu.replace(/    <string>\/bin\/sh<\/string>\n    <string>-c<\/string>\n    <string>.*<\/string>\n/, '')
+verifie('MESURÉ : sans l\'attente du port, le plist engendré est le plist chargé le 2026-09-23, octet pour octet', sansAttente === fixture && sansAttente !== planFixture.contenu)
+// The unit really run: it waits while the port answers, then becomes the program itself, with its arguments (R22-19).
+{
+  const { createServer } = await import('node:net')
+  const { spawn } = await import('node:child_process')
+  const serveur = createServer((c) => c.destroy())
+  await new Promise((r) => serveur.listen(0, '127.0.0.1', r))
+  const libre = serveur.address().port
+  const args = [...planSupervision('mac', { node: process.execPath, dsh: 'FAUX', port: libre }).contenu.split('<key>ProgramArguments</key>')[1].split('</array>')[0].matchAll(/<string>(.*)<\/string>/g)].map((m) => m[1].replace('30000', '100'))
+  args[args.indexOf('FAUX')] = new URL('./fixtures/dit-ses-arguments.mjs', import.meta.url).pathname
+  let dit = ''
+  const p = spawn(args[0], args.slice(1), { stdio: ['ignore', 'pipe', 'inherit'] })
+  p.stdout.on('data', (d) => { dit += d })
+  const fini = new Promise((r) => p.on('close', r))
+  await new Promise((r) => setTimeout(r, 700))
+  verifie('attente : rien ne démarre tant que le port répond', dit === '' && p.exitCode === null)
+  await new Promise((r) => serveur.close(r))
+  await fini
+  verifie('attente : le port libéré, DSH démarre avec ses arguments, dans le même processus', dit === JSON.stringify(['web', '--no-open', '--port', String(libre)]) + ' ' + p.pid)
+}
 
 // ── verdict ─────────────────────────────────────────────────────────────────
 console.log('COUCHE PORTABLE — ' + ok + ' assertions, ' + echecs.length + ' échec(s)')
