@@ -88,10 +88,10 @@ export function lireActivation ({ catalogue, brut }) {
  * `local: true`. Only when the release is NOT strictly newer than this copy: a newer release is what an update would bring, and a
  * module it dropped must not come back from the old copy.
  */
-export function avecLesModulesDeCetteCopie ({ catalogue, effectif, etatHub }) {
+export function avecLesModulesDeCetteCopie ({ catalogue, effectif, profilBundles = null }) {
   if (effectif === null || typeof effectif !== 'object' || effectif.source !== 'signe') return effectif
   const plusRecent = effectif.suite !== null && typeof effectif.suite === 'object' && effectif.suite.plusRecent === true
-  const installes = new Set((Array.isArray(etatHub?.modules) ? etatHub.modules : []).filter((x) => x !== null && typeof x === 'object' && x.present === true).map((x) => x.nom))
+  const installes = new Set((Array.isArray(profilBundles) ? profilBundles : []).filter((x) => x !== null && typeof x === 'object' && x.installed === true).map((x) => x.name))
   const connus = new Set(effectif.modules.map((m) => m.id))
   // Always surface local modules that are actually installed on disk (lane-plugins-01), even when the signed release is newer.
   const en_plus = catalogue.modules.filter((m) => !connus.has(m.id) && (!plusRecent || installes.has(m.nom))).map((m) => ({ ...m, local: true }))
@@ -161,7 +161,7 @@ export function bundlesDuProfil (pkg) {
 export function charge ({ catalogue, brut, etatHub, effectif, distant, coupes = [], profilBundles = null }) {
   const act = lireActivation({ catalogue, brut })
   const actifs = new Set(act.actifs)
-  const vu = avecLesModulesDeCetteCopie({ catalogue, effectif: effectif ?? { ...catalogue, source: 'embarque' }, etatHub })
+  const vu = avecLesModulesDeCetteCopie({ catalogue, effectif: effectif ?? { ...catalogue, source: 'embarque' }, profilBundles })
   // The help of a module ships with the suite and describes the code that RUNS: the signed online catalogue carries the versions and the
   // promises, and its help only fills a module this copy does not hold (A6-26: the release described an older Ollama page than the checkout).
   const aides = new Map(catalogue.modules.filter((m) => m.aide !== undefined).map((m) => [m.id, m.aide]))
@@ -352,20 +352,22 @@ export async function installer ({ catalogue, effectif, brut, lire, id, ecrire, 
     }
     return { ok: false, error: 'unknown-module' }
   }
-  let ecritIci = false
+  let ecritIci = null
   if (!m.socle) {
     const b = basculer({ catalogue, brut, id, actif: true })
     if (!b.ok) return b
     try { ecrire(b.ecrit) } catch (e) { return { ok: false, error: 'activation-write-failed', detail: String(e?.message ?? e) } }
-    ecritIci = true
+    ecritIci = b.ecrit
   }
   const defaire = () => {
-    if (ecritIci !== true) return {}
+    if (ecritIci === null) return {}
     try {
-      // Re-read activation before rollback so switches made by another window while the robot ran are preserved (lane-hub-01).
+      // Re-read activation before rollback so switches made by another window while the robot ran are preserved (lane-hub-01). Compared with what
+      // WE wrote: against `brut` it always differed, so the file never came back as it was (R21-PLG-01).
       if (typeof lire === 'function') {
         const actuel = lire()
-        if (actuel !== null && typeof actuel === 'object' && JSON.stringify(actuel) !== JSON.stringify(brut)) {
+        if (actuel !== null && typeof actuel === 'object' && JSON.stringify(actuel) !== JSON.stringify(ecritIci)) {
+          if (lireActivation({ catalogue, brut }).actifs.includes(m.nom)) return { activationRestauree: true } // it was already wanted before this install
           const b2 = basculer({ catalogue, brut: actuel, id, actif: false })
           if (b2.ok) { ecrire(b2.ecrit); return { activationRestauree: true } }
         }

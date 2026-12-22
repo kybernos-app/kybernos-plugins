@@ -323,7 +323,10 @@ export function monterSuite (webServer, deps, liens = {}) {
     if (req.method !== 'GET') return envoyer(res, 405, { ok: false, error: 'method-not-allowed' })
     if (sameOriginLax(req) === false) return envoyer(res, 403, { ok: false, error: 'origin-refused' })
     // This process's own task first; with none, the installer that outlived a DSH (or was started by hand) is the task.
-    return envoyer(res, 200, { ok: true, ...(tache.etat === 'idle' ? (tacheDuVerrou() ?? tache) : tache) })
+    // A task of ours that has ended gives way to an installer running now (R21-PLG-21). An old failure is then forgotten; « termine » stays true until DSH restarts.
+    const autre = ['idle', 'termine', 'echec'].includes(tache.etat) ? tacheDuVerrou() : null
+    if (autre !== null && tache.etat === 'echec') tache = { etat: 'idle' }
+    return envoyer(res, 200, { ok: true, ...(autre ?? tache) })
   }
   const enregistrer = () => {
     const retraits = [

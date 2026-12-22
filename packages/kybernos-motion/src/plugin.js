@@ -858,7 +858,7 @@ const CSS = `
 .kbmt-root{--k-l1:var(--dsw-alias-bg-layer-1,#fff);--k-l2:var(--dsw-alias-bg-layer-2,#f5f6f7);--k-l3:var(--dsw-alias-bg-layer-3,#ebeef2);
   --k-line:var(--dsw-alias-border-l1,rgba(0,0,0,.07));--k-line2:var(--dsw-alias-border-l2,rgba(0,0,0,.12));--k-line3:var(--dsw-alias-border-l4,rgba(0,0,0,.22));
   --k-t1:var(--dsw-alias-label-primary,#0f1115);--k-t2:var(--dsw-alias-label-secondary,#61666b);--k-t3:var(--dsw-alias-label-tertiary,#81858c);
-  --k-acc:var(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6);--k-acc-soft:color-mix(in srgb,var(--k-acc) 18%,transparent);
+  --k-acc:var(--dsw-alias-brand-primary-new-color,#4176e6);--k-acc-soft:color-mix(in srgb,var(--k-acc) 18%,transparent);
   --k-pri:var(--dsw-alias-brand-primary,#0f1115);--k-pri-ink:var(--dsw-alias-label-primary-foreground,#fff);
   color:var(--k-t1);font:12.5px/1.45 var(--dsw-font-family,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif)}
 .kbmt-root *{box-sizing:border-box}

@@ -124,7 +124,7 @@ ok('the page shows nothing the catalogue does not say: no screenshots, no banner
 ok('the artwork is the glyph on a family-coloured tile, in cards and rows', has('const artwork = ') && (source.match(/artwork\(m, p\.fam/g) || []).length === 3 && !has('ic(p.fam.icone)'))
 ok('Check for updates asks the online catalogue first, then reloads', has("post('/kybernos-hub/catalogue/refresh', {})") && has("kt('Rechercher des mises à jour', 'Check for updates')"))
 ok('the update banner shows only for a verified newer suite, explains when it cannot apply, asks once more before it starts', has("suite.distant && suite.distant.plusRecent === true") && has("'data-kb': 'suite-maj-ask'") && has("'data-kb': 'suite-maj-go'") && has("post('/kybernos-hub/update', { confirm: true })") && has("lireJson('/kybernos-hub/update/status')"))
-ok('a module’s Update button opens that confirmation when a verified newer suite exists, and keeps the old install otherwise', has("suite.distant && suite.distant.plusRecent === true ? setConfirmerMaj(true) : installer(m)"))
+ok('a module’s Update button opens that confirmation when a verified newer suite exists, and keeps the old install otherwise', has("suite.distant && suite.distant.plusRecent === true ? demanderMaj(m) : installer(m)") && has("setDetail(null); setConfirmerMaj(true)"))
 ok('a finished update becomes a pending restart (the existing banner), the catalogue source and release notes are shown', has('__suite: true') && has("'data-kb': 'suite-source'") && has("Array.isArray(m.notes) && m.notes.length > 0"))
 ok('compatibility only speaks up on a card when something is wrong', has("chipCompat(false)") && has("verdict === 'hors'"))
 ok('the family icons nothing draws any more are gone', !/\n      (cpu|users|layout|cloud|database): '/.test(source.slice(source.indexOf('const ICONES = {'), source.indexOf('const construirePanneau'))))
@@ -200,6 +200,26 @@ console.log('Kybernos Essentials: nine small modules under one card (owner decis
 }
 
 ok('Free LLMs and Ollama open AI Providers and Models on their filter of the Providers tab (2026-12-07, 2026-12-08)', /'kybernos-free-llms': 'kybernos-models'/.test(source) && /'kybernos-modeles-locaux': 'kybernos-models'/.test(source) && /const ONGLETS = \{ 'kybernos-free-llms': \['kybernos\.models\.tab', 'kybernos-models:tab', 'free'\], 'kybernos-modeles-locaux': \['kybernos\.models\.tab', 'kybernos-models:tab', 'local'\] \}/.test(source))
+
+// R21-PLG-02: the saved choice and DSH's bundle change together or not at all; a refusal is said, a needed restart is told.
+{
+  const essai = async (dsh, hote, dabordDsh) => {
+    const j = []
+    const r = await T.poserInterrupteur({ mgr: { setBundleEnabled: async (n, v) => { j.push('dsh:' + v); return dsh(v) } }, nom: '@local/x', voulu: true, dabordDsh, enregistrer: async (v) => { j.push('hote:' + v); return hote(v) } })
+    return { r, j: j.join(' ') }
+  }
+  const oui = () => ({ ok: true })
+  let e = await essai(() => ({ error: { code: 'stop-profile' } }), oui)
+  ok('a refusal DSH returns (it throws nothing) puts the choice back and gives its sentence', e.r.ok === false && e.j === 'hote:true dsh:true hote:false' && /Stop the profile/.test(e.r.raison[1]), e)
+  e = await essai(oui, () => ({ ok: false, error: 'x' }), true)
+  ok('in development: DSH first, put back when the host refuses', e.r.ok === false && e.j === 'dsh:true hote:true dsh:false', e)
+  e = await essai(() => ({ ok: false, error: 'x' }), oui, true)
+  ok('in development: DSH refuses, nothing is saved', e.r.ok === false && e.j === 'dsh:true', e)
+  e = await essai(() => ({ ok: true, value: { application: 'restart-required' } }), () => ({ ok: true, gardees: ['x'] }))
+  ok('a module a profile row keeps off is said', e.r.ok === true && Array.isArray(e.r.raison), e)
+  e = await essai(oui, oui)
+  ok('nothing to say when both agree', e.r.ok === true && e.r.raison === null && e.j === 'hote:true dsh:true', e)
+}
 
 // V2-B1 / V8-B4: resoudreBundles prefers live RPC result, falls back to host profilBundles when RPC fails, and returns null if neither is available.
 {

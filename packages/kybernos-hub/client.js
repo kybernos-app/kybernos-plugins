@@ -694,6 +694,24 @@ window.__ModuleLoader__.load({
     }
 
     /** Pure. Why an update cannot be applied from this page. [fr, en] or null when it can. */
+    /**
+     * A module's switch: the choice saved by the host and DSH's own bundle change together, or neither does (R21-PLG-02). `enregistrer(voulu)` resolves { ok, error, gardees };
+     * `dabordDsh`: a module in development, whose choice the host refuses to switch back on, so DSH goes first. Resolves { ok, restart, raison: [fr, en] | null }.
+     */
+    const poserInterrupteur = async ({ mgr, nom, voulu, enregistrer, dabordDsh = false }) => {
+      const dsh = async (v) => { try { return issueGestionnaire(await mgr.setBundleEnabled(nom, v)) } catch (e) { return { ok: false, restart: false, raison: pair('Kybernos n’a pas répondu.', 'Kybernos did not answer.') } } }
+      const hote = async (v) => {
+        const r = await enregistrer(v)
+        if (r === null || typeof r !== 'object' || r.ok !== true) { const e = r && r.error ? r.error : ''; return { ok: false, restart: false, raison: pair('Impossible d’enregistrer le choix : ' + e, 'Could not save the choice: ' + e) } }
+        return { ok: true, restart: false, raison: Array.isArray(r.gardees) && r.gardees.length > 0 ? pair('Le choix est enregistré, mais une ligne de ton profil garde ce module éteint.', 'The choice is saved, but a row of your profile keeps this module off.') : null }
+      }
+      const [un, deux] = dabordDsh ? [dsh, hote] : [hote, dsh]
+      const a = await un(voulu)
+      if (!a.ok) return a
+      const b = await deux(voulu)
+      if (!b.ok) { await un(!voulu); return b }
+      return { ok: true, restart: a.restart || b.restart, raison: a.raison || b.raison }
+    }
     const raisonMiseAJour = (distant) => {
       if (distant === null || distant === undefined || distant.miseAJour === undefined || distant.miseAJour.possible === true) return null
       const t = {
@@ -1261,17 +1279,19 @@ window.__ModuleLoader__.load({
       "kybernos-relance": ["#fb7185", "#9f1239", "<g><path d=\"M50 32 A18 18 0 1 1 44.7 19.3\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"5.5\" stroke-linecap=\"round\"/><polygon points=\"49,14 41,21 52,25\" fill=\"#ffffff\"/><line x1=\"32\" y1=\"24\" x2=\"32\" y2=\"33\" stroke=\"#ffffff\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M25.5 29.5 A8 8 0 1 0 38.5 29.5\" fill=\"none\" stroke=\"rgba(255,255,255,0.72)\" stroke-width=\"3.5\" stroke-linecap=\"round\"/></g>"]
     }
     const TUILE = '<circle cx="58" cy="4" r="30" fill="#fff" opacity=".1"/><circle cx="4" cy="62" r="22" fill="#000" opacity=".08"/><rect x=".75" y=".75" width="62.5" height="62.5" rx="14.6" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="1.5"/>'
-    // Where a module's own Settings page is: the id of the section it registers (`settings.section`), the same in every language.
+    // Where a module's own Settings page is: the id of the section it registers (`settings.section`), the same in every language. Kaby MCP and the phone
+    // link live inside Kybernos Connect (kybernos-kyber): their own menu lines are hidden there.
     const REGLAGES = {
       'kybernos-plugin': 'kybernos-tools', 'kybernos-models': 'kybernos-models', 'kybernos-auto': 'kybernos-auto-page',
       'kybernos-modeles-locaux': 'kybernos-models', 'kybernos-memory': 'kybernos-memory', 'kybernos-theme': 'kybernos-theme', 'kybernos-language': 'kybernos-language',
       'kybernos-slash': 'kybernos-slash', 'kybernos-atlas': 'kybernos-atlas', 'kybernos-workers': 'kybernos-workers', 'kybernos-maintenance': 'kybernos-maintenance',
       'kybernos-call': 'kybernos-call',
-      'kybernos-websearch': 'kybernos-websearch-page', 'kybernos-free-llms': 'kybernos-models', 'kybernos-door': 'kybernos-door',
-      'kybernos-usage': 'kybernos-usage', 'kybernos-mobile': 'kybernos-mobile', 'kybernos-pulse': 'kybernos-pulse',
+      'kybernos-websearch': 'kybernos-websearch-page', 'kybernos-free-llms': 'kybernos-models', 'kybernos-door': 'kybernos-kyber',
+      'kybernos-usage': 'kybernos-usage', 'kybernos-mobile': 'kybernos-kyber', 'kybernos-pulse': 'kybernos-pulse',
       // 2026-12-08 (batch 5): every module that registers a Settings page of its own gets the link on its page here.
       'kybernos-skills': 'kybernos-skills', 'kybernos-cloud': 'kybernos-my-account', 'kybernos-composio': 'kybernos-composio', 'kybernos-kyber': 'kybernos-kyber',
-      'kybernos-log': 'kybernos-log', 'kybernos-servers': 'kybernos-servers', 'kybernos-vault': 'kybernos-vault', 'kybernos-remote-computers': 'kybernos-remote-computers', 'kybernos-phone-usb': 'kybernos-phone-usb', 'kybernos-pii': 'kybernos-pii'
+      'kybernos-log': 'kybernos-log', 'kybernos-servers': 'kybernos-servers', 'kybernos-vault': 'kybernos-vault', 'kybernos-remote-computers': 'kybernos-remote-computers', 'kybernos-phone-usb': 'kybernos-phone-usb', 'kybernos-pii': 'kybernos-pii',
+      'kybernos-kaby-customisation': 'kybernos-kaby-customisation'
     }
     // A module whose screen is a tab of another page: the tab that page opens on (it reads the wish from sessionStorage when it mounts,
     // or from the window event when it is already up). Free LLMs is the « Free models » tab of AI Providers and Models since 2026-12-07.
@@ -1995,34 +2015,19 @@ window.__ModuleLoader__.load({
           setEnAttente((a) => ({ ...a, ['eteint:' + m.id]: true })); recharger()
         }
 
-        // In development: the host refuses to switch it back on once it is off, so the bundle goes first and the choice is saved after it
-        // (nothing to undo on the host).
-        const basculerExperimental = async (m, bundle) => {
-          const voulu = bundle.enabled !== true
+        const basculer = async (m, bundle) => {
+          if (m.fonction === true) return eteindreFonction(m)
           note(m.id, null); occuper(m.id, true)
-          try {
-            await mgr.setBundleEnabled(m.nom, voulu)
-            const r = await post('/kybernos-hub/module', { id: m.id, action: voulu ? 'activer' : 'desactiver' })
-            if (r.ok !== true) {
-              await mgr.setBundleEnabled(m.nom, !voulu)
-              note(m.id, kt('Impossible d’enregistrer le choix : ', 'Could not save the choice: ') + (r.error || ''))
-            }
-          } catch (e) { note(m.id, String(e && e.message ? e.message : e)) }
+          const r = await poserInterrupteur({ mgr, nom: m.nom, voulu: bundle.enabled !== true, dabordDsh: m.experimental === true, enregistrer: (v) => post('/kybernos-hub/module', { id: m.id, action: v ? 'activer' : 'desactiver' }) })
+          if (r.raison !== null) note(m.id, kt(r.raison[0], r.raison[1]))
+          if (r.restart) setEnAttente((a) => ({ ...a, [m.id]: true }))
           occuper(m.id, false); recharger()
         }
 
-        const basculer = async (m, bundle) => {
-          if (m.fonction === true) return eteindreFonction(m)
-          if (m.experimental === true) return basculerExperimental(m, bundle)
-          const voulu = bundle.enabled !== true
-          note(m.id, null); occuper(m.id, true)
-          const r = await post('/kybernos-hub/module', { id: m.id, action: voulu ? 'activer' : 'desactiver' })
-          if (r.ok !== true) { note(m.id, kt('Impossible d’enregistrer le choix : ', 'Could not save the choice: ') + (r.error || '')); occuper(m.id, false); return }
-          try { await mgr.setBundleEnabled(m.nom, voulu) } catch (e) {
-            await post('/kybernos-hub/module', { id: m.id, action: voulu ? 'desactiver' : 'activer' })
-            note(m.id, String(e && e.message ? e.message : e))
-          }
-          occuper(m.id, false); recharger()
+        // The confirmation is drawn at the top of the list; when this copy cannot update itself from here, the card says why instead of doing nothing (R21-PLG-11).
+        const demanderMaj = (m) => {
+          const non = raisonMiseAJour(charge.suite && charge.suite.distant)
+          if (non !== null) note(m.id, kt(non[0], non[1])); else { setDetail(null); setConfirmerMaj(true) }
         }
 
         const installer = async (m) => {
@@ -2104,7 +2109,7 @@ window.__ModuleLoader__.load({
             parts.install = h('button', { type: 'button', className: 'kbsu-btn sm', onClick: () => installer(m) }, kt('Installer', 'Install'))
           } else if (etat === 'update') {
             parts.statut = h('span', { className: 'kbsu-st warn' }, ic('refresh'), kt('Version ', 'Version ') + m.version + kt(' disponible', ' available'))
-            parts.install = h('button', { type: 'button', className: 'kbsu-btn sm accent', onClick: () => (suite.distant && suite.distant.plusRecent === true ? setConfirmerMaj(true) : installer(m)) }, kt('Mettre à jour', 'Update'))
+            parts.install = h('button', { type: 'button', className: 'kbsu-btn sm accent', onClick: () => (suite.distant && suite.distant.plusRecent === true ? demanderMaj(m) : installer(m)) }, kt('Mettre à jour', 'Update'))
           } else {
             const actif = etat === 'active'
             // The row says "Base" for an active base module (the card keeps "Active" + its BASE badge).
@@ -2378,7 +2383,11 @@ window.__ModuleLoader__.load({
             ? (entrees.length > 0 ? h('ul', { className: 'kbsu-list', role: 'list', 'data-kb': 'suite-list' }, entrees.map((e) => estGroupe(e) ? rowGroupe(e) : row(e, visibleIds.indexOf(e.id), visibleIds.length))) : aucun)
             : (entrees.length > 0 ? h('div', { className: filtre === 'featured' && groupeVu === null ? 'kbsu-fgrid' : 'kbsu-grid', 'data-kb': 'suite-grid' }, entrees.map((e) => estGroupe(e) ? carteGroupe(e) : carte(e, filtre === 'featured' && groupeVu === null))) : aucun)),
           detail !== null && idPlugin !== null && registre !== null ? h(Plugins.Fiche, { id: idPlugin, registre, installes, mgr, retour: () => setDetail(null), ouvrirDlg: setDlg, rechargerLe: recharger, relance: relancePlugin }) : null,
-          detail !== null && idPlugin === null ? (modules.filter((m) => m.id === detail)[0] !== undefined ? fiche(modules.filter((m) => m.id === detail)[0]) : null) : null,
+          detail !== null && idPlugin === null && modules.some((m) => m.id === detail) ? fiche(modules.filter((m) => m.id === detail)[0]) : null,
+          // A link to something this copy does not have: say so and give the way back, never an empty page (R21-PLG-11).
+          detail !== null && (idPlugin !== null ? registre === null : !modules.some((m) => m.id === detail)) ? h('div', { className: 'kbsu-empty', role: 'status', 'data-kb': 'suite-introuvable' },
+            h('p', null, kt('Cette page n’existe pas dans cette version de Kybernos.', 'This page does not exist in this version of Kybernos.')),
+            h('button', { type: 'button', className: 'kbsu-btn', 'data-kb': 'suite-introuvable-retour', onClick: () => setDetail(null) }, ic('back'), 'Kybernos Suite')) : null,
           Plugins !== null && dlg !== null && registre !== null ? h(Plugins.Dialogues, { dlg, fermer: () => setDlg(null), mgr, registre, rechargerLe: recharger, relance: relancePlugin, ouvrirPlugin: ouvrirPluginParPaquet, ouvrirDlg: setDlg }) : null)
       }
       return Panneau
@@ -2662,6 +2671,6 @@ window.__ModuleLoader__.load({
 
     const demarrer = (ctx) => { apply(ctx); try { appliquerSuite(ctx) } catch (e) { /* optional */ } }
 
-    return { name: NAME, inject: [], apply: demarrer, __test: { plainNativeWords, onPhone, carteAmarree, decalageDeLaCarte, hauteurDeLaCarte, leveeDeLaCarte, enFrancais, colonneDeLaPage, lang, kt, pair, messageCatalogue, raisonMiseAJour, suiviInstallation, messageMiseAJour, ROUTE, ALIVE_AFTER_MS, TICK_MS, lireEchec, comparerVersions, deballer, resoudreBundles, etatCarte, verrouillee, estInstalle, estDisponible, signe, filtrer, regrouper, estGroupe, estTechnique, modulesVus, readTechniques, writeTechniques, titreDe, etapeModule, libelleInterrupteur, verdictCompat, GLYPHES, ORDER_KEY, VIEW_KEY, parseOrder, effectiveOrder, applyOrder, isCustomOrder, storableOrder, moveTo, moveBy, browserStore, readOrder, writeOrder, readView, writeView, POINTS_PLUGIN, genrePlugin, niveauPlugin, niveauAide, etatPlugin, genresPlugins, filtrerPlugins, compterPlugins, permissionsPlugin, ajoutePlugin, texteLu, lecturePlugin, specInstall, refusInspection, issueGestionnaire, promptCreation, promptBrouillon, construirePlugins, construireAide, construireNatifs, NATIVE_SEL, nativeKeyOf, findNativeHost, findNativeHead, nativeContent, coteDeLaCarte, adresseAide, langueDuSite, introKey, introOuverte, INTRO_SEEN_MS } }
+    return { name: NAME, inject: [], apply: demarrer, __test: { plainNativeWords, onPhone, carteAmarree, decalageDeLaCarte, hauteurDeLaCarte, leveeDeLaCarte, enFrancais, colonneDeLaPage, lang, kt, pair, messageCatalogue, raisonMiseAJour, poserInterrupteur, suiviInstallation, messageMiseAJour, ROUTE, ALIVE_AFTER_MS, TICK_MS, lireEchec, comparerVersions, deballer, resoudreBundles, etatCarte, verrouillee, estInstalle, estDisponible, signe, filtrer, regrouper, estGroupe, estTechnique, modulesVus, readTechniques, writeTechniques, titreDe, etapeModule, libelleInterrupteur, verdictCompat, GLYPHES, ORDER_KEY, VIEW_KEY, parseOrder, effectiveOrder, applyOrder, isCustomOrder, storableOrder, moveTo, moveBy, browserStore, readOrder, writeOrder, readView, writeView, POINTS_PLUGIN, genrePlugin, niveauPlugin, niveauAide, etatPlugin, genresPlugins, filtrerPlugins, compterPlugins, permissionsPlugin, ajoutePlugin, texteLu, lecturePlugin, specInstall, refusInspection, issueGestionnaire, promptCreation, promptBrouillon, construirePlugins, construireAide, construireNatifs, NATIVE_SEL, nativeKeyOf, findNativeHost, findNativeHead, nativeContent, coteDeLaCarte, adresseAide, langueDuSite, introKey, introOuverte, INTRO_SEEN_MS } }
   }
 })

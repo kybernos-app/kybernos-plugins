@@ -39,7 +39,7 @@ window.__ModuleLoader__.load({
 .kbrc-btn[data-primary="true"]{border-color:transparent;background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary,currentColor));color:var(--dsw-alias-label-primary-foreground,#fff)}
 .kbrc-btn[data-small="true"]{height:28px;padding:0 12px;font-size:12px;border-radius:14px}
 .kbrc-btn[data-quiet="true"]{border-color:transparent}
-.kbrc-btn:focus-visible,.kbrc-input:focus-visible,.kbrc-kind:focus-visible,.kbrc-more:focus-visible{outline:2px solid var(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6);outline-offset:2px}
+.kbrc-btn:focus-visible,.kbrc-input:focus-visible,.kbrc-kind:focus-visible,.kbrc-more:focus-visible{outline:2px solid var(--dsw-alias-brand-primary-new-color,#4176e6);outline-offset:2px}
 .kbrc-list{display:flex;flex-direction:column;gap:10px}
 .kbrc-row{border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06));border-radius:14px;background:var(--dsw-alias-bg-layer-1,transparent)}
 .kbrc-top{display:flex;align-items:center;gap:14px;padding:12px 16px;flex-wrap:wrap}
@@ -68,7 +68,7 @@ body:not([data-ds-dark-theme]) .kbrc-says[data-tone="ok"]{color:var(--kybernos-o
 .kbrc-kinds{display:grid;gap:8px;border:0;margin:0;padding:0;min-width:0}
 .kbrc-kind{display:grid;gap:1px;width:100%;padding:10px 14px;text-align:start;border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.1));border-radius:12px;background:transparent;color:inherit;font:inherit;cursor:pointer}
 .kbrc-kind:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.05))}
-.kbrc-kind[aria-checked="true"]{border-color:var(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6);box-shadow:inset 0 0 0 1px var(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6)}
+.kbrc-kind[aria-checked="true"]{border-color:var(--dsw-alias-brand-primary-new-color,#4176e6);box-shadow:inset 0 0 0 1px var(--dsw-alias-brand-primary-new-color,#4176e6)}
 .kbrc-kind b{font-size:14px;font-weight:600}
 .kbrc-kind span{font-size:12px;color:var(--dsw-alias-label-secondary,inherit)}
 .kbrc-field{display:flex;flex-direction:column;gap:4px;min-width:0}
@@ -76,7 +76,7 @@ body:not([data-ds-dark-theme]) .kbrc-says[data-tone="ok"]{color:var(--kybernos-o
 .kbrc-input{width:100%;min-width:0;height:36px;padding:0 12px;border:.5px solid var(--dsw-alias-border-l4,rgba(0,0,0,.2));border-radius:10px;background:var(--dsw-alias-bg-layer-1,transparent);color:inherit;font:inherit}
 .kbrc-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .kbrc-grid[data-n="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
-.kbrc-more{justify-self:start;border:0;background:none;padding:0;color:var(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6);font:inherit;font-size:13px;cursor:pointer}
+.kbrc-more{justify-self:start;border:0;background:none;padding:0;color:var(--dsw-alias-brand-primary-new-color,#4176e6);font:inherit;font-size:13px;cursor:pointer}
 .kbrc-more:hover{text-decoration:underline}
 .kbrc-wait{display:inline-block;flex:none;width:12px;height:12px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:kbrc-spin .7s linear infinite;vertical-align:-2px;margin-inline-end:6px;opacity:.6}
 @keyframes kbrc-spin{to{transform:rotate(360deg)}}

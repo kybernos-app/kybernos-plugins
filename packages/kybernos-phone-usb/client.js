@@ -37,7 +37,7 @@ window.__ModuleLoader__.load({
 .kbau-btn:disabled{cursor:not-allowed;opacity:.4}
 .kbau-btn[data-primary="true"]{border-color:transparent;background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary,currentColor));color:var(--dsw-alias-label-primary-foreground,#fff)}
 .kbau-btn[data-small="true"]{height:28px;padding:0 11px;font-size:12px;border-radius:14px}
-.kbau-btn:focus-visible,.kbau-input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6);outline-offset:2px}
+.kbau-btn:focus-visible,.kbau-input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary-new-color,#4176e6);outline-offset:2px}
 .kbau-card{border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));border-radius:14px;background:var(--dsw-alias-bg-layer-1,transparent);padding:14px 16px;display:flex;flex-direction:column;gap:12px}
 .kbau-card h3{margin:0;font-size:14px;font-weight:600}
 .kbau-list{display:flex;flex-direction:column;gap:10px}

@@ -305,6 +305,17 @@ console.log('an installer that outlived its DSH')
   liberer()
   await new Promise((x) => setTimeout(x, 30))
   ok('…and is accepted once it has ended', (await appeler2(r3, '/kybernos-hub/relaunch', 'POST', { confirm: true })).code === 200)
+  // R21-PLG-21: an update of this process that failed, then one started in a terminal.
+  let tenu = false
+  const r5 = monter2({ ...deps2(), lireVerrou: () => (tenu ? { etat: 'tenu', verrou: { genre: 'install' } } : { etat: 'libre' }), executerArchive: async () => { throw new Error('no') } })
+  await appeler2(r5, '/kybernos-hub/update', 'POST', { confirm: true })
+  await new Promise((x) => setTimeout(x, 30))
+  const etat5 = async () => (await appeler2(r5, '/kybernos-hub/update/status', 'GET')).body.etat
+  ok('the update of this DSH failed and says so', await etat5() === 'echec')
+  tenu = true
+  ok('…an installer started later in a terminal is shown instead of the old failure', await etat5() === 'installation')
+  tenu = false
+  ok('…and the old failure does not come back after it', await etat5() === 'idle')
   const r4 = monter2({ ...deps2(), lireVerrou: () => { throw new Error('EACCES') } })
   ok('a lock that cannot be read never blocks the panel', (await appeler2(r4, '/kybernos-hub/update/status', 'GET')).body.etat === 'idle' && (await appeler2(r4, '/kybernos-hub/relaunch', 'POST', { confirm: true })).code === 200)
   rmSync(home, { recursive: true, force: true })

@@ -63,9 +63,9 @@ window.__ModuleLoader__.load({
 .kbsv-btn[data-primary="true"]{border-color:transparent;background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary,currentColor));color:var(--dsw-alias-label-primary-foreground,#fff)}
 .kbsv-btn[data-small="true"]{height:28px;padding:0 12px;font-size:12px;border-radius:14px}
 .kbsv-btn[data-quiet="true"]{border-color:transparent}
-.kbsv-link{border:0;background:none;padding:0;color:var(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6);font:inherit;font-size:12px;cursor:pointer}
+.kbsv-link{border:0;background:none;padding:0;color:var(--dsw-alias-brand-primary-new-color,#4176e6);font:inherit;font-size:12px;cursor:pointer}
 .kbsv-link:hover{text-decoration:underline}
-.kbsv-btn:focus-visible,.kbsv-input:focus-visible,.kbsv-link:focus-visible{outline:2px solid var(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6);outline-offset:2px}
+.kbsv-btn:focus-visible,.kbsv-input:focus-visible,.kbsv-link:focus-visible{outline:2px solid var(--dsw-alias-brand-primary-new-color,#4176e6);outline-offset:2px}
 .kbsv-banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:12px;background:var(--dsw-alias-state-warn-tertiary,rgba(245,158,11,.12));color:var(--dsw-alias-state-warn-label,inherit);font-size:13px}
 .kbsv-banner .kbsv-btn{margin-inline-start:auto;color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-bg-layer-1,transparent)}
 .kbsv-list{display:flex;flex-direction:column;gap:10px}
@@ -84,7 +84,7 @@ window.__ModuleLoader__.load({
    Dark theme: the kicker's blue is 4.2:1 on layer 1 (QA17), so its ink is mixed toward the label there. */
 body:not([data-ds-dark-theme]) .kbsv-tag[data-tone="ok"]{color:var(--kybernos-ok-ink,#166534)}
 body:not([data-ds-dark-theme]) .kbsv-ent-kick{color:var(--kybernos-brand-ink,#3566d9)}
-body[data-ds-dark-theme] .kbsv-ent-kick{color:color-mix(in srgb,var(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6) 70%,var(--dsw-alias-label-primary))}
+body[data-ds-dark-theme] .kbsv-ent-kick{color:color-mix(in srgb,var(--dsw-alias-brand-primary-new-color,#4176e6) 70%,var(--dsw-alias-label-primary))}
 .kbsv-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .kbsv-det{border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06));padding:12px 16px 14px;display:grid;gap:10px;font-size:12px}
 .kbsv-addresses{margin:0;display:grid;grid-template-columns:84px 1fr;gap:4px 12px;font-size:12px}
@@ -96,7 +96,7 @@ body[data-ds-dark-theme] .kbsv-ent-kick{color:color-mix(in srgb,var(--dsw-alias-
 [aria-expanded="true"]>.kbsv-chev{transform:rotate(180deg)}
 .kbsv-note{margin:0;font-size:12px;color:var(--dsw-alias-label-secondary,inherit)}
 .kbsv-ent{border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.1));border-radius:16px;padding:20px 22px;background:var(--dsw-alias-bg-layer-1,transparent);display:grid;gap:16px}
-.kbsv-ent-kick{font-size:11px;font-weight:700;color:var(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6)}
+.kbsv-ent-kick{font-size:11px;font-weight:700;color:var(--dsw-alias-brand-primary-new-color,#4176e6)}
 .kbsv-ent h3{margin:2px 0 0;font-size:19px;line-height:1.3;letter-spacing:-.01em}
 .kbsv-ent-lead{margin:6px 0 0;max-width:56ch;color:var(--dsw-alias-label-secondary,inherit)}
 .kbsv-feat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 22px}

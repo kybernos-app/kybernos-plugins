@@ -203,7 +203,7 @@ check('switching still asks for the reload', doneMessage('switch', ACME) === 'Yo
 // so its ink is mixed toward the label there; the Active tag keeps the engine's green.
 check('light theme: the Active tag and the Enterprise kicker carry a darker ink', /body:not\(\[data-ds-dark-theme\]\) \.kbsv-tag\[data-tone="ok"\]\{color:var\(--kybernos-ok-ink,#166534\)\}/.test(mod.__test.CSS) && /body:not\(\[data-ds-dark-theme\]\) \.kbsv-ent-kick\{color:var\(--kybernos-brand-ink,#3566d9\)\}/.test(mod.__test.CSS))
 {
-  const m = /body\[data-ds-dark-theme\] \.kbsv-ent-kick\{color:color-mix\(in srgb,var\(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6\) ([\d.]+)%,var\(--dsw-alias-label-primary\)\)\}/.exec(mod.__test.CSS)
+  const m = /body\[data-ds-dark-theme\] \.kbsv-ent-kick\{color:color-mix\(in srgb,var\(--dsw-alias-brand-primary-new-color,#4176e6\) ([\d.]+)%,var\(--dsw-alias-label-primary\)\)\}/.exec(mod.__test.CSS)
   check('dark theme: the Enterprise kicker mixes its blue toward the label', m !== null)
   if (m !== null) {
     const hex = (h) => [0, 2, 4].map((i) => parseInt(h.slice(i + 1, i + 3), 16))

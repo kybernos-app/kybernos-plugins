@@ -90,6 +90,10 @@ console.log('── a signed release older in content than this copy ──')
   // A strictly newer release is what an update would bring: a module it dropped does not come back from the old copy.
   const plusRecent = { ...signe, suite: { ...signe.suite, plusRecent: true } }
   ok('a strictly newer release is shown as it is, plus this copy’s cards of what is in development', charge({ catalogue, brut: null, effectif: plusRecent }).modules.filter((m) => m.experimental !== true).length === listesDuSigne.length && charge({ catalogue, brut: null, effectif: plusRecent }).modules.length === listesDuSigne.length + NB_DEV + (catalogue.fonctions ?? []).length)
+  // R21-PLG-10: what is installed is read from the profile's bundles, the only list the host has.
+  const absent = catalogue.modules.find((m) => m.experimental !== true && !signe.modules.some((x) => x.id === m.id))
+  if (absent !== undefined) ok('…except a module the release does not know that IS installed here: it stays listed', charge({ catalogue, brut: null, effectif: plusRecent, profilBundles: [{ name: absent.nom, enabled: true, installed: true }] }).modules.some((m) => m.id === absent.id && m.local === true) && !charge({ catalogue, brut: null, effectif: plusRecent, profilBundles: [] }).modules.some((m) => m.id === absent.id))
+  else ok('the fixture leaves a module out of the release', false)
   ok('the shipped catalogue alone is untouched', charge({ catalogue, brut: null }).modules.length === NB_CARTES && charge({ catalogue, brut: null }).modules.every((m) => m.local !== true))
   ok('nothing missing from the release: the same object comes back', (() => { const entier = { ...signe, modules: catalogue.modules }; return avecLesModulesDeCetteCopie({ catalogue, effectif: entier }) === entier })())
   ok('hostile input does not throw', [null, undefined, 42, { source: 'signe', modules: [] }].every((e) => { try { avecLesModulesDeCetteCopie({ catalogue, effectif: e }); return true } catch (x) { return false } }) || false)
@@ -184,6 +188,20 @@ console.log('── a failed install leaves the activation as it was ──')
   ok('the socle writes no activation, so a failure has nothing to put back', t.r.ok === false && t.ecrits.length === 0 && t.r.activationRestauree === undefined)
   t = await essai(avant, async () => ({ code: 1, signal: 'SIGKILL', sortie: '' }))
   ok('L3-88: an installer killed by a signal is « robot-stopped » (nothing is promised about the profile), and the activation is still put back', t.r.error === 'robot-stopped' && t.ecrits.length === 2 && t.ecrits[1] === avant && t.r.activationRestauree === true)
+  // R21-PLG-01: the host passes `lire`; the file on disk is then what the install itself wrote, and that is not « another window ».
+  const surDisque = async (brut, pendant) => {
+    let disque = brut
+    const r = await installer({ catalogue, brut, lire: () => disque, id: 'dsh-mermaid', ecrire: (o) => { disque = o }, executer: async () => { if (pendant) disque = pendant(disque); return { code: 1, sortie: 'no' } } })
+    return { r, disque }
+  }
+  let d = await surDisque(avant)
+  ok('with the file re-read before the rollback, it still comes back as it was', d.disque === avant && d.r.activationRestauree === true, d)
+  d = await surDisque(null)
+  ok('…and « no file » comes back to no file', d.disque === null, d)
+  d = await surDisque(avant, (x) => ({ ...x, actives: [...x.actives, nomDe('kybernos-vault')] }))
+  ok('a switch made by another window meanwhile is kept, and the failed module goes', d.disque.actives.includes(nomDe('kybernos-vault')) && !d.disque.actives.includes(nomDe('dsh-mermaid')), d.disque)
+  d = await surDisque({ actives: [nomDe('dsh-mermaid')], desactives: [] }, (x) => ({ ...x, actives: [...x.actives, nomDe('kybernos-vault')] }))
+  ok('…but a module that was already wanted before a failed reinstall stays wanted', d.disque.actives.includes(nomDe('dsh-mermaid')), d.disque)
   let appels = 0
   const r1 = await installer({ catalogue, brut: avant, id: 'dsh-mermaid', ecrire: () => { appels += 1; if (appels === 2) throw new Error('EACCES') }, executer: async () => ({ code: 1, sortie: 'x' }) })
   ok('a restore that itself fails is reported next to the robot’s own error, which is kept', r1.error === 'robot-refused' && r1.activationRestauree === false)
