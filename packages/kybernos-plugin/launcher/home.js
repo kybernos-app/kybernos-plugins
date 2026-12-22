@@ -118,8 +118,9 @@ export function makeHome ({ React, kbe: say }) {
     const fit = (layout) => {
       const own = now.current.apps.filter((a) => !a.extra)
       const mine = own.map((a) => a.id)
-      const wide = layout ? L.withNew(layout.wide, L.COLS.wide, mine, layout.seen) : L.inRows(own.filter((a) => !a.demo).map((a) => a.id), L.COLS.wide, own.filter((a) => a.demo).map((a) => a.id), kbe('Mock-ups', 'Maquettes'))
-      const phone = layout?.phone ? L.withNew(layout.phone, L.COLS.phone, mine, layout.seen) : null
+      const apart = own.filter((a) => a.demo).map((a) => a.id)
+      const wide = layout ? L.withNew(layout.wide, L.COLS.wide, mine, layout.seen, apart) : L.inRows(own.filter((a) => !a.demo).map((a) => a.id), L.COLS.wide, apart, kbe('Mock-ups', 'Maquettes'))
+      const phone = layout?.phone ? L.withNew(layout.phone, L.COLS.phone, mine, layout.seen, apart) : null
       return { wide, phone, wall: layout?.wall ?? 'plain', seen: [...new Set([...(layout?.seen ?? []), ...mine])] }
     }
     const read = async (first) => {

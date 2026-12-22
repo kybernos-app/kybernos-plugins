@@ -35,15 +35,14 @@ body[data-ds-dark-theme] .kbdb,[data-ds-dark-theme] .kbdb{--kbdb-s1:#3987e5;--kb
 
 /* page header */
 .kbdb-page{display:flex;flex-direction:column;gap:14px;padding-bottom:48px;min-width:0}
-.kbdb-ph{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 20px}
-.kbdb-ph-l{min-width:0}
 .kbdb-crumb{display:flex;align-items:center;gap:6px;color:var(--kbdb-t3);font-size:12px;min-height:18px}
 .kbdb-crumb button{border:0;background:none;padding:0;color:inherit;text-decoration:underline;text-underline-offset:3px}
 .kbdb-title{margin:0;font-size:26px;line-height:1.25;font-weight:800;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
 .kbdb-title .kbdb-rel>button{border:0;background:none;padding:0;display:inline-flex;align-items:center;gap:8px;font:inherit;letter-spacing:inherit;color:inherit}
 .kbdb-title .kbdb-rel>button svg{color:var(--kbdb-t3)}
 .kbdb-sub{margin:2px 0 0;color:var(--kbdb-t2);max-width:70ch}
-.kbdb-ph-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.kbdb-ph-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1 1 100%;order:3}
+.kbdb-ph-r>.kbdb-crumb{margin-inline-end:auto}
 .kbdb-built{display:inline-flex;align-items:center;gap:8px;color:var(--kbdb-t2);font-size:12px}
 .kbdb-dot{width:8px;height:8px;border-radius:50%;background:var(--kbdb-ok);flex:none;display:inline-block}
 .kbdb-dot.warn{background:var(--kbdb-warn)}.kbdb-dot.err{background:var(--kbdb-err)}
@@ -424,6 +423,9 @@ body[data-ds-dark-theme] .kbdb,[data-ds-dark-theme] .kbdb{--kbdb-s1:#3987e5;--kb
 @container kbdb (max-width:480px){
   .kbdb-grid .kbdb-w,.kbdb-grid .kbdb-w[data-w="12"]{grid-column:span 12}
   .kbdb-grid .kbdb-w[data-type="card"]{grid-column:span 6}
+  .kbdb-grid .kbdb-w[data-type="card"] .kbdb-wf{display:none}
+  .kbdb-grid .kbdb-w[data-type="card"] .kbdb-kpi{align-items:flex-start}
+  .kbdb-grid .kbdb-w[data-type="card"] .kbdb-kpi-v{font-size:24px}
   .kbdb-grid .kbdb-w[data-type="approvals"]{grid-row:span 4}
   .kbdb-cal{grid-template-columns:repeat(7,minmax(96px,1fr));overflow-x:auto}
   .kbdb-kan{grid-template-columns:repeat(var(--cols),minmax(150px,1fr));overflow-x:auto}
@@ -2849,17 +2851,18 @@ function DashboardsPage (props) {
   const sources = D ? model.sourcesOf(D) : []
 
   const header = screen === 'dash' && D !== null
-    ? h('header', { className: 'kbdb-ph' },
-      h('div', { className: 'kbdb-ph-l' },
-        h('div', { className: 'kbdb-crumb' }, h('button', { type: 'button', 'data-kb': 'crumb-gallery', onClick: toGallery }, pageName(), sug.length > 0 ? h('i', { className: 'kb-ping', role: 'img', 'aria-label': kt('Suggestions de Kaby à voir', 'Kaby suggestions to review') }) : null), h('span', null, '/'), h('span', null, D.name), dash.isDefault ? h('span', { className: 'kbdb-pill def' }, kt('Par défaut', 'Default')) : null),
-        h('h1', { className: 'kbdb-title' }, typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Home ? h(window.__KB_MODULE__.Home) : null, h('span', { className: 'kbdb-rel' },
+    ? h('header', { className: 'kbdb-ph kb6-headrow' },
+      h('div', { className: 'kb6-headcol' },
+        h('div', { className: 'kb6-titlerow' }, typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Home ? h(window.__KB_MODULE__.Home) : null, h('h1', { className: 'kb6-title kbdb-title' }, h('span', { className: 'kbdb-rel' },
           h('button', { type: 'button', 'aria-haspopup': 'listbox', 'aria-expanded': pop === 'switch', onClick: () => setPop(pop === 'switch' ? '' : 'switch') }, D.name, Ic('chev', 16)),
           pop === 'switch' ? h('div', { className: 'kbdb-pop', role: 'listbox' },
             h('span', { className: 'hd' }, kt('Tes dashboards', 'Your dashboards')),
             items.filter((d) => !d.archived && !d.hidden).map((d) => h('button', { key: d.id, type: 'button', className: 'o', role: 'option', 'aria-current': d.id === dash.id, onClick: async () => { await flush(); open(d.id) } }, d.name, h('span', { className: 'sub' }, d.widgets + ' ' + kt('widgets', 'widgets')))),
-            h('button', { type: 'button', className: 'o', onClick: toGallery }, kt('Tout voir et presets', 'See all and presets'))) : null)),
+            h('button', { type: 'button', className: 'o', onClick: toGallery }, kt('Tout voir et presets', 'See all and presets'))) : null))),
         D.desc !== '' ? h('p', { className: 'kbdb-sub' }, D.desc) : null),
+      typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Actions ? h(window.__KB_MODULE__.Actions, { id: 'dashboard:' + dash.id, title: kt('Dashboard : ', 'Dashboard: ') + D.name, target: bodyRef, ask: askImprove }) : null,
       h('div', { className: 'kbdb-ph-r' },
+        h('div', { className: 'kbdb-crumb' }, h('button', { type: 'button', 'data-kb': 'crumb-gallery', onClick: toGallery }, pageName(), sug.length > 0 ? h('i', { className: 'kb-ping', role: 'img', 'aria-label': kt('Suggestions de Kaby à voir', 'Kaby suggestions to review') }) : null), h('span', null, '/'), h('span', null, D.name), dash.isDefault ? h('span', { className: 'kbdb-pill def' }, kt('Par défaut', 'Default')) : null),
         h('span', { className: 'kbdb-built' }, h('span', { className: 'kbdb-dot live' }), kt('Rév. ', 'Rev. ') + dash.rev),
         h('span', { className: 'kbdb-rel' },
           h('button', { type: 'button', className: 'kbdb-btn', 'aria-haspopup': 'dialog', 'aria-expanded': pop === 'sources', onClick: () => setPop(pop === 'sources' ? '' : 'sources') }, Ic('db', 14), kt('Sources', 'Sources'), h('span', { style: { color: 'var(--kbdb-t3)' } }, sources.length)),
@@ -2874,9 +2877,7 @@ function DashboardsPage (props) {
             h('span', { className: 'hd' }, kt('Révisions', 'Revisions')),
             revs.length === 0 ? h('span', { className: 'foot' }, kt('Aucune révision.', 'No revisions.')) : revs.map((rv) => h('button', { key: rv.r, type: 'button', className: 'o', disabled: rv.r === dash.rev, onClick: async () => { setPop(''); const r = await api('POST', 'restore', { id: dash.id, rev: rv.r }); if (r.ok) { await load(dash.id); setTick((x) => x + 1); say(kt('Révision ', 'Revision ') + rv.r + kt(' restaurée.', ' restored.')) } } },
               'r' + rv.r + ' · ' + (rv.by === 'agent' ? kt('IA', 'AI') : (rv.by === 'preset' ? 'preset' : kt('toi', 'you'))), h('span', { className: 'sub' }, rv.what || '')))) : null),
-        h('button', { type: 'button', className: 'kbdb-btn', 'aria-pressed': edit, 'data-act': 'edit', onClick: () => setEdit((v) => !v) }, Ic('pencil', 14), edit ? kt('Terminé', 'Done') : kt('Modifier la mise en page', 'Edit layout')),
-        typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Comment ? h(window.__KB_MODULE__.Comment, { id: 'dashboard:' + dash.id, title: kt('Dashboard : ', 'Dashboard: ') + D.name, target: bodyRef }) : null,
-        h('button', { type: 'button', className: 'kbdb-btn primary', 'data-act': 'improve', onClick: askImprove }, Ic('spark', 14), kt('Demander à Kaby', 'Ask Kaby'))))
+        h('button', { type: 'button', className: 'kbdb-btn', 'aria-pressed': edit, 'data-act': 'edit', onClick: () => setEdit((v) => !v) }, Ic('pencil', 14), edit ? kt('Terminé', 'Done') : kt('Modifier la mise en page', 'Edit layout'))))
     // The gallery's header is the template of the other listing pages (title and sentence on the left, the primary action on
     // the right at the same height and size): `kb6-*` / `kb8-primary` belong to the core plugin's stylesheet, present in the
     // document where this page mounts. The page has no search, filter or order of its own, so the action stands where the
@@ -2885,6 +2886,7 @@ function DashboardsPage (props) {
       h('div', { className: 'kb6-headcol' },
         h('div', { className: 'kb6-titlerow' }, typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Home ? h(window.__KB_MODULE__.Home) : null, h('h1', { className: 'kb6-title' }, pageName()), typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-dashboards', lead: galleryLead(), title: pageName() }) : null),
         subFallback('kb8-sub', galleryLead())),
+      typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Actions ? h(window.__KB_MODULE__.Actions, { id: 'dashboards', title: pageName() }) : null,
       h('div', { className: 'kb6-headacts' },
         hiddenCount > 0 ? h('button', { type: 'button', className: 'kbdb-btn', 'aria-pressed': showHidden, onClick: () => setShowHidden((v) => !v) }, Ic('eyeoff', 14), kt('Masqués', 'Hidden'), h('span', { style: { color: 'var(--kbdb-t3)' } }, hiddenCount)) : null,
         h('button', { type: 'button', className: 'kb8-primary', 'data-act': 'create', onClick: askCreate }, Ic('spark', 14), kt('Créer un dashboard avec l’IA', 'Create a dashboard with AI'))))

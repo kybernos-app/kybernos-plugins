@@ -26,7 +26,7 @@ export function commentAgent (root, tell) {
   const nameOf = (el) => clean(el.getAttribute('aria-label') || el.getAttribute('alt') || el.getAttribute('placeholder') || el.innerText || el.getAttribute('title')) || el.tagName.toLowerCase()
   // the nearest title above it: « Total » says little, « Sales › Total » says where
   const within = (el) => { for (let e = el; e && e !== root.parentElement; e = e.parentElement) { const t = e.querySelector('h1,h2,h3,h4,[role=heading]'); if (t && t !== el && !el.contains(t)) return clean(t.innerText) } return '' }
-  const box = (r, css, text) => { const d = doc.createElement('div'); d.style.cssText = 'all:initial;position:fixed;box-sizing:border-box;' + css; d.textContent = text || ''; if (r) { d.style.left = r.left + 'px'; d.style.top = r.top + 'px' } layer.append(d); return d }
+  const box = (r, css, text) => { const d = doc.createElement('div'); d.style.cssText = 'all:initial;pointer-events:none;position:fixed;box-sizing:border-box;' + css; d.textContent = text || ''; if (r) { d.style.left = r.left + 'px'; d.style.top = r.top + 'px' } layer.append(d); return d }
   const draw = () => {
     frame = 0
     layer.replaceChildren()
@@ -40,13 +40,16 @@ export function commentAgent (root, tell) {
       if (r.width === 0 || r.bottom < 0 || r.top > view.innerHeight) continue
       const n = seen.get(el) || 0
       seen.set(el, n + 1)
-      box({ left: Math.max(2, Math.min(view.innerWidth - 24, r.right - 14 - n * 22)), top: Math.max(2, r.top - 8) }, 'min-width:20px;height:20px;padding:0 5px;border-radius:10px 10px 3px 10px;background:' + accent + ';color:var(--dsw-alias-label-primary-foreground,Canvas);font:650 11px/20px system-ui;text-align:center', String(p.n))
+      box({ left: Math.max(2, Math.min(view.innerWidth - 24, r.right - 14 - n * 22)), top: Math.max(2, r.top - 8) }, 'min-width:20px;height:20px;padding:0 5px;border-radius:10px 10px 3px 10px;background:' + accent + ';color:var(--kb-comment-ink,var(--dsw-alias-label-primary-foreground,Canvas));font:650 11px/20px system-ui;text-align:center', String(p.n))
     }
   }
   const later = () => { if (frame === 0) frame = view.requestAnimationFrame(draw) }
-  const over = (e) => { const el = solid(e.target); if (el !== hot) { hot = el; later() } }
-  const hold = (e) => { e.preventDefault(); e.stopImmediatePropagation() }
+  // the header of the page (its way home, « Done » itself) and the line of the remarks keep working while the person comments
+  const free = (e) => e.target.closest?.('[data-kb-uncommented]') != null
+  const over = (e) => { const el = free(e) ? null : solid(e.target); if (el !== hot) { hot = el; later() } }
+  const hold = (e) => { if (free(e)) return; e.preventDefault(); e.stopImmediatePropagation() }
   const click = (e) => {
+    if (free(e)) return
     hold(e)
     const el = solid(e.target)
     if (el === null) return
@@ -72,7 +75,7 @@ export function commentAgent (root, tell) {
 }
 
 /** Added at the end of the document of a frame we write ourselves (`srcdoc`). It obeys the page that holds it and nobody else. */
-export const FRAME_AGENT = '<script>(function(){if(parent===window)return;var set=(' + commentAgent.toString() + ')(document.documentElement,function(m){parent.postMessage({kbComment:m},"*")});addEventListener("message",function(e){var m=e.data&&e.data.kbCommentSet;if(e.source!==parent||!m)return;if(m.accent)document.documentElement.style.setProperty("--kb-comment-accent",m.accent);set({on:m.on===true,pins:Array.isArray(m.pins)?m.pins:[]});parent.postMessage({kbComment:{ready:true}},"*")});parent.postMessage({kbComment:{ready:true}},"*")})()<\/script>'
+export const FRAME_AGENT = '<script>(function(){if(parent===window)return;var set=(' + commentAgent.toString() + ')(document.documentElement,function(m){parent.postMessage({kbComment:m},"*")});addEventListener("message",function(e){var m=e.data&&e.data.kbCommentSet;if(e.source!==parent||!m)return;if(m.accent)document.documentElement.style.setProperty("--kb-comment-accent",m.accent);if(m.ink)document.documentElement.style.setProperty("--kb-comment-ink",m.ink);set({on:m.on===true,pins:Array.isArray(m.pins)?m.pins:[]});parent.postMessage({kbComment:{ready:true}},"*")});parent.postMessage({kbComment:{ready:true}},"*")})()<\/script>'
 
 const CHAT_MAX = 4000
 const KEEP = 100
@@ -112,19 +115,22 @@ const CSS = `
 .kbrq-pop textarea { box-sizing: border-box; width: 100%; min-height: 76px; padding: 9px 11px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-base); color: inherit; font: inherit; resize: vertical; }
 .kbrq-pop textarea:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
 .kbrq-shield { position: fixed; z-index: 2147482000; cursor: crosshair; box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary); }
-@media (max-width: 640px) { .kbrq-btn { min-height: 40px; } .kbrq-pop textarea { font-size: 16px; } .kbrq-host .kbrq-w { display: none; } .kbrq-host .kbrq-btn { position: relative; width: 40px; padding: 0; } .kbrq-host .kbrq-n { position: absolute; top: -5px; inset-inline-end: -5px; } .kbrq-strip { margin-inline: 8px; } }
+@media (max-width: 640px) { .kbrq-btn { min-height: 40px; } .kbrq-pop textarea { font-size: 16px; } .kbrq-host .kbrq-w { display: none; } .kbrq-host .kbrq-btn { position: relative; width: 44px; height: 44px; padding: 0; border-color: transparent; } .kbrq-host .kbrq-n { position: absolute; top: -5px; inset-inline-end: -5px; } .kbrq-strip { margin-inline: 8px; } }
 `
 const BUBBLE = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>'
 
 /**
- * Puts « Comment » in `host`. `target()` is what the person comments on: an element, or the frame of an app. `send(text)` opens the chat and answers false when it could not.
+ * Puts « Comment » in `host`. `target()` is what the person comments on: an element, or the frame of an app; without it, the page whose header (`.kb6-headrow`) holds the button. `send(text)` opens the chat and answers false when it could not.
  * Returns what takes everything away.
  */
-export function mountComments ({ host, target, id, title, kbe: say, send }) {
+export function mountComments ({ host, target: given, id, title, kbe: say, send }) {
   const kbe = (en, fr) => say(en, fr)
   const doc = host.ownerDocument
   const view = doc.defaultView
   if (!doc.getElementById('kbrq-css')) { const s = doc.createElement('style'); s.id = 'kbrq-css'; s.textContent = CSS; doc.head.append(s) }
+  const head = given ? null : host.closest('.kb6-headrow')
+  if (head !== null) head.dataset.kbUncommented = ''
+  const target = given || (() => (head === null ? null : head.parentElement))
   const key = 'kb-app-review-v1:' + id
   let notes = []
   try { const v = JSON.parse(view.localStorage.getItem(key)); if (Array.isArray(v)) notes = v.filter((n) => n && typeof n.text === 'string').map((n) => ({ label: n.point || '', ...n })) } catch (e) { /* none kept */ }
@@ -139,6 +145,7 @@ export function mountComments ({ host, target, id, title, kbe: say, send }) {
   const button = (text, run, cls) => { const b = el('button', 'kbrq-btn' + (cls ? ' ' + cls : ''), text); b.type = 'button'; b.onclick = run; return b }
   const strip = el('section', 'kbrq-strip')
   strip.dataset.kb = 'screen-comments'
+  strip.dataset.kbUncommented = ''
   strip.setAttribute('aria-label', kbe('Comments', 'Commentaires'))
   const main = button('', () => toggle())
   main.dataset.kb = 'comments-mode'
@@ -146,11 +153,11 @@ export function mountComments ({ host, target, id, title, kbe: say, send }) {
   host.append(main)
   const kept = () => notes.filter((n) => !n.sent)
   const isFrame = () => where !== null && where.tagName === 'IFRAME'
-  const accent = () => view.getComputedStyle(doc.body).getPropertyValue('--dsw-alias-brand-primary').trim()
+  const colour = (name) => view.getComputedStyle(doc.body).getPropertyValue(name).trim()
 
   const sync = () => {
     const pins = kept().map((n, i) => ({ path: n.path, label: n.label, n: i + 1 })).filter((p) => p.path !== undefined)
-    if (isFrame()) { if (where.contentWindow) where.contentWindow.postMessage({ kbCommentSet: { on, pins, accent: accent() } }, '*') } else if (set !== null) set({ on, pins })
+    if (isFrame()) { if (where.contentWindow) where.contentWindow.postMessage({ kbCommentSet: { on, pins, accent: colour('--dsw-alias-brand-primary'), ink: colour('--dsw-alias-label-primary-foreground') } }, '*') } else if (set !== null) set({ on, pins })
   }
   const draw = () => {
     const list = kept()
@@ -179,7 +186,8 @@ export function mountComments ({ host, target, id, title, kbe: say, send }) {
       strip.append(ol)
     }
     const beside = target()
-    if (beside && !strip.isConnected) beside.before(strip)
+    if (beside && !strip.isConnected) { if (head !== null) head.after(strip); else (beside.closest('.kb-pin-framewrap') || beside).before(strip) } // what is laid over a frame moves with it
+    if (shield !== null) shield.place() // the line grew or shrank: the frame moved
   }
   const deliver = (list) => {
     const { text, taken } = compose(title, list, kbe)

@@ -22,6 +22,7 @@
       "kybernos-plugin"
     ],
     "kb6": [
+      "kybernos-cloud",
       "kybernos-composio",
       "kybernos-db",
       "kybernos-mobile",

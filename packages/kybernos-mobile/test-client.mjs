@@ -990,7 +990,7 @@ console.log('a new chat on the phone never stays dead (the engine greys the comp
   check('several, no chat, none called Kaby: the newest', T.homeTarget([ws('b', 'One', [], '2026-11-01T00:00:00Z'), ws('c', 'Two', [], '2026-11-05T00:00:00Z')], {}) === 'c')
   check('none: no target', T.homeTarget([], {}) === null)
   // the runner, on a fake clock and a fake page
-  const run = (eng, { choosing = false, drawerDialog = false, drawerOpen = false, dom = null, noService = false, page = {} } = {}) => {
+  const run = (eng, { choosing = false, drawerDialog = false, drawerOpen = false, dom = null, noService = false, away = false, page = {} } = {}) => {
     let clock = 0
     const lineEls = []
     const card = { parentNode: { insertBefore: (el) => { lineEls.push(el) } } }
@@ -999,7 +999,7 @@ console.log('a new chat on the phone never stays dead (the engine greys the comp
       visibilityState: 'visible',
       addEventListener () {}, removeEventListener () {},
       createElement: () => ({ attrs: {}, setAttribute (k, v) { this.attrs[k] = v }, addEventListener (ev, fn) { this.click = fn }, remove () { const i = lineEls.indexOf(this); if (i >= 0) lineEls.splice(i, 1) } }),
-      querySelectorAll: (sel) => (sel === '[role="dialog"], [role="menu"], [role="listbox"]' ? (choosing === true ? [{ getBoundingClientRect: () => ({ left: 50, right: 350, top: 100, bottom: 300, width: 300, height: 200 }) }] : drawerDialog === true ? [{ getBoundingClientRect: () => ({ left: -357, right: 0, top: 0, bottom: 757, width: 357, height: 757 }) }] : []) : []),
+      querySelectorAll: (sel) => (sel === '.kb-home, .khh' ? (away ? [{ getBoundingClientRect: () => ({ width: 44, height: 44 }) }] : []) : sel === '[role="dialog"], [role="menu"], [role="listbox"]' ? (choosing === true ? [{ getBoundingClientRect: () => ({ left: 50, right: 350, top: 100, bottom: 300, width: 300, height: 200 }) }] : drawerDialog === true ? [{ getBoundingClientRect: () => ({ left: -357, right: 0, top: 0, bottom: 757, width: 357, height: 757 }) }] : []) : []),
       querySelector: (sel) => {
         if (sel === '[data-slot="root"] > div') return { hasAttribute: () => drawerOpen !== true }
         if (sel === '[' + T.HOME_LINE_ATTR + ']') return lineEls[0] || null
@@ -1035,10 +1035,10 @@ console.log('a new chat on the phone never stays dead (the engine greys the comp
     t.r.stop()
   }
   // a computer that restarts its engine just after its first page: the lists never load, and the page opens itself again once the computer answers
-  const restarted = async ({ answers = 200, redirected = false, href = 'https://lea.example/' } = {}) => {
+  const restarted = async ({ away = false, answers = 200, redirected = false, href = 'https://lea.example/' } = {}) => {
     const seen = { asked: 0, opened: [], bar: href }
     const eng = engine({ items: [ws('a', 'Kaby')], wphase: 'loading' })
-    const t = run(eng, { dom: true, page: { history: { state: null, replaceState: (s, x, u) => { seen.bar = u } }, location: { href, pathname: '/', replace: (u) => seen.opened.push(u) }, fetch: async () => { seen.asked += 1; return { ok: answers === 200, status: answers, redirected } } } })
+    const t = run(eng, { dom: true, away, page: { history: { state: null, replaceState: (s, x, u) => { seen.bar = u } }, location: { href, pathname: '/', replace: (u) => seen.opened.push(u) }, fetch: async () => { seen.asked += 1; return { ok: answers === 200, status: answers, redirected } } } })
     t.advance(18000); seen.early = seen.asked
     for (let i = 0; i < 4; i += 1) { t.advance(3000); await new Promise((resolve) => setImmediate(resolve)) }
     t.r.stop()
@@ -1047,6 +1047,8 @@ console.log('a new chat on the phone never stays dead (the engine greys the comp
   {
     const up = await restarted()
     check('the lists never loaded: after 20 s dead the page asks whether the computer answers, and opens itself again, counted', up.early === 0 && up.opened[0] === '/?kb-again=1', up)
+    const module = await restarted({ away: true })
+    check('someone in a module is never thrown out of it', module.asked === 0 && module.opened.length === 0, module)
     const third = await restarted({ href: 'https://lea.example/?kb-again=3' })
     check('never more than three times, and the count leaves the address', third.opened.length === 0 && third.bar === '/', third)
     const down = await restarted({ answers: 503 })

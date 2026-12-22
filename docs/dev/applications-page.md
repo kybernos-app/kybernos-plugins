@@ -32,16 +32,19 @@ Contacts have one screen, the CRM: when the CRM is linked to an app and present 
 One header, whatever the plugin that draws it: the way home (nine dots), the title, then « Comment », « Ask Kaby » and « ⋯ » at the right. Under it one bar: search, favourites, view switch,
 filters and sort at the left; the page's own buttons at the right (`KbToolbar` with `page: true`; `viewSwitch` and `tools` take the saved views and the filters of a table).
 
-The core gives the shared parts as `window.__KB_MODULE__ = { Home, Comment }`:
+The core gives the shared parts as `window.__KB_MODULE__ = { Home, Comment, Actions }`:
 
 - `Home`: the nine dots; opens this page. A header draws it first in its title row, and draws its own arrow only when it is missing (an older core).
 - `Comment({ id, title, target })`: « Comment » on a screen that is not a table. `target` is a React ref: an element, or the frame of an app. `launcher/comments.js` draws it.
+- `Actions({ id, title, target, ask })`: « Comment » and « Ask Kaby » together, at the end of the header of a page that has no table. Without `target` the page that holds the header is commented.
+  `[data-kb-uncommented]` marks what must keep working while commenting (the header, the list of remarks).
 
 « Comment » is one gesture everywhere: press it (or C), click what should change, write, « Send to Kaby » or « Keep for later », « Done » (or Escape) to leave. On a table the remark sits on the
 row and Kaby answers there (kybernos-db, `useComments`). On another screen the remarks are kept in the browser and « Send » opens a chat with them written in it. In a frame we write ourselves
 (`srcdoc`) `FRAME_AGENT` names the thing that was clicked; in an app on its own server only the place of the click is known.
 
 The CRM wears the colours of the chosen theme: the page around it sends them (`tokens` of the `kb-theme` message).
+A mock-up wears them too, and its own title, back arrow and « Comment » are hidden (`worn` in `launcher/demos.js`). A new mock-up lands on the page of the others.
 
 ## Widgets
 

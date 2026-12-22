@@ -1954,8 +1954,10 @@
               // The empty « Yours » tab already shows the home the « ? » would open: there the button would do nothing visible, so it is not drawn (UJ-15).
               // On a phone the home below is cut down to its three doors and its button, and the words that were around them wait behind this « ? ».
               (list.length === 0 && section === 'yours' ? (kbOnPhone() ? kbPagePill('automations', kbt('tasks.subtitle'), kbDomainTitle('tasks', kbt('tasks.title'))) : null) : h(KbHelpButton, { open: guide === true, dataKb: 'automation-help', title: kbt('tasks.help'), onClick: () => setGuide(guide === false) })))),
+          h(KbModuleActions, { id: 'tasks', title: kbDomainTitle('tasks', kbt('tasks.title')) }),
           (list.length > 0 && section === 'yours'
             ? h(KbToolbar, {
+              page: true,
               state: tbAutoView,
               onUpdate: onAutoUpdate,
               views: ['columns', 'calendar', 'cards', 'list'],

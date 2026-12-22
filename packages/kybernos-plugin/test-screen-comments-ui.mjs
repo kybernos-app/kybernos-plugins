@@ -29,3 +29,10 @@ test('each mock-up has its page', () => {
   assert.equal(new Set(DEMOS.map((d) => d.id)).size, DEMOS.length)
   for (const d of DEMOS) assert.ok(readFileSync(new URL('./launcher/demo/' + d.id + '.html', import.meta.url), 'utf8').length > 500, d.id)
 })
+
+test('a mock-up wears the theme and shows one title, one « Comment »', () => {
+  const src = readFileSync(new URL('./launcher/demos.js', import.meta.url), 'utf8')
+  assert.match(src, /worn\(tokens\)/)
+  const ui = readFileSync(new URL('./launcher/comments.js', import.meta.url), 'utf8')
+  assert.match(ui, /data-kb-uncommented|kbUncommented/)
+})

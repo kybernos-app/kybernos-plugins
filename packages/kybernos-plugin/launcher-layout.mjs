@@ -159,10 +159,10 @@ export function forPhone (wide) {
   return { pages: grown(Array.from(pages, (x) => x ?? { name: '' }), items), items, dock: wide.dock.slice(0, cols) }
 }
 
-/** The apps never seen before land at the first free place; the ones the person took off stay off. */
-export function withNew (scr, cols, ids, seen) {
+/** The apps never seen before land at the first free place (the mock-ups, `apart`, on the page of the others); the ones the person took off stay off. */
+export function withNew (scr, cols, ids, seen, apart = []) {
   const known = new Set(seen); const on = appsOn(scr)
-  return ids.filter((id) => !known.has(id) && !on.has(id)).reduce((s, id) => add(s, cols, { id, k: 'app' }), scr)
+  return ids.filter((id) => !known.has(id) && !on.has(id)).reduce((s, id) => add(s, cols, { id, k: 'app' }, apart.includes(id) ? Math.max(0, s.items.find((i) => i.k === 'app' && apart.includes(i.id) && i.id !== id)?.p ?? 0) : 0), scr)
 }
 
 function text (v) { return typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 40) : '' }

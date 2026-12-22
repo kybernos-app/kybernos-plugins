@@ -330,8 +330,9 @@
           h('div', { className: 'kb6-headcol' },
             h('div', { className: 'kb6-titlerow' }, h(KbHomeButton), h('h1', { className: 'kb6-title' }, kbDomainTitle('projects', kbt('kbui.projects'))), kbPagePill('workspaces', kbt('kbui.project.holds'), kbDomainTitle('projects', kbt('kbui.projects')))),
             kbSubFallback('kb8-sub', kbt('kbui.project.holds'))),
+          h(KbModuleActions, { id: 'projects', title: kbDomainTitle('projects', kbt('kbui.projects')) }),
           (items.length > 0
-            ? h(KbToolbar, { state: tbProjectsView, onUpdate: onProjectsUpdate, searchPlaceholder: kbt('kbui.search.project'), sortOptions: [{ id: 'name', label: kbt('kbui.sort.az') }, { id: 'threads', label: kbt('kbui.sort.mostthreads') }, { id: 'deliverables', label: kbt('kbui.sort.mostdeliverables') }], total: items.length, shown: projectsVisible.length, trailing: h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, archToggleBtn, projCreateBtn) })
+            ? h(KbToolbar, { page: true, state: tbProjectsView, onUpdate: onProjectsUpdate, searchPlaceholder: kbt('kbui.search.project'), sortOptions: [{ id: 'name', label: kbt('kbui.sort.az') }, { id: 'threads', label: kbt('kbui.sort.mostthreads') }, { id: 'deliverables', label: kbt('kbui.sort.mostdeliverables') }], total: items.length, shown: projectsVisible.length, trailing: h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, archToggleBtn, projCreateBtn) })
             : h('div', { className: 'kb6-headacts' }, archToggleBtn, projCreateBtn))),
         (projCreateErr !== null
           ? h('div', { role: 'alert', className: 'kb8-sub', 'data-kb': 'project-create-error', style: { color: 'var(--dsw-alias-state-error-primary)' } }, kbt('kbui.error') + projCreateErr)

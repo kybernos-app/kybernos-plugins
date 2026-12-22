@@ -3685,14 +3685,14 @@ ${PADLOCK_CSS}
     /** A tap this soon after the list moved was meant for what was there before (a thumb on a phone). */
     const APPROVALS_STILL_MS = 400
     const APPROVALS_CSS = `
-.kbap{color:var(--dsw-alias-label-primary);font-size:13.5px;line-height:1.5;display:flex;flex-direction:column;gap:14px;min-width:0;max-width:860px;margin:0 auto;width:100%}
+.kbap{color:var(--dsw-alias-label-primary);font-size:13.5px;line-height:1.5;display:flex;flex-direction:column;gap:14px;min-width:0;width:100%}
+.kbap>:not(.kb6-headrow){max-width:860px}
 .kbap *{box-sizing:border-box}
 .kbap button,.kbap input{font:inherit}
 .kbap p,.kbap h1,.kbap h2,.kbap dl,.kbap dd,.kbap ol{margin:0;padding:0}
 .kbap ol{list-style:none;display:flex;flex-direction:column;gap:12px}
 .kbap :focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
 .kbap-mut{color:var(--dsw-alias-label-secondary)}
-.kbap-head{display:flex;align-items:center;gap:10px;min-width:0}
 .kbap-tabs{display:flex;gap:6px;flex-wrap:wrap}
 .kbap-tab{min-height:34px;padding:0 13px;border-radius:17px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
 .kbap-tab[aria-selected="true"]{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-weight:600}
@@ -3893,7 +3893,7 @@ ${PADLOCK_CSS}
         const none = (b, text) => h('p', { className: 'kbap-mut', 'data-kb': 'approvals-empty' }, filtered(b) ? fe('Rien ne correspond à ta recherche ou à tes filtres.', 'Nothing matches your search or filters.') : text)
         const done = data === null ? [] : data.done
         return h('div', { className: 'kbap', 'data-kb': 'approvals-page' },
-          h('div', { className: 'kbap-head' }, typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Home ? h(window.__KB_MODULE__.Home) : null, pageHead({ as: 'h1', className: 'kb6-title', title: fe('À valider', 'To approve') })),
+          h('header', { className: 'kb6-headrow' }, h('div', { className: 'kb6-headcol' }, h('div', { className: 'kb6-titlerow' }, typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Home ? h(window.__KB_MODULE__.Home) : null, pageHead({ as: 'h1', className: 'kb6-title', title: fe('À valider', 'To approve') }))), typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Actions ? h(window.__KB_MODULE__.Actions, { id: 'approvals', title: fe('À valider', 'To approve') }) : null),
           h('p', { className: 'kbap-mut' }, fe('Tout ce qui attend ta réponse, quel que soit le module. Tu lis exactement ce qui partira, puis tu décides.', 'Everything that waits for your answer, whatever the module. You read exactly what will be sent, then you decide.')),
           h('div', { className: 'kbap-tabs', role: 'tablist' }, tabs.map(([id, label, n]) => h('button', { key: id, type: 'button', role: 'tab', className: 'kbap-tab', 'data-kb': 'approvals-tab-' + id, 'aria-selected': tab === id ? 'true' : 'false', onClick: () => setTab(id) }, label, n > 0 ? h('span', { className: 'kbap-n' }, n) : null))),
           h('div', { role: 'status', 'aria-live': 'polite' }, note !== '' ? h('p', { className: 'kbap-note', 'data-kb': 'approvals-note' }, note) : null),

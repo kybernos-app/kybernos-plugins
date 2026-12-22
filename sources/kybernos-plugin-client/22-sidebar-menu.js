@@ -448,7 +448,7 @@
     }
     try { if (typeof window !== 'undefined') window.__KB_OPEN__ = kbOpenPage } catch (e) { /* outside a browser */ }
     // <kb-module-bar>
-    // What every module has in its header, whatever the plugin that draws it: window.__KB_MODULE__ = { Home, Comment } (docs/dev/applications-page.md).
+    // What every module has in its header, whatever the plugin that draws it: window.__KB_MODULE__ = { Home, Comment, Actions } (docs/dev/applications-page.md).
     // Home: the way back to the Applications page. Comment: « Comment » on a screen that is not a table (launcher/comments.js, served by the host: client.js is at its 4 MB cap).
     const KbHomeButton = () => h('button', { type: 'button', className: 'kb-home', 'data-kb': 'module-home', title: kbe('Home: all the applications', 'Home : toutes les applications'), 'aria-label': kbe('Home: all the applications', 'Home : toutes les applications'), onClick: () => window.__KB_OPEN__({ view: 'applications' }) },
       h('svg', { width: 18, height: 18, viewBox: '0 0 18 18', fill: 'currentColor', 'aria-hidden': 'true' }, [3, 9, 15].map((y) => [3, 9, 15].map((x) => h('circle', { key: x + '-' + y, cx: x, cy: y, r: 1.9 })))))
@@ -460,12 +460,16 @@
       React.useEffect(() => {
         let off = null
         let live = true
-        kbCommentsLoad().then((m) => { if (live && host.current !== null) off = m.mountComments({ host: host.current, target: () => now.current.target.current, id: props.id, title: props.title, kbe, send: (text) => window.__KB_OPEN__.chat(text) }) }, () => { /* an older host: no button */ })
+        kbCommentsLoad().then((m) => { if (live && host.current !== null) off = m.mountComments({ host: host.current, target: props.target ? () => now.current.target.current : undefined, id: props.id, title: props.title, kbe, send: (text) => window.__KB_OPEN__.chat(text) }) }, () => { /* an older host: no button */ })
         return () => { live = false; if (off !== null) off() }
       }, [props.id, props.title, props.version])
       return h('span', { ref: host })
     }
-    try { if (typeof window !== 'undefined') window.__KB_MODULE__ = { Home: KbHomeButton, Comment: KbScreenComment } } catch (e) { /* outside a browser */ }
+    /** The two buttons at the right of the header of a page (`.kb6-headrow`): « Comment » and « Ask Kaby ». On a phone they are icons in the title band. `ask`: the page's own way of asking. */
+    const KbModuleActions = ({ id, title, target, ask }) => h('div', { className: 'kb-modacts', 'data-kb': 'module-actions' },
+      h(KbScreenComment, { id: 'page:' + id, title, target }),
+      h('button', { type: 'button', className: 'kb-ask', 'data-kb': 'module-ask', title: kbe('Ask Kaby', 'Demander à Kaby'), 'aria-label': kbe('Ask Kaby', 'Demander à Kaby'), onClick: ask || (() => window.__KB_OPEN__.chat(kbe('About the page “' + title + '”: ', 'À propos de la page « ' + title + ' » : '))) }, Icon('sparkles', 15), h('span', null, kbe('Ask Kaby', 'Demander à Kaby'))))
+    try { if (typeof window !== 'undefined') window.__KB_MODULE__ = { Home: KbHomeButton, Comment: KbScreenComment, Actions: KbModuleActions } } catch (e) { /* outside a browser */ }
     // </kb-module-bar>
     // <kb-domain-menu>
     // The wording of the Kybernos menu follows the person's field of work (docs/dev/domain-packs.md): the labels the domain pack gives and the rows

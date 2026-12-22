@@ -29,18 +29,21 @@ export const demoSrc = (d) => 'data:image/svg+xml,' + encodeURIComponent(d.art)
 let shared = null
 const text = async (file) => { const r = await fetch(BASE + file, { credentials: 'same-origin' }); if (!r.ok) throw Error(file); return r.text() }
 const POLICY = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:"
+/** What the page around a mock-up already has goes (its title, its way back, its « Comment »), and it wears the theme chosen in Settings. */
+const worn = (tokens) => '<style>main>header>:is(h1,.back,.cbt),aside>.brand,aside .foot>a[href="Main.dc.html"]{display:none!important}main>header{justify-content:flex-start}main>header>.btn.p{margin-inline-start:auto}.k{' +
+  Object.entries(tokens).filter(([k, v]) => /^[\w-]+$/.test(k) && /^[#\w(),.%/ -]+$/.test(v)).map(([k, v]) => '--' + k + ':' + v + '!important;').join('') + (tokens.accent ? '--accent-soft:color-mix(in srgb,var(--accent) 12%,transparent)!important' : '') + '}</style>'
 /** The whole document of a mock-up, for the `srcdoc` of its frame. */
-export async function demoPage (id, dark) {
+export async function demoPage (id, dark, tokens = {}) {
   shared ??= Promise.all([text('demo.css'), text('demo.js')])
   let parts
   try { parts = await shared } catch (e) { shared = null; throw e }
   const own = await text(id + '.html')
-  return '<!doctype html><html lang="fr" data-theme="' + (dark ? 'dark' : 'light') + '"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="' + POLICY + '"><style>' + parts[0] + '</style><div id="demo"></div><script>' + parts[1] + '</script>' + own + FRAME_AGENT
+  return '<!doctype html><html lang="fr" data-theme="' + (dark ? 'dark' : 'light') + '"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="' + POLICY + '"><style>' + parts[0] + '</style><div id="demo"></div><script>' + parts[1] + '</script>' + own + worn(tokens) + FRAME_AGENT
 }
 
 const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '') // the name of a page holds no accent
 
-export function makeDemo ({ React, kbe: say, Comment = null }) {
+export function makeDemo ({ React, kbe: say, Comment = null, tokens = () => ({}) }) {
   const kbe = (en, fr) => say(en, fr)
   const h = React.createElement
   /** One mock-up over the whole page, always under the line that says what it is. */
@@ -51,7 +54,7 @@ export function makeDemo ({ React, kbe: say, Comment = null }) {
     React.useEffect(() => {
       let on = true
       setDoc(null)
-      demoPage(id, document.body.hasAttribute('data-ds-dark-theme')).then((t) => { if (on) setDoc(t) }, () => { if (on) setDoc('') })
+      demoPage(id, document.body.hasAttribute('data-ds-dark-theme'), tokens()).then((t) => { if (on) setDoc(t) }, () => { if (on) setDoc('') })
       const go = (e) => {
         if (e.source !== frame.current?.contentWindow || typeof e.data?.kbDemo !== 'string') return
         const to = DEMOS.find((d) => (d.page ?? plain(d.fr)) === e.data.kbDemo)
@@ -65,7 +68,7 @@ export function makeDemo ({ React, kbe: say, Comment = null }) {
       h('header', null, h('button', { type: 'button', className: 'kb-home', 'data-kb': 'module-home', autoFocus: true, title: kbe('Home: all the applications', 'Home : toutes les applications'), 'aria-label': kbe('Home: all the applications', 'Home : toutes les applications'), onClick: close }, h('svg', { width: 18, height: 18, viewBox: '0 0 18 18', fill: 'currentColor', 'aria-hidden': 'true' }, [3, 9, 15].flatMap((y) => [3, 9, 15].map((x) => h('circle', { key: x + '-' + y, cx: x, cy: y, r: 1.9 }))))), h('h1', { className: 'kb6-title' }, name), h('span', { className: 'khh-tag' }, kbe('Mock-up', 'Maquette')),
         h('p', null, kbe('This module is not built yet. The figures are invented and nothing is saved.', 'Ce module n’est pas encore développé. Les chiffres sont inventés et rien n’est enregistré.')), h('span', { className: 'khh-gap' }),
         Comment && doc ? h(Comment, { id: 'demo:' + id, title: kbe('Mock-up: ' + demo.en, 'Maquette : ' + demo.fr), target: frame }) : null,
-        chat ? h('button', { type: 'button', className: 'khh-btn main', onClick: () => chat(kbe('About the “' + demo.en + '” mock-up of the Applications page: here is what I want to change or add before it is built: ', 'À propos de la maquette « ' + demo.fr + ' » de la page Applications, voici ce que je veux changer ou ajouter avant qu’elle soit développée : ')) }, kbe('Ask Kaby', 'Demander à Kaby')) : null),
+        chat ? h('button', { type: 'button', className: 'kb-ask', 'data-kb': 'module-ask', 'aria-label': kbe('Ask Kaby', 'Demander à Kaby'), onClick: () => chat(kbe('About the “' + demo.en + '” mock-up of the Applications page: here is what I want to change or add before it is built: ', 'À propos de la maquette « ' + demo.fr + ' » de la page Applications, voici ce que je veux changer ou ajouter avant qu’elle soit développée : ')) }, h('svg', { width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinejoin: 'round', 'aria-hidden': 'true' }, h('path', { d: 'M12 4l2 6 6 2-6 2-2 6-2-6-6-2 6-2z' })), h('span', null, kbe('Ask Kaby', 'Demander à Kaby'))) : null),
       doc === '' ? h('p', { className: 'khh-note', role: 'alert' }, kbe('The mock-up could not be read. Go back and try again.', 'La maquette n’a pas pu être lue. Reviens en arrière et réessaie.'))
         : doc === null ? null : h('iframe', { ref: frame, title: name, sandbox: 'allow-scripts', srcDoc: doc }))
   }

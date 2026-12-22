@@ -1,7 +1,7 @@
 /* The Applications page arranged like a phone (launcher/home.js). Everything is under .khh; the colours are the ones of the shell. */
 .khh { --bg: var(--dsw-alias-bg-base); --surface: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base)); --line: var(--dsw-alias-border-l2); --soft: var(--dsw-alias-label-secondary); --accent: var(--dsw-alias-brand-primary); --on-accent: var(--dsw-alias-label-primary-foreground, #fff); position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; overflow: hidden; color: var(--dsw-alias-label-primary); background: var(--bg); background-position: center; background-size: cover; font: inherit; font-size: 14px; }
 .khh *, .khh *::before, .khh *::after { box-sizing: border-box; }
-.khh button { border: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+:where(.khh) button { border: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .khh button:disabled { cursor: default; }
 .khh :is(button, input, [data-item]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .khh :is(h2, h3, p) { margin: 0; font-size: 16px; font-weight: 650; }
@@ -118,7 +118,8 @@
 
 /* A mock-up over the page (demos.js). */
 .khh-demo { position: absolute; z-index: 45; inset: 0; display: flex; flex-direction: column; background: var(--bg); }
-.khh-demo > header { flex-wrap: wrap; }
+.khh .khh-demo > header { min-height: 80px; padding: 24px 28px 12px; }
+.khh-demo > header > p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .khh-demo iframe { flex: 1; width: 100%; min-height: 0; border: 0; }
 .khh-tag { padding: 2px 9px; border-radius: 99px; background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 24%, var(--bg)); color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 650; }
 
@@ -130,6 +131,12 @@
 .khh.pic .khh-dock:not(.none) { border-color: rgb(255 255 255 / .2); background: rgb(255 255 255 / .24); backdrop-filter: blur(14px); color: #fff; }
 
 /* The phone. */
+@media (max-width: 600px) {
+  .khh-demo { padding-top: 8px; }
+  .khh .khh-demo > header { position: fixed; z-index: 3; top: 0; left: 0; right: 0; flex-wrap: nowrap; gap: 4px; height: calc(56px + var(--kb-sat, env(safe-area-inset-top, 0px))); min-height: 0; padding: var(--kb-sat, env(safe-area-inset-top, 0px)) 8px 0 52px; }
+  .khh-demo > header > p { display: none; }
+  .khh .khh-demo > header > h1.kb6-title { margin: 0 !important; min-width: 0; overflow: hidden; font-size: 16px; text-overflow: ellipsis; white-space: nowrap; }
+}
 .khh.m header { gap: 6px; min-height: 52px; padding: 6px 12px; }
 .khh.m.ed header h2 { display: none; }
 .khh.m .khh-page { padding: 8px 8px 0; }

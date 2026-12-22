@@ -887,7 +887,7 @@
 `
     // The page arranged like a phone (launcher/, served by the host: client.js is at its 4 MB cap). While it loads: nothing; if it cannot load: the list below, as before.
     let kbHome = null
-    const kbHomeLoad = () => (kbHome !== null ? Promise.resolve(kbHome) : Promise.all([import('/kybernos-technique/launcher/home.js'), import('/kybernos-technique/launcher/demos.js')]).then(([m, d]) => (kbHome = { Home: m.makeHome({ React, kbe }), Demo: d.makeDemo({ React, kbe, Comment: KbScreenComment }), DEMOS: d.DEMOS, demoSrc: d.demoSrc })))
+    const kbHomeLoad = () => (kbHome !== null ? Promise.resolve(kbHome) : Promise.all([import('/kybernos-technique/launcher/home.js'), import('/kybernos-technique/launcher/demos.js')]).then(([m, d]) => (kbHome = { Home: m.makeHome({ React, kbe }), Demo: d.makeDemo({ React, kbe, Comment: KbScreenComment, tokens: kbPinTokens }), DEMOS: d.DEMOS, demoSrc: d.demoSrc })))
     const kbSvgSrc = (svg) => 'data:image/svg+xml,' + encodeURIComponent(svg)
     const KbLauncher = () => {
       const pins = useKbPinnedApps()
@@ -900,6 +900,13 @@
       })
       const [detail, show] = React.useState(null)
       const [demo, showDemo] = React.useState(null)
+      // « Applications » in the menu, from inside a mock-up: back to the page
+      React.useEffect(() => {
+        if (demo === null) return undefined
+        const back = (e) => { if (e.target instanceof Element && e.target.closest('[data-kb-row="applications"]') !== null) showDemo(null) }
+        document.addEventListener('click', back, true)
+        return () => document.removeEventListener('click', back, true)
+      }, [demo])
       const [down, offline] = React.useState(false)
       const [tiles, setTiles] = React.useState(kbLauncherTiles.list)
       const [empty, setEmpty] = React.useState([])
@@ -1057,7 +1064,9 @@
             : null)
       } catch (e) { return null }
     }
-    const KB_PIN_TOKENS = { bg: '--dsw-alias-bg-base', surface: '--dsw-alias-bg-layer-1', 'surface-2': '--dsw-alias-bg-layer-2', 'surface-hover': '--dsw-alias-bg-layer-3', border: '--dsw-alias-border-l1', 'border-strong': '--dsw-alias-border-l2', ink: '--dsw-alias-label-primary', 'ink-2': '--dsw-alias-label-secondary', 'ink-3': '--dsw-alias-label-secondary', accent: '--dsw-alias-brand-primary' }
+    const KB_PIN_TOKENS = { bg: '--dsw-alias-bg-base', surface: '--dsw-alias-bg-layer-1', 'surface-2': '--dsw-alias-bg-layer-2', 'surface-hover': '--dsw-alias-bg-layer-3', border: '--dsw-alias-border-l1', 'border-strong': '--dsw-alias-border-l2', ink: '--dsw-alias-label-primary', 'ink-2': '--dsw-alias-label-secondary', 'ink-3': '--dsw-alias-label-secondary', accent: '--dsw-alias-brand-primary', 'accent-ink': '--dsw-alias-label-primary-foreground' }
+    /** The colours of the theme chosen in Settings, under the names our own pages in a frame use (the CRM, the mock-ups). */
+    const kbPinTokens = () => { const css = getComputedStyle(document.body); return Object.fromEntries(Object.entries(KB_PIN_TOKENS).map(([k, v]) => [k, css.getPropertyValue(v).trim()])) }
     const KbPinnedAppView = () => {
       try {
         kbPinnedEnsureCss()
@@ -1085,9 +1094,7 @@
           const send = () => {
             const css = getComputedStyle(document.body)
             const color = css.getPropertyValue('--kb8-acc').trim()
-            // `tokens`: the colours of the theme chosen in Settings, for a page of ours to wear (the CRM)
-            const tokens = isLocalRaw ? Object.fromEntries(Object.entries(KB_PIN_TOKENS).map(([k, v]) => [k, css.getPropertyValue(v).trim()])) : undefined
-            frame.contentWindow?.postMessage({ type:'kb-theme', theme:kbThemeNow(), accent:/^#[0-9a-f]{6}$/i.test(color) ? color : '' , review:true, tokens }, '*')
+            frame.contentWindow?.postMessage({ type:'kb-theme', theme:kbThemeNow(), accent:/^#[0-9a-f]{6}$/i.test(color) ? color : '' , review:true, tokens: isLocalRaw ? kbPinTokens() : undefined }, '*')
           }
           const observer = new MutationObserver(send)
           for (const root of [document.documentElement, document.body]) observer.observe(root, { attributes:true, attributeFilter:['class','style','data-ds-dark-theme','data-kb-theme'] })
@@ -1248,7 +1255,7 @@
           } catch (e) { /* ignore popup errors */ }
         }
         const topIcon = (name) => h('span', { className: 'kb-pin-topico', 'aria-hidden': 'true' }, Icon(name, 16))
-        return h('div', { className: 'kb-pin-canvas', 'data-kb': 'pinned-app-canvas' },
+        return h('div', { className: 'kb-pin-canvas', 'data-kb-pw-full': '', 'data-kb': 'pinned-app-canvas' },
           h('div', { className: 'kb-pin-topbar' },
             h('div', { className: 'kb-pin-topbar-left' },
               h(KbHomeButton),

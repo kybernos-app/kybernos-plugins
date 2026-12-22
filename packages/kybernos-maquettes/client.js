@@ -736,11 +736,12 @@ window.__ModuleLoader__.load({
             await open({ id: s0.id, name: s0.name, dir: s0.dir }, s0.page)
           }
 
-          const title = h('header', { className: 'kb6-headrow' }, h('div', { className: 'kb6-titlerow kbmq-titlerow' },
+          const title = h('header', { className: 'kb6-headrow' }, h('div', { className: 'kb6-headcol' }, h('div', { className: 'kb6-titlerow kbmq-titlerow' },
             typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Home ? h(window.__KB_MODULE__.Home) : null,
             session !== null ? h('button', { type: 'button', className: 'kbmq-ib', 'data-kb': 'maquettes-back', title: kt('Retour à la liste', 'Back to the list'), 'aria-label': kt('Retour à la liste', 'Back to the list'), onClick: () => { setSession(null); refresh() } }, h(Icon, { d: ICON.back, size: 18 })) : null,
             h('h1', { className: 'kb6-title' }, session !== null ? session.name : kt('Maquettes', 'Mockups')),
-            session === null ? help() : null))
+            session === null ? help() : null)),
+          session === null && typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Actions ? h(window.__KB_MODULE__.Actions, { id: 'maquettes', title: kt('Maquettes', 'Mockups') }) : null)
 
           if (session !== null) {
             return h('div', { className: 'kbmq kbmq-edit', 'data-kb': 'maquettes-page', 'data-screen': 'edit' },

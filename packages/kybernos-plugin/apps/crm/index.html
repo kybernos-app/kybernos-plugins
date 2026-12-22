@@ -81,7 +81,7 @@ a:hover { text-decoration: underline; }
 }
 .brand-mark {
   width: 26px; height: 26px; border-radius: 7px;
-  background: var(--accent); color: #fff;
+  background: var(--accent); color: var(--accent-ink);
   display: grid; place-items: center; font-weight: 700; font-size: 13px;
 }
 .brand-name { font-weight: 700; font-size: 14px; letter-spacing: -0.01em; }
@@ -226,7 +226,7 @@ a:hover { text-decoration: underline; }
   transition: all .12s;
 }
 .chip:hover { border-color: var(--border-strong); color: var(--ink); }
-.chip.active { background: var(--accent); color: #fff; border-color: transparent; font-weight: 500; }
+.chip.active { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 500; }
 
 /* Table */
 .table-wrap {
@@ -678,7 +678,7 @@ body { font-size: 15px; overflow: hidden; }
 .bv-wd { background: var(--surface-2); font-size: 11.5px; color: var(--ink-3); padding: 6px 8px; }
 .bv-day { background: var(--surface); min-height: 88px; padding: 4px 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .bv-day.out { background: var(--surface-2); color: var(--ink-3); }
-.bv-day.today .bv-dn { background: var(--accent); color: #fff; border-radius: 999px; padding: 0 6px; }
+.bv-day.today .bv-dn { background: var(--accent); color: var(--accent-ink); border-radius: 999px; padding: 0 6px; }
 .bv-dn { font-size: 11.5px; align-self: flex-start; }
 .bv-ev { font-size: 11.5px; background: var(--accent-soft); color: var(--accent); border-radius: 5px; padding: 1px 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .bv-more { font-size: 11px; color: var(--ink-3); }
@@ -708,9 +708,9 @@ body { font-size: 15px; overflow: hidden; }
 .rec-chipl { font-size: 12px; color: var(--ink-3); }
 .bv-link { border: 0; background: none; padding: 0; color: var(--accent); cursor: pointer; font: inherit; display: inline-flex; align-items: center; gap: 4px; }
 .bv-link:hover { text-decoration: underline; }
-.bv-mpin.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-.bv-mclu { min-width: 30px; background: var(--accent); border-color: var(--accent); color: #fff; }
-.bv-mpin:hover, .bv-mpin:focus-visible { background: var(--accent); border-color: var(--accent); color: #fff; z-index: 2; }
+.bv-mpin.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.bv-mclu { min-width: 30px; background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.bv-mpin:hover, .bv-mpin:focus-visible { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); z-index: 2; }
 .rec-head { display: grid; grid-template-columns: minmax(180px, 320px) 1fr; gap: 20px; align-items: start; padding: 16px; margin: 0 0 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .rec-pic { aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: var(--surface-2); display: flex; align-items: center; justify-content: center; color: var(--ink-3); font-size: 30px; font-weight: 600; }
 .rec-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -756,7 +756,7 @@ body { font-size: 15px; overflow: hidden; }
 .bz-btn:hover, .bz-btn:focus-visible { background: rgba(16, 24, 40, 0.85); }
 .bz-del { right: 6px; }
 .bz-first { left: 6px; }
-.bz-cover { position: absolute; left: 6px; bottom: 6px; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: var(--accent); color: #fff; }
+.bz-cover { position: absolute; left: 6px; bottom: 6px; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); }
 .bz-add { aspect-ratio: 1; border: 1.5px dashed var(--border-strong); border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--ink-2); font-size: 12.5px; cursor: pointer; text-align: center; padding: 6px; }
 .bz-add:hover { border-color: var(--accent); color: var(--accent); }
 .bz-opts { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -861,7 +861,7 @@ body { font-size: 15px; overflow: hidden; }
   <div class="main">
     <header class="lhead" id="lhead">
       <button type="button" class="iconbtn" id="back-btn" aria-label="Back" hidden><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
-      <h1 id="page-title">CRM</h1>
+      <h1 id="page-title">Dashboard</h1>
       <input class="lsearch" id="q-input" type="search" enterkeyhint="search" autocomplete="off" aria-label="Search">
       <button type="button" class="iconbtn" id="search-btn" aria-label="Search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></button>
       <button type="button" class="iconbtn" id="sync-assets-btn" aria-label="Sync calls and emails" title="Sync live calls and emails from your Kybernos workspace"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="lbl">Sync Calls &amp; Emails</span></button>
@@ -1288,7 +1288,7 @@ body { font-size: 15px; overflow: hidden; }
   function wearTokens(tokens) {
     if (!tokens || typeof tokens !== 'object') return;
     const root = document.documentElement.style;
-    for (const k of ['bg', 'surface', 'surface-2', 'surface-hover', 'border', 'border-strong', 'ink', 'ink-2', 'ink-3', 'accent']) {
+    for (const k of ['bg', 'surface', 'surface-2', 'surface-hover', 'border', 'border-strong', 'ink', 'ink-2', 'ink-3', 'accent', 'accent-ink']) {
       const v = tokens[k];
       if (typeof v === 'string' && v !== '' && CSS.supports('color', v)) root.setProperty('--' + k, v); else root.removeProperty('--' + k);
     }
@@ -2125,7 +2125,7 @@ body { font-size: 15px; overflow: hidden; }
     activities: { key: 'activitySearch', hint: 'Search calls, emails, numbers, transcripts' },
     inbox: { key: 'inboxSearch', hint: 'Search unhandled calls, texts, emails' }
   };
-  const PAGE_TITLE = { dashboard: 'CRM', contacts: 'Contacts', companies: 'Companies', activities: 'Activities', inbox: 'Inbox', changes: 'Changes' };
+  const PAGE_TITLE = { dashboard: 'Dashboard', contacts: 'Contacts', companies: 'Companies', activities: 'Activities', inbox: 'Inbox', changes: 'Changes' };
 
   function paintThemeToggles() {
     const dark = document.documentElement.getAttribute('data-theme') === 'dark';

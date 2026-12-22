@@ -747,7 +747,7 @@ body[data-ds-dark-theme] .kb8-iconbtn.on.col{border-color:var(--kb8-pgd);color:v
 .kb6-headrow [data-kbmob-lead],.kb6-headrow[data-kbmob-lead]{margin-top:0!important}
 *:has(>.kb6-headrow){padding-top:12px!important;padding-inline:var(--kbmob-pad,20px)!important}
 *:has(>.kb6-headrow .kb8-primary){padding-bottom:calc(88px + var(--kb-sab,env(safe-area-inset-bottom,0px)))!important}
-.kbg-root:has(>[class*="-root"]>.kb6-headrow){padding-top:0!important;padding-inline:0!important}
+.kbg-root:not(:has(>.kb6-headrow)):has(.kb6-headrow){padding-top:0!important;padding-inline:0!important}
 .kb6-headrow{gap:8px 16px}
 }
 .kb6-tb-tools .kb6-tb-search{flex:0 1 280px;min-width:0;margin-inline-end:6px}
@@ -771,6 +771,25 @@ body[data-ds-dark-theme] .kb8-iconbtn.on.col{border-color:var(--kb8-pgd);color:v
 .kb-home{flex:none;display:inline-grid;place-items:center;width:38px;height:38px;margin-inline-start:-6px;padding:0;border:0;border-radius:12px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
 .kb-home:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
 .kb-home:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
+/* « Comment » and « Ask Kaby » at the right of every page (KbModuleActions): the bar of the page then takes the row below, and its own action is a plain button, as in the modules. */
+.kb-modacts{display:flex;align-items:center;gap:8px;flex:none}
+.kb-ask{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 14px;border:0;border-radius:12px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);font:inherit;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer}
+.kb-ask:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.kb6-headrow:has(>.kb-modacts){gap:14px 12px;align-items:center}
+.kb6-headrow:has(>.kb-modacts)>.kb6-headcol{max-width:none}
+.kb6-headrow:has(>.kb-modacts)>.kb6-toolbar{flex:1 1 100%;order:3}
+.kb6-headrow:has(>.kb-modacts)>.kb6-headacts{order:1;padding-top:0;margin:0;align-self:center}
+.kb6-headrow>.kb-modacts{order:2}
+.kb-modacts .kb-ask{color:var(--dsw-alias-label-primary-foreground)}
+@media (min-width:601px){.kb6-headrow:has(>.kb-modacts) :is(.kb6-tb-trailing,.kb6-headacts) :is(.kb8-primary,.kb-createai){background:transparent!important;color:var(--dsw-alias-label-primary)!important;border:1px solid var(--dsw-alias-border-l2)!important;box-shadow:none!important}}
+@media (max-width:600px){
+.kb-home{width:44px;height:44px;margin-inline-start:0}
+.kb6-headrow>.kb6-headcol>.kb6-titlerow:has(>.kb-home){gap:0;padding-inline-end:100px}
+.kb6-headrow>.kb6-headcol>.kb6-titlerow:has(>.kb-home) .kb6-title{font-size:16px!important}
+.kb6-headrow>.kb-modacts{position:fixed;top:var(--kb-sat,env(safe-area-inset-top,0px));inset-inline-end:8px;z-index:4;height:var(--kbmob-head,56px);gap:0}
+:is(.kb-modacts,.khh-demo) .kb-ask{width:44px;height:44px;padding:0;background:transparent;color:var(--dsw-alias-brand-primary)}
+.kb-ask>span{display:none}
+}
 /* (fin v4) */
 .kb6-tb-ctrlbtn{display:inline-flex;align-items:center;gap:7px;height:var(--kb6-tb-h);padding:0 13px;border-radius:11px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
 .kb6-tb-ctrlbtn:hover,.kb6-tb-ctrlbtn.open{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary)}
@@ -857,7 +876,7 @@ body[data-ds-dark-theme] .kb8-iconbtn.on.col{border-color:var(--kb8-pgd);color:v
 .kb-typesellink:hover{text-decoration:underline}
 .kb-typerow-host{position:relative}
 /* Creations, two columns (2026-12-07): the types are a vertical list on the left, the creations a denser grid on the right. */
-.kb-crea-split{display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px;align-items:start}
+.kb-crea-split{display:grid;margin-top:12px;grid-template-columns:200px minmax(0,1fr);gap:20px;align-items:start}
 .kb-crea-main{min-width:0;display:flex;flex-direction:column;gap:8px}
 .kb-crea-split>.kb-typerow-wrap{position:sticky;top:8px;padding:0}
 .kb-crea-split .kb-typehint{flex-direction:column;align-items:stretch;gap:6px;padding:0 0 6px}

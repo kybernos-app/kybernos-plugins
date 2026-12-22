@@ -130,3 +130,12 @@ test('Kaby shows, arranges, and takes back', async (t) => {
   for (const moves of [null, [], [null], [{ do: 'place', what: 'crm', row: 9 }], [{ do: 'fly', what: 'crm' }], [{ do: 'folder', what: 'w:s1', name: 'x' }], [{ do: 'wallpaper', name: 'photo' }]]) assert.equal((await run({ action: 'apply', moves })).ok, false)
   assert.equal((await run({ action: 'undo' })).ok, true); assert.deepEqual(s.get().layout, first())
 })
+
+test('a new mock-up joins the page of the others', () => {
+  const s = L.inRows(ids(3), W, ['m1', 'm2'], L.emptyScreen?.())
+  const page = s.items.find((i) => i.id === 'm1').p
+  assert.ok(page > 0)
+  const out = L.withNew(s, W, [...ids(3), 'm1', 'm2', 'm3', 'a9'], [...ids(3), 'm1', 'm2'], ['m1', 'm2', 'm3'])
+  assert.equal(out.items.find((i) => i.id === 'm3').p, page)
+  assert.equal(out.items.find((i) => i.id === 'a9').p, 0)
+})
