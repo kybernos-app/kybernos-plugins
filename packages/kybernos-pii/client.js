@@ -56,7 +56,7 @@ window.__ModuleLoader__.load({
       const t = (k) => T[k][lang()]
       const CSS = `
 .kpii-root{max-width:720px;margin-bottom:16px;display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-secondary)}
-.kpii-root .kbhp-title{color:var(--dsw-alias-label-primary)}
+.kpii-root .kpii-title{color:var(--dsw-alias-label-primary)}
 .kpii-root p{margin:0;max-width:62ch}
 .kpii-card{display:flex;flex-direction:column;align-items:flex-start;gap:10px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-1);padding:16px}
 .kpii-card h3{display:flex;align-items:center;gap:8px;margin:0;font-size:15px;line-height:22px;font-weight:600;color:var(--dsw-alias-label-primary)}
@@ -351,7 +351,7 @@ button:has(>.kpii-cov,>.kpii-ring){position:relative}
         const a = s === null ? null : advice(s)
         const broke = error === '' && job !== null && job.running !== true && job.ok === false && job.cancelled !== true && s.mode !== 'names' ? 'failed' : error
         return h('div', { className: 'kpii-root', 'data-kb': 'pii-page' },
-          pageHead({ id: 'kybernos-pii', lead: t('lead'), title: t('title') }), bare() ? h('p', null, t('lead')) : null,
+          pageHead({ id: 'kybernos-pii', className: 'kpii-title', lead: t('lead'), title: t('title') }), bare() ? h('p', null, t('lead')) : null,
           h('section', { className: 'kpii-card', 'data-kb': 'pii-state', 'data-mode': s === null ? '' : s.mode },
             h('h3', { role: 'status' }, s === null ? t(error === 'host' ? 'host' : 'loading') : [h('span', { key: 'd', className: 'kpii-dot', 'data-on': String(s.mode === 'names') }), t(s.mode)]),
             a === null ? null : h('p', null, t(a.text)),
