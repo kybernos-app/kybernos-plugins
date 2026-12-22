@@ -30,7 +30,7 @@ import { levelOf as autoLoadLevel, allowedAt as autoLoadAllowed, admit as autoLo
 import { applyOp as autoApplyPublished } from './automation-published.mjs'
 import { validateDefinition as teamValidate, versionOf as teamVersionOf, packOf as teamPackOf, teamInfoOf, copyRowOf as teamCopyRow, missingAppsOf as teamMissingApps, markOf as teamMarkOf, planUpdate as teamPlanUpdate, replaceTask as teamReplaceTask, mineOf as teamMineOf, WORKSPACE_ID_RE as TEAM_WORKSPACE_ID_RE } from './automation-team.mjs'
 import { stableStreak as autoSkillStreak, skillSlug as autoSkillSlug, skillParts as autoSkillParts, normalizeRecords as autoSkillsNormalize, dueTasks as autoSkillsDue, lessonOf as autoSkillLesson } from './automation-skills.mjs'
-import { chooseWorkspace as autoWsChoose, idOf as autoWsIdOf, creationsFolder as autoWsCreationsFolder, DEDICATED_TITLE as AUTO_WS_TITLE, DEDICATED_DIR as AUTO_WS_DIR } from './automation-workspace.mjs'
+import { chooseWorkspace as autoWsChoose, goesLast as autoWsGoesLast, idOf as autoWsIdOf, creationsFolder as autoWsCreationsFolder, DEDICATED_TITLE as AUTO_WS_TITLE, DEDICATED_DIR as AUTO_WS_DIR } from './automation-workspace.mjs'
 import { recordFeedback, exportFeedback, relayReportOf } from './feedback-box.mjs'
 import { writeGuard } from './session-guard.mjs'
 import { doorVerdict } from './door-gate.mjs'
@@ -2506,7 +2506,13 @@ function boot(ctx) {
         if (home === null || home.length === 0) return null
         const dir = joinPath(home, 'kybernos/' + AUTO_WS_DIR)
         mkdirSync(dir, { recursive: true })
-        return autoWsIdOf(await w.create(dir, AUTO_WS_TITLE))
+        const before = typeof w.list === 'function' ? w.list().map(autoWsIdOf) : []
+        const id = autoWsIdOf(await w.create(dir, AUTO_WS_TITLE))
+        // The engine puts a new workspace first and opens new chats there: the automations' own goes last, once, when it is made (R22-05). Where it is put afterwards is the person's choice.
+        if (autoWsGoesLast(before, id) === true && typeof w.insertBefore === 'function') {
+          try { await w.insertBefore(id) } catch (e) { /* its place is a detail: the run goes on */ }
+        }
+        return id
       } catch (e) {
         try { console.error('[kybers] automations: the dedicated workspace could not be made (' + errText(e) + ')') } catch (e2) { /* console unavailable */ }
         return null

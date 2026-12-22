@@ -43,6 +43,9 @@ export const chooseWorkspace = (hint, list) => {
   return ids.indexOf(clean) >= 0 ? { id: clean, why: 'chosen' } : { id: null, why: 'missing' }
 }
 
+/** Whether the dedicated workspace has just been made beside others (`before`: the ids there were), and so is moved after them. */
+export const goesLast = (before, id) => typeof id === 'string' && Array.isArray(before) === true && before.length > 0 && before.indexOf(id) < 0
+
 /** Is this folder the dedicated workspace's folder, or one inside it? `dir` is `<dsh home>/kybernos/automations`. */
 export const inDedicatedDir = (cwd, dir) => typeof cwd === 'string' && typeof dir === 'string' && dir !== '' && (cwd === dir || cwd.startsWith(dir + '/'))
 

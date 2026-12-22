@@ -60,8 +60,11 @@ async function placeIn (get, dir) {
     const spaces = get('workspaceRegistry')
     if (spaces !== undefined && spaces !== null && typeof spaces.create === 'function') {
       // `create` returns the space that already holds the folder, so asking each time is safe.
+      const before = typeof spaces.list === 'function' ? spaces.list().map((x) => x?.id ?? x?.workspaceId) : []
       const space = await spaces.create(dir, TASK_SPACE)
       const id = space?.id ?? space?.workspaceId
+      // Just made beside others: the engine puts it first and would open the person's new chats there, so it goes last (R22-05).
+      if (typeof id === 'string' && before.length > 0 && !before.includes(id)) try { await spaces.insertBefore?.(id) } catch (e) { /* its place is a detail */ }
       if (typeof id === 'string' && id !== '') return { workspaceId: id }
     }
   } catch (e) { log('the « ' + TASK_SPACE + ' » space could not be made, the folder is used alone: ' + String(e?.message ?? e)) }

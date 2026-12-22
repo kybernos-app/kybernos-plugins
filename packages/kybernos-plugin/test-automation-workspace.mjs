@@ -213,3 +213,10 @@ ok('the host chooses with the shared rule and keeps the first workspace as the l
 }
 console.log('\n' + pass + ' verifications OK')
 process.exit(0)
+
+// Just made beside others: moved after them, once. Alone, or already there (the person may have moved it): left where it is (R22-05).
+{
+  const { goesLast } = await import('./automation-workspace.mjs')
+  const cases = [[['work'], 'auto', true], [[], 'auto', false], [['auto', 'work'], 'auto', false], [['work'], null, false]]
+  for (const [before, id, want] of cases) if (goesLast(before, id) !== want) { console.error('goesLast', JSON.stringify(before), id); process.exit(1) }
+}
