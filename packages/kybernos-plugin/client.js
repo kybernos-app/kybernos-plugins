@@ -17546,9 +17546,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         if (i === 16 && window.__KB_OPEN__?.chat?.(studio)) return
         const app = pin(name)
         if (app) {
-          // Probe only the local dashboard explicitly opened by the person. No credentials or redirects.
+          // Probe only the local dashboard explicitly opened by the person. No credentials. A no-cors request must follow redirects: the browser refuses it otherwise.
           if (i === 7 && /^http:\/\/127\.0\.0\.1:4321\/?$/.test(app.url)) {
-            try { await fetch(app.url,{mode:'no-cors',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(2500)}) }
+            try { await fetch(app.url,{mode:'no-cors',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(2500)}) }
             catch (e) { offline(true); show(i); return }
           }
           if (state.view === 'applications') set({view:'pinned-app',pinnedAppId:app.id})
