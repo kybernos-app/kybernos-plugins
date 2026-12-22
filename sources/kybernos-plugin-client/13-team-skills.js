@@ -362,6 +362,7 @@
         if (s.view === 'kaby') return h(KbKabyAgentSheet, props)
         if (s.view === 'spokesperson') return h(KbSpokesSheet, props)
         if (s.view === 'artifacts') return h(ArtifactsPage, props)
+        if (s.view === 'applications') return h(KbLauncher, props)
         if (s.view === 'pinned-app') return h(KbPinnedAppView, props)
         if (s.view === 'skills') return h(KbSkillsView, props)
         if (s.view === 'dashboards') return h(KbDashboardsView, props)
@@ -794,6 +795,108 @@
               : null)))
       } catch (e) { return null }
     }
+    // Static vector artwork, never taken from pins or user input.
+    const kbLauncherCards = [
+      [17, "Documents", 4, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path fill=\"#ffb132\" d=\"M5 18q0-7 7-7h17l8 9h23q7 0 7 7v26q0 8-8 8H12q-7 0-7-8Z\"></path><path fill=\"#ff861a\" d=\"M11 31h55l-5 24q-1 6-7 6H11q-5 0-5-7Z\"></path><path fill=\"#ffcb52\" d=\"M12 30h53L9 57Z\"></path></svg>"],
+      [9, "Creative Studio", 4, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><rect x=\"9\" y=\"10\" width=\"44\" height=\"48\" rx=\"11\" transform=\"rotate(-12 31 34)\" fill=\"#fb6caa\"></rect><rect x=\"19\" y=\"14\" width=\"44\" height=\"48\" rx=\"11\" transform=\"rotate(10 41 38)\" fill=\"#8862f7\"></rect><path d=\"M22 18Q25 11 35 13L50 16 56 41Q58 51 49 53L20 58Q15 57 16 48Z\" fill=\"#6632cc\"></path><path d=\"M31 25q0-3 3-1l16 10q3 2 0 4L34 48q-3 2-3-1Z\" fill=\"white\"></path></svg>"],
+      [18, kbe('Creations', 'Créations'), 4, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path fill=\"#9555ee\" d=\"M36 3l29 16v34L36 69 7 53V19Z\"></path><path fill=\"#6444cd\" d=\"M36 36l29-17v34L36 69Z\"></path><path fill=\"#ca89fa\" d=\"M7 19L36 3l29 16-29 17Z\"></path><path fill=\"#fff\" d=\"M33 8l4 9 10 3-10 4-4 9-4-9-9-4 9-3Z\"></path></svg>"],
+      [4, "CRM", 3, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><circle cx=\"47\" cy=\"22\" r=\"11\" fill=\"#ffb43c\"></circle><rect x=\"30\" y=\"36\" width=\"34\" height=\"23\" rx=\"11.5\" fill=\"#ff7641\"></rect><circle cx=\"24\" cy=\"24\" r=\"13\" fill=\"#f84776\"></circle><path d=\"M5 56a19 19 0 0 1 38 0v5H12a7 7 0 0 1-7-5\" fill=\"#dc317d\"></path><path d=\"M37 38a19 19 0 0 1 6 14v7h-3a12 12 0 0 1-3-21\" fill=\"#a32474\"></path></svg>"],
+      [7, "Growth Marketing", 3, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path d=\"M6 57V38L27 17v19L6 57\" fill=\"#39dace\"></path><path d=\"M6 57h22l22-22H28\" fill=\"#079788\"></path><path d=\"M24 59L55 28\" stroke=\"#19be92\" stroke-width=\"14\" stroke-linecap=\"round\"></path><path d=\"M32 10h31v31Z\" fill=\"#12bc93\"></path><path d=\"M42 20l10 10-12 12-10-10\" fill=\"#007b72\"></path></svg>"],
+      [10, "Project", 4, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path d=\"M9 35l26-14 28 14v14L36 64 9 49\" fill=\"#2643b6\"></path><path d=\"M9 34l27-14 27 14-27 15\" fill=\"#438fff\"></path><path d=\"M9 19L36 5l27 14v10L36 44 9 29\" fill=\"#2860df\"></path><path d=\"M9 19L36 5l27 14-27 15\" fill=\"#48c9ff\"></path><path d=\"M26 19l7 4 13-7\" fill=\"none\" stroke=\"white\" stroke-width=\"4\" stroke-linecap=\"round\"></path></svg>"],
+      [0, "Website", 2, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><circle cx=\"36\" cy=\"36\" r=\"29\" fill=\"#16bedc\"></circle><path fill=\"#3869ef\" d=\"M7 36a29 29 0 0 0 58 0Q52 12 36 36T7 36\"></path><path fill=\"#0bc6ab\" d=\"M7 36Q18 17 36 32T65 36A29 29 0 0 0 7 36\"></path><path fill=\"#007f82\" d=\"M15 28Q24 14 46 20Q27 20 15 28\"></path></svg>"],
+      [1, "eCommerce", 2, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path d=\"M23 27V20a13 13 0 0 1 26 0v7\" fill=\"none\" stroke=\"#9042ab\" stroke-width=\"6\"></path><path fill=\"#fc6180\" d=\"M11 23h50l4 34q0 7-7 7H14q-7 0-7-7z\"></path><path fill=\"#9042ab\" d=\"M11 23H44Q42 55 7 57Z\"></path><path fill=\"#b52472\" d=\"M7 57Q42 55 44 23L31 64H14Q7 64 7 57\"></path></svg>"],
+      [2, "Blog", 2, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><rect x=\"11\" y=\"7\" width=\"43\" height=\"57\" rx=\"7\" fill=\"#3869ef\"></rect><rect x=\"19\" y=\"18\" width=\"26\" height=\"5\" rx=\"2\" fill=\"#ffffff\"></rect><rect x=\"19\" y=\"29\" width=\"16\" height=\"5\" rx=\"2\" fill=\"#ffffff\"></rect><path fill=\"#ffb132\" d=\"M29 52L57 24l9 9-28 28-13 4z\"></path><path fill=\"#ff772a\" d=\"M29 52l9 9-13 4z\"></path></svg>"],
+      [3, "Point of Sale", 2, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><rect x=\"10\" y=\"27\" width=\"52\" height=\"36\" rx=\"5\" fill=\"#9042ab\"></rect><rect x=\"19\" y=\"42\" width=\"15\" height=\"21\" rx=\"2\" fill=\"#ffffff\"></rect><rect x=\"40\" y=\"42\" width=\"14\" height=\"12\" rx=\"2\" fill=\"#ffb132\"></rect><path fill=\"#ffb132\" d=\"M14 10h11L21 30a7.5 7.5 0 0 1-15 0Z\"></path><path fill=\"#fc6180\" d=\"M25 10h11L36 30a7.5 7.5 0 0 1-15 0Z\"></path><path fill=\"#ffb132\" d=\"M36 10h11L51 30a7.5 7.5 0 0 1-15 0Z\"></path><path fill=\"#fc6180\" d=\"M47 10h11L66 30a7.5 7.5 0 0 1-15 0Z\"></path></svg>"],
+      [5, "Live Chat", 3, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path fill=\"#3869ef\" d=\"M6 17q0-9 10-9h29q10 0 10 10v17q0 10-10 10H25L10 56V44Q6 42 6 36Z\"></path><path fill=\"#0bc6ab\" d=\"M26 27h31q9 0 9 10v12q0 8-7 9v9L45 58H32q-10 0-10-10V35q0-8 4-8\"></path><rect x=\"22\" y=\"27\" width=\"33\" height=\"18\" rx=\"7\" fill=\"#007f82\"></rect><circle cx=\"30\" cy=\"36\" r=\"2\" fill=\"#fff\"></circle><circle cx=\"38\" cy=\"36\" r=\"2\" fill=\"#fff\"></circle><circle cx=\"46\" cy=\"36\" r=\"2\" fill=\"#fff\"></circle></svg>"],
+      [6, "Phone", 3, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path fill=\"#0bc6ab\" d=\"M10 10q5-4 14-4l9 18-10 9q6 12 17 16l9-10 18 9q0 17-13 18C28 63 8 41 6 18Z\"></path><path fill=\"#007f82\" d=\"M24 6l9 18-10 9-8-24zM40 49l9-10 18 9-12 9Z\"></path><path fill=\"#16bedc\" d=\"M40 6q24 2 26 26h-7Q56 15 40 13zM40 19q12 1 13 13h-7q0-5-6-6z\"></path></svg>"],
+      [8, "Office", 4, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><g transform=\"rotate(-16 32 35)\"><rect x=\"9\" y=\"12\" width=\"36\" height=\"48\" rx=\"5\" fill=\"#ffb132\"></rect></g><g transform=\"rotate(12 40 36)\"><rect x=\"26\" y=\"11\" width=\"36\" height=\"49\" rx=\"5\" fill=\"#0bc6ab\"></rect></g><rect x=\"17\" y=\"7\" width=\"36\" height=\"52\" rx=\"5\" fill=\"#3869ef\"></rect><rect x=\"24\" y=\"20\" width=\"22\" height=\"4\" rx=\"2\" fill=\"#fff\"></rect><rect x=\"24\" y=\"30\" width=\"22\" height=\"4\" rx=\"2\" fill=\"#fff\"></rect><rect x=\"24\" y=\"40\" width=\"14\" height=\"4\" rx=\"2\" fill=\"#fff\"></rect></svg>"],
+      [11, "Knowledge", 4, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path fill=\"#0bc6ab\" d=\"M5 11Q21 7 36 18V63Q20 53 5 56Z\"></path><path fill=\"#3869ef\" d=\"M67 11Q51 7 36 18V63Q52 53 67 56Z\"></path><path fill=\"#263aa6\" d=\"M36 18L45 14V58L36 63Z\"></path><path fill=\"#ffb132\" d=\"M48 13l10-2v25l-5-4-5 5z\"></path></svg>"],
+      [12, "AI Teams", 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><circle cx=\"17\" cy=\"45\" r=\"10\" fill=\"#0bc6ab\"></circle><rect x=\"3\" y=\"56\" width=\"28\" height=\"10\" rx=\"5\" fill=\"#0bc6ab\"></rect><circle cx=\"55\" cy=\"45\" r=\"10\" fill=\"#3869ef\"></circle><rect x=\"41\" y=\"56\" width=\"28\" height=\"10\" rx=\"5\" fill=\"#3869ef\"></rect><circle cx=\"36\" cy=\"19\" r=\"10\" fill=\"#9042ab\"></circle><rect x=\"22\" y=\"30\" width=\"28\" height=\"10\" rx=\"5\" fill=\"#9042ab\"></rect><path fill=\"#ffb132\" d=\"M56 3l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z\"></path></svg>"],
+      [13, "Automations", 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><rect x=\"6\" y=\"12\" width=\"41\" height=\"17\" rx=\"8\" fill=\"#3869ef\"></rect><rect x=\"25\" y=\"43\" width=\"41\" height=\"17\" rx=\"8\" fill=\"#0bc6ab\"></rect><path fill=\"#ffb132\" d=\"M40 4L15 41h17L28 68l29-39H39Z\"></path><path fill=\"#f68132\" d=\"M32 41l25-12H32Z\"></path></svg>"],
+      [14, "Skills", 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path fill=\"#9042ab\" d=\"M36 3l10 19 21 5-15 16 3 23-19-10-20 10 4-23L4 27l22-5Z\"></path><path fill=\"#fc6180\" d=\"M4 27l32 9 31-9-21-5L36 3 26 22Z\"></path><path fill=\"#ffb132\" d=\"M36 36l19 30-3-23 15-16Z\"></path></svg>"],
+      [15, "Connectors", 6, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><g transform=\"rotate(45 36 36)\"><rect x=\"18\" y=\"5\" width=\"36\" height=\"28\" rx=\"13\" fill=\"#3869ef\"></rect><rect x=\"18\" y=\"39\" width=\"36\" height=\"28\" rx=\"13\" fill=\"#0bc6ab\"></rect><rect x=\"26\" y=\"27\" width=\"6\" height=\"18\" rx=\"3\" fill=\"#263aa6\"></rect><rect x=\"40\" y=\"27\" width=\"6\" height=\"18\" rx=\"3\" fill=\"#263aa6\"></rect></g></svg>"],
+      [16, "App Studio", 6, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><rect x=\"6\" y=\"8\" width=\"60\" height=\"56\" rx=\"8\" fill=\"#9042ab\"></rect><rect x=\"6\" y=\"8\" width=\"60\" height=\"15\" rx=\"6\" fill=\"#fc6180\"></rect><circle cx=\"15\" cy=\"15\" r=\"2\" fill=\"#fff\"></circle><circle cx=\"22\" cy=\"15\" r=\"2\" fill=\"#fff\"></circle><rect x=\"14\" y=\"29\" width=\"15\" height=\"28\" rx=\"3\" fill=\"#fff\"></rect><rect x=\"35\" y=\"29\" width=\"23\" height=\"11\" rx=\"3\" fill=\"#ffb132\"></rect><rect x=\"35\" y=\"46\" width=\"23\" height=\"11\" rx=\"3\" fill=\"#0bc6ab\"></rect></svg>"]
+    ]
+    const kbLauncherPin = (a) => ['CRM', 'Growth Marketing'].includes(a.title) && !!kbPinnedSafeUrl(a.url)
+    const kbLauncherCss = `
+.khla{height:100%;width:100%;min-height:0;overflow:auto;container-type:inline-size;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit}
+.khla main{box-sizing:border-box;min-height:100%;padding:24px 4%;display:flex;flex-direction:column;align-items:center;gap:32px;background:radial-gradient(ellipse at top right,color-mix(in srgb,var(--dsw-alias-brand-primary) 6%,transparent),transparent 70%)}
+.khla h2{align-self:flex-start;margin:0;font:inherit;font-weight:650;font-size:1.15em}
+.khla button{border:0;background:none;color:inherit;cursor:pointer;padding:0;font:inherit}
+.khla button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.khla-grid{display:grid;width:100%;max-width:1078px;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:32px;margin:12px auto auto}
+.khla-tile{position:relative;text-align:center;min-width:0}
+.khla .khla-open{display:flex;align-items:center;flex-direction:column;width:100%;gap:9px;font-weight:600;line-height:1.25;font-size:14px;overflow-wrap:anywhere}
+.khla-pic{display:grid;place-items:center;box-sizing:border-box;width:82px;height:82px;background:var(--dsw-alias-bg-layer-1,var(--dsw-alias-bg-base));border:1px solid var(--dsw-alias-border-l2);border-radius:17px;box-shadow:0 3px 8px color-mix(in srgb,currentColor 6%,transparent)}
+.khla-open:hover .khla-pic{border-color:currentColor;transform:translateY(-2px)}
+.khla-pic img{width:74%;height:74%}.khla-off img{filter:grayscale(.85);opacity:.69}
+.khla small{font-size:12px;color:var(--dsw-alias-label-secondary);font-weight:500;line-height:1.2}
+.khla .khla-star{position:absolute;top:-9px;left:calc(50% + 24px);width:29px;height:29px;border-radius:50%;background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l2);opacity:0;font-size:18px}
+.khla-tile:hover .khla-star,.khla-star:focus-visible,.khla .khla-star[aria-pressed=true]{opacity:1}
+.khla nav{display:flex;justify-content:center;flex-wrap:wrap;gap:8px}.khla nav button,.khla .khla-back{border-radius:24px;border:1px solid var(--dsw-alias-border-l2);padding:8px 14px;font-weight:550;font-size:14px}
+.khla nav button:hover,.khla .khla-back:hover{border-color:currentColor}.khla nav [aria-pressed=true]{background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-base)}
+.khla section{width:min(100%,520px);margin:auto;text-align:center}.khla section input{width:100%;box-sizing:border-box;color:inherit;background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:12px;margin:12px 0}
+@media(pointer:coarse){.khla .khla-star{opacity:1}}
+@container(max-width:1020px){.khla-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@container(max-width:730px){.khla-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@container(max-width:560px){.khla-grid{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:22px}.khla .khla-open,.khla nav button{font-size:12px}.khla-pic{width:60px;height:60px;border-radius:13px}.khla .khla-star{left:calc(50% + 13px)}.khla nav button{padding:8px 10px}}
+@container(max-width:370px){.khla-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+`
+    const KbLauncher = () => {
+      const pins = useKbPinnedApps()
+      const [tag, filter] = React.useState(0)
+      const [fav, star] = React.useState(() => {
+        try { const ids = JSON.parse(localStorage.getItem('kb.launcher.stars') || '[]'); return Array.isArray(ids) ? ids : [] } catch (e) { return [] }
+      })
+      const [detail, show] = React.useState(null)
+      const [drafts, draft] = React.useState({})
+      const [down, offline] = React.useState(false)
+      const tags = [kbe('All','Tout'), kbe('Favorites','Favoris'), 'Web & commerce', kbe('Sales','Ventes'), kbe('Creation','Création'), kbe('AI','IA'), kbe('Customization','Personnalisation')]
+      const routes = {17:'kaby-docs',9:'studio',18:'artifacts',12:'gallery',13:'tasks',14:'skills',15:'connectors'}
+      const pin = name => pins.find(a => kbLauncherPin(a) && a.title === name)
+      const studio = kbe('Help me create an app, change an existing app or create a view. Ask which one, then show a preview before any change.', 'Kaby, aide-moi à créer une app, modifier une app ou créer une vue. Demande-moi laquelle, puis utilise le constructeur de mes Tables ou, pour une app web indépendante, la compétence webapp-brief. Propose un aperçu avant toute modification.')
+      const status = (i,name) => {
+        if ([0,2,6].includes(i)) return kbe('To define','À définir')
+        if (i === 4 || i === 7) return !pin(name) || (i === 7 && down) ? kbe('Unavailable','Indisponible') : ''
+        return routes[i] || i === 16 ? '' : kbe('Demo','Démo')
+      }
+      const open = async ([i,name]) => {
+        if (routes[i]) { set(i === 12 ? {view:'gallery',nav:'kybers',detailPath:null,detailRoot:null} : {view:routes[i]}); return }
+        if (i === 16 && window.__KB_OPEN__?.chat?.(studio)) return
+        const app = pin(name)
+        if (app) {
+          // Probe only the local dashboard explicitly opened by the person. No credentials or redirects.
+          if (i === 7 && /^http:\/\/127\.0\.0\.1:4321\/?$/.test(app.url)) {
+            try { await fetch(app.url,{mode:'no-cors',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(2500)}) }
+            catch (e) { offline(true); show(i); return }
+          }
+          if (state.view === 'applications') set({view:'pinned-app',pinnedAppId:app.id})
+          return
+        }
+        show(i)
+      }
+      const cards = kbLauncherCards.filter(([i,,group]) => tag === 0 || (tag === 1 ? fav.includes(i) : group === tag))
+      const item = kbLauncherCards.find(([i]) => i === detail)
+      const demo = item && status(detail,item[1]) === kbe('Demo','Démo')
+      const examples = {1:kbe('Product','Produit'),3:kbe('Item','Article'),5:kbe('Reply','Réponse'),8:kbe('Document','Document'),10:kbe('Task','Tâche'),11:kbe('Source','Source')}
+      return h('div',{className:'khla'}, h('style',null,kbLauncherCss), h('main',null,
+        h('h2',null,'Applications'),
+        item ? h('section',null,h('h3',null,item[1]+' · '+status(detail,item[1])),
+          demo ? h('label',null,examples[detail],h('input',{value:drafts[detail] || '',onChange:e=>draft({...drafts,[detail]:e.target.value}),placeholder:kbe('Temporary draft','Brouillon temporaire')}),h('p',null,kbe('Preview only. Nothing is sent or saved.','Aperçu uniquement. Aucun envoi ni enregistrement.'))) : h('p',null,detail === 16 ? studio : [4,7].includes(detail) ? kbe('Check the pinned app and its server.','Vérifie l’application épinglée et son serveur.') : kbe('This page has not been defined yet.','Le contenu de cette page reste à définir.')),
+          detail === 7 && pin(item[1]) ? h('button',{className:'khla-back',onClick:()=>open(item)},kbe('Retry','Réessayer')) : null,
+          h('button',{className:'khla-back',onClick:()=>show(null)},kbe('Back to applications','Retour aux applications'))) :
+        h('div',{className:'khla-grid'},cards.length === 0 ? h('p',{style:{gridColumn:'1/-1',textAlign:'center'}},kbe('Select a star to add a favorite.','Sélectionne une étoile pour ajouter un favori.')) : cards.map(card=>{
+          const [i,name,,svg] = card
+          const label = status(i,name), active = fav.includes(i)
+          return h('div',{key:i,className:'khla-tile'},h('button',{className:'khla-open','data-kh-app':i,onClick:()=>open(card)},
+            h('span',{className:'khla-pic'+(label && !examples[i] ? ' khla-off' : '')},h('img',{src:'data:image/svg+xml,'+encodeURIComponent(svg),alt:''})),name,label ? h('small',null,label) : null),
+            h('button',{className:'khla-star','aria-label':tags[1]+' · '+name,'aria-pressed':active,onClick:()=>{
+              const next = active ? fav.filter(x=>x!==i) : fav.concat(i)
+              star(next); try { localStorage.setItem('kb.launcher.stars',JSON.stringify(next)) } catch (e) { /* in-memory only */ }
+            }},active ? '★' : '☆'))
+        })),
+        item ? null : h('nav',{'aria-label':kbe('Filters','Filtres')},tags.map((t,i)=>h('button',{key:i,'aria-pressed':tag===i,onClick:()=>filter(i)},t)))) )
+    }
     const KbPinnedAppsBlock = (props) => {
       try {
         kbPinnedEnsureCss()
@@ -806,6 +909,7 @@
         const addAppLabel = kbt('kbui.pinned.add')
         return h('div', { className: 'kb-pin-list', 'data-kb': 'pinned-apps' },
           apps.map((app) => {
+            if (kbLauncherPin(app) && !(props.shown === 'pinned-app' && props.pinnedAppId === app.id)) return null
             const active = props.shown === 'pinned-app' && props.pinnedAppId === app.id
             const confirming = confirmUnpinId === app.id
             const safeUrl = kbPinnedSafeUrl(app.url)

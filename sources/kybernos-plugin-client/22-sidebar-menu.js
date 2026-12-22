@@ -60,7 +60,7 @@
     const KB_BIZ_MAX = 8
     const KB_BIZ_ID = /^[a-z][a-z0-9-]{1,23}$/
     /** The pages the core already has: a business row cannot take their id. */
-    const KB_BIZ_TAKEN = ['gallery', 'marketplace', 'kybers', 'artifacts', 'artview', 'skills', 'dashboards', 'kyber', 'kaby', 'spokesperson', 'connectors', 'themes', 'documents', 'tasks', 'projects', 'project', 'hosted', 'teamedit', 'teaminfo', 'detail', 'chat', 'panel', 'aiteams', 'deliverables', 'cloudcomputer']
+    const KB_BIZ_TAKEN = ['applications', 'pinned-app', 'gallery', 'marketplace', 'kybers', 'artifacts', 'artview', 'skills', 'dashboards', 'kyber', 'kaby', 'spokesperson', 'connectors', 'themes', 'documents', 'tasks', 'projects', 'project', 'hosted', 'teamedit', 'teaminfo', 'detail', 'chat', 'panel', 'aiteams', 'deliverables', 'cloudcomputer']
     const kbBizText = (v, max) => typeof v === 'string' && v.trim().length >= 1 && v.trim().length <= max && !/[<>]/.test(v)
     /** `{ ok: true, row }` (the row as the menu keeps it) or `{ ok: false, errors }`. Never throws. */
     const kbBizCheck = (entry, taken) => {
@@ -519,6 +519,7 @@
     const kbMenuDeclared = () => kbBizMenu.list().filter((r) => kbCreationSources.folds(r.id) !== true)
     /** The name of a row in the page language when the person has not renamed it: Kaby's own name, the field's word (fixed rows only: no pack renames a plugin's row), else the dictionary's. */
     const kbMenuDefaultName = (id) => {
+      if (id === 'applications') return 'Applications'
       const d = kbMenuFixed(id)
       if (d === null) {
         const r = kbBizMenu.list().filter((x) => x.id === id)[0]
@@ -882,7 +883,8 @@
         documents: () => rowOf('documents', c.docs, shown === 'documents', () => openPage({ view: 'documents' })),
       }
       for (const r of declared) built[r.id] = () => row(r.id, Icon(r.icon, 15) || Icon('layers', 15), 0, shown === r.id, () => openPage({ view: r.id }), h(KbRowState, { k: r.id }))
-      const rowsShown = kbMenuArrange(kbMenuDefaultIds(kbMenuFlags(), declared.map((r) => r.id)).filter((id) => typeof built[id] === 'function').map((id) => ({ id, node: built[id](), off: KB_MENU_DEFAULT_OFF.indexOf(id) >= 0 || declared.some((r) => r.id === id && r.defaultShown === false) })), prefs)
+      const rowsShown = kbMenuArrange(kbMenuDefaultIds(kbMenuFlags(), declared.map((r) => r.id)).filter((id) => typeof built[id] === 'function').map((id) => ({ id, node: built[id](), off: KB_MENU_DEFAULT_OFF.indexOf(id) >= 0 || declared.some((r) => r.id === id && r.defaultShown === false) })), prefs).filter(r => !['kaby-docs','studio','deliverables'].includes(r.id))
+      rowsShown.push({id:'applications', node:row('applications', Icon('layoutGrid',15) || Icon('layers',15),0,shown === 'applications',()=>openPage({view:'applications'}))})
       return h('div', { className: 'kb4-menu', onClick: (e) => { try { e.stopPropagation() } catch (e2) { } } },
         // Le selecteur est rendu DANS cette enveloppe positionnee : c'est ce qui
         // le fait apparaitre sous le bouton au lieu de la racine de l'app.
