@@ -103,7 +103,8 @@ The registry of the modules is the meta key `modules` of the base (`db.modules()
 - One contact list (2026-12-08): the seam also carries `contacts` (`modules/contacts.mjs`), a door onto the base's Contacts only. The CRM (kybernos-plugin,
   `crm-base-link.mjs`) installs the `crm` module through it (`modules/crm.json`: stage, deal value, role, agent… on the contacts; a company is a contact whose kind is
   company), moves its contacts and companies in once (companies by name, people by e-mail, base values kept, a copy of its file beside it), then reads them from the base
-  and writes what changed there. Its activities stay in its own file. The CRM app shows each table with the base's saved views and saves their fields, filter and sort.
+  and writes what changed there. Its activities followed on 2026-12-22 (`contacts.activities`, module `modules/crm-activities.json`), moved once the same way; until each one
+  reads back the same, the CRM keeps reading its file. The CRM app shows each table with the base's saved views and saves their fields, filter and sort.
 - The Themes seam installs a template as a module of the base (`modules/host.mjs`), with the same answer as before, and `templates.json` points every template at the base.
 - At start, the apps an older version made from a template are moved in once (`migrateTemplateApps`): the structure becomes a module, the rows are copied (contacts with the
   same e-mail merged, links and files kept), the old app is archived, not deleted. `options.migrate: false` turns it off.

@@ -1,8 +1,8 @@
 // The one contact list of the business base, opened to the other bundles through the seam (`globalThis[Symbol.for('kybernos.db')].contacts`).
 //
-// Owner decision 2026-12-08 (« option A »): the CRM app, the shop, the agency and Kaby share the base's Contacts table. The CRM keeps its own file for its activities;
+// Owner decision 2026-12-08 (« option A »): the CRM app, the shop, the agency and Kaby share the base's Contacts table. Since 2026-12-22 its activities are rows too (`activities`);
 // its contacts and companies are rows of that table (a company is a row whose « Kind » is company), with the CRM module's fields (stage, deal value, role…).
-// The door only reaches the `contact` table of the business base, through the store's own calls, so every rule of the base still holds and its journal says who wrote.
+// The door only reaches the `contact` and `activity` tables of the business base, through the store's own calls, so every rule of the base still holds and its journal says who wrote.
 
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -13,43 +13,67 @@ import { pathsOf } from './host.mjs'
 import { validateModule } from './spec.mjs'
 
 export const CRM_MODULE = 'crm'
+export const ACTIVITIES_MODULE = 'crm-activities'
 const HERE = dirname(fileURLToPath(import.meta.url))
 const fail = (error, message) => ({ ok: false, error, message })
 const shape = (r) => ({ id: r.id, values: r.values, modified: r.modified })
 
 /** The CRM module as shipped (`modules/crm.json`), raw. */
 export const crmManifest = () => JSON.parse(readFileSync(join(HERE, 'crm.json'), 'utf8'))
+/** The table of its activities (`modules/crm-activities.json`), raw. */
+export const activitiesManifest = () => JSON.parse(readFileSync(join(HERE, 'crm-activities.json'), 'utf8'))
 
-/** `{ list, create, update, remove, link }` over the business base's contacts. `service` is the dbs service (deferred is fine). */
+/** `{ list, create, update, remove, link, activities }` over the business base's contacts, `activities` being the same calls over the CRM's timeline. `service` is the dbs service (deferred is fine). */
 export function contactsDoor (service) {
   const paths = () => pathsOf(service.dir)
   /** The business base if it exists and has the CRM module on, else null: reading never makes a base. */
-  const linked = () => {
+  const linked = (id = CRM_MODULE) => {
     const known = readBusiness(paths().business)
     if (!isUlid(known.db)) return null
     const r = service.byId(known.db)
     if (!r.ok) return null
-    const on = r.db.modules().some((m) => m.id === CRM_MODULE && m.state === 'active')
+    const on = r.db.modules().some((m) => m.id === id && m.state === 'active')
     return on ? { db: r.db, id: known.db } : null
   }
-  const write = (fn) => {
-    const b = linked()
+  const write = (fn, id) => {
+    const b = linked(id)
     if (b === null) return fail('not_linked', 'the business base has no CRM module')
     const r = fn(b.db)
     return r.ok ? { ok: true, record: shape(r.record) } : fail(r.code || 'failed', r.message || 'the base refused it')
   }
+  /** Puts a shipped module in the base (a copy of the base is kept first), or answers that it is there: `{ ok, db, installed }`. */
+  const put = (base, manifest, by) => {
+    const there = base.db.modules().find((m) => m.id === manifest.id)
+    if (there !== undefined && there.state === 'active') return { ok: true, db: base.id, installed: false }
+    const v = validateModule(manifest, base.db.objects({ all: true }), { lang: languageOfDb(base.db) })
+    if (!v.ok) return fail('invalid', String(v.errors[0] || 'the module does not fit'))
+    const r = installModule({ db: base.db, module: v.resolved, source: 'shipped', by, snapshots: paths().snapshots(base.id) })
+    return r.ok ? { ok: true, db: base.id, installed: r.installed === true } : fail(r.code || 'failed', r.message)
+  }
+  const activities = Object.freeze({
+    /** Makes sure the table is there; `not_linked` while the CRM's contacts are not in the base. A module the person turned off stays off. */
+    link ({ by = 'crm' } = {}) {
+      const b = linked()
+      if (b === null) return fail('not_linked', 'the business base has no CRM module')
+      if (b.db.modules().some((m) => m.id === ACTIVITIES_MODULE && m.state !== 'active')) return fail('off', 'the module of the activities is turned off')
+      return put(b, activitiesManifest(), by)
+    },
+    list () {
+      const b = linked(ACTIVITIES_MODULE)
+      return b === null ? fail('not_linked', 'the business base has no table of activities') : { ok: true, db: b.id, records: b.db.list('activity', {}).map(shape) }
+    },
+    create: (values, by = 'crm') => write((db) => db.create('activity', values, by), ACTIVITIES_MODULE),
+    update: (id, values, by = 'crm') => write((db) => db.update('activity', id, values, by), ACTIVITIES_MODULE),
+    remove: (id, by = 'crm') => write((db) => db.remove('activity', id, by), ACTIVITIES_MODULE),
+  })
   return Object.freeze({
+    activities,
     /** Makes sure the business base exists and has the CRM module: `{ ok, db, installed }`. A copy of the base is kept before the module goes in. */
     link ({ lang = 'en', by = 'crm' } = {}) {
       const p = paths()
       const b = ensureBusiness({ service, file: p.business, lang, by, snapshotsRoot: join(p.root, 'versions') })
       if (!b.ok) return fail('failed', b.message || b.code)
-      const there = b.db.modules().find((m) => m.id === CRM_MODULE)
-      if (there !== undefined && there.state === 'active') return { ok: true, db: b.id, installed: false }
-      const v = validateModule(crmManifest(), b.db.objects({ all: true }), { lang: languageOfDb(b.db) })
-      if (!v.ok) return fail('invalid', String(v.errors[0] || 'the CRM module does not fit'))
-      const r = installModule({ db: b.db, module: v.resolved, source: 'shipped', by, snapshots: p.snapshots(b.id) })
-      return r.ok ? { ok: true, db: b.id, installed: r.installed === true } : fail(r.code || 'failed', r.message)
+      return put(b, crmManifest(), by)
     },
     /** `{ ok: true, db, fields, records: [{ id, values, modified }] }`, the rows not deleted; `{ ok: false, error: 'not_linked' }` before `link`. */
     list () {

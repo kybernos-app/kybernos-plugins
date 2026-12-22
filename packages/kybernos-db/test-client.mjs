@@ -261,6 +261,9 @@ ok('the contacts of an app linked to the CRM have one screen: the app opens on i
     window.__KB_OPEN__ = Object.assign(() => true, { crm: () => {} })
     assert.equal(T.homeOf(d).key, 'order')
     assert.equal(T.homeOf({ ...d, modules: [] }).key, 'contact')
+    const both = [{ key: 'contact' }, { key: 'activity' }, { key: 'order' }]
+    assert.equal(T.homeOf({ ...d, objects: both }).key, 'activity', 'a table of that name that is not the CRM’s stays')
+    assert.equal(T.homeOf({ ...d, objects: both, modules: [...d.modules, { id: 'crm-activities', state: 'active' }] }).key, 'order')
     assert.equal(T.homeOf({ ...d, objects: [{ key: 'contact' }] }).key, 'contact')
   } finally { delete window.__KB_OPEN__ }
 })

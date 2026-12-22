@@ -1,5 +1,5 @@
 // The CRM's contacts and companies live in the business base (owner decision 2026-12-08, « option A »): one contact list shared by the CRM, the shop, the agency
-// and Kaby. The CRM keeps its file for its activities and as a mirror of the last contacts it wrote; when the base is there (the kybernos-db bundle publishes its
+// and Kaby. Its activities followed on 2026-12-22 (below). The CRM keeps its file as a mirror of what it last wrote; when the base is there (the kybernos-db bundle publishes its
 // door on `globalThis[Symbol.for('kybernos.db')].contacts`), a read takes the contacts and companies from the base and a write sends what changed to it.
 //
 // A company is a row of the base's Contacts whose « Kind » is company. A CRM id stays valid: a row that came from the CRM keeps it in `crm_ref`, a row born in the
@@ -100,6 +100,82 @@ export function pushToBase (door, changes, by = 'crm') {
     const values = valuesOf(c.kind, c.after, keys, baseIdOf)
     if (Object.keys(values).length > 0) must(door.update(there.id, values, by))
   }
+}
+
+// ── the activities (calls, messages, e-mails, tasks, notes) ─────────────────────────────────────────────────────────────────
+// Same rules as the contacts: they go in once, a copy of the file first, and the CRM keeps reading its file until every one of them reads back the same.
+// A contact that is not in the base (deleted since, never matched) is no relation: its CRM id is kept as text, so nothing of the timeline is lost.
+
+const ACTIVITY_MAP = Object.freeze({
+  type: 'type', direction: 'direction', time: 'time_label', createdAt: 'happened_at', body: 'body', summary: 'summary', unhandled: 'unhandled', duration: 'duration', freq: 'freq',
+  responseMinutes: 'response_minutes', source: 'source', assetEventId: 'event_ref', remoteAddress: 'remote_address', subject: 'subject', status: 'status', recordingUrl: 'recording_url',
+  unmatched: 'unmatched', agentId: 'agent_id', agentName: 'agent_name',
+})
+const FLAGS = Object.freeze(['unhandled', 'unmatched'])
+const FIGURES = Object.freeze(['freq', 'responseMinutes'])
+const lineOf = (a) => str(a.subject || a.body).replace(/\s+/g, ' ').trim().slice(0, 120) || a.type
+
+/** An activity of the CRM as a row of the base. `baseIdOf(crmId)` gives the row of a contact or company. */
+function rowOf (a, baseIdOf) {
+  const out = { title: lineOf(a), day: str(a.createdAt).slice(0, 10) || null, crm_ref: a.id }
+  for (const [k, to] of Object.entries(ACTIVITY_MAP)) out[to] = FLAGS.includes(k) ? a[k] === true : FIGURES.includes(k) ? (typeof a[k] === 'number' ? a[k] : null) : str(a[k]) === '' ? null : a[k]
+  for (const [k, to] of [['contactId', 'contact'], ['companyId', 'company']]) {
+    const row = a[k] ? baseIdOf(a[k]) : undefined
+    out[to] = row || null
+    out[to + '_ref'] = a[k] && !row ? a[k] : null
+  }
+  return out
+}
+
+/** The base's rows as the CRM's activities, newest first. `contacts` are the rows of the contacts. */
+export function activitiesFromBase (records, contacts) {
+  const crmIdByBase = new Map(contacts.map((r) => [r.id, crmIdOf(r)]))
+  return records.slice().reverse().map((r) => {
+    const v = r.values
+    const a = { id: crmIdOf(r), contactId: crmIdByBase.get(one(v.contact)) || str(v.contact_ref), companyId: crmIdByBase.get(one(v.company)) || str(v.company_ref) }
+    for (const [k, from] of Object.entries(ACTIVITY_MAP)) if (!blank(v[from]) || (FIGURES.includes(k) && v[from] === 0)) a[k] = v[from]
+    if (a.body === undefined) a.body = str(v.title) // a row made in the Tables with its first field only
+    if (a.createdAt === undefined && !blank(v.day)) a.createdAt = v.day + 'T12:00:00.000Z'
+    return a
+  }).sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0))
+}
+
+/** Sends the CRM's changes of activities to the base. Throws when the base refuses one, so the CRM file is not written either. */
+export function pushActivities (door, changes, by = 'crm') {
+  const mine = changes.filter((c) => c.kind === 'activity')
+  if (mine.length === 0) return
+  const people = door.list(); const rows = door.activities.list()
+  if (!people.ok || !rows.ok) throw new Error('base_unavailable')
+  const contacts = indexOf(people.records); const index = indexOf(rows.records)
+  const must = (r) => { if (!r.ok) throw new Error('base_refused: ' + str(r.message).slice(0, 160)) }
+  for (const c of mine) {
+    const there = index.get(c.entityId)
+    if (c.after === null) { if (there) must(door.activities.remove(there.id, by)); continue }
+    const next = rowOf(c.after, (id) => contacts.get(id)?.id)
+    if (!there) { must(door.activities.create(next, by)); continue }
+    const was = c.before === null ? {} : rowOf(c.before, (id) => contacts.get(id)?.id)
+    const values = Object.fromEntries(Object.entries(next).filter(([k, v]) => k !== 'crm_ref' && v !== was[k]))
+    if (Object.keys(values).length > 0) must(door.activities.update(there.id, values, by))
+  }
+}
+
+/** The CRM's activities go into the base, once: `{ ok, moved, backup }`. `same(list)` says whether what the base gives back is what the CRM had. */
+export function linkActivities (door, data, { filePath, same, by = 'crm', now = Date.now() } = {}) {
+  const l = door.activities.link({ by })
+  if (!l.ok) return { ok: false, error: l.error || 'link_failed' }
+  let backup = null
+  if (typeof filePath === 'string' && existsSync(filePath)) {
+    backup = filePath.replace(/\.json$/i, '') + '.before-activities-' + new Date(now).toISOString().replace(/[-:]/g, '').slice(0, 15) + '.json'
+    copyFileSync(filePath, backup)
+  }
+  const there = door.activities.list()
+  if (!there.ok) return { ok: false, error: there.error || 'list_failed', backup }
+  const known = indexOf(there.records)
+  const todo = data.activities.filter((a) => !known.has(a.id)).reverse()
+  try { pushActivities(door, todo.map((a) => ({ kind: 'activity', entityId: a.id, before: null, after: a })), by) } catch (e) { return { ok: false, error: String(e.message || e).slice(0, 200), backup } }
+  const back = door.activities.list(); const people = door.list()
+  if (!back.ok || !people.ok || !same(activitiesFromBase(back.records, people.records))) return { ok: false, error: 'not_the_same', backup }
+  return { ok: true, moved: todo.length, backup }
 }
 
 /**

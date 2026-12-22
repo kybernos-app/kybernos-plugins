@@ -1,0 +1,46 @@
+{
+  "id": "crm-activities",
+  "version": "1.0.0",
+  "name": {"en": "CRM activities", "fr": "Activités du CRM"},
+  "description": {"en": "The calls, messages, e-mails, tasks and notes of the CRM's timeline, linked to their contact.", "fr": "Les appels, messages, e-mails, tâches et notes du fil du CRM, reliés à leur contact."},
+  "requires": ["core", "crm"],
+  "objects": [
+    {
+      "key": "activity",
+      "label": {"en": "Activities", "fr": "Activités"},
+      "title": "title",
+      "fields": [
+        {"key": "title", "type": "text", "required": true, "label": {"en": "Exchange", "fr": "Échange"}},
+        {"key": "type", "type": "choice", "options": [{"key": "call", "label": {"en": "Call", "fr": "Appel"}, "color": "blue"}, {"key": "sms", "label": {"en": "SMS", "fr": "SMS"}, "color": "green"}, {"key": "email", "label": {"en": "E-mail", "fr": "E-mail"}, "color": "amber"}, {"key": "task", "label": {"en": "Task", "fr": "Tâche"}, "color": "red"}, {"key": "note", "label": {"en": "Note", "fr": "Note"}, "color": "gray"}], "label": {"en": "Kind", "fr": "Type"}},
+        {"key": "contact", "type": "relation", "to": "contact", "inverse": {"en": "Activities", "fr": "Activités"}, "label": {"en": "Contact", "fr": "Contact"}},
+        {"key": "company", "type": "relation", "to": "contact", "inverse": {"en": "Activities of the company", "fr": "Activités de l’entreprise"}, "label": {"en": "Company", "fr": "Entreprise"}},
+        {"key": "day", "type": "date", "label": {"en": "Day", "fr": "Jour"}},
+        {"key": "unhandled", "type": "checkbox", "label": {"en": "To handle", "fr": "À traiter"}},
+        {"key": "body", "type": "longtext", "label": {"en": "Text", "fr": "Texte"}},
+        {"key": "summary", "type": "longtext", "label": {"en": "Summary", "fr": "Résumé"}},
+        {"key": "direction", "type": "text", "label": {"en": "Direction", "fr": "Sens"}},
+        {"key": "agent_name", "type": "text", "label": {"en": "Agent", "fr": "Agent"}},
+        {"key": "subject", "type": "text", "label": {"en": "Subject", "fr": "Objet"}},
+        {"key": "status", "type": "text", "label": {"en": "Status", "fr": "État"}},
+        {"key": "duration", "type": "text", "label": {"en": "Duration", "fr": "Durée"}},
+        {"key": "remote_address", "type": "text", "protection": "personal", "label": {"en": "Number or address", "fr": "Numéro ou adresse"}},
+        {"key": "source", "type": "text", "label": {"en": "Came from", "fr": "Venu de"}},
+        {"key": "recording_url", "type": "text", "label": {"en": "Recording", "fr": "Enregistrement"}},
+        {"key": "response_minutes", "type": "number", "label": {"en": "Minutes to answer", "fr": "Minutes avant réponse"}},
+        {"key": "freq", "type": "number", "label": {"en": "Frequency", "fr": "Fréquence"}},
+        {"key": "unmatched", "type": "checkbox", "label": {"en": "Contact not found", "fr": "Contact introuvable"}},
+        {"key": "happened_at", "type": "text", "label": {"en": "Date and time", "fr": "Date et heure"}},
+        {"key": "time_label", "type": "text", "label": {"en": "Time shown", "fr": "Heure affichée"}},
+        {"key": "agent_id", "type": "text", "label": {"en": "Agent id", "fr": "Identifiant de l’agent"}},
+        {"key": "event_ref", "type": "text", "label": {"en": "Event id", "fr": "Identifiant de l’événement"}},
+        {"key": "contact_ref", "type": "text", "label": {"en": "Contact id in the CRM", "fr": "Identifiant CRM du contact"}},
+        {"key": "company_ref", "type": "text", "label": {"en": "Company id in the CRM", "fr": "Identifiant CRM de l’entreprise"}},
+        {"key": "crm_ref", "type": "text", "label": {"en": "CRM id", "fr": "Identifiant CRM"}}
+      ]
+    }
+  ],
+  "views": [
+    { "object": "activity", "id": "activity-all", "name": {"en": "All activities", "fr": "Toutes les activités"}, "kind": "table", "fav": true },
+    { "object": "activity", "id": "activity-by-kind", "name": {"en": "By kind", "fr": "Par type"}, "kind": "board", "by": "type" }
+  ]
+}

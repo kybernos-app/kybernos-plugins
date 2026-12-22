@@ -5,7 +5,7 @@ import { appendFileSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeF
 import { dirname } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { fetchAssetEvents } from './assets-tools.mjs'
-import { baseDoor, fromBase, linkCrm, pushToBase } from './crm-base-link.mjs'
+import { activitiesFromBase, linkActivities, pushActivities, baseDoor, fromBase, linkCrm, pushToBase } from './crm-base-link.mjs'
 
 export const CRM_STAGES = Object.freeze(['Lead', 'Qualified', 'Proposal', 'Customer'])
 export const CRM_ACTIVITY_TYPES = Object.freeze(['call', 'sms', 'email', 'task', 'note'])
@@ -193,6 +193,7 @@ export function writeCrmData (filePath, data, beforeRename) {
 
 const isPlainObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const linkTried = new Set()
+const activitiesTried = new Set()
 /**
  * The contacts and companies of the business base in place of the file's, once the CRM is linked to it (crm-base-link.mjs). The first read that finds the base
  * moves the CRM's rows into it, once per file and process; a failure leaves the CRM on its file. Never throws.
@@ -211,13 +212,33 @@ function withBase (filePath, data) {
       if (listed.ok) Object.assign(data, normalizedFromBase(listed.records))
       writeCrmData(filePath, data)
       console.log('[kybernos-crm] contacts moved into the business base: companies ' + JSON.stringify(r.companies) + ', people ' + JSON.stringify(r.contacts) + ', copy ' + r.backup)
-      return data
+      return withActivities(filePath, data, door)
     }
     const listed = door.list()
-    return listed.ok ? { ...data, ...normalizedFromBase(listed.records) } : data
+    return withActivities(filePath, listed.ok ? { ...data, ...normalizedFromBase(listed.records) } : data, door)
   } catch (e) {
     return data
   }
+}
+/** The same for the activities: moved once, then read from the base (`link.activities` says since when). Any failure leaves them on the file. */
+function withActivities (filePath, data, door) {
+  if (!isPlainObj(door.activities)) return data
+  const clean = (list) => list.map((a) => normalizeActivity(a)).filter(Boolean)
+  try {
+    if (typeof data.link.activities !== 'string') {
+      if (activitiesTried.has(filePath)) return data
+      activitiesTried.add(filePath)
+      const byId = (list) => new Map(list.map((a) => [a.id, stableJson(a)]))
+      const same = (list) => { const got = byId(clean(list)); return data.activities.every((a) => got.get(a.id) === stableJson(a)) }
+      const r = linkActivities(door, data, { filePath, same })
+      if (!r.ok) { console.warn('[kybernos-crm] the activities stay in the CRM file:', r.error); return data }
+      data.link = { ...data.link, activities: new Date().toISOString() }
+      writeCrmData(filePath, data)
+      console.log('[kybernos-crm] activities moved into the business base: ' + r.moved + ', copy ' + r.backup)
+    }
+    const rows = door.activities.list(); const people = door.list()
+    return rows.ok && people.ok ? { ...data, activities: clean(activitiesFromBase(rows.records, people.records)) } : data
+  } catch (e) { return data }
 }
 const normalizedFromBase = (records) => {
   const b = fromBase(records)
@@ -369,7 +390,11 @@ function syncSummary (changes, counts) {
 function commitCrm (filePath, snap, data, meta, opts) {
   const changes = diffCrm(snap, data)
   // linked to the business base: its contacts and companies are written there first; a refusal stops the whole write
-  if (isPlain(data.link) && changes.some((c) => c.kind !== 'activity')) { const door = baseDoor(); if (door !== null) pushToBase(door, changes, authorOf(opts) === 'kaby' ? 'kaby' : 'crm') }
+  if (isPlain(data.link) && changes.length > 0) {
+    const door = baseDoor(); const by = authorOf(opts) === 'kaby' ? 'kaby' : 'crm'
+    if (door !== null && changes.some((c) => c.kind !== 'activity')) pushToBase(door, changes, by)
+    if (door !== null && typeof data.link.activities === 'string' && isPlain(door.activities)) pushActivities(door, changes, by)
+  }
   if (changes.length === 0) { writeCrmData(filePath, data); return null }
   const entry = { id: makeId('chg'), at: new Date().toISOString(), author: meta.author || authorOf(opts), op: meta.op }
   if (meta.kind === 'sync') {

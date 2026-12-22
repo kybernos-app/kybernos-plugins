@@ -1748,8 +1748,10 @@ window.__ModuleLoader__.load({
         try { const go = window.__KB_OPEN__ && window.__KB_OPEN__.crm; return typeof go === 'function' ? go : null } catch (e) { return null }
       }
       const CONTACT = 'contact'
-      /** The table an app opens on: its first one, never the contacts the CRM shows. */
-      const homeOf = (d) => (crmOf(d) !== null && d.objects.find((o) => o.key !== CONTACT)) || d.objects[0] || null
+      const ACTIVITY = 'activity' // the CRM's timeline
+      const crmKeys = (d) => (d.modules.some((m) => m.id === 'crm-activities' && m.state === 'active') ? [CONTACT, ACTIVITY] : [CONTACT])
+      /** The table an app opens on: its first one, never what the CRM shows. */
+      const homeOf = (d) => (crmOf(d) !== null && d.objects.find((o) => !crmKeys(d).includes(o.key))) || d.objects[0] || null
       const LOG_SEARCH_MS = 250
       const LOG_PAGE = 40
 
@@ -3256,8 +3258,8 @@ window.__ModuleLoader__.load({
             own.map((o) => h('button', { key: o.key, type: 'button', role: 'tab', className: 'kbtb-tab', 'aria-selected': p.obj !== null && o.key === p.obj.key ? 'true' : 'false', 'data-kb': 'tables-tab', 'data-object': o.key, onClick: () => p.openTable(o.key) }, o.label)))
         }
         const AllTabs = ({ p }) => h('div', { className: 'kbtb-tabs kbtb-tabs2', role: 'tablist', 'aria-label': kt('Tables', 'Tables'), 'data-kb': 'tables-tabs' },
-          p.db.objects.map((o) => o.key === CONTACT && crmOf(p.db) !== null && (p.obj === null || p.obj.key !== CONTACT) // a linked contact was followed: its table is on screen, its tab too
-            ? h('button', { key: o.key, type: 'button', className: 'kbtb-tab rel', 'data-kb': 'tables-crm', title: kt('Les contacts s’ouvrent dans le CRM', 'Contacts open in the CRM'), onClick: () => crmOf(p.db)() }, svg('external', 15), 'CRM')
+          p.db.objects.map((o) => crmOf(p.db) !== null && crmKeys(p.db).includes(o.key) && (p.obj === null || p.obj.key !== o.key) // a linked contact was followed: its table is on screen, its tab too
+            ? o.key !== CONTACT ? null : h('button', { key: o.key, type: 'button', className: 'kbtb-tab rel', 'data-kb': 'tables-crm', title: kt('Les contacts s’ouvrent dans le CRM', 'Contacts open in the CRM'), onClick: () => crmOf(p.db)() }, svg('external', 15), 'CRM')
             : h('button', { key: o.key, type: 'button', role: 'tab', className: 'kbtb-tab', 'aria-selected': !p.relTab && !p.modTab && !p.logTab && p.obj !== null && o.key === p.obj.key ? 'true' : 'false', 'data-kb': 'tables-tab', 'data-object': o.key, onClick: () => p.openTable(o.key) }, o.label)),
           p.db.objects.length > 1 ? [
             h('span', { key: 'sep', className: 'kbtb-tabsep', 'aria-hidden': 'true' }),
