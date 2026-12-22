@@ -7,7 +7,7 @@ There is no « active template » any more: several sector templates can be inst
 
 ## The product's bar
 
-The core hands every business page `props.toolbar = { KbToolbar, useToolbarState }` (`kbBizToolbar` in `packages/kybernos-plugin/client.js`). A page draws the bar in its header row, to the right of the title (`kb6-headrow`): search, favourites star, a view switch with the names beside the icons (`viewLabels: true`), the filter and sort menu, then its primary action as `trailing`. The state comes from `useToolbarState('<page id>', defaults)` (kept in this browser, per page). Without the toolbar (a test, an older core) a page draws a plain bar of its own with the same pieces. `KbToolbar` knows the views `cards`, `list`, `calendar`, `columns` and `map`.
+The core hands every business page `props.toolbar = { KbToolbar, useToolbarState }` (`kbBizToolbar` in `packages/kybernos-plugin/client.js`). A page draws the bar in its header row, to the right of the title (`kb6-headrow`): search, favourites star, a view switch with the names beside the icons (`viewLabels: true`), the filter and sort menu, then its primary action as `trailing`. The state comes from `useToolbarState('<page id>', defaults)` (kept in this browser, per page). Without the toolbar (a test, an older core) a page draws a plain bar of its own with the same pieces. A page that filters on more than one thing passes `facets.groups: [{ id, label, options: [{ id, label, count }] }]`: each group has its heading in the menu, the picks are kept in `state.groups` (`{ <group>: [option ids] }`), and the page keeps a row that matches every group with picks, by any pick inside it. `KbToolbar` knows the views `cards`, `list`, `calendar`, `columns` and `map`.
 
 ## Pictures
 

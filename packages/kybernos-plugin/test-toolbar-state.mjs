@@ -28,6 +28,8 @@ eq('an empty hidden list is a real choice (every tile shown) and is kept', round
 eq('junk in the list is dropped, the list is bounded', roundTrip({ vis: ['a', 5, null, 'b'], visMode: 'hidden' }), { vis: ['a', 'b'], visMode: 'hidden' })
 eq('the other fields still read back (search, sort, direction, types, period, favourites, view)', roundTrip({ query: 'q', sort: 'name', dir: 'asc', dirTouched: true, types: ['html'], period: '7', fav: true, viewMode: 'list' }),
   { query: 'q', sort: 'name', dir: 'asc', dirTouched: true, types: ['html'], period: '7', fav: true, viewMode: 'list' })
+eq('the picks of several groups survive a reload; a group with none, and junk, do not', roundTrip({ groups: { brand: ['acme', 4], stock: [], tag: 'x' } }), { groups: { brand: ['acme'] } })
+eq('groups that are not a map are dropped', roundTrip({ groups: ['a'] }), {})
 
 if (fails > 0) { console.log('\n' + fails + ' FAILED'); process.exit(1) }
 console.log('\nALL PASS')

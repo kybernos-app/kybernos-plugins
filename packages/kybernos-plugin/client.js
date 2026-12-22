@@ -10520,6 +10520,11 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       if (raw.dirTouched === true) out.dirTouched = true
       if (Array.isArray(raw.types) === true) out.types = raw.types.filter((x) => typeof x === 'string').slice(0, 40)
       else if (Array.isArray(raw.filters) === true && raw.filters.length > 0 && raw.filters[0] !== 'all' && raw.filters[0] !== 'pinned') out.types = [String(raw.filters[0])]
+      // The picks of a page with several groups of filters: `{ <group>: [option, …] }`. A group with nothing picked is not kept.
+      if (raw.groups !== null && typeof raw.groups === 'object' && Array.isArray(raw.groups) === false) {
+        out.groups = Object.fromEntries(Object.entries(raw.groups).slice(0, 20)
+          .map(([id, picks]) => [id, Array.isArray(picks) === true ? picks.filter((x) => typeof x === 'string').slice(0, 40) : []]).filter(([, picks]) => picks.length > 0))
+      }
       if (raw.period === '7' || raw.period === '30' || raw.period === 'all') out.period = raw.period
       if (typeof raw.fav === 'boolean') out.fav = raw.fav
       else if (typeof raw.favoritesOnly === 'boolean') out.fav = raw.favoritesOnly
@@ -10573,9 +10578,10 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     // action primaire. Le contenu varie par page, le design et la position
     // (droite du titre) ne varient jamais.
     // Props :
-    //   state {query,sort,dir,types,period,fav,viewMode}, onUpdate(patch), onReset(),
+    //   state {query,sort,dir,types,groups,period,fav,viewMode}, onUpdate(patch), onReset(),
     //   searchPlaceholder, sortOptions[{id,label}], facets{type:{options:[{id,label,count}]}, period:true},
-    //   views:['cards','list','calendar','columns','map'], facets.type.label (the heading of the first facet, « Type » by default), viewLabels:true (names beside the icons), hideSort:true (a view that is not an ordered
+    //   views:['cards','list','calendar','columns','map'], facets.type.label (the heading of the first facet, « Type » by default),
+    //   facets.groups:[{id,label,options:[{id,label,count}]}] (one heading each, picks in state.groups: a row must match every group that has picks, and any pick inside a group), viewLabels:true (names beside the icons), hideSort:true (a view that is not an ordered
     //   list), total, shown, showFav:false, hideView:true, onAdd, addLabel, trailing
     const KbToolbar = (props) => {
       const st = (props.state !== null && typeof props.state === 'object') ? props.state : {}
@@ -10584,6 +10590,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const sort = typeof st.sort === 'string' ? st.sort : 'modified'
       const dir = st.dir === 'asc' ? 'asc' : 'desc'
       const types = Array.isArray(st.types) === true ? st.types : []
+      const picks = (st.groups !== null && typeof st.groups === 'object') ? st.groups : {}
+      const picked = (id) => (Array.isArray(picks[id]) === true ? picks[id] : [])
       const period = st.period === '7' || st.period === '30' ? st.period : 'all'
       const fav = st.fav === true
       // Certaines pages n'ont aucune notion de favori : leur étoile restait
@@ -10634,11 +10642,19 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         const nx = types.indexOf(id) >= 0 ? types.filter((x) => x !== id) : types.concat([id])
         upd({ types: nx })
       }
+      const togglePick = (group, id) => {
+        const now = picked(group)
+        const nx = Object.assign({}, picks, { [group]: now.indexOf(id) >= 0 ? now.filter((x) => x !== id) : now.concat([id]) })
+        if (nx[group].length === 0) delete nx[group]
+        upd({ groups: nx })
+      }
+      // A group stays while something is picked in it, even with no option left: the person must see what filters the page, and be able to take it off.
+      const groups = (Array.isArray(facets.groups) === true ? facets.groups : []).filter((g) => (Array.isArray(g.options) === true && g.options.length > 0) || picked(g.id).length > 0)
       const hasTypeFacet = facets.type !== null && facets.type !== undefined && Array.isArray(facets.type.options) === true && facets.type.options.length > 0
       const showPeriod = facets.period === true
       // v2 de la maquette (29/09 soir) : le menu ne porte PLUS que Filtres et
-      const showFilters = hasTypeFacet === true || showPeriod === true
-      const filterCount = types.length + (period !== 'all' ? 1 : 0)
+      const showFilters = hasTypeFacet === true || showPeriod === true || groups.length > 0
+      const filterCount = types.length + (period !== 'all' ? 1 : 0) + groups.reduce((n, g) => n + picked(g.id).length, 0)
       const filterActive = filterCount > 0
       const hasMenu = showFilters === true || (hideSort !== true && sortOptions.length > 0)
       const viewIds = (Array.isArray(props.views) === true && props.views.length > 0) ? props.views.filter((v) => v === 'cards' || v === 'list' || v === 'calendar' || v === 'columns' || v === 'map') : ['cards', 'list']
@@ -10653,10 +10669,16 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       if (showFilters === true) {
         menuKids.push(h('div', { key: 'fh', className: 'kb6-tb-pophead row' },
           h('span', null, kbt('tb.filters')),
-          (filterCount > 0 ? h('button', { type: 'button', className: 'kb6-tb-reset', onClick: () => upd({ types: [], period: 'all' }) }, Icon('rotate-ccw', 11), kbt('tb.reset')) : null)))
+          (filterCount > 0 ? h('button', { type: 'button', className: 'kb6-tb-reset', onClick: () => upd(groups.length > 0 ? { types: [], period: 'all', groups: {} } : { types: [], period: 'all' }) }, Icon('rotate-ccw', 11), kbt('tb.reset')) : null)))
         if (hasTypeFacet === true) {
           menuKids.push(h('div', { key: 'ftl', className: 'kb6-tb-facetlabel' }, typeof facets.type.label === 'string' && facets.type.label !== '' ? facets.type.label : kbt('tb.type')))
           for (const o of facets.type.options) menuKids.push(popItem(o.id, o.label, types.indexOf(o.id) >= 0, () => toggleType(o.id), o.count))
+        }
+        for (const g of groups) {
+          const options = Array.isArray(g.options) === true ? g.options : []
+          const gone = picked(g.id).filter((id) => options.some((o) => o.id === id) === false).map((id) => ({ id: id, label: id, count: 0 }))
+          menuKids.push(h('div', { key: 'g:' + g.id, className: 'kb6-tb-facetlabel' }, g.label))
+          for (const o of options.concat(gone)) menuKids.push(popItem('g:' + g.id + ':' + o.id, o.label, picked(g.id).indexOf(o.id) >= 0, () => togglePick(g.id, o.id), o.count))
         }
         if (showPeriod === true) {
           menuKids.push(h('div', { key: 'fpl', className: 'kb6-tb-facetlabel' }, kbt('tb.modified')))
@@ -10694,7 +10716,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               h('button', { type: 'button', className: 'kb6-tb-ghost' + (menu === 'main' ? ' open' : ''), 'aria-label': kbt('tb.menu.aria'), title: kbt('tb.menu.aria'), 'aria-expanded': menu === 'main' ? 'true' : 'false', 'aria-haspopup': 'menu', onClick: () => setMenu(menu === 'main' ? null : 'main') },
                 Icon('sliders-horizontal', 17),
                 (filterActive === true ? h('span', { className: 'kb6-tb-dot' }) : null)),
-              (menu === 'main' ? h('div', { className: 'kb6-tb-pop wide', role: 'menu' }, menuKids) : null)) : null)),
+              (menu === 'main' ? h('div', { className: 'kb6-tb-pop wide' + (groups.length > 0 ? ' groups' : ''), role: 'menu' }, menuKids) : null)) : null)),
           (props.trailing !== null && props.trailing !== undefined ? h('div', { className: 'kb6-tb-trailing' }, props.trailing) : null),
           (typeof props.onAdd === 'function' ? h('button', { type: 'button', className: 'kb8-primary kb6-tb-add', onClick: props.onAdd }, Icon('plus', 14), props.addLabel || ('+ ' + kbt('kbui.new'))) : null)))
     }
@@ -43130,6 +43152,8 @@ body[data-ds-dark-theme] .kb8-iconbtn.on.col{border-color:var(--kb8-pgd);color:v
 .kb6-tb-ctrllab{max-width:150px;overflow:hidden;text-overflow:ellipsis}
 .kb6-tb-pop{position:absolute;right:0;left:auto;max-width:calc(100vw - 24px);top:calc(100% + 6px);z-index:60;min-width:230px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:13px;padding:8px;display:flex;flex-direction:column;gap:2px;box-shadow:0 14px 34px rgba(0,0,0,.3)}
 .kb6-tb-pop.wide{min-width:300px}
+.kb6-tb-pop.groups{max-height:min(70vh,560px);overflow-y:auto;overscroll-behavior:contain}
+.kb6-tb-pop.groups>*{flex-shrink:0}
 .kb6-tb-pophead{font-family:ui-monospace,monospace;font-size:10px;color:var(--dsw-alias-label-secondary);padding:6px 10px 4px}
 .kb6-tb-pophead.row{display:flex;align-items:center;justify-content:space-between;padding-right:2px}
 .kb6-tb-popsep{height:1px;background:var(--dsw-alias-border-l1);margin:6px 4px}
