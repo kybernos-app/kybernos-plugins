@@ -37,7 +37,7 @@ export const createConnectorAsks = () => {
           if (onAbort !== null) signal.removeEventListener('abort', onAbort)
           resolve(outcome)
         }
-        pending.set(id, { id, sessionId: typeof sessionId === 'string' ? sessionId : '', text: { en: String(text && text.en), fr: String(text && text.fr) }, at: Date.now(), turn: turn === true, call: call ?? null, settle })
+        pending.set(id, { id, sessionId: typeof sessionId === 'string' ? sessionId : '', text: { en: String(text && text.en), fr: String(text && text.fr) }, at: Date.now(), turn: turn === true, until: Date.now() + waitMs(), call: call ?? null, settle })
         timer = setTimeout(() => settle('timeout'), waitMs())
         if (typeof timer.unref === 'function') timer.unref()
         if (signal !== undefined && signal !== null && typeof signal.addEventListener === 'function') {
@@ -55,6 +55,8 @@ export const createConnectorAsks = () => {
         return shown
       })
     },
+    /** Every question of every chat, for the common thread (approvals-thread.mjs): `{ id, sessionId, text, at, until, turn }`. */
+    all: () => [...pending.values()].map(({ id, sessionId, text, at, until, turn }) => ({ id, sessionId, text, at, until, turn })),
     /** The person's tap: `answer` is `allow` or `reject`, or `allow_turn` on a turn question. A question already settled (timed out, stopped, answered) is `unknown`. */
     answer (id, answer) {
       if (answer !== 'allow' && answer !== 'reject' && answer !== 'allow_turn') return { ok: false, error: 'bad_answer' }

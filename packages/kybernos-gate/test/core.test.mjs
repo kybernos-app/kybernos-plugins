@@ -9,6 +9,8 @@ import { hashPassword, verifyPassword, parseVerifier } from '../core/password.mj
 import { signSession, verifySession, serializeCookie, readCookie, stripCookie, clearCookie, SESSION_COOKIE, HOST_SESSION_COOKIE, GATE_COOKIES, sessionCookieName } from '../core/session.mjs'
 import { createLimiter } from '../core/limiter.mjs'
 import { readDshSecret, mintDshCookie, dshAuthority, dshCookieName } from '../core/dsh-session.mjs'
+import { personHeader, PERSON_HEADER } from '../core/person-header.mjs'
+import { forwardHeaders } from '../core/proxy.mjs'
 import { loadConfig, ConfigError } from '../core/config.mjs'
 import { safeNext, pickLanguage } from '../core/page.mjs'
 
@@ -196,4 +198,15 @@ test('config: the session secret is created once, private, and reused', async ()
   assert.equal(c.secret.toString(), 'x'.repeat(40))
   await assert.rejects(loadConfig({ ...env, KYBERNOS_GATE_SECRET: 'short' }, { hashParams: CHEAP }), ConfigError)
   assert.ok(readFileSync(file, 'utf8').trim().length >= 40)
+})
+
+// ── who is at the browser, told to DSH ──
+test('person header: signed for the reader in kybernos-db (one vector, in both tests)', () => {
+  assert.equal(personHeader('person-0001', Buffer.alloc(32, 7), 1766422800000), 'v1.person-0001.1766422800000.1F8gIkDHvw5XNGy-I5m2T7oXjNPDH8_iWY7-nht6_h4')
+  for (const bad of ['-', '', undefined, 'a b', 'x'.repeat(65), 'person.0001']) assert.equal(personHeader(bad, Buffer.alloc(32, 7), 1), null, String(bad))
+  assert.equal(personHeader('person-0001', null, 1), null)
+})
+test('person header: one sent by the browser never goes through', () => {
+  assert.deepEqual(forwardHeaders({ 'X-Kybernos-Person': 'v1.someone-else.1.x', accept: '*/*' }), { accept: '*/*' })
+  assert.equal(forwardHeaders({ [PERSON_HEADER]: 'forged' }, { person: 'told' })[PERSON_HEADER], 'told')
 })

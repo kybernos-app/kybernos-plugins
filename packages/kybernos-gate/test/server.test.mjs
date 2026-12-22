@@ -707,6 +707,19 @@ test('a person removed from the team loses the computer within a minute, and wha
   } finally { await close() }
 })
 
+test('DSH is told who changes something, signed, and never what the browser claims', async () => {
+  const { port, open, close } = await startPeopleGate()
+  try {
+    const { cookie } = await open()
+    const send = async (method) => {
+      await request(port, method, '/api/anything', { headers: { cookie, origin: `http://127.0.0.1:${port}`, 'x-kybernos-person': 'v1.someone-else.1.forged' } })
+      return seen.at(-1).headers['x-kybernos-person']
+    }
+    assert.match(await send('POST'), /^v1\.person-0001\.\d+\.[A-Za-z0-9_-]{43}$/)
+    assert.equal(await send('GET'), undefined, 'reading tells nothing')
+  } finally { await close() }
+})
+
 test('a platform that does not answer keeps the people it just let in, not for ever', async () => {
   const { state, open, visit, close } = await startPeopleGate()
   try {

@@ -17,6 +17,7 @@ import { createLimiter } from './limiter.mjs'
 import { createProxy } from './proxy.mjs'
 import { pageCsp, pickLanguage, renderLogin, renderStarting, safeNext } from './page.mjs'
 import { dshCookieName, mintDshCookie, readDshSecret } from './dsh-session.mjs'
+import { personHeader } from './person-header.mjs'
 import { readPageToken } from './page-link.mjs'
 import { createPeople } from './people.mjs'
 import { createRevoked } from './revoked.mjs'
@@ -44,7 +45,8 @@ export function createGate (config, {
   linkLimiter = createLimiter({ maxTries: 30, maxLockMs: 45000, globalMax: Infinity }),
   log = (line) => console.log(line), now = () => Date.now(), recheckMs = RECHECK_MS
 } = {}) {
-  const proxy = createProxy(config.upstream)
+  // Who changes something is told to DSH; who only reads is not (nothing there asks).
+  const proxy = createProxy(config.upstream, (session, method) => (SAFE_METHODS.has(method) || !session?.p || session.p === UNNAMED ? null : personHeader(session.p, readDshSecret(config.dshHome), now())))
   const ttlMs = config.sessionDays * 86400000
   const userDigest = sha256(config.user)
   const attemptsInFlight = new Set()

@@ -17,11 +17,12 @@
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { randomBytes } from 'node:crypto'
-import { MAX_ATTACHMENT_BYTES, applyOp, buildCreate, buildUpdate, checkView, isPlain, isUlid, normalizeField, normalizeProfiles, normalizeValue, normalizeView, repairView, sameJson } from '../core/index.mjs'
+import { MAX_ATTACHMENT_BYTES, applyOp, buildCreate, buildUpdate, checkView, isPlain, isUlid, normalizeField, normalizeProfiles, normalizeSign, normalizeValue, normalizeView, repairView, sameJson } from '../core/index.mjs'
 import { MAX_FIELDS, MAX_OBJECTS, changeField, changeObject, findObject, normalizeObject } from './catalog.mjs'
 import { fromColumn, toColumn } from './columns.mjs'
 import { hashOf, openBlobs } from './blobs.mjs'
-import { APPLICATION_ID, BASE_DDL, FORMAT, addColumnSql, createTableSql, dropTriggersSql, q, tableName, triggersSql } from './schema.mjs'
+import { APPLICATION_ID, BASE_DDL, FORMAT, SIGNS_DDL, SIGN_COLUMNS, addColumnSql, createTableSql, dropTriggersSql, q, tableName, triggersSql } from './schema.mjs'
+import { UNIQUE_KEY, brokenTotal, dropIndexSql, indexesSql, totalLinks, totalOf, totalSql } from './totals.mjs'
 import { BUSY_MS, enterWal, sqliteOf } from './sqlite.mjs'
 import { makeUlid } from './ulid.mjs'
 
@@ -44,6 +45,7 @@ function makeDb (handle, file, ports) {
   let closed = false
   let depth = 0
   let cat = null
+  let signs = false // whether this file has its table of signatures, once seen
 
   const live = () => { if (closed) throw new Error('the db is closed') }
   const stamp = () => { const t = now(); return { t, at: new Date(t).toISOString() } }
@@ -82,8 +84,23 @@ function makeDb (handle, file, ports) {
     } catch (e) {
       try { handle.exec('ROLLBACK') } catch (e2) { /* the engine already rolled back */ }
       cat = null
+      signs = false // the table may have been made by the write that has just been undone
       throw e
     } finally { depth = 0 }
+  }
+
+  /**
+   * Several writes that stand or fall together: `fn` makes them through the calls below, and an answer that is not `ok` (or a throw) takes all of them back.
+   * Inside another one it joins it, and its refusal then takes back the whole.
+   */
+  const together = (fn) => {
+    try {
+      return write(() => {
+        const r = fn()
+        if (r.ok === false) throw Object.assign(new Error(r.message), { refusal: r })
+        return r
+      })
+    } catch (e) { if (e.refusal !== undefined && depth === 0) return e.refusal; throw e }
   }
 
   const toRecord = (obj, row) => {
@@ -98,9 +115,21 @@ function makeDb (handle, file, ports) {
       deleted: row.deleted_at === null ? null : { by: row.deleted_by === null ? 'sql' : row.deleted_by, at: row.deleted_at },
     }
   }
+  /** The totals of an object's records (totals.mjs) put in place of what their columns hold; `id` for one record, else for all. */
+  const withTotals = (obj, records, id) => {
+    for (const f of obj.fields) {
+      if (f.total === undefined || records.length === 0) continue
+      const sql = totalSql(catalog().objects, f)
+      if (sql === null) continue
+      const rows = id === undefined ? prepare(sql).all() : [{ k: id, v: prepare(`SELECT ${totalOf(catalog().objects, f)} AS v`).get(id).v }]
+      const sums = new Map(rows.map((r) => [r.k, r.v]))
+      for (const rec of records) { const v = normalizeValue(f, sums.get(rec.id)); rec.values[f.key] = v.ok ? v.value : null }
+    }
+    return records
+  }
   const readRecord = (obj, id) => {
     const row = prepare(`SELECT * FROM ${q(tableName(obj.key))} WHERE id = ?`).get(id)
-    return row === undefined ? null : toRecord(obj, row)
+    return row === undefined ? null : withTotals(obj, [toRecord(obj, row)], id)[0]
   }
 
   /** Writes the row an operation produced. */
@@ -118,17 +147,39 @@ function makeDb (handle, file, ports) {
     prepare(`UPDATE ${t} SET ${sets.map(([c]) => q(c) + ' = ?').join(', ')} WHERE id = ?`).run(...sets.map((s) => s[1]), after.id)
   }
 
-  /** Applies a finished operation (it has its id, author and time): the way to replay what another device did. Applying the same operation twice does nothing. */
-  const apply = (op) => write(() => {
+  const hasSigns = () => {
+    if (!signs) signs = prepare("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'op_signs'").get() !== undefined
+    return signs
+  }
+  /** Keeps who really made an operation (core/sign.mjs), in the transaction of the operation itself. */
+  const putSign = (opId, given) => {
+    const s = normalizeSign(given)
+    if (s === null) return
+    if (!hasSigns()) { handle.exec(SIGNS_DDL); signs = true }
+    const agent = s.agent || {}
+    const person = s.person || {}
+    const approver = s.approver || {}
+    const row = { ...s, agent: agent.id, agent_name: agent.name, person: person.id, person_name: person.name, approver: approver.id, approver_name: approver.name }
+    prepare(`INSERT INTO op_signs (op, ${SIGN_COLUMNS.join(', ')}) VALUES (?${', ?'.repeat(SIGN_COLUMNS.length)})`).run(opId, ...SIGN_COLUMNS.map((c) => (row[c] === undefined ? null : row[c])))
+  }
+  const signOf = (row) => normalizeSign({ ...row, agent: { id: row.agent, name: row.agent_name }, person: { id: row.person, name: row.person_name }, approver: { id: row.approver, name: row.approver_name } })
+
+  /**
+   * Applies a finished operation (it has its id, author and time): the way to replay what another device did. Applying the same operation twice does nothing.
+   * `sign`, here and in the writes below, is who really acted (core/sign.mjs): optional, given by the host only, and never a reason to refuse.
+   */
+  const apply = (op, sign) => write(() => {
     const obj = objOf(isPlain(op) ? op.object : undefined)
     if (!obj) return refuse('unknown-object', 'no such object')
     if (typeof op.id === 'string' && prepare('SELECT 1 AS x FROM ops WHERE id = ?').get(op.id) !== undefined) return { ok: true, record: readRecord(obj, op.record), applied: false }
     const before = isUlid(op.record) ? readRecord(obj, op.record) : null
+    if (obj.log === true && op.kind !== 'create') return refuse('log', 'a line of "' + obj.label + '" is never changed nor deleted: add another line that puts it right')
     const r = applyOp(before, op, obj)
     if (!r.ok) return r
     if (r.record !== before) persist(obj, r.record, op)
     prepare('INSERT INTO ops (id, kind, object, record, set_json, prev_json, actor, at, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
       op.id, op.kind, op.object, op.record, op.set === undefined ? null : JSON.stringify(op.set), op.prev === undefined ? null : JSON.stringify(op.prev), op.by, op.at, 'engine')
+    putSign(op.id, sign)
     return { ok: true, record: r.record, applied: true }
   })
 
@@ -150,18 +201,34 @@ function makeDb (handle, file, ports) {
     return errors
   }
 
-  const create = (objectKey, values, by) => write(() => {
+  /** What the structure forbids in the values about to be written: a total is not typed, a line of a log says what it counts for, a unique text is free. */
+  const against = (obj, set, id) => {
+    const { objects } = catalog()
+    const errors = []
+    for (const f of obj.fields) {
+      const v = set[f.key]
+      if (v === undefined || v === null) continue
+      if (f.total !== undefined) errors.push({ path: f.key, code: 'computed', message: 'it is worked out from "' + (objOf(f.total.of) || { label: f.total.of }).label + '" and cannot be typed' })
+      else if (f.unique !== undefined && takenBy(objects, f.unique, v, id)) errors.push({ path: f.key, code: 'taken', message: '"' + v + '" is already used by another record' })
+    }
+    return errors
+  }
+  const takenBy = (objects, group, value, id) => objects.filter((o) => o.archived === undefined).some((o) => o.fields.filter((f) => f.unique === group).some((f) =>
+    prepare(`SELECT 1 AS x FROM ${q(tableName(o.key))} WHERE ${UNIQUE_KEY(q(f.key))} = ${UNIQUE_KEY('?')} AND deleted_at IS NULL AND id IS NOT ? LIMIT 1`).get(value, id) !== undefined))
+  const unlinked = (obj, set) => (obj.log !== true ? [] : totalLinks(catalog().objects, obj).filter((k) => !set[k]).map((k) => ({ path: k, code: 'required', message: 'a line says what it is about' })))
+
+  const create = (objectKey, values, by, sign) => write(() => {
     const obj = objOf(objectKey)
     if (!obj) return refuse('unknown-object', 'no such object')
     if (sealed(obj)) return sealed(obj)
     const { t, at } = stamp()
     const built = buildCreate(obj, values, { id: nextId(t), record: nextId(t), by, at })
     if (!built.ok) return invalid(built.errors)
-    const broken = brokenLinks(obj, built.op.set, null)
-    return broken.length ? invalid(broken) : apply(built.op)
+    const broken = [...against(obj, built.op.set, null), ...unlinked(obj, built.op.set), ...brokenLinks(obj, built.op.set, null)]
+    return broken.length ? invalid(broken) : apply(built.op, sign)
   })
 
-  const update = (objectKey, id, changes, by) => write(() => {
+  const update = (objectKey, id, changes, by, sign) => write(() => {
     const obj = objOf(objectKey)
     if (!obj) return refuse('unknown-object', 'no such object')
     if (sealed(obj)) return sealed(obj)
@@ -172,19 +239,22 @@ function makeDb (handle, file, ports) {
     const built = buildUpdate(obj, before, changes, { id: nextId(t), by, at })
     if (!built.ok) return invalid(built.errors)
     if (built.op === null) return { ok: true, record: before, applied: false }
-    const broken = brokenLinks(obj, built.op.set, before)
-    return broken.length ? invalid(broken) : apply(built.op)
+    // emptying a total is typing it too
+    const typed = Object.fromEntries(Object.entries(built.op.set).map(([k, v]) => [k, v === null && obj.fields.some((f) => f.key === k && f.total !== undefined) ? 0 : v]))
+    const broken = [...against(obj, typed, id), ...brokenLinks(obj, built.op.set, before)]
+    return broken.length ? invalid(broken) : apply(built.op, sign)
   })
 
-  const mark = (kind) => (objectKey, id, by) => write(() => {
+  const mark = (kind) => (objectKey, id, by, sign) => write(() => {
     const obj = objOf(objectKey)
     if (!obj) return refuse('unknown-object', 'no such object')
     if (sealed(obj)) return sealed(obj)
     const before = isUlid(id) ? readRecord(obj, id) : null
     if (!before) return refuse('missing', 'no such record')
     if ((kind === 'delete') === (before.deleted !== null)) return { ok: true, record: before, applied: false }
+    if (kind === 'restore') { const taken = against(obj, Object.fromEntries(obj.fields.filter((f) => f.unique !== undefined).map((f) => [f.key, before.values[f.key]])), id); if (taken.length) return invalid(taken) }
     const { t, at } = stamp()
-    return apply({ id: nextId(t), kind, object: obj.key, record: id, by, at })
+    return apply({ id: nextId(t), kind, object: obj.key, record: id, by, at }, sign)
   })
 
   const get = (objectKey, id) => { live(); return isUlid(id) ? readRecord(need(objectKey), id) : null }
@@ -219,7 +289,7 @@ function makeDb (handle, file, ports) {
     live()
     const obj = need(objectKey)
     const where = opts.deleted === 'all' ? '' : opts.deleted === true ? 'WHERE deleted_at IS NOT NULL' : 'WHERE deleted_at IS NULL'
-    return prepare(`SELECT * FROM ${q(tableName(obj.key))} ${where} ORDER BY id`).all().map((row) => toRecord(obj, row))
+    return withTotals(obj, prepare(`SELECT * FROM ${q(tableName(obj.key))} ${where} ORDER BY id`).all().map((row) => toRecord(obj, row)))
   }
   const count = (objectKey) => { live(); return Number(prepare(`SELECT count(*) AS n FROM ${q(tableName(need(objectKey).key))} WHERE deleted_at IS NULL`).get().n) }
 
@@ -241,15 +311,27 @@ function makeDb (handle, file, ports) {
     if (row.prev_json !== null) op.prev = JSON.parse(row.prev_json)
     return op
   }
-  /** The journal, in the order things happened: `[{ seq, source, id, kind, object, record, set?, prev?, by, at }]`. `after` is the last `seq` already seen. */
+  /** The journal, in the order things happened: `[{ seq, source, id, kind, object, record, set?, prev?, by, at, sign? }]`; `sign` is there when the change was signed (core/sign.mjs). `after` is the last `seq` already seen.
+   * `newest: true` reads it from the end instead (`before` is then the oldest `seq` already seen); `op` asks for one operation. `undone: true` marks a change that another one took back.
+   * `about: { ids, names }` asks for the operations on any of the records `ids`, and for those that wrote the id `names` in another record (a link to it). */
   const journal = (opts = {}) => {
     seal()
     const where = ['seq > ?']
     const args = [Number.isInteger(opts.after) ? opts.after : 0]
+    if (Number.isInteger(opts.before)) { where.push('seq < ?'); args.push(opts.before) }
+    if (opts.op !== undefined) { where.push('id = ?'); args.push(opts.op) }
     if (opts.object !== undefined) { where.push('object = ?'); args.push(opts.object) }
     if (opts.record !== undefined) { where.push('record = ?'); args.push(opts.record) }
+    if (opts.about !== undefined) { where.push('(record IN (SELECT value FROM json_each(?)) OR instr(set_json, ?) > 0)'); args.push(JSON.stringify(opts.about.ids), opts.about.names) }
     const limit = Number.isInteger(opts.limit) && opts.limit > 0 ? Math.min(opts.limit, 10000) : 1000
-    return prepare(`SELECT * FROM ops WHERE ${where.join(' AND ')} ORDER BY seq LIMIT ${limit}`).all(...args).map((row) => ({ seq: Number(row.seq), source: row.source, ...toOp(row) }))
+    const rows = prepare(`SELECT * FROM ops WHERE ${where.join(' AND ')} ORDER BY seq ${opts.newest === true ? 'DESC' : 'ASC'} LIMIT ${limit}`).all(...args)
+    const signed = rows.length > 0 && hasSigns() ? prepare('SELECT * FROM op_signs WHERE op = ?') : null
+    const undone = signed === null ? null : prepare('SELECT 1 AS x FROM op_signs WHERE undoes = ? LIMIT 1')
+    return rows.map((row) => {
+      const s = signed === null ? undefined : signed.get(row.id)
+      const sign = s === undefined ? null : signOf(s)
+      return { seq: Number(row.seq), source: row.source, ...toOp(row), ...(sign === null ? {} : { sign }), ...(undone !== null && undone.get(row.id) !== undefined ? { undone: true } : {}) }
+    })
   }
 
   /** Is every cell of a canonical value, and do the tables still say what the journal says? `{ ok, problems: [{ code, message, object?, record?, field?, op? }] }`. */
@@ -282,6 +364,7 @@ function makeDb (handle, file, ports) {
     for (const row of prepare('SELECT * FROM ops ORDER BY seq').iterate()) {
       const op = toOp(row)
       const obj = findObject(objects, op.object)
+      if (obj !== undefined && obj.log === true && op.kind !== 'create') add('log', 'a line that is never changed was changed outside the app', { object: op.object, record: op.record, op: op.id })
       const key = op.object + '/' + op.record
       if (broken.has(key)) continue
       const r = obj ? applyOp(replayed.get(key) || null, op, obj) : refuse('unknown-object', 'no such object')
@@ -343,9 +426,12 @@ function makeDb (handle, file, ports) {
       const { objects } = catalog()
       if (sealed()) return sealed()
       if (findObject(objects, n.object.key)) return refuse('exists', 'there is already an object with this key')
+      const wrong = n.object.fields.map((f) => [f, brokenTotal([...objects, n.object], n.object.key, f)]).find((x) => x[1] !== null)
+      if (wrong !== undefined) return invalid([{ path: wrong[0].key, code: 'total', message: wrong[1] }])
       if (objects.length >= MAX_OBJECTS) return refuse('too-many', 'a db has at most ' + MAX_OBJECTS + ' objects')
       handle.exec(createTableSql(n.object))
       for (const sql of triggersSql(n.object)) handle.exec(sql)
+      for (const f of n.object.fields) for (const sql of indexesSql(n.object.key, f)) handle.exec(sql)
       return { ok: true, version: commitCatalog('add-object:' + n.object.key, by, [...objects, n.object]), object: structuredClone(n.object) }
     })
   }
@@ -362,6 +448,8 @@ function makeDb (handle, file, ports) {
       if (sealed(obj)) return sealed(obj)
       const field = n.field
       if (obj.fields.some((f) => f.key === field.key)) return refuse('exists', 'the object already has a field with this key')
+      const wrong = brokenTotal(objects, obj.key, field)
+      if (wrong !== null) return invalid([{ path: 'total', code: 'total', message: wrong }])
       if (obj.fields.length >= MAX_FIELDS) return refuse('too-many', 'an object has at most ' + MAX_FIELDS + ' fields')
       if (field.required && field.type !== 'checkbox' && prepare(`SELECT 1 AS x FROM ${q(tableName(obj.key))} LIMIT 1`).get() !== undefined) {
         return refuse('needs-default', 'the existing records would have no value: add the field as optional')
@@ -370,6 +458,7 @@ function makeDb (handle, file, ports) {
       handle.exec(addColumnSql(obj, field))
       for (const sql of dropTriggersSql(obj)) handle.exec(sql)
       for (const sql of triggersSql(next)) handle.exec(sql)
+      for (const sql of indexesSql(obj.key, field)) handle.exec(sql)
       return { ok: true, version: commitCatalog('add-field:' + obj.key + '.' + field.key, by, objects.map((o) => (o === obj ? next : o))), field: structuredClone(field) }
     })
   }
@@ -403,6 +492,9 @@ function makeDb (handle, file, ports) {
       if (!n.ok) return invalid(n.errors)
       if (sameJson(n.field, field)) return { ok: true, applied: false, field: structuredClone(field) }
       const next = { ...obj, fields: obj.fields.map((f) => (f === field ? n.field : f)) }
+      const wrong = brokenTotal(objects.map((o) => (o === obj ? next : o)), obj.key, n.field)
+      if (wrong !== null) return invalid([{ path: 'total', code: 'total', message: wrong }])
+      for (const sql of indexesSql(obj.key, n.field)) handle.exec(sql)
       return { ok: true, applied: true, version: commitCatalog('update-field:' + obj.key + '.' + field.key, by, objects.map((o) => (o === obj ? next : o))), field: structuredClone(n.field) }
     })
   }
@@ -484,7 +576,7 @@ function makeDb (handle, file, ports) {
   /**
    * Deletes an archived object for good: `{ ok: true, version, records, files }`. Its table, its records with their history, its views and the files only it held go; the link
    * fields that pointed at it are cut from the objects that had them (their column, their place in the views, their values in the journal), so the rest of the db stays sound.
-   * Codes: unknown-object, not-archived (put it away first), archived (the whole app is).
+   * Codes: unknown-object, not-archived (put it away first), archived (the whole app is), in-use (a total of another object adds it up).
    */
   const deleteObject = (objectKey, by) => {
     live()
@@ -496,6 +588,8 @@ function makeDb (handle, file, ports) {
       if (!obj) return refuse('unknown-object', 'no such object')
       if (archivedAt() !== null) return refuse('archived', 'the app is archived: restore it first')
       if (obj.archived === undefined) return refuse('not-archived', 'archive the table first: only an archived table can be deleted')
+      const adds = objects.find((o) => o !== obj && o.fields.some((f) => f.total !== undefined && f.total.of === obj.key))
+      if (adds !== undefined) return refuse('in-use', 'the figures of "' + adds.label + '" are worked out from this table: it can be archived, not deleted')
       dropped = [...heldBy(obj, new Set())]
       const records = Number(prepare(`SELECT count(*) AS n FROM ${q(tableName(obj.key))}`).get().n)
       const { at } = stamp()
@@ -506,6 +600,7 @@ function makeDb (handle, file, ports) {
         if (gone.length === 0) { next.push(o); continue }
         const kept = { ...o, fields: o.fields.filter((f) => !gone.includes(f)) }
         for (const sql of dropTriggersSql(o)) handle.exec(sql)
+        for (const f of gone) handle.exec(dropIndexSql(o.key, f.key))
         for (const f of gone) handle.exec(`ALTER TABLE ${q(tableName(o.key))} DROP COLUMN ${q(f.key)}`)
         for (const sql of triggersSql(kept)) handle.exec(sql)
         for (const f of gone) prepare('UPDATE ops SET set_json = json_remove(set_json, ?), prev_json = CASE WHEN prev_json IS NULL THEN NULL ELSE json_remove(prev_json, ?) END WHERE object = ? AND set_json IS NOT NULL').run('$."' + f.key + '"', '$."' + f.key + '"', o.key)
@@ -518,6 +613,7 @@ function makeDb (handle, file, ports) {
         next.push(kept)
       }
       prepare('DELETE FROM ops WHERE object = ?').run(obj.key)
+      if (hasSigns()) handle.exec('DELETE FROM op_signs WHERE op NOT IN (SELECT id FROM ops WHERE id IS NOT NULL)')
       prepare('DELETE FROM views WHERE object = ?').run(obj.key)
       for (const sql of dropTriggersSql(obj)) handle.exec(sql)
       handle.exec(`DROP TABLE ${q(tableName(obj.key))}`)
@@ -664,6 +760,7 @@ function makeDb (handle, file, ports) {
     profiles: () => { live(); return structuredClone(catalog().profiles) },
     setProfiles,
     addObject,
+    together,
     archiveObject: (key, by) => setArchived(key, by, true),
     restoreObject: (key, by) => setArchived(key, by, false),
     deleteObject,

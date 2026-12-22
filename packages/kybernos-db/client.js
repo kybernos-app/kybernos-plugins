@@ -806,6 +806,10 @@ window.__ModuleLoader__.load({
       const errorText = (r) => {
         const code = r && r.error
         const known = {
+          no_chat: kt('La conversation n’a pas pu recevoir le message. Le commentaire est gardé, réessaie dans un instant.', 'The chat could not take the message. The comment is kept, try again in a moment.'),
+          chat_gone: kt('Cette conversation n’existe plus : choisis-en une autre.', 'This chat is gone: pick another one.'),
+          busy: kt('Kaby lit ce commentaire : attends sa réponse.', 'Kaby is reading this comment: wait for her answer.'),
+          too_many: kt('Trop de commentaires sur cette app : supprimes-en d’abord.', 'Too many comments on this app: delete some first.'),
           network: kt('Le serveur local ne répond pas. Réessaie dans un instant.', 'The local server does not answer. Try again in a moment.'),
           'sign-in required': kt('Ta session a expiré : recharge la page pour te reconnecter.', 'Your session has expired: reload the page to sign in again.'),
           'origin refused': kt('Cette page n’est pas ouverte depuis l’adresse de ton ordinateur.', 'This page is not open from your computer’s own address.'),
@@ -1113,6 +1117,25 @@ window.__ModuleLoader__.load({
 
         .kbtb-body{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
         .kbtb-body.has-drawer{grid-template-columns:minmax(0,1fr) minmax(300px,380px)}
+        .kbtb.cmode{position:relative}
+        .kbtb.cmode [data-mark],.kbtb.cmode [data-mark] button:not(.kbtb-thb):not(.kbtb-thf){cursor:crosshair}
+        .kbtb.cmode [data-mark]:hover:not(:has([data-mark]:hover)){outline:2px dashed var(--dsw-alias-brand-primary);outline-offset:-2px;border-radius:6px}
+        .kbtb.cmode [data-pin]{position:relative}
+        .kbtb.cmode .kbtb-drawer[data-pin]{position:sticky}
+        .kbtb.cmode [data-pin]::after{content:attr(data-pin);position:absolute;inset-block-start:4px;inset-inline-end:4px;z-index:3;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px 10px 3px 10px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);font-size:11px;font-weight:650;line-height:20px;text-align:center;pointer-events:none}
+        .kbtb .kbtb-flash{outline:3px solid var(--dsw-alias-brand-primary);outline-offset:-1px;border-radius:6px}
+        .kbtb-cmn{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);font-size:11px;line-height:18px;text-align:center}
+        .kbtb-cms{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:14px;background:var(--dsw-alias-bg-layer-1)}
+        .kbtb-cmrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.kbtb-cmrow .sp{flex:1 1 220px;font-size:13px}.kbtb-cmrow:empty{display:none}
+        .kbtb-cmrow>.kbtb-inp{flex:1 1 160px}
+        .kbtb-cmto{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dsw-alias-label-secondary);min-width:0}.kbtb-cmto .kbtb-sel{max-width:220px;height:30px}
+        .kbtb-cml{list-style:none;margin:0;padding:0;max-height:38vh;overflow-y:auto}
+        .kbtb-cmi{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--dsw-alias-border-l1);font-size:13px}
+        .kbtb-cmp{flex:none;width:20px;height:20px;border-radius:10px 10px 3px 10px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);font-size:11px;font-weight:650;line-height:20px;text-align:center}
+        .kbtb-cmt{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}.kbtb-cmt p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.kbtb-cmt p.kaby{color:var(--dsw-alias-label-secondary)}
+        .kbtb-cmh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}.kbtb-cmh.top{flex-wrap:nowrap;justify-content:space-between}.kbtb-cms-st{font-size:12px;color:var(--dsw-alias-label-secondary)}.kbtb-cms-st.question{color:var(--dsw-alias-brand-primary);font-weight:600}
+        .kbtb-cmbox{position:absolute;z-index:40;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--dsw-alias-border-l2);border-radius:14px;background:var(--dsw-alias-bg-layer-1);box-shadow:0 12px 32px color-mix(in srgb,var(--dsw-alias-label-primary) 18%,transparent);font-size:13px}
+        .kbtb-cmbox .kbtb-inp{height:auto;padding:8px 10px;resize:vertical;width:100%;box-sizing:border-box}
         .kbtb-content{min-width:0;display:flex;flex-direction:column;gap:12px}
         .kbtb-tblwrap{overflow:auto;border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1)}
         .kbtb-tbl{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
@@ -1409,6 +1432,99 @@ window.__ModuleLoader__.load({
         .kbtb-sh{margin:0;font-size:15px;font-weight:650}
         .kbtb-sub{margin:0;max-width:640px;color:var(--dsw-alias-label-secondary);font-size:13px}
         .kbtb-relations{display:flex;flex-direction:column;gap:10px}
+        .kbtb-prods{display:flex;flex-direction:column;gap:14px;min-width:0}
+        .kbtb-shopact{display:flex;flex-wrap:wrap;gap:8px}
+        .kbtb-pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+        .kbtb-pcard{position:relative;border:1px solid var(--dsw-alias-border-l1);border-radius:16px;background:var(--dsw-alias-bg-layer-1);overflow:hidden;transition:border-color .15s,box-shadow .15s}
+        .kbtb-pcard:hover{border-color:var(--dsw-alias-border-l2)}
+        .kbtb-pcard.sel{border-color:var(--dsw-alias-brand-primary)}
+        .kbtb-popen{display:flex;flex-direction:column;width:100%;padding:0;border:none;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}
+        .kbtb-popen:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px;border-radius:16px}
+        .kbtb-pimg,.kbtb-pcover{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--dsw-alias-bg-layer-3)}
+        .kbtb-pimg.ph,.kbtb-pcover.ph,.kbtb-pth.ph,.kbtb-pimg.none,.kbtb-pcover.none,.kbtb-pth.none{display:grid;place-items:center;color:var(--dsw-alias-label-tertiary);font-size:30px;font-weight:600}
+        .kbtb-pbody{display:flex;flex-direction:column;gap:6px;padding:12px 14px 14px}
+        .kbtb-pbody b{font-size:14px;font-weight:600;overflow-wrap:anywhere}
+        .kbtb-pp{font-variant-numeric:tabular-nums}
+        .kbtb-pp s{margin-inline-start:7px;color:var(--dsw-alias-label-tertiary)}
+        .kbtb-pfav{position:absolute;top:8px;inset-inline-end:8px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 82%,transparent)}
+        .kbtb-pfav.on{color:var(--dsw-alias-brand-primary)}
+        .kbtb-pfav.on svg{fill:currentColor}
+        .kbtb-sk{display:inline-flex;align-items:center;min-height:22px;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:550;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-3)}
+        .kbtb-sk.ok{color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent)}
+        .kbtb-sk.low{color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent)}
+        .kbtb-sk.out{color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent)}
+        .kbtb-pth{flex:none;width:40px;height:40px;border-radius:9px;object-fit:cover;background:var(--dsw-alias-bg-layer-3)}
+        .kbtb-pth.ph,.kbtb-pth.none{font-size:15px}
+        .kbtb-pn{display:flex;align-items:center;gap:10px;min-width:180px}
+        .kbtb-ptbl td .kbtb-sk{white-space:nowrap}
+        .kbtb-body.has-drawer.shop{grid-template-columns:minmax(0,1fr) minmax(320px,400px)}
+        .kbtb-pscroll{display:flex;flex-direction:column;gap:14px;padding:14px 18px 18px}
+        .kbtb-pcover{border-radius:12px;aspect-ratio:16/9}
+        .kbtb-prow{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+        .kbtb-pfig{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--dsw-alias-border-l1);border-radius:12px}
+        .kbtb-pfig>div{display:flex;flex-direction:column;gap:2px;padding:10px 12px;min-width:0}
+        .kbtb-pfig>div+div{border-inline-start:1px solid var(--dsw-alias-border-l1)}
+        .kbtb-pfig b{font-size:18px;font-weight:650;font-variant-numeric:tabular-nums}
+        .kbtb-pfig span{font-size:12px;color:var(--dsw-alias-label-secondary)}
+        .kbtb-pacts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+        .kbtb-pacts .kbtb-btn.on,.kbtb-actions .kbtb-btn.on{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}
+        .kbtb-sform,.kbtb-pform{display:flex;flex-direction:column;gap:12px}
+        .kbtb-sform{padding:14px;border-radius:12px;background:var(--dsw-alias-bg-layer-2)}
+        .kbtb-sform>.kbtb-btn,.kbtb-pform>.kbtb-btn{align-self:flex-start}
+        .kbtb-sform .kbtb-note,.kbtb-sform .kbtb-ferr,.kbtb-pform .kbtb-ferr{margin:0}
+        .kbtb-fl{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary)}
+        .kbtb-fl .kbtb-inp,.kbtb-fl .kbtb-sel{width:100%;font-weight:400;font-size:14px}
+        .kbtb-two{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+        .kbtb-segs{display:grid;grid-template-columns:1fr 1fr;padding:3px;border-radius:10px;background:var(--dsw-alias-bg-layer-3)}
+        .kbtb-segb{height:30px;border:none;border-radius:8px;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;cursor:pointer}
+        .kbtb-segb.on{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-weight:600}
+        .kbtb-pill.sm.on{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}
+        .kbtb-pvars{display:flex;flex-direction:column;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;overflow:hidden}
+        .kbtb-pvar{display:flex;align-items:center;gap:10px;min-height:42px;padding:6px 12px;border:none;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}
+        .kbtb-pvar+.kbtb-pvar{border-top:1px solid var(--dsw-alias-border-l1)}
+        .kbtb-pvar b{flex:1;min-width:0;font-weight:550;overflow-wrap:anywhere}
+        .kbtb-pvar.on{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 9%,transparent)}
+        .kbtb-pmore summary{cursor:pointer;font-size:13px;font-weight:600}
+        .kbtb-pmore .kbtb-dfields{padding:12px 0 0}
+        .kbtb-pscroll .kbtb-lf,.kbtb-pscroll .kbtb-rowlog{margin:0;padding:0}
+        .kbtb-mvq{flex:none;min-width:40px;padding-top:1px;font-weight:650;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary)}
+        .kbtb-mvq.in{color:var(--dsw-alias-state-success-primary)}
+        .kbtb-mvq.out{color:var(--dsw-alias-state-error-primary)}
+        .kbtb-psheet .kbtb-dfoot{padding:12px 18px 16px;border-top:1px solid var(--dsw-alias-border-l1)}
+        @container kbtb-page (max-width:760px){
+          .kbtb-body.has-drawer.shop{grid-template-columns:minmax(0,1fr)}
+          .kbtb-body.has-drawer.shop .kbtb-content{display:none}
+          .kbtb-pgrid{grid-template-columns:1fr 1fr;gap:10px}
+        }
+        .kbtb-journal,.kbtb-loglist{display:flex;flex-direction:column;gap:14px;min-width:0}
+        .kbtb-loghead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+        .kbtb-loghead .kbtb-sub{flex:1 1 260px;margin:0}
+        .kbtb-logs-ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+        .kbtb-log{display:flex;align-items:flex-start;gap:12px;padding:12px 2px;border-bottom:1px solid var(--dsw-alias-border-l1)}
+        .kbtb-log:last-child{border-bottom:none}
+        .kbtb-log.off .kbtb-logb{opacity:.6}
+        .kbtb-logic{flex:none;width:28px;height:28px;display:grid;place-items:center;border-radius:999px;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-secondary)}
+        .kbtb-logic.agent{color:var(--dsw-alias-brand-primary)}
+        .kbtb-logb{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+        .kbtb-logb p{margin:0;overflow-wrap:anywhere}
+        .kbtb-logt{font-size:14px}
+        .kbtb-logrow{padding:0;border:none;background:none;color:inherit;font:inherit;font-weight:600;text-align:start;text-decoration:underline;text-decoration-color:var(--dsw-alias-border-l2);text-underline-offset:3px;cursor:pointer}
+        .kbtb-logrow:hover{text-decoration-color:currentColor}
+        .kbtb-logtab{margin-inline-start:8px;padding:1px 8px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font-size:11px;white-space:nowrap}
+        .kbtb-logs,.kbtb-logn{color:var(--dsw-alias-label-secondary);font-size:12px}
+        .kbtb-logy{color:var(--dsw-alias-label-secondary);font-size:13px}
+        .kbtb-logd{margin:2px 0 0;display:flex;flex-direction:column;gap:3px;font-size:13px;max-width:100%}
+        .kbtb-logd>div{display:flex;flex-wrap:wrap;gap:2px 10px;min-width:0}
+        .kbtb-logd dt{color:var(--dsw-alias-label-secondary)}
+        .kbtb-logd dd{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:2px 7px;min-width:0;overflow-wrap:anywhere}
+        .kbtb-logd dd span{min-width:0}
+        .kbtb-logd .was{color:var(--dsw-alias-label-secondary);text-decoration:line-through}
+        .kbtb-logd .to{display:inline-grid;color:var(--dsw-alias-label-tertiary)}
+        .kbtb-loga{flex:none;min-height:28px;display:flex;align-items:center}
+        .kbtb-logn.tip{display:grid;place-items:center;width:28px;height:28px}
+        .kbtb-rowlog{padding:4px 18px 14px;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+        .kbtb-rowlog .kbtb-loglist{width:100%}
+        .kbtb-rowlog .kbtb-logic{display:none}
         .kbtb-mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:10px}
         .kbtb-mod{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1)}
         .kbtb-mod.off{opacity:.72}
@@ -1580,11 +1696,13 @@ window.__ModuleLoader__.load({
         chevL: ['M15 6l-6 6 6 6'],
         chevR: ['M9 6l6 6-6 6'],
         chevD: ['M6 9l6 6 6-6'],
+        comment: ['M21 12a8 8 0 0 1-8 8H4l2-3.2A8 8 0 1 1 21 12z'],
         undo: ['M3 7v6h6', 'M21 17a9 9 0 0 0-15-6.7L3 13'],
         alert: ['M12 9v4', 'M12 17h.01', 'M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'],
         clip: ['M21 11.5l-8.5 8.5a5 5 0 0 1-7-7L14 4.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L15 7'],
         link: ['M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1', 'M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'],
         arrow: ['M5 12h14', 'M12 5l7 7-7 7'],
+        clock: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M12 7v5l3.5 2'],
         lock: ['M5 11h14v10H5z', 'M8 11V7a4 4 0 0 1 8 0v4'],
         map: ['M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z', 'M9 4v13.5', 'M15 6.5V20'],
         layers: ['M12 3l9 5-9 5-9-5z', 'M3 13l9 5 9-5'],
@@ -1610,6 +1728,100 @@ window.__ModuleLoader__.load({
       const REL_TAB = '@relations'
       /** The Modules tab of the business base (« Mon entreprise »): its parts, turned on and off by the person. */
       const MOD_TAB = '@modules'
+      /** The Journal tab: every change of the app's rows, whoever made it. */
+      const LOG_TAB = '@journal'
+      const LOG_SEARCH_MS = 250
+      const LOG_PAGE = 40
+
+      // ── the journal in words (the host decides what is shown: history.mjs) ───────────────────────────────────────────
+      /** Who made a change: the agent by its name, the person by theirs. Nothing is guessed when it was not recorded. */
+      const logWho = (e) => {
+        const s = e.sign || {}
+        if (e.who === 'agent') return (s.agent && (s.agent.name || (s.agent.id === 'main' ? 'Kaby' : ''))) || kt('Un agent', 'An agent')
+        if (e.who === 'person') return (s.person && s.person.name) || kt('Une personne', 'A person')
+        if (e.who === 'feed') return kt('Une app connectée', 'A connected app')
+        return kt('Le système', 'The system')
+      }
+      const logVerb = (e) => (e.sign && e.sign.undo ? kt('a annulé un changement sur', 'undid a change on')
+        : e.kind === 'create' ? kt('a ajouté', 'added') : e.kind === 'delete' ? kt('a supprimé', 'deleted') : e.kind === 'restore' ? kt('a rétabli', 'restored') : kt('a modifié', 'changed'))
+      /** Where it came from and for whom, on the second line. */
+      const logFrom = (e) => {
+        const s = e.sign || {}
+        const via = { page: kt('à la main', 'by hand'), chat: kt('dans un chat', 'in a chat'), automation: kt('par une automatisation', 'by an automation'), assistant: kt('par un assistant extérieur', 'through an outside assistant') }[s.via]
+        return [e.who === 'agent' && s.person && s.person.name ? kt('pour ', 'for ') + s.person.name : '', via || '',
+          s.approved ? (s.approver && s.approver.name ? kt('avec l’accord de ', 'approved by ') + s.approver.name : kt('avec ton accord', 'with your approval')) : ''].filter((x) => x !== '').join(' · ')
+      }
+      const logStuck = (why) => ({
+        changed: kt('La ligne a changé depuis : annuler effacerait ce qui a suivi.', 'The row has changed since: undoing this would lose what came after.'),
+        gone: kt('La ligne n’existe plus.', 'The row no longer exists.'),
+        log: kt('Un mouvement ne s’efface pas : un autre le corrige.', 'A movement is never erased: another one puts it right.'),
+        aged: kt('Après 12 mois, le Journal ne montre plus les valeurs.', 'After 12 months the Journal no longer shows the values.'),
+        published: kt('Cette app est publiée : le changement se fait dans l’app web.', 'This app is published: changes are made in the web app.'),
+        hidden: kt('Ce changement touche un champ qui n’est plus visible ici.', 'This change holds a field that is no longer shown here.'),
+      }[why] || '')
+      /** One changed field: `{ label, from, to }` as text (`null` for a side that is not shown). */
+      const logChange = (obj, e, c) => {
+        const f = obj.fields.find((x) => x.key === c.field) || { key: c.field, label: c.field, type: 'text', protection: 'normal' }
+        if (e.aged) return { label: f.label, from: null, to: null }
+        if (c.secret) return { label: f.label, from: c.had ? MASK : '', to: c.has ? MASK : '' }
+        const ctx = { label: (field, id) => (e.names && e.names[id]) || kt('Ligne sans nom', 'Unnamed row') }
+        const text = (v) => (f.type === 'checkbox' && v === false ? kt('Non', 'No') : cellText(f, v, ctx))
+        return { label: f.label, from: e.kind === 'create' ? null : text(c.from), to: text(c.to) }
+      }
+      // ── the Products screen: what is worked out in the page (the figures themselves come from the host, modules/stock.mjs) ──────────────────────────
+      const PRODUCT = 'product'
+      const VARIANT = 'product_variant'
+      const MOVE = 'stock_move'
+      const SHOP_TABLES = [PRODUCT, VARIANT, 'product_promo', MOVE].join(',')
+      /** Whether this table is the products of the Products module: the ones whose stock is the total of their variants. An older products table keeps the plain table. */
+      const isShop = (obj) => obj !== null && obj !== undefined && obj.key === PRODUCT && obj.fields.some((f) => f.key === 'stock' && plain(f.total) && f.total.of === VARIANT)
+      const blankValue = (v) => v === null || v === undefined || v === ''
+      const toOrder = (p) => p.status !== 'draft' && p.status !== 'archived' && (p.state === 'low' || p.state === 'out')
+      /** The stock in one chip: `{ tone, text }`. */
+      const stockChip = (x) => {
+        const n = blankValue(x.stock) ? '' : fmtNumber(x.stock)
+        if (x.state === 'none') return { tone: 'none', text: kt('Stock à compter', 'Stock not counted') }
+        if (x.state === 'out') return { tone: 'out', text: x.stock < 0 ? kt('En rupture (' + n + ')', 'Out of stock (' + n + ')') : kt('En rupture', 'Out of stock') }
+        const parts = Array.isArray(x.variants) && x.variants.length > 1 ? x.variants.filter((v) => v.state === 'low' || v.state === 'out').length : 0
+        if (x.state === 'low') return { tone: 'low', text: parts > 0 ? kt(n + ' en stock, ' + parts + (parts === 1 ? ' variante basse' : ' variantes basses'), n + ' in stock, ' + parts + (parts === 1 ? ' variant low' : ' variants low')) : kt('Plus que ' + n, 'Only ' + n + ' left') }
+        return { tone: 'ok', text: kt(n + ' en stock', n + ' in stock') }
+      }
+      /** The price of a product: `{ text, was }`, the lowest of its variants when they differ, the regular one beside a promotion. */
+      const priceOf = (field, p) => {
+        const list = p.variants.filter((v) => !blankValue(v.price))
+        if (list.length === 0) return blankValue(p.price) ? { text: kt('Sans prix', 'No price'), was: '' } : { text: fmtMoney(field, p.price), was: '' }
+        const low = list.reduce((a, b) => (b.price < a.price ? b : a))
+        const spread = list.some((v) => v.price !== low.price)
+        return { text: (spread ? kt('dès ', 'from ') : '') + fmtMoney(field, low.price), was: low.promo !== null && low.regular !== null ? fmtMoney(field, low.regular) : '' }
+      }
+      const foldText = (v) => String(v === null || v === undefined ? '' : v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      /** The products the bar asks for, in its order. What is archived stays out until its status is picked. `ctx` = `{ category, favs, modified(id) }`. */
+      const pickProducts = (products, bar, ctx) => {
+        const words = foldText(bar.query).split(/\s+/).filter((w) => w !== '')
+        const groups = plain(bar.groups) ? bar.groups : {}
+        const picks = (id) => (Array.isArray(groups[id]) ? groups[id] : [])
+        const passes = (id, value) => picks(id).length === 0 || picks(id).includes(value)
+        const text = (p) => foldText([p.title, p.sku, ctx.category(p)].concat(p.variants.flatMap((v) => [v.title, v.sku, v.barcode])).filter((x) => !blankValue(x)).join(' '))
+        const kept = products.filter((p) => (picks('status').length > 0 ? passes('status', p.status) : p.status !== 'archived') && passes('category', p.category) && passes('stock', p.state) &&
+          (bar.fav !== true || ctx.favs[p.id] === true) && (words.length === 0 || ((t) => words.every((w) => t.includes(w)))(text(p))))
+        const key = { name: (p) => foldText(p.title), price: (p) => { const l = p.variants.map((v) => v.price).filter((v) => !blankValue(v)); return l.length > 0 ? Math.min(...l) : p.price }, stock: (p) => p.stock }[bar.sort] || ((p) => ctx.modified(p.id))
+        const sign = bar.dir === 'asc' ? 1 : -1
+        // a product with nothing to sort by goes last, whichever way the list runs
+        return kept.map((p) => [key(p), p]).sort((a, b) => (blankValue(a[0]) || blankValue(b[0]) ? (blankValue(a[0]) ? 1 : 0) - (blankValue(b[0]) ? 1 : 0) : (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0) * sign)).map((x) => x[1])
+      }
+      /** A number as people type it (« 19,90 », « 1 200 »), or null. */
+      const typedNumber = (text) => {
+        const t = String(text).replace(/[\s\u00a0\u202f€$£]/g, '').replace(',', '.')
+        return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null
+      }
+      const REASONS = () => ({ out: [kt('Cassé', 'Broken'), kt('Perdu ou volé', 'Lost or stolen'), kt('Offert', 'Given away')], in: [kt('Reçu', 'Received'), kt('Retour client', 'Customer return'), kt('Retrouvé', 'Found')] })
+      /** What a stock movement said in the Journal: `{ kind, quantity, counted, reason, variant }`, or null for any other change (and for one whose values are too old to show). */
+      const moveOf = (e) => {
+        if (e.object !== MOVE || e.kind !== 'create' || e.aged) return null
+        const v = Object.fromEntries(e.changes.map((c) => [c.field, c.to]))
+        return typeof v.quantity !== 'number' ? null : { kind: v.kind, quantity: v.quantity, counted: typeof v.counted === 'number' ? v.counted : null, reason: v.reason || '', variant: v.variant || null }
+      }
+      const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + fmtNumber(Math.abs(n))
       const modulesOf = (db) => (db !== null && db !== undefined && Array.isArray(db.modules) ? db.modules : [])
       /** The templates the core offers, if it does: `{ list(): Promise<[template]>, add(id, { sample, kit }): Promise<{ ok, appId? }> }`. None, and the page shows no templates. */
       const tplSeam = () => { try { const s = window.__KB_TEMPLATES__; return plain(s) && typeof s.list === 'function' && typeof s.add === 'function' ? s : null } catch (e) { return null } }
@@ -1954,7 +2166,7 @@ window.__ModuleLoader__.load({
             const num = f.type === 'number' || f.type === 'money'
             const filtered = conds.some((c) => c.k === f.key)
             const ind = s ? [svg(s.dir === 'asc' ? 'up' : 'down', 12), sorts.length > 1 ? h('span', { key: 'n', className: 'kbtb-sn' }, String(i + 1)) : null] : null
-            return h('th', { key: f.key, className: num ? 'num' : '', scope: 'col', 'aria-sort': s ? (s.dir === 'asc' ? 'ascending' : 'descending') : 'none' },
+            return h('th', { key: f.key, ...mark(p.obj.key, null, f.key), className: num ? 'num' : '', scope: 'col', 'aria-sort': s ? (s.dir === 'asc' ? 'ascending' : 'descending') : 'none' },
               h('span', { className: 'kbtb-th' },
                 K.isSortable(f)
                   ? h('button', { type: 'button', className: 'kbtb-thb', 'data-kb': 'tables-th-sort', title: kt('Trier par ' + f.label + '. Maj-clic l’ajoute au tri.', 'Sort by ' + f.label + '. Shift-click adds it to the sort.'), onClick: (e) => p.sortBy(f.key, e.shiftKey === true) }, f.protection !== 'normal' ? svg('lock', 11) : null, f.label, ind)
@@ -1965,11 +2177,148 @@ window.__ModuleLoader__.load({
           return h('div', null,
             h('div', { className: 'kbtb-tblwrap' }, h('table', { className: 'kbtb-tbl', 'data-kb': 'tables-table' },
               h('thead', null, h('tr', null, cols.map(th))),
-              h('tbody', null, shown.map((r) => h('tr', { key: r.id, className: p.drawer && p.drawer.id === r.id ? 'sel' : '', 'data-kb': 'tables-row', 'data-id': r.id, onClick: () => p.openRecord(r.id) },
+              h('tbody', null, shown.map((r) => h('tr', { key: r.id, ...mark(p.obj.key, r.id), className: p.drawer && p.drawer.id === r.id ? 'sel' : '', 'data-kb': 'tables-row', 'data-id': r.id, onClick: () => p.openRecord(r.id) },
                 cols.map((f) => (f.key === p.obj.title
-                  ? h('td', { key: f.key, className: 'ti' }, h('button', { type: 'button', 'data-kb': 'tables-open', title: titleOf(p.obj, r), onClick: (e) => { stop(e); p.openRecord(r.id) } }, titleOf(p.obj, r)))
-                  : h('td', { key: f.key, className: f.type === 'number' || f.type === 'money' ? 'num' : '' }, h(Cell, { field: f, rec: r, ctx: p.ctx }))))))))),
+                  ? h('td', { key: f.key, ...mark(p.obj.key, r.id, f.key), className: 'ti' }, h('button', { type: 'button', 'data-kb': 'tables-open', title: titleOf(p.obj, r), onClick: (e) => { stop(e); p.openRecord(r.id) } }, titleOf(p.obj, r)))
+                  : h('td', { key: f.key, ...mark(p.obj.key, r.id, f.key), className: f.type === 'number' || f.type === 'money' ? 'num' : '' }, h(Cell, { field: f, rec: r, ctx: p.ctx }))))))))),
             h(MoreRows, { shown: shown.length, total: p.rows.length, onMore: () => setLimit((n) => n + PAGE_STEP) }))
+        }
+
+        // ── comments on the screen (screen-comments.mjs): click a row, a cell, a column or the screen, and ask Kaby for a change ──────────────────────
+        /** « object/record/field »: what an element is about, as ids. A comment finds its element again by it, wherever a sort or a filter puts it. */
+        const mark = (object, record, field) => ({ 'data-mark': [object, record || '', field || ''].join('/') })
+        const placeOfMark = (m) => { const [object, record, field] = m.split('/'); return Object.assign({ object }, record ? { record } : {}, field ? { field } : {}) }
+        const markOf = (at) => mark(at.object, at.record, at.field)['data-mark']
+        /** What stays usable while commenting: the search, the filters, the sorts, the pages, and the way out of a sheet. */
+        const LIVE_PARTS = '.kbtb-tbrow,.kbtb-banner button,.kbtb-chips,.kbtb-pager,.kbtb-dh,.kbtb-cms,.kbtb-cmbox,.kbtb-thb,.kbtb-thf,.kbtb-plainbar,.kbtb-geoctl'
+        const placeName = (n) => (n.record === null ? (n.field === null ? kt('Tout l’écran ', 'The whole screen: ') + n.object : n.object + ' · ' + n.field) : [n.record === '' ? n.object : n.record, n.field].filter((x) => x !== null).join(' · ')) + (n.gone ? kt(' (supprimé)', ' (deleted)') : '')
+        const COMMENT_STATUS = () => ({ draft: kt('Pas envoyé', 'Not sent'), sent: kt('Kaby s’en occupe', 'Kaby is on it'), applied: kt('Fait', 'Done'), question: kt('Kaby te demande', 'Kaby asks you'), declined: kt('Pas possible ici', 'Not possible here'), resolved: kt('Réglé', 'Settled') })
+        const KEPT_WHY = () => ({ changed: kt('modifié depuis', 'changed since'), gone: kt('n’existe plus', 'no longer exists'), column: kt('nouvelle colonne', 'new column'), table: kt('nouvelle table', 'new table'), log: kt('ligne de journal', 'log line'), refused: kt('refusé', 'refused') })
+        const undoneText = (r) => (r.kept.length === 0 ? kt('Annulé : tout est revenu comme avant.', 'Undone: everything is back as it was.')
+          : (r.back === 0 ? kt('Rien n’a été annulé.', 'Nothing was undone.') : kt('Annulé en partie.', 'Partly undone.')) + kt(' Gardé : ', ' Kept: ') + r.kept.slice(0, 3).map((k) => placeName(k) + ' (' + KEPT_WHY()[k.why] + ')').join(', ') + (r.kept.length > 3 ? '…' : ''))
+        const useComments = (p, wrap, dbId) => {
+          const [on, setOn] = useState(false)
+          const [st, setSt] = useState({ db: '', comments: [], chats: [], chat: null, reachable: true })
+          const [to, setTo] = useState('')
+          const [ask, setAsk] = useState(null)
+          const [busy, setBusy] = useState(false)
+          const now = useRef('')
+          now.current = dbId
+          const list = st.db === dbId ? st.comments : []
+          const read = async () => { const id = now.current; if (id === '') return; const r = await call('GET', '/comments' + qs({ db: id })); if (r.ok && now.current === id) setSt({ db: id, comments: r.comments, chats: r.chats, chat: r.chat, reachable: r.reachable }) }
+          useEffect(() => { setAsk(null); setTo(''); if (dbId === '') setOn(false); read() }, [dbId])
+          const sent = list.some((c) => c.status === 'sent')
+          useEffect(() => {
+            if (!sent) return undefined
+            const t = setInterval(() => { if (document.visibilityState !== 'hidden') read() }, 4000)
+            return () => clearInterval(t)
+          }, [sent, dbId])
+          const open = list.filter((c) => c.status !== 'resolved')
+          // the pins: a number on each element that has a comment, put back whenever the screen draws other rows
+          const pins = JSON.stringify(on ? open.map((c, i) => [markOf(c.at), i + 1]) : [])
+          useEffect(() => {
+            const root = wrap.current
+            if (!root || !on) return undefined
+            const wanted = new Map()
+            for (const [m, i] of JSON.parse(pins)) wanted.set(m, wanted.has(m) ? wanted.get(m) + ', ' + i : String(i))
+            const draw = () => {
+              for (const el of root.querySelectorAll('[data-pin]')) delete el.dataset.pin
+              for (const [m, n] of wanted) {
+                const el = root.querySelector('[data-mark="' + m + '"]')
+                // a table row cannot carry the pin: its first cell does
+                const at = el !== null && el.tagName === 'TR' ? el.firstElementChild : el
+                if (at !== null) at.dataset.pin = at.dataset.pin === undefined ? n : at.dataset.pin + ', ' + n
+              }
+            }
+            draw()
+            const watch = new MutationObserver(draw)
+            watch.observe(root, { childList: true, subtree: true })
+            return () => { watch.disconnect(); for (const el of root.querySelectorAll('[data-pin]')) delete el.dataset.pin }
+          }, [on, pins])
+          /** One gesture, then the list as the host has it. */
+          const act = async (op, more) => {
+            if (busy) return { ok: false }
+            setBusy(true)
+            const r = await call('POST', '/comment', Object.assign({ db: dbId, op }, more))
+            setBusy(false)
+            if (!r.ok) p.say(errorText(r))
+            await read()
+            return r
+          }
+          const send = (ids) => act('send', Object.assign({}, ids === undefined ? {} : { ids }, to === '' ? {} : { chat: to })).then((r) => { if (r.ok) setTo(''); return r })
+          return {
+            on, ask, busy, st, list: open, settled: list.filter((c) => c.status === 'resolved'), waiting: list.filter((c) => c.status === 'question').length, act, send, to, setTo, closeAsk: () => setAsk(null),
+            toggle: () => { setAsk(null); setOn(!on); read() },
+            pick: (e) => {
+              const el = e.target.closest('[data-mark]')
+              if (el === null || e.target.closest(LIVE_PARTS) !== null) return
+              e.preventDefault(); e.stopPropagation()
+              const box = wrap.current.getBoundingClientRect()
+              const r = el.getBoundingClientRect()
+              const width = Math.min(340, box.width - 24)
+              const whole = placeOfMark(el.dataset.mark).record === undefined && el.tagName !== 'TH'
+              setAsk({ mark: el.dataset.mark, width, x: Math.max(12, Math.min(whole ? e.clientX - box.left : r.left - box.left, box.width - width - 12)), y: (whole ? e.clientY : Math.min(r.bottom, window.innerHeight - 190)) - box.top + 8 })
+            },
+            show: (c) => {
+              const el = wrap.current.querySelector('[data-mark="' + markOf(c.at) + '"]')
+              if (el !== null) { el.scrollIntoView({ block: 'center' }); el.classList.add('kbtb-flash'); setTimeout(() => el.classList.remove('kbtb-flash'), 1600) } else if (c.at.record !== undefined) p.openRow(c.at.object, c.at.record)
+              else p.openTable(c.at.object)
+            },
+          }
+        }
+        const nameOfPlace = (p, at) => {
+          const obj = p.db.objects.find((o) => o.key === at.object)
+          const rec = at.record === undefined ? undefined : p.all.find((r) => r.id === at.record)
+          const v = at.object === VARIANT ? p.products.products.flatMap((x) => x.variants).find((x) => x.id === at.record) : undefined
+          return placeName({ object: obj.label, record: at.record === undefined ? null : rec !== undefined ? titleOf(obj, rec) : v !== undefined ? v.title : '', field: at.field === undefined ? null : fieldOf(obj, at.field).label, gone: false })
+        }
+        const CommentBox = ({ p, c }) => {
+          const [text, setText] = useState('')
+          const at = placeOfMark(c.ask.mark)
+          const add = async (send) => {
+            if (text.trim() === '') return
+            const r = await c.act('add', { at, text })
+            if (!r.ok) return
+            c.closeAsk()
+            if (send) await c.send([r.id])
+          }
+          return h('form', { className: 'kbtb-cmbox', role: 'dialog', 'aria-label': kt('Commentaire', 'Comment'), 'data-kb': 'comment-box', style: { left: c.ask.x, top: c.ask.y, width: c.ask.width }, onSubmit: (e) => { e.preventDefault(); add(true) }, onKeyDown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); c.closeAsk() } } },
+            h('div', { className: 'kbtb-cmh top' }, h('b', { 'data-kb': 'comment-place' }, nameOfPlace(p, at)), h('button', { type: 'button', className: 'kbtb-ib sm', 'aria-label': kt('Fermer', 'Close'), onClick: c.closeAsk }, svg('x', 14))),
+            h('textarea', { className: 'kbtb-inp', rows: 3, maxLength: 2000, autoFocus: true, 'data-kb': 'comment-text', 'aria-label': kt('Ce que tu veux changer', 'What you want changed'), placeholder: kt('Que faut-il changer ici ?', 'What should change here?'), value: text, onChange: (e) => setText(e.target.value), onKeyDown: (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); add(true) } } }),
+            h('div', { className: 'kbtb-cmrow' },
+              h('button', { type: 'submit', className: 'kbtb-btn sm primary', disabled: c.busy || text.trim() === '', 'data-kb': 'comment-send' }, kt('Envoyer à Kaby', 'Send to Kaby')),
+              h('button', { type: 'button', className: 'kbtb-btn sm', disabled: c.busy || text.trim() === '', 'data-kb': 'comment-add', onClick: () => add(false) }, kt('Garder pour plus tard', 'Keep for later'))))
+        }
+        const CommentItem = ({ p, c, x, n }) => {
+          const [text, setText] = useState('')
+          const last = x.messages[x.messages.length - 1]
+          const answer = async (e) => { e.preventDefault(); if (text.trim() !== '' && (await c.act('reply', { id: x.id, text })).ok) setText('') }
+          const btn = (hook, label, run, more) => h('button', Object.assign({ type: 'button', className: 'kbtb-btn sm', 'data-kb': hook, disabled: c.busy, onClick: run }, more), label)
+          return h('li', { className: 'kbtb-cmi', 'data-kb': 'comment', 'data-id': x.id, 'data-status': x.status },
+            h('span', { className: 'kbtb-cmp' }, n === null ? '✓' : String(n)),
+            h('div', { className: 'kbtb-cmt' },
+              h('div', { className: 'kbtb-cmh' }, h('button', { type: 'button', className: 'kbtb-logrow', 'data-kb': 'comment-show', title: kt('Montrer', 'Show'), onClick: () => c.show(x) }, placeName(x.name)), h('span', { className: 'kbtb-cms-st ' + (x.undone ? 'undone' : x.status) }, x.undone ? kt('Annulé', 'Undone') : COMMENT_STATUS()[x.status])),
+              x.messages.slice(-3).map((m, i) => h('p', { key: i, className: m.who }, m.who === 'kaby' ? h('b', null, 'Kaby : ') : null, m.text)),
+              last.who === 'kaby' && x.status !== 'resolved' ? h('form', { className: 'kbtb-cmrow', onSubmit: answer }, h('input', { className: 'kbtb-inp', maxLength: 2000, value: text, 'data-kb': 'comment-reply', 'aria-label': kt('Répondre à Kaby', 'Answer Kaby'), placeholder: kt('Répondre…', 'Answer…'), onChange: (e) => setText(e.target.value) }), text.trim() === '' ? null : h('button', { type: 'submit', className: 'kbtb-btn sm', disabled: c.busy, 'data-kb': 'comment-reply-send' }, kt('Envoyer', 'Send'))) : null,
+              h('div', { className: 'kbtb-cmrow' },
+                x.undo === null ? null : btn('comment-undo', x.undo.comments > 1 ? kt('Annuler les changements des ' + x.undo.comments + ' commentaires', 'Undo the changes of the ' + x.undo.comments + ' comments') : kt('Annuler ce changement', 'Undo this change'), async () => { const r = await c.act('undo', { id: x.id }); if (r.ok) { p.say(undoneText(r)); p.refresh() } }),
+                x.status === 'draft' ? btn('comment-delete', kt('Supprimer', 'Delete'), () => c.act('delete', { id: x.id })) : null,
+                x.status !== 'draft' && x.status !== 'resolved' ? btn('comment-resolve', kt('C’est réglé', 'Settled'), () => c.act('resolve', { id: x.id })) : null)))
+        }
+        const CommentList = ({ p, c }) => {
+          const [old, setOld] = useState(false)
+          const drafts = c.list.filter((x) => x.status === 'draft').length
+          const chosen = c.to !== '' ? c.to : c.st.chat === null ? 'new' : c.st.chat
+          return h('section', { className: 'kbtb-cms', 'data-kb': 'comments', 'aria-label': kt('Commentaires', 'Comments') },
+            h('div', { className: 'kbtb-cmrow' },
+              h('span', { className: 'sp' }, h('b', null, kt('Clique sur un élément et dis ce qu’il faut changer.', 'Click something and say what to change.'))),
+              c.st.reachable
+                ? h('label', { className: 'kbtb-cmto' }, kt('Conversation', 'Chat'), h('select', { className: 'kbtb-sel', value: chosen, 'data-kb': 'comments-chat', onChange: (e) => c.setTo(e.target.value) }, h('option', { value: 'new' }, kt('Nouvelle conversation', 'New chat')), c.st.chats.map((x) => h('option', { key: x.id, value: x.id }, x.title === '' ? kt('Sans titre', 'Untitled') : x.title))))
+                : h('span', { className: 'kbtb-note', role: 'status' }, kt('Les conversations ne répondent pas : garde tes commentaires pour plus tard.', 'The chats are not answering: keep your comments for later.')),
+              drafts > 0 ? h('button', { type: 'button', className: 'kbtb-btn sm primary', disabled: c.busy || !c.st.reachable, 'data-kb': 'comments-send', onClick: () => c.send() }, kt('Envoyer à Kaby (' + drafts + ')', 'Send to Kaby (' + drafts + ')')) : null),
+            c.list.length > 0 ? h('ol', { className: 'kbtb-cml' }, c.list.map((x, i) => h(CommentItem, { key: x.id, p, c, x, n: i + 1 }))) : null,
+            c.settled.length > 0 ? h('button', { type: 'button', className: 'kbtb-link flat', 'aria-expanded': old ? 'true' : 'false', 'data-kb': 'comments-settled', onClick: () => setOld(!old) }, svg(old ? 'chevD' : 'chevR', 12), kt('Réglés (' + c.settled.length + ')', 'Settled (' + c.settled.length + ')')) : null,
+            old && c.settled.length > 0 ? h('ol', { className: 'kbtb-cml' }, c.settled.map((x) => h(CommentItem, { key: x.id, p, c, x, n: null }))) : null)
         }
 
         const metaFields = (p, skip, max) => p.obj.fields.filter((f) => f.key !== p.obj.title && !skip.includes(f.key) && !p.view.state.hidden.includes(f.key) && f.protection !== 'secret' && f.type !== 'longtext' && f.type !== 'attachment').slice(0, max)
@@ -1995,7 +2344,7 @@ window.__ModuleLoader__.load({
             return h('div', Object.assign({ key: col.key === '' ? '__none' : col.key, className: 'kbtb-col' + (over === col.key ? ' over' : ''), 'data-col': col.key }, drop),
               h('div', { className: 'kbtb-colh' }, h('i', { className: 'kbtb-dot' + (hue === null ? '' : ' hue'), style: hue === null ? undefined : { '--kbtb-h': hue }, 'aria-hidden': 'true' }), h('span', { className: 'kbtb-colt' }, col.label), h('span', { className: 'kbtb-colc' }, String(col.rows.length)),
                 total === null ? null : h('span', { className: 'kbtb-colv', 'data-kb': 'tables-col-total', title: kt('Total : ', 'Total: ') + sum.label }, fmtMoney(sum, total))),
-              col.rows.map((r) => h('div', { key: r.id, className: 'kbtb-bcard' + (dragging === r.id ? ' drag' : '') + (movable ? '' : ' still'), role: 'button', tabIndex: 0, 'data-kb': 'tables-card', 'data-id': r.id,
+              col.rows.map((r) => h('div', { key: r.id, ...mark(p.obj.key, r.id), className: 'kbtb-bcard' + (dragging === r.id ? ' drag' : '') + (movable ? '' : ' still'), role: 'button', tabIndex: 0, 'data-kb': 'tables-card', 'data-id': r.id,
                 draggable: movable ? 'true' : undefined,
                 onDragStart: movable ? (e) => { setDragging(r.id); try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', r.id) } catch (x) { /* no data transfer */ } } : undefined,
                 onDragEnd: movable ? () => { setDragging(null); setOver(null) } : undefined,
@@ -2027,11 +2376,11 @@ window.__ModuleLoader__.load({
                 : src !== null
                   ? h(Thumb, { src, cls: 'kbtb-im pic' })
                   : h('span', { className: 'kbtb-im' + hueCls, style: tint, 'aria-hidden': 'true' }, letter)
-              return h('button', { key: r.id, type: 'button', className: 'kbtb-tile' + (p.view.cover === true ? ' cov' : ''), 'data-kb': 'tables-card', 'data-id': r.id, onClick: () => p.openRecord(r.id) },
+              return h('button', { key: r.id, type: 'button', ...mark(p.obj.key, r.id), className: 'kbtb-tile' + (p.view.cover === true ? ' cov' : ''), 'data-kb': 'tables-card', 'data-id': r.id, onClick: () => p.openRecord(r.id) },
                 lead,
                 h('span', { className: 'kbtb-tb' }, h('span', { className: 'kbtb-tt' }, name),
                   tone && !empty(r.values[tone.key]) ? h('span', null, h(Cell, { field: tone, rec: r, ctx: noOpen(p.ctx) })) : null,
-                  lines.map((f) => (empty(r.values[f.key]) && f.type !== 'checkbox' ? null : h('span', { key: f.key, className: 'kbtb-tl2' }, h('span', { className: 'kbtb-k' }, f.label), h(Cell, { field: f, rec: r, ctx: noOpen(p.ctx) }))))))
+                  lines.map((f) => (empty(r.values[f.key]) && f.type !== 'checkbox' ? null : h('span', { key: f.key, ...mark(p.obj.key, r.id, f.key), className: 'kbtb-tl2' }, h('span', { className: 'kbtb-k' }, f.label), h(Cell, { field: f, rec: r, ctx: noOpen(p.ctx) }))))))
             })),
             h(MoreRows, { shown: shown.length, total: p.rows.length, onMore: () => setLimit((n) => n + PAGE_STEP) }))
         }
@@ -2608,7 +2957,7 @@ window.__ModuleLoader__.load({
                   day.slice(0, CAL_SHOW).map((r) => {
                     const o = tone ? optionOf(tone, r.values[tone.key]) : undefined
                     const hue = o ? hueOfColor(o.color) : null
-                    return h('button', { key: r.id, type: 'button', className: 'kbtb-ce' + (hue === null ? '' : ' hue'), style: hue === null ? undefined : { '--kbtb-h': hue }, 'data-kb': 'tables-event', 'data-id': r.id, title: titleOf(p.obj, r), onClick: () => p.openRecord(r.id) }, titleOf(p.obj, r))
+                    return h('button', { key: r.id, type: 'button', ...mark(p.obj.key, r.id), className: 'kbtb-ce' + (hue === null ? '' : ' hue'), style: hue === null ? undefined : { '--kbtb-h': hue }, 'data-kb': 'tables-event', 'data-id': r.id, title: titleOf(p.obj, r), onClick: () => p.openRecord(r.id) }, titleOf(p.obj, r))
                   }),
                   day.length > CAL_SHOW ? h('span', { className: 'kbtb-more' }, '+' + (day.length - CAL_SHOW)) : null)
               })),
@@ -2636,7 +2985,7 @@ window.__ModuleLoader__.load({
         }
 
         /** « Linked from »: the rows of other tables that point at this one, one group per link field, read from the host (the links are kept on their own side, this side is computed). */
-        const LinkedFrom = ({ p, id }) => {
+        const LinkedFrom = ({ p, id, skip }) => {
           const [st, setSt] = useState({ status: 'loading', groups: [], error: null })
           const fp = p.db.fingerprint
           useEffect(() => {
@@ -2648,9 +2997,10 @@ window.__ModuleLoader__.load({
             })()
             return () => { off = true }
           }, [p.db.id, p.obj.key, id, fp])
-          if (st.status === 'loading' || (st.status === 'ok' && st.groups.length === 0)) return null
+          const groups = skip === undefined ? st.groups : st.groups.filter((g) => !skip.includes(g.object) && g.count > 0)
+          if (st.status === 'loading' || (st.status === 'ok' && groups.length === 0)) return null
           if (st.status === 'error' && st.groups.length === 0) return h('p', { className: 'kbtb-lf kbtb-note faint', 'data-kb': 'tables-linked-error' }, kt('Les lignes qui renvoient ici ne sont pas lisibles pour l’instant.', 'The rows that link here cannot be read right now.'))
-          return h(LinkedGroups, { p, groups: st.groups })
+          return h(LinkedGroups, { p, groups })
         }
         const LinkedGroups = ({ p, groups }) => h('section', { className: 'kbtb-lf', 'data-kb': 'tables-linked', 'aria-label': kt('Lié depuis', 'Linked from') },
           h('h4', { className: 'kbtb-lft' }, svg('link', 12), kt('Lié depuis', 'Linked from')),
@@ -2670,7 +3020,7 @@ window.__ModuleLoader__.load({
           const v = rec.values[field.key]
           const long = field.type === 'longtext' && !empty(v) && field.protection !== 'secret'
           const filesDetail = field.type === 'attachment' && !empty(v) && field.protection !== 'secret' && typeof p.ctx.fileUrl === 'function'
-          return h('div', { className: 'kbtb-df' + (field.key === p.obj.title ? ' title' : ''), 'data-kb': 'tables-field-' + field.key },
+          return h('div', { ...mark(p.obj.key, rec.id, field.key), className: 'kbtb-df' + (field.key === p.obj.title ? ' title' : ''), 'data-kb': 'tables-field-' + field.key },
             h('span', { className: 'kbtb-dl' }, field.label, field.protection !== 'normal' ? h('span', { className: 'kbtb-prot', title: kt('Protégé : ', 'Protected: ') + field.protection }, svg('lock', 11)) : null),
             long ? h('p', { className: 'kbtb-long' }, String(v))
               : empty(v) && field.type !== 'checkbox' ? h('span', { className: 'kbtb-nil' }, '—')
@@ -2690,11 +3040,12 @@ window.__ModuleLoader__.load({
             const wait = p.rec.status === 'loading'
             return h('aside', { className: 'kbtb-drawer', 'data-kb': 'tables-drawer', 'aria-label': kt('Ligne', 'Row') }, h('div', { className: 'kbtb-dh' }, backBtn, h('b', null, wait ? kt('Chargement…', 'Loading…') : kt('Cette ligne n’existe plus.', 'This row no longer exists.')), closeBtn))
           }
-          return h('aside', { className: 'kbtb-drawer', 'data-kb': 'tables-drawer', 'aria-label': titleOf(p.obj, rec) },
+          return h('aside', { ...mark(p.obj.key, rec.id), className: 'kbtb-drawer', 'data-kb': 'tables-drawer', 'aria-label': titleOf(p.obj, rec) },
             h('div', { className: 'kbtb-dh' }, backBtn, h('b', null, titleOf(p.obj, rec)), closeBtn),
             p.liveFeed || p.liveLink ? h(LiveStatus, { p, rec }) : null,
             h('div', { className: 'kbtb-dfields' }, ordered.map((f) => h(FieldRow, { key: f.key, field: f, rec, p }))),
             h(LinkedFrom, { p, id: rec.id }),
+            h(RowHistory, { p, id: rec.id }),
             h('div', { className: 'kbtb-dfoot split' },
               h('span', { className: 'kbtb-stamp' }, kt('Créée le ', 'Created ') + fmtStamp(rec.created.at), h('br'), kt('Modifiée le ', 'Modified ') + fmtStamp(rec.modified.at)),
               h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'tables-drawer-ask', onClick: () => p.askKaby() }, svg('sparkle', 14), kt('Demander à Kaby', 'Ask Kaby'))))
@@ -2871,11 +3222,12 @@ window.__ModuleLoader__.load({
             subFallback('kb8-sub', sub)),
           actions || null)
         const Tabs = ({ p }) => h('div', { className: 'kbtb-tabs kbtb-tabs2', role: 'tablist', 'aria-label': kt('Tables', 'Tables'), 'data-kb': 'tables-tabs' },
-          p.db.objects.map((o) => h('button', { key: o.key, type: 'button', role: 'tab', className: 'kbtb-tab', 'aria-selected': !p.relTab && !p.modTab && p.obj !== null && o.key === p.obj.key ? 'true' : 'false', 'data-kb': 'tables-tab', 'data-object': o.key, onClick: () => p.openTable(o.key) }, o.label)),
+          p.db.objects.map((o) => h('button', { key: o.key, type: 'button', role: 'tab', className: 'kbtb-tab', 'aria-selected': !p.relTab && !p.modTab && !p.logTab && p.obj !== null && o.key === p.obj.key ? 'true' : 'false', 'data-kb': 'tables-tab', 'data-object': o.key, onClick: () => p.openTable(o.key) }, o.label)),
           p.db.objects.length > 1 ? [
             h('span', { key: 'sep', className: 'kbtb-tabsep', 'aria-hidden': 'true' }),
             h('button', { key: REL_TAB, type: 'button', role: 'tab', className: 'kbtb-tab rel', 'aria-selected': p.relTab ? 'true' : 'false', 'data-kb': 'tables-tab-relations', onClick: () => p.openTable(REL_TAB) }, svg('nodes', 15), kt('Relations', 'Relations'))] : null,
-          modulesOf(p.db).length > 0 ? h('button', { key: MOD_TAB, type: 'button', role: 'tab', className: 'kbtb-tab rel', 'aria-selected': p.modTab ? 'true' : 'false', 'data-kb': 'tables-tab-modules', onClick: () => p.openTable(MOD_TAB) }, svg('archive', 15), kt('Modules', 'Modules')) : null)
+          modulesOf(p.db).length > 0 ? h('button', { key: MOD_TAB, type: 'button', role: 'tab', className: 'kbtb-tab rel', 'aria-selected': p.modTab ? 'true' : 'false', 'data-kb': 'tables-tab-modules', onClick: () => p.openTable(MOD_TAB) }, svg('archive', 15), kt('Modules', 'Modules')) : null,
+          p.db.objects.length > 0 ? h('button', { key: LOG_TAB, type: 'button', role: 'tab', className: 'kbtb-tab rel', 'aria-selected': p.logTab ? 'true' : 'false', 'data-kb': 'tables-tab-journal', onClick: () => p.openTable(LOG_TAB) }, svg('clock', 15), kt('Journal', 'Journal')) : null)
 
         // ── how the tables connect: the map and the list of links ─────────────────────────────────────────────────────────────
         const linkAskText = (db) => kt(
@@ -2912,6 +3264,388 @@ window.__ModuleLoader__.load({
         const moduleAskText = (db) => kt(
           'Dans ma base « ' + db.name + ' » (base ' + db.id + '), crée-moi un module pour suivre : … Écris-le avec module_draft, montre-moi ce qu’il ajoute, puis applique-le avec module_apply.',
           'In my base “' + db.name + '” (database ' + db.id + '), make me a module to keep track of: … Write it with module_draft, show me what it adds, then apply it with module_apply.')
+        /** One change: who did what to which row, the values, why, and the way back. */
+        const LogLine = ({ p, e, onUndo, onBatch, busy, bare }) => {
+          const obj = p.db.objects.find((o) => o.key === e.object)
+          const from = logFrom(e)
+          const reason = e.sign && e.sign.reason
+          const [all, setAll] = useState(false)
+          const changes = all ? e.changes : e.changes.slice(0, 4)
+          const name = e.title !== '' ? e.title : kt('Ligne sans nom', 'Unnamed row')
+          return h('li', { className: 'kbtb-log' + (e.undone && e.stuck !== null ? ' off' : ''), 'data-kb': 'journal-line', 'data-id': e.id, 'data-who': e.who },
+            h('span', { className: 'kbtb-logic ' + e.who, 'aria-hidden': 'true' }, svg(e.who === 'agent' ? 'sparkle' : e.who === 'person' ? 'edit' : e.who === 'feed' ? 'bolt' : 'db', 13)),
+            h('div', { className: 'kbtb-logb' },
+              h('p', { className: 'kbtb-logt' }, h('b', null, logWho(e)), ' ', logVerb(e), ' ',
+                bare ? kt('cette ligne', 'this row') : h('button', { type: 'button', className: 'kbtb-logrow', 'data-kb': 'journal-open', onClick: () => p.openRow(e.object, e.record) }, name),
+                bare ? null : h('span', { className: 'kbtb-logtab' }, obj.label)),
+              h('p', { className: 'kbtb-logs' }, h('time', { dateTime: e.at, title: fmtStamp(e.at) }, agoWord(e.at)), from !== '' ? ' · ' + from : null),
+              reason ? h('p', { className: 'kbtb-logy' }, '« ' + reason + ' »') : null,
+              changes.length > 0 ? h('dl', { className: 'kbtb-logd' }, changes.map((c) => {
+                const x = logChange(obj, e, c)
+                return h('div', { key: c.field }, h('dt', null, x.label), x.to === null ? null : h('dd', null,
+                  x.from === null ? null : [h('span', { key: 'f', className: 'was' }, x.from === '' ? kt('vide', 'empty') : x.from), h('span', { key: 'a', className: 'to', 'aria-label': kt('devient', 'becomes') }, svg('arrow', 12))],
+                  h('span', { className: 'now' }, x.to === '' ? kt('vide', 'empty') : x.to)))
+              })) : null,
+              !all && e.changes.length > changes.length ? h('button', { type: 'button', className: 'kbtb-link flat', onClick: () => setAll(true) }, kt('Voir les ' + e.changes.length + ' champs', 'Show all ' + e.changes.length + ' fields')) : null,
+              e.more && onBatch ? h('button', { type: 'button', className: 'kbtb-link flat', 'data-kb': 'journal-batch', onClick: () => onBatch(e.sign.batch) },
+                kt('Et ' + fmtNumber(e.more) + ' ' + (e.more === 1 ? 'autre changement fait' : 'autres changements faits') + ' en même temps', 'And ' + fmtNumber(e.more) + ' more ' + (e.more === 1 ? 'change' : 'changes') + ' made at the same time')) : null),
+            h('div', { className: 'kbtb-loga' },
+              e.stuck === null ? h('button', { type: 'button', className: 'kbtb-btn sm', 'data-kb': 'journal-undo', disabled: busy, 'aria-label': kt('Annuler ce changement : ', 'Undo this change: ') + name, onClick: () => onUndo(e) }, svg('undo', 13), kt('Annuler', 'Undo'))
+                : e.undone ? h('span', { className: 'kbtb-logn' }, kt('Annulé', 'Undone'))
+                  : e.stuck === 'published' ? null : h('span', { className: 'kbtb-logn tip', title: logStuck(e.stuck), tabIndex: 0, 'aria-label': logStuck(e.stuck) }, svg('info', 14))))
+        }
+        /**
+         * The lines the host gives for `query` (an object of texts), read again when the app changes; `more()` asks for the next ones, `undo(e)` takes one back. A page read while another
+         * was asked is dropped: the last question wins.
+         */
+        const useLog = (p, query) => {
+          const [log, setLog] = useState({ status: 'loading', entries: [], next: null, error: null })
+          const [busy, setBusy] = useState(false)
+          const asked = useRef(0)
+          const read = (before) => {
+            const mine = ++asked.current
+            // read again, the list keeps the length the person has unrolled (up to what one answer holds)
+            const keep = !before && log.entries.length > LOG_PAGE ? { limit: String(Math.min(log.entries.length, 100)) } : {}
+            const params = new URLSearchParams(Object.assign({ db: p.db.id }, keep, query, before ? { before: String(before) } : {}))
+            return call('GET', '/journal?' + params.toString()).then((r) => {
+              if (mine !== asked.current) return
+              setLog((l) => (r.ok ? { status: 'ok', entries: before ? l.entries.concat(r.entries) : r.entries, next: r.next, error: null } : { status: 'error', entries: l.entries, next: null, error: r }))
+            })
+          }
+          useEffect(() => { read(); return () => { asked.current += 1 } }, [p.db.id, p.db.fingerprint, JSON.stringify(query)])
+          const undo = async (e) => {
+            setBusy(true)
+            const r = await call('POST', '/undo', { db: p.db.id, id: e.id })
+            setBusy(false)
+            p.say(r.ok ? kt('C’est annulé. Le Journal garde les deux lignes.', 'Undone. The Journal keeps both lines.') : logStuck(r.error) || errorText(r))
+            read()
+            if (r.ok) p.refresh()
+          }
+          return { log, busy, undo, retry: () => read(), more: () => read(log.next) }
+        }
+        const LogList = ({ p, state, empty: none, onBatch, bare, draw }) => {
+          const { log } = state
+          if (log.status === 'loading') return h('div', { role: 'status', className: 'kbtb-muted' }, kt('Chargement du Journal…', 'Loading the Journal…'))
+          return h('div', { className: 'kbtb-loglist' },
+            log.status === 'error' ? h('div', { className: 'kbtb-banner warn', role: 'alert', 'data-kb': 'journal-error' }, svg('alert', 16), h('span', { className: 'sp' }, errorText(log.error)),
+              h('button', { type: 'button', className: 'kbtb-btn sm', onClick: state.retry }, kt('Réessayer', 'Try again'))) : null,
+            log.entries.length > 0 ? h('ol', { className: 'kbtb-logs-ol' }, log.entries.map((e) => (draw ? draw(e) : h(LogLine, { key: e.id, p, e, bare, onBatch, busy: state.busy, onUndo: state.undo }))))
+              : log.status === 'ok' && log.next === null ? h('p', { className: 'kbtb-muted', 'data-kb': 'journal-empty' }, none) : null,
+            log.next !== null ? h('div', { className: 'kbtb-pager' }, h('button', { type: 'button', className: 'kbtb-btn sm', 'data-kb': 'journal-more', onClick: state.more }, kt('Voir plus ancien', 'Show older'))) : null)
+        }
+        const WHO_OPTIONS = () => [{ id: 'agent', label: kt('Agents', 'Agents') }, { id: 'person', label: kt('Personnes', 'People') }, { id: 'feed', label: kt('Apps connectées', 'Connected apps') }, { id: 'other', label: kt('Système', 'System') }]
+        const JournalView = ({ p }) => {
+          const [bar, setBar] = useState({ query: '', groups: {}, period: 'all' })
+          const [batch, setBatch] = useState('')
+          const [typed, setTyped] = useState('')
+          useEffect(() => { const t = setTimeout(() => setTyped(bar.query.trim()), LOG_SEARCH_MS); return () => clearTimeout(t) }, [bar.query])
+          const picks = (id) => (Array.isArray(bar.groups[id]) ? bar.groups[id].join(',') : '')
+          const query = {}
+          for (const [k, v] of [['q', typed], ['object', picks('object')], ['who', picks('who')], ['days', bar.period === 'all' ? '' : bar.period], ['batch', batch]]) if (v !== '') query[k] = v
+          const state = useLog(p, query)
+          const placeholder = kt('Rechercher dans le Journal', 'Search the Journal')
+          return h('section', { className: 'kbtb-journal', 'data-kb': 'tables-journal', 'aria-label': kt('Journal', 'Journal') },
+            h('div', { className: 'kbtb-loghead' },
+              h('p', { className: 'kbtb-sub' }, kt('Qui a changé quoi, et pourquoi. Annuler remet l’ancienne valeur et ajoute une ligne.', 'Who changed what, and why. Undo puts the old value back and adds a line.')),
+              p.toolbarKit !== null
+                ? h(p.toolbarKit.KbToolbar, { state: bar, onUpdate: (patch) => setBar((b) => Object.assign({}, b, patch)), hideView: true, hideSort: true, showFav: false, searchPlaceholder: placeholder,
+                  facets: { period: true, groups: [{ id: 'object', label: kt('Table', 'Table'), options: p.db.objects.map((o) => ({ id: o.key, label: o.label })) }, { id: 'who', label: kt('Fait par', 'Made by'), options: WHO_OPTIONS() }] } })
+                : h('label', { className: 'kbtb-find' }, svg('search', 14), h('input', { type: 'search', value: bar.query, 'aria-label': placeholder, placeholder, onChange: (e) => { const v = e.target.value; setBar((b) => Object.assign({}, b, { query: v })) } }))),
+            batch !== '' ? h('div', { className: 'kbtb-banner', role: 'status' }, svg('info', 16), h('span', { className: 'sp' }, kt('Tu vois les changements faits en une seule fois.', 'You are seeing the changes made in one go.')),
+              h('button', { type: 'button', className: 'kbtb-btn sm', 'data-kb': 'journal-all', onClick: () => setBatch('') }, kt('Tout le Journal', 'The whole Journal'))) : null,
+            h(LogList, { p, state, onBatch: setBatch, empty: Object.keys(query).length > 0 ? kt('Aucun changement ne correspond.', 'No change matches.') : kt('Aucun changement pour l’instant.', 'No change yet.') }))
+        }
+        /** The history of the row in the drawer, read when it is opened. */
+        const RowHistory = ({ p, id }) => {
+          const [open, setOpen] = useState(false)
+          return h('section', { className: 'kbtb-rowlog', 'data-kb': 'tables-history' },
+            h('button', { type: 'button', className: 'kbtb-link flat', 'aria-expanded': open ? 'true' : 'false', 'data-kb': 'tables-history-open', onClick: () => setOpen(!open) }, svg(open ? 'chevD' : 'chevR', 13), kt('Historique', 'History')),
+            open ? h(RowLog, { p, id }) : null)
+        }
+        const RowLog = ({ p, id }) => h(LogList, { p, bare: true, state: useLog(p, { object: p.obj.key, record: id, limit: '10' }), empty: kt('Aucun changement pour l’instant.', 'No change yet.') })
+
+        // ── the Products screen: the products of the Products module as cards or a list, and the sheet where one is counted, adjusted and priced ─────────────
+        const FAV_KEY = 'kybernos-db.product-favs'
+        const readFavs = () => { try { const v = JSON.parse(localStorage.getItem(FAV_KEY) || 'null'); return plain(v) ? v : {} } catch (e) { return {} } }
+        const PLAIN_BAR = { query: '', sort: 'modified', dir: 'desc', fav: false, viewMode: 'cards', groups: {} }
+        const plainToolbarState = (id, defaults) => { const [st, set] = useState(defaults); return [st, (patch) => set((b) => Object.assign({}, b, patch))] }
+        const Chip = ({ x }) => { const c = stockChip(x); return h('span', { className: 'kbtb-sk ' + c.tone, 'data-kb': 'product-stock', 'data-state': x.state }, c.text) }
+        const StatusChip = ({ p, product }) => {
+          const f = p.obj.fields.find((x) => x.key === 'status')
+          return f === undefined || blankValue(product.status) || product.status === 'live' ? null : h(Opt, { field: f, value: product.status })
+        }
+        const Cover = ({ p, product, cls }) => {
+          const f = p.obj.fields.find((x) => x.key === 'photo' && x.type === 'attachment')
+          const file = f !== undefined && Array.isArray(product.photo) ? product.photo.find(isImage) : undefined
+          return file !== undefined ? h(Thumb, { src: fileUrl(p.db.id, PRODUCT, product.id, f, file), cls }) : h('span', { className: cls + ' ph', 'aria-hidden': 'true' }, Array.from(String(product.title || '?'))[0].toUpperCase())
+        }
+        const moneyField = (p) => p.obj.fields.find((f) => f.key === 'price') || { type: 'money', currency: 'EUR' }
+        /** The products as the host works them out, read again when the app changes. */
+        const useProducts = (dbId, fingerprint, on) => {
+          const [st, setSt] = useState({ status: 'loading', products: [], error: null })
+          useEffect(() => {
+            if (!on) return undefined
+            let off = false
+            call('GET', '/products' + qs({ db: dbId })).then((r) => { if (!off) setSt((cur) => (r.ok ? { status: 'ok', products: r.products, error: null } : { status: 'error', products: cur.products, error: r })) })
+            return () => { off = true }
+          }, [dbId, fingerprint, on])
+          return st
+        }
+        const ProductsView = ({ p }) => {
+          const st = p.products
+          const useBar = p.toolbarKit !== null && typeof p.toolbarKit.useToolbarState === 'function' ? p.toolbarKit.useToolbarState : plainToolbarState
+          const [bar, setBar] = useBar('products', PLAIN_BAR)
+          const [favs, setFavs] = useState(readFavs)
+          const [limit, setLimit] = useState(PAGE_STEP)
+          const [adding, setAdding] = useState(false)
+          return h(ProductsScreen, { p, st, bar, setBar, favs, limit, more: () => setLimit((n) => n + PAGE_STEP), adding, setAdding,
+            toggleFav: (id) => { const next = Object.assign({}, favs); if (next[id] === true) delete next[id]; else next[id] = true; setFavs(next); try { localStorage.setItem(FAV_KEY, JSON.stringify(next)) } catch (e) { /* private mode: kept until the page closes */ } } })
+        }
+        const ProductsScreen = ({ p, st, bar, setBar, favs, toggleFav, limit, more, adding, setAdding }) => {
+          const fieldOf = (key) => p.obj.fields.find((f) => f.key === key)
+          const money = moneyField(p)
+          const catField = fieldOf('category')
+          const category = (x) => { const o = catField === undefined || blankValue(x.category) ? undefined : optionOf(catField, x.category); return o === undefined ? '' : o.label }
+          const stamps = useMemo(() => new Map(p.all.map((r) => [r.id, r.modified.at])), [p.all])
+          const rows = pickProducts(st.products, bar, { category, favs, modified: (id) => stamps.get(id) || '' })
+          const low = st.products.filter(toOrder)
+          const archived = st.products.filter((x) => x.status === 'archived').length
+          const count = (fn) => st.products.filter(fn).length
+          const optionsOf = (key) => (fieldOf(key) === undefined ? [] : (fieldOf(key).options || []).map((o) => ({ id: o.key, label: o.label, count: count((x) => x[key] === o.key) })))
+          const groups = [{ id: 'category', label: fieldOf('category') ? fieldOf('category').label : '', options: optionsOf('category').filter((o) => o.count > 0) }, { id: 'status', label: fieldOf('status') ? fieldOf('status').label : '', options: optionsOf('status') },
+            { id: 'stock', label: kt('Stock', 'Stock'), options: [['ok', kt('En stock', 'In stock')], ['low', kt('Stock bas', 'Low stock')], ['out', kt('En rupture', 'Out of stock')], ['none', kt('À compter', 'Not counted')]].map(([id, label]) => ({ id, label, count: count((x) => x.state === id) })) }]
+          const picked = plain(bar.groups) ? bar.groups : {}
+          const narrowed = bar.query.trim() !== '' || bar.fav === true || Object.keys(picked).length > 0
+          const placeholder = kt('Nom, référence ou code-barres', 'Name, reference or barcode')
+          const add = p.db.published ? null : h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'product-new', onClick: () => setAdding(true) }, svg('plus', 14), kt('Nouveau produit', 'New product'))
+          const trailing = h('div', { className: 'kbtb-shopact' }, h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'product-grid', title: kt('Toutes les colonnes, les vues enregistrées et leurs filtres', 'Every column, the saved views and their filters'), onClick: () => p.setPlainTable(true) }, svg('table', 14), kt('Table complète', 'Full table')), add)
+          const drawBar = p.toolbarKit !== null
+            ? h(p.toolbarKit.KbToolbar, { state: bar, onUpdate: setBar, searchPlaceholder: placeholder, views: ['cards', 'list'], facets: { groups }, trailing,
+              sortOptions: [{ id: 'modified', label: kt('Modifié', 'Modified') }, { id: 'name', label: kt('Nom', 'Name') }, { id: 'price', label: kt('Prix', 'Price') }, { id: 'stock', label: kt('Stock', 'Stock') }] })
+            : h('div', { className: 'kbtb-plainbar' }, h('label', { className: 'kbtb-find' }, svg('search', 14), h('input', { type: 'search', value: bar.query, 'aria-label': placeholder, placeholder, onChange: (e) => setBar({ query: e.target.value }) })), trailing)
+          const star = (x) => h('button', { type: 'button', className: 'kbtb-ib kbtb-pfav' + (favs[x.id] === true ? ' on' : ''), 'data-kb': 'product-fav', 'aria-pressed': favs[x.id] === true ? 'true' : 'false', 'aria-label': kt('Favori : ', 'Favourite: ') + x.title, onClick: () => toggleFav(x.id) }, svg('star', 15))
+          const price = (x) => { const v = priceOf(money, x); return h('span', { ...mark(PRODUCT, x.id, 'price'), className: 'kbtb-pp' }, v.text, v.was !== '' ? h('s', null, v.was) : null) }
+          const shown = rows.slice(0, limit)
+          const on = (x) => p.drawer !== null && p.drawer.id === x.id
+          const list = bar.viewMode === 'list'
+            ? h('div', { className: 'kbtb-tblwrap' }, h('table', { className: 'kbtb-tbl kbtb-ptbl', 'data-kb': 'products-list' },
+              h('thead', null, h('tr', null, [kt('Produit', 'Product'), kt('Référence', 'Reference'), kt('Stock', 'Stock'), kt('Prix', 'Price')].map((t, i) => h('th', { key: i, className: i === 3 ? 'num' : '' }, t)))),
+              h('tbody', null, shown.map((x) => h('tr', { key: x.id, ...mark(PRODUCT, x.id), className: on(x) ? 'sel' : '', onClick: () => p.openRecord(x.id) },
+                h('td', { className: 'ti' }, h('span', { className: 'kbtb-pn' }, h(Cover, { p, product: x, cls: 'kbtb-pth' }), h('button', { type: 'button', 'data-kb': 'product-open', 'data-id': x.id, onClick: (e) => { stop(e); p.openRecord(x.id) } }, x.title), h(StatusChip, { p, product: x }))),
+                h('td', mark(PRODUCT, x.id, 'sku'), blankValue(x.sku) ? h('span', { className: 'kbtb-nil' }, '—') : x.sku), h('td', mark(PRODUCT, x.id, 'stock'), h(Chip, { x })), h('td', { ...mark(PRODUCT, x.id, 'price'), className: 'num' }, price(x)))))))
+            : h('div', { className: 'kbtb-pgrid', 'data-kb': 'products-cards' }, shown.map((x) => h('div', { key: x.id, ...mark(PRODUCT, x.id), className: 'kbtb-pcard' + (on(x) ? ' sel' : '') },
+              h('button', { type: 'button', className: 'kbtb-popen', 'data-kb': 'product-open', 'data-id': x.id, onClick: () => p.openRecord(x.id) },
+                h(Cover, { p, product: x, cls: 'kbtb-pimg' }),
+                h('span', { className: 'kbtb-pbody' }, h('b', null, x.title), price(x), h('span', { className: 'kbtb-opts' }, h(Chip, { x }), h(StatusChip, { p, product: x })))),
+              star(x))))
+          return h('section', { className: 'kbtb-prods', 'data-kb': 'products', 'aria-label': p.obj.label },
+            h('div', { className: 'kbtb-tbrow' }, drawBar),
+            st.status === 'error' ? h('div', { className: 'kbtb-banner warn', role: 'alert' }, svg('alert', 16), h('span', { className: 'sp' }, errorText(st.error))) : null,
+            low.length > 0 && !narrowed ? h('div', { className: 'kbtb-banner', 'data-kb': 'products-low' }, svg('alert', 16), h('span', { className: 'sp' }, h('b', null, kt(low.length + (low.length === 1 ? ' produit à réapprovisionner' : ' produits à réapprovisionner'), low.length + (low.length === 1 ? ' product to restock' : ' products to restock')))),
+              h('button', { type: 'button', className: 'kbtb-btn sm', 'data-kb': 'products-low-show', onClick: () => setBar({ groups: { status: ['live'], stock: ['low', 'out'] } }) }, kt('Voir', 'Show'))) : null,
+            st.status === 'loading' ? h('div', { role: 'status', className: 'kbtb-muted' }, kt('Chargement des produits…', 'Loading products…'))
+              : st.products.length === 0 && st.status === 'ok' ? h('div', { className: 'kbtb-empty', 'data-kb': 'products-empty' }, h('b', null, kt('Pas encore de produit', 'No products yet')), h('span', null, kt('Donne ta liste ou tes photos à Kaby : elle prépare les fiches en brouillon.', 'Give Kaby your list or your photos: she prepares the products as drafts.')),
+                h('button', { type: 'button', className: 'kbtb-btn primary', onClick: () => p.askKaby() }, svg('sparkle', 14), kt('Demander à Kaby', 'Ask Kaby')))
+                : rows.length === 0 ? h('div', { className: 'kbtb-empty', 'data-kb': 'products-none' }, h('b', null, kt('Aucun produit ne correspond.', 'No product matches.')), h('button', { type: 'button', className: 'kbtb-btn', onClick: () => setBar({ query: '', fav: false, groups: {} }) }, kt('Tout effacer', 'Clear everything'))) : list,
+            h(MoreRows, { shown: shown.length, total: rows.length, onMore: more }),
+            st.status === 'ok' && st.products.length > 0 ? h('p', { className: 'kbtb-note faint', role: 'status', 'data-kb': 'products-count' }, fmtNumber(rows.length) + ' ' + plural(rows.length, 'produit', 'produits', 'product', 'products') + (!narrowed && archived > 0 ? kt(', ' + archived + (archived === 1 ? ' archivé' : ' archivés'), ', ' + archived + ' archived') : '')) : null,
+            adding ? h(NewProduct, { p, catField, money, onClose: () => setAdding(false) }) : null)
+        }
+        const fieldLabel = (label, input) => h('label', { className: 'kbtb-fl' }, h('span', null, label), input)
+        const FormError = ({ text }) => (text === '' ? null : h('p', { className: 'kbtb-ferr', role: 'alert', 'data-kb': 'product-error' }, text))
+        const NewProduct = ({ p, catField, money, onClose }) => {
+          const [v, setV] = useState({ title: '', category: '', price: '' })
+          const [err, setErr] = useState('')
+          const [busy, setBusy] = useState(false)
+          const put = (k) => (e) => { const x = e.target.value; setV((o) => Object.assign({}, o, { [k]: x })) }
+          const save = async (e) => {
+            e.preventDefault()
+            const price = v.price.trim() === '' ? null : typedNumber(v.price)
+            if (v.title.trim() === '') { setErr(kt('Donne un nom au produit.', 'Give the product a name.')); return }
+            if (v.price.trim() !== '' && (price === null || price < 0)) { setErr(kt('Écris le prix en chiffres, par exemple 19,90.', 'Write the price as a number, for example 19.90.')); return }
+            setBusy(true)
+            const r = await call('POST', '/write', { db: p.db.id, object: PRODUCT, op: 'create', values: Object.assign({ title: v.title.trim(), status: 'draft' }, price === null ? {} : { price }, v.category === '' ? {} : { category: v.category }) })
+            setBusy(false)
+            if (!r.ok) { setErr(errorText(r)); return }
+            onClose(); p.say(kt('Produit ajouté en brouillon.', 'Product added as a draft.')); await p.refresh(); p.openRecord(r.record.id)
+          }
+          const close = () => { if (!busy) onClose() }
+          return h('div', { className: 'kbtb-layer', role: 'dialog', 'aria-modal': 'true', 'aria-label': kt('Nouveau produit', 'New product'), onKeyDown: (e) => { if (e.key === 'Escape') { stop(e); close() } } }, h('div', { className: 'kbtb-scrim', onClick: close }),
+            h('form', { className: 'kbtb-dlg kbtb-pform', onSubmit: save }, h('h3', null, kt('Nouveau produit', 'New product')),
+              fieldLabel(kt('Nom', 'Name'), h('input', { className: 'kbtb-inp', autoFocus: true, value: v.title, onChange: put('title'), 'data-kb': 'product-new-name' })),
+              h('div', { className: 'kbtb-two' },
+                catField !== undefined ? fieldLabel(catField.label, h('select', { className: 'kbtb-sel', value: v.category, onChange: put('category') }, h('option', { value: '' }, kt('Sans catégorie', 'No category')), catField.options.map((o) => h('option', { key: o.key, value: o.key }, o.label)))) : null,
+                fieldLabel(kt('Prix TTC', 'Price incl. VAT') + ' (' + (money.currency || 'EUR') + ')', h('input', { className: 'kbtb-inp', inputMode: 'decimal', value: v.price, onChange: put('price') }))),
+              h(FormError, { text: err }),
+              h('div', { className: 'kbtb-acts' }, h('button', { type: 'button', className: 'kbtb-btn', onClick: close }, kt('Annuler', 'Cancel')), h('button', { type: 'submit', className: 'kbtb-btn primary', disabled: busy, 'data-kb': 'product-new-save' }, kt('Ajouter', 'Add')))))
+        }
+
+        // ── one product: its figures, its stock, its price, its history ──
+        /** Count (« there are 12 ») or adjust (« 2 broken »): one form, one movement. `variant` is the one it is about. */
+        const StockForm = ({ op, product, variant, onSend, busy, error }) => {
+          const [n, setN] = useState('')
+          const [way, setWay] = useState('out')
+          const [reason, setReason] = useState('')
+          const [err, setErr] = useState('')
+          const now = blankValue(variant.stock) ? 0 : variant.stock
+          const typed = typedNumber(n)
+          const after = typed === null || typed < 0 ? null : op === 'count' ? typed : way === 'out' ? now - typed : now + typed
+          const send = (e) => {
+            e.preventDefault()
+            if (typed === null || typed < 0 || (op === 'adjust' && typed === 0)) { setErr(op === 'count' ? kt('Écris combien il y en a.', 'Write how many there are.') : kt('Écris une quantité.', 'Write a quantity.')); return }
+            if (op === 'adjust' && after < 0) { setErr(kt('Il n’y en a que ' + fmtNumber(now) + '. Si c’est faux, compte d’abord.', 'There are only ' + fmtNumber(now) + '. If that is wrong, count first.')); return }
+            if (op === 'adjust' && reason.trim() === '') { setErr(kt('Dis pourquoi : choisis un motif ou écris-le.', 'Say why: pick a reason or write it.')); return }
+            setErr('')
+            onSend(op === 'count' ? { op, quantity: typed, reason: reason.trim() || undefined } : { op, quantity: way === 'out' ? -typed : typed, reason: reason.trim() })
+          }
+          const wayBtn = (id, label) => h('button', { type: 'button', key: id, className: 'kbtb-segb' + (way === id ? ' on' : ''), 'aria-pressed': way === id ? 'true' : 'false', onClick: () => { if (way !== id) { setWay(id); setReason('') } } }, label)
+          return h('form', { className: 'kbtb-sform', onSubmit: send, 'data-kb': 'product-' + op },
+            product.variants.length > 1 ? h('b', null, variant.title) : null,
+            op === 'adjust' ? h('div', { className: 'kbtb-segs', role: 'group', 'aria-label': kt('Sens', 'Direction') }, wayBtn('out', kt('Retirer', 'Take off')), wayBtn('in', kt('Ajouter', 'Add'))) : null,
+            fieldLabel(op === 'count' ? kt('Combien y en a-t-il ?', 'How many are there?') : kt('Quantité', 'Quantity'), h('input', { className: 'kbtb-inp', inputMode: 'decimal', autoFocus: true, value: n, placeholder: op === 'count' && !blankValue(variant.stock) ? kt(fmtNumber(now) + ' attendus', fmtNumber(now) + ' expected') : '', onChange: (e) => { setN(e.target.value); setErr('') }, 'data-kb': 'product-quantity' })),
+            op === 'adjust' ? fieldLabel(kt('Motif', 'Reason'), h('input', { className: 'kbtb-inp', value: reason, maxLength: 500, onChange: (e) => { setReason(e.target.value); setErr('') }, 'data-kb': 'product-reason' })) : null,
+            op === 'adjust' ? h('div', { className: 'kbtb-opts' }, REASONS()[way].map((r) => h('button', { key: r, type: 'button', className: 'kbtb-pill sm' + (reason === r ? ' on' : ''), 'aria-pressed': reason === r ? 'true' : 'false', 'data-kb': 'product-reason-pick', onClick: () => { setReason(r); setErr('') } }, r))) : null,
+            after !== null && after >= 0 && (op === 'adjust' || !blankValue(variant.stock)) ? h('p', { className: 'kbtb-note', role: 'status', 'data-kb': 'product-after' }, op === 'count' ? (after === now ? kt('Aucun écart.', 'No difference.') : kt('Écart : ', 'Difference: ') + signed(after - now)) : kt('Il en restera ', 'That leaves ') + fmtNumber(after) + '.') : null,
+            h(FormError, { text: err || error }),
+            h('button', { type: 'submit', className: 'kbtb-btn primary', disabled: busy, 'data-kb': 'product-stock-save' }, op === 'count' ? kt('Enregistrer le comptage', 'Save the count') : kt('Enregistrer le mouvement', 'Save the movement')))
+        }
+        /** The price and the status, saved together. With several variants, the price is that of the chosen one when it has its own, else the one they share. */
+        const PriceForm = ({ p, product, variant, onSaved }) => {
+          const money = moneyField(p)
+          const status = p.obj.fields.find((f) => f.key === 'status')
+          const own = variant !== undefined && product.variants.length > 1 && variant.regular !== null && variant.regular !== product.price
+          const was = own ? variant.regular : (blankValue(product.price) && variant !== undefined ? variant.regular : product.price)
+          const asText = (n) => (blankValue(n) ? '' : kt(String(n).replace('.', ','), String(n)))
+          const [v, setV] = useState({ price: null, status: null })
+          const [err, setErr] = useState('')
+          const [busy, setBusy] = useState(false)
+          useEffect(() => { setV({ price: null, status: null }); setErr('') }, [was, product.status, own ? variant.id : ''])
+          const priceText = v.price === null ? asText(was) : v.price
+          const statusKey = v.status === null ? product.status : v.status
+          const dirty = priceText !== asText(was) || statusKey !== product.status
+          const send = async (values, to) => call('POST', '/write', { db: p.db.id, object: to.object, op: 'update', id: to.id, values })
+          const save = async (e) => {
+            e.preventDefault()
+            const price = priceText.trim() === '' ? null : typedNumber(priceText)
+            if (priceText.trim() !== '' && (price === null || price < 0)) { setErr(kt('Écris le prix en chiffres, par exemple 19,90.', 'Write the price as a number, for example 19.90.')); return }
+            const at = own ? { object: VARIANT, id: variant.id } : { object: PRODUCT, id: product.id }
+            const both = !own
+            const writes = []
+            if (price !== (blankValue(was) ? null : was)) writes.push([{ price }, at, { price: blankValue(was) ? null : was }])
+            if (statusKey !== product.status) { if (both && writes.length > 0) { writes[0][0].status = statusKey; writes[0][2].status = product.status } else writes.push([{ status: statusKey }, { object: PRODUCT, id: product.id }, { status: product.status }]) }
+            if (writes.length === 0) return
+            setBusy(true)
+            const done = []
+            for (const w of writes) {
+              const r = await send(w[0], w[1])
+              if (!r.ok) { setBusy(false); setErr(errorText(r)); if (done.length > 0) onSaved(); return }
+              done.push(w)
+            }
+            setBusy(false); setErr('')
+            p.say(kt('C’est enregistré.', 'Saved.'), { label: kt('Annuler', 'Undo'), run: async () => { for (const w of done) { const r = await send(w[2], w[1]); if (!r.ok) { p.say(errorText(r)); return } } onSaved() } })
+            onSaved()
+          }
+          return h('form', { className: 'kbtb-pform', onSubmit: save, 'data-kb': 'product-price' },
+            h('div', { className: 'kbtb-two' },
+              fieldLabel((own ? kt('Prix de ', 'Price of ') + variant.title : product.variants.length > 1 ? kt('Prix de toutes les variantes', 'Price of every variant') : kt('Prix TTC', 'Price incl. VAT')) + ' (' + (money.currency || 'EUR') + ')', h('input', { className: 'kbtb-inp', inputMode: 'decimal', value: priceText, 'data-kb': 'product-price-input', onChange: (e) => { const x = e.target.value; setV((o) => Object.assign({}, o, { price: x })) } })),
+              status !== undefined ? fieldLabel(status.label, h('select', { className: 'kbtb-sel', value: statusKey || '', 'data-kb': 'product-status', onChange: (e) => { const x = e.target.value; setV((o) => Object.assign({}, o, { status: x })) } }, blankValue(statusKey) ? h('option', { value: '' }, '—') : null, status.options.map((o) => h('option', { key: o.key, value: o.key }, o.label)))) : null),
+            h(FormError, { text: err }),
+            dirty ? h('button', { type: 'submit', className: 'kbtb-btn primary', disabled: busy, 'data-kb': 'product-price-save' }, kt('Enregistrer', 'Save')) : null)
+        }
+        /** One stock movement in the history of its product. */
+        const MoveLine = ({ p, e, m, product, onUndo, busy }) => {
+          const v = product.variants.length > 1 ? product.variants.find((x) => x.id === m.variant) : undefined
+          const from = logFrom(e)
+          return h('li', { className: 'kbtb-log', 'data-kb': 'product-move', 'data-id': e.id },
+            h('span', { className: 'kbtb-mvq ' + (m.quantity > 0 ? 'in' : m.quantity < 0 ? 'out' : '') }, m.quantity === 0 ? '=' : signed(m.quantity)),
+            h('div', { className: 'kbtb-logb' },
+              h('p', { className: 'kbtb-logt' }, h('b', null, m.counted !== null ? kt('Compté : ', 'Counted: ') + fmtNumber(m.counted) : m.reason), v !== undefined ? ', ' + v.title : ''),
+              m.counted !== null && m.reason !== '' && !/^(Comptage|Stock count)$/.test(m.reason) ? h('p', { className: 'kbtb-logy' }, m.reason) : null,
+              h('p', { className: 'kbtb-logs' }, logWho(e), ' · ', h('time', { dateTime: e.at, title: fmtStamp(e.at) }, agoWord(e.at)), from !== '' ? ' · ' + from : null)),
+            onUndo ? h('div', { className: 'kbtb-loga' }, h('button', { type: 'button', className: 'kbtb-btn sm', 'data-kb': 'product-move-undo', disabled: busy, onClick: onUndo }, svg('undo', 13), kt('Annuler', 'Undo'))) : null)
+        }
+        const UNDO_WORD = () => kt('Annulation : ', 'Undone: ')
+        /** The movements that can be taken back: the last one of each variant, unless it is itself a way back. Another movement does it, the log keeps both. */
+        const lastMoves = (entries) => {
+          const seen = new Set()
+          return new Set(entries.filter((e) => { const m = moveOf(e); if (m === null || seen.has(m.variant)) return false; seen.add(m.variant); return m.kind !== 'opening' && m.quantity !== 0 && !/^(Annulation : |Undone: )/.test(m.reason) }).map((e) => e.id))
+        }
+        const ProductHistory = ({ p, product, onMove, busy }) => {
+          const log = useLog(p, { object: SHOP_TABLES, record: product.id, linked: '1', limit: '10' })
+          return h(ProductLog, { p, product, onMove, busy, state: log })
+        }
+        const ProductLog = ({ p, product, onMove, busy, state }) => {
+          const last = lastMoves(state.log.entries)
+          const draw = (e) => {
+            const m = moveOf(e)
+            // a product with one variant is shown as if it had none
+            if (e.object === VARIANT && e.kind === 'create' && product.variants.length < 2) return null
+            return m === null ? h(LogLine, { key: e.id, p, e, bare: e.object === PRODUCT, busy: state.busy, onUndo: state.undo })
+              : h(MoveLine, { key: e.id, p, e, m, product, busy, onUndo: last.has(e.id) && !p.db.published ? () => onMove({ op: 'adjust', variant: m.variant, quantity: -m.quantity, reason: (UNDO_WORD() + (m.counted !== null ? kt('comptage à ', 'count of ') + fmtNumber(m.counted) : m.reason)).slice(0, 500) }) : null })
+          }
+          return h('section', { className: 'kbtb-rowlog kbtb-plog', 'data-kb': 'product-history' }, h('h4', { className: 'kbtb-lft' }, svg('clock', 12), kt('Historique', 'History')), h(LogList, { p, state, bare: true, draw, empty: kt('Aucun changement pour l’instant.', 'No change yet.') }))
+        }
+        const SHEET_KEYS = ['title', 'photo', 'price', 'status', 'stock', 'sku', 'category']
+        const ProductSheet = ({ p }) => {
+          const st = p.products
+          const [act, setAct] = useState(null)
+          const [pick, setPick] = useState(null)
+          const [busy, setBusy] = useState(false)
+          const [error, setError] = useState('')
+          const product = st.products.find((x) => x.id === p.drawer.id)
+          const move = async (body) => {
+            if (busy) return
+            setBusy(true); setError('')
+            const r = await call('POST', '/stock', Object.assign({ db: p.db.id }, body))
+            setBusy(false)
+            if (!r.ok) { setError(errorText(r)); if (act === null) p.say(errorText(r)); return }
+            setAct(null)
+            p.say(kt('Stock : ', 'Stock: ') + (blankValue(r.before) ? '' : fmtNumber(r.before) + ' → ') + fmtNumber(r.after))
+            p.refresh()
+          }
+          return h(ProductCard, { p, product, waiting: st.status === 'loading' || (p.rec.status === 'ok' && p.all.some((r) => r.id === p.drawer.id) && product === undefined && st.status !== 'error'), act, setAct: (a) => { setAct(a); setError('') }, pick, setPick, busy, error, move,
+            history: product === undefined ? null : h(ProductHistory, { p, product, onMove: move, busy }) })
+        }
+        const askProductText = (p, product) => kt('Sur la page Apps, dans mon app « ' + p.db.name + ' » (base ' + p.db.id + '), pour le produit « ' + product.title + ' » (id ' + product.id + ') : ', 'On the Apps page, in my app “' + p.db.name + '” (database ' + p.db.id + '), for the product “' + product.title + '” (id ' + product.id + '): ')
+        const ProductCard = ({ p, product, waiting, act, setAct, pick, setPick, busy, error, move, history }) => {
+          const trail = Array.isArray(p.drawer.trail) ? p.drawer.trail : []
+          const backText = trail.length > 0 ? kt('Retour à ', 'Back to ') + trail[trail.length - 1].label : ''
+          const head = (title) => h('div', { className: 'kbtb-dh' }, trail.length > 0 ? h('button', { type: 'button', className: 'kbtb-ib', 'data-kb': 'tables-drawer-back', 'aria-label': backText, title: backText, onClick: p.goBack }, svg('chevL', 16)) : null,
+            h('b', null, title), h('button', { type: 'button', className: 'kbtb-ib', 'data-kb': 'tables-drawer-close', 'aria-label': kt('Fermer', 'Close'), onClick: p.closeDrawer }, svg('x', 16)))
+          if (product === undefined) return h('aside', { className: 'kbtb-drawer', 'data-kb': 'product-sheet', 'aria-label': kt('Produit', 'Product') }, head(waiting ? kt('Chargement…', 'Loading…') : kt('Ce produit n’existe plus.', 'This product no longer exists.')))
+          const money = moneyField(p)
+          const variants = product.variants
+          const many = variants.length > 1
+          const variant = variants.find((v) => v.id === pick) || variants.find((v) => v.state === 'out' || v.state === 'low') || variants[0]
+          const catField = p.obj.fields.find((f) => f.key === 'category')
+          const cat = catField === undefined || blankValue(product.category) ? undefined : optionOf(catField, product.category)
+          const line = [variant !== undefined && many ? variant.sku : product.sku, cat === undefined ? '' : cat.label].filter((x) => !blankValue(x)).join(' · ')
+          const rec = p.all.find((r) => r.id === product.id) || { id: product.id, values: product }
+          const others = p.obj.fields.filter((f) => !SHEET_KEYS.includes(f.key) && !(empty(rec.values[f.key]) && f.type !== 'checkbox'))
+          const figure = (value, label, hook) => h('div', { 'data-kb': hook }, h('b', null, value), h('span', null, label))
+          const actBtn = (id, icon, label) => h('button', { type: 'button', className: 'kbtb-btn' + (act === id ? ' on' : ''), 'aria-pressed': act === id ? 'true' : 'false', 'data-kb': 'product-' + id + '-open', onClick: () => setAct(act === id ? null : id) }, svg(icon, 14), label)
+          const promo = variant === undefined ? null : variant.promo
+          return h('aside', { ...mark(PRODUCT, product.id), className: 'kbtb-drawer kbtb-psheet', 'data-kb': 'product-sheet', 'aria-label': product.title },
+            head(product.title),
+            h('div', { className: 'kbtb-pscroll' },
+              h(Cover, { p, product, cls: 'kbtb-pcover' }),
+              h('div', { className: 'kbtb-prow' }, h('span', { className: 'kbtb-note' }, line), h('span', { className: 'kbtb-opts' }, h(Chip, { x: product }), h(StatusChip, { p, product }))),
+              many ? h('div', { className: 'kbtb-pvars', role: 'group', 'aria-label': kt('Variantes', 'Variants'), 'data-kb': 'product-variants' }, variants.map((v) => h('button', { key: v.id, ...mark(VARIANT, v.id), type: 'button', className: 'kbtb-pvar' + (v.id === variant.id ? ' on' : ''), 'aria-pressed': v.id === variant.id ? 'true' : 'false', 'data-kb': 'product-variant', 'data-id': v.id, onClick: () => { setPick(v.id); setAct(null) } },
+                h('b', null, v.title), h('span', null, blankValue(v.price) ? '—' : fmtMoney(money, v.price)), h(Chip, { x: v })))) : null,
+              variant === undefined ? null : h('div', { className: 'kbtb-pfig' },
+                figure(blankValue(variant.stock) ? '—' : fmtNumber(variant.stock), kt('En stock', 'In stock'), 'product-figure-stock'),
+                figure(blankValue(variant.reorder_at) ? '—' : fmtNumber(variant.reorder_at), kt('Seuil', 'Reorder at')),
+                figure(variant.margin === null ? '—' : variant.margin.percent === null ? fmtMoney(money, variant.margin.amount) : fmtNumber(variant.margin.percent) + ' %', kt('Marge', 'Margin'), 'product-margin')),
+              p.db.published || variant === undefined ? null : h('div', { className: 'kbtb-pacts' }, actBtn('count', 'check', kt('Compter', 'Count')), actBtn('adjust', 'sort', kt('Ajuster', 'Adjust'))),
+              act !== null && variant !== undefined ? h(StockForm, { key: act + variant.id, op: act, product, variant, busy, error, onSend: (body) => move(Object.assign({ variant: variant.id }, body)) }) : null,
+              promo !== null ? h('p', { className: 'kbtb-note', 'data-kb': 'product-promo' }, kt('En promotion à ', 'On promotion at ') + fmtMoney(money, variant.price) + (blankValue(promo.ends) ? '' : kt(' jusqu’au ', ' until ') + fmtDate(promo.ends)) + kt(' : ', ': ') + promo.title) : null,
+              p.db.published ? null : h(PriceForm, { p, product, variant, onSaved: p.refresh }),
+              others.length > 0 ? h('details', { className: 'kbtb-pmore', 'data-kb': 'product-details' }, h('summary', null, kt('Détails', 'Details')), h('div', { className: 'kbtb-dfields' }, others.map((f) => h(FieldRow, { key: f.key, field: f, rec, p })))) : null,
+              h(LinkedFrom, { p, id: product.id, skip: [VARIANT, MOVE] }),
+              history),
+            h('div', { className: 'kbtb-dfoot' }, h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'product-ask', onClick: () => p.askKaby(askProductText(p, product)) }, svg('sparkle', 14), kt('Demander à Kaby', 'Ask Kaby'))))
+        }
+
         const ModulesView = ({ p }) => {
           const [ask, setAsk] = useState(null)
           const [busy, setBusy] = useState(false)
@@ -3306,7 +4040,7 @@ window.__ModuleLoader__.load({
         const readSel = () => {
           try {
             const v = JSON.parse(localStorage.getItem(SEL_KEY) || 'null')
-            return plain(v) ? { db: typeof v.db === 'string' ? v.db : '', object: typeof v.object === 'string' ? v.object : '', views: plain(v.views) ? v.views : {} } : EMPTY_SEL
+            return plain(v) ? { db: typeof v.db === 'string' ? v.db : '', object: typeof v.object === 'string' ? v.object : '', views: plain(v.views) ? v.views : {}, plainShop: v.plainShop === true } : EMPTY_SEL
           } catch (e) { return EMPTY_SEL }
         }
         const writeSel = (s) => { try { localStorage.setItem(SEL_KEY, JSON.stringify(s)) } catch (e) { /* private mode: the choice lasts until the page closes */ } return s }
@@ -3360,8 +4094,11 @@ window.__ModuleLoader__.load({
           const db = data.dbs.find((d) => d.id === sel.db) || null
           const relTab = db !== null && sel.object === REL_TAB && db.objects.length > 1
           const modTab = db !== null && sel.object === MOD_TAB && modulesOf(db).length > 0
-          const obj = db !== null && !relTab && !modTab ? (db.objects.find((o) => o.key === sel.object) || db.objects[0] || null) : null
+          const logTab = db !== null && sel.object === LOG_TAB && db.objects.length > 0
+          const obj = db !== null && !relTab && !modTab && !logTab ? (db.objects.find((o) => o.key === sel.object) || db.objects[0] || null) : null
           const ready = coreState === 'ok' && db !== null && obj !== null
+          // the products have a screen of their own; their plain table stays one click away
+          const shop = isShop(obj) && sel.plainShop !== true
           const screen = newApp ? 'new' : db !== null ? 'app' : 'gallery'
           const serverViews = ready ? (obj.views.length > 0 ? obj.views : [defaultView(obj)]) : []
           const views = serverViews.map((v) => (draftRef.current[v.id] !== undefined && draftRef.current[v.id].object === obj.key && draftRef.current[v.id].db === db.id ? draftRef.current[v.id].view : v))
@@ -3375,6 +4112,7 @@ window.__ModuleLoader__.load({
             c.fileUrl = (field, r, f) => fileUrl(live.current.db.id, live.current.obj.key, r.id, field, f)
             return c
           }, [ready, data.today, db, related])
+          const products = useProducts(shop && db !== null ? db.id : '', db !== null ? db.fingerprint : '', ready && shop)
           const mine = rec.key === (ready ? db.id + '/' + obj.key : '') ? rec : { rows: [], status: 'loading', total: 0, matched: 0 }
           const rows = useMemo(() => (ready && mine.status === 'ok' ? K.queryRecords(mine.rows, { fields: obj.fields, q: query, flt, sorts: view.state.sorts }, ctx) : []), [ready, mine, obj, query, flt, view, ctx])
           live.current = { db, obj, view, views, ready, sel: sel.views, all: mine.rows, link: ready ? linkOf(links, db, obj) : null, openLinked: () => {} }
@@ -3502,6 +4240,8 @@ window.__ModuleLoader__.load({
             if (prev.object !== live.current.obj.key) { setQuery(''); choose({ object: prev.object }) }
           }
           const openTable = (key) => { setQuery(''); setDrawer(null); setMenu(null); choose({ object: key }) }
+          /** Opens a row from a page that shows no table (the Journal). */
+          const openRow = (key, id) => { openTable(key); setDrawer({ id }) }
           const openApp = (id) => { setQuery(''); setDrawer(null); setMenu(null); setDialog(null); setNewApp(false); choose({ db: id, object: '' }) }
           const goGallery = () => { setQuery(''); setDrawer(null); setMenu(null); setDialog(null); setNewApp(false); choose({ db: '' }) }
           const startNew = () => { setMenu(null); setDrawer(null); setNewApp(true) }
@@ -3802,15 +4542,18 @@ window.__ModuleLoader__.load({
           // ── the page API the screens, the bar and the popovers share ──
           const p = {
             dbs: data.dbs, archived: data.archived, templates, fold, setFold, dialog,
-            db, obj, relTab, modTab, view, views, rows, all: mine.rows, rec: mine, ctx, related, flt, menu, drawer, query, months,
+            db, obj, products, relTab, modTab, logTab, toolbarKit: tb, refresh, openRow, view, views, rows, all: mine.rows, rec: mine, ctx, related, flt, menu, drawer, query, months,
             setMenu, setFlt, editView, sortBy, filterBy, clearAll, selectView, askKaby, say,
             favView: (id) => updateView(id, (v) => { v.fav = !v.fav; return v }, true),
+            setPlainTable: (on) => { setMenu(null); choose({ plainShop: on }) },
             openRecord, openLinked, goBack, openTable, openApp, goGallery, newApp: startNew, closeDrawer: () => setDrawer(null),
             confirmArchive, confirmDelete, restoreApp, restoreTable, setModule, closeDialog: () => setDialog(null), runDialog, openTemplate, setTemplateOpt,
             hosting: data.hosting, syncBusy, openPublish, retryPublish, pickHost, orderComputer, openUnpublish, startForget, openWeb, refreshNow,
             setMonth: (id, ym) => setMonths((m) => Object.assign({}, m, { [id]: ym })),
             feeds, liveFeed, liveLink, linkOp, connector, streamOn, today: data.today, openLive, liveSetup, liveUpdate, liveSecret, liveTest, moveCard,
           }
+
+          const comments = useComments(p, wrapRef, screen === 'app' && db !== null && pubOf(db) === null ? db.id : '')
 
           // ── drawing ──
           const searchPlaceholder = ready ? kt('Rechercher dans ' + obj.label, 'Search in ' + obj.label) : kt('Rechercher', 'Search')
@@ -3844,6 +4587,7 @@ window.__ModuleLoader__.load({
                 pub !== null ? h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'apps-open-web', onClick: () => openWeb(db.id) }, svg('external', 15), kt('Ouvrir l’app web', 'Open web app'))
                   : canPublishVia(data.hosting) ? h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'apps-publish', onClick: () => openPublish(db.id) }, svg('upload', 15), kt('Publier…', 'Publish…')) : null,
                 ready && (liveFeed !== null || (obj.key === 'live_orders' && liveLink === null)) && pub === null ? h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'live-header', onClick: openLive }, svg('bolt', 15), liveFeed !== null ? kt('Flux en direct', 'Live feed') : kt('Brancher la boutique', 'Connect the shop')) : null,
+                pub === null && db.objects.length > 0 ? h('button', { type: 'button', className: 'kbtb-btn' + (comments.on ? ' on' : ''), 'data-kb': 'comments-mode', 'aria-pressed': comments.on ? 'true' : 'false', onClick: comments.toggle }, svg('comment', 15), comments.on ? kt('Fermer les commentaires', 'Close the comments') : kt('Commenter', 'Comment'), !comments.on && comments.waiting > 0 ? h('span', { className: 'kbtb-cmn' }, String(comments.waiting)) : null) : null,
                 h('button', { type: 'button', className: 'kb8-primary kbtb-new', 'data-kb': 'tables-ask-kaby', onClick: () => askKaby() }, svg('sparkle', 15), kt('Demander à Kaby', 'Ask Kaby')),
                 h(AppMenu, { p })) })
             if (db.objects.length === 0) {
@@ -3851,6 +4595,8 @@ window.__ModuleLoader__.load({
                 h('button', { type: 'button', className: 'kbtb-btn primary', onClick: () => askKaby() }, svg('sparkle', 14), kt('Demander à Kaby', 'Ask Kaby')))
             } else if (relTab) body = h(RelationsView, { p })
             else if (modTab) body = h(ModulesView, { p })
+            else if (logTab) body = h(JournalView, { key: db.id, p })
+            else if (ready && shop) body = h(ProductsView, { key: db.id, p })
             else if (mine.status === 'loading') body = h('div', { role: 'status', 'data-kb': 'tables-loading', className: 'kbtb-muted' }, kt('Chargement des lignes…', 'Loading rows…'))
             else if (mine.status === 'error') {
               body = h('div', { className: 'kbtb-banner warn', role: 'alert', 'data-kb': 'tables-error' }, svg('alert', 16), h('span', { className: 'sp' }, h('b', null, kt('Les lignes ne sont pas lisibles.', 'The rows cannot be read.')), ' ', errorText(mine.error)),
@@ -3865,28 +4611,53 @@ window.__ModuleLoader__.load({
             data.stale ? [h('div', { key: 'stale', className: 'kbtb-banner', role: 'status', 'data-kb': 'tables-stale' }, svg('alert', 16), h('span', { className: 'sp' }, kt('Le serveur local ne répond plus : ce que tu vois peut dater de quelques secondes.', 'The local server is not answering: what you see may be a few seconds old.')))] : [])
 
           const inTable = screen === 'app' && ready && !loading && !failed
-          return h('div', { className: 'kbtb', 'data-kb': 'tables-page', 'data-screen': screen, 'data-view': ready ? view.kind : '', ref: wrapRef },
+          const inGrid = inTable && !shop
+          return h('div', { className: 'kbtb' + (comments.on ? ' cmode' : ''), onClickCapture: comments.on ? comments.pick : undefined, 'data-kb': 'tables-page', 'data-screen': screen, 'data-view': ready ? view.kind : '', ref: wrapRef },
             h('style', { 'data-plugin': '@local/kybernos-db' }, CSS),
             h('div', { className: 'kbtb-main' },
               head,
               screen === 'app' && !loading && !failed && db !== null ? h(Tabs, { p }) : null,
               banners,
-              inTable ? h('div', { className: 'kbtb-tbrow' }, toolbar) : null,
-              inTable ? h(Chips, { p }) : null,
+              comments.on ? h(CommentList, { p, c: comments }) : null,
+              inGrid ? h('div', { className: 'kbtb-tbrow' }, toolbar) : null,
+              inGrid && isShop(obj) ? h('button', { type: 'button', className: 'kbtb-link flat', 'data-kb': 'product-screen', onClick: () => p.setPlainTable(false) }, svg('chevL', 13), kt('Retour à l’écran Produits', 'Back to the Products screen')) : null,
+              inGrid ? h(Chips, { p }) : null,
               inTable && liveFeed !== null && mine.status === 'ok' ? h(LiveStrip, { p }) : null,
               inTable && liveLink !== null && mine.status === 'ok' ? h(LinkStrip, { p }) : null,
-              h('div', { className: 'kbtb-body' + (drawer !== null && inTable ? ' has-drawer' : '') },
-                h('div', { className: 'kbtb-content' }, body),
-                inTable && drawer !== null ? h(Drawer, { key: drawer.id, p }) : null)),
+              h('div', { className: 'kbtb-body' + (drawer !== null && inTable ? ' has-drawer' + (shop ? ' shop' : '') : '') },
+                h('div', { ...(p.obj === null || relTab || modTab || logTab ? {} : mark(p.obj.key)), className: 'kbtb-content' }, body),
+                inTable && drawer !== null ? h(shop ? ProductSheet : Drawer, { key: drawer.id, p }) : null)),
+            comments.on && comments.ask !== null ? h(CommentBox, { key: comments.ask.mark, p, c: comments }) : null,
             h(Dialogs, { p }),
             toast !== null ? h('div', { className: 'kbtb-toast', role: 'status', 'data-kb': 'tables-toast', key: toast.id }, svg('check', 15), h('span', null, toast.text), toast.action ? h('button', { type: 'button', className: 'kbtb-tact', 'data-kb': 'tables-toast-action', onClick: () => { const run = toast.action.run; setToast(null); run() } }, toast.action.label) : null) : null)
         }
         // the pieces, handed out for the tests (they render each one in a state the page takes a while to reach)
-        Page.parts = { LiveStrip, LinkStrip, LiveDialog, LiveStatus, PubPill, PublishedNote, PublishDialog, HostPicker, WhereBlock, UnpublishDialog, Bar, MenuButton, ActionMenu, TableMenu, ViewsPop, FieldsPop, FilterPop, SortPop, ValueCell, TableView, BoardView, CardsView, CalendarView, GeoView, MapSwitch, RealMap, MapView, Chips, Drawer, FieldRow, Empty, Gallery, AppCard, ArchivedCard, NewApp, TemplateCard, AppHeader, AppMenu, Tabs, RelationsView, ModulesView, AppDialog, TemplateDialog, Dialogs, Cell, Opt, LinkChips, LinkedFrom, LinkedGroups, LinkMap, Thumb, FileChips, FileDetail, AudioFile }
+        Page.parts = { CommentList, ProductsScreen, ProductCard, ProductLog, StockForm, PriceForm, NewProduct, JournalView, LogLine, RowHistory, LiveStrip, LinkStrip, LiveDialog, LiveStatus, PubPill, PublishedNote, PublishDialog, HostPicker, WhereBlock, UnpublishDialog, Bar, MenuButton, ActionMenu, TableMenu, ViewsPop, FieldsPop, FilterPop, SortPop, ValueCell, TableView, BoardView, CardsView, CalendarView, GeoView, MapSwitch, RealMap, MapView, Chips, Drawer, FieldRow, Empty, Gallery, AppCard, ArchivedCard, NewApp, TemplateCard, AppHeader, AppMenu, Tabs, RelationsView, ModulesView, AppDialog, TemplateDialog, Dialogs, Cell, Opt, LinkChips, LinkedFrom, LinkedGroups, LinkMap, Thumb, FileChips, FileDetail, AudioFile }
         return Page
       }
 
       // ── the plugin ──────────────────────────────────────────────────────────────────────────────────────────────────────
+      // Declares `entries` in one of the core's registries (`window[name]`), which may not be there yet when this plugin is applied (the order is DSH's): asked again until it is.
+      const declareIn = (name, entries) => () => {
+        let offs = []
+        let timer = null
+        let tries = 0
+        const declare = () => {
+          timer = null
+          try {
+            if (window[name] && typeof window[name].register === 'function') { offs = entries().map((e) => window[name].register(e)); return }
+          } catch (e) { return }
+          tries += 1
+          if (tries < MENU_TRIES) timer = setTimeout(declare, MENU_WAIT_MS)
+        }
+        declare()
+        return () => {
+          try { if (timer !== null) clearTimeout(timer) } catch (e) { /* no timers */ }
+          tries = MENU_TRIES
+          for (const off of offs.splice(0)) { try { if (typeof off === 'function') off() } catch (e) { /* already taken back */ } }
+        }
+      }
+
       // The apps as a source of Creations (the core's registry, window.__KB_CREATIONS__): one item per app, opened on the Apps page on that app. While this is declared
       // the core takes the « Apps » row out of the menu (`foldsRow`); `home` is the way into the page (the gallery, « New app ») when there is no app yet.
       const creationSource = () => {
@@ -3908,17 +4679,74 @@ window.__ModuleLoader__.load({
               mtimeMs: null,
             }))
           },
-          open: (item) => {
-            // The page reads its selection when it mounts: write the app there, then open the page.
+          open: (item, object = '') => {
+            // The page reads its selection when it mounts: write the app there (and its tab), then open the page.
             try {
               let cur = null
               try { cur = JSON.parse(localStorage.getItem(SEL_KEY) || 'null') } catch (e) { cur = null }
-              localStorage.setItem(SEL_KEY, JSON.stringify({ db: item.id, object: '', views: plain(cur) && plain(cur.views) ? cur.views : {} }))
+              localStorage.setItem(SEL_KEY, JSON.stringify({ db: item.id, object, views: plain(cur) && plain(cur.views) ? cur.views : {} }))
             } catch (e) { /* private mode: the page opens on the gallery */ }
             openPage()
           },
           home: openPage,
         }
+      }
+
+      // Two tiles of the Applications page (the core's registry, window.__KB_LAUNCHER__): the products and the journal of the shop, or of the app that was open last. With no such app
+      // the tile says « To create » and opens the Apps page, where one is made.
+      const launcherTiles = () => {
+        const find = async (product) => {
+          const r = await call('GET', '/state')
+          const dbs = (r.ok && Array.isArray(r.dbs) ? r.dbs : []).filter((d) => plain(d) && typeof d.id === 'string' && Array.isArray(d.objects) && d.objects.length > 0)
+          const shops = dbs.filter((d) => d.objects.some(isShop))
+          const from = product || shops.length > 0 ? shops : dbs
+          let last = null
+          try { last = JSON.parse(localStorage.getItem(SEL_KEY) || 'null') } catch (e) { last = null }
+          return { ok: r.ok === true, db: from.find((d) => plain(last) && d.id === last.db) || from[0] || null }
+        }
+        const tile = (id, label, order, product) => ({
+          id, label, art: id, group: 3, order,
+          ready: async () => { const f = await find(product); return !f.ok || f.db !== null },
+          open: async () => {
+            const { db } = await find(product)
+            if (db === null) creationSource().home()
+            else creationSource().open({ id: db.id }, product ? PRODUCT : LOG_TAB)
+          },
+        })
+        return [tile('products', { en: 'Products', fr: 'Produits' }, 10, true), tile('journal', { en: 'Journal', fr: 'Journal' }, 20, false)]
+      }
+
+      // ── in the chat: the comments the host sent (screen-comments.mjs `compose`), as one card instead of the text written for Kaby ──────────────────────
+      const CARD_ID = 'kb-app-comments'
+      const CARD_SLOT = 'conversation.user.text.node'
+      const CARD_CSS = `
+        .kbtb-chat{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:14px;border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.5}
+        .kbtb-chat ol{margin:0;padding-inline-start:20px}.kbtb-chat i{font-style:normal;color:var(--dsw-alias-label-secondary)}.kbtb-chat li{overflow-wrap:anywhere}
+        .kbtb-chat button{align-self:flex-start;height:30px;padding:0 12px;border-radius:9px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:inherit;font:inherit;cursor:pointer}
+      `
+      const readSent = (text) => {
+        const lines = String(text).split('\n')
+        const m = /^\[\[kb-app-comments db="([^"]+)" pass="[^"]+" ids="[^"]*"\]\]$/.exec(lines[0])
+        if (m === null) return null
+        const items = []
+        for (const line of lines.slice(2)) {
+          const head = /^\d+\. \[(c\d+)\] (.*)$/.exec(line)
+          if (head !== null) items.push({ id: head[1], where: (head[2].match(/« (.*?) »/g) || []).map((x) => x.slice(2, -2)).join(' · '), text: '' })
+          else if (line.startsWith('   ') && items.length > 0 && !/^ {3}(You answered|The user wrote): /.test(line)) { const it = items[items.length - 1]; it.text += (it.text === '' ? '' : '\n') + line.slice(3) }
+        }
+        return items.length === 0 ? null : { db: m[1], app: (/« (.*?) »/.exec(lines[1] || '') || [])[1] || '', items }
+      }
+      const sentRule = { id: CARD_ID, order: 1, match (text, from) { const data = from === 0 ? readSent(text) : null; return data === null ? undefined : { id: CARD_ID, start: 0, end: String(text).length, data } } }
+      const sentCard = (React) => (props) => {
+        const h = React.createElement
+        const data = plain(props) && plain(props.node) && plain(props.node.data) ? props.node.data : null
+        if (data === null) return null
+        const n = data.items.length
+        const title = (n === 1 ? kt('1 commentaire', '1 comment') : n + kt(' commentaires', ' comments')) + kt(' sur « ' + data.app + ' »', ' on “' + data.app + '”')
+        if (props.ellipsis === true || props.interactive === false) return h('span', null, title)
+        return h('div', { className: 'kbtb-chat', 'data-kb': 'comments-card' }, h('style', { 'data-plugin': '@local/kybernos-db' }, CARD_CSS), h('b', null, title),
+          h('ol', null, data.items.map((it) => h('li', { key: it.id }, h('i', null, it.where + ' : '), it.text))),
+          h('button', { type: 'button', onClick: () => creationSource().open({ id: data.db }) }, kt('Ouvrir l’app', 'Open the app')))
       }
 
       const start = (ctx) => {
@@ -3951,28 +4779,14 @@ window.__ModuleLoader__.load({
             }
           }, 'kybernos-db: menu row')
           ctx.effect(() => slots.inject(SLOT, () => slots.register({ name: SLOT, key: ROW_ID }, Page)), 'kybernos-db: page')
+          // without the engine's registry of texts the message stays as Kaby reads it
+          const readCards = (c) => { try { const ui = c.get('uiConversation'); if (ui && ui.userText && typeof ui.userText.register === 'function') ctx.effect(() => ui.userText.register(sentRule), 'kybernos-db: comments in the chat') } catch (e) { /* plain text */ } }
+          if (typeof ctx.get === 'function' && ctx.get('uiConversation')) readCards(ctx)
+          else if (typeof ctx.inject === 'function') ctx.inject(['uiConversation'], readCards)
+          ctx.effect(() => slots.inject(CARD_SLOT, () => slots.register({ name: CARD_SLOT, key: CARD_ID, priority: 200 }, sentCard(React))), 'kybernos-db: comments card')
           // Creations lists the apps and the menu row steps aside while it does (the registry is waited for, as the menu's is).
-          ctx.effect(() => {
-            let off = null
-            let timer = null
-            let tries = 0
-            const declare = () => {
-              timer = null
-              try {
-                if (window.__KB_CREATIONS__ && typeof window.__KB_CREATIONS__.register === 'function') { off = window.__KB_CREATIONS__.register(creationSource()); return }
-              } catch (e) { return }
-              tries += 1
-              if (tries < MENU_TRIES) timer = setTimeout(declare, MENU_WAIT_MS)
-            }
-            declare()
-            return () => {
-              try { if (timer !== null) clearTimeout(timer) } catch (e) { /* no timers */ }
-              timer = null
-              tries = MENU_TRIES
-              try { if (typeof off === 'function') off() } catch (e) { /* already taken back */ }
-              off = null
-            }
-          }, 'kybernos-db: Creations source')
+          ctx.effect(declareIn('__KB_CREATIONS__', () => [creationSource()]), 'kybernos-db: Creations source')
+          ctx.effect(declareIn('__KB_LAUNCHER__', launcherTiles), 'kybernos-db: Applications tiles')
         } catch (e) { console.warn('[kybernos-db] page not mounted:', e) }
       }
 
@@ -3980,7 +4794,7 @@ window.__ModuleLoader__.load({
         name: NAME,
         inject: ['slots'],
         apply: start,
-        __test: { creationSource, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
+        __test: { readSent, sentRule, isShop, stockChip, priceOf, pickProducts, typedNumber, moveOf, toOrder, logWho, logVerb, logFrom, logStuck, logChange, creationSource, launcherTiles, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
       }
     } catch (e) {
       console.warn('[kybernos-db] disabled:', e)
