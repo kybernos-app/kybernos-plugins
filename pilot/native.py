@@ -184,8 +184,8 @@ async def trial(root, repo):
 
 
 if __name__ == '__main__':
-    if not __debug__ or len(sys.argv) != 3 or sys.platform != 'darwin':
-        raise SystemExit('python3 -B pilot/native.py ENGINE_ROOT SERVER_ROOT')
+    if not __debug__ or len(sys.argv) != 4 or sys.argv[3] != '--disposable-ui-only' or sys.platform != 'darwin':
+        raise SystemExit('Native forwarding excluded from Business. For local UI regression only: append --disposable-ui-only')
     profiles.ENGINE = Path(sys.argv[1]).resolve(strict=True)
     profiles.BIN = profiles.ENGINE / 'node_modules/@deepseek-ai/dsh/lib/bin.js'
     assert profiles.BIN.is_file() and profiles.ENGINE not in (Path.home(), Path.home()/'.dsh', Path('/'))

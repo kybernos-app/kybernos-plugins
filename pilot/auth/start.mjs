@@ -238,14 +238,12 @@ try {
     return { alias, userId: me.id }
   }
 
-  const belongsToNorth = async (token) => {
+  const membership = async (token) => {
     const res = await harness.call("GET", "/v1/workspaces", { bearer: token })
-    if (res.status !== 200) return false
+    if (res.status !== 200) return undefined
     const body = await res.json()
-    return (
-      Array.isArray(body?.workspaces) &&
-      body.workspaces.some((w) => w?.id === northId && w?.name === "north")
-    )
+    if (!Array.isArray(body?.workspaces)) return undefined
+    return body.workspaces.find((w) => w?.id === northId && w?.personal === false)
   }
 
   const tokenFromRequest = (req) => {
@@ -301,10 +299,14 @@ try {
       const token = tokenFromRequest(req)
       if (token === undefined) return reply(res, 403, { error: "forbidden" })
 
-      if (req.method === "GET" && req.url === "/me") {
+      if (req.method === "GET" && (req.url === "/me" || req.url === "/principal")) {
         const identity = await identityOf(token)
         if (identity === undefined) return reply(res, 403, { error: "forbidden" })
-        if (!(await belongsToNorth(token))) return reply(res, 403, { error: "forbidden" })
+        const member = await membership(token)
+        if (!member) return reply(res, 403, { error: "forbidden" })
+        if (req.url === "/principal") {
+          return reply(res, 200, { id: identity.userId, space: member.id, role: member.role })
+        }
         return reply(res, 200, { id: identity.alias, space: "north" })
       }
 
@@ -339,7 +341,7 @@ try {
   const url = `http://127.0.0.1:${address.port}`
 
   // The only place the synthetic session tokens are written out.
-  process.stdout.write(JSON.stringify({ url, alice: aliceToken, ben: benToken }) + "\n")
+  process.stdout.write(JSON.stringify({ url, alice: aliceToken, ben: benToken, space: northId }) + "\n")
   ready = true
   if (pendingStop !== null) await stop(pendingStop)
 } catch (err) {
