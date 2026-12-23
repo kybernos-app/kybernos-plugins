@@ -15,10 +15,10 @@ import { splitStructure } from './spec.mjs'
 const SHARED = ['contact', 'note', 'product']
 const fail = (error, detail, errors) => ({ ok: false, error, ...(detail !== undefined ? { detail } : {}), ...(errors !== undefined ? { errors } : {}) })
 
-/** The files of the modules beside the dbs folder: `{ business, markers, snapshots(id), trial }`. */
+/** The files of the modules beside the dbs folder: `{ business, markers, snapshots(id), trial, esign }`. `esign` is the e-signature evidence store, its own folder beside the dbs (its db mode 0600, written only by the signature service — esign/store.mjs). */
 export function pathsOf (dbsDir) {
   const root = dirname(dbsDir)
-  return { root, business: join(root, BUSINESS_FILE), markers: join(root, MARKER_FILE), snapshots: (id) => join(root, 'versions', id), trial: join(root, 'trial') }
+  return { root, business: join(root, BUSINESS_FILE), markers: join(root, MARKER_FILE), snapshots: (id) => join(root, 'versions', id), trial: join(root, 'trial'), esign: join(root, 'esign') }
 }
 
 function setMarker (file, templateId, dbId) {

@@ -13,7 +13,7 @@ const BACKOFF_MAX_MS = 60 * 1000
 
 /**
  * A dispatcher over an evidence store. `{ store, now?, backoffBase?, backoffMax? }`. Register subscribers, then call `deliver()` (at start, this is the replay).
- * A subscriber is `(event) => void | Promise`; it is called with `{ id, type, payload, attempts }` and must be idempotent on `id`.
+ * A subscriber is `(event) => void | Promise`; it is called with `{ id, type, payload, attempts, createdAt }` and must be idempotent on `id`.
  */
 export function makeDispatcher ({ store, now = Date.now, backoffBase = BACKOFF_BASE_MS, backoffMax = BACKOFF_MAX_MS } = {}) {
   const subscribers = []
@@ -30,7 +30,7 @@ export function makeDispatcher ({ store, now = Date.now, backoffBase = BACKOFF_B
       const due = nextAttemptAt.get(ev.id)
       if (due !== undefined && at < due) { skipped += 1; continue }
       try {
-        for (const sub of subscribers) sub({ id: ev.id, type: ev.type, payload: ev.payload, attempts: ev.attempts })
+        for (const sub of subscribers) sub({ id: ev.id, type: ev.type, payload: ev.payload, attempts: ev.attempts, createdAt: ev.createdAt })
         store.markDelivered(ev.id)
         nextAttemptAt.delete(ev.id)
         delivered += 1

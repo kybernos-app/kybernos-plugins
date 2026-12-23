@@ -22,7 +22,8 @@ import { canonical, defaultRandom, loadOrCreateKey, newToken, sha256, sha256hex,
 
 export const STATUSES = Object.freeze(['draft', 'sent', 'viewed', 'completed', 'declined', 'cancelled'])
 export const FIELD_KINDS = Object.freeze(['signature', 'date', 'text', 'name'])
-export const EVENT_TYPES = Object.freeze(['signature.sent', 'signature.viewed', 'signature.completed', 'signature.declined'])
+// `signature.cancelled` was added for lot 2: the owner's cancel reaches the mirror through the outbox like every other state change, so its state change, audit line and event stay one transaction.
+export const EVENT_TYPES = Object.freeze(['signature.sent', 'signature.viewed', 'signature.completed', 'signature.declined', 'signature.cancelled'])
 /** A token lasts thirty days unless the caller says otherwise. */
 export const DEFAULT_TTL_MS = 30 * 24 * 60 * 60 * 1000
 
@@ -301,7 +302,7 @@ export function openEvidence ({ dir, ports = {} } = {}) {
     return { ok: true }
   })
 
-  /** The owner cancels a request that has not completed: tokens die, status `cancelled`, an audit line, no event. */
+  /** The owner cancels a request that has not completed: tokens die, status `cancelled`, an audit line and a `signature.cancelled` event, all in one transaction. */
   const cancel = (requestId, { by = 'owner', reason = null } = {}) => write(() => {
     const r = requestRow(requestId)
     if (r === undefined) return refuse('missing', 'no such request')
@@ -309,6 +310,7 @@ export function openEvidence ({ dir, ports = {} } = {}) {
     prepare('UPDATE signers SET token_sha256 = NULL WHERE request_id = ?').run(requestId)
     prepare('UPDATE requests SET status = ? WHERE id = ?').run('cancelled', requestId)
     appendAudit(requestId, 'cancelled', { data: { by, reason } })
+    emit('signature.cancelled', { requestId, recordId: r.record_id })
     return { ok: true }
   })
 
