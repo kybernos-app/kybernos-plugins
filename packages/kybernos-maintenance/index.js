@@ -283,7 +283,8 @@ export function evaluerCompatibilite ({ global, compat, distant }) {
     versions: reperes.slice(0, 7).map((r) => ({ ...r, ici: r.v === global })),
     compat: compat !== null ? {
       min: dsh?.min ?? null,
-      max: dsh?.max ?? null,
+      // The client renders one continuous interval. Separate pins belong in the matrix.
+      max: plafond ?? dsh?.max ?? null,
       horsZone: Boolean(horsZone),
       ...(plafond !== null ? { defaultMax: plafond } : {}),
     } : null,

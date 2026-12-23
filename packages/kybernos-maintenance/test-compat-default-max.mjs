@@ -42,6 +42,8 @@ const distant = (derniere = '0.4.0-alpha.1') => ({
   check('stable ceiling: the tested default is the reference', older.testee === '0.3.0-rc.3' && older.niveau === 'Partial', { testee: older.testee, niveau: older.niveau })
   check('newer opt-in published: advice stays at or below defaultMax', older.maj.niveau === 'Recommended' && older.maj.cible === '0.3.0-rc.3', older.maj)
   const top = evaluerCompatibilite({ global: '0.3.0-rc.3', compat, distant: distant() })
+  check('the displayed continuous range ends before the gap', top.compat.max === '0.3.0-rc.3', top.compat)
+  check('the matrix lists the separate opt-in pin', top.versions.some(r => r.v === '0.4.0-alpha.1' && r.detail.includes('opt-in')), top.versions)
   check('installed defaultMax stays Perfect and is not advised to move to opt-in', top.niveau === 'Perfect' && top.maj.niveau === 'None' && top.maj.cible === null, top.maj)
 }
 
