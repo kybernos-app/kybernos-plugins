@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 import os
 import shlex
+import time
 import tempfile
 import uuid
 
@@ -71,7 +72,7 @@ async def disposable(job):
 
 
 @asynccontextmanager
-async def beta(job):
+async def beta(job, peer=''):
     keys = Path(os.environ['KIM_BETA_SSH_DIR']).resolve(strict=True)
     host = os.environ['KIM_BETA_IPV4']
     import ipaddress
@@ -81,7 +82,7 @@ async def beta(job):
         '-o','IdentitiesOnly=yes','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes',
         '-o','UserKnownHostsFile='+str(keys/'known_hosts'),'-o','UpdateHostKeys=no','-o','ConnectTimeout=8',
         '-o','ServerAliveInterval=10','-o','ServerAliveCountMax=3','ubuntu@'+host,
-        shlex.join(['sudo','-n','/usr/bin/python3','-I','-c',script,job]),
+        shlex.join(['sudo','-n','/usr/bin/python3','-I','-c',script,job,peer]),
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
     try:
         yield p
@@ -92,6 +93,45 @@ async def beta(job):
             print(log.decode(errors='replace')[-850:],file=sys.stderr)
             raise RuntimeError('Beta trial failed: inspect inventory before retry')
         print(log.decode().splitlines()[0], 'verified VM and disk cleanup',flush=True)
+
+
+class OneShot:
+    def __init__(self):
+        self.ready = []
+        self.boots = set()
+
+    async def park(self, stack, job, peer):
+        start = time.monotonic()
+        manager = beta(job,peer)
+        runner = await manager.__aenter__()
+        async def close():
+            nonlocal manager
+            if manager is not None:
+                current,manager = manager,None
+                await current.__aexit__(None,None,None)
+        stack.push_async_callback(close)
+        msg = await asyncio.wait_for(runner.stdout.readline(),120)
+        if not msg.startswith(b'PARKED '):
+            raise RuntimeError('No verified warm guest')
+        boot = uuid.UUID(msg.split()[1].decode())
+        if boot in self.boots:
+            raise RuntimeError('Duplicate boot')
+        self.boots.add(boot)
+        self.ready.append((job,runner,close,time.monotonic()))
+        print('PARKED %.3fs'%(time.monotonic()-start),flush=True)
+
+    @asynccontextmanager
+    async def __call__(self, job):
+        if not self.ready:
+            raise BlockingIOError('No warm VM available')
+        # No await between testing availability and removing the slot. Never put it back.
+        slot,runner,close,parked = self.ready.pop()
+        try:
+            if runner.returncode is not None or time.monotonic()-parked>35:
+                raise TimeoutError('Expired slot')
+            yield runner
+        finally:
+            await close()
 
 
 class Broker:
@@ -113,11 +153,13 @@ class Broker:
 
     async def run(self, token, request, *, checkpoint=None, release=None, limit=120):
         # checkpoint/release are controlled by the trial, never part of a user request.
-        if self.adapter not in (disposable,beta) or request != {'task':'projects.summary'}:
+        start=time.monotonic()
+        warm=type(self.adapter) is OneShot
+        if (not warm and self.adapter not in (disposable,beta)) or request != {'task':'projects.summary'}:
             raise PermissionError()
         who = await self.principal(token)
-        if self.active:
-            raise BlockingIOError('Single pilot slot occupied')
+        if (not warm and self.active) or (warm and not self.adapter.ready):
+            raise BlockingIOError('No pilot slot available')
         job = uuid.uuid4().hex
         self.active.add(job)
         event = dict(job=job, actor=who['id'], space=who['space'], outcome='error')
@@ -142,6 +184,7 @@ class Broker:
                     await runner.stdin.drain()
                     if await runner.stdout.readline()!=b'COMPUTED\n':
                         raise RuntimeError('Guest failed')
+                    event['computed']=time.monotonic()-start
                     if checkpoint:
                         checkpoint.set()
                     if release:
@@ -151,6 +194,7 @@ class Broker:
                     await runner.stdin.drain()
                     runner.stdin.close()
                     line = await runner.stdout.readline()
+                    event['received']=time.monotonic()-start
                     if len(line)>128 or await runner.wait()!=0:
                         raise RuntimeError('Invalid guest output')
                     result = json.loads(line)
@@ -178,6 +222,7 @@ class Broker:
                     await asyncio.gather(work,guard,return_exceptions=True)
             await authorize()
             event['outcome']='delivered'
+            event['delivery']=time.monotonic()-start
             return result
         except PermissionError:
             event['outcome']='denied'
@@ -200,6 +245,40 @@ async def expect_failure(kind, op):
     raise AssertionError('Expected '+kind.__name__)
 
 
+async def warm_trial(cfg,http,assistant,alice,ben):
+    pool=OneShot()
+    broker=Broker(cfg,http,assistant,pool)
+    a,b=uuid.uuid4().hex,uuid.uuid4().hex
+    job={'task':'projects.summary'}
+    async with AsyncExitStack() as stack:
+        attempts=await asyncio.gather(pool.park(stack,a,b),pool.park(stack,b,a),return_exceptions=True)
+        for result in attempts:
+            if isinstance(result,BaseException): raise result
+        assert len(pool.boots)==len(pool.ready)==2
+        await expect_failure(PermissionError,broker.run('',job))
+        assert len(pool.ready)==2
+        release=asyncio.Event()
+        first,second=asyncio.Event(),asyncio.Event()
+        tasks=[asyncio.create_task(broker.run(t,job,checkpoint=c,release=release,limit=25))
+               for t,c in [(alice,first),(ben,second)]]
+        try:
+            await asyncio.wait_for(asyncio.gather(first.wait(),second.wait()),10)
+            assert not pool.ready and len(broker.active)==2
+            await expect_failure(BlockingIOError,broker.run(alice,job))
+            release.set()
+            results=await asyncio.gather(*tasks)
+            assert results==[{'total':3,'completed':1}]*2
+        finally:
+            for task in tasks: task.cancel()
+            await asyncio.gather(*tasks,return_exceptions=True)
+        await expect_failure(BlockingIOError,broker.run(ben,job))
+        assert len({e['actor'] for e in broker.audit})==2 and not broker.active
+        for event in broker.audit:
+            print('computed %.3fs received %.3fs delivered after cleanup %.3fs' %
+                  (event['computed'],event['received'],event['delivery']))
+        print('PASS: two boot identities, two simultaneous principals, third request refused, no reuse')
+
+
 async def trial(root, repo, adapter):
     async with AsyncExitStack() as stack:
         for name in ('auth','data'):
@@ -209,6 +288,8 @@ async def trial(root, repo, adapter):
         proc = await stack.enter_async_context(service(root/'data',cfg['space']))
         _, assistant, _ = await stack.enter_async_context(boundary(cfg,proc,http))
         alice, ben = ['Bearer '+cfg[n] for n in ('alice','ben')]
+        if adapter is OneShot:
+            return await warm_trial(cfg,http,assistant,alice,ben)
         job = {'task':'projects.summary'}
         await expect_failure(PermissionError,Broker(cfg,http,assistant).run(alice,job))
         broker = Broker(cfg,http,assistant,adapter)
@@ -241,7 +322,7 @@ async def trial(root, repo, adapter):
 
 
 if __name__ == '__main__':
-    modes = {'--offline-docker-trial':disposable,'--incus-beta-trial':beta}
+    modes = {'--offline-docker-trial':disposable,'--incus-beta-trial':beta,'--warm-beta-trial':OneShot}
     if not __debug__ or len(sys.argv)!=3 or sys.argv[2] not in modes:
         raise SystemExit('Select an explicit trial mode')
     with tempfile.TemporaryDirectory() as tmp:

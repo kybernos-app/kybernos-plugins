@@ -26,10 +26,12 @@ resource.setrlimit(resource.RLIMIT_NPROC,(32,32))
 resource.setrlimit(resource.RLIMIT_AS,(128*1024**2,128*1024**2))
 resource.setrlimit(resource.RLIMIT_CPU,(3,3))
 marker=Path('/tmp/kb-mission-marker')
-with marker.open('x') as f: f.write('synthetic')
+assert not marker.exists()
+print(Path('/proc/sys/kernel/random/boot_id').read_text().strip(),flush=True)
 print('READY',flush=True)
 states=json.loads(sys.stdin.readline(16384))
 assert type(states)==list and len(states)<=1000 and all(s in ('planned','in_progress','done') for s in states)
+with marker.open('x') as f: f.write('synthetic')
 summary={'total':len(states),'completed':states.count('done')}
 print('COMPUTED',flush=True)
 if sys.stdin.readline(16)=='RELEASE\\n': print(json.dumps(summary),flush=True)
@@ -63,13 +65,19 @@ def wait_input(deadline):
     return sys.stdin.buffer.readline(16384)
 
 
-def run(job):
+def run(job, peer=''):
     require(socket.gethostname().split('.')[0]=='kim-beta-20261217' and os.getuid()==0,'Not beta')
     require(re.fullmatch('[0-9a-f]{32}',job),'Bad ID')
     require(Path('/dev/kvm').is_char_device() and os.getloadavg()[0]<4,'Host not ready')
     free = int(next(l for l in Path('/proc/meminfo').read_text().splitlines() if l.startswith('MemAvailable:')).split()[1])
     require(free>8*1024**2,'Reserve required')
-    before = inventory()
+    require(not peer or (peer!=job and re.fullmatch('[0-9a-f]{32}',peer)),'Invalid peer')
+    # Reserve one of two host-local pilot slots until cleanup, independently of Incus locks.
+    slot=1 if peer and job>peer else 0
+    gate=socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM)
+    gate.bind('\0kybernos-beta-trial-'+str(slot))
+    permitted={'kb-trial-'+peer} if peer else set()
+    before = inventory()-permitted
     require(not any(n.startswith('kb-trial-') for n in before),'Unreconciled trial')
     name = 'kb-trial-'+job
     started = time.monotonic()
@@ -98,14 +106,19 @@ def run(job):
         child = subprocess.Popen(['/usr/bin/incus','exec',name,'--mode=non-interactive','--',
             '/usr/bin/systemd-run','--quiet','--pipe','--wait','--collect','-p','DynamicUser=yes','--uid=kbmission',
             '-p','DefaultDependencies=no','-p','After=local-fs.target','-p','PrivateDevices=yes','-p','NoNewPrivileges=yes','-p','ProtectSystem=strict',
-            '-p','PrivateTmp=yes','-p','ProtectHome=yes','-p','RuntimeMaxSec=35','-p','TasksMax=32',
-            '/usr/bin/python3','-I','-c',GUEST],stdin=subprocess.PIPE,stdout=subprocess.PIPE)
+            '-p','PrivateTmp=yes','-p','ProtectHome=yes','-p','RuntimeMaxSec=60','-p','TasksMax=32',
+            '/usr/bin/python3','-I','-c',GUEST],stdin=subprocess.PIPE,stdout=subprocess.PIPE,bufsize=0)
+        require(select.select([child.stdout],[],[],18)[0],'No boot identity')
+        boot=child.stdout.readline(40).strip()
+        require(re.fullmatch(rb'[a-f0-9-]{36}',boot),'Invalid boot identity')
         for expected in [b'READY\n',b'COMPUTED\n']:
             require(select.select([child.stdout],[],[],18)[0],'Timed out waiting for '+expected.decode().strip())
             actual=child.stdout.readline(32)
             require(actual==expected,'Unexpected '+str(len(actual))+' bytes waiting for '+expected.decode().strip()+' status='+str(child.poll()))
+            if peer and expected==b'READY\n':
+                sys.stdout.buffer.write(b'PARKED '+boot+b'\n')
             sys.stdout.buffer.write(expected); sys.stdout.flush()
-            line=wait_input(min(deadline,time.monotonic()+25))
+            line=wait_input(min(deadline,time.monotonic()+(45 if peer and expected==b'READY\n' else 25)))
             if not line: return
             if expected==b'READY\n':
                 values=json.loads(line)
@@ -120,11 +133,11 @@ def run(job):
             require(incus('config','get',name,'user.kb_trial').strip()==job,'Refusing unrelated target')
             incus('delete',name,'--force',timeout=45)
         if child is not None: child.wait(timeout=8)
-        after=inventory()
+        after=inventory()-permitted
         require(name not in after and before==after,'Inventory changed; review required')
         require(name not in incus('storage','volume','list','kim','-f','csv'),'Trial disk remains')
         print('CLEAN '+job,file=sys.stderr,flush=True)
 
 
 if __name__=='__main__':
-    run(sys.argv[1])
+    run(*sys.argv[1:])
