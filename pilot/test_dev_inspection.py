@@ -27,7 +27,7 @@ class Response:
 class Inspection(unittest.TestCase):
     def setUp(self):
         self.source = Rehearsal()
-        self.binding = dev.Binding(self.source.owner, self.source.space, str(uuid4()))
+        self.binding = dev.Binding(self.source.owner, self.source.space, str(uuid4()), self.source.name)
         self.device = 'kyd_' + secrets.token_urlsafe(32)
         self.now = datetime.now(timezone.utc).replace(microsecond=0)
         mock = patch.object(dev, 'HTTPSConnection')
@@ -39,14 +39,14 @@ class Inspection(unittest.TestCase):
         return (self.now + timedelta(**diff)).isoformat().replace('+00:00', 'Z')
 
     def documents(self):
-        workspaces, status, models, keys, catalog = deepcopy(self.source.data)
+        workspaces, budget, catalog = deepcopy(self.source.data)
         del workspaces['actor']
         catalog.update(total=len(catalog['models']), next_cursor=None)
         workspaces['workspaces'][0]['created_at'] = self.stamp(days=-60)
         session = dict(current=True, kind='device', id=self.binding.device,
                        created_at=self.stamp(seconds=-10), expires_at=self.stamp(minutes=10))
         return [dict(id=self.binding.account, mfa=True), dict(sessions=[session]),
-                workspaces, status, models, keys, catalog, dict(rows=[], truncated=False), deepcopy(workspaces)]
+                workspaces, budget, catalog, dict(rows=[], truncated=False), deepcopy(workspaces)]
 
     def inspect(self, docs):
         self.conn.getresponse.side_effect = [d if isinstance(d, (Response, Exception)) else Response(d) for d in docs]
@@ -62,11 +62,11 @@ class Inspection(unittest.TestCase):
         receipt = self.inspect(self.documents())
         self.assertEqual(receipt.pin, self.source.run.pin)
         self.assertNotIn(self.device, repr(receipt))
-        self.assertEqual(self.connect.call_count, 9)
-        self.assertEqual(self.conn.close.call_count, 9)
+        self.assertEqual(self.connect.call_count, 7)
+        self.assertEqual(self.conn.close.call_count, 7)
         prefix = '/v1/workspaces/' + self.binding.space + '/llm/'
         paths = ['/v1/me', '/v1/sessions', '/v1/workspaces'] + [prefix + path for path in
-                 ('byok','byok/models','byok/credentials','models','usage')] + ['/v1/workspaces']
+                 ('budget','models','usage')] + ['/v1/workspaces']
         for connection, request, path in zip(self.connect.call_args_list, self.conn.request.call_args_list, paths):
             self.assertEqual(connection.args, ('kybernos-dev-server.fly.dev',))
             self.assertTrue(0 < connection.kwargs['timeout'] <= 5)
@@ -79,7 +79,7 @@ class Inspection(unittest.TestCase):
                                  {'group_by':['detail'], 'from':[self.stamp(days=-60,seconds=-1)]})
         self.assertTrue(receipt.matches(self.inspect(self.documents())))
         docs = self.documents()
-        docs[5]['credentials'][0]['updated_at'] = 'another-revision'
+        docs[4]['models'][0]['provider']['providers'][0]['id'] = 'another-provider'
         self.assertFalse(receipt.matches(self.inspect(docs)))
         with patch.object(dev.time, 'monotonic', return_value=receipt.observed + dev.TTL):
             self.assertFalse(receipt.matches(receipt))
@@ -125,9 +125,8 @@ class Inspection(unittest.TestCase):
     def test_rejects_bool_int_confusion(self):
         for *path, field, value in (
             (0, 'mfa', 1), (1, 'sessions', 0, 'current', 1), (2, 'workspaces', 0, 'personal', 0),
-            (3, 'allowed', 1), (3, 'custom_endpoints', 1), (4, 'models', 0, 'enabled', 1),
-            (4, 'models', 0, 'deployments', 0, 'enabled', 1), (5, 'credentials', 0, 'usable', 1),
-            (5, 'credentials', 0, 'disabled', 0), (7, 'truncated', 0),
+            (3, 'windows', 0, 'exhausted', 0), (3, 'windows', 1, 'lifted_by_topup', 0),
+            (4, 'models', 0, 'enabled', 1), (5, 'truncated', 0),
         ):
             with self.subTest(path=path, field=field):
                 docs = node = self.documents()
@@ -140,13 +139,13 @@ class Inspection(unittest.TestCase):
         for change in ({'id': None}, {'created_at': None}, {'role': 'member'}, {'personal': True}):
             docs = self.documents()
             team = dict(docs[2]['workspaces'][0], **change)
-            docs[2], docs[8] = {'workspaces': [team]}, {'workspaces': [dict(team)]}
+            docs[2], docs[6] = {'workspaces': [team]}, {'workspaces': [dict(team)]}
             self.denied(docs)
 
     def test_rejects_membership_drift(self):
         for change in ({'id': 'foreign-team'}, {'role': 'member'}, {'role':'admin'}):
             docs = self.documents()
-            docs[8] = {'workspaces': [dict(docs[2]['workspaces'][0], **change)]}
+            docs[6] = {'workspaces': [dict(docs[2]['workspaces'][0], **change)]}
             self.denied(docs)
 
     def test_rejects_stale_or_revoked_device(self):
@@ -159,15 +158,15 @@ class Inspection(unittest.TestCase):
     def test_rejects_deployment_substitution_and_unaccepted_catalog(self):
         for change in ({'total': 2}, {'total': True}, {'next_cursor': 'more'}):
             docs = self.documents()
-            docs[6].update(change)
+            docs[4].update(change)
             self.denied(docs)
-        for field in ('credential_id', 'upstream_model'):
+        for field in ('source', 'name'):
             docs = self.documents()
-            docs[4]['models'][0]['deployments'][0][field] = 'substituted'
+            docs[4]['models'][0][field] = 'substituted'
             self.denied(docs)
         for acceptance in ('pending', None):
             docs = self.documents()
-            docs[6]['models'][0]['provider']['providers'][0]['acceptance'] = acceptance
+            docs[4]['models'][0]['provider']['providers'][0]['acceptance'] = acceptance
             self.denied(docs)
 
     def test_refuses_synthetic_or_non_json_metadata(self):
@@ -183,5 +182,5 @@ class Inspection(unittest.TestCase):
         for change in ({'rows': [{'cost_usd':'0', 'calls':1, 'prompt_tokens':12, 'completion_tokens':1}]},
                        {'rows': None}, {'truncated': True}, {'next_cursor':'another-page'}):
             docs = self.documents()
-            docs[7].update(change)
+            docs[5].update(change)
             self.denied(docs)

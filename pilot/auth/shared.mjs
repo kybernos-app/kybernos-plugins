@@ -3,7 +3,7 @@
 // engine with these fixed OpenAI-style SSE answers and labels its loopback
 // route with the X-Pilot-Engine: fixture header. Never use outside tests.
 
-export const SYNTHETIC_MODEL = "deepseek-business-test"
+export const SYNTHETIC_MODEL = "business-cloud-test"
 export const REPORT_TOOL = "business_projects_report"
 export const REPORT_TOOL_CALL_ID = "call_synthetic"
 export const REPORT_TOOL_RESULT = "Private project report prepared."
@@ -15,7 +15,7 @@ export const PILOT_ENGINE_VALUE = "fixture"
 export function isSyntheticChatRequest(body) {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return false
   if (body.model !== SYNTHETIC_MODEL) return false
-  if (body.stream !== true) return false
+  if (body.stream !== true && body.stream !== false) return false
   if (!Array.isArray(body.messages) || body.messages.length === 0) return false
   if (!Array.isArray(body.tools) || body.tools.length !== 1) return false
   const tool = body.tools[0]

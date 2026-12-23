@@ -13,8 +13,8 @@ from uuid import uuid4
 import profiles
 import aiohttp
 from aiohttp import web
-from deepinfra_preflight import MODEL
-from dev_chat import Campaign, deployment, totals
+from cloud_policy import deployment, totals
+from dev_chat import Campaign, DevRoute
 from shared_chat import listen, project, READY, TOOL
 from test_live_completion import tool_call_reply, text_reply
 from test_shared_chat import request
@@ -22,24 +22,22 @@ from test_shared_chat import request
 
 class Rehearsal:
     label = 'Recette locale · Modèle simulé'
-    name = 'byok/pilot-test'
+    name = 'business-cloud-test'
 
     def __init__(self):
         self.space, self.owner = str(uuid4()), str(uuid4())
         self.team = dict(id=self.space, personal=False, role='owner')
-        self.key = dict(id='key', updated_at='start', disabled=False, usable=True, kind='custom',
-                        provider_id='provider', api_base='https://api.deepinfra.com/v1/openai')
-        self.target = dict(id='target', credential_id='key', enabled=True, upstream_model=MODEL)
-        self.model = dict(id='model', name=self.name, enabled=True, kind='chat', capabilities=['tools'],
-                          deployments=[self.target])
         self.provider = dict(id='provider', acceptance='accepted')
-        self.visible = dict(id='model', name=self.name, enabled=True, source='workspace',
-                            provider=dict(providers=[self.provider]))
-        self.data = [dict(actor=self.owner, workspaces=[self.team]), dict(allowed=True, custom_endpoints=True),
-                     dict(models=[self.model]), dict(credentials=[self.key]), dict(models=[self.visible])]
+        self.visible = dict(id=str(uuid4()), name=self.name, enabled=True, kind='chat', source='platform',
+                            capabilities=['chat','tools'], price_in_usd_per_million='1', price_out_usd_per_million='2',
+                            provider=dict(providers=[self.provider,dict(id='second',acceptance='not_required')]))
+        self.budget = dict(windows=[dict(kind=k, window_seconds=86400, limit_usd='1', spent_usd='0',
+                           remaining_usd='1', exhausted=False, lifted_by_topup=False) for k in ('member','pool')])
+        self.data = [dict(actor=self.owner, workspaces=[self.team]), self.budget,
+                     dict(models=[self.visible], total=1, next_cursor=None)]
         self.calls = []
         self.rows = []
-        self.run = Campaign(self, self.owner, self.space, deployment(self.space, self.owner, *self.data))
+        self.run = Campaign(self, self.owner, self.space, deployment(self.space, self.owner, *self.data, self.name))
 
     async def inventory(self, space, account):
         if (space, account) != (self.space, self.owner): raise PermissionError()
@@ -51,9 +49,8 @@ class Rehearsal:
 
     async def complete(self, space, payload):
         assert space == self.space and payload['model'] == self.name
-        assert sorted(payload) == ['max_tokens','messages','model','reasoning_effort','service_tier','stream','tools']
-        assert payload['stream'] is False and payload['service_tier']=='default'
-        assert payload['max_tokens']==512 and payload['reasoning_effort']=='none'
+        assert sorted(payload) == ['max_tokens','messages','model','stream','tools']
+        assert payload['stream'] is False and payload['max_tokens']==512
         assert 'private marker' not in json.dumps(payload)
         self.calls.append(payload)
         if len(self.calls) % 2:
@@ -64,7 +61,7 @@ class Rehearsal:
             assert payload['messages'][-1] == dict(role='tool', content=READY, tool_call_id=self.call_id)
             reply = text_reply('Le rapport CSV est prêt.', model=self.name)
         self.rows.append(dict(model=self.name, user_id=self.owner, calls=1, prompt_tokens=100,
-                              completion_tokens=20, cost_usd='0.00'))
+                              completion_tokens=20, cost_usd='0.00014'))
         return reply
 
 
@@ -84,12 +81,11 @@ class Guards(unittest.IsolatedAsyncioTestCase):
         self.route.authorize = AsyncMock()
         self.route.calls = 1
 
-    async def test_no_personal_platform_fallback_or_changed_key(self):
+    async def test_no_personal_byok_or_changed_tariff(self):
         for name, changes in [('team',dict(personal=True)), ('team',dict(role='member')),
-                              ('team',dict(id=str(uuid4()))), ('visible',dict(source='platform')),
-                              ('model',dict(deployments=[self.client.target]*2)),
-                              ('target',dict(upstream_model='other')), ('target',dict(enabled=False)),
-                              ('key',dict(api_base='https://example.test')), ('key',dict(updated_at='changed')),
+                              ('team',dict(id=str(uuid4()))), ('visible',dict(source='workspace')),
+                              ('visible',dict(capabilities=['chat'])), ('visible',dict(enabled=False)),
+                              ('visible',dict(price_in_usd_per_million='3')), ('provider',dict(id='new')),
                               ('provider',dict(acceptance='required'))]:
             c = Rehearsal()
             getattr(c, name).update(changes)
@@ -105,7 +101,7 @@ class Guards(unittest.IsolatedAsyncioTestCase):
         self.client.complete.assert_awaited_once()
 
     async def test_wrong_actor_or_incomplete_catalog_cannot_start(self):
-        for index, patch in [(0, dict(actor=str(uuid4()))), (4, dict(next_cursor='another-page'))]:
+        for index, patch in [(0, dict(actor=str(uuid4()))), (2, dict(next_cursor='another-page'))]:
             client = Rehearsal()
             client.data[index].update(patch)
             with self.assertRaises(PermissionError): await client.run.check()
@@ -179,11 +175,13 @@ class Guards(unittest.IsolatedAsyncioTestCase):
 
     async def test_usage_must_be_complete_and_workspace_billed(self):
         await self.route.exchange(project(request(), False))
-        for change in (dict(user_id='other'), dict(cost_usd='0.00001'), dict(prompt_tokens=True),
+        for change in (dict(user_id='other'), dict(cost_usd='-1'), dict(prompt_tokens=True),
                        dict(model='other'), dict(cost_usd=False), dict(cost_usd='garbage')):
             with self.assertRaises(PermissionError):
                 totals(dict(rows=[dict(self.client.rows[0], **change)], truncated=False), self.client.owner, self.client.name)
         with self.assertRaises(PermissionError): totals(dict(rows=[], truncated=True), self.client.owner, self.client.name)
+        self.client.rows[0]['cost_usd'] = '0.00001'
+        with self.assertRaises(PermissionError): await self.run.check()
 
     async def test_exhaustion_and_order(self):
         with self.assertRaises(PermissionError): self.run.route(Mock(), True)
@@ -205,12 +203,10 @@ class Guards(unittest.IsolatedAsyncioTestCase):
 
 async def browser_rehearsal(repo, screens):
     from chat_browser import exercise
-    client = Rehearsal()
     for revoke in (False, True):
         with tempfile.TemporaryDirectory() as tmp:
-            await exercise(Path(tmp).resolve(), repo, revoke, screens if not revoke else None, trial=client.run)
-    assert client.run.counts == [4,400,80] and len(client.calls)==4 and client.run.active is None
-    print('PASS: offline provider contract, four simulated calls, no live inference')
+            await exercise(Path(tmp).resolve(), repo, revoke, screens if not revoke else None, trial=DevRoute)
+    print('PASS: two signed-in Cloud campaigns, scripted providers, no live inference')
 
 
 if __name__ == '__main__':

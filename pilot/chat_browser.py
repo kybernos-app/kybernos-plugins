@@ -116,7 +116,7 @@ async def exercise(root, repo, revoke, screens=None, *, trial=None):
         proc=await enter(service(root/'data',business['space']))
         _,assistant,_=await enter(boundary(business,proc,http))
         reports=ChatReports(Broker(business,http,assistant,disposable))
-        route=ChatRoute(reports) if trial is None else trial.route(reports, revoke)
+        route=ChatRoute(reports) if trial is None else trial(reports)
         chat=await enter(route.open(root/'web'))
         ui=BrowserChat(http,cfg,chat)
         port=await enter(listen(ui.app))
@@ -165,7 +165,10 @@ async def exercise(root, repo, revoke, screens=None, *, trial=None):
             async with http.get(cfg['url']+'/business-usage',headers={'Authorization':token},allow_redirects=False) as res:
                 assert res.status==status
                 if status==200: assert await res.json()==dict(calls=2,correct=True)
-        if trial is None: await usage(ui.token,200)
+        await usage(ui.token,200)
+        if trial is not None:
+            assert chat.campaign.counts == [2,200,40] and chat.campaign.charged > 0
+            assert chat.campaign.active is None and chat.campaign.account == ui.owner['id']
         await usage('Bearer '+cfg['ben'],403)
         await denied('null')
         await denied('https://unrelated.example.test')
@@ -195,8 +198,6 @@ async def exercise(root, repo, revoke, screens=None, *, trial=None):
                 assert (await download.path()).read_bytes()==b'status,count\nplanned,1\nin_progress,1\ndone,1\n'
             finally: await download.delete()
             await denied(ui.origin)
-    # Do not release the second scenario until assertions AND cleanup completed.
-    if trial is not None: await trial.verify(chat)
     print('PASS:',chat.label,'— signed-in DSH chat,', 'revoked' if revoke else 'download and replay')
 
 

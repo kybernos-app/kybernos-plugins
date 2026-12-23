@@ -15,7 +15,7 @@ from aiohttp import web
 
 import profiles
 
-MODEL = 'deepseek-business-test'
+MODEL = 'business-cloud-test'
 TOOL = 'business_projects_report'
 PROMPT = 'Prépare le rapport CSV des projets par statut, sans afficher les données.'
 READY = 'Private project report prepared.'

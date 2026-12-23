@@ -1,5 +1,6 @@
 """Run the inspector against Kybernos's own disposable server over a private socket pair."""
 from email.message import Message
+from decimal import Decimal
 import json
 from pathlib import Path
 import socket
@@ -10,7 +11,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import dev_inspection as dev
-from dev_chat import totals
+from cloud_policy import check_machine_catalog, totals
 from profiles import NODE, clean_env
 
 
@@ -19,7 +20,9 @@ def exercise(wire):
         value = json.loads(wire.readline(2 * dev.MAX_BYTES))
         if 'failed' in value:
             stage = value['failed']
-            if stage in ('setup','start','weak-approval','mfa','team','settings','limits','credential',
+            if stage in ('setup','start','weak-approval','mfa','team','quota-setup','add-member','member',
+                         'pool','other-member','member-usage','team-usage',
+                         'computer-bind','computer-pin','computer-pool','computer-budget','computer-revoke',
                          'model','approval','claim','replay','session-pin','protocol','usage-write','usage-read',
                          'revoke','browser-survives','cleanup'):
                 print('Failed server check:', stage, file=sys.stderr)
@@ -54,7 +57,7 @@ def exercise(wire):
 
     ledger = []
     config = receive()
-    identity = dev.Binding(config['account'], config['space'], config['device'])
+    identity = dev.Binding(config['account'], config['space'], config['device'], config['model'])
     token = config['bearer']
     header = 'Bearer ' + token
     with patch.object(dev, 'HTTPSConnection', LocalConnection), patch.object(socket, 'socket', side_effect=PermissionError), \
@@ -65,18 +68,22 @@ def exercise(wire):
             except PermissionError: continue
             raise RuntimeError('Foreign binding accepted')
         receipt = dev.inspect_device(token, identity)
-        dev.require(receipt.pin == tuple(config['pin']))
+        dev.require(receipt.pin[:3] == (identity.model, config['id'], ('pilot-backup','pilot-main')))
         dev.require(receipt.matches(dev.inspect_device(token, identity)))
         try: dev.confirm_revoked(token, receipt)
         except PermissionError: pass
         else: raise RuntimeError('Live device mistaken for revoked')
         send('record-fixture-usage', header)
         usage = receive()['usage']
-        dev.require(totals(usage, identity.account, receipt.pin[0]) == [1,11,2])
+        dev.require(totals(usage, identity.account, receipt.pin[0]) == [1,1000,250,Decimal('0.0015')])
         try: dev.inspect_device(token, identity)
         except PermissionError: pass
-        else: raise RuntimeError('Zero-cost activity mistaken for an unused team')
+        else: raise RuntimeError('Activity mistaken for an unused team')
         dev.require(len(ledger) == 3 and ledger[-1] == usage)
+        send('quota-checks', header)
+        result = receive()
+        dev.require(result['quotas'] is True)
+        check_machine_catalog(result['catalog'], receipt.pin)
         send('revoke', header)
         dev.require(receive() == {'revoked': True})
         dev.confirm_revoked(token, receipt)
@@ -114,4 +121,4 @@ if __name__ == '__main__':
     except Exception:
         print('Device trial failed; no server payload logged', file=sys.stderr)
         sys.exit(1)
-    print('Disposable device contract verified; no inference')
+    print('Device, computer binding, member and pool quotas verified; scripted providers only')

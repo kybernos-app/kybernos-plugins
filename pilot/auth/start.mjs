@@ -38,6 +38,7 @@
 // installed, and no remote service is contacted.
 
 import { createServer } from "node:http"
+import { platform, registerComputer, scriptedJson, withFailover } from './cloud-fixture.mjs'
 import { randomBytes } from "node:crypto"
 import { existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -423,6 +424,7 @@ try {
       throw new Error("ben is not a member of the business workspace")
     }
 
+    const computer = await registerComputer(harness, db, spaceId, userId, { bearer: freshToken })
     const setupOut = await harness.call("POST", "/api/auth/sign-out", {
       bearer: freshToken,
       json: {},
@@ -432,59 +434,17 @@ try {
     if (setupCheck.status === 200) {
       throw new Error("owner setup session remained valid after sign-out")
     }
-    return { email, password, userId, spaceId, secret }
+    return { email, password, userId, spaceId, secret, computer }
   }
 
   async function configureSyntheticModel() {
-    // TEST-ONLY: a synthetic platform owner configures a zero-price model in
-    // the disposable database. Only the harness's scripted engine answers;
-    // no provider, network or real account setting is reached.
+    // Both scripted deployments use the same platform alias and test prices.
     const admin = await harness.signUp(
       `fixture-admin-${randomBytes(6).toString("hex")}@fixture.example.test`,
       "Fixture Admin",
     )
     await harness.becomeOwner(admin)
-    const adminCall = (method, path, json) =>
-      harness.call(method, `/v1/admin/llm${path}`, {
-        cookie: admin.cookie,
-        ...(json === undefined ? {} : { json }),
-      })
-    const credential = `pilot-fixture-${randomBytes(4).toString("hex")}`
-    const credentialRes = await adminCall("POST", "/credentials", {
-      name: credential,
-      provider: "openai",
-      api_base: "https://synthetic.invalid/v1",
-      secret: randomBytes(24).toString("hex"),
-    })
-    if (credentialRes.status !== 201) {
-      throw new Error(`synthetic credential answered ${credentialRes.status}`)
-    }
-    const modelRes = await adminCall("POST", "/models", {
-      name: SYNTHETIC_MODEL,
-      display_name: "Synthetic Business Test (fixture only)",
-      capabilities: ["chat", "tools"],
-      context_window: 32_768,
-      price_in_usd_per_million: "0",
-      price_out_usd_per_million: "0",
-      recommended: false,
-      min_access_tier: 0,
-      deployments: [{ credential, upstream_model: "synthetic-fixture" }],
-    })
-    if (modelRes.status !== 201) throw new Error(`synthetic model answered ${modelRes.status}`)
-    for (const kind of ["member", "pool"]) {
-      const ruleRes = await adminCall("PUT", "/limits", {
-        // A shared workspace without a subscription does not inherit platform
-        // defaults, so the zero-cost fixture budget is scoped to this workspace.
-        scope: "workspace",
-        workspace_id: business.spaceId,
-        user_id: null,
-        kind,
-        window_seconds: 86_400,
-        limit_usd: "1.00",
-      })
-      if (ruleRes.status !== 204) throw new Error(`synthetic ${kind} budget answered ${ruleRes.status}`)
-    }
-    harness.engine.respond((call) => syntheticEngineResponse(call))
+    await platform(harness, admin, business.spaceId)
   }
 
   if (businessLogin) {
@@ -701,8 +661,11 @@ try {
     if (!isSyntheticChatRequest(input)) {
       return replyChat(res, 400, { error: "invalid_request" })
     }
+    harness.engine.respond(withFailover(input.stream ? syntheticEngineResponse : scriptedJson))
+    // The checked web session authorizes the action. Only the matching
+    // computer principal performs inference, never the web session itself.
     const upstream = await harness.call("POST", CHAT_COMPLETIONS_PATH, {
-      bearer: token,
+      bearer: business.computer.bearer,
       headers: { "x-kybernos-workspace": workspaceValues[0] },
       json: input,
     })
@@ -739,8 +702,9 @@ try {
     if (!member || member.role !== "owner") return reply(res, 403, { error: "forbidden" })
     const query = async () => {
       const result = await db.pool.query(
-        `select workspace_id, user_id, model_name, kind, status, cost_nano,
-                funded_by_grant_nano, provider_cost_nano
+        `select workspace_id, user_id, model_name, kind, status, cost_nano, source,
+                 funded_by_grant_nano, prompt_tokens, completion_tokens, computer_id,
+                 device_token_id, attempts, provider_slug, failed_over_from
            from llm.usage_ledger`,
       )
       return result.rows
@@ -758,16 +722,24 @@ try {
       (typeof value === "bigint" ? value === 0n : String(value) === "0")
     const correct =
       rows.length === 2 &&
+      harness.direct.calls.length === 0 &&
+      harness.engine.calls[0]?.apiBase?.includes('pilot-main.example.test') &&
+      harness.engine.calls.filter(c => c.apiBase?.includes('pilot-backup.example.test')).length === 2 &&
+      rows.some(row => row.attempts === 2 && row.failed_over_from === 'pilot-main') &&
       rows.every(
         (row) =>
           row.workspace_id === business.spaceId &&
           row.user_id === business.userId &&
+          row.computer_id === business.computer.id &&
+          row.device_token_id === business.computer.device_token_id &&
+          row.provider_slug === 'pilot-backup' &&
           row.model_name === SYNTHETIC_MODEL &&
           row.kind === "chat" &&
           row.status === "ok" &&
-          zero(row.cost_nano) &&
-          zero(row.funded_by_grant_nano) &&
-          (row.provider_cost_nano === null || zero(row.provider_cost_nano)),
+          row.source === 'platform' &&
+          Number(row.cost_nano) > 0 &&
+          Number(row.cost_nano) === 1000 * (Number(row.prompt_tokens) + 2 * Number(row.completion_tokens)) &&
+          zero(row.funded_by_grant_nano),
       )
     return reply(res, 200, { calls: rows.length, correct })
   }
@@ -826,6 +798,21 @@ try {
 
       if (req.method === "GET" && req.url === "/business-usage") {
         return await businessUsage(res, token)
+      }
+
+      if (business !== null && req.method === 'GET' && req.url.startsWith('/v1/')) {
+        const base = `/v1/workspaces/${business.spaceId}/llm/`
+        const allowed = ['/v1/me','/v1/workspaces',base+'models',base+'budget']
+        // HTTP clients can normalize %3A to a literal colon in query strings.
+        const query = new URL(req.url, 'http://127.0.0.1').searchParams
+        const history = req.url.startsWith(base+'usage?group_by=detail&from=') && query.size === 2 &&
+          /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(query.get('from'))
+        if ((!allowed.includes(req.url) && !history) || req.headers['x-kybernos-workspace'] !== business.spaceId ||
+            (await identityOf(token))?.alias !== 'owner' || (await membership(token, business.spaceId))?.role !== 'owner') {
+          return reply(res, 403, { error: 'forbidden' })
+        }
+        const response = await harness.call('GET', req.url, { bearer: token })
+        return reply(res, response.status, await response.json(), { [PILOT_ENGINE_HEADER]: PILOT_ENGINE_VALUE })
       }
 
       if (req.method === "GET" && req.url === "/business-principal") {

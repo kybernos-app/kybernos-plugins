@@ -9,7 +9,7 @@ import time
 from urllib.parse import urlencode
 from uuid import UUID
 
-from dev_chat import deployment
+from cloud_policy import deployment
 
 HOST = 'kybernos-dev-server.fly.dev'
 MAX_BYTES = 1024 * 1024
@@ -37,6 +37,7 @@ class Binding:
     account: str
     space: str
     device: str
+    model: str
 
     def __post_init__(self):
         for value in (self.account, self.space, self.device):
@@ -66,6 +67,16 @@ def team_in(doc, binding):
     team, = [w for w in rows if not w['personal']]
     require(team['id'] == binding.space and team['role'] in ('admin', 'owner'))
     return team
+
+
+def usage_path(space, team):
+    # Include the entire team history, allowing for rounding and the server's
+    # maximum 400-day query. Never default to the last 30 days.
+    now = datetime.now(timezone.utc)
+    created = instant(team['created_at'])
+    require(team['id'] == space and now - timedelta(days=399) <= created <= now)
+    since = (created - timedelta(seconds=1)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    return f'/v1/workspaces/{space}/llm/usage?' + urlencode({'group_by':'detail', 'from':since})
 
 
 def _read(device_token, binding, *, revoked):
@@ -108,22 +119,12 @@ def _read(device_token, binding, *, revoked):
     require(instant(session['expires_at']) > now + timedelta(seconds=TTL))
     memberships = get('/v1/workspaces')
     team = team_in(memberships, binding)
-    # Start slightly before creation to cover timestamp rounding; never default
-    # to the server's 30-day window or request more than its 400-day maximum.
-    created = instant(team['created_at'])
-    require(now - timedelta(days=399) <= created <= now)
-    since = (created - timedelta(seconds=1)).strftime('%Y-%m-%dT%H:%M:%SZ')
-    status = get(base + 'byok')
-    require(status['allowed'] is True and status['custom_endpoints'] is True)
-    models = get(base + 'byok/models')
-    keys = get(base + 'byok/credentials')
+    history = usage_path(binding.space, team)
+    budget = get(base + 'budget')
     catalog = get(base + 'models')
-    require(catalog['next_cursor'] is None and type(catalog['total']) is int
-            and isinstance(catalog['models'], list) and catalog['total'] == len(catalog['models']))
     pin = deployment(binding.space, binding.account, dict(memberships, actor=profile['id']),
-                     status, models, keys, catalog)
-    require(all(isinstance(value, str) and value for value in pin))
-    usage = get(base + 'usage?' + urlencode({'group_by':'detail', 'from':since}))
+                     budget, catalog, binding.model)
+    usage = get(history)
     require(usage['truncated'] is False and usage['rows'] == [])
     require(team_in(get('/v1/workspaces'), binding) == team)
     return Evidence(binding, pin, start, sha256(device_token.encode()).digest())

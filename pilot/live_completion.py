@@ -2,7 +2,7 @@
 import json
 import re
 
-from deepinfra_preflight import INPUT, OUTPUT
+from cloud_policy import INPUT, OUTPUT
 from shared_chat import TOOL
 
 # Only confirmations of preparation, never a claim of sending or downloading.
