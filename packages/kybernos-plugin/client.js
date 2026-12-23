@@ -52531,7 +52531,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         const server = typeof q.server_time === 'string' && Number.isFinite(Date.parse(q.server_time)) ? Date.parse(q.server_time) : now
         const windows = (Array.isArray(q.usage) ? q.usage : []).filter((w) => w !== null && typeof w === 'object' && w.empty !== true && Number(w.window_seconds) > 0 && Number.isFinite(w.used_percent)).map((w) => {
           const at = typeof w.resets_at === 'string' ? Date.parse(w.resets_at) : NaN
-          return { minutes: Number(w.window_seconds) / 60, leftPct: w.exhausted === true ? 0 : Math.max(0, Math.min(100, Math.round(100 - w.used_percent))), resetAt: w.exhausted === true && at > server ? now + at - server : null, team: w.kind === 'pool' }
+          return { minutes: Number(w.window_seconds) / 60, leftPct: w.exhausted === true ? 0 : Math.max(0, Math.min(100, Math.round(100 - w.used_percent))), resetAt: w.exhausted === true && at > server ? now + at - server : null, team: w.kind === 'pool', ...(w.exhausted !== true && (w.lifted === true || w.lifted_by_topup === true) ? { lifted: true } : {}) }
         })
         out.push({ id: 'kybernos', name: 'Kybernos Cloud', plan: typeof plan === 'string' ? plan : '', none: q.no_plan === true, windows })
       }
@@ -52545,7 +52545,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
     /** The plan a model draws on; '' for a provider whose limits nobody tells. Pure. */
     const kbSelUsageOf = (row) => row && !row.worker ? { kybernos: 'kybernos', 'openai-codex': 'chatgpt', 'claude-local': 'claude' }[row.owner] || '' : ''
     /** The window with the least left among some plans, or null. Pure. */
-    const kbSelLowest = (usage, only) => usage.filter((u) => !only || u.id === only).reduce((low, u) => u.windows.reduce((l, w) => l === null || w.leftPct < l.leftPct ? { id: u.id, name: u.name, leftPct: w.leftPct } : l, low), null)
+    // A window past its limit while an added budget lets calls through (`lifted`) blocks nothing: it raises no alarm (owner's own account, 2026-12-23).
+    const kbSelLowest = (usage, only) => usage.filter((u) => !only || u.id === only).reduce((low, u) => u.windows.filter((w) => w.lifted !== true).reduce((l, w) => l === null || w.leftPct < l.leftPct ? { id: u.id, name: u.name, leftPct: w.leftPct } : l, low), null)
     // KB-MODELSEL-PURE-END
 
     /** Le sélecteur lui-même. Il ne lit que le catalogue partagé du moteur et ne sélectionne que par lui.
@@ -53600,7 +53601,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           u.windows.length === 0 ? h('p', { className: 'dim' }, u.none ? say(['Aucune offre active.', 'No active plan.']) : say(['Les limites s’affichent après la première réponse.', 'Limits appear after the first answer.'])) : u.windows.map((w, i) => {
             const back = kbSelIn(w.resetAt, Date.now(), lang)
             return h('div', { key: i, className: 'win' }, h('span', null, kbSelWindowName(w.minutes, lang) + (w.team ? say([' · équipe', ' · team']) : '')),
-              h('b', null, w.leftPct > 0 ? w.leftPct + say([' % restants', '% left']) : say(['Limite atteinte', 'Limit reached'])), h('span', { className: 'dim' }, back ? say(['revient dans ', 'resets in ']) + back : ''), ring(w.leftPct))
+              h('b', null, w.lifted === true ? say(['Ton budget ajouté paie', 'Your added budget pays']) : w.leftPct > 0 ? w.leftPct + say([' % restants', '% left']) : say(['Limite atteinte', 'Limit reached'])), h('span', { className: 'dim' }, back ? say(['revient dans ', 'resets in ']) + back : ''), w.lifted === true ? null : ring(w.leftPct))
           }))))
       const lowName = low === null ? '' : low.id === 'chatgpt' ? 'ChatGPT' : low.id === 'claude' ? 'Claude' : 'Kybernos Cloud'
       const whoBar = () => h('section', { className: 'whoBar', 'data-kb': 'model-seat-who' },

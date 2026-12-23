@@ -529,6 +529,8 @@ console.log('Who picks, Confirm, leaving, Usage (2026-12-23)')
     { providers: [{ id: 'chatgpt', connected: true, plan: 'plus', windows: [{ minutes: 300, leftPct: 9, resetAt: null }] }, { id: 'claude', connected: false, windows: [] }, null] }, now)
   check('usage: the connected plans only, with what is left', usage.map((u) => u.id).join() === 'kybernos,chatgpt' && usage[0].windows[0].leftPct === 60 && usage[0].windows[1].leftPct === 0 && usage[1].windows[0].leftPct === 9, usage)
   check('the lowest window is the one the button names', kbSelLowest(usage, '').id === 'kybernos' && kbSelLowest(usage, 'chatgpt').leftPct === 9 && kbSelLowest([], '') === null)
+  const lifted = kbSelUsage({ ok: true, usage: [{ window_seconds: 18000, used_percent: 0, exhausted: false }, { window_seconds: 604800, used_percent: 100, exhausted: false, lifted: true, resets_at: '2026-12-28T03:40:27Z' }] }, 'Solo Plus', null, now)
+  check('a limit an added budget lifts is no alarm', lifted[0].windows[1].lifted === true && lifted[0].windows[0].lifted === undefined && kbSelLowest(lifted, '').leftPct === 100, lifted)
   check('nothing readable: no row, never a throw', kbSelUsage(null, '', null, now).length === 0 && kbSelUsage({ ok: false }, '', { providers: 'x' }, now).length === 0)
   check('the plan a model draws on', kbSelUsageOf({ owner: 'openai-codex' }) === 'chatgpt' && kbSelUsageOf({ owner: 'claude-local' }) === 'claude' && kbSelUsageOf({ owner: 'mistral' }) === '' && kbSelUsageOf(null) === '')
 
