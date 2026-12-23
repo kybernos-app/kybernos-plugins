@@ -13,6 +13,7 @@ import { readTeamCap as readTeamCapFrom } from './team-cap.mjs'
 import { chatRoute, defaultRoute, kyberRoles } from './kyber-roles.mjs'
 import { applyWorkflow, cleanStages, cleanWorkflowList, readWorkflowList } from './kyber-workflow.mjs'
 import { readRolePromptBlock } from './kyber-role-prompt.mjs'
+import { artifactWorkspaces } from './artifact-workspaces.mjs'
 import { planTrash, moveToTrash } from './kyber-trash.mjs'
 import { createWorkspaceInstructions } from './workspace-instructions.mjs'
 import { createWorkspaceMemory } from './workspace-memory.mjs'
@@ -6950,39 +6951,31 @@ function boot(ctx) {
         // laterale en annoncait 24 pour ce meme projet).
         let ownWid = null
         let ownTitle = null
-        if (workspacesAt() !== undefined && typeof workspacesAt().list === 'function') {
-          let wl = []
-          try { wl = workspacesAt().list() } catch (e) { wl = [] }
-          for (const w of (Array.isArray(wl) === true ? wl : [])) {
-            if (w === null || w === undefined) continue
-            const p = str(w.path) || str(w.rootPath) || str(w.cwd)
-            if (p === null) continue
-            const cible = sessionRoot !== null ? sessionRoot : workspaceRoot
-            if (cible !== null && p === cible) {
-              ownWid = str(w.id) || str(w.workspaceId)
-              ownTitle = str(w.title) || ownWid
-              break
-            }
+        let scanSpaces = null
+        if (typeof workspacesAt()?.list === 'function') {
+          try { scanSpaces = artifactWorkspaces(workspacesAt(), sessionId, sessionRoot ?? workspaceRoot) }
+          catch (e) { out.warnings.push('workspaceRegistry.list: ' + errText(e)) }
+          const w = scanSpaces?.own
+          if (w) {
+            ownWid = str(w.id) || str(w.workspaceId)
+            ownTitle = str(w.title) || ownWid
           }
         }
         if (ownWid !== null) {
           out.artifacts = (Array.isArray(out.artifacts) === true ? out.artifacts : []).map((a) => Object.assign({}, a, { workspaceId: ownWid, workspace: ownTitle }))
         }
         countOf(ownWid, ownArtsFull.length)
-        if (workspacesAt() !== undefined && typeof workspacesAt().list === 'function') {
-          let wlist = []
-          try { wlist = workspacesAt().list() } catch (e) { out.warnings.push('workspaceRegistry.list: ' + errText(e)) }
-          artTrace.wsCount = Array.isArray(wlist) === true ? wlist.length : -1
+        if (scanSpaces) {
+          const wlist = scanSpaces.unique
+          artTrace.wsCount = scanSpaces.total
           if (Array.isArray(wlist) === true) {
             const seen = new Set()
             if (scanRoot !== null) seen.add(scanRoot)
             if (workspaceRoot !== null) seen.add(workspaceRoot)
             const merged = Array.isArray(out.artifacts) === true ? out.artifacts.slice() : []
-            for (const w of wlist) {
-              if (w === null || w === undefined) continue
+            for (const { workspace: w, path: wpath } of wlist) {
               const wid = str(w.id) || str(w.workspaceId)
               const wtitle = str(w.title) || wid
-              const wpath = str(w.path) || str(w.rootPath) || str(w.cwd)
               if (wpath === null || seen.has(wpath) === true) continue
               seen.add(wpath)
               artTrace.wsPaths.push(wtitle + '=' + wpath)
