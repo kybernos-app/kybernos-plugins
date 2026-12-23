@@ -69,7 +69,8 @@ if (typeof arg !== "string" || !arg.startsWith("/")) {
 }
 const deviceContract = process.argv[3] === "--device-contract"
 const fleetContract = process.argv[3] === "--fleet-contract"
-if (process.argv.length > 3 && !fleetContract && !deviceContract && process.argv[3] !== "--business-login") {
+const threeMembers = process.argv[3] === "--three-members"
+if (process.argv.length > 3 && !threeMembers && !fleetContract && !deviceContract && process.argv[3] !== "--business-login") {
   die(
     "usage: node pilot/auth/start.mjs /absolute/path/to/kybernos-server [--business-login]",
     2,
@@ -311,6 +312,14 @@ try {
     json: { user_id: ben.id, role: "member" },
   })
   if (added.status !== 200) throw new Error(`member add answered ${added.status}`)
+  const third = threeMembers ? await harness.signUp("cleo@fixture.example.test", "Cleo") : null
+  if (third) {
+    const joined = await harness.call("POST", `/v1/workspaces/${northId}/members`, {
+      bearer: aliceToken,
+      json: { user_id: third.id, role: "member" },
+    })
+    if (joined.status !== 200) throw new Error(`third member add answered ${joined.status}`)
+  }
 
   const workspaceOf = async (token, workspaceId, expectedRole) => {
     const res = await harness.call("GET", "/v1/workspaces", { bearer: token })
@@ -471,6 +480,7 @@ try {
     [ben.id, "ben"],
     [dana.id, "dana"],
   ])
+  if (third) aliases.set(third.id, "cleo")
   if (businessLogin) {
     business = await setupBusinessOwner()
     aliases.set(business.userId, "owner")
@@ -907,6 +917,7 @@ try {
 
   // The only place the synthetic session tokens are written out.
   const startup = { url, alice: aliceToken, ben: benToken, dana: danaToken, space: northId }
+  if (third) startup.cleo = bearerOf(third)
   if (business !== null) {
     startup.businessSpace = business.spaceId
     startup.login = { email: business.email, password: business.password }

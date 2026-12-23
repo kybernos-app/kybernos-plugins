@@ -128,6 +128,8 @@ Run `python3 -B pilot/test_pool.py -v` and `python3 -B pilot/test_recovery.py -v
 
 The final run used the exact instance definition instead of a list including guest telemetry. Preparation took 27.971–31.316 s across five guests, including 28.604 s for the replacement. The separate warm pair delivered in 1.029 and 1.081 s after verified deletion. Do not extrapolate these small samples to sustained load.
 
+`--team-beta-trial` is a remote write with the same operator and inventory requirements as the managed trial. It submits one summary per distinct synthetic workspace principal (one owner and two members), rejects an outsider and a fourth request, and checks three delivered job IDs, three actors and three boots. It also checks revocation before provisioning. Authentication and dispatch remain local; only the disposable guests run on Beta. This does not test a persistent team VM, interactive SSH or private home directories.
+
 These exercises are not a persistent scheduler. No new daemon, external API, automatic order or production change is installed. Quotas apply to one test manager, not a distributed fleet. Do not hand a user session to a guest or persist the in-memory queue; a production dispatcher needs short-lived scoped grants and durable, independently reconciled leases.
 
 ### Native tool bridge: private CSV trial

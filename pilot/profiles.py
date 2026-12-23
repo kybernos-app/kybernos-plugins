@@ -104,9 +104,11 @@ async def boundaries(home, other):
 
 
 @asynccontextmanager
-async def auth_fixture(repo, home, *, business_login=False):
+async def auth_fixture(repo, home, *, business_login=False, three_members=False):
+    if business_login and three_members:
+        raise ValueError('Choose a single test fixture')
     p = await asyncio.create_subprocess_exec(NODE, str(Path(__file__).with_name('auth')/'start.mjs'), str(repo),
-        *(['--business-login'] if business_login else []),
+        *(['--business-login'] if business_login else ['--three-members'] if three_members else []),
         env={'PATH': clean_env(repo)['PATH'], 'HOME': str(home), 'TMPDIR': tempfile.gettempdir()},
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
     try:
