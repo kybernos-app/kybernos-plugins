@@ -1642,7 +1642,8 @@ if (ordre === 'bootstrap') {
   console.log('\n  Scenario ' + (global === null ? 'B — this machine does not have DSH yet' : 'A — DSH ' + global + ' is already installed'))
   if (global === null) {
     const cible = await chaineDAssurer()
-    porteNoeud(cible)
+    await porteCompat(cible)
+    inspecterStockagePourCible(cible)
     const serv = await pidSurPort(portGui)
     if (serv.valeur !== null) {
       // D7: refusal, then THE EXACT COMMAND. Never sudo, never escalation.
@@ -1658,6 +1659,8 @@ if (ordre === 'bootstrap') {
     }
     await installerMoteur(cible)
   } else if (opts.dry) {
+    await porteCompat(global)
+    inspecterStockagePourCible(global)
     quitter(0, '\n  (dry-run: the plugin would be grafted onto engine ' + global + ' — nothing was changed)\n' +
       instructionsRedemarrage(famille(), portGui))
   }

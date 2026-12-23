@@ -337,6 +337,7 @@ if (process.platform === 'win32') {
   const fake = (name, body) => { const p = join(bin, name); writeFileSync(p, '#!/usr/bin/env node\n' + body + '\n'); chmodSync(p, 0o755) }
   fake('dsh', `
 const a = process.argv.slice(2)
+if (a[0] === '--version' && process.env.FAKE_BARE === '1') process.exit(1)
 if (a[0] === '--version') { console.log(process.env.FAKE_DSH_VERSION || '0.3.0-rc.3'); process.exit(0) }
 if (a[0] === 'plugin') {
   if (process.env.FAKE_PLUGIN_MARKER) require('node:fs').writeFileSync(process.env.FAKE_PLUGIN_MARKER, 'plugin called')
@@ -388,6 +389,13 @@ process.exit(1)
     HOME: home, DSH_HOME: dshHome, TMPDIR: join(R, 'cli-tmp'), KB_PORT: '3987', LANG: 'C',
   }
   mkdirSync(env.TMPDIR, { recursive: true })
+  for (const bare of [true, false]) {
+    const boot = spawnSync(process.execPath, [join(robot, 'scripts', 'dsh-lifecycle.mjs'), 'bootstrap', '10.0.0', '--dry', '--port', '3987'], {
+      cwd: R, encoding: 'utf8', timeout: 30000, env: { ...env, FAKE_BARE: bare ? '1' : '0', FAKE_DSH_VERSION: '10.0.0' },
+    })
+    const out = boot.stdout + boot.stderr
+    ok(`bootstrap checks compatibility on ${bare ? 'bare' : 'existing'} installations before proposing any action`, boot.status === 1 && out.includes('has never been tested'), out.slice(-400))
+  }
   const run = (extra = {}) => spawnSync(process.execPath, [join(robot, 'scripts', 'dsh-lifecycle.mjs'), 'rollback', '--port', '3987'], { env: { ...env, ...extra }, encoding: 'utf8', timeout: 60000, cwd: R })
 
   const dead = spawnSync(process.execPath, [join(robot, 'scripts', 'dsh-lifecycle.mjs'), 'verify'], { env, encoding: 'utf8', timeout: 35000, cwd: R })
