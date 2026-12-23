@@ -794,6 +794,23 @@ body[data-ds-dark-theme] .kb8-iconbtn.on.col{border-color:var(--kb8-pgd);color:v
 .kb-bar .kb6-tb-tools .kb-bar-panel .kb6-tb-pophead,.kb-bar .kb6-tb-tools .kb-bar-panel .kb6-tb-facetlabel{font:500 13px var(--dsw-font-family);color:var(--dsw-alias-label-secondary)}
 @container (max-width:570px){.kb-bar.page .kb6-tb-tools>.kb-catalog-line:first-child:not(.kb-bar-order){flex:1 0 100%;justify-content:flex-end!important}.kb-bar .kb-bar-trigger{height:36px}.kb-bar .kb-bar-search{width:clamp(99px,calc(100cqw - 218px),145px)}.kb-bar .kb-bar-order .kb-bar-trigger span{max-width:94px}.kb-bar .kb6-tb-tools{row-gap:6px}}
 @container (max-width:570px){.kb-bar.page .kb6-tb-tools>.kb-catalog-line:first-child:not(.kb-bar-order)>.kb6-tb-viewgrp{margin-inline:auto 0!important}.kb-bar .kb6-tb-tools>.kb-catalog-line:first-child>.kb6-tb-mwrap{margin:0!important;flex:0 0 36px!important;min-width:0!important;width:36px!important;max-width:36px!important}}
+.kb-bar[data-bar=automations] .kb-bar-panel:has(.av-edit){width:min(380px,calc(100vw - 24px));max-height:70dvh;padding:14px;box-sizing:border-box}
+.av-edit,.av-group{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;color:var(--dsw-alias-label-primary);font-size:13px}
+.av-edit .av-head{font-size:14px;font-weight:600;margin:3px 0}
+.av-edit small{font-size:12px;line-height:1.45;color:var(--dsw-alias-label-secondary)}
+.av-edit .av-line,.av-edit .av-check{display:flex;align-items:center;gap:7px;min-width:0}
+.av-edit .av-line{justify-content:space-between}.av-edit .av-check{cursor:pointer;min-height:26px}
+.av-fields,.av-rule{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.av-rule{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 32px}
+.av-edit :is(.av-btn,select,input:not([type=checkbox]),textarea){background:var(--dsw-alias-bg-layer-2);color:inherit;min-width:0;max-width:100%;font:inherit;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;min-height:34px;padding:6px 9px;box-sizing:border-box}
+.av-edit :is(select,.av-btn){cursor:pointer}.av-edit select{flex:1}.av-edit .av-btn:hover{border-color:var(--dsw-alias-label-secondary)}
+.av-edit .av-btn{display:flex;align-items:center;justify-content:center}.av-edit .av-name{flex:1;justify-content:flex-start;overflow-wrap:anywhere;text-align:start}
+.av-edit .av-primary{background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-1)}.av-star svg{fill:currentColor}
+.av-edit textarea{min-height:82px;resize:vertical}.av-edit .av-rule input{grid-column:1/-1}.av-group{padding:9px;border-radius:12px;border:1px solid var(--dsw-alias-border-l1)}
+@container (max-width:700px){.kb-bar[data-bar=automations] .kb-bar-panel:has(.av-edit){width:auto;max-height:78dvh}}
+.kba-lcard[data-av-hide~=trigger] :is(.kba-rowhead,.kba-rowbtn)>:nth-child(2),.kba-lcard[data-av-hide~=state] :is(.kba-rowhead,.kba-rowbtn)>:nth-child(3),.kba-lcard[data-av-hide~=success] :is(.kba-rowhead,.kba-rowbtn)>:nth-child(4),.kba-lcard[data-av-hide~=sessions] :is(.kba-rowhead,.kba-rowbtn)>:nth-child(5){display:none!important}
+@container (min-width:1100px){.kba-lcard[data-av-hide]:not([data-av-hide=""]) :is(.kba-rowhead,.kba-rowbtn){grid-template-columns:var(--av-grid)}}
+@container (min-width:700px) and (max-width:1099px){.kba-lcard[data-av-hide]:not([data-av-hide=""]) :is(.kba-rowhead,.kba-rowbtn){grid-template-columns:var(--av-narrow)}}
 /* The way back to the Applications page: nine dots before the title of every module (KbHomeButton). */
 .kb-home{flex:none;display:inline-grid;place-items:center;width:38px;height:38px;margin-inline-start:-6px;padding:0;border:0;border-radius:12px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
 .kb-home:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
