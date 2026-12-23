@@ -174,7 +174,7 @@ export function arrangeTool (launcher) {
     name: ARRANGE,
     description: 'Shows or arranges the person\'s Applications page (icons, folders, widgets, bar at the bottom), only when they ask for it. Call it first with action "show". Then "apply" with the moves, all at once. They can take it back on the page; "undo" does it too. Removing an icon never deletes the app.',
     parameters: {
-      type: 'object', required: ['action'],
+      type: 'object', additionalProperties: false, required: ['action'],
       properties: {
         action: { type: 'string', enum: ['show', 'apply', 'undo'] },
         moves: {
@@ -205,6 +205,7 @@ export function arrangeTool (launcher) {
         return s.layout === null ? { ok: false, error: 'never_opened', text: 'The person has not opened the Applications page yet: ask them to open it once.' } : { ok: true, text: describe(s.layout, s.names) }
       } catch (e) { return { ok: false, error: 'failed', text: 'The Applications page could not be read.' } }
     },
-    output: { render: (args, value) => TEXT(typeof value?.text === 'string' ? value.text : 'Done.') },
+    // without its schema the engine refuses the whole tool
+    output: { schema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'] }, render: (args, value) => TEXT(typeof value?.text === 'string' ? value.text : 'Done.') },
   }
 }
