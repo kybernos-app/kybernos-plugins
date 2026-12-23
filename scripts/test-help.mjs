@@ -97,7 +97,9 @@ if (catalogue !== null) {
   // L6-08: a page card nothing asks for is written, translated and never shown. Every card of a `pages` block is requested by a page:
   // `kbPagePill('key')`, the `help: 'key'` of a settings header, `{ id, page: 'key' }` for a Help, or the hub's CARD map of native pages.
   const clients = readdirSync(join(REPO, 'packages')).filter((d) => existsSync(join(REPO, 'packages', d, 'client.js'))).map((d) => readFileSync(join(REPO, 'packages', d, 'client.js'), 'utf8')).join('\n')
-  const asked = (key) => new RegExp("(?:kbPagePill\\('" + key + "'|\\bhelp: '" + key + "'|\\bpage: '" + key + "'|\\bCARD = \\{[^}]*'" + key + "')").test(clients)
+  // An app of the Applications page asks for the card of its own id (`help({ page: p.solo.id })`), the ids being those of the MODULES list.
+  const soloAsks = /page: p\.solo\.id/.test(clients)
+  const asked = (key) => (soloAsks && new RegExp("\\{ id: '" + key + "', label: \\{").test(clients)) || new RegExp("(?:kbPagePill\\('" + key + "'|\\bhelp: '" + key + "'|\\bpage: '" + key + "'|\\bCARD = \\{[^}]*'" + key + "')").test(clients)
   const unasked = catalogue.modules.flatMap((m) => Object.keys(m.aide.pages ?? {}).filter((k) => !asked(k)).map((k) => m.id + ' / ' + k))
   check('every page card of a help.json is asked for by a page (none is written and never shown)', unasked.length === 0, unasked)
   check('...and the check can tell: a card nobody asks for is found', asked('ghost-page') === false && asked('voice') === true)
