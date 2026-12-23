@@ -41,16 +41,38 @@ fresh `env -i` with synthetic HOME/DSH_HOME/TMPDIR. These checks are boot eviden
    paused task. All three boots returned HTTP 200 and reported the same existing workspace directory.
    The v2 pair still matched after shutdown. An unrelated file was unchanged; no restore stages remained.
 
+## Offline integration checks (December 23)
+
+- At `609e1b2e` the uncached suite passed 1,010 files in 446 s. Two needed isolated retries
+  (temporary calls and local text reading); 39 skip categories are not passes. An independent
+  verifier rehearsal rejected a silent process, an immediate exit after advertising its URL and
+  an activation error; it accepted a surviving process. All four children stopped.
+- The native alpha headless CLI and a deterministic in-process model completed a parent/child
+  exchange with two persisted sessions. Adding the core bundle exposed a broken `--json` stream:
+  diagnostic lines preceded the first event. At `59359b69` the same check parsed every stdout
+  line, observed `PARENT_DONE SUBAGENT_OK` and a title request on the primary model even with
+  an unavailable shared auxiliary route. Targeted host-output and tool-profile tests passed.
+- Chrome (1400×900, light) on the synthetic 64-bundle alpha profile: selecting a migrated
+  workspace and sending a message showed the title, a completed native subagent and the final
+  parent answer. No page error or HTTP error response was recorded on that run. The mock also
+  saw a `kybernos-decision` request. First-run onboarding can interrupt this path in a fresh
+  profile. This is a diagnostic trace, not a GUI campaign pass.
+- An isolated test tool invoked the repository's `runTeam` and `createDshAdapter` on the real
+  alpha host. One authorized `spawn` activation, caller delivery, one validated `TEAM_OK`,
+  `PLAN_COMPLETE`, matching module hashes and distinct parent/child logs. No paid inference.
+- The browser relay rehearsal passed 18 checks, including endpoint rotation. A direct Playwright
+  MCP client listed tabs and evaluated a deterministic expression before and after restart.
+  It did not exercise DSH's per-session tool registration.
+
 ## Limits — still required before any compatibility bump or promotion
 
 - The storage test switched synthetic bundle links between engines, not the installer or its CLI rollback.
   It does not cover dependency installation, custom storage, or a full profile upgrade.
 - The 102-case GUI campaign with its 41 screenshots, read at sidebar/mobile and dark/light, and an
   independent replay.
-- A real chat turn, subagent dispatch and Browser Use round trip: the synthetic profile has no
-  credentials and made no model call. Browser Use restart was covered only by host/scheduler tests.
-- Native host wiring of the independent orchestrator (`orchestrator/`): only unit/synthetic adapter
-  tests exist. It is not the default execution path.
+- Browser Use through DSH after a restart, with scoped tool availability and ownership checks.
+- Production wiring of the independent orchestrator, including stop, recovery and answer delivery.
+  The test tool is not the production execution path.
 - Cloud Business multi-machine execution, billing attribution and shared storage. No Cloud
   infrastructure was created or changed.
 - Auxiliary models (titles, reports, translation) are now pinned to the conversation's route (`model: primary`)
