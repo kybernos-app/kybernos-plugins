@@ -43,6 +43,11 @@ fresh `env -i` with synthetic HOME/DSH_HOME/TMPDIR. These checks are boot eviden
 
 ## Offline integration checks (December 23)
 
+- At `59359b69` the CLI rehearsal passed 65/65 checks using deterministic engine and package
+  manager substitutes with networking denied. It installed rc.1, upgraded to rc.3 and rolled
+  back to rc.1. The pre-upgrade and restored manifest, lockfile and Cordis patch had identical
+  hashes. Alpha install, upgrade and dry upgrade all refused before mutation. This proves gate
+  enforcement and **in-range** rollback, not alpha installation or alpha rollback.
 - At `609e1b2e` the uncached suite passed 1,010 files in 446 s. Two needed isolated retries
   (temporary calls and local text reading); 39 skip categories are not passes. An independent
   verifier rehearsal rejected a silent process, an immediate exit after advertising its URL and
