@@ -1,7 +1,7 @@
 // Workspace host resolution across the engine's v2 and v3 workspace files.
 //   node packages/kybernos-plugin/test-workspace-path.mjs
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createWorkspaceHosts, normalizeWorkspaceHosts, workspaceOfSession } from './workspace-path.mjs'
@@ -81,6 +81,41 @@ const row = (sessionIds, environmentId) => ({
   assert.equal(workspaceOfSession(snap.workspaces, 's-a'), 'w-a')
   assert.equal(workspaceOfSession(snap.workspaces, 's-b'), 'w-b')
   ok('v3 resolves each owned environment independently, even for identical paths; extra resources are not the own folder')
+}
+
+{
+  const snap = normalizeWorkspaceHosts(v3(
+    { 'w-a': row(['s-a'], 'env-a'), 'w-b': row(['s-b'], 'env-b') },
+    { 'env-a': env('/work/shared'), 'env-b': env('/work/shared/') }))
+  assert.equal(snap.valid, true)
+  assert.equal(snap.workspaces['w-a'].sharedPath, true)
+  assert.equal(snap.workspaces['w-b'].sharedPath, true)
+  ok('v3 paths with a trailing slash are one shared physical directory')
+}
+
+{
+  const home = mkdtempSync(join(tmpdir(), 'kb-wspath-alias-'))
+  try {
+    const real = join(home, 'real')
+    const alias = join(home, 'alias')
+    mkdirSync(real)
+    symlinkSync(real, alias)
+    mkdirSync(join(home, 'storages'), { recursive: true })
+    writeFileSync(join(home, 'storages', 'workspace.json'), JSON.stringify(v3(
+      { 'w-a': row(['s-a'], 'env-a'), 'w-b': row(['s-b'], 'env-b') },
+      { 'env-a': env(real + '/'), 'env-b': env(alias) })))
+    const hosts = createWorkspaceHosts({ home })
+    assert.equal(hosts.pathFor('w-a'), real + '/')
+    assert.equal(hosts.pathFor('w-b'), alias)
+    assert.equal(hosts.workspace('w-a').sharedPath, true)
+    assert.equal(hosts.workspace('w-b').sharedPath, true)
+    assert.equal(hosts.isSharedPath(alias), true)
+    assert.equal(hosts.isSharedPath(real + '/'), true)
+    assert.equal(hosts.isSharedPath(join(home, 'elsewhere')), false)
+    ok('v3 symlink and trailing-slash aliases share one physical directory at runtime')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
 }
 
 {

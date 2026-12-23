@@ -1,6 +1,6 @@
 // Workspace instructions: private store, injection block, optional AGENTS.md section.   node packages/kybernos-plugin/test-workspace-instructions.mjs
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -170,6 +170,48 @@ rmSync(home, { recursive: true, force: true })
   assert.deepEqual(wi3.get('w-a'), { ok: false, error: 'unknown-workspace' })
   ok('a corrupted workspace file fails closed; the previous valid snapshot is not served')
   rmSync(home3, { recursive: true, force: true })
+}
+
+{
+  const root = mkdtempSync(join(tmpdir(), 'kb-wsi-alias-'))
+  try {
+    const real = join(root, 'real')
+    const alias = join(root, 'alias')
+    mkdirSync(real)
+    symlinkSync(real, alias)
+    mkdirSync(join(root, 'storages'), { recursive: true })
+    const stamp = '2026-12-23T00:00:00.000Z'
+    const env = path => ({ resources: [{ kind: 'dir', path }], createdAt: stamp, updatedAt: stamp })
+    const record = (title, environmentId, sessionId) => ({ title, defaultEnvironmentId: environmentId, sessionIds: [sessionId], createdAt: stamp, updatedAt: stamp })
+    writeFileSync(join(root, 'storages', 'workspace.json'), JSON.stringify({
+      unit: { name: 'workspace', version: 3 },
+      global: { workspaceIds: ['w-real', 'w-alias'] },
+      tables: {
+        workspaces: {
+          'w-real': record('Real', 'env-real', 's-real'),
+          'w-alias': record('Alias', 'env-alias', 's-alias'),
+        },
+        environments: {
+          'env-real': env(real + '/'),
+          'env-alias': env(alias),
+        },
+      },
+    }))
+    const original = '# Existing\n'
+    writeFileSync(join(real, 'AGENTS.md'), original)
+    const wi = createWorkspaceInstructions({ home: root })
+    assert.equal(wi.get('w-real').folder, real + '/')
+    assert.equal(wi.get('w-alias').folder, alias)
+    for (const id of ['w-real', 'w-alias']) {
+      assert.deepEqual(wi.set({ workspaceId: id, text: 'Would mirror', alsoAgents: true }), { ok: false, error: 'folder-shared' })
+      assert.equal(wi.get(id).text, '')
+    }
+    assert.equal(readFileSync(join(real, 'AGENTS.md'), 'utf8'), original)
+    assert.equal(existsSync(join(root, 'kybernos', 'workspace-instructions.json')), false)
+    ok('v3 symlink and trailing-slash aliases refuse AGENTS.md writes and keep private text empty')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 }
 
 // ── the page and the host wiring (source level: browser module and host entry are not importable here) ─────────

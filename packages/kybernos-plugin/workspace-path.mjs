@@ -8,8 +8,8 @@
 // existing, well-formed environment record that no other workspace names.
 // Anything unreadable, inconsistent or unproven resolves to no path; never
 // fall back to another workspace, a stale snapshot or a guessed directory.
-import { readFileSync, statSync } from 'node:fs'
-import { isAbsolute, join } from 'node:path'
+import { readFileSync, realpathSync, statSync } from 'node:fs'
+import { isAbsolute, join, resolve } from 'node:path'
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 const isId = (value) => typeof value === 'string' && value.length > 0
@@ -27,10 +27,22 @@ const emptySnapshot = (error) => Object.freeze({
   sharedPaths: Object.freeze(emptyTable()),
 })
 
+/** One directory identity for raw, slashed and symlinked aliases: realpath when it exists, lexical otherwise. */
+export function directoryIdentity (value) {
+  if (typeof value !== 'string' || value.trim() === '' || !isAbsolute(value)) return null
+  const lexical = resolve(value)
+  try {
+    return realpathSync(lexical)
+  } catch (e) {
+    return lexical
+  }
+}
+
 /**
  * Resolve one stored workspace document to the small host shape used by the
  * plugin. `doc` is the parsed JSON of `<DSH home>/storages/workspace.json`.
- * Pure: no filesystem access here, so synthetic v2/v3 shapes are testable.
+ * Never writes; read-only realpath checks give existing directories one
+ * identity and missing directories fall back to their lexical identity.
  *
  * @param {unknown} doc parsed workspace storage document
  * @returns {{
@@ -167,18 +179,25 @@ export function normalizeWorkspaceHosts (doc) {
 
   // A folder shared by several resolved workspaces cannot carry one workspace's
   // AGENTS.md mirror without standing for the others too.
+  const identities = new Map()
   const pathCounts = new Map()
   for (const id of order) {
     const path = workspaces[id].path
-    if (path !== '') pathCounts.set(path, (pathCounts.get(path) ?? 0) + 1)
+    if (path === '') continue
+    const identity = directoryIdentity(path)
+    if (identity === null) continue
+    identities.set(id, identity)
+    pathCounts.set(identity, (pathCounts.get(identity) ?? 0) + 1)
   }
   const sharedPaths = emptyTable()
-  for (const [path, count] of pathCounts) {
-    if (count > 1) sharedPaths[path] = true
-  }
   for (const id of order) {
     const workspace = workspaces[id]
-    if (workspace.path !== '' && sharedPaths[workspace.path] === true) workspace.sharedPath = true
+    const identity = identities.get(id)
+    if (workspace.path !== '' && identity !== undefined && pathCounts.get(identity) > 1) {
+      workspace.sharedPath = true
+      sharedPaths[workspace.path] = true
+      sharedPaths[identity] = true
+    }
     Object.freeze(workspace)
   }
   if (documentVersion === 0) {
@@ -300,7 +319,11 @@ export function createWorkspaceHosts ({ home } = {}) {
       return workspaceOfSession(load().workspaces, sessionId)
     },
     isSharedPath (path) {
-      return typeof path === 'string' && path !== '' && load().sharedPaths[path] === true
+      if (typeof path !== 'string' || path === '') return false
+      const current = load()
+      if (current.sharedPaths[path] === true) return true
+      const identity = directoryIdentity(path)
+      return identity !== null && current.sharedPaths[identity] === true
     },
   }
 }
