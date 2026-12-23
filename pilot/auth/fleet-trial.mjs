@@ -21,11 +21,25 @@ export async function fleetTrial(h, db) {
     check(process.env.NODE_ENV === 'test' && process.env.MAIL_TRANSPORT === 'none' &&
       ['127.0.0.1','localhost','[::1]'].includes(url.hostname) && /^\/kyb_auth_fixture_[a-f0-9]{12}$/.test(url.pathname))
     check(fake?.machines.size === 0 && h.engine.respond && h.direct.respond)
-    stage = 'dedicated accounts'
+    stage = 'isolated verification mail'
+    check(h.mailer?.enabled === true && Array.isArray(h.mailer.sent) &&
+      h.mailer.sent.length === 0 && typeof h.mailer.codeFor === 'function')
+    // signUp uses the public password, verification and login routes. Require
+    // evidence of delivery for each distinct recipient, not just a valid cookie.
+    const verifiedSignup = async (label, name) => {
+      const email = `${label}@fleet.example.test`
+      const before = h.mailer.sent.length
+      const user = await h.signUp(email, name)
+      check(user.email === email && h.mailer.sent.slice(before).some(m => m.to === email) &&
+        h.mailer.codeFor(email) !== undefined)
+      return user
+    }
     const admin = await h.signUp('admin@fleet.example.test', 'Platform')
     await h.becomeOwner(admin)
-    const owner = await h.signUp('owner@fleet.example.test', 'Team owner')
-    const member = await h.signUp('member@fleet.example.test', 'Team member')
+    const owner = await verifiedSignup('owner', 'Team owner')
+    const member = await verifiedSignup('member', 'Team member')
+    check(owner.id !== member.id && owner.id !== admin.id && member.id !== admin.id)
+    stage = 'fresh MFA sessions'
     const users = [owner, member]
     await h.teamFactor(...users)
     for (const user of users) {

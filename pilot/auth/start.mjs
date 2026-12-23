@@ -220,7 +220,9 @@ try {
       await emptyDb.drop()
     },
   }
-  harness = createHarness(db, { MAIL_TRANSPORT: "none",
+  // The test harness injects MemoryMailer; its non-production setting enables
+  // verification. Keep the process-wide transport disabled and logger silent.
+  harness = createHarness(db, { MAIL_TRANSPORT: fleetContract ? 'log' : 'none',
     ...(fleetContract ? { COMPUTERS_PROVIDER: 'fake', COMPUTERS_MODEL: SYNTHETIC_MODEL } : {}),
   }, { logger })
 
@@ -229,7 +231,7 @@ try {
     await fleetTrial(harness, db)
     await cleanup()
     if (existsSync(tempRoot)) throw new Error('Temporary database still present')
-    process.stdout.write('Two-user fleet contract passed (in-memory machines and providers only)\n')
+    process.stdout.write('Two-user fleet contract passed (verified test mail, MFA, in-memory machines and providers only)\n')
     process.exit(0)
   }
 
