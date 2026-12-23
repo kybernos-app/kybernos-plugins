@@ -339,6 +339,15 @@ img{display:block;max-width:100%}
 .mapw{overflow:visible;margin-bottom:124px}.mapbg{border-radius:14px}.mcard{top:calc(100% + 12px)!important;bottom:auto!important;left:0!important;box-shadow:none!important;border:1px solid var(--border)}
 @media(max-width:859px){.pos{grid-template-columns:minmax(0,1fr)}.mapw{height:420px}}
 .seg{scrollbar-width:none}.seg::-webkit-scrollbar{display:none}.seg button{flex:none}
+/* Preserve the time/person while panning and the category controls above a long till list. */
+.wk>.t{position:sticky;left:0;z-index:1;background:var(--surface);box-shadow:1px 0 var(--border)}
+@media(max-width:859px){.pos .seg{min-height:50px}}
+@media(max-width:480px){
+  .k .wk,.k .wk.tm{grid-template-columns:68px repeat(5,calc((100% - 68px)/var(--visible-days,2)));scroll-snap-type:x proximity;scroll-padding-left:68px}
+  .wk>.h:not(.t){scroll-snap-align:start}
+  .k .e-jr .e-fn{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:10px}
+}
+@media(min-width:430px){.wk{--visible-days:3}}
 .dbg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.dbt{display:grid;gap:8px;text-align:left;width:100%;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer}.mini{display:flex;align-items:flex-end;gap:8px;height:92px;padding:12px 14px 0;border-radius:10px;background:var(--accent-soft)}.mini i{flex:1;max-width:34px;background:var(--accent);border-radius:4px 4px 0 0}.dg .wd{grid-column:1/-1}
 @media(max-width:859px){.dbg{grid-template-columns:minmax(0,1fr)}}
 .tri{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px 0;border-block:1px solid var(--border)}.tri>div{display:grid}.tri b{font-size:22px;line-height:1.2}
