@@ -780,6 +780,42 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     //   list), total, shown, showFav:false, hideView:true, onAdd, addLabel, trailing,
     //   page:true (the bar has a row of its own under the header: the tools at the left, the search open, the actions at the right), viewSwitch and tools (a page's own view switch and
     //   buttons, where the bar draws its own: the saved views of a table)
+    // Only the four catalogue pages opt in. Never persist search terms in presets.
+    const KbBarPresets = ({ scope, kind, current, apply, close, valid }) => {
+      const key = 'kybernos.bar.v2.' + scope + '.' + kind
+      const [data, setData] = React.useState(() => {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(key))
+          if (parsed && Array.isArray(parsed.items) && parsed.items.every(i => i && typeof i.name === 'string' && valid(i.value))) return parsed
+        } catch (e) { /* storage disabled */ }
+        return { items: [], start: null }
+      })
+      const [name, setName] = React.useState('')
+      const [error, setError] = React.useState(false)
+      const store = next => {
+        try { localStorage.setItem(key, JSON.stringify(next)); setData(next); setError(false); setName('') }
+        catch (e) { setError(true) }
+      }
+      React.useEffect(() => {
+        if (kind !== 'views' || !data.start) return
+        const initial = data.items.find(i => i.name === data.start)
+        if (initial) apply(initial.value, true)
+      }, [key])
+      const title = kbt(kind === 'views' ? 'tb.views.saved' : 'tb.filters.saved')
+      return h('div', { className: 'kb-bar-presets' },
+        h('div', { className: 'kb6-tb-pophead' }, title),
+        data.items.map(item => h('div', { className: 'kb-catalog-line', key: item.name },
+          h('button', { type: 'button', className: 'kb6-tb-popitem', onClick: () => { apply(item.value); close() } }, item.name),
+          kind === 'views' ? h('button', { type: 'button', className: 'kb6-tb-ghost', title: kbt('tb.default'), 'aria-label': kbt('tb.default') + ': ' + item.name, 'aria-pressed': item.name === data.start, onClick: () => store({ ...data, start: item.name === data.start ? null : item.name }) }, Icon('star', 15)) : null,
+          h('button', { type: 'button', className: 'kb6-tb-ghost', title: kbt('tb.remove'), 'aria-label': kbt('tb.remove') + ': ' + item.name, onClick: () => store({ items: data.items.filter(i => i !== item), start: data.start === item.name ? null : data.start }) }, Icon('x', 14)))),
+        h('form', { className: 'kb-catalog-line', onSubmit: e => {
+          e.preventDefault()
+          if (!name.trim() || !valid(current)) return
+          store({ ...data, items: [{ name: name.trim(), value: current }, ...data.items.filter(i => i.name !== name.trim())] })
+        } }, h('input', { value: name, maxLength: 60, placeholder: kbt('kbui.name'), 'aria-label': title, onChange: e => setName(e.target.value) }),
+        h('button', { type: 'submit', className: 'kb6-tb-ghost', disabled: !name.trim(), title: kbt('kbui.save.now'), 'aria-label': kbt('kbui.save.now') }, Icon('plus', 16))),
+        error ? h('div', { role: 'alert' }, kbt('tb.save.error')) : null)
+    }
     const KbToolbar = (props) => {
       const st = (props.state !== null && typeof props.state === 'object') ? props.state : {}
       const upd = typeof props.onUpdate === 'function' ? props.onUpdate : (() => {})
@@ -801,7 +837,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       // `hideSort`: a page whose views are not an ordered list (the Automations board) has no sort to offer.
       // `viewLabels`: the switch shows the name of each view beside its icon (a three-way choice is not guessed from icons).
       const hideSort = props.hideSort === true
-      const viewLabels = props.viewLabels === true
+      const viewLabels = props.viewLabels === true || !!props.barScope
       const sortOptions = Array.isArray(props.sortOptions) === true ? props.sortOptions : []
       const facets = (props.facets !== null && typeof props.facets === 'object') ? props.facets : {}
       const menuPair = React.useState(null)
@@ -870,7 +906,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           h('span', null, kbt('tb.filters')),
           (filterCount > 0 ? h('button', { type: 'button', className: 'kb6-tb-reset', onClick: () => upd(groups.length > 0 ? { types: [], period: 'all', groups: {} } : { types: [], period: 'all' }) }, Icon('rotate-ccw', 11), kbt('tb.reset')) : null)))
         if (hasTypeFacet === true) {
-          menuKids.push(h('div', { key: 'ftl', className: 'kb6-tb-facetlabel' }, typeof facets.type.label === 'string' && facets.type.label !== '' ? facets.type.label : kbt('tb.type')))
+          if (!props.barScope || facets.type.label) menuKids.push(h('div', { key: 'ftl', className: 'kb6-tb-facetlabel' }, typeof facets.type.label === 'string' && facets.type.label !== '' ? facets.type.label : kbt('tb.type')))
           for (const o of facets.type.options) menuKids.push(popItem(o.id, o.label, types.indexOf(o.id) >= 0, () => toggleType(o.id), o.count))
         }
         for (const g of groups) {
@@ -888,16 +924,52 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         }
         menuKids.push(h('div', { key: 's1', className: 'kb6-tb-popsep' }))
       }
-      if (sortOptions.length > 0 && hideSort !== true) {
+      if (!props.barScope && sortOptions.length > 0 && hideSort !== true) {
         menuKids.push(h('div', { key: 'sh', className: 'kb6-tb-pophead' }, kbt('tb.sort.by')))
         for (const o of sortOptions) menuKids.push(popItem('s:' + o.id, o.label, sort === o.id, () => pickSort(o.id)))
         menuKids.push(h('div', { key: 's2', className: 'kb6-tb-popsep' }))
       }
-      if (hideSort !== true) {
+      if (!props.barScope && hideSort !== true) {
         menuKids.push(h('div', { key: 'dh', className: 'kb6-tb-pophead' }, kbt('kbui.sort') + ' \u2192'))
         menuKids.push(h('div', { key: 'db', className: 'kb6-tb-segwrap' },
           segBtn('da', kbt('tb.dir.asc'), dir === 'asc', () => { upd({ dir: 'asc' }) }),
           segBtn('dd', kbt('tb.dir.desc'), dir === 'desc', () => { upd({ dir: 'desc' }) })))
+      }
+      const viewButtons = (hideView === true ? null : h('div', { className: 'kb6-tb-viewgrp', role: 'group', 'aria-label': kbt('tb.view') },
+              viewIds.map((id) => h('button', { type: 'button', key: id, className: 'kb6-tb-vbtn' + (viewMode === id ? ' on' : '') + (viewLabels === true ? ' lab' : ''), 'data-kb': 'view-' + id, 'aria-label': viewLabel(id), 'aria-pressed': viewMode === id ? 'true' : 'false', title: viewLabel(id), onClick: () => upd({ viewMode: id }) }, viewIcon(id), (viewLabels === true ? h('span', { className: 'kb6-tb-vlab' }, viewLabel(id)) : null)))))
+      if (props.barScope) {
+        const scope = props.barScope
+        const close = () => setMenu(null)
+        const glyph = path => h('svg', { width: 17, height: 17, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }, h('path', { d: path }))
+        const control = (key, title, icon, text, children) => h('div', { className: 'kb6-tb-mwrap', 'data-kb': key },
+          h('button', { type: 'button', className: 'kb-bar-trigger', title, 'aria-label': title, 'aria-expanded': menu === key, onClick: () => setMenu(menu === key ? null : key) }, icon, text),
+          h('div', { className: 'kb6-tb-pop wide kb-bar-panel', hidden: menu !== key }, children))
+        const presets = (kind, current, valid, apply) => h(KbBarPresets, { key: scope + kind, scope, kind, current, valid, apply, close })
+        const currentSort = sortOptions.find(o => o.id === sort) || sortOptions[0]
+        const sortLabel = currentSort && currentSort.id === 'name' ? kbt('kbui.name') : currentSort && currentSort.label
+        const direction = kbt(dir === 'asc' ? 'tb.dir.desc' : 'tb.dir.asc')
+        const count = filterCount + (showFav && fav ? 1 : 0)
+        return h('div', { className: 'kb6-toolbar page kb-bar', 'data-kb': 'toolbar', 'data-bar': scope, ref: wrapRef },
+          h('div', { className: 'kb6-tb-row' },
+            props.trailing ? h('div', { className: 'kb6-tb-trailing' }, props.trailing) : null,
+            h('div', { className: 'kb6-tb-tools' },
+              !hideView ? h('div', { className: 'kb-catalog-line' }, viewButtons,
+                control('view-settings', kbt('tb.views.saved'), Icon('settings', 16), null,
+                  presets('views', { viewMode, sort, dir }, v => v && viewIds.includes(v.viewMode), (v, opening) => {
+                    const patch = { viewMode: v.viewMode }
+                    if (opening) Object.assign(patch, { query: '', types: [], fav: false })
+                    if (sortOptions.some(o => o.id === v.sort)) Object.assign(patch, { sort: v.sort, dir: v.dir === 'asc' ? 'asc' : 'desc' })
+                    upd(patch)
+                  }))) : null,
+              showFilters || showFav ? control('filter-control', kbt('tb.filters'), glyph('M3 6h18M6 12h12M10 18h4'),
+                h(React.Fragment, null, h('span', { className: 'kb-bar-label' }, kbt('tb.filters')), count ? h('b', null, String(count)) : null),
+                [showFav ? popItem('fav', kbt('kbui.favorites.only'), fav, () => upd({ fav: !fav })) : null, ...menuKids,
+                  presets('filters', { types, fav }, v => v && Array.isArray(v.types) && v.types.every(t => typeof t === 'string'), v => { upd({ types: v.types, fav: showFav && v.fav === true }); close() })]) : null,
+              !hideSort && currentSort ? h('div', { className: 'kb-catalog-line kb-bar-order' },
+                control('order-control', kbt('tb.sort.by') + ': ' + sortLabel, h('span', null, sortLabel), glyph('m7 10 5 5 5-5'),
+                  sortOptions.map(o => popItem(o.id, o.label, o.id === sort, () => { pickSort(o.id); close() }))),
+                h('button', { type: 'button', className: 'kb-bar-trigger', 'data-kb': 'direction', title: direction, 'aria-label': direction, onClick: () => upd({ dir: dir === 'asc' ? 'desc' : 'asc' }) }, glyph(dir === 'asc' ? 'M12 20V4m-7 7 7-7 7 7' : 'M12 4v16m-7-7 7 7 7-7'))) : null,
+              h('label', { className: 'kb-bar-search' }, Icon('search', 16), h('input', { type: 'search', value: query, onChange: e => upd({ query: e.target.value }), placeholder: kbt('tb.search.toggle') + '…', 'aria-label': props.searchPlaceholder || kbt('tb.search.toggle') })))))
       }
       return h('div', { className: 'kb6-toolbar' + (page === true ? ' page' : ''), 'data-kb': 'toolbar', ref: wrapRef },
         h('div', { className: 'kb6-tb-row' },
@@ -910,8 +982,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               (searchShown === true && (pinned !== true || query.length > 0) ? h('button', { type: 'button', className: 'kb6-tb-clear', 'aria-label': query.length > 0 ? kbt('tb.clear.search') : kbt('tb.search.toggle'), title: query.length > 0 ? kbt('tb.clear.search') : kbt('tb.search.toggle'), onClick: () => { if (query.length > 0) upd({ query: '' }); else setSearchOpen(false) } }, Icon('x', 12)) : null)),
             (showFav === true ? h('button', { type: 'button', 'data-kb': 'toggle-favorites', className: 'kb6-tb-ghost' + (fav === true ? ' on' : ''), title: fav === true ? kbt('kbui.showall') : kbt('kbui.favorites.only'), 'aria-label': kbt('kbui.toggle.favorites'), 'aria-pressed': fav === true ? 'true' : 'false', onClick: () => upd({ fav: !(fav === true) }) }, Icon('star', 17)) : null),
             props.viewSwitch || null,
-            (hideView === true ? null : h('div', { className: 'kb6-tb-viewgrp', role: 'group', 'aria-label': kbt('tb.view') },
-              viewIds.map((id) => h('button', { type: 'button', key: id, className: 'kb6-tb-vbtn' + (viewMode === id ? ' on' : '') + (viewLabels === true ? ' lab' : ''), 'data-kb': 'view-' + id, 'aria-label': viewLabel(id), 'aria-pressed': viewMode === id ? 'true' : 'false', title: viewLabel(id), onClick: () => upd({ viewMode: id }) }, viewIcon(id), (viewLabels === true ? h('span', { className: 'kb6-tb-vlab' }, viewLabel(id)) : null))))),
+            viewButtons,
             (hasMenu === true ? h('div', { className: 'kb6-tb-mwrap', 'data-kb': 'order-control' },
               h('button', { type: 'button', className: 'kb6-tb-ghost' + (menu === 'main' ? ' open' : ''), 'aria-label': kbt('tb.menu.aria'), title: kbt('tb.menu.aria'), 'aria-expanded': menu === 'main' ? 'true' : 'false', 'aria-haspopup': 'menu', onClick: () => setMenu(menu === 'main' ? null : 'main') },
                 Icon('sliders-horizontal', 17),

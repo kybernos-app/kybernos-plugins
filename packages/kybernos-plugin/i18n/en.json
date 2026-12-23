@@ -1,4 +1,9 @@
 {
+  "tb.views.saved": "Saved views",
+  "tb.filters.saved": "Saved filters",
+  "tb.default": "Default view",
+  "tb.remove": "Remove",
+  "tb.save.error": "Unable to save in this browser.",
   "tb.sort.by": "Sort by",
   "tb.filters": "Filters",
   "tb.reset": "Reset",
