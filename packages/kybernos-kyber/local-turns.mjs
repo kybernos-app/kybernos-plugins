@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path'
 import { answerOf } from './answer.mjs'
 import { BRIEF, bubbles } from './local-words.mjs'
 import { splitQuote } from './local-react.mjs'
+import { DEFAULT_AGENT, agentOf } from './local-agents.mjs'
 
 export const TURN_SPACE = 'Kaby Telegram'
 export const turnDir = (home) => join(home, 'kybernos', 'kaby-telegram')
@@ -85,6 +86,16 @@ export function turnsFacade (get, { folder, log = () => {} }) {
         }, new AbortController().signal)
         return !(ack !== null && typeof ack === 'object' && ack.ok === false)
       },
+      /** The conversation's model, `{ provider, model }`; false when the engine refuses it (the default then answers). */
+      async model (sessionId, route) {
+        try {
+          if (typeof sc.selectModel !== 'function') return false
+          const r = await sc.selectModel({ sessionId, provider: route.provider, model: route.model })
+          if (r === null || typeof r !== 'object' || r.ok !== false) return true
+        } catch (e) { /* refused */ }
+        log('the agent\'s model ' + route.provider + '/' + route.model + ' is refused: the default answers')
+        return false
+      },
       state: (sessionId) => look(sessionId),
       async events (sessionId) {
         const persistence = get('sessionPersistence')
@@ -101,23 +112,31 @@ export function turnsFacade (get, { folder, log = () => {} }) {
   }
 }
 
+/** The conversation a connection keeps, with the agent it belongs to: given to another agent, the connection has none until that one opens its own. */
+export const conversationOf = (store) => ({
+  get: (agentId) => { const s = store.read(); return s.agent === agentId ? s.session : null },
+  set: (id, agentId) => store.patch({ session: id, agent: agentId }),
+})
+
 /** How long a turn may go before the person is told it is long (it keeps going). */
 export const TURN_MAX_MS = 15 * 60 * 1000
 
 /**
- * One message of the owner, from start to answer, for any of their own bots. `session` keeps the conversation's id (`get()`, `set(id)`); `send(text)` and `typing()` reach the
+ * One message of the owner, from start to answer, for any of their own bots. `agent` is who answers (local-agents.mjs), `session` keeps its conversation's id (`get(agentId)`, `set(id, agentId)`); `send(text)` and `typing()` reach the
  * person (`send(text, { quote })` for a reply to the person's message those words come from); `say(key)` gives the bot's words in their language. The conversation is opened once, then put under « ask first » before EVERY message (a restarted Kybernos forgets
  * which conversations ask first, and one from outside never runs without asking). A step waiting for a yes is said once, the answer is what was said since this message.
  */
-export async function runTurn ({ facade, session, send, typing = async () => {}, say, text, app = '', sleep, now = Date.now, pollMs = 1000, quietMs = 1500, gapMs = 1100 }) {
+export async function runTurn ({ facade, agent = agentOf(DEFAULT_AGENT), session, send, typing = async () => {}, say, text, app = '', sleep, now = Date.now, pollMs = 1000, quietMs = 1500, gapMs = 1100 }) {
   const f = facade()
   if (f === null) { await send(say('unavailable')); return }
-  let id = session.get()
+  let id = session.get(agent.id)
   if (id !== null && !(await f.exists(id))) id = null
   if (id === null) {
     id = await f.create()
     if (id === null) { await send(say('unavailable')); return }
-    session.set(id)
+    session.set(id, agent.id)
+    // The team's own model, once, when its conversation opens; refused or gone, the person's default answers.
+    if (agent.route !== null && typeof f.model === 'function') await f.model(id, agent.route)
   }
   const asking = f.askFirst(id)
   if (asking.ok !== true) { await send(say('unavailable')); return }

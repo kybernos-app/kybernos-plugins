@@ -37,10 +37,7 @@ window.__ModuleLoader__.load({
       // [fr, en] pairs, by key, in ONE table so that a test can check both sides of every pair.
       const S = {
         title: ['{NAME}', '{NAME}'],
-        customise: ['Personnaliser {name}', 'Customise {name}'],
-        tabHint: ['Ton assistant : la conversation, Telegram et l’ordinateur sur lequel il travaille.', 'Your assistant: the conversation, Telegram and the computer it works on.'],
         // header and intro
-       
         heroH: ['Ton assistant, dans ta poche.', 'Your assistant, in your pocket.'],
         // What {NAME} is, in one picture (the owner's): a phone with a remote control, working on the desktop. Said on the page, above the tiles of the strip, and by the help card.
         intro: ['{NAME}, c’est comme un téléphone avec télécommande : tu lui parles d’ici ou depuis Telegram, et il travaille sur ton ordinateur. Un ordinateur dans le cloud peut prendre le relais quand le tien est éteint. Avant de modifier quoi que ce soit, il te demande.', '{NAME} is like a phone with a remote control: you talk to it from here or from Telegram, and it works on your desktop. A cloud computer can take over when yours is off. Before it changes anything, it asks you.'],
@@ -49,7 +46,7 @@ window.__ModuleLoader__.load({
         b3h: ['Tu gardes la main', 'You stay in control'], b3p: ['Avant d’agir, il demande : Autoriser, Refuser ou Autoriser pour cette tâche.', 'Before it acts, it asks: Allow, Refuse, or Allow for this task.'],
         stOn: ['Telegram connecté', 'Telegram connected'], stOff: ['Telegram non connecté', 'Telegram not connected'], stWait: ['Telegram en attente', 'Telegram waiting'], stNone: ['Telegram indisponible', 'Telegram unavailable'],
         // the strip: ONE line, three states (the remote control, Telegram, the computer) and the way to the screen that sets them up
-        setUp: ['Régler…', 'Set up…'], soon: ['Bientôt', 'Soon'], notYet: ['Pas encore disponible', 'Not available yet'],
+        setUp: ['Régler…', 'Set up…'], soon: ['Bientôt', 'Soon'], 
         remote: ['Contrôle à distance', 'Remote control'],
         rmChipReady: ['Contrôle à distance · prêt', 'Remote control · ready'], rmChip1: ['Contrôle à distance · 1 téléphone', 'Remote control · 1 phone'], rmChipN: ['Contrôle à distance · {n} téléphones', 'Remote control · {n} phones'],
         rmChipOff: ['Contrôle à distance · désactivé', 'Remote control · off'], rmChipNone: ['Contrôle à distance · pas encore proposé', 'Remote control · not offered yet'],
@@ -60,7 +57,6 @@ window.__ModuleLoader__.load({
         rmSubLocked: ['Non inclus dans ton offre', 'Not included in your plan'],
         connect: ['Connecter', 'Connect'], manageRow: ['Gérer', 'Manage'],
         // Telegram's chip on the strip: short, like the other two (the page's own chip keeps the long words, `st*`)
-        tgcOn: ['Telegram · actif', 'Telegram · on'], tgcOff: ['Telegram · inactif', 'Telegram · off'], tgcWait: ['Telegram · en attente', 'Telegram · waiting'], tgcNone: ['Telegram · indisponible', 'Telegram · unavailable'],
         // telegram
         telegram: ['Telegram', 'Telegram'],
         cH: ['Connecter Telegram', 'Connect Telegram'],
@@ -108,14 +104,12 @@ window.__ModuleLoader__.load({
         oneTime: ['Code à usage unique, encore {t}', 'One-time code, {t} left'],
         ofH: ['Telegram n’est pas activé sur ce serveur', 'Telegram is not turned on on this server'],
         ofP: ['Ce serveur n’a pas de bot Telegram : il en faut un pour connecter Telegram.', 'This server has no Telegram bot: one is needed to connect Telegram.'],
-       
         pe: ['Impossible de préparer le code pour l’instant.', 'The code cannot be prepared right now.'],
         peRate: ['Trop d’essais : réessaie dans une minute.', 'Too many tries: try again in a minute.'],
         retry: ['Réessayer', 'Try again'],
         // The Kybernos Connect page's blocks: {NAME}, with the messaging apps it answers from and
         // the computer it works on, each saying what it does and what it never does.
         kabyTag: ['Demande toujours d’abord', 'Always asks first'],
-        kabyLead: ['Ton assistant. Il te répond sur les messageries et travaille sur un ordinateur.', 'Your assistant. It answers you on messaging apps and works on a computer.'],
         doesK: ['Ce que ça fait', 'It does'], neverK: ['Jamais', 'Never'],
         msgDoes: ['{NAME} te répond là, même quand cet ordinateur est éteint. Les messageries reliées partagent une seule conversation et une seule mémoire.', '{NAME} answers you there, even when this computer is off. Linked apps share one conversation and one memory.'],
         msgNever: ['Une messagerie ne contrôle jamais cet ordinateur : {NAME} demande ton accord avant d’agir.', 'A messaging app never controls this computer: {NAME} asks for your OK before it acts.'],
@@ -144,72 +138,131 @@ window.__ModuleLoader__.load({
         waCodeIntro: ['Dans WhatsApp, écris au +{number} :', 'In WhatsApp, write to +{number}:'],
         imMac: ['Réservé aux Mac', 'Mac only'],
         // Kybernos Connect, « on this computer » (host: local-connections.mjs).
-        lcH: ['Sur cet ordinateur', 'On this computer'],
-        lcAdd: ['+ Ajouter une connexion', '+ Add a connection'],
+        lcLead: ['Tes connexions : les façons de joindre {NAME} et tes agents.', 'Your connections: the ways to reach {NAME} and your agents.'],
+        lcNewFor: ['Nouvelle connexion pour {who}', 'New connection for {who}'],
+        lcTalk: ['Parler à tes agents', 'Talk to your agents'],
+        lcTalkTo: ['Parler à {who}', 'Talk to {who}'],
+        lcOpenHere: ['Ouvrir cet ordinateur d’ailleurs', 'Open this computer from elsewhere'],
+        lcOtherAi: ['Laisser une autre IA utiliser {NAME}', 'Let another AI use {NAME}'],
+        lcTgSub: ['Une minute environ', 'About a minute'],
+        lcMailSub: ['Option payante de ton offre', 'Paid option of your plan'],
+        lcPhoneSub: ['Appels et SMS, option payante de ton offre', 'Calls and SMS, paid option of your plan'],
+        lcPhoneDev: ['Téléphone', 'Phone'],
+        lcPhoneDevSub: ['Avec l’app {NAME}, de n’importe où', 'With the {NAME} app, from anywhere'],
+        lcBrowsersSub: ['Même réseau, sans compte', 'Same network, no account'],
+        lcWhichTg: ['Quel bot Telegram ?', 'Which Telegram bot?'],
+        lcWhichWa: ['Quel WhatsApp ?', 'Which WhatsApp?'],
+        lcKabyBot: ['Le bot de {NAME}', '{NAME}’s bot'],
+        lcKabyNum: ['Le numéro de {NAME}', '{NAME}’s number'],
+        lcOwnBot: ['Un bot à toi', 'A bot of yours'],
+        lcOwnNum: ['Un numéro à toi', 'A number of yours'],
+        lcSimplest: ['Le plus simple', 'Simplest'],
+        lcAlready: ['Déjà connecté', 'Already connected'],
+        lcAlwaysKaby: ['Toujours {NAME}', 'Always {NAME}'],
+        lcEven: ['Répond même quand cet ordinateur est éteint', 'Answers even when this computer is off'],
+        lcEven2: ['Marche même quand cet ordinateur est éteint', 'Works even when this computer is off'],
+        lcOneCode: ['Un code à scanner, rien à créer', 'One code to scan, nothing to create'],
+        lcWa24: ['{NAME} répond dans les 24 heures après ton message', '{NAME} answers within 24 hours of your message'],
+        lcWithAccount: ['Compris dans ton compte Kybernos', 'Comes with your Kybernos account'],
+        lcSignFirst: ['Connecte-toi d’abord à ton compte Kybernos', 'Sign in to your Kybernos account first'],
+        lcAnyAgent: ['{NAME}, un agent ou une équipe y répond, au choix', '{NAME}, an agent or a team answers there, as you choose'],
+        lcNoAccount: ['Sans compte, tant que cet ordinateur est allumé', 'No account, while this computer is on'],
+        lcMinute: ['Le bot se crée dans Telegram, en une minute', 'You create the bot in Telegram, in a minute'],
+        lcSecond: ['Il faut un deuxième numéro, jamais ton numéro principal', 'It takes a second number, never your main one'],
+        lcSignIn: ['Se connecter', 'Sign in'],
+        lcSignH: ['Connecte-toi pour plus de façons de te relier', 'Sign in for more ways to connect'],
+        lcSignP: ['{NAME} sur Telegram et WhatsApp, cet ordinateur éteint, ton téléphone, l’e-mail et les appels.', '{NAME} on Telegram and WhatsApp with this computer off, your phone, e-mail and calls.'],
+        lcOne: ['Connexion', 'Connection'],
+        lcBack: ['Retour', 'Back'],
+        lcWhoQ: ['Qui répond ici ?', 'Who answers here?'],
+        lcWhoSub: ['Un seul à la fois. Tu peux changer quand tu veux.', 'One agent at a time. You can change it whenever you want.'],
+        lcKabySub: ['Ton assistant, par défaut', 'Your assistant, the default'],
+        lcTeamOf: ['Équipe de {n}', 'Team of {n}'],
+        lcOneAgent: ['Un agent', 'One agent'],
+        lcNoTeams: ['Crée un agent ou une équipe dans Équipes d’agents IA : tu pourras le choisir ici.', 'Create an agent or a team in AI Agent Teams: you can then pick it here.'],
+        lcSave: ['Enregistrer', 'Save'],
+        lcFinish: ['Terminer', 'Finish'],
+        lcDrop: ['Supprimer', 'Remove'],
+        lcChange: ['Changer', 'Change'],
+        lcSaidWho: ['{who} répond ici maintenant.', '{who} answers here now.'],
+        lcSaidOff: ['Déconnectée. La connexion reste dans la liste.', 'Disconnected. The connection stays in the list.'],
+        lcAnswers: ['{who} répond ici', '{who} answers here'],
+        lcAnswersKaby: ['Tu peux donner cette connexion à un de tes agents ou à une équipe.', 'You can give this connection to one of your agents or teams.'],
+        lcAnswersTeam: ['Avec ses propres instructions et ses membres.', 'With its own instructions and members.'],
+        lcGone: ['L’agent choisi ici n’existe plus : {NAME} répond à sa place.', 'The agent chosen here no longer exists: {NAME} answers instead.'],
+        lcOwnTg: ['Ce bot est celui de {NAME}. Pour donner sa propre conversation à une équipe, ajoute un bot à toi.', 'This bot is {NAME}’s own. To give a team its own chat, add a bot of yours.'],
+        lcOwnWa: ['Ce numéro est celui de {NAME}. Pour donner le sien à une équipe, ajoute un numéro à toi.', 'This number is {NAME}’s own. To give a team its own, add a number of yours.'],
+        lcStep: ['Étape {n} sur {of}', 'Step {n} of {of}'],
+        lcCut: ['Déconnectée', 'Disconnected'],
+        lcCutSub: ['À relier de nouveau pour s’en servir', 'Link it again to use it'],
+        lcOffline: ['Hors ligne', 'Offline'],
+        lcOffWord: ['Désactivé', 'Off'],
+        lcNotInPlan: ['Hors de ton offre', 'Not in your plan'],
+        lcBlocked: ['Bloqué dans Telegram', 'Blocked in Telegram'],
+        lcWhileOn: ['Répond tant que cet ordinateur est allumé', 'Answers while this computer is on'],
+        lcAppRow: ['App {NAME} sur ton téléphone', '{NAME} app on your phone'],
+        lcAppRowSub: ['Ouvre cet ordinateur, contrôle complet', 'Opens this computer, full control'],
+        lcMcpRowSub: ['Un autre assistant confie des tâches à {NAME}', 'Another assistant hands tasks to {NAME}'],
+        lcColConn: ['Connexion', 'Connection'],
+        lcColWho: ['Qui répond', 'Who answers'],
+        lcColState: ['État', 'Status'],
+        lcMore: ['Voir {n} de plus', 'Show {n} more'],
+        lcEmptyH: ['Aucune connexion pour l’instant', 'No connection yet'],
+        lcDraftsTg1: ['1 bot Telegram pas terminé', '1 Telegram bot not finished'],
+        lcDraftsTgN: ['{n} bots Telegram pas terminés', '{n} Telegram bots not finished'],
+        lcDrafts1: ['1 connexion pas terminée', '1 connection not finished'],
+        lcDraftsN: ['{n} connexions pas terminées', '{n} connections not finished'],
+        lcDraftsSub1: ['Ajoutée, mais jamais reliée.', 'It was added but never linked.'],
+        lcDraftsSubN: ['Ajoutées, mais jamais reliées.', 'They were added but never linked.'],
+        lcActivity: ['Activité', 'Activity'],
+        lcSum: ['{n} échanges en 7 jours · {t} aujourd’hui', '{n} messages in 7 days · {t} today'],
+        lcWorksOn: ['{NAME} travaille sur', '{NAME} works on'],
+        lcTooMany: ['Tu as atteint le nombre maximum de connexions sur cet ordinateur.', 'You have reached the maximum number of connections on this computer.'],
         lcWhich: ['Nouvelle connexion', 'New connection'],
-        lcWhichSub: ['Choisis l’app à relier à un agent.', 'Pick the app to link to an agent.'],
-        lcOrderTag: ['Commander ↗ Mon compte', 'Order ↗ My account'],
-        lcOrderShort: ['Commander ↗', 'Order ↗'],
         lcOrderMail: ['Une adresse e-mail @kaby.app s’ajoute à ton abonnement : elle se commande dans Mon compte, puis elle apparaît ici.', 'An @kaby.app e-mail address is added to your subscription: you order it in My account, then it shows up here.'],
         lcOrderTel: ['Un numéro de téléphone (appels et SMS) s’ajoute à ton abonnement : il se commande dans Mon compte, puis il apparaît ici.', 'A phone number (calls and SMS) is added to your subscription: you order it in My account, then it shows up here.'],
         lcOrderGo: ['Continuer dans Mon compte ↗', 'Continue in My account ↗'],
-        lcMail: ['E-mail', 'E-mail'],
-        lcApp: ['App {NAME}', '{NAME} app'],
-        lcAppTip: ['Ton téléphone avec l’app {NAME} : il ouvre cet ordinateur, en contrôle complet.', 'Your phone with the {NAME} app: it opens this computer, with full control.'],
-        lcBrowsers: ['Autre navigateur', 'Other browser'],
-        lcBrowsersTip: ['Un ordinateur ou une tablette sur le même réseau, sans compte.', 'A computer or a tablet on the same network, with no account.'],
+        lcMail: ['Adresse e-mail', 'E-mail address'],
+        lcBrowsers: ['Un autre navigateur', 'Another browser'],
         lcMcp: ['{NAME} MCP', '{NAME} MCP'],
-        lcMcpTip: ['Relie un assistant de cet ordinateur (Claude Code, Cursor…) à {NAME}.', 'Connects an assistant on this computer (Claude Code, Cursor…) to {NAME}.'],
-        lcDevicesTag: ['Contrôle à distance', 'Remote control'],
         lcPanelClose: ['Fermer', 'Close'],
         lcPanelGone: ['Ce module n’est pas chargé ici.', 'This module is not loaded here.'],
-        lcPhone: ['Téléphone', 'Phone'],
-        lcEmpty: ['Aucune connexion pour l’instant. Ajoute un bot Telegram ou un numéro WhatsApp : sans compte ni serveur, ils répondent tant que cet ordinateur est allumé.', 'No connection yet. Add a Telegram bot or a WhatsApp number: with no account and no server, they answer while this computer is on.'],
+        lcPhone: ['Numéro de téléphone', 'Phone number'],
+        lcEmpty: ['Ajoute Telegram pour parler à {NAME} depuis ton téléphone. Cela prend une minute environ.', 'Add Telegram to talk to {NAME} from your phone. It takes about a minute.'],
         lcNewTg: ['Nouveau bot Telegram', 'New Telegram bot'],
         lcNewWa: ['Nouveau numéro WhatsApp', 'New WhatsApp number'],
         lcToSet: ['À régler', 'To set up'],
-        lcLinked: ['Reliée', 'Linked'],
+        lcLinked: ['Connectée', 'Connected'],
         lcProblem: ['Problème', 'Problem'],
-        lcOnWay: ['En cours', 'In progress'],
         lcHere: ['Sur cet ordinateur', 'On this computer'],
         lcHereSub: ['sans compte, tant que l’ordinateur est allumé', 'no account, while the computer is on'],
         lcShared: ['Bot Kybernos partagé', 'Shared Kybernos bot'],
         lcCloud: ['Toujours allumé, dans le cloud', 'Always on, in the cloud'],
         lcWhere: ['Où elle tourne', 'Where it runs'],
-        lcAdv: ['Avancé', 'Advanced'],
-        lcAgent: ['Agent relié : {agent} · se choisit dans Agent Team', 'Linked agent: {agent} · chosen in Agent Team'],
         lcUnlink: ['Déconnecter', 'Disconnect'],
         lcRetry: ['Réessayer', 'Try again'],
-        lcRemove: ['Supprimer cette connexion', 'Remove this connection'],
+        lcRemove: ['Supprimer', 'Remove'],
         lcRemoveQ: ['Supprimer cette connexion ? Son jeton ou ses clés sont effacés de cet ordinateur.', 'Remove this connection? Its token or keys are erased from this computer.'],
         lcTwin: ['Ce bot est déjà relié dans une autre connexion.', 'This bot is already linked in another connection.'],
-        lcTileConn: ['Connexions', 'Connections'],
         lcKabyTg: ['Bot Telegram de {NAME}', '{NAME}’s Telegram bot'],
         lcKabyWa: ['WhatsApp de {NAME}', '{NAME}’s WhatsApp'],
         lcAccount: ['Avec ton compte Kybernos', 'With your Kybernos account'],
-        lcComputerH: ['Ordinateur de {NAME}', '{NAME}’s computer'],
-        lcTileConnSub: ['{ok} reliées · {todo} à régler', '{ok} linked · {todo} to set up'],
-        lcTileAgents: ['Agents reliés', 'Linked agents'],
-        lcTileMsgs7: ['Échanges · 7 jours', 'Messages · 7 days'],
-        lcTileMsgs28: ['Échanges · 4 semaines', 'Messages · 4 weeks'],
-        lcTileToday: ['{n} aujourd’hui', '{n} today'],
+        lcTileConnSub: ['{ok} connectées · {todo} à régler', '{ok} connected · {todo} to set up'],
+        lcTileAgents: ['Répondent : {who}', 'Answering: {who}'],
+        lcTileMsgs7: ['7 jours', '7 days'],
+        lcTileMsgs28: ['4 semaines', '4 weeks'],
         lcChart: ['Échanges', 'Messages'],
-        lcP7: ['7 j', '7 d'],
-        lcP28: ['4 sem.', '4 wk'],
         lcPeriod: ['Période', 'Period'],
         lcDays: ['dim.,lun.,mar.,mer.,jeu.,ven.,sam.', 'Sun,Mon,Tue,Wed,Thu,Fri,Sat'],
         lcWeek: ['Sem. {n}', 'Wk {n}'],
         lcWeekLong: ['Semaine du {d}', 'Week of {d}'],
         lcTotal: ['{n} échanges', '{n} messages'],
         lcNoMsg: ['Pas encore d’échange', 'No messages yet'],
-        lcByAgent: ['Par agent', 'By agent'],
-        lcSearch: ['Rechercher un bot, un numéro, un agent', 'Search a bot, a number, an agent'],
+        lcByAgent: ['Qui a répondu', 'Who answered'],
+        lcSearch: ['Rechercher une connexion ou un agent', 'Search a connection or an agent'],
         lcFilter: ['Filtrer', 'Filter'],
         lcAll: ['Toutes', 'All'],
         lcNone: ['Aucune connexion ne correspond.', 'No connection matches.'],
-        lcRange: ['{a}–{b} sur {n}', '{a}–{b} of {n}'],
-        lcPrev: ['Page précédente', 'Previous page'],
-        lcNext: ['Page suivante', 'Next page'],
         // The person's own Telegram bot, answered by THIS computer (host: local-telegram.mjs): no account, no server, while the computer is on and Kybernos open.
         ownStarting: ['Connexion à Telegram…', 'Connecting to Telegram…'],
         ownWaiting: ['Plus qu’une étape : appuie sur Démarrer dans @{bot}.', 'One step left: tap Start in @{bot}.'],
@@ -249,7 +302,7 @@ window.__ModuleLoader__.load({
         owaErr_logged_out: ['Ce numéro a été déconnecté depuis le téléphone. Relie-le de nouveau.', 'This number was disconnected from the phone. Link it again.'],
         owaErr_other: ['WhatsApp ne répond pas pour l’instant. Éteins puis rallume pour réessayer.', 'WhatsApp is not answering right now. Switch off and on to try again.'],
         // computer
-        compH: ['Ordinateur de {NAME}', '{NAME}’s computer'], compLead: ['La machine sur laquelle {NAME} travaille.', 'The machine {NAME} works on.'],
+        compH: ['Ordinateur de {NAME}', '{NAME}’s computer'], 
         // « This computer » is the machine that runs Kybernos: a choice that needs no server and no account.
         thisComputer: ['Cet ordinateur', 'This computer'], thisPhone: ['Ce téléphone', 'This phone'], ready: ['Prêt', 'Ready'], cloudName: ['{name} (cloud)', '{name} (cloud)'],
         txt_local: ['{NAME} travaille sur cet ordinateur quand tu lui écris ici. Garde Kybernos ouvert.', '{NAME} works on this computer when you write to it here. Keep Kybernos open.'],
@@ -279,17 +332,17 @@ window.__ModuleLoader__.load({
         failed: ['Impossible de lire l’état pour l’instant.', 'The state cannot be read right now.'],
         loading: ['Lecture…', 'Reading…'],
         // one channel's messages, paused without disconnecting it (golden J.14)
-        muteH: ['Messages de {NAME} sur ce canal', 'Messages from {NAME} on this channel'],
-        muteOn: ['Actifs : {NAME} répond ici.', 'On: {NAME} answers here.'],
-        muteOff: ['En pause : {NAME} n’envoie plus rien ici, la connexion reste. Ce que tu écris pendant la pause n’est pas lu.', 'Paused: {NAME} sends nothing here, the connection stays. What you write during the pause is not read.'],
+        muteH: ['Messages de {who}', 'Messages from {who}'],
+        muteOn: ['Actifs : {who} répond ici.', 'On: {who} answers here.'],
+        muteOff: ['En pause : {who} n’envoie plus rien ici, la connexion reste. Ce que tu écris pendant la pause n’est pas lu.', 'Paused: {who} sends nothing here, the connection stays. What you write during the pause is not read.'],
         mutePaused: ['En pause', 'Paused'],
         muteCloudOn: ['Actifs. Pour couper ses messages ici sans te déconnecter, écris /pause au bot dans Telegram.', 'On. To pause its messages here without disconnecting, write /pause to the bot in Telegram.'],
         muteCloudOff: ['En pause : plus aucun message ni demande ici. Écris /resume au bot pour reprendre.', 'Paused: no more messages or requests here. Write /resume to the bot to resume.'],
         muteCloudWaOn: ['Actifs. Pour couper ses messages ici sans te déconnecter, écris pause à {NAME} dans WhatsApp.', 'On. To pause its messages here without disconnecting, write pause to {NAME} in WhatsApp.'],
         muteCloudWaOff: ['En pause : plus aucun message ni demande ici. Écris resume à {NAME} dans WhatsApp pour reprendre.', 'Paused: no more messages or requests here. Write resume to {NAME} in WhatsApp to resume.'],
         muteOpen: ['Ouvrir la conversation', 'Open the chat'],
-        discLong: ['Déconnecter ce canal…', 'Disconnect this channel…'],
       }
+
       const L = (key, p) => { const pair = S[key]; return pair === undefined ? key : fill(kt(pair[0], pair[1]), p) }
 
       // ═══ the model: pure, no DOM, tested without a browser ═══════════════════════════════════════════════════════
@@ -593,6 +646,7 @@ window.__ModuleLoader__.load({
         ext: ['M15 3h6v6', 'M10 14 21 3', 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'],
         bell: ['M10.268 21a2 2 0 0 0 3.464 0', 'M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326'],
         belloff: ['M10.268 21a2 2 0 0 0 3.464 0', 'M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742', 'm2 2 20 20', 'M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05'],
+        chev: ['m9 6 6 6-6 6'], x: ['M6 6l12 12', 'M18 6 6 18'], back: ['M19 12H5', 'm11 6-6 6 6 6'], plus: ['M12 5v14', 'M5 12h14'], check: ['m5 12 5 5L20 7'],
         star: ['M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z'],
       }
       const Ic = (name, size, w) => h('svg', { width: size || 16, height: size || 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: w || 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', style: { flex: 'none' } }, PATHS[name].map((d, i) => h('path', { key: i, d })))
@@ -639,7 +693,7 @@ window.__ModuleLoader__.load({
         React.useEffect(() => { const id = setInterval(() => set((x) => x + 1), ms); return () => clearInterval(id) }, [])
         return n
       }
-      const Btn = (props) => h(props.href !== undefined ? 'a' : 'button', Object.assign({ className: 'kbky-btn' + (props.primary ? ' pri' : '') + (props.danger ? ' danger' : ''), 'data-kb': props.kb }, props.href !== undefined ? { href: props.href, target: '_blank', rel: 'noopener noreferrer' } : { type: 'button', disabled: props.disabled === true, onClick: props.onClick }), props.children)
+      const Btn = (props) => h(props.href !== undefined ? 'a' : 'button', Object.assign({ className: 'kbky-btn' + (props.primary ? ' pri' : '') + (props.go ? ' go' : '') + (props.big ? ' big' : '') + (props.danger ? ' danger' : ''), 'data-kb': props.kb }, props.href !== undefined ? { href: props.href, target: '_blank', rel: 'noopener noreferrer' } : { type: 'button', disabled: props.disabled === true, onClick: props.onClick }), props.children)
       const Qr = (props) => {
         const q = props.qr
         if (q === null || q === undefined || !Array.isArray(q.modules)) return null
@@ -659,10 +713,10 @@ window.__ModuleLoader__.load({
       const Mark = (props) => h('span', { className: 'kbky-mark' }, props.children)
       /** One channel, one row: its mark, its name and where it stands, and what the person can do. */
       const ChanRow = (props) => h('div', { className: 'kbky-crow', 'data-kb': props.kb, 'data-state': props.stateKey },
-        h(Mark, null, props.mark), h('div', { className: 'kbky-ta' }, h('b', null, props.name, props.badge === undefined ? null : h('span', { className: 'kbky-chip kbky-badge' + (props.badgeWarn === true ? ' warn' : '') }, props.badge)), h('span', { className: props.warn ? 'warn' : '' }, props.sub), props.extra === undefined ? null : props.extra), h('div', { className: 'kbky-ra' }, props.right))
+        props.mark === null ? null : h(Mark, null, props.mark), h('div', { className: 'kbky-ta' }, h('b', null, props.name, props.badge === undefined ? null : h('span', { className: 'kbky-chip kbky-badge' + (props.badgeWarn === true ? ' warn' : '') }, props.badge)), h('span', { className: props.warn ? 'warn' : '' }, props.sub), props.extra === undefined ? null : props.extra), h('div', { className: 'kbky-ra' }, props.right))
 
       /** One channel's messages, paused or not (golden J.14): its own row, apart from disconnecting. `right` is the switch where this computer holds the setting. */
-      const MuteRow = (props) => h(ChanRow, { kb: props.kb, stateKey: props.muted ? 'muted' : 'on', mark: Ic(props.muted ? 'belloff' : 'bell', 20), name: L('muteH'), sub: props.sub, warn: props.muted === true, right: props.right })
+      const MuteRow = (props) => h(ChanRow, { kb: props.kb, stateKey: props.muted ? 'muted' : 'on', mark: Ic(props.muted ? 'belloff' : 'bell', 20), name: L('muteH', { who: props.who || NAME }), sub: props.sub, warn: props.muted === true, right: props.right })
 
       /** Why Telegram is off on this server: « switch to a server that has a bot » everywhere but on Kybernos Cloud (the built-in server's name, kybernos-cloud/server-profile.mjs), where it only is not switched on yet. */
       const offWhyOf = (v) => L(v.server.name === 'Kybernos Cloud' ? 'offWhyHere' : 'offWhy')
@@ -732,7 +786,7 @@ window.__ModuleLoader__.load({
 
       /**
        * Kybernos Connect, « on this computer »: the person's connections to messaging apps (several Telegram bots, several WhatsApp numbers), answered by THIS computer with no
-       * account and no server. A list by app on the left, the chosen one's settings on the right (as Workers). Which agent answers on each is chosen in Agent Team; here it is said.
+       * account and no server. One flat list, and the chosen one in the side panel, where who answers is picked too.
        * It reads and writes `/kybernos-kyber/local/connections` (this bundle's host); a token goes in once and never comes back to the page.
        */
       const LC_ROUTE = '/kybernos-kyber/local/connections'
@@ -740,11 +794,10 @@ window.__ModuleLoader__.load({
       /** The token inside whatever was pasted: BotFather's whole answer, or the token alone (a one-line field would glue its lines together, so a paste is read before it). */
       const ownTokenIn = (text) => { const m = /(?:^|[^0-9A-Za-z_-])([0-9]{5,12}:[A-Za-z0-9_-]{30,50})(?![A-Za-z0-9_-])/.exec(String(text || '')); return m === null ? '' : m[1] }
       const LC_MOVING = ['starting', 'installing', 'qr', 'waiting_owner']
-      const lcBrand = (kind) => (kind === 'whatsapp' ? 'whatsapp' : 'telegram')
       /** The app a connection lives in, as a word (the search, the groups, the detail's second line). */
-      const lcKindWord = (kind) => (kind === 'telegram' ? 'Telegram' : 'WhatsApp')
+      const lcKindWord = (kind) => (kind === 'telegram' ? 'Telegram' : kind === 'whatsapp' ? 'WhatsApp' : '')
       /** What a connection is called: its bot or its number once linked, « new … » before. */
-      const lcName = (c) => (c.cloud === true ? c.label : c.kind === 'telegram' ? (typeof c.bot === 'string' && c.bot !== '' ? '@' + c.bot : L('lcNewTg')) : (typeof c.me === 'string' && c.me !== '' ? c.me : L('lcNewWa')))
+      const lcName = (c) => (typeof c.label === 'string' ? c.label : c.state === 'off' && typeof c.was === 'string' && c.was !== '' ? c.was : c.kind === 'telegram' ? (typeof c.bot === 'string' && c.bot !== '' ? '@' + c.bot : L('lcNewTg')) : (typeof c.me === 'string' && c.me !== '' ? c.me : L('lcNewWa')))
       /** Kaby's messages paused there: this computer's switch, or the account door's own pause. */
       const lcMuted = (c) => c.muted === true
       /** Where it stands, in one line. */
@@ -766,9 +819,7 @@ window.__ModuleLoader__.load({
         if (c.state === 'ready') return L('owaReady', { me })
         return S['owaErr_' + c.error] !== undefined ? L('owaErr_' + c.error) : L('owaErr_other')
       }
-      /** The dot of a row: green when it answers, amber while it waits for a step, grey when it is not set, red on an error. */
-      const lcDot = (c) => (typeof c.dot === 'string' ? c.dot : c.state === 'ready' ? 'ok' : c.state === 'error' ? 'err' : c.state === 'off' ? 'off' : 'wait')
-      const lcAgent = (c) => (typeof c.agentName === 'string' && c.agentName !== '' ? c.agentName : (c.agent === 'kaby' || typeof c.agent !== 'string' ? NAME : c.agent))
+      const lcAgent = (c) => (c.agentGone === true ? NAME : typeof c.agentName === 'string' && c.agentName !== '' ? c.agentName : (c.agent === 'kaby' || typeof c.agent !== 'string' ? NAME : c.agent))
       const lcPost = async (body) => {
         try {
           const r = await fetch(LC_ROUTE, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
@@ -791,6 +842,7 @@ window.__ModuleLoader__.load({
         const typed = (e) => { const v = e.target.value; ui.setToken(v); if (!ui.busy && OWN_TOKEN.test(v.trim())) void ui.link(v) }
         if (c.state === 'off' || (c.state === 'error' && c.error === 'token_refused')) {
           return h('div', { className: 'kbky-lcbody', 'data-kb': 'kybernos-kyber-lc-tg-setup' },
+            c.state === 'error' ? h('p', { className: 'kbky-warn' }, lcSub(c)) : null,
             h('div', { className: 'kbky-owaqr kbky-ownqr' },
               h('div', { className: 'kbky-ownqrbox' }, h(Qr, { qr: c.fatherQr, label: L('ownFather') }), h('p', { className: 'kbky-note' }, L('ownScan'))),
               h('div', { className: 'kbky-ownsteps' },
@@ -810,8 +862,7 @@ window.__ModuleLoader__.load({
                 h('p', { className: 'kbky-line' }, L('ownLast')),
                 h('div', { className: 'kbky-actions' }, h(Btn, { kb: 'kybernos-kyber-own-open', primary: true, href: c.botUrl }, L('ownOpenBot', { bot: c.bot }))))))
         }
-        return h('div', { className: 'kbky-lcbody' }, h('p', { className: 'kbky-line' }, lcSub(c)),
-          c.state === 'ready' || c.state === 'error' ? h('div', { className: 'kbky-actions' }, h(Btn, { kb: 'kybernos-kyber-lc-off', disabled: ui.busy, onClick: () => { void ui.act({ off: true }) } }, L('lcUnlink'))) : null)
+        return h('div', { className: 'kbky-lcbody' }, h('p', { className: c.state === 'error' ? 'kbky-warn' : 'kbky-line' }, lcSub(c)))
       }
       /** The settings of one WhatsApp number: the warning and the link, the code to scan, the code to send, then who it answers. */
       const lcWhatsApp = (c, ui) => {
@@ -833,16 +884,14 @@ window.__ModuleLoader__.load({
             h('p', { className: 'kbky-owacode', 'data-kb': 'kybernos-kyber-owa-code-value' }, c.code),
             h('p', { className: 'kbky-note' }, L('owaStrangers')))
         }
-        return h('div', { className: 'kbky-lcbody' }, h('p', { className: 'kbky-line' }, lcSub(c)),
+        return h('div', { className: 'kbky-lcbody' }, h('p', { className: c.state === 'error' ? 'kbky-warn' : 'kbky-line' }, lcSub(c)),
           c.state === 'ready' ? h('p', { className: 'kbky-note' }, L('owaStrangers')) : null,
-          c.state === 'ready' ? h('div', { className: 'kbky-actions' }, h(Btn, { kb: 'kybernos-kyber-lc-off', disabled: ui.busy, onClick: () => { void ui.act({ off: true }) } }, L('lcUnlink'))) : null,
           c.state === 'error' ? h('div', { className: 'kbky-actions' }, h(Btn, { kb: 'kybernos-kyber-owa-go', primary: true, disabled: ui.busy, onClick: () => { void ui.act({ on: true }) } }, L('lcRetry'))) : null)
       }
 
       // ═══ Kybernos Connect's dashboard and list: pure, tested without a browser ═══════════════════════════════════
       const LC_KINDS = ['telegram', 'whatsapp']
       const LC_COLOR = { telegram: '#229ED9', whatsapp: '#25D366' }
-      const LC_PER = 6
       const lcDay = (t) => new Date(t).toISOString().slice(0, 10)
       /** The chart's buckets: the last 7 days, or the last 4 weeks (7 days each, the newest ending today). Each one: its label, its counts by kind, its total. */
       const lcSeries = (list, period, now) => {
@@ -887,8 +936,8 @@ window.__ModuleLoader__.load({
         return list.filter((c) => lcMatch(c, filter) && (q === '' || (lcName(c) + ' ' + lcAgent(c) + ' ' + lcKindWord(c.kind)).toLowerCase().includes(q)))
       }
 
-      /** The top of the page: three figures, the messages answered by day (or week) stacked by app with the numbers under the pointer, and who answered them. */
-      const LcDash = ({ list }) => {
+      /** « Activity », folded: the messages answered by day (or week) stacked by app with the numbers under the pointer, who answered them, and where the connections stand. */
+      const LcDash = ({ list, ok, todo, agents }) => {
         const [period, setPeriod] = React.useState('w')
         const [hover, setHover] = React.useState(-1)
         const [agentHover, setAgentHover] = React.useState(-1)
@@ -897,29 +946,25 @@ window.__ModuleLoader__.load({
         const total = series.reduce((a, b) => a + b.total, 0)
         const peak = Math.max(1, ...series.map((b) => b.total))
         const today = series[series.length - 1]
-        const agents = [...new Set(list.map(lcAgent))]
         const by = lcByAgent(list, period, now)
-        const ok = list.filter((c) => c.state === 'ready').length
-        const tile = (kb, label, value, sub) => h('div', { className: 'kbky-lctile', 'data-kb': kb }, h('span', { className: 'kbky-lctl' }, label), h('span', { className: 'kbky-lctv' }, value), h('span', { className: 'kbky-lcts' }, sub))
-        return h('section', { className: 'kbky-lcdash', 'data-kb': 'kybernos-kyber-lc-dash', 'aria-label': L('lcChart') },
-          h('div', { className: 'kbky-lctiles' },
-            tile('kybernos-kyber-lc-tile-conn', L('lcTileConn'), String(list.length), L('lcTileConnSub', { ok: String(ok), todo: String(list.length - ok) })),
-            tile('kybernos-kyber-lc-tile-agents', L('lcTileAgents'), String(agents.length), agents.join(', ')),
-            // The messages are a figure of the first row (2026-12-07): the count, today, and a mini chart of the days or weeks, one line high; the numbers of a bar under the pointer.
-            h('div', { className: 'kbky-lctile kbky-lcmsgs', 'data-kb': 'kybernos-kyber-lc-tile-msgs' },
-              h('span', { className: 'kbky-lctl kbky-lcmsghead' }, h('span', null, L(period === 'm' ? 'lcTileMsgs28' : 'lcTileMsgs7')),
-                h('span', { className: 'kbky-lcperiods', role: 'group', 'aria-label': L('lcPeriod') },
-                  [['w', 'lcP7'], ['m', 'lcP28']].map(([id, key]) => h('button', { key: id, type: 'button', className: 'kbky-lcmini' + (period === id ? ' on' : ''), 'aria-pressed': period === id ? 'true' : 'false', 'data-kb': 'kybernos-kyber-lc-period-' + id, onClick: () => { setPeriod(id); setHover(-1) } }, L(key))))),
-              h('span', { className: 'kbky-lcmsgrow' },
-                h('span', { className: 'kbky-lcmsgfig' }, h('span', { className: 'kbky-lctv' }, String(total)), h('span', { className: 'kbky-lcts' }, L('lcTileToday', { n: String(period === 'm' ? lcSeries(list, 'w', now)[6].total : today.total) }))),
-                total === 0 ? h('span', { className: 'kbky-lcts kbky-lcnomsg', 'data-kb': 'kybernos-kyber-lc-nomsg' }, L('lcNoMsg'))
+        const week = period === 'w' ? series : lcSeries(list, 'w', now)
+        const n7 = week.reduce((x, y) => x + y.total, 0)
+        return h('details', { className: 'kbky-fold', 'data-kb': 'kybernos-kyber-lc-dash' },
+          h('summary', null, h('b', null, L('lcActivity')), h('span', { 'data-kb': 'kybernos-kyber-lc-tile-msgs' }, n7 === 0 ? L('lcNoMsg') : L('lcSum', { n: n7, t: week[6].total })), Ic('chev', 16)),
+          h('div', { className: 'kbky-foldb' },
+            h('p', { className: 'kbky-line' }, h('span', { 'data-kb': 'kybernos-kyber-lc-tile-conn' }, L('lcTileConnSub', { ok: String(ok), todo: String(todo) })), agents.length === 0 ? null : h('span', { 'data-kb': 'kybernos-kyber-lc-tile-agents' }, ' · ' + L('lcTileAgents', { who: agents.join(', ') }))),
+            h('div', { className: 'kbky-lcmsghead' },
+              h('span', { className: 'kbky-lcperiods', role: 'group', 'aria-label': L('lcPeriod') },
+                [['w', 'lcTileMsgs7'], ['m', 'lcTileMsgs28']].map(([id, key]) => h('button', { key: id, type: 'button', className: 'kbky-lcchipbtn' + (period === id ? ' on' : ''), 'aria-pressed': period === id ? 'true' : 'false', 'data-kb': 'kybernos-kyber-lc-period-' + id, onClick: () => { setPeriod(id); setHover(-1) } }, L(key)))),
+              h('span', { className: 'kbky-lclegend' }, LC_KINDS.map((k) => h('span', { key: k }, h('i', { style: { background: LC_COLOR[k] } }), lcKindWord(k))))),
+                total === 0 ? h('p', { className: 'kbky-line', 'data-kb': 'kybernos-kyber-lc-nomsg' }, L('lcNoMsg'))
                   : h('div', { className: 'kbky-lcbars', key: period, onMouseLeave: () => setHover(-1), 'aria-label': L('lcChart') },
                     series.map((b, i) => h('div', { key: i, className: 'kbky-lcbar' + (hover >= 0 && hover !== i ? ' dim' : ''), tabIndex: 0, role: 'img', 'aria-label': b.long + ' : ' + L('lcTotal', { n: String(b.total) }), 'data-kb': 'kybernos-kyber-lc-bar', onMouseEnter: () => setHover(i), onFocus: () => setHover(i), onBlur: () => setHover(-1) },
-                      b.total === 0 ? h('span', { className: 'kbky-lcbar0' }) : LC_KINDS.map((k, j) => b.parts[k] > 0 ? h('span', { key: k, style: { height: Math.max(2, Math.round(b.parts[k] / peak * 26)) + 'px', background: LC_COLOR[k], animationDelay: (i * 40 + j * 25) + 'ms' } }) : null),
+                      b.total === 0 ? h('span', { className: 'kbky-lcbar0' }) : LC_KINDS.map((k, j) => b.parts[k] > 0 ? h('span', { key: k, style: { height: Math.max(2, Math.round(b.parts[k] / peak * 70)) + 'px', background: LC_COLOR[k], animationDelay: (i * 40 + j * 25) + 'ms' } }) : null),
                       hover === i ? h('div', { className: 'kbky-lctip', role: 'tooltip', 'data-kb': 'kybernos-kyber-lc-tip' },
                         h('span', { className: 'kbky-lctiprow' }, h('b', null, b.long), h('b', null, String(b.total))),
-                        LC_KINDS.map((k) => h('span', { key: k, className: 'kbky-lctiprow' }, h('span', null, h('i', { style: { background: LC_COLOR[k] } }), k === 'telegram' ? 'Telegram' : 'WhatsApp'), h('span', null, String(b.parts[k]))))) : null)))))),
-          by.length === 0 ? null : h('div', { className: 'kbky-lccharts' },
+                        LC_KINDS.map((k) => h('span', { key: k, className: 'kbky-lctiprow' }, h('span', null, h('i', { style: { background: LC_COLOR[k] } }), lcKindWord(k)), h('span', null, String(b.parts[k]))))) : null,
+                  h('span', { className: 'kbky-lcaxis' }, b.label)))),
             by.length > 0 ? h('div', { className: 'kbky-lcagents', 'data-kb': 'kybernos-kyber-lc-agents' }, h('b', null, L('lcByAgent')),
               by.map((a, i) => { const pct = Math.round(a.n / total * 100); return h('div', { key: a.name, className: 'kbky-lcagentrow' + (agentHover === i ? ' on' : ''), onMouseEnter: () => setAgentHover(i), onMouseLeave: () => setAgentHover(-1) },
                 h('span', { className: 'kbky-lcagentname' }, a.name), h('span', { className: 'kbky-lcagentbar' }, h('i', { style: { width: pct + '%' } })), h('span', { className: 'kbky-lcagentn' }, agentHover === i ? pct + ' %' : String(a.n))) })) : null))
@@ -930,10 +975,10 @@ window.__ModuleLoader__.load({
         if (v === null || v === undefined || v.kind !== 'ok') return []
         const tg = telegramRow(v)
         const wa = whatsappRow(v)
-        const st = (linked, key) => (linked ? 'ready' : key === 'idle' || key === 'off' || key === 'old' || key === 'closed' ? 'off' : key === 'error' ? 'error' : 'waiting_owner')
+        const st = (linked, key) => (linked ? 'ready' : key === 'declined' || key === 'expired' ? 'waiting_owner' : key === 'idle' || key === 'off' || key === 'old' || key === 'closed' ? 'off' : key === 'error' ? 'error' : 'waiting_owner')
         return [
-          { id: 'k-telegram', kind: 'telegram', cloud: true, agent: 'kaby', label: L('lcKabyTg'), sub: tg.sub, state: st(v.telegram.state === 'linked', tg.key), muted: v.telegram.state === 'linked' && v.telegram.paused === true },
-          { id: 'k-whatsapp', kind: 'whatsapp', cloud: true, agent: 'kaby', label: L('lcKabyWa'), sub: L('beta') + ' · ' + wa.sub, state: st(v.whatsapp.state === 'linked', wa.key), muted: v.whatsapp.state === 'linked' && v.whatsapp.paused === true },
+          { id: 'k-telegram', kind: 'telegram', cloud: true, agent: 'kaby', label: L('lcKabyTg'), sub: tg.sub, state: st(v.telegram.state === 'linked', tg.key), muted: v.telegram.state === 'linked' && v.telegram.paused === true, ...(v.telegram.state === 'linked' && v.telegram.blocked === true ? { status: ['err', L('lcBlocked')] } : {}) },
+          { id: 'k-whatsapp', kind: 'whatsapp', cloud: true, agent: 'kaby', label: L('lcKabyWa'), sub: wa.sub, state: st(v.whatsapp.state === 'linked', wa.key), muted: v.whatsapp.state === 'linked' && v.whatsapp.paused === true, ...(v.whatsapp.state === 'linked' && v.whatsapp.broken === true ? { status: ['off', L('lcOffline')] } : {}) },
         ]
       }
 
@@ -957,163 +1002,310 @@ window.__ModuleLoader__.load({
         } catch (e) { /* no slots: no tile */ }
         return null
       }
-      const LocalConnect = (props) => {
-        const [list, setList] = React.useState(null)
-        // The row shown on the right outlives the page (back from another Settings page, the same one is open).
-        const [sel, setSelState] = React.useState(typeof state.lcSel === 'string' ? state.lcSel : '')
-        const setSel = (id) => { state.lcSel = id; setSelState(id) }
-        // On a phone the details are under the list: a tap on a connection brings them into view.
-        const showDetail = () => setTimeout(() => {
-          try {
-            if (!window.matchMedia('(max-width:600px)').matches) return
-            const d = document.querySelector('[data-kb="kybernos-kyber-lc-detail"]')
-            if (d !== null) d.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
-          } catch (e) { /* it stays where it is */ }
-        }, 60)
-        // The kind of connection the person asked to order in their account (« mail » or « phone »): the line that says where, under the tiles.
-        const [ordering, setOrdering] = React.useState('')
-        const [busy, setBusy] = React.useState(false)
-        const [err, setErr] = React.useState('')
-        const [token, setToken] = React.useState('')
-        const [confirm, setConfirm] = React.useState(false)
-        const [query, setQuery] = React.useState('')
-        const [filter, setFilter] = React.useState('all')
-        const [page, setPage] = React.useState(0)
-        // The tile whose own panel is open under the grid (the {NAME} app, another browser, Kaby MCP), '' for none. It outlives the page like the selected row.
-        const [panel, setPanelState] = React.useState(typeof state.lcPanel === 'string' ? state.lcPanel : '')
-        const setPanel = (k) => { state.lcPanel = k; setPanelState(k) }
-        const read = async () => { const j = await readJson(LC_ROUTE); if (j !== null && j.ok === true && Array.isArray(j.list)) setList(j.list) }
-        const moving = Array.isArray(list) && list.some((c) => LC_MOVING.indexOf(c.state) >= 0)
-        React.useEffect(() => {
-          void read()
-          // Every 2 s while one moves (a WhatsApp scan code changes every 20 s or so), every 8 s otherwise.
-          const id = setInterval(() => { if (document.visibilityState !== 'hidden') void read() }, moving ? 2000 : 8000)
-          return () => clearInterval(id)
-        }, [moving])
-        const view = props !== undefined && props !== null ? props.view : null
-        // The account's two doors are drawn at once; this computer's connections join them when the host answered.
-        if (list === null && cloudConns(view).length === 0) return null
-        const local = list === null ? [] : list
-        const every = local.concat(cloudConns(view))
-        const cur = every.find((c) => c.id === sel) || every[0] || null
-        const act = async (body) => {
-          setBusy(true)
-          setErr('')
-          const j = await lcPost(Object.assign({ id: cur === null ? '' : cur.id }, body))
-          setBusy(false)
-          if (j.ok === true && Array.isArray(j.list)) { setList(j.list); return j }
-          setErr(j.error === 'token_refused' ? 'ownRefused' : j.error === 'bad_token' ? 'ownBad' : j.error === 'already_linked' ? 'lcTwin' : 'ownErr')
-          void read()
-          return j
-        }
+      // ═══ Kybernos Connect: one list of connections, and a side panel for everything else (owner's mock-up v3, 2026-12-23) ═══
+      // The page's own state lives in the store, so that another page can open a panel here (`connectSeam.add`).
+      const lc0 = () => ({ panel: '', via: '', from: '', busy: false, err: '', said: '', token: '', confirm: false, who: false, pick: '', query: '', filter: 'all', all: false, fresh: '' })
+      state.lc = Object.assign({ list: null, agents: [], doorAt: null }, lc0())
+      const lcSet = (o) => { Object.assign(state.lc, o); emit() }
+      /** Opens a panel; what was being typed or asked in the previous one is dropped. `via` is where « back » goes. */
+      const lcOpen = (panel, o) => lcSet(Object.assign({ panel, via: '', err: '', said: '', token: '', confirm: false, who: false, pick: '', fresh: '' }, panel === '' ? { from: '' } : {}, o))
+      const lcTake = (j) => { if (j === null || typeof j !== 'object' || j.ok !== true || !Array.isArray(j.list)) return false; state.lc.list = j.list; if (Array.isArray(j.agents)) state.lc.agents = j.agents; emit(); return true }
+      const lcRead = async () => { lcTake(await readJson(LC_ROUTE)) }
+      const LC_ERR = { token_refused: 'ownRefused', bad_token: 'ownBad', already_linked: 'lcTwin', too_many: 'lcTooMany' }
+      const lcAct = async (body) => {
+        lcSet({ busy: true, err: '', said: '' })
+        const j = await lcPost(body)
+        state.lc.busy = false
+        if (lcTake(j)) return j
+        lcSet({ err: LC_ERR[j.error] || 'ownErr' })
+        void lcRead()
+        return j
+      }
+      /** Never linked: added, then left. They are not connections yet, so they are one line above the list and the next « bot of yours » takes one back. */
+      const lcDraft = (c) => c.state === 'off' && !(typeof c.was === 'string' && c.was !== '')
+      const lcAdd = async (kind) => {
+        const { from, list } = state.lc
+        const old = (list || []).find((c) => c.kind === kind && lcDraft(c))
+        let id = old === undefined ? '' : old.id
+        if (id === '') { const j = await lcAct({ add: kind }); if (j.ok !== true) return; id = j.id }
+        // Added from an agent's own page: it is that agent's from the start, whatever step the person stops at.
+        if (from !== '' && from !== 'kaby') await lcAct({ id, agent: from })
+        lcOpen(id, { via: kind === 'telegram' ? 'tg' : 'wa', fresh: id })
+      }
+      const lcRemove = async (ids) => { for (const id of ids) { const j = await lcAct({ id, remove: true }); if (j.ok !== true) return } lcOpen('') }
+      const lcSayWho = async (c) => {
+        const pick = state.lc.pick === '' ? (c.agentGone === true ? 'kaby' : c.agent) : state.lc.pick
+        if (pick !== c.agent) { const j = await lcAct({ id: c.id, agent: pick }); if (j.ok !== true) return }
+        lcSet({ who: false, pick: '', fresh: '', said: L('lcSaidWho', { who: lcAgentName(pick) }) })
+      }
+      const lcAgentName = (id) => { if (id === 'kaby') return NAME; const a = state.lc.agents.find((x) => x.id === id); return a === undefined ? id : a.name }
+
+      /** Where a row stands, as the list says it: a tone and one or two words. */
+      const lcStatus = (c) => {
+        if (c.status !== undefined) return c.status
+        if (c.state === 'ready') return lcMuted(c) ? ['wait', L('mutePaused')] : ['ok', L('lcLinked')]
+        if (c.state === 'off') return ['off', L(lcDraft(c) ? 'lcToSet' : 'lcCut')]
+        if (c.state === 'error') return c.error === 'token_refused' || c.error === 'logged_out' ? ['err', L('lcCut')] : c.error === 'network' ? ['off', L('lcOffline')] : ['err', L('lcProblem')]
+        return ['wait', L('lcToSet')]
+      }
+      const Status = ({ of }) => { const [tone, word] = lcStatus(of); return h('span', { className: 'kbky-st ' + tone }, h('i', { 'aria-hidden': 'true' }), word) }
+
+      /** The phones linked to this computer, as one row; none, no row (they are added from « New connection »). */
+      const phoneRow = () => {
+        const r = state.remote
+        const u = remoteUi()
+        if (r === null || u === null || typeof u.Phone !== 'function' || !Array.isArray(r.devices) || r.devices.length === 0) return []
+        const status = r.enabled === false ? ['off', L('lcOffWord')] : r.entitled === false && r.connected !== false ? ['wait', L('lcNotInPlan')] : r.devices.some((d) => d.online === true) ? ['ok', L('lcLinked')] : ['off', L('lcOffline')]
+        return [{ id: 'app', kind: 'app', agent: 'kaby', state: 'ready', label: L('lcAppRow', { NAME }), sub: L('lcAppRowSub'), status }]
+      }
+      /** The door for other assistants, once one of them has called. */
+      const doorRow = () => (Number.isFinite(state.lc.doorAt) && doorPage() !== null ? [{ id: 'mcp', kind: 'mcp', agent: 'kaby', state: 'ready', label: L('lcMcp', { NAME }), sub: L('lcMcpRowSub', { NAME }), status: ['ok', L('lcLinked')] }] : [])
+      /** Every row of the list: the account's two doors, this computer's bots and numbers, the phones, the other assistants. */
+      const lcRows = (v) => cloudConns(v).filter((c) => c.state !== 'off').concat((state.lc.list || []).filter((c) => !lcDraft(c)), phoneRow(), doorRow())
+      const lcRowSub = (c) => (c.cloud === true ? (c.kind === 'whatsapp' ? L('beta') + ' · ' : '') + (c.state === 'ready' ? L('lcEven') : c.sub) : typeof c.sub === 'string' ? c.sub
+        : (c.kind === 'whatsapp' ? L('beta') + ' · ' : '') + (c.state === 'ready' ? L('lcWhileOn') : c.state === 'off' ? L('lcCutSub') : lcSub(c)))
+
+      /** An agent's round mark: its initial on its own colour; {NAME} in the Kybernos orange. */
+      const Av = ({ id, name, size }) => {
+        const a = state.lc.agents.find((x) => x.id === id)
+        return h('span', { className: 'kbky-who-av', 'aria-hidden': 'true', style: Object.assign({ width: size || 26, height: size || 26 }, id === 'kaby' ? {} : { background: 'color-mix(in srgb,' + (a !== undefined && a.color ? a.color : '#5059d6') + ' 72%,#000)' }) }, String(name).trim().slice(0, 1).toUpperCase())
+      }
+
+      /** « Who answers here? »: {NAME}, then the agents and teams of Agent Team. One at a time. */
+      const WhoRadios = ({ c }) => {
+        const cur = state.lc.pick !== '' ? state.lc.pick : c.agentGone === true ? 'kaby' : c.agent
+        const all = [{ id: 'kaby', name: NAME, sub: L('lcKabySub') }].concat(state.lc.agents.map((a) => ({ id: a.id, name: a.name, sub: a.members > 1 ? L('lcTeamOf', { n: a.members }) : L('lcOneAgent') })))
+        return h('div', { className: 'kbky-pick' },
+          h('div', { className: 'kbky-radios', role: 'radiogroup', 'aria-label': L('lcWhoQ'), 'data-kb': 'kybernos-kyber-lc-who' },
+            all.map((a) => h('button', { key: a.id, type: 'button', role: 'radio', 'aria-checked': String(a.id === cur), className: 'kbky-radio', 'data-kb': 'kybernos-kyber-lc-who-' + a.id, onClick: () => lcSet({ pick: a.id }) },
+              h(Av, { id: a.id, name: a.name }), h('span', { className: 'kbky-ta' }, h('b', null, a.name), h('span', null, a.sub)), h('span', { className: 'kbky-dot', 'aria-hidden': 'true' })))),
+          all.length === 1 ? h('p', { className: 'kbky-line' }, L('lcNoTeams')) : null)
+      }
+
+      /** The steps of a link, as a thin bar: which one this is. */
+      const Steps = ({ n, of }) => h('div', { className: 'kbky-prog', role: 'img', 'aria-label': L('lcStep', { n, of }), 'data-kb': 'kybernos-kyber-lc-steps' }, Array.from({ length: of }, (_, i) => h('i', { key: i, className: i < n ? 'on' : '' })))
+      const lcStepOf = (c) => (c.kind === 'telegram' ? (c.state === 'ready' ? 3 : c.state === 'waiting_owner' ? 2 : 1) : (c.state === 'ready' ? 4 : c.state === 'waiting_owner' ? 3 : c.state === 'qr' ? 2 : 1))
+      const lcError = () => (state.lc.err === '' ? null : h('p', { className: 'kbky-err', role: 'alert', 'data-kb': 'kybernos-kyber-own-error' }, L(state.lc.err)))
+      const Said = () => (state.lc.said === '' ? null : h('p', { className: 'kbky-said', role: 'status', 'data-kb': 'kybernos-kyber-lc-said' }, Ic('check', 16), state.lc.said))
+      const PanelTop = ({ c, title, sub }) => h('div', { className: 'kbky-lctop' }, BRAND[c.kind === 'app' ? 'kabyapp' : c.kind](44),
+        h('span', { className: 'kbky-lctext' }, h('span', { className: 'kbky-lctitle' }, title), h('span', { className: 'kbky-lcsub' }, sub)), h(Status, { of: c }))
+
+      /** One of this computer's bots or numbers: the steps of its link, then its messages, who answers, where it runs, and the way out. */
+      const LocalPanel = ({ c }) => {
+        const s = state.lc
+        const who = lcAgent(c)
+        const fresh = s.fresh === c.id
+        const act = (body) => lcAct(Object.assign({ id: c.id }, body))
         const ui = {
-          busy, token, setToken: (t) => { setToken(t); setErr('') }, act,
+          busy: s.busy, token: s.token, setToken: (t) => lcSet({ token: t, err: '' }), act,
           link: async (given) => {
-            const t = (typeof given === 'string' ? given : token).trim()
-            if (!OWN_TOKEN.test(t)) { setErr('ownBad'); return }
+            const t = (typeof given === 'string' ? given : state.lc.token).trim()
+            if (!OWN_TOKEN.test(t)) { lcSet({ err: 'ownBad' }); return }
             const j = await act({ token: t })
-            setToken('')
+            lcSet({ token: '' })
             return j
           },
         }
-        const add = async (kind) => {
-          setBusy(true)
-          const j = await lcPost({ add: kind })
-          setBusy(false)
-          if (j.ok === true && Array.isArray(j.list)) { setList(j.list); setSel(j.id); setConfirm(false); setErr('') }
+        const top = h(PanelTop, { c, title: lcName(c), sub: (c.kind === 'telegram' ? 'Telegram' : 'WhatsApp · ' + L('beta')) + ' · ' + L('lcHere') })
+        const wrap = (...kids) => h('section', { className: 'kbky-lcdetail', 'data-kb': 'kybernos-kyber-lc-detail', 'data-state': c.state, 'aria-label': lcName(c) }, top, ...kids)
+        const total = (c.kind === 'telegram' ? 2 : 3) + (fresh ? 1 : 0)
+        if (s.who || (fresh && c.state === 'ready')) {
+          return wrap(fresh ? h(Steps, { n: total, of: total }) : null, h('h3', { className: 'kbky-steph' }, L('lcWhoQ')), h('p', { className: 'kbky-line' }, L('lcWhoSub')), h(WhoRadios, { c }), lcError(),
+            h('div', { className: 'kbky-actions' }, h(Btn, { kb: 'kybernos-kyber-lc-who-save', go: true, disabled: s.busy, onClick: () => { void lcSayWho(c) } }, L(fresh ? 'lcFinish' : 'lcSave')),
+              fresh ? null : h(Btn, { kb: 'kybernos-kyber-lc-who-cancel', onClick: () => lcSet({ who: false, pick: '' }) }, L('cancel'))))
         }
-        const remove = async () => { const j = await act({ remove: true }); setConfirm(false); if (j.ok === true) setSel('') }
-        // The picker is always on the page (it used to hide behind « + Add a connection »): the two kinds that live on this computer, the two that come with the
-        // account (ordered in My account, the server's part), and the two that are not there yet.
-        // The phone app is not a channel: it opens this computer, so it lives under « Your devices » above (kybernos-mobile's section).
-        // Batch 5 item 4 (owner, 2026-12-08): the devices that open this computer (the {NAME} app, another browser) and Kaby MCP are tiles of the same grid; their
-        // detail opens under the grid on a click, like the others. Their cards are kybernos-mobile's and kybernos-door's own, read at render time: a tile whose
-        // bundle is not loaded is not drawn.
-        const remote = remoteUi()
-        const door = doorPage()
-        const panels = [].concat(remote !== null && typeof remote.Phone === 'function' ? [['kabyapp', L('lcApp', { NAME }), 'panel']] : [],
-          remote !== null && typeof remote.Browsers === 'function' ? [['browser', L('lcBrowsers'), 'panel']] : [],
-          door !== null ? [['mcp', L('lcMcp', { NAME }), 'panel']] : [])
-        const kinds = panels.concat([['telegram', 'Telegram', ''], ['whatsapp', 'WhatsApp', ''], ['mail', L('lcMail'), 'order'], ['phone', L('lcPhone'), 'order'], ['wechat', 'WeChat', 'soon'], ['imessage', 'iMessage', 'soon']])
-        const tips = { kabyapp: L('lcAppTip', { NAME }), browser: L('lcBrowsersTip'), mcp: L('lcMcpTip', { NAME }) }
-        const pickKind = (k, how) => { if (how === 'panel') { setOrdering(''); setPanel(panel === k ? '' : k) } else if (how === 'order') { setPanel(''); setOrdering(ordering === k ? '' : k) } else { setPanel(''); void add(k) } }
-        const open = kinds.some((x) => x[0] === panel && x[2] === 'panel') ? panel : ''
-        const panelBody = open === 'kabyapp' && remote !== null && typeof remote.Phone === 'function' ? h(remote.Phone)
-          : open === 'browser' && remote !== null && typeof remote.Browsers === 'function' ? h(remote.Browsers)
-            : open === 'mcp' && door !== null ? h(door) : null
-        const panelView = open === '' ? null : h('section', { className: 'kbky-lcpanel', 'data-kb': 'kybernos-kyber-lc-panel', 'data-panel': open, 'aria-label': (kinds.find((x) => x[0] === open) || ['', ''])[1] },
-          h('div', { className: 'kbky-lctop' }, BRAND[open](36),
-            h('span', { className: 'kbky-lctext' }, h('span', { className: 'kbky-lctitle' }, (kinds.find((x) => x[0] === open) || ['', ''])[1]), h('span', { className: 'kbky-lcsub' }, tips[open])),
-            h('button', { type: 'button', className: 'kbky-link', 'data-kb': 'kybernos-kyber-lc-panel-close', onClick: () => setPanel('') }, L('lcPanelClose'))),
-          panelBody !== null ? panelBody : h('p', { className: 'kbky-note' }, L('lcPanelGone')))
-        const picker = h('section', { className: 'kbky-lcadd', 'aria-label': L('lcWhich'), 'data-kb': 'kybernos-kyber-lc-add' },
-          h('span', { className: 'kbky-lcaddt' }, h('span', { className: 'kbky-lcplus', 'aria-hidden': 'true' }, '+'), L('lcWhich'), h('span', { className: 'kbky-lcaddsub' }, L('lcWhichSub'))),
-          h('div', { className: 'kbky-lckinds' },
-            kinds.map(([k, label, how]) => h('button', { key: k, type: 'button', title: tips[k], className: 'kbky-lckind' + (ordering === k || panel === k ? ' on' : '') + (how === 'panel' ? ' dev' : ''), 'aria-expanded': how === 'panel' ? (panel === k ? 'true' : 'false') : undefined, disabled: how === 'soon' || (how === '' && busy), 'aria-pressed': how === 'order' ? (ordering === k ? 'true' : 'false') : undefined, 'data-kb': 'kybernos-kyber-lc-add-' + k, onClick: () => pickKind(k, how) },
-              BRAND[k](22), h('span', null, label), how === 'panel' ? (k === 'mcp' ? h('span', { className: 'kbky-note' }, '') : [h('span', { key: 'tag', className: 'kbky-note', 'data-kb': 'kybernos-kyber-lc-remote-tag' }, L('lcDevicesTag')),
-                k === 'kabyapp' && remote !== null && typeof remote.PhoneState === 'function' ? h('span', { key: 'st', className: 'kbky-lcstate' }, h(remote.PhoneState)) : null]) : how === 'order' ? h('span', { className: 'kbky-note', title: L('lcOrderTag') }, L('lcOrderShort')) : (how === 'soon' ? h('span', { className: 'kbky-note' }, L('soon')) : null)))),
-          ordering !== '' ? h('div', { className: 'kbky-lcorder', role: 'status', 'data-kb': 'kybernos-kyber-lc-order' },
-            h('span', null, L(ordering === 'mail' ? 'lcOrderMail' : 'lcOrderTel')),
-            h(Btn, { kb: 'kybernos-kyber-lc-order-go', primary: true, onClick: () => { void openAccount(ordering === 'mail' ? 'email' : 'phone') } }, L('lcOrderGo'))) : null)
-        const head = h('div', { className: 'kbky-lchead' }, h('h3', { className: 'kbky-glabel' }, L('lcTileConn')))
-        if (every.length === 0) {
-          return h('div', { className: 'kbky-group', 'data-kb': 'kybernos-kyber-local' }, head, picker, panelView,
-            h('p', { className: 'kbky-note', 'data-kb': 'kybernos-kyber-lc-empty' }, L('lcEmpty')))
-        }
-        const hit = lcFilter(every, filter, query)
-        const pages = Math.max(1, Math.ceil(hit.length / LC_PER))
-        const pg = Math.min(page, pages - 1)
-        const shown = hit.slice(pg * LC_PER, pg * LC_PER + LC_PER)
-        const groups = LC_KINDS.map((k) => ({ k, n: hit.filter((c) => c.kind === k).length, items: shown.filter((c) => c.kind === k) })).filter((g) => g.items.length > 0)
-        const chips = [['all', L('lcAll')], ['telegram', 'Telegram'], ['whatsapp', 'WhatsApp'], ['todo', L('lcToSet')]]
-        const nav = h('nav', { className: 'kbky-lclist', 'aria-label': L('lcH') },
-          every.length > LC_PER ? h('input', { className: 'kbky-input kbky-lcsearch', type: 'search', value: query, placeholder: L('lcSearch'), 'aria-label': L('lcSearch'), 'data-kb': 'kybernos-kyber-lc-search', onChange: (e) => { setQuery(e.target.value); setPage(0) } }) : null,
-          every.length > LC_PER ? h('div', { className: 'kbky-lcchips', role: 'group', 'aria-label': L('lcFilter') },
-            chips.map(([id, label]) => h('button', { key: id, type: 'button', className: 'kbky-lcchipbtn' + (filter === id ? ' on' : ''), 'aria-pressed': filter === id ? 'true' : 'false', 'data-kb': 'kybernos-kyber-lc-filter-' + id, onClick: () => { setFilter(id); setPage(0) } }, label + ' · ' + every.filter((c) => lcMatch(c, id)).length))) : null,
-          hit.length === 0 ? h('p', { className: 'kbky-note', 'data-kb': 'kybernos-kyber-lc-none' }, L('lcNone')) : null,
-          groups.map((g) => h('div', { key: g.k, className: 'kbky-lcgroup' },
-            h('span', { className: 'kbky-lcglabel' }, lcKindWord(g.k) + ' (' + g.n + ')'),
-            g.items.map((c) => h('button', { key: c.id, type: 'button', className: 'kbky-lcitem' + (cur !== null && c.id === cur.id ? ' sel' : ''), 'aria-current': cur !== null && c.id === cur.id ? 'true' : undefined, 'data-kb': 'kybernos-kyber-lc-item', 'data-id': c.id, onClick: () => { setSel(c.id); setConfirm(false); setErr(''); setToken(''); showDetail() } },
-              BRAND[lcBrand(c.kind)](26),
-              h('span', { className: 'kbky-lctext' }, h('span', { className: 'kbky-lcname' }, lcName(c)), h('span', { className: 'kbky-lcsub' }, (c.cloud === true ? L('lcAccount') : L('lcHere')) + (lcMuted(c) ? ' · ' + L('mutePaused') : ''))),
-              h('span', { className: 'kbky-lcdot ' + lcDot(c), role: 'img', 'aria-label': lcSub(c) }))))),
-          pages > 1 ? h('div', { className: 'kbky-lcpager', 'data-kb': 'kybernos-kyber-lc-pager' },
-            h('span', null, L('lcRange', { a: String(pg * LC_PER + 1), b: String(pg * LC_PER + shown.length), n: String(hit.length) })),
-            h('span', { className: 'kbky-lcpagebtns' },
-              h('button', { type: 'button', className: 'kbky-lcpage', 'aria-label': L('lcPrev'), disabled: pg === 0, 'data-kb': 'kybernos-kyber-lc-prev', onClick: () => setPage(pg - 1) }, '‹'),
-              h('span', null, (pg + 1) + ' / ' + pages),
-              h('button', { type: 'button', className: 'kbky-lcpage', 'aria-label': L('lcNext'), disabled: pg >= pages - 1, 'data-kb': 'kybernos-kyber-lc-next', onClick: () => setPage(pg + 1) }, '›'))) : null,
-          h('div', { className: 'kbky-lcgroup' }, h('span', { className: 'kbky-lcglabel' }, L('soon')),
-            h('div', { className: 'kbky-lcsoon' }, BRAND.wechat(18), h('span', null, 'WeChat'), BRAND.imessage(18), h('span', null, 'iMessage · ' + L('imMac')))))
-        const cloudDetail = cur !== null && cur.cloud === true ? h('section', { className: 'kbky-lcdetail', 'data-kb': 'kybernos-kyber-lc-detail', 'data-state': cur.state, 'aria-label': lcName(cur) },
-          h('div', { className: 'kbky-lctop' }, BRAND[lcBrand(cur.kind)](36),
-            h('span', { className: 'kbky-lctext' }, h('span', { className: 'kbky-lctitle' }, lcName(cur)), h('span', { className: 'kbky-lcsub' }, (cur.kind === 'telegram' ? 'Telegram' : 'WhatsApp · ' + L('beta')) + ' · ' + L('lcAccount'))),
-            h('span', { className: 'kbky-lcchip ' + lcDot(cur) }, cur.state === 'ready' ? L('lcLinked') : cur.state === 'off' ? L('lcToSet') : cur.state === 'error' ? L('lcProblem') : L('lcOnWay'))),
-          h('div', { className: 'kbky-chlist kbky-collist' }, cur.kind === 'telegram' ? telegramChanRow(view) : whatsappChanRow(view),
-            cloudMute(view, cur.kind), h(ChannelPanel, { view, channel: cur.kind })),
-          h('div', { className: 'kbky-does', 'data-kb': 'kybernos-kyber-column-rights' }, h('b', null, L('doesK')), h('span', null, L('msgDoes')), h('b', null, L('neverK')), h('span', null, L('msgNever'))),
-          h('p', { className: 'kbky-lcagent', 'data-kb': 'kybernos-kyber-lc-agent' }, L('lcAgent', { agent: NAME }))) : null
-        const detail = cur === null ? null : cur.cloud === true ? cloudDetail : h('section', { className: 'kbky-lcdetail', 'data-kb': 'kybernos-kyber-lc-detail', 'data-state': cur.state, 'aria-label': lcName(cur) },
-          h('div', { className: 'kbky-lctop' }, BRAND[lcBrand(cur.kind)](36),
-            h('span', { className: 'kbky-lctext' }, h('span', { className: 'kbky-lctitle' }, lcName(cur)), h('span', { className: 'kbky-lcsub' }, (cur.kind === 'telegram' ? 'Telegram' : 'WhatsApp · ' + L('beta')) + ' · ' + L('lcHere'))),
-            h('span', { className: 'kbky-lcchip ' + lcDot(cur) }, cur.state === 'ready' ? L('lcLinked') : cur.state === 'off' ? L('lcToSet') : cur.state === 'error' ? L('lcProblem') : L('lcOnWay'))),
-          cur.kind === 'telegram' ? lcTelegram(cur, ui) : lcWhatsApp(cur, ui),
-          cur.state === 'ready' || cur.muted === true ? h('div', { className: 'kbky-chlist kbky-collist' }, h(MuteRow, { kb: 'kybernos-kyber-lc-mute', muted: cur.muted === true, sub: L(cur.muted === true ? 'muteOff' : 'muteOn'),
-            right: h(Switch, { on: cur.muted !== true, disabled: busy, label: L('muteH'), kb: 'kybernos-kyber-lc-mute-switch', onClick: () => { void act({ muted: cur.muted !== true }) } }) })) : null,
-          err !== '' ? h('p', { className: 'kbky-err', role: 'alert', 'data-kb': 'kybernos-kyber-own-error' }, L(err)) : null,
-          h('p', { className: 'kbky-lcagent', 'data-kb': 'kybernos-kyber-lc-agent' }, L('lcAgent', { agent: lcAgent(cur) })),
-          h('details', { className: 'kbky-lcadv' }, h('summary', null, L('lcAdv')),
-            h('fieldset', { disabled: true, className: 'kbky-lcwhere' }, h('legend', null, L('lcWhere')),
-              h('label', { className: 'on' }, h('input', { type: 'radio', name: 'kbky-where-' + cur.id, checked: true, readOnly: true }), h('span', null, h('b', null, L('lcHere')), ' · ', L('lcHereSub'))),
-              h('label', null, h('input', { type: 'radio', name: 'kbky-where-' + cur.id, checked: false, readOnly: true }), h('span', null, L('lcShared') + ' · ' + L('soon'))),
-              h('label', null, h('input', { type: 'radio', name: 'kbky-where-' + cur.id, checked: false, readOnly: true }), h('span', null, L('lcCloud') + ' · ' + L('soon'))))),
-          confirm
+        const linked = c.state === 'ready' || (c.state === 'error' && c.error !== 'token_refused')
+        const moving = !linked
+        return wrap(moving ? h(Steps, { n: Math.min(lcStepOf(c), total), of: total }) : null, h(Said),
+          c.kind === 'telegram' ? lcTelegram(c, ui) : lcWhatsApp(c, ui),
+          lcError(),
+          // While it is being linked for the first time nothing else is asked: who answers is the last step.
+          fresh ? null : h('div', { className: 'kbky-chlist kbky-collist' },
+            c.state === 'ready' || c.muted === true ? h(MuteRow, { kb: 'kybernos-kyber-lc-mute', muted: c.muted === true, who, sub: L(c.muted === true ? 'muteOff' : 'muteOn', { who }),
+              right: h(Switch, { on: c.muted !== true, disabled: s.busy, label: L('muteH', { who }), kb: 'kybernos-kyber-lc-mute-switch', onClick: () => { void act({ muted: c.muted !== true }) } }) }) : null,
+            h(ChanRow, { kb: 'kybernos-kyber-lc-agent', stateKey: c.agentGone === true ? 'gone' : 'on', mark: null, name: L('lcAnswers', { who }), warn: c.agentGone === true, sub: L(c.agentGone === true ? 'lcGone' : who === NAME ? 'lcAnswersKaby' : 'lcAnswersTeam', { NAME }),
+              right: h(Btn, { kb: 'kybernos-kyber-lc-agent-change', disabled: s.busy, onClick: () => lcSet({ who: true, pick: '', err: '', said: '' }) }, L('lcChange')) })),
+          fresh ? null : h('details', { className: 'kbky-lcadv' }, h('summary', null, L('lcWhere')),
+            h('fieldset', { disabled: true, className: 'kbky-lcwhere' }, h('legend', { className: 'kbky-hide' }, L('lcWhere')),
+              h('label', { className: 'on' }, h('input', { type: 'radio', name: 'kbky-where-' + c.id, checked: true, readOnly: true }), h('span', null, h('b', null, L('lcHere')), ' · ', L('lcHereSub'))),
+              h('label', null, h('input', { type: 'radio', name: 'kbky-where-' + c.id, checked: false, readOnly: true }), h('span', null, L('lcShared') + ' · ' + L('soon'))),
+              h('label', null, h('input', { type: 'radio', name: 'kbky-where-' + c.id, checked: false, readOnly: true }), h('span', null, L('lcCloud') + ' · ' + L('soon'))))),
+          s.confirm
             ? h('div', { className: 'kbky-panel', 'data-kb': 'kybernos-kyber-lc-confirm' }, h('p', { className: 'kbky-line' }, L('lcRemoveQ')),
               h('div', { className: 'kbky-actions' },
-                h(Btn, { kb: 'kybernos-kyber-lc-remove-yes', danger: true, disabled: busy, onClick: () => { void remove() } }, L('lcRemove')),
-                h('button', { type: 'button', className: 'kbky-link', onClick: () => setConfirm(false) }, L('cancel'))))
-            : h('div', { className: 'kbky-actions' }, h(Btn, { kb: 'kybernos-kyber-lc-remove', danger: true, disabled: busy, onClick: () => setConfirm(true) }, L('lcRemove'))))
-        return h('div', { className: 'kbky-group', 'data-kb': 'kybernos-kyber-local' }, head, picker, panelView, h(LcDash, { list: every }), h('div', { className: 'kbky-lc' }, nav, detail))
+                h(Btn, { kb: 'kybernos-kyber-lc-remove-yes', danger: true, disabled: s.busy, onClick: () => { void lcRemove([c.id]) } }, L('lcRemove')),
+                h(Btn, { kb: 'kybernos-kyber-lc-remove-no', onClick: () => lcSet({ confirm: false }) }, L('cancel'))))
+            : h('div', { className: 'kbky-actions' },
+              linked ? h(Btn, { kb: 'kybernos-kyber-lc-off', disabled: s.busy, onClick: () => { void act({ off: true }).then((j) => { if (j.ok === true) lcSet({ said: L('lcSaidOff') }) }) } }, L('lcUnlink')) : null,
+              h(Btn, { kb: 'kybernos-kyber-lc-remove', danger: true, disabled: s.busy, onClick: () => lcSet({ confirm: true }) }, L('lcRemove'))))
+      }
+
+      /** One of the account's two doors, always {NAME}'s: its row and its code, its pause, and what it can and cannot do. */
+      const CloudPanel = ({ v, kind }) => {
+        const c = cloudConns(v).find((x) => x.kind === kind)
+        if (c === undefined) return h('p', { className: 'kbky-note' }, L(v === null ? 'loading' : v.kind))
+        return h('section', { className: 'kbky-lcdetail', 'data-kb': 'kybernos-kyber-lc-detail', 'data-state': c.state, 'aria-label': lcName(c) },
+          h(PanelTop, { c, title: lcName(c), sub: (kind === 'telegram' ? 'Telegram' : 'WhatsApp · ' + L('beta')) + ' · ' + L('lcAccount') }),
+          h('div', { className: 'kbky-chlist kbky-collist' }, kind === 'telegram' ? telegramChanRow(v) : whatsappChanRow(v),
+            h(ChannelPanel, { view: v, channel: kind }), cloudMute(v, kind),
+            h(ChanRow, { kb: 'kybernos-kyber-lc-agent', stateKey: 'on', mark: null, name: L('lcAnswers', { who: NAME }), sub: L(kind === 'telegram' ? 'lcOwnTg' : 'lcOwnWa', { NAME }) })),
+          h('div', { className: 'kbky-does', 'data-kb': 'kybernos-kyber-column-rights' }, h('b', null, L('doesK')), h('span', null, L('msgDoes')), h('b', null, L('neverK')), h('span', null, L('msgNever'))),
+          h('span', { className: 'kbky-asks', 'data-kb': 'kybernos-kyber-column-tag' }, L('kabyTag')))
+      }
+
+      const Item = ({ kb, brand, name, sub, extra, onClick }) => h('button', { type: 'button', className: 'kbky-item', 'data-kb': kb, onClick }, BRAND[brand](34),
+        h('span', { className: 'kbky-lctext' }, h('b', null, name), h('span', { className: 'kbky-lcsub' }, sub)), extra === undefined ? null : extra, Ic('chev', 16))
+      /** « New connection »: what can be connected, by what it is for. A line whose bundle is not loaded is not drawn. */
+      const AddPanel = () => {
+        const u = remoteUi()
+        const go = (panel) => () => lcOpen(panel, { via: 'new' })
+        const group = (title, items, kb) => { const l = items.filter((x) => x !== null); return l.length === 0 ? null : h('div', { className: 'kbky-items' }, h('h3', { className: 'kbky-glabel', 'data-kb': kb }, title), l) }
+        const item = (k, brand, name, sub, panel, extra) => h(Item, { key: k, kb: 'kybernos-kyber-lc-add-' + k, brand, name, sub, extra, onClick: go(panel) })
+        const team = state.lc.from !== '' && state.lc.from !== 'kaby'
+        return h('div', { className: 'kbky-lcadd', 'data-kb': 'kybernos-kyber-lc-add' },
+          group(team ? L('lcTalkTo', { who: lcAgentName(state.lc.from) }) : L('lcTalk'), [
+            item('telegram', 'telegram', 'Telegram', L('lcTgSub'), 'tg'), item('whatsapp', 'whatsapp', 'WhatsApp', L('beta'), 'wa'),
+            team ? null : item('mail', 'mail', L('lcMail'), L('lcMailSub'), 'mail'), team ? null : item('phone', 'phone', L('lcPhone'), L('lcPhoneSub'), 'phone')]),
+          team ? null : group(L('lcOpenHere'), [
+            u !== null && typeof u.Phone === 'function' ? item('kabyapp', 'kabyapp', L('lcPhoneDev'), L('lcPhoneDevSub', { NAME }), 'app', typeof u.PhoneState === 'function' ? h('span', { className: 'kbky-lcstate' }, h(u.PhoneState)) : undefined) : null,
+            u !== null && typeof u.Browsers === 'function' ? item('browser', 'browser', L('lcBrowsers'), L('lcBrowsersSub'), 'browser') : null], 'kybernos-kyber-lc-remote-tag'),
+          team || doorPage() === null ? null : group(L('lcOtherAi', { NAME }), [item('mcp', 'mcp', L('lcMcp', { NAME }), 'Claude Code, Codex, Cursor…', 'mcp')]),
+          h('p', { className: 'kbky-lcsoon' }, L('soon'), h('span', { 'data-kb': 'kybernos-kyber-lc-add-wechat' }, BRAND.wechat(16), 'WeChat'), h('span', { 'data-kb': 'kybernos-kyber-lc-add-imessage' }, BRAND.imessage(16), 'iMessage (' + L('imMac') + ')')))
+      }
+      /** Telegram or WhatsApp: {NAME}'s own (with the account) or one of the person's (on this computer, for any agent). */
+      const ChoicePanel = ({ v, kind }) => {
+        const wa = kind === 'whatsapp'
+        const c = cloudConns(v).find((x) => x.kind === kind)
+        const out = v !== null && v.kind === 'signedOut'
+        const team = state.lc.from !== '' && state.lc.from !== 'kaby'
+        const linked = c !== undefined && c.state === 'ready'
+        const cloudId = wa ? 'k-whatsapp' : 'k-telegram'
+        const mine = async () => { lcOpen(cloudId, { via: wa ? 'wa' : 'tg' }); const d = c === undefined ? '' : (wa ? v.whatsapp : v.telegram).state; if (d === 'unlinked' && !slotOf(kind).starting && !pairLive(kind)) void pairStart(kind) }
+        const card = (kb, title, tag, points, disabled, onClick) => h('button', { type: 'button', className: 'kbky-choice', 'data-kb': kb, disabled, onClick }, h('span', { className: 'kbky-choiceh' }, h('b', null, title), tag === '' ? null : h('span', null, tag)), h('ul', null, points.map((p, i) => h('li', { key: i }, p))))
+        return h('div', { className: 'kbky-choices' },
+          card('kybernos-kyber-lc-kaby', L(wa ? 'lcKabyNum' : 'lcKabyBot', { NAME }), team ? L('lcAlwaysKaby', { NAME }) : linked ? L('lcAlready') : L('lcSimplest'),
+            [L('lcEven2'), L(wa ? 'lcWa24' : 'lcOneCode', { NAME }), L(out ? 'lcSignFirst' : 'lcWithAccount')], team || c === undefined, () => { void mine() }),
+          out && !team ? h('div', { className: 'kbky-actions' }, h(Btn, { kb: 'kybernos-kyber-lc-signin2', onClick: signIn }, L('lcSignIn'))) : null,
+          card('kybernos-kyber-lc-own', L(wa ? 'lcOwnNum' : 'lcOwnBot'), '', [L('lcAnyAgent', { NAME }), L('lcNoAccount'), L(wa ? 'lcSecond' : 'lcMinute')], state.lc.busy, () => { void lcAdd(kind) }),
+          lcError())
+      }
+      const OrderPanel = ({ kind }) => h('div', { className: 'kbky-lcorder', 'data-kb': 'kybernos-kyber-lc-order' }, BRAND[kind](44),
+        h('p', null, L(kind === 'mail' ? 'lcOrderMail' : 'lcOrderTel')),
+        h(Btn, { kb: 'kybernos-kyber-lc-order-go', go: true, onClick: () => { void openAccount(kind === 'mail' ? 'email' : 'phone') } }, L('lcOrderGo')))
+      const signIn = () => { try { window.dispatchEvent(new CustomEvent('kybernos-cloud:open')) } catch (e) { /* the account card is not mounted */ } }
+
+      /** The side panel: on the right of the page, the whole width on a phone. Escape or a click beside it closes it, and the focus goes back where it was. */
+      const Drawer = (props) => {
+        const box = React.useRef(null)
+        const back = props.onBack
+        React.useEffect(() => {
+          const before = document.activeElement
+          const onKey = (e) => {
+            const el = box.current
+            if (el === null) return
+            // The « Allow this … ? » card and the account's sheet are drawn above the panel: what is typed there is theirs.
+            if (document.activeElement !== null && document.activeElement !== document.body && !el.contains(document.activeElement)) return
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); lcOpen(''); return }
+            if (e.key !== 'Tab') return
+            const all = Array.from(el.querySelectorAll('a[href],button:not(:disabled),input:not(:disabled),summary,[tabindex="0"]')).filter((x) => x.getClientRects().length > 0)
+            if (all.length === 0) return
+            const i = all.indexOf(document.activeElement)
+            if (e.shiftKey ? i <= 0 : i === all.length - 1) { e.preventDefault(); all[e.shiftKey ? all.length - 1 : 0].focus() }
+          }
+          window.addEventListener('keydown', onKey, true)
+          return () => { window.removeEventListener('keydown', onKey, true); try { if (before !== null && before.isConnected) before.focus() } catch (e) { /* it left the page */ } }
+        }, [])
+        // Another panel took the place of the one that held the focus.
+        React.useEffect(() => {
+          const el = box.current
+          if (el === null) return
+          el.scrollTop = 0
+          if (!el.contains(document.activeElement)) { const x = el.querySelector('[data-kb="kybernos-kyber-lc-panel-close"]'); if (x !== null) x.focus({ preventScroll: true }) }
+        }, [props.panel])
+        return h('div', { className: 'kbky-back', onMouseDown: (e) => { if (e.target === e.currentTarget) lcOpen('') } },
+          h('div', { ref: box, className: 'kbky-side', role: 'dialog', 'aria-modal': 'true', 'aria-label': props.label, 'data-kb': 'kybernos-kyber-lc-panel', 'data-panel': props.panel },
+            h('div', { className: 'kbky-sideh' },
+              back === null ? null : h('button', { type: 'button', className: 'kbky-x', 'data-kb': 'kybernos-kyber-lc-back', 'aria-label': L('lcBack'), onClick: back }, Ic('back', 18)),
+              h('h2', null, props.title),
+              h('button', { type: 'button', className: 'kbky-x', 'data-kb': 'kybernos-kyber-lc-panel-close', 'aria-label': L('lcPanelClose'), onClick: () => lcOpen('') }, Ic('x', 18))),
+            props.children))
+      }
+      /** What the side panel holds: its title and its body; null when there is nothing (closed, or a connection that is gone). */
+      const lcPanelOf = (v) => {
+        const p = state.lc.panel
+        const u = remoteUi()
+        if (p === '') return null
+        if (p === 'new') return [state.lc.from !== '' && state.lc.from !== 'kaby' ? L('lcNewFor', { who: lcAgentName(state.lc.from) }) : L('lcWhich'), h(AddPanel)]
+        if (p === 'tg' || p === 'wa') return [L(p === 'wa' ? 'lcWhichWa' : 'lcWhichTg'), h(ChoicePanel, { v, kind: p === 'wa' ? 'whatsapp' : 'telegram' })]
+        if (p === 'mail' || p === 'phone') return [L(p === 'mail' ? 'lcMail' : 'lcPhone'), h(OrderPanel, { kind: p })]
+        if (p === 'k-telegram' || p === 'k-whatsapp') return [L('lcOne'), h(CloudPanel, { v, kind: p.slice(2) })]
+        if (p === 'app') return [L('lcAppRow', { NAME }), u !== null && typeof u.Phone === 'function' ? h(u.Phone) : h('p', { className: 'kbky-note' }, L('lcPanelGone'))]
+        if (p === 'browser') return [L('lcBrowsers'), u !== null && typeof u.Browsers === 'function' ? h(u.Browsers) : h('p', { className: 'kbky-note' }, L('lcPanelGone'))]
+        if (p === 'mcp') { const door = doorPage(); return [door !== null ? '' : L('lcMcp', { NAME }), door !== null ? h(door) : h('p', { className: 'kbky-note' }, L('lcPanelGone'))] }
+        const c = (state.lc.list || []).find((x) => x.id === p)
+        return c === undefined ? null : [L(state.lc.fresh === p ? (c.kind === 'telegram' ? 'lcOwnBot' : 'lcOwnNum') : 'lcOne'), h(LocalPanel, { c })]
+      }
+
+      const LC_PER = 6
+      /** The list, the search and the filters once it is long, or what to do first when it is empty. */
+      const ConnList = ({ rows }) => {
+        const s = state.lc
+        if (rows.length === 0) {
+          return h('div', { className: 'kbky-lcempty', 'data-kb': 'kybernos-kyber-lc-empty' }, h('span', { className: 'kbky-logos', 'aria-hidden': 'true' }, BRAND.telegram(38), BRAND.whatsapp(38), BRAND.kabyapp(38), BRAND.mcp(38)),
+            h('b', null, L('lcEmptyH')), h('p', { className: 'kbky-line' }, L('lcEmpty', { NAME })), h(NewButton))
+        }
+        const big = rows.length > LC_PER
+        const hit = big ? lcFilter(rows, s.filter, s.query) : rows
+        const shown = big && !s.all ? hit.slice(0, LC_PER) : hit
+        const chips = [['all', L('lcAll')], ['telegram', 'Telegram'], ['whatsapp', 'WhatsApp'], ['todo', L('lcToSet')]]
+        return h(React.Fragment, null,
+          big ? h('div', { className: 'kbky-lcfind' },
+            h('input', { className: 'kbky-input kbky-lcsearch', type: 'search', value: s.query, placeholder: L('lcSearch'), 'aria-label': L('lcSearch'), 'data-kb': 'kybernos-kyber-lc-search', onChange: (e) => lcSet({ query: e.target.value }) }),
+            h('div', { className: 'kbky-lcchips', role: 'group', 'aria-label': L('lcFilter') },
+              chips.map(([id, label]) => h('button', { key: id, type: 'button', className: 'kbky-lcchipbtn' + (s.filter === id ? ' on' : ''), 'aria-pressed': s.filter === id ? 'true' : 'false', 'data-kb': 'kybernos-kyber-lc-filter-' + id, onClick: () => lcSet({ filter: id }) }, label + ' ' + rows.filter((c) => lcMatch(c, id)).length)))) : null,
+          hit.length === 0 ? h('p', { className: 'kbky-note', 'data-kb': 'kybernos-kyber-lc-none' }, L('lcNone'))
+            : h('div', { className: 'kbky-lctable' },
+              h('div', { className: 'kbky-lcrow kbky-lcth', 'aria-hidden': 'true' }, h('span', null, L('lcColConn')), h('span', null, L('lcColWho')), h('span', null, L('lcColState')), h('span', null)),
+              shown.map((c) => h('button', { key: c.id, type: 'button', className: 'kbky-lcrow kbky-lcitem', 'data-kb': 'kybernos-kyber-lc-item', 'data-id': c.id, 'aria-haspopup': 'dialog', onClick: () => lcOpen(c.id) },
+                h('span', { className: 'kbky-lcmain' }, BRAND[c.kind === 'app' ? 'kabyapp' : c.kind](34), h('span', { className: 'kbky-lctext' }, h('span', { className: 'kbky-lcname' }, lcName(c)), h('span', { className: 'kbky-lcsub' }, lcRowSub(c)))),
+                h('span', { className: 'kbky-lcwho' }, h(Av, { id: c.agentGone === true ? 'kaby' : c.agent, name: lcAgent(c) }), h('span', null, lcAgent(c))),
+                h(Status, { of: c }), Ic('chev', 16)))),
+          hit.length > shown.length ? h('div', { className: 'kbky-actions' }, h(Btn, { kb: 'kybernos-kyber-lc-more', onClick: () => lcSet({ all: true }) }, L('lcMore', { n: hit.length - shown.length }))) : null)
+      }
+      const NewButton = () => h(Btn, { kb: 'kybernos-kyber-lc-new', go: true, big: true, onClick: () => lcOpen('new') }, Ic('plus', 18), L('lcWhich'))
+
+      /** The list of connections, what waits above it, the two folds under it, and the side panel. Reads and writes this bundle's own route; a token goes in once and never comes back. */
+      const LocalConnect = (props) => {
+        const view = props !== undefined && props !== null && props.view !== undefined ? props.view : null
+        const s = state.lc
+        const moving = Array.isArray(s.list) && s.list.some((c) => LC_MOVING.indexOf(c.state) >= 0)
+        React.useEffect(() => {
+          void lcRead()
+          // Every 2 s while one moves (a WhatsApp scan code changes every 20 s or so), every 8 s otherwise.
+          const id = setInterval(() => { if (document.visibilityState !== 'hidden') void lcRead() }, moving ? 2000 : 8000)
+          return () => clearInterval(id)
+        }, [moving])
+        React.useEffect(() => {
+          const door = async () => { if (doorPage() === null) return; const j = await readJson('/kybernos-door/setup?lang=en'); if (j !== null && j.ok === true && j.lastCallAt !== state.lc.doorAt) lcSet({ doorAt: j.lastCallAt }) }
+          void door()
+          const id = setInterval(() => { if (document.visibilityState !== 'hidden') void door() }, 30000)
+          return () => clearInterval(id)
+        }, [])
+        const rows = lcRows(view)
+        const drafts = (s.list || []).filter((c) => lcDraft(c) && c.id !== s.panel)
+        const onlyTg = drafts.every((c) => c.kind === 'telegram')
+        const open = lcPanelOf(view)
+        const { ok, todo } = { ok: rows.filter((c) => lcStatus(c)[0] === 'ok').length, todo: rows.filter((c) => c.state !== 'ready').length }
+        return h('div', { className: 'kbky-group kbky-local', 'data-kb': 'kybernos-kyber-local' },
+          drafts.length === 0 ? null : h('div', { className: 'kbky-banner', 'data-kb': 'kybernos-kyber-lc-drafts' },
+            h('span', { className: 'kbky-ta' }, h('b', null, L((onlyTg ? 'lcDraftsTg' : 'lcDrafts') + (drafts.length > 1 ? 'N' : '1'), { n: drafts.length })), h('span', null, L(drafts.length > 1 ? 'lcDraftsSubN' : 'lcDraftsSub1'))),
+            h('span', { className: 'kbky-actions' }, h(Btn, { kb: 'kybernos-kyber-lc-drafts-go', disabled: s.busy, onClick: () => lcOpen(drafts[0].id, { fresh: drafts[0].id }) }, L('lcFinish')),
+              h(Btn, { kb: 'kybernos-kyber-lc-drafts-remove', disabled: s.busy, onClick: () => { void lcRemove(drafts.map((c) => c.id)) } }, L('lcDrop')))),
+          s.list === null && view === null ? h('p', { className: 'kbky-note' }, L('loading')) : h(ConnList, { rows }),
+          h('div', { className: 'kbky-folds' },
+            h(LcDash, { list: s.list || [], ok, todo, agents: [...new Set(rows.map(lcAgent))] }),
+            view === null ? null : h('details', { className: 'kbky-fold', 'data-kb': 'kybernos-kyber-computer-fold' }, h('summary', null, h('b', null, L('lcWorksOn')), h('span', null, computerFace().sub), Ic('chev', 16)), h('div', { className: 'kbky-foldb' }, h(ComputerBlock, { view })))),
+          open === null ? null : h(Drawer, { panel: s.panel, title: open[0], label: open[0] === '' ? L('lcMcp', { NAME }) : open[0], onBack: s.via === '' ? null : () => lcOpen(s.via, { via: s.via === 'new' ? '' : 'new' }) }, open[1]))
       }
 
       /** The computer's state as a chip: awake, asleep, being set up, on request. */
@@ -1564,43 +1756,33 @@ window.__ModuleLoader__.load({
           v.accountUrl !== '' ? h('div', { className: 'kbky-actions' }, h('button', { type: 'button', className: 'kbky-link', 'data-kb': 'kybernos-kyber-account', onClick: () => { void openAccount('account') } }, L('manage'))) : null)
       }
 
-      /**
-       * The body of the Kybernos Connect page (kybernos-mobile draws the screen and asks for this through `window.__KB_KYBER__.ChannelsColumn`): {NAME}, the assistant, in two
-       * sub-blocks. « Messaging apps »: the doors {NAME} answers from, one row each, with what each one honestly is today (Telegram works, the same row and the same code panel as ever, so one
-       * pairing is one pairing wherever it is looked at; WhatsApp is a beta that only a server with the door offers (otherwise « not available on this server yet »); WeChat and iMessage are « soon »), and in two lines what they do and what they never do.
-       * « {NAME}'s computer »: where it works. The block says it always asks first, since the other half of the screen is the one that gives control of the computer.
-       */
+      /** The body of the Kybernos Connect page: what the account's state asks for, then the connections (they need no account). Which computer {NAME} works on is folded under them. */
       const ChannelsColumn = () => {
         useStore()
         React.useEffect(markBroken)
+        // Leaving the page closes its panel; what was opened from another page (`connectSeam.add`) is set before this one mounts.
+        React.useEffect(() => () => { Object.assign(state.lc, lc0()) }, [])
         const v = state.view
-        const head = h('div', { className: 'kbky-colhead' }, h('span', { className: 'kbky-asks', 'data-kb': 'kybernos-kyber-column-tag' }, L('kabyTag')))
-        // Where {NAME} works (this computer or a cloud one, with its wake and sleep) is folded at the bottom: Settings › Kaby offers the same choice.
-        const computerFold = (view) => h('details', { className: 'kbky-lcadv kbky-compfold', 'data-kb': 'kybernos-kyber-computer-fold' }, h('summary', null, L('lcComputerH')), h(ComputerBlock, { view }))
-        if (v === null) return h('div', { className: 'kbky-col', 'data-kb': 'kybernos-kyber-column' }, head, h('p', { className: 'kbky-note' }, L('loading')))
-        // No account or no readable server: the doors cannot be shown, and « this computer » still can (it needs neither).
-        // Nor the connections of this computer, which need neither either.
-        if (v.kind !== 'ok') {
-          return h('div', { className: 'kbky-col', 'data-kb': 'kybernos-kyber-column' }, head, h('p', { className: 'kbky-note', 'data-kb': 'kybernos-kyber-column-note' }, L(v.kind)),
-            h(LocalConnect),
-            computerFold(v))
-        }
         return h('div', { className: 'kbky-col', 'data-kb': 'kybernos-kyber-column' },
-          head,
-          h(LocalConnect, { view: v }),
-          computerFold(v))
+          v === null || v.kind === 'ok' ? null
+            : v.kind === 'signedOut' ? h('div', { className: 'kbky-banner', 'data-kb': 'kybernos-kyber-column-note' }, h('span', { className: 'kbky-ta' }, h('b', null, L('lcSignH')), h('span', null, L('lcSignP', { NAME }))), h(Btn, { kb: 'kybernos-kyber-lc-signin', onClick: signIn }, L('lcSignIn')))
+              : h('p', { className: 'kbky-note', 'data-kb': 'kybernos-kyber-column-note' }, L(v.kind)),
+          h(LocalConnect, { view: v }))
       }
 
       /** The page's head: its title and its « ? » through the Suite's Title (one style for every page title); the bare title where the Suite is not there. */
       const pageHead = (props) => { try { if (window.__KB_HELP__ && window.__KB_HELP__.Title) return h(window.__KB_HELP__.Title, props) } catch (e) { /* the bare title below */ } return h(props.as || 'h2', { className: 'kbhp-title' + (props.className ? ' ' + props.className : '') }, props.title, props.after) }
       /** Settings › Kybernos Connect: the messaging apps {NAME} answers from, and the computer it works on. The page's one sentence about itself lives in its « ? ». */
-      // « Your devices » (kybernos-mobile's section, owner 2026-12-08): the phone and the other browsers that open THIS computer, above and apart from the channels where people
-      // talk to the agents. Read at render time: without the bundle the page is the channels alone.
-      const devicesSection = () => { try { const u = window.__KB_REMOTE_UI__; return u !== undefined && u !== null && typeof u.Devices === 'function' ? h(u.Devices) : null } catch (e) { return null } }
+      /** « + New connection » at the top right, once there is a list (an empty page has it in its middle). Redrawn with the store, which the body below reads. */
+      const HeadButton = () => {
+        const [, tick] = React.useState(0)
+        React.useEffect(() => { const fn = () => tick((n) => n + 1); listeners.add(fn); return () => { listeners.delete(fn) } }, [])
+        return lcRows(state.view).length === 0 ? null : h(NewButton)
+      }
       const ConnectPage = () => h('div', { className: 'kbky-connect', 'data-kb': 'kybernos-kyber-connect' },
-        pageHead({ id: 'kybernos-kyber', lead: L('kabyLead'), title: L('connectPage'), as: 'h1', className: 'kbky-page-title' }),
-        // Batch 5 item 4: the devices are tiles of the connections grid now; the section is drawn only by a kybernos-mobile older than its tile seam (version < 3).
-        (() => { const u = remoteUi(); return u !== null && typeof u.Phone === 'function' ? null : devicesSection() })(),
+        h('div', { className: 'kbky-chead' },
+          h('div', null, pageHead({ id: 'kybernos-kyber', lead: L('lcLead', { NAME }), title: L('connectPage'), as: 'h1', className: 'kbky-page-title' }), h('p', { className: 'kbky-line' }, L('lcLead', { NAME }))),
+          h(HeadButton)),
         h(ChannelsColumn))
 
       // ═══ style: DSH tokens with a fallback, never a hard-coded theme colour ══════════════════════════════════════
@@ -1623,17 +1805,11 @@ window.__ModuleLoader__.load({
         '.kbky-chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:99px;font-size:12px;white-space:nowrap;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));color:var(--dsw-alias-label-secondary,#666)}',
         '.kbky-chip.ok{border-color:transparent;background:var(--dsw-alias-state-success-bg,rgba(34,197,94,.16));color:color-mix(in srgb,var(--dsw-alias-state-success-primary,#15803d) 55%,var(--dsw-alias-label-primary,#222))}',
         '.kbky-chip.warn{border-color:transparent;background:var(--dsw-alias-state-warn-bg,rgba(245,158,11,.18));color:color-mix(in srgb,var(--dsw-alias-state-warn-label,#a8530a) 55%,var(--dsw-alias-label-primary,#222))}',
-        // the strip also sits in the chat's dock, which has no `.kbky` ancestor: it sets its own size and colour, like the page and the pane do
-        // the strip: ONE line (2026-10-22): the name, three chips, « Set up… », and a small list that opens above it
         '.kbky-face{display:block;flex:none;width:28px;height:28px}.kbky-face>svg{display:block;width:100%;height:100%}',
         '.kbky-av{width:28px;height:28px;border-radius:50%;object-fit:cover;flex:none;display:block}',
         '.kbky-av circle{fill:var(--dsw-alias-button-primary-fill,#0f1115)}',
         '.kbky-av text{fill:var(--dsw-alias-label-primary-foreground,#fff)}',
-        '.kbky-spacer{flex:1;min-width:0}',
         '.kbky-statuslist .kbky-crow{padding-block:6px}',
-        // a phone: the pill is mid-row, so no side of it holds the card; it becomes a sheet at the foot of the screen
-        '.kbky-intro{margin:0 0 12px;max-width:68ch;color:var(--dsw-alias-label-secondary,#666);line-height:1.5}',
-        '.kbky-help{margin:-4px 0 0;font-size:12.5px;line-height:1.45;color:var(--dsw-alias-label-secondary,#666)}',
         '.kbky-steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px;counter-reset:s}',
         '.kbky-steps li{display:flex;gap:10px;counter-increment:s}',
         '.kbky-steps li::before{content:counter(s);flex:none;width:22px;height:22px;border-radius:99px;display:grid;place-items:center;font-size:12px;font-weight:650;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3))}',
@@ -1651,80 +1827,28 @@ window.__ModuleLoader__.load({
         '.kbky-ownform{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px}',
         '.kbky-owaqr{display:flex;flex-wrap:wrap;gap:16px;align-items:center}',
         '.kbky-owaqr .kbky-qr{width:196px;flex:none}',
-        '.kbky-lcdash{display:flex;flex-direction:column;gap:10px}',
-        '.kbky-lctiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}',
-        '.kbky-lctile{display:flex;flex-direction:column;gap:2px;min-width:0;padding:10px 14px;border-radius:12px;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3))}',
-        '.kbky-lctl{font-size:12px;color:var(--dsw-alias-label-secondary,#666)}.kbky-lctv{font-size:22px;font-weight:700;letter-spacing:-.01em}',
-        '.kbky-lcts{font-size:12px;color:var(--dsw-alias-label-tertiary,#888);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-        '.kbky-lccharts{display:flex;flex-wrap:wrap;gap:10px}',
         '.kbky-lcmsghead{display:flex;align-items:center;justify-content:space-between;gap:6px}',
-        // on a phone the message figure takes the whole row: in half of one its two periods stood on top of each other
-        '@media (max-width:600px){.kbky-lcmsgs{grid-column:1/-1}.kbky-lcperiods{flex-wrap:nowrap}}',
-        '.kbky-lcmini{min-height:20px;padding:0 7px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l3,rgba(127,127,127,.4));background:transparent;color:inherit;font:inherit;font-size:11px;cursor:pointer}.kbky-lcmini.on{background:var(--dsw-alias-interactive-bg-active,rgba(127,127,127,.18));font-weight:600}',
-        '.kbky-lcmsgrow{display:flex;align-items:flex-end;gap:12px;min-width:0}.kbky-lcmsgfig{display:flex;flex-direction:column;gap:2px;flex:none}',
-        '.kbky-lcmsgs .kbky-lcbars{flex:1;min-width:60px;height:28px;gap:3px;border-bottom:0}.kbky-lcbar0{height:2px;background:var(--dsw-alias-border-l3,rgba(127,127,127,.4))}',
-        '.kbky-lcnomsg{flex:1;text-align:end;align-self:center}',
-        '.kbky-lcplus{display:inline-grid;place-items:center;width:20px;height:20px;margin-inline-end:8px;border-radius:6px;background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.14));font-weight:700}',
-        '.kbky-lcaddsub{margin-inline-start:10px;font-weight:400;font-size:12.5px;color:var(--dsw-alias-label-secondary,#666)}',
-        '.kbky-lcchart,.kbky-lcagents{min-width:0;display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:12px;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3))}',
-        '.kbky-lcchart{flex:999 1 380px}.kbky-lcagents{flex:1 1 220px;font-size:13px}',
-        '.kbky-lcchead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}',
+        '@media (max-width:600px){.kbky-lcperiods{flex-wrap:nowrap}}',
+        '.kbky-lcbar0{height:2px;background:var(--dsw-alias-border-l3,rgba(127,127,127,.4))}',
+        '.kbky-lcagents{min-width:0;display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:12px;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3))}',
         '.kbky-lclegend{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--dsw-alias-label-secondary,#666)}.kbky-lclegend b{font-size:13px;color:var(--dsw-alias-label-primary,inherit)}',
         '.kbky-lclegend span,.kbky-lctiprow>span{display:flex;align-items:center;gap:5px}.kbky-lclegend i,.kbky-lctip i{display:inline-block;width:8px;height:8px;border-radius:2px}',
         '.kbky-lcperiods,.kbky-lcchips{display:flex;gap:4px;flex-wrap:wrap}',
         '.kbky-lcchipbtn{min-height:28px;padding:0 10px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l3,rgba(127,127,127,.4));background:transparent;color:inherit;font:inherit;font-size:12px;cursor:pointer}',
         '.kbky-lcchipbtn.on{background:var(--dsw-alias-interactive-bg-active,rgba(127,127,127,.18));border-color:var(--dsw-alias-border-l4,rgba(127,127,127,.7));font-weight:600}',
-        '.kbky-lcbars{display:flex;align-items:flex-end;gap:10px;height:70px;padding:0 2px;border-bottom:.5px solid var(--dsw-alias-border-l3,rgba(127,127,127,.4))}',
         '.kbky-lcbar{position:relative;flex:1;min-width:0;height:100%;display:flex;flex-direction:column-reverse;gap:1px;outline:none;transition:opacity .15s}.kbky-lcbar.dim{opacity:.45}',
         '.kbky-lcbar>span{border-radius:2px;transform-origin:bottom;animation:kbkyGrow .5s cubic-bezier(.2,.8,.2,1) both}',
         '.kbky-lcbar:focus-visible{box-shadow:0 0 0 2px var(--dsw-alias-border-focus,#3b82f6);border-radius:3px}',
         '@keyframes kbkyGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}',
         '.kbky-lctip{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:5;min-width:150px;padding:8px 10px;border-radius:10px;background:var(--dsw-alias-bg-l1,#1d1d1c);color:var(--dsw-alias-label-primary,#eee);border:.5px solid var(--dsw-alias-border-l3,rgba(127,127,127,.4));box-shadow:0 6px 20px var(--dsw-alias-shadow-l2,rgba(0,0,0,.25));font-size:12px;display:flex;flex-direction:column;gap:3px;pointer-events:none}',
         '.kbky-lctiprow{display:flex;justify-content:space-between;gap:10px;white-space:nowrap}',
-        '.kbky-lcaxis{display:flex;gap:10px;padding:0 2px;font-size:11px;color:var(--dsw-alias-label-tertiary,#888)}.kbky-lcaxis span{flex:1;text-align:center}.kbky-lcaxis span.on{color:var(--dsw-alias-label-primary,inherit)}',
-        '.kbky-lcagentrow{display:flex;align-items:center;gap:8px}.kbky-lcagentname{width:80px;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.kbky-lcagentrow{display:flex;align-items:center;gap:8px}.kbky-lcagentname{width:min(180px,38%);flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
         '.kbky-lcagentbar{flex:1;height:6px;border-radius:3px;background:var(--dsw-alias-bg-l3,rgba(127,127,127,.2));overflow:hidden;display:flex}.kbky-lcagentbar i{background:var(--dsw-alias-brand-primary,#f07a2a);border-radius:3px;transform-origin:left;animation:kbkyGrow .5s ease-out both}',
         '.kbky-lcagentn{width:52px;flex:none;text-align:right;color:var(--dsw-alias-label-secondary,#666)}.kbky-lcagentrow.on .kbky-lcagentn{color:var(--dsw-alias-label-primary,inherit);font-weight:600}',
         '.kbky-input.kbky-lcsearch{flex:none;width:100%;box-sizing:border-box}',
-        '.kbky-lcpager{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--dsw-alias-label-secondary,#666)}.kbky-lcpagebtns{display:flex;align-items:center;gap:6px}',
-        '.kbky-lcpage{min-width:32px;min-height:30px;border-radius:8px;border:.5px solid var(--dsw-alias-border-l3,rgba(127,127,127,.4));background:transparent;color:inherit;cursor:pointer}.kbky-lcpage:disabled{opacity:.4;cursor:default}',
         '@media (prefers-reduced-motion:reduce){.kbky-lcbar>span,.kbky-lcagentbar i{animation:none}}',
-        '.kbky-lchead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}',
-        '.kbky-lcadd{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:14px;border:1px solid var(--dsw-alias-border-l3,rgba(127,127,127,.4));background:var(--dsw-alias-bg-layer-2,transparent)}',
-        '.kbky-lcaddt{display:flex;align-items:center;flex-wrap:wrap;font-size:14px;font-weight:600}',
-        // The kinds on ONE line, icon and name at the same height whether or not a tile has a second line (owner, 2026-12-08) (owner, 2026-12-06: « réduit la taille des sélections pour utiliser une seule ligne au lieu de deux »); a narrow window wraps them.
-        // a grid, not a wrapping row: the phone's own CSS lets buttons shrink under their min-width, and six tiles then squeezed into one line
-        '.kbky-lckinds{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px}',
-        '.kbky-lckind{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;min-height:0;padding:8px 6px;border-radius:10px;font-size:12.5px;line-height:1.25;text-align:center;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}',
-        '.kbky-lckind.on{border-color:var(--dsw-alias-brand-primary,#f07a2a)}',
-        // The phone's state word stays inside its tile: it wraps on a narrow tile instead of running over the next one (batch 6, seen at 1400 px).
-        '.kbky-lckind .kbky-lcstate{display:flex;justify-content:center;max-width:100%;min-width:0}',
-        '.kbky-lckind .kbky-lcstate>*{font-size:11px;padding:1px 6px;max-width:100%;min-width:0;white-space:normal;line-height:1.25;text-align:center;box-sizing:border-box}',
-        '.kbky-lcpanel{display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:12px;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:var(--dsw-alias-bg-layer-1,transparent)}',
-        '.kbky-lcpanel>.kbky-lctop{display:flex;align-items:center;gap:12px}.kbky-lcpanel>.kbky-lctop>.kbky-link{margin-inline-start:auto}',
-        '.kbky-lckind .kbky-note{font-size:11px;font-weight:500;line-height:1.2}',
-        '.kbky-lcorder{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:10px;border:1px solid var(--dsw-alias-brand-primary,#f07a2a);line-height:1.45}',
-        '.kbky-lckind:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}.kbky-lckind:disabled{opacity:.5;cursor:default}',
-        '.kbky-lc{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}',
-        '.kbky-lclist{flex:1 1 220px;max-width:300px;min-width:0;display:flex;flex-direction:column;gap:10px}',
-        '.kbky-lcgroup{display:flex;flex-direction:column;gap:6px}',
-        '.kbky-lcglabel{font-size:12px;font-weight:600;color:var(--dsw-alias-label-tertiary,#888);padding:2px 2px 0}',
-        '.kbky-lcitem{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 10px;border-radius:10px;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}',
-        '.kbky-lcitem:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}.kbky-lcitem.sel{background:var(--dsw-alias-interactive-bg-active,rgba(127,127,127,.18));border-color:var(--dsw-alias-border-l4,rgba(127,127,127,.5))}',
         '.kbky-lctext{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}',
-        '.kbky-lcname,.kbky-lctitle{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kbky-lctitle{font-size:15px}',
-        '.kbky-lcsub{font-size:12px;color:var(--dsw-alias-label-secondary,#666)}',
-        '.kbky-lcdot{width:8px;height:8px;border-radius:4px;flex:none;background:var(--dsw-alias-state-idle-primary,#999)}',
-        '.kbky-lcdot.ok{background:var(--dsw-alias-state-success-primary,#22c55e)}.kbky-lcdot.wait{background:var(--dsw-alias-state-warn-primary,#f59e0b)}.kbky-lcdot.err{background:var(--dsw-alias-state-error-primary,#ef4444)}',
-        '.kbky-lcsoon{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 10px;border-radius:10px;border:.5px dashed var(--dsw-alias-border-l3,rgba(127,127,127,.4));color:var(--dsw-alias-label-tertiary,#888);font-size:12.5px}',
-        '.kbky-lcdetail{flex:999 1 340px;min-width:0;display:flex;flex-direction:column;gap:14px;padding:16px;border-radius:12px;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3))}',
-        '@media (max-width:600px){.kbky-lc>.kbky-lclist{max-width:none;flex-basis:100%}.kbky-lc>.kbky-lcdetail{flex:1 1 100%;min-width:0!important;max-width:100%;box-sizing:border-box;scroll-margin-top:72px}.kbky-lcdetail .kbky-lctop{flex-wrap:wrap}}',
-        '.kbky-lctop{display:flex;align-items:center;gap:12px}',
-        '.kbky-lcchip{flex:none;padding:3px 10px;border-radius:999px;font-size:12px;border:.5px solid var(--dsw-alias-border-l3,rgba(127,127,127,.4));color:var(--dsw-alias-label-secondary,#666)}',
-        '.kbky-lcchip.ok{color:var(--dsw-alias-state-success-primary,#16a34a)}.kbky-lcchip.wait{color:var(--dsw-alias-state-warn-label,#b45309)}.kbky-lcchip.err{color:var(--dsw-alias-state-error-primary,#dc2626)}',
         '.kbky-lcbody{display:flex;flex-direction:column;gap:12px}',
-        '.kbky-lcagent{margin:0;padding-top:12px;border-top:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));color:var(--dsw-alias-label-secondary,#666)}',
-        '.kbky-compfold{padding-top:4px}.kbky-compfold>.kbky-group{margin-top:10px}.kbky-lcadv>summary{cursor:pointer;font-size:13px;color:var(--dsw-alias-label-secondary,#666)}',
         '.kbky-lcwhere{margin:10px 0 0;padding:0;border:0;display:flex;flex-direction:column;gap:6px;opacity:.75}.kbky-lcwhere legend{padding:0 0 6px;font-size:13px;font-weight:600}',
         '.kbky-lcwhere label{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));font-size:13px}.kbky-lcwhere label.on{border-color:var(--dsw-alias-border-l4,rgba(127,127,127,.5))}',
         '.kbky-ownqrbox{width:132px;flex:none;display:flex;flex-direction:column;gap:6px}',
@@ -1739,15 +1863,9 @@ window.__ModuleLoader__.load({
         '.kbky-btn.pri{background:var(--dsw-alias-button-primary-fill,#0f1115);border-color:var(--dsw-alias-button-primary-fill,#0f1115);color:var(--dsw-alias-label-primary-foreground,#fff);font-weight:600}',
         '.kbky-btn.danger{color:var(--dsw-alias-state-error-primary,#b91c1c);border-color:var(--dsw-alias-state-error-primary,#b91c1c)}',
         '.kbky-btn[disabled]{opacity:.6;cursor:default}',
-        '.kbky-btn:focus-visible,.kbky-link:focus-visible,.kbky-sw:focus-visible,.kbky-fsel:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4c6ef5);outline-offset:2px}',
+        '.kbky-btn:focus-visible,.kbky-link:focus-visible,.kbky-sw:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4c6ef5);outline-offset:2px}',
         '.kbky-link{border:0;background:none;padding:0;font:inherit;font-size:13px;color:var(--dsw-alias-label-secondary,#666);text-decoration:underline;cursor:pointer;text-align:left}',
-        // In the chat's dock the strip is as wide as the composer's card and centred like it, with its radius (28 px). The card's own rule is `width:100%;max-width:var(--dsh-composer-card-max-width)`
-        // inside a root padded by `--dsh-composer-side-clearance` (measured on a chat 1213 px wide: the card is 813 px, and the strip used to run the full 1181 px). Both are the engine's own
-        // variables, inherited here; without them (an engine that has none) the strip keeps the full width, as before.
         '.kbky-chip.err{border-color:transparent;background:var(--dsw-alias-state-error-bg,rgba(236,19,19,.12));color:color-mix(in srgb,var(--dsw-alias-state-error-primary,#b91c1c) 55%,var(--dsw-alias-label-primary,#222))}',
-        // The phone app: the name and « ? » on the first line, the states on the second — never a chip wrapped alone with « ? » in a corner (seen on a phone).
-        // the two tiles: one grid, one padding, one radius, one anatomy (mark and name on top, the body, one action at the bottom)
-        '.kbky-tile{display:flex;flex-direction:column;gap:10px;min-width:0;padding:14px;border-radius:16px;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.1));border:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.2))}',
         '.kbky-th{display:flex;align-items:center;gap:10px;min-height:32px}.kbky-th b{font-size:14px;font-weight:600}',
         '.kbky-mark{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;flex:none;background:var(--dsw-alias-bg-base,rgba(127,127,127,.08));border:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.2))}',
         '.kbky-chlist{display:flex;flex-direction:column}',
@@ -1767,8 +1885,6 @@ window.__ModuleLoader__.load({
         '@media (prefers-reduced-motion: reduce){.kbky-swk{transition:none}}',
         '.kbky-tb{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}',
         '.kbky-tf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:auto}',
-        '.kbky-field{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:56px;padding:8px 12px;border-radius:10px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:var(--dsw-alias-bg-base,transparent)}',
-        '.kbky-fsel{font:inherit;font-size:14px;font-weight:600;color:inherit;background:transparent;border:0;min-width:0;width:100%;padding:0;cursor:pointer;text-overflow:ellipsis}',
         '.kbky-cap{margin:0;font-size:12.5px;color:var(--dsw-alias-label-secondary,#666)}',
         // the code panel (on the Kybernos Connect page, under Telegram's row): the code to scan, what happened to it, or the question before disconnecting
         '.kbky-panel{padding:14px;border-radius:16px;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.1));border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3))}',
@@ -1779,13 +1895,7 @@ window.__ModuleLoader__.load({
         '.kbky-stuck{margin:0;font-size:13px;line-height:1.45;color:var(--dsw-alias-label-secondary,#666)}',
         '.kbky-stuck strong{color:var(--dsw-alias-label-primary,inherit);font-weight:650}',
         '.kbky-cmd{flex:1;min-width:0;padding:6px 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.2));background:var(--dsw-alias-bg-base,rgba(127,127,127,.08));font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;overflow-wrap:anywhere;user-select:all}',
-        // the « Phone and channels » column: a heading, the sentence that says what a messaging app can and cannot do, the rows, the foot line
         '.kbky-col{display:flex;flex-direction:column;gap:14px;min-width:0;color:var(--dsw-alias-label-primary,#222);font-size:var(--dsh-content-font-size-secondary,13.5px)}',
-        '.kbky-colhead{display:flex;flex-direction:column;gap:4px}',
-        '.kbky-colh{display:flex;align-items:center;gap:8px;margin:0;font-size:15.5px;font-weight:650;line-height:1.3}',
-        '.kbky-tag{margin-inline-start:auto;flex:none;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap}',
-        '.kbky-tag.ok{background:var(--dsw-alias-state-success-bg,rgba(34,197,94,.16));color:color-mix(in srgb,var(--dsw-alias-state-success-primary,#15803d) 60%,var(--dsw-alias-label-primary,#222))}',
-        '.kbky-lead2{margin:0;font-size:13px;line-height:1.45;color:var(--dsw-alias-label-secondary,#666)}',
         // « It does / Never »: two short lines under the messaging apps, the same look as the remote control's three lines on the other side of the screen
         '.kbky-does{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-label-primary,#222) 5%,transparent);font-size:12.5px;line-height:1.45;color:var(--dsw-alias-label-secondary,#666)}',
         '.kbky-does>b{color:var(--dsw-alias-label-primary,#222);font-weight:600;white-space:nowrap}',
@@ -1796,8 +1906,52 @@ window.__ModuleLoader__.load({
         // narrow: one column, and no QR (nobody scans their own screen: the button is the way)
         '@media (max-width:760px){.kbky-three{grid-template-columns:minmax(0,1fr)}.kbky-pqr{display:none}.kbky-page{padding:14px 12px}}',
         '.kbky .kbky-pbody{flex-direction:column}',
-        '.kbky-connect{display:flex;flex-direction:column;gap:12px;max-width:760px}',
+        '.kbky-connect{display:flex;flex-direction:column;gap:20px;max-width:860px}',
         '[data-slot="settings.section"]:has(.kbky-connect){width:100%;max-width:none}',
+        // ── Kybernos Connect (mock-up v3): the head, the banners, the table, the folds, the side panel ──
+        '.kbky-chead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}.kbky-chead>div{min-width:0;flex:1 1 300px}.kbky-chead .kbky-line{margin-top:4px}',
+        '.kbky-btn.go{background:var(--kb-selector-confirm,#cb461b);border-color:transparent;color:var(--kb-on-accent,#fff);font-weight:600}.kbky-btn.go:hover:not(:disabled){filter:brightness(1.08)}',
+        '.kbky-btn.big{min-height:48px;padding:10px 20px;border-radius:12px;font-size:15px;justify-content:center}',
+        '.kbky-btn,.kbky-item,.kbky-choice,.kbky-x{transition:transform .14s cubic-bezier(.23,1,.32,1)}.kbky-btn:active:not(:disabled),.kbky-x:active{transform:scale(.97)}.kbky-item:active,.kbky-choice:active:not(:disabled){transform:scale(.99)}',
+        '.kbky-group.kbky-local{gap:20px}.kbky-local>.kbky-note{margin:0}',
+        '.kbky-banner{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 16px;border-radius:14px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:var(--dsw-alias-bg-layer-2,transparent)}.kbky-banner>.kbky-ta{flex:1 1 260px;gap:2px}',
+        '.kbky-lctable,.kbky-folds{display:flex;flex-direction:column;border-radius:14px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:var(--dsw-alias-bg-layer-2,transparent);overflow:hidden}',
+        '.kbky-lcrow{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) 150px 16px;gap:16px;align-items:center;box-sizing:border-box;width:100%;padding:10px 16px}',
+        '.kbky-lcth{padding-block:9px;font-size:12.5px;font-weight:600;color:var(--dsw-alias-label-secondary,#666);background:color-mix(in srgb,var(--dsw-alias-label-primary,#222) 5%,transparent)}',
+        '.kbky-lcitem{min-height:68px;border:0;border-top:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.2));background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}',
+        '@media (hover:hover){.kbky-lcitem:hover,.kbky-fold>summary:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}.kbky-item:hover,.kbky-choice:hover:not(:disabled){border-color:var(--dsw-alias-border-l4,rgba(127,127,127,.6));background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}.kbky-x:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}}',
+        '.kbky-lcitem:focus-visible,.kbky-fold>summary:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4a7bd0);outline-offset:-2px}.kbky-item:focus-visible,.kbky-choice:focus-visible,.kbky-x:focus-visible,.kbky-lcchipbtn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4a7bd0);outline-offset:2px}',
+        '.kbky-lcitem>svg,.kbky-item>svg:last-child,.kbky-fold>summary>svg{color:var(--dsw-alias-label-secondary,#666)}',
+        '.kbky-lcmain,.kbky-lcwho{display:flex;align-items:center;gap:13px;min-width:0}.kbky-lcwho{gap:8px;font-size:13.5px}.kbky-lcwho>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.kbky-lcname,.kbky-lctitle{font-weight:600;overflow-wrap:anywhere}.kbky-lcname{font-size:14.5px}.kbky-lctitle{font-size:18px;line-height:1.25}.kbky-lcsub{font-size:12.5px;line-height:1.4;color:var(--dsw-alias-label-secondary,#666)}',
+        '.kbky-who-av{display:grid;place-items:center;flex:none;border-radius:50%;font-size:12px;font-weight:700;color:var(--kb-on-accent,#fff);background:var(--kb-selector-confirm,#cb461b)}',
+        '.kbky-st{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;color:var(--dsw-alias-label-secondary,#666)}.kbky-st i{width:8px;height:8px;border-radius:50%;flex:none;background:currentColor}',
+        '.kbky-st.ok{color:color-mix(in srgb,var(--dsw-alias-state-success-primary,#16a34a) 60%,var(--dsw-alias-label-primary,#222))}.kbky-st.wait{color:color-mix(in srgb,var(--dsw-alias-state-warn-label,#a8530a) 75%,var(--dsw-alias-label-primary,#222))}.kbky-st.err{color:color-mix(in srgb,var(--dsw-alias-state-error-primary,#dc2626) 75%,var(--dsw-alias-label-primary,#222))}',
+        '.kbky-lcfind{display:flex;flex-direction:column;gap:10px}.kbky-lcfind .kbky-lcsearch{min-height:42px;padding-inline:14px;border-radius:11px}',
+        '.kbky-lcempty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:44px 20px;text-align:center;border-radius:14px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:var(--dsw-alias-bg-layer-2,transparent)}.kbky-lcempty>b{margin-top:6px;font-size:16px;font-weight:600}.kbky-lcempty>.kbky-btn{margin-top:10px}.kbky-logos{display:flex}.kbky-logos>svg+svg{margin-inline-start:-8px}',
+        '.kbky-fold+.kbky-fold{border-top:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.2))}.kbky-fold>summary{display:flex;align-items:center;gap:12px;min-height:52px;box-sizing:border-box;padding:10px 16px;cursor:pointer;list-style:none}.kbky-fold>summary::-webkit-details-marker{display:none}.kbky-fold>summary>b{font-weight:600}.kbky-fold>summary>span{flex:1;min-width:0;text-align:end;font-size:13px;color:var(--dsw-alias-label-secondary,#666)}.kbky-fold[open]>summary>svg{transform:rotate(90deg)}',
+        '.kbky-foldb{display:flex;flex-direction:column;gap:14px;padding:4px 16px 16px}.kbky-lclegend{display:flex;gap:12px;font-size:12.5px;color:var(--dsw-alias-label-secondary,#666)}',
+        '.kbky-lcbars{display:flex;align-items:flex-end;gap:10px;height:118px;padding-top:4px}.kbky-lcbar>.kbky-lcaxis{order:-1;border-radius:0;animation:none}.kbky-lcaxis{font-size:11.5px;text-align:center;padding-top:6px;white-space:nowrap;color:var(--dsw-alias-label-secondary,#666)}.kbky-foldb .kbky-lcagents{padding:0;border:0;font-size:13px}.kbky-foldb .kbky-glabel{display:none}',
+        '.kbky-back{position:fixed;inset:0;z-index:60;display:flex;justify-content:flex-end;background:var(--dsw-alias-bg-mask,rgba(0,0,0,.4));animation:kbky-fade .2s ease-out}',
+        '.kbky-side{box-sizing:border-box;width:100%;max-width:470px;height:100%;overflow:auto;overscroll-behavior:contain;padding:18px 22px calc(28px + var(--kb-sab,env(safe-area-inset-bottom,0px)));background:var(--dsw-alias-bg-base,var(--dsw-alias-bg-layer-1,#fff));color:var(--dsw-alias-label-primary,#222);border-inline-start:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));box-shadow:-20px 0 50px var(--dsw-alias-shadow-l2,rgba(0,0,0,.25));animation:kbky-slide .24s cubic-bezier(.32,.72,0,1)}',
+        '@keyframes kbky-slide{from{transform:translateX(40px);opacity:0}}@keyframes kbky-fade{from{opacity:0}}',
+        '@media (prefers-reduced-motion:reduce){.kbky-back,.kbky-side{animation:none}.kbky-btn,.kbky-item,.kbky-choice,.kbky-x{transition:none}}',
+        '.kbky-sideh{display:flex;align-items:center;gap:8px;margin-bottom:16px}.kbky-sideh h2{flex:1;min-width:0;margin:0;font-size:17px;font-weight:600;line-height:1.3}.kbky-x{display:grid;place-items:center;flex:none;width:40px;height:40px;border:0;border-radius:10px;background:none;color:inherit;cursor:pointer}.kbky-sideh>.kbky-x:first-child{margin-inline-start:-10px}',
+        '.kbky-lcdetail{display:flex;flex-direction:column;gap:16px;min-width:0}.kbky-lctop{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px}.kbky-steph{margin:0;font-size:15.5px;font-weight:600}',
+        '.kbky-side .kbky-collist>*+*{border-top:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.2))}.kbky-side .kbky-collist:empty{display:none}.kbky-side .kbky-collist .kbky-panel{margin:0;border-radius:0}',
+        '.kbky-side .kbky-does{padding:0;background:none}.kbky-side .kbky-pbody{flex-direction:column}.kbky-side .kbky-pqr{align-self:center}',
+        '.kbky-lcadv>summary{cursor:pointer;font-size:13px;color:var(--dsw-alias-label-secondary,#666)}.kbky-hide{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}',
+        '.kbky-prog{display:flex;gap:6px}.kbky-prog i{flex:1;height:4px;border-radius:2px;background:var(--dsw-alias-border-l2,rgba(127,127,127,.3))}.kbky-prog i.on{background:var(--kb-selector-confirm,#cb461b)}',
+        '.kbky-said{display:flex;align-items:center;gap:8px;margin:0;color:color-mix(in srgb,var(--dsw-alias-state-success-primary,#16a34a) 60%,var(--dsw-alias-label-primary,#222))}',
+        '.kbky-pick{display:flex;flex-direction:column;gap:12px}.kbky-pick .kbky-radio{gap:12px}.kbky-pick .kbky-radio .kbky-ta{flex:1}.kbky-pick .kbky-radios{max-height:min(420px,52vh);overflow:auto}.kbky-pick .kbky-radio{flex:none}',
+        '.kbky-lcadd,.kbky-choices{display:flex;flex-direction:column;gap:20px}.kbky-choices{gap:10px}.kbky-items{display:flex;flex-direction:column;gap:8px}.kbky-items>.kbky-glabel{margin:0}',
+        '.kbky-item{display:flex;align-items:center;gap:13px;min-height:62px;padding:10px 13px;border-radius:12px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:var(--dsw-alias-bg-layer-2,transparent);color:inherit;font:inherit;text-align:start;cursor:pointer}.kbky-item b{font-weight:600}.kbky-lcstate{flex:none;max-width:45%;font-size:12px}',
+        '.kbky-lcsoon{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:0;font-size:12.5px;color:var(--dsw-alias-label-secondary,#666)}.kbky-lcsoon span{display:inline-flex;align-items:center;gap:5px}',
+        '.kbky-choice{display:block;padding:15px;border-radius:14px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:var(--dsw-alias-bg-layer-2,transparent);color:inherit;font:inherit;text-align:start;cursor:pointer}.kbky-choice:disabled{opacity:.6;cursor:default}.kbky-choice ul{margin:8px 0 0;padding-inline-start:18px;font-size:13px;line-height:1.55;color:var(--dsw-alias-label-secondary,#666)}.kbky-choiceh{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.kbky-choiceh>b{font-size:15px;font-weight:600}.kbky-choiceh>span{font-size:12.5px;font-weight:600;color:color-mix(in srgb,var(--dsw-alias-state-success-primary,#16a34a) 60%,var(--dsw-alias-label-primary,#222))}',
+        '.kbky-lcorder{display:flex;flex-direction:column;align-items:flex-start;gap:14px}.kbky-lcorder>p{margin:0;line-height:1.5}',
+        // The phone shell re-lays every settings row on its own (kybernos-mobile, !important): the head, the panel's title bar and its name line keep theirs. `:not(#_)` only outranks it.
+        '@media (max-width:760px){.kbky-chead:not(#_){display:flex!important;flex-direction:column;align-items:stretch!important;gap:12px!important}.kbky-chead:not(#_)>div{display:block!important;flex:none!important}.kbky-chead:not(#_)>.kbky-btn{width:100%}.kbky-sideh:not(#_){flex-wrap:nowrap!important}.kbky-sideh:not(#_) h2{min-width:0!important}.kbky-lctop:not(#_){display:grid;grid-template-columns:auto minmax(0,1fr)}.kbky-lctop:not(#_)>*{min-width:0!important}.kbky-lctop:not(#_)>.kbky-st{grid-column:2}}',
+        '@media (max-width:640px){.kbky-lcth{display:none}.kbky-lcrow{grid-template-columns:minmax(0,1fr) auto;gap:8px 12px}.kbky-lcitem:nth-child(2){border-top:0}.kbky-lcrow>svg{display:none}.kbky-lcmain{grid-column:1/3}.kbky-lcwho{padding-inline-start:47px}.kbky-side{max-width:none;border:0;padding-inline:16px}.kbky-fold>summary{flex-wrap:wrap;gap:2px 12px}.kbky-fold>summary>span{order:3;flex:1 0 100%;text-align:start}.kbky-fold>summary>b{flex:1}}',
         '.kbky-asks{align-self:flex-start;padding:3px 10px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.35));font-size:12px;color:var(--dsw-alias-label-secondary,#666)}',
         '.kbky-group{display:flex;flex-direction:column;gap:6px;min-width:0}',
         '.kbky-glabel{margin:4px 12px 0;font-size:13px;font-weight:400;color:var(--dsw-alias-label-secondary,#666)}',
@@ -1817,7 +1971,7 @@ window.__ModuleLoader__.load({
         '.kbky-col>.kbky-does{display:block;padding:4px 12px;border:0;background:none;line-height:1.6}',
         '.kbky-col>.kbky-does>b::after{content:" · "}.kbky-col>.kbky-does>span::after{content:"\\A";white-space:pre}',
         '.kbky-n{display:none}',
-        '@media (max-width:760px){.kbky-w{display:none!important}span.kbky-n{display:inline}ol.kbky-n{display:flex}.kbky-col .kbky-collist .kbky-panel[data-state="waiting"],.kbky-col .kbky-collist .kbky-panel[data-state="scanned"]{position:fixed;inset-inline:0;bottom:0;z-index:40;margin:0;max-height:86dvh;overflow:auto;border-radius:22px 22px 0 0;padding:20px 20px calc(16px + var(--kb-sab,env(safe-area-inset-bottom,0px)));background:var(--dsw-alias-bg-layer-1,#fff);box-shadow:0 0 0 100vmax var(--dsw-alias-bg-mask,rgba(0,0,0,.45))}.kbky-panel .kbky-pbody{display:flex;flex-direction:column-reverse;align-items:stretch}.kbky-panel .kbky-pbody:not(.open) .kbky-pqr,.kbky-panel .kbky-pbody:not(.open) .kbky-openapp{display:none}.kbky-panel .kbky-pqr{align-self:center}.kbky-panel ol.kbky-n{flex-direction:column;gap:10px}.kbky-panel ol.kbky-n li{align-items:center}.kbky-panel .kbky-actions{flex-direction:column;align-items:stretch;gap:8px}.kbky-panel .kbky-actions>*{min-height:44px;justify-content:center;text-align:center}.kbky-panel .kbky-actions>.kbky-leftline{order:2;min-height:0}.kbky-panel .kbky-actions>button.kbky-link{order:3}.kbky-panel .kbky-pcol>.kbky-link{min-height:44px;align-self:center}}',
+        '@media (max-width:760px){.kbky-w{display:none!important}span.kbky-n{display:inline}ol.kbky-n{display:flex}.kbky-panel .kbky-pbody{display:flex;flex-direction:column-reverse;align-items:stretch}.kbky-panel .kbky-pbody:not(.open) .kbky-pqr,.kbky-panel .kbky-pbody:not(.open) .kbky-openapp{display:none}.kbky-panel .kbky-pqr{align-self:center}.kbky-panel ol.kbky-n{flex-direction:column;gap:10px}.kbky-panel ol.kbky-n li{align-items:center}.kbky-panel .kbky-actions{flex-direction:column;align-items:stretch;gap:8px}.kbky-panel .kbky-actions>*{min-height:44px;justify-content:center;text-align:center}.kbky-panel .kbky-actions>.kbky-leftline{order:2;min-height:0}.kbky-panel .kbky-actions>button.kbky-link{order:3}.kbky-panel .kbky-pcol>.kbky-link{min-height:44px;align-self:center}}',
         'html[data-kb-kaby-broken] [class*="navList"] [data-kb-t="kybernos connect"]::after{content:"";flex:none;width:8px;height:8px;margin-inline-start:auto;border-radius:50%;background:var(--dsw-alias-state-warn-primary,#e5a13a)}',
         // A device waiting for « Allow » (kybernos-mobile sets the attribute): the same dot, in the alert colour, on the row of this page.
         'html[data-kb-pair-pending] [class*="navList"] [data-kb-t="kybernos connect"]::after{content:"";flex:none;width:8px;height:8px;margin-inline-start:auto;border-radius:50%;background:var(--dsw-alias-state-error-primary,#e5484d)}',
@@ -1835,7 +1989,7 @@ window.__ModuleLoader__.load({
         name: 'kybernos-kyber',
         // `sidebarRightTabs` must be declared: ui-sidebar-right provides it, and without this `apply` could run before.
         inject: ['slots', 'sidebarRightTabs', 'sessions', 'workspaces', 'uiWorkspace'],
-        __test: { ownTokenIn, lcName, lcSub, lcDot, lcKindWord, lcSeries, lcByAgent, lcFilter, LC_PER, inKabyApp, inKabyMode, shellReady, KABY_APP_PATH, askFirst, ASK_PRESET, S, L, kt, derive, pairingFace, clock, whereOf, whereView, cloudChoices, pickWhere, remoteFace, computerFace, CSS, TYPE_ID, KIND, state, BRAND, NAME, views: { LocalConnect, LcDash, StatusList, Pane, ChannelsColumn, ComputerBlock, ChannelPanel, KybyWatch, ConnectPage, Page }, actions: { load, pairStart, pairPoll, pairCancel, unlink, setComputer, setWhere, computerAction, telegramSwitch, whatsappSwitch, channelSwitch, telegramRow, whatsappRow, settle, readSessionPointer }, listeners },
+        __test: { ownTokenIn, lcName, lcSub, lcStatus, lcRows, lcOpen, lcDraft, lc0, lcKindWord, lcSeries, lcByAgent, lcFilter, LC_PER, inKabyApp, inKabyMode, shellReady, KABY_APP_PATH, askFirst, ASK_PRESET, S, L, kt, derive, pairingFace, clock, whereOf, whereView, cloudChoices, pickWhere, remoteFace, computerFace, CSS, TYPE_ID, KIND, state, BRAND, NAME, views: { LocalConnect, StatusList, Pane, ChannelsColumn, ComputerBlock, ChannelPanel, KybyWatch, ConnectPage, Page }, actions: { load, pairStart, pairPoll, pairCancel, unlink, setComputer, setWhere, computerAction, telegramSwitch, whatsappSwitch, channelSwitch, telegramRow, whatsappRow, settle, readSessionPointer }, listeners },
         apply (ctx) {
           CTX = ctx
           // The plugin is applied again when a service it asks for comes back: the new scope replaces the sheet, and the old scope's
@@ -1905,6 +2059,8 @@ window.__ModuleLoader__.load({
                 agent: typeof c.agent === 'string' && c.agent !== '' ? c.agent : 'kaby',
               }))
             },
+            /** Opens « New connection » on this page, for that agent: the caller then shows Settings › Kybernos Connect. */
+            add (agent) { lcOpen('new', { from: typeof agent === 'string' ? agent : '' }) },
             async setAgent (id, agent) {
               const r = await fetch(LC_ROUTE, {
                 method: 'POST',
