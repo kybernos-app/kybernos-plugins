@@ -390,6 +390,9 @@ process.exit(1)
   mkdirSync(env.TMPDIR, { recursive: true })
   const run = (extra = {}) => spawnSync(process.execPath, [join(robot, 'scripts', 'dsh-lifecycle.mjs'), 'rollback', '--port', '3987'], { env: { ...env, ...extra }, encoding: 'utf8', timeout: 60000, cwd: R })
 
+  const dead = spawnSync(process.execPath, [join(robot, 'scripts', 'dsh-lifecycle.mjs'), 'verify'], { env, encoding: 'utf8', timeout: 35000, cwd: R })
+  ok('an engine exiting immediately after printing its URL is not healthy', dead.status === 1 && /exited before/i.test(dead.stdout + dead.stderr), dead.stdout + dead.stderr)
+
   let r = run({ FAKE_DSH_PLUGIN_FAIL: '1' })
   const outFail = (r.stdout || '') + (r.stderr || '')
   ok('rollback exits nonzero when pnpm fails', r.status === 1, `status=${r.status} ${outFail.slice(-500)}`)

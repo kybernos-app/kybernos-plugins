@@ -656,7 +656,7 @@ async function verifierBoot (url, { avant = null } = {}) {
       cwd: REPO, stdio: ['ignore', 'pipe', 'pipe'], detached: false, windowsHide: true, shell: win
     })
   } catch (e) {
-    return { ok: false, sortie: binaire + ' could not start: ' + e.message, code: -1 }
+    return { ok: false, sortie: binaire + ' could not start: ' + e.message, code: -1, echecs: [], fatal: true }
   }
   // A missing binary must show in the verdict, never kill the robot: without this
   // handler, Node throws « Unhandled 'error' event » and the whole installation
@@ -664,18 +664,31 @@ async function verifierBoot (url, { avant = null } = {}) {
   proc.on('error', (e) => { sortie += binaire + ' not found: ' + e.message })
   proc.stdout.on('data', (d) => { sortie += d })
   proc.stderr.on('data', (d) => { sortie += d })
-  const attendre = (ms) => new Promise((r) => setTimeout(r, ms))
-  let pret = null
-  const demarrage = new Promise((res) => { pret = res })
-  const t = setInterval(() => { if (/dsh web: http/.test(sortie)) { clearInterval(t); pret() } }, 250)
-  await Promise.race([demarrage, attendre(25000)])
-  clearInterval(t)
-  // wait for the end of the boot (the warnings arrive after the URL)
-  await attendre(3000)
-  const tuable = proc
-  const mort = new Promise((res) => tuable.on('exit', res))
-  tuable.kill()
-  await Promise.race([mort, attendre(5000)])
+  // Subscribe before the first await: a short-lived process can print the URL and exit in one tick.
+  const closed = new Promise(resolve => proc.once('close', () => resolve('closed')))
+  const wait = async (ms, events) => {
+    let timer
+    try {
+      return await Promise.race([...events, new Promise(resolve => { timer = setTimeout(() => resolve('timeout'), ms) })])
+    } finally { clearTimeout(timer) }
+  }
+  let interval
+  const ready = new Promise(resolve => {
+    interval = setInterval(() => { if (/dsh web: https?:\/\/\S+/.test(sortie)) resolve('ready') }, 250)
+  })
+  const start = await wait(25000, [closed, ready])
+  clearInterval(interval)
+  const early = start === 'closed' || (start === 'ready' && await wait(3000, [closed]) === 'closed') || proc.exitCode !== null || proc.signalCode !== null
+  let failure = early ? 'engine exited before the boot check completed' : start !== 'ready' ? 'engine never announced a web URL' : ''
+  if (!early) {
+    proc.kill()
+    if (await wait(5000, [closed]) !== 'closed') {
+      failure = 'engine did not stop after the boot check'
+      proc.kill('SIGKILL')
+      if (await wait(5000, [closed]) !== 'closed') quitter(1, '🔴 ' + failure + '; refusing to change files while it may still be running')
+    }
+  }
+  if (failure) return { ok: false, sortie: failure, code: 1, echecs: [], nouveaux: [failure], fatal: true }
   const s = String(sortie)
   const echecs = lignesEnEchec(s)
   const nouveaux = echecsNouveaux(echecs, avant)
@@ -688,6 +701,7 @@ async function etatDeDepartDuBoot () {
   if (opts.url !== null || !existsSync(join(PROFIL_DIR, 'package.json'))) return null
   console.log('  🔎 reference start (what already fails before us will not be held against us)…')
   const depart = await verifierBoot(null)
+  if (depart.fatal) quitter(1, '🔴 reference engine unavailable; refusing to proceed: ' + depart.sortie.split('\n')[0])
   if (depart.echecs.length > 0) {
     console.log('     ℹ ' + depart.echecs.length + ' failure line(s) already there before the installation, not blamed on the plugin:')
     for (const l of depart.echecs.slice(0, 3)) console.log('       · ' + l.slice(0, 200))
@@ -695,7 +709,7 @@ async function etatDeDepartDuBoot () {
   return new Set(depart.echecs)
 }
 const direEchecBoot = (boot) => {
-  for (const l of boot.nouveaux.slice(0, 4)) console.log('     · ' + l.slice(0, 220))
+  for (const l of (boot.nouveaux ?? [boot.sortie]).slice(0, 4)) console.log('     · ' + l.slice(0, 220))
 }
 
 // ── DOCTOR: read, never write ─────────────────────────────────────────────
