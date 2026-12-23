@@ -1,0 +1,47 @@
+# DSH 0.4 migration — synthetic boot evidence (NO GO)
+
+Snapshot: `06ea6565` on `chore/dsh-040-business-sidecar`. `dsh-compat.json` is unchanged.
+Nothing in the owner's profile, the stable install, the server or the Cloud pilot was modified.
+These checks were run on disposable copies; they are boot evidence, not migration certification.
+
+## What was exercised
+
+1. **Host test suite.** Disposable clone of `06ea6565`, `env -i` with fresh `HOME`, `DSH_HOME` and `TMPDIR`,
+   `node scripts/run-all-tests.mjs --jobs 4 --timeout 240 --no-cache`.
+   Result: **1010 files, 1010 green, 0 red**, 39 skip categories (a skip is not a pass).
+   An earlier run inside `sandbox-exec` with the network denied and fresh directories produced
+   9 failures because Chrome could not create its socket directory; the same tests pass outside that
+   sandbox with synthetic directories. That run also showed 132 listen refusals on the first attempt
+   (loopback itself was blocked). None of those were product regressions; they are isolation limits.
+2. **Alpha boot with every local bundle.** Copied the alpha engine (`0.4.0-alpha.1`) and all 64
+   `@local` / theme packages into a temporary directory, composed a synthetic `profiles/web` whose
+   `dsh.profile.bundles` is `dsh-base`, `dsh-web-app` plus those bundles, linked engine packages into
+   the synthetic `node_modules`, and started `dsh --profile web --no-open --port 0` inside
+   `sandbox-exec` (network denied except loopback; `/Users` data reads denied; synthetic HOME).
+   The process stayed up, logged **no "did not activate" entry**, and `GET /` (with the token cookie)
+   returned 200 with the DSH/Kybernos shell. A real Chrome served from a fresh temporary profile
+   loaded the shell with **no HTTP >= 400 responses**; onboarding can be dismissed and the home
+   screen renders (`Ready when you are`, workspace picker, model picker, composer, tiles).
+3. **Reference rc.3 boot.** Same synthetic profile and the same candidate packages, engine
+   `0.3.0-rc.3`: started cleanly, no inactive entries, `GET /` 200, same onboarding/home rendering
+   with no failed requests.
+4. **Read routes on both.** `kybernos/load`, `kybernos/domains`, `kybernos/features`,
+   `kybernos/onboarding`, `kybernos/runs-index`, `kybernos/workspaces-health`,
+   `kybernos-auto/state`, `kybernos-sessions/state`, `kybernos-vault/status`,
+   `kybernos-cloud/status`, `modeles-locaux/machine`, `kybernos-workers/state` all answered 200 on both
+   engines with structurally identical JSON key sets.
+
+## Limits — still required before any compatibility bump or promotion
+
+- A real upgrade from rc.3 to alpha and back, on a **copy** of a populated profile with both
+  workspace/schedule stores in v2, followed by boot verification of each side.
+- The 102-case GUI campaign with its 41 screenshots, read at sidebar/mobile and dark/light, and an
+  independent replay.
+- A real chat turn, subagent dispatch and Browser Use round trip: the synthetic profile has no
+  credentials and made no model call. Browser Use restart was covered only by host/scheduler tests.
+- Native host wiring of the independent orchestrator (`orchestrator/`): only unit/synthetic adapter
+  tests exist. It is not the default execution path.
+- Cloud Business multi-machine execution, billing attribution and shared storage. No Cloud
+  infrastructure was created or changed.
+- The alpha auxiliary-model defaults (titles, reports, translation can use a separate route) and the
+  pi-ai catalog changes need a deliberate owner decision for privacy/billing before promoting.
