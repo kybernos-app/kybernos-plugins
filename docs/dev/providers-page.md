@@ -179,6 +179,6 @@ Gemini, Qwen, OpenCode, Hermes and ZCode (the Workers that had no card here) fol
   details changes the route. The choice is kept per model in this browser (`kb.model.ways.v1`); without one the API is used. Auto Mode only knows the API route.
 - **Cards** ask `/kybernos-models/subscriptions` `{ action: 'list' }`, which reads the saved selections and starts no CLI. `status` does start it.
 - The adapter must give a `context.contextWindow`: without one the engine refuses to switch an ongoing chat to the model.
-- Qwen Code retries a spent quota for about two minutes before it says so; the others take 5 to 30 seconds.
+- A spent quota: Gemini CLI and Qwen Code would retry for minutes, so their own retry notices end the turn after about 15 s; for any CLI, a minute without a word ends it.
 
 Tests: `test-cli-chat.mjs`, `test-subscriptions.mjs`, `test-subscription-client.mjs`, and `test-model-seat.mjs` in `kybernos-plugin`.

@@ -42,7 +42,9 @@ async function settle (closed, ms, act) {
 // Drivers are trusted plugin code, never supplied by a chat or a worker recipe.
 // Refusing ACP requests does not sandbox a binary. Drivers must disable native tools.
 // Optional for a driver: `prepare` may add to the environment, `selectModel` replaces session/set_model (null: already
-// chosen), `group` also stops the processes the CLI started, `forget` deletes the session from the CLI's own history.
+// chosen), `group` also stops the processes the CLI started, `forget` deletes the session from the CLI's own history,
+// `quiet` is how long the model may send nothing (ms); the turn may then last ten minutes instead of two;
+// `spent(frame)` recognises the CLI's own notice that it keeps retrying a spent quota.
 export async function * streamAcpChat (driver, options, launch = spawn) {
   if (!driver.validModel(options.model) || !Array.isArray(options.prompt) || !options.prompt.length) throw driver.fail()
   yield * converse(driver, options, launch)
@@ -56,10 +58,17 @@ export async function openAcpSession (driver, launch = spawn) {
 
 async function * converse (driver, { model, prompt, signal }, launch) {
   const { fail, label } = driver
+  const limit = () => Object.assign(new Error(`${label} usage limit reached.`), { code: 'RATE_LIMIT' })
   signal?.throwIfAborted()
   const cwd = await mkdtemp(join(tmpdir(), 'ky-acy-'))
-  const deadline = AbortSignal.timeout(120000)
-  const stop = signal ? AbortSignal.any([signal, deadline]) : deadline
+  const deadline = AbortSignal.timeout(driver.quiet ? 600000 : 120000)
+  const silence = new AbortController()
+  const stop = AbortSignal.any([deadline, silence.signal, ...(signal ? [signal] : [])])
+  let silent
+  const listen = () => {
+    clearTimeout(silent)
+    if (driver.quiet) silent = setTimeout(() => silence.abort(new Error(`${label} sent nothing for a minute. Check its usage, or pick another model.`)), driver.quiet)
+  }
   const group = driver.group === true && process.platform !== 'win32'
   const send = frame => child.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...frame }) + '\n')
   const request = (id, method, params) => send({ id, method, params })
@@ -82,6 +91,7 @@ async function * converse (driver, { model, prompt, signal }, launch) {
     for await (const frame of frames(child.stdout, fail)) {
       stop.throwIfAborted()
       if (frame.method) {
+        if (driver.spent?.(frame)) throw limit()
         if (frame.id != null) {
           if (frame.method === 'session/request_permission') send({ id: frame.id, result: { outcome: { outcome: 'cancelled' } } })
           else send({ id: frame.id, error: { code: -32601, message: 'Not available' } })
@@ -91,6 +101,7 @@ async function * converse (driver, { model, prompt, signal }, launch) {
         const u = frame.params?.update
         if (u?.sessionUpdate === 'tool_call' || u?.sessionUpdate === 'tool_call_update') throw new Error(`${label} tool use is not supported in chat.`)
         if (!sessionId || frame.params?.sessionId !== sessionId) continue
+        if (phase === 4 && /^agent_(?:message|thought)_chunk$/.test(u?.sessionUpdate) && u.content?.text) listen()
         if (phase === 4 && u?.sessionUpdate === 'agent_message_chunk' && u.content?.type === 'text' && typeof u.content.text === 'string') yield u.content.text
         continue
       }
@@ -100,7 +111,7 @@ async function * converse (driver, { model, prompt, signal }, launch) {
         if (opened) yield opened
         return
       }
-      if (frame.error?.code === 429) throw Object.assign(new Error(`${label} usage limit reached.`), { code: 'RATE_LIMIT' })
+      if (frame.error?.code === 429) throw limit()
       if (frame.error) throw fail()
       const r = frame.result
       if (!r || typeof r !== 'object' || Array.isArray(r)) throw fail()
@@ -122,9 +133,10 @@ async function * converse (driver, { model, prompt, signal }, launch) {
         }
         const choice = driver.selectModel ? driver.selectModel(sessionId, model) : { method: 'session/set_model', params: { sessionId, modelId: model } }
         if (choice) request(++phase, choice.method, choice.params)
-        else request(phase = 4, 'session/prompt', { sessionId, prompt })
+        else { request(phase = 4, 'session/prompt', { sessionId, prompt }); listen() }
       } else if (phase === 3) {
         request(++phase, 'session/prompt', { sessionId, prompt })
+        listen()
       } else {
         if (r?.stopReason !== 'end_turn') throw fail()
         if (!driver.forget) return
@@ -138,6 +150,7 @@ async function * converse (driver, { model, prompt, signal }, launch) {
     stop.throwIfAborted()
     throw error?.code === 'ERR_STREAM_PREMATURE_CLOSE' ? fail() : error
   } finally {
+    clearTimeout(silent)
     stop.removeEventListener('abort', halt)
     const running = () => child && child.exitCode === null && child.signalCode === null
     if (driver.forget && sessionId && !forgotten && running()) await forget(child, closed, sessionId)

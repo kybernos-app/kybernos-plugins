@@ -47,6 +47,13 @@ function peer (t, mode = '', { remove = true } = {}) {
           seen.prompt = params.prompt
           if (mode === 'tool') return update({ sessionUpdate: 'tool_call', title: 'rm' })
           if (mode === 'permission') return send({ id: 90, method: 'session/request_permission', params: {} })
+          if (mode === 'retry') {
+            for (let n = 1; n < 6; n++) {
+              update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: `[Retry ${n}/10] {"error":{"code":429}}` } })
+              send({ method: 'qwen/notify/session/retry-status', params: { sessionId: 's', attempt: n, statusCode: 429 } })
+            }
+            return
+          }
           if (mode === 'quota') return send({ id, error: { code: 429, message: KEY } })
           if (mode === 'key') return send({ id, error: { code: -32000, message: 'bad ' + KEY } })
           update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'OK' } })
@@ -101,6 +108,9 @@ test('Gemini and Qwen run in an empty home, with their tools off', async t => {
   assert.ok(q.seen.args.includes('--bare') && /run_shell_command/.test(q.seen.args.join(' ')))
   assert.ok(!Object.keys(g.seen.opts.env).some(k => /DSH/.test(k)))
   await assert.rejects(ask('gemini-local', 'gemini-3-flash', peer(t, 'yolo').launch), /default mode/)
+})
+test('Gemini and Qwen: a quota retried again and again is a spent quota', async t => {
+  for (const [provider, , model] of ACP.slice(0, 2)) await assert.rejects(ask(provider, model, peer(t, 'retry').launch), { code: 'RATE_LIMIT' })
 })
 test('OpenCode keeps its sign-in, not its configuration', async t => {
   const f = peer(t); await ask('opencode-local', 'opencode/big-pickle', f.launch)
