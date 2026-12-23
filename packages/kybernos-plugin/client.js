@@ -17513,7 +17513,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
 `
     // The page arranged like a phone (launcher/, served by the host: client.js is at its 4 MB cap). While it loads: nothing; if it cannot load: the list below, as before.
     let kbHome = null
-    const kbHomeLoad = () => (kbHome !== null ? Promise.resolve(kbHome) : Promise.all([import('/kybernos-technique/launcher/home.js'), import('/kybernos-technique/launcher/demos.js')]).then(([m, d]) => (kbHome = { Home: m.makeHome({ React, kbe }), Demo: d.makeDemo({ React, kbe, Comment: KbScreenComment, tokens: kbPinTokens }), DEMOS: d.DEMOS, demoSrc: d.demoSrc })))
+    const kbHomeLoad = () => (kbHome !== null ? Promise.resolve(kbHome) : Promise.all([import('/kybernos-technique/launcher/home.js'), import('/kybernos-technique/launcher/demos.js')]).then(([m, d]) => (kbHome = { Home: m.makeHome({ React, kbe }), Demo: d.makeDemo({ React, kbe, Kaby: KbKabyMode, tokens: kbPinTokens }), DEMOS: d.DEMOS, demoSrc: d.demoSrc })))
     const kbSvgSrc = (svg) => 'data:image/svg+xml,' + encodeURIComponent(svg)
     const KbLauncher = () => {
       const pins = useKbPinnedApps()
@@ -17586,7 +17586,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const chat = typeof window.__KB_OPEN__?.chat === 'function' ? (text) => window.__KB_OPEN__.chat(text) : null
       // The modules that are not built yet: mock-ups to click through, apart from what works (launcher/demos.js).
       const demos = home === 'ready' ? kbHome.DEMOS : []
-      if (demo !== null && home === 'ready') return h('div',{className:'khh','data-kb-pw-full':''},h(kbHome.Demo,{ id: demo, open: showDemo, close: () => showDemo(null), chat }))
+      if (demo !== null && home === 'ready') return h('div',{className:'khh','data-kb-pw-full':''},h(kbHome.Demo,{ id: demo, open: showDemo, close: () => showDemo(null) }))
       if (!item && !list && home !== 'none') {
         const placed = all.map((card) => {
           const label = status(card[0],card[1])
@@ -17723,7 +17723,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             frame.contentWindow?.postMessage({ type:'kb-theme', theme:kbThemeNow(), accent:/^#[0-9a-f]{6}$/i.test(color) ? color : '' , review:true, tokens: isLocalRaw ? kbPinTokens() : undefined }, '*')
           }
           const observer = new MutationObserver(send)
-          for (const root of [document.documentElement, document.body]) observer.observe(root, { attributes:true, attributeFilter:['class','style','data-ds-dark-theme','data-kb-theme'] })
+          for (const root of [document.documentElement, document.body]) observer.observe(root, { attributes:true, attributeFilter:['class','style','data-ds-dark-theme','data-kb-theme','data-kbth-brand'] })
+          observer.observe(document.head, { childList:true }) // the style sheet of another theme
           frame.addEventListener('load',send); send()
           return () => { observer.disconnect(); frame.removeEventListener('load',send) }
         }, [app?.id, safeUrl, localHtml, reloadKey])
@@ -17889,8 +17890,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               h('span', { className: 'kb-pin-topbar-title', title: app.title }, app.title),
               domain ? h('span', { className: 'kb-pin-pill', title: safeUrl }, domain) : null),
             h('div', { className: 'kb-pin-topbar-right' },
-              localHtml === null && isLocalRaw ? null : h(KbScreenComment, { id: app.id, title: app.title, target: frameRef, version: reloadKey }),
-              h('button', { type: 'button', className: 'kb8-primary kb-pin-ask', 'data-kb': 'pinned-app-ask', 'aria-label': kbe('Ask Kaby', 'Demander à Kaby'), onClick: () => kbStartChatText(kbe('About the app “' + app.title + '”: ', 'À propos de l’app « ' + app.title + ' » : ')) }, Icon('sparkles', 15), h('span', null, kbe('Ask Kaby', 'Demander à Kaby'))),
+              localHtml === null && isLocalRaw ? null : h(KbKabyMode, { id: 'app:' + app.id, title: app.title, target: frameRef, version: reloadKey }),
               h('span', { className: 'kb-pin-more' },
                 h('button', { type: 'button', className: 'kb-pin-topbtn', 'data-kb': 'pinned-app-more', 'aria-haspopup': 'menu', 'aria-expanded': more ? 'true' : 'false', title: kbe('More actions', 'Plus d’actions'), 'aria-label': kbe('More actions', 'Plus d’actions'), onClick: () => setMore(!more) }, topIcon('more')),
                 more ? h('div', { className: 'kb-pin-menu', role: 'menu', onClick: () => setMore(false), onKeyDown: (e) => { if (e.key === 'Escape') setMore(false) } },
@@ -35547,28 +35547,21 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     }
     try { if (typeof window !== 'undefined') window.__KB_OPEN__ = kbOpenPage } catch (e) { /* outside a browser */ }
     // <kb-module-bar>
-    // What every module has in its header, whatever the plugin that draws it: window.__KB_MODULE__ = { Home, Comment, Actions } (docs/dev/applications-page.md).
-    // Home: the way back to the Applications page. Comment: « Comment » on a screen that is not a table (launcher/comments.js, served by the host: client.js is at its 4 MB cap).
+    // What every module has in its header, whatever the plugin that draws it: window.__KB_MODULE__ = { Home, Actions, kaby } (docs/dev/applications-page.md).
+    // Home: the way back to the Applications page. Actions: « Ask Kaby », one button and one mode (launcher/comments.js, served by the host: client.js is at its 4 MB cap). kaby(): its parts, for the tables.
     const KbHomeButton = () => h('button', { type: 'button', className: 'kb-home', 'data-kb': 'module-home', title: kbe('Home: all the applications', 'Home : toutes les applications'), 'aria-label': kbe('Home: all the applications', 'Home : toutes les applications'), onClick: () => window.__KB_OPEN__({ view: 'applications' }) },
       h('svg', { width: 18, height: 18, viewBox: '0 0 18 18', fill: 'currentColor', 'aria-hidden': 'true' }, [3, 9, 15].map((y) => [3, 9, 15].map((x) => h('circle', { key: x + '-' + y, cx: x, cy: y, r: 1.9 })))))
     const kbCommentsLoad = () => import('/kybernos-technique/launcher/comments.js')
-    const KbScreenComment = (props) => {
-      const host = React.useRef(null)
-      const now = React.useRef(props)
-      now.current = props
-      React.useEffect(() => {
-        let off = null
-        let live = true
-        kbCommentsLoad().then((m) => { if (live && host.current !== null) off = m.mountComments({ host: host.current, target: props.target ? () => now.current.target.current : undefined, id: props.id, title: props.title, kbe, send: (text) => window.__KB_OPEN__.chat(text) }) }, () => { /* an older host: no button */ })
-        return () => { live = false; if (off !== null) off() }
-      }, [props.id, props.title, props.version])
-      return h('span', { ref: host })
+    let kbKaby = null
+    const kbKabyLoad = () => (kbKaby ??= kbCommentsLoad().then((m) => m.makeKabyMode({ React, portal: kbPortalDe, kbe, chat: (text) => window.__KB_OPEN__.chat(text) })))
+    /** `target`: a ref to what the person asks about (an element, the frame of an app); without it, the page whose header holds the button. */
+    const KbKabyMode = (props) => {
+      const [kit, setKit] = React.useState(null)
+      React.useEffect(() => { let live = true; kbKabyLoad().then((k) => { if (live) setKit(k) }, () => { /* an older host: no button */ }); return () => { live = false } }, [])
+      return kit === null ? null : h(kit.Mode, props)
     }
-    /** The two buttons at the right of the header of a page (`.kb6-headrow`): « Comment » and « Ask Kaby ». On a phone they are icons in the title band. `ask`: the page's own way of asking. */
-    const KbModuleActions = ({ id, title, target, ask }) => h('div', { className: 'kb-modacts', 'data-kb': 'module-actions' },
-      h(KbScreenComment, { id: 'page:' + id, title, target }),
-      h('button', { type: 'button', className: 'kb-ask', 'data-kb': 'module-ask', title: kbe('Ask Kaby', 'Demander à Kaby'), 'aria-label': kbe('Ask Kaby', 'Demander à Kaby'), onClick: ask || (() => window.__KB_OPEN__.chat(kbe('About the page “' + title + '”: ', 'À propos de la page « ' + title + ' » : '))) }, Icon('sparkles', 15), h('span', null, kbe('Ask Kaby', 'Demander à Kaby'))))
-    try { if (typeof window !== 'undefined') window.__KB_MODULE__ = { Home: KbHomeButton, Comment: KbScreenComment, Actions: KbModuleActions } } catch (e) { /* outside a browser */ }
+    const KbModuleActions = ({ id, title, target }) => h('div', { className: 'kb-modacts', 'data-kb': 'module-actions' }, h(KbKabyMode, { id: 'page:' + id, title, target }))
+    try { if (typeof window !== 'undefined') window.__KB_MODULE__ = { Home: KbHomeButton, Actions: KbModuleActions, kaby: kbKabyLoad } } catch (e) { /* outside a browser */ }
     // </kb-module-bar>
     // <kb-domain-menu>
     // The wording of the Kybernos menu follows the person's field of work (docs/dev/domain-packs.md): the labels the domain pack gives and the rows

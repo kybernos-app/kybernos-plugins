@@ -1,11 +1,11 @@
-// « Comment » on a screen that is not a table: a dashboard, the CRM, a pinned app, a mock-up. One gesture everywhere, the one of the HTML pages: press Comment, click what should change,
-// write it, send it to Kaby or keep it for later. The tables have their own (kybernos-db, useComments), with the same words: there Kaby answers on the row itself.
+// « Ask Kaby » on a screen: one button and one mode everywhere, the one of the HTML pages (kybernos-maquettes). Press it (or C): a panel opens beside the page. Write there for the whole page, or
+// click something and say it there. Kaby's answers come back in the threads of the panel.
 //
 //   commentAgent     what runs beside the things to click: it outlines them, names the one that was clicked, and draws the numbers. It is a function without imports, because it also runs
 //                    inside a frame that has no origin (FRAME_AGENT, added to the document of the frame) and talks to the page with messages.
-//   mountComments    the button, the line under the header, the bubble. A frame of another origin (an app on its own server) has no agent: the place is then where the person clicked.
-//
-// Remarks are kept in this browser, by screen. « Send » opens a chat with the remarks written in it: the person reads them and sends.
+//   listenTo         puts the agent on a page or in a frame. A frame of another origin (an app on its own server) has none: the place is then where the person clicked.
+//   makeKabyMode     the button, the panel, the box where the person clicked. The box and the threads are those of kybernos-maquettes (`window.__KB_KABY_MODE__`); while that plugin is off,
+//                    the words open a chat instead.
 
 /** Watches `root` while on: `tell({ pick })` for a click, `tell({ out: true })` for Escape. Returns `set({ on, pins })`. */
 export function commentAgent (root, tell) {
@@ -68,6 +68,7 @@ export function commentAgent (root, tell) {
     view[go]('resize', later)
   }
   return (next) => {
+    if (next.show !== undefined) { const el = at(next.show); if (el !== null) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); hot = el; later() } return }
     pins = next.pins || []
     if (next.on !== on) { on = next.on; hot = null; listen(on); if (on) (doc.body || root).append(layer); else layer.remove(); root.style.cursor = on ? 'crosshair' : '' }
     later()
@@ -75,218 +76,207 @@ export function commentAgent (root, tell) {
 }
 
 /** Added at the end of the document of a frame we write ourselves (`srcdoc`). It obeys the page that holds it and nobody else. */
-export const FRAME_AGENT = '<script>(function(){if(parent===window)return;var set=(' + commentAgent.toString() + ')(document.documentElement,function(m){parent.postMessage({kbComment:m},"*")});addEventListener("message",function(e){var m=e.data&&e.data.kbCommentSet;if(e.source!==parent||!m)return;if(m.accent)document.documentElement.style.setProperty("--kb-comment-accent",m.accent);if(m.ink)document.documentElement.style.setProperty("--kb-comment-ink",m.ink);set({on:m.on===true,pins:Array.isArray(m.pins)?m.pins:[]});parent.postMessage({kbComment:{ready:true}},"*")});parent.postMessage({kbComment:{ready:true}},"*")})()<\/script>'
+export const FRAME_AGENT = '<script>(function(){if(parent===window)return;var set=(' + commentAgent.toString() + ')(document.documentElement,function(m){parent.postMessage({kbComment:m},"*")});addEventListener("message",function(e){var m=e.data&&e.data.kbCommentSet;if(e.source!==parent||!m)return;if(m.accent)document.documentElement.style.setProperty("--kb-comment-accent",m.accent);if(m.show!==undefined){set({show:m.show});return}if(m.ink)document.documentElement.style.setProperty("--kb-comment-ink",m.ink);set({on:m.on===true,pins:Array.isArray(m.pins)?m.pins:[]});parent.postMessage({kbComment:{ready:true}},"*")});parent.postMessage({kbComment:{ready:true}},"*")})()<\/script>'
 
-const CHAT_MAX = 4000
-const KEEP = 100
-
-/** The remarks as Kaby reads them; the ones that fit in one message. */
-export function compose (title, notes, kbe) {
-  let text = kbe('My remarks on the screen “' + title + '”:', 'Mes remarques sur l’écran « ' + title + ' » :')
-  const taken = []
-  for (const n of notes) {
-    const where = [n.within, n.label].filter(Boolean).join(' › ')
-    const line = '\n' + (taken.length + 1) + '. ' + (where ? '[' + where + '] ' : '') + n.text
-    if (text.length + line.length > CHAT_MAX) break
-    text += line
-    taken.push(n)
-  }
-  return { text, taken }
-}
-
+const SHEET = '(max-width: 900px)' // under this width the panel is a sheet at the bottom, not a column beside the page
 const CSS = `
-.kbrq-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 14px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; font-weight: 550; white-space: nowrap; cursor: pointer; }
-.kbrq-btn:hover { background: var(--dsw-alias-bg-layer-2); }
-.kbrq-btn:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
-.kbrq-btn:disabled { opacity: .5; cursor: default; }
-.kbrq-btn.on { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); }
-.kbrq-btn.main { border-color: transparent; background: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary-foreground, var(--dsw-alias-bg-base)); }
-.kbrq-n { min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary-foreground, var(--dsw-alias-bg-base)); font-size: 11px; line-height: 18px; text-align: center; }
-.kbrq-strip { flex: none; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; margin: 8px 0; padding: 12px 14px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 1.45; }
-.kbrq-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.kbrq-row > b { flex: 1 1 240px; }
-.kbrq-strip ol { display: flex; flex-direction: column; gap: 4px; max-height: 26vh; margin: 0; padding: 0; overflow: auto; list-style: none; }
-.kbrq-strip li { display: flex; align-items: flex-start; gap: 9px; padding: 6px 0; border-top: 1px solid var(--dsw-alias-border-l1, var(--dsw-alias-border-l2)); }
-.kbrq-strip li > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.kbrq-strip small, .kbrq-pop small { display: block; color: var(--dsw-alias-label-secondary); font-size: 12px; }
-.kbrq-strip .kbrq-x { min-height: 30px; padding: 0 10px; }
-.kbrq-pop { position: fixed; z-index: 2147483100; box-sizing: border-box; width: min(340px, calc(100vw - 16px)); display: flex; flex-direction: column; gap: 9px; padding: 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px; background: var(--dsw-alias-bg-layer-1, Canvas); color: var(--dsw-alias-label-primary); box-shadow: 0 16px 40px color-mix(in srgb, var(--dsw-alias-label-primary) 22%, transparent); font-size: 13px; }
-.kbrq-pop b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kbrq-pop textarea { box-sizing: border-box; width: 100%; min-height: 76px; padding: 9px 11px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-base); color: inherit; font: inherit; resize: vertical; }
-.kbrq-pop textarea:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
-.kbrq-shield { position: fixed; z-index: 2147482000; cursor: crosshair; box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary); }
-@media (max-width: 640px) { .kbrq-btn { min-height: 40px; } .kbrq-pop textarea { font-size: 16px; } .kbrq-host .kbrq-w { display: none; } .kbrq-host .kbrq-btn { position: relative; width: 44px; height: 44px; padding: 0; border-color: transparent; } .kbrq-host .kbrq-n { position: absolute; top: -5px; inset-inline-end: -5px; } .kbrq-strip { margin-inline: 8px; } }
+.kbrq-main.on { box-shadow: inset 0 0 0 1px var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2) !important; color: var(--dsw-alias-label-primary) !important; }
+.kbrq-n { min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: var(--dsw-alias-label-primary-foreground, var(--dsw-alias-bg-base)); color: var(--dsw-alias-brand-primary); font-size: 11px; line-height: 18px; text-align: center; }
+.kbrq-main.on .kbrq-n { background: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary-foreground, var(--dsw-alias-bg-base)); }
+.kbrq-side { position: fixed; z-index: 60; top: 0; right: 0; bottom: 0; box-sizing: border-box; width: 340px; display: flex; flex-direction: column; overflow: auto; overscroll-behavior: contain; border-left: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base)); color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 1.45; }
+.kbrq-pop { position: fixed; z-index: 2147483100; box-sizing: border-box; width: min(340px, calc(100vw - 16px)); display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px; background: var(--dsw-alias-bg-layer-1, Canvas); color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 1.45; box-shadow: 0 16px 44px var(--dsw-alias-bg-mask-1, rgb(0 0 0 / .3)); }
+.kbrq-pop > b { padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kbrq-plain { display: flex; flex-direction: column; gap: 8px; }
+.kbrq-side > .kbrq-plain { padding: 14px; }
+.kbrq-plain textarea { box-sizing: border-box; width: 100%; min-height: 76px; padding: 9px 11px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-base); color: inherit; font: inherit; resize: vertical; }
+.kbrq-plain small { color: var(--dsw-alias-label-secondary); font-size: 12px; }
+.kbrq-plain button { align-self: flex-start; }
+.kbrq-shield { position: fixed; z-index: 55; cursor: crosshair; box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary); }
+@media ${SHEET} { .kbrq-side { top: auto; left: 0; width: auto; height: 44dvh; border-left: 0; border-top: 1px solid var(--dsw-alias-border-l2); border-radius: 16px 16px 0 0; box-shadow: 0 -12px 32px var(--dsw-alias-bg-mask-1, rgb(0 0 0 / .3)); padding-bottom: env(safe-area-inset-bottom, 0px); } .kbrq-side[data-kbmob-lift] { z-index: 1001 !important; } .kbrq-side :is(textarea, input), .kbrq-pop textarea { font-size: 16px !important; } }
+@media (max-width: 600px) { .kbrq-main { position: relative; } .kbrq-main .kbrq-n { position: absolute; top: 0; right: 0; background: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary-foreground, var(--dsw-alias-bg-base)); } }
 `
-const BUBBLE = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>'
+const SPARK = 'M12 4l2 6 6 2-6 2-2 6-2-6-6-2 6-2z'
 
 /**
- * Puts « Comment » in `host`. `target()` is what the person comments on: an element, or the frame of an app; without it, the page whose header (`.kb6-headrow`) holds the button. `send(text)` opens the chat and answers false when it could not.
- * Returns what takes everything away.
+ * Listens to the clicks on what the person asks about, while on. `target()`: an element, or the frame of an app. `tell({ pick })` with a click in the coordinates of this window, `tell({ out: true })`
+ * for Escape. Returns `{ set({ on, pins }), show(path), stop() }`.
  */
-export function mountComments ({ host, target: given, id, title, kbe: say, send }) {
-  const kbe = (en, fr) => say(en, fr)
-  const doc = host.ownerDocument
-  const view = doc.defaultView
-  if (!doc.getElementById('kbrq-css')) { const s = doc.createElement('style'); s.id = 'kbrq-css'; s.textContent = CSS; doc.head.append(s) }
-  const head = given ? null : host.closest('.kb6-headrow')
-  if (head !== null) head.dataset.kbUncommented = ''
-  const target = given || (() => (head === null ? null : head.parentElement))
-  const key = 'kb-app-review-v1:' + id
-  let notes = []
-  try { const v = JSON.parse(view.localStorage.getItem(key)); if (Array.isArray(v)) notes = v.filter((n) => n && typeof n.text === 'string').map((n) => ({ label: n.point || '', ...n })) } catch (e) { /* none kept */ }
-  const save = () => { try { view.localStorage.setItem(key, JSON.stringify(notes.slice(-KEEP))) } catch (e) { /* private mode: kept until the page closes */ } }
-  let on = false
-  let pop = null
-  let shield = null
-  let set = null
+export function listenTo ({ target, tell, kbe, view = window }) {
+  const doc = view.document
+  let state = { on: false, pins: [] }
+  let where = null // what is listened to now
+  let agent = null
   let aside = null // the agent of what we draw over a frame (the dashboard the CRM keeps a place for)
-  let where = null // the element or frame being commented on
+  let shield = null
   let ready = false
-  const el = (tag, cls, text) => { const x = doc.createElement(tag); if (cls) x.className = cls; if (text !== undefined) x.textContent = text; return x }
-  const button = (text, run, cls) => { const b = el('button', 'kbrq-btn' + (cls ? ' ' + cls : ''), text); b.type = 'button'; b.onclick = run; return b }
-  const strip = el('section', 'kbrq-strip')
-  strip.dataset.kb = 'screen-comments'
-  strip.dataset.kbUncommented = ''
-  strip.setAttribute('aria-label', kbe('Comments', 'Commentaires'))
-  const main = button('', () => toggle())
-  main.dataset.kb = 'comments-mode'
-  host.classList.add('kbrq-host')
-  host.append(main)
-  const kept = () => notes.filter((n) => !n.sent)
+  let timer = 0
   const isFrame = () => where !== null && where.tagName === 'IFRAME'
   const colour = (name) => view.getComputedStyle(doc.body).getPropertyValue(name).trim()
-
-  /** What stands over the frame is not in it: it is listened to from here. */
-  const lay = (pins) => {
-    const root = where.parentElement?.querySelector(':scope > .kb-pin-dash')
+  const say = (m) => { if (isFrame() && where.contentWindow) where.contentWindow.postMessage({ kbCommentSet: { ...m, accent: colour('--dsw-alias-brand-primary'), ink: colour('--dsw-alias-label-primary-foreground') } }, '*') }
+  const lay = () => {
+    const root = isFrame() ? where.parentElement?.querySelector(':scope > .kb-pin-dash') : null
     if (!root) return
-    if (aside === null || aside.root !== root) { aside = commentAgent(root, (m) => heard(m.pick ? { pick: { ...m.pick, local: true } } : m)); aside.root = root }
-    aside({ on, pins })
-  }
-  const sync = () => {
-    const pins = kept().map((n, i) => ({ path: n.path, label: n.label, n: i + 1 })).filter((p) => p.path !== undefined)
-    if (isFrame()) { if (where.contentWindow) where.contentWindow.postMessage({ kbCommentSet: { on, pins, accent: colour('--dsw-alias-brand-primary'), ink: colour('--dsw-alias-label-primary-foreground') } }, '*'); lay(pins) } else if (set !== null) set({ on, pins })
-  }
-  const draw = () => {
-    const list = kept()
-    main.innerHTML = BUBBLE
-    main.append(el('span', 'kbrq-w', on ? kbe('Done', 'Terminer') : kbe('Comment', 'Commenter')))
-    if (list.length > 0) main.append(el('span', 'kbrq-n', String(list.length)))
-    main.classList.toggle('on', on)
-    main.setAttribute('aria-pressed', String(on))
-    main.title = on ? kbe('Done (Esc)', 'Terminer (Échap)') : kbe('Comment (C)', 'Commenter (C)')
-    main.setAttribute('aria-label', main.title)
-    if (!on) { strip.remove(); return }
-    strip.replaceChildren()
-    const row = el('div', 'kbrq-row')
-    row.append(el('b', '', kbe('Click something and say what to change.', 'Clique sur un élément et dis ce qu’il faut changer.')))
-    if (list.length > 0) row.append(Object.assign(button(kbe('Send to Kaby (', 'Envoyer à Kaby (') + list.length + ')', () => deliver(list), 'main'), {}))
-    strip.append(row)
-    if (list.length > 0) {
-      const ol = el('ol')
-      list.forEach((n, i) => {
-        const li = el('li')
-        const t = el('span')
-        t.append(el('small', '', [n.within, n.label].filter(Boolean).join(' › ')), doc.createTextNode(n.text))
-        li.append(el('span', 'kbrq-n', String(i + 1)), t, button(kbe('Delete', 'Supprimer'), () => { notes = notes.filter((x) => x !== n); save(); draw(); sync() }, 'kbrq-x'))
-        ol.append(li)
-      })
-      strip.append(ol)
-    }
-    const beside = target()
-    if (beside && !strip.isConnected) { if (head !== null) head.after(strip); else (beside.closest('.kb-pin-framewrap') || beside).before(strip) } // what is laid over a frame moves with it
-    if (shield !== null) shield.place() // the line grew or shrank: the frame moved
-  }
-  const deliver = (list) => {
-    const { text, taken } = compose(title, list, kbe)
-    if (send(text) === false) { bubbleSays(kbe('The chat could not open. Your remark is kept.', 'La conversation n’a pas pu s’ouvrir. Ta remarque est gardée.')); return }
-    for (const n of taken) n.sent = true
-    save()
-    if (on) toggle(); else draw()
-  }
-  const bubbleSays = (text) => { const p = el('small', '', text); p.setAttribute('role', 'alert'); (pop || strip).append(p) }
-  const shut = () => { if (pop !== null) pop.remove(); pop = null }
-  const ask = (pick) => {
-    shut()
-    const f = isFrame() && !pick.local ? where.getBoundingClientRect() : { left: 0, top: 0 }
-    pop = el('form', 'kbrq-pop')
-    pop.setAttribute('role', 'dialog')
-    pop.setAttribute('aria-label', kbe('Comment', 'Commentaire'))
-    pop.dataset.kb = 'comment-box'
-    const input = el('textarea')
-    input.maxLength = 2000
-    input.placeholder = kbe('What should change here?', 'Que faut-il changer ici ?')
-    input.setAttribute('aria-label', input.placeholder)
-    const row = el('div', 'kbrq-row')
-    const go = button(kbe('Send to Kaby', 'Envoyer à Kaby'), null, 'main')
-    go.type = 'submit'
-    const later = button(kbe('Keep for later', 'Garder pour plus tard'), () => add(false))
-    row.append(go, later)
-    const add = (now) => {
-      const text = input.value.trim()
-      if (text === '') { input.focus(); return }
-      const n = { id: String(Date.now()), text, label: pick.label, within: pick.within, ...(pick.path === undefined ? {} : { path: pick.path }) }
-      notes.push(n)
-      save()
-      if (now) { deliver([n]); if (!n.sent) { draw(); sync() } else shut() } else { shut(); draw(); sync() }
-    }
-    pop.onsubmit = (e) => { e.preventDefault(); add(true) }
-    input.onkeydown = (e) => {
-      if (e.key === 'Escape') { e.stopPropagation(); shut() } else if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); add(true) }
-    }
-    const name = [pick.within, pick.label].filter(Boolean).join(' › ')
-    pop.append(Object.assign(el('b', '', name), { title: name }), input, row, el('small', '', kbe('The chat opens with your remark written in it: read it, then send.', 'La conversation s’ouvre avec ta remarque écrite : relis, puis envoie.')))
-    doc.body.append(pop)
-    const w = pop.offsetWidth
-    const h = pop.offsetHeight
-    const x = f.left + (pick.rect ? Math.max(0, pick.rect.left) : pick.x)
-    const y = f.top + (pick.rect ? Math.min(pick.rect.bottom, pick.y + 40) : pick.y)
-    pop.style.left = Math.max(8, Math.min(view.innerWidth - w - 8, x)) + 'px'
-    pop.style.top = Math.max(8, Math.min(view.innerHeight - h - 8, y + 8)) + 'px'
-    input.focus()
+    if (aside === null || aside.root !== root) { aside = commentAgent(root, tell); aside.root = root }
+    aside(state)
   }
   // An app on its own server: nothing of ours runs in it, a sheet over it takes the click.
   const cover = () => {
     const place = () => { const r = where.getBoundingClientRect(); Object.assign(shield.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }) }
-    shield = el('div', 'kbrq-shield')
+    shield = doc.createElement('div')
+    shield.className = 'kbrq-shield'
     shield.onclick = (e) => {
       const r = where.getBoundingClientRect()
-      ask({ local: true, within: '', x: e.clientX, y: e.clientY, label: kbe('At ', 'À ') + Math.round((e.clientX - r.left) * 100 / r.width) + kbe('% from the left, ', ' % de la gauche, ') + Math.round((e.clientY - r.top) * 100 / r.height) + kbe('% from the top', ' % du haut') })
+      tell({ pick: { within: '', x: e.clientX, y: e.clientY, label: kbe('At ', 'À ') + Math.round((e.clientX - r.left) * 100 / r.width) + kbe('% from the left, ', ' % de la gauche, ') + Math.round((e.clientY - r.top) * 100 / r.height) + kbe('% from the top', ' % du haut') } })
     }
     doc.body.append(shield)
+    shield.seen = new view.ResizeObserver(place)
+    shield.seen.observe(where)
     place()
-    shield.place = place
-    view.addEventListener('resize', place)
   }
-  const uncover = () => { if (shield !== null) { view.removeEventListener('resize', shield.place); shield.remove() } shield = null }
-  const toggle = () => {
-    shut()
-    if (!on) {
-      where = target()
-      if (!where) return
-      on = true
-      draw()
-      if (isFrame()) { sync(); view.setTimeout(() => { if (on && !ready && shield === null) cover() }, 250) } else { if (set === null || set.root !== where) { set = commentAgent(where, heard); set.root = where } sync() }
-    } else { on = false; uncover(); sync(); draw() }
-  }
-  const heard = (m) => { if (m.pick && on) ask(m.pick); else if (m.out && on) { if (pop !== null) shut(); else toggle() } }
+  const uncover = () => { if (shield !== null) { shield.seen.disconnect(); shield.remove() } shield = null }
   const message = (e) => {
     const f = target()
-    if (!f || f.tagName !== 'IFRAME' || e.source !== f.contentWindow || !e.data || typeof e.data.kbComment !== 'object' || e.data.kbComment === null) return
-    if (e.data.kbComment.ready) { if (!ready) { ready = true; uncover(); if (on) { where = f; sync() } } } else heard(e.data.kbComment)
-  }
-  const typing = (n) => n && (n.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName))
-  const keys = (e) => {
-    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || !host.isConnected) return
-    if ((e.key === 'c' || e.key === 'C') && host.offsetParent !== null) { e.preventDefault(); toggle() } else if (e.key === 'Escape' && on) { if (pop !== null) shut(); else toggle() }
+    const m = e.data?.kbComment
+    if (!f || f.tagName !== 'IFRAME' || e.source !== f.contentWindow || typeof m !== 'object' || m === null) return
+    if (m.ready) { if (!ready) { ready = true; uncover(); if (state.on) { where = f; say(state) } } return }
+    if (m.pick) { const b = f.getBoundingClientRect(); const r = m.pick.rect; tell({ pick: { ...m.pick, x: m.pick.x + b.left, y: m.pick.y + b.top, rect: r && { left: r.left + b.left, right: r.right + b.left, top: r.top + b.top, bottom: r.bottom + b.top } } }) } else tell(m)
   }
   view.addEventListener('message', message)
-  doc.addEventListener('keydown', keys)
-  draw()
-  return () => {
-    view.removeEventListener('message', message)
-    doc.removeEventListener('keydown', keys)
-    if (on) { on = false; try { sync() } catch (e) { /* the frame is gone */ } }
-    shut(); uncover(); strip.remove(); main.remove()
+  const set = (next) => {
+    const was = state.on
+    state = next
+    if (next.on && !was) where = target()
+    if (!where) return
+    if (isFrame()) {
+      say(state); lay()
+      if (next.on && !was) timer = view.setTimeout(() => { if (state.on && !ready && shield === null) cover() }, 250)
+    } else {
+      if (agent === null || agent.root !== where) { agent = commentAgent(where, tell); agent.root = where }
+      agent(state)
+    }
+    if (!next.on) uncover()
   }
+  return {
+    set,
+    show: (path) => { if (!path) return; if (isFrame()) say({ show: path }); else if (agent !== null) agent({ show: path }) },
+    stop: () => { view.clearTimeout(timer); if (state.on) set({ on: false, pins: [] }); uncover(); view.removeEventListener('message', message) },
+  }
+}
+
+/** The kit of the HTML pages (kybernos-maquettes): its box to write in, its threads. Null while that plugin is off. */
+const kitNow = () => (window.__KB_KABY_MODE__?.v === 1 ? window.__KB_KABY_MODE__ : null)
+
+/**
+ * `{ Mode, Button, Side, Bubble }`. `Mode({ id, title, target })` is all of it for a screen that is not a table; the tables use the parts, with threads of their own (kybernos-db).
+ * `portal(element)` draws in the body; `chat(text)` opens a chat with the text written in it, the only way left when the kit is off.
+ */
+export function makeKabyMode ({ React, portal, kbe: say, chat }) {
+  const h = React.createElement
+  const { useEffect, useRef, useState } = React
+  const kbe = (en, fr) => say(en, fr)
+  if (!document.getElementById('kbrq-css')) { const s = document.createElement('style'); s.id = 'kbrq-css'; s.textContent = CSS; document.head.append(s) }
+
+  /** The one button of a header: « Ask Kaby », then « Done ». `count`: what is still open. */
+  const Button = ({ on, count, onClick, refEl, hook = 'module-ask' }) => {
+    const label = on ? kbe('Done', 'Terminer') : kbe('Ask Kaby', 'Demander à Kaby')
+    return h('button', { ref: refEl, type: 'button', className: 'kb-ask kbrq-main' + (on ? ' on' : ''), 'data-kb': hook, 'aria-pressed': on, 'aria-label': label, title: on ? kbe('Done (Esc)', 'Terminer (Échap)') : kbe('Ask Kaby (C)', 'Demander à Kaby (C)'), onClick },
+      h('svg', { width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinejoin: 'round', 'aria-hidden': 'true' }, h('path', { d: SPARK })), h('span', null, label), count > 0 ? h('b', { className: 'kbrq-n' }, String(count)) : null)
+  }
+
+  /** Without the kit: the words go to a chat, written there for the person to read and send. */
+  const Plain = ({ title, label, autoFocus, onDone }) => {
+    const [text, setText] = useState('')
+    const go = (e) => { e.preventDefault(); if (text.trim() === '') return; if (chat(kbe('About the screen “' + title + '”', 'À propos de l’écran « ' + title + ' »') + (label ? ' [' + label + ']' : '') + ' : ' + text.trim()) !== false) onDone() }
+    return h('form', { className: 'kbrq-plain', onSubmit: go },
+      h('textarea', { value: text, autoFocus, maxLength: 2000, 'data-kb': 'preview-comment-text', placeholder: kbe('What do you want to ask or change?', 'Que veux-tu demander ou changer ?'), 'aria-label': kbe('Your request to Kaby', 'Ta demande à Kaby'), onChange: (e) => setText(e.target.value), onKeyDown: (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) go(e) } }),
+      h('small', null, kbe('A chat opens with your words in it: read, then send.', 'Une conversation s’ouvre avec tes mots : relis, puis envoie.')),
+      h('button', { type: 'submit', className: 'kb-ask', disabled: text.trim() === '' }, kbe('Send to Kaby', 'Envoyer à Kaby')))
+  }
+
+  /** The panel, beside the page and never over it: the column that holds `beside` makes room. Under 900 px, a sheet at the bottom. */
+  const Side = ({ beside, title, onClose, ...props }) => {
+    useEffect(() => {
+      const menu = document.querySelector('[data-kb-row="applications"]')
+      let col = beside.current
+      while (col?.parentElement && col.parentElement !== document.body && !(menu !== null && col.parentElement.contains(menu))) col = col.parentElement
+      if (!col) return undefined
+      const was = col.style.cssText
+      const narrow = window.matchMedia(SHEET)
+      const room = () => { col.style.cssText = was; if (narrow.matches) { col.style.marginBottom = '44dvh'; col.style.maxHeight = '56dvh' } else col.style.marginRight = '340px' }
+      room()
+      narrow.addEventListener('change', room)
+      return () => { narrow.removeEventListener('change', room); col.style.cssText = was }
+    }, [])
+    const kit = kitNow()
+    return portal(h('aside', { className: 'kbrq-side', 'data-kb': 'kaby-panel', 'aria-label': kbe('Ask Kaby', 'Demander à Kaby') },
+      kit !== null ? h(kit.Panel, { ...props, onClose, placeholder: kbe('Ask Kaby about this page…', 'Demande à Kaby sur cette page…'), hint: kbe('Write above for the whole page, or click an element to talk about it.', 'Écris ci-dessus pour toute la page, ou clique sur un élément pour en parler.') })
+        : h(Plain, { title, onDone: onClose })))
+  }
+
+  /** The box where the person clicked. `pick`: `{ label, within, x, y, rect? }`, in this window. */
+  const Bubble = ({ pick, title, onAdd, onClose }) => {
+    const box = useRef(null)
+    useEffect(() => {
+      const el = box.current
+      const x = pick.rect ? Math.max(0, pick.rect.left) : pick.x
+      const y = pick.rect ? Math.min(pick.rect.bottom, pick.y + 40) : pick.y
+      el.style.left = Math.max(8, Math.min(window.innerWidth - el.offsetWidth - 8, x)) + 'px'
+      el.style.top = Math.max(8, Math.min(window.innerHeight - el.offsetHeight - 48, y + 8)) + 'px'
+      el.querySelector('textarea')?.focus()
+    }, [pick])
+    const kit = kitNow()
+    const label = [pick.within, pick.label].filter(Boolean).join(' › ')
+    return portal(h('div', { ref: box, className: 'kbrq-pop', role: 'dialog', 'aria-label': kbe('Ask Kaby', 'Demander à Kaby'), 'data-kb': 'comment-box', onKeyDown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } } },
+      h('b', { title: label }, label),
+      kit !== null ? h(kit.Box, { placeholder: kbe('What should change here?', 'Que faut-il changer ici ?'), onSend: async (c) => { const r = await onAdd(c); if (r && r.ok) onClose(); return r } })
+        : h(Plain, { title, label, onDone: onClose })))
+  }
+
+  const Mode = ({ id, title, target, version }) => {
+    const [on, setOn] = useState(false)
+    const [data, setData] = useState({ folder: '', threads: [] })
+    const [pick, setPick] = useState(null)
+    const [focus, setFocus] = useState('')
+    const [note, setNote] = useState('')
+    const button = useRef(null)
+    const ear = useRef(null)
+    const kit = kitNow()
+    const open = data.threads.filter((t) => t.status !== 'resolved')
+    const waits = open.some((t) => t.status === 'sent')
+    const read = async (keep) => { const k = kitNow(); if (k === null) return null; const r = await k.screen(id, title, keep); if (r.ok && button.current !== null) setData({ folder: r.folder, threads: r.threads }); return r }
+    const now = useRef(null)
+    now.current = { on, pick, toggle: () => { setPick(null); setNote(''); setOn(!on); if (!on) void read(false) } }
+    useEffect(() => {
+      void read(false)
+      const head = button.current.closest('.kb6-headrow')
+      if (head !== null) head.dataset.kbUncommented = ''
+      ear.current = listenTo({ kbe, target: target ? () => target.current : () => (head === null ? null : head.parentElement), tell: (m) => { if (m.pick) { setNote(''); setPick(m.pick) } else if (now.current.pick !== null) setPick(null); else if (now.current.on) now.current.toggle() } })
+      const keys = (e) => {
+        const t = e.target
+        if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return
+        if (((e.key === 'c' || e.key === 'C') && button.current?.offsetParent != null) || (e.key === 'Escape' && now.current.on)) { e.preventDefault(); now.current.toggle() }
+      }
+      document.addEventListener('keydown', keys)
+      return () => { document.removeEventListener('keydown', keys); ear.current.stop() }
+    }, [id, version])
+    const pins = open.map((t) => ({ path: t.anchor.selector, label: t.anchor.label, n: t.id.slice(1) })).filter((p) => p.path)
+    useEffect(() => { ear.current.set({ on, pins }) }, [on, JSON.stringify(pins)])
+    useEffect(() => {
+      if (!waits) return undefined
+      const t = setInterval(() => { if (document.visibilityState !== 'hidden') void read(false) }, 4000)
+      return () => clearInterval(t)
+    }, [waits, id])
+    const add = async (anchor, c) => {
+      const known = await read(true)
+      if (known === null || !known.ok) return known
+      const r = await kitNow().post(known.folder, { page: title, anchor, ...c })
+      await read(false)
+      return r
+    }
+    const act = async (path, body) => { const r = await kitNow().act(path, { folder: data.folder, ...body }); setNote(r.ok ? '' : kitNow().errorOf(r)); await read(false); return r }
+    return h(React.Fragment, null, h(Button, { refEl: button, on, count: open.length, onClick: () => now.current.toggle() }),
+      on ? h(Side, { beside: button, title, threads: data.threads, folder: data.folder, act, note, focus, setFocus: (t) => { setFocus(t); ear.current.show(data.threads.find((x) => x.id === t)?.anchor.selector) }, onNote: setNote, onAdd: (c) => add({ whole: true }, c), onClose: () => now.current.toggle() }) : null,
+      on && pick !== null ? h(Bubble, { key: pick.x + '/' + pick.y, pick, title, onClose: () => setPick(null), onAdd: (c) => add({ selector: pick.path || 'at', label: pick.label.slice(0, 80), excerpt: pick.within }, c) }) : null)
+  }
+  return { Mode, Button, Side, Bubble }
 }

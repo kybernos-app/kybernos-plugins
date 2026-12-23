@@ -63,6 +63,7 @@ Several pages in the folder show as tabs; links between the pages keep the edito
 ## Comments for Kaby
 
 A mockup Kaby drew in a chat can be commented on, element by element, and the comments go back to that chat.
+A screen of Kybernos can be too, with the same box and threads (`window.__KB_KABY_MODE__`, `POST /screen { screen, name, keep }`, ids `s-<hash>`): see `docs/dev/applications-page.md`.
 
 1. In the chat, the page Kaby wrote opens in DSH's preview on the right (its file card, « Preview in sidebar »). An HTML page is drawn there by this
    plugin (the preview's viewer menu keeps DSH's own view): the page in the same sandbox as the Maquettes page, read-only until the person's click.

@@ -417,9 +417,9 @@ window.__ModuleLoader__.load({
         /**
          * One thread. `act(path, body)` posts to a comment route for this thread's folder and reads the threads again. Optional: `folder`
          * (to play back a voice message said here), `onMove` (the page can take its pin elsewhere), `onUndo(n)` (go back to version n),
-         * `onNote(text)` (a line to show: the microphone refused…), `live` (what Kaby is doing now).
+         * `onNote(text)` (a line to show: the microphone refused…), `live` (what Kaby is doing now), `whole` (the words for a comment on everything).
          */
-        const Thread = ({ t, focused, act, setFocus, folder, onMove, onUndo, onNote, live }) => {
+        const Thread = ({ t, focused, act, setFocus, folder, onMove, onUndo, onNote, live, whole }) => {
           const [text, setText] = useState('')
           const [busy, setBusy] = useState(false)
           const [menu, setMenu] = useState(false)
@@ -452,12 +452,12 @@ window.__ModuleLoader__.load({
           return h('div', { className: 'kbmq-thread' + (focused ? ' focused' : '') + (done ? ' done' : ''), 'data-kb': 'maquettes-thread', 'data-id': t.id, 'data-status': t.status, onClick: () => setFocus(t.id) },
             h('div', { className: 'kbmq-thead' },
               h('button', { type: 'button', className: 'kbmq-pin s-' + t.status, title: kt('Montrer sur la page', 'Show on the page'), onClick: (ev) => { ev.stopPropagation(); setFocus(t.id) } }, String(t.id).replace(/^c/, '')),
-              h('span', { className: 'kbmq-tlabel', title: (t.anchor && t.anchor.selector) || '' }, t.anchor && t.anchor.whole ? kt('Tout le fichier', 'The whole file') : kt('Sur : ', 'On: ') + ((t.anchor && t.anchor.label) || t.page)),
+              h('span', { className: 'kbmq-tlabel', title: (t.anchor && t.anchor.selector) || '' }, t.anchor && t.anchor.whole ? whole || kt('Tout le fichier', 'The whole file') : kt('Sur : ', 'On: ') + ((t.anchor && t.anchor.label) || t.page)),
               note || t.status === 'question' || t.status === 'lost' || t.status === 'declined' ? h('span', { className: 'kbmq-chip s-' + t.status }, statusLabel(t.status)) : null,
               h('span', { className: 'kbmq-tacts2' },
                 done ? h(Ib, { icon: TICON.reopen, tip: kt('Rouvrir', 'Reopen'), act: 'reopen', disabled: busy, onClick: () => run('/comments/update', { action: 'reopen' }) })
                   : h(Ib, { icon: TICON.check, tip: kt('Résoudre', 'Resolve'), act: 'resolve', disabled: busy, cls: 'ok', onClick: () => run('/comments/update', { action: 'resolve' }) }),
-                h(Ib, { icon: TICON.dots, tip: kt('Plus', 'More'), act: 'thread-menu', onClick: () => setMenu(!menu) }),
+                t.status === 'sent' && !(onMove && !(t.anchor && t.anchor.whole)) ? null : h(Ib, { icon: TICON.dots, tip: kt('Plus', 'More'), act: 'thread-menu', onClick: () => setMenu(!menu) }),
                 menu ? h('div', { className: 'kbmq-tmenu', role: 'menu', 'data-kb': 'thread-menu', onClick: (ev) => ev.stopPropagation() },
                   note ? item('edit', TICON.pen, kt('Modifier', 'Edit'), () => setEditing(msgs[0] ? msgs[0].text : '')) : null,
                   note ? item('send-note', TICON.send, kt('Envoyer à Kaby', 'Send to Kaby'), () => run('/comments/send', { ids: [t.id] })) : null,
@@ -472,8 +472,8 @@ window.__ModuleLoader__.load({
                 h('div', { className: 'kbmq-tx' }, h('small', null, h('b', null, who(m)), i === 0 && t.to ? ' → @' + t.to : '', m.at ? ' · ' + clock(m.at) : ''),
                   m.voice ? h(Voice, { url: voiceUrls.get(voiceKey(folder, t.id, i)) || '', secs: m.voice.secs, text: m.text }) : h('span', null, m.text))))),
             t.status === 'sent' ? h('p', { className: 'kbmq-live2', 'data-kb': 'thread-live' }, h(Typing), live || kt('Kaby lit ton commentaire…', 'Kaby is reading your comment…')) : null,
-            t.status === 'applied' ? h('p', { className: 'kbmq-apl', 'data-kb': 'thread-applied' }, h(I, { d: TICON.check, size: 13 }), kt('Appliqué', 'Applied') + (t.appliedIn ? ' · v' + t.appliedIn : ''),
-              onUndo && sentIn > 0 ? h('button', { type: 'button', className: 'kbmq-link', 'data-act': 'undo', onClick: (ev) => { ev.stopPropagation(); onUndo(sentIn) } }, kt('Annuler', 'Undo')) : null) : null,
+            t.status === 'applied' ? h('p', { className: 'kbmq-apl', 'data-kb': 'thread-applied' }, h(I, { d: t.undone ? TICON.undo : TICON.check, size: 13 }), (t.undone ? kt('Annulé', 'Undone') : kt('Appliqué', 'Applied')) + (t.appliedIn ? ' · v' + t.appliedIn : ''),
+              onUndo && sentIn > 0 ? h('button', { type: 'button', className: 'kbmq-link', 'data-act': 'undo', title: t.undoHint, onClick: (ev) => { ev.stopPropagation(); onUndo(sentIn) } }, kt('Annuler', 'Undo')) : null) : null,
             done || editing !== null ? null : h('form', { className: 'kbmq-rep2', onClick: (ev) => ev.stopPropagation(), onSubmit: (ev) => { ev.preventDefault(); if (text.trim() !== '') reply(text.trim()) } },
               rec > 0 ? h('span', { className: 'kbmq-recbar', 'data-kb': 'thread-rec' }, h('i'), kt('Je t’écoute… clique le micro pour finir', 'Listening… click the mic to finish'))
                 : h('input', { className: 'kbmq-in2', 'data-kb': 'maquettes-reply', value: text, placeholder: note ? kt('Ajouter à la note…', 'Add to the note…') : kt('Répondre…', 'Reply…'), 'aria-label': kt('Ta réponse', 'Your answer'), onChange: (ev) => setText(ev.target.value) }),
@@ -833,10 +833,10 @@ window.__ModuleLoader__.load({
         .kbmq-done summary{cursor:pointer;color:var(--dsw-alias-label-tertiary);font-size:12px}
         .kbmq-thread{position:relative;display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:11px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-primary,var(--dsw-alias-bg-layer-1,transparent));cursor:pointer}
         .kbmq-thread:hover{border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent)}
-        .kbmq-thread.focused{border-color:var(--dsw-alias-brand-kybernos);box-shadow:0 0 0 1px var(--dsw-alias-brand-kybernos)}
+        .kbmq-thread.focused{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 1px var(--dsw-alias-brand-primary)}
         .kbmq-thread.done{opacity:.65}
         .kbmq-thead{display:flex;align-items:center;gap:7px;min-width:0}
-        .kbmq-pin{flex:none;display:grid;place-items:center;width:18px;height:18px;padding:0;border-radius:9px 9px 9px 2px;border:none;background:var(--dsw-alias-brand-kybernos);color:#fff;font-size:10px;font-weight:700;cursor:pointer}
+        .kbmq-pin{flex:none;display:grid;place-items:center;width:18px;height:18px;padding:0;border-radius:9px 9px 9px 2px;border:none;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);font-size:10px;font-weight:700;cursor:pointer}
         .kbmq-pin.s-draft{background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary)}
         .kbmq-pin.s-applied,.kbmq-pin.s-resolved{background:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-bg-base)}.kbmq-pin.s-question{background:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-bg-base)}.kbmq-pin.s-declined,.kbmq-pin.s-lost{background:var(--dsw-alias-label-tertiary);color:#fff}
         .kbmq-tlabel{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--dsw-alias-label-tertiary)}
@@ -848,7 +848,7 @@ window.__ModuleLoader__.load({
         .kbmq-ib2.ok:hover{color:var(--dsw-alias-state-success-primary)}
         .kbmq-ib2.rec{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 15%,transparent);color:var(--dsw-alias-state-error-primary)}
         .kbmq-ib2[disabled]{opacity:.4;cursor:default}
-        .kbmq [data-tip]:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-primary,#fff);font-size:11px;font-weight:550;padding:3px 7px;border-radius:6px;z-index:60;pointer-events:none}
+        .kbmq [data-tip]:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-base);font-size:11px;font-weight:550;padding:3px 7px;border-radius:6px;z-index:60;pointer-events:none}
         .kbmq [data-tip]{position:relative}
         .kbmq-tmenu{position:absolute;right:0;top:28px;z-index:5;min-width:210px;padding:6px;border-radius:12px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);box-shadow:0 12px 32px var(--dsw-alias-bg-mask-1);cursor:default}
         .kbmq-mi2{display:flex;align-items:center;gap:11px;width:100%;height:34px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;text-align:left;white-space:nowrap;cursor:pointer}
@@ -861,12 +861,12 @@ window.__ModuleLoader__.load({
         .kbmq-msgs{display:flex;flex-direction:column;gap:8px}
         .kbmq-msg2{display:grid;grid-template-columns:18px minmax(0,1fr);gap:7px}
         .kbmq-av{flex:none;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary);font-size:10px;font-weight:700}
-        .kbmq-av.k{background:var(--dsw-alias-brand-kybernos);color:#fff}.kbmq-av.t{background:var(--dsw-alias-state-info-primary);color:#fff}
+        .kbmq-av.k{background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground)}.kbmq-av.t{background:var(--dsw-alias-state-info-primary);color:#fff}
         .kbmq-tx{min-width:0;font-size:12.5px;line-height:1.5;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere;white-space:pre-wrap}
         .kbmq-tx small{display:block;font-size:10.5px;color:var(--dsw-alias-label-tertiary);margin-bottom:1px;white-space:normal}
         .kbmq-tx small b{color:var(--dsw-alias-label-secondary);font-weight:600}
         .kbmq-voice{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:9px;background:var(--dsw-alias-bg-layer-2);margin-top:2px}
-        .kbmq-play{flex:none;display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-primary,#fff);cursor:pointer}
+        .kbmq-play{flex:none;display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-base);cursor:pointer}
         .kbmq-play.off{background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-tertiary);cursor:default}
         .kbmq-wf{display:flex;align-items:center;gap:2px;height:20px;flex:1;min-width:0;overflow:hidden}
         .kbmq-wf b{width:3px;flex:none;border-radius:2px;background:var(--dsw-alias-label-tertiary)}
@@ -882,7 +882,7 @@ window.__ModuleLoader__.load({
         .kbmq-rep2{display:flex;align-items:center;gap:6px;margin-top:2px}
         .kbmq-in2{flex:1;min-width:0;height:28px;padding:0 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;outline:none}
         .kbmq-in2:focus{border-color:var(--dsw-alias-state-info-primary)}
-        .kbmq-send2{flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:8px;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-primary,#fff);cursor:pointer}
+        .kbmq-send2{flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:8px;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-base);cursor:pointer}
         .kbmq-send2[disabled]{opacity:.35;cursor:default}
         .kbmq-recbar{flex:1;display:flex;align-items:center;gap:8px;min-height:28px;font-size:12.5px;color:var(--dsw-alias-state-error-primary)}
         .kbmq-recbar>i{width:8px;height:8px;border-radius:50%;background:var(--dsw-alias-state-error-primary);animation:kbmqbl 1s infinite}
@@ -942,7 +942,7 @@ window.__ModuleLoader__.load({
           if (data === null) return null
           const n = data.items.length
           // Comments on a whole file (a PDF, a picture…): no mockup to open, no version; its answers come back in the preview's Comment panel.
-          const isFile = /^f-[0-9a-f]{12}$/.test(String(data.folder || ''))
+          const isFile = /^[fs]-[0-9a-f]{12}$/.test(String(data.folder || ''))
           const title = n === 1 ? kt('1 commentaire envoyé à Kaby', '1 comment sent to Kaby') : kt(n + ' commentaires envoyés à Kaby', n + ' comments sent to Kaby')
           if (props.ellipsis === true || props.interactive === false) return h('span', { className: 'kbmq-chat-inline', 'data-kb': 'maquettes-chat-inline' }, title + (data.name ? ' · ' + data.name : ''))
           return h('div', { className: 'kbmq-chat', 'data-kb': 'maquettes-chat-sent', 'data-folder': data.folder },
@@ -1206,9 +1206,10 @@ window.__ModuleLoader__.load({
         }, h(Icon, { d: icon }), label ? h('span', { className: 'kbmq-tg-l' }, label) : null, count ? h('span', { className: 'kbmq-fb-count' }, String(count)) : null, dot ? h('i', { className: 'kbmq-dot', 'aria-label': kt('Nouvelle réponse', 'New answer') }) : null)
 
         /** The box to write a comment in: Enter sends, Shift+Enter goes to the line, « @ » lists who can answer, the microphone says it aloud. */
-        const Composer = ({ onSend, placeholder, kb, people }) => {
+        /** `forKaby`: « Send to Kaby » starts ticked (the person pressed « Ask Kaby »). */
+        const Composer = ({ onSend, placeholder, kb, people, forKaby = false }) => {
           const [text, setText] = useState('')
-          const [kaby, setKaby] = useState(false)
+          const [kaby, setKaby] = useState(forKaby)
           const [pick, setPick] = useState(0)
           const [rec, setRec] = useState(false)
           const [busy, setBusy] = useState(false)
@@ -1294,10 +1295,42 @@ window.__ModuleLoader__.load({
               st.attached && st.here ? h('button', { type: 'button', className: 'kbmq-link', 'data-act': 'guest-to-kaby', disabled: sent[c.id] === true, onClick: () => toKaby(c) }, sent[c.id] ? kt('Envoyé à Kaby', 'Sent to Kaby') : kt('→ Envoyer à Kaby', '→ Send to Kaby')) : null)))
         }
 
-        const CommentRail = ({ e, st, page, name, onClose }) => {
-          const [busy, setBusy] = useState(false)
+        const useTeam = () => {
           const [team, setTeam] = useState([])
           useEffect(() => { let live = true; loadTeamPeople().then((p) => { if (live) setTeam(p) }); return () => { live = false } }, [])
+          return team
+        }
+        const RailHead = ({ title, filter, setFilter, open, done, onClose }) => h('div', { className: 'kbmq-rhead' }, h('strong', null, title),
+          h('span', { className: 'kbmq-seg', role: 'group' },
+            h('button', { type: 'button', 'aria-pressed': filter !== 'done', 'data-act': 'filter-open', onClick: () => setFilter('open') }, kt('Ouverts', 'Open') + ' ' + open),
+            h('button', { type: 'button', 'aria-pressed': filter === 'done', 'data-act': 'filter-done', onClick: () => setFilter('done') }, kt('Résolus', 'Resolved') + ' ' + done)),
+          h(Ib, { icon: TICON.x, tip: kt('Masquer les commentaires', 'Hide the comments'), act: 'rail-close', onClick: onClose }))
+
+        // « Ask Kaby » on a screen of Kybernos (window.__KB_KABY_MODE__, used by the core): the same panel and the same box as beside an HTML page, for threads the caller holds.
+        // `act(path, body)` posts as the threads of a page do; `onUndoOf(t)` answers what undoes a thread's changes, or null.
+        const ScreenPanel = ({ threads, folder, act, note, focus, setFocus, onNote, onAdd, onClose, placeholder, hint, onUndoOf }) => {
+          const people = useTeam()
+          const [filter, setFilter] = useState('open')
+          const open = threads.filter((t) => t.status !== 'resolved')
+          const done = threads.filter((t) => t.status === 'resolved')
+          const shown = filter === 'done' ? done : open
+          return h('div', { className: 'kbmq kbmq-rail2', 'data-kb': 'preview-comment-panel' },
+            h('style', { 'data-plugin': '@local/kybernos-maquettes' }, CSS + BAR_CSS),
+            h(RailHead, { title: kt('Demander à Kaby', 'Ask Kaby'), filter, setFilter, open: open.length, done: done.length, onClose }),
+            note ? h('p', { className: 'kbmq-note', role: 'status', 'data-kb': 'preview-note' }, note) : null,
+            h(Composer, { people, forKaby: true, placeholder, onSend: onAdd }),
+            shown.length === 0 ? h('div', { className: 'kbmq-empty2', 'data-kb': 'preview-nocomment' }, filter === 'done' ? kt('Aucun commentaire résolu.', 'No resolved comment.') : hint)
+              : h('div', { className: 'kbmq-rlist' }, shown.map((t) => h(Thread, { key: t.id, t, focused: focus === t.id, act, setFocus, folder, onNote, whole: kt('Toute la page', 'The whole page'), onUndo: onUndoOf ? onUndoOf(t) : null }))))
+        }
+        const ScreenBox = ({ placeholder, onSend }) => h('div', { className: 'kbmq' }, h('style', { 'data-plugin': '@local/kybernos-maquettes' }, CSS + BAR_CSS), h(Composer, { people: useTeam(), forKaby: true, placeholder, onSend }))
+        const kabyMode = {
+          v: 1, Panel: ScreenPanel, Box: ScreenBox, post: postComment, act: postJson, errorOf: commentError,
+          screen: (screen, name, keep) => postJson('/screen', { screen, name, keep }),
+        }
+
+        const CommentRail = ({ e, st, page, name, onClose }) => {
+          const [busy, setBusy] = useState(false)
+          const team = useTeam()
           const people = (Array.isArray(st.invitees) ? st.invitees.map((x) => ({ k: x, d: kt('Invité sur ce fichier', 'Invited on this file') })) : []).concat(team)
           const mine = page ? st.threads.filter((t) => t.page === name) : st.threads
           const open = mine.filter((t) => t.status !== 'resolved')
@@ -1309,11 +1342,7 @@ window.__ModuleLoader__.load({
           const onUndo = page ? async (n) => { const r = await postJson('/versions/restore', { folder: e.st.id, n }); previews.set(e, { note: r.ok ? kt('La v' + n + ' est revenue (rien n’est effacé).', 'v' + n + ' is back (nothing is deleted).') : commentError(r) }); await refreshPreview(e); if (r.ok && typeof e.reopen === 'function') e.reopen() } : null
           const relink = async () => { if (busy) return; setBusy(true); await attachPreview(e); setBusy(false) }
           return h('div', { className: 'kbmq-rail2', 'data-kb': 'preview-comment-panel' },
-            h('div', { className: 'kbmq-rhead' }, h('strong', null, kt('Commentaires', 'Comments')),
-              h('span', { className: 'kbmq-seg', role: 'group' },
-                h('button', { type: 'button', 'aria-pressed': st.filter !== 'done', 'data-act': 'filter-open', onClick: () => previews.set(e, { filter: 'open' }) }, kt('Ouverts', 'Open') + ' ' + open.length),
-                h('button', { type: 'button', 'aria-pressed': st.filter === 'done', 'data-act': 'filter-done', onClick: () => previews.set(e, { filter: 'done' }) }, kt('Résolus', 'Resolved') + ' ' + done.length)),
-              h(Ib, { icon: TICON.x, tip: kt('Masquer les commentaires', 'Hide the comments'), act: 'rail-close', onClick: onClose })),
+            h(RailHead, { title: kt('Commentaires', 'Comments'), filter: st.filter, setFilter: (filter) => previews.set(e, { filter }), open: open.length, done: done.length, onClose }),
             st.note !== '' ? h('p', { className: 'kbmq-note', role: 'status', 'data-kb': 'preview-note' }, st.note) : null,
             st.attached && !st.here ? h('div', { className: 'kbmq-group' }, h('p', { className: 'kbmq-muted' }, kt('Les commentaires de ce fichier vont à une autre conversation. Les relier à celle-ci ?', 'The comments of this file go to another chat. Link them to this one?')),
               h('button', { type: 'button', className: 'kbmq-btn primary sm', 'data-act': 'attach', disabled: busy, onClick: relink }, kt('Relier à cette conversation', 'Link to this chat'))) : null,
@@ -1719,7 +1748,7 @@ window.__ModuleLoader__.load({
               st.rail && st.open === '' ? h('aside', { className: 'kbmq kbmq-dock', 'data-kb': 'preview-rail' },
                 h(CommentRail, { e, st, page: true, name: path.split('/').pop(), onClose: () => previews.set(e, { rail: false }) })) : null))
         }
-        return { FileBar, PageBody }
+        return { FileBar, PageBody, kabyMode }
       }
       const BAR_CSS = `
         .kbmq-fb{display:inline-flex;align-items:center;gap:6px;flex:none}
@@ -1747,7 +1776,7 @@ window.__ModuleLoader__.load({
         .kbmq-rhead strong{font-size:13.5px;margin-right:auto}
         .kbmq-seg{display:inline-flex;gap:4px}
         .kbmq-seg button{height:24px;padding:0 9px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:11.5px;cursor:pointer}
-        .kbmq-seg button[aria-pressed="true"]{background:var(--dsw-alias-bg-layer-3);border-color:transparent;color:var(--dsw-alias-label-primary)}
+        .kbmq-seg button[aria-pressed="true"]{background:var(--dsw-alias-bg-layer-3);border-color:var(--dsw-alias-label-tertiary);color:var(--dsw-alias-label-primary)}
         .kbmq-rail2>.kbmq-note,.kbmq-rail2>.kbmq-group,.kbmq-rail2>.kbmq-cmp{margin:0 10px}
         .kbmq-rlist{display:flex;flex-direction:column;gap:8px;padding:0 10px;overflow:auto;min-height:0}
         .kbmq-empty2{margin:22px 14px;text-align:center;color:var(--dsw-alias-label-tertiary);font-size:12.5px;line-height:1.6}
@@ -1806,7 +1835,7 @@ window.__ModuleLoader__.load({
         .kbmq-dock{flex:none;width:320px;display:flex;flex-direction:column;overflow:auto;border-left:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family-sans,Figtree,system-ui,-apple-system,'Segoe UI',sans-serif);font-size:13px;line-height:1.45;white-space:normal}
         @container (max-width:720px){.kbmq-pv-in{flex-direction:column}.kbmq-dock{width:auto;height:45%;min-height:200px;border-left:0;border-top:1px solid var(--dsw-alias-border-l2)}}
         .kbmq-pv-wait{padding:24px;color:var(--dsw-alias-label-tertiary);font-size:13px}
-        .kbmq-livepill{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;background:var(--dsw-alias-label-primary,var(--dsw-alias-bg-base));color:var(--dsw-alias-bg-primary,#fff);font-size:12px;font-weight:550;white-space:nowrap;pointer-events:none;box-shadow:0 4px 14px var(--dsw-alias-bg-mask-1)}
+        .kbmq-livepill{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;background:var(--dsw-alias-label-primary,var(--dsw-alias-bg-base));color:var(--dsw-alias-bg-base);font-size:12px;font-weight:550;white-space:nowrap;pointer-events:none;box-shadow:0 4px 14px var(--dsw-alias-bg-mask-1)}
         @media (prefers-reduced-motion:reduce){.kbmq-tg{transition:none}}
       `
       /** The HTML renderer's entry in DSH's list of previews (ranked above DSH's own HTML view, which stays in the viewer menu). */
@@ -1897,8 +1926,8 @@ window.__ModuleLoader__.load({
         try {
           ctx.effect(() => {
             const api = { v: 1, Bar: ui.FileBar, Page: ui.PageBody }
-            try { window.__KB_FILE_BAR__ = api } catch (e) { /* outside a browser */ }
-            return () => { try { if (window.__KB_FILE_BAR__ === api) delete window.__KB_FILE_BAR__ } catch (e) { /* already gone */ } }
+            try { window.__KB_FILE_BAR__ = api; window.__KB_KABY_MODE__ = ui.kabyMode } catch (e) { /* outside a browser */ }
+            return () => { try { if (window.__KB_FILE_BAR__ === api) delete window.__KB_FILE_BAR__; if (window.__KB_KABY_MODE__ === ui.kabyMode) delete window.__KB_KABY_MODE__ } catch (e) { /* already gone */ } }
           }, 'kybernos-maquettes: the bar offered to other tabs')
         } catch (e) { /* no effect */ }
         // The renderer of an HTML page: the registry of DSH's previews is provided by another plugin's apply, so it is waited for (as dsh-media-player does).

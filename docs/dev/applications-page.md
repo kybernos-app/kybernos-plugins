@@ -29,22 +29,24 @@ Contacts have one screen, the CRM: when the CRM is linked to an app and present 
 
 ## What every module has at the top
 
-One header, whatever the plugin that draws it: the way home (nine dots), the title, then « Comment », « Ask Kaby » and « ⋯ » at the right. Under it one bar: search, favourites, view switch,
+One header, whatever the plugin that draws it: the way home (nine dots), the title, then « Ask Kaby » and « ⋯ » at the right. Under it one bar: search, favourites, view switch,
 filters and sort at the left; the page's own buttons at the right (`KbToolbar` with `page: true`; `viewSwitch` and `tools` take the saved views and the filters of a table).
 
-The core gives the shared parts as `window.__KB_MODULE__ = { Home, Comment, Actions }`:
+The core gives the shared parts as `window.__KB_MODULE__ = { Home, Actions, kaby }`:
 
 - `Home`: the nine dots; opens this page. A header draws it first in its title row, and draws its own arrow only when it is missing (an older core).
-- `Comment({ id, title, target })`: « Comment » on a screen that is not a table. `target` is a React ref: an element, or the frame of an app. `launcher/comments.js` draws it.
-- `Actions({ id, title, target, ask })`: « Comment » and « Ask Kaby » together, at the end of the header of a page that has no table. Without `target` the page that holds the header is commented.
+- `Actions({ id, title, target })`: « Ask Kaby », at the end of the header of a page that has no table. `target` is a React ref: an element, or the frame of an app; without it, the page that holds the header.
+- `kaby()`: a promise of the parts of the mode (`Button`, `Side`, `Bubble`), for a module that keeps threads of its own (the tables).
   `[data-kb-uncommented]` marks what must keep working while commenting (the header, the list of remarks).
 
-« Comment » is one gesture everywhere: press it (or C), click what should change, write, « Send to Kaby » or « Keep for later », « Done » (or Escape) to leave. On a table the remark sits on the
-row and Kaby answers there (kybernos-db, `useComments`). On another screen the remarks are kept in the browser and « Send » opens a chat with them written in it. In a frame we write ourselves
+« Ask Kaby » is one button and one mode everywhere, the one of the HTML pages (kybernos-maquettes): press it (or C) and a panel opens beside the page, a sheet at the bottom under 900 px. Write there for
+the whole page, or click something and write there; « Send to Kaby » is ticked, without it the words stay a note. Kaby answers in the threads of the panel. « Done », C or Escape to leave.
+The box and the threads are `window.__KB_KABY_MODE__`, given by kybernos-maquettes; while that plugin is off, the words open a chat instead. A screen's threads are kept by kybernos-maquettes under
+`s-<hash>` (`openScreen`), and its first comment opens a chat, where the next ones go. A table's are kept by kybernos-db, on the row itself, with Undo. In a frame we write ourselves
 (`srcdoc`) `FRAME_AGENT` names the thing that was clicked; in an app on its own server only the place of the click is known.
 
 The CRM wears the colours of the chosen theme: the page around it sends them (`tokens` of the `kb-theme` message).
-A mock-up wears them too, and its own title, back arrow and « Comment » are hidden (`worn` in `launcher/demos.js`). A new mock-up lands on the page of the others.
+A mock-up wears them too, also when they change while it is open (`kbWear`), and its own title, back arrow and « Comment » are hidden (`worn` in `launcher/demos.js`). A new mock-up lands on the page of the others.
 
 ## Widgets
 

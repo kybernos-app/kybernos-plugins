@@ -205,6 +205,8 @@ function mountCommentRoutes ({ read, json, comments, versions, log }) {
   })
   // DSH's file preview in a chat (the right-hand pane). The consent click (« Comment », « Edit »): the page's folder, or the file itself,
   // linked to that chat. The state: whether a file already has comments, read before any click.
+  // A screen of Kybernos: its threads; `keep` makes it known, at its first comment.
+  json('/screen', 4000, async (b, req, res) => answer(res, await comments.openScreen(b.screen, typeof b.name === 'string' ? b.name : '', { keep: b.keep === true })))
   json('/preview/attach', 4000, async (b, req, res) => answer(res, await comments.attach(b.sessionId, b.path)))
   read('/preview/state', async (q, req, res) => answer(res, await comments.stateOf(q.get('sessionId') || '', q.get('path') || '')))
   if (versions !== null && versions !== undefined) {

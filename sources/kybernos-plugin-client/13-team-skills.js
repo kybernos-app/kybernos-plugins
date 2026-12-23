@@ -887,7 +887,7 @@
 `
     // The page arranged like a phone (launcher/, served by the host: client.js is at its 4 MB cap). While it loads: nothing; if it cannot load: the list below, as before.
     let kbHome = null
-    const kbHomeLoad = () => (kbHome !== null ? Promise.resolve(kbHome) : Promise.all([import('/kybernos-technique/launcher/home.js'), import('/kybernos-technique/launcher/demos.js')]).then(([m, d]) => (kbHome = { Home: m.makeHome({ React, kbe }), Demo: d.makeDemo({ React, kbe, Comment: KbScreenComment, tokens: kbPinTokens }), DEMOS: d.DEMOS, demoSrc: d.demoSrc })))
+    const kbHomeLoad = () => (kbHome !== null ? Promise.resolve(kbHome) : Promise.all([import('/kybernos-technique/launcher/home.js'), import('/kybernos-technique/launcher/demos.js')]).then(([m, d]) => (kbHome = { Home: m.makeHome({ React, kbe }), Demo: d.makeDemo({ React, kbe, Kaby: KbKabyMode, tokens: kbPinTokens }), DEMOS: d.DEMOS, demoSrc: d.demoSrc })))
     const kbSvgSrc = (svg) => 'data:image/svg+xml,' + encodeURIComponent(svg)
     const KbLauncher = () => {
       const pins = useKbPinnedApps()
@@ -960,7 +960,7 @@
       const chat = typeof window.__KB_OPEN__?.chat === 'function' ? (text) => window.__KB_OPEN__.chat(text) : null
       // The modules that are not built yet: mock-ups to click through, apart from what works (launcher/demos.js).
       const demos = home === 'ready' ? kbHome.DEMOS : []
-      if (demo !== null && home === 'ready') return h('div',{className:'khh','data-kb-pw-full':''},h(kbHome.Demo,{ id: demo, open: showDemo, close: () => showDemo(null), chat }))
+      if (demo !== null && home === 'ready') return h('div',{className:'khh','data-kb-pw-full':''},h(kbHome.Demo,{ id: demo, open: showDemo, close: () => showDemo(null) }))
       if (!item && !list && home !== 'none') {
         const placed = all.map((card) => {
           const label = status(card[0],card[1])
@@ -1097,7 +1097,8 @@
             frame.contentWindow?.postMessage({ type:'kb-theme', theme:kbThemeNow(), accent:/^#[0-9a-f]{6}$/i.test(color) ? color : '' , review:true, tokens: isLocalRaw ? kbPinTokens() : undefined }, '*')
           }
           const observer = new MutationObserver(send)
-          for (const root of [document.documentElement, document.body]) observer.observe(root, { attributes:true, attributeFilter:['class','style','data-ds-dark-theme','data-kb-theme'] })
+          for (const root of [document.documentElement, document.body]) observer.observe(root, { attributes:true, attributeFilter:['class','style','data-ds-dark-theme','data-kb-theme','data-kbth-brand'] })
+          observer.observe(document.head, { childList:true }) // the style sheet of another theme
           frame.addEventListener('load',send); send()
           return () => { observer.disconnect(); frame.removeEventListener('load',send) }
         }, [app?.id, safeUrl, localHtml, reloadKey])
@@ -1263,8 +1264,7 @@
               h('span', { className: 'kb-pin-topbar-title', title: app.title }, app.title),
               domain ? h('span', { className: 'kb-pin-pill', title: safeUrl }, domain) : null),
             h('div', { className: 'kb-pin-topbar-right' },
-              localHtml === null && isLocalRaw ? null : h(KbScreenComment, { id: app.id, title: app.title, target: frameRef, version: reloadKey }),
-              h('button', { type: 'button', className: 'kb8-primary kb-pin-ask', 'data-kb': 'pinned-app-ask', 'aria-label': kbe('Ask Kaby', 'Demander à Kaby'), onClick: () => kbStartChatText(kbe('About the app “' + app.title + '”: ', 'À propos de l’app « ' + app.title + ' » : ')) }, Icon('sparkles', 15), h('span', null, kbe('Ask Kaby', 'Demander à Kaby'))),
+              localHtml === null && isLocalRaw ? null : h(KbKabyMode, { id: 'app:' + app.id, title: app.title, target: frameRef, version: reloadKey }),
               h('span', { className: 'kb-pin-more' },
                 h('button', { type: 'button', className: 'kb-pin-topbtn', 'data-kb': 'pinned-app-more', 'aria-haspopup': 'menu', 'aria-expanded': more ? 'true' : 'false', title: kbe('More actions', 'Plus d’actions'), 'aria-label': kbe('More actions', 'Plus d’actions'), onClick: () => setMore(!more) }, topIcon('more')),
                 more ? h('div', { className: 'kb-pin-menu', role: 'menu', onClick: () => setMore(false), onKeyDown: (e) => { if (e.key === 'Escape') setMore(false) } },

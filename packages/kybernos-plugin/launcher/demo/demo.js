@@ -86,6 +86,16 @@ function run (Component) { // eslint-disable-line no-unused-vars
   let first = true
   c.draw = () => { morph(host, fill(tree, c.renderVals())); for (const [f, el] of refs.splice(0)) f(el); if (first) { first = false; c.componentDidMount?.() } else c.componentDidUpdate?.() }
   c.draw()
+  // The theme of the page around the frame, when it changes.
+  addEventListener('message', (e) => {
+    const w = e.data?.kbWear
+    if (e.source !== parent || !w) return
+    const root = document.documentElement
+    root.dataset.theme = root.style.colorScheme = w.dark ? 'dark' : 'light'
+    document.getElementById('worn').textContent = w.css
+    c.props.theme = w.dark ? 'Sombre' : 'Clair'
+    c.draw()
+  })
   // A link of a mock-up goes to another one: the page around the frame decides.
   document.addEventListener('click', (e) => { const a = e.target.closest?.('a[href]'); if (!a) return; e.preventDefault(); const to = /([\w-]+)\.dc\.html/.exec(a.getAttribute('href')); if (to) parent.postMessage({ kbDemo: to[1] }, '*') })
   document.addEventListener('submit', (e) => e.preventDefault())
