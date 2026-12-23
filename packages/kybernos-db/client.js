@@ -3475,7 +3475,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'kb6-titlerow kbtb-titlerow' },
               Home !== null ? h(Home) : null,
               back && !(solo && Home !== null) ? h('button', { type: 'button', className: 'kbtb-back', 'data-kb': 'apps-back', 'aria-label': backLabel, title: backLabel, onClick: back }, svg('chevL', 18)) : null,
-              tile || null, h('h1', { className: 'kb6-title' }, title), pill || null, help(sub ? { lead: sub, title } : null)),
+              tile || null, h('h1', { className: 'kb6-title' }, title), pill || null, help(p.solo ? { page: p.solo.id } : sub ? { lead: sub, title } : null)),
             subFallback('kb8-sub', sub)),
           actions || null)
         const tabName = (m, o) => { const n = (m.names || {})[o.key]; return n === undefined ? o.label : n[kt('fr', 'en')] }

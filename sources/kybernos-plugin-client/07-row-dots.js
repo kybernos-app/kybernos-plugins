@@ -685,11 +685,14 @@ return {
     // Puts `text` in a composer through `shell.actions.setDraft`, which REPLACES the draft. A Session that DSH handed back as « blank » (`reused`) may hold the person's
     // unsent text: DSH 0.2.1-rc.3 reuses the first blank again, where rc.2 made a new Session every time. Ours then goes AFTER theirs, as DSH's own new-task request does
     // (`whenDraftExists: 'append'`), never over it. A draft that already is our text is set again as it was (a second click changes nothing).
+    // A text of ours that is still in the composer, untouched, is replaced by the next one: two requests clicked one after the other are never sent as one message.
+    const kbDraftOurs = new Set()
     const kbDraftPut = (shell, text, reused) => {
+      kbDraftOurs.add(String(text).trim())
       if (reused === true) {
         let current = ''
         try { const d = shell.draftSnapshot; current = (d !== null && d !== undefined && typeof d.text === 'string') ? d.text : '' } catch (e) { current = '' }
-        if (current.trim() !== '' && current.trim() !== String(text).trim()) {
+        if (current.trim() !== '' && !kbDraftOurs.has(current.trim())) {
           // DSH's append is rc.3's; rc.2 has the request too but answers « preserved » (it keeps the draft and adds nothing) and rc.3 answers « blocked » while a message is going out.
           let answer = ''
           if (typeof shell.requestDraftInitialization === 'function') { try { answer = shell.requestDraftInitialization({ prompt: text, whenDraftExists: 'append' }) } catch (e) { answer = '' } }

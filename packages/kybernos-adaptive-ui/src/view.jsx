@@ -4,7 +4,6 @@ import { collect, decode, reconstruct } from "./store.js"
 import style from "./view.css"
 import widgetStyle from "./widgets.css"
 import { widgets } from "./widgets.jsx"
-import { Demo } from "./demo.jsx"
 import { TableCounter } from "./counter.jsx"
 import { Records } from "./records.jsx"
 import { components as biz } from "./biz.jsx"
@@ -543,7 +542,6 @@ function Card({ versions, scope, openPanel, docked = false, snapshot, children, 
   )
 }
 export function Board() {
-  const [simulate, show] = React.useState(false)
   const [items, setItems] = React.useState([]),
     [error, setError] = React.useState(""),
     [remove, setRemove] = React.useState(null)
@@ -578,12 +576,6 @@ export function Board() {
         </>
       )}
       <p>Copies datées, gardées sur cet ordinateur · actualisation manuelle, sauf les vues de ton métier, relues toutes les minutes</p>
-      <div className="kc-switch">
-        <button type="button" aria-expanded={simulate} onClick={() => show(!simulate)}>
-          {simulate ? "Fermer la simulation" : "Tester le flux simulé"}
-        </button>
-      </div>
-      {simulate && <Demo />}
       {error ? (
         <p role="alert">{error}</p>
       ) : !items.length ? (
