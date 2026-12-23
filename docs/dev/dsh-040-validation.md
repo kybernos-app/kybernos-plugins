@@ -1,8 +1,10 @@
 # DSH 0.4 migration — synthetic boot evidence (NO GO)
 
-Snapshot: `06ea6565` on `chore/dsh-040-business-sidecar`. `dsh-compat.json` is unchanged.
-Nothing in the owner's profile, the stable install, the server or the Cloud pilot was modified.
-These checks were run on disposable copies; they are boot evidence, not migration certification.
+Snapshot: `06ea6565` on `chore/dsh-040-business-sidecar` (document committed separately). `dsh-compat.json` is unchanged.
+No promotion, profile edit, server change or Cloud pilot action was intended or performed by the campaign.
+One incidental invocation of `dsh web --help` used the default DSH_HOME before the synthetic setup was in place;
+it loaded the live profile with the alpha runtime and exited. After that, every engine and acceptance run used a
+fresh `env -i` with synthetic HOME/DSH_HOME/TMPDIR. These checks are boot evidence, not migration certification.
 
 ## What was exercised
 
