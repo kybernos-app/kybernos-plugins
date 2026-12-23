@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// « Who picks the models », driven for real (Auto Mode lot 5, 2026-12-18): with a model picked by hand, the detail pane shows « 1 · Main chat »
-// with the model and its level, and « 2 · Tasks · subagents and teams » with Auto Mode / Same as main chat and an i; the choice is written to
-// the routing settings (`routingTasks`). With Auto Mode as the chat's choice, that choice is not shown (the Auto Mode pane says the two levels).
+// « Who picks the models? », driven for real (2026-12-23): the three choices (Auto for everything / My model, Auto for tasks / My model for
+// everything), written only by Confirm (`routingTasks`, and Auto Mode on or off for the chat), the words of the message bar, the filters that
+// filter the list, the « Usage » panel, and the question asked when leaving with something not confirmed.
 // Sandbox only: it changes `routingTasks` and puts it back; it refuses the real DSH (:3080).
 //
 //   source scripts/sandbox/env.sh && node scripts/check-model-seat-tasks-live.mjs                      desktop, mouse
@@ -32,12 +32,14 @@ const post = async (path, body) => JSON.parse(await ev(`fetch(${JSON.stringify(p
 const getJ = async (path) => JSON.parse(await ev(`fetch(${JSON.stringify(path)}, { cache: 'no-store' }).then(r => r.text())`))
 const seat = `document.querySelector('[data-kb="model-seat"]')`
 const menu = `document.querySelector('.kbmsl-v5')`
-const pane = `document.querySelector('[data-kb="model-seat-auto-pane"]')`
 const visible = (js) => ev(`(() => { const e = ${js}; if (!e) return false; const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 10 && r.height > 10 && s.visibility !== 'hidden' && s.display !== 'none' })()`)
-const reload = async () => { await ev('location.reload(), 1'); await sleep(1800); await waitFor(page, `!!${seat}`, 20000) }
+// A chat that was never started can lose its workspace a few seconds after a reload: pick it again.
+const reload = async () => { await ev('location.reload(), 1'); await sleep(6000); if (!(await ev(`!!${seat}`))) await chooseWorkspace(page); await waitFor(page, `!!${seat}`, 20000) }
 const openSeat = async () => { if (!(await ev(`!!${menu}`))) await click(seat, 'seat'); await waitFor(page, `!!document.querySelector('.kbmsl-v5 .model')`, 15000); await waitFor(page, `!!document.querySelector('[data-kb="model-seat-auto-bar"]')`, 8000) }
-const autoOn = () => ev(`${menu}?.dataset.autoEnabled === 'true'`)
-const who = `document.querySelector('[data-kb="model-seat-who"]')`
+const Q = (k) => `document.querySelector('[data-kb="model-seat-${k}"]')`
+const checked = (k) => ev(`${Q('who-' + k)}?.getAttribute('aria-checked') === 'true'`)
+const who = () => ev(`${seat}.dataset.who`)
+const tasks = async () => (await getJ('/kybernos-auto/routing')).reglages.taches
 const before = await getJ('/kybernos-auto/routing').then(j => j.reglages || {}).catch(() => ({}))
 try {
   if (MOBILE) { await page.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 2, mobile: true }); await page.send('Emulation.setTouchEmulationEnabled', { enabled: true }); await ev('location.reload(), 1'); await sleep(1500) }
@@ -46,31 +48,29 @@ try {
   check('the seat is there', ok)
   await post('/kybernos-auto/routing/settings', { routingTasks: 'same' })
   await reload(); await openSeat()
-  // Auto Mode as the chat's choice: no « Tasks » choice anywhere.
-  if (!(await autoOn())) { await click(`document.querySelector('[data-kb="auto-chip-toggle"]')`, 'auto row'); await sleep(600); await openSeat() }
-  check('a chat on Auto Mode: no « Tasks » choice, the pane says the two levels', !(await ev(`!!${who}`)) && (MOBILE || /Tasks/.test(await ev(`document.querySelector('[data-kb="model-seat-auto-pane"]')?.innerText || ''`))))
-  // A model picked by hand (its detail, before confirming).
-  const row = await ev(`(() => { const rows = [...document.querySelectorAll('.kbmsl-v5 .model .pick')]; return rows.length ? rows[Math.min(3, rows.length - 1)].dataset.choice : '' })()`)
-  await click(`[...document.querySelectorAll('.kbmsl-v5 .model .pick')].find(b => b.dataset.choice === ${JSON.stringify(row)})`, 'a model')
-  // A model with no thinking level is taken at once and the picker closes: opened again, the detail is that model's.
-  await sleep(600)
-  if (!(await ev(`!!${menu}`))) await openSeat()
-  await waitFor(page, `!!${who}`, 6000)
-  // On a phone the list comes first: the detail opens from the footer.
-  if (MOBILE && !(await visible(who))) { await click(`document.querySelector('.kbmsl-v5 .foot .mobileEdit')`, 'details'); await waitFor(page, `!!${who}`, 6000) }
-  check('a model picked by hand: the detail shows « 1 · Main chat » with the model and its level', await visible(who) && /Main chat · .+/.test(await ev(`document.querySelector('[data-kb="model-seat-who-main"]').innerText`)), await ev(`document.querySelector('[data-kb="model-seat-who-main"]')?.innerText`))
-  check('...« 2 · Tasks · subagents and teams », « Same as main chat » chosen (the default)', /Tasks · subagents and teams/.test(await ev(`${who}.innerText`)) && await ev(`document.querySelector('[data-kb="model-seat-who-same"]').getAttribute('aria-checked') === 'true'`))
-  await click(`document.querySelector('[data-kb="model-seat-who-i"]')`, 'i')
-  check('its i explains the two choices', /Same as main chat: the tasks run on this model/.test(await ev(`document.querySelector('[data-kb="model-seat-who-tip"]')?.innerText || ''`)))
-  check('no example helpers in the real pane', !/Researcher|Coder|Tester|example/i.test(await ev(`${who}.innerText`)))
-  if (shots) { await ev(`${who}.scrollIntoView({ block: 'center' }), 1`); await sleep(300); await page.shot(join(shots, tag + '-tasks.png')) }
-  await click(`document.querySelector('[data-kb="model-seat-who-auto"]')`, 'Auto Mode for tasks')
-  await sleep(500)
-  check('« Auto Mode » is written to the routing settings', (await getJ('/kybernos-auto/routing')).reglages.taches === 'auto' && await ev(`document.querySelector('[data-kb="model-seat-who-auto"]').getAttribute('aria-checked') === 'true'`))
-  await click(`document.querySelector('[data-kb="model-seat-who-same"]')`, 'Same for tasks')
-  await sleep(500)
-  check('« Same as main chat » puts it back', (await getJ('/kybernos-auto/routing')).reglages.taches === 'same')
-  check('the touch targets are big enough on this screen', await ev(`[...document.querySelectorAll('[data-kb="model-seat-who-tasks"] button')].every(b => b.getBoundingClientRect().height >= ${MOBILE ? 40 : 26})`))
+  await click(Q('who-tasks'), 'My model, Auto for tasks')
+  check('a choice is a draft: chosen on screen, nothing written', await checked('tasks') && (await tasks()) === 'same')
+  if (shots) await page.shot(join(shots, tag + '-who.png'))
+  await click(Q('close'), 'close')
+  check('leaving with something not confirmed asks first', await ev(`!!${Q('ask')}`) && await ev(`!!${menu}`))
+  if (shots) await page.shot(join(shots, tag + '-ask.png'))
+  await click(Q('ask-leave'), 'leave without changing')
+  check('« Leave without changing » closes and writes nothing', !(await ev(`!!${menu}`)) && (await tasks()) === 'same')
+  await openSeat(); await click(Q('close'), 'close')
+  check('leaving with nothing changed asks nothing', !(await ev(`!!${menu}`)))
+  for (const [k, expected, word] of [['tasks', 'auto', /Tasks: Auto|Tâches : Auto/], ['same', 'same', /orchestrator \+ tasks|orchestrateur \+ tâches/], ['all', 'same', /Auto Mode/]]) {
+    await openSeat(); await click(Q('who-' + k), k); await click(Q('confirm'), 'confirm'); await sleep(900)
+    check('« ' + k + ' » confirmed: closed, written, said in the message bar', !(await ev(`!!${menu}`)) && (await tasks()) === expected && (await who()) === k && word.test(await ev(`${seat}.textContent`)), [await tasks(), await who(), await ev(`${seat}.textContent`)])
+  }
+  await openSeat()
+  const count = async () => Number((await ev(`${Q('auto-count')}.innerText`)).match(/^\d+/)[0])
+  const total = await count(), zdr = Number(await ev(`${Q('chip-zdr')}.querySelector('.n').textContent`))
+  await click(Q('chip-zdr'), 'No data kept')
+  check('a filter filters the list to the number it says, also in full Auto Mode', (await count()) === zdr && zdr <= total && (await getJ('/kybernos-auto/routing')).reglages.zdrTout !== true, [await count(), zdr, total])
+  await click(Q('chip-zdr'), 'No data kept off')
+  await click(Q('usage-button'), 'Usage')
+  check('« Usage » opens its panel', await visible(Q('usage')))
+  check('the touch targets are big enough on this screen', await ev(`[...document.querySelectorAll('.kbmsl-v5 .modes button')].every(b => b.getBoundingClientRect().height >= ${MOBILE ? 44 : 26})`))
 } catch (e) { console.log('ERROR', e.message); fails++; if (shots) { try { await page.shot(join(shots, tag + '-error.png')) } catch { /* no page */ } } } finally {
   try { await post('/kybernos-auto/routing/settings', { routingTasks: before.taches === 'auto' ? 'auto' : 'same' }) } catch { /* the page is gone */ }
   await live.close()

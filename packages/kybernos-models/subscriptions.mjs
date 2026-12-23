@@ -153,6 +153,7 @@ export function subscriptions ({ dir, status, run, agySupported, getAttachments 
   }
   return {
     handle,
+    enabled: p => supported(p) && read(p).enabled,
     mount (llm) {
       registration = llm.registerAdapter(Object.keys(names), adapter)
       return () => { registration(); registration = undefined }

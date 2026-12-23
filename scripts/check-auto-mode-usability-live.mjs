@@ -50,9 +50,9 @@ const smallest = (sel) => ev(`(() => { let m = 999, who = ''; for (const e of do
 const touch44 = async (what, sel) => { if (!MOBILE) return; const s = await smallest(sel); check('touch target ≥ 44 px: ' + what, s.m >= 44, s) }
 const openSeat = async () => { if (!(await ev(`!!${menu}`))) await click(seat, 'seat'); await waitFor(page, `!!document.querySelector('.kbmsl-v5 .model')`, 15000); await waitFor(page, `!!document.querySelector('[data-kb="model-seat-auto-bar"]')`, 8000) }
 const closeSeat = async () => { if (await ev(`!!${menu}`)) { await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await sleep(500) } if (await ev(`!!${menu}`)) { await ev(`window.dispatchEvent(new CustomEvent('kbmsl:close')), 1`); await sleep(400) } }
-const autoOn = () => ev(`${menu}?.dataset.autoEnabled === 'true'`)
+const autoOn = () => ev(`document.querySelector('[data-kb="model-seat-who-all"]')?.getAttribute('aria-checked') === 'true'`)
 const countIn = async () => Number(((await ev(`${Q('[data-kb="model-seat-auto-count"]')}?.innerText || ''`)).match(/(\d+) in Auto Mode/) || [0, NaN])[1])
-const openPane = async () => { await openSeat(); if (MOBILE || !(await ev(`!!${pane}`))) await click(Q('[data-kb="auto-open-settings"]'), 'Auto Mode settings'); await waitFor(page, `!!${pane}`, 8000) }
+const openPane = async () => { await openSeat(); if (!(await autoOn())) await click(Q('[data-kb="model-seat-who-all"]'), 'Auto for everything'); if (MOBILE) await click(Q('[data-kb="model-seat-mobile-details"]'), 'Auto Mode settings'); await waitFor(page, `!!${pane}`, 8000) }
 const before = await getJ('/kybernos-auto/routing').then(j => j.reglages || {}).catch(() => ({}))
 const beforeSeat = await getJ('/kybernos-auto/seat').catch(() => ({}))
 try {
@@ -61,7 +61,7 @@ try {
   if (!ok) { await chooseWorkspace(page); ok = await waitFor(page, `!!${seat}`, 20000) }
   await post('/kybernos-auto/settings', { autoScope: 'all', autoWhitelist: [], autoExclude: [] })
   await post('/kybernos-auto/routing/settings', { routingFreeOnly: false, routingLocalOnlyAuto: false, routingZdrAll: false, routingEuOnly: false, routingTriangle: [34, 33, 33], routingMode: 'best', routingDecider: 'rules' })
-  await ev('location.reload(), 1'); await sleep(1800); await waitFor(page, `!!${seat}`, 20000)
+  await ev('location.reload(), 1'); await sleep(6000); if (!(await ev(`!!${seat}`))) await chooseWorkspace(page); await waitFor(page, `!!${seat}`, 20000)
 
   await etape('Open the model picker from the message box')
   check('the model button is in view', await reachable(seat))
@@ -71,13 +71,13 @@ try {
   check('...inside the window', await ev(`(() => { const r = ${menu}.getBoundingClientRect(); return r.top >= -1 && r.bottom <= innerHeight + 1 && r.left >= -1 && r.right <= innerWidth + 1 })()`))
   await shot('picker')
 
-  await etape('Understand Auto Mode from its row')
-  const row = await ev(`${Q('[data-kb="auto-chip-toggle"]')}?.innerText || ''`)
-  check('the row says « Auto Mode » and what it does: « Kaby chooses for the chat and its tasks »', /Auto Mode/.test(row) && /Kaby chooses for the chat and its tasks/.test(row), row)
+  await etape('Understand the three choices')
+  const row = await ev(`${Q('[data-kb="model-seat-who"]')}?.innerText || ''`)
+  check('« Who picks the models? »: Auto for everything, My model with Auto for tasks, My model for everything', /Who picks the models\?/.test(row) && /Auto for everything/.test(row) && /My model, Auto for tasks/.test(row) && /My model for everything/.test(row), row)
   check('no title in capitals (section headers are written as words)', await ev(`[...document.querySelectorAll('[data-kb="model-seat-section"]')].every(e => getComputedStyle(e).textTransform !== 'uppercase' && e.innerText !== e.innerText.toUpperCase())`), await ev(`[...document.querySelectorAll('[data-kb="model-seat-section"]')].map(e => e.innerText).join('|')`))
-  if (!(await autoOn())) { await click(Q('[data-kb="auto-chip-toggle"]'), 'auto row'); await sleep(600); await openSeat() }
-  check('one tap makes Auto Mode the choice of this chat, and the picker says so when opened again', await autoOn())
-  await touch44('the Auto Mode row', '[data-kb="auto-chip-toggle"]')
+  if (!(await autoOn())) { await click(Q('[data-kb="model-seat-who-all"]'), 'Auto for everything'); await click(Q('[data-kb="model-seat-confirm"]'), 'confirm'); await sleep(600); await openSeat() }
+  check('« Auto for everything » then Confirm makes Auto Mode the choice of this chat, and the picker says so when opened again', await autoOn())
+  await touch44('« Auto for everything »', '[data-kb="model-seat-who-all"]')
   await shot('auto-row')
 
   await etape('Filter chips: free, on this computer, zero retention, Europe')
@@ -90,7 +90,7 @@ try {
     const pressed = await ev(`${Q('[data-kb="' + k + '"]')}?.getAttribute('aria-pressed')`)
     check('a chip shows it is on after a tap, and the picker stays open', pressed === 'true' && await ev(`!!${menu}`), pressed)
     const n1 = await countIn()
-    check('...the count of models Auto Mode picks among follows', Number.isFinite(n0) && Number.isFinite(n1) && n1 <= n0, [n0, n1])
+    check('...the list is filtered, its count follows', Number.isFinite(n0) && Number.isFinite(n1) && n1 <= n0, [n0, n1])
     await shot('chip-on')
     await click(Q('[data-kb="' + k + '"]'), 'chip off')
     check('...a second tap turns it off again', await ev(`${Q('[data-kb="' + k + '"]')}?.getAttribute('aria-pressed')`) === 'false')
@@ -118,11 +118,11 @@ try {
   await touch44('a star', '[data-kb="model-seat-fav"]')
   await shot('stars')
 
-  await etape('The Auto Mode settings: in view, « Use Auto Mode » always reachable')
+  await etape('The Auto Mode settings: in view, « Confirm » always reachable')
   await openPane()
   check('the pane opens with its title', /Auto Mode settings/.test(await ev(`${pane}?.innerText || ''`)))
-  check('« Use Auto Mode » can be reached without scrolling', await reachable(Q('[data-kb="auto-pane-use"]')))
-  await touch44('« Use Auto Mode »', '[data-kb="auto-pane-use"]')
+  check('« Confirm » can be reached without scrolling', await reachable(Q('[data-kb="model-seat-confirm"]')))
+  await touch44('« Confirm »', '[data-kb="model-seat-confirm"]')
   const st = await getJ('/kybernos-auto/seat')
   const sum = await ev(`${Q('[data-kb="auto-pane-summary"]')}?.textContent || ''`)
   const nSum = Number((sum.match(/among (\d+)/) || [])[1])
@@ -135,7 +135,7 @@ try {
   check('« Better » is lit, the sentence says « leans to better »', await ev(`${Q('[data-kb="auto-pane-lean-better"]')}?.getAttribute('aria-pressed') === 'true' || ${Q('[data-kb="auto-pane-lean-better"]')}?.getAttribute('aria-checked') === 'true' || ${Q('[data-kb="auto-pane-lean-better"]')}?.classList.contains('on')`) && /leans to better/.test(await ev(`${Q('[data-kb="auto-pane-summary"]')}.textContent`)), await ev(`${Q('[data-kb="auto-pane-summary"]')}.textContent`))
   // A point of my own (set on the AI Routing page, or dragged): the picker opened again reads it.
   await post('/kybernos-auto/routing/settings', { routingTriangle: [50, 50, 0] })
-  await closeSeat(); await ev('location.reload(), 1'); await sleep(1800); await waitFor(page, `!!${seat}`, 20000); await openPane()
+  await closeSeat(); await ev('location.reload(), 1'); await sleep(6000); if (!(await ev(`!!${seat}`))) await chooseWorkspace(page); await waitFor(page, `!!${seat}`, 20000); await openPane()
   check('a point of my own: no preset is lit, the sentence names what leads', await ev(`[...document.querySelectorAll('[data-kb^="auto-pane-lean-"]')].every(b => b.getAttribute('aria-pressed') !== 'true' && b.getAttribute('aria-checked') !== 'true' && !b.classList.contains('on'))`) && /leans to better and cheaper/.test(await ev(`${Q('[data-kb="auto-pane-summary"]')}.textContent`)), await ev(`${Q('[data-kb="auto-pane-summary"]')}.textContent`))
   await shot('triangle')
 
@@ -150,13 +150,50 @@ try {
   check('« ▶ Watch Auto Mode in a chat » can be reached', await (async () => { await ev(`${Q('[data-kb="auto-pane-watch"]')}.scrollIntoView({block:'nearest'}), 1`); await sleep(300); return reachable(Q('[data-kb="auto-pane-watch"]')) })())
   await shot('memory')
 
-  await etape('Apply: « Use Auto Mode »')
-  await click(Q('[data-kb="auto-pane-use"]'), 'use')
+  await etape('Apply: « Confirm »')
+  await click(Q('[data-kb="model-seat-confirm"]'), 'confirm')
   check('the picker closes because I asked it to', !(await ev(`!!${menu}`)))
   await openSeat()
   check('...and Auto Mode is the choice of this chat', await autoOn())
   await closeSeat()
 
+  const demo = async (id, n) => {
+    await openPane()
+    await click(Q('[data-kb="auto-pane-watch"]'), 'watch')
+    check('« Watch » offers the recorded scenarios', await waitFor(page, `document.querySelectorAll('[data-kb^="auto-pane-demo-"]:not([data-kb="auto-pane-demo-err"])').length === 3`, 8000))
+    await click(Q('[data-kb="auto-pane-demo-' + id + '"]'), 'scenario')
+    check('the scenario opens in a new chat, the picker closes after it opened', await waitFor(page, `!!document.querySelector('[data-kb="demo-bar"]')`, 40000) && !(await ev(`!!${menu}`)))
+    for (let k = 2; k <= n; k++) { await waitFor(page, `!!document.querySelector('[data-kb="demo-bar-next"]')`, 30000); await click(Q('[data-kb="demo-bar-next"]'), 'next'); await sleep(1500) }
+    await waitFor(page, `!!document.querySelector('[data-kb="demo-bar-done"]')`, 30000)
+    await click(Q('[data-kb="demo-bar-why"]'), 'why from the bar')
+    return await waitFor(page, `!!${why}`, 8000) && await waitFor(page, `/Kaby reads it/.test(${why}.innerText)`, 8000)
+  }
+
+  await etape('Demo: code, then a simple question, then the warm cache')
+  check('« Why » opens on the last question, marked demo', await demo('dev-then-question', 3) && /Q3 of 3/.test(await ev(`${why}.innerText`)) && await ev(`!!${Q('[data-kb="why-demo"]')}`))
+  // The pane opens on the question, its cost comes with the answer's usage.
+  check('...the return to model 1 for its warm cache', await waitFor(page, `/warm cache|cache is still warm/.test(${why}?.innerText || '')`, 8000), (await ev(`${why}?.innerText || ''`)).slice(0, 600))
+  await click(Q('[data-kb="why-prev"]'), 'previous')
+  check('« ‹ » goes to Q2: the small model, no cache', /Q2 of 3/.test(await ev(`${why}.innerText`)) && /Small fast model/.test(await ev(`${why}.innerText`)))
+  await touch44('‹ and ›', '[data-kb="why-prev"], [data-kb="why-next"]')
+  await shot('demo-cache')
+  await click(Q('[data-kb="why-close"]'), 'close')
+
+  await etape('Demo: the #privacy note keeps a patient file on a zero-retention model')
+  check('« Why » opens', await demo('patient-privacy', await ev(`fetch('/kybernos-auto/demo?lang=en').then(r => r.json()).then(j => j.scenarios.find(s => s.id === 'patient-privacy').steps)`)))
+  const tp = await ev(`${why}.innerText`)
+  check('...private data: yes, and the #privacy note is named', /Private data\s*yes/.test(tp) && /#privacy/.test(tp), tp.slice(0, 700))
+  await shot('demo-privacy')
+  await click(Q('[data-kb="why-close"]'), 'close')
+
+  await etape('Demo: the #routing recipe of a team')
+  check('« Why » opens', await demo('recipe-team', await ev(`fetch('/kybernos-auto/demo?lang=en').then(r => r.json()).then(j => j.scenarios.find(s => s.id === 'recipe-team').steps)`)))
+  const tr = await ev(`${why}.innerText`)
+  check('...the recipe is named as the reason', /#routing|recipe/i.test(tr), tr.slice(0, 700))
+  await shot('demo-recipe')
+  await click(Q('[data-kb="why-close"]'), 'close')
+
+  // Last: a real answer can stop on an approval card, which takes the place of the message box (and of the model button).
   await etape('A real chat: a question, then « Why this model »')
   await post('/kybernos-auto/routing/settings', { routingTriangle: [47, 31, 22] })
   const sid = await ev(`new Promise(res => window.__KB_SEND__('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR', (s) => res(s || '')))`)
@@ -178,41 +215,6 @@ try {
   await shot('why-real')
   await click(Q('[data-kb="why-close"]'), 'close')
   check('its × closes it', !(await ev(`!!${why}`)))
-
-  const demo = async (id, n) => {
-    await openPane()
-    await click(Q('[data-kb="auto-pane-watch"]'), 'watch')
-    check('« Watch » offers the recorded scenarios', await waitFor(page, `document.querySelectorAll('[data-kb^="auto-pane-demo-"]:not([data-kb="auto-pane-demo-err"])').length === 3`, 8000))
-    await click(Q('[data-kb="auto-pane-demo-' + id + '"]'), 'scenario')
-    check('the scenario opens in a new chat, the picker closes after it opened', await waitFor(page, `!!document.querySelector('[data-kb="demo-bar"]')`, 40000) && !(await ev(`!!${menu}`)))
-    for (let k = 2; k <= n; k++) { await waitFor(page, `!!document.querySelector('[data-kb="demo-bar-next"]')`, 30000); await click(Q('[data-kb="demo-bar-next"]'), 'next'); await sleep(1500) }
-    await waitFor(page, `!!document.querySelector('[data-kb="demo-bar-done"]')`, 30000)
-    await click(Q('[data-kb="demo-bar-why"]'), 'why from the bar')
-    return await waitFor(page, `!!${why}`, 8000) && await waitFor(page, `/Kaby reads it/.test(${why}.innerText)`, 8000)
-  }
-
-  await etape('Demo: code, then a simple question, then the warm cache')
-  check('« Why » opens on the last question, marked demo', await demo('dev-then-question', 3) && /Q3 of 3/.test(await ev(`${why}.innerText`)) && await ev(`!!${Q('[data-kb="why-demo"]')}`))
-  check('...the return to model 1 for its warm cache', /warm cache/.test(await ev(`${why}.innerText`)))
-  await click(Q('[data-kb="why-prev"]'), 'previous')
-  check('« ‹ » goes to Q2: the small model, no cache', /Q2 of 3/.test(await ev(`${why}.innerText`)) && /Small fast model/.test(await ev(`${why}.innerText`)))
-  await touch44('‹ and ›', '[data-kb="why-prev"], [data-kb="why-next"]')
-  await shot('demo-cache')
-  await click(Q('[data-kb="why-close"]'), 'close')
-
-  await etape('Demo: the #privacy note keeps a patient file on a zero-retention model')
-  check('« Why » opens', await demo('patient-privacy', await ev(`fetch('/kybernos-auto/demo?lang=en').then(r => r.json()).then(j => j.scenarios.find(s => s.id === 'patient-privacy').steps)`)))
-  const tp = await ev(`${why}.innerText`)
-  check('...private data: yes, and the #privacy note is named', /Private data\s*yes/.test(tp) && /#privacy/.test(tp), tp.slice(0, 700))
-  await shot('demo-privacy')
-  await click(Q('[data-kb="why-close"]'), 'close')
-
-  await etape('Demo: the #routing recipe of a team')
-  check('« Why » opens', await demo('recipe-team', await ev(`fetch('/kybernos-auto/demo?lang=en').then(r => r.json()).then(j => j.scenarios.find(s => s.id === 'recipe-team').steps)`)))
-  const tr = await ev(`${why}.innerText`)
-  check('...the recipe is named as the reason', /#routing|recipe/i.test(tr), tr.slice(0, 700))
-  await shot('demo-recipe')
-  await click(Q('[data-kb="why-close"]'), 'close')
 } catch (e) { console.log('ERROR', e.message); fails++; defects.push('S' + step + ' stopped: ' + e.message); if (shots) { try { await page.shot(join(shots, tag + '-error.png')) } catch { /* no page */ } } } finally {
   try {
     await post('/kybernos-auto/routing/settings', { routingTriangle: Array.isArray(before.triangle) ? before.triangle : [34, 33, 33] })
