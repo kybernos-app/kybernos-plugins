@@ -1153,9 +1153,8 @@ window.__ModuleLoader__.load({
         '[data-slot="sidebar"] [class$="_newSessionRow"] button[class$="_newSession"]{padding:0 .55em;border-radius:8px}' +
         '[data-slot="sidebar"] [class$="_newSessionRow"] [class$="_newSessionContent"]{justify-content:flex-start}' +
         '[data-slot="sidebar"] [class$="_newSessionRow"] button:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}}',
-        // V2-B3: on phone/narrow viewports (< 768 px), DSH's experimental NodeJS inspector floating badge (fixed right:16px bottom:16px)
-        // covers the composer's Send button directly. Hide it below 768 px via its stable slot + plugin attributes.
-        '@media (max-width:' + (PW_PHONE - 1) + 'px){[data-slot="shell.overlay"] [data-plugin="@deepseek-ai/dsh-experimental-inspector"] [class*="_launcher"]{display:none!important}}',
+        // The floating badge of DSH's experimental NodeJS inspector is a developer's tool, over everybody's page: hidden, through its stable slot + plugin attributes.
+        '[data-slot="shell.overlay"] [data-plugin="@deepseek-ai/dsh-experimental-inspector"] [class*="_launcher"]{display:none!important}',
       ].join('')
       /** Mounts the handles; returns the disposer. */
       const pwMount = () => {

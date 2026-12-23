@@ -137,7 +137,7 @@ export function makeApi ({ service, ports = {} }) {
       for (const d of service.list()) {
         const r = service.byId(d.id)
         if (d.archived !== null) {
-          if (r.ok) { try { archived.push({ id: d.id, name: d.name, archived: d.archived, tables: r.db.objects({ all: true }).length, rows: sumRows(r.db) }) } catch (e) { /* a db that fails here is not listed */ } }
+          if (r.ok) { try { archived.push({ id: d.id, name: d.name, archived: d.archived, tables: r.db.objects({ all: true }).length, objects: r.db.objects({ all: true }).map((o) => ({ key: o.key, fields: o.fields.map((f) => ({ key: f.key, ...(f.total === undefined ? {} : { total: f.total }) })) })), rows: sumRows(r.db) }) } catch (e) { /* a db that fails here is not listed */ } }
           continue
         }
         if (!r.ok) { unreadable.push({ id: d.id, name: d.name, error: r.code, message: r.message }); continue }

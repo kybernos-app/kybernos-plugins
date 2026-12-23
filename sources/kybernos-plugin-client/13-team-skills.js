@@ -911,11 +911,11 @@
       }, [demo])
       const [down, offline] = React.useState(false)
       const [tiles, setTiles] = React.useState(kbLauncherTiles.list)
-      const [empty, setEmpty] = React.useState([])
+      const [empty, setEmpty] = React.useState({}) // a plugin's tile that has nothing to open: false (to create) or 'archived'
       React.useEffect(() => { setTiles(kbLauncherTiles.list()); return kbLauncherTiles.subscribe(() => setTiles(kbLauncherTiles.list())) }, [])
       React.useEffect(() => {
         let on = true
-        void Promise.all(tiles.map(async (t) => { try { return t.ready !== null && (await t.ready()) === false ? t.id : null } catch (e) { return null } })).then((ids) => { if (on) setEmpty(ids.filter((id) => id !== null)) })
+        void Promise.all(tiles.map(async (t) => { try { return t.ready === null ? null : await t.ready() } catch (e) { return null } })).then((all) => { if (on) setEmpty(Object.fromEntries(tiles.map((t, i) => [t.id, all[i]]).filter((x) => x[1] === false || x[1] === 'archived'))) })
         return () => { on = false }
       }, [tiles])
       const tags = [kbe('All','Tout'), kbe('Favorites','Favoris'), 'Web & commerce', kbe('Sales','Ventes'), kbe('Creation','Création'), kbe('AI','IA'), kbe('Customization','Personnalisation')]
@@ -927,7 +927,7 @@
         ? kbe('This app runs on its own server, on this computer, and that server is stopped. Start it, then retry.','Cette application a son propre serveur, sur cet ordinateur, et il est arrêté. Démarre-le, puis réessaie.')
         : kbe('This app is not in your menu yet. Add its address with “Add app”, under the title ' + name + '.','Cette application n’est pas encore dans ton menu. Ajoute son adresse avec « Ajouter une app », sous le titre ' + name + '.'))
       const status = (i,name) => {
-        if (typeof i === 'string') return empty.includes(i) ? kbe('To create','À créer') : ''
+        if (typeof i === 'string') return empty[i] === 'archived' ? kbe('Archived', 'Rangé') : empty[i] === false ? kbe('To create','À créer') : ''
         if (i === 7 && !pin(name)) return kbe('To connect','À brancher')
         if (i === 4 || i === 7) return !pin(name) || (i === 7 && down) ? kbe('Unavailable','Indisponible') : ''
         return ''
@@ -1149,6 +1149,13 @@
                 reply(true, {}, null)
                 return
               }
+              if (action === 'crm:askKaby') {
+                // a chat opens with the request in its message box: the person reads it and sends it
+                const text = String(payload.text || '').slice(0, 2000)
+                if (crmFrameRef.current !== true || text.trim() === '') { reply(false, null, 'unknown_action'); return }
+                reply(kbStartChatText(text) !== false, {}, 'unavailable')
+                return
+              }
               if (action.indexOf('db:') === 0) {
                 if (crmFrameRef.current !== true) { reply(false, null, 'unknown_action'); return }
                 const q = (o) => { const u = new URLSearchParams(); for (const k of Object.keys(o)) if (typeof o[k] === 'string' && o[k] !== '') u.set(k, o[k]); return u.toString() }
@@ -1189,7 +1196,11 @@
                   return
                 } else { reply(false, null, 'unknown_action'); return }
               } else if (action === 'crm:load') {
-                url = '/kybernos/crm/data'; method = 'GET'
+                url = '/kybernos/crm/data?sync=0'; method = 'GET' // the records kept here at once; the page asks for the calls and e-mails next (crm:syncAssets)
+              } else if (action === 'crm:removeSamples') {
+                url = '/kybernos/crm/samples'; method = 'DELETE'
+              } else if (action === 'crm:restoreBase') {
+                url = '/kybernos/crm/restore-base'; method = 'POST'; body = {}
               } else if (action === 'crm:saveContact') {
                 if (payload.id && payload._isNew !== true) {
                   url = '/kybernos/crm/contacts/' + encodeURIComponent(String(payload.id)); method = 'PATCH'; body = payload
@@ -1265,7 +1276,8 @@
                 h('button', { type: 'button', className: 'kb-pin-topbtn', 'data-kb': 'pinned-app-more', 'aria-haspopup': 'menu', 'aria-expanded': more ? 'true' : 'false', title: kbe('More actions', 'Plus d’actions'), 'aria-label': kbe('More actions', 'Plus d’actions'), onClick: () => setMore(!more) }, topIcon('more')),
                 more ? h('div', { className: 'kb-pin-menu', role: 'menu', onClick: () => setMore(false), onKeyDown: (e) => { if (e.key === 'Escape') setMore(false) } },
                   h('button', { type: 'button', role: 'menuitem', 'data-kb': 'pinned-app-reload', onClick: () => setReloadKey((k) => k + 1) }, topIcon('refresh'), kbe('Reload', 'Recharger')),
-                  isLocalRaw
+                  // the CRM lives through its frame: alone in a tab it has no records to show
+                  safeUrl === '/kybernos/apps/crm' ? null : isLocalRaw
                     ? h('button', { type: 'button', role: 'menuitem', 'data-kb': 'pinned-app-open', disabled: localHtml === null, onClick: openLocalInNewTab }, topIcon('externalLink'), kbe('Open in new tab', 'Ouvrir dans un nouvel onglet'))
                     : h('a', { href: safeUrl, target: '_blank', rel: 'noopener noreferrer', role: 'menuitem', 'data-kb': 'pinned-app-open' }, topIcon('externalLink'), kbe('Open in new tab', 'Ouvrir dans un nouvel onglet')),
                   h('button', { type: 'button', role: 'menuitem', 'data-kb': 'pinned-app-unpin', onClick: () => { void kbPinnedRemove(app.id); set({ view: 'applications', pinnedAppId: null }) } }, topIcon('x'), kbe('Unpin', 'Désépingler'))) : null))),

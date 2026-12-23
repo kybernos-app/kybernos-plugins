@@ -3307,18 +3307,21 @@ window.__ModuleLoader__.load({
           h('span', { className: 'kbtb-row2' },
             h('button', { type: 'button', className: 'kbtb-tx', 'data-kb': 'apps-restore', onClick: () => p.restoreApp(app.id) }, svg('restore', 14), kt('Rétablir', 'Restore')),
             h('button', { type: 'button', className: 'kbtb-tx bad', 'data-kb': 'apps-delete', onClick: () => p.confirmDelete(app.id, null) }, kt('Supprimer pour de bon…', 'Delete forever…'))))
-        const Gallery = ({ p }) => h('div', { className: 'kbtb-gallery', 'data-kb': 'apps-gallery' },
+        const Gallery = ({ p }) => {
+          const unfolded = p.fold === null ? p.dbs.length === 0 : p.fold
+          return h('div', { className: 'kbtb-gallery', 'data-kb': 'apps-gallery' },
           p.dbs.length === 0
-            ? h('div', { className: 'kbtb-empty big', 'data-kb': 'apps-none' }, h('span', { className: 'kbtb-emptytile' }, svg('apps', 24)), h('b', null, kt('Pas encore d’app', 'No app yet')),
+            ? h('div', { className: 'kbtb-empty big', 'data-kb': 'apps-none' }, h('span', { className: 'kbtb-emptytile' }, svg('apps', 24)), h('b', null, p.archived.length > 0 ? kt('Toutes tes apps sont rangées', 'All your apps are archived') : kt('Pas encore d’app', 'No app yet')),
               // A ready-made template is named only where the core offers one (none while Templates is switched off).
-              h('span', null, p.templates !== null && p.templates.status === 'ok' && p.templates.list.length > 0
+              h('span', null, p.archived.length > 0 ? kt('Rétablis-en une ci-dessous : elle revient avec toutes ses lignes.', 'Restore one below: it comes back with all its rows.') : p.templates !== null && p.templates.status === 'ok' && p.templates.list.length > 0
                 ? kt('Décris à Kaby ce que tu veux suivre et elle le met en place, ou pars d’un modèle prêt pour ton métier.', 'Describe what you want to keep track of and Kaby sets it up, or start from a ready-made template for your trade.')
                 : kt('Décris à Kaby ce que tu veux suivre et elle le met en place.', 'Describe what you want to keep track of and Kaby sets it up.')),
               h('button', { type: 'button', className: 'kbtb-btn primary', 'data-kb': 'apps-none-new', onClick: () => p.newApp() }, svg('plus', 14), kt('Nouvelle app', 'New app')))
             : h('div', { className: 'kbtb-gal' }, p.dbs.map((app) => h(AppCard, { key: app.id, p, app }))),
           p.archived.length > 0 ? h('div', { className: 'kbtb-archived' },
-            h('button', { type: 'button', className: 'kbtb-fold', 'data-kb': 'apps-fold', 'aria-expanded': p.fold ? 'true' : 'false', onClick: () => p.setFold(!p.fold) }, kt('Rangées · ', 'Archived · ') + p.archived.length, svg(p.fold ? 'chevD' : 'chevR', 16)),
-            p.fold ? h('div', { className: 'kbtb-gal' }, p.archived.map((app) => h(ArchivedCard, { key: app.id, p, app }))) : null) : null)
+            h('button', { type: 'button', className: 'kbtb-fold', 'data-kb': 'apps-fold', 'aria-expanded': unfolded ? 'true' : 'false', onClick: () => p.setFold(!unfolded) }, kt('Rangées · ', 'Archived · ') + p.archived.length, svg(unfolded ? 'chevD' : 'chevR', 16)),
+            unfolded ? h('div', { className: 'kbtb-gal' }, p.archived.map((app) => h(ArchivedCard, { key: app.id, p, app }))) : null) : null)
+        }
 
         // ── a new app: described to Kaby, started from a template, or from a simple shape ─────────────────────────────────────
         const TemplateCard = ({ p, t }) => h('div', { className: 'kbtb-appcard', 'data-kb': 'apps-template', 'data-id': t.id },
@@ -3378,17 +3381,18 @@ window.__ModuleLoader__.load({
             h('span', { className: 'kbtb-row2' },
               h('button', { type: 'button', className: 'kbtb-tx', 'data-kb': 'apps-table-restore', onClick: () => p.restoreTable(p.db.id, t.key) }, svg('restore', 14), kt('Rétablir', 'Restore')),
               h('button', { type: 'button', className: 'kbtb-tx bad', 'data-kb': 'apps-table-delete', onClick: () => p.confirmDelete(p.db.id, t.key) }, kt('Supprimer pour de bon…', 'Delete forever…'))))
-          return h('span', { className: 'kbtb-pw' },
+          return h('span', { className: 'kbtb-pw' + (p.solo && away.length === 0 ? ' kbtb-menusolo' : '') },
             h('button', { type: 'button', className: 'kbtb-ib' + (open ? ' open' : ''), 'data-kb': 'apps-menu', 'aria-haspopup': 'menu', 'aria-expanded': open ? 'true' : 'false', 'aria-label': kt('Plus d’actions', 'More actions'), title: kt('Plus d’actions', 'More actions'), onClick: () => p.setMenu(open ? null : 'app') }, svg('dots', 18)),
             p.menu === 'app' ? h(Pop, { label: kt('Plus d’actions', 'More actions'), cls: 'sm' },
               p.solo ? h('div', { className: 'kbtb-menusolo' },
                 p.dbs.filter((d) => holds(p.solo, d) && d.id !== p.db.id).map((d) => h('button', { key: d.id, type: 'button', role: 'menuitem', className: 'kbtb-mi2', onClick: () => p.openModule(p.solo, d.id) }, svg('table', 15), d.name)),
                 h('button', { type: 'button', role: 'menuitem', className: 'kbtb-mi2', 'data-kb': 'apps-menu-whole', onClick: () => p.openApp(p.db.id) }, svg('external', 15), kt('Voir toute l’app', 'See the whole app')), h('div', { className: 'kbtb-psep' })) : null,
               away.length > 0 ? h('button', { type: 'button', role: 'menuitem', className: 'kbtb-mi2', 'data-kb': 'apps-menu-archt', onClick: () => p.setMenu('archt') }, svg('archive', 15), kt('Tables rangées · ', 'Archived tables · ') + away.length)
-                : h('p', { className: 'kbtb-note faint' }, kt('Aucune table rangée.', 'No archived table.')),
-              h('div', { className: 'kbtb-psep' }),
-              pub !== null ? h('button', { type: 'button', role: 'menuitem', className: 'kbtb-mi2', 'data-kb': 'apps-menu-unpublish', onClick: () => p.openUnpublish(p.db.id) }, svg('globe', 15), kt('Arrêter la publication…', 'Unpublish…')) : null,
-              pub !== null ? h('button', { type: 'button', role: 'menuitem', 'aria-disabled': 'true', className: 'kbtb-mi2 dis', 'data-kb': 'apps-menu-archive', title: kt('Arrête la publication pour changer cela', 'Unpublish to change this'), onClick: stop }, svg('archive', 15), kt('Ranger l’app…', 'Archive app…'), h('span', { className: 'kbtb-why' }, kt('Arrête la publication d’abord', 'Unpublish first')))
+                : p.solo ? null : h('p', { className: 'kbtb-note faint' }, kt('Aucune table rangée.', 'No archived table.')),
+              // a module shown alone is one part of the app: publishing and putting away concern the whole of it, and are offered there
+              p.solo ? null : h('div', { className: 'kbtb-psep' }),
+              p.solo ? null : pub !== null ? h('button', { type: 'button', role: 'menuitem', className: 'kbtb-mi2', 'data-kb': 'apps-menu-unpublish', onClick: () => p.openUnpublish(p.db.id) }, svg('globe', 15), kt('Arrêter la publication…', 'Unpublish…')) : null,
+              p.solo ? null : pub !== null ? h('button', { type: 'button', role: 'menuitem', 'aria-disabled': 'true', className: 'kbtb-mi2 dis', 'data-kb': 'apps-menu-archive', title: kt('Arrête la publication pour changer cela', 'Unpublish to change this'), onClick: stop }, svg('archive', 15), kt('Ranger l’app…', 'Archive app…'), h('span', { className: 'kbtb-why' }, kt('Arrête la publication d’abord', 'Unpublish first')))
                 : h('button', { type: 'button', role: 'menuitem', className: 'kbtb-mi2', 'data-kb': 'apps-menu-archive', onClick: () => p.confirmArchive(p.db.id, null) }, svg('archive', 15), kt('Ranger l’app…', 'Archive app…'))) : null,
             p.menu === 'archt' ? h(Pop, { label: kt('Tables rangées', 'Archived tables'), cls: 'archt' }, h(PopHead, { title: kt('Tables rangées', 'Archived tables') }), h('div', { className: 'kbtb-alist' }, away.map(row))) : null)
         }
@@ -4340,7 +4344,7 @@ window.__ModuleLoader__.load({
           // a row asked for by another page is opened once, then forgotten
           const [drawer, setDrawer] = useState(() => { try { const s = JSON.parse(localStorage.getItem(SEL_KEY) || 'null'); if (plain(s) && typeof s.row === 'string') { const { row, ...rest } = s; writeSel(rest); return { id: row } } } catch (e) { /* no row asked for */ } return null })
           const [newApp, setNewApp] = useState(false)
-          const [fold, setFold] = useState(false)
+          const [fold, setFold] = useState(null) // the archived apps: open when nothing else is left, until the person folds them
           const [dialog, setDialog] = useState(null)
           const [templates, setTemplates] = useState(null)
           const [toast, setToast] = useState(null)
@@ -4986,7 +4990,7 @@ window.__ModuleLoader__.load({
       const openRowOf = ({ db, object, id }) => { const m = MODULES.find((x) => x.tables.includes(object)); creationSource().open({ id: db }, object, m === undefined ? '' : m.id, id) }
 
       // The modules of this plugin on the Applications page (the core's registry, window.__KB_LAUNCHER__), each opened alone on the app that holds it: the one open last, else the first.
-      // With no such app the tile says « To create », and asks Kaby for one (the page of the apps when no chat can open).
+      // Put away with its app, the tile says « Archived » and leads to the archived apps. With no such app it says « To create », and asks Kaby for one (the page of the apps when no chat can open).
       const launcherTiles = () => MODULES.map((m) => {
         const find = async () => {
           const r = await call('GET', '/state')
@@ -4994,14 +4998,17 @@ window.__ModuleLoader__.load({
           const shops = m.any === true ? from.filter((d) => d.objects.some(isShop)) : []
           let last = null
           try { last = JSON.parse(localStorage.getItem(SEL_KEY) || 'null') } catch (e) { last = null }
-          return { ok: r.ok === true, db: from.find((d) => plain(last) && d.id === last.db) || shops[0] || from[0] || null }
+          const db = from.find((d) => plain(last) && d.id === last.db) || shops[0] || from[0] || null
+          // no app shows it, but one that was put away holds it: it is brought back, not made a second time
+          return { ok: r.ok === true, db, away: db === null && r.ok && Array.isArray(r.archived) && r.archived.some((d) => holds(m, d)) }
         }
         return {
           id: m.id, label: m.label, art: m.id, group: 3, order: m.order,
-          ready: async () => { const f = await find(); return !f.ok || f.db !== null },
+          ready: async () => { const f = await find(); return f.away ? 'archived' : !f.ok || f.db !== null },
           open: async () => {
             const f = await find()
             if (f.db !== null) return creationSource().open({ id: f.db.id }, firstOf(m, f.db), m.id)
+            if (f.away) return creationSource().home()
             const wish = kt('Crée-moi le module « ' + m.label.fr + ' » dans mes Tables, avec quelques vues utiles. Montre-moi ce que tu vas créer avant de le faire.', 'Create the “' + m.label.en + '” module in my Tables, with a few useful views. Show me what you will create before doing it.')
             try { if (f.ok && m.any !== true && typeof window.__KB_ASK__ === 'function' && window.__KB_ASK__(wish) !== false) return undefined } catch (e) { /* the chat could not open */ }
             return creationSource().home()

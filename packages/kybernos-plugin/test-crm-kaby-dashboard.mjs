@@ -25,7 +25,7 @@ test('the CRM asks for the kaby-activity preset over the rectangle it keeps, and
 
 test('the CRM keeps its own tiles one tab away, and falls back to them when Kybernos cannot draw the dashboard', () => {
   assert.match(crm, /data-dtab="\$\{id\}"/)
-  assert.match(crm, /tab\('kaby', 'Kaby activity'\)\}\$\{tab\('crm', 'CRM'\)\}/)
+  assert.match(crm, /tab\('crm', 'CRM'\)\}\$\{tab\('kaby', 'Kaby activity'\)\}/)
   assert.match(block(crm, 'function syncKabyDash()', 1200), /\.catch\(\(\) => \{ kabyDashShown = false; kabyDashOk = false;/)
   assert.match(block(crm, 'function renderDashboard()', 400), /ui\.dashTab === 'kaby' && kabyDashOk !== false/)
 })
