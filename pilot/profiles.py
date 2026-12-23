@@ -9,7 +9,12 @@ from pathlib import Path
 NODE = '/opt/homebrew/bin/node'
 
 
-def policy(home, port):
+def policy(home, port, model_port=None):
+    outbound = ''
+    if model_port is not None:
+        if type(model_port) is not int or not 1024 <= model_port <= 65535:
+            raise ValueError('Expected a local model port')
+        outbound = f'(allow network-outbound (remote ip "localhost:{model_port}"))'
     return f'''(version 1)
     (allow default)
     (deny file-read-data (require-all (require-any (subpath "/Users") (subpath "/Volumes") (subpath "/private/var/folders") (subpath "/private/tmp")) (require-not (subpath {json.dumps(str(ENGINE))})) (require-not (subpath {json.dumps(str(home))}))))
@@ -18,11 +23,12 @@ def policy(home, port):
     (allow file-read* (subpath {json.dumps(str(ENGINE))}))
     (allow file-write* file-read* (subpath {json.dumps(str(home))}) (literal "/dev/null"))
     (allow network-bind network-inbound (local ip "localhost:{port}"))
+    {outbound}
     '''
 
 
-def command(home, port):
-    return ['/usr/bin/sandbox-exec', '-p', policy(home, port), NODE]
+def command(home, port, model_port=None):
+    return ['/usr/bin/sandbox-exec', '-p', policy(home, port, model_port), NODE]
 
 
 def clean_env(home):
@@ -30,23 +36,24 @@ def clean_env(home):
                 DSH_HOME=str(home/'state'), LANG='en_US.UTF-8', CI='1', NO_COLOR='1')
 
 
-async def spawn(home, port, *args, channel=None):
+async def spawn(home, port, *args, channel=None, model=None):
     env=clean_env(home)
     if channel is not None: env['KB_TEST_FD']=str(channel.fileno())
-    return await asyncio.create_subprocess_exec(*command(home, port), *args, cwd=home, env=env,
+    if model is not None: env['KB_CHAT_GRANT']=model[1]
+    return await asyncio.create_subprocess_exec(*command(home, port, model[0] if model else None), *args, cwd=home, env=env,
         pass_fds=() if channel is None else (channel.fileno(),),
         start_new_session=True, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.STDOUT)
 
 
 @asynccontextmanager
-async def instance(home, channel=None):
+async def instance(home, channel=None, model=None):
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
     base = f'http://127.0.0.1:{port}'
     extra=[] if channel is None else ['--patch',str(home/'probe.yml')]
-    p = await spawn(home, port, str(BIN), 'web', *extra, '--no-open', '--host', '127.0.0.1', '--port', str(port),channel=channel)
+    p = await spawn(home, port, str(BIN), 'web', *extra, '--no-open', '--host', '127.0.0.1', '--port', str(port),channel=channel,model=model)
     drain = None
     try:
         while True:
@@ -74,9 +81,10 @@ async def instance(home, channel=None):
             await drain
 
 
-async def rpc(instance, action):
+async def rpc(instance, action, request=None):
     base, c, _ = instance
-    body = dict(type='client-request', rpcId=str(uuid.uuid4()), method='session/' + action, payload={'args': {('request' if action == 'create' else '_request'): {}}})
+    body = dict(type='client-request', rpcId=str(uuid.uuid4()), method='session/' + action,
+                payload={'args': {('_request' if action == 'list' else 'request'): request or {}}})
     async with c.post(base + '/api/session/' + action, headers={'Origin': base}, json=body) as r:
         assert r.status == 200, (action, r.status)
         result = await r.json()
@@ -96,8 +104,9 @@ async def boundaries(home, other):
 
 
 @asynccontextmanager
-async def auth_fixture(repo, home):
+async def auth_fixture(repo, home, *, business_login=False):
     p = await asyncio.create_subprocess_exec(NODE, str(Path(__file__).with_name('auth')/'start.mjs'), str(repo),
+        *(['--business-login'] if business_login else []),
         env={'PATH': clean_env(repo)['PATH'], 'HOME': str(home), 'TMPDIR': tempfile.gettempdir()},
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
     try:

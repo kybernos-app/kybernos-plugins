@@ -2,6 +2,7 @@
 // Real Kybernos server fixture for a two-process DSH access trial.
 //
 //   node pilot/auth/start.mjs /absolute/path/to/kybernos-server
+//   node pilot/auth/start.mjs /absolute/path/to/kybernos-server --business-login
 //
 // It boots the server's own vitest harness against an embedded Postgres in a
 // throwaway temp directory, creates a team (alice, ben) and a separate
@@ -9,14 +10,26 @@
 //
 //   GET  /me      Authorization: Bearer <alice|ben>
 //                 -> 200 {id:"alice"|"ben", space:"north"}, a south owner or 403
+//   GET  /principal -> actual user id, workspace id and role (noncached)
+//   GET  /business-principal -> same, for owner|ben and only the business workspace
+//   POST /sign-in  {email,password} (--business-login only)
+//                 -> 200 {token} after the real password and second-factor routes
+//   POST /v1/chat/completions (--business-login only, TEST-ONLY loopback)
+//                 -> real harness route with the synthetic model; responses
+//                    carry X-Pilot-Engine: fixture and are scripted, not inference
+//   GET  /business-usage (--business-login only; active owner token)
+//                 -> {calls, correct}: ledger rows count and synthetic proof
 //   POST /sign-out -> end only the supplied synthetic login
 //   POST /revoke  Authorization: Bearer <alice>
 //                 -> removes ben from "north"; 200 on success
 //
 // Every /me checks the real Kybernos session (GET /v1/me) and the real
 // workspace membership (GET /v1/workspaces) on each call; nothing is cached.
-// The last line on stdout is JSON {url, alice, ben, dana, space}. The tokens are synthetic
-// session tokens and are never printed anywhere else.
+// The last line on stdout is JSON {url, alice, ben, dana, space}; with
+// --business-login it also carries businessSpace and login{email,password} for
+// a fresh synthetic team owner. Those values are synthetic boot secrets and
+// are never printed anywhere else. With --business-login the owner has a real
+// second factor, and ben is a real member of the owner's new team workspace.
 //
 // It stays up until stdin closes, then closes the HTTP server, drops the
 // database, stops Postgres and removes its temp directory.
@@ -30,6 +43,16 @@ import { existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, dirname, isAbsolute, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
+import {
+  PILOT_ENGINE_HEADER,
+  PILOT_ENGINE_VALUE,
+  SYNTHETIC_MODEL,
+  isSyntheticChatRequest,
+  syntheticEngineResponse,
+} from "./shared.mjs"
+
+const CHAT_COMPLETIONS_PATH = "/v1/chat/completions"
+const CHAT_BODY_LIMIT = 64 * 1024
 
 const die = (message, code = 1) => {
   process.stderr.write(`kb-auth-fixture: ${message}\n`)
@@ -38,8 +61,18 @@ const die = (message, code = 1) => {
 
 const arg = process.argv[2]
 if (typeof arg !== "string" || !arg.startsWith("/")) {
-  die("usage: node pilot/auth/start.mjs /absolute/path/to/kybernos-server", 2)
+  die(
+    "usage: node pilot/auth/start.mjs /absolute/path/to/kybernos-server [--business-login]",
+    2,
+  )
 }
+if (process.argv.length > 3 && process.argv[3] !== "--business-login") {
+  die(
+    "usage: node pilot/auth/start.mjs /absolute/path/to/kybernos-server [--business-login]",
+    2,
+  )
+}
+const businessLogin = process.argv[3] === "--business-login"
 if (process.stdout.isTTY) {
   die("stdout must be a pipe: the JSON line carries the synthetic session tokens", 2)
 }
@@ -93,6 +126,9 @@ let pgServer
 let emptyDb
 let db
 let harness
+let business = null
+let lastUsedTotpStep = -1
+let totpForStep = null
 let httpServer
 let shuttingDown = false
 let ready = false
@@ -189,8 +225,9 @@ try {
   const ben = await harness.signUp("ben@fixture.example.test", "Ben")
   const dana = await harness.signUp("dana@fixture.example.test", "Dana")
 
-  const bearerOf = (user) => {
-    for (const part of user.cookie.split("; ")) {
+  const sessionTokenOf = (cookie) => {
+    if (typeof cookie !== "string") return undefined
+    for (const part of cookie.split("; ")) {
       const eq = part.indexOf("=")
       if (eq <= 0) continue
       const name = part.slice(0, eq)
@@ -199,7 +236,28 @@ try {
       const token = value.split(".")[0]
       if (typeof token === "string" && token.length > 0) return token
     }
-    throw new Error("no session token in the synthetic user's cookie")
+    return undefined
+  }
+  const bearerOf = (user) => {
+    const token = sessionTokenOf(user.cookie)
+    if (token === undefined) throw new Error("no session token in the synthetic user's cookie")
+    return token
+  }
+  const cookieHeaderOf = (res) =>
+    res.headers
+      .getSetCookie()
+      .map((c) => c.split(";")[0] ?? "")
+      .filter((c) => c !== "")
+      .join("; ")
+  const tokenOfResponse = (res) => {
+    const fromCookie = sessionTokenOf(cookieHeaderOf(res))
+    if (fromCookie !== undefined) return fromCookie
+    const header = res.headers.get("set-auth-token")
+    if (typeof header === "string" && header.length > 0) {
+      const token = header.split(".")[0]
+      if (token.length > 0) return token
+    }
+    return undefined
   }
   const aliceToken = bearerOf(alice)
   const benToken = bearerOf(ben)
@@ -231,11 +289,211 @@ try {
   })
   if (added.status !== 200) throw new Error(`member add answered ${added.status}`)
 
+  const workspaceOf = async (token, workspaceId, expectedRole) => {
+    const res = await harness.call("GET", "/v1/workspaces", { bearer: token })
+    if (res.status !== 200) return undefined
+    const body = await res.json()
+    if (!Array.isArray(body?.workspaces)) return undefined
+    return body.workspaces.find(
+      (w) =>
+        w?.id === workspaceId &&
+        w?.personal === false &&
+        (expectedRole === undefined || w?.role === expectedRole),
+    )
+  }
+
+  const currentTotpStep = () => Math.floor(Date.now() / 1000 / 30)
+  const freshTotpCode = async (secret) => {
+    for (;;) {
+      const nowStep = currentTotpStep()
+      const target = Math.max(nowStep, lastUsedTotpStep + 1)
+      if (target <= nowStep + 1) {
+        lastUsedTotpStep = target
+        return totpForStep(secret, target)
+      }
+      const waitMs = (target - 1) * 30_000 - Date.now() + 25
+      await new Promise((resolveWait) => setTimeout(resolveWait, Math.max(waitMs, 25)))
+    }
+  }
+
+  async function setupBusinessOwner() {
+    const email = `owner-${randomBytes(6).toString("hex")}@fixture.example.test`
+    const password = randomBytes(32).toString("base64url")
+
+    // Sign up with the throwaway password. The registration session exists only
+    // to be cancelled and proven dead before the fresh sign-in.
+    const created = await harness.call("POST", "/api/auth/sign-up/email", {
+      json: { email, password, name: "Business Owner" },
+    })
+    if (created.status !== 200) throw new Error(`business sign-up answered ${created.status}`)
+    let registrationToken = tokenOfResponse(created)
+    if (registrationToken === undefined) {
+      const registrationSignIn = await harness.call("POST", "/api/auth/sign-in/email", {
+        json: { email, password },
+      })
+      if (registrationSignIn.status !== 200) {
+        throw new Error(`registration sign-in answered ${registrationSignIn.status}`)
+      }
+      registrationToken = tokenOfResponse(registrationSignIn)
+    }
+    if (registrationToken === undefined) throw new Error("registration gave no session")
+    const registrationOut = await harness.call("POST", "/api/auth/sign-out", {
+      bearer: registrationToken,
+      json: {},
+    })
+    if (registrationOut.status !== 200) {
+      throw new Error(`registration sign-out answered ${registrationOut.status}`)
+    }
+    const registrationCheck = await harness.call("GET", "/v1/me", { bearer: registrationToken })
+    if (registrationCheck.status === 200) {
+      throw new Error("registration session remained valid after sign-out")
+    }
+
+    // A fresh password sign-in on the real route supplies the session that
+    // creates the workspace, enrols the second factor and adds Ben.
+    const signedIn = await harness.call("POST", "/api/auth/sign-in/email", {
+      json: { email, password },
+    })
+    if (signedIn.status !== 200) throw new Error(`owner sign-in answered ${signedIn.status}`)
+    const freshToken = tokenOfResponse(signedIn)
+    if (freshToken === undefined) throw new Error("owner sign-in gave no session")
+    const meRes = await harness.call("GET", "/v1/me", { bearer: freshToken })
+    if (meRes.status !== 200) throw new Error(`owner identity answered ${meRes.status}`)
+    const me = await meRes.json()
+    const userId = me?.id
+    if (typeof userId !== "string" || userId.length === 0) {
+      throw new Error("owner identity gave no id")
+    }
+
+    const createdSpace = await harness.call("POST", "/v1/workspaces", {
+      bearer: freshToken,
+      json: { name: "business" },
+    })
+    if (createdSpace.status !== 201) {
+      throw new Error(`business workspace create answered ${createdSpace.status}`)
+    }
+    const space = await createdSpace.json()
+    const spaceId = space?.id
+    if (typeof spaceId !== "string" || spaceId.length === 0) {
+      throw new Error("business workspace gave no id")
+    }
+    if (spaceId === northId || spaceId === southId) {
+      throw new Error("business workspace is not separate")
+    }
+    if ((await workspaceOf(freshToken, spaceId, "owner")) === undefined) {
+      throw new Error("owner is not the owner of the business workspace")
+    }
+
+    // The server harness's teamFactor/enrollMfa uses its shared PASSWORD
+    // constant, so the dedicated owner performs the same real enrolment routes
+    // with its generated password here.
+    const enroll = await harness.call("POST", "/v1/me/mfa/enroll", {
+      bearer: freshToken,
+      json: { password },
+    })
+    if (enroll.status !== 200) throw new Error(`owner mfa enroll answered ${enroll.status}`)
+    const enrollBody = await enroll.json()
+    const secret = enrollBody?.secret
+    if (typeof secret !== "string" || secret.length === 0) {
+      throw new Error("owner mfa enroll gave no secret")
+    }
+    const confirmStep = currentTotpStep()
+    const confirm = await harness.call("POST", "/v1/me/mfa/confirm", {
+      bearer: freshToken,
+      json: { code: totpForStep(secret, confirmStep) },
+    })
+    if (confirm.status !== 200) throw new Error(`owner mfa confirm answered ${confirm.status}`)
+    lastUsedTotpStep = confirmStep
+
+    // Real membership: the existing synthetic Ben joins the new team workspace.
+    const benAdded = await harness.call("POST", `/v1/workspaces/${spaceId}/members`, {
+      bearer: freshToken,
+      json: { user_id: ben.id, role: "member" },
+    })
+    if (benAdded.status !== 200) throw new Error(`ben member add answered ${benAdded.status}`)
+    if ((await workspaceOf(benToken, spaceId, "member")) === undefined) {
+      throw new Error("ben is not a member of the business workspace")
+    }
+
+    const setupOut = await harness.call("POST", "/api/auth/sign-out", {
+      bearer: freshToken,
+      json: {},
+    })
+    if (setupOut.status !== 200) throw new Error(`owner setup sign-out answered ${setupOut.status}`)
+    const setupCheck = await harness.call("GET", "/v1/me", { bearer: freshToken })
+    if (setupCheck.status === 200) {
+      throw new Error("owner setup session remained valid after sign-out")
+    }
+    return { email, password, userId, spaceId, secret }
+  }
+
+  async function configureSyntheticModel() {
+    // TEST-ONLY: a synthetic platform owner configures a zero-price model in
+    // the disposable database. Only the harness's scripted engine answers;
+    // no provider, network or real account setting is reached.
+    const admin = await harness.signUp(
+      `fixture-admin-${randomBytes(6).toString("hex")}@fixture.example.test`,
+      "Fixture Admin",
+    )
+    await harness.becomeOwner(admin)
+    const adminCall = (method, path, json) =>
+      harness.call(method, `/v1/admin/llm${path}`, {
+        cookie: admin.cookie,
+        ...(json === undefined ? {} : { json }),
+      })
+    const credential = `pilot-fixture-${randomBytes(4).toString("hex")}`
+    const credentialRes = await adminCall("POST", "/credentials", {
+      name: credential,
+      provider: "openai",
+      api_base: "https://synthetic.invalid/v1",
+      secret: randomBytes(24).toString("hex"),
+    })
+    if (credentialRes.status !== 201) {
+      throw new Error(`synthetic credential answered ${credentialRes.status}`)
+    }
+    const modelRes = await adminCall("POST", "/models", {
+      name: SYNTHETIC_MODEL,
+      display_name: "Synthetic Business Test (fixture only)",
+      capabilities: ["chat", "tools"],
+      context_window: 32_768,
+      price_in_usd_per_million: "0",
+      price_out_usd_per_million: "0",
+      recommended: false,
+      min_access_tier: 0,
+      deployments: [{ credential, upstream_model: "synthetic-fixture" }],
+    })
+    if (modelRes.status !== 201) throw new Error(`synthetic model answered ${modelRes.status}`)
+    for (const kind of ["member", "pool"]) {
+      const ruleRes = await adminCall("PUT", "/limits", {
+        // A shared workspace without a subscription does not inherit platform
+        // defaults, so the zero-cost fixture budget is scoped to this workspace.
+        scope: "workspace",
+        workspace_id: business.spaceId,
+        user_id: null,
+        kind,
+        window_seconds: 86_400,
+        limit_usd: "1.00",
+      })
+      if (ruleRes.status !== 204) throw new Error(`synthetic ${kind} budget answered ${ruleRes.status}`)
+    }
+    harness.engine.respond((call) => syntheticEngineResponse(call))
+  }
+
+  if (businessLogin) {
+    const totp = await importServer("test/helpers/totp.ts")
+    totpForStep = (secret, step) => totp.hotpFromKey(totp.decodeBase32(secret), step)
+  }
+
   const aliases = new Map([
     [alice.id, "alice"],
     [ben.id, "ben"],
     [dana.id, "dana"],
   ])
+  if (businessLogin) {
+    business = await setupBusinessOwner()
+    aliases.set(business.userId, "owner")
+    await configureSyntheticModel()
+  }
 
   // Real Kybernos Auth and real workspace membership, read on every request.
   const identityOf = async (token) => {
@@ -263,14 +521,26 @@ try {
     return match === null ? undefined : match[1]
   }
 
-  const reply = (res, status, body) => {
+  const reply = (res, status, body, extraHeaders = undefined) => {
     const text = JSON.stringify(body)
     res.writeHead(status, {
       "Content-Type": "application/json; charset=utf-8",
       "Content-Length": Buffer.byteLength(text),
       "Cache-Control": "no-store",
+      ...(extraHeaders ?? {}),
     })
     res.end(text)
+  }
+
+  const replyChat = (res, status, body) =>
+    reply(res, status, body, { [PILOT_ENGINE_HEADER]: PILOT_ENGINE_VALUE })
+
+  const rawHeaderValues = (req, name) => {
+    const values = []
+    for (let i = 0; i + 1 < req.rawHeaders.length; i += 2) {
+      if (req.rawHeaders[i].toLowerCase() === name) values.push(req.rawHeaders[i + 1])
+    }
+    return values
   }
 
   // The fixture never reads a request body. Drain it so a client that sends
@@ -291,6 +561,209 @@ try {
       req.resume()
     })
 
+  const readBodyLimited = (req, limit = 4096) =>
+    new Promise((resolveRead) => {
+      const chunks = []
+      let size = 0
+      let done = false
+      const finish = (value) => {
+        if (done) return
+        done = true
+        resolveRead(value)
+      }
+      req.on("data", (chunk) => {
+        size += chunk.length
+        if (size > limit) {
+          chunks.length = 0
+          return
+        }
+        chunks.push(chunk)
+      })
+      req.once("end", () => {
+        if (size > limit) return finish({ tooLarge: true })
+        finish({ text: Buffer.concat(chunks).toString("utf8") })
+      })
+      req.once("error", () => finish(undefined))
+      req.once("aborted", () => finish(undefined))
+      req.resume()
+    })
+
+  const signIn = async (res, raw) => {
+    let input
+    try {
+      input = JSON.parse(raw)
+    } catch {
+      input = null
+    }
+    if (typeof input !== "object" || input === null || Array.isArray(input)) {
+      return reply(res, 400, { error: "bad_request" })
+    }
+    const { email, password } = input
+    if (
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      email.length === 0 ||
+      password.length === 0 ||
+      email.length > 254 ||
+      password.length > 256
+    ) {
+      return reply(res, 400, { error: "bad_request" })
+    }
+    if (business === null || email.toLowerCase() !== business.email.toLowerCase()) {
+      return reply(res, 401, { error: "forbidden" })
+    }
+    const first = await harness.call("POST", "/api/auth/sign-in/email", {
+      json: { email: business.email, password },
+    })
+    if (first.status !== 200) return reply(res, 401, { error: "forbidden" })
+    let firstBody
+    try {
+      firstBody = await first.json()
+    } catch {
+      firstBody = null
+    }
+    let sessionToken
+    if (
+      firstBody !== null &&
+      typeof firstBody === "object" &&
+      firstBody.twoFactorRedirect === true
+    ) {
+      const challenge = cookieHeaderOf(first)
+      if (challenge.length === 0) return reply(res, 401, { error: "forbidden" })
+      const code = await freshTotpCode(business.secret)
+      const verified = await harness.call("POST", "/api/auth/two-factor/verify-totp", {
+        cookie: challenge,
+        json: { code },
+      })
+      if (verified.status !== 200) return reply(res, 401, { error: "forbidden" })
+      sessionToken = tokenOfResponse(verified)
+    } else {
+      sessionToken = tokenOfResponse(first)
+    }
+    if (sessionToken === undefined) return reply(res, 401, { error: "forbidden" })
+    const check = await harness.call("GET", "/v1/me", { bearer: sessionToken })
+    if (check.status !== 200) {
+      await harness
+        .call("POST", "/api/auth/sign-out", { bearer: sessionToken, json: {} })
+        .catch(() => undefined)
+      return reply(res, 401, { error: "forbidden" })
+    }
+    let checked
+    try {
+      checked = await check.json()
+    } catch {
+      checked = null
+    }
+    if (checked?.id !== business.userId) {
+      await harness
+        .call("POST", "/api/auth/sign-out", { bearer: sessionToken, json: {} })
+        .catch(() => undefined)
+      return reply(res, 403, { error: "forbidden" })
+    }
+    return reply(res, 200, { token: sessionToken })
+  }
+
+  const chatCompletions = async (res, req, read) => {
+    // TEST-ONLY loopback synthetic path: real route, scripted engine answer.
+    if (business === null) return replyChat(res, 404, { error: "not_found" })
+    const authValues = rawHeaderValues(req, "authorization")
+    if (authValues.length !== 1) return replyChat(res, 403, { error: "forbidden" })
+    const match = /^Bearer\s+(\S+)\s*$/i.exec(authValues[0])
+    if (match === null) return replyChat(res, 403, { error: "forbidden" })
+    const token = match[1]
+    const workspaceValues = rawHeaderValues(req, "x-kybernos-workspace")
+    if (workspaceValues.length !== 1 || workspaceValues[0] !== business.spaceId) {
+      return replyChat(res, 403, { error: "forbidden" })
+    }
+    const identity = await identityOf(token)
+    if (identity === undefined || identity.alias !== "owner") {
+      return replyChat(res, 403, { error: "forbidden" })
+    }
+    const member = await membership(token, business.spaceId)
+    if (!member || member.role !== "owner") {
+      return replyChat(res, 403, { error: "forbidden" })
+    }
+    if (read.tooLarge) return replyChat(res, 413, { error: "payload_too_large" })
+    let input
+    try {
+      input = JSON.parse(read.text)
+    } catch {
+      input = null
+    }
+    if (!isSyntheticChatRequest(input)) {
+      return replyChat(res, 400, { error: "invalid_request" })
+    }
+    const upstream = await harness.call("POST", CHAT_COMPLETIONS_PATH, {
+      bearer: token,
+      headers: { "x-kybernos-workspace": workspaceValues[0] },
+      json: input,
+    })
+    const headers = { [PILOT_ENGINE_HEADER]: PILOT_ENGINE_VALUE }
+    for (const name of ["content-type", "cache-control", "x-request-id", "retry-after"]) {
+      const value = upstream.headers.get(name)
+      if (value !== null) headers[name] = value
+    }
+    res.writeHead(upstream.status, headers)
+    if (upstream.body === null) {
+      res.end()
+      return
+    }
+    try {
+      for await (const chunk of upstream.body) {
+        if (res.destroyed) {
+          await upstream.body.cancel().catch(() => undefined)
+          return
+        }
+        res.write(chunk)
+      }
+    } finally {
+      res.end()
+    }
+  }
+
+  const businessUsage = async (res, token) => {
+    if (business === null) return reply(res, 403, { error: "forbidden" })
+    const identity = await identityOf(token)
+    if (identity === undefined || identity.alias !== "owner") {
+      return reply(res, 403, { error: "forbidden" })
+    }
+    const member = await membership(token, business.spaceId)
+    if (!member || member.role !== "owner") return reply(res, 403, { error: "forbidden" })
+    const query = async () => {
+      const result = await db.pool.query(
+        `select workspace_id, user_id, model_name, kind, status, cost_nano,
+                funded_by_grant_nano, provider_cost_nano
+           from llm.usage_ledger`,
+      )
+      return result.rows
+    }
+    let rows = await query()
+    // A streamed row settles just after its response can end; wait briefly for
+    // both scripted turns, never hiding a missing or unrelated row.
+    for (let i = 0; rows.length < 2 && i < 40; i++) {
+      await new Promise((resolveWait) => setTimeout(resolveWait, 25))
+      rows = await query()
+    }
+    const zero = (value) =>
+      value !== null &&
+      value !== undefined &&
+      (typeof value === "bigint" ? value === 0n : String(value) === "0")
+    const correct =
+      rows.length === 2 &&
+      rows.every(
+        (row) =>
+          row.workspace_id === business.spaceId &&
+          row.user_id === business.userId &&
+          row.model_name === SYNTHETIC_MODEL &&
+          row.kind === "chat" &&
+          row.status === "ok" &&
+          zero(row.cost_nano) &&
+          zero(row.funded_by_grant_nano) &&
+          (row.provider_cost_nano === null || zero(row.provider_cost_nano)),
+      )
+    return reply(res, 200, { calls: rows.length, correct })
+  }
+
   httpServer = createServer(async (req, res) => {
     try {
       const bound = httpServer.address()
@@ -299,26 +772,85 @@ try {
       if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) {
         return reply(res, 403, { error: "forbidden" })
       }
-      if (req.method === "POST" || req.method === "PUT" || req.method === "PATCH") {
+      const isChatPost = req.method === "POST" && req.url === CHAT_COMPLETIONS_PATH
+      if (isChatPost && business === null) {
+        const read = await readBodyLimited(req, CHAT_BODY_LIMIT)
+        if (read === undefined) return
+        return reply(res, 404, { error: "not_found" })
+      }
+      const wantsBusinessSignIn =
+        business !== null && req.method === "POST" && req.url === "/sign-in"
+      const wantsBusinessChat = business !== null && isChatPost
+      let signInBody
+      let chatBody
+      if (wantsBusinessSignIn) {
+        const read = await readBodyLimited(req)
+        if (read === undefined) return
+        if (read.tooLarge) return reply(res, 413, { error: "too_large" })
+        signInBody = read.text
+      } else if (wantsBusinessChat) {
+        const read = await readBodyLimited(req, CHAT_BODY_LIMIT)
+        if (read === undefined) return
+        chatBody = read
+      } else if (req.method === "POST" || req.method === "PUT" || req.method === "PATCH") {
         await drainBody(req)
         // A request that finished its body may already be destroyed by Node
         // (autoDestroy); only an incomplete or aborted one has no answer to give.
         if (req.aborted || !req.complete) return
       }
 
+      if (req.method === "POST" && req.url === "/sign-in") {
+        if (business === null) return reply(res, 404, { error: "not_found" })
+        return await signIn(res, signInBody)
+      }
+      if (wantsBusinessChat) {
+        return await chatCompletions(res, req, chatBody)
+      }
+      if (req.method === "GET" && req.url === "/business-principal" && business === null) {
+        return reply(res, 404, { error: "not_found" })
+      }
+      if (req.method === "GET" && req.url === "/business-usage" && business === null) {
+        return reply(res, 404, { error: "not_found" })
+      }
+
       const token = tokenFromRequest(req)
       if (token === undefined) return reply(res, 403, { error: "forbidden" })
+
+      if (req.method === "GET" && req.url === "/business-usage") {
+        return await businessUsage(res, token)
+      }
+
+      if (req.method === "GET" && req.url === "/business-principal") {
+        if (business === null) return reply(res, 403, { error: "forbidden" })
+        const identity = await identityOf(token)
+        if (identity === undefined || (identity.alias !== "owner" && identity.alias !== "ben")) {
+          return reply(res, 403, { error: "forbidden" })
+        }
+        const member = await membership(token, business.spaceId)
+        if (!member) return reply(res, 403, { error: "forbidden" })
+        return reply(res, 200, { id: identity.userId, space: member.id, role: member.role })
+      }
 
       if (req.method === "GET" && (req.url === "/me" || req.url === "/principal")) {
         const identity = await identityOf(token)
         if (identity === undefined) return reply(res, 403, { error: "forbidden" })
-        const south = identity.alias === "dana"
-        const member = await membership(token, south ? southId : northId)
+        if (identity.alias === "owner" && business === null) {
+          return reply(res, 403, { error: "forbidden" })
+        }
+        const workspaceId =
+          identity.alias === "dana"
+            ? southId
+            : identity.alias === "owner"
+              ? business.spaceId
+              : northId
+        const spaceLabel =
+          identity.alias === "dana" ? "south" : identity.alias === "owner" ? "business" : "north"
+        const member = await membership(token, workspaceId)
         if (!member) return reply(res, 403, { error: "forbidden" })
         if (req.url === "/principal") {
           return reply(res, 200, { id: identity.userId, space: member.id, role: member.role })
         }
-        return reply(res, 200, { id: identity.alias, space: south ? "south" : "north" })
+        return reply(res, 200, { id: identity.alias, space: spaceLabel })
       }
 
       if (req.method === "POST" && req.url === "/sign-out") {
@@ -345,7 +877,13 @@ try {
     } catch (err) {
       // Never echo a token or a request header.
       process.stderr.write(`kb-auth-fixture: request failed: ${err instanceof Error ? err.name : "error"}\n`)
-      if (!res.headersSent) reply(res, 503, { error: "unavailable" })
+      if (!res.headersSent) {
+        if (req.method === "POST" && req.url === CHAT_COMPLETIONS_PATH && business !== null) {
+          replyChat(res, 503, { error: "unavailable" })
+        } else {
+          reply(res, 503, { error: "unavailable" })
+        }
+      }
       else res.end()
     }
   })
@@ -359,7 +897,12 @@ try {
   const url = `http://127.0.0.1:${address.port}`
 
   // The only place the synthetic session tokens are written out.
-  process.stdout.write(JSON.stringify({ url, alice: aliceToken, ben: benToken, dana: danaToken, space: northId }) + "\n")
+  const startup = { url, alice: aliceToken, ben: benToken, dana: danaToken, space: northId }
+  if (business !== null) {
+    startup.businessSpace = business.spaceId
+    startup.login = { email: business.email, password: business.password }
+  }
+  process.stdout.write(JSON.stringify(startup) + "\n")
   ready = true
   if (pendingStop !== null) await stop(pendingStop)
 } catch (err) {

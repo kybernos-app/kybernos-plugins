@@ -20,7 +20,7 @@ def stage_env(stage, home, beta=None):
     # interpreter's dependency directory, never an ambient PYTHONPATH.
     if stage != 'cloud-host' and site.getusersitepackages() in sys.path:
         env['PYTHONPATH'] = site.getusersitepackages()
-    if stage in ('native-docker', 'attachment-browser'):
+    if stage in ('native-docker', 'attachment-browser', 'chat-transport'):
         # The local Docker Desktop socket is located relative to the operator's
         # home. The web child itself receives only profiles.clean_env().
         env['HOME'] = str(Path.home())
@@ -61,6 +61,7 @@ def main():
     remote.add_argument('--incus-beta-alias',action='store_true',
                         help='One authorized Beta trial using only the dedicated kim-beta alias')
     parser.add_argument('--browser',action='store_true',help='Check the local Docker attachment in Chrome')
+    parser.add_argument('--chat-transport',action='store_true',help='Check Business login and local scripted API transport in Chrome, not live inference')
     args=parser.parse_args()
     root=Path(__file__).resolve().parents[1]
     paths=[str(p.resolve(strict=True)) for p in (args.engine,args.server)]
@@ -71,6 +72,9 @@ def main():
             ('native-docker',py+['pilot/native_trial.py',*paths,'--docker'])]
     if args.browser:
         stages.append(('attachment-browser',py+['pilot/native_trial.py',*paths,'--docker','--browser']))
+    if args.chat_transport:
+        stages.append(('business-login',py+['pilot/test_signin.py',paths[1]]))
+        stages.append(('chat-transport',py+['pilot/chat_browser.py',*paths,'--offline-transport']))
     beta=None
     if args.incus_beta or args.incus_beta_alias:
         try:
