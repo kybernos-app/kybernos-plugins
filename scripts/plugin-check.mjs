@@ -365,6 +365,14 @@ function helpLine (folder, raw) {
   return line('help.card', 'PASS', tidy(rel, 80) + ' present (what it says is test-help-card.mjs)')
 }
 
+/** A continuous plugin range must not span a hole between opt-in builds. */
+export function coversPluginRange (suite, min, max) {
+  if (typeof suite?.min !== 'string' || typeof suite.max !== 'string' || !min || !max || compareVersions(min, max) > 0 || compareVersions(min, suite.min) < 0 || compareVersions(max, suite.max) > 0) return false
+  if (suite.defaultMax === undefined) return true
+  if (typeof suite.defaultMax !== 'string' || compareVersions(suite.defaultMax, suite.min) < 0 || compareVersions(suite.defaultMax, suite.max) > 0) return false
+  return compareVersions(max, suite.defaultMax) <= 0 || (min === max && Array.isArray(suite.testees) && suite.testees.includes(max))
+}
+
 /** `compat.zone`: a plugin's DSH zone lies inside the suite's. */
 function compatLine (raw) {
   const zone = plain(raw) && plain(raw.requires) && plain(raw.requires.dsh) ? raw.requires.dsh : null
@@ -373,7 +381,7 @@ function compatLine (raw) {
   try { suite = JSON.parse(readFileSync(join(REPO, 'dsh-compat.json'), 'utf8')).dsh } catch (e) { suite = null }
   const min = typeof zone.min === 'string' ? zone.min : ''
   const max = typeof zone.max === 'string' ? zone.max : ''
-  const inside = suite !== null && typeof suite.min === 'string' && typeof suite.max === 'string' && min !== '' && max !== '' && compareVersions(min, max) <= 0 && compareVersions(min, suite.min) >= 0 && compareVersions(max, suite.max) <= 0
+  const inside = coversPluginRange(suite, min, max)
   if (inside) return line('compat.zone', 'PASS', 'requires.dsh ' + tidy(min, 20) + ' to ' + tidy(max, 20) + ' lies inside the suite zone')
   return line('compat.zone', 'FAIL', 'requires.dsh ' + tidy(min, 20) + ' to ' + tidy(max, 20) + ' lies outside the suite zone of dsh-compat.json')
 }
