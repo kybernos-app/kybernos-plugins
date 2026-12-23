@@ -235,8 +235,9 @@ await okAsync('a module of the Applications page opens alone on the app that hol
   window.__KB_OPEN__ = (p) => { pages.push(p.view); return true }
   window.__KB_ASK__ = (t) => { asked.push(t); return true }
   const app = (id, ...keys) => ({ id, name: id, objects: keys.map((key) => ({ key, fields: [] })) })
+  let away = []
   let dbs = [app('shop', 'contact', 'property'), app('qa', 'scenario', 'improvement', 'bug')]
-  globalThis.fetch = async () => ({ status: 200, json: async () => ({ ok: true, dbs }) })
+  globalThis.fetch = async () => ({ status: 200, json: async () => ({ ok: true, dbs, archived: away }) })
   try {
     const tile = (id) => T.launcherTiles().find((t) => t.id === id)
     const sel = () => JSON.parse(store['kybernos.db.selection'])
@@ -263,6 +264,11 @@ await okAsync('a module of the Applications page opens alone on the app that hol
     assert.equal(await tile('issues').ready(), false, 'ideas for later are not a bug tracker')
     await tile('issues').open()
     assert.ok(asked.length === 1 && asked[0].includes('Issue Tracking') && pages.length === 3)
+    // put away with its app: the tile says so and leads to the archived apps, it never asks for a second one
+    away = [app('shop', 'contact', 'orders')]
+    assert.equal(await tile('sales').ready(), 'archived')
+    await tile('sales').open()
+    assert.ok(asked.length === 1 && pages.length === 4)
   } finally { globalThis.localStorage = keep; globalThis.fetch = real; delete window.__KB_OPEN__; delete window.__KB_ASK__ }
 })
 ok('the contacts of an app linked to the CRM have one screen: the app opens on its next table', () => {
@@ -1016,7 +1022,7 @@ ok('the Apps gallery header is the only one given a description, and the line ca
   const given = [...source.matchAll(/h\(AppHeader, \{ p,[^\n]*?sub: /g)]
   assert.equal(given.length, 1)
   assert.ok(!/sub \? h\('p', \{ className: 'kb8-sub' \}, sub\)/.test(source))
-  assert.ok(/subFallback\('kb8-sub', sub\)/.test(source) && /help\(sub \? \{ lead: sub, title \} : null\)/.test(source))
+  assert.ok(/subFallback\('kb8-sub', sub\)/.test(source) && /sub \? \{ lead: sub, title \} : null\)/.test(source))
 })
 ok('the ⋯ of an app lists its archived tables with Restore and Delete forever, and puts the app away', () => {
   const p = (menu) => pageApi({ db: APP_SHOP, obj: APP_SHOP.objects[0], menu })

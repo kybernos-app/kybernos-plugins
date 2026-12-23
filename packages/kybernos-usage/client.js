@@ -47,7 +47,7 @@ window.__ModuleLoader__.load({
         rolling: ['Fenêtres glissantes : l’usage ancien en sort peu à peu.', 'Rolling windows: older use drops out gradually.'],
         balance: ['Budget ajouté', 'Added budget'],
         gift: ['Budget offert', 'Free budget'],
-        giftUsed: ['{pct}\u00a0% utilisés', '{pct}% used'],
+        giftUsed: ['{pct}\u00a0% restant', '{pct}% left'],
         giftOver: ['fini', 'used up'],
         window5h: ['Fenêtre glissante de {n} h', 'Rolling {n} h window'],
         windowDays: ['{n} jours', '{n} days'],
@@ -714,7 +714,7 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
         const gift = beside.gift
         const added = addedShown(beside, blocked)
         return h(React.Fragment, null,
-          isObj(gift) ? row('gift', L('gift'), gift.over === true ? L('giftOver') : (gift.used === null ? '—' : L('giftUsed', { pct: gift.used }))) : null,
+          isObj(gift) ? row('gift', L('gift'), gift.over === true ? L('giftOver') : (gift.used === null ? '—' : L('giftUsed', { pct: Math.max(0, 100 - gift.used) }))) : null,
           added !== null ? row('added', L('balance'), dollars(added)) : null)
       }
 
@@ -912,14 +912,14 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
         const free = isFreeOnPlan(plan, splitKey(key).model)
         if (!windows.length && !free && !balanceShown(plan)) return null
         const canBuy = plan.personal === true || plan.role === 'owner' || plan.role === 'admin'
-        const visible = expanded ? windows : windows.filter((w) => w.seconds === 18000 || w.seconds === 604800)
+        const visible = expanded ? windows : windows.filter((w) => w.seconds === 18000 || w.seconds === 604800 || (w.seconds === 86400 && w.pct >= LIMIT_NEAR)) // the 24-hour one shows once it is nearly spent, or the panel would say « 0 % » under a notice that says 75 %
         const now = Date.now()
         return h('div', { className: 'kbus-inline', 'data-kb': 'kybernos-usage-card' },
           free ? h('div', { className: 'kbus-line' }, L('freeOnPlan', { model: nameOfId(splitKey(key).model) })) : null,
           visible.map(w => {
             const id = w.kind + ':' + w.seconds
             const when = panelWhen(w, now)
-            const short = w.seconds === 18000 ? '5h' : (isFrench() ? '7j' : '7d')
+            const short = w.seconds === 18000 ? '5h' : w.seconds === 86400 ? '24h' : (isFrench() ? '7j' : '7d')
             const name = expanded ? w.label : (w.kind === 'pool' ? L('teamPool', { w: short }) : short)
             const pct = w.pct + (isFrench() ? NB : '') + '%'
             const detail = w.empty ? L(w.cap ? 'limitNoneCap' : 'limitNone') : [L('leftPct', { pct: (100 - w.pct) + (isFrench() ? NB : '') + '%' }), when?.full].filter(Boolean).join(' · ')

@@ -526,32 +526,10 @@
         charges: num(st.charges, 30),
         agentCost: num(st.agentCost, 150),
         vues: (st.vues !== null && st.vues !== undefined && typeof st.vues === 'object' ? st.vues : null),
-        vuesProjet: (st.vuesProjet !== null && st.vuesProjet !== undefined && typeof st.vuesProjet === 'object' ? st.vuesProjet : null),
-        vuesWs: (st.vuesWs !== null && st.vuesWs !== undefined && typeof st.vuesWs === 'object' ? st.vuesWs : null),
       }
     }
 
-    // ── Insight dynamique : bibliothèque de vues (skill `insight-presets`)
-    // Table icône/couleur de la maquette validée (docs/handoff/insight-dynamique/
-    // maquette-v4) ; elle vivra dans le skill insight-presets. Zéro hex :
-    // teintes de jetons d'état, neutre dérivé (idle trop pâle pour une icône).
-    const KBI_VUE_NEUTRE = 'color-mix(in srgb, var(--dsw-alias-state-idle-primary) 45%, var(--dsw-alias-label-primary))'
-    const KBI_VUE_COULEURS = {
-      initiale: 'var(--dsw-alias-brand-primary)',
-      cout: 'var(--dsw-alias-state-warn-primary)',
-      prod: 'var(--dsw-alias-state-success-primary)',
-      qualite: 'var(--dsw-alias-state-business-primary)',
-      debug: 'var(--dsw-alias-state-error-primary)',
-      budget: KBI_VUE_NEUTRE
-    }
-    const KBI_VUE_ICONES = {
-      initiale: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M9 2 2 6l7 4 7-4-7-4Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M2 10l7 4 7-4" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M2 13.6 9 17.4l7-3.8" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
-      cout: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="7" stroke="currentColor" stroke-width="1.3"/><path d="M11.6 5.8a3.2 3.2 0 0 0-4.4 3c0 2.4 3.8 3.7 3.8 3.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M5.9 8.7h4.4M5.9 11h4.4M9.8 12.5c1.3.4 2.6-.2 2.6-1.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
-      prod: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M10 1.8 3.8 10H9l-.9 6.2L14.4 8H9.2l.8-6.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
-      qualite: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M9 1.8 3.2 4v5c0 3.5 2.5 6.2 5.8 7.2 3.3-1 5.8-3.7 5.8-7.2V4L9 1.8Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M6.4 8.7 8.2 10.5 11.7 7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-      debug: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="7.2" cy="7.4" r="3.4" stroke="currentColor" stroke-width="1.3"/><path d="M9.6 10 14.6 15M12.2 12.6l1.6-1.6M13.6 14.2l1.6-1.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
-      budget: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><rect x="2" y="4.2" width="14" height="9.6" rx="2.4" stroke="currentColor" stroke-width="1.3"/><path d="M2 7.6h10.5" stroke="currentColor" stroke-width="1.3"/><circle cx="12.4" cy="10.8" r="1" fill="currentColor"/></svg>'
-    }
+    // ── Insight: the ways to read an agent's figures (each keeps some of the blocks) ──
     const KBI_VUES_KYBER = [
       { cle: 'initiale', nom: kbe('Initial'), blocs: ['cles', 'usage', 'engagement', 'llm', 'roi', 'budget', 'top', 'sources'], lecture: null, defaut: true },
       { cle: 'cout', nom: kbe('Cost'), blocs: ['roi', 'llm', 'top', 'sources'], lecture: 'cout', defaut: false },
@@ -560,77 +538,6 @@
       { cle: 'debug', nom: 'Debug', blocs: ['sources', 'llm', 'cles'], lecture: 'debug', defaut: false },
       { cle: 'budget', nom: kbe('Budget'), blocs: ['budget', 'roi', 'llm', 'top'], lecture: 'budget', defaut: false }
     ]
-    // --- Contextes Projet / Espace de travail : extensions de table ----------
-    // Icônes et couleurs reprises verbatim de la maquette-v4 (insight-presets) ;
-    // les vues suivent le même contrat que les vues kyber : libellé + icône +
-    // couleur + blocs gardés + lecture.
-    const KBI_VUE_ICONES_2 = {
-      pdocs: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M4 2h6l4 4v10H4V2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M10 2v4h4M6.5 9.5h5M6.5 12h5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
-      wruns: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="7" stroke="currentColor" stroke-width="1.3"/><path d="M7.4 6.1 12.2 9l-4.8 2.9V6.1Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
-      wsynthese: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="7" stroke="currentColor" stroke-width="1.3"/><path d="M9 2v7h7" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>'
-    }
-    const KBI_VUE_COULEURS_2 = {
-      pbudget: 'var(--dsw-alias-state-warn-primary)',
-      pdocs: 'var(--dsw-alias-state-business-primary)',
-      wruns: 'var(--dsw-alias-state-success-primary)',
-      wsynthese: KBI_VUE_NEUTRE
-    }
-    const KBI_VUES_PROJ = [
-      { cle: 'initiale', nom: kbe('Initial'), blocs: ['cles', 'budget', 'top', 'sources'], lecture: null, defaut: true },
-      { cle: 'pbudget', nom: kbe('Budget'), blocs: ['budget', 'sources'], lecture: 'pbudget' },
-      { cle: 'pdocs', nom: kbe('Documents'), blocs: ['top', 'cles'], lecture: 'pdocs' }
-    ]
-    const KBI_VUES_WS = [
-      { cle: 'initiale', nom: kbe('Initial'), blocs: ['cles', 'usage', 'sources'], lecture: null, defaut: true },
-      { cle: 'wruns', nom: 'Runs', blocs: ['usage', 'cles'], lecture: 'wruns' },
-      { cle: 'wsynthese', nom: kbe('Overview'), blocs: ['cles', 'sources'], lecture: 'wsynthese' }
-    ]
-    // Jeu d'exemple : meuble les listes vides pour ne jamais afficher un
-    // « no data » nu — chaque ligne est marquée « ex. » par KbiExTag, avec une
-    // note honnête sous le bloc. Ce ne sont pas des données de production.
-    const KBI_EXEMPLES = {
-      goals: [[kbe('Ship the P7 beta recipe')], [kbe('Publish the three archives under /beta/')]],
-      docs: [['Kybernos chat (standalone) (3).html', '1 249 619 o'], ['notes-recette.md', '12 480 o']],
-      warnings: [[kbe('notes-recette.md: modification date unknown')], [kbe('archive without a manifest: generique.mp4')]],
-      artefacts: [['planche-contact.png', kbe('820 KB')], ['transcription.md', kbe('63 KB')], ['generique.mp4', kbe('14.2 MB')]],
-      budget: [[kbe('Declared budget'), '60 000 €'], [kbe('Deadline'), '2026-12-31']]
-    }
-    // --- Menu Insight dynamique : contextes Projet / Espace de travail -------
-    const KBI_CTX_CONF = {
-      projet: {
-        vues: KBI_VUES_PROJ,
-        libelle: kbe('the project'),
-        nom: kbe('project name'),
-        onglet: kbe('Project · sessions of this chat'),
-        reserve: kbe('The workspace name comes from the Workspaces page; when there is none, the slot stays visible but empty.'),
-        lectures: {
-          pbudget: (n) => kbe('No budget declared for this project: the block shows a filled example (tag ex.), never an invented budget. ') + n.sessions + (n.sessions > 1 ? kbe(' sessions covered, ') : kbe(' session covered, ')) + n.docs + (n.docs > 1 ? ' documents.' : ' document.'),
-          pdocs: (n) => kbe('Project documents: ') + n.docs + (n.docs > 1 ? kbe(' documents for ') : kbe(' document for ')) + n.sessions + (n.sessions > 1 ? ' sessions — ' : ' session — ') + kbe('lines without the “ex.” tag come from the project-data payload.')
-        }
-      },
-      ws: {
-        vues: KBI_VUES_WS,
-        libelle: kbe('the workspace'),
-        nom: 'dsh-kybernos',
-        onglet: kbe('Workspace'),
-        reserve: kbe('The workspace name is the one of the Projects page when it provides it; otherwise the slot keeps the value of the current space.'),
-        lectures: {
-          wruns: (n) => kbe('The runs-index holds ') + n.entrees + (n.entrees > 1 ? kbe(' entries out of the last 200') : kbe(' entry out of the last 200')) + kbe(' — real lines; the artifacts are an example set (tag ex.).'),
-          wsynthese: (n) => kbe('Workspace overview: ') + n.entrees + (n.entrees > 1 ? kbe(' sessions with runs read from the runs-index') : kbe(' session with runs read from the runs-index')) + kbe(' — nothing else is invented.')
-        }
-      }
-    }
-    // Table icône/couleur : la table kyber d'abord, les extensions ensuite.
-    const kbiVueIcone2 = (cle) => (KBI_VUE_ICONES[cle] !== undefined ? KBI_VUE_ICONES[cle] : (KBI_VUE_ICONES_2[cle] !== undefined ? KBI_VUE_ICONES_2[cle] : KBI_VUE_ICONES.initiale))
-    const kbiVueCouleur2 = (cle) => (KBI_VUE_COULEURS[cle] !== undefined ? KBI_VUE_COULEURS[cle] : (KBI_VUE_COULEURS_2[cle] !== undefined ? KBI_VUE_COULEURS_2[cle] : KBI_VUE_NEUTRE))
-    // Colonnes réelles si présentes, sinon colonnes d'exemple marquées.
-    const kbiMeubler = (reelles, exemples) => (Array.isArray(reelles) === true && reelles.length > 0) ? { lignes: reelles, exemple: false } : { lignes: exemples, exemple: true }
-    const KbiExTag = () => h('span', { className: 'kbi-ex-tag kbm-tag', title: kbe('example line — not production data') }, 'ex.')
-    const KbiExNote = () => h('p', { className: 'kbi-ex-note', 'data-kb': 'insight-ex-note' }, kbe('Example set: these lines fill the display and serve as a real rendering test — not production data.'))
-    const KbiExLignes = (meuble) => meuble.lignes.map((l, i) => h('div', { key: 'ex' + i, className: 'kbi-ex-row' },
-      (meuble.exemple === true ? KbiExTag() : null),
-      h('span', { className: 'kbi-ex-lib' }, l[0]),
-      (l.length > 1 ? h('span', { className: 'kbi-ex-val' }, l[1]) : null)))
     // Le sélecteur de contexte validé par la maquette (onglets Kyber / Projet /
     // Espace de travail). L'onglet Kyber est l'écran existant, inchangé.
     const KbiOngletsInsight = (props) => {
@@ -642,254 +549,43 @@
       const [ctx, setCtx] = React.useState('kyber')
       const scope = h('div', { className: 'seg', role: 'radiogroup', 'aria-label': kbe('Dashboard context', 'Contexte du tableau de bord'), 'data-kb': 'insight-contextes' },
         onglets.map((o) => h('button', { key: o.cle, type: 'button', role: 'radio', 'aria-checked': String(ctx === o.cle), className: ctx === o.cle ? 'on' : '', 'data-kb': 'insight-ctx-' + o.cle, onClick: () => setCtx(o.cle) }, o.nom)))
-      const kyberId = props.kyber !== null && props.kyber !== undefined ? props.kyber.id : null
       if (ctx === 'kyber') return h(TeamInsightTab, { kyber: props.kyber, rootId: props.rootId, sessionId: props.sessionId, scope: scope })
       // The project and the workspace keep their own dashboard, under the same head and the same scope switch.
       return h('div', null,
         h('div', { className: 'ph', 'data-kb': 'team-page-head' }, h('div', { className: 'grow' }, h('h2', null, kbt('kbui.insight')), h('p', null, ctx === 'projet' ? kbe('What the project around this agent did.', 'Ce que le projet autour de cet agent a fait.') : kbe('What the whole workspace did.', 'Ce que tout l’espace de travail a fait.')))),
         h('div', { className: 'row wrap4', style: { marginBottom: '14px' } }, scope),
-        h('div', { className: 'kbi-root' }, h(KbiProjetWsInsight, { key: ctx, variante: ctx, kyberId: kyberId, rootId: props.rootId, sessionId: props.sessionId })))
+        h(KbiProjetWsInsight, { key: ctx, variante: ctx, rootId: props.rootId, sessionId: props.sessionId }))
     }
-    // Un composant, deux contextes : projet (payload project-data) et espace de
-    // travail (runs-index). Mêmes gestes que l'onglet Kyber : Cacher / Par
-    // défaut / Archiver / Cloner, sélecteur des vues cachées, aperçu au survol,
-    // deux boutons IA au pré-message verbatim.
+    // The project (its goals, documents and warnings, as the conversation knows them) and the workspace (the conversations that worked, from the runs index).
+    // Only what is recorded is shown: a list with nothing in it says so.
     const KbiProjetWsInsight = (props) => {
-      const conf = KBI_CTX_CONF[props.variante]
-      const cleVues = props.variante === 'projet' ? 'vuesProjet' : 'vuesWs'
-      // --- réglages du sidecar .kyber-ui.json (persistance insight-save) -----
-      const [form, setForm] = React.useState(null)
-      const [anno, setAnno] = React.useState('')
-      React.useEffect(() => {
-        if (typeof host === 'undefined' || host === null || typeof host.call !== 'function') { setForm(kbiFormInit(null)); return }
-        let dead = false
-        host.call('kybers/insight', { rootId: props.rootId, kyberId: props.kyberId, sessionId: props.sessionId, days: 30 }).then((res) => {
-          if (dead === false) setForm(kbiFormInit(res !== null && res !== undefined ? res.settings : null))
-        }, () => { if (dead === false) setForm(kbiFormInit(null)) })
-        return () => { dead = true }
-      }, [])
-      const f = form !== null ? form : kbiFormInit(null)
-      const sauver = (part) => {
-        const next = Object.assign({}, f, part)
-        setForm(next)
-        if (typeof host === 'undefined' || host === null || typeof host.call !== 'function') return
-        host.call('kybers/insight-save', { rootId: props.rootId, kyberId: props.kyberId, sessionId: props.sessionId, insight: next }).then(() => {}, () => {})
-      }
-      // --- état des vues (contrat identique à l'onglet Kyber) ----------------
-      const [etat, setEtat] = React.useState(null)
-      const [apercu, setApercu] = React.useState(null)
-      const [ouvert, setOuvert] = React.useState(null)
-      React.useEffect(() => {
-        if (etat !== null || form === null) return
-        setEtat((f[cleVues] !== null && f[cleVues] !== undefined && typeof f[cleVues] === 'object') ? f[cleVues] : { appliquee: null, defaut: null, cachees: [], archivees: [], copies: [] })
-      }, [etat === null ? '0' : '1', form === null ? '0' : '1'])
-      const vE = etat !== null ? etat : { appliquee: null, defaut: null, cachees: [], archivees: [], copies: [] }
-      const baseDe = (cle) => (typeof cle === 'string' && cle.indexOf('-copie') > 0 ? cle.slice(0, cle.indexOf('-copie')) : cle)
-      const table = conf.vues
-      const vuesCopies = (Array.isArray(vE.copies) === true ? vE.copies : [])
-      const vuesToutes = table.concat(vuesCopies.map((c) => {
-        const base = table.find((v) => v.cle === baseDe(c.cle))
-        return { cle: c.cle, nom: c.nom, blocs: (base !== undefined ? base.blocs : []), lecture: (base !== undefined ? base.lecture : null), defaut: false, copie: true }
-      }))
-      const vuePar = (cle) => vuesToutes.find((v) => v.cle === cle)
-      const defautTable = table.find((v) => v.defaut === true)
-      const defautCle = (vE.defaut !== null && vuePar(vE.defaut) !== undefined) ? vE.defaut : (defautTable !== undefined ? defautTable.cle : table[0].cle)
-      const couranteCle = (apercu !== null && vuePar(apercu) !== undefined) ? apercu : (((vE.appliquee !== null && vE.appliquee !== undefined && vuePar(vE.appliquee) !== undefined) ? vE.appliquee : defautCle))
-      const vueCourante = vuePar(couranteCle)
-      const blocsActifs = (vueCourante !== undefined && Array.isArray(vueCourante.blocs) === true) ? vueCourante.blocs : []
-      const vuesVisibles = vuesToutes.filter((v) => (Array.isArray(vE.cachees) === true ? vE.cachees.indexOf(v.cle) < 0 : true)).slice().sort((a, b) => {
-        const da = vE.defaut === a.cle ? 0 : 1
-        const db = vE.defaut === b.cle ? 0 : 1
-        if (da !== db) return da - db
-        const aa = (Array.isArray(vE.archivees) === true && vE.archivees.indexOf(a.cle) >= 0) ? 1 : 0
-        const ab = (Array.isArray(vE.archivees) === true && vE.archivees.indexOf(b.cle) >= 0) ? 1 : 0
-        return aa - ab
-      })
-      // --- gestes ----------------------------------------------------------
-      const choisirVue = (cle) => {
-        setApercu(null); setOuvert(null)
-        const next = Object.assign({}, vE, { appliquee: cle })
-        setEtat(next)
-        const part = {}; part[cleVues] = next; sauver(part)
-        setAnno(kbe('View ') + (vuePar(cle) !== undefined ? vuePar(cle).nom : cle) + kbe(' shown'))
-      }
-      const actionVue = (act, cle) => {
-        setOuvert(null)
-        const v = vuePar(cle)
-        const nom = v !== undefined ? v.nom : cle
-        const next = Object.assign({}, vE, {
-          cachees: (Array.isArray(vE.cachees) === true ? vE.cachees : []).slice(),
-          archivees: (Array.isArray(vE.archivees) === true ? vE.archivees : []).slice(),
-          copies: (Array.isArray(vE.copies) === true ? vE.copies : []).slice()
-        })
-        if (act === 'cacher') {
-          next.cachees = next.cachees.concat([cle])
-          if (next.appliquee === cle) next.appliquee = defautCle
-          setAnno(kbe('View ') + nom + kbe(' hidden'))
-        } else if (act === 'defaut') {
-          next.defaut = cle
-          setAnno(kbe('View ') + nom + kbe(': default view'))
-        } else if (act === 'archiver') {
-          const idx = next.archivees.indexOf(cle)
-          if (idx >= 0) { next.archivees.splice(idx, 1); setAnno(kbe('View ') + nom + kbe(' unarchived')) } else { next.archivees.push(cle); setAnno(kbe('View ') + nom + kbe(' archived')) }
-        } else if (act === 'cloner') {
-          let n = next.copies.length + 1
-          let cle2 = cle + '-copie' + n
-          while (vuesToutes.some((x) => x.cle === cle2)) { n += 1; cle2 = cle + '-copie' + n }
-          next.copies = next.copies.concat([{ cle: cle2, nom: nom + kbe(' — copy') }])
-          setAnno(kbe('View ') + kbe('cloned: ') + nom + kbe(' — copy'))
-        }
-        setEtat(next)
-        const part = {}; part[cleVues] = next; sauver(part)
-      }
-      const retablirVue = (cle) => {
-        const next = Object.assign({}, vE, { cachees: (Array.isArray(vE.cachees) === true ? vE.cachees : []).filter((c) => c !== cle) })
-        setEtat(next)
-        const part = {}; part[cleVues] = next; sauver(part)
-        setAnno(kbe('View restored'))
-      }
-      // --- pré-messages IA verbatim (contrat de la maquette) ----------------
-      const iaMsg = (act) => (act === 'creer'
-        ? kbe('using the skill \'insight-principe\', create a dashboard for ') + conf.libelle + " '" + conf.nom + "'."
-        : kbe('using the skill \'insight-principe\', improve the dashboard \'View ') + (vueCourante !== undefined ? vueCourante.nom : '') + "' for " + conf.libelle + " '" + conf.nom + "'.")
-      const iaOuvrir = (act) => { try { kbStartChatText(iaMsg(act)) } catch (e) { /* le chat ne s'est pas ouvert */ } }
-      // --- données du contexte ---------------------------------------------
+      const project = props.variante === 'projet'
       kbUseProjRev()
-      const projSids = ((Array.isArray(props.sessionIds) === true && props.sessionIds.length > 0) ? props.sessionIds : [props.rootId, props.sessionId]).filter((x, i, a) => typeof x === 'string' && x !== '' && a.indexOf(x) === i)
-      const projData = (props.variante === 'projet') ? kbProjectData(projSids.join(','), projSids) : null
-      const [entrees, setEntrees] = React.useState(null)
+      const sids = ((Array.isArray(props.sessionIds) === true && props.sessionIds.length > 0) ? props.sessionIds : [props.rootId, props.sessionId]).filter((x, i, a) => typeof x === 'string' && x !== '' && a.indexOf(x) === i)
+      const data = project ? kbProjectData(sids.join(','), sids) : null
+      const [runs, setRuns] = React.useState(null) // null: being read, false: could not be read
       React.useEffect(() => {
-        if (props.variante !== 'ws') return
+        if (project) return undefined
         let dead = false
-        const go = async () => {
-          let e = null
-          try {
-            const res = await fetch(kbApiBase() + '/runs-index?limit=200', { method: 'GET' })
-            let parsed = null
-            if (res.ok === true && String(res.headers.get('content-type') || '').indexOf('application/json') >= 0) parsed = await res.json()
-            if (parsed !== null && parsed !== undefined && Array.isArray(parsed.entries) === true) e = parsed.entries
-          } catch (err) { e = null }
-          if (dead === false) setEntrees(e)
-        }
-        go()
+        fetch(kbApiBase() + '/runs-index?limit=200', { method: 'GET' }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (!dead) setRuns(j !== null && Array.isArray(j.entries) ? j.entries : false) }, () => { if (!dead) setRuns(false) })
         return () => { dead = true }
-      }, [props.variante])
-      const docsReels = (projData !== null && projData !== undefined && Array.isArray(projData.docs) === true) ? projData.docs : []
-      const goalsReels = (projData !== null && projData !== undefined && Array.isArray(projData.goals) === true) ? projData.goals : []
-      const warnsReels = (projData !== null && projData !== undefined && Array.isArray(projData.warnings) === true) ? projData.warnings : []
-      const tailleTxt = (o) => (typeof o === 'number' ? kbFmtSize(o) : (typeof o === 'string' ? o : '—'))
-      const docsM = kbiMeubler(docsReels.map((d) => [String(d.title !== undefined && d.title !== null ? d.title : (d.name !== undefined && d.name !== null ? d.name : '—')), tailleTxt(d.size)]), KBI_EXEMPLES.docs)
-      const goalsM = kbiMeubler(goalsReels.map((g) => [String(g !== null && g !== undefined ? g : '—')]), KBI_EXEMPLES.goals)
-      const warnsM = kbiMeubler(warnsReels.map((w) => [String(w !== null && w !== undefined ? w : '—')]), KBI_EXEMPLES.warnings)
-      const entreesR = (entrees !== null && Array.isArray(entrees) === true) ? entrees : []
-      const artM = kbiMeubler([], KBI_EXEMPLES.artefacts)
-      const nChiffres = { sessions: projSids.length, docs: docsM.lignes.length, entrees: entreesR.length }
-      // --- rendu -----------------------------------------------------------
-      const hcard = (label, value, sub, title) => h('div', { className: 'kbi-card', title: title !== undefined ? title : '' },
-        h('div', { className: 'kbi-card-l' }, label),
-        h('div', { className: 'kbi-card-v' }, value),
-        (sub !== undefined && sub !== null ? h('div', { className: 'kbi-card-s' }, sub) : null))
-      const sec = (nom, titre, ...kids) => h('section', { 'data-kb-bloc': nom, className: 'kbi-sec' }, h('h4', { className: 'kbi-sec-t' }, titre), kids)
-      const carte = (v) => {
-        const archivee = (Array.isArray(vE.archivees) === true && vE.archivees.indexOf(v.cle) >= 0)
-        const sel = couranteCle === v.cle
-        const defaut = vE.defaut === v.cle
-        return h('div', {
-          key: v.cle, 'data-cle': v.cle, 'data-sel': sel ? '1' : '0',
-          className: (archivee ? 'kbi-card-vue kbi-card-vue-archivee' : 'kbi-card-vue'),
-          onMouseEnter: () => setApercu(v.cle), onMouseLeave: () => setApercu(null),
-          onClick: () => choisirVue(v.cle), role: 'button', tabIndex: 0,
-          onKeyDown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); choisirVue(v.cle) } }
-        },
-          h('div', { className: 'kbi-card-hd' },
-            h('span', { className: 'kbi-type-ico', style: { '--kbi-c': kbiVueCouleur2(v.cle) }, dangerouslySetInnerHTML: { __html: kbiVueIcone2(v.cle) } }),
-            h('span', { className: 'kbi-type-lab', title: v.nom }, v.nom),
-            h('span', { className: 'kbi-type-cnt' }, String(v.blocs.length) + (v.blocs.length === 1 ? kbe(' block') : kbe(' blocks')))),
-          h('div', { className: 'kbi-vue-d' }, v.blocs.map((b) => (b === 'cles' ? kbe('keys') : (b === 'llm' ? 'LLM' : (b === 'roi' ? 'ROI' : b)))).join(', ')),
-          h('div', { className: 'kbi-card-ft' },
-            h('div', { className: 'kbi-vue-etats' },
-              (defaut ? h('span', { className: 'kbm-tag', style: { fontSize: '10px' } }, kbe('Default')) : null),
-              (archivee ? h('span', { className: 'kbm-tag', style: { fontSize: '10px', color: 'var(--dsw-alias-label-secondary)' } }, kbe('Archived')) : null)),
-            h('div', { className: 'kbi-vue-acts', onClick: (ev) => ev.stopPropagation() },
-              h('button', { type: 'button', className: 'kbi-vue-act', 'data-act': 'cacher', onClick: () => actionVue('cacher', v.cle) }, kbe('Hide')),
-              h('button', { type: 'button', className: 'kbi-vue-act', 'data-act': 'defaut', onClick: () => actionVue('defaut', v.cle) }, kbe('Default')),
-              h('button', { type: 'button', className: 'kbi-vue-act', 'data-act': 'archiver', onClick: () => actionVue('archiver', v.cle) }, archivee ? kbe('Unarchive') : kbe('Archive')),
-              h('button', { type: 'button', className: 'kbi-vue-act', 'data-act': 'cloner', onClick: () => actionVue('cloner', v.cle) }, kbe('Clone')))))
-      }
-      const cachees = (Array.isArray(vE.cachees) === true ? vE.cachees : []).map((c) => vuePar(c)).filter((v) => v !== undefined)
-      const lectCle2 = (vueCourante !== undefined && vueCourante.lecture !== null && vueCourante.lecture !== undefined && typeof vueCourante.lecture === 'string') ? vueCourante.lecture : null
-      const lectureTxt = (lectCle2 !== null && conf.lectures[lectCle2] !== undefined) ? conf.lectures[lectCle2](nChiffres) : null
-      const corps = (props.variante === 'projet')
+      }, [project])
+      const of = (k) => (data !== null && data !== undefined && Array.isArray(data[k]) ? data[k] : [])
+      const card = (label, value) => h('div', { key: label, className: 'kbi-card' }, h('div', { className: 'kbi-card-l' }, label), h('div', { className: 'kbi-card-v' }, value))
+      const list = (id, title, rows, empty) => h('section', { key: id, className: 'kbi-sec', 'data-kb': 'insight-list-' + id }, h('h4', { className: 'kbi-sec-t' }, title),
+        rows.length === 0 ? h('p', { className: 'kbi-empty-in' }, empty)
+          : rows.map((r, i) => h('div', { key: i, className: 'kbi-row' }, h('span', { className: 'kbi-row-t' }, r[0]), r[1] ? h('span', { className: 'kbi-row-v' }, r[1]) : null)))
+      const text = (v) => (v === null || v === undefined || v === '' ? '—' : String(v))
+      const body = project
         ? [
-          sec('cles', kbe('What this project produced'),
-            h('div', { className: 'kbi-grid4' },
-              hcard(kbe('Sessions covered'), String(projSids.length), kbe('root + current session')),
-              hcard(kbe('Goals'), String(goalsM.lignes.length), goalsM.exemple ? kbe('example set') : 'project-data'),
-              hcard(kbe('Documents'), String(docsM.lignes.length), docsM.exemple ? kbe('example set') : 'project-data'),
-              hcard(kbe('Warnings'), String(warnsM.lignes.length), warnsM.exemple ? kbe('example set') : 'project-data')),
-            h('h5', { className: 'kbi-card-l', style: { marginTop: '14px' } }, kbe('Goals')),
-            KbiExLignes(goalsM),
-            h('h5', { className: 'kbi-card-l', style: { marginTop: '14px' } }, kbe('Warnings')),
-            KbiExLignes(warnsM),
-            (goalsM.exemple === true || warnsM.exemple === true ? KbiExNote() : null)),
-          sec('budget', kbe('Budget'),
-            h('div', { className: 'kbi-grid2' },
-              h('div', { className: 'kbi-card' }, h('div', { className: 'kbi-card-l' }, kbe('Declared budget')), h('div', { className: 'kbi-card-v' }, '—'), h('div', { className: 'kbi-card-s' }, kbe('no budget section for this project'))),
-              h('div', { className: 'kbi-card' }, h('div', { className: 'kbi-card-l' }, kbe('Deadline')), h('div', { className: 'kbi-card-v' }, '—'), h('div', { className: 'kbi-card-s' }, kbe('no deadline declared')))),
-            h('h5', { className: 'kbi-card-l', style: { marginTop: '14px' } }, kbe('Filled budget example')),
-            KbiExLignes({ lignes: KBI_EXEMPLES.budget, exemple: true }),
-            KbiExNote()),
-          sec('top', kbe('Documents'),
-            KbiExLignes(docsM),
-            (docsM.exemple === true ? KbiExNote() : null)),
-          sec('sources', kbe('Sources and caveats'),
-            h('p', { className: 'kbi-empty-in' }, kbe('What this chat sends about its workspaces (the folder and the current session). Lines marked “ex.” are an example set: they fill the screen and are not real data.')),
-            h('p', { className: 'kbi-sub' }, conf.reserve))
+          h('div', { key: 'n', className: 'kbi-grid4' }, card(kbe('Goals', 'Objectifs'), String(of('goals').length)), card(kbe('Documents', 'Documents'), String(of('docs').length)), card(kbe('Warnings', 'Alertes'), String(of('warnings').length))),
+          list('goals', kbe('Goals', 'Objectifs'), of('goals').map((g) => [text(g)]), kbe('No goal was set in this project.', 'Aucun objectif n’a été fixé dans ce projet.')),
+          list('docs', kbe('Documents', 'Documents'), of('docs').map((d) => [text(d.title || d.name), typeof d.size === 'number' ? kbFmtSize(d.size) : '']), kbe('No document in this project yet.', 'Aucun document dans ce projet pour l’instant.')),
+          list('warnings', kbe('Warnings', 'Alertes'), of('warnings').map((w) => [text(w)]), kbe('Nothing to report.', 'Rien à signaler.'))
         ]
-        : [
-          sec('cles', kbe('What the workspace produced'),
-            h('div', { className: 'kbi-grid4' },
-              hcard(kbe('runs-index entries'), String(entreesR.length), kbe('last 200')),
-              hcard(kbe('Sessions with runs'), String(entreesR.length), kbe('one entry = one session')),
-              hcard(kbe('Artifacts'), String(artM.lignes.length), kbe('example set')),
-              hcard('Top session', entreesR.length > 0 ? String((entreesR[0].title !== undefined && entreesR[0].title !== null && entreesR[0].title !== '') ? entreesR[0].title : (entreesR[0].sessionId || '—')) : '—', entreesR.length > 0 ? kbe('first entry') : kbe('runs-index silent')))),
-          sec('usage', kbe('Sessions with runs'),
-            (entreesR.length > 0
-              ? entreesR.slice(0, 12).map((e, i) => h('div', { key: 'r' + i, className: 'kbi-ex-row' },
-                h('span', { className: 'kbi-ex-lib' }, String(e.title !== undefined && e.title !== null && e.title !== '' ? e.title : (e.sessionId || '—'))),
-                h('span', { className: 'kbi-ex-val' }, String(e.sessionId || ''))))
-              : [KbiExLignes({ lignes: KBI_EXEMPLES.artefacts, exemple: true }), KbiExNote()])),
-          sec('sources', kbe('Sources and caveats'),
-            h('p', { className: 'kbi-empty-in' }, kbe('The runs Kybernos really recorded. Lines marked “ex.” are an example set that fills the screen and is not real data.')),
-            h('p', { className: 'kbi-sub' }, conf.reserve))
-        ]
-      return h('div', { className: 'kbi-root', 'data-kb': 'insight-' + props.variante },
-        h('div', { className: 'kbi-presets-band', id: 'presets' },
-          h('div', { className: 'kbi-presets-h' },
-            h('span', null, kbe('Views — skill insight-presets')),
-            h('span', { className: 'kbi-sub' }, conf.onglet + ' · ' + vuesVisibles.length + (vuesVisibles.length > 1 ? kbe(' views') : kbe(' view')))),
-          h('div', { className: 'kbi-vue-grid', id: 'presets-cartes', role: 'group', 'aria-label': kbe('Selectable views') }, vuesVisibles.map(carte)),
-          (cachees.length > 0
-            ? h('div', { className: 'kbi-cachees' },
-              h('div', { className: 'kbi-cachees-h' }, kbe('Hidden views')),
-              cachees.map((v) => h('div', { key: v.cle, className: 'kbi-cachees-row' },
-                h('span', { className: 'kbi-type-ico', style: { '--kbi-c': kbiVueCouleur2(v.cle) }, dangerouslySetInnerHTML: { __html: kbiVueIcone2(v.cle) } }),
-                h('span', { className: 'kbi-ex-lib' }, v.nom),
-                h('button', { type: 'button', className: 'kbi-vue-act', 'data-kb': 'insight-retablir', onClick: () => retablirVue(v.cle) }, kbe('Restore')))))
-            : null)),
-        h('div', { className: 'kbi-actions', 'data-kb': 'insight-actions' },
-          h('span', { className: 'kbi-lab', style: { marginRight: '6px' } }, kbt('kbui.ins.period')),
-          h('span', { className: 'kbi-sub' }, kbe('project-data and runs-index have no period filter — blocks show the current state.')),
-          h('span', { style: { flex: 1 } }),
-          h('button', { type: 'button', className: 'kbm-btn', 'data-kb': 'insight-creer-ia', style: { height: '34px' }, onClick: () => iaOuvrir('creer') }, kbe('Create a dashboard with AI')),
-          h('button', { type: 'button', className: 'kbm-btn', 'data-kb': 'insight-ameliorer-ia', style: { height: '34px' }, onClick: () => iaOuvrir('ameliorer') }, kbe('Improve with AI'))),
-        (lectureTxt !== null
-          ? h('div', { className: 'kbi-lecture', 'data-kb': 'insight-lecture' },
-            h('span', { className: 'kbi-lecture-l' }, kbe('Reading — insight-principe skill')),
-            h('span', { className: 'kbi-lecture-t' }, lectureTxt))
-          : null),
-        h('div', { role: 'status', 'aria-live': 'polite', style: { minHeight: '18px', fontSize: '11.5px', color: 'var(--dsw-alias-label-secondary)' }, 'data-kb': 'insight-annonce' }, anno),
-        h('div', { className: 'kbi-body', 'data-blocs': blocsActifs.join(' ') }, corps))
+        : [list('runs', kbe('Conversations that worked', 'Conversations qui ont travaillé'), (runs || []).slice(0, 12).map((e) => [text(e.title || kbe('Untitled conversation', 'Conversation sans titre'))]),
+          runs === null ? kbe('Loading…', 'Chargement…') : runs === false ? kbe('This list could not be read.', 'Cette liste n’a pas pu être lue.') : kbe('No conversation has worked in this workspace yet.', 'Aucune conversation n’a encore travaillé dans cet espace.'))]
+      return h('div', { className: 'kbi-root', 'data-kb': 'insight-' + props.variante }, body)
     }
     const TeamInsightTab = (props) => {
       const s = useStore()

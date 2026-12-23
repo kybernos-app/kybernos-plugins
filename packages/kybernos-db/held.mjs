@@ -16,7 +16,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { isPlain, sameJson } from './core/index.mjs'
-import { DEFAULT_VARIANT, MOVE, PRODUCT, PROMO, VARIANT, adjustStock, countStock, createRow, stockTables, updateRow } from './modules/stock.mjs'
+import { DEFAULT_VARIANT, MOVE, PRODUCT, PROMO, VARIANT, adjustStock, countStock, createRow, removeRow, restoreRow, stockTables, updateRow } from './modules/stock.mjs'
 import { findObject } from './store/catalog.mjs'
 
 export const DEFAULT_RULES = Object.freeze({ price: 20, stock: 10, sale: true, remove: true })
@@ -108,8 +108,8 @@ function make (db, c, sign) {
   switch (c.op) {
     case 'create': return createRow(db, c.object, c.values, BY, sign)
     case 'update': return updateRow(db, c.object, c.id, c.values, BY, sign, sign.reason)
-    case 'delete': return db.remove(c.object, c.id, BY, sign)
-    case 'restore': return db.restore(c.object, c.id, BY, sign)
+    case 'delete': return removeRow(db, c.object, c.id, BY, sign)
+    case 'restore': return restoreRow(db, c.object, c.id, BY, sign)
     case 'count': return countStock(db, { ...c.about, quantity: c.quantity, reason: sign.reason }, BY, sign)
     default: return adjustStock(db, { ...c.about, quantity: c.quantity, reason: sign.reason }, BY, sign)
   }

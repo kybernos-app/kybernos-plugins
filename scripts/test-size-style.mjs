@@ -73,7 +73,7 @@ ok('no size, or a nonsense one, gives an empty string', () => {
 })
 
 ok('the project documents list uses the same formatter (it printed « 12 345 o » in every language)', () => {
-  assert.ok(/const tailleTxt = \(o\) => \(typeof o === 'number' \? kbFmtSize\(o\)/.test(core))
+  assert.ok(/typeof d\.size === 'number' \? kbFmtSize\(d\.size\)/.test(core))
   assert.ok(!/toLocaleString\('fr-FR'\) \+ ' o'/.test(core))
 })
 

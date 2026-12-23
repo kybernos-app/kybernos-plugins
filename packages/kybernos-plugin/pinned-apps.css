@@ -102,3 +102,9 @@
   .kb-pin-topbar-right{gap:0}
   .kb-pin-topbtn{width:44px;height:44px;padding:0;justify-content:center}
 }
+/* An app of this computer that is stopped: said in words, with the way to start it, instead of the browser's grey page. */
+.kb-pin-silent{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:32px;text-align:center;color:var(--dsw-alias-label-primary)}
+.kb-pin-silent b{font-size:18px}.kb-pin-silent p{margin:0;max-width:420px;color:var(--dsw-alias-label-secondary)}
+.kb-pin-silent div{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:8px}
+.kb-pin-btn{min-height:40px;padding:0 16px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+.kb-pin-btn.primary{border-color:transparent;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-base)}

@@ -21,7 +21,7 @@ const DAY_MS = 86400000
 
 export const WHO = Object.freeze(['person', 'agent', 'feed', 'other'])
 /** What kind of author an operation has. Raw SQL writes its own `created_by`, so what it claims is not believed. */
-const whoOf = (op) => (op.source === 'sql' ? 'other' : op.by === 'agent' ? 'agent' : op.by === 'person' || op.by.startsWith('member:') ? 'person' : /^(feed|link):/.test(op.by) ? 'feed' : 'other')
+const whoOf = (op) => (op.source === 'sql' ? 'other' : op.by === 'agent' || op.by === 'kaby' ? 'agent' : op.by === 'person' || op.by.startsWith('member:') ? 'person' : /^(feed|link):|^crm$/.test(op.by) ? 'feed' : 'other')
 const fold = (s) => String(s).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
 const words = (v) => (typeof v === 'string' && v !== '' ? v.split(',').slice(0, 40) : null)
 const whole = (v) => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 ? n : null }
@@ -85,6 +85,7 @@ export function readHistory ({ db, q, may = ALL, now = Date.now() }) {
     const changes = []
     let hidden = false
     for (const key of keysOf(op)) {
+      if (key === 'crm_ref') continue // how the CRM finds its row again: nothing a person changed
       const f = obj.fields.find((x) => x.key === key)
       if (f === undefined || !may.field(obj, f)) { hidden = true; continue }
       const from = op.prev?.[key] ?? null
@@ -101,7 +102,7 @@ export function readHistory ({ db, q, may = ALL, now = Date.now() }) {
     const s = op.sign
     const sign = s === undefined ? null : { via: s.via, agent: s.agent, person: s.person, reason: s.reason, batch: s.batch, undo: s.undoes !== undefined, approved: s.approval !== undefined, approver: s.approver }
     return {
-      id: op.id, seq: op.seq, at: op.at, kind: op.kind, object: obj.key, record: op.record, title: titleOf(obj, op.record), who: whoOf(op), sign, changes, names, aged,
+      id: op.id, seq: op.seq, at: op.at, kind: op.kind, object: obj.key, record: op.record, title: titleOf(obj, op.record), who: whoOf(op), sign: sign ?? (op.by === 'kaby' ? { agent: { id: 'main', name: 'Kaby' } } : null), changes, names, aged,
       undone: op.undone === true, stuck: published ? 'published' : hidden ? 'hidden' : blocked(db, obj, op, now),
     }
   }

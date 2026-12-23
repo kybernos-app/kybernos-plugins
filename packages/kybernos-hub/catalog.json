@@ -2926,8 +2926,8 @@
       },
       "aide": {
         "what": {
-          "fr": "Une recherche qui lit le contenu de tes chats, pas seulement leurs titres, et aussi tes skills, mémoires, leçons, créations, automatisations et équipes.",
-          "en": "A search that reads the content of your chats, not only their titles, and also your skills, memories, lessons, creations, automations and AI agent teams."
+          "fr": "Une recherche qui lit le contenu de tes chats, pas seulement leurs titres, et aussi tes contacts, produits, commandes, documents, compétences, mémoires, créations et automatisations.",
+          "en": "A search that reads the content of your chats, not only their titles, and also your contacts, products, orders, documents, skills, memories, creations and automations."
         },
         "steps": [
           {
@@ -3283,6 +3283,206 @@
         "good": {
           "fr": "Les noms, e-mails et téléphones sont protégés : Kaby n’en voit qu’une version masquée et te demande avant de les lire ou de les écrire. Un champ secret ne lui est jamais montré.",
           "en": "Names, emails and phone numbers are protected: Kaby only sees a masked version and asks you before reading or writing them. A secret field is never shown to it."
+        },
+        "pages": {
+          "products": {
+            "title": {
+              "fr": "Produits",
+              "en": "Products"
+            },
+            "what": {
+              "fr": "Ce que tu vends : photo, prix, stock et variantes (tailles, couleurs).",
+              "en": "What you sell: photo, price, stock and variants (sizes, colours)."
+            },
+            "steps": [
+              {
+                "fr": "« Nouveau produit » ajoute un brouillon ; il n’est en ligne que quand tu changes son statut.",
+                "en": "“New product” adds a draft; it only goes live when you change its status."
+              },
+              {
+                "fr": "Ouvre un produit pour changer son prix, compter son stock ou ajouter une variante.",
+                "en": "Open a product to change its price, count its stock or add a variant."
+              },
+              {
+                "fr": "« Table complète » montre toutes les colonnes. Kaby peut aussi préparer les fiches à partir de ta liste ou de tes photos.",
+                "en": "“Full table” shows every column. Kaby can also prepare the products from your list or your photos."
+              }
+            ],
+            "where": {
+              "fr": "Applications › Produits",
+              "en": "Applications › Products",
+              "page": true
+            },
+            "good": {
+              "fr": "Une erreur se rattrape dans le Journal, avec « Annuler ».",
+              "en": "A mistake can be put right in the Journal, with “Undo”."
+            }
+          },
+          "sales": {
+            "title": {
+              "fr": "Ventes",
+              "en": "Sales"
+            },
+            "what": {
+              "fr": "Tes commandes, de la nouvelle à la livrée, et tes prix promotionnels.",
+              "en": "Your orders, from new to delivered, and your promotional prices."
+            },
+            "steps": [
+              {
+                "fr": "« Nouvelle commande » : tape le nom du client, puis choisis les produits et leurs quantités. Le montant se calcule tout seul.",
+                "en": "“New order”: type the customer’s name, then pick the products and their quantities. The amount is worked out for you."
+              },
+              {
+                "fr": "Ouvre une commande pour changer son étape ou voir le client ; la flèche te ramène à la commande.",
+                "en": "Open an order to change its stage or see the customer; the arrow brings you back to the order."
+              },
+              {
+                "fr": "« Prix promotionnels » : un prix, un début et une fin. Il s’applique tout seul pendant ces dates.",
+                "en": "“Promotional prices”: a price, a start and an end. It applies by itself between those dates."
+              }
+            ],
+            "where": {
+              "fr": "Applications › Ventes",
+              "en": "Applications › Sales",
+              "page": true
+            },
+            "good": {
+              "fr": "Une commande n’enlève rien au stock : compte-le dans Inventaire.",
+              "en": "An order takes nothing out of the stock: count it in Inventory."
+            }
+          },
+          "inventory": {
+            "title": {
+              "fr": "Inventaire",
+              "en": "Inventory"
+            },
+            "what": {
+              "fr": "Ce qu’il te reste de chaque produit, et tout ce qui est entré ou sorti.",
+              "en": "What is left of each product, and everything that came in or went out."
+            },
+            "steps": [
+              {
+                "fr": "Ouvre un produit puis « Compter » pour écrire ce qu’il y a vraiment, ou « Ajuster » pour une casse ou un retour.",
+                "en": "Open a product, then “Count” to write what is really there, or “Adjust” for a breakage or a return."
+              },
+              {
+                "fr": "Donne un seuil à un produit : il est signalé quand il en reste autant ou moins.",
+                "en": "Give a product a reorder level: it is flagged when that many or fewer are left."
+              },
+              {
+                "fr": "Les mouvements disent qui a compté quoi, et quand.",
+                "en": "The movements say who counted what, and when."
+              }
+            ],
+            "where": {
+              "fr": "Applications › Inventaire",
+              "en": "Applications › Inventory",
+              "page": true
+            },
+            "good": {
+              "fr": "Un mouvement ne s’efface jamais : on en ajoute un autre qui corrige.",
+              "en": "A movement is never erased: you add another one that puts it right."
+            }
+          },
+          "properties": {
+            "title": {
+              "fr": "Agence immobilière",
+              "en": "Real estate agency"
+            },
+            "what": {
+              "fr": "Tes biens, tes locations et tes ventes, avec les personnes concernées.",
+              "en": "Your properties, lettings and sales, with the people involved."
+            },
+            "steps": [
+              {
+                "fr": "« Nouveau bien » ajoute un logement ; ajoute ses photos et son adresse pour le voir sur la carte.",
+                "en": "“New property” adds a home; add its photos and address to see it on the map."
+              },
+              {
+                "fr": "Les onglets Locations et Ventes suivent chaque dossier, étape par étape.",
+                "en": "The Lettings and Sales tabs follow each file, stage by stage."
+              },
+              {
+                "fr": "Demande à Kaby de rapprocher une personne et un bien, ou de préparer un message.",
+                "en": "Ask Kaby to match a person with a property, or to prepare a message."
+              }
+            ],
+            "where": {
+              "fr": "Applications › Agence immobilière",
+              "en": "Applications › Real estate agency",
+              "page": true
+            },
+            "good": {
+              "fr": "Kaby ne contacte personne sans ton accord.",
+              "en": "Kaby contacts nobody without your approval."
+            }
+          },
+          "issues": {
+            "title": {
+              "fr": "Issue Tracking",
+              "en": "Issue Tracking"
+            },
+            "what": {
+              "fr": "Les problèmes et les idées à suivre, du signalement à la solution.",
+              "en": "The problems and ideas to follow, from the report to the fix."
+            },
+            "steps": [
+              {
+                "fr": "Ajoute un problème : ce qui se passe, où, et à quel point c’est gênant.",
+                "en": "Add an issue: what happens, where, and how much it gets in the way."
+              },
+              {
+                "fr": "Fais-le avancer d’étape en étape jusqu’à « résolu ».",
+                "en": "Move it from stage to stage until it is solved."
+              },
+              {
+                "fr": "Demande à Kaby de résumer ce qui reste ouvert.",
+                "en": "Ask Kaby to sum up what is still open."
+              }
+            ],
+            "where": {
+              "fr": "Applications › Issue Tracking",
+              "en": "Applications › Issue Tracking",
+              "page": true
+            },
+            "good": {
+              "fr": "Une ligne par problème : c’est plus facile à suivre.",
+              "en": "One row per problem: it is easier to follow."
+            }
+          },
+          "journal": {
+            "title": {
+              "fr": "Journal",
+              "en": "Journal"
+            },
+            "what": {
+              "fr": "Tout ce qui a changé dans tes données : qui, quoi, quand et pourquoi.",
+              "en": "Everything that changed in your data: who, what, when and why."
+            },
+            "steps": [
+              {
+                "fr": "Cherche un nom, ou filtre par personne, par Kaby ou par date.",
+                "en": "Search for a name, or filter by person, by Kaby or by date."
+              },
+              {
+                "fr": "Clique sur une ligne pour l’ouvrir ; ferme-la pour revenir au Journal.",
+                "en": "Click a row to open it; close it to come back to the Journal."
+              },
+              {
+                "fr": "« Annuler » remet l’ancienne valeur et ajoute une ligne : rien n’est effacé.",
+                "en": "“Undo” puts the old value back and adds a line: nothing is erased."
+              }
+            ],
+            "where": {
+              "fr": "Applications › Journal",
+              "en": "Applications › Journal",
+              "page": true
+            },
+            "good": {
+              "fr": "Un changement ne s’annule plus si la fiche a été modifiée depuis.",
+              "en": "A change can no longer be undone once the row has been changed again."
+            }
+          }
         }
       }
     },

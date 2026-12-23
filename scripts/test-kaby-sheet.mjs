@@ -6,7 +6,7 @@
 // No browser. The two clients are read as they ship:
 // 1. The menu is the one of the mockup (eight groups, twenty-one pages, shared by every sheet), every page has a head and an icon that exists.
 // 2. The old addresses (voice, face, messaging, apps, reset…) land on a page that exists; every part the lent panel draws is a page.
-// 3. The Overview is the one overview component (twelve tiles in the mockup's order, the blue « moved here » banner).
+// 3. The Overview is the one overview component (twelve tiles in the mockup's order).
 // 4. Nothing the old Settings › Kaby page did is lost: the lent panel draws each part (character, name, persona, portrait,
 //    import, voices + listen + own voice, face providers, where, permissions, wake-ups, reset) and still has the whole page.
 // 5. The sheet uses the shared frame classes and the theme tokens only (dark theme), with no uppercase transform.
@@ -53,7 +53,7 @@ check('the Instructions page still draws the Kybernos plugin\'s panel', /if \(se
 console.log('the overview')
 const ov = cut(src, 'const KbV9Overview', 'const KbV9OneMembers')
 check('one overview component for every sheet, with the twelve tiles of the mockup', /KB_V9_TILES\.map/.test(ov) && /\['members', 'users'\], \['workflows', 'zap'\], \['vface', 'mic'\], \['calls', 'phone'\], \['connect', 'send'\], \['widget', 'globe'\], \['model', 'cpu'\], \['where', 'monitor'\], \['permissions', 'shield'\], \['wake', 'alarmClock'\], \['quality', 'target'\], \['conversations', 'messageCircle'\]/.test(src))
-check('the blue banner says where Settings › Kaby went', /Settings › Kaby moved here/.test(src) && /\.kb8-kaby-banner\{[^}]*color-mix/.test(src))
+check('no banner about a page the person never saw (R23-61)', !/Settings › Kaby moved here/.test(src))
 check('Kaby\'s tiles read real values (the lent summary), none invented', /__KB_KABY__/.test(cut(src, 'const KbV9KabyOverview', 'const KbV9KabyMembers')) && /summary: summary/.test(cust))
 
 console.log('nothing of the old page is lost')

@@ -1592,7 +1592,7 @@ window.__ModuleLoader__.load(((m) => {
         const tick = () => {
           const root = document.documentElement
           if (phone()) { syncSettingsList(); syncSettingsPage() }
-          if (!phone()) { syncChatBar(''); if (root.hasAttribute('data-kbmob-view')) root.removeAttribute('data-kbmob-view'); return }
+          if (!phone()) { syncChatBar(''); syncNames(); if (root.hasAttribute('data-kbmob-view')) root.removeAttribute('data-kbmob-view'); return }
           syncMenu()
           const view = document.querySelector(HOME_MODE_SLOT) !== null ? 'home'
             : (document.querySelector('[data-composer-card]') !== null ? 'chat'

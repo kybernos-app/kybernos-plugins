@@ -1676,9 +1676,6 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kb8-kaby-note{display:flex;flex-direction:column;align-items:flex-start;gap:10px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:14px 16px}
 .kb8-kaby-note p{margin:0;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-secondary);max-width:640px}
 .kb8-kaby-parts{display:flex;flex-direction:column;gap:16px}
-.kb8-kaby-banner{display:flex;gap:10px;align-items:flex-start;border:1px solid color-mix(in srgb,var(--dsw-alias-state-info-primary,#2a6fd6) 32%,var(--dsw-alias-bg-layer-1));border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary);background:color-mix(in srgb,var(--dsw-alias-state-info-primary,#2a6fd6) 8%,var(--dsw-alias-bg-layer-1))}
-.kb8-kaby-banner svg{flex:none;margin-top:2px;color:var(--dsw-alias-state-info-primary,#2a6fd6)}
-.kb8-kaby-banner strong{font-weight:600}
 .kb8-kaby-ins{display:flex;flex-direction:column;min-width:0}
 .kbm-pe-custom{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;font-size:13px;line-height:1.45;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);margin-bottom:12px}
 .kbm-pe-custom svg{flex:none}

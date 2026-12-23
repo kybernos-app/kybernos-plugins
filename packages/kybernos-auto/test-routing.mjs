@@ -1224,6 +1224,10 @@ console.log('level 2: the tasks of a chat, subagents and team members (lot 5)')
   check('...and so is a team member running on the chat\'s model', await pas(w2, m2, MANUEL, CODE) !== 'next' && m2.selects.length === 1 && w2.decisions.m2.task === true)
   const m3 = tache('m3', 'chat', MANUEL, { provider: 'kybernos', model: 'haiku' }, { nom: 'audit-reviewer' })
   check('...a model a team\'s role names (not the chat\'s) is kept', await pas(w2, m3, { provider: 'kybernos', model: 'haiku' }, CODE) === 'next' && m3.selects.length === 0)
+  // R23-84: the main chat named another model for its subagent; the pane said « Same as main chat ».
+  const HAIKU = { provider: 'kybernos', model: 'haiku' }
+  const s3 = tache('s3', 'chat', MANUEL, HAIKU)
+  check('...a subagent started on a model of its own keeps it, and the record says so, with both models', await pas(w2, s3, HAIKU, CODE) === 'next' && s3.selects.length === 0 && w2.decisions.s3.cause === 'given' && w2.decisions.s3.from === 'kybernos/haiku' && w2.decisions.s3.tours[0].parentModel === 'kybernos/sonnet', w2.decisions.s3)
   const s4 = tache('s4', 'chat', null, MANUEL)
   s4.ctx = { agents: { get: () => undefined } }
   check('...a parent whose model cannot be read: the child keeps its model', await pas(w2, s4, MANUEL, CODE) === 'next' && s4.selects.length === 0)

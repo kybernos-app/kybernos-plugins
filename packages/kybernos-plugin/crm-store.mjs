@@ -36,8 +36,8 @@ const cleanNum = (v, fallback = 0) => {
 const makeId = (prefix) => prefix + '_' + randomBytes(5).toString('hex')
 
 /**
- * Builds realistic seeded CRM data with timestamps spread across the last 7 days
- * so dashboard charts, KPIs, and timelines are populated and 100% live-computed.
+ * The sample records older versions put in every new CRM (invented people and companies). A CRM now starts empty; they are kept to recognise them in a CRM that
+ * already has them (`sampleIds`), so they are labelled and can be taken out in one go, and to fill a test.
  */
 export function buildSeedCrmData (nowMs = Date.now()) {
   const isoAgo = (daysAgo, hour = 10, min = 0) => {
@@ -77,6 +77,30 @@ export function buildSeedCrmData (nowMs = Date.now()) {
   return { version: 1, companies, contacts, activities }
 }
 
+const SAMPLE = buildSeedCrmData(0)
+const sampleOf = (list) => new Map(list.map((e) => [e.id, e]))
+const SAMPLE_BY_KIND = Object.freeze({ companies: sampleOf(SAMPLE.companies), contacts: sampleOf(SAMPLE.contacts), activities: sampleOf(SAMPLE.activities) })
+const SAMPLE_FIELDS = Object.freeze({ companies: ['name', 'domain', 'arr'], contacts: ['name', 'email', 'phone', 'stage', 'dealValue'], activities: ['type', 'body'] })
+/**
+ * The ids of the sample records still as they were shipped: `{ companies, contacts, activities }` (sets). A record the person edited, a sample contact that has a
+ * real activity and a sample company that has a real contact are theirs now, and are not in it.
+ */
+export function sampleIds (data) {
+  const untouched = (kind) => new Set(data[kind].filter((e) => { const s = SAMPLE_BY_KIND[kind].get(e.id); return s !== undefined && SAMPLE_FIELDS[kind].every((k) => String(e[k]) === String(s[k])) }).map((e) => e.id))
+  const activities = untouched('activities')
+  const contacts = untouched('contacts')
+  for (const a of data.activities) if (!activities.has(a.id)) contacts.delete(a.contactId)
+  const companies = untouched('companies')
+  for (const c of data.contacts) if (!contacts.has(c.id)) companies.delete(c.companyId)
+  for (const a of data.activities) if (!activities.has(a.id)) companies.delete(a.companyId)
+  return { companies, contacts, activities }
+}
+const withoutSamples = (data) => {
+  const ids = sampleIds(data)
+  return { ...data, companies: data.companies.filter((e) => !ids.companies.has(e.id)), contacts: data.contacts.filter((e) => !ids.contacts.has(e.id)), activities: data.activities.filter((e) => !ids.activities.has(e.id)) }
+}
+const emptyCrm = () => ({ version: 1, companies: [], contacts: [], activities: [] })
+
 function normalizeCompany (raw, fallbackId) {
   if (raw === null || typeof raw !== 'object') return null
   const name = cleanStr(raw.name, 120)
@@ -86,7 +110,7 @@ function normalizeCompany (raw, fallbackId) {
     id,
     name,
     domain: cleanStr(raw.domain, 160),
-    industry: cleanStr(raw.industry, 120) || 'General',
+    industry: cleanStr(raw.industry, 120),
     workspaceLine: cleanStr(raw.workspaceLine, 80),
     size: cleanStr(raw.size, 80),
     location: cleanStr(raw.location, 120),
@@ -110,7 +134,7 @@ function normalizeContact (raw, fallbackId) {
     phone: cleanStr(raw.phone, 60),
     stage,
     dealValue: cleanNum(raw.dealValue, 0),
-    agent: cleanStr(raw.agent, 80) || 'Kaby Sales',
+    agent: cleanStr(raw.agent, 80),
     needsAction: Boolean(raw.needsAction),
     lastTouch: cleanStr(raw.lastTouch, 60) || 'Just now'
   }
@@ -202,9 +226,13 @@ function withBase (filePath, data) {
   const door = baseDoor()
   if (door === null) return data
   try {
+    // the base was deleted for good: the CRM's own copy is what is left, and it goes into the next base like a first time
+    if (isPlainObj(data.link) && baseStateOf(door) === 'missing') { delete data.link; linkTried.delete(filePath); activitiesTried.delete(filePath) }
     if (!isPlainObj(data.link)) {
       if (linkTried.has(filePath)) return data
       linkTried.add(filePath)
+      // the invented records an older version put in the CRM never go into the person's base (linkCrm keeps a copy of the file first)
+      Object.assign(data, withoutSamples(data))
       const r = linkCrm(door, data, { filePath })
       if (!r.ok) { console.warn('[kybernos-crm] the contacts could not move into the business base:', r.error); return data }
       data.link = { db: r.db, at: new Date().toISOString() }
@@ -240,19 +268,32 @@ function withActivities (filePath, data, door) {
     return rows.ok && people.ok ? { ...data, activities: clean(activitiesFromBase(rows.records, people.records)) } : data
   } catch (e) { return data }
 }
+/** `on`, `archived`, `off`, `missing` or `unreadable`; a door of an older kybernos-db, which cannot say, counts as `on`. */
+const baseStateOf = (door) => (door !== null && typeof door.state === 'function' ? door.state() : 'on')
+/** Why nothing can be written now (`base_archived`, `base_off`, `base_unreadable`), or null. Only a CRM linked to the business base can be held. */
+export function crmHeld (data) {
+  if (!isPlainObj(data.link)) return null
+  const door = baseDoor()
+  if (door === null) return null
+  const state = baseStateOf(door)
+  return state === 'on' || state === 'missing' ? null : 'base_' + state
+}
+class CrmHeldError extends Error { constructor (code) { super(code); this.code = code } }
+const HELD_CODES = Object.freeze(['base_archived', 'base_off', 'base_unreadable'])
 const normalizedFromBase = (records) => {
   const b = fromBase(records)
   return { companies: b.companies.map((c) => normalizeCompany(c)).filter(Boolean), contacts: b.contacts.map((c) => normalizeContact(c)).filter(Boolean) }
 }
 
 /**
- * Reads CRM data from disk. Seeds realistic data if the file is missing, empty, or corrupted.
+ * Reads CRM data from disk. A missing file is an empty CRM; a file that cannot be read is set aside under another name (nothing is overwritten) and the CRM is empty.
  * Never throws.
  */
 export function readCrmData (filePath) {
-  if (typeof filePath !== 'string' || filePath === '') return buildSeedCrmData()
+  if (typeof filePath !== 'string' || filePath === '') return emptyCrm()
+  let raw = null
+  try { raw = readFileSync(filePath, 'utf8') } catch (e) { return e.code === 'ENOENT' ? withBase(filePath, emptyCrm()) : emptyCrm() }
   try {
-    const raw = readFileSync(filePath, 'utf8')
     const parsed = JSON.parse(raw)
     if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
       throw new Error('corrupt_root')
@@ -260,16 +301,10 @@ export function readCrmData (filePath) {
     const companies = Array.isArray(parsed.companies) ? parsed.companies.map((c) => normalizeCompany(c)).filter(Boolean) : []
     const contacts = Array.isArray(parsed.contacts) ? parsed.contacts.map((c) => normalizeContact(c)).filter(Boolean) : []
     const activities = Array.isArray(parsed.activities) ? parsed.activities.map((a) => normalizeActivity(a)).filter(Boolean) : []
-    if (companies.length === 0 && contacts.length === 0 && activities.length === 0) {
-      const seed = buildSeedCrmData()
-      try { writeCrmData(filePath, seed) } catch (e) { /* read-only fs */ }
-      return seed
-    }
     return withBase(filePath, { version: 1, ...(isPlainObj(parsed.link) ? { link: parsed.link } : {}), companies, contacts, activities })
   } catch (e) {
-    const seed = buildSeedCrmData()
-    try { writeCrmData(filePath, seed) } catch (e2) { /* read-only fs */ }
-    return seed
+    try { renameSync(filePath, filePath.replace(/\.json$/i, '') + '.unreadable-' + Date.now() + '.json') } catch (e2) { /* read-only fs */ }
+    return emptyCrm()
   }
 }
 
@@ -389,9 +424,11 @@ function syncSummary (changes, counts) {
  */
 function commitCrm (filePath, snap, data, meta, opts) {
   const changes = diffCrm(snap, data)
+  const held = changes.length > 0 ? crmHeld(data) : null
+  if (held !== null) throw new CrmHeldError(held)
   // linked to the business base: its contacts and companies are written there first; a refusal stops the whole write
   if (isPlain(data.link) && changes.length > 0) {
-    const door = baseDoor(); const by = authorOf(opts) === 'kaby' ? 'kaby' : 'crm'
+    const door = baseDoor(); const by = { kaby: 'kaby', person: 'person' }[authorOf(opts)] || 'crm'
     if (door !== null && changes.some((c) => c.kind !== 'activity')) pushToBase(door, changes, by)
     if (door !== null && typeof data.link.activities === 'string' && isPlain(door.activities)) pushActivities(door, changes, by)
   }
@@ -576,6 +613,18 @@ export function deleteContact (filePath, id, opts) {
   if (idx < 0) return { ok: false, error: 'not_found' }
   const [removed] = data.contacts.splice(idx, 1)
   const entry = commitCrm(filePath, snap, data, { op: 'delete_contact', kind: 'contact', id: cleanId }, opts)
+  return { ok: true, removed, data, changeId: entry ? entry.id : null }
+}
+
+/** Takes out every sample record still as shipped, in one journaled change that can be undone: `{ ok, removed: { companies, contacts, activities }, data, changeId }`. */
+export function removeSamples (filePath, opts) {
+  const data = readCrmData(filePath)
+  const snap = snapshotCrm(data)
+  const ids = sampleIds(data)
+  const removed = { companies: ids.companies.size, contacts: ids.contacts.size, activities: ids.activities.size }
+  Object.assign(data, withoutSamples(data))
+  const first = [...ids.contacts][0]
+  const entry = commitCrm(filePath, snap, data, { op: 'remove_samples', kind: 'contact', id: first, label: `Removed the sample records: ${removed.contacts} contacts, ${removed.companies} companies, ${removed.activities} activities` }, opts)
   return { ok: true, removed, data, changeId: entry ? entry.id : null }
 }
 
@@ -864,7 +913,7 @@ export function mergeAssetEventsIntoCrm (filePath, events, opts = {}) {
         phone: formattedPhone,
         stage: 'Lead',
         source: 'Phone call',
-        agent: 'Kaby Sales',
+        agent: 'Kaby',
         needsAction: direction === 'Inbound' && status !== 'failed',
         lastTouch: time
       })
@@ -939,6 +988,8 @@ export function mergeAssetEventsIntoCrm (filePath, events, opts = {}) {
     }
   }
 
+  // the base is put away: the events wait on the server, the next sync after it is back brings them
+  if (crmHeld(data) !== null) return { ok: true, synced: list.length, added: 0, updated: 0, matched: 0, unmatched: 0, contactsCreated: 0, data: readCrmData(filePath) }
   if (added > 0 || updated > 0 || contactsCreated > 0) {
     data.activities.sort((a, b) => {
       const ta = Date.parse(a.createdAt || '') || 0
@@ -998,6 +1049,9 @@ const UNDO_STATUS = Object.freeze({ invalid_id: 400, entry_not_found: 404, not_u
 /**
  * Pure HTTP handler for:
  *   GET    /kybernos/crm/data
+ *                                          (`held`: why nothing can be written now, or null; `samples`: the ids of the sample records left)
+ *   DELETE /kybernos/crm/samples           (takes the sample records out, one change that can be undone)
+ *   POST   /kybernos/crm/restore-base      (takes the archived business base back out)
  *   POST   /kybernos/crm/contacts
  *   PATCH  /kybernos/crm/contacts/:id
  *   DELETE /kybernos/crm/contacts/:id
@@ -1009,13 +1063,39 @@ const UNDO_STATUS = Object.freeze({ invalid_id: 400, entry_not_found: 404, not_u
  *   POST   /kybernos/crm/journal/:id/undo  (puts one change back; 404 unknown, 409 not undoable / already undone / changed since)
  */
 export function handleCrmRequest (filePath, method, pathname, body, opts) {
+  try { return answerCrm(filePath, method, pathname, body, opts) } catch (e) {
+    // nothing was written: the page says why instead of pretending it is saved
+    if (HELD_CODES.includes(e.code)) return { status: 409, body: { ok: false, error: e.code } }
+    throw e
+  }
+}
+
+/** What the page reads besides the records. */
+export function crmStatusOf (data) {
+  const ids = sampleIds(data)
+  return { held: crmHeld(data), samples: { companies: [...ids.companies], contacts: [...ids.contacts], activities: [...ids.activities] } }
+}
+
+function answerCrm (filePath, method, pathname, body, opts) {
   const m = String(method || 'GET').toUpperCase()
   const path = String(pathname || '').replace(/\/+$/, '')
 
   if (path === '/kybernos/crm/data') {
     if (m !== 'GET') return { status: 405, body: { ok: false, error: 'method_not_allowed' } }
     const data = readCrmData(filePath)
-    return { status: 200, body: { ok: true, contacts: data.contacts, companies: data.companies, activities: data.activities } }
+    return { status: 200, body: { ok: true, contacts: data.contacts, companies: data.companies, activities: data.activities, ...crmStatusOf(data) } }
+  }
+
+  if (path === '/kybernos/crm/samples') {
+    if (m !== 'DELETE') return { status: 405, body: { ok: false, error: 'method_not_allowed' } }
+    return { status: 200, body: removeSamples(filePath, opts) }
+  }
+
+  if (path === '/kybernos/crm/restore-base') {
+    if (m !== 'POST') return { status: 405, body: { ok: false, error: 'method_not_allowed' } }
+    const door = baseDoor()
+    const res = door !== null && typeof door.restore === 'function' ? door.restore() : { ok: false, error: 'unavailable' }
+    return { status: res.ok ? 200 : 409, body: res }
   }
 
   if (path === '/kybernos/crm/contacts') {
@@ -1116,7 +1196,25 @@ const undoHint = (changeId) => (changeId ? ` Undo with crm_undo_change ${changeI
 const whenOf = (iso) => String(iso || '').slice(0, 16).replace('T', ' ')
 const cut = (v, n) => { const t = String(v == null ? '' : v); return t.length > n ? t.slice(0, n - 1) + '…' : t }
 
+const HELD_WORDS = Object.freeze({
+  base_archived: 'Nothing was saved: the business base the CRM writes to is archived. Tell the user; restoring it (Applications, archived apps, or the button in the CRM) is their decision.',
+  base_off: 'Nothing was saved: the CRM module of the business base is turned off. Tell the user.',
+  base_unreadable: 'Nothing was saved: the business base cannot be read. Tell the user.'
+})
+
 export function crmToolDefinitions (filePath) {
+  return toolList(filePath).map((def) => ({
+    ...def,
+    execute: async (args) => {
+      try { return await def.execute(args) } catch (e) {
+        if (HELD_CODES.includes(e.code)) return { ok: false, error: e.code, text: HELD_WORDS[e.code] }
+        throw e
+      }
+    }
+  }))
+}
+
+function toolList (filePath) {
   return [
     {
       name: 'crm_list_contacts',
@@ -1142,7 +1240,7 @@ export function crmToolDefinitions (filePath) {
           return true
         })
         if (contacts.length === 0) return { ok: true, contacts: [], text: 'No matching CRM contacts found.' }
-        const lines = contacts.map((c) => `• ${c.name} (${c.id}) — ${c.stage}, $${c.dealValue}, ${c.email || 'no email'}${coMap.get(c.companyId) ? ', ' + coMap.get(c.companyId) : ''}`)
+        const lines = contacts.map((c) => `• ${c.name} (${c.id}) — ${c.stage}, €${c.dealValue}, ${c.email || 'no email'}${coMap.get(c.companyId) ? ', ' + coMap.get(c.companyId) : ''}`)
         return { ok: true, contacts, text: `CRM contacts (${contacts.length}):\n` + lines.join('\n') }
       },
       output: RENDER
@@ -1160,7 +1258,7 @@ export function crmToolDefinitions (filePath) {
           email: { type: 'string', description: 'Email address.' },
           phone: { type: 'string', description: 'Phone number.' },
           stage: { type: 'string', enum: ['Lead', 'Qualified', 'Proposal', 'Customer'], description: 'Pipeline stage.' },
-          dealValue: { type: 'number', description: 'Estimated deal value in USD.' },
+          dealValue: { type: 'number', description: 'Estimated deal value in euros.' },
           agent: { type: 'string', description: 'Assigned Kaby agent name.' },
           needsAction: { type: 'boolean', description: 'Whether the contact currently needs follow-up.' }
         }
@@ -1170,7 +1268,7 @@ export function crmToolDefinitions (filePath) {
         if (!res.ok) return { ok: false, error: res.error, text: 'Could not save CRM contact: ' + res.error }
         const c = res.contact
         if (res.created) {
-          return { ok: true, created: true, contact: c, changeId: res.changeId, text: `Created CRM contact “${c.name}” (id: ${c.id}, stage: ${c.stage}, deal: $${c.dealValue}).` + undoHint(res.changeId) }
+          return { ok: true, created: true, contact: c, changeId: res.changeId, text: `Created CRM contact “${c.name}” (id: ${c.id}, stage: ${c.stage}, deal: €${c.dealValue}).` + undoHint(res.changeId) }
         }
         const how = res.matchedBy === 'email' ? `an existing contact with the same e-mail (${c.email}), NOT a new one` : res.matchedBy === 'phone' ? `an existing contact with the same name and phone (${c.phone}), NOT a new one` : 'the existing contact with that id'
         const what = res.changed.length > 0 ? `changed: ${res.changed.join(', ')}` : 'nothing changed'
@@ -1212,7 +1310,7 @@ export function crmToolDefinitions (filePath) {
           return [co.name, co.domain, co.industry, co.location].join(' ').toLowerCase().includes(q)
         })
         if (companies.length === 0) return { ok: true, companies: [], text: 'No matching CRM companies found.' }
-        const lines = companies.map((co) => `• ${co.name} (${co.id}) — ${co.industry}, ${co.domain || 'no domain'}, ARR $${co.arr}`)
+        const lines = companies.map((co) => `• ${co.name} (${co.id}) — ${co.industry}, ${co.domain || 'no domain'}, ARR €${co.arr}`)
         return { ok: true, companies, text: `CRM companies (${companies.length}):\n` + lines.join('\n') }
       },
       output: RENDER
@@ -1230,7 +1328,7 @@ export function crmToolDefinitions (filePath) {
           workspaceLine: { type: 'string', description: 'Main phone line of the company.' },
           size: { type: 'string', description: 'Size, e.g. “45 people”.' },
           location: { type: 'string', description: 'City or region.' },
-          arr: { type: 'number', description: 'Annual recurring revenue in USD.' }
+          arr: { type: 'number', description: 'Annual recurring revenue in euros.' }
         }
       },
       execute: async (args) => {

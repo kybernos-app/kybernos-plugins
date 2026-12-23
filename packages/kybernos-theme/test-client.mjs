@@ -2803,7 +2803,7 @@ section('the docs name the screen in English (A2-14)')
   // Batch 5 item 8 (owner, 2026-12-08): the Complete view's « New session » is a 34 px row on a wide screen, its share button beside it.
   check('New session: a 34 px transparent row from 701 px up, the label at the start', /@media \(min-width:701px\)\{\[data-slot="sidebar"\] \[class\$="_newSessionRow"\]/.test(css) && /_newSessionRow"\] button\{height:34px;min-height:34px;background:transparent/.test(css) && /_newSessionContent"\]\{justify-content:flex-start\}/.test(css) && css.split('{').length === css.split('}').length)
   // V2-B3: DSH's experimental NodeJS inspector floating badge sits at fixed right:16px bottom:16px and covers the Send button on mobile (375 px).
-  check('mobile overlay: hides the NodeJS inspector floating launcher below 768 px via its stable plugin attribute (V2-B3)', css.includes('@media (max-width:767px){[data-slot="shell.overlay"] [data-plugin="@deepseek-ai/dsh-experimental-inspector"] [class*="_launcher"]{display:none!important}}') && css.split('{').length === css.split('}').length)
+  check('the floating launcher of the NodeJS inspector is hidden at every width via its stable plugin attribute', css.includes('}}[data-slot="shell.overlay"] [data-plugin="@deepseek-ai/dsh-experimental-inspector"] [class*="_launcher"]{display:none!important}') && css.split('{').length === css.split('}').length)
 }
 {
   // QA17 dark-scheme AA: the Models page's « API key missing » tag and « Delete » action read 4.02:1

@@ -54,14 +54,16 @@ window.__ModuleLoader__.load(((m) => {
         { id: 'memory', host: false, hue: '#9b59f6', label: () => kt('Mémoires', 'Memories'), icon: '<path d="M9.5 3A3.5 3.5 0 0 0 6 6.5c0 .4.1.8.2 1.1A3.5 3.5 0 0 0 4 10.8c0 1 .5 2 1.2 2.6A3.5 3.5 0 0 0 9.5 18a3.5 3.5 0 0 0 2.5-1V4.5A3.5 3.5 0 0 0 9.5 3zM14.5 3A3.5 3.5 0 0 1 18 6.5c0 .4-.1.8-.2 1.1A3.5 3.5 0 0 1 20 10.8c0 1-.5 2-1.2 2.6A3.5 3.5 0 0 1 14.5 18a3.5 3.5 0 0 1-2.5-1"/>' },
         { id: 'lesson', host: true, hue: '#f5a623', label: () => kt('Leçons', 'Lessons'), icon: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4"/>' },
         { id: 'creation', host: false, hue: '#1fa8e8', label: () => kt('Créations', 'Creations'), icon: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4-4-9 9"/>' },
+        { id: 'record', host: false, hue: '#ff7641', label: () => kt('Contacts, produits, commandes', 'Contacts, products, orders'), icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>' },
+        { id: 'document', host: false, hue: '#ffb132', label: () => kt('Documents', 'Documents'), icon: '<path d="M4 6a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>' },
         { id: 'automation', host: true, hue: '#16b894', label: () => kt('Automations', 'Automations'), icon: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>' },
         { id: 'team', host: true, hue: '#6c5ce7', label: () => kt('Équipes d’agents IA', 'AI Agent Teams'), icon: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M17 11a3 3 0 1 0 0-6M21 20c0-2.5-1.8-4.3-4-4.8"/>' }
       ]
-      const DEFAULT_SCOPES = ['chat', 'skill', 'memory', 'lesson', 'creation']
+      const DEFAULT_SCOPES = ['chat', 'skill', 'memory', 'lesson', 'creation', 'record', 'document', 'automation', 'team']
       // The commands other bundles register (`window.__KB_COMMANDS__`, an array of `{ id, label(), keywords?, hint?(), run() }`) are found by the same box, first, whatever the scope chips say: not a scope the person turns on, a group
       // that appears when a word matches (« display », « mode »). Nothing is stored for them.
       const COMMAND_SCOPE = { id: 'command', host: false, hue: '#8a8f98', label: () => kt('Commandes', 'Commands'), icon: '<path d="m5 8 4 4-4 4M12 17h7"/>' }
-      const KEY_SCOPES = 'kybernos.search.scopes'
+      const KEY_SCOPES = 'kybernos.search.scopes.v2' // v2: the business records and the documents joined; a choice kept from before would leave them off
       const KEY_REMEMBER = 'kybernos.search.remember'
 
       // KB-SEARCH-PURE-BEGIN
@@ -298,7 +300,7 @@ window.__ModuleLoader__.load(((m) => {
       // ── the state of one open dialog ───────────────────────────────────────────
       let openCtx = null // the plugin context, for the services (uiWorkspace) read at click time
       let dlg = null     // { scrim, close } while open
-      const pageCache = { memory: { at: 0, items: [] }, creation: { at: 0, items: [] } }
+      const pageCache = { memory: { at: 0, items: [] }, creation: { at: 0, items: [] }, record: { at: 0, items: [] }, document: { at: 0, items: [] } }
 
       const post = async (path, body) => {
         const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}), cache: 'no-store' })
@@ -325,6 +327,28 @@ window.__ModuleLoader__.load(((m) => {
               id: String(m.id), title: m.content.replace(/\s+/g, ' ').slice(0, 80), text: m.content, pinned: m.pinned === true,
               meta: { where: kt('Mémoire du compte', 'Account memory') + (m.kind ? ' · ' + String(m.kind) : '') }, open: null
             }))
+          } else if (scope === 'record') {
+            // The person's own tables (Contacts, Products, Orders…), read through the page's route: this computer only. At most 2,000 rows of each.
+            const state = await getJson('/kybernos-db/state')
+            const tables = (Array.isArray(state?.dbs) ? state.dbs : []).flatMap((d) => (Array.isArray(d.objects) ? d.objects : []).filter((o) => o.count > 0 && o.log !== true).map((o) => ({ d, o }))).slice(0, 40)
+            const words = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v) : (Array.isArray(v) ? v.map(words).filter(Boolean).join(' ') : ''))
+            const got = await Promise.all(tables.map(async ({ d, o }) => {
+              try {
+                const j = await getJson('/kybernos-db/records?db=' + encodeURIComponent(d.id) + '&object=' + encodeURIComponent(o.key) + '&limit=2000')
+                const fields = o.fields.filter((f) => ['text', 'longtext', 'email', 'phone', 'url', 'number', 'money', 'select', 'multiselect'].includes(f.type))
+                return (Array.isArray(j.records) ? j.records : []).map((r) => {
+                  const val = r.values !== null && typeof r.values === 'object' ? r.values : r
+                  const title = words(val[o.title]).trim()
+                  return { id: d.id + ':' + o.key + ':' + r.id, title: title === '' ? o.label : title.slice(0, 120), text: fields.map((f) => words(val[f.key])).filter(Boolean).join(' · ').slice(0, 2000), meta: { where: o.label }, open: { kind: 'record', db: d.id, object: o.key, id: r.id } }
+                })
+              } catch (e) { return [] }
+            }))
+            items = got.flat()
+          } else if (scope === 'document') {
+            const j = await getJson('/kybernos-documents/list')
+            items = [].concat(Array.isArray(j?.folders) ? j.folders : [], Array.isArray(j?.files) ? j.files : []).filter((f) => f !== null && typeof f === 'object' && typeof f.name === 'string').map((f) => ({
+              id: String(f.path || f.name), title: f.name, text: String(f.path || f.name), meta: { where: kt('Documents', 'Documents') }, open: { kind: 'page', view: 'kaby-docs' }
+            }))
           } else {
             // The Creations page's own source: the files the agents produced, by workspace (`artifacts`: path, name, mtimeMs, workspace).
             const j = await getJson('/kybernos/load')
@@ -349,6 +373,7 @@ window.__ModuleLoader__.load(((m) => {
             if (svc !== null && svc !== undefined && typeof svc.openSession === 'function') { svc.openSession(r.open.id); return true }
             return false
           }
+          if (r.open.kind === 'record' && typeof window.__KB_TABLES__?.openRow === 'function') { window.__KB_TABLES__.openRow({ db: r.open.db, object: r.open.object, id: r.open.id }); return true }
           if (r.open.kind === 'page' && typeof window.__KB_OPEN__ === 'function') { window.__KB_OPEN__({ view: r.open.view }); return true }
           // a command runs once the dialog has closed and given the focus back (a command that opens a sheet of its own keeps it)
           if (r.open.kind === 'command' && typeof r.open.run === 'function') { const run = r.open.run; setTimeout(() => { try { run() } catch (e) { /* the command failed: nothing more to do here */ } }, 30); return true }
@@ -534,7 +559,7 @@ window.__ModuleLoader__.load(((m) => {
             body.className = 'kbsr-body one'
             const e = el('div', 'kbsr-empty')
             e.appendChild(el('h3', null, kt('Chercher partout sur cet ordinateur', 'Search everything on this computer')))
-            e.appendChild(el('span', null, kt('Le contenu des chats (pas seulement leurs titres), les skills, les mémoires, les leçons, les créations, les automatisations et les équipes. Rien ne quitte cet ordinateur.', 'The content of your chats (not only their titles), skills, memories, lessons, creations, automations and AI agent teams. Nothing leaves this computer.')))
+            e.appendChild(el('span', null, kt('Le contenu des chats (pas seulement leurs titres), tes contacts, produits et commandes, tes documents, les compétences, les mémoires, les créations, les automatisations et les équipes. Rien ne quitte cet ordinateur.', 'The content of your chats (not only their titles), your contacts, products and orders, your documents, skills, memories, creations, automations and AI agent teams. Nothing leaves this computer.')))
             if (building) {
               e.appendChild(el('strong', null, kt('Indexation des chats… ', 'Indexing your chats… ') + S.host.done + ' / ' + S.host.total))
               const bar = el('div', 'kbsr-bar')
@@ -679,7 +704,7 @@ window.__ModuleLoader__.load(((m) => {
               }).catch(() => { failed = true }))
             }
             const pageRes = []
-            for (const scope of ['memory', 'creation']) {
+            for (const scope of ['memory', 'creation', 'record', 'document']) {
               if (S.scopes.indexOf(scope) < 0) continue
               jobs.push(pageItems(scope).then((items) => { pageRes.push(...localMatch(items, q, scope)) }).catch(() => { /* an empty scope */ }))
             }

@@ -415,7 +415,7 @@ ok('webUrl: a non-string is refused', webUrl(undefined) === null && webUrl(null)
     cloudView({ status: 200, json: null }), cloudView({ status: 200, json: {} }), cloudView({ status: 200, json: { ok: true } }), cloudView({ status: 200, json: { offered: true } }),
     cloudView({ status: 200, json: 'text' }), cloudView({ status: 500, json: { ok: true, offered: true, connections: [] } }),
   ].every((v) => v === null))
-  ok('a server that does not offer connections: { offered: false }, whatever else the answer says', JSON.stringify(view(200, { ok: true, offered: false, connected: true })) === '{"offered":false}')
+  ok('a server that does not offer connections: { offered: false }, and whether the person is signed in', JSON.stringify(view(200, { ok: true, offered: false, connected: true })) === '{"offered":false,"connected":true}' && JSON.stringify(view(200, { ok: true, offered: false })) === '{"offered":false}')
   const listed = view(200, { ok: true, offered: true, connected: true, limit: 3, count: 2, stale: true, connections: [row(), { nope: 1 }, null, row({ id: 'c2', status: 'pending' })] })
   ok('a list: the rows that are rows, the limit, the count and the stale flag', listed.offered === true && listed.connected === true && listed.connections.length === 2 && listed.limit === 3 && listed.count === 2 && listed.stale === true && listed.error === null)
   const bare = view(200, { ok: true, offered: true, connected: true, connections: [row()] })

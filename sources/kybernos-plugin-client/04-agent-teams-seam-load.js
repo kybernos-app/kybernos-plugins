@@ -1165,6 +1165,12 @@ const KB_TASK_ERRORS = {
   'approval required': 'tasks.err.approval',
 }
 const kbTaskError = (message, tr) => (Object.prototype.hasOwnProperty.call(KB_TASK_ERRORS, message) === true ? tr(KB_TASK_ERRORS[message]) : String(message))
+// Why a run failed, in the person's words where the engine's own sentence is a code (« Provider is not configured: openai-codex »).
+const kbRunWhy = (message, tr) => {
+  const text = String(message || '')
+  const m = /provider is not configured:?\s*([\w.-]+)?/i.exec(text)
+  return m === null ? text : tr('tasks.why.provider').replace('{name}', () => m[1] || '?')
+}
 // KB-TASKS-CLIENT-END
 // KB-AUTOBOARD-BEGIN
 // The Automations board (the Columns and Calendar views): its pure part, tested by test-automation-board.mjs, which

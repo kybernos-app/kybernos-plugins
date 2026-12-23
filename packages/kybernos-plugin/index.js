@@ -60,7 +60,7 @@ import { mountAutomationTools } from './automation-tools.mjs'
 import { mountTeamCreateTool } from './team-create-tool.mjs'
 import { BUILTIN_APPS, handlePinnedAppsRequest, registerPinnedAppsTools } from './pinned-apps.mjs'
 import { ARRANGE, LAUNCHER_ROUTE, PHOTO_MAX, PHOTO_ROUTE, arrangeTool, handleLauncher, openLauncher } from './launcher-store.mjs'
-import { handleCrmRequest, registerCrmTools, syncAssetEventsToCrm } from './crm-store.mjs'
+import { crmStatusOf, handleCrmRequest, registerCrmTools, syncAssetEventsToCrm } from './crm-store.mjs'
 import { fetchAssetEventRecording, onCloudComputer, registerAssetsTools } from './assets-tools.mjs'
 import { CORE_IDS as AUTO_CORE_IDS, CORE_LEDGER_FILE as AUTO_CORE_LEDGER_FILE, coreTaskInput as autoCoreTaskInput, coreOf as autoCoreOf, coreLedgerParse as autoCoreLedgerParse, corePlan as autoCorePlan, coreLedgerWith as autoCoreLedgerWith } from './automation-core.mjs'
 import { reminderInput as autoRemindInput, reminderRefusal as autoRemindRefusal, sameReminder as autoRemindSame, mountNativeReminderDenial, mountReminderAsk, REMIND_RECIPE as AUTO_REMIND_RECIPE } from './automation-remind.mjs'
@@ -12954,6 +12954,7 @@ function boot(ctx) {
               contacts: syncRes.data.contacts,
               companies: syncRes.data.companies,
               activities: syncRes.data.activities,
+              ...crmStatusOf(syncRes.data),
               data: syncRes.data
             })
           }
@@ -12967,6 +12968,7 @@ function boot(ctx) {
                   contacts: syncRes.data.contacts,
                   companies: syncRes.data.companies,
                   activities: syncRes.data.activities,
+                  ...crmStatusOf(syncRes.data),
                   assetSync: {
                     live: !syncRes.offline,
                     synced: syncRes.synced || 0,
@@ -12987,6 +12989,8 @@ function boot(ctx) {
       }
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/crm/data', handler: kbCrmHandler }), 'kybernos: route crm data')
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/crm/sync-assets', handler: kbCrmHandler }), 'kybernos: route crm sync-assets')
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/crm/samples', handler: kbCrmHandler }), 'kybernos: route crm samples')
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/crm/restore-base', handler: kbCrmHandler }), 'kybernos: route crm restore base')
       ctx.effect(() => webServerSvc.register({ kind: 'prefix', path: '/kybernos/crm/recording', handler: kbCrmHandler }), 'kybernos: route crm recording')
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/crm/contacts', handler: kbCrmHandler }), 'kybernos: route crm contacts')
       ctx.effect(() => webServerSvc.register({ kind: 'prefix', path: '/kybernos/crm/contacts', handler: kbCrmHandler }), 'kybernos: route crm contact item')
