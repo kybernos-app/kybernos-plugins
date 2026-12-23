@@ -33,6 +33,7 @@ import { chatGPTAccount } from './chatgpt.mjs'
 import { subscriptions } from './subscriptions.mjs'
 import { subscriptionStatus } from './subscription-status.mjs'
 import { streamCli } from './subscription-cli.mjs'
+import { cliStatus, isCliProvider, streamCliChat } from './cli-chat.mjs'
 import { planLimits } from './plan-limits.mjs'
 import { mountContext } from './agy-context.mjs'
 import { checkDeclared, liveModels, probeModel, refreshAllProviders, refreshProviderModels } from './live-models.mjs'
@@ -1286,7 +1287,9 @@ export function apply(ctx) {
   try { mountContext(ctx); agySupported = true } catch { /* older engines cannot supply typed attachments */ }
   const limits = planLimits()
   try { ctx.effect(() => limits.listen(), 'kybernos-models: what is left of the ChatGPT plan') } catch { /* no figures: the picker says so */ }
-  const local = subscriptions({ dir: STORE_DIR, status: subscriptionStatus, run: (options) => streamCli({ ...options, onLimits: limits.claude }), agySupported, getAttachments: () => ctx.get('attachments') })
+  // The same credentials store as the API providers and the Workers page: one key serves the API and the CLI.
+  const cliDeps = { readKey: async (name) => { const found = await ctx.get('credentials')?.resolve?.(name); return (typeof found === 'string' ? found : found?.value) || process.env[name] } }
+  const local = subscriptions({ dir: STORE_DIR, status: (p) => (isCliProvider(p) ? cliStatus(p, cliDeps) : subscriptionStatus(p)), run: (options) => (isCliProvider(options.provider) ? streamCliChat(options, cliDeps) : streamCli({ ...options, onLimits: limits.claude })), agySupported, getAttachments: () => ctx.get('attachments') })
   try {
     ctx.inject(['llm'], scope => {
       try { scope.effect(() => local.mount(scope.get('llm')), 'kybernos-models: local subscriptions') } catch { /* optional on older engines */ }

@@ -168,6 +168,16 @@
 .kbmsl-v5 .confirm .cancel{flex:none;font-size:12.5px;color:var(--muted)}
 .kbmsl-v5 .noPool{margin:0 0 8px;font-size:12.5px;line-height:1.4;color:var(--accent)}
 .kbmsl-v5 .confirm .kbmsl-err{margin:0 0 8px}
+.kbmsl-v5 .ways{display:flex;flex-direction:column;gap:8px;margin-top:10px;padding:12px 0;border-top:1px solid var(--line)}
+.kbmsl-v5 .ways h3{margin:0;font-size:13px;font-weight:600}
+.kbmsl-v5 .ways [role=radiogroup]{display:grid;gap:6px}
+.kbmsl-v5 .ways [role=radio]{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:48px;height:auto;padding:9px 11px;border:1px solid var(--line);border-radius:11px;background:var(--paper);text-align:left}
+.kbmsl-v5 .ways [role=radio] i{flex:none;width:16px;height:16px;border-radius:50%;corner-shape:round;border:1.5px solid var(--muted)}
+.kbmsl-v5 .ways [role=radio][aria-checked=true]{background:var(--tint);border-color:var(--orange);box-shadow:inset 0 0 0 1px var(--orange)}
+.kbmsl-v5 .ways [role=radio][aria-checked=true] i{border:5px solid var(--orange);background:#fff}
+.kbmsl-v5 .ways b,.kbmsl-v5 .ways small{display:block;white-space:normal}
+.kbmsl-v5 .ways small{color:var(--muted);font-size:12px}
+.kbmsl-v5 .ways .only{margin:0}
 .kbmsl-v5 .taskAuto{display:flex;flex-direction:column;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
 .kbmsl-v5 .taskAuto>button{width:100%;justify-content:flex-start;font-size:13px;min-height:36px}
 .kbmsl-v5 .taskAuto>button[aria-expanded=true] svg:last-child{rotate:180deg}
