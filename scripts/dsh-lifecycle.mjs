@@ -909,8 +909,7 @@ async function chaineDAssurer () {
   }
   const tags = await relever('dist-tags') || {}
   const zone = lireCompat({ fs: fsReel, chemin: COMPAT_CHEMIN })?.dsh ?? null
-  const dedans = (v) => zone === null || zone.min === undefined ||
-    (comparerVersions(v, zone.min) >= 0 && comparerVersions(v, zone.max) <= 0)
+  const dedans = (v) => zone !== null && testerCompatibilite({ cible: v, compat: { dsh: zone }, automatic: true }).verdict === 'ok'
   const ligne = 'alpha ' + (tags.alpha ?? '—') + ' · next ' + (tags.next ?? '—') + ' · latest ' + (tags.latest ?? '—')
   // The choice MUST stay inside the proven range. Measured on 23/09/2026: `alpha`
   // was 0.1.7-alpha.2, one notch ABOVE the tested max — the robot would thus have

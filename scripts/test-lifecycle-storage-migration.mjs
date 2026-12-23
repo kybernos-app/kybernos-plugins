@@ -486,6 +486,19 @@ else if (process.argv[2] === 'install') {
   })
   const transcript = shadow.stdout + shadow.stderr
   ok('a shadowed target is rejected before profile alignment', shadow.status === 1 && /PATH resolves DSH 0\.3\.0-rc\.1, expected 0\.3\.0-rc\.3/.test(transcript) && !transcript.includes('aligning the settings sheet'), transcript.slice(-1000))
+
+  const policy = { min: '0.1.6-alpha.2', defaultMax: '0.3.0-rc.3', max: '0.4.0-alpha.1', testees: ['0.3.0-rc.3', '0.4.0-alpha.1'] }
+  ecrire(join(robot, 'dsh-compat.json'), JSON.stringify({ dsh: policy }))
+  fake('npm', `
+if (process.argv[2] !== 'view') process.exit(1)
+console.log(JSON.stringify(process.argv[4] === 'dist-tags'
+  ? { latest: '0.3.0-rc.4', next: '0.3.0-rc.5', alpha: '0.4.0-alpha.1' }
+  : ['0.3.0-rc.1', '0.3.0-rc.3', '0.3.0-rc.4', '0.3.0-rc.5', '0.4.0-alpha.1']))
+`)
+  const auto = spawnSync(process.execPath, [join(robot, 'scripts', 'dsh-lifecycle.mjs'), 'bootstrap', '--dry', '--port', '3987'], {
+    cwd: R, encoding: 'utf8', timeout: 30000, env: { ...env, FAKE_BARE: '1' },
+  })
+  ok('bare bootstrap skips all three newer tags and selects the default ceiling', auto.status === 0 && auto.stdout.includes('engine 0.3.0-rc.3 would be put in place'), auto.stdout + auto.stderr)
 }
 
 rmSync(R, { recursive: true, force: true })

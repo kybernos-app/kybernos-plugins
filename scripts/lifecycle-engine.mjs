@@ -92,11 +92,23 @@ export function inspecterFraicheur ({ demarrageServeur, installation, toleranceM
   return { verdict: 'frais', perime: false, retardMs, raison: 'the server started after the last installation' }
 }
 
-export function testerCompatibilite ({ cible, compat, force = false }) {
+export function testerCompatibilite ({ cible, compat, force = false, automatic = false }) {
   const zone = compat.dsh || {}
   const min = zone.min
   const max = zone.max
   const testees = Array.isArray(zone.testees) ? zone.testees : []
+  // An optional lower ceiling only narrows the existing range. Above it,
+  // require explicit selection and a literal tested version, never a tag.
+  if (zone.defaultMax !== undefined) {
+    const valid = value => typeof value === 'string' && /^\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/.test(value)
+    if (![min, zone.defaultMax, max].every(valid) || comparerVersions(min, zone.defaultMax) > 0 || comparerVersions(zone.defaultMax, max) > 0) {
+      return { verdict: 'refuse', bloquant: true, raison: 'invalid default compatibility ceiling' }
+    }
+    if (!valid(cible)) return { verdict: 'refuse', bloquant: true, raison: 'expected an exact DSH version' }
+    if (comparerVersions(cible, zone.defaultMax) > 0 && (automatic || !testees.includes(cible) || comparerVersions(cible, max) > 0)) {
+      return { verdict: 'refuse', bloquant: true, raison: `DSH ${cible} is not eligible: above ${zone.defaultMax} only explicitly selected, tested builds up to ${max} are supported. Nothing was changed.` }
+    }
+  }
   if (min === undefined && max === undefined) return { verdict: 'inconnu', bloquant: false, raison: 'no compatibility range declared — installation allowed' }
   if (cible === undefined || cible === null || cible === '') return { verdict: 'refuse', bloquant: true, raison: 'target version unknown' }
   const horsZone = (min !== undefined && comparerVersions(cible, min) < 0) || (max !== undefined && comparerVersions(cible, max) > 0)

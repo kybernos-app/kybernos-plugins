@@ -103,6 +103,20 @@ ok('--force passe le refus avec avertissement', c3.verdict === 'force' && c3.blo
 const c4 = testerCompatibilite({ cible: '0.1.5-rc.9', compat })
 ok('sous le minimum → refus aussi', c4.verdict === 'refuse', JSON.stringify(c4))
 
+{
+  const stable = '0.3.0-rc.3'
+  const candidate = '0.4.0-alpha.1'
+  const policy = { min: '0.1.6-alpha.2', defaultMax: stable, max: candidate, testees: [stable, candidate] }
+  const check = (cible, automatic = false, dsh = policy) => testerCompatibilite({ cible, automatic, compat: { dsh } }).verdict
+  ok('an exact tested candidate can only be selected explicitly', check(candidate) === 'ok' && check(candidate, true) === 'refuse')
+  ok('automatic selection still accepts the default ceiling and older supported engines', check(stable, true) === 'ok' && check('0.2.3-alpha.3', true) === 'ok')
+  for (const v of ['0.3.0-rc.4', '0.3.0-rc.5', '0.3.0', '0.4.0-alpha.0', '0.4.0-alpha.01', '0.4.0-alpha.2']) {
+    ok(`no implicit compatibility for ${v}`, check(v) === 'refuse' && check(v, true) === 'refuse')
+  }
+  ok('a missing candidate list cannot open the gap', check(candidate, false, { ...policy, testees: undefined }) === 'refuse')
+  ok('an inconsistent default ceiling fails closed', check(stable, true, { ...policy, defaultMax: '0.5.0' }) === 'refuse')
+}
+
 // ── 1ter. the Node that runs the engine ───────────────────────────────────
 {
   const zone = { dsh: { min: '0.1.6-alpha.2', max: '0.2.2-rc.1', node: { min: '24.9.0', from: '0.2.2-alpha.2' } } }
