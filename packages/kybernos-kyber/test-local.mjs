@@ -94,6 +94,16 @@ console.log('the store')
 
 console.log('the bot: owner, answers, approvals')
 {
+  // The first long poll lasts 25 s when nobody writes: « tap Start » must not wait for it.
+  const st = createStore({ home: () => join(TMP, 'silent-telegram') })
+  st.setBot(TOKEN, { id: 7, username: 'SilentBot' })
+  const silent = async (url, o) => (String(url).endsWith('/getMe') ? { status: 200, json: async () => ({ ok: true, result: { id: 7, username: 'SilentBot' } }) } : new Promise((_, no) => o.signal.addEventListener('abort', () => no(new Error('aborted')))))
+  const b = createBot({ store: st, facade: () => null, fetchImpl: silent })
+  b.start()
+  ok('the page is told to tap Start as soon as Telegram takes the token, before the first poll ends', await until(() => b.status().state === 'waiting_owner'), JSON.stringify(b.status()))
+  await b.stop()
+}
+{
   const home = join(TMP, 'bot')
   const store = createStore({ home: () => home })
   store.setBot(TOKEN, { id: 4242, username: 'MonKabyBot' })

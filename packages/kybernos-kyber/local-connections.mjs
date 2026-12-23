@@ -1,5 +1,5 @@
 // The person's connections to messaging apps on THIS computer (Kybernos Connect): several Telegram bots and several WhatsApp numbers, each one running on its own and
-// answered by one agent (Kaby unless Agent Team says otherwise).
+// answered by one agent (Kaby, or the agent or team the person chose: local-agents.mjs).
 //
 //   <dsh home>/kybernos/kaby-connect/connections.json    the list: { list: [{ id, kind, agent, muted? }] } — nothing secret. `muted`: Kaby says nothing on that connection
 //                                                         (no answer, no reaction, nothing read becomes a turn) until it is turned back on; the link itself stays.
@@ -14,11 +14,12 @@ import { join } from 'node:path'
 import { connectDir, createStore, createWaStore } from './local-store.mjs'
 import { createBot } from './local-telegram.mjs'
 import { createWhatsApp, installRuntime } from './local-whatsapp.mjs'
+import { DEFAULT_AGENT, agentChoices, agentOf } from './local-agents.mjs'
 
 export const KINDS = ['telegram', 'whatsapp']
 export const ID_RE = /^(tg|wa)-[a-z0-9]{1,12}$/
 export const AGENT_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/
-export const DEFAULT_AGENT = 'kaby'
+export { DEFAULT_AGENT }
 const MAX = 20
 /** Days of counts kept for the chart (four weeks). */
 export const DAYS = 28
@@ -46,16 +47,6 @@ export const countTurn = (home, id, now = Date.now()) => {
   renameSync(file + '.tmp', file)
 }
 export const SEAM = Symbol.for('kybernos.connect')
-/** Agent Team's own seam (another bundle): the agents' names, for the page to say who answers. Absent, the agent's id is said. */
-const TEAMS = Symbol.for('kybernos.agentTeams')
-const teamName = (agent) => {
-  try {
-    const t = globalThis[TEAMS]
-    if (t === null || t === undefined || typeof t.list !== 'function') return ''
-    const a = t.list().find((x) => x !== null && typeof x === 'object' && x.id === agent)
-    return a !== undefined && typeof a.name === 'string' ? a.name.slice(0, 64) : ''
-  } catch (e) { return '' }
-}
 
 const listFile = (home) => join(connectDir(home), 'connections.json')
 /** A connection's folder: kaby-connect itself for the first two (made before the list), kaby-connect/c/<id> for the others. */
@@ -68,7 +59,7 @@ const readList = (home) => {
     if (raw === null) return null
     const seen = new Set()
     return raw.filter((c) => c !== null && typeof c === 'object' && ID_RE.test(c.id) && KINDS.includes(c.kind) && (c.kind === 'telegram') === c.id.startsWith('tg-') && !seen.has(c.id) && seen.add(c.id))
-      .slice(0, MAX).map((c) => ({ id: c.id, kind: c.kind, agent: typeof c.agent === 'string' && AGENT_RE.test(c.agent) ? c.agent : DEFAULT_AGENT, ...(c.muted === true ? { muted: true } : {}) }))
+      .slice(0, MAX).map((c) => ({ id: c.id, kind: c.kind, agent: typeof c.agent === 'string' && AGENT_RE.test(c.agent) ? c.agent : DEFAULT_AGENT, ...(c.muted === true ? { muted: true } : {}), ...(typeof c.was === 'string' && c.was !== '' ? { was: c.was.slice(0, 80) } : {}) }))
   } catch (e) { return null }
 }
 const writeList = (home, list) => {
@@ -112,12 +103,13 @@ export function createConnections ({ home, facade, log = () => {}, fetchImpl, sp
     const onTurn = () => { try { countTurn(home(), c.id, now()) } catch (e) { log(c.id + ': count not saved: ' + String(e?.message ?? e)) } }
     // Read at each message, so a change of the page counts at once, even for an answer that is still being written.
     const muted = () => { try { return find(c.id)?.muted === true } catch (e) { return false } }
+    const agent = () => { try { return agentOf(find(c.id)?.agent) } catch (e) { return agentOf(DEFAULT_AGENT) } }
     if (c.kind === 'telegram') {
       const store = createStore({ home, dir })
-      r = { kind: 'telegram', store, bot: createBot({ store, facade, onTurn, muted, log: (m) => log(c.id + ': ' + m), ...(fetchImpl ? { fetchImpl } : {}), ...timing }) }
+      r = { kind: 'telegram', store, bot: createBot({ store, facade, onTurn, muted, agent, log: (m) => log(c.id + ': ' + m), ...(fetchImpl ? { fetchImpl } : {}), ...timing }) }
     } else {
       const store = createWaStore({ home, dir })
-      r = { kind: 'whatsapp', store, wa: createWhatsApp({ store, facade, onTurn, muted, log: (m) => log(c.id + ': ' + m), install: installOnce, ...(spawn ? { spawn } : {}), ...timing }) }
+      r = { kind: 'whatsapp', store, wa: createWhatsApp({ store, facade, onTurn, muted, agent, log: (m) => log(c.id + ': ' + m), install: installOnce, ...(spawn ? { spawn } : {}), ...timing }) }
     }
     running.set(c.id, r)
     return r
@@ -125,8 +117,8 @@ export function createConnections ({ home, facade, log = () => {}, fetchImpl, sp
   const find = (id) => list().find((c) => c.id === id) ?? null
   const status = (c) => {
     const r = runner(c)
-    const agentName = c.agent === DEFAULT_AGENT ? '' : teamName(c.agent)
-    return { id: c.id, kind: c.kind, agent: c.agent, muted: c.muted === true, ...(agentName !== '' ? { agentName } : {}), ...(r.kind === 'telegram' ? r.bot.status() : r.wa.status()), counts: readCounts(home(), c.id, now()) }
+    const a = agentOf(c.agent)
+    return { id: c.id, kind: c.kind, agent: c.agent, muted: c.muted === true, ...(a.gone ? { agentGone: true } : c.agent !== DEFAULT_AGENT ? { agentName: a.name } : {}), ...(c.was !== undefined ? { was: c.was } : {}), ...(r.kind === 'telegram' ? r.bot.status() : r.wa.status()), counts: readCounts(home(), c.id, now()) }
   }
   const api = {
     list,
@@ -146,6 +138,16 @@ export function createConnections ({ home, facade, log = () => {}, fetchImpl, sp
       writeList(home(), l.concat([{ id, kind, agent: DEFAULT_AGENT }]))
       return { ok: true, id }
     },
+    /** Unlinks a connection and keeps it on the list with the name it had, so that the page can tell « disconnected » from one that was never linked. */
+    async unlink (id) {
+      const c = find(id)
+      if (c === null) return { ok: false, error: 'not_found' }
+      const r = runner(c)
+      const label = labelOf(status(c))
+      if (r.kind === 'telegram') { await r.bot.stop(); r.store.clear() } else await r.wa.forget()
+      if (label !== '') writeList(home(), list().map((x) => (x.id === id ? { ...x, was: label } : x)))
+      return { ok: true }
+    },
     /** Stops a connection, forgets its token or unlinks its number, erases its files, takes it off the list. */
     async remove (id) {
       const c = find(id)
@@ -160,7 +162,15 @@ export function createConnections ({ home, facade, log = () => {}, fetchImpl, sp
       writeList(home(), list().filter((x) => x.id !== id))
       return { ok: true }
     },
-    /** Which agent answers on this connection (Agent Team's choice). */
+    /** Whom a connection can be given to, besides Kaby (the page's list). */
+    agents: agentChoices,
+    /** The agent of one of these connections' conversations, null for any other conversation of this DSH, and for Kaby's (nothing more to tell it). */
+    agentOfSession (sessionId) {
+      if (typeof sessionId !== 'string' || sessionId === '') return null
+      for (const r of running.values()) { const s = r.store.read(); if (s.session === sessionId) return s.agent === DEFAULT_AGENT ? null : s.agent }
+      return null
+    },
+    /** Which agent answers on this connection. */
     setAgent (id, agent) {
       if (typeof agent !== 'string' || !AGENT_RE.test(agent)) return { ok: false, error: 'bad_agent' }
       const l = list()
