@@ -30,19 +30,23 @@ def clean_env(home):
                 DSH_HOME=str(home/'state'), LANG='en_US.UTF-8', CI='1', NO_COLOR='1')
 
 
-async def spawn(home, port, *args):
-    return await asyncio.create_subprocess_exec(*command(home, port), *args, cwd=home, env=clean_env(home),
+async def spawn(home, port, *args, channel=None):
+    env=clean_env(home)
+    if channel is not None: env['KB_TEST_FD']=str(channel.fileno())
+    return await asyncio.create_subprocess_exec(*command(home, port), *args, cwd=home, env=env,
+        pass_fds=() if channel is None else (channel.fileno(),),
         start_new_session=True, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.STDOUT)
 
 
 @asynccontextmanager
-async def instance(home):
+async def instance(home, channel=None):
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
     base = f'http://127.0.0.1:{port}'
-    p = await spawn(home, port, str(BIN), 'web', '--no-open', '--host', '127.0.0.1', '--port', str(port))
+    extra=[] if channel is None else ['--patch',str(home/'probe.yml')]
+    p = await spawn(home, port, str(BIN), 'web', *extra, '--no-open', '--host', '127.0.0.1', '--port', str(port),channel=channel)
     drain = None
     try:
         while True:
@@ -114,7 +118,7 @@ async def auth_fixture(repo, home):
 
 
 @asynccontextmanager
-async def gateway(workers, cfg, http):
+async def gateway(workers, cfg, http, reports=None):
     # One common address. Only the server can choose the target DSH, never the caller.
     async def resolve(req):
         headers = {'Authorization': req.headers.get('Authorization', '')}
@@ -133,6 +137,8 @@ async def gateway(workers, cfg, http):
         data = await rpc(worker, action)
         if await resolve(req) is not worker:
             raise web.HTTPForbidden()
+        if reports is not None and action=='create':
+            await reports.bind(worker,data['sessionId'],req.headers['Authorization'])
         return web.json_response(data, headers={'Cache-Control': 'no-store'})
 
     async def live(req):
@@ -166,6 +172,18 @@ async def gateway(workers, cfg, http):
     app.router.add_get('/sessions/live', live, allow_head=False)
     app.router.add_get('/sessions', route, allow_head=False)
     app.router.add_post('/sessions', route)
+    if reports is not None:
+        async def download(req):
+            worker=await resolve(req)
+            try:
+                csv=await reports.take(worker,req.match_info['session'],req.headers['Authorization'])
+            except PermissionError:
+                raise web.HTTPForbidden()
+            if await resolve(req) is not worker: raise web.HTTPForbidden()
+            return web.Response(body=csv.encode(),content_type='text/csv',headers={
+                'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',
+                'Content-Disposition':'attachment; filename="projects.csv"'})
+        app.router.add_post('/sessions/{session}/report',download)
     runner = web.AppRunner(app, access_log=None)
     await runner.setup()
     try:

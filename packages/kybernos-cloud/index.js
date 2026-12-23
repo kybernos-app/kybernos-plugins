@@ -46,6 +46,7 @@ import { lireCatalogue, resoudreItem, slugSur, ymlDuKyber, verdictInstallation }
 import { sharingFailure, asSharingPage, asSubmission, asCommunityItem, shareBody, isShareId, SHARE_KINDS } from './sharing.mjs'
 import { rank as rankByRelevance, tokens as relevanceTokens } from './relevance.mjs'
 import { teamDeny } from './team-tools.mjs'
+import { mountBusinessReport } from './business-report.mjs'
 import { findDuplicateGroups, unclearPairs, likeness, negates, numbersOf } from './dedupe.mjs'
 import { TEAM_CHUNK_NAME, TEAM_CHUNK_ORDER, TEAM_TUNING, teamWorkspace, displayName, asTeamLesson, teamFailure, teamPlan, renderTeamChunk, applicable } from './team-lessons.mjs'
 import { teamSkillsBase, isSkillId, teamSkillsFailure, asTeamSkill, hiddenPlaceOf } from './team-skills.mjs'
@@ -8176,6 +8177,7 @@ export function apply(ctx) {
   try { mountKabyShop(ctx) } catch (e) { console.error('[kybernos-cloud] Kaby shop: ' + String((e && e.message) || e)) }
   try { mountMemoryTools(ctx) } catch (e) { console.error('[kybernos-cloud] memory tools: ' + String((e && e.message) || e)) }
   try { mountComputerTaskTool(ctx) } catch (e) { console.error('[kybernos-cloud] cloud computer task tool: ' + String((e && e.message) || e)) }
+  try { mountBusinessReport(ctx) } catch { console.error('[kybernos-cloud] business report unavailable') }
   try { connections.mount(ctx) } catch (e) { console.error('[kybernos-cloud] connections: ' + String((e && e.message) || e)) }
   try { mountMemoryCapture(ctx) } catch (e) { console.error('[kybernos-cloud] memory capture: ' + String((e && e.message) || e)) }
   try { mountMemoryRefresh(ctx) } catch (e) { console.error('[kybernos-cloud] memory refresh: ' + String((e && e.message) || e)) }
