@@ -1,0 +1,248 @@
+"""Synthetic, offline execution test only. Never run this supervisor on a shared Business computer."""
+import asyncio
+from contextlib import AsyncExitStack, asynccontextmanager
+import json
+from pathlib import Path
+import sys
+import os
+import shlex
+import tempfile
+import uuid
+
+import aiohttp
+from p0 import auth_fixture, boundary, service
+
+IMAGE = 'node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202'
+SOCKET = Path.home()/'.docker/run/docker.sock'
+CODE = Path(__file__).with_name('mission.cjs').read_text()
+
+
+async def docker(*args):
+    if not SOCKET.is_socket():
+        raise RuntimeError('No local Docker Desktop. No fallback.')
+    return await asyncio.create_subprocess_exec('/usr/local/bin/docker', '--host', 'unix://'+str(SOCKET), *args,
+        env={'HOME':str(Path.home()), 'PATH':'/usr/local/bin:/usr/bin:/bin'},
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+
+
+async def command(*args):
+    p = await docker(*args)
+    try:
+        data, _ = await asyncio.wait_for(p.communicate(), 12)
+    finally:
+        if p.returncode is None:
+            p.kill()
+            await p.wait()
+    if p.returncode != 0:
+        raise RuntimeError('Docker operation failed: '+args[0])
+    return data.decode().strip()
+
+
+@asynccontextmanager
+async def disposable(job):
+    # The supervisor makes its own unique name and captures the immutable ID before starting.
+    name = 'kb-pilot-'+job
+    cid = await command('create','--pull=never','--name',name,'--label','kybernos.trial='+job,
+        '-i','--network=none','--read-only','--cap-drop=ALL','--security-opt=no-new-privileges',
+        '--user=21001:21001','--cpus=0.5','--pids-limit=48','--memory=256m','--memory-swap=256m',
+        '--tmpfs','/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777','--log-driver=none',
+        '--restart=no',IMAGE,'timeout','30','node','-e',CODE)
+    if len(cid)!=64 or any(c not in '0123456789abcdef' for c in cid):
+        raise RuntimeError('Missing container ID')
+    p = None
+    try:
+        info = json.loads(await command('inspect','--format','{{json .}}',cid))
+        config = info['HostConfig']
+        if (info['Name']!='/'+name or info['Config']['Labels'].get('kybernos.trial')!=job
+                or config['Privileged'] or config['Binds'] or config['NetworkMode']!='none'
+                or not config['ReadonlyRootfs'] or any(m['Type']!='tmpfs' for m in info['Mounts'])):
+            raise RuntimeError('Unexpected job configuration')
+        p = await docker('start','-ai',cid)
+        yield p
+    finally:
+        # Only the disposable container created by this invocation is eligible for removal.
+        if await command('inspect','--format','{{.Name}}',cid) != '/'+name:
+            raise RuntimeError('Unexpected identity at teardown')
+        await command('rm','--force',cid)
+        if p is not None:
+            await asyncio.wait_for(p.communicate(), 8)
+        if await command('ps','-aq','--filter','label=kybernos.trial='+job):
+            raise RuntimeError('Job still present after cleanup')
+
+
+@asynccontextmanager
+async def beta(job):
+    keys = Path(os.environ['KIM_BETA_SSH_DIR']).resolve(strict=True)
+    host = os.environ['KIM_BETA_IPV4']
+    import ipaddress
+    host = str(ipaddress.IPv4Address(host))
+    script = Path(__file__).with_name('incus_trial.py').read_text()
+    p = await asyncio.create_subprocess_exec('/usr/bin/ssh','-F','/dev/null','-T','-i',str(keys/'id_ed25519'),
+        '-o','IdentitiesOnly=yes','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes',
+        '-o','UserKnownHostsFile='+str(keys/'known_hosts'),'-o','UpdateHostKeys=no','-o','ConnectTimeout=8',
+        '-o','ServerAliveInterval=10','-o','ServerAliveCountMax=3','ubuntu@'+host,
+        shlex.join(['sudo','-n','/usr/bin/python3','-I','-c',script,job]),
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    try:
+        yield p
+    finally:
+        p.stdin.close()
+        _,log = await asyncio.wait_for(p.communicate(),140)
+        if p.returncode!=0 or ('CLEAN '+job).encode() not in log.splitlines():
+            print(log.decode(errors='replace')[-850:],file=sys.stderr)
+            raise RuntimeError('Beta trial failed: inspect inventory before retry')
+        print(log.decode().splitlines()[0], 'verified VM and disk cleanup',flush=True)
+
+
+class Broker:
+    def __init__(self, cfg, http, assistant, adapter=None):
+        self.cfg, self.http, self.assistant = cfg, http, assistant
+        self.adapter = adapter
+        self.active = set()
+        self.audit = []
+
+    async def principal(self, token):
+        async with self.http.get(self.cfg['url']+'/principal',headers={'Authorization':token},
+                                 allow_redirects=False,timeout=aiohttp.ClientTimeout(total=3)) as r:
+            if r.status != 200:
+                raise PermissionError()
+            who = await r.json()
+        if who.get('space') != self.cfg['space'] or who.get('role') not in ('owner','member') or not who.get('id'):
+            raise PermissionError()
+        return who
+
+    async def run(self, token, request, *, checkpoint=None, release=None, limit=120):
+        # checkpoint/release are controlled by the trial, never part of a user request.
+        if self.adapter not in (disposable,beta) or request != {'task':'projects.summary'}:
+            raise PermissionError()
+        who = await self.principal(token)
+        if self.active:
+            raise BlockingIOError('Single pilot slot occupied')
+        job = uuid.uuid4().hex
+        self.active.add(job)
+        event = dict(job=job, actor=who['id'], space=who['space'], outcome='error')
+        self.audit.append(event)
+        try:
+            rows = await self.assistant(token, {'action':'projects.list'})
+            if rows.get('status') != 200:
+                raise PermissionError()
+            states = [p['status'] for p in rows['projects']]
+            if len(states)>1000 or not all(s in ('planned','in_progress','done') for s in states):
+                raise ValueError('Unsupported status projection')
+            async with self.adapter(job) as runner:
+                async def authorize():
+                    if await self.principal(token)!=who:
+                        raise PermissionError()
+
+                async def compute():
+                    if await runner.stdout.readline()!=b'READY\n':
+                        raise RuntimeError('Guest preflight failed')
+                    await authorize()
+                    runner.stdin.write(json.dumps(states).encode()+b'\n')
+                    await runner.stdin.drain()
+                    if await runner.stdout.readline()!=b'COMPUTED\n':
+                        raise RuntimeError('Guest failed')
+                    if checkpoint:
+                        checkpoint.set()
+                    if release:
+                        await release.wait()
+                    await authorize()
+                    runner.stdin.write(b'RELEASE\n')
+                    await runner.stdin.drain()
+                    runner.stdin.close()
+                    line = await runner.stdout.readline()
+                    if len(line)>128 or await runner.wait()!=0:
+                        raise RuntimeError('Invalid guest output')
+                    result = json.loads(line)
+                    if (result != {'total':len(states),'completed':states.count('done')} or
+                            not all(type(v) is int for v in result.values())):
+                        raise ValueError('Rejected result')
+                    return result
+
+                async def monitor():
+                    while True:
+                        await authorize()
+                        await asyncio.sleep(.35)
+
+                work, guard = asyncio.create_task(compute()), asyncio.create_task(monitor())
+                try:
+                    done,_ = await asyncio.wait([work,guard],timeout=limit,return_when=asyncio.FIRST_COMPLETED)
+                    if not done:
+                        raise asyncio.TimeoutError()
+                    if guard in done:
+                        await guard
+                    result = await work
+                finally:
+                    for task in (work,guard):
+                        task.cancel()
+                    await asyncio.gather(work,guard,return_exceptions=True)
+            await authorize()
+            event['outcome']='delivered'
+            return result
+        except PermissionError:
+            event['outcome']='denied'
+            raise
+        except asyncio.TimeoutError:
+            event['outcome']='timeout'
+            raise
+        except asyncio.CancelledError:
+            event['outcome']='cancelled'
+            raise
+        finally:
+            self.active.discard(job)
+
+
+async def expect_failure(kind, op):
+    try:
+        await op
+    except kind:
+        return
+    raise AssertionError('Expected '+kind.__name__)
+
+
+async def trial(root, repo, adapter):
+    async with AsyncExitStack() as stack:
+        for name in ('auth','data'):
+            (root/name).mkdir(mode=0o700)
+        cfg = await stack.enter_async_context(auth_fixture(repo,root/'auth'))
+        http = await stack.enter_async_context(aiohttp.ClientSession(cookie_jar=aiohttp.DummyCookieJar()))
+        proc = await stack.enter_async_context(service(root/'data',cfg['space']))
+        _, assistant, _ = await stack.enter_async_context(boundary(cfg,proc,http))
+        alice, ben = ['Bearer '+cfg[n] for n in ('alice','ben')]
+        job = {'task':'projects.summary'}
+        await expect_failure(PermissionError,Broker(cfg,http,assistant).run(alice,job))
+        broker = Broker(cfg,http,assistant,adapter)
+        await expect_failure(PermissionError,broker.run(alice,dict(job,command='not-supported')))
+        assert not broker.audit
+        print('PASS: no runner by default; only the fixed workload is accepted',flush=True)
+        assert await broker.run(ben,job)=={'total':3,'completed':1}
+        print('PASS: isolated non-root status summary and verified removal',flush=True)
+        ready = asyncio.Event()
+        pending = asyncio.create_task(broker.run(ben,job,checkpoint=ready,release=asyncio.Event()))
+        try:
+            gate = asyncio.create_task(ready.wait())
+            done,_ = await asyncio.wait([pending,gate],timeout=130,return_when=asyncio.FIRST_COMPLETED)
+            if pending in done: await pending
+            assert ready.is_set()
+            await expect_failure(BlockingIOError,broker.run(alice,job))
+            async with http.post(cfg['url']+'/revoke',headers={'Authorization':alice}) as r:
+                assert r.status==200
+            await expect_failure(PermissionError,asyncio.wait_for(pending,65))
+        finally:
+            pending.cancel()
+            await asyncio.gather(pending,return_exceptions=True)
+        await expect_failure(PermissionError,broker.run(ben,job))
+        print('PASS: busy slot, member removed while result pending, job destroyed, retry denied',flush=True)
+        await expect_failure(asyncio.TimeoutError,broker.run(alice,job,release=asyncio.Event(),limit=2))
+        assert await broker.run(alice,job)=={'total':3,'completed':1}
+        assert [e['outcome'] for e in broker.audit]==['delivered','denied','timeout','delivered']
+        assert len({e['job'] for e in broker.audit})==4 and not broker.active
+        print('PASS: timeout, clean subsequent job, no active slots; all four environments removed')
+
+
+if __name__ == '__main__':
+    modes = {'--offline-docker-trial':disposable,'--incus-beta-trial':beta}
+    if not __debug__ or len(sys.argv)!=3 or sys.argv[2] not in modes:
+        raise SystemExit('Select an explicit trial mode')
+    with tempfile.TemporaryDirectory() as tmp:
+        asyncio.run(trial(Path(tmp).resolve(),Path(sys.argv[1]).resolve(strict=True),modes[sys.argv[2]]))
