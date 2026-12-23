@@ -4,6 +4,16 @@
 
 Run `python3 -B pilot/accept_native.py "$ENGINE" "$SERVER_CHECKOUT"` from the plugin checkout on the test Mac. This runs unit checks, the Cloud host suite, profile separation and the native Docker exercise in sequence. Explicit `--incus-beta` adds one Beta exercise after all local checks pass and requires the dedicated environment below. Stages stop at the first failure. A private temporary progress file records only stage names and states. No scheduler, automatic VM retry, live profile installation or unattended restart is involved. After an interrupted Beta run, reconcile the test inventory before starting again.
 
+For an **authorized temporary Beta trial** without manual IP entry, use:
+
+```sh
+python3 -B pilot/accept_native.py "$ENGINE" "$SERVER_CHECKOUT" --browser --incus-beta-alias
+```
+
+The explicit alias mode uses the pre-enrolled `Host kim-beta` in the only private `~/.ssh/kim-beta.*/config` on the test Mac. It checks ownership, permissions, the literal IPv4, local identity path and pinned trust file. It does not execute SSH configuration, enumerate candidate addresses, learn a new host key or use the global agent. Missing, ambiguous and mixed sources fail closed. Keep both `KIM_BETA_*` variables unset for alias mode. Explicit `--incus-beta` still requires both variables; neither mode is a fallback. No remote operation is enabled by default.
+
+In both modes the wrapper verifies the expected host and clean Incus inventory over independent, strictly authenticated connections before and after the single native Beta stage, including on stage failure. It compares instance names and volume types/names without logging those details. A mismatch or uncertain cleanup requires reconciliation, never a sweep or automatic retry. This pilot shortcut is not a fleet scheduler. At scale, use KIM's registered host agents and placement policy, not SSH alias discovery or a dependency on an operator's laptop. No host ordering or paid scaling is enabled here.
+
 Use the wrapper rather than launching the Cloud host test from a live DSH environment. It sets a disposable `DSH_HOME` for every stage and a disposable `HOME` for the Cloud host. Only the local Docker supervisors need the normal home to locate the Desktop socket. DSH children always get their own clean homes. Only the Beta stage receives the two Beta settings.
 
 Append `--browser` to add a **local attachment regression** after the direct HTTP check. Requires Python Playwright and installed Chrome. Two separate Docker trials exercise a successful click and a click after signing out through the server test harness. An opaque HttpOnly cookie binds the isolated browser to one synthetic login and chat. The form cannot select an identity, chat or file. The trial verifies the downloaded bytes, deletes the temporary download and denies replay. Another chat, a member, a separate workspace owner and an invalid origin must not obtain the file. The attachment page is a loopback fixture, **not** a native chat integration, real model turn or interactive Business sign-in. The browser flag never adds a Beta guest.

@@ -11,6 +11,7 @@ import tempfile
 import uuid
 
 import aiohttp
+from beta_target import ssh_args
 from p0 import auth_fixture, boundary, service
 from pool import Manager
 
@@ -74,15 +75,8 @@ async def disposable(job):
 
 @asynccontextmanager
 async def beta(job, peer='', mode='cold'):
-    keys = Path(os.environ['KIM_BETA_SSH_DIR']).resolve(strict=True)
-    host = os.environ['KIM_BETA_IPV4']
-    import ipaddress
-    host = str(ipaddress.IPv4Address(host))
     script = Path(__file__).with_name('incus_trial.py').read_text()
-    p = await asyncio.create_subprocess_exec('/usr/bin/ssh','-F','/dev/null','-T','-i',str(keys/'id_ed25519'),
-        '-o','IdentitiesOnly=yes','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes',
-        '-o','UserKnownHostsFile='+str(keys/'known_hosts'),'-o','UpdateHostKeys=no','-o','ConnectTimeout=8',
-        '-o','ServerAliveInterval=10','-o','ServerAliveCountMax=3','ubuntu@'+host,
+    p = await asyncio.create_subprocess_exec(*ssh_args(os.environ),
         shlex.join(['sudo','-n','/usr/bin/python3','-I','-c',script,job,peer,mode]),
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
     try:
@@ -94,7 +88,6 @@ async def beta(job, peer='', mode='cold'):
         except asyncio.TimeoutError as err:
             raise RuntimeError('No confirmed cleanup; reconcile inventory') from err
         if p.returncode!=0 or ('CLEAN '+job).encode() not in log.splitlines():
-            print(log.decode(errors='replace')[-850:],file=sys.stderr)
             raise RuntimeError('Beta trial failed: inspect inventory before retry')
         print(' '.join(s for s in log.decode().splitlines() if s.startswith(('boot_seconds=','check='))),
               'verified VM and disk cleanup',flush=True)

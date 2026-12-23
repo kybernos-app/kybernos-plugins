@@ -8,8 +8,10 @@ import subprocess
 import sys
 import tempfile
 
+from beta_target import inventory, resolve_alias
 
-def stage_env(stage, home):
+
+def stage_env(stage, home, beta=None):
     # The Cloud host suite otherwise reuses any inherited DSH_HOME. Never pass
     # the operator's profile, provider settings or Beta credentials to Node.
     env = {k: os.environ[k] for k in ('PATH', 'LANG', 'TMPDIR') if k in os.environ}
@@ -24,15 +26,40 @@ def stage_env(stage, home):
         env['HOME'] = str(Path.home())
     if stage == 'native-beta':
         for key in ('KIM_BETA_IPV4', 'KIM_BETA_SSH_DIR'):
-            env[key] = os.environ[key]
+            env[key] = (os.environ if beta is None else beta)[key]
     return env
 
 
+def beta_settings(alias):
+    keys = ('KIM_BETA_IPV4','KIM_BETA_SSH_DIR')
+    if alias:
+        if any(key in os.environ for key in keys):
+            raise RuntimeError('Do not mix the Beta alias with environment settings')
+        return resolve_alias(Path.home()/'.ssh')
+    if not all(os.getenv(key) for key in keys):
+        raise RuntimeError('Beta requires the dedicated test environment')
+    return {key:os.environ[key] for key in keys}
+
+
+def run_beta(settings, launch):
+    before=inventory(settings)
+    print('Beta identity and clean inventory verified',flush=True)
+    try:
+        return launch()
+    finally:
+        if inventory(settings)!=before:
+            raise RuntimeError('Beta inventory changed; operator reconciliation required')
+        print('Independent Beta instance and volume inventory restored',flush=True)
+
+
 def main():
-    parser=argparse.ArgumentParser()
+    parser=argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument('engine',type=Path)
     parser.add_argument('server',type=Path)
-    parser.add_argument('--incus-beta',action='store_true')
+    remote=parser.add_mutually_exclusive_group()
+    remote.add_argument('--incus-beta',action='store_true')
+    remote.add_argument('--incus-beta-alias',action='store_true',
+                        help='One authorized Beta trial using only the dedicated kim-beta alias')
     parser.add_argument('--browser',action='store_true',help='Check the local Docker attachment in Chrome')
     args=parser.parse_args()
     root=Path(__file__).resolve().parents[1]
@@ -44,9 +71,12 @@ def main():
             ('native-docker',py+['pilot/native_trial.py',*paths,'--docker'])]
     if args.browser:
         stages.append(('attachment-browser',py+['pilot/native_trial.py',*paths,'--docker','--browser']))
-    if args.incus_beta:
-        if not all(os.getenv(k) for k in ('KIM_BETA_IPV4','KIM_BETA_SSH_DIR')):
-            parser.error('Beta requires the dedicated test environment')
+    beta=None
+    if args.incus_beta or args.incus_beta_alias:
+        try:
+            beta=beta_settings(args.incus_beta_alias)
+        except (OSError,ValueError,RuntimeError,subprocess.SubprocessError) as error:
+            parser.error(str(error) if type(error) is RuntimeError else 'Invalid Beta profile or trust file')
         stages.append(('native-beta',py+['pilot/native_trial.py',*paths,'--incus-beta']))
     progress=Path(tempfile.mkdtemp(prefix='business-accept-'))/'progress.json'
     print('Progress:',progress,flush=True)
@@ -60,7 +90,15 @@ def main():
     for name,cmd in stages:
         mark(name,'running')
         with tempfile.TemporaryDirectory(prefix='business-stage-') as tmp:
-            result=subprocess.run(cmd,cwd=root,env=stage_env(name,Path(tmp).resolve()),stdout=subprocess.DEVNULL)
+            env=stage_env(name,Path(tmp).resolve(),beta)
+            def launch():
+                return subprocess.run(cmd,cwd=root,env=env,stdout=subprocess.DEVNULL)
+            try:
+                result=run_beta(beta,launch) if name=='native-beta' else launch()
+            except (OSError,ValueError,RuntimeError,subprocess.SubprocessError) as error:
+                mark(name,'failed')
+                print(str(error) if type(error) is RuntimeError else 'Stage unavailable; verify cleanup before retry',file=sys.stderr)
+                return 1
         mark(name,'passed' if not result.returncode else 'failed')
         if result.returncode: return 1
     return 0
