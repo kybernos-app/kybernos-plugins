@@ -11,7 +11,7 @@
 // the attached certificate.json, and the page says so.
 
 import {
-  PDFDocument, StandardFonts, concatTransformationMatrix, popGraphicsState, pushGraphicsState, setLineCap, setLineJoin, setLineWidth, setStrokingColor, moveTo, lineTo, stroke, rgb,
+  PDFArray, PDFDict, PDFDocument, PDFName, PDFStream, StandardFonts, concatTransformationMatrix, popGraphicsState, pushGraphicsState, setLineCap, setLineJoin, setLineWidth, setStrokingColor, moveTo, lineTo, stroke, rgb,
 } from '../vendor/pdf-lib.esm.min.js'
 import { penWidth, placeInk } from './ink.mjs'
 
@@ -25,13 +25,29 @@ export const TEXT_MIN_PT = 5
 const TEXT_MAX_PT = 14
 const SIGN_MAX_PT = 40
 
-/** Opens a PDF, or null when it is not one this module can stamp (not a PDF, damaged, or locked by a password). */
+const name = (key) => PDFName.of(key)
+/** Whether an object of the file is, or directly holds, a digital signature or a time stamp: a signature dictionary names the bytes it covers (`ByteRange`). */
+const holdsSignature = (o, depth = 0) => {
+  if (depth > 20) return false
+  if (o instanceof PDFArray) return o.asArray().some((x) => holdsSignature(x, depth + 1))
+  const dict = o instanceof PDFDict ? o : o instanceof PDFStream ? o.dict : null
+  if (dict === null) return false
+  const type = dict.get(name('Type'))
+  return dict.has(name('ByteRange')) || ((type === name('Sig') || type === name('DocTimeStamp')) && dict.has(name('Contents'))) || dict.values().some((x) => holdsSignature(x, depth + 1))
+}
+
+/**
+ * Opens a PDF this module can stamp: `{ ok, doc }`, or `{ ok: false, code }`: 'document' (not a PDF, damaged, or locked by a password) or 'already-signed'. A digital signature covers the
+ * bytes of the file, and pdf-lib writes the whole file again: stamping would always break it, so a signed document is refused rather than quietly stripped of its signature. An empty
+ * signature box that nobody signed is no obstacle.
+ */
 export async function openPdf (bytes) {
   try {
-    if (Buffer.from(bytes.buffer, bytes.byteOffset, Math.min(bytes.length, 1024)).indexOf('%PDF-') < 0) return null
+    if (Buffer.from(bytes.buffer, bytes.byteOffset, Math.min(bytes.length, 1024)).indexOf('%PDF-') < 0) return { ok: false, code: 'document' }
     const doc = await PDFDocument.load(bytes, { updateMetadata: false })
-    return doc.getPageCount() > 0 ? doc : null
-  } catch (e) { return null }
+    if (doc.getPageCount() === 0) return { ok: false, code: 'document' }
+    return doc.context.enumerateIndirectObjects().some(([, o]) => holdsSignature(o)) ? { ok: false, code: 'already-signed' } : { ok: true, doc }
+  } catch (e) { return { ok: false, code: 'document' } }
 }
 
 /** How a page is seen: its size once turned, and the matrix that takes a point of that view (origin bottom left) to the page's own space. */
@@ -74,8 +90,9 @@ const sizeFor = (font, text, w, h, max) => {
  *   seal    the bytes of the signed copy; `certificate` is the plain object kept with the request (store.mjs `certificateOf`)
  */
 export async function openForSigning (bytes) {
-  const doc = await openPdf(bytes)
-  if (doc === null) return null
+  const opened = await openPdf(bytes)
+  if (!opened.ok) return null
+  const { doc } = opened
   const text = await doc.embedFont(StandardFonts.Helvetica)
   const bold = await doc.embedFont(StandardFonts.HelveticaBold)
   const hand = await doc.embedFont(StandardFonts.TimesRomanItalic)

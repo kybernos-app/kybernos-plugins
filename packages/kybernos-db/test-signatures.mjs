@@ -249,7 +249,8 @@ await ok('a draft whose signer or field is refused leaves no evidence, no file a
     await sig.create({ document: Buffer.from('hello'), signers: [{ name: 'A' }] }),
   ]
   assert.deepEqual(refused.map((r) => [r.ok, r.code]), [[false, 'kind'], [false, 'signer'], [false, 'field'], [false, 'field'], [false, 'document'], [false, 'document']])
-  await assert.rejects(sig.create({ document: PDF, signers: [{ name: { not: 'a text' } }] })) // SQLite refuses the value: a throw, not a refusal
+  assert.equal((await sig.create({ document: PDF, signers: [{ name: { not: 'a text' } }] })).code, 'signer')
+  assert.throws(() => sig.evidence().createDraft({ document: PDF, signers: [{ name: { not: 'a text' } }] })) // SQLite refuses the value: a throw, not a refusal
   assert.deepEqual(docs(), before, 'no document is left behind, and the first one is still there')
   assert.deepEqual(sig.list().records.map((r) => r.id), [kept.recordId], 'no mirror row is left behind')
   const db = new DatabaseSync(sig.evidence().file)

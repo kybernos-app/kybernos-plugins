@@ -6,8 +6,10 @@
 //   - a row the person has deleted (`gone`) is accepted, so the event is marked delivered and never retried: the mirror is a mirror, the person may remove a row.
 // A throw never touches the evidence store: the dispatcher caught it, recorded the attempt on the event row, and the truth is untouched.
 
-/** The name the signed copy is saved under: the request's title without what a file name cannot hold. */
-export const signedName = (title) => (String(title || '').replace(/[\u0000-\u001f\u007f-\u009f/\\:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.pdf$/i, '').slice(0, 120).trim() || 'document') + ' (signed).pdf'
+const fileTitle = (title) => String(title || '').replace(/[\u0000-\u001f\u007f-\u009f/\\:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.pdf$/i, '').slice(0, 120).trim() || 'document'
+/** The names the two files are saved under: the request's title without what a file name cannot hold. */
+export const originalName = (title) => fileTitle(title) + '.pdf'
+export const signedName = (title) => fileTitle(title) + ' (signed).pdf'
 
 /**
  * A subscriber over the signatures door. `(event) => void`; the event is `{ id, type, payload: { recordId, … }, createdAt }` (outbox.mjs). `log` is optional.

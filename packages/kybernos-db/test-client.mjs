@@ -1580,7 +1580,7 @@ ok('the page imports the core from the host it came from, and asks one other hos
   assert.ok(source.includes("fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal })"), 'the style is asked with no cookie and no referrer')
   const hosts = [...new Set((source.replace(/\/\/ .*$/gm, '').match(/https?:\/\/[^'"\s)/]+/g) || []).map((a) => a.replace(/^https?:\/\//, '')))].sort()
   assert.deepEqual(hosts, ['openfreemap.org', 'tiles.openfreemap.org', 'www.openmaptiles.org', 'www.openstreetmap.org'], 'the style host the manifest names, and the credits the data licences ask for')
-  assert.equal((source.match(/\bimport\(/g) || []).length, 1, 'one dynamic import')
+  assert.deepEqual(source.match(/\bimport\([^)]*\)/g), ['import(CORE_URL)', "import(BASE + '/esign/owner.mjs')"], 'two dynamic imports, both from the host: the core, and the signatures screen when it is opened')
 })
 ok('colours come from DSH\'s tokens or from a hue, never a literal', () => {
   const css = T.CSS

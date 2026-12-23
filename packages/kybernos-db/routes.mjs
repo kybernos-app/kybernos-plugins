@@ -238,10 +238,13 @@ export const coreHandler = (dir = CORE_DIR) => async (req, res) => {
   }
 }
 
-/** The map library and its stylesheet: the files of vendor/ the page asks for, by route name. Nothing else of that folder is served. */
+/** The map library, its stylesheet and pdf.js: the files of vendor/ the page asks for, by route name. Nothing else of that folder is served. */
 export const VENDOR_ROUTES = {
   'vendor/maplibre-gl.js': ['maplibre-gl.js', 'text/javascript; charset=utf-8'],
   'vendor/maplibre-gl.css': ['maplibre-gl.css', 'text/css; charset=utf-8'],
+  // the owner's side of the e-signature (esign/page/owner.mjs) shows the document where the signers' places are put
+  'vendor/pdf.min.mjs': ['pdf.min.mjs', 'text/javascript; charset=utf-8'],
+  'vendor/pdf.worker.min.mjs': ['pdf.worker.min.mjs', 'text/javascript; charset=utf-8'],
 }
 /**
  * Serves one file of vendor/ (GET and HEAD). It carries the same guards as the data routes (this listener's Host, DSH's signed session: the page's own <script> and <link> send

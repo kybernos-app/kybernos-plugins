@@ -18,7 +18,10 @@ const WORDS = {
     sign: 'Sign the document', signing: 'Signing…', decline: 'Decline to sign', declineAsk: 'If you decline, this link stops working and the sender is told.', reason: 'Reason (optional)', declineYes: 'Decline', declineNo: 'Go back',
     note: 'This is a simple electronic signature. The time, your network address and your browser are kept as evidence with the document.', go: 'Fill in and sign', here: 'Sign here', dateSpot: 'Date',
     eConsent: 'Tick the box to agree before signing.', eSignature: 'Type your name or draw your signature.', eValues: 'Fill in every field.', eCharacters: 'Some letters cannot be printed in this document. Use Latin letters here; for the signature, you can draw it.', eLong: 'This is too long for its place in the document. Shorten it.', eSlow: 'Too many tries. Wait a minute, then try again.', eFailed: 'Nothing was signed. Try again in a moment.', eInvalid: 'This link no longer works. Nothing was signed.', eLost: 'We could not confirm the result. Open the link again: if it no longer works, your answer was recorded.',
-    doneT: 'Signed', done: 'Everyone has signed. The person who sent the document has the signed copy; ask them for yours.', waiting: 'Your signature is recorded. The document will be complete when the others have signed.', declinedT: 'You declined to sign', declined: 'Nothing was signed. The sender is told.', close: 'You can close this page.',
+    doneT: 'Signed', done: 'Everyone has signed. Your copy, with its certificate, is ready.', waiting: 'Your signature is recorded. Your copy will be ready when the others have signed.',
+    copyT: 'Your signed copy', copyReady: 'Everyone has signed. The copy comes with its certificate.', waitT: 'Not everyone has signed yet', copyWait: 'Your copy will be ready when the others have signed.', copySave: 'Download my signed copy', copyLook: 'Look again', copyLink: 'Copy my download link',
+    copyKeep: 'Keep this download link: it is the only way back to your copy. It only gives the copy, once everyone has signed, and works for 30 days after that, on this computer.', copyKeepReady: 'The download link works for 30 days, on this computer. It only gives the signed copy.',
+    copySaved: 'The download has started.', copyFailed: 'The copy could not be downloaded. Try again in a moment.', linkCopied: 'Link copied. Paste it somewhere safe.', linkNotCopied: 'The link could not be copied. Allow the clipboard for this page and try again.', declinedT: 'You declined to sign', declined: 'Nothing was signed. The sender is told.', close: 'You can close this page.',
   },
   fr: {
     loading: 'Ouverture du document…',
@@ -34,7 +37,10 @@ const WORDS = {
     sign: 'Signer le document', signing: 'Signature en cours…', decline: 'Refuser de signer', declineAsk: 'Si vous refusez, ce lien ne fonctionnera plus et l’expéditeur en sera informé.', reason: 'Motif (facultatif)', declineYes: 'Refuser', declineNo: 'Revenir',
     note: 'Ceci est une signature électronique simple. L’heure, votre adresse réseau et votre navigateur sont gardés comme preuve avec le document.', go: 'Remplir et signer', here: 'Signer ici', dateSpot: 'Date',
     eConsent: 'Cochez la case pour donner votre accord avant de signer.', eSignature: 'Tapez votre nom ou dessinez votre signature.', eValues: 'Remplissez tous les champs.', eCharacters: 'Certaines lettres ne peuvent pas être imprimées dans ce document. Utilisez ici des lettres latines ; pour la signature, vous pouvez la dessiner.', eLong: 'C’est trop long pour sa place dans le document. Raccourcissez.', eSlow: 'Trop d’essais. Attendez une minute, puis réessayez.', eFailed: 'Rien n’a été signé. Réessayez dans un instant.', eInvalid: 'Ce lien ne fonctionne plus. Rien n’a été signé.', eLost: 'Le résultat n’a pas pu être confirmé. Rouvrez le lien : s’il ne fonctionne plus, votre réponse a été enregistrée.',
-    doneT: 'Signé', done: 'Tout le monde a signé. La personne qui a envoyé le document a la copie signée ; demandez-lui la vôtre.', waiting: 'Votre signature est enregistrée. Le document sera complet quand les autres auront signé.', declinedT: 'Vous avez refusé de signer', declined: 'Rien n’a été signé. L’expéditeur en est informé.', close: 'Vous pouvez fermer cette page.',
+    doneT: 'Signé', done: 'Tout le monde a signé. Votre copie, avec son certificat, est prête.', waiting: 'Votre signature est enregistrée. Votre copie sera prête quand les autres auront signé.',
+    copyT: 'Votre copie signée', copyReady: 'Tout le monde a signé. La copie est accompagnée de son certificat.', waitT: 'Tout le monde n’a pas encore signé', copyWait: 'Votre copie sera prête quand les autres auront signé.', copySave: 'Télécharger ma copie signée', copyLook: 'Regarder à nouveau', copyLink: 'Copier mon lien de téléchargement',
+    copyKeep: 'Gardez ce lien de téléchargement : c’est le seul moyen de retrouver votre copie. Il ne donne que la copie, une fois que tout le monde a signé, et marche 30 jours après, sur cet ordinateur.', copyKeepReady: 'Le lien de téléchargement marche 30 jours, sur cet ordinateur. Il ne donne que la copie signée.',
+    copySaved: 'Le téléchargement a commencé.', copyFailed: 'La copie n’a pas pu être téléchargée. Réessayez dans un instant.', linkCopied: 'Lien copié. Collez-le en lieu sûr.', linkNotCopied: 'Le lien n’a pas pu être copié. Autorisez le presse-papiers pour cette page, puis réessayez.', declinedT: 'Vous avez refusé de signer', declined: 'Rien n’a été signé. L’expéditeur en est informé.', close: 'Vous pouvez fermer cette page.',
   },
 }
 
@@ -44,6 +50,7 @@ const make = (tag, cls, text) => { const e = document.createElement(tag); if (cl
 // ── the address: the token, and two things the preview may ask for ──
 const asked = new URLSearchParams(location.hash.slice(1))
 let token = asked.get('t') || ''
+let copyKey = asked.get('c') || '' // the key to the signed copy, given when they signed: it opens nothing else
 if (location.hash !== '') history.replaceState(null, '', location.pathname)
 if (['light', 'dark'].includes(asked.get('theme'))) document.documentElement.dataset.theme = asked.get('theme')
 let lang = ['en', 'fr'].includes(asked.get('lang')) ? asked.get('lang') : (String(navigator.language).toLowerCase().startsWith('fr') ? 'fr' : 'en')
@@ -53,15 +60,15 @@ const state = { request: null, consent: null, pages: 0, mode: 'typed', strokes: 
 const RATIO = 2.5 // the drawing area's width over its height (page.css)
 
 // ── talking to the host ──
-const call = async (suffix, method, body) => {
-  const r = await fetch(BASE + suffix, { method, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', headers: { 'x-kybernos-signing-token': token, ...(body === undefined ? {} : { 'content-type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body) })
-  if (r.ok && suffix === '/document') return { ok: true, bytes: new Uint8Array(await r.arrayBuffer()) }
+const call = async (suffix, method, body, key = token) => {
+  const r = await fetch(BASE + suffix, { method, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', headers: { 'x-kybernos-signing-token': key, ...(body === undefined ? {} : { 'content-type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body) })
+  if (r.ok && (suffix === '/document' || suffix === '/copy/file')) return { ok: true, bytes: new Uint8Array(await r.arrayBuffer()) }
   try { return await r.json() } catch (e) { return { ok: false, error: 'failed' } }
 }
 
 // ── the full-page messages ──
 function message (title, text, { retry = false } = {}) {
-  state.shown = { title, text, retry }
+  state.shown = { title, text, retry, copy: null, note: null }
   $('work').hidden = true
   $('message').hidden = false
   words()
@@ -72,8 +79,48 @@ const stop = (error) => { const m = ENDS[error] || ['failedT', 'failed']; messag
 /** The end of the page's work: the token, the document and what was typed are let go of. */
 const finish = (title, text) => { token = ''; state.request = null; $('doc').replaceChildren(); $('fields').replaceChildren(); state.strokes = []; $('typed-name').value = ''; $('reason').value = ''; message(title, text) }
 
+// ── the signed copy: with the key given at the signature, once everybody has signed ──
+/** `copy` is 'ready' (download it), 'wait' (others still sign: keep the link, look again) or null. */
+const showCopy = (copy) => { state.shown.copy = copy; words() }
+const copyNote = (key) => { state.shown.note = key; words() }
+const saveFile = (bytes, name) => {
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }))
+  const a = make('a')
+  a.href = url
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 30000)
+}
+let copyTitle = ''
+async function lookForCopy () {
+  let r
+  try { r = await call('/copy', 'GET', undefined, copyKey) } catch (e) { r = { ok: false, error: 'failed' } }
+  if (!r.ok) return r.error === 'slow-down' && state.shown.copy !== null ? copyNote('eSlow') : stop(r.error)
+  copyTitle = r.title || ''
+  message(r.ready ? 'copyT' : 'waitT', r.ready ? 'copyReady' : 'copyWait')
+  return showCopy(r.ready ? 'ready' : 'wait')
+}
+$('copy-save').addEventListener('click', async () => {
+  $('copy-save').disabled = true
+  let r
+  try { r = await call('/copy/file', 'GET', undefined, copyKey) } catch (e) { r = { ok: false, error: 'failed' } }
+  $('copy-save').disabled = false
+  if (r.ok) { saveFile(r.bytes, (copyTitle.replace(/[/\\:*?"<>|]+/g, ' ').trim().slice(0, 120) || 'document') + ' (signed).pdf'); return copyNote('copySaved') }
+  return r.error === 'slow-down' ? copyNote('eSlow') : r.error === 'failed' ? copyNote('copyFailed') : stop(r.error)
+})
+$('copy-look').addEventListener('click', lookForCopy)
+$('copy-link').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(location.origin + BASE + '#c=' + encodeURIComponent(copyKey)); copyNote('linkCopied') } catch (e) { copyNote('linkNotCopied') }
+})
+
 // ── words ──
 function words () {
+  const { copy, note } = state.shown
+  $('copy').hidden = !copy
+  $('copy-save').hidden = copy !== 'ready'
+  $('copy-look').hidden = copy !== 'wait'
+  for (const [id, key] of [['copy-save', 'copySave'], ['copy-look', 'copyLook'], ['copy-link', 'copyLink'], ['copy-keep', copy === 'ready' ? 'copyKeepReady' : 'copyKeep']]) $(id).textContent = w(key)
+  $('copy-note').textContent = note ? w(note) : ''
   document.documentElement.lang = lang
   for (const b of document.querySelectorAll('[data-lang]')) b.setAttribute('aria-pressed', String(b.dataset.lang === lang))
   const title = state.request === null ? null : (state.request.title || w('untitled'))
@@ -90,7 +137,7 @@ function words () {
   $('pad').setAttribute('aria-label', w('pad'))
   for (const e of document.querySelectorAll('[data-page]')) e.setAttribute('aria-label', w('page')(Number(e.dataset.page), state.pages))
   for (const e of document.querySelectorAll('[data-label]')) e.textContent = w('onPage')(w(e.dataset.label), Number(e.dataset.at))
-  for (const e of document.querySelectorAll('.auto')) e.textContent = w('date')
+  for (const e of document.querySelectorAll('.ks-auto')) e.textContent = w('date')
   showError(state.error)
   spots()
 }
@@ -123,7 +170,7 @@ function buildFields () {
     row.append(label, input)
     return row
   })
-  if (own().some((f) => f.kind === 'date')) rows.push(make('p', 'auto'))
+  if (own().some((f) => f.kind === 'date')) rows.push(make('p', 'ks-auto'))
   $('fields').replaceChildren(...rows)
 }
 
@@ -153,7 +200,7 @@ function line (g, strokes, width, color) {
 /** Puts what is filled so far in its place on the pages, and what the others already filled. */
 function spots () {
   const mark = signature()
-  for (const spot of document.querySelectorAll('.spot')) {
+  for (const spot of document.querySelectorAll('.ks-spot')) {
     const f = spot.field
     const value = spot.fixed ? (f.kind === 'signature' ? JSON.parse(f.value) : f.value) : f.kind === 'signature' ? mark : f.kind === 'date' ? null : inputOf(f.id).value.trim()
     const has = value !== null && value !== ''
@@ -164,7 +211,7 @@ function spots () {
       drawInk(c, value, '#121c5c')
       continue
     }
-    const text = make('span', f.kind === 'signature' && has ? 'hand-in' : '', has ? (f.kind === 'signature' ? value.text : value) : f.kind === 'signature' ? w('here') : f.kind === 'date' ? w('dateSpot') : w(f.kind))
+    const text = make('span', f.kind === 'signature' && has ? 'ks-hand-in' : '', has ? (f.kind === 'signature' ? value.text : value) : f.kind === 'signature' ? w('here') : f.kind === 'date' ? w('dateSpot') : w(f.kind))
     spot.replaceChildren(text)
     spot.classList.toggle('left', has && f.kind !== 'signature')
     if (!has) { spot.style.fontSize = ''; continue }
@@ -180,7 +227,7 @@ function spots () {
 function buildSpots (holder, number) {
   const place = (f, fixed) => {
     if (f.page !== number) return
-    const spot = make(fixed || f.kind === 'date' ? 'div' : 'button', 'spot' + (fixed ? ' fixed' : ''))
+    const spot = make(fixed || f.kind === 'date' ? 'div' : 'button', 'ks-spot' + (fixed ? ' fixed' : ''))
     if (spot.tagName === 'BUTTON') {
       spot.type = 'button'
       spot.addEventListener('click', () => { const to = f.kind === 'signature' ? (state.mode === 'typed' ? $('typed-name') : $('pad')) : inputOf(f.id); to.scrollIntoView({ block: 'center' }); to.focus({ preventScroll: true }) })
@@ -205,7 +252,7 @@ async function showDocument (bytes) {
   for (let n = 1; n <= pdf.numPages; n += 1) {
     const page = await pdf.getPage(n)
     const view = page.getViewport({ scale: 1 })
-    const holder = make('div', 'page')
+    const holder = make('div', 'ks-page')
     holder.dataset.page = n
     holder.setAttribute('role', 'group')
     holder.points = view.width
@@ -213,7 +260,7 @@ async function showDocument (bytes) {
     const canvas = make('canvas')
     canvas.setAttribute('aria-hidden', 'true')
     // the words of the page, for a screen reader: the picture alone says nothing
-    const said = make('p', 'said')
+    const said = make('p', 'ks-said')
     page.getTextContent().then((t) => { said.textContent = t.items.map((i) => i.str + (i.hasEOL ? ' ' : '')).join('') }).catch(() => {})
     holder.append(canvas, said)
     buildSpots(holder, n)
@@ -321,7 +368,12 @@ $('panel').addEventListener('submit', async (e) => {
   let r
   try { r = await call('/submit', 'POST', { signature: mark, values: Object.fromEntries(inputs.map((x) => [x.id.slice(2), x.value])), consent: true, lang }) } catch (x) { r = { ok: false, error: 'lost' } }
   busy(false)
-  if (r.ok) return finish('doneT', [r.completed ? 'done' : 'waiting', 'close'])
+  if (r.ok) {
+    copyTitle = state.request.title || ''
+    copyKey = r.copy
+    finish('doneT', r.completed ? 'done' : 'waiting')
+    return showCopy(r.completed ? 'ready' : 'wait')
+  }
   if (['invalid', 'evidence', 'document'].includes(r.error)) return stop(r.error)
   return wrong(r.error, (r.fields || []).map((id) => inputOf(id) || markBox()))
 })
@@ -350,6 +402,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => pain
 
 async function start () {
   message('loading', null)
+  if (copyKey !== '') return lookForCopy()
   if (token === '') return message('reopenT', 'reopen')
   try {
     const opened = await call('/open', 'POST', {})

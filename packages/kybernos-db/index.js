@@ -30,6 +30,7 @@ import { joinThread, makeHeld } from './held.mjs'
 import { makeScreenComments } from './screen-comments.mjs'
 import { stockTools } from './agent/stock-tools.mjs'
 import { linkGate, linkTools } from './agent/link-tools.mjs'
+import { esignGate, esignTools } from './agent/esign-tools.mjs'
 import { makeLinks } from './live/links.mjs'
 import { MARKER_FILE, readMarkers } from './instantiate.mjs'
 import { installTemplateModule, migrateTemplateApps, pathsOf } from './modules/host.mjs'
@@ -363,7 +364,7 @@ export function apply (ctx, options = {}) {
         if (registry === undefined) return
         const signer = makeSigner({ get: (name) => ctx.get(name) })
         const hold = held === null ? undefined : held.call
-        for (const tool of [...dbTools(service, { importsDir: join(home, 'kybernos', 'imports'), share, signer, hold, ...options.toolPorts }), ...moduleTools(service, { paths: pathsOf(dbsDir(home)) }), ...stockTools(service, { signer, hold }), comments.tool(signer), ...(live !== null && live.links ? linkTools(live.links) : [])]) { const retrait = registry.register(tool); if (typeof retrait === 'function') retraits.push(retrait) }
+        for (const tool of [...dbTools(service, { importsDir: join(home, 'kybernos', 'imports'), share, signer, hold, ...options.toolPorts }), ...moduleTools(service, { paths: pathsOf(dbsDir(home)) }), ...stockTools(service, { signer, hold }), comments.tool(signer), ...(live !== null && live.links ? linkTools(live.links) : []), ...(signatures !== null ? esignTools(signatures) : [])]) { const retrait = registry.register(tool); if (typeof retrait === 'function') retraits.push(retrait) }
       } catch (e) { say('tools not registered: ' + why(e)) }
     }
     if (ctx.get('tools') !== undefined) mountTools(ctx)
@@ -376,6 +377,7 @@ export function apply (ctx, options = {}) {
         try { gate = approvalGate(service, exec) } catch (e) { gate = null }
         if (gate === null) { try { gate = moduleGate(service, exec, pathsOf(dbsDir(home))) } catch (e) { gate = null } }
         if (gate === null) { try { gate = linkGate(service, exec) } catch (e) { gate = null } }
+        if (gate === null && signatures !== null) { try { gate = esignGate(signatures, exec) } catch (e) { gate = null } }
         return gate === null ? next() : gate
       })
       if (typeof retrait === 'function') retraits.push(retrait)

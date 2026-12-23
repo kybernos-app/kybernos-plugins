@@ -6,6 +6,10 @@
 //   GET  /kybernos-db/esign/sign/document        the PDF to read
 //   POST /kybernos-db/esign/sign/submit          { signature, values, consent: true, lang }
 //   POST /kybernos-db/esign/sign/decline         { reason? }
+//   GET  /kybernos-db/esign/sign/copy            whether the sealed copy is ready, for a signer who signed
+//   GET  /kybernos-db/esign/sign/copy/file       the sealed copy itself, once everybody has signed
+//
+// THE COPY has a key of its own (`#c=<key>`), given in the answer to a signature. The token that signed is spent and stays so; the key opens nothing but these two routes.
 //
 // WHERE THE TOKEN GOES. A signing link is `…/esign/sign#t=<token>`: a browser never sends what follows the `#`, so the token is in no request line, no access log and no Referer.
 // The page takes it out of the address bar, keeps it in memory and sends it in one header (TOKEN_HEADER). Nothing here logs a request, a header or a message: a failure is logged as
@@ -121,7 +125,7 @@ const readJson = (req, res, max) => new Promise((resolve) => {
   req.on('error', () => finish(null))
 })
 
-const STATUS = { invalid: 404, consent: 400, signature: 400, values: 400, characters: 400, 'too-long': 400, evidence: 409, document: 409, busy: 409 }
+const STATUS = { invalid: 404, consent: 400, signature: 400, values: 400, characters: 400, 'too-long': 400, evidence: 409, document: 409, busy: 409, 'not-ready': 409 }
 const answer = (res, r) => (r.ok
   ? sendJson(res, 200, r)
   // the refusal of a token is this one object, whatever the reason; the others go to a signer whose link is good and name only their own fields
@@ -165,7 +169,11 @@ export function signHandlers (signer, { limiter = makeLimiter(), limits = LIMITS
   })
   const submit = async (token, b, trace) => {
     const r = await signer.sign(token, { signature: b.signature, values: b.values, consent: b.consent, lang: b.lang, ...trace })
-    return r.ok ? { ok: true, completed: r.completed } : r
+    return r.ok ? { ok: true, completed: r.completed, copy: r.copy } : r
+  }
+  const copyFile = (key, _, trace) => {
+    const r = signer.copy(key, { take: true, ...trace })
+    return !r.ok ? r : r.ready ? { ok: true, bytes: r.bytes } : { ok: false, code: 'not-ready' }
   }
   submit.costly = true
   return [
@@ -174,6 +182,8 @@ export function signHandlers (signer, { limiter = makeLimiter(), limits = LIMITS
     ['/open', withToken('POST', SMALL_MAX, (token, b, trace) => { const r = signer.open(token, trace); return r.ok ? { ok: true, request: r.request, consent: CONSENT } : r })],
     ['/document', withToken('GET', 0, (token) => signer.document(token))],
     ['/submit', withToken('POST', SUBMIT_MAX, submit)],
+    ['/copy', withToken('GET', 0, (key) => { const r = signer.copy(key); return r.ok ? { ok: true, ready: r.ready, title: r.title } : r })],
+    ['/copy/file', withToken('GET', 0, copyFile)],
     ['/decline', withToken('POST', SMALL_MAX, (token, b, trace) => signer.decline(token, { reason: plainText(b.reason, REASON_MAX) || null, ...trace }))],
   ]
 }

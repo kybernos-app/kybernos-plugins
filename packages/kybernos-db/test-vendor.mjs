@@ -30,8 +30,8 @@ ok('the folder holds the map library, the two PDF libraries, their licences and 
   assert.ok(/BSD 3-Clause/.test(notices) && /5\.24\.0/.test(notices))
   assert.ok(/PDF\.js \(pdfjs-dist\) 4\.10\.38 — Apache/.test(notices) && /pdf-lib 1\.17\.1 — MIT/.test(notices))
 })
-ok('the routes name those two files only', () => {
-  assert.deepEqual(Object.keys(VENDOR_ROUTES).sort(), ['vendor/maplibre-gl.css', 'vendor/maplibre-gl.js'])
+ok('the routes name the map library and pdf.js only (pdf-lib stays on the host)', () => {
+  assert.deepEqual(Object.keys(VENDOR_ROUTES).sort(), ['vendor/maplibre-gl.css', 'vendor/maplibre-gl.js', 'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs'])
   for (const [file] of Object.values(VENDOR_ROUTES)) assert.ok(readdirSync(dir).includes(file), file)
 })
 

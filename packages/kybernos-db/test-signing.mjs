@@ -61,7 +61,7 @@ await ok('each value is stamped where the reader sees its box, on a page turned 
     const { id, tokens } = sent(store, { document: await fixturePdf({ pages: 2, ...shape }), fields: [{ signerIndex: 0, kind: 'text', page: 2, x: 10, y: 20, w: 40, h: 5 }, { signerIndex: 0, kind: 'signature', page: 2, x: 55, y: 80, w: 35, h: 8 }, { signerIndex: 0, kind: 'date', page: 2, x: 10, y: 80, w: 25, h: 5 }] })
     const field = store.view(tokens[0]).request.fields.find((f) => f.kind === 'text')
     const r = await store.sign(tokens[0], { ...SIGN, values: { [field.id]: 'Agreed as is' } })
-    assert.deepEqual(r, { ok: true, completed: true }, JSON.stringify([shape, r]))
+    assert.ok(r.ok && r.completed, JSON.stringify([shape, r.code]))
     const pdf = await readPdf(readFileSync(store.finalPath(id)))
     assert.equal(pdf.numPages, 3, 'the two pages and the certificate')
     const texts = await textsOf(pdf, 2)
@@ -78,8 +78,8 @@ await ok('each value is stamped where the reader sees its box, on a page turned 
 await ok('the certificate names the signers, times, address, document hash, last audit line and whose key it is, in both languages, and carries the exact record', async () => {
   const store = evidence()
   const { id, tokens } = sent(store, { title: 'Devis Łódź 東京', signers: [{ name: 'Dana Example', email: 'dana@example.com' }, { name: '東京 太郎', email: 'taro@example.com' }], fields: [{ signerIndex: 0, kind: 'signature', page: 1, ...BOX }] })
-  assert.deepEqual(await store.sign(tokens[0], { signature: DRAWN, consent: true, lang: 'fr', ip: '127.0.0.1', userAgent: 'Sample Browser' }), { ok: true, completed: false })
-  assert.deepEqual(await store.sign(tokens[1], { signature: DRAWN, consent: true, ip: '127.0.0.1' }), { ok: true, completed: true })
+  assert.equal((await store.sign(tokens[0], { signature: DRAWN, consent: true, lang: 'fr', ip: '127.0.0.1', userAgent: 'Sample Browser' })).completed, false)
+  assert.equal((await store.sign(tokens[1], { signature: DRAWN, consent: true, ip: '127.0.0.1' })).completed, true)
   const pdf = await readPdf(readFileSync(store.finalPath(id)))
   let words = ''
   for (let p = 2; p <= pdf.numPages; p += 1) words += ' ' + await wordsOf(pdf, p)
@@ -238,7 +238,7 @@ await ok('open, read, sign through the surface: the evidence checks and the row 
   const doc = await s.hit('/document', { token: r.tokens[0] })
   assert.ok(doc.status === 200 && doc.bytes.equals(PDF) && doc.headers['content-type'] === 'application/pdf')
   const done = await s.hit('/submit', POST(r.tokens[0], { signature: DRAWN, values: {}, consent: true, lang: 'fr' }))
-  assert.deepEqual(done.json, { ok: true, completed: true }, done.text)
+  assert.deepEqual([Object.keys(done.json).sort(), done.json.completed], [['completed', 'copy', 'ok'], true])
   assert.deepEqual(s.signatures.verify(r.requestId), { ok: true })
   const row = s.row(r.recordId)
   assert.equal(row.status, 'completed')
@@ -263,6 +263,7 @@ await ok('declining through the surface: the row says « declined », the link i
 await ok('unknown, malformed, missing, expired, used and cancelled tokens get one answer, to the byte, on every call', () => quiet(async () => {
   let t = Date.now()
   const s = await surface({ make: { ports: { now: () => t } }, mount: { limits: { calls: 1e6, refused: 1e6, submit: 1e6 } } })
+  s.signatures.start()
   const expired = await s.make({ send: { expiresInMs: 1000 } })
   const used = await s.make()
   const cancelled = await s.make()
@@ -271,7 +272,7 @@ await ok('unknown, malformed, missing, expired, used and cancelled tokens get on
   t += 5000
   const seen = new Set()
   for (const token of ['A'.repeat(43), 'short', '', undefined, 'A'.repeat(5000), expired.tokens[0], used.tokens[0], cancelled.tokens[0]]) {
-    for (const [suffix, options] of [['/open', POST(token)], ['/document', { token }], ['/submit', POST(token, { signature: TYPED, consent: true })], ['/submit', POST(token, {})], ['/decline', POST(token)]]) {
+    for (const [suffix, options] of [['/open', POST(token)], ['/document', { token }], ['/submit', POST(token, { signature: TYPED, consent: true })], ['/submit', POST(token, {})], ['/decline', POST(token)], ['/copy', { token }], ['/copy/file', { token }]]) {
       const r = await s.hit(suffix, options)
       const { date, ...headers } = r.headers
       seen.add(JSON.stringify([r.status, headers, r.text]))
@@ -349,7 +350,7 @@ await ok('the page and its files: a closed policy, no inline code, no other host
   assert.equal(/<script(?![^>]* src=)|<style| style=| on[a-z]+=|https?:\/\//i.test(page.text), false)
   for (const name of Object.keys(ASSETS)) { const r = await s.hit('/' + name); assert.equal(r.status, 200, name); assert.ok(r.bytes.equals(readFileSync(ASSETS[name][0])), name) }
   assert.equal([...s.routes.values()].every((r) => r.kind === 'exact' && r.auth === 'anonymous'), true)
-  assert.deepEqual([...s.routes.keys()].sort(), ['', '/open', '/document', '/submit', '/decline', ...Object.keys(ASSETS).map((a) => '/' + a)].map((x) => SIGN_ROUTE + x).sort())
+  assert.deepEqual([...s.routes.keys()].sort(), ['', '/open', '/document', '/submit', '/decline', '/copy', '/copy/file',...Object.keys(ASSETS).map((a) => '/' + a)].map((x) => SIGN_ROUTE + x).sort())
   const app = readFileSync(ASSETS['app.mjs'][0], 'utf8')
   assert.equal(/localStorage|sessionStorage|document\.cookie|innerHTML|console\.|https?:/.test(app), false, 'the page stores nothing, writes no markup, logs nothing, names no other host')
   s.close()

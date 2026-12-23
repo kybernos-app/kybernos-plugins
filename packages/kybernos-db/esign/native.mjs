@@ -34,8 +34,9 @@ export function makeNativeProvider ({ store }) {
      * Sends a draft: a fresh one-time token per signer, status `sent`, a `signature.sent` event. This is NOT a read: it returns the raw tokens the one time they are
      * seen (the evidence store's own contract), for the local signing link lot 3 builds. The service never hands these up to a route. `{ ok, tokens }` or a refusal.
      */
-    send (ref, { expiresInMs, by = 'owner' } = {}) {
-      return get().send(ref, { ...(expiresInMs !== undefined ? { expiresInMs } : {}), by })
+    send (ref, { expiresInMs, by = 'owner', approve } = {}) {
+      // `approve` must reach the store: it is what ties the sending to the very draft the person was shown
+      return get().send(ref, { ...(expiresInMs !== undefined ? { expiresInMs } : {}), by, approve })
     },
 
     /** Where a request stands, as the outside may see it (no token): `{ ok, request }` or `{ ok: false, code: 'missing' }`. */

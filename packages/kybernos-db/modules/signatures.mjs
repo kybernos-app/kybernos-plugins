@@ -98,12 +98,40 @@ export function signaturesDoor (service) {
       const r = b.db.create(MIRROR_OBJECT, { title, status: 'draft', ...(signers.length ? { signers } : {}) }, by)
       return r.ok ? { ok: true, db: b.id, record: shape(r.record) } : fail(r.code || 'failed', r.message || (r.errors && r.errors[0] && r.errors[0].message))
     },
-    /** Records on a mirror row the id it has in the evidence store. A service write, not an event. `{ ok, record }`. */
-    setRef (id, ref, by = 'esign') {
+    /**
+     * Records on a mirror row the id it has in the evidence store and, with `original` (`{ bytes, name }`), a copy of the document: read like every file of a row, behind DSH's signed
+     * session. A service write, not an event. `{ ok, record }`.
+     */
+    setRef (id, ref, by = 'esign', original = null) {
       const b = linked()
       if (b === null) return fail('not_linked', 'the business base has no signatures module')
-      const r = b.db.update(MIRROR_OBJECT, id, { request_ref: ref }, by)
+      const values = { request_ref: ref }
+      const field = original === null ? undefined : mirrorObject(b.db)?.fields.find((f) => f.key === 'document' && f.type === 'attachment')
+      if (field !== undefined) {
+        const put = b.db.attach(original.bytes, { name: original.name, type: 'application/pdf' }, field.maxBytes)
+        if (!put.ok) { b.db.update(MIRROR_OBJECT, id, values, by); return fail(put.code || 'failed', put.message) }
+        values.document = [put.file]
+      }
+      const r = b.db.update(MIRROR_OBJECT, id, values, by)
       return r.ok ? { ok: true, record: shape(r.record) } : fail(r.code || 'failed', r.message)
+    },
+    /** The title and the signers of a draft's row, after the draft was changed. A row the person removed is left alone. `{ ok }`. */
+    updateMirror (id, { title, signerContactIds }, by = 'esign') {
+      const b = linked()
+      if (b === null) return fail('not_linked', 'the business base has no signatures module')
+      const row = isUlid(id) ? b.db.get(MIRROR_OBJECT, id) : null
+      if (row === null || row.deleted !== null) return { ok: true, gone: true }
+      const r = b.db.update(MIRROR_OBJECT, id, { title, signers: signerContactIds.length > 0 ? signerContactIds : null }, by)
+      return r.ok ? { ok: true } : fail(r.code || 'failed', r.message)
+    },
+    /** Whether the base has the module on. */
+    isLinked: () => linked() !== null,
+    /** The name and the e-mail of a contact of the base, or null. For the host only: an agent is never handed what this reads. */
+    contact (id) {
+      const known = readBusiness(paths().business)
+      const t = isUlid(known.db) && isUlid(id) ? service.byId(known.db) : { ok: false }
+      const row = t.ok ? t.db.get('contact', id) : null
+      return row === null || row.deleted !== null ? null : { name: row.values.name, email: row.values.email }
     },
     /** Removes a mirror row (used to clean up when the evidence request could not be made). A service write, not an event. */
     removeMirror (id, by = 'esign') {

@@ -19,8 +19,8 @@ const open = async (query) => { await site.goto(preview.url + 'new?' + query); r
 /** The lowest contrast of the visible texts of the page against what is behind them (the paper of the document left out). */
 const CONTRAST = `(() => { const rgb = (c) => (c.match(/[\\d.]+/g) || [0,0,0,0]).map(Number); const lum = ([r,g,b]) => { const f = (v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }; return .2126*f(r)+.7152*f(g)+.0722*f(b) }
   const behind = (e) => { for (; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.length < 4 || c[3] === 1) return c } return [255,255,255] }
-  let worst = [99, '']; for (const e of document.querySelectorAll('body *')) { if (e.closest('.doc') || !e.checkVisibility() || ![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) continue; const a = lum(rgb(getComputedStyle(e).color)), b = lum(behind(e)); const r = (Math.max(a,b)+.05)/(Math.min(a,b)+.05); if (r < worst[0]) worst = [Math.round(r*100)/100, e.textContent.trim().slice(0,40)] } return worst })()`
-const LAYOUT = `(() => { const small = [...document.querySelectorAll('main:not([hidden]) button:not(.spot), main:not([hidden]) input[type=text]')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 40).map((e) => e.id); return { over: document.documentElement.scrollWidth - innerWidth, small } })()`
+  let worst = [99, '']; for (const e of document.querySelectorAll('body *')) { if (e.closest('.ks-doc') || !e.checkVisibility() || ![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) continue; const a = lum(rgb(getComputedStyle(e).color)), b = lum(behind(e)); const r = (Math.max(a,b)+.05)/(Math.min(a,b)+.05); if (r < worst[0]) worst = [Math.round(r*100)/100, e.textContent.trim().slice(0,40)] } return worst })()`
+const LAYOUT = `(() => { const small = [...document.querySelectorAll('main:not([hidden]) button:not(.ks-spot), main:not([hidden]) input[type=text]')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 40).map((e) => e.id); return { over: document.documentElement.scrollWidth - innerWidth, small } })()`
 
 try {
   for (const width of [1280, 390]) {
@@ -29,7 +29,7 @@ try {
         const name = width + ' px, ' + lang + ', ' + theme
         await site.resize(width, 844, width < 768)
         check(name + ': the document opens', await open('lang=' + lang + '&theme=' + theme))
-        check(name + ': the first page is drawn', await until(`(() => { const c = document.querySelector('.page canvas'); if (!c || !c.width) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, Math.round(c.height / 3)).data; let ink = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 120) ink += 1; return ink > 50 })()`))
+        check(name + ': the first page is drawn', await until(`(() => { const c = document.querySelector('.ks-page canvas'); if (!c || !c.width) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, Math.round(c.height / 3)).data; let ink = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 120) ink += 1; return ink > 50 })()`))
         const layout = JSON.parse(await js('JSON.stringify(' + LAYOUT + ')'))
         check(name + ': nothing wider than the screen, every control large enough', layout.over <= 0 && layout.small.length === 0, layout)
         const worst = JSON.parse(await js('JSON.stringify(' + CONTRAST + ')'))
@@ -49,7 +49,7 @@ try {
   await js($('consent') + '.click()')
   await js($('sign') + '.click()')
   check('signed', await until($('message') + '.hidden === false && ' + $('message-title') + '.textContent === "Signed"'))
-  check('the document is gone from the page once signed', await js('document.querySelectorAll(".page").length === 0 && ' + $('work') + '.hidden'))
+  check('the document is gone from the page once signed', await js('document.querySelectorAll(".ks-page").length === 0 && ' + $('work') + '.hidden'))
 
   console.log('drawn signature, French')
   await open('lang=fr&theme=dark&case=bare')
@@ -62,7 +62,7 @@ try {
   for (let i = 1; i <= 20; i += 1) await mouse('mouseMoved', 0.1 + i * 0.035, 0.5 + Math.sin(i) * 0.3)
   await mouse('mouseReleased', 0.8, 0.5)
   await sleep(200)
-  check('the drawing shows in its place on the page', await js('document.querySelector(".spot.done canvas") !== null'))
+  check('the drawing shows in its place on the page', await js('document.querySelector(".ks-spot.done canvas") !== null'))
   await js($('consent') + '.click()')
   await js($('sign') + '.click()')
   check('signed', await until($('message-title') + '.textContent === "Signé"'))

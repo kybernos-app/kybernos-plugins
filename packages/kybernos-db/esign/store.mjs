@@ -30,6 +30,8 @@ export const FIELD_KINDS = Object.freeze(['signature', 'date', 'text', 'name'])
 export const EVENT_TYPES = Object.freeze(['signature.sent', 'signature.viewed', 'signature.completed', 'signature.declined', 'signature.cancelled'])
 /** A token lasts thirty days unless the caller says otherwise. */
 export const DEFAULT_TTL_MS = 30 * 24 * 60 * 60 * 1000
+/** A signer may fetch the sealed copy for thirty days after the last signature. */
+export const COPY_TTL_MS = 30 * 24 * 60 * 60 * 1000
 
 const SCHEMA = [
   'CREATE TABLE meta (k TEXT PRIMARY KEY NOT NULL, v TEXT NOT NULL) WITHOUT ROWID',
@@ -119,6 +121,10 @@ export function openEvidence ({ dir, ports = {} } = {}) {
   try { chmodSync(file, 0o600) } catch (e) { /* private to the owner where the platform allows it */ }
   if (fresh) { handle.exec('BEGIN IMMEDIATE'); for (const sql of SCHEMA) handle.exec(sql); handle.exec('PRAGMA application_id = ' + APP_ID); handle.prepare('INSERT INTO meta (k, v) VALUES (?, ?)').run('created_at', new Date(now()).toISOString()); handle.exec('COMMIT') }
 
+  // Lot 4: the key each signer gets, when they sign, to fetch the sealed copy later. A table of its own, added to a store made before it: nothing of the first tables changes, and a key
+  // that is only here can never open, sign or decline anything.
+  handle.exec('CREATE TABLE IF NOT EXISTS copies (token_sha256 TEXT PRIMARY KEY NOT NULL, request_id TEXT NOT NULL, signer_id TEXT NOT NULL) WITHOUT ROWID')
+
   const key = loadOrCreateKey(keyFile)
   let closed = false
   let depth = 0
@@ -174,6 +180,17 @@ export function openEvidence ({ dir, ports = {} } = {}) {
   })
   /** The fields a signer filled, hashed with their places: their « signed » audit line pins it, so a value changed afterwards is seen. */
   const fieldsHash = (rows) => sha256hex(canonical(rows.map((f) => ({ id: f.id, ...place(f), value: f.value })).sort((a, b) => (a.id < b.id ? -1 : 1))))
+
+  const signersHash = (rows) => sha256hex(canonical(rows.map((s) => ({ id: s.id, contact_id: s.contact_id, name: s.name, email: s.email })).sort((a, b) => (a.id < b.id ? -1 : 1))))
+  /** Everything a person approves when they send: the title, the document, who signs, and each place. One text for one content, so a draft changed after it was shown is seen. */
+  const contentHash = (r) => sha256hex(canonical({ title: r.title, doc_sha256: r.doc_sha256, signers: signersHash(signerRows(r.id)), fields: fieldRows(r.id).map((f) => ({ id: f.id, signer_id: f.signer_id, ...place(f) })) }))
+  /** A request as its owner's screen shows it: no token, no drawing, no audit line. `digest` (a draft's) is what `send` takes back as `approve`. */
+  const ownerView = (r) => ({
+    id: r.id, recordId: r.record_id, title: r.title, status: r.status, createdAt: r.created_at, completedAt: r.completed_at,
+    signers: signerRows(r.id).map((s) => ({ id: s.id, contactId: s.contact_id, name: s.name, email: s.email, signed: s.signed_at !== null && r.status !== 'declined', expiresAt: s.expires_at })),
+    fields: fieldRows(r.id).filter((f) => f.page > 0).map((f) => ({ id: f.id, signerId: f.signer_id, ...place(f) })),
+    ...(r.status === 'draft' ? { digest: contentHash(r) } : {}),
+  })
 
   /** Creates a request from a document (bytes): status `draft`, the original kept and hashed, an audit line, no event yet. `{ ok, request }`. */
   const createRequest = ({ recordId = null, document, title = null, by = 'owner' } = {}) => {
@@ -237,13 +254,42 @@ export function openEvidence ({ dir, ports = {} } = {}) {
   }
 
   /**
-   * Sends a draft: status `sent`, a fresh one-time token per signer (only its hash stored), an audit line and a `signature.sent` event, all in one transaction.
-   * Answers `{ ok, tokens: { [signerId]: rawToken } }` — the only time a token is seen. `expiresInMs` overrides the 30-day default.
+   * Changes a draft: its title, and its signers and fields, each list whole. A signer given with the `id` it has keeps it. A draft is not evidence yet, so a change leaves no audit
+   * line; the « sent » line pins what the draft had become. `{ ok, request }` or the refusal, which changed nothing.
    */
-  const send = (requestId, { expiresInMs = DEFAULT_TTL_MS, by = 'owner' } = {}) => write(() => {
+  const updateDraft = (requestId, { title, signers, fields } = {}) => {
+    let refusal = null
+    const no = (r) => { refusal = r; throw new Error('change refused') }
+    try {
+      return write(() => {
+        const r = requestRow(requestId)
+        if (r === undefined) no(refuse('missing', 'no such request'))
+        if (r.status !== 'draft') no(refuse('status', 'only a draft is changed'))
+        if (title !== undefined) prepare('UPDATE requests SET title = ? WHERE id = ?').run(title, requestId)
+        if (signers !== undefined && fields !== undefined) {
+          const had = new Set(signerRows(requestId).map((s) => s.id))
+          const ids = signers.map((s) => (had.has(s.id) ? s.id : nextId()))
+          if (new Set(ids).size !== ids.length) no(refuse('signer', 'a signer is given twice'))
+          prepare('DELETE FROM signers WHERE request_id = ?').run(requestId)
+          prepare('DELETE FROM fields WHERE request_id = ?').run(requestId)
+          signers.forEach((s, i) => prepare('INSERT INTO signers (id, request_id, contact_id, name, email) VALUES (?, ?, ?, ?, ?)').run(ids[i], requestId, s.contactId ?? null, s.name ?? null, s.email ?? null))
+          for (const f of fields) { const a = addField(requestId, { signerId: Number.isInteger(f.signerIndex) ? (ids[f.signerIndex] ?? 'nobody') : null, ...place(f) }); if (!a.ok) no(a) }
+        }
+        return { ok: true, request: ownerView(requestRow(requestId)) }
+      })
+    } catch (e) { if (refusal !== null) return refusal; throw e }
+  }
+
+  /**
+   * Sends a draft: status `sent`, a fresh one-time token per signer (only its hash stored), an audit line and a `signature.sent` event, all in one transaction.
+   * Answers `{ ok, tokens: { [signerId]: rawToken } }` — the only time a token is seen. `expiresInMs` overrides the 30-day default. `approve` is the `digest` of the draft the person was
+   * shown: given, anything else than that very content is refused (`changed`).
+   */
+  const send = (requestId, { expiresInMs = DEFAULT_TTL_MS, by = 'owner', approve } = {}) => write(() => {
     const r = requestRow(requestId)
     if (r === undefined) return refuse('missing', 'no such request')
     if (r.status !== 'draft') return refuse('status', 'only a draft is sent')
+    if (approve !== undefined && approve !== contentHash(r)) return refuse('changed', 'the draft has changed since it was shown')
     const signers = signerRows(requestId)
     if (signers.length === 0) return refuse('no-signers', 'add at least one signer before sending')
     const expiresAt = new Date(now() + expiresInMs).toISOString()
@@ -251,9 +297,26 @@ export function openEvidence ({ dir, ports = {} } = {}) {
     const setTok = prepare('UPDATE signers SET token_sha256 = ?, expires_at = ? WHERE id = ?')
     for (const s of signers) { const raw = newToken(random); tokens[s.id] = raw; setTok.run(tokenHash(raw), expiresAt, s.id) }
     prepare('UPDATE requests SET status = ? WHERE id = ?').run('sent', requestId)
-    appendAudit(requestId, 'sent', { data: { by, signers: signers.length, expires_at: expiresAt } })
+    appendAudit(requestId, 'sent', { data: { by, approved: approve !== undefined, signers: signers.length, expires_at: expiresAt, content_sha256: contentHash(r), signers_sha256: signersHash(signers) } })
     emit('signature.sent', { requestId, recordId: r.record_id, signers: signers.length })
     return { ok: true, tokens }
+  })
+
+  /**
+   * A new link for a signer who has not signed yet (the first one was lost, or has expired): a new token, and the one before is dead. A signer who signed or declined never gets one: a
+   * spent token is not brought back. `{ ok, token }` or a refusal.
+   */
+  const renew = (requestId, signerId, { expiresInMs = DEFAULT_TTL_MS, by = 'owner' } = {}) => write(() => {
+    const r = requestRow(requestId)
+    if (r === undefined) return refuse('missing', 'no such request')
+    const s = signerRows(requestId).find((x) => x.id === signerId)
+    if (s === undefined) return refuse('signer', 'no such signer on this request')
+    if (!['sent', 'viewed'].includes(r.status) || s.signed_at !== null) return refuse('status', 'this signer has nothing left to sign')
+    const raw = newToken(random)
+    const expiresAt = new Date(now() + expiresInMs).toISOString()
+    prepare('UPDATE signers SET token_sha256 = ?, expires_at = ? WHERE id = ?').run(tokenHash(raw), expiresAt, signerId)
+    appendAudit(requestId, 'link-renewed', { data: { by, signer_id: signerId, expires_at: expiresAt } })
+    return { ok: true, token: raw }
   })
 
   // The one answer a signing surface ever gets for a token it cannot use: unknown, expired and already used are the same refusal (the spec, §4.7).
@@ -334,7 +397,7 @@ export function openEvidence ({ dir, ports = {} } = {}) {
    * A signer signs with their token: `{ signature (ink.mjs), values: { [fieldId]: text }, consent: true, lang }`. Consent and a signature are required, every field of theirs is
    * filled (the date by this computer, in UTC), and their token is dead afterwards. When the last one signs, the evidence is checked, the document is stamped, its certificate
    * added, the result hashed and signed with the installation key, and `signature.completed` is emitted: the state, the audit lines and the event in one transaction.
-   * `{ ok, completed }`, or a refusal that changed nothing: 'invalid', 'consent', 'signature', 'values' (`fields`), 'characters' or 'too-long' (`fields`), 'evidence', 'document'.
+   * `{ ok, completed, copy }` (`copy` is this signer's key to the sealed copy, seen this once: `copyFor`), or a refusal that changed nothing: 'invalid', 'consent', 'signature', 'values' (`fields`), 'characters' or 'too-long' (`fields`), 'evidence', 'document'.
    */
   const sign = async (rawToken, { signature = null, values = {}, consent = false, lang = 'en', ip = null, userAgent = null } = {}) => {
     const first = claim(rawToken)
@@ -374,7 +437,10 @@ export function openEvidence ({ dir, ports = {} } = {}) {
           // the token dies with the signature: it is cleared, so the same link refuses like an unknown one
           prepare('UPDATE signers SET signed_at = ?, token_sha256 = NULL WHERE id = ?').run(plan.at, c.signer.id)
           for (const l of plan.lines) writeAudit(l)
-          if (finalBytes === null) return { ok: true, completed: false } // nothing leaves until every signer has signed
+          // another key, for one thing only: the sealed copy, once there is one
+          const copy = newToken(random)
+          prepare('INSERT INTO copies (token_sha256, request_id, signer_id) VALUES (?, ?, ?)').run(tokenHash(copy), id, c.signer.id)
+          if (finalBytes === null) return { ok: true, completed: false, copy } // nothing leaves until every signer has signed
           const finalSha = sha256hex(finalBytes)
           wrote = true
           putDoc(id, 'final', finalBytes)
@@ -382,7 +448,7 @@ export function openEvidence ({ dir, ports = {} } = {}) {
             .run('completed', plan.at, finalSha, signDigest(key.privateKey, sha256(finalBytes)), key.publicSpki, canonical(plan.cert), id)
           appendAudit(id, 'completed', { data: { final_sha256: finalSha } })
           emit('signature.completed', { requestId: id, recordId: c.request.record_id, finalSha256: finalSha })
-          return { ok: true, completed: true }
+          return { ok: true, completed: true, copy }
         })
         if (out !== null) return out
       } catch (e) { if (wrote) { try { rmSync(docPath(id, 'final'), { force: true }) } catch (e2) { /* the transaction rolled back, the file is orphaned */ } } throw e }
@@ -414,7 +480,7 @@ export function openEvidence ({ dir, ports = {} } = {}) {
 
   /**
    * Checks a request against its own evidence and names the FIRST thing that does not match, in order: the original document, the sealed document, the audit
-   * chain, the values each signer filled, then the Ed25519 signature over the final hash. `{ ok: true }` or `{ ok: false, problem, detail, seq? }`.
+   * chain, the signers it was sent to, the values each one filled, then the Ed25519 signature over the final hash. `{ ok: true }` or `{ ok: false, problem, detail, seq? }`.
    */
   const verify = (requestId) => {
     live()
@@ -437,6 +503,10 @@ export function openEvidence ({ dir, ports = {} } = {}) {
       if (sha256hex(row.prev_hash + content) !== row.hash) return { ok: false, problem: 'audit', seq: row.seq, detail: 'audit line ' + row.seq + ' has been changed' }
       expectedPrev = row.hash
       last = row.hash
+      if (row.type === 'sent') {
+        const said = JSON.parse(row.data_json)
+        if (typeof said.signers_sha256 === 'string' && signersHash(signerRows(requestId)) !== said.signers_sha256) return { ok: false, problem: 'signers', seq: row.seq, detail: 'the signers do not match audit line ' + row.seq }
+      }
       if (row.type === 'signed') {
         const said = JSON.parse(row.data_json)
         const own = fieldRows(requestId).filter((f) => f.signer_id === said.signer_id)
@@ -464,6 +534,31 @@ export function openEvidence ({ dir, ports = {} } = {}) {
     return v.ok ? { ok: true, bytes: readDoc(requestId, 'final'), title: r.title } : refuse('evidence', v.problem + ': ' + v.detail)
   }
 
+  /**
+   * What a signer's copy key opens: `{ ok, ready: false, title }` while others still have to sign, `{ ok, ready: true, title, bytes }` once all have, for COPY_TTL_MS. A key that is unknown,
+   * too old, or of a request that was declined or cancelled gets the one refusal every link gets. `take` says the copy is really handed over: each signer's first time is evidence.
+   */
+  const copyFor = (rawToken, { take = false, ip = null, userAgent = null } = {}) => write(() => {
+    if (typeof rawToken !== 'string' || rawToken === '') return noToken()
+    const k = prepare('SELECT * FROM copies WHERE token_sha256 = ?').get(tokenHash(rawToken))
+    const r = k === undefined ? undefined : requestRow(k.request_id)
+    if (r === undefined || !['sent', 'viewed', 'completed'].includes(r.status)) return noToken()
+    if (r.status !== 'completed') return { ok: true, ready: false, title: r.title }
+    if (Date.parse(r.completed_at) + COPY_TTL_MS <= now()) return noToken()
+    const s = sealed(r.id)
+    if (!s.ok) return damaged()
+    const line = canonical({ signer_id: k.signer_id })
+    if (take && prepare("SELECT 1 AS x FROM audit WHERE request_id = ? AND type = 'copy-taken' AND data_json = ?").get(r.id, line) === undefined) appendAudit(r.id, 'copy-taken', { ip, userAgent, data: { signer_id: k.signer_id } })
+    return { ok: true, ready: true, title: r.title, bytes: s.bytes }
+  })
+  /** The original as it was given, for its owner: `{ ok, bytes, title }`, or a refusal when it is no longer what was hashed. */
+  const original = (requestId) => {
+    const r = requestRow(requestId)
+    if (r === undefined) return refuse('missing', 'no such request')
+    const bytes = readDoc(requestId, 'orig')
+    return bytes === null || sha256hex(bytes) !== r.doc_sha256 ? damaged() : { ok: true, bytes, title: r.title }
+  }
+
   // ---- the outbox, as plain rows; the dispatcher (outbox.mjs) drives delivery ----
   const pendingEvents = () => { live(); return prepare('SELECT id, type, payload_json, attempts, created_at FROM events WHERE delivered_at IS NULL ORDER BY id').all().map((e) => ({ id: e.id, type: e.type, payload: JSON.parse(e.payload_json), attempts: e.attempts, createdAt: e.created_at })) }
   const markDelivered = (id) => { live(); return Number(prepare('UPDATE events SET delivered_at = ? WHERE id = ? AND delivered_at IS NULL').run(stamp(), id).changes) > 0 }
@@ -471,8 +566,10 @@ export function openEvidence ({ dir, ports = {} } = {}) {
 
   return Object.freeze({
     file, dir,
-    createRequest, createDraft, addSigner, addField, send, claim, view, documentFor, sign, decline, cancel, verify, sealed,
+    createRequest, createDraft, updateDraft, addSigner, addField, send, renew, claim, view, documentFor, sign, decline, cancel, verify, sealed, copyFor, original,
     // reads
+    ownerRequest: (id) => { live(); const r = requestRow(id); return r === undefined ? null : ownerView(r) },
+    ownerRequests: () => { live(); return prepare('SELECT * FROM requests ORDER BY id DESC LIMIT 500').all().map(ownerView) },
     getRequest: (id) => { live(); const r = requestRow(id); return r === undefined ? null : publicRequest(r) },
     rawRequest: (id) => { live(); const r = requestRow(id); return r === undefined ? null : { ...r } },
     listAudit: (id) => { live(); return prepare('SELECT seq, request_id, type, at, ip, user_agent, data_json, prev_hash, hash FROM audit WHERE request_id = ? ORDER BY seq').all(id) },
