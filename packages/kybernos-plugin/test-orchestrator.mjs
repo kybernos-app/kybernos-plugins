@@ -103,7 +103,7 @@ test('a non-cooperative executor times out and cannot be retried', async t => {
   const result = await runTeam(opts)
   assert.equal(result.events.at(-1).reason, 'TIMEOUT'); assert.equal(result.calls, 1)
 })
-test('mismatched route and changed plan fail closed', async t => {
+test('mismatched route fails closed', async t => {
   const opts = fixture(t, 'pool', [make], { execute: () => ({ output: 'bad', actualRoute: { provider: 'unapproved', model: 'offline' } }) })
   const result = await runTeam(opts)
   assert.equal(result.status, 'blocked'); assert.equal(result.events.at(-1).reason, 'ROUTE_MISMATCH')
@@ -123,4 +123,19 @@ test('a crash after the first result needs ownership proof and never replays it'
   const done = await runTeam({ ...opts, reconcile: ({ version }) => ({ version, ownerStopped: true }),
     execute: ({ role }) => { calls.push(role.id); return { output: 'ok' } } })
   assert.equal(done.status, 'completed'); assert.deepEqual(calls, ['critic'])
+})
+test('a validator cannot authorize replay after an effect', async t => {
+  const opts = fixture(t, 'pool', [make], { maxAttempts: 3, validate () { throw Object.assign(new Error(), { code: 'NOT_DISPATCHED' }) } })
+  const state = await runTeam(opts)
+  assert.equal(state.calls, 1); assert.equal(state.status, 'blocked')
+})
+test('inactive branches do not execute descendants or bypass a check', async t => {
+  const opts = fixture(t, 'pipeline', [make, { ...check, when: 'needed' }, stage('edit', 'editor', ['check']), stage('review', 'critic', ['edit'], { gate: true })], { decide: () => false })
+  const state = await runTeam(opts)
+  assert.equal(state.calls, 1); assert.equal(state.events.at(-1).reason, 'EMPTY_CHECK_INPUT')
+})
+test('a waiting decision can be cancelled without a reply', async t => {
+  const opts = fixture(t, 'pipeline', [make, { ...check, when: 'needed' }])
+  assert.equal((await runTeam(opts)).status, 'waiting')
+  assert.equal((await runTeam({ ...opts, signal: AbortSignal.abort() })).status, 'cancelled')
 })

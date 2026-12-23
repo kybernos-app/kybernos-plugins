@@ -61,6 +61,7 @@ export async function runTeam ({ team, objective, scope, runId, store, execute, 
     save('owner-reconciled', { pending })
   }
   if (state.status === 'waiting') {
+    if (signal?.aborted) { delete state.question; return end('cancelled', 'USER_STOP') }
     if (!answer || answer.id !== state.question.id || typeof answer.text !== 'string' || !answer.text.trim()) return state
     state.answer = answer.text
     delete state.question
@@ -98,15 +99,17 @@ export async function runTeam ({ team, objective, scope, runId, store, execute, 
       const timed = AbortSignal.timeout(timeoutMs)
       const local = AbortSignal.any([session, timed])
       try {
-        if (await bounded(local, () => authorize({ scope, role, route, key, attempt, signal: local })) !== true) return 'DENIED'
+        if (await bounded(local, () => authorize({ scope, runId, stage, budget: plan.budget, role, route, key, attempt, signal: local })) !== true) return 'DENIED'
       } catch { return 'AUTHORIZATION_UNAVAILABLE' }
       if (local.aborted) return 'STOP'
       if (state.calls >= maxCalls) return 'CALL_LIMIT'
       state.calls++
       state.jobs[key] = { status: 'running', attempt }
       save('dispatch', { key, stage: stage.id, role: role.id, route, attempt })
+      let returned = false
       try {
         const result = await bounded(local, () => execute({ role, route, prompt, key, signal: local }))
+        returned = true
         if (local.aborted) throw new Error('Interrupted')
         if (result?.actualRoute && !sameRoute(route, result.actualRoute)) {
           state.jobs[key].status = 'blocked'
@@ -122,7 +125,7 @@ export async function runTeam ({ team, objective, scope, runId, store, execute, 
         return
       } catch (error) {
         if (error?.code === 'CONFLICT') throw error
-        const safe = error?.code === 'NOT_DISPATCHED' && !local.aborted
+        const safe = !returned && error?.code === 'NOT_DISPATCHED' && !local.aborted
         state.jobs[key] = { status: safe ? 'failed' : 'interrupted', attempt }
         save('attempt-ended', { key, safe })
         if (!safe) return timed.aborted ? 'TIMEOUT' : 'UNKNOWN_EFFECT'
@@ -136,6 +139,13 @@ export async function runTeam ({ team, objective, scope, runId, store, execute, 
     const stage = stages[state.cursor]
     const inputs = Object.fromEntries(stage.inputs.map(id => [id, state.results[id]]))
     if (stage.inputs.some(id => !Object.hasOwn(state.results, id))) return end('blocked', 'UNRESOLVED_INPUT')
+    if (stage.inputs.length && stage.inputs.every(id => state.results[id].length === 0)) {
+      if (stage.gate || stage.adversarial || stage.mode === 'untilConverged') return end('blocked', 'EMPTY_CHECK_INPUT')
+      state.results[stage.id] = []
+      state.cursor++
+      save('skipped', { stage: stage.id, reason: 'NO_ACTIVE_INPUT' })
+      continue
+    }
     if (stage.when) {
       const siblings = stages.filter(s => s.when && !otherwise(s) && group(s) === group(stage))
       for (const s of otherwise(stage) ? siblings : [stage]) {
