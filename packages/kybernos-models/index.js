@@ -33,6 +33,7 @@ import { chatGPTAccount } from './chatgpt.mjs'
 import { subscriptions } from './subscriptions.mjs'
 import { subscriptionStatus } from './subscription-status.mjs'
 import { streamCli } from './subscription-cli.mjs'
+import { planLimits } from './plan-limits.mjs'
 import { mountContext } from './agy-context.mjs'
 import { checkDeclared, liveModels, probeModel, refreshAllProviders, refreshProviderModels } from './live-models.mjs'
 import { healImages } from './image-heal.mjs'
@@ -1283,7 +1284,9 @@ export function apply(ctx) {
   bootedAt = new Date().toISOString()
   let agySupported = false
   try { mountContext(ctx); agySupported = true } catch { /* older engines cannot supply typed attachments */ }
-  const local = subscriptions({ dir: STORE_DIR, status: subscriptionStatus, run: streamCli, agySupported, getAttachments: () => ctx.get('attachments') })
+  const limits = planLimits()
+  try { ctx.effect(() => limits.listen(), 'kybernos-models: what is left of the ChatGPT plan') } catch { /* no figures: the picker says so */ }
+  const local = subscriptions({ dir: STORE_DIR, status: subscriptionStatus, run: (options) => streamCli({ ...options, onLimits: limits.claude }), agySupported, getAttachments: () => ctx.get('attachments') })
   try {
     ctx.inject(['llm'], scope => {
       try { scope.effect(() => local.mount(scope.get('llm')), 'kybernos-models: local subscriptions') } catch { /* optional on older engines */ }
@@ -1307,6 +1310,22 @@ export function apply(ctx) {
         if (kbRefused(req, res)) return
         sendJson(res, 200, await account.handle(await readBody(req)))
       }}), 'kybernos-models: ChatGPT subscription')
+      // The sign-in is asked to Claude Code once in ten minutes: the panel is opened often and each reading starts its program.
+      let plan = { at: 0, value: null }
+      const claudePlan = () => { if (Date.now() - plan.at > 600000) plan = { at: Date.now(), value: subscriptionStatus('claude-local', undefined, null).catch(() => null) }; return plan.value }
+      // The picker's « Usage » panel: the subscriptions signed in here and what is left of each. Read-only; figures only, no account detail.
+      hostCtx.effect(() => webServer.register({ kind: 'exact', path: '/kybernos-models/plan-limits', handler: async (req, res) => {
+        if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res, 405, { ok: false, error: 'method' })
+        if (kbRefused(req, res)) return
+        const [chatgpt, claude] = await Promise.all([
+          account.handle({ action: 'status' }).catch(() => null),
+          local.enabled('claude-local') ? claudePlan() : null
+        ])
+        sendJson(res, 200, { ok: true, providers: [
+          { id: 'chatgpt', connected: chatgpt?.ok === true && chatgpt.connected === true, plan: '', ...limits.read('chatgpt') },
+          { id: 'claude', connected: claude?.connected === true, plan: typeof claude?.plan === 'string' ? claude.plan : '', ...limits.read('claude') }
+        ] })
+      }}), 'kybernos-models: what is left of the subscriptions')
       // The check the engine does not make: a model declared in a LOCAL route that the server never pulled is accepted at
       // selection, and every turn then fails on the provider's own 404, with nothing said at boot. This reads the profile once,
       // a couple of seconds after the services are up, and asks the local servers only (loopback and private addresses: no

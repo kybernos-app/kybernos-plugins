@@ -111,3 +111,9 @@ body :is(.kb4-item,.kb-pin-row,.kb-pin-add,.kb4-newchat,.kb-pin-topbtn):focus-vi
 .kbmai-sidebar-title{font-size:13px;font-weight:500;color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kbmai-sidebar-actions{display:flex;gap:4px}
 .kbmai-sidebar-body{flex:1;min-height:0;overflow-y:auto;padding:14px}
+/* The message box ends where the account card of the left menu ends, 6 px from the window (owner, 2026-12-23: 24 px too high). The line under the box
+   takes room only when it says something (a usage warning, a connected app's question). A phone pins the box itself (kybernos-mobile). */
+@media (min-width:641px){
+  div:has(>[data-composer-card]+[data-composer-dock]){padding-bottom:6px!important}
+  [data-composer-dock]{min-height:0!important;padding-block:0!important}
+}
