@@ -1081,7 +1081,7 @@ window.__ModuleLoader__.load(((m) => {
       const pending = SESSION_PAGE_PENDING.get(key)
       if (pending !== undefined) return pending
       const epoch = SESSION_PAGE_EPOCH
-      const raw = Promise.resolve().then(() => appelApi('session/page', {
+      const raw = Promise.resolve().then(() => appelApi('session/events', {
         request: { address: { kind: 'session', sessionId }, throughSeq: seq, maxMessages: JOURNAL_LU }
       }))
       const request = raw.then((v) => {
