@@ -511,6 +511,10 @@ eq('binary content is not dumped into the prompt', pl('\u0000\u0001abc', 'applic
   eq('wrong version: refused', ok(cookie(secret, '127.0.0.1:3080', { version: 2 })), false)
   eq('garbage value: refused', ok('dsh-auth-' + b64u(createHash('sha256').update('127.0.0.1:3080').digest()) + '=v1.x.y'), false)
   eq('an absurdly long header is refused without work', ok('a=' + 'x'.repeat(9000)), false)
+  const many = Array.from({ length: 10 }, (_, n) => 'local' + n + '=' + 'x'.repeat(850)).join('; ') + '; '
+  eq('other loopback cookies do not invalidate this session', ok(many + cookie(secret, '127.0.0.1:3080')), true)
+  eq('other cookies cannot authorize a different port', ok(many + cookie(secret, '127.0.0.1:3081')), false)
+  eq('the aggregate still has a hard bound', ok(many + many + cookie(secret, '127.0.0.1:3080')), false)
 }
 { // an active task with no next run is an error, unless it only runs from its webhook
   const never = (mode, active, nx) => mod.kbNeverRuns({ active, schedule: { mode } }, nx)
