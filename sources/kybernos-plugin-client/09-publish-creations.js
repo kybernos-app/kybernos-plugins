@@ -598,11 +598,20 @@
     // The second menu: `current`, `counts` { id: n }, `dots` { id: 'warn' | 'bad' }, `onPick(id)`, `label`, `hook` (data-kb of each item).
     // On a phone (<=760px, agent-team-sheet.css) the list folds into one native picker that stays on top while the page scrolls under it.
     const kbV9Opt = (p, id) => h('option', { key: id, value: id }, kbV9Word(id) + (p.counts && typeof p.counts[id] === 'number' ? ' · ' + p.counts[id] : ''))
+    // A page picked in the menu starts at its top: the sheet kept the scroll of the page before, so the ones at the bottom of the menu opened without their title.
+    const kbV9NavPick = (ev, pick, id) => {
+      const from = ev !== null && ev !== undefined ? ev.currentTarget : null
+      pick(id)
+      for (let n = from !== null && from !== undefined ? from.closest('nav') : null, i = 0; n !== null && n !== undefined && i < 12; i += 1) {
+        n = n.parentElement
+        if (n !== null && n !== undefined && n.scrollTop > 0) { n.scrollTop = 0; break }
+      }
+    }
     const KbV9Nav = (p) => h('nav', { className: 'nav kb9v-nav', 'aria-label': p.label, 'data-kb': 'agent-menu' },
       h('select', { className: 'kb9v-navsel', 'data-kb': 'agent-menu-select', 'aria-label': p.label, value: p.current, onChange: (ev) => p.onPick(ev.target.value) },
         KB_V9_MENU.map((g) => g[0] === '' ? g[1].map((id) => kbV9Opt(p, id)) : h('optgroup', { key: g[0], label: kbV9Word(g[0]) }, g[1].map((id) => kbV9Opt(p, id))))),
       KB_V9_MENU.reduce((out, g) => out.concat(g[0] !== '' ? [h('div', { key: 'g-' + g[0], className: 'grp' }, kbV9Word(g[0]))] : [],
-        g[1].map((id) => h('button', { type: 'button', key: id, className: p.current === id ? 'on' : '', 'aria-current': p.current === id ? 'page' : undefined, 'data-kb': p.hook || 'agent-section', 'data-section': id, 'data-tab': typeof p.tabOf === 'function' ? p.tabOf(id) : undefined, onClick: () => p.onPick(id) },
+        g[1].map((id) => h('button', { type: 'button', key: id, className: p.current === id ? 'on' : '', 'aria-current': p.current === id ? 'page' : undefined, 'data-kb': p.hook || 'agent-section', 'data-section': id, 'data-tab': typeof p.tabOf === 'function' ? p.tabOf(id) : undefined, onClick: (ev) => kbV9NavPick(ev, p.onPick, id) },
           Icon(KB_V9_ICONS[id], 16), h('span', { className: 't' }, kbV9Word(id)),
           (p.dots !== undefined && p.dots !== null && typeof p.dots[id] === 'string' ? h('span', { className: p.dots[id] === 'bad' ? 'badd' : 'warnd', 'aria-hidden': 'true' }) : null),
           (p.counts !== undefined && p.counts !== null && typeof p.counts[id] === 'number' ? h('span', { className: 'n' }, String(p.counts[id])) : null)))), []))
@@ -732,11 +741,11 @@
           h('div', { className: 'row' }, h('span', { className: 'grow' }, h('strong', null, kbe('Same setup on every channel', 'La même chaîne sur tous les canaux')), h('span', { className: 'sub kb9v-block' }, kbe('Simplest. Turn it off to choose per channel.', 'Le plus simple. Désactive pour choisir par canal.'))),
             kbV9Switch(v.same, () => setSame(!v.same), kbe('Same setup on every channel', 'La même chaîne sur tous les canaux'), 'agent-calls-same', c.busy)),
           (v.same ? setupBtn('all', v.base, false) : null)), null, 'same', 'agent-calls-same-card'),
-        kbV9Card(kbe('Channels', 'Canaux'), kbe('{n} of {t} on', '{n} sur {t} actifs').replace('{n}', String(v.on)).replace('{t}', String(v.rows.length)),
+        kbV9Card(kbe('Channels', 'Canaux'), kbe('Allowed: {n} of {t}. Each one rings once it is connected (a site, a number).', 'Autorisés : {n} sur {t}. Chacun sonne une fois branché (un site, un numéro).').replace('{n}', String(v.on)).replace('{t}', String(v.rows.length)),
           h('div', null,
             h('div', { className: 'list' }, v.rows.map((r) => h('div', { key: r.id, className: 'it kb9v-ch ' + r.state + (r.wanted ? '' : ' off'), 'data-kb': 'agent-calls-channel', 'data-channel': r.id, 'data-state': r.state },
               h('span', { className: 'ic' }, Icon(r.icon, 16)),
-              h('span', { className: 'grow' }, h('strong', null, kbV9ChanWord(r.id)), h('span', { className: 'st9 ' + r.state }, stIcon(r.state), ' ', r.text)),
+              h('span', { className: 'grow' }, h('strong', null, kbV9ChanWord(r.id)), h('span', { className: 'st9' + (r.state === 'ok' ? '' : ' ' + r.state) }, (r.state === 'ok' ? null : [stIcon(r.state), ' ']), r.text)),
               (v.same ? null : setupBtn(r.id, r.setup, true)),
               kbV9Switch(r.on, () => flip(r.id), kbV9ChanWord(r.id), 'agent-calls-channel-toggle', c.busy || r.state === 'no')))),
             h('p', { className: 'fine' }, kbe('Text on WhatsApp and Telegram is in Kybernos Connect. The phone number and the WhatsApp number come from there too. Only the live call in the app follows the setup of its channel today; phone and WhatsApp follow it once the server routes them.', 'Le texte sur WhatsApp et Telegram est dans Kybernos Connect. Le numéro de téléphone et le numéro WhatsApp en viennent aussi. Aujourd’hui seul l’appel en direct dans l’app suit la chaîne de son canal ; le téléphone et WhatsApp la suivront quand le serveur les routera.'))), null, 'channels', 'agent-calls-channels'),

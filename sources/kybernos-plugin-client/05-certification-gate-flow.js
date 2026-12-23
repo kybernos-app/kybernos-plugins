@@ -388,11 +388,11 @@ const kbRunCardFigures = (history, sums) => {
 
 /**
  * The last ten runs of an automation as bars, oldest on the left, for the list: { bars: ['ok' | 'bad', ...], pct }. A run is bad when the
- * history says so (the journals are not read for a list); `pct` is the share of those runs that are not bad, null when there is no run.
+ * history says so, or its journal when it was read (`sums`); `pct` is the share of those runs that are not bad, null when there is no run.
  */
-const kbRunBars = (history) => {
+const kbRunBars = (history, sums) => {
   const runs = kbRunsOf(history).slice(0, 10)
-  const bars = runs.map((r) => (kbRunState(r, undefined) === 'failed' ? 'bad' : 'ok')).reverse()
+  const bars = runs.map((r) => (kbRunState(r, r.sessionId !== null && sums !== null && typeof sums === 'object' ? sums[r.sessionId] : undefined) === 'failed' ? 'bad' : 'ok')).reverse()
   const bad = bars.filter((b) => b === 'bad').length
   return { bars, pct: runs.length === 0 ? null : Math.round(((runs.length - bad) / runs.length) * 100) }
 }

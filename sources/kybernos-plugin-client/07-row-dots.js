@@ -546,6 +546,8 @@ return {
     const uiWorkspaceSvc = ctx.get('uiWorkspace')
     // ── Démarrage d'une session neuve par le shell (rc.2)
     // `startSession()` SANS argument peut ne rien faire : aucune session
+    /** The workspace the host makes for the runs of the automations (automation-workspace.mjs), or the door for the missions given to Kaby: a chat the person starts never lands there by itself. */
+    const kbIsRunsWorkspace = (ws) => ws !== null && typeof ws === 'object' && Object.values(ws).some((v) => typeof v === 'string' && /[\\/]kybernos[\\/](?:automations|door)(?:[\\/]|$)/.test(v))
     const kbCurrentWorkspaceId = () => {
       try {
         if (uiWorkspaceSvc === null || uiWorkspaceSvc === undefined) return null
@@ -555,7 +557,7 @@ return {
         const curSid = (slist !== null && slist !== undefined && typeof slist.current === 'string' && slist.current !== '') ? slist.current : null
         if (curSid === null) return null
         const holder = items.find((it) => it !== null && typeof it === 'object' && typeof it.workspaceId === 'string' && it.workspaceId !== '' && Array.isArray(it.sessionIds) === true && it.sessionIds.indexOf(curSid) >= 0)
-        return (holder !== undefined && holder !== null && typeof holder.workspaceId === 'string') ? holder.workspaceId : null
+        return (holder !== undefined && holder !== null && typeof holder.workspaceId === 'string' && kbIsRunsWorkspace(holder) !== true) ? holder.workspaceId : null
       } catch (e) { return null }
     }
     const kbShellStartSession = () => {
@@ -570,6 +572,7 @@ return {
         let topT = -Infinity
         for (const it of items) {
           if (it === null || typeof it !== 'object' || typeof it.workspaceId !== 'string' || it.workspaceId.length === 0) continue
+          if (kbIsRunsWorkspace(it) === true && items.length > 1) continue
           let latest = -Infinity
           const sids = Array.isArray(it.sessionIds) === true ? it.sessionIds : []
           for (const sid of sids) {

@@ -50,14 +50,14 @@
       const calls = c.data !== null ? kbV9Calls(c.data, p.callAgent) : null
       const acts = Array.isArray(st.acts) ? st.acts.slice().sort((a, b) => String(b.time || b.at || '').localeCompare(String(a.time || a.at || ''))) : null
       const vals = Object.assign({
-        calls: calls === null ? '—' : kbe('{n} of {t} channels on', '{n} sur {t} canaux actifs').replace('{n}', String(calls.on)).replace('{t}', String(calls.rows.length)),
+        calls: calls === null ? '—' : kbe('{n} of {t} channels allowed', '{n} sur {t} canaux autorisés').replace('{n}', String(calls.on)).replace('{t}', String(calls.rows.length)),
         connect: st.conns === null ? kbe('Kybernos Connect not here', 'Kybernos Connect absent') : kbPlural(st.conns, 'connection'),
         widget: kbe('Not on a website yet', 'Pas encore sur un site'),
         quality: st.approval === undefined ? kbe('Not measured yet', 'Pas encore mesurée') : (st.approval === null ? kbe('Not measured yet', 'Pas encore mesurée') : kbe('{p} % approval', '{p} % d’approbation').replace('{p}', String(st.approval))),
         conversations: acts === null ? '—' : (acts.length === 0 ? kbe('None yet', 'Aucune pour l’instant') : kbe('{t} in the CRM · {n} to handle', '{t} dans le CRM · {n} à traiter').replace('{t}', String(acts.length)).replace('{n}', String(acts.filter((x) => x.unhandled === true).length)))
       }, p.values || {})
       const voice = typeof p.voice === 'string' && p.voice !== '' ? p.voice : kbe('the app voice', 'la voix de l’app')
-      const sub = [p.kindWord, kbe('voice {v}', 'voix {v}').replace('{v}', voice), (calls !== null ? kbPlural(calls.on, kbe('call channel', 'canal d’appel'), kbe('call channels', 'canaux d’appel')) : null), (st.conns !== null ? kbPlural(st.conns, 'connection') : null)].filter((x) => typeof x === 'string' && x !== '').join(' · ')
+      const sub = [p.kindWord, kbe('voice {v}', 'voix {v}').replace('{v}', voice), (calls !== null ? kbPlural(calls.on, kbe('call channel allowed', 'canal d’appel autorisé'), kbe('call channels allowed', 'canaux d’appel autorisés')) : null), (st.conns !== null ? kbPlural(st.conns, 'connection') : null)].filter((x) => typeof x === 'string' && x !== '').join(' · ')
       const faces = Array.isArray(p.faces) ? p.faces : []
       const tile = (t) => h('button', { type: 'button', key: t[0], className: 'tilecard', 'data-kb': 'agent-overview-tile', 'data-go': t[0], onClick: () => p.onGo(t[0]) },
         h('span', { className: 'h' }, Icon(t[1]), h('span', { className: 'grow' }, kbV9Word(t[0])), Icon('chevronRight', 14)),

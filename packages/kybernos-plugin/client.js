@@ -5345,6 +5345,12 @@ const KB_TASK_ERRORS = {
   'approval required': 'tasks.err.approval',
 }
 const kbTaskError = (message, tr) => (Object.prototype.hasOwnProperty.call(KB_TASK_ERRORS, message) === true ? tr(KB_TASK_ERRORS[message]) : String(message))
+// Why a run failed, in the person's words where the engine's own sentence is a code (« Provider is not configured: openai-codex »).
+const kbRunWhy = (message, tr) => {
+  const text = String(message || '')
+  const m = /provider is not configured:?\s*([\w.-]+)?/i.exec(text)
+  return m === null ? text : tr('tasks.why.provider').replace('{name}', () => m[1] || '?')
+}
 // KB-TASKS-CLIENT-END
 // KB-AUTOBOARD-BEGIN
 // The Automations board (the Columns and Calendar views): its pure part, tested by test-automation-board.mjs, which
@@ -6004,11 +6010,11 @@ const kbRunCardFigures = (history, sums) => {
 
 /**
  * The last ten runs of an automation as bars, oldest on the left, for the list: { bars: ['ok' | 'bad', ...], pct }. A run is bad when the
- * history says so (the journals are not read for a list); `pct` is the share of those runs that are not bad, null when there is no run.
+ * history says so, or its journal when it was read (`sums`); `pct` is the share of those runs that are not bad, null when there is no run.
  */
-const kbRunBars = (history) => {
+const kbRunBars = (history, sums) => {
   const runs = kbRunsOf(history).slice(0, 10)
-  const bars = runs.map((r) => (kbRunState(r, undefined) === 'failed' ? 'bad' : 'ok')).reverse()
+  const bars = runs.map((r) => (kbRunState(r, r.sessionId !== null && sums !== null && typeof sums === 'object' ? sums[r.sessionId] : undefined) === 'failed' ? 'bad' : 'ok')).reverse()
   const bad = bars.filter((b) => b === 'bad').length
   return { bars, pct: runs.length === 0 ? null : Math.round(((runs.length - bad) / runs.length) * 100) }
 }
@@ -9307,6 +9313,8 @@ return {
     const uiWorkspaceSvc = ctx.get('uiWorkspace')
     // ── Démarrage d'une session neuve par le shell (rc.2)
     // `startSession()` SANS argument peut ne rien faire : aucune session
+    /** The workspace the host makes for the runs of the automations (automation-workspace.mjs), or the door for the missions given to Kaby: a chat the person starts never lands there by itself. */
+    const kbIsRunsWorkspace = (ws) => ws !== null && typeof ws === 'object' && Object.values(ws).some((v) => typeof v === 'string' && /[\\/]kybernos[\\/](?:automations|door)(?:[\\/]|$)/.test(v))
     const kbCurrentWorkspaceId = () => {
       try {
         if (uiWorkspaceSvc === null || uiWorkspaceSvc === undefined) return null
@@ -9316,7 +9324,7 @@ return {
         const curSid = (slist !== null && slist !== undefined && typeof slist.current === 'string' && slist.current !== '') ? slist.current : null
         if (curSid === null) return null
         const holder = items.find((it) => it !== null && typeof it === 'object' && typeof it.workspaceId === 'string' && it.workspaceId !== '' && Array.isArray(it.sessionIds) === true && it.sessionIds.indexOf(curSid) >= 0)
-        return (holder !== undefined && holder !== null && typeof holder.workspaceId === 'string') ? holder.workspaceId : null
+        return (holder !== undefined && holder !== null && typeof holder.workspaceId === 'string' && kbIsRunsWorkspace(holder) !== true) ? holder.workspaceId : null
       } catch (e) { return null }
     }
     const kbShellStartSession = () => {
@@ -9331,6 +9339,7 @@ return {
         let topT = -Infinity
         for (const it of items) {
           if (it === null || typeof it !== 'object' || typeof it.workspaceId !== 'string' || it.workspaceId.length === 0) continue
+          if (kbIsRunsWorkspace(it) === true && items.length > 1) continue
           let latest = -Infinity
           const sids = Array.isArray(it.sessionIds) === true ? it.sessionIds : []
           for (const sid of sids) {
@@ -12016,11 +12025,20 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     // The second menu: `current`, `counts` { id: n }, `dots` { id: 'warn' | 'bad' }, `onPick(id)`, `label`, `hook` (data-kb of each item).
     // On a phone (<=760px, agent-team-sheet.css) the list folds into one native picker that stays on top while the page scrolls under it.
     const kbV9Opt = (p, id) => h('option', { key: id, value: id }, kbV9Word(id) + (p.counts && typeof p.counts[id] === 'number' ? ' · ' + p.counts[id] : ''))
+    // A page picked in the menu starts at its top: the sheet kept the scroll of the page before, so the ones at the bottom of the menu opened without their title.
+    const kbV9NavPick = (ev, pick, id) => {
+      const from = ev !== null && ev !== undefined ? ev.currentTarget : null
+      pick(id)
+      for (let n = from !== null && from !== undefined ? from.closest('nav') : null, i = 0; n !== null && n !== undefined && i < 12; i += 1) {
+        n = n.parentElement
+        if (n !== null && n !== undefined && n.scrollTop > 0) { n.scrollTop = 0; break }
+      }
+    }
     const KbV9Nav = (p) => h('nav', { className: 'nav kb9v-nav', 'aria-label': p.label, 'data-kb': 'agent-menu' },
       h('select', { className: 'kb9v-navsel', 'data-kb': 'agent-menu-select', 'aria-label': p.label, value: p.current, onChange: (ev) => p.onPick(ev.target.value) },
         KB_V9_MENU.map((g) => g[0] === '' ? g[1].map((id) => kbV9Opt(p, id)) : h('optgroup', { key: g[0], label: kbV9Word(g[0]) }, g[1].map((id) => kbV9Opt(p, id))))),
       KB_V9_MENU.reduce((out, g) => out.concat(g[0] !== '' ? [h('div', { key: 'g-' + g[0], className: 'grp' }, kbV9Word(g[0]))] : [],
-        g[1].map((id) => h('button', { type: 'button', key: id, className: p.current === id ? 'on' : '', 'aria-current': p.current === id ? 'page' : undefined, 'data-kb': p.hook || 'agent-section', 'data-section': id, 'data-tab': typeof p.tabOf === 'function' ? p.tabOf(id) : undefined, onClick: () => p.onPick(id) },
+        g[1].map((id) => h('button', { type: 'button', key: id, className: p.current === id ? 'on' : '', 'aria-current': p.current === id ? 'page' : undefined, 'data-kb': p.hook || 'agent-section', 'data-section': id, 'data-tab': typeof p.tabOf === 'function' ? p.tabOf(id) : undefined, onClick: (ev) => kbV9NavPick(ev, p.onPick, id) },
           Icon(KB_V9_ICONS[id], 16), h('span', { className: 't' }, kbV9Word(id)),
           (p.dots !== undefined && p.dots !== null && typeof p.dots[id] === 'string' ? h('span', { className: p.dots[id] === 'bad' ? 'badd' : 'warnd', 'aria-hidden': 'true' }) : null),
           (p.counts !== undefined && p.counts !== null && typeof p.counts[id] === 'number' ? h('span', { className: 'n' }, String(p.counts[id])) : null)))), []))
@@ -12150,11 +12168,11 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           h('div', { className: 'row' }, h('span', { className: 'grow' }, h('strong', null, kbe('Same setup on every channel', 'La même chaîne sur tous les canaux')), h('span', { className: 'sub kb9v-block' }, kbe('Simplest. Turn it off to choose per channel.', 'Le plus simple. Désactive pour choisir par canal.'))),
             kbV9Switch(v.same, () => setSame(!v.same), kbe('Same setup on every channel', 'La même chaîne sur tous les canaux'), 'agent-calls-same', c.busy)),
           (v.same ? setupBtn('all', v.base, false) : null)), null, 'same', 'agent-calls-same-card'),
-        kbV9Card(kbe('Channels', 'Canaux'), kbe('{n} of {t} on', '{n} sur {t} actifs').replace('{n}', String(v.on)).replace('{t}', String(v.rows.length)),
+        kbV9Card(kbe('Channels', 'Canaux'), kbe('Allowed: {n} of {t}. Each one rings once it is connected (a site, a number).', 'Autorisés : {n} sur {t}. Chacun sonne une fois branché (un site, un numéro).').replace('{n}', String(v.on)).replace('{t}', String(v.rows.length)),
           h('div', null,
             h('div', { className: 'list' }, v.rows.map((r) => h('div', { key: r.id, className: 'it kb9v-ch ' + r.state + (r.wanted ? '' : ' off'), 'data-kb': 'agent-calls-channel', 'data-channel': r.id, 'data-state': r.state },
               h('span', { className: 'ic' }, Icon(r.icon, 16)),
-              h('span', { className: 'grow' }, h('strong', null, kbV9ChanWord(r.id)), h('span', { className: 'st9 ' + r.state }, stIcon(r.state), ' ', r.text)),
+              h('span', { className: 'grow' }, h('strong', null, kbV9ChanWord(r.id)), h('span', { className: 'st9' + (r.state === 'ok' ? '' : ' ' + r.state) }, (r.state === 'ok' ? null : [stIcon(r.state), ' ']), r.text)),
               (v.same ? null : setupBtn(r.id, r.setup, true)),
               kbV9Switch(r.on, () => flip(r.id), kbV9ChanWord(r.id), 'agent-calls-channel-toggle', c.busy || r.state === 'no')))),
             h('p', { className: 'fine' }, kbe('Text on WhatsApp and Telegram is in Kybernos Connect. The phone number and the WhatsApp number come from there too. Only the live call in the app follows the setup of its channel today; phone and WhatsApp follow it once the server routes them.', 'Le texte sur WhatsApp et Telegram est dans Kybernos Connect. Le numéro de téléphone et le numéro WhatsApp en viennent aussi. Aujourd’hui seul l’appel en direct dans l’app suit la chaîne de son canal ; le téléphone et WhatsApp la suivront quand le serveur les routera.'))), null, 'channels', 'agent-calls-channels'),
@@ -12236,14 +12254,14 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const calls = c.data !== null ? kbV9Calls(c.data, p.callAgent) : null
       const acts = Array.isArray(st.acts) ? st.acts.slice().sort((a, b) => String(b.time || b.at || '').localeCompare(String(a.time || a.at || ''))) : null
       const vals = Object.assign({
-        calls: calls === null ? '—' : kbe('{n} of {t} channels on', '{n} sur {t} canaux actifs').replace('{n}', String(calls.on)).replace('{t}', String(calls.rows.length)),
+        calls: calls === null ? '—' : kbe('{n} of {t} channels allowed', '{n} sur {t} canaux autorisés').replace('{n}', String(calls.on)).replace('{t}', String(calls.rows.length)),
         connect: st.conns === null ? kbe('Kybernos Connect not here', 'Kybernos Connect absent') : kbPlural(st.conns, 'connection'),
         widget: kbe('Not on a website yet', 'Pas encore sur un site'),
         quality: st.approval === undefined ? kbe('Not measured yet', 'Pas encore mesurée') : (st.approval === null ? kbe('Not measured yet', 'Pas encore mesurée') : kbe('{p} % approval', '{p} % d’approbation').replace('{p}', String(st.approval))),
         conversations: acts === null ? '—' : (acts.length === 0 ? kbe('None yet', 'Aucune pour l’instant') : kbe('{t} in the CRM · {n} to handle', '{t} dans le CRM · {n} à traiter').replace('{t}', String(acts.length)).replace('{n}', String(acts.filter((x) => x.unhandled === true).length)))
       }, p.values || {})
       const voice = typeof p.voice === 'string' && p.voice !== '' ? p.voice : kbe('the app voice', 'la voix de l’app')
-      const sub = [p.kindWord, kbe('voice {v}', 'voix {v}').replace('{v}', voice), (calls !== null ? kbPlural(calls.on, kbe('call channel', 'canal d’appel'), kbe('call channels', 'canaux d’appel')) : null), (st.conns !== null ? kbPlural(st.conns, 'connection') : null)].filter((x) => typeof x === 'string' && x !== '').join(' · ')
+      const sub = [p.kindWord, kbe('voice {v}', 'voix {v}').replace('{v}', voice), (calls !== null ? kbPlural(calls.on, kbe('call channel allowed', 'canal d’appel autorisé'), kbe('call channels allowed', 'canaux d’appel autorisés')) : null), (st.conns !== null ? kbPlural(st.conns, 'connection') : null)].filter((x) => typeof x === 'string' && x !== '').join(' · ')
       const faces = Array.isArray(p.faces) ? p.faces : []
       const tile = (t) => h('button', { type: 'button', key: t[0], className: 'tilecard', 'data-kb': 'agent-overview-tile', 'data-go': t[0], onClick: () => p.onGo(t[0]) },
         h('span', { className: 'h' }, Icon(t[1]), h('span', { className: 'grow' }, kbV9Word(t[0])), Icon('chevronRight', 14)),
@@ -26102,7 +26120,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const stats = kbRunStats(runs, sums)
       const model = sel !== null && Array.isArray(sel.models) === true && sel.models.length > 0 ? sel.models[0] : null
       const durOf = (s) => kbRunFmtDur(s !== null ? s.durationMs : null)
-      const failNote = selRun.status === 'error' && selRun.error !== null ? h('div', { className: 'kbrn-xerr' }, selRun.error) : null
+      const failNote = selRun.status === 'error' && selRun.error !== null ? h('div', { className: 'kbrn-xerr' }, kbRunWhy(selRun.error, kbt)) : null
       const openChat = selId !== null ? h('button', { type: 'button', className: 'kba-btn', onClick: () => props.onOpenChat(selId) }, kbt('tasks.sessions.openchat') + ' ›') : null
       const readNote = sel === null && selId !== null ? h('div', { className: 'kba-hint' }, kbt('tasks.runs.noread')) : null
 
@@ -26719,7 +26737,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           return kbt(it.live !== null && it.live.waiting === 'plan-review' ? 'tasks.board.st.plan' : 'tasks.board.st.question')
         }
         if (it.state === 'running') return kbt('tasks.board.st.running')
-        if (it.state === 'failed') { const why = kbClip160(it.error); return why !== '' ? kbt('tasks.board.st.failed').replace('{why}', why) : kbt('tasks.board.st.failed.plain') }
+        if (it.state === 'failed') { const why = kbClip160(kbRunWhy(it.error, kbt)); return why !== '' ? kbt('tasks.board.st.failed').replace('{why}', why) : kbt('tasks.board.st.failed.plain') }
         if (it.state === 'ended') return kbt('tasks.board.st.ended')
         if (it.state === 'stopped') return kbt('tasks.board.st.stopped')
         if (it.state === 'started') return kbt('tasks.board.st.started')
@@ -28044,6 +28062,11 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const loadErrPair = React.useState(null)
       const loadErr = loadErrPair[0]
       const setLoadErr = loadErrPair[1]
+      // What the journal of the newest run of each automation says: a run that started and then failed is « ok » in the history, and never on this page.
+      const listSumPair = React.useState(() => { const o = {}; kbRunsCache.forEach((v, k) => { o[k] = v }); return o })
+      const listSums = listSumPair[0]
+      const listRunIds = (Array.isArray(tasks) ? tasks : []).map((t) => { const r = kbRunsOf(t !== null && typeof t === 'object' ? t.history : null)[0]; return r !== undefined ? r.sessionId : null }).filter((x) => x !== null)
+      React.useEffect(() => kbRunsRead(listRunIds, (add) => listSumPair[1]((prev) => Object.assign({}, prev, add))), [listRunIds.join(',')])
       // The computer's load, for the banner: an automation held back by the cap is not a stopped scheduler.
       const machineLoadPair = React.useState(null)
       React.useEffect(() => {
@@ -28472,7 +28495,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         const cloudBad = cloudLinked === true && kbwRunBad(kbwRunLast(cloudRunsPair[0][t.cloud.computerId], t.id)) === true
         const cloudWait = cloudLinked === true && kbwPending(cloudAsksPair[0][t.cloud.computerId], t.id).length > 0
         const cloudHist = cloudLinked === true ? kbwHistoryOf(cloudRunsPair[0][t.cloud.computerId], t.id) : null
-        const failed = (last !== null && last.status === 'error') || cloudBad === true
+        const newest = kbRunsOf(t.history)[0]
+        const failed = (last !== null && last.status === 'error') || cloudBad === true || (cloudLinked !== true && newest !== undefined && newest.sessionId !== null && kbRunState(newest, listSums[newest.sessionId]) === 'failed')
         let lastLabel = kbt('tasks.no.session')
         let lastCls = ''
         if (runIds.indexOf(t.id) >= 0) { lastLabel = kbt('tasks.board.chip.running'); lastCls = 'run' }
@@ -28481,11 +28505,11 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         else if (t.active === false) { lastLabel = kbt('tasks.paused'); lastCls = '' }
         else if (failed) { lastLabel = kbt('tasks.failed.at').replace('{when}', kbWhenOf(last.at)); lastCls = 'fail' }
         else if (lastLine !== null && lastLine.status === 'skipped') { lastLabel = kbt(lastLine.error === 'approval required' ? 'tasks.skipped.approval' : 'tasks.skipped.at').replace('{when}', kbWhenOf(lastLine.at)); lastCls = 'fail' }
-        else if (t.lastRun !== null && t.lastRun !== undefined) { lastLabel = kbWhenOf(t.lastRun) + ' \u00b7 ok'; lastCls = 'ok' }
+        else if (t.lastRun !== null && t.lastRun !== undefined) { lastLabel = kbWhenOf(t.lastRun) + ' \u00b7 ' + kbt('tasks.list.ok'); lastCls = 'ok' }
         const parts = kbTriggerParts(t, kbt, kbBoardLocale(), kbMachineTz())
         return {
           id: t.id, name: kbCoreName(t, kbTplPick) || t.id, core: kbCoreOf(t) !== null, team: kbTaskWho(t, kbt) + (t.cloud !== null && t.cloud !== undefined && typeof t.cloud === 'object' ? ' \u00b7 ' + kbt('kbwr.row.sub').replace('{name}', () => String(t.cloud.name)) : '') + (kbtaRowMark(t) !== '' ? ' · ' + kbtaRowMark(t) : ''), trigger: parts.label, tip: parts.tip, hooked: parts.hooked, active: t.active !== false,
-          sessions: cloudHist !== null ? cloudHist.length : hist.filter((e) => e !== null && typeof e === 'object' && e.status !== 'trial' && e.status !== 'skipped').length, succ: kbRunBars(cloudHist !== null ? cloudHist : t.history), lastLabel: lastLabel, lastCls: lastCls, failed: failed === true || t.pendingFire === true, _t: t,
+          sessions: cloudHist !== null ? cloudHist.length : hist.filter((e) => e !== null && typeof e === 'object' && e.status !== 'trial' && e.status !== 'skipped').length, succ: kbRunBars(cloudHist !== null ? cloudHist : t.history, listSums), lastLabel: lastLabel, lastCls: lastCls, failed: failed === true || t.pendingFire === true, _t: t,
           weight: kbLdRowWeight(machineLoadPair[0], t, runIds.indexOf(t.id) >= 0, Date.now()),
         }
       })
@@ -39967,6 +39991,7 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       if (a === undefined || a === null) return []
       const row = (id, label, run) => ({ id, label, icon: { key: KB_FOLD_ICON_PREFIX + id }, run: () => { run() } })
       const out = [row('pin', t(a.pinned() === true ? 'kbfold.unpin' : 'kbfold.pin'), a.pin), row('rename', t('kbfold.rename'), a.rename)]
+      if (typeof a.archive === 'function') out.push(row('archive', t('kbfold.archive'), a.archive))
       if (wide === true) out.push(row('toggle', t(a.open() === true ? 'kbfold.hide' : 'kbfold.show'), a.toggle))
       return out
     }
@@ -39978,6 +40003,7 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       const key = props !== undefined && props !== null && props.icon !== undefined && props.icon !== null && typeof props.icon.key === 'string' ? props.icon.key : ''
       if (key === KB_FOLD_ICON_PREFIX + 'pin') return kbFoldPinIcon(18)
       if (key === KB_FOLD_ICON_PREFIX + 'rename') return Icon('pencil', 18)
+      if (key === KB_FOLD_ICON_PREFIX + 'archive') return h('svg', { width: 18, height: 18, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' }, KB_PINS_GLYPHS.archive.stroke.map((d, i) => h('path', { key: i, d })))
       // the mark the line under the three rows is drawn from (style below)
       return h('span', { 'data-kb': 'fold-last', style: { display: 'contents' } }, Icon('cardLines', 18))
     }
@@ -40037,6 +40063,7 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
           pin: () => { if (live.current !== null) live.current.pin() },
           // after the menu has closed and given the focus back, so the field keeps it
           rename: () => { setTimeout(() => { if (live.current !== null) live.current.rename() }, 120) },
+          archive: () => { kbPinsArchive(sessionId) },
           toggle: () => { if (live.current !== null) live.current.toggle() },
         }
         kbFoldActions.set(key, actions)
@@ -40136,7 +40163,7 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
         if (menus === null || menus === undefined || typeof menus.register !== 'function') return
         scope.effect(() => {
           const icons = []
-          for (const id of ['pin', 'rename', 'toggle']) {
+          for (const id of ['pin', 'rename', 'archive', 'toggle']) {
             const key = KB_FOLD_ICON_PREFIX + id
             try { icons.push(scope.slots.inject('contextMenu.icon', () => scope.slots.register({ name: 'contextMenu.icon', key }, KbFoldMenuIcon))) } catch (e) { /* the row shows without its icon */ }
           }
@@ -40200,6 +40227,9 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
 [role="menu"] [role="menuitem"]:has([data-kb="fold-last"]){position:relative;margin-bottom:6.5px}
 [role="menu"] [role="menuitem"]:has([data-kb="fold-last"])::after{content:"";position:absolute;inset-inline:8px;bottom:-3.5px;border-top:.5px solid var(--dsw-alias-border-l2)}
 @media (max-width:700px){.kbfold-root{display:none}}
+/* Two of the engine's own rows are for whoever debugs it (the raw log, the second of its export's two, and the session's ID): in this menu they are drawn in the Creator mode only. */
+html:not([data-kb-mode-pref="creator"]) [role="menu"]:has([data-kb="fold-last"]) :has(>[role="menuitem"] [data-plugin="@deepseek-ai/dsh-session-log-export"])+:has(>[role="menuitem"] [data-plugin="@deepseek-ai/dsh-session-log-export"]),
+html:not([data-kb-mode-pref="creator"]) [role="menu"]:has([data-kb="fold-last"]) :has(>[role="menuitem"] [data-plugin="@deepseek-ai/dsh-client-ui-workspace"]){display:none}
 `), 'kybers: styles chat header toggle')
     // ── Chip « Équipes » : popover S1 de la maquette Crew v2 (plan WP1)
     // Source : GET /kybernos/calls (dérivation pure du journal, côté host).

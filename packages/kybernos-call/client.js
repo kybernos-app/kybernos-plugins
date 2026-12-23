@@ -1570,11 +1570,12 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
       const addCallTools = (reg) => {
         if (reg === undefined || reg === null || typeof reg.add !== 'function') return () => {}
         const off = [
-          reg.add({ id: 'call-video', order: 12, icon: 'video', available: wide, label: () => (headerStatus.provider === 'none' ? kt('Appel vidéo (clé manquante)', 'Video call (key missing)') : kt('Appel vidéo', 'Video call')),
+          // a call that cannot start is not offered: « Call settings » below says what is missing
+          reg.add({ id: 'call-video', order: 12, icon: 'video', available: () => wide() && headerStatus.provider !== 'none', label: () => kt('Appel vidéo', 'Video call'),
             run: (o) => { if (headerStatus.provider === 'none') { openSetup(); return { ok: false, note: videoTipOf(true) } } void startCall(o !== null && o !== undefined && typeof o.sessionId === 'string' ? o.sessionId : null, 'video'); return null } }),
           reg.add({ id: 'call-setup', order: 13, icon: 'sliders', available: wide, label: () => kt('Réglages des appels…', 'Call settings…'), run: () => { openSetup(); return null } }),
           // The meeting assistant listens on this Mac: a wide screen only, like the rows above.
-          reg.add({ id: 'call-meeting', order: 14, icon: 'ear', available: wide, label: () => kt('Assistant de réunion…', 'Meeting assistant…'),
+          reg.add({ id: 'call-meeting', order: 14, icon: ['M6 8.5a6.5 6.5 0 1 1 13 0c0 6-6 6-6 10a3.5 3.5 0 1 1-7 0', 'M15 8.5a2.5 2.5 0 0 0-5 0v1a2 2 0 1 1 0 4'], available: wide, label: () => kt('Assistant de réunion…', 'Meeting assistant…'),
             run: (o) => { void openMeeting(o !== null && o !== undefined && typeof o.sessionId === 'string' ? o.sessionId : null); return null } })
         ]
         return () => { for (const f of off) { try { f() } catch (e) { /* gone */ } } }

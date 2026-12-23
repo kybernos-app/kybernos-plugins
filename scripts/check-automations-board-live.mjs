@@ -256,7 +256,7 @@ try {
   console.log('\n── Columns ──')
   check('Columns opens', (await view('columns')) === true && (await poll(() => q('[data-kb="board-columns"]'))) === 1)
   check('four columns: Upcoming, Running, To approve, Done', JSON.stringify(await attrs('[data-kb="board-col"]', 'data-col')) === JSON.stringify(['upcoming', 'running', 'approve', 'done']))
-  check('the titles are the page\'s words', JSON.stringify(await texts('[data-kb="board-col"] h3').then((a) => a.map((t) => t.replace(/\s*\d+$/, '')))) === JSON.stringify(['Upcoming', 'Running', 'To approve', 'Done, last 7 days']), await texts('[data-kb="board-col"] h3'))
+  check('the titles are the page\'s words', JSON.stringify(await texts('[data-kb="board-col"] h3').then((a) => a.map((t) => t.replace(/\s*\d+$/, '')))) === JSON.stringify(['Upcoming', 'Running', 'Needs you', 'Done, last 7 days']), await texts('[data-kb="board-col"] h3'))
   const cardsOf = async (col) => JSON.parse(await val(`JSON.stringify(Array.from(document.querySelectorAll('[data-kb="board-card"][data-col="${col}"]')).map((c) => ({ task: c.dataset.task, state: c.dataset.state })))`))
   const snapBefore = Object.fromEntries(SCHEDULED.map((id) => [id, nextOf(id)]))
   const up = await cardsOf('upcoming')
@@ -415,7 +415,7 @@ try {
 
   console.log('\n── French ──')
   await val(`localStorage.setItem('kybernos.theme.lang', 'kybernos')`)
-  check('Columns in French', (await reloadAndOpen()) === true && (await poll(() => q('[data-kb="board-columns"]'))) === 1 && JSON.stringify((await texts('[data-kb="board-col"] h3')).map((t) => t.replace(/\s*\d+$/, ''))) === JSON.stringify(['À venir', 'En cours', 'À valider', 'Terminées, 7 jours']), await texts('[data-kb="board-col"] h3'))
+  check('Columns in French', (await reloadAndOpen()) === true && (await poll(() => q('[data-kb="board-columns"]'))) === 1 && JSON.stringify((await texts('[data-kb="board-col"] h3')).map((t) => t.replace(/\s*\d+$/, ''))) === JSON.stringify(['À venir', 'En cours', 'À toi', 'Terminées, 7 jours']), await texts('[data-kb="board-col"] h3'))
   check('...the views, the actions, the footnote', JSON.stringify(await texts('[data-kb^="view-"]')) === JSON.stringify(['Colonnes', 'Calendrier', 'Cartes', 'Liste']) && /Lancer maintenant/.test(await val(`document.querySelector('[data-kb="board-columns"]').innerText`)) && /en pause n’apparaît pas ici/.test(await val(`document.querySelector('[data-kb="board-columns"]').innerText`)))
   await shot('automations-columns-fr')
   check('the calendar in French (days, title)', (await view('calendar')) === true && (await poll(() => q('[data-kb="board-week"]'))) === 1 && /lun\./.test(await val(`document.querySelector('[data-kb="board-week"]').innerText`)) && /octobre|novembre|décembre|septembre|janvier/.test(await val(`document.querySelector('[data-kb="board-title"]').innerText`)))

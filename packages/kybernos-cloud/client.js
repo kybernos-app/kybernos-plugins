@@ -4609,7 +4609,8 @@ ${PADLOCK_CSS}
               h('span', { className: 'kbfp-wstxt' },
                 h('span', { className: 'kbfp-wsname' }, r.name || t('none')),
                 h('span', { className: 'kbfp-wssub' }, r.sub !== '' ? r.sub : (r.current === true ? t('spaceMark') : ''))),
-              r.percent !== null
+              // The bar compares the spaces: with a single one it only contradicted the budget line right under it (a 24 h window against a month, no word saying so).
+              r.percent !== null && rows.length > 1
                 ? h('span', { className: 'kbfp-use kbfp-wsuse', 'data-level': r.level, 'data-kb': 'space-usage', 'data-percent': String(r.percent), title: r.title, role: 'img', 'aria-label': quotaFill(t('winUsed'), { pct: r.percent }) },
                   h('span', { className: 'kbfp-usepct' }, r.percent + '%'),
                   h('span', { className: 'kbfp-usebar', 'aria-hidden': 'true' }, h('span', { className: 'kbfp-usefill', style: { width: r.percent + '%' } })))
@@ -5985,7 +5986,8 @@ ${PADLOCK_CSS}
               planCard,
               upgradeEntry ? entree('upgrade', h(UpgradeIcon, { size: 18 }), t('menuPlanCta'), teamCard ? props.onUpgradePage : props.onUpgrade, teamCard ? { ext: true } : undefined) : null,
               // "Teams settings" = the former "Workspace settings" (same action).
-              entree('space-settings', h(BuildingIcon, { size: 18 }), t('menuTeamsSettings'), props.onSpace, { ext: true })),
+              // Only in a team: a person alone has no team to set up.
+              card.team === true ? entree('space-settings', h(BuildingIcon, { size: 18 }), t('menuTeamsSettings'), props.onSpace, { ext: true }) : null),
             h('div', { className: 'kbfp-msep' }),
             // V1-07 (video review): one block per family, and an arrow wherever the entry LEAVES DSH. Team settings and Upgrade
             // open the server's web console (`ouvrirAppli` → `openAccountPage`) and carry it; Account and Referral open their

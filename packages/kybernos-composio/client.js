@@ -500,6 +500,7 @@ window.__ModuleLoader__.load(((m) => {
       'kb.cp.gate.key.save': { fr: 'Enregistrer et connecter', en: 'Save and connect' },
       'kb.cp.gate.key.checking': { fr: 'Vérification chez Composio…', en: 'Checking with Composio…' },
       'kb.cp.gate.key.note': { fr: 'Ouvre dashboard.composio.dev et connecte-toi (compte gratuit), puis copie la clé. Elle reste sur cette machine.', en: 'Open dashboard.composio.dev and sign in (free account), then copy the key. It stays on this machine.' },
+      'kb.cp.gate.key.noapps': { fr: 'Ton compte Kybernos est bien relié, mais il ne propose pas encore les connexions d’apps ici. En attendant, une clé Composio (gratuite) permet de les connecter : elle reste sur cet ordinateur.', en: 'Your Kybernos account is linked, but it does not offer app connections here yet. Until then a Composio key (free) connects them: it stays on this computer.' },
       'kb.cp.gate.key.only': { fr: 'Pour connecter une app, colle ta clé Composio : elle reste sur cette machine.', en: 'To connect an app, paste your Composio key: it stays on this machine.' },
       'kb.cp.sess.anon': { fr: 'Sans compte', en: 'Not signed in' },
       'kb.cp.sess.kc': { fr: 'Compte Kybernos', en: 'Kybernos account' },
@@ -1029,7 +1030,7 @@ window.__ModuleLoader__.load(((m) => {
     const kbCpCloudView = (r) => {
       const j = r !== null && r !== undefined ? r.json : null
       if (r === null || r === undefined || r.status !== 200 || j === null || typeof j !== 'object' || typeof j.ok !== 'boolean' || typeof j.offered !== 'boolean') return null
-      if (j.offered === false) return { offered: false }
+      if (j.offered === false) return j.connected === true ? { offered: false, connected: true } : { offered: false }
       const view = { offered: true, connected: j.connected !== false, connections: [], limit: null, entitled: null, web: typeof j.web === 'string' && j.web.length > 0 ? j.web : null, count: 0, stale: false, error: null, details: {} }
       if (j.ok === true) {
         view.connections = Array.isArray(j.connections) ? j.connections.filter((c) => c !== null && typeof c === 'object' && typeof c.id === 'string') : []
@@ -2703,7 +2704,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
       const small = accountBox !== null
       const keyBox = h('div', { className: 'kbcp-gbox' + (small ? ' sm' : ''), 'data-kb': 'gate-key' },
         small ? h('h4', null, kbt('kb.cp.gate.key.title')) : null,
-        h('p', null, kbt(small ? 'kb.cp.gate.key.body' : 'kb.cp.gate.key.only')),
+        h('p', null, kbt(small ? 'kb.cp.gate.key.body' : (props.signedNoApps === true ? 'kb.cp.gate.key.noapps' : 'kb.cp.gate.key.only'))),
         keyOpen === false ? h('button', { type: 'button', className: 'kbcp-glink', 'data-kb': 'gate-key-open', onClick: () => setKeyOpen(true) }, kbt('kb.cp.gate.key.paste'))
           : h(React.Fragment, null,
             h('div', { className: 'kbcp-row' },
@@ -2801,6 +2802,13 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
       const [hostOld, setHostOld] = React.useState(false)
       const [roots, setRoots] = React.useState(null)
       const [menuOpen, setMenuOpen] = React.useState(false)
+      // On the window, under its button: inside the page a short list cut the menu, and its last entries were out of sight.
+      const [menuAt, setMenuAt] = React.useState(null)
+      const openMenu = (ev) => {
+        const r = ev.currentTarget.getBoundingClientRect()
+        setMenuAt(window.innerWidth >= 700 ? { position: 'fixed', top: r.bottom + 6, right: window.innerWidth - r.right, maxHeight: Math.max(200, window.innerHeight - r.bottom - 18) } : null)
+        setMenuOpen(!menuOpen)
+      }
       const [importOpen, setImportOpen] = React.useState(false)
       const [apiOpen, setApiOpen] = React.useState(false)
       const [aiOpen, setAiOpen] = React.useState(false)
@@ -3055,6 +3063,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
       // The mode in force: Kybernos connections only when this server offers them, else the person's own key, as before.
       const effMode = kbCpModeEffective(mode, kc !== null && kc.offered === true, hostCfg)
       const kcMode = effMode === 'kybernos'
+      const signedNoApps = kc !== null && kc.offered === false && kc.connected === true
       const kcReady = kc !== null && kc.offered === true && kc.connected === true
       // « Yours » says « nothing connected » only once the host and the cloud half have both answered (or the answers are late); before that, a first visit shows skeleton cards.
       const yoursReady = (connsLoaded === true && kc !== null) || waited === true
@@ -3203,7 +3212,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
               h('a', { href: link, target: '_blank', rel: 'noopener', className: 'kbcp-btn primary', style: { textDecoration: 'none' } }, Icon('link', 13), kbt('kb.cp.openlink')),
               h('button', { type: 'button', className: 'kbcp-btn', title: kbt('kb.cp.dismiss'), onClick: () => { kbCpDropLink(a.s); setAuthLinks((prev) => { const n = Object.assign({}, prev); delete n[a.s]; return n }) } }, Icon('x', 13), kbt('kb.cp.dismiss'))) : null,
             needGate === true
-              ? h(ConnectGate, { key: a.s, app: a, account: kc !== null && kc.offered === true, plan: kcMode === true && kcReady === true && kc.entitled === false, web: kc !== null && kc.offered === true ? kc.web : null, total: apps.length, onSignedIn: () => gateSignedIn(a), onKeySaved: () => gateKeySaved(a) })
+              ? h(ConnectGate, { key: a.s, app: a, signedNoApps, account: kc !== null && kc.offered === true, plan: kcMode === true && kcReady === true && kc.entitled === false, web: kc !== null && kc.offered === true ? kc.web : null, total: apps.length, onSignedIn: () => gateSignedIn(a), onKeySaved: () => gateKeySaved(a) })
               : h('div', { className: 'kb7-actions' },
                 h('button', { type: 'button', className: 'kbcp-btn primary', disabled: busy, 'data-kb': 'add-connection', onClick: () => addConn(a) }, Icon('plus', 14), kbt('kb.cp.addconn')))
           ))
@@ -3286,15 +3295,16 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
             accs.length > 1 ? h('span', { className: 'kb7-cat' }, accs.length + ' ' + kbt('kb.cp.accounts')) : null))
       }
       const appItem = (a, inPop, tag) => (viewMode === 'list' ? appRow(a, inPop, tag) : appCard(a, inPop, tag))
+      // Signed in, but this server does not carry the app connections: « Not signed in » would be false.
       // Who the person connects as, beside the tabs: the catalogue is open to everyone, only connecting needs an account or a key.
       const sessionPill = kcMode === true
         ? h('span', { className: 'kbcp-sess' + (kcReady === true ? ' ok' : ''), title: kbt('kb.cp.sess.tip'), 'data-kb': 'session' }, kbt(kcReady === true ? 'kb.cp.sess.kc' : 'kb.cp.sess.anon'))
-        : (hostCfg === null ? null : h('span', { className: 'kbcp-sess' + (hostCfg === true ? ' ok' : ''), title: kbt('kb.cp.sess.tip'), 'data-kb': 'session' }, kbt(hostCfg === true ? 'kb.cp.sess.key' : 'kb.cp.sess.anon')))
+        : (hostCfg === null || (hostCfg !== true && signedNoApps) ? null : h('span', { className: 'kbcp-sess' + (hostCfg === true ? ' ok' : ''), title: kbt('kb.cp.sess.tip'), 'data-kb': 'session' }, kbt(hostCfg === true ? 'kb.cp.sess.key' : 'kb.cp.sess.anon')))
       // The add menu is the page's primary action: a value, so the header can put it where the template wants it.
       // It adds an MCP server (or an API of your own): not offered in the Assistant display.
       const addWrap = assistant ? null : h('div', { className: 'kbcp-addwrap' },
-              h('button', { type: 'button', className: 'kb8-primary', 'data-kb': 'connector-create', 'aria-haspopup': 'menu', 'aria-expanded': menuOpen ? 'true' : 'false', style: { flex: 'none', height: 38, padding: '0 14px', fontSize: 13, borderRadius: 10 }, disabled: hostOld, onClick: () => setMenuOpen(!menuOpen) }, Icon('plus', 16), kbt('kb.cp.add'), Icon('chev', 14)),
-              menuOpen ? h('div', { className: 'kbcp-menu', role: 'menu' },
+              h('button', { type: 'button', className: 'kb8-primary', 'data-kb': 'connector-create', 'aria-haspopup': 'menu', 'aria-expanded': menuOpen ? 'true' : 'false', style: { flex: 'none', height: 38, padding: '0 14px', fontSize: 13, borderRadius: 10 }, disabled: hostOld, onClick: openMenu }, Icon('plus', 16), kbt('kb.cp.add'), Icon('chev', 14)),
+              menuOpen ? h('div', { className: 'kbcp-menu', role: 'menu', style: menuAt !== null ? menuAt : undefined },
                 h('button', { type: 'button', role: 'menuitem', 'data-kb': 'add-form', onClick: () => { setMenuOpen(false); setCxForm({ initial: null }) } }, Icon('form', 16), h('span', { className: 'kbcp-mtxt' }, kbt('kb.cp.add.form'), h('small', null, kbt('kb.cp.add.formhint')))),
                 h('button', { type: 'button', role: 'menuitem', 'data-kb': 'add-json', onClick: () => { setMenuOpen(false); setImportOpen(true) } }, Icon('braces', 16), h('span', { className: 'kbcp-mtxt' }, kbt('kb.cp.add.json'), h('small', null, kbt('kb.cp.add.jsonhint')))),
                 h('hr', null),
