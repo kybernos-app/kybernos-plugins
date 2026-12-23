@@ -4,7 +4,7 @@
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DRIVER, REGISTRY, currentProfile, planWiring, readWiring, unwireBrowserUse, wireBrowserUse, wiringState } from './browser-use-wiring.mjs'
+import { DRIVER, OWNED_MARK, REGISTRY, currentProfile, planWiring, readWiring, unwireBrowserUse, wireBrowserUse, wiringSnapshot, wiringState } from './browser-use-wiring.mjs'
 
 let failed = 0
 const ok = (name, cond, detail) => {
@@ -95,6 +95,10 @@ console.log('on disk: a dated backup, an atomic write, the same mode')
   ok('wiring writes the file and says what it did', w.ok === true && w.changed === true && w.profile === 'web' && /^cordis\.patch\.yml\.bak-vault-browser-\d{8}-\d{6}$/.test(w.backup), w)
   ok('the backup is the file as it was', readFileSync(join(prof, w.backup), 'utf8') === REAL)
   ok('the file now says attach, on', readWiring(readFileSync(file, 'utf8')).endpoint === URL1 && wiringState({ home, argv: ['node', 'x.js'], env: {} }).attached === true)
+  ok('the Vault marks the row it owns inside the config block', readWiring(REAL).owned === false && readWiring(readFileSync(file, 'utf8')).owned === true && readFileSync(file, 'utf8').includes(OWNED_MARK))
+  const ws = wiringState({ home, argv: ['node', 'x.js'], env: {} })
+  const sn = wiringSnapshot({ home, argv: ['node', 'x.js'], env: {} })
+  ok('wiringState stays page-safe (no endpoint) while wiringSnapshot carries the endpoint and ownership', ws.ok === true && ws.owned === true && !('endpoint' in ws) && sn.ok === true && sn.endpoint === URL1 && sn.owned === true && sn.disabled === false && sn.attached === true, { ws, sn })
   ok('its mode is unchanged', (statSync(file).mode & 0o777) === 0o640)
   ok('no temp file is left', readdirSync(prof).every((n) => !n.includes('.tmp-')))
   const w2 = wireBrowserUse({ endpoint: URL1, home, argv: ['node', 'x.js'], env: {} })
@@ -107,6 +111,46 @@ console.log('on disk: a dated backup, an atomic write, the same mode')
   ok('a profile without the package: not_installed, in words, nothing written', ni.ok === false && ni.error === 'not_installed' && /Install it from Settings/.test(ni.message) && readWiring(readFileSync(file, 'utf8')).endpoint === URL1)
   const np = wireBrowserUse({ endpoint: URL2, home: join(home, 'nowhere'), argv: ['node'], env: {} })
   ok('no profile at all: no_profile', np.ok === false && np.error === 'no_profile')
+  rmSync(home, { recursive: true, force: true })
+}
+
+console.log('compare-and-swap on the wiring (a newer off/endpoint change wins)')
+{
+  const home = mkdtempSync(join(tmpdir(), 'kbw-cas-'))
+  const prof = join(home, 'profiles', 'web')
+  const pkg = join(prof, 'node_modules', ...DRIVER.split('/'))
+  mkdirSync(pkg, { recursive: true })
+  writeFileSync(join(pkg, 'package.json'), '{}')
+  const file = join(prof, 'cordis.patch.yml')
+  const opt = { home, argv: ['node', 'x.js'], env: {} }
+  // a hand-written attach row without the Vault marker is never proof of ownership
+  const hand = REAL.replace('config:\n        mode: launch', 'config:\n        mode: attach\n        endpoint: ' + URL1)
+  ok('an arbitrary attach row without the Vault marker is not owned', readWiring(hand).owned === false && readWiring(hand).mode === 'attach')
+  writeFileSync(file, REAL)
+  const w = wireBrowserUse({ endpoint: URL1, ...opt })
+  const expect = { mounted: true, mode: 'attach', endpoint: URL1, disabled: false, owned: true }
+  ok('first wiring is owned, attach and on', w.ok === true && readWiring(readFileSync(file, 'utf8')).owned === true)
+  const urls = () => readWiring(readFileSync(file, 'utf8'))
+  // the owner replaces the endpoint: a stale CAS for URL1 must not overwrite URL2
+  let r = wireBrowserUse({ endpoint: URL2, expect, ...opt })
+  ok('a CAS with the current snapshot writes the new endpoint', r.ok === true && urls().endpoint === URL2)
+  const stale = { mounted: true, mode: 'attach', endpoint: URL1, disabled: false, owned: true }
+  const backups = () => readdirSync(prof).filter((n) => n.includes('.bak-vault-')).length
+  const n0 = backups()
+  r = wireBrowserUse({ endpoint: URL1, expect: stale, ...opt })
+  ok('a stale endpoint CAS refuses and writes nothing (no backup, file unchanged)', r.ok === false && r.error === 'changed' && urls().endpoint === URL2 && backups() === n0)
+  r = unwireBrowserUse({ expect: stale, ...opt })
+  ok('a stale failure-path unwire refuses and leaves the newer endpoint on', r.ok === false && r.error === 'changed' && urls().endpoint === URL2 && urls().disabled === false && backups() === n0)
+  // explicit off wins over a pending resume: matching snapshot no longer allows an endpoint write
+  r = wireBrowserUse({ endpoint: URL1, expect: { mounted: true, mode: 'attach', endpoint: URL2, disabled: false, owned: true }, ...opt })
+  ok('matching CAS sees the current endpoint', r.ok === true && urls().endpoint === URL1)
+  const off = unwireBrowserUse({ ...opt })
+  ok('explicit unwire switches off', off.ok === true && urls().disabled === true)
+  const n1 = backups()
+  r = wireBrowserUse({ endpoint: URL2, expect: { mounted: true, mode: 'attach', endpoint: URL1, disabled: false, owned: true }, ...opt })
+  ok('after an explicit off, a pending resume endpoint CAS refuses and stays off', r.ok === false && r.error === 'changed' && urls().endpoint === URL1 && urls().disabled === true && backups() === n1)
+  r = wireBrowserUse({ endpoint: URL2, enable: false, expect: { mounted: true, mode: 'attach', endpoint: URL1, disabled: true, owned: true }, ...opt })
+  ok('resume rewiring with enable: false preserves an off switch', r.ok === true && urls().endpoint === URL2 && urls().disabled === true)
   rmSync(home, { recursive: true, force: true })
 }
 
