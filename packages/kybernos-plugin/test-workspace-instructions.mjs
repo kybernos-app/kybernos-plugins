@@ -105,6 +105,73 @@ ok('a folder that is gone refuses only the AGENTS.md option, and then changes no
 }
 rmSync(home, { recursive: true, force: true })
 
+// ── version 3 host records, shared paths and fail-closed folders ────────────
+{
+  const home3 = mkdtempSync(join(tmpdir(), 'kb-wsi-v3-'))
+  const shared = join(home3, 'shared'); const unique = join(home3, 'unique'); const old = join(home3, 'old')
+  for (const d of [shared, unique, old]) mkdirSync(d)
+  mkdirSync(join(home3, 'storages'), { recursive: true })
+  const stamp = '2026-12-23T00:00:00.000Z'
+  const env = (path) => ({ resources: [{ kind: 'dir', path }], createdAt: stamp, updatedAt: stamp })
+  const record = (title, environmentId, sessionId) => ({ title, defaultEnvironmentId: environmentId, sessionIds: [sessionId], createdAt: stamp, updatedAt: stamp })
+  writeFileSync(join(home3, 'storages', 'workspace.json'), JSON.stringify({
+    unit: { name: 'workspace', version: 3 },
+    global: { workspaceIds: ['w-a', 'w-b', 'w-c', 'w-bad', 'w-v2'] },
+    tables: {
+      workspaces: {
+        'w-a': record('A', 'env-a', 's-a'),
+        'w-b': record('B', 'env-b', 's-b'),
+        'w-c': record('C', 'env-c', 's-c'),
+        'w-bad': record('Bad', 'env-missing', 's-bad'),
+        'w-v2': { title: 'Old', path: old, sessionIds: ['s-v2'], createdAt: stamp, updatedAt: stamp },
+      },
+      environments: {
+        'env-a': env(shared),
+        'env-b': env(shared),
+        'env-c': env(unique),
+      },
+    },
+  }))
+  const wi3 = createWorkspaceInstructions({ home: home3 })
+  assert.equal(wi3.get('w-a').folder, shared)
+  assert.equal(wi3.get('w-b').folder, shared)
+  assert.equal(wi3.get('w-c').folder, unique)
+  assert.equal(wi3.get('w-bad').folder, '')
+  assert.equal(wi3.get('w-v2').folder, old)
+
+  assert.equal(wi3.set({ workspaceId: 'w-a', text: 'Instructions A', alsoAgents: false }).ok, true)
+  assert.equal(wi3.set({ workspaceId: 'w-b', text: 'Instructions B', alsoAgents: false }).ok, true)
+  assert.ok(wi3.promptFor('s-a').includes('Instructions A') && !wi3.promptFor('s-a').includes('Instructions B'))
+  assert.ok(wi3.promptFor('s-b').includes('Instructions B') && !wi3.promptFor('s-b').includes('Instructions A'))
+  assert.ok(wi3.promptFor('s-a').includes('workspace "A"') && wi3.promptFor('s-b').includes('workspace "B"'))
+  ok('v3: two workspaces with one folder keep separate private instructions and prompt blocks, by identity')
+
+  const before = readFileSync(join(home3, 'kybernos', 'workspace-instructions.json'), 'utf8')
+  const refused = wi3.set({ workspaceId: 'w-a', text: 'Would mirror', alsoAgents: true })
+  assert.deepEqual(refused, { ok: false, error: 'folder-shared' })
+  assert.equal(existsSync(join(shared, 'AGENTS.md')), false, 'a shared folder gets no single-workspace mirror')
+  assert.equal(readFileSync(join(home3, 'kybernos', 'workspace-instructions.json'), 'utf8'), before, 'the refused mirror changes nothing')
+  ok('a shared folder refuses the AGENTS.md mirror without changing the private copy')
+  const previous = `${BEGIN}\nOther project\n${END}\n`
+  writeFileSync(join(shared, 'AGENTS.md'), previous)
+  assert.equal(wi3.set({ workspaceId: 'w-b', text: 'Private only', alsoAgents: false }).ok, true)
+  assert.equal(readFileSync(join(shared, 'AGENTS.md'), 'utf8'), previous, 'a private edit must not erase a shared mirror')
+
+  const uniqueSet = wi3.set({ workspaceId: 'w-c', text: 'Unique C', alsoAgents: true })
+  assert.equal(uniqueSet.ok, true)
+  assert.ok(readFileSync(join(unique, 'AGENTS.md'), 'utf8').includes('Unique C'))
+  assert.ok(wi3.promptFor('s-c').includes('Unique C') && wi3.promptFor('s-c').includes('workspace "C"'))
+  assert.equal(wi3.set({ workspaceId: 'w-bad', text: 'No folder', alsoAgents: true }).ok, false)
+  assert.equal(wi3.get('w-bad').text, '', 'a refused mirror does not store the private text')
+  ok('a uniquely owned v3 folder still mirrors AGENTS.md; an unowned/missing environment refuses the mirror')
+
+  writeFileSync(join(home3, 'storages', 'workspace.json'), '{not json')
+  assert.equal(wi3.promptFor('s-a'), '', 'a corrupted workspace file drops the stale prompt instead of keeping it')
+  assert.deepEqual(wi3.get('w-a'), { ok: false, error: 'unknown-workspace' })
+  ok('a corrupted workspace file fails closed; the previous valid snapshot is not served')
+  rmSync(home3, { recursive: true, force: true })
+}
+
 // ── the page and the host wiring (source level: browser module and host entry are not importable here) ─────────
 {
   const client = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'client.js'), 'utf8')

@@ -11540,7 +11540,9 @@ function boot(ctx) {
         try {
           const wreg = ctx.get('workspaceRegistry')
           const list = wreg !== undefined && wreg !== null && typeof wreg.list === 'function' ? wreg.list() : []
-          sendJson(res, 200, { ok: true, items: workspaceHealthRows(list, existsSync) })
+          // Prefer the live registry so JSON and SQLite hosts behave alike.
+          const directory = w => w.defaultEnvironmentId === undefined ? w.path : wreg.environments.mainDirectory(w.defaultEnvironmentId)
+          sendJson(res, 200, { ok: true, items: workspaceHealthRows(list, existsSync, directory) })
         } catch (e) {
           try { console.error('[kybers] workspaces-health:', errText(e)) } catch (e2) { /* console unavailable */ }
           sendJson(res, 500, { ok: false, error: 'internal error' })

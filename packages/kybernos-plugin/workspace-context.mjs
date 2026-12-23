@@ -1,6 +1,7 @@
 // Workspace context: the folders a workspace may work in, like the context of a Claude project.
 //
-//  - DSH's workspace stays ONE directory (its record never changes path): that directory is Kaby's own folder (memory, files it makes).
+//  - DSH's workspace has ONE main directory: a v2 record's path, or the first resource of its owned v3
+//    environment (resolved by workspace-path.mjs). That directory is Kaby's own folder (memory, files it makes).
 //    The context is a list of other folders, kept PRIVATELY here: <DSH home>/kybernos/workspace-context.json (0600), keyed by workspace id.
 //  - The first folder of the list is the default one. An empty list means « no context of its own »: nothing is added to the prompt and
 //    the workspace works as before, in its directory.
@@ -10,7 +11,7 @@
 // Everything is synchronous and guarded: a missing or broken file is « no context », never an error in a turn.
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, normalize } from 'node:path'
-import { workspaceOfSession } from './workspace-instructions.mjs'
+import { createWorkspaceHosts, workspaceOfSession } from './workspace-path.mjs'
 
 export const MAX_FOLDERS = 20
 export const MAX_PATH = 1024
@@ -44,21 +45,10 @@ export function renderContext (title, folders, own, exists = isDir) {
 }
 
 export function createWorkspaceContext ({ home, now = () => Date.now() }) {
-  const wsFile = join(home, 'storages', 'workspace.json')
   const storeFile = join(home, 'kybernos', 'workspace-context.json')
-  let wsCache = { mtime: -1, table: {} }
+  const hosts = createWorkspaceHosts({ home })
   let storeCache = { mtime: -1, items: {} }
-
-  const workspaces = () => {
-    try {
-      const m = statSync(wsFile).mtimeMs
-      if (m === wsCache.mtime) return wsCache.table
-      const j = JSON.parse(readFileSync(wsFile, 'utf8'))
-      const t = j !== null && typeof j === 'object' && j.tables !== null && typeof j.tables === 'object' && j.tables.workspaces !== null && typeof j.tables.workspaces === 'object' ? j.tables.workspaces : {}
-      wsCache = { mtime: m, table: t }
-      return t
-    } catch (e) { return wsCache.table }
-  }
+  const workspaces = () => hosts.table()
   const items = () => {
     try {
       const m = statSync(storeFile).mtimeMs
