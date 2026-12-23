@@ -49,6 +49,7 @@ export function projectsDoor (service, options = {}) {
     if (bound !== null && bound !== known.db) return fail('wrong_base', 'this door is not bound to the business base of this workspace')
     const r = service.byId(known.db)
     if (!r.ok) return fail('not_linked', 'the business base cannot be opened')
+    if (r.db.info().archived !== null) return fail('archived', 'the business base is archived')
     if (!moduleOn(r.db, CORE_MODULE)) return fail('not_linked', 'the business base has no core')
     if (!moduleOn(r.db, PROJECTS_MODULE)) return fail('not_linked', 'the business base has no Projects module')
     return { ok: true, db: r.db, id: known.db }
@@ -96,8 +97,8 @@ export function projectsDoor (service, options = {}) {
         if (!isUlid(known.db)) return fail('not_linked', 'there is no business base yet')
         if (known.db !== bound) return fail('wrong_base', 'this door is not bound to the business base of this workspace')
       }
-      const b = ensureBusiness({ service, file: p.business, lang, by, snapshotsRoot: join(p.root, 'versions') })
-      if (!b.ok) return fail('failed', b.message || b.code)
+      const b = ensureBusiness({ service, file: p.business, lang, by, snapshotsRoot: join(p.root, 'versions'), preserveArchive: true })
+      if (!b.ok) return fail(b.code === 'archived' ? 'archived' : 'failed', b.message || b.code)
       return put(b, projectsManifest(), by)
     },
     /** `{ ok: true, db, fields, records: [{ id, values, modified }] }`, the projects not deleted; `{ ok: false, error: 'not_linked' }` before `link`. */

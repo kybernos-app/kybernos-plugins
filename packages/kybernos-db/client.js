@@ -1832,6 +1832,9 @@ window.__ModuleLoader__.load({
       const SHOP_TABLES = [PRODUCT, VARIANT, 'product_promo', COMBO, MOVE].join(',')
       /** Whether this table is the products of the Products module: the ones whose stock is the total of their variants. An older products table keeps the plain table. */
       const isShop = (obj) => obj !== null && obj !== undefined && obj.key === PRODUCT && obj.fields.some((f) => f.key === 'stock' && plain(f.total) && f.total.of === VARIANT)
+      /** Whether this table is the mirror of the e-signature requests (modules/signatures.json): it has a screen of its own, a module the host serves (esign/page/owner.mjs). */
+      const SIGNING = 'signature_requests'
+      const isSigning = (obj) => obj !== null && obj !== undefined && obj.key === SIGNING && obj.fields.some((f) => f.key === 'request_ref')
       const blankValue = (v) => v === null || v === undefined || v === ''
       const isGoods = (p) => p.type !== 'service' && p.type !== 'combo'
       const toOrder = (p) => isGoods(p) && p.status !== 'draft' && p.status !== 'archived' && (p.state === 'low' || p.state === 'out')
@@ -3424,6 +3427,13 @@ window.__ModuleLoader__.load({
                   h(Tile, { app: { id: 'live-orders', name: kt('Commandes en direct', 'Live orders') } }),
                   h('span', { className: 'kbtb-appmid' }, h('span', { className: 'kbtb-appname' }, kt('Commandes en direct', 'Live orders')), h('span', { className: 'kbtb-appline' }, kt('Shopify, WooCommerce ou Stripe envoient leurs commandes ; « Expédiée » prévient la boutique.', 'Shopify, WooCommerce or Stripe send their orders; “Shipped” tells the shop.'))),
                   h('span', { className: 'kbtb-appfoot' }, h('span', { className: 'kbtb-state add' }, svg('bolt', 13), kt('Par webhook (avancé)', 'By webhook (advanced)'))))))),
+            h('section', { className: 'kbtb-sec', 'data-kb': 'apps-esign' },
+              h('h4', { className: 'kbtb-sh' }, kt('Faire signer', 'Get a signature')),
+              h('div', { className: 'kbtb-gal' }, h('div', { className: 'kbtb-appcard' },
+                h('button', { type: 'button', className: 'kbtb-appopen', 'data-kb': 'apps-esign-start', onClick: () => p.startSigning() },
+                  h(Tile, { app: { id: 'signatures', name: kt('Signatures électroniques', 'E-signatures') } }),
+                  h('span', { className: 'kbtb-appmid' }, h('span', { className: 'kbtb-appname' }, kt('Signatures électroniques', 'E-signatures')), h('span', { className: 'kbtb-appline' }, kt('Un devis ou un contrat en PDF, signé sur cet ordinateur, avec son certificat. Aucun e-mail n’est envoyé.', 'A quote or a contract as a PDF, signed on this computer, with its certificate. No email is sent.'))),
+                  h('span', { className: 'kbtb-appfoot' }, h('span', { className: 'kbtb-state add' }, svg('plus', 13), kt('Ajouter à ma base', 'Add to my base'))))))),
             h('section', { className: 'kbtb-sec', 'data-kb': 'apps-starts' },
               h('h4', { className: 'kbtb-sh' }, kt('Départs simples', 'Simple starts')),
               h('p', { className: 'kbtb-sub' }, kt('Trois formes sans métier attaché. Kaby les met en place dans un chat.', 'Three shapes with no trade attached. Kaby sets them up in a chat.')),
@@ -3659,6 +3669,22 @@ window.__ModuleLoader__.load({
             return () => { off = true }
           }, [dbId, fingerprint, on])
           return st
+        }
+        /** The signature requests: the screen is read from the host the first time it is opened, so a person who signs nothing never loads it. */
+        let signingScreen = null
+        const loadSigning = () => (signingScreen = signingScreen || import(BASE + '/esign/owner.mjs').then((m) => m.build({ React, kt, call, qs, base: BASE, svg, stamp: fmtStamp }).Screen, (e) => { signingScreen = null; throw e }))
+        const SignaturesView = ({ p }) => {
+          const [got, setGot] = useState({ Screen: null, failed: false })
+          const [tries, setTries] = useState(0)
+          useEffect(() => {
+            let off = false
+            loadSigning().then((Screen) => { if (!off) setGot({ Screen, failed: false }) }, () => { if (!off) setGot({ Screen: null, failed: true }) })
+            return () => { off = true }
+          }, [tries])
+          if (got.Screen !== null) return h(got.Screen, { p })
+          return got.failed
+            ? h('div', { className: 'kbtb-banner warn', role: 'alert', 'data-kb': 'esign-failed' }, svg('alert', 16), h('span', { className: 'sp' }, kt('L’écran des signatures ne se charge pas.', 'The signatures screen does not load.')), h('button', { type: 'button', className: 'kbtb-btn sm', onClick: () => { setGot({ Screen: null, failed: false }); setTries((n) => n + 1) } }, kt('Réessayer', 'Try again')))
+            : h('div', { role: 'status', className: 'kbtb-muted', 'data-kb': 'esign-loading' }, kt('Chargement…', 'Loading…'))
         }
         const ProductsView = ({ p }) => {
           const st = p.products
@@ -4445,6 +4471,8 @@ window.__ModuleLoader__.load({
           const ready = coreState === 'ok' && db !== null && obj !== null
           // the products have a screen of their own; their plain table stays one click away
           const shop = isShop(obj) && sel.plainShop !== true
+          // so do the signature requests, on the computer that keeps their evidence
+          const signing = isSigning(obj) && sel.plainShop !== true && pubOf(db) === null
           const screen = newApp ? 'new' : db !== null ? 'app' : 'gallery'
           const serverViews = ready ? (obj.views.length > 0 ? obj.views : [defaultView(obj)]) : []
           const views = serverViews.map((v) => (draftRef.current[v.id] !== undefined && draftRef.current[v.id].object === obj.key && draftRef.current[v.id].db === db.id ? draftRef.current[v.id].view : v))
@@ -4772,6 +4800,16 @@ window.__ModuleLoader__.load({
             setDialog({ kind: 'live', feedId: r.feed.id, busy: false, error: null })
             await refresh()
           }
+          /** Turns the signatures on in the business base (a copy of the base is kept first), or just goes there when they are. */
+          const startSigning = async () => {
+            const r = await call('POST', '/esign/start', { lang: lang() })
+            if (!alive.current) return
+            if (!r.ok) { say(errorText(r)); return }
+            await refresh()
+            if (!alive.current) return
+            setNewApp(false); setDrawer(null); setQuery('')
+            choose({ db: r.db, object: SIGNING, plainShop: false })
+          }
           const liveUpdate = async (patch) => { const r = await call('POST', '/live', Object.assign({ op: 'update' }, patch)); if (r.ok) await loadFeeds(); return r }
           const liveSecret = (id) => call('GET', '/live-secret' + qs({ id }))
           const liveTest = async (id) => { const r = await call('POST', '/live', { op: 'test', id }); await loadFeeds(); refresh(); return r }
@@ -4911,7 +4949,7 @@ window.__ModuleLoader__.load({
             confirmArchive, confirmDelete, restoreApp, restoreTable, setModule, closeDialog: () => setDialog(null), runDialog, openTemplate, setTemplateOpt,
             hosting: data.hosting, syncBusy, openPublish, retryPublish, pickHost, orderComputer, openUnpublish, startForget, openWeb, refreshNow,
             setMonth: (id, ym) => setMonths((m) => Object.assign({}, m, { [id]: ym })),
-            feeds, liveFeed, liveLink, linkOp, connector, streamOn, today: data.today, openLive, liveSetup, liveUpdate, liveSecret, liveTest, moveCard,
+            feeds, liveFeed, liveLink, linkOp, connector, streamOn, today: data.today, openLive, liveSetup, liveUpdate, liveSecret, liveTest, moveCard, startSigning,
           }
 
           const kaby = useKaby()
@@ -4961,6 +4999,7 @@ window.__ModuleLoader__.load({
             else if (modTab) body = h(ModulesView, { p })
             else if (logTab) body = h(JournalView, { key: db.id, p })
             else if (ready && shop) body = h(ProductsView, { key: db.id, p })
+            else if (ready && signing) body = h(SignaturesView, { key: db.id, p })
             else if (mine.status === 'loading') body = h('div', { role: 'status', 'data-kb': 'tables-loading', className: 'kbtb-muted' }, kt('Chargement des lignes…', 'Loading rows…'))
             else if (mine.status === 'error') {
               body = h('div', { className: 'kbtb-banner warn', role: 'alert', 'data-kb': 'tables-error' }, svg('alert', 16), h('span', { className: 'sp' }, h('b', null, kt('Les lignes ne sont pas lisibles.', 'The rows cannot be read.')), ' ', errorText(mine.error)),
@@ -4975,7 +5014,7 @@ window.__ModuleLoader__.load({
             data.stale ? [h('div', { key: 'stale', className: 'kbtb-banner', role: 'status', 'data-kb': 'tables-stale' }, svg('alert', 16), h('span', { className: 'sp' }, kt('Le serveur local ne répond plus : ce que tu vois peut dater de quelques secondes.', 'The local server is not answering: what you see may be a few seconds old.')))] : [])
 
           const inTable = screen === 'app' && ready && !loading && !failed
-          const inGrid = inTable && !shop
+          const inGrid = inTable && !shop && !signing
           return h('div', { className: 'kbtb' + (comments.on ? ' cmode' : ''), onClickCapture: comments.on ? comments.pick : undefined, 'data-kb': 'tables-page', 'data-screen': screen, 'data-view': ready ? view.kind : '', ref: wrapRef },
             h('style', { 'data-plugin': '@local/kybernos-db' }, CSS),
             h('div', { className: 'kbtb-main' },
@@ -4984,6 +5023,7 @@ window.__ModuleLoader__.load({
               banners,
               inGrid ? h('div', { className: 'kbtb-tbrow' }, toolbar) : null,
               inGrid && isShop(obj) ? h('button', { type: 'button', className: 'kbtb-link flat', 'data-kb': 'product-screen', onClick: () => p.setPlainTable(false) }, svg('chevL', 13), kt('Retour à l’écran Produits', 'Back to the Products screen')) : null,
+              inGrid && isSigning(obj) && pubOf(db) === null ? h('button', { type: 'button', className: 'kbtb-link flat', 'data-kb': 'esign-screen', onClick: () => p.setPlainTable(false) }, svg('chevL', 13), kt('Retour à l’écran des signatures', 'Back to the signatures screen')) : null,
               inGrid ? h(Chips, { p }) : null,
               inTable && liveFeed !== null && mine.status === 'ok' ? h(LiveStrip, { p }) : null,
               inTable && liveLink !== null && mine.status === 'ok' ? h(LinkStrip, { p }) : null,
@@ -5169,7 +5209,7 @@ window.__ModuleLoader__.load({
         name: NAME,
         inject: ['slots'],
         apply: start,
-        __test: { readSent, sentRule, isShop, stockChip, priceOf, pickProducts, typedNumber, moveOf, toOrder, logWho, logVerb, logFrom, logStuck, logChange, creationSource, launcherTiles, openRowOf, homeOf, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
+        __test: { readSent, sentRule, isShop, isSigning, stockChip, priceOf, pickProducts, typedNumber, moveOf, toOrder, logWho, logVerb, logFrom, logStuck, logChange, creationSource, launcherTiles, openRowOf, homeOf, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
       }
     } catch (e) {
       console.warn('[kybernos-db] disabled:', e)

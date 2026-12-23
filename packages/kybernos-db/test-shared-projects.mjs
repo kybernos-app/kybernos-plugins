@@ -10,6 +10,7 @@ import { contactsDoor } from './modules/contacts.mjs'
 import { readBusiness } from './modules/engine.mjs'
 import { pathsOf } from './modules/host.mjs'
 import { PROJECTS_MODULE, projectsDoor, projectsManifest } from './modules/projects.mjs'
+import { signaturesDoor } from './modules/signatures.mjs'
 import { validateModule } from './modules/spec.mjs'
 import { makeFacade } from './remote/facade.mjs'
 
@@ -47,6 +48,26 @@ await ok('the manifest checks in both languages; reads never make a base and lin
   const customer = project.fields.find((f) => f.key === 'customer')
   assert.deepEqual([customer.type, customer.to, customer.many === true], ['relation', 'contact', false])
   assert.deepEqual(door.list().records, [])
+  service.close()
+})
+
+await ok('Projects and Signatures never restore an archived CRM base implicitly', () => {
+  const service = fresh()
+  const crm = contactsDoor(service).link()
+  const db = service.byId(crm.db).db
+  const doors = [projectsDoor(service), signaturesDoor(service)]
+  for (const door of doors) assert.equal(door.link().db, crm.db)
+  db.archive('test')
+  const archived = db.info().archived
+  assert.notEqual(archived, null)
+  for (const door of doors) {
+    assert.equal(door.link().error, 'archived')
+    assert.equal(door.list().ok, false)
+    assert.deepEqual(db.info().archived, archived)
+  }
+  db.unarchive('test')
+  for (const door of doors) assert.deepEqual(door.link(), { ok: true, db: crm.db, installed: false })
+  assert.equal(service.list().length, 1)
   service.close()
 })
 
