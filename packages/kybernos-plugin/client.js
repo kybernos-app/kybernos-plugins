@@ -1468,17 +1468,13 @@ const KB_FR_EN = {
   'détecté': 'detected',
   'Actifs': 'Active',
   'outils exposés au modèle': 'tools exposed to the model',
-  'Appliquer le preset recommandé': 'Apply the recommended preset',
   'Filtrer par type': 'Filter by type',
   'Tout': 'All',
   'Affichage': 'View',
   'Type': 'Type',
   'Statut': 'Status',
-  'Part des outils': 'Share of tools',
   'Action': 'Action',
   'Total affiché': 'Total shown',
-  'pèse': 'weighs',
-  'du contexte outils': 'of the tools context',
   // ── Onglet « Outils » (22/09/2026)
   // Les phrases de l'onglet vivent en français dans la source : la table
   // ci-dessous porte leur anglais. Les fiches d'outil arrivent de l'hôte
@@ -1496,14 +1492,12 @@ const KB_FR_EN = {
   'Computer Use ne marche qu’avec le garde-fou : active d’abord kybernos-guard.': 'Computer Use only runs with the security guard: switch kybernos-guard on first.',
   'Cette version du moteur n’a pas de pilote Computer Use.': 'This version of the engine has no Computer Use driver.',
   'Le navigateur dédié du Coffre (Réglages > Coffre > Navigateur) quand il y est allumé, protégé par kybernos-guard.': 'The Vault\'s dedicated browser (Settings > Vault > Browser) when switched on there, guarded by kybernos-guard.',
-  'Installé, non monté': 'Installed, not mounted',
   'Installer & configurer': 'Install & configure',
   'Lecture de l’état réel…': 'Reading the real state…',
   'Monté': 'Mounted',
   'Non installé': 'Not installed',
   'Non supporté': 'Not supported',
   'Outils externes': 'External tools',
-  'Pas de paquet connu': 'No known package',
   'Pilote': 'Driver',
   'Plugin communautaire : aucun paquet vérifié de notre côté, donc aucune installation proposée ici.': 'Community plugin: no package verified on our side, so no installation is offered here.',
   'Retirer (restaurer la sauvegarde)': 'Remove (restore the backup)',
@@ -40561,13 +40555,13 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
       const kbt2Statut = (e) => {
         if (e.supported === false) return { tone: 'off', label: kbe('Not supported'),
           aide: kbToolsTxt({ fr: 'Indisponible sur cette plateforme.', en: 'Not available on this platform.' }) }
-        if (e.known === false) return { tone: 'off', label: kbe('No known package'),
+        if (e.known === false) return { tone: 'off', label: kbToolsTxt({ fr: 'Pas installable', en: 'Can’t be installed' }),
           aide: kbToolsTxt({ fr: 'Aucun paquet connu pour cet outil : rien à installer d’ici.', en: 'No known package for this tool: nothing to install from here.' }) }
         if (e.mounted === true && e.disabled === true) return { tone: 'off', label: kbToolsTxt({ fr: 'Désactivé', en: 'Disabled' }),
           aide: kbToolsTxt({ fr: 'Dans le profil mais désactivé : Kybernos ne le charge pas, et rien n’est désinstallé. Réactive-le avec l’interrupteur.', en: 'In the profile but switched off: Kybernos does not load it, and nothing is uninstalled. Switch it back on with the toggle.' }) }
         if (e.mounted === true) return { tone: 'ok', label: kbe('Active', 'Actif'),
           aide: kbToolsTxt({ fr: 'Monté dans ce profil : ses outils sont exposés au modèle.', en: 'Mounted in this profile: its tools are exposed to the model.' }) }
-        if (e.installed === true) return { tone: 'warn', label: kbe('Installed, not mounted'),
+        if (e.installed === true) return { tone: 'warn', label: kbToolsTxt({ fr: 'Pas encore ajouté', en: 'Not added yet' }),
           aide: kbToolsTxt({ fr: 'Paquet présent, pas encore activé dans la config : « Installer & configurer » l’active.', en: 'Package present but not enabled in the config yet: “Install & configure” enables it.' }) }
         return { tone: 'warn', label: kbe('To install'),
           aide: kbToolsTxt({ fr: 'Paquet absent de ce profil : lance d’abord la commande affichée, puis installe.', en: 'Package missing from this profile: run the command shown first, then install.' }) }
@@ -40705,13 +40699,13 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
           kbt2Tile(e, true),
           h('div', { className: 'kbt2-l-nom' },
             h('div', { className: 'kbt2-l-titre' }, String(e.label), kbt2Beta(e)),
+            h('div', { className: 'kbt2-l-type' }, kbt2Type(e)),
             h('code', { className: 'kbt2-l-ns kb-tech' }, String(e.prefix !== null && e.prefix !== undefined ? e.prefix : e.id)))),
-        h('span', { className: 'kbt2-l-type' }, kbt2Type(e)),
         h('span', { className: 'kbt2-l-statut' }, kbt2Pill(e)),
-        (e.mounted === true && e.disabled !== true && e.toolCount > 0 && total > 0
-          ? h('div', { className: 'kbt2-l-barre' }, h('span', { style: { width: Math.max(Math.round((e.toolCount / total) * 100), 3) + '%' } }))
-          : h('div', { className: 'kbt2-l-barre empty' })),
-        h('span', { className: 'kbt2-l-n' }, (e.toolCount > 0 && e.mounted === true && e.disabled !== true) ? String(e.toolCount) : '—'),
+        // The share of the tools and their number are one cell: a row always fits its card, nothing scrolls sideways (owner's capture, 2026-12-23).
+        h('div', { className: 'kbt2-l-part' }, e.mounted === true && e.disabled !== true && e.toolCount > 0 && total > 0
+          ? [h('div', { key: 'b', className: 'kbt2-l-barre' }, h('span', { style: { width: Math.max(Math.round((e.toolCount / total) * 100), 3) + '%' } })), h('span', { key: 'n', className: 'kbt2-l-n' }, String(e.toolCount))]
+          : h('span', { className: 'kbt2-l-n' }, '—')),
         h('div', { className: 'kbt2-l-action' }, kbt2Actes(e, true)))
       // En-tête commun aux trois états (lecture, erreur, prêt) : la page garde son
       // titre et son explication même quand la lecture échoue (02/10).
@@ -40833,7 +40827,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
             h('span', { style: { fontSize: 13, fontWeight: 600, color: 'var(--dsw-alias-label-primary)' } }, kbToolsTxt({ fr: 'Réglage recommandé', en: 'Recommended setup' })),
             h('span', { style: legende }, kbToolsTxt({ fr: 'Kaby peut naviguer sur le web et se servir des apps de cet ordinateur.', en: 'Kaby can browse the web and use the apps of this computer.' }))),
           h('button', { type: 'button', className: 'kb8-primary', disabled: busy !== null, 'data-kb': 'tool-preset', onClick: preset },
-            Icon('sparkles', 14), ' ' + kbe('Apply the recommended preset'), h('span', { className: 'kbt2-preset-sub' }, 'Browser + Computer Use'))),
+            Icon('sparkles', 14), ' ' + kbToolsTxt({ fr: 'Utiliser ce réglage', en: 'Use this setup' }), h('span', { className: 'kbt2-preset-sub' }, 'Browser + Computer Use'))),
         // ③ Retours : message refermable, aperçu titré avec l écriture à portée de main.
         (note !== null ? h('div', { className: 'kbo-note ' + (note.tone === 'err' ? 'err' : 'ok'), role: note.tone === 'err' ? 'alert' : 'status', 'data-kb': 'tool-note', style: { display: 'flex', alignItems: 'center', gap: 10 } },
           h('span', { style: { flex: '1 1 auto', minWidth: 0 } }, String(note.texte)),
@@ -40850,8 +40844,8 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
         h('div', { className: 'kbt2-barre', style: { justifyContent: 'space-between' } },
           h('div', { className: 'kbt2-seg', role: 'group', 'aria-label': kbe('Filter by type'), 'data-kb': 'tool-filters' },
             segBouton('all', kbe('All', 'Tout'), entries.length),
-            segBouton('exp', kbe('Experimental capabilities'), entries.filter((e) => e.group === 'exp').length),
-            segBouton('ext', kbe('External tools'), entries.filter((e) => e.group === 'ext').length)),
+            segBouton('exp', kbToolsTxt({ fr: 'Expérimental', en: 'Experimental' }), entries.filter((e) => e.group === 'exp').length),
+            segBouton('ext', kbToolsTxt({ fr: 'Externe', en: 'External' }), entries.filter((e) => e.group === 'ext').length)),
           h('div', { className: 'kbt2-seg', role: 'group', 'aria-label': kbe('View'), 'data-kb': 'tool-view' },
             h('button', { type: 'button', className: 'kbt2-seg-btn' + (vueCartes === true ? ' on' : ''), 'aria-pressed': vueCartes === true, onClick: () => tbTools[1]({ viewMode: 'cards' }) }, Icon('grid', 15), ' ' + kbt('kbui.cards')),
             h('button', { type: 'button', className: 'kbt2-seg-btn' + (vueCartes === true ? '' : ' on'), 'aria-pressed': vueCartes !== true, onClick: () => tbTools[1]({ viewMode: 'list' }) }, Icon('list', 15), ' ' + kbt('kbui.list')))),
@@ -40860,19 +40854,14 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
           : h(React.Fragment, null, filtre !== 'exp' ? kbt2Assistants() : null, h('div', { className: 'kbt2-liste' },
             h('div', { className: 'kbt2-lhead' },
               h('span', null, kbt('kbui.col.name')),
-              h('span', null, kbe('Type').toUpperCase()),
-              h('span', null, kbe('Status').toUpperCase()),
-              h('span', null, kbe('Share of tools').toUpperCase()),
-              h('span', { className: 'kbt2-l-droite' }, kbt('kbui.tools').toUpperCase()),
-              h('span', { className: 'kbt2-l-droite' }, kbe('Action').toUpperCase())),
+              h('span', null, kbe('Status')),
+              h('span', null, kbt('kbui.tools')),
+              h('span', { className: 'kbt2-l-droite' }, kbe('Action'))),
             visibles.map((e) => kbt2Row(e, data.profile, totalOutils)),
             h('div', { className: 'kbt2-lfoot' },
               h('span', { className: 'kbt2-l-titre' }, kbe('Total shown')),
-              h('span', null),
-              h('span', null),
-              h('span', { className: 'kbt2-l-note' }, plusLourd !== null ? String(plusLourd.label) + ' ' + kbe('weighs') + ' ' + String(Math.round((plusLourd.toolCount / totalOutils) * 100)) + ' % ' + kbe('of the tools context') : ''),
-              h('span', { className: 'kbt2-l-total' }, String(visibles.reduce((n, e) => n + (e.mounted === true && e.disabled !== true && e.toolCount > 0 ? e.toolCount : 0), 0))),
-              h('span', null)))))))
+              h('span', { className: 'kbt2-l-note' }, plusLourd !== null ? String(plusLourd.label) + kbfSep() + String(Math.round((plusLourd.toolCount / totalOutils) * 100)) + kbToolsTxt({ fr: ' % des outils', en: '% of the tools' }) : ''),
+              h('span', { className: 'kbt2-l-total' }, String(visibles.reduce((n, e) => n + (e.mounted === true && e.disabled !== true && e.toolCount > 0 ? e.toolCount : 0), 0)))))))))
     }
     // KB-MARKET-PURE-BEGIN
     // The listing's pure helpers (A7-theme-marketplace): the cards A6's catalogue route answers, the four levels it computed, the kit
@@ -41591,25 +41580,26 @@ body:not([data-ds-dark-theme]) .kbt2-pill.warn{color:color-mix(in srgb,var(--dsw
 .kbt2-part-bar span{display:block;height:100%;border-radius:3px;background:var(--dsw-alias-brand-primary)}
 .kbt2-card-actes{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:12px;border-top:1px solid var(--dsw-alias-border-l1)}
 .kbt2-pilote{font-size:12px;color:var(--dsw-alias-label-secondary)}
-.kbt2-liste{border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1);overflow-x:auto}
-.kbt2-lhead,.kbt2-lrow,.kbt2-lfoot{display:grid;grid-template-columns:minmax(200px,1.6fr) minmax(90px,.8fr) minmax(100px,.8fr) minmax(120px,1.2fr) 60px minmax(150px,1fr);gap:14px;align-items:center;padding:10px 18px}
-.kbt2-lhead{background:var(--dsw-alias-bg-layer-2);border-bottom:1px solid var(--dsw-alias-border-l1);font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--dsw-alias-label-tertiary)}
+.kbt2-liste{border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1);overflow:hidden;container-type:inline-size}
+.kbt2-lhead,.kbt2-lrow{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr) 150px;gap:14px;align-items:center;padding:10px 18px}
+.kbt2-lhead{background:var(--dsw-alias-bg-layer-2);border-bottom:1px solid var(--dsw-alias-border-l1);font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary)}
 .kbt2-lrow{border-bottom:1px solid var(--dsw-alias-border-l1)}
-.kbt2-lfoot{background:var(--dsw-alias-bg-layer-2)}
+.kbt2-lfoot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:12px 18px;background:var(--dsw-alias-bg-layer-2)}
+.kbt2-l-part{display:flex;align-items:center;gap:10px}
+.kbt2-l-statut .kbt2-pill{white-space:normal}
 .kbt2-l-outil{display:flex;align-items:center;gap:10px;min-width:0}
 .kbt2-l-nom{min-width:0}
-.kbt2-l-titre{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary)}
 .kbt2-l-ns{font-size:11px;color:var(--dsw-alias-label-tertiary);direction:ltr;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kbt2-l-type{font-size:13px;color:var(--dsw-alias-label-secondary)}
-.kbt2-l-barre{height:6px;border-radius:3px;background:var(--dsw-alias-bg-layer-2);overflow:hidden}
-.kbt2-l-barre.empty{background:var(--dsw-alias-bg-layer-2)}
+.kbt2-l-type{font-size:12px;color:var(--dsw-alias-label-secondary)}
+.kbt2-l-barre{flex:1;max-width:110px;height:6px;border-radius:3px;background:var(--dsw-alias-bg-layer-2);overflow:hidden}
 .kbt2-l-barre span{display:block;height:100%;border-radius:3px;background:var(--dsw-alias-brand-primary)}
-.kbt2-l-n{text-align:end;font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary)}
+.kbt2-l-n{min-width:2ch;text-align:end;font-variant-numeric:tabular-nums;font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary)}
 .kbt2-l-droite{text-align:end}
 .kbt2-l-action{display:flex;align-items:center;justify-content:flex-end;gap:10px}
 .kbt2-l-titre{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary)}
 .kbt2-l-note{font-size:12px;color:var(--dsw-alias-label-secondary)}
-.kbt2-l-total{text-align:end;font-size:14px;font-weight:700;color:var(--dsw-alias-label-primary)}
+.kbt2-l-total{margin-inline-start:auto;font-size:14px;font-weight:700;color:var(--dsw-alias-label-primary)}
+@container (max-width:600px){.kbt2-lhead{display:none}.kbt2-lrow{grid-template-columns:minmax(0,1fr) auto}.kbt2-lrow .kbt2-l-action{grid-area:1/2;justify-self:end}.kbt2-l-part{justify-content:flex-end}.kbt2-l-barre{flex:none;width:80px}}
 
 .kbo-card{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-1);min-width:0}
 .kbo-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
