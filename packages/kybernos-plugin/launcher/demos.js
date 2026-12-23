@@ -34,6 +34,11 @@ const worn = (tokens) => 'main>header>:is(h1,.back,.cbt),aside>.brand,aside .foo
   Object.entries(tokens).filter(([k, v]) => /^[\w-]+$/.test(k) && /^[#\w(),.%/ -]+$/.test(v)).map(([k, v]) => '--' + k + ':' + v + '!important;').join('') + (tokens.accent ? '--accent-soft:color-mix(in srgb,var(--accent) 12%,transparent)!important' : '') + '}.k[data-t=Sombre] :is(.rw,.fxl,.th9,.edl,.qv){background:var(--surface-2)}'
 /** The whole document of a mock-up, for the `srcdoc` of its frame. */
 export async function demoPage (id, dark, tokens = {}) {
+  // Projects owns its view renderer. Do not mount the legacy demo runtime alongside it.
+  if (id === 'projects') {
+    const body = await text('projects.html')
+    return `<!doctype html><html lang="fr" data-theme="${dark ? 'dark' : 'light'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="${POLICY}">${body}${FRAME_AGENT}</body></html>`
+  }
   shared ??= Promise.all([text('demo.css'), text('demo.js')])
   let parts
   try { parts = await shared } catch (e) { shared = null; throw e }
