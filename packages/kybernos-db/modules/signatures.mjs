@@ -115,9 +115,10 @@ export function signaturesDoor (service) {
     /**
      * The mirror subscriber's one write: move the row `recordId` forward for the evidence event `eventId` of type `type`, stamped `at` (an ISO timestamp). Idempotent on
      * the event id (the business op-ledger is the receipt) and never regresses a finished request. `{ ok: true, applied }`, `{ ok: true, gone: true }` when the person has
-     * deleted the row, or `{ ok: false, error }` for a retryable failure (no base yet, the base refused).
+     * deleted the row, or `{ ok: false, error }` for a retryable failure (no base yet, the base refused). `signed` (`{ bytes, name }`) is the signed copy a completed request
+     * brings: it goes in the same write as the status. A copy the row cannot hold (over the size of an attachment) leaves the status to move alone, and `unattached` says why.
      */
-    mirrorApply ({ recordId, eventId, type, at } = {}) {
+    mirrorApply ({ recordId, eventId, type, at, signed = null } = {}) {
       const b = linked()
       if (b === null) return fail('not_linked', 'the business base has no signatures module')
       const obj = mirrorObject(b.db)
@@ -127,12 +128,20 @@ export function signaturesDoor (service) {
       if (before === null || before.deleted !== null) return { ok: true, gone: true, applied: false } // the person removed the mirror row: not an error, nothing to do
       const changes = planChange(type, before.values.status, typeof at === 'string' ? at.slice(0, 10) : undefined)
       if (changes === null) return { ok: true, applied: false } // stale, already there, or would move a finished request backwards
+      let unattached
+      const copy = signed === null || changes.status !== 'completed' ? undefined : obj.fields.find((f) => f.key === 'signed_document' && f.type === 'attachment')
+      if (copy !== undefined) {
+        const put = b.db.attach(signed.bytes, { name: signed.name, type: 'application/pdf' }, copy.maxBytes)
+        if (put.ok) changes.signed_document = [put.file]
+        else if (put.code === 'too-big') unattached = put.message
+        else return fail(put.code || 'failed', put.message || 'the signed copy was not stored')
+      }
       const stamp = typeof at === 'string' ? at : before.modified.at
       const built = buildUpdate(obj, before, changes, { id: eventId, by: 'esign', at: stamp })
       if (!built.ok) return fail('invalid', 'the mirror update does not fit: ' + ((built.errors[0] && built.errors[0].message) || ''))
       if (built.op === null) return { ok: true, applied: false }
       const r = b.db.apply(built.op) // idempotent on eventId; the ops row is the receipt, written with the update in one transaction (store/db.mjs)
-      return r.ok ? { ok: true, applied: r.applied } : fail(r.code || 'failed', r.message || 'the base refused the mirror update')
+      return r.ok ? { ok: true, applied: r.applied, ...(unattached === undefined ? {} : { unattached }) } : fail(r.code || 'failed', r.message || 'the base refused the mirror update')
     },
   })
 }

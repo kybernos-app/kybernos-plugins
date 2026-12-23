@@ -7,16 +7,18 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { makeDispatcher, openEvidence } from './esign/index.mjs'
+import { TYPED, fixturePdf } from './lib-esign-test.mjs'
 
 let count = 0
-const ok = (label, fn) => { fn(); count++; console.log('ok  ', label) }
+const ok = async (label, fn) => { await fn(); count++; console.log('ok  ', label) }
 
 const root = mkdtempSync(join(tmpdir(), 'kb-esign-'))
 let n = 0
 const freshDir = () => join(root, 'e' + (n++))
 const clock = (start = Date.UTC(2026, 11, 23, 9, 0, 0)) => { let t = start; return { now: () => t, set: (v) => { t = v }, tick: (ms) => { t += ms } } }
 const open = (dir, c = clock()) => openEvidence({ dir, ports: { now: c.now } })
-const PDF = Buffer.from('%PDF-1.4\nthis stands in for a quote or a contract\n%%EOF')
+const PDF = await fixturePdf()
+const SIGN = { signature: TYPED, consent: true }
 
 // A fake mirror subscriber: idempotent on the event id, so a retry calls it again but changes the mirror only once.
 const fakeMirror = () => {
@@ -28,7 +30,7 @@ const fakeMirror = () => {
 }
 
 // ---------------------------------------------------------------- the happy path
-ok('create → send → view → sign → completed: a sealed document, one completed event delivered, the mirror updated, nothing by hand', () => {
+await ok('create → send → view → sign → completed: a sealed document, one completed event delivered, the mirror updated, nothing by hand', async () => {
   const dir = freshDir()
   const store = open(dir)
   const d = makeDispatcher({ store })
@@ -50,7 +52,7 @@ ok('create → send → view → sign → completed: a sealed document, one comp
   const v = store.view(token, { ip: '203.0.113.7', userAgent: 'Firefox' })
   assert.ok(v.ok && v.request.status === 'viewed')
 
-  const signed = store.sign(token, { fields: { [f.field.id]: 'Dana' }, consent: true, ip: '203.0.113.7', userAgent: 'Firefox' })
+  const signed = await store.sign(token, { ...SIGN, ip: '203.0.113.7', userAgent: 'Firefox' })
   assert.deepEqual([signed.ok, signed.completed], [true, true])
   assert.equal(store.getRequest(r.request.id).status, 'completed')
   assert.ok(existsSync(store.finalPath(r.request.id)), 'a sealed document is produced')
@@ -66,13 +68,13 @@ ok('create → send → view → sign → completed: a sealed document, one comp
 })
 
 // ---------------------------------------------------------------- verify catches tampering and names it
-ok('changing one byte of the sealed document makes verify fail and name the document', () => {
+await ok('changing one byte of the sealed document makes verify fail and name the document', async () => {
   const dir = freshDir()
   const store = open(dir)
   const r = store.createRequest({ document: PDF })
   store.addSigner(r.request.id, { name: 'Sam' })
   const token = store.send(r.request.id).tokens[store.getRequest(r.request.id).signers[0].id]
-  assert.ok(store.sign(token, { consent: true }).completed)
+  assert.ok((await store.sign(token, SIGN)).completed)
   assert.deepEqual(store.verify(r.request.id), { ok: true })
 
   const path = store.finalPath(r.request.id)
@@ -85,13 +87,13 @@ ok('changing one byte of the sealed document makes verify fail and name the docu
   store.close()
 })
 
-ok('changing one audit row makes verify fail and name the audit line', () => {
+await ok('changing one audit row makes verify fail and name the audit line', async () => {
   const dir = freshDir()
   const store = open(dir)
   const r = store.createRequest({ document: PDF })
   store.addSigner(r.request.id, { name: 'Sam' })
   const token = store.send(r.request.id).tokens[store.getRequest(r.request.id).signers[0].id]
-  assert.ok(store.sign(token, { consent: true }).completed)
+  assert.ok((await store.sign(token, SIGN)).completed)
   const rows = store.listAudit(r.request.id)
   const victim = rows[1] // the « sent » line, in the middle of the chain
   store.close()
@@ -108,13 +110,13 @@ ok('changing one audit row makes verify fail and name the audit line', () => {
   again.close()
 })
 
-ok('removing a sealed audit line breaks the chain and verify names it', () => {
+await ok('removing a sealed audit line breaks the chain and verify names it', async () => {
   const dir = freshDir()
   const store = open(dir)
   const r = store.createRequest({ document: PDF })
   store.addSigner(r.request.id, { name: 'Sam' })
   const token = store.send(r.request.id).tokens[store.getRequest(r.request.id).signers[0].id]
-  assert.ok(store.sign(token, { consent: true }).completed)
+  assert.ok((await store.sign(token, SIGN)).completed)
   const sealed = store.listAudit(r.request.id).find((row) => row.type === 'all-signed') // the line the certificate pins
   store.close()
 
@@ -130,7 +132,7 @@ ok('removing a sealed audit line breaks the chain and verify names it', () => {
 })
 
 // ---------------------------------------------------------------- tokens
-ok('an unknown, an expired and an already-used token give the very same refusal', () => {
+await ok('an unknown, an expired and an already-used token give the very same refusal', async () => {
   const dir = freshDir()
   const c = clock()
   const store = open(dir, c)
@@ -145,18 +147,19 @@ ok('an unknown, an expired and an already-used token give the very same refusal'
   c.tick(2000) // past the expiry
   assert.deepEqual(store.claim(tokA), same, 'expired')
   assert.deepEqual(store.view(tokA, {}), same)
-  assert.deepEqual(store.sign(tokA, { consent: true }), same)
+  assert.deepEqual(await store.sign(tokA, SIGN), same)
+  assert.deepEqual(store.documentFor(tokA), same)
 
   const b = store.createRequest({ document: PDF })
   store.addSigner(b.request.id, { name: 'B' })
   const tokB = store.send(b.request.id).tokens[store.getRequest(b.request.id).signers[0].id]
-  assert.ok(store.sign(tokB, { consent: true }).completed)
+  assert.ok((await store.sign(tokB, SIGN)).completed)
   assert.deepEqual(store.claim(tokB), same, 'used')
-  assert.deepEqual(store.sign(tokB, { consent: true }), same)
+  assert.deepEqual(await store.sign(tokB, SIGN), same)
   store.close()
 })
 
-ok('a token appears in no read, no event, no audit line and not in the file on disk', () => {
+await ok('a token appears in no read, no event, no audit line and not in the file on disk', async () => {
   const dir = freshDir()
   const store = open(dir)
   const r = store.createRequest({ document: PDF })
@@ -180,7 +183,7 @@ ok('a token appears in no read, no event, no audit line and not in the file on d
 })
 
 // ---------------------------------------------------------------- one transaction per state change
-ok('a state change, its audit line and its event are one transaction: a failure in the event leaves nothing', () => {
+await ok('a state change, its audit line and its event are one transaction: a failure in the event leaves nothing', async () => {
   const dir = freshDir()
   const store = open(dir)
   const r = store.createRequest({ document: PDF })
@@ -199,11 +202,11 @@ ok('a state change, its audit line and its event are one transaction: a failure 
   // and the store still works afterwards
   const token = store.send(r.request.id).tokens[store.getRequest(r.request.id).signers[0].id]
   assert.equal(store.getRequest(r.request.id).status, 'sent')
-  assert.ok(store.sign(token, { consent: true }).completed)
+  assert.ok((await store.sign(token, SIGN)).completed)
   store.close()
 })
 
-ok('a refused send (no signers) writes neither status, nor audit, nor event', () => {
+await ok('a refused send (no signers) writes neither status, nor audit, nor event', async () => {
   const dir = freshDir()
   const store = open(dir)
   const r = store.createRequest({ document: PDF })
@@ -216,14 +219,14 @@ ok('a refused send (no signers) writes neither status, nor audit, nor event', ()
 })
 
 // ---------------------------------------------------------------- the outbox
-ok('killed between commit and delivery, the event is delivered at the next start, once in effect', () => {
+await ok('killed between commit and delivery, the event is delivered at the next start, once in effect', async () => {
   const dir = freshDir()
   const store = open(dir)
   const r = store.createRequest({ recordId: 'rec-9', document: PDF })
   store.addSigner(r.request.id, { name: 'A' })
   const token = store.send(r.request.id).tokens[store.getRequest(r.request.id).signers[0].id]
   store.view(token, {})
-  assert.ok(store.sign(token, { consent: true }).completed)
+  assert.ok((await store.sign(token, SIGN)).completed)
   const pending = store.pendingEvents().length
   assert.ok(pending >= 2, 'sent, viewed and completed are waiting, undelivered') // no dispatcher ran yet
   store.close() // « kill »
@@ -243,14 +246,14 @@ ok('killed between commit and delivery, the event is delivered at the next start
   again.close()
 })
 
-ok('a subscriber that throws is retried with backoff; at-least-once delivery, idempotent effect', () => {
+await ok('a subscriber that throws is retried with backoff; at-least-once delivery, idempotent effect', async () => {
   const dir = freshDir()
   const c = clock()
   const store = open(dir, c)
   const r = store.createRequest({ document: PDF })
   store.addSigner(r.request.id, { name: 'A' })
   const token = store.send(r.request.id).tokens[store.getRequest(r.request.id).signers[0].id]
-  assert.ok(store.sign(token, { consent: true }).completed) // events: sent, completed
+  assert.ok((await store.sign(token, SIGN)).completed) // events: sent, completed
 
   const d = makeDispatcher({ store, now: c.now, backoffBase: 1000, backoffMax: 8000 })
   const mirror = fakeMirror()
@@ -281,7 +284,7 @@ ok('a subscriber that throws is retried with backoff; at-least-once delivery, id
 })
 
 // ---------------------------------------------------------------- housekeeping
-ok('the evidence file is private to its owner', () => {
+await ok('the evidence file is private to its owner', async () => {
   if (process.platform === 'win32') return
   const dir = freshDir()
   const store = open(dir)

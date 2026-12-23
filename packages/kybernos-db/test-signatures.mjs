@@ -3,9 +3,10 @@
 //
 //   node packages/kybernos-db/test-signatures.mjs
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { makeService } from './agent/service.mjs'
 import { ensureBusiness, readBusiness } from './modules/engine.mjs'
 import { pathsOf } from './modules/host.mjs'
@@ -16,6 +17,7 @@ import { makeMirrorSubscriber } from './esign/mirror.mjs'
 import { makeSignatures } from './esign/service.mjs'
 import { apply } from './index.js'
 import { sessionSource } from './session-guard.mjs'
+import { TYPED, fixturePdf } from './lib-esign-test.mjs'
 import { SESSION_SECRET, browserHeaders, sessionCookie, OTHER_SECRET } from './lib-session-test.mjs'
 
 let count = 0
@@ -25,14 +27,15 @@ sessionSource.secret = () => SESSION_SECRET
 const root = mkdtempSync(join(tmpdir(), 'kb-sig-'))
 let n = 0
 const clock = (start = Date.UTC(2026, 11, 23, 9, 0, 0)) => { let t = start; return { now: () => t, set: (v) => { t = v }, tick: (ms) => { t += ms } } }
-const PDF = Buffer.from('%PDF-1.4\nthis stands in for a quote or a contract\n%%EOF')
+const PDF = await fixturePdf()
+const SIGN = { signature: TYPED, consent: true }
 const freshService = () => makeService({ dir: join(root, 's' + (n++), 'kybernos-db', 'dbs') })
 const businessOf = (service) => service.byId(readBusiness(pathsOf(service.dir).business).db).db
 // The mirror row for a request, by its record id.
 const rowOf = (sig, recordId) => sig.list().records.find((r) => r.id === recordId)
 
 // ---------------------------------------------------------------- the module manifest
-await ok('the signatures manifest validates against a real base and installs its table and views', () => {
+await ok('the signatures manifest validates against a real base and installs its table and views', async () => {
   const service = freshService()
   const sig = makeSignatures({ service, paths: pathsOf(service.dir) })
   const paths = pathsOf(service.dir)
@@ -59,7 +62,7 @@ await ok('the signatures manifest validates against a real base and installs its
 })
 
 // ---------------------------------------------------------------- the service: create → send → complete → mirror
-await ok('create → send → (signer completes) → the mirror row is updated exactly once, and a duplicate delivery changes nothing', () => {
+await ok('create → send → (signer completes) → the mirror row is updated exactly once, and a duplicate delivery changes nothing', async () => {
   const service = freshService()
   const c = clock()
   const sig = makeSignatures({ service, paths: pathsOf(service.dir), ports: { now: c.now } })
@@ -69,7 +72,7 @@ await ok('create → send → (signer completes) → the mirror row is updated e
   const db = businessOf(service)
   const contact = db.create('contact', { name: 'Dana', email: 'dana@example.com' }, 'test').record.id
 
-  const r = sig.create({ document: PDF, title: 'Quote 42', signers: [{ contactId: contact, name: 'Dana', email: 'dana@example.com' }], fields: [{ signerIndex: 0, kind: 'signature', page: 1, x: 10, y: 80, w: 30, h: 8 }] })
+  const r = await sig.create({ document: PDF, title: 'Quote 42', signers: [{ contactId: contact, name: 'Dana', email: 'dana@example.com' }], fields: [{ signerIndex: 0, kind: 'signature', page: 1, x: 10, y: 80, w: 30, h: 8 }] })
   assert.deepEqual([r.ok, r.status], [true, 'draft'], JSON.stringify(r))
   const row0 = rowOf(sig, r.recordId)
   assert.equal(row0.values.status, 'draft')
@@ -85,14 +88,16 @@ await ok('create → send → (signer completes) → the mirror row is updated e
   const token = sent.tokens[Object.keys(sent.tokens)[0]]
   const ev = sig.evidence()
   ev.view(token, { ip: '203.0.113.7' })
-  const fieldId = ev.getRequest(r.requestId).fields[0].id
-  assert.equal(ev.sign(token, { fields: { [fieldId]: 'Dana' }, consent: true }).completed, true)
+  assert.equal((await ev.sign(token, SIGN)).completed, true)
 
   const d = sig.deliver()
   assert.equal(d.failed, 0)
   const done = rowOf(sig, r.recordId)
   assert.equal(done.values.status, 'completed')
   assert.equal(done.values.completed_on, '2026-12-23')
+  // the row holds the signed copy: the very bytes the evidence store sealed
+  const [copy] = done.values.signed_document
+  assert.deepEqual([copy.name, copy.type, copy.hash], ['Quote 42 (signed).pdf', 'application/pdf', ev.rawRequest(r.requestId).final_sha256])
 
   // exactly once: a second delivery finds nothing, and no new op touched the record
   const revBefore = db.get(MIRROR_OBJECT, r.recordId).rev
@@ -107,7 +112,7 @@ await ok('create → send → (signer completes) → the mirror row is updated e
 })
 
 // ---------------------------------------------------------------- restart replay
-await ok('killed between the signer completing and the delivery, the mirror is updated at the next start, once', () => {
+await ok('killed between the signer completing and the delivery, the mirror is updated at the next start, once', async () => {
   const service = freshService()
   const paths = pathsOf(service.dir)
   const c = clock()
@@ -115,10 +120,10 @@ await ok('killed between the signer completing and the delivery, the mirror is u
   signaturesDoor(service).link({ lang: 'en' })
   const db = businessOf(service)
 
-  const r = sig.create({ document: PDF, title: 'Contract', signers: [{ name: 'Sam', email: 'sam@example.com' }], fields: [] })
+  const r = await sig.create({ document: PDF, title: 'Contract', signers: [{ name: 'Sam', email: 'sam@example.com' }], fields: [] })
   const sent = sig.send(r.requestId)
   const token = sent.tokens[Object.keys(sent.tokens)[0]]
-  assert.equal(sig.evidence().sign(token, { consent: true }).completed, true)
+  assert.equal((await sig.evidence().sign(token, SIGN)).completed, true)
   sig.close() // « kill » before deliver ran for the completed event
 
   // « start »: a fresh service over the same files replays whatever was left undelivered
@@ -134,14 +139,14 @@ await ok('killed between the signer completing and the delivery, the mirror is u
 })
 
 // ---------------------------------------------------------------- the subscriber: failure, retry, evidence untouched
-await ok('a subscriber failure is retried with backoff and leaves the evidence untouched', () => {
+await ok('a subscriber failure is retried with backoff and leaves the evidence untouched', async () => {
   const dir = join(root, 'ev' + (n++))
   const c = clock()
   const store = openEvidence({ dir, ports: { now: c.now } })
   const r = store.createRequest({ recordId: '01MAG6E21MRXEB8AG7QRGNWA9V', document: PDF })
   store.addSigner(r.request.id, { name: 'A' })
   const token = store.send(r.request.id).tokens[store.getRequest(r.request.id).signers[0].id]
-  assert.equal(store.sign(token, { consent: true }).completed, true) // events: sent, completed
+  assert.equal((await store.sign(token, SIGN)).completed, true) // events: sent, completed
 
   // a door whose mirror refuses the completed event once, then accepts it
   let failOnce = true
@@ -170,7 +175,7 @@ await ok('a subscriber failure is retried with backoff and leaves the evidence u
 })
 
 // ---------------------------------------------------------------- stale events never regress a finished request
-await ok('a stale event never moves a completed request backwards (the mirror and the door guard it)', () => {
+await ok('a stale event never moves a completed request backwards (the mirror and the door guard it)', async () => {
   const service = freshService()
   const door = signaturesDoor(service)
   door.link({ lang: 'en' })
@@ -195,10 +200,10 @@ await ok('a stale event never moves a completed request backwards (the mirror an
 })
 
 // ---------------------------------------------------------------- cancel reaches the mirror; a service read never carries a token
-await ok('cancel moves the mirror to cancelled through the outbox, and a service read never carries a token', () => {
+await ok('cancel moves the mirror to cancelled through the outbox, and a service read never carries a token', async () => {
   const service = freshService()
   const sig = makeSignatures({ service, paths: pathsOf(service.dir), ports: { now: clock().now } })
-  const r = sig.create({ document: PDF, title: 'To cancel', signers: [{ name: 'A', email: 'a@b.co' }], fields: [] })
+  const r = await sig.create({ document: PDF, title: 'To cancel', signers: [{ name: 'A', email: 'a@b.co' }], fields: [] })
   const sent = sig.send(r.requestId)
   const token = sent.tokens[Object.keys(sent.tokens)[0]]
   assert.equal(sig.cancel(r.requestId).ok, true)
@@ -211,16 +216,47 @@ await ok('cancel moves the mirror to cancelled through the outbox, and a service
 })
 
 // ---------------------------------------------------------------- the evidence file is private and sits beside the dbs
-await ok('the evidence store sits in the paths helper’s esign folder, its db private to the owner', () => {
+await ok('the evidence store sits in the paths helper’s esign folder, its db private to the owner', async () => {
   if (process.platform === 'win32') return
   const service = freshService()
   const paths = pathsOf(service.dir)
   const sig = makeSignatures({ service, paths, ports: { now: clock().now } })
-  sig.create({ document: PDF, title: 'x', signers: [{ name: 'A' }], fields: [] })
+  await sig.create({ document: PDF, title: 'x', signers: [{ name: 'A' }], fields: [] })
   const file = join(paths.esign, 'evidence.sqlite')
   assert.ok(existsSync(file), 'the evidence db is in paths.esign')
   assert.equal(statSync(file).mode & 0o777, 0o600)
   assert.equal(statSync(join(paths.esign, 'evidence-key')).mode & 0o777, 0o600)
+  sig.close()
+  service.close()
+})
+
+// ---------------------------------------------------------------- a refused draft leaves nothing, and never touches what was there
+await ok('a draft whose signer or field is refused leaves no evidence, no file and no mirror row, and earlier evidence is untouched', async () => {
+  const service = freshService()
+  const paths = pathsOf(service.dir)
+  const sig = makeSignatures({ service, paths })
+  const kept = await sig.create({ document: PDF, title: 'Kept', signers: [{ name: 'A' }] })
+  const docs = () => readdirSync(join(paths.esign, 'docs')).sort()
+  const before = docs()
+  const box = { page: 1, x: 10, y: 10, w: 20, h: 5 }
+
+  const refused = [
+    await sig.create({ document: PDF, signers: [{ name: 'A' }], fields: [{ signerIndex: 0, kind: 'signature', ...box }, { kind: 'stamp', ...box }] }), // the second field, after the request, a signer and a field were written
+    await sig.create({ document: PDF, signers: [{ name: 'A' }], fields: [{ signerId: 'nobody', kind: 'text', ...box }] }),
+    await sig.create({ document: PDF, signers: [{ name: 'A' }], fields: [{ signerIndex: 0, kind: 'text', ...box, page: 2 }] }),
+    await sig.create({ document: PDF, signers: [{ name: 'A' }], fields: [{ signerIndex: 0, kind: 'text', ...box, x: 90 }] }),
+    await sig.create({ document: Buffer.from('%PDF-1.4 not really'), signers: [{ name: 'A' }] }),
+    await sig.create({ document: Buffer.from('hello'), signers: [{ name: 'A' }] }),
+  ]
+  assert.deepEqual(refused.map((r) => [r.ok, r.code]), [[false, 'kind'], [false, 'signer'], [false, 'field'], [false, 'field'], [false, 'document'], [false, 'document']])
+  await assert.rejects(sig.create({ document: PDF, signers: [{ name: { not: 'a text' } }] })) // SQLite refuses the value: a throw, not a refusal
+  assert.deepEqual(docs(), before, 'no document is left behind, and the first one is still there')
+  assert.deepEqual(sig.list().records.map((r) => r.id), [kept.recordId], 'no mirror row is left behind')
+  const db = new DatabaseSync(sig.evidence().file)
+  for (const table of ['requests', 'signers']) assert.equal(db.prepare('SELECT COUNT(*) AS n FROM ' + table).get().n, 1, table)
+  assert.deepEqual(db.prepare('SELECT DISTINCT request_id AS id FROM audit').all().map((r) => r.id), [kept.requestId], 'no audit line of a request that does not exist')
+  db.close()
+  assert.deepEqual(sig.verify(kept.requestId), { ok: true })
   sig.close()
   service.close()
 })

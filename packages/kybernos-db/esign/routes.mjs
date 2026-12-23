@@ -5,7 +5,7 @@
 //   GET  /kybernos-db/esign/list                the mirror rows the person reads (no token)
 //   POST /kybernos-db/esign/cancel   { requestId, reason? }
 //
-// There is NO signing-page route and NO token-only route here: a signer signs through the surface lot 3 adds, not through this door. Every route, reads included, carries
+// There is NO signing-page route and NO token-only route here: a signer signs through sign-routes.mjs, not through this door. Every route, reads included, carries
 // the same two guards as the Tables page (this listener's Host, DSH's signed session — session-guard.mjs): the person's browser sends the cookie, and nothing else passes.
 // The actor of a write is `person`, never read from the request. These routes answer in the same `{ ok, … }` shape as the service, so the page needs no translation.
 
@@ -17,7 +17,7 @@ export const ESIGN_ROUTE = '/kybernos-db/esign/'
 // A base64 PDF is bigger than the 64 KB a Tables write carries, so this door reads a larger body — about a third more than a 25 MB attachment, for the base64 overhead.
 export const ESIGN_BODY_MAX = Math.ceil(MAX_ATTACHMENT_BYTES * 4 / 3) + 4096
 
-const STATUS = { missing: 404, not_linked: 409, status: 409, 'no-signers': 409, consent: 409, document: 400, invalid: 400, kind: 400, signer: 400, unsupported: 400, failed: 500 }
+const STATUS = { missing: 404, not_linked: 409, status: 409, 'no-signers': 409, consent: 409, document: 400, invalid: 400, kind: 400, field: 400, signer: 400, unsupported: 400, failed: 500 }
 const codeOf = (answer) => answer.error || answer.code
 const statusOf = (answer) => (answer.ok === true ? 200 : (STATUS[codeOf(answer)] || 400))
 

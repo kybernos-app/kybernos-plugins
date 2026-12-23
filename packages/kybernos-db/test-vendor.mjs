@@ -19,15 +19,16 @@ const sha = (file) => createHash('sha256').update(readFileSync(join(dir, file)))
 const notices = readFileSync(join(dir, 'NOTICES.md'), 'utf8')
 
 ok('every file of vendor/ has the sha256 NOTICES.md gives for it', () => {
-  for (const file of ['maplibre-gl.js', 'maplibre-gl.css', 'MAPLIBRE-LICENSE']) {
+  for (const file of readdirSync(dir).filter((f) => f !== 'NOTICES.md')) {
     const m = new RegExp('`' + file.replace(/\./g, '\\.') + '`\\s+`([0-9a-f]{64})`').exec(notices)
     assert.ok(m !== null, file + ' has no hash in NOTICES.md')
     assert.equal(sha(file), m[1], file)
   }
 })
-ok('the folder holds the library, its stylesheet, its licence and the notice, nothing else', () => {
-  assert.deepEqual(readdirSync(dir).sort(), ['MAPLIBRE-LICENSE', 'NOTICES.md', 'maplibre-gl.css', 'maplibre-gl.js'])
+ok('the folder holds the map library, the two PDF libraries, their licences and the notice, nothing else', () => {
+  assert.deepEqual(readdirSync(dir).sort(), ['MAPLIBRE-LICENSE', 'NOTICES.md', 'PDF-LIB-LICENSE.md', 'PDFJS-LICENSE', 'maplibre-gl.css', 'maplibre-gl.js', 'pdf-lib.esm.min.js', 'pdf.min.mjs', 'pdf.worker.min.mjs'])
   assert.ok(/BSD 3-Clause/.test(notices) && /5\.24\.0/.test(notices))
+  assert.ok(/PDF\.js \(pdfjs-dist\) 4\.10\.38 — Apache/.test(notices) && /pdf-lib 1\.17\.1 — MIT/.test(notices))
 })
 ok('the routes name those two files only', () => {
   assert.deepEqual(Object.keys(VENDOR_ROUTES).sort(), ['vendor/maplibre-gl.css', 'vendor/maplibre-gl.js'])

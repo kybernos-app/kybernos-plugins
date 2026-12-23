@@ -47,6 +47,7 @@ import { makeLive } from './live/service.mjs'
 import { mountLiveRoutes } from './live/routes.mjs'
 import { makeSignatures } from './esign/index.mjs'
 import { mountSignatureRoutes } from './esign/routes.mjs'
+import { mountSigningRoutes } from './esign/sign-routes.mjs'
 
 export const name = 'kybernos-db'
 
@@ -346,7 +347,7 @@ export function apply (ctx, options = {}) {
         const webServer = c.get('webServer')
         if (webServer !== undefined) retraits.push(...mountRoutes(webServer, api, publisher === null ? undefined : publisher, comments))
         if (webServer !== undefined && live !== null) retraits.push(...mountLiveRoutes(webServer, live, fingerprintOf))
-        if (webServer !== undefined && signatures !== null) retraits.push(...mountSignatureRoutes(webServer, signatures))
+        if (webServer !== undefined && signatures !== null) retraits.push(...mountSignatureRoutes(webServer, signatures), ...mountSigningRoutes(webServer, signatures))
       } catch (e) { say('routes not mounted: ' + why(e)) }
     }
     // the mirror of a published app is kept fresh on a timer that never holds DSH open and is taken off with everything else

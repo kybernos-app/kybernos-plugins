@@ -212,6 +212,23 @@ Tests: `test-links.mjs` (the link rules, the reads, the call back, the back-off,
 Not yet: a real store or CRM behind it (the seam is proven with a stubbed MCP answer); an app's own push (a Composio trigger) for instant rows; API connectors from an
 OpenAPI spec as the connector (Composio only today).
 
+## E-signature (`esign/`, since 2026-12-23)
+
+A **simple** electronic signature (eIDAS), made on this computer; the design is `docs/etudes/2026-12-23-signatures-spec.md`. The evidence store (`store.mjs`, its own SQLite file, 0600) is the truth;
+the `signature_requests` table is its mirror, kept in step by an outbox. There is no screen to create or send yet (lot 4).
+
+- **The signing page** (`page/`, routes in `sign-routes.mjs`) is the only part with no DSH session. The link is **local**: loopback peer, loopback Host, this page's own Origin; a trusted public
+  name, a proxy and the phone link are refused. The token stands after the `#` of the link, so no request line carries it; the page takes it out of the address bar, keeps it in memory and sends it in a
+  header. Unknown, expired and used tokens get one answer. Limits a minute and an address: 120 calls, 20 refused tokens, 10 signatures; 128 KB a body.
+- **Signing.** Consent and a signature (typed, or drawn as points, never a picture) are required, and so is every field. The date is the host's, in UTC. The host re-checks the evidence, stamps the PDF
+  (`pdf.mjs`), adds a certificate in English and French with the exact record attached (`certificate.json`), seals it with this installation's key, and the mirror row gets the signed copy in the same
+  write as its status. A signer with no box in the document has their ink on the certificate.
+- **Limits.** The built-in PDF fonts write Latin letters: any other typed value is refused before signing (a drawing always works), and the certificate prints « ? » for a letter it lacks. A PDF that needs a password
+  is refused at creation. A certified PDF loses its own digital signature when it is stamped. A signed copy over 25 MB stays in the evidence store and is not attached to the row.
+
+Tests: `test-esign.mjs`, `test-signatures.mjs`, `test-signing.mjs`. To look at it on invented data: `node scripts/preview-signing-page.mjs` (its own server and throw-away folder);
+`node scripts/check-signing-page.mjs` clicks and measures the same preview in a headless Chrome.
+
 ## Putting away and deleting
 
 A table, or a whole database (an « app »), is **archived** before it can go: `db.archiveObject(key, by)` / `db.restoreObject(key, by)` and `db.archive(by)` / `db.unarchive()`. An archived

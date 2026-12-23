@@ -11,13 +11,17 @@
 //   events    the outbox: signature.sent | viewed | completed | declined, each delivered at least once to the in-process subscribers (outbox.mjs)
 //
 // Rules kept here: a token is 32 random bytes, stored only as a hash, dead once used or past its expiry; a state change, its audit row and its event are one
-// transaction; the whole document (original and, once sealed, the final artifact) is kept in files beside the db so `verify` can re-hash them. No UI, no routes,
-// no provider but « native »: those are later lots.
+// transaction; the whole document (original and, once sealed, the final artifact) is kept in files beside the db so `verify` can re-hash them.
+//
+// `sign` is the one asynchronous call: stamping a PDF takes time and a transaction must not wait for it. It plans the audit lines, builds the sealed copy from that plan, then
+// commits both only if the request's audit chain has not moved meanwhile (every state change writes a line there); if it has, it plans again.
 
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { makeUlid } from '../store/ulid.mjs'
 import { sqliteOf } from '../store/sqlite.mjs'
+import { CONSENT, consentLang as langOf } from './consent.mjs'
+import { cleanLine, readSignature } from './ink.mjs'
 import { canonical, defaultRandom, loadOrCreateKey, newToken, sha256, sha256hex, signDigest, tokenHash, verifyDigest } from './keys.mjs'
 
 export const STATUSES = Object.freeze(['draft', 'sent', 'viewed', 'completed', 'declined', 'cancelled'])
@@ -136,16 +140,15 @@ export function openEvidence ({ dir, ports = {} } = {}) {
   const readDoc = (id, which) => { try { return readFileSync(docPath(id, which)) } catch (e) { return null } }
 
   // The audit chain of one request: the new line's hash folds in the previous line's, so the order and the content cannot change unseen.
-  const appendAudit = (requestId, type, { ip = null, userAgent = null, data = null } = {}) => {
-    const prev = prepare('SELECT hash FROM audit WHERE request_id = ? ORDER BY seq DESC LIMIT 1').get(requestId)
-    const prevHash = prev === undefined ? '' : prev.hash
-    const at = stamp()
+  const auditHead = (requestId) => { const last = prepare('SELECT hash FROM audit WHERE request_id = ? ORDER BY seq DESC LIMIT 1').get(requestId); return last === undefined ? '' : last.hash }
+  /** A line as it will stand after `prevHash`, written nowhere yet: `sign` needs its hash before it can print the certificate. */
+  const auditLine = (requestId, prevHash, type, at, { ip = null, userAgent = null, data = null } = {}) => {
     const dataJson = data === null ? null : canonical(data)
     const content = canonical({ request_id: requestId, type, at, ip, user_agent: userAgent, data: data === null ? null : JSON.parse(dataJson) })
-    const hash = sha256hex(prevHash + content)
-    prepare('INSERT INTO audit (request_id, type, at, ip, user_agent, data_json, prev_hash, hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(requestId, type, at, ip, userAgent, dataJson, prevHash, hash)
-    return hash
+    return { requestId, type, at, ip, userAgent, dataJson, prevHash, hash: sha256hex(prevHash + content) }
   }
+  const writeAudit = (l) => { prepare('INSERT INTO audit (request_id, type, at, ip, user_agent, data_json, prev_hash, hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(l.requestId, l.type, l.at, l.ip, l.userAgent, l.dataJson, l.prevHash, l.hash); return l.hash }
+  const appendAudit = (requestId, type, meta) => writeAudit(auditLine(requestId, auditHead(requestId), type, stamp(), meta))
   const emit = (type, payload) => {
     const id = nextId()
     prepare('INSERT INTO events (id, type, payload_json, created_at) VALUES (?, ?, ?, ?)').run(id, type, canonical(payload), stamp())
@@ -156,9 +159,21 @@ export function openEvidence ({ dir, ports = {} } = {}) {
   const signerRows = (requestId) => prepare('SELECT * FROM signers WHERE request_id = ? ORDER BY id').all(requestId)
   const fieldRows = (requestId) => prepare('SELECT * FROM fields WHERE request_id = ? ORDER BY id').all(requestId)
 
-  // What a signer is allowed to see of a request: no token, no other signer's contact details, nothing of the evidence chain.
+  // What the owner sees of a request: no token, nothing of the evidence chain.
   const publicSigner = (s) => ({ id: s.id, name: s.name, email: s.email, signed: s.signed_at !== null })
   const publicRequest = (r) => ({ id: r.id, title: r.title, status: r.status, docSha256: r.doc_sha256, signers: signerRows(r.id).map(publicSigner), fields: fieldRows(r.id).map((f) => ({ id: f.id, signerId: f.signer_id, kind: f.kind, page: f.page, x: f.x, y: f.y, w: f.w, h: f.h, value: f.value })) })
+
+  // What a signer sees of it, which is less: their own name and the places they fill, and what already stands on the document (they sign it as it is). No other signer is named, no
+  // address of anyone, no id of the request.
+  const place = (f) => ({ kind: f.kind, page: f.page, x: f.x, y: f.y, w: f.w, h: f.h })
+  const fillable = (requestId, signerId) => fieldRows(requestId).filter((f) => f.value === null && (f.signer_id === signerId || f.signer_id === null))
+  const signerView = (r, s) => ({
+    title: r.title, status: r.status, expiresAt: s.expires_at, signer: { name: s.name },
+    fields: fillable(r.id, s.id).map((f) => ({ id: f.id, ...place(f) })),
+    filled: fieldRows(r.id).filter((f) => f.value !== null && f.page > 0).map((f) => ({ ...place(f), value: f.value })),
+  })
+  /** The fields a signer filled, hashed with their places: their « signed » audit line pins it, so a value changed afterwards is seen. */
+  const fieldsHash = (rows) => sha256hex(canonical(rows.map((f) => ({ id: f.id, ...place(f), value: f.value })).sort((a, b) => (a.id < b.id ? -1 : 1))))
 
   /** Creates a request from a document (bytes): status `draft`, the original kept and hashed, an audit line, no event yet. `{ ok, request }`. */
   const createRequest = ({ recordId = null, document, title = null, by = 'owner' } = {}) => {
@@ -166,9 +181,9 @@ export function openEvidence ({ dir, ports = {} } = {}) {
     if (bytes === null) return refuse('document', 'a document is bytes (a Buffer or a Uint8Array)')
     return write(() => {
       const id = nextId()
-      putDoc(id, 'orig', bytes)
       prepare('INSERT INTO requests (id, record_id, title, doc_sha256, status, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(id, recordId, title, sha256hex(bytes), 'draft', stamp())
       appendAudit(id, 'created', { data: { by, record_id: recordId } })
+      putDoc(id, 'orig', bytes) // last: a row that is refused leaves no file behind
       return { ok: true, request: { id, status: 'draft', docSha256: sha256hex(bytes) } }
     })
   }
@@ -193,6 +208,33 @@ export function openEvidence ({ dir, ports = {} } = {}) {
     prepare('INSERT INTO fields (id, request_id, signer_id, kind, page, x, y, w, h) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, requestId, signerId, kind, page, x, y, w, h)
     return { ok: true, field: { id } }
   })
+
+  /**
+   * A whole draft at once: the document, its signers (`[{ contactId?, name?, email? }]`) and its fields (`signerIndex` points at a signer by position). One transaction: a signer or a
+   * field that is refused leaves no request, no audit line and no document. The only file ever removed is the one this very call wrote, under an id nobody has seen.
+   * `{ ok, request, signers: [{ id, contactId }] }` or the refusal.
+   */
+  const createDraft = ({ signers = [], fields = [], ...base } = {}) => {
+    let id = null
+    let refusal = null
+    const must = (r) => { if (!r.ok) { refusal = r; throw new Error('draft refused') } return r }
+    try {
+      return write(() => {
+        const { request } = must(createRequest(base))
+        id = request.id
+        const added = signers.map((s) => ({ id: must(addSigner(id, { contactId: s.contactId ?? null, name: s.name ?? null, email: s.email ?? null })).signer.id, contactId: s.contactId ?? null }))
+        for (const f of fields) {
+          const signerId = Number.isInteger(f.signerIndex) && added[f.signerIndex] !== undefined ? added[f.signerIndex].id : (f.signerId ?? null)
+          must(addField(id, { signerId, kind: f.kind, page: f.page, x: f.x, y: f.y, w: f.w, h: f.h }))
+        }
+        return { ok: true, request, signers: added }
+      })
+    } catch (e) {
+      if (id !== null) { try { rmSync(docPath(id, 'orig'), { force: true }) } catch (e2) { /* a file no row names */ } }
+      if (refusal !== null) return refusal
+      throw e
+    }
+  }
 
   /**
    * Sends a draft: status `sent`, a fresh one-time token per signer (only its hash stored), an audit line and a `signature.sent` event, all in one transaction.
@@ -231,66 +273,122 @@ export function openEvidence ({ dir, ports = {} } = {}) {
   const view = (rawToken, { ip = null, userAgent = null } = {}) => write(() => {
     const c = claim(rawToken)
     if (!c.ok) return c
+    const seen = canonical({ signer_id: c.signer.id })
+    // the first time each signer opens it is evidence; only the first of all is a change of state, so only that one is an event
+    if (prepare("SELECT 1 AS x FROM audit WHERE request_id = ? AND type = 'viewed' AND data_json = ?").get(c.request.id, seen) === undefined) appendAudit(c.request.id, 'viewed', { ip, userAgent, data: { signer_id: c.signer.id } })
     if (c.request.status === 'sent') {
       prepare('UPDATE requests SET status = ? WHERE id = ?').run('viewed', c.request.id)
-      appendAudit(c.request.id, 'viewed', { ip, userAgent, data: { signer_id: c.signer.id } })
       emit('signature.viewed', { requestId: c.request.id, recordId: c.request.record_id, signerId: c.signer.id })
     }
-    return { ok: true, request: publicRequest(requestRow(c.request.id)) }
+    return { ok: true, request: signerView(requestRow(c.request.id), c.signer) }
   })
 
-  // The final artifact of a completed request: the original followed by a plain-text certificate. No PDF library yet (lot 3), so it is bytes, hashed and signed
-  // the same way a stamped PDF will be. The certificate names this installation's key, never a certification authority.
-  const buildFinal = (r, signers, lastAuditHash) => {
-    const cert = {
-      request_id: r.id,
-      doc_sha256: r.doc_sha256,
-      provider: 'native',
+  const damaged = () => refuse('evidence', 'this document can no longer be signed: its evidence does not match')
+  /** The document a live token opens, checked against the hash it was sent with: `{ ok, bytes }` or a refusal. */
+  const documentFor = (rawToken) => {
+    const c = claim(rawToken)
+    if (!c.ok) return c
+    const bytes = readDoc(c.request.id, 'orig')
+    return bytes === null || sha256hex(bytes) !== c.request.doc_sha256 ? damaged() : { ok: true, bytes }
+  }
+
+  // Everything a signature will write, worked out before anything is written: the filled fields, the audit lines with their hashes and, for the last signer, the certificate.
+  const planSignature = (c, { mark, values, lang, ip, userAgent }) => {
+    const { request: r, signer: s } = c
+    const at = stamp()
+    const wanted = fillable(r.id, s.id)
+    const known = new Set(wanted.filter((f) => f.kind === 'text' || f.kind === 'name').map((f) => f.id))
+    const wrong = Object.keys(values).filter((id) => !known.has(id))
+    if (wrong.length > 0) return refuse('values', 'a value is given for a field that is not yours to fill')
+    const filled = wanted.map((f) => ({ ...f, signer_id: s.id, value: f.kind === 'signature' ? canonical(mark) : f.kind === 'date' ? at.slice(0, 10) : cleanLine(values[f.id]) }))
+    const empty = filled.filter((f) => f.value === '').map((f) => f.id)
+    if (empty.length > 0) return { ...refuse('values', 'every field must be filled'), fields: empty }
+    // a signer with no signature box in the document signs all the same: their ink stands on the certificate (page 0)
+    if (!filled.some((f) => f.kind === 'signature')) filled.push({ id: nextId(), request_id: r.id, signer_id: s.id, kind: 'signature', page: 0, x: 0, y: 0, w: 0, h: 0, value: canonical(mark), fresh: true })
+    const head = auditHead(r.id)
+    const signed = auditLine(r.id, head, 'signed', at, { ip, userAgent, data: { signer_id: s.id, consent: { lang, text: CONSENT[lang] }, fields_sha256: fieldsHash(filled) } })
+    const plan = { ok: true, at, head, filled, lines: [signed], cert: null, stamped: [] }
+    const others = signerRows(r.id).filter((x) => x.id !== s.id)
+    if (others.some((x) => x.signed_at === null)) return plan
+    // the last signer: the document will be sealed
+    const all = auditLine(r.id, signed.hash, 'all-signed', at, { data: { signers: others.length + 1 } })
+    plan.lines.push(all)
+    const done = fieldRows(r.id).filter((f) => !filled.some((x) => x.id === f.id)).concat(filled)
+    const trail = prepare("SELECT ip, user_agent, data_json FROM audit WHERE request_id = ? AND type = 'signed'").all(r.id).concat([{ ip, user_agent: userAgent, data_json: signed.dataJson }])
+    plan.stamped = done
+    plan.cert = {
+      request_id: r.id, title: r.title, doc_sha256: r.doc_sha256, provider: 'native',
       level: 'simple electronic signature (eIDAS)',
       sealed_by: 'this Kybernos installation, not a certification authority',
-      installation_key: key.publicSpki,
-      completed_at: stamp(),
-      last_audit_hash: lastAuditHash,
-      signers: signers.map((s) => ({ name: s.name, email: s.email, contact_id: s.contact_id, signed_at: s.signed_at })),
+      installation_key: key.publicSpki, completed_at: at, last_audit_hash: all.hash,
+      signers: signerRows(r.id).map((x) => {
+        const line = trail.find((l) => JSON.parse(l.data_json).signer_id === x.id)
+        const own = done.find((f) => f.signer_id === x.id && f.kind === 'signature')
+        return { name: x.name, email: x.email, contact_id: x.contact_id, signed_at: x.id === s.id ? at : x.signed_at, ip: line.ip, user_agent: line.user_agent, consent: JSON.parse(line.data_json).consent.text, signature: JSON.parse(own.value) }
+      }),
     }
-    const original = readDoc(r.id, 'orig') || Buffer.alloc(0)
-    const certText = '\n%%KYBERNOS-CERTIFICATE\n' + canonical(cert) + '\n'
-    const finalBytes = Buffer.concat([original, Buffer.from(certText, 'utf8')])
-    return { cert, finalBytes }
+    return plan
   }
 
   /**
-   * A signer signs with their token: fields filled, consent required, their token dead afterwards. When every signer has signed, the request is sealed (final
-   * artifact built, hashed, signed with the installation key) and `signature.completed` is emitted — all in one transaction. `{ ok, completed }`.
+   * A signer signs with their token: `{ signature (ink.mjs), values: { [fieldId]: text }, consent: true, lang }`. Consent and a signature are required, every field of theirs is
+   * filled (the date by this computer, in UTC), and their token is dead afterwards. When the last one signs, the evidence is checked, the document is stamped, its certificate
+   * added, the result hashed and signed with the installation key, and `signature.completed` is emitted: the state, the audit lines and the event in one transaction.
+   * `{ ok, completed }`, or a refusal that changed nothing: 'invalid', 'consent', 'signature', 'values' (`fields`), 'characters' or 'too-long' (`fields`), 'evidence', 'document'.
    */
-  const sign = (rawToken, { fields = {}, consent = false, ip = null, userAgent = null } = {}) => write(() => {
-    const c = claim(rawToken)
-    if (!c.ok) return c
+  const sign = async (rawToken, { signature = null, values = {}, consent = false, lang = 'en', ip = null, userAgent = null } = {}) => {
+    const first = claim(rawToken)
+    if (!first.ok) return first
     if (consent !== true) return refuse('consent', 'the signer must agree before signing')
-    const signedAt = stamp()
-    for (const [fieldId, value] of Object.entries(fields || {})) {
-      prepare('UPDATE fields SET value = ? WHERE id = ? AND request_id = ? AND (signer_id = ? OR signer_id IS NULL)').run(String(value), fieldId, c.request.id, c.signer.id)
+    const mark = readSignature(signature)
+    if (mark === null) return refuse('signature', 'a signature is typed or drawn')
+    const given = values !== null && typeof values === 'object' && !Array.isArray(values) ? values : {}
+    const id = first.request.id
+    const { openForSigning } = await import('./pdf.mjs') // half a megabyte of PDF library: read when somebody signs, never when DSH starts
+    // Someone else may sign, open or cancel while the PDF is being made: the plan is then out of date and is made again. A few rounds are plenty for people.
+    for (let round = 0; round < 5; round += 1) {
+      const c = claim(rawToken)
+      if (!c.ok) return c
+      const intact = verify(id)
+      const original = readDoc(id, 'orig')
+      if (!intact.ok || original === null) return damaged()
+      const plan = planSignature(c, { mark, values: given, lang: langOf(lang), ip, userAgent })
+      if (!plan.ok) return plan
+      const pdf = await openForSigning(original)
+      if (pdf === null) return refuse('document', 'this document cannot be stamped')
+      for (const why of ['page', 'characters', 'too-long']) {
+        const bad = plan.filled.filter((f) => pdf.check(f, f.kind === 'signature' ? mark : f.value) === why)
+        if (bad.length > 0) return why === 'page' ? refuse('document', 'a field is on a page this document does not have') : { ...refuse(why, why === 'characters' ? 'a value uses letters that cannot be printed' : 'a value is too long for its place'), fields: bad.map((f) => f.id) }
+      }
+      const finalBytes = plan.cert === null ? null : await pdf.seal({ fields: plan.stamped, certificate: plan.cert })
+      let wrote = false
+      try {
+        const out = write(() => {
+          const still = claim(rawToken)
+          if (!still.ok) return still
+          if (auditHead(id) !== plan.head) return null // moved while the PDF was made
+          for (const f of plan.filled) {
+            if (f.fresh === true) prepare('INSERT INTO fields (id, request_id, signer_id, kind, page, x, y, w, h, value) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(f.id, id, f.signer_id, f.kind, f.page, f.x, f.y, f.w, f.h, f.value)
+            else prepare('UPDATE fields SET value = ?, signer_id = ? WHERE id = ?').run(f.value, f.signer_id, f.id)
+          }
+          // the token dies with the signature: it is cleared, so the same link refuses like an unknown one
+          prepare('UPDATE signers SET signed_at = ?, token_sha256 = NULL WHERE id = ?').run(plan.at, c.signer.id)
+          for (const l of plan.lines) writeAudit(l)
+          if (finalBytes === null) return { ok: true, completed: false } // nothing leaves until every signer has signed
+          const finalSha = sha256hex(finalBytes)
+          wrote = true
+          putDoc(id, 'final', finalBytes)
+          prepare('UPDATE requests SET status = ?, completed_at = ?, final_sha256 = ?, signature = ?, public_key = ?, cert_json = ? WHERE id = ?')
+            .run('completed', plan.at, finalSha, signDigest(key.privateKey, sha256(finalBytes)), key.publicSpki, canonical(plan.cert), id)
+          appendAudit(id, 'completed', { data: { final_sha256: finalSha } })
+          emit('signature.completed', { requestId: id, recordId: c.request.record_id, finalSha256: finalSha })
+          return { ok: true, completed: true }
+        })
+        if (out !== null) return out
+      } catch (e) { if (wrote) { try { rmSync(docPath(id, 'final'), { force: true }) } catch (e2) { /* the transaction rolled back, the file is orphaned */ } } throw e }
     }
-    // the token dies with the signature: it is cleared, so the same link refuses like an unknown one
-    prepare('UPDATE signers SET signed_at = ?, token_sha256 = NULL WHERE id = ?').run(signedAt, c.signer.id)
-    appendAudit(c.request.id, 'signed', { ip, userAgent, data: { signer_id: c.signer.id, consent: true } })
-    const signers = signerRows(c.request.id)
-    const remaining = signers.filter((s) => s.signed_at === null).length
-    if (remaining > 0) return { ok: true, completed: false } // nothing leaves until every signer has signed
-    // last signer: seal the document
-    const lastAuditHash = appendAudit(c.request.id, 'all-signed', { data: { signers: signers.length } })
-    const { cert, finalBytes } = buildFinal(requestRow(c.request.id), signers, lastAuditHash)
-    const finalSha = sha256hex(finalBytes)
-    const signature = signDigest(key.privateKey, sha256(finalBytes))
-    putDoc(c.request.id, 'final', finalBytes)
-    try {
-      prepare('UPDATE requests SET status = ?, completed_at = ?, final_sha256 = ?, signature = ?, public_key = ?, cert_json = ? WHERE id = ?')
-        .run('completed', signedAt, finalSha, signature, key.publicSpki, canonical(cert), c.request.id)
-      appendAudit(c.request.id, 'completed', { data: { final_sha256: finalSha } })
-      emit('signature.completed', { requestId: c.request.id, recordId: c.request.record_id, finalSha256: finalSha })
-    } catch (e) { try { rmSync(docPath(c.request.id, 'final'), { force: true }) } catch (e2) { /* the transaction rolled back, the file is orphaned */ } throw e }
-    return { ok: true, completed: true }
-  })
+    return refuse('busy', 'this request is being signed by someone else, try again')
+  }
 
   const decline = (rawToken, { reason = null, ip = null, userAgent = null } = {}) => write(() => {
     const c = claim(rawToken)
@@ -316,7 +414,7 @@ export function openEvidence ({ dir, ports = {} } = {}) {
 
   /**
    * Checks a request against its own evidence and names the FIRST thing that does not match, in order: the original document, the sealed document, the audit
-   * chain, then the Ed25519 signature over the final hash. `{ ok: true }` or `{ ok: false, problem, detail, seq? }`.
+   * chain, the values each signer filled, then the Ed25519 signature over the final hash. `{ ok: true }` or `{ ok: false, problem, detail, seq? }`.
    */
   const verify = (requestId) => {
     live()
@@ -339,6 +437,11 @@ export function openEvidence ({ dir, ports = {} } = {}) {
       if (sha256hex(row.prev_hash + content) !== row.hash) return { ok: false, problem: 'audit', seq: row.seq, detail: 'audit line ' + row.seq + ' has been changed' }
       expectedPrev = row.hash
       last = row.hash
+      if (row.type === 'signed') {
+        const said = JSON.parse(row.data_json)
+        const own = fieldRows(requestId).filter((f) => f.signer_id === said.signer_id)
+        if (typeof said.fields_sha256 === 'string' && fieldsHash(own) !== said.fields_sha256) return { ok: false, problem: 'fields', seq: row.seq, detail: 'a value filled by a signer does not match audit line ' + row.seq }
+      }
     }
     if (r.status === 'completed') {
       let cert = null
@@ -353,6 +456,14 @@ export function openEvidence ({ dir, ports = {} } = {}) {
     return { ok: true }
   }
 
+  /** The sealed copy of a completed request, handed out only once its evidence checks: `{ ok, bytes, title }` or a refusal that says what does not match. */
+  const sealed = (requestId) => {
+    const r = requestRow(requestId)
+    if (r === undefined || r.status !== 'completed') return refuse('status', 'this request is not completed')
+    const v = verify(requestId)
+    return v.ok ? { ok: true, bytes: readDoc(requestId, 'final'), title: r.title } : refuse('evidence', v.problem + ': ' + v.detail)
+  }
+
   // ---- the outbox, as plain rows; the dispatcher (outbox.mjs) drives delivery ----
   const pendingEvents = () => { live(); return prepare('SELECT id, type, payload_json, attempts, created_at FROM events WHERE delivered_at IS NULL ORDER BY id').all().map((e) => ({ id: e.id, type: e.type, payload: JSON.parse(e.payload_json), attempts: e.attempts, createdAt: e.created_at })) }
   const markDelivered = (id) => { live(); return Number(prepare('UPDATE events SET delivered_at = ? WHERE id = ? AND delivered_at IS NULL').run(stamp(), id).changes) > 0 }
@@ -360,7 +471,7 @@ export function openEvidence ({ dir, ports = {} } = {}) {
 
   return Object.freeze({
     file, dir,
-    createRequest, addSigner, addField, send, claim, view, sign, decline, cancel, verify,
+    createRequest, createDraft, addSigner, addField, send, claim, view, documentFor, sign, decline, cancel, verify, sealed,
     // reads
     getRequest: (id) => { live(); const r = requestRow(id); return r === undefined ? null : publicRequest(r) },
     rawRequest: (id) => { live(); const r = requestRow(id); return r === undefined ? null : { ...r } },

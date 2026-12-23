@@ -25,22 +25,9 @@ export function makeNativeProvider ({ store }) {
      * `signerIndex` points a field at the signer added at that position. Answers `{ ok, ref, status: 'draft', signers: [{ id, contactId }] }` or the store's refusal.
      */
     create ({ recordId = null, document, title = null, signers = [], fields = [], by = 'owner' } = {}) {
-      const s = get()
-      const r = s.createRequest({ recordId, document, title, by })
-      if (!r.ok) return r
-      const ref = r.request.id
-      const added = []
-      for (const signer of Array.isArray(signers) ? signers : []) {
-        const a = s.addSigner(ref, { contactId: signer.contactId ?? null, name: signer.name ?? null, email: signer.email ?? null })
-        if (!a.ok) return a
-        added.push({ id: a.signer.id, contactId: signer.contactId ?? null })
-      }
-      for (const field of Array.isArray(fields) ? fields : []) {
-        const signerId = Number.isInteger(field.signerIndex) && added[field.signerIndex] !== undefined ? added[field.signerIndex].id : (field.signerId ?? null)
-        const a = s.addField(ref, { signerId, kind: field.kind, page: field.page, x: field.x, y: field.y, w: field.w, h: field.h })
-        if (!a.ok) return a
-      }
-      return { ok: true, ref, status: 'draft', signers: added }
+      // one transaction in the store: a refused signer or field leaves no half-made evidence behind
+      const r = get().createDraft({ recordId, document, title, by, signers: Array.isArray(signers) ? signers : [], fields: Array.isArray(fields) ? fields : [] })
+      return r.ok ? { ok: true, ref: r.request.id, status: 'draft', signers: r.signers } : r
     },
 
     /**

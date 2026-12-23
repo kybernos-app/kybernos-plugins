@@ -26,6 +26,8 @@ export const EXCEPTIONS = [
     reason: 'The webhook receiver: each automation\'s own secret is its fence, and the caller is the outside service that fires it.' },
   { bundle: 'kybernos-db', path: '/kybernos-db/feed', methods: ['POST'],
     reason: 'Live orders: the shop that posts an order is another machine with no session and no Origin of ours; the feed\'s secret or the shop\'s signature over the raw body is its fence, checked before anything is written (kybernos-db/live/service.mjs).' },
+  { bundle: 'kybernos-db', paths: ['/kybernos-db/esign/sign/open', '/kybernos-db/esign/sign/submit', '/kybernos-db/esign/sign/decline'], methods: ['POST'],
+    reason: 'The signing page: the signer has no DSH session. Their one-time token is the fence, checked before anything is written, after the page\'s own Origin, a loopback peer and Host, a body cap and a rate limit (kybernos-db/esign/sign-routes.mjs).' },
   { bundle: 'kybernos-plugin', path: '/kybernos/s',
     reason: 'A share link (/kybernos/s/<token>): the person who opens it has no DSH session and the token is the whole fence. The handler answers GET and HEAD only and refuses every other method with 405 before it reads anything, so nothing is written behind it; creating or revoking a link is /kybernos/share, which is under the signed-session rule.' },
   // ── routes that answer every method alike and only read (the audit lists them apart as reads) ───────────────────
