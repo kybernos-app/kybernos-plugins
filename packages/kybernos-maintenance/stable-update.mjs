@@ -41,7 +41,7 @@ const avec = (d) => ({ ...defauts, ...(d || {}) })
 
 /**
  * Is this install a promoted copy, and where does it stand? `racine` = the folder this plugin runs from. Null when it is not a promoted copy or anything cannot be read.
- * @returns {Promise<null | { promoted: true, courant: string, dev: string, retard: number, nouveautes: string[] }>}
+ * @returns {Promise<null | { promoted: true, courant: string, dev: string, retard: number, nombre: number, nouveautes: string[] }>}
  */
 export async function lireCopiePromue ({ root, racine }, dep) {
   const d = avec(dep)
@@ -57,7 +57,9 @@ export async function lireCopiePromue ({ root, racine }, dep) {
     const retard = Number.parseInt((await d.git(source, ['rev-list', '--count', courant + '..dev'])).trim(), 10)
     if (dev === '' || !Number.isInteger(retard) || retard < 0) return null
     const sujets = retard === 0 ? '' : await d.git(source, ['log', '--no-merges', '--format=%s', courant + '..dev'])
-    return { promoted: true, courant, dev, retard, nouveautes: sujets.split('\n').filter(Boolean).slice(0, 5).map((s) => (s.length > 90 ? s.slice(0, 89).trimEnd() + '…' : s)) }
+    // Every change is told, whole (owner, 2026-12-23: « … and 1 more » hid a merge). `nombre` counts what a person can read, `retard` the commits, merges included.
+    const tous = sujets.split('\n').filter(Boolean)
+    return { promoted: true, courant, dev, retard, nombre: tous.length, nouveautes: tous.slice(0, 200).map((s) => (s.length > 300 ? s.slice(0, 299).trimEnd() + '…' : s)) }
   } catch (e) { return null }
 }
 

@@ -45,9 +45,10 @@ const gitDouble = (rep = {}) => async (dir, args) => {
 {
   const c = await lireCopiePromue({ root, racine }, { git: gitDouble() })
   assert.equal(c.promoted, true); assert.equal(c.courant, 'abc123abc123'); assert.equal(c.dev, 'def456def456'); assert.equal(c.retard, 7)
-  assert.equal(c.nouveautes.length, 5, 'five subjects at most'); assert.ok(c.nouveautes.every((s) => s.length <= 90), 'each cut to 90 characters')
+  assert.deepEqual(c.nouveautes, sujets, 'every change, whole'); assert.equal(c.nombre, 7)
+  const merge = await lireCopiePromue({ root, racine }, { git: gitDouble({ retard: '9\n' }) }); assert.equal(merge.retard, 9); assert.equal(merge.nombre, 7, 'the merges are commits, not changes to read')
   assert.equal(c.nouveautes[0], sujets[0])
-  ok('a copy under <root>/versions/ with a state file reports where it is, where dev is, and what is new (five subjects at most)')
+  ok('a copy under <root>/versions/ with a state file reports where it is, where dev is, and what is new, all of it')
 
   assert.equal(await lireCopiePromue({ root, racine: join(bac, 'a-checkout') }, { git: gitDouble() }), null, 'a checkout outside the root')
   assert.equal(await lireCopiePromue({ root: join(bac, 'no-root'), racine }, { git: gitDouble() }), null, 'no root at all')

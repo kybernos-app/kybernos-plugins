@@ -401,6 +401,8 @@
 .kbmsl-gpu-invite:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .kbmsl-v5 .kbmsl-consent{min-height:0;overflow:auto;overscroll-behavior:contain}
 @media (max-width:700px){.kbmsl-band-b{height:36px}}
+/* a phone's row has no room for both: the colour and « Auto Mode » say it, the tooltip says the rest */
+@media (max-width:640px){.kbmsl-trigger[data-who=all] .kbmsl-tasks{display:none}}
 @media (pointer:coarse){.kbmsl-band-b{height:44px}.kbmsl-trigger{min-height:44px}}
 @media (max-width:480px){.kbmsl-trigger{min-height:40px;max-width:min(260px,64vw)}}
 @media (max-width:600px){.kbmsl-menu .kbmsl-band-t{font-size:var(--kbmob-t-sub,14px)}.kbmsl-menu :is(.kbmsl-band-s,.kbmsl-band-b,.kbmsl-note,.kbmsl-err,.kbmsl-badge){font-size:var(--kbmob-t-min,13px)}}

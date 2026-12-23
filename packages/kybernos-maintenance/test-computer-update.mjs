@@ -377,6 +377,12 @@ ok('a cloud computer with a newer version ready: one button, what is kept, nothi
   }
   ok('a promoted copy\'s dialog: one button, one line, what is new and the versions folded, no command — in both languages')
 
+  // The host counts the merges apart: two commits, one of them a merge, is one change, and nothing is « more » (owner, 2026-12-23).
+  lang = 'en'
+  const un = dialogue(T.fusionnerPromue(hote, { ...stable, retard: 2, nombre: 1, nouveautes: ['Embed native private conversations'] }))
+  assert.match(textOf(un), /1 change is ready/); assert.doesNotMatch(textOf(un), / more/); assert.equal(un.querySelector('.kbmu-new').querySelectorAll('li').length, 1)
+  ok('a merge is not announced as a hidden change')
+
   T.updPublish(promue); assert.equal(win.__kbUpdate.mode, 'promu'); assert.equal(win.__kbUpdate.version, 'def456d')
   T.updPublish(T.fusionnerPromue(hote, { ...stable, retard: 0 })); assert.equal(win.__kbUpdate, null)
   ok('the signal for the menu says « promu », and goes away once the copy is on the newest dev')
