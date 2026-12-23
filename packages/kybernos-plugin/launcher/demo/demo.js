@@ -91,7 +91,12 @@ function run (Component) { // eslint-disable-line no-unused-vars
     const notice = document.createElement('p')
     notice.setAttribute('role', 'alert')
     const warn = () => {
-      notice.textContent = seq > 1 ? 'Vente à vérifier. Ne valide pas une deuxième fois.' : 'Stock de démonstration indisponible. Rouvre la maquette.'
+      const messages = {
+        fr: { sale: 'Vente à vérifier. Ne valide pas une deuxième fois.', stock: 'Stock de démonstration indisponible. Rouvre la maquette.' },
+        en: { sale: 'Check the sale. Do not confirm it again.', stock: 'Demo stock is unavailable. Reopen the mock-up.' },
+      }
+      const words = document.documentElement.lang.toLowerCase().startsWith('fr') ? messages.fr : messages.en
+      notice.textContent = seq > 1 ? words.sale : words.stock
       host.before(notice)
     }
     timer = setTimeout(warn, 4000)

@@ -79,7 +79,8 @@ export const CSS = `
 `
 
 /** `kit` is what the Apps page lends: `{ React, kt, call, qs, base, svg, stamp }`. Gives `{ Screen }`. */
-export function build ({ React, kt, call, qs, base, svg, stamp }) {
+export function build ({ React, kt: translate, call, qs, base, svg, stamp }) {
+  const kt = (fr, en) => translate(fr, en)
   const h = React.createElement
   const { useState, useEffect, useRef, useCallback } = React
   const STATUS = () => ({ draft: kt('Brouillon', 'Draft'), sent: kt('Envoyée', 'Sent'), viewed: kt('Ouverte', 'Opened'), completed: kt('Signée', 'Signed'), declined: kt('Refusée', 'Declined'), cancelled: kt('Annulée', 'Cancelled') })

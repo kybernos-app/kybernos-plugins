@@ -175,14 +175,15 @@ export async function openForSigning (bytes) {
     const fact = (label, value) => { room(30); say(label, { size: 8, color: GREY, after: 0 }); say(value === null || value === undefined || value === '' ? '-' : String(value), { after: 6 }) }
     const rule = () => { room(14); page.drawLine({ start: { x: left, y: y - 2 }, end: { x: left + width, y: y - 2 }, thickness: 0.7, color: LINE }); y -= 14 }
 
+    const both = (fr, en) => en + ' / ' + fr
     turnPage()
     say('Signature certificate', { font: bold, size: 19, after: 0 })
     say('Certificat de signature', { size: 13, color: GREY, after: 10 })
     fact('Document', cert.title)
-    fact('Request / Demande', cert.request_id)
-    fact('SHA-256 of the original document / du document original', cert.doc_sha256)
-    fact('Completed (UTC) / Terminé (UTC)', cert.completed_at)
-    fact('Last line of the audit journal (SHA-256) / Dernière ligne du journal de preuve', cert.last_audit_hash)
+    fact(both('Demande', 'Request'), cert.request_id)
+    fact(both('du document original', 'SHA-256 of the original document'), cert.doc_sha256)
+    fact(both('Terminé (UTC)', 'Completed (UTC)'), cert.completed_at)
+    fact(both('Dernière ligne du journal de preuve', 'Last line of the audit journal (SHA-256)'), cert.last_audit_hash)
     rule()
     cert.signers.forEach((s, i) => {
       room(150)
@@ -192,21 +193,23 @@ export async function openForSigning (bytes) {
       page.drawRectangle({ x: box.x, y: box.y, width: box.w, height: box.h, borderColor: LINE, borderWidth: 0.7 })
       drawInk(page, { x: box.x + 8, y: box.y + 6, w: box.w - 16, h: box.h - 12 }, s.signature)
       const beside = { max: width - 206, after: 5 }
-      say('Name / Nom', { size: 8, color: GREY, max: beside.max, after: 0 }); say(s.name || '-', beside)
+      say(both('Nom', 'Name'), { size: 8, color: GREY, max: beside.max, after: 0 }); say(s.name || '-', beside)
       say('Email', { size: 8, color: GREY, max: beside.max, after: 0 }); say(s.email || '-', beside)
-      say('Signed (UTC) / Signé (UTC)', { size: 8, color: GREY, max: beside.max, after: 0 }); say(s.signed_at, beside)
+      say(both('Signé (UTC)', 'Signed (UTC)'), { size: 8, color: GREY, max: beside.max, after: 0 }); say(s.signed_at, beside)
       if (y > top - 78) y = top - 78
-      fact('Network address / Adresse réseau', s.ip)
-      fact('Browser / Navigateur', s.user_agent)
-      fact('Consent / Consentement', s.consent)
+      fact(both('Adresse réseau', 'Network address'), s.ip)
+      fact(both('Navigateur', 'Browser'), s.user_agent)
+      fact(both('Consentement', 'Consent'), s.consent)
       rule()
     })
-    say('Before sealing, this Kybernos installation checked that the original document and every line of the audit journal were unchanged.', { size: 8.5, after: 2 })
-    say('Avant de sceller, cette installation de Kybernos a vérifié que le document original et chaque ligne du journal de preuve étaient inchangés.', { size: 8.5, color: GREY, after: 6 })
-    say('This is a simple electronic signature (eIDAS). The seal over this file was made with a key that belongs to this Kybernos installation, not to a certification authority. No identity check was made.', { size: 8.5, after: 2 })
-    say("Ceci est une signature électronique simple (eIDAS). Le sceau de ce fichier est fait avec une clé qui appartient à cette installation de Kybernos, pas à une autorité de certification. L'identité n'a pas été contrôlée.", { size: 8.5, color: GREY, after: 6 })
-    say('The exact record is attached to this PDF as certificate.json; a letter this page cannot print is shown as « ? ». / Les données exactes sont jointes à ce PDF (certificate.json) ; une lettre que cette page ne sait pas imprimer est remplacée par « ? ».', { size: 8, color: GREY, after: 6 })
-    say('Key of this installation (Ed25519, public) / Clé de cette installation', { size: 8, color: GREY, after: 0 })
+    const integrityNote = { en: 'Before sealing, this Kybernos installation checked that the original document and every line of the audit journal were unchanged.', fr: 'Avant de sceller, cette installation de Kybernos a vérifié que le document original et chaque ligne du journal de preuve étaient inchangés.' }
+    say(integrityNote.en, { size: 8.5, after: 2 })
+    say(integrityNote.fr, { size: 8.5, color: GREY, after: 6 })
+    const scopeNote = { en: 'This is a simple electronic signature (eIDAS). The seal over this file was made with a key that belongs to this Kybernos installation, not to a certification authority. No identity check was made.', fr: "Ceci est une signature électronique simple (eIDAS). Le sceau de ce fichier est fait avec une clé qui appartient à cette installation de Kybernos, pas à une autorité de certification. L'identité n'a pas été contrôlée." }
+    say(scopeNote.en, { size: 8.5, after: 2 })
+    say(scopeNote.fr, { size: 8.5, color: GREY, after: 6 })
+    say(both('Les données exactes sont jointes à ce PDF (certificate.json) ; une lettre que cette page ne sait pas imprimer est remplacée par « ? ».', 'The exact record is attached to this PDF as certificate.json; a letter this page cannot print is shown as « ? ».'), { size: 8, color: GREY, after: 6 })
+    say(both('Clé de cette installation', 'Key of this installation (Ed25519, public)'), { size: 8, color: GREY, after: 0 })
     say(cert.installation_key, { size: 8 })
   }
 
