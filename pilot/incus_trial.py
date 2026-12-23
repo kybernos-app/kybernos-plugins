@@ -51,9 +51,10 @@ def incus(*args, timeout=30):
 
 
 def metadata(name):
-    rows = json.loads(incus('list',name,'-f','json'))
-    require(len(rows)==1 and rows[0]['name']==name,'Missing trial')
-    return rows[0]
+    # Get the instance definition directly, without waiting for guest telemetry.
+    info = json.loads(incus('query','/1.0/instances/'+name))
+    require(info['name']==name,'Missing trial')
+    return info
 
 
 def inventory():
@@ -65,9 +66,10 @@ def wait_input(deadline):
     return sys.stdin.buffer.readline(16384)
 
 
-def run(job, peer=''):
+def run(job, peer='', mode='cold'):
     require(socket.gethostname().split('.')[0]=='kim-beta-20261217' and os.getuid()==0,'Not beta')
     require(re.fullmatch('[0-9a-f]{32}',job),'Bad ID')
+    require(mode in ('cold','warm','recovery') and (not peer or mode=='warm'),'Invalid mode')
     require(Path('/dev/kvm').is_char_device() and os.getloadavg()[0]<4,'Host not ready')
     free = int(next(l for l in Path('/proc/meminfo').read_text().splitlines() if l.startswith('MemAvailable:')).split()[1])
     require(free>8*1024**2,'Reserve required')
@@ -79,7 +81,40 @@ def run(job, peer=''):
     permitted={'kb-trial-'+peer} if peer else set()
     before = inventory()-permitted
     require(not any(n.startswith('kb-trial-') for n in before),'Unreconciled trial')
+    disks=incus('storage','volume','list','kim','-f','csv')
+    require(not any('kb-trial-' in line and not any(p in line for p in permitted) for line in disks.splitlines()),'Unreconciled disk')
     name = 'kb-trial-'+job
+    # Keep the host lock in a separate parent. A lost worker never owns cleanup by itself.
+    pid=os.fork()
+    if pid==0:
+        worker(job,name,mode)
+        os._exit(0)
+    _,status=os.waitpid(pid,0)
+    cleanup_start=time.monotonic()
+    remaining=inventory()
+    recovered=False
+    if name in remaining:
+        info=metadata(name)
+        require(info['ephemeral'] and not info['profiles'] and info['config'].get('user.kb_trial')==job
+                and list(info['devices'])==['root'] and info['devices']['root'].get('pool')=='kim'
+                and info['type']=='virtual-machine','Refusing unrelated target')
+        checked=time.monotonic()
+        incus('delete',name,'--force',timeout=45)
+        removed=time.monotonic()
+        recovered=True
+    after=inventory()-permitted
+    require(name not in after and before==after,'Inventory changed; review required')
+    require(name not in incus('storage','volume','list','kim','-f','csv'),'Trial disk remains')
+    if recovered:
+        print('check=%.3fs remove=%.3fs verify=%.3fs'%(checked-cleanup_start,removed-checked,time.monotonic()-removed),file=sys.stderr)
+    print('CLEAN '+job,file=sys.stderr,flush=True)
+    if mode=='recovery':
+        require(recovered and os.waitstatus_to_exitcode(status)==79,'No recovery evidence')
+    else:
+        require(status==0,'Worker exited unexpectedly')
+
+
+def worker(job,name,mode):
     started = time.monotonic()
     deadline = started+110
     child = None
@@ -94,6 +129,7 @@ def run(job, peer=''):
                 and devices['root']['path']=='/' and not devices['root'].get('source'),'Unexpected devices')
         incus('config','device','set',name,'root','size=10GiB')
         require(metadata(name)['devices']['root']['size']=='10GiB','Root size')
+        if mode=='recovery': os._exit(79)  # deliberate lost worker, stopped synthetic VM only
         incus('start',name)
         while True:
             try:
@@ -115,10 +151,10 @@ def run(job, peer=''):
             require(select.select([child.stdout],[],[],18)[0],'Timed out waiting for '+expected.decode().strip())
             actual=child.stdout.readline(32)
             require(actual==expected,'Unexpected '+str(len(actual))+' bytes waiting for '+expected.decode().strip()+' status='+str(child.poll()))
-            if peer and expected==b'READY\n':
+            if mode=='warm' and expected==b'READY\n':
                 sys.stdout.buffer.write(b'PARKED '+boot+b'\n')
             sys.stdout.buffer.write(expected); sys.stdout.flush()
-            line=wait_input(min(deadline,time.monotonic()+(45 if peer and expected==b'READY\n' else 25)))
+            line=wait_input(min(deadline,time.monotonic()+(45 if mode=='warm' and expected==b'READY\n' else 25)))
             if not line: return
             if expected==b'READY\n':
                 values=json.loads(line)
@@ -129,14 +165,9 @@ def run(job, peer=''):
         require(child.returncode==0 and len(out)<128,'No result')
         sys.stdout.buffer.write(out); sys.stdout.flush()
     finally:
-        if name in inventory():
-            require(incus('config','get',name,'user.kb_trial').strip()==job,'Refusing unrelated target')
-            incus('delete',name,'--force',timeout=45)
-        if child is not None: child.wait(timeout=8)
-        after=inventory()-permitted
-        require(name not in after and before==after,'Inventory changed; review required')
-        require(name not in incus('storage','volume','list','kim','-f','csv'),'Trial disk remains')
-        print('CLEAN '+job,file=sys.stderr,flush=True)
+        if child is not None and child.poll() is None:
+            child.terminate()
+            child.wait(timeout=8)
 
 
 if __name__=='__main__':

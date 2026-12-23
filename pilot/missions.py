@@ -12,6 +12,7 @@ import uuid
 
 import aiohttp
 from p0 import auth_fixture, boundary, service
+from pool import Manager
 
 IMAGE = 'node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202'
 SOCKET = Path.home()/'.docker/run/docker.sock'
@@ -72,7 +73,7 @@ async def disposable(job):
 
 
 @asynccontextmanager
-async def beta(job, peer=''):
+async def beta(job, peer='', mode='cold'):
     keys = Path(os.environ['KIM_BETA_SSH_DIR']).resolve(strict=True)
     host = os.environ['KIM_BETA_IPV4']
     import ipaddress
@@ -82,17 +83,21 @@ async def beta(job, peer=''):
         '-o','IdentitiesOnly=yes','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes',
         '-o','UserKnownHostsFile='+str(keys/'known_hosts'),'-o','UpdateHostKeys=no','-o','ConnectTimeout=8',
         '-o','ServerAliveInterval=10','-o','ServerAliveCountMax=3','ubuntu@'+host,
-        shlex.join(['sudo','-n','/usr/bin/python3','-I','-c',script,job,peer]),
+        shlex.join(['sudo','-n','/usr/bin/python3','-I','-c',script,job,peer,mode]),
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
     try:
         yield p
     finally:
         p.stdin.close()
-        _,log = await asyncio.wait_for(p.communicate(),140)
+        try:
+            _,log = await asyncio.wait_for(p.communicate(),140)
+        except asyncio.TimeoutError as err:
+            raise RuntimeError('No confirmed cleanup; reconcile inventory') from err
         if p.returncode!=0 or ('CLEAN '+job).encode() not in log.splitlines():
             print(log.decode(errors='replace')[-850:],file=sys.stderr)
             raise RuntimeError('Beta trial failed: inspect inventory before retry')
-        print(log.decode().splitlines()[0], 'verified VM and disk cleanup',flush=True)
+        print(' '.join(s for s in log.decode().splitlines() if s.startswith(('boot_seconds=','check='))),
+              'verified VM and disk cleanup',flush=True)
 
 
 class OneShot:
@@ -102,7 +107,7 @@ class OneShot:
 
     async def park(self, stack, job, peer):
         start = time.monotonic()
-        manager = beta(job,peer)
+        manager = beta(job,peer,'warm')
         runner = await manager.__aenter__()
         async def close():
             nonlocal manager
@@ -279,6 +284,29 @@ async def warm_trial(cfg,http,assistant,alice,ben):
         print('PASS: two boot identities, two simultaneous principals, third request refused, no reuse')
 
 
+async def managed_trial(cfg,http,assistant,alice,ben):
+    pool=OneShot()
+    broker=Broker(cfg,http,assistant,pool)
+    manager=Manager(broker,cfg['space'],backlog=1)
+    job={'task':'projects.summary'}
+    first=await manager.enqueue(alice,job)
+    third=await manager.enqueue(alice,job)
+    await expect_failure(BlockingIOError,manager.enqueue(alice,job))
+    second=await manager.enqueue(ben,job)
+    await expect_failure(BlockingIOError,manager.enqueue(ben,job))
+    await manager.drain()
+    assert [first.result(),second.result(),third.result()]==[{'total':3,'completed':1}]*3
+    assert manager.waves==[2,1] and len(pool.boots)==3 and not manager.counts and not pool.ready
+    print('PASS: personal and workspace caps, FIFO backlog, 2 -> 1 -> 0, three distinct boots',flush=True)
+    queued=await manager.enqueue(ben,job)
+    async with http.post(cfg['url']+'/revoke',headers={'Authorization':alice}) as response:
+        assert response.status==200
+    await manager.drain()
+    await expect_failure(PermissionError,queued)
+    assert manager.waves==[2,1] and not manager.counts and not broker.active
+    print('PASS: queued user revoked before provisioning; no replacement guest created')
+
+
 async def trial(root, repo, adapter):
     async with AsyncExitStack() as stack:
         for name in ('auth','data'):
@@ -288,6 +316,8 @@ async def trial(root, repo, adapter):
         proc = await stack.enter_async_context(service(root/'data',cfg['space']))
         _, assistant, _ = await stack.enter_async_context(boundary(cfg,proc,http))
         alice, ben = ['Bearer '+cfg[n] for n in ('alice','ben')]
+        if adapter is Manager:
+            return await managed_trial(cfg,http,assistant,alice,ben)
         if adapter is OneShot:
             return await warm_trial(cfg,http,assistant,alice,ben)
         job = {'task':'projects.summary'}
@@ -322,8 +352,16 @@ async def trial(root, repo, adapter):
 
 
 if __name__ == '__main__':
-    modes = {'--offline-docker-trial':disposable,'--incus-beta-trial':beta,'--warm-beta-trial':OneShot}
+    modes = {'--offline-docker-trial':disposable,'--incus-beta-trial':beta,'--warm-beta-trial':OneShot,
+             '--managed-beta-trial':Manager,'--recovery-beta-trial':'recovery'}
     if not __debug__ or len(sys.argv)!=3 or sys.argv[2] not in modes:
         raise SystemExit('Select an explicit trial mode')
-    with tempfile.TemporaryDirectory() as tmp:
-        asyncio.run(trial(Path(tmp).resolve(),Path(sys.argv[1]).resolve(strict=True),modes[sys.argv[2]]))
+    if modes[sys.argv[2]]=='recovery':
+        async def recovery():
+            async with beta(uuid.uuid4().hex,mode='recovery') as p:
+                assert await p.wait()==0
+            print('PASS: parent reclaimed stopped VM and disk after worker loss')
+        asyncio.run(recovery())
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            asyncio.run(trial(Path(tmp).resolve(),Path(sys.argv[1]).resolve(strict=True),modes[sys.argv[2]]))
