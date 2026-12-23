@@ -343,8 +343,8 @@ if (a[0] === 'plugin') {
   if (process.env.FAKE_DSH_PLUGIN_FAIL === '1') { console.error('ERR_PNPM_META_FETCH_FAIL: fetch failed'); process.exit(1) }
   process.exit(0)
 }
-if (a[0] === 'web') { console.log('dsh web: http://127.0.0.1:1'); process.exit(0) }
-process.exit(0)
+if (a[0] === 'web') { console.log('dsh web: http://127.0.0.1:1'); if (process.env.TEST_PREFIX) setInterval(() => {}, 1000); else process.exit(0) }
+else process.exit(0)
 `)
   fake('pnpm', "console.log('11.0.0')")
   fake('lsof', 'process.exit(1)')
@@ -456,6 +456,28 @@ process.exit(1)
   ok('a failed engine link switch is nonzero, never a success', r.status === 1 && /rollback done/i.test(outSwitch) === false && /engine link: npm global prefix unavailable/.test(outSwitch), outSwitch.slice(-700))
   ok('pnpm reinstall and patches are skipped after the failed switch', existsSync(marker) === false && /skipping profile reinstall and patches/.test(outSwitch), outSwitch.slice(-700))
   ok('the final engine version readback is checked and disagrees with the photo', /engine version readback is 0\.3\.0-rc\.4, expected 0\.3\.0-rc\.3/.test(outSwitch), outSwitch.slice(-700))
+
+  // npm links the new binary under its prefix, but an older executable earlier
+  // on PATH still answers. The installer must not align the profile to that lie.
+  const prefix = join(R, 'shadowed-prefix')
+  mkdirSync(join(prefix, 'bin'), { recursive: true })
+  fake('npm', `
+const fs = require('node:fs')
+if (process.argv[2] === 'prefix') console.log(process.env.TEST_PREFIX)
+else if (process.argv[2] === 'install') {
+  fs.mkdirSync('node_modules/@deepseek-ai/dsh', { recursive: true })
+  fs.mkdirSync('node_modules/.bin', { recursive: true })
+  fs.writeFileSync('node_modules/.bin/dsh', '#!/bin/sh\\necho ' + require(process.cwd() + '/package.json').dependencies['@deepseek-ai/dsh'] + '\\n', { mode: 0o755 })
+} else process.exit(1)
+`)
+  writeFileSync(join(profile, 'package.json'), oldPkg)
+  writeFileSync(join(dshHome, 'storages', 'workspace.json'), preWs)
+  writeFileSync(join(dshHome, 'storages', 'schedule.json'), preSch)
+  const shadow = spawnSync(process.execPath, [join(robot, 'scripts', 'dsh-lifecycle.mjs'), 'upgrade', '0.3.0-rc.3', '--no-autostart', '--port', '3987'], {
+    cwd: R, encoding: 'utf8', timeout: 60000, env: { ...env, PATH: env.PATH + delimiter + join(prefix, 'bin'), FAKE_DSH_VERSION: '0.3.0-rc.1', TEST_PREFIX: prefix },
+  })
+  const transcript = shadow.stdout + shadow.stderr
+  ok('a shadowed target is rejected before profile alignment', shadow.status === 1 && /PATH resolves DSH 0\.3\.0-rc\.1, expected 0\.3\.0-rc\.3/.test(transcript) && !transcript.includes('aligning the settings sheet'), transcript.slice(-1000))
 }
 
 rmSync(R, { recursive: true, force: true })

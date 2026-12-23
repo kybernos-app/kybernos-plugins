@@ -987,7 +987,8 @@ async function installerMoteur (cible, opts = {}) {
       '   Open a NEW terminal (the PATH of this one predates the installation), then run it again:\n' +
       '     ' + (famille() === 'windows' ? 'kybernos-install' : './kybernos-install'))
   }
-  console.log('  ✓ engine ' + vu + ' in place and reachable' + (vu === cible ? '' : ' (⚠ expected ' + cible + ')'))
+  if (vu !== cible) echouer('🔴 PATH resolves DSH ' + vu + ', expected ' + cible + '. Check the order of the DSH binaries on PATH before retrying.')
+  console.log('  ✓ engine ' + vu + ' in place and reachable')
 }
 
 // ── One installer at a time ──────────────────────────────────────────────────
