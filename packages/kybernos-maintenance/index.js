@@ -119,6 +119,177 @@ export function comparerVersions (a, b) {
   return 0
 }
 
+// `defaultMax`, when present and valid, separates the default stable ceiling
+// from opt-in versions up to `max`. Above defaultMax only an exact `testees`
+// string is supported. Without the field every earlier rule stays unchanged.
+function plafondStableCompat (compat) {
+  const dsh = compat !== null && typeof compat === 'object' && compat.dsh !== null && typeof compat.dsh === 'object' ? compat.dsh : null
+  if (dsh === null) return null
+  const plafond = dsh.defaultMax
+  if (typeof plafond !== 'string' || plafond.trim() === '') return null
+  if (dsh.min !== undefined && comparerVersions(plafond, dsh.min) < 0) return null
+  if (dsh.max !== undefined && comparerVersions(plafond, dsh.max) > 0) return null
+  return plafond
+}
+
+function horsZoneCompat (v, compat, plafond) {
+  const dsh = compat !== null && typeof compat === 'object' && compat.dsh !== null && typeof compat.dsh === 'object' ? compat.dsh : null
+  if (dsh === null) return false
+  if (dsh.min !== undefined && comparerVersions(v, dsh.min) < 0) return true
+  if (dsh.max !== undefined && comparerVersions(v, dsh.max) > 0) return true
+  if (plafond === null || comparerVersions(v, plafond) <= 0) return false
+  return !(Array.isArray(dsh.testees) && dsh.testees.includes(v))
+}
+
+/** Pure host measure of compatibility, update advice and the version matrix. */
+export function evaluerCompatibilite ({ global, compat, distant }) {
+  const dsh = compat !== null && typeof compat === 'object' && compat.dsh !== null && typeof compat.dsh === 'object' ? compat.dsh : null
+  const aCompat = compat !== null && typeof compat === 'object' && compat.dsh !== undefined && compat.dsh !== null && typeof compat.dsh === 'object'
+  const dist = distant !== null && typeof distant === 'object'
+    ? distant
+    : { ok: false, latest: null, alpha: null, next: null, derniere: null, canal: null }
+  const plafond = plafondStableCompat(compat)
+  const testees = dsh !== null && Array.isArray(dsh.testees) ? dsh.testees : []
+  const triees = testees.filter((v) => typeof v === 'string').sort(comparerVersions)
+  const testeeTous = triees.length > 0 ? triees[triees.length - 1] : null
+  const testee = plafond === null
+    ? testeeTous
+    : (triees.filter((v) => comparerVersions(v, plafond) <= 0).pop() ?? plafond)
+  const horsZoneV = (v) => aCompat && horsZoneCompat(v, compat, plafond)
+  const horsZone = horsZoneV(global)
+  const optInSupporte = plafond !== null && comparerVersions(global, plafond) > 0 && !horsZone
+
+  let niveau = 'Unknown'
+  if (!aCompat) niveau = 'Unknown'
+  else if (horsZone) niveau = 'Out of range'
+  else if (optInSupporte) niveau = 'Compatible'
+  else if (testee !== null && comparerVersions(global, testee) === 0) niveau = 'Perfect'
+  else if (testee !== null && comparerVersions(global, testee) > 0) niveau = 'Compatible'
+  else niveau = 'Partial'
+
+  const distantNote = (() => {
+    if (!dist.ok || dist.derniere === null || dist.derniere === undefined) return null
+    const c = comparerVersions(global, dist.derniere)
+    if (c === 0) return dist.canal === 'latest'
+      ? `up to date — latest published: ${dist.derniere}`
+      : `up to date with the newest published (${dist.canal} ${dist.derniere})`
+    if (c < 0) return `newest published: ${dist.derniere} (channel ${dist.canal} — ${horsZoneV(dist.derniere) ? 'outside the supported range' : 'within the range'})`
+    return `ahead of the newest published (${dist.derniere})`
+  })()
+
+  let maj
+  if (aCompat && dsh.min !== undefined && comparerVersions(global, dsh.min) < 0) {
+    maj = { niveau: 'Required', cible: testee, note: `Minimum required by the plugin: ${dsh.min}.` }
+  } else if (horsZone) {
+    maj = { niveau: 'Recommended', cible: testee, note: 'Engine outside the supported range — go back to the tested version or wait for a matching plugin.' }
+  } else if (optInSupporte) {
+    maj = { niveau: 'None', cible: null, note: `Engine ${global} is a supported opt-in version above the default stable ceiling ${plafond}; no change is advised.` }
+  } else if (!dist.ok || dist.derniere === null || dist.derniere === undefined) {
+    maj = { niveau: 'Unknown', cible: null, note: 'npm registry unreachable — cannot tell whether an update exists.' }
+  } else if (plafond !== null) {
+    const candidates = [dist.latest, dist.next, dist.alpha, dist.derniere]
+      .filter((v) => typeof v === 'string' && v !== '' && comparerVersions(v, plafond) <= 0 && !horsZoneV(v))
+      .sort(comparerVersions)
+    const publiee = candidates.length > 0 ? candidates[candidates.length - 1] : null
+    if (publiee === null) {
+      const plusRecente = comparerVersions(dist.derniere, plafond) > 0
+        ? ` (newest published is ${dist.derniere}, channel ${dist.canal}, above it)`
+        : ''
+      maj = { niveau: 'None', cible: null, note: `No supported update at or below the default stable ceiling ${plafond}${plusRecente}.` }
+    } else {
+      const c = comparerVersions(global, publiee)
+      if (c < 0) {
+        if (niveau === 'Partial') maj = { niveau: 'Recommended', cible: publiee, note: 'A newer engine version would re-enable the patches that are not applied.' }
+        else if (niveau === 'Compatible') maj = { niveau: 'Possible', cible: publiee, note: 'Published version ready; within the supported range, no rush.' }
+        else maj = { niveau: 'Possible', cible: publiee, note: 'Published version within the supported range, same contract.' }
+      } else if (c > 0) {
+        maj = { niveau: 'None', cible: null, note: 'Engine newer than the newest supported published version (local install).' }
+      } else if (niveau === 'Compatible') {
+        maj = { niveau: 'Possible', cible: testee, note: 'Engine newer than the tested version — the next test run will validate it.' }
+      } else {
+        const auDessus = comparerVersions(dist.derniere, plafond) > 0
+        maj = {
+          niveau: 'None',
+          cible: null,
+          note: auDessus
+            ? `Installed engine is at the default stable ceiling (${plafond}); newer versions above it are not advised.`
+            : 'Installed engine = newest published version, all channels.',
+        }
+      }
+    }
+  } else {
+    const c = comparerVersions(global, dist.derniere)
+    if (c < 0) {
+      if (horsZoneV(dist.derniere)) {
+        maj = { niveau: 'None', cible: null, note: `A newer version exists (${dist.derniere}, channel ${dist.canal}) but it is outside the supported range — wait for a matching plugin.` }
+      } else if (niveau === 'Partial') maj = { niveau: 'Recommended', cible: dist.derniere, note: 'A newer engine version would re-enable the patches that are not applied.' }
+      else if (niveau === 'Compatible') maj = { niveau: 'Possible', cible: dist.derniere, note: 'Published version ready; within the supported range, no rush.' }
+      else maj = { niveau: 'Possible', cible: dist.derniere, note: 'Published version within the supported range, same contract.' }
+    } else if (c > 0) {
+      maj = { niveau: 'None', cible: null, note: 'Engine newer than the newest published version (local install).' }
+    } else if (niveau === 'Compatible') {
+      maj = { niveau: 'Possible', cible: testee, note: 'Engine newer than the tested version — the next test run will validate it.' }
+    } else {
+      maj = { niveau: 'None', cible: null, note: 'Installed engine = newest published version, all channels.' }
+    }
+  }
+
+  const reperes = []
+  const pousser = (v, niv, detail, repere) => {
+    const deja = reperes.find((r) => r.v === v)
+    if (deja !== undefined) { if (deja.repere.indexOf(repere) === -1) deja.repere += ' · ' + repere; return }
+    if (v && v !== 'unknown') reperes.push({ v, niveau: niv, detail, repere })
+  }
+  for (const v of testees) {
+    const optIn = plafond !== null && typeof v === 'string' && comparerVersions(v, plafond) > 0
+    if (optIn && dsh.max !== undefined && comparerVersions(v, dsh.max) > 0) pousser(v, 'Out of range', 'Newer than the supported maximum — must not run.', 'tested')
+    else if (optIn) pousser(v, 'Compatible', 'Tested opt-in version; supported above the default stable ceiling.', 'tested')
+    else pousser(v, 'Perfect', 'Tested together, patches applied.', 'tested')
+  }
+  pousser(global, null, '', 'installed')
+  pousser(dist.latest, null, '', 'npm latest')
+  pousser(dist.alpha, null, '', 'npm alpha')
+  pousser(dist.next, null, '', 'npm next')
+  for (const r of reperes) {
+    if (r.niveau !== null) continue
+    if (!aCompat) { r.niveau = 'Unknown'; r.detail = 'Compatibility range missing from the repository.'; continue }
+    const infMin = dsh.min !== undefined && comparerVersions(r.v, dsh.min) < 0
+    const supMax = dsh.max !== undefined && comparerVersions(r.v, dsh.max) > 0
+    if (infMin || supMax) {
+      r.niveau = 'Out of range'
+      r.detail = infMin ? 'Older than the supported minimum.' : 'Newer than the supported maximum — must not run.'
+    } else if (horsZoneV(r.v)) {
+      r.niveau = 'Out of range'
+      r.detail = 'Not an eligible opt-in version above the default stable ceiling.'
+    } else if (plafond !== null && comparerVersions(r.v, plafond) > 0) {
+      r.niveau = 'Compatible'
+      r.detail = 'Supported opt-in version above the default stable ceiling.'
+    } else if (testee !== null && comparerVersions(r.v, testee) > 0) {
+      r.niveau = 'Compatible'
+      r.detail = 'Within range, not yet tested with this plugin.'
+    } else {
+      r.niveau = 'Partial'
+      r.detail = 'Would start, with fewer patches.'
+    }
+  }
+  reperes.sort((a, b) => comparerVersions(b.v, a.v))
+
+  return {
+    horsZone,
+    testee,
+    niveau,
+    maj,
+    distantNote,
+    versions: reperes.slice(0, 7).map((r) => ({ ...r, ici: r.v === global })),
+    compat: compat !== null ? {
+      min: dsh?.min ?? null,
+      max: dsh?.max ?? null,
+      horsZone: Boolean(horsZone),
+      ...(plafond !== null ? { defaultMax: plafond } : {}),
+    } : null,
+  }
+}
+
 // ── published versions: the npm registry says what exists BEYOND the ────────
 // installed one (request of 30/09: "the system should detect the latest
 // harness versions and the compatibility"). Best effort with a 10 min cache:
@@ -216,16 +387,18 @@ export async function repondreMaj (url, dep = {}) {
 export function composerMaj ({ pack, installee, etat, git, quand }) {
   const dispo = installee !== null && pack.latest !== null && comparerVersions(installee, pack.latest) < 0
   const maj = (etat && etat.maj) || { niveau: 'Unknown', cible: null, note: '' }
+  const plafond = etat && etat.compat && typeof etat.compat.defaultMax === 'string' ? etat.compat.defaultMax : null
+  const majCible = maj.cible && (plafond === null || comparerVersions(maj.cible, plafond) <= 0) ? maj.cible : null
   let pending = null
   if (dispo) pending = { kind: 'kybernos', cible: pack.latest, installee, requis: false, note: '' }
-  else if (maj.cible && ['Required', 'Recommended', 'Possible'].indexOf(maj.niveau) >= 0) {
-    pending = { kind: 'moteur', cible: maj.cible, installee: etat.global, requis: maj.niveau === 'Required', note: maj.note || '' }
+  else if (majCible && ['Required', 'Recommended', 'Possible'].indexOf(maj.niveau) >= 0) {
+    pending = { kind: 'moteur', cible: majCible, installee: etat.global, requis: maj.niveau === 'Required', note: maj.note || '' }
   }
   return {
     ok: true,
     checkedAt: quand,
     pack: { installee, latest: pack.latest, disponible: dispo, joignable: pack.joignable, depot: DEPOT_URL, git: git === true },
-    moteur: { installee: etat ? etat.global : null, latest: etat && etat.distant ? etat.distant.derniere : null, niveau: maj.niveau, cible: maj.cible || null, note: maj.note || '' },
+    moteur: { installee: etat ? etat.global : null, latest: etat && etat.distant ? etat.distant.derniere : null, niveau: maj.niveau, cible: majCible, note: maj.note || '' },
     pending
   }
 }
@@ -275,6 +448,7 @@ async function mesurerEtat () {
   const version = lireVersion(VERSION_CHEMIN)
   const compat = (() => { try { return JSON.parse(readFileSync(COMPAT_CHEMIN, 'utf8')) } catch (e) { return null } })()
   const distant = await lireRegistre()
+  const evaluation = evaluerCompatibilite({ global, compat, distant })
   let pkg = null
   try { pkg = JSON.parse(readFileSync(join(PROFIL_DIR, 'package.json'), 'utf8')) } catch (e) { /* unreadable profile */ }
   const deps = pkg?.dependencies || {}
@@ -285,9 +459,7 @@ async function mesurerEtat () {
   const lireJson = (chemin) => { try { return JSON.parse(readFileSync(chemin, 'utf8')) } catch (e) { return null } }
   const voulus = nomsVoulus({ noms: PACKAGES.map((p) => p.nom), manifeste: manifesteDuCatalogue(lireJson(join(REPO, 'packages', 'kybernos-hub', 'catalog.json'))), brut: lireJson(join(DSH_HOME, 'kybernos', 'satellites-actives.json')) })
   const { liens: liensManquants, bundles: bundlesManquants } = manquants({ packages: PACKAGES, voulus, deps, bundles, lirePackage: (dir) => lireJson(join(REPO, 'packages', dir, 'package.json')) })
-  const horsZone = compat !== null && compat.dsh !== undefined && (
-    (compat.dsh.min !== undefined && comparerVersions(global, compat.dsh.min) < 0) ||
-    (compat.dsh.max !== undefined && comparerVersions(global, compat.dsh.max) > 0))
+  const horsZone = evaluation.horsZone
   const problemes = []
   if (pinsDivergents.length === 1) problemes.push('A Kybernos package of the profile is pinned to a different version than the engine.')
   else if (pinsDivergents.length > 1) problemes.push(`${pinsDivergents.length} Kybernos packages of the profile are pinned to a different version than the engine.`)
@@ -342,98 +514,24 @@ async function mesurerEtat () {
   } catch (e) {
     surfaces = { erreur: String(e && e.message ? e.message : e), ruptures: [], aVerifier: [], doublons: [], natifs: [] }
   }
-  // ── compatibility LEVEL of the plugin with the INSTALLED engine ──────────
-  // The contract (dsh-compat.json) declares the supported range (min/max) and
-  // the TESTED versions. Same reading rule as the robot's gate:
-  //   Perfect      = engine = the highest tested version;
-  //   Compatible   = inside the range, NEWER than the tested one (untested);
-  //   Partial      = inside the range, OLDER than the tested one (fewer
-  //                  patches — the validated 0.1.7-alpha.1 scenario);
-  //   Out of range = below min or above max: must not run.
-  const testee = compat !== null && Array.isArray(compat.dsh?.testees) && compat.dsh.testees.length > 0
-    ? [...compat.dsh.testees].sort((a, b) => comparerVersions(a, b)).pop()
-    : null
-  let niveau = 'Unknown'
-  if (compat === null || compat.dsh === undefined) niveau = 'Unknown'
-  else if (horsZone) niveau = 'Out of range'
-  else if (testee !== null && comparerVersions(global, testee) === 0) niveau = 'Perfect'
-  else if (testee !== null && comparerVersions(global, testee) > 0) niveau = 'Compatible'
-  else niveau = 'Partial'
-  // Compatibility range of any version (to talk about channels).
-  const horsZoneV = (v) => compat !== null && compat.dsh !== undefined && (
-    (compat.dsh.min !== undefined && comparerVersions(v, compat.dsh.min) < 0) ||
-    (compat.dsh.max !== undefined && comparerVersions(v, compat.dsh.max) > 0))
   // Direction of the installed engine vs the NEWEST published across all
   // channels: up = the installed one is newer (local checkout), down = a newer
   // one exists (even under `next`), same = aligned.
   const direction = !distant.ok || distant.derniere === null || global === 'unknown'
     ? 'same'
     : (comparerVersions(global, distant.derniere) > 0 ? 'up' : comparerVersions(global, distant.derniere) < 0 ? 'down' : 'same')
-  // Note of the Engine card: what the registry says, channel included.
-  distant.note = (() => {
-    if (!distant.ok || distant.derniere === null) return null
-    const c = comparerVersions(global, distant.derniere)
-    if (c === 0) return distant.canal === 'latest'
-      ? `up to date — latest published: ${distant.derniere}`
-      : `up to date with the newest published (${distant.canal} ${distant.derniere})`
-    if (c < 0) return `newest published: ${distant.derniere} (channel ${distant.canal} — ${horsZoneV(distant.derniere) ? 'outside the supported range' : 'within the range'})`
-    return `ahead of the newest published (${distant.derniere})`
-  })()
-  // Advised UPDATE level, target and note — computed host side.
-  const maj = (() => {
-    if (compat !== null && compat.dsh?.min !== undefined && comparerVersions(global, compat.dsh.min) < 0) {
-      return { niveau: 'Required', cible: testee, note: `Minimum required by the plugin: ${compat.dsh.min}.` }
-    }
-    if (horsZone) return { niveau: 'Recommended', cible: testee, note: 'Engine outside the supported range — go back to the tested version or wait for a matching plugin.' }
-    if (!distant.ok || distant.derniere === null) return { niveau: 'Unknown', cible: null, note: 'npm registry unreachable — cannot tell whether an update exists.' }
-    const c = comparerVersions(global, distant.derniere)
-    if (c < 0) {
-      // A newer version exists: advise it ONLY if it is inside the supported
-      // range — otherwise the robot's gate refuses it.
-      if (horsZoneV(distant.derniere)) {
-        return { niveau: 'None', cible: null, note: `A newer version exists (${distant.derniere}, channel ${distant.canal}) but it is outside the supported range — wait for a matching plugin.` }
-      }
-      if (niveau === 'Partial') return { niveau: 'Recommended', cible: distant.derniere, note: 'A newer engine version would re-enable the patches that are not applied.' }
-      if (niveau === 'Compatible') return { niveau: 'Possible', cible: distant.derniere, note: 'Published version ready; within the supported range, no rush.' }
-      return { niveau: 'Possible', cible: distant.derniere, note: 'Published version within the supported range, same contract.' }
-    }
-    if (c > 0) return { niveau: 'None', cible: null, note: 'Engine newer than the newest published version (local install).' }
-    if (niveau === 'Compatible') return { niveau: 'Possible', cible: testee, note: 'Engine newer than the tested version — the next test run will validate it.' }
-    return { niveau: 'None', cible: null, note: 'Installed engine = newest published version, all channels.' }
-  })()
-  // ── compatibility MATRIX: the known markers (tested, installed, registry ──
-  // releases), sorted newest first, with a level per row.
-  const reperes = []
-  const pousser = (v, niv, detail, repere) => {
-    const deja = reperes.find((r) => r.v === v)
-    if (deja !== undefined) { if (deja.repere.indexOf(repere) === -1) deja.repere += ' · ' + repere; return }
-    if (v && v !== 'unknown') reperes.push({ v, niveau: niv, detail, repere })
-  }
-  for (const v of (compat?.dsh?.testees || [])) pousser(v, 'Perfect', 'Tested together, patches applied.', 'tested')
-  pousser(global, null, '', 'installed')
-  pousser(distant.latest, null, '', 'npm latest')
-  pousser(distant.alpha, null, '', 'npm alpha')
-  pousser(distant.next, null, '', 'npm next')
-  for (const r of reperes) {
-    if (r.niveau !== null) continue
-    if (compat === null || compat.dsh === undefined) { r.niveau = 'Unknown'; r.detail = 'Compatibility range missing from the repository.'; continue }
-    const infMin = compat.dsh.min !== undefined && comparerVersions(r.v, compat.dsh.min) < 0
-    const supMax = compat.dsh.max !== undefined && comparerVersions(r.v, compat.dsh.max) > 0
-    if (infMin || supMax) { r.niveau = 'Out of range'; r.detail = infMin ? 'Older than the supported minimum.' : 'Newer than the supported maximum — must not run.' }
-    else if (testee !== null && comparerVersions(r.v, testee) > 0) { r.niveau = 'Compatible'; r.detail = 'Within range, not yet tested with this plugin.' }
-    else { r.niveau = 'Partial'; r.detail = 'Would start, with fewer patches.' }
-  }
-  reperes.sort((a, b) => comparerVersions(b.v, a.v))
+  // ── compatibility LEVEL, advice and matrix (incl. defaultMax policy) ──────
+  distant.note = evaluation.distantNote
   return {
     global, plugin, version, faitLe, problemes, surfaces,
     couleur: problemes.length === 0 ? 'verte' : 'orange',
-    compat: compat !== null ? { min: compat.dsh?.min ?? null, max: compat.dsh?.max ?? null, horsZone: Boolean(horsZone) } : null,
-    testee,
-    niveau,
+    compat: evaluation.compat,
+    testee: evaluation.testee,
+    niveau: evaluation.niveau,
     direction,
-    maj,
+    maj: evaluation.maj,
     distant,
-    versions: reperes.slice(0, 7).map((r) => ({ ...r, ici: r.v === global })),
+    versions: evaluation.versions,
     serveur: { perime: serveurPerime, demarrageServeur, installation },
     journal
   }
