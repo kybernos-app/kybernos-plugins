@@ -74,6 +74,7 @@
     "ui.slot:conversation.session.panel.section.actions",
     "ui.slot:conversation.view",
     "ui.slot:main",
+    "ui.slot:main.kybernos-project-chat",
     "ui.slot:settings.header",
     "ui.slot:settings.onboarding",
     "ui.slot:settings.section",
