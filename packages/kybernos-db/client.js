@@ -1500,6 +1500,10 @@ window.__ModuleLoader__.load({
         .kbtb-sform .kbtb-note,.kbtb-sform .kbtb-ferr,.kbtb-pform .kbtb-ferr{margin:0}
         .kbtb-fl{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary)}
         .kbtb-fl .kbtb-inp,.kbtb-fl .kbtb-sel{width:100%;font-weight:400;font-size:14px}
+        .kbtb-linkin{position:relative;min-width:0}.kbtb-addgrid .kbtb-fl{overflow:visible}
+        .kbtb-linkpop{position:absolute;z-index:5;inset-inline:0;top:calc(100% + 4px);display:flex;flex-direction:column;max-height:220px;overflow:auto;padding:4px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-1);box-shadow:0 14px 34px color-mix(in srgb,var(--dsw-alias-label-primary) 20%,transparent);font-weight:400}
+        .kbtb-linkpop .kbtb-oi{flex:none;text-align:start}
+        .kbtb-olines{display:flex;flex-direction:column;gap:8px;align-items:stretch}.kbtb-oline{display:grid;grid-template-columns:minmax(0,1fr) 76px 28px;gap:8px;align-items:center}.kbtb-olines .kbtb-lnkadd{align-self:flex-start}
         .kbtb-two{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
         .kbtb-segs{display:grid;grid-template-columns:1fr 1fr;padding:3px;border-radius:10px;background:var(--dsw-alias-bg-layer-3)}
         .kbtb-segb{height:30px;border:none;border-radius:8px;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;cursor:pointer}
@@ -2240,7 +2244,38 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'tables-new', 'aria-haspopup': 'dialog', onClick: () => { p.setMenu(null); setOpen(true) } }, svg('plus', 14), label),
             open ? h(AddForm, { p, label, onClose: () => setOpen(false) }) : null)
         }
+        /** A form over the page gives the keyboard back to what opened it when it goes. */
+        const useGiveBack = () => {
+          const [from] = useState(() => (typeof document === 'undefined' ? null : document.activeElement))
+          useEffect(() => () => { try { if (from !== null && from.isConnected) from.focus() } catch (e) { /* it is gone */ } }, [])
+        }
+        /** A row of another table, found by typing: a list of seventy names is not a menu. `options` are `[id, name]`. */
+        const LinkInput = ({ options, value, onChange, hook, label }) => {
+          const [q, setQ] = useState(null) // what is being typed; null while nothing is
+          const [open, setOpen] = useState(false)
+          const [at, setAt] = useState(0)
+          const chosen = options.find((o) => o[0] === value)
+          const found = (q === null ? options : options.filter((o) => foldText(o[1]).includes(foldText(q.trim())))).slice(0, 60)
+          const shut = () => { setOpen(false); setQ(null); setAt(0) }
+          const pick = (id) => { onChange(id); shut() }
+          const onKeyDown = (e) => {
+            if (e.key === 'Escape' && open) { stop(e); shut() } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setOpen(true); setAt((i) => Math.max(0, Math.min(found.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))) } else if (e.key === 'Enter' && open) { e.preventDefault(); if (found[at] !== undefined) pick(found[at][0]) }
+          }
+          return h('div', { className: 'kbtb-linkin' },
+            h('input', { className: 'kbtb-inp', type: 'text', role: 'combobox', autoComplete: 'off', 'aria-label': label, 'aria-expanded': open ? 'true' : 'false', 'aria-autocomplete': 'list', 'data-kb': hook, placeholder: kt('Rechercher…', 'Search…'),
+              value: q !== null ? q : chosen === undefined ? '' : chosen[1], onFocus: (e) => { setOpen(true); e.target.select() }, onClick: () => setOpen(true), onBlur: shut, onKeyDown,
+              onChange: (e) => { const x = e.target.value; setQ(x); setAt(0); setOpen(true); if (x.trim() === '' && value !== '') onChange('') } }),
+            open ? h('div', { className: 'kbtb-linkpop', role: 'listbox', 'aria-label': label }, found.length === 0 ? h('p', { className: 'kbtb-note' }, kt('Aucun résultat.', 'No match.'))
+              : found.map((o, i) => h('button', { key: o[0], type: 'button', role: 'option', tabIndex: -1, 'aria-selected': o[0] === value ? 'true' : 'false', className: 'kbtb-oi' + (i === at ? ' on' : ''), onMouseDown: (e) => e.preventDefault(), onClick: () => pick(o[0]) }, o[1]))) : null)
+        }
+        /** « 2 × Mug, 1 × Bowl »: what an order holds, for its summary. */
+        const linesText = (lines, options) => lines.filter((l) => l.product !== '').map((l) => fmtNumber(typedNumber(l.quantity) || 1) + ' × ' + ((options.find((o) => o.id === l.product) || {}).name || '')).join(', ')
+        const linesTotal = (lines, options) => {
+          const priced = lines.filter((l) => l.product !== '').map((l) => [typedNumber(l.quantity) || 1, (options.find((o) => o.id === l.product) || {}).price])
+          return priced.length === 0 || priced.some((x) => typeof x[1] !== 'number') ? null : Math.round(priced.reduce((n, x) => n + x[0] * x[1], 0) * 100) / 100
+        }
         const AddForm = ({ p, rec, label, onClose }) => {
+          useGiveBack()
           // a row added here starts in the first column of the board, not outside it
           const usable = (f) => f.protection === 'normal' && f.total === undefined && (rec === undefined ? ADD_TYPES : EDIT_TYPES).includes(f.type) && (f.type !== 'relation' || p.db.objects.some((o) => o.key === f.to))
           const [v, setV] = useState(() => { if (rec !== undefined) return Object.fromEntries(p.obj.fields.filter(usable).map((f) => [f.key, typedValue(f, rec.values[f.key])])); const f = p.obj.fields.find((x) => x.type === 'choice' && x.protection === 'normal' && p.views.some((w) => w.kind === 'board' && w.by === x.key)); return f === undefined || f.options.length === 0 ? {} : { [f.key]: f.options[0].key } })
@@ -2248,12 +2283,27 @@ window.__ModuleLoader__.load({
           const [busy, setBusy] = useState(false)
           const [links, setLinks] = useState({})
           const title = p.obj.fields.find((f) => f.key === p.obj.title)
+          // a new order takes several products with their quantities: its amount and its summary follow, and stay the person's to change
+          const sold = rec === undefined && p.obj.key === 'orders' && p.obj.fields.some((f) => f.key === 'value' && f.type === 'money') && p.obj.fields.some((f) => f.key === 'summary' && (f.type === 'text' || f.type === 'longtext')) ? p.obj.fields.find((f) => f.type === 'relation' && f.to === PRODUCT && !f.many && usable(f)) : undefined
+          const [lines, setLines] = useState([{ product: '', quantity: '1' }])
+          const auto = () => {
+            if (sold === undefined) return {}
+            const of = links[sold.key] || []
+            const total = linesTotal(lines, of)
+            return { value: total === null ? '' : kt(String(total).replace('.', ','), String(total)), summary: linesText(lines, of) }
+          }
+          const nameOfRow = () => {
+            const names = fields.filter((f) => f.type === 'relation' && !f.many).map((f) => (links[f.key] || []).find((o) => o.id === (f === sold ? (lines.find((l) => l.product !== '') || {}).product : v[f.key]))).filter(Boolean).map((o) => o.name)
+            if (rec !== undefined || names.length === 0) return ''
+            const last = sold === undefined ? 0 : p.all.reduce((n, x) => Math.max(n, Number((/^#(\d{1,9})\b/.exec(String(x.values[title.key] || '')) || [])[1]) || 0), 0)
+            return (last > 0 ? '#' + (last + 1) + ' · ' + names[0] : names.join(' · ')).slice(0, 200)
+          }
           const fields = [title].concat(p.obj.fields.filter((f) => f !== title && usable(f))).slice(0, rec === undefined ? ADD_MAX : undefined)
           useEffect(() => {
             let off = false
             for (const f of fields.filter((x) => x.type === 'relation')) {
               const to = p.db.objects.find((o) => o.key === f.to)
-              call('GET', '/records' + qs({ db: p.db.id, object: f.to, limit: '200' })).then((r) => { if (!off && r.ok) setLinks((cur) => Object.assign({}, cur, { [f.key]: r.records.map((x) => ({ id: x.id, name: titleOf(to, x) })) })) })
+              call('GET', '/records' + qs({ db: p.db.id, object: f.to, limit: '200' })).then((r) => { if (!off && r.ok) setLinks((cur) => Object.assign({}, cur, { [f.key]: r.records.map((x) => ({ id: x.id, name: titleOf(to, x), price: x.values.price })) })) })
             }
             return () => { off = true }
           }, [p.obj.key])
@@ -2261,18 +2311,22 @@ window.__ModuleLoader__.load({
           const save = async (e) => {
             e.preventDefault()
             const values = {}
+            const worked = auto()
+            if (sold !== undefined && lines.some((l) => l.product !== '' && !(typedNumber(l.quantity) > 0))) { setErr(kt('Écris une quantité.', 'Write a quantity.')); return }
             for (const f of fields) {
-              const held = v[f.key]
+              if (f === sold) { const first = lines.find((l) => l.product !== ''); if (first !== undefined) values[f.key] = first.product; continue }
+              const held = v[f.key] === undefined && worked[f.key] !== undefined ? worked[f.key] : v[f.key]
               // only what was changed is written, so the Journal says just that
               if (rec !== undefined && same(held, typedValue(f, rec.values[f.key]))) continue
               if (Array.isArray(held) || typeof held === 'boolean') { values[f.key] = held; continue }
               if (rec !== undefined && String(held).trim() === '') { values[f.key] = null; continue }
-              const raw = String(v[f.key] === undefined ? '' : v[f.key]).trim()
+              const raw = String(held === undefined ? '' : held).trim()
               if (raw === '') continue
               const num = f.type === 'number' || f.type === 'money' ? typedNumber(raw) : undefined
               if (num === null) { setErr(f.label + kt(' : écris un nombre, par exemple 1200 ou 19,90.', ': write a number, for example 1200 or 19.90.')); return }
               values[f.key] = num !== undefined ? num : f.type === 'relation' && f.many ? [raw] : raw
             }
+            if (rec === undefined && values[title.key] === undefined && nameOfRow() !== '') values[title.key] = nameOfRow()
             if (rec === undefined ? values[title.key] === undefined : values[title.key] === null) { setErr(title.label + kt(' : à remplir.', ': please fill it in.')); return }
             setBusy(true)
             if (rec !== undefined && Object.keys(values).length === 0) { onClose(); return }
@@ -2288,16 +2342,26 @@ window.__ModuleLoader__.load({
             if (f.type === 'multichoice') return ticks(f, f.options.map((o) => [o.key, o.label]))
             if (f.type === 'attachment') return h(FilesInput, { p, field: f, rec, value: v[f.key], onChange: (x) => set(f.key, x), onError: setErr })
             if (rec !== undefined && f.type === 'relation' && f.many) return ticks(f, (links[f.key] || []).map((o) => [o.id, o.name]))
-            const base = { value: v[f.key] === undefined ? '' : v[f.key], 'data-kb': 'tables-new-' + f.key, autoFocus: i === 0, onChange: (e) => { const x = e.target.value; setV((o) => Object.assign({}, o, { [f.key]: x })) } }
+            const worked = auto()
+            const base = { value: v[f.key] !== undefined ? v[f.key] : worked[f.key] !== undefined ? worked[f.key] : '', 'data-kb': 'tables-new-' + f.key, autoFocus: i === 0, placeholder: f === title && nameOfRow() !== '' ? nameOfRow() : undefined, onChange: (e) => { const x = e.target.value; setErr(''); setV((o) => Object.assign({}, o, { [f.key]: x })) } }
             const pick = (options) => h('select', Object.assign({ className: 'kbtb-sel' }, base), h('option', { value: '' }, '—'), options.map((o) => h('option', { key: o[0], value: o[0] }, o[1])))
             if (f.type === 'choice') return pick(f.options.map((o) => [o.key, o.label]))
-            if (f.type === 'relation') return pick((links[f.key] || []).map((o) => [o.id, o.name]))
+            if (f === sold) {
+              const options = (links[f.key] || []).map((o) => [o.id, o.name])
+              const put = (n, patch) => { setErr(''); setLines((all) => all.map((l, j) => (j === n ? Object.assign({}, l, patch) : l))) }
+              return h('div', { className: 'kbtb-olines', 'data-kb': 'order-lines' }, lines.map((l, n) => h('div', { key: n, className: 'kbtb-oline' },
+                h(LinkInput, { options, value: l.product, onChange: (id) => put(n, { product: id }), hook: 'order-product', label: f.label }),
+                h('input', { className: 'kbtb-inp', inputMode: 'decimal', value: l.quantity, 'aria-label': kt('Quantité', 'Quantity'), title: kt('Quantité', 'Quantity'), 'data-kb': 'order-quantity', onChange: (e) => put(n, { quantity: e.target.value }) }),
+                lines.length > 1 ? h('button', { type: 'button', className: 'kbtb-ib sm', 'aria-label': kt('Retirer ce produit', 'Remove this product'), onClick: () => setLines((all) => all.filter((_, j) => j !== n)) }, svg('x', 14)) : h('span', null))),
+              h('button', { type: 'button', className: 'kbtb-lnkadd', 'data-kb': 'order-line-add', onClick: () => setLines((all) => all.concat([{ product: '', quantity: '1' }])) }, svg('plus', 13), kt('Ajouter un produit', 'Add a product')))
+            }
+            if (f.type === 'relation') return h(LinkInput, { options: (links[f.key] || []).map((o) => [o.id, o.name]), value: v[f.key] === undefined ? '' : v[f.key], onChange: (id) => { setErr(''); set(f.key, id) }, hook: 'tables-new-' + f.key, label: f.label })
             if (f.type === 'longtext') return h('textarea', Object.assign({ className: 'kbtb-inp', rows: 3 }, base))
             return h('input', Object.assign({ className: 'kbtb-inp', type: f.type === 'date' ? 'date' : f.type === 'email' ? 'email' : 'text', inputMode: f.type === 'number' || f.type === 'money' ? 'decimal' : undefined }, base))
           }
           return h('div', { className: 'kbtb-layer', role: 'dialog', 'aria-modal': 'true', 'aria-label': label, 'data-kb': 'tables-new-form', onKeyDown: (e) => { if (e.key === 'Escape') { stop(e); close() } } }, h('div', { className: 'kbtb-scrim', onClick: close }),
             h('form', { className: 'kbtb-dlg kbtb-pform', noValidate: true, onSubmit: save }, h('h3', null, label),
-              h('div', { className: 'kbtb-addgrid' }, fields.map((f, i) => h('div', { key: f.key, className: i === 0 || ['longtext', 'attachment', 'multichoice'].includes(f.type) || (rec !== undefined && f.many) ? 'full' : '' }, Array.isArray(v[f.key]) ? h('div', { className: 'kbtb-fl' }, h('span', null, f.label), input(f, i)) : fieldLabel(f.label + (f.type === 'money' ? ' (' + (f.currency || 'EUR') + ')' : ''), input(f, i))))),
+              h('div', { className: 'kbtb-addgrid' }, fields.map((f, i) => h('div', { key: f.key, className: i === 0 || f === sold || ['longtext', 'attachment', 'multichoice'].includes(f.type) || (rec !== undefined && f.many) ? 'full' : '' }, Array.isArray(v[f.key]) || f.type === 'relation' ? h('div', { className: 'kbtb-fl' }, h('span', null, f.label), input(f, i)) : fieldLabel(f.label + (f.type === 'money' ? ' (' + (f.currency || 'EUR') + ')' : ''), input(f, i))))),
               h(FormError, { text: err }),
               h('div', { className: 'kbtb-acts' }, h('button', { type: 'button', className: 'kbtb-btn', onClick: close }, kt('Annuler', 'Cancel')), h('button', { type: 'submit', className: 'kbtb-btn primary', disabled: busy, 'data-kb': 'tables-new-save' }, rec === undefined ? kt('Ajouter', 'Add') : kt('Enregistrer', 'Save')))))
         }
@@ -3230,7 +3294,7 @@ window.__ModuleLoader__.load({
         const Empty = ({ p, why }) => {
           if (why === 'filtered') {
             return h('div', { className: 'kbtb-empty', 'data-kb': 'tables-empty', 'data-why': 'filtered' }, h('b', null, kt('Aucune ligne ne correspond.', 'No row matches.')), h('span', null, kt('Essaie une autre recherche, ou efface le filtre.', 'Try another search, or clear the filter.')),
-              h('button', { type: 'button', className: 'kbtb-btn', onClick: p.clearAll }, kt('Tout effacer', 'Clear everything')))
+              h('button', { type: 'button', className: 'kbtb-btn', onClick: p.clearAll }, kt('Enlever les filtres', 'Clear the filters')))
           }
           return h('div', { className: 'kbtb-empty', 'data-kb': 'tables-empty', 'data-why': 'none' }, h('b', null, kt('Pas encore de ligne', 'No rows yet')),
             h('span', null, kt('Demande à Kaby de remplir cette table : elle te demandera ton accord pour ce qui est protégé.', 'Ask Kaby to fill this table: she will ask your approval for what is protected.')),
@@ -3616,7 +3680,7 @@ window.__ModuleLoader__.load({
           const archived = st.products.filter((x) => x.status === 'archived').length
           const count = (fn) => st.products.filter(fn).length
           const optionsOf = (key) => (fieldOf(key) === undefined ? [] : (fieldOf(key).options || []).map((o) => ({ id: o.key, label: o.label, count: count((x) => x[key] === o.key) })))
-          const groups = [{ id: 'category', label: fieldOf('category') ? fieldOf('category').label : '', options: optionsOf('category').filter((o) => o.count > 0) }, { id: 'status', label: fieldOf('status') ? fieldOf('status').label : '', options: optionsOf('status') },
+          const groups = [{ id: 'category', label: fieldOf('category') ? fieldOf('category').label : '', options: optionsOf('category').filter((o) => o.count > 0) }, { id: 'status', label: fieldOf('status') ? fieldOf('status').label : '', options: optionsOf('status').filter((o) => o.id !== 'out' || o.count > 0) },
             ...(fieldOf('product_type') === undefined || stockOnly ? [] : [{ id: 'type', label: fieldOf('product_type').label, options: typeOptions(fieldOf('product_type')).map((o) => ({ id: o.key, label: o.label, count: count((x) => x.type === o.key) })) }]),
             { id: 'stock', label: kt('Stock', 'Stock'), options: [['ok', kt('En stock', 'In stock')], ['low', kt('Stock bas', 'Low stock')], ['out', kt('En rupture', 'Out of stock')], ['none', kt('À compter', 'Not counted')]].map(([id, label]) => ({ id, label, count: count((x) => x.state === id) })) }]
           const picked = plain(bar.groups) ? bar.groups : {}
@@ -3651,7 +3715,7 @@ window.__ModuleLoader__.load({
             st.status === 'loading' ? h('div', { role: 'status', className: 'kbtb-muted' }, kt('Chargement des produits…', 'Loading products…'))
               : st.products.length === 0 && st.status === 'ok' ? h('div', { className: 'kbtb-empty', 'data-kb': 'products-empty' }, h('b', null, kt('Pas encore de produit', 'No products yet')), h('span', null, kt('Donne ta liste ou tes photos à Kaby : elle prépare les fiches en brouillon.', 'Give Kaby your list or your photos: she prepares the products as drafts.')),
                 h('button', { type: 'button', className: 'kbtb-btn primary', onClick: () => p.askKaby() }, svg('sparkle', 14), kt('Demander à Kaby', 'Ask Kaby')))
-                : rows.length === 0 ? h('div', { className: 'kbtb-empty', 'data-kb': 'products-none' }, h('b', null, kt('Aucun produit ne correspond.', 'No product matches.')), h('button', { type: 'button', className: 'kbtb-btn', onClick: () => setBar({ query: '', fav: false, groups: {} }) }, kt('Tout effacer', 'Clear everything'))) : list,
+                : rows.length === 0 ? h('div', { className: 'kbtb-empty', 'data-kb': 'products-none' }, h('b', null, kt('Aucun produit ne correspond.', 'No product matches.')), h('button', { type: 'button', className: 'kbtb-btn', onClick: () => setBar({ query: '', fav: false, groups: {} }) }, kt('Enlever les filtres', 'Clear the filters'))) : list,
             h(MoreRows, { shown: shown.length, total: rows.length, onMore: more }),
             st.status === 'ok' && st.products.length > 0 ? h('p', { className: 'kbtb-note faint', role: 'status', 'data-kb': 'products-count' }, fmtNumber(rows.length) + ' ' + plural(rows.length, 'produit', 'produits', 'product', 'products') + (!narrowed && archived > 0 ? kt(', ' + archived + (archived === 1 ? ' archivé' : ' archivés'), ', ' + archived + ' archived') : '')) : null,
             adding ? h(NewProduct, { p, catField, money, onClose: () => setAdding(false) }) : null)
@@ -3661,11 +3725,12 @@ window.__ModuleLoader__.load({
         const TYPE_WORDS = () => ({ goods: kt('Un objet, avec un stock', 'An object, with a stock'), service: kt('Un travail, sans stock', 'Work, without a stock'), combo: kt('Plusieurs produits à un seul prix', 'Several products at one price') })
         const typeOptions = (f) => f.options.filter((o) => ['goods', 'service', 'combo'].includes(o.key))
         const NewProduct = ({ p, catField, money, onClose }) => {
+          useGiveBack()
           const [v, setV] = useState({ title: '', category: '', price: '', type: 'goods' })
           const typeField = p.obj.fields.find((f) => f.key === 'product_type')
           const [err, setErr] = useState('')
           const [busy, setBusy] = useState(false)
-          const put = (k) => (e) => { const x = e.target.value; setV((o) => Object.assign({}, o, { [k]: x })) }
+          const put = (k) => (e) => { const x = e.target.value; setErr(''); setV((o) => Object.assign({}, o, { [k]: x })) }
           const save = async (e) => {
             e.preventDefault()
             const price = v.price.trim() === '' ? null : typedNumber(v.price)
@@ -3725,7 +3790,7 @@ window.__ModuleLoader__.load({
           const status = p.obj.fields.find((f) => f.key === 'status')
           const own = variant !== undefined && product.variants.length > 1 && variant.regular !== null && variant.regular !== product.price
           const was = own ? variant.regular : (blankValue(product.price) && variant !== undefined ? variant.regular : product.price)
-          const asText = (n) => (blankValue(n) ? '' : kt(String(n).replace('.', ','), String(n)))
+          const asText = (n) => (blankValue(n) ? '' : ((t) => kt(t.replace('.', ','), t))(Number.isInteger(n) ? String(n) : n.toFixed(2)))
           const [v, setV] = useState({ price: null, status: null })
           const [err, setErr] = useState('')
           const [busy, setBusy] = useState(false)
@@ -3758,7 +3823,7 @@ window.__ModuleLoader__.load({
           return h('form', { className: 'kbtb-pform', onSubmit: save, 'data-kb': 'product-price' },
             h('div', { className: 'kbtb-two' },
               fieldLabel((own ? kt('Prix de ', 'Price of ') + variant.title : product.variants.length > 1 ? kt('Prix de toutes les variantes', 'Price of every variant') : kt('Prix TTC', 'Price incl. VAT')) + ' (' + (money.currency || 'EUR') + ')', h('input', { className: 'kbtb-inp', inputMode: 'decimal', value: priceText, 'data-kb': 'product-price-input', onChange: (e) => { const x = e.target.value; setV((o) => Object.assign({}, o, { price: x })) } })),
-              status !== undefined ? fieldLabel(status.label, h('select', { className: 'kbtb-sel', value: statusKey || '', 'data-kb': 'product-status', onChange: (e) => { const x = e.target.value; setV((o) => Object.assign({}, o, { status: x })) } }, blankValue(statusKey) ? h('option', { value: '' }, '—') : null, status.options.map((o) => h('option', { key: o.key, value: o.key }, o.label)))) : null),
+              status !== undefined ? fieldLabel(status.label, h('select', { className: 'kbtb-sel', value: statusKey || '', 'data-kb': 'product-status', onChange: (e) => { const x = e.target.value; setV((o) => Object.assign({}, o, { status: x })) } }, blankValue(statusKey) ? h('option', { value: '' }, '—') : null, status.options.filter((o) => o.key !== 'out' || o.key === statusKey).map((o) => h('option', { key: o.key, value: o.key }, o.label)))) : null),
             h(FormError, { text: err }),
             dirty ? h('button', { type: 'submit', className: 'kbtb-btn primary', disabled: busy, 'data-kb': 'product-price-save' }, kt('Enregistrer', 'Save')) : null)
         }
@@ -4523,11 +4588,18 @@ window.__ModuleLoader__.load({
             if (drawer === null || !Array.isArray(drawer.trail) || drawer.trail.length === 0) return
             const prev = drawer.trail[drawer.trail.length - 1]
             setDrawer(prev.id === null ? null : { id: prev.id, trail: drawer.trail.slice(0, -1) })
-            if (prev.object !== live.current.obj.key) { setQuery(''); choose({ object: prev.object }) }
+            if (live.current.obj === null || prev.object !== live.current.obj.key) { setQuery(''); choose({ object: prev.object }) }
+          }
+          /** Closing a row reached by a link, in a module shown alone: back to the page it was opened from, never left on the table of another module. */
+          const closeDrawer = () => {
+            const trail = drawer !== null && Array.isArray(drawer.trail) ? drawer.trail : []
+            setDrawer(null)
+            const L = live.current
+            if (trail.length > 0 && (trail[0].object === LOG_TAB || (solo !== null && L.obj !== null && !solo.tables.includes(L.obj.key))) && trail[0].object !== sel.object) { setQuery(''); choose({ object: trail[0].object }) }
           }
           const openTable = (key) => { setQuery(''); setDrawer(null); setMenu(null); choose({ object: key }) }
           /** Opens a row from a page that shows no table (the Journal). */
-          const openRow = (key, id) => { openTable(key); setDrawer({ id }) }
+          const openRow = (key, id) => { const from = logTab ? [{ object: LOG_TAB, id: null, label: kt('Journal', 'Journal') }] : []; openTable(key); setDrawer(from.length > 0 ? { id, trail: from } : { id }) }
           const openApp = (id) => { setQuery(''); setDrawer(null); setMenu(null); setDialog(null); setNewApp(false); choose({ db: id, object: '', solo: '' }) }
           const openModule = (m, id) => { const d = data.dbs.find((x) => x.id === id); setQuery(''); setDrawer(null); setMenu(null); choose({ db: id, object: firstOf(m, d), solo: m.id }) }
           const goGallery = () => { setQuery(''); setDrawer(null); setMenu(null); setDialog(null); setNewApp(false); choose({ db: '', solo: '' }) }
@@ -4832,8 +4904,8 @@ window.__ModuleLoader__.load({
             db, obj, products, relTab, modTab, logTab, toolbarKit: tb, refresh, openRow, view, views, rows, all: mine.rows, rec: mine, ctx, related, flt, menu, drawer, query, months,
             setMenu, setFlt, editView, sortBy, filterBy, clearAll, selectView, askKaby, say,
             favView: (id) => updateView(id, (v) => { v.fav = !v.fav; return v }, true),
-            setPlainTable: (on) => { setMenu(null); choose({ plainShop: on }) },
-            editRow: setEditing, openRecord, openLinked, goBack, openTable, openApp, openModule, solo, goGallery, newApp: startNew, closeDrawer: () => setDrawer(null),
+            setPlainTable: (on) => { setMenu(null); const list = views.find((v) => v.kind === 'table'); choose(Object.assign({ plainShop: on }, on && list !== undefined ? { views: Object.assign({}, sel.views, { [db.id + '/' + obj.key]: list.id }) } : {})) },
+            editRow: setEditing, openRecord, openLinked, goBack, openTable, openApp, openModule, solo, goGallery, newApp: startNew, closeDrawer,
             confirmArchive, confirmDelete, restoreApp, restoreTable, setModule, closeDialog: () => setDialog(null), runDialog, openTemplate, setTemplateOpt,
             hosting: data.hosting, syncBusy, openPublish, retryPublish, pickHost, orderComputer, openUnpublish, startForget, openWeb, refreshNow,
             setMonth: (id, ym) => setMonths((m) => Object.assign({}, m, { [id]: ym })),

@@ -428,7 +428,7 @@ function commitCrm (filePath, snap, data, meta, opts) {
   if (held !== null) throw new CrmHeldError(held)
   // linked to the business base: its contacts and companies are written there first; a refusal stops the whole write
   if (isPlain(data.link) && changes.length > 0) {
-    const door = baseDoor(); const by = authorOf(opts) === 'kaby' ? 'kaby' : 'crm'
+    const door = baseDoor(); const by = { kaby: 'kaby', person: 'person' }[authorOf(opts)] || 'crm'
     if (door !== null && changes.some((c) => c.kind !== 'activity')) pushToBase(door, changes, by)
     if (door !== null && typeof data.link.activities === 'string' && isPlain(door.activities)) pushActivities(door, changes, by)
   }

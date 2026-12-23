@@ -486,4 +486,19 @@ await ok('stockTables is null where the stock is a typed number, and rows are th
 })
 
 rmSync(root, { recursive: true, force: true })
+await ok('a product deleted (or its creation undone) takes its variants with it, and brings them back; the CRM\'s own id is never told as a change', async () => {
+  const { service, db, id } = bare()
+  const api = makeApi({ service })
+  const made = api.write({ db: id, object: 'product', op: 'create', values: { title: 'Vase' } })
+  assert.equal(made.ok, true, JSON.stringify(made))
+  assert.equal(db.list('product_variant').length, 1)
+  const entry = api.journal({ db: id, object: 'product' }).entries[0]
+  assert.equal(api.undo({ db: id, id: entry.id }).ok, true)
+  assert.equal(db.list('product_variant').length, 0)
+  const back = api.write({ db: id, object: 'product', op: 'restore', id: made.record.id })
+  assert.equal(back.ok, true, JSON.stringify(back))
+  assert.equal(db.list('product_variant').length, 1)
+  sound(db)
+})
+
 console.log('\n' + count + ' checks passed')
