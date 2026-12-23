@@ -35,3 +35,19 @@
 # picker does not list it. Older engines have no such row: « patch: entry not found » only. Reversible: delete this entry.
 - id: preset-chat
   disabled: true
+
+# Auxiliary model tasks. DSH 0.4.0-alpha.1 resolves titles, Timeline reports and model translation to "automatic" by default,
+# which tries a DeepSeek Flash account/API-key candidate first and only then the conversation's primary model. Kybernos is
+# local-first: these three tasks follow the conversation's own route (the provider the user already chose for the chat), so a
+# title, a report or a translation is never sent to another provider behind the user's back. Auto-review already defaults to
+# primary in dsh-experimental-auto-review. These rows only exist on 0.4+; on older engines each entry is a harmless
+# "patch: entry not found". Reversible: delete this block. (Decision Miled, 2026-12-23.)
+- id: auxiliary-model-session-title
+  config:
+    model: primary
+- id: auxiliary-model-timeline-report
+  config:
+    model: primary
+- id: auxiliary-model-translation
+  config:
+    model: primary

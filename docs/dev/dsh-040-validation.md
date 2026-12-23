@@ -45,5 +45,6 @@ fresh `env -i` with synthetic HOME/DSH_HOME/TMPDIR. These checks are boot eviden
   tests exist. It is not the default execution path.
 - Cloud Business multi-machine execution, billing attribution and shared storage. No Cloud
   infrastructure was created or changed.
-- The alpha auxiliary-model defaults (titles, reports, translation can use a separate route) and the
-  pi-ai catalog changes need a deliberate owner decision for privacy/billing before promoting.
+- Auxiliary models (titles, reports, translation) are now pinned to the conversation's route (`model: primary`)
+  by the core bundle patch on 0.4, confirmed by `--dump-config` on the synthetic alpha profile; rc.3 boots
+  unchanged with those rows absent. The pi-ai catalog changes still need a decision before promoting.
