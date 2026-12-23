@@ -1635,6 +1635,7 @@ window.__ModuleLoader__.load(((m) => {
     const whyCause = (t, kt) => {
       if (t.cause === 'chosen') return kt('Modèle choisi à la main : Auto Mode n’a pas choisi.', 'Model picked by hand: Auto Mode did not choose.')
       if (t.cause === 'delegation') return kt('Comme le chat principal : la tâche garde le modèle de son chat.', 'Same as main chat: the task keeps its chat’s model.')
+      if (t.cause === 'given') return kt('Modèle choisi au lancement de la tâche, pas celui du chat principal ({m}). Auto Mode ne change pas ce choix.', 'Model picked when the task started, not the main chat’s ({m}). Auto Mode leaves that choice alone.').replace('{m}', whyNom(t.parentModel, null))
       if (t.cause === 'role') return kt('Son rôle d’équipe nomme son modèle.', 'Its team role names its model.')
       if (t.cause === 'media') return kt('Image ou vidéo : Auto Mode ne choisit pas ici.', 'Picture or video: Auto Mode does not pick here.')
       if (t.cause === 'none') return kt('Aucun modèle de la liste A ne répondait : le modèle donné est gardé.', 'No model of the A list answered: the given model is kept.')
@@ -1646,6 +1647,7 @@ window.__ModuleLoader__.load(((m) => {
       const note = Array.isArray(r.memoire) && r.memoire.length > 0 ? ' · #privacy' : (typeof r.recette === 'string' ? ' · #routing' : '')
       if (r.routed === true) return kt('Auto Mode', 'Auto Mode') + note
       if (r.cause === 'delegation') return kt('Comme le chat principal', 'Same as main chat')
+      if (r.cause === 'given') return kt('Choisi au lancement de la tâche', 'Picked when the task started')
       if (r.cause === 'role' || (typeof r.team === 'string' && r.routed !== true)) return kt('Rôle d’équipe', 'Team role')
       if (r.cause === 'chosen') return kt('Choisi à la main', 'Picked by hand')
       return ''

@@ -325,6 +325,8 @@ ok('the ranking still lists every offer (d.list), not the deduplicated bubbles',
     const r = W.whyVue({ routed: true, pick: 'demo/strong-coder', raison: 'cache', retour: { model: 'demo/strong-coder', tokens: 18900 } }, { noms: { 'demo/strong-coder': 'Strong coder (demo)' } }, en)
     ok('...the return to model 1 for its warm cache, only when recorded', r.retour === 'Back to model 1 (Strong coder (demo)) for its warm cache: 18900 tokens read from the cache.' && W.whyVue(t, {}, en).retour === null, r.retour)
     ok('...a model picked by hand says Auto Mode did not choose', W.whyVue({ routed: false, cause: 'chosen' }, {}, en).cause === 'Model picked by hand: Auto Mode did not choose.')
+    const g = W.whyVue({ routed: false, cause: 'given', from: 'a/flash', parentModel: 'b/astra' }, {}, en)
+    ok('...a subagent started on another model than its chat never reads « Same as main chat » (R23-84)', g.from === 'flash' && /not the main chat’s \(astra\)/.test(g.cause) && W.whyCourt({ routed: false, cause: 'given' }, en) === 'Picked when the task started', JSON.stringify(g))
     ok('a member\'s « why »: Auto Mode, Same as main chat, team role, with a note', W.whyCourt({ routed: true, memoire: ['a'] }, en) === 'Auto Mode · #privacy' && W.whyCourt({ routed: false, cause: 'delegation' }, en) === 'Same as main chat' && W.whyCourt({ routed: false, cause: 'role', team: 't' }, en) === 'Team role' && W.whyCourt(null, en) === '')
     ok('a free pick reads free; no price, nothing', W.whyPrix({ prix: 0 }, en) === 'free' && W.whyPrix(null, en) === '')
   }

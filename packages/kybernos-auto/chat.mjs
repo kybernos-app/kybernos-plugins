@@ -37,7 +37,7 @@ export const DECISIONS_MAX = 300
 /** The turns kept per chat for « Why this model » (lot 6): the last ones, each a decision as it was taken. */
 export const TOURS_MAX = 30
 /** What one turn keeps of a decision (the « Why this model » pane reads it, nothing else). */
-const CLES_TOUR = ['routed', 'cause', 'pick', 'from', 'sig', 'via', 'raison', 'pourquoi', 'memoire', 'recette', 'task', 'team', 'role', 'budget', 'candidats', 'bar', 'filtres', 'sansCle', 'suite', 'effort', 'priveAvant', 'retour', 'membres', 'demo']
+const CLES_TOUR = ['routed', 'cause', 'pick', 'from', 'sig', 'via', 'raison', 'pourquoi', 'memoire', 'recette', 'task', 'team', 'role', 'budget', 'candidats', 'bar', 'filtres', 'sansCle', 'suite', 'effort', 'priveAvant', 'retour', 'membres', 'demo', 'parentModel']
 export const tourDe = (patch, at) => {
   const t = { at }
   for (const k of CLES_TOUR) if (patch[k] !== undefined) t[k] = patch[k]
@@ -712,6 +712,16 @@ export function createChatRouting (io) {
     } finally { enCours.delete(id) }
   }
 
+  /** The model the parent chat runs on, as its agent says (`provider/model`), or null when it cannot be read. */
+  const modeleDuParent = (agent) => {
+    try {
+      const h = agent.session.header
+      const parent = h !== null && typeof h === 'object' && typeof h.parentSession === 'string' ? h.parentSession : ''
+      const pa = parent !== '' && agent.ctx && agent.ctx.agents && typeof agent.ctx.agents.get === 'function' ? agent.ctx.agents.get(parent) : undefined
+      const pm = pa && pa.model && typeof pa.model.current === 'function' ? pa.model.current() : null
+      return pm !== null && pm !== undefined && typeof pm.provider === 'string' ? pm.provider + '/' + pm.model : null
+    } catch (e) { return null }
+  }
   /** Is this child (a subagent, a team member) a task Auto Mode routes? Only when it runs on the model its parent gave it (a route a team's role
    *  or the Lead named on purpose is kept), and when its parent chat is on Auto Mode or « Tasks » says Auto Mode. */
   const tacheAuto = (agent, payload) => {
@@ -726,10 +736,8 @@ export function createChatRouting (io) {
       // The model the child got: the parent's own (inherited) is routed; another one was named on purpose and stays.
       const sel = payload.modelSelection
       if (sel === null || sel === undefined) return false
-      const pa = parent !== '' && agent.ctx && agent.ctx.agents && typeof agent.ctx.agents.get === 'function' ? agent.ctx.agents.get(parent) : undefined
-      const pm = pa && pa.model && typeof pa.model.current === 'function' ? pa.model.current() : null
       // The parent's model: as its agent says, else the pick Auto Mode gave it. Not known: the child keeps its model (any doubt keeps it).
-      const pc = pm !== null && pm !== undefined && typeof pm.provider === 'string' ? pm.provider + '/' + pm.model : (dp && typeof dp.pick === 'string' ? dp.pick : null)
+      const pc = modeleDuParent(agent) || (dp && typeof dp.pick === 'string' ? dp.pick : null)
       return pc !== null && pc === sel.provider + '/' + sel.model
     } catch (e) { return false }
   }
@@ -776,7 +784,12 @@ export function createChatRouting (io) {
         if (tacheAuto(agent, payload)) return onPreStepTache(payload, next, agent, id)
         // A plain delegation (a subagent the chat spawned) keeps the model it was given: the chat's own choice holds for its
         // children. Routing it on the first step put five free-model subagents on a paid model and spent the 5 h budget (owner, 2026-12-09).
-        if (io.decisions()[id] === undefined) memoire(id, { routed: false, cause: 'delegation' })
+        // Started on another model than its chat's (the chat named it, or a preset): the record says that, not « Same as main chat » (R23-84).
+        if (io.decisions()[id] === undefined) {
+          const sien = payload.modelSelection ? payload.modelSelection.provider + '/' + payload.modelSelection.model : null
+          const parentModel = modeleDuParent(agent)
+          memoire(id, sien !== null && parentModel !== null && sien !== parentModel ? { routed: false, cause: 'given', from: sien, parentModel } : { routed: false, cause: 'delegation' })
+        }
         return next()
       }
       // The armed demo (lot 6): this new chat plays it, whatever Auto Mode says. It calls no model and is never routed.
@@ -870,7 +883,7 @@ export function createChatRouting (io) {
     // A job's notice or a goal's round is no request of the person; a picture alone says nothing to read.
     if (perso.length === 0) return next()
     const ancien = rec !== undefined && rec !== null ? rec : {}
-    if (sel === null || sel === undefined || ancien.cause === 'delegation') return next()
+    if (sel === null || sel === undefined || ancien.cause === 'delegation' || ancien.cause === 'given') return next()
     const courant = sel.provider + '/' + sel.model
     const effortIci = sel.reasoningEffort ?? null
     const reprise = ancien.adopter === true
