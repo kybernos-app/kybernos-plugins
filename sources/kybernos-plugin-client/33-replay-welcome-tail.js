@@ -1049,7 +1049,7 @@
     // <DSH home>/kybernos/settings.json), read and written through its routes: no second store.
     const KB_SEL_CHIPS = ['free', 'local', 'zdr', 'europe']
     /** The `route/model` key Auto Mode knows a row by; '' for a worker's model (Auto Mode does not route to workers). Pure. */
-    const kbSelAutoCle = (row) => row !== null && typeof row === 'object' && row.kind === 'llm' && row.model && typeof row.model.id === 'string' ? row.owner + '/' + row.model.id : ''
+    const kbSelAutoCle = (row) => row !== null && typeof row === 'object' && row.kind === 'llm' && row.model && typeof row.model.id === 'string' ? row.autoCle || row.owner + '/' + row.model.id : ''
     /** The memory's #privacy rules (lot 4, 2026-12-18) as locks on the chips: a rule that keeps some data on the person's machines locks
      *  « On my machines », one that allows no-retention providers too locks « No data kept · ZDR », one that asks for Europe locks « Hosted in
      *  Europe ». Each lock keeps the notes behind it, to quote them. Pure. */
@@ -1226,6 +1226,53 @@
       rows.sort((a, b) => tier(a) - tier(b) || (tier(a) ? 0 : order.get(a.brand) - order.get(b.brand)))
       return { rows, providers, workers: entries }
     }
+    // The same model can be reached by an API key and by a coding CLI (« Runs through » in AI Providers): the list shows it once,
+    // and the detail pane chooses the way. OpenCode's CLI names its models `opencode/<id>`.
+    const KB_SEL_WAYS = [
+      { cli: 'gemini-local', api: 'google', names: { cli: 'Gemini CLI', api: 'Google API' } },
+      { cli: 'qwen-local', api: 'alibaba', names: { cli: 'Qwen Code', api: 'Alibaba API' } },
+      { cli: 'opencode-local', api: 'opencode', names: { cli: 'OpenCode CLI', api: 'OpenCode Zen' } },
+      { cli: 'hermes-local', api: '', names: { cli: 'Hermes', api: '' } },
+    ]
+    const KB_SEL_WAYS_KEY = 'kb.model.ways.v1'
+    const kbSelWayOf = (owner) => { const pair = KB_SEL_WAYS.find(w => w.cli === owner || w.api === owner); return pair ? { pair, way: pair.cli === owner ? 'cli' : 'api' } : null }
+    const kbSelWayId = (id) => String(id).toLowerCase().replace(/^(?:models|opencode)\//, '')
+    /** The models with two ways: `<api route>/<id>` → { api, cli }, each { group, model }. Pure. */
+    const kbSelTwins = (groups) => {
+      const twins = new Map()
+      for (const pair of KB_SEL_WAYS) {
+        const [api, cli] = [pair.api, pair.cli].map(id => groups.find(g => g && g.id === id))
+        if (!api || !cli) continue
+        const byId = new Map(cli.models.filter(m => m && m.id && m.visible !== false).map(m => [kbSelWayId(m.id), m]))
+        for (const model of api.models) {
+          const other = model && model.id && model.visible !== false ? byId.get(kbSelWayId(model.id)) : undefined
+          if (other) twins.set(api.id + '/' + kbSelWayId(model.id), { api: { group: api, model }, cli: { group: cli, model: other } })
+        }
+      }
+      return twins
+    }
+    const kbSelRowTwin = (twins, owner, id) => { const w = kbSelWayOf(owner); return w === null ? null : twins.get(w.pair.api + '/' + kbSelWayId(id)) || null }
+    /** One row per model: the way in `keys` (what is being chosen, then what the chat uses), else the remembered one, else the API. Pure. */
+    const kbSelMergeWays = (rows, twins, prefs, keys, isFav) => {
+      if (twins.size === 0) return rows
+      const seen = new Set()
+      return rows.flatMap(row => {
+        const twin = row.worker ? null : kbSelRowTwin(twins, row.owner, row.model.id)
+        if (twin === null) return [row]
+        const id = twin.api.group.id + '/' + kbSelWayId(twin.api.model.id)
+        if (seen.has(id)) return []
+        seen.add(id)
+        const keyOf = way => JSON.stringify(['llm', twin[way].group.id, twin[way].model.id])
+        const ways = { api: keyOf('api'), cli: keyOf('cli') }
+        const way = keys.map(k => k === ways.api ? 'api' : k === ways.cli ? 'cli' : '').find(Boolean) || (prefs[id] === 'cli' ? 'cli' : 'api')
+        const { group, model } = twin[way]
+        // Auto Mode knows the API way only.
+        return [Object.assign({}, row, { owner: group.id, model, key: ways[way], name: twin.api.model.name || twin.api.model.id, fav: isFav('llm', group.id, model.id), way, ways, wayId: id, autoCle: twin.api.group.id + '/' + twin.api.model.id })]
+      })
+    }
+    const kbSelReadWays = (storage) => {
+      try { const v = JSON.parse(storage.getItem(KB_SEL_WAYS_KEY) || '{}'); return v !== null && typeof v === 'object' && !Array.isArray(v) ? v : {} } catch (e) { return {} }
+    }
     const kbSelLevels = (row) => {
       if (!row) return []
       const m = row.model
@@ -1311,6 +1358,7 @@
       })
       // The thinking level each favorite keeps, beside the list (`kb.model.favorites.v1` stays a plain list of keys: another reader of it, the team
       // member model picker, expects strings). Shape: { 'llm|provider|model': 'high' }. An entry without a level opens on the model's default.
+      const [ways, setWays] = React.useState(() => kbSelReadWays(typeof window !== 'undefined' ? window.localStorage : null))
       const [favLevels, setFavLevels] = React.useState(() => kbSelReadFavLevels(typeof window !== 'undefined' ? window.localStorage : null))
       const keepFavLevel = (favKey, effort) => {
         setFavLevels(prev => {
@@ -1908,7 +1956,14 @@
         if (id === 'structured') return h('svg', s, h('path', { d: 'M8 4H6a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2h2' }), h('path', { d: 'M16 4h2a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2h-2' }))
         return h('svg', s, h('polyline', { points: '16 18 22 12 16 6' }), h('polyline', { points: '8 6 2 12 8 18' }))
       }
-      const choices = open ? kbSelChoices(groups, workerInstances, prices, isFav, rail, filter, query, lang) : { rows: [], providers: new Map(), workers: [] }
+      const currentKey = workerSel ? JSON.stringify(['worker', workerSel.workerId, workerSel.modelId]) : current && JSON.stringify(['llm', current.provider, current.model])
+      const chosenKey = draft?.key || currentKey
+      const twins = kbSelTwins(groups)
+      const pickChoices = (scope, brand, text) => {
+        const found = kbSelChoices(groups, workerInstances, prices, isFav, scope, brand, text, lang)
+        return Object.assign(found, { rows: kbSelMergeWays(found.rows, twins, ways, [chosenKey, currentKey], isFav) })
+      }
+      const choices = open ? pickChoices(rail, filter, query) : { rows: [], providers: new Map(), workers: [] }
       const { providers } = choices
       const hasAuto = seat !== null
       // Who picks: Auto Mode for the chat and its tasks (`all`), for the tasks only (`tasks`), or the person's model for both (`same`).
@@ -1924,10 +1979,8 @@
       const anyChip = hasAuto && KB_SEL_CHIPS.some(k => chips[k] === true)
       const rows = hasAuto ? choices.rows.filter(row => passes(row, chips)) : choices.rows
       const activeWorker = choices.workers.find(entry => 'wk:' + entry.worker.id === rail)?.worker
-      const currentKey = workerSel ? JSON.stringify(['worker', workerSel.workerId, workerSel.modelId]) : current && JSON.stringify(['llm', current.provider, current.model])
-      const chosenKey = draft?.key || currentKey
       // The chosen model stays chosen when a filter hides its row.
-      const findRow = key => rows.find(row => row.key === key) || (key && open ? ['kybernos'].concat(workerInstances.map(w => 'wk:' + w.id)).reduce((hit, scope) => hit || kbSelChoices(groups, workerInstances, prices, isFav, scope, '', '', lang).rows.find(row => row.key === key), undefined) : undefined)
+      const findRow = key => rows.find(row => row.key === key) || (key && open ? ['kybernos'].concat(workerInstances.map(w => 'wk:' + w.id)).reduce((hit, scope) => hit || pickChoices(scope, '', '').rows.find(row => row.key === key), undefined) : undefined)
       const selected = open !== true || full ? null : findRow(chosenKey)
       const review = Boolean(phonePane && !consent)
       // The Auto Mode settings (lot 3, 2026-12-18) are drawn by kybernos-auto, which owns the routing settings, the triangle and the decision model.
@@ -1969,6 +2022,11 @@
       const applyAll = () => {
         if (cannot || consent || p.locked) return
         setAsk(false); setErr('')
+        if (modelDirty && selected.ways && ways[selected.wayId] !== selected.way) {
+          const next = Object.assign({}, ways, { [selected.wayId]: selected.way })
+          setWays(next)
+          try { window.localStorage.setItem(KB_SEL_WAYS_KEY, JSON.stringify(next)) } catch (e) { /* storage optional */ }
+        }
         if (modelDirty) { afterRef.current = applyRest; applyRow(selected, level?.id) } else if (dirty) applyRest(); else finish()
       }
       const browse = (scope, provider = '') => { setRail(scope); setFilter(provider); setQuery(''); focusFilter() }
@@ -2048,7 +2106,7 @@
       const logo = (brand, worker) => {
         if (worker) return h('span', { className: 'logo worker', 'aria-hidden': true, style: { color: worker.accent } }, wkSvg(worker.driverId))
         const slug = String(brand).toLowerCase().replace(/[^a-z0-9-]/g, '')
-        const id = slug === 'moonshot' ? 'moonshotai' : slug
+        const id = { moonshot: 'moonshotai', geminicli: 'google', qwencode: 'alibaba', opencodecli: 'opencode' }[slug] || slug
         const local = /^(openai|anthropic|deepseek|google|mistral|meta|alibaba|moonshotai|minimax|xai|zai|ollama-cloud|openrouter|opencode)$/i.test(id)
         const mask = 'url(/kybernos-models/logo?id=' + id + ') center / contain no-repeat'
         return h('span', { className: 'logo ' + (local ? brand.replace(/[^A-Za-z]/g, '') : ''), 'aria-hidden': true }, local
@@ -2196,6 +2254,23 @@
       }
       const modelName = selected ? selected.name : currentName
       const autoWord = h('span', { className: 'au' }, 'Auto')
+      const through = say(['Passe par', 'Runs through'])
+      const wayPane = () => {
+        const w = selected && !selected.worker ? kbSelWayOf(selected.owner) : null
+        if (w === null || (!selected.ways && w.way === 'api')) return null
+        const says = {
+          api: say(['Kaby répond avec tous ses outils.', 'Kaby answers with all its tools.']),
+          cli: say(['Conversation seulement, sans outil.', 'Conversation only, no tools.']),
+        }
+        const box = way => [h('span', { key: 't' }, h('b', null, w.pair.names[way]), h('small', null, says[way]))]
+        return h('section', { className: 'ways', 'data-kb': 'model-seat-ways' }, h('h3', null, through),
+          selected.ways ? h('div', { role: 'radiogroup', 'aria-label': through }, ['api', 'cli'].map(way => h('button', { type: 'button', key: way, role: 'radio', 'aria-checked': selected.way === way, disabled: busy, 'data-kb': 'model-seat-way-' + way, onClick: () => { setErr(''); setDraft({ key: selected.ways[way] }) } }, h('i', { 'aria-hidden': true }), box(way))))
+            : h('p', { className: 'only' }, box('cli')))
+      }
+      const currentWay = (() => {
+        const w = workerSel || !current ? null : kbSelWayOf(current.provider)
+        return w !== null && (w.way === 'cli' || kbSelRowTwin(twins, current.provider, current.model) !== null) ? w.pair.names[w.way] : ''
+      })()
       const MODES = {
         all: [say(['Auto pour tout', 'Auto for everything']), autoWord, autoWord],
         tasks: [say(['Mon modèle, tâches en Auto', 'My model, Auto for tasks']), modelName || '—', autoWord],
@@ -2236,12 +2311,13 @@
         h('button', { type: 'button', className: 'mobile', 'data-kb': 'model-seat-back', ...title(say(['Retour aux modèles', 'Back to models'])), onClick: back }, icon('back')), h('h2', null, text))
       const detail = () => h('div', { className: 'detail' + (full ? ' autoPane' : ''), 'data-kb': full ? 'model-seat-auto-pane' : undefined },
         consent ? h('div', { className: 'standby' }, icon('settings'), h('b', null, consent.model.name || consent.model.id))
-        : full ? h(React.Fragment, null, paneHead(say(['Réglages Auto Mode', 'Auto Mode settings'])), autoSettings())
+        : full ? h(React.Fragment, null, paneHead(say(['Réglages Auto Mode', 'Auto Mode settings'])), twins.size > 0 ? h('p', { className: 'note', 'data-kb': 'model-seat-ways-auto' }, say(['Quand un modèle a deux chemins, Auto Mode passe par l’API : Kaby garde ses outils.', 'When a model has two ways, Auto Mode uses the API: Kaby keeps its tools.'])) : null, autoSettings())
         : !selected ? h(React.Fragment, null, paneHead(reasoning), h('div', { className: 'standby' }, icon('settings'),
           h('b', null, rows.length ? say(['Choisir un modèle', 'Select a model']) : say(['Aucun résultat', 'No matching models'])),
           h('p', { className: 'dim' }, rows.length ? say(['Choisis un modèle pour voir ses capacités et ses niveaux de réflexion.', 'Choose a model to see its capabilities and available thinking levels.']) : say(['Essaie une autre recherche ou un autre fournisseur.', 'Try a different search or provider.']))))
           : h(React.Fragment, null, paneHead(level ? reasoning : say(['Détails du modèle', 'Model details'])),
             h('div', { className: 'chosen' }, logo(selected.brand, selected.worker), name(selected)),
+            wayPane(),
             level ? scale() : h('p', { className: 'note' }, say(['Ce modèle ne propose pas de niveau réglable.', 'This model has no adjustable reasoning level.'])),
             mode === 'tasks' && AutoPane !== null ? h('section', { className: 'taskAuto' },
               h('button', { type: 'button', className: 'outline', 'data-kb': 'model-seat-task-settings', 'aria-expanded': taskPane, onClick: () => setTaskPane(!taskPane) }, icon('settings'), say(['Réglages Auto Mode des tâches', 'Auto Mode settings for the tasks']), icon('down', 'push')),
@@ -2288,6 +2364,7 @@
         hasAuto && auto ? icon('wand', 'kbmsl-wand') : null,
         h('span', { className: 'kbmsl-label', ref: labelRef }, hasAuto && auto ? 'Auto Mode' : currentName !== '' ? currentName : say(['Choisir un modèle', 'Select model'])),
         displayEffortName !== '' && !(hasAuto && auto) ? h('span', { className: 'kbmsl-effort' }, displayEffortName) : null,
+        currentWay !== '' && !(hasAuto && auto) ? h('span', { className: 'kbmsl-effort', 'data-kb': 'model-seat-way', title: through + ' · ' + currentWay }, currentWay) : null,
         // Who picks for the tasks, said in the message bar too.
         !hasAuto || (currentName === '' && !auto) ? null : baseMode === 'tasks' ? h('span', { className: 'kbmsl-tasks hot', 'data-kb': 'model-seat-tasks' }, icon('wand'), say(['Tâches : Auto', 'Tasks: Auto'])) : h('span', { className: 'kbmsl-tasks', 'data-kb': 'model-seat-tasks' }, ORCH_TASKS),
         h('span', { className: 'kbmsl-chev', 'aria-hidden': 'true' }, h('svg', { width: '12', height: '12', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round' }, h('path', { d: 'M6 9l6 6 6-6' })))),

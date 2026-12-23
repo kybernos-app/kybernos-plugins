@@ -7,13 +7,18 @@ import { claudeTurn } from './claude-tools.mjs'
 import { claudeRoutes } from './claude-catalog.mjs'
 import { buildTitle } from './claude-title.mjs'
 
-const names = { 'claude-local': 'Claude Subscription', 'agy-local': 'Antigravity Subscription' }
+// The last four are the Workers' own CLIs (cli-chat.mjs); like Antigravity they need typed attachments from the engine.
+const names = {
+  'claude-local': 'Claude Subscription', 'agy-local': 'Antigravity Subscription',
+  'gemini-local': 'Gemini CLI', 'qwen-local': 'Qwen Code', 'opencode-local': 'OpenCode CLI', 'hermes-local': 'Hermes'
+}
+const textOnly = p => p === 'hermes-local'
 const empty = () => ({ enabled: false, models: [] })
 const offline = () => ({ installed: false, connected: false, plan: '', models: [], quotas: [] })
 
 export function subscriptions ({ dir, status, run, agySupported, getAttachments = () => undefined }) {
   let registration
-  const supported = p => Boolean(registration && (p === 'claude-local' || (p === 'agy-local' && agySupported)))
+  const supported = p => Boolean(registration && (p === 'claude-local' || (Object.hasOwn(names, p) && agySupported)))
   const file = p => join(dir, `${p}.json`)
   const read = p => {
     if (!Object.hasOwn(names, p)) return empty()
@@ -25,7 +30,7 @@ export function subscriptions ({ dir, status, run, agySupported, getAttachments 
   }
   const catalog = provider => {
     const state = read(provider)
-    const inputModalities = ['text', 'image']
+    const inputModalities = textOnly(provider) ? ['text'] : ['text', 'image']
     if (!supported(provider) || !state.enabled) return []
     const rows = provider === 'claude-local' ? claudeRoutes(state.models) : state.models
     return rows.map(m => ({ ...m, provider, inputModalities }))
@@ -49,7 +54,7 @@ export function subscriptions ({ dir, status, run, agySupported, getAttachments 
       return { width: 1280, height: 1280, maxImageBytes: 1048576, imageTargetBytes: 524288 }
     },
     async listModels (p) {
-      const text = { en: 'Recent context + images', fr: 'Contexte récent + images' }
+      const text = textOnly(p) ? { en: 'Recent context', fr: 'Contexte récent' } : { en: 'Recent context + images', fr: 'Contexte récent + images' }
       return catalog(p).map(m => ({ ...m, badge: { text, tone: 'info' } }))
     },
     async resolveModel (p, id) { return resolve(p, id) },

@@ -450,6 +450,39 @@ window.__ModuleLoader__.load({
         'kb.sub.reset': { kybernos: 'Renouvellement : {date}', en: 'Resets {date}' },
         'kb.sub.empty': { kybernos: 'Aucun modèle disponible.', en: 'No models available.' },
         'kb.sub.pick': { kybernos: 'Sélectionne au moins un modèle pour activer ce fournisseur.', en: 'Select at least one model to enable this provider.' },
+        'kb.way.title': { kybernos: 'Passe par', en: 'Runs through' },
+        'kb.way.cli': { kybernos: '{app} transmet la conversation depuis cet ordinateur. Dans le chat, ses propres outils sont coupés ; il les garde pour les tâches.', en: '{app} carries the conversation from this computer. Its own tools are off in chat; it keeps them for tasks.' },
+        'kb.way.api': { kybernos: 'Kaby répond directement par {api}, avec tous ses outils.', en: 'Kaby answers directly through {api}, with all its tools.' },
+        'kb.way.noapi': { kybernos: '{app} choisit lui-même son fournisseur : il n’a pas de chemin API.', en: '{app} picks its own provider, so it has no API way.' },
+        'kb.way.tasks': { kybernos: '{app} travaille seulement sur des tâches : il n’a pas de modèle à choisir dans le chat.', en: '{app} only works on tasks: it has no model to pick in the chat.' },
+        'kb.way.on': { kybernos: 'actif', en: 'on' },
+        'kb.way.off': { kybernos: 'inactif', en: 'off' },
+        'kb.way.parked': { kybernos: '{api} est désactivé dans Kybernos. Sa clé et ses modèles sont gardés.', en: '{api} is turned off in Kybernos. Its key and models are kept.' },
+        'kb.way.enable': { kybernos: 'Réactiver {api}', en: 'Turn {api} back on' },
+        'kb.cli.scope': { kybernos: '{app} reçoit jusqu’à 8 messages précédents (texte, tous modèles confondus) et les pièces jointes du message actuel : 4 fichiers maximum, dont 2 images. Texte UTF-8 et images uniquement.', en: '{app} receives up to 8 previous messages (text across models) and current attachments: up to 4 files, including 2 images. UTF-8 text and images only.' },
+        'kb.cli.scope.text': { kybernos: '{app} reçoit jusqu’à 8 messages précédents (texte, tous modèles confondus) et les fichiers texte du message actuel, sans image. Il utilise le modèle choisi avec « hermes model » et garde la conversation dans son historique.', en: '{app} receives up to 8 previous messages (text across models) and the text files of the current message, no images. It uses the model chosen with “hermes model” and keeps the conversation in its history.' },
+        'kb.cli.key': { kybernos: 'Clé API pour {app}', en: 'API key for {app}' },
+        'kb.cli.key.qwen': { kybernos: 'Une clé Token Plan (sk-sp-…) ou une clé à l’usage. La clé Token Plan est réservée à Qwen Code.', en: 'A Token Plan key (sk-sp-…) or a pay-as-you-go key. The Token Plan key only works with Qwen Code.' },
+        'kb.cli.key.gemini': { kybernos: 'Une clé de Google AI Studio. Celle de Google API sert aussi ici.', en: 'A Google AI Studio key. The Google API key also works here.' },
+        'kb.cli.key.save': { kybernos: 'Enregistrer la clé', en: 'Save key' },
+        'kb.cli.key.replace': { kybernos: 'Remplacer la clé', en: 'Replace key' },
+        'kb.cli.key.needed': { kybernos: '{app} est installé. Il lui faut une clé API.', en: '{app} is installed. It needs an API key.' },
+        'kb.cli.key.refused': { kybernos: 'Clé refusée. Vérifie-la et enregistre-la à nouveau.', en: 'Key refused. Check it and save it again.' },
+        'kb.cli.key.fail': { kybernos: 'La clé n’a pas pu être enregistrée.', en: 'The key could not be saved.' },
+        'kb.cli.old': { kybernos: 'Mets {app} à jour vers la version 2 pour l’utiliser dans le chat.', en: 'Update {app} to version 2 to use it in chat.' },
+        'kb.cli.install': { kybernos: 'Installer {app}', en: 'Install {app}' },
+        'kb.cli.install.ask': { kybernos: 'Kybernos va lancer cette commande sur ton ordinateur :', en: 'Kybernos will run this command on your computer:' },
+        'kb.cli.install.go': { kybernos: 'Lancer l’installation', en: 'Run the install' },
+        'kb.cli.install.run': { kybernos: 'Installation de {app} en cours. Tu peux fermer ce panneau.', en: 'Installing {app}. You can close this panel.' },
+        'kb.cli.install.ko': { kybernos: 'L’installation a échoué. Le détail est dans Workers.', en: 'The install failed. Workers has the details.' },
+        'kb.cli.install.path': { kybernos: '{app} est installé, mais Kybernos ne le voit pas encore : redémarre Kybernos.', en: '{app} is installed, but Kybernos does not see it yet: restart Kybernos.' },
+        'kb.cli.tasks': { kybernos: 'Tâches', en: 'Tasks' },
+        'kb.cli.task': { kybernos: 'Kaby peut lui confier des tâches', en: 'Kaby can hand it tasks' },
+        'kb.cli.task.d': { kybernos: 'Kaby demande à {app} de faire une partie du travail, avec les outils de {app} et sans demander d’accord.', en: 'Kaby asks {app} to do part of the work, with {app}’s own tools and without asking for approval.' },
+        'kb.cli.bg': { kybernos: 'Travaille en arrière-plan', en: 'Works in the background' },
+        'kb.cli.bg.d': { kybernos: 'Tu continues à discuter pendant qu’il travaille.', en: 'You keep chatting while it works.' },
+        'kb.cli.tasks.now': { kybernos: 'S’applique tout de suite. Nom, couleur et limites restent dans Workers.', en: 'Applies right away. Name, color and limits stay in Workers.' },
+        'kb.cli.tasks.ko': { kybernos: 'Changement impossible. Ouvre Workers pour voir pourquoi.', en: 'Could not change it. Open Workers to see why.' },
         'kb.chat.note': { kybernos: 'Ouvre le lien OpenAI sur cet ordinateur et autorise Codex. Aucune clé API requise. La connexion est immédiate, même sans appliquer. La vérification contrôle l’autorisation locale, pas les quotas ni l’accès à chaque modèle du catalogue.', en: 'Open the OpenAI link on this computer and authorize Codex. No API key needed. Account changes take effect immediately, even without Apply. The check verifies local authorization, not quota or access to each catalog model.' },
         'kb.sh.m.sel': { kybernos: '{a} sur {b} sélectionnés', en: '{a} of {b} selected' },
         'kb.sh.m.all': { kybernos: 'Tous', en: 'All' },
@@ -2063,7 +2096,14 @@ window.__ModuleLoader__.load({
       const chatName = 'ChatGPT Subscription'
       const subscriptions = [
         { id: 'claude-local', nom: 'Claude Subscription', app: 'Claude Code', login: 'claude auth login', env: '', url: '' },
-        { id: 'agy-local', nom: 'Antigravity Subscription', app: 'Antigravity', login: 'agy login', env: '', url: '' }
+        { id: 'agy-local', nom: 'Antigravity Subscription', app: 'Antigravity', login: 'agy login', env: '', url: '' },
+        // The remaining Workers. `worker`: its id on the Workers page; `api`: the catalogue provider that reaches the same models
+        // without the CLI; `key`: where the CLI's own key is stored. ZCode only takes tasks.
+        { id: 'gemini-local', nom: 'Gemini', app: 'Gemini CLI', worker: 'gemini', api: 'google', apiName: 'Google API', key: 'GEMINI_API_KEY', keyHint: 'kb.cli.key.gemini', logo: 'googlegemini', env: '', url: '' },
+        { id: 'qwen-local', nom: 'Qwen', app: 'Qwen Code', worker: 'qwen', api: 'alibaba', apiName: 'Alibaba API', key: 'QWEN_TOKEN_PLAN_API_KEY', keyHint: 'kb.cli.key.qwen', logo: 'qwen', env: '', url: '' },
+        { id: 'opencode-local', nom: 'OpenCode', app: 'OpenCode CLI', worker: 'opencode', api: 'opencode', apiName: 'OpenCode Zen', login: 'opencode auth login', logo: 'opencode', env: '', url: '' },
+        { id: 'hermes-local', nom: 'Hermes', app: 'Hermes', worker: 'hermes', login: 'hermes model', env: '', url: '' },
+        { id: 'zcode-local', nom: 'ZCode', app: 'ZCode', worker: 'zcode', tasksOnly: true, logo: 'zai', env: '', url: '' }
       ]
       const subscriptionFor = route => subscriptions.find(p => p.id === route)
       let KB_CAT_CHARGE = false
@@ -2598,9 +2638,118 @@ window.__ModuleLoader__.load({
             h('footer', null, footer)))
       }
 
+      // ── The Workers' CLIs: install, key and tasks. The routes are those of the Workers page (kybernos-workers); without that
+      // bundle nothing answers, and the drawer keeps its plain sentences. ──
+      const workerPost = async (path, body) => {
+        try {
+          const res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+          return await res.json()
+        } catch { return { ok: false, error: 'network' } }
+      }
+      const workerRow = async (worker) => {
+        try {
+          const res = await fetch('/kybernos-workers/state', { cache: 'no-store', headers: { accept: 'application/json' } })
+          const data = await res.json()
+          const row = data?.ok === true && Array.isArray(data.workers) ? data.workers.find(w => w.id === worker) : undefined
+          return row ? { ...row, profil: data.profil } : null
+        } catch { return null }
+      }
+      const CliInstall = ({ provider, ro, again }) => {
+        const { app, worker } = provider
+        const [row, setRow] = React.useState(null)
+        const [step, setStep] = React.useState('')
+        const read = async (first) => {
+          const next = await workerRow(worker)
+          setRow(next)
+          const job = next?.job
+          if (job?.phase === 'running') setStep('run')
+          else if (!first && job?.phase === 'done') { if (job.surLePath === false) setStep('path'); else { setStep(''); again() } }
+          else if (!first && job) setStep('ko')
+        }
+        React.useEffect(() => { void read(true) }, [])
+        React.useEffect(() => {
+          if (step !== 'run') return undefined
+          const t = setInterval(() => { void read(false) }, 1500)
+          return () => clearInterval(t)
+        }, [step])
+        const install = row?.install
+        if (!install || install.possible !== true) return null
+        const go = async () => {
+          setStep('run')
+          const r = await workerPost('/kybernos-workers/install', { worker, command: install.cmd })
+          if (r.ok !== true) { if (r.error === 'already-installed') { setStep(''); again() } else setStep('ko') }
+        }
+        const says = { run: 'kb.cli.install.run', ko: 'kb.cli.install.ko', path: 'kb.cli.install.path' }[step]
+        return h('div', { className: 'kbpv-fld', 'data-ky-cli': 'install' },
+          says ? h('p', { className: step === 'ko' ? 'kbpv-err' : 'kbpv-hint', role: 'status' }, m(says, { app })) : null,
+          step === 'ask' ? h('div', { className: 'kbpv-hint' }, m('kb.cli.install.ask'), h('br'), h('code', null, install.cmd)) : null,
+          step === 'run' || step === 'path' ? null : h('span', { className: 'kbpv-mact' },
+            step === 'ask' ? h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', onClick: () => setStep('') }, m('kb.pv.cancel')) : null,
+            h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-primary', 'data-ky-cli-action': 'install', disabled: ro, onClick: step === 'ask' ? go : () => setStep('ask') }, m(step === 'ask' ? 'kb.cli.install.go' : 'kb.cli.install', { app }))))
+      }
+      const CliKey = ({ provider, ro, connected, again }) => {
+        const { app, key, keyHint } = provider
+        const [value, setValue] = React.useState('')
+        const [open, setOpen] = React.useState(false)
+        const [state, setState] = React.useState('')
+        if (connected && !open) return h('button', { type: 'button', className: 'kbpv-lnk', disabled: ro, 'data-ky-cli-action': 'replace-key', onClick: () => setOpen(true) }, m('kb.cli.key.replace'))
+        const save = async () => {
+          setState('busy')
+          const api = kbMApi()
+          const stored = api !== null && await kbPvCredential(api, key, value.trim())
+          setState(stored ? '' : 'ko')
+          if (stored) { setValue(''); setOpen(false); again() }
+        }
+        return h(PvField, { id: 'ky-cli-key', label: m('kb.cli.key', { app }), hint: m(keyHint), err: state === 'ko' ? m('kb.cli.key.fail') : null },
+          h('span', { className: 'kbpv-keyrow' },
+            h('input', { id: 'ky-cli-key', className: 'kbm-in-input kbpv-in', type: 'password', autoComplete: 'off', spellCheck: false, disabled: ro, placeholder: m('kb.prov.add.cle.ph'), value, onChange: ev => setValue(ev.target.value) }),
+            h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-ky-cli-action': 'save-key', disabled: ro || state === 'busy' || value.trim().length < 8, onClick: save }, m('kb.cli.key.save'))))
+      }
+      // Unlike the rest of the drawer these two switches write at once: they belong to the Workers page, which has no draft here.
+      const CliTasks = ({ provider, ro }) => {
+        const { app, worker, tasksOnly } = provider
+        const [row, setRow] = React.useState(null)
+        const [busy, setBusy] = React.useState(false)
+        const [failed, setFailed] = React.useState(false)
+        const read = async () => setRow(await workerRow(worker))
+        React.useEffect(() => { void read() }, [])
+        if (!row) return null
+        const line = row.ligne
+        // A tool line written by hand in the profile stays under the person's own control.
+        const locked = ro || busy || (line != null && line.nous !== true)
+        const on = row.connexion === true && (tasksOnly === true || line?.expose === true)
+        const background = on && line?.arrierePlan === true
+        const set = async (expose, bg) => {
+          setBusy(true); setFailed(false)
+          const profile = row.profil
+          let r = { ok: true }
+          if (tasksOnly) r = await workerPost('/kybernos/tools/apply', { family: worker, profile, action: expose ? (row.desactivee ? 'enable' : 'install') : 'disable' })
+          else {
+            if (expose && row.connexion !== true) r = await workerPost('/kybernos-workers/activate', { worker, profile })
+            if (r.ok === true) r = await workerPost('/kybernos-workers/policy', { worker, expose, background: expose && bg, profile })
+          }
+          setFailed(r.ok !== true)
+          await read()
+          setBusy(false)
+        }
+        const zone = (name, title, text, value, off, act) => h('div', { className: 'kbpv-z' }, h('div', null, h('b', null, title), h('span', null, text)),
+          h('button', { type: 'button', role: 'switch', 'aria-label': title, 'aria-checked': value, 'data-ky-cli-switch': name, className: 'kbpv-sw' + (value ? ' on' : ''), disabled: off, onClick: act }, h('span', { className: 'kbpv-sw-k' })))
+        return h('div', { className: 'kbpv-fld', 'data-ky-cli': 'tasks' },
+          h('span', { className: 'kbpv-fl' }, m('kb.cli.tasks')),
+          h('div', { className: 'kbpv-zone' },
+            zone('task', m('kb.cli.task'), m('kb.cli.task.d', { app }), on, locked, () => set(!on, false)),
+            tasksOnly ? null : zone('background', m('kb.cli.bg'), m('kb.cli.bg.d'), background, locked || !on, () => set(true, !background))),
+          h('p', { className: failed ? 'kbpv-err' : 'kbpv-hint', role: failed ? 'alert' : undefined }, m(failed ? 'kb.cli.tasks.ko' : 'kb.cli.tasks.now')))
+      }
+      const TasksDrawer = ({ provider, ro, close }) => h(PvDrawer, {
+        label: provider.nom, variant: 'subscription', onClose: close,
+        head: h('span', { className: 'kbpv-dh' }, h(LogoTile, { p: provider }), h('span', { className: 'kbpv-dt' }, provider.nom)),
+        footer: h('button', { type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-outline', onClick: close }, m('kb.pv.close'))
+      }, h('p', { className: 'kbpv-hint' }, m('kb.way.tasks', { app: provider.app })), h(CliTasks, { provider, ro }))
+
       // The official CLI owns authentication. Never request a login token or log out the local user.
-      const SubscriptionDrawer = ({ provider, ro, close, done }) => {
-        const { id, app, nom, login } = provider
+      const SubscriptionDrawer = ({ provider, ro, close, done, way }) => {
+        const { id, app, nom, login, worker, key } = provider
         const [draft, setDraft] = React.useState(null)
         const [busy, setBusy] = React.useState('status')
         const [error, setError] = React.useState('')
@@ -2660,15 +2809,18 @@ window.__ModuleLoader__.load({
           footer: [h('button', { key: 'cancel', type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-outline', disabled: writing, onClick: onClose }, m('kb.pv.cancel')),
             h('button', { key: 'save', type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-primary', 'data-ky-sub-action': 'save', disabled: !canSave, onClick: () => request('save') }, m('kb.pv.apply'))]
         },
+        worker ? way : null,
         h('div', { className: 'kbpv-fld', 'data-ky-subscription-panel': id },
-          h('span', { className: 'kbpv-fl' }, app, id === 'agy-local' ? ' · Google' : ' · Anthropic', draft?.connected && typeof draft.plan === 'string' && draft.plan ? ' · ' + draft.plan : null),
+          worker ? null : h('span', { className: 'kbpv-fl' }, app, id === 'agy-local' ? ' · Google' : ' · Anthropic', draft?.connected && typeof draft.plan === 'string' && draft.plan ? ' · ' + draft.plan : null),
           error ? h('div', { className: 'kbpv-ck kbpv-ck-refused', role: 'alert' }, error, !draft ? again : null) : null,
           busy === 'status' ? h('div', { className: 'kbpv-ck', role: 'status' }, m('kb.sh.st.checking')) : !draft ? null :
             h('div', { className: 'kbpv-ck' + (draft.connected ? ' kbpv-ck-ok' : ''), role: 'status' },
-              !draft.installed ? m('kb.sub.missing', { app }) : draft.connected ? m('kb.sub.connected', { app }) : m('kb.sub.signin', { app }), again,
-              draft.connected ? h('button', { type: 'button', className: 'kbpv-lnk', 'aria-expanded': guide, onClick: () => setGuide(!guide) }, m('kb.chat.reconnect')) : null),
-          draft?.installed && (!draft.connected || guide) ? h('div', { className: 'kbpv-hint' }, m('kb.sub.login'), h('br'), h('code', null, login)) : null,
-          h('p', { className: 'kbpv-hint' }, m(draft && !draft.supported ? 'kb.sub.unsupported' : id === 'agy-local' ? 'kb.sub.agy' : 'kb.sub.scope')),
+              !draft.installed ? m('kb.sub.missing', { app }) : draft.connected ? m('kb.sub.connected', { app }) : draft.outdated ? m('kb.cli.old', { app }) : draft.refused ? m('kb.cli.key.refused') : m(key ? 'kb.cli.key.needed' : 'kb.sub.signin', { app }), again,
+              draft.connected && !key ? h('button', { type: 'button', className: 'kbpv-lnk', 'aria-expanded': guide, onClick: () => setGuide(!guide) }, m('kb.chat.reconnect')) : null),
+          worker && draft && (!draft.installed || draft.outdated) ? h(CliInstall, { provider, ro, again: check }) : null,
+          key && draft?.installed ? h(CliKey, { provider, ro, connected: draft.connected, again: check }) : null,
+          !key && draft?.installed && !draft.outdated && (!draft.connected || guide) ? h('div', { className: 'kbpv-hint' }, m('kb.sub.login'), h('br'), h('code', null, login)) : null,
+          h('p', { className: 'kbpv-hint' }, m(draft && !draft.supported ? 'kb.sub.unsupported' : worker ? (id === 'hermes-local' ? 'kb.cli.scope.text' : 'kb.cli.scope') : id === 'agy-local' ? 'kb.sub.agy' : 'kb.sub.scope', { app })),
           draft?.connected && Array.isArray(draft.quotas) ? draft.quotas.map((q, idx) => {
             if (!Number.isFinite(q?.remainingPct) || q.remainingPct < 0 || q.remainingPct > 100 || typeof q.label !== 'string') return null
             const label = q.label === 'Weekly' ? m('kb.sub.week') : q.label === '5-hour' ? m('kb.sub.hours') : q.label
@@ -2681,6 +2833,7 @@ window.__ModuleLoader__.load({
               draft.models.length ? h('span', { className: 'kbpv-hint' }, m('kb.sh.m.sel', { a: draft.selected.length, b: draft.models.length })) : null)),
           draft.models.length ? h(PvModelPicker, { shown: kbFetchFilter(draft.models, query), d: { q: query }, set: ({ q }) => setQuery(q), tick, pickNow: Object.fromEntries(draft.selected.map(key => [key, true])), ro: locked || !ready }) : h('p', { className: 'kbpv-hint' }, m('kb.sub.empty')),
           ready && draft.enabled && !draft.selected.length ? h('p', { className: 'kbpv-hint', role: 'status' }, m('kb.sub.pick')) : null) : null,
+        worker && draft?.installed ? h(CliTasks, { provider, ro }) : null,
         draft ? h('div', { className: 'kbpv-zone' },
           h('div', { className: 'kbpv-z' }, h('div', null, h('b', null, m('kb.pv.zone.off')), h('span', null, m('kb.sub.off', { app }))),
             h('button', { type: 'button', role: 'switch', 'aria-label': m('kb.pv.zone.off'), 'aria-checked': draft.enabled, className: 'kbpv-sw' + (draft.enabled ? ' on' : ''), disabled: locked || (!ready && !draft.enabled), onClick: () => setDraft({ ...draft, enabled: !draft.enabled }) }, h('span', { className: 'kbpv-sw-k' }))),
@@ -2931,9 +3084,28 @@ window.__ModuleLoader__.load({
           return kbPvKeyState(kbMOBJ(KBM.userProviders)[route], entry !== null ? entry.env : null, KBM.keys)
         }
         const closeAll = () => { setDr(null); setUi((u) => ({ ...u, drawer: null, dlg: null, menu: null, busy: false, err: null, typed: '' })) }
-        const openSubscription = p => {
+        const cliOn = p => KBM.models.some(mo => mo.route === p.id)
+        const apiOn = p => p.api !== undefined && routes.includes(p.api) && keyOf(p.api) !== 'missing' && countOf(p.api) > 0
+        // The API way of a Worker is its provider's ordinary sheet (or the « Add » form, filled in), under the same two tabs.
+        const openApi = p => {
+          const base = { worker: p, id: p.api }
+          let mode = 'add'
+          if (routes.includes(p.api)) { mode = 'edit'; setDr(pvEditDraft(p.api)) }
+          else if (parkedShown.some(x => x.slug === p.api)) { mode = 'parked'; setDr(null) }
+          else setDr({ ...pvAddDraft(), prov: p.api, id: p.api, url: catDe(p.api)?.url ?? '', liste: false })
+          patch({ drawer: { ...base, mode }, menu: null, err: null, note: null })
+        }
+        const openSubscription = (p, way) => {
+          if (p.api !== undefined && (way === 'api' || (way === undefined && !cliOn(p) && apiOn(p)))) return openApi(p)
           setDr(null)
           patch({ drawer: { mode: 'subscription', provider: p }, menu: null, err: null, note: null })
+        }
+        const renderWay = (p, way) => {
+          const tab = (id, text, on, off) => h('button', { type: 'button', role: 'radio', 'aria-checked': way === id, disabled: off, className: 'kbmp-seg-btn' + (way === id ? ' on' : ''), 'data-ky-way': id, onClick: () => { if (way !== id) openSubscription(p, id) } },
+            h('i', { className: 'kbpv-kd' + (on ? ' kbpv-kd-ok' : ''), role: 'img', 'aria-label': m(on ? 'kb.way.on' : 'kb.way.off') }), text)
+          return h('div', { className: 'kbpv-fld', key: 'way' }, h('span', { className: 'kbpv-fl' }, m('kb.way.title')),
+            h('div', { className: 'kbmp-seg kbpv-way', role: 'radiogroup', 'aria-label': m('kb.way.title') }, tab('cli', p.app, cliOn(p), false), tab('api', p.apiName ?? 'API', apiOn(p), p.api === undefined)),
+            h('p', { className: 'kbpv-hint' }, m(way === 'api' ? 'kb.way.api' : 'kb.way.cli', { app: p.app, api: p.apiName }), p.api === undefined ? ' ' + m('kb.way.noapi', { app: p.app }) : null))
         }
         // `addModel` puts the cursor in the custom-model field of the sheet.
         const openEdit = (route, addModel) => {
@@ -3086,7 +3258,7 @@ window.__ModuleLoader__.load({
         }
         // ── Edit panel ──
         const renderEdit = () => {
-          const route = ui.drawer.id
+          const { id: route, worker } = ui.drawer
           const label = pvLabel(route)
           const bloc = kbMParkBlock(route, KBM.userProviders, KBM.baseProviders)
           const ks = keyOf(route)
@@ -3095,11 +3267,12 @@ window.__ModuleLoader__.load({
           const emptySelection = route === chatRoute && dr.pick != null && !Object.values(dr.pick).some(Boolean)
           return h(PvDrawer, {
             label: m('kb.pv.edit', { slug: route }), onClose: closeAll,
-            head: h('span', { className: 'kbpv-dh' }, h('span', { className: 'kbpv-logo' }, h(LogoProv, { route, taille: 20 })), h('span', { className: 'kbpv-dt' }, label)),
+            head: worker ? h('span', { className: 'kbpv-dh' }, h(LogoTile, { p: worker }), h('span', { className: 'kbpv-dt' }, worker.nom)) : h('span', { className: 'kbpv-dh' }, h('span', { className: 'kbpv-logo' }, h(LogoProv, { route, taille: 20 })), h('span', { className: 'kbpv-dt' }, label)),
             footer: [h('button', { key: 'c', type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-outline', 'data-kbm': 'pv-cancel', onClick: closeAll }, m('kb.pv.cancel')),
               h('button', { key: 'a', type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-primary', 'data-kbm': 'pv-apply', disabled: ui.busy === true || urlBad || ro || emptySelection, onClick: () => doSave(route) }, m(kbSheetAnyway(dr) ? 'kb.sh.apply.anyway' : 'kb.pv.apply'))],
           },
           ui.err ? h('div', { className: 'kbpv-fail', role: 'alert', 'data-kbm': 'pv-fail' }, ui.err) : null,
+          worker ? renderWay(worker, 'api') : null,
           // The key, what the provider says about it, the models (all of them, ticked as the route serves them) and the custom models.
           h(PvSheetBody, { d: dr, set: setD, route, keyState: ks, custom: dr.custom === true, ro, served }),
           dr.custom === true || route === chatRoute ? null : renderCustomModels(route),
@@ -3148,6 +3321,7 @@ window.__ModuleLoader__.load({
 
         // ── Add panel: the catalog picker keeps its search, groups, icons and keyboard ──
         const renderAdd = () => {
+          const worker = ui.drawer.worker
           const catalog = dr.tab === 'catalog'
           const q = dr.q.trim().toLowerCase()
           const catalogRows = [{ id: chatRoute, nom: chatName, env: '', url: '' }, ...subscriptions, ...KB_CATALOGUE.filter(p => p.id !== chatRoute && !subscriptionFor(p.id))]
@@ -3221,15 +3395,15 @@ window.__ModuleLoader__.load({
           const tab = (id, key) => h('button', { key: id, type: 'button', role: 'tab', 'aria-selected': dr.tab === id ? 'true' : 'false', className: 'kbpv-tab' + (dr.tab === id ? ' kbpv-tab-on' : ''), 'data-kbm': 'prov-mode-' + (id === 'catalog' ? 'catalogue' : 'perso'),
             onClick: () => { if (dr.tab !== id) setDr({ ...pvAddDraft(), tab: id, liste: id === 'catalog' }) } }, m(key))
           return h(PvDrawer, {
-            label: m('kb.pv.title.add'), onClose: closeAll,
-            head: h('span', { className: 'kbpv-dt' }, m('kb.pv.title.add')),
+            label: worker ? worker.nom : m('kb.pv.title.add'), onClose: closeAll,
+            head: worker ? h('span', { className: 'kbpv-dh' }, h(LogoTile, { p: worker }), h('span', { className: 'kbpv-dt' }, worker.nom)) : h('span', { className: 'kbpv-dt' }, m('kb.pv.title.add')),
             footer: [h('button', { key: 'c', type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-outline', onClick: closeAll }, m('kb.pv.cancel')),
               h('button', { key: 'a', type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-primary', 'data-kbm': 'prov-ok', disabled: ui.busy === true || block !== null || ro, title: block !== null ? m('kb.pv.err.' + block) : undefined, onClick: doCreate }, m(catalog ? 'kb.pv.apply' : 'kb.pv.create'))],
           },
           ui.err ? h('div', { className: 'kbpv-fail', role: 'alert', 'data-kbm': 'pv-fail' }, ui.err) : null,
-          h('div', { className: 'kbpv-tabs', role: 'tablist', 'data-kbm': 'prov-mode' }, tab('catalog', 'kb.prov.add.tab.cat'), tab('custom', 'kb.prov.add.tab.perso')),
-          h('p', { className: 'kbpv-desc' }, m(catalog ? 'kb.prov.add.desc.cat' : 'kb.prov.add.desc.perso')),
-          catalog ? h('div', { className: 'kbpv-fld' }, h('span', { className: 'kbpv-fl' }, m('kb.prov.add.fournisseur')), renderCombo(),
+          worker ? renderWay(worker, 'api') : h('div', { className: 'kbpv-tabs', role: 'tablist', 'data-kbm': 'prov-mode' }, tab('catalog', 'kb.prov.add.tab.cat'), tab('custom', 'kb.prov.add.tab.perso')),
+          worker ? null : h('p', { className: 'kbpv-desc' }, m(catalog ? 'kb.prov.add.desc.cat' : 'kb.prov.add.desc.perso')),
+          catalog && !worker ? h('div', { className: 'kbpv-fld' }, h('span', { className: 'kbpv-fl' }, m('kb.prov.add.fournisseur')), renderCombo(),
             preset !== null ? h('div', { className: 'kbpv-pinfo', 'data-kbm': 'prov-host' }, h(LogoTile, { p: preset, taille: 22, tuile: 40 }),
               h('span', { className: 'kbpv-pinfo-c' }, h('span', { className: 'kbpv-pinfo-n' }, preset.nom, preset.libre === true ? h(BadgeFree, { slug: preset.id, petit: true }) : null),
                 h('span', { className: 'kbpv-pinfo-h' + (dr.url === '' || dr.url.indexOf('${') >= 0 ? ' kbpv-pinfo-warn' : '') }, dr.url === '' || dr.url.indexOf('${') >= 0 ? m('kb.prov.add.url.a.completer') : String(dr.url).replace(/^https?:\/\//, '').replace(/\/+$/, '')))) : null) : null,
@@ -3253,6 +3427,19 @@ window.__ModuleLoader__.load({
               keyField,
               h(PvModels, { key: 'mo', d: dr, set: setD, custom: true, required: true, probe: kbFetchProbe(null, dr), blocked: dr.url.trim() !== '' && !kbPvUrlOk(dr.url) ? m('kb.pv.err.url') : null, slug: null })]
           }
+        }
+
+        // The provider of the API way exists but is switched off: its sheet cannot be edited before it is back.
+        const renderParked = () => {
+          const { worker: p, id } = ui.drawer
+          const back = async () => { await doEnable(id); setUi(u => (u.drawer?.mode === 'parked' && u.err === null ? { ...u, drawer: null, note: m('kb.pv.saved') } : u)) }
+          return h(PvDrawer, {
+            label: p.nom, onClose: closeAll,
+            head: h('span', { className: 'kbpv-dh' }, h(LogoTile, { p }), h('span', { className: 'kbpv-dt' }, p.nom)),
+            footer: h('button', { type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-outline', onClick: closeAll }, m('kb.pv.close'))
+          }, ui.err ? h('div', { className: 'kbpv-fail', role: 'alert' }, ui.err) : null, renderWay(p, 'api'),
+          h('p', { className: 'kbpv-hint' }, m('kb.way.parked', { api: p.apiName })),
+          h('button', { type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-primary', 'data-ky-cli-action': 'unpark', disabled: ro || ui.busy === true || KBM.parkHost !== true, onClick: back }, m('kb.way.enable', { api: p.apiName })))
         }
 
         // ── dialogs: disable (as before) and delete (typed confirmation) ──
@@ -3338,7 +3525,7 @@ window.__ModuleLoader__.load({
           route: p.id, tier: 'premium', waiting: false, hay: wordsOf(p.id) + ' ' + p.app,
           node: h('button', { key: p.id, type: 'button', className: 'kbpv-card kbpv-sub-card', 'data-ky-subscription': p.id, 'data-prov': p.id, onClick: () => openSubscription(p) },
             h(LogoTile, { p, taille: 18, tuile: 36 }),
-            h('span', { className: 'kbpv-cbody' }, h('span', { className: 'kbpv-nm' }, p.nom), h('span', { className: 'kbpv-meta' }, p.app)), Ic('chevron', 14))
+            h('span', { className: 'kbpv-cbody' }, h('span', { className: 'kbpv-nm' }, p.nom), h('span', { className: 'kbpv-meta' }, [p.worker && cliOn(p) ? p.app : null, apiOn(p) ? p.apiName : null].filter(Boolean).join(' + ') || p.app)), Ic('chevron', 14))
         }))
         const allCards = subscriptionCards.concat(allCards0.filter((x) => fkIds.indexOf(x.route) < 0), fkCards)
         const cards = tier === 'all' ? allCards : allCards.filter((x) => x.tier === tier)
@@ -3380,7 +3567,9 @@ window.__ModuleLoader__.load({
           fold.fold && !searching && ui.waitOpen ? h('p', { className: 'kbpv-fold-hint', 'data-kbm': 'prov-wait-hint' }, m('kb.pv.wait.hint')) : null,
           fold.fold && !searching && ui.waitOpen ? h('div', { className: 'kbpv-cards kbpv-cards-wait', 'data-kbm': 'prov-cards-wait' }, waiting.map((x) => x.node)) : null,
           ui.drawer !== null && ui.drawer.mode === 'edit' && dr !== null ? renderEdit() : null,
-          ui.drawer?.mode === 'subscription' ? h(SubscriptionDrawer, { key: ui.drawer.provider.id, provider: ui.drawer.provider, ro, close: closeAll, done: note => { closeAll(); patch({ note }) } }) : null,
+          ui.drawer?.mode === 'parked' ? renderParked() : null,
+          ui.drawer?.mode === 'subscription' && ui.drawer.provider.tasksOnly ? h(TasksDrawer, { key: ui.drawer.provider.id, provider: ui.drawer.provider, ro, close: closeAll }) : null,
+          ui.drawer?.mode === 'subscription' && !ui.drawer.provider.tasksOnly ? h(SubscriptionDrawer, { key: ui.drawer.provider.id, provider: ui.drawer.provider, way: ui.drawer.provider.worker ? renderWay(ui.drawer.provider, 'cli') : null, ro, close: closeAll, done: note => { closeAll(); patch({ note }) } }) : null,
           ui.drawer !== null && ui.drawer.mode === 'add' && dr !== null ? renderAdd() : null,
           ui.drawer !== null && ui.drawer.mode === 'ds' && dr !== null ? renderDsEdit() : null,
           renderDialogs())
@@ -3903,6 +4092,7 @@ window.__ModuleLoader__.load({
         '.kbmp-use.on .kbmp-uico{color:#fff;background:var(--kbmp-uc)}',
         '.kbmp-seg{display:flex;flex-wrap:wrap;gap:2px;padding:2px;border:.5px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-1)}',
         '.kbmp-seg-btn{flex:none;height:28px;padding:0 12px;border:0;border-radius:8px;cursor:pointer;font:inherit;font-size:12.5px;white-space:nowrap;color:var(--dsw-alias-label-secondary);background:transparent}',
+        '.kbpv-way{flex-wrap:nowrap}.kbpv-way .kbmp-seg-btn{flex:1;min-width:0;min-height:36px;height:auto;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:normal}.kbpv-way .kbpv-kd{margin-left:0}.kbpv-way .kbpv-kd:not(.kbpv-kd-ok){background:var(--dsw-alias-border-l4)}',
         '.kbmp-seg-btn:hover{background:var(--dsw-alias-interactive-bg-hover)}',
         '.kbmp-seg-btn.on{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-3);box-shadow:0 0 0 .5px var(--dsw-alias-border-l4)}',
         '.kbmp-seg-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}',
