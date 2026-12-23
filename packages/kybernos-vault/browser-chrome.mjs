@@ -172,6 +172,9 @@ export function createSupervisor ({ dir, exe, proxy, extra = [], find = findChro
       if (child === c) { child = null; cdp = null }
       if (!wanted) throw fail('stopped', 'The browser was stopped.')
       if (e.spawnError) throw fail('chrome_failed', 'Chrome could not be started: ' + oneLine(e.text, 120))
+      // macOS also uses exit 21 when the singleton socket cannot be created
+      // in an empty profile. Retrying or closing another browser cannot fix it.
+      if (/Failed to create socket directory/i.test(e.text)) throw fail('chrome_failed', 'Chrome could not create its temporary socket directory. Check temporary folder permissions.')
       if (e.code === 21 || SINGLETON_TEXT.test(e.text)) { // the profile lock
         if (locked < SINGLETON_RETRIES) { locked += 1; say('the browser folder is still locked, trying again (' + locked + ')'); await sleep(retryDelayMs); continue }
         throw profileInUse()
