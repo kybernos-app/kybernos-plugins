@@ -118,6 +118,7 @@ test('the photo is a JPEG or is refused', (t) => {
 })
 test('Kaby shows, arranges, and takes back', async (t) => {
   const d = temp(t); const s = openLauncher({ dir: () => d }); const run = (a) => arrangeTool(s).execute(a)
+  assert.equal(arrangeTool(s).output.schema.type, 'object', 'the engine refuses a tool whose result has no schema')
   assert.equal((await run({ action: 'show' })).ok, false)
   s.save({ rev: 0, layout: first(), names, quiet: true })
   assert.match((await run({ action: 'show' })).text, /CRM at row 1, column 1/)
