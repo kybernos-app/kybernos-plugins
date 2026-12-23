@@ -28,6 +28,8 @@ const writeAtomic = (file, value) => {
   try { chmodSync(file, 0o600) } catch (e) { /* not fatal */ }
 }
 
+/** Whose conversation `session` is: a connection given to another agent starts a conversation of its own. One kept before this was written is Kaby's. */
+const agentIn = (j) => (typeof j.agent === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(j.agent) ? j.agent : 'kaby')
 const str = (v, max) => (typeof v === 'string' && v.length <= max ? v : null)
 
 /** `home()` is read at each use (the profile can move). `dir(home)` is the connection's folder: the first bot lived in kaby-connect itself, later ones in kaby-connect/c/<id>. */
@@ -45,6 +47,7 @@ export function createStore ({ home, dir = connectDir }) {
       bot,
       owner,
       session: typeof j.session === 'string' && SESSION.test(j.session) ? j.session : null,
+      agent: agentIn(j),
       offset: Number.isSafeInteger(j.offset) && j.offset >= 0 ? j.offset : 0,
     }
   }
@@ -91,6 +94,7 @@ export function createWaStore ({ home, dir = connectDir }) {
       owner,
       code: typeof j.code === 'string' && /^[0-9]{6}$/.test(j.code) ? j.code : null,
       session: typeof j.session === 'string' && SESSION.test(j.session) ? j.session : null,
+      agent: agentIn(j),
     }
   }
   const patch = (changes) => {

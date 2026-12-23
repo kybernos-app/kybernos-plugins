@@ -17,7 +17,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { encodeQr } from './qr.mjs'
 import { compose, createLog, onKabyReaction, withQuote } from './local-react.mjs'
-import { runTurn } from './local-turns.mjs'
+import { conversationOf, runTurn } from './local-turns.mjs'
+import { DEFAULT_AGENT, agentOf } from './local-agents.mjs'
 import { say } from './local-words.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -53,7 +54,7 @@ export const runtimeReady = (dir) => existsSync(join(dir, 'node_modules', '@whis
  * `error`: `npm_missing`, `install_failed`, `install_folder`, `runtime_missing`, `logged_out`, `open_failed`, `stopped`.
  * `muted()` true: Kaby's messages are paused here (Kybernos Connect): nothing is sent, typed or reacted, and nothing read becomes a turn; the link stays.
  */
-export function createWhatsApp ({ store, facade, spawn = nodeSpawn, install = installRuntime, sleep = (ms) => new Promise((resolve) => { const t = setTimeout(resolve, ms); if (typeof t?.unref === 'function') t.unref() }), now = Date.now, log = () => {}, onTurn = () => {}, muted = () => false, pollMs = 1000, quietMs = 1500, newCode = () => String(randomInt(0, 1000000)).padStart(6, '0') }) {
+export function createWhatsApp ({ store, facade, spawn = nodeSpawn, install = installRuntime, sleep = (ms) => new Promise((resolve) => { const t = setTimeout(resolve, ms); if (typeof t?.unref === 'function') t.unref() }), now = Date.now, log = () => {}, onTurn = () => {}, muted = () => false, agent = () => agentOf(DEFAULT_AGENT), pollMs = 1000, quietMs = 1500, newCode = () => String(randomInt(0, 1000000)).padStart(6, '0') }) {
   let child = null
   let phase = 'off'
   let error = ''
@@ -74,7 +75,7 @@ export function createWhatsApp ({ store, facade, spawn = nodeSpawn, install = in
     const s = store.read()
     return s.owner !== null && (m.chat === s.owner.chat || m.chat === s.owner.alt || (m.alt !== null && (m.alt === s.owner.chat || m.alt === s.owner.alt)))
   }
-  const turn = (chat, text) => runTurn({ facade, session: { get: () => store.read().session, set: (id) => store.patch({ session: id }) }, send: (t, o) => send(chat, t, o), typing: async () => { if (!quiet()) tellChild({ t: 'typing', to: chat }) }, say: (k, v) => say(k, LANG, v), text: text.slice(0, TEXT_MAX), app: 'WhatsApp', sleep, now, pollMs, quietMs })
+  const turn = (chat, text) => runTurn({ facade, agent: agent(), session: conversationOf(store), send: (t, o) => send(chat, t, o), typing: async () => { if (!quiet()) tellChild({ t: 'typing', to: chat }) }, say: (k, v) => say(k, LANG, v), text: text.slice(0, TEXT_MAX), app: 'WhatsApp', sleep, now, pollMs, quietMs })
   /** Kaby reacted (the `react` tool) in this number's conversation: the same emoji under the person's message. */
   const kabyReacts = async (e) => {
     const s = store.read()
@@ -99,7 +100,7 @@ export function createWhatsApp ({ store, facade, spawn = nodeSpawn, install = in
       if (s.code !== null && m.text.trim() === s.code) {
         store.patch({ owner: { chat: m.chat, alt: m.alt }, code: null })
         phase = 'ready'
-        await send(m.chat, say('waClaimed', LANG))
+        await send(m.chat, say('waClaimed', LANG, { name: agent().name }))
       }
       return
     }

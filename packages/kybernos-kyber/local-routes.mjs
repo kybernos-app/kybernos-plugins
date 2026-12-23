@@ -1,6 +1,7 @@
 // The Kybernos Connect page's route for the person's connections to messaging apps on this computer (local-connections.mjs):
 //
-//   GET  /kybernos-kyber/local/connections   every connection of this computer: { list: [{ id, kind, agent, state, … }] } (never a token)
+//   GET  /kybernos-kyber/local/connections   every connection of this computer: { list: [{ id, kind, agent, state, … }] } (never a token), and the agents
+//                                            and teams one can be given to: { agents: [{ id, name, members }] }
 //   POST /kybernos-kyber/local/connections   { add: 'telegram' | 'whatsapp' } a new empty one; then, with its { id }: { token } links a Telegram bot, { on: true } links a
 //                                            WhatsApp number (the answer does not wait), { off: true } unlinks, { remove: true } erases it, { agent } says who answers there,
 //                                            { muted: true | false } pauses or resumes Kaby's messages there without unlinking
@@ -69,7 +70,7 @@ const parse = (req) => String((req.headers && req.headers['content-type']) || ''
 
 /** The route's handler; `conns` is local-connections.mjs's. Every answer carries the whole list, so the page redraws from it. */
 export function createConnectionsHandler ({ conns, log = () => {} }) {
-  const all = () => ({ ok: true, list: conns.statuses().map(withLinksIf) })
+  const all = () => ({ ok: true, list: conns.statuses().map(withLinksIf), agents: conns.agents() })
   return async (req, res) => {
     try {
       if (!hostOk(req)) { send(res, 403, { ok: false, error: 'origin refused' }); return }
@@ -105,7 +106,7 @@ export function createConnectionsHandler ({ conns, log = () => {} }) {
         return
       }
       if (body.off === true) {
-        if (r.kind === 'telegram') { await r.bot.stop(); r.store.clear() } else await r.wa.forget()
+        await conns.unlink(c.id)
         log(c.id + ': unlinked')
         send(res, 200, all())
         return

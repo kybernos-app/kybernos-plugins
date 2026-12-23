@@ -3,9 +3,9 @@ const CHUNK = 4000
 
 /** The bot's words, French for a French-speaking sender, English otherwise. */
 export const WORDS = {
-  claimed: ['C’est relié. Je suis Kaby, sur ton ordinateur : écris-moi ici. Je réponds tant que ton ordinateur est allumé et Kybernos ouvert.', 'Linked. I am Kaby, on your computer: write to me here. I answer while your computer is on and Kybernos is open.'],
+  claimed: ['C’est relié. Je suis {name}, sur ton ordinateur : écris-moi ici. Je réponds tant que ton ordinateur est allumé et Kybernos ouvert.', 'Linked. I am {name}, on your computer: write to me here. I answer while your computer is on and Kybernos is open.'],
   notOwner: ['Ce bot répond seulement à son propriétaire.', 'This bot only answers its owner.'],
-  needStart: ['Écris /start pour relier ce bot à ton Kaby.', 'Write /start to link this bot to your Kaby.'],
+  needStart: ['Écris /start pour relier ce bot à {name}.', 'Write /start to link this bot to {name}.'],
   fresh: ['Nouvelle conversation.', 'New conversation.'],
   approval: ['J’attends ton accord sur l’écran de Kybernos, sur ton ordinateur.', 'I am waiting for your OK on the Kybernos screen, on your computer.'],
   question: ['J’ai une question pour toi sur l’écran de Kybernos, sur ton ordinateur.', 'I have a question for you on the Kybernos screen, on your computer.'],
@@ -13,7 +13,7 @@ export const WORDS = {
   failed: ['Je n’ai pas pu répondre ({why}). Réessaie dans un moment.', 'I could not answer ({why}). Try again in a moment.'],
   unavailable: ['Kybernos n’est pas prêt sur ton ordinateur. Réessaie dans un moment.', 'Kybernos is not ready on your computer. Try again in a moment.'],
   textOnly: ['Pour l’instant, je ne lis que le texte.', 'For now I only read text.'],
-  waClaimed: ['C’est relié. Je suis Kaby, sur ton ordinateur : écris-moi ici. Je réponds tant que ton ordinateur est allumé et Kybernos ouvert.', 'Linked. I am Kaby, on your computer: write to me here. I answer while your computer is on and Kybernos is open.'],
+  waClaimed: ['C’est relié. Je suis {name}, sur ton ordinateur : écris-moi ici. Je réponds tant que ton ordinateur est allumé et Kybernos ouvert.', 'Linked. I am {name}, on your computer: write to me here. I answer while your computer is on and Kybernos is open.'],
 }
 export const say = (key, lang, vars) => {
   const pair = WORDS[key]
