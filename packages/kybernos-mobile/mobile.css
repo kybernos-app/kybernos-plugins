@@ -57,6 +57,11 @@
     position: absolute;
     inset: -10px -6px;
   }
+  /* The pseudo-element is held by its control: without this, a control that no rule positions let it cover the whole pane, and every
+   * tap there changed that one switch (the Auto Mode settings, 2026-12-23). */
+  :where(:is([data-slot="main"], [data-shortcut-modal="settings"], [data-rightbar-col]) :is(button[role="switch"], button[role="radio"]:empty, button[role="checkbox"])) {
+    position: relative;
+  }
   /* an icon on its own is that wide; a button with a label keeps the width of its label (a min-width would let a flex row
    * squeeze it below that, and its text would be cut under the next button) */
   [data-slot="main"] button:where(:has(> svg:only-child)),
@@ -1462,8 +1467,8 @@
     width: 16px !important;
     height: 16px !important;
   }
-  /* Assistant says « Auto », no more: which model Kaby picked stays on Work and Coding (kybernos-auto writes both words). */
-  html[data-kb-mode="simple"]:not([data-kb-theme-id="dev"]) [data-composer-card] [data-kb="model-seat"] [data-kb="auto-seat-model"] {
+  /* Assistant says « Auto », no more: who picks for the tasks stays on Work and Coding. */
+  html[data-kb-mode="simple"]:not([data-kb-theme-id="dev"]) [data-composer-card] [data-kb="model-seat"] [data-kb="model-seat-tasks"] {
     display: none !important;
   }
   /* The one line the app writes above the composer when no chat could be opened by itself (client.js, startHomeRecovery): what to do, in plain words. */

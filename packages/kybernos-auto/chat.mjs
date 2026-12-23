@@ -793,9 +793,11 @@ export function createChatRouting (io) {
         return next()
       }
       // The armed demo (lot 6): this new chat plays it, whatever Auto Mode says. It calls no model and is never routed.
-      if (io.decisions()[id] === undefined) {
+      // « Auto Mode » confirmed in the picker leaves a note on the empty chat (reprendre): no decision yet, so still a new chat.
+      const dejaLa = io.decisions()[id]
+      if (dejaLa === undefined || (dejaLa.routed === undefined && dejaLa.demo === undefined)) {
         const demo = demoPourPremierMessage(texteDesMessages(payload.messages))
-        if (demo !== null) { memoire(id, { demo }); log('routing: ' + id + ' plays the demo ' + demo.scenario); return next() }
+        if (demo !== null) { memoire(id, { demo, adopter: undefined }); log('routing: ' + id + ' plays the demo ' + demo.scenario); return next() }
       }
       const reg = reglages()
       if (enCours.has(id)) return next()

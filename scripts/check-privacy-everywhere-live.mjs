@@ -28,9 +28,9 @@ const seat = `document.querySelector('[data-kb="model-seat"]')`
 const menu = `document.querySelector('.kbmsl-v5')`
 const pane = `document.querySelector('[data-kb="model-seat-auto-pane"]')`
 const visible = (js) => ev(`(() => { const e = ${js}; if (!e) return false; const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 10 && r.height > 10 && s.visibility !== 'hidden' && s.display !== 'none' })()`)
-const reload = async () => { await ev('location.reload(), 1'); await sleep(1800); await waitFor(page, `!!${seat}`, 20000) }
+const reload = async () => { await ev('location.reload(), 1'); await sleep(6000); if (!(await ev(`!!${seat}`))) await chooseWorkspace(page); await waitFor(page, `!!${seat}`, 20000) }
 const openSeat = async () => { if (!(await ev(`!!${menu}`))) await click(seat, 'seat'); await waitFor(page, `!!document.querySelector('.kbmsl-v5 .model')`, 15000); await waitFor(page, `!!document.querySelector('[data-kb="model-seat-auto-bar"]')`, 8000) }
-const autoOn = () => ev(`${menu}?.dataset.autoEnabled === 'true'`)
+const autoOn = () => ev(`document.querySelector('[data-kb="model-seat-who-all"]')?.getAttribute('aria-checked') === 'true'`)
 const newChat = `[...document.querySelectorAll('button, a, [role=button]')].find(b => b.getBoundingClientRect().width > 0 && /^(New chat|Nouveau chat)$/.test((b.innerText || b.getAttribute('aria-label') || '').trim()))`
 const PRIV = 'Les données de mes patients ne doivent jamais être gardées par un fournisseur.'
 const made = []
@@ -60,7 +60,7 @@ try {
   await click(newChat, 'new chat')
   await sleep(1500)
   await openSeat()
-  if (await autoOn()) { await click(`document.querySelector('[data-kb="auto-chip-toggle"]')`, 'auto row off'); await sleep(600); await openSeat() }
+  if (await autoOn()) { await click(`document.querySelector('[data-kb="model-seat-who-same"]')`, 'My model for everything'); await click(`document.querySelector('[data-kb="model-seat-confirm"]')`, 'confirm'); await sleep(600); await openSeat() }
   const pickByHand = async () => {
   const row = await ev(`(() => { const rows = [...document.querySelectorAll('.kbmsl-v5 .model .pick')].filter(b => /deepinfra|gpt-oss/i.test(b.dataset.choice || '') && !/bge|embed|rerank/i.test(b.dataset.choice || '')); const d = rows.find(b => /deepinfra.*gpt-oss/i.test(b.dataset.choice || '')); return d ? d.dataset.choice : (rows.length ? rows[0].dataset.choice : '') })()`)
   await click(`[...document.querySelectorAll('.kbmsl-v5 .model .pick')].find(b => b.dataset.choice === ${JSON.stringify(row)})`, 'a cloud model')
@@ -89,7 +89,7 @@ try {
   await click(newChat, 'new chat')
   await sleep(1500)
   await openSeat()
-  if (await autoOn()) { await click(`document.querySelector('[data-kb="auto-chip-toggle"]')`, 'auto row off'); await sleep(600); await openSeat() }
+  if (await autoOn()) { await click(`document.querySelector('[data-kb="model-seat-who-same"]')`, 'My model for everything'); await click(`document.querySelector('[data-kb="model-seat-confirm"]')`, 'confirm'); await sleep(600); await openSeat() }
   await pickByHand()
   check('a new chat, the same model picked by hand', (await ev(held)) === 0 && await seatIs(short) && !(await autoOn()), await ev(`${seat}.innerText`))
   await typeAndSend('Écris un haïku sur la mer.')

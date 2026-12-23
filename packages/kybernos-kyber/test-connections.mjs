@@ -81,9 +81,11 @@ console.log('several bots and numbers side by side')
   ok('two numbers linked at once share one install of WhatsApp', installs === 1 && kids.length === 2, String(installs))
   ok('each number has its own keys, the client is shared', kids[0].args[2] !== kids[1].args[2] && kids[0].args[1] === kids[1].args[1])
   ok('Agent Team can say who answers', conns.setAgent('tg-n2', 'support').ok && conns.status('tg-n2').agent === 'support' && conns.status('tg-n1').agent === 'kaby')
-  globalThis[Symbol.for('kybernos.agentTeams')] = { version: 1, list: () => [{ id: 'support', name: 'Équipe support' }] }
+  globalThis[Symbol.for('kybernos.agentTeams')] = { version: 1, list: () => [{ id: 'support', name: 'Équipe support', members: 2 }], resolve: (id) => (id === 'support' ? { id, name: 'Équipe support', mission: '', skills: [], file: '/x/kyber.yml', roles: [], stages: [] } : null) }
   ok('the page gets the agent\'s name from Agent Team when it has one', conns.status('tg-n2').agentName === 'Équipe support' && conns.status('tg-n1').agentName === undefined)
+  ok('the page gets the agents a connection can be given to', JSON.stringify(conns.agents()) === JSON.stringify([{ id: 'support', name: 'Équipe support', members: 2 }]))
   delete globalThis[Symbol.for('kybernos.agentTeams')]
+  ok('a team that is gone is said, and nobody else is offered', conns.status('tg-n2').agentGone === true && conns.status('tg-n2').agentName === undefined && conns.agents().length === 0)
   ok('a bad agent name or connection is refused', conns.setAgent('tg-n2', '../x').ok === false && conns.setAgent('tg-zz', 'kaby').ok === false)
   ok('J.14: one connection is paused, the others are not, and its agent is kept', conns.setMuted('tg-n2', true).ok && conns.status('tg-n2').muted === true && conns.status('tg-n2').agent === 'support' && conns.status('tg-n1').muted === false && conns.status('wa-n3').muted === false)
   ok('J.14: the pause is kept in the list file (it survives a restart)', JSON.parse(readFileSync(join(home, 'kybernos', 'kaby-connect', 'connections.json'), 'utf8')).list.find((c) => c.id === 'tg-n2').muted === true)
@@ -145,6 +147,7 @@ console.log("the page's route")
   const k = kids.length
   ok('{ on: true } links a WhatsApp number and answers at once', (await call('POST', browser, { id: wa, on: true })).status === 200 && await until(() => kids.length === k + 1))
   ok('{ off: true } unlinks and keeps the connection', (await call('POST', browser, { id, off: true })).json.list.find((c) => c.id === id).state === 'off' && conns.find(id) !== null)
+  ok('a disconnected bot keeps its name (`was`), so the page still lists it; one never linked has none', (await call('GET', browser)).json.list.find((c) => c.id === id).was === '@ShopBot' && (await call('POST', browser, { add: 'telegram' })).json.list.filter((c) => c.kind === 'telegram' && c.was === undefined && c.bot === null).length >= 1)
   ok('{ remove: true } erases it', (await call('POST', browser, { id: wa, remove: true })).json.list.every((c) => c.id !== wa))
   ok('an unknown body is refused', (await call('POST', browser, { id: other, hello: 1 })).status === 400)
   await conns.stopAll()

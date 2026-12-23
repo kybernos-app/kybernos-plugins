@@ -1,6 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { projectSession, projectLabel } from './launcher/demos.js'
+import { readFile } from 'node:fs/promises'
+import { Script } from 'node:vm'
+import { demoPage, projectSession, projectLabel } from './launcher/demos.js'
+
+test('Project renders V4 in the restricted frame and delegates private chat to the host', async t => {
+  const source = await readFile(new URL('./launcher/demo/projects.html', import.meta.url), 'utf8')
+  t.mock.method(globalThis, 'fetch', async url => {
+    assert.match(String(url), /\/projects\.html$/)
+    return new Response(source)
+  })
+  const html = await demoPage('projects', true)
+  assert.match(html, /data-theme="dark"/)
+  assert.match(html, /default-src 'none'/)
+  assert.match(html, /data-version="4"/)
+  assert.match(source, /parent\.postMessage\(\{ kbProject, chat \}/)
+  assert.doesNotMatch(source, /localStorage|function drawChat/)
+  const script = source.match(/<script>([\s\S]+?)<\/script>/)[1]
+  new Script(script)
+})
 
 function fixture () {
   const state = new Map()

@@ -1,6 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { cliProviders } from './cli-chat.mjs'
 
 const calls = new AsyncLocalStorage()
+const direct = new Set(['agy-local', 'claude-local', ...cliProviders])
 const limit = 16000
 const imageLimit = 1024 * 1024
 const target = Object.freeze({ width: 1280, height: 1280, maxImageBytes: imageLimit, imageTargetBytes: 512 * 1024 })
@@ -19,7 +21,7 @@ const omittedReserve = 80
 // Keep the immutable pre-projection request local to each lazy iterator step.
 export function mountContext (ctx) {
   return ctx.on('llm/stream', (options, next) => {
-    if (!['agy-local', 'claude-local'].includes(options.provider) || !options.sessionId || options.purpose !== undefined) return next()
+    if (!direct.has(options.provider) || !options.sessionId || options.purpose !== undefined) return next()
     return {
       [Symbol.asyncIterator] () {
         const it = calls.run(options, () => next()[Symbol.asyncIterator]())
@@ -281,7 +283,7 @@ async function imagePart (store, ref, signal) {
 export async function buildAgyPrompt (options, attachments, resolved = false) {
   const { messages, signal, sessionId, purpose, provider } = resolved ? options : originalOptions(options)
   signal?.throwIfAborted()
-  if (!sessionId || purpose !== undefined || !['agy-local', 'claude-local'].includes(provider)) throw new Error('This subscription is for direct chat only.')
+  if (!sessionId || purpose !== undefined || !direct.has(provider)) throw new Error('This subscription is for direct chat only.')
   const index = messages.findLastIndex(m => m.role === 'assistant' || m.role === 'tool' || (m.role === 'user' &&
     m.source?.kind !== 'notice' && !['instructions', 'snapshot', 'catalog', 'notice'].includes(m.source?.form)))
   const current = messages[index]

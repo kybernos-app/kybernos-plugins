@@ -1105,7 +1105,7 @@
       const msg = msgPair[0]
       const setMsg = msgPair[1]
       // Barre unifiée (recherche, facettes, tri, favoris) : même hook persistant
-      const tbAuto = useToolbarState('automations', { sort: 'name', viewMode: 'list' })
+      const tbAuto = useToolbarState('automations', { sort: 'name', viewMode: 'list', initial: avInitial })
       // Four views: Columns, Calendar, Cards and List (the old screen, still the default).
       const boardView = kbBoardView(tbAuto[0].viewMode)
       const onAutoUpdate = (patch) => {
@@ -1637,6 +1637,7 @@
       const autoType = autoTypesRaw.indexOf('all') >= 0 ? 'all' : (autoTypesRaw.length > 0 ? autoTypesRaw[0] : 'all')
       const autoQuery = kbNorm(String(tbAuto[0].query || '').trim())
       const filteredSorted = items.filter((a) => {
+        if (!avMatches(a, tbAuto[0], auFavOf(a))) return false
         if (tbAuto[0].fav === true && auFavOf(a) !== true) return false
         if (autoType === 'active' && a.active !== true) return false
         if (autoType === 'attention' && a.failed !== true) return false
@@ -1660,8 +1661,7 @@
         return best
       }
       // Sens EFFECTIF : sans dirTouched, le sens par défaut de la barre (desc)
-      // mettrait le tri A → Z à l'envers dès la première ouverture. Favoris
-      // d'abord (comme sur les autres pages), ensuite le critère choisi.
+      // mettrait le tri A → Z à l'envers dès la première ouverture. Les critères sont appliqués dans leur ordre explicite.
       const autoDir = (tbAuto[0].dirTouched === true)
         ? (tbAuto[0].dir === 'asc' ? 'asc' : 'desc')
         : (tbAuto[0].sort === 'name' ? 'asc' : 'desc')
@@ -1670,15 +1670,13 @@
       // liste triait A → Z.
       const tbAutoView = Object.assign({}, tbAuto[0], { dir: autoDir, viewMode: boardView })
       const filtered = filteredSorted.slice().sort((x, y) => {
-        const fx = auFavOf(x) === true ? 1 : 0
-        const fy = auFavOf(y) === true ? 1 : 0
-        if (fx !== fy) return fy - fx
-        let r = 0
-        if (tbAuto[0].sort === 'sessions') r = x.sessions - y.sessions
-        else if (tbAuto[0].sort === 'recent') r = auRecency(x) - auRecency(y)
-        else r = String(x.name).localeCompare(String(y.name), kbLocaleTag())
-        if (r === 0) r = String(x.name).localeCompare(String(y.name), kbLocaleTag())
-        return r * (autoDir === 'asc' ? 1 : -1)
+        for (const criterion of avOrder(tbAutoView)) {
+          const r = criterion.sort === 'sessions' ? x.sessions - y.sessions
+            : criterion.sort === 'recent' ? auRecency(x) - auRecency(y)
+              : String(x.name).localeCompare(String(y.name), kbLocaleTag())
+          if (r) return r * (criterion.dir === 'asc' ? 1 : -1)
+        }
+        return String(x.name).localeCompare(String(y.name), kbLocaleTag())
       })
 
       const t = (detail !== null) ? list.concat(sug).filter((x) => x === detail || x.id === detail)[0] || null : null
@@ -1964,6 +1962,7 @@
           (list.length > 0 && section === 'yours'
             ? h(KbToolbar, {
               page: true,
+              barScope: 'automations', automationViews: true,
               state: tbAutoView,
               onUpdate: onAutoUpdate,
               views: ['columns', 'calendar', 'cards', 'list'],
@@ -1995,7 +1994,7 @@
           ? (list.length === 0
             ? kbaOnboard(false)
             : h('div', { className: 'kba-card' }, h('div', { className: 'kba-empty' }, kbt('tb.empty.title'))))
-          : (boardEl !== null ? boardEl : h('div', { className: 'kba-card kba-lcard' },
+          : (boardEl !== null ? boardEl : h('div', { className: 'kba-card kba-lcard', 'data-av-hide': (tbAutoView.hidden || []).join(' '), style: { '--av-grid': ['minmax(0,1.3fr)', ...avFields.filter(id => !(tbAutoView.hidden || []).includes(id)).map(id => id === 'sessions' ? '82px' : 'minmax(0,1fr)')].join(' '), '--av-narrow': ['minmax(0,1.3fr)', ...avFields.slice(0, 2).filter(id => !(tbAutoView.hidden || []).includes(id)).map(() => 'minmax(0,1fr)')].join(' ') } },
             kbaListHead(),
             filtered.map((a, i) => h('div', { key: a.id, className: 'kba-rowline' + kbIn(i) },
               h('button', { type: 'button', className: 'kba-rowbtn', onClick: () => { setDetail(a.id); setTab('overview'); setNodeSel(null) } },

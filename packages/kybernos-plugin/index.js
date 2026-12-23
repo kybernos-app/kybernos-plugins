@@ -22,6 +22,7 @@ import { createObservationHost } from './goal-observation-host.mjs'
 import { mountWorkspaceDevice } from './workspace-device.mjs'
 import { createWorkspaceContext } from './workspace-context.mjs'
 import { TEAMS_CHUNK_NAME, TEAMS_CHUNK_ORDER, createAgentTeamsPrompt } from './agent-teams-prompt.mjs'
+import { publishTeamsSeam } from './agent-teams-host.mjs'
 import { workspaceHealthRows, requestedWorkspaceId } from './workspace-health.mjs'
 import { SHELF_PUBLIC_BASE, createShelf, shelfVideoAnswer } from './templates-shelf.mjs'
 import { selectAfterConnect } from './default-model.mjs'
@@ -7261,6 +7262,11 @@ function boot(ctx) {
     // `pluginDir` = <dépôt>/kybernos-plugin : c'est la seule racine « locale »
     // connue sans dépendre du service sandbox.
     const pluginRepoRoot = nodePathNormalize(nodePathJoin(pluginDir, '..'))
+    // The teams for the other bundles of this DSH (Kybernos Connect runs the one a connection was given to): the roots of the Agent Teams page that belong to no chat.
+    ctx.effect(() => publishTeamsSeam({
+      parse: parseKyber,
+      roots: () => [pluginRepoRoot, sandbox !== undefined && typeof sandbox.workspaceRoot === 'string' ? sandbox.workspaceRoot : '', dshHomeSync()].filter((d) => d !== '').map((d) => nodePathJoin(d, 'kybers')),
+    }), 'kybernos: teams seam (host)')
     // ── cwd de la session ────────────────────────────────────────────────────
     // DSH démarre dans `sandbox.workspaceRoot` (le home !) mais chaque session a
     // son propre dossier : il est encodé dans le nom du magasin de sessions. On

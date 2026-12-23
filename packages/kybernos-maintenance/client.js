@@ -854,7 +854,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
       const p = info.pending !== null && info.pending !== undefined ? info.pending : null
       if (p !== null && p.kind !== 'kybernos') return { ...info, stable: st }
       const retard = Number.isInteger(st.retard) ? st.retard : 0
-      return { ...info, stable: st, pending: retard > 0 ? { kind: 'promue', cible: String(st.dev).slice(0, 7), installee: String(st.courant).slice(0, 7), requis: false, note: '', retard } : null }
+      return { ...info, stable: st, pending: retard > 0 ? { kind: 'promue', cible: String(st.dev).slice(0, 7), installee: String(st.courant).slice(0, 7), requis: false, note: '', retard, ...(Number.isInteger(st.nombre) && st.nombre > 0 ? { nombre: st.nombre } : {}) } : null }
     }
     /** The host's answer for THIS install (`promoted: false` when it is not a promoted copy). Null when it says nothing usable. `appel` is fetch (a seam for the tests). */
     const stableFetch = async (appel) => {
@@ -956,7 +956,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         '.kbmu-note{margin:12px 0 0;color:var(--dsw-alias-label-secondary)}',
         // A refusal the person must act on (an update blocked by a running chat): framed in amber so it is not read as one more line of the description.
         '.kbmu-note[data-tone="warn"]{padding:10px 12px;border-radius:12px;border:1px solid rgba(245,165,36,.55);background:rgba(245,165,36,.12);color:var(--dsw-alias-label-primary)}',
-        '.kbmu-new{margin:6px 0 0;padding:0 0 0 18px;color:var(--dsw-alias-label-secondary);font-size:12.5px}.kbmu-new li{margin:0 0 3px}.kbmu-more{margin:4px 0 0;padding-inline-start:18px;color:var(--dsw-alias-label-tertiary);font-size:12px}',
+        '.kbmu-new{margin:6px 0 0;padding:0 0 0 18px;max-height:min(240px,34vh);overflow-y:auto;overscroll-behavior:contain;overflow-wrap:anywhere;color:var(--dsw-alias-label-secondary);font-size:12.5px}.kbmu-new li{margin:0 0 3px}.kbmu-more{margin:4px 0 0;padding-inline-start:18px;color:var(--dsw-alias-label-tertiary);font-size:12px}',
         // The progress bar: native element, amber like the update dot; hidden until the click.
         '.kbmu-bar{display:block;appearance:none;-webkit-appearance:none;width:100%;height:6px;margin:14px 0 0;border:none;border-radius:99px;overflow:hidden;background:var(--dsw-alias-interactive-bg-hover);color:#f5a524}',
         '.kbmu-bar[hidden]{display:none}.kbmu-bar::-webkit-progress-bar{background:var(--dsw-alias-interactive-bg-hover)}',
@@ -1294,7 +1294,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
           : (o.updating === true ? kt('mise à jour en cours…', 'updating…') : (o.error !== null ? kt('vérification impossible pour l’instant', 'cannot check right now') : kt('à jour', 'up to date'))))
       } else if (info !== null) {
         const pk = info.pack || {}
-        if (p !== null && p.kind === 'promue') row(kt('Cette copie', 'This copy'), p.installee + '  →  ' + p.cible + ' · ' + p.retard + ' ' + (p.retard === 1 ? kt('changement', 'change') : kt('changements', 'changes')))
+        if (p !== null && p.kind === 'promue') row(kt('Cette copie', 'This copy'), p.installee + '  →  ' + p.cible + ' · ' + (p.nombre || p.retard) + ' ' + ((p.nombre || p.retard) === 1 ? kt('changement', 'change') : kt('changements', 'changes')))
         else {
           row('Kybernos', pk.installee === null || pk.installee === undefined ? kt('inconnue', 'unknown')
             : (pk.disponible === true ? pk.installee + '  →  ' + pk.latest : pk.installee + (pk.joignable === true ? ' · ' + kt('à jour', 'up to date') : ' · ' + kt('dépôt injoignable', 'repository unreachable'))))
@@ -1351,14 +1351,16 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
           // The owner's own app: a promoted clone. One button promotes the newest dev (the host runs stable.mjs, detached: it saves the data, switches, restarts, goes back if the app
           // does not answer). Who is waiting is said; the command stays folded for a developer.
           viaPromu = true
-          dlg.appendChild(upEl('p', 'kbmu-note', (p.retard === 1 ? kt('1 changement est prêt. ', '1 change is ready. ') : kt(p.retard + ' changements sont prêts. ', p.retard + ' changes are ready. '))
+          const nb = p.nombre || p.retard
+          dlg.appendChild(upEl('p', 'kbmu-note', (nb === 1 ? kt('1 changement est prêt. ', '1 change is ready. ') : kt(nb + ' changements sont prêts. ', nb + ' changes are ready. '))
             + kt('Tes données sont gardées et Kybernos redémarre tout seul.', 'Your data is kept and Kybernos restarts by itself.')))
           const quoi = info.stable !== undefined && info.stable !== null && Array.isArray(info.stable.nouveautes) ? info.stable.nouveautes : []
           if (quoi.length > 0) {
             const liste = upEl('ul', 'kbmu-new')
+            liste.tabIndex = 0 // a long list scrolls inside the dialog: the keyboard must reach it
             for (const sujet of quoi) liste.appendChild(upEl('li', null, String(sujet)))
             nouveautes.appendChild(liste)
-            if (p.retard > quoi.length) nouveautes.appendChild(upEl('p', 'kbmu-more', kt('… et ' + (p.retard - quoi.length) + ' autres', '… and ' + (p.retard - quoi.length) + ' more')))
+            if (nb > quoi.length) nouveautes.appendChild(upEl('p', 'kbmu-more', kt('… et ' + (nb - quoi.length) + ' autres', '… and ' + (nb - quoi.length) + ' more')))
           }
           plier()
           barreMaj = progression(); dlg.appendChild(barreMaj)
@@ -1473,7 +1475,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
       const head = upEl('div', 'kbmu-head'); head.appendChild(upEl('span', 'kbmu-dot')); head.appendChild(upEl('span', 'kbmu-t', kt('Mise à jour disponible', 'Update available')))
       card.appendChild(head)
       card.appendChild(upEl('p', 'kbmu-sub', p.kind === 'ordinateur' ? kt('Une version plus récente de ton ordinateur cloud est prête.', 'A newer version of your cloud computer is ready.')
-        : p.kind === 'promue' ? (p.retard === 1 ? kt('1 changement est prêt.', '1 change is ready.') : kt(p.retard + ' changements sont prêts.', p.retard + ' changes are ready.'))
+        : p.kind === 'promue' ? ((p.nombre || p.retard) === 1 ? kt('1 changement est prêt.', '1 change is ready.') : kt((p.nombre || p.retard) + ' changements sont prêts.', (p.nombre || p.retard) + ' changes are ready.'))
           : updLabel(p) + ' — ' + kt('tu as ', 'you have ') + p.installee + '.'))
       const acts = upEl('div', 'kbmu-actions')
       acts.appendChild(upBtn(['suite', 'moteur', 'ordinateur', 'promu'].indexOf(modeMiseAJour(info)) !== -1 ? kt('Mettre à jour', 'Update') : kt('Voir comment', 'See how'), 'kbmu-b main', () => updDialog(upd.info)))

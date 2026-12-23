@@ -63,7 +63,7 @@ function parse (line) {
 const isToolBlock = block => typeof block?.type === 'string' && block.type.includes('tool')
 const isThinkingBlock = block => block?.type === 'thinking' || block?.type === 'redacted_thinking'
 
-async function * reply (chunks, activityEvents = false) {
+async function * reply (chunks, activityEvents = false, onLimits = () => {}) {
   let ready = false
   let done = false
   let text = ''
@@ -75,6 +75,7 @@ async function * reply (chunks, activityEvents = false) {
   }
   for await (const record of events(chunks)) {
     if (done) throw failed()
+    if (record.type === 'rate_limit_event') onLimits(record.rate_limit_info)
     if ((record.type === 'rate_limit_event' && record.rate_limit_info?.status === 'rejected') ||
         (record.type === 'assistant' && record.error === 'rate_limit') ||
         (record.type === 'result' && record.is_error === true && record.status === 429)) {
@@ -133,7 +134,7 @@ function claudeInput (prompt) {
   return JSON.stringify({ type: 'user', message: { role: 'user', content } }) + '\n'
 }
 
-export async function * streamCli ({ provider, model, prompt, signal, toolProtocol, activityEvents }, resolve = resolveClaude) {
+export async function * streamCli ({ provider, model, prompt, signal, toolProtocol, activityEvents, onLimits }, resolve = resolveClaude) {
   signal?.throwIfAborted()
   if (provider === 'agy-local') return yield * streamAgy({ model, prompt, signal })
   const selection = claudeModelArgs(model)
@@ -167,7 +168,7 @@ export async function * streamCli ({ provider, model, prompt, signal, toolProtoc
       ...(Array.isArray(prompt) ? ['--input-format', 'stream-json'] : []),
       '--output-format', 'stream-json', '--verbose', '--include-partial-messages'
     ]
-    yield * reply(output(binary, args, { cwd, env, signal: timeout(120000) }, input, 4 * 1024 * 1024), activityEvents === true)
+    yield * reply(output(binary, args, { cwd, env, signal: timeout(120000) }, input, 4 * 1024 * 1024), activityEvents === true, onLimits)
   } finally {
     await rm(cwd, { force: true, recursive: true })
   }

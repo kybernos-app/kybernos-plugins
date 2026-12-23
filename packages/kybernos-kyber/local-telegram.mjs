@@ -6,7 +6,8 @@
 //
 // Pure where it can be: Telegram is reached through `fetchImpl`, the engine through `facade()`, time through `sleep` and `now`. Never throws out of `start`.
 import { compose, createLog, onKabyReaction, withQuote } from './local-react.mjs'
-import { runTurn } from './local-turns.mjs'
+import { conversationOf, runTurn } from './local-turns.mjs'
+import { DEFAULT_AGENT, agentOf } from './local-agents.mjs'
 import { say } from './local-words.mjs'
 
 export const API = 'https://api.telegram.org'
@@ -49,7 +50,7 @@ export { chunks } from './local-words.mjs'
  * `muted()` true: the person paused Kaby's messages here (Kybernos Connect). The bot keeps reading Telegram so nothing piles up, but sends nothing at all — no answer,
  * no reaction, no « typing » — and nothing it reads becomes a turn. An answer already being written when the pause comes is dropped too.
  */
-export function createBot ({ store, facade, fetchImpl = globalThis.fetch, sleep = (ms) => new Promise((resolve) => { const t = setTimeout(resolve, ms); if (typeof t?.unref === 'function') t.unref() }), now = Date.now, log = () => {}, onTurn = () => {}, muted = () => false, pollMs = 1000, quietMs = 1500 }) {
+export function createBot ({ store, facade, fetchImpl = globalThis.fetch, sleep = (ms) => new Promise((resolve) => { const t = setTimeout(resolve, ms); if (typeof t?.unref === 'function') t.unref() }), now = Date.now, log = () => {}, onTurn = () => {}, muted = () => false, agent = () => agentOf(DEFAULT_AGENT), pollMs = 1000, quietMs = 1500 }) {
   let run = null
   const quiet = () => { try { return muted() === true } catch (e) { return false } }
   let phase = 'off'
@@ -76,7 +77,7 @@ export function createBot ({ store, facade, fetchImpl = globalThis.fetch, sleep 
     if (target === null) return
     try { await api.react(owner.chatId, Number(target), e.emoji) } catch (err) { await sendOut(api, owner.chatId, e.emoji, null).catch(() => null) }
   }
-  const turn = (api, chatId, lang, text) => runTurn({ facade, session: { get: () => store.read().session, set: (id) => store.patch({ session: id }) }, send: (t, o) => sendOut(api, chatId, t, o), typing: () => (quiet() ? null : api.typing(chatId)), say: (k, v) => say(k, lang, v), text: text.slice(0, TEXT_MAX), app: 'Telegram', sleep, now, pollMs, quietMs })
+  const turn = (api, chatId, lang, text) => runTurn({ facade, agent: agent(), session: conversationOf(store), send: (t, o) => sendOut(api, chatId, t, o), typing: () => (quiet() ? null : api.typing(chatId)), say: (k, v) => say(k, lang, v), text: text.slice(0, TEXT_MAX), app: 'Telegram', sleep, now, pollMs, quietMs })
 
   /** A reaction of the owner under a message of their chat: one emoji added becomes a turn, read as their answer to that message. A removed reaction says nothing. */
   const handleReaction = async (api, r) => {
@@ -105,12 +106,12 @@ export function createBot ({ store, facade, fetchImpl = globalThis.fetch, sleep 
         const name = [m.from?.first_name, m.from?.last_name].filter((x) => typeof x === 'string' && x !== '').join(' ').slice(0, 80)
         store.patch({ owner: { chatId, name } })
         phase = 'ready'
-        await api.send(chatId, say('claimed', lang))
-      } else await api.send(chatId, say('needStart', lang))
+        await api.send(chatId, say('claimed', lang, { name: agent().name }))
+      } else await api.send(chatId, say('needStart', lang, { name: agent().name }))
       return
     }
     if (s.owner.chatId !== chatId) { await api.send(chatId, say('notOwner', lang)); return }
-    if (/^\/start\b/.test(text)) { await api.send(chatId, say('claimed', lang)); return }
+    if (/^\/start\b/.test(text)) { await api.send(chatId, say('claimed', lang, { name: agent().name })); return }
     if (/^\/new\b/.test(text)) { store.patch({ session: null }); await api.send(chatId, say('fresh', lang)); return }
     if (text === '') { await api.send(chatId, say('textOnly', lang)); return }
     try { onTurn() } catch (e) { /* a count is never worth a lost answer */ }
@@ -132,6 +133,8 @@ export function createBot ({ store, facade, fetchImpl = globalThis.fetch, sleep 
       const me = await api.me()
       const s = store.read()
       if (s.bot === null || s.bot.id !== me.id || s.bot.username !== (me.username ?? '')) store.patch({ bot: { id: me.id, username: me.username ?? '' } })
+      // Telegram took the token: said now, not at the end of the first long poll (25 s of silence when nobody writes).
+      phase = s.owner === null ? 'waiting_owner' : 'ready'
     } catch (e) {
       phase = 'error'
       error = e.code === 401 || e.code === 404 ? 'token_refused' : 'network'
