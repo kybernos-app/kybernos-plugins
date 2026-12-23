@@ -66,7 +66,8 @@ if (typeof arg !== "string" || !arg.startsWith("/")) {
     2,
   )
 }
-if (process.argv.length > 3 && process.argv[3] !== "--business-login") {
+const deviceContract = process.argv[3] === "--device-contract"
+if (process.argv.length > 3 && !deviceContract && process.argv[3] !== "--business-login") {
   die(
     "usage: node pilot/auth/start.mjs /absolute/path/to/kybernos-server [--business-login]",
     2,
@@ -218,6 +219,13 @@ try {
     },
   }
   harness = createHarness(db, { MAIL_TRANSPORT: "none" }, { logger })
+
+  if (deviceContract) {
+    // This mode never opens the HTTP listener or prints startup credentials.
+    const { deviceTrial } = await import("./device-trial.mjs")
+    await deviceTrial(harness, db)
+    await stop(0)
+  }
 
   // Synthetic people. MAIL_TRANSPORT=none means no mail and no e-mail
   // verification, as in the server's own tests.
@@ -906,7 +914,7 @@ try {
   ready = true
   if (pendingStop !== null) await stop(pendingStop)
 } catch (err) {
-  process.stderr.write(`kb-auth-fixture: startup failed: ${err instanceof Error ? err.message : String(err)}\n`)
+  if (!deviceContract) process.stderr.write(`kb-auth-fixture: startup failed: ${err instanceof Error ? err.message : String(err)}\n`)
   await cleanup()
   process.exit(1)
 }
