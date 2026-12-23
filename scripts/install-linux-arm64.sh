@@ -6,7 +6,7 @@
 #   bash scripts/install-linux-arm64.sh --no-headless    skip the `headless-kyb` profile (keep the web profile only)
 #   bash scripts/install-linux-arm64.sh --with-build-tools  also install python3 make g++ (only if an npm install fails to find a prebuilt native module)
 #   bash scripts/install-linux-arm64.sh --no-apt         skip step 1 (a guest with no working apt, or a machine where the packages are already there)
-#   bash scripts/install-linux-arm64.sh --dsh 0.2.1-rc.2 force a DSH version (default: the max of dsh-compat.json)
+#   bash scripts/install-linux-arm64.sh --dsh 0.2.1-rc.2 force a DSH version (default: dsh.defaultMax if present, else dsh.max)
 #
 # 1. apt packages (git, ripgrep, curl ...; no compiler: the engine's native packages come prebuilt for linux-arm64), as root or through sudo;
 # 2. Node 24.9 or later from nodejs.org (the floor of dsh-compat.json `dsh.node`; DSH 0.2.3-alpha.1 and later need 24.22.3 or later, or 26.13.1 or later: `dsh.node.ranges`)
@@ -29,7 +29,7 @@ while [ $# -gt 0 ]; do
     --no-headless) want_headless=0 ;;
     --no-apt) want_apt=0 ;;
     --with-build-tools) build_tools="python3 make g++" ;;
-    --dsh) shift; dsh_ver="${1:-}" ;;
+    --dsh) shift; dsh_ver="${1:-}"; [ -n "$dsh_ver" ] || die "--dsh needs a version" ;;
     *) printf 'usage: %s [--no-headless] [--no-apt] [--with-build-tools] [--dsh <version>]\n' "$0" >&2; exit 2 ;;
   esac
   shift
@@ -43,14 +43,92 @@ if ! (ldd --version 2>&1 || true) | grep -qi 'glibc\|gnu libc'; then
 fi
 [ -f "$here/kybernos-install" ] || die "run it from a checkout of the plugins repository (kybernos-install not found in $here)"
 
-[ -n "$dsh_ver" ] || dsh_ver="$(sed -n 's/.*"max": *"\([^"]*\)".*/\1/p' "$here/dsh-compat.json" | head -1)"
-[ -n "$dsh_ver" ] || die "cannot read the DSH version from dsh-compat.json; pass --dsh <version>"
+# The default is dsh.defaultMax when present, else dsh.max. An explicit --dsh target is validated
+# against the same policy before apt/Node/npm run: exact version, inside [min, max], and above
+# defaultMax only when it is listed in dsh.testees (exact experimental qualification).
+compat="$here/dsh-compat.json"
+[ -f "$compat" ] || die "dsh-compat.json not found in $here"
+read_policy_field() {
+  sed -n 's/.*"'"$1"'"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$compat" | head -n 1
+}
+compat_min="$(read_policy_field min)"
+compat_default="$(read_policy_field defaultMax)"
+if [ -z "$compat_default" ] && grep -q '"defaultMax"[[:space:]]*:' "$compat"; then
+  die 'invalid defaultMax; refusing to fall back to the opt-in maximum'
+fi
+compat_max="$(read_policy_field max)"
+compat_testees="$(sed -n '/"testees"[[:space:]]*:[[:space:]]*\[/,/\]/p' "$compat")"
+version_re='^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$'
+# Same ordering as scripts/lifecycle-engine.mjs comparerVersions for the accepted version forms.
+version_gt() {
+  local av="$1" bv="$2" acore="${1%%-*}" bcore="${2%%-*}" apre="" bpre=""
+  case "$av" in *-*) apre="${av#*-}" ;; esac
+  case "$bv" in *-*) bpre="${bv#*-}" ;; esac
+  local -a an bn ax bx
+  IFS='.' read -r -a an <<< "$acore"
+  IFS='.' read -r -a bn <<< "$bcore"
+  local n=${#an[@]} i x y sa sb
+  [ "${#bn[@]}" -gt "$n" ] && n=${#bn[@]}
+  for ((i=0; i<n; i++)); do
+    x=$((10#${an[i]:-0})); y=$((10#${bn[i]:-0}))
+    if ((x > y)); then return 0; fi
+    if ((x < y)); then return 1; fi
+  done
+  [ "$apre" = "$bpre" ] && return 1
+  [ -z "$apre" ] && return 0
+  [ -z "$bpre" ] && return 1
+  IFS='.' read -r -a ax <<< "$apre"
+  IFS='.' read -r -a bx <<< "$bpre"
+  n=${#ax[@]}; [ "${#bx[@]}" -gt "$n" ] && n=${#bx[@]}
+  for ((i=0; i<n; i++)); do
+    sa="${ax[i]:-}"; sb="${bx[i]:-}"
+    [ -z "$sa" ] && return 1
+    [ -z "$sb" ] && return 0
+    if [[ "$sa" =~ ^[0-9]+$ && "$sb" =~ ^[0-9]+$ ]]; then
+      x=$((10#$sa)); y=$((10#$sb))
+      if ((x > y)); then return 0; fi
+      if ((x < y)); then return 1; fi
+    else
+      if [[ "$sa" =~ ^[0-9]+$ && ! "$sb" =~ ^[0-9]+$ ]]; then return 1; fi
+      if [[ ! "$sa" =~ ^[0-9]+$ && "$sb" =~ ^[0-9]+$ ]]; then return 0; fi
+      if [[ "$sa" > "$sb" ]]; then return 0; fi
+      if [[ "$sa" < "$sb" ]]; then return 1; fi
+    fi
+  done
+  return 1
+}
+in_testees() { printf '%s\n' "$compat_testees" | grep -Fq "\"$1\""; }
+validate_target() {
+  local t="$1"
+  [[ "$t" =~ $version_re ]] || die "invalid DSH version '$t' (expected exact x.y.z or x.y.z-(alpha|beta|rc).N)"
+  [ -n "$compat_min" ] && [ -n "$compat_max" ] || die "dsh-compat.json lacks dsh.min/dsh.max; refusing to install"
+  [[ "$compat_min" =~ $version_re ]] || die "invalid dsh.min in dsh-compat.json: $compat_min"
+  [[ "$compat_max" =~ $version_re ]] || die "invalid dsh.max in dsh-compat.json: $compat_max"
+  if version_gt "$compat_min" "$t"; then die "DSH $t is below dsh.min $compat_min"; fi
+  if version_gt "$t" "$compat_max"; then die "DSH $t is above dsh.max $compat_max"; fi
+  if [ -n "$compat_default" ]; then
+    [[ "$compat_default" =~ $version_re ]] || die "invalid dsh.defaultMax in dsh-compat.json: $compat_default"
+    if version_gt "$compat_min" "$compat_default" || version_gt "$compat_default" "$compat_max"; then
+      die "invalid compatibility defaultMax ceiling in dsh-compat.json"
+    fi
+    if version_gt "$t" "$compat_default" && ! in_testees "$t"; then
+      die "DSH $t is above dsh.defaultMax $compat_default and is not in dsh.testees; refusing an unqualified version"
+    fi
+  fi
+}
+if [ -n "$dsh_ver" ]; then
+  validate_target "$dsh_ver"
+else
+  dsh_ver="${compat_default:-$compat_max}"
+  [ -n "$dsh_ver" ] || die "cannot read the DSH version from dsh-compat.json; pass --dsh <version>"
+  validate_target "$dsh_ver"
+fi
 
 say "1/5 apt packages"
 sudo=""
 [ "$(id -u)" = "0" ] || { command -v sudo >/dev/null 2>&1 && sudo="sudo"; }
 if [ "$want_apt" = "0" ]; then
-  printf '--no-apt: skipped. Needed: curl git ripgrep (check with `command -v`).\n'
+  printf '%s\n' '--no-apt: skipped. Needed: curl git ripgrep (check with `command -v`).'
 elif [ "$(id -u)" = "0" ] || [ -n "$sudo" ]; then
   $sudo apt-get update -qq
   $sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \

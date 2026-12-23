@@ -4,7 +4,7 @@
 // Until now Auto only protected DELEGATIONS (probe, breaker, fallback chain). The chat itself stopped on the first
 // refused key or dead provider. This module hooks two events and nothing else, no engine patch:
 //
-//   `agent/request-error`    a waterfall asked, once per failed attempt, "retry?";
+//   `agent/request-error` or a normalized `agent/request-finish` error: one failed attempt;
 //   `agent/assistant-stream` the answer that closes a trial.
 //
 // What it does, in order:
@@ -104,6 +104,8 @@ export function createFailover ({ settings, health, note, fallbacks, skip = () =
     }
     try {
       const failed = routeKey(current)
+      if (payload.signal?.aborted || routeKey(selectionOf(agent) || {}) !== failed) return downstream
+      if (payload.config?.model && routeKey(payload.config) !== failed) return downstream
       const st = agents.get(agent.id) || { primary: failed, served: failed, tried: new Set() }
       st.tried.add(failed)
       remember(agent.id, st)

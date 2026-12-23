@@ -16,6 +16,9 @@
 // The seam contract is strict: return true ONLY after a durable change, otherwise the engine would loop.
 export const PLANCHER = 600
 export const FACTEUR = 0.5
+/** 0.4 preflight code for a summary request whose input leaves too little output room. */
+export const CODE_RESUME_TROP_GRAND = 'COMPACTION_SUMMARY_TOO_LARGE'
+const CODES_DEPASSEMENT = new Set(['CONTEXT_WINDOW_EXCEEDED', CODE_RESUME_TROP_GRAND])
 
 /**
  * Whether a summarization failure is a payload/context-window overflow (the 413 family).
@@ -26,7 +29,7 @@ export function estDepassement(error) {
   if (error === null || error === undefined) return false
   const e = error
   const code = typeof e.code === 'string' ? e.code : (e.failure && typeof e.failure.code === 'string' ? e.failure.code : '')
-  if (code === 'CONTEXT_WINDOW_EXCEEDED') return true
+  if (CODES_DEPASSEMENT.has(code)) return true
   const message = typeof e.message === 'string' ? e.message : ''
   return /payload_too_large|context[_ -]?window[_ -]?exceeded/i.test(message)
 }

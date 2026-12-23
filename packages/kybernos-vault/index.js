@@ -1,5 +1,7 @@
 // kybernos-vault — host entry. Lot 2: the vault is served by Hands, a process of its own that holds the key (hands.mjs). This entry
-// holds NO key and opens nothing at start-up: a missing key, a damaged vault or a missing helper can never stop DSH from starting.
+// holds NO key and opens nothing at start-up by default: a missing key, a damaged vault or a missing helper can never stop DSH from starting.
+// The one exception is a Browser Use attachment the owner had left switched on: its old relay died with the previous host, so a fresh relay is
+// started and the endpoint rewritten (or Browser Use is switched off when that fails).
 // The sign-in tools, the Vault page and the payment panel come in later lots of docs/dev/vault-and-payments-target.md.
 //
 // It publishes one read-only seam for peer bundles: `globalThis[Symbol.for('kybernos.vault')]` =
@@ -49,27 +51,114 @@ export const handsEnv = (source = process.env) => {
   return env
 }
 
+/**
+ * Serialize Browser Use resumes and remember a newer Hands generation that arrived while one was running.
+ * `run` receives `isCurrent()` (false once a newer client superseded the one this pass observed) and returns a promise.
+ * Calling `wake(client)` while a pass is active records that client; when the pass finishes without having used it,
+ * one fresh pass runs. A pass that already used the newest client does not schedule a duplicate.
+ */
+export function createResumeScheduler (run) {
+  let active = null
+  let used = null
+  let triggered = null
+  let stopped = false
+  const superseded = () => triggered !== null && used !== null && triggered !== used
+  const noteClient = (client) => {
+    if (!stopped && active !== null && used === null) used = client
+  }
+  function wake (client) {
+    if (stopped) return null
+    if (active !== null) {
+      if (client !== undefined && client !== null) triggered = client
+      return active
+    }
+    triggered = null
+    used = null
+    active = Promise.resolve().then(() => run({ isCurrent: () => !superseded() })).finally(() => {
+      active = null
+      const newer = triggered !== null && triggered !== used
+      triggered = null
+      used = null
+      if (!stopped && newer) queueMicrotask(() => { try { void wake() } catch (e) { /* never break a vault call */ } })
+    })
+    return active
+  }
+  return {
+    wake,
+    noteClient,
+    stop: () => {
+      stopped = true
+      triggered = null
+      used = null
+    }
+  }
+}
+
 export function apply (ctx) {
   try {
     const dir = vaultDir()
     let current = null
     let starting = null
+    let disposed = false
+    let resumeScheduler = null
+    const resumeStop = new AbortController()
+    const disposedError = () => Object.assign(new Error('The vault is disposed.'), { code: 'hands_gone' })
     const hands = () => {
+      if (disposed) return Promise.reject(disposedError())
       if (current !== null && !current.client.gone) return Promise.resolve(current.client)
       if (starting !== null) return starting
-      starting = (async () => {
+      const boot = (async () => {
+        if (disposed) throw disposedError()
         const socket = process.env.KYBERNOS_HANDS_SOCKET
         if (typeof socket === 'string' && socket !== '') {
-          current = { client: await connectHands(socket), stop: () => {} }
+          const client = await connectHands(socket)
+          if (disposed) {
+            try { client.close() } catch (e) { /* already closed */ }
+            throw disposedError()
+          }
+          current = { client, stop: () => { try { client.close() } catch (e) { /* already closed */ } } }
         } else {
           const h = spawnHands({ dir, keySource: pickKeySource(), env: handsEnv() })
+          if (disposed) {
+            try { h.stop() } catch (e) { /* already gone */ }
+            throw disposedError()
+          }
           current = { client: h.client, stop: h.stop }
         }
         return current.client
-      })().finally(() => { starting = null })
+      })()
+      starting = boot.then((client) => {
+        if (disposed) {
+          if (current !== null && current.client === client) {
+            const held = current
+            current = null
+            try { held.stop() } catch (e) { /* already gone */ }
+          }
+          throw disposedError()
+        }
+        // A new Hands owns a new relay: when the owner had left Browser Use attached, refresh its endpoint.
+        queueMicrotask(() => { try { resumeScheduler?.wake(client) } catch (e) { /* never break a vault call */ } })
+        return client
+      }).finally(() => { starting = null })
       return starting
     }
-    const browser = createBrowserHost({ hands, log: (line) => console.log('[kybernos-vault] ' + line) })
+    const hostHands = async () => {
+      const client = await hands()
+      resumeScheduler?.noteClient(client)
+      return client
+    }
+    const browser = createBrowserHost({ hands: hostHands, log: (line) => console.log('[kybernos-vault] ' + line) })
+    resumeScheduler = createResumeScheduler(({ isCurrent }) => Promise.resolve()
+      .then(() => browser.resumeAttached({ signal: resumeStop.signal, isCurrent }))
+      .then((r) => {
+        if (r !== null && r !== undefined && r.ok === false) console.log('[kybernos-vault] browser reattach failed (' + String(r.error ?? 'error') + ')')
+        return r
+      })
+      .catch((e) => {
+        const code = e !== null && e !== undefined && typeof e.code === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(e.code) ? e.code : 'error'
+        try { console.log('[kybernos-vault] browser reattach failed (' + code + ')') } catch (x) { /* already gone */ }
+        return null
+      }))
     const seam = Object.freeze({ version: 2, dir, keySource: () => pickKeySource(), hands, browser })
     // Live feeds (Adaptive UI 1.2): the grants the owner approved, read by the card through a route. Kept in memory only: a restart ends them all.
     let feeds = null
@@ -79,6 +168,9 @@ export function apply (ctx) {
     globalThis[Symbol.for('kybernos.vault')] = seam
     if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') {
       ctx.effect(() => () => {
+        disposed = true
+        try { resumeStop.abort() } catch (e) { /* already aborted */ }
+        try { resumeScheduler?.stop() } catch (e) { /* already stopped */ }
         try { current?.stop() } catch (e) { /* already gone */ }
         current = null
         if (globalThis[Symbol.for('kybernos.vault')] === seam) delete globalThis[Symbol.for('kybernos.vault')]
@@ -102,6 +194,11 @@ export function apply (ctx) {
     // Each half is mounted on its own: a failure in one never takes down the other, and never DSH itself.
     for (const [label, mount] of [['routes', (c, s) => mountRoutes(c, s, relay, feeds)], ['tools', (c, s) => mountTools(c, s, { feeds })]]) {
       try { mount(ctx, seam) } catch (e) { console.log('[kybernos-vault] ' + label + ' disabled: ' + String(e && e.message ? e.message : e)) }
+    }
+    // Resume an attachment the owner had left switched on before this host started (a relay lives only as long as its Hands process).
+    // Nothing is started when Browser Use is off or not attached: the stored attach + enabled row is the consent.
+    if (!disposed && !onCloudComputer()) {
+      try { void resumeScheduler.wake() } catch (e) { /* never block plugin start */ }
     }
     return { seam }
   } catch (e) {

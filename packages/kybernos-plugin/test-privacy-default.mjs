@@ -19,6 +19,12 @@ const patch = readFileSync(new URL('./cordis.patch.yml', import.meta.url), 'utf8
 const privacy = readFileSync(new URL('../../docs/privacy.md', import.meta.url), 'utf8')
 const lines = patch.split('\n').filter((l) => !/^\s*#/.test(l))
 
+const permission = lines.join('\n').split(/^- id: permission\s*$/m)[1]?.split(/^-/m)[0] ?? ''
+for (const mode of ['read-only', 'workspace-write', 'danger-full-access']) {
+  check(`${mode} keeps its sandbox and asks for guarded requests`, permission.includes(`      ${mode}:\n        sandbox: ${mode}\n        approval: ask\n`))
+}
+check('the bundle never selects a broader sandbox or forces session approval policy', !/defaultPreset:|approval: never/.test(permission) && !lines.includes('- id: approval'))
+
 check('the plugin is still inserted into the layer stack', lines.some((l) => /^- insert:/.test(l)) && lines.some((l) => /name: '@local\/kybernos'/.test(l)))
 const at = lines.findIndex((l) => /^- id: session-log-deepseek\s*$/.test(l))
 check('the patch addresses the row session-log-deepseek by id', at >= 0)

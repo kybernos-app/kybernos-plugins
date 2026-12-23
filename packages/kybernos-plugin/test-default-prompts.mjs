@@ -47,11 +47,11 @@ assert.ok(at > 0)
 const before = index.slice(0, at)
 assert.ok(before.lastIndexOf("name: 'kybernos:field-guidance'") > 0, 'the orchestration block follows the field guidance block')
 assert.match(index.slice(at - 900, at), /ctx\.inject\(\['systemPrompt'\]/)
-assert.match(index.slice(at, at + 400), /catch \(e\) \{ console\.log\('\[kybernos\] orchestration prompt not injected/)
+assert.match(index.slice(at, at + 400), /catch \(e\) \{ console\.warn\('\[kybernos\] orchestration prompt not injected/)
 const uiAt = index.indexOf("name: 'kybernos:ui-delivery-check'")
 assert.ok(uiAt > at, 'the UI delivery check follows the orchestration block')
 assert.match(index.slice(uiAt - 900, uiAt), /ctx\.inject\(\['systemPrompt'\]/)
-assert.match(index.slice(uiAt, uiAt + 400), /catch \(e\) \{ console\.log\('\[kybernos\] UI delivery check not injected/)
+assert.match(index.slice(uiAt, uiAt + 400), /catch \(e\) \{ console\.warn\('\[kybernos\] UI delivery check not injected/)
 ok('each block has its own guarded systemPrompt injection')
 
 // ═══ the engine's own renderer (optional) ═══

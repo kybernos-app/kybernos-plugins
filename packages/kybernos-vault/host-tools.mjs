@@ -173,12 +173,14 @@ export function activeTeams (home, sid) {
   }
   return []
 }
-/** The DSH workspace a session belongs to (`<DSH home>/storages/workspace.json`, the table the core plugin reads too), or null. Never throws. */
+/** The DSH workspace a session belongs to (`<DSH home>/storages/workspace.json`, the table the core plugin reads too), or null when none or several claim it. Ambiguous claims never default to the first owner. Never throws. */
 export function workspaceOf (home, sid) {
   try {
     const j = JSON.parse(readFileSync(join(home, 'storages', 'workspace.json'), 'utf8'))
     const table = isObj(j) && isObj(j.tables) && isObj(j.tables.workspaces) ? j.tables.workspaces : {}
-    for (const [id, w] of Object.entries(table)) if (isObj(w) && Array.isArray(w.sessionIds) && w.sessionIds.includes(sid)) return id
+    const owners = []
+    for (const [id, w] of Object.entries(table)) if (isObj(w) && Array.isArray(w.sessionIds) && w.sessionIds.includes(sid)) owners.push(id)
+    if (owners.length === 1) return owners[0]
   } catch (e) { /* no table */ }
   return null
 }

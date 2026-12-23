@@ -1007,6 +1007,7 @@ export function createChatRouting (io) {
     try {
       const courant = agent.model.current()
       const failed = courant ? courant.provider + '/' + courant.model : rec.pick
+      if (payload.signal?.aborted || (payload.config?.model && payload.config.provider + '/' + payload.config.model !== failed)) return downstream
       io.note(failed, { etat: 'bascule', code, message: payload.failure && typeof payload.failure.message === 'string' ? payload.failure.message.slice(0, 300) : '' })
       const tried = Array.isArray(rec.tried) ? rec.tried.concat([failed]) : [failed]
       // The account's own budget refused the call (Kybernos Cloud: « budget_held », or « insufficient_quota » when the call's worst case
@@ -1029,6 +1030,8 @@ export function createChatRouting (io) {
       const gratuits = compte && prix !== null ? [...prix.entries()].filter(([, p]) => p === 0).map(([c]) => c) : []
       const candidats = (rec.chain || []).concat(gratuits.filter((c) => (rec.chain || []).indexOf(c) < 0))
       const refusees = await clesRefusees()
+      const selected = agent.model.current()
+      if (payload.signal?.aborted || (selected && selected.provider + '/' + selected.model !== failed)) return downstream
       const suite = io.sains(candidats.filter((c) => !refusees.has(c.slice(0, c.indexOf('/'))) && tried.indexOf(c) < 0 && !(enPanne && c.slice(0, c.indexOf('/')) === route) && !(compte && c.slice(0, c.indexOf('/')) === route && !moinsCher(c))))
       const to = suite[0]
       if (to === undefined) { memoire(id, { tried, notice: { from: failed, to: null, code, at: now() } }); return downstream }
