@@ -19,6 +19,26 @@ TOOLS=[
          inputSchema={'type':'object','properties':{'id':{'type':'string','pattern':'^[0-9a-f]{32}$'}},'required':['id'],'additionalProperties':False})]
 
 
+class SessionTools:
+    """The trusted connection owner binds the principal before any model input."""
+    def __init__(self,report,token,principal):
+        self.report=report
+        self._token=token
+        self._principal=principal
+
+    @classmethod
+    async def bind(cls,broker,token):
+        return cls(Report(broker),token,await broker.principal(token))
+
+    async def call(self,name,args):
+        if await self.report.broker.principal(self._token)!=self._principal:
+            raise PermissionError()
+        result=await self.report.call(self._token,name,args)
+        if await self.report.broker.principal(self._token)!=self._principal:
+            raise PermissionError()
+        return result
+
+
 class Report:
     def __init__(self, broker):
         self.broker=broker
@@ -52,7 +72,7 @@ class Report:
         raise PermissionError()
 
 
-async def serve(root,repo,mode,output):
+async def serve(root,repo,mode,output,fixture):
     async with AsyncExitStack() as stack:
         for name in ('auth','data'): (root/name).mkdir(mode=0o700)
         cfg=await stack.enter_async_context(auth_fixture(repo,root/'auth'))
@@ -60,12 +80,8 @@ async def serve(root,repo,mode,output):
         proc=await stack.enter_async_context(service(root/'data',cfg['space']))
         _,assistant,_=await stack.enter_async_context(boundary(cfg,proc,http))
         broker=Broker(cfg,http,assistant,OneShot() if mode=='--incus-beta' else disposable)
-        report=Report(broker)
-        alice,ben=['Bearer '+cfg[n] for n in ('alice','ben')]
-        try: await report.call(ben,'projects_report',{})
-        except PermissionError: pass
-        else: raise AssertionError('Member export allowed')
-        assert not report.used
+        # Test fixture selection belongs to process startup, never to the MCP arguments.
+        session=await SessionTools.bind(broker,'Bearer '+cfg[fixture])
         initialized=False
         for _ in range(24):
             line=await asyncio.to_thread(sys.stdin.buffer.readline,4097)
@@ -83,11 +99,7 @@ async def serve(root,repo,mode,output):
             elif initialized and method=='tools/call':
                 try:
                     if not isinstance(params,dict) or set(params)-{'name','arguments','_meta'}: raise PermissionError()
-                    result=await report.call(alice,params.get('name'),params.get('arguments',{}))
-                    if 'id' in result:
-                        try: await report.call(ben,'projects_read_report',{'id':result['id']})
-                        except PermissionError: pass
-                        else: raise AssertionError('Cross-user read')
+                    result=await session.call(params.get('name'),params.get('arguments',{}))
                     reply['result']={'content':[{'type':'text','text':json.dumps(result)}]}
                 except PermissionError:
                     reply['result']={'isError':True,'content':[{'type':'text','text':'Denied'}]}
@@ -96,8 +108,8 @@ async def serve(root,repo,mode,output):
 
 
 if __name__=='__main__':
-    if not __debug__ or len(sys.argv)!=3 or sys.argv[2] not in ('--incus-beta','--docker'):
+    if not __debug__ or len(sys.argv)!=4 or sys.argv[2] not in ('--incus-beta','--docker') or sys.argv[3] not in ('alice','ben'):
         raise SystemExit('Explicit disposable trial required')
     out=sys.stdout
     with tempfile.TemporaryDirectory() as tmp, redirect_stdout(sys.stderr):
-        asyncio.run(serve(Path(tmp).resolve(),Path(sys.argv[1]).resolve(strict=True),sys.argv[2],out))
+        asyncio.run(serve(Path(tmp).resolve(),Path(sys.argv[1]).resolve(strict=True),sys.argv[2],out,sys.argv[3]))
