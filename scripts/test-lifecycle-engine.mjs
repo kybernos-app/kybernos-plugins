@@ -221,6 +221,7 @@ const fsVersions = (txt) => ({ lire: (p) => { if (p.endsWith('versions.txt')) { 
 ok('restoring: the photo names its engine', moteurDeLaPhoto({ fs: fsVersions('engine 0.2.3-alpha.3\nplugin f4e1dbf5\ndate 2026-12-05T19:42:25Z\n'), dossier: PHOTOS }) === '0.2.3-alpha.3')
 ok('restoring: no versions.txt, no engine', moteurDeLaPhoto({ fs: fsVersions(null), dossier: PHOTOS }) === null)
 ok('restoring: an engine line that is not a version is ignored', moteurDeLaPhoto({ fs: fsVersions('engine null\n'), dossier: PHOTOS }) === null)
+ok('restoring: a directory is not an engine version', moteurDeLaPhoto({ fs: fsVersions('engine 0.3.0/other\n'), dossier: PHOTOS }) === null)
 ok('restoring: restaurerPhoto reports the engine', restaurer.moteur === null || typeof restaurer.moteur === 'string')
 
 // ── 6. journal ────────────────────────────────────────────────────────────

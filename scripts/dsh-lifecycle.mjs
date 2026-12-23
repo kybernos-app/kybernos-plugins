@@ -16,7 +16,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { execFile, spawn } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, cpSync, readdirSync, rmSync, statSync, symlinkSync, realpathSync, renameSync } from 'node:fs'
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, cpSync, readdirSync, rmSync, statSync, symlinkSync, realpathSync, renameSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { basename, delimiter, join, dirname, resolve, relative, sep } from 'node:path'
 import { createInterface } from 'node:readline/promises'
@@ -27,7 +27,7 @@ import { dossierBundle } from './bundles.mjs'
 import { FICHIER_ETAT, normaliser as normaliserEtatBoot, entrerSafe, sortirSafe, recommandation as recommandationBoot } from '../packages/kybernos-hub/boot-guard.mjs'
 // One installer at a time: the lock file the Suite panel reads to know that an installer runs, even after DSH was killed (see install-lock.mjs).
 import { fichierVerrou, libererVerrou, lireVerrou, prendreVerrou } from '../packages/kybernos-hub/install-lock.mjs'
-import { pidSurPort, demarrageProcessus, famille, nomSuperviseur, planRelance, instructionsRedemarrage, executer as executerCommande } from './plateforme.mjs'
+import { pidSurPort, planPid, demarrageProcessus, famille, nomSuperviseur, planRelance, instructionsRedemarrage, executer as executerCommande } from './plateforme.mjs'
 import { FAMILLES_INSTALLABLES, contexteService, decisionDemarrageAuto, etat as etatService, installer as installerService, retirer as retirerService, trouverDsh, trouverNode, commandeRedemarrage } from './service-demarrage.mjs'
 import { installerLanceur, installerOutils, planLanceur, retirerLanceur } from './lanceur-bureau.mjs'
 import { realIo as securityIo, securityDoctorCli } from './doctor-security.mjs'
@@ -36,6 +36,8 @@ import {
   etatDoctor, testerCompatibilite, testerNoeud, lireCompat, comparerVersions, versionDuGlobal, versionDuPlugin,
   photographier, restaurerPhoto, photoLaPlusRecente, moteurDeLaPhoto, journaliser, lireJournal, alignerPins, alignerLiens, activesResolues, activationAEcrire, basculerFonction, enDeveloppement, inactifsParDefaut,
   planUpgrade, inspecterFraicheur, motifDeRetrait, migrerProfil, lignesEnEchec, echecsNouveaux, idsCoupes, retirerRangeesPatch,
+  MIGRATION_STOCKAGE_DSH, DOSSIER_SAUVEGARDE_STOCKAGE, inspecterStockageMigration, sauvegarderStockageMigration,
+  verifierSauvegardeStockageMigration, restaurerStockageMigration,
   validerOptions
 } from './lifecycle-engine.mjs'
 // Checking a received archive: the package manifest is the only
@@ -222,9 +224,24 @@ const fsReel = {
   existe: existsSync,
   lire: (p) => readFileSync(p, 'utf8'),
   ecrire: (p, c) => writeFileSync(p, c),
+  ecrirePrive: (p, c) => writeFileSync(p, c, { mode: 0o600 }),
   creerRep: (p) => mkdirSync(p, { recursive: true }),
+  creerRepPrive: (p) => mkdirSync(p, { recursive: true, mode: 0o700 }),
   lister: (p) => readdirSync(p),
   copier: (src, dst) => { cpSync(src, dst) },
+  typeChemin: (p) => {
+    try {
+      const s = lstatSync(p)
+      if (s.isSymbolicLink()) return 'lien'
+      if (s.isFile()) return 'fichier'
+      if (s.isDirectory()) return 'dossier'
+      return 'autre'
+    } catch (e) {
+      return e.code === 'ENOENT' ? 'absent' : 'autre'
+    }
+  },
+  renommer: (src, dst) => renameSync(src, dst),
+  supprimer: (p, options = {}) => rmSync(p, { recursive: options.recursive === true, force: true }),
 }
 // ── launching an external binary, Windows included ────────────────────────
 // Measured on 23/09/2026, windows-latest runner, fresh machine: `npm` is
@@ -517,6 +534,49 @@ const opts = {
 const portGui = opts.port
 
 const quitter = (code, ...messages) => { for (const m of messages) console.log(m); process.exit(code) }
+
+// `pidSurPort` cannot distinguish "nobody listens" from "the probe did not run".
+// A storage restore must never assume the server is stopped. This stricter
+// probe accepts only a clean answer from a probe command: a pid (refuse), or
+// the documented "no match" result (`lsof` exit 1 with no output). Missing
+// tools, timeouts and unexpected failures are UNKNOWN and refuse the gesture.
+async function exigerServeurArrete (action) {
+  const plans = planPid(famille(), portGui)
+  if (plans.length === 0) {
+    quitter(1, '\n🔴 cannot determine whether DSH is running on port ' + portGui + ' (' + action + ').\n' +
+      '   No supported process probe is available. Nothing was changed.')
+  }
+  let uneReponseClaire = false
+  for (const plan of plans) {
+    if (!Array.isArray(plan.cmd)) continue
+    let r
+    try { r = await executerCommande(plan.cmd, { timeout: 15000 }) } catch (e) {
+      r = { code: 'ERREUR', sortie: '', err: String(e.message || e) }
+    }
+    const sortie = String(r.sortie || '')
+    const err = String(r.err || '')
+    if (r.code === 0) {
+      uneReponseClaire = true
+      const pid = typeof plan.parse === 'function' ? plan.parse(sortie) : null
+      if (pid !== null && pid !== undefined) {
+        quitter(1, '\n🔴 DSH is running on port ' + portGui + ' (pid ' + pid + ') — stop it before ' + action + '.\n' +
+          '   A live process can rewrite the workspace/schedule stores during the operation. Nothing was changed.')
+      }
+      continue
+    }
+    // BSD lsof exits 1 with no output when no process matches the filter.
+    if (plan.cmd[0] === 'lsof' && r.code === 1 && sortie.trim() === '' && err.trim() === '') {
+      uneReponseClaire = true
+      continue
+    }
+    // Tool absent, timed out or printed an error: try the next probe, but never
+    // turn that silence into "the server is stopped".
+  }
+  if (!uneReponseClaire) {
+    quitter(1, '\n🔴 cannot determine whether DSH is running on port ' + portGui + ' before ' + action + '.\n' +
+      '   The process probes were missing or failed; refusing rather than assuming the server is stopped. Nothing was changed.')
+  }
+}
 
 // Validate every flag BEFORE any bootstrap, read or write (V9-B1: an unknown option like `--dry-run` or `--foo` used to run an installation).
 const verifOpts = validerOptions(args)
@@ -1343,8 +1403,106 @@ function porteNoeud (cible) {
 
 async function photoAvantTout (versions) {
   const photo = await photographier({ fs: fsReel, profilDir: PROFIL_DIR, photosDir: PHOTOS_DIR, horodatage: horodatage(), versions, horloge: horlogeReelle })
+  if (photo.ok !== true) {
+    const detail = (photo.echecs || []).map((x) => x.fichier + ': ' + x.raison).join('; ')
+    quitter(1, '🔴 the safety photo is incomplete (' + (detail || 'unknown error') + '). Nothing was changed.')
+  }
   console.log('  📸 safety photo: ' + photo.dossier)
   return photo
+}
+
+// ── the paired workspace/schedule migration (DSH 0.4.0-alpha.1) ────────────
+// These two JSON stores are rewritten by the first start of DSH 0.4. Only the
+// default JSON layout is understood. The pair is backed up before anything can
+// start the new engine, verified before every restore, and restored as one unit.
+
+const versionMigreStockage = (v) => typeof v === 'string' && v !== '' && comparerVersions(v, MIGRATION_STOCKAGE_DSH) >= 0
+const cheminSauvegardeStockage = (dossierPhoto) => join(dossierPhoto, DOSSIER_SAUVEGARDE_STOCKAGE)
+
+function inspecterStockagePourCible (cible) {
+  const etat = inspecterStockageMigration({ fs: fsReel, dshHome: DSH_HOME, profileDir: PROFIL_DIR })
+  if (!etat.ok) {
+    quitter(1, '\n🔴 the workspace/schedule storage cannot be handled safely: ' + etat.raison + '\n' +
+      '   This robot only backs up the default JSON single-document stores. Nothing was changed.')
+  }
+  if (!versionMigreStockage(cible) && etat.phase === 'post') {
+    quitter(1, '\n🔴 the workspace/schedule stores are already in the migrated format; DSH ' + cible + ' cannot read them.\n' +
+      '   Restore a paired pre-migration backup with `rollback` and its matching engine photo. Nothing was changed.')
+  }
+  return etat
+}
+
+async function sauvegarderStockageAvantPhoto (photo, cible, etat) {
+  if (!versionMigreStockage(cible) || etat.phase !== 'pre') return { ok: true, requis: false }
+  await exigerServeurArrete('backing up the paired workspace/schedule stores')
+  const r = sauvegarderStockageMigration({
+    fs: fsReel,
+    dshHome: DSH_HOME,
+    profileDir: PROFIL_DIR,
+    dossier: cheminSauvegardeStockage(photo.dossier),
+    horloge: horlogeReelle,
+  })
+  if (!r.ok) {
+    quitter(1, '\n🔴 the paired workspace/schedule backup was refused: ' + r.raison + '\n' +
+      '   No profile file was changed. Check the storage layout, stop DSH if it is writing, then retry.')
+  }
+  if (r.requis) console.log('  🧷 paired workspace/schedule backup: ' + r.dossier)
+  return r
+}
+
+/** The state a rollback would have to handle, checked before any live file is written. */
+function verifierStockageAvantRollback (dossierPhoto, moteur) {
+  const dossierStockage = cheminSauvegardeStockage(dossierPhoto)
+  const type = fsReel.typeChemin(dossierStockage)
+  const etatCourant = inspecterStockageMigration({ fs: fsReel, dshHome: DSH_HOME, profileDir: PROFIL_DIR })
+  if (!etatCourant.ok) {
+    quitter(1, '\n🔴 the current workspace/schedule storage is not safe to roll back: ' + etatCourant.raison + '\n' +
+      '   Nothing was changed. Recover or move the reported file before retrying.')
+  }
+  if (type !== 'absent') {
+    const sauvegarde = verifierSauvegardeStockageMigration({ fs: fsReel, dossier: dossierStockage })
+    if (!sauvegarde.ok) {
+      quitter(1, '\n🔴 the paired workspace/schedule backup for this photo is invalid: ' + sauvegarde.raison + '\n' +
+        '   Nothing was changed. Keep the photo folder for inspection.')
+    }
+    if (typeof moteur !== 'string' || moteur === '') {
+      quitter(1, '\n🔴 this photo carries a paired workspace/schedule backup but does not name its engine.\n' +
+        '   Refusing to restore the stores without knowing which engine tree to put back. Nothing was changed.')
+    }
+    return { requis: true, etat: sauvegarde.etat, courant: etatCourant }
+  }
+  if (!versionMigreStockage(moteur) && etatCourant.phase === 'post') {
+    quitter(1, '\n🔴 the workspace/schedule stores are already migrated, and this photo has no paired pre-migration backup.\n' +
+      '   Refusing to switch to DSH ' + (moteur || 'unknown') + ' and leave unreadable v3 stores behind. Nothing was changed.')
+  }
+  return { requis: false, etat: etatCourant }
+}
+
+async function restaurerPhotoEtStockage (photoDossier) {
+  let photo
+  try {
+    photo = await restaurerPhoto({ fs: fsReel, photosDir: PHOTOS_DIR, photoDossier: photoDossier, profilDir: PROFIL_DIR })
+  } catch (e) {
+    return { ok: false, photo: null, stockage: null, erreurs: ['photo: ' + String(e.message || e)] }
+  }
+  if (photo.ok !== true) {
+    const erreurs = (photo.echecs || []).map((x) => x.fichier + ' (' + x.etape + '): ' + x.raison)
+    return { ok: false, photo, stockage: null, erreurs: erreurs.length > 0 ? erreurs : ['photo restore was incomplete'] }
+  }
+  const dossierStockage = cheminSauvegardeStockage(photoDossier)
+  if (fsReel.typeChemin(dossierStockage) === 'absent') return { ok: true, photo, stockage: null, erreurs: [] }
+  let stockage
+  try {
+    stockage = restaurerStockageMigration({ fs: fsReel, dshHome: DSH_HOME, profileDir: PROFIL_DIR, dossier: dossierStockage })
+  } catch (e) {
+    return { ok: false, photo, stockage: { ok: false, raison: String(e.message || e) }, erreurs: ['storage: ' + String(e.message || e)] }
+  }
+  if (!stockage.ok) return { ok: false, photo, stockage, erreurs: ['storage: ' + stockage.raison] }
+  return { ok: true, photo, stockage, erreurs: [] }
+}
+
+function formatErreursRestauration (r) {
+  return (r.erreurs || []).join('; ') || 'unknown error'
 }
 
 // ── INSTALL: graft the plugin onto a profile ──────────────────────────────
@@ -1358,8 +1516,10 @@ async function faireInstall () {
       instructionsRedemarrage(famille(), portGui))
   }
   const versions = { global: cible, plugin: await versionDuPlugin({ exec: execReel, repoDir: REPO }) }
-  const bootAvant = await etatDeDepartDuBoot()
+  const etatStockage = inspecterStockagePourCible(cible)
   const photo = await photoAvantTout(versions)
+  await sauvegarderStockageAvantPhoto(photo, cible, etatStockage)
+  const bootAvant = await etatDeDepartDuBoot()
   // On a NEW machine, the profile does not exist yet: `alignerLiens` and
   // `poserPatchs` write INTO it (package.json, cordis.patch.yml). The
   // historical order (link -> patch -> install) only worked because the
@@ -1373,7 +1533,12 @@ async function faireInstall () {
     const date = new Date().toISOString()
     console.log('  ❌ ' + e.message)
     console.log('  ↩ back to the state before the photo')
-    await restaurerPhoto({ fs: fsReel, photosDir: PHOTOS_DIR, photoDossier: photo.dossier, profilDir: PROFIL_DIR })
+    const restauration = await restaurerPhotoEtStockage(photo.dossier)
+    if (!restauration.ok) {
+      await journalOp({ date, quoi: 'plugin', de: '—', vers: versions.plugin, resultat: 'echec', raison: e.message + '; restore incomplete: ' + formatErreursRestauration(restauration), photo: photo.dossier })
+      quitter(1, '\n🟠 installation failed AND the automatic restore is INCOMPLETE: ' + formatErreursRestauration(restauration) + '\n' +
+        '   Do not start DSH. Keep the photo at ' + photo.dossier + ' and inspect the reported files.')
+    }
     await journalOp({ date, quoi: 'plugin', de: '—', vers: versions.plugin, resultat: 'echec', raison: e.message, photo: photo.dossier })
     quitter(1, '\n🔴 installation interrupted before the end — your machine is back to how it was. Nothing changed.')
   }
@@ -1406,7 +1571,12 @@ async function faireInstall () {
   if (!boot.ok) {
     console.log('  ❌ the boot fails — back to the state before the photo')
     direEchecBoot(boot)
-    await restaurerPhoto({ fs: fsReel, photosDir: PHOTOS_DIR, photoDossier: photo.dossier, profilDir: PROFIL_DIR })
+    const restauration = await restaurerPhotoEtStockage(photo.dossier)
+    if (!restauration.ok) {
+      await journalOp({ date, quoi: 'plugin', de: '—', vers: versions.plugin, resultat: 'echec', raison: 'boot failed; restore incomplete: ' + formatErreursRestauration(restauration), photo: photo.dossier })
+      quitter(1, '\n🟠 the installation failed AND the automatic restore is INCOMPLETE: ' + formatErreursRestauration(restauration) + '\n' +
+        '   Do not start DSH. Keep the photo at ' + photo.dossier + ' and inspect the reported files.')
+    }
     await poserPatchs({ tolerance: true })
     await journalOp({ date, quoi: 'plugin', de: '—', vers: versions.plugin, resultat: 'echec', raison: 'boot failed, photo put back', photo: photo.dossier })
     quitter(1, '\n🔴 the installation failed — your machine is back to how it was. Nothing changed.')
@@ -1489,8 +1659,10 @@ if (ordre === 'upgrade') {
   console.log('\n  Plan : ' + plan.join(' → '))
   if (opts.dry) quitter(0, '\n  (dry-run: nothing was changed)')
 
-  const bootAvant = await etatDeDepartDuBoot()
+  const etatStockage = inspecterStockagePourCible(cible)
   const photo = await photoAvantTout({ global: depuis, plugin: versions.plugin })
+  await sauvegarderStockageAvantPhoto(photo, cible, etatStockage)
+  const bootAvant = await etatDeDepartDuBoot()
   const date = new Date().toISOString()
   try {
     if (plan.includes('remplacer-moteur')) {
@@ -1531,17 +1703,57 @@ if (ordre === 'upgrade') {
     quitter(0, `\n🟢 update succeeded: engine ${depuis} → ${cible}, plugin ${versions.plugin}. Reload the DSH page.`)
   } catch (e) {
     console.log('\n  ❌ ' + (e.message || e) + ' — back to the photo')
-    await restaurerPhoto({ fs: fsReel, photosDir: PHOTOS_DIR, photoDossier: photo.dossier, profilDir: PROFIL_DIR })
+    const echecsRestauration = []
+    const restauration = await restaurerPhotoEtStockage(photo.dossier)
+    if (!restauration.ok) echecsRestauration.push(formatErreursRestauration(restauration))
     // the engine AND the patches go back to the original version
+    let moteurRevenu = true
     if (depuis !== cible) {
       // Back to the previous engine through the same path (pinned tree + link).
-      try { await installerMoteur(depuis, { tolere: true }) } catch (e) { console.log('  ⚠ engine rollback ' + depuis + ': ' + (e.message || e)) }
+      try { await installerMoteur(depuis, { tolere: true }) } catch (x) {
+        console.log('  ⚠ engine rollback ' + depuis + ': ' + (x.message || x))
+        echecsRestauration.push('engine rollback ' + depuis + ': ' + String(x.message || x))
+        moteurRevenu = false
+      }
+      if (moteurRevenu) {
+        const vu = await versionDuGlobal({ exec: execReel })
+        if (vu === null) {
+          echecsRestauration.push('engine version readback returned nothing after rollback')
+          moteurRevenu = false
+        } else if (depuis !== null && comparerVersions(vu, depuis) !== 0) {
+          echecsRestauration.push('engine version readback is ' + vu + ', expected ' + depuis + ' after rollback')
+          moteurRevenu = false
+        }
+      }
     }
-    await poserPatchs({ tolerance: true })
-    // The same pnpm that just failed may fail again (no network): the profile files are already back from the photo, so say so
-    // and finish the journal instead of dying here with a stack trace.
-    try { await installerProfil() } catch (e2) { console.log('  ⚠ putting the profile back in order (pnpm) failed too: ' + (e2.message || e2) + ' — package.json and the lockfile are the photo\'s; run again when pnpm answers') }
-    await journalOp({ date, quoi: 'moteur', de: cible, vers: depuis, resultat: 'retour-arriere', raison: String(e.message || e).slice(0, 200), photo: photo.dossier })
+    if (restauration.ok && moteurRevenu) {
+      try { await poserPatchs({ tolerance: true }) } catch (x) {
+        console.log('  ⚠ patches could not be put back: ' + (x.message || x))
+        echecsRestauration.push('patches: ' + String(x.message || x))
+      }
+      // The same pnpm that just failed may fail again (no network): the profile files are already back from the photo, so say so
+      // and finish the journal instead of dying here with a stack trace.
+      try { await installerProfil() } catch (e2) {
+        console.log('  ⚠ putting the profile back in order (pnpm) failed too: ' + (e2.message || e2) + ' — package.json and the lockfile are the photo\'s; run again when pnpm answers')
+        echecsRestauration.push('pnpm: ' + String(e2.message || e2))
+      }
+    } else {
+      console.log('  ⚠ the engine switch or photo restore did not complete: skipping profile reinstall and patches')
+    }
+    const apresEchec = await versionDuGlobal({ exec: execReel })
+    if (apresEchec === null) echecsRestauration.push('engine version readback returned nothing')
+    else if (depuis !== null && comparerVersions(apresEchec, depuis) !== 0) echecsRestauration.push('engine version readback is ' + apresEchec + ', expected ' + depuis)
+    const complet = echecsRestauration.length === 0
+    await journalOp({
+      date, quoi: 'moteur', de: cible, vers: depuis,
+      resultat: complet ? 'retour-arriere' : 'echec',
+      raison: String(e.message || e).slice(0, 200) + (complet ? '' : '; restore incomplete: ' + echecsRestauration.join('; ').slice(0, 500)),
+      photo: photo.dossier,
+    })
+    if (!complet) {
+      quitter(1, '\n🟠 the update failed AND the automatic rollback is INCOMPLETE: ' + echecsRestauration.join('; ') + '\n' +
+        '   Do not start DSH. Keep the photo at ' + photo.dossier + ' and inspect the reported items.')
+    }
     quitter(1, '\n🟠 the update failed — your machine is back to how it was. Nothing changed.')
   }
 }
@@ -1557,26 +1769,129 @@ if (ordre === 'rollback') {
     const moteur = moteurDeLaPhoto({ fs: fsReel, dossier })
     console.log('  DRY: would restore photo ' + dossier + (fichiers.length > 0 ? ' (' + fichiers.join(', ') + ')' : ''))
     if (moteur !== null && moteur !== avant) console.log('  DRY: would switch engine link from ' + (avant ?? '?') + ' to ' + moteur)
+    const etatStockage = verifierStockageAvantRollback(dossier, moteur)
+    if (etatStockage.requis) console.log('  DRY: would restore the paired workspace/schedule stores from ' + cheminSauvegardeStockage(dossier))
+    else if (etatStockage.etat.phase === 'pre') console.log('  DRY: would leave the pre-migration workspace/schedule stores in place')
+    else console.log('  DRY: workspace/schedule stores stay as they are (target engine supports the migrated format)')
     console.log('  DRY: would re-run profile install (pnpm), re-apply engine patches and write journal')
     quitter(0, '\n  (dry-run: nothing was changed)')
   }
-  const r = await restaurerPhoto({ fs: fsReel, photosDir: PHOTOS_DIR, photoDossier: opts.photo, profilDir: PROFIL_DIR })
+  const dossier = opts.photo || photoLaPlusRecente({ fs: fsReel, photosDir: PHOTOS_DIR })
+  if (dossier === null) quitter(1, '🔴 no photo to restore in ' + PHOTOS_DIR)
+  if (!existsSync(dossier)) quitter(1, '🔴 photo folder not found: ' + dossier)
+  const moteurPhoto = moteurDeLaPhoto({ fs: fsReel, dossier })
+  const etatStockage = verifierStockageAvantRollback(dossier, moteurPhoto)
+  if (etatStockage.requis) {
+    await exigerServeurArrete('restoring the paired workspace/schedule stores')
+  }
+  const cheminMoteurPhoto = moteurPhoto === null
+    ? null
+    : join(MOTEUR_DIR, moteurPhoto, 'node_modules', '.bin', famille() === 'windows' ? 'dsh.cmd' : 'dsh')
+  if (moteurPhoto !== null && moteurPhoto !== avant && !existsSync(cheminMoteurPhoto)) {
+    quitter(1, '\n🔴 the photo names engine ' + moteurPhoto + ', but its tree is absent at ' + cheminMoteurPhoto + '.\n' +
+      '   Refusing to restore profile/storage files and then leave the wrong engine running. Nothing was changed.')
+  }
+  const dateRollback = new Date().toISOString()
+  let r
+  try {
+    r = await restaurerPhoto({ fs: fsReel, photosDir: PHOTOS_DIR, photoDossier: dossier, profilDir: PROFIL_DIR })
+  } catch (e) {
+    quitter(1, '\n🔴 rollback failed while reading the photo: ' + String(e.message || e) + ' — DSH was not restarted.')
+  }
+  if (r.ok !== true) {
+    const detail = (r.echecs || []).map((x) => x.fichier + ' (' + x.etape + '): ' + x.raison).join('; ') || 'incomplete photo restore'
+    await journalOp({ date: dateRollback, quoi: 'moteur', de: avant, vers: moteurPhoto ?? '—', resultat: 'echec', raison: 'rollback profile restore incomplete: ' + detail.slice(0, 300), photo: dossier })
+    quitter(1, '\n🔴 the profile photo was only PARTIALLY restored: ' + detail + '\n' +
+      '   Do not start DSH. Keep the photo at ' + dossier + ' and inspect/retry after fixing the filesystem.')
+  }
   console.log('  📸 photo restored: ' + r.dossier + ' (' + r.recopies.join(', ') + ')')
+  if (etatStockage.requis) {
+    const stockage = restaurerStockageMigration({ fs: fsReel, dshHome: DSH_HOME, profileDir: PROFIL_DIR, dossier: cheminSauvegardeStockage(dossier) })
+    if (!stockage.ok) {
+      await journalOp({ date: dateRollback, quoi: 'moteur', de: avant, vers: moteurPhoto ?? '—', resultat: 'echec', raison: 'rollback storage restore failed: ' + stockage.raison.slice(0, 250), photo: dossier })
+      quitter(1, '\n🔴 the paired workspace/schedule stores could NOT be restored: ' + stockage.raison + '\n' +
+        (stockage.compensation ? '   ' + stockage.compensation + '\n' : '') +
+        (stockage.recuperation ? '   A recoverable copy of the stores that were live before this attempt is at ' + stockage.recuperation.dossier + '\n' : '') +
+        '   The profile files have already been restored, but this rollback is NOT complete. Do not start DSH; keep ' + dossier + '.')
+    }
+    console.log('  🧷 paired workspace/schedule stores restored from ' + cheminSauvegardeStockage(dossier))
+    if (stockage.recuperation) {
+      console.log('  🗃 newer live stores kept as a recoverable copy: ' + stockage.recuperation.dossier +
+        ' (' + stockage.recuperation.fichiers.join(', ') + ')')
+    }
+  }
+  const echecsRollback = []
+  let moteurBascule = true
   // The engine the photo was taken on goes back too, before pnpm: the newer engine refuses the restored pins (see moteurDeLaPhoto).
   if (r.moteur !== null && r.moteur !== avant) {
     const vrai = join(MOTEUR_DIR, r.moteur, 'node_modules', '.bin', famille() === 'windows' ? 'dsh.cmd' : 'dsh')
     if (existsSync(vrai)) {
-      const lien = await lierDansLePrefixe(vrai, 'dsh', (m) => { throw new Error(m) })
-      RACINE_CACHE = null
-      console.log('  🔄 engine link back on ' + r.moteur + (lien === null ? '' : ' (' + lien + ')'))
+      try {
+        const lien = await lierDansLePrefixe(vrai, 'dsh', (m) => { throw new Error(m) })
+        RACINE_CACHE = null
+        if (lien === null) {
+          console.log('  ⚠ npm did not say where its global prefix is: the engine link was NOT switched back')
+          echecsRollback.push('engine link: npm global prefix unavailable')
+          moteurBascule = false
+        } else {
+          console.log('  🔄 engine link back on ' + r.moteur + ' (' + lien + ')')
+        }
+      } catch (e) {
+        console.log('  ⚠ switching the engine link back failed: ' + (e.message || e))
+        echecsRollback.push('engine link: ' + String(e.message || e))
+        moteurBascule = false
+      }
     } else {
       console.log('  ⚠ the photo was taken on engine ' + r.moteur + ', whose tree is not in ' + MOTEUR_DIR + ': put it back with `upgrade ' + r.moteur + ' --force`')
+      echecsRollback.push('engine ' + r.moteur + ' is not present in ' + MOTEUR_DIR)
+      moteurBascule = false
     }
   }
-  try { await installerProfil() } catch (e) { console.log('  ⚠ pnpm failed after the restore: ' + (e.message || e) + ' — package.json, the lockfile and cordis.patch.yml are the photo\'s; run again when pnpm answers') }
-  await poserPatchs({ tolerance: true })
+  const moteurAttendu = r.moteur ?? avant
+  if (moteurBascule) {
+    const vuAvantInstall = await versionDuGlobal({ exec: execReel })
+    if (vuAvantInstall === null) {
+      echecsRollback.push('engine version readback returned nothing after rollback')
+      moteurBascule = false
+    } else if (moteurAttendu === null) {
+      echecsRollback.push('no expected engine version is known for this rollback')
+      moteurBascule = false
+    } else if (comparerVersions(vuAvantInstall, moteurAttendu) !== 0) {
+      echecsRollback.push('engine version readback is ' + vuAvantInstall + ', expected ' + moteurAttendu)
+      moteurBascule = false
+    }
+  }
+  if (!etatStockage.requis) {
+    const stockageApres = inspecterStockageMigration({ fs: fsReel, dshHome: DSH_HOME, profileDir: PROFIL_DIR })
+    if (!stockageApres.ok) echecsRollback.push('storage: ' + stockageApres.raison)
+    else if (!versionMigreStockage(r.moteur ?? moteurPhoto) && stockageApres.phase === 'post') {
+      echecsRollback.push('the workspace/schedule stores are still post-migration and this photo has no paired backup')
+    }
+  }
+  if (moteurBascule && echecsRollback.length === 0) {
+    try { await installerProfil() } catch (e) {
+      console.log('  ⚠ pnpm failed after the restore: ' + (e.message || e) + ' — package.json, the lockfile and cordis.patch.yml are the photo\'s; run again when pnpm answers')
+      echecsRollback.push('pnpm: ' + String(e.message || e))
+    }
+  } else {
+    console.log('  ⚠ engine switch or storage verification did not complete: skipping profile reinstall and patches')
+  }
+  if (moteurBascule && echecsRollback.every((x) => !x.startsWith('pnpm:'))) {
+    try { await poserPatchs({ tolerance: true }) } catch (e) {
+      console.log('  ⚠ patches could not all be re-applied: ' + (e.message || e))
+      echecsRollback.push('patches: ' + String(e.message || e))
+    }
+  }
   const apres = await versionDuGlobal({ exec: execReel })
-  await journalOp({ date: new Date().toISOString(), quoi: 'moteur', de: avant, vers: apres, resultat: 'retour-arriere', raison: 'rollback requested', photo: r.dossier })
+  if (apres === null) echecsRollback.push('engine version readback returned nothing')
+  else if (moteurAttendu === null) echecsRollback.push('no expected engine version is known for this rollback')
+  else if (comparerVersions(apres, moteurAttendu) !== 0) echecsRollback.push('engine version readback is ' + apres + ', expected ' + moteurAttendu)
+  if (echecsRollback.length > 0) {
+    await journalOp({ date: dateRollback, quoi: 'moteur', de: avant, vers: apres ?? moteurPhoto ?? '—', resultat: 'echec', raison: 'rollback incomplete: ' + echecsRollback.join('; ').slice(0, 500), photo: r.dossier })
+    quitter(1, '\n🔴 rollback INCOMPLETE: ' + echecsRollback.join('; ') + '\n' +
+      '   Do not start DSH. The restored files are in place, but the engine/install is not confirmed. Keep ' + dossier + '.')
+  }
+  await journalOp({ date: dateRollback, quoi: 'moteur', de: avant, vers: apres, resultat: 'retour-arriere', raison: 'rollback requested', photo: r.dossier })
   quitter(0, '\n🟢 rollback done. Reload the DSH page.')
 }
 
