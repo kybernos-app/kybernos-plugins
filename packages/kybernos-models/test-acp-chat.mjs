@@ -37,3 +37,9 @@ test('alternate driver: real stdio without Antigravity metadata or subscription 
   await assert.rejects(run(fixture, 'gemini-4-neon-low'), /invalid fixture/)
   await assert.rejects(run({ ...fixture, async checkSession () { throw Error('unverified plan') } }), /unverified plan/)
 })
+test('a model that goes silent ends the turn with a clear message; one that keeps talking does not', async () => {
+  const talking = body => ({ ...fixture, quiet: 400, prepare: () => ({ command: process.execPath, args: ['--input-type=commonjs', '-e', peer.replace("send({ id, result: { stopReason: 'end_turn' } })", body)] }) })
+  await assert.rejects(run(talking('')), /Offline sent nothing for a minute/)
+  const chunk = "send({ method: 'session/update', params: { sessionId: params.sessionId, update: { sessionUpdate: 'agent_thought_chunk', content: params.prompt[0] } } })"
+  assert.deepEqual(await run(talking(`let n = 0; const t = setInterval(() => { ${chunk}; if (++n === 6) { clearInterval(t); send({ id, result: { stopReason: 'end_turn' } }) } }, 150)`)), ['isolated'])
+})

@@ -563,5 +563,35 @@ console.log('Who picks, Confirm, leaving, Usage (2026-12-23)')
   check('every way out goes through that question', /const close = leave/.test(seatSrc) && /onClick: \(\) => \{ if \(open === true\) closeRef\.current\(\)/.test(seatSrc) && /closeRef\.current\(\)\s*\n\s*\}\s*\n\s*const move/.test(seatSrc))
 }
 
+console.log('two ways to one model: API or CLI (« Runs through », 2026-12-23)')
+{
+  const helpers = source.slice(start, source.indexOf('const KbModelSeat = ', end))
+  const { kbSelChoices, kbSelTwins, kbSelMergeWays, kbSelReadWays, kbSelAutoCle } = new Function(helpers + '\nreturn { kbSelChoices, kbSelTwins, kbSelMergeWays, kbSelReadWays, kbSelAutoCle }')()
+  const G = group('google', 'Google', [model('gemini-3-flash', 'Gemini 3 Flash'), model('gemini-3-pro', 'Gemini 3 Pro')])
+  const GC = group('gemini-local', 'Gemini CLI', [model('gemini-3-flash', 'gemini-3-flash'), model('gemini-only', 'CLI only'), model('gemini-3-pro-customtools', 'gemini-3-pro')])
+  const O = group('opencode', 'OpenCode Zen', [model('big-pickle', 'Big Pickle')])
+  const OC = group('opencode-local', 'OpenCode CLI', [model('opencode/big-pickle', 'Big Pickle')])
+  const groups = [G, GC, O, OC, DEEPSEEK]
+  const twins = kbSelTwins(groups)
+  check('twins: same model by the key and by the CLI, whatever prefix the CLI writes', [...twins.keys()].join() === 'google/gemini-3-flash,google/gemini-3-pro,opencode/big-pickle', [...twins.keys()].join())
+  check('one way only: no twin', kbSelTwins([G, DEEPSEEK]).size === 0 && kbSelTwins([GC]).size === 0)
+  check('a hidden model is no twin', kbSelTwins([G, group('gemini-local', 'x', [model('gemini-3-flash', 'x', { visible: false })])]).size === 0)
+  const rowsOf = (prefs = {}, keys = [], fav = () => false, scope = 'kybernos', brand = '') => kbSelMergeWays(kbSelChoices(groups, [], {}, fav, scope, brand, '', 'en').rows, twins, prefs, keys, fav)
+  const flash = (rows) => rows.filter((r) => r.wayId === 'google/gemini-3-flash')
+  const cliKey = JSON.stringify(['llm', 'gemini-local', 'gemini-3-flash'])
+  const plain = rowsOf()
+  check('the model is listed once, and nothing else is lost', flash(plain).length === 1 && plain.length === 6, plain.map((r) => r.key).join(' '))
+  check('the API is the default way', flash(plain)[0].way === 'api' && flash(plain)[0].owner === 'google')
+  check('the way chosen last is remembered', flash(rowsOf({ 'google/gemini-3-flash': 'cli' }))[0].key === cliKey)
+  check('what the chat uses, or the draft, wins over it', flash(rowsOf({}, [undefined, cliKey]))[0].way === 'cli' && flash(rowsOf({ 'google/gemini-3-flash': 'cli' }, [JSON.stringify(['llm', 'google', 'gemini-3-flash']), cliKey]))[0].way === 'api')
+  check('both ways are on the row, under one name', flash(plain)[0].ways.cli === cliKey && flash(rowsOf({}, [cliKey]))[0].name === 'Gemini 3 Flash')
+  const cliFav = (kind, owner) => owner === 'gemini-local'
+  check('a filter or the favorites keep one way: that one is shown', flash(rowsOf({}, [], undefined, 'kybernos', 'Gemini CLI'))[0]?.way === 'cli' && flash(rowsOf({ 'google/gemini-3-flash': 'cli' }, [], undefined, 'kybernos', 'Google'))[0]?.way === 'api' && flash(rowsOf({}, [], cliFav, 'fav'))[0]?.way === 'cli')
+  check('Auto Mode only ever sees the API way', kbSelAutoCle(flash(rowsOf({}, [cliKey]))[0]) === 'google/gemini-3-flash')
+  check('a model only the CLI has keeps its own row', plain.some((r) => r.owner === 'gemini-local' && r.model.id === 'gemini-only' && r.ways === undefined))
+  check('no twin: the rows are the very same', (() => { const r = kbSelChoices([DEEPSEEK], [], {}, () => false, 'kybernos', '', '', 'en').rows; return kbSelMergeWays(r, kbSelTwins([DEEPSEEK]), {}, [], () => false) === r })())
+  check('a damaged memory is an empty one', JSON.stringify(kbSelReadWays({ getItem: () => '{' })) === '{}' && JSON.stringify(kbSelReadWays({ getItem: () => '[1]' })) === '{}' && JSON.stringify(kbSelReadWays(null)) === '{}')
+}
+
 console.log(failed === 0 ? '\nOK' : `\n${failed} failure(s)`)
 process.exit(failed === 0 ? 0 : 1)

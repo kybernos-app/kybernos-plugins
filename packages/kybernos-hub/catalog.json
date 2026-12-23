@@ -696,25 +696,25 @@
       },
       "aide": {
         "what": {
-          "fr": "Une page pour tous tes fournisseurs et modèles : ajoute-en, désactive-en sans rien supprimer, récupère leurs modèles et compare capacités, prix et notes.",
-          "en": "One page for all your providers and models: add them, switch them off without deleting, fetch their models and compare capabilities, prices and scores."
+          "fr": "Une page pour tous tes fournisseurs et modèles. Connecte-les par une clé API, ou par le CLI installé sur l’ordinateur.",
+          "en": "One page for all your providers and models. Connect them with an API key, or through the CLI installed on the computer."
         },
         "steps": [
           {
-            "fr": "Dans l’onglet « Fournisseurs », chaque fournisseur a sa carte : état de la clé API, nombre de modèles et interrupteur pour le désactiver.",
-            "en": "On the “Providers” tab, each provider has a card: API key state, model count and a switch to turn it off."
+            "fr": "Par une API : « Ajouter un fournisseur », ou la carte Gemini, Qwen ou OpenCode. Colle ta clé, coche les modèles, puis « Appliquer ».",
+            "en": "Through an API: “Add provider”, or the Gemini, Qwen or OpenCode card. Paste your key, tick the models, then “Apply”."
           },
           {
-            "fr": "« Ajouter un fournisseur » : choisis-le dans le catalogue et colle ta clé API, ou prends « API personnalisée » pour ton adresse.",
-            "en": "Click “Add provider”, pick it from the catalog and paste your API key, or use “Custom API” for your own address."
+            "fr": "Par un CLI : ouvre la carte, choisis le CLI dans « Passe par », installe-le et connecte-toi, puis « Vérifier à nouveau ».",
+            "en": "Through a CLI: open the card, choose the CLI under “Runs through”, install it and sign in, then “Check again”."
           },
           {
-            "fr": "Dans sa fiche, « Récupérer les modèles disponibles » interroge le fournisseur : coche ceux à ajouter, puis « Appliquer ».",
-            "en": "In its sheet, “Fetch available models” asks the provider: tick the ones to add, then “Apply”."
+            "fr": "Les deux sont actifs ? Le modèle apparaît une seule fois dans le sélecteur du chat, et « Passe par » te laisse choisir.",
+            "en": "Both are on? The model appears once in the chat picker, and “Runs through” lets you choose."
           },
           {
-            "fr": "Dans l’onglet « Modèles », cherche, filtre et trie ; ouvre un modèle pour voir ses capacités, ses prix et ses notes externes.",
-            "en": "On the “Models” tab, search, filter and sort; open a model to see its capabilities, prices and external scores."
+            "fr": "Dans l’onglet « Modèles », cherche, filtre et compare les capacités, les prix et les notes.",
+            "en": "On the “Models” tab, search, filter and compare capabilities, prices and scores."
           }
         ],
         "where": {
