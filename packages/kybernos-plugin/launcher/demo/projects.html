@@ -2937,7 +2937,18 @@
   .kb6-tb-tools:has(.return4) .kb6-tb-search {
     flex: 1 1 125px;
   }</style
-><style id="worn"></style>
+><style>  .area .kb6-tb-tools.project-bar {display:flex;justify-content:flex-end;align-items:center;gap:6px;flex-wrap:wrap}
+  .project-bar :is(.pbar-views,.pbar-actions) {display:flex;align-items:center;gap:4px;min-width:0;max-width:100%;justify-content:flex-end}
+  .project-bar .kb6-tb-viewgrp {width:auto;flex:none}
+  .area .project-bar .kb6-tb-search {width:148px;flex:0 1 148px;min-width:78px;margin:0;transition:flex-basis .15s}
+  .area .project-bar .kb6-tb-search:focus-within {flex-basis:205px}
+  .area .project-bar .kb6-tb-search input {min-width:0;width:100%}
+  .area .project-bar .filter4 {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:32px;padding:0 8px;white-space:nowrap;flex:none}
+  .pbar-sort span {max-width:112px;overflow:hidden;text-overflow:ellipsis}
+  @container (max-width:960px){.area .project-bar .kb6-tb-vbtn span:not(.on span){display:none}.area .project-bar .kb6-tb-vbtn{min-width:32px;padding:0 8px}}
+  @container (max-width:740px){.area .project-bar .kb6-tb-vbtn span,.area .project-bar .pbar-actions>button:first-child span{display:none}.area .project-bar .pbar-sort span{max-width:65px}.area .project-bar .filter4{padding:0 5px}.area .project-bar .kb6-tb-search{flex-basis:148px}}
+  @container (max-width:490px){.project-bar .pbar-actions{width:100%}.area .project-bar .kb6-tb-search:focus-within{flex-basis:148px}}
+</style><style id="worn"></style>
 <body>
   <div class="shell k" data-version="4">
     <nav></nav>
@@ -3349,7 +3360,7 @@
             (!v.favs || db.favs?.includes(r.i)) &&
             fields().some((f) => norm(r[f]).includes(norm(q))) &&
             Object.entries(quick).every(([f, x]) => !x || (f === 'id' ? norm(r.id).includes(norm(x)) : r[f] === x)) &&
-            v.filters.every((c) => matches(r, c)),
+            (!v.filters.length || v.filters[v.logic === 'or' ? 'some' : 'every']((c) => matches(r, c))),
         )
         .sort((a, b) => {
           for (let [f, d] of v.sort) {
@@ -3443,16 +3454,25 @@
     }
     function saveView(create, def = false) {
       let d = $('dialog')
-      d.innerHTML = `<form><h2>${create ? 'Créer une vue' : 'Enregistrer la vue'}</h2><p class="desc">${table} · ${modes[v.mode]} · ${v.filters.length} filtre(s) · ${v.sort.length} tri(s)</p><label>Nom de la vue</label><input id="vn" maxlength="42" required value="${esc(create ? '' : v.name)}" autofocus><label class="row"><input type="checkbox" style="width:auto;height:auto" id="vd" ${def || (!create && idx === db.def) ? 'checked' : ''} ${!create && idx === db.def ? 'disabled' : ''}> Par défaut pour cette table</label><p class="desc">Colonnes et regroupement inclus. La recherche reste temporaire.</p><p class="warn" id="err"></p><footer><button type="button" class="plain" onclick="$('dialog').close()">Annuler</button><button class="kbm-btn kbm-btn-md kbm-btn-primary">Enregistrer</button></footer></form>`
+      d.innerHTML = `<div><h2>${create ? 'Créer une vue' : 'Enregistrer la vue'}</h2><p class="desc">${table} · ${modes[v.mode]} · ${v.filters.length} filtre(s) · ${v.sort.length} tri(s)</p><label>Nom de la vue</label><input id="vn" maxlength="42" required value="${esc(create ? '' : v.name)}"><label class="row"><input type="checkbox" style="width:auto;height:auto" id="vd" ${def || (!create && idx === db.def) ? 'checked' : ''} ${!create && idx === db.def ? 'disabled' : ''}> Par défaut pour cette table</label><label class="row"><input type="checkbox" style="width:auto;height:auto" id="vf" ${!create && (db.views[idx].filters.length || db.views[idx].quick || db.views[idx].favs) ? 'checked' : ''}> Inclure les filtres actuels</label><p class="desc">Colonnes et regroupement inclus. La recherche reste temporaire.</p><p class="warn" id="err"></p><footer><button type="button" class="plain" onclick="$('dialog').close()">Annuler</button><button type="button" id="save-project-view" class="kbm-btn kbm-btn-md kbm-btn-primary">Enregistrer</button></footer></div>`
       d.showModal()
-      d.querySelector('form').onsubmit = (e) => {
-        e.preventDefault()
+      // The launcher intentionally disables HTML form submission in this frame.
+      const save = $('#save-project-view')
+      $('#vn').focus()
+      $('#vn').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) save.click() }
+      save.onclick = () => {
         let n = $('#vn').value.trim()
         if (!n || db.views.some((w, i) => (create || i !== idx) && norm(w.name) === norm(n)))
           return ($('#err').textContent = 'Choisis un nom non vide et unique.')
         v.name = n
         if (create) idx = db.views.length
         db.views[idx] = cp(v)
+        if (!$('#vf').checked) {
+          db.views[idx].filters = []
+          delete db.views[idx].quick
+          delete db.views[idx].favs
+          delete db.views[idx].logic
+        }
         if ($('#vd').checked) db.def = idx
         persist()
         d.close()
@@ -3496,7 +3516,6 @@
           filter: 'Filtres',
           analysis: 'Analyses',
           views: 'Vues enregistrées',
-          more: 'Filtres et tri',
           columns: 'Colonnes',
           sort: 'Ordre de tri',
           group: 'Regrouper par',
@@ -3506,7 +3525,8 @@
         html = `<div class="row spread"><h2>${title}</h2>${ic('x', 'Fermer', 'closePanels()')}</div>`
       if (panel === 'filter')
         html +=
-          `<p>Toutes les conditions doivent être remplies.</p>` +
+          opt('star', 'Favoris uniquement', `if(v.favs)delete v.favs;else v.favs=true;draw()`, v.favs) +
+          select([['and','Toutes les conditions (ET)'],['or','Au moins une condition (OU)']],v.logic || 'and',"v.logic=this.value;draw()") +
           v.filters
             .map(
               ([f, op, x], i) =>
@@ -3526,7 +3546,7 @@
                     [-1, 'Décroissant ↓'],
                   ],
                   d,
-                  `v.sort[${i}][1]=+this.value;renderRows()`,
+                  `v.sort[${i}][1]=+this.value;draw()`,
                 )}</div>`,
             )
             .join('') +
@@ -3809,6 +3829,8 @@
               opt(modeIcons[w.mode], w.name + (db.def === i ? ' · défaut' : ''), `change(table,${i})`, idx === i),
             )
             .join('') +
+          ([0, 1, 5].includes(v.mode) ? opt('columns', 'Champs visibles', `show('columns')`) : '') +
+          ([0, 1].includes(v.mode) ? opt('group', 'Regrouper', `show('group')`) : '') +
           opt('save', 'Enregistrer sous…', 'closePanels();saveView(true)') +
           (dirty()
             ? opt('save', 'Mettre à jour la vue', 'closePanels();saveView(false)') +
@@ -3816,15 +3838,7 @@
             : '') +
           (db.def !== idx ? opt('star', 'Définir par défaut', 'closePanels();makeDefault()') : '')
         )
-      if (panel === 'more')
-        return (
-          opt('filter', 'Filtrer', `show('filter')`) +
-          opt('sort', 'Trier', `show('sort')`) +
-          opt('star', 'Favoris uniquement', `if(v.favs)delete v.favs;else v.favs=true;closePanels()`, v.favs) +
-          ([0, 1, 5].includes(v.mode) ? opt('columns', 'Champs visibles', `show('columns')`) : '') +
-          ([0, 1].includes(v.mode) ? opt('group', 'Regrouper', `show('group')`) : '')
-        )
-      return `<footer>${panel === 'filter' ? plain('Tout effacer', `quick={};delete v.quick;v.filters=[];q='';draw()`) : ''}${btn('Terminé', 'closePanels()', 'primary')}</footer>`
+      return `<footer>${panel === 'filter' ? plain('Tout effacer', `quick={};delete v.quick;delete v.favs;v.filters=[];draw()`) : ''}${btn('Terminé', 'closePanels()', 'primary')}</footer>`
     }
     function go(dest) {
       if (!leave()) return
@@ -4134,7 +4148,17 @@
         .join('')
     }
     function listHTML() {
-      return `<div class="kb6-tb-tools"><label class="kb6-tb-search">${ico('search')}<input type="search" aria-label="Recherche" placeholder="Rechercher…" value="${esc(q)}" oninput="q=this.value;renderRows()"></label>${[2, 3].includes(v.mode) ? `<button class="return4" onclick="setMode(0)">${ico('back')}Liste</button>` : `<div class="kb6-tb-viewgrp">${[1, 4, 5, 0].map((n) => `<button title="${modes[n]}" aria-label="${modes[n]}" aria-pressed="${v.mode === n}" class="kb6-tb-vbtn ${v.mode === n ? 'on' : ''}" onclick="setMode(${n})">${ico(modeIcons[n])}<span>${modes[n]}</span></button>`).join('')}</div>`}<button class="filter4" onclick="show('more')">${ico('settings')}Filtres et tri</button></div><div id="chips" class="row chips"></div><div id="results"></div><footer></footer>`
+      const count = v.filters.length + Object.keys(quick).length + (v.favs ? 1 : 0)
+      const first = v.sort[0]
+      const order = first ? esc(labels[first[0]]) + (v.sort.length > 1 ? ' +' + (v.sort.length - 1) : '') : 'Tri'
+      return `<div class="kb6-tb-tools project-bar" data-bar="projects">
+        <div class="pbar-views">${[2, 3].includes(v.mode) ? `<button class="return4" onclick="setMode(0)">${ico('back')}Liste</button>` : `<div class="kb6-tb-viewgrp">${[1, 4, 5, 0].map((n) => `<button title="${modes[n]}" aria-label="${modes[n]}" aria-pressed="${v.mode === n}" class="kb6-tb-vbtn ${v.mode === n ? 'on' : ''}" onclick="setMode(${n})">${ico(modeIcons[n])}<span>${modes[n]}</span></button>`).join('')}</div>`}
+          <button class="filter4" aria-label="Réglages de la vue" title="Réglages de la vue" onclick="show('views')">${ico('settings')}</button></div>
+        <div class="pbar-actions"><button class="filter4" aria-label="Filtres" onclick="show('filter')">${ico('filter')}<span>Filtres</span>${count || ''}</button>
+          <button class="filter4 pbar-sort" aria-label="Trier" onclick="show('sort')"><span>${order}</span>${ico('down')}</button>
+          ${first ? `<button class="filter4" aria-label="Inverser le tri" onclick="v.sort[0][1]*=-1;draw()">${first[1] === 1 ? '↑' : '↓'}</button>` : ''}
+          <label class="kb6-tb-search">${ico('search')}<input type="search" aria-label="Recherche" placeholder="Rechercher…" value="${esc(q)}" oninput="q=this.value;renderRows()"></label></div>
+        </div><div id="chips" class="row chips"></div><div id="results"></div><footer></footer>`
     }
     function cards(a) {
       return `<div class="collection">${a

@@ -332,7 +332,7 @@
             kbSubFallback('kb8-sub', kbt('kbui.project.holds'))),
           h(KbModuleActions, { id: 'projects', title: kbDomainTitle('projects', kbt('kbui.projects')) }),
           (items.length > 0
-            ? h(KbToolbar, { page: true, state: tbProjectsView, onUpdate: onProjectsUpdate, searchPlaceholder: kbt('kbui.search.project'), sortOptions: [{ id: 'name', label: kbt('kbui.sort.az') }, { id: 'threads', label: kbt('kbui.sort.mostthreads') }, { id: 'deliverables', label: kbt('kbui.sort.mostdeliverables') }], total: items.length, shown: projectsVisible.length, trailing: h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, archToggleBtn, projCreateBtn) })
+            ? h(KbToolbar, { page: true, barScope: 'projects', state: tbProjectsView, onUpdate: onProjectsUpdate, searchPlaceholder: kbt('kbui.search.project'), sortOptions: [{ id: 'name', label: kbt('kbui.sort.az') }, { id: 'threads', label: kbt('kbui.sort.mostthreads') }, { id: 'deliverables', label: kbt('kbui.sort.mostdeliverables') }], total: items.length, shown: projectsVisible.length, trailing: h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, archToggleBtn, projCreateBtn) })
             : h('div', { className: 'kb6-headacts' }, archToggleBtn, projCreateBtn))),
         (projCreateErr !== null
           ? h('div', { role: 'alert', className: 'kb8-sub', 'data-kb': 'project-create-error', style: { color: 'var(--dsw-alias-state-error-primary)' } }, kbt('kbui.error') + projCreateErr)
