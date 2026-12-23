@@ -1,4 +1,9 @@
 {
+  "tb.views.saved": "Vues enregistrées",
+  "tb.filters.saved": "Filtres enregistrés",
+  "tb.default": "Vue par défaut",
+  "tb.remove": "Retirer",
+  "tb.save.error": "Enregistrement impossible dans ce navigateur.",
   "tb.sort.by": "Trier par",
   "tb.filters": "Filtres",
   "tb.reset": "Réinitialiser",

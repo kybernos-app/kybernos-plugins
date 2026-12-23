@@ -3351,6 +3351,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
           // Workspaces); with nothing to list there is no bar and the action alone takes its place.
           (kbTb !== null && barShown === true ? h(kbTb.KbToolbar, {
             page: true,
+            barScope: 'apps.' + vtab,
             state: Object.assign({}, tbState, { dir: cpDir }),
             onUpdate: onCpUpdate,
             searchPlaceholder: kbt('kb.cp.search'),

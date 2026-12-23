@@ -1964,6 +1964,7 @@
           (list.length > 0 && section === 'yours'
             ? h(KbToolbar, {
               page: true,
+              barScope: 'automations',
               state: tbAutoView,
               onUpdate: onAutoUpdate,
               views: ['columns', 'calendar', 'cards', 'list'],

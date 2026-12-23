@@ -3796,7 +3796,7 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
             if (patch.dir !== undefined) setDir((m) => ({ ...m, featured: patch.dir === 'asc' ? 1 : -1 }))
             if (patch.types !== undefined) {
               const cur = pcat === 'all' ? [] : ['cat:' + pcat]
-              const added = patch.types.filter((x2) => cur.indexOf(x2) < 0)
+              const added = patch.types.length === 1 ? patch.types : patch.types.filter((x2) => cur.indexOf(x2) < 0)
               setPcat(added.length > 0 ? String(added[added.length - 1]).slice(4) : 'all'); setDetail(null)
             }
             return
@@ -3811,7 +3811,7 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
             if (patch.dir !== undefined) setDir((m) => ({ ...m, discover: patch.dir === 'asc' ? 1 : -1 }))
             if (patch.types !== undefined) {
               const cur = iper === DISC_PER ? [] : ['rows:' + iper]
-              const added = patch.types.filter((x) => cur.indexOf(x) < 0)
+              const added = patch.types.length === 1 ? patch.types : patch.types.filter((x) => cur.indexOf(x) < 0)
               const pick = added.length > 0 ? String(added[added.length - 1]) : ''
               setIper(/^rows:\d+$/.test(pick) ? Number(pick.slice(5)) : DISC_PER)
             }
@@ -3873,6 +3873,7 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
               barShown === true
                 ? h(KbBar, {
                   page: true,
+                  barScope: 'skills.' + mode,
                   state: barState(),
                   onUpdate: barUpdate,
                   searchPlaceholder: mode === 'team' ? t('tm.search') : (mode === 'featured' ? t('ph.featured') : (mode === 'yours' ? t('ph.yours') : t('ph.discover'))),
