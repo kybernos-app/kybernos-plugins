@@ -196,7 +196,7 @@ await ok('the Tables page asks for 5,000 records itself, so a bigger default onl
   const client = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
   assert.match(client, /const PAGE_ROWS = 5000\b/)
   assert.equal([...client.matchAll(/'\/records' \+ qs\(\{[^}]*limit: PAGE_ROWS\b/g)].length, 2, 'the table and the tables it links to')
-  assert.equal([...client.matchAll(/'\/records' \+ qs\(/g)].length, 2, 'no other read of the records without a limit')
+  assert.equal([...client.matchAll(/'\/records' \+ qs\((?!\{[^}]*limit: (?:PAGE_ROWS\b|'\d+'))/g)].length, 0, 'no other read of the records without a limit')
 })
 
 await ok('a search, a filter and sorts narrow the records before the cut: a big table is searched whole, and `total` stays the table', () => {

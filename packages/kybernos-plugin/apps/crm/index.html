@@ -81,7 +81,7 @@ a:hover { text-decoration: underline; }
 }
 .brand-mark {
   width: 26px; height: 26px; border-radius: 7px;
-  background: var(--accent); color: #fff;
+  background: var(--accent); color: var(--accent-ink);
   display: grid; place-items: center; font-weight: 700; font-size: 13px;
 }
 .brand-name { font-weight: 700; font-size: 14px; letter-spacing: -0.01em; }
@@ -95,12 +95,8 @@ a:hover { text-decoration: underline; }
   text-align: left; font-weight: 500; transition: background .12s, color .12s;
 }
 .nav-btn:hover { background: var(--surface-hover); color: var(--ink); }
-.biz-nav { display: contents; }
-.nav-sect { margin: 12px 12px 2px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
 .lav.ph { border-radius: 10px; overflow: hidden; padding: 0; }
 .lav.ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.biz-chip { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); font-size: 12px; }
-.biz-photo { width: 100%; max-height: 320px; object-fit: cover; border-radius: 14px; display: block; margin-bottom: 12px; }
 .nav-btn.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .nav-left { display: flex; align-items: center; gap: 9px; }
 .nav-badge {
@@ -226,7 +222,7 @@ a:hover { text-decoration: underline; }
   transition: all .12s;
 }
 .chip:hover { border-color: var(--border-strong); color: var(--ink); }
-.chip.active { background: var(--accent); color: #fff; border-color: transparent; font-weight: 500; }
+.chip.active { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 500; }
 
 /* Table */
 .table-wrap {
@@ -644,7 +640,7 @@ body { font-size: 15px; overflow: hidden; }
 .bv-where { min-width: 46px; color: var(--ink-3); font-size: 12px; }
 .bv-check { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
 .bv-count { color: var(--ink-3); font-size: 12px; margin: 0 0 8px; }
-.bv-pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; color: var(--pc); background: color-mix(in srgb, var(--pc) 13%, transparent); white-space: nowrap; }
+.bv-pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; color: color-mix(in srgb, var(--pc) 55%, var(--ink)); background: color-mix(in srgb, var(--pc) 13%, transparent); white-space: nowrap; }
 .bv-none { color: var(--ink-3); font-size: 12px; }
 .bv-tablewrap { overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .bv-table { border-collapse: collapse; width: 100%; font-size: 13px; }
@@ -678,7 +674,7 @@ body { font-size: 15px; overflow: hidden; }
 .bv-wd { background: var(--surface-2); font-size: 11.5px; color: var(--ink-3); padding: 6px 8px; }
 .bv-day { background: var(--surface); min-height: 88px; padding: 4px 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .bv-day.out { background: var(--surface-2); color: var(--ink-3); }
-.bv-day.today .bv-dn { background: var(--accent); color: #fff; border-radius: 999px; padding: 0 6px; }
+.bv-day.today .bv-dn { background: var(--accent); color: var(--accent-ink); border-radius: 999px; padding: 0 6px; }
 .bv-dn { font-size: 11.5px; align-self: flex-start; }
 .bv-ev { font-size: 11.5px; background: var(--accent-soft); color: var(--accent); border-radius: 5px; padding: 1px 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .bv-more { font-size: 11px; color: var(--ink-3); }
@@ -703,17 +699,13 @@ body { font-size: 15px; overflow: hidden; }
 .bv-maploading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--ink-3); font-size: 13px; }
 [data-theme="dark"] .bv-geo .maplibregl-canvas { filter: invert(0.92) hue-rotate(180deg) saturate(0.6) brightness(0.95); }
 .bv-mpin { font: 600 12px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; padding: 6px 9px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); box-shadow: 0 2px 6px rgba(16, 24, 40, 0.18); cursor: pointer; white-space: nowrap; }
-.rec-head.nopic { grid-template-columns: 1fr; }
 .rec-chips > span { display: inline-flex; align-items: center; gap: 4px; }
-.rec-chipl { font-size: 12px; color: var(--ink-3); }
 .bv-link { border: 0; background: none; padding: 0; color: var(--accent); cursor: pointer; font: inherit; display: inline-flex; align-items: center; gap: 4px; }
 .bv-link:hover { text-decoration: underline; }
-.bv-mpin.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-.bv-mclu { min-width: 30px; background: var(--accent); border-color: var(--accent); color: #fff; }
-.bv-mpin:hover, .bv-mpin:focus-visible { background: var(--accent); border-color: var(--accent); color: #fff; z-index: 2; }
+.bv-mpin.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.bv-mclu { min-width: 30px; background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.bv-mpin:hover, .bv-mpin:focus-visible { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); z-index: 2; }
 .rec-head { display: grid; grid-template-columns: minmax(180px, 320px) 1fr; gap: 20px; align-items: start; padding: 16px; margin: 0 0 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
-.rec-pic { aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: var(--surface-2); display: flex; align-items: center; justify-content: center; color: var(--ink-3); font-size: 30px; font-weight: 600; }
-.rec-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .rec-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .rec-kicker { font-size: 12px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; }
 .rec-title { margin: 0; font-size: 22px; line-height: 1.25; font-weight: 650; overflow-wrap: anywhere; }
@@ -728,14 +720,17 @@ body { font-size: 15px; overflow: hidden; }
 .rec-f { min-width: 0; }
 .rec-f dt { font-size: 12px; color: var(--ink-3); margin: 0 0 2px; }
 .rec-f dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
-.rec-f.wide, .rec-form .wide { grid-column: 1 / -1; }
+.rec-form .wide { grid-column: 1 / -1; }
+.linked { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.linked .bv-link { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linked h3 { width: 100%; margin: 0; }
+.linked h3 span { font-weight: 400; color: var(--ink-3); }
 .rec-none { color: var(--ink-3); }
 .rec-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
 .rec-form .field { margin: 0; }
 .rec-form input:not([type=checkbox]), .rec-form select, .rec-form textarea { width: 100%; box-sizing: border-box; }
 @media (max-width: 640px) {
   .rec-head { grid-template-columns: 1fr; gap: 12px; padding: 12px; }
-  .rec-pic { aspect-ratio: 16 / 9; max-height: 220px; }
   .rec-grid, .rec-form { grid-template-columns: 1fr; }
   .bv-map.real { height: 62vh; }
 }
@@ -748,36 +743,6 @@ body { font-size: 15px; overflow: hidden; }
   .rec-head.person { grid-template-columns: 56px 1fr; }
   .rec-ava { width: 56px; height: 56px; font-size: 19px; }
 }
-.bz-gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
-.bz-ph { position: relative; margin: 0; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--surface-2); border: 1px solid var(--border); }
-.bz-ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.bz-doc { display: flex; align-items: center; gap: 4px; padding: 8px; font-size: 12px; overflow-wrap: anywhere; }
-.bz-btn { position: absolute; top: 6px; width: 26px; height: 26px; border-radius: 50%; border: 0; display: grid; place-items: center; background: rgba(16, 24, 40, 0.62); color: #fff; cursor: pointer; padding: 0; }
-.bz-btn:hover, .bz-btn:focus-visible { background: rgba(16, 24, 40, 0.85); }
-.bz-del { right: 6px; }
-.bz-first { left: 6px; }
-.bz-cover { position: absolute; left: 6px; bottom: 6px; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: var(--accent); color: #fff; }
-.bz-add { aspect-ratio: 1; border: 1.5px dashed var(--border-strong); border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--ink-2); font-size: 12.5px; cursor: pointer; text-align: center; padding: 6px; }
-.bz-add:hover { border-color: var(--accent); color: var(--accent); }
-.bz-opts { display: flex; flex-wrap: wrap; gap: 6px; }
-.bz-opts.bz-many { max-height: 180px; overflow: auto; padding: 2px; }
-.bz-opt { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 13px; cursor: pointer; }
-.bz-opt:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
-.bz-opt input { margin: 0; }
-.rec-pic { position: relative; }
-.bz-slider { touch-action: pan-y; user-select: none; }
-.bz-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border-radius: 50%; border: 0; display: grid; place-items: center; background: rgba(255, 255, 255, 0.9); color: #111; cursor: pointer; box-shadow: 0 1px 4px rgba(16, 24, 40, 0.25); padding: 0; }
-.bz-nav.prev { left: 8px; }
-.bz-nav.next { right: 8px; }
-.bz-count { position: absolute; top: 8px; right: 8px; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: rgba(16, 24, 40, 0.62); color: #fff; }
-.bz-dots { position: absolute; bottom: 8px; left: 0; right: 0; display: flex; justify-content: center; gap: 6px; }
-.bz-dots button { width: 7px; height: 7px; border-radius: 50%; border: 0; padding: 0; background: rgba(255, 255, 255, 0.6); cursor: pointer; box-shadow: 0 0 2px rgba(0, 0, 0, 0.4); }
-.rec-pic > img[data-bz-zoom] { cursor: zoom-in; }
-.rec-pic.bz-full { position: fixed; inset: 0; z-index: 90; aspect-ratio: auto; max-height: none; border-radius: 0; background: rgba(0, 0, 0, 0.92); }
-.rec-pic.bz-full img { object-fit: contain; cursor: zoom-out; }
-.bz-close { top: 14px; right: 14px; width: 36px; height: 36px; }
-.bz-full .bz-count { top: 20px; left: 16px; right: auto; }
-.bz-dots button.on { background: #fff; width: 18px; border-radius: 4px; }
 </style>
 </head>
 <body>
@@ -842,10 +807,6 @@ body { font-size: 15px; overflow: hidden; }
         <span class="nav-left"><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg><span>Inbox</span></span>
         <span class="nav-badge" id="inbox-badge">0</span>
       </button>
-      <button type="button" class="nav-btn" data-page="changes">
-        <span class="nav-left"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg><span>Changes</span></span>
-      </button>
-      <div id="biz-nav" class="biz-nav"></div>
     </nav>
     <div class="sidebar-foot">
       <button type="button" class="pill-info" data-popover="cloud" data-tip="Hosted on your Cloud Computer">
@@ -861,7 +822,7 @@ body { font-size: 15px; overflow: hidden; }
   <div class="main">
     <header class="lhead" id="lhead">
       <button type="button" class="iconbtn" id="back-btn" aria-label="Back" hidden><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
-      <h1 id="page-title">CRM</h1>
+      <h1 id="page-title">Dashboard</h1>
       <input class="lsearch" id="q-input" type="search" enterkeyhint="search" autocomplete="off" aria-label="Search">
       <button type="button" class="iconbtn" id="search-btn" aria-label="Search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></button>
       <button type="button" class="iconbtn" id="sync-assets-btn" aria-label="Sync calls and emails" title="Sync live calls and emails from your Kybernos workspace"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="lbl">Sync Calls &amp; Emails</span></button>
@@ -1281,11 +1242,22 @@ body { font-size: 15px; overflow: hidden; }
     applyTheme(kb === 'dark' || kb === 'light' ? kb : (saved || (prefersDark ? 'dark' : 'light')));
     window.addEventListener('message', (ev) => {
       const m = ev.data;
-      if (ev.source === window.parent && m && m.type === 'kb-theme' && (m.theme === 'dark' || m.theme === 'light')) applyTheme(m.theme);
+      if (ev.source === window.parent && m && m.type === 'kb-theme' && (m.theme === 'dark' || m.theme === 'light')) { applyTheme(m.theme); wearTokens(m.tokens); }
     });
+  }
+  // The colours of the theme chosen in Settings: the page wears them instead of its own.
+  function wearTokens(tokens) {
+    if (!tokens || typeof tokens !== 'object') return;
+    const root = document.documentElement.style;
+    for (const k of ['bg', 'surface', 'surface-2', 'surface-hover', 'border', 'border-strong', 'ink', 'ink-2', 'ink-3', 'accent', 'accent-ink']) {
+      const v = tokens[k];
+      if (typeof v === 'string' && v !== '' && CSS.supports('color', v)) root.setProperty('--' + k, v); else root.removeProperty('--' + k);
+    }
+    root.setProperty('--accent-soft', 'color-mix(in srgb, var(--accent) 14%, transparent)');
   }
   function applyTheme(mode) {
     document.documentElement.setAttribute('data-theme', mode);
+    document.documentElement.style.colorScheme = mode;
     paintThemeToggles();
     try { localStorage.setItem(THEME_KEY, mode); } catch (e) {}
   }
@@ -1959,6 +1931,7 @@ body { font-size: 15px; overflow: hidden; }
       </section>` : head + '<section class="rec-card"><h3>Details</h3><dl class="rec-grid">' + details.map(([k, v]) => '<div class="rec-f"><dt>' + esc(k) + '</dt><dd>' + v + '</dd></div>').join('') + '</dl></section>';
     return `
       ${info}
+      ${renderLinked(c.id)}
       <div class="sect-h">Activity <span style="font-weight:500">${acts.length}</span></div>
       <form class="note-form" id="add-note-form" data-contact-id="${esc(c.id)}" data-company-id="${esc(c.companyId || '')}">
         <textarea class="textarea" id="note-text" placeholder="Add an internal note or next step..."></textarea>
@@ -2115,7 +2088,7 @@ body { font-size: 15px; overflow: hidden; }
     activities: { key: 'activitySearch', hint: 'Search calls, emails, numbers, transcripts' },
     inbox: { key: 'inboxSearch', hint: 'Search unhandled calls, texts, emails' }
   };
-  const PAGE_TITLE = { dashboard: 'CRM', contacts: 'Contacts', companies: 'Companies', activities: 'Activities', inbox: 'Inbox', changes: 'Changes' };
+  const PAGE_TITLE = { dashboard: 'Dashboard', contacts: 'Contacts', companies: 'Companies', activities: 'Activities', inbox: 'Inbox', changes: 'Changes' };
 
   function paintThemeToggles() {
     const dark = document.documentElement.getAttribute('data-theme') === 'dark';
@@ -2125,15 +2098,11 @@ body { font-size: 15px; overflow: hidden; }
   }
 
 
-  // ── The business base: the trades (shop, real estate…) of « My business » as pages of the CRM ────────────────
-  // Kybernos keeps one business base made of modules (kybernos-db). Every module that is on adds its tables here, under its own heading; a module turned
-  // off on the Apps page leaves. Read through the host (the page has no origin of its own); the rows are changed by Kaby or on the Apps page.
-  const bizState = { db: null, modules: [], objects: [], rows: {}, photos: {}, error: '', crmLinked: false };
-  const isBizPage = (page) => typeof page === 'string' && page.indexOf('biz:') === 0;
-  const bizKey = (page) => page.slice(4);
+  // ── The business base, seen from the CRM: the contacts it shares, and what the other modules hold about them ────────────────
+  // Kybernos keeps one business base made of modules (kybernos-db). Each has its own page (Sales, Products…): here, only its views of the contacts and, on a contact's
+  // sheet, the rows linked to it, which open in their module. Read through the host (the page has no origin of its own).
+  const bizState = { db: null, objects: [], rows: {}, photos: {}, links: {}, crmLinked: false };
   const bizObject = (key) => bizState.objects.find((o) => o.key === key) || null;
-  SEARCH.biz = { key: 'bizSearch', hint: 'Search this table' };
-  ui.bizSearch = '';
 
   async function loadBusiness() {
     if (!window.parent || window.parent === window) return;
@@ -2141,36 +2110,13 @@ body { font-size: 15px; overflow: hidden; }
       const st = await bridgeCall('db:business', {}, 10000);
       const base = st && Array.isArray(st.dbs) ? st.dbs.find((d) => Array.isArray(d.modules) && d.modules.some((m) => m.source !== 'core' && m.state === 'active')) : null;
       bizState.db = base ? base.id : null;
-      bizState.modules = base ? base.modules.filter((m) => m.source !== 'core' && m.state === 'active' && Array.isArray(m.objects) && m.objects.length > 0) : [];
       bizState.objects = base ? base.objects : [];
       bizState.crmLinked = Boolean(base && base.modules.some((m) => m.id === 'crm' && m.state === 'active'));
-      bizState.error = '';
     } catch (e) {
-      bizState.db = null; bizState.modules = []; bizState.objects = []; bizState.crmLinked = false;
+      bizState.db = null; bizState.objects = []; bizState.crmLinked = false;
     }
-    renderBizNav();
-    if (isBizPage(ui.page)) {
-      if (!bizObject(bizKey(ui.page))) goPage('dashboard');
-      else void loadBizRows(bizKey(ui.page));
-    } else if (ui.page === 'contacts' && !ui.recordType) renderBody();
-  }
-
-  function renderBizNav() {
-    const nav = document.getElementById('biz-nav');
-    if (!nav) return;
-    nav.innerHTML = bizState.modules.map((m) => '<div class="nav-sect">' + esc(m.name) + '</div>' + m.objects.map((key) => {
-      const o = bizObject(key);
-      if (!o) return '';
-      return '<button type="button" class="nav-btn' + (ui.page === 'biz:' + key ? ' active' : '') + '" data-page="biz:' + esc(key) + '"><span class="nav-left">' + ic(BIZ_ICON[key] || 'building') + '<span>' + esc(o.label) + '</span></span>' +
-        (typeof o.count === 'number' ? '<span class="nav-badge live" style="display:inline-block">' + o.count + '</span>' : '') + '</button>';
-    }).join('')).join('');
-  }
-  const BIZ_ICON = { product: 'building', orders: 'activity', property: 'home', lettings: 'users', sales: 'check' };
-
-  function loadBizRows(key) {
-    const o = bizObject(key);
-    if (!o || !bizState.db) return;
-    bvEnsureRows(o);
+    bizState.links = {};
+    if (ui.page === 'contacts') renderBody();
   }
 
   // a field's value as text: a choice's label, an amount with its currency, a date, a yes/no; links and files are shown elsewhere
@@ -2200,10 +2146,7 @@ body { font-size: 15px; overflow: hidden; }
         const url = r && typeof r.url === 'string' && r.url.indexOf('data:image/') === 0 ? r.url : false;
         bizState.photos[file.hash] = url;
         if (!url) return;
-        // a form open on the page keeps what is being typed: the picture goes into its place only
-        const slots = document.querySelectorAll('img[data-ph="' + file.hash + '"]');
-        if (slots.length) slots.forEach((im) => { im.src = url; });
-        else if (!ui.editingBiz && (isBizPage(ui.page) || ui.page === 'contacts')) renderBody();
+        if (ui.page === 'contacts') renderBody();
       })
       .catch(() => { bizState.photos[file.hash] = false; });
     return null;
@@ -2214,144 +2157,21 @@ body { font-size: 15px; overflow: hidden; }
     return img ? bizPhoto(o, rec.id, f, img) : null;
   }
 
-  const BIZ_NEW = '__new__';
-  const BIZ_EDITABLE = ['text', 'longtext', 'email', 'phone', 'url', 'number', 'money', 'date', 'checkbox', 'choice', 'multichoice', 'relation', 'attachment'];
-  // the photos of the form being edited, per field: the files the row holds, plus the ones just sent, in the order they will be saved
-  const bz = { files: {}, busy: {}, err: {} };
-  function bzGallery(f) {
-    const list = bz.files[f.key] || [];
-    const o = bizObject(ui.page && isBizPage(ui.page) ? bizKey(ui.page) : 'contact');
-    const tile = (x, i) => '<figure class="bz-ph">' + (bizIsImage(x) ? '<img alt="" data-ph="' + esc(x.hash) + '" src="' + esc((o && ui.recordId !== BIZ_NEW ? bizPhoto(o, ui.recordId, f, x) : bizState.photos[x.hash]) || 'data:,') + '">' : '<span class="bz-doc">' + ic('doc', 'sm') + ' ' + esc(x.name || 'File') + '</span>') +
-      (i === 0 ? '<span class="bz-cover">Cover</span>' : '<button type="button" class="bz-btn bz-first" data-bz-first="' + esc(f.key + '|' + i) + '" title="Make it the cover" aria-label="Make it the cover">' + ic('star', 'sm') + '</button>') +
-      '<button type="button" class="bz-btn bz-del" data-bz-del="' + esc(f.key + '|' + i) + '" title="Remove" aria-label="Remove">' + ic('x', 'sm') + '</button></figure>';
-    return '<div class="bz-gal" data-bz-field="' + esc(f.key) + '">' + list.map(tile).join('') +
-      '<label class="bz-add">' + ic('plus', 'sm') + '<span>' + (bz.busy[f.key] ? 'Sending…' : 'Add photos') + '</span><input type="file" accept="image/*" multiple data-bz-up="' + esc(f.key) + '" hidden></label>' +
-      (bz.err[f.key] ? '<p class="ls" role="alert" style="color:var(--warn);margin:0;grid-column:1/-1">' + esc(bz.err[f.key]) + '</p>' : '') + '</div>';
-  }
-  const bzRedraw = (f) => { const el = document.querySelector('.bz-gal[data-bz-field="' + f.key + '"]'); if (el) el.outerHTML = bzGallery(f); };
-  async function bzUpload(o, f, fileList) {
-    bz.busy[f.key] = true; bz.err[f.key] = ''; bzRedraw(f);
-    for (const file of Array.from(fileList || [])) {
-      try {
-        if (file.size > 26214400) throw new Error('more than 25 MB');
-        const bytes = await file.arrayBuffer();
-        const r = await bridgeCall('db:upload', { db: bizState.db, object: o.key, field: f.key, name: file.name, type: file.type, bytes }, 90000);
-        if (!r || !r.file || typeof r.file.hash !== 'string') throw new Error('no answer');
-        if (file.size <= 8388608 && /^image\//.test(file.type)) bizState.photos[r.file.hash] = await new Promise((ok) => { const rd = new FileReader(); rd.onload = () => ok(String(rd.result)); rd.onerror = () => ok(false); rd.readAsDataURL(file); });
-        (bz.files[f.key] = bz.files[f.key] || []).push(r.file);
-      } catch (e) { bz.err[f.key] = file.name + ' was not added: ' + String(e && e.message || e).replace(/_/g, ' '); }
-      bzRedraw(f);
+  // what the other modules hold about a contact (its orders, its lettings…): each row opens in its own module
+  function renderLinked(contactId) {
+    if (!bizState.crmLinked) return '';
+    const map = bvTitlesOf('contact');
+    const id = map ? Object.keys(map).find((k) => map[k].crm === contactId) : null;
+    if (!id) return '';
+    if (bizState.links[id] === undefined) {
+      bizState.links[id] = [];
+      bridgeCall('db:links', { db: bizState.db, object: 'contact', id }, 12000)
+        .then((r) => { bizState.links[id] = ((r && r.groups) || []).filter((g) => g.count > 0 && g.object !== 'activity'); if (ui.recordId === contactId && !ui.editingContact) renderBody(); })
+        .catch(() => { /* the sheet does without them */ });
     }
-    bz.busy[f.key] = false; bzRedraw(f);
-  }
-  // the titles of a linked table, sorted, for a picker
-  const bzChoices = (f) => { const map = bvTitlesOf(f.to); return map ? Object.keys(map).map((id) => ({ id, t: map[id].title })).sort((a, b) => a.t.localeCompare(b.t)) : null; };
-  function bizInput(f, v) {
-    const name = 'name="f_' + esc(f.key) + '"';
-    const req = f.required ? ' required' : '';
-    if (f.type === 'longtext') return '<textarea class="textarea" ' + name + req + '>' + esc(v == null ? '' : v) + '</textarea>';
-    if (f.type === 'checkbox') return '<input type="checkbox" ' + name + (v ? ' checked' : '') + '>';
-    if (f.type === 'choice') return '<select ' + name + req + '><option value="">—</option>' + (f.options || []).map((op) => '<option value="' + esc(op.key) + '"' + (op.key === v ? ' selected' : '') + '>' + esc(op.label) + '</option>').join('') + '</select>';
-    if (f.type === 'multichoice') { const on = Array.isArray(v) ? v : []; return '<div class="bz-opts">' + (f.options || []).map((op) => '<label class="bz-opt"><input type="checkbox" ' + name + ' value="' + esc(op.key) + '"' + (on.includes(op.key) ? ' checked' : '') + '>' + esc(op.label) + '</label>').join('') + '</div>'; }
-    if (f.type === 'relation') {
-      const list = bzChoices(f) || [];
-      const on = Array.isArray(v) ? v : v ? [v] : [];
-      if (!f.many) return '<select ' + name + req + '><option value="">None</option>' + list.map((x) => '<option value="' + esc(x.id) + '"' + (on.includes(x.id) ? ' selected' : '') + '>' + esc(x.t) + '</option>').join('') + '</select>';
-      return '<div class="bz-opts bz-many">' + list.map((x) => '<label class="bz-opt"><input type="checkbox" ' + name + ' value="' + esc(x.id) + '"' + (on.includes(x.id) ? ' checked' : '') + '>' + esc(x.t) + '</label>').join('') + '</div>';
-    }
-    if (f.type === 'attachment') return bzGallery(f);
-    const type = f.type === 'number' || f.type === 'money' ? 'number" step="any' : f.type === 'date' ? 'date' : f.type === 'email' ? 'email' : f.type === 'phone' ? 'tel' : f.type === 'url' ? 'url' : 'text';
-    return '<input type="' + type + '" ' + name + req + ' value="' + esc(v == null ? '' : v) + '">';
-  }
-  function renderBizForm(o, rec) {
-    // the linked tables are read before the form is drawn, so that nothing typed is lost to a redraw
-    if (o.fields.some((f) => f.type === 'relation' && BIZ_EDITABLE.includes(f.type) && bzChoices(f) === null && bizObject(f.to))) return '<section class="rec-card"><p class="ls" style="margin:0">Loading…</p></section>';
-    const formKey = o.key + '|' + (rec ? rec.id : BIZ_NEW);
-    if (bz.for !== formKey) { bz.for = formKey; bz.files = {}; bz.busy = {}; bz.err = {}; for (const f of o.fields) if (f.type === 'attachment') bz.files[f.key] = bizFiles(rec, f).slice(); }
-    const fields = o.fields.filter((f) => BIZ_EDITABLE.includes(f.type) && (f.type !== 'relation' || bizObject(f.to)));
-    const other = o.fields.filter((f) => !fields.includes(f)).map((f) => f.label);
-    return '<section class="rec-card"><h3>' + esc(rec ? 'Edit · ' + bizTitle(o, rec) : 'New · ' + o.label) + '</h3><form class="rec-form" id="biz-form" data-object="' + esc(o.key) + '" data-id="' + esc(rec ? rec.id : BIZ_NEW) + '">' +
-      fields.map((f) => '<div class="field' + (f.type === 'longtext' || f.type === 'attachment' || f.type === 'multichoice' || (f.type === 'relation' && f.many) ? ' wide' : '') + '"><label>' + esc(f.label) + (f.type === 'money' && f.currency ? ' (' + esc(f.currency) + ')' : '') + '</label>' + bizInput(f, rec ? rec.values[f.key] : null) + '</div>').join('') +
-      (other.length ? '<p class="ls wide" style="margin:0">' + esc(other.join(', ')) + ': on the Apps page, or ask Kaby.</p>' : '') +
-      '<p class="ls wide" id="biz-form-error" role="alert" style="color:var(--warn);margin:0"></p>' +
-      '<div class="inline-edit-actions wide"><button type="button" class="btn btn-sm" id="cancel-biz">Cancel</button><button type="submit" class="btn btn-sm btn-primary">Save</button></div>' +
-      '</form></section>';
-  }
-  function bizValuesFrom(o, form) {
-    const fd = new FormData(form);
-    const out = {};
-    for (const f of o.fields.filter((x) => BIZ_EDITABLE.includes(x.type))) {
-      if (f.type === 'relation' && !bizObject(f.to)) continue;
-      if (f.type === 'attachment') { out[f.key] = bz.files[f.key] || []; continue; }
-      if (f.type === 'multichoice' || (f.type === 'relation' && f.many)) { out[f.key] = fd.getAll('f_' + f.key).map(String); continue; }
-      const raw = fd.get('f_' + f.key);
-      if (f.type === 'checkbox') { out[f.key] = raw === 'on'; continue; }
-      const t = raw == null ? '' : String(raw).trim();
-      if (t === '') { out[f.key] = null; continue; }
-      out[f.key] = f.type === 'number' || f.type === 'money' ? Number(t) : t;
-    }
-    return out;
-  }
-  async function saveBizForm(form) {
-    const key = form.dataset.object;
-    const o = bizObject(key);
-    if (!o || !bizState.db) return;
-    const id = form.dataset.id;
-    const values = bizValuesFrom(o, form);
-    const err = document.getElementById('biz-form-error');
-    try {
-      const r = await bridgeCall('db:write', id === BIZ_NEW ? { db: bizState.db, object: key, op: 'create', values } : { db: bizState.db, object: key, op: 'update', id, values }, 12000);
-      const rec = r && r.record;
-      const st = bizState.rows[key];
-      if (rec && st && Array.isArray(st.rows)) {
-        const at = st.rows.findIndex((x) => x.id === rec.id);
-        if (at >= 0) st.rows[at] = rec; else st.rows.unshift(rec);
-      }
-      if (id === BIZ_NEW) { const ob = bizObject(key); if (ob && typeof ob.count === 'number') ob.count += 1; renderBizNav(); }
-      ui.editingBiz = false;
-      ui.recordId = rec ? rec.id : null;
-      if (!rec) ui.recordType = null;
-      render();
-      showToast(id === BIZ_NEW ? 'Added.' : 'Saved.');
-    } catch (e) {
-      if (err) err.textContent = 'Not saved: ' + String(e && e.message || e).replace(/_/g, ' ');
-    }
-  }
-
-  function renderBizRecord(key, id) {
-    const o = bizObject(key);
-    if (!o) return lempty('building', 'This table is not in your base any more');
-    if (id === BIZ_NEW) return renderBizForm(o, null);
-    const st = bizState.rows[key];
-    const rec = st ? st.rows.find((r) => r.id === id) : null;
-    if (!rec) return lempty('building', 'This row is not here any more');
-    if (ui.editingBiz) return renderBizForm(o, rec);
-    // a sheet: the picture and what matters most side by side (title, statuses, the amount), then every field in a two-column grid
-    const pf = bizPictureField(o);
-    const imgs = bizFiles(rec, pf).filter(bizIsImage);
-    const at = Math.min(Math.max(0, ui.slide && ui.slide.id === rec.id ? ui.slide.i : 0), Math.max(0, imgs.length - 1));
-    imgs.forEach((x) => bizPhoto(o, rec.id, pf, x));
-    const pic = imgs.length ? bizState.photos[imgs[at].hash] || null : null;
-    const title = bizTitle(o, rec);
-    const slider = imgs.length > 1 ? '<button type="button" class="bz-nav prev" data-bz-slide="-1" aria-label="Previous photo">' + ic('back') + '</button><button type="button" class="bz-nav next" data-bz-slide="1" aria-label="Next photo">' + ic('chev') + '</button>' +
-      '<span class="bz-count">' + (at + 1) + ' / ' + imgs.length + '</span><span class="bz-dots">' + imgs.map((x, i) => '<button type="button" class="' + (i === at ? 'on' : '') + '" data-bz-go="' + i + '" aria-label="Photo ' + (i + 1) + '"></button>').join('') + '</span>' : '';
-    const fields = o.fields.filter((f) => f.key !== o.title && f !== pf);
-    const chips = fields.filter((f) => f.type === 'choice' && rec.values[f.key]).map((f) => { const op = (f.options || []).find((x) => x.key === rec.values[f.key]); const short = op && String(op.label).length <= 3; return '<span title="' + esc(f.label) + '">' + (short ? '<span class="rec-chipl">' + esc(f.label) + '</span>' : '') + bvPill(f, rec.values[f.key]) + '</span>'; }).join('');
-    const hero = fields.find((f) => f.type === 'money' && typeof rec.values[f.key] === 'number');
-    // latitude and longitude read as one place, with the way to it on the map view
-    const mapView = (o.views || []).find((x) => x.kind === 'map' && x.lat && x.lng);
-    const geo = mapView && typeof rec.values[mapView.lat] === 'number' && typeof rec.values[mapView.lng] === 'number' ? mapView : null;
-    const shown = fields.filter((f) => f.type !== 'choice' && f !== hero && !(mapView && (f.key === mapView.lat || f.key === mapView.lng)));
-    const val = (f) => { const h = f.type === 'longtext' ? esc(rec.values[f.key] || '') : bvCell(o, f, rec); return h === '' ? '<span class="rec-none">—</span>' : h; };
-    return '<section class="rec-head' + (pf ? '' : ' nopic') + '">' +
-      (pf ? '<div class="rec-pic' + (imgs.length > 1 ? ' bz-slider' : '') + (ui.zoom === rec.id && pic ? ' bz-full' : '') + '" data-bz-n="' + imgs.length + '">' + (pic ? '<img alt="' + esc(title) + '" src="' + esc(pic) + '" data-bz-zoom="1" title="' + (ui.zoom === rec.id ? '' : 'Show it large') + '">' : '<span>' + esc(bvInitials(title)) + '</span>') + slider +
-        (ui.zoom === rec.id && pic ? '<button type="button" class="bz-btn bz-close" data-bz-zoom="0" aria-label="Close">' + ic('x') + '</button>' : '') + '</div>' : '') +
-      '<div class="rec-main"><div class="rec-kicker">' + esc(o.label) + '</div><h2 class="rec-title">' + esc(title) + '</h2>' +
-      (chips ? '<div class="rec-chips">' + chips + '</div>' : '') +
-      (hero ? '<div class="rec-hero">' + esc(bizText(hero, rec.values[hero.key])) + '<span>' + esc(hero.label) + '</span></div>' : '') +
-      '<div class="rec-acts"><button type="button" class="btn btn-sm btn-primary" id="edit-biz-btn">' + ic('edit', 'sm') + ' Edit</button></div></div></section>' +
-      (shown.length || geo ? '<section class="rec-card"><h3>Details</h3><dl class="rec-grid">' + shown.map((f) => '<div class="rec-f' + (f.type === 'longtext' ? ' wide' : '') + '"><dt>' + esc(f.label) + '</dt><dd>' + val(f) + '</dd></div>').join('') +
-        (geo ? '<div class="rec-f"><dt>Place</dt><dd><button type="button" class="bv-link" data-bv-focus="' + esc(geo.id + '|' + rec.id) + '">' + ic('pin', 'sm') + ' Show on the map</button></dd></div>' : '') + '</dl></section>' : '');
+    return bizState.links[id].map((g) => '<section class="rec-card linked"><h3>' + esc(g.objectLabel) + ' <span>' + g.count + '</span></h3>' +
+      g.records.map((x) => '<button type="button" class="bv-link" data-bv-goto="' + esc(g.object + '|' + x.id) + '">' + esc(x.title || 'Untitled') + '</button>').join('') +
+      (g.count > g.records.length ? '<span class="ls">+' + (g.count - g.records.length) + '</span>' : '') + '</section>').join('');
   }
 
 
@@ -2384,8 +2204,8 @@ body { font-size: 15px; overflow: hidden; }
   // a condition the base can use: it has a field, an operator and, unless the operator needs none, a value
   const bvComplete = (c) => c && c.k && c.op && (BV_NO_VALUE.includes(c.op) || (c.v !== undefined && c.v !== null && c.v !== '' && !(Array.isArray(c.v) && c.v.length === 0) && !(typeof c.v === 'object' && !Array.isArray(c.v) && !c.v.d && c.v.n === undefined)));
   const bvSig = (v) => JSON.stringify([v.id, bvState(v).flt, bvState(v).sorts]);
-  // which base table the page in front shows: a trade's page, or the contacts when one of the base's views is chosen there
-  const bvShownKey = () => (isBizPage(ui.page) ? bizKey(ui.page) : ui.page === 'contacts' && ui.contactsView && !ui.recordType ? 'contact' : null);
+  // which base table the page in front shows: the contacts, when one of the base's views is chosen there
+  const bvShownKey = () => (ui.page === 'contacts' && ui.contactsView && !ui.recordType ? 'contact' : null);
   const bvWide = () => { const key = bvShownKey(); return Boolean(key) && !ui.recordType && Boolean(bizObject(key)); };
 
   function bvEnsureRows(o) {
@@ -2449,7 +2269,7 @@ body { font-size: 15px; overflow: hidden; }
     return ids.map((id) => {
       const t = map[id];
       if (!t) return '';
-      const open = f.to === 'contact' && db.contacts.some((c) => c.id === t.crm) ? ' data-open-contact="' + esc(t.crm) + '"' : f.to === 'contact' && db.companies.some((c) => c.id === t.crm) ? ' data-open-company="' + esc(t.crm) + '"' : bizState.modules.some((mm) => mm.objects.includes(f.to)) ? ' data-bv-goto="' + esc(f.to + '|' + id) + '"' : '';
+      const open = f.to === 'contact' && db.contacts.some((c) => c.id === t.crm) ? ' data-open-contact="' + esc(t.crm) + '"' : f.to === 'contact' && db.companies.some((c) => c.id === t.crm) ? ' data-open-company="' + esc(t.crm) + '"' : bizObject(f.to) ? ' data-bv-goto="' + esc(f.to + '|' + id) + '"' : '';
       return open ? '<button type="button" class="bv-link"' + open + '>' + esc(t.title) + '</button>' : esc(t.title);
     }).filter(Boolean).join(', ');
   }
@@ -2482,14 +2302,12 @@ body { font-size: 15px; overflow: hidden; }
     return null;
   }
   const bvShown = (o, v) => { const hidden = bvState(v).hidden; return o.fields.filter((f) => f.key !== o.title && !hidden.includes(f.key)); };
-  // what a row opens: on the contacts page, the CRM's own sheet of that person or company; elsewhere, the row of the base
+  // what a row opens: the CRM's own sheet of that person or company; without one, the row of the base
   function bvOpen(o, rec) {
-    if (ui.page === 'contacts' && o.key === 'contact') {
-      const id = rec.values.crm_ref || rec.id;
-      if (db.contacts.some((c) => c.id === id)) return 'data-open-contact="' + esc(id) + '"';
-      if (db.companies.some((c) => c.id === id)) return 'data-open-company="' + esc(id) + '"';
-    }
-    return 'data-open-biz="' + esc(rec.id) + '"';
+    const id = rec.values.crm_ref || rec.id;
+    if (db.contacts.some((c) => c.id === id)) return 'data-open-contact="' + esc(id) + '"';
+    if (db.companies.some((c) => c.id === id)) return 'data-open-company="' + esc(id) + '"';
+    return 'data-bv-goto="' + esc(o.key + '|' + rec.id) + '"';
   }
   const bvAvatar = (o, rec) => { if (!bizPictureField(o)) return ''; const pic = bizPicture(o, rec); return pic ? '<span class="lav ph"><img alt="" src="' + esc(pic) + '"></span>' : lav(bvInitials(bizTitle(o, rec)), false, true); };
 
@@ -2670,11 +2488,6 @@ body { font-size: 15px; overflow: hidden; }
         for (const p of want.pins) b.extend([p.lng, p.lat]);
         bvGeo.map.fitBounds(b, { padding: { top: 60, bottom: 40, left: 60, right: 60 }, maxZoom: 15, duration: 0 });
       }
-      if (bv.focus) {
-        const m = bvGeo.markers.find((x) => x.pin.id === bv.focus);
-        bv.focus = null;
-        if (m) { bvGeo.map.jumpTo({ center: m.getLngLat(), zoom: 16 }); const e = m.getElement(); e.classList.add('on'); setTimeout(() => e.classList.remove('on'), 2500); }
-      }
       bvCluster(lib);
     }).catch(() => { bvGeo.failed = true; renderBody(); });
   }
@@ -2745,7 +2558,7 @@ body { font-size: 15px; overflow: hidden; }
     if (st.status === 'loading' && !st.rows.length) body = lempty('refresh', 'Loading…');
     else if (st.status === 'error') body = lempty('building', 'The rows could not be read', 'Try Refresh.');
     else {
-      const q = (ui.page === 'contacts' ? ui.contactSearch : ui.bizSearch).trim().toLowerCase();
+      const q = ui.contactSearch.trim().toLowerCase();
       const rows = st.rows.filter((rec) => !q || o.fields.map((f) => bizText(f, rec.values[f.key])).join(' ').toLowerCase().includes(q));
       if (!rows.length && v.kind !== 'calendar') body = lempty(q || nf ? 'search' : 'building', q || nf ? 'Nothing matches' : 'No rows yet', q || nf ? (nf ? 'Change the filter of this view.' : '') : 'Ask Kaby to add some, or add one with the + button.');
       else if (v.kind === 'cards') body = bvCards(o, v, rows);
@@ -2776,12 +2589,6 @@ body { font-size: 15px; overflow: hidden; }
       const kind = el.dataset.bvPop;
       bv.pop = bv.pop && bv.pop.key === o.key && bv.pop.kind === kind ? null : { key: o.key, kind };
       bv.draft[o.key] = null;
-      render(); return true;
-    }
-    if ((el = t('[data-bv-focus]'))) {
-      const [viewId, recId] = el.dataset.bvFocus.split('|');
-      bv.cur[o.key] = viewId; bv.focus = recId;
-      ui.recordType = null; ui.recordId = null; ui.editingBiz = false;
       render(); return true;
     }
     if ((el = t('[data-bv-month]'))) {
@@ -2851,19 +2658,18 @@ body { font-size: 15px; overflow: hidden; }
     const title = document.getElementById('page-title');
     const cta = document.getElementById('primary-cta');
     const onRecord = Boolean(ui.recordType);
-    const sk = !onRecord ? SEARCH[isBizPage(ui.page) ? 'biz' : ui.page] : null;
+    const sk = !onRecord ? SEARCH[ui.page] : null;
     const searching = Boolean(sk && ui.searchOpen);
     const level = searching ? 'search' : onRecord ? 'record' : ui.page === 'dashboard' ? 'root' : 'page';
 
     head.classList.toggle('has-search', Boolean(sk));
     head.classList.toggle('on-record', onRecord);
-    head.classList.toggle('no-sync', onRecord || ui.page === 'changes' || isBizPage(ui.page));
+    head.classList.toggle('no-sync', onRecord || ui.page === 'changes');
     head.classList.toggle('searching', searching);
     back.hidden = level === 'root';
     back.dataset.level = level;
     back.setAttribute('aria-label', level === 'search' ? 'Close search' : level === 'record' ? 'Back to the list' : 'Back to the dashboard');
-    const bizObj = isBizPage(ui.page) ? bizObject(bizKey(ui.page)) : null;
-    title.textContent = bizObj ? (ui.recordId === BIZ_NEW ? 'New · ' + bizObj.label : bizObj.label) : onRecord ? (ui.recordType === 'contact' ? 'Contact' : 'Company') : (PAGE_TITLE[ui.page] || 'CRM');
+    title.textContent = onRecord ? (ui.recordType === 'contact' ? 'Contact' : 'Company') : (PAGE_TITLE[ui.page] || 'CRM');
 
     if (sk) {
       if (q.dataset.q !== sk.key) { q.dataset.q = sk.key; q.value = ui[sk.key]; }
@@ -2875,7 +2681,6 @@ body { font-size: 15px; overflow: hidden; }
     let action = 'new-contact', label = 'New contact', icon = 'plus';
     if (ui.page === 'companies' && !onRecord) { action = 'new-company'; label = 'New company'; }
     if (ui.page === 'changes') { action = 'refresh-changes'; label = 'Refresh'; icon = 'refresh'; }
-    if (isBizPage(ui.page)) { const bo = bizObject(bizKey(ui.page)); action = 'new-biz'; label = 'New' + (bo ? ' · ' + bo.label : ''); icon = 'plus'; }
     cta.dataset.action = action;
     cta.setAttribute('aria-label', label);
     cta.title = label;
@@ -2892,7 +2697,6 @@ body { font-size: 15px; overflow: hidden; }
     else if (ui.page === 'activities') view.innerHTML = renderActivities();
     else if (ui.page === 'inbox') view.innerHTML = renderInbox();
     else if (ui.page === 'changes') view.innerHTML = renderChanges();
-    else if (isBizPage(ui.page)) view.innerHTML = ui.recordType === 'biz' ? renderBizRecord(bizKey(ui.page), ui.recordId) : renderBizView(bizKey(ui.page));
     paintThemeToggles();
     fitTiles();
     bvMountMap();
@@ -2954,9 +2758,8 @@ body { font-size: 15px; overflow: hidden; }
     ui.recordId = null;
     ui.editingContact = false;
     ui.editingCompany = false;
-    ui.editingBiz = false;
     ui.searchOpen = false;
-    const sk = SEARCH[isBizPage(page) ? 'biz' : page];
+    const sk = SEARCH[page];
     if (sk) ui[sk.key] = '';
     if (o.filter != null) {
       if (page === 'contacts') ui.contactFilter = o.filter;
@@ -2966,7 +2769,6 @@ body { font-size: 15px; overflow: hidden; }
     const sc = document.getElementById('scroll');
     if (sc) sc.scrollTop = 0;
     if (page === 'changes') void loadChanges(false);
-    if (isBizPage(page)) void loadBizRows(bizKey(page));
   }
 
   function openRecord(type, id) {
@@ -3072,17 +2874,15 @@ body { font-size: 15px; overflow: hidden; }
   // Event delegation
   document.addEventListener('click', (e) => {
     const lk = e.target.closest('.bv-link[data-open-contact], .bv-link[data-open-company]');
-    const gt = e.target.closest('.bv-link[data-bv-goto]');
+    const gt = e.target.closest('[data-bv-goto]');
     if (gt) {
       e.preventDefault(); e.stopPropagation();
       const [to, rid] = gt.dataset.bvGoto.split('|');
-      goPage('biz:' + to);
-      ui.recordType = 'biz'; ui.recordId = rid; ui.editingBiz = false;
-      const ob = bizObject(to); if (ob) bvEnsureRows(ob);
-      render(); return;
+      bridgeCall('db:open', { db: bizState.db, object: to, id: rid }, 5000).catch(() => showToast('This row opens from the Applications page.'));
+      return;
     }
     if (lk) { e.preventDefault(); e.stopPropagation(); if (lk.dataset.openContact) openRecord('contact', lk.dataset.openContact); else openRecord('company', lk.dataset.openCompany); return; }
-    if (e.target.closest('[data-bv-view],[data-bv-pop],[data-bv-focus],[data-bv-month],[data-bv-add-sort],[data-bv-del-sort],[data-bv-add-cond],[data-bv-del-cond]') && bvClick(e)) return;
+    if (e.target.closest('[data-bv-view],[data-bv-pop],[data-bv-month],[data-bv-add-sort],[data-bv-del-sort],[data-bv-add-cond],[data-bv-del-cond]') && bvClick(e)) return;
     const pop = document.getElementById('popover');
     const popBtn = e.target.closest('[data-popover]');
     if (popBtn) {
@@ -3140,8 +2940,6 @@ body { font-size: 15px; overflow: hidden; }
     if (ctaBtn) {
       const act = ctaBtn.dataset.action;
       if (act === 'refresh-changes') void loadChanges(false);
-      else if (act === 'refresh-biz') { bizState.rows = {}; void loadBusiness(); }
-      else if (act === 'new-biz') { ui.recordType = 'biz'; ui.recordId = BIZ_NEW; ui.editingBiz = true; render(); }
       else if (act === 'new-company') openNewCompanyModal();
       else openNewContactModal();
       return;
@@ -3158,13 +2956,12 @@ body { font-size: 15px; overflow: hidden; }
       const level = backBtn.dataset.level;
       if (level === 'search') {
         ui.searchOpen = false;
-        const sk = SEARCH[isBizPage(ui.page) ? 'biz' : ui.page];
+        const sk = SEARCH[ui.page];
         if (sk) ui[sk.key] = '';
         const qi = document.getElementById('q-input');
         if (qi) qi.value = '';
         render();
       } else if (level === 'record') {
-        ui.editingBiz = false;
         ui.recordType = null;
         ui.recordId = null;
         ui.editingContact = false;
@@ -3185,27 +2982,6 @@ body { font-size: 15px; overflow: hidden; }
     }
 
     if (byId('edit-contact-btn')) { ui.editingContact = true; render(); return; }
-    if (byId('edit-biz-btn')) { ui.editingBiz = true; render(); return; }
-    const zoomEl = e.target.closest('[data-bz-zoom]');
-    if (zoomEl) { ui.zoom = zoomEl.dataset.bzZoom === '1' && ui.zoom !== ui.recordId ? ui.recordId : null; renderBody(); return; }
-    const bzEl = e.target.closest('[data-bz-del],[data-bz-first],[data-bz-slide],[data-bz-go]');
-    if (bzEl) {
-      const o = bizObject(isBizPage(ui.page) ? bizKey(ui.page) : 'contact');
-      if (bzEl.dataset.bzSlide || bzEl.dataset.bzGo) {
-        const n = Number(bzEl.closest('.rec-pic').dataset.bzN) || 1;
-        const cur = ui.slide && ui.slide.id === ui.recordId ? ui.slide.i : 0;
-        ui.slide = { id: ui.recordId, i: bzEl.dataset.bzGo ? Number(bzEl.dataset.bzGo) : (cur + Number(bzEl.dataset.bzSlide) + n) % n };
-        renderBody(); return;
-      }
-      const [key, i] = (bzEl.dataset.bzDel || bzEl.dataset.bzFirst).split('|');
-      const list = bz.files[key] || [];
-      const [item] = list.splice(Number(i), 1);
-      if (bzEl.dataset.bzFirst && item) list.unshift(item);
-      const f = o && o.fields.find((x) => x.key === key);
-      if (f) bzRedraw(f);
-      return;
-    }
-    if (byId('cancel-biz')) { ui.editingBiz = false; if (ui.recordId === BIZ_NEW) { ui.recordType = null; ui.recordId = null; } render(); return; }
     if (byId('cancel-edit-contact')) { ui.editingContact = false; render(); return; }
     if (byId('edit-company-btn')) { ui.editingCompany = true; render(); return; }
     if (byId('cancel-edit-company')) { ui.editingCompany = false; render(); return; }
@@ -3325,17 +3101,6 @@ body { font-size: 15px; overflow: hidden; }
       return;
     }
 
-    const openBiz = e.target.closest('[data-open-biz]');
-    if (openBiz) {
-      e.preventDefault();
-      ui.recordType = 'biz';
-      ui.recordId = openBiz.dataset.openBiz;
-      render();
-      const sc = document.getElementById('scroll');
-      if (sc) sc.scrollTop = 0;
-      return;
-    }
-
     const openCt = e.target.closest('[data-open-contact]');
     if (openCt) {
       e.preventDefault();
@@ -3359,32 +3124,12 @@ body { font-size: 15px; overflow: hidden; }
   });
 
   document.addEventListener('change', (e) => {
-    const up = e.target.closest && e.target.closest('[data-bz-up]');
-    if (up) { const o = bizObject(isBizPage(ui.page) ? bizKey(ui.page) : 'contact'); const f = o && o.fields.find((x) => x.key === up.dataset.bzUp); if (f) void bzUpload(o, f, up.files); return; }
     bvInput(e);
   });
-  // a swipe on the photos of a sheet moves to the next or the previous one
-  let bzSwipe = null;
-  document.addEventListener('pointerdown', (e) => { const el = e.target.closest && e.target.closest('.bz-slider'); bzSwipe = el && !e.target.closest('button') ? { x: e.clientX, el } : null; });
-  document.addEventListener('pointerup', (e) => {
-    if (!bzSwipe) return;
-    const dx = e.clientX - bzSwipe.x; const el = bzSwipe.el; bzSwipe = null;
-    if (Math.abs(dx) < 40) return;
-    const btn = el.querySelector(dx < 0 ? '.bz-nav.next' : '.bz-nav.prev');
-    if (btn) btn.click();
-  });
-
   // A row that opens something is a div with role=button: Enter and Space open it, as on a button.
   document.addEventListener('keydown', (e) => {
     const t = e.target;
     if ((e.key === 'Enter' || e.key === ' ') && t && t.classList && t.classList.contains('tap')) { e.preventDefault(); t.click(); }
-    // the photos of a sheet: the arrows move between them, Escape closes the large view
-    if (ui.recordType === 'biz' && !ui.editingBiz && !(t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) {
-      if (e.key === 'Escape' && ui.zoom) { ui.zoom = null; renderBody(); }
-      const nav = e.key === 'ArrowRight' ? '.bz-nav.next' : e.key === 'ArrowLeft' ? '.bz-nav.prev' : null;
-      const btn = nav && document.querySelector(nav);
-      if (btn) { e.preventDefault(); btn.click(); }
-    }
   });
 
   document.addEventListener('submit', (e) => {
@@ -3411,11 +3156,6 @@ body { font-size: 15px; overflow: hidden; }
       showToast('Contact created: ' + item.name);
       render();
       void syncMutation('crm:saveContact', { ...item, _isNew: true });
-      return;
-    }
-    if (e.target.id === 'biz-form') {
-      e.preventDefault();
-      void saveBizForm(e.target);
       return;
     }
     if (e.target.id === 'edit-contact-form') {

@@ -6537,8 +6537,9 @@ window.__ModuleLoader__.load({
                 : h('div', { className: 'panel intro' }, h('p', { role: 'status' }, kt('Aucun projet trouvé.', 'No projects found.')), action(kt('Effacer la recherche', 'Clear search'), () => setQuery(''))))
           }
           return h('section', { className: 'kbst', 'data-kb': 'studio' }, h('style', null, css),
-            h('header', { className: 'kb6-headrow' }, h('div', { className: 'kb6-headcol' }, h('div', { className: 'kb6-titlerow' }, h('h1', { className: 'kb6-title', tabIndex: -1, ref: heading }, title),
+            h('header', { className: 'kb6-headrow' }, h('div', { className: 'kb6-headcol' }, h('div', { className: 'kb6-titlerow' }, typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Home ? h(window.__KB_MODULE__.Home) : null, h('h1', { className: 'kb6-title', tabIndex: -1, ref: heading }, title),
               typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-studio' }) : null)),
+              typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Actions ? h(window.__KB_MODULE__.Actions, { id: 'studio', title: kt('Studio', 'Studio') }) : null,
               !editing && projects?.length ? start : null), restoreStatus && !restoring.current && h('p', { role: 'alert' }, restoreStatus), body)
         }
       }

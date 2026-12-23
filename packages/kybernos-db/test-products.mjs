@@ -12,11 +12,11 @@ import { IMPORT_KIND } from './agent/import.mjs'
 import { tools } from './agent/tools.mjs'
 import { makeApi } from './api.mjs'
 import { installTemplate } from './instantiate.mjs'
-import { ensureBusiness, readBusiness, setModuleState } from './modules/engine.mjs'
+import { ensureBusiness, installModule, readBusiness, setModuleState } from './modules/engine.mjs'
 import { installTemplateModule, migrateTemplateApps, pathsOf } from './modules/host.mjs'
-import { installProducts, productsManifest, upgradeProducts } from './modules/products.mjs'
+import { growProducts, installProducts, productsManifest, upgradeProducts } from './modules/products.mjs'
 import { adjustStock, countStock, createRow, marginOf, promoOn, readProducts, stockState, stockTables } from './modules/stock.mjs'
-import { validateModule } from './modules/spec.mjs'
+import { resolveModule, validateModule } from './modules/spec.mjs'
 import { openDb } from './store/index.mjs'
 
 let count = 0
@@ -126,7 +126,7 @@ await ok('the shipped module checks in both languages and lands in an empty base
   const v = validateModule(productsManifest(), [{ key: 'contact', label: 'C', title: 'name', fields: [{ key: 'name', type: 'text', label: 'N' }] }], {})
   assert.equal(v.ok, true, JSON.stringify(v.errors))
   const { db } = bare('fr')
-  assert.deepEqual(db.objects().map((o) => o.key).sort(), ['contact', 'note', 'product', 'product_promo', 'product_variant', 'stock_move'])
+  assert.deepEqual(db.objects().map((o) => o.key).sort(), ['contact', 'note', 'product', 'product_combo', 'product_promo', 'product_variant', 'stock_move'])
   assert.equal(db.objects().find((o) => o.key === 'stock_move').label, 'Mouvements de stock')
   sound(db)
 })
@@ -149,6 +149,88 @@ await ok('count, adjust: each adds a line with its reason, and the stock is thei
   assert.ok(db.list('stock_move').every((m) => m.values.product === mug.id), 'a line reads on its own')
   assert.equal(db.count('stock_move'), 4, 'a refusal adds no line')
   assert.equal(countStock(db, { product: '01ARZ3NDEKTSV4RRFFQ69G5FAV', quantity: 1 }, 'person').code, 'missing')
+  proven(db); sound(db)
+})
+
+// ── what a product is ────────────────────────────────────────────────────────────────────────
+await ok('goods, a service, a combo: only goods have a stock, through every gesture', () => {
+  const { db } = bare()
+  const make = (title, product_type, more) => createRow(db, 'product', { title, status: 'live', ...(product_type ? { product_type } : {}), ...more }, 'person')
+  const mug = make('Mug', '', { stock: 5 }).record
+  const repair = make('Repair', 'service', { price: 40 }).record
+  assert.equal(make('Haircut', 'service', { stock: 3 }).code, 'no_stock_type')
+  assert.equal(countStock(db, { product: repair.id, quantity: 3 }, 'person').code, 'no_stock_type')
+  assert.equal(adjustStock(db, { product: repair.id, quantity: 3, reason: 'Found' }, 'person').code, 'no_stock_type')
+  const variant = db.list('product_variant').find((v) => v.values.product === repair.id).id
+  for (const about of [{ product: repair.id }, { variant }]) assert.equal(createRow(db, 'stock_move', { reason: 'x', kind: 'adjust', quantity: 1, ...about }, 'person').code, 'no_stock_type')
+  assert.equal(createRow(db, 'product_variant', { title: 'Long', product: repair.id, stock: 2 }, 'person').code, 'no_stock_type')
+  assert.equal(db.count('stock_move'), 1, 'a refusal adds no line')
+  // a type changed by mistake loses nothing
+  db.update('product', mug.id, { product_type: 'service' }, 'person')
+  const read = () => Object.fromEntries(readProducts({ db, today: TODAY }).products.map((p) => [p.title, p]))
+  assert.deepEqual([read().Mug.type, read().Mug.stock, read().Mug.state, read().Mug.variants[0].stock], ['service', null, 'free', null])
+  db.update('product', mug.id, { product_type: null }, 'person')
+  assert.deepEqual([read().Mug.type, read().Mug.stock, read().Mug.state], ['goods', 5, 'ok'])
+  proven(db); sound(db)
+})
+
+await ok('a combo is made of choices, and is out when one of them has nothing left to offer', () => {
+  const { db } = bare()
+  const make = (title, values) => createRow(db, 'product', { title, status: 'live', ...values }, 'person').record
+  const [tea, coffee, cake, wrap] = [make('Tea', { stock: 1 }), make('Coffee', { stock: 0 }), make('Cake', { stock: 3 }), make('Wrapping', { product_type: 'service' })]
+  const menu = make('Menu', { product_type: 'combo', price: 9 })
+  const read = () => readProducts({ db, today: TODAY }).products.find((p) => p.id === menu.id)
+  assert.deepEqual([read().state, read().choices], ['none', []])
+  const part = (title, product, more) => createRow(db, 'product_combo', { title, combo: menu.id, product, ...more }, 'person')
+  part('Drink', tea.id); part('Drink', coffee.id, { extra: 0.5 }); part('Sweet', cake.id, { quantity: 2 }); part('Gift', wrap.id)
+  assert.deepEqual(read().choices.map((c) => [c.title, c.options.map((o) => [o.title, o.quantity, o.extra, o.out])]), [['Drink', [['Tea', 1, null, false], ['Coffee', 1, 0.5, true]]], ['Sweet', [['Cake', 2, null, false]]], ['Gift', [['Wrapping', 1, null, false]]]])
+  assert.equal(read().state, 'ok')
+  countStock(db, { product: cake.id, quantity: 1 }, 'person')
+  assert.equal(read().state, 'out', 'one cake is not two')
+  assert.equal(part('More', menu.id).code, 'nested_combo')
+  assert.equal(createRow(db, 'product_combo', { title: 'x', combo: tea.id, product: cake.id }, 'person').code, 'not_combo')
+  assert.equal(read().variants[0].price, 9, 'its price is its own')
+  db.remove('product', cake.id, 'person')
+  assert.equal(read().choices.length, 2, 'a deleted product leaves the choices')
+  sound(db)
+})
+
+await ok('a base that had the first version of the module gets the types and the combos, once, and loses nothing', () => {
+  // what 1.0.0 put in
+  const raw = productsManifest()
+  const old = { ...raw, version: '1.0.0', objects: raw.objects.filter((o) => o.key !== 'product_combo').map((o) => ({ ...o, fields: o.fields.filter((f) => f.key !== 'product_type') })), views: raw.views.filter((v) => v.object !== 'product_combo'), profiles: raw.profiles.map((p) => ({ ...p, grants: p.grants.filter((g) => g.object !== 'product_combo') })) }
+  const first = () => {
+    const service = fresh()
+    const paths = pathsOf(service.dir)
+    const { db, id } = ensureBusiness({ service, file: paths.business, lang: 'fr' })
+    assert.equal(installModule({ db, module: resolveModule(old, 'fr'), by: 't', snapshots: paths.snapshots(id) }).ok, true)
+    db.updateObject('stock_move', { log: true }, 't')
+    db.updateField('product_variant', 'stock', { total: { of: 'stock_move', field: 'quantity', by: 'variant' } }, 't')
+    db.updateField('product', 'stock', { total: { of: 'product_variant', field: 'stock', by: 'product' } }, 't')
+    createRow(db, 'product', { title: 'Tasse', stock: 4 }, 'person')
+    return { service, paths, db }
+  }
+  const { service, paths, db } = first()
+  const r = upgradeProducts({ service, paths })
+  assert.equal(r.ok, true, JSON.stringify(r)); assert.equal(r.grown, raw.version)
+  const type = db.objects().find((o) => o.key === 'product').fields.find((f) => f.key === 'product_type')
+  assert.deepEqual([type.label, type.options.map((o) => o.label)], ['Type de produit', ['Bien', 'Service', 'Combo']])
+  const entry = db.modules().find((m) => m.id === 'products')
+  assert.deepEqual([entry.version, entry.objects.includes('product_combo')], [raw.version, true])
+  assert.ok(db.profiles().find((p) => p.id === 'member').grants.some((g) => g.object === 'product_combo'))
+  assert.equal(db.list('product')[0].values.stock, 4)
+  const print = db.fingerprint()
+  assert.equal(upgradeProducts({ service, paths }), null)
+  assert.equal(db.fingerprint(), print, 'a second start changes nothing')
+  assert.equal(setModuleState({ db, id: 'products', on: false, by: 't' }).ok, true)
+  assert.equal(db.objects().some((o) => o.key === 'product_combo'), false, 'it is put away with its module')
+  setModuleState({ db, id: 'products', on: true, by: 't' })
+  // a field of that name that is something else is left alone
+  const other = first()
+  other.db.addField('product', { key: 'product_type', type: 'text', label: 'Type' }, 't')
+  const before = other.db.fingerprint()
+  assert.equal(growProducts({ db: other.db, snapshots: other.paths.snapshots('x') }).code, 'fields')
+  assert.equal(other.db.fingerprint(), before)
   proven(db); sound(db)
 })
 

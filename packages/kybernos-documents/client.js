@@ -533,7 +533,7 @@ window.__ModuleLoader__.load({
             h('input', { key: 'chatpicker', ref: chatPicker, type: 'file', multiple: true, hidden: true, 'aria-hidden': true, tabIndex: -1, 'data-kb': 'documents-send', onChange: (e) => { const l = e.target.files; addFiles(l, INBOX, true); try { e.target.value = '' } catch (err) { /* old browsers */ } } }),
           ]
           const help = (typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-documents' }) : null)
-          const title = h('header', { className: 'kb6-headrow' }, h('div', { className: 'kb6-headcol' }, h('div', { className: 'kb6-titlerow' }, h('h1', { className: 'kb6-title' }, kt('Documents', 'Documents')), help)))
+          const title = h('header', { className: 'kb6-headrow' }, h('div', { className: 'kb6-headcol' }, h('div', { className: 'kb6-titlerow' }, typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Home ? h(window.__KB_MODULE__.Home) : null, h('h1', { className: 'kb6-title' }, kt('Documents', 'Documents')), help)), typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Actions ? h(window.__KB_MODULE__.Actions, { id: 'documents', title: kt('Documents', 'Documents') }) : null)
           const toastBox = toast === null ? null : h('div', { className: 'kbdoc-toast', role: 'status', 'aria-live': 'polite', 'data-kb': 'documents-toast' }, h('span', null, toast.text), toast.label ? h('button', { type: 'button', className: 'kbdoc-tbtn', onClick: () => { const fn = toast.fn; setToast(null); if (fn) fn() } }, toast.label) : null)
           const popBox = menu === null ? null : h('div', { className: 'kbdoc-pop', role: 'menu', style: { left: menu.x + 'px', top: menu.y + 'px' } }, menu.items.map((it, i) => (it === '-' ? h('hr', { key: i }) : (it.href
             ? h('a', { key: i, role: 'menuitem', className: 'kbdoc-mi', href: it.href, download: it.download, target: it.download ? undefined : '_blank', rel: 'noopener noreferrer', onClick: () => setMenu(null) }, h(Icon, { d: it.icon, size: 15 }), h('span', null, it.label))
@@ -694,7 +694,7 @@ window.__ModuleLoader__.load({
       }
 
       const CSS = `
-        .kbdoc{position:relative;display:flex;flex-direction:column;gap:12px;height:100%;min-height:0;padding:0 24px 24px;color:var(--dsw-alias-label-primary);font-size:14px}
+        .kbdoc{position:relative;display:flex;flex-direction:column;gap:12px;height:100%;min-height:0;padding:0 0 24px;color:var(--dsw-alias-label-primary);font-size:14px}
         .kbdoc-muted{color:var(--dsw-alias-label-tertiary)}
         .kbdoc-small{font-size:12px;line-height:17px;padding:8px}
         .kbdoc-banner{border-radius:10px;padding:10px 12px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-state-error-primary)}

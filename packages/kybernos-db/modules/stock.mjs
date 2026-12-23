@@ -4,6 +4,9 @@
 // A product always has a variant, even when the person sees none: its « Standard » one carries the movements. What a variant leaves blank (price, VAT, cost, reorder level,
 // reference) it takes from its product, so a product with one variant is edited as if there were no variants.
 //
+// A product has a type (`product_type`): goods (the default, also when blank), a service, or a combo, sold as one thing and made of choices (`product_combo`: the rows of a combo that share a
+// title are what the customer picks from). Only goods have a stock. A combo is out of stock when one of its choices has nothing left to offer.
+//
 // Every call takes the open database; `by` and `sign` are who does it (core/sign.mjs). Refusals have the store's shape. Nothing here knows of modules being installed (products.mjs).
 
 import { normalizeValue } from '../core/index.mjs'
@@ -13,6 +16,7 @@ export const PRODUCT = 'product'
 export const VARIANT = 'product_variant'
 export const MOVE = 'stock_move'
 export const PROMO = 'product_promo'
+export const COMBO = 'product_combo'
 export const DEFAULT_VARIANT = 'Standard'
 export const REASON_MAX = 500
 
@@ -29,6 +33,14 @@ export function stockTables (db) {
   const [product, variant, move] = [PRODUCT, VARIANT, MOVE].map((k) => findObject(objects, k))
   if (product === undefined || variant === undefined || move === undefined) return null
   return fieldOf(product, 'stock')?.total?.of === VARIANT && fieldOf(variant, 'stock')?.total?.of === MOVE ? { product, variant, move } : null
+}
+
+/** What a product is: `goods`, `service` or `combo`. Blank, or a value of the person's own, is goods. */
+export const typeOf = (values) => (['service', 'combo'].includes(values?.product_type) ? values.product_type : 'goods')
+/** The refusal of a stock for what has none, else null. */
+const stockless = (db, product) => {
+  const type = blank(product) ? 'goods' : typeOf(db.get(PRODUCT, product)?.values)
+  return type === 'goods' ? null : no('no_stock_type', type === 'service' ? 'a service has no stock' : 'a combo has no stock of its own: count the products it is made of')
 }
 
 const kindLabel = (t, kind) => fieldOf(t.move, 'kind').options.find((o) => o.key === kind).label
@@ -60,6 +72,8 @@ function move (db, about, by, sign, line) {
   return db.together(() => {
     const v = target(db, about, by, sign)
     if (!v.ok) return v
+    const none = stockless(db, db.get(VARIANT, v.id).values.product)
+    if (none !== null) return none
     const before = db.get(VARIANT, v.id).values.stock
     const said = line(t, before ?? 0)
     if (said.ok === false) return said
@@ -99,11 +113,22 @@ function parted (obj, values) {
  * first movement. A product an agent makes is a draft: putting it on sale is another decision.
  */
 export function createRow (db, object, values, by, sign) {
+  if (plain(values) && object === COMBO) {
+    const [combo, part] = [values.combo, values.product].map((id) => (blank(id) ? null : db.get(PRODUCT, id)))
+    if (combo !== null && typeOf(combo.values) !== 'combo') return no('not_combo', 'this product is not a combo: change its type first')
+    if (part !== null && typeOf(part.values) === 'combo') return no('nested_combo', 'a combo is made of goods and services, not of another combo')
+  }
+  if (plain(values) && object === MOVE) {
+    const none = stockless(db, values.product ?? (blank(values.variant) ? null : db.get(VARIANT, values.variant)?.values.product))
+    if (none !== null) return none
+  }
   const t = (object === PRODUCT || object === VARIANT) && plain(values) ? stockTables(db) : null
   if (t === null) return db.create(object, values, by, sign)
   const obj = object === PRODUCT ? t.product : t.variant
   const p = parted(obj, values)
   if (!p.ok) return p
+  const none = p.stock === null ? null : object === VARIANT ? stockless(db, values.product) : typeOf(values) === 'goods' ? null : no('no_stock_type', 'a service or a combo has no stock')
+  if (none !== null) return none
   const draft = by === 'agent' && object === PRODUCT && fieldOf(obj, 'status')?.options?.some((o) => o.key === 'draft') === true
   return db.together(() => {
     const r = db.create(object, draft ? { ...p.rest, status: 'draft' } : p.rest, by, sign)
@@ -134,7 +159,7 @@ export function updateRow (db, object, id, changes, by, sign, reason) {
 
 // ── what is read, worked out and never stored ────────────────────────────────────────────────────────────────
 
-/** `out` (nothing left), `low` (at the reorder level or under), `ok`, or `none` when the stock is not followed. */
+/** `out` (nothing left), `low` (at the reorder level or under), `ok`, or `none` when it was never counted. What has no stock of its own is `free` (a service) or follows its choices (a combo). */
 export const stockState = (stock, level) => (blank(stock) ? 'none' : stock <= 0 ? 'out' : !blank(level) && stock <= level ? 'low' : 'ok')
 
 /** The promotional price that runs on `today` (the lowest when several do), or null. Both ends are included; a missing end is open. */
@@ -153,13 +178,27 @@ export function marginOf (price, vat, cost) {
 const SEE_ALL = Object.freeze({ object: () => true, field: () => true })
 const TAKEN = Object.freeze(['sku', 'price', 'vat', 'cost', 'reorder_at'])
 
+/** The choices of a combo: `[{ title, options: [{ id, product, title, quantity, extra, out }] }]`, and whether it can be sold. `rows` are its `product_combo` rows, `byId` the products read. */
+function comboOf (rows, byId) {
+  const choices = new Map()
+  for (const r of rows) {
+    const p = byId.get(r.product)
+    if (p === undefined) continue // deleted, or hidden from this member
+    const quantity = blank(r.quantity) || r.quantity <= 0 ? 1 : r.quantity
+    const option = { id: r.id, product: p.id, title: p.title, quantity, extra: r.extra ?? null, out: p.type === 'goods' && !blank(p.stock) && p.stock < quantity }
+    choices.set(r.title, [...(choices.get(r.title) || []), option])
+  }
+  const list = [...choices].map(([title, options]) => ({ title, options }))
+  return { choices: list, state: list.length === 0 ? 'none' : list.some((c) => c.options.every((o) => o.out)) ? 'out' : 'ok' }
+}
+
 /**
- * The products with their variants and what is worked out from them, as a screen or a till needs them: `{ ok, products: [{ id, title, status, stock, state, variants: [{ id, title, sku,
+ * The products with their variants and what is worked out from them, as a screen or a till needs them: `{ ok, products: [{ id, title, type, status, stock, state, choices?, variants: [{ id, title, sku,
  * barcode, price, regular, promo, cost, margin, stock, state }] }] }`. `may` hides what a member may not read; the margin goes with the cost.
  */
 export function readProducts ({ db, today, may = SEE_ALL }) {
   const objects = db.objects()
-  const t = Object.fromEntries([PRODUCT, VARIANT, PROMO].map((k) => [k, findObject(objects, k)]))
+  const t = Object.fromEntries([PRODUCT, VARIANT, PROMO, COMBO].map((k) => [k, findObject(objects, k)]))
   if (t[PRODUCT] === undefined || t[VARIANT] === undefined) return no('no_stock', 'the Products module is not on in this app')
   const seen = (key) => {
     const obj = t[key]
@@ -167,22 +206,27 @@ export function readProducts ({ db, today, may = SEE_ALL }) {
     const keys = obj.fields.filter((f) => f.protection === 'normal' && may.field(obj, f)).map((f) => f.key)
     return db.list(key).map((r) => ({ id: r.id, ...Object.fromEntries(keys.map((k) => [k, r.values[k]])) }))
   }
-  const group = (rows) => { const m = new Map(); for (const r of rows) if (!blank(r.product)) m.set(r.product, [...(m.get(r.product) || []), r]); return m }
+  const group = (rows, by = 'product') => { const m = new Map(); for (const r of rows) if (!blank(r[by])) m.set(r[by], [...(m.get(r[by]) || []), r]); return m }
   const variants = group(seen(VARIANT))
   const promos = group(seen(PROMO))
+  const parts = group(seen(COMBO), 'combo')
   const products = seen(PRODUCT).map((p) => {
+    const type = typeOf(p)
     const list = (variants.get(p.id) || []).map((v) => {
       const own = Object.fromEntries(TAKEN.map((k) => [k, blank(v[k]) ? p[k] ?? null : v[k]]))
       const promo = promoOn((promos.get(p.id) || []).filter((x) => blank(x.variant) || x.variant === v.id), today)
       const price = promo !== null && (blank(own.price) || promo.price < own.price) ? promo.price : own.price
       return {
         id: v.id, title: v.title, sku: own.sku, barcode: v.barcode ?? null, price, regular: own.price, promo: price === own.price ? null : { id: promo.id, title: promo.title, ends: promo.ends ?? null },
-        cost: own.cost, margin: marginOf(price, own.vat, own.cost), stock: v.stock ?? null, reorder_at: own.reorder_at, state: stockState(v.stock, own.reorder_at),
+        cost: own.cost, margin: marginOf(price, own.vat, own.cost), ...(type === 'goods' ? { stock: v.stock ?? null, reorder_at: own.reorder_at, state: stockState(v.stock, own.reorder_at) } : { stock: null, reorder_at: null, state: 'free' }),
       }
     })
+    if (type !== 'goods') return { ...p, type, stock: null, state: 'free', variants: list }
     const states = list.map((v) => v.state)
     const state = stockState(p.stock, null) === 'ok' && states.some((s) => s === 'low' || s === 'out') ? 'low' : stockState(p.stock, null)
-    return { ...p, stock: p.stock ?? null, state, variants: list }
+    return { ...p, type, stock: p.stock ?? null, state, variants: list }
   })
+  const byId = new Map(products.map((p) => [p.id, p]))
+  for (const p of products) if (p.type === 'combo') Object.assign(p, comboOf(parts.get(p.id) || [], byId))
   return { ok: true, products }
 }

@@ -3333,15 +3333,18 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
         h('div', { className: 'kb6-headrow' },
           h('div', { className: 'kb6-headcol' },
             h('div', { className: 'kb6-titlerow' },
+              typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Home ? h(window.__KB_MODULE__.Home) : null,
               h('h1', { className: 'kb6-title' }, kbPageTitle),
               // The Suite's « ? How it works » button, the one form of the help button on every page (its card is help.json); the page's description is the first line of that card.
               typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-composio', lead: kbt('kb.cp.sub'), title: kbPageTitle }) : null),
             kbSubFallback('kb8-sub', kbt('kb.cp.sub'), { title: kbt('kb.cp.sub') })),
+          typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Actions ? h(window.__KB_MODULE__.Actions, { id: 'connectors', title: kbPageTitle }) : null,
           // Same visual language as "Create with AI" on the other pages (class kb8-primary of the
           // kybernos bundle). It always adds an MCP server: with a form, or by pasting the JSON of a documentation.
           // The bar sits in the header row with the primary action as its trailing item (the template of Agent Teams, Creations, Automations and
           // Workspaces); with nothing to list there is no bar and the action alone takes its place.
           (kbTb !== null && barShown === true ? h(kbTb.KbToolbar, {
+            page: true,
             state: Object.assign({}, tbState, { dir: cpDir }),
             onUpdate: onCpUpdate,
             searchPlaceholder: kbt('kb.cp.search'),

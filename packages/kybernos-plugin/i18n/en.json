@@ -2413,20 +2413,5 @@
   "kbui.share.e.scan_rejected": "The team file seems to hold a secret (key, token): remove it before sharing.",
   "kbui.share.e.reconnect_required": "Sign in to your Kybernos account again to share.",
   "kbui.share.e.network": "The server did not answer.",
-  "kbui.share.e.other": "Sharing failed.",
-  "kbui.appreview.title": "App comments",
-  "kbui.appreview.pick": "Select a point · Cancel",
-  "kbui.appreview.ask": "What should change?",
-  "kbui.appreview.comments": "Comments",
-  "kbui.appreview.reuse": "Reuse",
-  "kbui.appreview.point": "Point",
-  "kbui.appreview.save": "Save",
-  "kbui.appreview.nostore": "Storage unavailable",
-  "kbui.appreview.saved": "Saved in this browser",
-  "kbui.appreview.prepare": "Prepare for Kaby",
-  "kbui.appreview.copy": "Copy for Kaby",
-  "kbui.appreview.lead": "App comments:",
-  "kbui.appreview.paste": "Paste in Kaby chat",
-  "kbui.appreview.close": "Close",
-  "kbui.appreview.review": "Review before sending. Empty field: use saved comments."
+  "kbui.share.e.other": "Sharing failed."
 }

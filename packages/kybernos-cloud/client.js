@@ -3687,7 +3687,8 @@ ${PADLOCK_CSS}
     /** A tap this soon after the list moved was meant for what was there before (a thumb on a phone). */
     const APPROVALS_STILL_MS = 400
     const APPROVALS_CSS = `
-.kbap{color:var(--dsw-alias-label-primary);font-size:13.5px;line-height:1.5;display:flex;flex-direction:column;gap:14px;min-width:0;max-width:860px;margin:0 auto;width:100%}
+.kbap{box-sizing:border-box;color:var(--dsw-alias-label-primary);font-size:13.5px;line-height:1.5;display:flex;flex-direction:column;gap:14px;min-width:0;width:100%}
+.kbap>:not(.kb6-headrow){max-width:860px}
 .kbap *{box-sizing:border-box}
 .kbap button,.kbap input{font:inherit}
 .kbap p,.kbap h1,.kbap h2,.kbap dl,.kbap dd,.kbap ol{margin:0;padding:0}
@@ -3706,7 +3707,7 @@ ${PADLOCK_CSS}
 .kbap-bd[data-tone="soon"]{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#c98216) 16%,transparent);color:var(--dsw-alias-label-primary)}
 .kbap-bd[data-tone="good"]{background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#2e8b57) 16%,transparent);color:var(--dsw-alias-label-primary)}
 .kbap-bd[data-tone="bad"]{background:color-mix(in srgb,var(--dsw-alias-state-error-primary,#d92d20) 14%,transparent);color:var(--dsw-alias-label-primary)}
-.kbap-facts{display:grid;grid-template-columns:minmax(90px,max-content) 1fr;gap:5px 14px}
+.kbap-facts{display:grid;grid-template-columns:fit-content(45%) minmax(0,1fr);gap:5px 14px}
 .kbap-facts dt{color:var(--dsw-alias-label-secondary)}
 .kbap-facts dd{overflow-wrap:anywhere;font-weight:550}
 .kbap-facts s{font-weight:400;color:var(--dsw-alias-label-secondary);margin-inline-end:7px}
@@ -3769,7 +3770,7 @@ ${PADLOCK_CSS}
         return { id, label, options: [...counts].map(([v, count]) => ({ id: v, label: v, count })) }
       }
       const Bar = ({ kit, state, onUpdate, placeholder, groups, sorts }) => (kit !== null && typeof kit.KbToolbar === 'function'
-        ? h(kit.KbToolbar, { state, onUpdate, hideView: true, showFav: false, searchPlaceholder: placeholder, facets: { groups }, ...(sorts === undefined ? { hideSort: true } : { sortOptions: sorts }) })
+        ? h(kit.KbToolbar, { page: true, state, onUpdate, hideView: true, showFav: false, searchPlaceholder: placeholder, facets: { groups }, ...(sorts === undefined ? { hideSort: true } : { sortOptions: sorts }) })
         : h('input', { type: 'search', className: 'kbap-in', value: state.query, 'aria-label': placeholder, placeholder, onChange: (e) => onUpdate({ query: e.target.value }) }))
 
       const Card = ({ item, t, act, still }) => {
@@ -3894,7 +3895,8 @@ ${PADLOCK_CSS}
         const none = (b, text) => h('p', { className: 'kbap-mut', 'data-kb': 'approvals-empty' }, filtered(b) ? fe('Rien ne correspond à ta recherche ou à tes filtres.', 'Nothing matches your search or filters.') : text)
         const done = data === null ? [] : data.done
         return h('div', { className: 'kbap', 'data-kb': 'approvals-page' },
-          pageHead({ as: 'h1', className: 'kb6-title', title: fe('À valider', 'To approve') }),
+          h('header', { className: 'kb6-headrow' }, h('div', { className: 'kb6-headcol' }, h('div', { className: 'kb6-titlerow' }, typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Home ? h(window.__KB_MODULE__.Home) : null, pageHead({ as: 'h1', className: 'kb6-title', title: fe('À valider', 'To approve') }))),
+            typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Actions ? h(window.__KB_MODULE__.Actions, { id: 'approvals', title: fe('À valider', 'To approve') }) : null),
           h('p', { className: 'kbap-mut' }, fe('Tout ce qui attend ta réponse, quel que soit le module. Tu lis exactement ce qui partira, puis tu décides.', 'Everything that waits for your answer, whatever the module. You read exactly what will be sent, then you decide.')),
           h('div', { className: 'kbap-tabs', role: 'tablist' }, tabs.map(([id, label, n]) => h('button', { key: id, type: 'button', role: 'tab', className: 'kbap-tab', 'data-kb': 'approvals-tab-' + id, 'aria-selected': tab === id ? 'true' : 'false', onClick: () => setTab(id) }, label, n > 0 ? h('span', { className: 'kbap-n' }, n) : null))),
           h('div', { role: 'status', 'aria-live': 'polite' }, note !== '' ? h('p', { className: 'kbap-note', 'data-kb': 'approvals-note' }, note) : null),
