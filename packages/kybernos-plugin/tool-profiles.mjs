@@ -272,7 +272,7 @@ const SPECIALISTS = {
  */
 export const profileNote = (profile) => {
   if (typeof profile !== 'string' || profile === '' || profile === 'full' || PROFILE_NAMES.indexOf(profile) < 0) return ''
-  const base = PROFILE_NOTE_HEAD + ' This session runs the "' + profile + '" tool profile chosen at session start: tools that belong to other tasks are hidden to keep the prompt small. For mounted browser or desktop capabilities the user can send a standalone message: "Enable Browser Use" or "Enable Computer Use" (translate the verb for French). These commands do not install a driver. If browser tools are still absent, do not ask for a different language or repeat the command. Suggest checking the Playwright driver in Tools. Disable reverses inherited tools only; switch off agent-local drivers in Tools. Visibility is not permission to act. Verify availability in the current tool list. Never call or describe a tool that is not in your tool list.'
+  const base = PROFILE_NOTE_HEAD + ' This session runs the "' + profile + '" tool profile chosen at session start: tools that belong to other tasks are hidden to keep the prompt small. For mounted browser or desktop capabilities the user can send a standalone message: "Enable Browser Use" or "Enable Computer Use" (translate the verb for French). These commands do not install a driver. A late Playwright attachment is visible only on a subsequent model step. Tools shows profile configuration, not readiness in this chat. If tools are absent, do not ask the user to repeat the command or change language. Disable cancels a pending browser request and reverses inherited tools; switch off agent-local drivers in Tools. Visibility is not permission to act. Verify availability in the current tool list. Never call or describe a tool that is not in your tool list.'
   const guidance = base + ' For specialist tools the user can send "Enable Memory Tools" (or History, Tables, Automation); Disable removes only the added tools.'
   if (profile === 'code') {
     return guidance + ' For coding subagents via subagent, pass agent_preset: "code-worker" and prefer a fast model; prefer mcp__repomap__code_map / code_read_symbol, mcp__lsp__*, grep/glob and batched parallel tool calls over serial reads.'
@@ -564,46 +564,73 @@ async function savedProfile(session) {
 function watchBrowserMount(ctx, reconcile) {
   let mount
   const requests = new WeakMap()
+  const lifetime = new AbortController()
+  ctx.effect?.(() => () => lifetime.abort())
+  const initializeAgent = async (agent, request) => {
+    const driver = request.driver
+    try {
+      if (!driver?.eligible.has(agent) || driver !== mount) return
+      const combined = AbortSignal.any([request.signal, request.expiry, driver.stop.signal, lifetime.signal, request.cancel.signal, AbortSignal.timeout(10000)])
+      if (combined.aborted || ctx.get('agents').get(agent.id) !== agent || ctx.get('browserUse')?.providerName !== 'playwright-mcp') return
+      reconcile(agent)
+      const names = listedNames(agent.ctx.get('tools'), agent)
+      if (!names || names.some(n => capabilityOf(n) === 'browser')) return
+      await driver.initialize({ agent, signal: combined })
+      if (mount !== driver || combined.aborted || ctx.get('agents').get(agent.id) !== agent) return
+      reconcile(agent) // Some hosts publish inherited tools during initialization.
+      const visible = listedNames(agent.ctx.get('tools'), agent)
+      if (visible?.some(n => capabilityOf(n) === 'browser')) driver.eligible.delete(agent)
+      else console.warn('[browser-attach] driver returned without visible tools')
+    } catch { console.warn('[browser-attach] native initialization unavailable; no fallback driver started') }
+    finally { if (requests.get(agent) === request) requests.delete(agent) }
+  }
+  const attach = (agent, request) => {
+    if (requests.get(agent) === request) return request.ready ??= initializeAgent(agent, request)
+  }
   ctx.on('internal/listener', function (event, initialize) {
     try {
       if (event !== 'agent/created' || this.fiber?.runtime?.name !== 'experimental-browser-use-playwright-mcp') return
-      const eligible = new WeakSet(ctx.get('agents').list())
+      const live = ctx.get('agents').list()
+      const eligible = new WeakSet(live)
       const stop = new AbortController()
-      const current = { eligible, initialize, stop, busy: new WeakSet() }
+      const current = { eligible, initialize, stop }
       this.effect(() => () => {
         stop.abort()
         if (mount === current) mount = undefined
       })
       mount = current
+      // Bind once, even if this driver is unloaded before its registration
+      // finishes. Never transfer an opt-in to a replacement driver.
+      for (const agent of live) {
+        const request = requests.get(agent)
+        if (!request || request.driver) continue
+        request.driver = current
+        if (request.signal) queueMicrotask(() => attach(agent, request))
+      }
     } catch { /* No compatible lifecycle: leave native creation alone. */ }
   })
   ctx.on('agent/pre-step', async ({ agent, turn, signal }, next) => {
     const request = requests.get(agent)
-    requests.delete(agent)
-    if (request && request.turn === turn && request.driver === mount && mount?.eligible.has(agent) && !mount.busy.has(agent)) {
-      const driver = mount
+    if (request) {
       try {
-        driver.busy.add(agent)
-        // The global tool registrations can arrive after the inbox command.
-        const names = reconcile(agent, turn) && listedNames(agent.ctx.get('tools'), agent)
-        if (names && !names.some(n => capabilityOf(n) === 'browser') &&
-            ctx.get('agents').get(agent.id) === agent && ctx.get('browserUse')?.providerName === 'playwright-mcp') {
-          const combined = AbortSignal.any([signal, driver.stop.signal, AbortSignal.timeout(10000)])
-          combined.throwIfAborted()
-          await driver.initialize({ agent, signal: combined })
-          if (mount === driver && !combined.aborted && ctx.get('agents').get(agent.id) === agent && reconcile(agent, turn)) {
-            const visible = listedNames(agent.ctx.get('tools'), agent)
-            if (visible?.some(n => capabilityOf(n) === 'browser')) driver.eligible.delete(agent)
-            else console.warn('[browser-attach] driver returned without visible tools')
-          }
+        if (!request.signal) {
+          if (request.turn !== turn || signal.aborted || (!request.driver && ctx.get('browserUse')?.providerName)) requests.delete(agent)
+          else request.signal = signal
         }
-      } catch { console.warn('[browser-attach] native initialization unavailable; no fallback driver started') }
-      finally { driver.busy.delete(agent) }
+        if (request.driver) await attach(agent, request)
+        else if (request.expiry.aborted || request.signal?.aborted) requests.delete(agent)
+      } catch { requests.delete(agent) }
     }
     return next()
   })
-  return (agent, turn) => {
-    if (mount?.eligible.has(agent)) requests.set(agent, { driver: mount, turn })
+  return (agent, turn, enable) => {
+    const pending = requests.get(agent)
+    if (enable && pending?.ready && pending.driver === mount) return
+    pending?.cancel.abort()
+    requests.delete(agent)
+    if (enable && (!mount || mount.eligible.has(agent))) {
+      requests.set(agent, { driver: mount, turn, expiry: AbortSignal.timeout(120000), cancel: new AbortController() })
+    }
   }
 }
 
@@ -768,10 +795,8 @@ export function mountToolProfiles(ctx, options = {}) {
   }
 
   try {
-    requestBrowser = watchBrowserMount(ctx, (agent, turn) => {
-      if (lastTurn.get(agent) !== turn) return false
+    requestBrowser = watchBrowserMount(ctx, agent => {
       changeCapability(agent, installed.get(agent), { family: 'browser', enable: true })
-      return true
     })
   } catch { /* optional lifecycle */ }
 
@@ -823,13 +848,17 @@ export function mountToolProfiles(ctx, options = {}) {
   const onClaimed = (payload) => {
     try {
       const agent = payload === null || payload === undefined ? undefined : payload.agent
-      if (agent === null || agent === undefined) return
+      if (agent === null || agent === undefined || payload.message?.source?.kind !== 'user') return
       const turn = payload.turn
-      if (Number.isSafeInteger(turn) && turn >= 0 && turn > (lastTurn.get(agent) ?? -1)) {
+      // DSH claims queued notices before the user's message. Only a human
+      // message consumes the turn's opt-in slot; cancellation may follow it.
+      const last = lastTurn.get(agent) ?? -1
+      const command = capabilityCommand(payload.message)
+      const cancelBrowser = command?.family === 'browser' && !command.enable
+      if (Number.isSafeInteger(turn) && turn >= 0 && (turn > last || (turn === last && cancelBrowser))) {
         lastTurn.set(agent, turn)
-        const command = capabilityCommand(payload.message)
         if (command) {
-          if (command.enable && command.family === 'browser') requestBrowser?.(agent, turn)
+          if (command.family === 'browser') requestBrowser?.(agent, turn, command.enable)
           if (!decided.has(agent)) {
             decided.add(agent)
             install(agent, classify(agent, ''))

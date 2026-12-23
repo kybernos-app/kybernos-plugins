@@ -513,6 +513,28 @@ console.log('named tools (a shipped automation calls its one tool by name)')
   assert.deepEqual([...registry.scoped.get(agent)], base, 'history off preserves the built-in session_search')
   assert.equal(layers.get(agent).size, 1)
   ok('explicit capability changes are turn-bound, scoped, reversible and atomic')
+
+  // The pending command can outlive its turn. A driver publishing an inherited
+  // name during initialization must widen only the requesting agent's layer.
+  registry.global.delete(browser)
+  const live = new Map([[agent.id, agent], [other.id, other]])
+  const browserUse = {}
+  host.ctx.get = name => ({ browserUse, agents: { list: () => [...live.values()], get: id => live.get(id) } })[name]
+  const preStep = turn => host.handlers.get('agent/pre-step')({ agent, turn, signal: new AbortController().signal }, () => {})
+  send(19, 'Active Browser Use')
+  await preStep(19)
+  send(20, 'ordinary message')
+  await preStep(20)
+  browserUse.providerName = 'playwright-mcp'
+  const driver = { fiber: { runtime: { name: 'experimental-browser-use-playwright-mcp' } }, effect: fn => fn() }
+  host.handlers.get('internal/listener').call(driver, 'agent/created', async () => registry.global.set(browser, { name: browser }))
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual([...registry.scoped.get(agent)], [...base, browser])
+  assert.deepEqual([...registry.scoped.get(other)], base)
+  send(21, 'Désactive Browser Use')
+  assert.deepEqual([...registry.scoped.get(agent)], base)
+  assert.equal(layers.get(agent).size, 1)
+  ok('late inherited Playwright tools reconcile across turns without altering the control agent')
 }
 
 {
