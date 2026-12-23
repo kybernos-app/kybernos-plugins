@@ -26,7 +26,7 @@ import { can, fieldAccess, grantOf, grantUpdates, isGroup, profileOf, queryRecor
 import { findObject } from './store/catalog.mjs'
 import { planUndo, readHistory } from './history.mjs'
 import { rollbackModule, setModuleState } from './modules/engine.mjs'
-import { MOVE, PRODUCT, VARIANT, adjustStock, countStock, createRow, readProducts } from './modules/stock.mjs'
+import { MOVE, PRODUCT, VARIANT, adjustStock, countStock, createRow, removeRow, restoreRow, readProducts } from './modules/stock.mjs'
 
 /** The most records one answer holds, and what it holds when the caller does not say (a dashboard reads a whole sales file: 50,000 is what an import may load). A caller may ask for fewer with `limit`. */
 export const RECORDS_MAX = 50000
@@ -137,7 +137,7 @@ export function makeApi ({ service, ports = {} }) {
       for (const d of service.list()) {
         const r = service.byId(d.id)
         if (d.archived !== null) {
-          if (r.ok) { try { archived.push({ id: d.id, name: d.name, archived: d.archived, tables: r.db.objects({ all: true }).length, rows: sumRows(r.db) }) } catch (e) { /* a db that fails here is not listed */ } }
+          if (r.ok) { try { archived.push({ id: d.id, name: d.name, archived: d.archived, tables: r.db.objects({ all: true }).length, objects: r.db.objects({ all: true }).map((o) => ({ key: o.key, fields: o.fields.map((f) => ({ key: f.key, ...(f.total === undefined ? {} : { total: f.total }) })) })), rows: sumRows(r.db) }) } catch (e) { /* a db that fails here is not listed */ } }
           continue
         }
         if (!r.ok) { unreadable.push({ id: d.id, name: d.name, error: r.code, message: r.message }); continue }
@@ -279,7 +279,7 @@ export function makeApi ({ service, ports = {} }) {
       switch (a.op) {
         case 'create': { const r = createRow(db, obj.key, plain(a.values) ? a.values : {}, by, sign); return r.ok ? { ok: true, record: shape(r.record) } : fromStore(r) }
         case 'update': { const r = db.update(obj.key, a.id, plain(a.values) ? a.values : {}, by, sign); return r.ok ? { ok: true, record: shape(r.record), applied: r.applied !== false } : fromStore(r) }
-        case 'delete': case 'restore': { const r = db[a.op === 'delete' ? 'remove' : 'restore'](obj.key, a.id, by, sign); return r.ok ? { ok: true, record: shape(r.record), applied: r.applied !== false } : fromStore(r) }
+        case 'delete': case 'restore': { const r = (a.op === 'delete' ? removeRow : restoreRow)(db, obj.key, a.id, by, sign); return r.ok ? { ok: true, record: shape(r.record), applied: r.applied !== false } : fromStore(r) }
         default: return fail('invalid', 'op is create, update, delete or restore')
       }
     },

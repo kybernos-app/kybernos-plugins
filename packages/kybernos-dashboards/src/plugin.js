@@ -870,7 +870,7 @@ function tzDay (ms) {
   const d = new Date(ms)
   return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())
 }
-/** A "when" cell: Paris time, French words ("Aujourd’hui 07:30", "Hier 02:00", "lun. 12 oct. 07:30") — the recette is run in French even when the GUI chrome is in English. */
+/** A "when" cell: Paris time, in the words of the page ("Today 07:30", "Hier 02:00", "lun. 12 oct. 07:30"). */
 function fmtWhen (value, type, now) {
   if (value === '' || value === undefined || value === null) return ''
   if (type !== 'time' && type !== 'date') return String(value)
@@ -885,9 +885,9 @@ function fmtWhen (value, type, now) {
   if (type === 'time') {
     hm = ' ' + parisTimeOf(ms)
   }
-  if (days === 0) return 'Aujourd’hui' + hm
-  if (days === 1) return 'Hier' + hm
-  try { return d.toLocaleDateString('fr-FR', { timeZone: PARIS_TZ, weekday: 'short', day: 'numeric', month: 'short' }) + hm } catch (e) { return model.dayKey(ms) + hm }
+  if (days === 0) return kt('Aujourd’hui', 'Today') + hm
+  if (days === 1) return kt('Hier', 'Yesterday') + hm
+  try { return d.toLocaleDateString(kt('fr-FR', 'en-GB'), { timeZone: PARIS_TZ, weekday: 'short', day: 'numeric', month: 'short' }) + hm } catch (e) { return model.dayKey(ms) + hm }
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -2520,9 +2520,7 @@ const FILTER_FR = {
   'This page never decides: each button opens where you decide': 'Cette page ne décide jamais : chaque bouton ouvre l’endroit où tu décides',
   'The cloud journal keeps 30 days, the first words asked only': 'Le journal du cloud garde 30 jours, seulement les premiers mots demandés',
 }
-// Dates are always French (the recette boards read « Ajouté le : Hier 22:51 » whatever the chrome language is).
-const FORCE_FR = new Set(['Added', 'Changed', 'Added at', 'Changed at'])
-const filterWord = (s) => (FILTER_FR[s] !== undefined ? (FORCE_FR.has(s) ? FILTER_FR[s] : kt(FILTER_FR[s], s)) : s)
+const filterWord = (s) => (FILTER_FR[s] !== undefined ? kt(FILTER_FR[s], s) : s)
 /** The choices made on a dashboard's filters, remembered per dashboard and per browser. */
 const filterChoices = {
   get (id) { try { const v = JSON.parse(window.localStorage.getItem('kybernos.dashboards.filters.' + id) || '{}'); return v !== null && typeof v === 'object' ? v : {} } catch (e) { return {} } },

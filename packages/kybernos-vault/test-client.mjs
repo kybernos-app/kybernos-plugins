@@ -303,7 +303,7 @@ const visible = (root, text) => pageText(root).includes(text)
 console.log('── the page against the real routes and Hands ──')
 await withVault((dir) => fileKeyStore(join(dir, 'key')), 'file', async (dir) => {
   const root = await page()
-  ok('an empty vault says so, offers the four kinds, and the key banner tells the file key is a limited protection', by(root, { 'data-kb': 'vault-empty' }).length === 1 && by(root, { 'data-act': 'new' }).length === 4 && visible(root, 'Limited protection'))
+  ok('an empty vault says so, offers the four kinds, and the key banner says where the key is kept', by(root, { 'data-kb': 'vault-empty' }).length === 1 && by(root, { 'data-act': 'new' }).length === 4 && visible(root, 'Basic protection'))
   ok('the help (i) is there, with the documentation link inside', by(root, { 'data-kb': 'vault-help' }).length === 1)
   ok('a link to the documentation is on the page even without the (i)', by(root, { 'data-kb': 'vault-doclink' }).length === 1)
   await click(root, { 'data-kb': 'vault-help' })

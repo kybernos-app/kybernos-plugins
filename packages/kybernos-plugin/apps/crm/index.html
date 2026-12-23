@@ -103,21 +103,6 @@ a:hover { text-decoration: underline; }
   font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 999px;
   background: var(--warn-soft); color: var(--warn);
 }
-.sidebar-foot {
-  margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border);
-  display: flex; flex-direction: column; gap: 8px;
-}
-.pill-info {
-  display: inline-flex; align-items: center; justify-content: space-between; gap: 6px;
-  padding: 6px 9px; border-radius: 8px; background: var(--surface-2);
-  border: 1px solid var(--border); font-size: 11.5px; color: var(--ink-2);
-  cursor: pointer; position: relative;
-}
-.pill-info:hover { border-color: var(--border-strong); color: var(--ink); }
-.info-dot {
-  width: 15px; height: 15px; border-radius: 50%; border: 1px solid var(--border-strong);
-  display: inline-grid; place-items: center; font-size: 10px; font-weight: 700; color: var(--ink-3);
-}
 
 /* Main */
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -415,14 +400,6 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
 }
 .field input:focus, .field select:focus { border-color: var(--accent); }
 
-.popover {
-  position: fixed; z-index: 70; max-width: 270px; padding: 10px 12px;
-  border-radius: 9px; background: var(--surface); border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-lg); font-size: 12px; color: var(--ink-2); display: none;
-}
-.popover.open { display: block; }
-.popover strong { color: var(--ink); display: block; margin-bottom: 3px; }
-
 .toast {
   position: fixed; bottom: 18px; right: 18px; z-index: 80;
   max-width: 360px; padding: 11px 14px; border-radius: 10px;
@@ -431,14 +408,6 @@ tbody tr:hover .row-actions, tbody tr:focus-within .row-actions { opacity: 1; }
 }
 .toast.open { display: flex; }
 
-/* Tooltip */
-[data-tip] { position: relative; }
-[data-tip]:hover::after {
-  content: attr(data-tip);
-  position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
-  padding: 4px 8px; border-radius: 6px; background: var(--ink); color: var(--bg);
-  font-size: 11px; white-space: nowrap; pointer-events: none; z-index: 50;
-}
 
 .empty { padding: 32px; text-align: center; color: var(--ink-3); }
 
@@ -512,7 +481,6 @@ body { font-size: 15px; overflow: hidden; }
 .hs { font-size: 12.5px; color: var(--ink-2); }
 .tile.hero .spark { align-self: flex-end; flex-shrink: 0; }
 .lfoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding: 0 4px; font-size: 13px; color: var(--ink-3); }
-.lfoot .theme-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--ink-2); cursor: pointer; font-size: 13px; }
 .lnow { margin-bottom: 10px; }
 /* The Dashboard page's two views: Kaby's activity (a dashboard Kybernos draws over .dash-slot) and the CRM's own tiles */
 .dtabs { margin-bottom: 12px; }
@@ -743,6 +711,14 @@ body { font-size: 15px; overflow: hidden; }
   .rec-head.person { grid-template-columns: 56px 1fr; }
   .rec-ava { width: 56px; height: 56px; font-size: 19px; }
 }
+.notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 12px 16px 0; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); font-size: 13px; color: var(--ink-2); }
+.notice > span { flex: 1 1 260px; }
+.notice b { color: var(--ink); }
+.notice.warn { border-color: color-mix(in srgb, #b45309 45%, var(--border)); background: color-mix(in srgb, #b45309 8%, var(--surface)); }
+.badge.example { background: var(--surface-2); color: var(--ink-2); font-weight: 500; }
+.btn-danger { background: #c2362b; border-color: #c2362b; color: #fff; }
+.confirm-text { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
+.lretry { display: flex; justify-content: center; }
 </style>
 </head>
 <body>
@@ -786,7 +762,7 @@ body { font-size: 15px; overflow: hidden; }
       <div class="brand-mark">K</div>
       <div>
         <div class="brand-name">Kybernos CRM</div>
-        <div class="brand-sub js-sync-status" id="sync-status"><span class="sync-dot"></span>Local workspace</div>
+        <div class="brand-sub js-sync-status" id="sync-status"><span class="sync-dot"></span>Loading…</div>
       </div>
     </div>
     <nav class="nav" aria-label="Main navigation">
@@ -808,15 +784,7 @@ body { font-size: 15px; overflow: hidden; }
         <span class="nav-badge" id="inbox-badge">0</span>
       </button>
     </nav>
-    <div class="sidebar-foot">
-      <button type="button" class="pill-info" data-popover="cloud" data-tip="Hosted on your Cloud Computer">
-        <span>Cloud Computer</span><span class="info-dot">i</span>
-      </button>
-      <button type="button" class="pill-info" data-popover="approval" data-tip="Outbound actions need your OK">
-        <span>Approval-gated</span><span class="info-dot">i</span>
-      </button>
-      <button type="button" class="pill-info theme-toggle" data-tip="Switch light / dark theme"><span>Theme</span></button>
-    </div>
+
   </aside>
 
   <div class="main">
@@ -825,10 +793,11 @@ body { font-size: 15px; overflow: hidden; }
       <h1 id="page-title">Dashboard</h1>
       <input class="lsearch" id="q-input" type="search" enterkeyhint="search" autocomplete="off" aria-label="Search">
       <button type="button" class="iconbtn" id="search-btn" aria-label="Search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></button>
-      <button type="button" class="iconbtn" id="sync-assets-btn" aria-label="Sync calls and emails" title="Sync live calls and emails from your Kybernos workspace"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="lbl">Sync Calls &amp; Emails</span></button>
+      <button type="button" class="iconbtn" id="sync-assets-btn" aria-label="Sync calls and emails" title="Fetch the latest calls and emails"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="lbl">Sync Calls &amp; Emails</span></button>
       <button type="button" class="iconbtn" id="primary-cta" aria-label="New contact" title="New contact"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span class="lbl">New contact</span></button>
     </header>
     <div class="scroll" id="scroll">
+      <div id="notice"></div>
       <main class="content" id="view"></main>
     </div>
   </div>
@@ -839,9 +808,6 @@ body { font-size: 15px; overflow: hidden; }
   <div class="modal" id="modal-body"></div>
 </div>
 
-<!-- Info Popover -->
-<div class="popover" id="popover"></div>
-
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
@@ -850,67 +816,88 @@ body { font-size: 15px; overflow: hidden; }
 
 <script>
 (() => {
-  const STORE_KEY = 'kybernos_crm_v2';
-  const THEME_KEY = 'kybernos_crm_theme';
   const DAY_MS = 86400000;
+  const FR = document.documentElement.getAttribute('data-kb-lang') === 'fr';
+  const LOCALE = FR ? 'fr-FR' : undefined;
   const STAGES = ['Lead', 'Qualified', 'Proposal', 'Customer'];
 
-  function buildSeed() {
-    const now = Date.now();
-    const isoAgo = (daysAgo, hour, min) => {
-      const d = new Date(now - daysAgo * DAY_MS);
-      d.setHours(hour || 10, min || 0, 0, 0);
-      return d.toISOString();
-    };
-    return {
-      companies: [
-        { id: 'co_helios', name: 'Helios Design', domain: 'heliosdesign.io', industry: 'Product Studio', workspaceLine: '+44 20 7946 0200', size: '45 people', location: 'London', arr: 48000 },
-        { id: 'co_apex', name: 'Apex Logistics', domain: 'apexlogistics.com', industry: 'Supply Chain', workspaceLine: '+1 312-555-0100', size: '210 people', location: 'Chicago', arr: 112000 },
-        { id: 'co_nordic', name: 'Nordic Cloud', domain: 'nordiccloud.net', industry: 'Infrastructure', workspaceLine: '+46 8 555 0100', size: '90 people', location: 'Stockholm', arr: 84000 },
-        { id: 'co_meridian', name: 'Meridian Labs', domain: 'meridianlabs.ai', industry: 'Biotech SaaS', workspaceLine: '+1 617-555-0100', size: '64 people', location: 'Boston', arr: 66000 }
-      ],
-      contacts: [
-        { id: 'ct_1', name: 'Claire Bennett', role: 'VP Operations', companyId: 'co_apex', email: 'claire@apexlogistics.com', phone: '+1 312-555-0148', stage: 'Proposal', dealValue: 64000, agent: 'Kaby Sales', needsAction: true, lastTouch: '12m ago' },
-        { id: 'ct_2', name: 'Marcus Lindholm', role: 'Head of Platform', companyId: 'co_nordic', email: 'marcus@nordiccloud.net', phone: '+46 8 555 0192', stage: 'Qualified', dealValue: 42000, agent: 'Kaby Sales', needsAction: true, lastTouch: '41m ago' },
-        { id: 'ct_3', name: 'Hannah Okafor', role: 'Design Director', companyId: 'co_helios', email: 'hannah@heliosdesign.io', phone: '+44 20 7946 0211', stage: 'Customer', dealValue: 48000, agent: 'Kaby Desk', needsAction: false, lastTouch: '3h ago' },
-        { id: 'ct_4', name: 'David Chen', role: 'CTO', companyId: 'co_meridian', email: 'david@meridianlabs.ai', phone: '+1 617-555-0183', stage: 'Proposal', dealValue: 55000, agent: 'Kaby Sales', needsAction: true, lastTouch: '5h ago' },
-        { id: 'ct_5', name: 'Sofia Alvarez', role: 'Procurement Lead', companyId: 'co_apex', email: 'sofia@apexlogistics.com', phone: '+1 312-555-0199', stage: 'Lead', dealValue: 28000, agent: 'Kaby Sales', needsAction: false, lastTouch: '1d ago' },
-        { id: 'ct_6', name: 'Liam Gallagher', role: 'Engineering Manager', companyId: 'co_nordic', email: 'liam@nordiccloud.net', phone: '+46 8 555 0134', stage: 'Customer', dealValue: 36000, agent: 'Kaby Desk', needsAction: false, lastTouch: '2d ago' }
-      ],
-      activities: [
-        { id: 'act_1', contactId: 'ct_1', companyId: 'co_apex', type: 'call', direction: 'Inbound', time: 'Today, 10:18', createdAt: isoAgo(0, 10, 18), duration: '02:44', freq: 440, responseMinutes: 8, body: 'Asked about SOC 2 report and annual billing discount for 80 seats.', summary: 'Kaby summary: Ready to sign if security pack and 10% annual terms arrive by Friday.', unhandled: true },
-        { id: 'act_2', contactId: 'ct_2', companyId: 'co_nordic', type: 'sms', direction: 'Inbound', time: 'Today, 09:45', createdAt: isoAgo(0, 9, 45), responseMinutes: 11, body: 'Can we move tomorrow\'s technical walkthrough to 14:00 CET?', summary: 'Kaby draft ready: Propose 14:00 CET and attach calendar invite.', unhandled: true },
-        { id: 'act_3', contactId: 'ct_4', companyId: 'co_meridian', type: 'email', direction: 'Inbound', time: 'Today, 08:30', createdAt: isoAgo(0, 8, 30), responseMinutes: 15, body: 'Subject: Sandbox API limits — Could you confirm webhook retry windows before we finalize?', summary: 'Kaby draft ready: Explain 5x exponential backoff over 24h.', unhandled: true },
-        { id: 'act_4', contactId: 'ct_3', companyId: 'co_helios', type: 'call', direction: 'Outbound', time: 'Yesterday, 16:10', createdAt: isoAgo(1, 16, 10), duration: '04:12', freq: 523, responseMinutes: 12, body: 'Quarterly check-in on workspace seats and custom templates.', summary: 'Kaby summary: Team happy; interested in adding 12 contractor seats next quarter.', unhandled: false },
-        { id: 'act_5', contactId: 'ct_1', companyId: 'co_apex', type: 'email', direction: 'Outbound', time: 'Yesterday, 11:20', createdAt: isoAgo(1, 11, 20), responseMinutes: 18, body: 'Sent updated enterprise order form with multi-region hosting addendum.', summary: 'Kaby draft approved: Order form sent with DPA annex.', unhandled: false },
-        { id: 'act_6', contactId: 'ct_5', companyId: 'co_apex', type: 'note', direction: 'Internal', time: '2 days ago', createdAt: isoAgo(2, 15, 0), body: 'Procurement cycle closes on the 25th; align legal review with Claire.', summary: '', unhandled: false },
-        { id: 'act_7', contactId: 'ct_6', companyId: 'co_nordic', type: 'sms', direction: 'Outbound', time: '2 days ago', createdAt: isoAgo(2, 11, 40), responseMinutes: 9, body: 'Confirmed SSO metadata XML was applied in staging.', summary: 'Kaby draft approved: Confirmed staging SAML assertion.', unhandled: false },
-        { id: 'act_8', contactId: 'ct_4', companyId: 'co_meridian', type: 'email', direction: 'Outbound', time: '3 days ago', createdAt: isoAgo(3, 14, 15), responseMinutes: 19, body: 'Shared HIPAA BAA checklist and EU data residency architecture sheet.', summary: 'Kaby draft approved: Sent security and residency pack.', unhandled: false },
-        { id: 'act_9', contactId: 'ct_2', companyId: 'co_nordic', type: 'call', direction: 'Outbound', time: '3 days ago', createdAt: isoAgo(3, 10, 5), duration: '05:18', freq: 494, responseMinutes: 14, body: 'Architecture discovery call covering SSO, audit logs, and custom agents.', summary: 'Kaby summary: Needs Okta SAML and role-based workspace isolation.', unhandled: false },
-        { id: 'act_10', contactId: 'ct_3', companyId: 'co_helios', type: 'email', direction: 'Inbound', time: '4 days ago', createdAt: isoAgo(4, 13, 22), responseMinutes: 16, body: 'Requested invoice copy for finance and seat usage breakdown.', summary: 'Kaby draft approved: Sent PDF invoice and seat export.', unhandled: false },
-        { id: 'act_11', contactId: 'ct_5', companyId: 'co_apex', type: 'sms', direction: 'Inbound', time: '4 days ago', createdAt: isoAgo(4, 9, 50), responseMinutes: 10, body: 'Do you support PO-based invoicing on annual enterprise plans?', summary: 'Kaby draft approved: Confirmed Net-30 PO invoicing.', unhandled: false },
-        { id: 'act_12', contactId: 'ct_1', companyId: 'co_apex', type: 'email', direction: 'Inbound', time: '5 days ago', createdAt: isoAgo(5, 17, 5), responseMinutes: 21, body: 'Shared redlines on MSA section 8 (liability cap).', summary: 'Kaby summary: Flagged 2x annual fee cap request for legal review.', unhandled: false },
-        { id: 'act_13', contactId: 'ct_6', companyId: 'co_nordic', type: 'call', direction: 'Inbound', time: '6 days ago', createdAt: isoAgo(6, 11, 30), duration: '03:05', freq: 392, responseMinutes: 13, body: 'Verified staging webhook delivery and rate-limit headers.', summary: 'Kaby summary: Staging integration green; ready for production cutover.', unhandled: false }
-      ]
-    };
+  // French: the page is written in English; what it draws is put in French as it is drawn, text by text, never inside what the person or Kaby wrote (class « u »).
+  const FR_WORDS = {
+    'Dashboard': 'Tableau de bord', 'Contacts': 'Contacts', 'Companies': 'Entreprises', 'Activities': 'Activités', 'Inbox': 'À traiter', 'Changes': 'Modifications', 'Contact': 'Contact', 'Company': 'Entreprise', 'Kaby activity': 'Activité de Kaby',
+    'Back': 'Retour', 'Search': 'Rechercher', 'Close': 'Fermer', 'Close search': 'Fermer la recherche', 'Back to the list': 'Retour à la liste', 'Back to the dashboard': 'Retour au tableau de bord', 'Main navigation': 'Navigation',
+    'Search contacts, companies, email': 'Rechercher un contact, une entreprise, un e-mail', 'Search companies, domain, industry': 'Rechercher une entreprise, un site, un secteur', 'Search calls, emails, numbers, transcripts': 'Rechercher un appel, un e-mail, un numéro', 'Search unhandled calls, texts, emails': 'Rechercher dans ce qui reste à traiter',
+    'New contact': 'Nouveau contact', 'New company': 'Nouvelle entreprise', 'Refresh': 'Actualiser', 'Sync Calls & Emails': 'Actualiser appels et e-mails', 'Sync calls and emails': 'Actualiser appels et e-mails', 'Syncing calls and emails': 'Actualisation des appels et e-mails', 'Syncing…': 'Actualisation…', 'Fetch the latest calls and emails': 'Récupérer les derniers appels et e-mails',
+    'Loading…': 'Chargement…', 'Not connected': 'Non connecté', 'Shared with Kaby': 'Partagé avec Kaby', 'Calls and emails up to date': 'Appels et e-mails à jour', 'Try again': 'Réessayer', 'Your CRM could not be loaded': 'Ton CRM n’a pas pu être chargé', 'Open it from Kybernos, or try again.': 'Ouvre-le depuis Kybernos, ou réessaie.',
+    'Your business base is archived.': 'La base de ton entreprise est rangée.', 'The CRM can be read, nothing can be added or changed until it is restored.': 'Le CRM se lit, mais rien ne peut être ajouté ni modifié tant qu’elle n’est pas rétablie.', 'Restore the base': 'Rétablir la base', 'The base is restored. The CRM can be changed again.': 'La base est rétablie. Le CRM se modifie de nouveau.', 'The base could not be restored. Try from the Applications page.': 'La base n’a pas pu être rétablie. Essaie depuis la page Applications.',
+    'The CRM can only be read for now.': 'Le CRM est en lecture seule pour l’instant.', 'Its module is turned off in your business base.': 'Son module est désactivé dans la base de ton entreprise.', 'Your business base cannot be read.': 'La base de ton entreprise ne peut pas être lue.',
+    'Not saved: your business base is archived. Restore it first.': 'Non enregistré : la base de ton entreprise est rangée. Rétablis-la d’abord.', 'Not saved: the CRM module of your business base is turned off.': 'Non enregistré : le module CRM de ta base est désactivé.', 'Not saved: your business base cannot be read.': 'Non enregistré : la base de ton entreprise ne peut pas être lue.', 'Not saved. Try again in a moment.': 'Non enregistré. Réessaie dans un instant.',
+    'Example records are mixed with yours.': 'Des fiches d’exemple sont mêlées aux tiennes.', 'They are invented and marked « Example ». Records you changed are kept.': 'Elles sont inventées et marquées « Exemple ». Celles que tu as modifiées restent.', 'Remove the examples': 'Retirer les exemples', 'Example': 'Exemple', 'Remove the examples?': 'Retirer les exemples ?', 'The example contacts, companies and activities leave the CRM. Your own records stay. You can undo it from Changes.': 'Les contacts, entreprises et activités d’exemple quittent le CRM. Tes propres fiches restent. Tu peux annuler depuis Modifications.', 'Remove': 'Retirer', 'The examples are removed.': 'Les exemples sont retirés.',
+    'Delete': 'Supprimer', 'Delete this contact?': 'Supprimer ce contact ?', 'Contact deleted. Undo it from Changes.': 'Contact supprimé. Tu peux annuler depuis Modifications.', 'Cancel': 'Annuler', 'Save': 'Enregistrer', 'Edit': 'Modifier', 'Edit contact': 'Modifier le contact', 'Edit company': 'Modifier l’entreprise', 'Create contact': 'Créer le contact', 'Create company': 'Créer l’entreprise',
+    'Contact created.': 'Contact créé.', 'Contact updated.': 'Contact modifié.', 'Company created.': 'Entreprise créée.', 'Company updated.': 'Entreprise modifiée.', 'Note added.': 'Note ajoutée.', 'Marked as handled.': 'Marqué comme traité.', 'The chat could not be opened.': 'Le chat n’a pas pu s’ouvrir.',
+    'Your calls and emails are up to date.': 'Tes appels et e-mails sont à jour.', 'Your calls and emails could not be fetched. The records you already have are shown.': 'Tes appels et e-mails n’ont pas pu être récupérés. Les fiches déjà enregistrées sont affichées.',
+    'Full name': 'Nom complet', 'Name': 'Nom', 'Role': 'Fonction', 'Email': 'E-mail', 'Phone': 'Téléphone', 'Stage': 'Étape', 'Deal value (EUR)': 'Montant de l’affaire (€)', 'Annual value (EUR)': 'Valeur annuelle (€)', 'Deal value': 'Montant de l’affaire', 'Annual value': 'Valeur annuelle', 'Assigned agent': 'Agent attribué', '— None —': '— Aucune —', 'Company name': 'Nom de l’entreprise', 'Website': 'Site web', 'Industry': 'Secteur', 'Phone line used with them': 'Ligne utilisée avec eux', 'Location': 'Ville', 'Size': 'Taille', 'Source': 'Origine', 'Last touch': 'Dernier échange', 'Details': 'Détails',
+    'Head of Growth': 'Directrice commerciale', 'Automation': 'Automatisation', 'San Francisco': 'Lyon', 'Alex Rivera': 'Camille Martin', 'alex@company.com': 'camille@entreprise.fr', '+1 415-555-0120': '01 23 45 67 89', '+1 415-555-0100': '01 23 45 67 89', '+1 312-555-0100': '01 23 45 67 89', 'Orion Robotics': 'Atelier Martin', 'orionrobotics.io': 'atelier-martin.fr',
+    'Lead': 'Prospect', 'Qualified': 'Qualifié', 'Proposal': 'Proposition', 'Customer': 'Client', 'Customers': 'Clients', 'All': 'Tous', 'Needs action': 'À relancer', 'All contacts': 'Tous les contacts',
+    'Call back': 'Rappeler', 'Reply': 'Répondre', 'Ask Kaby to call back': 'Demander à Kaby de rappeler', 'Ask Kaby to reply': 'Demander à Kaby de répondre', 'Mark handled': 'Marquer comme traité', 'Open contact': 'Ouvrir le contact', 'Open record': 'Ouvrir la fiche', '+ Create contact': '+ Créer le contact',
+    'No contacts yet': 'Pas encore de contact', 'Add your first contact with the button at the top, or ask Kaby to import your list.': 'Ajoute ton premier contact avec le bouton en haut, ou demande à Kaby d’importer ta liste.', 'No contact matches': 'Aucun contact trouvé', 'No contacts here': 'Aucun contact ici', 'Change the filter to see the others.': 'Change le filtre pour voir les autres.', 'No companies yet': 'Pas encore d’entreprise', 'Add your first company with the button at the top.': 'Ajoute ta première entreprise avec le bouton en haut.', 'No company matches': 'Aucune entreprise trouvée', 'No companies here': 'Aucune entreprise ici', 'Contact not found': 'Contact introuvable', 'Company not found': 'Entreprise introuvable', 'No contacts linked yet.': 'Aucun contact lié pour l’instant.', 'No activity logged yet.': 'Aucune activité pour l’instant.', 'Nothing to handle: every call, text and email has been dealt with.': 'Rien à traiter : tous les appels, SMS et e-mails l’ont été.',
+    'Activity': 'Activité', 'Add an internal note or next step...': 'Ajoute une note interne ou la prochaine étape…', 'Save note': 'Enregistrer la note', 'Timeline': 'Chronologie', 'Unmatched / inbound calls & emails': 'Appels et e-mails sans contact', 'Unmatched / Inbound': 'Sans contact', 'Unmatched': 'Sans contact', 'Agent': 'Agent', 'All agents': 'Tous les agents', 'No agent named': 'Sans agent', 'The agent that handled it': 'L’agent qui s’en est occupé', 'All channels': 'Tous les canaux', 'CALL': 'Appels', 'SMS': 'SMS', 'EMAIL': 'E-mails',
+    '📞 Calls': '📞 Appels', '✉ Email': '✉ E-mail', '💬 SMS': '💬 SMS', '☑ Tasks': '☑ Tâches', '📝 Notes': '📝 Notes', '📞 Call': '📞 Appel', '☑ Task': '☑ Tâche', '📝 Note': '📝 Note', 'Inbound': 'Reçu', 'Outbound': 'Envoyé', 'Internal': 'Interne', 'Caller': 'Appelant', 'completed': 'terminé', 'Completed': 'Terminé', 'sent': 'envoyé', 'Sent': 'Envoyé', 'delivered': 'remis', 'Delivered': 'Remis', 'received': 'reçu', 'Received': 'Reçu', 'answered': 'répondu', 'queued': 'en attente', 'pending': 'en attente', 'missed': 'manqué', 'Missed': 'Manqué', 'failed': 'échoué', 'Failed': 'Échoué', 'Unknown': 'Inconnu', 'Unknown sender': 'Expéditeur inconnu', 'No audio recording': 'Pas d’enregistrement', 'Loading audio…': 'Chargement de l’audio…', 'Recording is still processing or unavailable for this call.': 'L’enregistrement n’est pas encore prêt, ou pas disponible pour cet appel.',
+    'Open pipeline': 'Affaires en cours', 'Open deals': 'Affaires en cours', 'Avg response': 'Réponse moyenne', 'Kaby draft rate': 'Résumés par Kaby', 'Touchpoints': 'Échanges', 'calls, SMS and emails logged': 'appels, SMS et e-mails', '7-day activity': 'Activité sur 7 jours', '7-day stacked activity chart': 'Activité sur 7 jours', 'Calls, texts and emails of the past 7 days': 'Appels, SMS et e-mails des 7 derniers jours', 'Calls': 'Appels', 'Channel share': 'Répartition par canal', 'Channel share donut chart': 'Répartition par canal', 'events': 'échanges', 'Pipeline by stage': 'Affaires par étape', 'What the open deals are worth, stage by stage': 'Ce que valent les affaires, étape par étape', 'Mon': 'Lun', 'Tue': 'Mar', 'Wed': 'Mer', 'Thu': 'Jeu', 'Fri': 'Ven', 'Sat': 'Sam', 'Sun': 'Dim',
+    'You': 'Toi', 'Sync': 'Synchronisation', 'Other': 'Autre', 'Undo': 'Annuler', 'Restore': 'Rétablir', 'Undone': 'Annulé', 'Done.': 'C’est fait.', 'What changed in your CRM': 'Ce qui a changé dans ton CRM', 'Every write by Kaby, by you or by a sync. Undo puts a record back to how it was; it is refused if the record was edited since, never forced.': 'Chaque modification faite par Kaby, par toi ou par la synchronisation. « Annuler » remet la fiche comme avant, sauf si elle a été modifiée depuis.', 'Loading changes…': 'Chargement des modifications…', 'Nothing yet': 'Rien pour l’instant', 'Changes made by Kaby, by you or by a sync show up here, one by one, each with an Undo button.': 'Les modifications de Kaby, les tiennes et celles de la synchronisation s’affichent ici, chacune avec un bouton Annuler.', 'Show older changes': 'Voir les plus anciennes', 'The change history lives in your Kybernos workspace. Open this CRM from Kybernos to see it.': 'L’historique se consulte depuis Kybernos.', 'Kaby\'s change history': 'Historique de Kaby',
+    'That record was changed after this change, so putting it back would overwrite the newer edit. Nothing was changed.': 'Cette fiche a été modifiée depuis : l’annulation effacerait la modification plus récente. Rien n’a changé.', 'That change was already undone.': 'Cette modification est déjà annulée.', 'A sync run cannot be undone: the next sync would bring its events back.': 'Une synchronisation ne s’annule pas : la suivante ramènerait ses éléments.', 'That change is no longer in the history.': 'Cette modification n’est plus dans l’historique.', 'That history entry is damaged. Nothing was changed.': 'Cette ligne de l’historique est abîmée. Rien n’a changé.', 'Could not undo that change. Nothing was changed.': 'L’annulation n’a pas pu se faire. Rien n’a changé.',
+    'List': 'Liste', 'Cards': 'Cartes', 'Board': 'Tableau', 'Calendar': 'Calendrier', 'Map': 'Carte', 'Fields': 'Champs', 'Filter': 'Filtre', 'Sort': 'Tri', 'Ascending': 'Croissant', 'Descending': 'Décroissant', 'Add a sort': 'Ajouter un tri', 'Add a condition': 'Ajouter une condition', 'Rows come in the order they were added.': 'Les lignes suivent l’ordre d’ajout.', 'Every row is shown.': 'Toutes les lignes sont affichées.', 'Where': 'Où', 'and': 'et', 'or': 'ou', 'Today': 'Aujourd’hui', 'Previous month': 'Mois précédent', 'Next month': 'Mois suivant', 'Untitled': 'Sans titre', 'Yes': 'Oui', 'No': 'Non',
+    'contains': 'contient', 'does not contain': 'ne contient pas', 'is': 'est', 'is not': 'n’est pas', 'is empty': 'est vide', 'is not empty': 'n’est pas vide', 'is before': 'est avant', 'is after': 'est après', 'is checked': 'est coché', 'is not checked': 'n’est pas coché', 'has': 'comprend', 'has not': 'ne comprend pas',
+    'Nothing matches': 'Aucun résultat', 'No rows yet': 'Aucune ligne pour l’instant', 'Change the filter of this view.': 'Change le filtre de cette vue.', 'Ask Kaby to add some, or add one with the + button.': 'Demande à Kaby d’en ajouter, ou utilise le bouton +.', 'The rows could not be read': 'Les lignes n’ont pas pu être lues', 'Try Refresh.': 'Essaie d’actualiser.', 'This table is not in your base any more': 'Cette table n’est plus dans ta base', 'This row opens from the Applications page.': 'Cette ligne s’ouvre depuis la page Applications.', 'No row has a place yet': 'Aucune ligne n’a encore de lieu', 'Fill in the latitude and the longitude of a row to see it here.': 'Renseigne la latitude et la longitude d’une ligne pour la voir ici.', 'Loading the map…': 'Chargement de la carte…', 'This board has no choice field to make its columns': 'Ce tableau n’a pas de champ de choix pour faire ses colonnes', 'This calendar has no date field': 'Ce calendrier n’a pas de champ de date', 'Just now': 'À l’instant', 'Yesterday': 'Hier'
+  };
+  const n1 = (n, one, many) => n + ' ' + (Number(n) < 2 ? one : many);
+  const FR_FORMS = [
+    [/^(\d+) open deals?(.*) won$/, (m, n, rest) => n1(n, 'affaire en cours', 'affaires en cours') + rest + ' gagnés'],
+    [/^(\d+) contacts?$/, (m, n) => n1(n, 'contact', 'contacts')], [/^(\d+) companies$/, (m, n) => n1(n, 'entreprise', 'entreprises')], [/^(\d+) rows?$/, (m, n) => n1(n, 'ligne', 'lignes')], [/^(\d+) rows? · updating…$/, (m, n) => n1(n, 'ligne', 'lignes') + ' · mise à jour…'],
+    [/^(\d+) timed interactions$/, (m, n) => n1(n, 'échange mesuré', 'échanges mesurés')], [/^(\d+)\/(\d+) drafted$/, (m, a, b) => a + ' sur ' + b], [/^(\d+) touchpoints logged$/, (m, n) => n1(n, 'échange', 'échanges')],
+    [/^(\d+) shown · (\d+) synced$/, (m, a, b) => n1(a, 'affichée', 'affichées') + ' · ' + n1(b, 'synchronisée', 'synchronisées')], [/^Unmatched \/ Inbound \((\d+)\)$/, (m, n) => 'Sans contact (' + n + ')'],
+    [/^New calls and emails: (\d+)\.$/, (m, n) => 'Nouveaux appels et e-mails : ' + n + '.'], [/^(.+) leaves the CRM\. You can undo it from Changes\.$/, (m, x) => x + ' quitte le CRM. Tu peux annuler depuis Modifications.'],
+    [/^(Show|Hide) transcript \((\d+) turns?\) (.)$/, (m, w, n, c) => (w === 'Show' ? 'Lire' : 'Masquer') + ' la transcription (' + n1(n, 'réplique', 'répliques') + ') ' + c], [/^▶ Play recording(.*)$/, (m, x) => '▶ Écouter' + x], [/^No audio recording · (.*)$/, (m, x) => 'Pas d’enregistrement · ' + x],
+    [/^Also changed (\d+) related records?\.$/, (m, n) => 'A aussi modifié ' + n1(n, 'fiche liée', 'fiches liées') + '.'], [/^Done\. (\d+) related record\(s\) were edited since.*$/, (m, n) => 'C’est fait. ' + n1(n, 'fiche liée modifiée', 'fiches liées modifiées') + ' depuis, laissée(s) telle(s) quelle(s).'],
+    [/^Synced (\d+) workspace events?: (\d+) new, (\d+) updated.*$/, (m, n, x, y) => n1(n, 'appel ou e-mail récupéré', 'appels et e-mails récupérés') + ' : ' + n1(x, 'nouveau', 'nouveaux') + ', ' + n1(y, 'mis à jour', 'mis à jour')],
+    [/^(Created|Updated|Deleted|Undid|Synced|Added|Removed)\b(.*)$/, (m, w, x) => ({ Created: 'Créé', Updated: 'Modifié', Deleted: 'Supprimé', Undid: 'Annulation', Synced: 'Synchronisé', Added: 'Ajouté', Removed: 'Retiré' })[w] + x.replace(/^ (contact|company|activity)\b/, (y, k) => ' : ' + ({ contact: 'contact', company: 'entreprise', activity: 'activité' })[k])],
+    [/^Fields shown in « (.*) »$/, (m, x) => 'Champs affichés dans « ' + x + ' »'], [/^Ask Kaby to call back (.+)$/, (m, x) => 'Demander à Kaby de rappeler ' + x], [/^(\d+)m ago$/, (m, n) => 'il y a ' + n + ' min'], [/^(\d+)h ago$/, (m, n) => 'il y a ' + n + ' h'], [/^(\d+)d ago$/, (m, n) => 'il y a ' + n + ' j'],
+    [/^(Lead|Qualified|Proposal|Customer|Calls|SMS|Email|Contacts|Companies|Customers|Activities|Inbox|Changes|Mon|Tue|Wed|Thu|Fri|Sat|Sun)( ·|:) (.*)$/, (m, w, sep, x) => (FR_WORDS[w] || w) + (sep === ':' ? ' :' : sep) + ' ' + x.replace(/\bto handle$/, 'à traiter').replace(/\bneed action$/, 'à relancer').replace(/\bcustomers$/, 'clients').replace(/\bcompanies$/, 'entreprises').replace(/\bevents?\b/, 'échanges').replace(/\bchanges by Kaby$/, 'modifications de Kaby').replace(/Calls: /, 'Appels : ').replace(/Email: /, 'E-mails : ').replace(/Total: /, 'Total : ')]
+  ];
+  function inFrench(text) {
+    const t = text.replace(/\s+/g, ' ').trim();
+    if (t === '') return text;
+    let out = Object.prototype.hasOwnProperty.call(FR_WORDS, t) ? FR_WORDS[t] : null;
+    for (let i = 0; out === null && i < FR_FORMS.length; i++) if (FR_FORMS[i][0].test(t)) out = t.replace(FR_FORMS[i][0], FR_FORMS[i][1]);
+    return out === null || out === t ? text : text.match(/^\s*/)[0] + out + text.match(/\s*$/)[0];
+  }
+  function putInFrench(root) {
+    if (root.nodeType === 3) { if (!root.parentElement || !root.parentElement.closest('.u, script, style, textarea')) { const f = inFrench(root.data); if (f !== root.data) root.data = f; } return; }
+    if (root.nodeType !== 1) return;
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) putInFrench(n);
+    for (const el of [root, ...root.querySelectorAll('[title],[placeholder],[aria-label],[data-chart-tip]')]) for (const a of ['title', 'placeholder', 'aria-label', 'data-chart-tip']) { const v = el.getAttribute(a); if (v) { const f = inFrench(v); if (f !== v) el.setAttribute(a, f); } }
+  }
+  if (FR) {
+    document.documentElement.lang = 'fr';
+    putInFrench(document.body);
+    new MutationObserver((list) => { for (const m of list) { if (m.type === 'childList') m.addedNodes.forEach(putInFrench); else putInFrench(m.target); } })
+      .observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['title', 'placeholder', 'aria-label', 'data-chart-tip'] });
   }
 
-  function loadLocalState() {
-    try {
-      const raw = localStorage.getItem(STORE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.contacts) && Array.isArray(parsed.companies) && Array.isArray(parsed.activities)) {
-          return parsed;
-        }
-      }
-    } catch (e) {}
-    return buildSeed();
-  }
-
-  let db = loadLocalState();
-  function saveLocalState() {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); } catch (e) {}
+  // The records come from Kybernos, asked when the page opens: nothing is invented and nothing is kept in the browser.
+  let db = { contacts: [], companies: [], activities: [] };
+  let loaded = false;      // the first answer is in
+  let loadError = '';
+  let held = null;         // why nothing can be written now: 'base_archived', 'base_off', 'base_unreadable' or null
+  let samples = { contacts: new Set(), companies: new Set(), activities: new Set() }; // the sample records of an older version, still as they were shipped
+  const isList = (d) => Boolean(d && Array.isArray(d.contacts) && Array.isArray(d.companies) && Array.isArray(d.activities));
+  function takeData(d) {
+    if (!isList(d)) return false;
+    db = { contacts: d.contacts, companies: d.companies, activities: d.activities };
+    if (d.samples && typeof d.samples === 'object') samples = { contacts: new Set(d.samples.contacts || []), companies: new Set(d.samples.companies || []), activities: new Set(d.samples.activities || []) };
+    if (d.held !== undefined) held = d.held || null;
+    loaded = true; loadError = '';
+    return true;
   }
 
   // ── Live Kybernos postMessage Bridge ──────────────────────────────────────
@@ -963,26 +950,17 @@ body { font-size: 15px; overflow: hidden; }
     }
   }
 
-  async function initLiveSync() {
-    if (!window.parent || window.parent === window) return;
+  async function reload() {
     try {
-      const data = await bridgeCall('crm:load', {}, 10000);
-      if (data && Array.isArray(data.contacts) && Array.isArray(data.companies) && Array.isArray(data.activities)) {
-        db = { contacts: data.contacts, companies: data.companies, activities: data.activities };
-        bridgeActive = true;
-        if (data.assetSync && typeof data.assetSync === 'object') {
-          assetSync.live = Boolean(data.assetSync.live);
-          assetSync.synced = Number(data.assetSync.synced || 0);
-          assetSync.error = data.assetSync.error || null;
-        }
-        saveLocalState();
-        updateSyncBadge();
-        render();
-      }
+      if (!takeData(await bridgeCall('crm:load', {}, 15000))) throw new Error('bad_json');
+      bridgeActive = true;
     } catch (e) {
       bridgeActive = false;
-      updateSyncBadge();
+      loadError = String(e && e.message || 'unavailable');
     }
+    updateSyncBadge();
+    render();
+    return bridgeActive;
   }
 
   async function triggerAssetsSync(opts) {
@@ -991,40 +969,24 @@ body { font-size: 15px; overflow: hidden; }
     assetSync.syncing = true;
     updateSyncBadge();
     try {
-      let res = null;
-      if (window.parent && window.parent !== window) {
-        res = await bridgeCall('crm:syncAssets', { limit: 50 }, 12000);
-      } else {
-        const r = await fetch('/kybernos/crm/sync-assets', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'content-type': 'application/json', accept: 'application/json' },
-          body: JSON.stringify({ limit: 50 })
-        });
-        res = await r.json();
-      }
-      if (res && Array.isArray(res.contacts) && Array.isArray(res.companies) && Array.isArray(res.activities)) {
-        db = { contacts: res.contacts, companies: res.companies, activities: res.activities };
-        bridgeActive = true;
-        saveLocalState();
-      }
+      const res = await bridgeCall('crm:syncAssets', { limit: 50 }, 12000);
+      if (takeData(res)) bridgeActive = true;
       assetSync.live = Boolean(res && !res.offline);
       assetSync.synced = Number((res && res.synced) || 0);
       assetSync.error = res && res.offline ? (res.error || 'offline') : null;
       if (!silent) {
         if (res && res.offline) {
-          showToast(res.message || 'Cloud sync offline — showing local CRM data.');
+          showToast('Your calls and emails could not be fetched. The records you already have are shown.');
         } else {
           const added = Number((res && res.added) || 0);
-          const total = Number((res && res.synced) || 0);
           showToast(added > 0
-            ? `Synced ${total} live events (${added} new calls/emails added).`
-            : `Synced ${total} live calls & emails — everything is up to date.`);
+            ? 'New calls and emails: ' + added + '.'
+            : 'Your calls and emails are up to date.');
         }
       }
     } catch (e) {
       assetSync.error = String(e && e.message ? e.message : 'sync_failed');
-      if (!silent) showToast('Could not reach Kybernos workspace sync (offline mode).');
+      if (!silent) showToast('Your calls and emails could not be fetched. The records you already have are shown.');
     } finally {
       assetSync.syncing = false;
       updateSyncBadge();
@@ -1032,24 +994,38 @@ body { font-size: 15px; overflow: hidden; }
     }
   }
 
-  async function syncMutation(action, payload) {
-    saveLocalState();
-    if (!bridgeActive) return;
+  const SAVE_ERRORS = {
+    base_archived: 'Not saved: your business base is archived. Restore it first.',
+    base_off: 'Not saved: the CRM module of your business base is turned off.',
+    base_unreadable: 'Not saved: your business base cannot be read.'
+  };
+  // One write, asked to Kybernos before anything is shown as done: true once it is kept. A refusal says why, and the page shows the records as they really are.
+  async function save(action, payload) {
     try {
       const res = await bridgeCall(action, payload);
-      if (res && res.data && Array.isArray(res.data.contacts) && Array.isArray(res.data.companies) && Array.isArray(res.data.activities)) {
-        db = { contacts: res.data.contacts, companies: res.data.companies, activities: res.data.activities };
-        saveLocalState();
-        render();
-      }
+      if (!takeData(res && res.data)) throw new Error('bad_json');
+      return true;
     } catch (e) {
-      showToast('Saved locally (sync pending).');
+      const code = String(e && e.message || '');
+      if (SAVE_ERRORS[code]) held = code;
+      showToast(SAVE_ERRORS[code] || 'Not saved. Try again in a moment.');
+      return false;
     }
+  }
+  // A form is kept open, with what was typed, until its record is saved.
+  async function saveForm(form, action, payload, done) {
+    const btn = form.querySelector('button[type=submit]');
+    if (btn && btn.disabled) return;
+    if (btn) btn.disabled = true;
+    const ok = await save(action, payload);
+    if (btn) btn.disabled = false;
+    if (ok) done();
+    else renderNotice();
   }
 
   const ui = {
     page: 'dashboard',
-    dashTab: 'kaby', // the Dashboard page: 'kaby' (Kaby's activity, drawn by Kybernos) or 'crm' (the tiles)
+    dashTab: 'crm', // the Dashboard page: 'crm' (the tiles) or 'kaby' (Kaby's activity, drawn by Kybernos)
     recordType: null, // 'contact' | 'company' | null
     recordId: null,
     editingContact: false,
@@ -1071,7 +1047,6 @@ body { font-size: 15px; overflow: hidden; }
 
   // ── Changes: the CRM's change journal, with Undo ─────────────────────────────
   // Kybernos keeps one entry for every write to the CRM (Kaby's, yours, a sync's). This page lists them and puts one back with Undo.
-  // Inside Kybernos the page asks its host (postMessage bridge); opened on its own it asks the same server directly.
   const CHANGES_PAGE = 50;
   const AUTHOR_LABEL = { kaby: 'Kaby', person: 'You', sync: 'Sync', unknown: 'Other' };
   const CHANGE_FILTERS = [
@@ -1089,16 +1064,6 @@ body { font-size: 15px; overflow: hidden; }
   };
   ui.changes = { raw: [], total: 0, hasMore: false, loaded: false, loading: false, error: '', filter: 'All', busyId: '', seq: 0, kabyTotal: null };
 
-  async function journalRequest(action, payload, http) {
-    if (window.parent && window.parent !== window) return bridgeCall(action, payload, 12000);
-    const init = { method: http.method, credentials: 'same-origin', headers: { accept: 'application/json' } };
-    if (http.method !== 'GET') { init.headers['content-type'] = 'application/json'; init.body = '{}'; }
-    const r = await fetch(http.url, init);
-    const j = await r.json().catch(() => ({ ok: false, error: 'bad_json' }));
-    if (!r.ok || (j && j.ok === false)) throw new Error((j && j.error) || ('http_' + r.status));
-    return j;
-  }
-
   async function loadChanges(more) {
     const st = ui.changes;
     const seq = ++st.seq;
@@ -1108,9 +1073,8 @@ body { font-size: 15px; overflow: hidden; }
     render();
     const payload = { limit: CHANGES_PAGE, offset: more ? st.raw.length : 0 };
     if (st.filter !== 'All') payload.author = st.filter;
-    const qs = Object.entries(payload).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
     try {
-      const res = await journalRequest('crm:journal', payload, { method: 'GET', url: '/kybernos/crm/journal?' + qs });
+      const res = await bridgeCall('crm:journal', payload, 12000);
       if (seq !== st.seq) return;
       if (!res || !Array.isArray(res.entries)) throw new Error('bad_json');
       st.raw = more ? st.raw.concat(res.entries) : res.entries;
@@ -1128,7 +1092,7 @@ body { font-size: 15px; overflow: hidden; }
   // The dashboard tile's number: how many changes Kaby made, asked once and again after an undo.
   async function loadKabyChangeCount() {
     try {
-      const res = await journalRequest('crm:journal', { limit: 1, offset: 0, author: 'kaby' }, { method: 'GET', url: '/kybernos/crm/journal?limit=1&offset=0&author=kaby' });
+      const res = await bridgeCall('crm:journal', { limit: 1, offset: 0, author: 'kaby' }, 12000);
       if (res && typeof res.total === 'number') {
         ui.changes.kabyTotal = res.total;
         if (ui.page === 'dashboard') renderBody();
@@ -1142,16 +1106,13 @@ body { font-size: 15px; overflow: hidden; }
     st.busyId = id;
     render();
     try {
-      const res = await journalRequest('crm:undo', { id }, { method: 'POST', url: '/kybernos/crm/journal/' + encodeURIComponent(id) + '/undo' });
-      const d = res && res.data && Array.isArray(res.data.contacts) ? res.data : res;
-      if (d && Array.isArray(d.contacts) && Array.isArray(d.companies) && Array.isArray(d.activities)) {
-        db = { contacts: d.contacts, companies: d.companies, activities: d.activities };
-        saveLocalState();
-      }
+      const res = await bridgeCall('crm:undo', { id }, 12000);
+      if (!takeData(res && res.data)) takeData(res);
+      void reload(); // which records are still samples
       const left = res && Array.isArray(res.skipped) ? res.skipped.length : 0;
       showToast(left > 0 ? 'Done. ' + left + ' related record(s) were edited since and were left as they are.' : 'Done.');
     } catch (e) {
-      showToast(UNDO_ERRORS[e && e.message] || 'Could not undo that change. Nothing was changed.');
+      showToast(UNDO_ERRORS[e && e.message] || SAVE_ERRORS[e && e.message] || 'Could not undo that change. Nothing was changed.');
     } finally {
       st.busyId = '';
       void loadChanges(false);
@@ -1162,8 +1123,19 @@ body { font-size: 15px; overflow: hidden; }
   const fmtWhen = (iso) => {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return '';
-    return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleString(LOCALE, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   };
+  // How long ago, worked out from the date each time it is shown (the text kept with an old record stays « 2 hours ago » for ever).
+  function whenOf(a) {
+    const t = Date.parse(a.createdAt || '');
+    if (!Number.isFinite(t)) return a.time || '';
+    const min = Math.round((t - Date.now()) / 60000);
+    const abs = Math.abs(min);
+    if (abs < 1) return FR ? 'à l’instant' : 'just now';
+    if (abs >= 43200) return new Date(t).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
+    const rel = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'auto' });
+    return abs < 60 ? rel.format(min, 'minute') : abs < 1440 ? rel.format(Math.round(min / 60), 'hour') : rel.format(Math.round(min / 1440), 'day');
+  }
   const fmtVal = (v) => {
     if (v === '' || v === null || v === undefined) return '—';
     const t = typeof v === 'object' ? JSON.stringify(v) : String(v);
@@ -1184,7 +1156,7 @@ body { font-size: 15px; overflow: hidden; }
     const authorCls = e.author === 'kaby' ? 'qualified' : e.author === 'sync' ? 'live-src' : 'dir-out';
     const busy = ui.changes.busyId !== '';
     const target = undone ? e.undoneBy : e.id;
-    const open = !isSync && e.after && (e.kind === 'contact' || e.kind === 'company')
+    const open = !isSync && (e.kind === 'contact' ? contactById(e.entityId) : e.kind === 'company' && companyById(e.entityId))
       ? `<button type="button" class="btn btn-sm" data-open-${e.kind}="${esc(e.entityId)}">Open record</button>` : '';
     return `
       <div class="tl-item ${undone ? 'is-undone' : ''}">
@@ -1233,13 +1205,11 @@ body { font-size: 15px; overflow: hidden; }
     return head + body;
   }
 
-  // Theme
+  // Theme and language: the app's own, told by the frame (data-kb-theme and data-kb-lang on the root), then by { type: 'kb-theme' } on each change
   function initTheme() {
-    let saved = null; try { saved = localStorage.getItem(THEME_KEY); } catch (e) {}
-    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    // Inside Kybernos the frame is told the app's theme (data-kb-theme, then { type: 'kb-theme' } on each change): it wins over the saved choice.
     const kb = document.documentElement.getAttribute('data-kb-theme');
-    applyTheme(kb === 'dark' || kb === 'light' ? kb : (saved || (prefersDark ? 'dark' : 'light')));
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    applyTheme(kb === 'dark' || kb === 'light' ? kb : (prefersDark ? 'dark' : 'light'));
     window.addEventListener('message', (ev) => {
       const m = ev.data;
       if (ev.source === window.parent && m && m.type === 'kb-theme' && (m.theme === 'dark' || m.theme === 'light')) { applyTheme(m.theme); wearTokens(m.tokens); }
@@ -1258,13 +1228,11 @@ body { font-size: 15px; overflow: hidden; }
   function applyTheme(mode) {
     document.documentElement.setAttribute('data-theme', mode);
     document.documentElement.style.colorScheme = mode;
-    paintThemeToggles();
-    try { localStorage.setItem(THEME_KEY, mode); } catch (e) {}
   }
 
   // Helpers
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const fmtMoney = (n) => { try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(Number(n || 0)); } catch (e) { return Number(n || 0) + ' EUR'; } };
+  const fmtMoney = (n) => { try { return new Intl.NumberFormat(LOCALE, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(Number(n || 0)); } catch (e) { return Number(n || 0) + ' EUR'; } };
   const initials = (name) => String(name || '?').split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase();
   const companyById = (id) => db.companies.find((c) => c.id === id);
   const contactById = (id) => db.contacts.find((c) => c.id === id);
@@ -1282,25 +1250,28 @@ body { font-size: 15px; overflow: hidden; }
       (o.right ? '<span class="lr">' + o.right + '</span>' : '') + (o.after || '') + '</' + tag + '>';
   }
   const tapRow = (attrs, o) => lrow(Object.assign({ cls: 'tap', attrs: 'role="button" tabindex="0" ' + attrs }, o));
+  const exTag = (on, name) => '<span class="u">' + esc(name) + '</span>' + (on ? ' <span class="badge example">Example</span>' : '');
   const lgroup = (rows) => '<div class="lgroup">' + rows.join('') + '</div>';
   const lempty = (icon, title, sub) => '<div class="lempty"><span class="lbig">' + ic(icon, 'lg') + '</span><b>' + esc(title) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</div>';
-  const roundAction = (attrs, icon, label, caption) =>
-    '<span class="ract"><button type="button" class="rb big" ' + attrs + ' aria-label="' + esc(label) + '" title="' + esc(label) + '">' + ic(icon) + '</button><span>' + esc(caption) + '</span></span>';
 
   // The sync line and the theme switch live in more than one place (sidebar, dashboard foot): one function writes them all.
   function syncLineText() {
-    if (bridgeActive && assetSync.live) return 'Live calls & Kaby';
-    if (bridgeActive) return 'Synced with Kaby';
-    return 'Local workspace';
+    if (bridgeActive && assetSync.live) return 'Calls and emails up to date';
+    if (bridgeActive) return 'Shared with Kaby';
+    return loadError ? 'Not connected' : 'Loading…';
   }
   function syncLineHtml() {
     return '<span class="sync-dot ' + (bridgeActive ? 'live' : '') + '"></span>' + esc(syncLineText());
   }
 
+  const who = (ct) => ct.name + ([ct.phone, ct.email].filter(Boolean).length ? ' (' + [ct.phone, ct.email].filter(Boolean).join(', ') + ')' : '');
+  // Kybernos opens a chat with the request ready to send: the person sends it.
+  const askKaby = (text) => bridgeCall('crm:askKaby', { text }, 5000).catch(() => showToast('The chat could not be opened.'));
+
   let toastTimer = null;
   function showToast(msg) {
     const el = document.getElementById('toast');
-    el.innerHTML = '<span>⚡</span><div>' + esc(msg) + '</div>';
+    el.textContent = msg;
     el.classList.add('open');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove('open'), 3600);
@@ -1411,13 +1382,13 @@ body { font-size: 15px; overflow: hidden; }
   function renderActivityBody(a) {
     const parsed = parseCallTranscript(a.body);
     if (!parsed.isTranscript) {
-      return `<div class="tl-body">${esc(a.body)}</div>`;
+      return `<div class="tl-body u">${esc(a.body)}</div>`;
     }
     const isOpen = ui.expandedTranscripts.has(a.id);
     const turnCount = parsed.turns.length;
     const turnLabel = `${turnCount} ${turnCount === 1 ? 'turn' : 'turns'}`;
     return `
-      <div class="tr-preview">${esc(parsed.preview)}</div>
+      <div class="tr-preview u">${esc(parsed.preview)}</div>
       <button type="button" class="tr-toggle" data-toggle-transcript="${esc(a.id)}" data-turn-label="${esc(turnLabel)}" aria-expanded="${isOpen ? 'true' : 'false'}">
         ${isOpen ? `Hide transcript (${turnLabel}) ▴` : `Show transcript (${turnLabel}) ▾`}
       </button>
@@ -1425,7 +1396,7 @@ body { font-size: 15px; overflow: hidden; }
         ${parsed.turns.map((t) => `
           <div class="tr-row ${t.role}">
             <span class="tr-speaker">${esc(t.speaker)}</span>
-            <div class="tr-bubble">${esc(t.text)}</div>
+            <div class="tr-bubble u">${esc(t.text)}</div>
           </div>`).join('')}
       </div>`;
   }
@@ -1492,7 +1463,7 @@ body { font-size: 15px; overflow: hidden; }
   function dashTabsHtml() {
     if (kabyDashOk === false) return '';
     const tab = (id, label) => `<button type="button" class="bv-tab ${ui.dashTab === id ? 'active' : ''}" role="tab" aria-selected="${ui.dashTab === id}" data-dtab="${id}">${esc(label)}</button>`;
-    return `<div class="bv-tabs dtabs" role="tablist" aria-label="Dashboard">${tab('kaby', 'Kaby activity')}${tab('crm', 'CRM')}</div>`;
+    return `<div class="bv-tabs dtabs" role="tablist" aria-label="Dashboard">${tab('crm', 'CRM')}${tab('kaby', 'Kaby activity')}</div>`;
   }
   function syncKabyDash() {
     const slot = document.getElementById('dash-slot');
@@ -1557,7 +1528,6 @@ body { font-size: 15px; overflow: hidden; }
       <div class="tiles">${hero}${tiles.join('')}</div>
       <div class="lfoot">
         <span class="js-sync-status">${syncLineHtml()}</span>
-        <button type="button" class="theme-toggle" title="Switch light / dark theme"></button>
       </div>
       <div class="wide-only">${renderDashboardDetails(stageTotals)}</div>
     `;
@@ -1636,7 +1606,7 @@ body { font-size: 15px; overflow: hidden; }
         <div class="card">
           <div class="kpi-label">Kaby draft rate</div>
           <div class="kpi-val">${draftRate}%</div>
-          <div class="kpi-delta muted">${draftedActs.length}/${commActs.length} drafted · approval-gated</div>
+          <div class="kpi-delta muted">${draftedActs.length}/${commActs.length} drafted</div>
         </div>
         <div class="card">
           <div class="kpi-label">Touchpoints</div>
@@ -1650,7 +1620,7 @@ body { font-size: 15px; overflow: hidden; }
           <div class="card-head">
             <div>
               <h2 class="card-title">7-day activity</h2>
-              <div class="card-sub">Live calls, SMS, and emails logged over the past 7 days</div>
+              <div class="card-sub">Calls, texts and emails of the past 7 days</div>
             </div>
             <div class="legend">
               <span class="leg-item"><span class="leg-dot" style="background:var(--call)"></span>Calls</span>
@@ -1693,7 +1663,7 @@ body { font-size: 15px; overflow: hidden; }
         <div class="card-head">
           <div>
             <h2 class="card-title">Pipeline by stage</h2>
-            <div class="card-sub">Live deal value across active lifecycle stages</div>
+            <div class="card-sub">What the open deals are worth, stage by stage</div>
           </div>
         </div>
         <div class="stage-bars">
@@ -1740,13 +1710,13 @@ body { font-size: 15px; overflow: hidden; }
           : '';
         return tapRow(`data-open-contact="${esc(c.id)}"`, {
           lead: lav(initials(c.name), c.needsAction),
-          t: esc(c.name),
-          s: esc([co ? co.name : '', c.stage].filter(Boolean).join(' · ')),
+          t: exTag(samples.contacts.has(c.id), c.name),
+          s: (co ? '<span class="u">' + esc(co.name) + '</span> · ' : '') + '<span>' + esc(c.stage) + '</span>',
           right: `<span class="amt">${fmtMoney(c.dealValue)}</span>`,
           after: call
         });
       }))
-      : lempty(q ? 'search' : 'users', q ? 'No contact matches' : 'No contacts here', q ? '' : 'Change the filter, or add one with the + button.');
+      : db.contacts.length === 0 ? lempty('users', 'No contacts yet', 'Add your first contact with the button at the top, or ask Kaby to import your list.') : lempty(q ? 'search' : 'users', q ? 'No contact matches' : 'No contacts here', q ? '' : 'Change the filter to see the others.');
 
     return `
       ${bvContactsBar()}
@@ -1808,19 +1778,19 @@ body { font-size: 15px; overflow: hidden; }
             <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
               <span class="badge ${esc(a.type)}">${meta.icon} ${esc(meta.label)}</span>
               ${dir ? `<span class="badge ${dirClass}">${esc(dir)}</span>` : ''}
-              ${a.status ? `<span class="badge ${statusBadgeClass(a.status)}">${esc(a.status)}</span>` : ''}
+              ${a.status && !/^(sent|received)$/i.test(a.status) ? `<span class="badge ${statusBadgeClass(a.status)}">${esc(a.status)}</span>` : ''}
               ${a.remoteAddress ? `<span class="tl-addr">${esc(a.remoteAddress)}</span>` : ''}
               ${ct && !hideContact ? `<a href="#" data-open-contact="${esc(ct.id)}" style="font-weight:600">${esc(ct.name)}</a>` : ''}
               ${co && !hideCompany ? `<span style="color:var(--ink-3);font-size:12px">· ${esc(co.name)}</span>` : ''}
               ${isUnmatched ? '<span class="badge unmatched">Unmatched</span>' : ''}
               ${a.agentId ? `<span class="tl-agent" title="The agent that handled it">${ic('users', 'sm')}${esc(agentLabel(a))}</span>` : ''}
             </div>
-            <span class="tl-time" title="${esc(a.createdAt || '')}">${esc(a.time)}</span>
+            <span class="tl-time" title="${esc(fmtWhen(a.createdAt))}">${esc(whenOf(a))}</span>
           </div>
-          ${a.subject ? `<div class="tl-subject">${esc(a.subject)}</div>` : ''}
+          ${a.subject ? `<div class="tl-subject u">${esc(a.subject)}</div>` : ''}
           ${renderActivityBody(a)}
           ${renderActivityAudio(a)}
-          ${a.summary ? `<div class="kaby-box">${esc(a.summary)}</div>` : ''}
+          ${a.summary ? `<div class="kaby-box u">${esc(a.summary)}</div>` : ''}
           ${showActions ? `
             <div class="tl-foot">
               ${ct ? `<button type="button" class="btn btn-sm" data-open-contact="${esc(ct.id)}">Open contact</button>` : ''}
@@ -1890,18 +1860,18 @@ body { font-size: 15px; overflow: hidden; }
     // a sheet like the rows of the base: who, where they stand and what the deal is worth, the ways to reach them, then only the fields that are filled
     const actBtn = (attrs, icon, label, primary) => '<button type="button" class="btn btn-sm' + (primary ? ' btn-primary' : '') + '" ' + attrs + '>' + ic(icon, 'sm') + ' ' + label + '</button>';
     const head = '<section class="rec-head person"><div class="rec-ava">' + esc(initials(c.name)) + '</div><div class="rec-main">' +
-      '<div class="rec-kicker">' + esc([c.role || 'Contact', co ? co.name : ''].filter(Boolean).join(' · ')) + '</div><h2 class="rec-title">' + esc(c.name) + '</h2>' +
-      '<div class="rec-chips">' + crmStagePill(c.stage) + (c.needsAction ? '<span class="bv-pill" style="--pc:' + BV_COLORS.red + '">Needs action</span>' : '') + '</div>' +
+      '<div class="rec-kicker">' + esc([c.role || 'Contact', co ? co.name : ''].filter(Boolean).join(' · ')) + '</div><h2 class="rec-title u">' + esc(c.name) + '</h2>' +
+      '<div class="rec-chips">' + (samples.contacts.has(c.id) ? '<span class="badge example">Example</span>' : '') + crmStagePill(c.stage) + (c.needsAction ? '<span class="bv-pill" style="--pc:' + BV_COLORS.red + '">Needs action</span>' : '') + '</div>' +
       (Number(c.dealValue) > 0 ? '<div class="rec-hero">' + esc(fmtMoney(c.dealValue)) + '<span>Deal value</span></div>' : '') +
-      (ui.editingContact ? '' : '<div class="rec-acts">' + actBtn('data-kaby-call="' + esc(c.id) + '" title="Ask Kaby to call back"', 'phone', 'Call back', true) + actBtn('data-kaby-email="' + esc(c.id) + '" title="Ask Kaby to reply"', 'mail', 'Reply') + actBtn('id="edit-contact-btn"', 'edit', 'Edit') + '</div>') +
+      (ui.editingContact ? '' : '<div class="rec-acts">' + actBtn('data-kaby-call="' + esc(c.id) + '" title="Ask Kaby to call back"', 'phone', 'Call back', true) + actBtn('data-kaby-email="' + esc(c.id) + '" title="Ask Kaby to reply"', 'mail', 'Reply') + actBtn('id="edit-contact-btn"', 'edit', 'Edit') + actBtn('data-delete-contact="' + esc(c.id) + '"', 'x', 'Delete') + '</div>') +
       '</div></section>';
     const details = [
       co ? ['Company', '<button type="button" class="bv-link" data-open-company="' + esc(co.id) + '">' + ic('building', 'sm') + ' ' + esc(co.name) + '</button>'] : null,
       c.email ? ['Email', '<a class="bv-link" href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>'] : null,
       c.phone ? ['Phone', '<a class="bv-link" href="tel:' + esc(String(c.phone).replace(/[^+0-9]/g, '')) + '">' + esc(c.phone) + '</a>'] : null,
-      ['Assigned agent', esc(c.agent || 'Kaby Sales')],
+      c.agent ? ['Assigned agent', esc(c.agent)] : null,
       c.source ? ['Source', esc(c.source)] : null,
-      c.lastTouch ? ['Last touch', esc(c.lastTouch)] : null
+      acts.length ? ['Last touch', esc(whenOf(acts.reduce((x, y) => (String(y.createdAt || '') > String(x.createdAt || '') ? y : x))))] : null
     ].filter(Boolean);
     const info = ui.editingContact ? head + `
       <section class="rec-card"><h3>Edit contact</h3>
@@ -1921,8 +1891,8 @@ body { font-size: 15px; overflow: hidden; }
               ${STAGES.map((st) => `<option value="${esc(st)}" ${st === c.stage ? 'selected' : ''}>${esc(st)}</option>`).join('')}
             </select>
           </div>
-          <div class="field"><label>Deal value (EUR)</label><input name="dealValue" type="number" min="0" value="${Number(c.dealValue || 0)}"></div>
-          <div class="field"><label>Assigned agent</label><input name="agent" value="${esc(c.agent || 'Kaby Sales')}"></div>
+          <div class="field"><label>Deal value (EUR)</label><input name="dealValue" type="number" min="0" step="any" value="${Number(c.dealValue || 0)}"></div>
+          <div class="field"><label>Assigned agent</label><input name="agent" value="${esc(c.agent || '')}"></div>
           <div class="inline-edit-actions wide">
             <button type="button" class="btn btn-sm" id="cancel-edit-contact">Cancel</button>
             <button type="submit" class="btn btn-sm btn-primary">Save</button>
@@ -1957,12 +1927,12 @@ body { font-size: 15px; overflow: hidden; }
         const count = db.contacts.filter((c) => c.companyId === co.id).length;
         return tapRow(`data-open-company="${esc(co.id)}"`, {
           lead: lav(initials(co.name), false, true),
-          t: esc(co.name),
+          t: exTag(samples.companies.has(co.id), co.name),
           s: esc([co.industry, co.location].filter(Boolean).join(' · ')),
           right: `<span class="amt">${fmtMoney(co.arr)}</span><span>${count} ${count === 1 ? 'contact' : 'contacts'}</span>`
         });
       }))
-      : lempty(q ? 'search' : 'building', q ? 'No company matches' : 'No companies here', q ? '' : 'Change the filter, or add one with the + button.');
+      : db.companies.length === 0 ? lempty('building', 'No companies yet', 'Add your first company with the button at the top.') : lempty(q ? 'search' : 'building', q ? 'No company matches' : 'No companies here', q ? '' : 'Change the filter to see the others.');
 
     return `
       <div class="toolbar">
@@ -1981,13 +1951,13 @@ body { font-size: 15px; overflow: hidden; }
     const acts = db.activities.filter((a) => a.companyId === co.id);
     const site = co.domain ? (/^https?:\/\//i.test(co.domain) ? co.domain : 'https://' + co.domain) : '';
     const head = '<section class="rec-head person"><div class="rec-ava co">' + esc(initials(co.name)) + '</div><div class="rec-main">' +
-      '<div class="rec-kicker">' + esc(['Company', co.industry].filter(Boolean).join(' · ')) + '</div><h2 class="rec-title">' + esc(co.name) + '</h2>' +
+      '<div class="rec-kicker">' + esc(['Company', co.industry].filter(Boolean).join(' · ')) + '</div><h2 class="rec-title u">' + esc(co.name) + '</h2>' +
       (Number(co.arr) > 0 ? '<div class="rec-hero">' + esc(fmtMoney(co.arr)) + '<span>Annual value</span></div>' : '') +
       (ui.editingCompany ? '' : '<div class="rec-acts"><button type="button" class="btn btn-sm btn-primary" id="edit-company-btn">' + ic('edit', 'sm') + ' Edit</button></div>') +
       '</div></section>';
     const details = [
       site ? ['Website', '<a class="bv-link" href="' + esc(site) + '" target="_blank" rel="noopener">' + esc(co.domain) + '</a>'] : null,
-      co.workspaceLine ? ['Workspace line', esc(co.workspaceLine)] : null,
+      co.workspaceLine ? ['Phone line used with them', esc(co.workspaceLine)] : null,
       co.size ? ['Size', esc(co.size)] : null,
       co.location ? ['Location', esc(co.location)] : null
     ].filter(Boolean);
@@ -1996,10 +1966,10 @@ body { font-size: 15px; overflow: hidden; }
         <form class="inline-edit-form rec-form" id="edit-company-form" data-company-id="${esc(co.id)}">
           <div class="field"><label>Name</label><input name="name" required value="${esc(co.name)}"></div>
           <div class="field"><label>Industry</label><input name="industry" value="${esc(co.industry || '')}"></div>
-          <div class="field"><label>Domain</label><input name="domain" value="${esc(co.domain || '')}"></div>
-          <div class="field"><label>Workspace line</label><input name="workspaceLine" placeholder="+1 312-555-0100" value="${esc(co.workspaceLine || '')}"></div>
+          <div class="field"><label>Website</label><input name="domain" value="${esc(co.domain || '')}"></div>
+          <div class="field"><label>Phone line used with them</label><input name="workspaceLine" placeholder="+1 312-555-0100" value="${esc(co.workspaceLine || '')}"></div>
           <div class="field"><label>Location</label><input name="location" value="${esc(co.location || '')}"></div>
-          <div class="field"><label>Annual value (EUR)</label><input name="arr" type="number" min="0" value="${Number(co.arr || 0)}"></div>
+          <div class="field"><label>Annual value (EUR)</label><input name="arr" type="number" min="0" step="any" value="${Number(co.arr || 0)}"></div>
           <div class="inline-edit-actions wide">
             <button type="button" class="btn btn-sm" id="cancel-edit-company">Cancel</button>
             <button type="submit" class="btn btn-sm btn-primary">Save</button>
@@ -2057,26 +2027,26 @@ body { font-size: 15px; overflow: hidden; }
                 <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
                   <span class="badge ${esc(a.type)}">${meta.icon} ${esc(meta.label)}</span>
                   ${dir ? `<span class="badge ${dirClass}">${esc(dir)}</span>` : ''}
-                  ${a.status ? `<span class="badge ${statusBadgeClass(a.status)}">${esc(a.status)}</span>` : ''}
+                  ${a.status && !/^(sent|received)$/i.test(a.status) ? `<span class="badge ${statusBadgeClass(a.status)}">${esc(a.status)}</span>` : ''}
                   ${a.remoteAddress ? `<span class="tl-addr">${esc(a.remoteAddress)}</span>` : ''}
                   <strong>${ct ? esc(ct.name) : (a.remoteAddress ? '' : 'Unknown')}</strong>
                   <span style="color:var(--ink-3);font-size:12.5px">${co ? esc(co.name) : ''}</span>
                   ${isUnmatched ? '<span class="badge unmatched">Unmatched</span>' : ''}
                 </div>
-                <span class="tl-time" title="${esc(a.createdAt || '')}">${esc(a.time)}</span>
+                <span class="tl-time" title="${esc(fmtWhen(a.createdAt))}">${esc(whenOf(a))}</span>
               </div>
-              ${a.subject ? `<div class="tl-subject">${esc(a.subject)}</div>` : ''}
+              ${a.subject ? `<div class="tl-subject u">${esc(a.subject)}</div>` : ''}
               ${renderActivityBody(a)}
               ${renderActivityAudio(a)}
-              ${a.summary ? `<div class="kaby-box">${esc(a.summary)}</div>` : ''}
+              ${a.summary ? `<div class="kaby-box u">${esc(a.summary)}</div>` : ''}
               <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;flex-wrap:wrap">
                 ${ct ? `<button type="button" class="btn btn-sm" data-open-contact="${esc(ct.id)}">Open record</button>` : ''}
                 ${isUnmatched && a.remoteAddress ? `<button type="button" class="btn btn-sm" data-create-from-addr="${esc(a.remoteAddress)}">+ Create contact</button>` : ''}
-                ${ct ? `<button type="button" class="btn btn-sm" data-kaby-email="${esc(a.contactId)}">Draft reply via Kaby</button>` : ''}
+                ${ct ? `<button type="button" class="btn btn-sm" data-kaby-email="${esc(a.contactId)}">Ask Kaby to reply</button>` : ''}
                 <button type="button" class="btn btn-sm btn-primary" data-resolve-inbox="${esc(a.id)}">Mark handled</button>
               </div>
             </div>`;
-        }).join('') : '<div class="card empty">Inbox zero — all calls, SMS, and emails are handled.</div>'}
+        }).join('') : '<div class="card empty">Nothing to handle: every call, text and email has been dealt with.</div>'}
       </div>
     `;
   }
@@ -2089,14 +2059,6 @@ body { font-size: 15px; overflow: hidden; }
     inbox: { key: 'inboxSearch', hint: 'Search unhandled calls, texts, emails' }
   };
   const PAGE_TITLE = { dashboard: 'Dashboard', contacts: 'Contacts', companies: 'Companies', activities: 'Activities', inbox: 'Inbox', changes: 'Changes' };
-
-  function paintThemeToggles() {
-    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
-    document.querySelectorAll('.theme-toggle').forEach((btn) => {
-      btn.innerHTML = ic(dark ? 'sun' : 'moon', 'sm') + '<span>' + (dark ? 'Light' : 'Dark') + '</span>';
-    });
-  }
-
 
   // ── The business base, seen from the CRM: the contacts it shares, and what the other modules hold about them ────────────────
   // Kybernos keeps one business base made of modules (kybernos-db). Each has its own page (Sales, Products…): here, only its views of the contacts and, on a contact's
@@ -2124,10 +2086,10 @@ body { font-size: 15px; overflow: hidden; }
     if (v === null || v === undefined || v === '') return '';
     if (f.type === 'choice') { const op = (f.options || []).find((x) => x.key === v); return op ? op.label : String(v); }
     if (f.type === 'multichoice' && Array.isArray(v)) return v.map((k) => { const op = (f.options || []).find((x) => x.key === k); return op ? op.label : k; }).join(', ');
-    if (f.type === 'money' && typeof v === 'number') { try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: f.currency || 'EUR', maximumFractionDigits: 0 }).format(v); } catch (e) { return String(v); } }
+    if (f.type === 'money' && typeof v === 'number') { try { return new Intl.NumberFormat(LOCALE, { style: 'currency', currency: f.currency || 'EUR', maximumFractionDigits: 0 }).format(v); } catch (e) { return String(v); } }
     if (f.type === 'number' && typeof v === 'number') return v.toLocaleString();
     if (f.type === 'checkbox' || f.type === 'boolean') return v ? 'Yes' : 'No';
-    if (f.type === 'date' && typeof v === 'string') { const d = new Date(v + (v.length === 10 ? 'T00:00:00' : '')); return isNaN(d) ? v : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); }
+    if (f.type === 'date' && typeof v === 'string') { const d = new Date(v + (v.length === 10 ? 'T00:00:00' : '')); return isNaN(d) ? v : d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' }); }
     if (f.type === 'relation' || f.type === 'file' || f.type === 'files' || f.type === 'attachment') return '';
     if (typeof v === 'object') return '';
     return String(v);
@@ -2365,7 +2327,7 @@ body { font-size: 15px; overflow: hidden; }
         mine.slice(0, 3).map((rec) => '<span class="bv-ev tap" role="button" tabindex="0" ' + bvOpen(o, rec) + '>' + esc(bizTitle(o, rec)) + '</span>').join('') +
         (mine.length > 3 ? '<span class="bv-more">+' + (mine.length - 3) + '</span>' : '') + '</div>');
     }
-    const label = first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    const label = first.toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' });
     return '<div class="bv-calhead"><button type="button" class="btn btn-sm" data-bv-month="-1" aria-label="Previous month">‹</button><b>' + esc(label) + '</b><button type="button" class="btn btn-sm" data-bv-month="1" aria-label="Next month">›</button><button type="button" class="btn btn-sm" data-bv-month="0">Today</button></div>' +
       '<div class="bv-cal">' + ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => '<div class="bv-wd">' + d + '</div>').join('') + cells.join('') + '</div>';
   }
@@ -2687,7 +2649,23 @@ body { font-size: 15px; overflow: hidden; }
     cta.innerHTML = ic(icon) + '<span class="lbl">' + esc(label) + '</span>';
   }
 
+  // Above every page: the CRM cannot be written to, or it holds sample records.
+  function renderNotice() {
+    const el = document.getElementById('notice');
+    if (!el) return;
+    let html = '';
+    if (held === 'base_archived') html = '<div class="notice warn"><span><b>Your business base is archived.</b> The CRM can be read, nothing can be added or changed until it is restored.</span><button type="button" class="btn btn-sm btn-primary" data-restore-base>Restore the base</button></div>';
+    else if (held !== null) html = '<div class="notice warn"><span><b>The CRM can only be read for now.</b> ' + esc(held === 'base_off' ? 'Its module is turned off in your business base.' : 'Your business base cannot be read.') + '</span></div>';
+    else if (samples.contacts.size + samples.companies.size + samples.activities.size > 0) html = '<div class="notice"><span><b>Example records are mixed with yours.</b> They are invented and marked « Example ». Records you changed are kept.</span><button type="button" class="btn btn-sm" data-remove-samples>Remove the examples</button></div>';
+    if (el.innerHTML !== html) el.innerHTML = html;
+  }
+
   function renderBody() {
+    renderNotice();
+    if (!loaded) {
+      document.getElementById('view').innerHTML = loadError ? lempty('building', 'Your CRM could not be loaded', 'Open it from Kybernos, or try again.') + '<div class="lretry"><button type="button" class="btn" data-reload>Try again</button></div>' : lempty('refresh', 'Loading…');
+      return;
+    }
     const view = document.getElementById('view');
     // The dashboard uses the whole width of a wide screen; lists and records keep a readable column.
     view.classList.toggle('col', ui.page !== 'dashboard' && !bvWide());
@@ -2697,7 +2675,6 @@ body { font-size: 15px; overflow: hidden; }
     else if (ui.page === 'activities') view.innerHTML = renderActivities();
     else if (ui.page === 'inbox') view.innerHTML = renderInbox();
     else if (ui.page === 'changes') view.innerHTML = renderChanges();
-    paintThemeToggles();
     fitTiles();
     bvMountMap();
     syncKabyDash();
@@ -2809,6 +2786,15 @@ body { font-size: 15px; overflow: hidden; }
   });
   document.addEventListener('mouseleave', hideChartTooltip);
 
+  // Two questions the page asks itself, in its own dialog (the frame has no `confirm`)
+  function confirmModal(title, text, label, act) {
+    document.getElementById('modal-body').innerHTML = '<div class="card-head"><h2 class="card-title">' + esc(title) + '</h2></div><p class="confirm-text">' + esc(text) + '</p>' +
+      '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button type="button" class="btn" id="cancel-modal">Cancel</button><button type="button" class="btn btn-danger" id="confirm-modal">' + esc(label) + '</button></div>';
+    ui.confirm = act;
+    document.getElementById('modal-bg').classList.add('open');
+    document.getElementById('cancel-modal').focus();
+  }
+
   // Modals
   function openNewContactModal(prefill) {
     const pf = prefill && typeof prefill === 'object' ? prefill : {};
@@ -2817,7 +2803,7 @@ body { font-size: 15px; overflow: hidden; }
     body.innerHTML = `
       <div class="card-head">
         <h2 class="card-title">New contact</h2>
-        <button type="button" class="btn btn-sm" id="close-modal">✕</button>
+        <button type="button" class="btn btn-sm" id="close-modal" aria-label="Close">✕</button>
       </div>
       <form id="new-contact-form">
         <div class="field"><label>Full name</label><input name="name" required placeholder="Alex Rivera" value="${esc(pf.name || '')}"></div>
@@ -2835,7 +2821,7 @@ body { font-size: 15px; overflow: hidden; }
             <option>Lead</option><option>Qualified</option><option>Proposal</option><option>Customer</option>
           </select>
         </div>
-        <div class="field"><label>Deal value (USD)</label><input name="dealValue" type="number" min="0" value="25000"></div>
+        <div class="field"><label>Deal value (EUR)</label><input name="dealValue" type="number" min="0" step="any" placeholder="0"></div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
           <button type="button" class="btn" id="cancel-modal">Cancel</button>
           <button type="submit" class="btn btn-primary">Create contact</button>
@@ -2850,15 +2836,15 @@ body { font-size: 15px; overflow: hidden; }
     body.innerHTML = `
       <div class="card-head">
         <h2 class="card-title">New company</h2>
-        <button type="button" class="btn btn-sm" id="close-modal">✕</button>
+        <button type="button" class="btn btn-sm" id="close-modal" aria-label="Close">✕</button>
       </div>
       <form id="new-company-form">
         <div class="field"><label>Company name</label><input name="name" required placeholder="Orion Robotics"></div>
-        <div class="field"><label>Domain</label><input name="domain" required placeholder="orionrobotics.io"></div>
-        <div class="field"><label>Industry</label><input name="industry" required placeholder="Automation"></div>
-        <div class="field"><label>Workspace line</label><input name="workspaceLine" placeholder="+1 415-555-0100"></div>
+        <div class="field"><label>Website</label><input name="domain" placeholder="orionrobotics.io"></div>
+        <div class="field"><label>Industry</label><input name="industry" placeholder="Automation"></div>
+        <div class="field"><label>Phone line used with them</label><input name="workspaceLine" placeholder="+1 415-555-0100"></div>
         <div class="field"><label>Location</label><input name="location" placeholder="San Francisco"></div>
-        <div class="field"><label>Annual value (USD)</label><input name="arr" type="number" min="0" value="40000"></div>
+        <div class="field"><label>Annual value (EUR)</label><input name="arr" type="number" min="0" step="any" placeholder="0"></div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
           <button type="button" class="btn" id="cancel-modal">Cancel</button>
           <button type="submit" class="btn btn-primary">Create company</button>
@@ -2868,6 +2854,7 @@ body { font-size: 15px; overflow: hidden; }
   }
 
   function closeModal() {
+    ui.confirm = null;
     document.getElementById('modal-bg').classList.remove('open');
   }
 
@@ -2883,41 +2870,13 @@ body { font-size: 15px; overflow: hidden; }
     }
     if (lk) { e.preventDefault(); e.stopPropagation(); if (lk.dataset.openContact) openRecord('contact', lk.dataset.openContact); else openRecord('company', lk.dataset.openCompany); return; }
     if (e.target.closest('[data-bv-view],[data-bv-pop],[data-bv-month],[data-bv-add-sort],[data-bv-del-sort],[data-bv-add-cond],[data-bv-del-cond]') && bvClick(e)) return;
-    const pop = document.getElementById('popover');
-    const popBtn = e.target.closest('[data-popover]');
-    if (popBtn) {
-      e.stopPropagation();
-      const rect = popBtn.getBoundingClientRect();
-      if (popBtn.dataset.popover === 'cloud') {
-        pop.innerHTML = '<strong>Cloud Computer</strong>Your CRM runs privately on your Kybernos workspace and syncs live with Kaby.';
-      } else {
-        pop.innerHTML = '<strong>Approval-gated actions</strong>Kaby drafts calls, SMS, and emails for you — nothing is sent externally without your explicit approval.';
-      }
-      pop.style.left = Math.min(rect.left, window.innerWidth - 285) + 'px';
-      pop.style.top = Math.max(12, rect.top - 86) + 'px';
-      pop.classList.add('open');
-      return;
-    } else if (!e.target.closest('#popover')) {
-      pop.classList.remove('open');
-    }
-
     // Buttons that hold an icon are hit through their svg: always ask for the closest element with the id
     const byId = (id) => e.target.closest('#' + id);
     const navBtn = e.target.closest('.nav-btn');
     if (navBtn) { goPage(navBtn.dataset.page); return; }
 
-    if (byId('sync-assets-btn') || byId('sync-assets-inline-btn')) {
+    if (byId('sync-assets-btn')) {
       void triggerAssetsSync({ silent: false });
-      return;
-    }
-
-    const openActBtn = e.target.closest('[data-open-activities]');
-    if (openActBtn) {
-      ui.page = 'activities';
-      ui.recordType = null;
-      ui.recordId = null;
-      ui.activityFilter = openActBtn.dataset.openActivities || 'All';
-      render();
       return;
     }
 
@@ -2930,12 +2889,6 @@ body { font-size: 15px; overflow: hidden; }
       return;
     }
 
-    if (e.target.closest('.theme-toggle')) {
-      const cur = document.documentElement.getAttribute('data-theme');
-      applyTheme(cur === 'dark' ? 'light' : 'dark');
-      return;
-    }
-
     const ctaBtn = byId('primary-cta');
     if (ctaBtn) {
       const act = ctaBtn.dataset.action;
@@ -2945,7 +2898,37 @@ body { font-size: 15px; overflow: hidden; }
       return;
     }
 
-    if (byId('close-modal') || byId('cancel-modal') || e.target.id === 'modal-bg') {
+    if (e.target.closest('[data-reload]')) { void reload(); return; }
+    if (e.target.closest('[data-restore-base]')) {
+      const btn = e.target.closest('[data-restore-base]'); btn.disabled = true;
+      bridgeCall('crm:restoreBase', {}, 12000)
+        .then(() => reload()).then(() => { void loadBusiness(); if (held === null) showToast('The base is restored. The CRM can be changed again.'); })
+        .catch(() => { btn.disabled = false; showToast('The base could not be restored. Try from the Applications page.'); });
+      return;
+    }
+    if (e.target.closest('[data-remove-samples]')) {
+      confirmModal('Remove the examples?', 'The example contacts, companies and activities leave the CRM. Your own records stay. You can undo it from Changes.', 'Remove', async () => {
+        if (await save('crm:removeSamples', {})) { samples = { contacts: new Set(), companies: new Set(), activities: new Set() }; showToast('The examples are removed.'); }
+      });
+      return;
+    }
+    const delCt = e.target.closest('[data-delete-contact]');
+    if (delCt) {
+      const ct = contactById(delCt.dataset.deleteContact);
+      if (ct) confirmModal('Delete this contact?', ct.name + ' leaves the CRM. You can undo it from Changes.', 'Delete', async () => {
+        if (await save('crm:deleteContact', { id: ct.id })) { if (ui.recordId === ct.id) { ui.recordType = null; ui.recordId = null; } showToast('Contact deleted. Undo it from Changes.'); }
+      });
+      return;
+    }
+    if (byId('confirm-modal')) {
+      const act = ui.confirm; const btn = byId('confirm-modal');
+      if (typeof act === 'function' && !btn.disabled) { btn.disabled = true; void act().then(() => { closeModal(); render(); }); }
+      return;
+    }
+
+    // A click beside the dialog closes it only while nothing was typed in it
+    const typed = [...document.querySelectorAll('#modal-body input, #modal-body textarea')].some((x) => x.value !== x.defaultValue);
+    if (byId('close-modal') || byId('cancel-modal') || (e.target.id === 'modal-bg' && !typed)) {
       closeModal();
       return;
     }
@@ -3012,7 +2995,7 @@ body { font-size: 15px; overflow: hidden; }
     if (callBtn) {
       e.stopPropagation();
       const ct = contactById(callBtn.dataset.kabyCall);
-      showToast('Approval-gated: Kaby prepared a callback brief for ' + (ct ? ct.name : 'contact') + '. Approve in Kybernos to dial.');
+      if (ct) askKaby(FR ? 'Prépare un appel à ' + who(ct) + '. Lis son historique dans le CRM, dis-moi quoi lui dire, et n’appelle qu’après mon accord.' : 'Prepare a call to ' + who(ct) + '. Read their history in the CRM, tell me what to say, and call only once I agree.');
       return;
     }
 
@@ -3020,7 +3003,7 @@ body { font-size: 15px; overflow: hidden; }
     if (emailBtn) {
       e.stopPropagation();
       const ct = contactById(emailBtn.dataset.kabyEmail);
-      showToast('Approval-gated: Kaby drafted an email to ' + (ct ? ct.email : 'contact') + '. Review & approve before sending.');
+      if (ct) askKaby(FR ? 'Prépare un e-mail pour ' + who(ct) + '. Lis son historique dans le CRM, montre-moi le brouillon, et ne l’envoie qu’après mon accord.' : 'Prepare an email to ' + who(ct) + '. Read their history in the CRM, show me the draft, and send it only once I agree.');
       return;
     }
 
@@ -3081,15 +3064,8 @@ body { font-size: 15px; overflow: hidden; }
     if (resolveBtn) {
       const act = db.activities.find((a) => a.id === resolveBtn.dataset.resolveInbox);
       if (act) {
-        act.unhandled = false;
-        if (act.contactId) {
-          const stillUnhandled = db.activities.some((a) => a.contactId === act.contactId && a.unhandled);
-          const ct = contactById(act.contactId);
-          if (ct) ct.needsAction = stillUnhandled;
-        }
-        showToast('Marked as handled.');
-        render();
-        void syncMutation('crm:markActivity', { id: act.id, unhandled: false });
+        resolveBtn.disabled = true;
+        void save('crm:markActivity', { id: act.id, unhandled: false }).then((ok) => { if (ok) showToast('Marked as handled.'); render(); });
       }
       return;
     }
@@ -3139,23 +3115,15 @@ body { font-size: 15px; overflow: hidden; }
       const item = {
         id: 'ct_' + Date.now(),
         name: String(fd.get('name') || '').trim(),
-        role: String(fd.get('role') || 'Contact').trim(),
+        role: String(fd.get('role') || '').trim(),
         email: String(fd.get('email') || '').trim(),
         phone: String(fd.get('phone') || '').trim(),
         companyId: String(fd.get('companyId') || ''),
         stage: String(fd.get('stage') || 'Lead'),
         dealValue: Number(fd.get('dealValue') || 0),
-        agent: 'Kaby Sales',
-        needsAction: false,
-        lastTouch: 'Just now'
+        needsAction: false
       };
-      db.contacts.unshift(item);
-      closeModal();
-      ui.page = 'contacts';
-      ui.recordType = null;
-      showToast('Contact created: ' + item.name);
-      render();
-      void syncMutation('crm:saveContact', { ...item, _isNew: true });
+      void saveForm(e.target, 'crm:saveContact', { ...item, _isNew: true }, () => { closeModal(); ui.page = 'contacts'; ui.recordType = null; showToast('Contact created.'); render(); });
       return;
     }
     if (e.target.id === 'edit-contact-form') {
@@ -3173,13 +3141,9 @@ body { font-size: 15px; overflow: hidden; }
         phone: String(fd.get('phone') || '').trim(),
         stage: String(fd.get('stage') || ct.stage),
         dealValue: Math.max(0, Number(fd.get('dealValue') || 0)),
-        agent: String(fd.get('agent') || 'Kaby Sales').trim()
+        agent: String(fd.get('agent') || '').trim()
       };
-      Object.assign(ct, patch);
-      ui.editingContact = false;
-      showToast('Contact updated: ' + ct.name);
-      render();
-      void syncMutation('crm:saveContact', patch);
+      void saveForm(e.target, 'crm:saveContact', patch, () => { ui.editingContact = false; showToast('Contact updated.'); render(); });
       return;
     }
     if (e.target.id === 'new-company-form') {
@@ -3189,19 +3153,12 @@ body { font-size: 15px; overflow: hidden; }
         id: 'co_' + Date.now(),
         name: String(fd.get('name') || '').trim(),
         domain: String(fd.get('domain') || '').trim(),
-        industry: String(fd.get('industry') || 'Software').trim(),
+        industry: String(fd.get('industry') || '').trim(),
         workspaceLine: String(fd.get('workspaceLine') || '').trim(),
-        size: '25 people',
-        location: String(fd.get('location') || 'Remote').trim(),
+        location: String(fd.get('location') || '').trim(),
         arr: Number(fd.get('arr') || 0)
       };
-      db.companies.unshift(item);
-      closeModal();
-      ui.page = 'companies';
-      ui.recordType = null;
-      showToast('Company created: ' + item.name);
-      render();
-      void syncMutation('crm:saveCompany', { ...item, _isNew: true });
+      void saveForm(e.target, 'crm:saveCompany', { ...item, _isNew: true }, () => { closeModal(); ui.page = 'companies'; ui.recordType = null; showToast('Company created.'); render(); });
       return;
     }
     if (e.target.id === 'edit-company-form') {
@@ -3219,11 +3176,7 @@ body { font-size: 15px; overflow: hidden; }
         location: String(fd.get('location') || '').trim(),
         arr: Math.max(0, Number(fd.get('arr') || 0))
       };
-      Object.assign(co, patch);
-      ui.editingCompany = false;
-      showToast('Company updated: ' + co.name);
-      render();
-      void syncMutation('crm:saveCompany', patch);
+      void saveForm(e.target, 'crm:saveCompany', patch, () => { ui.editingCompany = false; showToast('Company updated.'); render(); });
       return;
     }
     if (e.target.id === 'add-note-form') {
@@ -3237,16 +3190,12 @@ body { font-size: 15px; overflow: hidden; }
         companyId: e.target.dataset.companyId,
         type: 'note',
         direction: 'Internal',
-        time: 'Just now',
         createdAt: new Date().toISOString(),
         body: text,
         summary: '',
         unhandled: false
       };
-      db.activities.unshift(act);
-      showToast('Note added to timeline.');
-      render();
-      void syncMutation('crm:addActivity', act);
+      void saveForm(e.target, 'crm:addActivity', act, () => { showToast('Note added.'); render(); });
     }
   });
 
@@ -3254,7 +3203,7 @@ body { font-size: 15px; overflow: hidden; }
   initTheme();
   updateSyncBadge();
   render();
-  void initLiveSync();
+  void reload().then((ok) => { if (ok) void triggerAssetsSync({ silent: true }); });
   void loadBusiness();
   void loadKabyChangeCount();
 })();

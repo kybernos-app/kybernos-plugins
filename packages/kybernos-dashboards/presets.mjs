@@ -91,7 +91,7 @@ export const PRESETS = [
   {
     id: 'work-pipeline',
     name: 'From skill to deliverable',
-    desc: 'How work travels through DSH: skills, AI Agent Teams, sessions and the files they leave, with a live count at each step.',
+    desc: 'How work travels through Kybernos: skills, AI Agent Teams, sessions and the files they leave, with a live count at each step.',
     widgets: [
       { type: 'card', title: 'Skills installed', source: { provider: 'skills.list' }, metric: { agg: 'count' }, sub: { template: '{v} switched off', metric: { agg: 'count', where: [{ field: 'active', op: '=', value: 'no' }] } }, w: 3, h: 2 },
       { type: 'card', title: 'AI Agent Teams', source: { provider: 'teams.list' }, metric: { agg: 'count' }, sub: { template: '{v} roles in all', metric: { agg: 'sum', field: 'roles' } }, w: 3, h: 2 },

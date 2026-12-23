@@ -967,7 +967,7 @@
       const stats = kbRunStats(runs, sums)
       const model = sel !== null && Array.isArray(sel.models) === true && sel.models.length > 0 ? sel.models[0] : null
       const durOf = (s) => kbRunFmtDur(s !== null ? s.durationMs : null)
-      const failNote = selRun.status === 'error' && selRun.error !== null ? h('div', { className: 'kbrn-xerr' }, selRun.error) : null
+      const failNote = selRun.status === 'error' && selRun.error !== null ? h('div', { className: 'kbrn-xerr' }, kbRunWhy(selRun.error, kbt)) : null
       const openChat = selId !== null ? h('button', { type: 'button', className: 'kba-btn', onClick: () => props.onOpenChat(selId) }, kbt('tasks.sessions.openchat') + ' ›') : null
       const readNote = sel === null && selId !== null ? h('div', { className: 'kba-hint' }, kbt('tasks.runs.noread')) : null
 
@@ -1584,7 +1584,7 @@
           return kbt(it.live !== null && it.live.waiting === 'plan-review' ? 'tasks.board.st.plan' : 'tasks.board.st.question')
         }
         if (it.state === 'running') return kbt('tasks.board.st.running')
-        if (it.state === 'failed') { const why = kbClip160(it.error); return why !== '' ? kbt('tasks.board.st.failed').replace('{why}', why) : kbt('tasks.board.st.failed.plain') }
+        if (it.state === 'failed') { const why = kbClip160(kbRunWhy(it.error, kbt)); return why !== '' ? kbt('tasks.board.st.failed').replace('{why}', why) : kbt('tasks.board.st.failed.plain') }
         if (it.state === 'ended') return kbt('tasks.board.st.ended')
         if (it.state === 'stopped') return kbt('tasks.board.st.stopped')
         if (it.state === 'started') return kbt('tasks.board.st.started')

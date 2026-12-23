@@ -977,8 +977,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               h('span', { style: { fontSize: '14px', fontWeight: 600, color: 'var(--dsw-alias-label-primary)' } }, kbe('A spokesperson', 'Un porte-parole')),
               h('span', { className: 'kb8-parent' }, kbe('Answers your clients on the phone and your website. See how it will be set.', 'Répond à tes clients au téléphone et sur ton site. Vois comment il se réglera.'))),
             h('span', { className: 'kb8-soon' }, kbe('Preview', 'Aperçu'))),
-          item('upload', 'upload', kbt('kbui.upload.manifest'), kbt('kbui.file.machine'), null, true),
-          item('github', 'gitBranch', kbt('kbui.import.github'), kbt('kbui.from.repourl'), null, true),
           item('market', 'store', kbt('kbui.hire.kyber'), kbt('kbui.kybers.built'), () => call(p.onMarket))) : null))
     }
     const KbPager = (props) => (props.pages <= 1 ? null : h('div', { className: 'kb6-pager' },

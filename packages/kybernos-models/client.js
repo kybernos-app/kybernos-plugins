@@ -287,14 +287,14 @@ window.__ModuleLoader__.load({
         // then every turn fails on the provider's own 404. Said here, before the turn, and never confused with « server off ».
         'kb.decl.missing': { kybernos: '{n} modèle(s) déclaré(s) ne sont pas installés sur le serveur local — {liste}', en: '{n} declared model(s) are not installed on the local server — {list}' },
         'kb.decl.recheck': { kybernos: 'Vérifier à nouveau', en: 'Check again' },
-        'kb.acc.title': { kybernos: '{n} modèles de Kybernos Cloud attendent l’accord de ton espace', en: '{n} Kybernos Cloud models wait for your workspace’s agreement' },
-        'kb.acc.s': { kybernos: 'Ils passent par {who}. Tant que ton espace n’a pas accepté ce fournisseur, ils ne sont utilisables ni par toi ni par Kaby (images Flux, Recraft, Seedream…). Ils restent payés sur ton budget.', en: 'They go through {who}. Until your workspace accepts this provider, neither you nor Kaby can use them (Flux, Recraft, Seedream pictures…). They are paid from your budget.' },
+        'kb.acc.title': { kybernos: '{n} modèles de plus sont disponibles avec ton accord', en: '{n} more models are available once you agree' },
+        'kb.acc.s': { kybernos: 'Surtout des modèles d’image et de vidéo (Flux, Recraft, Seedream…). Leur fournisseur peut garder une trace de tes demandes : c’est ce que tu acceptes ici. Dire oui ne coûte rien ; chaque utilisation est payée sur ton budget IA, comme les autres.', en: 'Mostly picture and video models (Flux, Recraft, Seedream…). Their provider may keep a record of your requests: that is what you accept here. Saying yes costs nothing; each use is paid from your AI budget, like the others.' },
         'kb.acc.details': { kybernos: 'Ce que tu acceptes', en: 'What you accept' },
         'kb.acc.ack': { kybernos: 'J’accepte, pour cet espace de travail', en: 'I agree, for this workspace' },
         'kb.acc.go': { kybernos: 'Accepter', en: 'Accept' },
         'kb.acc.done': { kybernos: 'Accepté : ces modèles sont utilisables, par toi et par Kaby.', en: 'Accepted: these models can be used, by you and by Kaby.' },
         'kb.acc.fail': { kybernos: 'Ton accord n’a pas pu être enregistré', en: 'Your agreement could not be recorded' },
-        'kb.decl.off': { kybernos: 'Serveur local injoignable ({route}) : ses modèles ne peuvent pas être vérifiés', en: 'Local server unreachable ({route}): its models cannot be checked' },
+        'kb.decl.off': { kybernos: 'Les modèles de cet ordinateur ne répondent pas ({route}) : vérifie que son programme est ouvert.', en: 'The models of this computer do not answer ({route}): check that their program is open.' },
         'kb.fetch.busy': { kybernos: 'Interrogation du fournisseur…', en: 'Asking the provider…' },
         'kb.fetch.needsurl': { kybernos: 'Renseigne d’abord l’URL de base, puis récupère.', en: 'Enter the base URL first, then fetch.' },
         'kb.fetch.empty': { kybernos: 'Le fournisseur n’a listé aucun modèle. Ajoute-les à la main.', en: 'The provider listed no models. Add them by hand.' },
@@ -712,9 +712,9 @@ window.__ModuleLoader__.load({
           }
           phasePair[1]('done')
         }
-        return h('div', { className: 'kbm-warn', 'data-kbm': 'acc-pending', role: 'group', 'aria-label': m('kb.acc.title', { n: String(count) }) },
+        return h('div', { className: 'kbm-note', 'data-kbm': 'acc-pending', 'data-provider': who, role: 'group', 'aria-label': m('kb.acc.title', { n: String(count) }) },
           h('div', { style: { fontWeight: 600 } }, m('kb.acc.title', { n: String(count) })),
-          h('div', null, m('kb.acc.s', { who })),
+          h('div', null, m('kb.acc.s')),
           statements.length > 0 ? h('details', { 'data-kbm': 'acc-details' }, h('summary', null, m('kb.acc.details')), statements.map((t, i) => h('p', { key: 'st' + i, style: { whiteSpace: 'pre-wrap', fontSize: '12px' } }, t))) : null,
           h('label', { style: { display: 'flex', gap: '8px', alignItems: 'center' } },
             h('input', { type: 'checkbox', checked: ackPair[0], 'data-kbm': 'acc-ack', onChange: (ev) => ackPair[1](ev.target.checked) }),
@@ -4685,7 +4685,7 @@ window.__ModuleLoader__.load({
       const kbMUnreachableDeclared = () => {
         const d = KBM.declared
         if (d === null || d === undefined || Array.isArray(d.routes) !== true) return []
-        return d.routes.filter((r) => r !== null && r !== undefined && r.reachable !== true)
+        return d.routes.filter((r) => r !== null && r !== undefined && r.reachable !== true && r.route !== 'kybernos-gpu') // the GPU on demand is off most of the time, on purpose
       }
 
       /** Writing a control. Two channels, never mixed. */

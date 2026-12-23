@@ -1940,7 +1940,7 @@
     "kbnc.cc.starting": "قيد الإنشاء…",
     "kbnc.cc.stopped": "متوقف",
     "kbnc.cc.sub.awake": "واصل العمل حتى عندما يكون حاسوبك المحمول مطفأً.",
-    "kbnc.cc.sub.none": "يُنشأ عند أول رسالة Telegram تطلب تنفيذ إجراء.",
+    "kbnc.cc.sub.none": "حاسوب على الإنترنت يعمل عليه Kaby عندما يكون حاسوبك مطفأً. يُنشأ عند أول حاجة إليه.",
     "kbnc.cc.suspending": "ينتقل إلى السكون…",
     "kbnc.cc.waking": "يستيقظ…",
     "kbnc.chip.remove": "إزالة",
@@ -2329,7 +2329,6 @@
     "kbui.feedback.draft": "/skill-signaler-retour أريد الإبلاغ عن مشكلة أو اقتراح تحسين. ابدأ المحادثة بسؤالك الأول.",
     "kbui.feedback.flash": "الملاحظات — أخبرنا بما تعطّل.",
     "kbui.file": "ملف",
-    "kbui.file.machine": "من ملف على جهازك",
     "kbui.files": "ملفات",
     "kbui.filters": "عوامل التصفية",
     "kbui.format": "الصيغة",
@@ -2347,7 +2346,6 @@
     "kbui.frag.skills": "المهارات ·",
     "kbui.frag.workflow": "سير العمل ·",
     "kbui.free": "مجاني",
-    "kbui.from.repourl": "من رابط مستودع",
     "kbui.gpus.own": "وحدات معالجة رسومية يجب امتلاكها",
     "kbui.greeting": "رسالة الترحيب",
     "kbui.grille": "شبكة",
@@ -2384,7 +2382,6 @@
     "kbui.hosted.vs.plugin": "Hosted مقابل الإضافة مفتوحة المصدر",
     "kbui.howitworks": "كيف يعمل",
     "kbui.icons.suffix": "أيقونات…",
-    "kbui.import.github": "استيراد « Agent Team Manifest » من GitHub",
     "kbui.import.workspace": "استيراد مساحة عملي",
     "kbui.in.this.chat": "في هذه المحادثة",
     "kbui.ins.c.be": "بلجيكا",
@@ -2805,7 +2802,6 @@
     "kbui.unavailable": "غير متوفر",
     "kbui.unfav": "إزالة من المفضلة",
     "kbui.unsaved": "غير محفوظ…",
-    "kbui.upload.manifest": "استيراد «Agent Team Manifest»",
     "kbui.uploadimage": "استيراد صورة",
     "kbui.useicon": "استخدام أيقونة",
     "kbui.visages.busy": "جارٍ التوليد والقص…",
@@ -5041,7 +5037,8 @@
     "Prompt système": "موجّه النظام",
     "Définitions d’outils": "تعريفات الأدوات",
     "Messages": "الرسائل",
-    "Retour le {date} à {time}.": "يعود في {date} عند {time}."
+    "Retour le {date} à {time}.": "يعود في {date} عند {time}.",
+    "{pct} % restant": "المتبقي {pct}٪"
   },
   "dsh": {
     "agent-team::blocked": "معطّل بسبب التبعيات",
@@ -9560,7 +9557,7 @@
     "kb:kbnc.cc.starting": "5825bb98",
     "kb:kbnc.cc.stopped": "c51255a7",
     "kb:kbnc.cc.sub.awake": "c3b8ec24",
-    "kb:kbnc.cc.sub.none": "76b1bcdf",
+    "kb:kbnc.cc.sub.none": "66f87a77",
     "kb:kbnc.cc.suspending": "0511f2cd",
     "kb:kbnc.cc.waking": "51a0a7b0",
     "kb:kbnc.chip.remove": "37763e6c",
@@ -12236,6 +12233,7 @@
     "kb:tokens par modèle et par jour, mesurés sur cette machine": "0594172f",
     "kb:Tokens par jour": "b68f12fc",
     "kb:Aucun appel d’un modèle Kybernos sur cette période.": "53582f50",
-    "kb:Le pourcentage des fenêtres vient du serveur ; ces tokens sont ceux que cette machine a vus passer.": "2b3673c5"
+    "kb:Le pourcentage des fenêtres vient du serveur ; ces tokens sont ceux que cette machine a vus passer.": "2b3673c5",
+    "kb:{pct} % restant": "06930516"
   }
 }

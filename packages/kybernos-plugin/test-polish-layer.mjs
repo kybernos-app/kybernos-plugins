@@ -55,11 +55,12 @@ const src = piece.slice(piece.indexOf('const kbThemeNow = '), piece.indexOf('con
 const make = (dark) => {
   const document = { body: { hasAttribute: (a) => a === 'data-ds-dark-theme' && dark } }
   // eslint-disable-next-line no-new-func
-  return new Function('document', src + '\nreturn kbThemeDoc')(document)
+  return new Function('document', 'kbLocaleTag', src + '\nreturn kbThemeDoc')(document, () => 'fr-FR')
 }
 const dk = make(true)
 const lt = make(false)
 check('a doc with a doctype gets the theme script right after it', /^<!doctype html><script>.*s\("dark"\)/.test(dk('<!doctype html><html><head></head><body>x</body></html>')))
+check('the frame is told the language of the app', dk('<p>').includes('"data-kb-lang","fr"'))
 check('a doc with a <head> (no doctype) gets it inside the head', /^<html><head lang="x"><script>.*s\("light"\)/.test(lt('<html><head lang="x"></head><body></body></html>')))
 check('a <header> is never taken for the head', lt('<header>a</header>').startsWith('<script>'))
 check('the script answers only its parent and a kb-theme message', /e\.source===parent&&m&&m\.type==="kb-theme"/.test(dk('')))

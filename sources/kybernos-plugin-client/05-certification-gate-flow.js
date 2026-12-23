@@ -388,11 +388,11 @@ const kbRunCardFigures = (history, sums) => {
 
 /**
  * The last ten runs of an automation as bars, oldest on the left, for the list: { bars: ['ok' | 'bad', ...], pct }. A run is bad when the
- * history says so (the journals are not read for a list); `pct` is the share of those runs that are not bad, null when there is no run.
+ * history says so, or its journal when it was read (`sums`); `pct` is the share of those runs that are not bad, null when there is no run.
  */
-const kbRunBars = (history) => {
+const kbRunBars = (history, sums) => {
   const runs = kbRunsOf(history).slice(0, 10)
-  const bars = runs.map((r) => (kbRunState(r, undefined) === 'failed' ? 'bad' : 'ok')).reverse()
+  const bars = runs.map((r) => (kbRunState(r, r.sessionId !== null && sums !== null && typeof sums === 'object' ? sums[r.sessionId] : undefined) === 'failed' ? 'bad' : 'ok')).reverse()
   const bad = bars.filter((b) => b === 'bad').length
   return { bars, pct: runs.length === 0 ? null : Math.round(((runs.length - bad) / runs.length) * 100) }
 }
@@ -2193,6 +2193,8 @@ html:not([data-windows-titlebar]) [class*="_root"]:not([class*="_collapsed"]) > 
    un width:0 quand la souris descend vers le menu ouvert (régression
    « le clic sur les 3 points ne fait rien », corrigée 28/09). */
 @media (hover:hover){
+/* The picture under the row already shows the file: the small drawing gives its room to the name (R23-29). */
+.kb-crea-split .kb6-cardrow>.kb6-ico{display:none}
 .kb6-cardrow .kb6-cbtn{opacity:0;pointer-events:none;width:0;min-width:0;padding:0;overflow:hidden;transition:opacity .12s}
 /* Pas de transition sur width : un glissement animé fait décaler la rangée
    PENDANT le mousedown (hover activé au press) et le navigateur n'émet plus

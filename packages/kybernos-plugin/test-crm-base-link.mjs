@@ -11,7 +11,7 @@ import { publishSeam } from '../kybernos-db/index.js'
 import { installTemplateModule } from '../kybernos-db/modules/host.mjs'
 import { readBusiness } from '../kybernos-db/modules/engine.mjs'
 import { pathsOf } from '../kybernos-db/modules/host.mjs'
-import { addActivity, buildSeedCrmData, createContact, deleteContact, listJournal, readCrmData, undoEntry, updateActivity, updateContact, writeCrmData } from './crm-store.mjs'
+import { addActivity, buildSeedCrmData, createContact, crmStatusOf, crmToolDefinitions, deleteContact, handleCrmRequest, listJournal, mergeAssetEventsIntoCrm, readCrmData, removeSamples, undoEntry, updateActivity, updateContact, writeCrmData } from './crm-store.mjs'
 
 let count = 0
 const ok = async (label, fn) => { await fn(); count++; console.log('ok  ', label) }
@@ -24,7 +24,11 @@ const theme = (id) => ({
 
 try {
   const file = join(root, 'crm-data.json')
+  // records a person made their own: a sample record as shipped would not go into the base
   const seed = buildSeedCrmData()
+  for (const c of seed.companies) c.arr += 1
+  for (const c of seed.contacts) c.dealValue += 1
+  for (const a of seed.activities) a.body += ' (mine)'
   await ok('without the base, the CRM reads its own file', () => {
     writeCrmData(file, seed)
     assert.equal(readCrmData(file).contacts.length, 6)
@@ -121,10 +125,62 @@ try {
     assert.equal(db().list('activity', {}).length, 15, 'nothing moved twice')
   })
 
+  await ok('the base archived: every write is refused and says why, nothing is kept aside as if saved, and restoring it is enough', async () => {
+    const id = readBusiness(pathsOf(service.dir).business).db
+    const n = readCrmData(file).contacts.length
+    const bytes = readFileSync(file, 'utf8')
+    assert.equal(service.archive(id, 'person').ok, true)
+    const get = () => handleCrmRequest(file, 'GET', '/kybernos/crm/data', null)
+    assert.equal(get().body.held, 'base_archived')
+    assert.equal(get().body.contacts.length, n, 'still readable')
+    const post = handleCrmRequest(file, 'POST', '/kybernos/crm/contacts', { name: 'Never Kept' }, { author: 'person' })
+    assert.deepEqual([post.status, post.body], [409, { ok: false, error: 'base_archived' }])
+    assert.equal(handleCrmRequest(file, 'POST', '/kybernos/crm/activities', { body: 'x', type: 'note' }).status, 409)
+    assert.equal(readFileSync(file, 'utf8'), bytes)
+    const said = await crmToolDefinitions(file).find((d) => d.name === 'crm_upsert_contact').execute({ name: 'Never Kept' })
+    assert.equal(said.ok, false); assert.match(said.text, /Nothing was saved/)
+    assert.equal(mergeAssetEventsIntoCrm(file, [{ id: 'ev1', kind: 'email', direction: 'inbound', remote_address: 'a@b.co', body_text: 'hello' }]).added, 0)
+    assert.equal(handleCrmRequest(file, 'POST', '/kybernos/crm/restore-base', {}).status, 200)
+    assert.equal(get().body.held, null)
+    assert.equal(createContact(file, { name: 'Kept Now' }, { author: 'person' }).ok, true)
+    assert.ok(db().list('contact', {}).some((r) => r.values.name === 'Kept Now'))
+  })
+
   unpublish()
   await ok('the base gone, the CRM still reads its mirror', () => {
     const data = readCrmData(file)
     assert.ok(data.contacts.some((c) => c.name === 'Nora Vance'))
+  })
+
+  await ok('the sample records of an older version never go into the base; one that already has them lists them, and they leave in one change that can be undone', () => {
+    const own = makeService({ dir: join(root, 'second', 'kybernos-db', 'dbs') })
+    const off = publishSeam(own)
+    try {
+      const other = join(root, 'old-crm.json')
+      const old = buildSeedCrmData()
+      old.contacts.find((c) => c.id === 'ct_2').dealValue = 5 // edited: the person's now, and so is their company
+      old.contacts.unshift({ ...old.contacts[0], id: 'ct_real', name: 'Real Person', email: 'real@example.org', companyId: 'co_helios' })
+      writeCrmData(other, old)
+      const data = readCrmData(other)
+      assert.deepEqual(data.contacts.map((c) => c.name).sort(), ['Marcus Lindholm', 'Real Person'])
+      assert.deepEqual(data.companies.map((c) => c.id).sort(), ['co_helios', 'co_nordic'])
+      assert.equal(data.activities.length, 0)
+      assert.deepEqual(crmStatusOf(data).samples, { companies: [], contacts: [], activities: [] })
+
+      // a base made before this version has them as rows
+      const extra = buildSeedCrmData()
+      createContact(other, extra.contacts.find((c) => c.id === 'ct_6'), { author: 'person' })
+      addActivity(other, extra.activities.find((a) => a.id === 'act_7'), { author: 'person' })
+      assert.deepEqual(crmStatusOf(readCrmData(other)).samples, { companies: [], contacts: ['ct_6'], activities: ['act_7'] })
+      const gone = removeSamples(other, { author: 'person' })
+      assert.deepEqual(gone.removed, { companies: 0, contacts: 1, activities: 1 })
+      assert.deepEqual(readCrmData(other).contacts.map((c) => c.name).sort(), ['Marcus Lindholm', 'Real Person'])
+      assert.equal(undoEntry(other, gone.changeId, { author: 'person' }).ok, true)
+      assert.ok(readCrmData(other).contacts.some((c) => c.id === 'ct_6'))
+      // a real note on a sample contact makes them the person's
+      addActivity(other, { type: 'note', contactId: 'ct_6', body: 'Met him today' }, { author: 'person' })
+      assert.deepEqual(crmStatusOf(readCrmData(other)).samples.contacts, [])
+    } finally { off(); own.close() }
   })
 } finally {
   rmSync(root, { recursive: true, force: true })

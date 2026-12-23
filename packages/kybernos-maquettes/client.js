@@ -1839,7 +1839,7 @@ window.__ModuleLoader__.load({
         @media (prefers-reduced-motion:reduce){.kbmq-tg{transition:none}}
       `
       /** The HTML renderer's entry in DSH's list of previews (ranked above DSH's own HTML view, which stays in the viewer menu). */
-      const pageDefinition = () => ({ id: PREVIEW_ID, extensions: ['html', 'htm'], priority: 'extension', title: () => kt('Maquette (commentable)', 'Mockup (commentable)'), loading: 'bytes-complete', wrap: false })
+      const pageDefinition = () => ({ id: PREVIEW_ID, extensions: ['html', 'htm'], priority: 'extension', title: () => kt('Page, avec commentaires', 'Page, with comments'), loading: 'bytes-complete', wrap: false })
 
 
       // ── the plugin ──────────────────────────────────────────────────────────────────────────────────────────────────────

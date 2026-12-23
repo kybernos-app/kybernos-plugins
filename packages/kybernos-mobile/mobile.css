@@ -1637,6 +1637,11 @@
   html:not([data-kb-all-pages]) [data-shortcut-modal="settings"] [data-kb-settings] [data-kb-fold-cell]:not([data-kb-shown]) {
     display: flex !important;
   }
+  /* Cloud GPU is set up with keys and long names, at a desk: not in the phone's list (R23-82). The engine's own Models page
+     is hidden on a computer; the rule above brought it back here (R23-66). */
+  html:not([data-kb-all-pages]) [data-shortcut-modal="settings"] [data-kb-settings] [data-kb-fold-cell]:is([data-kb-t="cloud gpu"], [data-kb-native-nav]) {
+    display: none !important;
+  }
   [data-shortcut-modal="settings"]:not([data-kbmob-page]) [data-kb-settings] [data-kb-fold-toggle] {
     display: none !important;
   }
