@@ -68,14 +68,15 @@ if (typeof arg !== "string" || !arg.startsWith("/")) {
   )
 }
 const deviceContract = process.argv[3] === "--device-contract"
-if (process.argv.length > 3 && !deviceContract && process.argv[3] !== "--business-login") {
+const fleetContract = process.argv[3] === "--fleet-contract"
+if (process.argv.length > 3 && !fleetContract && !deviceContract && process.argv[3] !== "--business-login") {
   die(
     "usage: node pilot/auth/start.mjs /absolute/path/to/kybernos-server [--business-login]",
     2,
   )
 }
 const businessLogin = process.argv[3] === "--business-login"
-if (process.stdout.isTTY) {
+if (!fleetContract && process.stdout.isTTY) {
   die("stdout must be a pipe: the JSON line carries the synthetic session tokens", 2)
 }
 let serverRoot
@@ -219,7 +220,18 @@ try {
       await emptyDb.drop()
     },
   }
-  harness = createHarness(db, { MAIL_TRANSPORT: "none" }, { logger })
+  harness = createHarness(db, { MAIL_TRANSPORT: "none",
+    ...(fleetContract ? { COMPUTERS_PROVIDER: 'fake', COMPUTERS_MODEL: SYNTHETIC_MODEL } : {}),
+  }, { logger })
+
+  if (fleetContract) {
+    const { fleetTrial } = await import('./fleet-trial.mjs')
+    await fleetTrial(harness, db)
+    await cleanup()
+    if (existsSync(tempRoot)) throw new Error('Temporary database still present')
+    process.stdout.write('Two-user fleet contract passed (in-memory machines and providers only)\n')
+    process.exit(0)
+  }
 
   if (deviceContract) {
     // This mode never opens the HTTP listener or prints startup credentials.
@@ -901,7 +913,8 @@ try {
   ready = true
   if (pendingStop !== null) await stop(pendingStop)
 } catch (err) {
-  if (!deviceContract) process.stderr.write(`kb-auth-fixture: startup failed: ${err instanceof Error ? err.message : String(err)}\n`)
+  if (fleetContract) process.stderr.write('Fleet contract failed; server details withheld\n')
+  else if (!deviceContract) process.stderr.write(`kb-auth-fixture: startup failed: ${err instanceof Error ? err.message : String(err)}\n`)
   await cleanup()
   process.exit(1)
 }

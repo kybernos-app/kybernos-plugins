@@ -75,6 +75,7 @@ def main():
     if args.chat_transport:
         stages.append(('business-login',py+['pilot/test_signin.py',paths[1]]))
         stages.append(('device-contract',py+['pilot/device_contract.py',paths[1]]))
+        stages.append(('fleet-contract',['node','pilot/auth/start.mjs',paths[1],'--fleet-contract']))
         stages.append(('chat-transport',py+['pilot/chat_browser.py',*paths,'--offline-transport']))
         stages.append(('chat-contract',py+['pilot/test_dev_chat.py',*paths,'--offline-contract']))
     beta=None
