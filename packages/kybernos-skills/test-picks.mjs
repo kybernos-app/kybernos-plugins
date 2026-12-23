@@ -219,7 +219,7 @@ try {
   assert.ok(!/' installs'/.test(card) && !/ installs/.test(card.replace(/t\('pick\.count'/g, '')), 'the card never writes the word « installs » beside the count')
   ok('the card: creator and count on the right of the title, no /name link, the count as an icon and a figure')
 
-  assert.match(src, /@media \(hover:hover\)\{\s*\.kbs-root \.kbsf-card \.kbsf-acts\{opacity:0\}\s*\.kbs-root \.kbsf-card:hover \.kbsf-acts,\.kbs-root \.kbsf-card:focus-within \.kbsf-acts\{opacity:1\}/, 'actions on hover and on focus, always on touch')
+  assert.ok(!/\.kbsf-acts\{[^}]*opacity:0/.test(src), 'the actions are always visible, never waiting for a hover')
   assert.match(parts, /setAskInstall\(x\)/, 'Install goes through the same confirmation as Discover')
   assert.match(src, /const fromFeatured = mode === 'featured'[\s\S]*setMode\(fromFeatured \? 'featured' : 'yours'\)/, 'after an install from Featured the page stays on Featured')
   ok('Install and Details show on hover and focus (always on touch); Install opens the usual confirmation and the page stays on Featured')

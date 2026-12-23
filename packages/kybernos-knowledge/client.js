@@ -145,8 +145,8 @@ window.__ModuleLoader__.load({
           embedded ? h('h2', { className: 'kbkn-h' }, kt('Dossiers indexés', 'Indexed folders')) : pageHead({ id: 'kybernos-knowledge', title: kt('Base de connaissances', 'Knowledge Base') }),
           h('p', { className: 'kbkn-sub' },
             kt(
-              'Indexe tes dossiers locaux (.md, .txt, .csv, .docx, .pdf) en passages citables et wiki Markdown, accessibles à Kaby et à l’Accueil client.',
-              'Index local folders (.md, .txt, .csv, .docx, .pdf) into citable passages and a Markdown wiki, usable by Kaby and Front Desk.'
+              'Choisis un dossier de cet ordinateur : Kaby lit ses documents (.md, .txt, .csv, .docx, .pdf) et s’en sert pour répondre, en citant la source.',
+              'Pick a folder of this computer: Kaby reads its documents (.md, .txt, .csv, .docx, .pdf) and uses them to answer, naming the source.'
             )
           ),
           err ? h('div', { className: 'kbkn-err', role: 'alert' }, err) : null,

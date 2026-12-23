@@ -952,7 +952,7 @@ window.__ModuleLoader__.load(((m) => {
         kyReimport: 'Réimporter',
         kyImporting: 'Import…',
         kyChatsTitle: 'Chats Kybernos',
-        kyChatsNote: 'Envoie le titre et la date de tes conversations Kybernos (jamais leur contenu) à ton compte Kybernos, pour qu’elles apparaissent dans la liste « Conversations DSH » de l’application web. Rien n’est envoyé sans ta confirmation.',
+        kyChatsNote: 'Envoie le titre et la date de tes conversations Kybernos (jamais leur contenu) à ton compte Kybernos, pour que tu les retrouves dans l’application web. Rien n’est envoyé sans ta confirmation.',
         kyChatsSend: 'Envoyer les chats Kybernos',
         kyChatsAsk: 'Envoyer la liste maintenant ?',
         kyChatsYes: 'Oui, envoyer',
@@ -1826,7 +1826,7 @@ window.__ModuleLoader__.load(((m) => {
         kyReimport: 'Re-import',
         kyImporting: 'Importing…',
         kyChatsTitle: 'Kybernos chats',
-        kyChatsNote: 'Sends the title and date of your Kybernos chats (never what is said in them) to your Kybernos account, so they appear in the “DSH conversations” list of the web app. Nothing is sent until you confirm.',
+        kyChatsNote: 'Sends the title and date of your Kybernos chats (never what is said in them) to your Kybernos account, so you find them in the web app. Nothing is sent until you confirm.',
         kyChatsSend: 'Send Kybernos chats',
         kyChatsAsk: 'Send the list now?',
         kyChatsYes: 'Yes, send',
@@ -2444,6 +2444,7 @@ body:not([data-ds-dark-theme]) .kbl-tag.on{color:var(--kybernos-ok-ink,#166534)}
 .kbl-btn.primary,.kbl-btn.primary:hover:not(:disabled){border-color:transparent;background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary,#4f7cff));color:var(--dsw-alias-label-primary-foreground,#fff)}
 .kbl-btn.primary:hover:not(:disabled){filter:brightness(.92)}
 .kbl-btn.quiet{border-color:transparent}
+.kbl-btn.danger{color:var(--dsw-alias-state-error-primary,#d33);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary,#d33) 45%,transparent)}
 .kbl-btn:focus-visible,.kbl-link:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4f7cff);outline-offset:2px}
 .kbl-sec{display:block}
 .rfp-hero{display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 24px 22px;border-radius:18px;text-align:center;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary,#f07a2a) 35%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--dsw-alias-brand-primary,#f07a2a) 16%,transparent),color-mix(in srgb,var(--dsw-alias-brand-primary,#f07a2a) 3%,transparent))}
@@ -7867,7 +7868,7 @@ ${PADLOCK_CSS}
             pageToast(t(r !== null && r !== undefined && r.error === 'email_not_verified' ? 'accountNeedsVerify' : 'accountOpenFail'))
           }).catch(() => pageToast(t('accountOpenFail')))
         }
-        const accButton = (key, label, onClick, kind, extra) => h('button', Object.assign({ type: 'button', className: kind === 'primary' || kind === 'quiet' ? 'kbl-btn ' + kind : 'kbl-btn', 'data-kb': key, onClick }, extra), label)
+        const accButton = (key, label, onClick, kind, extra) => h('button', Object.assign({ type: 'button', className: kind === 'primary' || kind === 'quiet' || kind === 'danger' ? 'kbl-btn ' + kind : 'kbl-btn', 'data-kb': key, onClick }, extra), label)
         /** A button that leaves for the browser, marked ↗. */
         const webButton = (key, label, section, kind, workspaceId) => accButton(key, h(React.Fragment, null, label, h('span', { 'aria-hidden': 'true' }, ' ↗')), () => openOnWeb(section, workspaceId), kind, { 'data-web': section, title: t('myaWebHint') })
         /** A row as DSH's General page draws one. `short`: its right side is a word (a tag, an amount) and stays beside the label on a phone too. */
@@ -7993,7 +7994,7 @@ ${PADLOCK_CSS}
                 webButton('acc-password-open', password === true ? t('myaPwChange') : (password === false ? t('myaPwSetAction') : t('myaManage')), 'security')),
               accRow('acc-mfa', t('myaMfa'),
                 mfa === true ? t('myaMfaOn') : (mfa === false ? (password === false ? t('myaMfaNeedsPassword') : t('myaMfaOff')) : null),
-                webButton('acc-mfa-open', mfa === false ? t('myaTurnOn') : t('myaManage'), 'security')),
+                mfa === false && password === false ? null : webButton('acc-mfa-open', mfa === false ? t('myaTurnOn') : t('myaManage'), 'security')),
               // The models the plan brings (they used to be on Settings › Kybernos): the list keeps itself up to date; Re-import reads the catalogue again by hand.
               accRow('acc-models', t('kyModelsTitle'),
                 h(React.Fragment, null,
@@ -8013,7 +8014,7 @@ ${PADLOCK_CSS}
 
             accSection('acc-data', t('myaData'), t('myaDataHint'),
               accRow('acc-export', t('myaExport'), t('myaExportText'), webButton('acc-export-open', t('myaExportAction'), 'data')),
-              accRow('acc-delete', t('myaDelete'), t('myaDeleteText'), webButton('acc-delete-open', t('myaDeleteAction'), 'data', 'quiet')),
+              accRow('acc-delete', t('myaDelete'), t('myaDeleteText'), webButton('acc-delete-open', t('myaDeleteAction'), 'data', 'danger')),
               // The chat directory (titles and dates, never what is said) sent to the web app's list: nothing leaves until the person says yes to THAT.
               accRow('ky-chats', t('kyChatsTitle'),
                 h(React.Fragment, null, t('kyChatsNote'),

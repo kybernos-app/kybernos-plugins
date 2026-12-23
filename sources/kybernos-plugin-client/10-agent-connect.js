@@ -68,7 +68,6 @@
       const kindIcon = { call: 'phone', sms: 'messageSquare', email: 'mail', note: 'fileText', task: 'check' }
       // The mockup v9's markup: `.hero9` (picture, name, one line, two buttons), `.ov9` tiles, then `.sec` with the latest conversations.
       return h('div', { className: 'kb8-sp kb9v-ov', 'data-kb': 'agent-overview', 'data-agent': p.agent },
-        (p.banner !== undefined && p.banner !== null ? p.banner : null),
         h('div', { className: 'hero9', 'data-kb': 'agent-overview-hero' },
           (faces.length > 1 ? h('span', { className: 'hero9p team' }, faces.slice(0, 3).map((f, i) => h(React.Fragment, { key: i }, kbV9Face(f.name, f.url, 45))))
             : h('span', { className: 'hero9p' }, (p.pic !== undefined && p.pic !== null ? p.pic : kbV9Face(p.name, faces.length === 1 ? faces[0].url : '', 96)))),
@@ -214,7 +213,6 @@
         voice: voice !== null ? voice.name : '',
         onCall: () => kbCallTest('kaby', props.name, { voice: kbKabyCallVoice() }),
         second: [kbe('Open the chat', 'Ouvrir le chat'), () => kbStartChatText(''), 'messageCircle'],
-        banner: kbKabyBanner(kbe('Settings › Kaby moved here.', 'Réglages › Kaby est passé ici.'), kbe('Identity, voice, face, where it works, permissions and wake-ups are the same settings, now beside the other agents. Settings › Kaby opens this page.', 'Identité, voix, visage, où il travaille, autorisations et réveils sont les mêmes réglages, maintenant à côté des autres agents. Réglages › Kaby ouvre cette page.')),
         values: {
           members: kbe('1 member · {n}', '1 membre · {n}').replace('{n}', props.name),
           workflows: kbe('Hands over to teams', 'Passe la main aux équipes'),

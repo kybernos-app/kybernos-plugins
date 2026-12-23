@@ -7815,6 +7815,8 @@ html:not([data-windows-titlebar]) [class*="_root"]:not([class*="_collapsed"]) > 
    un width:0 quand la souris descend vers le menu ouvert (régression
    « le clic sur les 3 points ne fait rien », corrigée 28/09). */
 @media (hover:hover){
+/* The picture under the row already shows the file: the small drawing gives its room to the name (R23-29). */
+.kb-crea-split .kb6-cardrow>.kb6-ico{display:none}
 .kb6-cardrow .kb6-cbtn{opacity:0;pointer-events:none;width:0;min-width:0;padding:0;overflow:hidden;transition:opacity .12s}
 /* Pas de transition sur width : un glissement animé fait décaler la rangée
    PENDANT le mousedown (hover activé au press) et le navigateur n'émet plus
@@ -10728,8 +10730,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               h('span', { style: { fontSize: '14px', fontWeight: 600, color: 'var(--dsw-alias-label-primary)' } }, kbe('A spokesperson', 'Un porte-parole')),
               h('span', { className: 'kb8-parent' }, kbe('Answers your clients on the phone and your website. See how it will be set.', 'Répond à tes clients au téléphone et sur ton site. Vois comment il se réglera.'))),
             h('span', { className: 'kb8-soon' }, kbe('Preview', 'Aperçu'))),
-          item('upload', 'upload', kbt('kbui.upload.manifest'), kbt('kbui.file.machine'), null, true),
-          item('github', 'gitBranch', kbt('kbui.import.github'), kbt('kbui.from.repourl'), null, true),
           item('market', 'store', kbt('kbui.hire.kyber'), kbt('kbui.kybers.built'), () => call(p.onMarket))) : null))
     }
     const KbPager = (props) => (props.pages <= 1 ? null : h('div', { className: 'kb6-pager' },
@@ -11996,7 +11996,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                 (contactList.length > 0 ? h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', disabled: st.busy !== '', 'data-kb': 'agent-conversation-link', onClick: toggleLink }, Icon('link', 14), ' ' + kbe('Link to a contact', 'Lier à un contact')) : null)),
               linker))))
     }
-    const kbKabyBanner = (strong, text) => h('div', { className: 'kb8-kaby-banner', role: 'note', 'data-kb': 'kaby-banner' }, Icon('info', 16), h('span', null, h('strong', null, strong), ' ', text))
 
     // ── The agent sheet, mockup v9 (2026-12-06)
     // The owner: « the same menu for Kaby, a one-member agent and a team; the content adapts, an item never disappears » (mockup v9,
@@ -12272,7 +12271,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const kindIcon = { call: 'phone', sms: 'messageSquare', email: 'mail', note: 'fileText', task: 'check' }
       // The mockup v9's markup: `.hero9` (picture, name, one line, two buttons), `.ov9` tiles, then `.sec` with the latest conversations.
       return h('div', { className: 'kb8-sp kb9v-ov', 'data-kb': 'agent-overview', 'data-agent': p.agent },
-        (p.banner !== undefined && p.banner !== null ? p.banner : null),
         h('div', { className: 'hero9', 'data-kb': 'agent-overview-hero' },
           (faces.length > 1 ? h('span', { className: 'hero9p team' }, faces.slice(0, 3).map((f, i) => h(React.Fragment, { key: i }, kbV9Face(f.name, f.url, 45))))
             : h('span', { className: 'hero9p' }, (p.pic !== undefined && p.pic !== null ? p.pic : kbV9Face(p.name, faces.length === 1 ? faces[0].url : '', 96)))),
@@ -12418,7 +12416,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         voice: voice !== null ? voice.name : '',
         onCall: () => kbCallTest('kaby', props.name, { voice: kbKabyCallVoice() }),
         second: [kbe('Open the chat', 'Ouvrir le chat'), () => kbStartChatText(''), 'messageCircle'],
-        banner: kbKabyBanner(kbe('Settings › Kaby moved here.', 'Réglages › Kaby est passé ici.'), kbe('Identity, voice, face, where it works, permissions and wake-ups are the same settings, now beside the other agents. Settings › Kaby opens this page.', 'Identité, voix, visage, où il travaille, autorisations et réveils sont les mêmes réglages, maintenant à côté des autres agents. Réglages › Kaby ouvre cette page.')),
         values: {
           members: kbe('1 member · {n}', '1 membre · {n}').replace('{n}', props.name),
           workflows: kbe('Hands over to teams', 'Passe la main aux équipes'),
@@ -25048,7 +25045,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           // Rangée de tuiles, maquette « sélection multi-types » (29/09) : chaque
           const tuile = (d) => {
             const on = selTypes.indexOf(d.id) >= 0
-            return h('button', { type: 'button', key: d.id, 'aria-pressed': on === true ? 'true' : 'false', className: 'kb-type' + (on === true ? ' kb-type-sel' : ''), title: d.desc, onClick: () => toggleSel(d.id) },
+            return h('button', { type: 'button', key: d.id, 'aria-pressed': on === true ? 'true' : 'false', className: 'kb-type' + (on === true ? ' kb-type-sel' : ''), title: d.desc + ' ' + kbe('Tick several kinds to see them together.', 'Coche plusieurs types pour les voir ensemble.'), onClick: () => toggleSel(d.id) },
               h('span', { className: 'kb-type-view kb8-sl-stage' }, d.art),
               h('span', { className: 'kb-type-check' + (on === true ? ' on' : ''), 'aria-hidden': 'true' }, on === true ? Icon('check', 10) : null),
               h('span', { className: 'kb-type-line' },
@@ -38421,7 +38418,7 @@ body[data-ds-dark-theme] [data-phase="hero"]:has([data-kb="newchat"]){background
       const label = kbt('settings.back')
       // The corner buttons' width in this language (« Open configuration file » is 210 px, its French 250): the pages keep that room free.
       React.useEffect(() => {
-        const t = setTimeout(() => { try { const d = document.querySelector('[role="dialog"]:has(> [class$="_navTitle"])'), c = d && d.querySelector(':scope > [class$="_header"]'); if (c) d.style.setProperty('--kb-settings-corner', Math.max(210, Math.ceil(c.getBoundingClientRect().width) + 12) + 'px') } catch (e) { /* the default */ } }, 300)
+        const t = setTimeout(() => { try { const d = document.querySelector('[role="dialog"]:has(> [class$="_navTitle"])'), c = d && d.querySelector(':scope > [class$="_header"]'); if (c) d.style.setProperty('--kb-settings-corner', Math.max(56, Math.ceil(c.getBoundingClientRect().width) + 12) + 'px') } catch (e) { /* the default */ } }, 300)
         return () => clearTimeout(t)
       }, [label])
       return h(React.Fragment, null,
@@ -38757,6 +38754,8 @@ html[dir="rtl"] .kbsb svg{transform:scaleX(-1)}
 /* (30/10, DSH 0.2.2) The Settings panel is a grid there (a title strip, the nav, the options) whose first column is 188 px by itself: the 248 px nav
    above spilled 60 px over the page. The column follows the nav; on a phone the engine's own narrow layout (nav = a full-width row) takes over again.
    The strip of the title (_navTitle) tells this panel from the 0.2.1 one, a flex row that ignores both rules. */
+/* The technical parts of the settings (the engine's configuration file, tool prefixes, the profile's path) are kept for the Creator display. */
+html:not([data-kb-mode-pref="creator"]) :is([role="dialog"]:has(> [class$="_navTitle"]) > [class$="_header"] [class$="_action"],.kb-tech){display:none!important}
 @media (min-width:768px){[role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]){grid-template-columns:248px minmax(0,1fr)}}
 @media (max-width:767px){[role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]) nav{width:auto}}
 /* Batch 5 item 1 (2026-12-08): the page's title sat under the height of the menu's own top strip (« Back to workspace » and the search,
@@ -38768,11 +38767,11 @@ html[dir="rtl"] .kbsb svg{transform:scaleX(-1)}
 [role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]) > [class$="_options"]{padding-top:12px}
 /* The corner buttons' place is kept free by a float: a page's own head row (a flex row, title on the left, its actions on the right) is laid
    beside it, so its actions end before the corner buttons; everything below them has the whole width. */
-[role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]) > [class$="_options"]::before{content:"";float:inline-end;width:var(--kb-settings-corner,210px);height:46px}
+[role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]) > [class$="_options"]::before{content:"";float:inline-end;width:var(--kb-settings-corner,64px);height:46px}
 /* The Suite and Plugins pages are one flex column, which a float pushes whole below it (their title sat at 78 px, not on the line of
    « Back to workspace »): there the float goes and their own head row keeps the corner free instead. */
 [role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]) > [class$="_options"]:has([data-kb="suite"] > [class$="su-head"])::before{content:none}
-[role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]) > [class$="_options"] [data-kb="suite"] > [class$="su-head"]{padding-inline-end:var(--kb-settings-corner,210px)}
+[role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]) > [class$="_options"] [data-kb="suite"] > [class$="su-head"]{padding-inline-end:var(--kb-settings-corner,64px)}
 }
 /* V-39: the close cross of the Settings dialog is DSH's own icon button, 28 px with a 14 px icon (the owner asked for a bigger
    one): a 40 px target with an 18 px icon, anchored on the class suffix like the rules above. */
@@ -39295,11 +39294,11 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       const effId = lastUsed && typeof lastUsed.reasoningEffort === 'string' ? lastUsed.reasoningEffort : (modelSel && typeof modelSel.reasoningEffort === 'string' ? modelSel.reasoningEffort : '')
       const effWords = effId !== '' ? (KB_EFFORT_WORDS[effId] || [effId, effId]) : null
       const fmtTok = (n) => (n >= 1000000 ? (n / 1000000).toFixed(1) + 'M' : (n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n)))
-      const row = (k, label, value) => h('div', { key: k, className: 'kbcm-row' }, h('dt', null, label), h('dd', { title: value }, value))
+      const row = (k, label, value) => h('div', { key: k, className: 'kbcm-row' + (k === 't' || k === 'c' || k === 's' ? ' kb-tech' : '') }, h('dt', null, label), h('dd', { title: value }, value))
       // A row that opens « Why this model » (lot 6): the same value, as a button.
       const door = kbWhyDoor()
       const whyRow = (k, label, value, detail) => door === null ? row(k, label, value)
-        : h('div', { key: k, className: 'kbcm-row' }, h('dt', null, label), h('dd', null, h('button', { type: 'button', className: 'kbcm-why', 'data-kb': 'chat-metrics-why-' + k, title: value, onClick: () => door.open({ sessionId: sid, ...detail }) }, value, h('span', { className: 'kbcm-chev', 'aria-hidden': 'true' }, ' ›'))))
+        : h('div', { key: k, className: 'kbcm-row' + (k === 'c' ? ' kb-tech' : '') }, h('dt', null, label), h('dd', null, h('button', { type: 'button', className: 'kbcm-why', 'data-kb': 'chat-metrics-why-' + k, title: value, onClick: () => door.open({ sessionId: sid, ...detail }) }, value, h('span', { className: 'kbcm-chev', 'aria-hidden': 'true' }, ' ›'))))
       const auto = whyRec
       const tours = auto !== null && Array.isArray(auto.tours) ? auto.tours : []
       const lastTour = tours.length > 0 ? tours[tours.length - 1] : null
@@ -40588,7 +40587,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
       const kbt2Part = (e, total) => {
         if (e.mounted !== true || e.disabled === true || !(e.toolCount > 0) || total === 0) return null
         const part = Math.round((e.toolCount / total) * 100)
-        return h('div', { className: 'kbt2-part', 'data-kb': 'tool-share' },
+        return h('div', { className: 'kbt2-part kb-tech', 'data-kb': 'tool-share' },
           h('div', { className: 'kbt2-part-ligne' },
             h('code', { className: 'kbt2-part-ns' }, String(e.prefix !== null && e.prefix !== undefined ? e.prefix : e.id)),
             h('span', { className: 'kbt2-part-n' }, String(e.toolCount) + ' ' + kbe('tools') + ' · ' + String(part) + '%')),
@@ -40655,14 +40654,14 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
         if (e.id !== 'browser-use') return null
         return h('div', { 'data-kb': 'tool-browser-guard', style: { marginTop: 8, padding: '10px 12px', borderRadius: 8, border: '1px solid var(--dsw-alias-border-subtle, rgba(128,128,128,.22))', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 } },
           h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' } },
-            h('strong', null, kbToolsTxt({ fr: 'Navigation authentifiée protégée (kybernos-guard)', en: 'Guarded authenticated browser (kybernos-guard)' })),
+            h('strong', null, kbToolsTxt({ fr: 'Navigation protégée', en: 'Protected browsing' })),
             bg.state === 'ok'
-              ? h('span', { style: { fontSize: 11, color: 'var(--dsw-alias-state-success-primary)' } }, kbToolsTxt({ fr: 'Profil dédié · garde-fou actif', en: 'Dedicated profile · guard active' }))
+              ? h('span', { style: { fontSize: 11, color: 'var(--dsw-alias-state-success-primary)' } }, kbToolsTxt({ fr: 'Protection active', en: 'Protection on' }))
               : null),
           h('div', { style: { color: 'var(--dsw-alias-label-secondary)', lineHeight: 1.45 } },
             kbToolsTxt({
-              fr: 'Utilise le navigateur dédié du Coffre (Réglages › Coffre › Navigateur) quand il y est allumé, sinon son propre navigateur : bloque file:// et l’exfiltration de cookies, demande confirmation avant paiement, envoi ou suppression, et marque le contenu web comme non fiable.',
-              en: 'Uses the Vault\'s dedicated browser (Settings › Vault › Browser) when it is switched on there, else its own browser: blocks file:// and cookie exfiltration, asks confirmation before payment, submit or delete, and tags web content as untrusted.'
+              fr: 'Utilise le navigateur dédié du Coffre (Réglages › Coffre › Navigateur) quand il y est allumé, sinon son propre navigateur. Kaby n’y lit ni tes fichiers ni tes mots de passe, et te demande avant de payer, d’envoyer ou de supprimer.',
+              en: 'Uses the Vault\'s dedicated browser (Settings › Vault › Browser) when it is switched on there, else its own browser. There, Kaby reads neither your files nor your passwords, and asks you before it pays, sends or deletes.'
             })),
           bg.state === 'ok' ? h('div', { style: { display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginTop: 2 } },
             h('input', {
@@ -40684,7 +40683,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
           kbt2Tile(e, false),
           h('div', { className: 'kbt2-card-nom' },
             h('div', { className: 'kbt2-card-titre' }, kbe(String(e.label)), kbt2Beta(e)),
-            h('div', { className: 'kbt2-card-sous' }, String(e.prefix !== null && e.prefix !== undefined ? e.prefix : (e.slot !== null && e.slot !== undefined ? e.slot : e.id)))),
+            h('div', { className: 'kbt2-card-sous kb-tech' }, String(e.prefix !== null && e.prefix !== undefined ? e.prefix : (e.slot !== null && e.slot !== undefined ? e.slot : e.id)))),
           kbt2Pill(e)),
         h('div', { className: 'kbt2-card-desc' },
           h('span', { className: 'kbt2-card-type' }, kbt2Type(e)),
@@ -40700,7 +40699,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
           kbt2Tile(e, true),
           h('div', { className: 'kbt2-l-nom' },
             h('div', { className: 'kbt2-l-titre' }, String(e.label), kbt2Beta(e)),
-            h('code', { className: 'kbt2-l-ns' }, String(e.prefix !== null && e.prefix !== undefined ? e.prefix : e.id)))),
+            h('code', { className: 'kbt2-l-ns kb-tech' }, String(e.prefix !== null && e.prefix !== undefined ? e.prefix : e.id)))),
         h('span', { className: 'kbt2-l-type' }, kbt2Type(e)),
         h('span', { className: 'kbt2-l-statut' }, kbt2Pill(e)),
         (e.mounted === true && e.disabled !== true && e.toolCount > 0 && total > 0
@@ -40711,12 +40710,12 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
       // En-tête commun aux trois états (lecture, erreur, prêt) : la page garde son
       // titre et son explication même quand la lecture échoue (02/10).
       // What this page is for, next to the one it is mistaken for: Tools mounts abilities in a profile, Workers runs the coding assistants. Both sentences are the card's lead (the « ? »).
-      const leadTools = [kbToolsTxt({ fr: 'Active des capacités expérimentales et branche des outils externes sur un profil Kybernos. Chaque changement s’écrit dans le fichier de config du profil.', en: 'Enable experimental capabilities and connect external tools to a Kybernos profile. Each change is written to the profile’s config file.' }), kbToolsTxt({ fr: 'Les outils ajoutent des capacités à un profil Kybernos : des capacités expérimentales et des connexions à des outils extérieurs. Les assistants de code (Codex, Claude Code, ZCode) se gèrent uniquement dans Workers : installation, connexion, interrupteur, retrait, droit de les appeler.', en: 'Tools add abilities to a Kybernos profile: experimental capabilities and connections to outside tools. The coding assistants (Codex, Claude Code, ZCode) are managed only in Workers: install, sign-in, on/off switch, removal, and the right to call them.' })]
+      const leadTools = [kbToolsTxt({ fr: 'Ce que Kaby peut utiliser en plus : naviguer sur le web, se servir des apps de cet ordinateur, des outils externes.', en: 'Enable experimental capabilities and connect external tools to a Kybernos profile. Each change is written to the profile’s config file.' }), kbToolsTxt({ fr: 'Les outils ajoutent des capacités à un profil Kybernos : des capacités expérimentales et des connexions à des outils extérieurs. Les assistants de code (Codex, Claude Code, ZCode) se gèrent uniquement dans Workers : installation, connexion, interrupteur, retrait, droit de les appeler.', en: 'Tools add abilities to a Kybernos profile: experimental capabilities and connections to outside tools. The coding assistants (Codex, Claude Code, ZCode) are managed only in Workers: install, sign-in, on/off switch, removal, and the right to call them.' })]
       const entete = () => h('header', { className: 'kbt2-entete' },
         h('div', { className: 'kbt2-entete-txt' },
           pageHead({ as: 'h1', className: 'kbt2-h1', id: 'kybernos-plugin', page: 'tools', lead: leadTools, title: kbt('kbui.tools') }),
           leadTools.map((x, i) => kbSubFallback('kbt2-sub', x, 'p', 'lead' + i)),
-          h('p', { className: 'kbt2-sub', style: { marginTop: 4, fontSize: 12, color: 'var(--dsw-alias-label-tertiary)' } }, kbToolsTxt({ fr: 'Kybernos applique le changement tout seul, quelques secondes après l’écriture : pas de redémarrage. Un aperçu d’abord, puis l’écriture — sauvegarde datée avant, retour arrière ensuite.', en: 'Kybernos applies the change by itself a few seconds after it is written: no restart. A dry run first, then the write — a dated backup before, a rollback after.' }))))
+          h('p', { className: 'kbt2-sub', style: { marginTop: 4, fontSize: 12, color: 'var(--dsw-alias-label-tertiary)' } }, kbToolsTxt({ fr: 'Chaque changement s’applique tout seul en quelques secondes, et peut être annulé.', en: 'Each change applies by itself within a few seconds, and can be undone.' }))))
       const colonne = { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10 }
       // First read: the page's own head, then bones in the boxes of the profile block and of the cards (the shared skeleton helper).
       if (st.state === 'loading' && st.data === null) {
@@ -40803,7 +40802,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
         // ensemble — changer de profil change le fichier), puis le bilan chiffré.
         // (a column that wraps stretches its rows to their content width, not to its own: the config path pushed the copy
         // button 36 px past the card on a phone and the page scrolled sideways: no wrap here.)
-        h('section', { className: 'kbt2-stat', 'data-kb': 'tool-profile', 'aria-busy': st.state === 'loading' ? 'true' : 'false', style: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch', gap: 12 } },
+        h('section', { className: 'kbt2-stat kb-tech', 'data-kb': 'tool-profile', 'aria-busy': st.state === 'loading' ? 'true' : 'false', style: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch', gap: 12 } },
           h('div', { style: { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', minWidth: 0 } },
             h('label', { className: 'kbt2-profil' }, kbe('Profile'),
               h('select', { value: prof === null ? '' : prof, onChange: (ev) => setProf(ev.target.value === '' ? null : ev.target.value) },
@@ -40826,7 +40825,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
         h('section', { className: 'kbt2-stat', 'data-kb': 'tool-preset-box' },
           h('div', { style: { flex: '1 1 220px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 } },
             h('span', { style: { fontSize: 13, fontWeight: 600, color: 'var(--dsw-alias-label-primary)' } }, kbToolsTxt({ fr: 'Réglage recommandé', en: 'Recommended setup' })),
-            h('span', { style: legende }, kbToolsTxt({ fr: 'Monte Browser Use puis Computer Use dans ce profil, en une fois.', en: 'Mounts Browser Use, then Computer Use, in this profile in one go.' }))),
+            h('span', { style: legende }, kbToolsTxt({ fr: 'Kaby peut naviguer sur le web et se servir des apps de cet ordinateur.', en: 'Kaby can browse the web and use the apps of this computer.' }))),
           h('button', { type: 'button', className: 'kb8-primary', disabled: busy !== null, 'data-kb': 'tool-preset', onClick: preset },
             Icon('sparkles', 14), ' ' + kbe('Apply the recommended preset'), h('span', { className: 'kbt2-preset-sub' }, 'Browser + Computer Use'))),
         // ③ Retours : message refermable, aperçu titré avec l écriture à portée de main.
@@ -42021,7 +42020,7 @@ body:not([data-ds-dark-theme]) .kbt2-pill.warn{color:color-mix(in srgb,var(--dsw
         },
           h('span', { className: 'kbt-info' },
             h('span', { className: 'kbt-nom' }, kbe(String(e.name))),
-            h('span', { className: 'kbt-sous' }, (e.ready === true ? e.voices.length + kbt('kbui.engine.voices') + ' · ' + court : kbt('kbui.engine.indispo')))),
+            h('span', { className: 'kbt-sous' }, (e.ready === true ? e.voices.length + kbt('kbui.engine.voices') + ' · ' + court : (e.id === 'say' ? kbe('Only on a Mac', 'Sur Mac seulement') : (e.id === 'models' ? kbe('No voice model among your providers yet', 'Aucun modèle de voix chez tes fournisseurs') : kbe('Not installed on this computer', 'Pas installée sur cet ordinateur')))))),
           h('span', { className: 'kbt-tags' },
             (e.id === 'supertonic' ? h('span', { className: 'kbt-tag best' }, kbt('kbui.best.quality')) : null),
             (e.id === 'piper' ? h('span', { className: 'kbt-tag best' }, kbt('kbui.best.value')) : null),
@@ -42029,6 +42028,11 @@ body:not([data-ds-dark-theme]) .kbt2-pill.warn{color:color-mix(in srgb,var(--dsw
             h('span', { className: 'kbt-tag' }, e.kind === 'cloud' ? kbt('kbui.cloud') : kbt('kbui.local'))),
           h('span', { className: 'kbt-coche', 'aria-hidden': 'true' }, on ? Icon('check', 14) : null))
       }))
+      // The free voices that are missing: Kaby installs them, the person has no command to type.
+      const absents = vue.engines.filter((e) => e.ready !== true && ['piper', 'supertonic', 'edge'].includes(e.id)).map((e) => String(e.name))
+      const poser = absents.length === 0 || typeof window.__KB_OPEN__?.chat !== 'function' ? null : h('p', { className: 'kbt-note', 'data-kb': 'tts-install' },
+        kbe('{v}: free voices to add to this computer.', '{v} : des voix gratuites à ajouter à cet ordinateur.').replace('{v}', absents.join(', ')) + ' ',
+        h('button', { type: 'button', className: 'kbo-btn', onClick: () => window.__KB_OPEN__.chat(kbe('Install a free voice on this computer so that Kybernos can read replies aloud ({v}). Tell me its size first and wait for my yes.', 'Installe une voix gratuite sur cet ordinateur pour que Kybernos lise les réponses à voix haute ({v}). Dis-moi d’abord sa taille et attends mon oui.').replace('{v}', absents.join(', '))) }, kbe('Ask Kaby', 'Demander à Kaby')))
       const pied = h('div', { className: 'kbt-pied' },
         kbt('kbui.cache') + String(typeof cache.files === 'number' ? cache.files : 0) + kbt('kbui.frag.files') + kbttsOctets(cache.bytes) +
         kbt('kbui.engine.installed') + kbttsOctets(total) +
@@ -42094,13 +42098,13 @@ body:not([data-ds-dark-theme]) .kbt2-pill.warn{color:color-mix(in srgb,var(--dsw
               : null),
           h('div', { className: 'kbt-micro-btns', role: 'group', 'aria-label': kbt('kbui.mic.title') },
             h('button', { type: 'button', className: 'kbt-micro-b' + (micro.value === 'kybernos' ? ' on' : ''), 'aria-pressed': String(micro.value === 'kybernos'), onClick: () => { kbvSrcSet('kybernos') } }, 'Kybernos'),
-            h('button', { type: 'button', className: 'kbt-micro-b' + (micro.value === 'native' ? ' on' : ''), 'aria-pressed': String(micro.value === 'native'), onClick: () => { kbvSrcSet('native') } }, 'Native Kybernos'))),
+            h('button', { type: 'button', className: 'kbt-micro-b' + (micro.value === 'native' ? ' on' : ''), 'aria-pressed': String(micro.value === 'native'), onClick: () => { kbvSrcSet('native') } }, kbe('Simple', 'Simple')))),
         // Bones in the engine rows' own box (the shared skeleton helper) instead of a line that the list then pushed down.
         (vue.etat === 'chargement'
           ? kbSkelWrap(kbt('kbui.reading.engine'), 'kbt-liste', [0, 1, 2].map((i) => h('div', { key: 'sk' + i, className: 'kbt-row kb-sk-row' },
             kbBone(34, 34, null, 10), h('span', { style: { display: 'flex', flexDirection: 'column', gap: 6, flex: 1, minWidth: 0 } }, kbBone(i % 2 === 0 ? '30%' : '24%', 13), kbBone('52%', 10)), kbBone(64, 22, 'pill'))))
           : null),
-        (vue.etat === 'ok' ? h('div', { className: 'kbt-cols' }, listeMoteurs, fiche) : null))
+        (vue.etat === 'ok' ? h('div', { className: 'kbt-cols' }, h('div', null, listeMoteurs, poser), fiche) : null))
     }
     ctx.effect(() => slots.inject('settings.section', () => slots.register(
       { name: 'settings.section', id: 'voice', order: 25, label: () => kbt('kbui.voice') },
@@ -43783,9 +43787,6 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kb8-kaby-note{display:flex;flex-direction:column;align-items:flex-start;gap:10px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:14px 16px}
 .kb8-kaby-note p{margin:0;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-secondary);max-width:640px}
 .kb8-kaby-parts{display:flex;flex-direction:column;gap:16px}
-.kb8-kaby-banner{display:flex;gap:10px;align-items:flex-start;border:1px solid color-mix(in srgb,var(--dsw-alias-state-info-primary,#2a6fd6) 32%,var(--dsw-alias-bg-layer-1));border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary);background:color-mix(in srgb,var(--dsw-alias-state-info-primary,#2a6fd6) 8%,var(--dsw-alias-bg-layer-1))}
-.kb8-kaby-banner svg{flex:none;margin-top:2px;color:var(--dsw-alias-state-info-primary,#2a6fd6)}
-.kb8-kaby-banner strong{font-weight:600}
 .kb8-kaby-ins{display:flex;flex-direction:column;min-width:0}
 .kbm-pe-custom{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;font-size:13px;line-height:1.45;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);margin-bottom:12px}
 .kbm-pe-custom svg{flex:none}

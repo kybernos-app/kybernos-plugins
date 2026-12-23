@@ -128,10 +128,10 @@ window.__ModuleLoader__.load({
           const ry = 118
           objects.forEach((o, i) => { const a = -Math.PI / 2 + (2 * Math.PI * i) / n; nodes.push({ key: o.key, label: o.label, x: Math.round(MAP_W / 2 + rx * Math.cos(a)), y: Math.round(height / 2 + ry * Math.sin(a)) }) })
         } else {
-          const cols = Math.ceil(Math.sqrt(n * 1.6))
+          const cols = Math.min(Math.ceil(Math.sqrt(n * 1.6)), Math.floor(MAP_W / (NODE_W + 12))) // never so many that the boxes lie on each other
           const rows = Math.ceil(n / cols)
-          height = rows * 110 + 20
-          objects.forEach((o, i) => nodes.push({ key: o.key, label: o.label, x: Math.round(((i % cols) + 0.5) * (MAP_W / cols)), y: 55 + Math.floor(i / cols) * 110 }))
+          height = rows * 110 + 40
+          objects.forEach((o, i) => nodes.push({ key: o.key, label: o.label, x: Math.round(((i % cols) + 0.5) * (MAP_W / cols)), y: 75 + Math.floor(i / cols) * 110 }))
         }
         const at = (key) => nodes.find((x) => x.key === key)
         // the point where a line from the node's centre to (tx, ty) leaves its box
@@ -1189,7 +1189,7 @@ window.__ModuleLoader__.load({
 
         .kbtb-tab.sm{height:28px;padding:0 12px;font-size:12px}
         .kbtb-mapw{display:flex;flex-direction:column;gap:12px}
-        .kbtb-map{width:100%;height:auto;max-height:380px;border-radius:12px;background:var(--dsw-alias-bg-layer-2)}
+        .kbtb-map{width:100%;height:auto;max-height:min(560px,70vh);border-radius:12px;background:var(--dsw-alias-bg-layer-2)}
         .kbtb-mn{cursor:pointer;outline:none}
         .kbtb-mn rect{fill:var(--dsw-alias-bg-layer-1);stroke:var(--dsw-alias-border-l2);stroke-width:1.2;transition:stroke .14s}
         .kbtb-mn.on rect{stroke:var(--dsw-alias-brand-primary);stroke-width:2}
@@ -3504,13 +3504,15 @@ window.__ModuleLoader__.load({
         const LinkMap = ({ p, objects, rels }) => {
           const m = useMemo(() => mapLayout(objects), [objects])
           const pick = (key) => p.openTable(key)
-          const word = (r) => (r.many ? kt('plusieurs', 'many') : kt('un seul', 'one'))
+          const word = (r) => (r.many ? kt('plusieurs liens', 'several links') : kt('un seul lien', 'one link'))
           return h('div', { className: 'kbtb-mapw' },
             h('svg', { className: 'kbtb-map', viewBox: '0 0 ' + m.width + ' ' + m.height, role: 'img', 'data-kb': 'tables-map', 'aria-label': kt('Carte des liens entre les tables', 'Map of the links between the tables') },
               h('defs', null, h('marker', { id: 'kbtb-arrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto' }, h('path', { d: 'M 0 0 L 10 5 L 0 10 z', className: 'kbtb-mk' }))),
               m.edges.map((e) => h('g', { key: e.rel.from + '.' + e.rel.field, className: 'kbtb-me', 'data-kb': 'tables-map-link', 'data-from': e.rel.from, 'data-to': e.rel.to, 'data-field': e.rel.field },
                 h('path', { d: e.d, className: 'kbtb-mp', markerEnd: 'url(#kbtb-arrow)' }),
-                h('text', { x: e.lx, y: e.ly - 6, textAnchor: 'middle', className: 'kbtb-ml' }, short(e.label, 26)))),
+                h('title', null, e.label),
+                // Past a few links the names lie on top of each other: the list under the map says them all, the map keeps the lines (R23-19).
+                m.edges.length > 6 ? null : h('text', { x: e.lx, y: e.ly - 6, textAnchor: 'middle', className: 'kbtb-ml' }, short(e.label, 26)))),
               m.nodes.map((n) => h('g', { key: n.key, className: 'kbtb-mn', role: 'button', tabIndex: 0, 'data-kb': 'tables-map-node', 'data-object': n.key, 'aria-label': kt('Ouvrir la table ', 'Open the table ') + n.label,
                 onClick: () => pick(n.key), onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(n.key) } } },
               h('rect', { x: n.x - NODE_W / 2, y: n.y - NODE_H / 2, width: NODE_W, height: NODE_H, rx: 12 }),
@@ -3519,7 +3521,7 @@ window.__ModuleLoader__.load({
               ? h('div', { className: 'kbtb-mapnone', 'data-kb': 'tables-map-none' }, h('span', null, kt('Aucune table n’est encore reliée à une autre.', 'No table is linked to another yet.')),
                 h('button', { type: 'button', className: 'kbtb-link flat', 'data-kb': 'tables-map-ask', onClick: () => p.askKaby(linkAskText(p.db)) }, svg('sparkle', 13), kt('Demander à Kaby de relier deux tables', 'Ask Kaby to link two tables')))
               : h('ul', { className: 'kbtb-maplist', 'data-kb': 'tables-map-list' }, rels.map((r) => h('li', { key: r.from + '.' + r.field },
-                h('b', null, r.fromLabel + ' › ' + r.label), ' → ', r.toLabel, h('span', { className: 'kbtb-note faint' }, ' · ' + word(r) + ' · ' + kt('vu de ', 'seen from ') + r.toLabel + kt(' sous le nom « ', ' as “') + seenAs(r) + kt(' »', '”'))))))
+                h('b', null, r.fromLabel + ' › ' + r.label), ' → ', r.toLabel, h('span', { className: 'kbtb-note faint' }, ' · ' + word(r) + ' · ' + kt('dans ', 'in ') + r.toLabel + kt(', la colonne s’appelle « ', ', the column is named “') + seenAs(r) + kt(' »', '”'))))))
         }
         /** The Relations tab: one more way to look at the app, never the one it opens on. */
         const RelationsView = ({ p }) => h('section', { className: 'kbtb-relations', 'data-kb': 'tables-relations', 'aria-label': kt('Relations', 'Relations') },
@@ -4005,13 +4007,13 @@ window.__ModuleLoader__.load({
                     : h('button', { type: 'button', role: 'switch', className: 'kbtb-sw' + (on ? ' on' : ''), 'aria-checked': on ? 'true' : 'false', 'aria-label': (on ? kt('Ranger ', 'Turn off ') : kt('Activer ', 'Turn on ')) + m.name, disabled: busy, 'data-kb': 'modules-switch', onClick: () => (on ? setAsk({ m, op: 'off' }) : run(m, 'on')) }, h('i'))),
               h('p', { className: 'kbtb-modline' }, tables.length > 0 ? tables.join(' · ') : core ? kt('Contacts et notes, partagés par tous les modules', 'Contacts and notes, shared by every module') : kt('Ajoute des champs aux contacts', 'Adds fields to the contacts')),
               h('div', { className: 'kbtb-modtop' },
-                h('span', { className: 'kbtb-note faint' }, (m.state === 'archived' ? kt('Rangé · ', 'Off · ') : m.state === 'removed' ? kt('Retiré · ', 'Taken back · ') : '') + 'v' + m.version),
-                !core && m.state !== 'removed' ? h('button', { type: 'button', className: 'kbtb-tx bad', 'data-kb': 'modules-rollback', disabled: busy, onClick: () => setAsk({ m, op: 'rollback' }) }, kt('Retirer…', 'Take back…')) : null))
+                h('span', { className: 'kbtb-note faint' }, (m.state === 'archived' ? kt('Rangé · ', 'Off · ') : m.state === 'removed' ? kt('Retiré · ', 'Removed · ') : '') + 'v' + m.version),
+                !core && m.state !== 'removed' ? h('button', { type: 'button', className: 'kbtb-tx bad', 'data-kb': 'modules-rollback', disabled: busy, onClick: () => setAsk({ m, op: 'rollback' }) }, kt('Retirer ce module…', 'Remove this module…')) : null))
           }
           const dlg = ask === null ? null : (() => {
             const deps = needing(ask.m)
             const back = ask.op === 'rollback'
-            const title = back ? kt('Retirer « ' + ask.m.name + ' » ?', 'Take back “' + ask.m.name + '”?') : kt('Ranger « ' + ask.m.name + ' » ?', 'Turn off “' + ask.m.name + '”?')
+            const title = back ? kt('Retirer « ' + ask.m.name + ' » ?', 'Remove “' + ask.m.name + '”?') : kt('Ranger « ' + ask.m.name + ' » ?', 'Turn off “' + ask.m.name + '”?')
             return h(Dialog, { label: title, onClose: () => { if (!busy) setAsk(null) } },
               h('h3', null, title),
               h('p', { className: 'kbtb-lead' }, back
@@ -4020,7 +4022,7 @@ window.__ModuleLoader__.load({
               deps.length > 0 ? h(Facts, { rows: [{ k: kt('Rangés aussi', 'Also off'), v: deps.join(', '), sm: kt('Ils ont besoin de ce module', 'They need this module'), warn: true }] }) : null,
               h('div', { className: 'kbtb-acts' },
                 h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'apps-cancel', disabled: busy, onClick: () => setAsk(null) }, kt('Annuler', 'Cancel')),
-                h('button', { type: 'button', className: 'kbtb-btn ' + (back ? 'danger' : 'primary'), disabled: busy, 'data-kb': 'modules-confirm', onClick: () => run(ask.m, ask.op) }, back ? kt('Retirer', 'Take back') : kt('Ranger', 'Turn off'))))
+                h('button', { type: 'button', className: 'kbtb-btn ' + (back ? 'danger' : 'primary'), disabled: busy, 'data-kb': 'modules-confirm', onClick: () => run(ask.m, ask.op) }, back ? kt('Retirer', 'Remove') : kt('Ranger', 'Turn off'))))
           })()
           return h('section', { className: 'kbtb-relations', 'data-kb': 'tables-modules', 'aria-label': kt('Modules', 'Modules') },
             h('p', { className: 'kbtb-sub' }, kt('Ta base est faite de modules. Range ceux qui ne te servent pas, ou demande à Kaby d’en créer un sur mesure.', 'Your base is made of modules. Turn off the ones you do not use, or ask Kaby to make one to measure.')),

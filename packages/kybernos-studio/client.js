@@ -6392,7 +6392,7 @@ window.__ModuleLoader__.load({
           const rejected = files.filter(fileError)
           const accepted = files.filter(file => !fileError(file))
           const [name, setName] = useState(project?.title || fileTitle(accepted[0]))
-          const [rate, setRate] = useState(0)
+          const [rate, setRate] = useState(2) // 30 images per second
           const [busy, setBusy] = useState(false)
           const [error, setError] = useState(null)
           const [outdated, setOutdated] = useState(false)
@@ -6436,10 +6436,9 @@ window.__ModuleLoader__.load({
           return h('form', { className: 'panel', onSubmit: submit, 'aria-busy': busy, onKeyDown: e => { if (!busy && e.key === 'Escape') onCancel() } },
             h('div', { className: 'fields' },
               h('label', null, kt('Nom du projet', 'Project name'), h('input', { className: 'field', autoFocus: true, required: true, maxLength: 160, value: name, disabled: busy, onChange: e => setName(e.target.value) })),
-              !project && h('label', { className: 'rate' }, kt('Cadence', 'Frame rate'), h('select', { className: 'field', value: rate, disabled: busy, onChange: e => setRate(Number(e.target.value)) },
-                rates.map(([num, den], i) => h('option', { key: i, value: i }, rateText({ num, den }))))),
+              !project && h('details', { className: 'sub' }, h('summary', null, kt('Réglage avancé : images par seconde', 'Advanced: frames per second')), h('label', { className: 'rate' }, kt('30 convient à presque toutes les vidéos', '30 suits almost every video'), h('select', { className: 'field', value: rate, disabled: busy, onChange: e => setRate(Number(e.target.value)) },
+                rates.map(([num, den], i) => h('option', { key: i, value: i }, rateText({ num, den }))))), h('p', null, kt('Ce choix est fixe une fois le projet créé.', 'You cannot change it after creating the project.')))
             ),
-            !project && h('p', { className: 'sub' }, kt('La cadence est fixe une fois le projet créé.', 'You cannot change the frame rate after creating the project.')),
             accepted.length > 0 && h('p', { className: 'current' }, kt('Fichiers à importer à la création : ', 'Files to import on creation: ') + accepted.length + ' · ' + accepted[0].name + (accepted.length > 1 ? '…' : '')),
             rejected.length > 0 && h('div', { className: 'feedback', role: 'alert' }, h('strong', null, kt('Ces fichiers ne seront pas importés :', 'These files will not be imported:')), rejected.map((file, i) => h('p', { key: i }, file.name + ' — ' + message(fileError(file))))),
             refreshed && h('p', { className: 'current', role: 'status' }, kt('Nom actuel : ', 'Current name: '), h('bdi', null, project.title), kt('. Ton brouillon est conservé.', '. Your draft has been kept.')),

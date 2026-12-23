@@ -2036,7 +2036,7 @@
     "kbnc.cc.starting": "Creándose…",
     "kbnc.cc.stopped": "Detenido",
     "kbnc.cc.sub.awake": "Sigue trabajando cuando tu portátil está apagado.",
-    "kbnc.cc.sub.none": "Se crea con tu primer mensaje de Telegram que pide actuar.",
+    "kbnc.cc.sub.none": "Un ordenador en línea donde Kaby trabaja cuando el tuyo está apagado. Se crea la primera vez que lo necesitas.",
     "kbnc.cc.suspending": "Durmiéndose…",
     "kbnc.cc.waking": "Despertando…",
     "kbnc.chip.remove": "Quitar",
@@ -2426,7 +2426,6 @@
     "kbui.feedback.draft": "/skill-signaler-retour Quiero informar de un problema o proponer una mejora. Comienza la entrevista con tu primera pregunta.",
     "kbui.feedback.flash": "Comentarios — dinos qué se ha roto.",
     "kbui.file": "archivo",
-    "kbui.file.machine": "Desde un archivo de tu máquina",
     "kbui.files": "archivos",
     "kbui.filters": "Filtros",
     "kbui.format": "Formato",
@@ -2444,7 +2443,6 @@
     "kbui.frag.skills": "Competencias ·",
     "kbui.frag.workflow": "Workflow ·",
     "kbui.free": "Gratis",
-    "kbui.from.repourl": "Desde una URL de repositorio",
     "kbui.gpus.own": "GPU que hay que poseer",
     "kbui.greeting": "Mensaje de bienvenida",
     "kbui.grille": "Cuadrícula",
@@ -2481,7 +2479,6 @@
     "kbui.hosted.vs.plugin": "Hosted frente al plugin open source",
     "kbui.howitworks": "Cómo funciona",
     "kbui.icons.suffix": "iconos…",
-    "kbui.import.github": "Importar un «Agent Team Manifest» desde GitHub",
     "kbui.import.workspace": "Importar mi espacio de trabajo",
     "kbui.in.this.chat": "en este chat",
     "kbui.ins.c.be": "Bélgica",
@@ -2904,7 +2901,6 @@
     "kbui.unavailable": "No disponible",
     "kbui.unfav": "Quitar de favoritos",
     "kbui.unsaved": "Sin guardar…",
-    "kbui.upload.manifest": "Importar un « Agent Team Manifest »",
     "kbui.uploadimage": "Importar una imagen",
     "kbui.useicon": "Usar un icono",
     "kbui.visages.busy": "Generación y recorte…",
@@ -5118,7 +5114,8 @@
     "Prompt système": "Prompt del sistema",
     "Définitions d’outils": "Definiciones de herramientas",
     "Messages": "Mensajes",
-    "Retour le {date} à {time}.": "De vuelta el {date} a las {time}."
+    "Retour le {date} à {time}.": "De vuelta el {date} a las {time}.",
+    "{pct} % restant": "{pct} % restante"
   },
   "dsh": {
     "agent-team::blocked": "Bloqueada por dependencias",
@@ -9693,7 +9690,7 @@
     "kb:kbnc.cc.starting": "5825bb98",
     "kb:kbnc.cc.stopped": "c51255a7",
     "kb:kbnc.cc.sub.awake": "c3b8ec24",
-    "kb:kbnc.cc.sub.none": "76b1bcdf",
+    "kb:kbnc.cc.sub.none": "66f87a77",
     "kb:kbnc.cc.suspending": "0511f2cd",
     "kb:kbnc.cc.waking": "51a0a7b0",
     "kb:kbnc.chip.remove": "37763e6c",
@@ -12342,6 +12339,7 @@
     "kb:tokens par modèle et par jour, mesurés sur cette machine": "0594172f",
     "kb:Tokens par jour": "b68f12fc",
     "kb:Aucun appel d’un modèle Kybernos sur cette période.": "53582f50",
-    "kb:Le pourcentage des fenêtres vient du serveur ; ces tokens sont ceux que cette machine a vus passer.": "2b3673c5"
+    "kb:Le pourcentage des fenêtres vient du serveur ; ces tokens sont ceux que cette machine a vus passer.": "2b3673c5",
+    "kb:{pct} % restant": "06930516"
   }
 }

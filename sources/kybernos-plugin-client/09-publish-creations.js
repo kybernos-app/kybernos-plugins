@@ -569,7 +569,6 @@
                 (contactList.length > 0 ? h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', disabled: st.busy !== '', 'data-kb': 'agent-conversation-link', onClick: toggleLink }, Icon('link', 14), ' ' + kbe('Link to a contact', 'Lier à un contact')) : null)),
               linker))))
     }
-    const kbKabyBanner = (strong, text) => h('div', { className: 'kb8-kaby-banner', role: 'note', 'data-kb': 'kaby-banner' }, Icon('info', 16), h('span', null, h('strong', null, strong), ' ', text))
 
     // ── The agent sheet, mockup v9 (2026-12-06)
     // The owner: « the same menu for Kaby, a one-member agent and a team; the content adapts, an item never disappears » (mockup v9,

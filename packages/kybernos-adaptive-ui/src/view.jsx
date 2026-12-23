@@ -477,7 +477,7 @@ function Card({ versions, scope, openPanel, docked = false, snapshot, children, 
         )}
         {!snapshot && host && (
           <button type="button" onClick={() => host.ctx.sidebarRight.openTab("kabycard")}>
-            My widgets
+            {boardName()}
           </button>
         )}
         {!docked && (
@@ -514,7 +514,7 @@ function Card({ versions, scope, openPanel, docked = false, snapshot, children, 
                   savePin({ key: formKey, title: pin.title.trim(), card, variant: adaptive && ['bar','line','table'].includes(actual)?actual:variant || null })
                   setPin(null)
                   count("pinned", main?.type)
-                  setNotice("Copie enregistrée dans My widgets.")
+                  setNotice("Copie enregistrée dans " + boardName() + ".")
                 } catch (e) {
                   setNotice(e.message)
                 }
@@ -541,6 +541,9 @@ function Card({ versions, scope, openPanel, docked = false, snapshot, children, 
     </section>
   )
 }
+/** The name of the board, in the page's language (« kybernos » is the French of this product). */
+const boardName = () => (/^(fr|kybernos)/i.test(globalThis.document?.documentElement?.lang ?? "") ? "Mes widgets" : "My widgets")
+
 export function Board() {
   const [items, setItems] = React.useState([]),
     [error, setError] = React.useState(""),
@@ -563,7 +566,7 @@ export function Board() {
     <section className="kc kp-board">
       <style>{style + pinStyle + provenanceCSS}</style>
       <div className="kc-head">
-        <h2>My widgets</h2>
+        <h2>{boardName()}</h2>
         {typeof kbHelpPill === "function" ? kbHelpPill(React.createElement) : null}
         <span>{items.length} / {LIMIT}</span>
       </div>
@@ -799,12 +802,12 @@ export function apply(ctx) {
       ctx.sidebarRightTabs.register({
         id,
         kind,
-        title: () => "My widgets",
+        title: boardName,
         guide: [
           {
             id: "kabycard-board",
             order: 75,
-            title: () => "My widgets",
+            title: boardName,
             description: () => "Indicateurs locaux et widgets personnalisés",
           },
         ],

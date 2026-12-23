@@ -36,7 +36,7 @@ const src = readFileSync(join(here, 'client.js'), 'utf8')
   const a = src.indexOf('const kbDraftPut = ')
   const b = src.indexOf('    // Préremplit le composer du chat courant', a)
   assert.ok(a > 0 && b > a, 'kbDraftPut exists')
-  const kbDraftPut = new Function(src.slice(a, b) + '\nreturn kbDraftPut')()
+  const kbDraftPut = new Function('const kbDraftOurs = new Set()\n' + src.slice(a, b) + '\nreturn kbDraftPut')()
   const TEXT = '/skill-ai-team-creator Help me create an Agent Team.'
   const shell = (draft, withInit) => {
     const calls = []

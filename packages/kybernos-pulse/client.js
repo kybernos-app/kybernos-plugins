@@ -605,10 +605,12 @@ window.__ModuleLoader__.load({
                 h('div', null, h('b', null, kt('Icône de la barre de menus (Mac)', 'Menu-bar icon (Mac)')),
                   h('small', null, helperSeen(snap)
                     ? kt('Elle tourne : le K est à côté du Wi-Fi, avec le nombre de choses qui t’attendent. Un clic liste tes automatisations.', 'It is running: the K sits next to Wi-Fi, with the number of things waiting for you. One click lists your automations.')
-                    : kt('Une petite appli Mac met le K à côté du Wi-Fi, avec un nombre et la liste de tes automatisations, même quand le navigateur est fermé. Pour la fabriquer : bash packages/kybernos-pulse/helper/build.sh --run (macOS 13 ou plus).', 'A small Mac app puts the K next to Wi-Fi, with a count and the list of your automations, even when the browser is closed. To build it: bash packages/kybernos-pulse/helper/build.sh --run (macOS 13 or later).'))),
+                    : kt('Une petite appli Mac met le K à côté du Wi-Fi, avec un nombre et la liste de tes automatisations, même quand le navigateur est fermé. Kaby peut l’installer pour toi (macOS 13 ou plus).', 'A small Mac app puts the K next to Wi-Fi, with a count and the list of your automations, even when the browser is closed. Kaby can install it for you (macOS 13 or later).'))),
                 h('span', { className: 'kbpu-ctl' }, helperSeen(snap)
                   ? h('span', { className: 'kbpu-chip st ok', 'data-kb': 'pulse-menubar-on' }, kt('En marche', 'Running'))
-                  : h('span', { className: 'kbpu-chip st', 'data-kb': 'pulse-menubar-off' }, kt('Pas lancée', 'Not running'))))),
+                  : typeof window.__KB_OPEN__?.chat === 'function'
+                    ? h('button', { type: 'button', className: 'kbpu-btn', 'data-kb': 'pulse-menubar-ask', onClick: () => window.__KB_OPEN__.chat(kt('Installe l’icône Kybernos de la barre de menus sur ce Mac : lance « bash helper/build.sh --run » dans le dossier du plugin kybernos-pulse, puis dis-moi si le K est apparu à côté du Wi-Fi.', 'Install the Kybernos menu-bar icon on this Mac: run “bash helper/build.sh --run” in the folder of the kybernos-pulse plugin, then tell me whether the K showed up next to Wi-Fi.')) }, kt('Demander à Kaby', 'Ask Kaby'))
+                    : h('span', { className: 'kbpu-chip st', 'data-kb': 'pulse-menubar-off' }, kt('Pas lancée', 'Not running'))))),
             h('div', { className: 'kbpu-block', 'data-kb': 'pulse-level' },
               h('h3', null, kt('Prévenir', 'Tell me when')),
               LEVELS.map(([id, label, desc]) => h('button', { key: id, type: 'button', role: 'radio', className: 'kbpu-opt', 'aria-checked': s !== null && s.level === id ? 'true' : 'false', 'data-kb': 'pulse-level-' + id, disabled: s === null, onClick: () => set({ level: id }) },

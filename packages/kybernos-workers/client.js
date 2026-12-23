@@ -1216,7 +1216,7 @@ window.__ModuleLoader__.load({
                     // Identity & Runtime (T3 Code form rows)
                     h('div', { className: 'kbwk-t3sec' },
                       h('div', { className: 'kbwk-t3st' },
-                        h('span', null, kt('Identité & Runtime', 'Identity & Runtime')),
+                        h('span', null, kt('Nom et couleur', 'Name and color')),
                         h('span', { className: 'kbwk-chip', style: { fontSize: 11 } }, cap.multiAccount === 'proven' ? kt('Multi-comptes isolés', 'Isolated multi-account') : kt('1 instance', 'Single instance'))),
                       // Compact (2026-12-07): the fields sit side by side, a label over each, so the model list below shows without scrolling.
                       h('div', { className: 'kbwk-idgrid', 'data-kb': 'wk-identity' },
@@ -1224,9 +1224,9 @@ window.__ModuleLoader__.load({
                           h('input', { className: 'kbwk-inp', title: kt('Visible dans Workers, Team members et le sélecteur.', 'Shown in Workers, Team members and the picker.'), value: curDraft.label || '', onChange: (e) => upd({ label: e.target.value }) })),
                         h('div', { className: 'kbwk-fld' }, h('span', null, kt('Couleur', 'Color')),
                           h('div', { className: 'kbwk-dots' }, ACCENTS.map((c) => h('button', { key: c, type: 'button', className: 'kbwk-cdot' + (curDraft.accent === c ? ' on' : ''), style: { background: c }, 'aria-label': c, onClick: () => upd({ accent: c }) })))),
-                        h('label', { className: 'kbwk-fld' }, h('span', null, kt('Chemin binaire', 'Binary path')),
+                        h('label', { className: 'kbwk-fld kb-tech' }, h('span', null, kt('Chemin binaire', 'Binary path')),
                           h('input', { className: 'kbwk-inp kbwk-mono', value: curDraft.binaryPath || '', onChange: (e) => upd({ binaryPath: e.target.value }) })),
-                        h('label', { className: 'kbwk-fld' }, h('span', null, kt('Arguments de lancement', 'Launch arguments')),
+                        h('label', { className: 'kbwk-fld kb-tech' }, h('span', null, kt('Arguments de lancement', 'Launch arguments')),
                           h('input', { className: 'kbwk-inp kbwk-mono', value: curDraft.launchArgs || '', onChange: (e) => upd({ launchArgs: e.target.value }) })),
                         (def.supportsShadow === true || curDraft.driverId === 'codex') ? h('label', { className: 'kbwk-fld kbwk-fld-wide' }, h('span', { title: kt('Isole auth.json via CODEX_HOME pour ce compte.', 'Isolates auth.json via CODEX_HOME for this account.') }, kt('Dossier isolé (Shadow home)', 'Shadow home path')),
                           h('input', { className: 'kbwk-inp kbwk-mono', placeholder: '~/.dsh/kybernos-workers/homes/codex/' + (curDraft.id || 'default'), value: curDraft.shadowHomePath || '', onChange: (e) => upd({ shadowHomePath: e.target.value }) })) : null,
@@ -1236,7 +1236,7 @@ window.__ModuleLoader__.load({
                     h('div', { className: 'kbwk-t3sec' },
                       h('div', { className: 'kbwk-t3st' },
                         h('span', { style: { whiteSpace: 'nowrap' } }, kt('Modèles récupérés automatiquement', 'Auto-discovered models') + ' (' + displayModels.filter((m) => m.visible !== false).length + '/' + displayModels.length + ')'),
-                        h('span', { className: 'kbwk-note', style: { fontSize: 11.5 } }, cap.modelSelection === false ? kt('★ favori · ↑↓ ordre · afficher/masquer', '★ favorite · ↑↓ order · show/hide') : kt('★ favori · Def défaut · ↑↓ ordre', '★ favorite · Def default · ↑↓ order'))),
+                        h('span', { className: 'kbwk-note', style: { fontSize: 11.5 } }, cap.modelSelection === false ? kt('★ favori · ↑↓ ordre · afficher/masquer', '★ favorite · ↑↓ order · show/hide') : kt('★ favori · ↑↓ ordre', '★ favorite · Def default · ↑↓ order'))),
                       cap.modelSelection === false
                         ? h('p', { className: 'kbwk-note' }, kt('Modèles découverts groupés par niveau de raisonnement : tu peux choisir ceux affichés dans le Composer (le modèle actif reste géré côté CLI).', 'Discovered models grouped by reasoning level: toggle which ones appear in the Composer (active model stays CLI-managed).'))
                         : null,
@@ -1250,13 +1250,13 @@ window.__ModuleLoader__.load({
                               h('div', { className: 'kbwk-mono', title: m.id, style: { fontSize: 11, color: 'var(--dsw-alias-label-tertiary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, m.id + (m.ctx ? ' · ' + m.ctx : '') + (Array.isArray(m.efforts) && m.efforts.length > 0 ? ' · ' + m.efforts.join(' / ') : '') + (m.source === 'cli' || m.source === 'api' ? ' · ' + m.source : ''))),
                             h('div', { className: 'kbwk-mctrl' },
                               h('button', { type: 'button', className: 'kbwk-mini-btn' + (m.favorite ? ' on' : ''), title: kt('Épingler aux favoris', 'Pin to favorites'), onClick: () => flipFav(activeInst, m.id) }, '★'),
-                              cap.modelSelection !== false ? h('button', { type: 'button', className: 'kbwk-mini-btn' + (m.isDefault ? ' on' : ''), title: kt('Définir comme modèle par défaut', 'Set as default model'), onClick: () => saveModels(activeInst, models.map((x) => Object.assign({}, x, { isDefault: x.id === m.id, visible: x.id === m.id ? true : x.visible }))) }, 'Def') : null,
+                              cap.modelSelection !== false ? h('button', { type: 'button', className: 'kbwk-mini-btn' + (m.isDefault ? ' on' : ''), title: kt('Définir comme modèle par défaut', 'Set as default model'), onClick: () => saveModels(activeInst, models.map((x) => Object.assign({}, x, { isDefault: x.id === m.id, visible: x.id === m.id ? true : x.visible }))) }, kt('Par défaut', 'Default')) : null,
                               h('button', { type: 'button', className: 'kbwk-mini-btn', title: kt('Monter dans la liste', 'Move up'), disabled: idx === 0, onClick: () => moveM(idx, -1) }, '↑'),
                               h('button', { type: 'button', className: 'kbwk-mini-btn', title: kt('Descendre dans la liste', 'Move down'), disabled: idx === displayModels.length - 1, onClick: () => moveM(idx, 1) }, '↓'),
                               swtch({ on: m.visible !== false, label: m.id, kb: 'wk-mod-vis-' + m.id, onClick: () => toggleModelVis(m) }))))),
                       cap.modelSelection !== false ? h('div', { className: 'kbwk-cmd', style: { marginTop: 8 } },
                         h('input', { type: 'text', placeholder: kt('Ajouter un ID modèle manuel…', 'Add a manual model ID…'), value: customMod, onChange: (e) => setCustomMod(e.target.value) }),
-                        h('button', { type: 'button', className: 'kbwk-btn ghost', onClick: () => { const v = customMod.trim(); if (!v) return; setCustomMod(''); saveModels(activeInst, models.concat([{ id: v, label: v, source: 'manual', visible: true, isDefault: models.length === 0, favorite: false }])) } }, '+ ' + kt('Ajouter', 'Add'))) : null),
+                        h('button', { type: 'button', className: 'kbwk-btn ghost', disabled: customMod.trim() === '', title: customMod.trim() === '' ? kt('Écris d’abord l’identifiant du modèle', 'Write the model’s ID first') : undefined, onClick: () => { const v = customMod.trim(); if (!v) return; setCustomMod(''); saveModels(activeInst, models.concat([{ id: v, label: v, source: 'manual', visible: true, isDefault: models.length === 0, favorite: false }])) } }, '+ ' + kt('Ajouter', 'Add'))) : null),
                     // Profile checklist, connection switch, permissions & technical details — cleanly inside the same panel!
                     workers.some((x) => x.id === drv.id) ? h('details', { className: 'kbwk-fold', open: st !== 'pret' },
                       h('summary', null, kt('Checklist, connexion profil et autorisations', 'Checklist, profile connection & permissions'), h('span', { className: 'kbwk-note' }, kt(stObj.fr, stObj.en))),

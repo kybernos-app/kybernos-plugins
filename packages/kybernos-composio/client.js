@@ -1429,11 +1429,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
 .kbcp-chip.warn{background:rgba(245,158,11,.16);color:var(--dsw-alias-state-warn-primary,#f59e0b)}
 .kbcp-chip.ok{background:rgba(34,197,94,.16);color:var(--dsw-alias-state-success-primary,#22c55e)}
 .kbcp-chip.bad{background:rgba(242,90,90,.16);color:var(--dsw-alias-state-error-primary,#f25a5a)}
-/* The actions are quiet until the row is hovered or has the keyboard focus; a touch screen always shows them. */
-.kbcp-macts{display:flex;align-items:center;gap:6px;opacity:0;transition:opacity .12s}
-.kbcp-mrow:hover .kbcp-macts,.kbcp-mrow:focus-within .kbcp-macts{opacity:1}
-@media (hover:none){.kbcp-macts{opacity:1}}
-@media (prefers-reduced-motion:reduce){.kbcp-macts{transition:none}}
+.kbcp-macts{display:flex;align-items:center;gap:6px}
 .kbcp-switch{position:relative;width:38px;height:22px;border-radius:99px;border:1px solid rgba(128,128,128,.5);background:rgba(128,128,128,.2);padding:0;flex:none;cursor:pointer}
 .kbcp-switch::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:rgba(128,128,128,.9)}
 .kbcp-switch[aria-checked="true"]{background:rgba(34,197,94,.2);border-color:var(--dsw-alias-state-success-primary,#22c55e)}

@@ -1678,11 +1678,7 @@ body:not([data-ds-dark-theme]) .kbs-root .kbsf-pill.need{color:color-mix(in srgb
 /* The state pills of the lists and cards (active, disabled, installed, curated) are the same fills: 2.0:1 on their own tint (audit A1-04). */
 body:not([data-ds-dark-theme]) .kbs-root .kb8-pill.ok{color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 50%,var(--dsw-alias-label-primary))}
 body:not([data-ds-dark-theme]) .kbs-root .kb8-pill.warn{color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 50%,var(--dsw-alias-label-primary))}
-.kbs-root .kbsf-acts{display:flex;align-items:center;gap:8px;margin-top:auto;min-height:32px;transition:opacity .14s ease}
-@media (hover:hover){
-.kbs-root .kbsf-card .kbsf-acts{opacity:0}
-.kbs-root .kbsf-card:hover .kbsf-acts,.kbs-root .kbsf-card:focus-within .kbsf-acts{opacity:1}
-}
+.kbs-root .kbsf-acts{display:flex;align-items:center;gap:8px;margin-top:auto;min-height:32px}
 .kbs-root .kbsf-acts .kb8-primary{height:32px;padding:0 14px;font-size:13px;border-radius:10px;gap:6px}
 .kbs-root .kbsf-acts .kb8-ghost{height:32px;padding:0 12px;font-size:13px;gap:6px}
 /* — Featured, a pick opened: the page's width, not a side panel — */

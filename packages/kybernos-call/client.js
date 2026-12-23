@@ -265,7 +265,7 @@ window.__ModuleLoader__.load({
       }
       // The line (LiveKit) that does not answer: the host says `unreachable` when it could not even ask it to send the assistant ('HTTP 0' is the word of an older host).
       const isLineDown = (code) => code === 'unreachable' || code === 'HTTP 0'
-      const lineDownNote = () => kt('La ligne LiveKit ne répond pas : l’assistant n’a pas pu être appelé. Vérifie ta connexion et l’adresse LiveKit (Réglages › Appels audio et vidéo › Setups › Ligne), puis réessaie.', 'The LiveKit line is not answering: the assistant could not be called. Check your connection and the LiveKit address (Settings › Audio & Video Calls › Setups › Line), then try again.')
+      const lineDownNote = () => kt('La ligne LiveKit ne répond pas : l’assistant n’a pas pu être appelé. Vérifie ta connexion et l’adresse LiveKit (Réglages › Appels audio et vidéo › Configurations › Ligne), puis réessaie.', 'The LiveKit line is not answering: the assistant could not be called. Check your connection and the LiveKit address (Settings › Audio & Video Calls › Setups › Line), then try again.')
       // When the host half does not answer, there are two different things to say. A 404 means the routes are not mounted (DSH was
       // not restarted after an update): « relaunch DSH once » is right, and only then. Anything else (a refused connection while DSH
       // restarts, a 500, a page that is not JSON, ok:false) is a service that cannot be reached right now: try again.
@@ -1458,6 +1458,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
 .kbcl-ch[data-state="no"] .kbcl-ci{opacity:.4;filter:grayscale(1)}
 .kbcl-link{appearance:none;border:0;background:none;padding:0;color:${T.brand};font:inherit;font-size:11.5px;cursor:pointer;text-decoration:underline}
 .kbcl-chain{border:1px solid ${T.line};border-radius:12px;overflow:hidden}
+.kbcl-bwhy{grid-column:2}
 .kbcl-blk{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;gap:10px;padding:5px 10px;border-top:1px solid ${T.line}}
 .kbcl-blk:first-child{border-top:0}
 .kbcl-who{display:flex;gap:7px;align-items:center;min-width:0;font-size:13px}
@@ -1538,7 +1539,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
       }
       /** A call of the chat `sessionId`: Kaby's own name and voice in Kaby's chat, else the plain assistant. */
       const startCall = (sessionId, mode) => { const kaby = kabyCallOf(sessionId); return open({ sessionId: sessionId, kyberId: null, roleId: null, agent: kaby !== null ? 'kaby' : undefined, name: kaby !== null ? kaby.name : kt('Assistant', 'Assistant'), mode: mode, voice: kaby !== null ? kaby.voice : null, portrait: kaby !== null ? kaby.portrait : undefined }) }
-      const videoTipOf = (noFace) => noFace ? kt('Appel vidéo : choisis un setup avec un visage, ou ajoute une clé LiveAvatar (Réglages › Fournisseur IA et modèles › Tes clés)', 'Video call: pick a setup with a face, or add a LiveAvatar key (Settings › AI Providers and Models › Your keys)') : kt('Appel vidéo : l’assistant a un visage', 'Video call: the assistant has a face')
+      const videoTipOf = (noFace) => noFace ? kt('Appel vidéo : choisis une configuration avec un visage, ou ajoute une clé LiveAvatar (Réglages › Fournisseur IA et modèles › Tes clés)', 'Video call: pick a setup with a face, or add a LiveAvatar key (Settings › AI Providers and Models › Your keys)') : kt('Appel vidéo : l’assistant a un visage', 'Video call: the assistant has a face')
       const SETUP_TIP = () => kt('Réglages des appels : micro, voix, visage, clés', 'Call settings: microphone, voice, face, keys')
       const openSetup = () => { openCallSettings({ tab: 'setups' }) }
       // Batch 6 (owner, 2026-12-09: « la flèche à côté de call ne sert à rien.. harmoniser »): the header keeps ONE phone button, like its neighbours; the arrow and its
@@ -1626,10 +1627,10 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
       // What the page says in its "?" helps: what it is, what it is for. One place, so the help and the page cannot drift apart.
       const HELP = () => ({
         setups: [
-          [kt('Étape 1 — Choisis ou crée un setup.', 'Step 1 — Pick or create a setup.'), kt('Les setups gérés par Kybernos (Kybernos Voice / Video) marchent tout de suite sans clé API. Clique « + Nouveau » ou duplique un setup si tu veux choisir ton propre modèle de voix, d’écoute ou de visage.', 'Kybernos-managed setups (Kybernos Voice / Video) work right away with no API key. Click “+ New” or duplicate a setup if you want your own listen, voice or face provider.')],
-          [kt('Étape 2 — Vérifie tes clés (setup perso).', 'Step 2 — Check your keys (custom setup).'), kt('Toutes les clés se règlent dans Réglages › Fournisseur IA et modèles › Tes clés. Chaque bloc de la chaîne (Écoute, Cerveau, Voix, Visage, Ligne) affiche une pastille verte dès qu’il est prêt.', 'Every API key lives in Settings › AI Providers and Models › Your keys. Each block of the chain (Listen, Think, Speak, Face, Line) shows a green dot as soon as it is ready.')],
-          [kt('Étape 3 — Relie un agent ou définis le défaut.', 'Step 3 — Link an agent or set as default.'), kt('Un setup sert par défaut pour tous les chats. Tu peux aussi relier un agent précis (Kaby, le porte-parole, un rôle d’équipe) à un autre setup tout en gardant sa propre voix.', 'One setup is the default for all chats. You can also link a specific agent (Kaby, spokesperson, team role) to another setup while keeping its own voice.')],
-          [kt('Étape 4 — Teste avant d’appeler.', 'Step 4 — Test before calling.'), kt('Clique « Vérifier ce setup » pour tester le micro puis chaque bloc. Utilise un casque ou des écouteurs pour éviter que l’assistant n’entende sa propre voix.', 'Click “Check this setup” to test the microphone and each block. Use headphones so the assistant does not hear its own voice.')],
+          [kt('Étape 1 — Choisis ou crée une configuration.', 'Step 1 — Pick or create a setup.'), kt('Les configurations gérées par Kybernos (Kybernos Voice / Video) marchent tout de suite sans clé API. Clique « + Nouveau » ou duplique une configuration si tu veux choisir ton propre modèle de voix, d’écoute ou de visage.', 'Kybernos-managed setups (Kybernos Voice / Video) work right away with no API key. Click “+ New” or duplicate a setup if you want your own listen, voice or face provider.')],
+          [kt('Étape 2 — Vérifie tes clés (configuration perso).', 'Step 2 — Check your keys (custom setup).'), kt('Toutes les clés se règlent dans Réglages › Fournisseur IA et modèles › Tes clés. Chaque bloc de la chaîne (Écoute, Cerveau, Voix, Visage, Ligne) affiche une pastille verte dès qu’il est prêt.', 'Every API key lives in Settings › AI Providers and Models › Your keys. Each block of the chain (Listen, Think, Speak, Face, Line) shows a green dot as soon as it is ready.')],
+          [kt('Étape 3 — Relie un agent ou définis le défaut.', 'Step 3 — Link an agent or set as default.'), kt('Une configuration sert par défaut pour tous les chats. Tu peux aussi relier un agent précis (Kaby, le porte-parole, un rôle d’équipe) à une autre configuration tout en gardant sa propre voix.', 'One setup is the default for all chats. You can also link a specific agent (Kaby, spokesperson, team role) to another setup while keeping its own voice.')],
+          [kt('Étape 4 — Teste avant d’appeler.', 'Step 4 — Test before calling.'), kt('Clique « Vérifier cette configuration » pour tester le micro puis chaque bloc. Utilise un casque ou des écouteurs pour éviter que l’assistant n’entende sa propre voix.', 'Click “Check this setup” to test the microphone and each block. Use headphones so the assistant does not hear its own voice.')],
           [kt('Étape 5 — Lance l’appel.', 'Step 5 — Start the call.'), kt('Ouvre n’importe quelle conversation et clique l’icône téléphone en haut à droite pour parler en direct. Les canaux disponibles (app, site, widget, téléphone, WhatsApp) dépendent des blocs de la chaîne.', 'Open any chat and click the phone icon in the top-right header to talk live. Available channels (app, website, widget, phone, WhatsApp) are worked out from the chain blocks.')]
         ],
       })
@@ -2082,7 +2083,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         const prov = (id) => d.providers.find((p) => p.id === id) || null
         const linked = knownAgents(d).filter((a) => (d.settings.agents[a] || {}).setup === st.id)
         const free = knownAgents(d).filter((a) => !linked.includes(a))
-        const lockedNote = () => c.say(false, kt('Géré par Kybernos : duplique ce setup pour changer un bloc.', 'Managed by Kybernos: duplicate this setup to change a block.'))
+        const lockedNote = () => c.say(false, kt('Géré par Kybernos : duplique cette configuration pour changer un bloc.', 'Managed by Kybernos: duplicate this setup to change a block.'))
         const pickBtn = (id, target, key) => {
           const p = prov(id)
           return h('button', { key: key || target, type: 'button', className: 'kbcl-pick' + (id === 'none' ? ' kbcl-pick-none' : '') + (locked ? ' kbcl-pick-locked' : ''), 'data-act': 'pick-' + target, 'aria-disabled': locked ? 'true' : undefined, onClick: locked ? lockedNote : () => props.onPick(target) }, [
@@ -2107,10 +2108,11 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           const ids = slot === 'line' ? st.line : [st.blocks[slot]]
           const missing = ids.map(prov).filter((p) => p !== null && p.ready !== true)
           if (missing.length > 0) return { state: 'warn', why: missing.map((p) => tx(p.name) + ' : ' + (p.source === 'server' ? kt('connecte-toi à Kybernos', 'sign in to Kybernos') : kt('clé manquante', 'a key is missing'))).join(' · ') }
-          return { state: 'idle', why: kt('Prêt sur le papier : « Vérifier ce setup » le prouve.', 'Ready on paper: “Check this setup” proves it.') }
+          return { state: 'idle', why: kt('Prêt sur le papier : « Vérifier cette configuration » le prouve.', 'Ready on paper: “Check this setup” proves it.') }
         }
         const block = (sl) => h('div', { key: sl.id, className: 'kbcl-blk', 'data-call-slot': sl.id }, [
           h('div', { key: 'w', className: 'kbcl-who', title: tx(sl.name) + ' · ' + tx(sl.sub) }, [Ico(sl.icon, 16), h('span', { key: 'a', className: 'kbcl-who-n' }, tx(sl.name)), (() => { const b = blockState(sl.id); return b === null ? null : h('i', { key: 'd', className: 'kbcl-bdot', 'data-state': b.state, title: b.why, 'aria-label': b.why, role: 'img' }) })()]),
+          (() => { const b = blockState(sl.id); return b !== null && (b.state === 'warn' || b.state === 'bad') ? h('div', { key: 'why', className: 'kbcl-sub kbcl-bwhy' }, b.why) : null })(),
           sl.id === 'line'
             ? h('div', { key: 'l', className: 'kbcl-lines' }, st.line.map((id) => pickBtn(id, 'line:' + id)).concat(locked ? [] : [h('button', { key: '+', type: 'button', className: 'kbcl-addl', 'data-act': 'pick-line:+', onClick: () => props.onPick('line:+') }, '+ ' + kt('Ajouter un transport', 'Add a transport'))]))
             : pickBtn(st.blocks[sl.id], sl.id)
@@ -2149,7 +2151,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
             h('span', { key: 'g', className: 'kbcl-glyph' + (locked ? ' kbcl-glyph-k' : '') }, locked ? kMark(20) : Ico(st.mode === 'agent' ? 'radio' : 'sliders', 18)),
             h('div', { key: 't', className: 'kbcl-grow', style: { minWidth: '200px' } }, [
               locked ? h('div', { key: 'n', style: { fontSize: '16px', fontWeight: 650 } }, setupName(st))
-                : h('input', { key: st.id, className: 'kbcl-name', 'data-field': 'setup-name', 'aria-label': kt('Nom du setup', 'Setup name'), defaultValue: setupName(st), maxLength: 60, disabled: c.busy, onKeyDown: (e) => { if (e.key === 'Enter') e.target.blur() }, onBlur: (e) => { const v = e.target.value.trim(); if (v !== '' && v !== setupName(st)) { const next = ownSetup(st); next.name = v; props.onSave(next) } } }),
+                : h('input', { key: st.id, className: 'kbcl-name', 'data-field': 'setup-name', 'aria-label': kt('Nom de la configuration', 'Setup name'), defaultValue: setupName(st), maxLength: 60, disabled: c.busy, onKeyDown: (e) => { if (e.key === 'Enter') e.target.blur() }, onBlur: (e) => { const v = e.target.value.trim(); if (v !== '' && v !== setupName(st)) { const next = ownSetup(st); next.name = v; props.onSave(next) } } }),
               h('div', { key: 's', className: 'kbcl-sub' }, [String(linked.length) + ' ' + kt('agent(s) relié(s)', 'linked agent(s)'),
                 locked ? (st.cost !== null ? ' · ' + cents(st.cost) + kt(' la minute', ' per minute') : '') : ' · ≈ ' + cents(st.cost) + kt(' la minute', ' per minute'),
                 ' · ' + nOk + '/' + d.channels.length + kt(' canaux prêts', ' channels ready')].join(''))
@@ -2161,15 +2163,15 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           locked ? h('div', { key: 'bill', className: 'kbcl-notice', 'data-kb': 'kybernos-call-setup-bill' }, [tx(st.desc) + ' ',
             st.cost !== null ? kt('Prix facturé par Kybernos : ', 'Price billed by Kybernos: ') + cents(st.cost) + kt(' la minute, tout compris.', ' per minute, everything included.') : kt('Facturé par Kybernos à la minute, tout compris.', 'Billed by Kybernos per minute, everything included.')].join('')) : null,
           h('div', { key: 'ch', className: 'kbcl-sec' }, [
-            h('div', { key: 'h', className: 'kbcl-sech' }, [h('b', { key: 'b' }, kt('Canaux', 'Channels')), h('span', { key: 's', className: 'kbcl-sub' }, kt('calculés à partir de la chaîne, pas réglés à la main', 'worked out from the chain, not set by hand'))]),
+            h('div', { key: 'h', className: 'kbcl-sech' }, [h('b', { key: 'b' }, kt('Canaux', 'Channels')), h('span', { key: 's', className: 'kbcl-sub' }, kt('où cette configuration peut répondre', 'where this setup can answer'))]),
             h('div', { key: 'g', className: 'kbcl-chans', 'data-kb': 'kybernos-call-channels' }, d.channels.map(chan))
           ]),
           h('div', { key: 'chain', className: 'kbcl-sec' }, [
-            h('div', { key: 'h', className: 'kbcl-sech' }, [h('b', { key: 'b' }, kt('Chaîne', 'Chain')), h('span', { key: 's', className: 'kbcl-sub' }, locked ? kt('choisie et tenue à jour par Kybernos', 'chosen and kept up to date by Kybernos') : kt('clique un bloc pour changer son modèle', 'click a block to change its model'))]),
+            h('div', { key: 'h', className: 'kbcl-sech' }, [h('b', { key: 'b' }, kt('Ce qui fait marcher l’appel', 'What makes the call work')), h('span', { key: 's', className: 'kbcl-sub' }, locked ? kt('choisie et tenue à jour par Kybernos', 'chosen and kept up to date by Kybernos') : kt('clique un bloc pour changer son modèle', 'click a block to change its model'))]),
             h('div', { key: 'c', className: 'kbcl-chain' }, d.slots.map(block).concat(locked ? [] : [h('div', { key: 'tot', className: 'kbcl-tot' }, [h('span', { key: 'a', className: 'kbcl-sub' }, kt('Estimation par minute d’appel (l’assistant parle la moitié du temps, hors offres gratuites ; prix relevés sur les sites des fournisseurs, à confirmer)', 'Estimate per call minute (the assistant speaks half the time, free tiers not deducted; prices read on the providers’ sites, confirm them)')), h('b', { key: 'b', 'data-kb': 'kybernos-call-cost' }, '≈ ' + cents(st.cost))])]))
           ]),
           h('div', { key: 'health', className: 'kbcl-sec', 'data-kb': 'kybernos-call-setup-health' }, [
-            h('div', { key: 'h', className: 'kbcl-sech' }, [h('b', { key: 'b' }, kt('Santé', 'Health')), h('span', { key: 's', className: 'kbcl-sub' }, kt('chaque bloc a sa pastille ; survole-la pour la raison', 'each block has its dot; hover it for the reason'))]),
+            h('div', { key: 'h', className: 'kbcl-sech' }, [h('b', { key: 'b' }, kt('Santé', 'Health')), h('span', { key: 's', className: 'kbcl-sub' }, kt('vert : prêt · orange : à régler', 'green: ready · orange: to set'))]),
             h(Health, { key: 'x', setup: st, onResult: setChecks })
           ]),
           h('div', { key: 'voice', className: 'kbcl-sec' }, [
@@ -2177,7 +2179,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
             voiceRow
           ]),
           h('div', { key: 'ag', className: 'kbcl-sec' }, [
-            h('div', { key: 'h', className: 'kbcl-sech' }, [h('b', { key: 'b' }, kt('Agents', 'Agents')), h('span', { key: 's', className: 'kbcl-sub' }, isDefault ? kt('ce setup sert à tous les agents qui ne sont reliés à aucun autre', 'this setup serves every agent linked to no other one') : kt('les agents qui appellent avec ce setup', 'the agents that call with this setup'))]),
+            h('div', { key: 'h', className: 'kbcl-sech' }, [h('b', { key: 'b' }, kt('Agents', 'Agents')), h('span', { key: 's', className: 'kbcl-sub' }, isDefault ? kt('cette configuration sert à tous les agents qui ne sont reliés à aucun autre', 'this setup serves every agent linked to no other one') : kt('les agents qui appellent avec cette configuration', 'the agents that call with this setup'))]),
             h('div', { key: 'l', className: 'kbcl-row', 'data-kb': 'kybernos-call-setup-agents' }, linked.map((a) => h('span', { key: a, className: 'kbcl-agent', 'data-agent': a }, [h('span', { key: 'n' }, agentLabel(a)),
               h('button', { key: 'x', type: 'button', className: 'kbcl-pk-x', 'data-act': 'unlink-' + a, 'aria-label': kt('Délier ', 'Unlink ') + agentLabel(a), disabled: c.busy, onClick: () => props.onLink(a, null) }, Ico('x', 12))]))
               .concat(free.map((a) => h('button', { key: '+' + a, type: 'button', className: 'kbcl-addl', 'data-act': 'link-' + a, disabled: c.busy, onClick: () => props.onLink(a, st.id) }, '+ ' + kt('Relier ', 'Link ') + agentLabel(a))))),
@@ -2188,7 +2190,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
               h('button', { key: 'f', type: 'button', className: 'kbcl-addl', 'data-act': 'open-kaby-face', onClick: () => openKaby('face') }, kt('Visage de Kaby', 'Kaby’s face'))])
           ]),
           h('details', { key: 'opts', className: 'kbcl-sec kbcl-opts' }, [
-            h('summary', { key: 'h', className: 'kbcl-sech' }, [h('b', { key: 'b' }, kt('Options d’appel', 'Call options')), h('span', { key: 's', className: 'kbcl-sub' }, kt('sons, durée, attente du visage · valent pour tous les setups', 'sounds, length, face wait · hold for every setup'))]),
+            h('summary', { key: 'h', className: 'kbcl-sech' }, [h('b', { key: 'b' }, kt('Options d’appel', 'Call options')), h('span', { key: 's', className: 'kbcl-sub' }, kt('sons, durée, attente du visage · valent pour toutes les configurations', 'sounds, length, face wait · hold for every setup'))]),
             h(CallOptions, { key: 'o', calls: c })
           ]),
           h('div', { key: 'foot', className: 'kbcl-row kbcl-foot' }, [
@@ -2215,11 +2217,11 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         const add = async (base) => {
           const id = newSetupId()
           const made = base !== undefined ? Object.assign(ownSetup(base), { id: id, name: (setupName(base) + kt(' (copie)', ' (copy)')).slice(0, 60) }, base.managed ? { from: base.id } : {})
-            : { id: id, name: kt('Nouveau setup', 'New setup'), blocks: { listen: 'groq', think: 'session', speak: 'edge', face: 'none' }, line: ['livekit'], voice: null }
+            : { id: id, name: kt('Nouvelle configuration', 'New setup'), blocks: { listen: 'groq', think: 'session', speak: 'edge', face: 'none' }, line: ['livekit'], voice: null }
           if (await saveOwn(own.concat([made]))) setSelId(id)
         }
         const remove = async () => {
-          if (!window.confirm(kt('Supprimer ce setup ? Les agents reliés reprennent le setup par défaut.', 'Delete this setup? Linked agents go back to the default setup.'))) return
+          if (!window.confirm(kt('Supprimer cette configuration ? Les agents reliés reprennent la configuration par défaut.', 'Delete this setup? Linked agents go back to the default setup.'))) return
           const left = own.filter((s) => s.id !== sel.id)
           const patch = { setups: left }
           // The default goes to another setup first: a call never looks for one that is gone.
@@ -2249,12 +2251,12 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         return [
           h('div', { key: 'lc', className: 'kbcl-lc' }, [
             h('div', { key: 'list', className: 'kbcl-list', role: 'group', 'aria-label': 'Setups' }, [
-              h('div', { key: 'top', className: 'kbcl-row' }, [h('input', { key: 'q', type: 'search', className: 'kbcl-in kbcl-grow', 'data-field': 'setup-search', placeholder: kt('Chercher', 'Search'), 'aria-label': kt('Chercher un setup', 'Search a setup'), value: q, onChange: (e) => setQ(e.target.value) }),
+              h('div', { key: 'top', className: 'kbcl-row' }, [h('input', { key: 'q', type: 'search', className: 'kbcl-in kbcl-grow', 'data-field': 'setup-search', placeholder: kt('Chercher', 'Search'), 'aria-label': kt('Chercher une configuration', 'Search a setup'), value: q, onChange: (e) => setQ(e.target.value) }),
                 h('button', { key: 'n', type: 'button', className: 'kbcl-btn', 'data-act': 'setup-new', disabled: c.busy, onClick: () => add() }, '+ ' + kt('Nouveau', 'New'))]),
               h('div', { key: 'chips', className: 'kbcl-row', style: { gap: '4px' } }, [['all', kt('Tous', 'All')], ['kybernos', 'Kybernos'], ['web', 'Web'], ['phone', kt('Téléphone', 'Phone')], ['todo', kt('À régler', 'To set up')]].map((f) =>
                 h('button', { key: f[0], type: 'button', className: 'kbcl-fchip', 'data-act': 'filter-' + f[0], 'aria-pressed': filter === f[0] ? 'true' : 'false', onClick: () => setFilter(f[0]) }, f[1] + ' · ' + counts[f[0]]))),
-              shown.length === 0 ? h('div', { key: 'none', className: 'kbcl-sub' }, kt('Aucun setup ne correspond.', 'No setup matches.'))
-                : [[true, kt('Gérés par Kybernos', 'Managed by Kybernos')], [false, kt('Tes setups', 'Your setups')]].flatMap(([mg, label]) => {
+              shown.length === 0 ? h('div', { key: 'none', className: 'kbcl-sub' }, kt('Aucune configuration ne correspond.', 'No setup matches.'))
+                : [[true, kt('Gérés par Kybernos', 'Managed by Kybernos')], [false, kt('Tes configurations', 'Your setups')]].flatMap(([mg, label]) => {
                   const g = shown.filter((s) => s.managed === mg)
                   return g.length === 0 ? [] : [h('div', { key: 'g' + mg, className: 'kbcl-glabel' }, label + ' (' + g.length + ')')].concat(g.map(item))
                 })
@@ -2302,7 +2304,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         }
         return audio.length > 0 ? h('div', { key: 'found', className: 'kbcl-found', 'data-kb': 'kybernos-call-found-models' }, [
             h('div', { key: 't', style: { fontWeight: 600 } }, kt('Trouvé dans tes Modèles : ', 'Found in your Models: ') + audio.map((g) => g.provider).join(', ')),
-            h('div', { key: 'd', className: 'kbcl-sub' }, kt('Déjà payé par ton offre, sans nouvelle clé : les modèles de voix et d’écoute se choisissent dans les blocs d’un setup ; les modèles temps réel sont détectés, pas encore utilisés dans les appels.', 'Already paid by your plan, no new key: voice and listening models are chosen in a setup’s blocks; realtime models are detected, not used in calls yet.')),
+            h('div', { key: 'd', className: 'kbcl-sub' }, kt('Déjà payé par ton offre, sans nouvelle clé : les modèles de voix et d’écoute se choisissent dans les blocs d’une configuration ; les modèles temps réel sont détectés, pas encore utilisés dans les appels.', 'Already paid by your plan, no new key: voice and listening models are chosen in a setup’s blocks; realtime models are detected, not used in calls yet.')),
             h('div', { key: 'm', className: 'kbcl-row' }, audio.flatMap((g) => g.models.map((m) => h('span', { key: modelKey(g, m), 'data-model': modelKey(g, m) }, modelChip(g, m))))),
             h('div', { key: 'b', className: 'kbcl-row' }, [h('button', { key: 'c', type: 'button', className: 'kbcl-btn', 'data-act': 'check-models', disabled: checking, onClick: checkAll }, checking ? kt('Vérification…', 'Checking…') : kt('Vérifier ces modèles', 'Check these models')), h('span', { key: 's', className: 'kbcl-sub' }, kt('Envoie quelques mots à chacun, avec la clé déjà configurée.', 'Sends a few words to each, with the key already set up.'))])
           ]) : null
@@ -2423,7 +2425,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           setTimeout(follow, 1500)
         }
         return [
-          h('div', { key: 'top', className: 'kbcl-row' }, [h('button', { key: 'b', type: 'button', className: 'kbcl-btn kbcl-pri', 'data-act': 'run-health', disabled: running, onClick: run }, running ? kt('Vérification…', 'Checking…') : kt('Vérifier ce setup', 'Check this setup')), h('span', { key: 's', className: 'kbcl-sub' }, kt('le micro, puis chaque bloc, avec tes clés', 'the microphone, then each block, with your keys'))]),
+          h('div', { key: 'top', className: 'kbcl-row' }, [h('button', { key: 'b', type: 'button', className: 'kbcl-btn kbcl-pri', 'data-act': 'run-health', disabled: running, onClick: run }, running ? kt('Vérification…', 'Checking…') : kt('Vérifier cette configuration', 'Check this setup')), h('span', { key: 's', className: 'kbcl-sub' }, kt('le micro, puis chaque bloc, avec tes clés', 'the microphone, then each block, with your keys'))]),
           Object.keys(rows).length === 0 ? null : h('div', { key: 'rows', className: 'kbcl-slots', 'data-kb': 'kybernos-call-health' }, order.map((id) => {
             const r = rows[id]
             const state = r === undefined ? 'idle' : r.status
@@ -2466,12 +2468,12 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           h('div', { key: 'v', className: 'kbcl-st-v' }, value),
           h('div', { key: 'c', className: 'kbcl-st-c' }, chart)])
         return h('div', { className: 'kbcl-stats', 'data-kb': 'kybernos-call-stats' }, [
-          cell('setups', 'Setups', [h('b', { key: 'n' }, String(all.length)), h('span', { key: 's' }, '· ' + health.ok + kt(' prêts', ' ready'))],
+          cell('setups', kt('Configurations', 'Setups'), [h('b', { key: 'n' }, String(all.length)), h('span', { key: 's' }, '· ' + health.ok + kt(' prêts', ' ready'))],
             h('span', { className: 'kbcl-hbar' }, [seg('ok', health.ok), seg('warn', health.warn), seg('no', health.no)]),
             health.ok + kt(' prêts, ', ' ready, ') + health.warn + kt(' à régler, ', ' to set up, ') + health.no + kt(' hors service', ' out of service')),
           cell('default', kt('Par défaut', 'Default'), h('b', { className: 'kbcl-st-name' }, def !== null ? setupName(def) : '—'),
             def !== null ? h('span', { className: 'kbcl-mini' }, d.channels.map((ch) => h('span', { key: ch.id, 'data-state': def.channels[ch.id].state, title: tx(ch.name) + ' : ' + tx(def.channels[ch.id].text) }, chanMark(ch.id, 13)))) : null,
-            kt('Le setup des agents qui ne sont reliés à aucun autre', 'The setup of agents linked to no other')),
+            kt('La configuration des agents qui ne sont reliés à aucun autre', 'The setup of agents linked to no other')),
           cell('agents', kt('Agents reliés', 'Linked agents'), [h('b', { key: 'n' }, String(linked.length)), h('span', { key: 's' }, '/ ' + agents.length)],
             h('span', { className: 'kbcl-adots' }, agents.map((a) => h('i', { key: a, 'data-on': linked.includes(a) ? 'true' : 'false', title: agentLabel(a) + (linked.includes(a) ? '' : kt(' : suit le défaut', ': follows the default')) }))),
             linked.map(agentLabel).join(', ') || kt('Aucun : tous suivent le défaut', 'None: all follow the default')),

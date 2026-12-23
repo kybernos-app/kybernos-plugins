@@ -1022,7 +1022,7 @@ ok('the Apps gallery header is the only one given a description, and the line ca
   const given = [...source.matchAll(/h\(AppHeader, \{ p,[^\n]*?sub: /g)]
   assert.equal(given.length, 1)
   assert.ok(!/sub \? h\('p', \{ className: 'kb8-sub' \}, sub\)/.test(source))
-  assert.ok(/subFallback\('kb8-sub', sub\)/.test(source) && /help\(sub \? \{ lead: sub, title \} : null\)/.test(source))
+  assert.ok(/subFallback\('kb8-sub', sub\)/.test(source) && /sub \? \{ lead: sub, title \} : null\)/.test(source))
 })
 ok('the ⋯ of an app lists its archived tables with Restore and Delete forever, and puts the app away', () => {
   const p = (menu) => pageApi({ db: APP_SHOP, obj: APP_SHOP.objects[0], menu })

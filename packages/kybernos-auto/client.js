@@ -1430,9 +1430,11 @@ window.__ModuleLoader__.load(((m) => {
                 : kt('Le routage ne choisit que parmi les modèles gratuits.', 'AI Routing only picks among the free models.')),
               h('button', { type: 'button', className: 'kar-linkb', 'data-kb': 'routing-scope-all', onClick: () => fetch('/kybernos-auto/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ autoScope: 'all' }) }).then((r) => r.json()).then((j) => { if (j && j.ok !== false) lire(); else setMsg(refusTxt(j)) }).catch((e) => setMsg(String(e && e.message ? e.message : e))) },
                 kt('Utiliser tous les modèles connectés', 'Use all connected models'))) : null,
-            // No « Auto Mode » switch here (owner, 2026-12-08): Auto is always there, picked in the composer like any model.
-            ligne(kt('Modèle de décision', 'Decision model'), decLigne,
-              decSelect, null, true),
+            ligne('Mode', kt('La meilleure réponse, les modèles gratuits d’abord, cet ordinateur seulement, ou privé : Mon GPU et cet ordinateur.', 'Best answer, free models first, this computer only, or private: My GPU and this computer.'),
+              h('div', { className: 'kaa-seg', role: 'radiogroup', 'data-kb': 'routing-mode' }, [['best', kt('Meilleure réponse', 'Best answer')], ['free', kt('Gratuit d’abord', 'Free first')], ['local', kt('Local seulement', 'Local only')], ['private', kt('Privé', 'Private')]].map(([k, l]) =>
+                h('button', { key: k, type: 'button', role: 'radio', 'aria-checked': String(reg.mode === k), disabled: reg.privateAll === true && k !== 'private', title: reg.privateAll === true && k !== 'private' ? kt('Coupe « 100 % privé » pour changer de mode', 'Turn “100 % private” off to change the mode') : undefined, className: 'kaa-seg-btn' + (reg.mode === k ? ' on' : ''), onClick: () => ecrire({ routingMode: k }) }, l))), null, true),
+            ligne(kt('100 % privé', '100 % private'), kt('Aucun appel IA ne sort de tes machines : seulement Mon GPU et les modèles de cet ordinateur. Tout autre modèle est bloqué avant l’envoi, même choisi à la main. Un badge le rappelle dans la zone de saisie.', 'No AI call leaves your machines: only My GPU and the models of this computer. Any other model is held before sending, even picked by hand. A badge says so in the composer.'),
+              interrupteur(reg.privateAll === true, 'routingPrivateAll', kt('100 % privé', '100 % private'))),
             // One cursor between Better, Cheaper and Faster (owner, 2026-12-08), in place of the Cheaper–Better slider. A profile that only
             // has the old slider starts from its position, with no speed.
             (() => {
@@ -1440,28 +1442,27 @@ window.__ModuleLoader__.load(((m) => {
               return ligne(kt('Kaby penche vers', 'Kaby leans to'), triTxt(tri),
                 h(Triangle, { valeur: tri, onChange: (w) => { setInfo({ ...info, reglages: { ...reg, triangle: w } }); ecrire({ routingTriangle: w }) } }), null, true)
             })(),
-            ligne('Mode', kt('La meilleure réponse, les modèles gratuits d’abord, cet ordinateur seulement, ou privé : Mon GPU et cet ordinateur.', 'Best answer, free models first, this computer only, or private: My GPU and this computer.'),
-              h('div', { className: 'kaa-seg', role: 'radiogroup', 'data-kb': 'routing-mode' }, [['best', kt('Meilleure réponse', 'Best answer')], ['free', kt('Gratuit d’abord', 'Free first')], ['local', kt('Local seulement', 'Local only')], ['private', kt('Privé', 'Private')]].map(([k, l]) =>
-                h('button', { key: k, type: 'button', role: 'radio', 'aria-checked': String(reg.mode === k), disabled: reg.privateAll === true && k !== 'private', title: reg.privateAll === true && k !== 'private' ? kt('Coupe « 100 % privé » pour changer de mode', 'Turn “100 % private” off to change the mode') : undefined, className: 'kaa-seg-btn' + (reg.mode === k ? ' on' : ''), onClick: () => ecrire({ routingMode: k }) }, l))), null, true),
-            ligne(kt('100 % privé', '100 % private'), kt('Aucun appel IA ne sort de tes machines : seulement Mon GPU et les modèles de cet ordinateur. Tout autre modèle est bloqué avant l’envoi, même choisi à la main. Un badge le rappelle dans la zone de saisie.', 'No AI call leaves your machines: only My GPU and the models of this computer. Any other model is held before sending, even picked by hand. A badge says so in the composer.'),
-              interrupteur(reg.privateAll === true, 'routingPrivateAll', kt('100 % privé', '100 % private'))),
-            h('div', { className: 'kar-sec' }, kt('Règles', 'Rules')),
-            ligne(kt('Le cache d’abord', 'Cache first'), kt('Kaby relit chaque message : le chat monte si la demande est plus difficile, et garde sinon son modèle tant que le cache du fournisseur est chaud.', 'Kaby reads every message: the chat moves up when a request is harder, and otherwise keeps its model while the provider’s cache is warm.'), null,
-              h('span', { className: 'kar-cmini', 'data-kb': 'routing-cache' }, cacheTxt)),
+            ligne(kt('Demander avant une image ou une vidéo payante', 'Ask before a paid image or video'), kt('Montre le prix d’abord et attend ton oui.', 'Shows the price first and waits for your yes.'),
+              interrupteur(reg.askMedia === true, 'routingAskPaidMedia', kt('Demander avant une image ou une vidéo payante', 'Ask before a paid image or video'))),
             ligne(kt('Données privées', 'Private data'), kt('Un message qui contient une date de naissance, la santé de quelqu’un, une adresse, un téléphone, un RIB, une fiche de paie ou un nom de ta liste privée ne va que vers cet ordinateur, Mon GPU ou un fournisseur qui ne garde rien (ZDR). Cela vaut aussi pour un modèle choisi à la main et pour les tâches. Le message est lu sur cet ordinateur, avant tout envoi. Des règles simples le lisent : un nom seul n’est pas reconnu.', 'A message with a birth date, someone’s health, an address, a phone number, bank details, a payslip or a name of your private list only goes to this computer, My GPU or a provider that keeps nothing (ZDR). This holds for a model picked by hand and for tasks too. The message is read on this computer, before anything is sent. Simple rules read it: a name alone is not recognised.'),
               interrupteur(reg.prive === true, 'routingPrivate', kt('Données privées', 'Private data'), reg.prive === true
                 ? kt('Allumé : un message privé n’est jamais envoyé à un modèle qui garde les données. Éteins pour tout envoyer sans contrôle ; tes notes #privacy continuent de s’appliquer.', 'On: a private message is never sent to a model that keeps data. Turn it off to send everything unchecked; your #privacy notes still apply.')
                 : kt('Éteint : tes messages privés peuvent partir vers n’importe quel modèle. Seules tes notes #privacy s’appliquent.', 'Off: your private messages may go to any model. Only your #privacy notes apply.'))),
-            ligne(kt('ZDR seulement', 'ZDR only'), kt('Auto ne prend que cet ordinateur et les fournisseurs qui ne gardent aucune donnée (ceux que tu as déclarés ZDR, et les modèles Kybernos Cloud que le serveur dit ZDR). Moins de modèles au choix.', 'Auto only takes this computer and the providers that keep no data (the ones you declared ZDR, and the Kybernos Cloud models the server says are ZDR). Fewer models to choose from.'),
+            // The rest is for the person who knows what they want: closed until asked for.
+            h('details', { className: 'kar-more', 'data-kb': 'routing-more' }, h('summary', null, kt('Plus de règles', 'More rules')),
+            // No « Auto Mode » switch here (owner, 2026-12-08): Auto is always there, picked in the composer like any model.
+            ligne(kt('Modèle qui lit ta demande', 'Model that reads your request'), decLigne,
+              decSelect, null, true),
+            ligne(kt('Garder le même modèle dans un chat', 'Keep the same model in a chat'), kt('Kaby relit chaque message : le chat monte si la demande est plus difficile, et garde sinon son modèle tant que le cache du fournisseur est chaud.', 'Kaby reads every message: the chat moves up when a request is harder, and otherwise keeps its model while the provider’s cache is warm.'), null,
+              h('span', { className: 'kar-cmini', 'data-kb': 'routing-cache' }, cacheTxt)),
+            ligne(kt('Fournisseurs qui ne gardent rien (ZDR)', 'Providers that keep nothing (ZDR)'), kt('Auto ne prend que cet ordinateur et les fournisseurs qui ne gardent aucune donnée (ceux que tu as déclarés ZDR, et les modèles Kybernos Cloud que le serveur dit ZDR). Moins de modèles au choix.', 'Auto only takes this computer and the providers that keep no data (the ones you declared ZDR, and the Kybernos Cloud models the server says are ZDR). Fewer models to choose from.'),
               interrupteur(reg.zdrTout === true, 'routingZdrAll', kt('ZDR seulement', 'ZDR only'))),
             ligne(kt('Hébergé en Europe seulement', 'Hosted in Europe only'), kt('Auto ne prend que cet ordinateur et les fournisseurs hébergés en Europe (Mistral, Scaleway, OVHcloud, IONOS, Infomaniak…). Un modèle Kybernos Cloud compte quand le serveur le dit hébergé en Europe.', 'Auto only takes this computer and the providers hosted in Europe (Mistral, Scaleway, OVHcloud, IONOS, Infomaniak…). A Kybernos Cloud model counts when the server says it is hosted in Europe.'),
               interrupteur(reg.europe === true, 'routingEuOnly', kt('Hébergé en Europe seulement', 'Hosted in Europe only'))),
-            ligne(kt('Demander avant une image ou une vidéo payante', 'Ask before a paid image or video'), kt('Montre le prix d’abord et attend ton oui.', 'Shows the price first and waits for your yes.'),
-              interrupteur(reg.askMedia === true, 'routingAskPaidMedia', kt('Demander avant une image ou une vidéo payante', 'Ask before a paid image or video'))),
             h('div', { className: 'kar-src', 'data-kb': 'routing-source' },
               kt('Scores : Artificial Analysis + BenchLM + Epoch AI, par domaine · rafraîchis chaque jour tout seuls · dernière lecture ', 'Scores: Artificial Analysis + BenchLM + Epoch AI, by field · refreshed every day by itself · last: ') + ilYa(sc.at) + ' · ',
               h('button', { type: 'button', className: 'kar-linkb', 'data-kb': 'routing-refresh', onClick: rafraichir }, kt('Rafraîchir maintenant', 'Refresh now')),
-              rafraichi !== '' ? ' · ' + rafraichi : null)),
+              rafraichi !== '' ? ' · ' + rafraichi : null))),
           h('div', { className: 'kar-right', 'data-kb': 'routing-tryit' },
             h('div', { className: 'kar-sec' }, kt('Essayer', 'Try it')),
             h('div', { className: 'kar-tryrow' },
@@ -2139,10 +2140,11 @@ window.__ModuleLoader__.load(((m) => {
       '.kar-tri-g{stroke:var(--dsw-alias-border-l3);stroke-dasharray:3 3}',
       '.kar-tri-c{fill:var(--dsw-alias-label-primary);stroke:var(--dsw-alias-bg-layer-1);stroke-width:3}',
       '.kar-tri-l{font-size:11.5px;fill:var(--dsw-alias-label-secondary)}',
-      '.kar-tri-v{display:flex;gap:12px;font-size:11.5px;color:var(--dsw-alias-label-tertiary)}.kar-tri-v b{margin-left:4px;color:var(--dsw-alias-label-primary);font-weight:600}',
+      '.kar-tri-v>*{white-space:nowrap}.kar-tri-v{display:flex;gap:12px;font-size:11.5px;color:var(--dsw-alias-label-tertiary)}.kar-tri-v b{margin-left:4px;color:var(--dsw-alias-label-primary);font-weight:600}',
       '.kar-l2 .kar-bias input{flex:1;width:auto;min-width:0}',
       '.kar-l2 .kaa-seg{align-self:flex-start;max-width:100%}',
       '.kar-left .kar-src{margin-top:12px}',
+      '.kar-left .kaa-seg{flex-wrap:wrap;height:auto}.kar-more{margin-top:12px}.kar-more>summary{cursor:pointer;font-size:13px;font-weight:600;padding:8px 0;color:var(--dsw-alias-label-primary)}',
       '.kar-scope{flex-direction:column;gap:6px;margin:0 0 4px}',
       '.kar-right>.kar-sec:first-child{margin-top:0}',
       '.kar-json{margin-top:12px}',

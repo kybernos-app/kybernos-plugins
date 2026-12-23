@@ -209,14 +209,14 @@ const finite = (s) => !/NaN|Infinity|undefined/.test(s)
 {
   const now = new Date(2026, 9, 13, 10, 0, 0).getTime()
   ok('ago: just now, minutes, hours, days', T.ago(now - 5000, now) === 'just now' && T.ago(now - 5 * 60000, now) === '5 min ago' && T.ago(now - 3 * 3600000, now) === '3 h ago' && T.ago(now - 2 * 86400000, now) === '2 d ago')
-  ok('fmtWhen: today, yesterday, a date; a plain value is left alone', T.fmtWhen(new Date(2026, 9, 13, 7, 30).toISOString(), 'time', now) === 'Aujourd’hui 07:30' && T.fmtWhen(new Date(2026, 9, 12, 2, 0).toISOString(), 'time', now) === 'Hier 02:00' && /9 oct/.test(T.fmtWhen('2026-10-09', 'date', now)) && T.fmtWhen('x', 'string', now) === 'x' && T.fmtWhen('', 'time', now) === '')
+  ok('fmtWhen: today, yesterday, a date; a plain value is left alone', T.fmtWhen(new Date(2026, 9, 13, 7, 30).toISOString(), 'time', now) === 'Today 07:30' && T.fmtWhen(new Date(2026, 9, 12, 2, 0).toISOString(), 'time', now) === 'Yesterday 02:00' && /9 Oct/.test(T.fmtWhen('2026-10-09', 'date', now)) && T.fmtWhen('x', 'string', now) === 'x' && T.fmtWhen('', 'time', now) === '')
   // C15-PLUG-4 / C15-PLUG-3: a date-only cell stays a calendar day and hours read Paris even on a UTC+2 device.
   {
     const prevTz = process.env.TZ
     try {
       process.env.TZ = 'Europe/Athens'
       const day = Date.parse('2026-12-15T12:00:00Z')
-      ok('fmtWhen: a date-only cell is still its own day on a UTC+2 device (no day shift)', T.fmtWhen('2026-12-15', 'date', day) === 'Aujourd’hui' && T.fmtWhen('2026-12-14', 'date', day) === 'Hier' && /13 déc/.test(T.fmtWhen('2026-12-13', 'date', day)), [T.fmtWhen('2026-12-15', 'date', day), T.fmtWhen('2026-12-14', 'date', day), T.fmtWhen('2026-12-13', 'date', day)])
+      ok('fmtWhen: a date-only cell is still its own day on a UTC+2 device (no day shift)', T.fmtWhen('2026-12-15', 'date', day) === 'Today' && T.fmtWhen('2026-12-14', 'date', day) === 'Yesterday' && /13 Dec/.test(T.fmtWhen('2026-12-13', 'date', day)), [T.fmtWhen('2026-12-15', 'date', day), T.fmtWhen('2026-12-14', 'date', day), T.fmtWhen('2026-12-13', 'date', day)])
       ok('hours read Europe/Paris on a UTC+2 device (helper, hhmm, clock)', T.parisTimeOf(Date.parse('2026-12-15T14:00:00Z')) === '15:00' && T.hhmm('2026-12-15T14:00:00Z') === '15:00' && T.clock('2026-12-15T14:00:00Z') === '15:00', [T.parisTimeOf(Date.parse('2026-12-15T14:00:00Z')), T.hhmm('2026-12-15T14:00:00Z'), T.clock('2026-12-15T14:00:00Z')])
       // C15-REV-1: the live feed events carry a numeric e.at (epoch ms), never an ISO string.
       const liveAt = Date.parse('2026-12-15T14:00:00Z')
