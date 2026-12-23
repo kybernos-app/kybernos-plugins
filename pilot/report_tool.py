@@ -45,6 +45,11 @@ class Report:
         self.used=False
         self.entry=None
 
+    def available(self):
+        if self.entry and time.monotonic() >= self.entry[2]:
+            self.entry=None
+        return self.entry is not None
+
     async def call(self,token,name,args):
         who=await self.broker.principal(token)
         if who['role']!='owner': raise PermissionError()
@@ -62,11 +67,9 @@ class Report:
             ref=uuid.uuid4().hex
             self.entry=(who,ref,time.monotonic()+60,result['report'])
             return {'id':ref,'filename':'projects.csv','total':result['total']}
-        if name=='projects_read_report' and self.entry:
-            owner,ref,until,data=self.entry
-            if time.monotonic()>=until:
-                self.entry=None
-            elif who==owner and args=={'id':ref}:
+        if name=='projects_read_report' and self.available():
+            owner,ref,_,data=self.entry
+            if who==owner and args=={'id':ref}:
                 self.entry=None
                 return {'csv':data}
         raise PermissionError()

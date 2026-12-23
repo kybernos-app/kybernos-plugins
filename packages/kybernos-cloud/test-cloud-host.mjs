@@ -578,9 +578,15 @@ const webServer = { register: (r) => { routes.set(r.path, r.handler); return () 
 // (par nom) et le bus d'événements. Les tests s'en servent pour prouver le
 // câblage — un « ça tourne » ne dit pas que le chunk est réellement monté.
 const promptContexts = new Map()
+const promptSections = new Map()
 const registeredTools = new Map()
 const agentHooks = new Map()
 const fakeSystemPrompt = {
+  section: (entry) => {
+    if (!Number.isFinite(entry.order) || typeof entry.text !== 'function') throw new TypeError('Invalid prompt section')
+    promptSections.set(entry.name, entry)
+    return () => promptSections.delete(entry.name)
+  },
   context: (entry) => {
     if (Number.isFinite(entry.order) !== true) throw new Error('order doit etre un nombre fini')
     promptContexts.set(entry.name, entry)
@@ -1094,6 +1100,11 @@ try {
   assert.equal(seen.modelsWorkspace.at(-1), 'ws-1', 'the catalogue is read for that space')
   const toTeam = await hit('/kybernos-cloud/space/active', 'POST', undefined, { workspace_id: 'ws-team' })
   assert.equal(toTeam.body.ok, true)
+  // The proxy looks for these sections in system messages, not user context.
+  const memoryGuard = promptSections.get('kybernos:memory-off')
+  assert.equal(memoryGuard.interpolate, false)
+  assert.equal(memoryGuard.text(), mod.MEMORY_OFF_MARKER, 'team requests exclude personal memories')
+  assert.equal(promptSections.get('kybernos:computer-secrets').interpolate, false)
   spaceRoute = settingsStore['llm-pi-ai'].providers.kybernos
   assert.equal(spaceRoute.headers['x-kybernos-workspace'], 'ws-team', 'choosing the team rewrites the route: its calls now name the team')
   assert.deepEqual(spaceRoute.models.map((m) => m.id), ['glm', 'byok/our-gpt'], 'the team\'s shared model is in the route, the embeddings model is not')
@@ -1105,6 +1116,7 @@ try {
   assert.equal(settingsCalls.length, writesAfterTeam, 'a refresh with the same active space writes nothing')
   const backToPersonal = await hit('/kybernos-cloud/space/active', 'POST', undefined, { workspace_id: 'ws-1' })
   assert.equal(backToPersonal.body.ok, true)
+  assert.equal(memoryGuard.text(), '', 'leaving the team clears its memory guard')
   spaceRoute = settingsStore['llm-pi-ai'].providers.kybernos
   assert.equal(spaceRoute.headers['x-kybernos-workspace'], 'ws-1')
   assert.equal(spaceRoute.models.some((m) => m.id === 'byok/our-gpt'), false, 'leaving the team takes its models away')

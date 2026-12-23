@@ -8,7 +8,8 @@ from report_tool import Broker, OneShot, disposable, auth_fixture, service, boun
 from report_gateway import ChatReports
 
 
-async def test(root,repo,mode):
+async def test(root,repo,mode,*,browser=False,revoke=False,screens=None):
+    if (browser or revoke) and mode!='--docker': raise ValueError('Local trial only')
     src=Path(__file__).resolve().parent
     home=root/'web'
     for folder in (home,root/'auth',root/'data'): folder.mkdir(mode=0o700)
@@ -34,9 +35,11 @@ async def test(root,repo,mode):
         assert await receive()=={'type':'host'}
         reports=ChatReports(broker)
         workers={('north','alice'):worker}
-        url=await stack.enter_async_context(profiles.gateway(workers,cfg,http,reports))
+        tickets={} if browser else None
+        url=await stack.enter_async_context(profiles.gateway(workers,cfg,http,reports,tickets))
         owner={'Authorization':'Bearer '+cfg['alice']}
         member={'Authorization':'Bearer '+cfg['ben']}
+        outside={'Authorization':'Bearer '+cfg['dana']}
         async def create():
             async with http.post(url,headers=owner) as res:
                 assert res.status==200
@@ -58,16 +61,44 @@ async def test(root,repo,mode):
                     return await res.text()
         await fetch(session,{},403)
         await fetch(session,member,403)
+        async with http.get(cfg['url']+'/principal',headers=outside,allow_redirects=False) as res:
+            assert res.status==200
+            principal=await res.json()
+            assert principal['role']=='owner' and principal['space']!=cfg['space']
+        await fetch(session,outside,403)
         await fetch(other,owner,403)
-        csv=await fetch(session,owner,200)
+        if browser:
+            from report_browser import exercise
+            async def sign_out():
+                async with http.post(cfg['url']+'/sign-out',headers=owner,allow_redirects=False) as res:
+                    assert res.status==200
+                async with http.get(cfg['url']+'/me',headers=owner,allow_redirects=False) as res:
+                    assert res.status==403
+            csv=await exercise(url,tickets,session,other,owner['Authorization'],
+                               sign_out if revoke else None,screens)
+        else:
+            csv=await fetch(session,owner,200)
         await fetch(session,owner,403)
+        if revoke:
+            # The report itself has not expired or been consumed: the login
+            # was refused before the one-time attachment could be released.
+            assert csv is None and reports.available(worker,session,owner['Authorization'])
+            for method in ('GET','POST'):
+                async with http.request(method,url,headers=owner,allow_redirects=False) as res:
+                    assert res.status==403
+            print('PASS: signed-out owner refused with an outstanding grant')
+            return
         assert csv=='status,count\nplanned,1\nin_progress,1\ndone,1\n'
         print('PASS: native DSH web tool, two chats, private report, no CSV in tool result',mode)
 
 
 if __name__=='__main__':
-    if not __debug__ or len(sys.argv)!=4 or sys.argv[3] not in ('--docker','--incus-beta'): raise SystemExit('Explicit disposable trial required')
+    browser=sys.argv[3:]==['--docker','--browser']
+    if not __debug__ or not browser and sys.argv[3:] not in (['--docker'],['--incus-beta']):
+        raise SystemExit('Explicit disposable trial required')
     profiles.ENGINE=Path(sys.argv[1]).resolve(strict=True)
     profiles.BIN=profiles.ENGINE/'node_modules/@deepseek-ai/dsh/lib/bin.js'
-    with tempfile.TemporaryDirectory() as tmp:
-        asyncio.run(test(Path(tmp).resolve(),Path(sys.argv[2]).resolve(strict=True),sys.argv[3]))
+    for revoke in ([False,True] if browser else [False]):
+        with tempfile.TemporaryDirectory() as tmp:
+            asyncio.run(test(Path(tmp).resolve(),Path(sys.argv[2]).resolve(strict=True),sys.argv[3],
+                             browser=browser,revoke=revoke))

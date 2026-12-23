@@ -4,17 +4,18 @@
 //   node pilot/auth/start.mjs /absolute/path/to/kybernos-server
 //
 // It boots the server's own vitest harness against an embedded Postgres in a
-// throwaway temp directory, creates two synthetic people (alice, ben) and a
-// team workspace named "north", then serves a tiny loopback API:
+// throwaway temp directory, creates a team (alice, ben) and a separate
+// workspace owner (dana), then serves a tiny loopback API:
 //
 //   GET  /me      Authorization: Bearer <alice|ben>
-//                 -> 200 {id:"alice"|"ben", space:"north"} or 403
+//                 -> 200 {id:"alice"|"ben", space:"north"}, a south owner or 403
+//   POST /sign-out -> end only the supplied synthetic login
 //   POST /revoke  Authorization: Bearer <alice>
 //                 -> removes ben from "north"; 200 on success
 //
 // Every /me checks the real Kybernos session (GET /v1/me) and the real
 // workspace membership (GET /v1/workspaces) on each call; nothing is cached.
-// The last line on stdout is JSON {url, alice, ben}. The tokens are synthetic
+// The last line on stdout is JSON {url, alice, ben, dana, space}. The tokens are synthetic
 // session tokens and are never printed anywhere else.
 //
 // It stays up until stdin closes, then closes the HTTP server, drops the
@@ -182,10 +183,11 @@ try {
   }
   harness = createHarness(db, { MAIL_TRANSPORT: "none" }, { logger })
 
-  // Two synthetic people. MAIL_TRANSPORT=none means no mail and no e-mail
+  // Synthetic people. MAIL_TRANSPORT=none means no mail and no e-mail
   // verification, as in the server's own tests.
   const alice = await harness.signUp("alice@fixture.example.test", "Alice")
   const ben = await harness.signUp("ben@fixture.example.test", "Ben")
+  const dana = await harness.signUp("dana@fixture.example.test", "Dana")
 
   const bearerOf = (user) => {
     for (const part of user.cookie.split("; ")) {
@@ -201,6 +203,12 @@ try {
   }
   const aliceToken = bearerOf(alice)
   const benToken = bearerOf(ben)
+  const danaToken = bearerOf(dana)
+  const other = await harness.call("POST", "/v1/workspaces", {
+    cookie: dana.cookie, json: { name: "south" },
+  })
+  if (other.status !== 201) throw new Error("second workspace unavailable")
+  const southId = (await other.json()).id
 
   // The team workspace "north", owned by alice, with ben as a member.
   const created = await harness.call("POST", "/v1/workspaces", {
@@ -211,6 +219,7 @@ try {
   const north = await created.json()
   const northId = north.id
   if (typeof northId !== "string" || northId.length === 0) throw new Error("workspace create gave no id")
+  if (!southId || southId === northId) throw new Error("expected separate workspaces")
 
   // A team's owner needs a second factor to add or remove members; this uses
   // the real enrolment routes and stamps alice's current session as fresh.
@@ -225,6 +234,7 @@ try {
   const aliases = new Map([
     [alice.id, "alice"],
     [ben.id, "ben"],
+    [dana.id, "dana"],
   ])
 
   // Real Kybernos Auth and real workspace membership, read on every request.
@@ -238,12 +248,12 @@ try {
     return { alias, userId: me.id }
   }
 
-  const membership = async (token) => {
+  const membership = async (token, workspaceId) => {
     const res = await harness.call("GET", "/v1/workspaces", { bearer: token })
     if (res.status !== 200) return undefined
     const body = await res.json()
     if (!Array.isArray(body?.workspaces)) return undefined
-    return body.workspaces.find((w) => w?.id === northId && w?.personal === false)
+    return body.workspaces.find((w) => w?.id === workspaceId && w?.personal === false)
   }
 
   const tokenFromRequest = (req) => {
@@ -302,12 +312,20 @@ try {
       if (req.method === "GET" && (req.url === "/me" || req.url === "/principal")) {
         const identity = await identityOf(token)
         if (identity === undefined) return reply(res, 403, { error: "forbidden" })
-        const member = await membership(token)
+        const south = identity.alias === "dana"
+        const member = await membership(token, south ? southId : northId)
         if (!member) return reply(res, 403, { error: "forbidden" })
         if (req.url === "/principal") {
           return reply(res, 200, { id: identity.userId, space: member.id, role: member.role })
         }
-        return reply(res, 200, { id: identity.alias, space: "north" })
+        return reply(res, 200, { id: identity.alias, space: south ? "south" : "north" })
+      }
+
+      if (req.method === "POST" && req.url === "/sign-out") {
+        if (!(await identityOf(token))) return reply(res, 403, { error: "forbidden" })
+        const out = await harness.call("POST", "/api/auth/sign-out", { bearer: token, json: {} })
+        if (out.status !== 200 || await identityOf(token)) return reply(res, 503, { error: "sign_out_failed" })
+        return reply(res, 200, { signedOut: true })
       }
 
       if (req.method === "POST" && req.url === "/revoke") {
@@ -341,7 +359,7 @@ try {
   const url = `http://127.0.0.1:${address.port}`
 
   // The only place the synthetic session tokens are written out.
-  process.stdout.write(JSON.stringify({ url, alice: aliceToken, ben: benToken, space: northId }) + "\n")
+  process.stdout.write(JSON.stringify({ url, alice: aliceToken, ben: benToken, dana: danaToken, space: northId }) + "\n")
   ready = true
   if (pendingStop !== null) await stop(pendingStop)
 } catch (err) {

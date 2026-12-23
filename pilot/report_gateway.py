@@ -24,10 +24,15 @@ class ChatReports:
         result=await connection.call('projects_report',{})
         self.ready[session]=result['id']
 
+    def available(self,worker,session,authorization):
+        record=self.sessions.get(session)
+        return bool(record and record[0] is worker and session in self.ready
+                    and secrets.compare_digest(authorization.encode(),record[1].encode())
+                    and record[2].report.available())
+
     async def take(self,worker,session,authorization):
-        _,token,connection=self.lookup(worker,session)
-        if not secrets.compare_digest(authorization.encode(),token.encode()) or session not in self.ready:
-            raise PermissionError()
+        if not self.available(worker,session,authorization): raise PermissionError()
+        _,_,connection=self.lookup(worker,session)
         result=await connection.call('projects_read_report',{'id':self.ready[session]})
         self.ready.pop(session,None)
         return result['csv']

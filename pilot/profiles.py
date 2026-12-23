@@ -118,10 +118,10 @@ async def auth_fixture(repo, home):
 
 
 @asynccontextmanager
-async def gateway(workers, cfg, http, reports=None):
+async def gateway(workers, cfg, http, reports=None, browser_tickets=None):
     # One common address. Only the server can choose the target DSH, never the caller.
-    async def resolve(req):
-        headers = {'Authorization': req.headers.get('Authorization', '')}
+    async def resolve(req, authorization=None):
+        headers = {'Authorization': req.headers.get('Authorization', '') if authorization is None else authorization}
         async with http.get(cfg['url'] + '/me', headers=headers, allow_redirects=False) as res:
             if res.status != 200:
                 raise web.HTTPForbidden()
@@ -173,22 +173,44 @@ async def gateway(workers, cfg, http, reports=None):
     app.router.add_get('/sessions', route, allow_head=False)
     app.router.add_post('/sessions', route)
     if reports is not None:
-        async def download(req):
-            worker=await resolve(req)
+        async def download(req, session, authorization):
+            worker=await resolve(req,authorization)
             try:
-                csv=await reports.take(worker,req.match_info['session'],req.headers['Authorization'])
+                csv=await reports.take(worker,session,authorization)
             except PermissionError:
                 raise web.HTTPForbidden()
-            if await resolve(req) is not worker: raise web.HTTPForbidden()
+            if await resolve(req,authorization) is not worker: raise web.HTTPForbidden()
             return web.Response(body=csv.encode(),content_type='text/csv',headers={
                 'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',
                 'Content-Disposition':'attachment; filename="projects.csv"'})
-        app.router.add_post('/sessions/{session}/report',download)
+        async def api_download(req):
+            return await download(req,req.match_info['session'],req.headers.get('Authorization',''))
+        app.router.add_post('/sessions/{session}/report',api_download)
+        if browser_tickets is not None:
+            # Only the disposable browser test provisions these bindings. The
+            # browser cannot choose a principal, session, file or destination.
+            from report_browser import attachment
+            async def browser(req):
+                binding=browser_tickets.get(req.cookies.get('trial'))
+                if (not binding or req.host!=origin[7:] or req.raw_path!='/attachment'
+                        or 'Authorization' in req.headers or req.can_read_body
+                        or req.headers.get('Origin',origin)!=origin):
+                    raise web.HTTPForbidden()
+                session,authorization=binding
+                if req.method=='POST':
+                    if req.headers.get('Origin')!=origin: raise web.HTTPForbidden()
+                    return await download(req,session,authorization)
+                worker=await resolve(req,authorization)
+                if not reports.available(worker,session,authorization): raise web.HTTPForbidden()
+                return attachment()
+            app.router.add_get('/attachment',browser,allow_head=False)
+            app.router.add_post('/attachment',browser)
     runner = web.AppRunner(app, access_log=None)
     await runner.setup()
     try:
         await web.TCPSite(runner, '127.0.0.1', 0).start()
-        yield f'http://127.0.0.1:{runner.addresses[0][1]}/sessions'
+        origin=f'http://127.0.0.1:{runner.addresses[0][1]}'
+        yield origin+'/sessions'
     finally:
         await runner.cleanup()
 
