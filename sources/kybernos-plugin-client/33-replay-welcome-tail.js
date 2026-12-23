@@ -1255,16 +1255,17 @@
     /** One row per model: the way in `keys` (what is being chosen, then what the chat uses), else the remembered one, else the API. Pure. */
     const kbSelMergeWays = (rows, twins, prefs, keys, isFav) => {
       if (twins.size === 0) return rows
-      const seen = new Set()
+      // A provider filter, the favorites or a search may keep one way only: that one is shown then.
+      const listed = new Set(rows.map(r => r.key))
       return rows.flatMap(row => {
         const twin = row.worker ? null : kbSelRowTwin(twins, row.owner, row.model.id)
         if (twin === null) return [row]
         const id = twin.api.group.id + '/' + kbSelWayId(twin.api.model.id)
-        if (seen.has(id)) return []
-        seen.add(id)
         const keyOf = way => JSON.stringify(['llm', twin[way].group.id, twin[way].model.id])
         const ways = { api: keyOf('api'), cli: keyOf('cli') }
-        const way = keys.map(k => k === ways.api ? 'api' : k === ways.cli ? 'cli' : '').find(Boolean) || (prefs[id] === 'cli' ? 'cli' : 'api')
+        const both = listed.has(ways.api) && listed.has(ways.cli)
+        if (both && row.key !== ways.api) return []
+        const way = keys.map(k => k === ways.api ? 'api' : k === ways.cli ? 'cli' : '').find(Boolean) || (both ? (prefs[id] === 'cli' ? 'cli' : 'api') : row.key === ways.cli ? 'cli' : 'api')
         const { group, model } = twin[way]
         // Auto Mode knows the API way only.
         return [Object.assign({}, row, { owner: group.id, model, key: ways[way], name: twin.api.model.name || twin.api.model.id, fav: isFav('llm', group.id, model.id), way, ways, wayId: id, autoCle: twin.api.group.id + '/' + twin.api.model.id })]
@@ -1963,6 +1964,8 @@
         const found = kbSelChoices(groups, workerInstances, prices, isFav, scope, brand, text, lang)
         return Object.assign(found, { rows: kbSelMergeWays(found.rows, twins, ways, [chosenKey, currentKey], isFav) })
       }
+      // A model with two ways counts for one in « All providers ».
+      const twice = [...twins.values()].filter(t => rail !== 'fav' || ['api', 'cli'].every(w => isFav('llm', t[w].group.id, t[w].model.id))).length
       const choices = open ? pickChoices(rail, filter, query) : { rows: [], providers: new Map(), workers: [] }
       const { providers } = choices
       const hasAuto = seat !== null
@@ -2113,7 +2116,7 @@
           ? h('span', { style: { width: '100%', height: '100%', mask, WebkitMask: mask, background: 'currentColor' } }) : brand.slice(0, 1).toUpperCase())
       }
       const title = text => ({ title: text, 'aria-label': text })
-      const name = row => h('span', { className: 'name', title: row.name + ' · ' + row.brand }, h('b', null, row.name), h('small', null, row.brand + (row.worker && row.worker.label !== row.brand ? ' · ' + row.worker.label : '')))
+      const name = row => h('span', { className: 'name', title: row.name + ' · ' + row.brand }, h('b', null, row.name), h('small', null, row.brand + (row.worker && row.worker.label !== row.brand ? ' · ' + row.worker.label : '') + (row.way === 'cli' ? ' · ' + kbSelWayOf(row.owner).pair.names.cli : '')))
       const all = say(['Tous les fournisseurs', 'All providers'])
       const option = (brand, count, worker) => {
         const active = worker ? activeWorker === worker : !activeWorker && filter === brand
@@ -2138,7 +2141,7 @@
           ...title(say(['Filtrer par fournisseur', 'Filter by provider']) + ' · ' + displayFilter), onClick: () => setPopup(!popup) },
           activeWorker || filter ? logo(filter, activeWorker) : icon('grid'), h('span', { className: 'label' }, displayFilter), icon('down')))
       const dropdown = () => !popup ? null : h('div', { className: 'popup' },
-        option('', [...providers.values()].reduce((a, b) => a + b, 0)), [...providers].map(([brand, count]) => option(brand, count)),
+        option('', [...providers.values()].reduce((a, b) => a + b, 0) - twice), [...providers].map(([brand, count]) => option(brand, count)),
         choices.workers.length ? h('div', { className: 'section' }, say(['Workers actifs', 'Active workers'])) : null,
         choices.workers.map(({ worker, count }) => option('', count, worker)),
         rail === 'fav' ? null : h('button', { type: 'button', className: 'manage', 'data-kb': 'model-seat-configure-wk', onClick: manage }, icon('settings'), say(['Gérer les workers', 'Manage workers'])))

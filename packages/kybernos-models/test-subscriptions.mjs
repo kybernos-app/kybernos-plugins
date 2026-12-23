@@ -8,7 +8,7 @@ const dir = mkdtempSync(join(tmpdir(), 'local-subscriptions-'))
 const provider = 'claude-local'
 let adapter, updates = 0, calls = 0, connected = true
 const registry = { registerAdapter (routes, impl) {
-  assert.deepEqual(routes, [provider, 'agy-local'])
+  assert.deepEqual(routes, [provider, 'agy-local', 'gemini-local', 'qwen-local', 'opencode-local', 'hermes-local'])
   adapter = impl
   return Object.assign(() => {}, { replace () { updates++ } })
 } }
