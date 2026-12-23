@@ -99,7 +99,7 @@ const rows = (list, id, name) => {
 }
 const opencodeModels = r => {
   const options = Array.isArray(r?.configOptions) ? r.configOptions.find(o => o?.id === 'model')?.options : null
-  return rows((Array.isArray(options) ? options : []).flatMap(o => (Array.isArray(o?.options) ? o.options : [o])), 'value', 'name')
+  return rows((Array.isArray(options) ? options : []).flatMap(o => (Array.isArray(o?.options) ? o.options : [o])), 'value', 'name').map(m => ({ ...m, name: m.name.replace(/^opencode\//i, '') }))
 }
 
 // ── Hermes: its ACP mode cannot be started without tools, its one-shot mode can (the empty `context_engine` toolset) ──
@@ -161,7 +161,7 @@ export function hermesStatus (text) {
     } else if (section === 'API Keys') connected ||= HERMES_KEYS.test(line)
     else if (/^(?:Auth Providers|API-Key Providers)$/i.test(section)) connected ||= /✓\s+(?:logged in|configured)/i.test(line)
   }
-  return { connected: connected && validModel(model), models: validModel(model) ? [{ id: model, name: `${model} · Hermes` }] : [] }
+  return { connected: connected && validModel(model), models: validModel(model) ? [{ id: model, name: model }] : [] }
 }
 
 // ── what the settings and the adapter ask ──

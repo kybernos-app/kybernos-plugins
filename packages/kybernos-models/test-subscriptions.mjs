@@ -6,7 +6,7 @@ import { subscriptions } from './subscriptions.mjs'
 
 const dir = mkdtempSync(join(tmpdir(), 'local-subscriptions-'))
 const provider = 'claude-local'
-let adapter, updates = 0, calls = 0, connected = true
+let adapter, updates = 0, calls = 0, statuses = 0, connected = true
 const registry = { registerAdapter (routes, impl) {
   assert.deepEqual(routes, [provider, 'agy-local', 'gemini-local', 'qwen-local', 'opencode-local', 'hermes-local'])
   adapter = impl
@@ -14,7 +14,7 @@ const registry = { registerAdapter (routes, impl) {
 } }
 const deps = {
   dir, agySupported: false,
-  status: async () => ({ connected, plan: 'Max', models: [{ id: 'sonnet', name: 'Claude Sonnet' }] }),
+  status: async () => (statuses++, { connected, plan: 'Max', models: [{ id: 'sonnet', name: 'Claude Sonnet' }] }),
   async * run (o) {
     calls++
     assert.deepEqual(o.prompt, [{ type: 'text', text: 'Hello' }])
@@ -30,7 +30,22 @@ for (const patch of [{ provider: '__proto__' }, { provider: 'agy-local' }, { sel
 }
 assert.equal((await service.handle(save)).ok, true)
 assert.equal(updates, 1)
+const asked = statuses
+assert.deepEqual(await service.handle({ action: 'list' }), { ok: true, enabled: [provider] })
+assert.equal(statuses, asked, 'the cards never start a client')
 assert.deepEqual(JSON.parse(readFileSync(join(dir, provider + '.json'))), { enabled: true, models: [{ id: 'sonnet', name: 'Claude Sonnet' }] })
+{ // an ongoing chat can switch to a model that is not Claude's: the engine needs its capacity
+  const root = mkdtempSync(join(tmpdir(), 'local-subscriptions-'))
+  let other
+  const s = subscriptions({ ...deps, dir: root, agySupported: true, status: async () => ({ connected: true, models: [{ id: 'x', name: 'X' }] }) })
+  s.mount({ registerAdapter: (routes, impl) => { other = impl; return Object.assign(() => {}, { replace () {} }) } })
+  for (const p of ['agy-local', 'gemini-local', 'hermes-local']) {
+    assert.equal((await s.handle({ action: 'save', provider: p, enabled: true, selected: ['x'] })).ok, true)
+    const model = await other.resolveModel(p, 'x')
+    assert.ok(model.context.contextWindow > 0, p)
+    assert.deepEqual(model.inputModalities, p === 'hermes-local' ? ['text'] : ['text', 'image'])
+  }
+}
 const opts = { provider, model: 'sonnet', sessionId: 'session', messages: [
   { role: 'system', content: [{ type: 'text', text: 'Not for the CLI' }] },
   { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Hello' }] },

@@ -3084,7 +3084,7 @@ window.__ModuleLoader__.load({
           return kbPvKeyState(kbMOBJ(KBM.userProviders)[route], entry !== null ? entry.env : null, KBM.keys)
         }
         const closeAll = () => { setDr(null); setUi((u) => ({ ...u, drawer: null, dlg: null, menu: null, busy: false, err: null, typed: '' })) }
-        const cliOn = p => KBM.models.some(mo => mo.route === p.id)
+        const cliOn = p => (KBM.local ?? []).includes(p.id)
         const apiOn = p => p.api !== undefined && routes.includes(p.api) && keyOf(p.api) !== 'missing' && countOf(p.api) > 0
         // The API way of a Worker is its provider's ordinary sheet (or the « Add » form, filled in), under the same two tabs.
         const openApi = p => {
@@ -5092,6 +5092,7 @@ window.__ModuleLoader__.load({
           }
           // The server's pictures, videos and voices: read-only rows, never from settings.yaml (see KB-CREATION-PURE).
           for (const c of await kbMCreation()) rows.push(kbmMakeModel(c, c.route + '/' + c.id))
+          KBM.local = await kbMLocal()
           KBM.routes = routes
           KBM.models = kbMReprendre(avant, rows)
           KBM.loadError = null
@@ -5124,6 +5125,14 @@ window.__ModuleLoader__.load({
       // rather than doubled.
       let kbMRefreshTimer = null
       let kbMRefreshPending = false
+      // The local clients that are switched on: their models are the adapter's, not a profile of settings.yaml.
+      const kbMLocal = async () => {
+        try {
+          const res = await fetch('/kybernos-models/subscriptions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"action":"list"}' })
+          const data = await res.json()
+          return data?.ok === true && Array.isArray(data.enabled) ? data.enabled : []
+        } catch { return [] }
+      }
       const kbMRefresh = () => {
         if (KBM.live !== true) return
         if (KBM.loading === true) { kbMRefreshPending = true; return }

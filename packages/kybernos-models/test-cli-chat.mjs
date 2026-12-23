@@ -42,7 +42,7 @@ function peer (t, mode = '', { remove = true } = {}) {
           assert.deepEqual(params.mcpServers, [])
           send({ id, result: { sessionId: 's', models: { availableModels: [{ modelId: 'gemini-3-flash', name: 'Gemini 3 Flash' }, { modelId: '--bad' }] },
             modes: { currentModeId: mode === 'yolo' ? 'yolo' : 'default' },
-            configOptions: [{ id: 'model', options: [{ value: 'opencode/big-pickle', name: 'Big Pickle' }] }] } })
+            configOptions: [{ id: 'model', options: [{ value: 'opencode/big-pickle', name: 'opencode/Big Pickle' }] }] } })
         } else if (method === 'session/prompt') {
           seen.prompt = params.prompt
           if (mode === 'tool') return update({ sessionUpdate: 'tool_call', title: 'rm' })
@@ -139,7 +139,7 @@ test('Hermes: one answer, no toolset, and an error printed as an answer is an er
 })
 test('Hermes status: the model it is set to, and whether an account is behind it', () => {
   const text = '◆ Environment\n  Model:        qwen/q3\n  Provider:     OpenRouter\n◆ API Keys\n  OpenRouter    ✓ sk-…\n◆ Other\n  Telegram ✓ configured'
-  assert.deepEqual(hermesStatus(text), { connected: true, models: [{ id: 'qwen/q3', name: 'qwen/q3 · Hermes' }] })
+  assert.deepEqual(hermesStatus(text), { connected: true, models: [{ id: 'qwen/q3', name: 'qwen/q3' }] })
   assert.equal(hermesStatus(text.replace('OpenRouter    ✓', 'OpenRouter    ✗')).connected, false)
   assert.equal(hermesStatus('').connected, false)
 })

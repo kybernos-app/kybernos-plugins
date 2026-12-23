@@ -13,6 +13,9 @@ const names = {
   'gemini-local': 'Gemini CLI', 'qwen-local': 'Qwen Code', 'opencode-local': 'OpenCode CLI', 'hermes-local': 'Hermes'
 }
 const textOnly = p => p === 'hermes-local'
+// These clients are sent a bounded excerpt whatever the length of the chat, so the chat itself never has to be shortened for them.
+// The engine still asks for a capacity: without one it refuses to switch an ongoing chat to the model.
+const excerpt = { contextWindow: 1000000, context: { contextWindow: 1000000 } }
 const empty = () => ({ enabled: false, models: [] })
 const offline = () => ({ installed: false, connected: false, plan: '', models: [], quotas: [] })
 
@@ -32,7 +35,7 @@ export function subscriptions ({ dir, status, run, agySupported, getAttachments 
     const state = read(provider)
     const inputModalities = textOnly(provider) ? ['text'] : ['text', 'image']
     if (!supported(provider) || !state.enabled) return []
-    const rows = provider === 'claude-local' ? claudeRoutes(state.models) : state.models
+    const rows = provider === 'claude-local' ? claudeRoutes(state.models) : state.models.map(m => ({ ...m, ...excerpt }))
     return rows.map(m => ({ ...m, provider, inputModalities }))
   }
   const resolve = (p, id) => {
@@ -134,6 +137,8 @@ export function subscriptions ({ dir, status, run, agySupported, getAttachments 
   const pending = new Map()
   async function handle (body) {
     const { provider: p, action, enabled, selected } = body ?? {}
+    // What the cards say. Read from the saved selections: no client is started.
+    if (action === 'list') return { ok: true, enabled: Object.keys(names).filter(id => catalog(id).length > 0) }
     if (typeof p !== 'string' || !Object.hasOwn(names, p) || !['save', 'status', 'delete'].includes(action)) return { ok: false, error: 'invalid-request' }
     if (!pending.has(p)) pending.set(p, Promise.resolve().then(() => status(p)).catch(offline).finally(() => pending.delete(p)))
     const info = await pending.get(p)

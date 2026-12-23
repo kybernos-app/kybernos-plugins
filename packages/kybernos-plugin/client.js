@@ -52611,7 +52611,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
     ]
     const KB_SEL_WAYS_KEY = 'kb.model.ways.v1'
     const kbSelWayOf = (owner) => { const pair = KB_SEL_WAYS.find(w => w.cli === owner || w.api === owner); return pair ? { pair, way: pair.cli === owner ? 'cli' : 'api' } : null }
-    const kbSelWayId = (id) => String(id).toLowerCase().replace(/^(?:models|opencode)\//, '')
+    // Gemini CLI lists the preview Pro under its « customtools » id, with the model's own name.
+    const kbSelWayId = (id) => String(id).toLowerCase().replace(/^(?:models|opencode)\//, '').replace(/-customtools$/, '')
     /** The models with two ways: `<api route>/<id>` → { api, cli }, each { group, model }. Pure. */
     const kbSelTwins = (groups) => {
       const twins = new Map()
@@ -53025,8 +53026,11 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       // The current model is looked up in ITS provider's group first: the same id in two groups (« qwen3-coder-30b-a3b » in the Kybernos cloud catalogue and in
       // « Mon GPU ») named the chosen GPU model after the cloud one (2026-12-11).
       const findIn = (list) => list.reduce((found, g) => found !== null ? found : (Array.isArray(g.models) ? g.models : []).reduce((hit, m) => hit !== null ? hit : (m.id === current.model ? m : null), null), null)
+      const twins = kbSelTwins(groups)
       const currentModel = current === null ? null : (findIn(groups.filter((g) => g.id === current.provider)) || findIn(groups))
-      const llmCurrentName = currentModel !== null && typeof currentModel.name === 'string' && currentModel.name !== '' ? currentModel.name : (current !== null && typeof current.model === 'string' ? current.model : '')
+      // One name per model, whichever way it runs: the CLI often only gives the id.
+      const currentTwin = current === null ? null : kbSelRowTwin(twins, current.provider, current.model)
+      const llmCurrentName = currentTwin !== null && currentTwin.api.model.name ? currentTwin.api.model.name : currentModel !== null && typeof currentModel.name === 'string' && currentModel.name !== '' ? currentModel.name : (current !== null && typeof current.model === 'string' ? current.model : '')
       // The effort caption: the engine fills `retainedEffort` only while the saved model is missing from the catalogue, so for a model that IS
       // there the caption is the name of the saved level, else of the model's default level (owner, 2026-12-10: « the thinking mode disappears »).
       const effortName = (() => {
@@ -53334,7 +53338,6 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       }
       const currentKey = workerSel ? JSON.stringify(['worker', workerSel.workerId, workerSel.modelId]) : current && JSON.stringify(['llm', current.provider, current.model])
       const chosenKey = draft?.key || currentKey
-      const twins = kbSelTwins(groups)
       const pickChoices = (scope, brand, text) => {
         const found = kbSelChoices(groups, workerInstances, prices, isFav, scope, brand, text, lang)
         return Object.assign(found, { rows: kbSelMergeWays(found.rows, twins, ways, [chosenKey, currentKey], isFav) })
@@ -53484,10 +53487,10 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const logo = (brand, worker) => {
         if (worker) return h('span', { className: 'logo worker', 'aria-hidden': true, style: { color: worker.accent } }, wkSvg(worker.driverId))
         const slug = String(brand).toLowerCase().replace(/[^a-z0-9-]/g, '')
-        const id = { moonshot: 'moonshotai', geminicli: 'google', qwencode: 'alibaba', opencodecli: 'opencode' }[slug] || slug
+        const id = { moonshot: 'moonshotai', geminicli: 'google', qwencode: 'alibaba', opencodecli: 'opencode', opencodezen: 'opencode' }[slug] || slug
         const local = /^(openai|anthropic|deepseek|google|mistral|meta|alibaba|moonshotai|minimax|xai|zai|ollama-cloud|openrouter|opencode)$/i.test(id)
         const mask = 'url(/kybernos-models/logo?id=' + id + ') center / contain no-repeat'
-        return h('span', { className: 'logo ' + (local ? brand.replace(/[^A-Za-z]/g, '') : ''), 'aria-hidden': true }, local
+        return h('span', { className: 'logo ' + (local ? { geminicli: 'Google', qwencode: 'Alibaba' }[slug] || brand.replace(/[^A-Za-z]/g, '') : ''), 'aria-hidden': true }, local
           ? h('span', { style: { width: '100%', height: '100%', mask, WebkitMask: mask, background: 'currentColor' } }) : brand.slice(0, 1).toUpperCase())
       }
       const title = text => ({ title: text, 'aria-label': text })
@@ -53647,7 +53650,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       }
       const currentWay = (() => {
         const w = workerSel || !current ? null : kbSelWayOf(current.provider)
-        return w !== null && (w.way === 'cli' || kbSelRowTwin(twins, current.provider, current.model) !== null) ? w.pair.names[w.way] : ''
+        return w !== null && (w.way === 'cli' || currentTwin !== null) ? w.pair.names[w.way] : ''
       })()
       const MODES = {
         all: [say(['Auto pour tout', 'Auto for everything']), autoWord, autoWord],
