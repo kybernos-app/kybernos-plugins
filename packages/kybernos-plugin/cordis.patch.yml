@@ -51,3 +51,19 @@
 - id: auxiliary-model-translation
   config:
     model: primary
+
+# The web composition supplies its own table, overriding package defaults.
+# Keep the three sandbox boundaries and ask for guarded requests in each.
+# This does not select full access, change session policy or override child locks.
+- id: permission
+  config:
+    presets:
+      read-only:
+        sandbox: read-only
+        approval: ask
+      workspace-write:
+        sandbox: workspace-write
+        approval: ask
+      danger-full-access:
+        sandbox: danger-full-access
+        approval: ask

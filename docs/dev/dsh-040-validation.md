@@ -69,13 +69,38 @@ fresh `env -i` with synthetic HOME/DSH_HOME/TMPDIR. These checks are boot eviden
   MCP client listed tabs and evaluated a deterministic expression before and after restart.
   It did not exercise DSH's per-session tool registration.
 
-## Limits — still required before any compatibility bump or promotion
+## Candidate safeguards and reruns (December 23)
+
+- The clean clone at `a1a2e373` passed the repository guard, lifecycle and package gates,
+  then 1,012 test files with zero red in 347 seconds. There were 39 categories of skips.
+  Subsequent plugin-range and permission changes were tested separately.
+- A dependency replacement fixture reproduced both upgrade and automatic recovery checking
+  a stale copy. The installer now checks the refreshed copy. A manual rollback that printed
+  success after a failing compatibility check now reports failure. Lifecycle: 160 assertions;
+  storage/CLI: 60 assertions; archive: 62 checks. The injected failure used a synthetic CLI.
+- With a synthetic `defaultMax` set to rc.3, the installer ignored all three newer registry tags,
+  including the tested opt-in alpha. Explicit intermediate versions were refused. Maintenance
+  did not suggest the alpha. A plugin cannot declare a continuous range crossing that gap.
+  This does not change the actual shipping contract.
+- A read-only probe of the running web permission service found full access set to `never`:
+  the base bundle supplies a preset table rather than relying on the package default. A partial
+  table failed validation. The core bundle now supplies all three sandbox/approval pairs. Both
+  unmodified engines exposed `ask` on all three presets. This is not a test of interactive
+  prompt delivery or of later user overrides. No new engine patch is needed.
+- A real Vault plugin in a synthetic lifecycle host started a dedicated Chrome, disposed its
+  relay, then resumed with a new endpoint in a fresh process. On **each** relay an isolated
+  native alpha session loaded the pinned browser provider and evaluated a constant in the
+  blank tab. The completed tool result (2216) was also in session storage. All 18 checks passed,
+  including a failed Chrome restart disabling the stale row. The harness relayed the endpoint
+  to the headless profile; it does not prove web hot reload or child-agent isolation.
+
+## Limits — still required before migration
 
 - The storage test switched synthetic bundle links between engines, not the installer or its CLI rollback.
   It does not cover dependency installation, custom storage, or a full profile upgrade.
 - The 102-case GUI campaign with its 41 screenshots, read at sidebar/mobile and dark/light, and an
   independent replay.
-- Browser Use through DSH after a restart, with scoped tool availability and ownership checks.
+- Browser Use in the same web host after hot reload, with scoped tool availability and ownership checks.
 - Production wiring of the independent orchestrator, including stop, recovery and answer delivery.
   The test tool is not the production execution path.
 - Cloud Business multi-machine execution, billing attribution and shared storage. No Cloud
