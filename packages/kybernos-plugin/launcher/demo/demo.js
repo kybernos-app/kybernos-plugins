@@ -86,6 +86,41 @@ function run (Component) { // eslint-disable-line no-unused-vars
   let first = true
   c.draw = () => { morph(host, fill(tree, c.renderVals())); for (const [f, el] of refs.splice(0)) f(el); if (first) { first = false; c.componentDidMount?.() } else c.componentDidUpdate?.() }
   c.draw()
+  if (c.stockItems) {
+    let port, seq = 0, pending, timer
+    const notice = document.createElement('p')
+    notice.setAttribute('role', 'alert')
+    const warn = () => {
+      notice.textContent = seq > 1 ? 'Vente à vérifier. Ne valide pas une deuxième fois.' : 'Stock de démonstration indisponible. Rouvre la maquette.'
+      host.before(notice)
+    }
+    timer = setTimeout(warn, 4000)
+    c.exchange = (op, lines, done) => {
+      if (!port || pending) return
+      pending = done
+      host.inert = true
+      clearTimeout(timer)
+      timer = setTimeout(warn, 4000)
+      port.postMessage({ op, seq: ++seq, lines, sale: c.lastSale })
+    }
+    host.inert = true
+    addEventListener('message', e => {
+      if (port || e.source !== parent || !e.data?.kbStock || !e.ports[0]) return
+      port = e.ports[0]
+      port.onmessage = ({ data }) => {
+        if (!pending || data.seq !== seq) return
+        clearTimeout(timer)
+        if (seq === 1 && !data.ok) return warn()
+        notice.remove()
+        const complete = pending
+        pending = null
+        host.inert = false
+        for (const item of c.stockItems()) item.q = data.stock[item.ref] ?? 0
+        complete(data.ok, seq)
+      }
+      c.exchange('init', c.stockItems().map(({ ref, q }) => ({ ref, q })), () => c.draw())
+    })
+  }
   // The theme of the page around the frame, when it changes.
   addEventListener('message', (e) => {
     const w = e.data?.kbWear

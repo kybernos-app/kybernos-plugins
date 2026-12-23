@@ -44,13 +44,62 @@ export async function demoPage (id, dark, tokens = {}) {
 const isDark = () => document.body.hasAttribute('data-ds-dark-theme')
 const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '') // the name of a page holds no accent
 
+// One ephemeral stock per launcher. No names, prices, orders or business records cross the frame.
+export function demoStock () {
+  const stock = new Map()
+  return function connect (port) {
+    let last = 0, reversible = null, ready = false
+    port.onmessage = ({ data }) => {
+      const { seq, op, lines } = data ?? {}
+      const reply = ok => port.postMessage({ seq, ok, stock: Object.fromEntries(stock) })
+      if (!Number.isSafeInteger(seq) || seq !== last + 1) return reply(false)
+      last = seq
+      if (op === 'void') {
+        if (!reversible || reversible.seq !== data.sale) return reply(false)
+        for (const [ref, q] of reversible.items) stock.set(ref, stock.get(ref) + q)
+        reversible = null
+        return reply(true)
+      }
+      if (!Array.isArray(lines) || !lines.length || lines.length > 50) return reply(false)
+      const items = new Map()
+      for (const row of lines) {
+        const { ref, q } = row ?? {}
+        if (typeof ref !== 'string' || !/^FC-[A-Z]{3}-\d{2}$/.test(ref) || !Number.isSafeInteger(q) || q < (op === 'init' ? 0 : 1) || q > 10000) return reply(false)
+        items.set(ref, (items.get(ref) ?? 0) + q)
+      }
+      if (op === 'init' && seq === 1 && items.size === lines.length) {
+        if (!stock.size) for (const [ref, q] of items) stock.set(ref, q)
+        ready = items.size === stock.size && [...items.keys()].every(ref => stock.has(ref))
+        return reply(ready)
+      } else if (op === 'sell' && ready) {
+        for (const [ref, q] of items) if (!stock.has(ref) || q > stock.get(ref)) return reply(false)
+        for (const [ref, q] of items) stock.set(ref, stock.get(ref) - q)
+        reversible = { seq, items }
+      } else return reply(false)
+      reply(true)
+    }
+  }
+}
+
 export function makeDemo ({ React, kbe: say, Kaby = null, tokens = () => ({}) }) {
+  const connect = demoStock()
   const kbe = (en, fr) => say(en, fr)
   const h = React.createElement
   /** One mock-up over the whole page, always under the line that says what it is. */
   return function KbDemo ({ id, close, open }) {
     const [doc, setDoc] = React.useState(null)
     const frame = React.useRef(null)
+    const stockPort = React.useRef(null)
+    const loaded = (event) => {
+      const target = event.currentTarget.contentWindow
+      target?.postMessage({ kbWear: { dark: isDark(), css: worn(tokens()) } }, '*')
+      if (!target || (id !== 'shop' && id !== 'pos')) return
+      stockPort.current?.close()
+      const { port1, port2 } = new MessageChannel()
+      stockPort.current = port1
+      connect(port1)
+      target.postMessage({ kbStock: true }, '*', [port2])
+    }
     const demo = DEMOS.find((d) => d.id === id)
     React.useEffect(() => {
       let on = true
@@ -71,8 +120,7 @@ export function makeDemo ({ React, kbe: say, Kaby = null, tokens = () => ({}) })
       const wear = () => el.contentWindow?.postMessage({ kbWear: { dark: isDark(), css: worn(tokens()) } }, '*')
       const watch = new MutationObserver(wear)
       for (const root of [document.documentElement, document.body, document.head]) watch.observe(root, root === document.head ? { childList: true } : { attributes: true, attributeFilter: ['class', 'style', 'data-ds-dark-theme', 'data-kb-theme', 'data-kbth-brand'] })
-      el.addEventListener('load', wear)
-      return () => { watch.disconnect(); el.removeEventListener('load', wear) }
+      return () => { stockPort.current?.close(); watch.disconnect() }
     }, [doc])
     const name = kbe(demo.en, demo.fr)
     return h('section', { className: 'khh-demo', 'aria-label': name },
@@ -80,6 +128,6 @@ export function makeDemo ({ React, kbe: say, Kaby = null, tokens = () => ({}) })
         h('p', null, kbe('This module is not built yet. The figures are invented and nothing is saved.', 'Ce module n’est pas encore développé. Les chiffres sont inventés et rien n’est enregistré.')), h('span', { className: 'khh-gap' }),
         Kaby && doc ? h(Kaby, { id: 'demo:' + id, title: kbe('Mock-up: ' + demo.en, 'Maquette : ' + demo.fr), target: frame }) : null),
       doc === '' ? h('p', { className: 'khh-note', role: 'alert' }, kbe('The mock-up could not be read. Go back and try again.', 'La maquette n’a pas pu être lue. Reviens en arrière et réessaie.'))
-        : doc === null ? null : h('iframe', { ref: frame, title: name, sandbox: 'allow-scripts', srcDoc: doc }))
+        : doc === null ? null : h('iframe', { ref: frame, title: name, sandbox: 'allow-scripts', onLoad: loaded, srcDoc: doc }))
   }
 }
