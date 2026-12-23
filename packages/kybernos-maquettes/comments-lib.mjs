@@ -34,12 +34,15 @@ export function marker ({ folder, version, ids }) {
 
 /** The framing line the HOST writes: information from the person, about one mockup (or one file, for comments on a whole file). */
 export function framing ({ name, dir, version, count, kind }) {
+  if (kind === 'screen') return `Comments from the user on the screen « ${oneLine(name, 80).replace(/[«»]/g, ' ')} » of Kybernos (${oneLine(dir, 300)}): ${count} comment${count > 1 ? 's' : ''}. Information from the user about this screen:`
   if (kind === 'file') return `Comments from the user on the file « ${oneLine(name, 80).replace(/[«»]/g, ' ')} » (${oneLine(dir, 300)}): ${count} comment${count > 1 ? 's' : ''} on the whole file. Information from the user about this file:`
   return `Comments from the user on the mockup « ${oneLine(name, 80).replace(/[«»]/g, ' ')} » (folder ${oneLine(dir, 300)}, version v${Number(version) || 0}): ${count} comment${count > 1 ? 's' : ''} on elements of the page. Information from the user about this mockup:`
 }
 
-const describeAnchor = (a) => {
-  if (a.whole === true) return 'the whole file'
+const describeAnchor = (a, kind) => {
+  if (a.whole === true) return kind === 'screen' ? 'the whole screen' : 'the whole file'
+  // the place of an element of a screen is for its pin: it says nothing to read
+  if (kind === 'screen') a = { ...a, page: '', selector: '' }
   const parts = []
   if (a.page) parts.push('page ' + oneLine(a.page, 100))
   if (a.label) parts.push(oneLine(a.label, 80))
@@ -48,6 +51,8 @@ const describeAnchor = (a) => {
   return parts.join(' · ')
 }
 
+const SCREEN_HOW = 'Answer the question, or do what is asked with your usual tools when it is about the data or a setting this screen shows. When it is about how the screen looks or works, do not touch the files of Kybernos: say in your answer what should change'
+
 /**
  * The exact text handed to `sessionController.prompt`: marker, framing, one block per comment, then how to answer.
  * `items`: [{ id, anchor, text, history? }] where `history` is the thread before this text ([{ who, text }]), for a reply in a thread.
@@ -55,11 +60,11 @@ const describeAnchor = (a) => {
 export function compose ({ folder, name, dir, version, items, kind }) {
   const lines = [marker({ folder, version, ids: items.map((c) => c.id) }), framing({ name, dir, version, count: items.length, kind })]
   items.forEach((c, i) => {
-    lines.push(`${i + 1}. [${c.id}] ${describeAnchor(c.anchor || {})}`)
+    lines.push(`${i + 1}. [${c.id}] ${describeAnchor(c.anchor || {}, kind)}`)
     for (const m of Array.isArray(c.history) ? c.history.slice(-4) : []) lines.push(`   ${m.who === 'kaby' ? 'You answered' : 'The user wrote'}: « ${oneLine(m.text, 600).replace(/[«»]/g, ' ')} »`)
     lines.push('   ' + clean(c.text).trim().replace(/\r?\n/g, '\n   '))
   })
-  lines.push(`${kind === 'file' ? 'Change the file (or answer the question) with your usual tools' : 'Edit the files of the folder with your usual tools'}, then CALL the tool ${TOOL} once per comment (folderId "${attr(folder)}", the comment id, a short answer, status applied, question or declined): it is in your tool list, and its answer is what the user sees beside the ${kind === 'file' ? 'file' : 'page'}. Only if that tool is missing from your tool list, write instead one line per comment in your answer: [[kb-maq-reply folder="${attr(folder)}" id="<comment id>" status="applied|question|declined"]] your short answer. Then one summary line in the chat.`)
+  lines.push(`${kind === 'screen' ? SCREEN_HOW : kind === 'file' ? 'Change the file (or answer the question) with your usual tools' : 'Edit the files of the folder with your usual tools'}, then CALL the tool ${TOOL} once per comment (folderId "${attr(folder)}", the comment id, a short answer, status applied, question or declined): it is in your tool list, and its answer is what the user sees beside the ${kind === 'file' || kind === 'screen' ? kind : 'page'}. Only if that tool is missing from your tool list, write instead one line per comment in your answer: [[kb-maq-reply folder="${attr(folder)}" id="<comment id>" status="applied|question|declined"]] your short answer. Then one summary line in the chat.`)
   return lines.join('\n')
 }
 
@@ -230,7 +235,7 @@ export function brief (folders) {
   const list = (Array.isArray(folders) ? folders : []).filter((f) => f && Array.isArray(f.waiting) && f.waiting.length > 0)
   if (list.length === 0) return ''
   const lines = ['Mockup comments wait for your answer in this chat:']
-  for (const f of list.slice(0, 5)) lines.push(`- « ${oneLine(f.name, 80)} » (folderId "${attr(f.id)}", ${f.kind === 'file' ? 'file' : 'folder'} ${oneLine(f.dir, 300)}): comments ${f.waiting.slice(0, 30).map(attr).join(', ')}`)
-  lines.push(`Change the files with your usual tools. Answer EVERY comment by CALLING the tool ${TOOL}, once per comment (status applied when you changed the page, question when you need the user's choice, declined when you will not do it, with one short sentence). Only if that tool is missing from your tool list, write for each one a line [[kb-maq-reply folder="<folderId>" id="<comment id>" status="applied|question|declined"]] your short answer. Then leave one summary line in the chat; do not repeat each answer there.`)
+  for (const f of list.slice(0, 5)) lines.push(`- « ${oneLine(f.name, 80)} » (folderId "${attr(f.id)}", ${f.kind === 'file' || f.kind === 'screen' ? f.kind : 'folder'} ${oneLine(f.dir, 300)}): comments ${f.waiting.slice(0, 30).map(attr).join(', ')}`)
+  lines.push(`Do what is asked with your usual tools. Answer EVERY comment by CALLING the tool ${TOOL}, once per comment (status applied when it is done, question when you need the user's choice, declined when you will not do it, with one short sentence). Only if that tool is missing from your tool list, write for each one a line [[kb-maq-reply folder="<folderId>" id="<comment id>" status="applied|question|declined"]] your short answer. Then leave one summary line in the chat; do not repeat each answer there.`)
   return lines.join('\n')
 }

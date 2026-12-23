@@ -103,7 +103,8 @@ The registry of the modules is the meta key `modules` of the base (`db.modules()
 - One contact list (2026-12-08): the seam also carries `contacts` (`modules/contacts.mjs`), a door onto the base's Contacts only. The CRM (kybernos-plugin,
   `crm-base-link.mjs`) installs the `crm` module through it (`modules/crm.json`: stage, deal value, role, agent… on the contacts; a company is a contact whose kind is
   company), moves its contacts and companies in once (companies by name, people by e-mail, base values kept, a copy of its file beside it), then reads them from the base
-  and writes what changed there. Its activities stay in its own file. The CRM app shows each table with the base's saved views and saves their fields, filter and sort.
+  and writes what changed there. Its activities followed on 2026-12-22 (`contacts.activities`, module `modules/crm-activities.json`), moved once the same way; until each one
+  reads back the same, the CRM keeps reading its file. The CRM app shows each table with the base's saved views and saves their fields, filter and sort.
 - The Themes seam installs a template as a module of the base (`modules/host.mjs`), with the same answer as before, and `templates.json` points every template at the base.
 - At start, the apps an older version made from a template are moved in once (`migrateTemplateApps`): the structure becomes a module, the rows are copied (contacts with the
   same e-mail merged, links and files kept), the old app is archived, not deleted. `options.migrate: false` turns it off.
@@ -115,7 +116,7 @@ Tests: `test-modules.mjs`.
 
 ## Products and their stock (`modules/products*`, `modules/stock.mjs`, since 2026-12-22)
 
-The `products` module: `product`, `product_variant`, `stock_move`, `product_promo` (`modules/products.json`). **The stock is the sum of its movements**: it is stored nowhere, so nothing can
+The `products` module: `product`, `product_variant`, `stock_move`, `product_promo`, `product_combo` (`modules/products.json`). **The stock is the sum of its movements**: it is stored nowhere, so nothing can
 disagree with it. Two rules of the store carry this, and any table may use them:
 
 - a field with `total: { of, field, by }` is worked out when a record is read (`store/totals.mjs`): the sum of `field` over the live rows of `of` whose link `by` points at the record. No
@@ -130,6 +131,10 @@ A field may also name a `unique` group: two live records cannot hold one text in
 - **A product always has a variant**, made with it (« Standard »). A blank price, VAT, cost, reference or reorder level is the product's: one variant is edited as if there were none.
   A price is what the customer pays, VAT included; the margin takes both off.
 - A product an agent creates is a draft.
+- **Three types** (`product_type`, since 2026-12-23): goods (also when blank), a service, a combo. Only goods have a stock: a gesture on another type is refused (`no_stock_type`), and `GET /products`
+  answers `stock: null`, `state: 'free'`. A type changed by mistake loses nothing, the movements stay. A combo is sold at its own price and made of choices: the `product_combo` rows of one combo
+  that share a title (« Drink ») are what the customer picks from, each with its quantity and its extra price. It is `out` when every product of one choice is. No combo inside a combo.
+  A base with version 1.0.0 of the module gets both at start (`growProducts`), all or nothing, with a copy kept.
 - **Products already there** (`upgradeProducts`, at start and after the shop theme): the whole change is rehearsed on a throw-away copy, a copy to go back to is kept, then it is done in one
   transaction, kept only if every product shows the quantity it had. The status « Out of stock » goes back to « Live »: the stock says it now. The numbers typed before stay in the file.
 
@@ -137,6 +142,10 @@ Not here yet: a published app counts nothing from its web copy; a version of Kyb
 whole product with its level, `GET /products` looks at each variant. Sales channels, reserved and expected quantities, and supplier prices come with the shop and the purchases.
 
 Tests: `test-products.mjs`.
+
+On the Applications page these tables are three modules (`MODULES`, `client.js`): Products (products and variants), Sales (orders of the shop theme, promotional prices) and Inventory (the goods by
+their stock, and the movements). In a module shown alone a row is added, changed (`AddForm` with `rec`) and deleted by hand. `window.__KB_TABLES__.openRow({ db, object, id })` opens a row in the module of its
+table: the CRM uses it for what is linked to a contact.
 
 The **Products screen** (`client.js`, `ProductsScreen` and `ProductCard`) replaces the plain table of `product` once the module is on; « Full table » brings the plain one back. Cards or list, two groups of filters and more in the
 standard bar, what runs low said on top. In a product: count, adjust (a reason is asked), price and status, and one history that holds its price changes and its stock movements (`journal` with `linked`). The last movement of a
@@ -152,7 +161,8 @@ A person at the page, a feed and a shop's orders are not held. Not covered: an a
 
 ## Comments on the screens (`screen-comments.mjs`, since 2026-12-22)
 
-« Comment » in the header of an app: click a row, a cell, a column or the screen, say what to change, and it goes to Kaby in a chat.
+« Ask Kaby » in the header of an app: write for the whole screen, or click a row, a cell or a column and say what to change; it goes to Kaby in a chat and her answer comes back in the panel
+(the panel and the box are those of every module, `docs/dev/applications-page.md`).
 
 - **A comment is on ids, not on a place.** `{ object, record?, field? }`; the page writes the same three on what it draws (`data-mark="object/record/field"`), so the pin follows its row under a
   sort, a filter or another view. A comment whose row is not on screen opens it. A new screen only has to spread `mark(object, record, field)` on what it draws.
@@ -160,7 +170,7 @@ A person at the page, a feed and a shop's orders are not held. Not covered: an a
 - **Kaby answers with `app_comment_reply`** (`applied`, `question`, `declined`); only the chat the comment was sent to may.
 - **Undo is the host's, not her word.** Comments sent together are one pass: what the agents of that chat wrote from the moment the message reached its turn to the last answer (`sign.chat`), plus
   what waited in « To approve » and was approved since. Rows, new rows, views and column names go back; a stock gets an opposite movement; what somebody changed since is kept and named.
-- Routes: `GET /kybernos-db/comments?db=`, `POST /kybernos-db/comment { db, op: add|send|reply|resolve|delete|undo }`. Kept in `<dsh home>/kybernos/kybernos-db/comments.json`.
+- Routes: `GET /kybernos-db/comments?db=`, `POST /kybernos-db/comment { db, op: add|edit|send|reply|resolve|reopen|delete|undo }`. Kept in `<dsh home>/kybernos/kybernos-db/comments.json`.
 - Not covered: an app published on the web; new tables and columns stay (they are named); the map's pins cannot be commented; something else the person asks in that chat before the last answer is part of the pass.
 
 ## Live orders (`live/`, since 2026-12-12)

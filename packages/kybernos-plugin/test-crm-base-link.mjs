@@ -11,7 +11,7 @@ import { publishSeam } from '../kybernos-db/index.js'
 import { installTemplateModule } from '../kybernos-db/modules/host.mjs'
 import { readBusiness } from '../kybernos-db/modules/engine.mjs'
 import { pathsOf } from '../kybernos-db/modules/host.mjs'
-import { buildSeedCrmData, createContact, deleteContact, listJournal, readCrmData, undoEntry, updateContact, writeCrmData } from './crm-store.mjs'
+import { addActivity, buildSeedCrmData, createContact, deleteContact, listJournal, readCrmData, undoEntry, updateActivity, updateContact, writeCrmData } from './crm-store.mjs'
 
 let count = 0
 const ok = async (label, fn) => { await fn(); count++; console.log('ok  ', label) }
@@ -62,6 +62,12 @@ try {
     assert.ok(data.contacts.length > 6, 'the shop customers are in the CRM too')
     assert.equal(data.contacts.find((c) => c.id === 'ct_1').companyId, 'co_apex')
     assert.equal(data.activities.length, 13, 'the activities stay')
+    const strip = (list) => list.map((a) => ({ ...a })).sort((a, b) => (a.id < b.id ? -1 : 1))
+    assert.deepEqual(strip(data.activities), strip(JSON.parse(readFileSync(join(root, readdirSync(root).find((f) => f.startsWith('crm-data.before-activities-'))), 'utf8')).activities), 'the activities moved without a change')
+    const moved = db().list('activity', {})
+    assert.equal(moved.length, 13)
+    assert.equal(moved.find((r) => r.values.crm_ref === data.activities.find((a) => a.contactId === 'ct_1').id).values.contact, twin.id, 'linked to the merged contact')
+    assert.ok(data.link.activities)
     // a second read does not move anything again
     readCrmData(file)
     assert.equal(db().list('contact', {}).length, rows.length)
@@ -95,6 +101,24 @@ try {
     assert.ok(tempRow)
     assert.equal(deleteContact(file, gone.contact.id, { author: 'person' }).ok, true)
     assert.notEqual(db().get('contact', tempRow.id).deleted, null, 'removed in the base, restorable there')
+  })
+
+  await ok('an activity written in the CRM lands in the base, one changed or added there shows in the CRM, an undo goes back through', () => {
+    const lost = addActivity(file, { type: 'note', contactId: 'ct_gone', body: 'About someone deleted', freq: 0 }, { author: 'kaby' }).activity
+    const row = () => db().list('activity', {}).find((r) => r.values.crm_ref === lost.id)
+    assert.deepEqual([row().values.contact, row().values.contact_ref], [null, 'ct_gone'])
+    const seen = () => readCrmData(file).activities.find((a) => a.id === lost.id)
+    assert.deepEqual([seen().contactId, seen().freq], ['ct_gone', 0])
+    assert.equal(updateActivity(file, lost.id, { unhandled: true, contactId: 'ct_2' }, { author: 'person' }).ok, true)
+    assert.deepEqual([row().values.unhandled, row().values.contact_ref, seen().contactId], [true, null, 'ct_2'])
+    db().update('activity', row().id, { body: 'Changed in the Tables' }, 'person')
+    assert.equal(seen().body, 'Changed in the Tables')
+    const e = listJournal(file, { limit: 5 }).entries.find((x) => x.op === 'add_activity')
+    assert.equal(undoEntry(file, e.id, { author: 'person' }).ok, false, 'changed since: no undo')
+    const plain = db().create('activity', { title: 'Made by hand', type: 'task', day: '2026-12-20' }, 'person').record
+    const back = readCrmData(file).activities.find((a) => a.id === plain.id)
+    assert.deepEqual([back.body, back.type, back.createdAt.slice(0, 10)], ['Made by hand', 'task', '2026-12-20'])
+    assert.equal(db().list('activity', {}).length, 15, 'nothing moved twice')
   })
 
   unpublish()

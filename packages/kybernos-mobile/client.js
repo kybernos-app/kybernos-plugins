@@ -4273,6 +4273,10 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
             return false
           } catch (e) { return false }
         }
+        /** The person is in a module or on the Applications page, not on the home: nothing is dead in front of them, and opening the page again would throw them out of it. */
+        const away = () => {
+          try { return Array.prototype.slice.call(doc.querySelectorAll('.kb-home, .khh')).some((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 }) } catch (e) { return false }
+        }
         const line = (on) => {
           try {
             const have = doc.querySelector('[' + HOME_LINE_ATTR + ']')
@@ -4316,7 +4320,7 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
           probing = true
           Promise.resolve().then(() => win.fetch(win.location.pathname || '/', { method: 'GET', cache: 'no-store', credentials: 'same-origin', headers: { accept: 'text/html' } })).then((r) => {
             probing = false
-            if (stopped || r === null || r === undefined || r.ok !== true || r.redirected === true) return
+            if (stopped || away() || r === null || r === undefined || r.ok !== true || r.redirected === true) return
             const uw = service()
             if (!(homeDomDead(doc) || (uw !== null && homeState(uw).dead))) return
             const u = new URL(win.location.href)
@@ -4329,6 +4333,7 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
           if (stopped) return
           const t = now()
           lastTickAt = t
+          if (away()) { until = Math.max(until, t + HOME_WATCH_MS); rawSince = null; deadSince = null; line(false); return }
           if (t > until) { pause(); return }
           const uw = service()
           const st = uw === null ? { dead: false, target: null, none: false } : homeState(uw)

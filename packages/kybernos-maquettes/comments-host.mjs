@@ -97,14 +97,16 @@ export function createComments ({ fs, home, host, controller = () => null, versi
   const SAFE_ID = /^[a-z0-9-]{1,60}$/
   // A whole file (a PDF, a picture, a Word file, a page the person keeps where no folder can be registered) has threads too, under an id
   // of its own: its comments have no element, no page and no versions. Everything else below takes either kind of id.
-  const FILE_ID = /^f-[0-9a-f]{12}$/
+  // A screen of Kybernos (a page, an app, a mock-up of the Applications page) has threads as well, under `s-<hash of its key>`: no folder, no file, no versions.
+  const FILE_ID = /^[fs]-[0-9a-f]{12}$/
+  const isScreenId = (id) => FILE_ID.test(String(id)) && String(id)[0] === 's'
   const isFileId = (id) => FILE_ID.test(String(id))
   const filesFile = join(state, 'files.json')
   let filesCache = null
   const readFiles = async () => { if (filesCache === null) { const j = await readJson(filesFile, {}); filesCache = Array.isArray(j.files) ? j.files.filter((f) => f && FILE_ID.test(f.id) && typeof f.path === 'string') : [] } return filesCache }
   /** `{ id, name, dir, kind }` of a folder or a file id, or null. For a file `dir` is its full path (what Kaby is told). */
   const infoOf = async (id) => {
-    if (isFileId(id)) { const f = (await readFiles()).find((x) => x.id === id); return f ? { id: f.id, name: f.name, dir: f.path, path: f.path, kind: 'file' } : null }
+    if (isFileId(id)) { const f = (await readFiles()).find((x) => x.id === id); return f ? { id: f.id, name: f.name, dir: f.path, path: f.path, kind: isScreenId(id) ? 'screen' : 'file' } : null }
     const f = await host.folder(id)
     return f ? { ...f, kind: 'folder' } : null
   }
@@ -206,6 +208,23 @@ export function createComments ({ fs, home, host, controller = () => null, versi
     return { ...l, attached: true, kind, id, here: l.sessionId === String(sessionId || ''), page: basename(real) }
   }
 
+  /** A screen of Kybernos, by the key its page gives (`page:skills`, `demo:expenses`). Known from its first comment; before that it has no thread. */
+  async function openScreen (key, name, { keep = false } = {}) {
+    const title = clean(name).replace(/\s+/g, ' ').trim().slice(0, 100)
+    if (typeof key !== 'string' || !/^[\w:.-]{1,120}$/.test(key) || title === '') return fail(400, 'bad-screen', 'Which screen is missing.')
+    const id = 's-' + createHash('sha1').update(key).digest('hex').slice(0, 12)
+    if (!(await readFiles()).some((f) => f.id === id)) {
+      if (!keep) return { ok: true, folder: id, kind: 'screen', sessionId: null, threads: [], versions: [] }
+      await locked('files', async () => {
+        const files = await readFiles()
+        if (files.some((f) => f.id === id)) return
+        filesCache = [...files, { id, path: 'screen:' + key, name: title, dir: '', at: now() }].slice(-500)
+        await writeAtomic(filesFile, JSON.stringify({ files: filesCache }, null, 1))
+      })
+    }
+    return list(id)
+  }
+
   // ── threads ──
   async function list (folderId) {
     const info = await infoOf(folderId)
@@ -220,8 +239,9 @@ export function createComments ({ fs, home, host, controller = () => null, versi
     return locked(folderId, async () => {
       const info = await infoOf(folderId)
       if (!info) return fail(404, 'unknown', 'This folder is not registered.')
-      const whole = info.kind === 'file'
-      if (!whole && (typeof page !== 'string' || !PAGE.test(page))) return fail(400, 'bad-page', 'Which page is missing.')
+      const screen = info.kind === 'screen'
+      const whole = info.kind === 'file' || (screen && anchor?.whole === true)
+      if (!whole && !screen && (typeof page !== 'string' || !PAGE.test(page))) return fail(400, 'bad-page', 'Which page is missing.')
       const a = whole ? { kyId: null, selector: '', excerpt: '', label: '', whole: true } : cleanAnchor(anchor)
       if (a === null) return fail(400, 'bad-anchor', 'Which element the comment is on is missing.')
       const body = clean(text).trim()
@@ -233,7 +253,7 @@ export function createComments ({ fs, home, host, controller = () => null, versi
       if (vs) await vs.baseline(folderId)
       const v = vs ? await vs.snapshot(folderId, 'me', { data }) : null
       const n = Number(data.next) || data.threads.length + 1
-      const t = { id: 'c' + n, page: whole ? info.name : page, anchor: { ...a, version: v ? v.n : 0 }, status: 'draft', createdOn: v ? v.n : 0, appliedIn: null, sentIn: [], messages: [message('me', body, now(), voice)], updatedAt: now() }
+      const t = { id: 'c' + n, page: whole || screen ? info.name : page, anchor: { ...a, version: v ? v.n : 0 }, status: 'draft', createdOn: v ? v.n : 0, appliedIn: null, sentIn: [], messages: [message('me', body, now(), voice)], updatedAt: now() }
       const dest = cleanTo(to)
       if (dest !== null) t.to = dest
       data.next = n + 1
@@ -279,16 +299,25 @@ export function createComments ({ fs, home, host, controller = () => null, versi
 
   /** Hands one composed text to the chat the folder belongs to. */
   async function deliver (folderId, info, items, version) {
-    const sessionId = await sessionOf(folderId)
-    if (sessionId === null) return fail(409, 'not-linked', 'This mockup is not linked to a chat with Kaby. In the chat, open its page in the preview on the right and click Comment.')
+    let sessionId = await sessionOf(folderId)
+    const screen = info.kind === 'screen'
+    if (sessionId === null && !screen) return fail(409, 'not-linked', 'This mockup is not linked to a chat with Kaby. In the chat, open its page in the preview on the right and click Comment.')
     const sc = controller()
     if (!sc || typeof sc.prompt !== 'function') return fail(503, 'no-sessions', 'The chats cannot be reached right now.')
     if (typeof sc.list === 'function') {
       let rows = []
       try { const r = await sc.list({}); rows = Array.isArray(r && r.items) ? r.items : [] } catch (e) { rows = null }
-      if (rows !== null && !rows.some((r) => String(r.sessionId) === sessionId)) return fail(404, 'session-gone', 'The chat this mockup belongs to is not there any more.')
+      if (rows !== null && sessionId !== null && !rows.some((r) => String(r.sessionId) === sessionId)) { if (screen) sessionId = null; else return fail(404, 'session-gone', 'The chat this mockup belongs to is not there any more.') }
     }
-    const text = compose({ folder: folderId, name: info.name, dir: info.dir, version, items, kind: info.kind === 'file' ? 'file' : 'folder' })
+    if (sessionId === null) {
+      // a screen belongs to no chat: its first comment opens one, the next ones go there
+      let made = null
+      try { const r = await sc.create({}); made = r?.ok === false ? null : (r?.value ?? r)?.sessionId } catch (e) { made = null }
+      if (typeof made !== 'string' || made === '') return fail(503, 'no-sessions', 'A new chat could not be opened.')
+      sessionId = made
+      await link(folderId, sessionId)
+    }
+    const text = compose({ folder: folderId, name: info.name, dir: info.dir, version, items, kind: info.kind })
     const requestId = 'kb-maq-' + now().toString(36) + '-' + newId().slice(0, 8)
     let ack
     try { ack = await sc.prompt({ requestId, sessionId, mode: 'queue', content: [{ type: 'text', text }] }, AbortSignal.timeout(15_000)) } catch (e) { return fail(502, 'refused', 'The chat refused the comments: ' + String(e?.message ?? e).slice(0, 160)) }
@@ -447,7 +476,7 @@ export function createComments ({ fs, home, host, controller = () => null, versi
     })
   }
 
-  return { init, list, add, update, send, reply, kabyReply, link, attach, stateOf, isFileId, sessionOf, foldersOf, ingest, briefFor, rewrite, load, STATUSES }
+  return { init, list, add, update, send, reply, kabyReply, link, attach, stateOf, isFileId, sessionOf, foldersOf, ingest, briefFor, rewrite, load, openScreen, STATUSES }
 }
 
 // ── the agent's tool ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -456,7 +485,7 @@ export function toolDefinition (comments) {
   return {
     name: TOOL,
     description:
-      'Answer one comment the user left on a mockup (an HTML page you drew) and say what you did with it. ' +
+      'Answer one comment the user left on a mockup (an HTML page you drew), a file or a screen of Kybernos, and say what you did with it. ' +
       'Use it once per comment of a « Comments from the user on the mockup » message, after editing the files with your usual tools: ' +
       'status "applied" when you changed the page as asked, "question" when you need the user\'s choice (ask it in text), "declined" when you will not do it (say why). ' +
       'text is one or two short sentences, shown in the comment\'s thread beside the page. Only comments sent in this chat can be answered.',

@@ -328,6 +328,8 @@ export function makeScreenComments ({ service, file, controller = () => null, wa
         if (c === undefined) return missing
         if (text === null) return no('invalid', 'an answer has 1 to ' + TEXT_MAX + ' characters')
         if (c.status === 'sent') return no('busy', 'Kaby is reading this comment')
+        // a note nobody was told of: the words are only added to it
+        if (c.status === 'draft') { patch(b.id, { messages: [...c.messages, said(text)] }); return { ok: true } }
         const next = { ...c, messages: [...c.messages, said(text)] }
         return deliver(b.db, t.db, [next], undefined)
       }),
@@ -340,6 +342,15 @@ export function makeScreenComments ({ service, file, controller = () => null, wa
         patch(b.id, { status: 'resolved' })
         return { ok: true }
       },
+      edit () {
+        const c = find()
+        const text = textOf(b.text)
+        if (c === undefined) return missing
+        if (c.status !== 'draft' || text === null) return no('invalid', 'only a comment not sent yet can be changed')
+        patch(b.id, { messages: [said(text), ...c.messages.slice(1)] })
+        return { ok: true }
+      },
+      reopen () { const c = find(); if (c === undefined) return missing; if (c.status === 'resolved') patch(b.id, { status: c.pass === undefined ? 'draft' : 'question' }); return { ok: true } },
       delete () { if (find() === undefined) return missing; const s = load(); save({ ...s, comments: s.comments.filter((c) => c.id !== b.id) }); return { ok: true } },
       undo () {
         const c = find()

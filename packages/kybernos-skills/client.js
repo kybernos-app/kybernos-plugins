@@ -3864,10 +3864,12 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
           KbBar !== null
             ? h('div', { className: 'kb6-headrow' },
               h('div', { className: 'kb6-headcol' },
-                h('div', { className: 'kb6-titlerow' }, h('h1', { className: 'kb6-title' }, pageTitle()), helpBtn),
+                h('div', { className: 'kb6-titlerow' }, typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Home ? h(window.__KB_MODULE__.Home) : null, h('h1', { className: 'kb6-title' }, pageTitle()), helpBtn),
                 capTxt !== '' ? h('p', { className: 'kb8-sub', title: capTxt }, capTxt) : null),
+              typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Actions ? h(window.__KB_MODULE__.Actions, { id: 'skills', title: pageTitle() }) : null,
               barShown === true
                 ? h(KbBar, {
+                  page: true,
                   state: barState(),
                   onUpdate: barUpdate,
                   searchPlaceholder: mode === 'team' ? t('tm.search') : (mode === 'featured' ? t('ph.featured') : (mode === 'yours' ? t('ph.yours') : t('ph.discover'))),

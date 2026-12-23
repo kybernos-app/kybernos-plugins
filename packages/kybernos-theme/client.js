@@ -1180,7 +1180,8 @@ window.__ModuleLoader__.load({
         const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 }
         const findRoot = () => {
           for (const slot of document.querySelectorAll(PW_SLOT)) {
-            for (const c of slot.children) if (c.tagName !== 'STYLE' && shown(c)) return c
+            // `data-kb-pw-full`: a page that fills the area to its edges (the Applications page and its background) has no width to drag
+            for (const c of slot.children) if (c.tagName !== 'STYLE' && shown(c)) return c.hasAttribute('data-kb-pw-full') ? null : c
           }
           return null
         }

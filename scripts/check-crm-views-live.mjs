@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// The pinned CRM app with the business base on the REAL GUI of a sandbox or of the development install: the contacts page offers the base's views beside its own
-// list, a trade's table shows its saved views (list, cards, board, map), a filter set from the CRM narrows the rows and is saved in the view (read back from
-// /kybernos-db/state, then put back), and no page error. The CRM must be pinned (url /kybernos/apps/crm) and the base must have a trade.
+// The pinned CRM app with the business base on the REAL GUI of a sandbox or of the development install: its menu holds the CRM's own pages only, the contacts page offers the base's views
+// beside its own list, a filter set there narrows the rows and is saved in the view (read back from /kybernos-db/state, then put back), a contact's sheet shows what the other modules hold
+// about it and a row of them opens in its module, and no page error. The CRM must be pinned (url /kybernos/apps/crm) and linked to the base.
 //
 //   KB_HOST=127.0.0.1:3098 DSH_HOME=~/.kybernos-dev/home/.dsh node scripts/check-crm-views-live.mjs [--shots <dir>]
 //
@@ -34,11 +34,10 @@ const pinned = await get('/kybernos/pinned-apps').catch(() => null)
 const crm = pinned && Array.isArray(pinned.apps) ? pinned.apps.find((a) => a.url === '/kybernos/apps/crm') : undefined
 if (crm === undefined) { console.error('○ not run: the CRM is not pinned here'); process.exit(3) }
 const st = await get('/kybernos-db/state')
-const base = st.dbs.find((d) => Array.isArray(d.modules) && d.modules.some((m) => m.source !== 'core' && m.state === 'active' && m.objects.length > 0))
-if (base === undefined) { console.error('○ not run: no business base with a trade yet'); process.exit(3) }
-const trade = base.modules.find((m) => m.source !== 'core' && m.state === 'active' && m.objects.length > 0)
-const key = trade.objects[0]
-const obj = base.objects.find((o) => o.key === key)
+const base = st.dbs.find((d) => Array.isArray(d.modules) && d.modules.some((m) => m.id === 'crm' && m.state === 'active'))
+if (base === undefined) { console.error('○ not run: the CRM is not linked to a business base yet'); process.exit(3) }
+const obj = base.objects.find((o) => o.key === 'contact')
+const key = obj.key
 const choice = obj.fields.find((f) => f.type === 'choice' && Array.isArray(f.options) && f.options.length > 0)
 const table = obj.views.find((v) => v.kind === 'table')
 
@@ -59,6 +58,8 @@ try {
   if (ifr.length === 0) throw new Error('no frame')
   frame = await connect(ifr[ifr.length - 1])
   await fe(`window.__errs = []; window.addEventListener('error', (e) => window.__errs.push(String(e.message))); return 1`)
+  const menu = await fe(`return [...document.querySelectorAll('.nav-btn')].map((e) => e.dataset.page).join()`)
+  check('the menu holds the CRM\'s own pages only', menu === 'dashboard,contacts,companies,activities,inbox', menu)
   const tabs = await fe(`document.querySelector('[data-page=contacts]').click(); return [...document.querySelectorAll('.bv-tab')].map((e) => e.innerText)`)
   check('the contacts page has the CRM list and the base\'s views', Array.isArray(tabs) && tabs[0] === 'CRM' && tabs.length > 1, tabs)
   await sleep(800)
@@ -66,38 +67,8 @@ try {
   await sleep(3000)
   check('a base view of the contacts draws its rows', (await fe(`return document.querySelectorAll('.bv-table tbody tr, .bv-card').length`)) > 0)
   await shot('01-contacts')
-  await fe(`document.querySelector('[data-page="biz:${key}"]').click(); return 1`)
-  await sleep(3500)
-  const kinds = await fe(`return [...document.querySelectorAll('.bv-tab')].length`)
-  check('« ' + obj.label + ' » has a tab per saved view', kinds === obj.views.length, { kinds, views: obj.views.length })
-  for (const [i, v] of obj.views.entries()) {
-    await fe(`document.querySelectorAll('.bv-tab')[${i}].click(); return 1`)
-    await sleep(2500)
-    const drawn = await fe(`return document.querySelectorAll('.bv-table, .bv-cards, .bv-board, .bv-cal, .bv-map, .lempty').length`)
-    check('the view « ' + v.name + ' » (' + v.kind + ') draws', drawn > 0)
-    if (v.kind === 'map') {
-      await sleep(7000)
-      const real = await fe(`return { canvas: !!document.querySelector('.bv-geo .maplibregl-canvas'), pins: document.querySelectorAll('.bv-mpin').length }`)
-      check('the map is the street map with its pins', real && real.canvas === true && real.pins > 0, real)
-    }
-    await shot('02-' + v.kind + '-' + i)
-  }
-  await fe(`document.querySelector('[data-open-biz]').click(); return 1`)
-  await sleep(2500)
-  const sheet = await fe(`return { head: !!document.querySelector('.rec-head .rec-title'), grid: document.querySelectorAll('.rec-grid .rec-f').length, edit: !!document.getElementById('edit-biz-btn') }`)
-  check('a row opens as a sheet: title, details in a grid, Edit', sheet && sheet.head && sheet.grid > 0 && sheet.edit, sheet)
-  await shot('03-sheet')
-  // the form edits every field of the row: its photos as a gallery that takes new ones, its tags and its links as pickers (nothing is saved here)
-  await fe(`document.getElementById('edit-biz-btn').click(); return 1`)
-  await sleep(3000)
-  const form = await fe(`return { gallery: document.querySelectorAll('.bz-gal [data-bz-up]').length, linked: document.querySelectorAll('#biz-form .bz-opts, #biz-form select').length, aside: /on the Apps page/.test(document.getElementById('biz-form').textContent) }`)
-  const editable = obj.fields.filter((f) => f.type === 'attachment').length
-  check('the form edits the photos, the tags and the links of the row', form && form.gallery === editable && form.aside === false, form)
-  await fe(`document.getElementById('cancel-biz').click(); return 1`)
-  await fe(`document.querySelector('[data-page="biz:${key}"]').click(); return 1`)
-  await sleep(2000)
   if (choice && table) {
-    const at = obj.views.indexOf(table)
+    const at = obj.views.indexOf(table) + 1 // the CRM's own list comes first
     await fe(`document.querySelectorAll('.bv-tab')[${at}].click(); return 1`)
     await sleep(2500)
     const all = await fe(`return document.querySelectorAll('.bv-table tbody tr').length`)
@@ -114,12 +85,32 @@ try {
     await shot('04-filtered')
     await fetch('http://' + host + '/kybernos-db/view', { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ db: base.id, object: key, op: 'save', view: table }) })
   }
+  // a contact that another module's rows link to
+  let linked = null
+  for (const r of (await get('/kybernos-db/records?db=' + base.id + '&object=contact&limit=100')).records) {
+    const l = await get('/kybernos-db/links?db=' + base.id + '&object=contact&id=' + r.id)
+    if (l.ok && l.groups.some((g) => g.count > 0 && g.object !== 'activity')) { linked = r; break }
+  }
+  if (linked !== null) {
+    await fe(`document.querySelector('[data-page=contacts]').click(); document.querySelectorAll('.bv-tab')[0].click(); return 1`)
+    await sleep(600)
+    await fe(`const b = document.querySelector('[data-open-contact="' + ${JSON.stringify(linked.values.crm_ref || linked.id)} + '"]'); if (b) b.click(); return 1`)
+    await sleep(2500)
+    check('the sheet of a contact shows what the other modules hold about it', (await fe(`return document.querySelectorAll('.linked [data-bv-goto]').length`)) > 0)
+    await shot('05-linked')
+  }
   await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
   await sleep(1200)
   check('no sideways scroll at 390 px', (await fe('return document.documentElement.scrollWidth - document.documentElement.clientWidth')) <= 0)
-  await shot('05-phone')
+  await shot('06-phone')
   const errs = await fe('return window.__errs')
   check('no page error in the CRM', Array.isArray(errs) && errs.length === 0, errs)
+  if (linked !== null) {
+    await fe(`document.querySelector('.linked [data-bv-goto]').click(); return 1`)
+    await sleep(3500)
+    check('a linked row opens in its module', (await page.evalJs(`document.querySelectorAll('.kbtb-drawer').length`, 8000)).val > 0)
+    await shot('07-module')
+  }
 } finally {
   if (frame !== null) frame.close()
   await live.close()

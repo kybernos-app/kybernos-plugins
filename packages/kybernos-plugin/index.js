@@ -59,6 +59,7 @@ import { learnTask as autoLearnTask, isLearnName as autoIsLearnName, LEARN_ID as
 import { mountAutomationTools } from './automation-tools.mjs'
 import { mountTeamCreateTool } from './team-create-tool.mjs'
 import { BUILTIN_APPS, handlePinnedAppsRequest, registerPinnedAppsTools } from './pinned-apps.mjs'
+import { ARRANGE, LAUNCHER_ROUTE, PHOTO_MAX, PHOTO_ROUTE, arrangeTool, handleLauncher, openLauncher } from './launcher-store.mjs'
 import { handleCrmRequest, registerCrmTools, syncAssetEventsToCrm } from './crm-store.mjs'
 import { fetchAssetEventRecording, onCloudComputer, registerAssetsTools } from './assets-tools.mjs'
 import { CORE_IDS as AUTO_CORE_IDS, CORE_LEDGER_FILE as AUTO_CORE_LEDGER_FILE, coreTaskInput as autoCoreTaskInput, coreOf as autoCoreOf, coreLedgerParse as autoCoreLedgerParse, corePlan as autoCorePlan, coreLedgerWith as autoCoreLedgerWith } from './automation-core.mjs'
@@ -2228,6 +2229,11 @@ function boot(ctx) {
       return kbPinnedAppsFileSync()
     }
     try { registerPinnedAppsTools(ctx, kbPinnedAppsFileSync()) } catch (e) { /* never stop DSH from starting */ }
+    // The Applications page arranged by the person (launcher-store.mjs): one store for the page's route and for Kaby's tool.
+    const kbLauncherStore = openLauncher()
+    try {
+      ctx.inject(['tools'], (scope) => { try { scope.tools?.register?.(arrangeTool(kbLauncherStore)) } catch (e) { console.error('[kybers] ' + ARRANGE + ':', errText(e)) } })
+    } catch (e) { /* never stop DSH from starting */ }
     const kbCrmFileSync = () => {
       if (typeof process !== 'undefined' && process.env !== undefined && typeof process.env.HOME === 'string' && process.env.HOME.length > 0) return joinPath(joinPath(process.env.HOME, '.dsh'), 'kybernos/crm-data.json')
       return joinPath(pluginDir, '/../.dsh/kybernos/crm-data.json')
@@ -11240,6 +11246,8 @@ function boot(ctx) {
       // qu'à la première ouverture d'une miniapp `technique`, et une écriture
       // dans le fichier chaud ne les concerne plus. Deux noms, rien d'autre :
       // pas de traversée possible.
+      let launcherDemos = []
+      try { launcherDemos = readdirSync(nodePathJoin(pluginDir, 'launcher/demo')).filter((f) => /^[a-z]+\.html$/.test(f)) } catch (e) { /* no mock-ups: the page says one could not be read */ }
       const TECHNIQUE_FICHIERS = {
         // The sidebar's pinned apps stylesheet, kept out of client.js (its 4 MB cap).
         '/kybernos-technique/pinned-apps.css': ['pinned-apps.css', 'text/css; charset=utf-8'],
@@ -11262,6 +11270,16 @@ function boot(ctx) {
         // The polish layer (tokens + the shared surfaces snapped onto them) and the modern icon set, out of client.js for the same 4 MB cap.
         '/kybernos-technique/polish.css': ['polish.css', 'text/css; charset=utf-8'],
         '/kybernos-technique/icons-modern.json': ['icons-modern.json', 'application/json; charset=utf-8'],
+        // The Applications page arranged like a phone (launcher/), imported by the client when the page opens.
+        '/kybernos-technique/launcher/home.js': ['launcher/home.js', 'text/javascript; charset=utf-8'],
+        '/kybernos-technique/launcher/layout.mjs': ['launcher-layout.mjs', 'text/javascript; charset=utf-8'],
+        '/kybernos-technique/launcher/home.css': ['launcher/home.css', 'text/css; charset=utf-8'],
+        '/kybernos-technique/launcher/demos.js': ['launcher/demos.js', 'text/javascript; charset=utf-8'],
+        '/kybernos-technique/launcher/comments.js': ['launcher/comments.js', 'text/javascript; charset=utf-8'],
+        '/kybernos-technique/launcher/demo/demo.css': ['launcher/demo/demo.css', 'text/css; charset=utf-8'],
+        // The mock-ups travel as TEXT: opened as a page on this origin they would run with the person's session. Their frame is made by demos.js.
+        '/kybernos-technique/launcher/demo/demo.js': ['launcher/demo/demo.js', 'text/plain; charset=utf-8'],
+        ...Object.fromEntries(launcherDemos.map((f) => ['/kybernos-technique/launcher/demo/' + f, ['launcher/demo/' + f, 'text/plain; charset=utf-8']])),
       }
       for (const [route, [relatif, type]] of Object.entries(TECHNIQUE_FICHIERS)) {
         ctx.effect(() => webServerSvc.register({ kind: 'exact', path: route, handler: async (req, res) => {
@@ -12835,6 +12853,29 @@ function boot(ctx) {
       }
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/pinned-apps', handler: kbPinnedAppsHandler }), 'kybernos: route pinned-apps')
       ctx.effect(() => webServerSvc.register({ kind: 'prefix', path: '/kybernos/pinned-apps', handler: kbPinnedAppsHandler }), 'kybernos: route pinned-apps item')
+      // ── The Applications page as the person arranged it: GET, POST { op: save | undo | photo }. Signed session both ways. A paired phone may arrange it
+      // too (it decides nothing this computer trusts), so its marker is not refused here.
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: LAUNCHER_ROUTE, handler: async (req, res) => {
+        if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+        const refused = await kbTasksRefused(req, true)
+        if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
+        let body = null
+        if (req.method === 'POST') { try { body = await readJsonBody(req, Math.ceil(PHOTO_MAX * 1.4)) } catch (e) { return sendJson(res, 413, { ok: false, error: 'request body too large' }) } }
+        try {
+          const answer = handleLauncher(kbLauncherStore, req.method, body)
+          sendJson(res, answer.status, answer.body)
+        } catch (e) { console.error('[kybers] launcher route:', errText(e)); sendJson(res, 500, { ok: false, error: 'internal error' }) }
+      } }), 'kybernos: route launcher')
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: PHOTO_ROUTE, handler: async (req, res) => {
+        if (req.method !== 'GET') return sendJson(res, 405, { ok: false, error: 'GET expected' })
+        if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+        const refused = await kbTasksRefused(req, true)
+        if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
+        const bytes = kbLauncherStore.photo()
+        if (bytes === null) return sendJson(res, 404, { ok: false, error: 'no photo' })
+        res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'no-store', 'content-length': String(bytes.length), 'x-content-type-options': 'nosniff' })
+        res.end(bytes)
+      } }), 'kybernos: route launcher photo')
       // ── Built-in apps (the CRM): GET /kybernos/apps/<id> sends apps/<id>/index.html from this package, for the sidebar's pinned-app frame ──
       // The page reaches the frame as TEXT (the client fetches it and hands it to a sandboxed iframe with no origin of its own: its data goes through the
       // host's bridge, never through the person's cookie). Opened as a document on this origin it would run with that cookie, so it is sent with the closed

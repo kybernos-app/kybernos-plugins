@@ -198,6 +198,30 @@ await ok('a folder not linked to a chat cannot send, and a chat that is gone is 
   assert.equal((await comments.send(folderId)).code, 'session-gone')
   rows.unshift({ sessionId: 'session-kaby', cwd: join(base0, 'user'), running: false })
 })
+await ok('a screen of Kybernos has threads too: known from its first comment, whose chat it opens, and the next ones go there', async () => {
+  let made = 0
+  controller.create = async () => { made += 1; rows.push({ sessionId: 'session-screen' + made, cwd: '/', running: false }); return { ok: true, value: { sessionId: 'session-screen' + made } } }
+  assert.equal((await comments.openScreen('../x', 'X')).code, 'bad-screen')
+  const seen = await comments.openScreen('demo:resources', 'Mock-up: Resources')
+  assert.match(seen.folder, /^s-[0-9a-f]{12}$/); assert.deepEqual(seen.threads, [])
+  assert.equal((await comments.list(seen.folder)).ok, false, 'looking at a screen keeps nothing')
+  const id = (await comments.openScreen('demo:resources', 'Mock-up: Resources', { keep: true })).folder
+  assert.equal(id, seen.folder)
+  const a = await comments.add(id, { page: 'x', anchor: { whole: true }, text: 'Too pale', to: 'Kaby' })
+  assert.equal(a.ok, true)
+  assert.equal((await comments.send(id, { ids: [a.thread.id] })).ok, true)
+  const said = JSON.stringify(prompts.at(-1))
+  assert.equal(prompts.at(-1).sessionId, 'session-screen1')
+  assert.ok(said.includes('the whole screen') && said.includes('do not touch the files of Kybernos') && said.includes('Too pale'))
+  const b = await comments.add(id, { page: 'x', anchor: { selector: 'main > b', label: 'New resource', excerpt: 'Resources' }, text: 'Bigger', to: 'Kaby' })
+  assert.equal((await comments.send(id, { ids: [b.thread.id] })).ok, true)
+  assert.equal(made, 1); assert.equal(prompts.at(-1).sessionId, 'session-screen1')
+  const next = JSON.stringify(prompts.at(-1)); assert.ok(next.includes('New resource') && !next.includes('main > b'), 'the place is for the pin, not for Kaby')
+  // the chat was deleted: a new one, not a refusal
+  rows.splice(rows.findIndex((r) => r.sessionId === 'session-screen1'), 1)
+  const c = await comments.add(id, { page: 'x', anchor: { whole: true }, text: 'Again', to: 'Kaby' })
+  assert.equal((await comments.send(id, { ids: [c.thread.id] })).ok, true); assert.equal(prompts.at(-1).sessionId, 'session-screen2')
+})
 await ok('after a restart the brief is read from the disk before the first turn', async () => {
   const again = createComments({ fs: fsp, home, host, controller: () => controller, log: () => {} })
   assert.equal(again.briefFor('session-kaby'), '', 'nothing read yet: empty, never a throw')

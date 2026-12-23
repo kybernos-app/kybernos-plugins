@@ -414,6 +414,8 @@
     // The pages this sidebar really has, so a caller shows an Open button only for a page that exists here
     // (a getter: KB_CP is only known once the menu renders). Keep it in step with the rows of SalesMenu.
     Object.defineProperty(kbOpenPage, 'views', { get: () => ['teaminfo', 'project', 'tasks', 'skills'].concat(KB_CP === true ? ['connectors'] : []).concat(KB_DB === true ? ['dashboards'] : []).concat(KB_KY === true ? ['kyber'] : []).concat(kbBizMenu.ids()) })
+    // window.__KB_OPEN__.crm: opens the CRM, null when it is not in the menu (the Tables send their contacts there: one list, one screen).
+    Object.defineProperty(kbOpenPage, 'crm', { get: () => (kbCrmApp() === null ? null : kbOpenCrm) })
     // window.__KB_OPEN__.chat(text): a new chat with `text` already typed in the composer (the person reads it and presses send). The Plugins page uses it for
     // "Create with AI". False when no session has been mounted yet; the caller then shows the text so it can be pasted.
     kbOpenPage.chat = (text) => {
@@ -445,6 +447,23 @@
       } catch (e) { return false }
     }
     try { if (typeof window !== 'undefined') window.__KB_OPEN__ = kbOpenPage } catch (e) { /* outside a browser */ }
+    // <kb-module-bar>
+    // What every module has in its header, whatever the plugin that draws it: window.__KB_MODULE__ = { Home, Actions, kaby } (docs/dev/applications-page.md).
+    // Home: the way back to the Applications page. Actions: « Ask Kaby », one button and one mode (launcher/comments.js, served by the host: client.js is at its 4 MB cap). kaby(): its parts, for the tables.
+    const KbHomeButton = () => h('button', { type: 'button', className: 'kb-home', 'data-kb': 'module-home', title: kbe('Home: all the applications', 'Home : toutes les applications'), 'aria-label': kbe('Home: all the applications', 'Home : toutes les applications'), onClick: () => window.__KB_OPEN__({ view: 'applications' }) },
+      h('svg', { width: 18, height: 18, viewBox: '0 0 18 18', fill: 'currentColor', 'aria-hidden': 'true' }, [3, 9, 15].map((y) => [3, 9, 15].map((x) => h('circle', { key: x + '-' + y, cx: x, cy: y, r: 1.9 })))))
+    const kbCommentsLoad = () => import('/kybernos-technique/launcher/comments.js')
+    let kbKaby = null
+    const kbKabyLoad = () => (kbKaby ??= kbCommentsLoad().then((m) => m.makeKabyMode({ React, portal: kbPortalDe, kbe, chat: (text) => window.__KB_OPEN__.chat(text) })))
+    /** `target`: a ref to what the person asks about (an element, the frame of an app); without it, the page whose header holds the button. */
+    const KbKabyMode = (props) => {
+      const [kit, setKit] = React.useState(null)
+      React.useEffect(() => { let live = true; kbKabyLoad().then((k) => { if (live) setKit(k) }, () => { /* an older host: no button */ }); return () => { live = false } }, [])
+      return kit === null ? null : h(kit.Mode, props)
+    }
+    const KbModuleActions = ({ id, title, target }) => h('div', { className: 'kb-modacts', 'data-kb': 'module-actions' }, h(KbKabyMode, { id: 'page:' + id, title, target }))
+    try { if (typeof window !== 'undefined') window.__KB_MODULE__ = { Home: KbHomeButton, Actions: KbModuleActions, kaby: kbKabyLoad } } catch (e) { /* outside a browser */ }
+    // </kb-module-bar>
     // <kb-domain-menu>
     // The wording of the Kybernos menu follows the person's field of work (docs/dev/domain-packs.md): the labels the domain pack gives and the rows
     // it hides. The pack is read at boot and each time the choice is saved (`kb-domain-reload`), from the onboarding file and the packs the host

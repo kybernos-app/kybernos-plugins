@@ -2413,20 +2413,5 @@
   "kbui.share.e.scan_rejected": "Le fichier de l’équipe semble contenir un secret (clé, jeton) : retire-le avant de partager.",
   "kbui.share.e.reconnect_required": "Reconnecte ton compte Kybernos pour partager.",
   "kbui.share.e.network": "Le serveur n’a pas répondu.",
-  "kbui.share.e.other": "Le partage a échoué.",
-  "kbui.appreview.title": "Commentaires de l’application",
-  "kbui.appreview.pick": "Pointer une zone · Annuler",
-  "kbui.appreview.ask": "Que faut-il changer ?",
-  "kbui.appreview.comments": "Commentaires",
-  "kbui.appreview.reuse": "Reprendre",
-  "kbui.appreview.point": "Pointer",
-  "kbui.appreview.save": "Enregistrer",
-  "kbui.appreview.nostore": "Stockage indisponible",
-  "kbui.appreview.saved": "Enregistré sur ce navigateur",
-  "kbui.appreview.prepare": "Préparer pour Kaby",
-  "kbui.appreview.copy": "Copier pour Kaby",
-  "kbui.appreview.lead": "Commentaires sur l’application :",
-  "kbui.appreview.paste": "À coller dans le chat Kaby",
-  "kbui.appreview.close": "Fermer",
-  "kbui.appreview.review": "Relire avant envoi. Champ vide : reprendre les commentaires enregistrés."
+  "kbui.share.e.other": "Le partage a échoué."
 }

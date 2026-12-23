@@ -6,7 +6,7 @@ import { hostOK, literal, loadDefineTool, render } from './record-host.mjs'
 import { MAKE, makeTool, openWidgets, shapeNow, widgetsGuide, widgetsHandler, WIDGETS_ROUTE } from './widgets.mjs'
 import { APPS_ROUTE, MAKE_APP, appsGuide, appsHandler, makeAppTool, openApps } from './apps.mjs'
 import { KEPT_ROUTE, keptHandler } from './kept.mjs'
-import { openSnapshot, publishWidgets } from './snapshot.mjs'
+import { FACES_ROUTE, facesHandler, openSnapshot, publishWidgets } from './snapshot.mjs'
 import { EVERY as PHONE_EVERY, ROUTE as PHONE_ROUTE, offered as phoneOffered, openPhone, phoneHandler } from './phone.mjs'
 import { ROUTE as SHARE_ROUTE, offered as shareOffered, shareHandler } from './share.mjs'
 import { blockOf, cardOf } from './src/trade.js'
@@ -155,7 +155,7 @@ export function mountViews (ctx, config) {
   if (registry !== undefined && registry !== null) tools(registry)
   else ctx.inject(['tools'], (c) => tools(c.get('tools')))
   const mount = (web) => {
-    for (const [path, handler] of [[ROUTE, viewsHandler()], [WIDGETS_ROUTE, widgetsHandler({ widgets, views: allViews })], [KEPT_ROUTE, keptHandler()], [APPS_ROUTE, appsHandler({ apps })]]) {
+    for (const [path, handler] of [[ROUTE, viewsHandler()], [WIDGETS_ROUTE, widgetsHandler({ widgets, views: allViews })], [KEPT_ROUTE, keptHandler()], [APPS_ROUTE, appsHandler({ apps })], [FACES_ROUTE, facesHandler({ kept: ownViews, offered: offeredViews })]]) {
       const off = web.register({ kind: 'exact', path, handler })
       if (typeof off === 'function') ctx.effect(() => off, 'kybernos-adaptive-ui: ' + path)
     }

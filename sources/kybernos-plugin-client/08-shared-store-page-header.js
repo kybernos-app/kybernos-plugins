@@ -777,7 +777,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     //   searchPlaceholder, sortOptions[{id,label}], facets{type:{options:[{id,label,count}]}, period:true},
     //   views:['cards','list','calendar','columns','map'], facets.type.label (the heading of the first facet, « Type » by default),
     //   facets.groups:[{id,label,options:[{id,label,count}]}] (one heading each, picks in state.groups: a row must match every group that has picks, and any pick inside a group), viewLabels:true (names beside the icons), hideSort:true (a view that is not an ordered
-    //   list), total, shown, showFav:false, hideView:true, onAdd, addLabel, trailing
+    //   list), total, shown, showFav:false, hideView:true, onAdd, addLabel, trailing,
+    //   page:true (the bar has a row of its own under the header: the tools at the left, the search open, the actions at the right), viewSwitch and tools (a page's own view switch and
+    //   buttons, where the bar draws its own: the saved views of a table)
     const KbToolbar = (props) => {
       const st = (props.state !== null && typeof props.state === 'object') ? props.state : {}
       const upd = typeof props.onUpdate === 'function' ? props.onUpdate : (() => {})
@@ -808,7 +810,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const searchPair = React.useState(false)
       const searchOpen = searchPair[0]
       const setSearchOpen = searchPair[1]
-      const searchShown = searchOpen === true || query.trim().length > 0
+      const page = props.page === true
+      const pinned = page === true && kbNarrowPhone() !== true // the field stays open
+      const searchShown = pinned === true || searchOpen === true || query.trim().length > 0
       const wrapRef = React.useRef(null)
       // The field is not displayed until the magnifier is pressed: once it is, it takes the focus, so typing goes into it.
       const searchInputRef = React.useRef(null)
@@ -895,7 +899,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           segBtn('da', kbt('tb.dir.asc'), dir === 'asc', () => { upd({ dir: 'asc' }) }),
           segBtn('dd', kbt('tb.dir.desc'), dir === 'desc', () => { upd({ dir: 'desc' }) })))
       }
-      return h('div', { className: 'kb6-toolbar', 'data-kb': 'toolbar', ref: wrapRef },
+      return h('div', { className: 'kb6-toolbar' + (page === true ? ' page' : ''), 'data-kb': 'toolbar', ref: wrapRef },
         h('div', { className: 'kb6-tb-row' },
           h('div', { className: 'kb6-tb-tools' },
             // On a phone the magnifier stays where it is while the search is open (pressed look, the field on a row of its own below the controls), so the controls never move; it then closes the search, or puts the cursor back in the field when something is typed.
@@ -903,15 +907,17 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             h('div', { className: 'kb6-search kb6-search-inline kb6-tb-search' + (searchShown === true ? '' : ' closed'), role: 'search' },
               Icon('search', 14),
               h('input', { ref: searchInputRef, type: 'search', value: query, onChange: (e) => upd({ query: e.target.value }), placeholder: props.searchPlaceholder || 'Search\u2026', 'aria-label': props.searchPlaceholder || 'Search' }),
-              (searchShown === true ? h('button', { type: 'button', className: 'kb6-tb-clear', 'aria-label': query.length > 0 ? kbt('tb.clear.search') : kbt('tb.search.toggle'), title: query.length > 0 ? kbt('tb.clear.search') : kbt('tb.search.toggle'), onClick: () => { if (query.length > 0) upd({ query: '' }); else setSearchOpen(false) } }, Icon('x', 12)) : null)),
+              (searchShown === true && (pinned !== true || query.length > 0) ? h('button', { type: 'button', className: 'kb6-tb-clear', 'aria-label': query.length > 0 ? kbt('tb.clear.search') : kbt('tb.search.toggle'), title: query.length > 0 ? kbt('tb.clear.search') : kbt('tb.search.toggle'), onClick: () => { if (query.length > 0) upd({ query: '' }); else setSearchOpen(false) } }, Icon('x', 12)) : null)),
             (showFav === true ? h('button', { type: 'button', 'data-kb': 'toggle-favorites', className: 'kb6-tb-ghost' + (fav === true ? ' on' : ''), title: fav === true ? kbt('kbui.showall') : kbt('kbui.favorites.only'), 'aria-label': kbt('kbui.toggle.favorites'), 'aria-pressed': fav === true ? 'true' : 'false', onClick: () => upd({ fav: !(fav === true) }) }, Icon('star', 17)) : null),
+            props.viewSwitch || null,
             (hideView === true ? null : h('div', { className: 'kb6-tb-viewgrp', role: 'group', 'aria-label': kbt('tb.view') },
               viewIds.map((id) => h('button', { type: 'button', key: id, className: 'kb6-tb-vbtn' + (viewMode === id ? ' on' : '') + (viewLabels === true ? ' lab' : ''), 'data-kb': 'view-' + id, 'aria-label': viewLabel(id), 'aria-pressed': viewMode === id ? 'true' : 'false', title: viewLabel(id), onClick: () => upd({ viewMode: id }) }, viewIcon(id), (viewLabels === true ? h('span', { className: 'kb6-tb-vlab' }, viewLabel(id)) : null))))),
             (hasMenu === true ? h('div', { className: 'kb6-tb-mwrap', 'data-kb': 'order-control' },
               h('button', { type: 'button', className: 'kb6-tb-ghost' + (menu === 'main' ? ' open' : ''), 'aria-label': kbt('tb.menu.aria'), title: kbt('tb.menu.aria'), 'aria-expanded': menu === 'main' ? 'true' : 'false', 'aria-haspopup': 'menu', onClick: () => setMenu(menu === 'main' ? null : 'main') },
                 Icon('sliders-horizontal', 17),
                 (filterActive === true ? h('span', { className: 'kb6-tb-dot' }) : null)),
-              (menu === 'main' ? h('div', { className: 'kb6-tb-pop wide' + (groups.length > 0 ? ' groups' : ''), role: 'menu' }, menuKids) : null)) : null)),
+              (menu === 'main' ? h('div', { className: 'kb6-tb-pop wide' + (groups.length > 0 ? ' groups' : ''), role: 'menu' }, menuKids) : null)) : null),
+            props.tools || null),
           (props.trailing !== null && props.trailing !== undefined ? h('div', { className: 'kb6-tb-trailing' }, props.trailing) : null),
           (typeof props.onAdd === 'function' ? h('button', { type: 'button', className: 'kb8-primary kb6-tb-add', onClick: props.onAdd }, Icon('plus', 14), props.addLabel || ('+ ' + kbt('kbui.new'))) : null)))
     }

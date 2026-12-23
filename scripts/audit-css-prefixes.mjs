@@ -72,9 +72,10 @@ export const rulesOf = (text) => {
   return out
 }
 
-// Pages a process of their own serves, each in its own document (framed in DSH, never part of its stylesheet): the front desk's service and the copy of it the plugin carries.
+// Pages that are a document of their own (framed in DSH, never part of its stylesheet): the front desk's service, the copy of it the plugin carries, and the mock-ups of the Applications page
+// (a sandboxed `srcdoc` frame).
 // The rule above is about DSH's global stylesheet, so a class of these pages cannot restyle a bundle's page.
-const STANDALONE = [join('front-desk'), join('kybernos-front-desk', 'service')]
+const STANDALONE = [join('front-desk'), join('kybernos-front-desk', 'service'), join('kybernos-plugin', 'launcher', 'demo')]
 const standalone = (dir) => STANDALONE.includes(relative(PACKAGES, dir))
 
 /** The style sources of a bundle folder: client.js and its .css files (not the generated shared-ui.css, not vendored code, not the standalone pages). */
