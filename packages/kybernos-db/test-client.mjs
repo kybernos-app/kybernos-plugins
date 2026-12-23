@@ -240,7 +240,7 @@ await okAsync('a module of the Applications page opens alone on the app that hol
   try {
     const tile = (id) => T.launcherTiles().find((t) => t.id === id)
     const sel = () => JSON.parse(store['kybernos.db.selection'])
-    assert.deepEqual(T.launcherTiles().map((t) => t.id), ['products', 'properties', 'issues', 'journal'])
+    assert.deepEqual(T.launcherTiles().map((t) => t.id), ['products', 'sales', 'inventory', 'properties', 'issues', 'journal'])
     await tile('issues').open()
     assert.deepEqual(sel(), { db: 'qa', object: 'bug', views: {}, solo: 'issues' })
     await tile('properties').open()
@@ -248,6 +248,17 @@ await okAsync('a module of the Applications page opens alone on the app that hol
     T.creationSource().home()
     assert.deepEqual([sel().db, sel().solo], ['', undefined])
     assert.deepEqual(pages, ['tables', 'tables', 'tables'])
+    // a row another page links to opens in the module of its table, else in the whole app
+    T.openRowOf({ db: 'shop', object: 'orders', id: 'o1' })
+    assert.deepEqual(sel(), { db: 'shop', object: 'orders', views: {}, solo: 'sales', row: 'o1' })
+    T.openRowOf({ db: 'shop', object: 'supplier', id: 's1' })
+    assert.deepEqual([sel().object, sel().solo, sel().row], ['supplier', undefined, 's1'])
+    pages.length = 3
+    dbs = [app('bare', 'contact'), app('shop', 'contact', 'orders')]
+    await tile('sales').open()
+    assert.equal(sel().db + '/' + sel().object + '/' + sel().solo, 'shop/orders/sales')
+    assert.equal(await tile('inventory').ready(), false, 'no products of the module, no stock')
+    pages.length = 3
     dbs = [app('qa', 'scenario', 'improvement')]
     assert.equal(await tile('issues').ready(), false, 'ideas for later are not a bug tracker')
     await tile('issues').open()
@@ -567,6 +578,17 @@ ok('a module shown alone adds a row by hand: a form of plain fields, nothing pro
   for (const f of p.obj.fields.filter((x) => x.protection !== 'normal')) assert.equal(kb(t, 'tables-new-' + f.key).length, 0, f.key + ' is protected')
   assert.equal(kb(t, 'tables-new-' + p.obj.title).length, 1)
   assert.equal(kb(t, 'tables-new-status')[0].props.value, p.obj.fields.find((f) => f.key === 'status').options[0].key)
+})
+ok('a row of a module shown alone is changed by hand: the form holds what the row has, ticks for several choices', () => {
+  const row = rec('r9', { name: 'Brief', status: 'doing', amount: 12.5, tags: [], flag: true })
+  const p = pageApi({ solo: { id: 'issues', tables: ['task'] }, all: [row], drawer: { id: 'r9' } })
+  assert.equal(kb(tree(React.createElement(P.Drawer, { p })), 'tables-drawer-edit').length, 1)
+  assert.equal(kb(tree(React.createElement(P.Drawer, { p: Object.assign({}, p, { solo: null }) })), 'tables-drawer-edit').length, 0, 'in the Tables, Kaby changes the rows')
+  assert.equal(kb(tree(React.createElement(P.Drawer, { p: Object.assign({}, p, { obj: Object.assign({}, TASK, { log: true }) }) })), 'tables-drawer-edit').length, 0, 'a line of a log is never changed')
+  const t = tree(React.createElement(P.AddForm, { p, rec: row, label: 'Edit', onClose: () => {} }))
+  assert.equal(kb(t, 'tables-new-name')[0].props.value, 'Brief'); assert.equal(kb(t, 'tables-new-amount')[0].props.value, '12.5')
+  assert.equal(kb(t, 'tables-new-flag')[0].props.checked, true)
+  for (const f of TASK.fields.filter((x) => x.protection !== 'normal')) assert.equal(kb(t, 'tables-new-' + f.key).length, 0, f.key + ' is protected')
 })
 ok('the header has the way home when the core gives one, and the arrow when it does not', () => {
   const Home = () => React.createElement('button', { 'data-kb': 'module-home' })
@@ -1172,6 +1194,27 @@ ok('counting asks one number; adjusting asks which way, how many and why', () =>
   const count = card(LOTS[0], {}, 'count'); const adjust = card(LOTS[0], {}, 'adjust')
   assert.equal(kb(count, 'product-quantity').length, 1); assert.equal(kb(count, 'product-reason').length, 0)
   assert.equal(kb(adjust, 'product-reason').length, 1); assert.deepEqual(kb(adjust, 'product-reason-pick').map(text), ['Broken', 'Lost or stolen', 'Given away'])
+})
+const TYPED = Object.assign({}, GOODS, { fields: GOODS.fields.concat([field('product_type', 'choice', 'Product type', { options: [{ key: 'goods', label: 'Goods' }, { key: 'service', label: 'Service' }, { key: 'combo', label: 'Combo' }] })]) })
+const typed = { db: { id: 'db1', name: 'Shop', objects: [TYPED] }, obj: TYPED, products: { products: [] } }
+const MENU = product('c1', { title: 'Menu', type: 'combo', product_type: 'combo', stock: null, state: 'out', variants: [variant('cv', { stock: null, state: 'free' })], choices: [{ title: 'Drink', options: [{ id: 'x1', product: 'p1', title: 'Tea', quantity: 1, extra: null, out: true }, { id: 'x2', product: 'p2', title: 'Coffee', quantity: 2, extra: 0.5, out: true }] }] })
+const WORK = product('s1', { title: 'Repair', type: 'service', product_type: 'service', stock: null, state: 'free', variants: [variant('sv', { stock: null, state: 'free' })] })
+ok('goods, a service, a combo: a new product says which, only goods are counted, a combo lists its choices', () => {
+  const make = tree(React.createElement(P.NewProduct, { p: goods(typed), money: GOODS.fields[3], onClose: () => {} }))
+  assert.deepEqual(all(kb(make, 'product-new-type')[0], (n) => n.type === 'input').map((n) => [n.props.value, n.props.checked]), [['goods', true], ['service', false], ['combo', false]])
+  assert.deepEqual([T.stockChip(WORK).text, T.stockChip(MENU).text, T.stockChip({ type: 'combo', state: 'none' }).text], ['Service', 'Combo out of stock', 'Combo to fill in'])
+  assert.equal(T.toOrder(MENU), false, 'a combo is not restocked, its products are')
+  for (const x of [WORK, MENU]) { const t = card(x, typed); assert.equal(kb(t, 'product-count-open').length + kb(t, 'product-figure-stock').length, 0); assert.equal(kb(t, 'product-type')[0].props.value, x.type) }
+  assert.equal(kb(card(LOTS[0], typed), 'product-combo').length, 0)
+  const combo = kb(card(MENU, typed), 'product-combo')[0]
+  for (const w of ['Drink', 'pick one', '2 × Coffee', '+ €0.50', 'Out of stock']) assert.ok(text(combo).includes(w), w + ' in ' + text(combo))
+  assert.equal(kb(combo, 'combo-remove').length, 2)
+})
+ok('Inventory is the same goods, seen by their stock: no new product, no price', () => {
+  const stock = tree(React.createElement(P.ProductsScreen, { p: goods(Object.assign({}, typed, { solo: { id: 'inventory' } })), stockOnly: true, st: { status: 'ok', products: LOTS, error: null }, bar: Object.assign({}, BAR, { viewMode: 'list' }), setBar: () => {}, favs: {}, toggleFav: () => {}, limit: 200, more: () => {}, adding: false, setAdding: () => {} }))
+  assert.equal(kb(stock, 'product-new').length, 0); assert.ok(text(stock).includes('Reorder at') && !text(stock).includes('Price'))
+  const t = card(LOTS[0], Object.assign({}, typed, { solo: { id: 'inventory' } }))
+  assert.equal(kb(t, 'product-count-open').length, 1); assert.equal(kb(t, 'product-price').length + kb(t, 'product-type').length, 0)
 })
 const moved = (id, values, extra) => change(Object.assign({ id, kind: 'create', object: 'stock_move', record: id, title: values.reason, stuck: 'log', sign: { via: 'page', person: { name: 'Ada' } }, changes: Object.entries(Object.assign({ variant: 'v1' }, values)).map(([k, to]) => ({ field: k, from: null, to })) }, extra || {}))
 ok('the history tells a movement in one line; only the last one of a variant is taken back, by another movement', () => {

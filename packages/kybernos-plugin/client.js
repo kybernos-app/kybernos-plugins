@@ -17449,6 +17449,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     const kbLauncherArt = {
       properties: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path d="M36 6L5 32h9v32h44V32h9Z" fill="#fc6180"></path><path d="M36 6v58h22V32h9Z" fill="#9042ab"></path><rect x="29" y="42" width="14" height="22" rx="2" fill="#ffb132"></rect><rect x="20" y="33" width="10" height="9" rx="2" fill="#fff"></rect><rect x="42" y="33" width="10" height="9" rx="2" fill="#fff"></rect></svg>',
       issues: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path d="M10 24l13 8M8 43h15M12 62l13-10M62 24l-13 8M64 43H49M60 62L47 52" stroke="#263aa6" stroke-width="6" stroke-linecap="round" fill="none"></path><path fill="#fc6180" d="M20 36q0-12 16-12t16 12v12q0 17-16 17T20 48Z"></path><path fill="#dc317d" d="M36 24q16 0 16 12v12q0 17-16 17Z"></path><path fill="#ffb132" d="M23 23q0-15 13-15t13 15q-5 5-13 5t-13-5"></path></svg>',
+      sales: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path d="M4 12h8l9 34h32l8-25H17" stroke="#3869ef" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"></path><path fill="#0bc6ab" d="M17 21h46l-8 24H23Z"></path><path fill="#079788" d="M42 21h21l-8 24H42Z"></path><circle cx="27" cy="59" r="6" fill="#ffb132"></circle><circle cx="50" cy="59" r="6" fill="#ffb132"></circle></svg>',
+      inventory: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path fill="#263aa6" d="M36 5L5 21v45h62V21Z"></path><path fill="#3869ef" d="M36 5L5 21v45h31Z"></path><path fill="#fff" d="M14 31h44v35H14Z"></path><rect x="18" y="49" width="17" height="17" rx="2" fill="#ffb132"></rect><rect x="37" y="49" width="17" height="17" rx="2" fill="#ff861a"></rect><rect x="27" y="34" width="17" height="15" rx="2" fill="#ffcb52"></rect></svg>',
       products: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path fill="#ffb132" d="M6 24h60v34q0 7-7 7H13q-7 0-7-7Z"></path><path fill="#ff861a" d="M36 24h30v34q0 7-7 7H36Z"></path><path fill="#ffcb52" d="M15 8h42l9 16H6Z"></path><path fill="#3869ef" d="M29 8h14l3 16v15l-10-6-10 6V24Z"></path><rect x="14" y="50" width="16" height="6" rx="3" fill="#fff"></rect></svg>',
       journal: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><rect x="8" y="6" width="46" height="60" rx="8" fill="#0bc6ab"></rect><path fill="#007f82" d="M8 14q0-8 8-8h4v60h-4q-8 0-8-8Z"></path><rect x="27" y="17" width="20" height="5" rx="2" fill="#fff"></rect><rect x="27" y="28" width="13" height="5" rx="2" fill="#fff"></rect><circle cx="50" cy="49" r="17" fill="#3869ef"></circle><path d="M50 39v11l7 4" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path></svg>',
       dashboards: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><rect x="6" y="9" width="60" height="54" rx="9" fill="#3869ef"></rect><path fill="#263aa6" d="M6 18q0-9 9-9h42q9 0 9 9v4H6Z"></path><rect x="15" y="42" width="8" height="13" rx="2" fill="#0bc6ab"></rect><rect x="26" y="34" width="8" height="21" rx="2" fill="#ffb132"></rect><rect x="37" y="29" width="8" height="26" rx="2" fill="#fc6180"></rect><circle cx="55" cy="35" r="6" fill="#fff"></circle><rect x="49" y="48" width="12" height="6" rx="3" fill="#fff"></rect></svg>',
@@ -17758,8 +17760,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               let url = ''
               let method = 'GET'
               let body = null
-              // The business base (kybernos-db) seen from the built-in CRM only: its modules, the rows of one table, a picture of a row (as a data URL, the frame
-              // has no origin of its own), a row or a saved view written; any other pinned page is answered `unknown_action`.
+              // The business base (kybernos-db) seen from the built-in CRM only: the rows of one table, what links to a row, a picture of a row (as a data URL, the frame
+              // has no origin of its own), a saved view written, a row opened in its module; any other pinned page is answered `unknown_action`.
               // A dashboard drawn by kybernos-dashboards over the rectangle the CRM keeps for it (`rect`, in the frame's own pixels): read-only, a dashboard never decides.
               if (action === 'dash:show' || action === 'dash:hide') {
                 const View = window.__KB_DASHBOARDS__ && window.__KB_DASHBOARDS__.View
@@ -17777,11 +17779,14 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                 if (crmFrameRef.current !== true) { reply(false, null, 'unknown_action'); return }
                 const q = (o) => { const u = new URLSearchParams(); for (const k of Object.keys(o)) if (typeof o[k] === 'string' && o[k] !== '') u.set(k, o[k]); return u.toString() }
                 if (action === 'db:business') url = '/kybernos-db/state'
-                else if (action === 'db:write') {
-                  // a row of the base added or changed from the CRM: create or update only (a removal stays on the Apps page, behind its confirmation)
-                  if (payload.op !== 'create' && payload.op !== 'update') { reply(false, null, 'invalid'); return }
-                  url = '/kybernos-db/write'; method = 'POST'
-                  body = { db: String(payload.db || ''), object: String(payload.object || ''), op: payload.op, ...(payload.op === 'update' ? { id: String(payload.id || '') } : {}), values: payload.values && typeof payload.values === 'object' ? payload.values : {} }
+                else if (action === 'db:links') url = '/kybernos-db/links?' + q({ db: payload.db, object: payload.object, id: payload.id })
+                else if (action === 'db:open') {
+                  // a row of another table (an order of this contact) opens in the module that shows it
+                  const seam = window.__KB_TABLES__
+                  if (!seam || typeof seam.openRow !== 'function') { reply(false, null, 'unavailable'); return }
+                  reply(true, {}, null)
+                  seam.openRow({ db: String(payload.db || ''), object: String(payload.object || ''), id: String(payload.id || '') })
+                  return
                 }
                 else if (action === 'db:view') {
                   // a saved view of the base changed from the CRM (its fields, filter, sort): the same views the Apps page shows
@@ -17794,15 +17799,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                   const v = '?v=' + String(payload.v || '').replace(/[^0-9.]/g, '').slice(0, 12)
                   Promise.all(['js', 'css'].map((x) => fetch('/kybernos-db/vendor/maplibre-gl.' + x + v, { credentials: 'same-origin' }).then((r) => { if (!r.ok) throw new Error('http_' + String(r.status)); return r.text() })))
                     .then(([js, css]) => reply(true, { js, css }, null)).catch((err) => reply(false, null, String(err && err.message ? err.message : 'network_error')))
-                  return
-                }
-                else if (action === 'db:upload') {
-                  // one file for an attachment field (a product's photos), as raw bytes: the base answers with the value to write into the row
-                  const b = payload.bytes
-                  if (!(b instanceof ArrayBuffer) || b.byteLength === 0 || b.byteLength > 26214400) { reply(false, null, 'invalid'); return }
-                  fetch('/kybernos-db/upload?' + q({ db: payload.db, object: payload.object, field: payload.field, name: String(payload.name || '').slice(0, 200), type: String(payload.type || '').slice(0, 100) }), { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/octet-stream' }, body: b })
-                    .then((r) => r.json()).then((j) => { if (j && j.ok === true) reply(true, j, null); else reply(false, null, String((j && j.error) || 'failed')) })
-                    .catch((err) => reply(false, null, String(err && err.message ? err.message : 'network_error')))
                   return
                 }
                 else if (action === 'db:file') {

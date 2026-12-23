@@ -77,7 +77,9 @@ If the person asks for something the engine refuses (a retype, a delete), say so
 - A product has one or more variants (`product_variant`). With one variant, work on the product alone: price, reference and reorder level are its own, and a variant only fills what differs.
 - The stock is **worked out** from the movements (`stock_move`) and is never written: `records_update` refuses it. Somebody counted → `stock_count` with what they found. Something was broken, lost, given or found → `stock_adjust` with a signed quantity and the person's reason; if they gave none, ask.
 - A movement is never changed nor deleted. To put a wrong one right, count again or adjust the other way, and say so.
-- A new product may carry a `stock`: it becomes its first movement. A product you create is always a draft (`status`): the person decides when it goes on sale.
+- `product_type` says what a product is: `goods` (also when blank), `service` or `combo`. Only goods have a stock: never give one to a service or a combo.
+- A combo is made of `product_combo` rows: `title` is the choice (« Drink »), `combo` the combo, `product` what can be picked, `quantity`, and `extra` if it costs more. Rows with one title are alternatives. Its price is its own `price`. No combo inside a combo.
+- A new goods product may carry a `stock`: it becomes its first movement. A product you create is always a draft (`status`): the person decides when it goes on sale.
 - A price for a time goes in `product_promo` with its two dates, never over the normal price.
 
 ## 6. Answer questions from the data

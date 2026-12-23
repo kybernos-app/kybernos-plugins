@@ -779,9 +779,10 @@ window.__ModuleLoader__.load({
 
       // ── the host ────────────────────────────────────────────────────────────────────────────────────────────────────────
       /** `{ ok, … }` always: a network failure, an unreadable answer or a refusal is an answer too. The session cookie travels with the request; a body goes as JSON. */
-      const call = async (method, path, body) => {
+      // `raw`: the body is a file, sent as it is
+      const call = async (method, path, body, raw = false) => {
         try {
-          const res = await fetch(BASE + path, { method, cache: 'no-store', credentials: 'same-origin', headers: body === undefined ? {} : { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
+          const res = await fetch(BASE + path, { method, cache: 'no-store', credentials: 'same-origin', ...(body === undefined ? { headers: {}, body: undefined } : raw ? { headers: { 'content-type': 'application/octet-stream' }, body } : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) })
           let data = null
           try { data = await res.json() } catch (e) { data = null }
           if (data !== null && typeof data === 'object' && typeof data.ok === 'boolean') return data
@@ -807,6 +808,9 @@ window.__ModuleLoader__.load({
         const code = r && r.error
         const known = {
           no_chat: kt('La conversation n’a pas pu recevoir le message. Le commentaire est gardé, réessaie dans un instant.', 'The chat could not take the message. The comment is kept, try again in a moment.'),
+          no_stock_type: kt('Un service ou un combo n’a pas de stock à lui.', 'A service or a combo has no stock of its own.'),
+          not_combo: kt('Ce produit n’est pas un combo : change d’abord son type.', 'This product is not a combo: change its type first.'),
+          nested_combo: kt('Un combo se compose de biens et de services, pas d’un autre combo.', 'A combo is made of goods and services, not of another combo.'),
           chat_gone: kt('Cette conversation n’existe plus : choisis-en une autre.', 'This chat is gone: pick another one.'),
           busy: kt('Kaby lit ce commentaire : attends sa réponse.', 'Kaby is reading this comment: wait for her answer.'),
           too_many: kt('Trop de commentaires sur cette app : supprimes-en d’abord.', 'Too many comments on this app: delete some first.'),
@@ -1346,7 +1350,7 @@ window.__ModuleLoader__.load({
         .kbtb-aud-foot .kbtb-fa{display:inline-flex;align-items:center;gap:5px;min-width:0;color:var(--dsw-alias-label-secondary);text-decoration:none}
         .kbtb-aud-foot .kbtb-fa:hover{color:var(--dsw-alias-label-primary);text-decoration:underline}
         .kbtb-dfoot{display:flex;gap:8px;justify-content:flex-end;padding-top:4px}
-        .kbtb-dfoot.split{justify-content:space-between;align-items:center;padding:12px 18px 16px;border-top:1px solid var(--dsw-alias-border-l1)}
+        .kbtb-dfoot.split .kbtb-stamp{flex:1 0 100%}.kbtb-dfoot.split{flex-wrap:wrap;justify-content:flex-start;align-items:center;padding:12px 18px 16px;border-top:1px solid var(--dsw-alias-border-l1)}
         .kbtb-stamp{color:var(--dsw-alias-label-tertiary);font-size:11.5px}
 
         .kbtb-empty{display:flex;flex-direction:column;align-items:center;gap:10px;padding:44px 20px;text-align:center;border:1px dashed var(--dsw-alias-border-l2);border-radius:16px;color:var(--dsw-alias-label-secondary)}
@@ -1467,6 +1471,26 @@ window.__ModuleLoader__.load({
         .kbtb-pfig>div+div{border-inline-start:1px solid var(--dsw-alias-border-l1)}
         .kbtb-pfig b{font-size:18px;font-weight:650;font-variant-numeric:tabular-nums}
         .kbtb-pfig span{font-size:12px;color:var(--dsw-alias-label-secondary)}
+        .kbtb-ptypes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0;padding:0;border:none}
+        .kbtb-ptypes legend{padding:0 0 5px;font-size:12px;color:var(--dsw-alias-label-secondary)}
+        .kbtb-ptypes label{position:relative;display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;cursor:pointer}
+        .kbtb-ptypes label.on{border-color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 8%,transparent)}
+        .kbtb-ptypes label:focus-within{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+        .kbtb-ptypes input{position:absolute;opacity:0;pointer-events:none}
+        .kbtb-ptypes label span{font-size:12px;color:var(--dsw-alias-label-secondary)}
+        .kbtb-combo{display:flex;flex-direction:column;gap:10px}
+        .kbtb-combo>.kbtb-btn{align-self:flex-start}
+        .kbtb-choice{padding:10px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px}
+        .kbtb-choice .kbtb-note{margin-inline-start:8px}
+        .kbtb-choice ul{margin:4px 0 0;padding:0;list-style:none}
+        .kbtb-choice li{display:flex;align-items:center;gap:8px;min-height:32px}
+        .kbtb-choice li .kbtb-ib{margin-inline-start:auto}
+        @media (max-width:640px){.kbtb-ptypes{grid-template-columns:1fr}}
+        .kbtb-files{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+        .kbtb-file{display:flex;align-items:center;gap:8px;max-width:100%}
+        .kbtb-file .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .kbtb-ticks{display:flex;flex-wrap:wrap;gap:6px 14px;max-height:160px;overflow:auto}
+        .kbtb-ticks label{display:inline-flex;align-items:center;gap:6px}
         .kbtb-pacts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
         .kbtb-pacts .kbtb-btn.on,.kbtb-actions .kbtb-btn.on{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}
         .kbtb-sform,.kbtb-pform{display:flex;flex-direction:column;gap:12px}
@@ -1731,17 +1755,20 @@ window.__ModuleLoader__.load({
       const MOD_TAB = '@modules'
       /** The Journal tab: every change of the app's rows, whoever made it. */
       const LOG_TAB = '@journal'
-      // The modules of the Applications page this plugin shows alone, each with its own tables. `any`: every app has one (the Journal).
+      // The modules of the Applications page this plugin shows alone, each with its own tables. `any`: every app has one (the Journal); `shop`: it needs the Products
+      // module; `names`: what a table is called there. Inventory shows the goods of the products as « Stock ».
       const MODULES = Object.freeze([
-        { id: 'products', label: { en: 'Products', fr: 'Produits' }, tables: ['product'], order: 10 },
-        { id: 'properties', label: { en: 'Real estate agency', fr: 'Agence immobilière' }, tables: ['property', 'lettings', 'sales'], needs: ['property'], order: 12 },
+        { id: 'products', label: { en: 'Products', fr: 'Produits' }, tables: ['product', 'product_variant'], shop: true, order: 10 },
+        { id: 'sales', label: { en: 'Sales', fr: 'Ventes' }, tables: ['orders', 'product_promo'], order: 11 },
+        { id: 'inventory', label: { en: 'Inventory', fr: 'Inventaire' }, tables: ['product', 'stock_move'], names: { product: { en: 'Stock', fr: 'Stock' } }, shop: true, order: 12 },
+        { id: 'properties', label: { en: 'Real estate agency', fr: 'Agence immobilière' }, tables: ['property', 'lettings', 'sales'], needs: ['property'], order: 13 },
         { id: 'issues', label: { en: 'Issue Tracking', fr: 'Issue Tracking' }, tables: ['bug', 'issue', 'ticket', 'improvement'], needs: ['bug', 'issue', 'ticket'], order: 14 },
         { id: 'journal', label: { en: 'Journal', fr: 'Journal' }, tables: [LOG_TAB], any: true, order: 20 },
       ])
       /** The table a module opens on in this database. */
       const firstOf = (m, d) => m.tables.find((k) => k === LOG_TAB || d.objects.some((o) => o.key === k)) || ''
       /** Whether this database holds what the module shows. */
-      const holds = (m, d) => plain(d) && typeof d.id === 'string' && Array.isArray(d.objects) && d.objects.length > 0 && (m.any === true || (m.id === 'products' ? d.objects.some(isShop) : d.objects.some((o) => (m.needs || m.tables).includes(o.key))))
+      const holds = (m, d) => plain(d) && typeof d.id === 'string' && Array.isArray(d.objects) && d.objects.length > 0 && (m.any === true || (m.shop === true ? d.objects.some(isShop) : d.objects.some((o) => (m.needs || m.tables).includes(o.key))))
       /** The way to the CRM when this app's contacts are the CRM's (one list, one screen: the CRM), else null: its Contacts tab then opens the CRM. */
       const crmOf = (d) => {
         if (!plain(d) || !Array.isArray(d.modules) || !d.modules.some((m) => m.id === 'crm' && m.state === 'active')) return null
@@ -1793,14 +1820,18 @@ window.__ModuleLoader__.load({
       // ── the Products screen: what is worked out in the page (the figures themselves come from the host, modules/stock.mjs) ──────────────────────────
       const PRODUCT = 'product'
       const VARIANT = 'product_variant'
+      const COMBO = 'product_combo'
       const MOVE = 'stock_move'
-      const SHOP_TABLES = [PRODUCT, VARIANT, 'product_promo', MOVE].join(',')
+      const SHOP_TABLES = [PRODUCT, VARIANT, 'product_promo', COMBO, MOVE].join(',')
       /** Whether this table is the products of the Products module: the ones whose stock is the total of their variants. An older products table keeps the plain table. */
       const isShop = (obj) => obj !== null && obj !== undefined && obj.key === PRODUCT && obj.fields.some((f) => f.key === 'stock' && plain(f.total) && f.total.of === VARIANT)
       const blankValue = (v) => v === null || v === undefined || v === ''
-      const toOrder = (p) => p.status !== 'draft' && p.status !== 'archived' && (p.state === 'low' || p.state === 'out')
+      const isGoods = (p) => p.type !== 'service' && p.type !== 'combo'
+      const toOrder = (p) => isGoods(p) && p.status !== 'draft' && p.status !== 'archived' && (p.state === 'low' || p.state === 'out')
       /** The stock in one chip: `{ tone, text }`. */
       const stockChip = (x) => {
+        if (x.type === 'combo') return x.state === 'out' ? { tone: 'out', text: kt('Combo en rupture', 'Combo out of stock') } : { tone: 'none', text: x.state === 'none' ? kt('Combo à composer', 'Combo to fill in') : 'Combo' }
+        if (x.state === 'free') return { tone: 'none', text: 'Service' }
         const n = blankValue(x.stock) ? '' : fmtNumber(x.stock)
         if (x.state === 'none') return { tone: 'none', text: kt('Stock à compter', 'Stock not counted') }
         if (x.state === 'out') return { tone: 'out', text: x.stock < 0 ? kt('En rupture (' + n + ')', 'Out of stock (' + n + ')') : kt('En rupture', 'Out of stock') }
@@ -1824,7 +1855,7 @@ window.__ModuleLoader__.load({
         const picks = (id) => (Array.isArray(groups[id]) ? groups[id] : [])
         const passes = (id, value) => picks(id).length === 0 || picks(id).includes(value)
         const text = (p) => foldText([p.title, p.sku, ctx.category(p)].concat(p.variants.flatMap((v) => [v.title, v.sku, v.barcode])).filter((x) => !blankValue(x)).join(' '))
-        const kept = products.filter((p) => (picks('status').length > 0 ? passes('status', p.status) : p.status !== 'archived') && passes('category', p.category) && passes('stock', p.state) &&
+        const kept = products.filter((p) => (picks('status').length > 0 ? passes('status', p.status) : p.status !== 'archived') && passes('category', p.category) && passes('type', p.type) && passes('stock', isGoods(p) ? p.state : '') &&
           (bar.fav !== true || ctx.favs[p.id] === true) && (words.length === 0 || ((t) => words.every((w) => t.includes(w)))(text(p))))
         const key = { name: (p) => foldText(p.title), price: (p) => { const l = p.variants.map((v) => v.price).filter((v) => !blankValue(v)); return l.length > 0 ? Math.min(...l) : p.price }, stock: (p) => p.stock }[bar.sort] || ((p) => ctx.modified(p.id))
         const sign = bar.dir === 'asc' ? 1 : -1
@@ -2162,9 +2193,34 @@ window.__ModuleLoader__.load({
           const n = countConditions(p.view.state.flt) + p.view.state.sorts.length
           return h(MenuButton, { p, id: 'filter', icon: 'sliders', cls: ' ghost', label: kt('Filtres et tri', 'Filters and sort'), badge: n > 0 ? String(n) : '', tip: kt('Filtres et tri', 'Filters and sort') }, h(FilterPop, { p }), h('div', { className: 'kbtb-psep' }), h(SortPop, { p }))
         }
-        const ADD_WORDS = { property: ['Nouveau bien', 'New property'], lettings: ['Nouvelle location', 'New letting'], sales: ['Nouvelle vente', 'New sale'], bug: ['Nouveau bug', 'New bug'], issue: ['Nouveau ticket', 'New issue'], ticket: ['Nouveau ticket', 'New ticket'], improvement: ['Nouvelle amélioration', 'New improvement'] }
+        const ADD_WORDS = { property: ['Nouveau bien', 'New property'], lettings: ['Nouvelle location', 'New letting'], sales: ['Nouvelle vente', 'New sale'], orders: ['Nouvelle commande', 'New order'], product_promo: ['Nouveau prix promotionnel', 'New promotional price'], product_variant: ['Nouvelle variante', 'New variant'], bug: ['Nouveau bug', 'New bug'], issue: ['Nouveau ticket', 'New issue'], ticket: ['Nouveau ticket', 'New ticket'], improvement: ['Nouvelle amélioration', 'New improvement'] }
         const ADD_TYPES = ['text', 'longtext', 'choice', 'number', 'money', 'date', 'email', 'phone', 'url', 'relation']
+        const EDIT_TYPES = ADD_TYPES.concat(['checkbox', 'multichoice', 'attachment'])
         const ADD_MAX = 9
+        const FILE_MAX = 26214400
+        /** The files of a row in its form: the first one is the picture shown everywhere; sent as they are picked, kept with the row on « Save ». */
+        const FilesInput = ({ p, field, rec, value, onChange, onError }) => {
+          const [busy, setBusy] = useState(false)
+          const send = async (list) => {
+            setBusy(true)
+            let files = value
+            for (const file of Array.from(list)) {
+              if (file.size > FILE_MAX) { onError(file.name + kt(' : 25 Mo au plus.', ': 25 MB at most.')); continue }
+              const r = await call('POST', '/upload' + qs({ db: p.db.id, object: p.obj.key, field: field.key, name: file.name, type: file.type }), file, true)
+              if (r.ok) { files = files.concat([r.file]); onChange(files) } else onError(file.name + kt(' : ', ': ') + errorText(r))
+            }
+            setBusy(false)
+          }
+          const saved = rec.values[field.key] || []
+          return h('div', { className: 'kbtb-files' },
+            value.map((f, i) => h('span', { key: f.hash + i, className: 'kbtb-file' }, isImage(f) && saved.some((x) => x.hash === f.hash) ? h(Thumb, { src: fileUrl(p.db.id, p.obj.key, rec.id, field, f), cls: 'kbtb-pth' }) : svg('clip', 14), h('span', { className: 'nm' }, f.name),
+              i === 0 ? null : h('button', { type: 'button', className: 'kbtb-ib', title: kt('Mettre en premier', 'Put first'), 'aria-label': kt('Mettre en premier : ', 'Put first: ') + f.name, onClick: () => onChange([f].concat(value.filter((x) => x !== f))) }, svg('star', 14)),
+              h('button', { type: 'button', className: 'kbtb-ib', title: kt('Retirer', 'Remove'), 'aria-label': kt('Retirer ', 'Remove ') + f.name, onClick: () => onChange(value.filter((x) => x !== f)) }, svg('x', 14)))),
+            h('label', { className: 'kbtb-btn sm' }, svg('plus', 13), busy ? kt('Envoi…', 'Sending…') : kt('Ajouter un fichier', 'Add a file'), h('input', { type: 'file', multiple: true, hidden: true, disabled: busy, 'data-kb': 'tables-edit-file', onChange: (e) => { void send(e.target.files) } })))
+        }
+        /** A value as its form holds it, and back. */
+        const typedValue = (f, v) => (f.type === 'multichoice' || f.type === 'attachment' || (f.type === 'relation' && f.many) ? (Array.isArray(v) ? v : []) : f.type === 'checkbox' ? v === true
+          : blankValue(v) ? '' : f.type === 'number' || f.type === 'money' ? kt(String(v).replace('.', ','), String(v)) : String(v))
         /** In a module shown alone (as « New product » does): adds a row by hand, its name and its first plain fields. In the Tables, Kaby adds the rows. Kaby fills in the rest, and what is protected is never asked here. */
         const AddRow = ({ p }) => {
           const [open, setOpen] = useState(false)
@@ -2174,14 +2230,15 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'tables-new', 'aria-haspopup': 'dialog', onClick: () => { p.setMenu(null); setOpen(true) } }, svg('plus', 14), label),
             open ? h(AddForm, { p, label, onClose: () => setOpen(false) }) : null)
         }
-        const AddForm = ({ p, label, onClose }) => {
+        const AddForm = ({ p, rec, label, onClose }) => {
           // a row added here starts in the first column of the board, not outside it
-          const [v, setV] = useState(() => { const f = p.obj.fields.find((x) => x.type === 'choice' && x.protection === 'normal' && p.views.some((w) => w.kind === 'board' && w.by === x.key)); return f === undefined || f.options.length === 0 ? {} : { [f.key]: f.options[0].key } })
+          const usable = (f) => f.protection === 'normal' && f.total === undefined && (rec === undefined ? ADD_TYPES : EDIT_TYPES).includes(f.type) && (f.type !== 'relation' || p.db.objects.some((o) => o.key === f.to))
+          const [v, setV] = useState(() => { if (rec !== undefined) return Object.fromEntries(p.obj.fields.filter(usable).map((f) => [f.key, typedValue(f, rec.values[f.key])])); const f = p.obj.fields.find((x) => x.type === 'choice' && x.protection === 'normal' && p.views.some((w) => w.kind === 'board' && w.by === x.key)); return f === undefined || f.options.length === 0 ? {} : { [f.key]: f.options[0].key } })
           const [err, setErr] = useState('')
           const [busy, setBusy] = useState(false)
           const [links, setLinks] = useState({})
           const title = p.obj.fields.find((f) => f.key === p.obj.title)
-          const fields = [title].concat(p.obj.fields.filter((f) => f !== title && f.protection === 'normal' && f.total === undefined && ADD_TYPES.includes(f.type) && (f.type !== 'relation' || p.db.objects.some((o) => o.key === f.to)))).slice(0, ADD_MAX)
+          const fields = [title].concat(p.obj.fields.filter((f) => f !== title && usable(f))).slice(0, rec === undefined ? ADD_MAX : undefined)
           useEffect(() => {
             let off = false
             for (const f of fields.filter((x) => x.type === 'relation')) {
@@ -2195,20 +2252,32 @@ window.__ModuleLoader__.load({
             e.preventDefault()
             const values = {}
             for (const f of fields) {
+              const held = v[f.key]
+              // only what was changed is written, so the Journal says just that
+              if (rec !== undefined && same(held, typedValue(f, rec.values[f.key]))) continue
+              if (Array.isArray(held) || typeof held === 'boolean') { values[f.key] = held; continue }
+              if (rec !== undefined && String(held).trim() === '') { values[f.key] = null; continue }
               const raw = String(v[f.key] === undefined ? '' : v[f.key]).trim()
               if (raw === '') continue
               const num = f.type === 'number' || f.type === 'money' ? typedNumber(raw) : undefined
               if (num === null) { setErr(f.label + kt(' : écris un nombre, par exemple 1200 ou 19,90.', ': write a number, for example 1200 or 19.90.')); return }
               values[f.key] = num !== undefined ? num : f.type === 'relation' && f.many ? [raw] : raw
             }
-            if (values[title.key] === undefined) { setErr(title.label + kt(' : à remplir.', ': please fill it in.')); return }
+            if (rec === undefined ? values[title.key] === undefined : values[title.key] === null) { setErr(title.label + kt(' : à remplir.', ': please fill it in.')); return }
             setBusy(true)
-            const r = await call('POST', '/write', { db: p.db.id, object: p.obj.key, op: 'create', values })
+            if (rec !== undefined && Object.keys(values).length === 0) { onClose(); return }
+            const r = await call('POST', '/write', Object.assign({ db: p.db.id, object: p.obj.key, op: rec === undefined ? 'create' : 'update', values }, rec === undefined ? {} : { id: rec.id }))
             setBusy(false)
             if (!r.ok) { setErr(errorText(r)); return }
-            onClose(); p.say(kt('Ajouté.', 'Added.')); await p.refresh(); p.openRecord(r.record.id)
+            onClose(); p.say(rec === undefined ? kt('Ajouté.', 'Added.') : kt('C’est enregistré. Tu peux annuler dans le Journal.', 'Saved. You can undo it in the Journal.')); await p.refresh(); if (rec === undefined) p.openRecord(r.record.id)
           }
+          const set = (key, x) => setV((o) => Object.assign({}, o, { [key]: x }))
+          const ticks = (f, options) => h('div', { className: 'kbtb-ticks', role: 'group', 'aria-label': f.label }, options.map((o) => h('label', { key: o[0] }, h('input', { type: 'checkbox', checked: v[f.key].includes(o[0]), onChange: (e) => set(f.key, e.target.checked ? v[f.key].concat([o[0]]) : v[f.key].filter((x) => x !== o[0])) }), o[1])))
           const input = (f, i) => {
+            if (f.type === 'checkbox') return h('input', { type: 'checkbox', checked: v[f.key], 'data-kb': 'tables-new-' + f.key, onChange: (e) => set(f.key, e.target.checked) })
+            if (f.type === 'multichoice') return ticks(f, f.options.map((o) => [o.key, o.label]))
+            if (f.type === 'attachment') return h(FilesInput, { p, field: f, rec, value: v[f.key], onChange: (x) => set(f.key, x), onError: setErr })
+            if (rec !== undefined && f.type === 'relation' && f.many) return ticks(f, (links[f.key] || []).map((o) => [o.id, o.name]))
             const base = { value: v[f.key] === undefined ? '' : v[f.key], 'data-kb': 'tables-new-' + f.key, autoFocus: i === 0, onChange: (e) => { const x = e.target.value; setV((o) => Object.assign({}, o, { [f.key]: x })) } }
             const pick = (options) => h('select', Object.assign({ className: 'kbtb-sel' }, base), h('option', { value: '' }, '—'), options.map((o) => h('option', { key: o[0], value: o[0] }, o[1])))
             if (f.type === 'choice') return pick(f.options.map((o) => [o.key, o.label]))
@@ -2218,9 +2287,9 @@ window.__ModuleLoader__.load({
           }
           return h('div', { className: 'kbtb-layer', role: 'dialog', 'aria-modal': 'true', 'aria-label': label, 'data-kb': 'tables-new-form', onKeyDown: (e) => { if (e.key === 'Escape') { stop(e); close() } } }, h('div', { className: 'kbtb-scrim', onClick: close }),
             h('form', { className: 'kbtb-dlg kbtb-pform', noValidate: true, onSubmit: save }, h('h3', null, label),
-              h('div', { className: 'kbtb-addgrid' }, fields.map((f, i) => h('div', { key: f.key, className: i === 0 || f.type === 'longtext' ? 'full' : '' }, fieldLabel(f.label + (f.type === 'money' ? ' (' + (f.currency || 'EUR') + ')' : ''), input(f, i))))),
+              h('div', { className: 'kbtb-addgrid' }, fields.map((f, i) => h('div', { key: f.key, className: i === 0 || ['longtext', 'attachment', 'multichoice'].includes(f.type) || (rec !== undefined && f.many) ? 'full' : '' }, Array.isArray(v[f.key]) ? h('div', { className: 'kbtb-fl' }, h('span', null, f.label), input(f, i)) : fieldLabel(f.label + (f.type === 'money' ? ' (' + (f.currency || 'EUR') + ')' : ''), input(f, i))))),
               h(FormError, { text: err }),
-              h('div', { className: 'kbtb-acts' }, h('button', { type: 'button', className: 'kbtb-btn', onClick: close }, kt('Annuler', 'Cancel')), h('button', { type: 'submit', className: 'kbtb-btn primary', disabled: busy, 'data-kb': 'tables-new-save' }, kt('Ajouter', 'Add')))))
+              h('div', { className: 'kbtb-acts' }, h('button', { type: 'button', className: 'kbtb-btn', onClick: close }, kt('Annuler', 'Cancel')), h('button', { type: 'submit', className: 'kbtb-btn primary', disabled: busy, 'data-kb': 'tables-new-save' }, rec === undefined ? kt('Ajouter', 'Add') : kt('Enregistrer', 'Save')))))
         }
         const Bar = ({ p }) => {
           const kindOf = p.view.kind
@@ -2228,7 +2297,7 @@ window.__ModuleLoader__.load({
             h(MenuButton, { p, id: 'views', icon: 'table', label: kt('Vues', 'Views'), badge: p.views.length > 1 ? String(p.views.length) : '', tip: kt('Toutes les vues', 'All views') }, h(ViewsPop, { p })),
             kindOf === 'calendar' ? null : h(MenuButton, { p, id: 'fields', icon: 'eye', label: kt('Champs', 'Fields'), badge: p.view.state.hidden.length ? String(p.view.state.hidden.length) : '', tip: kt('Choisir les champs que tu vois', 'Choose which fields you see') }, h(FieldsPop, { p })),
             h(TableMenu, { p }),
-            p.db.published || !p.solo ? null : h(AddRow, { key: p.obj.key, p }))
+            p.db.published || !p.solo || p.obj.log === true ? null : h(AddRow, { key: p.obj.key, p }))
         }
 
         // ── the four views ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -3122,6 +3191,8 @@ window.__ModuleLoader__.load({
         const Drawer = ({ p }) => {
           const d = p.drawer
           const rec = p.all.find((r) => r.id === d.id)
+          // a row of a table of another module (a contact) is changed there; a line of a log, nowhere
+          const byHand = p.solo && p.solo.tables.includes(p.obj.key) && !p.db.published && p.obj.log !== true
           const ordered = [p.obj.fields.find((f) => f.key === p.obj.title)].concat(p.obj.fields.filter((f) => f.key !== p.obj.title))
           const closeBtn = h('button', { type: 'button', className: 'kbtb-ib', 'data-kb': 'tables-drawer-close', 'aria-label': kt('Fermer', 'Close'), onClick: p.closeDrawer }, svg('x', 16))
           const trail = Array.isArray(d.trail) ? d.trail : []
@@ -3140,7 +3211,8 @@ window.__ModuleLoader__.load({
             h(RowHistory, { p, id: rec.id }),
             h('div', { className: 'kbtb-dfoot split' },
               h('span', { className: 'kbtb-stamp' }, kt('Créée le ', 'Created ') + fmtStamp(rec.created.at), h('br'), kt('Modifiée le ', 'Modified ') + fmtStamp(rec.modified.at)),
-              p.solo && !p.db.published ? h(RowDelete, { key: rec.id, p, id: rec.id }) : null,
+              byHand ? h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'tables-drawer-edit', 'aria-haspopup': 'dialog', onClick: () => p.editRow(rec.id) }, kt('Modifier', 'Edit')) : null,
+              byHand ? h(RowDelete, { key: rec.id, p, id: rec.id }) : null,
               h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'tables-drawer-ask', onClick: () => p.askKaby() }, svg('sparkle', 14), kt('Demander à Kaby', 'Ask Kaby'))))
         }
 
@@ -3328,12 +3400,13 @@ window.__ModuleLoader__.load({
               tile || null, h('h1', { className: 'kb6-title' }, title), pill || null, help(sub ? { lead: sub, title } : null)),
             subFallback('kb8-sub', sub)),
           actions || null)
+        const tabName = (m, o) => { const n = (m.names || {})[o.key]; return n === undefined ? o.label : n[kt('fr', 'en')] }
         const Tabs = ({ p }) => {
           if (!p.solo) return h(AllTabs, { p })
           const own = p.db.objects.filter((o) => p.solo.tables.includes(o.key))
           if (own.length < 2 && (p.obj === null || p.solo.tables.includes(p.obj.key))) return null // a row of another table was followed: the tab is the way back
           return h('div', { className: 'kbtb-tabs kbtb-tabs2', role: 'tablist', 'aria-label': p.solo.label[kt('fr', 'en')], 'data-kb': 'tables-tabs' },
-            own.map((o) => h('button', { key: o.key, type: 'button', role: 'tab', className: 'kbtb-tab', 'aria-selected': p.obj !== null && o.key === p.obj.key ? 'true' : 'false', 'data-kb': 'tables-tab', 'data-object': o.key, onClick: () => p.openTable(o.key) }, o.label)))
+            own.map((o) => h('button', { key: o.key, type: 'button', role: 'tab', className: 'kbtb-tab', 'aria-selected': p.obj !== null && o.key === p.obj.key ? 'true' : 'false', 'data-kb': 'tables-tab', 'data-object': o.key, onClick: () => p.openTable(o.key) }, tabName(p.solo, o))))
         }
         const AllTabs = ({ p }) => h('div', { className: 'kbtb-tabs kbtb-tabs2', role: 'tablist', 'aria-label': kt('Tables', 'Tables'), 'data-kb': 'tables-tabs' },
           p.db.objects.map((o) => crmOf(p.db) !== null && crmKeys(p.db).includes(o.key) && (p.obj === null || p.obj.key !== o.key) // a linked contact was followed: its table is on screen, its tab too
@@ -3510,14 +3583,15 @@ window.__ModuleLoader__.load({
         const ProductsView = ({ p }) => {
           const st = p.products
           const useBar = p.toolbarKit !== null && typeof p.toolbarKit.useToolbarState === 'function' ? p.toolbarKit.useToolbarState : plainToolbarState
-          const [bar, setBar] = useBar('products', PLAIN_BAR)
+          const stockOnly = p.solo !== null && p.solo !== undefined && p.solo.id === 'inventory'
+          const [bar, setBar] = useBar(stockOnly ? 'inventory' : 'products', stockOnly ? Object.assign({}, PLAIN_BAR, { sort: 'name', dir: 'asc', viewMode: 'list' }) : PLAIN_BAR)
           const [favs, setFavs] = useState(readFavs)
           const [limit, setLimit] = useState(PAGE_STEP)
           const [adding, setAdding] = useState(false)
-          return h(ProductsScreen, { p, st, bar, setBar, favs, limit, more: () => setLimit((n) => n + PAGE_STEP), adding, setAdding,
+          return h(ProductsScreen, { p, stockOnly, st: stockOnly ? Object.assign({}, st, { products: st.products.filter(isGoods) }) : st, bar, setBar, favs, limit, more: () => setLimit((n) => n + PAGE_STEP), adding, setAdding,
             toggleFav: (id) => { const next = Object.assign({}, favs); if (next[id] === true) delete next[id]; else next[id] = true; setFavs(next); try { localStorage.setItem(FAV_KEY, JSON.stringify(next)) } catch (e) { /* private mode: kept until the page closes */ } } })
         }
-        const ProductsScreen = ({ p, st, bar, setBar, favs, toggleFav, limit, more, adding, setAdding }) => {
+        const ProductsScreen = ({ p, stockOnly, st, bar, setBar, favs, toggleFav, limit, more, adding, setAdding }) => {
           const fieldOf = (key) => p.obj.fields.find((f) => f.key === key)
           const money = moneyField(p)
           const catField = fieldOf('category')
@@ -3529,11 +3603,12 @@ window.__ModuleLoader__.load({
           const count = (fn) => st.products.filter(fn).length
           const optionsOf = (key) => (fieldOf(key) === undefined ? [] : (fieldOf(key).options || []).map((o) => ({ id: o.key, label: o.label, count: count((x) => x[key] === o.key) })))
           const groups = [{ id: 'category', label: fieldOf('category') ? fieldOf('category').label : '', options: optionsOf('category').filter((o) => o.count > 0) }, { id: 'status', label: fieldOf('status') ? fieldOf('status').label : '', options: optionsOf('status') },
+            ...(fieldOf('product_type') === undefined || stockOnly ? [] : [{ id: 'type', label: fieldOf('product_type').label, options: typeOptions(fieldOf('product_type')).map((o) => ({ id: o.key, label: o.label, count: count((x) => x.type === o.key) })) }]),
             { id: 'stock', label: kt('Stock', 'Stock'), options: [['ok', kt('En stock', 'In stock')], ['low', kt('Stock bas', 'Low stock')], ['out', kt('En rupture', 'Out of stock')], ['none', kt('À compter', 'Not counted')]].map(([id, label]) => ({ id, label, count: count((x) => x.state === id) })) }]
           const picked = plain(bar.groups) ? bar.groups : {}
           const narrowed = bar.query.trim() !== '' || bar.fav === true || Object.keys(picked).length > 0
           const placeholder = kt('Nom, référence ou code-barres', 'Name, reference or barcode')
-          const add = p.db.published ? null : h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'product-new', onClick: () => setAdding(true) }, svg('plus', 14), kt('Nouveau produit', 'New product'))
+          const add = p.db.published || stockOnly ? null : h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'product-new', onClick: () => setAdding(true) }, svg('plus', 14), kt('Nouveau produit', 'New product'))
           const trailing = h('div', { className: 'kbtb-shopact' }, h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'product-grid', title: kt('Toutes les colonnes, les vues enregistrées et leurs filtres', 'Every column, the saved views and their filters'), onClick: () => p.setPlainTable(true) }, svg('table', 14), kt('Table complète', 'Full table')), add)
           const drawBar = p.toolbarKit !== null
             ? h(p.toolbarKit.KbToolbar, { page: true, viewLabels: true, state: bar, onUpdate: setBar, searchPlaceholder: placeholder, views: ['cards', 'list'], facets: { groups }, trailing,
@@ -3545,16 +3620,16 @@ window.__ModuleLoader__.load({
           const on = (x) => p.drawer !== null && p.drawer.id === x.id
           const list = bar.viewMode === 'list'
             ? h('div', { className: 'kbtb-tblwrap' }, h('table', { className: 'kbtb-tbl kbtb-ptbl', 'data-kb': 'products-list' },
-              h('thead', null, h('tr', null, [kt('Produit', 'Product'), kt('Référence', 'Reference'), kt('Stock', 'Stock'), kt('Prix', 'Price')].map((t, i) => h('th', { key: i, className: i === 3 ? 'num' : '' }, t)))),
+              h('thead', null, h('tr', null, [kt('Produit', 'Product'), kt('Référence', 'Reference'), kt('Stock', 'Stock'), stockOnly ? kt('Seuil', 'Reorder at') : kt('Prix', 'Price')].map((t, i) => h('th', { key: i, className: i === 3 ? 'num' : '' }, t)))),
               h('tbody', null, shown.map((x) => h('tr', { key: x.id, ...mark(PRODUCT, x.id), className: on(x) ? 'sel' : '', onClick: () => p.openRecord(x.id) },
                 h('td', { className: 'ti' }, h('span', { className: 'kbtb-pn' }, h(Cover, { p, product: x, cls: 'kbtb-pth' }), h('button', { type: 'button', 'data-kb': 'product-open', 'data-id': x.id, onClick: (e) => { stop(e); p.openRecord(x.id) } }, x.title), h(StatusChip, { p, product: x }))),
-                h('td', mark(PRODUCT, x.id, 'sku'), blankValue(x.sku) ? h('span', { className: 'kbtb-nil' }, '—') : x.sku), h('td', mark(PRODUCT, x.id, 'stock'), h(Chip, { x })), h('td', { ...mark(PRODUCT, x.id, 'price'), className: 'num' }, price(x)))))))
+                h('td', mark(PRODUCT, x.id, 'sku'), blankValue(x.sku) ? h('span', { className: 'kbtb-nil' }, '—') : x.sku), h('td', mark(PRODUCT, x.id, 'stock'), h(Chip, { x })), h('td', { ...mark(PRODUCT, x.id, stockOnly ? 'reorder_at' : 'price'), className: 'num' }, stockOnly ? (blankValue(x.reorder_at) ? '—' : fmtNumber(x.reorder_at)) : price(x)))))))
             : h('div', { className: 'kbtb-pgrid', 'data-kb': 'products-cards' }, shown.map((x) => h('div', { key: x.id, ...mark(PRODUCT, x.id), className: 'kbtb-pcard' + (on(x) ? ' sel' : '') },
               h('button', { type: 'button', className: 'kbtb-popen', 'data-kb': 'product-open', 'data-id': x.id, onClick: () => p.openRecord(x.id) },
                 h(Cover, { p, product: x, cls: 'kbtb-pimg' }),
                 h('span', { className: 'kbtb-pbody' }, h('b', null, x.title), price(x), h('span', { className: 'kbtb-opts' }, h(Chip, { x }), h(StatusChip, { p, product: x })))),
               star(x))))
-          return h('section', { className: 'kbtb-prods', 'data-kb': 'products', 'aria-label': p.obj.label },
+          return h('section', { className: 'kbtb-prods', 'data-kb': stockOnly ? 'inventory' : 'products', 'aria-label': stockOnly ? kt('Stock', 'Stock') : p.obj.label },
             h('div', { className: 'kbtb-tbrow' }, drawBar),
             st.status === 'error' ? h('div', { className: 'kbtb-banner warn', role: 'alert' }, svg('alert', 16), h('span', { className: 'sp' }, errorText(st.error))) : null,
             low.length > 0 && !narrowed ? h('div', { className: 'kbtb-banner', 'data-kb': 'products-low' }, svg('alert', 16), h('span', { className: 'sp' }, h('b', null, kt(low.length + (low.length === 1 ? ' produit à réapprovisionner' : ' produits à réapprovisionner'), low.length + (low.length === 1 ? ' product to restock' : ' products to restock')))),
@@ -3569,8 +3644,11 @@ window.__ModuleLoader__.load({
         }
         const fieldLabel = (label, input) => h('label', { className: 'kbtb-fl' }, h('span', null, label), input)
         const FormError = ({ text }) => (text === '' ? null : h('p', { className: 'kbtb-ferr', role: 'alert', 'data-kb': 'product-error' }, text))
+        const TYPE_WORDS = () => ({ goods: kt('Un objet, avec un stock', 'An object, with a stock'), service: kt('Un travail, sans stock', 'Work, without a stock'), combo: kt('Plusieurs produits à un seul prix', 'Several products at one price') })
+        const typeOptions = (f) => f.options.filter((o) => ['goods', 'service', 'combo'].includes(o.key))
         const NewProduct = ({ p, catField, money, onClose }) => {
-          const [v, setV] = useState({ title: '', category: '', price: '' })
+          const [v, setV] = useState({ title: '', category: '', price: '', type: 'goods' })
+          const typeField = p.obj.fields.find((f) => f.key === 'product_type')
           const [err, setErr] = useState('')
           const [busy, setBusy] = useState(false)
           const put = (k) => (e) => { const x = e.target.value; setV((o) => Object.assign({}, o, { [k]: x })) }
@@ -3580,7 +3658,7 @@ window.__ModuleLoader__.load({
             if (v.title.trim() === '') { setErr(kt('Donne un nom au produit.', 'Give the product a name.')); return }
             if (v.price.trim() !== '' && (price === null || price < 0)) { setErr(kt('Écris le prix en chiffres, par exemple 19,90.', 'Write the price as a number, for example 19.90.')); return }
             setBusy(true)
-            const r = await call('POST', '/write', { db: p.db.id, object: PRODUCT, op: 'create', values: Object.assign({ title: v.title.trim(), status: 'draft' }, price === null ? {} : { price }, v.category === '' ? {} : { category: v.category }) })
+            const r = await call('POST', '/write', { db: p.db.id, object: PRODUCT, op: 'create', values: Object.assign({ title: v.title.trim(), status: 'draft' }, price === null ? {} : { price }, v.category === '' ? {} : { category: v.category }, typeField === undefined ? {} : { product_type: v.type }) })
             setBusy(false)
             if (!r.ok) { setErr(errorText(r)); return }
             onClose(); p.say(kt('Produit ajouté en brouillon.', 'Product added as a draft.')); await p.refresh(); p.openRecord(r.record.id)
@@ -3589,6 +3667,8 @@ window.__ModuleLoader__.load({
           return h('div', { className: 'kbtb-layer', role: 'dialog', 'aria-modal': 'true', 'aria-label': kt('Nouveau produit', 'New product'), onKeyDown: (e) => { if (e.key === 'Escape') { stop(e); close() } } }, h('div', { className: 'kbtb-scrim', onClick: close }),
             h('form', { className: 'kbtb-dlg kbtb-pform', onSubmit: save }, h('h3', null, kt('Nouveau produit', 'New product')),
               fieldLabel(kt('Nom', 'Name'), h('input', { className: 'kbtb-inp', autoFocus: true, value: v.title, onChange: put('title'), 'data-kb': 'product-new-name' })),
+              typeField === undefined ? null : h('fieldset', { className: 'kbtb-ptypes', 'data-kb': 'product-new-type' }, h('legend', null, typeField.label), typeOptions(typeField).map((o) => h('label', { key: o.key, className: v.type === o.key ? 'on' : '' },
+                h('input', { type: 'radio', name: 'kbtb-ptype', value: o.key, checked: v.type === o.key, onChange: put('type') }), h('b', null, o.label), h('span', null, TYPE_WORDS()[o.key])))),
               h('div', { className: 'kbtb-two' },
                 catField !== undefined ? fieldLabel(catField.label, h('select', { className: 'kbtb-sel', value: v.category, onChange: put('category') }, h('option', { value: '' }, kt('Sans catégorie', 'No category')), catField.options.map((o) => h('option', { key: o.key, value: o.key }, o.label)))) : null,
                 fieldLabel(kt('Prix TTC', 'Price incl. VAT') + ' (' + (money.currency || 'EUR') + ')', h('input', { className: 'kbtb-inp', inputMode: 'decimal', value: v.price, onChange: put('price') }))),
@@ -3701,7 +3781,7 @@ window.__ModuleLoader__.load({
           }
           return h('section', { className: 'kbtb-rowlog kbtb-plog', 'data-kb': 'product-history' }, h('h4', { className: 'kbtb-lft' }, svg('clock', 12), kt('Historique', 'History')), h(LogList, { p, state, bare: true, draw, empty: kt('Aucun changement pour l’instant.', 'No change yet.') }))
         }
-        const SHEET_KEYS = ['title', 'photo', 'price', 'status', 'stock', 'sku', 'category']
+        const SHEET_KEYS = ['title', 'product_type', 'photo', 'price', 'status', 'stock', 'sku', 'category']
         const ProductSheet = ({ p }) => {
           const st = p.products
           const [act, setAct] = useState(null)
@@ -3722,6 +3802,65 @@ window.__ModuleLoader__.load({
           return h(ProductCard, { p, product, waiting: st.status === 'loading' || (p.rec.status === 'ok' && p.all.some((r) => r.id === p.drawer.id) && product === undefined && st.status !== 'error'), act, setAct: (a) => { setAct(a); setError('') }, pick, setPick, busy, error, move,
             history: product === undefined ? null : h(ProductHistory, { p, product, onMove: move, busy }) })
         }
+        /** What a product is, changed on the spot. Its movements stay: a stock comes back with the type « goods ». */
+        const TypeForm = ({ p, product, field }) => {
+          const [busy, setBusy] = useState(false)
+          const put = async (to) => {
+            const was = product.product_type
+            const write = (x) => call('POST', '/write', { db: p.db.id, object: PRODUCT, op: 'update', id: product.id, values: { product_type: x } })
+            setBusy(true)
+            const r = await write(to)
+            setBusy(false)
+            if (!r.ok) { p.say(errorText(r)); return }
+            p.say(kt('C’est enregistré.', 'Saved.'), { label: kt('Annuler', 'Undo'), run: async () => { const b = await write(blankValue(was) ? null : was); if (!b.ok) p.say(errorText(b)); p.refresh() } })
+            p.refresh()
+          }
+          return fieldLabel(field.label, h('select', { className: 'kbtb-sel', value: product.type, disabled: busy, 'data-kb': 'product-type', onChange: (e) => { void put(e.target.value) } }, typeOptions(field).map((o) => h('option', { key: o.key, value: o.key }, o.label))))
+        }
+        /** What a combo is made of: choices (« Drink »), each with the products the customer picks one from. */
+        const ComboContent = ({ p, product, money }) => {
+          const BLANK = { title: '', product: '', quantity: '1', extra: '' }
+          const [v, setV] = useState(null)
+          const [err, setErr] = useState('')
+          const [busy, setBusy] = useState(false)
+          const put = (k) => (e) => { const x = e.target.value; setV((o) => Object.assign({}, o, { [k]: x })) }
+          const parts = p.products.products.filter((x) => x.type !== 'combo' && x.status !== 'archived').sort((a, b) => String(a.title).localeCompare(String(b.title)))
+          const send = async (body) => { setBusy(true); const r = await call('POST', '/write', Object.assign({ db: p.db.id, object: COMBO }, body)); setBusy(false); return r }
+          const take = async (o) => { const r = await send({ op: 'delete', id: o.id }); if (!r.ok) p.say(errorText(r)); p.refresh() }
+          const save = async (e) => {
+            e.preventDefault()
+            const quantity = typedNumber(v.quantity)
+            const extra = v.extra.trim() === '' ? null : typedNumber(v.extra)
+            if (v.product === '') { setErr(kt('Choisis un produit.', 'Pick a product.')); return }
+            if (quantity === null || quantity <= 0) { setErr(kt('Écris une quantité.', 'Write a quantity.')); return }
+            if (v.extra.trim() !== '' && (extra === null || extra < 0)) { setErr(kt('Écris le supplément en chiffres, par exemple 1,50.', 'Write the extra price as a number, for example 1.50.')); return }
+            const title = v.title.trim() !== '' ? v.title.trim() : parts.find((x) => x.id === v.product).title
+            const r = await send({ op: 'create', values: Object.assign({ title, combo: product.id, product: v.product, quantity }, extra === null ? {} : { extra }) })
+            if (!r.ok) { setErr(errorText(r)); return }
+            setErr(''); setV(Object.assign({}, BLANK, { title })); p.refresh()
+          }
+          const list = 'kbtb-choices-' + product.id
+          return h('section', { className: 'kbtb-combo', 'data-kb': 'product-combo' }, h('h4', { className: 'kbtb-lft' }, svg('nodes', 12), kt('Dans le combo', 'In the combo')),
+            product.choices.length === 0 ? h('p', { className: 'kbtb-note' }, kt('Ajoute les choix du combo, par exemple « Boisson » avec un café et un thé : le client en prend un.', 'Add the choices of the combo, for example “Drink” with a coffee and a tea: the customer picks one.')) : null,
+            product.choices.map((c) => h('div', { key: c.title, className: 'kbtb-choice', 'data-kb': 'combo-choice' }, h('b', null, c.title),
+              c.options.length > 1 ? h('span', { className: 'kbtb-note faint' }, kt('un au choix', 'pick one')) : null,
+              h('ul', null, c.options.map((o) => h('li', { key: o.id, ...mark(COMBO, o.id) },
+                h('button', { type: 'button', className: 'kbtb-link flat', onClick: () => p.openLinked(PRODUCT, o.product) }, (o.quantity === 1 ? '' : fmtNumber(o.quantity) + ' × ') + o.title),
+                blankValue(o.extra) || o.extra === 0 ? null : h('span', { className: 'kbtb-note' }, '+ ' + fmtMoney(money, o.extra)),
+                o.out ? h('span', { className: 'kbtb-sk out' }, kt('En rupture', 'Out of stock')) : null,
+                p.db.published ? null : h('button', { type: 'button', className: 'kbtb-ib', disabled: busy, 'data-kb': 'combo-remove', 'aria-label': kt('Retirer ', 'Remove ') + o.title, title: kt('Retirer', 'Remove'), onClick: () => { void take(o) } }, svg('x', 14))))))),
+            p.db.published ? null : v === null ? h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'combo-add', onClick: () => setV(BLANK) }, svg('plus', 14), kt('Ajouter un choix', 'Add a choice'))
+              : h('form', { className: 'kbtb-sform', onSubmit: save, 'data-kb': 'combo-form' },
+                h('div', { className: 'kbtb-two' },
+                  fieldLabel(kt('Choix', 'Choice'), h('input', { className: 'kbtb-inp', list, value: v.title, placeholder: kt('Boisson', 'Drink'), 'data-kb': 'combo-title', onChange: put('title') })),
+                  fieldLabel(kt('Produit', 'Product'), h('select', { className: 'kbtb-sel', value: v.product, 'data-kb': 'combo-product', onChange: put('product') }, h('option', { value: '' }, '—'), parts.map((x) => h('option', { key: x.id, value: x.id }, x.title))))),
+                h('datalist', { id: list }, product.choices.map((c) => h('option', { key: c.title, value: c.title }))),
+                h('div', { className: 'kbtb-two' },
+                  fieldLabel(kt('Quantité', 'Quantity'), h('input', { className: 'kbtb-inp', inputMode: 'decimal', value: v.quantity, onChange: put('quantity') })),
+                  fieldLabel(kt('Supplément', 'Extra price') + ' (' + (money.currency || 'EUR') + ')', h('input', { className: 'kbtb-inp', inputMode: 'decimal', value: v.extra, onChange: put('extra') }))),
+                h(FormError, { text: err }),
+                h('div', { className: 'kbtb-acts' }, h('button', { type: 'button', className: 'kbtb-btn', onClick: () => { setV(null); setErr('') } }, kt('Fermer', 'Close')), h('button', { type: 'submit', className: 'kbtb-btn primary', disabled: busy, 'data-kb': 'combo-save' }, kt('Ajouter', 'Add')))))
+        }
         const askProductText = (p, product) => kt('Sur la page Apps, dans mon app « ' + p.db.name + ' » (base ' + p.db.id + '), pour le produit « ' + product.title + ' » (id ' + product.id + ') : ', 'On the Apps page, in my app “' + p.db.name + '” (database ' + p.db.id + '), for the product “' + product.title + '” (id ' + product.id + '): ')
         const ProductCard = ({ p, product, waiting, act, setAct, pick, setPick, busy, error, move, history }) => {
           const trail = Array.isArray(p.drawer.trail) ? p.drawer.trail : []
@@ -3741,23 +3880,28 @@ window.__ModuleLoader__.load({
           const figure = (value, label, hook) => h('div', { 'data-kb': hook }, h('b', null, value), h('span', null, label))
           const actBtn = (id, icon, label) => h('button', { type: 'button', className: 'kbtb-btn' + (act === id ? ' on' : ''), 'aria-pressed': act === id ? 'true' : 'false', 'data-kb': 'product-' + id + '-open', onClick: () => setAct(act === id ? null : id) }, svg(icon, 14), label)
           const promo = variant === undefined ? null : variant.promo
+          const goods = isGoods(product)
+          const typeField = p.obj.fields.find((f) => f.key === 'product_type')
+          const stockOnly = p.solo !== null && p.solo !== undefined && p.solo.id === 'inventory'
           return h('aside', { ...mark(PRODUCT, product.id), className: 'kbtb-drawer kbtb-psheet', 'data-kb': 'product-sheet', 'aria-label': product.title },
             head(product.title),
             h('div', { className: 'kbtb-pscroll' },
               h(Cover, { p, product, cls: 'kbtb-pcover' }),
               h('div', { className: 'kbtb-prow' }, h('span', { className: 'kbtb-note' }, line), h('span', { className: 'kbtb-opts' }, h(Chip, { x: product }), h(StatusChip, { p, product }))),
               many ? h('div', { className: 'kbtb-pvars', role: 'group', 'aria-label': kt('Variantes', 'Variants'), 'data-kb': 'product-variants' }, variants.map((v) => h('button', { key: v.id, ...mark(VARIANT, v.id), type: 'button', className: 'kbtb-pvar' + (v.id === variant.id ? ' on' : ''), 'aria-pressed': v.id === variant.id ? 'true' : 'false', 'data-kb': 'product-variant', 'data-id': v.id, onClick: () => { setPick(v.id); setAct(null) } },
-                h('b', null, v.title), h('span', null, blankValue(v.price) ? '—' : fmtMoney(money, v.price)), h(Chip, { x: v })))) : null,
-              variant === undefined ? null : h('div', { className: 'kbtb-pfig' },
+                h('b', null, v.title), h('span', null, blankValue(v.price) ? '—' : fmtMoney(money, v.price)), goods ? h(Chip, { x: v }) : null))) : null,
+              variant === undefined || !goods ? null : h('div', { className: 'kbtb-pfig' },
                 figure(blankValue(variant.stock) ? '—' : fmtNumber(variant.stock), kt('En stock', 'In stock'), 'product-figure-stock'),
                 figure(blankValue(variant.reorder_at) ? '—' : fmtNumber(variant.reorder_at), kt('Seuil', 'Reorder at')),
                 figure(variant.margin === null ? '—' : variant.margin.percent === null ? fmtMoney(money, variant.margin.amount) : fmtNumber(variant.margin.percent) + ' %', kt('Marge', 'Margin'), 'product-margin')),
-              p.db.published || variant === undefined ? null : h('div', { className: 'kbtb-pacts' }, actBtn('count', 'check', kt('Compter', 'Count')), actBtn('adjust', 'sort', kt('Ajuster', 'Adjust'))),
-              act !== null && variant !== undefined ? h(StockForm, { key: act + variant.id, op: act, product, variant, busy, error, onSend: (body) => move(Object.assign({ variant: variant.id }, body)) }) : null,
+              p.db.published || variant === undefined || !goods ? null : h('div', { className: 'kbtb-pacts' }, actBtn('count', 'check', kt('Compter', 'Count')), actBtn('adjust', 'sort', kt('Ajuster', 'Adjust'))),
+              act !== null && variant !== undefined && goods ? h(StockForm, { key: act + variant.id, op: act, product, variant, busy, error, onSend: (body) => move(Object.assign({ variant: variant.id }, body)) }) : null,
               promo !== null ? h('p', { className: 'kbtb-note', 'data-kb': 'product-promo' }, kt('En promotion à ', 'On promotion at ') + fmtMoney(money, variant.price) + (blankValue(promo.ends) ? '' : kt(' jusqu’au ', ' until ') + fmtDate(promo.ends)) + kt(' : ', ': ') + promo.title) : null,
-              p.db.published ? null : h(PriceForm, { p, product, variant, onSaved: p.refresh }),
+              product.type === 'combo' && product.choices !== undefined ? h(ComboContent, { p, product, money }) : null,
+              p.db.published || stockOnly ? null : h(PriceForm, { p, product, variant, onSaved: p.refresh }),
+              p.db.published || stockOnly || typeField === undefined ? null : h(TypeForm, { p, product, field: typeField }),
               others.length > 0 ? h('details', { className: 'kbtb-pmore', 'data-kb': 'product-details' }, h('summary', null, kt('Détails', 'Details')), h('div', { className: 'kbtb-dfields' }, others.map((f) => h(FieldRow, { key: f.key, field: f, rec, p })))) : null,
-              h(LinkedFrom, { p, id: product.id, skip: [VARIANT, MOVE] }),
+              h(LinkedFrom, { p, id: product.id, skip: product.type === 'combo' ? [VARIANT, MOVE, COMBO] : [VARIANT, MOVE] }),
               history),
             h('div', { className: 'kbtb-dfoot' }, h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'product-ask', onClick: () => p.askKaby(askProductText(p, product)) }, svg('sparkle', 14), kt('Demander à Kaby', 'Ask Kaby'))))
         }
@@ -4182,7 +4326,9 @@ window.__ModuleLoader__.load({
           const [menu, setMenu] = useState(null)
           const [, setDrafts] = useState({})
           const [work, setWork] = useState(null)
-          const [drawer, setDrawer] = useState(null)
+          const [editing, setEditing] = useState('') // the row changed by hand, over the page
+          // a row asked for by another page is opened once, then forgotten
+          const [drawer, setDrawer] = useState(() => { try { const s = JSON.parse(localStorage.getItem(SEL_KEY) || 'null'); if (plain(s) && typeof s.row === 'string') { const { row, ...rest } = s; writeSel(rest); return { id: row } } } catch (e) { /* no row asked for */ } return null })
           const [newApp, setNewApp] = useState(false)
           const [fold, setFold] = useState(false)
           const [dialog, setDialog] = useState(null)
@@ -4666,7 +4812,7 @@ window.__ModuleLoader__.load({
             setMenu, setFlt, editView, sortBy, filterBy, clearAll, selectView, askKaby, say,
             favView: (id) => updateView(id, (v) => { v.fav = !v.fav; return v }, true),
             setPlainTable: (on) => { setMenu(null); choose({ plainShop: on }) },
-            openRecord, openLinked, goBack, openTable, openApp, openModule, solo, goGallery, newApp: startNew, closeDrawer: () => setDrawer(null),
+            editRow: setEditing, openRecord, openLinked, goBack, openTable, openApp, openModule, solo, goGallery, newApp: startNew, closeDrawer: () => setDrawer(null),
             confirmArchive, confirmDelete, restoreApp, restoreTable, setModule, closeDialog: () => setDialog(null), runDialog, openTemplate, setTemplateOpt,
             hosting: data.hosting, syncBusy, openPublish, retryPublish, pickHost, orderComputer, openUnpublish, startForget, openWeb, refreshNow,
             setMonth: (id, ym) => setMonths((m) => Object.assign({}, m, { [id]: ym })),
@@ -4751,10 +4897,11 @@ window.__ModuleLoader__.load({
                 inTable && drawer !== null ? h(shop ? ProductSheet : Drawer, { key: drawer.id, p }) : null)),
             comments.on && kaby !== null ? h(KabyParts, { p, c: comments, kit: kaby, wrap: wrapRef }) : null,
             h(Dialogs, { p }),
+            inTable && editing !== '' && p.all.some((r) => r.id === editing) ? h(AddForm, { key: editing, p, rec: p.all.find((r) => r.id === editing), label: kt('Modifier', 'Edit'), onClose: () => setEditing('') }) : null,
             toast !== null ? h('div', { className: 'kbtb-toast', role: 'status', 'data-kb': 'tables-toast', key: toast.id }, svg('check', 15), h('span', null, toast.text), toast.action ? h('button', { type: 'button', className: 'kbtb-tact', 'data-kb': 'tables-toast-action', onClick: () => { const run = toast.action.run; setToast(null); run() } }, toast.action.label) : null) : null)
         }
         // the pieces, handed out for the tests (they render each one in a state the page takes a while to reach)
-        Page.parts = { KabyParts, ProductsScreen, ProductCard, ProductLog, StockForm, PriceForm, NewProduct, JournalView, LogLine, RowHistory, LiveStrip, LinkStrip, LiveDialog, LiveStatus, PubPill, PublishedNote, PublishDialog, HostPicker, WhereBlock, UnpublishDialog, Bar, ViewSwitch, Narrow, AddForm, AppHead, MenuButton, ActionMenu, TableMenu, ViewsPop, FieldsPop, FilterPop, SortPop, ValueCell, TableView, BoardView, CardsView, CalendarView, GeoView, MapSwitch, RealMap, MapView, Chips, Drawer, FieldRow, Empty, Gallery, AppCard, ArchivedCard, NewApp, TemplateCard, AppHeader, AppMenu, Tabs, RelationsView, ModulesView, AppDialog, TemplateDialog, Dialogs, Cell, Opt, LinkChips, LinkedFrom, LinkedGroups, LinkMap, Thumb, FileChips, FileDetail, AudioFile }
+        Page.parts = { KabyParts, ProductsScreen, ProductCard, ProductLog, StockForm, PriceForm, NewProduct, ComboContent, TypeForm, JournalView, LogLine, RowHistory, LiveStrip, LinkStrip, LiveDialog, LiveStatus, PubPill, PublishedNote, PublishDialog, HostPicker, WhereBlock, UnpublishDialog, Bar, ViewSwitch, Narrow, AddForm, AppHead, MenuButton, ActionMenu, TableMenu, ViewsPop, FieldsPop, FilterPop, SortPop, ValueCell, TableView, BoardView, CardsView, CalendarView, GeoView, MapSwitch, RealMap, MapView, Chips, Drawer, FieldRow, Empty, Gallery, AppCard, ArchivedCard, NewApp, TemplateCard, AppHeader, AppMenu, Tabs, RelationsView, ModulesView, AppDialog, TemplateDialog, Dialogs, Cell, Opt, LinkChips, LinkedFrom, LinkedGroups, LinkMap, Thumb, FileChips, FileDetail, AudioFile }
         return Page
       }
 
@@ -4801,12 +4948,12 @@ window.__ModuleLoader__.load({
               mtimeMs: null,
             }))
           },
-          open: (item, object = '', solo = '') => {
+          open: (item, object = '', solo = '', row = '') => {
             // The page reads its selection when it mounts: write the app there (and its tab), then open the page.
             try {
               let cur = null
               try { cur = JSON.parse(localStorage.getItem(SEL_KEY) || 'null') } catch (e) { cur = null }
-              localStorage.setItem(SEL_KEY, JSON.stringify({ db: item.id, object, views: plain(cur) && plain(cur.views) ? cur.views : {}, ...(solo === '' ? {} : { solo }) }))
+              localStorage.setItem(SEL_KEY, JSON.stringify({ db: item.id, object, views: plain(cur) && plain(cur.views) ? cur.views : {}, ...(solo === '' ? {} : { solo }), ...(row === '' ? {} : { row }) }))
             } catch (e) { /* private mode: the page opens on the gallery */ }
             openPage()
           },
@@ -4817,6 +4964,9 @@ window.__ModuleLoader__.load({
           },
         }
       }
+
+      /** Opens one row in the module that shows its table (« Orders » in Sales), else in the whole app: how another page follows a link here. */
+      const openRowOf = ({ db, object, id }) => { const m = MODULES.find((x) => x.tables.includes(object)); creationSource().open({ id: db }, object, m === undefined ? '' : m.id, id) }
 
       // The modules of this plugin on the Applications page (the core's registry, window.__KB_LAUNCHER__), each opened alone on the app that holds it: the one open last, else the first.
       // With no such app the tile says « To create », and asks Kaby for one (the page of the apps when no chat can open).
@@ -4913,6 +5063,7 @@ window.__ModuleLoader__.load({
           // Creations lists the apps and the menu row steps aside while it does (the registry is waited for, as the menu's is).
           ctx.effect(declareIn('__KB_CREATIONS__', () => [creationSource()]), 'kybernos-db: Creations source')
           ctx.effect(declareIn('__KB_LAUNCHER__', launcherTiles), 'kybernos-db: Applications tiles')
+          ctx.effect(() => { const seam = Object.freeze({ v: 1, openRow: openRowOf }); window.__KB_TABLES__ = seam; return () => { if (window.__KB_TABLES__ === seam) delete window.__KB_TABLES__ } }, 'kybernos-db: a row opened from another page')
         } catch (e) { console.warn('[kybernos-db] page not mounted:', e) }
       }
 
@@ -4920,7 +5071,7 @@ window.__ModuleLoader__.load({
         name: NAME,
         inject: ['slots'],
         apply: start,
-        __test: { readSent, sentRule, isShop, stockChip, priceOf, pickProducts, typedNumber, moveOf, toOrder, logWho, logVerb, logFrom, logStuck, logChange, creationSource, launcherTiles, homeOf, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
+        __test: { readSent, sentRule, isShop, stockChip, priceOf, pickProducts, typedNumber, moveOf, toOrder, logWho, logVerb, logFrom, logStuck, logChange, creationSource, launcherTiles, openRowOf, homeOf, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
       }
     } catch (e) {
       console.warn('[kybernos-db] disabled:', e)

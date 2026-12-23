@@ -683,7 +683,7 @@ test('the journal routes: list with a query, undo with the right status for each
   } finally { t.done() }
 })
 
-test('the wiring: index.js serves the journal routes with the query, the host bridge forwards both actions, the CRM page has a Changes tab', () => {
+test('the wiring: index.js serves the journal routes with the query, the host bridge forwards both actions, the CRM dashboard leads to Changes', () => {
   const here = new URL('.', import.meta.url).pathname
   const indexSrc = readFileSync(join(here, 'index.js'), 'utf8')
   assert.match(indexSrc, /path:\s*'\/kybernos\/crm\/journal'/)
@@ -694,7 +694,7 @@ test('the wiring: index.js serves the journal routes with the query, the host br
   assert.match(clientSrc, /action === 'crm:undo'/)
   assert.match(clientSrc, /\/kybernos\/crm\/journal\/' \+ encodeURIComponent\(String\(payload\.id \|\| ''\)\) \+ '\/undo'/)
   const page = readFileSync(join(here, 'apps/crm/index.html'), 'utf8')
-  assert.match(page, /data-page="changes"/)
+  assert.match(page, /tile\('changes', 'undo'/)
   assert.match(page, /bridgeCall\('crm:journal'|journalRequest\('crm:journal'/)
   assert.match(page, /journalRequest\('crm:undo'/)
   assert.match(page, /ui\.page === 'changes'/)

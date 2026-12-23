@@ -1,10 +1,10 @@
 {
   "id": "products",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": {"en": "Products", "fr": "Produits"},
   "description": {
-    "en": "What you sell: the products, their variants, every movement of their stock, and prices for a time. The stock is the sum of its movements, never typed.",
-    "fr": "Ce que tu vends : les produits, leurs variantes, chaque mouvement de leur stock, et les prix pour un temps. Le stock est la somme de ses mouvements, jamais saisi."
+    "en": "What you sell: goods, services and combos, their variants, every movement of the stock, and prices for a time. The stock is the sum of its movements, never typed.",
+    "fr": "Ce que tu vends : des biens, des services et des combos, leurs variantes, chaque mouvement du stock, et les prix pour un temps. Le stock est la somme de ses mouvements, jamais saisi."
   },
   "requires": ["core"],
   "objects": [
@@ -22,6 +22,16 @@
             {"key": "draft", "label": {"en": "Draft", "fr": "Brouillon"}, "color": "gray"},
             {"key": "live", "label": {"en": "Active", "fr": "Actif"}, "color": "green"},
             {"key": "archived", "label": {"en": "Archived", "fr": "Archivé"}, "color": "amber"}
+          ]
+        },
+        {
+          "key": "product_type",
+          "type": "choice",
+          "label": {"en": "Product type", "fr": "Type de produit"},
+          "options": [
+            {"key": "goods", "label": {"en": "Goods", "fr": "Bien"}, "color": "blue"},
+            {"key": "service", "label": {"en": "Service", "fr": "Service"}, "color": "purple"},
+            {"key": "combo", "label": {"en": "Combo", "fr": "Combo"}, "color": "teal"}
           ]
         },
         {"key": "description", "type": "longtext", "label": {"en": "Description", "fr": "Description"}},
@@ -117,6 +127,30 @@
         {"key": "starts", "type": "date", "label": {"en": "From", "fr": "Du"}},
         {"key": "ends", "type": "date", "label": {"en": "To (included)", "fr": "Au (inclus)"}}
       ]
+    },
+    {
+      "key": "product_combo",
+      "label": {"en": "Combo choices", "fr": "Choix des combos"},
+      "title": "title",
+      "fields": [
+        {"key": "title", "type": "text", "label": {"en": "Choice", "fr": "Choix"}, "required": true},
+        {
+          "key": "combo",
+          "type": "relation",
+          "label": {"en": "Combo", "fr": "Combo"},
+          "to": "product",
+          "inverse": {"en": "In the combo", "fr": "Dans le combo"}
+        },
+        {
+          "key": "product",
+          "type": "relation",
+          "label": {"en": "Product", "fr": "Produit"},
+          "to": "product",
+          "inverse": {"en": "Offered in combos", "fr": "Proposé dans les combos"}
+        },
+        {"key": "quantity", "type": "number", "label": {"en": "Quantity", "fr": "Quantité"}},
+        {"key": "extra", "type": "money", "label": {"en": "Extra price", "fr": "Supplément"}, "currency": "EUR"}
+      ]
     }
   ],
   "views": [
@@ -125,7 +159,8 @@
     {"object": "product", "id": "products-by-status", "name": {"en": "By status", "fr": "Par statut"}, "kind": "board", "by": "status"},
     {"object": "product_variant", "id": "products-variants", "name": {"en": "List", "fr": "Liste"}, "kind": "table", "fav": true},
     {"object": "stock_move", "id": "products-moves", "name": {"en": "List", "fr": "Liste"}, "kind": "table", "fav": true},
-    {"object": "product_promo", "id": "products-promos", "name": {"en": "List", "fr": "Liste"}, "kind": "table", "fav": true}
+    {"object": "product_promo", "id": "products-promos", "name": {"en": "List", "fr": "Liste"}, "kind": "table", "fav": true},
+    {"object": "product_combo", "id": "products-combos", "name": {"en": "List", "fr": "Liste"}, "kind": "table", "fav": true}
   ],
   "profiles": [
     {
@@ -135,6 +170,7 @@
         {"object": "product", "do": ["read"], "fields": {"cost": "hidden"}},
         {"object": "product_variant", "do": ["read"], "fields": {"cost": "hidden"}},
         {"object": "product_promo", "do": ["read"]},
+        {"object": "product_combo", "do": ["read"]},
         {"object": "stock_move", "do": ["read", "create"]}
       ]
     }
