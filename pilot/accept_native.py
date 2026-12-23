@@ -20,7 +20,7 @@ def stage_env(stage, home, beta=None):
     # interpreter's dependency directory, never an ambient PYTHONPATH.
     if stage != 'cloud-host' and site.getusersitepackages() in sys.path:
         env['PYTHONPATH'] = site.getusersitepackages()
-    if stage in ('native-docker', 'attachment-browser', 'chat-transport'):
+    if stage in ('native-docker', 'attachment-browser', 'chat-transport', 'chat-contract'):
         # The local Docker Desktop socket is located relative to the operator's
         # home. The web child itself receives only profiles.clean_env().
         env['HOME'] = str(Path.home())
@@ -75,6 +75,7 @@ def main():
     if args.chat_transport:
         stages.append(('business-login',py+['pilot/test_signin.py',paths[1]]))
         stages.append(('chat-transport',py+['pilot/chat_browser.py',*paths,'--offline-transport']))
+        stages.append(('chat-contract',py+['pilot/test_dev_chat.py',*paths,'--offline-contract']))
     beta=None
     if args.incus_beta or args.incus_beta_alias:
         try:

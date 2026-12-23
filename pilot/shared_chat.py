@@ -99,7 +99,8 @@ def project(body, followup):
     # Never relay ambient context, credentials, paths, custom system instructions,
     # provider controls or arbitrary history. Only the exact trial task can leave.
     if (not isinstance(body, dict) or body.get('model') != MODEL or body.get('stream') is not True
-            or body.get('tool_choice', 'auto') != 'auto' or len(body['tools']) != 1):
+            or body.get('tool_choice', 'auto') != 'auto' or len(body['tools']) != 1
+            or 'function_call' in body or 'functions' in body):
         raise PermissionError()
     tool = body['tools'][0]
     schema = {'type':'object', 'properties':{}, 'additionalProperties':False}
@@ -131,6 +132,9 @@ def project(body, followup):
 
 class ChatRoute:
     """The grant addresses exactly one worker/chat, never a provider or the account itself."""
+    expected_answer = 'Rapport prêt.'
+    label = 'Recette locale · Modèle simulé'
+
     def __init__(self, reports):
         self.reports = reports
         self.key = secrets.token_urlsafe(32)
@@ -139,6 +143,7 @@ class ChatRoute:
         self.upstream_status = None
         self.busy = False
         self.closed = False
+        self.turn_delivered = False
 
     async def bind(self, worker, session, authorization):
         if self.bound or self.closed: raise PermissionError()
@@ -167,32 +172,41 @@ class ChatRoute:
         self.busy = True
         try:
             body = project(await asyncio.wait_for(req.json(),3),self.calls==1)
-            token, space = await self.authorize()
+            await self.authorize()
             if self.calls and not self.reports.available(*self.bound[:3]): raise PermissionError()
             self.calls += 1
-            broker = self.reports.broker
-            # Auth and the shared model route belong to the same disposable server.
-            base = broker.cfg['url']
-            if not re.fullmatch(r'http://127\.0\.0\.1:[0-9]{1,5}',base): raise PermissionError()
-            async with broker.http.post(base+'/v1/chat/completions', json=body, allow_redirects=False,
-                    timeout=aiohttp.ClientTimeout(total=15), headers={'Authorization':token,
-                    'x-kybernos-workspace':space}) as res:
-                self.upstream_status = res.status
-                if (res.status!=200 or res.content_type!='text/event-stream'
-                        or res.headers.get('X-Pilot-Engine')!='fixture'):
-                    raise PermissionError()
-                data = bytearray()
-                async for part in res.content.iter_chunked(4096):
-                    data.extend(part)
-                    if len(data)>65536: raise PermissionError()
-                if not data.rstrip().endswith(b'data: [DONE]'): raise PermissionError()
+            data = await asyncio.wait_for(self.exchange(body), min(20, self.deadline - time.monotonic()))
             await self.authorize()
             return web.Response(body=bytes(data),content_type='text/event-stream',headers={'Cache-Control':'no-store'})
-        except (KeyError, IndexError, TypeError, ValueError, AttributeError, OSError, asyncio.TimeoutError, aiohttp.ClientError):
+        except asyncio.CancelledError:
+            self.closed = True
+            raise
+        except Exception:
+            # No client exception (possibly carrying upstream headers) belongs in a browser or log.
             self.closed = True
             raise web.HTTPForbidden() from None
         finally:
             self.busy = False
+
+    async def exchange(self, body):
+        # Auth and the scripted model route belong to the same disposable server.
+        token, space = await self.authorize()
+        broker = self.reports.broker
+        base = broker.cfg['url']
+        if not re.fullmatch(r'http://127\.0\.0\.1:[0-9]{1,5}',base): raise PermissionError()
+        async with broker.http.post(base+'/v1/chat/completions', json=body, allow_redirects=False,
+                timeout=aiohttp.ClientTimeout(total=15), headers={'Authorization':token,
+                'x-kybernos-workspace':space}) as res:
+            self.upstream_status = res.status
+            if (res.status!=200 or res.content_type!='text/event-stream'
+                    or res.headers.get('X-Pilot-Engine')!='fixture'):
+                raise PermissionError()
+            data = bytearray()
+            async for part in res.content.iter_chunked(4096):
+                data.extend(part)
+                if len(data)>65536: raise PermissionError()
+            if not data.rstrip().endswith(b'data: [DONE]'): raise PermissionError()
+            return data
 
     @asynccontextmanager
     async def open(self, home):
@@ -221,11 +235,12 @@ class ChatRoute:
             await self.authorize()
             self.send(ready=True)
             end = await self.receive()
-            if self.calls!=2 or end!=dict(type='end', messages=2, calls=1, results=1,
-                                           delivered=True, answer='Rapport prêt.'):
+            if not self.expected_answer or self.calls!=2 or end!=dict(type='end', messages=2, calls=1, results=1,
+                                           delivered=True, answer=self.expected_answer):
                 raise RuntimeError(f'Incomplete turn after {self.calls} API calls; HTTP {self.upstream_status}; '
                                    f'messages={end.get("messages")} calls={end.get("calls")} results={end.get("results")}')
             await self.authorize()
+            self.turn_delivered = True
             return session,end['answer']
         finally:
             self.closed = True

@@ -22,7 +22,7 @@ HEADERS = {'Cache-Control':'private, no-store', 'Referrer-Policy':'same-origin',
            'X-Content-Type-Options':'nosniff'}
 
 
-def page(body):
+def page(body, label):
     return web.Response(content_type='text/html', headers=HEADERS, text='''<!doctype html>
 <html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kybernos Business · Recette</title><style>
@@ -37,7 +37,7 @@ input,textarea,button{box-sizing:border-box;font:inherit;width:100%;padding:11px
 input,textarea{display:block;margin:6px 0 14px}textarea{resize:vertical;min-height:8.5rem}
 button{font-weight:650;background:light-dark(#136455,#87e2cc);color:light-dark(white,#0e302b);border:0;cursor:pointer;margin-top:12px}
 button:hover{filter:brightness(.93)}:focus-visible{outline:3px solid light-dark(#2061be,#acdfff);outline-offset:3px}
-</style><main><header>Kybernos Business</header><small>Recette locale · Modèle simulé</small>'''+body+'</main></html>')
+</style><main><header>Kybernos Business</header><small>'''+escape(label)+'</small>'+body+'</main></html>')
 
 
 class BrowserChat:
@@ -68,7 +68,7 @@ class BrowserChat:
             return page('''<h1>Connexion Business</h1><form action="/login" method="post" autocomplete="off">
               <label>Adresse e-mail<input name="email" type="email" required></label>
               <label>Mot de passe<input name="password" type="password" required></label>
-              <button>Se connecter</button></form>''')
+              <button>Se connecter</button></form>''', self.chat.label)
         if req.path=='/login':
             form=await req.post()
             if self.ticket or sorted(form.keys())!=['email','password']: raise PermissionError()
@@ -82,7 +82,7 @@ class BrowserChat:
             response=page(f'''<h1>Rapport des projets</h1><form action="/chat" method="post">
               <label>Votre message à Kaby<textarea name="message" readonly>{escape(PROMPT)}</textarea></label>
               <small>Demande fixe pour cette recette.</small>
-              <button>Envoyer</button></form>''')
+              <button>Envoyer</button></form>''', self.chat.label)
             response.set_cookie('business',self.ticket,httponly=True,samesite='Strict',max_age=120)
             return response
         if not self.ticket or not secrets.compare_digest(req.cookies.get('business','').encode(),self.ticket.encode()):
@@ -96,7 +96,7 @@ class BrowserChat:
             if not self.chat.reports.available(self.chat.worker,self.session,self.token): raise PermissionError()
             return page(f'''<h1>Rapport des projets</h1><article><b>Vous</b><p>{escape(PROMPT)}</p></article>
               <strong>Kaby</strong><p>{escape(answer)}</p><small>Un seul téléchargement dans la minute qui suit la préparation.</small>
-              <form method="post" action="/report"><button>Télécharger le CSV</button></form>''')
+              <form method="post" action="/report"><button>Télécharger le CSV</button></form>''', self.chat.label)
         if req.path!='/report' or self.consumed or req.can_read_body or not self.session: raise PermissionError()
         self.consumed=True
         data=await self.chat.reports.take(self.chat.worker,self.session,self.token)
@@ -105,7 +105,7 @@ class BrowserChat:
                             'Content-Disposition':'attachment; filename="projects.csv"'})
 
 
-async def exercise(root, repo, revoke, screens=None):
+async def exercise(root, repo, revoke, screens=None, *, trial=None):
     for folder in ('web','auth','data'): (root/folder).mkdir(mode=0o700)
     async with AsyncExitStack() as stack:
         enter=stack.enter_async_context
@@ -116,7 +116,8 @@ async def exercise(root, repo, revoke, screens=None):
         proc=await enter(service(root/'data',business['space']))
         _,assistant,_=await enter(boundary(business,proc,http))
         reports=ChatReports(Broker(business,http,assistant,disposable))
-        chat=await enter(ChatRoute(reports).open(root/'web'))
+        route=ChatRoute(reports) if trial is None else trial.route(reports, revoke)
+        chat=await enter(route.open(root/'web'))
         ui=BrowserChat(http,cfg,chat)
         port=await enter(listen(ui.app))
         ui.origin=f'http://127.0.0.1:{port}'
@@ -159,11 +160,12 @@ async def exercise(root, repo, revoke, screens=None):
         assert await click('Envoyer')==200
         await inspect('ready')
         assert chat.calls==2 and len(reports.broker.audit)==1
+        assert await tab.get_by_text(chat.expected_answer, exact=True).count()==1
         async def usage(token,status):
             async with http.get(cfg['url']+'/business-usage',headers={'Authorization':token},allow_redirects=False) as res:
                 assert res.status==status
                 if status==200: assert await res.json()==dict(calls=2,correct=True)
-        await usage(ui.token,200)
+        if trial is None: await usage(ui.token,200)
         await usage('Bearer '+cfg['ben'],403)
         await denied('null')
         await denied('https://unrelated.example.test')
@@ -193,7 +195,9 @@ async def exercise(root, repo, revoke, screens=None):
                 assert (await download.path()).read_bytes()==b'status,count\nplanned,1\nin_progress,1\ndone,1\n'
             finally: await download.delete()
             await denied(ui.origin)
-        print('PASS: shared API fixture only, signed-in DSH chat,', 'revoked' if revoke else 'download and replay')
+    # Do not release the second scenario until assertions AND cleanup completed.
+    if trial is not None: await trial.verify(chat)
+    print('PASS:',chat.label,'— signed-in DSH chat,', 'revoked' if revoke else 'download and replay')
 
 
 if __name__=='__main__':

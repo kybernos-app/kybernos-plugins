@@ -87,3 +87,27 @@ The operator now allows at most USD 0.01 total for real DeepSeek inference throu
 F2: The dev plans endpoint lists BYOK on a Team component, not a guarantee of membership or an active DeepInfra deployment. No dedicated dev workspace access or DeepInfra authorization was available. Corrected the public preflight to check component-level features and replayed against both public endpoints. Exit 3 as intended (estimate fits, live access unverified). Local isolated validation: 49 pilot tests and 31 server BYOK tests passed, including denial across workspaces and no fallback to platform keys. No server edits. F3 remains blocked: no provisioning, live inference, top-up or spend. Do not retry until dedicated dev access and the upstream cap can be verified.
 
 F1 final review: the server alone cannot guarantee this cap. Verified `src/modules/llm/index.ts:119-122` and `reservations.ts:19-31`: a paid workspace may admit one call beyond its remaining budget; even strict trials rely on a prompt estimate. Aborted requests can also be recorded at zero locally (`docs/runbooks/llm.md:48`). No dedicated provider access on recheck. Keep F3 closed pending a provider-enforced limit across all calls, including any in progress, and a dedicated dev workspace.
+
+### Four-euro pilot — business-acceptance
+
+The operator increased the total trial budget to EUR 4.00. This supersedes the one-cent amount only. No subscription, automatic top-up, production, personal billing, remote deployment or paid infrastructure. Do not spend the budget just to test access.
+
+- G1: Identify an authorized, isolated development model access path and verify conservative whole-run costs with actual public pricing. Keep the report VM offline and do not copy credentials.
+- G2: Prepare and test a separate bounded DeepSeek transport for the signed-in chat. Check genuine free tool choice, safe follow-up and denial paths independently of the scripted transport.
+- G3: If access, cost and route checks pass, run live once and verify the download and accounting. Otherwise record exactly what is missing and how to resume securely.
+
+G1 checkpoint: device pairing is account-wide, not workspace-scoped. Only an isolated team admin or owner identity may inspect a BYOK deployment; the generic dev login is not such proof. The public quote was replayed with an additional full-context calculation (USD 0.8400896 for all four calls at the default tier, excluding fees and retries). This is not authorization. No inference attempted.
+
+### Ralph passes — business-acceptance
+
+Fresh independent reviewers read this register and the worktree, not the previous reviewer's conversation. Bound: three reviews. No automatic retry of any paid call, even across passes. Stop on clean local evidence and a documented external gate, or on an unresolved safety failure. Never treat a simulation as G3.
+
+- R1: Review the G2 contract for fail-closed behavior and exercise two signed-in chats locally. Correct issues and test regressions.
+- R2: Re-read the corrected worktree independently. Verify native DSH events, browser, ledger checks and cleanup; fix and replay any failures.
+- R3: If needed, review the final corrections and reconcile G3 access, remaining spend and release status.
+
+R1 initial evidence: 70 isolated unit tests and the two new offline Chrome scenarios passed. Reviewed nine actual Chrome renders: login, prompt, ready at 1280 and 390 light and 320 dark. All controls and text fit. After the first pass, moved the scenario release past browser and server cleanup, added actor and catalog checks, made final ledger-check failure terminal and rejected unrelated usage. 72 isolated tests passed on replay. G3 still closed: no remote client, dev credential, provider grant, or actual inference. The dev branch advanced after the pilot edits started; no overlap in the pilot directory and no integration attempted.
+
+R1 review: 8/8 local stages passed before independent challenge. Fixed a false-positive completion after a lost final response: only a matching native end event followed by authorization sets delivery. Bounded exchange by the remaining grant and 20 seconds, and the final check by 10 seconds. Invalid billing fields are denied. A second non-personal team is intentionally rejected because a device token is account-wide. Added HTTP denial, timeout and second-team regressions. R2: replay these changes and independently challenge the final state.
+
+R2 replay: 75 isolated unit tests and all eight local stages passed, including both offline signed-in pairs. Verified no remaining containers with the trial label. Repository guard: zero errors and no pilot warnings. No Beta retest or new resources. The vault recheck found no dedicated Business or DeepInfra entry. G3 cannot proceed on a budget alone: a dedicated dev team identity, a single authorized model deployment and verified total provider limit are missing. No model was contacted by the pilot. Trial spend: EUR 0.

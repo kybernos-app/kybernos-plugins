@@ -8,7 +8,10 @@ import sys
 MODEL = 'deepseek-ai/DeepSeek-V4.1-Flash'
 CARD = 'https://api.deepinfra.com/models/' + MODEL
 PLANS = 'https://kybernos-dev-server.fly.dev/v1/plans'
-CAP = Decimal('0.01')
+BUDGET_EUR = Decimal('4.00')
+# Keep the original cheap scenario; reject large context or rate changes separately.
+PLAN_USD = Decimal('0.01')
+STRESS_USD = Decimal('1.00')
 CALLS = 2 * 2  # Download and revoked-login scenarios, two completions each.
 INPUT = 4096   # Planning assumption, NOT an enforced upstream token limit.
 OUTPUT = 512
@@ -35,6 +38,7 @@ def quote(card, plans):
     if (card['model_name'] != MODEL or card['type'] != 'text-generation'
             or card['deprecated'] not in (None, False) or card['replaced_by'] is not None
             or not {'tools', 'openai'}.issubset(card['tags'])
+            or type(card['max_output_tokens']) is not int or type(card['max_tokens']) is not int
             or card['max_output_tokens'] < OUTPUT or card['max_tokens'] < INPUT + OUTPUT):
         raise ValueError('Unexpected model or capabilities')
     price = card['pricing']
@@ -50,19 +54,28 @@ def quote(card, plans):
         raise ValueError('Missing base rate')
     # Default tier only. Never count a promotion or a cache hit as a saving.
     total = CALLS * (INPUT * incoming + OUTPUT * outgoing) / Decimal(100)
-    if total > CAP:
-        raise ValueError('Scenario exceeds the entire run budget')
+    if total > PLAN_USD or full_context(card) > STRESS_USD:
+        raise ValueError('Run exceeds an internal USD guard')
     return total
+
+
+def full_context(card):
+    # Deliberately count the entire context as input, then add all requested output.
+    price = card['pricing']
+    return CALLS * (card['max_tokens'] * price['cents_per_input_token']
+                    + OUTPUT * price['cents_per_output_token']) / Decimal(100)
 
 
 def main():
     try:
-        total = quote(public_json(CARD), public_json(PLANS))
+        card = public_json(CARD)
+        total = quote(card, public_json(PLANS))
     except (ValueError, KeyError, TypeError, InvalidOperation, OSError, subprocess.SubprocessError):
         print('STOP: cannot validate the public pricing scenario. No inference.')
         return 2
     print(f'Estimate only: {CALLS} calls at {INPUT} input + {OUTPUT} output tokens each: '
-          f'USD {total:f} before discounts; entire run cap USD {CAP}.')
+          f'USD {total:f} before discounts; full context scenario USD {full_context(card):f}.')
+    print(f'Operator cap EUR {BUDGET_EUR} total. USD estimates do not verify FX, fees or billing.')
     print('STOP: public data cannot prove a dedicated workspace, a single deployment '
           'or a provider-enforced total. No inference.')
     return 3

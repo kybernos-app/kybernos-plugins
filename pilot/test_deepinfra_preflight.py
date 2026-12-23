@@ -23,6 +23,14 @@ class Preflight(unittest.TestCase):
         with self.assertRaises(ValueError):
             check.quote(self.card, self.plans)
 
+    def test_full_context_stress_guard_is_independent(self):
+        self.card['max_tokens'] = 1048576
+        self.assertEqual(check.full_context(self.card), Decimal('0.8400896'))
+        self.assertEqual(check.quote(self.card, self.plans), Decimal('0.0045056'))
+        self.card['max_tokens'] *= 2
+        with self.assertRaises(ValueError):
+            check.quote(self.card, self.plans)
+
     def test_unknown_or_ineligible(self):
         for change in (dict(model_name='auto'), dict(replaced_by='other'), dict(tags=['openai']),
                        dict(max_output_tokens=511), dict(pricing=dict(self.price, type='seconds')),
