@@ -1688,6 +1688,8 @@ ok('the page imports the core from the host it came from, and asks one other hos
 })
 ok('colours come from DSH\'s tokens or from a hue, never a literal', () => {
   const css = T.CSS
+  assert.ok(css.includes('.kbtb-body.has-drawer .kbtb-content{display:none}'), 'on a narrow page an open row takes the place of the list, for every table')
+  assert.ok(!/[;{]color:var\(--dsw-alias-state-(success|warn|error)-primary\);background:color-mix/.test(css), 'text on a tint of its own colour is darkened, or it is too pale in light mode')
   const literals = css.match(/#[0-9a-fA-F]{3,8}\b/g) || []
   assert.deepEqual(literals.filter((c) => c.toLowerCase() !== '#fff'), [], 'only the white fallback of a token')
   assert.equal(/(rgb|hsl)a?\(\s*\d/.test(css), false, 'no literal colour function')

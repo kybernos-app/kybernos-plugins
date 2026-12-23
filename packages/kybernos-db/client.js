@@ -1369,7 +1369,8 @@ window.__ModuleLoader__.load({
         @keyframes kbtb-rise{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
         @container kbtb-page (max-width:760px){
           .kbtb-body.has-drawer{grid-template-columns:minmax(0,1fr)}
-          .kbtb-drawer{position:relative;top:auto;max-height:none}
+          .kbtb-body.has-drawer .kbtb-content{display:none}
+          .kbtb-drawer{position:relative;top:auto;max-height:none;scroll-margin-top:calc(var(--kb-sat,env(safe-area-inset-top,0px)) + var(--kbmob-head,56px) + 12px)}
           .kbtb-tl{display:none}
           .kbtb-tp{padding:0 11px}
           .kbtb-badge{margin-inline-start:-2px}
@@ -1418,7 +1419,7 @@ window.__ModuleLoader__.load({
         .kbtb-sect b{font-weight:650;color:var(--dsw-alias-label-primary);font-variant-numeric:tabular-nums}
         .kbtb-appfoot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
         .kbtb-state{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:999px;color:var(--dsw-alias-label-tertiary);font-size:12px}
-        .kbtb-state.ok{color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent)}
+        .kbtb-state.ok{color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 55%,var(--dsw-alias-label-primary));background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent)}
         .kbtb-state.add{color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}
         .kbtb-appkeb{position:absolute;top:12px;inset-inline-end:12px;z-index:2}
         .kbtb-row2{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:0 14px}
@@ -1455,9 +1456,9 @@ window.__ModuleLoader__.load({
         .kbtb-pfav.on{color:var(--dsw-alias-brand-primary)}
         .kbtb-pfav.on svg{fill:currentColor}
         .kbtb-sk{display:inline-flex;align-items:center;min-height:22px;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:550;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-3)}
-        .kbtb-sk.ok{color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent)}
-        .kbtb-sk.low{color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent)}
-        .kbtb-sk.out{color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent)}
+        .kbtb-sk.ok{color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 55%,var(--dsw-alias-label-primary));background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent)}
+        .kbtb-sk.low{color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 55%,var(--dsw-alias-label-primary));background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent)}
+        .kbtb-sk.out{color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 55%,var(--dsw-alias-label-primary));background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent)}
         .kbtb-pth{flex:none;width:40px;height:40px;border-radius:9px;object-fit:cover;background:var(--dsw-alias-bg-layer-3)}
         .kbtb-pth.ph,.kbtb-pth.none{font-size:15px}
         .kbtb-pn{display:flex;align-items:center;gap:10px;min-width:180px}
@@ -1518,8 +1519,10 @@ window.__ModuleLoader__.load({
         .kbtb-psheet .kbtb-dfoot{padding:12px 18px 16px;border-top:1px solid var(--dsw-alias-border-l1)}
         @container kbtb-page (max-width:760px){
           .kbtb-body.has-drawer.shop{grid-template-columns:minmax(0,1fr)}
-          .kbtb-body.has-drawer.shop .kbtb-content{display:none}
           .kbtb-pgrid{grid-template-columns:1fr 1fr;gap:10px}
+          .kbtb-ptbl.inv th:nth-child(2),.kbtb-ptbl.inv td:nth-child(2){display:none}
+          .kbtb-ptbl.inv .kbtb-pn{min-width:0}
+          .kbtb-ptbl.inv .kbtb-pn>:not(button){display:none}
         }
         .kbtb-journal,.kbtb-loglist{display:flex;flex-direction:column;gap:14px;min-width:0}
         .kbtb-loghead{display:flex;flex-direction:column;gap:10px}
@@ -1606,10 +1609,10 @@ window.__ModuleLoader__.load({
         .kbtb .kb6-headrow .kbtb-btn{height:38px;padding:0 16px;border-radius:12px;white-space:nowrap}
         .kbtb .kb6-headrow .kbtb-actions{flex-wrap:wrap}
         @media (max-width:640px){.kbtb .kb6-headrow .kbtb-btn{padding:0 12px}}
-        .kbtb-pub{display:inline-flex;align-items:center;gap:6px;height:24px;max-width:100%;min-width:0;padding:0 9px;border-radius:999px;font-size:12px;font-weight:600;color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent)}
+        .kbtb-pub{display:inline-flex;align-items:center;gap:6px;height:24px;max-width:100%;min-width:0;padding:0 9px;border-radius:999px;font-size:12px;font-weight:600;color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 55%,var(--dsw-alias-label-primary));background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent)}
         .kbtb-pub svg{flex:none}
         .kbtb-pub span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-        .kbtb-pub.bad{color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent)}
+        .kbtb-pub.bad{color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 55%,var(--dsw-alias-label-primary));background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent)}
         .kbtb-pub.hd{height:22px}
         .kbtb-pubnote > svg{flex:none;color:var(--dsw-alias-state-success-primary)}
         .kbtb-pubnote.warn > svg{color:var(--dsw-alias-state-warn-primary)}
@@ -1638,10 +1641,10 @@ window.__ModuleLoader__.load({
         .kbtb-hstate{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:550;white-space:nowrap}
         .kbtb-hstate svg{flex:none}
         .kbtb-hstate .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
-        .kbtb-hstate.run{color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent)}
+        .kbtb-hstate.run{color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 55%,var(--dsw-alias-label-primary));background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent)}
         .kbtb-hstate.sleep,.kbtb-hstate.stop{color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-3)}
         .kbtb-hstate.on{color:var(--dsw-alias-state-business-primary);background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 12%,transparent)}
-        .kbtb-hstate.start{color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent)}
+        .kbtb-hstate.start{color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 55%,var(--dsw-alias-label-primary));background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent)}
         .kbtb-shared{display:flex;align-items:flex-start;gap:8px;margin:10px 0 0;color:var(--dsw-alias-label-secondary);font-size:12.5px}
         .kbtb-shared svg{flex:none;margin-top:2px}
         .kbtb-hempty{display:grid;justify-items:center;gap:6px;padding:22px 18px;border:1px dashed var(--dsw-alias-border-l2);border-radius:14px;background:var(--dsw-alias-bg-layer-2);text-align:center}
@@ -1889,6 +1892,13 @@ window.__ModuleLoader__.load({
         const h = React.createElement
         const { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } = React
         const svg = (name, size) => h('svg', { width: size || 15, height: size || 15, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', focusable: 'false' }, (ICONS[name] || []).map((d, i) => h('path', { key: i, d })))
+        /** What scrolls around the page, and how far, on a page as narrow as the 760px rule of the CSS; null on a wide one. */
+        const scrollerOf = (page) => {
+          if (page === null || page.clientWidth > 760) return null
+          let box = page
+          while (box !== null && !(box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement
+          return box === null ? null : { box, top: box.scrollTop }
+        }
         const stop = (e) => { try { e.stopPropagation() } catch (x) { /* a synthetic event without it */ } }
         // ── cells ───────────────────────────────────────────────────────────────────────────────────────────────────────────
         /** A choice option as a chip: its colour is a hue the theme's tones are built from, grey having none. */
@@ -3619,7 +3629,7 @@ window.__ModuleLoader__.load({
           const shown = rows.slice(0, limit)
           const on = (x) => p.drawer !== null && p.drawer.id === x.id
           const list = bar.viewMode === 'list'
-            ? h('div', { className: 'kbtb-tblwrap' }, h('table', { className: 'kbtb-tbl kbtb-ptbl', 'data-kb': 'products-list' },
+            ? h('div', { className: 'kbtb-tblwrap' }, h('table', { className: 'kbtb-tbl kbtb-ptbl' + (stockOnly ? ' inv' : ''), 'data-kb': 'products-list' },
               h('thead', null, h('tr', null, [kt('Produit', 'Product'), kt('Référence', 'Reference'), kt('Stock', 'Stock'), stockOnly ? kt('Seuil', 'Reorder at') : kt('Prix', 'Price')].map((t, i) => h('th', { key: i, className: i === 3 ? 'num' : '' }, t)))),
               h('tbody', null, shown.map((x) => h('tr', { key: x.id, ...mark(PRODUCT, x.id), className: on(x) ? 'sel' : '', onClick: () => p.openRecord(x.id) },
                 h('td', { className: 'ti' }, h('span', { className: 'kbtb-pn' }, h(Cover, { p, product: x, cls: 'kbtb-pth' }), h('button', { type: 'button', 'data-kb': 'product-open', 'data-id': x.id, onClick: (e) => { stop(e); p.openRecord(x.id) } }, x.title), h(StatusChip, { p, product: x }))),
@@ -4482,7 +4492,14 @@ window.__ModuleLoader__.load({
           const selectView = (id) => { const L = live.current; choose({ views: Object.assign({}, sel.views, { [L.db.id + '/' + L.obj.key]: id }) }); setMenu(null) }
 
           // ── rows are read here: one opens in the drawer, a link followed from it opens the row it points at ──
-          const openRecord = (id) => { setMenu(null); setDrawer({ id }) }
+          // on a narrow page the sheet takes the place of the list: it starts at its top, and closing it gives the list back where it was
+          const listAt = useRef(null)
+          const shownRow = drawer === null ? '' : drawer.id
+          useLayoutEffect(() => {
+            const sheet = wrapRef.current && shownRow !== '' ? wrapRef.current.querySelector('.kbtb-drawer') : null
+            if (sheet !== null) { if (scrollerOf(wrapRef.current) !== null && sheet.getBoundingClientRect().top < 64) sheet.scrollIntoView({ block: 'start' }) } else if (listAt.current !== null) { const { box, top } = listAt.current; listAt.current = null; box.scrollTop = top }
+          }, [shownRow])
+          const openRecord = (id) => { setMenu(null); if (drawer === null) listAt.current = scrollerOf(wrapRef.current); setDrawer({ id }) }
           /** Opens a row of any table of the app (a chip, a « Linked from » row): the table comes up under the drawer, and Back returns to where the click was. */
           const openLinked = (objKey, id) => {
             const L = live.current
