@@ -32,7 +32,13 @@ print('READY',flush=True)
 states=json.loads(sys.stdin.readline(16384))
 assert type(states)==list and len(states)<=1000 and all(s in ('planned','in_progress','done') for s in states)
 with marker.open('x') as f: f.write('synthetic')
-summary={'total':len(states),'completed':states.count('done')}
+os.umask(0o077)
+with open('/tmp/statuses.csv','x',encoding='ascii') as f:
+    f.write('status\\n'+''.join(s+'\\n' for s in states))
+rows=Path('/tmp/statuses.csv').read_text('ascii').splitlines()[1:]
+with open('/tmp/report.csv','x',encoding='ascii') as f:
+    f.write('status,count\\n'+''.join(s+','+str(rows.count(s))+'\\n' for s in ('planned','in_progress','done')))
+summary={'total':len(rows),'completed':rows.count('done'),'report':Path('/tmp/report.csv').read_text('ascii')}
 print('COMPUTED',flush=True)
 if sys.stdin.readline(16)=='RELEASE\\n': print(json.dumps(summary),flush=True)
 '''
@@ -162,7 +168,7 @@ def worker(job,name,mode):
             else: require(line==b'RELEASE\n','Bad release')
             child.stdin.write(line); child.stdin.flush()
         out,_ = child.communicate(timeout=6)
-        require(child.returncode==0 and len(out)<128,'No result')
+        require(child.returncode==0 and len(out)<192,'No result')
         sys.stdout.buffer.write(out); sys.stdout.flush()
     finally:
         if child is not None and child.poll() is None:

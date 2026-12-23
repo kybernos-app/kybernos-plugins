@@ -25,7 +25,12 @@ lines.on('line', line => {
   if (phase === 0) {
     const states = JSON.parse(line)
     assert(Array.isArray(states) && states.length <= 1000 && states.every(s => ['planned','in_progress','done'].includes(s)))
-    summary = {total:states.length, completed:states.filter(s => s === 'done').length}
+    const options = {flag:'wx',mode:0o600}
+    fs.writeFileSync('/tmp/statuses.csv','status\n'+states.map(s=>s+'\n').join(''),options)
+    const rows = read('/tmp/statuses.csv').split('\n').slice(1)
+    const count = status => rows.filter(s=>s===status).length
+    fs.writeFileSync('/tmp/report.csv','status,count\n'+['planned','in_progress','done'].map(s=>`${s},${count(s)}\n`).join(''),options)
+    summary = {total:rows.length, completed:count('done'), report:fs.readFileSync('/tmp/report.csv','ascii')}
     phase++
     process.stdout.write('COMPUTED\n')
   } else {

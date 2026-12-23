@@ -13,6 +13,7 @@ class Ticket:
     token: str = field(repr=False)
     result: asyncio.Future = field(repr=False)
     deadline: float
+    task: str
 
 
 class Manager:
@@ -29,15 +30,15 @@ class Manager:
         self.blocked = False
 
     async def enqueue(self, token, request):
-        if request != {'task':'projects.summary'}:
+        if request not in ({'task':'projects.summary'},{'task':'projects.report'}):
             raise PermissionError()
         who = await self.broker.principal(token)
-        if who['space'] != self.space:
+        if who['space'] != self.space or (request['task']=='projects.report' and who['role']!='owner'):
             raise PermissionError()
         if self.blocked or sum(self.counts.values()) >= self.capacity or self.counts[who['id']] >= self.per_person:
             raise BlockingIOError('Admission closed')
         future = asyncio.get_running_loop().create_future()
-        self.queue.append(Ticket(who, token, future, time.monotonic()+self.ttl))
+        self.queue.append(Ticket(who, token, future, time.monotonic()+self.ttl,request['task']))
         self.counts[who['id']] += 1
         return future
 
@@ -59,7 +60,7 @@ class Manager:
     async def dispatch(self, ticket):
         try:
             await self.check(ticket)
-            return await self.broker.run(ticket.token, {'task':'projects.summary'},limit=25)
+            return await self.broker.run(ticket.token, {'task':ticket.task},limit=25)
         except (PermissionError, TimeoutError) as err:
             return err
 

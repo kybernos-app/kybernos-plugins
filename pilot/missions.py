@@ -139,6 +139,17 @@ class OneShot:
             await close()
 
 
+def checked_report(result, states):
+    if type(result) is not dict or set(result)!={'total','completed','report'}:
+        raise ValueError('Unexpected fields')
+    if any(type(result[k]) is not int for k in ('total','completed')):
+        raise ValueError('Invalid counts')
+    expected='status,count\n'+''.join(f'{s},{states.count(s)}\n' for s in ('planned','in_progress','done'))
+    if result != {'total':len(states),'completed':states.count('done'),'report':expected}:
+        raise ValueError('Rejected report')
+    return result
+
+
 class Broker:
     def __init__(self, cfg, http, assistant, adapter=None):
         self.cfg, self.http, self.assistant = cfg, http, assistant
@@ -160,9 +171,11 @@ class Broker:
         # checkpoint/release are controlled by the trial, never part of a user request.
         start=time.monotonic()
         warm=type(self.adapter) is OneShot
-        if (not warm and self.adapter not in (disposable,beta)) or request != {'task':'projects.summary'}:
+        export=request=={'task':'projects.report'}
+        if (not warm and self.adapter not in (disposable,beta)) or (not export and request != {'task':'projects.summary'}):
             raise PermissionError()
         who = await self.principal(token)
+        if export and who['role']!='owner': raise PermissionError()
         if (not warm and self.active) or (warm and not self.adapter.ready):
             raise BlockingIOError('No pilot slot available')
         job = uuid.uuid4().hex
@@ -200,12 +213,10 @@ class Broker:
                     runner.stdin.close()
                     line = await runner.stdout.readline()
                     event['received']=time.monotonic()-start
-                    if len(line)>128 or await runner.wait()!=0:
+                    if len(line)>192 or await runner.wait()!=0:
                         raise RuntimeError('Invalid guest output')
-                    result = json.loads(line)
-                    if (result != {'total':len(states),'completed':states.count('done')} or
-                            not all(type(v) is int for v in result.values())):
-                        raise ValueError('Rejected result')
+                    result = checked_report(json.loads(line),states)
+                    if not export: del result['report']
                     return result
 
                 async def monitor():
