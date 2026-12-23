@@ -426,6 +426,11 @@ window.__ModuleLoader__.load({
         'kb.sh.ck.again': { kybernos: 'Vérifier à nouveau', en: 'Check again' },
         'kb.chat.open': { kybernos: 'Continuer sur OpenAI ↗', en: 'Continue on OpenAI ↗' },
         'kb.chat.error': { kybernos: 'Connexion indisponible ou interrompue.', en: 'Sign-in unavailable or interrupted.' },
+        'kb.chat.statusFailed': { kybernos: 'Impossible de vérifier la connexion à ChatGPT.', en: 'Could not check the ChatGPT connection.' },
+        'kb.chat.oauthUnavailable': { kybernos: 'La connexion OAuth est indisponible pour le moment.', en: 'OAuth sign-in is currently unavailable.' },
+        'kb.chat.incomplete': { kybernos: 'La connexion à ChatGPT n’a pas abouti.', en: 'ChatGPT sign-in did not finish.' },
+        'kb.chat.busy': { kybernos: 'Une connexion à ChatGPT est déjà en cours.', en: 'A ChatGPT sign-in is already in progress.' },
+        'kb.chat.disconnectFailed': { kybernos: 'Impossible de confirmer la déconnexion de ChatGPT.', en: 'Could not confirm sign-out from ChatGPT.' },
         'kb.chat.saved': { kybernos: 'Autorisation enregistrée', en: 'Authorization saved' },
         'kb.chat.reconnect': { kybernos: 'Reconnecter', en: 'Reconnect' },
         'kb.chat.disconnect': { kybernos: 'Déconnecter', en: 'Disconnect' },
@@ -2336,7 +2341,7 @@ window.__ModuleLoader__.load({
       const accountRequest = async (action, id) => {
         const res = await fetch('/kybernos-models/chatgpt', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action, id }) })
         const result = await res.json()
-        if (!res.ok || !result.ok) throw new Error('ChatGPT unavailable')
+        if (!res.ok || !result.ok) throw new Error(result?.error === 'busy' ? 'chat-busy' : 'ChatGPT unavailable')
         return result
       }
       const ChatAccount = ({ ro, recheck }) => {
@@ -2346,8 +2351,10 @@ window.__ModuleLoader__.load({
           const task = { id: crypto.randomUUID() }
           current.current = task
           update(s => ({ ...s, busy: true, error: false, url: null }))
+          let failure = action === 'disconnect' ? 'kb.chat.disconnectFailed' : 'kb.chat.statusFailed'
           try {
             if (action === 'start') {
+              failure = 'kb.chat.incomplete'
               task.login = true
               let result = await accountRequest('start', task.id)
               while (result.state === 'waiting' && current.current === task) {
@@ -2357,13 +2364,14 @@ window.__ModuleLoader__.load({
                 result = await accountRequest('poll', task.id)
               }
               if (result.state !== 'authorized') throw new Error('Login incomplete')
+              failure = 'kb.chat.statusFailed'
             }
             const result = await accountRequest(action === 'disconnect' ? action : 'status')
             if (current.current !== task) return
-            update({ connected: result.connected, error: result.available === false })
+            update({ connected: result.connected, error: result.available === false && 'kb.chat.oauthUnavailable' })
             if (action !== 'initial' && result.connected) recheck()
-          } catch {
-            if (current.current === task) update({ error: true })
+          } catch (error) {
+            if (current.current === task) update({ error: error?.message === 'chat-busy' ? 'kb.chat.busy' : failure })
           } finally {
             if (task.login) accountRequest('cancel', task.id).catch(() => {})
             if (current.current === task) current.current = null
@@ -2379,7 +2387,7 @@ window.__ModuleLoader__.load({
         return h('div', { className: 'kbpv-fld', 'data-kbm': 'chatgpt-account' },
           h('span', { className: 'kbpv-fl' }, 'ChatGPT · OAuth'),
           state.busy ? h('div', { className: 'kbpv-ck', role: 'status' }, state.url ? h('a', { href: state.url, target: '_blank', rel: 'noopener noreferrer', className: 'kbpv-lnk' }, m('kb.chat.open')) : '…', current.current?.login ? link(m('kb.pv.cancel'), () => { cancel(); run('status') }) : null)
-            : state.error ? h('div', { className: 'kbpv-ck kbpv-ck-refused', role: 'alert' }, m('kb.chat.error'), link(m('kb.sh.ck.again'), () => run('status')))
+            : state.error ? h('div', { className: 'kbpv-ck kbpv-ck-refused', role: 'alert' }, m(state.error), link(m('kb.sh.ck.again'), () => run('status')), link(m('kb.chat.reconnect'), () => run('start')))
               : state.connected ? h('div', { className: 'kbpv-ck kbpv-ck-ok', role: 'status' }, m('kb.chat.saved'), link(m('kb.sh.ck.again'), () => run('status')), link(m('kb.chat.reconnect'), () => run('start')), link(m('kb.chat.disconnect'), () => { if (window.confirm(m('kb.chat.confirm'))) run('disconnect') }))
                 : h('button', { type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-primary', disabled: ro, onClick: () => run('start') }, m('kb.chat.login')),
           h('details', { className: 'kbpv-hint' }, h('summary', { style: { cursor: 'pointer' } }, m('kb.chat.help')), m('kb.chat.note')))
