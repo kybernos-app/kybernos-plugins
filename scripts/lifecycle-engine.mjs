@@ -290,8 +290,8 @@ export function planUpgrade ({ cible, depuis, compatVerdict, aDesBundles }) {
   const plan = ['compatibilite', 'photo']
   if (cible !== depuis) plan.push('remplacer-moteur', 'aligner-fiche')
   else plan.push('aligner-fiche')
-  plan.push('re-patcher')
   if (aDesBundles) plan.push('ajouter-bundles')
+  plan.push('re-patcher')
   plan.push('verifier-boot')
   plan.push('journal')
   return plan

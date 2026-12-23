@@ -205,6 +205,7 @@ ok('doctor : bundle manquant listé', doctorVide.bundlesManquants.includes('@loc
 
 // ── 4. plan d'upgrade (l'ordre des gestes, écrit noir sur blanc) ──────────
 const plan = planUpgrade({ cible: '0.1.7-alpha.1', depuis: '0.1.6-alpha.2', compatVerdict: 'ok', aDesBundles: true })
+ok('the plan checks compatibility patches on the newly installed dependencies', plan.indexOf('ajouter-bundles') < plan.indexOf('re-patcher'), plan.join('>'))
 ok('plan : 8 gestes, dans l\'ordre', plan.length === 8 && plan[0] === 'compatibilite' && plan[1] === 'photo' && plan[2] === 'remplacer-moteur' && plan[7] === 'journal', plan.join('>'))
 const planMeme = planUpgrade({ cible: '0.1.6-alpha.2', depuis: '0.1.6-alpha.2', compatVerdict: 'ok', aDesBundles: true })
 ok('plan : même version → pas de remplacement moteur', planMeme.length === 7 && !planMeme.includes('remplacer-moteur'), planMeme.join('>'))

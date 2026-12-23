@@ -1708,10 +1708,11 @@ if (ordre === 'upgrade') {
     for (const r of migration.gardes) console.log(`     ⚠ profile row \`${r}\` in cordis.patch.yml is not in the layout the robot edits: left as it is — if DSH stops at boot on it, fix it by hand (\`tools\`: remove its \`mode\`; \`agent-team\`: remove maxMembers, maxMessageBytes, disposalTimeoutMs, maxPendingMessagesPerMember; a Claude Code or Codex row: keep one entry, under the bundle's id; \`agent-loop\`: its \`agents\` list is gone since DSH 0.3.0, those agents must be created by a plugin through \`ctx.agents\`)`)
     alignerLiens({ fs: fsReel, profilDir: PROFIL_DIR, repoDir: REPO, anciensDepots: ANCIENS_DEPOTS, packages: PACKAGES, retires: RETIRES, actives: ACTIVES_A_LIER, reprendre: true, rapporter: rapporterLien })
     direLiensReprise()
-    console.log('  🧶 re-applying the engine patches…')
-    await poserPatchs()
     console.log('  📦 installing the profile (pnpm)…')
     await installerProfil()
+    // pnpm can replace the dependency tree. Verify the copy that will boot.
+    console.log('  🧶 re-applying the engine patches…')
+    await poserPatchs()
     console.log('  🔎 checking the boot…')
     const boot = await verifierBoot(opts.url, { avant: bootAvant })
     if (!boot.ok) { direEchecBoot(boot); throw new Error('boot failed') }
@@ -1744,15 +1745,17 @@ if (ordre === 'upgrade') {
       }
     }
     if (restauration.ok && moteurRevenu) {
-      try { await poserPatchs({ tolerance: true }) } catch (x) {
-        console.log('  ⚠ patches could not be put back: ' + (x.message || x))
-        echecsRestauration.push('patches: ' + String(x.message || x))
-      }
       // The same pnpm that just failed may fail again (no network): the profile files are already back from the photo, so say so
       // and finish the journal instead of dying here with a stack trace.
       try { await installerProfil() } catch (e2) {
         console.log('  ⚠ putting the profile back in order (pnpm) failed too: ' + (e2.message || e2) + ' — package.json and the lockfile are the photo\'s; run again when pnpm answers')
         echecsRestauration.push('pnpm: ' + String(e2.message || e2))
+      }
+      if (echecsRestauration.length === 0) {
+        try { await poserPatchs() } catch (x) {
+          console.log('  ⚠ patches could not be put back: ' + (x.message || x))
+          echecsRestauration.push('patches: ' + String(x.message || x))
+        }
       }
     } else {
       console.log('  ⚠ the engine switch or photo restore did not complete: skipping profile reinstall and patches')
@@ -1893,8 +1896,8 @@ if (ordre === 'rollback') {
   } else {
     console.log('  ⚠ engine switch or storage verification did not complete: skipping profile reinstall and patches')
   }
-  if (moteurBascule && echecsRollback.every((x) => !x.startsWith('pnpm:'))) {
-    try { await poserPatchs({ tolerance: true }) } catch (e) {
+  if (moteurBascule && echecsRollback.length === 0) {
+    try { await poserPatchs() } catch (e) {
       console.log('  ⚠ patches could not all be re-applied: ' + (e.message || e))
       echecsRollback.push('patches: ' + String(e.message || e))
     }

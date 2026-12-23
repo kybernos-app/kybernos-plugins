@@ -499,6 +499,34 @@ console.log(JSON.stringify(process.argv[4] === 'dist-tags'
     cwd: R, encoding: 'utf8', timeout: 30000, env: { ...env, FAKE_BARE: '1' },
   })
   ok('bare bootstrap skips all three newer tags and selects the default ceiling', auto.status === 0 && auto.stdout.includes('engine 0.3.0-rc.3 would be put in place'), auto.stdout + auto.stderr)
+
+  // Model pnpm replacing a dependency with its pristine copy. The compatibility
+  // operation must see that copy, both on success and on a failed boot rollback.
+  const dependency = join(profile, 'node_modules', '@test', 'dependency')
+  mkdirSync(dependency, { recursive: true })
+  const state = join(dependency, 'state.txt')
+  ecrire(join(robot, 'scripts', 'patches.json'), JSON.stringify([{ id: 'fixture', cible: '@test/dependency', script: 'fixture.mjs' }]))
+  ecrire(join(robot, 'scripts', 'fixture.mjs'), `import { writeFileSync, readFileSync } from 'node:fs'
+    if (process.argv.includes('--check')) process.exit(readFileSync(process.env.TEST_DEP, 'utf8') === 'checked' ? 0 : 1)
+    writeFileSync(process.env.TEST_DEP, 'checked')`)
+  fake('dsh', `const fs = require('node:fs'); const dep = process.env.TEST_DEP
+    if (process.argv[2] === '--version') console.log('0.3.0-rc.3')
+    if (process.argv[2] === 'plugin') fs.writeFileSync(dep, 'fresh')
+    if (process.argv[2] === 'web') {
+      console.log('dsh web: http://127.0.0.1:1')
+      if (process.env.BAD_BOOT && fs.readFileSync(dep, 'utf8') !== 'baseline') process.exit(1)
+      setInterval(() => {}, 1000)
+    }`)
+  for (const fail of ['', '1']) {
+    ecrire(state, 'baseline')
+    const attempt = spawnSync(process.execPath, [join(robot, 'scripts', 'dsh-lifecycle.mjs'), 'upgrade', '--no-autostart', '--port', '3987'], {
+      cwd: R, encoding: 'utf8', timeout: 60000, env: { ...env, TEST_DEP: state, BAD_BOOT: fail },
+    })
+    ok(`the refreshed dependency is checked after ${fail ? 'automatic rollback' : 'upgrade'}`, attempt.status === (fail ? 1 : 0) && lire(state) === 'checked', lire(state) + ': ' + (attempt.stdout + attempt.stderr).slice(-360))
+  }
+  ecrire(join(robot, 'scripts', 'fixture.mjs'), 'process.exit(1)')
+  const failedPatch = run({ TEST_DEP: state })
+  ok('manual rollback cannot report success with an incompatible restored dependency', failedPatch.status === 1 && /patches could not all be re-applied/.test(failedPatch.stdout) && !/rollback done/i.test(failedPatch.stdout), failedPatch.stdout.slice(-380))
 }
 
 rmSync(R, { recursive: true, force: true })
