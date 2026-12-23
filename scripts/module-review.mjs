@@ -18,10 +18,14 @@ export function review ({ module, threads = [], comments = [], failures = [], at
   }
   // Never interpret prose as executable instructions. Selectors stay local too.
   for (const [source, rows] of [['screen', threads], ['table', comments]]) {
-    const ids = new Set()
+    // No reliable ordering: an ambiguous ID cannot count as evidence.
+    const ids = new Map()
     for (const row of rows) {
-      if (!row || typeof row.id !== 'string' || !row.id || ids.has(row.id)) continue
-      ids.add(row.id)
+      if (typeof row?.id !== 'string' || !row.id.trim()) continue
+      ids.set(row.id, ids.has(row.id) ? null : row)
+    }
+    for (const row of ids.values()) {
+      if (!row) continue
       if (!['sent', 'question'].includes(row.status) || row.undone) continue
       if (source === 'screen') {
         const selector = row.anchor?.selector

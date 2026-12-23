@@ -45,9 +45,12 @@ export async function reviewProjectsFeedback ({ screenComments, db, failures = [
   const read = typeof screenComments === 'function' ? screenComments : screenComments?.read
   if (typeof read !== 'function') throw new TypeError('screenComments must expose read')
   if (!isId(db)) throw new TypeError('db must be a non-empty id')
-  if (!Array.isArray(failures) || failures.length > BATCH_MAX || !failures.every((f) => typeof f === 'string')) {
-    throw new TypeError('failures must be a list of at most ' + BATCH_MAX + ' strings')
-  }
+  if (!Array.isArray(failures) || failures.length > BATCH_MAX) throw new TypeError('Invalid failed checks')
+  const checks = failures.map(f => {
+    if (!isPlain(f) || f.db !== db || f.module !== MODULE) mixed()
+    if (f.check !== 'customer-link') invalid()
+    return f.check
+  })
   if (!Number.isSafeInteger(attempts) || attempts < 0) throw new TypeError('attempts must be a non-negative integer')
   let response
   try {
@@ -55,5 +58,5 @@ export async function reviewProjectsFeedback ({ screenComments, db, failures = [
   } catch {
     throw new Error('Feedback service unavailable')
   }
-  return review({ module: MODULE, comments: projectCommentsFrom(response, db), failures, attempts })
+  return review({ module: MODULE, comments: projectCommentsFrom(response, db), failures: checks, attempts })
 }
