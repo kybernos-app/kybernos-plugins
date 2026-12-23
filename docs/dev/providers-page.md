@@ -158,3 +158,27 @@ invalidations, so they stay in sync by construction.
 ## Not done yet
 
 - The Models tab is described in `models-page.md`, the health chip in `model-health.md`.
+
+## Coding CLIs: one card, two ways
+
+Gemini, Qwen, OpenCode, Hermes and ZCode (the Workers that had no card here) follow the Claude and Antigravity cards. Their drawer starts with
+« Runs through »: the CLI, or the API of the same maker. Both can be on.
+
+| Card | CLI route (`cli-chat.mjs`) | API route | Sign-in of the CLI |
+|---|---|---|---|
+| Gemini | `gemini-local` | `google` | an API key (`GEMINI_API_KEY`) |
+| Qwen | `qwen-local` | `alibaba` | an API key; `sk-sp-…` (Token Plan) and pay-as-you-go keys have their own address |
+| OpenCode | `opencode-local` | `opencode` (Zen) | `opencode auth login`; version 2 only (version 1 cannot delete the session of a chat) |
+| Hermes | `hermes-local` | none | `hermes model`; text only, and it keeps the exchange in its own history |
+| ZCode | none | none | tasks only |
+
+- **In a chat the CLI has no tool.** Gemini and Qwen start in an empty temporary home with their tools off, OpenCode with a configuration that denies
+  everything, Hermes with an empty toolset; a tool request that still arrives ends the turn. The CLI gets the recent excerpt of `agy-context.mjs`.
+  Its tools are for the tasks Kaby hands it: the « Tasks » block writes the same settings as the Workers page (`/kybernos-workers/*`).
+- **The model picker lists a model once.** `kbSelTwins` pairs the two routes by model id, `kbSelMergeWays` keeps one row, and « Runs through » in the
+  details changes the route. The choice is kept per model in this browser (`kb.model.ways.v1`); without one the API is used. Auto Mode only knows the API route.
+- **Cards** ask `/kybernos-models/subscriptions` `{ action: 'list' }`, which reads the saved selections and starts no CLI. `status` does start it.
+- The adapter must give a `context.contextWindow`: without one the engine refuses to switch an ongoing chat to the model.
+- Qwen Code retries a spent quota for about two minutes before it says so; the others take 5 to 30 seconds.
+
+Tests: `test-cli-chat.mjs`, `test-subscriptions.mjs`, `test-subscription-client.mjs`, and `test-model-seat.mjs` in `kybernos-plugin`.

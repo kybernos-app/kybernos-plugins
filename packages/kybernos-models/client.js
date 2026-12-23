@@ -2663,7 +2663,7 @@ window.__ModuleLoader__.load({
           setRow(next)
           const job = next?.job
           if (job?.phase === 'running') setStep('run')
-          else if (!first && job?.phase === 'done') { if (job.surLePath === false) setStep('path'); else { setStep(''); again() } }
+          else if (!first && job?.phase === 'done') { setStep(job.surLePath === false ? 'path' : ''); again() }
           else if (!first && job) setStep('ko')
         }
         React.useEffect(() => { void read(true) }, [])
@@ -2692,7 +2692,7 @@ window.__ModuleLoader__.load({
         const [value, setValue] = React.useState('')
         const [open, setOpen] = React.useState(false)
         const [state, setState] = React.useState('')
-        if (connected && !open) return h('button', { type: 'button', className: 'kbpv-lnk', disabled: ro, 'data-ky-cli-action': 'replace-key', onClick: () => setOpen(true) }, m('kb.cli.key.replace'))
+        if (connected && !open) return h('button', { type: 'button', className: 'kbpv-lnk', style: { alignSelf: 'flex-start' }, disabled: ro, 'data-ky-cli-action': 'replace-key', onClick: () => setOpen(true) }, m('kb.cli.key.replace'))
         const save = async () => {
           setState('busy')
           const api = kbMApi()

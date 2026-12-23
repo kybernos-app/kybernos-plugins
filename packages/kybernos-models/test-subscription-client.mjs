@@ -17,7 +17,7 @@ const build = new Function('React', 'h', 'window', 'fetch', 'kbMRefresh', [
   part('const kbFetchFilter =', 'const kbFetchApply ='),
   part('const PvModelPicker =', 'const PvSheetBody ='),
   part('const SubscriptionDrawer =', '// The cloud plugin owns'),
-  `const LogoTile = 'logo', PvDrawer = 'drawer'
+  `const LogoTile = 'logo', PvDrawer = 'drawer', CliInstall = 'cli-install', CliKey = 'cli-key', CliTasks = 'cli-tasks'
    return (id, opts) => SubscriptionDrawer({ provider: subscriptionFor(id), ...opts })`
 ].join('\n'))
 
@@ -98,4 +98,60 @@ assert.ok(failure.get('role', 'alert'))
 assert.equal(failure.refresh(), 0)
 assert.equal(failure.notices.length, 0)
 assert.ok(!failure.nodes().includes('internal'))
-console.log('Subscription drawer: selection, refresh, guard, auth guidance, failure, disable and deletion passed')
+// The Workers' cards: what each state asks of the person.
+const has = (view, type) => view.nodes().some(n => n?.type === type)
+const cli = (id, patch) => drawer(id, { ...sample, quotas: [], plan: '', ...patch })
+{
+  const missing = await cli('gemini-local', { installed: false, connected: false, models: [] })
+  assert.ok(has(missing, 'cli-install') && !has(missing, 'cli-key') && !has(missing, 'cli-tasks'))
+  const noKey = await cli('qwen-local', { connected: false, models: [] })
+  assert.ok(has(noKey, 'cli-key') && has(noKey, 'cli-tasks') && !has(noKey, 'cli-install'))
+  assert.ok(noKey.toggle().disabled && noKey.action('save').disabled)
+  const refused = await cli('qwen-local', { connected: false, refused: true, models: [] })
+  assert.ok(refused.nodes().some(t => typeof t === 'string' && t.startsWith('Key refused')))
+  const old = await cli('opencode-local', { connected: false, outdated: true, models: [] })
+  assert.ok(has(old, 'cli-install') && old.nodes().some(t => typeof t === 'string' && t.includes('version 2')) && !old.nodes().includes('opencode auth login'))
+  assert.ok((await cli('opencode-local', { connected: false, models: [] })).nodes().includes('opencode auth login'))
+  const ready = await cli('hermes-local', { selected: ['m1'], enabled: true })
+  assert.ok(!has(ready, 'cli-install') && has(ready, 'cli-tasks') && !ready.action('save').disabled)
+  for (const id of ['claude-local', 'agy-local']) assert.ok(!['cli-install', 'cli-key', 'cli-tasks'].some(t => has(ui, t)), id)
+}
+
+// The two switches of « Tasks » write what the Workers page writes, and only for a line that is ours.
+const tasksOf = async (provider, row) => {
+  const posts = [], state = []
+  let cursor, effects, tree
+  const React = {
+    useState (initial) { const i = cursor++; if (!(i in state)) state[i] = initial; return [state[i], v => { state[i] = v }] },
+    useEffect (fn) { effects.push(fn) }
+  }
+  const h = (type, props, ...children) => ({ type, props: props || {}, children })
+  const fetch = async (url, opts = {}) => {
+    if (opts.method === 'POST') { posts.push([url, JSON.parse(opts.body)]); return { json: async () => ({ ok: true }) } }
+    return { json: async () => ({ ok: true, profil: 'web', workers: [{ id: provider.worker, ...row }] }) }
+  }
+  const CliTasks = new Function('React', 'h', 'fetch', 'm', part('const workerPost =', 'const CliInstall =') + part('const CliTasks =', 'const TasksDrawer =') + 'return CliTasks')(React, h, fetch, key => key)
+  const draw = () => { cursor = 0; effects = []; tree = CliTasks({ provider, ro: false }) }
+  draw(); effects[0](); await setImmediate(); await setImmediate(); draw()
+  const flat = item => Array.isArray(item) ? item.flatMap(flat) : item?.type ? [item, ...flat(item.children)] : [item]
+  const toggle = name => flat(tree).find(n => n?.props?.['data-ky-cli-switch'] === name)?.props
+  return { posts, toggle, click: async name => { await toggle(name).onClick(); await setImmediate() } }
+}
+{
+  const gemini = { app: 'Gemini CLI', worker: 'gemini' }
+  const off = await tasksOf(gemini, { connexion: false })
+  assert.equal(off.toggle('task')['aria-checked'], false)
+  assert.ok(off.toggle('background').disabled)
+  await off.click('task')
+  assert.deepEqual(off.posts, [['/kybernos-workers/activate', { worker: 'gemini', profile: 'web' }], ['/kybernos-workers/policy', { worker: 'gemini', expose: true, background: false, profile: 'web' }]])
+  const on = await tasksOf(gemini, { connexion: true, ligne: { nous: true, expose: true, arrierePlan: true } })
+  assert.ok(on.toggle('task')['aria-checked'] && on.toggle('background')['aria-checked'])
+  await on.click('task')
+  assert.deepEqual(on.posts, [['/kybernos-workers/policy', { worker: 'gemini', expose: false, background: false, profile: 'web' }]])
+  assert.ok((await tasksOf(gemini, { connexion: true, ligne: { nous: false, expose: true } })).toggle('task').disabled, 'a line written by hand is left alone')
+  const zcode = await tasksOf({ app: 'ZCode', worker: 'zcode', tasksOnly: true }, { connexion: true })
+  assert.equal(zcode.toggle('background'), undefined)
+  await zcode.click('task')
+  assert.deepEqual(zcode.posts, [['/kybernos/tools/apply', { family: 'zcode', profile: 'web', action: 'disable' }]])
+}
+console.log('Subscription drawer: CLI cards, selection, refresh, guard, auth guidance, failure, disable and deletion passed')
