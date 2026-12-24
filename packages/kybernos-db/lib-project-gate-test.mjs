@@ -1,0 +1,93 @@
+// Real Gate, plugin, SQLite and loopback sockets. Only the ticket issuer and the identities are fixtures.
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { randomBytes } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { loadConfig } from '../kybernos-gate/core/config.mjs'
+import { createGate } from '../kybernos-gate/core/server.mjs'
+import { apply, dbsDir } from './index.js'
+import { makeService } from './agent/service.mjs'
+import { projectsDoor } from './modules/projects.mjs'
+import { projectTasksDoor } from './modules/project-tasks.mjs'
+import { installSession, SESSION_SECRET } from './lib-session-test.mjs'
+import { sessionSource } from './session-guard.mjs'
+
+const ok = r => { assert.equal(r.ok, true, JSON.stringify(r)); return r }
+const person = role => 'fixture-' + role
+const random = () => randomBytes(24).toString('base64url')
+export async function projectLab (enabled = true) {
+  const root = mkdtempSync(join(tmpdir(), 'kb-project-gate-'))
+  const home = join(root, 'home')
+  const file = join(root, 'policy.json')
+  const dispose = [() => rmSync(root, { recursive: true, force: true })]
+  const close = async () => { for (const fn of dispose.splice(0).reverse()) await fn() }
+  async function listen (handler) {
+    const server = createServer(handler)
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    dispose.push(() => { server.closeAllConnections(); server.close() })
+    return 'http://127.0.0.1:' + server.address().port
+  }
+  try {
+    installSession(home)
+    const svc = makeService({ dir: dbsDir(home) })
+    const db = ok(projectsDoor(svc).link({ lang: 'fr' })).db
+    ok(projectTasksDoor(svc).link())
+    const store = ok(svc.byId(db)).db
+    ok(store.setProfiles([{ id: 'reader', label: 'Reader', grants: [{ object: 'project', do: ['read'], fields: { budget: 'hidden', currency: 'hidden' } }] }], 'test'))
+    for (const [title, status, health, progress, budget] of [['Atelier Horizon', 'in_progress', 'at_risk', 42, 17293], ['Portail partenaires', 'planned', 'on_track', 0, 900], ['Identité visuelle', 'done', 'on_track', 100, 3200]]) {
+      const project = ok(store.create('project', { title, status, health, progress, budget, currency: 'EUR' }, 'test')).record.id
+      ok(store.create('project_task', { title: 'Revue du dossier', project, status: status === 'done' ? 'done' : 'todo', due_date: '2027-01-21' }, 'test'))
+    }
+    const before = store.fingerprint()
+    svc.close()
+    const policy = status => writeFileSync(file, JSON.stringify({ version: 1, db, grants: [
+      { id: person('reader'), kind: 'member', role: 'reader', status }, { id: person('owner'), kind: 'person', role: 'owner', status: 'active' },
+    ] }), { mode: 0o600 })
+    policy('active')
+    const authority = Symbol.for('kybernos.trustedAuthority')
+    const old = globalThis[authority]
+    const secret = sessionSource.secret
+    dispose.push(() => { sessionSource.secret = secret; if (old === undefined) delete globalThis[authority]; else globalThis[authority] = old })
+    sessionSource.secret = () => SESSION_SECRET
+    const routes = new Map()
+    const server = { register (r) { routes.set(r.path, r.handler); return () => routes.delete(r.path) } }
+    const main = { register: () => () => {} }
+    apply({ get: k => k === 'webServer' ? main : undefined, inject () {}, on () {}, effect: fn => dispose.push(fn()) }, { home, delays: [], migrate: false, projectRead: { server, db, file, view: true } })
+    const seen = []
+    const upstream = await listen((req, res) => {
+      seen.push([req.url, Boolean(req.headers['x-kybernos-person'])])
+      const handler = routes.get(req.url)
+      if (!handler) { res.writeHead(404); res.end(); return }
+      handler(req, res)
+    })
+    const tickets = new Map()
+    const issuer = await listen(async (req, res) => {
+      let body = ''
+      for await (const chunk of req) body += chunk
+      const { ticket, person: who } = JSON.parse(body)
+      const id = tickets.get(ticket)
+      tickets.delete(ticket)
+      res.writeHead(id || who ? 200 : 410, { 'content-type': 'application/json' })
+      res.end(JSON.stringify(id ? { person: id } : { allowed: [person('owner'), person('reader')].includes(who) }))
+    })
+    const config = await loadConfig({ DSH_HOME: home, KYBERNOS_GATE_PORT: '0', KYBERNOS_GATE_UPSTREAM: upstream, KYBERNOS_GATE_TICKET_URL: issuer + '/v1/computer/tickets/redeem', KYBERNOS_GATE_TICKET_TOKEN: random(), KYBERNOS_GATE_PROJECT_READ: enabled ? '1' : '0' })
+    const gate = createGate(config, { log () {} })
+    const { port } = await gate.listen()
+    dispose.push(() => gate.close())
+    const host = '127.0.0.1:' + port
+    globalThis[authority] = h => h === host
+    const origin = 'http://' + host
+    return { origin, seen, close, revoke: () => policy('revoked'), unchanged () {
+      const again = makeService({ dir: dbsDir(home) })
+      try { return ok(again.byId(db)).db.fingerprint() === before } finally { again.close() }
+    }, link (role) {
+      const key = random()
+      tickets.set(key, person(role))
+      return origin + '/__gate/ticket?t=' + key + '&next=/projects'
+    } }
+  } catch (e) { await close(); throw e }
+}

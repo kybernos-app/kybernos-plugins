@@ -4,7 +4,11 @@ This is not a switch for sharing the local Tables server. Its existing routes ar
 
 ## Host contract
 
-`apply(ctx, { projectRead: { server, db, file } })` expects the usual web server and lifecycle hooks to be present at startup. `server.register({kind, path, handler})` must return a disposal function. The only route on the injected registrar is `GET /kybernos-db/projects`, without query parameters. No default registrar, database or policy is selected. This plugin does not create a listener, issue credentials, provision grants or modify an existing profile.
+`apply(ctx, { projectRead: { server, db, file } })` expects the usual web server and lifecycle hooks to be present at startup. `server.register({kind, path, handler})` must return a disposal function. The only data route on the injected registrar is `GET /kybernos-db/projects`, without query parameters. No default registrar, database or policy is selected. This plugin does not create a listener, issue credentials, provision grants or modify an existing profile.
+
+Set `projectRead.view` to `true` to serve the session-protected read-only page at `/projects` with `/project-view.css` and `/project-view.mjs`. The page is not embeddable. Revocation takes effect on the next fetch, not by pushing changes to an already open tab. Published mirrors may lag behind the source.
+
+Only on a dedicated Gate pointing to this isolated listener, set `KYBERNOS_GATE_PROJECT_READ=1` to forward a signed identity for the exact data GET. The host must trust the exact Gate authority for session validation, not a wildcard, and protect the shared session secret. Keep the upstream private and separate the browser origin from owner services. Do not enable this on a general-purpose Gate.
 
 The host must require a valid browser session and pass Gate's signed person identity. An unknown identity, a session alone or a workspace role is not a grant. The application policy is independent of Cloud membership. A Cloud removal does **not** update this policy: the administering service must explicitly revoke access. Do not use this as an active-member check for assignments.
 
@@ -28,4 +32,4 @@ The file must be a regular, single-link, process-owned file with mode 0400 or 06
 
 ## Verification
 
-Run `node --test packages/kybernos-db/test-project-{read,grants}.mjs` from the repository root in Bash. This uses synthetic identities, temporary homes, a test listener and disposable SQLite databases. It does not validate production Gate deployment, network isolation or an end-user UI.
+Run `node --test packages/kybernos-db/test-project-{read,grants,gate}.mjs` from the repository root in Bash with modern Node. This uses real Gate on loopback, a synthetic ticket issuer, temporary homes and disposable SQLite databases. It does not validate production deployment, network isolation or browser rendering.

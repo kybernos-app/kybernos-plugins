@@ -175,6 +175,26 @@ const handlerFor = (route) => async (req, res) => {
   }
 }
 
+// Static shell only. The data endpoint separately authenticates the person on every read.
+export function projectViewRoutes (enabled) {
+  return [['/projects', 'html', 'text/html'], ['/project-view.css', 'css', 'text/css'], ['/project-view.mjs', 'mjs', 'text/javascript']].map(([path, ext, type]) => ({
+    kind: 'exact', path,
+    handler (req, res) {
+      if (!enabled() || !hostOk(req)) return refuse(res, 403, 'forbidden')
+      if (req.method !== 'GET') return refuse(res, 405, 'method not allowed')
+      const denied = writeGuard(req)
+      if (denied) return refuse(res, denied.status, 'forbidden')
+      let bytes
+      try { bytes = readFileSync(new URL('./project-view.' + ext, import.meta.url)) } catch { return refuse(res, 503, 'unavailable') }
+      res.writeHead(200, {
+        'content-type': type + '; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer',
+        'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      })
+      res.end(bytes)
+    },
+  }))
+}
+
 // Opt-in only. A trusted host must bind this handler to one database and supply
 // its current application grants. A workspace role is not a database profile.
 // Neither the machine account nor a browser parameter establishes ownership.

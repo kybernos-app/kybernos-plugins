@@ -45,8 +45,12 @@ export function createGate (config, {
   linkLimiter = createLimiter({ maxTries: 30, maxLockMs: 45000, globalMax: Infinity }),
   log = (line) => console.log(line), now = () => Date.now(), recheckMs = RECHECK_MS
 } = {}) {
-  // Who changes something is told to DSH; who only reads is not (nothing there asks).
-  const proxy = createProxy(config.upstream, (session, method) => (SAFE_METHODS.has(method) || !session?.p || session.p === UNNAMED ? null : personHeader(session.p, readDshSecret(config.dshHome), now())))
+  // Reads remain anonymous upstream except the opt-in, exact Project read route.
+  const proxy = createProxy(config.upstream, (session, method, url) => {
+    if (!session?.p || session.p === UNNAMED) return null
+    if (SAFE_METHODS.has(method) && !(config.projectRead === true && method === 'GET' && url === '/kybernos-db/projects')) return null
+    return personHeader(session.p, readDshSecret(config.dshHome), now())
+  })
   const ttlMs = config.sessionDays * 86400000
   const userDigest = sha256(config.user)
   const attemptsInFlight = new Set()
@@ -224,7 +228,7 @@ export function createGate (config, {
     const n = nonce()
     const next = safeNext(url.searchParams.get('next') ?? '/')
     const html = `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Opening…</title>` +
-      `<p style="font:16px system-ui;margin:3rem auto;max-width:28rem">Opening your computer…</p>` +
+      `<style nonce="${n}">p{font:16px system-ui;margin:3rem auto;max-width:28rem}</style><p>Opening your computer…</p>` +
       `<script nonce="${n}">location.replace(${JSON.stringify(next)})</script>`
     return sendHtml(res, 200, html, n, { 'set-cookie': signedInCookies(req, person) })
   }

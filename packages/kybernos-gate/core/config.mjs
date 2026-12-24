@@ -91,6 +91,7 @@ export async function loadConfig (env = process.env, { warn = () => {}, hashPara
     // The key of the Journal pages a cloud computer hands out for a few minutes (page-link.mjs): only where the computer's token is known, so only on a cloud computer.
     pageKey: ticket === null ? null : pageKey(ticket.token),
     trustProxy: flag(env.KYBERNOS_GATE_TRUST_PROXY),
+    projectRead: flag(env.KYBERNOS_GATE_PROJECT_READ),
     // The computer's own address, where its installed applications have theirs beside it (apps.mjs). Null: no application is ever served.
     appsHost: flag(env.KYBERNOS_GATE_APPS) && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/u.test(env.KYBERNOS_PUBLIC_HOST ?? '') ? env.KYBERNOS_PUBLIC_HOST : null,
     sessionDays: integer('KYBERNOS_GATE_SESSION_DAYS', env.KYBERNOS_GATE_SESSION_DAYS, 30, 1, 365),

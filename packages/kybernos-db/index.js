@@ -37,7 +37,7 @@ import { installTemplateModule, migrateTemplateApps, pathsOf } from './modules/h
 import { contactsDoor } from './modules/contacts.mjs'
 import { makeSharing } from './share/service.mjs'
 import { pagePerson } from './page-person.mjs'
-import { mountRoutes, projectReadHandler, ROUTE } from './routes.mjs'
+import { mountRoutes, projectReadHandler, projectViewRoutes, ROUTE } from './routes.mjs'
 import { projectGrants } from './modules/project-grants.mjs'
 import { isUlid } from './core/index.mjs'
 import { seedSkills } from './seed-skills.mjs'
@@ -330,6 +330,12 @@ export function apply (ctx, options = {}) {
         if (typeof off === 'function') {
           retraits.push(() => { enabled = false; off() })
           enabled = true
+          if (options.projectRead.view === true) {
+            for (const route of projectViewRoutes(() => enabled)) {
+              const remove = server.register(route)
+              if (typeof remove === 'function') retraits.push(remove)
+            }
+          }
         }
       }
     } catch { say('project reads not mounted') }
