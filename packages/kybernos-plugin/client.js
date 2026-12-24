@@ -983,6 +983,7 @@ const KB_SS_INDEX = [
   ['my account', '', 'Kybernos chats', 'Sends the title and date of your Kybernos chats (never what is said in them) to your Kybernos account, so they appear in the “DSH conversations” list of the web app. Nothing is sent until you confirm.', 'send kybernos chats', 'envoyer chats conversations liste web dsh'],
   ['my account', '', 'Second factor', '', '', 'second facteur double authentification 2fa mfa totp securite security'],
   ['my account', '', 'Devices', 'Where your account is signed in.', '', 'appareils sessions deconnecter navigateur sign out browser'],
+  ['my account', '', 'Your setup', 'Kept on each of your computers: agent teams, skills, lessons, workspaces, databases and automations.', 'copy download import computer cloud', 'configuration exporter importer copier ordinateur cloud equipes competences lecons bases automatisations sauvegarde export backup move'],
   ['my account', '', 'Your data', 'Kept on your Kybernos account.', '', 'exporter supprimer compte donnees rgpd export delete account gdpr data'],
   ['referral', '', 'Your code', '', '', 'parrainage inviter ami lien code invite friend link reward credit'],
   ['referral', '', 'Have a code?', 'If someone gave you a referral code, you can use it here. An account can use one code, once, and only soon after it is created.', '', 'parrainage utiliser saisir redeem referral promo'],

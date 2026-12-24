@@ -7390,12 +7390,13 @@ const setupStore = () => {
       create: async (path, title) => { const w = await registry.create(path, title); return { id: String(w.id) } },
       remove: async (id) => { await registry.delete(id) },
     },
+    shippedSkills: globalThis[Symbol.for('kybernos.shippedSkills')] ?? {},
     dropDb: async (id) => { if (db !== undefined && db !== null && typeof db.discard === 'function') db.discard(id) },
   }
 }
 const setup = createSetupHost({
   home: () => dshHome(),
-  self: () => { const cloud = onThisCloudComputer(); return { id: computerSelf().id, cloud, name: cloud ? 'Cloud computer' : deviceLabel() } },
+  self: () => { const cloud = onThisCloudComputer(); return { id: computerSelf().id, cloud, name: cloud ? 'Cloud computer' : hostname().replace(/\.(local|lan|home)$/iu, '').slice(0, 60) } },
   account: () => { const id = readState()?.user?.id; return typeof id === 'string' && id !== '' ? createHash('sha256').update('kybernos-setup ' + id).digest('hex').slice(0, 24) : '' },
   store: setupStore,
   computers: () => computersRoute(),

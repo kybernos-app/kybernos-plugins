@@ -211,6 +211,8 @@ export async function collectSetup ({ home, tmp, groups = GROUPS, deps = {}, loo
       const dir = join(at.skills, id)
       const md = SKILL.test(id) ? await fsp.readFile(join(dir, 'SKILL.md')).catch(() => null) : null
       if (md === null || (own(shipped, id) && shipped[id] === sha(md))) continue
+      // The ones another bundle ships, never written over once there: every computer has its own copy, of its own version. One that differs is said, not doubled.
+      if (own(deps.shippedSkills ?? {}, id)) { if (deps.shippedSkills[id] !== md.toString('utf8')) left.push({ group: 'skills', name: id, why: 'shipped' }); continue }
       if (secretText(md)) { left.push({ group: 'skills', name: id, why: 'secret' }); continue }
       let size = 0
       for (const rel of await walk(dir, hidden)) size += await add('skills', id + ', ' + rel, join(dir, rel), 'skills/' + id + '/' + rel)
@@ -591,17 +593,24 @@ export async function applySetup ({ home, dir, manifest, groups, deps = {}, clou
         } else if (team !== null) result.left.push({ group: 'automations', name: words(a.name, 120), why: 'no_team' })
         made.push(task)
       }
-      const added = await deps.tasks.mutate(async (tasks) => {
+      const freshOf = (tasks) => {
         const refs = new Set()
         for (const t of tasks) if (plain(t)) { refs.add(t.id); if (plain(t.published)) refs.add(t.published.ref); if (plain(t.setupFrom)) refs.add(t.setupFrom.ref) }
-        const fresh = made.filter((t) => !refs.has(t.setupFrom.ref))
+        return made.filter((t) => !refs.has(t.setupFrom.ref))
+      }
+      // Each one enters the certification gate BEFORE it is written: an automation that came in a file is never one switch away from running unjudged.
+      const wanted = freshOf(await deps.tasks.read())
+      const gated = wanted.length === 0 || typeof deps.tasks.gate !== 'function' || await deps.tasks.gate(wanted.map((t) => t.id))
+      if (!gated) for (const t of wanted) result.left.push({ group: 'automations', name: t.name, why: 'no_room' })
+      const added = !gated ? 0 : await deps.tasks.mutate(async (tasks) => {
+        const fresh = freshOf(tasks)
         // Written down before the store is: a stop in between leaves a line about nothing, never an automation nobody can take back.
         if (fresh.length > 0) await note({ kind: 'automations', tasks: fresh.map((t) => ({ id: t.id, name: t.name, updatedAt: t.updatedAt, ref: t.setupFrom.ref })) })
         tasks.push(...fresh)
         return fresh.length
       })
       if (added > 0) count('added', 'automations', added)
-      if (made.length > added) count('same', 'automations', made.length - added)
+      if (made.length > wanted.length) count('same', 'automations', made.length - wanted.length)
     }
 
     step('settings')
@@ -715,14 +724,16 @@ export async function undoSetup ({ home, journal, deps = {}, save = async () => 
       else await writeAtomic(at.business, JSON.stringify(e.before, null, 2) + '\n')
     } else if (e.kind === 'automations') {
       const mine = new Map(e.tasks.map((t) => [t.id, t]))
+      const gone = []
       await deps.tasks.mutate(async (tasks) => {
         for (let i = tasks.length - 1; i >= 0; i -= 1) {
           const was = plain(tasks[i]) ? mine.get(tasks[i].id) : undefined
           if (was === undefined) continue
           if (!force && (tasks[i].active === true || tasks[i].updatedAt !== was.updatedAt)) keep('automations', was.name)
-          else tasks.splice(i, 1)
+          else { tasks.splice(i, 1); gone.push(was.id) }
         }
       })
+      if (gone.length > 0 && typeof deps.tasks.ungate === 'function') await deps.tasks.ungate(gone)
     } else if (e.kind === 'settings') {
       const all = jsonOf(at.settings)
       if (!plain(all)) continue

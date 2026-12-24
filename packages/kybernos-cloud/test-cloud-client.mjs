@@ -225,7 +225,8 @@ sok('Menu du compte : une seule entrée pour la console d équipe, création = T
 // Vocabulary (decided: the product speaks of TEAMS): no person-facing string of the cloud card says « workspace » / « espace », and the personal one is shown as « Personal » / « Personnel ».
 // The dictionaries are the only place such strings live; code, routes and comments keep the technical word.
 for (const [lang, block] of [['en', enBlock], ['fr', frBlock]]) {
-  const values = [...block.matchAll(/^ {8}[A-Za-z][A-Za-z0-9_]*: '((?:[^'\\]|\\.)*)'/gm)].map((m) => m[1])
+  // « Your setup » (`ys…`) is about the workspaces of the app, the folders one works in: it says workspace, as the rest of the app does.
+  const values = [...block.matchAll(/^ {8}(?!ys[A-Z])[A-Za-z][A-Za-z0-9_]*: '((?:[^'\\]|\\.)*)'/gm)].map((m) => m[1])
   const bad = values.filter((v) => /workspace|espace/i.test(v))
   assert.deepEqual(bad, [], 'mot « workspace » / « espace » dans une chaine visible (' + lang + ') : on dit Team / équipe')
 }

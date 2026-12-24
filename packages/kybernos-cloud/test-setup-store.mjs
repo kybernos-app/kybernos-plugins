@@ -25,8 +25,10 @@ const computer = (name) => {
   mkdirSync(home, { recursive: true })
   const ws = []
   let tasks = []
+  const gates = new Set()
   return {
     home,
+    gates,
     ws,
     get tasks () { return tasks },
     set tasks (v) { tasks = v },
@@ -40,6 +42,8 @@ const computer = (name) => {
       tasks: {
         read: async () => tasks,
         mutate: async (fn) => fn(tasks),
+        gate: async (ids) => { for (const id of ids) gates.add(id); return true },
+        ungate: async (ids) => { for (const id of ids) gates.delete(id) },
         newId: () => 't-' + name + '-' + String(n += 1),
         sanitize: (r) => (typeof r.name === 'string' && r.name !== '' ? { ok: true, task: { name: r.name, prompt: r.prompt, schedule: r.schedule, approvals: r.approvals, active: r.active, agentTeam: r.agentTeam, workspaceHint: r.workspaceHint } } : { ok: false }),
       },
@@ -88,6 +92,9 @@ try {
   put(join(a.home, 'skills/shipped/SKILL.md'), 'as shipped')
   put(join(a.home, 'skills/changed/SKILL.md'), 'mine now')
   put(join(a.home, 'kybernos/seeded-skills.json'), { version: 1, skills: { shipped: sha('as shipped'), changed: sha('as shipped too') } })
+  put(join(a.home, 'skills/web-same/SKILL.md'), 'as another bundle ships it')
+  put(join(a.home, 'skills/web-other/SKILL.md'), 'an older one')
+  a.deps.shippedSkills = { 'web-same': 'as another bundle ships it', 'web-other': 'a newer one' }
   put(join(a.home, 'secret-place/token'), KEY)
   if (process.platform !== 'win32') symlinkSync(join(a.home, 'secret-place'), join(a.home, 'skills/linked'))
   put(join(a.home, 'AGENTS.md'), '# My own rules\n')
@@ -123,6 +130,7 @@ try {
     const why = (w) => left.filter((l) => l.why === w).map((l) => l.name).sort()
     assert.deepEqual(why('secret'), ['Leaky', 'Shop team', 'Shop team, keys.txt'])
     assert.deepEqual(why('hosted'), ['Hosted'])
+    assert.deepEqual(why('shipped'), ['web-other'])
     assert.deepEqual(why('webhook'), ['New order'])
     assert.deepEqual(why('elsewhere'), ['Price watch'])
   })
@@ -157,6 +165,7 @@ try {
     assert.deepEqual(read(join(b.home, 'kybernos/workspace-instructions.json')).items, { [shop.id]: { text: 'Prices in euros.' } })
     const [t] = b.tasks
     assert.equal(b.tasks.length, 1)
+    assert.deepEqual([...b.gates], [t.id], 'it enters the certification gate')
     assert.equal(t.active, false)
     assert.equal(t.nextRun, null)
     assert.equal(t.agentTeam, 'shop')
@@ -184,7 +193,7 @@ try {
     assert.equal(existsSync(join(b.home, 'kybernos/kybernos-db/business.json')), false)
     assert.equal(existsSync(join(b.home, 'kybers/shop')), false)
     assert.equal(readInstructions(agentsFile(b.home)).text, '')
-    assert.deepEqual([b.ws.length, b.tasks.length], [0, 0])
+    assert.deepEqual([b.ws.length, b.tasks.length, b.gates.size], [0, 0, 0])
     assert.deepEqual(read(join(b.home, 'kybernos/settings.json')), {})
   })
 

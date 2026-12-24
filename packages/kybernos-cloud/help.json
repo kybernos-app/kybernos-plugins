@@ -51,6 +51,10 @@
           "en": "Under the plan, “Re-import” reads your models again; “Send Kybernos chats” asks for confirmation first."
         },
         {
+          "fr": "« Ta configuration » copie tes équipes d’agents, compétences, bases et automatisations vers un autre de tes ordinateurs, ou en fait un fichier.",
+          "en": "“Your setup” copies your agent teams, skills, databases and automations to another of your computers, or makes a file of them."
+        },
+        {
           "fr": "Un bouton marqué ↗ ouvre ton navigateur, déjà connecté, sur la bonne page : mot de passe, appareils, export ou suppression.",
           "en": "A button marked ↗ opens your browser, already signed in, on the right page: password, devices, export or deletion."
         },
