@@ -1146,8 +1146,15 @@ export function mountRouting (ctx, chat) {
     ['tools/pre-execute', async (exec, next) => {
       const result = chat.workDenial?.(exec?.agent, exec?.name, exec?.arguments, exec?.signal)
       const reason = result instanceof Promise ? await result : result
-      return reason ? { kind: 'deny', reason } : next()
+      if (reason) return { kind: 'deny', reason }
+      if (exec?.name === 'subagent') chat.watchStart?.(exec)
+      return next()
     }],
+    ['tools/post-execute', async (exec, result, next) => {
+      const decision = await next()
+      if (exec?.name === 'subagent') chat.confirmStart?.(exec, result, decision)
+      return decision
+    }, { prepend: true }],
     ['session/event', (session, event) => chat.endWork?.(session, event)],
     ['agent/request-error', (payload, next) => chat.onRequestError(payload, next)],
     ['agent/request-finish', onFinishError(chat)],

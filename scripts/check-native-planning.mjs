@@ -353,13 +353,42 @@ async function checkReview (current, tree) {
     const save = { action: 'save', provider: reviewRoute.provider, enabled: true, selected: [reviewRoute.model] }
     assert.equal((await local.handle(save)).ok, true)
     captureReview = true
+    const expectStatus = state => assert.deepEqual(chat.workStatus(agent.id), { turn, profile: 'development', location: 'local', state })
     assert.match(JSON.stringify(await dispatch('subagent', reviewRoute)), /Max subscription/)
+    expectStatus('planned')
     assert.equal(probes, 1)
     plan = 'Max'
     assert.match(JSON.stringify(await dispatch('subagent', chosen)), /preference/)
     assert.equal(reviewCalls.length, 0)
+    expectStatus('planned')
     settings.routingComplexReviewer = preference
     assert.match(await start(review), /Only claude-local/)
+    const accepted = { kind: 'accept' }
+    const success = { isError: false, value: { kind: 'activation', name: 'PRIVATE_FIXTURE' } }
+    for (const [result, decision] of [
+      [success, { kind: 'block' }], [success, { ...accepted, value: {} }], [success, { ...accepted, content: [] }],
+      [{ ...success, isError: true }, accepted], [{ isError: false, value: { kind: 'activation', name: ' ' } }, accepted],
+      [{ isError: false, value: { kind: 'settlement', name: 'PRIVATE_FIXTURE' } }, accepted]
+    ]) {
+      const exec = { name: 'subagent', agent, signal }
+      chat.watchStart(exec)
+      chat.confirmStart(exec, result, decision)
+      chat.confirmStart(exec, success, accepted) // replay after rejection
+      expectStatus('planned')
+    }
+    const abort = new AbortController()
+    const cancelled = { name: 'subagent', agent, signal: abort.signal }
+    chat.watchStart(cancelled)
+    abort.abort()
+    chat.confirmStart(cancelled, success, accepted)
+    expectStatus('planned')
+    const late = { name: 'subagent', agent, signal }
+    chat.watchStart(late)
+    chat.confirmStart({ ...late }, success, accepted)
+    expectStatus('planned')
+    await start(review)
+    chat.confirmStart(late, success, accepted)
+    expectStatus('planned')
     assert.equal(await call('list_subagent_models'), 'claude-local — Fixture subscription')
     assert.match(await call('list_subagent_models', { provider: reviewRoute.provider }), /^claude-local\/claude-opus-5-6 — /)
     const read = async () => JSON.parse((await call('timeline_read', { tree: tree.id })).content).tree
@@ -371,6 +400,12 @@ async function checkReview (current, tree) {
     const prompt = `Timeline: tree=${before.id}; tasks=${task.id}. ${task.description}. Backend review only: check the synthetic boundary. Return test evidence; do not edit.`
     const activation = await call('subagent', { ...chosen, prompt })
     assert.deepEqual(activation, { kind: 'activation', name: 'assigned-reviewer' })
+    expectStatus('delegated')
+    const assembly = await agent.ctx.systemPrompt.assemble({ scope: agent, agent, toolStep: capture() })
+    const messages = []
+    await dispatchAgent.waterfall('agent/pre-step', { messages, turn, step: 2, signal }, async () => ({ kind: 'enter', messages }))
+    renderContextSections(agent.ctx.systemPrompt.refreshContext(assembly, { scope: agent, agent, signal }))
+    expectStatus('delegated')
     const description = task.description.replace(/^Lead /, activation.name + ' ')
     const note = `Fixture activation: ${activation.name}. Awaiting review evidence.`
     const assignment = { tree: before.id, tasks: [{ id: task.id, description, note }] }
@@ -403,6 +438,9 @@ async function checkReview (current, tree) {
     assert.deepEqual(pending.tasks.map(t => t.id), ['live'])
     assert.equal(pending.counts.active, 1)
     assert.equal(pending.counts.done, 1)
+    expectStatus('delegated')
+    await start(review)
+    expectStatus('planned')
     assert.deepEqual(await call('get_goal'), current)
     console.log('PASS: one native fixture activation linked to restored Goal, worktree and active task; Pro, disabled and revoked routes denied')
   } finally {

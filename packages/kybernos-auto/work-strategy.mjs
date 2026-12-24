@@ -253,7 +253,8 @@ export function workStrategies (restricted = () => false, prefersMax = () => fal
       try { mode = candidate(plan, agent.ctx.bail(agent.ctx, 'kybernos/computer-mode')?.(agent)) } catch { /* No verified choice. */ }
       const result = render(agent, plan, mode, state.declared)
       if (state.pending) {
-        state.summary = { turn: state.pending, profile: plan.profile, location: result.location, state: 'planned' }
+        const delegated = plan.delegatedTurn === state.pending && result.location === 'local'
+        state.summary = { turn: state.pending, profile: plan.profile, location: result.location, state: delegated ? 'delegated' : 'planned' }
         state.pending = null
       }
       return result.text
@@ -357,6 +358,23 @@ export function workStrategies (restricted = () => false, prefersMax = () => fal
     const state = states.get(agent)
     return state?.summary && !state.signal?.aborted && agent.status === 'running' ? { ...state.summary } : null
   }
+  // Correlate by the native execution object, not a model-supplied call ID.
+  // Keep no prompt, worker name or result. A start is not a completion.
+  const starts = new WeakMap()
+  const watchStart = exec => {
+    const state = states.get(exec.agent)
+    if (state?.plan?.parallel && state.summary?.location === 'local' && !state.signal?.aborted) starts.set(exec, state.summary)
+  }
+  const confirmStart = (exec, result, decision) => {
+    const summary = starts.get(exec)
+    starts.delete(exec)
+    const state = states.get(exec.agent)
+    if (!summary || state?.summary !== summary || !state.plan?.parallel || state.signal?.aborted || exec.signal?.aborted ||
+      decision?.kind !== 'accept' || Object.hasOwn(decision, 'value') || Object.hasOwn(decision, 'content') ||
+      result?.isError !== false || result.value?.kind !== 'activation' || typeof result.value.name !== 'string' || !result.value.name.trim()) return
+    state.plan.delegatedTurn = summary.turn
+    summary.state = 'delegated'
+  }
   // Dispatch may narrow the admitted route, never replace it between steps.
   const location = (agent, mode, mission) => {
     const state = states.get(agent)
@@ -391,5 +409,5 @@ export function workStrategies (restricted = () => false, prefersMax = () => fal
       return checkMax(agent, state, limits, args, signal)
     }
   }
-  return { context, begin, location, admitted, clearStatus, finish, status, workDenial, inheritHome }
+  return { context, begin, location, admitted, clearStatus, finish, status, workDenial, inheritHome, watchStart, confirmStart }
 }
