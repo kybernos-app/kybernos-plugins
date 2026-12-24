@@ -108,7 +108,8 @@ assert.ok(names().includes('bash') && names().includes('memory_search'))
 assert.deepEqual(ordinary.filter(n => !names().includes(n)), ['todo_write'])
 assert.deepEqual(names().filter(n => [...planning, 'create_deck', 'cua'].includes(n)), [])
 const signal = new AbortController().signal
-const chat = createChatRouting({ reglagesBruts: () => ({ routingAuto: false, routingDecider: 'rules' }), decisions: () => ({}) })
+const settings = { routingAuto: false, routingDecider: 'rules' }
+const chat = createChatRouting({ reglagesBruts: () => settings, decisions: () => ({}) })
 mountRouting(ctx, chat)
 const dispatchAgent = load('@deepseek-ai/dsh-agent').agentEvents(agent.ctx, agent)
 ctx.systemPrompt.context({ name: 'fixture:large', order: 10, text: () => 'x'.repeat(21000) })
@@ -288,6 +289,31 @@ async function checkReview (current, tree) {
   ctx.set('subagentModelSelection', { allowedRoutes: () => allowedReviewRoutes })
   assert.match(await start(reviewRequest), /Orchestrator:.*returned agent name.*activation is not completion/)
   assert.match(JSON.stringify(await dispatch('subagent', reviewRoute)), /Max subscription/)
+  const mandate = 'Délègue une revue complexe du code.'
+  const preference = 'claude-local/claude-opus-5-6'
+  for (const value of ['', true, 'api/claude-opus-5-6', 'claude-local/claude-opus-5-5']) {
+    settings.routingComplexReviewer = value
+    assert.doesNotMatch(await start(mandate), /Only claude-local/)
+  }
+  settings.routingComplexReviewer = preference
+  for (const text of ['Delegate a routine code review.', 'Explain how to delegate a complex code review.', mandate + ' Sans sous-agent.', mandate + ' Private records.', 'Delegate a complex code review to another team.']) {
+    assert.doesNotMatch(await start(text), /Only claude-local/)
+  }
+  assert.doesNotMatch(await start(mandate, { kind: 'connector' }), /Only claude-local/)
+  assert.match(await start('Delegate a complex code review of the backend.'), /Only claude-local/)
+  settings.routingComplexReviewer = ''
+  assert.match(JSON.stringify(await dispatch('subagent', reviewRoute)), /preference/)
+  settings.routingComplexReviewer = preference
+  allowedReviewRoutes = []
+  assert.match(await start(mandate), /Do not dispatch/)
+  assert.match(JSON.stringify(await dispatch('subagent', reviewRoute)), /cannot be verified/)
+  allowedReviewRoutes = [reviewRoute]
+  const advice = await start(mandate)
+  const selected = /Only (\S+) \/ (\S+) is eligible/.exec(advice)
+  assert.ok(selected)
+  const chosen = { provider: selected[1], model: selected[2] }
+  assert.deepEqual(chosen, reviewRoute)
+  assert.match(JSON.stringify(await dispatch('subagent')), /exact subscription route/)
   const prefix = resolve(tmpdir(), 'kb-review-fixture-')
   const dir = mkdtempSync(prefix)
   let mounted
@@ -300,7 +326,10 @@ async function checkReview (current, tree) {
       services.llm.listModels = id => adapter.listModels(id)
       return Object.assign(() => { delete services.llm.listModels }, { replace () {} })
     }
-    mounted = mountSubscriptions(ctx, local, async () => { probes++; return info() })
+    mounted = mountSubscriptions(ctx, local, async () => {
+      if (++probes === 2) settings.routingComplexReviewer = ''
+      return info()
+    })
     await new Promise(resolve => setImmediate(resolve))
     const save = { action: 'save', provider: reviewRoute.provider, enabled: true, selected: [reviewRoute.model] }
     assert.equal((await local.handle(save)).ok, true)
@@ -308,6 +337,10 @@ async function checkReview (current, tree) {
     assert.match(JSON.stringify(await dispatch('subagent', reviewRoute)), /Max subscription/)
     assert.equal(probes, 1)
     plan = 'Max'
+    assert.match(JSON.stringify(await dispatch('subagent', chosen)), /preference/)
+    assert.equal(reviewCalls.length, 0)
+    settings.routingComplexReviewer = preference
+    assert.match(await start(mandate), /Only claude-local/)
     assert.equal(await call('list_subagent_models'), 'claude-local — Fixture subscription')
     assert.match(await call('list_subagent_models', { provider: reviewRoute.provider }), /^claude-local\/claude-opus-5-6 — /)
     const read = async () => JSON.parse((await call('timeline_read', { tree: tree.id })).content).tree
@@ -317,7 +350,7 @@ async function checkReview (current, tree) {
     assert.equal(task.status, 'active')
     assert.equal(task.description, reference(current.goal))
     const prompt = `Timeline: tree=${before.id}; tasks=${task.id}. ${task.description}. Review the synthetic boundary. Return test evidence; do not edit.`
-    const activation = await call('subagent', { ...reviewRoute, prompt })
+    const activation = await call('subagent', { ...chosen, prompt })
     assert.deepEqual(activation, { kind: 'activation', name: 'assigned-reviewer' })
     const description = task.description.replace(/^Lead /, activation.name + ' ')
     const note = `Fixture activation: ${activation.name}. Awaiting review evidence.`
@@ -331,13 +364,13 @@ async function checkReview (current, tree) {
     assert.deepEqual(await call('get_goal'), current)
     assert.deepEqual(await read(), before)
     await call('timeline_tasks', assignment)
-    assert.equal(probes, 2)
+    assert.equal(probes, 3)
     assert.equal((await local.handle({ ...save, enabled: false })).ok, true)
     assert.match(JSON.stringify(await dispatch('subagent', reviewRoute)), /Max subscription/)
     assert.equal((await local.handle(save)).ok, true)
     allowedReviewRoutes = []
     assert.match(JSON.stringify(await dispatch('subagent', reviewRoute)), /cannot be verified/)
-    assert.equal(probes, 2)
+    assert.equal(probes, 3)
     assert.deepEqual(reviewCalls, [{ route: { ...reviewRoute, reasoningEffort: undefined }, prompt: [{ type: 'text', text: prompt }], name: 'fixture-reviewer' }])
     const after = await read()
     assert.deepEqual(after.tasks[0], before.tasks[0])

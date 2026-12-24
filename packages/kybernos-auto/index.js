@@ -940,6 +940,10 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     if (c.routingBias !== undefined) { if (!Number.isInteger(c.routingBias) || c.routingBias < -2 || c.routingBias > 2) return refus('bias'); maj.routingBias = c.routingBias }
     if (c.routingMode !== undefined) { if (MODES.indexOf(c.routingMode) < 0) return refus('mode'); maj.routingMode = c.routingMode }
     if (c.routingTasks !== undefined) { if (c.routingTasks !== 'auto' && c.routingTasks !== 'same') return refus('tasks'); maj.routingTasks = c.routingTasks }
+    if (c.routingComplexReviewer !== undefined) {
+      if (!['', 'claude-local/claude-opus-5-6'].includes(c.routingComplexReviewer)) return refus('complex-reviewer')
+      maj.routingComplexReviewer = c.routingComplexReviewer
+    }
     const cleModele = (v) => typeof v === 'string' && v.length <= 200 && /^[^/\s]+\/\S+$/.test(v)
     if (c.routingPrimary !== undefined) { if (c.routingPrimary !== '' && !cleModele(c.routingPrimary)) return refus('primary'); maj.routingPrimary = c.routingPrimary }
     if (c.routingFallback !== undefined) { if (c.routingFallback !== 'auto' && c.routingFallback !== 'none' && !cleModele(c.routingFallback)) return refus('fallback'); maj.routingFallback = c.routingFallback }

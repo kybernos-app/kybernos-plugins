@@ -119,6 +119,7 @@ export const lireReglagesRoutage = (brut) => {
     // Level 2 of Auto Mode, the tasks (subagents and team members) of a chat on a model picked by hand (lot 5, 2026-12-18): 'same' keeps the rule
     // of 2026-12-09 (a delegation runs on the model it was given), 'auto' routes them by Auto Mode. A chat on Auto Mode always routes its tasks.
     taches: b.routingTasks === 'auto' ? 'auto' : 'same',
+    complexReviewer: b.routingComplexReviewer === 'claude-local/claude-opus-5-6' ? b.routingComplexReviewer : '',
     // « On my machines » in the model picker (owner's decision, 2026-12-18): Auto Mode picks only a model of this computer or « My GPU ». A model
     // the person picks by hand still works: that is « 100 % private » (routingPrivateAll), a separate, stricter setting this one never touches.
     machinesSeul: b.routingLocalOnlyAuto === true,
@@ -792,7 +793,7 @@ export function createChatRouting (io) {
     const r = reglages()
     return r.privateAll || r.machinesSeul || r.zdrTout || r.europe || r.gratuitSeul || ['local', 'private', 'free'].includes(r.mode) ||
       (!!text && (lireDemande(text, { prives: r.privateList }).sensible || !!reglesApplicables(text, io.notesMemoire?.()?.regles, r.privateList)))
-  })
+  }, () => reglages().complexReviewer === 'claude-local/claude-opus-5-6')
   /** `agent/pre-step`: keep work advice independent of permission to select a model. */
   async function onPreStep (payload, next) {
     const child = payload?.agent

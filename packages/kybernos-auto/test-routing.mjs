@@ -1239,6 +1239,18 @@ console.log('the routes')
     check('status: cancellation immediately hides the plan', (await get('two')).work === null)
   }
   const page = await call('/kybernos-auto/routing', 'GET')
+  {
+    const choose = routingComplexReviewer => call('/kybernos-auto/routing/settings', 'POST', { routingComplexReviewer })
+    const route = 'claude-local/claude-opus-5-6'
+    check('no default complex reviewer', page.body.reglages.complexReviewer === '')
+    check('exact subscription preference accepted', (await choose(route)).body.reglages.complexReviewer === route)
+    for (const invalid of [true, null, 'api/claude-opus-5-6', 'claude-local/opus']) {
+      const bad = await choose(invalid)
+      check('reject invalid reviewer without replacing preference: ' + invalid, bad.status === 400 && bad.body.code === 'complex-reviewer' && (await call('/kybernos-auto/routing', 'GET')).body.reglages.complexReviewer === route)
+    }
+    const cleared = (await choose('')).body.reglages
+    check('clear reviewer without changing task or lead routing', cleared.complexReviewer === '' && cleared.taches === page.body.reglages.taches && cleared.auto === page.body.reglages.auto)
+  }
   check('GET /routing: settings, decision models, cache, workers, scores', page.status === 200 && page.body.ok === true && page.body.reglages.auto === true && Array.isArray(page.body.decideurs) && page.body.cache !== undefined && Array.isArray(page.body.workers), page)
   const set = await call('/kybernos-auto/routing/settings', 'POST', { routingBias: 1, routingMode: 'free' })
   check('a setting is written and read back', set.status === 200 && set.body.reglages.biais === 1 && set.body.reglages.mode === 'free', set)
