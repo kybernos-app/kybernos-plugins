@@ -157,32 +157,55 @@ if (restore) {
   assert.equal(recovered.tree.tasks[1].description, recovered.tree.tasks[0].description)
   if (restore.interrupted) {
     assert.match(resumeAdvice, /After interruption.*only the missing Timeline change.*never repeat the Goal edit/)
+    assert.match(resumeAdvice, /target tree by ID.*task IDs, executors and worktrees/)
     // Independent branch of the fixture: no prepared patch crosses the restart.
     assert.equal(current.goal.revision, 2)
     const prior = reference({ id: current.goal.id, revision: 1 })
     assert.deepEqual(recovered.tree.tasks.map(t => [t.id, t.description]), [['proof', prior], ['live', prior]])
+    // Simulate unrelated work arriving after restore, including a selected tree with colliding IDs.
+    const target = recovered.tree.id
+    const readTree = async tree => JSON.parse((await call('timeline_read', { tree })).content).tree
+    await call('timeline_tasks', { tree: target, tasks: [
+      { id: 'peer', title: 'Review independently', description: `Reviewer / separate-check / Goal ${current.goal.id} / revision 1` },
+      { id: 'archive', title: 'Verify earlier evidence', description: prior, status: 'done', note: 'Previously verified' }
+    ] })
+    const mixed = await readTree(target)
+    const baselinePull = JSON.parse((await call('timeline_pull')).content)
+    await call('timeline_tree', { action: 'start', title: 'Separate project' })
+    await call('timeline_tasks', { tasks: [{ id: 'proof', title: 'Unrelated proof', description: 'Reviewer / separate-check / Goal other / revision 1' }] })
+    const other = JSON.parse((await call('timeline_read')).content).tree
+    assert.notEqual(other.id, target)
+    const latest = await readTree(target)
+    assert.deepEqual(latest.tasks, mixed.tasks)
+    assert.equal(JSON.parse((await call('timeline_read')).content).tree.id, other.id)
     const description = reference(current.goal)
-    const patch = { tree: recovered.tree.id, tasks: recovered.tree.tasks.map(({ id }) => ({
+    const eligible = latest.tasks.filter(t => t.description === prior && t.status !== 'done' && recovered.tree.tasks.some(old => old.id === t.id))
+    assert.deepEqual(eligible.map(t => t.id), ['proof', 'live'])
+    const writes = events.filter(e => e.type === 'plugin:timeline/tree').length
+    const patch = { tree: target, tasks: eligible.map(({ id }) => ({
       id, description, note: 'Reconciled the verified Goal revision after interruption.'
     })) }
     const release = agent.ctx.tools.restrict({ deny: ['timeline_tasks'] })
     assert.ok((await dispatch('timeline_tasks', patch)).isError)
-    assert.deepEqual(JSON.parse((await call('timeline_read')).content), recovered)
+    assert.deepEqual((await readTree(target)).tasks, mixed.tasks)
+    assert.deepEqual((await readTree(other.id)).tasks, other.tasks)
     release()
     await call('timeline_tasks', patch)
     const after = JSON.parse((await call('timeline_read')).content)
     assert.equal(after.tree.id, recovered.tree.id)
-    assert.equal(after.trees.length, 1)
-    assert.deepEqual(after.tree.tasks.map(t => [t.id, t.title, t.status, t.description]),
+    assert.equal(after.trees.length, 2)
+    assert.deepEqual((await readTree(other.id)).tasks, other.tasks)
+    assert.deepEqual(after.tree.tasks.slice(2), mixed.tasks.slice(2))
+    assert.deepEqual(after.tree.tasks.slice(0, 2).map(t => [t.id, t.title, t.status, t.description]),
       recovered.tree.tasks.map(t => [t.id, t.title, t.status, description]))
     assert.deepEqual(await call('get_goal'), current)
     assert.equal(events.filter(e => e.type === 'goal/change').length, 2)
-    assert.equal(events.filter(e => e.type === 'plugin:timeline/tree').length, 3)
+    assert.equal(events.filter(e => e.type === 'plugin:timeline/tree').length, writes + 1)
     const pull = JSON.parse((await call('timeline_pull')).content)
-    assert.deepEqual(pull.counts, restore.pull.counts)
-    assert.deepEqual(pull.tasks.map(t => t.id), restore.pull.tasks.map(t => t.id))
+    assert.deepEqual(pull.counts, baselinePull.counts)
+    assert.deepEqual(pull.tasks.map(t => t.id), baselinePull.tasks.map(t => t.id))
     await scope.dispose()
-    console.log('PASS: interrupted write recovered with one Timeline patch, no Goal mutation or task completion')
+    console.log('PASS: one pinned Timeline patch; other tree, peer, completed evidence and Goal unchanged')
     process.exit(0)
   }
   const task = { id: 'live', status: 'active' }
