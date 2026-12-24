@@ -533,7 +533,19 @@ console.log('work strategy independent from model selection')
   }
   for (const name of ['workflow', 'send_message', 'subagent_fork', 'subagent_codex', 'cloud_computer_task']) check('no alternate review channel: ' + name, (await attempt(name)).kind === 'deny')
   const refusal = { kind: 'deny', reason: 'child not authorized' }
+  const previousBail = t.ctx.bail
+  check('missing subscription check denies a pinned review', (await launch(reviewRoute)).kind === 'deny')
+  let maxCheck = async () => false
+  t.ctx.bail = (scope, key) => key === 'kybernos/max-reviewer' ? maxCheck : previousBail(scope, key)
+  check('no Max subscription, no dispatch', (await launch(reviewRoute)).kind === 'deny')
+  maxCheck = async () => { throw Error('unavailable') }
+  check('failed subscription check denies dispatch', (await launch(reviewRoute)).kind === 'deny')
+  maxCheck = async () => { t.selectionPolicy = { allowedRoutes: () => [] }; return true }
+  check('revoked during subscription probe', (await launch(reviewRoute)).kind === 'deny')
+  t.selectionPolicy = lead.selectionPolicy
+  maxCheck = async () => true
   check('exact route still needs downstream authorization', await launch(reviewRoute, async () => refusal) === refusal && (await launch(reviewRoute)).kind === 'passed')
+  t.ctx.bail = previousBail
   check('review discovery and interrupt remain available', (await attempt('list_subagent_models')).kind === 'passed' && (await attempt('interrupt_agent')).kind === 'passed')
   await w.chat.onPreStep({ agent: t, messages: [], turn: serial, step: 2, modelSelection: t.sel }, async () => ({ kind: 'enter', messages: [] }))
   check('tool results cannot release the named route', (await launch({})).kind === 'deny')

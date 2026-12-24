@@ -334,7 +334,16 @@ export function workStrategies (restricted = () => false) {
     if (!availableNames(agent, state.declared).has('cloud_computer_task')) return 'local'
     return candidate(plan, mode)
   }
-  const workDenial = (agent, name, args) => {
+  const checkMax = async (agent, state, limits, args, signal) => {
+    const unavailable = 'The Max subscription could not be verified. Do not dispatch or substitute another route.'
+    try {
+      const probe = agent.ctx.bail(agent.ctx, 'kybernos/max-reviewer')
+      if (typeof probe !== 'function' || await probe() !== true) return unavailable
+    } catch { return unavailable }
+    if (signal?.aborted || state.signal?.aborted || states.get(agent) !== state || state.limits !== limits ||
+        !exactReviewer(args) || !reviewAllowed(agent, availableNames(agent, state.declared))) return 'The review authorization changed. Do not dispatch.'
+  }
+  const workDenial = (agent, name, args, signal) => {
     // Admission changes authority. A hidden summary or an unaccepted plan cannot lift a veto.
     const state = states.get(agent)
     const limits = state?.limits
@@ -346,6 +355,7 @@ export function workStrategies (restricted = () => false) {
       // A matching request still goes through native child authorization. Never grant a route here.
       if (name !== 'subagent' || !exactReviewer(args)) return 'The requested review requires the exact subscription route. Do not substitute a worker or API.'
       if (!reviewAllowed(agent, availableNames(agent, state.declared))) return 'The requested reviewer route cannot be verified. Do not dispatch.'
+      return checkMax(agent, state, limits, args, signal)
     }
   }
   return { context, begin, location, admitted, clearStatus, finish, status, workDenial, inheritHome }

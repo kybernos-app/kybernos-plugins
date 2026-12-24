@@ -265,8 +265,14 @@ let allowedReviewRoutes = [reviewRoute]
 ctx.provide('subagentModelSelection')
 ctx.set('subagentModelSelection', { allowedRoutes: () => allowedReviewRoutes })
 assert.match(await start(reviewRequest), /Orchestrator:/)
+assert.match(JSON.stringify(await dispatch('subagent', reviewRoute)), /Max subscription/)
+let probes = 0
+ctx.on('kybernos/max-reviewer', () => async () => { probes++; return false })
+assert.match(JSON.stringify(await dispatch('subagent', reviewRoute)), /Max subscription/)
+assert.equal(probes, 1)
 allowedReviewRoutes = []
 assert.match(JSON.stringify(await dispatch('subagent', reviewRoute)), /cannot be verified/)
+assert.equal(probes, 1)
 assert.match(await start(reviewRequest), /Do not dispatch/)
 const revokeCreation = agent.ctx.tools.restrict({ deny: ['create_goal'] })
 await start('Enable Goal Tools')

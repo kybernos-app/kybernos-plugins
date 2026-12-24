@@ -1292,7 +1292,11 @@ export function apply(ctx) {
   const local = subscriptions({ dir: STORE_DIR, status: (p) => (isCliProvider(p) ? cliStatus(p, cliDeps) : subscriptionStatus(p)), run: (options) => (isCliProvider(options.provider) ? streamCliChat(options, cliDeps) : streamCli({ ...options, onLimits: limits.claude })), agySupported, getAttachments: () => ctx.get('attachments') })
   try {
     ctx.inject(['llm'], scope => {
-      try { scope.effect(() => local.mount(scope.get('llm')), 'kybernos-models: local subscriptions') } catch { /* optional on older engines */ }
+      try {
+        scope.effect(() => local.mount(scope.get('llm')), 'kybernos-models: local subscriptions')
+        // Fresh auth status only for an explicitly pinned review. No catalog discovery or chat request.
+        scope.on('kybernos/max-reviewer', () => () => local.maxReviewer(() => subscriptionStatus('claude-local', undefined, null)))
+      } catch { /* optional on older engines */ }
     })
   } catch { /* settings can still report an unavailable adapter */ }
   try { if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') ctx.effect(() => kbScoresSchedule(), 'kybernos-models: daily scores') } catch (e) { /* no schedule: « Refresh now » still works */ }

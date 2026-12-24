@@ -168,6 +168,12 @@ export function subscriptions ({ dir, status, run, agySupported, getAttachments 
   return {
     handle,
     enabled: p => supported(p) && read(p).enabled,
+    async maxReviewer (probe) {
+      const selected = () => catalog('claude-local').some(m => m.id === 'claude-opus-5-6')
+      if (!selected()) return false
+      const info = await probe()
+      return info?.connected === true && info.plan === 'Max' && selected()
+    },
     mount (llm) {
       registration = llm.registerAdapter(Object.keys(names), adapter)
       return () => { registration(); registration = undefined }
