@@ -3,8 +3,7 @@
 //
 //   node scripts/run-all-tests.mjs [--jobs N] [--timeout 240] [--only <text>] [--list] [--verbose] [--no-cache]
 //
-// Default jobs follow the machine (availableParallelism minus two, clamped 2..10): leaving cores idle while the owner's app also
-// runs on the machine is what made the gate take ~260 s for 887 files on a 10-core machine (measured 2026-12-14). A full run also
+// Local CLI runs share a machine budget with other checkouts and the Vitest launcher. A full run also
 // caches its green files in `.test-cache.json`, keyed by a fingerprint of the whole tree (path + size + mtime of every file under
 // scripts/, packages/, skills/, services/): the next run on the SAME tree replays the greens instead of re-spawning them, and any
 // edit anywhere invalidates everything (conservative on purpose — a cache that occasionally misses is fine, one that lies is not).
@@ -118,7 +117,8 @@ export function runOne (job, timeoutMs, temp) {
   return new Promise((resolveRun) => {
     const started = Date.now()
     let text = ''
-    const child = spawn(process.execPath, job.args, { cwd: job.cwd, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, FORCE_COLOR: '0', ...(temp ? { TMPDIR: temp, TMP: temp, TEMP: temp } : {}) } })
+    const args = job.args[0] === '--test' ? ['--test', '--test-concurrency=1', ...job.args.slice(1)] : job.args
+    const child = spawn(process.execPath, args, { cwd: job.cwd, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, FORCE_COLOR: '0', ...(temp ? { TMPDIR: temp, TMP: temp, TEMP: temp } : {}) } })
     const keep = (b) => { text += b.toString('utf8'); if (text.length > 400000) text = text.slice(-200000) }
     child.stdout.on('data', keep)
     child.stderr.on('data', keep)
@@ -199,9 +199,14 @@ if (isMain) {
   }
   if (!existsSync(join(REPO, 'packages'))) { console.error('not run: no packages/ folder next to scripts/'); process.exit(3) }
   const verbose = flag('verbose')
-  const res = await runAll({
-    jobs: Number(arg('jobs', String(defaultJobs()))), timeoutMs: Number(arg('timeout', '240')) * 1000, only, cache: !flag('no-cache'),
-    onDone: (job, r) => { if (verbose) console.log((r.ok ? '  ✓ ' : '  ✗ ') + job.rel + '  (' + (r.ms / 1000).toFixed(1) + ' s)') }
+  const { withCapacity } = await import('./local-capacity.mjs')
+  const requested = Number(arg('jobs', String(defaultJobs())))
+  const res = await withCapacity(!only || requested > 1, requested, jobs => {
+    process.env.KB_TEST_OWNER = String(process.pid)
+    return runAll({
+      jobs, timeoutMs: Number(arg('timeout', '240')) * 1000, only, cache: !flag('no-cache'),
+      onDone: (job, r) => { if (verbose) console.log((r.ok ? '  ✓ ' : '  ✗ ') + job.rel + '  (' + (r.ms / 1000).toFixed(1) + ' s)') }
+    })
   })
   console.log('\n' + res.total + ' test files in ' + res.seconds + ' s: ' + (res.total - res.red.length) + ' green, ' + res.red.length + ' RED' + (res.flaky.length > 0 ? ', ' + res.flaky.length + ' flaky (red in the parallel run, green alone)' : '') + (res.cached > 0 ? ', ' + res.cached + ' replayed from cache (same tree, --no-cache to force)' : ''))
   for (const rel of res.flaky) {
