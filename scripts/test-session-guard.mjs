@@ -84,6 +84,13 @@ for (const method of ['POST', 'DELETE', 'PUT']) {
   check(method + ': the right Origin and no cookie -> 401', verdict(writeGuard(request(method, { origin: 'http://' + HOST }))) === 401)
   check(method + ': the right Origin and the real cookie -> allowed', verdict(writeGuard(request(method, { origin: 'http://' + HOST, cookie: cookie() }))) === 'allowed')
 }
+// Loopback cookies share a host across ports. Other apps can fill more than 8 KiB.
+const neighbours = ['a', 'b', 'c'].map(name => name + '=' + 'x'.repeat(3000)).join('; ')
+const crowded = (header) => verdict(writeGuard(request('POST', { origin: 'http://' + HOST, cookie: header })))
+const valid = cookie()
+check('large header: valid session first or last', [valid + '; ' + neighbours, neighbours + '; ' + valid].every(h => crowded(h) === 'allowed'))
+check('large header: absent, expired, wrong port and invalid signature still refused', [neighbours, ...[cookie(HOST, { expiresAt: 1 }), cookie('127.0.0.1:3081'), cookie(HOST, { secret: OTHER_SECRET })].map(c => neighbours + '; ' + c)].every(h => crowded(h) === 401))
+check('the 16 KiB bound still applies even with a valid session', crowded(valid.padEnd(16384, ' ')) === 'allowed' && crowded(valid.padEnd(16385, ' ')) === 401)
 check('a cookie signed with another secret -> 401', verdict(writeGuard(request('POST', { origin: 'http://' + HOST, cookie: cookie(HOST, { secret: OTHER_SECRET }) }))) === 401)
 check('an expired cookie -> 401', verdict(writeGuard(request('POST', { origin: 'http://' + HOST, cookie: cookie(HOST, { expiresAt: Date.now() - 1000 }) }))) === 401)
 check('a cookie minted for another port -> 401', verdict(writeGuard(request('POST', { origin: 'http://' + HOST, cookie: cookie('127.0.0.1:3081') }))) === 401)
