@@ -1118,9 +1118,21 @@ const onFinishError = target => (payload, next) => {
 /** The events of Auto Mode in the chat. Each registration is guarded on its own. */
 export function mountRouting (ctx, chat) {
   try {
-    if (chat.workContext) ctx.inject?.(['systemPrompt'], scope => {
-      try { scope.systemPrompt.context(chat.workContext) } catch { /* Optional on older hosts. */ }
-    })
+    if (chat.workContext) {
+      // Cordis schedules injection after the current stack. Assembly can start immediately,
+      // so cover that gap, then hand ownership to the replaceable service scope.
+      let release
+      try {
+        if (ctx.get?.('systemPrompt')) release = ctx.systemPrompt.context(chat.workContext)
+      } catch { /* The service may only be accessible inside injection. */ }
+      ctx.inject?.(['systemPrompt'], scope => {
+        try {
+          if (typeof release === 'function') release()
+          release = undefined
+          scope.systemPrompt.context(chat.workContext)
+        } catch { /* Optional on older hosts. */ }
+      })
+    }
   } catch { /* Model routing also works without dynamic context. */ }
   // The pre-step runs OUTSIDE the other listeners (prepend): when it switches model it ends the first step with no message, and a
   // listener wrapped around it that adds its context whatever the step (the time context of DSH 0.2.3-alpha.4 does) turned that empty

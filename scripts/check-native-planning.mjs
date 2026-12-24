@@ -237,6 +237,15 @@ if (restore) {
 }
 const old = capture()
 const baseline = names()
+// No yield between mounting the router and assembling the first request.
+const firstAdvice = await start('Build a small calculator app. Home only. Do not delegate.')
+for (const name of ['computer_exec', 'subagent']) {
+  const result = await dispatch(name)
+  assert.match(JSON.stringify(result), name === 'subagent' ? /prohibited delegation/ : /requested Home only/)
+}
+assert.match(firstAdvice, /profile: development.*Work alone/)
+assert.deepEqual(chat.workStatus(agent.id), { turn, profile: 'development', location: 'local', state: 'planned' })
+assert.equal(await start('Build a small calculator app. Home only. Do not delegate.'), firstAdvice)
 const revokeCreation = agent.ctx.tools.restrict({ deny: ['create_goal'] })
 await start('Enable Goal Tools')
 assert.ok(!names().includes('create_goal'))
