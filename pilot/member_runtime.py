@@ -78,7 +78,8 @@ def launch(stack, member, image, run):
     pid = docker('docker-inspect', 'inspect', '-f', '{{.State.Pid}}', cid)
     require(type(pid) is str and re.fullmatch('[1-9][0-9]{0,9}', pid.strip()), 'container-pid')
     pid = int(pid)
-    return dict(person=person, uid=uid, pid=pid, start=step('start-time', start_time, Path('/proc') / str(pid)))
+    row = dict(person=person, uid=uid, pid=pid, start=step('start-time', start_time, Path('/proc') / str(pid)))
+    return row, cid
 
 
 def prepared(members):
@@ -124,14 +125,56 @@ def ready(rows):
 
 
 @contextmanager
-def running(members, image, *, run, prepare=prepared, verify=ready):
+def _containers(members, image, *, run, prepare, verify):
     step('person', check_members, members)
     require(type(image) is str and re.fullmatch('sha256:[0-9a-f]{64}', image), 'image')
     members = [dict(member) for member in members]
     step('prepare', prepare, [dict(member) for member in members])
     # ExitStack removes in reverse order and goes on when one removal fails, then raises.
     with ExitStack() as stack:
-        rows = [launch(stack, member, image, run) for member in members]
+        launched = [launch(stack, member, image, run) for member in members]
+        rows = [row for row, _ in launched]
+        require(len({cid for _, cid in launched}) == 3, 'duplicate-container')
         step('runtime-identity', member_linux.roster, rows)
         step('verify', verify, rows)
+        yield launched
+
+
+@contextmanager
+def running(members, image, *, run, prepare=prepared, verify=ready):
+    with _containers(members, image, run=run, prepare=prepare, verify=verify) as launched:
+        rows = [row for row, _ in launched]
         yield rows
+
+
+@contextmanager
+def private_shells(members, image, keys, allowed, *, run, bridge, prepare=prepared, verify=ready):
+    """The trusted bridge starts a fixed container process, returning its termination callback.
+
+    No host command supplied by SSH is accepted. The bridge must terminate the in-container
+    process tree, not merely disconnect the Docker client. The caller drives access.recheck().
+    """
+    from member_access import Access
+    step('person', check_members, members)
+    require(type(keys) is dict and set(keys) == {m['person'] for m in members}, 'key-roster')
+    access = Access(keys, allowed)
+    with _containers(members, image, run=run, prepare=prepare, verify=verify) as launched:
+        bindings = {r['person']: (r, cid) for r, cid in launched}
+
+        def start(person, channel):
+            row, cid = bindings[person]
+            uid = row['uid']
+            pid = step('docker-inspect', run, [DOCKER, 'inspect', '-f', '{{.State.Pid}}', cid])
+            require(type(pid) is str and pid.strip() == str(row['pid']), 'changed-container')
+            step('verify', verify, [dict(r) for r, _ in launched])
+            argv = [DOCKER, 'exec', '-i', '--user', f'{uid}:{uid}', '--workdir', '/data/work',
+                    cid, '/bin/sh', '-i']
+            return step('bridge', bridge, argv, channel)
+
+        def attach(transport, policy, channel):
+            return access.attach(transport, policy, channel, start)
+
+        with ExitStack() as sessions:
+            for person in bindings:
+                sessions.callback(access.revoke, person)
+            yield access, attach
