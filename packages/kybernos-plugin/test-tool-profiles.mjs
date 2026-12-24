@@ -163,7 +163,17 @@ console.log('filter')
   assert.ok(code.allow.indexOf('mcp__lsp__lsp_diagnostics') >= 0)
   assert.ok(code.allow.indexOf('memory_write') < 0, 'an office tool is hidden from a coding session')
   assert.ok(code.allow.indexOf('schedule_create') < 0)
-  assert.ok(code.allow.length <= 35, 'a coding session keeps at most 35 tools (' + code.allow.length + ')')
+  const controls = ['get_goal', 'update_goal']
+  const withoutGoals = LIVE_TOOL_UNIVERSE.filter(name => !controls.includes(name))
+  const baseCode = filterFor('code', withoutGoals).allow
+  assert.ok(baseCode.length <= 34, 'keep the existing non-goal footprint')
+  for (const available of [[], ['get_goal'], ['update_goal'], controls]) {
+    const actual = filterFor('code', [...withoutGoals, ...available]).allow
+    assert.deepEqual(new Set(actual), new Set([...baseCode, ...available]))
+    assert.ok(!actual.includes('create_goal'))
+  }
+  for (const profile of ['office', 'automation']) assert.ok(!filterFor(profile, LIVE_TOOL_UNIVERSE).allow.some(name => controls.includes(name)))
+  ok('code can inspect and finish native goals only when mounted; goal creation stays hidden')
   const office = filterFor('office', LIVE_TOOL_UNIVERSE)
   assert.ok(office.allow.indexOf('memory_write') >= 0)
   assert.ok(office.allow.indexOf('kaby_knowledge') >= 0)
@@ -540,7 +550,7 @@ console.log('named tools (a shipped automation calls its one tool by name)')
 {
   // Reproduce a 51-tool profile on a 195-tool host without a personal log.
   const browser = 'mcp__playwright-mcp__browser_navigate'
-  const base = [...new Set([...CORE_TOOLS, ...PROFILE_TOOLS.code])].slice(0, 51)
+  const base = [...new Set(['get_goal', 'update_goal', ...CORE_TOOLS, ...PROFILE_TOOLS.code])].slice(0, 51)
   const names = [...new Set([...base, browser, 'plugin_manager', 'subagent_codex', 'skill_scout', 'records_list', 'lesson_read', 'cua_run_code'])]
   while (names.length < 195) names.push('extra_' + names.length)
   const registry = makeRegistry(names, { alpha3: true })
@@ -564,6 +574,8 @@ console.log('named tools (a shipped automation calls its one tool by name)')
   const restored = await resume('restored', base)
   assert.equal(profiles.get('restored'), 'code')
   assert.deepEqual(restored.kept, new Set(base))
+  const legacy = base.filter(name => name !== 'get_goal' && name !== 'update_goal')
+  assert.deepEqual((await resume('legacy', legacy)).kept, new Set(legacy), 'old profiles do not gain goal controls on resume')
   assert.equal(restored.sections.length, 1)
   assert.equal(registry.global.size, 195)
   const inflated = await resume('inflated', names)
@@ -715,7 +727,7 @@ console.log('measure')
   console.log('    code: ' + code.allow.length + ' tools')
   console.log('    office: ' + office.allow.length + ' tools')
   console.log('    automation: ' + automation.allow.length + ' tools')
-  assert.ok(code.allow.length <= 35, 'the coding profile stays within the 35-tool target')
+  assert.ok(code.allow.length <= 36 && code.allow.includes('get_goal') && code.allow.includes('update_goal'), '34 existing tools plus two goal controls')
   ok('measured on the real tool universe: code profile ' + code.allow.length + '/' + before)
 }
 
