@@ -14,7 +14,7 @@ const text = 'Affiche en cartes les projets à risque, par budget décroissant.'
 const patch = { name: 'Budget', mode: 5, filters: [['statut', '=', 'À risque']], sort: [['budget', -1]] }
 const spec = extra => projectViewSpec(JSON.stringify({ ...patch, ...extra }))
 const ok = r => { assert.equal(r.ok, true, r.error); return r }
-function fixture (t, currency = 'EUR') {
+function fixture (t, currency = 'EUR', manage = false) {
   const root = mkdtempSync(join(tmpdir(), 'project-views-'))
   const dir = join(root, 'kybernos-db', 'dbs')
   const service = makeService({ dir })
@@ -24,7 +24,7 @@ function fixture (t, currency = 'EUR') {
   const db = ok(service.byId(target.db)).db
   const ids = [900, 90000, 18000].map((budget, i) => ok(door.create({ title: 'Private-' + i, status: i ? 'in_progress' : 'planned', health: i === 1 ? 'on_track' : 'at_risk', budget, currency: i === 0 ? currency : i === 1 ? 'CHF' : 'EUR' })).record.id)
   const auth = { active: true, time: 1000 }
-  const views = makeProjectViews({ db, authorize: a => auth.active && a.actor === actor && a.db === target.db, now: () => auth.time })
+  const views = makeProjectViews({ db, manage, authorize: a => auth.active && a.actor === actor && a.db === target.db, now: () => auth.time })
   const preview = (view = spec()) => views.preview({ actor, view })
   const confirm = (token, extra) => views.confirm({ actor, token, confirm: true, ...extra })
   return { db, dir, service, door, target, ids, auth, views, preview, confirm }
@@ -83,6 +83,50 @@ test('Cancel, replace, revoke, expire, nested transaction and stale state cannot
   assert.equal(db.fingerprint(), before)
   key = token(); ok(door.update(ids[0], { budget: 20000 })); assert.equal(confirm(key).error, 'changed')
   assert.equal(db.listViews('project').length, 2)
+})
+
+test('A suggestion cannot displace the synthetic Tables fallback when all views were removed', t => {
+  const { db, preview } = fixture(t)
+  for (const { id } of db.listViews('project')) ok(db.removeView('project', id))
+  assert.equal(preview().error, 'default-protected')
+  assert.deepEqual(db.listViews('project'), [])
+})
+
+test('Shared actions recheck the record set, revision, owner, expiration and Tables fallback', t => {
+  const { db, preview, confirm, views, door, ids, auth } = fixture(t, 'EUR', true)
+  const saved = ok(confirm(ok(preview()).token)).view
+  const id = saved.id
+  const act = (op, name, revision = 1) => views.manage({ actor, id, revision, op, name })
+  const open = () => ok(views.open({ actor, id }))
+  assert.deepEqual(open().management, { revision: 1, pinned: false })
+  for (const name of ['', 'a'.repeat(61), 'A\u202eB', 'X\n']) assert.equal(act('rename', name).error, 'invalid-view')
+  assert.equal(act('rename', saved.name).error, 'unchanged')
+  assert.equal(act('duplicate', saved.name).error, 'name-taken')
+  assert.equal(act('rename', db.listViews('project')[0].name).error, 'name-taken')
+  assert.equal(act('unpin').error, 'unchanged')
+  const plan = ok(act('pin'))
+  ok(door.update(ids[0], { budget: 20000 }))
+  assert.equal(confirm(plan.token).error, 'changed')
+  const revoked = ok(act('duplicate', 'New'))
+  auth.active = false; assert.equal(confirm(revoked.token).error, 'forbidden'); auth.active = true
+  const expired = ok(act('rename', 'New')); auth.time += 300000
+  assert.equal(confirm(expired.token).error, 'expired')
+  const other = ok(act('pin')); ok(preview(spec({ name: 'Another' })))
+  assert.equal(confirm(other.token).error, 'expired')
+  const rename = ok(act('rename', ' New '))
+  rename.impact.after.name = 'Injected'; rename.view.name = 'Injected'
+  assert.deepEqual(ok(confirm(rename.token)).view, { ...saved, name: 'New' })
+  assert.equal(act('pin').error, 'changed')
+  const first = db.listViews('project')[0]
+  ok(db.saveView('project', { ...first, fav: false }, actor))
+  assert.equal(act('pin', undefined, 2).error, 'default-protected')
+  ok(db.saveView('project', first, actor))
+  ok(confirm(ok(act('pin', undefined, 2)).token))
+  assert.deepEqual(open().management, { revision: 3, pinned: true })
+  const copy = ok(confirm(ok(act('duplicate', 'Copy', 3)).token)).view
+  assert.notEqual(copy.id, id); assert.deepEqual(copy, { ...saved, id: copy.id, name: 'Copy' })
+  ok(confirm(ok(act('unpin', undefined, 3)).token))
+  assert.deepEqual(open().management, { revision: 4, pinned: false })
 })
 
 test('Opening a saved suggestion recomputes membership, order and currency scope', t => {

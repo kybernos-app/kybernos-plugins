@@ -1,5 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { DatabaseSync } from 'node:sqlite'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { projectPreferenceStore } from '../packages/kybernos-db/modules/project-preferences.mjs'
 import { projectLab } from './lib-project-gate-test.mjs'
 
 const path = '/kybernos-db/project-assignment'
@@ -16,8 +21,137 @@ async function session (lab, role, endpoint = path) {
 }
 
 const editPath = '/kybernos-db/project-edit'
+
+test('Linked navigation uses distinct customer identities and cannot reveal contacts to a task reader', unix, async t => {
+  const lab = await projectLab(true, false, true, true, false, null, { calendar: true, hideDue: true }); t.after(lab.close)
+  const owner = await session(lab, 'owner'), reader = await session(lab, 'reader')
+  const { customers, projects } = await owner.read()
+  const twins = customers.filter(c => c.name === 'Maison Alba')
+  assert.equal(twins.length, 2)
+  assert.deepEqual(twins.map(c => projects.filter(p => p.values.customer === c.id).length).sort(), [1, 2])
+  const limited = await reader.read()
+  assert.ok(limited.tasks.length && limited.tasks.every(r => limited.projects.some(p => p.id === r.values.project)))
+  assert.ok(limited.projects.every(p => !Object.hasOwn(p.values, 'customer')))
+  assert.ok(twins.every(c => !JSON.stringify(limited).includes(c.id)))
+  assert.doesNotMatch(JSON.stringify(limited), /Maison Alba|Studio Azur|Not listed/)
+  lab.access.visible = false
+  assert.doesNotMatch(JSON.stringify(await owner.read()), /Maison Alba|Studio Azur|Not listed/)
+  assert.ok(lab.unchanged())
+})
+
+test('Task deadlines are distinct from hidden fields and project end dates through Gate', unix, async t => {
+  const lab = await projectLab(true, false, true, false, false, null, { calendar: true, hideDue: true }); t.after(lab.close)
+  const owner = await (await session(lab, 'owner')).read()
+  const reader = await (await session(lab, 'reader')).read()
+  assert.deepEqual(owner.tasks.map(r => r.values.due_date).sort(), ['2028-02-01', '2028-02-09', '2028-02-29', '2028-02-29', '2028-03-01', null])
+  assert.equal(reader.tasks.length, 6)
+  assert.ok(reader.tasks.every(r => r.values.title && !Object.hasOwn(r.values, 'due_date')))
+  assert.ok(reader.projects.every(r => r.values.end_date === '2028-02-14'))
+  assert.doesNotMatch(JSON.stringify(reader), /2028-02-29|2028-03-01/)
+  assert.ok(lab.unchanged())
+})
+
 const create = { action: 'preview', object: 'project', op: 'create', values: { title: 'Launch', progress: 0 } }
 const approval = token => ({ action: 'confirm', token, confirm: true })
+
+const personalPath = '/kybernos-db/project-preferences'
+test('Private SQLite persists by space, base, actor kind and person; stale connections cannot replace it', t => {
+  const root = mkdtempSync(join(tmpdir(), 'project-choices-'))
+  const path = join(root, 'test.sqlite')
+  t.after(() => rmSync(root, { force: true, recursive: true }))
+  const scope = ['space', 'base', 'member', 'person-1']
+  const first = new DatabaseSync(path), second = new DatabaseSync(path)
+  const state = { revision: 0, favorites: ['0'.repeat(26)], start: { mode: 'cards' } }
+  try {
+    const one = projectPreferenceStore(first), two = projectPreferenceStore(second)
+    assert.ok(one.replace(scope, state)); assert.equal(two.replace(scope, state), false)
+    const current = two.load(scope)
+    assert.equal(current.revision, 1)
+    assert.ok(one.replace(scope, { ...current, start: null }))
+    assert.equal(two.replace(scope, current), false)
+    second.exec('BEGIN')
+    assert.equal(two.replace(scope, { ...current, revision: 2 }), false)
+    second.exec('ROLLBACK')
+  } finally { first.close(); second.close() }
+  const reopened = new DatabaseSync(path)
+  try {
+    const store = projectPreferenceStore(reopened)
+    assert.deepEqual(store.load(scope), { ...state, revision: 2, start: null })
+    for (const index of scope.keys()) assert.deepEqual(store.load(scope.map((v, i) => i === index ? 'other' : v)), { revision: 0, favorites: [], start: null })
+  } finally { reopened.close() }
+})
+
+test('Personal choices use a dedicated grant, an authenticated identity and one revision across tabs', unix, async t => {
+  const lab = await projectLab(true, false, false, false, false, null, { personal: true }); t.after(lab.close)
+  const owner = await session(lab, 'owner', personalPath), reader = await session(lab, 'reader', personalPath)
+  const initial = await reader.read()
+  const empty = { revision: 0, favorites: [], start: null }
+  assert.deepEqual(initial.preferences, empty)
+  const id = initial.projects[0].id
+  const favorite = { action: 'favorite', revision: 0, id, value: true }
+  const choose = { action: 'start', revision: 0, value: { mode: 'calendar' } }
+  const save = async (input, as = reader) => (await as.post(input)).json()
+  for (const input of [choose, { ...choose, value: { view: id } }, { ...choose, value: { mode: 'list', shared: true } }, { ...favorite, id: '0'.repeat(26) }, { ...favorite, actor: 'fixture-owner' }, { ...favorite, revision: '0' }, { ...favorite, value: 1 }, approval('bad')]) assert.equal((await save(input)).error, 'invalid')
+  assert.deepEqual((await reader.read()).preferences, empty)
+  const pair = await Promise.all([save(favorite), save(favorite)])
+  assert.deepEqual(pair.map(r => r.ok).sort(), [false, true]); assert.equal(pair.find(r => !r.ok).error, 'changed')
+  assert.deepEqual((await owner.read()).preferences, empty)
+  assert.deepEqual((await save(choose, owner)).preferences.start, choose.value)
+  const mine = { revision: 1, favorites: [id], start: null }
+  assert.deepEqual((await reader.read()).preferences, mine)
+  lab.access.active = false
+  assert.equal((await reader.read()).preferences, undefined)
+  const remove = { ...favorite, revision: 1, value: false }
+  assert.equal((await save(remove)).error, 'forbidden')
+  lab.access.active = true
+  assert.deepEqual((await reader.read()).preferences, mine)
+  assert.deepEqual((await save(remove)).preferences, { ...empty, revision: 2 })
+  lab.revoke(); assert.equal((await save({ ...favorite, revision: 2 })).error, 'forbidden')
+  assert.ok(lab.unchanged())
+})
+
+test('Personal preferences require Gate opt-in even when configured upstream', unix, async t => {
+  const lab = await projectLab(false, false, false, false, false, null, { personal: true }); t.after(lab.close)
+  const owner = await session(lab, 'owner', personalPath)
+  assert.equal((await (await owner.post({ action: 'start', revision: 0, value: null })).json()).error, 'forbidden')
+  assert.deepEqual(lab.seen.at(-1), [personalPath, false])
+})
+
+test('Shared actions through Gate never call the model or alter personal choices or unrelated views', unix, async t => {
+  let calls = 0
+  const propose = () => {
+    calls++
+    return { ok: true, view: { name: 'Cards', kind: 'cards', columns: ['title'], filter: { conj: 'and', items: [] }, sorts: [] } }
+  }
+  const lab = await projectLab(true, false, false, false, false, propose, { personal: true, manage: true }); t.after(lab.close)
+  const endpoint = '/kybernos-db/project-views'
+  const owner = await session(lab, 'owner', endpoint), reader = await session(lab, 'reader', endpoint)
+  const send = async (input, who = owner) => (await who.post(input)).json()
+  const id = (await send(approval((await send({ action: 'preview', text: 'Cards' })).token))).id
+  const preference = await send({ action: 'start', value: { view: id }, revision: 0 }, await session(lab, 'owner', personalPath))
+  assert.ok(preference.ok)
+  const before = lab.viewState()
+  const request = { action: 'manage', id, revision: 1, op: 'rename', name: 'All cards' }
+  for (const extra of [{ actor: 'someone' }, { op: 'delete' }, { op: 'pin' }, { id: 'project-all' }, { revision: '1' }, { fav: true }, { view: {} }, { confirm: true }]) assert.equal((await send({ ...request, ...extra })).ok, false)
+  assert.equal((await send(request, reader)).error, 'forbidden')
+  const plan = await send(request)
+  assert.deepEqual(plan.impact, { id, op: 'rename', before: { name: 'Cards', pinned: false }, after: { name: 'All cards', pinned: false } })
+  assert.equal(plan.ids.length, 4)
+  assert.ok((await send({ action: 'cancel', token: plan.token })).ok)
+  assert.equal((await send(approval(plan.token))).ok, false)
+  assert.deepEqual(lab.viewState(), before)
+  const action = approval((await send(request)).token)
+  const results = await Promise.all([send(action), send(action)])
+  assert.deepEqual(results.filter(r => r.ok), [{ ok: true, id }])
+  assert.equal((await send(request)).error, 'changed')
+  const pin = { action: 'manage', op: 'pin', id, revision: 2 }
+  const pending = await send(pin)
+  lab.revokeOwner(); assert.equal((await send(approval(pending.token))).error, 'forbidden')
+  lab.restoreGrants(); assert.equal((await send(approval(pending.token))).error, 'expired')
+  assert.deepEqual((await owner.read()).preferences, preference.preferences)
+  assert.deepEqual(lab.viewState(), { ...before, views: before.views.map(v => v.id === id ? { ...v, name: request.name } : v) })
+  assert.equal(calls, 1)
+})
 
 test('Owner-only suggestions through Gate: no model access for readers, no supplied patch, exact reopen', unix, async t => {
   const { proposeProjectView } = await import('../packages/kybernos-plugin/project-view-native.mjs')
@@ -28,7 +162,7 @@ test('Owner-only suggestions through Gate: no model access for readers, no suppl
       yield { type: 'text-delta', text: JSON.stringify({ name: 'Risk', mode: 5, filters: [['statut', '=', 'À risque']], sort: [['budget', -1]] }) }
     } } })
   }
-  const lab = await projectLab(true, false, false, false, false, propose); t.after(lab.close)
+  const lab = await projectLab(true, false, false, false, false, propose, { personal: true }); t.after(lab.close)
   const endpoint = '/kybernos-db/project-views'
   const owner = await session(lab, 'owner', endpoint), reader = await session(lab, 'reader', endpoint)
   const send = async (input, who = owner) => (await who.post(input)).json()
@@ -47,7 +181,18 @@ test('Owner-only suggestions through Gate: no model access for readers, no suppl
   const c = await send(ask); const saved = await send(approval(c.token))
   assert.ok(saved.id, saved.error); assert.equal((await send(approval(c.token))).ok, false)
   assert.deepEqual((await owner.read()).savedViews, [{ id: saved.id, name: 'Risk' }])
+  const before = lab.viewState()
+  const pref = await session(lab, 'owner', personalPath)
+  const choice = { action: 'start', revision: 0, value: { view: saved.id } }
+  assert.deepEqual((await send(choice, pref)).preferences.start, choice.value)
+  assert.equal((await send(choice, await session(lab, 'reader', personalPath))).error, 'invalid')
+  lab.access.allowed = false
+  assert.deepEqual((await owner.read()).preferences, { revision: 1, start: null, unavailableStart: true, favorites: [] })
+  lab.access.allowed = true
+  assert.deepEqual((await owner.read()).preferences.start, choice.value)
+  assert.deepEqual(lab.viewState(), before)
   const open = { action: 'open', id: saved.id }
+  assert.equal((await send({ action: 'manage', id: saved.id, revision: 1, op: 'pin' })).error, 'forbidden')
   assert.deepEqual(await send(open), { ok: true, view: a.view, ids: a.ids })
   assert.equal((await send(open, reader)).ok, false); lab.revokeOwner(); assert.equal((await send(open)).ok, false)
 })
