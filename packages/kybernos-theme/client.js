@@ -2580,17 +2580,60 @@ window.__ModuleLoader__.load({
       // ── The status at the bottom, in the real page ──────────────────────────────
       const ldTurn = { loader: null, word: null, t0: 0, lastSeen: 0, memo: {}, wmemo: {} }
       const ldBase = () => { try { return String(ld.ctx.locale.bind('chat')('chat.deepDiving')) } catch (e) { return '' } }
+      // The shell retains background conversations. Bind to the actual DOM seat, never to shared storage.
+      const ldSeat = el => {
+        if (!el.isConnected || !ld.S.keep || !el.closest || el.closest('[hidden],[data-holding]')) return null
+        const id = el.closest('[data-conversation-session]')?.getAttribute('data-conversation-session')
+        if (!id) return null
+        let row = el.previousElementSibling
+        while (row && !row.hasAttribute('data-chat-turn')) row = row.previousElementSibling
+        const turn = Number(row?.getAttribute('data-chat-turn'))
+        return Number.isSafeInteger(turn) && turn > 0 ? { id, turn } : null
+      }
+      const ldPlan = async run => {
+        const seat = ldSeat(run.el)
+        if (seat?.id !== run.seat?.id || seat?.turn !== run.seat?.turn) {
+          run.request?.abort()
+          run.seat = seat; run.plan = null; run.attempts = 0
+          ldApplyText(run)
+        }
+        if (!seat || run.request || run.attempts >= 3) return
+        const request = new AbortController()
+        run.request = request
+        run.attempts++
+        const timeout = setTimeout(() => request.abort(), 2500)
+        try {
+          const res = await fetch('/kybernos-auto/routing/session?view=work&sessionId=' + encodeURIComponent(seat.id), { cache: 'no-store', signal: request.signal })
+          if (!res.ok) return
+          const data = await res.json()
+          const w = data?.work
+          const current = ldSeat(run.el)
+          if (request.signal.aborted || !ld.runs.has(run) || current?.id !== seat.id || current.turn !== seat.turn ||
+            !w || w.turn !== seat.turn || w.state !== 'planned' || Object.keys(w).sort().join() !== 'location,profile,state,turn') return
+          const profiles = new Map([['development', kt('Code', 'Code')], ['creator', kt('Création', 'Creation')], ['automation', kt('Automatisation', 'Automation')], ['office', kt('Documents', 'Documents')], ['media', kt('Média', 'Media')], ['general', kt('Général', 'General')]])
+          const place = new Map([['local', 'Home'], ['hybrid', kt('Hybride', 'Hybrid')], ['cloud', 'Cloud']]).get(w.location)
+          if (!place || !profiles.has(w.profile)) return
+          run.plan = { label: 'Plan · ' + profiles.get(w.profile) + ' · ' + place, until: Date.now() + 5000 }
+          run.attempts = 3
+          ldApplyText(run)
+        } catch { /* Optional routing plugin; keep the theme's own word. */ } finally {
+          clearTimeout(timeout)
+          run.request = null
+        }
+      }
       /** DSH writes the text TWICE: a text node (the base) and, in the luminous copy that sweeps
        *  the word, a `data-shimmer-text` attribute that the CSS displays (`::after`). Without the second, the
        *  shimmer would paint “Deep diving” back over our word. */
       const ldApplyText = (run) => {
+        const seat = run.plan && ldSeat(run.el)
+        const label = seat && seat.id === run.seat.id && seat.turn === run.seat.turn && Date.now() < run.plan.until ? run.plan.label : null
         const hasWord = run.word !== null && run.word !== undefined
         const frFallback = !hasWord && lang() === 'fr'
-        if (!hasWord && !frFallback) return
         const base = hasWord ? ldBase() : 'Deep diving'
-        if (hasWord && (base === '' || run.word.indexOf(base) >= 0)) return
         const frLabel = kt('Réflexion en cours', 'Deep diving')
-        const swap = (v) => {
+        const themed = (v) => {
+          if (!hasWord && !frFallback) return null
+          if (hasWord && (base === '' || run.word.indexOf(base) >= 0)) return null
           if (frFallback) {
             if (v.indexOf('Deep diving for ') === 0) return frLabel + ' · ' + v.slice('Deep diving for '.length)
             if (v.indexOf('Deep diving') === 0) return frLabel + v.slice('Deep diving'.length)
@@ -2599,22 +2642,33 @@ window.__ModuleLoader__.load({
           const i = v.indexOf(base)
           return i < 0 ? null : (ld.S.dur ? v.slice(0, i) + run.word + v.slice(i + base.length) : run.word + ' ···')
         }
+        // Keep React's last source for each copy; never rewrite our own decoration recursively.
+        const swap = (node, value) => {
+          const last = run.copies.get(node)
+          const source = last?.shown === value ? last.source : value
+          const duration = label && ld.S.dur && source.match(/\d.*$/)?.[0]
+          const shown = label ? label + (duration ? ' · ' + duration : '') : themed(source) ?? source
+          run.copies.set(node, { source, shown })
+          return shown === value ? null : shown
+        }
         let walker = null
         try { walker = document.createTreeWalker(run.shim, NodeFilter.SHOW_TEXT) } catch (e) { return }
         let n = walker.nextNode()
         while (n !== null) {
-          const r = n.nodeValue === null ? null : swap(n.nodeValue)
+          const r = n.nodeValue === null ? null : swap(n, n.nodeValue)
           if (r !== null) n.nodeValue = r
           n = walker.nextNode()
         }
         const copies = run.shim.querySelectorAll('[data-shimmer-text]')
         for (let i = 0; i < copies.length; i += 1) {
           const v = copies[i].getAttribute('data-shimmer-text')
-          const r = v === null ? null : swap(v)
+          const r = v === null ? null : swap(copies[i], v)
           if (r !== null) copies[i].setAttribute('data-shimmer-text', r)
         }
       }
       const ldRelease = (run) => {
+        run.request?.abort()
+        if (run.plan) { run.plan = null; ldApplyText(run) }
         try { if (run.mo !== null) run.mo.disconnect() } catch (e) { /* already detached */ }
         if (run.timer !== null) clearInterval(run.timer)
         ldDestroy(run.node)
@@ -2650,14 +2704,18 @@ window.__ModuleLoader__.load({
           run.node = node; run.icon = icon
         }
         if (!ld.S.keep) el.setAttribute('data-kb-ld-notext', '1')
+        run.copies = new WeakMap()
         ld.runs.add(run)
         ldApplyText(run)
+        void ldPlan(run)
         try {
           run.mo = new MutationObserver(() => { ldApplyText(run); try { run.mo.takeRecords() } catch (e) { /* rien */ } })
           run.mo.observe(shim, { subtree: true, characterData: true, childList: true, attributes: true, attributeFilter: ['data-shimmer-text'] })
         } catch (e) { run.mo = null }
         run.timer = setInterval(() => {
           if (!el.isConnected) { ldRelease(run); return }
+          if (run.plan && Date.now() >= run.plan.until) { run.plan = null; ldApplyText(run) }
+          void ldPlan(run)
           ldTurn.lastSeen = Date.now()
           if (ld.S.rot !== 'fixed' && run.word !== null) {
             const step = ld.S.rot === '8' ? 8000 : 15000
