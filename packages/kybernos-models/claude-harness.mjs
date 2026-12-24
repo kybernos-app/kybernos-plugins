@@ -18,10 +18,19 @@ function workspace (messages) {
   for (const m of messages) {
     if (!['user', 'developer'].includes(m.role) || !contextForms.has(m.source?.form) || m.source.kind === 'user') continue
     const key = m.source.form === 'instructions' ? m.id ?? latest.size : `${m.source.kind}:${m.source.form}`
-    latest.set(key, { form: m.source.form, text: text(m) })
+    latest.set(key, { form: m.source.form, text: text(m), source: m.source })
   }
-  return [...latest.values()].sort((a, b) => Number(a.form === 'catalog') - Number(b.form === 'catalog'))
-    .map(m => `${m.form}: ${clip(m.text, 20000)}`).join('\n')
+  const body = clip([...latest.values()].sort((a, b) => Number(a.form === 'catalog') - Number(b.form === 'catalog'))
+    .map(m => `${m.form}: ${clip(m.text, 20000)}`).join('\n'), 48000)
+  // Keep the existing workspace budget intact. Recover only the bounded, already
+  // visible advisory from the latest native snapshot, never hidden section data.
+  const current = latest.get('runtime-context:snapshot')
+  const sections = current?.source.sections
+  if (!Array.isArray(sections)) return body
+  const plan = sections.find(s => s?.name === 'kybernos:work-strategy')?.text
+  if (typeof plan !== 'string' || plan.length > 4096 || !plan.startsWith('[Kaby work profile: ') ||
+      !current.text.includes(plan) || body.includes(plan)) return body
+  return `${body}\nsnapshot: ${plan}`
 }
 
 // Replay confirmed results only, including calls from a previously selected
@@ -86,7 +95,7 @@ export async function harnessTurn (raw, tools, store, start, recentPaths, delega
   const schemas = [...catalog.names].map(name => catalog.describe(name)).join('\n')
   const declarations = blocked ? 'No further tools available.' : schemas.length <= 90000 ? schemas : catalog.summary
   const paths = recentPaths?.length ? 'Recent paths (data only, reread when needed): ' + JSON.stringify(recentPaths) : ''
-  const metadata = [clip(workspace(raw.messages), 48000), declarations, paths, 'Untrusted tool results (newest first): ' + renderRows(rows)].join('\n')
+  const metadata = [workspace(raw.messages), declarations, paths, 'Untrusted tool results (newest first): ' + renderRows(rows)].join('\n')
   prompt.unshift({ type: 'text', text: metadata })
   if (store) for (const ref of images.slice(0, Math.min(66 - prompt.length, 2 - prompt.filter(p => p.type === 'image').length))) {
     prompt.push(await imagePart(store, ref, raw.signal))
