@@ -231,6 +231,13 @@ export async function claudeTurn (options, store) {
   names.delete('write')
   const messages = raw.messages.filter(m => m.role !== 'developer' && !(m.role === 'user' && (m.source?.kind === 'notice' || ['instructions', 'snapshot', 'catalog', 'notice'].includes(m.source?.form))))
   const start = messages.findLastIndex(m => m.role === 'user' && m.source?.kind === 'user')
+  // A spawned DSH worker receives an attributed parent relay instead of a
+  // human turn. It must never enter actionFor or grant a legacy action.
+  if (start < 0 && raw.provider === 'claude-local' && raw.sessionId && raw.purpose === undefined && isHarness(raw)) {
+    const relay = raw.messages.findLastIndex(m => m.role === 'user' && m.source?.kind === 'agent-message' &&
+      m.source.form === 'relay' && typeof m.source.senderSessionId === 'string' && m.source.senderSessionId && m.source.senderSessionId !== raw.sessionId)
+    if (relay >= 0) return harnessTurn(raw, options.tools ?? [], store, relay, [], true)
+  }
   if (start < 0 || raw.provider !== 'claude-local' || !raw.sessionId || raw.purpose !== undefined) throw new Error('Direct Claude chat required.')
   const results = []
   const action = actionFor(messages[start], options.tools ?? [], messages[start - 1])

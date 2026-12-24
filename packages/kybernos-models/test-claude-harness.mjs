@@ -43,3 +43,24 @@ readOptions.messages.push(message('user', 'user', 'continue'))
 const resumed = JSON.stringify((await claudeTurn(readOptions)).prompt)
 assert.match(resumed, /sample\.txt/)
 assert.doesNotMatch(resumed, /PRIVATE FILE CONTENT/)
+
+for (const [kind, form] of [['subagent-settled', 'notice'], ['agent-message', 'relay']]) {
+  const notice = message('user', kind, 'CHILD_RESULT_19', form)
+  notice.source.senderSessionId = 'child'
+  const options = { ...opts, messages: [...messages.slice(0, 4), notice] }
+  const turn = await claudeTurn(options)
+  assert.match(turn.prompt[0].text, /CHILD_RESULT_19/)
+  assert.equal(turn.prompt.at(-1).text, 'Test the build')
+  delete notice.source.senderSessionId
+  assert.doesNotMatch(JSON.stringify((await claudeTurn(options)).prompt), /CHILD_RESULT_19/)
+}
+
+const task = message('user', 'agent-message', '[worker deepseek] Inspect the fixture', 'relay')
+const child = { ...opts, messages: [messages[0], task], tools: [tool('read')] }
+await assert.rejects(claudeTurn(child), /Direct Claude chat/)
+task.source.senderSessionId = 'parent'
+const delegated = await claudeTurn(child)
+assert.equal(delegated.direct, undefined)
+assert.equal(ask(delegated, 'read').name, 'read')
+assert.throws(() => ask(delegated, 'bash'))
+await assert.rejects(claudeTurn({ ...child, messages: [task] }), /Direct Claude chat/)

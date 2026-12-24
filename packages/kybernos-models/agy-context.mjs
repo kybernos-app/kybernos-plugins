@@ -280,14 +280,15 @@ export async function imagePart (store, ref, signal) {
   return { type: 'image', data: Buffer.from(data).toString('base64'), mimeType: mediaType }
 }
 
-export async function buildAgyPrompt (options, attachments, resolved = false) {
+export async function buildAgyPrompt (options, attachments, resolved = false, delegated = false) {
   const { messages, signal, sessionId, purpose, provider } = resolved ? options : originalOptions(options)
   signal?.throwIfAborted()
   if (!sessionId || purpose !== undefined || !direct.has(provider)) throw new Error('This subscription is for direct chat only.')
   const index = messages.findLastIndex(m => m.role === 'assistant' || m.role === 'tool' || (m.role === 'user' &&
     m.source?.kind !== 'notice' && !['instructions', 'snapshot', 'catalog', 'notice'].includes(m.source?.form)))
   const current = messages[index]
-  if (current?.role !== 'user' || current.source?.kind !== 'user') throw new Error('A direct user message is required.')
+  const parentTask = delegated && provider === 'claude-local' && current?.source?.kind === 'agent-message' && current.source.form === 'relay' && current.source.senderSessionId
+  if (current?.role !== 'user' || (current.source?.kind !== 'user' && !parentTask)) throw new Error('A direct user message is required.')
   const prompt = []
   let count = 0, images = 0, bytes = 0, chars = 0
   if (current.content.length > 64) throw new Error('Too many content parts.')
