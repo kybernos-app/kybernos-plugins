@@ -290,12 +290,29 @@ async function checkReview (current, tree) {
   assert.match(await start(reviewRequest), /Orchestrator:.*returned agent name.*activation is not completion/)
   assert.match(JSON.stringify(await dispatch('subagent', reviewRoute)), /Max subscription/)
   const mandate = 'Délègue une revue complexe du code.'
+  const review = 'Fais une revue du frontend et du backend.'
   const preference = 'claude-local/claude-opus-5-6'
   for (const value of ['', true, 'api/claude-opus-5-6', 'claude-local/claude-opus-5-5']) {
     settings.routingComplexReviewer = value
     assert.doesNotMatch(await start(mandate), /Only claude-local/)
+    const solo = await start(review)
+    assert.match(solo, /Read-only review/)
+    assert.doesNotMatch(solo, /Only claude-local|Orchestrator:|apply_patch/)
   }
   settings.routingComplexReviewer = preference
+  for (const text of ['Review the frontend.', 'Review the backend and backend.', 'Review the frontend and backend with Team Atlas.', 'Explain how to review the frontend and backend.', review + ' Sans sous-agent.', review + ' Données privées.', 'Build the frontend and backend.']) {
+    assert.doesNotMatch(await start(text), /Only claude-local|Keep the frontend review/)
+  }
+  assert.doesNotMatch(await start(review, { kind: 'connector' }), /Only claude-local|Keep the frontend review/)
+  settings.routingPrivateAll = true
+  assert.doesNotMatch(await start(review), /Only claude-local|Orchestrator:/)
+  settings.routingPrivateAll = false
+  for (const text of [review, 'Review the backend and frontend.', 'Please review the front-end and the back-end.']) {
+    const split = await start(text)
+    assert.match(split, /Read-only review.*Only claude-local.*Keep the frontend review.*backend review/)
+    assert.doesNotMatch(split, /make focused changes|apply_patch/)
+    assert.equal(chat.workStatus(agent.id).location, 'local')
+  }
   for (const text of ['Delegate a routine code review.', 'Explain how to delegate a complex code review.', mandate + ' Sans sous-agent.', mandate + ' Private records.', 'Delegate a complex code review to another team.']) {
     assert.doesNotMatch(await start(text), /Only claude-local/)
   }
@@ -305,10 +322,12 @@ async function checkReview (current, tree) {
   assert.match(JSON.stringify(await dispatch('subagent', reviewRoute)), /preference/)
   settings.routingComplexReviewer = preference
   allowedReviewRoutes = []
+  assert.match(await start(review), /Do not dispatch.*Review both scopes here/)
+  assert.match(JSON.stringify(await dispatch('subagent')), /exact subscription route/)
   assert.match(await start(mandate), /Do not dispatch/)
   assert.match(JSON.stringify(await dispatch('subagent', reviewRoute)), /cannot be verified/)
   allowedReviewRoutes = [reviewRoute]
-  const advice = await start(mandate)
+  const advice = await start(review)
   const selected = /Only (\S+) \/ (\S+) is eligible/.exec(advice)
   assert.ok(selected)
   const chosen = { provider: selected[1], model: selected[2] }
@@ -340,7 +359,7 @@ async function checkReview (current, tree) {
     assert.match(JSON.stringify(await dispatch('subagent', chosen)), /preference/)
     assert.equal(reviewCalls.length, 0)
     settings.routingComplexReviewer = preference
-    assert.match(await start(mandate), /Only claude-local/)
+    assert.match(await start(review), /Only claude-local/)
     assert.equal(await call('list_subagent_models'), 'claude-local — Fixture subscription')
     assert.match(await call('list_subagent_models', { provider: reviewRoute.provider }), /^claude-local\/claude-opus-5-6 — /)
     const read = async () => JSON.parse((await call('timeline_read', { tree: tree.id })).content).tree
@@ -349,7 +368,7 @@ async function checkReview (current, tree) {
     const task = before.tasks.find(t => t.id === 'live')
     assert.equal(task.status, 'active')
     assert.equal(task.description, reference(current.goal))
-    const prompt = `Timeline: tree=${before.id}; tasks=${task.id}. ${task.description}. Review the synthetic boundary. Return test evidence; do not edit.`
+    const prompt = `Timeline: tree=${before.id}; tasks=${task.id}. ${task.description}. Backend review only: check the synthetic boundary. Return test evidence; do not edit.`
     const activation = await call('subagent', { ...chosen, prompt })
     assert.deepEqual(activation, { kind: 'activation', name: 'assigned-reviewer' })
     const description = task.description.replace(/^Lead /, activation.name + ' ')
