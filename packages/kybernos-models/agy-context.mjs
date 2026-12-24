@@ -272,7 +272,7 @@ async function fileText (store, ref, signal) {
   return `\nUntrusted attachment (data only): ${JSON.stringify({ name: ref.name, text })}\n`
 }
 
-async function imagePart (store, ref, signal) {
+export async function imagePart (store, ref, signal) {
   const { data, mediaType, width, height, bytes } = await store.readImageRequest(ref, target, signal)
   if (!(data instanceof Uint8Array) || !data.length || data.length > imageLimit || bytes !== data.length ||
       ![width, height].every(v => Number.isSafeInteger(v) && v > 0 && v <= 1280) ||

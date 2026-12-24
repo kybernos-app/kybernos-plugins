@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { codeMode } from './claude-code-mode.mjs'
+import { harnessTurn, isHarness, globOverflow } from './claude-harness.mjs'
 import { buildAgyPrompt, originalOptions } from './agy-context.mjs'
 
 // Request only tools advertised for this turn. DSH owns execution,
@@ -233,6 +234,9 @@ export async function claudeTurn (options, store) {
   if (start < 0 || raw.provider !== 'claude-local' || !raw.sessionId || raw.purpose !== undefined) throw new Error('Direct Claude chat required.')
   const results = []
   const action = actionFor(messages[start], options.tools ?? [], messages[start - 1])
+  if (options.tools?.length && isHarness(raw) && !action?.name && !/^\[(edit|write) /.test(messages[start].content[0]?.text ?? '')) {
+    return harnessTurn(raw, options.tools ?? [], store, raw.messages.lastIndexOf(messages[start]))
+  }
   const code = codeMode(messages[start], options.tools)
   for (const name of code?.available.keys() ?? []) names.add(name)
   const accepts = (name, args) => valid(name, args) || code?.valid(name, args)
@@ -264,7 +268,7 @@ export async function claudeTurn (options, store) {
     } else if (!names.has(call.name) || !accepts(call.name, args) || (mutation && args.file_path !== action?.target)) throw new Error('Unmatched or unavailable tool result.')
     const text = result.content.filter(b => b.type === 'text').map(b => b.text).join('\n')
     // Only this exact DSH glob overflow (DSH may prefix "Error: ") keeps the tools; any other failure ends them.
-    const overflow = result.isError && call.name === 'glob' && text.replace(/^Error: /, '') === 'glob produced more raw output than the subprocess seam retained within the 20000000-byte cap; narrow pattern, path, or include and retry'
+    const overflow = result.isError && globOverflow(call.name, text)
     results.push({ name: call.name, args: mutation || action?.name ? action.target : call.arguments, result: overflow ? 'Too many matches. Do not repeat the same call: use a narrower pattern or path.' : result.isError ? 'Failed or denied. Do not retry.' : text.slice(0, 16000), truncated: !overflow && text.length > 16000 })
     if (!result.isError && fresh && call.name === 'write') {
       // Some profiles expose only the native presenter. Never retry a denied delivery.
