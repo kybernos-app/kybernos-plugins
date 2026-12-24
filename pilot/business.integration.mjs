@@ -1,5 +1,5 @@
 // Real API and embedded PostgreSQL. Only the provider and mailbox are fake.
-import { createHarness } from '@fixture/app.ts'
+import { createHarness, ORIGIN } from '@fixture/app.ts'
 import { createTestDb } from '@fixture/db.ts'
 import { product } from '@fixture/product.ts'
 import { createServer } from 'node:http'
@@ -10,6 +10,43 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 
+// Chrome requests travel over private pipes to the test API. No listener or real mailbox.
+async function inviteFromConsole (h, owner, workspace, emails) {
+  const child = spawn('python3', ['-B', join(import.meta.dirname, 'business_owner.py')], {
+    env: { HOME: process.env.HOME, PATH: process.env.PATH, TMPDIR: tmpdir(), TRIAL_SHOTS: process.env.TRIAL_SHOTS || '' },
+    stdio: ['pipe', 'pipe', 'ignore'], timeout: 30000
+  })
+  const done = once(child, 'close')
+  const sent = []
+  const send = data => child.stdin.write(JSON.stringify(data) + '\n')
+  try {
+    send({ origin: ORIGIN, cookie: owner.cookie, workspace, emails })
+    for await (const line of createInterface({ input: child.stdout })) {
+      if (/^error \w+ [0-9 ]+$/.test(line)) throw Error('Owner ' + line)
+      const { method, path, cookie, origin, body } = JSON.parse(line)
+      if (method === 'POST') {
+        assert.equal(path, `/v1/workspaces/${workspace}/invitations`)
+        assert.equal(origin, ORIGIN)
+        const { email, role } = JSON.parse(body)
+        assert.equal(role, 'member')
+        assert.equal(email, emails[sent.length])
+        sent.push(email)
+      } else assert.equal(method, 'GET')
+      assert.ok(/^\/(?:account\?|v1\/|api\/auth\/|favicon|\.well-known\/kybernos-server\.json$|art\/)/.test(path), 'Unexpected route ' + path.split('?')[0].replace(/[^a-z/.-]/gi, '_').slice(0, 40))
+      const r = await h.call(method, path, { cookie, body, headers: { origin: origin || '' } })
+      if (method === 'POST') assert.equal(r.status, 201)
+      const headers = Object.fromEntries([...r.headers].filter(([key]) => ['content-type', 'content-security-policy'].includes(key)))
+      send({ status: r.status, headers, body: Buffer.from(await r.arrayBuffer()).toString('base64') })
+    }
+    assert.equal((await done)[0], 0)
+    assert.deepEqual(sent, emails)
+  } finally {
+    child.stdin.end()
+    if (child.exitCode === null && !child.signalCode) child.kill()
+    await done
+  }
+}
+
 test('paired devices join and open distinct Kaby histories on one Business computer', async () => {
   const db = await createTestDb()
   try {
@@ -18,7 +55,6 @@ test('paired devices join and open distinct Kaby histories on one Business compu
     const users = []
     for (const name of ['Ada', 'Bob', 'Cleo']) users.push(await h.signUp(name.toLowerCase() + '@example.test', name))
     const [owner, bob] = users
-    await h.teamFactor(owner)
     const boss = await h.signUp('boss@example.test', 'Boss')
     await h.becomeOwner(boss)
     const workspace = await p.workspace(owner, 'Business trial')
@@ -28,6 +64,18 @@ test('paired devices join and open distinct Kaby histories on one Business compu
       assert.equal(r.status, status, path)
       return r
     }
+    const invites = ws + '/invitations'
+    const invite = { email: bob.email, role: 'member' }
+    const checkDenied = async (auth, reason) => {
+      const before = h.mailer.sent.length
+      const refused = await h.call('POST', invites, { ...auth, json: invite })
+      assert.equal(refused.status, 403)
+      assert.equal((await refused.json()).error, reason)
+      assert.equal((await (await call(owner, 'GET', invites, 200)).json()).invitations.length, 0)
+      assert.equal(h.mailer.sent.length, before)
+    }
+    await checkDenied({ cookie: owner.cookie }, 'mfa_required')
+    await h.teamFactor(owner)
     await p.setting('computers_enabled', 1)
     const billing = '/v1/admin/billing/'
     await call(boss, 'PUT', billing + 'plans/trialteam/draft', 200, {
@@ -45,16 +93,20 @@ test('paired devices join and open distinct Kaby histories on one Business compu
     assert.equal(fake.machines.size, 1)
     const machine = [...fake.machines.values()][0].spec.secrets.KYBERNOS_COMPUTER_TOKEN
     assert.ok(machine)
+    const device = (await h.pairDevice(owner)).token
+    await checkDenied({ bearer: device }, 'managed_on_web')
+    const before = h.mailer.sent.length
+    await inviteFromConsole(h, owner, workspace, users.slice(1).map(u => u.email))
+    assert.equal(h.mailer.sent.length, before + 2)
     const members = []
     for (const user of users) {
       let invitation, link
       if (user !== owner) {
-        await call(owner, 'POST', ws + '/invitations', 201, { email: user.email, role: 'member' })
         const match = /https?:\/\/[^\s<>]+\/invitations\/accept\?token=([\w-]+)/.exec(h.mailer.lastTo(user.email).text)
         assert.ok(match, 'Expected an invitation URL in the in-memory mailbox')
         ;[link, invitation] = match
       }
-      members.push({ id: user.id, email: user.email, token: (await h.pairDevice(user)).token, invitation, link })
+      members.push({ id: user.id, email: user.email, token: user === owner ? device : (await h.pairDevice(user)).token, invitation, link })
     }
     const paths = new Set(['/v1/invitations/accept', '/v1/invitations/preview', '/v1/workspaces', ws + '/plan', ws + '/computers',
       `${ws}/computers/${computer}/ticket`, '/v1/computer/tickets/redeem', '/v1/computer/people/check'])
@@ -87,6 +139,7 @@ test('paired devices join and open distinct Kaby histories on one Business compu
         if (value !== label) throw Error('Failed at ' + label + (/^error [\w :.-]+$/.test(value || '') ? ': ' + value : ''))
       }
       await step('opened')
+      assert.equal((await (await call(owner, 'GET', invites, 200)).json()).invitations.length, 0)
       assert.deepEqual(redeemed.sort(), users.map(u => u.id).sort())
       await call(owner, 'DELETE', ws + '/members/' + bob.id, 204)
       child.stdin.end('removed\n')

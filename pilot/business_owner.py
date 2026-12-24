@@ -1,0 +1,74 @@
+"""Exercise the server's own account console. Only synthetic session cookies enter this context."""
+import asyncio
+import base64
+import json
+import os
+import sys
+import traceback
+from pathlib import Path
+from playwright.async_api import async_playwright
+
+
+async def run(data):
+    origin, emails = data['origin'], data['emails']
+    lock = asyncio.Lock()
+
+    async def route_request(route):
+        req = route.request
+        if not req.url.startswith(origin + '/'):
+            return await route.abort()
+        headers = await req.all_headers()
+        async with lock:
+            print(json.dumps(dict(method=req.method, path=req.url[len(origin):], cookie=headers.get('cookie', ''),
+                                  origin=headers.get('origin', ''), body=req.post_data)), flush=True)
+            reply = json.loads(await asyncio.to_thread(sys.stdin.readline))
+        reply['body'] = base64.b64decode(reply['body'])
+        await route.fulfill(**reply)
+
+    async with async_playwright() as pw:
+        browser = await pw.chromium.launch(channel='chrome', args=['--disable-background-networking', '--no-proxy-server'])
+        try:
+            ctx = await browser.new_context(service_workers='block', locale='fr-FR')
+            await ctx.route('**/*', route_request)
+            await ctx.route_web_socket('**/*', lambda ws: ws.close())
+            for pair in data['cookie'].split('; '):
+                name, value = pair.split('=', 1)
+                await ctx.add_cookies([dict(name=name, value=value, url=origin, httpOnly=True)])
+            page = await ctx.new_page()
+            page.set_default_timeout(6000)
+            response = await page.goto(origin + '/account?lang=fr&ws=' + data['workspace'] + '#plan')
+            assert response.status == 200
+            await page.locator('#nav-members').click()
+            await page.locator('#cMembers').filter(has_text='1').wait_for(state='attached')
+            await page.locator('#cInv').filter(has_text='0').wait_for(state='attached')
+            await page.locator('#openInvite').click()
+            field, send = page.locator('#emails'), page.locator('#sendInvite')
+            assert await send.is_disabled()
+            await field.fill(', '.join(emails + ['extra@example.test']))
+            assert await send.is_disabled() and await page.locator('#addSeats').is_visible()
+            await field.fill(', '.join(emails))
+            assert await send.is_enabled() and await page.locator('#invRole').input_value() == 'Member'
+            if os.environ.get('TRIAL_SHOTS'):
+                for width, theme in [(1120, 'light'), (360, 'dark')]:
+                    await page.set_viewport_size(dict(width=width, height=800))
+                    await page.emulate_media(color_scheme=theme)
+                    await send.scroll_into_view_if_needed()
+                    assert await send.evaluate('el => el.getBoundingClientRect().right <= innerWidth && el.getBoundingClientRect().left >= 0')
+                    with (Path(os.environ['TRIAL_SHOTS']) / f'owner-{theme}.png').open('xb') as out:
+                        out.write(await page.screenshot())
+            await send.click()
+            for email in emails:
+                await page.locator('#invBody tr').filter(has_text=email).wait_for()
+            assert await page.locator('#invBody tr').count() == 2
+        finally:
+            await browser.close()
+
+
+if __name__ == '__main__':
+    if not __debug__:
+        raise SystemExit('Assertions required')
+    try:
+        asyncio.run(run(json.loads(sys.stdin.readline())))
+    except Exception as error:
+        print('error', type(error).__name__, *(f.lineno for f in traceback.extract_tb(error.__traceback__) if f.filename == __file__), flush=True)
+        sys.exit(1)
