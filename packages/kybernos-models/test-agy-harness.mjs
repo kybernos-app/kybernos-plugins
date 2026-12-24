@@ -112,6 +112,25 @@ const stop = service.mount({ registerAdapter (routes, impl) {
 assert.equal((await service.handle({ action: 'save', provider: 'agy-local', enabled: true, selected: ['gemini'] })).ok, true)
 const stream = o => Array.fromAsync(adapter.stream(o))
 
+const read = { tool: 'read', args: { value: 'a' } }
+const search = { tool: 'grep', args: { value: 'b' } }
+for (const calls of [[], [read], Array(5).fill(read), [read, null], [read, { ...search, args: {} }],
+  ...['bash', 'write', 'subagent', 'mcp__demo__check', 'unknown'].map(tool => [read, { ...search, tool }])]) {
+  reply = ({ token }) => [JSON.stringify({ token, calls })]
+  await assert.rejects(adapter.stream(options()).next(), /Malformed tool request|Unavailable tool/)
+}
+const grouped = options()
+reply = ({ token }) => JSON.stringify({ token, calls: [read, search] }).match(/[^]{1,7}/g)
+const events = await stream(grouped)
+assert.deepEqual(events.map(e => e.index), [0, 0, 0, 1, 1, 1, undefined])
+assert.deepEqual(events.at(-1), { type: 'finish', reason: { kind: 'tool-calls' } })
+const blocks = events.filter(e => e.type === 'block-end').map(e => e.block)
+assert.deepEqual(blocks.map(b => b.name), ['read', 'grep'])
+assert.notEqual(blocks[0].id, blocks[1].id)
+grouped.messages.push({ role: 'assistant', source: { kind: 'model', provider: 'agy-local' }, content: blocks })
+for (const i of [1, 0]) grouped.messages.push({ ...message('tool', 'tool', `answer-${i}`), toolCallId: blocks[i].id })
+assert.match((await agyTurn(grouped)).prompt[0].text, /answer-0.*answer-1/)
+
 const loop = options()
 reply = turn => ('```json\n' + request(turn, 'bash') + '\n```').match(/[^]{1,9}/g)
 const asked = await stream(loop)
