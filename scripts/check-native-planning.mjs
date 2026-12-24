@@ -189,6 +189,8 @@ for (const name of ['computer_exec', 'computer_read', 'computer_write', 'subagen
   assert.match(JSON.stringify(refused), name.startsWith('computer_') ? /requested Home only/ : /prohibited delegation/)
 }
 assert.match(advice, /Timeline.*executor.*worktree.*timeline_read.*timeline_pull/)
+assert.match(advice, /Work alone\..*stable task IDs.*evidence/)
+assert.doesNotMatch(advice, /before delegation|each assignment|coordination and delegation|Orchestrator:/)
 assert.match(advice, /Check the existing Goal/)
 assert.ok((await dispatch('create_goal', { objective: 'Forbidden' }, old)).isError)
 assert.equal((await call('get_goal')).goal, null)

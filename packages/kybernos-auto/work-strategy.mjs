@@ -124,10 +124,13 @@ function render (agent, plan, mode, declared) {
   if (mode !== 'local' && names.has('cloud_computer_task')) lines.push('Only the complete original request as mission, verbatim, without extra context, files or teams. If not standalone, stay Home. Report the actual location only after confirmation.')
   if (available.length) lines.push(`Relevant tools: ${available.join(', ')}. Check matching skills and connected accounts when needed.`)
   if (names.has('skill') && plan.matches?.length) lines.push(`Matching catalog skills: ${plan.matches.join(', ')}. Follow the catalog and consent rules; never reload an invoked skill.`)
-  lines.push('Keep the chosen team, worker, execution location, model, privacy and approval limits. This grants no spending or access.')
+  if (plan.noDelegation) lines.push('Work alone. Do not start or message agents, run workflows or hand off this task. Respect the selected model, location, privacy and approval limits. This grants no spending or access.')
+  else lines.push('Keep the chosen team, worker, execution location, model, privacy and approval limits. This grants no spending or access.')
   if (plan.complex) {
     if (['timeline_tree', 'timeline_tasks'].every(name => names.has(name))) {
-      lines.push('For multi-step work, reuse the relevant Timeline or start one if none exists. Save stable task IDs before delegation; include tree and task IDs in each assignment. Record the actual executor and applicable worktree, then patch the same tasks with verified revisions, evidence or blockers. Preserve completed work.')
+      lines.push('For multi-step work, reuse the relevant Timeline or start one if none exists.')
+      lines.push(plan.noDelegation ? 'Save stable task IDs before starting work.' : 'Save stable task IDs before delegation; include tree and task IDs in each assignment.')
+      lines.push('Record the actual executor and applicable worktree, then patch the same tasks with verified revisions, evidence or blockers. Preserve completed work.')
       if (names.has('timeline_read')) lines.push('Use timeline_read to check the tree before changes and verify saved results.')
       if (names.has('timeline_pull')) lines.push('Use timeline_pull before closing; continue eligible work and respect pauses.')
     }
@@ -136,7 +139,8 @@ function render (agent, plan, mode, declared) {
       lines.push('Orchestrator: coordinate here. Only if authorized and no team or worker is assigned, use subagent for independent work after confirming shared dependencies. Give each executor a goal, exclusive scope and acceptance test. Require evidence or blockers, no further delegation or relocation. Verify results before integrating.')
       if (names.has('list_subagent_models')) lines.push('For complex delegated work with a user-approved model preference, use list_subagent_models to check providers then models. Pass the exact authorized provider and model to subagent only for the matching child. Never infer a subscription from a model name. If a required route is unavailable, report it; do not substitute a paid API. Keep the default route for routine work and leave the lead unchanged.')
     }
-    lines.push('When useful, briefly report confirmed coordination and delegation choices in the normal progress update. Distinguish plans from actions. No internal reasoning.')
+    if (!plan.noDelegation) lines.push('When useful, briefly report confirmed coordination and delegation choices in the normal progress update.')
+    lines.push('Distinguish plans from actions. No internal reasoning.')
   }
   // A plan, not evidence of a dispatch. Never serialize the plan or the prompt.
   return { text: lines.join(' '), location: names.has('cloud_computer_task') ? mode : 'local' }
