@@ -3,7 +3,8 @@
 // Local fixtures replace the agent, historic header, unrelated tools, model calls and persistence.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
 import { basename, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,6 +12,7 @@ import { CORE_TOOLS, PROFILE_TOOLS, mountToolProfiles, profileNote } from '../pa
 import { createChatRouting } from '../packages/kybernos-auto/chat.mjs'
 import { mountRouting } from '../packages/kybernos-auto/index.js'
 import { claudeTurn } from '../packages/kybernos-models/claude-tools.mjs'
+import { mountSubscriptions, subscriptions } from '../packages/kybernos-models/subscriptions.mjs'
 
 assert.ok(process.argv[2], 'Pass the DSH installation directory')
 const load = createRequire(resolve(process.argv[2], 'package.json'))
@@ -68,10 +70,16 @@ await goals[Service.init]()
 if (!ctx.get('goals')) ctx.set('goals', goals)
 await load('@deepseek-ai/dsh-tool-goal').apply(ctx, {})
 await timeline.apply(ctx, timeline.Config({ reportsEnabled: false }))
+const reviewCalls = []
+let captureReview = false
 for (const name of [...ordinary, 'create_deck', 'cua', 'memory_search']) {
   ctx.tools.register(defineTool({ name, description: name, parameters: {}, output: {
     schema: { type: 'string' }, render: () => [{ type: 'text', text: 'fixture' }]
-  }, execute: async () => { throw Error('Unexpected fixture call: ' + name) } }))
+  }, execute: async args => {
+    if (name !== 'subagent' || !captureReview) throw Error('Unexpected fixture call: ' + name)
+    reviewCalls.push(args)
+    return 'fixture-reviewer'
+  } }))
 }
 const planning = ['create_goal', 'get_goal', 'update_goal', 'timeline_tree', 'timeline_read', 'timeline_tasks', 'timeline_pull']
 const root = new Set(ctx.tools.getAll().map(t => t.name))
@@ -266,13 +274,40 @@ ctx.provide('subagentModelSelection')
 ctx.set('subagentModelSelection', { allowedRoutes: () => allowedReviewRoutes })
 assert.match(await start(reviewRequest), /Orchestrator:/)
 assert.match(JSON.stringify(await dispatch('subagent', reviewRoute)), /Max subscription/)
-let probes = 0
-ctx.on('kybernos/max-reviewer', () => async () => { probes++; return false })
-assert.match(JSON.stringify(await dispatch('subagent', reviewRoute)), /Max subscription/)
-assert.equal(probes, 1)
-allowedReviewRoutes = []
-assert.match(JSON.stringify(await dispatch('subagent', reviewRoute)), /cannot be verified/)
-assert.equal(probes, 1)
+const prefix = resolve(tmpdir(), 'kb-review-fixture-')
+const dir = mkdtempSync(prefix)
+let mounted
+try {
+  let probes = 0, plan = 'Pro'
+  const info = () => ({ connected: true, plan, models: [{ id: reviewRoute.model, name: 'Fixture' }] })
+  const local = subscriptions({ dir, status: async () => info(), run: () => assert.fail('No inference in this fixture') })
+  services.llm.registerAdapter = () => Object.assign(() => {}, { replace () {} })
+  mounted = mountSubscriptions(ctx, local, async () => { probes++; return info() })
+  await new Promise(resolve => setImmediate(resolve))
+  const save = { action: 'save', provider: reviewRoute.provider, enabled: true, selected: [reviewRoute.model] }
+  assert.equal((await local.handle(save)).ok, true)
+  captureReview = true
+  assert.match(JSON.stringify(await dispatch('subagent', reviewRoute)), /Max subscription/)
+  assert.equal(probes, 1)
+  plan = 'Max'
+  assert.equal(await call('subagent', reviewRoute), 'fixture-reviewer')
+  assert.equal(probes, 2)
+  assert.equal((await local.handle({ ...save, enabled: false })).ok, true)
+  assert.match(JSON.stringify(await dispatch('subagent', reviewRoute)), /Max subscription/)
+  assert.equal((await local.handle(save)).ok, true)
+  allowedReviewRoutes = []
+  assert.match(JSON.stringify(await dispatch('subagent', reviewRoute)), /cannot be verified/)
+  assert.equal(probes, 2)
+  assert.deepEqual(reviewCalls, [reviewRoute])
+  console.log('PASS: Auto and Models, one fixture reviewer, Pro, disabled and revoked routes denied')
+} finally {
+  captureReview = false
+  await mounted?.dispose()
+  delete services.llm.registerAdapter
+  assert.ok(dir.startsWith(prefix) && dir.length === prefix.length + 6)
+  rmSync(dir, { recursive: true })
+}
+assert.equal(agent.ctx.bail(agent.ctx, 'kybernos/max-reviewer'), undefined)
 assert.match(await start(reviewRequest), /Do not dispatch/)
 const revokeCreation = agent.ctx.tools.restrict({ deny: ['create_goal'] })
 await start('Enable Goal Tools')

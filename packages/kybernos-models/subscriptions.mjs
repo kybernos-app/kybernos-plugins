@@ -19,6 +19,15 @@ const excerpt = { contextWindow: 1000000, context: { contextWindow: 1000000 } }
 const empty = () => ({ enabled: false, models: [] })
 const offline = () => ({ installed: false, connected: false, plan: '', models: [], quotas: [] })
 
+export function mountSubscriptions (ctx, local, probe) {
+  return ctx.inject(['llm'], scope => {
+    try {
+      scope.effect(() => local.mount(scope.get('llm')), 'kybernos-models: local subscriptions')
+      scope.on('kybernos/max-reviewer', () => () => local.maxReviewer(probe))
+    } catch { /* optional on older engines */ }
+  })
+}
+
 export function subscriptions ({ dir, status, run, agySupported, getAttachments = () => undefined }) {
   let registration
   const supported = p => Boolean(registration && (p === 'claude-local' || (Object.hasOwn(names, p) && agySupported)))
