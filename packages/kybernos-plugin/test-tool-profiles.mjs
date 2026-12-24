@@ -174,6 +174,13 @@ console.log('filter')
   }
   for (const profile of ['office', 'automation']) assert.ok(!filterFor(profile, LIVE_TOOL_UNIVERSE).allow.some(name => controls.includes(name)))
   ok('code can inspect and finish native goals only when mounted; goal creation stays hidden')
+  const steps = ['timeline_tree', 'timeline_tasks', 'timeline_read', 'timeline_pull']
+  for (const available of [[], ['timeline_read'], steps]) {
+    const names = [...LIVE_TOOL_UNIVERSE, 'timeline_reply', ...available]
+    assert.deepEqual(new Set(filterFor('code', names).allow), new Set([...code.allow, ...available]))
+    for (const profile of ['office', 'automation']) assert.deepEqual(filterFor(profile, names), filterFor(profile, LIVE_TOOL_UNIVERSE))
+  }
+  ok('only mounted Timeline planning tools enter code; discussion and other profiles stay unchanged')
   const office = filterFor('office', LIVE_TOOL_UNIVERSE)
   assert.ok(office.allow.indexOf('memory_write') >= 0)
   assert.ok(office.allow.indexOf('kaby_knowledge') >= 0)
@@ -550,7 +557,7 @@ console.log('named tools (a shipped automation calls its one tool by name)')
 {
   // Reproduce a 51-tool profile on a 195-tool host without a personal log.
   const browser = 'mcp__playwright-mcp__browser_navigate'
-  const base = [...new Set(['get_goal', 'update_goal', ...CORE_TOOLS, ...PROFILE_TOOLS.code])].slice(0, 51)
+  const base = [...new Set(['get_goal', 'update_goal', 'timeline_tree', 'timeline_tasks', 'timeline_read', 'timeline_pull', ...CORE_TOOLS, ...PROFILE_TOOLS.code])].slice(0, 51)
   const names = [...new Set([...base, browser, 'plugin_manager', 'subagent_codex', 'skill_scout', 'records_list', 'lesson_read', 'cua_run_code'])]
   while (names.length < 195) names.push('extra_' + names.length)
   const registry = makeRegistry(names, { alpha3: true })
@@ -574,6 +581,8 @@ console.log('named tools (a shipped automation calls its one tool by name)')
   const restored = await resume('restored', base)
   assert.equal(profiles.get('restored'), 'code')
   assert.deepEqual(restored.kept, new Set(base))
+  const beforeTimeline = base.filter(name => !name.startsWith('timeline_'))
+  assert.deepEqual((await resume('before-timeline', beforeTimeline)).kept, new Set(beforeTimeline), 'no new Timeline controls on resume')
   const legacy = base.filter(name => name !== 'get_goal' && name !== 'update_goal')
   assert.deepEqual((await resume('legacy', legacy)).kept, new Set(legacy), 'old profiles do not gain goal controls on resume')
   assert.equal(restored.sections.length, 1)

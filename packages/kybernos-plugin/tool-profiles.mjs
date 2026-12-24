@@ -111,12 +111,13 @@ export const MAKING_TOOLS = [
 ]
 
 // Let a coding chat inspect and finish a user-started goal. Creation stays with /goal.
-const GOAL_CONTROLS = ['get_goal', 'update_goal']
+// Timeline is optional. Only keep its planning controls, not discussion replies.
+const PROGRESS_CONTROLS = ['get_goal', 'update_goal', 'timeline_tree', 'timeline_tasks', 'timeline_read', 'timeline_pull']
 
 /** Tool sets per profile, on top of {@link CORE_TOOLS}. `full` is the fallback: no restriction. */
 export const PROFILE_TOOLS = {
   code: [
-    ...GOAL_CONTROLS,
+    ...PROGRESS_CONTROLS,
     // code intelligence, over local language servers (eager or on-demand) and lightweight AST/symbol repomap
     'mcp__lsp__load_tools',
     'mcp__lsp__lsp_definition', 'mcp__lsp__lsp_diagnostics', 'mcp__lsp__lsp_hover',
@@ -702,7 +703,7 @@ export function mountToolProfiles(ctx, options = {}) {
     if (filter === null) return false
     if (previous) {
       // Do not widen a previously recorded coding profile on resume.
-      if (profile === 'code') filter.allow = filter.allow.filter(name => !GOAL_CONTROLS.includes(name) || previous.has(name))
+      if (profile === 'code') filter.allow = filter.allow.filter(name => !PROGRESS_CONTROLS.includes(name) || previous.has(name))
       // Rebuild from today's profile and worker policy. Never replay arbitrary names
       // from a header (it may itself have been recorded after a broken restart).
       const inherited = new Set(listedNames(tools) ?? [])
