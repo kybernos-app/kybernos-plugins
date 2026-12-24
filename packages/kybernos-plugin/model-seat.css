@@ -612,6 +612,10 @@ body[data-ds-dark-theme] .eq-lv{background:color-mix(in srgb,var(--b) 9%,var(--b
 .kbmsl-v5 .mkFoot .confirm{border-top:0;border-left:1px solid var(--line);box-shadow:none}
 .kbmsl-v5 .mkL{align-content:center;max-height:220px;padding:10px 14px;overflow:auto}
 .kbmsl-v5 .mkT{display:grid;flex:none;gap:4px;margin:8px 14px 0;padding:9px 11px;border:1px solid var(--line);border-radius:10px;font-size:12.5px;color:var(--muted)}.kbmsl-v5 .mkT b{color:var(--ink)}
+/* The same (i) as the Auto settings, whose style belongs to kybernos-auto. */
+.kbmsl-v5 .abar .kbmsl-i{flex:none;padding:0 2px;color:var(--muted)}
+.kbmsl-v5 .kbmsl-i span{width:16px;height:16px;box-sizing:border-box;border-radius:50%;border:1px solid var(--line);font:italic 10.5px/14px Georgia,serif;text-align:center}
+.kbmsl-v5 .kbmsl-i.on span{background:var(--ink);color:var(--paper);border-color:transparent}
 /* The computer of the tasks, in the message bar. */
 .kbmsl-tasks.at>span{max-width:130px;overflow:hidden;text-overflow:ellipsis}
 @container picker (max-width:720px){
@@ -621,7 +625,7 @@ body[data-ds-dark-theme] .eq-lv{background:color-mix(in srgb,var(--b) 9%,var(--b
   .kbmsl-v5 .cols .kind:not(.cur),.kbmsl-v5 .cols .kindH>b{display:none}
   .kbmsl-v5 .mkFoot{grid-template-columns:minmax(0,1fr)}
   .kbmsl-v5 .mkFoot .confirm{border-left:0;border-top:1px solid var(--line)}
-  .kbmsl-v5 .mkL{padding:4px 12px}.kbmsl-v5 .mkL:empty,.kbmsl-v5 .mkL .kap-dim{display:none}
+  .kbmsl-v5 .mkL{padding:4px 12px}.kbmsl-v5 .mkL:empty{display:none}
   .kbmsl-v5.isMake .list.cols{flex:none;min-height:0;overflow:visible}
 }
 @container picker (max-width:630px){
@@ -633,6 +637,5 @@ body[data-ds-dark-theme] .eq-lv{background:color-mix(in srgb,var(--b) 9%,var(--b
   .kbmsl-v5.review .strip{display:none}
   .kbmsl-v5 .strip{gap:7px 12px;padding:7px 10px}.kbmsl-v5 .strip>div>span{display:none}
 }
-@container picker (max-width:430px){.kbmsl-v5 .modes .c-make .part{gap:4px;font-size:11.5px}.kbmsl-v5 .mkL .kap-bar button{padding-inline:7px}.kbmsl-v5 .whoHead{gap:2px}.kbmsl-v5 .advBox{margin-left:2px;padding:3px 5px}}
+@container picker (max-width:430px){.kbmsl-v5 .modes .c-make .part{gap:4px;font-size:11.5px}.kbmsl-v5 .whoHead{gap:2px}.kbmsl-v5 .advBox{margin-left:2px;padding:3px 5px}}
 @media (max-width:640px){.kbmsl-v5.isMake .abar .acount>.dim{flex-basis:auto}}
-@container picker (max-width:720px){.kbmsl-v5 .mkL .kap-bar-r .kap-presets{order:1;flex-basis:100%}}

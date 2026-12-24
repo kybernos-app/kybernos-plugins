@@ -103,10 +103,26 @@ export const gpuPrice = (m) => (m.instance !== undefined ? 'on the person\'s own
   : 'on the Kybernos GPU, billed by the second' + (m.centsPerHour !== null ? ' (from ' + (m.centsPerHour / 100).toFixed(2) + ' USD an hour)' : ''))
 export const gpuLine = (m) => dataLine(m.id, 160) + (m.name !== m.model ? ' (' + dataLine(m.name, 40) + ')' : '') + ', ' + gpuPrice(m)
 
-const reasonFr = (m) => (m.instance !== undefined ? 'sur ton GPU « ' + dataLine(m.instanceName, 60) + ' », facturé à la seconde par ton fournisseur'
-  : 'sur le GPU Kybernos, facturé à la seconde' + (m.centsPerHour !== null ? ' (à partir de ' + (m.centsPerHour / 100).toFixed(2).replace('.', ',') + ' USD l’heure)' : ''))
+// [fr, en] rows.
+const ON_GPU = {
+  own: ['{x} avec {m}, sur ton GPU « {g} », facturé à la seconde par ton fournisseur.', '{x} with {m}, on your own GPU « {g} », billed by its provider by the second.'],
+  kybernos: ['{x} avec {m}, sur le GPU Kybernos, facturé à la seconde.', '{x} with {m}, on the Kybernos GPU, billed by the second.'],
+  from: ['{x} avec {m}, sur le GPU Kybernos, facturé à la seconde (à partir de {p} USD l’heure).', '{x} with {m}, on the Kybernos GPU, billed by the second (from {p} USD an hour).'],
+}
+const WHAT = {
+  video: ['Une vidéo de {n} s', 'A {n} s video'],
+  music: ['{n} s de musique', '{n} s of music'],
+  voice: ['Une voix pour {n} caractères', 'A voice for {n} characters'],
+}
+/** What a paid task makes, in words: `[en, fr]`, for `gpuQuestion`. */
+export const paidWhat = (kind, n) => [WHAT[kind][1], WHAT[kind][0]].map((x) => x.replace('{n}', () => String(n)))
 /** The question asked before a paid task on a GPU, in both languages: `what` is said first (« 2 pictures », « 2 images »). */
-export const gpuQuestion = (m, what, whatFr) => [what + ' with ' + dataLine(m.name, 60) + ', ' + gpuPrice(m) + '.', whatFr + ' avec ' + dataLine(m.name, 60) + ', ' + reasonFr(m) + '.']
+export const gpuQuestion = (m, what, whatFr) => {
+  const row = ON_GPU[m.instance !== undefined ? 'own' : m.centsPerHour !== null ? 'from' : 'kybernos']
+  const price = m.centsPerHour !== null ? (m.centsPerHour / 100).toFixed(2) : ''
+  const fill = (text, x, p) => text.replace('{x}', () => x).replace('{m}', () => dataLine(m.name, 60)).replace('{g}', () => dataLine(m.instanceName, 60)).replace('{p}', () => p)
+  return [fill(row[1], what, price), fill(row[0], whatFr, price.replace('.', ','))]
+}
 
 const find = (list, asked) => {
   const low = asked.toLowerCase()

@@ -5,7 +5,7 @@
 import { basename, isAbsolute, join, relative, resolve } from 'node:path'
 import { dataLine } from './kyby-identity.mjs'
 import { costOf, creationModels, gpuModels, imageKind, modelsSentence, rankerOf, sayRefusal as sayImageRefusal, slugOf } from './kyby-image.mjs'
-import { cloudCreations, gpuQuestion, pickCreation } from './creations.mjs'
+import { cloudCreations, gpuQuestion, paidWhat, pickCreation } from './creations.mjs'
 import { sayGpuRefusal } from './gpu-media.mjs'
 import { constants } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -134,7 +134,7 @@ export function videoTool (deps) {
     if (a.studio_shot !== undefined || /^studio-film-/i.test(rel)) return fail('A Studio shot needs a model with a price per second. No generation started. Stop and check studio_film status.')
     if (seconds > MAX_SECONDS) return fail('A GPU model makes clips of 1 to ' + MAX_SECONDS + ' seconds here.')
     let yes = false
-    try { yes = await deps.confirmPaid(exec, TOOL, ...gpuQuestion(m, 'A ' + seconds + ' s video', 'Une vidéo de ' + seconds + ' s')) } catch { /* No approval channel: stop. */ }
+    try { yes = await deps.confirmPaid(exec, TOOL, ...gpuQuestion(m, ...paidWhat('video', seconds))) } catch { /* No approval channel: stop. */ }
     if (yes !== true || exec?.signal?.aborted) return fail('The person did not allow this video. Nothing was sent and nothing was charged. Do not retry.')
     const made = await deps.gpuRun({ capability: 'video', model: m.model, ...(m.instance !== undefined ? { instance: m.instance } : {}), body: { prompt, seconds, ...(ratio !== '' ? { aspect_ratio: ratio } : {}) } }, exec?.signal)
     if (made.ok !== true) return fail(sayGpuRefusal(made))

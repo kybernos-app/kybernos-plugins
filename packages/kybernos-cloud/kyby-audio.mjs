@@ -4,7 +4,7 @@
 import { basename, isAbsolute, join, relative, resolve } from 'node:path'
 import { dataLine } from './kyby-identity.mjs'
 import { slugOf } from './kyby-image.mjs'
-import { cloudCreations, gpuCreations, gpuQuestion, pickCreation } from './creations.mjs'
+import { cloudCreations, gpuCreations, gpuQuestion, paidWhat, pickCreation } from './creations.mjs'
 import { sayGpuRefusal } from './gpu-media.mjs'
 
 export const TOOL = 'create_audio'
@@ -95,7 +95,7 @@ export function audioTool (deps) {
         if (seconds < min || seconds > max) return fail(dataLine(m.name, 60) + ' makes pieces of ' + min + ' to ' + max + ' seconds. Nothing was made: ask for another length or another model.')
       }
 
-      const [en, fr] = gpuQuestion(m, music ? seconds + ' s of music' : 'A voice for ' + prompt.length + ' characters', music ? seconds + ' s de musique' : 'Une voix pour ' + prompt.length + ' caractères')
+      const [en, fr] = gpuQuestion(m, ...(music ? paidWhat('music', seconds) : paidWhat('voice', prompt.length)))
       let yes = false
       try { yes = await deps.confirmPaid(exec, TOOL, en, fr) } catch (e) { yes = false }
       if (yes !== true || exec?.signal?.aborted) return fail('The person did not allow this sound. Nothing was sent and nothing was charged. Do not retry.')

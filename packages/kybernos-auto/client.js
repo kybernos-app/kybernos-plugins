@@ -2167,6 +2167,7 @@ window.__ModuleLoader__.load(((m) => {
       '.kap .kap-lean .kar-tri svg{width:120px;height:auto;flex:none}',
       '.kap-presets{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}.kap-presets .kaa-seg-btn{flex:none;height:26px;text-align:left}',
       '.kap-bar-r{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;font-size:13px}.kap-bar .kap-presets{flex-direction:row;flex:0 1 auto}',
+      '@container picker (max-width:720px){.kap-bar .kap-dim{display:none}.kap-bar-r .kap-presets{order:1;flex-basis:100%}.kap-bar .kap-presets button{padding-inline:7px}}',
       '.kap-dec .kar-sel,.kap-dec select{width:100%;min-width:0;box-sizing:border-box}',
       '.kap-mem{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line,var(--dsw-alias-border-l2));padding-top:9px}',
       '.kap-mem ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px}.kap-mem li{display:flex;gap:6px;align-items:flex-start}',
