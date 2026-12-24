@@ -58,6 +58,24 @@ class Commission(unittest.TestCase):
         parsed = paramiko.Ed25519Key(data=keys[self.rows[0]['person']])
         self.assertEqual(parsed.get_base64(), key.decode().split()[1])
 
+    def test_ack_only_once_after_publication(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from member_entry import commission_from_pipe
+        with ExitStack() as stack, redirect_stdout(StringIO()) as output:
+            registry, _ = self.trial(stack)
+            def send():
+                rd, wr = os.pipe()
+                stack.callback(os.close, rd)
+                with os.fdopen(wr, 'wb') as pipe:
+                    pipe.write(self.data)
+                commission_from_pipe(rd, *self.ids)
+            send()
+            self.assertEqual(registry.load(), self.public)
+            with self.assertRaises(Rejected):
+                send()
+            self.assertEqual(output.getvalue(), 'commissioned-v2\n')
+
     def test_pipe_requires_eof_within_bound(self):
         for close, limit, ok in [(True, LIMIT, True), (False, LIMIT, False), (True, 16, False)]:
             with ExitStack() as stack:

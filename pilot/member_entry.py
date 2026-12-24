@@ -169,6 +169,13 @@ def read_roster(fd, limit, timeout=3):
     raise ValueError()
 
 
+def commission_from_pipe(fd, computer, workspace):
+    from member_roster import LIMIT
+    from member_seed import commission
+    commission(read_roster(fd, LIMIT), computer, workspace)
+    print('commissioned-v2', flush=True)
+
+
 def main():
     offline = len(sys.argv) == 4 and sys.argv[1] == '--commission'
     if (sys.platform != 'linux' or os.geteuid() != 0 or
@@ -199,9 +206,7 @@ def main():
         return 1
     sys.path.insert(0, str(ROOT))
     if offline:
-        from member_roster import LIMIT
-        from member_seed import commission
-        commission(read_roster(0, LIMIT), sys.argv[2], sys.argv[3])
+        commission_from_pipe(0, sys.argv[2], sys.argv[3])
         return 0
     stop = Shutdown()
     for sig in (signal.SIGTERM, signal.SIGINT):
