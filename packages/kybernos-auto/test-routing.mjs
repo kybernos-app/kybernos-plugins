@@ -1336,6 +1336,21 @@ console.log('A decision model of this computer (d1:3b) reads first')
   l = local([{ name: 'tev1:0.8b', capabilities: ['decision'] }], () => answers()); j = jev()
   d = await routing({ reg: { routingDecider: 'local', routingLocalModel: 'tev1:0.8b' }, io: { ...j.io, lecteurLocal: l.r, modelesOllama: async () => ['tev1:0.8b'], ollama: () => { throw new Error('a prompt') } } }).chat.decide('Combien coûte un divorce ?')
   check('another decision model picked by hand is asked its own way, not with a prompt', d.via === 'local:tev1:0.8b' && l.calls[0].model === 'tev1:0.8b')
+  {
+    let t = 0
+    const bad = { ok: false, status: 400, json: async () => ({ error: "'tev1:0.8b' was downloaded in a format that is no longer supported. To re-download, run 'ollama pull tev1:0.8b'" }) }
+    const s = local([D1], n => n === 1 ? bad : answers(), { now: () => t })
+    const ask = model => s.r.ask(model, 'Synthetic request', {})
+    const first = await ask('tev1:0.8b')
+    const other = await ask(D1.name)
+    const next = await ask('tev1:0.8b')
+    check('unsupported Ollama format: spare repeat requests only for this model', first.code === 'error' && other.body && next.code === 'paused' && s.calls.length === 2)
+    t = 31000
+    check('retry the replaced model after the catalog interval', (await ask('tev1:0.8b')).body && s.calls.length === 3)
+    const transient = local([D1], n => n === 1 ? { ...bad, json: async () => ({ error: 'invalid input' }) } : answers())
+    await transient.r.ask(D1.name, 'x', {})
+    check('other HTTP 400 responses do not pause the model', !!(await transient.r.ask(D1.name, 'y', {})).body)
+  }
   const note = [{ id: 'n1', rule: { when: 'any', require: ['zdr'], check: false } }]
   l = local([D1], () => answers()); j = jev()
   d = await routing({ io: { ...j.io, lecteurLocal: l.r, notesMemoire: () => ({ regles: note, recettes: [] }) } }).chat.decide('mon iban FR76 3000 6000 0112 3456 7890 189')
