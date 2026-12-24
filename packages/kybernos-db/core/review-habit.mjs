@@ -51,7 +51,7 @@ export function reviewHabit (input) {
     steps: recent.reduce((sum, entry) => sum + entry.steps, 0),
     first: Math.min(...dates),
     last: Math.max(...dates),
-    window: WINDOW
+    windowDays: WINDOW
   }
 }
 

@@ -11,7 +11,7 @@ const event = (seq, steps = 4) => ({ seq, steps, kind: 'risk_budget' })
 test('Only distinct recent days with a consistent context count', () => {
   const days = [71, 72, 100].map(day => ({ day, reviews: 2, steps: 7 }))
   const detect = (change = {}) => reviewHabit({ now: DAY * 100, days, context, ...change })
-  assert.deepEqual(detect(), { kind: 'risk_budget', days: 3, reviews: 6, steps: 21, first: 71, last: 100, window: 30 })
+  assert.deepEqual(detect(), { kind: 'risk_budget', days: 3, reviews: 6, steps: 21, first: 71, last: 100, windowDays: 30 })
   for (const patch of [{ day: 70 }, { day: 72 }, { day: 101 }, { steps: 3 }, { reviews: 101 }, { text: 'private' }]) {
     assert.equal(detect({ days: [{ ...days[0], ...patch }, ...days.slice(1)] }), null)
   }

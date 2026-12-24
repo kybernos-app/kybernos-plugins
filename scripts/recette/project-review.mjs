@@ -221,7 +221,7 @@ const isInt = (v, min = 0, max = Number.MAX_SAFE_INTEGER) => Number.isSafeIntege
 const isTotal = (v) => isPlain(v) && isInt(v.reviews) && isInt(v.steps)
 const isRow = (v) => isPlain(v) && typeof v.title === 'string' && Object.hasOwn(HEALTH, v.health) &&
   (v.budget === null || (Number.isFinite(v.budget) && /^[A-Z]{3}$/.test(v.currency)))
-const isEvidence = (v) => isTotal(v) && isInt(v.days) && isInt(v.window) && isInt(v.first) && isInt(v.last, v.first, 1e8)
+const isEvidence = (v) => isTotal(v) && isInt(v.days) && isInt(v.windowDays) && isInt(v.first) && isInt(v.last, v.first, 1e8)
 const isEffect = (v) => isPlain(v) && [v.before, v.after, v.saved].every(Number.isFinite)
 const isMeasure = (v) => isPlain(v) && isTotal(v.before) && isTotal(v.after) && (v.effect === null || isEffect(v.effect))
 
@@ -323,7 +323,7 @@ function renderFacts ({ phase, evidence }) {
   $('facts').replaceChildren(...(isShown ? [
     ...['reviews', 'days', 'steps'].map((key) => [T.facts[key], number.format(evidence[key])]),
     [T.facts.period, date.formatRange(evidence.first * DAY_MS, evidence.last * DAY_MS)],
-    [T.facts.window, number.format(evidence.window)],
+    [T.facts.window, number.format(evidence.windowDays)],
   ].map(pair) : []))
 }
 
