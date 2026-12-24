@@ -2,6 +2,8 @@
 // Real Cordis scopes, DSH Session, Goal/Timeline projections, tool registry and dispatcher.
 // Local fixtures replace the agent, historic header, unrelated tools, model calls and persistence.
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { basename, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -20,12 +22,14 @@ const { ToolStep } = load('@deepseek-ai/dsh-tools/pipeline')
 const { GoalService } = load('@deepseek-ai/dsh-goal')
 const timeline = load('@deepseek-ai/dsh-timeline')
 const ctx = new Context()
-const events = [], projections = []
+const restore = process.argv[3] === '--restore-fixture' ? JSON.parse(readFileSync(0, 'utf8')) : null
+const events = restore?.events ?? [], projections = []
 const ordinary = [...new Set([...CORE_TOOLS, ...PROFILE_TOOLS.code])].filter(n => !/_goal$|^timeline_|^cua/.test(n))
-const header = { id: 'session-12345678-1234-4123-a123-123456789012', origin: 'user', createdAt: Date.now(), isSeeded: false }
+const header = restore?.header ?? { id: 'session-12345678-1234-4123-a123-123456789012', origin: 'user', createdAt: Date.now(), isSeeded: false }
 let saved = []
-const session = Session.fromData({
-  header, inheritedEventCount: 0, isEmpty: true,
+let session
+session = Session.fromData({
+  header, inheritedEventCount: 0, isEmpty: !events.length,
   get seq () { return events.length },
   getState: key => key === 'requestHeader' ? { meta: {}, value: { tools: [...ordinary, 'memory_search'].map(name => ({ name })) } } : undefined,
   snapshotEvents: (a, b) => events.slice(a, b), eventAt: i => events[i], readEvents: async (a, b) => events.slice(a, b),
@@ -33,15 +37,16 @@ const session = Session.fromData({
     for (const event of batch) {
       events.push(event)
       for (const p of projections) p.update(event)
-      ctx.emit('session/event', session, event)
+      if (session) ctx.emit('session/event', session, event)
     }
   }
-}, { mode: 'create' })
+}, { mode: restore ? 'restore' : 'create' })
 const agent = { session, id: session.id, status: 'running' }
 const services = {
   agents: { get: id => id === agent.id ? agent : undefined, currentInitiator: () => agent, list: () => [agent] },
   sessionProjections: { register (definition) {
     let state = definition.init(header, 0)
+    for (const event of events) state = definition.apply(state, event)
     projections.push({ update: e => { state = definition.apply(state, e) } })
     return { stateOf: () => state }
   } },
@@ -75,7 +80,7 @@ const { profiles } = mountToolProfiles(ctx, { env: { KYBERNOS_TOOL_PROFILES: 'co
 const message = { role: 'system', id: 'historic', source: { kind: 'system-prompt', sections: [
   { name: 'kybernos:tool-profile', state: 'active', contentIndex: 0 }
 ] }, content: [{ type: 'text', text: profileNote('code').split(' In a root Code chat')[0] }] }
-session.append('system/message', { message }, { surfaceOp: 'append' })
+if (!restore) session.append('system/message', { message }, { surfaceOp: 'append' })
 await ctx.serial('agent/created', { agent, source: 'resume' })
 assert.equal(profiles.get(agent.id), 'code')
 const capture = () => ToolStep.capture(agent.ctx.tools, agent)
@@ -88,7 +93,7 @@ const chat = createChatRouting({ reglagesBruts: () => ({ routingAuto: false, rou
 mountRouting(ctx, chat)
 const dispatchAgent = load('@deepseek-ai/dsh-agent').agentEvents(agent.ctx, agent)
 ctx.systemPrompt.context({ name: 'fixture:large', order: 10, text: () => 'x'.repeat(21000) })
-let turn = 0
+let turn = restore?.turn ?? 0
 async function start (text, source = { kind: 'user' }) {
   if (turn) session.append('turn/end', { turn })
   assert.equal(chat.workStatus(agent.id), null)
@@ -118,7 +123,7 @@ async function start (text, source = { kind: 'user' }) {
   }
   return advice
 }
-let sequence = 0
+let sequence = restore?.sequence ?? 0
 async function dispatch (name, args = {}, toolStep = capture(), id = 'call-' + ++sequence) {
   const calls = [{ type: 'tool_call', id, name, arguments: JSON.stringify(args) }]
   const { results } = await agent.ctx.tools.execute({ agent, toolStep, calls, signal })
@@ -130,6 +135,37 @@ async function call (...args) {
   const result = await dispatch(...args)
   assert.equal(result.isError, false, JSON.stringify(result.error))
   return result.value
+}
+if (restore) {
+  await start('Enable Goal Tools'); await start('Enable Timeline Tools')
+  const current = await call('get_goal')
+  assert.deepEqual(current.goal, restore.beforeRestart)
+  assert.equal(current.activation, 'disarmed')
+  const recovered = JSON.parse((await call('timeline_read')).content)
+  assert.deepEqual(recovered, restore.snapshot)
+  assert.deepEqual(JSON.parse((await call('timeline_pull')).content), restore.pull)
+  assert.equal(recovered.tree.tasks[1].description, recovered.tree.tasks[0].description)
+  const task = { id: 'live', status: 'active' }
+  const missingNote = await dispatch('timeline_tasks', { tasks: [task] })
+  assert.equal(missingNote.isError, true)
+  assert.equal(missingNote.error.info.code, 'TIMELINE_INVALID_ARGUMENT')
+  assert.match(missingNote.error.message, /needs a note/)
+  assert.deepEqual(JSON.parse((await call('timeline_read')).content), recovered)
+  const note = 'Resuming the pending check after verifying the restored Goal and prior evidence.'
+  await call('timeline_tasks', { tasks: [{ ...task, note }] })
+  const active = JSON.parse((await call('timeline_read')).content)
+  assert.deepEqual(active.tree.tasks[0], recovered.tree.tasks[0])
+  assert.equal(active.tree.tasks[1].status, 'active')
+  assert.equal(active.tree.tasks[1].note, note)
+  assert.equal(active.tree.tasks[1].description, recovered.tree.tasks[1].description)
+  assert.equal(active.tree.id, recovered.tree.id)
+  const remaining = JSON.parse((await call('timeline_pull')).content)
+  assert.equal(remaining.counts.done, 1); assert.equal(remaining.counts.active, 1)
+  assert.deepEqual(remaining.tasks.map(t => t.id), ['live'])
+  assert.equal(events.filter(e => e.type === 'goal/change').length, 2)
+  assert.equal(saved.filter(e => e.type === 'plugin:timeline/tree').length, 4)
+  await scope.dispose()
+  process.exit(0)
 }
 const old = capture()
 const baseline = names()
@@ -170,7 +206,7 @@ const tree = { action: 'start', title: 'Routing verification' }
 for (let i = 0; i < 2; i++) await call('timeline_tree', tree, capture(), 'same-call')
 const worktree = basename(fileURLToPath(new URL('../', import.meta.url)))
 const description = `Lead / ${worktree} / Goal ${revised.id} / revision ${revised.revision}`
-await call('timeline_tasks', { tasks: [{ id: 'proof', title: 'Check native dispatch', status: 'active', description }, { id: 'live', title: 'Check live chat' }] })
+await call('timeline_tasks', { tasks: [{ id: 'proof', title: 'Check native dispatch', status: 'active', description }, { id: 'live', title: 'Check live chat', description }] })
 const active = JSON.parse((await call('timeline_read')).content)
 assert.equal(active.tree.tasks[0].status, 'active')
 assert.equal(active.tree.tasks[0].description, description)
@@ -183,11 +219,19 @@ const pull = JSON.parse((await call('timeline_pull')).content)
 assert.equal(pull.counts.done, 1); assert.deepEqual(pull.tasks.map(t => t.id), ['live'])
 await start('Continue', { kind: 'goal', goalId: goal.id, revision: 2, round: 1 })
 assert.ok((await dispatch('update_goal', { ...edit, revision: 2, objective: 'Forbidden' })).isError)
+const beforeRestart = (await call('get_goal')).goal
+assert.deepEqual(beforeRestart, { ...revised, roundsStarted: 1 })
 assert.equal(events.filter(e => e.type === 'goal/change').length, 2)
 const beforeDisable = capture()
 await start('Disable Goal Tools'); await start('Disable Timeline Tools')
 assert.ok(!names().some(n => planning.includes(n)) && names().includes('memory_search'))
 assert.ok((await dispatch('timeline_tree', tree, beforeDisable)).isError)
 assert.equal(saved.filter(e => e.type === 'plugin:timeline/tree').length, 3)
+await services.sessions.flush()
 await scope.dispose()
+// Rebuild the native session and projections in a separate process, without live caches.
+execFileSync(process.execPath, [fileURLToPath(import.meta.url), process.argv[2], '--restore-fixture'], {
+  input: JSON.stringify({ header, events: saved, turn, sequence, beforeRestart, snapshot, pull }), timeout: 30000, stdio: ['pipe', 'inherit', 'inherit']
+})
+console.log('PASS: fresh process recovered disarmed Goal, proof and pending work; activated only the pending task')
 console.log('PASS: resumed Code, Auto off, native Goal revision 2, Timeline 1 done / 1 pending, restricted and stale calls denied')
