@@ -13,6 +13,7 @@ from threading import Event, Lock
 
 from member_access import serve_connection
 from member_authority import authority
+from member_gateway import GuestGate
 from member_linux import Rejected, require
 from member_listener import listening
 from member_registry import Registry
@@ -23,10 +24,10 @@ CODE = 'service'
 PORT = 3080
 
 
-def run_service(b, stop, notify, *, team=linux_team, interval=1.0, authorize=authority):
+def run_service(b, stop, notify, *, team=linux_team, interval=1.0, authorize=authority, gateway=GuestGate):
     """Block until stop is set, then return once everything is closed."""
     try:
-        _serve(b, stop, notify, team, interval, authorize)
+        _serve(b, stop, notify, team, interval, authorize, gateway)
         return
     except Exception:
         pass
@@ -34,7 +35,7 @@ def run_service(b, stop, notify, *, team=linux_team, interval=1.0, authorize=aut
     raise Rejected(CODE)
 
 
-def _serve(b, stop, notify, team, interval, authorize):
+def _serve(b, stop, notify, team, interval, authorize, gateway):
     require(type(interval) in (int, float) and 0 < interval <= 5, 'interval')
     if stop.is_set():
         return
@@ -57,7 +58,9 @@ def _serve(b, stop, notify, team, interval, authorize):
             failed.set()
             raise
 
-    current = authorize(b.api, b.machine, list(keys), on_denied=retire)
+    machine = b.machine
+    current = authorize(b.api, machine, list(keys), on_denied=retire)
+    gate = gateway(computer, public_host, b.address, machine)
 
     def allowed(person):
         key = keys.get(person)
@@ -65,7 +68,7 @@ def _serve(b, stop, notify, team, interval, authorize):
                 current(person) is True and registry.holds(person, key) is True)
 
     with team(b.members, b.image, keys, allowed, b.directory,
-              gate=b.gate, sessions=b.sessions, public_host=public_host) as (access, attach, port, check):
+              gate=gate, sessions=b.sessions, public_host=public_host) as (access, attach, port, check):
         require(type(port) is int and port == PORT, 'port')
         if stop.is_set():
             return
@@ -85,6 +88,7 @@ def _serve(b, stop, notify, team, interval, authorize):
                 require(minimum <= count <= 3, 'roster')
                 require(not failed.is_set(), 'registry-write')
                 require(check_ssh() is True, 'ssh')
+                require(gate.healthy(port) is True, 'gateway')
 
             verify(3)
             if stop.is_set():

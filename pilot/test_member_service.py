@@ -25,13 +25,15 @@ class Guest(unittest.TestCase):
         self.port = 3080
         self.access = SimpleNamespace(lock=threading.Lock(), keys=dict.fromkeys('abc'), recheck=lambda: None)
         self.source = SimpleNamespace(members=[], image=None, computer=str(uuid4()), api=None, machine=None, directory=entry.RUNTIME,
-                                      gate=None, sessions={}, ssh_endpoint=lambda: (None, None), healthy=lambda port: port == 3080)
+                                      address='10.88.0.74', sessions={}, ssh_endpoint=lambda: (None, None), healthy=lambda port: port == 3080)
+        self.gateway = SimpleNamespace(healthy=lambda port: port == 3080)
         self.source.public_host = self.source.computer + '.kim.dev.kybernos.dev'
         self.ssh_ok = self.watch_ok = True
 
     @contextmanager
     def team(self, members, image, keys, allowed, directory, *, gate, sessions, public_host):
         self.assertEqual(public_host, self.source.public_host)
+        self.assertIs(gate, self.gateway)
         def watch():
             if not self.watch_ok:
                 raise RuntimeError('private detail')
@@ -57,7 +59,18 @@ class Guest(unittest.TestCase):
                 self.stop.request(signal.SIGTERM, None)
         with patch('member_service.listening', self.ssh), patch('member_service.Registry') as registry:
             registry.return_value.load.return_value = dict.fromkeys('abc', b'fixture')
-            run_service(self.source, self.stop, emit, team=self.team, interval=0.1, authorize=lambda *_, **kw: None)
+            run_service(self.source, self.stop, emit, team=self.team, interval=0.1, authorize=lambda *_, **kw: None,
+                        gateway=lambda *_: self.gateway)
+
+    def test_gateway_failure_overrides_positive_site_probe(self):
+        for started in (False, True):
+            self.setUp()
+            self.gateway.healthy = lambda port: started and 'READY=1' not in self.events
+            with self.assertRaisesRegex(Rejected, '^service$'):
+                self.serve()
+            self.assertEqual('READY=1' in self.events, started)
+            self.assertEqual('STOPPING=1' in self.events, started)
+            self.assertNotIn('WATCHDOG=1', self.events)
 
     def test_wrong_machine_or_alias_rejected_before_start(self):
         for host in (None, str(uuid4()) + '.kim.dev.kybernos.dev', 'team.dev.kybernos.dev',

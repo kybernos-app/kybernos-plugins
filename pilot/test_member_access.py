@@ -358,7 +358,7 @@ class Sessions(unittest.TestCase):
                        bridge=bridge, interval=cadence, dial=lambda row: self.fail('unexpected web request'))
         source = SimpleNamespace(members=self.members, image='sha256:'+'f'*64, computer=computer,
                                  public_host=computer + '.kim.dev.kybernos.dev',
-                                 api='https://kybernos-dev-server.fly.dev', machine=machine, directory=root, gate=gate,
+                                 api='https://kybernos-dev-server.fly.dev', machine=machine, directory=root, address='10.88.0.74',
                                  sessions={p: os.urandom(32) for p in self.people},
                                  ssh_endpoint=lambda: (listener, self.host), healthy=lambda port: port == 3080)
         def connect(person):
@@ -383,7 +383,9 @@ class Sessions(unittest.TestCase):
             if message != 'WATCHDOG=1':
                 notices.put(message)
         with ThreadPoolExecutor(max_workers=4) as pool:
-            service = pool.submit(run_service, source, stop, notify, team=team, interval=0.1, authorize=authorize)
+            gate.healthy = lambda port: port == 3080
+            service = pool.submit(run_service, source, stop, notify, team=team, interval=0.1, authorize=authorize,
+                                  gateway=lambda *_: gate)
             try:
                 self.assertEqual(notices.get(timeout=5), 'READY=1')
                 clients = list(pool.map(connect, self.people, timeout=12))

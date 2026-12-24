@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { chmodSync, mkdtempSync, rmdirSync } from 'node:fs'
 import http from 'node:http'
+import { PassThrough, Readable } from 'node:stream'
+import { control } from '../core/control.mjs'
 import { test } from 'node:test'
 import { guestOptions } from '../core/business.mjs'
 import { createGate } from '../core/server.mjs'
@@ -15,6 +17,28 @@ const binding = () => {
   })
   return { computer, publicHost: `${computer}.kim.dev.kybernos.dev`, routes, machine: 'kyd_' + 'a'.repeat(43), address: '10.88.0.74' }
 }
+
+const packet = input => JSON.stringify({ ...input, routes: input.routes.map(m => ({ ...m, secret: m.secret.toString('hex') })) }) + '\n'
+
+test('bounded input, stale listener and bad retirement all stop the child without an ACK', async () => {
+  const input = binding()
+  const init = packet(input)
+  for (const [data, expected] of [['', ''], ['x'.repeat(4096) + '\n', ''], [init.slice(0, -1), ''],
+    [init.replace(input.routes[0].secret.toString('hex'), 'aa'.repeat(32) + 'z'), ''],
+    ...['retire ' + randomUUID() + '\n', 'ping\n', 'ping', 'x'.repeat(44), 'ping\r\n'].map(cmd => [init + cmd, 'ready 3080\n'])]) {
+    let closed = 0
+    const output = new PassThrough()
+    output.on('data', () => { server.listening = false })
+    const server = { listening: true, address: () => ({ address: input.address, port: 3080 }) }
+    let replies = ''
+    output.on('data', chunk => { replies += chunk })
+    await assert.rejects(control(Readable.from([Buffer.from(data)]), output, async () => ({
+      server, listen () {}, close () { closed++ }
+    })))
+    assert.equal(replies, expected)
+    assert.equal(closed, expected ? 1 : 0)
+  }
+})
 
 test('guest configuration binds only its own machine, KIM bridge and three Unix routes', async () => {
   const input = binding()
@@ -115,6 +139,25 @@ test('proxied Gate checks the peer and authority before tickets, HTTP and upgrad
     assert.equal((await request(port, '/', { ...ws, cookie })).status, 403)
     assert.equal((await request(port, '/', { ...ws, origin, cookie })).text, m.person)
   }
-  gate.retire(options.members[1].person)
-  assert.deepEqual(await Promise.all(visits.map(v => v())), [200, 401, 200])
+  const second = options.members[1].person
+  const output = new PassThrough()
+  let replies = ''
+  output.on('data', chunk => { replies += chunk })
+  async function * commands () {
+    const wire = Buffer.from(packet(input) + `retire ${second}\nping\n`)
+    yield wire.subarray(0, 7)
+    yield wire.subarray(7)
+    assert.equal(replies, `ready 3080\nretired ${second}\npong\n`)
+    assert.deepEqual(await Promise.all(visits.map(v => v())), [200, 401, 200])
+  }
+  // Translate only the already-bound loopback listener to the expected guest address.
+  await control(commands(), output, async decoded => {
+    assert.deepEqual(decoded, input)
+    return { ...gate, listen () {}, server: {
+      get listening () { return gate.server.listening },
+      address: () => gate.server.address()?.port === port ? { port: 3080, address: input.address } : null
+    } }
+  })
+  assert.equal(gate.server.listening, false)
+  gates.pop()
 })

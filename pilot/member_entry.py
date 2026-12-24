@@ -21,6 +21,7 @@ FILES = (
     'member_bridge.py',
     'member_docker.py',
     'member_entry.py',
+    'member_gateway.py',
     'member_linux.py',
     'member_listener.py',
     'member_registry.py',
