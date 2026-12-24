@@ -7320,6 +7320,7 @@ const computerTurn = createComputerTurn({
   apiCall,
   token: computerTurnToken,
   target: computerTurnTarget,
+  mode: (exec) => currentComputerChoice(targetSessionOfExec(exec)).mode,
   sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
   now: () => Date.now(),
   turnId: () => 'dshct_' + randomUUID().replace(/-/g, '').slice(0, 20),

@@ -149,6 +149,7 @@ export function createComputerTurn(deps) {
       const signal = exec?.signal
       let onAbort = null
       let dispatched = false
+      const changed = new Error('Cloud selection changed')
       const cancelled = () => ({ ok: false, error: 'cancelled', hint: 'Stopped before dispatch. Do not retry.' })
       try {
         if (signal?.aborted) return cancelled()
@@ -159,7 +160,10 @@ export function createComputerTurn(deps) {
         if (mission.length > MISSION_MAX) return { ok: false, error: 'mission_trop_longue', hint: 'The mission is too long: send the essentials, under ' + String(MISSION_MAX) + ' characters.' }
         const targetExec = exec !== null && exec !== undefined ? exec : (input !== null && input !== undefined && typeof input.sessionId === 'string' && input.sessionId !== '' ? { agent: { session: { id: input.sessionId } } } : null)
         const computer = deps.target(targetExec)
+        const mode = () => typeof deps.mode === 'function' ? deps.mode(targetExec) : 'cloud'
+        const initialMode = mode()
         if (typeof computer !== 'string' || !UUID.test(computer)) return { ok: false, error: 'aucun_ordinateur_choisi', hint: 'No cloud computer is chosen: the person picks one in the composer\'s menu.' }
+        if (!['hybrid', 'cloud'].includes(initialMode)) throw changed
         if (typeof deps.paid === 'function') {
           const paid = await deps.paid()
           if (paid !== true) {
@@ -168,7 +172,11 @@ export function createComputerTurn(deps) {
           }
         }
         const model = selectedModel()
-        if (signal?.aborted) return cancelled()
+        // Synchronous at every outbound boundary: no await between checking and sending.
+        const guard = () => {
+          if (signal?.aborted || mode() !== initialMode || deps.target(targetExec) !== computer || deps.token() !== token || selectedModel() !== model) throw changed
+        }
+        guard()
         const kaby = await thread(token)
         if (signal?.aborted) return cancelled()
         if (kaby === null) return { ok: false, error: 'assistant_indisponible', hint: 'This server has no assistant conversation to run the task in (an older server, or none made yet).' }
@@ -184,9 +192,9 @@ export function createComputerTurn(deps) {
             if (asked !== null) return { ok: false, error: pack.error === 'team_unknown' ? 'team_unknown' : 'team_unpackable', hint: REFUSALS[pack.error === 'team_unknown' ? 'team_unknown' : 'team_unpackable'] }
           } else team = pack
         }
-        if (signal?.aborted) return cancelled()
+        guard() // The thread title itself contains mission text.
         const th = (await taskThread(token, kaby, team !== null ? team.name + ' · ' + mission : mission)) || kaby
-        if (signal?.aborted) return cancelled()
+        guard()
         // The package (step 2): what the chat already settled, and the files named, read from the chat's own folder. A secret, a file outside the folder or past the limits stays.
         const context = input !== null && input !== undefined && typeof input.context === 'string' ? input.context.trim().slice(0, CONTEXT_MAX) : ''
         const named = input !== null && input !== undefined && Array.isArray(input.files) ? input.files.filter((p) => typeof p === 'string' && p.trim() !== '').slice(0, NAMED_FILES_MAX) : []
@@ -200,10 +208,12 @@ export function createComputerTurn(deps) {
             if (signal?.aborted) return cancelled()
             root = picked.root
             left = picked.left
-            if (picked.files.length > 0) {
-              const up = await tf.upload(token, picked.files)
-              sentIds = up.ids
+            for (const file of picked.files) {
+              guard()
+              const up = await tf.upload(token, [file])
+              sentIds = sentIds.concat(up.ids)
               left = left.concat(up.left)
+              guard()
             }
           }
         }
@@ -211,6 +221,7 @@ export function createComputerTurn(deps) {
           const known = typeof teams.sent === 'function' ? await teams.sent(computer, team.id) : null
           if (known !== team.hash && !signal?.aborted) {
             if (tf === undefined || tf === null) return { ok: false, error: 'team_unpackable', hint: REFUSALS.team_unpackable }
+            guard()
             const up = await tf.upload(token, [{ path: packName(team.id), name: packName(team.id), bytes: team.bytes, size: team.bytes.length, sha256: team.hash }])
             if (up.ids.length !== 1) {
               if (sentIds.length > 0) await tf.withdraw(token, sentIds)
@@ -230,10 +241,7 @@ export function createComputerTurn(deps) {
             AUTOPILOT_PROMPT
           : body
         const message = team !== null ? teamLine(team.id, team.hash) + '\n' + missionBody : missionBody
-        if (signal?.aborted) {
-          if (sentIds.length) await tf.withdraw(token, sentIds)
-          return cancelled()
-        }
+        guard()
         // Do not abort the dispatch HTTP request: its response gives us the job to stop.
         dispatched = true
         const sent = await dispatch(token, th, computer, message, sentIds, model)
@@ -306,6 +314,7 @@ export function createComputerTurn(deps) {
       } catch (e) {
         if (sentIds.length > 0 && token !== null) { try { await deps.transfer.withdraw(token, sentIds) } catch (e2) { /* they expire anyway */ } }
         if (signal?.aborted) return dispatched ? { ok: false, error: 'stop_unconfirmed', hint: 'Check Cloud tasks. Do not resend.' } : cancelled()
+        if (e === changed) return { ok: false, error: 'cloud_selection_changed', hint: 'Cloud settings changed during preparation. The task was not dispatched. Do not retry automatically.' }
         return { ok: false, error: 'erreur_interne', hint: 'The task could not be sent.' }
       } finally {
         if (onAbort) signal?.removeEventListener?.('abort', onAbort)
@@ -457,7 +466,7 @@ export const targetOf = (raw) => {
 export const computerChoiceOf = (raw) => {
   const empty = { target: null, mode: 'local' }
   if (raw === null || raw === undefined || typeof raw !== 'object' || Array.isArray(raw)) return empty
-  if (raw.mode === 'local') return { target: null, mode: 'local' }
+  if (raw.mode !== undefined && raw.mode !== 'hybrid' && raw.mode !== 'cloud') return empty
   const direct = targetOf(raw)
   const nested = direct === null && raw.target !== null && typeof raw.target === 'object' && !Array.isArray(raw.target) ? targetOf(raw.target) : null
   const target = direct !== null ? direct : nested
