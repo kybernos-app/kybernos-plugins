@@ -192,10 +192,29 @@ export function makeDemo ({ React, kbe: say, Kaby = null, tokens = () => ({}) })
     const demo = DEMOS.find((d) => d.id === id)
     React.useEffect(() => {
       let on = true
+      let pending = null
       setDoc(null); select(null); show(false)
       demoPage(id, isDark(), tokens()).then((t) => { if (on) setDoc(t) }, () => { if (on) setDoc('') })
       const go = (e) => {
         if (!frame.current || e.source !== frame.current.contentWindow) return
+        if (id === 'projects' && e.data?.kbView === true && e.ports?.length === 1) {
+          const port = e.ports[0]
+          const { table, text, local } = e.data
+          const reply = result => { port.postMessage(result); port.close() }
+          if (pending) return reply({ ok: false, error: 'busy' })
+          if (!['Projets', 'Tâches'].includes(table) || typeof text !== 'string' || !text.trim() || text.length > 700) return reply({ ok: false, error: 'invalid' })
+          const controller = new AbortController()
+          pending = controller
+          const timer = setTimeout(() => controller.abort(), 30000)
+          fetch('/kybernos/project/view', {
+            method: 'POST', credentials: 'same-origin', signal: controller.signal,
+            headers: { 'content-type': 'application/json' }, body: JSON.stringify({ table, text, local: local === true })
+          }).then(r => [401, 403].includes(r.status) ? { error: 'denied' } : r.json()).then(result => {
+            if (on) reply(result.ok === true ? { patch: result.patch, local: result.local === true } : { error: result.error || 'failed' })
+          }).catch(() => { if (on) reply({ error: 'failed' }) })
+            .finally(() => { clearTimeout(timer); pending = null; port.close() })
+          return
+        }
         if (id === 'projects' && Object.hasOwn(e.data || {}, 'kbProject')) {
           const pid = e.data.kbProject
           select(projectLabel(pid) ? pid : null)
@@ -207,7 +226,7 @@ export function makeDemo ({ React, kbe: say, Kaby = null, tokens = () => ({}) })
         if (to) open(to.id); else if (e.data.kbDemo === 'Main') close()
       }
       window.addEventListener('message', go)
-      return () => { on = false; window.removeEventListener('message', go) }
+      return () => { on = false; pending?.abort(); window.removeEventListener('message', go) }
     }, [id])
     // The theme can change while the mock-up is open, or arrive after it: what the person was doing in it stays.
     React.useEffect(() => {

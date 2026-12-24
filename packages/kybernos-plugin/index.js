@@ -52,6 +52,7 @@ import { kbArtKeepExt, kbArtNameOk } from './art-names.mjs'
 import { kbArtifactsCut } from './art-limit.mjs'
 import { KB_OFFICE_EXTS, kbIsOfficeLock } from './art-office.mjs'
 import { defaultState as onboardingDefault, publicView as onboardingView, complete as onboardingComplete, replay as onboardingReplay, chooseDomain as onboardingChooseDomain, aboutView as onboardingAbout, ownGoalsView as onboardingOwnGoals, customFieldView as onboardingCustomField, guidanceChoice as onboardingGuidanceChoice, hasFinished as onboardingHasFinished, setGuidance as onboardingSetGuidance, setAbout as onboardingSetAbout } from './onboarding-state.mjs'
+import { proposeView } from './project-view.mjs'
 import { suggest as onboardingSuggest, suggestInput as onboardingSuggestInput, fieldGuidance as onboardingFieldGuidance } from './onboarding-assist.mjs'
 import { ORCHESTRATION_PROMPT, UI_DELIVERY_PROMPT } from './default-prompts.mjs'
 import { lookup as onboardingLookup, lookupInput as onboardingLookupInput, makePageReader as onboardingPageReader } from './onboarding-lookup.mjs'
@@ -12020,6 +12021,22 @@ function boot(ctx) {
           ? { ok: true, completed: true, profil: next.profil, uiMode: next.uiMode, model: next.model, lang: next.lang, theme: next.theme, goals: next.goals, agents: next.agents }
           : { ok: false, error: 'write failed' })
       } }), 'kybernos: onboarding route')
+      let proposingView = false
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/project/view', handler: async (req, res) => {
+        if (req.method !== 'POST') return sendJson(res, 405, { ok: false })
+        if (!sameOriginStrict(req)) return sendJson(res, 403, { ok: false })
+        if (writeRefused(req, res)) return
+        let input
+        try { input = await readJsonBody(req, 4096) } catch { return sendJson(res, 413, { ok: false }) }
+        if (proposingView) return sendJson(res, 429, { ok: false, error: 'busy' })
+        proposingView = true
+        try {
+          const model = input?.local === true ? {} : { selection: ctx.get('agentDefaultModel')?.currentSelection(), llm: ctx.get('llm') }
+          const result = await proposeView({ input, ...model })
+          return sendJson(res, result.error === 'invalid' ? 400 : 200, result)
+        } catch { return sendJson(res, 503, { ok: false, error: 'failed' }) }
+        finally { proposingView = false }
+      } }), 'kybernos: propose a Project view')
       // The person wrote their field, goal or first task in their own words: the current model may PICK a field and goals from the packs and word one
       // task (onboarding-assist.mjs: one bounded call, every id checked). It saves and installs nothing.
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/onboarding/suggest', handler: async (req, res) => {

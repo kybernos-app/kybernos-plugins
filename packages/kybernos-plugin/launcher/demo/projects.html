@@ -2948,6 +2948,19 @@
   @container (max-width:960px){.area .project-bar .kb6-tb-vbtn span:not(.on span){display:none}.area .project-bar .kb6-tb-vbtn{min-width:32px;padding:0 8px}}
   @container (max-width:740px){.area .project-bar .kb6-tb-vbtn span,.area .project-bar .pbar-actions>button:first-child span{display:none}.area .project-bar .pbar-sort span{max-width:65px}.area .project-bar .filter4{padding:0 5px}.area .project-bar .kb6-tb-search{flex-basis:148px}}
   @container (max-width:490px){.project-bar .pbar-actions{width:100%}.area .project-bar .kb6-tb-search:focus-within{flex-basis:148px}}
+  .area .project-bar .ask-view {gap:6px;background:var(--soft);border-radius:10px}
+  .area .project-bar .ask-view svg {width:16px;height:16px}
+  @container(max-width:850px){.project-bar .ask-view span{display:none}}
+  dialog.view-ai{width:min(510px,94vw);max-height:92dvh;overflow:auto;padding:20px;box-sizing:border-box;overflow-wrap:anywhere}
+  .view-ai :is(h2,p){margin:0}.view-ai h2{font-size:18px}.view-ai .desc,.view-ai small{display:block;color:var(--mut);font-size:12px;line-height:1.55}
+  .view-ai :is(textarea,input[type=text],#ai-name){width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink);font:inherit;line-height:1.5;resize:vertical;box-sizing:border-box}
+  .view-ai .ai-actions,.view-ai .ai-sample,.view-ai .ai-facts,.view-ai .ai-check{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .view-ai .ai-check,.view-ai .ai-facts{justify-content:flex-start}.view-ai .ai-check input{width:16px;height:16px;margin:0}
+  .view-ai section{margin-top:8px;padding:12px;border:1px solid var(--line);border-radius:12px}
+  .view-ai .ai-facts span{background:var(--soft);border-radius:7px;padding:5px 8px;font-size:12px}
+  .view-ai .ai-sample{border-top:1px solid var(--line);padding-top:8px;font-size:13px}
+  .view-ai [hidden]{display:none}.view-ai :is(#ai-status,#ai-error):not(:empty){margin:12px 0;line-height:1.5}
+  @media(max-width:520px){dialog.view-ai{padding:14px}.view-ai .ai-actions .plain{padding:6px}.view-ai .ai-actions button{white-space:normal;height:auto;min-height:36px}}
 </style><style id="worn"></style>
 <body>
   <div class="shell k" data-version="4">
@@ -3337,7 +3350,7 @@
             ? !c
             : op === '≠'
               ? !!c
-              : !!r[f] && (op === '>' ? c > 0 : c < 0)
+              : (r[f] === 0 || !!r[f]) && (op === '>' ? c > 0 : c < 0)
       },
       hit = (r, d = db.rule) => d.value !== '' && matches(r, [d.f, d.op, d.value]),
       dirty = () => JSON.stringify(db.views[idx]) !== JSON.stringify(v),
@@ -3352,18 +3365,18 @@
                 ? 'gold'
                 : 'blue',
       tag = (x) => `<span class="tag" style="--tone:var(--${tone(x)})"><i class="dot"></i>${esc(x)}</span>`
-    function rows() {
+    function rows(view = v, search = q, picks = quick) {
       return db.rows
         .map((r, i) => enrich(r, i))
         .filter(
           (r) =>
-            (!v.favs || db.favs?.includes(r.i)) &&
-            fields().some((f) => norm(r[f]).includes(norm(q))) &&
-            Object.entries(quick).every(([f, x]) => !x || (f === 'id' ? norm(r.id).includes(norm(x)) : r[f] === x)) &&
-            (!v.filters.length || v.filters[v.logic === 'or' ? 'some' : 'every']((c) => matches(r, c))),
+            (!view.favs || db.favs?.includes(r.i)) &&
+            fields().some((f) => norm(r[f]).includes(norm(search))) &&
+            Object.entries(picks).every(([f, x]) => !x || (f === 'id' ? norm(r.id).includes(norm(x)) : r[f] === x)) &&
+            (!view.filters.length || view.filters[view.logic === 'or' ? 'some' : 'every']((c) => matches(r, c))),
         )
         .sort((a, b) => {
-          for (let [f, d] of v.sort) {
+          for (let [f, d] of view.sort) {
             let c = compare(a[f], b[f], f)
             if (c) return c * d
           }
@@ -3831,6 +3844,7 @@
             .join('') +
           ([0, 1, 5].includes(v.mode) ? opt('columns', 'Champs visibles', `show('columns')`) : '') +
           ([0, 1].includes(v.mode) ? opt('group', 'Regrouper', `show('group')`) : '') +
+          ([0,1,4,5].includes(v.mode) ? opt('star', 'Vue avec Kaby', 'askView()') : '') +
           opt('save', 'Enregistrer sous…', 'closePanels();saveView(true)') +
           (dirty()
             ? opt('save', 'Mettre à jour la vue', 'closePanels();saveView(false)') +
@@ -4147,12 +4161,109 @@
         .map(([label, action]) => `<button class="plain" onclick="${action}">${esc(label)} ${ico('x')}</button>`)
         .join('')
     }
+    // Drafts stay separate from the current view until an explicit action.
+    function askView() {
+      panel = ''
+      draw()
+      const d = document.createElement('dialog')
+      d.className = 'view-ai'
+      d.setAttribute('aria-labelledby', 'ai-title')
+      const example = isP() ? 'Liste les projets à risque, triés par budget décroissant.' : 'Montre les tâches bloquées en cartes, triées par échéance.'
+      const ui = id => d.querySelector('#ai-' + id)
+      d.innerHTML = `<div class="row spread"><h2 id="ai-title">Une vue avec Kaby</h2><button class="icon" id="ai-close" aria-label="Fermer">${ico('x')}</button></div>
+        <div id="ai-editor"><p class="desc">${table} · Pars de la vue « ${esc(v.name)} » ou décris une nouvelle vue.</p>
+        <label for="ai-text">Que veux-tu voir ?</label><textarea id="ai-text" rows="3" maxlength="700" placeholder="${example}"></textarea>
+        <div class="ai-actions"><button class="plain" id="ai-example">Utiliser l’exemple</button><button class="kbm-btn kbm-btn-md kbm-btn-primary" id="ai-ask">Prévisualiser</button></div>
+        <small>Le modèle reçoit ta consigne et le nom de la table, pas les fiches.</small></div>
+        <p role="status" id="ai-status"></p><button class="plain" id="ai-local" hidden>Essayer les règles locales</button><div id="ai-preview"></div>`
+      document.body.append(d)
+      let channel, timer, draft, source = cp(v)
+      const discard = () => { clearTimeout(timer); channel?.close(); channel = null }
+      d.onclose = () => { discard(); d.remove() }
+      ui('close').onclick = () => d.close()
+      const clear = () => { ui('editor').hidden = false; ui('preview').replaceChildren(); ui('status').textContent = ''; ui('local').hidden = true }
+      ui('text').oninput = clear
+      ui('example').onclick = () => { clear(); ui('text').value = example; ui('text').focus() }
+      const preview = (patch, local) => {
+        const { name, ...changes } = patch
+        draft = { ...cp(source), ...changes }
+        if (changes.filters) { delete draft.quick; draft.logic = changes.logic || 'and' }
+        if (changes.group && ![0, 1].includes(draft.mode)) draft.mode = 0
+        if (![0, 1].includes(draft.mode)) draft.group = ''
+        if (draft.mode === 1 && !draft.group) draft.group = 'statut'
+        const sample = rows(draft, '', draft.quick || {})
+        const facts = [modes[draft.mode], draft.group && 'Par ' + labels[draft.group], draft.favs && 'Favoris',
+          ...Object.entries(draft.quick || {}).map(([f,x]) => labels[f] + ' : ' + x),
+          draft.filters.map(([f,op,x]) => `${labels[f]} ${op} ${pretty(f,x)}`).join(draft.logic === 'or' ? ' ou ' : ' et '),
+          ...draft.sort.map(([f,dir]) => labels[f] + (dir === 1 ? ' ↑' : ' ↓'))].filter(Boolean)
+        ui('editor').hidden = true
+        ui('status').textContent = local ? 'Aperçu par règles locales · vérifie les critères reconnus.' : 'Proposition de Kaby'
+        ui('preview').innerHTML = `<section><div class="row spread"><strong>Aperçu</strong><small>${sample.length} / ${db.rows.length} fiches</small></div>
+          <div class="ai-facts">${facts.map(x => `<span>${esc(x)}</span>`).join('')}</div>
+          <small>${draft.cols.map(f => esc(labels[f])).join(' · ')}</small>
+          ${sample.slice(0, 3).map(r => `<div class="ai-sample"><b>${esc(r.nom)}</b><span>${esc(r.statut)}</span></div>`).join('') || '<p>Aucune fiche ne correspond à ces critères.</p>'}
+          </section><div class="ai-actions"><button id="ai-refine" class="plain">Affiner la proposition</button><button id="ai-apply" class="plain">Appliquer sans enregistrer</button></div>
+          <label for="ai-name">Nom de la vue</label><input id="ai-name" maxlength="42" value="${esc(name || 'Ma vue')}">
+          <label class="ai-check"><input type="checkbox" id="ai-default">Par défaut pour cette table</label>
+          <small>Les filtres sont inclus, pas la recherche. Les vues restent dans cette démo jusqu’à sa fermeture.</small>
+          <p role="alert" id="ai-error"></p><div class="ai-actions"><button class="plain" id="ai-cancel">Annuler</button><button id="ai-save" class="kbm-btn kbm-btn-md kbm-btn-primary">Enregistrer une copie</button></div>`
+        ui('cancel').onclick = () => d.close()
+        ui('refine').onclick = () => {
+          source = cp(draft); clear(); ui('text').value = ''; ui('text').placeholder = 'Par exemple : trie par échéance.'
+          ui('status').textContent = 'Affiner : ' + facts.join(' · '); ui('text').focus()
+        }
+        const accept = save => {
+          if (save) {
+            const title = ui('name').value.trim()
+            if (!title || db.views.some(w => norm(w.name) === norm(title))) {
+              ui('error').textContent = 'Choisis un nom non vide et unique.'; ui('name').focus(); return
+            }
+            draft.name = title
+            idx = db.views.push(cp(draft)) - 1
+            if (ui('default').checked) db.def = idx
+            persist()
+          }
+          v = cp(draft); q = ''; quick = cp(v.quick || {}); month = ''
+          d.close(); draw(); notice(save ? 'Vue enregistrée dans cette démo' : 'Vue appliquée sans enregistrement')
+        }
+        ui('apply').onclick = () => accept(false)
+        ui('save').onclick = () => accept(true)
+        d.scrollTop = 0
+      }
+      const request = local => {
+        const text = ui('text').value.trim()
+        if (!text || channel) { ui('text').focus(); return }
+        clear()
+        const { port1, port2 } = new MessageChannel()
+        channel = port1
+        const busy = on => { for (const id of ['text', 'example', 'ask', 'local']) ui(id).disabled = on }
+        busy(true); ui('status').textContent = local ? 'Lecture locale…' : 'Kaby prépare la vue…'
+        const finish = result => {
+          if (!d.open || channel !== port1) return
+          discard(); busy(false)
+          if (result?.patch) { preview(result.patch, result.local); return }
+          ui('status').textContent = result?.error === 'busy' ? 'Une autre demande est en cours. Réessaie dans un instant.'
+            : result?.error === 'denied' ? 'Accès refusé. Vérifie ta session.'
+            : result?.error === 'unsupported' ? 'Consigne non reconnue. Précise le filtre, le tri ou l’affichage.'
+              : 'Le modèle ne répond pas. Réessaie ou utilise les règles locales pour une consigne simple.'
+          ui('local').hidden = local || ['busy', 'denied'].includes(result?.error)
+        }
+        timer = setTimeout(() => finish(null), 32000)
+        port1.onmessage = e => finish(e.data)
+        parent.postMessage({ kbView: true, table, text, local }, '*', [port2])
+      }
+      ui('ask').onclick = () => request(false)
+      ui('local').onclick = () => request(true)
+      ui('text').onkeydown = e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); request(false) } }
+      d.showModal(); ui('text').focus()
+    }
     function listHTML() {
       const count = v.filters.length + Object.keys(quick).length + (v.favs ? 1 : 0)
       const first = v.sort[0]
       const order = first ? esc(labels[first[0]]) + (v.sort.length > 1 ? ' +' + (v.sort.length - 1) : '') : 'Tri'
       return `<div class="kb6-tb-tools project-bar" data-bar="projects">
         <div class="pbar-views">${[2, 3].includes(v.mode) ? `<button class="return4" onclick="setMode(0)">${ico('back')}Liste</button>` : `<div class="kb6-tb-viewgrp">${[1, 4, 5, 0].map((n) => `<button title="${modes[n]}" aria-label="${modes[n]}" aria-pressed="${v.mode === n}" class="kb6-tb-vbtn ${v.mode === n ? 'on' : ''}" onclick="setMode(${n})">${ico(modeIcons[n])}<span>${modes[n]}</span></button>`).join('')}</div>`}
+          ${[0,1,4,5].includes(v.mode) ? `<button class="filter4 ask-view" aria-label="Vue avec Kaby" title="Vue avec Kaby" onclick="askView()"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10 3L12.5 10 20 12.5 12.5 15 10 22 7.5 15 1 12.5 7.5 10Z M19 1V7 M16 4H22"/></svg><span>Vue avec Kaby</span></button>` : ''}
           <button class="filter4" aria-label="Réglages de la vue" title="Réglages de la vue" onclick="show('views')">${ico('settings')}</button></div>
         <div class="pbar-actions"><button class="filter4" aria-label="Filtres" onclick="show('filter')">${ico('filter')}<span>Filtres</span>${count || ''}</button>
           <button class="filter4 pbar-sort" aria-label="Trier" onclick="show('sort')"><span>${order}</span>${ico('down')}</button>
