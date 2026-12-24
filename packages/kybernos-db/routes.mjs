@@ -31,10 +31,11 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { MAX_ATTACHMENT_BYTES, isUlid } from './core/index.mjs'
-import { pagePerson } from './page-person.mjs'
+import { pagePerson, PERSON_HEADER, readPersonHeader } from './page-person.mjs'
+import { readProjects } from './modules/project-read.mjs'
 import { doorShape } from './remote/facade.mjs'
 import { sendUserFile } from './serve-user-file.mjs'
-import { writeGuard } from './session-guard.mjs'
+import { sessionSource, writeGuard } from './session-guard.mjs'
 
 export const ROUTE = '/kybernos-db/'
 export const CORE_ROUTE = ROUTE + 'core/'
@@ -173,6 +174,25 @@ const handlerFor = (route) => async (req, res) => {
     return refuse(res, 500, 'failed')
   }
 }
+
+// Opt-in only. A trusted host must bind this handler to one database and supply
+// its current application grants. A workspace role is not a database profile.
+// Neither the machine account nor a browser parameter establishes ownership.
+export const projectReadHandler = ({ service, api, db, lookupGrant }) => handlerFor({
+  method: 'GET',
+  async run (query, req) {
+    const denied = { ok: false, error: 'forbidden' }
+    if (Object.keys(query).length || !isUlid(db) || typeof lookupGrant !== 'function') return denied
+    try {
+      const id = readPersonHeader(req.headers[PERSON_HEADER], sessionSource.secret(), sessionSource.now())
+      if (!id) return denied
+      const grant = await lookupGrant({ db, id })
+      if (grant?.db !== db || grant.id !== id || grant.status !== 'active') return denied
+      const { kind, role } = grant
+      return readProjects({ service, api, db, actor: { id, kind, role } })
+    } catch { return denied }
+  },
+})
 
 /** `POST /kybernos-db/upload`: one file, as raw bytes, behind the same guards as a write. For a published app it goes to the web app (`publisher`), which answers with the value to write. */
 export const uploadHandler = (api, publisher) => async (req, res) => {
