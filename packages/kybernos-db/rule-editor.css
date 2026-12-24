@@ -1,0 +1,554 @@
+/* The record rules editor: the look of the Projects page (project-view.css), repeated here since its host serves this one style sheet. */
+
+:root {
+  color-scheme: light dark;
+  --paper: #fff;
+  --ink: #0f1115;
+  --mut: #61666b;
+  --blue: color-mix(in srgb, #4176e6 78%, var(--ink));
+  --green: color-mix(in srgb, #22c55e 58%, var(--ink));
+  --gold: color-mix(in srgb, #f59e0b 56%, var(--ink));
+  --red: color-mix(in srgb, #ec1313 75%, var(--ink));
+  --line: color-mix(in srgb, var(--ink) 12%, transparent);
+  --soft: color-mix(in srgb, var(--ink) 4%, var(--paper));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #151517;
+    --ink: #f9fafb;
+    --mut: #adb2b8;
+    --blue: color-mix(in srgb, #679efe 78%, var(--ink));
+    --green: color-mix(in srgb, #22c55e 64%, var(--ink));
+    --gold: color-mix(in srgb, #f59e0b 66%, var(--ink));
+    --red: color-mix(in srgb, #f25a5a 75%, var(--ink));
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+ul {
+  list-style: none;
+}
+
+button,
+input,
+select {
+  min-width: 0;
+  color: inherit;
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* they take the focus so that a screen reader starts there, not to be used */
+h1:focus,
+#notices:focus,
+#review:focus {
+  outline: none;
+}
+
+svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+small,
+.muted {
+  color: var(--mut);
+  font-size: 13px;
+}
+
+.sprite,
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── Header ── */
+header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+
+h1 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+
+.sandbox {
+  grid-column: 1 / -1;
+  color: var(--gold);
+  font-size: 13px;
+}
+
+.sandbox b {
+  font-weight: 600;
+}
+
+/* ── Buttons ── */
+.plain {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--soft);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.plain:hover {
+  background: var(--line);
+}
+
+.primary,
+.primary:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* a disabled group already fades each of its controls */
+fieldset:disabled {
+  opacity: 1;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ── Main and notices ── */
+main {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 14px 18px 40px;
+}
+
+#notices,
+#review,
+.panel,
+.control {
+  /* the header stays over the top of the page */
+  scroll-margin: 110px 0 12px;
+}
+
+.notice {
+  margin-bottom: 10px;
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--tone);
+  border-radius: 10px;
+  background: var(--soft);
+  font-size: 13px;
+}
+
+.notice b {
+  color: var(--tone);
+  font-weight: 600;
+}
+
+.empty {
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 60px 12px;
+  text-align: center;
+}
+
+.empty p {
+  margin-top: 6px;
+  color: var(--mut);
+}
+
+.tone-blue {
+  --tone: var(--blue);
+}
+
+.tone-green {
+  --tone: var(--green);
+}
+
+.tone-gold {
+  --tone: var(--gold);
+}
+
+.tone-red {
+  --tone: var(--red);
+}
+
+.tone-mut {
+  --tone: var(--mut);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  padding: 3px 8px;
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  color: var(--tone);
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.tag::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ── Layout ── */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 22px;
+}
+
+.work,
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+}
+
+.work {
+  gap: 24px;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+}
+
+h2 {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+
+h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* ── Fields ── */
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  align-items: start;
+  gap: 12px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.picker {
+  max-width: 420px;
+}
+
+label,
+legend {
+  padding: 0;
+  color: var(--mut);
+  font-size: 13px;
+}
+
+legend {
+  margin-bottom: 8px;
+  color: var(--ink);
+  font-weight: 550;
+}
+
+.control {
+  width: 100%;
+  height: 38px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--ink);
+  text-overflow: ellipsis;
+}
+
+.control::placeholder {
+  color: var(--mut);
+  opacity: 1;
+}
+
+.control[aria-invalid='true'] {
+  border-color: var(--red);
+}
+
+.error {
+  color: var(--red);
+  font-size: 12px;
+}
+
+/* ── Rules ── */
+.rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.what {
+  display: grid;
+  flex: 1 1 260px;
+  gap: 6px;
+  min-width: 0;
+}
+
+.what b {
+  font-weight: 550;
+}
+
+.rule[data-mark='removed'] .what > :not(.tags) {
+  color: var(--mut);
+  text-decoration: line-through;
+}
+
+/* every space is shown: a rule on a text compares them too */
+.exact {
+  white-space: pre-wrap;
+}
+
+.panel {
+  display: grid;
+  gap: 12px;
+  margin: 10px 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 15px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+
+.box .plain:not(.primary) {
+  background: var(--line);
+}
+
+.sample {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 16px;
+}
+
+/* ── Review ── */
+.compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+}
+
+.compare .rule:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.warnings {
+  display: grid;
+  gap: 8px;
+}
+
+.warnings .notice {
+  margin: 0;
+}
+
+.agree {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--ink);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.agree input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--blue);
+}
+
+/* ── Audit ── */
+.audit {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+}
+
+.audit li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.audit small {
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .audit {
+    padding: 18px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+
+@media (max-width: 640px) {
+  header {
+    padding: 9px 12px;
+  }
+
+  main {
+    padding: 12px 12px 32px;
+  }
+
+  h1 {
+    font-size: 15px;
+  }
+
+  #refresh span {
+    display: none;
+  }
+
+  .plain {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  /* 16px: a smaller field makes iOS zoom the page when it takes the focus */
+  .control {
+    height: 42px;
+    font-size: 16px;
+  }
+
+  .panel,
+  .box {
+    padding: 12px;
+  }
+
+  .compare {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .actions,
+  .actions .plain {
+    flex: 1 1 auto;
+  }
+
+  .empty {
+    padding: 40px 8px;
+  }
+}
