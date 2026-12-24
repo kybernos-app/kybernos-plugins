@@ -16,6 +16,19 @@ async function session (lab, role, endpoint = path) {
 }
 
 const editPath = '/kybernos-db/project-edit'
+
+test('Task deadlines are distinct from hidden fields and project end dates through Gate', unix, async t => {
+  const lab = await projectLab(true, false, true, false, false, null, { calendar: true, hideDue: true }); t.after(lab.close)
+  const owner = await (await session(lab, 'owner')).read()
+  const reader = await (await session(lab, 'reader')).read()
+  assert.deepEqual(owner.tasks.map(r => r.values.due_date).sort(), ['2028-02-01', '2028-02-09', '2028-02-29', '2028-02-29', '2028-03-01', null])
+  assert.equal(reader.tasks.length, 6)
+  assert.ok(reader.tasks.every(r => r.values.title && !Object.hasOwn(r.values, 'due_date')))
+  assert.ok(reader.projects.every(r => r.values.end_date === '2028-02-14'))
+  assert.doesNotMatch(JSON.stringify(reader), /2028-02-29|2028-03-01/)
+  assert.ok(lab.unchanged())
+})
+
 const create = { action: 'preview', object: 'project', op: 'create', values: { title: 'Launch', progress: 0 } }
 const approval = token => ({ action: 'confirm', token, confirm: true })
 

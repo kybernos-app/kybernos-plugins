@@ -1,0 +1,143 @@
+"""Check task deadlines in Chrome with disposable SQLite and two local dates at one instant."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+from playwright.sync_api import sync_playwright
+
+LAB = '''
+import { projectLab } from './scripts/lib-project-gate-test.mjs'
+import { createInterface } from 'node:readline'
+const lab = await projectLab(true, false, true, false, false, null, { calendar: true, hideDue: true })
+try {
+  console.log(JSON.stringify({ reader: lab.link('reader'), owner: lab.link('owner') }))
+  for await (const cmd of createInterface({ input: process.stdin })) {
+    if (cmd === 'quit') break
+    if (cmd === 'revoke') lab.revokeOwner()
+    console.log(JSON.stringify({ unchanged: lab.unchanged() }))
+  }
+} finally { await lab.close() }
+'''
+MODE = '[data-prjvw-mode=calendar]'
+
+
+def run(browser, proc, width, theme, zone, today, output):
+    def command(cmd=None):
+        if cmd:
+            print(cmd, file=proc.stdin, flush=True)
+        for line in proc.stdout:
+            if line.startswith('{'):
+                return json.loads(line)
+        raise RuntimeError('Fixture stopped')
+
+    links = command()
+    errors = []
+    for role in ['reader', 'owner']:
+        ctx = browser.new_context(locale='fr-FR', color_scheme=theme, timezone_id=zone,
+                                  viewport={'width': width, 'height': 820})
+        p = ctx.new_page()
+        p.clock.set_fixed_time('2027-12-31T12:00:00Z')
+        p.set_default_timeout(5000)
+        p.on('pageerror', lambda e: errors.append('script error'))
+        p.on('response', lambda r: errors.append(r.status) if r.status >= 400 and r.status != 403 else None)
+        try:
+            p.goto(links[role])
+            p.wait_for_url('**/projects')
+        except Exception:
+            raise RuntimeError('Fixture login failed') from None
+        p.wait_for_selector('body[data-phase=ready]')
+        if role == 'reader':
+            assert not p.locator(MODE).count()
+            p.get_by_text('Atelier Horizon', exact=True).first.click()
+            assert 'Validation <test>' in p.inner_text('.related') and '2028' not in p.inner_text('.related')
+            ctx.close()
+            continue
+        p.click(MODE)
+        assert p.locator('.prjcal-day').count() == 29
+        leap = p.locator('[data-prjcal-day="2028-02-29"]')
+        assert leap.evaluate('el => el.cellIndex') == 1
+        assert leap.locator('button').count() == 2 and not leap.locator('test').count()
+        assert not p.locator('[data-prjcal-day="2028-02-14"] button').count()
+        assert p.locator('.prjcal-undated .prjcal-title').all_text_contents() == ['À planifier']
+        assert p.locator('.prjcal-grid .prjcal-task:visible').count() == 4
+        assert p.locator('.prjcal-day:visible').count() == (29 if width > 760 else 3)
+        assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        if output:
+            p.screenshot(path=output / f'{theme}.png', full_page=True)
+        p.fill('#search', 'Horizon')
+        assert leap.locator('.prjcal-title').all_text_contents() == ['Validation <test>']
+        p.fill('#search', '')
+        p.click('[data-prjcal-go=next]')
+        target = p.locator('[data-prjcal-day="2028-03-01"] button')
+        key = target.get_attribute('data-prjcal-task')
+        target.press('Enter')
+        assert p.inner_text('#title') == 'Atelier Horizon'
+        assert p.locator('li:focus').get_attribute('data-prjcal-task') == key
+        p.click('li:focus .prjed-open')
+        p.click('.prjas-cancel')
+        p.click('#back')
+        assert p.locator('button:focus').get_attribute('data-prjcal-task') == key
+        p.click('[data-prjcal-go=previous]')
+        assert leap.is_visible()
+        p.click('[data-prjcal-go=today]')
+        assert p.get_attribute('[aria-current=date]', 'data-prjcal-day') == today
+        # Exercise unusual response shapes separately from the real Gate checks above.
+        def override(route):
+            response = route.fetch()
+            data = response.json()
+            task = next(row for row in data['tasks'] if row['values']['title'] == 'Cadrage')
+            task['values'].update(title='X' * 140, due_date=sample)
+            data['tasks'] = [task]
+            if sample == 'hidden':
+                del task['values']['due_date']
+            elif sample == 'empty':
+                data['tasks'] = []
+            elif sample == 'denied':
+                data['tasks'] = None
+            route.fulfill(response=response, json=data)
+
+        endpoint = '**/kybernos-db/projects'
+        p.route(endpoint, override)
+        for sample, direction in [('0001-01-01', 'previous'), ('9999-12-31', 'next')]:
+            p.reload()
+            p.click(MODE)
+            assert p.get_attribute(f'[data-prjcal-go={direction}]', 'aria-disabled') == 'true'
+            assert p.locator(f'[data-prjcal-day="{sample}"] button').is_visible()
+            assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        for sample in ['hidden', 'empty', 'denied']:
+            p.click('#refresh')
+            p.wait_for_selector('body[data-phase=ready] [data-prjvw-mode=list][aria-pressed=true]')
+            assert not p.locator('.prjcal-view, ' + MODE).count()
+            p.get_by_text('Atelier Horizon', exact=True).first.click()
+            state = {'hidden': 'list', 'empty': 'empty', 'denied': 'unavailable'}[sample]
+            assert p.locator(f'[data-tasks={state}]').count() == 1
+            p.click('#back')
+        p.unroute(endpoint)
+        p.click('#refresh')
+        p.click(MODE)
+        assert leap.is_visible()
+        assert command('revoke')['unchanged']
+        p.click('#refresh')
+        p.wait_for_selector('body[data-phase=forbidden]')
+        assert not p.locator('.prjcal-view, [data-prjcal-task], ' + MODE).count()
+        assert 'Horizon' not in p.inner_text('body') and command('state')['unchanged']
+        ctx.close()
+    assert not errors, errors
+
+
+if __name__ == '__main__':
+    output = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+    if output:
+        output.mkdir(parents=True, exist_ok=True)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel='chrome')
+        for case in [(1100, 'light', 'Pacific/Kiritimati', '2028-01-01'), (360, 'dark', 'America/Los_Angeles', '2027-12-31')]:
+            with subprocess.Popen(['node', '--input-type=module', '-e', LAB], cwd=Path(__file__).resolve().parents[2],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
+                try:
+                    run(browser, proc, *case, output)
+                    print(case, 'OK')
+                finally:
+                    if proc.poll() is None:
+                        print('quit', file=proc.stdin, flush=True)
+        browser.close()

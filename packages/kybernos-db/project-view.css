@@ -471,6 +471,215 @@ progress::-moz-progress-bar {
   font-size: 12px;
 }
 
+/* ── The tasks of the same projects on their due date: a month, or the days that have tasks when it is narrow ── */
+.prjcal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-bottom: 10px;
+}
+
+.prjcal-month {
+  margin: 0;
+}
+
+.prjcal-month::first-letter {
+  text-transform: uppercase;
+}
+
+.prjcal-nav {
+  display: flex;
+  gap: 8px;
+}
+
+.prjcal-none {
+  margin-bottom: 10px;
+}
+
+.prjcal-grid {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.prjcal-grid th,
+.prjcal-grid td {
+  border: 1px solid var(--line);
+  text-align: left;
+}
+
+.prjcal-grid th {
+  padding: 7px 8px;
+  background: var(--soft);
+  color: var(--mut);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.prjcal-grid td {
+  position: relative;
+  height: 96px;
+  padding: 5px;
+  vertical-align: top;
+}
+
+.prjcal-out {
+  background: var(--soft);
+}
+
+.prjcal-number {
+  display: inline-block;
+  min-width: 24px;
+  padding: 2px 5px;
+  border-radius: 12px;
+  color: var(--mut);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.prjcal-day[aria-current] .prjcal-number {
+  background: var(--blue);
+  color: var(--paper);
+  font-weight: 700;
+}
+
+/* read out, but not shown as long as the figure is */
+.prjcal-date {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.prjcal-tasks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  list-style: none;
+}
+
+.prjcal-day .prjcal-tasks {
+  margin-top: 4px;
+}
+
+.prjcal-task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 3px;
+  width: 100%;
+  padding: 6px 7px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  font-size: 13px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  /* the header stays over the top of the page */
+  scroll-margin: 72px 0 12px;
+}
+
+.prjcal-task:hover {
+  background: var(--soft);
+}
+
+.prjcal-title {
+  font-weight: 550;
+}
+
+.prjcal-project {
+  font-size: 12px;
+}
+
+.prjcal-undated {
+  margin-top: 24px;
+}
+
+.prjcal-undated .prjcal-tasks {
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: 8px;
+}
+
+.prjcal-unplaced {
+  margin-top: 14px;
+}
+
+/* the task reached from the calendar: shown even after a click, which does not match :focus-visible */
+.related [data-prjcal-task]:focus {
+  border-radius: 8px;
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+  scroll-margin: 72px 0 12px;
+}
+
+@media (max-width: 760px) {
+  .prjcal-nav {
+    flex: 1 0 100%;
+  }
+
+  .prjcal-go {
+    flex: 1;
+  }
+
+  .prjcal-grid,
+  .prjcal-grid tbody,
+  .prjcal-grid tr {
+    display: block;
+  }
+
+  .prjcal-grid thead,
+  .prjcal-grid .prjcal-out,
+  .prjcal-grid .prjcal-free,
+  .prjcal-number {
+    display: none;
+  }
+
+  .prjcal-grid td {
+    display: block;
+    height: auto;
+    padding: 12px 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .prjcal-date {
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    color: var(--mut);
+    font-size: 13px;
+    white-space: normal;
+  }
+
+  .prjcal-date::first-letter {
+    text-transform: uppercase;
+  }
+
+  .prjcal-day[aria-current] .prjcal-date {
+    color: var(--blue);
+    font-weight: 700;
+  }
+
+  .prjcal-day .prjcal-tasks {
+    gap: 8px;
+    margin-top: 7px;
+  }
+
+  .prjcal-task {
+    min-height: 44px;
+    padding: 9px 11px;
+    font-size: 14px;
+  }
+}
+
 /* ── One project ── */
 .detail {
   display: grid;

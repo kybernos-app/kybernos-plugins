@@ -61,6 +61,12 @@ POST JSON to `/kybernos-db/project-views`: `{action:'preview',text}` sends the r
 
 The Project GET exposes `viewSuggestions:true` and compatible `savedViews:[{id,name}]` only to authorized owners. `{action:'open',id}` recomputes order, filter and currency compatibility. No implicit conversion, no mixed currencies for budget comparisons, no grouping, calendar or combined health/status sort. These checks are specific to this route, not a guarantee about generic consumers of saved views.
 
+## Task calendar
+
+The calendar is a local presentation of loaded tasks of matching projects, not a saved view. It requires a received `due_date` field on at least one linked task. An explicit null means unscheduled; an omitted or invalid field does not. Project dates are never substituted. The first month is the local current month if occupied, otherwise the earliest due month, falling back to today when there are no dates. Dates stay civil across time zones. Below or at 760 CSS pixels an agenda replaces the month grid. Follow a task to its parent and return without losing the month. Refresh to recheck access; loss of the field removes the mode.
+
+Run `python3 scripts/recette/project-calendar.py` with Playwright and installed Chrome. The optional argument is an untracked screenshot directory. Boundary dates and partial responses are browser fixtures; the reader's hidden deadline and the owner's revoked access go through Gate.
+
 ## Verification
 
 For UI checks run `python3 scripts/recette/project-forms.py` with Playwright and installed Chrome. Optionally pass an untracked screenshot directory.

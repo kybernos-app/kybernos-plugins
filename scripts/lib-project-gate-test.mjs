@@ -18,7 +18,7 @@ import { sessionSource } from '../packages/kybernos-db/session-guard.mjs'
 const ok = r => { assert.equal(r.ok, true, JSON.stringify(r)); return r }
 const person = role => 'fixture-' + role
 const random = () => randomBytes(24).toString('base64url')
-export async function projectLab (enabled = true, withAssignments = false, withEdits = false, withCustomers = false, withRules = false, propose) {
+export async function projectLab (enabled = true, withAssignments = false, withEdits = false, withCustomers = false, withRules = false, propose, { calendar = false, hideDue = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'kb-project-gate-'))
   const home = join(root, 'home')
   const file = join(root, 'policy.json')
@@ -37,9 +37,17 @@ export async function projectLab (enabled = true, withAssignments = false, withE
     const db = ok(projectsDoor(svc).link({ lang: 'fr' })).db
     ok(projectTasksDoor(svc).link())
     const store = ok(svc.byId(db)).db
-    ok(store.setProfiles([{ id: 'reader', label: 'Reader', grants: [{ object: 'project', do: ['read'], fields: { budget: 'hidden', currency: 'hidden' } }] }], 'test'))
+    const grants = [{ object: 'project', do: ['read'], fields: { budget: 'hidden', currency: 'hidden' } }]
+    if (hideDue) grants.push({ object: 'project_task', do: ['read'], fields: { due_date: 'hidden' } })
+    ok(store.setProfiles([{ id: 'reader', label: 'Reader', grants }], 'test'))
     for (const [title, status, health, progress, budget] of [['Atelier Horizon', 'in_progress', 'at_risk', 42, 17293], ['Portail partenaires', 'planned', 'on_track', 0, 900], ['Identité visuelle', 'done', 'on_track', 100, 3200]]) {
-      const project = ok(store.create('project', { title, status, health, progress, budget, currency: 'EUR' }, 'test')).record.id
+      const project = ok(store.create('project', { title, status, health, progress, budget, currency: 'EUR', ...(calendar ? { end_date: '2028-02-14' } : {}) }, 'test')).record.id
+      if (calendar) {
+        const dates = status === 'in_progress' ? [['Validation <test>', '2028-02-29'], ['Livraison', '2028-03-01'], ['Cadrage', '2028-02-01'], ['À planifier', null]]
+          : status === 'planned' ? [['Atelier client', '2028-02-29'], ['Préparation', '2028-02-09']] : []
+        for (const [name, due_date] of dates) ok(store.create('project_task', { title: name, project, status: 'todo', due_date }, 'test'))
+        continue
+      }
       ok(store.create('project_task', { title: 'Revue du dossier', project, status: status === 'done' ? 'done' : 'todo', due_date: '2027-01-21' }, 'test'))
     }
     if (propose) ok(store.create('project', { title: 'Studio Atlas', status: 'planned', health: 'at_risk', progress: 5, budget: 24000, currency: 'EUR' }, 'test'))

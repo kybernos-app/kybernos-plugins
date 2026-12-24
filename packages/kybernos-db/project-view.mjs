@@ -6,6 +6,7 @@
 // With `hints`, a form also shows what the declared rules say about its fields. They are advice only: they send nothing, change nothing and never prevent a preview.
 // With `viewSuggestions` and `savedViews`, the person may also ask Kaby for a new view of the projects, previewed then confirmed the same way (POST /kybernos-db/project-views), and open the saved ones.
 // An open view shows the columns and the order given by the server: the search, the filters and the sort of the page never apply to it.
+// The calendar places the tasks of the projects listed on their due date, a civil day that no time zone moves. It is offered only when that field was received, and never uses the dates of a project.
 //
 // A field absent from a record is a field the person may not see or that has no value: its label is not shown either. No total and no cost is computed, and no currency is assumed.
 // The data lives in memory only, and is dropped before each reload, on any refusal and when the page is left. Every value reaches the page as a text node.
@@ -28,7 +29,10 @@ const TASK_KEYS = ['title', 'project', 'status', 'due_date', 'assignee']
 const COLUMNS = ['title', 'status', 'health', 'progress', 'budget', 'end_date']
 /** What a card shows under the name. */
 const CARD = ['status', 'health', 'progress', 'budget']
-const MODES = ['list', 'cards']
+const MODES = ['list', 'cards', 'calendar']
+/** The months the calendar can show, January 0001 to December 9999, counted as `monthOf` does. */
+const FIRST_MONTH = 12
+const LAST_MONTH = 9999 * 12 + 11
 const FILTERS = ['status', 'health']
 /** Never the budget: two amounts may be in different currencies. */
 const SORTS = ['title', 'progress']
@@ -70,9 +74,18 @@ const TEXT = {
     noMatch: ['No match', 'No project received matches this search.'],
     noMatchFiltered: ['No match', 'No project received matches these filters. Reset them to see the whole list.'],
     view: {
-      label: 'View', list: 'List', cards: 'Cards', all: 'All',
+      label: 'View', list: 'List', cards: 'Cards', calendar: 'Calendar', all: 'All',
       sort: 'Sort', received: 'Default order', sorts: { title: 'Name (A to Z)', progress: 'Progress (highest first)' },
       reset: 'Reset', resetLabel: 'Reset search, filters and sorting',
+    },
+    calendar: {
+      label: 'Task due dates', go: { previous: 'Previous', today: 'Today', next: 'Next' }, goLabel: { previous: 'Previous month', today: 'Today', next: 'Next month' },
+      count: (n) => `${n} ${n === 1 ? 'task' : 'tasks'} due`,
+      none: 'No task is due this month.',
+      nonePartial: 'No task received is due this month, but the answer is incomplete: some may be missing.',
+      others: (n) => `${n} due in other months.`,
+      undated: 'No due date',
+      unplaced: (n) => n === 1 ? '1 task is not placed here: its due date was not provided or could not be read.' : `${n} tasks are not placed here: their due date was not provided or could not be read.`,
     },
     tasks: 'Linked tasks',
     noTasks: 'This project has no linked task.',
@@ -163,9 +176,18 @@ const TEXT = {
     noMatch: ['Aucun résultat', 'Aucun projet reçu ne correspond à cette recherche.'],
     noMatchFiltered: ['Aucun résultat', 'Aucun projet reçu ne correspond à ces filtres. Réinitialise-les pour revoir toute la liste.'],
     view: {
-      label: 'Affichage', list: 'Liste', cards: 'Cartes', all: 'Tout',
+      label: 'Affichage', list: 'Liste', cards: 'Cartes', calendar: 'Calendrier', all: 'Tout',
       sort: 'Tri', received: 'Ordre par défaut', sorts: { title: 'Nom (A à Z)', progress: 'Avancement (décroissant)' },
       reset: 'Réinitialiser', resetLabel: 'Réinitialiser la recherche, les filtres et le tri',
+    },
+    calendar: {
+      label: 'Échéances des tâches', go: { previous: 'Précédent', today: 'Aujourd’hui', next: 'Suivant' }, goLabel: { previous: 'Mois précédent', today: 'Aujourd’hui', next: 'Mois suivant' },
+      count: (n) => `${n} ${n < 2 ? 'tâche' : 'tâches'} à échéance`,
+      none: 'Aucune tâche n’arrive à échéance ce mois-ci.',
+      nonePartial: 'Aucune tâche reçue n’arrive à échéance ce mois-ci, mais la réponse est incomplète : il peut en manquer.',
+      others: (n) => `${n} à échéance d’autres mois.`,
+      undated: 'Sans échéance',
+      unplaced: (n) => n === 1 ? '1 tâche n’est pas placée ici : son échéance n’a pas été communiquée ou est illisible.' : `${n} tâches ne sont pas placées ici : leur échéance n’a pas été communiquée ou est illisible.`,
     },
     tasks: 'Tâches liées',
     noTasks: 'Aucune tâche n’est liée à ce projet.',
@@ -270,6 +292,10 @@ const t = TEXT[lang]
 const numbers = new Intl.NumberFormat(locale, { maximumSignificantDigits: 17 })
 const percents = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 })
 const dates = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+const calendarFormat = (options) => new Intl.DateTimeFormat(locale, { ...options, calendar: 'gregory', timeZone: 'UTC' })
+const monthNames = calendarFormat({ month: 'long' })
+const dayNames = calendarFormat({ weekday: 'long', day: 'numeric', month: 'long' })
+const weekdays = { short: calendarFormat({ weekday: 'short' }), long: calendarFormat({ weekday: 'long' }) }
 const names = new Intl.Collator(locale, { numeric: true, sensitivity: 'base' })
 
 const $ = (id) => document.getElementById(id)
@@ -286,8 +312,12 @@ let shown = null
 /** The id of the open project, or null for the list. */
 let selected = null
 let query = ''
-/** One of MODES. It says nothing about the data, so it outlives a refusal. */
+/** One of MODES. A refusal brings the list back, and so does an answer without due dates when it is the calendar. */
 let mode = 'list'
+/** The month of the calendar, as `monthOf` counts it, or null until there is a due date to choose it from. It stays while a project is open. */
+let month = null
+/** The id of the task the open project was reached from, in the calendar, or null. */
+let origin = null
 /** The value chosen for each of FILTERS and the `sort`, one of SORTS. Empty when nothing is chosen. */
 let filters = noFilters()
 /** The number of the latest request: an answer that carries another one is too late, and ignored. */
@@ -403,8 +433,16 @@ function clearFilters () {
 function forget () {
   drop()
   selected = null
+  leaveCalendar()
   mode = 'list'
   clearFilters()
+}
+
+/** Forgets the month and the task opened: both come from the due dates received. */
+function leaveCalendar () {
+  if (mode === 'calendar') mode = 'list'
+  month = null
+  origin = null
 }
 
 /** What a refused POST gives as its reason: '' when it gives none. */
@@ -440,8 +478,9 @@ async function readView (id, received, current) {
   }
 }
 
-/** A field that is no longer received has no control left: it must not go on filtering unseen. */
+/** A field that is no longer received has no control left: it must not go on filtering unseen, nor keep the calendar open. */
 function trimFilters () {
+  if (!hasDueDates()) leaveCalendar()
   for (const key of FILTERS) if (choicesOf(key).length === 0) filters[key] = ''
   if (!sortsOf().includes(filters.sort)) filters.sort = ''
 }
@@ -472,7 +511,7 @@ async function load (said = null, viewId = null) {
     controller = null
     data = outcome.data
     phase = 'ready'
-    if (!data.projects.some((p) => p.id === selected)) selected = null
+    if (!data.projects.some((p) => p.id === selected)) selected = origin = null
     trimFilters()
     if (opened?.error) flash = ['gold', [said === null ? t.suggest.notOpened : t.suggest.savedNotOpened, reasonOf(opened.error)]]
     else shown = opened
@@ -1018,7 +1057,7 @@ function pickNode (key, label, choices) {
 
 /** The view, the filters, the sort and the way back. A field that is not received has no control. */
 function viewBar () {
-  const modes = MODES.map((name) => {
+  const modes = MODES.filter((name) => name !== 'calendar' || hasDueDates()).map((name) => {
     const node = el('button', { type: 'button', class: 'prjvw-mode', 'data-prjvw-mode': name }, t.view[name])
     node.addEventListener('click', () => {
       mode = name
@@ -1040,26 +1079,37 @@ function markBar () {
   ui.tools.querySelector('.prjvw-reset').disabled = query === '' && filters.sort === '' && !isFiltered()
 }
 
-function open (id) {
+/** Opens a project, on one of its tasks when it is reached from the calendar. */
+function open (id, task = null) {
   flash = null
   selected = id
+  origin = task
   render()
   window.scrollTo(0, 0)
   ui.title.focus({ preventScroll: true })
+  if (task === null) return
+  const line = taskNode(task)
+  line?.setAttribute('tabindex', '-1')
+  line?.focus()
 }
 
 function close () {
   if (isSaving()) return
   const id = selected
+  const task = origin
   letGo()
   flash = null
   selected = null
+  origin = null
   render()
-  // the row or the card, depending on the view
+  // the row or the card, depending on the view, or the task in the calendar
   const row = [...ui.content.querySelectorAll('[data-id]')].find((r) => r.dataset.id === id)
-  const target = row?.querySelector('button') ?? ui.title
+  const target = (task === null ? null : taskNode(task)) ?? row?.querySelector('button') ?? ui.title
   target.focus()
 }
+
+/** A task where it is shown: its button in the calendar, or its line in the open project. */
+const taskNode = (id) => [...ui.content.querySelectorAll('[data-prjcal-task]')].find((node) => node.dataset.prjcalTask === id)
 
 const nameButton = (project) => el('button', { type: 'button', class: 'name' }, icon('folder'), el('span', null, titleOf(project)))
 
@@ -1103,8 +1153,137 @@ function listView () {
   if (total === 0) return message(t.none)
   if (found.length === 0) return message(isFiltered() ? t.noMatchFiltered : t.noMatch)
   if (mode === 'cards') return cardsOf(found, CARD, t.title)
+  if (mode === 'calendar') return calendarView(found)
   // the columns come from every project received, so that they do not move while searching
   return tableOf(found, COLUMNS.filter((key) => key === 'title' || data.projects.some((p) => shows(p, key))), t.title)
+}
+
+// ── The calendar of due dates ──
+
+/** Whether the calendar can be offered: a due date, even empty, was received for a task of a project received. */
+function hasDueDates () {
+  if (data.tasks === null) return false
+  const known = new Set(data.projects.map((p) => p.id))
+  return data.tasks.some((task) => has(task, 'due_date') && known.has(task.values.project))
+}
+
+const pad = (number, length) => String(number).padStart(length, '0')
+/** A civil day the calendar can place: years 0001 to 9999. */
+const isDay = (value) => isDate(value) && !value.startsWith('0000')
+/** Midnight UTC, only ever read and written in UTC, so that the day stays the one received. */
+const dayAt = (day) => new Date(`${day}T00:00:00Z`)
+/** The day it is for the person, wherever they are. */
+function today () {
+  const now = new Date()
+  return `${pad(now.getFullYear(), 4)}-${pad(now.getMonth() + 1, 2)}-${pad(now.getDate(), 2)}`
+}
+/** Months are counted one by one since the year 0, so that the neighbours of a month are one step away. */
+const monthOf = (day) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1
+const monthKey = (count) => `${pad(Math.floor(count / 12), 4)}-${pad(count % 12 + 1, 2)}`
+/** The year keeps its four figures: « January 1 » would read as a day. */
+const monthLabel = (count) => `${monthNames.format(dayAt(`${monthKey(count)}-01`))} ${monthKey(count).slice(0, 4)}`
+
+/** The tasks of these projects, in the order of the projects: `due` by day, `undated` when the due date is empty, and how many are `unplaced`, their due date being absent or unreadable. */
+function tasksByDay (projects) {
+  const byProject = new Map(projects.map((p) => [p.id, []]))
+  for (const task of data.tasks) byProject.get(task.values.project)?.push(task)
+  const due = new Map()
+  const undated = []
+  let unplaced = 0
+  for (const project of projects) {
+    for (const task of byProject.get(project.id)) {
+      const day = task.values.due_date
+      if (isDay(day)) {
+        if (!due.has(day)) due.set(day, [])
+        due.get(day).push({ task, project })
+      } else if (has(task, 'due_date') && isBlank(day)) undated.push({ task, project })
+      else unplaced += 1
+    }
+  }
+  return { due, undated, unplaced }
+}
+
+/** This month if a task is due in it, else the month of the first due date. */
+function firstMonth (due) {
+  const now = monthOf(today())
+  const days = [...due.keys()].sort()
+  return days.length === 0 || days.some((day) => monthOf(day) === now) ? now : monthOf(days[0])
+}
+
+/** Shows another month. The button used is drawn again, and keeps the focus. */
+function turnTo (count, name) {
+  if (count < FIRST_MONTH || count > LAST_MONTH) return
+  month = count
+  relist()
+  ui.content.querySelector(`[data-prjcal-go="${name}"]`)?.focus()
+}
+
+function calendarNav (current) {
+  const targets = { previous: () => current - 1, today: () => monthOf(today()), next: () => current + 1 }
+  const buttons = Object.entries(targets).map(([name, target]) => {
+    const node = button(t.calendar.go[name], 'prjcal-go', () => turnTo(target(), name), false)
+    node.dataset.prjcalGo = name
+    node.setAttribute('aria-label', t.calendar.goLabel[name])
+    // not `disabled`, which would lose the focus at the first and the last month
+    node.setAttribute('aria-disabled', String(target() < FIRST_MONTH || target() > LAST_MONTH))
+    return node
+  })
+  return el('div', { class: 'prjcal-nav' }, ...buttons)
+}
+
+/** One task and its project. A status that is absent or empty is not mentioned. */
+function calendarTask ({ task, project }) {
+  const { status } = task.values
+  const label = [titleOf(task), t.edit.parent(titleOf(project)), ...(isBlank(status) ? [] : [choice(status).label])].join(', ')
+  const node = el('button', { type: 'button', class: 'prjcal-task', 'data-prjcal-task': task.id, 'aria-label': label },
+    el('span', { class: 'prjcal-title' }, titleOf(task)), el('small', { class: 'prjcal-project' }, titleOf(project)), ...(isBlank(status) ? [] : [tag(status)]))
+  node.addEventListener('click', () => open(project.id, task.id))
+  return el('li', null, node)
+}
+
+const calendarTasks = (entries) => el('ul', { class: 'prjcal-tasks', role: 'list' }, ...entries.map(calendarTask))
+
+/** One cell. The full date is always there for screen readers, and is what the narrow layout shows instead of the figure. */
+function dayCell (day, entries, isToday) {
+  if (day === null) return el('td', { role: 'cell', class: 'prjcal-out' })
+  return el('td', { role: 'cell', class: entries.length ? 'prjcal-day' : 'prjcal-day prjcal-free', 'data-prjcal-day': day, ...(isToday ? { 'aria-current': 'date' } : {}) },
+    el('span', { class: 'prjcal-number', 'aria-hidden': 'true' }, String(Number(day.slice(8)))),
+    el('span', { class: 'prjcal-date' }, dayNames.format(dayAt(day))),
+    ...(entries.length ? [calendarTasks(entries)] : []))
+}
+
+/** The month as weeks from Monday to Sunday. The days of the neighbouring months are left blank. The narrow layout turns it into the list of the days that have tasks. */
+function monthTable (current, due) {
+  const key = monthKey(current)
+  const length = [31, 30, 29, 28].find((n) => isDate(`${key}-${n}`))
+  const cells = [...Array((dayAt(`${key}-01`).getUTCDay() + 6) % 7).fill(null), ...Array.from({ length }, (_, i) => `${key}-${pad(i + 1, 2)}`)]
+  while (cells.length % 7 !== 0) cells.push(null)
+  const weeks = Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7))
+  // 1 January 2024 is a Monday
+  const heads = Array.from({ length: 7 }, (_, i) => dayAt(`2024-01-0${i + 1}`)).map((date) => el('th', { role: 'columnheader', scope: 'col', 'aria-label': weekdays.long.format(date) }, weekdays.short.format(date)))
+  const now = today()
+  // roles are said again because the narrow layout changes `display`, which makes some browsers forget the table
+  return el('table', { class: 'prjcal-grid', role: 'table', 'aria-labelledby': 'prjcal-month' },
+    el('thead', { role: 'rowgroup' }, el('tr', { role: 'row' }, ...heads)),
+    el('tbody', { role: 'rowgroup' }, ...weeks.map((week) => el('tr', { role: 'row' }, ...week.map((day) => dayCell(day, due.get(day) ?? [], day === now))))))
+}
+
+function calendarView (projects) {
+  const { due, undated, unplaced } = tasksByDay(projects)
+  const current = month ?? firstMonth(due)
+  // without any due date, the month is not chosen yet: other filters may bring some
+  if (due.size > 0) month = current
+  const count = (entries) => entries.reduce((sum, [, list]) => sum + list.length, 0)
+  const total = count([...due])
+  const inMonth = count([...due].filter(([day]) => monthOf(day) === current))
+  ui.live.textContent = `${monthLabel(current)}. ${t.calendar.count(inMonth)}`
+  const none = [data.truncated ? t.calendar.nonePartial : t.calendar.none, ...(total > 0 ? [t.calendar.others(total)] : [])].join(' ')
+  return el('section', { class: 'prjcal-view', 'aria-label': t.calendar.label, 'data-prjcal-month': monthKey(current) },
+    el('div', { class: 'prjcal-head' }, el('h2', { class: 'prjcal-month', id: 'prjcal-month' }, monthLabel(current)), calendarNav(current)),
+    ...(inMonth === 0 ? [el('p', { class: 'muted prjcal-none' }, none)] : []),
+    monthTable(current, due),
+    ...(undated.length ? [el('section', { class: 'prjcal-undated' }, el('h2', null, `${t.calendar.undated} · ${undated.length}`), calendarTasks(undated))] : []),
+    ...(unplaced > 0 ? [el('p', { class: 'muted prjcal-unplaced' }, t.calendar.unplaced(unplaced))] : []))
 }
 
 // ── What a suggested or saved view shows ──
@@ -1393,7 +1572,8 @@ function editPanel () {
 // ── One project ──
 
 function taskItem (task) {
-  if (isEditing('project_task', 'update', task.id)) return el('li', null, editPanel())
+  const attributes = { 'data-prjcal-task': task.id }
+  if (isEditing('project_task', 'update', task.id)) return el('li', attributes, editPanel())
   const { values } = task
   const editable = canAssign(task, 'assignee')
   const about = []
@@ -1404,7 +1584,7 @@ function taskItem (task) {
   const what = el('div', { class: editable ? 'what prjas-grow' : 'what' }, icon('task'), el('div', editable ? { class: 'prjas-grow' } : null, titleOf(task), ...lines))
   const status = isBlank(values.status) ? [] : [tag(values.status)]
   const opener = editOpener('project_task', 'update', task)
-  return el('li', null, what, ...(opener.length ? [el('div', { class: 'prjed-side' }, ...status, ...opener)] : status))
+  return el('li', attributes, what, ...(opener.length ? [el('div', { class: 'prjed-side' }, ...status, ...opener)] : status))
 }
 
 function tasksOf (project) {
