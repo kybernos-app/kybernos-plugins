@@ -2597,13 +2597,15 @@ window.__ModuleLoader__.load({
           run.seat = seat; run.plan = null; run.attempts = 0
           ldApplyText(run)
         }
-        if (!seat || run.request || run.attempts >= 3) return
+        if (!seat || run.request || run.attempts >= 3 || Date.now() < (ld.planOff || 0)) return
         const request = new AbortController()
         run.request = request
         run.attempts++
         const timeout = setTimeout(() => request.abort(), 2500)
         try {
           const res = await fetch('/kybernos-auto/routing/session?view=work&sessionId=' + encodeURIComponent(seat.id), { cache: 'no-store', signal: request.signal })
+          // Unknown sessions return 200 with no plan. Back off only for an absent route.
+          if (res.status === 404 && !request.signal.aborted) ld.planOff = Date.now() + 60000
           if (!res.ok) return
           const data = await res.json()
           const w = data?.work

@@ -703,6 +703,16 @@ section('animation: the bottom status in the page (fake DOM)')
   check('plan expires without React rewriting the node or more requests', pending.length === 4 && seat.texts().every(v => v === 'Deep diving for 7s'))
   turn++; planTick(); T.ldStop(); pending[4].reply({ ...plan, turn }); await settle()
   check('unmount cancels work and late results stay invisible', pending[4].opts.signal.aborted && seat.texts().every(v => !v.includes('Plan')))
+  let probes = 0
+  globalThis.fetch = async () => { probes++; return { ok: false, status: 404 } }
+  const tickFive = async () => { for (let i = 0; i < 5; i++) { await settle(); timers.at(-1)() } }
+  T.ldDecorate(seat.run); await tickFive()
+  turn++; await tickFive()
+  T.ldStop(); T.ldDecorate(seat.run); await tickFive()
+  check('absent router: one probe across turns and remounts, native word intact', probes === 1 && seat.texts().every(v => v === 'Deep diving for 7s'), probes)
+  clockOffset += 61000; turn++; await tickFive()
+  check('absent router: retry permitted after a minute', probes === 2, probes)
+  T.ldStop()
   globalThis.fetch = savedFetch
 
   // Stopping gives DSH its whale tail back.
