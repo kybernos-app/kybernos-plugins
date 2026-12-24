@@ -27,6 +27,7 @@ import { join } from 'node:path'
 import { COLORS, FIELD_TYPES, PROTECTION, can, checkFilter, checkSorts, prepareFilter, queryRecords } from '../core/index.mjs'
 import { findObject } from '../store/catalog.mjs'
 import { createRow, updateRow } from '../modules/stock.mjs'
+import { permitsPreview } from '../modules/record-checks.mjs'
 import { cardFor, protectedCard, shareCard } from './cards.mjs'
 import { IMPORT_ID, MAX_IMPORT_BYTES, coerceRows, parseImport, planColumns } from './import.mjs'
 import { makeSigner } from './signer.mjs'
@@ -542,6 +543,18 @@ export function tools (service, ports = {}) {
         if (known.id === undefined) { Object.assign(known.values, row.values); continue } // a second row of the file for a record it is about to add: the last one wins
         ops.push({ kind: 'update', r: row.r, id: known.id, changes })
         known.values = { ...known.values, ...changes }
+      }
+      // Check the final plan before the first write. Skipping one blocked row would invalidate later updates to the same key.
+      const rules = t.db.recordRules?.(t.obj.key)
+      if (rules?.some(r => r.action === 'block')) {
+        const staged = new Map()
+        for (const op of ops) {
+          const previous = op.kind === 'create' ? null : staged.get(op.id) ?? t.db.get(t.obj.key, op.id)
+          if ((op.kind === 'update' && !previous) || !permitsPreview(t.db, t.obj, previous, op.values ?? op.changes, rules)) {
+            return problem('rule', 'A record rule prevents this import. Nothing was written.')
+          }
+          if (previous) staged.set(op.id, { values: { ...previous.values, ...op.changes } })
+        }
       }
       const report = {
         dryRun: a.dryRun === true,

@@ -1,0 +1,1113 @@
+/* The Projects page: the look of the V4 mock-up (launcher/demo/projects.html), with its colours resolved here since the page stands alone. */
+
+:root {
+  color-scheme: light dark;
+  --paper: #fff;
+  --ink: #0f1115;
+  --mut: #61666b;
+  --blue: color-mix(in srgb, #4176e6 78%, var(--ink));
+  --green: color-mix(in srgb, #22c55e 58%, var(--ink));
+  --gold: color-mix(in srgb, #f59e0b 56%, var(--ink));
+  --red: color-mix(in srgb, #ec1313 75%, var(--ink));
+  --line: color-mix(in srgb, var(--ink) 12%, transparent);
+  --soft: color-mix(in srgb, var(--ink) 4%, var(--paper));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #151517;
+    --ink: #f9fafb;
+    --mut: #adb2b8;
+    --blue: color-mix(in srgb, #679efe 78%, var(--ink));
+    --green: color-mix(in srgb, #22c55e 64%, var(--ink));
+    --gold: color-mix(in srgb, #f59e0b 66%, var(--ink));
+    --red: color-mix(in srgb, #f25a5a 75%, var(--ink));
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+}
+
+h1,
+h2,
+p,
+dl,
+dd,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+button,
+input {
+  color: inherit;
+  font: inherit;
+  min-width: 0;
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+small,
+.muted {
+  color: var(--mut);
+  font-size: 13px;
+}
+
+.sprite,
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── Header ── */
+header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 56px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+h1 {
+  min-width: 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  overflow-wrap: anywhere;
+}
+
+h1:focus {
+  outline: none;
+}
+
+.count {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: var(--soft);
+  color: var(--mut);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.plain {
+  flex: none;
+  min-height: 32px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--soft);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.plain:hover {
+  background: var(--line);
+}
+
+.plain[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ── Main, notices, search ── */
+main {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 14px 18px 40px;
+}
+
+.notice {
+  margin-bottom: 10px;
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--tone);
+  border-radius: 10px;
+  background: var(--soft);
+  font-size: 13px;
+}
+
+.notice b {
+  color: var(--tone);
+  font-weight: 600;
+}
+
+:where([data-project-view]) .tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 8px;
+  margin: 2px 0 14px;
+}
+
+.tools > .prjed-open {
+  margin-left: auto;
+}
+
+:where([data-project-view]) .search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: min(280px, 100%);
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--mut);
+}
+
+:where([data-project-view]) .search:focus-within {
+  border-color: var(--blue);
+}
+
+:where([data-project-view]) .search input {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+}
+
+:where([data-project-view]) .search input::placeholder {
+  color: var(--mut);
+  opacity: 1;
+}
+
+/* ── The bar under the search: view, filters, sort, reset ── */
+.prjvw-bar {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-width: 0;
+}
+
+.prjvw-modes {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--soft);
+}
+
+.prjvw-mode {
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: 8px;
+  color: var(--mut);
+  font-size: 13px;
+}
+
+.prjvw-mode:hover {
+  color: var(--ink);
+}
+
+.prjvw-mode[aria-pressed='true'] {
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.prjvw-pick {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: var(--mut);
+  font-size: 13px;
+}
+
+/* ── Tones, tags, progress ── */
+.tone-blue {
+  --tone: var(--blue);
+}
+
+.tone-green {
+  --tone: var(--green);
+}
+
+.tone-gold {
+  --tone: var(--gold);
+}
+
+.tone-red {
+  --tone: var(--red);
+}
+
+.tone-mut {
+  --tone: var(--mut);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  padding: 3px 8px;
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  color: var(--tone);
+  font-size: 12px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+.tag::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+:where([data-project-view]) .progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 85px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+progress {
+  flex: 1;
+  width: 100%;
+  min-width: 48px;
+  height: 7px;
+  border: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--line);
+}
+
+progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+progress::-webkit-progress-value {
+  border-radius: 10px;
+  background: var(--green);
+}
+
+progress::-moz-progress-bar {
+  border-radius: 10px;
+  background: var(--green);
+}
+
+.amount small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: normal;
+}
+
+/* ── The list ── */
+.grid {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.grid th,
+.grid td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.grid th {
+  background: var(--soft);
+  color: var(--mut);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.grid th:first-child {
+  border-radius: 9px 0 0 0;
+}
+
+.grid th:last-child {
+  border-radius: 0 9px 0 0;
+}
+
+.grid td {
+  color: var(--mut);
+}
+
+.grid td:first-child {
+  min-width: 165px;
+  color: var(--ink);
+}
+
+.grid tbody tr {
+  cursor: pointer;
+}
+
+.grid tbody tr:hover {
+  background: var(--soft);
+}
+
+:where([data-project-view]) .name {
+  gap: 9px;
+  font-weight: 550;
+}
+
+:where([data-project-view]) .name svg {
+  color: var(--mut);
+}
+
+:where([data-project-view]) .name span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ── The same projects as cards ── */
+.prjvw-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
+  gap: 12px;
+  list-style: none;
+}
+
+.prjvw-card {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 14px;
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.prjvw-card:hover {
+  background: var(--soft);
+}
+
+.prjvw-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+  font-size: 13px;
+}
+
+.prjvw-facts > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.prjvw-facts > [data-prjvw-field='progress'],
+.prjvw-facts > [data-prjvw-field='budget'] {
+  grid-column: 1 / -1;
+}
+
+.prjvw-facts dt {
+  margin-bottom: 4px;
+  color: var(--mut);
+  font-size: 12px;
+}
+
+/* ── One project ── */
+.detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 22px;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 12px;
+}
+
+.box {
+  min-width: 0;
+  padding: 15px;
+  border-radius: 12px;
+  background: var(--soft);
+  overflow-wrap: anywhere;
+}
+
+.box dt,
+.info dt {
+  margin-bottom: 7px;
+  color: var(--mut);
+  font-size: 13px;
+}
+
+.big {
+  font-size: 20px;
+  letter-spacing: -0.5px;
+}
+
+:where([data-project-view]) .section {
+  margin-top: 24px;
+}
+
+h2 {
+  margin-bottom: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+
+.related {
+  list-style: none;
+}
+
+.related li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.related .what {
+  display: flex;
+  gap: 9px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.related .what svg {
+  margin-top: 1px;
+  color: var(--mut);
+}
+
+.related small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+}
+
+.info {
+  align-self: start;
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+}
+
+.info > div {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.info > div:first-child {
+  padding-top: 0;
+}
+
+.info dd {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* ── Who is assigned: the person and the button, then the choice and its preview ── */
+.prjas-grow {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.prjas-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.prjas-person {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.prjas-person small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.prjas-panel {
+  display: grid;
+  gap: 12px;
+  margin-top: 6px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  font-size: 13px;
+  /* the header stays over the top of the page */
+  scroll-margin: 72px 0 12px;
+}
+
+.prjas-label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--mut);
+}
+
+.prjas-select,
+.prjed-input,
+.prjvw-select {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.prjvw-select {
+  width: auto;
+  max-width: 220px;
+}
+
+.prjas-change {
+  display: grid;
+  gap: 10px;
+}
+
+.prjas-change > div {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 10px;
+}
+
+.prjas-change dt {
+  margin: 0;
+  color: var(--mut);
+}
+
+.prjas-before dd {
+  color: var(--mut);
+}
+
+.prjas-after dd {
+  font-weight: 600;
+}
+
+.prjas-hint {
+  color: var(--mut);
+}
+
+.prjas-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.prjas-button {
+  justify-content: center;
+}
+
+.prjas-main,
+.prjas-main:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.prjas-button:disabled,
+.prjas-select:disabled,
+.prjed-input:disabled,
+.prjvw-reset:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ── Forms: the buttons that open them, their fields, then the preview field by field. The panel is the one above. ── */
+.prjed-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+
+.prjed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.prjed-head h2,
+.prjed-panel h2 {
+  margin: 0;
+}
+
+.prjed-create {
+  margin-bottom: 12px;
+}
+
+.prjed-side {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+}
+
+.prjed-panel {
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 760px;
+  margin: 0;
+  padding: 16px;
+}
+
+.prjed-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  align-items: start;
+  gap: 12px;
+}
+
+.prjed-field {
+  min-width: 0;
+}
+
+.prjed-wide {
+  grid-column: 1 / -1;
+}
+
+.prjed-input {
+  /* the header stays over the top of the page */
+  scroll-margin: 96px 0 12px;
+}
+
+.prjed-input[aria-invalid='true'] {
+  border-color: var(--red);
+}
+
+.prjed-error {
+  display: block;
+  margin-top: 5px;
+  color: var(--red);
+  font-size: 12px;
+}
+
+.prjed-parent {
+  overflow-wrap: anywhere;
+}
+
+/* always in the page, even empty, so that a hint that arrives is read out: it then takes no room */
+.prjhn-hint {
+  margin-top: 8px;
+  padding: 8px 11px;
+  border-left: 3px solid var(--blue);
+  border-radius: 8px;
+  background: var(--soft);
+  overflow-wrap: anywhere;
+}
+
+.prjhn-hint:first-child {
+  margin-top: 12px;
+}
+
+.prjed-diff {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.prjed-diff b {
+  font-weight: 600;
+}
+
+.prjed-new > div {
+  grid-template-columns: minmax(84px, 130px) minmax(0, 1fr);
+}
+
+.prjed-panel dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* every space received is shown: it may be the only difference */
+.prjed-text {
+  white-space: pre-wrap;
+}
+
+/* ── Views: the saved ones and the button that asks Kaby for one, the request, its preview, then the view itself ── */
+:where([data-project-view]) .prjsv-bar {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-width: 0;
+}
+
+:where([data-project-view]) .prjsv-text {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 96px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+  /* the header stays over the top of the page */
+  scroll-margin: 96px 0 12px;
+}
+
+:where([data-project-view]) .prjsv-text:disabled {
+  opacity: 0.5;
+}
+
+:where([data-project-view]) .prjsv-said,
+:where([data-project-view]) .prjsv-shared {
+  padding: 8px 11px;
+  border-left: 3px solid var(--blue);
+  border-radius: 8px;
+  background: var(--soft);
+  overflow-wrap: anywhere;
+}
+
+:where([data-project-view]) .prjsv-said {
+  border-left-color: var(--gold);
+}
+
+:where([data-project-view]) .prjsv-lines {
+  margin: 0;
+  padding-left: 18px;
+}
+
+:where([data-project-view]) .prjsv-projects {
+  max-height: 320px;
+  margin: 0;
+  padding: 4px 12px 4px 40px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow-y: auto;
+}
+
+:where([data-project-view]) .prjsv-projects > li {
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+
+:where([data-project-view]) .prjsv-projects > li + li {
+  border-top: 1px solid var(--line);
+}
+
+:where([data-project-view]) .prjsv-project {
+  font-weight: 550;
+}
+
+:where([data-project-view]) .prjsv-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 5px;
+}
+
+:where([data-project-view]) .prjsv-facts > div {
+  min-width: 0;
+}
+
+:where([data-project-view]) .prjsv-facts dt {
+  color: var(--mut);
+  font-size: 12px;
+}
+
+:where([data-project-view]) .prjsv-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  margin-bottom: 10px;
+}
+
+:where([data-project-view]) .prjsv-name {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+:where([data-project-view]) .prjsv-rules {
+  margin-bottom: 14px;
+  font-size: 13px;
+}
+
+:where([data-project-view]) .prjsv-rules dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ── Nothing to show: loading, refusal, no match ── */
+:where([data-project-view]) .empty {
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 60px 12px;
+  text-align: center;
+}
+
+:where([data-project-view]) .empty p {
+  margin-top: 6px;
+  color: var(--mut);
+}
+
+@media (max-width: 900px) {
+  .detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .info {
+    padding: 8px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .info > div:first-child {
+    padding-top: 12px;
+  }
+}
+
+@media (max-width: 640px) {
+  header {
+    padding: 9px 12px;
+  }
+
+  main {
+    padding: 12px 12px 32px;
+  }
+
+  h1 {
+    font-size: 15px;
+  }
+
+  #refresh span {
+    display: none;
+  }
+
+  .plain,
+  :where([data-project-view]) .search {
+    min-height: 40px;
+  }
+
+  :where([data-project-view]) .search {
+    flex: 1 1 160px;
+    width: auto;
+  }
+
+  /* 16px: a smaller field makes iOS zoom the page when it takes the focus */
+  :where([data-project-view]) .search input,
+  .prjas-select,
+  .prjed-input,
+  .prjvw-select,
+  :where([data-project-view]) .prjsv-text {
+    font-size: 16px;
+  }
+
+  .prjas-select,
+  .prjed-input,
+  .prjvw-select {
+    height: 42px;
+  }
+
+  /* the view on one line, the two filters side by side, then the sort and the reset */
+  .prjvw-bar {
+    align-items: flex-end;
+    gap: 10px 8px;
+  }
+
+  .prjvw-modes {
+    flex: 1 0 100%;
+  }
+
+  .prjvw-mode {
+    flex: 1;
+    min-height: 38px;
+  }
+
+  .prjvw-pick {
+    display: grid;
+    flex: 1 1 calc(50% - 4px);
+    gap: 4px;
+  }
+
+  .prjvw-pick:has([data-prjvw-filter='sort']) {
+    flex-basis: 200px;
+  }
+
+  .prjvw-select {
+    width: 100%;
+    max-width: none;
+  }
+
+  .prjvw-reset {
+    min-height: 42px;
+  }
+
+  /* the saved views on one line, the button under them */
+  :where([data-project-view]) .prjsv-pick,
+  :where([data-project-view]) .prjsv-ask {
+    flex: 1 0 100%;
+  }
+
+  :where([data-project-view]) .prjsv-projects {
+    padding: 4px 10px 4px 34px;
+  }
+
+  .prjed-panel {
+    padding: 12px;
+  }
+
+  .prjed-new > div {
+    grid-template-columns: 90px minmax(0, 1fr);
+  }
+
+  .prjed-new > [data-prjed-diff='customer'],
+  .prjed-new > [data-prjed-diff='project'] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .prjas-actions .prjas-button {
+    flex: 1;
+  }
+
+  /* three buttons do not fit on one line: they wrap instead of being cut */
+  .prjed-panel .prjas-button {
+    flex: 1 1 auto;
+  }
+
+  /* each project becomes a card of labelled values */
+  .grid,
+  .grid tbody {
+    display: block;
+  }
+
+  .grid thead {
+    display: none;
+  }
+
+  .grid tr {
+    display: grid;
+    gap: 9px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .grid td {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    padding: 0;
+    border: 0;
+  }
+
+  .grid td::before {
+    content: attr(data-label);
+  }
+
+  .grid td:first-child {
+    display: block;
+    min-width: 0;
+    font-size: 15px;
+  }
+
+  .grid td:first-child::before {
+    content: none;
+  }
+
+  .grid td:empty {
+    display: none;
+  }
+
+  .grid .tag {
+    justify-self: start;
+  }
+
+  :where([data-project-view]) .name {
+    min-height: 32px;
+  }
+
+  .box {
+    padding: 12px 14px;
+  }
+
+  .related li {
+    flex-wrap: wrap;
+  }
+
+  :where([data-project-view]) .empty {
+    padding: 40px 8px;
+  }
+}

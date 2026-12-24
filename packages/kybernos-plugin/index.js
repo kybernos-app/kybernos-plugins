@@ -2,6 +2,7 @@
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, rmSync, unlinkSync, copyFileSync, renameSync, chmodSync, realpathSync, cpSync } from 'node:fs'
 import { execFile } from 'node:child_process'
 import { realpath } from 'node:fs/promises'
+import { setTimeout as kbDelay } from 'node:timers/promises'
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { tmpdir, homedir, platform as osPlatform, release as osRelease, totalmem as osTotalmem, freemem as osFreemem, loadavg as osLoadavg, cpus as osCpus } from 'node:os'
 import { fileURLToPath } from 'node:url'
@@ -12017,21 +12018,32 @@ function boot(ctx) {
           ? { ok: true, completed: true, profil: next.profil, uiMode: next.uiMode, model: next.model, lang: next.lang, theme: next.theme, goals: next.goals, agents: next.agents }
           : { ok: false, error: 'write failed' })
       } }), 'kybernos: onboarding route')
-      let proposingView = false
+      // The one running call. It only ever releases its own place: a cancelled call can settle after its successor started.
+      let viewCall = null
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/project/view', handler: async (req, res) => {
         if (req.method !== 'POST') return sendJson(res, 405, { ok: false })
         if (!sameOriginStrict(req)) return sendJson(res, 403, { ok: false })
         if (writeRefused(req, res)) return
-        let input
-        try { input = await readJsonBody(req, 4096) } catch { return sendJson(res, 413, { ok: false }) }
-        if (proposingView) return sendJson(res, 429, { ok: false, error: 'busy' })
-        proposingView = true
+        const call = new AbortController()
+        // The response tells that the browser left; the request closes as soon as its body is read.
+        const stop = () => { if (viewCall === call) viewCall = null; call.abort() }
+        res.once?.('close', stop)
         try {
+          let input
+          try { input = await readJsonBody(req, 4096) } catch { if (!call.signal.aborted) sendJson(res, 413, { ok: false }); return }
+          const running = viewCall
+          if (running !== null) {
+            // Cancel then ask again uses two connections: the new request can be read just before the old one is seen closed.
+            await kbDelay(150, null, { signal: running.signal }).catch(() => {})
+            if (!call.signal.aborted && (viewCall !== null || !running.signal.aborted)) return sendJson(res, 429, { ok: false, error: 'busy' })
+          }
+          if (call.signal.aborted) return
+          viewCall = call
           const selectModel = input?.local === true ? null : ctx.bail(ctx.get('webServer'), 'kybernos/text-model')
-          const result = await proposeView({ input, selectModel, llm: input?.local === true ? null : ctx.get('llm') })
-          return sendJson(res, result.error === 'invalid' ? 400 : 200, result)
-        } catch { return sendJson(res, 503, { ok: false, error: 'failed' }) }
-        finally { proposingView = false }
+          const result = await proposeView({ input, selectModel, llm: input?.local === true ? null : ctx.get('llm'), signal: call.signal })
+          if (!call.signal.aborted) sendJson(res, result.error === 'invalid' ? 400 : 200, result)
+        } catch { if (!call.signal.aborted) sendJson(res, 503, { ok: false, error: 'failed' }) }
+        finally { res.off?.('close', stop); if (viewCall === call) viewCall = null }
       } }), 'kybernos: propose a Project view')
       // The person wrote their field, goal or first task in their own words: the current model may PICK a field and goals from the packs and word one
       // task (onboarding-assist.mjs: one bounded call, every id checked). It saves and installs nothing.

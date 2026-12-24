@@ -267,6 +267,7 @@ export function makePublisher ({ service, registry, hosting, tmpRoot, ports = {}
     let reason = null
     if (isPublished(id)) reason = 'published'
     else if (meta.archived !== null) reason = 'archived'
+    else if (db.hasRuleHistory?.()) reason = 'local-rules'
     else if (!on) reason = 'unavailable'
     else if (blocked.length > 0) reason = 'sensitive'
     else if (bytes > maxBytes) reason = 'too-big'
@@ -333,6 +334,7 @@ export function makePublisher ({ service, registry, hosting, tmpRoot, ports = {}
         if (gone.ok || gone.code === 'unknown') registry.removePending(id, slug) // else the pending note stays: the next attempt takes it out
       }
       try {
+        if (raw.db.hasRuleHistory?.()) return fail('local-rules', REASONS['local-rules'])
         snap = snapshotDb({ db: raw.db, tmpDir: join(tmpRoot, 'out') })
         const packed = bundleOf(snap, raw.db, { maxBytes })
         if (!packed.ok) return fail(packed.code === 'too-big' ? 'too-big' : 'failed', packed.code === 'too-big' ? REASONS['too-big'] : 'The app could not be packed for sending.')
@@ -438,6 +440,7 @@ export function makePublisher ({ service, registry, hosting, tmpRoot, ports = {}
     archived: 'This app is archived: restore it first.',
     unavailable: 'Publishing is not available on this computer.',
     sensitive: 'This app has sensitive or secret fields, which cannot be published.',
+    'local-rules': 'This app has local record rule history. Hosted rules are not supported.',
     'unknown-host': 'That is not one of your cloud computers any more. Pick another one.',
     'too-big': 'This app is too big to publish in one go.',
     busy: 'This app is being published or unpublished.',

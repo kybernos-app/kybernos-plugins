@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- The record rules editor, for the owner of a disposable base on a dedicated test host. The module renders everything below the header. -->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <title>Règles des fiches (bac de test)</title>
+  <!-- an empty icon, so that the browser asks for no /favicon.ico -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/rule-editor.css">
+  <script type="module" src="/rule-editor.mjs"></script>
+</head>
+<body data-rule-editor>
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 5V11H14M4 19V13H10M20 11A8 8 0 0 0 5 7M4 13A8 8 0 0 0 19 17"/></symbol>
+  </svg>
+
+  <header>
+    <h1 id="title" tabindex="-1">Règles des fiches</h1>
+    <button type="button" id="refresh" class="plain" aria-label="Actualiser" title="Actualiser"><svg aria-hidden="true"><use href="#i-refresh"/></svg><span>Actualiser</span></button>
+    <!-- written here and not by the module, so that it is there whatever happens -->
+    <p id="sandbox" class="sandbox"><b>Bac de test</b> · Données fictives uniquement</p>
+  </header>
+
+  <main id="main">
+    <div id="notices" tabindex="-1"></div>
+    <div id="content"></div>
+    <noscript><p class="empty">Cette page a besoin de JavaScript.</p></noscript>
+  </main>
+
+  <p id="live" class="sr-only" role="status"></p>
+</body>
+</html>

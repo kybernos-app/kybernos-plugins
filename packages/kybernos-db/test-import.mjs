@@ -219,6 +219,23 @@ async function ready () {
 }
 const total = async (T) => (await T.records_list.execute({ object: 'order', limit: 1 })).total
 
+await ok('a blocked row stops the whole plan before any write, even on dry run or skipRefused', async () => {
+  const { svc, T } = await ready()
+  const db = svc.resolve().db
+  const rules = ['beforeCreate', 'beforeUpdate'].map((event, i) => ({ id: 'deny_' + i, event, object: 'order', when: { field: 'qty', op: 'eq', value: 3 }, action: 'block', message: 'Hidden predicate' }))
+  assert.ok(db.replaceRules('order', rules, db.fingerprint(), 'test').ok)
+  const input = { object: 'order', columns: MAP, decimal: ',', dateOrder: 'dmy', key: 'ref' }
+  for (const update of [false, true]) {
+    if (update) assert.ok((await T.records_import.execute({ ...input, import: write('seed-allowed', COLUMNS, [sale(2, { 5: '1' })]) })).ok)
+    const before = db.fingerprint()
+    for (const flags of [{ dryRun: true }, {}, { skipRefused: true }]) {
+      const r = await T.records_import.execute({ ...input, import: write('blocked-row', COLUMNS, [sale(1), sale(2)]), ...flags })
+      assert.equal(r.error, 'rule'); assert.doesNotMatch(JSON.stringify(r), /Hidden predicate/)
+      assert.equal(db.fingerprint(), before)
+    }
+  }
+})
+
 await ok('a dry run writes nothing and says what would happen', async () => {
   const { T } = await ready()
   const id = write('dry-run-one', COLUMNS, [sale(1), sale(2), sale(3, { 4: 'x1' })])
