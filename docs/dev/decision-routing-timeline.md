@@ -73,7 +73,11 @@ Opus 5.6 via Claude Max, separate empty fixture session, Auto off. After explici
 - Host: expose only a planned status, never the request or private reasoning.
 - Client: isolate each conversation and turn, ignore late replies, restore the original label.
 
-### 🧭 Lead — 507 routing checks and 849 theme checks passed · decision-status
+### 🛰️ Claude Code — 1 missing-route regression identified · decision-status
+
+Opus 5.6 via Claude Max proposed the missing-plugin test. Lead reproduced nine 404 requests across two turns and a remount. `a7df6c63` reduced them to one, with a successful retry check after 61 simulated seconds. Unknown sessions return 200 and do not trigger this cooldown. The server already clears the preceding status before admission.
+
+### 🧭 Lead — 507 routing checks and 851 theme checks passed · decision-status
 
 Host `60852ebb`, client `9a2ddc2d`. HTTP verified with Cordis and a test agent. Theme tests include React rendering and simulated turn changes, not live chat acceptance.
 
