@@ -241,7 +241,8 @@ console.log('work strategy independent from model selection')
   check('same message id, separate agents and strategies', a.prompt().includes('creator') && b.prompt().includes('automation'))
   w.reg.routingDecider = 'rules'
   let context
-  mountRouting({ effect: f => f(), on: () => {}, inject: (_, f) => f({ systemPrompt: { context: value => { context = value } } }) }, w.chat)
+  const hooks = new Map()
+  mountRouting({ effect: f => f(), on: (key, fn) => hooks.set(key, fn), inject: (_, f) => f({ systemPrompt: { context: value => { context = value } } }) }, w.chat)
   const first = scoped('first')
   const admission = () => context.text({ agent: first, scope: first })
   check('work context is registered before the first step', admission() === '')
@@ -260,6 +261,30 @@ console.log('work strategy independent from model selection')
   const d = scoped('offline')
   await step(failed, d, [msg('Fix the code and run tests')])
   check('reader failure falls back to local rules', d.prompt().includes('development') && !d.selects.length)
+  const where = hooks.get('kybernos/work-location')()
+  const t = scoped('location')
+  t.visible.push('cloud_computer_task')
+  let ceiling = 'hybrid'
+  t.ctx.bail = (scope, key) => scope === t.ctx && key === 'kybernos/computer-mode' ? () => ceiling : undefined
+  const heavy = 'Build a Monte Carlo simulation with 1000000 iterations'
+  const light = 'Build a dashboard'
+  let serial = 0
+  for (const [request, mode, expected] of [
+    [heavy, 'local', 'local'], [heavy, 'hybrid', 'hybrid'], [heavy, 'cloud', 'cloud'],
+    [light, 'hybrid', 'local'], [light, 'cloud', 'cloud'], ['Crée une application sur mon Mac', 'cloud', 'local'],
+    ['Build a dashboard for this private repo', 'cloud', 'local'], ['Explain this simulation', 'cloud', 'local'],
+    ['Build a dashboard with my IBAN', 'cloud', 'local'], [heavy, 'other', 'local']
+  ]) {
+    ceiling = mode
+    await step(w, t, [{ ...msg(request), source: { kind: 'user' }, id: 'where' + ++serial }])
+    check('manual placement: ' + request + ' / ' + mode, where(t, mode, request) === expected && !t.selects.length, t.prompt())
+    if (expected !== 'local') check('admission names the selected location', t.prompt().toLowerCase().includes('execution: ' + expected))
+  }
+  check('a light or sensitive replacement cannot use a heavy hybrid decision', [light, heavy + ' with password', heavy + ' from this repo'].every(x => where(t, 'hybrid', x) === 'local'))
+  check('a sibling agent cannot inherit authorization', where({}, 'cloud', heavy) === 'local')
+  check('a different heavy job cannot reuse the decision', where(t, 'hybrid', heavy + ' and build another application') === 'local')
+  w.reg.routingPrivateAll = true
+  check('privacy revocation after admission blocks dispatch', where(t, 'cloud', heavy) === 'local')
 }
 
 console.log('standalone Kaby text requests')

@@ -164,6 +164,10 @@ export function createComputerTurn(deps) {
         const initialMode = mode()
         if (typeof computer !== 'string' || !UUID.test(computer)) return { ok: false, error: 'aucun_ordinateur_choisi', hint: 'No cloud computer is chosen: the person picks one in the composer\'s menu.' }
         if (!['hybrid', 'cloud'].includes(initialMode)) throw changed
+        let extras = !!(input.context || input.files?.length || input.team)
+        const allowed = () => !deps.allowed || deps.allowed(exec, initialMode, mission, extras) === true
+        const local = { ok: false, error: 'home_required', hint: 'Keep this request on Home. Do not retry remotely or strip context to bypass the restriction.' }
+        if (!allowed()) return local
         if (typeof deps.paid === 'function') {
           const paid = await deps.paid()
           if (paid !== true) {
@@ -174,7 +178,7 @@ export function createComputerTurn(deps) {
         const model = selectedModel()
         // Synchronous at every outbound boundary: no await between checking and sending.
         const guard = () => {
-          if (signal?.aborted || mode() !== initialMode || deps.target(targetExec) !== computer || deps.token() !== token || selectedModel() !== model) throw changed
+          if (signal?.aborted || mode() !== initialMode || deps.target(targetExec) !== computer || deps.token() !== token || selectedModel() !== model || !allowed()) throw changed
         }
         guard()
         const kaby = await thread(token)
@@ -187,6 +191,8 @@ export function createComputerTurn(deps) {
         if (asked !== null && (teams === undefined || teams === null || !TEAM_ID.test(asked))) return { ok: false, error: 'team_unknown', hint: REFUSALS.team_unknown }
         const teamId = asked !== null ? asked : (teams !== undefined && teams !== null && typeof teams.active === 'function' ? await teams.active(exec) : null)
         if (typeof teamId === 'string' && teams !== undefined && teams !== null) {
+          extras = true
+          if (!allowed()) return local
           const pack = await teams.pack(teamId)
           if (pack.ok !== true) {
             if (asked !== null) return { ok: false, error: pack.error === 'team_unknown' ? 'team_unknown' : 'team_unpackable', hint: REFUSALS[pack.error === 'team_unknown' ? 'team_unknown' : 'team_unpackable'] }
@@ -542,7 +548,7 @@ export const renderTargetPrompt = (target, mode = 'cloud') => {
   if (mode === 'hybrid') {
     return [
       '## How this work runs: hybrid — this machine orchestrates, the cloud computer ' + label + ' takes the heavy subtasks',
-      'The user chose hybrid mode in the composer. Plan, coordinate and assemble the deliverable on this machine with your local tools.',
+      'The user chose hybrid mode in the composer. A per-request Home restriction takes priority. Plan, coordinate and assemble the deliverable on this machine with your local tools.',
       'Hand only a self-contained heavy subtask that truly benefits from the cloud computer to it with the cloud_computer_task tool',
       '(one complete, self-contained mission: the goal, the context it needs, what to return). Keep light work local and check its answer before using it.',
       'If the tool says the computer is still working, tell the user where its answer will show (the tool says it) and do not send that task again; another task may be sent meanwhile.',
@@ -553,7 +559,7 @@ export const renderTargetPrompt = (target, mode = 'cloud') => {
     '## Where this work runs: the cloud computer ' + label,
     'The user chose their Kybernos cloud computer in the composer. Hand the work to it with the cloud_computer_task tool',
     '(one complete, self-contained mission: the goal, the context it needs, what to return) instead of doing it on this machine,',
-    'unless the user says otherwise or the work only touches files on this machine. Report its answer faithfully.',
+    'unless the user says otherwise, a per-request Home restriction applies or the work only touches files on this machine. Report its answer faithfully.',
     'Do not tell the user they can close this Mac until the cloud task is confirmed accepted; if acceptance is not confirmed, say to keep it awake.',
     'If the tool says the computer is still working, tell the user where its answer will show (the tool says it) and do not send that task again; another task may be sent meanwhile.',
     'If it says a budget is used up, say so and stop: do not retry or work around it.',

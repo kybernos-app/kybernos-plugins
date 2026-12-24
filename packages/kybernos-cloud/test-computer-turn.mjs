@@ -39,6 +39,20 @@ const world = (routes, opts = {}) => {
 
 const IDENTITY = { status: 200, body: { kyber_id: KYBER, thread_id: THREAD } }
 assert.deepEqual(computerChoiceOf({ computer_id: COMPUTER, mode: 'invalid' }), { mode: 'local', target: null })
+{
+  const calls = []
+  const turn = createComputerTurn({
+    target: () => COMPUTER, mode: () => 'hybrid', token: () => 'fixture',
+    allowed: (exec, mode, mission, extras) => !extras && mission === 'heavy' && mode === 'hybrid' && exec.agent.id === 'owner',
+    paid: () => { calls.push('paid'); return true }, apiCall: () => { calls.push('network'); return IDENTITY }
+  })
+  for (const input of [{ mission: 'light' }, { mission: 'heavy', files: ['extra'] }, { mission: 'heavy', context: 'extra' }, { mission: 'heavy', team: 'writers' }]) {
+    assert.equal((await turn.run(input, { agent: { id: 'owner' } })).error, 'home_required')
+  }
+  assert.equal((await turn.run({ mission: 'heavy' }, { agent: { id: 'other' } })).error, 'home_required')
+  assert.deepEqual(calls, [])
+  ok('Home restriction precedes plan lookup, thread creation and uploads')
+}
 for (const stage of ['plan', 'identity', 'title', 'pick', 'first file', 'autopilot', 'computer', 'account', 'model']) {
   let mode = 'cloud', target = COMPUTER, token = 'first', model = 'initial'
   const posts = [], uploads = [], withdrawn = []
