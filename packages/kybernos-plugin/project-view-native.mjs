@@ -1,11 +1,9 @@
 // Server-side only. Translate a proposal for a NEW view, never inherit an open demo view or accept a save command.
-import { parseView, proposeView } from './project-view.mjs'
+import { parseView, proposeView, projectStateLabels } from './project-view.mjs'
 
 const columns = { nom: ['title'], statut: ['status', 'health'], budget: ['budget', 'currency'], progress: ['progress'] }
-const states = new Map([
-  ['En bonne voie', ['health', 'on_track']], ['À risque', ['health', 'at_risk']], ['Bloqué', ['health', 'blocked']],
-  ['En cours', ['status', 'in_progress']], ['Fini', ['status', 'done']]
-])
+const axes = { on_track: 'health', at_risk: 'health', blocked: 'health', in_progress: 'status', done: 'status' }
+const states = new Map(Object.entries(axes).map(([v, k]) => [projectStateLabels[v], [k, v]]))
 
 export function projectViewSpec (raw) {
   const p = parseView(raw, 'Projets')

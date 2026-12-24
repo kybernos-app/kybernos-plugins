@@ -8,6 +8,7 @@
 import { randomBytes } from 'node:crypto'
 import { fold, isPlain, normalizeValue, normalizeView, queryRecords, sameJson } from '../core/index.mjs'
 import { PROJECT_RULES } from './project-rules.mjs'
+import { projectApproval, isPerson } from './project-approval.mjs'
 import { PROJECT, PROJECTS_MODULE, projectsManifest } from './projects.mjs'
 
 const VERSION = '1.1.0'
@@ -71,18 +72,32 @@ function comparableBudgets (records, { flt, sorts }, fields) {
 }
 
 /** Everything a view needs to be shown or saved, read from the base as it is now: `{ ok: true, view, native, ids }`. */
-function evaluate (db, given) {
+function evaluate (db, given, existingId) {
   const table = officialTable(db)
   if (!table) return denied('unsupported-schema')
   const native = nativeView(given, table)
   if (!native) return denied('invalid-view')
-  if (db.listViews(PROJECT).some(v => caseless(v.name) === caseless(native.name))) return denied('name-taken')
+  if (db.listViews(PROJECT).some(v => v.id !== existingId && caseless(v.name) === caseless(native.name))) return denied('name-taken')
   if (db.count(PROJECT) > MAX_RECORDS) return denied('too-many-records')
   const records = db.list(PROJECT)
   if (!comparableBudgets(records, native.state, table.fields)) return denied('mixed-currencies')
   const ids = queryRecords(records, { fields: table.fields, flt: native.state.flt, sorts: native.state.sorts }, {}).map(r => r.id)
   const columns = table.fields.map(f => f.key).filter(k => given.columns.includes(k))
   return { ok: true, view: { name: native.name, kind: native.kind, columns, filter: native.state.flt, sorts: native.state.sorts }, native, ids }
+}
+
+// Only list views that round-trip without dropping a field, cover, filter or other setting.
+function compatible (db) {
+  const table = officialTable(db)
+  if (!table) return null
+  const result = new Map()
+  for (const { id, ...native } of db.listViews(PROJECT)) {
+    const { name, kind, state } = native
+    const columns = table.fields.map(f => f.key).filter(k => !state.hidden.includes(k))
+    const view = { name, kind, columns, filter: state.flt, sorts: state.sorts }
+    if (sameJson(nativeView(view, table), native)) result.set(id, view)
+  }
+  return result
 }
 
 export function makeProjectViews ({ db, authorize, now = Date.now }) {
@@ -93,10 +108,13 @@ export function makeProjectViews ({ db, authorize, now = Date.now }) {
     if (typeof result?.then === 'function') { Promise.resolve(result).catch(() => {}); return false }
     return result === true
   }
+  const reset = actor => {
+    for (const [k, item] of pending) if (item.actor === actor) pending.delete(k)
+  }
   const preview = guarded(({ actor, view }) => {
     if (!allowed(actor)) return denied('forbidden')
     // A new simulation replaces the previous one, even when it is refused.
-    for (const [k, item] of pending) if (item.actor === actor) pending.delete(k)
+    reset(actor)
     const expected = db.fingerprint()
     const result = evaluate(db, structuredClone(view))
     if (!result.ok) return result
@@ -135,5 +153,60 @@ export function makeProjectViews ({ db, authorize, now = Date.now }) {
     // The store refuses with a `code` (a nested transaction).
     return saved.ok ? saved : denied(saved.error || saved.code || 'unavailable')
   })
-  return Object.freeze({ preview, cancel, confirm })
+  const open = guarded(({ actor, id }) => {
+    if (!allowed(actor)) return denied('forbidden')
+    const expected = db.fingerprint()
+    const spec = compatible(db)?.get(id)
+    if (!spec) return denied('invalid-view')
+    const result = evaluate(db, spec, id)
+    if (!result.ok) return result
+    if (db.fingerprint() !== expected) return denied('changed')
+    return { ok: true, view: result.view, ids: result.ids }
+  })
+  return Object.freeze({ preview, cancel, confirm, open, reset })
+}
+
+// The host supplies the model port, never the body. The browser has no operation to submit a view definition.
+export function projectViewSession (ports) {
+  const { actorOf, openBase } = projectApproval(ports)
+  const running = new Map()
+  let base, service
+  function authorized (actor) {
+    if (!isPerson(actor) || actorOf(actor)?.role !== 'owner') return null
+    const db = openBase()
+    if (!db || !officialTable(db)) return null
+    if (base !== db) {
+      base = db
+      service = makeProjectViews({ db, authorize: q => actorOf(q.actor)?.role === 'owner' && openBase() === db })
+    }
+    return service
+  }
+  const capabilities = actor => {
+    if (!authorized(actor)) return {}
+    return { viewSuggestions: true, savedViews: [...compatible(base)].map(([id, v]) => ({ id, name: v.name })) }
+  }
+  async function preview ({ actor, text, signal }) {
+    const door = authorized(actor)
+    if (!door) return denied('forbidden')
+    if (typeof text !== 'string' || !text.trim() || text.length > 700) return denied('invalid')
+    if (signal.aborted) return denied('aborted')
+    if (running.has(actor)) return denied('busy')
+    door.reset(actor)
+    const release = () => { if (running.get(actor) === signal) running.delete(actor) }
+    running.set(actor, signal); signal.addEventListener('abort', release, { once: true })
+    try {
+      const result = await ports.propose({ text: text.trim(), signal })
+      if (signal.aborted) return denied('aborted')
+      if (authorized(actor) !== door) return denied('forbidden')
+      if (result?.ok !== true) return denied(['unsupported', 'timeout', 'no-model', 'no-router'].includes(result?.error) ? result.error : 'failed')
+      return door.preview({ actor, view: result.view })
+    } catch { return denied('failed') } finally { signal.removeEventListener('abort', release); release() }
+  }
+  return { capabilities, preview,
+    open: q => authorized(q.actor)?.open(q) ?? denied('forbidden'),
+    cancel: q => service?.cancel(q) ?? denied('expired'),
+    confirm (q) {
+      const result = service?.confirm(q) ?? denied('expired')
+      return result.ok ? { ok: true, id: result.view.id } : result
+    } }
 }

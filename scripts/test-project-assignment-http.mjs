@@ -19,6 +19,39 @@ const editPath = '/kybernos-db/project-edit'
 const create = { action: 'preview', object: 'project', op: 'create', values: { title: 'Launch', progress: 0 } }
 const approval = token => ({ action: 'confirm', token, confirm: true })
 
+test('Owner-only suggestions through Gate: no model access for readers, no supplied patch, exact reopen', unix, async t => {
+  const { proposeProjectView } = await import('../packages/kybernos-plugin/project-view-native.mjs')
+  const requests = []
+  const propose = opts => {
+    requests.push(Object.keys(opts).sort())
+    return proposeProjectView({ ...opts, selectModel: () => ({ provider: 'fake', model: 'fake' }), llm: { async * stream () {
+      yield { type: 'text-delta', text: JSON.stringify({ name: 'Risk', mode: 5, filters: [['statut', '=', 'À risque']], sort: [['budget', -1]] }) }
+    } } })
+  }
+  const lab = await projectLab(true, false, false, false, false, propose); t.after(lab.close)
+  const endpoint = '/kybernos-db/project-views'
+  const owner = await session(lab, 'owner', endpoint), reader = await session(lab, 'reader', endpoint)
+  const send = async (input, who = owner) => (await who.post(input)).json()
+  const ask = { action: 'preview', text: 'Budget' }
+  const data = await owner.read()
+  assert.equal(data.viewSuggestions, true); assert.deepEqual(data.savedViews, [])
+  assert.equal((await reader.read()).viewSuggestions, undefined)
+  for (const extra of [{ actor: 'owner' }, { view: {} }, { model: 'other' }, { text: 'a'.repeat(701) }]) assert.equal((await send({ ...ask, ...extra })).ok, false)
+  assert.equal((await send(ask, reader)).ok, false); assert.deepEqual(requests, [])
+  const a = await send(ask); assert.equal(a.ok, true, a.error)
+  assert.deepEqual(requests, [['signal', 'text']]); assert.deepEqual(a.ids.map(id => data.projects.find(p => p.id === id).values.budget), [24000, 17293])
+  assert.ok((await send({ action: 'cancel', token: a.token })).ok); assert.equal((await send(approval(a.token))).ok, false)
+  const b = await send(ask); lab.access.allowed = false
+  assert.equal((await send(approval(b.token))).ok, false); lab.access.allowed = true
+  assert.equal((await send(approval(b.token))).ok, false)
+  const c = await send(ask); const saved = await send(approval(c.token))
+  assert.ok(saved.id, saved.error); assert.equal((await send(approval(c.token))).ok, false)
+  assert.deepEqual((await owner.read()).savedViews, [{ id: saved.id, name: 'Risk' }])
+  const open = { action: 'open', id: saved.id }
+  assert.deepEqual(await send(open), { ok: true, view: a.view, ids: a.ids })
+  assert.equal((await send(open, reader)).ok, false); lab.revokeOwner(); assert.equal((await send(open)).ok, false)
+})
+
 test('Only visible form hints cross Gate; previews enforce the resulting row and catalogue version', unix, async t => {
   const lab = await projectLab(true, true, true, false, true); t.after(lab.close)
   const edits = await session(lab, 'owner', editPath); const assignments = await session(lab, 'owner')

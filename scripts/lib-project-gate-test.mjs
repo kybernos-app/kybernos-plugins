@@ -18,7 +18,7 @@ import { sessionSource } from '../packages/kybernos-db/session-guard.mjs'
 const ok = r => { assert.equal(r.ok, true, JSON.stringify(r)); return r }
 const person = role => 'fixture-' + role
 const random = () => randomBytes(24).toString('base64url')
-export async function projectLab (enabled = true, withAssignments = false, withEdits = false, withCustomers = false, withRules = false) {
+export async function projectLab (enabled = true, withAssignments = false, withEdits = false, withCustomers = false, withRules = false, propose) {
   const root = mkdtempSync(join(tmpdir(), 'kb-project-gate-'))
   const home = join(root, 'home')
   const file = join(root, 'policy.json')
@@ -42,6 +42,7 @@ export async function projectLab (enabled = true, withAssignments = false, withE
       const project = ok(store.create('project', { title, status, health, progress, budget, currency: 'EUR' }, 'test')).record.id
       ok(store.create('project_task', { title: 'Revue du dossier', project, status: status === 'done' ? 'done' : 'todo', due_date: '2027-01-21' }, 'test'))
     }
+    if (propose) ok(store.create('project', { title: 'Studio Atlas', status: 'planned', health: 'at_risk', progress: 5, budget: 24000, currency: 'EUR' }, 'test'))
     const contacts = withCustomers ? ['Studio Azur', 'Maison Alba', 'Maison Alba', 'Not listed'].map(name => ok(store.create('contact', { name }, 'test')).record.id) : []
     if (withRules) {
       const rule = (id, event, field, value, message, object = 'project') => ({ id, object, event, action: event.startsWith('before') ? 'block' : 'hint', when: { field, op: 'eq', value }, message })
@@ -81,7 +82,8 @@ export async function projectLab (enabled = true, withAssignments = false, withE
       lookupMember: q => ({ ...q, status: access.active && people.slice(0, 2).some(p => p.id === q.id) ? 'active' : 'revoked' }),
       listPeople: () => access.visible ? people : [],
     } : undefined
-    apply({ get: k => k === 'webServer' ? main : undefined, inject () {}, on () {}, effect: fn => dispose.push(fn()) }, { home, delays: [], migrate: false, projectRead: { server, db, file, view: true, assignment, edit } })
+    const views = propose ? { ...rights, propose } : undefined
+    apply({ get: k => k === 'webServer' ? main : undefined, inject () {}, on () {}, effect: fn => dispose.push(fn()) }, { home, delays: [], migrate: false, projectRead: { server, db, file, view: true, assignment, edit, views } })
     const seen = []
     const upstream = await listen((req, res) => {
       seen.push([req.url, Boolean(req.headers['x-kybernos-person'])])
@@ -109,6 +111,12 @@ export async function projectLab (enabled = true, withAssignments = false, withE
     return { origin, seen, close, access, revoke: () => policy('revoked'), revokeOwner: () => policy('active', 'revoked'), disableRules () {
       const again = makeService({ dir: dbsDir(home) })
       try { const base = ok(again.byId(db)).db; ok(base.replaceRules('project', [], base.fingerprint(), 'test')) } finally { again.close() }
+    }, viewState () {
+      const again = makeService({ dir: dbsDir(home) })
+      try {
+        const base = ok(again.byId(db)).db
+        return { views: base.listViews('project'), records: base.list('project') }
+      } finally { again.close() }
     }, changes () {
       const again = makeService({ dir: dbsDir(home) })
       try { return ok(again.byId(db)).db.journal().filter(o => o.kind === 'update').length } finally { again.close() }

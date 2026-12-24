@@ -797,6 +797,118 @@ h2 {
   white-space: pre-wrap;
 }
 
+/* ── Views: the saved ones and the button that asks Kaby for one, the request, its preview, then the view itself ── */
+:where([data-project-view]) .prjsv-bar {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-width: 0;
+}
+
+:where([data-project-view]) .prjsv-text {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 96px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+  /* the header stays over the top of the page */
+  scroll-margin: 96px 0 12px;
+}
+
+:where([data-project-view]) .prjsv-text:disabled {
+  opacity: 0.5;
+}
+
+:where([data-project-view]) .prjsv-said,
+:where([data-project-view]) .prjsv-shared {
+  padding: 8px 11px;
+  border-left: 3px solid var(--blue);
+  border-radius: 8px;
+  background: var(--soft);
+  overflow-wrap: anywhere;
+}
+
+:where([data-project-view]) .prjsv-said {
+  border-left-color: var(--gold);
+}
+
+:where([data-project-view]) .prjsv-lines {
+  margin: 0;
+  padding-left: 18px;
+}
+
+:where([data-project-view]) .prjsv-projects {
+  max-height: 320px;
+  margin: 0;
+  padding: 4px 12px 4px 40px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow-y: auto;
+}
+
+:where([data-project-view]) .prjsv-projects > li {
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+
+:where([data-project-view]) .prjsv-projects > li + li {
+  border-top: 1px solid var(--line);
+}
+
+:where([data-project-view]) .prjsv-project {
+  font-weight: 550;
+}
+
+:where([data-project-view]) .prjsv-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 5px;
+}
+
+:where([data-project-view]) .prjsv-facts > div {
+  min-width: 0;
+}
+
+:where([data-project-view]) .prjsv-facts dt {
+  color: var(--mut);
+  font-size: 12px;
+}
+
+:where([data-project-view]) .prjsv-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  margin-bottom: 10px;
+}
+
+:where([data-project-view]) .prjsv-name {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+:where([data-project-view]) .prjsv-rules {
+  margin-bottom: 14px;
+  font-size: 13px;
+}
+
+:where([data-project-view]) .prjsv-rules dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* ── Nothing to show: loading, refusal, no match ── */
 :where([data-project-view]) .empty {
   max-width: 460px;
@@ -857,7 +969,8 @@ h2 {
   :where([data-project-view]) .search input,
   .prjas-select,
   .prjed-input,
-  .prjvw-select {
+  .prjvw-select,
+  :where([data-project-view]) .prjsv-text {
     font-size: 16px;
   }
 
@@ -899,6 +1012,16 @@ h2 {
 
   .prjvw-reset {
     min-height: 42px;
+  }
+
+  /* the saved views on one line, the button under them */
+  :where([data-project-view]) .prjsv-pick,
+  :where([data-project-view]) .prjsv-ask {
+    flex: 1 0 100%;
+  }
+
+  :where([data-project-view]) .prjsv-projects {
+    padding: 4px 10px 4px 34px;
   }
 
   .prjed-panel {

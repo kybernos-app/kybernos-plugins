@@ -2,8 +2,13 @@
 import { askModel } from './onboarding-assist.mjs'
 
 const common = ['nom', 'statut', 'date', 'id']
+// The demo's single state column has a French wire vocabulary shared with the native adapter.
+const labels = {
+  fr: { on_track: 'En bonne voie', at_risk: 'À risque', in_progress: 'En cours', done: 'Fini', blocked: 'Bloqué' }
+}
+export const projectStateLabels = Object.freeze(labels.fr)
 const schemas = {
-  Projets: { fields: [...common, 'budget', 'progress'], states: ['En bonne voie', 'À risque', 'En cours', 'Fini', 'Bloqué'] },
+  Projets: { fields: [...common, 'budget', 'progress'], states: Object.values(projectStateLabels) },
   Tâches: { fields: [...common, 'projet'], states: ['À faire', 'En cours', 'Attend ton avis', 'Bloqué', 'Fini'] }
 }
 const text = (x, max) => typeof x === 'string' && x.trim() !== '' && x.length <= max

@@ -85,6 +85,19 @@ test('Cancel, replace, revoke, expire, nested transaction and stale state cannot
   assert.equal(db.listViews('project').length, 2)
 })
 
+test('Opening a saved suggestion recomputes membership, order and currency scope', t => {
+  const { views, preview, confirm, ids, door } = fixture(t)
+  const id = ok(confirm(ok(preview()).token)).view.id
+  const open = () => views.open({ actor, id })
+  assert.deepEqual(ok(open()).ids, [ids[2], ids[0]])
+  ok(door.update(ids[0], { budget: 20000 }))
+  assert.deepEqual(ok(open()).ids, [ids[0], ids[2]])
+  ok(door.update(ids[1], { health: 'at_risk' }))
+  assert.equal(open().error, 'mixed-currencies')
+  ok(door.update(ids[1], { currency: 'EUR' }))
+  assert.deepEqual(ok(open()).ids, [ids[1], ids[0], ids[2]])
+})
+
 test('Reject foreign keys, authority by promise, duplicate sorts and unlabelled amounts', t => {
   const { db, preview } = fixture(t)
   for (const bad of [{ id: 'existing' }, { owner: 'me' }, { fav: true }, { columns: ['title', 'budget'] }, { columns: ['title', 'customer'] }, { sorts: [...spec().sorts, ...spec().sorts] }]) assert.equal(preview({ ...spec(), ...bad }).error, 'invalid-view')

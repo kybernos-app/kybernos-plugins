@@ -4,6 +4,8 @@
 // With `edits`, it also offers the forms that create or change a project and its tasks, limited to the fields named there. The customer of a project also needs `customers`, the ones the person may choose.
 // Such a change is previewed by the server, then confirmed by hand (POST /kybernos-db/project-assignment or /kybernos-db/project-edit). There is one at a time. No request is ever sent twice, and the page reads everything again after a change or a refusal.
 // With `hints`, a form also shows what the declared rules say about its fields. They are advice only: they send nothing, change nothing and never prevent a preview.
+// With `viewSuggestions` and `savedViews`, the person may also ask Kaby for a new view of the projects, previewed then confirmed the same way (POST /kybernos-db/project-views), and open the saved ones.
+// An open view shows the columns and the order given by the server: the search, the filters and the sort of the page never apply to it.
 //
 // A field absent from a record is a field the person may not see or that has no value: its label is not shown either. No total and no cost is computed, and no currency is assumed.
 // The data lives in memory only, and is dropped before each reload, on any refusal and when the page is left. Every value reaches the page as a text node.
@@ -13,7 +15,10 @@ import { evaluateRules } from '/project-core/rules.mjs'
 const ENDPOINT = '/kybernos-db/projects'
 const ASSIGN_ENDPOINT = '/kybernos-db/project-assignment'
 const EDIT_ENDPOINT = '/kybernos-db/project-edit'
+const VIEW_ENDPOINT = '/kybernos-db/project-views'
 const TIMEOUT_MS = 20000
+/** Kaby has to think before a view can be previewed. The person can stop it at any time. */
+const SUGGEST_TIMEOUT_MS = 35000
 /** The longest delay setTimeout takes: a longer one would fire at once. */
 const MAX_DELAY_MS = 2 ** 31 - 1
 
@@ -47,12 +52,16 @@ const OPTIONS = {
   project_task: { status: ['todo', 'in_progress', 'done'] },
 }
 const NUMERIC = ['progress', 'budget']
+/** What a suggested or saved view may show, filter and sort (modules/project-views.mjs). */
+const VIEW_KEYS = ['title', 'health', 'status', 'progress', 'budget', 'currency']
+const VIEW_KINDS = ['table', 'cards']
+const MAX_REQUEST = 700
 
 const TEXT = {
   en: {
     title: 'Projects', refresh: 'Refresh', back: 'Projects', backLabel: 'Back to projects', search: 'Search…', searchLabel: 'Search projects', loading: 'Loading projects…',
     fields: {
-      title: 'Name', status: 'Status', health: 'Health', progress: 'Progress', budget: 'Budget', start_date: 'Start', end_date: 'End', customer: 'Customer (ID)', responsible: 'Person in charge (ID)',
+      title: 'Name', status: 'Status', health: 'Health', progress: 'Progress', budget: 'Budget', currency: 'Currency', start_date: 'Start', end_date: 'End', customer: 'Customer (ID)', responsible: 'Person in charge (ID)',
       id: 'Project ID', due_date: 'Due', assignee: 'Assigned to (ID)',
     },
     untitled: 'Untitled', noTitle: 'Name not provided', unreadable: 'Unreadable value', noCurrency: 'currency not provided',
@@ -90,7 +99,7 @@ const TEXT = {
       open: { project: { create: 'New project', update: 'Edit project' }, project_task: { create: 'New task', update: 'Edit' } },
       titles: { project: { create: 'New project', update: 'Edit project' }, project_task: { create: 'New task', update: 'Edit task' } },
       openLabel: (action, title) => `${action}: ${title}`,
-      fields: { progress: 'Progress (%)', currency: 'Currency', project: 'Project', customer: 'Customer' },
+      fields: { progress: 'Progress (%)', project: 'Project', customer: 'Customer' },
       required: (label) => `${label} (required)`, parent: (title) => `Project: ${title}`, empty: 'Empty', noCustomer: 'No customer', amend: 'Back to the form',
       hints: 'Hints', unchanged: 'No field has changed.',
       invalid: { title: 'Enter a name.', number: 'Enter a number, such as 1250.50, or leave the field empty.', date: 'Enter a full date, or leave the field empty.',
@@ -101,6 +110,41 @@ const TEXT = {
       noPreview: ['Preview unavailable', 'Nothing was saved. The page was read again.'],
       notCancelled: ['Cancellation not acknowledged', 'You did not confirm the change, so it was not saved. The page was read again.'],
     },
+    // completes and replaces the wording of `assign`
+    suggest: {
+      open: 'Ask Kaby for a view', title: 'New view with Kaby', pick: 'Saved view', all: 'All projects', back: 'Back to all projects',
+      request: 'Describe the view you want', example: 'Example: blocked projects as cards, highest progress first, with their budget.',
+      sent: 'Only this request and the structure of the table (its fields and their choices) are sent to Kaby. The content of your projects is not.',
+      shared: 'This view will be shared with the people who use this base. It does not become the default view, and no project is changed.',
+      preview: 'Prepare the view', stop: 'Stop', confirm: 'Create the view', amend: 'Change the request',
+      previewing: 'Kaby is preparing the view…', stopped: 'Preparation stopped. Nothing was saved.', confirming: 'Creating the view…', cancelled: 'View cancelled.',
+      check: 'Nothing is saved yet. Check the view, then create it if it suits you.',
+      parts: { request: 'Your request', name: 'Name', kind: 'Format', columns: 'Columns', filter: 'Criteria', sorts: 'Sort', count: 'Result' },
+      kinds: { table: 'List', cards: 'Cards' }, dirs: { asc: 'ascending', desc: 'descending' }, colon: ': ',
+      noFilter: 'None: every project', every: 'All of these must be met:', projects: 'Projects, in the order of the view',
+      nothing: ['No match', 'No project meets the criteria of this view for now.'],
+      saved: ['View created', 'It is now among the saved views.'],
+      notOpened: 'View not opened', savedNotOpened: 'View created, but not opened',
+      refused: 'View not created', nothingSaved: 'Nothing was saved.',
+      unknown: ['Result unknown', 'No clear answer came back: the view may have been created. The page was read again, look for it among the saved views before you start over.'],
+      noPreview: ['Preview unavailable', 'No usable answer came back. Nothing was saved.'],
+      notCancelled: ['Cancellation not acknowledged', 'You did not confirm the view, so it was not created. The page was read again.'],
+      reasons: {
+        forbidden: 'Your session does not allow it.',
+        unavailable: 'The service did not answer correctly. Try again later.',
+        busy: 'Too many previews are under way. Try again later.',
+        expired: 'The preview has expired.',
+        changed: 'The projects or the views changed in the meantime.',
+        gone: 'This view no longer exists, or it can no longer be shown here.',
+        mismatch: 'The answer could not be read, or does not match the projects received.',
+        'mixed-currencies': 'The budgets involved are not all in one known currency, so they cannot be compared. Limit the view to a single currency.',
+        'name-taken': 'Another view already has this name. Ask for a different one.',
+        'invalid-view': 'The view does not fit what can be shown here. Describe it differently.',
+        'too-many-records': 'This base has too many projects for this feature.',
+        'unsupported-schema': 'The projects table is no longer the original one, which this feature needs.',
+        other: 'The request was not accepted.',
+      },
+    },
     errors: {
       forbidden: ['Access denied', 'Your session does not give access to projects. Check that you are signed in.'],
       unavailable: ['Projects unavailable', 'The project base is not available right now.'],
@@ -110,7 +154,7 @@ const TEXT = {
   fr: {
     title: 'Projets', refresh: 'Actualiser', back: 'Projets', backLabel: 'Retour aux projets', search: 'Rechercher…', searchLabel: 'Rechercher un projet', loading: 'Chargement des projets…',
     fields: {
-      title: 'Nom', status: 'Statut', health: 'Santé', progress: 'Avancement', budget: 'Budget', start_date: 'Début', end_date: 'Fin', customer: 'Client (identifiant)', responsible: 'Responsable (identifiant)',
+      title: 'Nom', status: 'Statut', health: 'Santé', progress: 'Avancement', budget: 'Budget', currency: 'Devise', start_date: 'Début', end_date: 'Fin', customer: 'Client (identifiant)', responsible: 'Responsable (identifiant)',
       id: 'Identifiant du projet', due_date: 'Échéance', assignee: 'Attribuée à (identifiant)',
     },
     untitled: 'Sans titre', noTitle: 'Nom non communiqué', unreadable: 'Valeur illisible', noCurrency: 'devise non communiquée',
@@ -147,7 +191,7 @@ const TEXT = {
       open: { project: { create: 'Nouveau projet', update: 'Modifier le projet' }, project_task: { create: 'Nouvelle tâche', update: 'Modifier' } },
       titles: { project: { create: 'Nouveau projet', update: 'Modifier le projet' }, project_task: { create: 'Nouvelle tâche', update: 'Modifier la tâche' } },
       openLabel: (action, title) => `${action} : ${title}`,
-      fields: { progress: 'Avancement (%)', currency: 'Devise', project: 'Projet', customer: 'Client' },
+      fields: { progress: 'Avancement (%)', project: 'Projet', customer: 'Client' },
       required: (label) => `${label} (obligatoire)`, parent: (title) => `Projet : ${title}`, empty: 'Vide', noCustomer: 'Aucun client', amend: 'Revenir au formulaire',
       hints: 'Aides', unchanged: 'Aucun champ n’a changé.',
       invalid: { title: 'Saisis un nom.', number: 'Saisis un nombre, par exemple 1250,50, ou laisse le champ vide.', date: 'Saisis une date complète, ou laisse le champ vide.',
@@ -157,6 +201,40 @@ const TEXT = {
       unknown: ['Résultat inconnu', 'Aucune réponse claire n’est revenue : le changement a peut-être été enregistré. La page a été relue, vérifie-la avant de recommencer.'],
       noPreview: ['Aperçu indisponible', 'Rien n’a été enregistré. La page a été relue.'],
       notCancelled: ['Annulation sans accusé de réception', 'Tu n’as pas confirmé le changement, il n’a donc pas été enregistré. La page a été relue.'],
+    },
+    suggest: {
+      open: 'Demander une vue à Kaby', title: 'Nouvelle vue avec Kaby', pick: 'Vue enregistrée', all: 'Tous les projets', back: 'Retour à tous les projets',
+      request: 'Décris la vue que tu veux', example: 'Exemple : les projets bloqués en cartes, les plus avancés d’abord, avec leur budget.',
+      sent: 'Seules cette consigne et la structure de la table (ses champs et leurs choix) sont transmises à Kaby. Le contenu de tes projets ne l’est pas.',
+      shared: 'Cette vue sera partagée avec les personnes qui utilisent cette base. Elle ne devient pas la vue par défaut, et aucun projet n’est modifié.',
+      preview: 'Préparer la vue', stop: 'Arrêter', confirm: 'Créer la vue', amend: 'Modifier la consigne',
+      previewing: 'Kaby prépare la vue…', stopped: 'Préparation arrêtée. Rien n’a été enregistré.', confirming: 'Création de la vue…', cancelled: 'Vue annulée.',
+      check: 'Rien n’est encore enregistré. Vérifie la vue, puis crée-la si elle te convient.',
+      parts: { request: 'Ta consigne', name: 'Nom', kind: 'Format', columns: 'Colonnes', filter: 'Critères', sorts: 'Tri', count: 'Résultat' },
+      kinds: { table: 'Liste', cards: 'Cartes' }, dirs: { asc: 'croissant', desc: 'décroissant' }, colon: ' : ',
+      noFilter: 'Aucun : tous les projets', every: 'Tous doivent être remplis :', projects: 'Projets, dans l’ordre de la vue',
+      nothing: ['Aucun résultat', 'Aucun projet ne remplit les critères de cette vue pour le moment.'],
+      saved: ['Vue créée', 'Elle est maintenant parmi les vues enregistrées.'],
+      notOpened: 'Vue non ouverte', savedNotOpened: 'Vue créée, mais pas ouverte',
+      refused: 'Vue non créée', nothingSaved: 'Rien n’a été enregistré.',
+      unknown: ['Résultat inconnu', 'Aucune réponse claire n’est revenue : la vue a peut-être été créée. La page a été relue, cherche-la parmi les vues enregistrées avant de recommencer.'],
+      noPreview: ['Aperçu indisponible', 'Aucune réponse utilisable n’est revenue. Rien n’a été enregistré.'],
+      notCancelled: ['Annulation sans accusé de réception', 'Tu n’as pas confirmé la vue, elle n’a donc pas été créée. La page a été relue.'],
+      reasons: {
+        forbidden: 'Ta session ne le permet pas.',
+        unavailable: 'Le service n’a pas répondu correctement. Réessaie plus tard.',
+        busy: 'Trop d’aperçus sont en cours. Réessaie plus tard.',
+        expired: 'L’aperçu a expiré.',
+        changed: 'Les projets ou les vues ont changé entre-temps.',
+        gone: 'Cette vue n’existe plus, ou ne peut plus être affichée ici.',
+        mismatch: 'La réponse n’a pas pu être lue, ou ne correspond pas aux projets reçus.',
+        'mixed-currencies': 'Les budgets concernés ne sont pas tous dans une même devise connue : ils ne peuvent pas être comparés. Limite la vue à une seule devise.',
+        'name-taken': 'Une autre vue porte déjà ce nom. Demandes-en un différent.',
+        'invalid-view': 'La vue ne correspond pas à ce qui peut être affiché ici. Décris-la autrement.',
+        'too-many-records': 'Cette base contient trop de projets pour cette fonction.',
+        'unsupported-schema': 'La table des projets n’est plus celle d’origine, dont cette fonction a besoin.',
+        other: 'La demande n’a pas été acceptée.',
+      },
     },
     errors: {
       forbidden: ['Accès refusé', 'Ta session ne donne pas accès aux projets. Vérifie que tu es connecté.'],
@@ -201,8 +279,10 @@ const ui = Object.fromEntries(['back', 'back-label', 'title', 'count', 'refresh'
 
 /** 'idle' (page left), 'loading', 'ready', or the name of a refusal in `t.errors`. */
 let phase = 'idle'
-/** `{ projects, tasks, truncated, published, assignments, edits, customers, hints }` while `phase` is 'ready', else null. `assignments` is null when nobody can be assigned, `customers` when no customer can be chosen, each of `hints` when its form has no rule, and the lists of `edits` are empty when nothing can be edited. */
+/** `{ projects, tasks, truncated, published, assignments, edits, customers, hints, views }` while `phase` is 'ready', else null. `assignments` is null when nobody can be assigned, `customers` when no customer can be chosen, `views` when no view can be asked for nor opened, each of `hints` when its form has no rule, and the lists of `edits` are empty when nothing can be edited. */
 let data = null
+/** The saved view that is open, `{ id, view, ids }`, or null for all the projects. It only goes with the `data` it was opened on. */
+let shown = null
 /** The id of the open project, or null for the list. */
 let selected = null
 let query = ''
@@ -214,8 +294,8 @@ let filters = noFilters()
 let ticket = 0
 let controller = null
 /**
- * The change under way, or null: `{ kind, step, id, preview, expired, timer }`, with `{ field, current, choice }` when `kind` is ASSIGN and `{ object, op, record, project, keys, draft, inputs, loaded }` when it is EDIT (`loaded`: the ids of the rules that applied when the form opened).
- * `step` is 'pick', 'previewing', 'preview', 'confirming' or 'cancelling'; `preview` holds the server's token only during the last three.
+ * The change under way, or null: `{ kind, step, id, preview, expired, timer }`, with `{ field, current, choice }` when `kind` is ASSIGN, `{ object, op, record, project, keys, draft, inputs, loaded }` when it is EDIT (`loaded`: the ids of the rules that applied when the form opened) and `{ text, said }` when it is VIEW (`said`: why there is no preview, or null).
+ * `step` is 'pick', 'previewing', 'preview', 'confirming' or 'cancelling'; `preview` holds the server's token only during the last three, and for a view as soon as it is received.
  */
 let change = null
 /** What the last change came to, `[tone, [title, text]]`, or null. It never names anyone. */
@@ -260,10 +340,30 @@ function acceptHints (value) {
   return Object.fromEntries(Object.keys(EDITABLE).map((key) => [key, hintsFor(key)]))
 }
 
+/** The saved views that can be opened, `[{ id, name }]`, or null, which offers neither to open one nor to ask for one. */
+function acceptViews (suggestions, value) {
+  if (suggestions !== true || !Array.isArray(value)) return null
+  if (!value.every((v) => isPlain(v) && typeof v.id === 'string' && !isBlank(v.id) && typeof v.name === 'string')) return null
+  return value.map(({ id, name }) => ({ id, name }))
+}
+
 /** The answer cut down to what the page knows, or null when it does not have the expected shape: a wrong answer is never shown in part. */
-function accept ({ projects, tasks, truncated, published, assignments, edits, customers, hints }) {
+function accept ({ projects, tasks, truncated, published, assignments, edits, customers, hints, viewSuggestions, savedViews }) {
   if (!isRows(projects) || !(tasks === null || isRows(tasks)) || typeof truncated !== 'boolean' || typeof published !== 'boolean') return null
-  return { projects: projects.map((p) => pick(p, PROJECT_KEYS)), tasks: tasks && tasks.map((r) => pick(r, TASK_KEYS)), truncated, published, assignments: acceptAssignments(assignments), edits: acceptEdits(edits), customers: acceptCustomers(customers), hints: acceptHints(hints) }
+  return { projects: projects.map((p) => pick(p, PROJECT_KEYS)), tasks: tasks && tasks.map((r) => pick(r, TASK_KEYS)), truncated, published, assignments: acceptAssignments(assignments), edits: acceptEdits(edits), customers: acceptCustomers(customers), hints: acceptHints(hints), views: acceptViews(viewSuggestions, savedViews) }
+}
+
+/** A view and its projects, `{ view, ids }`, or null when anything in it could not be shown exactly as the server means it. */
+function acceptView ({ view, ids }, projects) {
+  if (!isPlain(view) || typeof view.name !== 'string' || isBlank(view.name) || !VIEW_KINDS.includes(view.kind)) return null
+  const { name, kind, columns, filter, sorts } = view
+  if (!Array.isArray(columns) || !columns.includes('title') || !columns.every((k) => VIEW_KEYS.includes(k)) || new Set(columns).size !== columns.length) return null
+  const isCondition = (c) => isPlain(c) && VIEW_KEYS.includes(c.k) && (NUMERIC.includes(c.k) ? c.op === 'eq' && isNumber(c.v) : c.op === 'is' && typeof c.v === 'string')
+  if (!isPlain(filter) || filter.conj !== 'and' || !Array.isArray(filter.items) || !filter.items.every(isCondition)) return null
+  if (!Array.isArray(sorts) || !sorts.every((s) => isPlain(s) && VIEW_KEYS.includes(s.k) && ['asc', 'desc'].includes(s.dir))) return null
+  const known = new Set(projects.map((p) => p.id))
+  if (!Array.isArray(ids) || !ids.every((id) => known.has(id)) || new Set(ids).size !== ids.length) return null
+  return { view: { name, kind, columns, filter, sorts }, ids }
 }
 
 async function outcomeOf (response) {
@@ -285,6 +385,7 @@ function drop () {
   controller?.abort()
   controller = null
   data = null
+  shown = null
 }
 
 function noFilters () {
@@ -306,25 +407,64 @@ function forget () {
   clearFilters()
 }
 
-/** Reads everything again. `said` is what the page then says about the change that led here. */
-async function load (said = null) {
+/** What a refused POST gives as its reason: '' when it gives none. */
+const errorOf = (response, body) => response.status === 401 || response.status === 403 ? 'forbidden' : typeof body?.error === 'string' ? body.error : ''
+
+/** One reading of the projects: `{ data }` or `{ error }`. */
+async function readProjects (current) {
+  const timer = setTimeout(() => current.abort(), TIMEOUT_MS)
+  try {
+    return await outcomeOf(await fetch(ENDPOINT, { method: 'GET', cache: 'no-store', credentials: 'same-origin', redirect: 'error', headers: { accept: 'application/json' }, signal: current.signal }))
+  } catch {
+    return { error: 'failed' }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** One saved view, on the projects just received: `{ id, view, ids }` or `{ error }`. */
+async function readView (id, received, current) {
+  if (!received.views?.some((v) => v.id === id)) return { error: 'gone' }
+  const timer = setTimeout(() => current.abort(), TIMEOUT_MS)
+  try {
+    const response = await send(VIEW_ENDPOINT, { action: 'open', id }, { signal: current.signal })
+    let body = null
+    try { body = await response.json() } catch { /* no JSON: the status decides */ }
+    if (!response.ok || body?.ok !== true) return { error: errorOf(response, body) || 'unavailable' }
+    const accepted = acceptView(body, received.projects)
+    return accepted ? { id, ...accepted } : { error: 'mismatch' }
+  } catch {
+    return { error: 'unavailable' }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** A field that is no longer received has no control left: it must not go on filtering unseen. */
+function trimFilters () {
+  for (const key of FILTERS) if (choicesOf(key).length === 0) filters[key] = ''
+  if (!sortsOf().includes(filters.sort)) filters.sort = ''
+}
+
+/** Reads everything again, then opens a saved view if its id is given. `said` is what the page then says about the change that led here. */
+async function load (said = null, viewId = null) {
   drop()
+  if (viewId !== null) clearFilters()
   flash = said
   const mine = ticket
   const current = new AbortController()
   controller = current
   phase = 'loading'
   render()
-  const timer = setTimeout(() => current.abort(), TIMEOUT_MS)
-  let outcome
-  try {
-    outcome = await outcomeOf(await fetch(ENDPOINT, { method: 'GET', cache: 'no-store', credentials: 'same-origin', redirect: 'error', headers: { accept: 'application/json' }, signal: current.signal }))
-  } catch {
-    outcome = { error: 'failed' }
-  } finally {
-    clearTimeout(timer)
-  }
+  let outcome = await readProjects(current)
   if (mine !== ticket) return
+  let opened = null
+  if (!outcome.error && viewId !== null) {
+    opened = await readView(viewId, outcome.data, current)
+    if (mine !== ticket) return
+    // the access was withdrawn since the projects were read
+    if (opened.error === 'forbidden') outcome = opened
+  }
   if (outcome.error) {
     forget()
     phase = outcome.error
@@ -333,25 +473,27 @@ async function load (said = null) {
     data = outcome.data
     phase = 'ready'
     if (!data.projects.some((p) => p.id === selected)) selected = null
-    // a field that is no longer received has no control left: it must not go on filtering unseen
-    for (const key of FILTERS) if (choicesOf(key).length === 0) filters[key] = ''
-    if (!sortsOf().includes(filters.sort)) filters.sort = ''
+    trimFilters()
+    if (opened?.error) flash = ['gold', [said === null ? t.suggest.notOpened : t.suggest.savedNotOpened, reasonOf(opened.error)]]
+    else shown = opened
   }
   render()
   if (flash) ui.live.textContent = [flash[1].join('. '), ui.live.textContent].filter(Boolean).join(' ')
 }
 
-// ── Changes: what assignments and forms share ──
+// ── Changes: what assignments, forms and new views share ──
 
-/** The two kinds of change: where they are sent, their wording, what they ask, how they check the answers and what they show. */
+/** The three kinds of change: where they are sent, their wording, what they ask, how they check the answers and what they show. */
 const ASSIGN = { endpoint: ASSIGN_ENDPOINT, words: t.assign, request: assignRequest, accept: acceptPerson, done: () => true, form: pickStep, diff: personDiff, opener: assignOpener }
 const EDIT = { endpoint: EDIT_ENDPOINT, words: { ...t.assign, ...t.edit }, request: editRequest, accept: acceptEdit, done: editDone, form: editForm, diff: editDiff, opener: editOpenerOf }
+/** It has its own way to the preview, askView. */
+const VIEW = { endpoint: VIEW_ENDPOINT, timeout: SUGGEST_TIMEOUT_MS, words: { ...t.assign, ...t.suggest }, done: (asked, body) => typeof body.id === 'string' && !isBlank(body.id), form: viewForm, diff: viewDiff, opener: () => ui.tools.querySelector('.prjsv-ask') }
 
 const isBusy = () => change !== null && change.step !== 'pick' && change.step !== 'preview'
 /** While a confirmed change is being saved, leaving the detail or refreshing would hide its result. */
 const isSaving = () => change?.step === 'confirming'
 /** Nothing else can be opened over a request under way, nor over a form, which would lose what was typed. */
-const isHeld = () => isBusy() || change?.kind === EDIT
+const isHeld = () => isBusy() || change?.kind === EDIT || change?.kind === VIEW
 
 const send = async (endpoint, body, options) => fetch(endpoint, { method: 'POST', mode: 'same-origin', cache: 'no-store', credentials: 'same-origin', redirect: 'error', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify(body), ...options })
 
@@ -363,24 +505,24 @@ function letGo () {
   clearTimeout(timer)
   controller?.abort()
   controller = null
-  if (step === 'preview') send(kind.endpoint, { action: 'cancel', token: preview.token }, { keepalive: true }).catch(() => {})
+  if (preview !== null && (step === 'preview' || step === 'previewing')) send(kind.endpoint, { action: 'cancel', token: preview.token }, { keepalive: true }).catch(() => {})
 }
 
-/** One request of the change under way: `{ body }` when accepted, `{ refused }` otherwise, or null when the answer comes too late to matter. */
+/** One request of the change under way: `{ body }` when accepted, `{ refused, error }` otherwise, or null when the answer comes too late to matter. */
 async function ask (request) {
   const mine = ticket
   const asked = change
   const current = new AbortController()
   controller = current
-  const timer = setTimeout(() => current.abort(), TIMEOUT_MS)
-  let answer = { refused: false }
+  const timer = setTimeout(() => current.abort(), request.action === 'preview' ? asked.kind.timeout ?? TIMEOUT_MS : TIMEOUT_MS)
+  let answer = { refused: false, error: '' }
   try {
     const response = await send(asked.kind.endpoint, request, { signal: current.signal })
     let body = null
     try { body = await response.json() } catch { /* no JSON: the status decides */ }
     if (response.ok && body?.ok === true) answer = { body }
     // after a failure of the server itself, nobody knows what was saved
-    else answer = { refused: response.status < 500 && (body?.ok === false || !response.ok) }
+    else answer = { refused: response.status < 500 && (body?.ok === false || !response.ok), error: errorOf(response, body) }
   } catch { /* no answer: not a refusal either */ } finally {
     clearTimeout(timer)
   }
@@ -395,12 +537,12 @@ function showStep (said, at = change) {
   ui.live.textContent = said
   const panel = ui.main.querySelector('.prjas-panel')
   // never on « Confirm »: a key still held down must not confirm
-  const target = change === null ? at.kind.opener(at) : change.step === 'pick' ? panel?.querySelector('.prjas-select, .prjed-input') : panel
+  const target = change === null ? at.kind.opener(at) : change.step === 'pick' ? panel?.querySelector('.prjas-select, .prjed-input, .prjsv-text') : panel
   target?.focus()
 }
 
-async function reread (said) {
-  await load(said)
+async function reread (said, viewId = null) {
+  await load(said, viewId)
   if (document.activeElement === document.body) ui.title.focus({ preventScroll: true })
 }
 
@@ -425,10 +567,14 @@ async function askPreview () {
   const { body } = answer
   const preview = body && typeof body.token === 'string' && body.token !== '' && isNumber(body.expiresAt) ? kind.accept(body, asked, request) : null
   if (preview === null) return reread(['gold', answer.refused ? kind.words.refused : kind.words.noPreview])
+  showPreview(asked, preview, body)
+}
+
+function showPreview (asked, preview, { token, expiresAt }) {
   asked.step = 'preview'
-  asked.preview = { ...preview, token: body.token, expiresAt: body.expiresAt }
-  asked.timer = setTimeout(() => expire(asked), Math.min(MAX_DELAY_MS, Math.max(0, body.expiresAt - Date.now())))
-  showStep(kind.words.check)
+  asked.preview = { ...preview, token, expiresAt }
+  asked.timer = setTimeout(() => expire(asked), Math.min(MAX_DELAY_MS, Math.max(0, expiresAt - Date.now())))
+  showStep(asked.kind.words.check)
 }
 
 /** Back to the choice or the form: the server no longer takes this preview. */
@@ -452,8 +598,9 @@ async function confirmChange (event) {
   showStep(kind.words.confirming)
   const answer = await ask({ action: 'confirm', token: asked.preview.token, confirm: true })
   if (answer === null) return
-  if (answer.refused) return reread(['red', kind.words.refused])
-  return reread(answer.body && kind.done(asked, answer.body) ? ['green', kind.words.saved] : ['gold', kind.words.unknown])
+  if (answer.refused) return reread(['red', kind === VIEW ? [t.suggest.refused, `${reasonOf(answer.error)} ${t.suggest.nothingSaved}`] : kind.words.refused])
+  if (!answer.body || !kind.done(asked, answer.body)) return reread(['gold', kind.words.unknown])
+  return reread(['green', kind.words.saved], kind === VIEW ? answer.body.id : null)
 }
 
 /** Gives the preview back to the server. True once it is acknowledged; otherwise the page has moved on or was read again. */
@@ -657,6 +804,72 @@ function editOpenerOf ({ object, op, id }) {
   return [...ui.main.querySelectorAll('.prjed-open')].find((b) => b.dataset.prjedObject === object && b.dataset.prjedOp === op && (b.dataset.prjedId ?? null) === id)
 }
 
+// ── Views: asking Kaby for one, opening a saved one ──
+
+const reasonOf = (error) => Object.hasOwn(t.suggest.reasons, error) ? t.suggest.reasons[error] : t.suggest.reasons.other
+
+function startView (event) {
+  // the second click of a double click on « Cancel » may land here
+  if (isHeld() || data.views === null || event.detail > 1) return
+  // the projects are read again before the preview: an open view would no longer go with them
+  shown = null
+  start(VIEW, null, { text: '', said: null })
+}
+
+/** Back to the request, as it was typed, saying why there is no preview. What the server still holds or computes is given up. */
+function restartView (asked, said) {
+  start(VIEW, null, { text: asked.text, said })
+  ui.live.textContent = said
+}
+
+async function askView () {
+  const asked = change
+  if (asked?.kind !== VIEW || asked.step !== 'pick' || isBlank(asked.text)) return
+  asked.step = 'previewing'
+  asked.expired = false
+  asked.said = null
+  showStep(t.suggest.previewing)
+  const answer = await ask({ action: 'preview', text: asked.text.trim() })
+  if (answer === null) return
+  const { body } = answer
+  if (!body) {
+    if (['forbidden', 'unsupported-schema'].includes(answer.error)) return reread(['red', [t.suggest.refused, `${reasonOf(answer.error)} ${t.suggest.nothingSaved}`]])
+    return restartView(asked, answer.refused || answer.error !== '' ? reasonOf(answer.error) : t.suggest.noPreview.join('. '))
+  }
+  if (typeof body.token !== 'string' || body.token === '' || !isNumber(body.expiresAt)) return restartView(asked, t.suggest.reasons.mismatch)
+  // from here on, giving up also gives the token back
+  asked.preview = { token: body.token }
+  // the projects may have changed while Kaby was thinking: the preview must not show old values
+  const mine = ticket
+  const current = new AbortController()
+  controller = current
+  const outcome = await readProjects(current)
+  if (mine !== ticket || asked !== change) return
+  controller = null
+  if (outcome.error || outcome.data.views === null) return reread(['gold', t.suggest.noPreview])
+  data = outcome.data
+  trimFilters()
+  const preview = acceptView(body, data.projects)
+  if (preview === null) return restartView(asked, t.suggest.reasons.mismatch)
+  showPreview(asked, preview, body)
+}
+
+/** Stops Kaby and keeps the request or, when nothing is being prepared, closes the form. */
+function leaveView (event) {
+  const asked = change
+  // the second click of a double click on « Stop » may land on « Cancel », which would lose the request
+  if (asked?.kind !== VIEW || event.detail > 1) return
+  if (asked.step === 'previewing') restartView(asked, t.suggest.stopped)
+  else cancelChange()
+}
+
+function showAll () {
+  shown = null
+  flash = null
+  render()
+  ui.tools.querySelector('.prjsv-select')?.focus()
+}
+
 // ── Values ──
 
 const has = (record, key) => Object.hasOwn(record.values, key)
@@ -780,7 +993,7 @@ const passes = (project) => FILTERS.every((key) => filters[key] === '' || (!isBl
 
 /** Shows the list again after a search, a filter or another view. The bar stays in place, and so does the focus. */
 function relist () {
-  if (phase !== 'ready' || selected !== null) return
+  if (phase !== 'ready' || selected !== null || shown !== null) return
   markBar()
   ui.content.replaceChildren(listView())
 }
@@ -850,8 +1063,8 @@ function close () {
 
 const nameButton = (project) => el('button', { type: 'button', class: 'name' }, icon('folder'), el('span', null, titleOf(project)))
 
-function cardOf (project) {
-  const facts = CARD.filter((key) => shows(project, key)).map((key) => el('div', { 'data-prjvw-field': key }, el('dt', null, t.fields[key]), el('dd', null, valueNode(project, key))))
+function cardOf (project, keys) {
+  const facts = keys.filter((key) => shows(project, key)).map((key) => el('div', { 'data-prjvw-field': key }, el('dt', null, t.fields[key]), el('dd', null, valueNode(project, key))))
   const card = el('li', { class: 'prjvw-card', 'data-id': project.id }, nameButton(project), ...(facts.length ? [el('dl', { class: 'prjvw-facts' }, ...facts)] : []))
   // as for a row, the click of the button comes up to the card
   card.addEventListener('click', () => open(project.id))
@@ -870,6 +1083,17 @@ function rowOf (project, columns) {
   return row
 }
 
+// the role is said again because some browsers forget a list without bullets
+const cardsOf = (projects, keys, label) => el('ul', { class: 'prjvw-cards', role: 'list', 'aria-label': label }, ...projects.map((p) => cardOf(p, keys)))
+
+function tableOf (projects, columns, label) {
+  const heads = columns.map((key) => el('th', { role: 'columnheader', scope: 'col' }, t.fields[key]))
+  // roles are said again because the narrow layout changes `display`, which makes some browsers forget the table
+  return el('table', { class: 'grid', role: 'table', 'aria-label': label },
+    el('thead', { role: 'rowgroup' }, el('tr', { role: 'row' }, ...heads)),
+    el('tbody', { role: 'rowgroup' }, ...projects.map((p) => rowOf(p, columns))))
+}
+
 function listView () {
   const words = norm(query.trim())
   const found = sorted(data.projects.filter((p) => passes(p) && (words === '' || searchText(p).includes(words))))
@@ -878,15 +1102,97 @@ function listView () {
   ui.live.textContent = t.count(found.length)
   if (total === 0) return message(t.none)
   if (found.length === 0) return message(isFiltered() ? t.noMatchFiltered : t.noMatch)
-  // the role is said again because some browsers forget a list without bullets
-  if (mode === 'cards') return el('ul', { class: 'prjvw-cards', role: 'list', 'aria-label': t.title }, ...found.map(cardOf))
+  if (mode === 'cards') return cardsOf(found, CARD, t.title)
   // the columns come from every project received, so that they do not move while searching
-  const columns = COLUMNS.filter((key) => key === 'title' || data.projects.some((p) => shows(p, key)))
-  const heads = columns.map((key) => el('th', { role: 'columnheader', scope: 'col' }, t.fields[key]))
-  // roles are said again because the narrow layout changes `display`, which makes some browsers forget the table
-  return el('table', { class: 'grid', role: 'table', 'aria-label': t.title },
-    el('thead', { role: 'rowgroup' }, el('tr', { role: 'row' }, ...heads)),
-    el('tbody', { role: 'rowgroup' }, ...found.map((p) => rowOf(p, columns))))
+  return tableOf(found, COLUMNS.filter((key) => key === 'title' || data.projects.some((p) => shows(p, key))), t.title)
+}
+
+// ── What a suggested or saved view shows ──
+
+/** The saved views and the button that asks for a new one. */
+function savedBar () {
+  const children = []
+  if (data.views.length > 0) {
+    const select = el('select', { class: 'prjvw-select prjsv-select', autocomplete: 'off' }, el('option', { value: '' }, t.suggest.all), ...data.views.map((v) => el('option', { value: v.id }, v.name)))
+    select.value = shown?.id ?? ''
+    select.addEventListener('change', () => select.value === '' ? showAll() : reread(null, select.value))
+    children.push(el('label', { class: 'prjvw-pick prjsv-pick' }, el('span', null, t.suggest.pick), select))
+  }
+  return el('div', { class: 'prjsv-bar' }, ...children, button(t.suggest.open, 'prjsv-ask', startView, isHeld()))
+}
+
+const inOrder = (ids) => {
+  const byId = new Map(data.projects.map((p) => [p.id, p]))
+  return ids.map((id) => byId.get(id))
+}
+
+/** One condition in full: nothing is rounded, and no currency is added to an amount. */
+function conditionNode ({ k, v }) {
+  const value = OPTIONS.project[k]?.includes(v) ? choice(v).label : isNumber(v) ? numbers.format(v) : v
+  return el('li', { 'data-prjsv-condition': k }, `${editLabel(k)}${t.suggest.colon}`, el('bdi', { class: 'prjed-text' }, value))
+}
+
+const partNode = (part, ...children) => el('div', { 'data-prjsv-part': part }, el('dt', null, t.suggest.parts[part]), el('dd', null, ...children))
+
+/** The criteria and the sort of a view, in words. */
+function rulesOf ({ filter, sorts }) {
+  const conditions = filter.items.length === 0 ? [t.suggest.noFilter] : [...(filter.items.length > 1 ? [t.suggest.every] : []), el('ul', { class: 'prjsv-lines' }, ...filter.items.map(conditionNode))]
+  const order = sorts.length === 0 ? [t.view.received] : [el('ol', { class: 'prjsv-lines' }, ...sorts.map(({ k, dir }) => el('li', { 'data-prjsv-sort': k }, `${t.fields[k]}${t.suggest.colon}${t.suggest.dirs[dir]}`)))]
+  return [partNode('filter', ...conditions), partNode('sorts', ...order)]
+}
+
+function savedView () {
+  const { view, ids } = shown
+  ui.count.textContent = String(ids.length)
+  ui.live.textContent = `${view.name}. ${t.count(ids.length)}`
+  const head = el('div', { class: 'prjsv-head' }, el('h2', { class: 'prjsv-name', dir: 'auto' }, view.name), button(t.suggest.back, 'prjsv-all', showAll))
+  const projects = inOrder(ids)
+  const body = projects.length === 0 ? message(t.suggest.nothing)
+    : view.kind === 'cards' ? cardsOf(projects, view.columns.filter((key) => key !== 'title'), view.name) : tableOf(projects, view.columns, view.name)
+  return el('section', { class: 'prjsv-view', 'data-prjsv-id': shown.id, 'data-prjsv-kind': view.kind }, head, el('dl', { class: 'prjas-change prjed-new prjsv-rules' }, ...rulesOf(view)), body)
+}
+
+function viewForm (asked) {
+  const busy = isBusy()
+  const said = asked.said ?? (asked.expired ? t.assign.expired : null)
+  const text = el('textarea', { class: 'prjsv-text', rows: '4', maxlength: String(MAX_REQUEST), autocomplete: 'off', 'aria-describedby': 'prjsv-example prjsv-sent', ...(busy ? { disabled: '' } : {}) })
+  text.value = asked.text
+  const preview = button(t.suggest.preview, 'prjas-main prjas-preview', askView, busy || isBlank(asked.text))
+  text.addEventListener('input', () => {
+    if (asked !== change || asked.step !== 'pick') return
+    asked.text = text.value
+    preview.disabled = isBlank(asked.text)
+  })
+  return [
+    el('h2', null, t.suggest.title),
+    ...(said === null ? [] : [el('p', { class: 'prjsv-said' }, said)]),
+    el('label', { class: 'prjas-label' }, t.suggest.request, text),
+    el('p', { class: 'prjas-hint', id: 'prjsv-example' }, t.suggest.example),
+    el('p', { class: 'prjas-hint', id: 'prjsv-sent' }, t.suggest.sent),
+    ...(busy ? [el('p', { class: 'prjas-hint' }, t.suggest.previewing)] : []),
+    el('div', { class: 'prjas-actions' }, preview, button(busy ? t.suggest.stop : t.assign.cancel, 'prjas-cancel', leaveView, false)),
+  ]
+}
+
+/** One project of the preview: its name, then the other columns of the view. It opens nothing, which would lose the preview. */
+function previewItem (project, columns) {
+  const facts = columns.filter((key) => key !== 'title' && shows(project, key)).map((key) => el('div', { 'data-prjsv-field': key }, el('dt', null, t.fields[key]), el('dd', null, valueNode(project, key))))
+  return el('li', { 'data-prjsv-project': project.id }, el('bdi', { class: 'prjsv-project' }, titleOf(project)), ...(facts.length ? [el('dl', { class: 'prjsv-facts' }, ...facts)] : []))
+}
+
+function viewDiff ({ text, preview: { view, ids } }) {
+  const literal = (value) => el('bdi', { class: 'prjed-text' }, value)
+  const parts = [
+    partNode('request', literal(text.trim())),
+    partNode('name', literal(view.name)),
+    partNode('kind', t.suggest.kinds[view.kind]),
+    partNode('columns', view.columns.map((key) => t.fields[key]).join(', ')),
+    ...rulesOf(view),
+    partNode('count', t.count(ids.length)),
+  ]
+  // it scrolls on its own, so that the buttons stay within reach
+  const list = ids.length === 0 ? [] : [el('ol', { class: 'prjsv-projects', tabindex: '0', 'aria-label': t.suggest.projects }, ...inOrder(ids).map((p) => previewItem(p, view.columns)))]
+  return [el('h2', null, t.suggest.title), el('dl', { class: 'prjas-change prjed-new' }, ...parts), ...list, el('p', { class: 'prjsv-shared' }, t.suggest.shared)]
 }
 
 // ── Who is assigned ──
@@ -957,7 +1263,7 @@ function previewStep () {
     el('p', { class: 'prjas-hint' }, busy ? words[step] : words.check),
     el('div', { class: 'prjas-actions' },
       button(words.confirm, 'prjas-main prjas-confirm', confirmChange, busy),
-      ...(kind === EDIT ? [button(words.amend, 'prjed-amend', amendChange, busy)] : []),
+      ...(kind !== ASSIGN ? [button(words.amend, 'prjed-amend', amendChange, busy)] : []),
       button(words.cancel, 'prjas-cancel', cancelChange, busy)),
   ]
 }
@@ -1137,7 +1443,12 @@ function render () {
   const project = ready && selected !== null ? data.projects.find((p) => p.id === selected) : undefined
   // the form of a new project takes the place of the list
   const creating = ready && isEditing('project', 'create', null)
-  const opener = ready && !project && !creating ? editOpener('project', 'create') : []
+  // and so does the request for a view
+  const asking = ready && change?.kind === VIEW
+  const listed = ready && !project && !creating && !asking
+  // an open view has neither search nor filters: they would no longer show what was saved
+  const all = listed && shown === null
+  const opener = all ? editOpener('project', 'create') : []
   document.body.dataset.phase = phase
   document.body.dataset.view = project ? 'detail' : 'list'
   ui.main.setAttribute('aria-busy', String(phase === 'loading'))
@@ -1145,17 +1456,17 @@ function render () {
   ui.back.setAttribute('aria-disabled', String(isSaving()))
   ui.back.hidden = !project
   ui.title.textContent = project ? titleOf(project) : t.title
-  ui.count.hidden = !ready || creating || project !== undefined
+  ui.count.hidden = !listed
   ui.count.textContent = ''
-  ui.search.parentElement.hidden = !ready || data.projects.length === 0
-  ui.tools.querySelector('.prjed-open')?.remove()
-  ui.tools.querySelector('.prjvw-bar')?.remove()
+  ui.search.parentElement.hidden = !all || data.projects.length === 0
+  for (const node of ui.tools.querySelectorAll('.prjed-open, .prjvw-bar, .prjsv-bar')) node.remove()
   ui.tools.append(...opener)
-  if (ready && !project && !creating && data.projects.length > 0) {
+  if (all && data.projects.length > 0) {
     ui.tools.append(viewBar())
     markBar()
   }
-  ui.tools.hidden = !ready || creating || project !== undefined || (data.projects.length === 0 && opener.length === 0)
+  if (listed && data.views !== null) ui.tools.append(savedBar())
+  ui.tools.hidden = !listed || (data.projects.length === 0 && opener.length === 0 && data.views === null)
   ui.live.textContent = ''
   ui.notices.replaceChildren(...(flash && phase !== 'loading' && phase !== 'idle' ? [notice(...flash)] : []), ...(ready && data.published ? [notice('blue', t.mirror)] : []), ...(ready && data.truncated ? [notice('gold', t.truncated)] : []))
 
@@ -1168,7 +1479,7 @@ function render () {
     ui.live.textContent = t.errors[phase].join('. ')
     return ui.content.replaceChildren(message(t.errors[phase]))
   }
-  ui.content.replaceChildren(creating ? editPanel() : project ? detailView(project) : listView())
+  ui.content.replaceChildren(creating ? editPanel() : asking ? panelNode(t.suggest.title, 'prjed-panel') : project ? detailView(project) : shown ? savedView() : listView())
 }
 
 // ── Start ──
@@ -1185,7 +1496,7 @@ ui.search.placeholder = t.search
 ui.search.setAttribute('aria-label', t.searchLabel)
 
 ui.back.addEventListener('click', close)
-ui.refresh.addEventListener('click', () => { if (phase !== 'loading' && !isSaving()) load() })
+ui.refresh.addEventListener('click', () => { if (phase !== 'loading' && !isSaving()) load(null, shown?.id ?? null) })
 ui.search.addEventListener('input', () => {
   query = ui.search.value
   relist()

@@ -167,7 +167,8 @@ const handlerFor = (route) => async (req, res) => {
       input = await readBody(req, res)
       if (input === null) return undefined
     } else input = queryOf(req)
-    const answer = await route.run(input, req)
+    const answer = await route.run(input, req, res)
+    if (res.destroyed) return
     return sendJson(res, statusOf(answer), answer)
   } catch (e) {
     console.log('[kybernos-db] route failed: ' + String((e && e.message) || e).slice(0, 200))
@@ -213,19 +214,28 @@ export const projectReadHandler = ({ service, api, db, lookupGrant, changes = {}
       const result = readProjects({ service, api, db, actor: { id, kind, role } })
       if (!result.ok || result.published) return result
       const assignments = changes.assignment?.options(id)
-      return { ...result, ...(assignments ? { assignments } : {}), ...changes.edit?.capabilities(id) }
+      return { ...result, ...(assignments ? { assignments } : {}), ...changes.edit?.capabilities(id), ...changes.views?.capabilities(id) }
     } catch { return denied }
   },
 })
 
 export const projectChangeHandler = (key, door, enabled) => handlerFor({
   method: 'POST',
-  run (input, req) {
+  async run (input, req, res) {
     const actor = readPersonHeader(req.headers[PERSON_HEADER], sessionSource.secret(), sessionSource.now())
     if (!actor || !enabled() || req.url !== ROUTE + 'project-' + key || !req.headers.origin) return { ok: false, error: 'forbidden' }
     if (req.headers['content-type'].split(';')[0].trim().toLowerCase() !== 'application/json') return { ok: false, error: 'invalid' }
     const exact = (...keys) => Object.keys(input).length === keys.length + 1 && keys.every(k => Object.hasOwn(input, k))
     const { action, field, id, person, token, confirm, object, op, values } = input
+    if (key === 'views' && action === 'open' && exact('id')) return door.open({ actor, id })
+    if (key === 'views' && action === 'preview' && exact('text')) {
+      const controller = new AbortController()
+      const stop = () => controller.abort()
+      if (res.destroyed) return { ok: false, error: 'aborted' }
+      res.once('close', stop)
+      try { return await door.preview({ actor, text: input.text, signal: controller.signal }) }
+      finally { res.off('close', stop) }
+    }
     if (action === 'preview' && key === 'assignment' && exact('field', 'id', 'person')) return door.preview({ actor, field, id, person })
     if (action === 'preview' && key === 'edit') {
       if (op === 'create' && exact('object', 'op', 'values')) return door.preview({ actor, object, op, values })

@@ -53,6 +53,14 @@ List and cards filter and sort only the loaded subset. Search includes authorize
 
 Show `before` and `after` from the server (only changed fields). Cancel or confirm on the same endpoint using the assignment message shapes. On success reload using the returned record `id` or the task's parent project. Each endpoint has a separate token store. Confirming rechecks the grant, profile, schema, target and parent revisions under the write lock. Approvals authorize a single request, not a particular title: two separately confirmed new projects may have the same title.
 
+## Optional owner-approved views
+
+`projectRead.views` is a separate opt-in, not inherited from `edit`. Supply the same `space`, `lookupGrant` and `isPublished` ports, excluding publication in progress. Only an active person with the owner role on both grants may use the endpoint. The host supplies `propose({text, signal})` backed by `proposeProjectView({text, signal, llm, selectModel})` with its trusted text router and bounded stream. Never bind a browser-specified model or an implicit owner. No production host is enabled by these options alone.
+
+POST JSON to `/kybernos-db/project-views`: `{action:'preview',text}` sends the request and a fixed schema, not records, to the model. The response includes a five-minute token, normalized definition and ordered record IDs. Preview replaces the previous token. Cancel or confirm as for edits. Confirmation creates a non-favourite, shared view on this base, not a private copy. It compares the fingerprint and result again inside the outermost transaction. This cannot lock an external authority. The model cannot confirm. Do not retry an uncertain save automatically.
+
+The Project GET exposes `viewSuggestions:true` and compatible `savedViews:[{id,name}]` only to authorized owners. `{action:'open',id}` recomputes order, filter and currency compatibility. No implicit conversion, no mixed currencies for budget comparisons, no grouping, calendar or combined health/status sort. These checks are specific to this route, not a guarantee about generic consumers of saved views.
+
 ## Verification
 
 For UI checks run `python3 scripts/recette/project-forms.py` with Playwright and installed Chrome. Optionally pass an untracked screenshot directory.
