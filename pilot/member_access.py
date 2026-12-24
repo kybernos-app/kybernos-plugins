@@ -215,10 +215,10 @@ class Access:
         self.disconnect(closing)
 
 
-def serve_connection(sock, host_key, access, attach, *, timeout=10):
+def serve_connection(sock, host_key, access, attach, *, timeout=10, watched=False):
     """Handle one already connected socket. A bridge closes its channel on process exit.
 
-    Run on a dedicated thread. The supervisor still rechecks the entire roster when idle.
+    Run on a dedicated thread. Only the supervised listener has an independent roster watch.
     """
     transport = ssh.Transport(sock)
     detach = None
@@ -239,7 +239,8 @@ def serve_connection(sock, host_key, access, attach, *, timeout=10):
         detach = attach(transport, policy, channel)
         while transport.is_active() and not channel.closed:
             transport.join(0.5)
-            access.recheck()
+            if not watched:
+                access.recheck()
     finally:
         try:
             if detach is not None:

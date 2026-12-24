@@ -10,5 +10,5 @@ export default {
   cacheDir: join(server, 'node_modules/.vite/business-trial'),
   resolve: { alias: { '@fixture': join(server, 'test/helpers') } },
   server: { fs: { allow: [root, server] } },
-  test: { globals: true, globalSetup: [join(server, 'test/global-setup.ts')], include: ['business.integration.mjs'], testTimeout: 155000 }
+  test: { globals: true, globalSetup: [join(server, 'test/global-setup.ts')], include: ['business.integration.mjs', 'authority.integration.mjs'], testTimeout: 155000 }
 }

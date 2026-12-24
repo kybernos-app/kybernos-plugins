@@ -23,7 +23,7 @@ class Guest(unittest.TestCase):
         self.stop = entry.Shutdown()
         self.port = 3080
         self.access = SimpleNamespace(lock=threading.Lock(), keys=dict.fromkeys('abc'), recheck=lambda: None)
-        self.source = SimpleNamespace(members=[], image=None, keys={}, allowed=None, directory=entry.RUNTIME,
+        self.source = SimpleNamespace(members=[], image=None, keys={}, api=None, machine=None, directory=entry.RUNTIME,
                                       gate=None, sessions={}, ssh_endpoint=lambda: (None, None), healthy=lambda port: port == 3080)
         self.ssh_ok = self.watch_ok = True
 
@@ -39,7 +39,7 @@ class Guest(unittest.TestCase):
             self.events.append('team closed')
 
     @contextmanager
-    def ssh(self, listener, host_key, access, attach):
+    def ssh(self, listener, host_key, access, attach, *, serve):
         self.events.append('ssh')
         try:
             yield lambda: self.ssh_ok
@@ -53,7 +53,7 @@ class Guest(unittest.TestCase):
             if message == 'WATCHDOG=1':
                 self.stop.request(signal.SIGTERM, None)
         with patch('member_service.listening', self.ssh):
-            run_service(self.source, self.stop, emit, team=self.team, interval=0.1)
+            run_service(self.source, self.stop, emit, team=self.team, interval=0.1, authorize=lambda *_: None)
 
     def test_selective_retirement_and_shutdown_datagrams(self):
         with tempfile.TemporaryDirectory(dir='/tmp') as tmp, socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as peer:

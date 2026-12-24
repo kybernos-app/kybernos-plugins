@@ -28,7 +28,7 @@ def guest_preflight(members):
 
 
 @contextmanager
-def linux_team(members, image, keys, allowed, directory, *, gate, sessions, interval=1.0):
+def linux_team(members, image, keys, allowed, directory, *, gate, sessions, interval=3.0):
     """Explicit guest entry point. No fallback to a remote daemon or a host shell."""
     from member_docker import runner
     require(sys.platform == 'linux', 'linux-required')

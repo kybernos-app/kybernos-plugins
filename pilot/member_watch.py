@@ -8,7 +8,7 @@ Failures raise member_linux.Rejected('member-watch'), never the text of the orig
 What allowed(person), given to Access, must guarantee:
   - a hard deadline of its own, 2 seconds at most: a blocked call cannot be interrupted from here;
   - the current answer, not a cached one: any cache age adds to the delay below;
-  - calls from several threads at once: SSH connections recheck the roster too.
+  - calls from several threads at once: SSH sign-ins check the member too.
 A late or failed answer refuses, and a refusal is final for this Access: retry inside the deadline.
 All members are asked before any is closed, so a removal takes effect within about
 interval + 2 * (3 * deadline) seconds, plus the time taken by the closes themselves.

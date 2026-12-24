@@ -8,6 +8,10 @@ Each of them needs its own deadline: a blocked call cannot be interrupted from h
 watchdog of the service manager.
 Any failure, teardown included, raises member_linux.Rejected('service'), never the original error.
 """
+from functools import partial
+
+from member_access import serve_connection
+from member_authority import authority
 from member_linux import Rejected, require
 from member_listener import listening
 from member_supervisor import linux_team
@@ -16,10 +20,10 @@ CODE = 'service'
 PORT = 3080
 
 
-def run_service(b, stop, notify, *, team=linux_team, interval=1.0):
+def run_service(b, stop, notify, *, team=linux_team, interval=1.0, authorize=authority):
     """Block until stop is set, then return once everything is closed."""
     try:
-        _serve(b, stop, notify, team, interval)
+        _serve(b, stop, notify, team, interval, authorize)
         return
     except Exception:
         pass
@@ -27,23 +31,25 @@ def run_service(b, stop, notify, *, team=linux_team, interval=1.0):
     raise Rejected(CODE)
 
 
-def _serve(b, stop, notify, team, interval):
+def _serve(b, stop, notify, team, interval, authorize):
     require(type(interval) in (int, float) and 0 < interval <= 5, 'interval')
     if stop.is_set():
         return
-    with team(b.members, b.image, b.keys, b.allowed, b.directory,
+    allowed = authorize(b.api, b.machine, list(b.keys))
+    with team(b.members, b.image, b.keys, allowed, b.directory,
               gate=b.gate, sessions=b.sessions) as (access, attach, port, check):
         require(type(port) is int and port == PORT, 'port')
         if stop.is_set():
             return
         listener, host_key = b.ssh_endpoint()
-        with listening(listener, host_key, access, attach) as check_ssh:
+        with listening(listener, host_key, access, attach, serve=partial(serve_connection, watched=True)) as check_ssh:
             def verify(minimum):
                 check()
                 require(check_ssh() is True, 'ssh')
                 require(b.healthy(port) is True, 'health')
-                # Last, so that the count reflects the current authorizations.
-                access.recheck()
+                # The single team watch owns periodic checks. Never multiply them by client count.
+                if minimum == 3:
+                    access.recheck()
                 # The watch can fail while probes or authorization checks are in flight.
                 check()
                 with access.lock:

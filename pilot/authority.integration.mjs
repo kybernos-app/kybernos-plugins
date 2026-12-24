@@ -1,0 +1,88 @@
+// Real workspace and computer-token authorization; disposable PostgreSQL and simulated provider only.
+import { createHarness } from '@fixture/app.ts'
+import { createTestDb } from '@fixture/db.ts'
+import { product } from '@fixture/product.ts'
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { createServer } from 'node:http'
+import { join } from 'node:path'
+import { createInterface } from 'node:readline'
+
+test('one workspace removal cuts the corresponding live SSH session and refuses re-entry', async () => {
+  const db = await createTestDb()
+  try {
+    const h = createHarness(db, { COMPUTERS_PROVIDER: 'fake', COMPUTERS_DOMAIN: 'kybernos.test' })
+    const p = product(h, db)
+    const users = []
+    for (const name of ['Ada', 'Bob', 'Cleo', 'Boss']) users.push(await h.signUp(name.toLowerCase() + '@example.test', name))
+    const boss = users.pop()
+    const [owner, bob, cleo] = users
+    await h.becomeOwner(boss)
+    const id = await p.workspace(owner, 'SSH trial')
+    const ws = `/v1/workspaces/${id}`
+    for (const member of [bob, cleo]) assert.equal((await p.addMember(id, owner, member)).status, 200)
+    const call = async (user, method, path, status, json) => {
+      const r = await h.call(method, path, { cookie: user.cookie, json })
+      assert.equal(r.status, status, path)
+      return r
+    }
+    await p.setting('computers_enabled', 1)
+    const billing = '/v1/admin/billing/'
+    await call(boss, 'PUT', billing + 'plans/sshtrial/draft', 200, {
+      kind: 'team', name: 'SSH trial', definition: { features: ['team.members', 'computers'], min_seats: 2, max_seats: 5,
+        bands: [{ name: 'all', up_to: 5, access_tier: 1, allowances: [{ window_seconds: 86400, member_usd: '1.00', pool_per_seat_usd: '1.00' }] }] },
+      prices: [{ currency: 'USD', component: 'band:0', amount: '10.00' }]
+    })
+    await call(boss, 'POST', billing + 'plans/sshtrial/publish', 200)
+    await call(boss, 'PUT', `${billing}workspaces/${id}/subscription`, 200, { plan: 'sshtrial', component: 'seats', quantity: 3, replace: true })
+    await call(owner, 'PUT', `${ws}/computers/policy`, 200, { enabled: true })
+    const result = await call(owner, 'POST', `${ws}/computers`, 201, { name: 'Shared', access: 'all' })
+    const { computer } = await result.json()
+    const { fake, service } = h.built.computers
+    assert.equal(await service.reconcileOne(computer.id), 'created')
+    assert.equal(fake.machines.size, 1)
+    const machine = [...fake.machines.values()][0].spec.secrets.KYBERNOS_COMPUTER_TOKEN
+    const people = users.map(u => u.id)
+    const decisions = new Map()
+    let checks = 0
+    const api = createServer(async (req, res) => {
+      try {
+        if (req.method !== 'POST' || req.url !== '/v1/computer/people/check' || req.headers.authorization !== `Bearer ${machine}`) throw Error()
+        let body = ''
+        for await (const chunk of req) { body += chunk; if (body.length > 256) throw Error() }
+        const { person } = JSON.parse(body)
+        if (!people.includes(person)) throw Error()
+        const r = await h.call('POST', req.url, { bearer: machine, body })
+        const response = await r.text()
+        checks++
+        decisions.set(person, JSON.parse(response).allowed)
+        res.writeHead(r.status, { 'content-type': 'application/json' }).end(response)
+      } catch { res.writeHead(500).end('{}') }
+    })
+    api.listen(0, '127.0.0.1')
+    await once(api, 'listening')
+    const child = spawn('python3', ['-B', join(import.meta.dirname, 'authority_trial.py')], {
+      env: { HOME: process.env.HOME, PATH: process.env.PATH }, stdio: ['pipe', 'pipe', 'ignore'], timeout: 30000
+    })
+    const done = once(child, 'close')
+    try {
+      const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
+      child.stdin.write(JSON.stringify({ machine, people, port: api.address().port }) + '\n')
+      assert.equal((await lines.next()).value, 'connected', `SSH startup after ${checks} checks`)
+      assert.deepEqual(people.map(person => decisions.get(person)), [true, true, true])
+      const start = performance.now()
+      await call(owner, 'DELETE', `${ws}/members/${bob.id}`, 204)
+      child.stdin.end('removed\n')
+      assert.equal((await lines.next()).value, 'verified', `SSH withdrawal after ${checks} checks`)
+      assert.equal((await done)[0], 0)
+      assert.deepEqual(people.map(person => decisions.get(person)), [true, false, true])
+      console.info('SSH withdrawal and reconnect refusal in ms:', Math.ceil(performance.now() - start), 'total checks:', checks)
+    } finally {
+      if (child.exitCode === null && !child.signalCode) child.kill()
+      await done
+      api.closeAllConnections()
+      await new Promise(resolve => api.close(resolve))
+    }
+  } finally { await db.drop() }
+}, 50000)

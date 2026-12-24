@@ -32,7 +32,7 @@ class Sessions(unittest.TestCase):
         self.stack = ExitStack()
         self.addCleanup(self.stack.close)
         self.host = ssh.ECDSAKey.generate()
-        self.people = [str(uuid4()) for _ in range(3)]
+        self.people = getattr(self, 'roster', None) or [str(uuid4()) for _ in range(3)]
         self.members = [dict(person=p, uid=21001+i) for i, p in enumerate(self.people)]
         self.keys = {p: ssh.ECDSAKey.generate() for p in self.people}
         self.public = {p: key.asbytes() for p, key in self.keys.items()}
@@ -313,6 +313,9 @@ class Sessions(unittest.TestCase):
             self.assertEqual(ch.recv(3), b'ssh')
 
     def test_service_three_parallel_ssh_clients_and_one_withdrawal(self):
+        self.parallel_clients(lambda *_: self.live.__contains__, None, lambda: self.live.remove(self.people[1]))
+
+    def parallel_clients(self, authorize, machine, withdraw, *, cadence=0.1):
         from contextlib import contextmanager
         from test_member_listener import LocalStream
         root = Path(self.stack.enter_context(tempfile.TemporaryDirectory(dir='/tmp')))
@@ -339,9 +342,9 @@ class Sessions(unittest.TestCase):
                     retired.set()
             yield 3080, retire
         team = partial(supervise, run=docker, prepare=lambda _: None, verify=lambda _: None,
-                       bridge=bridge, interval=0.1, dial=lambda row: self.fail('unexpected web request'))
+                       bridge=bridge, interval=cadence, dial=lambda row: self.fail('unexpected web request'))
         source = SimpleNamespace(members=self.members, image='sha256:'+'f'*64, keys=self.public,
-                                 allowed=self.live.__contains__, directory=root, gate=gate,
+                                 api='https://kybernos-dev-server.fly.dev', machine=machine, directory=root, gate=gate,
                                  sessions={p: os.urandom(32) for p in self.people},
                                  ssh_endpoint=lambda: (listener, self.host), healthy=lambda port: port == 3080)
         def connect(person):
@@ -366,12 +369,12 @@ class Sessions(unittest.TestCase):
             if message != 'WATCHDOG=1':
                 notices.put(message)
         with ThreadPoolExecutor(max_workers=4) as pool:
-            service = pool.submit(run_service, source, stop, notify, team=team, interval=0.1)
+            service = pool.submit(run_service, source, stop, notify, team=team, interval=0.1, authorize=authorize)
             try:
                 self.assertEqual(notices.get(timeout=5), 'READY=1')
                 clients = list(pool.map(connect, self.people, timeout=12))
-                self.live.remove(self.people[1])
-                self.assertTrue(retired.wait(4))
+                withdraw()
+                self.assertTrue(retired.wait(cadence + 4))
                 self.assertEqual(clients[1].recv(1), b'')
                 with self.assertRaises(ssh.AuthenticationException):
                     connect(self.people[1])
