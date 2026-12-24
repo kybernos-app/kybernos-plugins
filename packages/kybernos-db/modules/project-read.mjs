@@ -18,10 +18,10 @@ export const READ_PROJECTS_MAX = 500
 /** The most tasks one answer holds, all projects together. */
 export const READ_TASKS_MAX = 2000
 
-const PROJECTS_VERSION = '1.1.0'
-const TASKS_VERSION = '1.0.0'
+export const PROJECTS_VERSION = '1.1.0'
+export const TASKS_VERSION = '1.0.0'
 const CONTACT = 'contact'
-const LINK = 'project'
+export const LINK = 'project'
 /** The official fields: `key: type`, or `key: [type, to]` for a link. */
 const PROJECT_FIELDS = Object.freeze({
   title: 'text', [CUSTOMER]: ['relation', CONTACT], status: 'choice', start_date: 'date', end_date: 'date', budget: 'number', currency: 'text', progress: 'number', health: 'choice',
@@ -43,16 +43,19 @@ function actorOf (raw) {
 }
 
 /** The live table a shipped module made, when that module is active at that very version, else undefined. */
-function tableOf (db, modules, { id, version, object }) {
-  const entry = modules.find((m) => m.id === id)
-  const on = entry !== undefined && entry.source === 'shipped' && entry.state === 'active' && entry.version === version && Array.isArray(entry.objects) && entry.objects.includes(object)
+export function tableOf (db, modules, { id, version, object }) {
+  const found = modules.filter((m) => m.id === id)
+  const [entry] = found
+  const on = found.length === 1 && entry.source === 'shipped' && entry.state === 'active' && entry.version === version && Array.isArray(entry.objects) && entry.objects.includes(object)
   return on ? findObject(db.objects(), object) : undefined
 }
+
+export const officialField = (table, key, type, to) => table.fields.find((f) => f.key === key && f.type === type && f.to === to && f.many !== true)
 
 /** The keys of `official` the table still has as the module made them. */
 const officialKeys = (table, official) => Object.entries(official).filter(([key, shape]) => {
   const [type, to] = [].concat(shape)
-  return table.fields.some((f) => f.key === key && f.type === type && f.to === to && f.many !== true)
+  return officialField(table, key, type, to)
 }).map(([key]) => key)
 
 const pick = (record, keys) => ({ id: record.id, values: Object.fromEntries(keys.filter((k) => Object.hasOwn(record.values, k)).map((k) => [k, record.values[k]])) })
