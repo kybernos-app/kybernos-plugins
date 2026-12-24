@@ -42,39 +42,45 @@ function capped (block, key) {
 async function * normalize (stream, keys) {
   const pending = new Map()
   const passthrough = new Set()
-  let queue = [], size = 0, overflow = false
-  for await (const chunk of stream) {
-    if (overflow) { yield chunk; continue }
-    const { type, index, block } = chunk
-    if (type === 'tool-call-delta' && chunk.name && !keys.has(chunk.name) && !pending.has(index)) passthrough.add(index)
-    if (type === 'tool-call-delta' && !passthrough.has(index)) {
-      if (!pending.has(index)) pending.set(index, [])
-      pending.get(index).push(queue.length)
-      size += chunk.argumentsDelta?.length ?? 0
-    }
-    let output = chunk
-    if (type === 'block-end') {
-      const positions = pending.get(index) ?? []
-      pending.delete(index)
-      const args = !passthrough.delete(index) && block?.type === 'tool-call' && capped(block, keys.get(block.name))
-      if (args && (!positions.length || (
-        positions.every(i => queue[i].id === block.id && (queue[i].name === undefined || queue[i].name === block.name) && typeof queue[i].argumentsDelta === 'string') &&
-        positions.map(i => queue[i].argumentsDelta).join('') === block.arguments
-      ))) {
-        for (const i of positions) queue[i] = { ...queue[i], argumentsDelta: i === positions[0] ? args : '' }
-        output = { ...chunk, block: { ...block, arguments: args } }
+  let queue = [], size = 0
+  try {
+    for await (const chunk of stream) {
+      const { type, index, block } = chunk
+      if (type === 'tool-call-delta' && chunk.name && !keys.has(chunk.name) && !pending.has(index)) passthrough.add(index)
+      if (type === 'tool-call-delta' && !passthrough.has(index)) {
+        if (!pending.has(index)) pending.set(index, [])
+        pending.get(index).push(queue.length)
+        size += chunk.argumentsDelta?.length ?? 0
       }
+      let output = chunk
+      if (type === 'block-end') {
+        const positions = pending.get(index) ?? []
+        pending.delete(index)
+        const args = !passthrough.delete(index) && block?.type === 'tool-call' && capped(block, keys.get(block.name))
+        if (args && (!positions.length || (
+          positions.every(i => queue[i].id === block.id && (queue[i].name === undefined || queue[i].name === block.name) && typeof queue[i].argumentsDelta === 'string') &&
+          positions.map(i => queue[i].argumentsDelta).join('') === block.arguments
+        ))) {
+          for (const i of positions) queue[i] = { ...queue[i], argumentsDelta: i === positions[0] ? args : '' }
+          output = { ...chunk, block: { ...block, arguments: args } }
+        }
+      }
+      if (pending.size || queue.length) {
+        queue.push(output)
+        size += chunk.text?.length ?? block?.arguments?.length ?? 0
+        if (pending.size && type !== 'finish' && queue.length < 16384 && size < 2_000_000) continue
+        const ready = queue
+        for (const id of pending.keys()) passthrough.add(id)
+        pending.clear()
+        queue = []
+        size = 0
+        yield * ready
+      } else yield output
     }
-    if (pending.size || queue.length) {
-      queue.push(output)
-      size += chunk.text?.length ?? block?.arguments?.length ?? 0
-      if (pending.size && type !== 'finish' && queue.length < 16384 && size < 2_000_000) continue
-      yield * queue
-      overflow = pending.size > 0
-      pending.clear()
-      queue = []
-      size = 0
-    } else yield output
+  } catch (error) {
+    // Preserve partial output on provider failure, never on consumer return.
+    yield * queue
+    throw error
   }
   yield * queue
 }

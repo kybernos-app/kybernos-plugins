@@ -69,6 +69,22 @@ test('does not repair partial, inconsistent or oversized streams or replay a sou
   }
 })
 
+test('flushes interleaved chunks before propagating a provider failure', async () => {
+  const chunks = [delta(end('bash', { command: 'cmd' }), '{'), { type: 'text-delta', index: 1, text: 'partial' }]
+  const seen = []
+  async function * broken () { yield * chunks; throw Error('disconnected') }
+  await assert.rejects(async () => {
+    for await (const chunk of hook(options, broken)) seen.push(chunk)
+  }, /disconnected/)
+  assert.deepEqual(seen, chunks)
+})
+
+test('overflow affects only the unfinished call, not the next one', async () => {
+  const a = end('bash', { command: 'cmd' }), b = end('bash', { command: 'next' }, 1)
+  const chunks = [delta(a, ' '.repeat(2_000_001)), a, b]
+  assert.deepEqual(await run(chunks), [chunks[0], a, end('bash', { command: 'next', timeoutMs: 10000 }, 1)])
+})
+
 test('skips non-session, auxiliary, kill-on-expiry and host-selectable tools; returns disposer', async () => {
   const call = end('bash', { command: 'cmd' })
   const properties = bash.parameters.properties
