@@ -7,6 +7,7 @@
 //    and a short name for the field, which the screen shows for the person to confirm (owner, 2026-12-03).
 //  - `fieldGuidance`: the working instruction of the person's field (`ai.guidance` of the pack, or what the person made of
 //    it), read for the system prompt. Synchronous, as `systemPrompt.context` asks, and cached on the file's date.
+import { randomUUID } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
 import { guidanceText } from './onboarding-state.mjs'
 
@@ -92,6 +93,8 @@ export const askModel = async ({ llm, selection, prompt, maxTokens, timeoutMs, p
     try {
       const stream = llm.stream({
         provider: selection.provider, model: selection.model,
+        // OpenCode routes by session. Each one-shot is its own conversation, never the active chat.
+        ...(['opencode-go', 'opencode'].includes(selection.provider) ? { sessionId: randomUUID() } : {}),
         messages: [{ role: 'user', content: [{ type: 'text', text: prompt }] }],
         maxTokens, temperature: 0, purpose, signal: control.signal,
       })

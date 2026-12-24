@@ -16,8 +16,26 @@ test('only the view request reaches the selected model, never records or discuss
   const result = await proposeView({ input: { ...input, records: ['secret1'], chat: 'secret2' }, llm, selection })
   assert.deepEqual(result, { ok: true, patch: { name: 'Suivi', filters: [['statut', '=', 'À risque']] } })
   assert.equal(call.purpose, 'kybernos-project-view')
+  assert.equal(Object.hasOwn(call, 'sessionId'), false)
   assert.ok(call.messages[0].content[0].text.includes(input.text))
   assert.doesNotMatch(JSON.stringify(call), /secret[12]/)
+})
+
+test('OpenCode receives a fresh routing identity, never one supplied by the frame', async () => {
+  const ids = new Set()
+  const llm = { async * stream ({ sessionId }) {
+    if (!sessionId) yield { type: 'finish', reason: { kind: 'error' } }
+    else {
+      ids.add(sessionId)
+      yield { type: 'text-delta', text: '{"sort":[["date",1]]}' }
+    }
+  } }
+  for (const provider of ['opencode-go', 'opencode-go', 'opencode']) {
+    const result = await proposeView({ input: { ...input, sessionId: 'private' }, llm, selection: { provider, model: 'fixture' } })
+    assert.deepEqual(result, { ok: true, patch: { sort: [['date', 1]] } })
+  }
+  assert.equal(ids.size, 3)
+  assert.ok(!ids.has('private'))
 })
 
 test('invalid responses and requests cannot trigger local interpretation or a save', async () => {
