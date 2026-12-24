@@ -83,7 +83,7 @@ export async function withCapacity (heavy, requested, run, { dir, limit = machin
   let id
   try {
     id = queue.enqueue(heavy)
-    let announced = false
+    let nextNotice = start
     for (;;) {
       signal?.throwIfAborted()
       if (Date.now() - start >= timeout) throw Error('Timed out waiting for local test capacity')
@@ -92,8 +92,11 @@ export async function withCapacity (heavy, requested, run, { dir, limit = machin
         console.error(`[tests] ticket ${id}: ${slots} worker(s), waited ${Math.round((Date.now() - start) / 1000)}s`)
         return await run(slots, pid => queue.child(id, pid))
       }
-      if (!announced) console.error(`[tests] ticket ${id}: queued for local test capacity`)
-      announced = true
+      const now = Date.now()
+      if (now >= nextNotice) {
+        console.error(`[tests] ticket ${id}: queued for local test capacity (${Math.floor((now - start) / 1000)}s)`)
+        nextNotice = now + 60000
+      }
       await delay(1000, undefined, { signal })
     }
   } finally {

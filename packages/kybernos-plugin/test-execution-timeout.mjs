@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { mountExecutionTimeout } from './execution-timeout.mjs'
+
+const bash = { name: 'bash', parameters: { properties: {
+  timeoutMs: { type: 'number', description: 'On expiry the command moves to the background as a job instead of being killed.' },
+  run_in_background: { type: 'boolean' }
+} } }
+const jobs = { name: 'job_output', parameters: { properties: { wait: { type: 'boolean' }, timeout_ms: { type: 'number' } } } }
+const options = Object.freeze({ sessionId: 'session', tools: [bash, jobs] })
+const end = (name, args, index = 0) => Object.freeze({ type: 'block-end', index, block: Object.freeze({
+  type: 'tool-call', name, id: `id${index}`, arguments: typeof args === 'string' ? args : JSON.stringify(args)
+}) })
+const delta = (call, argumentsDelta) => Object.freeze({ type: 'tool-call-delta', index: call.index, id: call.block.id, name: call.block.name, argumentsDelta })
+let hook
+const off = mountExecutionTimeout({ on (name, fn) {
+  assert.equal(name, 'llm/stream')
+  hook = fn
+  return () => { hook = undefined }
+} })
+const run = (chunks, config = options) => Array.fromAsync(hook(config, () => chunks))
+
+test('caps the original proposal, not approved arguments, preserving all other fields', async () => {
+  for (const timeoutMs of [undefined, 420000, 10001]) {
+    const args = { description: 'Run a command', command: 'echo "timeoutMs: 99"\ntrue', workdir: './a', run_in_background: false,
+      timeoutMs, sandbox_permissions: 'workspace-write', justification: 'Keep me verbatim' }
+    const call = end('bash', args)
+    const [result] = await run([call])
+    assert.deepEqual(JSON.parse(result.block.arguments), { ...args, timeoutMs: 10000 })
+    assert.equal(call.block.arguments, JSON.stringify(args))
+  }
+})
+
+test('skips background, shorter, invalid and unrelated calls', async () => {
+  const calls = [end('bash', { command: 'cmd', run_in_background: true, timeoutMs: 30000 }),
+    ...[1, 9999, 10000, 0, -1, null, '30000', false].map(timeoutMs => end('bash', { command: 'cmd', timeoutMs })),
+    end('bash', '{'), end('bash', '{"command":"a","timeoutMs":1e999}'), end('bash', []), end('remote_bash', { command: 'cmd' }),
+    end('job_output', { job_id: 'j' }), end('job_output', { job_id: 'j', wait: false }), end('job_output', { job_id: 'j', wait: true, timeout_ms: 99 })]
+  assert.deepEqual(await run(calls), calls)
+})
+
+test('caps only blocking job reads', async () => {
+  for (const timeout_ms of [undefined, 60000]) {
+    const args = { wait: true, job_id: 'j', timeout_ms }
+    assert.deepEqual(await run([end('job_output', args)]), [end('job_output', { ...args, timeout_ms: 10000 })])
+  }
+})
+
+test('preserves interleaving, signatures, provider replay and delta/block agreement', async () => {
+  const a = end('bash', { command: 'cmd' }), b = end('job_output', { job_id: 'j', wait: true }, 1)
+  const finish = { type: 'finish', reason: { kind: 'tool-calls' }, replayState: { response: {}, blocks: [{ signature: 'opaque' }, {}] } }
+  const chunks = [delta(a, '{'), delta(b, b.block.arguments), b, { ...delta(a, a.block.arguments.slice(1)), name: undefined }, a, finish]
+  const result = await run(chunks)
+  assert.deepEqual(result.map(c => c.index), chunks.map(c => c.index))
+  assert.equal(result[5], finish)
+  for (const pos of [2, 4]) {
+    const call = result[pos].block
+    assert.match(call.arguments, /10000/)
+    assert.equal(result.filter(c => c.id === call.id).map(c => c.argumentsDelta).join(''), call.arguments)
+  }
+})
+
+test('does not repair partial, inconsistent or oversized streams or replay a source twice', async () => {
+  const call = end('bash', { command: 'cmd' })
+  const d = delta(call, call.block.arguments)
+  for (const chunks of [[d], [d, { type: 'finish' }], [delta(call, 'x'), call], [{ ...d, id: 'other' }, call],
+    [{ ...d, name: 'read' }, call], [delta(call, ' '.repeat(2_000_001)), call]]) {
+    assert.deepEqual(await run(chunks), chunks)
+  }
+})
+
+test('skips non-session, auxiliary, kill-on-expiry and host-selectable tools; returns disposer', async () => {
+  const call = end('bash', { command: 'cmd' })
+  const properties = bash.parameters.properties
+  for (const config of [{}, { ...options, purpose: 'compaction' }, { ...options, tools: [bash] }, { ...options, tools: [bash, jobs, { name: 'change_host' }] },
+    { ...options, tools: [jobs, { name: 'bash', parameters: { properties: { ...properties, timeoutMs: { description: 'kills on expiry' } } } }] },
+    { ...options, tools: [jobs, { name: 'bash', parameters: { properties: { ...properties, host: { description: 'Host to run this call on.' } } } }] }]) {
+    assert.deepEqual(await run([call], config), [call])
+  }
+  off()
+  assert.equal(hook, undefined)
+})

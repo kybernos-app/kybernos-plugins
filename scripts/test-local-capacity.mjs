@@ -20,6 +20,15 @@ if (process.argv[2] === 'owner') {
   try {
     const [slots] = await once(child, 'message', { signal: AbortSignal.timeout(10000) })
     assert.equal(slots, 3)
+    const notices = []
+    const previous = console.error
+    const controller = new AbortController()
+    try {
+      console.error = line => { notices.push(line); controller.abort() }
+      await assert.rejects(withCapacity(true, 1, assert.fail, { dir, signal: controller.signal, limit: () => 4 }), /abort/i)
+    } finally { console.error = previous }
+    assert.equal(notices.length, 1)
+    assert.match(notices[0], /^\[tests\] ticket \d+: queued for local test capacity \(\d+s\)$/)
     const heavy = q.enqueue(true), second = q.enqueue(true), light = q.enqueue(false), extra = q.enqueue(false)
     assert.equal(q.claim(heavy, 3, 4), 0)
     assert.equal(q.claim(light, 1, 2), 0)
