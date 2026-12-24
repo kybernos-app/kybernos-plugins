@@ -23,6 +23,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { AUTOPILOT_PROMPT } from './computer-turn.mjs'
 
 const root = mkdtempSync(join(tmpdir(), 'kybernos-cloud-dedup-'))
 const statePath = join(root, 'state.json')
@@ -54,7 +55,7 @@ const writeSettings = (settings) => writeFileSync(settingsPath, JSON.stringify(s
 const mkMem = (id, pinned, createdAt, content, kind = 'fact') => ({ id, scope: 'account', kyberId: null, kind, content, source: 'conversation', pinned, retentionDays: 180, expiresAt: null, createdAt })
 
 // ── Fake engine: one registry layer per agent (and one host/global layer) ───────────────────────────────
-const createEngine = ({ withAgents = true } = {}) => {
+const createEngine = ({ withAgents = true, goals = undefined } = {}) => {
   const layers = new Map()
   const handlers = new Map()
   const live = []
@@ -102,6 +103,7 @@ const createEngine = ({ withAgents = true } = {}) => {
   const ctx = {
     get: (name) => {
       if (name === 'agents') return withAgents === true ? { list: () => live.slice() } : undefined
+      if (name === 'goals') return goals
       return undefined
     },
     inject: (deps, cb) => {
@@ -321,6 +323,54 @@ try {
     assert.equal(lateLayerOf('host').contexts.has(TEAM_NAME), false)
     assert.equal(lateLayerOf('agent:sess-late-01').sections.has(MEMORY_NAME), true, 'live agent upgraded to per-agent section')
     ok('late-boot agents upgrade: disposes fallback context and installs per-agent sections')
+  }
+
+  // ── Autopilot derived only from the exact live agent's active AND armed native Goal ──
+  {
+    const goalState = { byAgent: new WeakMap(), corrupt: false, seen: [] }
+    const goals = {
+      get: (agent) => {
+        goalState.seen.push(agent)
+        if (goalState.corrupt) throw new Error('goal replay failed at session event 9')
+        if (agent === null || agent === undefined || typeof agent !== 'object') throw new Error('GOAL_AGENT_NOT_LIVE')
+        return goalState.byAgent.get(agent)
+      },
+    }
+    const goalEngine = createEngine({ goals })
+    const first = goalEngine.makeAgent('sess-goal-a')
+    const adjacent = goalEngine.makeAgent('sess-goal-b')
+    mod.apply(goalEngine.ctx)
+    const sectionOf = (layer) => goalEngine.layerOf(layer).sections.get('kybernos:cloud-computer-target')
+    const textOf = (layer) => sectionOf(layer).text()
+    const A = 'agent:sess-goal-a'
+    const B = 'agent:sess-goal-b'
+    mod.memoryCache.account = []
+    mod.memoryCache.at = Date.now()
+    assert.equal(textOf(A), '', 'absent native Goal: no autopilot block')
+    for (const phase of ['paused', 'blocked', 'complete']) {
+      goalState.byAgent.set(first.agent, { objective: 'Ship the thing', phase, activation: 'armed', roundsStarted: 1 })
+      assert.equal(textOf(A), '', 'inactive native Goal (' + phase + '): no autopilot block')
+    }
+    goalState.byAgent.set(first.agent, { objective: 'Ship the thing', phase: 'active', activation: 'disarmed', roundsStarted: 0 })
+    assert.equal(textOf(A), '', 'active but disarmed native Goal: no autopilot block')
+    goalState.byAgent.set(first.agent, { objective: 'Ship the thing', phase: 'active', activation: 'armed', roundsStarted: 0 })
+    const firstRound = textOf(A)
+    assert.ok(firstRound.includes(AUTOPILOT_PROMPT), 'active AND armed native Goal enables autopilot on the first round (roundsStarted 0)')
+    assert.equal(occurrences(firstRound, AUTOPILOT_PROMPT), 1, 'exactly one autopilot block on the first round')
+    assert.equal(textOf(A), firstRound, 'a repeated assembly in the same round is byte-identical')
+    goalState.byAgent.set(first.agent, { objective: 'Ship the thing', phase: 'active', activation: 'armed', roundsStarted: 1 })
+    assert.equal(textOf(A), firstRound, 'the next goal round keeps one autopilot block with no duplicate')
+    assert.equal(textOf(B), '', 'an adjacent session with no Goal gets no autopilot block')
+    assert.equal(textOf(A), firstRound, 'reading an adjacent session never changes this session')
+    goalState.byAgent.set(adjacent.agent, { objective: 'Ship something else', phase: 'active', activation: 'armed', roundsStarted: 0 })
+    assert.ok(textOf(B).includes(AUTOPILOT_PROMPT), 'the adjacent session derives its own active Goal')
+    assert.equal(textOf(A), firstRound, 'the second session does not leak into the first')
+    goalState.corrupt = true
+    assert.equal(textOf(A), '', 'a corrupt Goal projection fails closed and never breaks the prompt')
+    goalState.corrupt = false
+    assert.ok(goalState.seen.includes(first.agent) && goalState.seen.includes(adjacent.agent), 'GoalService.get receives the exact live agent object of each session')
+    assert.equal(goalState.seen.includes(undefined), false)
+    ok('autopilot is derived solely from the exact live agent\'s active AND armed native Goal: absent, inactive, disarmed and corrupt fail closed; adjacent sessions stay separate; first and repeated rounds carry one block')
   }
 
   // ── Measured before/after: three turns, one change between turn 2 and 3 ──

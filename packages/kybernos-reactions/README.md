@@ -21,10 +21,14 @@ Emoji reactions and replies in the chat, as in a messaging app.
 - **The row, tidied** (computer only, CSS plus one « … » entry): React, Reply, Copy, Read aloud and the person's actions; the rating as one star
   that opens the five on hover; « Add an action » and « Branch » in « … »; the time last and quieter. Nothing is removed: « … » clicks the
   engine's and kybernos-slash's own buttons. The phone's tap row keeps its own layout.
+- **Team discussion**: a final fenced Markdown block with language `kaby-team`, one `Name: short status` line per reported contribution,
+  renders as a collapsed native `<details>` labelled « Rapporté » / "Reported" with a non-verified note, in place of the raw code block.
+  It uses the `conversation.chat.markdown.fence` slot (language-keyed HOC layer); while streaming or when a line is malformed, the engine's
+  plain code block stays visible. Text is rendered as React text nodes only, never as HTML.
 
 Where: in a chat, under each answer and above the composer when replying. Stored: `$DSH_HOME/kybernos/kybernos-reactions/reactions.json`
 (emoji, author, message id, a short excerpt; 300 per chat at most). Slots: `conversation.chat.assistant-actions`,
-`conversation.chat.user-actions`, `conversation.input.dock`, `conversation.user.text.node`. No engine patch.
+`conversation.chat.user-actions`, `conversation.input.dock`, `conversation.user.text.node`, `conversation.chat.markdown.fence`. No engine patch.
 
 The emoji names come from Emojibase (French data, MIT), reduced to `emojis.json` (emoji, group, name, keywords).
 

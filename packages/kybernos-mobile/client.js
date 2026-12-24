@@ -781,7 +781,8 @@ window.__ModuleLoader__.load(((m) => {
         const inAssistant = () => { try { const root = document.documentElement; return root.getAttribute('data-kb-mode') === 'simple' || inKaby() } catch (err) { return false } }
         const fileField = (plusButton) => { try { const box = plusButton === null ? null : plusButton.parentElement; return box === null || box === undefined ? null : box.querySelector('input[type="file"]') } catch (err) { return null } }
         const attachOnly = () => { try { return phone() && inAssistant() && fileField(document.querySelector(PLUS_BUTTON)) !== null } catch (err) { return false } }
-        const plusOpensSheet = () => attachOnly() || onHome() || chatAccess() !== null
+        const machineButton = (card) => card?.querySelector?.('[data-kb="remote-run-on-button"], [data-kb="run-on-button"]') || null
+        const plusOpensSheet = () => attachOnly() || onHome() || chatAccess() !== null || (!inAssistant() && machineButton(document.querySelector('[data-composer-card]')) !== null)
         const isPlus = (el) => { try { return el !== null && el !== undefined && typeof el.closest === 'function' && el.closest(PLUS_BUTTON) !== null } catch (err) { return false } }
         // The composer does not take the focus by itself on a touch screen: the engine focuses it when Home or a new chat opens, and the on-screen
         // keyboard rises at once (and the caret stays there after Back lowers it). It keeps the focus when the person tapped the field (not a button of the card: sending does not call the keyboard back),
@@ -1032,6 +1033,22 @@ window.__ModuleLoader__.load(((m) => {
           entries.push({ head: kt('Cette conversation', 'This conversation') })
           add(kt('Dossier', 'Folder'), chips.folder, chipText(chips.folder))
           add(kt('Mode', 'Mode'), chips.mode, chipText(chips.mode))
+          const machine = machineButton(plusButton.closest?.('[data-composer-card]'))
+          if (machine) entries.push({
+            label: kt('Machine', 'Machine'), value: chipText(machine).replace(/\s*▾$/, ''),
+            icon: svgOf(['M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z', 'M12 17v4M8 21h8'], 22),
+            run: () => { if (machine.isConnected) machine.click() }
+          })
+          const goalSession = machine?.getAttribute?.('data-kb-goal-session')
+          if (goalSession && typeof window.__KB_PREPARE_GOAL__ === 'function') entries.push({
+            label: kt('Pilote automatique', 'Autopilot'), value: '/goal', now: true,
+            icon: svgOf(['M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20Z', 'M16 8l-2.5 5.5L8 16l2.5-5.5Z'], 22),
+            run: () => {
+              if (!machine.isConnected || machine.getAttribute('data-kb-goal-session') !== goalSession) return
+              if (window.__KB_PREPARE_GOAL__?.(goalSession) !== true) machine.click()
+              else plusButton.closest('[data-composer-card]')?.querySelector('[data-composer-input]')?.focus()
+            }
+          })
           // the shield says "<label>, current: <value>" in the page's language: the part after the colon is the value
           let access = ''
           try { const a = String(chips.access !== null ? (chips.access.getAttribute('aria-label') || '') : ''); const k = a.lastIndexOf(':'); access = k >= 0 ? a.slice(k + 1).trim() : '' } catch (err) { access = '' }

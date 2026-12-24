@@ -57,6 +57,9 @@ window.__ModuleLoader__.load({
         addAction: ['Ajouter une action', 'Add an action'],
         branch: ['Brancher la conversation ici', 'Branch the conversation here'],
         notSent: ['Réaction gardée, mais Kaby ne l’a pas reçue.', 'Reaction kept, but Kaby did not get it.'],
+        teamTitle: ['Discussion de l’équipe', 'Team discussion'],
+        teamBadge: ['Rapporté', 'Reported'],
+        teamNote: ['Résumé déclaré dans la réponse par l’équipe, non vérifié.', 'Self-reported team summary from the answer, not independently verified.'],
         g0: ['Smileys et émotions', 'Smileys & emotion'], g1: ['Personnes et corps', 'People & body'], g3: ['Animaux et nature', 'Animals & nature'],
         g4: ['Nourriture et boissons', 'Food & drink'], g5: ['Voyages et lieux', 'Travel & places'], g6: ['Activités', 'Activities'],
         g7: ['Objets', 'Objects'], g8: ['Symboles', 'Symbols'], g9: ['Drapeaux', 'Flags'],
@@ -906,6 +909,51 @@ window.__ModuleLoader__.load({
           open && items.length > 0 ? h('div', { className: 'kbrx-menu', role: 'menu' }, items.map((it) => h('button', { key: it.key, type: 'button', role: 'menuitem', onClick: () => { setOpen(false); try { it.el.click() } catch (e) { /* gone */ } } }, it.label))) : null)
       }
 
+      // ── 7. Team discussion (`conversation.chat.markdown.fence`, lang `kaby-team`) ──
+      // The backend prompt asks for a final fenced block of `Name: short status` lines. This layer renders
+      // those declared lines as a collapsed native <details>, labelled as reported and not verified. While
+      // streaming, or when the fence is malformed, the engine's plain code block is kept: nothing is invented.
+      const TEAM_FENCE_LANG = 'kaby-team'
+      const TEAM_MAX_ROWS = 12
+      const TEAM_MAX_NAME = 60
+      const TEAM_MAX_STATUS = 280
+      const TEAM_LINE = /^([^:\n]{1,60}?)\s*:\s*(.{1,280})$/
+      /** Pure: parse `Name: status` lines; returns null when any non-empty line does not fit, so callers fall back to raw. */
+      const parseTeamFence = (code) => {
+        const raw = String(code === undefined || code === null ? '' : code).replace(/\r\n?/g, '\n').trim()
+        if (raw === '') return null
+        const lines = raw.split('\n').map((line) => line.trim().replace(/^[-*•]\s+/, '')).filter((line) => line !== '')
+        if (lines.length === 0 || lines.length > TEAM_MAX_ROWS) return null
+        const rows = []
+        for (const line of lines) {
+          const m = TEAM_LINE.exec(line)
+          if (m === null) return null
+          const name = m[1].trim()
+          const status = m[2].trim()
+          if (name === '' || name.length > TEAM_MAX_NAME || status === '' || status.length > TEAM_MAX_STATUS) return null
+          rows.push({ name, status })
+        }
+        return rows.length > 0 ? rows : null
+      }
+      function TeamDiscussion (props) {
+        const code = props !== null && props !== undefined ? props.code : ''
+        const streaming = props !== null && props !== undefined && props.streaming === true
+        const fallback = props !== null && props !== undefined && props.children !== undefined ? props.children : null
+        if (streaming) return fallback
+        const rows = parseTeamFence(code)
+        if (rows === null) return fallback
+        return h('details', { className: 'kbrx-team', 'data-kb': 'team-discussion', 'data-kb-reported': '1' },
+          h('summary', { className: 'kbrx-team-summary' },
+            h('span', { className: 'kbrx-team-title' }, T('teamTitle')),
+            h('span', { className: 'kbrx-team-badge' }, T('teamBadge')),
+            h('span', { className: 'kbrx-team-count' }, String(rows.length))),
+          h('div', { className: 'kbrx-team-body' },
+            h('ul', { className: 'kbrx-team-list' }, rows.map((row, i) => h('li', { key: String(i), className: 'kbrx-team-row' },
+              h('span', { className: 'kbrx-team-name' }, row.name),
+              h('span', { className: 'kbrx-team-status' }, row.status)))),
+            h('p', { className: 'kbrx-team-note' }, T('teamNote'))))
+      }
+
       // ── styles ─────────────────────────────────────────────────────────────
       const DESK = 'html:not([data-kb-msg-actions="tap"]) [data-clock="end"]'
       const USER_FLOW_ROW = '[data-slot="conversation.chat.flow"] > :is([data-chat-flow-kind="user"],[data-chat-flow-kind="steering"],[data-pending-steering],[data-submission-echo])'
@@ -994,6 +1042,22 @@ window.__ModuleLoader__.load({
         '.kbrx-menu{position:absolute;bottom:34px;left:0;z-index:30;display:flex;flex-direction:column;min-width:220px;padding:4px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));border-radius:10px;background:var(--dsw-alias-bg-layer-1,#1c1c1f);box-shadow:0 8px 24px rgba(0,0,0,.25)}',
         '.kbrx-menu button{padding:8px 10px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:13.5px;text-align:left;cursor:pointer}',
         '.kbrx-menu button:hover,.kbrx-menu button:focus-visible{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.14));outline:none}',
+        '.kbrx-team{box-sizing:border-box;width:100%;max-width:100%;margin:2px 0 12px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.22));border-radius:12px;background:color-mix(in srgb,var(--dsw-alias-label-primary,#0f1115) 4%,transparent);color:var(--dsw-alias-label-primary,inherit);overflow:hidden}',
+        '.kbrx-team-summary{display:flex;align-items:center;gap:8px;padding:8px 12px;list-style:none;cursor:pointer;font-size:13px;line-height:18px;user-select:none}',
+        '.kbrx-team-summary::-webkit-details-marker{display:none}',
+        '.kbrx-team-summary::before{content:"";flex:none;width:6px;height:6px;margin-right:2px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);opacity:.6;transition:transform .12s ease}',
+        '.kbrx-team[open]> .kbrx-team-summary::before{transform:rotate(45deg)}',
+        '.kbrx-team-summary:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.14))}',
+        '.kbrx-team-summary:focus-visible{outline:2px solid var(--dsw-alias-brand-primary-new-color,#4176e6);outline-offset:-2px}',
+        '.kbrx-team-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}',
+        '.kbrx-team-badge{flex:none;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-label-primary,#0f1115) 8%,transparent);color:var(--dsw-alias-label-secondary,#61666b);font-size:11px;font-weight:600;letter-spacing:.02em}',
+        '.kbrx-team-count{margin-left:auto;flex:none;font-size:12px;font-weight:500;color:var(--dsw-alias-label-tertiary,#81858c);font-variant-numeric:tabular-nums}',
+        '.kbrx-team-body{padding:8px 12px 10px 28px;border-top:1px solid color-mix(in srgb,var(--dsw-alias-label-primary,#0f1115) 8%,transparent)}',
+        '.kbrx-team-list{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}',
+        '.kbrx-team-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;min-width:0;font-size:13px;line-height:19px}',
+        '.kbrx-team-name{flex:none;max-width:100%;font-weight:600;overflow-wrap:anywhere}',
+        '.kbrx-team-status{flex:1 1 200px;min-width:0;color:var(--dsw-alias-label-secondary,#61666b);overflow-wrap:anywhere}',
+        '.kbrx-team-note{margin:8px 0 0;font-size:11.5px;line-height:16px;color:var(--dsw-alias-label-tertiary,#81858c)}',
         // The tidied row, on a computer only (the phone's tap row keeps its own order and sizes).
         DESK + ' [data-kb="reactions-react"]{order:-3}',
         DESK + ' [data-kb="msg-cite"]{order:-2}',
@@ -1053,6 +1117,10 @@ window.__ModuleLoader__.load({
           ctx.effect(() => ctx.slots.inject('conversation.input.dock', () => ctx.slots.register(
             { name: 'conversation.input.dock', id: 'kybernos-reactions-reply', order: 95 }, ReplyBanner)), 'kybernos-reactions: composer reply banner')
         } catch (e) { /* no input dock */ }
+        try {
+          ctx.effect(() => ctx.slots.inject('conversation.chat.markdown.fence', () => ctx.slots.register(
+            { name: 'conversation.chat.markdown.fence', key: TEAM_FENCE_LANG, id: 'kybernos-reactions-team' }, TeamDiscussion)), 'kybernos-reactions: team discussion fence')
+        } catch (e) { /* no fence layer: plain code block */ }
         try {
           ctx.effect(() => {
             if (typeof document === 'undefined' || document.body === null) return undefined
@@ -1115,7 +1183,7 @@ window.__ModuleLoader__.load({
       }
 
       const plugin = { name: 'kybernos-reactions', inject: ['slots'], apply }
-      plugin.__test = { S, T, CSS, GROUPS, parseReaction, isReactionText, reactionRule, classifyQueue, QueueGuard, parseLeadingQuote, quoteRule, matchQuoteTarget, findSourceRow, flashTarget, scanAssistantQuotes, scanUserQuotes, quoteTextOfEl, extractDraftQuote, composePendingSend, getReply, setReply, clearReply, isSendButton, ReplyBanner, findUserBubble, targetFor, groupChips, Chips, searchEmojis, ReactButton, UserChips, MoreMenu, ReactionLine, QuoteBlock, Picker }
+      plugin.__test = { S, T, CSS, GROUPS, parseReaction, isReactionText, reactionRule, classifyQueue, QueueGuard, parseLeadingQuote, quoteRule, matchQuoteTarget, findSourceRow, flashTarget, scanAssistantQuotes, scanUserQuotes, quoteTextOfEl, extractDraftQuote, composePendingSend, getReply, setReply, clearReply, isSendButton, ReplyBanner, findUserBubble, targetFor, groupChips, Chips, searchEmojis, ReactButton, UserChips, MoreMenu, ReactionLine, QuoteBlock, Picker, parseTeamFence, TeamDiscussion, TEAM_FENCE_LANG }
       return plugin
     } catch (e) {
       try { console.error('[kybernos-reactions] client disabled:', e) } catch (e2) { /* console gone */ }

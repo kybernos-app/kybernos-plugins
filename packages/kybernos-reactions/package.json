@@ -24,7 +24,7 @@
   ],
   "scripts": {
     "check": "node --check client.js && node --check index.js && node --check reactions.mjs",
-    "test": "node test-host.mjs && node test-client.mjs"
+    "test": "node test-host.mjs && node test-client.mjs && node test-team-fence.mjs"
   },
   "dsh": {
     "bundle": {

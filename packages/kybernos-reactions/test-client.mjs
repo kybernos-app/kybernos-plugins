@@ -562,10 +562,11 @@ const ctx = {
   inject: () => {},
 }
 plugin.apply(ctx)
-ok('it registers React, « … », the agent\'s chips, the queue guard, the composer reply banner, the reaction sentinel and the reply quote block',
+ok('it registers React, « … », the agent\'s chips, the queue guard, the composer reply banner, the reaction sentinel, the reply quote block and the team discussion fence',
   ['kybernos-reactions-react', 'kybernos-reactions-more', 'kybernos-reactions-mine', 'kybernos-reactions-queue-guard', 'kybernos-reactions-reply'].every((id) => registered.some((r) => r.id === id)) &&
   registered.some((r) => r.name === 'conversation.input.dock' && r.id === 'kybernos-reactions-queue-guard' && r.order === 19) &&
   registered.some((r) => r.name === 'conversation.input.dock' && r.id === 'kybernos-reactions-reply') &&
+  registered.some((r) => r.name === 'conversation.chat.markdown.fence' && r.key === 'kaby-team' && r.id === 'kybernos-reactions-team') &&
   registered.some((r) => r.key === 'kb-react') && registered.some((r) => r.key === 'kb-quote'))
 ok('React comes first among the bundle entries', registered.find((r) => r.id === 'kybernos-reactions-react').order === 1)
 let threw = false

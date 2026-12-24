@@ -334,27 +334,40 @@ body:not([data-ds-dark-theme]) .kbrc-says[data-tone="ok"]{color:var(--kybernos-o
           return { id: 'cloud:' + c.id, name: c.name === '' ? 'Cloud Computer' : c.name, sub: paid ? word(CLOUD_SUB[state]) : kt('Disponible avec un abonnement', 'Available with a subscription'), disabled: !paid || state === 'off' || state === 'waking' }
         }),
       ]
-      const Menu = ({ options, chosen, open, act, boxRef }) => {
+      const Menu = ({ options, chosen, open, act, boxRef, sessionId, hybrid, busy, error }) => {
         const on = options.find((o) => o.id === chosen) || options[0]
+        const cloud = chosen.startsWith('cloud:')
+        const label = (hybrid && cloud ? kt('Hybride · ', 'Hybrid · ') : '') + on.name
+        const toggle = (id, checked, text, hint, click) => h('button', { type: 'button', role: 'menuitemcheckbox', 'aria-checked': String(checked), className: 'kbrc-opt', 'data-kb': id, disabled: busy, onClick: click }, h('b', null, checked ? '✓ ' : '○ ', text), h('span', null, hint))
         return h('div', { className: 'kbrc-root', ref: boxRef, 'data-kb': 'remote-run-on' },
-          h('button', { type: 'button', className: 'kbrc-pick', 'data-kb': 'remote-run-on-button', 'data-on': String(on.id !== 'here'), title: kt('Où tourne le travail', 'Where the work runs'), 'aria-label': kt('Où tourne le travail', 'Where the work runs') + ' : ' + on.name, 'aria-haspopup': 'menu', 'aria-expanded': String(open), onClick: act.toggle },
-            h('span', { className: 'kbrc-spot' }), h('span', null, on.name), h('span', { 'aria-hidden': 'true' }, '▾')),
-          open ? h('div', { className: 'kbrc-menu', role: 'menu' }, options.map((o) => h('button', { key: o.id, type: 'button', className: 'kbrc-opt', role: 'menuitemradio', 'aria-checked': String(o.id === on.id), 'data-kb': 'remote-run-on-' + o.id.split(':')[0], disabled: o.disabled === true, onClick: () => act.choose(o) }, h('b', null, o.name), h('span', null, o.sub)))) : null)
+          h('button', { type: 'button', className: 'kbrc-pick', 'data-kb': 'remote-run-on-button', 'data-kb-goal-session': sessionId, 'data-on': String(on.id !== 'here'), title: kt('Où tourne le travail', 'Where the work runs'), 'aria-label': kt('Où tourne le travail', 'Where the work runs') + ' : ' + label, 'aria-haspopup': 'menu', 'aria-expanded': String(open), onClick: act.toggle },
+            h('span', { className: 'kbrc-spot' }), h('span', null, label), h('span', { 'aria-hidden': 'true' }, '▾')),
+          open ? h('div', { className: 'kbrc-menu', role: 'menu' }, options.map((o) => h('button', { key: o.id, type: 'button', className: 'kbrc-opt', role: 'menuitemradio', 'aria-checked': String(o.id === on.id), 'data-kb': 'remote-run-on-' + o.id.split(':')[0], disabled: busy || o.disabled === true, onClick: () => act.choose(o) }, h('b', null, o.name), h('span', null, o.sub))),
+            cloud && !on.disabled && on.id === chosen ? toggle('remote-hybrid', hybrid, kt('Hybride', 'Hybrid'), hybrid ? kt('Garde ce poste éveillé. Seules les tâches lourdes partent dans le cloud.', 'Keep this machine awake. Only heavy tasks go to the cloud.') : kt('Cloud autonome : attends la confirmation du départ avant de fermer ce poste.', 'Cloud only: wait for dispatch confirmation before closing this machine.'), () => act.choose(on, !hybrid)) : null,
+            h('button', { type: 'button', role: 'menuitem', className: 'kbrc-opt', 'data-kb': 'remote-goal', disabled: busy, onClick: act.prepare },
+              h('b', null, kt('Pilote automatique · Préparer un objectif', 'Autopilot · Prepare a goal')),
+              h('span', null, kt('Envoie ton objectif, puis utilise le bandeau pour le suspendre ou le reprendre.', 'Send your goal, then pause or resume it from the banner.'))),
+            error ? h('span', { role: 'alert', className: 'kbrc-sub' }, error === 'goal' ? kt('Préparation impossible. Tape /goal suivi de ton objectif.', 'Unable to prepare. Type /goal followed by your goal.') : kt('Choix non confirmé. Vérifie la destination.', 'Selection not confirmed. Check the destination.')) : null) : null)
       }
       const RunOn = (props) => {
         const sessionId = props !== null && typeof props === 'object' && typeof props.sessionId === 'string' ? props.sessionId : ''
         const [known, setKnown] = React.useState(null)
+        const [busy, setBusy] = React.useState(false)
+        const [error, setError] = React.useState(false)
+        const revision = React.useRef(0)
         const [open, setOpen] = React.useState(false)
         const boxRef = React.useRef(null)
         const alive = React.useRef(true)
         const read = React.useCallback(async () => {
+          const current = ++revision.current
           const mine = await call('/kybernos-remote-computers/status?session=' + encodeURIComponent(sessionId))
+          if (current !== revision.current) return
           const servers = mine.ok === true ? mine.servers : []
           if (servers.length === 0) { if (alive.current) setKnown({ servers, cloud: [], paid: false, chosen: 'here' }); return }
           const [list, target] = await Promise.all([call('/kybernos-cloud/computers'), call('/kybernos-cloud/computer/target?session=' + encodeURIComponent(sessionId))])
           const cloud = list.ok === true && list.connected === true && Array.isArray(list.computers) ? list.computers.filter((c) => c !== null && typeof c === 'object' && typeof c.id === 'string').map((c) => ({ id: c.id, name: String(c.name || ''), state: String(c.state || 'off') })) : []
           const at = target.ok === true && target.target !== null && typeof target.target === 'object' ? String(target.target.computer_id) : null
-          if (alive.current) setKnown({ servers, cloud, paid: target.paid === true, chosen: mine.chosen !== null ? 'remote:' + mine.chosen : at !== null ? 'cloud:' + at : 'here' })
+          if (alive.current && current === revision.current) setKnown({ servers, cloud, paid: target.paid === true, hybrid: target.mode === 'hybrid', chosen: mine.chosen !== null ? 'remote:' + mine.chosen : at !== null ? 'cloud:' + at : 'here' })
         }, [sessionId])
         React.useEffect(() => {
           alive.current = true
@@ -380,17 +393,31 @@ body:not([data-ds-dark-theme]) .kbrc-says[data-tone="ok"]{color:var(--kybernos-o
           return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc) }
         }, [open])
         if (!shown) return null
-        const choose = async (o) => {
-          setOpen(false)
+        const choose = async (o, hybrid = known.hybrid) => {
+          if (busy || !sessionId) return
+          setBusy(true)
+          setError(false)
+          revision.current++
           const cloudId = o.id.startsWith('cloud:') ? o.id.slice(6) : null
           const remoteId = o.id.startsWith('remote:') ? o.id.slice(7) : null
           // The other choice is cleared first: the agent is never told two places at once.
-          if (cloudId === null && known.chosen.startsWith('cloud:')) { const r = await call('/kybernos-cloud/computer/target/set', { computer_id: null, sessionId }); if (r.ok !== true) return }
-          const r = await api('choose', { id: remoteId, sessionId })
-          if (r.ok === true && cloudId !== null) await call('/kybernos-cloud/computer/target/set', { computer_id: cloudId, name: o.name, sessionId })
-          void read()
+          const save = () => call('/kybernos-cloud/computer/target/set', { computer_id: cloudId, name: cloudId ? o.name : '', sessionId, mode: cloudId ? (hybrid ? 'hybrid' : 'cloud') : 'local' })
+          let ok = true
+          if (!cloudId && known.chosen.startsWith('cloud:')) ok = (await save()).ok === true
+          if (ok && o.id !== known.chosen) ok = (await api('choose', { id: remoteId, sessionId })).ok === true
+          if (ok && cloudId) ok = (await save()).ok === true
+          await read()
+          if (!alive.current) return
+          setBusy(false)
+          setError(!ok)
+          if (ok && !cloudId && o.id !== known.chosen) setOpen(false)
         }
-        return h(Menu, { options: optionsOf(known), chosen: known.chosen, open, boxRef, act: { toggle: () => setOpen(!open), choose } })
+        const prepare = () => {
+          if (busy) return
+          if (sessionId && window.__KB_PREPARE_GOAL__?.(sessionId) === true) { setError(false); setOpen(false) }
+          else setError('goal')
+        }
+        return h(Menu, { sessionId, options: optionsOf(known), chosen: known.chosen, hybrid: known.hybrid, busy, error, open, boxRef, act: { toggle: () => setOpen(!open), choose, prepare } })
       }
 
       const installCss = () => {
@@ -409,7 +436,7 @@ body:not([data-ds-dark-theme]) .kbrc-says[data-tone="ok"]{color:var(--kybernos-o
           const slots = ctx.slots
           part('styles', installCss)
           part('page', () => slots.inject('settings.section', () => slots.register({ name: 'settings.section', id: 'kybernos-remote-computers', order: 15, label: () => kt('Ordinateurs distants', 'Remote computers') }, () => h(Page))))
-          part('menu', () => slots.inject('conversation.input.left', () => slots.register({ name: 'conversation.input.left', id: 'kybernos-remote-computers-run-on', order: 60 }, (props) => h(RunOn, props))))
+          part('menu', () => slots.inject('conversation.input.left', () => slots.register({ name: 'conversation.input.left', id: 'kybernos-remote-computers-run-on', order: 60 }, (props) => h(RunOn, { ...props, key: props?.sessionId }))))
         },
         __test: { View, Menu, optionsOf, say, ERR, KINDS, NEW_FORM, formOf, CSS, Page, RunOn },
       }

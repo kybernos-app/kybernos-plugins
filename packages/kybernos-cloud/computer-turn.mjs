@@ -19,10 +19,29 @@ export const MISSION_MAX = 20000
 export const ANSWER_MAX = 20000
 /** What the agent may add about the chat the mission comes from (step 2): the computer does not see that chat. */
 export const CONTEXT_MAX = 2000
+/** How work is split between this machine and the chosen cloud computer. */
+export const COMPUTER_MODES = Object.freeze(['local', 'hybrid', 'cloud'])
+/** Upper bound of the fixed autopilot instruction block (no model, path or user text is interpolated). */
+export const AUTOPILOT_PROMPT_MAX = 2200
 const NAMED_FILES_MAX = 40
 export const POLL_MS = 3000
 export const MAX_WAIT_MS = 120000
 const IDENTITY_TTL_MS = 5 * 60 * 1000
+
+/** The bounded autopilot block: fixed text, no extra privilege and no invented work. */
+export const AUTOPILOT_PROMPT = [
+  '## Autopilot (this task comes from a session with an active, armed native Goal)',
+  'Carry the user\'s task through to a finished, usable deliverable, not only a plan or a progress note. Make the deliverable concrete, do the work, and keep the final answer specific.',
+  'Use AI Agent Teams or agents already available to you when delegating a useful, self-contained part makes the result better or faster: hand over real work with clear inputs and expected outputs, then use their actual results. Do not delegate only for show and never claim a delegation or contribution that did not happen.',
+  'Verify the result before reporting it: open, read, run or test what was produced where possible, check the facts and files, and say what was verified and what remains uncertain.',
+  'You have no extra privileges. Use only the tools, files, accounts and permissions this session already has. Never bypass approvals, security checks, budgets, paid-plan limits or other guards: if a guard refuses, report it plainly and stop that path.',
+  'Never invent progress, outcomes, file paths, tool results or team updates. Report failures and blockers as they are.',
+  'Only if real team members contributed to the final result, you may end with one optional team status as its own final paragraph, a fenced markdown block:',
+  '```kaby-team',
+  'Name: short friendly status',
+  '```',
+  'Use only contributions actually reported by real team members, never private reasoning, planned work or invented contributions. Use real names, one "Name: short friendly status" line per contributor, keep each status short and friendly, and omit the whole block when nobody contributed.',
+].join('\n')
 
 /** What a refusal of the server means for the person, in words the model passes on. The code is the server's; an unknown one is said as it came. */
 const REFUSALS = {
@@ -71,6 +90,7 @@ const refusal = (res) => {
  * deps: `apiCall(path, { method, token, body, timeoutMs })` → `{ status, body }` (never throws), `token()` → string | null, `target()` → the computer id the person chose (or null),
  * `sleep(ms)`, `now()` → ms, `turnId()` → a fresh id matching `[A-Za-z0-9_-]{8,64}`, `model()` → the model route the task runs with (the server asks for one when Kaby's crew names none), or null,
  * `asksWaiting()` → (a promise of) how many questions the chosen computer has put to the person (said in the « still working » hint), optional,
+ * `autopilot(exec)` → whether this exact agent has an active and armed native Goal; its bounded instructions then travel inside the same mission, optional,
  * `paid()` → (a promise of) true / false / null, whether the account's plan opens this beta (isPaidPlan). The server does not refuse a free plan by itself (its feature `hosted_runs`
  * is in every plan until an owner publishes one without it), so this check is the gate, and anything but `true` sends nothing. Absent: no check (the unit tests of the dispatch).
  */
@@ -200,7 +220,16 @@ export function createComputerTurn(deps) {
           }
         }
         const body = context === '' ? mission : mission + '\n\nWhat the person\'s chat already settled (for context):\n' + context
-        const message = team !== null ? teamLine(team.id, team.hash) + '\n' + body : body
+        let autopilot = false
+        if (typeof deps.autopilot === 'function') {
+          try { autopilot = (await deps.autopilot(exec)) === true } catch (e) { autopilot = false }
+        }
+        const missionBody = autopilot
+          ? body + '\n\n## Autopilot for this delegated mission\n' +
+            'Treat the mission above as the user\'s task for the autopilot instructions below. It may be one heavy subtask of a larger task orchestrated elsewhere: complete only this mission and its deliverable, and do not take over the larger task.\n' +
+            AUTOPILOT_PROMPT
+          : body
+        const message = team !== null ? teamLine(team.id, team.hash) + '\n' + missionBody : missionBody
         if (signal?.aborted) {
           if (sentIds.length) await tf.withdraw(token, sentIds)
           return cancelled()
@@ -421,18 +450,112 @@ export const targetOf = (raw) => {
   return { computer_id: raw.computer_id.toLowerCase(), name }
 }
 
-/** The prompt section: where the person wants their work done. Empty while no cloud computer is chosen, so a chat that never chose one is unchanged. */
-export const renderTargetPrompt = (target) => {
+/**
+ * One chat's computer settings, read safely from a stored entry or from a normalised choice: `{ target, mode }`.
+ * A legacy entry (`{ computer_id, name }`) is cloud mode; no entry is local. Stale autopilot fields are ignored.
+ */
+export const computerChoiceOf = (raw) => {
+  const empty = { target: null, mode: 'local' }
+  if (raw === null || raw === undefined || typeof raw !== 'object' || Array.isArray(raw)) return empty
+  if (raw.mode === 'local') return { target: null, mode: 'local' }
+  const direct = targetOf(raw)
+  const nested = direct === null && raw.target !== null && typeof raw.target === 'object' && !Array.isArray(raw.target) ? targetOf(raw.target) : null
+  const target = direct !== null ? direct : nested
+  if (target === null) return { target: null, mode: 'local' }
+  return { target, mode: raw.mode === 'hybrid' ? 'hybrid' : 'cloud' }
+}
+
+/** What goes on disk for a choice: the legacy shape for plain cloud mode / local, plus only what differs. */
+export const storedComputerChoice = (choice) => {
+  const c = computerChoiceOf(choice)
+  const out = {}
+  if (c.mode !== 'local' && c.target !== null) {
+    out.computer_id = c.target.computer_id
+    out.name = c.target.name
+    if (c.mode === 'hybrid') out.mode = 'hybrid'
+  }
+  return out
+}
+
+/**
+ * Applies one `computer/target/set` body to the current choice. Pure: the caller checks the plan when `requiresPaid` is true and writes `choice`.
+ * Legacy bodies keep their old meaning: a computer id without `mode` chooses cloud delegation, `{ computer_id: null }` goes back to local.
+ * Any stale autopilot field is ignored: autopilot comes only from the agent's live native Goal.
+ */
+export const nextComputerChoice = (current, raw) => {
+  const now = computerChoiceOf(current)
+  if (raw === null || raw === undefined || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, error: 'ordinateur_invalide' }
+  const hasMode = raw.mode !== undefined
+  const hasComputer = raw.computer_id !== undefined
+  if (hasMode && COMPUTER_MODES.indexOf(raw.mode) < 0) return { ok: false, error: 'mode_invalide' }
+  if (!hasMode && !hasComputer) return { ok: false, error: 'ordinateur_invalide' }
+  const modeGiven = hasMode ? raw.mode : null
+  let target = now.target
+  let mode = now.mode
+  let choosesRemote = false
+  if (hasComputer) {
+    if (raw.computer_id === null) {
+      if (hasMode && modeGiven !== 'local') return { ok: false, error: 'ordinateur_requis' }
+      target = null
+      mode = 'local'
+    } else {
+      const picked = targetOf(raw)
+      if (picked === null) return { ok: false, error: 'ordinateur_invalide' }
+      if (hasMode && modeGiven === 'local') {
+        target = null
+        mode = 'local'
+      } else {
+        target = picked
+        mode = hasMode ? modeGiven : 'cloud'
+        choosesRemote = true
+      }
+    }
+  } else if (hasMode) {
+    if (modeGiven === 'local') {
+      target = null
+      mode = 'local'
+    } else {
+      if (target === null) return { ok: false, error: 'ordinateur_requis' }
+      mode = modeGiven
+      choosesRemote = true
+    }
+  }
+  if (mode === 'local') target = null
+  else if (target === null) return { ok: false, error: 'ordinateur_requis' }
+  return { ok: true, choice: { target, mode }, requiresPaid: choosesRemote }
+}
+
+/** The prompt section: where and how the person wants their work done. Empty while no cloud computer is chosen and autopilot is off. */
+export const renderTargetPrompt = (target, mode = 'cloud') => {
   if (target === null || target === undefined) return ''
+  if (mode === 'local') return ''
   const label = target.name !== '' ? '“' + target.name + '”' : 'their cloud computer'
+  if (mode === 'hybrid') {
+    return [
+      '## How this work runs: hybrid — this machine orchestrates, the cloud computer ' + label + ' takes the heavy subtasks',
+      'The user chose hybrid mode in the composer. Plan, coordinate and assemble the deliverable on this machine with your local tools.',
+      'Hand only a self-contained heavy subtask that truly benefits from the cloud computer to it with the cloud_computer_task tool',
+      '(one complete, self-contained mission: the goal, the context it needs, what to return). Keep light work local and check its answer before using it.',
+      'If the tool says the computer is still working, tell the user where its answer will show (the tool says it) and do not send that task again; another task may be sent meanwhile.',
+      'If it says a budget is used up, say so and stop: do not retry or work around it.',
+    ].join('\n')
+  }
   return [
     '## Where this work runs: the cloud computer ' + label,
     'The user chose their Kybernos cloud computer in the composer. Hand the work to it with the cloud_computer_task tool',
     '(one complete, self-contained mission: the goal, the context it needs, what to return) instead of doing it on this machine,',
     'unless the user says otherwise or the work only touches files on this machine. Report its answer faithfully.',
+    'Do not tell the user they can close this Mac until the cloud task is confirmed accepted; if acceptance is not confirmed, say to keep it awake.',
     'If the tool says the computer is still working, tell the user where its answer will show (the tool says it) and do not send that task again; another task may be sent meanwhile.',
     'If it says a budget is used up, say so and stop: do not retry or work around it.',
   ].join('\n')
+}
+
+/** The complete prompt block for one chat's choice: mode instructions, then the bounded autopilot block only for an active, armed native Goal. */
+export const renderComputerPrompt = (choice, autopilot = false) => {
+  const c = computerChoiceOf(choice)
+  const where = c.mode === 'local' ? '' : renderTargetPrompt(c.target, c.mode)
+  return [where, autopilot === true ? AUTOPILOT_PROMPT : ''].filter((part) => part !== '').join('\n\n')
 }
 
 /** The tool the model sees. `computer_id` is deliberately not a parameter: the person chose the computer, a model must not pick another (the rule of `kyber_id` for the memory tools). */
