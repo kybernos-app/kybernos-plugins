@@ -369,7 +369,9 @@ console.log('work strategy independent from model selection')
       const advice = await steer(text)
       check('solo steering ' + mode + ': ' + limit, advice.includes('Execution: Home') && !/Orchestrator:|list_subagent_models|verbatim/.test(advice) && where(owner, mode, text) === 'local' && where(owner, mode, job) === 'local')
     }
-    check('fresh parallel request restores coordination ' + mode, await normal() && !owner.selects.length && !owner.sent.length)
+    check('parallel work alone cannot revoke a delegation veto ' + mode, !(await steer(job)).includes('Orchestrator:') && where(owner, mode, job) === 'local')
+    await steer('Tu peux déléguer.')
+    check('explicit permission restores coordination ' + mode, await normal() && !owner.selects.length && !owner.sent.length)
   }
   const t = scoped('location')
   t.visible.push('cloud_computer_task')
@@ -425,6 +427,30 @@ console.log('work strategy independent from model selection')
   check('allowing local review cannot override worker policy', await beforeTool({ name: 'subagent_codex', agent: t }, async () => downstream) === downstream)
   await enter('Sans sous-agent.', 'local')
   check('short solo instruction alone blocks launches', (await attempt('subagent')).kind === 'deny' && (await attempt('list_subagent_models')).kind === 'passed')
+  await enter('Home only. Do not delegate.', 'cloud')
+  let follow = 1
+  const amend = async (text, source = 'user', kind = 'enter') => {
+    t.prompt()
+    const messages = [{ ...msg(text), source: { kind: source }, id: 'follow-' + ++follow }]
+    await w.chat.onPreStep({ agent: t, messages, turn: serial, step: follow, modelSelection: t.sel }, async () => ({ kind, messages }))
+    return t.prompt()
+  }
+  for (const [text, source] of [['Ajoute les tests.'], ['Tu peux déléguer.', 'connector'], ['Use the remote computer.', 'connector'], ['Explain why I said “You may delegate.”'], [heavy]]) {
+    const advice = await amend(text, source)
+    check('retain both limits: ' + text, advice.includes('Execution: Home') && where(t, 'cloud', text) === 'local' && (await attempt('computer_exec')).kind === 'deny' && (await attempt('subagent')).kind === 'deny')
+  }
+  await amend('You may delegate.', 'user', 'reject')
+  await w.chat.onPreStep({ agent: t, messages: [], turn: serial, step: ++follow, modelSelection: t.sel }, async () => ({ kind: 'enter', messages: [] }))
+  t.prompt()
+  check('empty step cannot admit rejected permission', (await attempt('subagent')).kind === 'deny')
+  await amend('Continue.')
+  check('rejected release has no effect', (await attempt('subagent')).kind === 'deny')
+  await amend('You may delegate.')
+  await amend(heavy)
+  check('only Home remains', where(t, 'cloud', heavy) === 'local' && (await attempt('computer_write')).kind === 'deny' && (await attempt('subagent')).kind === 'passed')
+  await amend('Use the remote computer.')
+  await amend(heavy)
+  check('both limits explicitly lifted', where(t, 'cloud', heavy) === 'cloud' && (await attempt('computer_exec')).kind === 'passed')
   for (const [request, mode, expected] of [
     [heavy, 'local', 'local'], [heavy, 'hybrid', 'hybrid'], [heavy, 'cloud', 'cloud'],
     [light, 'hybrid', 'local'], [light, 'cloud', 'cloud'], ['Crée une application sur mon Mac', 'cloud', 'local'],

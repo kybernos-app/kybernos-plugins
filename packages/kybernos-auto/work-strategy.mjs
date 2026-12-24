@@ -170,10 +170,11 @@ export function workStrategies (restricted = () => false) {
       return result.text
     }
   }
-  const begin = (agent, messages, text, userText = '') => {
+  const begin = (agent, messages, text, userText = '', turn) => {
     const state = states.get(agent)
     if (!state) return null
-    if (!text) {
+    const prior = state.limits?.turn === turn ? state.limits : null
+    if (!text && !prior) {
       state.plan = null
       state.key = null
       return null
@@ -186,14 +187,20 @@ export function workStrategies (restricted = () => false) {
     return {
       publish (sig) {
         if (state.key !== key) return
-        const homeOnly = explicitlyHome(userText)
-        const noDelegation = forbidsDelegation(userText.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' '))
-        const profile = workProfile(sig, text) || (homeOnly || noDelegation ? 'general' : null)
+        const instruction = userText.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim().replace(/\s+/g, ' ')
+        // Only a direct, affirmative instruction can lift an admitted same-turn limit.
+        const direct = messages.length === 1 && messages[0].source?.kind === 'user'
+        const allowRemote = direct && /^(?:(?:please |you may )?use the (?:selected )?remote computer|(?:tu peux utiliser|utilise) l['’]ordinateur distant|(?:build|create|run|render|compute) (?:a|an|the|this) \w+ on the (?:selected )?remote computer)[.!]?$/.test(instruction)
+        const allowDelegation = direct && (/^(?:you may delegate|tu peux deleguer)[.!]?$/.test(instruction) ||
+          (/^(?:please delegate|delegate|delegue)\b/.test(instruction) && independentWork(instruction)))
+        const homeOnly = explicitlyHome(instruction) || (prior?.homeOnly === true && !allowRemote)
+        const noDelegation = forbidsDelegation(instruction) || (prior?.noDelegation === true && !allowDelegation)
+        const profile = workProfile(sig, text) || (homeOnly || noDelegation || prior ? 'general' : null)
         if (!profile) return
         const parts = messages[0]?.content
         const textOnly = typeof parts === 'string' || (Array.isArray(parts) && parts.every(p => p.type === 'text'))
         const standalone = textOnly && messages.length === 1 && messages[0].source?.kind === 'user' && !restricted(text)
-        const kind = standalone && !noDelegation ? placement(text, sig) : 'local'
+        const kind = standalone && !homeOnly && !noDelegation ? placement(text, sig) : 'local'
         const parallel = standalone && !noDelegation && !sig.sensible && !['medical', 'finance', 'legal'].includes(sig.field) && independentWork(text)
         state.plan = { profile, kind, parallel, homeOnly, noDelegation, wanted: requestedSkills(profile, text), mission: kind === 'local' ? undefined : text.trim(), complex: parallel || sig.level === 'expert' || ['development', 'creator', 'automation'].includes(profile) || text.length > 200 }
       },
@@ -205,8 +212,16 @@ export function workStrategies (restricted = () => false) {
     const plan = state?.plan
     if (!plan) return
     plan.matches = []
-    if (decision?.kind !== 'enter') return
-    if (Number.isSafeInteger(turn) && turn > 0 && !signal?.aborted) {
+    if (decision?.kind !== 'enter' || signal?.aborted) {
+      // Do not let a subsequent tool-only step replay a rejected permission change.
+      if (state.limits && state.limits.turn === turn) {
+        state.key = null
+        state.plan = { ...state.limits, profile: 'general', kind: 'local', parallel: false, wanted: [], matches: [] }
+      }
+      return
+    }
+    if (Number.isSafeInteger(turn) && turn > 0) {
+      state.limits = plan.homeOnly || plan.noDelegation ? { turn, homeOnly: plan.homeOnly, noDelegation: plan.noDelegation } : null
       state.pending = turn
       state.signal = signal
     }

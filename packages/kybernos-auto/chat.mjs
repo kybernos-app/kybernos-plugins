@@ -842,7 +842,7 @@ export function createChatRouting (io) {
       const text = texteDesMessages(human)
       let strategy
       try {
-        if (payload.step === 1 || human.length) strategy = strategyFor(agent, human, text, texteDesMessages(human.filter(m => m.source?.kind === 'user')))
+        if (payload.step === 1 || human.length) strategy = strategyFor(agent, human, text, texteDesMessages(human.filter(m => m.source?.kind === 'user')), payload.turn)
       } catch { /* A missing prompt service must not affect model routing. */ }
       if (strategy?.duplicate) { await strategy.ready; return next() }
       const advise = async (decision) => {
