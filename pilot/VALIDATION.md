@@ -4,6 +4,19 @@ Target only the `feat/cloud-business-pilot` worktree (`.worktrees/cloud-business
 
 **Current route: Kybernos Cloud only.** See [the platform pivot](#kybernos-cloud-platform-pivot--business-acceptance) below. Earlier supplier-specific estimates, team-key requirements and single-deployment plans are superseded. No live acceptance or deployment is implied.
 
+## 2026-12-24 — one VM, three private test profiles (Golden Q.84–Q.93)
+
+This explicitly authorized, isolated Beta pilot is separate from the historical disposable two-machine rehearsal below. It does not change the default authorization for future runs. Keep the existing pilot VM; never adopt it as a managed customer computer.
+
+| Cases | Observed result and boundary |
+| --- | --- |
+| Q.84–86 | Local Chrome, real API routes and disposable PostgreSQL, fake machine provider. Owner and member 409 → 200; switched account 409 → 403. Local membership removal and reconnect refusal measured at 2.288 s. Tab cancellation covered by server UI tests. |
+| Q.87–89 | One existing-host VM, 2 vCPU, 8 GiB RAM, 40 GiB root disk; three non-root containers, anonymous access refused. Three operator Mac SSH clients read private and shared markers, then reconnected. A separate in-guest temporary roster test observed EOF and two surviving shells. The shared directory is for SSH; it is not an authenticated shared chat. |
+| Q.90–91 | Passed in Chrome with three synthetic accounts and a local console. Each ticket redeemed once, replay 410. The pinned operator driver reached three actual Beta Kaby instances; the runtime exchanged its own browser entry locally. HTTP assets and bidirectional WebSocket transport, three windows open at the final check. Reviewed 1120/900 light and 390 dark. The workspace chooser is visible; no workspace selected or prompt sent. |
+| Q.92–93 | Not run. No deployed console binding, independent customer devices, production Gate, live payment or model call. No automatic restart or controller enrollment was tested. |
+
+The operator bridge is a test adapter, not an authorization service. It maps only the three test slots after API validation; it does not follow live membership changes. Never publish its socket or hand out operator access. The guest uses DSH 0.2.2-rc.1, not the Mac engine. Recheck compatibility before changing images.
+
 ## Exit criteria
 
 1. Reproduce the local unit, Cloud host, profile isolation, and native Docker checks. Run the existing Beta acceptance only with the dedicated approved Beta settings, one VM campaign at a time. Confirm cleanup independently. Never infer authorization from a missing variable.

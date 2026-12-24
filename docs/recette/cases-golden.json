@@ -2,12 +2,12 @@
  "source": "golden-source.md",
  "title": "Kybernos / Kaby acceptance",
  "schema": 2,
- "count": 1407,
- "total": 1827,
+ "count": 1410,
+ "total": 1837,
  "retired": 46,
  "counts": {
-  "active": 1407,
-  "pending_env": 334,
+  "active": 1410,
+  "pending_env": 341,
   "retired": 46,
   "roadmap": 40
  },
@@ -16089,6 +16089,60 @@
    "origin": "`config/env.ts:3638` ; `db/schema/kybernos.ts:638` ; aucun « Scaleway » dans `docs/compliance`"
   },
   {
+   "id": "Q.84",
+   "phase": "Q",
+   "phase_title": "Admin back-office",
+   "step": "Cloud Business: open a sleeping team computer from the owner card and a member list in separate Chrome contexts",
+   "expect": "One tab per click, initial 409, then a fresh 200 ticket for the same running computer. Closing the tab cancels navigation.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "look": "Check the waiting message at 1120 light and 360 dark",
+   "origin": "pilot/authority.integration.mjs",
+   "package": "kybernos-cloud",
+   "condition": "Disposable database and fake provider only"
+  },
+  {
+   "id": "Q.85",
+   "phase": "Q",
+   "phase_title": "Admin back-office",
+   "step": "Switch between two authorized team accounts in another tab during a cold wake",
+   "expect": "The original click cannot issue a ticket under the second identity. Expect 409 then 403 and no redemption.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P0-smoke",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "look": "No token in output",
+   "origin": "pilot/wake_trial.py",
+   "package": "kybernos-cloud",
+   "condition": "Local synthetic identities only"
+  },
+  {
+   "id": "Q.86",
+   "phase": "Q",
+   "phase_title": "Admin back-office",
+   "step": "Remove one of three connected members via the workspace API and retry that login",
+   "expect": "That shell closes and cannot reconnect. The other two remain authorized and the activity count falls to two.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "look": "Record cutoff latency",
+   "origin": "pilot/authority.integration.mjs",
+   "package": "kybernos-cloud",
+   "condition": "Local disposable workspace only"
+  },
+  {
    "id": "R.1",
    "phase": "R",
    "phase_title": "Essai gratuit et consentement aux modèles gratuits",
@@ -27952,6 +28006,132 @@
     "recette-kybernos"
    ],
    "origin": "`backup-scripts.md:75`, `101`, `118` ; `backup-and-restore.md:178`"
+  },
+  {
+   "id": "Q.87",
+   "phase": "Q",
+   "phase_title": "Admin back-office",
+   "step": "Inspect the authorized offline Business VM and its three synthetic Kaby runtimes",
+   "expect": "One persistent VM, three distinct non-root UIDs, no external guest NIC, no published container port, three anonymous 401 responses.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "pending_env",
+   "tier": "P0-smoke",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "look": "A 401 alone never proves sign-in",
+   "origin": "pilot/guest_smoke.py",
+   "package": "kybernos-cloud",
+   "condition": "Dedicated approved Beta guest only; no provisioning"
+  },
+  {
+   "id": "Q.88",
+   "phase": "Q",
+   "phase_title": "Admin back-office",
+   "step": "Connect three simultaneous private OpenSSH clients from the operator Mac and write distinct test markers",
+   "expect": "Each shell reads only its own private marker and all three shared markers. Reconnection preserves shared files. After logout only the three Kaby containers remain.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "pending_env",
+   "tier": "P2-e2e",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "look": "No operator identity handed to members",
+   "origin": "pilot/guest_ssh_stdio.py",
+   "package": "kybernos-cloud",
+   "condition": "Approved offline operator transport and synthetic keys only"
+  },
+  {
+   "id": "Q.89",
+   "phase": "Q",
+   "phase_title": "Admin back-office",
+   "step": "Revoke the middle member during the in-guest SSH trial",
+   "expect": "The revoked stream reaches EOF, exactly two sessions remain and both can still read the shared test data.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "pending_env",
+   "tier": "P2-e2e",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "look": "Use temporary keys and scratch storage",
+   "origin": "pilot/guest_ssh_trial.py",
+   "package": "kybernos-cloud",
+   "condition": "Dedicated approved offline guest only"
+  },
+  {
+   "id": "Q.90",
+   "phase": "Q",
+   "phase_title": "Admin back-office",
+   "step": "From three separate local console contexts open the same pilot computer, once from the owner card and twice from the list",
+   "expect": "Each ticket redeems for the expected identity with 200 and replay returns 410 before the matching private stream starts. No mismatched UID may open.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "pending_env",
+   "tier": "P2-e2e",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "look": "Local provider fixture, actual Beta runtimes",
+   "origin": "pilot/console_access.integration.mjs",
+   "package": "kybernos-cloud",
+   "condition": "Explicit operator approval and pinned private driver only"
+  },
+  {
+   "id": "Q.91",
+   "phase": "Q",
+   "phase_title": "Admin back-office",
+   "step": "Keep all three Kaby windows open and inspect the real application at 1120 and 900 light and 390 dark",
+   "expect": "Each signed-in runtime returns the boot document, loads assets, exchanges WebSocket messages and retains a live channel. Inspect the workspace prompt, not just HTTP status.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "pending_env",
+   "tier": "P2-e2e",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "look": "No AI prompt, cookie, login link or private data in evidence",
+   "origin": "pilot/console_access.py",
+   "package": "kybernos-cloud",
+   "condition": "Same approved synthetic contexts as Q.90"
+  },
+  {
+   "id": "Q.92",
+   "phase": "Q",
+   "phase_title": "Admin back-office",
+   "step": "Open the managed Business computer from the deployed staging console on three independent client devices",
+   "expect": "Each member reaches the correct Kaby without operator pipes or a local test fixture. Revocation cuts only that member from both SSH and web.",
+   "who": "MILED",
+   "runner": "owner",
+   "lifecycle": "pending_env",
+   "tier": "P2-e2e",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "look": "Never substitute Q.90 for this gate",
+   "origin": "Cloud Business release",
+   "package": "kybernos-cloud",
+   "condition": "Separate staging authorization and managed identities required"
+  },
+  {
+   "id": "Q.93",
+   "phase": "Q",
+   "phase_title": "Admin back-office",
+   "step": "On the managed staging computer select workspaces and run one authorized non-sensitive model turn per member",
+   "expect": "Each reply returns to its own history, no other member can see the private chat, and usage matches the approved team budget.",
+   "who": "MILED",
+   "runner": "owner",
+   "lifecycle": "pending_env",
+   "tier": "P2-e2e",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "look": "Stop before any unapproved charge",
+   "origin": "Cloud Business release",
+   "package": "kybernos-cloud",
+   "condition": "Requires Q.92, approved inference and enforced budget"
   },
   {
    "id": "R.10",
