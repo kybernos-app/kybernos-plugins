@@ -64,6 +64,8 @@ check('without a subscription the cloud computers are shown and locked, the serv
 const menu = (chosen) => renderToStaticMarkup(React.createElement(Menu, { options: optionsOf({ servers: [LAB], cloud: [], paid: false }), chosen, open: true, act }))
 check('the choice is the one that is checked', (menu('remote:r1').match(/aria-checked="true"/g) || []).length === 1 && /data-on="true"/.test(menu('remote:r1')))
 check('a choice that no longer exists falls back to this machine', /data-on="false"/.test(menu('remote:gone')))
+const hybrid = renderToStaticMarkup(React.createElement(Menu, { options: optionsOf({ servers: [LAB], cloud, paid: true }), chosen: 'cloud:k', open: true, act, pilot: true, hybrid: true }))
+check('the shared picker keeps pilot and hybrid independent', hybrid.includes('Hybrid · Cloud Computer · Pilot') && hybrid.includes('data-kb="remote-hybrid"') && hybrid.includes('data-kb="remote-pilot"') && !menu('remote:r1').includes('remote-hybrid'))
 
 console.log('mounting')
 const broken = { effect () { throw new Error('no') }, slots: {} }

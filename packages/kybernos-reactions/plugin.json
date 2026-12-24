@@ -30,6 +30,7 @@
   "help": "help.json",
   "permissions": [
     "ui.slot:conversation.chat.assistant-actions",
+    "ui.slot:conversation.chat.markdown.fence",
     "ui.slot:conversation.chat.user-actions",
     "ui.slot:conversation.input.dock",
     "ui.slot:conversation.user.text.node",
