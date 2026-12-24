@@ -357,6 +357,7 @@ class Sessions(unittest.TestCase):
         team = partial(supervise, run=docker, prepare=lambda _: None, verify=lambda _: None,
                        bridge=bridge, interval=cadence, dial=lambda row: self.fail('unexpected web request'))
         source = SimpleNamespace(members=self.members, image='sha256:'+'f'*64, computer=computer,
+                                 public_host=computer + '.kim.dev.kybernos.dev',
                                  api='https://kybernos-dev-server.fly.dev', machine=machine, directory=root, gate=gate,
                                  sessions={p: os.urandom(32) for p in self.people},
                                  ssh_endpoint=lambda: (listener, self.host), healthy=lambda port: port == 3080)
@@ -402,6 +403,11 @@ class Sessions(unittest.TestCase):
         self.assertCountEqual(self.stopped, self.ids[3:])
         self.assertCountEqual(self.removed, self.ids)
         self.assertEqual(len(self.ids), 6)
+        for cid in self.ids[:3]:
+            self.assertEqual(self.created[cid][-2:], ['--trusted-host', source.public_host])
+        for cid in self.ids[3:]:
+            self.assertNotIn('--trusted-host', self.created[cid])
+            self.assertNotIn(source.public_host, self.created[cid])
         if durable:
             restarted = self.registry()
             self.assertEqual([restarted.holds(p, self.public[p]) for p in self.people], [True, False, True])

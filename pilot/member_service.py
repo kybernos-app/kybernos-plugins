@@ -16,6 +16,7 @@ from member_authority import authority
 from member_linux import Rejected, require
 from member_listener import listening
 from member_registry import Registry
+from member_runtime import PUBLIC_SUFFIX
 from member_supervisor import linux_team
 
 CODE = 'service'
@@ -37,7 +38,12 @@ def _serve(b, stop, notify, team, interval, authorize):
     require(type(interval) in (int, float) and 0 < interval <= 5, 'interval')
     if stop.is_set():
         return
-    registry = Registry(b.computer, b.members)
+    computer = b.computer
+    registry = Registry(computer, b.members)
+    # KIM rewrites the team's browser authority to the machine's TLS name.
+    # Only the operator's guest settings may supply this, never request headers.
+    public_host = b.public_host
+    require(type(public_host) is str and public_host == computer + PUBLIC_SUFFIX, 'origin')
     keys = registry.load()
     failed = Event()
     writes = Lock()
@@ -59,7 +65,7 @@ def _serve(b, stop, notify, team, interval, authorize):
                 current(person) is True and registry.holds(person, key) is True)
 
     with team(b.members, b.image, keys, allowed, b.directory,
-              gate=b.gate, sessions=b.sessions) as (access, attach, port, check):
+              gate=b.gate, sessions=b.sessions, public_host=public_host) as (access, attach, port, check):
         require(type(port) is int and port == PORT, 'port')
         if stop.is_set():
             return

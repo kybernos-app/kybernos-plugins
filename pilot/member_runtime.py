@@ -31,6 +31,7 @@ LIMITS = ('--pull', 'never', '--restart', 'no', '--log-driver', 'none', '--no-he
           '--security-opt', 'no-new-privileges', '--read-only',
           '--tmpfs', '/tmp:rw,noexec,nosuid,nodev,size=128m,mode=1777')
 COMMAND = ('web', '--no-open', '--host', '127.0.0.1', '--port', '3081')
+PUBLIC_SUFFIX = '.kim.dev.kybernos.dev'
 
 
 def step(code, action, *args):
@@ -55,9 +56,24 @@ def check_members(members):
         require(len({member[key] for member in members}) == 3, 'duplicate-' + key)
 
 
-def create_argv(person, uid, image, *, shell=False):
+def check_public_host(public_host):
+    """Exactly <computer UUID>.kim.dev.kybernos.dev. None is for local fixtures only."""
+    if public_host is None:
+        return
+    require(type(public_host) is str and len(public_host) == 36 + len(PUBLIC_SUFFIX) and
+            public_host.endswith(PUBLIC_SUFFIX), 'public-host')
+    name = public_host[:-len(PUBLIC_SUFFIX)]
+    computer = step('public-host', UUID, name)
+    require(str(computer) == name and computer.int, 'public-host')
+
+
+def create_argv(person, uid, image, *, shell=False, public_host=None):
+    check_public_host(public_host)
     memory = f'{SHELL_MIB if shell else KABY_MIB}m'
-    tail = ('-i', '--entrypoint', '/bin/sh', image, '-i') if shell else ('--entrypoint', DSH, image, *COMMAND)
+    # A shell never receives the public host.
+    trusted = () if public_host is None else ('--trusted-host', public_host)
+    tail = (('-i', '--entrypoint', '/bin/sh', image, '-i') if shell
+            else ('--entrypoint', DSH, image, *COMMAND, *trusted))
     return (DOCKER, 'create', *LIMITS,
             '--cpus', '0.5' if shell else '1', '--memory', memory, '--memory-swap', memory,
             '--pids-limit', '64' if shell else '256',
@@ -70,12 +86,12 @@ def create_argv(person, uid, image, *, shell=False):
             '--workdir', '/data/work', *tail)
 
 
-def launch(stack, member, image, run):
+def launch(stack, member, image, run, *, public_host=None):
     def docker(code, *args):
         return step(code, run, [DOCKER, *args])
 
     person, uid = member['person'], member['uid']
-    cid = step('docker-create', run, list(create_argv(person, uid, image)))
+    cid = step('docker-create', run, list(create_argv(person, uid, image, public_host=public_host)))
     require(type(cid) is str and re.fullmatch('[0-9a-f]{64}', cid.strip()), 'container-id')
     cid = cid.strip()
     # Registered before the start. Only this ID is ever removed, never a name or a label.
@@ -131,14 +147,15 @@ def ready(rows):
 
 
 @contextmanager
-def _containers(members, image, *, run, prepare, verify):
+def _containers(members, image, *, run, prepare, verify, public_host=None):
     step('person', check_members, members)
     require(type(image) is str and re.fullmatch('sha256:[0-9a-f]{64}', image), 'image')
+    check_public_host(public_host)
     members = [dict(member) for member in members]
     step('prepare', prepare, [dict(member) for member in members])
     # ExitStack removes in reverse order and goes on when one removal fails, then raises.
     with ExitStack() as stack:
-        launched = [launch(stack, member, image, run) for member in members]
+        launched = [launch(stack, member, image, run, public_host=public_host) for member in members]
         rows = [row for row, _ in launched]
         require(len({cid for _, cid in launched}) == 3, 'duplicate-container')
         step('runtime-identity', member_linux.roster, rows)
@@ -147,26 +164,30 @@ def _containers(members, image, *, run, prepare, verify):
 
 
 @contextmanager
-def running(members, image, *, run, prepare=prepared, verify=ready):
-    with _containers(members, image, run=run, prepare=prepare, verify=verify) as launched:
+def running(members, image, *, run, prepare=prepared, verify=ready, public_host=None):
+    with _containers(members, image, run=run, prepare=prepare, verify=verify, public_host=public_host) as launched:
         rows = [row for row, _ in launched]
         yield rows
 
 
 @contextmanager
-def private_shells(members, image, keys, allowed, *, run, bridge=None, prepare=prepared, verify=ready):
-    with _private(members, image, keys, allowed, run=run, bridge=bridge, prepare=prepare, verify=verify) as result:
+def private_shells(members, image, keys, allowed, *, run, bridge=None, prepare=prepared, verify=ready,
+                   public_host=None):
+    with _private(members, image, keys, allowed, run=run, bridge=bridge, prepare=prepare, verify=verify,
+                  public_host=public_host) as result:
         yield result[:2]
 
 
 @contextmanager
-def private_team(members, image, keys, allowed, directory, *, run, bridge=None, prepare=prepared, verify=ready, dial=None):
+def private_team(members, image, keys, allowed, directory, *, run, bridge=None, prepare=prepared, verify=ready, dial=None,
+                 public_host=None):
     """One verified roster for SSH and Gate. Pass paths[person] to Gate as socketPath.
 
     The supervisor must call access.recheck() even when no SSH client is connected.
     """
     from member_relay import linux_dial, relays
-    with _private(members, image, keys, allowed, run=run, bridge=bridge, prepare=prepare, verify=verify) as result:
+    with _private(members, image, keys, allowed, run=run, bridge=bridge, prepare=prepare, verify=verify,
+                  public_host=public_host) as result:
         access, attach, rows = result
         with relays(rows, directory, verify=verify, dial=linux_dial if dial is None else dial) as (paths, revoke):
             access.cut_route = revoke
@@ -176,7 +197,7 @@ def private_team(members, image, keys, allowed, directory, *, run, bridge=None, 
 
 
 @contextmanager
-def _private(members, image, keys, allowed, *, run, bridge, prepare, verify):
+def _private(members, image, keys, allowed, *, run, bridge, prepare, verify, public_host=None):
     """One disposable PID namespace per member shell, never docker exec into Kaby.
 
     Removing this container also stops detached children without stopping the member's
@@ -189,7 +210,7 @@ def _private(members, image, keys, allowed, *, run, bridge, prepare, verify):
     require(type(keys) is dict and set(keys) == {m['person'] for m in members}, 'key-roster')
     access = Access(keys, allowed)
     keys = dict(keys)
-    with _containers(members, image, run=run, prepare=prepare, verify=verify) as launched:
+    with _containers(members, image, run=run, prepare=prepare, verify=verify, public_host=public_host) as launched:
         bindings = {r['person']: (r, cid) for r, cid in launched}
         slots = {p: threading.Lock() for p in bindings}
         protected = {cid for _, cid in launched}

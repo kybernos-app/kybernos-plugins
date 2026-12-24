@@ -58,6 +58,24 @@ class Docker(unittest.TestCase):
     def launch(self):
         return runtime.running(self.members, IMAGE, run=self.run_cli, prepare=lambda _: None, verify=lambda _: None)
 
+    def test_only_the_bound_machine_is_trusted(self):
+        suffix = '.kim.dev.kybernos.dev'
+        host = str(uuid4()) + suffix
+        for bad in (False, '', '*' + suffix, host.upper(), host + '.', 'https://' + host,
+                    host + ':443', host + '\n', host + ' --host 0.0.0.0', '0'*36 + suffix):
+            with self.assertRaisesRegex(Rejected, '^public-host$'):
+                runner(self.members, IMAGE, spawn=self.spawn, public_host=bad)
+        run = runner(self.members, IMAGE, spawn=self.spawn, public_host=host)
+        base = self.create()
+        bound = base + ['--trusted-host', host]
+        for bad in (base, bound[:-1] + [str(uuid4()) + suffix], bound + bound[-2:],
+                    self.create(shell=True) + bound[-2:]):
+            with self.assertRaises(Rejected):
+                run(bad)
+        self.assertFalse(self.calls)
+        self.assertEqual(run(bound).strip(), IDS[0])
+        self.assertEqual(run(self.create(shell=True)).strip(), IDS[1])
+
     def test_guest_memory_before_first_create(self):
         minimum = 6400 * 1024
         with patch.object(supervisor.sys, 'platform', 'linux'), patch.object(supervisor, 'prepared'), \

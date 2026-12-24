@@ -103,7 +103,8 @@ class Boot(unittest.TestCase):
             with self.assertRaisesRegex(Rejected, '^container-present$'):
                 seed.seed(self.members)
             with self.assertRaisesRegex(Rejected, '^container-present$'), \
-                 supervisor.linux_team(self.members, None, {}, None, self.root, gate=None, sessions={}):
+                 supervisor.linux_team(self.members, None, {}, None, self.root, gate=None, sessions={},
+                                       public_host=self.members[0]['person'] + '.kim.dev.kybernos.dev'):
                 self.fail('unexpected launch')
             write.assert_not_called()
             runner.assert_not_called()
@@ -134,7 +135,8 @@ class Boot(unittest.TestCase):
              patch.object(seed, '_seed_volumes', observe), patch.object(seed, 'prepared', observe), \
              patch.object(supervisor, 'supervise', running), patch('member_docker.runner', return_value=None):
             seed.seed(self.members)
-            with supervisor.linux_team(self.members, None, {}, None, self.root, gate=None, sessions={}) as team:
+            with supervisor.linux_team(self.members, None, {}, None, self.root, gate=None, sessions={},
+                                       public_host=self.members[0]['person'] + '.kim.dev.kybernos.dev') as team:
                 self.assertEqual(team, 'team')
                 with self.assertRaises(Rejected):
                     seed.seed(self.members)

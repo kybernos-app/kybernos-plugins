@@ -28,13 +28,15 @@ def guest_preflight(members):
 
 
 @contextmanager
-def linux_team(members, image, keys, allowed, directory, *, gate, sessions, interval=3.0):
+def linux_team(members, image, keys, allowed, directory, *, gate, sessions, public_host, interval=3.0):
     """Explicit guest entry point. No fallback to a remote daemon or a host shell."""
     from member_docker import runner
     require(sys.platform == 'linux', 'linux-required')
+    require(type(public_host) is str and public_host, 'origin')
     with exclusive_guest():
         with supervise(members, image, keys, allowed, directory, gate=gate, sessions=sessions,
-                       interval=interval, run=runner(members, image), prepare=guest_preflight) as team:
+                       public_host=public_host, interval=interval, prepare=guest_preflight,
+                       run=runner(members, image, public_host=public_host)) as team:
             yield team
 
 

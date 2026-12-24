@@ -69,14 +69,17 @@ def execute(spawn, argv, timeout):
         step('docker-reap', finish, process)
 
 
-def runner(members, image, *, spawn=subprocess.Popen, timeout=10):
-    """Return run(argv) -> stdout. Safe to call from several threads. Only tests replace spawn."""
+def runner(members, image, *, spawn=subprocess.Popen, timeout=10, public_host=None):
+    """Return run(argv) -> stdout. Safe to call from several threads. Only tests replace spawn.
+
+    public_host must be the one given to member_runtime, otherwise its create commands are refused.
+    """
     step('person', check_members, members)
     require(type(image) is str and re.fullmatch('sha256:[0-9a-f]{64}', image), 'image')
     require(type(timeout) in (int, float) and 0.1 <= timeout <= 30, 'timeout')
     require(callable(spawn), 'spawn')
     require(spawn is not subprocess.Popen or sys.platform == 'linux', 'linux-required')
-    creates = frozenset(create_argv(member['person'], member['uid'], image, shell=shell)
+    creates = frozenset(create_argv(member['person'], member['uid'], image, shell=shell, public_host=public_host)
                         for member in members for shell in (False, True))
     # Container ID to live, removing, stuck (failed removal, only rm may be retried) or removed.
     states = {}

@@ -11,6 +11,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+from uuid import uuid4
 
 import member_entry as entry
 from member_linux import Rejected
@@ -23,12 +24,14 @@ class Guest(unittest.TestCase):
         self.stop = entry.Shutdown()
         self.port = 3080
         self.access = SimpleNamespace(lock=threading.Lock(), keys=dict.fromkeys('abc'), recheck=lambda: None)
-        self.source = SimpleNamespace(members=[], image=None, computer=None, api=None, machine=None, directory=entry.RUNTIME,
+        self.source = SimpleNamespace(members=[], image=None, computer=str(uuid4()), api=None, machine=None, directory=entry.RUNTIME,
                                       gate=None, sessions={}, ssh_endpoint=lambda: (None, None), healthy=lambda port: port == 3080)
+        self.source.public_host = self.source.computer + '.kim.dev.kybernos.dev'
         self.ssh_ok = self.watch_ok = True
 
     @contextmanager
-    def team(self, members, image, keys, allowed, directory, *, gate, sessions):
+    def team(self, members, image, keys, allowed, directory, *, gate, sessions, public_host):
+        self.assertEqual(public_host, self.source.public_host)
         def watch():
             if not self.watch_ok:
                 raise RuntimeError('private detail')
@@ -55,6 +58,14 @@ class Guest(unittest.TestCase):
         with patch('member_service.listening', self.ssh), patch('member_service.Registry') as registry:
             registry.return_value.load.return_value = dict.fromkeys('abc', b'fixture')
             run_service(self.source, self.stop, emit, team=self.team, interval=0.1, authorize=lambda *_, **kw: None)
+
+    def test_wrong_machine_or_alias_rejected_before_start(self):
+        for host in (None, str(uuid4()) + '.kim.dev.kybernos.dev', 'team.dev.kybernos.dev',
+                     self.source.public_host + '.invalid', self.source.public_host + ':443'):
+            self.source.public_host = host
+            with self.assertRaisesRegex(Rejected, '^service$'):
+                self.serve()
+            self.assertEqual(self.events, [])
 
     def test_selective_retirement_and_shutdown_datagrams(self):
         with tempfile.TemporaryDirectory(dir='/tmp') as tmp, socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as peer:
