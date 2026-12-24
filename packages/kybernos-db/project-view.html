@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- The isolated Projects page at /projects. The module renders authorized data and controls in the browser language. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Projects</title>
+  <!-- an empty icon, so that the browser asks for no /favicon.ico -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/project-view.css">
+  <script type="module" src="/project-view.mjs"></script>
+</head>
+<body data-project-view>
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M14 5L7 12L14 19"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 5V11H14M4 19V13H10M20 11A8 8 0 0 0 5 7M4 13A8 8 0 0 0 19 17"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0M15 15L21 21"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 5H10L12 8H21V20H3Z"/></symbol>
+    <symbol id="i-task" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0M8 12L11 15L16 9"/></symbol>
+  </svg>
+
+  <header>
+    <div class="heading">
+      <button type="button" id="back" class="plain" hidden><svg aria-hidden="true"><use href="#i-back"/></svg><span id="back-label"></span></button>
+      <h1 id="title" tabindex="-1"></h1>
+      <span id="count" class="count" hidden></span>
+    </div>
+    <button type="button" id="refresh" class="plain"><svg aria-hidden="true"><use href="#i-refresh"/></svg><span id="refresh-label"></span></button>
+  </header>
+
+  <main id="main">
+    <div id="notices"></div>
+    <div id="tools" class="tools" hidden>
+      <label class="search"><svg aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="search" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200"></label>
+    </div>
+    <div id="content"></div>
+    <noscript><p class="empty">Cette page a besoin de JavaScript. / This page needs JavaScript.</p></noscript>
+  </main>
+
+  <p id="live" class="sr-only" role="status"></p>
+</body>
+</html>

@@ -2,8 +2,13 @@
 import { askModel } from './onboarding-assist.mjs'
 
 const common = ['nom', 'statut', 'date', 'id']
+// The demo's single state column has a French wire vocabulary shared with the native adapter.
+const labels = {
+  fr: { on_track: 'En bonne voie', at_risk: 'À risque', in_progress: 'En cours', done: 'Fini', blocked: 'Bloqué' }
+}
+export const projectStateLabels = Object.freeze(labels.fr)
 const schemas = {
-  Projets: { fields: [...common, 'budget', 'progress'], states: ['En bonne voie', 'À risque', 'En cours', 'Fini', 'Bloqué'] },
+  Projets: { fields: [...common, 'budget', 'progress'], states: Object.values(projectStateLabels) },
   Tâches: { fields: [...common, 'projet'], states: ['À faire', 'En cours', 'Attend ton avis', 'Bloqué', 'Fini'] }
 }
 const text = (x, max) => typeof x === 'string' && x.trim() !== '' && x.length <= max
@@ -43,7 +48,8 @@ export function parseView (raw, table) {
   return p
 }
 
-export async function proposeView ({ input, llm, selection, selectModel }) {
+/** `signal` aborts when the browser leaves: routing and the model stop, the backup is not tried, and the answer is « aborted ». */
+export async function proposeView ({ input, llm, selection, selectModel, signal }) {
   if (!input || !text(input.table, 12) || !Object.hasOwn(schemas, input.table) || !text(input.text, 700)) return { ok: false, error: 'invalid' }
   if (input.local === true) {
     const patch = localView(input)
@@ -56,18 +62,25 @@ Return only changed keys, plus a short French name (42 characters max). Keys: mo
 Request: ${JSON.stringify(input.text.trim())}`
   const deadline = Date.now() + 28000
   if (!selectModel && !selection && llm) return { ok: false, error: 'no-router' }
+  if (signal?.aborted) return { ok: false, error: 'aborted' }
   if (selectModel) {
-    let timer
-    const timeout = Symbol('timeout')
+    // The race answers at once even when the router ignores its signal; the signal stops a router that listens, on a timeout too.
+    const routing = new AbortController()
+    let stop, stopped
+    const early = new Promise(resolve => { stop = error => { stopped = error; resolve(); routing.abort() } })
+    const cancel = () => stop('aborted')
+    const timer = setTimeout(stop, 12000, 'timeout')
+    signal?.addEventListener('abort', cancel, { once: true })
     try {
       selection = await Promise.race([
-        selectModel(input.text.trim(), ['opencode-go/deepseek-v4.1-flash', 'kybernos/deepseek-v4.1-flash']),
-        new Promise(resolve => { timer = setTimeout(() => resolve(timeout), 12000) })
+        selectModel(input.text.trim(), ['opencode-go/deepseek-v4.1-flash', 'kybernos/deepseek-v4.1-flash'], { signal: routing.signal }),
+        early
       ])
-      if (selection === timeout) return { ok: false, error: 'timeout' }
-    } finally { clearTimeout(timer) }
+      if (stopped) return { ok: false, error: stopped }
+    } finally { clearTimeout(timer); signal?.removeEventListener('abort', cancel) }
   }
-  const ask = (model, limit) => askModel({ llm, selection: model, prompt, maxTokens: 900, timeoutMs: Math.min(limit, deadline - Date.now()), purpose: 'kybernos-project-view' })
+  // `askModel` checks the signal before it calls, so an abort between two calls starts nothing.
+  const ask = (model, limit) => askModel({ llm, selection: model, prompt, maxTokens: 900, timeoutMs: Math.min(limit, deadline - Date.now()), purpose: 'kybernos-project-view', signal })
   const backup = selection?.fallback
   let answer = await ask(selection, backup ? Math.floor((deadline - Date.now()) / 2) : 25000)
   // Never resend an unsupported view or a rejected edit to a second model.

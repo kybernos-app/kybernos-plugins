@@ -361,6 +361,7 @@ console.log('standalone Kaby text requests')
   const project = routing({ reg: { routingAuto: true, routingPrimary: 'kybernos/sonnet' },
     io: { catalogue: async () => [...POOL, M(flash, 1, {})] } })
   const plan = await project.chat.selectTextModel(text, flash)
+  check('cancelled Project call cannot select any model', await project.chat.selectTextModel(text, flash, { signal: AbortSignal.abort() }) === null)
   check('Project keeps Kaby first and Flash second', plan.model === 'sonnet' && plan.fallback?.model === 'deepseek-v4.1-flash')
   project.reg.routingPrimary = flash
   check('never retry Flash on itself', !(await project.chat.selectTextModel(text, flash)).fallback)
