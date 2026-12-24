@@ -67,8 +67,24 @@ test('explicit local mode handles both examples and rejects ambiguous changes', 
   assert.equal(tasks('Tâches finies ou bloquées'), null)
 })
 
+test('only valid nonlocal requests consult Kaby, without frame overrides or chat history', async () => {
+  const seen = []
+  const selectModel = text => { seen.push(text); return selection }
+  const llm = { async * stream ({ provider, model }) {
+    seen.push({ provider, model })
+    yield { type: 'text-delta', text: '{"mode":5}' }
+  } }
+  for (const data of [null, { ...input, local: true }, { ...input, provider: 'other', model: 'other', chat: 'secret' }]) {
+    await proposeView({ input: data, llm, selectModel })
+  }
+  assert.deepEqual(seen, [input.text, selection])
+  assert.equal((await proposeView({ input, llm, selectModel: () => null, selection })).error, 'no-model')
+})
+
 test('host checks origin and session before reading a bounded request', async () => {
   const code = await readFile(new URL('./index.js', import.meta.url), 'utf8')
   const route = code.split("path: '/kybernos/project/view'")[1].split('kybernos: propose a Project view')[0]
+  assert.match(route, /kybernos\/text-model/)
+  assert.doesNotMatch(route, /agentDefaultModel/)
   assert.match(route, /req.method !== 'POST'[\s\S]+sameOriginStrict\(req\)[\s\S]+writeRefused\(req, res\)[\s\S]+readJsonBody\(req, 4096\)[\s\S]+await proposeView/)
 })

@@ -189,6 +189,29 @@ const routing = (opts = {}) => {
 const msg = (text) => ({ id: 'm1', role: 'user', content: [{ type: 'text', text }] })
 const DEFAULT = { provider: 'kybernos', model: 'default-model' }
 
+console.log('standalone Kaby text requests')
+{
+  const w = routing({ reg: { routingAuto: true, routingFallback: 'none' } })
+  const text = 'Analyse le bilan et le budget'
+  const auto = await w.chat.selectTextModel(text)
+  check('same pick as chat without creating a chat', auto && auto.provider + '/' + auto.model === (await w.chat.decide(text)).vue.pick && !Object.keys(w.decisions).length, auto)
+  w.reg.routingPrimary = 'kybernos/flash'
+  check('live fixed primary', (await w.chat.selectTextModel(text))?.model === 'flash')
+  w.reg.routingPrimary = 'absent/unavailable'
+  check('no silent default', await w.chat.selectTextModel(text) === null)
+  w.reg.routingFallback = 'kybernos/haiku'
+  check('configured fallback only', (await w.chat.selectTextModel(text))?.model === 'haiku')
+  w.reg.routingAuto = false
+  check('no parent chat in manual mode', await w.chat.selectTextModel(text) === null)
+  const pinned = routing({ reg: { routingAuto: true, routingPrimary: 'custom/org/text', routingFallback: 'none' },
+    io: { catalogue: async () => [M('custom/org/text', 1, {})] } })
+  check('unscored fixed model keeps nested id', (await pinned.chat.selectTextModel(text))?.model === 'org/text')
+  pinned.reg.routingLocalOnlyAuto = true
+  check('fixed model cannot bypass local policy', await pinned.chat.selectTextModel(text) === null)
+  const cards = await routing({ reg: { routingAuto: true, routingDecider: 'rules' } }).chat.selectTextModel('Affiche les projets à risque en cartes, triés par budget décroissant.')
+  check('card views never select an image generator', cards && !['muse-image', 'pixel-draft'].includes(cards.model), cards)
+}
+
 console.log('Agent Teams in AI Routing: a teammate starts on the model its role needs')
 {
   const YML = 'name: inbound-closer\nroles:\n  - id: qualifier\n    provider: kybernos\n    model: flash\n    prompt: |\n      Qualify inbound leads.\n      Fix the bug in their code sample.\n  - id: closer\n    prompt: Write the closing e-mail\n    needs:\n      modality: image\n  - id: data-analyst\n    prompt: |\n      Analyse the figures\nworkflow:\n  - x\n'
