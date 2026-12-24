@@ -1,4 +1,5 @@
 """Static guest unit entry. No CLI, roster files or fallback to test bindings."""
+import hashlib
 import os
 import signal
 import socket
@@ -32,6 +33,28 @@ FILES = (
     'member_supervisor.py',
     'member_watch.py',
 )
+GATE_ROOT = Path('/opt/kybernos-gate')
+# Everything core/guest.mjs imports locally, itself included. Sorted: the digest depends on this order.
+GATE_FILES = (
+    'apps.mjs',
+    'business.mjs',
+    'config.mjs',
+    'control.mjs',
+    'dsh-session.mjs',
+    'guest.mjs',
+    'limiter.mjs',
+    'page-link.mjs',
+    'page.mjs',
+    'password.mjs',
+    'people.mjs',
+    'person-header.mjs',
+    'proxy.mjs',
+    'revoked.mjs',
+    'server.mjs',
+    'session.mjs',
+)
+# The image builder replaces this exact line with the SHA-256 hex string. Unset refuses the start.
+GATE_DIGEST = None
 
 
 class Shutdown:
@@ -89,6 +112,44 @@ def check_image(root, *, owner=0):
     return True
 
 
+def check_gate(root, expected, *, owner=0):
+    """True only if root holds exactly core/ with GATE_FILES, all safe, and their content matches expected."""
+    digest = hashlib.sha256()
+    try:
+        directory = os.open(root, FLAGS | os.O_DIRECTORY)
+        try:
+            info = os.fstat(directory)
+            if info.st_uid != owner or info.st_mode & 0o022 or os.listdir(directory) != ['core']:
+                return False
+            core = os.open('core', FLAGS | os.O_DIRECTORY, dir_fd=directory)
+        finally:
+            os.close(directory)
+        try:
+            info = os.fstat(core)
+            if info.st_uid != owner or info.st_mode & 0o022 or sorted(os.listdir(core)) != sorted(GATE_FILES):
+                return False
+            for name in sorted(GATE_FILES):
+                # Nonblocking, so that a planted FIFO cannot hang the start.
+                fd = os.open(name, FLAGS | os.O_NONBLOCK, dir_fd=core)
+                try:
+                    info = os.fstat(fd)
+                    if (not stat.S_ISREG(info.st_mode) or info.st_uid != owner or info.st_mode & 0o022 or
+                            info.st_nlink != 1 or not 0 < info.st_size <= MAX_BYTES):
+                        return False
+                    with open(fd, 'rb', closefd=False) as stream:
+                        data = stream.read(MAX_BYTES + 1)
+                finally:
+                    os.close(fd)
+                if len(data) != info.st_size:
+                    return False
+                digest.update(name.encode('ascii') + b'\0' + hashlib.sha256(data).digest())
+        finally:
+            os.close(core)
+    except OSError:
+        return False
+    return digest.hexdigest() == expected
+
+
 def main():
     if (sys.platform != 'linux' or os.geteuid() != 0 or
             not sys.flags.isolated or not sys.flags.dont_write_bytecode or
@@ -107,6 +168,9 @@ def main():
             return 1
     # Image-owned code only. Require the site adapter here, never from site-packages.
     if not check_image(ROOT):
+        return 1
+    # The gateway runs these modules with node, so pin their content before any local import.
+    if not check_gate(GATE_ROOT, GATE_DIGEST):
         return 1
     # A module loaded earlier, by a .pth file for example, would bypass the checked files.
     if any(name[:-len('.py')] in sys.modules for name in FILES):

@@ -34,6 +34,8 @@ if (!closed || retired.size !== 1) process.exit(1)
 
 
 class Channel(unittest.TestCase):
+    core = CORE
+
     def setUp(self):
         self.computer = str(uuid4())
         self.routes = [dict(person=p, socketPath=f'/run/kybernos-business/{p}.sock', secret=os.urandom(32))
@@ -48,7 +50,7 @@ class Channel(unittest.TestCase):
             self.assertEqual(kwargs['stderr'], subprocess.DEVNULL)
             self.assertEqual(kwargs['env'], {'PATH': '/usr/bin:/bin', 'HOME': '/nonexistent'})
             self.assertEqual(kwargs['cwd'], '/run/kybernos-business')
-            kwargs['cwd'] = CORE
+            kwargs['cwd'] = self.core
             child = subprocess.Popen([shutil.which('node'), '--input-type=module', '-e', script], **kwargs)
             self.children.append(child)
             return child
