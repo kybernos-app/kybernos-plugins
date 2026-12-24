@@ -12,6 +12,7 @@ import { carteDe, CARTE_MAX, catalogueAutorise, politiqueSure, chaineAvecChoix, 
 import { lecteurEquipes, lireRoles, nomDuMembre } from './equipes.mjs'
 import { mountRouting } from './index.js'
 import { chatFacts, cheapestChat, creationEntry } from '../kybernos-cloud/index.js'
+import { cloudComputerTaskTool, createComputerTurn } from '../kybernos-cloud/computer-turn.mjs'
 import { creerPoolRoutage, ecrireCarte, lireCartes, lireReglagesAuto, listeEffective, CARTES_FICHIERS_MAX, fichierNuage, monterRoutesRoutage, noterCache, noterRequete, vueCache, vueRequete, workerPour } from './index.js'
 import { browserHeaders, installSession } from './lib-session-test.mjs'
 import { sonderUn } from './sonde.mjs'
@@ -361,6 +362,43 @@ console.log('work strategy independent from model selection')
   check('a different heavy job cannot reuse the decision', where(t, 'hybrid', heavy + ' and build another application') === 'local')
   w.reg.routingPrivateAll = true
   check('privacy revocation after admission blocks dispatch', where(t, 'hybrid', heavy) === 'local')
+  w.reg.routingPrivateAll = false
+  // Exercise the tool itself with a captured declaration and a fake transport.
+  const computer = '3f0c2a52-8d2f-4a35-9c11-0a5e6f6a7b01'
+  for (const mode of ['hybrid', 'cloud']) {
+    for (const stage of ['before', 'plan', 'identity', 'title', 'stable']) {
+      const posts = []
+      let tools, clock = 100000
+      const revoke = at => { if (stage === at) tools = at === 'identity' ? [{ name: 'cloud_computer_task' }] : [] }
+      const tool = cloudComputerTaskTool(createComputerTurn({
+        token: () => 'fixture', target: () => computer, mode: () => ceiling,
+        allowed: (exec, m, q, extras) => !extras && where(exec.agent, m, q) === m,
+        paid: async () => { revoke('plan'); return true },
+        now: () => clock, sleep: async ms => { clock += ms }, turnId: () => 'test_tool',
+        apiCall: async (path, { method, body }) => {
+          if (method === 'POST') posts.push(body)
+          if (path === '/v1/me/kyby') {
+            revoke('identity')
+            return { status: 200, body: { kyber_id: 'kyby_abc123', thread_id: computer } }
+          }
+          if (path === '/v1/threads') { revoke('title'); return { status: 201, body: { id: computer } } }
+          if (path.endsWith('/dispatch')) return { status: 202, body: { message: { position: 7 } } }
+          return { status: 200, body: { messages: [{ role: 'assistant', content: 'fixture answer' }] } }
+        }
+      }), x => x)
+      tools = [tool]
+      t.ctx.get = () => ({ getAll: () => tools })
+      context.text({ scope: t, agent: t, toolStep: { agent: t, declarations: [tool] } })
+      await enter(heavy, mode)
+      check(mode + ' tool initially admitted: ' + stage, where(t, mode, heavy) === mode)
+      revoke('before')
+      const result = await tool.execute({ mission: heavy }, { agent: t })
+      const expected = stage === 'before' ? 'home_required' : 'cloud_selection_changed'
+      check(mode + ' tool dispatch: ' + stage, stage === 'stable'
+        ? result.ok && result.answer === 'fixture answer' && posts.length === 2 && posts[1].message === heavy
+        : result.error === expected && posts.length === (stage === 'title' ? 1 : 0), { result, posts })
+    }
+  }
 }
 
 console.log('standalone Kaby text requests')
