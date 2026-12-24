@@ -75,7 +75,7 @@ export function projectApproval ({ service, db: baseId, space, lookupGrant, isPu
     return token === null ? refuse('busy') : { ok: true, token, expiresAt: until }
   }
 
-  const commit = (look, write) => ({ actor, token, confirm }) => {
+  const commit = (look, write, { outermost = false } = {}) => ({ actor, token, confirm }) => {
     if (confirm !== true || !isPerson(actor) || typeof token !== 'string') return refuse('invalid')
     const held = waiting.get(token)
     // somebody else's token is answered like one that does not exist, and stays good for its owner
@@ -95,7 +95,7 @@ export function projectApproval ({ service, db: baseId, space, lookupGrant, isPu
       // BEGIN IMMEDIATE may have waited behind another writer. Recheck after the lock and authority reads.
       if (!valid(now())) return refuse('expired')
       return write(seen.actor, held.state, sign)
-    })
+    }, { outermost })
   }
 
   const guarded = (fn) => (input) => { try { return fn(input) } catch (e) { return refuse('failed') } }

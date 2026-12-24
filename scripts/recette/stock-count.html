@@ -1,0 +1,67 @@
+<!doctype html>
+<!-- One stock count at a time, on a disposable base served by a test host. The module fills in every text marked data-i18n, in French or in English. -->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <title>Comptage de stock (base fictive)</title>
+  <!-- an empty icon, so that the browser asks for no /favicon.ico -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/stock-count.css">
+  <script type="module" src="/stock-count.mjs"></script>
+</head>
+<body>
+  <header>
+    <h1 data-i18n="heading">Comptage de stock</h1>
+    <button type="button" id="lang" class="plain"></button>
+    <button type="button" id="refresh" class="plain"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 5V11H14M4 19V13H10M20 11A8 8 0 0 0 5 7M4 13A8 8 0 0 0 19 17"/></svg><span data-i18n="refresh"></span></button>
+    <!-- written here too, so that it is there whatever happens to the module -->
+    <p id="sandbox"><b data-i18n="sandbox">Base fictive</b> · <span data-i18n="sandboxText">Produits et quantités inventés, aucun stock réel</span></p>
+  </header>
+
+  <main>
+    <div id="status" role="status" tabindex="-1"></div>
+    <noscript><p class="notice tone-gold">Cette page a besoin de JavaScript. This page needs JavaScript.</p></noscript>
+
+    <form id="form" novalidate autocomplete="off" hidden>
+      <fieldset id="fields">
+        <div class="field">
+          <label for="variant" data-i18n="variant"></label>
+          <select id="variant" class="control" autocomplete="off" aria-required="true" aria-describedby="variant-stock variant-error"></select>
+          <small id="variant-stock"></small>
+          <small id="variant-error" class="error" hidden></small>
+        </div>
+        <div class="field">
+          <label for="quantity" data-i18n="quantity"></label>
+          <!-- text and not number: a number field drops what it cannot read, and depends on the language for the comma -->
+          <input id="quantity" class="control figure" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-required="true" aria-describedby="quantity-help quantity-error">
+          <small id="quantity-help" data-i18n="quantityHelp"></small>
+          <small id="quantity-error" class="error" hidden></small>
+        </div>
+        <button type="submit" id="preview" class="plain primary" data-i18n="preview"></button>
+      </fieldset>
+    </form>
+
+    <section id="impact" tabindex="-1" aria-labelledby="impact-title" hidden>
+      <h2 id="impact-title" data-i18n="review"></h2>
+      <p id="impact-item"></p>
+      <dl>
+        <div><dt data-i18n="before"></dt><dd id="impact-before" class="figure"></dd></div>
+        <div><dt data-i18n="delta"></dt><dd id="impact-delta" class="figure"></dd></div>
+        <div class="total"><dt data-i18n="after"></dt><dd id="impact-after" class="figure"></dd></div>
+      </dl>
+      <p id="impact-first" class="muted" data-i18n="firstCount" hidden></p>
+      <p id="impact-moved" class="notice tone-gold" data-i18n="moved" hidden></p>
+      <p class="muted"><span data-i18n="nothingYet"></span> <span id="impact-expiry"></span></p>
+      <label class="agree"><input type="checkbox" id="agree" autocomplete="off"><span data-i18n="agree"></span></label>
+      <div class="actions">
+        <button type="button" id="confirm" class="plain primary" data-i18n="confirm" disabled></button>
+        <button type="button" id="cancel" class="plain" data-i18n="cancel"></button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
