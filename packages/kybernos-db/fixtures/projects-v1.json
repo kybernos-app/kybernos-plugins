@@ -1,0 +1,127 @@
+{
+  "id": "projects",
+  "version": "1.0.0",
+  "name": {
+    "en": "Projects",
+    "fr": "Projets"
+  },
+  "description": {
+    "en": "Projects and their customer: shared records the other modules link to.",
+    "fr": "Les projets et leur client : des fiches partagées auxquelles les autres modules se relient."
+  },
+  "requires": ["core"],
+  "objects": [
+    {
+      "key": "project",
+      "label": {
+        "en": "Projects",
+        "fr": "Projets"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Title",
+            "fr": "Titre"
+          }
+        },
+        {
+          "key": "customer",
+          "type": "relation",
+          "to": "contact",
+          "label": {
+            "en": "Customer",
+            "fr": "Client"
+          },
+          "inverse": {
+            "en": "Projects",
+            "fr": "Projets"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "Status",
+            "fr": "Statut"
+          },
+          "options": [
+            {
+              "key": "planned",
+              "label": {
+                "en": "Planned",
+                "fr": "Planifié"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "in_progress",
+              "label": {
+                "en": "In progress",
+                "fr": "En cours"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "done",
+              "label": {
+                "en": "Done",
+                "fr": "Terminé"
+              },
+              "color": "green"
+            },
+            {
+              "key": "cancelled",
+              "label": {
+                "en": "Cancelled",
+                "fr": "Annulé"
+              },
+              "color": "red"
+            }
+          ]
+        },
+        {
+          "key": "start_date",
+          "type": "date",
+          "label": {
+            "en": "Start date",
+            "fr": "Date de début"
+          }
+        },
+        {
+          "key": "end_date",
+          "type": "date",
+          "label": {
+            "en": "End date",
+            "fr": "Date de fin"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "project",
+      "id": "project-all",
+      "name": {
+        "en": "All projects",
+        "fr": "Tous les projets"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "project",
+      "id": "project-by-status",
+      "name": {
+        "en": "By status",
+        "fr": "Par statut"
+      },
+      "kind": "board",
+      "by": "status"
+    }
+  ]
+}

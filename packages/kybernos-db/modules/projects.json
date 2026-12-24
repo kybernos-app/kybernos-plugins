@@ -1,6 +1,6 @@
 {
   "id": "projects",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": {
     "en": "Projects",
     "fr": "Projets"
@@ -98,6 +98,64 @@
             "en": "End date",
             "fr": "Date de fin"
           }
+        },
+        {
+          "key": "budget",
+          "type": "number",
+          "label": {
+            "en": "Budget",
+            "fr": "Budget"
+          }
+        },
+        {
+          "key": "currency",
+          "type": "text",
+          "label": {
+            "en": "Currency",
+            "fr": "Devise"
+          }
+        },
+        {
+          "key": "progress",
+          "type": "number",
+          "label": {
+            "en": "Progress (%)",
+            "fr": "Avancement (%)"
+          }
+        },
+        {
+          "key": "health",
+          "type": "choice",
+          "label": {
+            "en": "Health",
+            "fr": "Santé"
+          },
+          "options": [
+            {
+              "key": "on_track",
+              "label": {
+                "en": "On track",
+                "fr": "En bonne voie"
+              },
+              "color": "green"
+            },
+            {
+              "key": "at_risk",
+              "label": {
+                "en": "At risk",
+                "fr": "À risque"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "blocked",
+              "label": {
+                "en": "Blocked",
+                "fr": "Bloqué"
+              },
+              "color": "red"
+            }
+          ]
         }
       ]
     }

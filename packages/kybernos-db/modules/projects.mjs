@@ -3,6 +3,10 @@
 // A project names its customer by id: a contact of the core, person or company. Nothing of the contact is copied into the project: its name is read from the contact when asked
 // (`customerOf`), and the contact's projects are a query over the link (`projectsOf`, the store's backlinks), never a list kept on both sides. The CRM is not needed to choose a
 // contact: only the core's contact table is read. Reads never create a base; a published app's mirror is read only and the hosted copy owns its writes.
+//
+// A budget is a plain number beside its own currency code, because a money field of the store has one currency for every record: an empty currency stays empty, none is assumed.
+// The limits of the progress and the currency (project-rules.mjs) are asked by the store on every create and update, so a page, the agent and this door get the same refusal.
+// A base with an older version of the module is upgraded by `link` only (projects-upgrade.mjs), never by a read or by the write of a project.
 
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -11,6 +15,7 @@ import { isPlain, isUlid } from '../core/index.mjs'
 import { findObject } from '../store/catalog.mjs'
 import { ensureBusiness, installModule, languageOfDb, readBusiness } from './engine.mjs'
 import { pathsOf } from './host.mjs'
+import { upgradeProjects } from './projects-upgrade.mjs'
 import { validateModule } from './spec.mjs'
 
 export const PROJECTS_MODULE = 'projects'
@@ -76,12 +81,16 @@ export function projectsDoor (service, options = {}) {
     return r.ok ? { ok: true, db: b.id, record: shape(r.record) } : fail(r.code || 'failed', r.message || 'the base refused it')
   }
 
-  /** Installs the module in a base, a copy of the base being kept first, or answers that it is already active. */
+  /** Installs the module in a base, or upgrades the older one it has, a copy of the base being kept first; or answers that it is already active. */
   const put = (base, manifest, by) => {
     if (base.db.published === true) return fail('published', 'the app is published: its structure is locked')
     const list = typeof base.db.modules === 'function' ? base.db.modules() : []
     const there = list.find((m) => m.id === manifest.id)
-    if (there !== undefined && there.state === 'active') return { ok: true, db: base.id, installed: false }
+    if (there !== undefined && there.state === 'active') {
+      const u = upgradeProjects({ db: base.db, manifest, snapshots: paths().snapshots(base.id), by })
+      if (!u.ok) return fail(u.code, u.message, u.fields === undefined ? {} : { fields: u.fields })
+      return { ok: true, db: base.id, installed: false, ...(u.upgraded === null ? {} : { upgraded: u.upgraded, snapshot: u.snapshot }) }
+    }
     const v = validateModule(manifest, base.db.objects({ all: true }), { lang: languageOfDb(base.db) })
     if (!v.ok) return fail('invalid', String(v.errors[0] || 'the module does not fit'))
     const r = installModule({ db: base.db, module: v.resolved, source: 'shipped', by, snapshots: paths().snapshots(base.id) })
@@ -89,7 +98,10 @@ export function projectsDoor (service, options = {}) {
   }
 
   return Object.freeze({
-    /** Makes sure the business base exists and has the Projects module: `{ ok, db, installed }`. A copy of the base is kept before the module goes in. */
+    /**
+     * Makes sure the business base exists and has the Projects module, up to date: `{ ok, db, installed, upgraded?: { from, to }, snapshot? }`. A copy of the base is kept before
+     * the module goes in or is upgraded. An upgrade that does not fit is refused with the base as it was (`field_collision` names the `fields`, `unknown_version`, `unexpected_shape`…).
+     */
     link ({ lang = 'en', by = 'projects' } = {}) {
       const p = paths()
       if (bound !== null) {

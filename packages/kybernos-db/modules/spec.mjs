@@ -189,8 +189,10 @@ export function checkModule (mod, context, opts = {}) {
     for (const f of obj.fields) {
       if (f.type !== 'relation') continue
       if (findObject(after, f.to) === undefined) { errors.push('object "' + obj.key + '", field "' + f.key + '": links to "' + f.to + '", which the app will not have'); continue }
-      if (f.required) { errors.push('object "' + obj.key + '", field "' + f.key + '": a link of a module cannot be required'); continue }
-      const ready = ctx.some((o) => o.key === f.to && !created.some((c) => c.key === o.key)) || create.some((c) => c.key === f.to) || f.to === obj.key
+      const external = ctx.find((o) => o.key === f.to && !created.some((c) => c.key === o.key))
+      // Only a new shipped table can require an already active parent. Never defer a required link or introduce a cycle.
+      if (f.required && (opts.custom === true || !external || external.archived !== undefined)) { errors.push('object "' + obj.key + '", field "' + f.key + '": a required link needs an existing active target in a shipped module'); continue }
+      const ready = external !== undefined || create.some((c) => c.key === f.to) || f.to === obj.key
       if (!ready) { deferred.push({ object: obj.key, field: f }); now.push(f.key) }
     }
     create.push({ ...obj, fields: obj.fields.filter((f) => !now.includes(f.key)) })
