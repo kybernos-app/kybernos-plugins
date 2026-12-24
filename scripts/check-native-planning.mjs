@@ -1,0 +1,146 @@
+// Run with node scripts/check-native-planning.mjs <DSH installation directory>.
+// Real Cordis scopes, DSH Session, Goal/Timeline projections, tool registry and dispatcher.
+// Local fixtures replace the agent, historic header, unrelated tools, model calls and persistence.
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
+import { CORE_TOOLS, PROFILE_TOOLS, mountToolProfiles, profileNote } from '../packages/kybernos-plugin/tool-profiles.mjs'
+import { createChatRouting } from '../packages/kybernos-auto/chat.mjs'
+
+assert.ok(process.argv[2], 'Pass the DSH installation directory')
+const load = createRequire(resolve(process.argv[2], 'package.json'))
+const { Context, Service } = load('@deepseek-ai/cordis')
+const { createScope } = load('@deepseek-ai/dsh-scope')
+const { Session } = load('@deepseek-ai/dsh-session-store')
+const { ToolsService, defineTool } = load('@deepseek-ai/dsh-tools')
+const { ToolStep } = load('@deepseek-ai/dsh-tools/pipeline')
+const { GoalService } = load('@deepseek-ai/dsh-goal')
+const timeline = load('@deepseek-ai/dsh-timeline')
+const ctx = new Context()
+const events = [], projections = []
+const ordinary = [...new Set([...CORE_TOOLS, ...PROFILE_TOOLS.code])].filter(n => !/_goal$|^timeline_|^cua/.test(n))
+const header = { id: 'session-12345678-1234-4123-a123-123456789012', origin: 'user', createdAt: Date.now(), isSeeded: false }
+let saved = []
+const session = Session.fromData({
+  header, inheritedEventCount: 0, isEmpty: true,
+  get seq () { return events.length },
+  getState: key => key === 'requestHeader' ? { meta: {}, value: { tools: [...ordinary, 'memory_search'].map(name => ({ name })) } } : undefined,
+  snapshotEvents: (a, b) => events.slice(a, b), eventAt: i => events[i], readEvents: async (a, b) => events.slice(a, b),
+  append (batch) {
+    for (const event of batch) {
+      events.push(event)
+      for (const p of projections) p.update(event)
+      ctx.emit('session/event', session, event)
+    }
+  }
+}, { mode: 'create' })
+const agent = { session, id: session.id, status: 'running' }
+const services = {
+  agents: { get: id => id === agent.id ? agent : undefined, currentInitiator: () => agent, list: () => [agent] },
+  sessionProjections: { register (definition) {
+    let state = definition.init(header, 0)
+    projections.push({ update: e => { state = definition.apply(state, e) } })
+    return { stateOf: () => state }
+  } },
+  systemPrompt: { tools () {}, section () {}, getSectionOrder: () => 1, context () {} },
+  sessions: { get: id => id === session.id ? session : undefined, flush: async () => { saved = JSON.parse(JSON.stringify(events)); return true } },
+  sessionPersistence: {}, llm: {}
+}
+for (const [k, v] of Object.entries(services)) { ctx.provide(k); ctx.set(k, v) }
+const registry = new ToolsService(ctx)
+if (!ctx.get('tools')) ctx.set('tools', registry)
+load('@deepseek-ai/dsh-tool-registry-native').apply(ctx)
+const scope = createScope(ctx, agent)
+agent.ctx = scope.ctx
+const goals = new GoalService(ctx)
+await goals[Service.init]()
+if (!ctx.get('goals')) ctx.set('goals', goals)
+await load('@deepseek-ai/dsh-tool-goal').apply(ctx, {})
+await timeline.apply(ctx, timeline.Config({ reportsEnabled: false }))
+for (const name of [...ordinary, 'create_deck', 'cua', 'memory_search']) {
+  ctx.tools.register(defineTool({ name, description: name, parameters: {}, output: {
+    schema: { type: 'string' }, render: () => [{ type: 'text', text: 'fixture' }]
+  }, execute: async () => { throw Error('Unexpected fixture call: ' + name) } }))
+}
+const planning = ['create_goal', 'get_goal', 'update_goal', 'timeline_tree', 'timeline_read', 'timeline_tasks', 'timeline_pull']
+const root = new Set(ctx.tools.getAll().map(t => t.name))
+for (const name of [...planning, 'create_deck']) assert.ok(root.has(name), name)
+const { profiles } = mountToolProfiles(ctx, { env: { KYBERNOS_TOOL_PROFILES: 'code' } })
+const message = { role: 'system', id: 'historic', source: { kind: 'system-prompt', sections: [
+  { name: 'kybernos:tool-profile', state: 'active', contentIndex: 0 }
+] }, content: [{ type: 'text', text: profileNote('code').split(' In a root Code chat')[0] }] }
+session.append('system/message', { message }, { surfaceOp: 'append' })
+await ctx.serial('agent/created', { agent, source: 'resume' })
+assert.equal(profiles.get(agent.id), 'code')
+const capture = () => ToolStep.capture(agent.ctx.tools, agent)
+const names = () => capture().declarations.map(t => t.name)
+assert.ok(names().includes('bash') && names().includes('memory_search'))
+assert.deepEqual(ordinary.filter(n => !names().includes(n)), ['todo_write'])
+assert.deepEqual(names().filter(n => [...planning, 'create_deck', 'cua'].includes(n)), [])
+const signal = new AbortController().signal
+const chat = createChatRouting({ reglagesBruts: () => ({ routingAuto: false, routingDecider: 'rules' }), decisions: () => ({}) })
+let turn = 0
+async function start (text, source = { kind: 'user' }) {
+  if (turn) session.append('turn/end', { turn })
+  session.append('turn/start', { turn: ++turn })
+  const message = { role: 'user', id: 'input-' + turn, source, content: [{ type: 'text', text }] }
+  ctx.emit('agent/inbox/claimed', { agent, turn, message })
+  session.append('user/message', message, { surfaceOp: 'append' })
+  const args = { scope: agent, agent, toolStep: capture() }
+  chat.workContext.text(args)
+  const messages = [message]
+  await chat.onPreStep({ agent, messages, turn, step: 1, signal }, async () => ({ kind: 'enter', messages }))
+  return chat.workContext.text(args)
+}
+let sequence = 0
+async function dispatch (name, args = {}, toolStep = capture(), id = 'call-' + ++sequence) {
+  const calls = [{ type: 'tool_call', id, name, arguments: JSON.stringify(args) }]
+  const { results } = await agent.ctx.tools.execute({ agent, toolStep, calls, signal })
+  assert.equal(results.length, 1)
+  assert.equal(results[0].callId, id)
+  return results[0].result
+}
+async function call (...args) {
+  const result = await dispatch(...args)
+  assert.equal(result.isError, false, JSON.stringify(result.error))
+  return result.value
+}
+const old = capture()
+await start('Active les outils Goal')
+assert.ok(names().includes('create_goal') && !names().includes('timeline_tree'))
+await start('Enable Timeline Tools')
+assert.ok(planning.every(n => names().includes(n)) && !names().includes('create_deck'))
+const advice = await start('Build an app with a database, test it and create a Goal and Timeline for the work.')
+assert.match(advice, /Timeline.*executor.*worktree.*timeline_read.*timeline_pull/)
+assert.match(advice, /Check the existing Goal/)
+assert.ok((await dispatch('create_goal', { objective: 'Forbidden' }, old)).isError)
+assert.equal((await call('get_goal')).goal, null)
+const { goal } = await call('create_goal', { objective: 'Test application' })
+await start('Edit the Goal to include tests, then update the Timeline.')
+const edit = { action: 'edit', goal_id: goal.id, revision: goal.revision, objective: 'Test application and verify results' }
+const undo = agent.ctx.tools.restrict({ deny: ['update_goal'] })
+assert.ok((await dispatch('update_goal', edit)).isError)
+undo()
+await call('update_goal', edit)
+assert.ok((await dispatch('update_goal', edit)).isError)
+const revised = (await call('get_goal')).goal
+assert.equal(revised.id, goal.id); assert.equal(revised.revision, 2); assert.equal(revised.objective, edit.objective)
+const tree = { action: 'start', title: 'Routing verification' }
+for (let i = 0; i < 2; i++) await call('timeline_tree', tree, capture(), 'same-call')
+await call('timeline_tasks', { tasks: [{ id: 'proof', title: 'Check native dispatch', description: 'Lead / decision-resume' }, { id: 'live', title: 'Check live chat' }] })
+await call('timeline_tasks', { tasks: [{ id: 'proof', status: 'done', note: 'Goal revision 2 verified' }] })
+const snapshot = JSON.parse((await call('timeline_read')).content)
+assert.equal(snapshot.trees.length, 1); assert.equal(snapshot.tree.tasks[0].description, 'Lead / decision-resume')
+assert.match(snapshot.tree.tasks[0].note, /revision 2/)
+const pull = JSON.parse((await call('timeline_pull')).content)
+assert.equal(pull.counts.done, 1); assert.deepEqual(pull.tasks.map(t => t.id), ['live'])
+await start('Continue', { kind: 'goal', goalId: goal.id, revision: 2, round: 1 })
+assert.ok((await dispatch('update_goal', { ...edit, revision: 2, objective: 'Forbidden' })).isError)
+assert.equal(events.filter(e => e.type === 'goal/change').length, 2)
+const beforeDisable = capture()
+await start('Disable Goal Tools'); await start('Disable Timeline Tools')
+assert.ok(!names().some(n => planning.includes(n)) && names().includes('memory_search'))
+assert.ok((await dispatch('timeline_tree', tree, beforeDisable)).isError)
+assert.equal(saved.filter(e => e.type === 'plugin:timeline/tree').length, 3)
+await scope.dispose()
+console.log('PASS: resumed Code, Auto off, native Goal revision 2, Timeline 1 done / 1 pending, restricted and stale calls denied')
