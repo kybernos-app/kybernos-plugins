@@ -58,14 +58,22 @@ Opus 5.6 via Claude Max used the Claude harness protocol in an isolated syntheti
 
 Full suite at `28ace912`: 1,033 green files, 0 red, 32 skip categories in 512 seconds. Repository guard: 0 errors, 61 warnings. Lifecycle and packaging: 160 and 112 assertions passed. Private backup confirmed; native dispatch check passed again on dev.
 
+### 🛰️ Claude Code — 7 native calls created 1 Goal and 1 Timeline · decision-resume
+
+Opus 5.6 via Claude Max, separate empty fixture session, Auto off. After explicit simulated opt-ins the model selected `get_goal`, `create_goal`, `timeline_read`, `timeline_tree`, `timeline_tasks`, `timeline_read`, `get_goal`. Independent readback: one Goal write at revision 1, one tree, two distinct pending tasks (`backend-tests`: Lead / decision-resume; `interface-verification`: Claude Code / decision-status). These are planned assignments, not executed work. The test supplied a synthetic context snapshot and only the seven planning tools. Nothing was written to the owner's chat.
+
 ## Active worktree
+
+### 🧭 Lead — 2 Claude context clipping cases covered · decision-status
+
+`c0c2e1d5`: reproduced a missing strategy after 21,000 characters. Tests now cover both the per-message and aggregate limits, clearing, redaction and no duplicate in short snapshots. The native planning check now runs DSH SystemPrompt assembly and refresh, renders the real sections and checks the Claude adapter with all projected fixture tools. The message envelope remains synthetic. Routing and context economy checks passed. Full regression and GUI preflight deferred: 3.1 GiB free with another heavy suite running.
 
 ### 🛰️ Claude Code — 2 Thinking reviews · Opus 5.6 via Claude Max
 
 - Host: expose only a planned status, never the request or private reasoning.
 - Client: isolate each conversation and turn, ignore late replies, restore the original label.
 
-### 🧭 Lead — 497 routing checks and 849 theme checks passed · decision-status
+### 🧭 Lead — 507 routing checks and 849 theme checks passed · decision-status
 
 Host `60852ebb`, client `9a2ddc2d`. HTTP verified with Cordis and a test agent. Theme tests include React rendering and simulated turn changes, not live chat acceptance.
 
