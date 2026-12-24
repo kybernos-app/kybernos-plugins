@@ -186,13 +186,13 @@ main {
   font-weight: 600;
 }
 
-.tools {
+:where([data-project-view]) .tools {
   display: flex;
   justify-content: flex-end;
   margin: 2px 0 14px;
 }
 
-.search {
+:where([data-project-view]) .search {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -204,11 +204,11 @@ main {
   color: var(--mut);
 }
 
-.search:focus-within {
+:where([data-project-view]) .search:focus-within {
   border-color: var(--blue);
 }
 
-.search input {
+:where([data-project-view]) .search input {
   flex: 1;
   width: 100%;
   border: 0;
@@ -217,7 +217,7 @@ main {
   color: var(--ink);
 }
 
-.search input::placeholder {
+:where([data-project-view]) .search input::placeholder {
   color: var(--mut);
   opacity: 1;
 }
@@ -266,7 +266,7 @@ main {
   background: currentColor;
 }
 
-.progress {
+:where([data-project-view]) .progress {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -356,16 +356,16 @@ progress::-moz-progress-bar {
   background: var(--soft);
 }
 
-.name {
+:where([data-project-view]) .name {
   gap: 9px;
   font-weight: 550;
 }
 
-.name svg {
+:where([data-project-view]) .name svg {
   color: var(--mut);
 }
 
-.name span {
+:where([data-project-view]) .name span {
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -403,7 +403,7 @@ progress::-moz-progress-bar {
   letter-spacing: -0.5px;
 }
 
-.section {
+:where([data-project-view]) .section {
   margin-top: 24px;
 }
 
@@ -466,14 +466,14 @@ h2 {
 }
 
 /* ── Nothing to show: loading, refusal, no match ── */
-.empty {
+:where([data-project-view]) .empty {
   max-width: 460px;
   margin: 0 auto;
   padding: 60px 12px;
   text-align: center;
 }
 
-.empty p {
+:where([data-project-view]) .empty p {
   margin-top: 6px;
   color: var(--mut);
 }
@@ -512,16 +512,16 @@ h2 {
   }
 
   .plain,
-  .search {
+  :where([data-project-view]) .search {
     min-height: 40px;
   }
 
-  .search {
+  :where([data-project-view]) .search {
     width: 100%;
   }
 
   /* 16px: a smaller field makes iOS zoom the page when it takes the focus */
-  .search input {
+  :where([data-project-view]) .search input {
     font-size: 16px;
   }
 
@@ -573,7 +573,7 @@ h2 {
     justify-self: start;
   }
 
-  .name {
+  :where([data-project-view]) .name {
     min-height: 32px;
   }
 
@@ -585,7 +585,7 @@ h2 {
     flex-wrap: wrap;
   }
 
-  .empty {
+  :where([data-project-view]) .empty {
     padding: 40px 8px;
   }
 }
