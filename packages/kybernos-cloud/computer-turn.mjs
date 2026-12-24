@@ -30,7 +30,7 @@ const IDENTITY_TTL_MS = 5 * 60 * 1000
 
 /** The bounded autopilot block: fixed text, no extra privilege and no invented work. */
 export const AUTOPILOT_PROMPT = [
-  '## Autopilot (turned on by the person for this chat)',
+  '## Autopilot (this task comes from a session with an active, armed native Goal)',
   'Carry the user\'s task through to a finished, usable deliverable, not only a plan or a progress note. Make the deliverable concrete, do the work, and keep the final answer specific.',
   'Use AI Agent Teams or agents already available to you when delegating a useful, self-contained part makes the result better or faster: hand over real work with clear inputs and expected outputs, then use their actual results. Do not delegate only for show and never claim a delegation or contribution that did not happen.',
   'Verify the result before reporting it: open, read, run or test what was produced where possible, check the facts and files, and say what was verified and what remains uncertain.',
@@ -90,7 +90,7 @@ const refusal = (res) => {
  * deps: `apiCall(path, { method, token, body, timeoutMs })` → `{ status, body }` (never throws), `token()` → string | null, `target()` → the computer id the person chose (or null),
  * `sleep(ms)`, `now()` → ms, `turnId()` → a fresh id matching `[A-Za-z0-9_-]{8,64}`, `model()` → the model route the task runs with (the server asks for one when Kaby's crew names none), or null,
  * `asksWaiting()` → (a promise of) how many questions the chosen computer has put to the person (said in the « still working » hint), optional,
- * `autopilot(exec, input)` → whether this chat turned autopilot on; its bounded instructions then travel inside the same mission, optional,
+ * `autopilot(exec)` → whether this exact agent has an active and armed native Goal; its bounded instructions then travel inside the same mission, optional,
  * `paid()` → (a promise of) true / false / null, whether the account's plan opens this beta (isPaidPlan). The server does not refuse a free plan by itself (its feature `hosted_runs`
  * is in every plan until an owner publishes one without it), so this check is the gate, and anything but `true` sends nothing. Absent: no check (the unit tests of the dispatch).
  */
@@ -220,7 +220,10 @@ export function createComputerTurn(deps) {
           }
         }
         const body = context === '' ? mission : mission + '\n\nWhat the person\'s chat already settled (for context):\n' + context
-        const autopilot = typeof deps.autopilot === 'function' ? (await deps.autopilot(exec, input)) === true : false
+        let autopilot = false
+        if (typeof deps.autopilot === 'function') {
+          try { autopilot = (await deps.autopilot(exec)) === true } catch (e) { autopilot = false }
+        }
         const missionBody = autopilot
           ? body + '\n\n## Autopilot for this delegated mission\n' +
             'Treat the mission above as the user\'s task for the autopilot instructions below. It may be one heavy subtask of a larger task orchestrated elsewhere: complete only this mission and its deliverable, and do not take over the larger task.\n' +
@@ -448,19 +451,18 @@ export const targetOf = (raw) => {
 }
 
 /**
- * One chat's computer settings, read safely from a stored entry or from a normalised choice:
- * `{ target, mode, autopilot }`. A legacy entry (`{ computer_id, name }`) is cloud mode, autopilot off; no entry is local, autopilot off.
+ * One chat's computer settings, read safely from a stored entry or from a normalised choice: `{ target, mode }`.
+ * A legacy entry (`{ computer_id, name }`) is cloud mode; no entry is local. Stale autopilot fields are ignored.
  */
 export const computerChoiceOf = (raw) => {
-  const empty = { target: null, mode: 'local', autopilot: false }
+  const empty = { target: null, mode: 'local' }
   if (raw === null || raw === undefined || typeof raw !== 'object' || Array.isArray(raw)) return empty
-  const autopilot = raw.autopilot === true
-  if (raw.mode === 'local') return { target: null, mode: 'local', autopilot }
+  if (raw.mode === 'local') return { target: null, mode: 'local' }
   const direct = targetOf(raw)
   const nested = direct === null && raw.target !== null && typeof raw.target === 'object' && !Array.isArray(raw.target) ? targetOf(raw.target) : null
   const target = direct !== null ? direct : nested
-  if (target === null) return { target: null, mode: 'local', autopilot }
-  return { target, mode: raw.mode === 'hybrid' ? 'hybrid' : 'cloud', autopilot }
+  if (target === null) return { target: null, mode: 'local' }
+  return { target, mode: raw.mode === 'hybrid' ? 'hybrid' : 'cloud' }
 }
 
 /** What goes on disk for a choice: the legacy shape for plain cloud mode / local, plus only what differs. */
@@ -472,25 +474,22 @@ export const storedComputerChoice = (choice) => {
     out.name = c.target.name
     if (c.mode === 'hybrid') out.mode = 'hybrid'
   }
-  if (c.autopilot) out.autopilot = true
   return out
 }
 
 /**
  * Applies one `computer/target/set` body to the current choice. Pure: the caller checks the plan when `requiresPaid` is true and writes `choice`.
- * Legacy bodies keep their old meaning: a computer id without `mode` chooses cloud delegation, `{ computer_id: null }` goes back to local; autopilot is independent and stays unless explicitly set.
+ * Legacy bodies keep their old meaning: a computer id without `mode` chooses cloud delegation, `{ computer_id: null }` goes back to local.
+ * Any stale autopilot field is ignored: autopilot comes only from the agent's live native Goal.
  */
 export const nextComputerChoice = (current, raw) => {
   const now = computerChoiceOf(current)
   if (raw === null || raw === undefined || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, error: 'ordinateur_invalide' }
   const hasMode = raw.mode !== undefined
   const hasComputer = raw.computer_id !== undefined
-  const hasAutopilot = raw.autopilot !== undefined
   if (hasMode && COMPUTER_MODES.indexOf(raw.mode) < 0) return { ok: false, error: 'mode_invalide' }
-  if (hasAutopilot && typeof raw.autopilot !== 'boolean') return { ok: false, error: 'autopilot_invalide' }
-  if (!hasMode && !hasComputer && !hasAutopilot) return { ok: false, error: 'ordinateur_invalide' }
+  if (!hasMode && !hasComputer) return { ok: false, error: 'ordinateur_invalide' }
   const modeGiven = hasMode ? raw.mode : null
-  const autopilot = hasAutopilot ? raw.autopilot : now.autopilot
   let target = now.target
   let mode = now.mode
   let choosesRemote = false
@@ -523,7 +522,7 @@ export const nextComputerChoice = (current, raw) => {
   }
   if (mode === 'local') target = null
   else if (target === null) return { ok: false, error: 'ordinateur_requis' }
-  return { ok: true, choice: { target, mode, autopilot }, requiresPaid: choosesRemote }
+  return { ok: true, choice: { target, mode }, requiresPaid: choosesRemote }
 }
 
 /** The prompt section: where and how the person wants their work done. Empty while no cloud computer is chosen and autopilot is off. */
@@ -552,11 +551,11 @@ export const renderTargetPrompt = (target, mode = 'cloud') => {
   ].join('\n')
 }
 
-/** The complete prompt block for one chat's choice: mode instructions, then the bounded autopilot block when it is on. */
-export const renderComputerPrompt = (choice) => {
+/** The complete prompt block for one chat's choice: mode instructions, then the bounded autopilot block only for an active, armed native Goal. */
+export const renderComputerPrompt = (choice, autopilot = false) => {
   const c = computerChoiceOf(choice)
   const where = c.mode === 'local' ? '' : renderTargetPrompt(c.target, c.mode)
-  return [where, c.autopilot ? AUTOPILOT_PROMPT : ''].filter((part) => part !== '').join('\n\n')
+  return [where, autopilot === true ? AUTOPILOT_PROMPT : ''].filter((part) => part !== '').join('\n\n')
 }
 
 /** The tool the model sees. `computer_id` is deliberately not a parameter: the person chose the computer, a model must not pick another (the rule of `kyber_id` for the memory tools). */

@@ -1,6 +1,7 @@
-// Focused client test for the V3 RunOn selector (local / hybrid / cloud + independent Autopilot).
-// It loads the real RunOn component source from client.js with a tiny hooks runtime, a fake fetch and a fake window, then drives the real handlers:
-// per-chat payloads, paid/state guards, Autopilot independent from the cloud and from the target, visible errors, and stale reads never reverting a saved write.
+// Focused client test for the V3 RunOn selector (local / hybrid / cloud) and its single « Prepare a goal » action.
+// It loads the real RunOn block from client.js with a tiny hooks runtime, a fake composer shell, a fake host and a fake window, then drives the real
+// handlers: per-chat routing payloads (no pilot field), paid/state guards, goal prefixing through the native actions.setDraft (no submit, no overwrite),
+// the shared window.__KB_PREPARE_GOAL__ registration and cleanup, visible errors, and stale reads never reverting a saved write.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -9,8 +10,8 @@ import { fileURLToPath } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url))
 const clientSource = readFileSync(join(here, 'client.js'), 'utf8')
 const start = clientSource.indexOf('        const RUNON_SUB = ')
-const end = clientSource.indexOf("        try {\n          ctx.effect(() => slots.inject('conversation.input.left'", start)
-assert.ok(start > 0 && end > start, 'the RunOn block is present in client.js')
+const end = clientSource.indexOf('        // The cues of a team space', start)
+assert.ok(start > 0 && end > start, 'the RunOn block and its registrations are present in client.js')
 const block = clientSource.slice(start, end)
 
 const tick = () => new Promise((r) => setTimeout(r, 0))
@@ -81,15 +82,38 @@ const byKb = (node, kb) => find(node, (n) => n.props['data-kb'] === kb)
 const text = (node) => node === null || node === undefined ? '' : typeof node === 'string' || typeof node === 'number' ? String(node) : (node.children || []).map(text).join('')
 
 /** Fake host: computers list + per-chat target state; records every call; lets a test intercept or fail a route. */
-const makeWorld = ({ computers = [], connected = true, target = null, paid = true, mode = 'local', autopilot = false } = {}) => {
+const makeWorld = ({ computers = [], connected = true, target = null, paid = true, mode = 'local' } = {}) => {
   const world = {
     computers,
     connected,
-    state: { ok: true, target, paid, mode, autopilot },
+    state: { ok: true, target, paid, mode },
     calls: [],
     failSet: null,
     intercept: null,
+    drafts: new Map(),
+    submits: 0,
   }
+  world.draftOf = (sid) => {
+    if (!world.drafts.has(sid)) world.drafts.set(sid, { draft: '', phase: 'plain', claim: null, attachmentIds: [], references: [], quotes: [], setDrafts: [] })
+    return world.drafts.get(sid)
+  }
+  world.shell = (sid) => {
+    const d = world.draftOf(sid)
+    return {
+      get snapshot() { return { draft: d.draft, phase: d.phase, claim: d.claim, attachmentIds: d.attachmentIds.slice(), draftRev: 1 } },
+      get draftSnapshot() { return { text: d.draft, references: d.references.map((r) => Object.assign({}, r)), quotes: d.quotes.map((q) => Object.assign({}, q)) } },
+      actions: {
+        setDraft(value) {
+          d.setDrafts.push(value)
+          d.draft = typeof value === 'string' ? value : value.text
+          if (value !== null && typeof value === 'object') { if (Array.isArray(value.references)) d.references = value.references.map((r) => Object.assign({}, r)); if (Array.isArray(value.quotes)) d.quotes = value.quotes.map((q) => Object.assign({}, q)) }
+        },
+      },
+      submit() { world.submits += 1 },
+    }
+  }
+  world.conversation = { input: { shell: (sid) => world.shell(sid) } }
+  world.sessions = null
   world.fetch = async (path, opts) => {
     const method = opts !== undefined && opts !== null && opts.method !== undefined ? opts.method : 'GET'
     const body = opts !== undefined && opts !== null && typeof opts.body === 'string' ? JSON.parse(opts.body) : null
@@ -102,7 +126,6 @@ const makeWorld = ({ computers = [], connected = true, target = null, paid = tru
         paid: world.state.paid,
         target: body.computer_id === null ? null : { computer_id: body.computer_id, name: body.name },
         mode: body.mode,
-        autopilot: body.autopilot,
       }
       return { json: async () => ({ ...world.state }) }
     }
@@ -116,14 +139,25 @@ const makeWorld = ({ computers = [], connected = true, target = null, paid = tru
 const mount = async (world, { sessionId = 's1', boot = true } = {}) => {
   const rt = makeReact()
   const win = fakeWindow()
-  const make = new Function('React', 'h', 't', 'window', 'document', 'fetch', 'setInterval', 'clearInterval', block + '\nreturn { RunOn, runOnStateOf }')
-  const code = make(rt.React, h, (k) => k, win, fakeDocument, world.fetch, setInterval, clearInterval)
+  const registered = { meta: null, comp: null }
+  const cleanups = []
+  const slots = {
+    inject(name, fn) { return fn() },
+    register(meta, comp) { registered.meta = meta; registered.comp = comp; return () => {} },
+  }
+  const ctx = {
+    effect(fn) { const c = fn(); if (typeof c === 'function') cleanups.push(c) },
+    get(name) { return name === 'conversation' ? world.conversation : name === 'sessions' ? world.sessions : null },
+  }
+  const make = new Function('React', 'h', 't', 'window', 'document', 'fetch', 'setInterval', 'clearInterval', 'ctx', 'slots', block + '\nreturn { RunOn, runOnStateOf, prepareGoal }')
+  const code = make(rt.React, h, (k) => k, win, fakeDocument, world.fetch, setInterval, clearInterval, ctx, slots)
   const props = { sessionId }
   let tree = null
   const flush = async () => {
     for (let n = 0; n < 40; n++) {
       rt.begin()
-      tree = code.RunOn(props)
+      const out = registered.comp(props)
+      tree = out !== null && typeof out === 'object' && typeof out.type === 'function' ? out.type(out.props) : out
       rt.effects()
       await tick()
       if (rt.dirty() !== true) break
@@ -131,72 +165,116 @@ const mount = async (world, { sessionId = 's1', boot = true } = {}) => {
     return tree
   }
   const act = async (fn) => { fn(); await tick(); return flush() }
-  const unmount = () => rt.cleanups()
+  const unmount = () => { rt.cleanups(); for (const fn of cleanups) fn() }
   if (boot === true) await flush()
-  return { tree: () => tree, flush, act, unmount, code, win }
+  return { tree: () => tree, flush, act, unmount, code, win, registered, props }
 }
 
-// 1. Fail closed without a chat id: nothing drawn, nothing fetched.
+// 1. Fail closed without a chat id; the shared goal function is registered and cleaned up; unavailable shells answer false.
 {
   const world = makeWorld()
-  const m = await mount(world, { sessionId: '' })
+  const m = await mount(world, { boot: false, sessionId: '' })
+  assert.equal(m.registered.meta.id, 'kybernos-cloud-run-on', 'the slot registration is kept')
+  assert.equal(m.registered.meta.order, 61, 'the slot registration keeps its order')
+  assert.equal(typeof m.win.__KB_PREPARE_GOAL__, 'function', 'window.__KB_PREPARE_GOAL__ is registered')
+  assert.equal(m.win.__KB_PREPARE_GOAL__(''), false, 'the shared goal function refuses an empty session id')
   assert.equal(m.tree(), null, 'no sessionId -> no selector')
-  await tick()
+  await m.flush()
   assert.equal(world.calls.length, 0, 'no sessionId -> no host call')
   m.unmount()
+  assert.equal(m.win.__KB_PREPARE_GOAL__, undefined, 'the window registration is cleaned up on dispose')
+  const world2 = makeWorld()
+  world2.conversation = null
+  const m2 = await mount(world2, { boot: false })
+  assert.equal(typeof m2.win.__KB_PREPARE_GOAL__, 'function', 'registered even when the shell is absent')
+  assert.equal(m2.win.__KB_PREPARE_GOAL__('s1'), false, 'no native composer -> false')
+  m2.unmount()
 }
 
-// 1b. Disconnected sandbox (computers read connected:false -> list stays null): Local + Autopilot still render and work, the cloud modes stay closed and no target is cleared.
+// 2. Disconnected sandbox (connected:false -> list=null): Local + the goal action still render; the cloud modes stay closed and no target is cleared.
 {
   const world = makeWorld({ connected: false, paid: false })
+  world.draftOf('s1').draft = 'Résume les PDF'
   const m = await mount(world)
-  assert.ok(byKb(m.tree(), 'run-on-button') !== null, 'loaded target read + unknown computers list still draws Local + Autopilot')
+  assert.ok(byKb(m.tree(), 'run-on-button') !== null, 'loaded target read + unknown computers list still draws Local + the goal action')
+  assert.equal(byKb(m.tree(), 'run-on-button').props['data-kb-goal-session'], 's1', 'the button carries its chat id for the mobile sheet and the goal shortcut')
   await m.act(() => { byKb(m.tree(), 'run-on-button').props.onClick() })
   const menu = byKb(m.tree(), 'run-on-menu')
   assert.ok(byKb(menu, 'run-on-no-machine') !== null, 'an unknown computers list shows no machine')
   const cloudRadio = find(byKb(menu, 'run-on-mode-cloud'), (n) => n.type === 'input' && n.props.value === 'cloud')
   assert.equal(cloudRadio.props.disabled, true, 'Cloud is closed with no known machine')
-  await m.act(() => { byKb(m.tree(), 'run-on-autopilot').props.onChange({ target: { checked: true } }) })
-  const post = world.calls.filter((c) => c.method === 'POST').at(-1)
-  assert.deepEqual(post.body, { computer_id: null, name: '', sessionId: 's1', mode: 'local', autopilot: true }, 'Autopilot works on Local with connected:false')
-  assert.equal(world.calls.filter((c) => c.method === 'POST' && c.body.computer_id !== null).length, 0, 'no computer is ever set while the list is unknown')
-  m.unmount()
-}
-
-// 2. No cloud computer: Local stays offered, Autopilot works on Local, the menu opens with simple help, dev details and the Autopilot section.
-{
-  const world = makeWorld({ computers: [], paid: false })
-  const m = await mount(world)
-  assert.ok(byKb(m.tree(), 'run-on-button') !== null, 'with zero cloud computers the selector still renders for Local + Autopilot')
+  assert.equal(byKb(menu, 'run-on-autopilot'), null, 'there is no Autopilot switch any more')
+  assert.equal(byKb(menu, 'run-on-autopilot-row'), null, 'nor its row')
+  assert.equal(text(byKb(menu, 'run-on-goal-hint')), 'runOnGoalHint', 'the goal hint explains sending and the banner')
+  // The single action is under « Pilote automatique » and prefixes /goal through the native setDraft, without submitting.
+  const headings = all(menu, (n) => n.type === 'h4').map(text)
+  assert.ok(headings.includes('runOnAutoTitle'), 'the goal action stays under the « Pilote automatique » heading')
+  const action = byKb(menu, 'run-on-prepare-goal')
+  assert.ok(action !== null && action.type === 'button' && text(action) === 'runOnGoal', 'one « Prepare a goal » button is drawn')
+  m.worldDraft = world.draftOf('s1')
+  m.worldDraft.attachmentIds = ['att-1']
+  await m.act(() => { action.props.onClick() })
+  assert.equal(world.draftOf('s1').draft, '/goal Résume les PDF', 'the current draft receives the /goal prefix')
+  assert.equal(world.draftOf('s1').setDrafts.length, 1, 'setDraft was called once')
+  assert.equal(world.submits, 0, 'nothing is submitted')
+  assert.deepEqual(world.draftOf('s1').attachmentIds, ['att-1'], 'attachments are not touched')
+  assert.equal(byKb(m.tree(), 'run-on-menu'), null, 'a prepared goal closes the menu so the person sees the draft')
+  assert.equal(world.calls.filter((c) => c.method === 'POST').length, 0, 'preparing a goal never touches the routing target')
+  // Idempotent: /goal already there -> true, no second setDraft, no stacking.
+  assert.equal(m.win.__KB_PREPARE_GOAL__('s1'), true, 'an existing /goal answers true')
+  assert.equal(world.draftOf('s1').setDrafts.length, 1, 'an existing /goal is not written twice')
+  // An existing slash command is never overwritten; the failure is visible in the menu.
+  world.draftOf('s1').draft = '/compact'
+  assert.equal(m.win.__KB_PREPARE_GOAL__('s1'), false, 'another leading slash command answers false')
+  assert.equal(world.draftOf('s1').draft, '/compact', 'the existing slash command is unchanged')
   await m.act(() => { byKb(m.tree(), 'run-on-button').props.onClick() })
-  const menu = byKb(m.tree(), 'run-on-menu')
-  assert.ok(menu !== null, 'the same RunOn menu opens')
-  assert.equal(all(menu, (n) => n.props['data-kb'] === 'run-on-mode-local' || n.props['data-kb'] === 'run-on-mode-hybrid' || n.props['data-kb'] === 'run-on-mode-cloud').length, 3, 'three explicit modes are drawn in the menu')
-  const hybridLabel = byKb(menu, 'run-on-mode-hybrid')
-  const hybridRadio = find(hybridLabel, (n) => n.type === 'input' && n.props.value === 'hybrid')
-  assert.equal(hybridRadio.props.disabled, true, 'Hybrid is disabled while the plan is not paid')
-  const explain = text(byKb(menu, 'run-on-explain'))
-  assert.ok(explain.includes('runOnPlain') && explain.includes('runOnLocalPlain') && explain.includes('runOnExample') && explain.includes('runOnLocalExample'), 'plain explanation and example are shown')
-  assert.ok(byKb(menu, 'run-on-autopilot-row') !== null && byKb(menu, 'run-on-autopilot-ex') !== null, 'Autopilot has its own section in the same menu')
-  assert.equal(byKb(menu, 'run-on-dev'), null, 'technical details are closed by default')
-  await m.act(() => { byKb(m.tree(), 'run-on-details').props.onChange({ target: { checked: true } }) })
-  const dev = byKb(m.tree(), 'run-on-dev')
-  assert.ok(dev !== null && text(dev).includes('orchestrator=local') && text(dev).includes('workers=local') && text(dev).includes('autopilot=off'), 'dev details expand and show the local schema')
-  await m.act(() => { byKb(m.tree(), 'run-on-autopilot').props.onChange({ target: { checked: true } }) })
-  const post = world.calls.filter((c) => c.method === 'POST').at(-1)
-  assert.deepEqual(post.body, { computer_id: null, name: '', sessionId: 's1', mode: 'local', autopilot: true }, 'Autopilot toggles on Local without any cloud computer and keeps computer_id null')
-  assert.equal(byKb(m.tree(), 'run-on-button').props['data-autopilot'], 'on', 'the switch is applied from the host answer')
-  assert.ok(text(byKb(m.tree(), 'run-on-dev')).includes('autopilot=on'), 'dev details reflect the Autopilot switch')
-  // A refused save keeps the previous value and says so in the menu.
-  world.failSet = 'ecriture_impossible'
-  await m.act(() => { byKb(m.tree(), 'run-on-autopilot').props.onChange({ target: { checked: false } }) })
+  await m.act(() => { byKb(m.tree(), 'run-on-prepare-goal').props.onClick() })
   const err = byKb(m.tree(), 'run-on-error')
-  assert.ok(err !== null && err.props.role === 'alert' && text(err) === 'runOnErrGeneric', 'a failed save is visible (role alert)')
-  assert.equal(byKb(m.tree(), 'run-on-button').props['data-autopilot'], 'on', 'a failed save leaves the previous choice in place')
+  assert.ok(err !== null && err.props.role === 'alert' && text(err) === 'runOnGoalBlocked', 'a blocked goal shows a visible error')
+  assert.equal(world.draftOf('s1').draft, '/compact', 'still unchanged after the refused click')
   m.unmount()
 }
 
-// 3. Paid + state guards and named machine for Hybrid / Cloud; Autopilot never changes the machine.
+// 3. Goal guards and draft preservation: empty draft, in-flight send, references/quotes shifted, attachments kept, missing setDraft, session scope fallback.
+{
+  const world = makeWorld()
+  const m = await mount(world, { boot: false })
+  assert.equal(m.win.__KB_PREPARE_GOAL__('s1'), true, 'empty draft -> /goal ')
+  assert.equal(world.draftOf('s1').draft, '/goal ', 'empty draft becomes the bare command token')
+  const d = world.draftOf('s1')
+  d.draft = 'hello'
+  d.phase = 'sending'
+  assert.equal(m.win.__KB_PREPARE_GOAL__('s1'), false, 'a send in flight answers false')
+  assert.equal(d.draft, 'hello', 'a send in flight keeps the draft')
+  d.phase = 'plain'
+  d.claim = { name: 'plan' }
+  assert.equal(m.win.__KB_PREPARE_GOAL__('s1'), false, 'an existing claimed command answers false')
+  d.claim = null
+  // References and quotes keep their content, shifted after the prefix.
+  d.draft = 'Compare les fichiers'
+  d.references = [{ source: 'file', ref: 'a', offset: 8, length: 8, label: 'a.pdf', clipboardText: 'a.pdf' }]
+  d.quotes = [{ offset: 0, length: 7, text: 'Compare' }]
+  d.setDrafts.length = 0
+  assert.equal(m.win.__KB_PREPARE_GOAL__('s1'), true, 'a draft with chips is prepared')
+  const sent = d.setDrafts.at(-1)
+  assert.equal(typeof sent, 'object', 'chips require a full DraftSnapshot')
+  assert.equal(sent.text, '/goal Compare les fichiers', 'the snapshot text gets the prefix')
+  assert.equal(sent.references[0].offset, 14, 'reference spans are shifted by the prefix length')
+  assert.equal(sent.quotes[0].offset, 6, 'quote spans are shifted by the prefix length')
+  assert.deepEqual(d.attachmentIds, [], 'no attachment is dropped')
+  // Missing native action -> false; session-scope binding works when the root service is absent.
+  const world2 = makeWorld()
+  world2.conversation = { input: { shell: () => ({ snapshot: { draft: 'x', phase: 'plain' }, draftSnapshot: { text: 'x' }, actions: {} }) } }
+  const m2 = await mount(world2, { boot: false })
+  assert.equal(m2.win.__KB_PREPARE_GOAL__('s1'), false, 'a shell without actions.setDraft answers false')
+  world2.conversation = null
+  world2.sessions = { scope: (sid) => ({ get: (name) => name === 'conversation' ? { input: { shell: (id) => world2.shell(id) } } : null }) }
+  assert.equal(m2.win.__KB_PREPARE_GOAL__('s1'), true, 'the session scope is a fallback binding')
+  m.unmount()
+  m2.unmount()
+}
+
+// 4. Paid + state guards and named machine for Hybrid / Cloud; every POST carries only computer_id, name, sessionId and mode.
 {
   const computers = [
     { id: 'c1', name: 'Home', state: 'awake' },
@@ -207,49 +285,46 @@ const mount = async (world, { sessionId = 's1', boot = true } = {}) => {
   const world = makeWorld({ computers, paid: true })
   const m = await mount(world)
   await m.act(() => { byKb(m.tree(), 'run-on-button').props.onClick() })
-  const menu = byKb(m.tree(), 'run-on-menu')
+  let menu = byKb(m.tree(), 'run-on-menu')
   assert.equal(byKb(menu, 'run-on-machine-row').props.hidden, true, 'the machine row is hidden on Local')
   const hybridRadio = find(byKb(menu, 'run-on-mode-hybrid'), (n) => n.type === 'input' && n.props.value === 'hybrid')
   assert.equal(hybridRadio.props.disabled, false, 'Hybrid is open with a paid plan and a usable machine')
   await m.act(() => { hybridRadio.props.onChange() })
   let post = world.calls.filter((c) => c.method === 'POST').at(-1)
-  assert.deepEqual(post.body, { computer_id: 'c1', name: 'Home', sessionId: 's1', mode: 'hybrid', autopilot: false }, 'Hybrid names the selected machine in the payload')
+  assert.deepEqual(post.body, { computer_id: 'c1', name: 'Home', sessionId: 's1', mode: 'hybrid' }, 'Hybrid names the selected machine in the payload, with no pilot field')
+  assert.equal('autopilot' in post.body, false, 'the payload has no autopilot field')
   assert.equal(byKb(m.tree(), 'run-on-button').props['data-mode'], 'hybrid', 'the button shows Hybrid')
+  assert.equal(byKb(m.tree(), 'run-on-button').props['data-autopilot'], undefined, 'the button has no Autopilot state')
   assert.equal(byKb(m.tree(), 'run-on-machine-row').props.hidden, false, 'the named machine select is shown for Hybrid')
-  // Off and waking machines cannot be picked; asleep is fine.
   const select = byKb(m.tree(), 'run-on-machine')
   const options = all(select, (n) => n.type === 'option')
   assert.deepEqual(options.map((o) => [o.props.value, o.props.disabled]), [['c1', false], ['c2', false], ['c3', true], ['c4', true]], 'off and waking computers stay disabled, awake and asleep are selectable')
   await m.act(() => { byKb(m.tree(), 'run-on-machine').props.onChange({ target: { value: 'c2' } }) })
   post = world.calls.filter((c) => c.method === 'POST').at(-1)
-  assert.deepEqual(post.body, { computer_id: 'c2', name: 'test3', sessionId: 's1', mode: 'hybrid', autopilot: false }, 'changing the machine stores the named machine for this chat')
-  // Autopilot only changes the switch: same machine, same mode.
-  await m.act(() => { byKb(m.tree(), 'run-on-autopilot').props.onChange({ target: { checked: true } }) })
-  post = world.calls.filter((c) => c.method === 'POST').at(-1)
-  assert.deepEqual(post.body, { computer_id: 'c2', name: 'test3', sessionId: 's1', mode: 'hybrid', autopilot: true }, 'Autopilot preserves the target and mode')
-  // Switch to Cloud keeps the named machine.
+  assert.deepEqual(post.body, { computer_id: 'c2', name: 'test3', sessionId: 's1', mode: 'hybrid' }, 'changing the machine stores the named machine for this chat')
   const cloudRadio = find(byKb(m.tree(), 'run-on-mode-cloud'), (n) => n.type === 'input' && n.props.value === 'cloud')
   await m.act(() => { cloudRadio.props.onChange() })
   post = world.calls.filter((c) => c.method === 'POST').at(-1)
-  assert.deepEqual(post.body, { computer_id: 'c2', name: 'test3', sessionId: 's1', mode: 'cloud', autopilot: true }, 'Cloud keeps the named machine and the Autopilot switch')
+  assert.deepEqual(post.body, { computer_id: 'c2', name: 'test3', sessionId: 's1', mode: 'cloud' }, 'Cloud keeps the named machine')
   await m.act(() => { byKb(m.tree(), 'run-on-details').props.onChange({ target: { checked: true } }) })
   const devCloud = text(byKb(m.tree(), 'run-on-dev'))
-  assert.ok(devCloud.includes('orchestrator=cloud:test3') && devCloud.includes('workers=cloud:test3') && devCloud.includes('runOnMacNo') && devCloud.includes('autopilot=on'), 'dev details show the cloud schema with the named machine')
-  // Back to Local forgets the machine.
+  assert.ok(devCloud.includes('orchestrator=cloud:test3') && devCloud.includes('workers=cloud:test3') && devCloud.includes('runOnMacNo'), 'dev details show the cloud schema with the named machine')
+  assert.equal(/autopilot/.test(devCloud), false, 'dev details no longer mention a separate pilot switch')
   const localRadio = find(byKb(m.tree(), 'run-on-mode-local'), (n) => n.type === 'input' && n.props.value === 'local')
   await m.act(() => { localRadio.props.onChange() })
   post = world.calls.filter((c) => c.method === 'POST').at(-1)
-  assert.deepEqual(post.body, { computer_id: null, name: '', sessionId: 's1', mode: 'local', autopilot: true }, 'Local forgets the machine and keeps Autopilot')
-  // Per-chat: a second chat has its own key/state and does not inherit the first one.
-  const world2 = makeWorld({ computers, paid: true, target: { computer_id: 'c2', name: 'test3' }, mode: 'cloud', autopilot: true })
+  assert.deepEqual(post.body, { computer_id: null, name: '', sessionId: 's1', mode: 'local' }, 'Local forgets the machine')
+  assert.ok(world.calls.filter((c) => c.method === 'POST').every((c) => !('autopilot' in c.body)), 'no POST ever carries an autopilot field')
+  // Per-chat: a second chat reads its own stored mode.
+  const world2 = makeWorld({ computers, paid: true, target: { computer_id: 'c2', name: 'test3' }, mode: 'cloud' })
   const m2 = await mount(world2, { sessionId: 's-other' })
   assert.equal(byKb(m2.tree(), 'run-on-button').props['data-mode'], 'cloud', 'another chat reads its own stored mode')
-  assert.ok(world2.calls.every((c) => c.path.includes('s-other') || c.method === 'GET') && world2.calls.filter((c) => c.path.includes('target?')).every((c) => c.path.endsWith('session=s-other')), 'every read names the chat id')
+  assert.ok(world2.calls.filter((c) => c.path.includes('target?')).every((c) => c.path.endsWith('session=s-other')), 'every read names the chat id')
   m.unmount()
   m2.unmount()
 }
 
-// 4. A plan that no longer opens the beta keeps Hybrid dense: no POST, no silent choice.
+// 5. A plan that no longer opens the beta keeps Cloud closed: no POST, no silent choice.
 {
   const computers = [{ id: 'c1', name: 'Home', state: 'awake' }]
   const world = makeWorld({ computers, paid: false })
@@ -263,7 +338,7 @@ const mount = async (world, { sessionId = 's1', boot = true } = {}) => {
   m.unmount()
 }
 
-// 5. A read that started before a write and resolves after it never reverts the saved choice.
+// 6. A read that started before a write and resolves after it never reverts the saved choice.
 {
   const computers = [{ id: 'c1', name: 'Home', state: 'awake' }]
   const world = makeWorld({ computers, paid: true })
@@ -276,32 +351,29 @@ const mount = async (world, { sessionId = 's1', boot = true } = {}) => {
     }
     return undefined
   }
-  // A poll starts and hangs on the GET target.
   m.win.dispatchEvent({ type: 'kybernos-env-selector' })
   await tick(); await tick()
   assert.equal(typeof release, 'function', 'the stale read is in flight')
-  // The person saves Hybrid while the read is pending.
   await m.act(() => { byKb(m.tree(), 'run-on-button').props.onClick() })
   const hybridRadio = find(byKb(m.tree(), 'run-on-mode-hybrid'), (n) => n.type === 'input' && n.props.value === 'hybrid')
   await m.act(() => { hybridRadio.props.onChange() })
   assert.equal(byKb(m.tree(), 'run-on-button').props['data-mode'], 'hybrid', 'the write is applied')
-  // Now the old read resolves with Local: it must be ignored.
   release()
   await m.flush()
   assert.equal(byKb(m.tree(), 'run-on-button').props['data-mode'], 'hybrid', 'a stale read never reverts the write')
-  assert.equal(byKb(m.tree(), 'run-on-button').props['data-autopilot'], 'off', 'and keeps the other written values')
   m.unmount()
 }
 
-// 6. The host parser: mode/autopilot are top-level, target stays {computer_id,name}; inconsistent host answers fall back to local.
+// 7. The host parser: only routing remains (mode + target); inconsistent host answers fall back to local.
 {
   const rt = makeReact()
   const world = makeWorld()
-  const make = new Function('React', 'h', 't', 'window', 'document', 'fetch', 'setInterval', 'clearInterval', block + '\nreturn { RunOn, runOnStateOf }')
-  const code = make(rt.React, h, (k) => k, fakeWindow(), fakeDocument, world.fetch, setInterval, clearInterval)
-  assert.deepEqual(code.runOnStateOf({ ok: true, target: { computer_id: 'c1', name: 'Home' }, mode: 'hybrid', autopilot: true }), { target: { id: 'c1', name: 'Home' }, mode: 'hybrid', autopilot: true })
-  assert.deepEqual(code.runOnStateOf({ ok: true, target: null, mode: 'cloud', autopilot: true }), { target: null, mode: 'local', autopilot: true }, 'cloud without a machine falls back to local')
-  assert.deepEqual(code.runOnStateOf(null), { target: null, mode: 'local', autopilot: false }, 'a failed read stays local and fails closed')
+  const win = fakeWindow()
+  const make = new Function('React', 'h', 't', 'window', 'document', 'fetch', 'setInterval', 'clearInterval', 'ctx', 'slots', block + '\nreturn { runOnStateOf }')
+  const code = make(rt.React, h, (k) => k, win, fakeDocument, world.fetch, setInterval, clearInterval, { effect() {} }, { inject() {}, register() {} })
+  assert.deepEqual(code.runOnStateOf({ ok: true, target: { computer_id: 'c1', name: 'Home' }, mode: 'hybrid', autopilot: true }), { target: { id: 'c1', name: 'Home' }, mode: 'hybrid' }, 'a legacy autopilot field is ignored')
+  assert.deepEqual(code.runOnStateOf({ ok: true, target: null, mode: 'cloud' }), { target: null, mode: 'local' }, 'cloud without a machine falls back to local')
+  assert.deepEqual(code.runOnStateOf(null), { target: null, mode: 'local' }, 'a failed read stays local and fails closed')
 }
 
-console.log('  ✓ RunOn V3: per-chat payloads, paid/state guards, Local + independent Autopilot without cloud, named machine, visible errors, stale reads never revert writes')
+console.log('  ✓ RunOn V3 + goal: per-chat routing payloads without pilot, paid/state guards, native /goal prefix (no submit, slash commands/chips/attachments kept), shared __KB_PREPARE_GOAL__ + cleanup, visible errors, stale reads never revert writes')

@@ -1035,9 +1035,19 @@ window.__ModuleLoader__.load(((m) => {
           add(kt('Mode', 'Mode'), chips.mode, chipText(chips.mode))
           const machine = machineButton(plusButton.closest?.('[data-composer-card]'))
           if (machine) entries.push({
-            label: kt('Machine et pilote', 'Machine and autopilot'), value: chipText(machine).replace(/\s*▾$/, ''),
+            label: kt('Machine', 'Machine'), value: chipText(machine).replace(/\s*▾$/, ''),
             icon: svgOf(['M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z', 'M12 17v4M8 21h8'], 22),
             run: () => { if (machine.isConnected) machine.click() }
+          })
+          const goalSession = machine?.getAttribute?.('data-kb-goal-session')
+          if (goalSession && typeof window.__KB_PREPARE_GOAL__ === 'function') entries.push({
+            label: kt('Pilote automatique', 'Autopilot'), value: '/goal', now: true,
+            icon: svgOf(['M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20Z', 'M16 8l-2.5 5.5L8 16l2.5-5.5Z'], 22),
+            run: () => {
+              if (!machine.isConnected || machine.getAttribute('data-kb-goal-session') !== goalSession) return
+              if (window.__KB_PREPARE_GOAL__?.(goalSession) !== true) machine.click()
+              else plusButton.closest('[data-composer-card]')?.querySelector('[data-composer-input]')?.focus()
+            }
           })
           // the shield says "<label>, current: <value>" in the page's language: the part after the colon is the value
           let access = ''

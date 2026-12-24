@@ -5110,6 +5110,21 @@ const captureTurn = async (ctx, agent, signal) => {
 const agentOfContext = (context) => {
   try { return context === null || context === undefined ? undefined : context.agent } catch (e) { return undefined }
 }
+/**
+ * Whether an exact live agent has a native Goal that is active and armed right now.
+ * This is the only source of autopilot: no stored flag, no session-id fallback. Missing service, absent or
+ * inactive/disarmed goal, and GoalError (not live, corrupt projection) all fail closed.
+ */
+const goalAutopilotOf = (agent, ctx = hostCtx) => {
+  try {
+    if (agent === null || agent === undefined || typeof agent !== 'object') return false
+    if (ctx === null || ctx === undefined || typeof ctx.get !== 'function') return false
+    const goals = ctx.get('goals')
+    if (goals === null || goals === undefined || typeof goals.get !== 'function') return false
+    const goal = goals.get(agent)
+    return goal !== null && goal !== undefined && typeof goal === 'object' && goal.phase === 'active' && goal.activation === 'armed'
+  } catch (e) { return false }
+}
 const sessionIdOfAgent = (agent) => {
   try { return agent.session.id } catch (e) { return undefined }
 }
@@ -5256,7 +5271,7 @@ const mountMemoryPrompt = (ctx) => {
     { name: 'kybernos:memory', order: MEMORY_INJECT_ORDER, text: (agent) => renderMemoryPrompt(readStateForSpace(), { sessionId: sessionIdOfAgent(agent) }) },
     { name: TEAM_CHUNK_NAME, order: TEAM_CHUNK_ORDER, text: (agent) => renderTeamPrompt(readState(), sessionIdOfAgent(agent)) },
     // Where the person wants this work done (the composer's cloud computer choice); empty while none is chosen. Just after E2B's chunk (8700).
-    { name: 'kybernos:cloud-computer-target', order: 8710, text: (agent) => renderComputerPrompt(currentComputerChoice(targetSessionOfAgent(agent))) },
+    { name: 'kybernos:cloud-computer-target', order: 8710, text: (agent) => renderComputerPrompt(currentComputerChoice(targetSessionOfAgent(agent)), goalAutopilotOf(agent, ctx)) },
   ])
   // The human's message of each turn, to pick the memories that match it (see « The memories that matter »). Kept in a team space too: it writes nothing,
   // and the team lessons block ranks its lessons with the same word.
@@ -7018,8 +7033,9 @@ const kyby = createKybyRoutes({ readState, isConnected, apiCall, deviceLabel })
 // on the person's thread. The hooks are mounted below (mountKybyNative); the page asks for the session through the two routes under /kyby/native.
 const kybyPointerFile = () => join(dshHome(), 'kybernos-kyby.json')
 // The cloud computer a chat on this machine hands its work to (computer-turn.mjs): the composer's menu sets it FOR THIS CHAT, a prompt section tells the agent and the tool
-// `cloud_computer_task` carries the mission. The choices are a small file of the DSH home (each chat's computer id and name, mode and autopilot, no secret), read once per
-// file and kept until a write; no choice reads as local with autopilot off and changes nothing. A choice made in one chat never applies to another (fixed 2026-12-21).
+// `cloud_computer_task` carries the mission. The choices are a small file of the DSH home (each chat's computer id and name, mode and target, no secret), read once per
+// file and kept until a write; no choice reads as local and changes nothing. A choice made in one chat never applies to another (fixed 2026-12-21). Autopilot is never
+// stored here: it is derived from the exact agent's live native Goal (active and armed).
 const computerTargetFile = () => join(dshHome(), 'kybernos-cloud-computer.json')
 const TARGET_SESSIONS_MAX = 200
 const TARGET_SESSION_RE = /^[A-Za-z0-9_:.-]{1,128}$/
@@ -7095,11 +7111,11 @@ const computerPlanPaid = async () => {
 computerPlanPaid.forget = () => { computerPlanCache = { at: 0, token: '', value: null } }
 const computerTargetRoute = async (req) => {
   const choice = currentComputerChoice(queryOf(req).get('session') || '')
-  return { ok: true, target: choice.target, mode: choice.mode, autopilot: choice.autopilot, paid: await computerPlanPaid() }
+  return { ok: true, target: choice.target, mode: choice.mode, paid: await computerPlanPaid() }
 }
-/** `{ computer_id, name, mode, autopilot }` sets this chat's choice; autopilot is independent and persists in local mode too. Legacy `{ computer_id, name }` still chooses cloud
- *  delegation, `{ computer_id: null }` goes back to local. The server decides later whether the person may use a computer; a plan known NOT to open the beta is refused here
- *  already (the menu greys the row, this is the second lock). Taking the computer choice away, and autopilot alone in local mode, are always allowed. */
+/** `{ computer_id, name, mode }` sets this chat's routing choice; autopilot is not an API field and any stale `autopilot` in a body or file is ignored.
+ *  Legacy `{ computer_id, name }` still chooses cloud delegation, `{ computer_id: null }` goes back to local. The server decides later whether the person may use a
+ *  computer; a plan known NOT to open the beta is refused here already (the menu greys the row, this is the second lock). Taking the choice away is always allowed. */
 const computerTargetSet = async (req, body) => {
   const raw = body !== null && typeof body === 'object' ? body : {}
   const sessionId = typeof raw.sessionId === 'string' ? raw.sessionId : (queryOf(req).get('session') || '')
@@ -7114,7 +7130,7 @@ const computerTargetSet = async (req, body) => {
     if (Object.keys(stored).length === 0) delete updated[sessionId]
     else updated[sessionId] = stored
     saveComputerTargets(updated)
-    return { ok: true, target: next.choice.target, mode: next.choice.mode, autopilot: next.choice.autopilot }
+    return { ok: true, target: next.choice.target, mode: next.choice.mode }
   } catch (e) { return { ok: false, error: 'ecriture_impossible' } }
 }
 /** The model a task handed to a cloud computer runs with: the server asks for one when Kaby's crew names none. A fast, inexpensive model of the account's own list (the first of
@@ -7131,11 +7147,7 @@ const computerTaskModel = () => {
 const computerTurnToken = () => { try { const s = readState(); return isConnected(s) === true && typeof s.token === 'string' ? s.token : null } catch (e) { return null } }
 const computerTurnTarget = (exec) => { const t = currentComputerTarget(targetSessionOfExec(exec)); return t === null ? null : t.computer_id }
 const computerAsksTarget = (sessionId) => { const t = currentComputerTarget(sessionId); return t === null ? null : t.computer_id }
-const computerTurnAutopilot = (exec, input) => {
-  const fromAgent = targetSessionOfExec(exec)
-  const fallback = input !== null && input !== undefined && typeof input.sessionId === 'string' ? input.sessionId : ''
-  return currentComputerChoice(fromAgent !== '' ? fromAgent : fallback).autopilot
-}
+const computerTurnAutopilot = (exec) => goalAutopilotOf(exec !== null && exec !== undefined ? exec.agent : null)
 // What the chosen computer asks before an action that leaves it, answered from the card above the message box (computer-turn.mjs, createComputerAsks).
 const computerAsks = createComputerAsks({ apiCall, token: computerTurnToken, target: computerAsksTarget })
 // The one « To approve » thread: the three circuits above and below, and what another bundle asks (approvals-thread.mjs).

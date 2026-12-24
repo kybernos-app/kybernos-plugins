@@ -186,9 +186,9 @@ window.__ModuleLoader__.load(((m) => {
         runOnMacYes: 'Mac requis : oui',
         runOnMacNo: 'Mac requis : non après acceptation',
         runOnAutoTitle: 'Pilote automatique',
-        runOnAuto: 'Enchaîner les étapes autorisées',
-        runOnAutoHint: 'Kaby conserve les permissions choisies dans le menu du bouclier.',
-        runOnAutoExample: 'Exemple : Kaby répartit les PDF, vérifie les résumés et assemble le tableau. Une action non autorisée reste bloquée.',
+        runOnGoal: 'Préparer un objectif',
+        runOnGoalHint: 'Complète ton objectif après /goal et envoie le message. Le bandeau permet de suspendre ou reprendre la mission.',
+        runOnGoalBlocked: 'Le champ contient déjà une commande ou un envoi en cours. Termine-le d’abord : ton brouillon n’a pas été modifié.',
         runOnErrSession: 'Cette conversation n’est pas prête. Réessaie dans un instant.',
         runOnErrChoice: 'Ce choix n’a pas pu être appliqué. Vérifie l’ordinateur choisi.',
         runOnErrGeneric: 'Enregistrement impossible. Réessaie.',
@@ -1090,9 +1090,9 @@ window.__ModuleLoader__.load(((m) => {
         runOnMacYes: 'Mac required: yes',
         runOnMacNo: 'Mac required: no, once accepted',
         runOnAutoTitle: 'Autopilot',
-        runOnAuto: 'Chain allowed steps',
-        runOnAutoHint: 'Kaby keeps the permissions selected in the shield menu.',
-        runOnAutoExample: 'Example: Kaby sorts the PDFs, checks the summaries and assembles the table. An action that is not allowed stays blocked.',
+        runOnGoal: 'Prepare a goal',
+        runOnGoalHint: 'Write your goal after /goal, then send the message. Follow and change it from the goal banner.',
+        runOnGoalBlocked: 'The field already holds a command or a send in progress. Finish it first: your draft was not changed.',
         runOnErrSession: 'This chat is not ready yet. Try again in a moment.',
         runOnErrChoice: 'This choice could not be applied. Check the chosen computer.',
         runOnErrGeneric: 'Could not save. Try again.',
@@ -1936,7 +1936,7 @@ body:not([data-ds-dark-theme]) :is(.kbf-root,.kbfp-menu,.kbfp-sub,.kbf-pop,.kbf-
 .kbro-beta{display:inline-block;margin-inline-start:6px;padding:0 6px;border-radius:999px;font-size:10px;font-weight:600;line-height:16px;vertical-align:1px;color:color-mix(in srgb,var(--dsw-alias-brand-primary,#6a4fd8) 70%,var(--dsw-alias-label-primary,#e9e9ee));background:color-mix(in srgb,var(--dsw-alias-brand-primary,#6a4fd8) 14%,transparent);border:.5px solid color-mix(in srgb,var(--dsw-alias-brand-primary,#6a4fd8) 35%,transparent)}
 .kbro-menu{box-sizing:border-box;width:min(356px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 32px);overflow:auto;overflow-wrap:anywhere;white-space:normal;line-height:1.4;color:var(--dsw-alias-label-primary,inherit);box-shadow:0 6px 26px rgba(0,0,0,.2)}
 .kbro-menu>*{flex-shrink:0}
-.kbro-head{margin:6px 4px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--dsw-alias-label-tertiary,#8a8a93)}
+.kbro-head{margin:6px 4px;font-size:11px;font-weight:600;color:var(--dsw-alias-label-tertiary,#8a8a93)}
 .kbro-op{display:flex;align-items:flex-start;gap:8px;padding:7px 9px;border-radius:8px;cursor:pointer;font-size:12.5px}
 .kbro-op:hover{background:var(--dsw-alias-bg-layer-3,rgba(127,127,127,.14))}
 .kbro-op[data-locked='true']{opacity:.45;cursor:default}
@@ -1956,6 +1956,8 @@ body:not([data-ds-dark-theme]) :is(.kbf-root,.kbfp-menu,.kbfp-sub,.kbf-pop,.kbf-
 .kbro-sep{margin:6px 0;border:0;border-top:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.35))}
 .kbro-error{margin:4px 0;padding:6px 9px;border-radius:8px;font-size:12px;color:var(--dsw-alias-state-error-primary,#e5484d);background:color-mix(in srgb,var(--dsw-alias-state-error-primary,#e5484d) 14%,transparent)}
 .kbro-root [hidden]{display:none!important}
+.kbro-goal{align-self:stretch;padding:7px 10px;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary,#6a4fd8) 45%,transparent);border-radius:8px;background:color-mix(in srgb,var(--dsw-alias-brand-primary,#6a4fd8) 12%,transparent);color:var(--dsw-alias-label-primary,#e9e9ee);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;text-align:center}
+.kbro-goal:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary,#6a4fd8) 20%,transparent)}
 /* Le sélecteur d'espace : la rangée du pied montre l'espace ACTIF ; sa page
    (classes kbws-*) porte la liste des espaces puis le réglage de synchronisation.
    ATTENTION : ce bloc vit DANS un template literal — jamais de backtick ici, il
@@ -6975,14 +6977,70 @@ ${PADLOCK_CSS}
             return await res.json().catch(() => null)
           } catch (e) { return null }
         }
-        /** The host's answer, read the same way for the read and for the write: `mode` and `autopilot` are top-level, `target` is the existing `{ computer_id, name }`; a mode that needs a
-         *  machine falls back to local when the host holds none, so the menu never shows hybrid/cloud without a named machine. */
+        /** The host's answer, read the same way for the read and for the write: `mode` is top-level, `target` is the existing `{ computer_id, name }`; a mode that needs a machine
+         *  falls back to local when the host holds none, so the menu never shows hybrid/cloud without a named machine. */
         const runOnStateOf = (res) => {
           const target = res !== null && typeof res === 'object' && res.target !== null && typeof res.target === 'object'
             ? { id: String(res.target.computer_id), name: String(res.target.name || '') }
             : null
           const mode = res !== null && typeof res === 'object' && RUNON_MODES.indexOf(res.mode) > 0 && target !== null ? res.mode : 'local'
-          return { target, mode, autopilot: res !== null && typeof res === 'object' && res.autopilot === true }
+          return { target, mode }
+        }
+        /** The native composer shell of this chat: the conversation service first, then the session's own scope (the root service is not always injected here). */
+        const runOnShell = (sessionId) => {
+          if (typeof sessionId !== 'string' || sessionId === '') return null
+          try {
+            const conv = ctx !== null && ctx !== undefined && typeof ctx.get === 'function' ? ctx.get('conversation') : null
+            if (conv !== null && conv !== undefined && conv.input !== null && conv.input !== undefined && typeof conv.input.shell === 'function') {
+              const shell = conv.input.shell(sessionId)
+              if (shell !== null && shell !== undefined) return shell
+            }
+          } catch (e) { /* no binding */ }
+          try {
+            const sessions = ctx !== null && ctx !== undefined && typeof ctx.get === 'function' ? ctx.get('sessions') : null
+            const scope = sessions !== null && sessions !== undefined && typeof sessions.scope === 'function' ? sessions.scope(sessionId) : null
+            const conv = scope !== null && scope !== undefined && typeof scope.get === 'function' ? scope.get('conversation') : null
+            if (conv !== null && conv !== undefined && conv.input !== null && conv.input !== undefined && typeof conv.input.shell === 'function') {
+              const shell = conv.input.shell(sessionId)
+              if (shell !== null && shell !== undefined) return shell
+            }
+          } catch (e) { /* scope unavailable */ }
+          return null
+        }
+        /** « Prepare a goal »: prefixes `/goal ` to THIS chat's draft through the native `shell.actions.setDraft` and never submits. Returns false when the composer or the
+         *  draft cannot be touched: a leading slash command other than `/goal` is already there, a send or adjudication is in flight, or the shell is unavailable. An existing
+         *  `/goal` is left as it is (true, idempotent). Draft references and quotes keep their spans (offsets shifted by the prefix), and the separate attachment ids are not
+         *  touched by `setDraft`, so attachments stay attached. Shared as `window.__KB_PREPARE_GOAL__(sessionId)` for the alternate picker and the phone. */
+        const prepareGoal = (sessionId) => {
+          try {
+            const shell = runOnShell(sessionId)
+            if (shell === null || shell.actions === null || shell.actions === undefined || typeof shell.actions.setDraft !== 'function') return false
+            const state = shell.snapshot !== null && shell.snapshot !== undefined && typeof shell.snapshot === 'object' ? shell.snapshot : {}
+            const snap = shell.draftSnapshot !== null && shell.draftSnapshot !== undefined && typeof shell.draftSnapshot === 'object' ? shell.draftSnapshot : null
+            const draft = typeof state.draft === 'string' ? state.draft : (snap !== null && typeof snap.text === 'string' ? snap.text : '')
+            const trimmed = draft.replace(/^\s+/, '')
+            const claimName = state.claim !== null && state.claim !== undefined && typeof state.claim.name === 'string' ? state.claim.name.toLowerCase() : ''
+            const typedName = trimmed.charAt(0) === '/' ? (trimmed.slice(1).match(/^[A-Za-z0-9_-]+/) || [''])[0].toLowerCase() : ''
+            const command = claimName !== '' ? claimName : typedName
+            if (command === 'goal') return true
+            if (command !== '' || (state.claim !== null && state.claim !== undefined)) return false
+            if (typeof state.phase === 'string' && state.phase !== 'plain') return false
+            const prefix = '/goal '
+            const baseText = snap !== null && typeof snap.text === 'string' ? snap.text : draft
+            const refs = snap !== null && Array.isArray(snap.references) ? snap.references : []
+            const quotes = snap !== null && Array.isArray(snap.quotes) ? snap.quotes : []
+            if (refs.length > 0 || quotes.length > 0) {
+              // A plain string would drop chips and quotes: shift their spans after the new leading command and hand them back as a full snapshot.
+              shell.actions.setDraft({
+                text: prefix + baseText,
+                references: refs.map((r) => Object.assign({}, r, { offset: r.offset + prefix.length })),
+                quotes: quotes.map((q) => Object.assign({}, q, { offset: q.offset + prefix.length })),
+              })
+            } else {
+              shell.actions.setDraft(prefix + baseText)
+            }
+            return true
+          } catch (e) { return false }
         }
         const RunOn = (props) => {
           const sessionId = props !== null && typeof props === 'object' && typeof props.sessionId === 'string' ? props.sessionId : ''
@@ -6990,7 +7048,6 @@ ${PADLOCK_CSS}
           const [list, setList] = React.useState(null)
           const [target, setTarget] = React.useState(null)
           const [mode, setMode] = React.useState('local')
-          const [autopilot, setAutopilot] = React.useState(false)
           const [paid, setPaid] = React.useState(null)
           const [loaded, setLoaded] = React.useState(false)
           const [error, setError] = React.useState(null)
@@ -7001,14 +7058,10 @@ ${PADLOCK_CSS}
           // Every write takes a new sequence number; an async read started before it (or while a write is in flight) is dropped, so polling can never undo a choice being saved.
           const writeSeq = React.useRef(0)
           const writingRef = React.useRef(false)
-          const autopilotRef = React.useRef(false)
-          autopilotRef.current = autopilot
           const applyState = (res) => {
             const next = runOnStateOf(res)
             setTarget(next.target)
             setMode(next.mode)
-            setAutopilot(next.autopilot)
-            autopilotRef.current = next.autopilot
             if (res !== null && typeof res.paid === 'boolean') setPaid(res.paid)
           }
           React.useEffect(() => {
@@ -7042,7 +7095,7 @@ ${PADLOCK_CSS}
             writingRef.current = true
             setTarget(null)
             setMode('local')
-            void runOnCall('/kybernos-cloud/computer/target/set', 'POST', { computer_id: null, name: '', sessionId, mode: 'local', autopilot: autopilotRef.current })
+            void runOnCall('/kybernos-cloud/computer/target/set', 'POST', { computer_id: null, name: '', sessionId, mode: 'local' })
               .then((set) => { if (set !== null && set.ok === true) applyState(set) })
               .finally(() => { writingRef.current = false })
           }, [list, target, paid, sessionId])
@@ -7070,8 +7123,8 @@ ${PADLOCK_CSS}
             return () => { observer?.disconnect(); window.removeEventListener('resize', place); document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc) }
           }, [open])
           // Fail closed: no chat id, the E2B menu already offering the selector, or a host that has not answered yet draws nothing. Once the host answered the target read, the
-          // menu opens even with zero cloud computers or a disconnected computers list (`list` stays null when unknown, the machines are then none), so Local and Autopilot
-          // (independent from permissions and from the cloud) can always be set.
+          // menu opens even with zero cloud computers or a disconnected computers list (`list` stays null when unknown, the machines are then none), so Local and the goal action
+          // (independent from the cloud) can always be reached.
           if (window.__KB_ENV_SELECTOR__ === true || sessionId === '' || loaded !== true) return null
           const locked = paid !== true
           const machines = Array.isArray(list) ? list : []
@@ -7108,7 +7161,7 @@ ${PADLOCK_CSS}
           }
           const pickMode = (nextMode) => {
             if (busy === true || nextMode === mode) return
-            if (nextMode === 'local') { void save({ computer_id: null, name: '', sessionId, mode: 'local', autopilot }); return }
+            if (nextMode === 'local') { void save({ computer_id: null, name: '', sessionId, mode: 'local' }); return }
             if (canCloud !== true) return
             let row
             if (target !== null) {
@@ -7116,31 +7169,23 @@ ${PADLOCK_CSS}
               if (row === undefined) { setError(t('runOnErrChoice')); return }
             } else row = firstUsable
             if (row === undefined) return
-            void save({ computer_id: row.id, name: row.name, sessionId, mode: nextMode, autopilot })
+            void save({ computer_id: row.id, name: row.name, sessionId, mode: nextMode })
           }
           const pickMachine = (id) => {
             if (busy === true || id === selectId) return
             const row = machines.find((c) => c.id === id)
             if (row === undefined || usable(row) !== true) return
-            void save({ computer_id: id, name: row.name, sessionId, mode, autopilot })
-          }
-          // Autopilot never touches the target: it keeps this chat's computer (or none while local) and changes only the switch.
-          const toggleAuto = (next) => {
-            if (busy === true) return
-            if (mode === 'local') { void save({ computer_id: null, name: '', sessionId, mode: 'local', autopilot: next }); return }
-            if (target === null || chosenRow === undefined) { setError(t('runOnErrChoice')); return }
-            void save({ computer_id: target.id, name: target.name, sessionId, mode, autopilot: next })
+            void save({ computer_id: id, name: row.name, sessionId, mode })
           }
           const modeLabel = { local: t('runOnModeLocal'), hybrid: t('runOnModeHybrid'), cloud: t('runOnModeCloud') }
           const plain = mode === 'local' ? t('runOnLocalPlain') : mode === 'hybrid' ? t('runOnHybridPlain') : t('runOnCloudPlain')
           const example = mode === 'local' ? t('runOnLocalExample') : mode === 'hybrid' ? t('runOnHybridExample') : t('runOnCloudExample')
           const fill = (s) => s.replace(/\{d\}/g, d)
-          const autoState = 'autopilot=' + (autopilot === true ? 'on' : 'off')
           const devText = mode === 'local'
-            ? 'orchestrator=local\nworkers=local\n' + autoState
+            ? 'orchestrator=local\nworkers=local'
             : mode === 'hybrid'
-              ? 'orchestrator=local\nworkers=cloud:' + d + '\n' + t('runOnMacYes') + '\n' + autoState
-              : 'orchestrator=cloud:' + d + '\nworkers=cloud:' + d + '\n' + t('runOnMacNo') + '\n' + autoState
+              ? 'orchestrator=local\nworkers=cloud:' + d + '\n' + t('runOnMacYes')
+              : 'orchestrator=cloud:' + d + '\nworkers=cloud:' + d + '\n' + t('runOnMacNo')
           const modes = [
             { id: 'local', name: t('runOnModeLocal'), sub: t('runOnModeLocalSub'), disabled: busy === true, locked: false },
             { id: 'hybrid', name: t('runOnModeHybrid'), sub: t('runOnModeHybridSub'), disabled: busy === true || canCloud !== true, locked: canCloud !== true },
@@ -7149,8 +7194,8 @@ ${PADLOCK_CSS}
           const label = mode === 'local' ? modeLabel[mode] : modeLabel[mode] + ' · ' + targetName
           return h('div', { ref: boxRef, className: 'kbro-root', 'data-kb': 'run-on-selector' },
             h('button', {
-              type: 'button', className: 'kbro-btn', 'data-kb': 'run-on-button', 'data-on': mode !== 'local' || autopilot === true ? 'true' : 'false',
-              'data-mode': mode, 'data-autopilot': autopilot === true ? 'on' : 'off',
+              type: 'button', className: 'kbro-btn', 'data-kb': 'run-on-button', 'data-on': mode !== 'local' ? 'true' : 'false',
+              'data-mode': mode, 'data-kb-goal-session': sessionId,
               title: t('runOnTitle'), 'aria-label': t('runOnTitle'), 'aria-haspopup': 'menu', 'aria-expanded': open === true ? 'true' : 'false',
               onClick: () => setOpen(open !== true),
             },
@@ -7200,15 +7245,13 @@ ${PADLOCK_CSS}
                   details === true ? h('code', { className: 'kbro-code', 'data-kb': 'run-on-dev' }, devText) : null,
                   h('hr', { className: 'kbro-sep' }),
                   h('h4', { className: 'kbro-head' }, t('runOnAutoTitle')),
-                  h('label', { className: 'kbro-row', 'data-kb': 'run-on-autopilot-row' },
-                    h('span', null,
-                      h('span', { className: 'kbro-name' }, t('runOnAuto')),
-                      h('span', { className: 'kbro-sub' }, t('runOnAutoHint'))),
-                    h('input', {
-                      type: 'checkbox', className: 'kbro-sw', role: 'switch', 'data-kb': 'run-on-autopilot', 'aria-label': t('runOnAuto'),
-                      checked: autopilot === true, disabled: busy === true, onChange: (e) => toggleAuto(e.target.checked === true),
-                    })),
-                  h('div', { className: 'kbro-ex', 'data-kb': 'run-on-autopilot-ex' }, t('runOnAutoExample')),
+                  h('button', {
+                    type: 'button', className: 'kbro-goal', 'data-kb': 'run-on-prepare-goal',
+                    onClick: () => {
+                      if (prepareGoal(sessionId) === true) { setError(null); setOpen(false) } else setError(t('runOnGoalBlocked'))
+                    },
+                  }, t('runOnGoal')),
+                  h('div', { className: 'kbro-ex', 'data-kb': 'run-on-goal-hint' }, t('runOnGoalHint')),
                   error !== null ? h('div', { className: 'kbro-error', role: 'alert', 'data-kb': 'run-on-error' }, error) : null)
               : null)
         }
@@ -7221,6 +7264,13 @@ ${PADLOCK_CSS}
               } catch (e) { return null }
             })), 'kybernos-cloud: where the work runs (cloud computer)')
         } catch (e) { /* the composer stays as DSH draws it */ }
+        // The goal action is shared with the alternate picker (remote computers) and the phone: same native composer write, same guards, cleaned up with the plugin.
+        try {
+          ctx.effect(() => {
+            try { Object.defineProperty(window, '__KB_PREPARE_GOAL__', { configurable: true, writable: true, value: prepareGoal }) } catch (e) { /* no window */ }
+            return () => { try { if (window.__KB_PREPARE_GOAL__ === prepareGoal) delete window.__KB_PREPARE_GOAL__ } catch (e) { /* gone */ } }
+          }, 'kybernos-cloud: prepare a goal for the alternate picker and the phone')
+        } catch (e) { /* optional */ }
         // The cues of a team space: the pills (a list slot each in the composer's dock and the new chat's options row, beside the other pills), the placeholder, and the accessor the
         // core plugin reads for the new chat's heading. A failure here leaves the composer as DSH draws it.
         try {

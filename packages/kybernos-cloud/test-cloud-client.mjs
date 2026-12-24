@@ -363,20 +363,27 @@ sok('application connectee en Full access : la carte du moteur dans le dock du c
 // Where the work of a chat runs: the cloud plugin's own menu, for a DSH where the E2B plugin (and its menu) is off. Pinned at source level, in the static part so that it runs
 // without react (it sat in the rendered part, which the gate skips, until 2026-12-08).
 {
-  const i = clientSource.indexOf('const RunOn = ')
-  const comp = clientSource.slice(i, clientSource.indexOf("'kybernos-cloud: where the work runs (cloud computer)'", i))
+  const i = clientSource.indexOf('const RUNON_SUB = ')
+  const comp = clientSource.slice(i, clientSource.indexOf('// The cues of a team space', i))
   assert.ok(i > 0 && comp.length > 0, 'the component exists and is mounted')
   assert.ok(/id: 'kybernos-cloud-run-on', order: 61/.test(comp) && comp.includes("slots.inject('conversation.input.left'"), 'it sits in the composer, right after the E2B menu (order 60)')
   assert.ok(/window\.__KB_ENV_SELECTOR__ === true \|\| sessionId === '' \|\| loaded !== true\) return null/.test(comp), 'it draws nothing where the E2B menu is up, without a chat id or before the target read answered: never two buttons')
-  assert.ok(!/RUNON_ALWAYS/.test(clientSource) && !/target === null\) return null/.test(comp), 'it shows once the host answered the target read, even with no cloud computer or a disconnected list, so Local and Autopilot can be set')
+  assert.ok(!/RUNON_ALWAYS/.test(clientSource) && !/target === null\) return null/.test(comp), 'it shows once the host answered the target read, even with no cloud computer or a disconnected list, so Local and the goal action can be reached')
   assert.ok(/const machines = Array\.isArray\(list\) \? list : \[\]/.test(comp), 'the machine list falls back to [] when the computers list is unknown (connected:false keeps list=null)')
   assert.ok(/if \(list === null \|\| target === null \|\| \(paid !== false && list\.some\(\(c\) => c\.id === target\.id\) === true\)\) return/.test(comp), 'an unknown computers list never clears the previous target')
   assert.ok(/window\.__KB_ENV_SELECTOR__ === true \|\| sessionId === ''\) return/.test(comp), 'it does not probe the host without a chat id')
   assert.ok(/key: 'kybernos-run-on:' \+ sid/.test(comp) && /slots\.register\([\s\S]*?return h\(RunOn, Object\.assign\(\{\}, props, \{ key: 'kybernos-run-on:' \+ sid \}\)\)[\s\S]*?catch \(e\) \{ return null \}/.test(comp), 'the slot keys RunOn by chat id and a failure leaves the composer as DSH draws it')
   assert.ok(/'\/kybernos-cloud\/computers'/.test(comp) && /'\/kybernos-cloud\/computer\/target\?session=' \+ encodeURIComponent\(sessionId\)/.test(comp), 'it reads the computers and THIS chat\'s choice from the host')
   assert.ok(/'\/kybernos-cloud\/computer\/target\/set', 'POST', next/.test(comp) && /next\.computer_id/.test(comp) === false, 'every change is saved through the same POST, built by the callers with the full payload')
-  assert.ok(/\{ computer_id: null, name: '', sessionId, mode: 'local', autopilot \}/.test(comp) && /\{ computer_id: row\.id, name: row\.name, sessionId, mode: nextMode, autopilot \}/.test(comp), 'Local forgets the machine, a mode with a machine stores `{ computer_id, name, sessionId, mode, autopilot }`')
-  assert.ok(/\{ computer_id: target\.id, name: target\.name, sessionId, mode, autopilot: next \}/.test(comp) && /autopilotRef\.current/.test(comp), 'Autopilot saves only the switch and keeps the chat\'s machine (or none while local), including when the host clears a gone machine')
+  assert.ok(/\{ computer_id: null, name: '', sessionId, mode: 'local' \}/.test(comp) && /\{ computer_id: row\.id, name: row\.name, sessionId, mode: nextMode \}/.test(comp) && /\{ computer_id: id, name: row\.name, sessionId, mode \}/.test(comp), 'every save carries only `{ computer_id, name, sessionId, mode }`: no pilot field in the payload')
+  assert.ok(/return \{ target, mode \}/.test(clientSource) && !/autopilot/.test(comp), 'the host answer is read for routing only (target + mode), with no Autopilot state')
+  assert.ok(/const runOnShell = \(sessionId\)/.test(comp) && /ctx\.get\('conversation'\)/.test(comp) && /conv\.input\.shell\(sessionId\)/.test(comp) && /sessions\.scope\(sessionId\)/.test(comp), 'the goal action resolves the native conversation.input.shell(sessionId), root service first then session scope')
+  assert.ok(/typeof shell\.actions\.setDraft !== 'function'\) return false/.test(comp) && /const prefix = '\/goal '/.test(comp) && /shell\.actions\.setDraft\(prefix \+ baseText\)/.test(comp), 'it prefixes `/goal ` to the current draft through native actions.setDraft')
+  assert.ok(!/\.submit\(/.test(comp), 'the goal action never submits the message')
+  assert.ok(/if \(command === 'goal'\) return true/.test(comp) && /if \(command !== '' \|\| \(state\.claim !== null && state\.claim !== undefined\)\) return false/.test(comp), 'an existing `/goal` is idempotent; any other existing slash command is never overwritten (returns false)')
+  assert.ok(/typeof state\.phase === 'string' && state\.phase !== 'plain'\) return false/.test(comp), 'a send/adjudication in flight blocks the write (returns false)')
+  assert.ok(/references: refs\.map\(\(r\) => Object\.assign\(\{\}, r, \{ offset: r\.offset \+ prefix\.length \}\)\)/.test(comp) && /quotes: quotes\.map\(\(q\) => Object\.assign\(\{\}, q, \{ offset: q\.offset \+ prefix\.length \}\)\)/.test(comp), 'draft reference chips and quotes are preserved, their spans shifted after the prefix')
+  assert.ok(/Object\.defineProperty\(window, '__KB_PREPARE_GOAL__', \{ configurable: true, writable: true, value: prepareGoal \}\)/.test(comp) && /if \(window\.__KB_PREPARE_GOAL__ === prepareGoal\) delete window\.__KB_PREPARE_GOAL__/.test(comp), 'window.__KB_PREPARE_GOAL__(sessionId) is shared and its registration is cleaned up')
   assert.ok(/const RUNON_MODES = \['local', 'hybrid', 'cloud'\]/.test(clientSource), 'three explicit execution strategies: Local, Hybrid, Cloud')
   assert.ok(/'data-kb': 'run-on-mode-' \+ opt\.id/.test(comp) && /onChange: \(\) => \{ pickMode\(opt\.id\) \}/.test(comp), 'each strategy is a radio row that commits its mode')
   assert.ok(/'data-kb': 'run-on-machine', 'aria-label': t\('runOnMachine'\)/.test(comp) && /pickMachine\(e\.target\.value\)/.test(comp) && /hidden: mode === 'local'/.test(comp), 'Hybrid and Cloud show a named machine select; Local hides it')
@@ -391,14 +398,17 @@ sok('application connectee en Full access : la carte du moteur dans le dock du c
   assert.ok(/addEventListener\('kybernos-env-selector'/.test(comp), 'it hears the E2B menu come and go')
   assert.ok(/\.kbro-beta\{/.test(clientSource), 'the badge has its style')
   assert.ok(/'data-kb': 'run-on-explain'/.test(comp) && /fill\(plain\)/.test(comp) && /fill\(example\)/.test(comp), 'a simple explanation and a concrete example in plain words')
-  assert.ok(/'data-kb': 'run-on-details'/.test(comp) && /'data-kb': 'run-on-dev'/.test(comp) && /const devText = mode === 'local'/.test(comp), 'technical details are expandable and show the schema for the mode and Autopilot')
-  assert.ok(/'data-kb': 'run-on-autopilot'/.test(comp) && /'data-kb': 'run-on-autopilot-row'/.test(comp) && /'data-kb': 'run-on-autopilot-ex'/.test(comp) && /toggleAuto\(e\.target\.checked === true\)/.test(comp) && /const toggleAuto = \(next\)/.test(comp), 'Autopilot is an independent switch in its own section of the same menu')
+  assert.ok(/'data-kb': 'run-on-details'/.test(comp) && /'data-kb': 'run-on-dev'/.test(comp) && /const devText = mode === 'local'/.test(comp), 'technical details are expandable and show the routing schema of the mode')
+  assert.ok(/'data-kb': 'run-on-prepare-goal'/.test(comp) && /t\('runOnAutoTitle'\)/.test(comp) && /t\('runOnGoal'\)/.test(comp) && /'data-kb': 'run-on-goal-hint'/.test(comp) && /t\('runOnGoalHint'\)/.test(comp), 'one « Prepare a goal » action under « Pilote automatique », with the explanation to send and manage it from the goal banner')
+  assert.ok(/if \(prepareGoal\(sessionId\) === true\) \{ setError\(null\); setOpen\(false\) \} else setError\(t\('runOnGoalBlocked'\)\)/.test(comp), 'a prepared goal closes the menu; a blocked draft shows a visible error')
+  assert.ok(!/autopilot/i.test(comp) && !/'data-kb': 'run-on-autopilot'/.test(comp), 'no Autopilot switch, state or payload field remains in RunOn')
+  assert.ok(/'data-kb-goal-session': sessionId/.test(comp), 'the RunOn button carries its chat id for the mobile sheet and the goal shortcut')
   for (const k of ['runOnTitle', 'runOnHere', 'runOnHereSub', 'runOnAwake', 'runOnAsleep', 'runOnWinding', 'runOnWaking', 'runOnOff', 'runOnPaidOnly', 'runOnBeta',
     'runOnWhere', 'runOnModeLocal', 'runOnModeLocalSub', 'runOnModeHybrid', 'runOnModeHybridSub', 'runOnModeCloud', 'runOnModeCloudSub', 'runOnPlain', 'runOnExample',
     'runOnLocalPlain', 'runOnLocalExample', 'runOnHybridPlain', 'runOnHybridExample', 'runOnCloudPlain', 'runOnCloudExample', 'runOnMachine', 'runOnNoMachine', 'runOnDetails',
-    'runOnMacYes', 'runOnMacNo', 'runOnAutoTitle', 'runOnAuto', 'runOnAutoHint', 'runOnAutoExample', 'runOnErrSession', 'runOnErrChoice', 'runOnErrGeneric']) assert.equal((clientSource.match(new RegExp('\\n        ' + k + ': ', 'g')) || []).length, 2, k + ' exists in English and in French')
+    'runOnMacYes', 'runOnMacNo', 'runOnAutoTitle', 'runOnGoal', 'runOnGoalHint', 'runOnGoalBlocked', 'runOnErrSession', 'runOnErrChoice', 'runOnErrGeneric']) assert.equal((clientSource.match(new RegExp('\\n        ' + k + ': ', 'g')) || []).length, 2, k + ' exists in English and in French')
   assert.ok(clientSource.includes("runOnPaidOnly: 'Disponible avec un abonnement'") && clientSource.includes("runOnPaidOnly: 'Available with a subscription'"), 'the owner\'s words, in both languages')
-  sok('where the work runs (V3): Local/Hybrid/Cloud, named machine, explanation + example, expandable dev details, independent Autopilot; paid/state guards, fail closed, per-chat keyed, reads never overwrite writes, errors visible, fr/en')
+  sok('where the work runs (V3): Local/Hybrid/Cloud, named machine, explanation + example, expandable dev details, single « Prepare a goal » action + shared window global; paid/state guards, fail closed, per-chat keyed, reads never overwrite writes, errors visible, fr/en')
 }
 // What the chosen cloud computer asks before an action that leaves it: a card above the message box, read from the host, answered there (2026-12-08).
 {
@@ -984,12 +994,14 @@ ok('instructions de la personne : le panneau prete a la page Instructions de Kab
   assert.ok(html.includes('Free. Allowance used up.') && html.includes('This account has no password.') && html.includes('Off. It needs a password first.'), 'plan, password and second factor as the server says them')
   assert.ok(html.includes('Study laptop') && html.includes('This device') && html.includes('Web browser') && html.includes('and 8 more'), 'devices: this one marked, an unnamed one worded, the rest counted')
   assert.equal(page.get('acc-device-open-0'), null, 'this device carries no « Manage »')
+  assert.equal(page.get('acc-mfa-open'), null, 'MFA setup requires a password first')
   // Off by default in the app: the section is only drawn where the flag is on.
   globalThis.window.__KB_ACCOUNT_DEVICES__ = false
   await act(async () => { await page.close(); page = await draw(MyAccount) })
   assert.equal(page.get('acc-devices'), null, 'the Devices section is not drawn when the flag is off')
   globalThis.window.__KB_ACCOUNT_DEVICES__ = true
   await page.close()
+  world.answers['/account'] = { ...full, profile: { ...full.profile, has_password: true } }
   page = await draw(MyAccount)
   assert.ok(htmlDe(page.get('acc-plan-open')).includes('See plans'), 'a free plan is offered « See plans »')
   world.calls.length = 0

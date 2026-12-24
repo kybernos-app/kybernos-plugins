@@ -334,13 +334,13 @@ body:not([data-ds-dark-theme]) .kbrc-says[data-tone="ok"]{color:var(--kybernos-o
           return { id: 'cloud:' + c.id, name: c.name === '' ? 'Cloud Computer' : c.name, sub: paid ? word(CLOUD_SUB[state]) : kt('Disponible avec un abonnement', 'Available with a subscription'), disabled: !paid || state === 'off' || state === 'waking' }
         }),
       ]
-      const Menu = ({ options, chosen, open, act, boxRef, hybrid, busy, error }) => {
+      const Menu = ({ options, chosen, open, act, boxRef, sessionId, hybrid, busy, error }) => {
         const on = options.find((o) => o.id === chosen) || options[0]
         const cloud = chosen.startsWith('cloud:')
         const label = (hybrid && cloud ? kt('Hybride · ', 'Hybrid · ') : '') + on.name
         const toggle = (id, checked, text, hint, click) => h('button', { type: 'button', role: 'menuitemcheckbox', 'aria-checked': String(checked), className: 'kbrc-opt', 'data-kb': id, disabled: busy, onClick: click }, h('b', null, checked ? '✓ ' : '○ ', text), h('span', null, hint))
         return h('div', { className: 'kbrc-root', ref: boxRef, 'data-kb': 'remote-run-on' },
-          h('button', { type: 'button', className: 'kbrc-pick', 'data-kb': 'remote-run-on-button', 'data-on': String(on.id !== 'here'), title: kt('Où tourne le travail', 'Where the work runs'), 'aria-label': kt('Où tourne le travail', 'Where the work runs') + ' : ' + label, 'aria-haspopup': 'menu', 'aria-expanded': String(open), onClick: act.toggle },
+          h('button', { type: 'button', className: 'kbrc-pick', 'data-kb': 'remote-run-on-button', 'data-kb-goal-session': sessionId, 'data-on': String(on.id !== 'here'), title: kt('Où tourne le travail', 'Where the work runs'), 'aria-label': kt('Où tourne le travail', 'Where the work runs') + ' : ' + label, 'aria-haspopup': 'menu', 'aria-expanded': String(open), onClick: act.toggle },
             h('span', { className: 'kbrc-spot' }), h('span', null, label), h('span', { 'aria-hidden': 'true' }, '▾')),
           open ? h('div', { className: 'kbrc-menu', role: 'menu' }, options.map((o) => h('button', { key: o.id, type: 'button', className: 'kbrc-opt', role: 'menuitemradio', 'aria-checked': String(o.id === on.id), 'data-kb': 'remote-run-on-' + o.id.split(':')[0], disabled: busy || o.disabled === true, onClick: () => act.choose(o) }, h('b', null, o.name), h('span', null, o.sub))),
             cloud && !on.disabled && on.id === chosen ? toggle('remote-hybrid', hybrid, kt('Hybride', 'Hybrid'), hybrid ? kt('Garde ce poste éveillé. Seules les tâches lourdes partent dans le cloud.', 'Keep this machine awake. Only heavy tasks go to the cloud.') : kt('Cloud autonome : attends la confirmation du départ avant de fermer ce poste.', 'Cloud only: wait for dispatch confirmation before closing this machine.'), () => act.choose(on, !hybrid)) : null,
@@ -417,7 +417,7 @@ body:not([data-ds-dark-theme]) .kbrc-says[data-tone="ok"]{color:var(--kybernos-o
           if (sessionId && window.__KB_PREPARE_GOAL__?.(sessionId) === true) { setError(false); setOpen(false) }
           else setError('goal')
         }
-        return h(Menu, { options: optionsOf(known), chosen: known.chosen, hybrid: known.hybrid, busy, error, open, boxRef, act: { toggle: () => setOpen(!open), choose, prepare } })
+        return h(Menu, { sessionId, options: optionsOf(known), chosen: known.chosen, hybrid: known.hybrid, busy, error, open, boxRef, act: { toggle: () => setOpen(!open), choose, prepare } })
       }
 
       const installCss = () => {
