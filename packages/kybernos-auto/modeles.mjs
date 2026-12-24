@@ -126,6 +126,9 @@ export async function cleDeRoute (services, route) {
 
 /** The routes opened by a subscription sign-in of the engine (« Continue with ChatGPT »), never by a key. */
 const COMPTES = ['openai-codex']
+// These opt-in adapters advertise their enabled models through DSH, not llm-pi-ai.
+// The client runs locally, but inference still leaves this computer.
+export const SUBSCRIPTION_ADAPTERS = ['claude-local', 'agy-local']
 
 /**
  * Every configured model, with whether its provider is connected: a provider is connected when its profile names no key (a local
@@ -134,6 +137,29 @@ const COMPTES = ['openai-codex']
  * @returns {Promise<Array<{route:string,id:string,cle:string,connecte:boolean,locale:boolean}>|null>}
  */
 export async function modelesConnus (services = {}) {
+  const profile = await profileModels(services)
+  const llm = services?.llm
+  let providers
+  try { providers = llm?.listProviders() } catch { return profile }
+  if (!Array.isArray(providers)) return profile
+  const rows = profile || []
+  const seen = new Set(rows.map(cleDe))
+  for (const route of SUBSCRIPTION_ADAPTERS) {
+    if (!providers.some(p => p?.id === route)) continue
+    try {
+      for (const model of await llm.listModels(route)) {
+        if (model?.provider !== route || typeof model.id !== 'string') continue
+        const cle = route + '/' + model.id
+        if (!formeOk(cle) || seen.has(cle)) continue
+        seen.add(cle)
+        rows.push({ route, id: model.id, cle, connecte: true, locale: false })
+      }
+    } catch { /* An unavailable adapter must not hide other providers. */ }
+  }
+  return rows.length ? rows : profile
+}
+
+async function profileModels (services) {
   try {
     const settings = services !== null && services !== undefined ? services.settings : undefined
     const credentials = services !== null && services !== undefined ? services.credentials : undefined
@@ -180,4 +206,3 @@ export async function modelesConnus (services = {}) {
     return sortie
   } catch (e) { return null }
 }
-

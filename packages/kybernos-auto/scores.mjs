@@ -13,6 +13,7 @@
 // `prixEstime`, else unknown (ranked after every known price).
 
 import { readFileSync, statSync } from 'node:fs'
+import { SUBSCRIPTION_ADAPTERS } from './modeles.mjs'
 
 export const kbNorm = (v) => String(v === null || v === undefined ? '' : v)
   .normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -209,7 +210,7 @@ const PRIX_RE = /^\d{1,6}(?:\.\d{1,9})?$/
 const LIBRE = /(:free|-free)$/i
 /** The routes paid by a subscription the person already has (Claude Code, Ollama Cloud, Codex…): a call costs nothing more, so the
  *  pick counts them at $0, « in your plan », and never as an unknown price that would sort after a dear one. */
-export const ABONNEMENTS = ['claude-code', 'ollama-cloud', 'codex', 'openai-codex', 'gemini-cli', 'github-copilot', 'copilot', 'zai-coding-plan', 'kimi-coding']
+export const ABONNEMENTS = [...SUBSCRIPTION_ADAPTERS, 'claude-code', 'ollama-cloud', 'codex', 'openai-codex', 'gemini-cli', 'github-copilot', 'copilot', 'zai-coding-plan', 'kimi-coding']
 
 /**
  * The models AI Routing chooses among, with their field scores and prices.

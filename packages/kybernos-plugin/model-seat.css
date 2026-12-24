@@ -286,7 +286,9 @@
   .kbmsl-v5 .kbmsl-panes{display:flex;flex-direction:column}
   .kbmsl-v5 .kbmsl-mid{flex:1}
   .kbmsl-v5 .detail,.kbmsl-v5 .desktop,.kbmsl-v5 .foot .help{display:none}
-  .kbmsl-v5 .kbmsl-mid{min-height:0}
+  /* A wrapped filter bar and the sign-in notice can otherwise squeeze the list behind Confirm. */
+  .kbmsl-v5 .kbmsl-mid{min-height:0;overflow-y:auto}
+  .kbmsl-v5 .kbmsl-mid .list{min-height:152px}
   /* The model or the Auto Mode settings take the list's place; « Confirm » stays under both. */
   .kbmsl-v5 .side{flex:none;border:0}
   .kbmsl-v5.review .side{flex:1}

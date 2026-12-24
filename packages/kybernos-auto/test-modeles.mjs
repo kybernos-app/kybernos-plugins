@@ -66,6 +66,27 @@ const settings = { describe: async () => [{ ns: 'llm-pi-ai', value: { providers:
 } } }, { ns: 'other', value: {} }] }
 const credentials = { describe: async (ref) => ({ configured: ref === 'GROQ_API_KEY' }) }
 const lus = await modelesConnus({ settings, credentials })
+{
+  const { creerPoolRoutage, creerUnivers } = await import('./index.js')
+  const id = 'claude-opus-5-6', key = 'claude-local/' + id
+  const llm = {
+    listProviders: () => ['other', 'agy-local', 'claude-local'].map(id => ({ id })),
+    listModels: async route => {
+      if (route === 'agy-local') throw Error('unavailable')
+      return [{ id, provider: route }, { id, provider: route }, { id: 'foreign', provider: 'other' }]
+    }
+  }
+  const known = await modelesConnus({ settings, credentials, llm })
+  ok('only enabled subscription entries supplement the profile once', known.length === lus.length + 1 && known.at(-1).cle === key)
+  const univers = creerUnivers({ modeles: () => modelesConnus({ llm }) })
+  const pool = creerPoolRoutage({ home: '/dev/null', reglagesFichier: '/dev/null/settings.json', univers })
+  const flags = await pool.drapeaux()
+  ok('subscription-only host offers the exact A key without claiming on-device inference', flags.length === 1 && flags[0].cle === key && !flags[0].local && !flags[0].zdr)
+  if (flags.length) ok('the picker and router resolve the same subscription', (await pool.lire())[0]?.abonnement === true && (await pool.effective()).includes(key))
+  llm.listModels = async () => []
+  univers.oublier()
+  ok('disabled subscriptions disappear from the picker', (await pool.drapeaux()).length === 0)
+}
 ok('every model of every provider, once, with its route', lus !== null && lus.map((x) => x.cle).sort().join() === ['anthropic/claude-haiku-4', 'groq/gemma-2-9b-flash', 'groq/llama-3.3-70b', 'ollama-local/qwen3.5:4b'].join(), lus)
 ok('a provider is connected when its key exists, or when it names none', lus.find((x) => x.route === 'groq').connecte === true && lus.find((x) => x.route === 'anthropic').connecte === false && lus.find((x) => x.route === 'ollama-local').connecte === true)
 ok('a model on this machine is told apart (loopback address)', lus.find((x) => x.route === 'ollama-local').locale === true && lus.find((x) => x.route === 'groq').locale === false)

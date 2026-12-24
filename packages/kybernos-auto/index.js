@@ -240,7 +240,7 @@ const servicesDeLHote = (ctx) => {
     try { const svc = ctx.get(nom); if (svc !== undefined && svc !== null) return svc } catch (e) { /* read from the root below */ }
     try { const svc = ctx.root[nom]; return svc === null ? undefined : svc } catch (e) { return undefined }
   }
-  return { settings: service('settings'), credentials: service('credentials') }
+  return { settings: service('settings'), credentials: service('credentials'), llm: service('llm') }
 }
 const modelesDeLHote = (ctx) => async () => modelesConnus(servicesDeLHote(ctx))
 
@@ -1456,6 +1456,9 @@ export function apply (ctx) {
   let routage = null
   // One reading of the configured models for the failover and the routes: « all models » means what is connected NOW.
   const univers = creerUnivers({ modeles: modelesDeLHote(ctx) })
+  for (const event of ['llm/adapters-updated', 'llm/models-updated']) {
+    try { ctx.on?.(event, univers.oublier) } catch { /* Older hosts rely on the normal cache expiry. */ }
+  }
   try {
     // A chat that Auto Mode routed has its own chain (chat.mjs): the failover leaves it alone.
     failover = creerFailover({ univers, skip: (id) => { try { return routage !== null && lireObjet(routage.fichiers.decisionsFichier)[id]?.routed === true } catch (e) { return false } } })
