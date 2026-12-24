@@ -261,7 +261,7 @@ export function workStrategies (restricted = () => false) {
   }
   const workDenial = (agent, name) => {
     const plan = states.get(agent)?.plan
-    if (['computer_exec', 'computer_read', 'computer_write'].includes(name) && (inheritedHome.has(agent) || (plan?.homeOnly && status(agent)))) return 'The user requested Home only. Do not retry remotely.'
+    if (['computer_exec', 'computer_read', 'computer_write', 'cloud_computer_task'].includes(name) && (inheritedHome.has(agent) || (plan?.homeOnly && status(agent)))) return 'The user requested Home only. Do not retry remotely.'
     if (plan?.noDelegation && typeof name === 'string' && (name === 'subagent' || name.startsWith('subagent_')) && status(agent)) return 'The user prohibited delegation. Continue without a subagent.'
   }
   return { context, begin, location, admitted, clearStatus, finish, status, workDenial, inheritHome }

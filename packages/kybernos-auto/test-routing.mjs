@@ -475,11 +475,12 @@ console.log('work strategy independent from model selection')
     }
   }
   const attempt = (name, agent = t) => beforeTool ? beforeTool({ name, agent }, async () => ({ kind: 'passed' })) : { kind: 'passed' }
+  const remoteCalls = ['computer_exec', 'computer_read', 'computer_write', 'cloud_computer_task']
   for (const limit of ['No remote computers.', 'Home only.', 'Sans ordinateur distant.', 'Uniquement en local.', 'Sans cloud.']) {
     const request = heavy + '. ' + limit
     await enter(request, 'cloud')
     check('explicit Home also blocks hosted task: ' + limit, where(t, 'cloud', request) === 'local')
-    for (const name of ['computer_exec', 'computer_read', 'computer_write']) {
+    for (const name of remoteCalls) {
       check('explicit Home denies ' + name + ': ' + limit, (await attempt(name)).kind === 'deny')
     }
     check('stop, local reads and sibling stay independent', (await attempt('computer_stop')).kind === 'passed' && (await attempt('read')).kind === 'passed' && (await attempt('computer_exec', lead)).kind === 'passed')
@@ -550,17 +551,17 @@ console.log('work strategy independent from model selection')
   const nested = member('nested-reviewer', reviewer.id)
   const unrelated = member('separate-reviewer', 'other-session')
   await childStep(reviewer); await childStep(nested); await childStep(unrelated)
-  for (const name of ['computer_exec', 'computer_read', 'computer_write']) {
+  for (const name of remoteCalls) {
     check('child inherits Home: ' + name, (await attempt(name, reviewer)).kind === 'deny' && (await attempt(name, nested)).kind === 'deny')
     check('unrelated child independent: ' + name, (await attempt(name, unrelated)).kind === 'passed')
   }
   check('Home review keeps local tools', (await attempt('read', reviewer)).kind === 'passed' && (await attempt('computer_stop', reviewer)).kind === 'passed' && !reviewer.selects.length)
   w.chat.endWork(t.session, { type: 'turn/end', data: { turn: serial } })
   await childStep(reviewer, 1, 2)
-  check('child retains Home after parent finishes', (await attempt('computer_exec', reviewer)).kind === 'deny')
+  for (const name of remoteCalls) check('child retains Home after parent finishes: ' + name, (await attempt(name, reviewer)).kind === 'deny')
   w.chat.endWork(reviewer.session, { type: 'turn/end', data: { turn: 1 } })
   await childStep(reviewer, 2)
-  check('new child turn does not inherit stale restrictions', (await attempt('computer_exec', reviewer)).kind === 'passed')
+  for (const name of remoteCalls) check('new child turn does not inherit stale restrictions: ' + name, (await attempt(name, reviewer)).kind === 'passed')
   for (const [request, mode, expected] of [
     [heavy, 'local', 'local'], [heavy, 'hybrid', 'hybrid'], [heavy, 'cloud', 'cloud'],
     [light, 'hybrid', 'local'], [light, 'cloud', 'cloud'], ['Crée une application sur mon Mac', 'cloud', 'local'],
