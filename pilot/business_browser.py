@@ -72,13 +72,22 @@ async def run(root, data):
         origins = [f'http://{host}:{port}' for host in hosts]
         pw = await enter(async_playwright())
         browser = await pw.chromium.launch(channel='chrome', headless=True, args=['--disable-background-networking', '--no-proxy-server'])
-        stack.push_async_callback(browser.close)
+        # A stuck context must not consume the whole deadline before the browser
+        # and the sandbox processes can close. Propagate any cleanup failure.
+        async def close_chrome(resource, phase):
+            mark(phase)
+            # Playwright may need its own shutdown grace period for Chrome.
+            await asyncio.wait_for(resource.close(), 40 if resource is browser else 8)
+            if resource is browser:
+                mark('driver-stop')
+
+        stack.push_async_callback(close_chrome, browser, 'close-browser')
 
         async def open_member(i):
             client = clients[i]
             origin = 'http://127.0.0.1:' + str(client['port'])
             ctx = await browser.new_context(service_workers='block')
-            stack.push_async_callback(ctx.close)
+            stack.push_async_callback(close_chrome, ctx, f'close-context-{i}')
 
             issued, leaks = set(), []
             opened = []

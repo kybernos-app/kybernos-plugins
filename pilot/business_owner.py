@@ -49,7 +49,7 @@ async def choose_seats(page, first):
     await page.wait_for_url('https://checkout.stripe.test/pay/*')
 
 
-async def checkout_team(page, returns, lock):
+async def checkout_team(page, returns, lock, late):
     await choose_seats(page, True)
     await page.set_viewport_size(dict(width=1120, height=800))
     await page.goto(returns[0])
@@ -58,18 +58,43 @@ async def checkout_team(page, returns, lock):
     await inactive.wait_for()
     await choose_seats(page, False)
     await page.goto(returns[1])
-    await page.get_by_text('Paiement reçu :', exact=False).first.wait_for()
+    await page.locator('#toast').filter(has_text='Vérification du paiement').wait_for()
+    assert not await page.get_by_text('Paiement reçu :', exact=False).count()
     await inactive.wait_for()
     assert 'paid=' not in page.url
-    # Let the first automatic poll observe an unpaid workspace, then confirm.
-    pending = await page.wait_for_event('response', predicate=lambda r: r.url.endswith('/llm/billing'), timeout=8000)
-    assert pending.status == 200 and (await pending.json())['plan']['source'] != 'subscription'
-    await inactive.wait_for()
+    await page.locator('#toCompare').wait_for(state='hidden')
+    # Hold the webhook through one poll (automatic) or both (manual recovery).
+    refresh = page.locator('#paymentRefresh')
+    banner = page.locator('#paymentPending')
+    billing = lambda r: r.url.endswith('/llm/billing')
+    for poll in range(2 if late else 1):
+        pending = await page.wait_for_event('response', predicate=billing, timeout=11000)
+        assert pending.status == 200 and (await pending.json())['plan']['source'] != 'subscription'
+        await inactive.wait_for()
+        if not poll:
+            assert not await banner.is_visible()
+    if late:
+        await refresh.wait_for()
+        assert not await page.locator('#toCompare').is_visible()
+        assert 'ne payez pas à nouveau' in await banner.inner_text()
+        await inspect(page, refresh, 'payment-pending')
+        # A check while the webhook is still missing must remain retryable.
+        async with page.expect_response(billing) as result:
+            await refresh.click()
+        assert (await (await result.value).json())['plan']['source'] != 'subscription'
+        await page.locator('#paymentRefresh:enabled').wait_for()
+        await inactive.wait_for()
     async with lock:
         print(json.dumps(dict(method='confirm-payment')), flush=True)
         assert json.loads(await asyncio.to_thread(sys.stdin.readline)) == 'confirmed'
-    # The console polls on return. Do not navigate or reload to force activation.
+    if late:
+        async with page.expect_response(billing) as result:
+            await refresh.click()
+        assert (await (await result.value).json())['plan']['source'] == 'subscription'
     await page.locator('#curName').filter(has_text='Business').wait_for(timeout=15000)
+    await banner.wait_for(state='hidden')
+    await page.locator('#toCompare').wait_for()
+    await page.set_viewport_size(dict(width=1120, height=800))
     await page.locator('#nav-members').click()
     await page.locator('#seatTag').filter(has_text='1 / 3').wait_for()
 
@@ -230,7 +255,7 @@ async def run(data):
             if data.get('create'):
                 return await create_team(page, data['create'])
             if data['checkout']:
-                return await checkout_team(page, returns, lock)
+                return await checkout_team(page, returns, lock, data['late'])
             if data['computer']:
                 return await create_computer(page, data['computer'])
             await page.locator('#nav-members').click()

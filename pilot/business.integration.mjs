@@ -15,7 +15,8 @@ import assert from 'node:assert/strict'
 async function ownerConsole (h, owner, workspace, { emails = [], removal, create, consent = false, computer = false, checkout = false }) {
   const child = spawn('python3', ['-B', join(import.meta.dirname, 'business_owner.py')], {
     env: { HOME: process.env.HOME, PATH: process.env.PATH, TMPDIR: tmpdir(), TRIAL_SHOTS: process.env.TRIAL_SHOTS || '' },
-    stdio: ['pipe', 'pipe', 'ignore'], timeout: 30000
+    // Checkout alone waits for the console's two real timers, up to 12s.
+    stdio: ['pipe', 'pipe', 'ignore'], timeout: checkout ? 42000 : 30000
   })
   const done = once(child, 'close')
   const sent = []
@@ -31,7 +32,8 @@ async function ownerConsole (h, owner, workspace, { emails = [], removal, create
     : computer ? [['www', 400, 'invalid_team_hostname'], ['held-team', 409, 'team_hostname_taken'], ['onboarding-team', 201]] : []
   const send = data => child.stdin.write(JSON.stringify(data) + '\n')
   try {
-    send({ origin: ORIGIN, cookie: owner.cookie, workspace, emails, remove: Boolean(removal), create, consent, computer, checkout })
+    send({ origin: ORIGIN, cookie: owner.cookie, workspace, emails, remove: Boolean(removal), create, consent, computer, checkout,
+      late: process.env.TRIAL_PAYMENT !== 'automatic' })
     for await (const line of createInterface({ input: child.stdout })) {
       if (/^error \w+ [0-9 ]+$/.test(line)) throw Error('Owner ' + line)
       if (line === 'cancelled') {
@@ -142,7 +144,8 @@ async function ownerConsole (h, owner, workspace, { emails = [], removal, create
       const headers = Object.fromEntries([...r.headers].filter(([key]) => ['content-type', 'content-security-policy'].includes(key)))
       send({ status: r.status, headers, body: Buffer.from(await r.arrayBuffer()).toString('base64') })
     }
-    assert.equal((await done)[0], 0)
+    const [exit, signal] = await done
+    assert.equal(exit, 0, `Owner console exit ${exit}, signal ${signal}, provider visits ${visits}, confirmed ${paid}`)
     assert.equal(deleted, Boolean(removal))
     assert.equal(enabled, consent)
     assert.equal(paid, checkout)
