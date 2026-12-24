@@ -61,7 +61,7 @@ Request: ${JSON.stringify(input.text.trim())}`
     const timeout = Symbol('timeout')
     try {
       selection = await Promise.race([
-        selectModel(input.text.trim(), 'opencode-go/deepseek-v4.1-flash'),
+        selectModel(input.text.trim(), ['opencode-go/deepseek-v4.1-flash', 'kybernos/deepseek-v4.1-flash']),
         new Promise(resolve => { timer = setTimeout(() => resolve(timeout), 12000) })
       ])
       if (selection === timeout) return { ok: false, error: 'timeout' }
