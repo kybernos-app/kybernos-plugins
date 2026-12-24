@@ -10,6 +10,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from member_linux import require
+from member_boot import exclusive_guest
 from member_runtime import KABY_MIB, SHELL_MIB, check_members, private_team, step, prepared
 from member_relay import check_directory
 from member_watch import watching
@@ -26,12 +27,15 @@ def guest_preflight(members):
             'guest-memory')
 
 
+@contextmanager
 def linux_team(members, image, keys, allowed, directory, *, gate, sessions, interval=1.0):
     """Explicit guest entry point. No fallback to a remote daemon or a host shell."""
     from member_docker import runner
     require(sys.platform == 'linux', 'linux-required')
-    return supervise(members, image, keys, allowed, directory, gate=gate, sessions=sessions,
-                     interval=interval, run=runner(members, image), prepare=guest_preflight)
+    with exclusive_guest():
+        with supervise(members, image, keys, allowed, directory, gate=gate, sessions=sessions,
+                       interval=interval, run=runner(members, image), prepare=guest_preflight) as team:
+            yield team
 
 
 @contextmanager

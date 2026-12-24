@@ -111,6 +111,10 @@ Only the designated dev workspace is reserved for named, team-wide creation. The
 
 `member_seed.seed(members)` is a separate, one-time root operation for an authorized, offline guest, **never** a boot hook. The operator must ensure exclusive access, no member containers, no single-user service and no applications disk writer. Both volumes must be empty (even `lost+found` or `.applications.img` causes refusal). Never clear an existing volume to satisfy the check. It creates private directories only, not sessions, configuration or credentials. After interruption preserve both volumes for inspection; do not retry assignment. On restart use `prepared` with the original UUID/UID mapping, not `seed`.
 
+**Do not use the stock golden image for this path.** Its installer enables both `kybernos-computer.service` and `kybernos-apps.service`; the Incus driver explicitly starts the former and also targets it during rotation and restart. A separate Business image and matching host lifecycle are required before routing traffic. Masking the stock services alone would break that driver. Do not mask them on an existing computer.
+
+Both seeding and `linux_team` hold the same guest-local advisory lock through completion, including cleanup. Admission requires both stock services masked, inactive and dead, and the system Docker inventory empty, even of stopped containers. Check failures stop admission without removing anything. Preserve orphaned containers for operator review. The lock is not a fleet lease and does not prevent independent root actions. These checks do not install a boot service, configure egress or establish session bindings.
+
 Offline checks from the plugin checkout (synthetic identities, local sockets, no Docker daemon):
 
 ```sh

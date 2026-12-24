@@ -12,6 +12,7 @@ from contextlib import ExitStack
 from pathlib import Path
 
 import member_linux
+from member_boot import exclusive_guest
 from member_linux import require
 from member_runtime import check_members, prepared, step
 
@@ -23,8 +24,9 @@ def seed(members):
     members = [dict(member) for member in members]
     require(sys.platform == 'linux', 'linux-required')
     require(os.geteuid() == 0, 'root-required')
-    step('seed', _seed_volumes, members)
-    step('prepare', prepared, members)
+    with exclusive_guest():
+        step('seed', _seed_volumes, members)
+        step('prepare', prepared, members)
 
 
 def _seed_volumes(members):
