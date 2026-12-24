@@ -13,13 +13,56 @@ async def inspect(page, button, prefix):
     if not os.environ.get('TRIAL_SHOTS'):
         return
     for width, theme in [(1120, 'light'), (360, 'dark')]:
-        await page.set_viewport_size(dict(width=width, height=800))
+        await page.set_viewport_size(dict(width=width, height=1080 if prefix == 'consent' else 800))
         await page.emulate_media(color_scheme=theme)
         await button.scroll_into_view_if_needed()
         await button.evaluate('el => Promise.all(el.getAnimations().map(a => a.finished))')
         assert await button.evaluate('el => el.getBoundingClientRect().right <= innerWidth && el.getBoundingClientRect().left >= 0')
         with (Path(os.environ['TRIAL_SHOTS']) / f'{prefix}-{theme}.png').open('xb') as out:
             out.write(await page.screenshot())
+
+
+async def create_team(page, name):
+    selector = page.locator('.teamsel:visible')
+    new = page.locator('.tsopt[role="menuitem"]:visible')
+    field, submit = page.locator('#ntIn'), page.locator('#ntGo')
+    await selector.click()
+    await new.click()
+    await field.fill('   ')
+    await submit.click()
+    await page.locator('#ntErr').wait_for()
+    await field.fill('Discarded')
+    await page.locator('#ntNo').click()
+    await selector.click()
+    await new.click()
+    assert await field.input_value() == ''
+    await field.fill('  ' + name + '  ')
+    await inspect(page, submit, 'create')
+    await submit.click()
+    await page.set_viewport_size(dict(width=1120, height=800))
+    await selector.filter(has_text=name).wait_for()
+    await selector.click()
+    await page.locator('.tsopt[data-ctx="team"][aria-checked="true"]:visible').filter(has_text=name).wait_for()
+    assert await page.locator('.tsopt[data-ctx="personal"][aria-checked="false"]:visible').count() == 1
+
+
+async def allow_computers(page):
+    await page.locator('#pageTab-security').click()
+    switch = page.locator('#cmpPolOn')
+    save = page.locator('#cmpPolSave')
+    await save.wait_for()
+    assert not await switch.is_checked()
+    await page.locator('#cmpPolOn + span').click()
+    assert await switch.is_checked()
+    await page.locator('#cmpPolWho').select_option('admins')
+    async with page.expect_response(lambda r: r.request.method == 'GET' and r.url.endswith('/computers')) as refresh:
+        await save.click()
+    result = await (await refresh.value).json()
+    assert result['policy']['enabled'] and result['policy']['who_creates'] == 'admins'
+    assert not result['computers']
+    await page.locator('#cmpPolStatus').filter(has_text='Les propriétaires et les admins').wait_for()
+    assert await switch.is_checked() and await page.locator('#cmpPolWho').input_value() == 'admins'
+    await inspect(page, save, 'consent')
 
 
 async def remove_member(page, emails, lock):
@@ -74,9 +117,13 @@ async def run(data):
             page.set_default_timeout(6000)
             response = await page.goto(origin + '/account?lang=fr&ws=' + data['workspace'] + '#plan')
             assert response.status == 200
+            if data.get('create'):
+                return await create_team(page, data['create'])
             await page.locator('#nav-members').click()
             await page.locator('#cMembers').filter(has_text='3' if data['remove'] else '1').wait_for(state='attached')
             await page.locator('#cInv').filter(has_text='0').wait_for(state='attached')
+            if data['consent']:
+                return await allow_computers(page)
             if data['remove']:
                 return await remove_member(page, emails, lock)
             await page.locator('#openInvite').click()

@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 
 // Chrome requests travel over private pipes to the test API. No listener or real mailbox.
-async function ownerConsole (h, owner, workspace, emails, removal) {
+async function ownerConsole (h, owner, workspace, { emails = [], removal, create, consent = false }) {
   const child = spawn('python3', ['-B', join(import.meta.dirname, 'business_owner.py')], {
     env: { HOME: process.env.HOME, PATH: process.env.PATH, TMPDIR: tmpdir(), TRIAL_SHOTS: process.env.TRIAL_SHOTS || '' },
     stdio: ['pipe', 'pipe', 'ignore'], timeout: 30000
@@ -20,9 +20,11 @@ async function ownerConsole (h, owner, workspace, emails, removal) {
   const sent = []
   let cancelled = false
   let deleted = false
+  let created
+  let enabled = false
   const send = data => child.stdin.write(JSON.stringify(data) + '\n')
   try {
-    send({ origin: ORIGIN, cookie: owner.cookie, workspace, emails, remove: Boolean(removal) })
+    send({ origin: ORIGIN, cookie: owner.cookie, workspace, emails, remove: Boolean(removal), create, consent })
     for await (const line of createInterface({ input: child.stdout })) {
       if (/^error \w+ [0-9 ]+$/.test(line)) throw Error('Owner ' + line)
       if (line === 'cancelled') {
@@ -33,8 +35,20 @@ async function ownerConsole (h, owner, workspace, emails, removal) {
         continue
       }
       const { method, path, cookie, origin, body } = JSON.parse(line)
-      if (method === 'POST') {
-        assert.ok(!removal)
+      if (method === 'PUT') {
+        assert.ok(consent && !enabled)
+        assert.equal(path, `/v1/workspaces/${workspace}/computers/policy`)
+        assert.equal(origin, ORIGIN)
+        assert.equal(JSON.parse(body).enabled, true)
+        assert.equal(JSON.parse(body).who_creates, 'admins')
+        enabled = true
+      } else if (method === 'POST' && create) {
+        assert.equal(created, undefined)
+        assert.equal(origin, ORIGIN)
+        assert.equal(path, '/v1/workspaces')
+        assert.deepEqual(JSON.parse(body), { name: create })
+      } else if (method === 'POST') {
+        assert.ok(!removal && !consent)
         assert.equal(path, `/v1/workspaces/${workspace}/invitations`)
         assert.equal(origin, ORIGIN)
         const { email, role } = JSON.parse(body)
@@ -50,6 +64,11 @@ async function ownerConsole (h, owner, workspace, emails, removal) {
       assert.ok(/^\/(?:account\?|v1\/|api\/auth\/|favicon|\.well-known\/kybernos-server\.json$|art\/)/.test(path), 'Unexpected route ' + path.split('?')[0].replace(/[^a-z/.-]/gi, '_').slice(0, 40))
       const r = await h.call(method, path, { cookie, body, headers: { origin: origin || '' } })
       if (method === 'POST') assert.equal(r.status, 201)
+      if (method === 'PUT') assert.equal(r.status, 200)
+      if (method === 'POST' && create) {
+        created = (await r.clone().json()).id
+        assert.ok(created && created !== workspace)
+      }
       if (method === 'DELETE') {
         assert.equal(r.status, 204)
         removal.started = performance.now()
@@ -59,7 +78,10 @@ async function ownerConsole (h, owner, workspace, emails, removal) {
     }
     assert.equal((await done)[0], 0)
     assert.equal(deleted, Boolean(removal))
+    assert.equal(enabled, consent)
     assert.deepEqual(sent, removal ? [] : emails)
+    if (create) assert.ok(created)
+    return created
   } finally {
     child.stdin.end()
     if (child.exitCode === null && !child.signalCode) child.kill()
@@ -77,13 +99,18 @@ test('paired devices join and open distinct Kaby histories on one Business compu
     const [owner, bob] = users
     const boss = await h.signUp('boss@example.test', 'Boss')
     await h.becomeOwner(boss)
-    const workspace = await p.workspace(owner, 'Business trial')
+    const personal = await p.personalOf(owner)
+    const workspace = await ownerConsole(h, owner, personal, { create: 'Business trial' })
     const ws = '/v1/workspaces/' + workspace
     const call = async (user, method, path, status, json) => {
       const r = await h.call(method, path, { cookie: user.cookie, json })
       assert.equal(r.status, status, path)
       return r
     }
+    const spaces = (await (await call(owner, 'GET', '/v1/workspaces', 200)).json()).workspaces
+    assert.equal(spaces.length, 2)
+    assert.ok(spaces.some(w => w.personal && w.id === personal))
+    assert.ok(spaces.some(w => !w.personal && w.id === workspace && w.name === 'Business trial' && w.role === 'owner'))
     const invites = ws + '/invitations'
     const invite = { email: bob.email, role: 'member' }
     const checkDenied = async (auth, reason) => {
@@ -105,7 +132,7 @@ test('paired devices join and open distinct Kaby histories on one Business compu
     })
     await call(boss, 'POST', billing + 'plans/trialteam/publish', 200)
     await call(boss, 'PUT', billing + `workspaces/${workspace}/subscription`, 200, { plan: 'trialteam', component: 'seats', quantity: 3, replace: true })
-    await call(owner, 'PUT', ws + '/computers/policy', 200, { enabled: true })
+    await ownerConsole(h, owner, workspace, { consent: true })
     const made = await call(owner, 'POST', ws + '/computers', 201, { name: 'Business', access: 'all', team_hostname: 'onboarding-team' })
     const computer = (await made.json()).computer.id
     const { service, fake } = h.built.computers
@@ -117,7 +144,7 @@ test('paired devices join and open distinct Kaby histories on one Business compu
     await checkDenied({ bearer: device }, 'managed_on_web')
     const before = h.mailer.sent.length
     const emails = users.slice(1).map(u => u.email)
-    await ownerConsole(h, owner, workspace, emails)
+    await ownerConsole(h, owner, workspace, { emails })
     assert.equal(h.mailer.sent.length, before + 2)
     const members = []
     for (const user of users) {
@@ -169,7 +196,7 @@ test('paired devices join and open distinct Kaby histories on one Business compu
           await step('still-active')
         }
       }
-      await ownerConsole(h, owner, workspace, emails, removal)
+      await ownerConsole(h, owner, workspace, { emails, removal })
       child.stdin.end('removed\n')
       await step('disconnected')
       const elapsed = Math.ceil(performance.now() - removal.started)
