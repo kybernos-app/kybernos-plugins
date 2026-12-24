@@ -43,7 +43,7 @@ session = Session.fromData({
     }
   }
 }, { mode: restore ? 'restore' : 'create' })
-const agent = { session, id: session.id, status: 'running' }
+const agent = { session, id: session.id, status: 'running', model: { current: () => ({ provider: 'fixture', model: 'lead' }) } }
 const services = {
   agents: { get: id => id === agent.id ? agent : undefined, currentInitiator: () => agent, list: () => [agent] },
   sessionProjections: { register (definition) {
@@ -72,14 +72,25 @@ await load('@deepseek-ai/dsh-tool-goal').apply(ctx, {})
 await timeline.apply(ctx, timeline.Config({ reportsEnabled: false }))
 const reviewCalls = []
 let captureReview = false
+const provider = { name: 'fixture', continuable: true, capabilities: { agentOptions: true } }
+ctx.provide('subagents')
+ctx.set('subagents', {
+  maxActiveSubagents: 1, resolveMaxDepth: () => undefined,
+  getProvider: id => id === provider.name ? provider : undefined,
+  async startActivation (request) {
+    assert.ok(captureReview)
+    assert.equal(request.parent, agent)
+    assert.equal(request.delivery, 'parent')
+    reviewCalls.push({ route: request.agentOptions, prompt: request.prompt, name: request.name })
+    return { name: request.name }
+  }
+})
+load('@deepseek-ai/dsh-tool-subagent').apply(ctx, { provider: provider.name, maxDepth: 'provider-managed', modelSelection: true, modelDiscovery: true })
 for (const name of [...ordinary, 'create_deck', 'cua', 'memory_search']) {
+  if (name === 'subagent' || name === 'list_subagent_models') continue
   ctx.tools.register(defineTool({ name, description: name, parameters: {}, output: {
     schema: { type: 'string' }, render: () => [{ type: 'text', text: 'fixture' }]
-  }, execute: async args => {
-    if (name !== 'subagent' || !captureReview) throw Error('Unexpected fixture call: ' + name)
-    reviewCalls.push(args)
-    return 'fixture-reviewer'
-  } }))
+  }, execute: async () => { throw Error('Unexpected fixture call: ' + name) } }))
 }
 const planning = ['create_goal', 'get_goal', 'update_goal', 'timeline_tree', 'timeline_read', 'timeline_tasks', 'timeline_pull']
 const root = new Set(ctx.tools.getAll().map(t => t.name))
@@ -133,6 +144,7 @@ async function start (text, source = { kind: 'user' }) {
 }
 let sequence = restore?.sequence ?? 0
 async function dispatch (name, args = {}, toolStep = capture(), id = 'call-' + ++sequence) {
+  if (name === 'subagent') args = { description: 'Review fixture code', name: 'fixture-reviewer', prompt: 'Review the synthetic boundary.', ...args }
   const calls = [{ type: 'tool_call', id, name, arguments: JSON.stringify(args) }]
   const { results } = await agent.ctx.tools.execute({ agent, toolStep, calls, signal })
   assert.equal(results.length, 1)
@@ -281,7 +293,11 @@ try {
   let probes = 0, plan = 'Pro'
   const info = () => ({ connected: true, plan, models: [{ id: reviewRoute.model, name: 'Fixture' }] })
   const local = subscriptions({ dir, status: async () => info(), run: () => assert.fail('No inference in this fixture') })
-  services.llm.registerAdapter = () => Object.assign(() => {}, { replace () {} })
+  services.llm.listProviders = () => [{ id: 'fixture', name: 'Lead' }, { id: reviewRoute.provider, name: 'Fixture subscription' }]
+  services.llm.registerAdapter = (_, adapter) => {
+    services.llm.listModels = id => adapter.listModels(id)
+    return Object.assign(() => { delete services.llm.listModels }, { replace () {} })
+  }
   mounted = mountSubscriptions(ctx, local, async () => { probes++; return info() })
   await new Promise(resolve => setImmediate(resolve))
   const save = { action: 'save', provider: reviewRoute.provider, enabled: true, selected: [reviewRoute.model] }
@@ -290,7 +306,9 @@ try {
   assert.match(JSON.stringify(await dispatch('subagent', reviewRoute)), /Max subscription/)
   assert.equal(probes, 1)
   plan = 'Max'
-  assert.equal(await call('subagent', reviewRoute), 'fixture-reviewer')
+  assert.equal(await call('list_subagent_models'), 'claude-local — Fixture subscription')
+  assert.match(await call('list_subagent_models', { provider: reviewRoute.provider }), /^claude-local\/claude-opus-5-6 — /)
+  assert.deepEqual(await call('subagent', reviewRoute), { kind: 'activation', name: 'fixture-reviewer' })
   assert.equal(probes, 2)
   assert.equal((await local.handle({ ...save, enabled: false })).ok, true)
   assert.match(JSON.stringify(await dispatch('subagent', reviewRoute)), /Max subscription/)
@@ -298,12 +316,13 @@ try {
   allowedReviewRoutes = []
   assert.match(JSON.stringify(await dispatch('subagent', reviewRoute)), /cannot be verified/)
   assert.equal(probes, 2)
-  assert.deepEqual(reviewCalls, [reviewRoute])
-  console.log('PASS: Auto and Models, one fixture reviewer, Pro, disabled and revoked routes denied')
+  assert.deepEqual(reviewCalls, [{ route: { ...reviewRoute, reasoningEffort: undefined }, prompt: [{ type: 'text', text: 'Review the synthetic boundary.' }], name: 'fixture-reviewer' }])
+  console.log('PASS: native discovery and subagent tool, one fixture activation, Pro, disabled and revoked routes denied')
 } finally {
   captureReview = false
   await mounted?.dispose()
   delete services.llm.registerAdapter
+  delete services.llm.listProviders
   assert.ok(dir.startsWith(prefix) && dir.length === prefix.length + 6)
   rmSync(dir, { recursive: true })
 }
