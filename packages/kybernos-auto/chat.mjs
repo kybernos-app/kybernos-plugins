@@ -1544,20 +1544,22 @@ export function createChatRouting (io) {
   }
 
   // Standalone tools have no parent chat, so a manual chat selection cannot be inferred.
-  async function selectTextModel (text, defaultFallback) {
+  async function selectTextModel (text, defaultFallback, { signal } = {}) {
+    if (signal?.aborted) return null
     const reg = reglages()
     if (!reg.auto) return null
     const exhausted = !['local', 'private'].includes(reg.mode) && await budgetVide() === true
+    if (signal?.aborted) return null
     const allowed = new Set()
     const d = await decide(text, { textOnly: true, budgetVide: exhausted, eligible: allowed })
-    if (!d.reg.auto) return null
+    if (signal?.aborted || !d.reg.auto) return null
     const { chain, pick } = chaineAvecChoix(d.reg, d.vue)
     // Choose at most one reachable backup from the caller's ordered routes. A fixed choice or opt-out wins.
     const backups = d.reg.fallback === 'auto' ? [defaultFallback].flat() : [d.reg.fallback]
     const candidates = defaultFallback ? [...new Set([pick, ...backups])] : chain
     // Even an explicit primary or fallback must pass this request's privacy and catalogue filters.
     const [key, next] = await joignables(io.sains(candidates.filter(key => allowed.has(key))))
-    if (!key) return null
+    if (signal?.aborted || !key) return null
     const model = id => ({ provider: id.slice(0, id.indexOf('/')), model: id.slice(id.indexOf('/') + 1) })
     return defaultFallback && next ? { ...model(key), fallback: model(next) } : model(key)
   }

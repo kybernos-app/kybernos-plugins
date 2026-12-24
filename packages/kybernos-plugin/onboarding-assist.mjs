@@ -78,15 +78,21 @@ export const parseSuggestion = (raw, packs) => {
 }
 
 /**
- * One bounded call to the current model, its whole text. Never throws.
- * @returns {Promise<{ok:true,raw:string}|{ok:false,error:'no-model'|'timeout'|'failed'}>}
+ * One bounded call to the current model, its whole text. Never throws. `signal` is optional: once it aborts, the answer is « aborted » at once.
+ * @returns {Promise<{ok:true,raw:string}|{ok:false,error:'no-model'|'timeout'|'failed'|'aborted'}>}
  */
-export const askModel = async ({ llm, selection, prompt, maxTokens, timeoutMs, purpose }) => {
+export const askModel = async ({ llm, selection, prompt, maxTokens, timeoutMs, purpose, signal }) => {
   if (llm === null || llm === undefined || typeof llm.stream !== 'function') return { ok: false, error: 'no-model' }
   if (selection === null || typeof selection !== 'object' || typeof selection.provider !== 'string' || typeof selection.model !== 'string') return { ok: false, error: 'no-model' }
+  if (signal?.aborted) return { ok: false, error: 'aborted' }
   const limit = typeof timeoutMs === 'number' ? timeoutMs : SUGGEST_TIMEOUT_MS
   const control = new AbortController()
-  let timer = null
+  // The race covers a stream that ignores the abort signal: the answer is « timeout » or « aborted » at once, whatever it does later.
+  let stop = null
+  const early = new Promise((resolve) => { stop = (error) => { resolve(error); control.abort() } })
+  const cancel = () => stop('aborted')
+  const timer = setTimeout(stop, limit, 'timeout')
+  signal?.addEventListener('abort', cancel, { once: true })
   let raw = ''
   let failed = false
   const read = (async () => {
@@ -99,6 +105,7 @@ export const askModel = async ({ llm, selection, prompt, maxTokens, timeoutMs, p
         maxTokens, temperature: 0, purpose, signal: control.signal,
       })
       for await (const chunk of stream) {
+        if (control.signal.aborted) break
         if (chunk === null || typeof chunk !== 'object') continue
         if (chunk.type === 'text-delta' && typeof chunk.text === 'string') raw += chunk.text
         else if (chunk.type === 'finish' && chunk.reason !== null && typeof chunk.reason === 'object' && (chunk.reason.kind === 'error' || chunk.reason.kind === 'aborted')) failed = true
@@ -106,11 +113,10 @@ export const askModel = async ({ llm, selection, prompt, maxTokens, timeoutMs, p
     } catch (e) { failed = true }
     return 'done'
   })()
-  // The race covers a stream that ignores the abort signal: the answer is « timeout » at the limit, whatever it does later.
-  const late = new Promise((resolve) => { timer = setTimeout(() => { control.abort(); resolve('late') }, limit) })
-  const first = await Promise.race([read, late])
+  const first = await Promise.race([read, early])
   clearTimeout(timer)
-  if (first === 'late') return { ok: false, error: 'timeout' }
+  signal?.removeEventListener('abort', cancel)
+  if (first !== 'done') return { ok: false, error: first }
   if (failed) return { ok: false, error: 'failed' }
   return { ok: true, raw }
 }
