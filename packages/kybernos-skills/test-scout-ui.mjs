@@ -27,8 +27,8 @@ assert.ok(!/\.kbsf-flat \.kbsf-t\b/.test(src) && !/\.kbsf-flat \.kbsf-pic/.test(
 assert.ok(/\.kbs-root \.kbsf-flat\{margin:0 0 16px\}/.test(src))
 const group = between('const firstGroup = ', 'const renderScoutLine = ')
 assert.ok(group.includes('pickRow(it.pick, i, it.opts)') && group.includes('pickCard(it.pick, i, it.opts)'), 'the same card and row as the picks')
-assert.ok(group.includes("pcat !== 'all' || q.featured.trim() !== ''") && group.includes('skills.some((y) => y.name === f.name) === false'), 'a category or a search leaves the first group alone; an installed find is not offered')
-ok('the first cards are the picks\' own cards and rows: no tint, no smaller picture; the group shows on the whole tab only')
+assert.ok(group.includes('matchesPick(pick, needle)') && group.includes('skills.some((y) => y.name === f.name) === false'), 'search includes matching recommendations but not installed scout finds')
+ok('recommendations use the same cards, rows and search as curated picks')
 
 // 2. a find is a pick with three gestures
 const scoutAsPick = between('const scoutAsPick = ', 'const scoutOpts = ')

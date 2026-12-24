@@ -23,6 +23,27 @@ const between = (a, b) => {
 }
 
 const field = between('const fieldAsPick = ', 'const renderFeatured = ')
+{
+  const search = new Function('q', 'pcat', 'domainSeam', 'scout', 'skills', 'picks', 'humanName', `
+    const fieldOpts = () => ({}), scoutOpts = () => ({}), scoutAsPick = f => fieldAsPick(f)
+    const t = key => key, tlang = () => 'fr', sort = {}, featNames = new Set()
+    ${between('const frLike = ', 'const coverSrc = ')}
+    ${between('const fieldAsPick = ', 'const fieldOpts = ')}
+    ${between('const firstGroup = ', 'const renderFirstRows = ')}
+    return firstGroup().map(it => it.pick.id)
+  `)
+  const skill = name => ({ name, source: 'fixture', goal: 'Quality', d: 'Check changes' })
+  const domain = () => ({ field: () => ({}), skills: () => [skill('code-review'), skill('testing-strategy')] })
+  const find = (featured, category = 'all') => search({ featured }, category, domain,
+    { found: [skill('review-notes'), skill('installed')] }, [{ name: 'installed' }], { items: [] }, name => name.replaceAll('-', ' '))
+  assert.deepEqual(find(' Code REVIEW '), ['code-review'])
+  assert.deepEqual(find('Testing'), ['testing-strategy'])
+  assert.deepEqual(find('review'), ['code-review', 'review-notes'])
+  assert.deepEqual(find('installed'), [])
+  assert.deepEqual(find('Testing', 'Data'), [])
+  assert.deepEqual(find(''), ['code-review', 'testing-strategy', 'review-notes'])
+  ok('search matches displayed field and scout titles without bypassing categories or installed exclusions')
+}
 assert.ok(field.includes('pickRow(it.pick, i, it.opts)') && field.includes('pickCard(it.pick, i, it.opts)') && field.includes('pick: fieldAsPick(sk), opts: fieldOpts(sk, f)'))
 assert.ok(field.includes("h('i', { className: 'kbsf-fdot'") && !/kbsf-fhead|fld\.title/.test(src), 'a dot in the field\'s colour, no frame and no title')
 assert.ok(field.includes("views.featured === 'list'"))
