@@ -47,12 +47,16 @@ async def spawn(home, port, *args, channel=None, model=None):
 
 
 @asynccontextmanager
-async def instance(home, channel=None, model=None):
+async def instance(home, channel=None, model=None, *, local_host=None):
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
     base = f'http://127.0.0.1:{port}'
     extra=[] if channel is None else ['--patch',str(home/'probe.yml')]
+    if local_host is not None:
+        if not local_host.endswith('.localhost') or len(local_host) != 42 or not set(local_host[:32]) <= set('0123456789abcdef'):
+            raise ValueError('Expected a disposable localhost name')
+        extra.extend(['--trusted-host', local_host])
     p = await spawn(home, port, str(BIN), 'web', *extra, '--no-open', '--host', '127.0.0.1', '--port', str(port),channel=channel,model=model)
     drain = None
     try:

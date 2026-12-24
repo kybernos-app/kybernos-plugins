@@ -1,11 +1,11 @@
 // Disposable loopback fixture. No paths, filenames, disk access or shared global state.
 import { randomUUID } from 'node:crypto'
 
-export function localShares () {
+export function localShares (hosts) {
   const items = new Map()
   const pending = new Set()
   return async (req, res, person, confirm) => {
-    const host = `127.0.0.1:${req.socket.localPort}`
+    const host = req.headers.host
     const h = req.headers
     const send = (status, data, headers = {}) => {
       res.writeHead(status, {
@@ -15,7 +15,7 @@ export function localShares () {
       })
       res.end(Buffer.isBuffer(data) ? data : JSON.stringify(data))
     }
-    if (h.host !== host || h['x-team-share'] !== '1' ||
+    if (!hosts.some(name => host === `${name}:${req.socket.localPort}`) || h['x-team-share'] !== '1' ||
         (h['sec-fetch-site'] && h['sec-fetch-site'] !== 'same-origin') ||
         ((req.method !== 'GET' || h.origin !== undefined) && h.origin !== `http://${host}`)) return send(403)
     const match = /^\/__gate\/shares(?:\/([a-f0-9-]{36}))?$/u.exec(req.url)

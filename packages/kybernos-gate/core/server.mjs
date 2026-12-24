@@ -36,7 +36,7 @@ const sha256 = (text) => createHash('sha256').update(text, 'utf8').digest()
 
 /**
  * @param {Awaited<ReturnType<import('./config.mjs').loadConfig>>} config
- * @param {{ shares?: Function, members?: Array<{person:string, port:number, secret:Buffer}>, limiter?: ReturnType<typeof createLimiter>, linkLimiter?: ReturnType<typeof createLimiter>, log?: (line: string) => void, now?: () => number, recheckMs?: number }} [deps]
+ * @param {{ shares?: Function, members?: Array<{person:string, port:number, secret:Buffer, localHost?:string}>, limiter?: ReturnType<typeof createLimiter>, linkLimiter?: ReturnType<typeof createLimiter>, log?: (line: string) => void, now?: () => number, recheckMs?: number }} [deps]
  */
 export function createGate (config, {
   members,
@@ -56,13 +56,20 @@ export function createGate (config, {
   if (business) {
     if (!Array.isArray(members) || !members.length || !config.ticket || config.verifier !== null || config.appsHost !== null || !config.dshSignIn) throw new Error('Business requires named ticket sessions without shared applications')
     const ports = new Set([config.port, Number(config.upstream.port || 80)])
-    for (const { person, port, secret } of members) {
+    const isolated = members.some(m => m.localHost !== undefined)
+    const hosts = new Set()
+    for (const { person, port, secret, localHost } of members) {
+      if (isolated) {
+        if (config.host !== '127.0.0.1' || config.trustProxy || typeof localHost !== 'string' ||
+            !/^[a-f0-9]{32}\.localhost$/u.test(localHost) || hosts.has(localHost)) throw new Error('Invalid local Business origin')
+        hosts.add(localHost)
+      }
       if (typeof person !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(person) || routes.has(person) ||
           !Number.isInteger(port) || port < 1024 || port > 65535 || ports.has(port) || !Buffer.isBuffer(secret) || secret.length !== 32 ||
           [...routes.values()].some((r) => r.secret().equals(secret))) throw new Error('Invalid or duplicate Business runtime')
       ports.add(port)
       const key = Buffer.from(secret)
-      routes.set(person, { ...runtime(new URL(`http://127.0.0.1:${port}`), () => key), generation: 1 })
+      routes.set(person, { ...runtime(new URL(`http://127.0.0.1:${port}`), () => key), generation: 1, localHost })
     }
     // A changed roster invalidates every old gate session, including legacy anonymous ones.
     config = { ...config, secret: randomBytes(32), pageKey: null }
@@ -113,7 +120,14 @@ export function createGate (config, {
   const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
   // Over HTTPS only the `__Host-` cookie counts: a plain-named copy may have been set by a sibling host of the same site, and one
   // signed in before the prefix existed is simply asked to sign in again (its next sign-in also deletes the old cookie).
-  const sessionOf = (req, secret) => verifySession(secret, readCookie(req.headers.cookie, sessionCookieName(isSecure(req))), now())
+  const matchesHost = (req, person) => {
+    const host = routeFor(person)?.localHost
+    return host === undefined || req.headers.host === `${host}:${req.socket.localPort}`
+  }
+  const sessionOf = (req, secret) => {
+    const session = verifySession(secret, readCookie(req.headers.cookie, sessionCookieName(isSecure(req))), now())
+    return session && matchesHost(req, session.p) ? session : null
+  }
   /** Whether a well-signed session still stands: not signed out, and its person may still use this computer. */
   const stands = async (session, fresh = false) => {
     if (session === null || revoked.has(session.sid) || revoked.has(session.from)) return false
@@ -258,7 +272,7 @@ export function createGate (config, {
       return sendText(res, 502, 'The platform could not be reached: try again in a moment.', { 'retry-after': '3' })
     }
     if (answered === 429 || answered >= 500) return sendText(res, 503, 'The platform is busy: try again in a moment.', { 'retry-after': '3' })
-    if (answered !== 200 || !routeFor(person)) return refuse()
+    if (answered !== 200 || !routeFor(person) || !matchesHost(req, person)) return refuse()
     linkLimiter.succeed(key)
     if (person !== UNNAMED) people.welcome(person)
     log(`[gate] ticket ok from ${key}`)

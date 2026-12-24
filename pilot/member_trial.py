@@ -19,7 +19,7 @@ import profiles
 
 
 @asynccontextmanager
-async def gate(root, workers, people, tickets, checked):
+async def gate(root, workers, people, tickets, checked, hosts=None):
     async def redeem(request):
         who = tickets.pop((await request.json()).get('ticket'), None)
         if who is None:
@@ -41,6 +41,10 @@ async def gate(root, workers, people, tickets, checked):
         await web.TCPSite(runner, '127.0.0.1', 0).start()
         config = {'controller': runner.addresses[0][1], 'members': [
             {'person': who, 'port': urlsplit(workers[i][0]).port} for i, who in enumerate(people)]}
+        if hosts is not None:
+            assert len(hosts) == len(people)
+            for member, host in zip(config['members'], hosts):
+                member['localHost'] = host
         proc = await asyncio.create_subprocess_exec(
             profiles.NODE, str(Path(__file__).resolve().with_name('member_gate.mjs')),
             cwd=root, env=profiles.clean_env(root), stdin=asyncio.subprocess.PIPE,

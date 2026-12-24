@@ -18,9 +18,9 @@ const config = await loadConfig({
 })
 const gate = createGate(config, {
   log: () => {},
-  shares: localShares(),
-  members: members.map(({ person, port }, i) => ({
-    person, port, secret: readDshSecret(join(process.cwd(), '..', `member-${i}`, 'state'))
+  shares: localShares(members.map(m => m.localHost ?? '127.0.0.1')),
+  members: members.map(({ person, port, localHost }, i) => ({
+    person, port, localHost, secret: readDshSecret(join(process.cwd(), '..', `member-${i}`, 'state'))
   }))
 })
 try {
