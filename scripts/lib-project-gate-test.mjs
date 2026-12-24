@@ -4,6 +4,8 @@ import { once } from 'node:events'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { randomBytes } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
+import { projectPreferenceStore } from '../packages/kybernos-db/modules/project-preferences.mjs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { loadConfig } from '../packages/kybernos-gate/core/config.mjs'
@@ -18,7 +20,7 @@ import { sessionSource } from '../packages/kybernos-db/session-guard.mjs'
 const ok = r => { assert.equal(r.ok, true, JSON.stringify(r)); return r }
 const person = role => 'fixture-' + role
 const random = () => randomBytes(24).toString('base64url')
-export async function projectLab (enabled = true, withAssignments = false, withEdits = false, withCustomers = false, withRules = false, propose, { calendar = false, hideDue = false } = {}) {
+export async function projectLab (enabled = true, withAssignments = false, withEdits = false, withCustomers = false, withRules = false, propose, { calendar = false, hideDue = false, personal = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'kb-project-gate-'))
   const home = join(root, 'home')
   const file = join(root, 'policy.json')
@@ -91,7 +93,15 @@ export async function projectLab (enabled = true, withAssignments = false, withE
       listPeople: () => access.visible ? people : [],
     } : undefined
     const views = propose ? { ...rights, propose } : undefined
-    apply({ get: k => k === 'webServer' ? main : undefined, inject () {}, on () {}, effect: fn => dispose.push(fn()) }, { home, delays: [], migrate: false, projectRead: { server, db, file, view: true, assignment, edit, views } })
+    let preferences
+    if (personal) {
+      const sql = new DatabaseSync(join(root, 'personal.sqlite'))
+      dispose.push(() => sql.close())
+      preferences = { ...rights, store: projectPreferenceStore(sql), lookupGrant: q => !access.active ? null : {
+        ...q, ...(q.id === person('owner') ? { kind: 'person', role: 'owner' } : { kind: 'member', role: 'reader' }), status: 'active', preferences: true,
+      } }
+    }
+    apply({ get: k => k === 'webServer' ? main : undefined, inject () {}, on () {}, effect: fn => dispose.push(fn()) }, { home, delays: [], migrate: false, projectRead: { server, db, file, view: true, assignment, edit, views, preferences } })
     const seen = []
     const upstream = await listen((req, res) => {
       seen.push([req.url, Boolean(req.headers['x-kybernos-person'])])

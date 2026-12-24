@@ -1,5 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { DatabaseSync } from 'node:sqlite'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { projectPreferenceStore } from '../packages/kybernos-db/modules/project-preferences.mjs'
 import { projectLab } from './lib-project-gate-test.mjs'
 
 const path = '/kybernos-db/project-assignment'
@@ -32,6 +37,69 @@ test('Task deadlines are distinct from hidden fields and project end dates throu
 const create = { action: 'preview', object: 'project', op: 'create', values: { title: 'Launch', progress: 0 } }
 const approval = token => ({ action: 'confirm', token, confirm: true })
 
+const personalPath = '/kybernos-db/project-preferences'
+test('Private SQLite persists by space, base, actor kind and person; stale connections cannot replace it', t => {
+  const root = mkdtempSync(join(tmpdir(), 'project-choices-'))
+  const path = join(root, 'test.sqlite')
+  t.after(() => rmSync(root, { force: true, recursive: true }))
+  const scope = ['space', 'base', 'member', 'person-1']
+  const first = new DatabaseSync(path), second = new DatabaseSync(path)
+  const state = { revision: 0, favorites: ['0'.repeat(26)], start: { mode: 'cards' } }
+  try {
+    const one = projectPreferenceStore(first), two = projectPreferenceStore(second)
+    assert.ok(one.replace(scope, state)); assert.equal(two.replace(scope, state), false)
+    const current = two.load(scope)
+    assert.equal(current.revision, 1)
+    assert.ok(one.replace(scope, { ...current, start: null }))
+    assert.equal(two.replace(scope, current), false)
+    second.exec('BEGIN')
+    assert.equal(two.replace(scope, { ...current, revision: 2 }), false)
+    second.exec('ROLLBACK')
+  } finally { first.close(); second.close() }
+  const reopened = new DatabaseSync(path)
+  try {
+    const store = projectPreferenceStore(reopened)
+    assert.deepEqual(store.load(scope), { ...state, revision: 2, start: null })
+    for (const index of scope.keys()) assert.deepEqual(store.load(scope.map((v, i) => i === index ? 'other' : v)), { revision: 0, favorites: [], start: null })
+  } finally { reopened.close() }
+})
+
+test('Personal choices use a dedicated grant, an authenticated identity and one revision across tabs', unix, async t => {
+  const lab = await projectLab(true, false, false, false, false, null, { personal: true }); t.after(lab.close)
+  const owner = await session(lab, 'owner', personalPath), reader = await session(lab, 'reader', personalPath)
+  const initial = await reader.read()
+  const empty = { revision: 0, favorites: [], start: null }
+  assert.deepEqual(initial.preferences, empty)
+  const id = initial.projects[0].id
+  const favorite = { action: 'favorite', revision: 0, id, value: true }
+  const choose = { action: 'start', revision: 0, value: { mode: 'calendar' } }
+  const save = async (input, as = reader) => (await as.post(input)).json()
+  for (const input of [choose, { ...choose, value: { view: id } }, { ...choose, value: { mode: 'list', shared: true } }, { ...favorite, id: '0'.repeat(26) }, { ...favorite, actor: 'fixture-owner' }, { ...favorite, revision: '0' }, { ...favorite, value: 1 }, approval('bad')]) assert.equal((await save(input)).error, 'invalid')
+  assert.deepEqual((await reader.read()).preferences, empty)
+  const pair = await Promise.all([save(favorite), save(favorite)])
+  assert.deepEqual(pair.map(r => r.ok).sort(), [false, true]); assert.equal(pair.find(r => !r.ok).error, 'changed')
+  assert.deepEqual((await owner.read()).preferences, empty)
+  assert.deepEqual((await save(choose, owner)).preferences.start, choose.value)
+  const mine = { revision: 1, favorites: [id], start: null }
+  assert.deepEqual((await reader.read()).preferences, mine)
+  lab.access.active = false
+  assert.equal((await reader.read()).preferences, undefined)
+  const remove = { ...favorite, revision: 1, value: false }
+  assert.equal((await save(remove)).error, 'forbidden')
+  lab.access.active = true
+  assert.deepEqual((await reader.read()).preferences, mine)
+  assert.deepEqual((await save(remove)).preferences, { ...empty, revision: 2 })
+  lab.revoke(); assert.equal((await save({ ...favorite, revision: 2 })).error, 'forbidden')
+  assert.ok(lab.unchanged())
+})
+
+test('Personal preferences require Gate opt-in even when configured upstream', unix, async t => {
+  const lab = await projectLab(false, false, false, false, false, null, { personal: true }); t.after(lab.close)
+  const owner = await session(lab, 'owner', personalPath)
+  assert.equal((await (await owner.post({ action: 'start', revision: 0, value: null })).json()).error, 'forbidden')
+  assert.deepEqual(lab.seen.at(-1), [personalPath, false])
+})
+
 test('Owner-only suggestions through Gate: no model access for readers, no supplied patch, exact reopen', unix, async t => {
   const { proposeProjectView } = await import('../packages/kybernos-plugin/project-view-native.mjs')
   const requests = []
@@ -41,7 +109,7 @@ test('Owner-only suggestions through Gate: no model access for readers, no suppl
       yield { type: 'text-delta', text: JSON.stringify({ name: 'Risk', mode: 5, filters: [['statut', '=', 'À risque']], sort: [['budget', -1]] }) }
     } } })
   }
-  const lab = await projectLab(true, false, false, false, false, propose); t.after(lab.close)
+  const lab = await projectLab(true, false, false, false, false, propose, { personal: true }); t.after(lab.close)
   const endpoint = '/kybernos-db/project-views'
   const owner = await session(lab, 'owner', endpoint), reader = await session(lab, 'reader', endpoint)
   const send = async (input, who = owner) => (await who.post(input)).json()
@@ -60,6 +128,16 @@ test('Owner-only suggestions through Gate: no model access for readers, no suppl
   const c = await send(ask); const saved = await send(approval(c.token))
   assert.ok(saved.id, saved.error); assert.equal((await send(approval(c.token))).ok, false)
   assert.deepEqual((await owner.read()).savedViews, [{ id: saved.id, name: 'Risk' }])
+  const before = lab.viewState()
+  const pref = await session(lab, 'owner', personalPath)
+  const choice = { action: 'start', revision: 0, value: { view: saved.id } }
+  assert.deepEqual((await send(choice, pref)).preferences.start, choice.value)
+  assert.equal((await send(choice, await session(lab, 'reader', personalPath))).error, 'invalid')
+  lab.access.allowed = false
+  assert.deepEqual((await owner.read()).preferences, { revision: 1, start: null, unavailableStart: true, favorites: [] })
+  lab.access.allowed = true
+  assert.deepEqual((await owner.read()).preferences.start, choice.value)
+  assert.deepEqual(lab.viewState(), before)
   const open = { action: 'open', id: saved.id }
   assert.deepEqual(await send(open), { ok: true, view: a.view, ids: a.ids })
   assert.equal((await send(open, reader)).ok, false); lab.revokeOwner(); assert.equal((await send(open)).ok, false)

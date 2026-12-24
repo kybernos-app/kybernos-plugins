@@ -21,19 +21,21 @@ const llm = { async * stream ({ messages, signal }) {
   yield { type: 'text-delta', text: JSON.stringify({ name: 'Projets à risque', mode: 5, filters: [['statut', '=', 'À risque']], sort: [['budget', -1]] }) }
 } }
 const propose = opts => proposeProjectView({ ...opts, selectModel: () => ({ provider: 'fixture', model: 'fixture' }), llm })
-const lab = await projectLab(true, true, true, true, true, propose)
+const lab = await projectLab(true, true, true, true, true, propose, { personal: process.argv[1] === '--personal' })
 try {
   console.log(JSON.stringify({ reader: lab.link('reader'), owner: lab.link('owner') }))
   for await (const cmd of createInterface({ input: process.stdin })) {
     if (cmd === 'quit') break
     if (cmd === 'revoke') lab.revokeOwner()
+    if (cmd === 'hide') lab.access.allowed = false
+    if (cmd === 'restore') lab.access.allowed = true
     console.log(JSON.stringify({ ...lab.viewState(), calls: calls.length, aborted: calls.filter(s => s.aborted).length }))
   }
 } finally { await lab.close() }
 '''
 
 
-def run(browser, proc, output, theme, width):
+def run(browser, proc, output, theme, width, personal=False):
     def command(cmd=None):
         if cmd:
             print(cmd, file=proc.stdin, flush=True)
@@ -63,27 +65,111 @@ def run(browser, proc, output, theme, width):
                 p.evaluate('window.scrollTo(0,0)')
                 p.screenshot(path=output / f'{theme}-{name}.png', full_page=True)
 
-        check(p, command, initial, role, shot)
+        if personal:
+            check_personal(p, command, initial, role, shot)
+        else:
+            assert not p.locator('.prjpf-select, .prjpf-only').count()
+            check(p, command, initial, role, shot)
         assert not errors, errors
         ctx.close()
 
 
 def main():
-    output = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+    personal = '--personal' in sys.argv[1:]
+    output = next((Path(arg) for arg in sys.argv[1:] if arg != '--personal'), None)
     if output:
         output.mkdir(exist_ok=True, parents=True)
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel='chrome')
         for theme, width in [('light', 1100), ('dark', 360)]:
-            with subprocess.Popen(['node', '--input-type=module', '-e', LAB], cwd=Path(__file__).resolve().parents[2],
+            with subprocess.Popen(['node', '--input-type=module', '-e', LAB, '--'] + (['--personal'] if personal else []), cwd=Path(__file__).resolve().parents[2],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
                 try:
-                    run(browser, proc, output, theme, width)
+                    run(browser, proc, output, theme, width, personal)
                     print(theme, 'OK')
                 finally:
                     if proc.poll() is None:
                         print('quit', file=proc.stdin, flush=True)
         browser.close()
+
+
+def check_personal(p, command, initial, role, shot):
+    endpoint = '**/kybernos-db/project-preferences'
+    select = '.prjpf-select'
+
+    def choose(key):
+        with p.expect_response(endpoint) as response:
+            p.select_option(select, key)
+        assert response.value.json()['ok']
+        p.wait_for_selector(select + ':enabled')
+        assert p.input_value(select) == key
+
+    assert p.input_value(select) == ''
+    p.click('.prjpf-only')
+    assert not p.locator('#content [data-id]').count()
+    p.click('.prjvw-reset')
+    stale = p.context.new_page()
+    stale.set_default_timeout(5000)
+    stale.goto(p.url)
+    stale.wait_for_selector(select)
+    p.get_by_text('Atelier Horizon', exact=True).first.click()
+    assert p.get_attribute('.prjpf-star', 'aria-pressed') == 'false'
+    p.click('.prjpf-star')
+    p.wait_for_selector('.prjpf-star[aria-pressed=true]:enabled')
+    shot(role + '-star')
+    with stale.expect_response(endpoint) as response:
+        stale.select_option(select, 'mode:cards')
+    assert response.value.json()['error'] == 'changed'
+    stale.wait_for_selector('#notices .tone-red')
+    assert stale.input_value(select) == ''
+    stale.close()
+    p.click('#back')
+    p.click('.prjpf-only')
+    assert p.locator('#content [data-id]').count() == 1
+    p.fill('#search', 'Portail')
+    assert not p.locator('#content [data-id]').count()
+    p.fill('#search', '')
+    choose('mode:cards')
+    assert p.get_attribute('[data-prjvw-mode=list]', 'aria-pressed') == 'true'
+    p.reload()
+    p.wait_for_selector('[data-prjvw-mode=cards][aria-pressed=true]')
+    p.click('.prjpf-only')
+    assert p.locator('#content [data-id]').count() == 1 and 'Atelier Horizon' in p.inner_text('#content')
+    assert p.evaluate('localStorage.length + sessionStorage.length') == 0
+    shot(role + '-favorites')
+    assert command('state') == initial
+    if role == 'reader':
+        assert not p.locator('option[value="mode:calendar"], .prjsv-ask').count()
+        return
+    choose('mode:calendar')
+    p.reload()
+    p.wait_for_selector('.prjcal-view')
+    p.click('.prjsv-ask')
+    p.fill('.prjsv-text', 'Affiche en cartes les projets à risque, par budget décroissant.')
+    p.click('.prjas-preview')
+    p.click('.prjas-confirm')
+    key = p.get_attribute('.prjsv-view', 'data-prjsv-id')
+    saved = command('state')
+    assert len(saved['views']) == len(initial['views']) + 1 and saved['records'] == initial['records']
+    p.click('.prjsv-all')
+    choose('view:' + key)
+    p.reload()
+    assert p.get_attribute('.prjsv-view', 'data-prjsv-id') == key
+    assert 'Portail partenaires' not in p.inner_text('.prjsv-view')
+    shot('opening')
+    command('hide')
+    p.reload()
+    p.wait_for_selector('[data-prjvw-mode=list][aria-pressed=true]')
+    assert p.input_value(select) == 'unavailable' and key not in p.content()
+    choose('')
+    command('restore')
+    p.reload()
+    p.wait_for_selector('[data-prjvw-mode=list][aria-pressed=true]')
+    command('revoke')
+    p.select_option(select, 'mode:cards')
+    p.wait_for_selector('body[data-phase=forbidden]')
+    assert not p.locator('.prjpf-select, .prjpf-only, [data-id]').count()
+    assert command('state') == saved
 
 
 def check(p, command, initial, role, shot):

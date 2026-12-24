@@ -214,7 +214,9 @@ export const projectReadHandler = ({ service, api, db, lookupGrant, changes = {}
       const result = readProjects({ service, api, db, actor: { id, kind, role } })
       if (!result.ok || result.published) return result
       const assignments = changes.assignment?.options(id)
-      return { ...result, ...(assignments ? { assignments } : {}), ...changes.edit?.capabilities(id), ...changes.views?.capabilities(id) }
+      const views = changes.views?.capabilities(id)
+      const preferences = changes.preferences?.capabilities({ id, kind, role }, result, views?.savedViews)
+      return { ...result, ...(assignments ? { assignments } : {}), ...changes.edit?.capabilities(id), ...views, ...preferences }
     } catch { return denied }
   },
 })
@@ -227,6 +229,10 @@ export const projectChangeHandler = (key, door, enabled) => handlerFor({
     if (req.headers['content-type'].split(';')[0].trim().toLowerCase() !== 'application/json') return { ok: false, error: 'invalid' }
     const exact = (...keys) => Object.keys(input).length === keys.length + 1 && keys.every(k => Object.hasOwn(input, k))
     const { action, field, id, person, token, confirm, object, op, values } = input
+    if (key === 'preferences') {
+      if ((action === 'favorite' && exact('id', 'value', 'revision')) || (action === 'start' && exact('value', 'revision'))) return door.change(actor, input)
+      return { ok: false, error: 'invalid' }
+    }
     if (key === 'views' && action === 'open' && exact('id')) return door.open({ actor, id })
     if (key === 'views' && action === 'preview' && exact('text')) {
       const controller = new AbortController()

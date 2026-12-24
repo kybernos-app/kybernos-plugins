@@ -6,6 +6,7 @@
 // With `hints`, a form also shows what the declared rules say about its fields. They are advice only: they send nothing, change nothing and never prevent a preview.
 // With `viewSuggestions` and `savedViews`, the person may also ask Kaby for a new view of the projects, previewed then confirmed the same way (POST /kybernos-db/project-views), and open the saved ones.
 // An open view shows the columns and the order given by the server: the search, the filters and the sort of the page never apply to it.
+// With `preferences`, the person may mark projects as favorites and choose what the page shows first, for themselves only (POST /kybernos-db/project-preferences). Such a choice is saved at once, without a preview: it changes no project and no view.
 // The calendar places the tasks of the projects listed on their due date, a civil day that no time zone moves. It is offered only when that field was received, and never uses the dates of a project.
 //
 // A field absent from a record is a field the person may not see or that has no value: its label is not shown either. No total and no cost is computed, and no currency is assumed.
@@ -17,6 +18,7 @@ const ENDPOINT = '/kybernos-db/projects'
 const ASSIGN_ENDPOINT = '/kybernos-db/project-assignment'
 const EDIT_ENDPOINT = '/kybernos-db/project-edit'
 const VIEW_ENDPOINT = '/kybernos-db/project-views'
+const PREFERENCES_ENDPOINT = '/kybernos-db/project-preferences'
 const TIMEOUT_MS = 20000
 /** Kaby has to think before a view can be previewed. The person can stop it at any time. */
 const SUGGEST_TIMEOUT_MS = 35000
@@ -158,6 +160,20 @@ const TEXT = {
         other: 'The request was not accepted.',
       },
     },
+    prefs: {
+      star: 'Favorite', only: 'My favorites', start: 'My view at startup', saving: 'Saving your choice…',
+      mine: 'Only you see this choice. The shared default stays the same.',
+      views: 'Saved views', missingView: 'Saved view (not available)', missing: (label) => `${label} (not available)`,
+      added: 'Added to your favorites.', removed: 'Removed from your favorites.', started: 'Startup view saved.',
+      noFavorites: ['No favorites', 'None of the projects received is among your favorites. Open a project and use its star to add it.'],
+      notSaved: 'Choice not saved',
+      reasons: {
+        forbidden: 'Your session does not allow it.',
+        changed: 'Your preferences changed in the meantime. The page was read again: make your choice again if it is still needed.',
+        invalid: 'The project or the view is no longer available, or the choice was not accepted. The page was read again.',
+      },
+      unknown: ['Result unknown', 'No clear answer came back: your choice may have been saved. The page was read again, check it before you start over.'],
+    },
     errors: {
       forbidden: ['Access denied', 'Your session does not give access to projects. Check that you are signed in.'],
       unavailable: ['Projects unavailable', 'The project base is not available right now.'],
@@ -258,6 +274,20 @@ const TEXT = {
         other: 'La demande n’a pas été acceptée.',
       },
     },
+    prefs: {
+      star: 'Favori', only: 'Mes favoris', start: 'Mon affichage au démarrage', saving: 'Enregistrement de ton choix…',
+      mine: 'Ce choix ne change pas la vue par défaut des autres.',
+      views: 'Vues enregistrées', missingView: 'Vue enregistrée (indisponible)', missing: (label) => `${label} (indisponible)`,
+      added: 'Ajouté à tes favoris.', removed: 'Retiré de tes favoris.', started: 'Affichage au démarrage enregistré.',
+      noFavorites: ['Aucun favori', 'Aucun des projets reçus n’est dans tes favoris. Ouvre un projet et utilise son étoile pour l’ajouter.'],
+      notSaved: 'Choix non enregistré',
+      reasons: {
+        forbidden: 'Ta session ne le permet pas.',
+        changed: 'Tes préférences ont changé entre-temps. La page a été relue : refais ton choix s’il est toujours utile.',
+        invalid: 'Le projet ou la vue n’est plus disponible, ou le choix n’a pas été accepté. La page a été relue.',
+      },
+      unknown: ['Résultat inconnu', 'Aucune réponse claire n’est revenue : ton choix a peut-être été enregistré. La page a été relue, vérifie-le avant de recommencer.'],
+    },
     errors: {
       forbidden: ['Accès refusé', 'Ta session ne donne pas accès aux projets. Vérifie que tu es connecté.'],
       unavailable: ['Projets indisponibles', 'La base des projets n’est pas disponible pour le moment.'],
@@ -305,7 +335,7 @@ const ui = Object.fromEntries(['back', 'back-label', 'title', 'count', 'refresh'
 
 /** 'idle' (page left), 'loading', 'ready', or the name of a refusal in `t.errors`. */
 let phase = 'idle'
-/** `{ projects, tasks, truncated, published, assignments, edits, customers, hints, views }` while `phase` is 'ready', else null. `assignments` is null when nobody can be assigned, `customers` when no customer can be chosen, `views` when no view can be asked for nor opened, each of `hints` when its form has no rule, and the lists of `edits` are empty when nothing can be edited. */
+/** `{ projects, tasks, truncated, published, assignments, edits, customers, hints, views, preferences }` while `phase` is 'ready', else null. `assignments` is null when nobody can be assigned, `customers` when no customer can be chosen, `views` when no view can be asked for nor opened, `preferences` when the person has none to set, each of `hints` when its form has no rule, and the lists of `edits` are empty when nothing can be edited. */
 let data = null
 /** The saved view that is open, `{ id, view, ids }`, or null for all the projects. It only goes with the `data` it was opened on. */
 let shown = null
@@ -318,8 +348,12 @@ let mode = 'list'
 let month = null
 /** The id of the task the open project was reached from, in the calendar, or null. */
 let origin = null
-/** The value chosen for each of FILTERS and the `sort`, one of SORTS. Empty when nothing is chosen. */
+/** The value chosen for each of FILTERS and the `sort`, one of SORTS, empty when nothing is chosen, and whether only the `favorites` are listed. */
 let filters = noFilters()
+/** Whether the startup view was applied, or there was none: it is only for the first projects received after the page is opened. */
+let started = false
+/** The preference being saved, as it was asked for, or null. There is one at a time, and never together with a `change`. */
+let saving = null
 /** The number of the latest request: an answer that carries another one is too late, and ignored. */
 let ticket = 0
 let controller = null
@@ -377,10 +411,24 @@ function acceptViews (suggestions, value) {
   return value.map(({ id, name }) => ({ id, name }))
 }
 
+/** What the page shows first: null for the list, `{ mode }` or `{ view }`. */
+function isStart (value) {
+  if (value === null) return true
+  if (!isPlain(value) || Object.keys(value).length !== 1) return false
+  return MODES.includes(value.mode) || (typeof value.view === 'string' && !isBlank(value.view))
+}
+
+/** The person's own preferences, `{ revision, favorites, start }`, or null, which offers none: absent, or not in the expected shape. A startup view that cannot be opened is kept, so that the person can see it and choose another one. */
+function acceptPreferences (value) {
+  if (!isPlain(value) || !Number.isSafeInteger(value.revision) || value.revision < 0 || !isStart(value.start)) return null
+  if (!Array.isArray(value.favorites) || !value.favorites.every((id) => typeof id === 'string' && !isBlank(id))) return null
+  return { revision: value.revision, favorites: new Set(value.favorites), start: value.start, unavailableStart: value.unavailableStart === true }
+}
+
 /** The answer cut down to what the page knows, or null when it does not have the expected shape: a wrong answer is never shown in part. */
-function accept ({ projects, tasks, truncated, published, assignments, edits, customers, hints, viewSuggestions, savedViews }) {
+function accept ({ projects, tasks, truncated, published, assignments, edits, customers, hints, viewSuggestions, savedViews, preferences }) {
   if (!isRows(projects) || !(tasks === null || isRows(tasks)) || typeof truncated !== 'boolean' || typeof published !== 'boolean') return null
-  return { projects: projects.map((p) => pick(p, PROJECT_KEYS)), tasks: tasks && tasks.map((r) => pick(r, TASK_KEYS)), truncated, published, assignments: acceptAssignments(assignments), edits: acceptEdits(edits), customers: acceptCustomers(customers), hints: acceptHints(hints), views: acceptViews(viewSuggestions, savedViews) }
+  return { projects: projects.map((p) => pick(p, PROJECT_KEYS)), tasks: tasks && tasks.map((r) => pick(r, TASK_KEYS)), truncated, published, assignments: acceptAssignments(assignments), edits: acceptEdits(edits), customers: acceptCustomers(customers), hints: acceptHints(hints), views: acceptViews(viewSuggestions, savedViews), preferences: acceptPreferences(preferences) }
 }
 
 /** A view and its projects, `{ view, ids }`, or null when anything in it could not be shown exactly as the server means it. */
@@ -414,12 +462,13 @@ function drop () {
   letGo()
   controller?.abort()
   controller = null
+  saving = null
   data = null
   shown = null
 }
 
 function noFilters () {
-  return { status: '', health: '', sort: '' }
+  return { status: '', health: '', sort: '', favorites: false }
 }
 
 /** Forgets the search, the filters and the sort. */
@@ -483,9 +532,18 @@ function trimFilters () {
   if (!hasDueDates()) leaveCalendar()
   for (const key of FILTERS) if (choicesOf(key).length === 0) filters[key] = ''
   if (!sortsOf().includes(filters.sort)) filters.sort = ''
+  if (data.preferences === null) filters.favorites = false
 }
 
-/** Reads everything again, then opens a saved view if its id is given. `said` is what the page then says about the change that led here. */
+/** Says that a view could not be opened, without losing what the page had to say about a preference. */
+function notOpened (said, error) {
+  if (said === null) return ['gold', [t.suggest.notOpened, reasonOf(error)]]
+  if (said[1] === t.suggest.saved) return ['gold', [t.suggest.savedNotOpened, reasonOf(error)]]
+  const [tone, [title, text]] = said
+  return [tone, [title, `${text} ${t.suggest.notOpened}${t.suggest.colon}${reasonOf(error)}`]]
+}
+
+/** Reads everything again, then opens a saved view if its id is given. `said` is what the page then says about the change that led here. The first time, the person's startup view is the one that opens. */
 async function load (said = null, viewId = null) {
   drop()
   if (viewId !== null) clearFilters()
@@ -497,6 +555,12 @@ async function load (said = null, viewId = null) {
   render()
   let outcome = await readProjects(current)
   if (mine !== ticket) return
+  let start = null
+  if (!outcome.error && !started) {
+    started = true
+    start = outcome.data.preferences?.start ?? null
+    viewId ??= start?.view ?? null
+  }
   let opened = null
   if (!outcome.error && viewId !== null) {
     opened = await readView(viewId, outcome.data, current)
@@ -512,8 +576,10 @@ async function load (said = null, viewId = null) {
     data = outcome.data
     phase = 'ready'
     if (!data.projects.some((p) => p.id === selected)) selected = origin = null
+    // before trimFilters, which brings the list back when the calendar cannot be offered
+    mode = start?.mode ?? mode
     trimFilters()
-    if (opened?.error) flash = ['gold', [said === null ? t.suggest.notOpened : t.suggest.savedNotOpened, reasonOf(opened.error)]]
+    if (opened?.error) flash = notOpened(said, opened.error)
     else shown = opened
   }
   render()
@@ -529,10 +595,10 @@ const EDIT = { endpoint: EDIT_ENDPOINT, words: { ...t.assign, ...t.edit }, reque
 const VIEW = { endpoint: VIEW_ENDPOINT, timeout: SUGGEST_TIMEOUT_MS, words: { ...t.assign, ...t.suggest }, done: (asked, body) => typeof body.id === 'string' && !isBlank(body.id), form: viewForm, diff: viewDiff, opener: () => ui.tools.querySelector('.prjsv-ask') }
 
 const isBusy = () => change !== null && change.step !== 'pick' && change.step !== 'preview'
-/** While a confirmed change is being saved, leaving the detail or refreshing would hide its result. */
-const isSaving = () => change?.step === 'confirming'
+/** While a confirmed change or a preference is being saved, leaving the detail or refreshing would hide its result. */
+const isSaving = () => change?.step === 'confirming' || saving !== null
 /** Nothing else can be opened over a request under way, nor over a form, which would lose what was typed. */
-const isHeld = () => isBusy() || change?.kind === EDIT || change?.kind === VIEW
+const isHeld = () => isBusy() || saving !== null || change?.kind === EDIT || change?.kind === VIEW
 
 const send = async (endpoint, body, options) => fetch(endpoint, { method: 'POST', mode: 'same-origin', cache: 'no-store', credentials: 'same-origin', redirect: 'error', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify(body), ...options })
 
@@ -909,6 +975,53 @@ function showAll () {
   ui.tools.querySelector('.prjsv-select')?.focus()
 }
 
+// ── Preferences: the favorites and the startup view of this person ──
+
+const isFavorite = (project) => data.preferences !== null && data.preferences.favorites.has(project.id)
+/** The option of the startup select: '' for the list, which is also what the page shows without any choice. */
+const startKey = (start) => start === null || start.mode === 'list' ? '' : start.view === undefined ? `mode:${start.mode}` : `view:${start.view}`
+/** Whether the answer holds what was asked for. */
+const isKept = ({ favorites, start }, { action, id, value }) => action === 'favorite' ? favorites.has(id) === value : startKey(start) === startKey(value)
+
+/** Shows the preferences as they are now. The control used is drawn again, and keeps the focus unless the person has moved on. */
+function showPreferences (said, action) {
+  render()
+  ui.live.textContent = said
+  if (document.activeElement === document.body) (ui.main.querySelector(action === 'favorite' ? '.prjpf-star' : '.prjpf-select') ?? ui.title).focus({ preventScroll: true })
+}
+
+/** Saves one preference, `{ action, id, value }` or `{ action, value }`, with a single request. Without a clear agreement, the page is read again, rights included. */
+async function savePreference (request, said) {
+  if (phase !== 'ready' || data.preferences === null || saving !== null || change !== null) return
+  const mine = ticket
+  const current = new AbortController()
+  controller = current
+  saving = request
+  flash = null
+  showPreferences(t.prefs.saving, request.action)
+  const timer = setTimeout(() => current.abort(), TIMEOUT_MS)
+  let kept = null
+  let error = ''
+  try {
+    const response = await send(PREFERENCES_ENDPOINT, { ...request, revision: data.preferences.revision }, { signal: current.signal })
+    let body = null
+    try { body = await response.json() } catch { /* no JSON: the status decides */ }
+    if (response.ok && body?.ok === true) kept = acceptPreferences(body.preferences)
+    else error = errorOf(response, body)
+  } catch { /* no answer: nobody knows what was saved */ } finally {
+    clearTimeout(timer)
+  }
+  if (mine !== ticket) return
+  controller = null
+  saving = null
+  if (kept === null || !isKept(kept, request)) {
+    const refused = Object.hasOwn(t.prefs.reasons, error)
+    return reread(refused ? ['red', [t.prefs.notSaved, t.prefs.reasons[error]]] : ['gold', t.prefs.unknown], shown?.id ?? null)
+  }
+  data.preferences = kept
+  showPreferences(said, request.action)
+}
+
 // ── Values ──
 
 const has = (record, key) => Object.hasOwn(record.values, key)
@@ -952,6 +1065,17 @@ function icon (name) {
   svg.setAttribute('aria-hidden', 'true')
   use.setAttribute('href', `#i-${name}`)
   svg.append(use)
+  return svg
+}
+
+/** Drawn here, since the page has no symbol for it. The style fills it when its button is pressed. */
+function starIcon () {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  svg.setAttribute('aria-hidden', 'true')
+  svg.setAttribute('viewBox', '0 0 24 24')
+  path.setAttribute('d', 'M12 3L14.8 8.7L21 9.6L16.5 14L17.6 20.2L12 17.3L6.4 20.2L7.5 14L3 9.6L9.2 8.7Z')
+  svg.append(path)
   return svg
 }
 
@@ -1027,8 +1151,8 @@ function sorted (projects) {
   return [...known, ...projects.filter((p) => sortValue(p, key) === null)]
 }
 
-const isFiltered = () => FILTERS.some((key) => filters[key] !== '')
-const passes = (project) => FILTERS.every((key) => filters[key] === '' || (!isBlank(project.values[key]) && choice(project.values[key]).label === choice(filters[key]).label))
+const isFiltered = () => filters.favorites || FILTERS.some((key) => filters[key] !== '')
+const passes = (project) => (!filters.favorites || isFavorite(project)) && FILTERS.every((key) => filters[key] === '' || (!isBlank(project.values[key]) && choice(project.values[key]).label === choice(filters[key]).label))
 
 /** Shows the list again after a search, a filter or another view. The bar stays in place, and so does the focus. */
 function relist () {
@@ -1055,6 +1179,17 @@ function pickNode (key, label, choices) {
   return el('label', { class: 'prjvw-pick' }, el('span', null, label), select)
 }
 
+/** Lists the favorites only, in a list to spread: empty when the person has no preferences here. */
+function favoritesFilter () {
+  if (data.preferences === null) return []
+  const node = el('button', { type: 'button', class: 'plain prjpf-only' }, starIcon(), t.prefs.only)
+  node.addEventListener('click', () => {
+    filters.favorites = !filters.favorites
+    relist()
+  })
+  return [node]
+}
+
 /** The view, the filters, the sort and the way back. A field that is not received has no control. */
 function viewBar () {
   const modes = MODES.filter((name) => name !== 'calendar' || hasDueDates()).map((name) => {
@@ -1070,12 +1205,13 @@ function viewBar () {
   if (sorts.length > 0) picks.push(pickNode('sort', t.view.sort, [[t.view.received, ''], ...sorts.map((key) => [t.view.sorts[key], key])]))
   const reset = el('button', { type: 'button', class: 'plain prjvw-reset', 'aria-label': t.view.resetLabel }, t.view.reset)
   reset.addEventListener('click', resetView)
-  return el('div', { class: 'prjvw-bar' }, el('div', { class: 'prjvw-modes', role: 'group', 'aria-label': t.view.label }, ...modes), ...picks, reset)
+  return el('div', { class: 'prjvw-bar' }, el('div', { class: 'prjvw-modes', role: 'group', 'aria-label': t.view.label }, ...modes), ...picks, ...favoritesFilter(), reset)
 }
 
 /** Says in the bar which view is shown, and whether there is something to reset. */
 function markBar () {
   for (const node of ui.tools.querySelectorAll('.prjvw-mode')) node.setAttribute('aria-pressed', String(node.dataset.prjvwMode === mode))
+  ui.tools.querySelector('.prjpf-only')?.setAttribute('aria-pressed', String(filters.favorites))
   ui.tools.querySelector('.prjvw-reset').disabled = query === '' && filters.sort === '' && !isFiltered()
 }
 
@@ -1151,6 +1287,7 @@ function listView () {
   ui.count.textContent = found.length === total ? String(total) : `${found.length} / ${total}`
   ui.live.textContent = t.count(found.length)
   if (total === 0) return message(t.none)
+  if (filters.favorites && !data.projects.some(isFavorite)) return message(t.prefs.noFavorites)
   if (found.length === 0) return message(isFiltered() ? t.noMatchFiltered : t.noMatch)
   if (mode === 'cards') return cardsOf(found, CARD, t.title)
   if (mode === 'calendar') return calendarView(found)
@@ -1292,12 +1429,32 @@ function calendarView (projects) {
 function savedBar () {
   const children = []
   if (data.views.length > 0) {
-    const select = el('select', { class: 'prjvw-select prjsv-select', autocomplete: 'off' }, el('option', { value: '' }, t.suggest.all), ...data.views.map((v) => el('option', { value: v.id }, v.name)))
+    // opening a view reads the page again, which would hide the result of what is being saved
+    const select = el('select', { class: 'prjvw-select prjsv-select', autocomplete: 'off', ...(isSaving() ? { disabled: '' } : {}) }, el('option', { value: '' }, t.suggest.all), ...data.views.map((v) => el('option', { value: v.id }, v.name)))
     select.value = shown?.id ?? ''
     select.addEventListener('change', () => select.value === '' ? showAll() : reread(null, select.value))
     children.push(el('label', { class: 'prjvw-pick prjsv-pick' }, el('span', null, t.suggest.pick), select))
   }
   return el('div', { class: 'prjsv-bar' }, ...children, button(t.suggest.open, 'prjsv-ask', startView, isHeld()))
+}
+
+/** What the page shows this person first. It says nothing of what is shown now, and does not change it. */
+function startBar () {
+  const current = data.preferences.unavailableStart ? 'unavailable' : startKey(data.preferences.start)
+  const option = (value, label) => el('option', { value }, label)
+  const modes = [option('', t.view.list), option('mode:cards', t.view.cards), ...(hasDueDates() ? [option('mode:calendar', t.view.calendar)] : [])]
+  const views = (data.views ?? []).map((v) => option(`view:${v.id}`, v.name))
+  // the choice saved stays shown when it is not available, but it cannot be chosen again
+  const known = [...modes, ...views].some((node) => node.value === current)
+  const missing = known ? [] : [el('option', { value: current, disabled: '' }, current === 'mode:calendar' ? t.prefs.missing(t.view.calendar) : t.prefs.missingView)]
+  const select = el('select', { class: 'prjpf-select', autocomplete: 'off', 'aria-describedby': 'prjpf-mine', ...(isSaving() ? { disabled: '' } : {}) },
+    ...missing, ...modes, ...(views.length ? [el('optgroup', { label: t.prefs.views }, ...views)] : []))
+  select.value = current
+  select.addEventListener('change', () => {
+    const [kind, rest] = [select.value.slice(0, 4), select.value.slice(5)]
+    savePreference({ action: 'start', value: select.value === '' ? null : { [kind]: rest } }, t.prefs.started)
+  })
+  return el('div', { class: 'prjpf-bar' }, el('label', { class: 'prjvw-pick prjpf-start' }, el('span', null, t.prefs.start), select), el('small', { id: 'prjpf-mine' }, t.prefs.mine))
 }
 
 const inOrder = (ids) => {
@@ -1600,6 +1757,20 @@ function tasksOf (project) {
   return [heading(`${t.tasks} · ${tasks.length}${data.truncated ? '+' : ''}`), el('ul', { class: 'related', 'data-tasks': 'list' }, ...tasks.map(taskItem))]
 }
 
+/** The star of the open project, in a list to spread: empty when the person has no preferences here. */
+function starNode (project) {
+  if (data.preferences === null) return []
+  const pressed = isFavorite(project)
+  // not `disabled`, which would lose the focus while it is being saved
+  const node = el('button', { type: 'button', class: 'plain prjpf-star', 'aria-pressed': String(pressed), 'aria-disabled': String(saving !== null || change !== null), 'aria-label': t.edit.openLabel(t.prefs.star, titleOf(project)) }, starIcon(), t.prefs.star)
+  node.addEventListener('click', (event) => {
+    // the second click of a double click would undo the first
+    if (event.detail > 1) return
+    savePreference({ action: 'favorite', id: project.id, value: !pressed }, pressed ? t.prefs.removed : t.prefs.added)
+  })
+  return [node]
+}
+
 function detailView (project) {
   const labelOf = (key) => key === 'customer' && !isBlank(customerName(project.values.customer)) ? t.edit.fields.customer : t.fields[key]
   const pair = (key, className, big) => el('div', { class: className, 'data-field': key }, el('dt', null, labelOf(key)), el('dd', big ? { class: 'big' } : null, valueNode(project, key)))
@@ -1607,11 +1778,11 @@ function detailView (project) {
   const assigned = (key) => el('div', { class: 'chunk', 'data-field': key }, el('dt', null, t.assign.fields[key]), el('dd', null, assignNode(project, key)))
   const info = INFO.filter((key) => shows(project, key)).map((key) => key === 'responsible' && canAssign(project, key) ? assigned(key) : pair(key, 'chunk', false))
   const identity = el('div', { class: 'chunk', 'data-field': 'id' }, el('dt', null, t.fields.id), el('dd', null, project.id))
-  const opener = editOpener('project', 'update', project)
+  const actions = [...starNode(project), ...editOpener('project', 'update', project)]
   // the form takes the place of the values it changes
   const top = isEditing('project', 'update', project.id)
     ? [editPanel()]
-    : [...(opener.length ? [el('div', { class: 'prjed-bar' }, ...opener)] : []), ...(facts.length ? [el('dl', { class: 'facts' }, ...facts)] : [])]
+    : [...(actions.length ? [el('div', { class: 'prjed-bar' }, ...actions)] : []), ...(facts.length ? [el('dl', { class: 'facts' }, ...facts)] : [])]
   const body = el('div', null, ...top, el('section', { class: 'section' }, ...tasksOf(project)))
   return el('div', { class: 'detail' }, body, el('dl', { class: 'info' }, ...info, identity))
 }
@@ -1639,13 +1810,14 @@ function render () {
   ui.count.hidden = !listed
   ui.count.textContent = ''
   ui.search.parentElement.hidden = !all || data.projects.length === 0
-  for (const node of ui.tools.querySelectorAll('.prjed-open, .prjvw-bar, .prjsv-bar')) node.remove()
+  for (const node of ui.tools.querySelectorAll('.prjed-open, .prjvw-bar, .prjsv-bar, .prjpf-bar')) node.remove()
   ui.tools.append(...opener)
   if (all && data.projects.length > 0) {
     ui.tools.append(viewBar())
     markBar()
   }
   if (listed && data.views !== null) ui.tools.append(savedBar())
+  if (listed && data.preferences !== null && data.projects.length > 0) ui.tools.append(startBar())
   ui.tools.hidden = !listed || (data.projects.length === 0 && opener.length === 0 && data.views === null)
   ui.live.textContent = ''
   ui.notices.replaceChildren(...(flash && phase !== 'loading' && phase !== 'idle' ? [notice(...flash)] : []), ...(ready && data.published ? [notice('blue', t.mirror)] : []), ...(ready && data.truncated ? [notice('gold', t.truncated)] : []))
@@ -1685,6 +1857,7 @@ ui.search.addEventListener('input', () => {
 // the browser may keep a page it leaves whole in memory: it is emptied first, and asks again if it comes back
 window.addEventListener('pagehide', () => {
   forget()
+  started = false
   flash = null
   phase = 'idle'
   render()

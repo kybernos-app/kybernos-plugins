@@ -275,6 +275,33 @@ main {
   font-size: 13px;
 }
 
+/* ── What is this person's own: the star of a project, the favorites only, the view at startup ── */
+:where([data-project-view]) .prjpf-star svg,
+:where([data-project-view]) .prjpf-only svg {
+  color: var(--mut);
+}
+
+:where([data-project-view]) .prjpf-star[aria-pressed='true'],
+:where([data-project-view]) .prjpf-only[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--gold);
+  font-weight: 600;
+}
+
+:where([data-project-view]) .prjpf-star[aria-pressed='true'] svg,
+:where([data-project-view]) .prjpf-only[aria-pressed='true'] svg {
+  color: var(--gold);
+  fill: currentColor;
+}
+
+:where([data-project-view]) .prjpf-bar {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  min-width: 0;
+}
+
 /* ── Tones, tags, progress ── */
 .tone-blue {
   --tone: var(--blue);
@@ -821,6 +848,7 @@ h2 {
 
 .prjas-select,
 .prjed-input,
+.prjpf-select,
 .prjvw-select {
   width: 100%;
   min-width: 0;
@@ -834,6 +862,7 @@ h2 {
   text-overflow: ellipsis;
 }
 
+.prjpf-select,
 .prjvw-select {
   width: auto;
   max-width: 220px;
@@ -886,6 +915,8 @@ h2 {
 .prjas-button:disabled,
 .prjas-select:disabled,
 .prjed-input:disabled,
+.prjpf-select:disabled,
+.prjvw-select:disabled,
 .prjvw-reset:disabled {
   opacity: 0.5;
   cursor: default;
@@ -894,7 +925,9 @@ h2 {
 /* ── Forms: the buttons that open them, their fields, then the preview field by field. The panel is the one above. ── */
 .prjed-bar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: 8px;
   margin-bottom: 12px;
 }
 
@@ -1178,6 +1211,7 @@ h2 {
   :where([data-project-view]) .search input,
   .prjas-select,
   .prjed-input,
+  .prjpf-select,
   .prjvw-select,
   :where([data-project-view]) .prjsv-text {
     font-size: 16px;
@@ -1185,6 +1219,7 @@ h2 {
 
   .prjas-select,
   .prjed-input,
+  .prjpf-select,
   .prjvw-select {
     height: 42px;
   }
@@ -1214,13 +1249,29 @@ h2 {
     flex-basis: 200px;
   }
 
+  .prjvw-bar:has(.prjpf-only) .prjvw-pick:has([data-prjvw-filter='sort']) {
+    flex-basis: 100%;
+  }
+
+  .prjpf-only,
+  .prjpf-only + .prjvw-reset {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .prjpf-select,
   .prjvw-select {
     width: 100%;
     max-width: none;
   }
 
+  .prjpf-only,
   .prjvw-reset {
     min-height: 42px;
+  }
+
+  :where([data-project-view]) .prjpf-start {
+    flex: 1 0 100%;
   }
 
   /* the saved views on one line, the button under them */

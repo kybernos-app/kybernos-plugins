@@ -67,6 +67,16 @@ The calendar is a local presentation of loaded tasks of matching projects, not a
 
 Run `python3 scripts/recette/project-calendar.py` with Playwright and installed Chrome. The optional argument is an untracked screenshot directory. Boundary dates and partial responses are browser fixtures; the reader's hidden deadline and the owner's revoked access go through Gate.
 
+## Personal favorites and opening view
+
+Optional `projectRead.preferences` needs `space`, `isPublished`, `lookupGrant` and `store`. Use `projectPreferenceStore(sql)` from `modules/project-preferences.mjs` with a dedicated synchronous SQLite connection under host control. Keep the file private, outside business snapshots, published data and served directories. The host owns permissions, retention, backups and closing the connection. Do not reuse person identifiers. No store or grant is inferred. An exact synchronous grant `{db,space,id,kind,role,status:'active',preferences:true}` must match the independent read policy. This gives no right to change business data, edit shared views or invoke AI. A reader can opt into a personal preference without a business write grant.
+
+The Project GET optionally includes `preferences:{revision,favorites,start}`. POST `/kybernos-db/project-preferences` with `{action:'favorite',id,value:boolean,revision}` or `{action:'start',value,revision}`. Start is null (standard list), `{mode:'list'|'cards'|'calendar'}` or `{view:id}` for a currently offered saved view. An explicit personal choice saves immediately; it is not an approval for any other change. A stale revision must be reloaded, not retried. Each write checks current access, then uses a single conditional SQLite statement scoped to space, base, identity kind and person. The database and external rights service do not share a transaction.
+
+Only loaded projects can be selected. A maximum of 500 favorites is stored, including any no longer visible. Inaccessible IDs stay private and are omitted from responses; they can reappear when access returns. An unavailable start falls back to the list without rewriting the preference. Saved views still use the authorized open path. Neither the shared view star nor its definition changes. No preference tracking or automatic adoption is enabled.
+
+When the saved choice is unavailable, the response includes `start:null, unavailableStart:true` without its identifier. The person can explicitly replace it with the list. Run `python3 scripts/recette/project-views.py --personal` to exercise this, stale tabs, reader isolation and a simulated suggestion on a disposable base.
+
 ## Verification
 
 For UI checks run `python3 scripts/recette/project-forms.py` with Playwright and installed Chrome. Optionally pass an untracked screenshot directory.

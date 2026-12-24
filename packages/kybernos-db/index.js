@@ -41,6 +41,7 @@ import { mountRoutes, projectReadHandler, projectChangeHandler, projectViewRoute
 import { makeProjectAssign } from './modules/project-assign.mjs'
 import { makeProjectEdit } from './modules/project-edit.mjs'
 import { projectViewSession } from './modules/project-views.mjs'
+import { projectPreferences } from './modules/project-preferences.mjs'
 import { projectGrants } from './modules/project-grants.mjs'
 import { isUlid } from './core/index.mjs'
 import { seedSkills } from './seed-skills.mjs'
@@ -334,7 +335,7 @@ export function apply (ctx, options = {}) {
           if (!ports || !['lookupGrant', 'isPublished', ...required].every(k => typeof ports[k] === 'function')) return
           let writable = false
           const door = make({ service, api, db, space: ports.space, lookupMember: ports.lookupMember, listPeople: ports.listPeople, isPublished: ports.isPublished,
-            listCustomers: ports.listCustomers, propose: ports.propose,
+            listCustomers: ports.listCustomers, propose: ports.propose, store: ports.store, views: changes.views,
             lookupGrant (q) {
               if (!enabled || !writable) return null
               const read = lookup(q)
@@ -359,6 +360,8 @@ export function apply (ctx, options = {}) {
           mountChange('assignment', makeProjectAssign, ['lookupMember', 'listPeople'])
           mountChange('edit', makeProjectEdit, [])
           mountChange('views', projectViewSession, ['propose'])
+          const store = options.projectRead.preferences?.store
+          if (typeof store?.load === 'function' && typeof store?.replace === 'function') mountChange('preferences', projectPreferences, [])
           if (options.projectRead.view === true) {
             for (const route of projectViewRoutes(() => enabled)) {
               const remove = server.register(route)
