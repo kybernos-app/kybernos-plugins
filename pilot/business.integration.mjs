@@ -11,35 +11,55 @@ import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 
 // Chrome requests travel over private pipes to the test API. No listener or real mailbox.
-async function inviteFromConsole (h, owner, workspace, emails) {
+async function ownerConsole (h, owner, workspace, emails, removal) {
   const child = spawn('python3', ['-B', join(import.meta.dirname, 'business_owner.py')], {
     env: { HOME: process.env.HOME, PATH: process.env.PATH, TMPDIR: tmpdir(), TRIAL_SHOTS: process.env.TRIAL_SHOTS || '' },
     stdio: ['pipe', 'pipe', 'ignore'], timeout: 30000
   })
   const done = once(child, 'close')
   const sent = []
+  let cancelled = false
+  let deleted = false
   const send = data => child.stdin.write(JSON.stringify(data) + '\n')
   try {
-    send({ origin: ORIGIN, cookie: owner.cookie, workspace, emails })
+    send({ origin: ORIGIN, cookie: owner.cookie, workspace, emails, remove: Boolean(removal) })
     for await (const line of createInterface({ input: child.stdout })) {
       if (/^error \w+ [0-9 ]+$/.test(line)) throw Error('Owner ' + line)
+      if (line === 'cancelled') {
+        assert.ok(removal && !cancelled && !deleted)
+        await removal.verifyCancellation()
+        cancelled = true
+        send('verified')
+        continue
+      }
       const { method, path, cookie, origin, body } = JSON.parse(line)
       if (method === 'POST') {
+        assert.ok(!removal)
         assert.equal(path, `/v1/workspaces/${workspace}/invitations`)
         assert.equal(origin, ORIGIN)
         const { email, role } = JSON.parse(body)
         assert.equal(role, 'member')
         assert.equal(email, emails[sent.length])
         sent.push(email)
+      } else if (method === 'DELETE') {
+        assert.ok(removal && cancelled && !deleted)
+        assert.equal(path, `/v1/workspaces/${workspace}/members/${removal.id}`)
+        assert.equal(origin, ORIGIN)
+        deleted = true
       } else assert.equal(method, 'GET')
       assert.ok(/^\/(?:account\?|v1\/|api\/auth\/|favicon|\.well-known\/kybernos-server\.json$|art\/)/.test(path), 'Unexpected route ' + path.split('?')[0].replace(/[^a-z/.-]/gi, '_').slice(0, 40))
       const r = await h.call(method, path, { cookie, body, headers: { origin: origin || '' } })
       if (method === 'POST') assert.equal(r.status, 201)
+      if (method === 'DELETE') {
+        assert.equal(r.status, 204)
+        removal.started = performance.now()
+      }
       const headers = Object.fromEntries([...r.headers].filter(([key]) => ['content-type', 'content-security-policy'].includes(key)))
       send({ status: r.status, headers, body: Buffer.from(await r.arrayBuffer()).toString('base64') })
     }
     assert.equal((await done)[0], 0)
-    assert.deepEqual(sent, emails)
+    assert.equal(deleted, Boolean(removal))
+    assert.deepEqual(sent, removal ? [] : emails)
   } finally {
     child.stdin.end()
     if (child.exitCode === null && !child.signalCode) child.kill()
@@ -96,7 +116,8 @@ test('paired devices join and open distinct Kaby histories on one Business compu
     const device = (await h.pairDevice(owner)).token
     await checkDenied({ bearer: device }, 'managed_on_web')
     const before = h.mailer.sent.length
-    await inviteFromConsole(h, owner, workspace, users.slice(1).map(u => u.email))
+    const emails = users.slice(1).map(u => u.email)
+    await ownerConsole(h, owner, workspace, emails)
     assert.equal(h.mailer.sent.length, before + 2)
     const members = []
     for (const user of users) {
@@ -128,7 +149,7 @@ test('paired devices join and open distinct Kaby histories on one Business compu
     const child = spawn('python3', ['-B', join(import.meta.dirname, 'business_browser.py'), join(process.env.HOME, '.dsh/kybernos/moteur/0.4.0-alpha.1')], {
       env: { HOME: process.env.HOME, PATH: process.env.PATH, TMPDIR: tmpdir(),
         TRIAL_REACT: process.env.TRIAL_REACT || join(import.meta.dirname, '../../../../kybernos-website/node_modules'),
-        TRIAL_SHOTS: process.env.TRIAL_SHOTS || '' }, stdio: ['pipe', 'pipe', 'ignore'], timeout: 70000
+        TRIAL_SHOTS: process.env.TRIAL_SHOTS || '' }, stdio: ['pipe', 'pipe', 'ignore'], timeout: 115000
     })
     const done = once(child, 'close')
     try {
@@ -141,8 +162,19 @@ test('paired devices join and open distinct Kaby histories on one Business compu
       await step('opened')
       assert.equal((await (await call(owner, 'GET', invites, 200)).json()).invitations.length, 0)
       assert.deepEqual(redeemed.sort(), users.map(u => u.id).sort())
-      await call(owner, 'DELETE', ws + '/members/' + bob.id, 204)
+      const removal = {
+        id: bob.id,
+        async verifyCancellation () {
+          child.stdin.write('cancelled\n')
+          await step('still-active')
+        }
+      }
+      await ownerConsole(h, owner, workspace, emails, removal)
       child.stdin.end('removed\n')
+      await step('disconnected')
+      const elapsed = Math.ceil(performance.now() - removal.started)
+      console.info('Business disconnect observed within ms:', elapsed)
+      assert.ok(elapsed <= 50000)
       await step('revoked')
       assert.equal((await done)[0], 0)
       assert.equal(fake.machines.size, 1)

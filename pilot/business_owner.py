@@ -9,6 +9,42 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 
 
+async def inspect(page, button, prefix):
+    if not os.environ.get('TRIAL_SHOTS'):
+        return
+    for width, theme in [(1120, 'light'), (360, 'dark')]:
+        await page.set_viewport_size(dict(width=width, height=800))
+        await page.emulate_media(color_scheme=theme)
+        await button.scroll_into_view_if_needed()
+        await button.evaluate('el => Promise.all(el.getAnimations().map(a => a.finished))')
+        assert await button.evaluate('el => el.getBoundingClientRect().right <= innerWidth && el.getBoundingClientRect().left >= 0')
+        with (Path(os.environ['TRIAL_SHOTS']) / f'{prefix}-{theme}.png').open('xb') as out:
+            out.write(await page.screenshot())
+
+
+async def remove_member(page, emails, lock):
+    rows = page.locator('#memberBody tr')
+    target = rows.filter(has_text=emails[0])
+    await page.locator('#seatTag').filter(has_text='3 / 3').wait_for()
+    await target.locator('[data-open]').click()
+    remove = page.locator('#drBody [data-remove]')
+    await remove.click()
+    await page.locator('#mCancel').click()
+    await page.locator('#doRm').wait_for(state='hidden')
+    assert await target.count() == 1 and await rows.count() == 3
+    async with lock:
+        print('cancelled', flush=True)
+        assert json.loads(await asyncio.to_thread(sys.stdin.readline)) == 'verified'
+    await remove.click()
+    confirm = page.locator('#doRm')
+    await confirm.wait_for()
+    await inspect(page, confirm, 'remove')
+    await confirm.click()
+    await page.locator('#seatTag').filter(has_text='2 / 3').wait_for()
+    assert await target.count() == 0 and await rows.count() == 2
+    assert await rows.filter(has_text=emails[1]).count() == 1
+
+
 async def run(data):
     origin, emails = data['origin'], data['emails']
     lock = asyncio.Lock()
@@ -39,8 +75,10 @@ async def run(data):
             response = await page.goto(origin + '/account?lang=fr&ws=' + data['workspace'] + '#plan')
             assert response.status == 200
             await page.locator('#nav-members').click()
-            await page.locator('#cMembers').filter(has_text='1').wait_for(state='attached')
+            await page.locator('#cMembers').filter(has_text='3' if data['remove'] else '1').wait_for(state='attached')
             await page.locator('#cInv').filter(has_text='0').wait_for(state='attached')
+            if data['remove']:
+                return await remove_member(page, emails, lock)
             await page.locator('#openInvite').click()
             field, send = page.locator('#emails'), page.locator('#sendInvite')
             assert await send.is_disabled()
@@ -48,14 +86,7 @@ async def run(data):
             assert await send.is_disabled() and await page.locator('#addSeats').is_visible()
             await field.fill(', '.join(emails))
             assert await send.is_enabled() and await page.locator('#invRole').input_value() == 'Member'
-            if os.environ.get('TRIAL_SHOTS'):
-                for width, theme in [(1120, 'light'), (360, 'dark')]:
-                    await page.set_viewport_size(dict(width=width, height=800))
-                    await page.emulate_media(color_scheme=theme)
-                    await send.scroll_into_view_if_needed()
-                    assert await send.evaluate('el => el.getBoundingClientRect().right <= innerWidth && el.getBoundingClientRect().left >= 0')
-                    with (Path(os.environ['TRIAL_SHOTS']) / f'owner-{theme}.png').open('xb') as out:
-                        out.write(await page.screenshot())
+            await inspect(page, send, 'owner')
             await send.click()
             for email in emails:
                 await page.locator('#invBody tr').filter(has_text=email).wait_for()

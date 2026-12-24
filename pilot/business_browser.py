@@ -148,12 +148,41 @@ async def run(root, data):
 
         sessions = await asyncio.gather(*(open_member(i) for i in range(3)))
         await asyncio.gather(*(history(i) for i in range(3)))
+        # Track actual accepted browser connections, not an attempted reconnect.
+        live = [set() for _ in sessions]
+        closed = asyncio.Event()
+        for i, (tab, _, _) in enumerate(sessions):
+            cdp = await tab.context.new_cdp_session(tab)
+            await cdp.send('Network.enable')
+
+            def handshake(event, index=i):
+                if event['response']['status'] == 101:
+                    live[index].add(event['requestId'])
+
+            def ended(event, index=i):
+                live[index].discard(event['requestId'])
+                if index == 1 and not live[index]:
+                    closed.set()
+
+            cdp.on('Network.webSocketHandshakeResponseReceived', handshake)
+            cdp.on('Network.webSocketClosed', ended)
         await asyncio.gather(*(s[0].reload(wait_until='networkidle', timeout=10000) for s in sessions))
         await asyncio.gather(*(history(i) for i in range(3)))
         page, retry, address = sessions[1]
-        pending = await address()
         print('opened', flush=True)
+        assert await asyncio.to_thread(sys.stdin.readline) == 'cancelled\n'
+        await asyncio.gather(*(history(i) for i in range(3)))
+        pending = await address()
+        assert all(live)
+        original = [group.copy() for group in live]
+        closed.clear()
+        print('still-active', flush=True)
         assert await asyncio.to_thread(sys.stdin.readline) == 'removed\n'
+        # No share read or other forced revalidation until the open tunnel closes.
+        await asyncio.wait_for(closed.wait(), 50)
+        assert not live[1] and all(original[i] <= live[i] for i in (0, 2))
+        print('disconnected', flush=True)
+        await asyncio.gather(history(0), history(1, True), history(2))
         replay = await page.context.new_page()
         assert (await replay.goto(pending)).status == 403
         assert (await retry()) == {'ok': False, 'error': 'business_unavailable'}
@@ -169,7 +198,7 @@ if __name__ == '__main__':
     profiles.BIN = profiles.ENGINE / 'node_modules/@deepseek-ai/dsh/lib/bin.js'
     try:
         with tempfile.TemporaryDirectory(prefix='business-chain-') as tmp:
-            asyncio.run(asyncio.wait_for(run(Path(tmp).resolve(), json.loads(sys.stdin.readline())), 55))
+            asyncio.run(asyncio.wait_for(run(Path(tmp).resolve(), json.loads(sys.stdin.readline())), 105))
     except Exception as error:
         print('error', type(error).__name__, *(Path(f.filename).stem + ':' + str(f.lineno) for f in traceback.extract_tb(error.__traceback__) if Path(f.filename).stem.startswith('business_')), flush=True)
         sys.exit(1)
