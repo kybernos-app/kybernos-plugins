@@ -1,6 +1,7 @@
 """Local macOS acceptance: real Business gate and three disposable DSH processes.
 
-Run with python3 -B pilot/member_trial.py ENGINE_ROOT. No external API or model.
+Run with python3 -B pilot/member_trial.py ENGINE_ROOT [--ssh]. No external API or model.
+The optional Paramiko test uses a fixed diagnostic, never a login shell.
 The ticket issuer is synthetic. This does not certify Linux or SSH isolation.
 """
 import asyncio
@@ -96,7 +97,7 @@ async def probe(home, other, port):
     assert (other / 'marker').read_text() == other.name
 
 
-async def sharing(clients, people, homes, checked, previous):
+async def sharing(clients, people, homes, checked, previous, revoke=None):
     base = clients[0][0]
     url = base + '/__gate/shares'
     a, b, c = [client for _, client, _ in clients]
@@ -170,6 +171,8 @@ async def sharing(clients, people, homes, checked, previous):
         yield b'a'
         await asyncio.wait_for(checked[victim].wait(), 3)
         people.remove(victim)
+        if revoke is not None:
+            await revoke(victim)
         yield b'b'
 
     try:
@@ -192,10 +195,11 @@ async def sharing(clients, people, homes, checked, previous):
     return path, saved
 
 
-async def run(root):
+async def run(root, with_ssh=False):
     people = [str(uuid.uuid4()) for _ in range(3)]
     workspace = str(uuid.uuid4())
     previous = None
+    previous_keys = {}
     homes = [root / f'member-{i}' for i in range(3)]
     for home in homes:
         home.mkdir(mode=0o700)
@@ -233,7 +237,11 @@ async def run(root):
                     if i != j:
                         await probe(homes[i], homes[j], urlsplit(workers[j][0]).port)
             print('PASS:', phase, 'three histories matched directly, ticket replay refused, six directed file/network denials')
-            previous = await sharing(clients, people, homes, checked, previous)
+            revoke = None
+            if with_ssh:
+                from member_ssh import exercise
+                revoke = await stack.enter_async_context(exercise(people, homes, previous_keys))
+            previous = await sharing(clients, people, homes, checked, previous, revoke)
             db = root / 'gate' / 'shares.sqlite'
             assert db.stat().st_mode & 0o777 == 0o600 and db.stat().st_size > 0
             for home in homes:
@@ -251,10 +259,10 @@ async def run(root):
 
 
 if __name__ == '__main__':
-    if not __debug__ or sys.platform != 'darwin' or len(sys.argv) != 2:
-        raise SystemExit('Expected macOS, assertions enabled and ENGINE_ROOT')
+    if not __debug__ or sys.platform != 'darwin' or len(sys.argv) < 2 or sys.argv[2:] not in ([], ['--ssh']):
+        raise SystemExit('Expected macOS, assertions enabled and ENGINE_ROOT [--ssh]')
     profiles.ENGINE = Path(sys.argv[1]).resolve(strict=True)
     profiles.BIN = profiles.ENGINE / 'node_modules/@deepseek-ai/dsh/lib/bin.js'
     assert profiles.BIN.is_file() and profiles.ENGINE not in (Path.home(), Path.home()/'.dsh', Path('/'))
     with tempfile.TemporaryDirectory(prefix='business-members-') as tmp:
-        asyncio.run(run(Path(tmp).resolve()))
+        asyncio.run(run(Path(tmp).resolve(), with_ssh=bool(sys.argv[2:])))
