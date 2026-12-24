@@ -289,6 +289,17 @@ console.log('standalone Kaby text requests')
   project.reg.routingFallback = 'auto'
   project.reg.routingLocalOnlyAuto = true
   check('no external backup for local-only requests', await project.chat.selectTextModel(text, flash) === null)
+  const cloudFlash = 'kybernos/deepseek-v4.1-flash'
+  const cloud = routing({ reg: { routingAuto: true, routingPrimary: 'kybernos/sonnet' },
+    io: { catalogue: async () => [...POOL, M(cloudFlash, 1, {})] } })
+  const routes = [flash, cloudFlash]
+  const selected = await cloud.chat.selectTextModel(text, routes)
+  check('Cloud Flash can back up Kaby without OpenCode', selected.model === 'sonnet' && selected.fallback?.provider === 'kybernos' && selected.fallback.model === 'deepseek-v4.1-flash')
+  cloud.reg.routingFallback = 'none'
+  check('no backup route overrides opt-out', !(await cloud.chat.selectTextModel(text, routes)).fallback)
+  cloud.reg.routingLocalOnlyAuto = true
+  cloud.reg.routingFallback = 'auto'
+  check('both Flash routes respect local-only', await cloud.chat.selectTextModel(text, routes) === null)
 }
 
 console.log('Agent Teams in AI Routing: a teammate starts on the model its role needs')

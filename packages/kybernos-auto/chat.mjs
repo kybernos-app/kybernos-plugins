@@ -1531,9 +1531,9 @@ export function createChatRouting (io) {
     const d = await decide(text, { textOnly: true, budgetVide: exhausted, eligible: allowed })
     if (!d.reg.auto) return null
     const { chain, pick } = chaineAvecChoix(d.reg, d.vue)
-    // A caller can nominate one default backup, never override an explicit choice or opt-out.
-    const backup = d.reg.fallback === 'auto' ? defaultFallback : d.reg.fallback
-    const candidates = defaultFallback ? [...new Set([pick, backup])] : chain
+    // Choose at most one reachable backup from the caller's ordered routes. A fixed choice or opt-out wins.
+    const backups = d.reg.fallback === 'auto' ? [defaultFallback].flat() : [d.reg.fallback]
+    const candidates = defaultFallback ? [...new Set([pick, ...backups])] : chain
     // Even an explicit primary or fallback must pass this request's privacy and catalogue filters.
     const [key, next] = await joignables(io.sains(candidates.filter(key => allowed.has(key))))
     if (!key) return null
