@@ -275,6 +275,33 @@ main {
   font-size: 13px;
 }
 
+/* ── What is this person's own: the star of a project, the favorites only, the view at startup ── */
+:where([data-project-view]) .prjpf-star svg,
+:where([data-project-view]) .prjpf-only svg {
+  color: var(--mut);
+}
+
+:where([data-project-view]) .prjpf-star[aria-pressed='true'],
+:where([data-project-view]) .prjpf-only[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--gold);
+  font-weight: 600;
+}
+
+:where([data-project-view]) .prjpf-star[aria-pressed='true'] svg,
+:where([data-project-view]) .prjpf-only[aria-pressed='true'] svg {
+  color: var(--gold);
+  fill: currentColor;
+}
+
+:where([data-project-view]) .prjpf-bar {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  min-width: 0;
+}
+
 /* ── Tones, tags, progress ── */
 .tone-blue {
   --tone: var(--blue);
@@ -471,6 +498,215 @@ progress::-moz-progress-bar {
   font-size: 12px;
 }
 
+/* ── The tasks of the same projects on their due date: a month, or the days that have tasks when it is narrow ── */
+.prjcal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-bottom: 10px;
+}
+
+.prjcal-month {
+  margin: 0;
+}
+
+.prjcal-month::first-letter {
+  text-transform: uppercase;
+}
+
+.prjcal-nav {
+  display: flex;
+  gap: 8px;
+}
+
+.prjcal-none {
+  margin-bottom: 10px;
+}
+
+.prjcal-grid {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.prjcal-grid th,
+.prjcal-grid td {
+  border: 1px solid var(--line);
+  text-align: left;
+}
+
+.prjcal-grid th {
+  padding: 7px 8px;
+  background: var(--soft);
+  color: var(--mut);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.prjcal-grid td {
+  position: relative;
+  height: 96px;
+  padding: 5px;
+  vertical-align: top;
+}
+
+.prjcal-out {
+  background: var(--soft);
+}
+
+.prjcal-number {
+  display: inline-block;
+  min-width: 24px;
+  padding: 2px 5px;
+  border-radius: 12px;
+  color: var(--mut);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.prjcal-day[aria-current] .prjcal-number {
+  background: var(--blue);
+  color: var(--paper);
+  font-weight: 700;
+}
+
+/* read out, but not shown as long as the figure is */
+.prjcal-date {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.prjcal-tasks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  list-style: none;
+}
+
+.prjcal-day .prjcal-tasks {
+  margin-top: 4px;
+}
+
+.prjcal-task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 3px;
+  width: 100%;
+  padding: 6px 7px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  font-size: 13px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  /* the header stays over the top of the page */
+  scroll-margin: 72px 0 12px;
+}
+
+.prjcal-task:hover {
+  background: var(--soft);
+}
+
+.prjcal-title {
+  font-weight: 550;
+}
+
+.prjcal-project {
+  font-size: 12px;
+}
+
+.prjcal-undated {
+  margin-top: 24px;
+}
+
+.prjcal-undated .prjcal-tasks {
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: 8px;
+}
+
+.prjcal-unplaced {
+  margin-top: 14px;
+}
+
+/* the task reached from the calendar: shown even after a click, which does not match :focus-visible */
+.related [data-prjcal-task]:focus {
+  border-radius: 8px;
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+  scroll-margin: 72px 0 12px;
+}
+
+@media (max-width: 760px) {
+  .prjcal-nav {
+    flex: 1 0 100%;
+  }
+
+  .prjcal-go {
+    flex: 1;
+  }
+
+  .prjcal-grid,
+  .prjcal-grid tbody,
+  .prjcal-grid tr {
+    display: block;
+  }
+
+  .prjcal-grid thead,
+  .prjcal-grid .prjcal-out,
+  .prjcal-grid .prjcal-free,
+  .prjcal-number {
+    display: none;
+  }
+
+  .prjcal-grid td {
+    display: block;
+    height: auto;
+    padding: 12px 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .prjcal-date {
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    color: var(--mut);
+    font-size: 13px;
+    white-space: normal;
+  }
+
+  .prjcal-date::first-letter {
+    text-transform: uppercase;
+  }
+
+  .prjcal-day[aria-current] .prjcal-date {
+    color: var(--blue);
+    font-weight: 700;
+  }
+
+  .prjcal-day .prjcal-tasks {
+    gap: 8px;
+    margin-top: 7px;
+  }
+
+  .prjcal-task {
+    min-height: 44px;
+    padding: 9px 11px;
+    font-size: 14px;
+  }
+}
+
 /* ── One project ── */
 .detail {
   display: grid;
@@ -566,6 +802,49 @@ h2 {
   overflow-wrap: anywhere;
 }
 
+/* ── The links from a project to its tasks, its customer and their projects, then the sheets they open ── */
+:where([data-project-view]) .prjnav-link {
+  display: inline-block;
+  max-width: 100%;
+  padding: 2px 0;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 3px;
+  /* the header stays over the top of the page */
+  scroll-margin: 72px 0 12px;
+}
+
+:where([data-project-view]) .prjnav-link:hover {
+  color: var(--blue);
+  text-decoration-color: currentColor;
+}
+
+/* a change is under way: the name stays readable, but leads nowhere */
+:where([data-project-view]) .prjnav-link[aria-disabled='true'] {
+  color: inherit;
+  text-decoration: none;
+  cursor: default;
+}
+
+.related .what .prjnav-link {
+  margin-top: -2px;
+}
+
+.prjnav-detail .facts {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.prjnav-detail .box {
+  flex: 1 1 200px;
+}
+
+.prjnav-detail .box[data-field='title'],
+.prjnav-detail .box[data-field='customer'] {
+  flex-basis: 100%;
+}
+
 /* ── Who is assigned: the person and the button, then the choice and its preview ── */
 .prjas-grow {
   flex: 1 1 260px;
@@ -612,6 +891,7 @@ h2 {
 
 .prjas-select,
 .prjed-input,
+.prjpf-select,
 .prjvw-select {
   width: 100%;
   min-width: 0;
@@ -625,6 +905,7 @@ h2 {
   text-overflow: ellipsis;
 }
 
+.prjpf-select,
 .prjvw-select {
   width: auto;
   max-width: 220px;
@@ -677,6 +958,8 @@ h2 {
 .prjas-button:disabled,
 .prjas-select:disabled,
 .prjed-input:disabled,
+.prjpf-select:disabled,
+.prjvw-select:disabled,
 .prjvw-reset:disabled {
   opacity: 0.5;
   cursor: default;
@@ -685,7 +968,9 @@ h2 {
 /* ── Forms: the buttons that open them, their fields, then the preview field by field. The panel is the one above. ── */
 .prjed-bar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: 8px;
   margin-bottom: 12px;
 }
 
@@ -909,6 +1194,25 @@ h2 {
   overflow-wrap: anywhere;
 }
 
+/* ── The open view, shared: its actions, then both sides of a change. The panel is the one of the forms. ── */
+:where([data-project-view]) .prjmg-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+:where([data-project-view]) .prjmg-panel .prjas-change > div {
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+
+:where([data-project-view]) .prjmg-state {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 400;
+}
+
 /* ── Nothing to show: loading, refusal, no match ── */
 :where([data-project-view]) .empty {
   max-width: 460px;
@@ -969,6 +1273,7 @@ h2 {
   :where([data-project-view]) .search input,
   .prjas-select,
   .prjed-input,
+  .prjpf-select,
   .prjvw-select,
   :where([data-project-view]) .prjsv-text {
     font-size: 16px;
@@ -976,6 +1281,7 @@ h2 {
 
   .prjas-select,
   .prjed-input,
+  .prjpf-select,
   .prjvw-select {
     height: 42px;
   }
@@ -1005,13 +1311,29 @@ h2 {
     flex-basis: 200px;
   }
 
+  .prjvw-bar:has(.prjpf-only) .prjvw-pick:has([data-prjvw-filter='sort']) {
+    flex-basis: 100%;
+  }
+
+  .prjpf-only,
+  .prjpf-only + .prjvw-reset {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .prjpf-select,
   .prjvw-select {
     width: 100%;
     max-width: none;
   }
 
+  .prjpf-only,
   .prjvw-reset {
     min-height: 42px;
+  }
+
+  :where([data-project-view]) .prjpf-start {
+    flex: 1 0 100%;
   }
 
   /* the saved views on one line, the button under them */
@@ -1022,6 +1344,10 @@ h2 {
 
   :where([data-project-view]) .prjsv-projects {
     padding: 4px 10px 4px 34px;
+  }
+
+  :where([data-project-view]) .prjmg-open {
+    flex: 1 1 auto;
   }
 
   .prjed-panel {
@@ -1105,6 +1431,14 @@ h2 {
 
   .related li {
     flex-wrap: wrap;
+  }
+
+  :where([data-project-view]) .prjnav-link {
+    padding: 6px 0;
+  }
+
+  .related .what .prjnav-link {
+    margin-top: -6px;
   }
 
   :where([data-project-view]) .empty {

@@ -6,6 +6,10 @@
 // With `hints`, a form also shows what the declared rules say about its fields. They are advice only: they send nothing, change nothing and never prevent a preview.
 // With `viewSuggestions` and `savedViews`, the person may also ask Kaby for a new view of the projects, previewed then confirmed the same way (POST /kybernos-db/project-views), and open the saved ones.
 // An open view shows the columns and the order given by the server: the search, the filters and the sort of the page never apply to it.
+// When it comes with `management`, the person may also rename it, duplicate it, or pin it in the shared bar of Tables, previewed then confirmed the same way. It is never deleted here, and never becomes the default.
+// With `preferences`, the person may mark projects as favorites and choose what the page shows first, for themselves only (POST /kybernos-db/project-preferences). Such a choice is saved at once, without a preview: it changes no project and no view.
+// The calendar places the tasks of the projects listed on their due date, a civil day that no time zone moves. It is offered only when that field was received, and never uses the dates of a project.
+// From an open project, a task and a customer whose name the person may see open as read-only sheets, made only of what was already received. The way back lives in memory, never in the address, and is forgotten at each reading.
 //
 // A field absent from a record is a field the person may not see or that has no value: its label is not shown either. No total and no cost is computed, and no currency is assumed.
 // The data lives in memory only, and is dropped before each reload, on any refusal and when the page is left. Every value reaches the page as a text node.
@@ -16,6 +20,7 @@ const ENDPOINT = '/kybernos-db/projects'
 const ASSIGN_ENDPOINT = '/kybernos-db/project-assignment'
 const EDIT_ENDPOINT = '/kybernos-db/project-edit'
 const VIEW_ENDPOINT = '/kybernos-db/project-views'
+const PREFERENCES_ENDPOINT = '/kybernos-db/project-preferences'
 const TIMEOUT_MS = 20000
 /** Kaby has to think before a view can be previewed. The person can stop it at any time. */
 const SUGGEST_TIMEOUT_MS = 35000
@@ -28,7 +33,10 @@ const TASK_KEYS = ['title', 'project', 'status', 'due_date', 'assignee']
 const COLUMNS = ['title', 'status', 'health', 'progress', 'budget', 'end_date']
 /** What a card shows under the name. */
 const CARD = ['status', 'health', 'progress', 'budget']
-const MODES = ['list', 'cards']
+const MODES = ['list', 'cards', 'calendar']
+/** The months the calendar can show, January 0001 to December 9999, counted as `monthOf` does. */
+const FIRST_MONTH = 12
+const LAST_MONTH = 9999 * 12 + 11
 const FILTERS = ['status', 'health']
 /** Never the budget: two amounts may be in different currencies. */
 const SORTS = ['title', 'progress']
@@ -56,6 +64,9 @@ const NUMERIC = ['progress', 'budget']
 const VIEW_KEYS = ['title', 'health', 'status', 'progress', 'budget', 'currency']
 const VIEW_KINDS = ['table', 'cards']
 const MAX_REQUEST = 700
+const MAX_VIEW_NAME = 60
+/** The refusals that another name may solve: they bring the form back, with what was typed. */
+const NAME_ERRORS = ['name-taken', 'unchanged', 'invalid-view']
 
 const TEXT = {
   en: {
@@ -70,9 +81,18 @@ const TEXT = {
     noMatch: ['No match', 'No project received matches this search.'],
     noMatchFiltered: ['No match', 'No project received matches these filters. Reset them to see the whole list.'],
     view: {
-      label: 'View', list: 'List', cards: 'Cards', all: 'All',
+      label: 'View', list: 'List', cards: 'Cards', calendar: 'Calendar', all: 'All',
       sort: 'Sort', received: 'Default order', sorts: { title: 'Name (A to Z)', progress: 'Progress (highest first)' },
       reset: 'Reset', resetLabel: 'Reset search, filters and sorting',
+    },
+    calendar: {
+      label: 'Task due dates', go: { previous: 'Previous', today: 'Today', next: 'Next' }, goLabel: { previous: 'Previous month', today: 'Today', next: 'Next month' },
+      count: (n) => `${n} ${n === 1 ? 'task' : 'tasks'} due`,
+      none: 'No task is due this month.',
+      nonePartial: 'No task received is due this month, but the answer is incomplete: some may be missing.',
+      others: (n) => `${n} due in other months.`,
+      undated: 'No due date',
+      unplaced: (n) => n === 1 ? '1 task is not placed here: its due date was not provided or could not be read.' : `${n} tasks are not placed here: their due date was not provided or could not be read.`,
     },
     tasks: 'Linked tasks',
     noTasks: 'This project has no linked task.',
@@ -145,6 +165,54 @@ const TEXT = {
         other: 'The request was not accepted.',
       },
     },
+    // completes and replaces the wording of `assign`
+    manage: {
+      label: 'Manage this shared view',
+      open: { rename: 'Rename', duplicate: 'Duplicate', pin: 'Pin in Tables', unpin: 'Unpin from Tables' },
+      titles: { rename: 'Rename the shared view', duplicate: 'Duplicate the shared view', pin: 'Pin the view in Tables', unpin: 'Unpin the view from Tables' },
+      name: `Name (${MAX_VIEW_NAME} characters at most)`, copyOf: (name) => `${name} (copy)`, sides: { before: 'Original', after: 'Copy' },
+      pinned: 'Pinned in Tables', notPinned: 'Not pinned in Tables', amend: 'Change the name',
+      invalid: { empty: 'Enter a name.', long: `Use ${MAX_VIEW_NAME} characters at most.`, same: 'The view already has this name.' },
+      scope: {
+        rename: 'This view is shared: the people who use this base will see its new name.',
+        duplicate: 'The copy will be shared with the people who use this base. It will not be pinned, and the original view stays as it is.',
+        pin: 'This view will appear in the shared bar of Tables, for the people who use this base.',
+        unpin: 'This view will leave the shared bar of Tables, for the people who use this base. It is not deleted, and can still be opened.',
+      },
+      kept: 'No project is changed, nor your view at startup, nor the default view.',
+      saved: ['Saved', 'The shared views were read again.'],
+      refused: 'Shared view not changed',
+      unknown: ['Result unknown', 'No clear answer came back: the change may have been saved. The page was read again, check the shared views before you start over.'],
+      noPreview: ['Preview unavailable', 'Nothing was saved. The page was read again.'],
+      notCancelled: ['Cancellation not acknowledged', 'You did not confirm the change, so it was not saved. The page was read again.'],
+      reasons: {
+        'default-protected': 'This would change the default view of Tables, which is protected.',
+        unchanged: 'The view is already like this: there is nothing to change.',
+        'name-taken': 'Another view already has this name. Choose a different one.',
+        'invalid-view': 'The view or its name cannot be accepted here.',
+      },
+    },
+    prefs: {
+      star: 'Favorite', only: 'My favorites', start: 'My view at startup', saving: 'Saving your choice…',
+      mine: 'Only you see this choice. The shared default stays the same.',
+      views: 'Saved views', missingView: 'Saved view (not available)', missing: (label) => `${label} (not available)`,
+      added: 'Added to your favorites.', removed: 'Removed from your favorites.', started: 'Startup view saved.',
+      noFavorites: ['No favorites', 'None of the projects received is among your favorites. Open a project and use its star to add it.'],
+      notSaved: 'Choice not saved',
+      reasons: {
+        forbidden: 'Your session does not allow it.',
+        changed: 'Your preferences changed in the meantime. The page was read again: make your choice again if it is still needed.',
+        invalid: 'The project or the view is no longer available, or the choice was not accepted. The page was read again.',
+      },
+      unknown: ['Result unknown', 'No clear answer came back: your choice may have been saved. The page was read again, check it before you start over.'],
+    },
+    nav: {
+      kinds: { task: 'Task', project: 'Project', customer: 'Customer' },
+      back: { project: (name) => `Back to project: ${name}`, customer: (name) => `Back to customer: ${name}` },
+      projects: 'Linked projects',
+      partial: 'The answer is incomplete: other projects of this customer may be missing.',
+      held: 'Finish or cancel the change under way before opening another page.',
+    },
     errors: {
       forbidden: ['Access denied', 'Your session does not give access to projects. Check that you are signed in.'],
       unavailable: ['Projects unavailable', 'The project base is not available right now.'],
@@ -163,9 +231,18 @@ const TEXT = {
     noMatch: ['Aucun résultat', 'Aucun projet reçu ne correspond à cette recherche.'],
     noMatchFiltered: ['Aucun résultat', 'Aucun projet reçu ne correspond à ces filtres. Réinitialise-les pour revoir toute la liste.'],
     view: {
-      label: 'Affichage', list: 'Liste', cards: 'Cartes', all: 'Tout',
+      label: 'Affichage', list: 'Liste', cards: 'Cartes', calendar: 'Calendrier', all: 'Tout',
       sort: 'Tri', received: 'Ordre par défaut', sorts: { title: 'Nom (A à Z)', progress: 'Avancement (décroissant)' },
       reset: 'Réinitialiser', resetLabel: 'Réinitialiser la recherche, les filtres et le tri',
+    },
+    calendar: {
+      label: 'Échéances des tâches', go: { previous: 'Précédent', today: 'Aujourd’hui', next: 'Suivant' }, goLabel: { previous: 'Mois précédent', today: 'Aujourd’hui', next: 'Mois suivant' },
+      count: (n) => `${n} ${n < 2 ? 'tâche' : 'tâches'} à échéance`,
+      none: 'Aucune tâche n’arrive à échéance ce mois-ci.',
+      nonePartial: 'Aucune tâche reçue n’arrive à échéance ce mois-ci, mais la réponse est incomplète : il peut en manquer.',
+      others: (n) => `${n} à échéance d’autres mois.`,
+      undated: 'Sans échéance',
+      unplaced: (n) => n === 1 ? '1 tâche n’est pas placée ici : son échéance n’a pas été communiquée ou est illisible.' : `${n} tâches ne sont pas placées ici : leur échéance n’a pas été communiquée ou est illisible.`,
     },
     tasks: 'Tâches liées',
     noTasks: 'Aucune tâche n’est liée à ce projet.',
@@ -236,6 +313,53 @@ const TEXT = {
         other: 'La demande n’a pas été acceptée.',
       },
     },
+    manage: {
+      label: 'Gérer cette vue partagée',
+      open: { rename: 'Renommer', duplicate: 'Dupliquer', pin: 'Épingler dans Tables', unpin: 'Désépingler de Tables' },
+      titles: { rename: 'Renommer la vue partagée', duplicate: 'Dupliquer la vue partagée', pin: 'Épingler la vue dans Tables', unpin: 'Désépingler la vue de Tables' },
+      name: `Nom (${MAX_VIEW_NAME} caractères au plus)`, copyOf: (name) => `${name} (copie)`, sides: { before: 'Original', after: 'Copie' },
+      pinned: 'Épinglée dans Tables', notPinned: 'Non épinglée dans Tables', amend: 'Modifier le nom',
+      invalid: { empty: 'Saisis un nom.', long: `Utilise ${MAX_VIEW_NAME} caractères au plus.`, same: 'La vue porte déjà ce nom.' },
+      scope: {
+        rename: 'Cette vue est partagée : les personnes qui utilisent cette base verront son nouveau nom.',
+        duplicate: 'La copie sera partagée avec les personnes qui utilisent cette base. Elle ne sera pas épinglée, et la vue d’origine reste telle quelle.',
+        pin: 'Cette vue apparaîtra dans la barre partagée de Tables, pour les personnes qui utilisent cette base.',
+        unpin: 'Cette vue quittera la barre partagée de Tables, pour les personnes qui utilisent cette base. Elle n’est pas supprimée et peut toujours être ouverte.',
+      },
+      kept: 'Aucun projet n’est modifié, ni ton affichage au démarrage, ni la vue par défaut.',
+      saved: ['Enregistré', 'Les vues partagées ont été relues.'],
+      refused: 'Vue partagée non modifiée',
+      unknown: ['Résultat inconnu', 'Aucune réponse claire n’est revenue : le changement a peut-être été enregistré. La page a été relue, vérifie les vues partagées avant de recommencer.'],
+      noPreview: ['Aperçu indisponible', 'Rien n’a été enregistré. La page a été relue.'],
+      notCancelled: ['Annulation sans accusé de réception', 'Tu n’as pas confirmé le changement, il n’a donc pas été enregistré. La page a été relue.'],
+      reasons: {
+        'default-protected': 'Cela changerait la vue par défaut de Tables, qui est protégée.',
+        unchanged: 'La vue est déjà ainsi : il n’y a rien à changer.',
+        'name-taken': 'Une autre vue porte déjà ce nom. Choisis-en un différent.',
+        'invalid-view': 'La vue ou son nom ne peut pas être accepté ici.',
+      },
+    },
+    prefs: {
+      star: 'Favori', only: 'Mes favoris', start: 'Mon affichage au démarrage', saving: 'Enregistrement de ton choix…',
+      mine: 'Ce choix ne change pas la vue par défaut des autres.',
+      views: 'Vues enregistrées', missingView: 'Vue enregistrée (indisponible)', missing: (label) => `${label} (indisponible)`,
+      added: 'Ajouté à tes favoris.', removed: 'Retiré de tes favoris.', started: 'Affichage au démarrage enregistré.',
+      noFavorites: ['Aucun favori', 'Aucun des projets reçus n’est dans tes favoris. Ouvre un projet et utilise son étoile pour l’ajouter.'],
+      notSaved: 'Choix non enregistré',
+      reasons: {
+        forbidden: 'Ta session ne le permet pas.',
+        changed: 'Tes préférences ont changé entre-temps. La page a été relue : refais ton choix s’il est toujours utile.',
+        invalid: 'Le projet ou la vue n’est plus disponible, ou le choix n’a pas été accepté. La page a été relue.',
+      },
+      unknown: ['Résultat inconnu', 'Aucune réponse claire n’est revenue : ton choix a peut-être été enregistré. La page a été relue, vérifie-le avant de recommencer.'],
+    },
+    nav: {
+      kinds: { task: 'Tâche', project: 'Projet', customer: 'Client' },
+      back: { project: (name) => `Retour au projet : ${name}`, customer: (name) => `Retour au client : ${name}` },
+      projects: 'Projets liés',
+      partial: 'La réponse est incomplète : d’autres projets de ce client peuvent manquer.',
+      held: 'Termine ou annule le changement en cours avant d’ouvrir une autre fiche.',
+    },
     errors: {
       forbidden: ['Accès refusé', 'Ta session ne donne pas accès aux projets. Vérifie que tu es connecté.'],
       unavailable: ['Projets indisponibles', 'La base des projets n’est pas disponible pour le moment.'],
@@ -270,6 +394,10 @@ const t = TEXT[lang]
 const numbers = new Intl.NumberFormat(locale, { maximumSignificantDigits: 17 })
 const percents = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 })
 const dates = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+const calendarFormat = (options) => new Intl.DateTimeFormat(locale, { ...options, calendar: 'gregory', timeZone: 'UTC' })
+const monthNames = calendarFormat({ month: 'long' })
+const dayNames = calendarFormat({ weekday: 'long', day: 'numeric', month: 'long' })
+const weekdays = { short: calendarFormat({ weekday: 'short' }), long: calendarFormat({ weekday: 'long' }) }
 const names = new Intl.Collator(locale, { numeric: true, sensitivity: 'base' })
 
 const $ = (id) => document.getElementById(id)
@@ -279,22 +407,34 @@ const ui = Object.fromEntries(['back', 'back-label', 'title', 'count', 'refresh'
 
 /** 'idle' (page left), 'loading', 'ready', or the name of a refusal in `t.errors`. */
 let phase = 'idle'
-/** `{ projects, tasks, truncated, published, assignments, edits, customers, hints, views }` while `phase` is 'ready', else null. `assignments` is null when nobody can be assigned, `customers` when no customer can be chosen, `views` when no view can be asked for nor opened, each of `hints` when its form has no rule, and the lists of `edits` are empty when nothing can be edited. */
+/** `{ projects, tasks, truncated, published, assignments, edits, customers, hints, views, preferences }` while `phase` is 'ready', else null. `assignments` is null when nobody can be assigned, `customers` when no customer can be chosen, `views` when no view can be asked for nor opened, `preferences` when the person has none to set, each of `hints` when its form has no rule, and the lists of `edits` are empty when nothing can be edited. */
 let data = null
-/** The saved view that is open, `{ id, view, ids }`, or null for all the projects. It only goes with the `data` it was opened on. */
+/** The saved view that is open, `{ id, view, ids, management }`, or null for all the projects. It only goes with the `data` it was opened on. `management` is null when the person cannot manage it. */
 let shown = null
 /** The id of the open project, or null for the list. */
 let selected = null
 let query = ''
-/** One of MODES. It says nothing about the data, so it outlives a refusal. */
+/** One of MODES. A refusal brings the list back, and so does an answer without due dates when it is the calendar. */
 let mode = 'list'
-/** The value chosen for each of FILTERS and the `sort`, one of SORTS. Empty when nothing is chosen. */
+/** The month of the calendar, as `monthOf` counts it, or null until there is a due date to choose it from. It stays while a project is open. */
+let month = null
+/** The id of the task the open project was reached from, in the calendar, or null. */
+let origin = null
+/** The sheet open over the project, `{ kind, id }` where `kind` is 'task' or 'customer', or null for the project itself. */
+let sheet = null
+/** The places left on the way here, `{ selected, origin, sheet }`, the oldest first. None is there twice, so it holds three at most: a project, its customer, another of their projects. */
+let trail = []
+/** The value chosen for each of FILTERS and the `sort`, one of SORTS, empty when nothing is chosen, and whether only the `favorites` are listed. */
 let filters = noFilters()
+/** Whether the startup view was applied, or there was none: it is only for the first projects received after the page is opened. */
+let started = false
+/** The preference being saved, as it was asked for, or null. There is one at a time, and never together with a `change`. */
+let saving = null
 /** The number of the latest request: an answer that carries another one is too late, and ignored. */
 let ticket = 0
 let controller = null
 /**
- * The change under way, or null: `{ kind, step, id, preview, expired, timer }`, with `{ field, current, choice }` when `kind` is ASSIGN, `{ object, op, record, project, keys, draft, inputs, loaded }` when it is EDIT (`loaded`: the ids of the rules that applied when the form opened) and `{ text, said }` when it is VIEW (`said`: why there is no preview, or null).
+ * The change under way, or null: `{ kind, step, id, preview, expired, timer }`, with `{ field, current, choice }` when `kind` is ASSIGN, `{ object, op, record, project, keys, draft, inputs, loaded }` when it is EDIT (`loaded`: the ids of the rules that applied when the form opened), `{ text, said }` when it is VIEW (`said`: why there is no preview, or null) and `{ op, revision, pinned, current, name, said, input }` when it is MANAGE (`current`: the name of the view, `name`: the one typed).
  * `step` is 'pick', 'previewing', 'preview', 'confirming' or 'cancelling'; `preview` holds the server's token only during the last three, and for a view as soon as it is received.
  */
 let change = null
@@ -347,10 +487,24 @@ function acceptViews (suggestions, value) {
   return value.map(({ id, name }) => ({ id, name }))
 }
 
+/** What the page shows first: null for the list, `{ mode }` or `{ view }`. */
+function isStart (value) {
+  if (value === null) return true
+  if (!isPlain(value) || Object.keys(value).length !== 1) return false
+  return MODES.includes(value.mode) || (typeof value.view === 'string' && !isBlank(value.view))
+}
+
+/** The person's own preferences, `{ revision, favorites, start }`, or null, which offers none: absent, or not in the expected shape. A startup view that cannot be opened is kept, so that the person can see it and choose another one. */
+function acceptPreferences (value) {
+  if (!isPlain(value) || !Number.isSafeInteger(value.revision) || value.revision < 0 || !isStart(value.start)) return null
+  if (!Array.isArray(value.favorites) || !value.favorites.every((id) => typeof id === 'string' && !isBlank(id))) return null
+  return { revision: value.revision, favorites: new Set(value.favorites), start: value.start, unavailableStart: value.unavailableStart === true }
+}
+
 /** The answer cut down to what the page knows, or null when it does not have the expected shape: a wrong answer is never shown in part. */
-function accept ({ projects, tasks, truncated, published, assignments, edits, customers, hints, viewSuggestions, savedViews }) {
+function accept ({ projects, tasks, truncated, published, assignments, edits, customers, hints, viewSuggestions, savedViews, preferences }) {
   if (!isRows(projects) || !(tasks === null || isRows(tasks)) || typeof truncated !== 'boolean' || typeof published !== 'boolean') return null
-  return { projects: projects.map((p) => pick(p, PROJECT_KEYS)), tasks: tasks && tasks.map((r) => pick(r, TASK_KEYS)), truncated, published, assignments: acceptAssignments(assignments), edits: acceptEdits(edits), customers: acceptCustomers(customers), hints: acceptHints(hints), views: acceptViews(viewSuggestions, savedViews) }
+  return { projects: projects.map((p) => pick(p, PROJECT_KEYS)), tasks: tasks && tasks.map((r) => pick(r, TASK_KEYS)), truncated, published, assignments: acceptAssignments(assignments), edits: acceptEdits(edits), customers: acceptCustomers(customers), hints: acceptHints(hints), views: acceptViews(viewSuggestions, savedViews), preferences: acceptPreferences(preferences) }
 }
 
 /** A view and its projects, `{ view, ids }`, or null when anything in it could not be shown exactly as the server means it. */
@@ -364,6 +518,12 @@ function acceptView ({ view, ids }, projects) {
   const known = new Set(projects.map((p) => p.id))
   if (!Array.isArray(ids) || !ids.every((id) => known.has(id)) || new Set(ids).size !== ids.length) return null
   return { view: { name, kind, columns, filter, sorts }, ids }
+}
+
+/** What managing an open view needs, `{ revision, pinned }`, or null, which offers nothing: absent, or not in the expected shape. */
+function acceptManagement (value) {
+  if (!isPlain(value) || !Number.isSafeInteger(value.revision) || value.revision < 1 || typeof value.pinned !== 'boolean') return null
+  return { revision: value.revision, pinned: value.pinned }
 }
 
 async function outcomeOf (response) {
@@ -384,12 +544,16 @@ function drop () {
   letGo()
   controller?.abort()
   controller = null
+  saving = null
   data = null
   shown = null
+  // the open project may still be there after the next reading: the way that led to it is not kept
+  sheet = null
+  trail = []
 }
 
 function noFilters () {
-  return { status: '', health: '', sort: '' }
+  return { status: '', health: '', sort: '', favorites: false }
 }
 
 /** Forgets the search, the filters and the sort. */
@@ -403,8 +567,16 @@ function clearFilters () {
 function forget () {
   drop()
   selected = null
+  leaveCalendar()
   mode = 'list'
   clearFilters()
+}
+
+/** Forgets the month and the task opened: both come from the due dates received. */
+function leaveCalendar () {
+  if (mode === 'calendar') mode = 'list'
+  month = null
+  origin = null
 }
 
 /** What a refused POST gives as its reason: '' when it gives none. */
@@ -422,7 +594,7 @@ async function readProjects (current) {
   }
 }
 
-/** One saved view, on the projects just received: `{ id, view, ids }` or `{ error }`. */
+/** One saved view, on the projects just received: `{ id, view, ids, management }` or `{ error }`. */
 async function readView (id, received, current) {
   if (!received.views?.some((v) => v.id === id)) return { error: 'gone' }
   const timer = setTimeout(() => current.abort(), TIMEOUT_MS)
@@ -432,7 +604,7 @@ async function readView (id, received, current) {
     try { body = await response.json() } catch { /* no JSON: the status decides */ }
     if (!response.ok || body?.ok !== true) return { error: errorOf(response, body) || 'unavailable' }
     const accepted = acceptView(body, received.projects)
-    return accepted ? { id, ...accepted } : { error: 'mismatch' }
+    return accepted ? { id, ...accepted, management: acceptManagement(body.management) } : { error: 'mismatch' }
   } catch {
     return { error: 'unavailable' }
   } finally {
@@ -440,13 +612,23 @@ async function readView (id, received, current) {
   }
 }
 
-/** A field that is no longer received has no control left: it must not go on filtering unseen. */
+/** A field that is no longer received has no control left: it must not go on filtering unseen, nor keep the calendar open. */
 function trimFilters () {
+  if (!hasDueDates()) leaveCalendar()
   for (const key of FILTERS) if (choicesOf(key).length === 0) filters[key] = ''
   if (!sortsOf().includes(filters.sort)) filters.sort = ''
+  if (data.preferences === null) filters.favorites = false
 }
 
-/** Reads everything again, then opens a saved view if its id is given. `said` is what the page then says about the change that led here. */
+/** Says that a view could not be opened, without losing what the page had to say about a preference or a shared view. */
+function notOpened (said, error) {
+  if (said === null) return ['gold', [t.suggest.notOpened, reasonOf(error)]]
+  if (said[1] === t.suggest.saved) return ['gold', [t.suggest.savedNotOpened, reasonOf(error)]]
+  const [tone, [title, text]] = said
+  return [tone === 'green' ? 'gold' : tone, [title, `${text} ${t.suggest.notOpened}${t.suggest.colon}${reasonOf(error)}`]]
+}
+
+/** Reads everything again, then opens a saved view if its id is given. `said` is what the page then says about the change that led here. The first time, the person's startup view is the one that opens. */
 async function load (said = null, viewId = null) {
   drop()
   if (viewId !== null) clearFilters()
@@ -458,6 +640,12 @@ async function load (said = null, viewId = null) {
   render()
   let outcome = await readProjects(current)
   if (mine !== ticket) return
+  let start = null
+  if (!outcome.error && !started) {
+    started = true
+    start = outcome.data.preferences?.start ?? null
+    viewId ??= start?.view ?? null
+  }
   let opened = null
   if (!outcome.error && viewId !== null) {
     opened = await readView(viewId, outcome.data, current)
@@ -472,28 +660,34 @@ async function load (said = null, viewId = null) {
     controller = null
     data = outcome.data
     phase = 'ready'
-    if (!data.projects.some((p) => p.id === selected)) selected = null
+    if (!data.projects.some((p) => p.id === selected)) selected = origin = null
+    // before trimFilters, which brings the list back when the calendar cannot be offered
+    mode = start?.mode ?? mode
     trimFilters()
-    if (opened?.error) flash = ['gold', [said === null ? t.suggest.notOpened : t.suggest.savedNotOpened, reasonOf(opened.error)]]
+    if (opened?.error) flash = notOpened(said, opened.error)
     else shown = opened
   }
   render()
   if (flash) ui.live.textContent = [flash[1].join('. '), ui.live.textContent].filter(Boolean).join(' ')
 }
 
-// ── Changes: what assignments, forms and new views share ──
+// ── Changes: what assignments, forms, new views and shared views share ──
 
-/** The three kinds of change: where they are sent, their wording, what they ask, how they check the answers and what they show. */
+/** The four kinds of change: where they are sent, their wording, what they ask, how they check the answers and what they show. `reason` says a refusal in words. */
 const ASSIGN = { endpoint: ASSIGN_ENDPOINT, words: t.assign, request: assignRequest, accept: acceptPerson, done: () => true, form: pickStep, diff: personDiff, opener: assignOpener }
 const EDIT = { endpoint: EDIT_ENDPOINT, words: { ...t.assign, ...t.edit }, request: editRequest, accept: acceptEdit, done: editDone, form: editForm, diff: editDiff, opener: editOpenerOf }
 /** It has its own way to the preview, askView. */
-const VIEW = { endpoint: VIEW_ENDPOINT, timeout: SUGGEST_TIMEOUT_MS, words: { ...t.assign, ...t.suggest }, done: (asked, body) => typeof body.id === 'string' && !isBlank(body.id), form: viewForm, diff: viewDiff, opener: () => ui.tools.querySelector('.prjsv-ask') }
+const VIEW = { endpoint: VIEW_ENDPOINT, timeout: SUGGEST_TIMEOUT_MS, words: { ...t.assign, ...t.suggest }, done: (asked, body) => typeof body.id === 'string' && !isBlank(body.id), reason: (error) => reasonOf(error), form: viewForm, diff: viewDiff, opener: () => ui.tools.querySelector('.prjsv-ask') }
+/** The view stays open behind it: giving up shows it again as it was. */
+const MANAGE = { endpoint: VIEW_ENDPOINT, words: { ...t.assign, ...t.manage }, request: manageRequest, accept: acceptManage, refuse: refuseManage, done: manageDone, reason: manageReason, form: manageForm, diff: manageDiff, opener: ({ op }) => ui.content.querySelector(`.prjmg-open[data-prjmg-op="${op}"]`) }
 
 const isBusy = () => change !== null && change.step !== 'pick' && change.step !== 'preview'
-/** While a confirmed change is being saved, leaving the detail or refreshing would hide its result. */
-const isSaving = () => change?.step === 'confirming'
+/** While a confirmed change or a preference is being saved, leaving the detail or refreshing would hide its result. */
+const isSaving = () => change?.step === 'confirming' || saving !== null
 /** Nothing else can be opened over a request under way, nor over a form, which would lose what was typed. */
-const isHeld = () => isBusy() || change?.kind === EDIT || change?.kind === VIEW
+const isHeld = () => isBusy() || saving !== null || [EDIT, VIEW, MANAGE].includes(change?.kind)
+/** The view to open again when the page is read again because of a change: the one being managed. */
+const viewBehind = ({ kind, id }) => kind === MANAGE ? id : null
 
 const send = async (endpoint, body, options) => fetch(endpoint, { method: 'POST', mode: 'same-origin', cache: 'no-store', credentials: 'same-origin', redirect: 'error', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify(body), ...options })
 
@@ -537,7 +731,8 @@ function showStep (said, at = change) {
   ui.live.textContent = said
   const panel = ui.main.querySelector('.prjas-panel')
   // never on « Confirm »: a key still held down must not confirm
-  const target = change === null ? at.kind.opener(at) : change.step === 'pick' ? panel?.querySelector('.prjas-select, .prjed-input, .prjsv-text') : panel
+  const field = change?.step === 'pick' ? panel?.querySelector('.prjas-select, .prjed-input, .prjsv-text') : null
+  const target = change === null ? at.kind.opener(at) : field ?? panel
   target?.focus()
 }
 
@@ -561,11 +756,13 @@ async function askPreview () {
   if (request === null) return
   asked.step = 'previewing'
   asked.expired = false
+  asked.said = null
   showStep(kind.words.previewing)
   const answer = await ask({ action: 'preview', ...request })
   if (answer === null) return
   const { body } = answer
   const preview = body && typeof body.token === 'string' && body.token !== '' && isNumber(body.expiresAt) ? kind.accept(body, asked, request) : null
+  if (preview === null && kind.refuse) return kind.refuse(asked, answer)
   if (preview === null) return reread(['gold', answer.refused ? kind.words.refused : kind.words.noPreview])
   showPreview(asked, preview, body)
 }
@@ -598,9 +795,9 @@ async function confirmChange (event) {
   showStep(kind.words.confirming)
   const answer = await ask({ action: 'confirm', token: asked.preview.token, confirm: true })
   if (answer === null) return
-  if (answer.refused) return reread(['red', kind === VIEW ? [t.suggest.refused, `${reasonOf(answer.error)} ${t.suggest.nothingSaved}`] : kind.words.refused])
-  if (!answer.body || !kind.done(asked, answer.body)) return reread(['gold', kind.words.unknown])
-  return reread(['green', kind.words.saved], kind === VIEW ? answer.body.id : null)
+  if (answer.refused) return reread(['red', kind.reason ? [kind.words.refused, `${kind.reason(answer.error)} ${t.suggest.nothingSaved}`] : kind.words.refused], viewBehind(asked))
+  if (!answer.body || !kind.done(asked, answer.body)) return reread(['gold', kind.words.unknown], viewBehind(asked))
+  return reread(['green', kind.words.saved], kind === VIEW || kind === MANAGE ? answer.body.id : null)
 }
 
 /** Gives the preview back to the server. True once it is acknowledged; otherwise the page has moved on or was read again. */
@@ -611,7 +808,7 @@ async function withdraw (asked) {
   const answer = await ask({ action: 'cancel', token: asked.preview.token })
   if (answer === null) return false
   if (answer.body) return true
-  await reread(['gold', asked.kind.words.notCancelled])
+  await reread(['gold', asked.kind.words.notCancelled], viewBehind(asked))
   return false
 }
 
@@ -870,6 +1067,117 @@ function showAll () {
   ui.tools.querySelector('.prjsv-select')?.focus()
 }
 
+// ── The open view, shared: its name, a copy, its place in the bar of Tables ──
+
+const isNamed = (op) => op === 'rename' || op === 'duplicate'
+
+function manageReason (error) {
+  return Object.hasOwn(t.manage.reasons, error) ? t.manage.reasons[error] : reasonOf(error)
+}
+
+/** Opens the form of a name. Pinning has nothing to type: its preview is asked for at once. */
+function startManage (op, event) {
+  // the second click of a double click on « Cancel » may land here
+  if (isHeld() || !shown?.management || event.detail > 1) return
+  const { id, view, management } = shown
+  const copy = t.manage.copyOf(view.name)
+  const name = op !== 'duplicate' ? view.name : copy.length > MAX_VIEW_NAME ? '' : copy
+  start(MANAGE, id, { op, ...management, current: view.name, name, said: null, input: null })
+  if (!isNamed(op)) askPreview()
+}
+
+/** The change asked for, or null after saying in the form what is wrong with the name. */
+function manageRequest ({ id, op, revision, current, name: typed, input }) {
+  const request = { action: 'manage', id, revision, op }
+  if (!isNamed(op)) return request
+  const name = typed.trim()
+  const { empty, long, same } = t.manage.invalid
+  const error = name === '' ? empty : name.length > MAX_VIEW_NAME ? long : name === current ? same : undefined
+  markField('name', input, error)
+  if (error === undefined) return { ...request, name }
+  input.focus()
+  return null
+}
+
+/** The preview, or null when it is not exactly the change that was asked for, on the view as it was shown. */
+function acceptManage (body, asked, request) {
+  const preview = acceptView(body, data.projects)
+  const { impact } = body
+  if (preview === null || !isPlain(impact) || impact.id !== asked.id || impact.op !== asked.op) return null
+  const holds = (side, name, pinned) => isPlain(side) && side.name === name && side.pinned === pinned
+  const name = request.name ?? asked.current
+  // a copy is never pinned, and a new name leaves the view where it is
+  const pinned = asked.op === 'rename' ? asked.pinned : asked.op === 'pin'
+  if (!holds(impact.before, asked.current, asked.pinned) || !holds(impact.after, name, pinned) || preview.view.name !== name) return null
+  return { ids: preview.ids, before: { name: asked.current, pinned: asked.pinned }, after: { name, pinned } }
+}
+
+/** Says why there is no preview: in the form when another name may do, else over the view, read again. */
+function refuseManage (asked, { body, refused = false, error = '' }) {
+  // giving up also gives back the token of a preview that cannot be shown
+  if (typeof body?.token === 'string' && body.token !== '') asked.preview = { token: body.token }
+  if (refused && isNamed(asked.op) && NAME_ERRORS.includes(error)) {
+    const { op, revision, pinned, current, name } = asked
+    const said = manageReason(error)
+    start(MANAGE, asked.id, { op, revision, pinned, current, name, said, input: null })
+    ui.live.textContent = said
+    return
+  }
+  return reread(refused || error !== '' ? ['red', [t.manage.refused, `${manageReason(error)} ${t.suggest.nothingSaved}`]] : ['gold', t.manage.noPreview], asked.id)
+}
+
+/** Whether the answer names the view to open: the same one, or the copy. */
+function manageDone ({ id, op }, body) {
+  return typeof body.id === 'string' && !isBlank(body.id) && (body.id === id) === (op !== 'duplicate')
+}
+
+// ── Preferences: the favorites and the startup view of this person ──
+
+const isFavorite = (project) => data.preferences !== null && data.preferences.favorites.has(project.id)
+/** The option of the startup select: '' for the list, which is also what the page shows without any choice. */
+const startKey = (start) => start === null || start.mode === 'list' ? '' : start.view === undefined ? `mode:${start.mode}` : `view:${start.view}`
+/** Whether the answer holds what was asked for. */
+const isKept = ({ favorites, start }, { action, id, value }) => action === 'favorite' ? favorites.has(id) === value : startKey(start) === startKey(value)
+
+/** Shows the preferences as they are now. The control used is drawn again, and keeps the focus unless the person has moved on. */
+function showPreferences (said, action) {
+  render()
+  ui.live.textContent = said
+  if (document.activeElement === document.body) (ui.main.querySelector(action === 'favorite' ? '.prjpf-star' : '.prjpf-select') ?? ui.title).focus({ preventScroll: true })
+}
+
+/** Saves one preference, `{ action, id, value }` or `{ action, value }`, with a single request. Without a clear agreement, the page is read again, rights included. */
+async function savePreference (request, said) {
+  if (phase !== 'ready' || data.preferences === null || saving !== null || change !== null) return
+  const mine = ticket
+  const current = new AbortController()
+  controller = current
+  saving = request
+  flash = null
+  showPreferences(t.prefs.saving, request.action)
+  const timer = setTimeout(() => current.abort(), TIMEOUT_MS)
+  let kept = null
+  let error = ''
+  try {
+    const response = await send(PREFERENCES_ENDPOINT, { ...request, revision: data.preferences.revision }, { signal: current.signal })
+    let body = null
+    try { body = await response.json() } catch { /* no JSON: the status decides */ }
+    if (response.ok && body?.ok === true) kept = acceptPreferences(body.preferences)
+    else error = errorOf(response, body)
+  } catch { /* no answer: nobody knows what was saved */ } finally {
+    clearTimeout(timer)
+  }
+  if (mine !== ticket) return
+  controller = null
+  saving = null
+  if (kept === null || !isKept(kept, request)) {
+    const refused = Object.hasOwn(t.prefs.reasons, error)
+    return reread(refused ? ['red', [t.prefs.notSaved, t.prefs.reasons[error]]] : ['gold', t.prefs.unknown], shown?.id ?? null)
+  }
+  data.preferences = kept
+  showPreferences(said, request.action)
+}
+
 // ── Values ──
 
 const has = (record, key) => Object.hasOwn(record.values, key)
@@ -913,6 +1221,17 @@ function icon (name) {
   svg.setAttribute('aria-hidden', 'true')
   use.setAttribute('href', `#i-${name}`)
   svg.append(use)
+  return svg
+}
+
+/** Drawn here, since the page has no symbol for it. The style fills it when its button is pressed. */
+function starIcon () {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  svg.setAttribute('aria-hidden', 'true')
+  svg.setAttribute('viewBox', '0 0 24 24')
+  path.setAttribute('d', 'M12 3L14.8 8.7L21 9.6L16.5 14L17.6 20.2L12 17.3L6.4 20.2L7.5 14L3 9.6L9.2 8.7Z')
+  svg.append(path)
   return svg
 }
 
@@ -988,8 +1307,8 @@ function sorted (projects) {
   return [...known, ...projects.filter((p) => sortValue(p, key) === null)]
 }
 
-const isFiltered = () => FILTERS.some((key) => filters[key] !== '')
-const passes = (project) => FILTERS.every((key) => filters[key] === '' || (!isBlank(project.values[key]) && choice(project.values[key]).label === choice(filters[key]).label))
+const isFiltered = () => filters.favorites || FILTERS.some((key) => filters[key] !== '')
+const passes = (project) => (!filters.favorites || isFavorite(project)) && FILTERS.every((key) => filters[key] === '' || (!isBlank(project.values[key]) && choice(project.values[key]).label === choice(filters[key]).label))
 
 /** Shows the list again after a search, a filter or another view. The bar stays in place, and so does the focus. */
 function relist () {
@@ -1016,9 +1335,20 @@ function pickNode (key, label, choices) {
   return el('label', { class: 'prjvw-pick' }, el('span', null, label), select)
 }
 
+/** Lists the favorites only, in a list to spread: empty when the person has no preferences here. */
+function favoritesFilter () {
+  if (data.preferences === null) return []
+  const node = el('button', { type: 'button', class: 'plain prjpf-only' }, starIcon(), t.prefs.only)
+  node.addEventListener('click', () => {
+    filters.favorites = !filters.favorites
+    relist()
+  })
+  return [node]
+}
+
 /** The view, the filters, the sort and the way back. A field that is not received has no control. */
 function viewBar () {
-  const modes = MODES.map((name) => {
+  const modes = MODES.filter((name) => name !== 'calendar' || hasDueDates()).map((name) => {
     const node = el('button', { type: 'button', class: 'prjvw-mode', 'data-prjvw-mode': name }, t.view[name])
     node.addEventListener('click', () => {
       mode = name
@@ -1031,35 +1361,101 @@ function viewBar () {
   if (sorts.length > 0) picks.push(pickNode('sort', t.view.sort, [[t.view.received, ''], ...sorts.map((key) => [t.view.sorts[key], key])]))
   const reset = el('button', { type: 'button', class: 'plain prjvw-reset', 'aria-label': t.view.resetLabel }, t.view.reset)
   reset.addEventListener('click', resetView)
-  return el('div', { class: 'prjvw-bar' }, el('div', { class: 'prjvw-modes', role: 'group', 'aria-label': t.view.label }, ...modes), ...picks, reset)
+  return el('div', { class: 'prjvw-bar' }, el('div', { class: 'prjvw-modes', role: 'group', 'aria-label': t.view.label }, ...modes), ...picks, ...favoritesFilter(), reset)
 }
 
 /** Says in the bar which view is shown, and whether there is something to reset. */
 function markBar () {
   for (const node of ui.tools.querySelectorAll('.prjvw-mode')) node.setAttribute('aria-pressed', String(node.dataset.prjvwMode === mode))
+  ui.tools.querySelector('.prjpf-only')?.setAttribute('aria-pressed', String(filters.favorites))
   ui.tools.querySelector('.prjvw-reset').disabled = query === '' && filters.sort === '' && !isFiltered()
 }
 
-function open (id) {
+/** Opens a project, on one of its tasks when it is reached from the calendar. */
+function open (id, task = null) {
   flash = null
   selected = id
+  origin = task
   render()
+  window.scrollTo(0, 0)
+  ui.title.focus({ preventScroll: true })
+  if (task === null) return
+  const line = taskNode(task)
+  line?.setAttribute('tabindex', '-1')
+  line?.focus()
+}
+
+/** One level up: the place left last, or the list. */
+function close () {
+  if (isLinkHeld()) {
+    ui.live.textContent = t.nav.held
+    return
+  }
+  if (trail.length > 0) return stepBack()
+  const id = selected
+  const task = origin
+  flash = null
+  selected = null
+  origin = null
+  render()
+  // the row or the card, depending on the view, or the task in the calendar
+  const row = [...ui.content.querySelectorAll('[data-id]')].find((r) => r.dataset.id === id)
+  const target = (task === null ? null : taskNode(task)) ?? row?.querySelector('button') ?? ui.title
+  target.focus()
+}
+
+// ── From a project to its tasks, its customer and their other projects ──
+
+const kindOf = (place) => place.sheet?.kind ?? 'project'
+const idOf = (place) => place.sheet?.id ?? place.selected
+const taskOf = (id) => data.tasks.find((task) => task.id === id)
+const nameOf = (place) => kindOf(place) === 'task' ? titleOf(taskOf(idOf(place))) : kindOf(place) === 'customer' ? customerName(idOf(place)) : parentTitle(idOf(place))
+/** A link never gives up what was typed, nor a preview or a request under way. */
+const isLinkHeld = () => change !== null || saving !== null
+
+function showPlace (place) {
+  flash = null
+  selected = place.selected
+  origin = place.origin
+  sheet = place.sheet
+  render()
+}
+
+/** Opens what a link leads to. A place already on the way is returned to instead of being added again. */
+function follow (kind, id, event) {
+  // the second click of a double click may land on a link of the page it has just opened
+  if (phase !== 'ready' || selected === null || event.detail > 1) return
+  if (isLinkHeld()) {
+    ui.live.textContent = t.nav.held
+    return
+  }
+  const known = trail.findIndex((place) => kindOf(place) === kind && idOf(place) === id)
+  const target = known !== -1 ? trail[known] : kind === 'project' ? { selected: id, origin: null, sheet: null } : { selected, origin, sheet: { kind, id } }
+  trail = known !== -1 ? trail.slice(0, known) : [...trail, { selected, origin, sheet }]
+  showPlace(target)
   window.scrollTo(0, 0)
   ui.title.focus({ preventScroll: true })
 }
 
-function close () {
-  if (isSaving()) return
-  const id = selected
-  letGo()
-  flash = null
-  selected = null
-  render()
-  // the row or the card, depending on the view
-  const row = [...ui.content.querySelectorAll('[data-id]')].find((r) => r.dataset.id === id)
-  const target = row?.querySelector('button') ?? ui.title
-  target.focus()
+/** Back to the place left last, on the link that was followed there. */
+function stepBack () {
+  const left = { selected, sheet }
+  const place = trail.at(-1)
+  trail = trail.slice(0, -1)
+  showPlace(place)
+  const link = [...ui.content.querySelectorAll(`.prjnav-${kindOf(left)}`)].find((node) => node.dataset.prjnavId === idOf(left))
+  ;(link ?? ui.title).focus()
 }
+
+function linkNode (kind, id, label) {
+  // not `disabled`, which would dim the names and lose the focus
+  const node = el('button', { type: 'button', class: `prjnav-link prjnav-${kind}`, 'data-prjnav-id': id, 'aria-disabled': String(isLinkHeld()) }, el('bdi', null, label))
+  node.addEventListener('click', (event) => follow(kind, id, event))
+  return node
+}
+
+/** A task where it is shown: its button in the calendar, or its line in the open project. */
+const taskNode = (id) => [...ui.content.querySelectorAll('[data-prjcal-task]')].find((node) => node.dataset.prjcalTask === id)
 
 const nameButton = (project) => el('button', { type: 'button', class: 'name' }, icon('folder'), el('span', null, titleOf(project)))
 
@@ -1101,10 +1497,140 @@ function listView () {
   ui.count.textContent = found.length === total ? String(total) : `${found.length} / ${total}`
   ui.live.textContent = t.count(found.length)
   if (total === 0) return message(t.none)
+  if (filters.favorites && !data.projects.some(isFavorite)) return message(t.prefs.noFavorites)
   if (found.length === 0) return message(isFiltered() ? t.noMatchFiltered : t.noMatch)
   if (mode === 'cards') return cardsOf(found, CARD, t.title)
+  if (mode === 'calendar') return calendarView(found)
   // the columns come from every project received, so that they do not move while searching
   return tableOf(found, COLUMNS.filter((key) => key === 'title' || data.projects.some((p) => shows(p, key))), t.title)
+}
+
+// ── The calendar of due dates ──
+
+/** Whether the calendar can be offered: a due date, even empty, was received for a task of a project received. */
+function hasDueDates () {
+  if (data.tasks === null) return false
+  const known = new Set(data.projects.map((p) => p.id))
+  return data.tasks.some((task) => has(task, 'due_date') && known.has(task.values.project))
+}
+
+const pad = (number, length) => String(number).padStart(length, '0')
+/** A civil day the calendar can place: years 0001 to 9999. */
+const isDay = (value) => isDate(value) && !value.startsWith('0000')
+/** Midnight UTC, only ever read and written in UTC, so that the day stays the one received. */
+const dayAt = (day) => new Date(`${day}T00:00:00Z`)
+/** The day it is for the person, wherever they are. */
+function today () {
+  const now = new Date()
+  return `${pad(now.getFullYear(), 4)}-${pad(now.getMonth() + 1, 2)}-${pad(now.getDate(), 2)}`
+}
+/** Months are counted one by one since the year 0, so that the neighbours of a month are one step away. */
+const monthOf = (day) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1
+const monthKey = (count) => `${pad(Math.floor(count / 12), 4)}-${pad(count % 12 + 1, 2)}`
+/** The year keeps its four figures: « January 1 » would read as a day. */
+const monthLabel = (count) => `${monthNames.format(dayAt(`${monthKey(count)}-01`))} ${monthKey(count).slice(0, 4)}`
+
+/** The tasks of these projects, in the order of the projects: `due` by day, `undated` when the due date is empty, and how many are `unplaced`, their due date being absent or unreadable. */
+function tasksByDay (projects) {
+  const byProject = new Map(projects.map((p) => [p.id, []]))
+  for (const task of data.tasks) byProject.get(task.values.project)?.push(task)
+  const due = new Map()
+  const undated = []
+  let unplaced = 0
+  for (const project of projects) {
+    for (const task of byProject.get(project.id)) {
+      const day = task.values.due_date
+      if (isDay(day)) {
+        if (!due.has(day)) due.set(day, [])
+        due.get(day).push({ task, project })
+      } else if (has(task, 'due_date') && isBlank(day)) undated.push({ task, project })
+      else unplaced += 1
+    }
+  }
+  return { due, undated, unplaced }
+}
+
+/** This month if a task is due in it, else the month of the first due date. */
+function firstMonth (due) {
+  const now = monthOf(today())
+  const days = [...due.keys()].sort()
+  return days.length === 0 || days.some((day) => monthOf(day) === now) ? now : monthOf(days[0])
+}
+
+/** Shows another month. The button used is drawn again, and keeps the focus. */
+function turnTo (count, name) {
+  if (count < FIRST_MONTH || count > LAST_MONTH) return
+  month = count
+  relist()
+  ui.content.querySelector(`[data-prjcal-go="${name}"]`)?.focus()
+}
+
+function calendarNav (current) {
+  const targets = { previous: () => current - 1, today: () => monthOf(today()), next: () => current + 1 }
+  const buttons = Object.entries(targets).map(([name, target]) => {
+    const node = button(t.calendar.go[name], 'prjcal-go', () => turnTo(target(), name), false)
+    node.dataset.prjcalGo = name
+    node.setAttribute('aria-label', t.calendar.goLabel[name])
+    // not `disabled`, which would lose the focus at the first and the last month
+    node.setAttribute('aria-disabled', String(target() < FIRST_MONTH || target() > LAST_MONTH))
+    return node
+  })
+  return el('div', { class: 'prjcal-nav' }, ...buttons)
+}
+
+/** One task and its project. A status that is absent or empty is not mentioned. */
+function calendarTask ({ task, project }) {
+  const { status } = task.values
+  const label = [titleOf(task), t.edit.parent(titleOf(project)), ...(isBlank(status) ? [] : [choice(status).label])].join(', ')
+  const node = el('button', { type: 'button', class: 'prjcal-task', 'data-prjcal-task': task.id, 'aria-label': label },
+    el('span', { class: 'prjcal-title' }, titleOf(task)), el('small', { class: 'prjcal-project' }, titleOf(project)), ...(isBlank(status) ? [] : [tag(status)]))
+  node.addEventListener('click', () => open(project.id, task.id))
+  return el('li', null, node)
+}
+
+const calendarTasks = (entries) => el('ul', { class: 'prjcal-tasks', role: 'list' }, ...entries.map(calendarTask))
+
+/** One cell. The full date is always there for screen readers, and is what the narrow layout shows instead of the figure. */
+function dayCell (day, entries, isToday) {
+  if (day === null) return el('td', { role: 'cell', class: 'prjcal-out' })
+  return el('td', { role: 'cell', class: entries.length ? 'prjcal-day' : 'prjcal-day prjcal-free', 'data-prjcal-day': day, ...(isToday ? { 'aria-current': 'date' } : {}) },
+    el('span', { class: 'prjcal-number', 'aria-hidden': 'true' }, String(Number(day.slice(8)))),
+    el('span', { class: 'prjcal-date' }, dayNames.format(dayAt(day))),
+    ...(entries.length ? [calendarTasks(entries)] : []))
+}
+
+/** The month as weeks from Monday to Sunday. The days of the neighbouring months are left blank. The narrow layout turns it into the list of the days that have tasks. */
+function monthTable (current, due) {
+  const key = monthKey(current)
+  const length = [31, 30, 29, 28].find((n) => isDate(`${key}-${n}`))
+  const cells = [...Array((dayAt(`${key}-01`).getUTCDay() + 6) % 7).fill(null), ...Array.from({ length }, (_, i) => `${key}-${pad(i + 1, 2)}`)]
+  while (cells.length % 7 !== 0) cells.push(null)
+  const weeks = Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7))
+  // 1 January 2024 is a Monday
+  const heads = Array.from({ length: 7 }, (_, i) => dayAt(`2024-01-0${i + 1}`)).map((date) => el('th', { role: 'columnheader', scope: 'col', 'aria-label': weekdays.long.format(date) }, weekdays.short.format(date)))
+  const now = today()
+  // roles are said again because the narrow layout changes `display`, which makes some browsers forget the table
+  return el('table', { class: 'prjcal-grid', role: 'table', 'aria-labelledby': 'prjcal-month' },
+    el('thead', { role: 'rowgroup' }, el('tr', { role: 'row' }, ...heads)),
+    el('tbody', { role: 'rowgroup' }, ...weeks.map((week) => el('tr', { role: 'row' }, ...week.map((day) => dayCell(day, due.get(day) ?? [], day === now))))))
+}
+
+function calendarView (projects) {
+  const { due, undated, unplaced } = tasksByDay(projects)
+  const current = month ?? firstMonth(due)
+  // without any due date, the month is not chosen yet: other filters may bring some
+  if (due.size > 0) month = current
+  const count = (entries) => entries.reduce((sum, [, list]) => sum + list.length, 0)
+  const total = count([...due])
+  const inMonth = count([...due].filter(([day]) => monthOf(day) === current))
+  ui.live.textContent = `${monthLabel(current)}. ${t.calendar.count(inMonth)}`
+  const none = [data.truncated ? t.calendar.nonePartial : t.calendar.none, ...(total > 0 ? [t.calendar.others(total)] : [])].join(' ')
+  return el('section', { class: 'prjcal-view', 'aria-label': t.calendar.label, 'data-prjcal-month': monthKey(current) },
+    el('div', { class: 'prjcal-head' }, el('h2', { class: 'prjcal-month', id: 'prjcal-month' }, monthLabel(current)), calendarNav(current)),
+    ...(inMonth === 0 ? [el('p', { class: 'muted prjcal-none' }, none)] : []),
+    monthTable(current, due),
+    ...(undated.length ? [el('section', { class: 'prjcal-undated' }, el('h2', null, `${t.calendar.undated} · ${undated.length}`), calendarTasks(undated))] : []),
+    ...(unplaced > 0 ? [el('p', { class: 'muted prjcal-unplaced' }, t.calendar.unplaced(unplaced))] : []))
 }
 
 // ── What a suggested or saved view shows ──
@@ -1113,12 +1639,32 @@ function listView () {
 function savedBar () {
   const children = []
   if (data.views.length > 0) {
-    const select = el('select', { class: 'prjvw-select prjsv-select', autocomplete: 'off' }, el('option', { value: '' }, t.suggest.all), ...data.views.map((v) => el('option', { value: v.id }, v.name)))
+    // opening a view reads the page again, which would hide the result of what is being saved
+    const select = el('select', { class: 'prjvw-select prjsv-select', autocomplete: 'off', ...(isSaving() ? { disabled: '' } : {}) }, el('option', { value: '' }, t.suggest.all), ...data.views.map((v) => el('option', { value: v.id }, v.name)))
     select.value = shown?.id ?? ''
     select.addEventListener('change', () => select.value === '' ? showAll() : reread(null, select.value))
     children.push(el('label', { class: 'prjvw-pick prjsv-pick' }, el('span', null, t.suggest.pick), select))
   }
   return el('div', { class: 'prjsv-bar' }, ...children, button(t.suggest.open, 'prjsv-ask', startView, isHeld()))
+}
+
+/** What the page shows this person first. It says nothing of what is shown now, and does not change it. */
+function startBar () {
+  const current = data.preferences.unavailableStart ? 'unavailable' : startKey(data.preferences.start)
+  const option = (value, label) => el('option', { value }, label)
+  const modes = [option('', t.view.list), option('mode:cards', t.view.cards), ...(hasDueDates() ? [option('mode:calendar', t.view.calendar)] : [])]
+  const views = (data.views ?? []).map((v) => option(`view:${v.id}`, v.name))
+  // the choice saved stays shown when it is not available, but it cannot be chosen again
+  const known = [...modes, ...views].some((node) => node.value === current)
+  const missing = known ? [] : [el('option', { value: current, disabled: '' }, current === 'mode:calendar' ? t.prefs.missing(t.view.calendar) : t.prefs.missingView)]
+  const select = el('select', { class: 'prjpf-select', autocomplete: 'off', 'aria-describedby': 'prjpf-mine', ...(isSaving() ? { disabled: '' } : {}) },
+    ...missing, ...modes, ...(views.length ? [el('optgroup', { label: t.prefs.views }, ...views)] : []))
+  select.value = current
+  select.addEventListener('change', () => {
+    const [kind, rest] = [select.value.slice(0, 4), select.value.slice(5)]
+    savePreference({ action: 'start', value: select.value === '' ? null : { [kind]: rest } }, t.prefs.started)
+  })
+  return el('div', { class: 'prjpf-bar' }, el('label', { class: 'prjvw-pick prjpf-start' }, el('span', null, t.prefs.start), select), el('small', { id: 'prjpf-mine' }, t.prefs.mine))
 }
 
 const inOrder = (ids) => {
@@ -1149,7 +1695,7 @@ function savedView () {
   const projects = inOrder(ids)
   const body = projects.length === 0 ? message(t.suggest.nothing)
     : view.kind === 'cards' ? cardsOf(projects, view.columns.filter((key) => key !== 'title'), view.name) : tableOf(projects, view.columns, view.name)
-  return el('section', { class: 'prjsv-view', 'data-prjsv-id': shown.id, 'data-prjsv-kind': view.kind }, head, el('dl', { class: 'prjas-change prjed-new prjsv-rules' }, ...rulesOf(view)), body)
+  return el('section', { class: 'prjsv-view', 'data-prjsv-id': shown.id, 'data-prjsv-kind': view.kind }, head, ...manageBar(), el('dl', { class: 'prjas-change prjed-new prjsv-rules' }, ...rulesOf(view)), body)
 }
 
 function viewForm (asked) {
@@ -1193,6 +1739,60 @@ function viewDiff ({ text, preview: { view, ids } }) {
   // it scrolls on its own, so that the buttons stay within reach
   const list = ids.length === 0 ? [] : [el('ol', { class: 'prjsv-projects', tabindex: '0', 'aria-label': t.suggest.projects }, ...inOrder(ids).map((p) => previewItem(p, view.columns)))]
   return [el('h2', null, t.suggest.title), el('dl', { class: 'prjas-change prjed-new' }, ...parts), ...list, el('p', { class: 'prjsv-shared' }, t.suggest.shared)]
+}
+
+// ── What managing a shared view shows ──
+
+/** The actions on the open view, in a list to spread: empty when the person cannot manage it. */
+function manageBar () {
+  if (shown.management === null) return []
+  const buttons = ['rename', 'duplicate', shown.management.pinned ? 'unpin' : 'pin'].map((op) => {
+    const node = button(t.manage.open[op], 'prjmg-open', (event) => startManage(op, event), isHeld())
+    node.dataset.prjmgOp = op
+    return node
+  })
+  return [el('div', { class: 'prjmg-bar', role: 'group', 'aria-label': t.manage.label }, ...buttons)]
+}
+
+function manageName (asked, busy) {
+  const input = el('input', { class: 'prjed-input prjmg-name', type: 'text', autocomplete: 'off', 'aria-required': 'true', 'aria-describedby': 'prjed-error-name', ...(busy ? { disabled: '' } : {}) })
+  input.value = asked.name
+  input.addEventListener('input', () => {
+    if (asked !== change || asked.step !== 'pick') return
+    asked.name = input.value
+    markField('name', input)
+  })
+  asked.input = input
+  return el('div', { class: 'prjed-field' }, el('label', { class: 'prjas-label' }, t.manage.name, input), el('small', { class: 'prjed-error', id: 'prjed-error-name', hidden: '' }))
+}
+
+function manageForm (asked) {
+  const { op, current, expired } = asked
+  const busy = isBusy()
+  const said = asked.said ?? (expired ? t.assign.expired : null)
+  return [
+    el('h2', null, t.manage.titles[op]),
+    ...(said === null ? [] : [el('p', { class: 'prjsv-said' }, said)]),
+    el('p', { class: 'prjas-hint prjed-parent' }, `${t.suggest.pick}${t.suggest.colon}`, el('bdi', { class: 'prjed-text' }, current)),
+    ...(isNamed(op) ? [manageName(asked, busy)] : []),
+    el('p', { class: 'prjas-hint' }, t.manage.scope[op]),
+    ...(busy ? [el('p', { class: 'prjas-hint' }, t.assign.previewing)] : []),
+    el('div', { class: 'prjas-actions' }, button(t.assign.preview, 'prjas-main prjas-preview', askPreview, busy), button(t.assign.cancel, 'prjas-cancel', cancelChange, busy)),
+  ]
+}
+
+/** The name and the place of the view on both sides, then the projects it shows. Their values are left out: none of them changes. */
+function manageDiff ({ op, preview }) {
+  const { ids } = preview
+  const stateOf = ({ name, pinned }) => el('div', null, el('bdi', { class: 'prjed-text' }, name), el('small', { class: 'prjmg-state' }, pinned ? t.manage.pinned : t.manage.notPinned))
+  const list = ids.length === 0 ? [] : [el('ol', { class: 'prjsv-projects', tabindex: '0', 'aria-label': t.suggest.projects }, ...inOrder(ids).map((p) => previewItem(p, [])))]
+  return [
+    el('h2', null, t.manage.titles[op]),
+    beforeAfter({ class: 'prjas-change prjmg-diff' }, (side) => stateOf(preview[side]), op === 'duplicate' ? t.manage.sides : t.assign),
+    el('dl', { class: 'prjas-change prjed-new' }, partNode('count', t.count(ids.length))),
+    ...list,
+    el('p', { class: 'prjsv-shared' }, `${t.manage.scope[op]} ${t.manage.kept}`),
+  ]
 }
 
 // ── Who is assigned ──
@@ -1248,7 +1848,7 @@ function pickStep ({ current, choice: chosen, expired }) {
   ]
 }
 
-const beforeAfter = (attributes, node) => el('dl', { class: 'prjas-change', ...attributes }, ...['before', 'after'].map((name) => el('div', { class: `prjas-${name}` }, el('dt', null, t.assign[name]), el('dd', null, node(name)))))
+const beforeAfter = (attributes, node, labels = t.assign) => el('dl', { class: 'prjas-change', ...attributes }, ...['before', 'after'].map((name) => el('div', { class: `prjas-${name}` }, el('dt', null, labels[name]), el('dd', null, node(name)))))
 
 function personDiff ({ preview }) {
   return [beforeAfter(null, (name) => personNode(preview[name]))]
@@ -1258,12 +1858,14 @@ function previewStep () {
   const { kind, step } = change
   const { words } = kind
   const busy = isBusy()
+  // nothing was typed to assign a person or to pin a view
+  const typed = kind === MANAGE ? isNamed(change.op) : kind !== ASSIGN
   return [
     ...kind.diff(change),
     el('p', { class: 'prjas-hint' }, busy ? words[step] : words.check),
     el('div', { class: 'prjas-actions' },
       button(words.confirm, 'prjas-main prjas-confirm', confirmChange, busy),
-      ...(kind !== ASSIGN ? [button(words.amend, 'prjed-amend', amendChange, busy)] : []),
+      ...(typed ? [button(words.amend, 'prjed-amend', amendChange, busy)] : []),
       button(words.cancel, 'prjas-cancel', cancelChange, busy)),
   ]
 }
@@ -1393,7 +1995,8 @@ function editPanel () {
 // ── One project ──
 
 function taskItem (task) {
-  if (isEditing('project_task', 'update', task.id)) return el('li', null, editPanel())
+  const attributes = { 'data-prjcal-task': task.id }
+  if (isEditing('project_task', 'update', task.id)) return el('li', attributes, editPanel())
   const { values } = task
   const editable = canAssign(task, 'assignee')
   const about = []
@@ -1401,10 +2004,10 @@ function taskItem (task) {
   if (!editable && !isBlank(values.assignee)) about.push(`${t.fields.assignee} : ${plain(values.assignee)}`)
   const lines = about.map((line) => el('small', null, lang === 'fr' ? line : line.replace(' : ', ': ')))
   if (editable) lines.push(el('small', null, t.assign.fields.assignee), assignNode(task, 'assignee'))
-  const what = el('div', { class: editable ? 'what prjas-grow' : 'what' }, icon('task'), el('div', editable ? { class: 'prjas-grow' } : null, titleOf(task), ...lines))
+  const what = el('div', { class: editable ? 'what prjas-grow' : 'what' }, icon('task'), el('div', editable ? { class: 'prjas-grow' } : null, linkNode('task', task.id, titleOf(task)), ...lines))
   const status = isBlank(values.status) ? [] : [tag(values.status)]
   const opener = editOpener('project_task', 'update', task)
-  return el('li', null, what, ...(opener.length ? [el('div', { class: 'prjed-side' }, ...status, ...opener)] : status))
+  return el('li', attributes, what, ...(opener.length ? [el('div', { class: 'prjed-side' }, ...status, ...opener)] : status))
 }
 
 function tasksOf (project) {
@@ -1420,21 +2023,74 @@ function tasksOf (project) {
   return [heading(`${t.tasks} · ${tasks.length}${data.truncated ? '+' : ''}`), el('ul', { class: 'related', 'data-tasks': 'list' }, ...tasks.map(taskItem))]
 }
 
+/** The star of the open project, in a list to spread: empty when the person has no preferences here. */
+function starNode (project) {
+  if (data.preferences === null) return []
+  const pressed = isFavorite(project)
+  // not `disabled`, which would lose the focus while it is being saved
+  const node = el('button', { type: 'button', class: 'plain prjpf-star', 'aria-pressed': String(pressed), 'aria-disabled': String(saving !== null || change !== null), 'aria-label': t.edit.openLabel(t.prefs.star, titleOf(project)) }, starIcon(), t.prefs.star)
+  node.addEventListener('click', (event) => {
+    // the second click of a double click would undo the first
+    if (event.detail > 1) return
+    savePreference({ action: 'favorite', id: project.id, value: !pressed }, pressed ? t.prefs.removed : t.prefs.added)
+  })
+  return [node]
+}
+
 function detailView (project) {
-  const labelOf = (key) => key === 'customer' && !isBlank(customerName(project.values.customer)) ? t.edit.fields.customer : t.fields[key]
-  const pair = (key, className, big) => el('div', { class: className, 'data-field': key }, el('dt', null, labelOf(key)), el('dd', big ? { class: 'big' } : null, valueNode(project, key)))
+  const { customer } = project.values
+  // without a name the person may see, the id stands alone and leads nowhere
+  const isNamedCustomer = (key) => key === 'customer' && !isBlank(customerName(customer))
+  const labelOf = (key) => isNamedCustomer(key) ? t.edit.fields.customer : t.fields[key]
+  const nodeOf = (key) => isNamedCustomer(key) ? el('span', { class: 'prjas-person' }, linkNode('customer', customer, customerName(customer)), el('small', null, customer)) : valueNode(project, key)
+  const pair = (key, className, big) => el('div', { class: className, 'data-field': key }, el('dt', null, labelOf(key)), el('dd', big ? { class: 'big' } : null, nodeOf(key)))
   const facts = FACTS.filter((key) => shows(project, key)).map((key) => pair(key, 'box', key === 'budget' || key.endsWith('_date')))
   const assigned = (key) => el('div', { class: 'chunk', 'data-field': key }, el('dt', null, t.assign.fields[key]), el('dd', null, assignNode(project, key)))
   const info = INFO.filter((key) => shows(project, key)).map((key) => key === 'responsible' && canAssign(project, key) ? assigned(key) : pair(key, 'chunk', false))
   const identity = el('div', { class: 'chunk', 'data-field': 'id' }, el('dt', null, t.fields.id), el('dd', null, project.id))
-  const opener = editOpener('project', 'update', project)
+  const actions = [...starNode(project), ...editOpener('project', 'update', project)]
   // the form takes the place of the values it changes
   const top = isEditing('project', 'update', project.id)
     ? [editPanel()]
-    : [...(opener.length ? [el('div', { class: 'prjed-bar' }, ...opener)] : []), ...(facts.length ? [el('dl', { class: 'facts' }, ...facts)] : [])]
+    : [...(actions.length ? [el('div', { class: 'prjed-bar' }, ...actions)] : []), ...(facts.length ? [el('dl', { class: 'facts' }, ...facts)] : [])]
   const body = el('div', null, ...top, el('section', { class: 'section' }, ...tasksOf(project)))
   return el('div', { class: 'detail' }, body, el('dl', { class: 'info' }, ...info, identity))
 }
+
+// ── The read-only sheets of a task and of a customer ──
+
+const sheetField = ([key, label, value]) => el('div', { class: 'box', 'data-field': key }, el('dt', null, label), el('dd', null, value))
+const sheetNode = (...children) => el('section', { class: 'prjnav-detail', 'data-prjnav-kind': sheet.kind, 'data-prjnav-id': sheet.id, 'aria-labelledby': 'title' }, ...children)
+
+/** The fields received for this task, and only them. As in the project, the person has a name only when the list of people was received. */
+function taskSheet (task, project) {
+  const { assignee } = task.values
+  const person = canAssign(task, 'assignee')
+    ? [t.assign.fields.assignee, personNode(isBlank(assignee) ? null : personOf(assignee))]
+    : [t.fields.assignee, valueNode(task, 'assignee')]
+  const fields = [
+    ['title', t.nav.kinds.task, titleOf(task)],
+    ['status', t.fields.status, valueNode(task, 'status')],
+    ['due_date', t.fields.due_date, valueNode(task, 'due_date')],
+    ['assignee', ...person],
+    ['project', t.nav.kinds.project, titleOf(project)],
+  ]
+  return sheetNode(el('dl', { class: 'facts' }, ...fields.filter(([key]) => has(task, key)).map(sheetField)))
+}
+
+/** The projects received that hold this very id: another customer of the same name has its own sheet. */
+function customerSheet (id) {
+  const projects = data.projects.filter((p) => p.values.customer === id)
+  const items = projects.map((p) => el('li', null, el('div', { class: 'what' }, icon('folder'), el('div', null, linkNode('project', p.id, titleOf(p)))), ...(isBlank(p.values.status) ? [] : [tag(p.values.status)])))
+  return sheetNode(
+    el('dl', { class: 'facts' }, sheetField(['customer', t.nav.kinds.customer, personNode({ id, name: customerName(id) })])),
+    el('section', { class: 'section' },
+      el('h2', null, `${t.nav.projects} · ${projects.length}${data.truncated ? '+' : ''}`),
+      ...(data.truncated ? [el('p', { class: 'muted', 'data-prjnav-partial': '' }, t.nav.partial)] : []),
+      el('ul', { class: 'related', role: 'list' }, ...items)))
+}
+
+const sheetView = (project) => sheet.kind === 'task' ? taskSheet(taskOf(sheet.id), project) : customerSheet(sheet.id)
 
 // ── Render ──
 
@@ -1443,9 +2099,10 @@ function render () {
   const project = ready && selected !== null ? data.projects.find((p) => p.id === selected) : undefined
   // the form of a new project takes the place of the list
   const creating = ready && isEditing('project', 'create', null)
-  // and so does the request for a view
+  // and so do the request for a view and the change of a shared one
   const asking = ready && change?.kind === VIEW
-  const listed = ready && !project && !creating && !asking
+  const managing = ready && change?.kind === MANAGE
+  const listed = ready && !project && !creating && !asking && !managing
   // an open view has neither search nor filters: they would no longer show what was saved
   const all = listed && shown === null
   const opener = all ? editOpener('project', 'create') : []
@@ -1453,19 +2110,23 @@ function render () {
   document.body.dataset.view = project ? 'detail' : 'list'
   ui.main.setAttribute('aria-busy', String(phase === 'loading'))
   ui.refresh.setAttribute('aria-disabled', String(phase === 'loading' || isSaving()))
-  ui.back.setAttribute('aria-disabled', String(isSaving()))
+  ui.back.setAttribute('aria-disabled', String(isLinkHeld()))
   ui.back.hidden = !project
-  ui.title.textContent = project ? titleOf(project) : t.title
+  const previous = project ? trail.at(-1) : undefined
+  ui['back-label'].textContent = previous ? t.nav.kinds[kindOf(previous)] : t.back
+  ui.back.setAttribute('aria-label', previous ? t.nav.back[kindOf(previous)](nameOf(previous)) : t.backLabel)
+  ui.title.textContent = project ? nameOf({ selected, sheet }) : t.title
   ui.count.hidden = !listed
   ui.count.textContent = ''
   ui.search.parentElement.hidden = !all || data.projects.length === 0
-  for (const node of ui.tools.querySelectorAll('.prjed-open, .prjvw-bar, .prjsv-bar')) node.remove()
+  for (const node of ui.tools.querySelectorAll('.prjed-open, .prjvw-bar, .prjsv-bar, .prjpf-bar')) node.remove()
   ui.tools.append(...opener)
   if (all && data.projects.length > 0) {
     ui.tools.append(viewBar())
     markBar()
   }
   if (listed && data.views !== null) ui.tools.append(savedBar())
+  if (listed && data.preferences !== null && data.projects.length > 0) ui.tools.append(startBar())
   ui.tools.hidden = !listed || (data.projects.length === 0 && opener.length === 0 && data.views === null)
   ui.live.textContent = ''
   ui.notices.replaceChildren(...(flash && phase !== 'loading' && phase !== 'idle' ? [notice(...flash)] : []), ...(ready && data.published ? [notice('blue', t.mirror)] : []), ...(ready && data.truncated ? [notice('gold', t.truncated)] : []))
@@ -1479,7 +2140,7 @@ function render () {
     ui.live.textContent = t.errors[phase].join('. ')
     return ui.content.replaceChildren(message(t.errors[phase]))
   }
-  ui.content.replaceChildren(creating ? editPanel() : asking ? panelNode(t.suggest.title, 'prjed-panel') : project ? detailView(project) : shown ? savedView() : listView())
+  ui.content.replaceChildren(creating ? editPanel() : asking ? panelNode(t.suggest.title, 'prjed-panel') : managing ? panelNode(`${t.manage.titles[change.op]}, ${change.current}`, 'prjed-panel prjmg-panel') : project ? (sheet === null ? detailView(project) : sheetView(project)) : shown ? savedView() : listView())
 }
 
 // ── Start ──
@@ -1487,8 +2148,6 @@ function render () {
 document.documentElement.lang = lang
 // the name of a project never goes to the tab title, which the browser keeps in its history
 document.title = t.title
-ui['back-label'].textContent = t.back
-ui.back.setAttribute('aria-label', t.backLabel)
 ui['refresh-label'].textContent = t.refresh
 ui.refresh.setAttribute('aria-label', t.refresh)
 ui.refresh.title = t.refresh
@@ -1496,6 +2155,11 @@ ui.search.placeholder = t.search
 ui.search.setAttribute('aria-label', t.searchLabel)
 
 ui.back.addEventListener('click', close)
+// Holding the key down goes up one level only. Leave Escape to the input during a change.
+window.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.isComposing || ui.back.hidden || isLinkHeld()) return
+  close()
+})
 ui.refresh.addEventListener('click', () => { if (phase !== 'loading' && !isSaving()) load(null, shown?.id ?? null) })
 ui.search.addEventListener('input', () => {
   query = ui.search.value
@@ -1505,6 +2169,7 @@ ui.search.addEventListener('input', () => {
 // the browser may keep a page it leaves whole in memory: it is emptied first, and asks again if it comes back
 window.addEventListener('pagehide', () => {
   forget()
+  started = false
   flash = null
   phase = 'idle'
   render()

@@ -61,6 +61,34 @@ POST JSON to `/kybernos-db/project-views`: `{action:'preview',text}` sends the r
 
 The Project GET exposes `viewSuggestions:true` and compatible `savedViews:[{id,name}]` only to authorized owners. `{action:'open',id}` recomputes order, filter and currency compatibility. No implicit conversion, no mixed currencies for budget comparisons, no grouping, calendar or combined health/status sort. These checks are specific to this route, not a guarantee about generic consumers of saved views.
 
+### Managing shared views
+
+`projectRead.views.manage: true` is a further opt-in, not implied by permission to create a suggestion. The `open` response for an eligible view then includes `management:{revision,pinned}`. Eligible views use a generated ULID, `owner:'me'` and round-trip through the supported schema without losing settings. Shipped Project view IDs and arbitrary browser definitions are not eligible. Pinning affects the shared Tables bar, not a person's project favorites. Tables normally falls back to the first pinned view or, if none, the first by creation order. Any operation that would change that fallback ID is refused. This endpoint offers no deletion or default switch.
+
+POST `{action:'manage',id,revision,op}` to the same endpoint. `op` is `pin`, `unpin`, `rename` or `duplicate`; only the last two require and accept `name` (trimmed, 1–60 characters). No model is called. The preview includes `impact:{id,op,before,after}` with a name and pinned state on each side, the resulting view, and ordered matching project IDs. These are matches, not writes. The same cancellation and one-use confirmation contract applies. The approved change is recomputed under the outermost SQLite transaction; renaming or changing a pin preserves the ID and all other settings. A duplicate receives a new ID and is never pinned. Personal startup choices are not rewritten. Verification: `node --test scripts/test-project-{view-approval,assignment-http}.mjs` and `python3 scripts/recette/project-views.py --personal`.
+
+## Task calendar
+
+The calendar is a local presentation of loaded tasks of matching projects, not a saved view. It requires a received `due_date` field on at least one linked task. An explicit null means unscheduled; an omitted or invalid field does not. Project dates are never substituted. The first month is the local current month if occupied, otherwise the earliest due month, falling back to today when there are no dates. Dates stay civil across time zones. Below or at 760 CSS pixels an agenda replaces the month grid. Follow a task to its parent and return without losing the month. Refresh to recheck access; loss of the field removes the mode.
+
+Run `python3 scripts/recette/project-calendar.py` with Playwright and installed Chrome. The optional argument is an untracked screenshot directory. Boundary dates and partial responses are browser fixtures; the reader's hidden deadline and the owner's revoked access go through Gate.
+
+## Linked details
+
+Task details and the customer overview are local projections of the last successful read. They do not query Contacts or grant access to another table. Resolve a task only under its received parent, and a customer only through the supplied `{id,name}` list. Join by ID, never by display name. Projects linked to the same customer can be outside the current search or saved view, but never outside the authorized response. A partial response is not a complete customer history. As with other loaded fields, permission changes take effect on reread, not through a live subscription.
+
+Run `python3 scripts/recette/project-calendar.py` for homonyms, hidden dates, keyboard return, pending edits and revoked access, and `python3 scripts/recette/project-views.py` for the return to a saved view. Neither script needs an external model.
+
+## Personal favorites and opening view
+
+Optional `projectRead.preferences` needs `space`, `isPublished`, `lookupGrant` and `store`. Use `projectPreferenceStore(sql)` from `modules/project-preferences.mjs` with a dedicated synchronous SQLite connection under host control. Keep the file private, outside business snapshots, published data and served directories. The host owns permissions, retention, backups and closing the connection. Do not reuse person identifiers. No store or grant is inferred. An exact synchronous grant `{db,space,id,kind,role,status:'active',preferences:true}` must match the independent read policy. This gives no right to change business data, edit shared views or invoke AI. A reader can opt into a personal preference without a business write grant.
+
+The Project GET optionally includes `preferences:{revision,favorites,start}`. POST `/kybernos-db/project-preferences` with `{action:'favorite',id,value:boolean,revision}` or `{action:'start',value,revision}`. Start is null (standard list), `{mode:'list'|'cards'|'calendar'}` or `{view:id}` for a currently offered saved view. An explicit personal choice saves immediately; it is not an approval for any other change. A stale revision must be reloaded, not retried. Each write checks current access, then uses a single conditional SQLite statement scoped to space, base, identity kind and person. The database and external rights service do not share a transaction.
+
+Only loaded projects can be selected. A maximum of 500 favorites is stored, including any no longer visible. Inaccessible IDs stay private and are omitted from responses; they can reappear when access returns. An unavailable start falls back to the list without rewriting the preference. Saved views still use the authorized open path. Neither the shared view star nor its definition changes. No preference tracking or automatic adoption is enabled.
+
+When the saved choice is unavailable, the response includes `start:null, unavailableStart:true` without its identifier. The person can explicitly replace it with the list. Run `python3 scripts/recette/project-views.py --personal` to exercise this, stale tabs, reader isolation and a simulated suggestion on a disposable base.
+
 ## Verification
 
 For UI checks run `python3 scripts/recette/project-forms.py` with Playwright and installed Chrome. Optionally pass an untracked screenshot directory.
