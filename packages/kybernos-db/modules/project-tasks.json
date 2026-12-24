@@ -1,0 +1,135 @@
+{
+  "id": "project-tasks",
+  "version": "1.0.0",
+  "name": {
+    "en": "Project tasks",
+    "fr": "Tâches des projets"
+  },
+  "description": {
+    "en": "The tasks of each project, who does them and when, and the person responsible for the project.",
+    "fr": "Les tâches de chaque projet, qui les fait et pour quand, et le responsable du projet."
+  },
+  "requires": ["core", "projects"],
+  "objects": [
+    {
+      "key": "project_task",
+      "label": {
+        "en": "Project tasks",
+        "fr": "Tâches des projets"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Title",
+            "fr": "Titre"
+          }
+        },
+        {
+          "key": "project",
+          "type": "relation",
+          "to": "project",
+          "required": true,
+          "label": {
+            "en": "Project",
+            "fr": "Projet"
+          },
+          "inverse": {
+            "en": "Tasks",
+            "fr": "Tâches"
+          }
+        },
+        {
+          "key": "assignee",
+          "type": "person",
+          "label": {
+            "en": "Assignee",
+            "fr": "Assigné à"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "Status",
+            "fr": "Statut"
+          },
+          "options": [
+            {
+              "key": "todo",
+              "label": {
+                "en": "To do",
+                "fr": "À faire"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "in_progress",
+              "label": {
+                "en": "In progress",
+                "fr": "En cours"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "done",
+              "label": {
+                "en": "Done",
+                "fr": "Terminé"
+              },
+              "color": "green"
+            }
+          ]
+        },
+        {
+          "key": "due_date",
+          "type": "date",
+          "label": {
+            "en": "Due date",
+            "fr": "Échéance"
+          }
+        }
+      ]
+    }
+  ],
+  "extends": [
+    {
+      "object": "project",
+      "fields": [
+        {
+          "key": "responsible",
+          "type": "person",
+          "label": {
+            "en": "Responsible",
+            "fr": "Responsable"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "project_task",
+      "id": "project-task-all",
+      "name": {
+        "en": "All tasks",
+        "fr": "Toutes les tâches"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "project_task",
+      "id": "project-task-by-status",
+      "name": {
+        "en": "By status",
+        "fr": "Par statut"
+      },
+      "kind": "board",
+      "by": "status"
+    }
+  ]
+}
