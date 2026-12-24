@@ -436,6 +436,44 @@ console.log('work strategy independent from model selection')
       check('clear after turn ' + label, !render() && setup.chat.workStatus(id) === null && !setup.chat.workDenial(actor, 'computer_exec'))
     }
   }
+  // Capture a new ToolStep on replay. A same-name replacement after capture is not declared.
+  for (const [request, mode, tool, marker] of [
+    [heavy, 'hybrid', 'cloud_computer_task', 'verbatim'],
+    [light, 'cloud', 'cloud_computer_task', 'verbatim'],
+    ['Build an app frontend and backend in parallel', 'local', 'subagent', 'Orchestrator:'],
+    ['Create a spreadsheet of sales', 'local', 'skill', 'Matching catalog skills: xlsx']
+  ]) {
+    const changes = ['renewed', 'hidden', 'replaced', ...(tool === 'skill' ? ['catalog removed', 'invoked'] : [])]
+    for (const change of changes) {
+      const label = tool + ' / ' + mode + ' / ' + change
+      const { chat } = routing({ reg: { routingAuto: true, routingDecider: 'rules' } })
+      const agent = scoped('replay-' + change)
+      agent.session.id = agent.id
+      agent.status = 'running'
+      let live = [{ name: tool }, { name: 'list_subagent_models' }]
+      agent.ctx.get = () => ({ getAll: () => live })
+      agent.ctx.bail = (_, key) => key === 'kybernos/computer-mode' ? () => mode : undefined
+      const render = toolStep => chat.workContext.text({ scope: agent, agent, toolStep })
+      const run = (turn, messages, extra) => chat.onPreStep({ agent, turn, step: 1, messages, modelSelection: agent.sel },
+        async () => ({ kind: 'enter', messages: [...messages, ...extra] }))
+      render({ agent, declarations: live })
+      const first = await run(1, [{ ...msg(request), source: { kind: 'user' } }], [])
+      check('switch before dispatch ' + label, first.kind === 'reject' && agent.sent.length === 1 && chat.workLocation(agent, mode, request) === 'local')
+      chat.endWork(agent.session, { type: 'turn/end', data: { turn: 1 } })
+      live = live.map(item => ({ ...item }))
+      render({ agent, declarations: change === 'hidden' ? live.slice(1) : live })
+      if (change === 'replaced') live = live.map(item => ({ ...item }))
+      const extra = [catalog('xlsx')]
+      if (change === 'catalog removed') extra.push(catalog('docx'))
+      if (change === 'invoked') extra.push({ source: { kind: 'skill-invocation', name: 'xlsx' } })
+      const replay = await run(2, agent.sent.map(s => s.m), extra)
+      const prompt = render(), allowed = change === 'renewed'
+      const location = allowed ? mode : 'local'
+      check('refresh tool advice ' + label, replay.kind === 'enter' && prompt.includes(marker) === allowed && agent.selects.length === 1)
+      check('refresh placement ' + label, chat.workStatus(agent.id)?.location === location && chat.workLocation(agent, mode, request) === location)
+      if (tool === 'subagent') check('refresh model discovery ' + label, prompt.includes('list_subagent_models') === allowed)
+    }
+  }
   const attempt = (name, agent = t) => beforeTool ? beforeTool({ name, agent }, async () => ({ kind: 'passed' })) : { kind: 'passed' }
   for (const limit of ['No remote computers.', 'Home only.', 'Sans ordinateur distant.', 'Uniquement en local.', 'Sans cloud.']) {
     const request = heavy + '. ' + limit
