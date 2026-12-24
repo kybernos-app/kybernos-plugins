@@ -98,6 +98,22 @@ The earlier CRM proof is independent: `node pilot/test-data.mjs` then `python3 -
 
 `node pilot/resources.mjs` separately exercises the native local vault store, skills, team packages and team lessons, with synthetic fixtures and ephemeral keys. These checks do not imply that these plugins have been provisioned in the browser exercise.
 
+## One persistent Business guest, three private runtimes (not deployed)
+
+This is **not** the two-user experiment below or the disposable mission pool. Keep one persistent guest on the explicitly pinned dev host. Neither a passing local test nor the presence of a host in inventory authorizes creation, ordering, resizing or changes on that host.
+
+* The pilot needs an explicit entitlement for one shared computer, not one computer per seat. The tested plan fixture has `shared_computer: { shape: "p2x8g", disk_gb: 10 }` and no per-seat computer. This is a test disk size, not a storage forecast. A standard paid cap of 4 GiB is insufficient. Never raise a plan cap, buy an extra or enable autoscaling to make this work.
+* The pinned server path requires at least 8192 MiB nominal memory. At startup the guest separately checks `MemAvailable` for at least 6400 MiB: three 1536 MiB Kaby runtimes, three 256 MiB shell containers and 1024 MiB headroom. The example has two vCPUs; the individual CPU limits are ceilings, **not** a performance guarantee. Measure concurrent load before accepting that shape.
+* The existing single-user image service is not the team supervisor. Do not start it alongside the team runtimes. `member_supervisor.linux_team` requires pre-seeded, disjoint private profiles and work directories on the two verified volumes, a local image digest, an authorized three-member roster, distinct session bindings supplied by an approved integration, a trusted Gate factory and a private relay directory. The loopback Gate is a fixture, not a deployed service. Never copy an operator profile or give member containers the machine token or Docker socket.
+* Before accepting the guest, verify actual mounts and namespace changes, three independent browser histories and SSH sessions before and after a restart, selective retirement without SSH traffic, and removal of detached shell descendants. Check inventory for unacknowledged creates. On failure, stop admission and preserve the persistent volumes; do not retry on a different host. Enrollment, durable revocation, provider accounting and recovery still require independent evidence.
+
+Offline checks from the plugin checkout (synthetic identities, local sockets, no Docker daemon):
+
+```sh
+python3 -B -m unittest discover -s pilot -p 'test_member*.py'
+node --test packages/kybernos-gate/test/*.test.mjs pilot/member_store.test.mjs
+```
+
 ## Shared Linux host test
 
 With `node:24-bookworm-slim` available locally, run `bash pilot/linux.sh "$DSH_RUNTIME_ROOT"`. The host stages a disposable copy of the trusted npm runtime (no user profiles), fetching missing Linux binary packages from npm and verifying their SHA-512 digests against the runtime lock. The container runs offline, with a read-only root and no exposed ports. Only the test supervisor starts as root. The two DSH children use distinct, non-root UIDs/GIDs, empty supplementary groups, private mode-0700 homes and no effective capabilities. A temporary executable filesystem is required for the native loader's per-user cache. This is a local acceptance constraint, not advice to make a shared production temp directory executable.
