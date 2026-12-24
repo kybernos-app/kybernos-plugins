@@ -62,7 +62,7 @@ export async function editorLab () {
         const path = req.url
         if (req.method === 'GET' && files.has(path)) {
           const [ext, type] = files.get(path)
-          return reply(200, readFileSync(new URL('../packages/kybernos-db/rule-editor.' + ext, import.meta.url)), type)
+          return reply(200, readFileSync(new URL('./recette/rule-editor.' + ext, import.meta.url)), type)
         }
         if (req.method === 'GET' && path === '/state') return reply(200, { ok: true, version: db.info().version, tables: tables(), audit: db.ruleAudit() })
         if (req.method !== 'POST' || !['/preview', '/confirm', '/cancel'].includes(path)) return reply(404, refuse('missing'))

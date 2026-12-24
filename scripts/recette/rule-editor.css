@@ -90,13 +90,13 @@ svg {
 }
 
 small,
-.muted {
+:where([data-rule-editor]) .muted {
   color: var(--mut);
   font-size: 13px;
 }
 
-.sprite,
-.sr-only {
+:where([data-rule-editor]) .sprite,
+:where([data-rule-editor]) .sr-only {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -125,18 +125,18 @@ h1 {
   letter-spacing: -0.3px;
 }
 
-.sandbox {
+:where([data-rule-editor]) .sandbox {
   grid-column: 1 / -1;
   color: var(--gold);
   font-size: 13px;
 }
 
-.sandbox b {
+:where([data-rule-editor]) .sandbox b {
   font-weight: 600;
 }
 
 /* ── Buttons ── */
-.plain {
+:where([data-rule-editor]) .plain {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -151,12 +151,12 @@ h1 {
   cursor: pointer;
 }
 
-.plain:hover {
+:where([data-rule-editor]) .plain:hover {
   background: var(--line);
 }
 
-.primary,
-.primary:hover {
+:where([data-rule-editor]) .primary,
+:where([data-rule-editor]) .primary:hover {
   background: var(--ink);
   color: var(--paper);
 }
@@ -171,7 +171,7 @@ fieldset:disabled {
   opacity: 1;
 }
 
-.actions {
+:where([data-rule-editor]) .actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -186,13 +186,13 @@ main {
 
 #notices,
 #review,
-.panel,
-.control {
+:where([data-rule-editor]) .panel,
+:where([data-rule-editor]) .control {
   /* the header stays over the top of the page */
   scroll-margin: 110px 0 12px;
 }
 
-.notice {
+:where([data-rule-editor]) .notice {
   margin-bottom: 10px;
   padding: 10px 13px;
   border: 1px solid var(--line);
@@ -202,44 +202,44 @@ main {
   font-size: 13px;
 }
 
-.notice b {
+:where([data-rule-editor]) .notice b {
   color: var(--tone);
   font-weight: 600;
 }
 
-.empty {
+:where([data-rule-editor]) .empty {
   max-width: 460px;
   margin: 0 auto;
   padding: 60px 12px;
   text-align: center;
 }
 
-.empty p {
+:where([data-rule-editor]) .empty p {
   margin-top: 6px;
   color: var(--mut);
 }
 
-.tone-blue {
+:where([data-rule-editor]) .tone-blue {
   --tone: var(--blue);
 }
 
-.tone-green {
+:where([data-rule-editor]) .tone-green {
   --tone: var(--green);
 }
 
-.tone-gold {
+:where([data-rule-editor]) .tone-gold {
   --tone: var(--gold);
 }
 
-.tone-red {
+:where([data-rule-editor]) .tone-red {
   --tone: var(--red);
 }
 
-.tone-mut {
+:where([data-rule-editor]) .tone-mut {
   --tone: var(--mut);
 }
 
-.tag {
+:where([data-rule-editor]) .tag {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -252,7 +252,7 @@ main {
   font-weight: 550;
 }
 
-.tag::before {
+:where([data-rule-editor]) .tag::before {
   content: '';
   flex: none;
   width: 6px;
@@ -261,32 +261,32 @@ main {
   background: currentColor;
 }
 
-.tags {
+:where([data-rule-editor]) .tags {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
 
 /* ── Layout ── */
-.layout {
+:where([data-rule-editor]) .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 280px;
   gap: 22px;
 }
 
-.work,
-.stack {
+:where([data-rule-editor]) .work,
+:where([data-rule-editor]) .stack {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 12px;
 }
 
-.work {
+:where([data-rule-editor]) .work {
   gap: 24px;
 }
 
-.head {
+:where([data-rule-editor]) .head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -306,24 +306,24 @@ h3 {
 }
 
 /* ── Fields ── */
-.fields {
+:where([data-rule-editor]) .fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
   align-items: start;
   gap: 12px;
 }
 
-.field {
+:where([data-rule-editor]) .field {
   display: grid;
   gap: 6px;
   min-width: 0;
 }
 
-.wide {
+:where([data-rule-editor]) .wide {
   grid-column: 1 / -1;
 }
 
-.picker {
+:where([data-rule-editor]) .picker {
   max-width: 420px;
 }
 
@@ -340,7 +340,7 @@ legend {
   font-weight: 550;
 }
 
-.control {
+:where([data-rule-editor]) .control {
   width: 100%;
   height: 38px;
   padding: 0 8px;
@@ -351,22 +351,22 @@ legend {
   text-overflow: ellipsis;
 }
 
-.control::placeholder {
+:where([data-rule-editor]) .control::placeholder {
   color: var(--mut);
   opacity: 1;
 }
 
-.control[aria-invalid='true'] {
+:where([data-rule-editor]) .control[aria-invalid='true'] {
   border-color: var(--red);
 }
 
-.error {
+:where([data-rule-editor]) .error {
   color: var(--red);
   font-size: 12px;
 }
 
 /* ── Rules ── */
-.rule {
+:where([data-rule-editor]) .rule {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -376,28 +376,28 @@ legend {
   border-bottom: 1px solid var(--line);
 }
 
-.what {
+:where([data-rule-editor]) .what {
   display: grid;
   flex: 1 1 260px;
   gap: 6px;
   min-width: 0;
 }
 
-.what b {
+:where([data-rule-editor]) .what b {
   font-weight: 550;
 }
 
-.rule[data-mark='removed'] .what > :not(.tags) {
+:where([data-rule-editor]) .rule[data-mark='removed'] .what > :not(.tags) {
   color: var(--mut);
   text-decoration: line-through;
 }
 
 /* every space is shown: a rule on a text compares them too */
-.exact {
+:where([data-rule-editor]) .exact {
   white-space: pre-wrap;
 }
 
-.panel {
+:where([data-rule-editor]) .panel {
   display: grid;
   gap: 12px;
   margin: 10px 0;
@@ -406,7 +406,7 @@ legend {
   border-radius: 10px;
 }
 
-.box {
+:where([data-rule-editor]) .box {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
@@ -415,11 +415,11 @@ legend {
   background: var(--soft);
 }
 
-.box .plain:not(.primary) {
+:where([data-rule-editor]) .box .plain:not(.primary) {
   background: var(--line);
 }
 
-.sample {
+:where([data-rule-editor]) .sample {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
@@ -427,35 +427,35 @@ legend {
   border-top: 1px solid var(--line);
 }
 
-.sides {
+:where([data-rule-editor]) .sides {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
   gap: 16px;
 }
 
 /* ── Review ── */
-.compare {
+:where([data-rule-editor]) .compare {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 12px;
 }
 
-.compare .rule:last-child {
+:where([data-rule-editor]) .compare .rule:last-child {
   padding-bottom: 0;
   border-bottom: 0;
 }
 
-.warnings {
+:where([data-rule-editor]) .warnings {
   display: grid;
   gap: 8px;
 }
 
-.warnings .notice {
+:where([data-rule-editor]) .warnings .notice {
   margin: 0;
 }
 
-.agree {
+:where([data-rule-editor]) .agree {
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -464,7 +464,7 @@ legend {
   cursor: pointer;
 }
 
-.agree input {
+:where([data-rule-editor]) .agree input {
   flex: none;
   width: 18px;
   height: 18px;
@@ -473,7 +473,7 @@ legend {
 }
 
 /* ── Audit ── */
-.audit {
+:where([data-rule-editor]) .audit {
   display: grid;
   align-content: start;
   gap: 10px;
@@ -481,7 +481,7 @@ legend {
   border-left: 1px solid var(--line);
 }
 
-.audit li {
+:where([data-rule-editor]) .audit li {
   display: grid;
   gap: 2px;
   padding: 10px 0;
@@ -490,16 +490,16 @@ legend {
   font-variant-numeric: tabular-nums;
 }
 
-.audit small {
+:where([data-rule-editor]) .audit small {
   font-size: 12px;
 }
 
 @media (max-width: 900px) {
-  .layout {
+  :where([data-rule-editor]) .layout {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .audit {
+  :where([data-rule-editor]) .audit {
     padding: 18px 0 0;
     border-left: 0;
     border-top: 1px solid var(--line);
@@ -523,32 +523,32 @@ legend {
     display: none;
   }
 
-  .plain {
+  :where([data-rule-editor]) .plain {
     min-width: 40px;
     min-height: 40px;
   }
 
   /* 16px: a smaller field makes iOS zoom the page when it takes the focus */
-  .control {
+  :where([data-rule-editor]) .control {
     height: 42px;
     font-size: 16px;
   }
 
-  .panel,
-  .box {
+  :where([data-rule-editor]) .panel,
+  :where([data-rule-editor]) .box {
     padding: 12px;
   }
 
-  .compare {
+  :where([data-rule-editor]) .compare {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .actions,
-  .actions .plain {
+  :where([data-rule-editor]) .actions,
+  :where([data-rule-editor]) .actions .plain {
     flex: 1 1 auto;
   }
 
-  .empty {
+  :where([data-rule-editor]) .empty {
     padding: 40px 8px;
   }
 }
