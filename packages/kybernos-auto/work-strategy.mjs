@@ -65,7 +65,15 @@ function matchCatalog (agent, messages, wanted) {
 
 function independentWork (text) {
   const t = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-  if (/\b(no|not|never|without|alone|solo|seul\w*|sans|pas|jamais|aucun\w*|don't)\b/.test(t)) return false
+  // Only an explicit review mandate with a closed list of limits may bypass the
+  // blanket negation veto. Never strip qualifiers from arbitrary instructions.
+  if (/^(?:please delegate|delegate|delegue)\b/.test(t.trimStart())) {
+    const [mandate, ...limits] = t.trim().replace(/\s+/g, ' ').replace(/[.!]$/, '').split(/[.,;] *| (?=sans |without )/)
+    const review = /^(?:please )?delegate an independent (?:code )?review(?: of the (?:code|tests|frontend|backend|api))?$/.test(mandate) ||
+      /^delegue une revue independante(?: du (?:code|frontend|backend)| des tests)?$/.test(mandate)
+    if (review && limits.length && limits.every(c => /^(?:no edits|no remote computers|without editing files|sans modifier les fichiers|sans ordinateur distant)$/.test(c))) return true
+  }
+  if (/\b(no|not|never|without|alone|solo|seul\w*|sans|pas|jamais|aucun\w*|don['’]t|ne|rien)\b/.test(t)) return false
   return /\b(in parallel|en parallele|independent|independant\w*)\b/.test(t) ||
     (/\b(frontend|front-end|interface)\b/.test(t) && /\b(backend|back-end|api)\b/.test(t))
 }

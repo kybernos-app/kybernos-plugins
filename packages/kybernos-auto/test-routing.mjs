@@ -308,6 +308,16 @@ console.log('work strategy independent from model selection')
   check('no replacement channel after revocation', !lead.prompt().includes('Orchestrator:'))
   lead.visible = ['subagent', 'cloud_computer_task']
   check('no delegation hint for solo or one task', !(await advise(parallel + ' without delegation')).includes('Orchestrator:') && !(await advise('Build a CRM')).includes('Orchestrator:'))
+  const review = 'Delegate an independent code review. No edits, no remote computers.'
+  const revue = 'Délègue une revue indépendante du code sans modifier les fichiers.'
+  lead.visible.push('list_subagent_models')
+  for (const text of [review, revue, 'Please delegate an independent review of the tests without editing files.', 'Délègue une revue indépendante des tests, sans ordinateur distant.']) {
+    const hint = await advise(text)
+    check('read-only review retains local coordination: ' + text, hint.includes('Execution: Home') && hint.includes('Orchestrator:') && hint.includes('list_subagent_models') && !lead.selects.length && !lead.sent.length)
+  }
+  for (const text of [review + ' Do not delegate.', revue + ' Sans sous-agent.', 'Don’t delegate an independent review.', 'Ne délègue rien en parallèle.', review + ' Private records.', 'Review code in parallel. No edits.', 'Delegate an independent review without editing files or using subagents.']) {
+    check('no broadened review scope: ' + text, !(await advise(text)).includes('Orchestrator:'))
+  }
   lead.ctx.bail = () => () => 'cloud'
   const remote = await advise('Build an app frontend and backend in parallel')
   check('remote mission has no second delegation path', remote.includes('verbatim') && !remote.includes('Orchestrator:'), remote)
