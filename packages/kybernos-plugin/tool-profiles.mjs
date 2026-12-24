@@ -747,7 +747,7 @@ export function mountToolProfiles(ctx, options = {}) {
     const preset = visible.filter(name => capabilityOf(name) && root && !root.includes(name))
     installed.set(agent, { profile, filter, undo, visible, preset })
     const sid = (() => { try { return String(agent.session.id || '') } catch (e) { return '' } })()
-    console.log('[kybernos] tool profile "' + profile + '" on ' + (sid === '' ? 'an agent' : sid) + ': ' + String(filter.allow.length + exempt) + ' of ' + String(visible.length) + ' tools kept')
+    console.warn('[kybernos] tool profile "' + profile + '" on ' + (sid === '' ? 'an agent' : sid) + ': ' + String(filter.allow.length + exempt) + ' of ' + String(visible.length) + ' tools kept')
     if (withNote !== true) return true
     // The stable note that tells the agent its own profile (and how to recover). Same
     // synchronous scoped path, so it is present from the first request too.

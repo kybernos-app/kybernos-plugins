@@ -11,6 +11,7 @@
 // failure → automatic rollback.
 // ═══════════════════════════════════════════════════════════════════════════
 
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { dossierBundle } from './bundles.mjs'
 
@@ -91,11 +92,23 @@ export function inspecterFraicheur ({ demarrageServeur, installation, toleranceM
   return { verdict: 'frais', perime: false, retardMs, raison: 'the server started after the last installation' }
 }
 
-export function testerCompatibilite ({ cible, compat, force = false }) {
+export function testerCompatibilite ({ cible, compat, force = false, automatic = false }) {
   const zone = compat.dsh || {}
   const min = zone.min
   const max = zone.max
   const testees = Array.isArray(zone.testees) ? zone.testees : []
+  // An optional lower ceiling only narrows the existing range. Above it,
+  // require explicit selection and a literal tested version, never a tag.
+  if (zone.defaultMax !== undefined) {
+    const valid = value => typeof value === 'string' && /^\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/.test(value)
+    if (![min, zone.defaultMax, max].every(valid) || comparerVersions(min, zone.defaultMax) > 0 || comparerVersions(zone.defaultMax, max) > 0) {
+      return { verdict: 'refuse', bloquant: true, raison: 'invalid default compatibility ceiling' }
+    }
+    if (!valid(cible)) return { verdict: 'refuse', bloquant: true, raison: 'expected an exact DSH version' }
+    if (comparerVersions(cible, zone.defaultMax) > 0 && (automatic || !testees.includes(cible) || comparerVersions(cible, max) > 0)) {
+      return { verdict: 'refuse', bloquant: true, raison: `DSH ${cible} is not eligible: above ${zone.defaultMax} only explicitly selected, tested builds up to ${max} are supported. Nothing was changed.` }
+    }
+  }
   if (min === undefined && max === undefined) return { verdict: 'inconnu', bloquant: false, raison: 'no compatibility range declared — installation allowed' }
   if (cible === undefined || cible === null || cible === '') return { verdict: 'refuse', bloquant: true, raison: 'target version unknown' }
   const horsZone = (min !== undefined && comparerVersions(cible, min) < 0) || (max !== undefined && comparerVersions(cible, max) > 0)
@@ -277,8 +290,8 @@ export function planUpgrade ({ cible, depuis, compatVerdict, aDesBundles }) {
   const plan = ['compatibilite', 'photo']
   if (cible !== depuis) plan.push('remplacer-moteur', 'aligner-fiche')
   else plan.push('aligner-fiche')
-  plan.push('re-patcher')
   if (aDesBundles) plan.push('ajouter-bundles')
+  plan.push('re-patcher')
   plan.push('verifier-boot')
   plan.push('journal')
   return plan
@@ -290,12 +303,31 @@ export async function photographier ({ fs, profilDir, photosDir, horodatage, ver
   const dossier = join(photosDir, horodatage)
   fs.creerRep(dossier)
   const fichiers = ['package.json', 'pnpm-lock.yaml', 'cordis.patch.yml']
+  const presents = []
+  const echecs = []
   for (const f of fichiers) {
-    try { fs.copier(join(profilDir, f), join(dossier, f)) } catch (e) { /* absent: the photo invents nothing */ }
+    const source = join(profilDir, f)
+    let existe = true
+    try { existe = typeof fs.existe === 'function' ? fs.existe(source) : true } catch (e) { existe = true }
+    if (!existe) continue
+    try {
+      fs.copier(source, join(dossier, f))
+      presents.push(f)
+    } catch (e) {
+      echecs.push({ fichier: f, raison: String(e.message || e) })
+    }
   }
-  fs.ecrire(join(dossier, 'versions.txt'), `engine ${versions.global}\nplugin ${versions.plugin}\ndate ${maintenant(horloge).toISOString()}\n`)
-  fs.ecrire(join(dossier, 'README.txt'), ecrireLisezMoi({ photo: dossier, versions, date: maintenant(horloge).toISOString() }))
-  return { dossier, fichiers }
+  let ok = echecs.length === 0
+  if (ok) {
+    try {
+      fs.ecrire(join(dossier, 'versions.txt'), `engine ${versions.global}\nplugin ${versions.plugin}\ndate ${maintenant(horloge).toISOString()}\n`)
+      fs.ecrire(join(dossier, 'README.txt'), ecrireLisezMoi({ photo: dossier, versions, date: maintenant(horloge).toISOString() }))
+    } catch (e) {
+      ok = false
+      echecs.push({ fichier: 'metadata', raison: String(e.message || e) })
+    }
+  }
+  return { dossier, fichiers, presents, echecs, ok }
 }
 
 export function ecrireLisezMoi ({ photo, versions, date }) {
@@ -317,14 +349,29 @@ export async function restaurerPhoto ({ fs, photosDir, photoDossier, profilDir }
   if (dossier === null) throw new Error('no photo to restore in ' + photosDir)
   const fichiers = ['package.json', 'pnpm-lock.yaml', 'cordis.patch.yml']
   const recopies = []
+  const absents = []
+  const echecs = []
   for (const f of fichiers) {
+    const source = join(dossier, f)
     try {
-      const contenu = fs.lire(join(dossier, f))
-      fs.ecrire(join(profilDir, f), contenu)
+      let existe = true
+      try { existe = typeof fs.existe === 'function' ? fs.existe(source) : true } catch (e) { existe = true }
+      if (!existe) { absents.push(f); continue }
+      let contenu
+      try { contenu = fs.lire(source) } catch (e) {
+        echecs.push({ fichier: f, etape: 'lecture', raison: String(e.message || e) })
+        continue
+      }
+      try { fs.ecrire(join(profilDir, f), contenu) } catch (e) {
+        echecs.push({ fichier: f, etape: 'ecriture', raison: String(e.message || e) })
+        continue
+      }
       recopies.push(f)
-    } catch (e) { /* absent from the photo: do not overwrite what exists */ }
+    } catch (e) {
+      echecs.push({ fichier: f, etape: 'lecture', raison: String(e.message || e) })
+    }
   }
-  return { dossier, recopies, moteur: moteurDeLaPhoto({ fs, dossier }) }
+  return { dossier, recopies, absents, echecs, ok: echecs.length === 0, moteur: moteurDeLaPhoto({ fs, dossier }) }
 }
 
 /** The engine version a photo was taken on (its versions.txt `engine` line), or null when the photo does not say. The rollback puts
@@ -332,7 +379,8 @@ export async function restaurerPhoto ({ fs, photosDir, photoDossier, profilDir }
  *  restored @deepseek-ai pin as incompatible and `dsh plugin install` fails, so the profile came back but pnpm did not. */
 export function moteurDeLaPhoto ({ fs, dossier }) {
   try {
-    const m = /^engine ([0-9][^\s]*)\s*$/m.exec(fs.lire(join(dossier, 'versions.txt')))
+    // This value becomes a directory component when the CLI restores the engine.
+    const m = /^engine (\d+\.\d+\.\d+(?:-[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*)?(?:\+[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*)?)[ \t]*\r?$/m.exec(fs.lire(join(dossier, 'versions.txt')))
     return m === null ? null : m[1]
   } catch (e) { return null }
 }
@@ -342,6 +390,428 @@ export function photoLaPlusRecente ({ fs, photosDir }) {
     const dossiers = fs.lister(photosDir).sort()
     return dossiers.length === 0 ? null : join(photosDir, dossiers[dossiers.length - 1])
   } catch (e) { return null }
+}
+
+// ── 5b. the paired workspace/schedule migration (DSH 0.4.0-alpha.1) ─────────
+//
+// DSH rewrites both JSON stores during its first start: workspace goes from
+// version 2 to 3, then schedule is stamped version 3 on its first write. An
+// older DSH refuses either rewritten unit with `version-mismatch`. The two
+// files are therefore ONE rollback unit: back up both before that first start,
+// verify both before restoring, and never treat a half pair as a safe state.
+//
+// Only the shipped, default JSON single-document layout is understood. A
+// SQLite route, an explicit storage root/route, a symlink, a directory in its
+// place, a database file or an unknown unit version is refused instead of
+// being guessed at.
+
+export const MIGRATION_STOCKAGE_DSH = '0.4.0-alpha.1'
+export const KIND_SAUVEGARDE_STOCKAGE = 'kybernos-storage-migration-backup'
+export const VERSION_SAUVEGARDE_STOCKAGE = 1
+export const DOMAINES_STOCKAGE_MIGRATION = ['workspace', 'schedule']
+export const DOSSIER_SAUVEGARDE_STOCKAGE = 'stockage-migration'
+
+const estObjet = (x) => x !== null && typeof x === 'object' && !Array.isArray(x)
+const sha256 = (texte) => createHash('sha256').update(Buffer.from(texte, 'utf8')).digest('hex')
+const octets = (texte) => Buffer.byteLength(texte, 'utf8')
+
+function typeChemin (fs, chemin) {
+  try {
+    if (typeof fs.typeChemin === 'function') return fs.typeChemin(chemin)
+    return fs.existe(chemin) ? 'present' : 'absent'
+  } catch (e) { return 'autre' }
+}
+
+function ecrirePrive (fs, chemin, contenu) {
+  if (typeof fs.ecrirePrive === 'function') return fs.ecrirePrive(chemin, contenu)
+  return fs.ecrire(chemin, contenu)
+}
+
+function creerRepPrive (fs, chemin) {
+  if (typeof fs.creerRepPrive === 'function') return fs.creerRepPrive(chemin)
+  return fs.creerRep(chemin)
+}
+
+function supprimerChemin (fs, chemin, recursif = false) {
+  if (typeof fs.supprimer !== 'function') throw new Error('filesystem cannot remove ' + chemin)
+  return fs.supprimer(chemin, { recursive: recursif })
+}
+
+function nettoyerSilencieux (fs, chemin, recursif = false) {
+  try {
+    if (typeChemin(fs, chemin) !== 'absent') supprimerChemin(fs, chemin, recursif)
+    return null
+  } catch (e) { return String(e.message || e) }
+}
+
+/** The profile may configure storage; this scanner understands only its default. No YAML guess: any active override is refused. */
+export function problemeConfigurationStockage (texte) {
+  const lignes = String(texte ?? '').replace(/\r\n/g, '\n').split('\n')
+  const propres = lignes.map((l) => l.replace(/\s+#.*$/, ''))
+  const indent = (l) => (/^\s*/.exec(l) || [''])[0].length
+  const valeur = (s) => s.replace(/^['"]|['"]$/g, '').trim()
+  for (let i = 0; i < propres.length; i += 1) {
+    const l = propres[i]
+    const t = l.trim()
+    if (t === '' || t.startsWith('#')) continue
+    if (/@deepseek-ai\/dsh-storage-sqlite\b/.test(t) || /\bstorage-sqlite\b/.test(t)) {
+      return 'a SQLite storage backend is configured; this migration backup only supports the default JSON single-document storage'
+    }
+    const m = /^(\s*)(?:-\s+)?(id|name):\s*(.*?)\s*$/.exec(l)
+    if (m === null) continue
+    const nom = valeur(m[3])
+    const base = indent(l)
+    const bloc = []
+    for (let j = i + 1; j < propres.length; j += 1) {
+      const x = propres[j]
+      if (x.trim() === '' || x.trim().startsWith('#')) continue
+      if (indent(x) <= base) break
+      bloc.push(x.trim())
+    }
+    if (nom === '@deepseek-ai/dsh-storage-json' || nom === 'storage-json') {
+      if (bloc.some((x) => /^root\s*:/.test(x))) return 'the JSON storage root is overridden; this migration backup only supports the default DSH_HOME/storages root'
+    }
+    if (nom === '@deepseek-ai/dsh-storage-domain' || nom === 'storage-domain') {
+      for (const x of bloc) {
+        if (/^routes\s*:/.test(x)) return 'explicit storage-domain routes are configured; this migration backup only supports the default JSON workspace/schedule stores'
+        const b = /^backend\s*:\s*(.+?)\s*$/.exec(x)
+        if (b !== null && valeur(b[1]) !== 'json') return 'the storage-domain backend is not json; this migration backup refuses that routing'
+      }
+    }
+  }
+  return null
+}
+
+function analyserDocumentStockage (texte, domaine) {
+  let doc
+  try { doc = JSON.parse(texte) } catch (e) { return { ok: false, raison: domaine + ' storage is not valid JSON' } }
+  if (!estObjet(doc) || !estObjet(doc.unit) || doc.unit.name !== domaine) {
+    return { ok: false, raison: domaine + ' storage does not carry the expected unit name' }
+  }
+  const version = doc.unit.version
+  if (!Number.isInteger(version)) return { ok: false, raison: domaine + ' storage has no integer unit version' }
+  const pre = domaine === 'workspace' ? [2] : [1, 2]
+  if (version !== 3 && !pre.includes(version)) {
+    return { ok: false, raison: domaine + ' storage version ' + String(version) + ' is not supported by this migration safeguard' }
+  }
+  if (!estObjet(doc.tables)) return { ok: false, raison: domaine + ' storage has no tables object' }
+  if (domaine === 'workspace') {
+    if (doc.tables.workspaces !== undefined && !estObjet(doc.tables.workspaces)) return { ok: false, raison: 'workspace storage has an invalid workspaces table' }
+    if (doc.tables.environments !== undefined && !estObjet(doc.tables.environments)) return { ok: false, raison: 'workspace storage has an invalid environments table' }
+  } else {
+    if (doc.tables.tasks !== undefined && !estObjet(doc.tables.tasks)) return { ok: false, raison: 'schedule storage has an invalid tasks table' }
+    if (doc.global !== null && doc.global !== undefined) return { ok: false, raison: 'schedule storage has an unexpected global value' }
+  }
+  return { ok: true, version, doc }
+}
+
+/**
+ * Inspect the two default JSON stores and the profile's storage routing. Returns
+ * `{ ok: true, phase: 'pre'|'post', domaines, ... }` or a refusal. It never
+ * writes, and never treats an unknown layout as an empty JSON store.
+ */
+export function inspecterStockageMigration ({ fs, dshHome, profileDir }) {
+  const profil = profileDir || join(dshHome, 'profiles', 'web')
+  const patch = join(profil, 'cordis.patch.yml')
+  const tp = typeChemin(fs, patch)
+  if (tp !== 'absent' && tp !== 'fichier') {
+    return { ok: false, code: 'unsupported-storage', raison: 'the profile storage configuration is not a regular file' }
+  }
+  if (tp === 'fichier') {
+    let config
+    try { config = fs.lire(patch) } catch (e) {
+      return { ok: false, code: 'unsupported-storage', raison: 'the profile storage configuration cannot be read (' + String(e.message || e) + ')' }
+    }
+    const probleme = problemeConfigurationStockage(config)
+    if (probleme !== null) return { ok: false, code: 'unsupported-storage', raison: probleme }
+  }
+  const dossier = join(dshHome, 'storages')
+  const td = typeChemin(fs, dossier)
+  let noms = []
+  if (td === 'dossier') {
+    try { noms = fs.lister(dossier) } catch (e) {
+      return { ok: false, code: 'unsupported-storage', raison: 'the storage directory cannot be listed (' + String(e.message || e) + ')' }
+    }
+  } else if (td !== 'absent') {
+    return { ok: false, code: 'unsupported-storage', raison: 'DSH_HOME/storages is not a directory' }
+  }
+  const interruption = noms.find((n) => n.startsWith('.kybernos-restore-'))
+  if (interruption !== undefined) {
+    return { ok: false, code: 'interrupted-restore', raison: 'an earlier storage restore was interrupted and left a staging file (' + interruption + '); stop DSH and recover it before any further migration or rollback' }
+  }
+  const suspect = noms.find((n) => /^[.]?(?:workspace|schedule)$/.test(n) || /\.(?:sqlite3?|db)(?:-(?:wal|shm|journal))?$/i.test(n))
+  if (suspect !== undefined) {
+    return { ok: false, code: 'unsupported-storage', raison: 'an unsupported storage layout is present in DSH_HOME/storages (' + suspect + ')' }
+  }
+  const domaines = {}
+  for (const domaine of DOMAINES_STOCKAGE_MIGRATION) {
+    const chemin = join(dossier, domaine + '.json')
+    const type = typeChemin(fs, chemin)
+    if (type === 'absent') {
+      domaines[domaine] = { present: false, version: null, texte: null, chemin }
+      continue
+    }
+    if (type !== 'fichier') {
+      return { ok: false, code: 'unsupported-storage', raison: domaine + ' storage is not a regular file (found ' + type + ')' }
+    }
+    let texte
+    try { texte = fs.lire(chemin) } catch (e) {
+      return { ok: false, code: 'unsupported-storage', raison: domaine + ' storage cannot be read (' + String(e.message || e) + ')' }
+    }
+    const lu = analyserDocumentStockage(texte, domaine)
+    if (!lu.ok) return { ok: false, code: 'unsupported-storage', raison: lu.raison }
+    domaines[domaine] = { present: true, version: lu.version, texte, chemin }
+  }
+  const phase = Object.values(domaines).some((x) => x.present && x.version === 3) ? 'post' : 'pre'
+  return { ok: true, phase, domaines, dossier, profil }
+}
+
+function domaineNom (domaine) { return domaine === 'workspace' ? 'workspace' : 'schedule' }
+
+/** Verify a stored pair without touching the live stores. */
+export function verifierSauvegardeStockageMigration ({ fs, dossier }) {
+  if (typeChemin(fs, dossier) !== 'dossier') return { ok: false, code: 'invalid-backup', raison: 'the storage migration backup folder is missing' }
+  let noms
+  try { noms = fs.lister(dossier).sort() } catch (e) { return { ok: false, code: 'invalid-backup', raison: 'the storage migration backup cannot be listed' } }
+  let manifeste
+  try { manifeste = JSON.parse(fs.lire(join(dossier, 'manifest.json'))) } catch (e) { return { ok: false, code: 'invalid-backup', raison: 'the storage migration manifest is unreadable' } }
+  if (!estObjet(manifeste) || manifeste.kind !== KIND_SAUVEGARDE_STOCKAGE || manifeste.version !== VERSION_SAUVEGARDE_STOCKAGE || !estObjet(manifeste.domaines)) {
+    return { ok: false, code: 'invalid-backup', raison: 'the storage migration manifest is not a supported pair' }
+  }
+  if (Object.keys(manifeste.domaines).sort().join(',') !== [...DOMAINES_STOCKAGE_MIGRATION].sort().join(',')) {
+    return { ok: false, code: 'invalid-backup', raison: 'the storage migration manifest does not name both domains' }
+  }
+  const attendus = ['manifest.json']
+  const contenus = {}
+  const etat = {}
+  for (const domaine of DOMAINES_STOCKAGE_MIGRATION) {
+    const e = manifeste.domaines[domaine]
+    if (!estObjet(e) || typeof e.present !== 'boolean') return { ok: false, code: 'invalid-backup', raison: domaine + ' has no valid backup entry' }
+    if (e.present === false) {
+      contenus[domaine] = null
+      etat[domaine] = { present: false, version: null }
+      continue
+    }
+    if (typeof e.fichier !== 'string' || e.fichier !== domaine + '.json' || !Number.isInteger(e.unitVersion) || typeof e.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(e.sha256) || !Number.isInteger(e.octets)) {
+      return { ok: false, code: 'invalid-backup', raison: domaine + ' has an invalid backup entry' }
+    }
+    const fichier = join(dossier, domaineNom(domaine) + '.json')
+    if (typeChemin(fs, fichier) !== 'fichier') return { ok: false, code: 'invalid-backup', raison: domaine + ' backup file is missing' }
+    let texte
+    try { texte = fs.lire(fichier) } catch (e) { return { ok: false, code: 'invalid-backup', raison: domaine + ' backup file cannot be read' } }
+    if (octets(texte) !== e.octets || sha256(texte) !== e.sha256) return { ok: false, code: 'invalid-backup', raison: domaine + ' backup file does not match its manifest' }
+    const lu = analyserDocumentStockage(texte, domaine)
+    if (!lu.ok || lu.version !== e.unitVersion || lu.version === 3) return { ok: false, code: 'invalid-backup', raison: domaine + ' backup is not a supported pre-migration document' }
+    attendus.push(domaineNom(domaine) + '.json')
+    contenus[domaine] = texte
+    etat[domaine] = { present: true, version: lu.version }
+  }
+  if (noms.join('\n') !== attendus.sort().join('\n')) return { ok: false, code: 'invalid-backup', raison: 'the storage migration backup is missing files or contains unexpected files' }
+  return { ok: true, manifeste, contenus, etat }
+}
+
+let sequenceTemporaire = 0
+function cheminTemporaire (dossier, suffixe) {
+  sequenceTemporaire += 1
+  return dossier + '.' + suffixe + '-' + String(process.pid || 'x') + '-' + String(sequenceTemporaire)
+}
+
+/**
+ * Create a complete, verified pair backup before the first DSH start that can
+ * migrate the stores. This is staged under a sibling temporary directory and
+ * renamed into place only after both entries and their hashes verify. It
+ * refuses unsupported storage and returns `{ ok: true, requis: false }` when
+ * the stores are already post-migration.
+ */
+export function sauvegarderStockageMigration ({ fs, dshHome, profileDir, dossier, horloge }) {
+  const etatAvant = inspecterStockageMigration({ fs, dshHome, profileDir })
+  if (!etatAvant.ok) return etatAvant
+  if (etatAvant.phase !== 'pre') return { ok: true, requis: false, etat: etatAvant, raison: 'the workspace/schedule stores are already post-migration' }
+  if (typeChemin(fs, dossier) !== 'absent') return { ok: false, code: 'backup-exists', raison: 'the storage migration backup already exists: ' + dossier }
+  const stage = cheminTemporaire(dossier, 'tmp')
+  let echec = null
+  try {
+    creerRepPrive(fs, stage)
+    const domaines = {}
+    for (const domaine of DOMAINES_STOCKAGE_MIGRATION) {
+      const d = etatAvant.domaines[domaine]
+      if (!d.present) {
+        domaines[domaine] = { present: false, version: null }
+        continue
+      }
+      ecrirePrive(fs, join(stage, domaine + '.json'), d.texte)
+      domaines[domaine] = { present: true, unitVersion: d.version, fichier: domaine + '.json', octets: octets(d.texte), sha256: sha256(d.texte) }
+    }
+    const manifeste = {
+      kind: KIND_SAUVEGARDE_STOCKAGE,
+      version: VERSION_SAUVEGARDE_STOCKAGE,
+      creeLe: new Date(horloge ? horloge() : Date.now()).toISOString(),
+      domaines,
+    }
+    ecrirePrive(fs, join(stage, 'manifest.json'), JSON.stringify(manifeste, null, 2) + '\n')
+    const verifie = verifierSauvegardeStockageMigration({ fs, dossier: stage })
+    if (!verifie.ok) { echec = { code: verifie.code, raison: verifie.raison }; }
+    else {
+      // A running old DSH can still write; never bless a pair that changed while it was copied.
+      const etatApres = inspecterStockageMigration({ fs, dshHome, profileDir })
+      if (!etatApres.ok) echec = { code: etatApres.code, raison: etatApres.raison }
+      else {
+        for (const domaine of DOMAINES_STOCKAGE_MIGRATION) {
+          const a = etatAvant.domaines[domaine]
+          const b = etatApres.domaines[domaine]
+          if (a.present !== b.present || a.texte !== b.texte) { echec = { code: 'storage-changed', raison: domaine + ' storage changed while the backup was being taken; stop DSH and retry' }; break }
+        }
+        if (echec === null) {
+          if (typeof fs.renommer !== 'function') echec = { code: 'unsupported-fs', raison: 'filesystem cannot atomically install the storage backup' }
+          else fs.renommer(stage, dossier)
+        }
+      }
+    }
+  } catch (e) {
+    echec = { code: 'backup-failed', raison: String(e.message || e) }
+  }
+  if (echec !== null) {
+    nettoyerSilencieux(fs, stage, true)
+    return { ok: false, ...echec, etat: etatAvant }
+  }
+  return { ok: true, requis: true, dossier, etat: etatAvant }
+}
+
+/**
+ * Restore both stores as a pair. The backup is fully verified before any live
+ * write; old live files are moved aside, new files are installed, the resulting
+ * pair is verified byte-for-byte, and any intermediate failure compensates back
+ * to the live files that existed before the call. A failure is never success.
+ */
+export function restaurerStockageMigration ({ fs, dshHome, profileDir, dossier }) {
+  const sauvegarde = verifierSauvegardeStockageMigration({ fs, dossier })
+  if (!sauvegarde.ok) return sauvegarde
+  const etatAvant = inspecterStockageMigration({ fs, dshHome, profileDir })
+  if (!etatAvant.ok) return etatAvant
+  if (typeof fs.renommer !== 'function' || typeof fs.supprimer !== 'function') return { ok: false, code: 'unsupported-fs', raison: 'filesystem cannot perform a paired restore safely' }
+  const dossierStorages = etatAvant.dossier
+  const tdir = typeChemin(fs, dossierStorages)
+  if (tdir === 'absent') {
+    if (DOMAINES_STOCKAGE_MIGRATION.every((d) => !sauvegarde.contenus[d])) return { ok: true, dossier, restauration: 'complete', etat: sauvegarde.etat }
+    try { creerRepPrive(fs, dossierStorages) } catch (e) { return { ok: false, code: 'restore-failed', raison: 'cannot create the storage directory (' + String(e.message || e) + ')' } }
+  } else if (tdir !== 'dossier') {
+    return { ok: false, code: 'unsupported-storage', raison: 'DSH_HOME/storages is not a directory' }
+  }
+  const id = String(process.pid || 'x') + '-' + String(Date.now()) + '-' + String(++sequenceTemporaire)
+  const nouveau = (d) => join(dossierStorages, '.kybernos-restore-new-' + id + '-' + d + '.json')
+  const ancien = (d) => join(dossierStorages, '.kybernos-restore-old-' + id + '-' + d + '.json')
+  for (const d of DOMAINES_STOCKAGE_MIGRATION) {
+    for (const p of [nouveau(d), ancien(d)]) {
+      if (typeChemin(fs, p) !== 'absent') return { ok: false, code: 'restore-failed', raison: 'a leftover rollback staging file already exists: ' + p }
+    }
+  }
+  // Stage every new file first. Nothing live has been touched yet.
+  for (const d of DOMAINES_STOCKAGE_MIGRATION) {
+    const texte = sauvegarde.contenus[d]
+    if (texte === null) continue
+    try {
+      ecrirePrive(fs, nouveau(d), texte)
+      if (fs.lire(nouveau(d)) !== texte) throw new Error('staged content does not match')
+    } catch (e) {
+      for (const x of DOMAINES_STOCKAGE_MIGRATION) nettoyerSilencieux(fs, nouveau(x))
+      return { ok: false, code: 'restore-failed', raison: 'could not stage ' + d + ' storage (' + String(e.message || e) + ')' }
+    }
+  }
+  // Before replacing live data, keep a verified, owner-only copy of what was
+  // live. This is the recoverable copy of newer (possibly post-migration)
+  // workspaces/tasks that a manual rollback would otherwise discard.
+  let recuperation = null
+  if (DOMAINES_STOCKAGE_MIGRATION.some((d) => etatAvant.domaines[d].present)) {
+    const dossierRecuperation = join(dshHome, 'lifecycle', 'storages-remplaces', id)
+    try {
+      if (typeChemin(fs, dossierRecuperation) !== 'absent') throw new Error('recovery folder already exists: ' + dossierRecuperation)
+      creerRepPrive(fs, dossierRecuperation)
+      const domaines = {}
+      for (const d of DOMAINES_STOCKAGE_MIGRATION) {
+        const x = etatAvant.domaines[d]
+        if (!x.present) {
+          domaines[d] = { present: false, unitVersion: null }
+          continue
+        }
+        ecrirePrive(fs, join(dossierRecuperation, d + '.json'), x.texte)
+        if (fs.lire(join(dossierRecuperation, d + '.json')) !== x.texte) throw new Error(d + ' recovery copy does not verify')
+        domaines[d] = { present: true, unitVersion: x.version, fichier: d + '.json', octets: octets(x.texte), sha256: sha256(x.texte) }
+      }
+      ecrirePrive(fs, join(dossierRecuperation, 'manifest.json'), JSON.stringify({
+        kind: 'kybernos-storage-removed-by-rollback',
+        version: 1,
+        creeLe: new Date().toISOString(),
+        domaines,
+      }, null, 2) + '\n')
+      recuperation = { dossier: dossierRecuperation, fichiers: Object.keys(domaines).filter((d) => domaines[d].present).map((d) => d + '.json') }
+    } catch (e) {
+      nettoyerSilencieux(fs, dossierRecuperation, true)
+      for (const d of DOMAINES_STOCKAGE_MIGRATION) nettoyerSilencieux(fs, nouveau(d))
+      return { ok: false, code: 'recovery-copy-failed', raison: 'could not keep a recoverable copy of the live stores before restoring (' + String(e.message || e) + ')' }
+    }
+  }
+  const deplaces = []
+  const installes = []
+  let echec = null
+  try {
+    for (const d of DOMAINES_STOCKAGE_MIGRATION) {
+      if (!etatAvant.domaines[d].present) continue
+      fs.renommer(etatAvant.domaines[d].chemin, ancien(d))
+      deplaces.push(d)
+    }
+    for (const d of DOMAINES_STOCKAGE_MIGRATION) {
+      if (sauvegarde.contenus[d] === null) continue
+      fs.renommer(nouveau(d), etatAvant.domaines[d].chemin)
+      installes.push(d)
+    }
+    for (const d of DOMAINES_STOCKAGE_MIGRATION) {
+      const attendu = sauvegarde.contenus[d]
+      const chemin = etatAvant.domaines[d].chemin
+      if (attendu === null) {
+        if (typeChemin(fs, chemin) !== 'absent') throw new Error(d + ' should be absent after restore')
+      } else {
+        if (typeChemin(fs, chemin) !== 'fichier' || fs.lire(chemin) !== attendu) throw new Error(d + ' restored content does not match the backup')
+      }
+    }
+  } catch (e) {
+    echec = String(e.message || e)
+    const erreurs = []
+    for (const d of [...installes].reverse()) {
+      try { if (typeChemin(fs, etatAvant.domaines[d].chemin) !== 'absent') supprimerChemin(fs, etatAvant.domaines[d].chemin) } catch (x) { erreurs.push('remove new ' + d + ': ' + String(x.message || x)) }
+    }
+    for (const d of [...deplaces].reverse()) {
+      try {
+        if (typeChemin(fs, etatAvant.domaines[d].chemin) !== 'absent') throw new Error('destination is occupied')
+        fs.renommer(ancien(d), etatAvant.domaines[d].chemin)
+      } catch (x) { erreurs.push('put back ' + d + ': ' + String(x.message || x)) }
+    }
+    for (const d of DOMAINES_STOCKAGE_MIGRATION) nettoyerSilencieux(fs, nouveau(d))
+    return {
+      ok: false,
+      code: erreurs.length === 0 ? 'restore-failed' : 'restore-incomplete',
+      raison: 'paired storage restore failed (' + echec + ')',
+      compensation: erreurs.length === 0 ? 'live stores left as they were' : 'live stores may be partial: ' + erreurs.join('; '),
+      erreurs,
+      recuperation,
+    }
+  }
+  let nettoyage = []
+  for (const d of deplaces) {
+    const e = nettoyerSilencieux(fs, ancien(d))
+    if (e !== null) nettoyage.push(d + ': ' + e)
+  }
+  if (nettoyage.length > 0) {
+    return {
+      ok: false,
+      code: 'restore-cleanup-failed',
+      raison: 'the paired storage restore succeeded but old live copies could not be removed',
+      nettoyage,
+      restauration: 'complete',
+      etat: sauvegarde.etat,
+      recuperation,
+    }
+  }
+  return { ok: true, dossier, restauration: 'complete', etat: sauvegarde.etat, recuperation }
 }
 
 // ── 6. journal — each operation says FROM → TO and the result ─────────────

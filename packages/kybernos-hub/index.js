@@ -107,11 +107,17 @@ export function suiteDeps (dshHome, hub) {
       execFile(process.execPath, [join(racine, 'scripts', 'dsh-lifecycle.mjs'), 'upgrade', '--source', racine], { env: { ...process.env, DSH_HOME: dshHome }, timeout: 20 * 60 * 1000, maxBuffer: 8 * 1024 * 1024 },
         (erreur, sortie, err) => resolve({ code: erreur ? (typeof erreur.code === 'number' ? erreur.code : 1) : 0, signal: signalDe(erreur), sortie: String(sortie ?? '') + String(err ?? '') }))
     }),
-    // The engine zone this plugin was tested with (dsh-compat.json next to the bundle): the only versions the engine route accepts.
+    // The engine zone this plugin was tested with (dsh-compat.json next to the bundle). With defaultMax, the route
+    // accepts min..defaultMax and, above it, only exact testees through max. Invalid optional fields are passed through
+    // so the zone check refuses the whole zone rather than silently reopening the continuous range.
     zoneMoteur: () => {
       try {
         const d = JSON.parse(readFileSync(join(racineDepot, 'dsh-compat.json'), 'utf8')).dsh
-        return d !== null && typeof d === 'object' && typeof d.min === 'string' && typeof d.max === 'string' ? { min: d.min, max: d.max } : null
+        if (d === null || typeof d !== 'object' || typeof d.min !== 'string' || typeof d.max !== 'string') return null
+        const zone = { min: d.min, max: d.max }
+        if (Object.prototype.hasOwnProperty.call(d, 'defaultMax')) zone.defaultMax = d.defaultMax
+        if (Object.prototype.hasOwnProperty.call(d, 'testees')) zone.testees = d.testees
+        return zone
       } catch { return null }
     },
     // A git working tree is a development checkout: it is updated with git, never by replacing it with an archive.

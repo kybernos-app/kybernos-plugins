@@ -13,6 +13,7 @@ import { readTeamCap as readTeamCapFrom } from './team-cap.mjs'
 import { chatRoute, defaultRoute, kyberRoles } from './kyber-roles.mjs'
 import { applyWorkflow, cleanStages, cleanWorkflowList, readWorkflowList } from './kyber-workflow.mjs'
 import { readRolePromptBlock } from './kyber-role-prompt.mjs'
+import { artifactWorkspaces } from './artifact-workspaces.mjs'
 import { planTrash, moveToTrash } from './kyber-trash.mjs'
 import { createWorkspaceInstructions } from './workspace-instructions.mjs'
 import { createWorkspaceMemory } from './workspace-memory.mjs'
@@ -2019,7 +2020,7 @@ function boot(ctx) {
       try {
         ctx.inject(['settings'], (settingsCtx) => {
           settings = settingsCtx.settings
-          try { console.log('[kybers] settings service resolved late — model catalogue available') } catch (e) { /* console */ }
+          try { console.warn('[kybers] settings service resolved late — model catalogue available') } catch (e) { /* console */ }
         })
       } catch (e) { /* inject indisponible : le catalogue dira pourquoi */ }
     }
@@ -2032,8 +2033,8 @@ function boot(ctx) {
     let compactionWatchdog = { active: false, snapshot: () => ({ active: false, trackedSessions: 0, healedRoutes: {}, incidents: [] }) }
     try {
       compactionWatchdog = mountCompactionWatchdog(ctx, { getPresets: () => livePresetsRef || (typeof ctx.get === 'function' ? ctx.get('agentPresets') : undefined) })
-      if (compactionWatchdog.active === true) console.log('[kybers] compaction watchdog: active (KB_COMPACTION_WATCHDOG=0 to disable)')
-    } catch (e) { console.log('[kybers] compaction watchdog: failed — ' + errText(e)) }
+      if (compactionWatchdog.active === true) console.warn('[kybers] compaction watchdog: active (KB_COMPACTION_WATCHDOG=0 to disable)')
+    } catch (e) { console.warn('[kybers] compaction watchdog: failed — ' + errText(e)) }
     const poserPresetCompactage = (service) => {
       livePresetsRef = service
       const resoudreReglages = () => new Promise((resoudre) => {
@@ -2047,24 +2048,24 @@ function boot(ctx) {
           // from being laid.
           try {
             const ra = poserForceProposition()
-            if (ra.etat === 'pose') console.log('[kybers] initiative rule written in ' + ra.chemin)
-            else if (ra.etat === 'migre') console.log('[kybers] initiative rule v1 replaced by v2 in ' + ra.chemin)
-            else if (ra.etat === 'erreur') console.log('[kybers] initiative rule not written — ' + ra.erreur)
-          } catch (e) { console.log('[kybers] initiative rule — silent failure: ' + String(e && e.message ? e.message : e)) }
+            if (ra.etat === 'pose') console.warn('[kybers] initiative rule written in ' + ra.chemin)
+            else if (ra.etat === 'migre') console.warn('[kybers] initiative rule v1 replaced by v2 in ' + ra.chemin)
+            else if (ra.etat === 'erreur') console.warn('[kybers] initiative rule not written — ' + ra.erreur)
+          } catch (e) { console.warn('[kybers] initiative rule — silent failure: ' + String(e && e.message ? e.message : e)) }
           const r = await poserPresetLegacy({ agentPresets: service })
-          if (r.pose === true) console.log('[kybers] legacy preset registered: ' + r.id + ' (a plain copy of standard)')
-          else if (r.deja === true) console.log('[kybers] legacy preset already in place')
-          else console.log('[kybers] legacy preset not registered — ' + r.raison)
+          if (r.pose === true) console.warn('[kybers] legacy preset registered: ' + r.id + ' (a plain copy of standard)')
+          else if (r.deja === true) console.warn('[kybers] legacy preset already in place')
+          else console.warn('[kybers] legacy preset not registered — ' + r.raison)
           // The door's preset, if the door has been used here: its past conversations carry the id and would not reopen without it.
-          try { if (await restoreDoorPreset(service, dshHomeSync()) !== null) console.log('[kybers] door preset registered') } catch (e) { console.log('[kybers] door preset: failed — ' + errText(e)) }
+          try { if (await restoreDoorPreset(service, dshHomeSync()) !== null) console.warn('[kybers] door preset registered') } catch (e) { console.warn('[kybers] door preset: failed — ' + errText(e)) }
           // Lean coding subagent preset (`code-worker`): drops skills catalog, timeline and recursive delegation,
           // and advertises itself as an optional `agent_preset` choice on `standard` spawn subagents.
           try {
             const cw = await ensureCodeWorkerPreset(service)
-            if (cw.registered === true) console.log('[kybers] code-worker preset registered (choices on ' + cw.choices + ' delegation row(s))')
-            else if (cw.already === true && cw.choices > 0) console.log('[kybers] code-worker preset choices wired on ' + cw.choices + ' delegation row(s)')
-            else if (cw.reason !== undefined) console.log('[kybers] code-worker preset — ' + cw.reason)
-          } catch (e) { console.log('[kybers] code-worker preset: failed — ' + errText(e)) }
+            if (cw.registered === true) console.warn('[kybers] code-worker preset registered (choices on ' + cw.choices + ' delegation row(s))')
+            else if (cw.already === true && cw.choices > 0) console.warn('[kybers] code-worker preset choices wired on ' + cw.choices + ' delegation row(s)')
+            else if (cw.reason !== undefined) console.warn('[kybers] code-worker preset — ' + cw.reason)
+          } catch (e) { console.warn('[kybers] code-worker preset: failed — ' + errText(e)) }
           // Legacy Claude Code sub-agent boot switch (migrated from engine patch, 04/10):
           // yields automatically when an explicit user policy exists in cordis.patch.yml or harness.json.
           try {
@@ -2077,15 +2078,15 @@ function boot(ctx) {
               try { harnessPolicy = JSON.parse(readFileSync(nodePathJoin(home, 'kybernos-workers', 'harness.json'), 'utf8')) } catch (e) { harnessPolicy = null }
             } catch (e) { /* unreadable files: fall back to no explicit policy */ }
             const sa = await activerSubagentClaude({ agentPresets: service }, { patchText, harnessPolicy })
-            if (sa.bascules > 0) console.log('[kybers] claude-code subagent turned on in ' + sa.bascules + ' row(s) (' + sa.presets.join(', ') + ')')
-            else if (Array.isArray(sa.skipped) && sa.skipped.length > 0) console.log('[kybers] claude-code subagent left under explicit user policy (' + sa.skipped.join(', ') + ')')
-            else if (sa.raison !== undefined) console.log('[kybers] subagent claude-code — ' + sa.raison)
-            else console.log('[kybers] claude-code subagent already on everywhere')
-          } catch (e) { console.log('[kybers] claude-code subagent: failed — ' + errText(e)) }
+            if (sa.bascules > 0) console.warn('[kybers] claude-code subagent turned on in ' + sa.bascules + ' row(s) (' + sa.presets.join(', ') + ')')
+            else if (Array.isArray(sa.skipped) && sa.skipped.length > 0) console.warn('[kybers] claude-code subagent left under explicit user policy (' + sa.skipped.join(', ') + ')')
+            else if (sa.raison !== undefined) console.warn('[kybers] subagent claude-code — ' + sa.raison)
+            else console.warn('[kybers] claude-code subagent already on everywhere')
+          } catch (e) { console.warn('[kybers] claude-code subagent: failed — ' + errText(e)) }
           const reglages = await resoudreReglages()
           const repli = await replierSurStandard({ agentPresets: service, settings: reglages })
-          if (repli.ecrit === true) console.log('[kybers] default preset put back on ' + repli.id + ' (' + repli.ns + ')')
-          else console.log('[kybers] default preset left as it is — ' + repli.raison)
+          if (repli.ecrit === true) console.warn('[kybers] default preset put back on ' + repli.id + ' (' + repli.ns + ')')
+          else console.warn('[kybers] default preset left as it is — ' + repli.raison)
           // Compaction economy + preventive model budget guard + DSH 0.3 live preset sync.
           try {
             let patchTextForBudget = null
@@ -2095,19 +2096,19 @@ function boot(ctx) {
               patchTextForBudget = readFileSync(nodePathJoin(home, 'profiles', prof, 'cordis.patch.yml'), 'utf8')
             } catch (e) { patchTextForBudget = null }
             const economie = await poserEconomieContexte({ agentPresets: service }, RATIO_ECONOMIE, BUDGET_PRUNEUR, { patchText: patchTextForBudget })
-            if (economie.rows > 0) console.log('[kybers] compaction economy: ratio ' + economie.ratio + ' on ' + economie.rows + ' row(s) (' + economie.presets.join(', ') + ')')
-            if (economie.politiquesModeles > 0) console.log('[kybers] compaction model guard: ' + economie.modelesProteges.length + ' model(s) protected (' + economie.modelesProteges.join(', ') + ')')
+            if (economie.rows > 0) console.warn('[kybers] compaction economy: ratio ' + economie.ratio + ' on ' + economie.rows + ' row(s) (' + economie.presets.join(', ') + ')')
+            if (economie.politiquesModeles > 0) console.warn('[kybers] compaction model guard: ' + economie.modelesProteges.length + ' model(s) protected (' + economie.modelesProteges.join(', ') + ')')
             // The model-free half: a preset without a tool-result pruner sends its whole history to the summarizer, and
             // that call is the one that dies on a quota or a payload limit. Mounted before any session reads it.
-            if (economie.pruneurs > 0) console.log('[kybers] compaction pruner: mounted in ' + economie.pruneurs + ' preset(s) (' + economie.presetsPruneur.join(', ') + ')')
-            if (economie.synchronises > 0) console.log('[kybers] compaction live preset sync: ' + economie.synchronises + ' entry/entries updated (' + economie.presetsSynchronises.join(', ') + ')')
+            if (economie.pruneurs > 0) console.warn('[kybers] compaction pruner: mounted in ' + economie.pruneurs + ' preset(s) (' + economie.presetsPruneur.join(', ') + ')')
+            if (economie.synchronises > 0) console.warn('[kybers] compaction live preset sync: ' + economie.synchronises + ' entry/entries updated (' + economie.presetsSynchronises.join(', ') + ')')
             // Optional summary pin (KB_RESUME_PIN=1); default keeps the session's warm KV cache.
-            if (economie.resumes > 0) console.log('[kybers] summarization pinned to ' + economie.providerResume + '/' + economie.modeleResume + ' in ' + economie.resumes + ' preset(s) (' + economie.presetsResume.join(', ') + ')')
-            if (economie.raison !== undefined) console.log('[kybers] compaction economy — ' + economie.raison)
-            else if (economie.rows === 0 && economie.pruneurs === 0 && economie.resumes === 0 && economie.synchronises === 0 && economie.politiquesModeles === 0) console.log('[kybers] compaction economy already in place')
-          } catch (e) { console.log('[kybers] compaction economy: failed — ' + errText(e)) }
+            if (economie.resumes > 0) console.warn('[kybers] summarization pinned to ' + economie.providerResume + '/' + economie.modeleResume + ' in ' + economie.resumes + ' preset(s) (' + economie.presetsResume.join(', ') + ')')
+            if (economie.raison !== undefined) console.warn('[kybers] compaction economy — ' + economie.raison)
+            else if (economie.rows === 0 && economie.pruneurs === 0 && economie.resumes === 0 && economie.synchronises === 0 && economie.politiquesModeles === 0) console.warn('[kybers] compaction economy already in place')
+          } catch (e) { console.warn('[kybers] compaction economy: failed — ' + errText(e)) }
         })
-        .catch((e) => console.log('[kybers] legacy preset: failed — ' + errText(e)))
+        .catch((e) => console.warn('[kybers] legacy preset: failed — ' + errText(e)))
     }
     if (presets !== undefined && presets !== null) poserPresetCompactage(presets)
     else {
@@ -2119,8 +2120,8 @@ function boot(ctx) {
       const mountComp = () => mountShellCompressor(ctx)
       if (typeof ctx.effect === 'function') ctx.effect(mountComp, 'kybernos-plugin: shell output compressor')
       else mountComp()
-      console.log('[kybers] shell output compressor: active (KYBERNOS_SHELL_COMPRESS=0 to disable)')
-    } catch (e) { console.log('[kybers] shell output compressor: failed — ' + errText(e)) }
+      console.warn('[kybers] shell output compressor: active (KYBERNOS_SHELL_COMPRESS=0 to disable)')
+    } catch (e) { console.warn('[kybers] shell output compressor: failed — ' + errText(e)) }
     // Le plafond de retries : même moule que le preset de compactage — la pose
     // est un confort, le boot n'en dépend jamais, et `settings` peut se
     // résoudre après nous (inject tardif).
@@ -2128,11 +2129,11 @@ function boot(ctx) {
       Promise.resolve()
         .then(async () => {
           const r = await appliquerPlafondRetries({ settings: reglages })
-          if (r.corriges > 0) console.log('[kybers] retryPolicy: ' + r.corriges + ' provider(s) brought down to the ceiling ' + r.plafond + ' (' + r.noms.join(', ') + ')')
-          else if (r.raison !== undefined) console.log('[kybers] retryPolicy: ceiling not applied — ' + r.raison)
-          else console.log('[kybers] retryPolicy: ceiling ' + r.plafond + ' respected (' + r.surveillance + ' providers)')
+          if (r.corriges > 0) console.warn('[kybers] retryPolicy: ' + r.corriges + ' provider(s) brought down to the ceiling ' + r.plafond + ' (' + r.noms.join(', ') + ')')
+          else if (r.raison !== undefined) console.warn('[kybers] retryPolicy: ceiling not applied — ' + r.raison)
+          else console.warn('[kybers] retryPolicy: ceiling ' + r.plafond + ' respected (' + r.surveillance + ' providers)')
         })
-        .catch((e) => console.log('[kybers] retryPolicy: failed — ' + errText(e)))
+        .catch((e) => console.warn('[kybers] retryPolicy: failed — ' + errText(e)))
     }
     if (settings !== undefined && settings !== null) poserPlafondRetries(settings)
     else {
@@ -2144,12 +2145,12 @@ function boot(ctx) {
     try {
       const syncRoutes = (reglages) => {
         syncTeamModelRoutes({ settings: reglages, home: dshHomeSync() })
-          .then((r) => console.log('[kybers] team model routes: ' + (r.ok ? (r.wrote ? 'setting updated' : 'already in step') + ' (' + r.routes + ' allowed, ' + r.added + ' from teams, ' + (r.enabled ? 'on' : 'off') + ')' : 'not synced — ' + r.reason)))
-          .catch((e) => console.log('[kybers] team model routes: failed — ' + errText(e)))
+          .then((r) => console.warn('[kybers] team model routes: ' + (r.ok ? (r.wrote ? 'setting updated' : 'already in step') + ' (' + r.routes + ' allowed, ' + r.added + ' from teams, ' + (r.enabled ? 'on' : 'off') + ')' : 'not synced — ' + r.reason)))
+          .catch((e) => console.warn('[kybers] team model routes: failed — ' + errText(e)))
       }
       if (settings !== undefined && settings !== null) syncRoutes(settings)
       else ctx.inject(['settings'], (c) => syncRoutes(c.settings))
-    } catch (e) { console.log('[kybers] team model routes: not mounted — ' + errText(e)) }
+    } catch (e) { console.warn('[kybers] team model routes: not mounted — ' + errText(e)) }
     const web = ctx.get('web')
     const agentsSvc = ctx.get('agents')
     const teamsSvc = ctx.get('agentTeams')
@@ -2839,7 +2840,7 @@ function boot(ctx) {
             required: true,
             text: (context) => { try { const w = kbRunWalk(context.agent); if (w.depth === 0) return ''; const lv = autoLoadFresh(kbLoadLast, Date.now()); return kbTeamRunRoots.has(w.root) && lv !== 'high' ? '' : autoLoadNote(lv) } catch (e) { return '' } },
           })
-        } catch (e) { console.log('[kybers] automation load note not injected: ' + String((e && e.message) || e)) }
+        } catch (e) { console.warn('[kybers] automation load note not injected: ' + String((e && e.message) || e)) }
       })
     } catch (e) { /* no system prompt seam on this engine: the refusal above still holds */ }
     // The micro-graphs: one reading every ten seconds, kept for five minutes. It also keeps `kbLoadLast` fresh when nobody is looking at the page.
@@ -3167,7 +3168,7 @@ function boot(ctx) {
       if (autoSettingsPaused(await kbAutoSettingsRead()) === true) { kbLoadCapacity().catch(() => null); return { fired: 0, paused: true } }
       const r = await kbTasksTrigger.tick()
       if (r !== null && typeof r === 'object' && Number.isSafeInteger(r.held) === true) {
-        if (r.held > 0 && r.held !== kbLoadHeld) { try { console.log('[kybers] scheduled tasks: ' + r.held + ' run(s) waiting for the machine') } catch (e) { /* console */ } }
+        if (r.held > 0 && r.held !== kbLoadHeld) { try { console.warn('[kybers] scheduled tasks: ' + r.held + ' run(s) waiting for the machine') } catch (e) { /* console */ } }
         kbLoadHeld = r.held
       }
       kbAutoSkillsPass().catch(() => null)
@@ -4110,13 +4111,13 @@ function boot(ctx) {
     const kbTasksStart = () => {
       if (kbTasksTimer !== null) return
       kbCoreEnsure().then((made) => {
-        if (made.length > 0) { try { console.log('[kybers] core automation made: ' + made.join(', ')) } catch (e) { /* console */ } }
+        if (made.length > 0) { try { console.warn('[kybers] core automation made: ' + made.join(', ')) } catch (e) { /* console */ } }
       }).catch((e) => { try { console.error('[kybers] core automations not checked: ' + errText(e)) } catch (e2) { /* console */ } })
       const loop = () => {
         kbTasksTimer = kbUnref(setTimeout(() => {
           kbTasksTick().then((r) => {
             if (r !== null && typeof r === 'object' && r.fired > 0) {
-              try { console.log('[kybers] scheduled tasks: ' + r.fired + ' declenchement(s)') } catch (e) { /* console */ }
+              try { console.warn('[kybers] scheduled tasks: ' + r.fired + ' declenchement(s)') } catch (e) { /* console */ }
             }
           }).catch(() => null).finally(() => { kbTasksTimer = null; loop() })
         }, 30000))
@@ -4710,7 +4711,7 @@ function boot(ctx) {
         })
         ctx.on('session/event', (session, event) => { try { recorder.ingest(session !== null && session !== undefined ? session.id : null, event) } catch (e) { /* never break a session */ } })
       }
-    } catch (e) { try { console.log('[kybers] journal decisions not recorded: ' + errText(e)) } catch (e2) { /* console indisponible */ } }
+    } catch (e) { try { console.warn('[kybers] journal decisions not recorded: ' + errText(e)) } catch (e2) { /* console indisponible */ } }
     // ── GET /kybernos/journal: the story of one chat (journal-story.mjs) ────
     // What the Journal tab shows first: the person's messages, the crews, the connectors, the handovers, the deliverables, the models and what they cost,
     // derived from the chat's own durable events. The crews come from `readRuns` (the same derivation the old sections use, with the real route facts of
@@ -5954,7 +5955,7 @@ function boot(ctx) {
       if (home === null) return null
       const dir = joinPath(joinPath(home, 'kybernos'), 'i18n')
       if (i18nJobs === null || i18nJobs.dir !== dir) {
-        i18nJobs = { dir, runner: createJobRunner({ dir, store: createI18nStore({ dir }), translate: (args) => i18nTranslate(args), log: (line) => { try { console.log('[kybers] i18n job: ' + line) } catch (e) { /* console */ } } }) }
+        i18nJobs = { dir, runner: createJobRunner({ dir, store: createI18nStore({ dir }), translate: (args) => i18nTranslate(args), log: (line) => { try { console.warn('[kybers] i18n job: ' + line) } catch (e) { /* console */ } } }) }
       }
       return i18nJobs.runner
     }
@@ -5967,8 +5968,8 @@ function boot(ctx) {
           if (runner === null) return
           const auto = (await kbBrainSettings()).i18nAutoResume !== false
           const r = runner.resumeInterrupted({ auto })
-          for (const j of r) console.log('[kybers] i18n job ' + j.lang + (j.resumed ? ' resumed after a restart' : ' left paused (interrupted)'))
-        }).catch((e) => { try { console.log('[kybers] i18n job resume: ' + errText(e)) } catch (e2) { /* console */ } })
+          for (const j of r) console.warn('[kybers] i18n job ' + j.lang + (j.resumed ? ' resumed after a restart' : ' left paused (interrupted)'))
+        }).catch((e) => { try { console.warn('[kybers] i18n job resume: ' + errText(e)) } catch (e2) { /* console */ } })
       }, 8000))
     }
     // Index complet (sans filtre ni limite): seules les sessions a runCount >= 1 sont gardees.
@@ -6954,39 +6955,31 @@ function boot(ctx) {
         // laterale en annoncait 24 pour ce meme projet).
         let ownWid = null
         let ownTitle = null
-        if (workspacesAt() !== undefined && typeof workspacesAt().list === 'function') {
-          let wl = []
-          try { wl = workspacesAt().list() } catch (e) { wl = [] }
-          for (const w of (Array.isArray(wl) === true ? wl : [])) {
-            if (w === null || w === undefined) continue
-            const p = str(w.path) || str(w.rootPath) || str(w.cwd)
-            if (p === null) continue
-            const cible = sessionRoot !== null ? sessionRoot : workspaceRoot
-            if (cible !== null && p === cible) {
-              ownWid = str(w.id) || str(w.workspaceId)
-              ownTitle = str(w.title) || ownWid
-              break
-            }
+        let scanSpaces = null
+        if (typeof workspacesAt()?.list === 'function') {
+          try { scanSpaces = artifactWorkspaces(workspacesAt(), sessionId, sessionRoot ?? workspaceRoot) }
+          catch (e) { out.warnings.push('workspaceRegistry.list: ' + errText(e)) }
+          const w = scanSpaces?.own
+          if (w) {
+            ownWid = str(w.id) || str(w.workspaceId)
+            ownTitle = str(w.title) || ownWid
           }
         }
         if (ownWid !== null) {
           out.artifacts = (Array.isArray(out.artifacts) === true ? out.artifacts : []).map((a) => Object.assign({}, a, { workspaceId: ownWid, workspace: ownTitle }))
         }
         countOf(ownWid, ownArtsFull.length)
-        if (workspacesAt() !== undefined && typeof workspacesAt().list === 'function') {
-          let wlist = []
-          try { wlist = workspacesAt().list() } catch (e) { out.warnings.push('workspaceRegistry.list: ' + errText(e)) }
-          artTrace.wsCount = Array.isArray(wlist) === true ? wlist.length : -1
+        if (scanSpaces) {
+          const wlist = scanSpaces.unique
+          artTrace.wsCount = scanSpaces.total
           if (Array.isArray(wlist) === true) {
             const seen = new Set()
             if (scanRoot !== null) seen.add(scanRoot)
             if (workspaceRoot !== null) seen.add(workspaceRoot)
             const merged = Array.isArray(out.artifacts) === true ? out.artifacts.slice() : []
-            for (const w of wlist) {
-              if (w === null || w === undefined) continue
+            for (const { workspace: w, path: wpath } of wlist) {
               const wid = str(w.id) || str(w.workspaceId)
               const wtitle = str(w.title) || wid
-              const wpath = str(w.path) || str(w.rootPath) || str(w.cwd)
               if (wpath === null || seen.has(wpath) === true) continue
               seen.add(wpath)
               artTrace.wsPaths.push(wtitle + '=' + wpath)
@@ -11556,7 +11549,9 @@ function boot(ctx) {
         try {
           const wreg = ctx.get('workspaceRegistry')
           const list = wreg !== undefined && wreg !== null && typeof wreg.list === 'function' ? wreg.list() : []
-          sendJson(res, 200, { ok: true, items: workspaceHealthRows(list, existsSync) })
+          // Prefer the live registry so JSON and SQLite hosts behave alike.
+          const directory = w => w.defaultEnvironmentId === undefined ? w.path : wreg.environments.mainDirectory(w.defaultEnvironmentId)
+          sendJson(res, 200, { ok: true, items: workspaceHealthRows(list, existsSync, directory) })
         } catch (e) {
           try { console.error('[kybers] workspaces-health:', errText(e)) } catch (e2) { /* console unavailable */ }
           sendJson(res, 500, { ok: false, error: 'internal error' })
@@ -11716,7 +11711,7 @@ function boot(ctx) {
             interpolate: false,
             text: (context) => { try { return wsInstructions.promptFor(context.agent.session.id) } catch (e) { return '' } }
           })
-        } catch (e) { console.log('[kybernos] workspace instructions not injected: ' + String(e && e.message ? e.message : e)) }
+        } catch (e) { console.warn('[kybernos] workspace instructions not injected: ' + String(e && e.message ? e.message : e)) }
       })
       // ── Context of a workspace: the folders it may work in (first = default), like a Claude project. Same store rules and seam as the instructions. ──
       const wsContext = createWorkspaceContext({ home: dshHomeSync() })
@@ -11737,7 +11732,7 @@ function boot(ctx) {
             interpolate: false,
             text: (context) => { try { return wsContext.promptFor(context.agent.session.id) } catch (e) { return '' } }
           })
-        } catch (e) { console.log('[kybernos] workspace context not injected: ' + String(e && e.message ? e.message : e)) }
+        } catch (e) { console.warn('[kybernos] workspace context not injected: ' + String(e && e.message ? e.message : e)) }
       })
       // Several Agent Teams in one chat: the ids of the installed teams and the rule of the `kyber-selection` skill (section 6). The chat a person opened gets it;
       // a child session (a sub-agent: `header.parentSession`, as the automation gate reads it) does not, since it never spawns a team.
@@ -11762,7 +11757,7 @@ function boot(ctx) {
             interpolate: false,
             text: (context) => { try { return kbIsChildSession(context.agent) ? '' : agentTeamsPrompt() } catch (e) { return '' } }
           })
-        } catch (e) { console.log('[kybernos] agent teams block not injected: ' + String(e && e.message ? e.message : e)) }
+        } catch (e) { console.warn('[kybernos] agent teams block not injected: ' + String(e && e.message ? e.message : e)) }
       })
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/pins', handler: async (req, res) => {
         if (req.method === 'GET') return sendJson(res, 200, { ok: true, pins: pinsPayload(await readPins(), pinnedNatives()) })
@@ -12077,21 +12072,21 @@ function boot(ctx) {
       ctx.inject(['systemPrompt'], (scope) => {
         try {
           scope.systemPrompt.context({ name: 'kybernos:field-guidance', order: 140, interpolate: false, text: (context) => { try { return kbIsChildSession(context?.agent) ? '' : guidanceBlock.text() } catch (e) { return '' } } })
-        } catch (e) { console.log('[kybernos] field guidance not injected: ' + String(e && e.message ? e.message : e)) }
+        } catch (e) { console.warn('[kybernos] field guidance not injected: ' + String(e && e.message ? e.message : e)) }
       })
       // The orchestration protocol is FIXED for every chat (decision of 2026-12-15), not a preference: one subject per short message,
       // one thread (subagent, Agent Team, workflow) per subject, and Kaby relays its workers' questions instead of doing everything here.
       ctx.inject(['systemPrompt'], (scope) => {
         try {
           scope.systemPrompt.context({ name: 'kybernos:orchestration', order: 141, interpolate: false, text: () => ORCHESTRATION_PROMPT })
-        } catch (e) { console.log('[kybernos] orchestration prompt not injected: ' + String(e && e.message ? e.message : e)) }
+        } catch (e) { console.warn('[kybernos] orchestration prompt not injected: ' + String(e && e.message ? e.message : e)) }
       })
       // The UI delivery check is FIXED too (addendum of 2026-12-15): a surface is looked at (vision, UX, narrow widths, dark theme)
       // before it is delivered, not only run through the tests.
       ctx.inject(['systemPrompt'], (scope) => {
         try {
           scope.systemPrompt.context({ name: 'kybernos:ui-delivery-check', order: 142, interpolate: false, text: () => UI_DELIVERY_PROMPT })
-        } catch (e) { console.log('[kybernos] UI delivery check not injected: ' + String(e && e.message ? e.message : e)) }
+        } catch (e) { console.warn('[kybernos] UI delivery check not injected: ' + String(e && e.message ? e.message : e)) }
       })
       // After a way to a model is connected (the first-run wizard, the chat's card): make that model the one the next
       // message uses, when the profile's default could not answer. The rules are in default-model.mjs. The engine's
@@ -12530,8 +12525,8 @@ function boot(ctx) {
         dshHomeOrNull().then((home) => {
           if (home === null || home === undefined || home === '') return
           const added = installReadyLanguages(createI18nStore({ dir: joinPath(joinPath(home, 'kybernos'), 'i18n') }), joinPath(joinPath(pluginDir, 'i18n'), 'ready'), () => Date.now())
-          if (added.length > 0) console.log('[kybers] languages ready: ' + added.join(', '))
-        }).catch((e) => console.log('[kybers] ready languages: ' + (e && e.message ? e.message : String(e))))
+          if (added.length > 0) console.warn('[kybers] languages ready: ' + added.join(', '))
+        }).catch((e) => console.warn('[kybers] ready languages: ' + (e && e.message ? e.message : String(e))))
         return () => {}
       }, 'kybernos: ready languages')
       // Ready-made translations (signed language packs): which exist, refresh, install one into the on-disk store. i18n-packs.mjs.
@@ -13844,7 +13839,7 @@ function boot(ctx) {
 
       // Le cache est plafonne une fois au demarrage : lent, jamais bloquant.
       try { kbUnref(setTimeout(() => { kbTtsCacheTrim().catch(() => null) }, 8000)) } catch (e) { /* pas de minuterie : sans importance */ }
-      console.log('[kybers] webServer routes /kybernos/* registered (read + framed write + icons + avatar + runs + runs-index + team-cap + voice/* + tts/* + yml-proposer + yml-appliquer)')
+      console.warn('[kybers] webServer routes /kybernos/* registered (read + framed write + icons + avatar + runs + runs-index + team-cap + voice/* + tts/* + yml-proposer + yml-appliquer)')
     }
     // Every bundle's route guard reads this predicate: it is what lets a hosted instance behind a reverse
     // proxy (Origin = the public address) pass the guards, using the same `--trusted-host` list as DSH's own fence.
@@ -14709,21 +14704,21 @@ export function apply(ctx) {
     try {
         const identite = installAppIdentity()
         if (identite.installed === true) {
-            console.log('[kybers] app identity: outbound user-agent ' + identite.ua + (identite.reused === true ? ' (already installed)' : ''))
+            console.warn('[kybers] app identity: outbound user-agent ' + identite.ua + (identite.reused === true ? ' (already installed)' : ''))
         } else {
-            console.log('[kybers] app identity — ' + identite.reason)
+            console.warn('[kybers] app identity — ' + identite.reason)
         }
     } catch (e) {
-        try { console.log('[kybers] app identity: failed — ' + errText(e)) } catch (e2) { /* console indisponible */ }
+        try { console.warn('[kybers] app identity: failed — ' + errText(e)) } catch (e2) { /* console indisponible */ }
     }
     // Context emergency (14/12/2026): a compaction summary that dies on 413 payload_too_large is shrunk
     // durably and retried through the engine's compaction/summary-error seam — no engine patch.
     try {
         const secours = installerSecoursContexte(ctx)
-        if (secours.installed === true) console.log('[kybers] context overflow recovery: armed (compaction/summary-error)')
-        else console.log('[kybers] context overflow recovery — ' + (secours.reason || 'not installed'))
+        if (secours.installed === true) console.warn('[kybers] context overflow recovery: armed (compaction/summary-error)')
+        else console.warn('[kybers] context overflow recovery — ' + (secours.reason || 'not installed'))
     } catch (e) {
-        try { console.log('[kybers] context overflow recovery: failed — ' + errText(e)) } catch (e2) { /* console indisponible */ }
+        try { console.warn('[kybers] context overflow recovery: failed — ' + errText(e)) } catch (e2) { /* console indisponible */ }
     }
     // Meme filet que cote client : une erreur au demarrage ne doit pas faire
     // echouer l'entree du plugin (ce qui coupe la GUI) mais seulement laisser
@@ -14783,7 +14778,7 @@ export function apply(ctx) {
                 },
                 wire: { viewSchema: kbRevSchema, view: (state) => state },
             })
-            console.log('[kybers] kybernos.calls projection registered (push rev, wire client)')
+            console.warn('[kybers] kybernos.calls projection registered (push rev, wire client)')
         })
     } catch (kbProjError) {
         try {
@@ -14835,11 +14830,11 @@ export function apply(ctx) {
             ctx.on('tools/pre-execute', createSubagentRouteGate({
                 settings: () => ctx.get('settings'),
                 home: () => dshHomeSync(),
-                log: (s) => console.log('[kybers] ' + s),
+                log: (s) => console.warn('[kybers] ' + s),
             }))
-        } catch (kbRoutesError) { console.log('[kybers] team model routes gate: not mounted — ' + String(kbRoutesError && kbRoutesError.message ? kbRoutesError.message : kbRoutesError)) }
-        if (profils.mode === 'auto') console.log('[kybers] tool profiles: on (auto, full fallback)')
-        else if (profils.mode === 'off') console.log('[kybers] tool profiles: off (KYBERNOS_TOOL_PROFILES)')
+        } catch (kbRoutesError) { console.warn('[kybers] team model routes gate: not mounted — ' + String(kbRoutesError && kbRoutesError.message ? kbRoutesError.message : kbRoutesError)) }
+        if (profils.mode === 'auto') console.warn('[kybers] tool profiles: on (auto, full fallback)')
+        else if (profils.mode === 'off') console.warn('[kybers] tool profiles: off (KYBERNOS_TOOL_PROFILES)')
     } catch (kbProfilsError) {
         try {
             console.error('[kybers] tool profiles unavailable', kbProfilsError)

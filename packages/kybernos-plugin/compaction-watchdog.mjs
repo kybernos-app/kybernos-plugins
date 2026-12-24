@@ -6,14 +6,14 @@
 // Zero engine patches (rule 1). Fail-open: never throws, bounded memory, capped escalations
 // with cooldown so the watchdog itself can never loop. Opt out with KB_COMPACTION_WATCHDOG=0.
 
-import { poserPolitiquesModeles, synchroniserPresetMonte } from './economie-contexte.mjs'
+import { poserPolitiquesModeles, resolveLegacyRetries, synchroniserPresetMonte } from './economie-contexte.mjs'
 
 export const WATCHDOG_ENV = 'KB_COMPACTION_WATCHDOG'
 
 /** Two progressive rescue levels per provider/model route (never exceeds level 2). */
 export const RESCUE_LEVELS = [
-  { thresholdRatio: 0.72, headroomTokens: 12288, maxTokens: 12288, retainRatio: 0.10, compactionRetries: 0 },
-  { thresholdRatio: 0.80, headroomTokens: 6144, maxTokens: 8192, retainRatio: 0.06, compactionRetries: 0 },
+  { thresholdRatio: 0.72, headroomTokens: 12288, maxTokens: 12288, retainRatio: 0.10 },
+  { thresholdRatio: 0.80, headroomTokens: 6144, maxTokens: 8192, retainRatio: 0.06 },
 ]
 
 const MAX_SESSIONS = 64
@@ -43,14 +43,18 @@ const estimateSystemTokens = (data) => {
  * Builds a validated DSH `compaction-basic` rescue `modelPolicy` for one `(provider, model)` route.
  * @param {{provider: string, model: string}} route
  * @param {number} level 1 or 2
+ * @param {{legacyRetries?: boolean, engineVersion?: string}} [options]
  * @returns {object|null}
  */
-export function buildRescuePolicy(route, level = 1) {
+export function buildRescuePolicy(route, level = 1, options = {}) {
   const provider = typeof route?.provider === 'string' ? route.provider.trim() : ''
   const model = typeof route?.model === 'string' ? route.model.trim() : ''
   if (provider === '' || model === '') return null
   const idx = Math.max(0, Math.min(RESCUE_LEVELS.length - 1, Number(level) - 1))
-  return { provider, model, ...RESCUE_LEVELS[idx] }
+  const policy = { provider, model, ...RESCUE_LEVELS[idx] }
+  // 0.3.0-rc.3 still accepts this knob; 0.3.0-rc.4+ rejects it as an unknown key.
+  if (resolveLegacyRetries(options)) policy.compactionRetries = 0
+  return policy
 }
 
 /**
@@ -92,11 +96,11 @@ export function detectThrashing(state, ts) {
   if (failures.length >= 2) {
     return 'shrink-failure-loop'
   }
-  const starts = state.starts.filter((s) => ts - s.at <= RAPID_WINDOW_MS)
+  const starts = state.starts.filter((s) => ts - s.at <= RAPID_WINDOW_MS && typeof s.turn === 'number')
   if (starts.length >= 3) {
     const span = starts.slice(-3)
-    const turns = span.map((s) => s.turn).filter((t) => typeof t === 'number')
-    const turnSpread = turns.length >= 2 ? Math.max(...turns) - Math.min(...turns) : 0
+    const turns = span.map((s) => s.turn)
+    const turnSpread = Math.max(...turns) - Math.min(...turns)
     if (turnSpread <= 2) return 'rapid-compaction-loop'
   }
   return null
@@ -111,6 +115,7 @@ export function createCompactionWatchdog(options = {}) {
   const now = typeof options.now === 'function' ? options.now : () => Date.now()
   const cooldownMs = typeof options.cooldownMs === 'number' && options.cooldownMs >= 0 ? options.cooldownMs : COOLDOWN_MS
   const onHeal = typeof options.onHeal === 'function' ? options.onHeal : null
+  const legacyRetries = resolveLegacyRetries(options)
   const sessions = new Map()
   const routeState = new Map()
   const incidents = []
@@ -156,7 +161,7 @@ export function createCompactionWatchdog(options = {}) {
     if (ts - prev.lastAt < cooldownMs) return null
 
     const nextLevel = prev.level + 1
-    const policy = buildRescuePolicy(state.route, nextLevel)
+    const policy = buildRescuePolicy(state.route, nextLevel, { legacyRetries })
     if (policy === null) return null
 
     routeState.set(key, { level: nextLevel, lastAt: ts })
@@ -224,7 +229,8 @@ export function createCompactionWatchdog(options = {}) {
         return null
       }
       case 'compaction/start': {
-        const turn = typeof event.data?.turn === 'number' ? event.data.turn : state.turn
+        const rawTurn = event.data?.turn
+        const turn = rawTurn === null ? null : (typeof rawTurn === 'number' ? rawTurn : state.turn)
         pushBounded(state.starts, { at: ts, turn })
         return maybeHeal(sessionId, state, ts)
       }
@@ -267,11 +273,12 @@ export function createCompactionWatchdog(options = {}) {
  * @param {object} policy
  * @returns {Promise<{presets: number, synced: number}>}
  */
-export async function applyRescuePolicy(agentPresets, policy) {
+export async function applyRescuePolicy(agentPresets, policy, options = {}) {
   const definitions = agentPresets?.definitions
   if (definitions === undefined || definitions === null || typeof definitions.keys !== 'function') {
     return { presets: 0, synced: 0 }
   }
+  const legacyRetries = resolveLegacyRetries(options)
   let ids = []
   try { ids = Array.from(definitions.keys()) } catch { return { presets: 0, synced: 0 } }
   let presets = 0
@@ -280,7 +287,7 @@ export async function applyRescuePolicy(agentPresets, policy) {
     let registration = null
     try { registration = definitions.get(id) } catch { continue }
     try {
-      const changed = poserPolitiquesModeles(registration?.config, [policy], { overwrite: true, capHeadroom: true })
+      const changed = poserPolitiquesModeles(registration?.config, [policy], { overwrite: true, capHeadroom: true, legacyRetries })
       if (changed > 0) presets += changed
       synced += await synchroniserPresetMonte(registration)
     } catch { continue }
@@ -297,6 +304,7 @@ export async function applyRescuePolicy(agentPresets, policy) {
 export function mountCompactionWatchdog(ctx, options = {}) {
   const env = options.env === undefined ? process.env : options.env
   const log = typeof options.log === 'function' ? options.log : (msg) => console.log(msg)
+  const legacyRetries = resolveLegacyRetries(options)
   if (env !== null && env !== undefined && env[WATCHDOG_ENV] === '0') {
     return { active: false, snapshot: () => ({ active: false, trackedSessions: 0, healedRoutes: {}, incidents: [] }) }
   }
@@ -308,8 +316,9 @@ export function mountCompactionWatchdog(ctx, options = {}) {
   }
 
   const watchdog = createCompactionWatchdog({
+    legacyRetries,
     onHeal: async (incident) => {
-      const applied = await applyRescuePolicy(getPresets(), incident.policy)
+      const applied = await applyRescuePolicy(getPresets(), incident.policy, { legacyRetries })
       incident.applied = applied
       log(
         '[kybers] compaction-watchdog: ' + (applied.synced > 0 ? 'self-healed ' : 'no live update for ') + incident.route

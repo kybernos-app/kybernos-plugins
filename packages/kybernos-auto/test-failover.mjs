@@ -4,7 +4,7 @@
 // (DSH 0.2.3-alpha.4: the model of a step is fixed before `agent/request`), a fake clock and the REAL breaker.
 import { IMMEDIATE_CODES, TRANSIENT_CODES, createFailover, issueOf, routeKey } from './failover.mjs'
 import { apresIssue, etatDisjoncteur, PAUSE_MIN_MS, PAUSE_MAX_MS } from './resilience.mjs'
-import { mountFailover } from './index.js'
+import { mountFailover, mountRouting } from './index.js'
 
 let failed = 0
 const check = (name, ok, detail) => {
@@ -147,12 +147,34 @@ console.log('mounting')
   const registered = []
   const ctx = {
     effect: (fn, label) => { const d = fn(); registered.push({ label, d }); return d },
-    on: (event, handler, options) => { registered.push({ event, options }); return () => {} }
+    on: (event, handler, options) => { registered.push({ event, handler, options }); return () => {} }
   }
   const w = world()
   mountFailover(ctx, w.fo)
   const events = registered.filter((r) => r.event !== undefined)
-  check('two events are hooked, agent/request is not (alpha.4 forbids a model swap there)', events.map((e) => e.event).sort().join() === 'agent/assistant-stream,agent/request-error', events)
+  check('both engine generations and stream are hooked, never agent/request', events.map((e) => e.event).sort().join() === 'agent/assistant-stream,agent/request-error,agent/request-finish', events)
+  const finish = events.find(e => e.event === 'agent/request-finish')
+  check('finish hook precedes native retries', finish?.options?.prepend === true)
+  const agent = makeAgent()
+  const ctrl = new AbortController()
+  const attempt = (kind, code = 'AUTH') => ({ agent, config: PRIMARY, signal: ctrl.signal, reason: { kind, failure: { code } } })
+  let calls = 0
+  const next = async () => { calls++ }
+  if (finish) {
+    for (const kind of ['stop', 'length', 'tool_calls', 'aborted', 'unknown']) await finish.handler(attempt(kind), next)
+    check('success and abort pass through exactly once without breaker changes', calls === 5 && !w.notes.length && !agent.selects.length)
+    await finish.handler(attempt('error', 'SERVER'), async () => { ctrl.abort() })
+    check('cancellation during downstream handling stops failover', !w.notes.length && !agent.selects.length)
+    await finish.handler({ ...attempt('error'), signal: new AbortController().signal }, next)
+    check('finish error selects one fallback without resending', agent.selects.length === 1 && w.notes.length === 1 && calls === 5)
+  }
+  registered.length = 0
+  const seen = []
+  mountRouting(ctx, { onRequestError: p => seen.push(p) })
+  const route = registered.find(e => e.event === 'agent/request-finish')
+  const fresh = new AbortController().signal
+  for (const kind of ['stop', 'aborted', 'error']) await route?.handler({ ...attempt(kind), signal: fresh }, next)
+  check('Auto routing receives only normalized failures', seen.length === 1 && seen[0].failure.code === 'AUTH' && seen[0].provider === PRIMARY.provider)
   check('the request-error hook runs first in line', events.find((e) => e.event === 'agent/request-error').options.prepend === true)
   const broken = { effect: () => { throw new Error('no effect service') }, on: () => () => {} }
   let threw = null

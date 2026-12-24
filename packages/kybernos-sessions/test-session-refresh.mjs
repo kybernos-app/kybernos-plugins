@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Integration check of the sidebar refresh: projected/indexed session/list,
-// shared session/page reads with the pills' journal read, hidden-page skip,
+// shared session/events reads with the pills' journal read, hidden-page skip,
 // and before/after counters measured on real API calls.
 //
 //   node packages/kybernos-sessions/test-session-refresh.mjs
@@ -56,7 +56,7 @@ globalThis.fetch = async (url, opts) => {
     calls.list += 1
     return answer({ items: listItems })
   }
-  if (body.method === 'session/page') {
+  if (body.method === 'session/events') {
     calls.page += 1
     return new Promise((resolve) => pendingPages.push({ resolve, request: body.payload.args.request }))
   }
@@ -79,7 +79,7 @@ fakeDocument.hidden = true
 assert.equal(await test.rafraichirEtats(), 0)
 assert.equal(calls.list, 0)
 assert.equal(calls.page, 0)
-ok('a hidden page performs no session/list or session/page read')
+ok('a hidden page performs no session/list or session/events read')
 
 // Visible sidebar and the pills ask for the same session journal at once.
 fakeDocument.hidden = false
@@ -89,7 +89,7 @@ const refresh = test.rafraichirEtats()
 const journal = test.lireJournalSession('session-a')
 await waitFor(() => pendingPages.length === 1)
 assert.equal(calls.list, 1, 'the list is shared between the refresh and the journal read')
-assert.equal(calls.page, 1, 'the session/page read is shared between the refresh and the journal read')
+assert.equal(calls.page, 1, 'the session/events read is shared between the refresh and the journal read')
 assert.equal(pendingPages[0].request.address.sessionId, 'session-a')
 assert.equal(pendingPages[0].request.throughSeq, 7)
 const readCalls = calls.page

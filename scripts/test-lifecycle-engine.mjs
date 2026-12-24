@@ -103,6 +103,20 @@ ok('--force passe le refus avec avertissement', c3.verdict === 'force' && c3.blo
 const c4 = testerCompatibilite({ cible: '0.1.5-rc.9', compat })
 ok('sous le minimum → refus aussi', c4.verdict === 'refuse', JSON.stringify(c4))
 
+{
+  const stable = '0.3.0-rc.3'
+  const candidate = '0.4.0-alpha.1'
+  const policy = { min: '0.1.6-alpha.2', defaultMax: stable, max: candidate, testees: [stable, candidate] }
+  const check = (cible, automatic = false, dsh = policy) => testerCompatibilite({ cible, automatic, compat: { dsh } }).verdict
+  ok('an exact tested candidate can only be selected explicitly', check(candidate) === 'ok' && check(candidate, true) === 'refuse')
+  ok('automatic selection still accepts the default ceiling and older supported engines', check(stable, true) === 'ok' && check('0.2.3-alpha.3', true) === 'ok')
+  for (const v of ['0.3.0-rc.4', '0.3.0-rc.5', '0.3.0', '0.4.0-alpha.0', '0.4.0-alpha.01', '0.4.0-alpha.2']) {
+    ok(`no implicit compatibility for ${v}`, check(v) === 'refuse' && check(v, true) === 'refuse')
+  }
+  ok('a missing candidate list cannot open the gap', check(candidate, false, { ...policy, testees: undefined }) === 'refuse')
+  ok('an inconsistent default ceiling fails closed', check(stable, true, { ...policy, defaultMax: '0.5.0' }) === 'refuse')
+}
+
 // ── 1ter. the Node that runs the engine ───────────────────────────────────
 {
   const zone = { dsh: { min: '0.1.6-alpha.2', max: '0.2.2-rc.1', node: { min: '24.9.0', from: '0.2.2-alpha.2' } } }
@@ -191,6 +205,7 @@ ok('doctor : bundle manquant listé', doctorVide.bundlesManquants.includes('@loc
 
 // ── 4. plan d'upgrade (l'ordre des gestes, écrit noir sur blanc) ──────────
 const plan = planUpgrade({ cible: '0.1.7-alpha.1', depuis: '0.1.6-alpha.2', compatVerdict: 'ok', aDesBundles: true })
+ok('the plan checks compatibility patches on the newly installed dependencies', plan.indexOf('ajouter-bundles') < plan.indexOf('re-patcher'), plan.join('>'))
 ok('plan : 8 gestes, dans l\'ordre', plan.length === 8 && plan[0] === 'compatibilite' && plan[1] === 'photo' && plan[2] === 'remplacer-moteur' && plan[7] === 'journal', plan.join('>'))
 const planMeme = planUpgrade({ cible: '0.1.6-alpha.2', depuis: '0.1.6-alpha.2', compatVerdict: 'ok', aDesBundles: true })
 ok('plan : même version → pas de remplacement moteur', planMeme.length === 7 && !planMeme.includes('remplacer-moteur'), planMeme.join('>'))
@@ -221,6 +236,7 @@ const fsVersions = (txt) => ({ lire: (p) => { if (p.endsWith('versions.txt')) { 
 ok('restoring: the photo names its engine', moteurDeLaPhoto({ fs: fsVersions('engine 0.2.3-alpha.3\nplugin f4e1dbf5\ndate 2026-12-05T19:42:25Z\n'), dossier: PHOTOS }) === '0.2.3-alpha.3')
 ok('restoring: no versions.txt, no engine', moteurDeLaPhoto({ fs: fsVersions(null), dossier: PHOTOS }) === null)
 ok('restoring: an engine line that is not a version is ignored', moteurDeLaPhoto({ fs: fsVersions('engine null\n'), dossier: PHOTOS }) === null)
+ok('restoring: a directory is not an engine version', moteurDeLaPhoto({ fs: fsVersions('engine 0.3.0/other\n'), dossier: PHOTOS }) === null)
 ok('restoring: restaurerPhoto reports the engine', restaurer.moteur === null || typeof restaurer.moteur === 'string')
 
 // ── 6. journal ────────────────────────────────────────────────────────────
