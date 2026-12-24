@@ -20,6 +20,7 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { scenarioDe, texteDe } from './demo.mjs'
+import { workStrategies } from './work-strategy.mjs'
 import { empreinte } from './memoire.mjs'
 import { nomRoute, refusAcces, refusCle } from './cles.mjs'
 import { ollamaBase, remote } from './local-reader.mjs'
@@ -395,10 +396,10 @@ export function createChatRouting (io) {
   }
 
   /** A request read by a decision model of this computer, or null (absent, late, failed): the reader set before takes over, and `trace.ici` says why. */
-  const lireIci = async (modele, texte, reg, base, regles, trace) => {
-    const questions = (await lirePolitique()).questions || questionsDecision()
+  const lireIci = async (modele, texte, reg, base, regles, trace, offline = false) => {
+    const questions = (offline ? politique.v : await lirePolitique()).questions || questionsDecision()
     const t0 = now()
-    const r = await io.lecteurLocal.ask(modele, texte, { questions, priv: reg.prive })
+    const r = await io.lecteurLocal.ask(modele, texte, { questions, priv: reg.prive, ...(offline ? { waitMs: 900 } : {}) })
     const o = r.body === undefined ? null : lectureDecision(r.body)
     if (o === null) { trace.ici = { model: modele, code: r.code || 'unreadable', ms: Math.max(0, now() - t0) }; return null }
     // It hesitates between « anything else » and the field the plain words name (a balance sheet: 0.60 and 0.35): the words settle it. Never for a
@@ -418,7 +419,7 @@ export function createChatRouting (io) {
   }
 
   /** Read a request: private data first, on this computer; then the decision model (never sent private data); else the rules. */
-  async function lire (texte, reg, cat, mem = null) {
+  async function lire (texte, reg, cat, mem = null, offline = false) {
     const regles = lireDemande(texte, { prives: reg.privateList })
     const base = { field: regles.field, level: regles.level, style: regles.style, sensible: regles.sensible, prive: regles.prive }
     // The trace: what each reader said, shown as JSON on the « Try it » of the AI Routing page.
@@ -426,6 +427,18 @@ export function createChatRouting (io) {
     // A #privacy rule of the memory covers this request: it is read here only, never sent to a decision model in the cloud.
     if (mem !== null) trace.memoire = mem.notes
     if (reg.decider === 'rules') return { sig: base, via: mem !== null ? 'memoire' : (regles.sensible && reg.prive ? 'prive' : 'rules'), trace }
+    // Advice alone must not launch a GPU, query cloud policy or send text off-device.
+    if (offline) {
+      try {
+        const reader = io.lecteurLocal
+        const model = reader && (reg.decider === 'local' && await reader.decides(reg.localModel) ? reg.localModel : await reader.reader())
+        if (model) {
+          const local = await lireIci(model, texte, reg, base, regles, trace, true)
+          if (local) return local
+        }
+      } catch { /* Local inference is optional. */ }
+      return { sig: base, via: 'rules-fallback', trace }
+    }
     // A decision model of this computer reads first when nothing else was chosen (owner, 2026-12-19): private data too, since nothing leaves.
     const ici = reg.decider === 'cloud' && reg.deciderModel === '' && io.lecteurLocal ? await io.lecteurLocal.reader() : null
     if (ici !== null) {
@@ -525,7 +538,8 @@ export function createChatRouting (io) {
     try { if (typeof io.notesMemoire === 'function') notes = io.notesMemoire() || notes } catch (e) { /* an unreadable memory changes nothing */ }
     const mem = reglesApplicables(texte, notes.regles, reg.privateList)
     const rulesOnly = opts.textOnly && (reg.primary !== '' || reg.machinesSeul || ['local', 'private'].includes(reg.mode))
-    const lu = opts.sig !== undefined ? { sig: opts.sig, via: 'person', trace: null } : await lire(texte, rulesOnly ? { ...reg, decider: 'rules' } : reg, cat, mem)
+    const offline = opts.sensible === true || opts.couvert?.length > 0 || (reg.decider === 'cloud' && (reg.machinesSeul || reg.zdrTout || reg.europe))
+    const lu = opts.sig !== undefined ? { sig: opts.sig, via: 'person', trace: null } : await lire(texte, rulesOnly ? { ...reg, decider: 'rules' } : reg, cat, mem, offline)
     // A card layout can look like an image request. Keep the privacy signal, but require a text model.
     if (opts.textOnly && ['image', 'video'].includes(lu.sig.field)) lu.sig = { ...lu.sig, field: 'generic' }
     const recette = recetteApplicable(lu.sig.field, notes.recettes, opts.aide === true)
@@ -772,14 +786,16 @@ export function createChatRouting (io) {
     } finally { enCours.delete(id) }
   }
 
-  /** `agent/pre-step`: route the first message of a new chat on the default model, and the first step of a teammate in AI Routing. */
+  const { begin: strategyFor, context: workContext } = workStrategies()
+  /** `agent/pre-step`: keep work advice independent of permission to select a model. */
   async function onPreStep (payload, next) {
     let agent = null
     try {
       agent = payload !== null && typeof payload === 'object' ? payload.agent : null
       const id = agent !== null && agent !== undefined && typeof agent.id === 'string' ? agent.id : ''
       voir(agent)
-      if (id === '' || payload.step !== 1) return next()
+      if (id === '') return next()
+      if (payload.step !== 1 && (estMembre(agent) || !messagesDeLaPersonne(payload.messages).some(m => m.source?.form !== 'snapshot'))) return next()
       if (estMembre(agent)) {
         const r = await onPreStepMembre(payload, next, agent, id)
         if (r !== NOT_A_MEMBER) return r
@@ -798,15 +814,38 @@ export function createChatRouting (io) {
       // The armed demo (lot 6): this new chat plays it, whatever Auto Mode says. It calls no model and is never routed.
       // « Auto Mode » confirmed in the picker leaves a note on the empty chat (reprendre): no decision yet, so still a new chat.
       const dejaLa = io.decisions()[id]
-      if (dejaLa === undefined || (dejaLa.routed === undefined && dejaLa.demo === undefined)) {
+      if (payload.step === 1 && (dejaLa === undefined || (dejaLa.routed === undefined && dejaLa.demo === undefined))) {
         const demo = demoPourPremierMessage(texteDesMessages(payload.messages))
         if (demo !== null) { memoire(id, { demo, adopter: undefined }); log('routing: ' + id + ' plays the demo ' + demo.scenario); return next() }
       }
       const reg = reglages()
       if (enCours.has(id)) return next()
       const rec = io.decisions()[id]
-      if (reg.auto !== true || io.sessionOff(id)) { aLaMain(id, payload, rec, reg); return next() }
-      if (rec !== undefined && (rec.demo || dejaLu(payload.messages))) { nouvelleQuestion(id, payload.messages, reg.privateList); return next() }
+      if (rec?.demo || dejaLu(payload.messages)) {
+        if (payload.step === 1 && reg.auto && !io.sessionOff(id)) nouvelleQuestion(id, payload.messages, reg.privateList)
+        return next()
+      }
+      const requests = messagesDeLaPersonne(payload.messages).filter(m => m.source?.form !== 'snapshot')
+      const human = requests.filter(m => !m.source?.kind || m.source.kind === 'user' || m.source.kind === 'connector')
+      const text = texteDesMessages(human)
+      let strategy
+      try {
+        if (payload.step === 1 || human.length) strategy = strategyFor(agent, human, text)
+      } catch { /* A missing prompt service must not affect model routing. */ }
+      if (strategy?.duplicate) { await strategy.ready; return next() }
+      const advise = async (decision) => {
+        if (!strategy) return
+        const ready = (async () => {
+          const result = decision || await lire(text, reg, [], null, true)
+          if (!payload.signal?.aborted) strategy.publish(result.sig)
+        })().catch(() => {})
+        strategy.wait(ready)
+        await ready
+      }
+      const manual = async () => { await advise(); return next() }
+      if (payload.step !== 1) return manual()
+      if (!requests.length) return next()
+      if (reg.auto !== true || io.sessionOff(id)) { aLaMain(id, payload, rec, reg); return manual() }
       // A worker picked in the Composer for this chat (Codex, Claude Code…) keeps the chat's model: routing would select a
       // model, and that model/selection event clears the worker binding (kybernos-workers), so the lead model answered
       // alone instead of delegating (measured 2026-12-15, session afdb6401…, "tu es quel modèle ?" by muse-ember-1.1).
@@ -814,21 +853,21 @@ export function createChatRouting (io) {
         const w = typeof io.workerActif === 'function' ? io.workerActif() : null
         if (w !== null && typeof w === 'object' && typeof w.workerId === 'string' && w.workerId !== '') {
           const wSid = typeof w.sessionId === 'string' ? w.sessionId : ''
-          if (wSid === '' || wSid === id) { log('routing: ' + id + ' keeps its model: Composer worker ' + w.workerId); return next() }
+          if (wSid === '' || wSid === id) { log('routing: ' + id + ' keeps its model: Composer worker ' + w.workerId); return manual() }
         }
       } catch (e) { /* a missing worker state never blocks the routing */ }
-      if (agent.session === null || agent.session === undefined || typeof agent.session.requestHeader !== 'function') return next()
-      if (agent.model === null || agent.model === undefined || typeof agent.model.select !== 'function' || typeof agent.send !== 'function') return next()
+      if (agent.session === null || agent.session === undefined || typeof agent.session.requestHeader !== 'function') return manual()
+      if (agent.model === null || agent.model === undefined || typeof agent.model.select !== 'function' || typeof agent.send !== 'function') return manual()
       const sel = payload.modelSelection
       const def = io.defaut()
-      if ((rec !== undefined && rec.routed !== undefined) || agent.session.requestHeader() !== undefined) return await onPreStepSuite(payload, next, agent, id, rec, reg, sel, def)
+      if ((rec !== undefined && rec.routed !== undefined) || agent.session.requestHeader() !== undefined) return await onPreStepSuite(payload, next, agent, id, rec, reg, sel, def, advise)
       // A model the person (or a delegation) chose is never replaced.
-      if (sel === null || sel === undefined || ((rec === undefined || rec.adopter !== true) && (def === null || sel.provider !== def.provider || sel.model !== def.model))) { memoire(id, { routed: false, cause: 'chosen' }); return next() }
-      const texte = texteDesMessages(payload.messages)
+      if (sel === null || sel === undefined || ((rec === undefined || rec.adopter !== true) && (def === null || sel.provider !== def.provider || sel.model !== def.model))) { memoire(id, { routed: false, cause: 'chosen' }); return manual() }
+      const texte = texteDesMessages(requests)
       if (texte === '') return next()
       enCours.set(id, true)
       let d = null
-      // A fixed primary with a fixed or no fallback needs no reading at all.
+      // Fixed routes need only local work advice, not a ranked catalogue.
       const lecture = reg.primary === '' || reg.fallback === 'auto'
       let vide = null
       try {
@@ -836,6 +875,7 @@ export function createChatRouting (io) {
           vide = reg.mode === 'local' || reg.mode === 'private' ? null : await budgetVide()
           d = await decide(texte, vide === true ? { budgetVide: true } : {})
         }
+        await advise(d)
       } finally { enCours.delete(id) }
       // A picture or a video is made by Kaby's creation tools from the chat's own model: the chat model is not swapped for a creation model.
       if (d !== null && (d.sig.field === 'image' || d.sig.field === 'video')) { memoire(id, { routed: false, cause: 'media', sig: d.sig, via: d.via, from: sel.provider + '/' + sel.model, suggested: d.vue.pick, pourquoi: d.vue.pick === null ? null : pourquoiChoix(d.vue, d.vue.pick), ...sousRegles(d) }); return next() }
@@ -882,7 +922,7 @@ export function createChatRouting (io) {
   }
   /** A message of a chat that already has a model: read again, then moved up, moved away or kept (routing.mjs, `suiteDuChat`). A model
    *  picked by hand since Auto Mode's last choice is never replaced, until the person turns Auto Mode on again for the chat. */
-  async function onPreStepSuite (payload, next, agent, id, rec, reg, sel, def) {
+  async function onPreStepSuite (payload, next, agent, id, rec, reg, sel, def, advise) {
     const perso = messagesDeLaPersonne(payload.messages)
     const texte = texteDesMessages(perso)
     // A job's notice or a goal's round is no request of the person; a picture alone says nothing to read.
@@ -893,9 +933,9 @@ export function createChatRouting (io) {
     const effortIci = sel.reasoningEffort ?? null
     const reprise = ancien.adopter === true
     if (!reprise) {
-      if (ancien.cause === 'chosen') { aLaMain(id, payload, rec, reg); return next() }
+      if (ancien.cause === 'chosen') { aLaMain(id, payload, rec, reg); await advise(); return next() }
       const attendu = typeof ancien.pick === 'string' ? ancien.pick : (typeof ancien.from === 'string' ? ancien.from : (def === null ? null : def.provider + '/' + def.model))
-      if (courant !== attendu) { if (!aLaMain(id, payload, rec, reg)) memoire(id, { routed: false, cause: 'chosen', from: courant }); return next() }
+      if (courant !== attendu) { if (!aLaMain(id, payload, rec, reg)) memoire(id, { routed: false, cause: 'chosen', from: courant }); await advise(); return next() }
     }
     if (texte === '') { nouvelleQuestion(id, payload.messages, reg.privateList, true); return next() }
     const fixe = reg.primary !== ''
@@ -908,6 +948,7 @@ export function createChatRouting (io) {
         vide = reg.mode === 'local' || reg.mode === 'private' ? null : await budgetVide()
         d = await decide(texte, { couvert, sensible: ancien.sensible === true, ...(vide === true ? { budgetVide: true } : {}) })
       }
+      await advise(d)
     } finally { enCours.delete(id) }
     if (d === null) { nouvelleQuestion(id, payload.messages, reg.privateList, true); return next() }
     const commun = { adopter: undefined, retour: undefined, cause: undefined, suggested: undefined, tried: [], notice: null, sig: d.sig, via: d.via, from: courant, ...sousRegles(d), sansCle: d.sansCle.length > 0 ? d.sansCle : undefined, budget: vide === true ? 'used_up' : undefined, memoire: d.mem !== null ? d.mem.notes : undefined, recette: undefined, priveAvant: d.mem === null && d.sig.sensible !== true && (d.memChat !== null || d.privee) ? true : undefined }
@@ -1502,7 +1543,7 @@ export function createChatRouting (io) {
 
   /** The model of this computer that reads the requests when nothing else was chosen, or null. */
   const lecteurIci = async () => (io.lecteurLocal ? io.lecteurLocal.reader() : null)
-  return { decide, selectTextModel, lecteurIci, reprendre, onPreStep, onRequestError, onStream, onLlmStream, reglages, armerDemo }
+  return { workContext, decide, selectTextModel, lecteurIci, reprendre, onPreStep, onRequestError, onStream, onLlmStream, reglages, armerDemo }
 }
 
 /** Read a JSON object file, `{}` when absent or broken. */

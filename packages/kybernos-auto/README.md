@@ -8,9 +8,13 @@ delegated request by class and keeps the probes, the circuit breaker and the cha
 - **Composer**: « Auto Mode » is the FIRST line of the native model menu (the one with Model and Effort), on by default. Its
   switch turns it off for this chat only; picking another model in the menu does the same. One line under it says what Kaby did
   here (the model it picked, a switch after a failure). The chip reads « Auto » until Kaby has picked.
-- **When**: step 1 of a new chat that still runs on the default model, with no request header (a delegation is left alone),
-  Auto Mode on in Settings and not off for this chat (`auto-sessions.json`: `false`). The decision is kept per chat in
-  `kybernos/routing-decisions.json`; a decided chat never changes model again (the provider's cache), except on failure.
+- **Work strategy**: while this plugin is mounted, the agent's prompt can adapt to each human request, including with Auto off.
+  Auto reuses the decision it already made. Where model selection needs no classification (manual, bound worker, fixed
+  without automatic fallback), only an on-device decision reader or the existing rules run. No additional cloud call.
+  The profile recommends relevant visible tools and coordination; it never changes the native preset, grants permissions,
+  starts a Goal or dispatches work. Only confirmed choices belong in progress updates. No separate strategy history.
+- **Model selection**: Auto starts on the default model and can reconsider later requests, accounting for cache and privacy.
+  A manual selection wins. The routing decision is kept per chat in `kybernos/routing-decisions.json`.
 - **Reading** (`routing.mjs`): field (generic, finance, legal, medical, coding, writing, image, video), level (draft, normal,
   expert) and private data (ID, passport, IBAN, payslip, card or social security number, the person's private list). Private
   data is always checked on this computer first and never sent to a cloud decision model. The decision model is a Kybernos Cloud

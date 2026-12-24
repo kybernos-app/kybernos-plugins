@@ -1111,6 +1111,11 @@ const onFinishError = target => (payload, next) => {
 
 /** The events of Auto Mode in the chat. Each registration is guarded on its own. */
 export function mountRouting (ctx, chat) {
+  try {
+    if (chat.workContext) ctx.inject?.(['systemPrompt'], scope => {
+      try { scope.systemPrompt.context(chat.workContext) } catch { /* Optional on older hosts. */ }
+    })
+  } catch { /* Model routing also works without dynamic context. */ }
   // The pre-step runs OUTSIDE the other listeners (prepend): when it switches model it ends the first step with no message, and a
   // listener wrapped around it that adds its context whatever the step (the time context of DSH 0.2.3-alpha.4 does) turned that empty
   // step into a real one, run on the OLD model with no request in it (owner, 2026-12-08: « I see this is a fresh session… » before « hello »).
