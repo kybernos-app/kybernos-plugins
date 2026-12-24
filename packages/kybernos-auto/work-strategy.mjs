@@ -32,9 +32,16 @@ export function workProfile (sig, text) {
   return 'general'
 }
 
+// A cloud computer runs another agent, so solo requests exclude both handoffs.
+function soloRequest (t) {
+  return /\b(?:solo|alone|seul(?:e|s|es)?|toi[- ]meme|yourself|on your own|ne delegue rien)\b/.test(t) ||
+    /\b(?:no|avoid|without|don['’]t|sans|evite|pas de)\s+(?:(?:any|a|an|les?|la|un|une|aucune?)\s+)?(?:delegat\w*|delegu\w*|sub[- ]?agents?|sous[- ]?agents?|agents?|teams?|equipes?)\b/.test(t)
+}
+
 // A ceiling, never a tool grant. A long prompt or an expert label alone is not a heavy job.
 export function placement (text, sig) {
   const t = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
+  if (soloRequest(t)) return 'local'
   if (/\b(?:not|never|avoid|without|pas|jamais|evite|aucun|aucune|ni|interdit|key|cle|credentials|bearer|auth|ssh|identifiants?|attachments?|pieces? jointes?)\b|https?:|[a-z]:\\|[\w-]{32,}/.test(t)) return 'local'
   if (sig.sensible || ['medical', 'finance', 'legal'].includes(sig.field) || /\b(local\w*|home|offline|hors ligne|sur (?:mon|ce) (?:mac|pc)|private|prive\w*|confidenti\w*|secret\w*|password|token|api[_ -]?key|sans cloud|no cloud|do not|don't|ne pas|fichiers?|files?|repo|depot|workspace|localhost)\b|(?:^|\s)(?:@|~?\/|\.\.?\/)|\.env\b/.test(t)) return 'local'
   if (!/^(?:please |merci de )?(?:build|create|generate|render|simulate|compute|compile|cree|creer|genere|generer|produis|simule|calcule|developpe)\b/.test(t)) return 'local'
@@ -73,6 +80,7 @@ function matchCatalog (agent, messages, wanted) {
 
 function independentWork (text) {
   const t = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  if (soloRequest(t)) return false
   // Only an explicit review mandate with a closed list of limits may bypass the
   // blanket negation veto. Never strip qualifiers from arbitrary instructions.
   if (/^(?:please delegate|delegate|delegue)\b/.test(t.trimStart())) {
@@ -81,7 +89,7 @@ function independentWork (text) {
       /^delegue une revue independante(?: du (?:code|frontend|backend)| des tests)?$/.test(mandate)
     if (review && limits.length && limits.every(c => /^(?:no edits|no remote computers|without editing files|sans modifier les fichiers|sans ordinateur distant)$/.test(c))) return true
   }
-  if (/\b(no|not|never|without|alone|solo|seul\w*|sans|pas|jamais|aucun\w*|don['’]t|ne|rien)\b/.test(t)) return false
+  if (/\b(no|not|never|without|seul\w*|sans|pas|jamais|aucun\w*|don['’]t|ne|rien)\b/.test(t)) return false
   return /\b(in parallel|en parallele|independent|independant\w*)\b/.test(t) ||
     (/\b(frontend|front-end|interface)\b/.test(t) && /\b(backend|back-end|api)\b/.test(t))
 }

@@ -345,6 +345,32 @@ console.log('work strategy independent from model selection')
   lead.ctx.bail = () => () => 'cloud'
   const remote = await advise('Build an app frontend and backend in parallel')
   check('remote mission has no second delegation path', remote.includes('verbatim') && !remote.includes('Orchestrator:'), remote)
+  for (const mode of ['local', 'hybrid', 'cloud']) {
+    const owner = scoped('solo-' + mode)
+    owner.status = 'running'
+    owner.visible.push('cloud_computer_task', 'list_subagent_models')
+    owner.ctx.bail = () => () => mode
+    let position = 0
+    const steer = async text => {
+      const render = () => context.text({ scope: owner, agent: owner })
+      render()
+      const messages = [{ ...msg(text), id: 'steer-' + ++position, source: { kind: 'user' } }]
+      await w.chat.onPreStep({ agent: owner, messages, turn: 1, step: position, modelSelection: owner.sel }, async () => ({ kind: 'enter', messages }))
+      return render()
+    }
+    const job = 'Build a Monte Carlo simulation with frontend and backend in parallel'
+    const normal = async () => {
+      const advice = await steer(job)
+      return where(owner, mode, job) === mode && (mode === 'local' ? advice.includes('Orchestrator:') : advice.includes('verbatim'))
+    }
+    check('initial coordination ' + mode, await normal())
+    for (const limit of ['solo', 'by yourself', 'on your own', 'avoid delegation', 'no subagents', 'seul', 'toi-même', 'sans déléguer', 'sans sous-agent', 'sans aucune délégation', 'ne délègue rien']) {
+      const text = job + '. ' + limit
+      const advice = await steer(text)
+      check('solo steering ' + mode + ': ' + limit, advice.includes('Execution: Home') && !/Orchestrator:|list_subagent_models|verbatim/.test(advice) && where(owner, mode, text) === 'local' && where(owner, mode, job) === 'local')
+    }
+    check('fresh parallel request restores coordination ' + mode, await normal() && !owner.selects.length && !owner.sent.length)
+  }
   const t = scoped('location')
   t.visible.push('cloud_computer_task')
   let ceiling = 'hybrid'
