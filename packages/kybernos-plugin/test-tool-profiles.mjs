@@ -531,6 +531,39 @@ console.log('named tools (a shipped automation calls its one tool by name)')
   assert.equal(layers.get(agent).size, 1)
   ok('explicit capability changes are turn-bound, scoped, reversible and atomic')
 
+  send(19, 'Enable Goal Tools')
+  assert.ok(registry.scoped.get(agent).has('create_goal'))
+  send(20, 'Désactive les outils Goal')
+  assert.deepEqual([...registry.scoped.get(agent)], base)
+  const timeline = ['timeline_tree', 'timeline_tasks', 'timeline_pull']
+  for (const name of [...timeline, 'timeline_reply']) registry.global.set(name, { name })
+  const old = base.filter(n => !n.endsWith('_goal') && !n.startsWith('timeline_'))
+  const { agent: legacy } = makeAgent({ id: 'legacy-code', registry, requestHeader: () => ({ tools: old.map(name => ({ name })) }) })
+  legacy.session.surface = { nodes: [1], systemNodes: [{ seq: 1 }] }
+  legacy.session.readEvents = async () => [{ type: 'system/message', data: { message: {
+    source: { kind: 'system-prompt', sections: [{ name: 'kybernos:tool-profile', state: 'active', contentIndex: 0 }] },
+    content: [{ type: 'text', text: profileNote('code').split(' In a root Code chat')[0] }],
+  } } }]
+  await host.emit('agent/created', { agent: legacy, source: 'resume' })
+  const claim = (turn, text, kind = 'user') => host.emit('agent/inbox/claimed', { agent: legacy, turn, message: { ...userMsg(text), source: { kind } } })
+  claim(1, 'Enable Goal Tools', 'runtime-context')
+  claim(2, 'Explain Enable Timeline Tools')
+  legacy.session.header = { delegationDepth: 1 }
+  claim(3, 'Enable Goal Tools')
+  legacy.session.header = {}
+  assert.deepEqual(registry.scoped.get(legacy), new Set(old))
+  claim(4, 'Active les outils Timeline')
+  assert.deepEqual(registry.scoped.get(legacy), new Set([...old, ...timeline]))
+  const release = registry.facadeFor(legacy).restrict({ allow: [...old, ...timeline, 'get_goal', 'update_goal'] })
+  claim(5, 'Enable Goal Tools')
+  assert.deepEqual(registry.scoped.get(legacy), new Set([...old, ...timeline, 'get_goal', 'update_goal']))
+  claim(6, 'Disable Timeline Tools')
+  claim(7, 'Disable Goal Tools')
+  release()
+  assert.deepEqual(registry.scoped.get(legacy), new Set(old))
+  assert.deepEqual([...registry.scoped.get(other)], base)
+  ok('Goal and Timeline opt-ins preserve native restrictions, legacy defaults and other chats')
+
   // The pending command can outlive its turn. A driver publishing an inherited
   // name during initialization must widen only the requesting agent's layer.
   registry.global.delete(browser)
@@ -538,17 +571,17 @@ console.log('named tools (a shipped automation calls its one tool by name)')
   const browserUse = {}
   host.ctx.get = name => ({ browserUse, agents: { list: () => [...live.values()], get: id => live.get(id) } })[name]
   const preStep = turn => host.handlers.get('agent/pre-step')({ agent, turn, signal: new AbortController().signal }, () => {})
-  send(19, 'Active Browser Use')
-  await preStep(19)
-  send(20, 'ordinary message')
-  await preStep(20)
+  send(21, 'Active Browser Use')
+  await preStep(21)
+  send(22, 'ordinary message')
+  await preStep(22)
   browserUse.providerName = 'playwright-mcp'
   const driver = { fiber: { runtime: { name: 'experimental-browser-use-playwright-mcp' } }, effect: fn => fn() }
   host.handlers.get('internal/listener').call(driver, 'agent/created', async () => registry.global.set(browser, { name: browser }))
   await new Promise(resolve => setImmediate(resolve))
   assert.deepEqual([...registry.scoped.get(agent)], [...base, browser])
   assert.deepEqual([...registry.scoped.get(other)], base)
-  send(21, 'Désactive Browser Use')
+  send(23, 'Désactive Browser Use')
   assert.deepEqual([...registry.scoped.get(agent)], base)
   assert.equal(layers.get(agent).size, 1)
   ok('late inherited Playwright tools reconcile across turns without altering the control agent')
@@ -558,7 +591,7 @@ console.log('named tools (a shipped automation calls its one tool by name)')
   // Reproduce a 51-tool profile on a 195-tool host without a personal log.
   const browser = 'mcp__playwright-mcp__browser_navigate'
   const base = [...new Set(['get_goal', 'update_goal', 'timeline_tree', 'timeline_tasks', 'timeline_read', 'timeline_pull', ...CORE_TOOLS, ...PROFILE_TOOLS.code])].slice(0, 51)
-  const names = [...new Set([...base, browser, 'plugin_manager', 'subagent_codex', 'skill_scout', 'records_list', 'lesson_read', 'cua_run_code'])]
+  const names = [...new Set([...base, browser, 'plugin_manager', 'subagent_codex', 'skill_scout', 'records_list', 'lesson_read', 'cua_run_code', 'memory_search', 'create_goal'])]
   while (names.length < 195) names.push('extra_' + names.length)
   const registry = makeRegistry(names, { alpha3: true })
   const host = makeHost()
@@ -592,6 +625,15 @@ console.log('named tools (a shipped automation calls its one tool by name)')
   const expanded = [...base.filter(n => n !== 'cua'), browser, 'records_list', 'skill_scout']
   const widened = await resume('widened', [...expanded, 'subagent_codex', 'unmounted_tool'])
   assert.deepEqual(widened.kept, new Set(expanded), 'restore explicit changes but not revoked workers or unmounted tools')
+  const remembered = [...expanded, 'memory_search']
+  for (const extra of [[], ['create_goal']]) {
+    const resumed = await resume('after-goal-' + extra.length, [...remembered, ...extra])
+    assert.deepEqual(resumed.kept, new Set(remembered), 'temporary Goal creation must not reset other opt-ins or re-enable Computer Use')
+  }
+  ok('restoring after Goal creation keeps unrelated opt-ins and revocations')
+  const incompatible = await resume('untrusted-extra', [...remembered, 'plugin_manager'])
+  assert.ok(!incompatible.kept.has('cua') && !incompatible.kept.has('memory_search') && !incompatible.kept.has('plugin_manager'))
+  ok('an incompatible header does not reinstate omitted desktop tools')
   for (const latest of [event([{ ...section, state: 'retired' }]), event([], true), event([{ ...section, name: 'other' }], true),
     { ...event([section]), type: 'user/message' }]) {
     assert.equal((await resume('unproven', base, latest)).kept, undefined)

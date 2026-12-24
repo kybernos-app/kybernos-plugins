@@ -228,6 +228,9 @@ console.log('work strategy independent from model selection')
     const prompt = a.prompt()
     check(id + ': local decision once, scoped advice, no change to model or effort', calls === before + 1 && external === 0 && prompt.includes('development') && prompt.includes('Timeline') && prompt.includes('Goal') && !/SECRET_MARKER|bash|apply_patch/.test(prompt) && !a.selects.length && !a.sent.length && a.sel.reasoningEffort === 'high', prompt)
     if (['worker', 'disabled', 'session'].includes(id)) check(id + ': no routing history', !w.decisions[id])
+    check(id + ': task attribution without undeclared read or pull', prompt.includes('executor and applicable worktree') && !/timeline_read|timeline_pull/.test(prompt))
+    a.visible.push('timeline_read', 'timeline_pull')
+    check(id + ': verify persisted progress when admitted', /timeline_read.*timeline_pull/.test(a.prompt()))
     a.visible = []
     check(id + ': revoked tools are not recommended', !/Timeline|Goal|specialists|Relevant tools/.test(a.prompt()))
   }

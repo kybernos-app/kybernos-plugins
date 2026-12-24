@@ -110,9 +110,12 @@ export const MAKING_TOOLS = [
   'automation_home', 'automation_suggest', 'automation_save',
 ]
 
-// Let a coding chat inspect and finish a user-started goal. Creation stays with /goal.
+// Creation is never a default or restored permission. The native tool checks human intent.
 // Timeline is optional. Only keep its planning controls, not discussion replies.
-const PROGRESS_CONTROLS = ['get_goal', 'update_goal', 'timeline_tree', 'timeline_tasks', 'timeline_read', 'timeline_pull']
+const GOAL_CONTROLS = ['get_goal', 'update_goal']
+const TIMELINE_CONTROLS = ['timeline_tree', 'timeline_tasks', 'timeline_read', 'timeline_pull']
+const PROGRESS_CONTROLS = [...GOAL_CONTROLS, ...TIMELINE_CONTROLS]
+const PLANNING = { goal: [...GOAL_CONTROLS, 'create_goal'], timeline: TIMELINE_CONTROLS }
 
 /** Tool sets per profile, on top of {@link CORE_TOOLS}. `full` is the fallback: no restriction. */
 export const PROFILE_TOOLS = {
@@ -280,7 +283,8 @@ export const profileNote = (profile) => {
   const base = PROFILE_NOTE_HEAD + ' This session runs the "' + profile + '" tool profile chosen at session start: tools that belong to other tasks are hidden to keep the prompt small. For mounted browser or desktop capabilities the user can send a standalone message: "Enable Browser Use" or "Enable Computer Use" (translate the verb for French). These commands do not install a driver. A late Playwright attachment is visible only on a subsequent model step. Tools shows profile configuration, not readiness in this chat. If tools are absent, do not ask the user to repeat the command or change language. Disable cancels a pending browser request and reverses inherited tools; switch off agent-local drivers in Tools. Visibility is not permission to act. Verify availability in the current tool list. Never call or describe a tool that is not in your tool list.'
   const guidance = base + ' For specialist tools the user can send "Enable Memory Tools" (or History, Tables, Automation); Disable removes only the added tools.'
   if (profile === 'code') {
-    return guidance + ' For coding subagents via subagent, pass agent_preset: "code-worker" and prefer a fast model; prefer mcp__repomap__code_map / code_read_symbol, mcp__lsp__*, grep/glob and batched parallel tool calls over serial reads.'
+    return guidance + ' In a root Code chat, "Enable Goal Tools" or "Enable Timeline Tools" requests mounted controls separately. Enabling is not a request to create or edit a goal. Read the current goal before editing; preserve its ID and use its latest revision.'
+      + ' For coding subagents via subagent, pass agent_preset: "code-worker" and prefer a fast model; prefer mcp__repomap__code_map / code_read_symbol, mcp__lsp__*, grep/glob and batched parallel tool calls over serial reads.'
   }
   return guidance
 }
@@ -525,13 +529,15 @@ const capabilityCommand = (message) => {
   const block = message.content[0]
   if (block?.type !== 'text' || typeof block.text !== 'string') return null
   const text = block.text.trim().toLowerCase()
+  const planning = /^(active|désactive|desactive|activer|désactiver|desactiver) +les +outils +(goal|objectif|timeline)[.!]?$/.exec(text)
+  if (planning) return { family: planning[2] === 'timeline' ? 'timeline' : 'goal', enable: planning[1].startsWith('active') }
   const french = /^(active|désactive|desactive) +les +outils +(mémoire|memoire|historique|tables|automatisation)[.!]?$/.exec(text)
   if (french) {
     const family = { 'mémoire': 'memory', memoire: 'memory', historique: 'history', tables: 'tables', automatisation: 'automation' }[french[2]]
     return { family, enable: french[1] === 'active' }
   }
   const match = /^(active|désactive|desactive|enable|disable) +(?:(browser|computer) +use|([a-z]+) +tools)[.!]?$/.exec(text)
-  if (!match || (!match[2] && !Object.hasOwn(SPECIALISTS, match[3]))) return null
+  if (!match || (!match[2] && !Object.hasOwn(SPECIALISTS, match[3]) && !Object.hasOwn(PLANNING, match[3]))) return null
   return { family: match[2] || match[3], enable: match[1] === 'active' || match[1] === 'enable' }
 }
 
@@ -707,10 +713,14 @@ export function mountToolProfiles(ctx, options = {}) {
       // Rebuild from today's profile and worker policy. Never replay arbitrary names
       // from a header (it may itself have been recorded after a broken restart).
       const inherited = new Set(listedNames(tools) ?? [])
+      // Creation is temporary; the native Timeline may also mask a former todo_write.
+      // Recognize both here without replaying either from the header.
       const clean = inherited.size > 0 && ![...previous].some(name => inherited.has(name) && !filter.allow.includes(name) &&
+        !(profile === 'code' && (name === 'create_goal' || (name === 'todo_write' && !visible.includes(name)))) &&
         !isWorkerTool(name) && !NAMED_TOOLS.includes(name) && !capabilityOf(name))
+      // An unrelated removed tool can invalidate replay, never a recorded omission.
+      filter.allow = filter.allow.filter(name => capabilityOf(name) !== 'computer' || previous.has(name))
       if (clean) {
-        filter.allow = filter.allow.filter(name => capabilityOf(name) !== 'computer' || previous.has(name))
         for (const name of visible) {
           if (!previous.has(name) || filter.allow.includes(name)) continue
           if (SCREEN_TOOLS.includes(name) && !screen.includes(name)) continue
@@ -752,7 +762,7 @@ export function mountToolProfiles(ctx, options = {}) {
     }
     profiles.set(String(agent.id === undefined ? '' : agent.id), profile)
     const preset = visible.filter(name => capabilityOf(name) && root && !root.includes(name))
-    installed.set(agent, { profile, filter, undo, visible, preset })
+    installed.set(agent, { profile, filter, undo, visible, preset, initial: new Set(filter.allow) })
     const sid = (() => { try { return String(agent.session.id || '') } catch (e) { return '' } })()
     console.warn('[kybernos] tool profile "' + profile + '" on ' + (sid === '' ? 'an agent' : sid) + ': ' + String(filter.allow.length + exempt) + ' of ' + String(visible.length) + ' tools kept')
     if (withNote !== true) return true
@@ -772,6 +782,9 @@ export function mountToolProfiles(ctx, options = {}) {
   // layer, so a refused update never opens the registry, even for one synchronous tick.
   const changeCapability = (agent, was, command) => {
     if (!was || was.profile === 'full' || typeof was.undo !== 'function') return
+    const planning = PLANNING[command.family]
+    if (planning && (was.profile !== 'code' || agent.session.header?.origin === 'subagent' || agent.session.header?.delegationDepth > 0 ||
+      resolveProvenAgentScope(agent, options).scopes.includes('automation'))) return
     const tools = serviceOf(agent, 'tools')
     const registered = listedNames(tools)
     if (!registered) return
@@ -781,11 +794,14 @@ export function mountToolProfiles(ctx, options = {}) {
     const denied = normalizeWorkerSet(policyOf(agent)?.deny)
     const baseline = PROFILE_TOOLS[was.profile]
     const allow = was.filter.allow.filter(name => {
+      if (planning?.includes(name)) return was.initial.has(name) || (command.enable && live.has(name))
       const family = capabilityOf(name)
       return !denied.has(name) && (family === null || baseline.includes(name) || (family !== command.family && live.has(name)))
     })
     if (command.enable) {
-      const additions = [...live].filter(name => capabilityOf(name) === command.family && !allow.includes(name))
+      const additions = [...live].filter(name => !allow.includes(name) && (planning
+        ? planning.includes(name) && was.visible.includes(name)
+        : capabilityOf(name) === command.family))
       if (!additions.length) return
       allow.push(...additions)
     }

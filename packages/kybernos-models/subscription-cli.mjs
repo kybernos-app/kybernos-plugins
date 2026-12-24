@@ -121,10 +121,10 @@ function claudeInput (prompt) {
     if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 2000 || prompt.includes('\0')) throw new TypeError('Expected a short text message.')
     return prompt
   }
-  if (!prompt.length || prompt.length > 65) throw new TypeError('Invalid content.')
+  if (!prompt.length || prompt.length > 66) throw new TypeError('Invalid content.')
   let images = 0, chars = 0
   const content = prompt.map(({ type, text, mimeType, data }) => {
-    if (type === 'text' && typeof text === 'string' && text.trim() && !text.includes('\0') && (chars += text.length) <= 96000) return { type, text }
+    if (type === 'text' && typeof text === 'string' && text.trim() && !text.includes('\0') && (chars += text.length) <= 320000) return { type, text }
     if (type === 'image' && ++images <= 2 && ['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(mimeType) &&
         typeof data === 'string' && data.length && data.length <= 1398104 && Buffer.byteLength(data, 'base64') <= 1048576 && Buffer.from(data, 'base64').toString('base64') === data) {
       return { type, source: { type: 'base64', media_type: mimeType, data } }
