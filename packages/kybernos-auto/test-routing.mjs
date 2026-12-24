@@ -248,6 +248,33 @@ console.log('work strategy independent from model selection')
   check('work context is registered before the first step', admission() === '')
   await w.chat.onPreStep({ agent: first, step: 1, messages: [msg('Ajoute une fonctionnalité à Kybernos')] }, async () => 'next')
   check('first admission refresh sees creator advice only in its own scope', admission().includes('creator') && !context.text({ agent: first, scope: b }))
+  const task = scoped('catalog')
+  const skill = Object.freeze({ name: 'skill' }), read = Object.freeze({ name: 'read' })
+  const declarations = Object.freeze([read, skill])
+  let live = [skill, read, { name: 'bash' }]
+  task.ctx.get = () => ({ getAll: () => live })
+  const refreshed = () => context.text({ scope: task, agent: task })
+  const catalog = (...names) => ({ source: { kind: 'skill-catalog', form: 'catalog', entries: names.map(name => ({ name, description: 'NEVER_COPY' })) } })
+  const request = async (id, extra, text = 'Create an Excel file') => {
+    context.text({ scope: task, agent: task, toolStep: { agent: task, declarations } })
+    const user = { ...msg(text), id }
+    const decision = { kind: 'enter', messages: [user, ...extra] }
+    const out = await w.chat.onPreStep({ agent: task, step: 1, messages: [user] }, async () => decision)
+    check('unchanged admission ' + id, out === decision && declarations[0] === read && declarations[1] === skill)
+    return refreshed()
+  }
+  const firstCatalog = await request('cat1', [catalog('xlsx', 'unrelated')])
+  check('new catalog selects the exact skill without catalog prose', firstCatalog.includes('skills: xlsx') && !/NEVER_COPY|unrelated/.test(firstCatalog))
+  live = [{ name: 'skill' }, read]
+  check('same-name replacement cannot use an old step declaration', !refreshed().includes('xlsx'))
+  live = [skill, read, { name: 'bash' }]
+  task.session.surface = { nodes: [2] }
+  task.session.eventAt = i => ({ type: 'user/message', data: catalog(i === 2 ? 'xlsx' : 'docx') })
+  check('unchanged visible catalog applies', (await request('cat2', [])).includes('skills: xlsx'))
+  check('empty update supersedes history', !(await request('cat3', [catalog()])).includes('xlsx'))
+  check('native invocation is not repeated', !(await request('cat4', [{ source: { kind: 'skill-invocation', name: 'xlsx' } }])).includes('xlsx'))
+  const creator = await request('cat5', [catalog('dsh-doc')], 'Create a DSH plugin')
+  check('only admitted tools and matching skills appear', creator.includes('skills: dsh-doc') && !/feature-plugin-dsh|bash|xlsx/.test(creator))
   await step(w, a, [{ ...msg('Create an Excel file'), id: 'm2' }], 2)
   check('steered request changes strategy, not model', a.prompt().includes('office') && !a.selects.length)
   await step(w, a, [{ ...msg('Hello'), id: 'm3' }])
@@ -262,6 +289,21 @@ console.log('work strategy independent from model selection')
   await step(failed, d, [msg('Fix the code and run tests')])
   check('reader failure falls back to local rules', d.prompt().includes('development') && !d.selects.length)
   const where = hooks.get('kybernos/work-location')()
+  const lead = scoped('parallel')
+  const parallel = 'Build a CRM frontend and backend in parallel with team Atlas on Opus'
+  const advise = async text => {
+    await step(w, lead, [{ ...msg(text), id: text, source: { kind: 'user' } }])
+    return lead.prompt()
+  }
+  const advice = await advise(parallel)
+  check('independent scopes, no copied choices or model change', advice.includes('Orchestrator:') && advice.includes('chosen team, worker') && !/Atlas|Opus/.test(advice) && !lead.selects.length && !lead.sent.length, advice)
+  lead.visible = ['workflow']
+  check('no replacement channel after revocation', !lead.prompt().includes('Orchestrator:'))
+  lead.visible = ['subagent', 'cloud_computer_task']
+  check('no delegation hint for solo or one task', !(await advise(parallel + ' without delegation')).includes('Orchestrator:') && !(await advise('Build a CRM')).includes('Orchestrator:'))
+  lead.ctx.bail = () => () => 'cloud'
+  const remote = await advise('Build an app frontend and backend in parallel')
+  check('remote mission has no second delegation path', remote.includes('verbatim') && !remote.includes('Orchestrator:'), remote)
   const t = scoped('location')
   t.visible.push('cloud_computer_task')
   let ceiling = 'hybrid'
@@ -1386,6 +1428,21 @@ console.log('level 2: the tasks of a chat, subagents and team members (lot 5)')
   const m5 = tache('m5', 'chat', { provider: 'kybernos', model: 'fable' }, { provider: 'kybernos', model: 'fable' }, { nom: 'audit-reviewer' })
   check('...and its team member too', await pas(w3, m5, { provider: 'kybernos', model: 'fable' }, CODE) !== 'next' && w3.decisions.m5.task === true)
   check('Auto Mode switched off (« routingAuto »: false): nothing is routed', await pas(routing({ reg: { routingAuto: false, routingTasks: 'auto' } }), tache('s6', 'chat', MANUEL, MANUEL), MANUEL, CODE) === 'next')
+  for (const reason of ['changed', 'off', 'missing', 'during', 'child']) {
+    const child = tache('guard', 'chat', MANUEL, MANUEL)
+    if (reason === 'missing') child.ctx.agents.get = () => undefined
+    let reads = 0
+    const w = routing({ reg: { routingDecider: 'rules' }, io: { catalogue: async () => {
+      reads++
+      if (reason === 'during') w.off.push('chat')
+      if (reason === 'child') child.sel = HAIKU
+      return POOL
+    } } })
+    w.decisions.chat = { routed: true, pick: reason === 'changed' ? 'kybernos/fable' : 'kybernos/sonnet' }
+    if (reason === 'off') w.off.push('chat')
+    const out = await pas(w, child, MANUEL, CODE)
+    check('stale delegation: ' + reason, out === 'next' && !child.selects.length && !child.sent.length && !w.decisions.guard?.routed && (['during', 'child'].includes(reason) ? reads > 0 : reads === 0))
+  }
 
   // A #privacy rule holds for the tasks; the helpers' side of a #routing recipe goes to them.
   const lecons = [{ ts: 'a', text: 'Les données de mes patients ne doivent jamais être gardées par un fournisseur.', tags: ['privacy'] }, { ts: 'b', text: 'Pour le code, je préfère Opus qui pilote des workers DeepSeek.', tags: ['routing'] }]
