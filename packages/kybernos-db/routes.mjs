@@ -198,7 +198,7 @@ export function projectViewRoutes (enabled) {
 // Opt-in only. A trusted host must bind this handler to one database and supply
 // its current application grants. A workspace role is not a database profile.
 // Neither the machine account nor a browser parameter establishes ownership.
-export const projectReadHandler = ({ service, api, db, lookupGrant }) => handlerFor({
+export const projectReadHandler = ({ service, api, db, lookupGrant, assignment }) => handlerFor({
   method: 'GET',
   async run (query, req) {
     const denied = { ok: false, error: 'forbidden' }
@@ -209,8 +209,24 @@ export const projectReadHandler = ({ service, api, db, lookupGrant }) => handler
       const grant = await lookupGrant({ db, id })
       if (grant?.db !== db || grant.id !== id || grant.status !== 'active') return denied
       const { kind, role } = grant
-      return readProjects({ service, api, db, actor: { id, kind, role } })
+      const result = readProjects({ service, api, db, actor: { id, kind, role } })
+      const choices = result.ok && !result.published && assignment?.options(id)
+      return choices ? { ...result, assignments: choices } : result
     } catch { return denied }
+  },
+})
+
+export const projectAssignmentHandler = (assignment, enabled) => handlerFor({
+  method: 'POST',
+  run (input, req) {
+    const actor = readPersonHeader(req.headers[PERSON_HEADER], sessionSource.secret(), sessionSource.now())
+    if (!actor || !enabled() || req.url !== ROUTE + 'project-assignment' || !req.headers.origin) return { ok: false, error: 'forbidden' }
+    const exact = (...keys) => Object.keys(input).length === keys.length + 1 && keys.every(k => Object.hasOwn(input, k))
+    const { action, field, id, person, token, confirm } = input
+    if (action === 'preview' && exact('field', 'id', 'person')) return assignment.preview({ actor, field, id, person })
+    if (action === 'confirm' && exact('token', 'confirm')) return assignment.confirm({ actor, token, confirm })
+    if (action === 'cancel' && exact('token')) return assignment.cancel({ actor, token })
+    return { ok: false, error: 'invalid' }
   },
 })
 

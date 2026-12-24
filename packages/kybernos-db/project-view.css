@@ -1,4 +1,4 @@
-/* The read-only Projects page: the look of the V4 mock-up (launcher/demo/projects.html), with its colours resolved here since the page stands alone. */
+/* The Projects page: the look of the V4 mock-up (launcher/demo/projects.html), with its colours resolved here since the page stands alone. */
 
 :root {
   color-scheme: light dark;
@@ -465,6 +465,113 @@ h2 {
   overflow-wrap: anywhere;
 }
 
+/* ── Who is assigned: the person and the button, then the choice and its preview ── */
+.prjas-grow {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.prjas-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.prjas-person {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.prjas-person small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.prjas-panel {
+  display: grid;
+  gap: 12px;
+  margin-top: 6px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  font-size: 13px;
+  /* the header stays over the top of the page */
+  scroll-margin: 72px 0 12px;
+}
+
+.prjas-label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--mut);
+}
+
+.prjas-select {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.prjas-change {
+  display: grid;
+  gap: 10px;
+}
+
+.prjas-change > div {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 10px;
+}
+
+.prjas-change dt {
+  margin: 0;
+  color: var(--mut);
+}
+
+.prjas-before dd {
+  color: var(--mut);
+}
+
+.prjas-after dd {
+  font-weight: 600;
+}
+
+.prjas-hint {
+  color: var(--mut);
+}
+
+.prjas-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.prjas-button {
+  justify-content: center;
+}
+
+.prjas-main,
+.prjas-main:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.prjas-button:disabled,
+.prjas-select:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* ── Nothing to show: loading, refusal, no match ── */
 :where([data-project-view]) .empty {
   max-width: 460px;
@@ -521,8 +628,17 @@ h2 {
   }
 
   /* 16px: a smaller field makes iOS zoom the page when it takes the focus */
-  :where([data-project-view]) .search input {
+  :where([data-project-view]) .search input,
+  .prjas-select {
     font-size: 16px;
+  }
+
+  .prjas-select {
+    height: 42px;
+  }
+
+  .prjas-actions .prjas-button {
+    flex: 1;
   }
 
   /* each project becomes a card of labelled values */

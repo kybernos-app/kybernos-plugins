@@ -18,7 +18,7 @@ import { sessionSource } from '../packages/kybernos-db/session-guard.mjs'
 const ok = r => { assert.equal(r.ok, true, JSON.stringify(r)); return r }
 const person = role => 'fixture-' + role
 const random = () => randomBytes(24).toString('base64url')
-export async function projectLab (enabled = true) {
+export async function projectLab (enabled = true, withAssignments = false) {
   const root = mkdtempSync(join(tmpdir(), 'kb-project-gate-'))
   const home = join(root, 'home')
   const file = join(root, 'policy.json')
@@ -44,8 +44,8 @@ export async function projectLab (enabled = true) {
     }
     const before = store.fingerprint()
     svc.close()
-    const policy = status => writeFileSync(file, JSON.stringify({ version: 1, db, grants: [
-      { id: person('reader'), kind: 'member', role: 'reader', status }, { id: person('owner'), kind: 'person', role: 'owner', status: 'active' },
+    const policy = (status, ownerStatus = 'active') => writeFileSync(file, JSON.stringify({ version: 1, db, grants: [
+      { id: person('reader'), kind: 'member', role: 'reader', status }, { id: person('owner'), kind: 'person', role: 'owner', status: ownerStatus },
     ] }), { mode: 0o600 })
     policy('active')
     const authority = Symbol.for('kybernos.trustedAuthority')
@@ -56,7 +56,15 @@ export async function projectLab (enabled = true) {
     const routes = new Map()
     const server = { register (r) { routes.set(r.path, r.handler); return () => routes.delete(r.path) } }
     const main = { register: () => () => {} }
-    apply({ get: k => k === 'webServer' ? main : undefined, inject () {}, on () {}, effect: fn => dispose.push(fn()) }, { home, delays: [], migrate: false, projectRead: { server, db, file, view: true } })
+    const people = [{ id: 'member-001', name: 'Lina Martin' }, { id: 'member-002', name: 'Sam Noël' }, { id: 'member-003', name: 'Former member' }]
+    const access = { active: true, allowed: true, visible: true }
+    const assignment = withAssignments ? {
+      space: 'fixture-space', isPublished: id => id !== db,
+      lookupGrant: q => q.id === person('owner') && access.allowed ? { ...q, kind: 'person', role: 'owner', status: 'active', write: true } : null,
+      lookupMember: q => ({ ...q, status: access.active && people.slice(0, 2).some(p => p.id === q.id) ? 'active' : 'revoked' }),
+      listPeople: () => access.visible ? people : [],
+    } : undefined
+    apply({ get: k => k === 'webServer' ? main : undefined, inject () {}, on () {}, effect: fn => dispose.push(fn()) }, { home, delays: [], migrate: false, projectRead: { server, db, file, view: true, assignment } })
     const seen = []
     const upstream = await listen((req, res) => {
       seen.push([req.url, Boolean(req.headers['x-kybernos-person'])])
@@ -81,7 +89,10 @@ export async function projectLab (enabled = true) {
     const host = '127.0.0.1:' + port
     globalThis[authority] = h => h === host
     const origin = 'http://' + host
-    return { origin, seen, close, revoke: () => policy('revoked'), unchanged () {
+    return { origin, seen, close, access, revoke: () => policy('revoked'), revokeOwner: () => policy('active', 'revoked'), changes () {
+      const again = makeService({ dir: dbsDir(home) })
+      try { return ok(again.byId(db)).db.journal().filter(o => o.kind === 'update').length } finally { again.close() }
+    }, unchanged () {
       const again = makeService({ dir: dbsDir(home) })
       try { return ok(again.byId(db)).db.fingerprint() === before } finally { again.close() }
     }, link (role) {

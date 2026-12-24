@@ -1,5 +1,5 @@
 // Who is in charge of a project (`responsible`) or of a task (`assignee`), changed in two steps: `preview` says what would change and writes nothing, `confirm` makes exactly that change
-// or refuses. No route uses this file yet: a host has to make the door and give it its ports.
+// or refuses. The optional HTTP adapter uses a separate host-supplied authority for writes.
 //
 // Nothing the caller says is a right. The person id is authenticated before this file; what that person may do comes from the host (`lookupGrant`) and from the profile the base holds,
 // and both are read again inside the transaction that writes, with the record, its project and the person named. Anything that differs from the preview refuses the change.
@@ -54,14 +54,14 @@ const says = (answer, expected) => isPlain(answer) && Reflect.ownKeys(answer).le
   Object.entries(expected).every(([k, v]) => Object.hasOwn(answer, k) && answer[k] === v)
 
 /**
- * `{ preview, confirm }`, both synchronous, over ONE business base. `service` is the dbs service and `api` the door made over it (`makeApi`); `db` is the id of that base and `space` the
+ * Synchronous assignment operations over ONE business base. `service` is the dbs service and `api` the door made over it (`makeApi`); `db` is the id of that base and `space` the
  * workspace it belongs to, both bound by the server, never read from a request. The ports:
  *   lookupGrant({ db, space, id })   exactly `{ db, space, id, kind, role, status: 'active', write: true }`: `person` with the role `owner`, or `member` with the id of a profile of the base
  *   lookupMember({ space, id })      exactly `{ space, id, status: 'active' }` for somebody a project or a task may be given to
  *   isPublished(db)                  exactly `false`, or the base is taken for a mirror
  * Previews live in this process only: a restart forgets them.
  */
-export function makeProjectAssign ({ service, api, db: baseId, space, lookupGrant, lookupMember, isPublished, now = Date.now } = {}) {
+export function makeProjectAssign ({ service, api, db: baseId, space, lookupGrant, lookupMember, listPeople, isPublished, now = Date.now } = {}) {
   /** `token → { request, state, until }`, oldest first. */
   const waiting = new Map()
 
@@ -83,7 +83,7 @@ export function makeProjectAssign ({ service, api, db: baseId, space, lookupGran
   }
 
   /** Everything a change rests on, as it is now: `{ ok: true, actor, state }`, or a refusal. Read only. Two equal states are the same change, by the same rights, on the same rows. */
-  const look = ({ actor: personId, field, id, person }, locked) => {
+  const scope = (personId, field, locked) => {
     const actor = actorOf(personId)
     if (actor === null) return refuse('forbidden')
     const db = openBase()
@@ -108,13 +108,49 @@ export function makeProjectAssign ({ service, api, db: baseId, space, lookupGran
     const allowed = may('record.read', table.key) && may('record.update', table.key) && may('field.read', table.key, target) && may('field.write', table.key, target)
     if (!allowed || (onTask && !(may('record.read', PROJECT) && may('field.read', PROJECT_TASK, link)))) return refuse('forbidden')
 
+    return { ok: true, actor, profile, db, table, onTask }
+  }
+
+  const active = id => says(ask(lookupMember, { space, id }), { space, id, status: 'active' })
+  // A directory is an actor-scoped allowlist, not a way to enumerate the workspace.
+  const directory = actor => {
+    const rows = ask(listPeople, { db: baseId, space, actor })
+    if (!Array.isArray(rows) || rows.length > 100) return null
+    const ids = new Set()
+    const people = []
+    for (const row of rows) {
+      const { id, name } = row ?? {}
+      if (!isPerson(id) || ids.has(id) || typeof name !== 'string' || !name.trim() || name.length > 100) return null
+      ids.add(id)
+      if (active(id)) people.push({ id, name: name.trim() })
+    }
+    return people
+  }
+  const options = actor => {
+    try {
+      if (!isPerson(actor)) return null
+      const fields = Object.keys(TABLE_OF).filter(field => scope(actor, field).ok)
+      if (!fields.length) return null
+      const people = directory(actor)
+      return people === null ? null : { fields, people }
+    } catch { return null }
+  }
+
+  const look = ({ actor: personId, field, id, person }, locked) => {
+    const access = scope(personId, field, locked)
+    if (!access.ok) return access
+    const { db, table, onTask, actor, profile } = access
+    const { kind, role } = actor
     const live = (object, recordId) => { const r = db.get(object, recordId); return r !== null && r.deleted === null ? r : null }
     const record = live(table.key, id)
     if (record === null) return refuse('missing')
     const parent = onTask ? live(PROJECT, record.values[LINK]) : null
     if (onTask && parent === null) return refuse('missing')
 
-    if (person !== null && !says(ask(lookupMember, { space, id: person }), { space, id: person, status: 'active' })) return refuse('not_member')
+    if (listPeople !== undefined) {
+      const people = directory(personId)
+      if (!people || (person !== null && !people.some(p => p.id === person))) return refuse('not_member')
+    } else if (person !== null && !active(person)) return refuse('not_member')
     const before = record.values[field] ?? null
     if (before === person) return refuse('unchanged')
     return { ok: true, actor, state: { kind, role, profile, object: table.key, id, rev: record.rev, parent: parent === null ? null : { id: parent.id, rev: parent.rev }, field, before, after: person } }
@@ -170,6 +206,12 @@ export function makeProjectAssign ({ service, api, db: baseId, space, lookupGran
 
   const guarded = (fn) => (input) => { try { return fn(input) } catch (e) { return refuse('failed') } }
   return Object.freeze({
+    options,
+    cancel: guarded(({ actor, token }) => {
+      if (!isPerson(actor) || waiting.get(token)?.request.actor !== actor) return refuse('expired')
+      waiting.delete(token)
+      return { ok: true }
+    }),
     /** `{ actor, field: 'responsible' | 'assignee', id, person }`, `person` null to name nobody: `{ ok: true, token, field, id, before, after, expiresAt }` (epoch milliseconds). Writes nothing. */
     preview: guarded(makePreview),
     /** `{ actor, token, confirm: true }`: makes the change of that preview, once: `{ ok: true }`. */
