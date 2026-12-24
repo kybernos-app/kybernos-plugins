@@ -91,6 +91,13 @@ scripts/dev-instance.sh start
 scripts/dev-instance.sh open
 ```
 
+`open` requires Google Chrome and Python Playwright (`python3 -E -c 'import playwright'`).
+Each invocation opens a fresh, disposable Chrome session. Leave the command running until you close
+the windows, or press Ctrl+C. This does not stop the dev server. There is no default-browser fallback:
+cookies on the same host are shared across ports. Do not copy the sign-in link into your daily profile.
+Use this command for acceptance work, not the desktop launcher with a custom port: the desktop launcher
+opens the default browser. Test isolation with `python3 -E -B scripts/sandbox/test_isolated_browser.py`.
+
 ```bash
 scripts/dev-instance.sh stop
 ```
