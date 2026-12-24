@@ -708,10 +708,43 @@ const teamNamed = (body) => {
   if (space.personal === true) return { error: 'espace_personnel' }
   return { id }
 }
-/** Route: opens a team's DSH (copies the profile the first time, starts it when it is not running) and answers its address. */
+// Local acceptance only. Never infer a Business computer from list order, the
+// invitation or a browser-supplied host. A failed pin never starts a local DSH.
+const openBusinessTrial = async (id, pin) => {
+  const denied = { ok: false, error: 'business_unavailable' }
+  const [base, workspace, computer, host, ...extra] = pin.split('|')
+  const uuid = new RegExp('^' + UUID_SRC + '$')
+  if (extra.length || !uuid.test(workspace) || !uuid.test(computer) ||
+      !/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/.test(base) ||
+      !/^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]\.kybernos\.test$/.test(host)) return denied
+  if (workspace !== id) return teamDsh.open(id)
+  const state = readState()
+  const current = () => {
+    const now = readState()
+    return !onCloudComputer() && resolveApi() === base && isConnected(now) && now.api === base &&
+      now.token === state.token && now.user?.id === state.user.id && process.env.KYBERNOS_BUSINESS_TRIAL === pin
+  }
+  if (!isConnected(state) || !state.user?.id || !current()) return denied
+  const path = '/v1/workspaces/' + id + '/computers'
+  const options = { base, token: state.token, timeoutMs: 15000 }
+  const list = await apiCall(path, options)
+  if (list.status !== 200 || !Array.isArray(list.body?.computers) || !current()) return denied
+  const matches = list.body.computers.filter((c) => c?.id === computer)
+  if (matches.length !== 1 || matches[0].workspace_id !== id || matches[0].kind !== 'cloud' ||
+      matches[0].access !== 'all' || matches[0].state !== 'running' || matches[0].desired !== 'running') return denied
+  const res = await apiCall(path + '/' + computer + '/ticket', { ...options, method: 'POST' })
+  const link = res.body
+  const prefix = 'https://' + host + '/__gate/ticket?t='
+  if (!current() || res.status !== 200 || link?.computer_id !== computer || link.expires_in !== 60 ||
+      typeof link.url !== 'string' || !link.url.startsWith(prefix) || !/^[A-Za-z0-9_-]{43}$/.test(link.url.slice(prefix.length))) return denied
+  return { ok: true, signed_url: link.url }
+}
+/** Ordinary teams still open their own local DSH. */
 const teamDshOpen = async (req, body) => {
   const team = teamNamed(body)
-  return team.error !== undefined ? { ok: false, error: team.error } : teamDsh.open(team.id)
+  if (team.error !== undefined) return { ok: false, error: team.error }
+  const pin = process.env.KYBERNOS_BUSINESS_TRIAL
+  return pin === undefined ? teamDsh.open(team.id) : openBusinessTrial(team.id, pin)
 }
 /** Route: stops a team's DSH. */
 const teamDshStop = async (req, body) => {
