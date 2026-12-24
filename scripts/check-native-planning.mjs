@@ -211,6 +211,10 @@ for (const name of ['timeline_read', 'timeline_tasks']) {
   release()
 }
 assert.match(await start('Create a Timeline.'), /start one if none exists/)
+for (const text of ['Modifie l’objectif et la Timeline.', 'Mets à jour le Goal puis actualise la Timeline.']) {
+  assert.match(await start(text), /existing Timeline only.*verified Goal ID and revision/)
+}
+assert.doesNotMatch(await start('Edit the Goal to include cost and timeline estimates.'), /verified Goal ID and revision/)
 const hideEdit = agent.ctx.tools.restrict({ deny: ['update_goal'] })
 assert.doesNotMatch(await start('Modifie l’objectif.'), /update_goal|create_goal/)
 hideEdit()
@@ -232,28 +236,45 @@ assert.match(advice, /Check the existing Goal/)
 assert.ok((await dispatch('create_goal', { objective: 'Forbidden' }, old)).isError)
 assert.equal((await call('get_goal')).goal, null)
 const { goal } = await call('create_goal', { objective: 'Test application' })
+const tree = { action: 'start', title: 'Routing verification' }
+for (let i = 0; i < 2; i++) await call('timeline_tree', tree, capture(), 'same-call')
+const worktree = basename(fileURLToPath(new URL('../', import.meta.url)))
+const reference = g => `Lead / ${worktree} / Goal ${g.id} / revision ${g.revision}`
+await call('timeline_tasks', { tasks: [
+  { id: 'proof', title: 'Check native dispatch', status: 'active', description: reference(goal) },
+  { id: 'live', title: 'Check live chat', description: reference(goal) }
+] })
+const active = JSON.parse((await call('timeline_read')).content)
+assert.equal(active.tree.tasks[0].status, 'active')
+assert.deepEqual(active.tree.tasks.map(t => t.description), [reference(goal), reference(goal)])
 const editAdvice = await start('Edit the Goal to include tests, then update the Timeline.')
 assert.match(editAdvice, /Check the existing Goal.*update_goal.*revision.*get_goal/)
 assert.match(editAdvice, /timeline_read.*timeline_pull/)
-assert.doesNotMatch(editAdvice, /create_goal/)
+assert.doesNotMatch(editAdvice, /create_goal|start one/)
+assert.match(editAdvice, /existing Timeline only.*verified Goal ID and revision/)
 const edit = { action: 'edit', goal_id: goal.id, revision: goal.revision, objective: 'Test application and verify results' }
 const undo = agent.ctx.tools.restrict({ deny: ['update_goal'] })
 assert.ok((await dispatch('update_goal', edit)).isError)
+assert.deepEqual(JSON.parse((await call('timeline_read')).content), active)
 undo()
 await call('update_goal', edit)
 assert.ok((await dispatch('update_goal', edit)).isError)
 const revised = (await call('get_goal')).goal
 assert.equal(revised.id, goal.id); assert.equal(revised.revision, 2); assert.equal(revised.objective, edit.objective)
-const tree = { action: 'start', title: 'Routing verification' }
-for (let i = 0; i < 2; i++) await call('timeline_tree', tree, capture(), 'same-call')
-const worktree = basename(fileURLToPath(new URL('../', import.meta.url)))
-const description = `Lead / ${worktree} / Goal ${revised.id} / revision ${revised.revision}`
-await call('timeline_tasks', { tasks: [{ id: 'proof', title: 'Check native dispatch', status: 'active', description }, { id: 'live', title: 'Check live chat', description }] })
-const active = JSON.parse((await call('timeline_read')).content)
-assert.equal(active.tree.tasks[0].status, 'active')
-assert.equal(active.tree.tasks[0].description, description)
-await call('timeline_tasks', { tasks: [{ id: 'proof', status: 'done', note: 'Goal revision 2 verified' }] })
+assert.deepEqual(JSON.parse((await call('timeline_read')).content), active)
+const description = reference(revised)
+const linkedPatch = { tree: active.tree.id, tasks: [
+  { id: 'proof', status: 'done', description, note: 'Goal revision 2 verified' },
+  { id: 'live', description, note: 'Track the verified Goal revision for the pending check.' }
+] }
+const revokePatch = agent.ctx.tools.restrict({ deny: ['timeline_tasks'] })
+assert.ok((await dispatch('timeline_tasks', linkedPatch)).isError)
+assert.deepEqual((await call('get_goal')).goal, revised)
+assert.deepEqual(JSON.parse((await call('timeline_read')).content), active)
+revokePatch()
+await call('timeline_tasks', linkedPatch)
 const snapshot = JSON.parse((await call('timeline_read')).content)
+assert.deepEqual(snapshot.tree.tasks.map(t => [t.id, t.description]), [['proof', description], ['live', description]])
 assert.equal(snapshot.trees.length, 1); assert.equal(snapshot.tree.tasks[0].description, description)
 assert.equal(snapshot.tree.id, active.tree.id); assert.equal(snapshot.tree.tasks[0].status, 'done')
 assert.match(snapshot.tree.tasks[0].note, /revision 2/)

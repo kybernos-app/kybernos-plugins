@@ -51,7 +51,7 @@ function explicitlyHome (text) {
 
 // Match a direct planning command, not the deliverable inside its objective.
 function planningCommand (t) {
-  const command = /^(?:please |merci de )?(create|start|cree|creer|edit|update|modify|modifie|modifier|actualise|mets a jour|mettre a jour) (?:(?:a|an|the|my|un|une|le|la|mon|ma) |l['’])?(goal|objectif|timeline)(?=$|\s*[:.,!]| (?:to|for|and|pour|afin de|et|avec) )/.exec(t)
+  const command = /^(?:please |merci de )?(create|start|cree|creer|edit|update|modify|modifie|modifier|actualise|mets a jour|mettre a jour) (?:(?:a|an|the|my|un|une|le|la|mon|ma) |l['’])?(goal|objectif|timeline)(?=$|\s*[:.,!]| (?:to|for|and|then|pour|afin de|et|puis|avec) )/.exec(t)
   if (!command) return null
   const create = ['create', 'start', 'cree', 'creer'].includes(command[1])
   if (command[2] === 'timeline') return create ? 'create_timeline' : 'update_timeline'
@@ -137,7 +137,7 @@ function render (agent, plan, mode, declared) {
   if (plan.noDelegation) lines.push('Work alone. Do not start or message agents, run workflows or hand off this task. Respect the selected model, location, privacy and approval limits. This grants no spending or access.')
   else lines.push('Keep the chosen team, worker, execution location, model, privacy and approval limits. This grants no spending or access.')
   if (plan.complex) {
-    const updateOnly = plan.command === 'update_timeline'
+    const updateOnly = plan.command === 'update_timeline' || plan.updateTimeline
     if (updateOnly && !(names.has('timeline_read') && names.has('timeline_tasks'))) {
       lines.push('Report that the existing Timeline cannot be safely read and updated. Do not start a replacement.')
     } else if (updateOnly || (names.has('timeline_tree') && names.has('timeline_tasks'))) {
@@ -155,6 +155,7 @@ function render (agent, plan, mode, declared) {
       if (plan.command === 'create_goal' && names.has('create_goal')) lines.push('Only for an explicit authorized request and no existing Goal, use create_goal and verify with get_goal.')
       if (plan.command === 'update_goal' && names.has('update_goal')) lines.push('Only for an explicit authorized edit, use update_goal with the current Goal ID and revision. Verify with get_goal. Never resume implicitly.')
     }
+    if (plan.updateTimeline) lines.push('Record the verified Goal ID and revision on the matching tasks only after reading back the requested Goal change. If either operation fails, report what was saved and what remains; do not claim both succeeded.')
     if (mode === 'local' && plan.parallel && names.has('subagent')) {
       lines.push('Orchestrator: coordinate here. Only if authorized and no team or worker is assigned, use subagent for independent work after confirming shared dependencies. Give each executor a goal, exclusive scope and acceptance test. Require evidence or blockers, no further delegation or relocation. Verify results before integrating.')
       if (names.has('list_subagent_models')) lines.push('For complex delegated work with a user-approved model preference, use list_subagent_models to check providers then models. Pass the exact authorized provider and model to subagent only for the matching child. Never infer a subscription from a model name. If a required route is unavailable, report it; do not substitute a paid API. Keep the default route for routine work and leave the lead unchanged.')
@@ -221,7 +222,8 @@ export function workStrategies (restricted = () => false) {
         const noDelegation = forbidsDelegation(instruction) || (prior?.noDelegation === true && !allowDelegation)
         const command = direct ? planningCommand(instruction) : null
         if (command) {
-          state.plan = { command, profile: 'general', kind: 'local', parallel: false, homeOnly, noDelegation, wanted: [], complex: true }
+          const updateTimeline = command === 'update_goal' && /\b(?:(?:and|then|et|puis) (?:update|edit|modify|actualise|modifie|mets a jour|mettre a jour)|(?:goal|objectif) (?:and|et)) (?:(?:the|my|la|ma) )?timeline\b/.test(instruction)
+          state.plan = { command, updateTimeline, profile: 'general', kind: 'local', parallel: false, homeOnly, noDelegation, wanted: [], complex: true }
           return
         }
         const profile = workProfile(sig, text) || (homeOnly || noDelegation || prior ? 'general' : null)
