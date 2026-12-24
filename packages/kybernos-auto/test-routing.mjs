@@ -248,6 +248,33 @@ console.log('work strategy independent from model selection')
   check('work context is registered before the first step', admission() === '')
   await w.chat.onPreStep({ agent: first, step: 1, messages: [msg('Ajoute une fonctionnalité à Kybernos')] }, async () => 'next')
   check('first admission refresh sees creator advice only in its own scope', admission().includes('creator') && !context.text({ agent: first, scope: b }))
+  const task = scoped('catalog')
+  const skill = Object.freeze({ name: 'skill' }), read = Object.freeze({ name: 'read' })
+  const declarations = Object.freeze([read, skill])
+  let live = [skill, read, { name: 'bash' }]
+  task.ctx.get = () => ({ getAll: () => live })
+  const refreshed = () => context.text({ scope: task, agent: task })
+  const catalog = (...names) => ({ source: { kind: 'skill-catalog', form: 'catalog', entries: names.map(name => ({ name, description: 'NEVER_COPY' })) } })
+  const request = async (id, extra, text = 'Create an Excel file') => {
+    context.text({ scope: task, agent: task, toolStep: { agent: task, declarations } })
+    const user = { ...msg(text), id }
+    const decision = { kind: 'enter', messages: [user, ...extra] }
+    const out = await w.chat.onPreStep({ agent: task, step: 1, messages: [user] }, async () => decision)
+    check('unchanged admission ' + id, out === decision && declarations[0] === read && declarations[1] === skill)
+    return refreshed()
+  }
+  const firstCatalog = await request('cat1', [catalog('xlsx', 'unrelated')])
+  check('new catalog selects the exact skill without catalog prose', firstCatalog.includes('skills: xlsx') && !/NEVER_COPY|unrelated/.test(firstCatalog))
+  live = [{ name: 'skill' }, read]
+  check('same-name replacement cannot use an old step declaration', !refreshed().includes('xlsx'))
+  live = [skill, read, { name: 'bash' }]
+  task.session.surface = { nodes: [2] }
+  task.session.eventAt = i => ({ type: 'user/message', data: catalog(i === 2 ? 'xlsx' : 'docx') })
+  check('unchanged visible catalog applies', (await request('cat2', [])).includes('skills: xlsx'))
+  check('empty update supersedes history', !(await request('cat3', [catalog()])).includes('xlsx'))
+  check('native invocation is not repeated', !(await request('cat4', [{ source: { kind: 'skill-invocation', name: 'xlsx' } }])).includes('xlsx'))
+  const creator = await request('cat5', [catalog('dsh-doc')], 'Create a DSH plugin')
+  check('only admitted tools and matching skills appear', creator.includes('skills: dsh-doc') && !/feature-plugin-dsh|bash|xlsx/.test(creator))
   await step(w, a, [{ ...msg('Create an Excel file'), id: 'm2' }], 2)
   check('steered request changes strategy, not model', a.prompt().includes('office') && !a.selects.length)
   await step(w, a, [{ ...msg('Hello'), id: 'm3' }])

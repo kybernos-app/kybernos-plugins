@@ -786,13 +786,18 @@ export function createChatRouting (io) {
     } finally { enCours.delete(id) }
   }
 
-  const { begin: strategyFor, context: workContext, location: workLocation } = workStrategies(text => {
+  const { begin: strategyFor, context: workContext, location: workLocation, admitted } = workStrategies(text => {
     const r = reglages()
     return r.privateAll || r.machinesSeul || r.zdrTout || r.europe || r.gratuitSeul || ['local', 'private', 'free'].includes(r.mode) ||
       (!!text && (lireDemande(text, { prives: r.privateList }).sensible || !!reglesApplicables(text, io.notesMemoire?.()?.regles, r.privateList)))
   })
   /** `agent/pre-step`: keep work advice independent of permission to select a model. */
   async function onPreStep (payload, next) {
+    const decision = await prepareStep(payload, next)
+    admitted(payload?.agent, decision)
+    return decision
+  }
+  async function prepareStep (payload, next) {
     let agent = null
     try {
       agent = payload !== null && typeof payload === 'object' ? payload.agent : null

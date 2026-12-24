@@ -31,13 +31,46 @@ export function placement (text, sig) {
   return /\b(?:monte carlo|[1-9]\d{5,} (?:iterations|simulations|samples)|rendu 4k|4k render)\b/.test(t) ? 'heavy' : 'remote'
 }
 
-function render (agent, plan, mode) {
+// Match only known names. Neither catalog prose nor arbitrary names enter the context.
+function requestedSkills (profile, text) {
+  const t = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  const picks = []
+  if (profile === 'creator') picks.push('feature-plugin-dsh', 'dsh-doc')
+  if (profile === 'office') {
+    if (/\b(excel|xlsx|tableur)\b/.test(t)) picks.push('xlsx')
+    if (/\b(docx|word)\b/.test(t)) picks.push('docx')
+    if (/\bpdf\b/.test(t)) picks.push('pdf')
+    if (/\b(powerpoint|pptx)\b/.test(t)) picks.push('office')
+  }
+  if (profile === 'development' && /\b(playwright|webapp testing)\b/.test(t)) picks.push('webapp-testing')
+  return picks
+}
+
+// The inner DSH listener publishes only model-invocable skills. Unchanged catalogs
+// stay on the admitted surface. Never discover providers again or read removed nodes.
+function matchCatalog (agent, messages, wanted) {
+  if (!wanted.length || !Array.isArray(messages)) return []
+  let source = messages.find(m => m.source?.kind === 'skill-catalog')?.source
+  if (!source) {
+    const nodes = agent.session?.surface?.nodes || []
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      const event = agent.session.eventAt(nodes[i])
+      if (event?.type === 'user/message' && event.data.source?.kind === 'skill-catalog') { source = event.data.source; break }
+    }
+  }
+  if (!Array.isArray(source?.entries)) return []
+  return wanted.filter(name => source.entries.some(entry => entry.name === name) &&
+    !messages.some(m => m.source?.kind === 'skill-invocation' && m.source.name === name))
+}
+
+function render (agent, plan, mode, declared) {
   if (!plan) return ''
   const [instruction, candidates] = profiles[plan.profile]
   let names = new Set()
   try {
     const tools = agent.ctx.get('tools')
-    names = new Set((tools.getAll || tools.schemas).call(tools, agent).map(tool => tool.name))
+    const live = (tools.getAll || tools.schemas).call(tools, agent)
+    names = new Set(live.filter(tool => !declared || declared.has(tool)).map(tool => tool.name))
   } catch { /* No verified tool names. */ }
   const available = [...new Set([...candidates, 'skill'])].filter(name => names.has(name))
   const lines = [`[Kaby work profile: ${plan.profile}] Advisory only. ${instruction}`]
@@ -46,6 +79,7 @@ function render (agent, plan, mode) {
   else if (mode === 'cloud') lines.push('Execution: Cloud. Use cloud_computer_task only for the authorized self-contained deliverable.')
   if (mode !== 'local' && names.has('cloud_computer_task')) lines.push('Only the complete original request as mission, verbatim, without extra context, files or teams. If not standalone, stay Home. Report the actual location only after confirmation.')
   if (available.length) lines.push(`Relevant tools: ${available.join(', ')}. Check matching skills and connected accounts when needed.`)
+  if (names.has('skill') && plan.matches?.length) lines.push(`Matching catalog skills: ${plan.matches.join(', ')}. Follow the catalog and consent rules; never reload an invoked skill.`)
   lines.push('Keep the chosen execution location, model, privacy and approval limits. This grants no spending or access.')
   if (plan.complex) {
     if (['timeline_tree', 'timeline_tasks'].every(name => names.has(name))) lines.push('For multi-step deliverables, reuse or create a Timeline and update it at milestones.')
@@ -69,14 +103,16 @@ export function workStrategies (restricted = () => false) {
   // Only an agent that actually assembled this context needs an additional local read.
   const context = {
     name: 'kybernos:work-strategy', order: 9650, interpolate: false,
-    text ({ scope, agent }) {
+    text ({ scope, agent, toolStep }) {
       if (!agent || agent !== scope || typeof agent !== 'object') return ''
       if (!states.has(agent)) states.set(agent, {})
-      const plan = states.get(agent).plan
+      const state = states.get(agent)
+      if (toolStep) state.declared = new WeakSet(toolStep.agent === agent ? toolStep.declarations : [])
+      const plan = state.plan
       if (!plan) return ''
       let mode = 'local'
       try { mode = location(agent, agent.ctx.bail(agent.ctx, 'kybernos/computer-mode')?.(agent)) } catch { /* No verified choice. */ }
-      return render(agent, plan, mode)
+      return render(agent, plan, mode, state.declared)
     }
   }
   const begin = (agent, messages, text) => {
@@ -100,10 +136,18 @@ export function workStrategies (restricted = () => false) {
         const parts = messages[0]?.content
         const textOnly = typeof parts === 'string' || (Array.isArray(parts) && parts.every(p => p.type === 'text'))
         const kind = !textOnly || messages.length !== 1 || messages[0].source?.kind !== 'user' || restricted(text) ? 'local' : placement(text, sig)
-        state.plan = { profile, kind, mission: kind === 'local' ? undefined : text.trim(), complex: sig.level === 'expert' || ['development', 'creator', 'automation'].includes(profile) || text.length > 200 }
+        state.plan = { profile, kind, wanted: requestedSkills(profile, text), mission: kind === 'local' ? undefined : text.trim(), complex: sig.level === 'expert' || ['development', 'creator', 'automation'].includes(profile) || text.length > 200 }
       },
       wait (promise) { state.ready = promise }
     }
   }
-  return { context, begin, location }
+  const admitted = (agent, decision) => {
+    const plan = states.get(agent)?.plan
+    if (!plan) return
+    plan.matches = []
+    if (decision?.kind !== 'enter' || !decision.messages?.length) return
+    try { plan.matches = matchCatalog(agent, decision.messages, plan.wanted) } catch { /* No verified catalog. */ }
+    plan.wanted = [] // No repeat scan or load hint on tool-result steps.
+  }
+  return { context, begin, location, admitted }
 }
