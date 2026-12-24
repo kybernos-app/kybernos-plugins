@@ -119,6 +119,10 @@ If provisioning or reset is interrupted, quarantine the VM and both volumes, inc
 
 Both seeding and `linux_team` hold the same guest-local advisory lock through completion, including cleanup. Admission requires both stock services masked, inactive and dead, and the system Docker inventory empty, even of stopped containers. Check failures stop admission without removing anything. Preserve orphaned containers for operator review. The lock is not a fleet lease and does not prevent independent root actions. These checks do not install a boot service, configure egress or establish session bindings.
 
+`kybernos-business.service` is a static guest unit proposal, not an installer. Only the host starts it explicitly. It requires a trusted root-owned image tree at `/opt/kybernos-business`, system Python with Paramiko, the system manager socket `/run/systemd/notify` and a 30-second watchdog. Start/stop deadlines are 90/45 seconds, not a guarantee that the full Incus transaction fits its timeout. After forced termination inspect remaining Docker resources before retrying. No automatic restart or seeding.
+
+**Missing image adapter:** `business_bindings.py` is intentionally not shipped. Its `bindings()` context must enforce egress before startup, supply the authorized `linux_team` inputs in memory (`directory` is `/run/kybernos-business`), and clean up after the team stops. `ssh(access, attach)` must yield a bounded listener check; `healthy(3080)` must check Gate, egress and each remaining authorized session without invoking AI. Both checks must return exactly `True` on success and finish within the watchdog budget including roster checks. Readiness requires all three members; subsequent withdrawals leave the others online until none remain. Missing adapter, failed probe or lost watch means no healthy service. Never substitute the offline Gate fixture or read member profiles for credentials.
+
 Offline checks from the plugin checkout (synthetic identities, local sockets, no Docker daemon):
 
 ```sh

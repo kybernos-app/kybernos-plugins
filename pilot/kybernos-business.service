@@ -1,0 +1,21 @@
+[Unit]
+Description=Kybernos Business private team supervisor
+Requires=docker.service
+After=docker.service incus-agent.service network-online.target
+
+[Service]
+Type=notify
+NotifyAccess=main
+ExecStart=/usr/bin/python3 -I -B /opt/kybernos-business/member_entry.py
+User=root
+RuntimeDirectory=kybernos-business
+RuntimeDirectoryMode=0700
+UMask=0077
+LimitCORE=0
+StandardOutput=null
+StandardError=null
+TimeoutStartSec=90s
+TimeoutStopSec=45s
+WatchdogSec=30s
+KillMode=mixed
+Restart=no

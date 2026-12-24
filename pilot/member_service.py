@@ -1,0 +1,65 @@
+"""Lifecycle of the private Business team under a service manager. No CLI, signal handler or log here.
+
+The trusted caller owns stop, a threading.Event, and injects everything else:
+  notify(message)          sends one service manager state, returns None or raises;
+  b.ssh(access, attach)    context manager of the SSH listener, yields check_ssh();
+  check_ssh(), b.healthy(port)  True only while they work, also after a member was removed.
+Each of them needs its own deadline: a blocked call cannot be interrupted from here, only by the
+watchdog of the service manager.
+Any failure, teardown included, raises member_linux.Rejected('service'), never the original error.
+"""
+from member_linux import Rejected, require
+from member_supervisor import linux_team
+
+CODE = 'service'
+PORT = 3080
+
+
+def run_service(b, stop, notify, *, team=linux_team, interval=1.0):
+    """Block until stop is set, then return once everything is closed."""
+    try:
+        _serve(b, stop, notify, team, interval)
+        return
+    except Exception:
+        pass
+    # Raised outside the handler, so that the original error is not kept as context.
+    raise Rejected(CODE)
+
+
+def _serve(b, stop, notify, team, interval):
+    require(type(interval) in (int, float) and 0 < interval <= 5, 'interval')
+    if stop.is_set():
+        return
+    with team(b.members, b.image, b.keys, b.allowed, b.directory,
+              gate=b.gate, sessions=b.sessions) as (access, attach, port, check):
+        require(type(port) is int and port == PORT, 'port')
+        if stop.is_set():
+            return
+        with b.ssh(access, attach) as check_ssh:
+            def verify(minimum):
+                check()
+                require(check_ssh() is True, 'ssh')
+                require(b.healthy(port) is True, 'health')
+                # Last, so that the count reflects the current authorizations.
+                access.recheck()
+                # The watch can fail while probes or authorization checks are in flight.
+                check()
+                with access.lock:
+                    count = len(access.keys)
+                require(minimum <= count <= 3, 'roster')
+
+            verify(3)
+            if stop.is_set():
+                return
+            try:
+                # Inside the try: a READY that raises may still have been received.
+                notify('READY=1')
+                while not stop.wait(interval):
+                    # Losing one or two members must not disconnect the others.
+                    verify(1)
+                    if stop.is_set():
+                        break
+                    notify('WATCHDOG=1')
+            finally:
+                # Before the SSH listener closes. If this raises, the teardown still runs.
+                notify('STOPPING=1')
