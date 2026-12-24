@@ -10,6 +10,8 @@
 // With `preferences`, the person may mark projects as favorites and choose what the page shows first, for themselves only (POST /kybernos-db/project-preferences). Such a choice is saved at once, without a preview: it changes no project and no view.
 // The calendar places the tasks of the projects listed on their due date, a civil day that no time zone moves. It is offered only when that field was received, and never uses the dates of a project.
 // With `activity`, an open project and the sheet of a task offer their history, read only when the person unfolds it (POST /kybernos-db/project-activity). It names the fields that changed, never their values nor who changed them, and is forgotten as soon as anything else happens on the page.
+// With `discussion`, they also offer a private discussion, read only when the person opens it (POST /kybernos-db/project-discussion). It always names who can read it. A message leaves by its button only, and trying again after an unclear answer sends the same one, which the server knows by its nonce.
+// A message being written is never lost to a link, a form or a refresh of the page: it has to be posted or discarded first.
 // From an open project, a task and a customer whose name the person may see open as read-only sheets, made only of what was already received. The way back lives in memory, never in the address, and is forgotten at each reading.
 //
 // A field absent from a record is a field the person may not see or that has no value: its label is not shown either. No total and no cost is computed, and no currency is assumed.
@@ -23,6 +25,7 @@ const EDIT_ENDPOINT = '/kybernos-db/project-edit'
 const VIEW_ENDPOINT = '/kybernos-db/project-views'
 const PREFERENCES_ENDPOINT = '/kybernos-db/project-preferences'
 const ACTIVITY_ENDPOINT = '/kybernos-db/project-activity'
+const DISCUSSION_ENDPOINT = '/kybernos-db/project-discussion'
 const TIMEOUT_MS = 20000
 /** Kaby has to think before a view can be previewed. The person can stop it at any time. */
 const SUGGEST_TIMEOUT_MS = 35000
@@ -72,6 +75,11 @@ const NAME_ERRORS = ['name-taken', 'unchanged', 'invalid-view']
 const EVENT_KINDS = ['create', 'update', 'delete', 'restore']
 /** The most events a history may hold. */
 const MAX_EVENTS = 20
+/** The most a discussion may hold, and the longest name and message in it. */
+const MAX_PARTICIPANTS = 30
+const MAX_MESSAGES = 30
+const MAX_PARTICIPANT_NAME = 80
+const MAX_MESSAGE = 1000
 
 const TEXT = {
   en: {
@@ -226,6 +234,23 @@ const TEXT = {
       failed: 'The history could not be read. Refresh the page, then try again.',
       forbidden: ['History not available', 'Your session does not allow it. The page was read again.'],
       held: 'Finish or cancel the change under way before opening the history.',
+    },
+    chat: {
+      title: 'Private discussion', loading: 'Loading the discussion…', reload: 'Read again', count: (n) => `${n} ${n === 1 ? 'message' : 'messages'} shown.`,
+      audience: (n) => `${n} ${n === 1 ? 'participant' : 'participants'}`,
+      warning: 'Everyone listed here can read this discussion. Share only what all of them are allowed to see. Nobody is notified, and no message is sent to an AI.',
+      changed: 'The discussion has changed. Check the participants before you post.',
+      locked: 'This draft belongs to the previous discussion. Discard it before writing to this group.',
+      none: 'No message yet.', more: 'Only the latest messages are shown: there are older ones.',
+      input: `Your message (${MAX_MESSAGE} characters at most)`, post: 'Post', cancel: 'Discard message', posting: 'Posting…', posted: 'Message posted.', discarded: 'Message discarded.',
+      readOnly: 'You cannot post in this discussion.',
+      tooLong: `The message is too long: use ${MAX_MESSAGE} characters at most.`,
+      failed: 'The discussion could not be read. Try again.',
+      refused: 'The message was not posted. Read the discussion again before you retry.',
+      unknown: 'No clear answer came back: the message may have been posted. Read the discussion again to check. Posting the same text again from here will not duplicate it.',
+      forbidden: ['Discussion not available', 'Your session does not allow it. The page was read again.'],
+      busy: 'Finish or cancel the change under way before opening the discussion.',
+      held: 'Your message is not posted yet. Post it or discard it before you leave, edit or refresh this page.',
     },
     errors: {
       forbidden: ['Access denied', 'Your session does not give access to projects. Check that you are signed in.'],
@@ -383,6 +408,23 @@ const TEXT = {
       forbidden: ['Historique non disponible', 'Ta session ne le permet pas. La page a été relue.'],
       held: 'Termine ou annule le changement en cours avant d’ouvrir l’historique.',
     },
+    chat: {
+      title: 'Discussion privée', loading: 'Chargement de la discussion…', reload: 'Relire', count: (n) => `${n} ${n < 2 ? 'message affiché' : 'messages affichés'}.`,
+      audience: (n) => `${n} ${n < 2 ? 'participant' : 'participants'}`,
+      warning: 'Toutes les personnes listées ici peuvent lire cette discussion. Ne partage que ce qu’elles ont toutes le droit de voir. Personne n’est notifié, et aucun message n’est transmis à une IA.',
+      changed: 'La discussion a changé. Vérifie les participants avant de publier.',
+      locked: 'Ce brouillon appartient à la discussion précédente. Abandonne-le avant d’écrire à ce groupe.',
+      none: 'Aucun message pour le moment.', more: 'Seuls les derniers messages sont affichés : il y en a de plus anciens.',
+      input: `Ton message (${MAX_MESSAGE} caractères au plus)`, post: 'Publier', cancel: 'Abandonner le message', posting: 'Publication…', posted: 'Message publié.', discarded: 'Message abandonné.',
+      readOnly: 'Tu ne peux pas publier dans cette discussion.',
+      tooLong: `Le message est trop long : utilise ${MAX_MESSAGE} caractères au plus.`,
+      failed: 'La discussion n’a pas pu être lue. Réessaie.',
+      refused: 'Le message n’a pas été publié. Relis la discussion avant de réessayer.',
+      unknown: 'Aucune réponse claire n’est revenue : le message a peut-être été publié. Relis la discussion pour vérifier. Publier de nouveau le même texte d’ici ne créera pas de doublon.',
+      forbidden: ['Discussion non disponible', 'Ta session ne le permet pas. La page a été relue.'],
+      busy: 'Termine ou annule le changement en cours avant d’ouvrir la discussion.',
+      held: 'Ton message n’est pas encore publié. Publie-le ou abandonne-le avant de quitter, modifier ou actualiser cette page.',
+    },
     errors: {
       forbidden: ['Accès refusé', 'Ta session ne donne pas accès aux projets. Vérifie que tu es connecté.'],
       unavailable: ['Projets indisponibles', 'La base des projets n’est pas disponible pour le moment.'],
@@ -432,7 +474,7 @@ const ui = Object.fromEntries(['back', 'back-label', 'title', 'count', 'refresh'
 
 /** 'idle' (page left), 'loading', 'ready', or the name of a refusal in `t.errors`. */
 let phase = 'idle'
-/** `{ projects, tasks, truncated, published, assignments, edits, customers, hints, views, preferences, activity }` while `phase` is 'ready', else null. `activity` says whether a history can be asked for. `assignments` is null when nobody can be assigned, `customers` when no customer can be chosen, `views` when no view can be asked for nor opened, `preferences` when the person has none to set, each of `hints` when its form has no rule, and the lists of `edits` are empty when nothing can be edited. */
+/** `{ projects, tasks, truncated, published, assignments, edits, customers, hints, views, preferences, activity, discussion }` while `phase` is 'ready', else null. `activity` says whether a history can be asked for, `discussion` whether a discussion can. `assignments` is null when nobody can be assigned, `customers` when no customer can be chosen, `views` when no view can be asked for nor opened, `preferences` when the person has none to set, each of `hints` when its form has no rule, and the lists of `edits` are empty when nothing can be edited. */
 let data = null
 /** The saved view that is open, `{ id, view, ids, management }`, or null for all the projects. It only goes with the `data` it was opened on. `management` is null when the person cannot manage it. */
 let shown = null
@@ -457,6 +499,11 @@ let started = false
 let saving = null
 /** The history unfolded, `{ object, record, controller }`, or null. It has its own controller, and never goes together with a `change` nor with `saving`. */
 let unfolded = null
+/**
+ * The discussion open, or null: `{ object, record, toggle, panel, nodes, thread, changed, busy, draft, nonces, controller }`. Like the history, it never goes together with a `change` nor with `saving`.
+ * `thread` is what was received last, or null; `changed` says whether its participants are no longer those shown before; `busy` is what the request under way is called, or null; `nonces` holds the one of each text whose posting is not known to have succeeded.
+ */
+let talk = null
 /** The number of the latest request: an answer that carries another one is too late, and ignored. */
 let ticket = 0
 let controller = null
@@ -529,9 +576,9 @@ function acceptPreferences (value) {
 }
 
 /** The answer cut down to what the page knows, or null when it does not have the expected shape: a wrong answer is never shown in part. */
-function accept ({ projects, tasks, truncated, published, assignments, edits, customers, hints, viewSuggestions, savedViews, preferences, activity }) {
+function accept ({ projects, tasks, truncated, published, assignments, edits, customers, hints, viewSuggestions, savedViews, preferences, activity, discussion }) {
   if (!isRows(projects) || !(tasks === null || isRows(tasks)) || typeof truncated !== 'boolean' || typeof published !== 'boolean') return null
-  return { projects: projects.map((p) => pick(p, PROJECT_KEYS)), tasks: tasks && tasks.map((r) => pick(r, TASK_KEYS)), truncated, published, assignments: acceptAssignments(assignments), edits: acceptEdits(edits), customers: acceptCustomers(customers), hints: acceptHints(hints), views: acceptViews(viewSuggestions, savedViews), preferences: acceptPreferences(preferences), activity: activity === true }
+  return { projects: projects.map((p) => pick(p, PROJECT_KEYS)), tasks: tasks && tasks.map((r) => pick(r, TASK_KEYS)), truncated, published, assignments: acceptAssignments(assignments), edits: acceptEdits(edits), customers: acceptCustomers(customers), hints: acceptHints(hints), views: acceptViews(viewSuggestions, savedViews), preferences: acceptPreferences(preferences), activity: activity === true, discussion: discussion === true }
 }
 
 /** A view and its projects, `{ view, ids }`, or null when anything in it could not be shown exactly as the server means it. */
@@ -711,8 +758,10 @@ const MANAGE = { endpoint: VIEW_ENDPOINT, words: { ...t.assign, ...t.manage }, r
 const isBusy = () => change !== null && change.step !== 'pick' && change.step !== 'preview'
 /** While a confirmed change or a preference is being saved, leaving the detail or refreshing would hide its result. */
 const isSaving = () => change?.step === 'confirming' || saving !== null
-/** Nothing else can be opened over a request under way, nor over a form, which would lose what was typed. */
-const isHeld = () => isBusy() || saving !== null || [EDIT, VIEW, MANAGE].includes(change?.kind)
+/** Whether a message is typed in the discussion and not posted yet, or being posted. */
+const isWriting = () => talk !== null && !isBlank(talk.draft)
+/** Nothing else can be opened over a request under way, nor over a form or a message, which would lose what was typed. */
+const isHeld = () => isBusy() || saving !== null || isWriting() || [EDIT, VIEW, MANAGE].includes(change?.kind)
 /** The view to open again when the page is read again because of a change: the one being managed. */
 const viewBehind = ({ kind, id }) => kind === MANAGE ? id : null
 
@@ -1175,7 +1224,7 @@ function showPreferences (said, action) {
 
 /** Saves one preference, `{ action, id, value }` or `{ action, value }`, with a single request. Without a clear agreement, the page is read again, rights included. */
 async function savePreference (request, said) {
-  if (phase !== 'ready' || data.preferences === null || saving !== null || change !== null) return
+  if (phase !== 'ready' || data.preferences === null || saving !== null || change !== null || keepsDraft()) return
   const mine = ticket
   const current = new AbortController()
   controller = current
@@ -1418,6 +1467,7 @@ function close () {
     ui.live.textContent = t.nav.held
     return
   }
+  if (keepsDraft()) return
   if (trail.length > 0) return stepBack()
   const id = selected
   const task = origin
@@ -1456,6 +1506,7 @@ function follow (kind, id, event) {
     ui.live.textContent = t.nav.held
     return
   }
+  if (keepsDraft()) return
   const known = trail.findIndex((place) => kindOf(place) === kind && idOf(place) === id)
   const target = known !== -1 ? trail[known] : kind === 'project' ? { selected: id, origin: null, sheet: null } : { selected, origin, sheet: { kind, id } }
   trail = known !== -1 ? trail.slice(0, known) : [...trail, { selected, origin, sheet }]
@@ -2080,7 +2131,7 @@ function detailView (project) {
   const top = isEditing('project', 'update', project.id)
     ? [editPanel()]
     : [...(actions.length ? [el('div', { class: 'prjed-bar' }, ...actions)] : []), ...(facts.length ? [el('dl', { class: 'facts' }, ...facts)] : [])]
-  const body = el('div', null, ...top, el('section', { class: 'section' }, ...tasksOf(project)), ...activitySection('project', project))
+  const body = el('div', null, ...top, el('section', { class: 'section' }, ...tasksOf(project)), ...discussionSection('project', project), ...activitySection('project', project))
   return el('div', { class: 'detail' }, body, el('dl', { class: 'info' }, ...info, identity))
 }
 
@@ -2102,7 +2153,7 @@ function taskSheet (task, project) {
     ['assignee', ...person],
     ['project', t.nav.kinds.project, titleOf(project)],
   ]
-  return sheetNode(el('dl', { class: 'facts' }, ...fields.filter(([key]) => has(task, key)).map(sheetField)), ...activitySection('project_task', task))
+  return sheetNode(el('dl', { class: 'facts' }, ...fields.filter(([key]) => has(task, key)).map(sheetField)), ...discussionSection('project_task', task), ...activitySection('project_task', task))
 }
 
 /** The projects received that hold this very id: another customer of the same name has its own sheet. */
@@ -2216,11 +2267,241 @@ function activitySection (object, record) {
   return [el('section', { class: 'section prjact', 'aria-label': t.activity.title, 'data-prjact-object': object, 'data-prjact-id': record.id }, toggle, panel)]
 }
 
+// ── The private discussion of a project or of a task ──
+
+/** Closes the discussion and forgets it, message being written included. An answer that still comes is ignored. */
+function leaveDiscussion () {
+  talk?.controller?.abort()
+  talk = null
+}
+
+/** Whether going on would lose the message being written. The person is then brought back to it. */
+function keepsDraft () {
+  if (!isWriting()) return false
+  ui.live.textContent = t.chat.held
+  talk.nodes.input.focus()
+  return true
+}
+
+/** The discussion, `{ audience, participants, post, messages, more }`, or null when it is not exactly the one of this record: who can read it must never be shown in part. */
+function acceptDiscussion ({ object, id, audience, participants, post, messages, more }, asked) {
+  if (object !== asked.object || id !== asked.record.id || typeof audience !== 'string' || !/^[0-9a-f]{64}$/.test(audience)) return null
+  if (typeof post !== 'boolean' || typeof more !== 'boolean') return null
+  const isName = (name) => typeof name === 'string' && !isBlank(name) && name.length <= MAX_PARTICIPANT_NAME
+  if (!Array.isArray(participants) || participants.length === 0 || participants.length > MAX_PARTICIPANTS) return null
+  if (!participants.every(isName) || new Set(participants).size !== participants.length) return null
+  const isMessage = (m) => isPlain(m) && participants.includes(m.author) && isMoment(m.at) && typeof m.text === 'string' && m.text !== '' && m.text.length <= MAX_MESSAGE
+  if (!Array.isArray(messages) || messages.length > MAX_MESSAGES || !messages.every(isMessage)) return null
+  return { audience, participants: [...participants], post, messages: messages.map(({ author, at, text }) => ({ author, at, text })), more }
+}
+
+/** One request of the discussion: `{ thread }`, or `{ refused, error }` where `refused` means that nothing was posted. */
+async function askDiscussion (asked, request) {
+  const current = new AbortController()
+  asked.controller = current
+  const timer = setTimeout(() => current.abort(), TIMEOUT_MS)
+  try {
+    const response = await send(DISCUSSION_ENDPOINT, request, { signal: current.signal })
+    let body = null
+    try { body = await response.json() } catch { /* no JSON: the status decides */ }
+    const thread = response.ok && body?.ok === true ? acceptDiscussion(body, asked) : null
+    if (thread !== null && (request.action === 'read' || request.audience === thread.audience)) return { thread }
+    // after a failure of the server itself, nobody knows what was saved
+    return { refused: response.status < 500 && (body?.ok === false || !response.ok), error: errorOf(response, body) }
+  } catch {
+    return { refused: false, error: '' }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** Without randomUUID, which a page served over plain HTTP does not have, a message could be posted twice. */
+const canPost = (thread) => thread !== null && thread.post && typeof crypto.randomUUID === 'function'
+
+/** Says what can be done now, in the discussion and around it, without drawing anything again: the focus and the text stay. */
+function markDiscussion () {
+  const { thread, busy, panel, nodes: { state, input, post, cancel, reload } } = talk
+  const writing = isWriting()
+  const waiting = busy !== null
+  panel.setAttribute('aria-busy', String(waiting))
+  state.textContent = busy ?? (talk.locked ? t.chat.locked : writing ? t.chat.held : '')
+  state.hidden = state.textContent === ''
+  input.readOnly = waiting || talk.locked || !canPost(thread)
+  // not `disabled`, which would lose the focus
+  post.setAttribute('aria-disabled', String(input.readOnly || !writing))
+  cancel.setAttribute('aria-disabled', String(waiting || !writing))
+  reload.setAttribute('aria-disabled', String(waiting))
+  reload.hidden = waiting && thread === null
+  for (const node of [ui.back, ui.refresh, ...ui.content.querySelectorAll('.prjnav-link, .prjpf-star')]) node.setAttribute('aria-disabled', String(writing))
+  for (const node of ui.content.querySelectorAll('.prjas-open, .prjed-open')) node.disabled = isHeld()
+}
+
+const messageNode = ({ author, at, text }) => el('li', { class: 'prjchat-message' },
+  el('div', { class: 'prjchat-by' }, el('bdi', { class: 'prjchat-author' }, author), el('time', { class: 'prjchat-time', datetime: at }, moments.format(new Date(at)))),
+  el('p', { class: 'prjchat-text', dir: 'auto' }, text))
+
+/** Draws what was received, the latest message in sight. A message being written stays, even when it can no longer be posted. */
+function drawDiscussion () {
+  const { thread, changed, panel, nodes: { error, state, label, post, cancel, reload } } = talk
+  if (thread === null) return panel.replaceChildren(state, error, reload)
+  const { participants, messages, more } = thread
+  const people = participants.flatMap((name, i) => [...(i === 0 ? [] : [', ']), el('bdi', null, name)])
+  const list = messages.length === 0
+    ? el('p', { class: 'muted prjchat-empty' }, t.chat.none)
+    : el('ul', { class: 'prjchat-list', role: 'list', tabindex: '0', 'aria-label': t.chat.title }, ...messages.map(messageNode))
+  panel.replaceChildren(
+    el('div', { class: 'prjchat-head' }, el('p', { class: 'prjchat-audience' }, el('b', null, `${t.chat.audience(participants.length)}${t.suggest.colon}`), ...people), reload),
+    el('p', { class: 'prjchat-warning', id: 'prjchat-warning' }, t.chat.warning),
+    ...(changed ? [el('p', { class: 'prjchat-changed' }, t.chat.changed)] : []),
+    ...(more ? [el('p', { class: 'muted prjchat-more' }, t.chat.more)] : []),
+    list,
+    error,
+    ...(canPost(thread) ? [] : [el('p', { class: 'muted prjchat-readonly' }, t.chat.readOnly)]),
+    ...(canPost(thread) || isWriting() ? [label, el('div', { class: 'prjchat-actions' }, post, cancel)] : []),
+    state)
+  // only possible once it is in the page
+  list.scrollTop = list.scrollHeight
+}
+
+function sayError (text) {
+  const { error } = talk.nodes
+  error.textContent = text ?? ''
+  error.hidden = text === null
+  if (text !== null) ui.live.textContent = text
+}
+
+/** Sends one request and shows that it is under way. The answer, or null when it comes too late to matter or when the page is read again because the access was withdrawn. */
+async function waitDiscussion (asked, busy, request) {
+  asked.busy = busy
+  sayError(null)
+  markDiscussion()
+  ui.live.textContent = busy
+  const answer = await askDiscussion(asked, request)
+  if (asked !== talk) return null
+  asked.busy = null
+  if (answer.error !== 'forbidden') return answer
+  reread(['red', t.chat.forbidden], shown?.id ?? null)
+  return null
+}
+
+/** Shows what was received. The focus only moves when drawing has just taken it away. */
+function showThread (asked, thread, said, target) {
+  asked.changed = asked.thread !== null && asked.thread.audience !== thread.audience
+  if (asked.changed && isWriting()) asked.locked = true
+  asked.thread = thread
+  drawDiscussion()
+  markDiscussion()
+  ui.live.textContent = [said, ...(asked.changed ? [t.chat.changed] : [])].join(' ')
+  if (document.activeElement === document.body) target.focus({ preventScroll: true })
+}
+
+async function readDiscussion (asked) {
+  if (asked !== talk || asked.busy !== null) return
+  const answer = await waitDiscussion(asked, t.chat.loading, { action: 'read', object: asked.object, id: asked.record.id })
+  if (answer === null) return
+  if (answer.thread) return showThread(asked, answer.thread, answer.thread.messages.length === 0 ? t.chat.none : t.chat.count(answer.thread.messages.length), asked.nodes.reload)
+  // what was read before stays, and so does the message being written
+  markDiscussion()
+  sayError(t.chat.failed)
+}
+
+/** Posts the message, only ever on a click. The same text keeps its nonce until it is known to be posted, so that trying again cannot double it. */
+async function postMessage (asked, event) {
+  // the second click of a double click must not try again what the first one was just refused
+  if (asked !== talk || asked.busy !== null || asked.locked || event.detail > 1 || !isWriting() || !canPost(asked.thread)) return
+  const { input } = asked.nodes
+  const text = asked.draft.trim()
+  if (text.length > MAX_MESSAGE) {
+    sayError(t.chat.tooLong)
+    input.focus()
+    return
+  }
+  if (!asked.nonces.has(text)) asked.nonces.set(text, crypto.randomUUID())
+  const answer = await waitDiscussion(asked, t.chat.posting, { action: 'post', object: asked.object, id: asked.record.id, audience: asked.thread.audience, text, nonce: asked.nonces.get(text) })
+  if (answer === null) return
+  if (!answer.thread) {
+    markDiscussion()
+    sayError(answer.refused ? t.chat.refused : t.chat.unknown)
+    return
+  }
+  // the same words written again later are another message
+  asked.nonces.delete(text)
+  asked.draft = input.value = ''
+  showThread(asked, answer.thread, t.chat.posted, canPost(answer.thread) ? input : asked.toggle)
+}
+
+function discardMessage (asked) {
+  if (asked !== talk || asked.busy !== null || !isWriting()) return
+  asked.locked = false
+  const { input } = asked.nodes
+  asked.draft = input.value = ''
+  // one that can no longer be posted has nothing left to be written in
+  if (!canPost(asked.thread)) drawDiscussion()
+  sayError(null)
+  markDiscussion()
+  ui.live.textContent = t.chat.discarded
+  ;(canPost(asked.thread) ? input : asked.toggle).focus()
+}
+
+/** The parts that stay the same nodes as long as the discussion is open. */
+function discussionNodes (asked) {
+  const input = el('textarea', { class: 'prjchat-input', rows: '3', autocomplete: 'off', 'aria-describedby': 'prjchat-warning prjchat-state' })
+  input.addEventListener('input', () => {
+    if (asked !== talk || asked.busy !== null) return
+    asked.draft = input.value
+    markDiscussion()
+  })
+  return {
+    input,
+    label: el('label', { class: 'prjas-label' }, t.chat.input, input),
+    error: el('p', { class: 'prjchat-error', hidden: '' }),
+    state: el('p', { class: 'muted prjchat-state', id: 'prjchat-state' }),
+    post: button(t.chat.post, 'prjas-main prjchat-post', (event) => postMessage(asked, event), false),
+    cancel: button(t.chat.cancel, 'prjchat-cancel', () => discardMessage(asked), false),
+    reload: button(t.chat.reload, 'prjchat-reload', () => readDiscussion(asked), false),
+  }
+}
+
+/** Opens or closes the discussion in place: the page is not drawn again, so the history stays as it is. */
+function toggleDiscussion (object, record, toggle, panel) {
+  if (keepsDraft()) return
+  if (talk === null && isLinkHeld()) {
+    ui.live.textContent = t.chat.busy
+    return
+  }
+  const opening = talk === null
+  leaveDiscussion()
+  toggle.setAttribute('aria-expanded', String(opening))
+  panel.hidden = !opening
+  panel.replaceChildren()
+  ui.live.textContent = ''
+  if (!opening) return
+  const asked = { object, record, toggle, panel, nodes: null, thread: null, changed: false, locked: false, busy: null, draft: '', nonces: new Map(), controller: null }
+  asked.nodes = discussionNodes(asked)
+  talk = asked
+  drawDiscussion()
+  readDiscussion(asked)
+}
+
+/** The closed discussion of a record, in a list to spread: empty when the server offers none. */
+function discussionSection (object, record) {
+  if (!data.discussion) return []
+  const panel = el('div', { class: 'prjchat-panel', id: 'prjchat-panel', hidden: '' })
+  const toggle = el('button', { type: 'button', class: 'plain prjchat-toggle', 'aria-expanded': 'false', 'aria-controls': 'prjchat-panel', 'aria-disabled': String(isLinkHeld()) }, t.chat.title)
+  toggle.addEventListener('click', (event) => {
+    // the second click of a double click would undo the first
+    if (event.detail > 1) return
+    toggleDiscussion(object, record, toggle, panel)
+  })
+  return [el('section', { class: 'section prjchat', 'aria-label': t.chat.title, 'data-prjchat-object': object, 'data-prjchat-id': record.id }, toggle, panel)]
+}
+
 // ── Render ──
 
 function render () {
-  // whatever draws the page again (a link, a reading, a change, a refusal, leaving) also folds the history
+  // whatever draws the page again (a link, a reading, a change, a refusal, leaving) also folds the history and closes the discussion
   leaveActivity()
+  leaveDiscussion()
   const ready = phase === 'ready'
   const project = ready && selected !== null ? data.projects.find((p) => p.id === selected) : undefined
   // the form of a new project takes the place of the list
@@ -2281,12 +2562,12 @@ ui.search.placeholder = t.search
 ui.search.setAttribute('aria-label', t.searchLabel)
 
 ui.back.addEventListener('click', close)
-// Holding the key down goes up one level only. Leave Escape to the input during a change.
+// Holding the key down goes up one level only. Leave Escape to the input during a change or while a message is written.
 window.addEventListener('keydown', (event) => {
-  if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.isComposing || ui.back.hidden || isLinkHeld()) return
+  if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.isComposing || ui.back.hidden || isLinkHeld() || isWriting()) return
   close()
 })
-ui.refresh.addEventListener('click', () => { if (phase !== 'loading' && !isSaving()) load(null, shown?.id ?? null) })
+ui.refresh.addEventListener('click', () => { if (phase !== 'loading' && !isSaving() && !keepsDraft()) load(null, shown?.id ?? null) })
 ui.search.addEventListener('input', () => {
   query = ui.search.value
   relist()

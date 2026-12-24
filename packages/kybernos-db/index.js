@@ -43,6 +43,7 @@ import { makeProjectEdit } from './modules/project-edit.mjs'
 import { projectViewSession } from './modules/project-views.mjs'
 import { projectPreferences } from './modules/project-preferences.mjs'
 import { projectActivity } from './modules/project-activity.mjs'
+import { projectDiscussion } from './modules/project-discussion.mjs'
 import { projectGrants } from './modules/project-grants.mjs'
 import { isUlid } from './core/index.mjs'
 import { seedSkills } from './seed-skills.mjs'
@@ -336,7 +337,7 @@ export function apply (ctx, options = {}) {
           if (!ports || !['lookupGrant', 'isPublished', ...required].every(k => typeof ports[k] === 'function')) return
           let writable = false
           const door = make({ service, api, db, space: ports.space, lookupMember: ports.lookupMember, listPeople: ports.listPeople, isPublished: ports.isPublished,
-            listCustomers: ports.listCustomers, propose: ports.propose, manage: ports.manage === true, store: ports.store, views: changes.views,
+            listCustomers: ports.listCustomers, participants: ports.participants, propose: ports.propose, manage: ports.manage === true, store: ports.store, views: changes.views,
             lookupGrant (q) {
               if (!enabled || !writable) return null
               const read = lookup(q)
@@ -362,6 +363,7 @@ export function apply (ctx, options = {}) {
           mountChange('edit', makeProjectEdit, [])
           mountChange('views', projectViewSession, ['propose'])
           mountChange('activity', projectActivity, [])
+          if (typeof options.projectRead.discussion?.store?.exchange === 'function') mountChange('discussion', projectDiscussion, ['participants'])
           const store = options.projectRead.preferences?.store
           if (typeof store?.load === 'function' && typeof store?.replace === 'function') mountChange('preferences', projectPreferences, [])
           if (options.projectRead.view === true) {

@@ -48,7 +48,7 @@ export function createGate (config, {
   // Reads remain anonymous upstream except the opt-in, exact Project read route.
   const proxy = createProxy(config.upstream, (session, method, url) => {
     if (!session?.p || session.p === UNNAMED) return null
-    if (['/kybernos-db/project-assignment', '/kybernos-db/project-edit', '/kybernos-db/project-views', '/kybernos-db/project-preferences', '/kybernos-db/project-activity'].includes(url) && config.projectRead !== true) return null
+    if (['/kybernos-db/project-assignment', '/kybernos-db/project-edit', '/kybernos-db/project-views', '/kybernos-db/project-preferences', '/kybernos-db/project-activity', '/kybernos-db/project-discussion'].includes(url) && config.projectRead !== true) return null
     if (SAFE_METHODS.has(method) && !(config.projectRead === true && method === 'GET' && url === '/kybernos-db/projects')) return null
     return personHeader(session.p, readDshSecret(config.dshHome), now())
   })

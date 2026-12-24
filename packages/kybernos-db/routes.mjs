@@ -217,7 +217,8 @@ export const projectReadHandler = ({ service, api, db, lookupGrant, changes = {}
       const views = changes.views?.capabilities(id)
       const preferences = changes.preferences?.capabilities({ id, kind, role }, result, views?.savedViews)
       const activity = changes.activity?.capabilities({ id, kind, role })
-      return { ...result, ...(assignments ? { assignments } : {}), ...changes.edit?.capabilities(id), ...views, ...preferences, ...activity }
+      const discussion = changes.discussion?.capabilities({ id, kind, role })
+      return { ...result, ...(assignments ? { assignments } : {}), ...changes.edit?.capabilities(id), ...views, ...preferences, ...activity, ...discussion }
     } catch { return denied }
   },
 })
@@ -231,6 +232,10 @@ export const projectChangeHandler = (key, door, enabled) => handlerFor({
     const exact = (...keys) => Object.keys(input).length === keys.length + 1 && keys.every(k => Object.hasOwn(input, k))
     const { action, field, id, person, token, confirm, object, op, values } = input
     if (key === 'activity') return action === 'read' && exact('object', 'id') ? door.read(actor, object, id) : { ok: false, error: 'invalid' }
+    if (key === 'discussion') {
+      if ((action === 'read' && exact('object', 'id')) || (action === 'post' && exact('object', 'id', 'audience', 'text', 'nonce'))) return door.exchange(actor, input)
+      return { ok: false, error: 'invalid' }
+    }
     if (key === 'preferences') {
       if ((action === 'favorite' && exact('id', 'value', 'revision')) || (action === 'start' && exact('value', 'revision'))) return door.change(actor, input)
       return { ok: false, error: 'invalid' }
