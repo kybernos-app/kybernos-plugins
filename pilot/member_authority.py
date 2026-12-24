@@ -41,27 +41,31 @@ def check_arguments(origin, token, people, connect, timeout):
     require(type(timeout) in (int, float) and 0 < timeout <= DEADLINE, CODE)
 
 
-def accepts(response):
+def decision(response):
+    # Only an explicit, well-formed negative decision may revoke a key on disk.
     if (response.status != 200 or response.headers.get_content_type() != 'application/json' or
             response.headers.get('Content-Encoding', 'identity').lower() != 'identity'):
-        return False
+        return None
     lengths = response.headers.get_all('Content-Length', [])
     if lengths and (len(lengths) != 1 or 'Transfer-Encoding' in response.headers or
                     not re.fullmatch('[0-9]{1,4}', lengths[0]) or int(lengths[0]) > LIMIT):
-        return False
+        return None
     body = response.read(LIMIT + 1)
     if len(body) > LIMIT or (lengths and len(body) != int(lengths[0])):
-        return False
+        return None
     # Objects become tuples of pairs, so a duplicate key stays visible and an array never looks like an object.
     # Decoded here: json.loads would also guess UTF-16 and UTF-32 from bytes.
     answer = json.loads(body.decode('utf-8'), object_pairs_hook=tuple)
     # Identity, because 1 == True.
-    return type(answer) is tuple and len(answer) == 1 and answer[0][0] == 'allowed' and answer[0][1] is True
+    if type(answer) is tuple and len(answer) == 1 and answer[0][0] == 'allowed' and type(answer[0][1]) is bool:
+        return answer[0][1]
+    return None
 
 
-def authority(origin, token, people, *, connect=http.client.HTTPSConnection, timeout=1.8):
+def authority(origin, token, people, *, connect=http.client.HTTPSConnection, timeout=1.8, on_denied=None):
     """Return allowed(person). The budget and the slots belong to this instance."""
     step(CODE, check_arguments, origin, token, people, connect, timeout)
+    require(on_denied is None or callable(on_denied), CODE)
     members = frozenset(people)
     headers = {'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'}
     lock = threading.Lock()
@@ -88,7 +92,10 @@ def authority(origin, token, people, *, connect=http.client.HTTPSConnection, tim
                 return False
             connection.request('POST', PATH, body=json.dumps({'person': person}).encode(), headers=headers)
             with closing(connection.getresponse()) as response:
-                return accepts(response)
+                result = decision(response)
+        if result is False and on_denied is not None and time.monotonic() < deadline:
+            on_denied(person)
+        return result is True
 
     def work(person, deadline, answers):
         try:

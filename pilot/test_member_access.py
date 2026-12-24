@@ -23,6 +23,7 @@ from member_linux import Rejected
 from member_access import serve_connection
 from member_supervisor import local_gate, supervise
 from member_service import run_service
+from member_registry import Registry
 from member_watch import watching
 import member_runtime as runtime
 
@@ -313,12 +314,24 @@ class Sessions(unittest.TestCase):
             self.assertEqual(ch.recv(3), b'ssh')
 
     def test_service_three_parallel_ssh_clients_and_one_withdrawal(self):
-        self.parallel_clients(lambda *_: self.live.__contains__, None, lambda: self.live.remove(self.people[1]))
+        self.parallel_clients(lambda *_, **kw: self.live.__contains__, None, lambda: self.live.remove(self.people[1]))
 
-    def parallel_clients(self, authorize, machine, withdraw, *, cadence=0.1):
+    def test_operator_retirement_while_authority_still_allows(self):
+        def withdraw():
+            p = self.people[1]
+            self.registry().revoke(p, self.public[p])
+        self.parallel_clients(lambda *_, **kw: self.live.__contains__, None, withdraw, durable=True)
+
+    def parallel_clients(self, authorize, machine, withdraw, *, cadence=0.1, durable=False):
         from contextlib import contextmanager
         from test_member_listener import LocalStream
         root = Path(self.stack.enter_context(tempfile.TemporaryDirectory(dir='/tmp')))
+        registry_dir = Path(self.stack.enter_context(tempfile.TemporaryDirectory(dir='/tmp'))).resolve()
+        computer = getattr(self, 'computer', None) or str(uuid4())
+        factory = partial(Registry, directory=registry_dir, owner=os.geteuid())
+        self.registry = partial(factory, computer, self.members)
+        self.registry().enroll(self.public)
+        self.stack.enter_context(patch('member_service.Registry', factory))
         address = str(root / 'ssh')
         listener = self.stack.enter_context(LocalStream())
         listener.bind(address)
@@ -343,7 +356,7 @@ class Sessions(unittest.TestCase):
             yield 3080, retire
         team = partial(supervise, run=docker, prepare=lambda _: None, verify=lambda _: None,
                        bridge=bridge, interval=cadence, dial=lambda row: self.fail('unexpected web request'))
-        source = SimpleNamespace(members=self.members, image='sha256:'+'f'*64, keys=self.public,
+        source = SimpleNamespace(members=self.members, image='sha256:'+'f'*64, computer=computer,
                                  api='https://kybernos-dev-server.fly.dev', machine=machine, directory=root, gate=gate,
                                  sessions={p: os.urandom(32) for p in self.people},
                                  ssh_endpoint=lambda: (listener, self.host), healthy=lambda port: port == 3080)
@@ -389,6 +402,18 @@ class Sessions(unittest.TestCase):
         self.assertCountEqual(self.stopped, self.ids[3:])
         self.assertCountEqual(self.removed, self.ids)
         self.assertEqual(len(self.ids), 6)
+        if durable:
+            restarted = self.registry()
+            self.assertEqual([restarted.holds(p, self.public[p]) for p in self.people], [True, False, True])
+            with self.assertRaises(Rejected):
+                restarted.load()
+            # Even a new positive membership answer must not revive the old SSH key.
+            with self.assertRaisesRegex(Rejected, '^service$'):
+                run_service(source, threading.Event(), notify, team=team, authorize=lambda *a, **k: lambda _: True)
+            self.assertTrue(notices.empty())
+            self.assertEqual(len(self.ids), 6)
+        else:
+            self.assertEqual(self.registry().load(), self.public)
 
     def test_gate_through_relays_without_ssh(self):
         root = Path(self.stack.enter_context(tempfile.TemporaryDirectory(dir='/tmp')))

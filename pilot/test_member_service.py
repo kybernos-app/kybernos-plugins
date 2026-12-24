@@ -23,7 +23,7 @@ class Guest(unittest.TestCase):
         self.stop = entry.Shutdown()
         self.port = 3080
         self.access = SimpleNamespace(lock=threading.Lock(), keys=dict.fromkeys('abc'), recheck=lambda: None)
-        self.source = SimpleNamespace(members=[], image=None, keys={}, api=None, machine=None, directory=entry.RUNTIME,
+        self.source = SimpleNamespace(members=[], image=None, computer=None, api=None, machine=None, directory=entry.RUNTIME,
                                       gate=None, sessions={}, ssh_endpoint=lambda: (None, None), healthy=lambda port: port == 3080)
         self.ssh_ok = self.watch_ok = True
 
@@ -52,8 +52,9 @@ class Guest(unittest.TestCase):
             callback(message)
             if message == 'WATCHDOG=1':
                 self.stop.request(signal.SIGTERM, None)
-        with patch('member_service.listening', self.ssh):
-            run_service(self.source, self.stop, emit, team=self.team, interval=0.1, authorize=lambda *_: None)
+        with patch('member_service.listening', self.ssh), patch('member_service.Registry') as registry:
+            registry.return_value.load.return_value = dict.fromkeys('abc', b'fixture')
+            run_service(self.source, self.stop, emit, team=self.team, interval=0.1, authorize=lambda *_, **kw: None)
 
     def test_selective_retirement_and_shutdown_datagrams(self):
         with tempfile.TemporaryDirectory(dir='/tmp') as tmp, socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as peer:

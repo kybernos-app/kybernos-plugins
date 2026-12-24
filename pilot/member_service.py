@@ -9,11 +9,13 @@ watchdog of the service manager.
 Any failure, teardown included, raises member_linux.Rejected('service'), never the original error.
 """
 from functools import partial
+from threading import Event, Lock
 
 from member_access import serve_connection
 from member_authority import authority
 from member_linux import Rejected, require
 from member_listener import listening
+from member_registry import Registry
 from member_supervisor import linux_team
 
 CODE = 'service'
@@ -35,8 +37,28 @@ def _serve(b, stop, notify, team, interval, authorize):
     require(type(interval) in (int, float) and 0 < interval <= 5, 'interval')
     if stop.is_set():
         return
-    allowed = authorize(b.api, b.machine, list(b.keys))
-    with team(b.members, b.image, b.keys, allowed, b.directory,
+    registry = Registry(b.computer, b.members)
+    keys = registry.load()
+    failed = Event()
+    writes = Lock()
+
+    def retire(person):
+        try:
+            with writes:
+                registry.revoke(person, keys[person])
+        except Exception:
+            # A failed durable write requires operator intervention, never a healthy heartbeat.
+            failed.set()
+            raise
+
+    current = authorize(b.api, b.machine, list(keys), on_denied=retire)
+
+    def allowed(person):
+        key = keys.get(person)
+        return (key is not None and registry.holds(person, key) is True and
+                current(person) is True and registry.holds(person, key) is True)
+
+    with team(b.members, b.image, keys, allowed, b.directory,
               gate=b.gate, sessions=b.sessions) as (access, attach, port, check):
         require(type(port) is int and port == PORT, 'port')
         if stop.is_set():
@@ -55,6 +77,7 @@ def _serve(b, stop, notify, team, interval, authorize):
                 with access.lock:
                     count = len(access.keys)
                 require(minimum <= count <= 3, 'roster')
+                require(not failed.is_set(), 'registry-write')
                 require(check_ssh() is True, 'ssh')
 
             verify(3)

@@ -67,6 +67,18 @@ class Authority(unittest.TestCase):
         self.headers['Content-Encoding'] = 'gzip'
         self.assertFalse(allowed(p))
 
+    def test_only_confirmed_withdrawal_triggers_durable_denial(self):
+        retired = []
+        allowed = self.client(on_denied=retired.append)
+        p = self.people[0]
+        for self.status, self.body in [(503, b'{"allowed":false}'), (200, b'{"allowed":0}'),
+                                      (200, b'{"allowed":false,"allowed":false}'), (200, b'not-json')]:
+            self.assertFalse(allowed(p))
+        self.assertEqual(retired, [])
+        self.body = b'{"allowed":false}'
+        self.assertFalse(allowed(p))
+        self.assertEqual(retired, [p])
+
     def test_reject_origin_roster_and_header_injection(self):
         for origin, token, people in [(ORIGIN+'/', self.token, self.people), (ORIGIN+'.test', self.token, self.people),
                                       (ORIGIN, self.token+'\n', self.people), (ORIGIN, self.token, self.people[:1]*3)]:
