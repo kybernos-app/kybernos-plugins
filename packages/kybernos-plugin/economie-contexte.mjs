@@ -38,6 +38,9 @@
 //
 // The seams never throw: the boot does not depend on them.
 
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+
 /** Compaction row id, as the engine presets mount it. */
 export const ID_RANGEE_COMPACTION = 'compaction-basic'
 
@@ -49,6 +52,85 @@ export const HEADROOM_ECONOMIE = 24576
 
 /** Engine default is 1 retry; 0 avoids an immediate second summary pass over the single checkpoint just created. */
 export const RETRIES_COMPACTION = 0
+
+// DSH 0.3.0-rc.4 removed `compactionRetries`; 0.3.0-rc.3 still accepts it. Unknown versions
+// take the safe modern shape so they can never make a compaction plugin fail to load.
+const COMPACTION_RETRIES_REMOVED_AT = { core: [0, 3, 0], pre: ['rc', 4] }
+
+function parseVersion(value) {
+  if (typeof value !== 'string') return null
+  const m = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(value.trim())
+  if (m === null) return null
+  return {
+    core: [Number(m[1]), Number(m[2]), Number(m[3])],
+    pre: m[4] === undefined ? [] : m[4].split('.').map((p) => (/^\d+$/.test(p) ? Number(p) : p)),
+  }
+}
+
+function compareVersions(a, b) {
+  for (let i = 0; i < 3; i++) {
+    if (a.core[i] !== b.core[i]) return a.core[i] < b.core[i] ? -1 : 1
+  }
+  if (a.pre.length === 0 || b.pre.length === 0) {
+    if (a.pre.length === b.pre.length) return 0
+    return a.pre.length === 0 ? 1 : -1
+  }
+  const count = Math.max(a.pre.length, b.pre.length)
+  for (let i = 0; i < count; i++) {
+    if (a.pre[i] === undefined) return -1
+    if (b.pre[i] === undefined) return 1
+    const x = a.pre[i]
+    const y = b.pre[i]
+    if (x === y) continue
+    if (typeof x === 'number' && typeof y === 'number') return x < y ? -1 : 1
+    if (typeof x === 'number') return -1
+    if (typeof y === 'number') return 1
+    return x < y ? -1 : 1
+  }
+  return 0
+}
+
+/** Whether this engine accepts the legacy `compactionRetries` key (0.3.0-rc.3 and older). */
+export function supportsCompactionRetries(engineVersion) {
+  const parsed = parseVersion(engineVersion)
+  if (parsed === null) return false
+  return compareVersions(parsed, COMPACTION_RETRIES_REMOVED_AT) < 0
+}
+
+/** Prefer the running CLI manifest over a potentially inherited version hint. */
+export function detectDshVersion(env = process.env, argv1 = process.argv[1]) {
+  if (env?.DSH_INSTALL_DIR) {
+    try {
+      const pkg = JSON.parse(readFileSync(join(env.DSH_INSTALL_DIR, 'package.json'), 'utf8'))
+      if (pkg.name === '@deepseek-ai/dsh' && typeof pkg.version === 'string') return pkg.version
+    } catch { /* packaged runtimes may not expose the manifest */ }
+  }
+  const fromEnv = env !== null && env !== undefined ? env.DSH_VERSION : undefined
+  if (typeof fromEnv === 'string' && fromEnv.trim() !== '') return fromEnv.trim()
+  if (typeof argv1 !== 'string' || argv1 === '') return null
+  try {
+    let dir = dirname(realpathSync(argv1))
+    for (let i = 0; i < 8; i++) {
+      const file = join(dir, 'package.json')
+      if (existsSync(file)) {
+        const pkg = JSON.parse(readFileSync(file, 'utf8'))
+        if (pkg !== null && pkg.name === '@deepseek-ai/dsh' && typeof pkg.version === 'string') return pkg.version
+      }
+      const up = dirname(dir)
+      if (up === dir) break
+      dir = up
+    }
+  } catch { /* unknown version: safely omit the legacy key */ }
+  return null
+}
+
+/** Resolve the engine capability from an explicit option, or from the host version. */
+export function resolveLegacyRetries(options = {}) {
+  const o = options !== null && typeof options === 'object' ? options : {}
+  if (typeof o.legacyRetries === 'boolean') return o.legacyRetries
+  if (o.engineVersion !== undefined) return supportsCompactionRetries(o.engineVersion)
+  return supportsCompactionRetries(detectDshVersion())
+}
 
 /** Tool-result pruner row: a sibling of the compaction row, inside the same isolate group. */
 export const ID_PRUNEUR = 'tool-result-pruner'
@@ -166,16 +248,20 @@ export function appliquerRatio(definition, ratio = RATIO_ECONOMIE) {
  * on every compaction row of one definition, in place. Tighter per-preset headrooms (e.g. phone 512) are preserved.
  * @param {object} definition preset definition
  * @param {{headroomTokens?: number, compactionRetries?: number}} [limits]
+ * @param {{legacyRetries?: boolean, engineVersion?: string}} [options]
  * @returns {number} how many rows were changed
  */
 export function appliquerPlancherCompaction(
   definition,
-  limits = { headroomTokens: HEADROOM_ECONOMIE, compactionRetries: RETRIES_COMPACTION },
+  limits = undefined,
+  options = {},
 ) {
-  const maxHeadroom = typeof limits?.headroomTokens === 'number' && Number.isInteger(limits.headroomTokens) && limits.headroomTokens >= 0
-    ? limits.headroomTokens : HEADROOM_ECONOMIE
-  const maxRetries = typeof limits?.compactionRetries === 'number' && Number.isInteger(limits.compactionRetries) && limits.compactionRetries >= 0
-    ? limits.compactionRetries : RETRIES_COMPACTION
+  const bounds = limits !== null && typeof limits === 'object' ? limits : {}
+  const legacyRetries = resolveLegacyRetries(options)
+  const maxHeadroom = typeof bounds.headroomTokens === 'number' && Number.isInteger(bounds.headroomTokens) && bounds.headroomTokens >= 0
+    ? bounds.headroomTokens : HEADROOM_ECONOMIE
+  const maxRetries = typeof bounds.compactionRetries === 'number' && Number.isInteger(bounds.compactionRetries) && bounds.compactionRetries >= 0
+    ? bounds.compactionRetries : RETRIES_COMPACTION
   let changed = 0
   for (const row of rangerCompaction(definition)) {
     const config = row.config !== null && typeof row.config === 'object' && !Array.isArray(row.config) ? row.config : {}
@@ -188,12 +274,26 @@ export function appliquerPlancherCompaction(
         dirty = true
       }
     }
-    const curRetries = typeof config.compactionRetries === 'number' && Number.isInteger(config.compactionRetries) ? config.compactionRetries : 1
-    if (curRetries > maxRetries || config.compactionRetries === undefined) {
-      if (config.compactionRetries !== maxRetries) {
-        next.compactionRetries = maxRetries
-        dirty = true
+    if (legacyRetries === true) {
+      const curRetries = typeof config.compactionRetries === 'number' && Number.isInteger(config.compactionRetries) ? config.compactionRetries : 1
+      if (curRetries > maxRetries || config.compactionRetries === undefined) {
+        if (config.compactionRetries !== maxRetries) {
+          next.compactionRetries = maxRetries
+          dirty = true
+        }
       }
+    } else if ('compactionRetries' in next) {
+      delete next.compactionRetries
+      dirty = true
+    }
+    // No model catalog is required to migrate existing per-model overrides.
+    if (!legacyRetries && Array.isArray(config.modelPolicies) && config.modelPolicies.some(p => p && Object.hasOwn(p, 'compactionRetries'))) {
+      next.modelPolicies = config.modelPolicies.map(policy => {
+        if (!policy || !Object.hasOwn(policy, 'compactionRetries')) return policy
+        const { compactionRetries, ...rest } = policy
+        return rest
+      })
+      dirty = true
     }
     if (dirty === true) {
       row.config = next
@@ -352,13 +452,16 @@ export function extraireModelesProfil(yamlText) {
  * `0 < retainRatio < thresholdRatio <= 1`, `retainTokens < thresholdTokens`, `pressureBudget > 0`).
  * @param {Array<{provider: string, model: string, contextWindow: number, maxTokens?: number}>} models
  * @param {{thresholdRatio?: number, headroomTokens?: number, retainRatio?: number}} [defaults]
+ * @param {{legacyRetries?: boolean, engineVersion?: string}} [options]
  * @returns {Array<object>}
  */
 export function politiquesSecuriteModeles(
   models,
   defaults = { thresholdRatio: RATIO_ECONOMIE, headroomTokens: HEADROOM_ECONOMIE, retainRatio: 0.16 },
+  options = {},
 ) {
   if (!Array.isArray(models) || models.length === 0) return []
+  const legacyRetries = resolveLegacyRetries(options)
   const baseRatio = typeof defaults?.thresholdRatio === 'number' && defaults.thresholdRatio > 0 && defaults.thresholdRatio <= 1
     ? defaults.thresholdRatio : RATIO_ECONOMIE
   const baseHeadroom = typeof defaults?.headroomTokens === 'number' && Number.isInteger(defaults.headroomTokens) && defaults.headroomTokens >= 0
@@ -410,7 +513,7 @@ export function politiquesSecuriteModeles(
       headroomTokens,
       maxTokens,
       retainRatio,
-      compactionRetries: RETRIES_COMPACTION,
+      ...(legacyRetries === true ? { compactionRetries: RETRIES_COMPACTION } : {}),
     })
   }
   return policies
@@ -421,27 +524,43 @@ export function politiquesSecuriteModeles(
  * Existing policies for the same `(provider, model)` are preserved unless `overwrite: true`.
  * @param {object} definition preset definition
  * @param {Array<object>} policies validated policy entries
- * @param {{overwrite?: boolean}} [options]
+ * @param {{overwrite?: boolean, legacyRetries?: boolean, engineVersion?: string}} [options]
  * @returns {number} how many rows were changed
  */
 export function poserPolitiquesModeles(definition, policies, options = {}) {
-  if (!Array.isArray(policies) || policies.length === 0) return 0
+  const list = Array.isArray(policies) ? policies : []
   const overwrite = options?.overwrite === true
+  const legacyRetries = resolveLegacyRetries(options)
   let changed = 0
   for (const row of rangerCompaction(definition)) {
     const config = row.config !== null && typeof row.config === 'object' && !Array.isArray(row.config) ? row.config : {}
-    const existing = Array.isArray(config.modelPolicies) ? config.modelPolicies.map((p) => ({ ...p })) : []
-    const byKey = new Map(existing.map((p, i) => [`${p.provider}\0${p.model}`, i]))
+    const cleanedConfig = { ...config }
     let dirty = false
-    for (const policy of policies) {
+    if (legacyRetries !== true && 'compactionRetries' in cleanedConfig) {
+      delete cleanedConfig.compactionRetries
+      dirty = true
+    }
+    const existing = Array.isArray(config.modelPolicies) ? config.modelPolicies.map((p) => ({ ...p })) : []
+    if (legacyRetries !== true) {
+      for (const policy of existing) {
+        if (policy !== null && typeof policy === 'object' && 'compactionRetries' in policy) {
+          delete policy.compactionRetries
+          dirty = true
+        }
+      }
+    }
+    const byKey = new Map(existing.map((p, i) => [`${p.provider}\0${p.model}`, i]))
+    for (const policy of list) {
       if (policy === null || typeof policy !== 'object') continue
       if (typeof policy.provider !== 'string' || policy.provider === '' || typeof policy.model !== 'string' || policy.model === '') continue
+      const candidate = { ...policy }
+      if (legacyRetries !== true) delete candidate.compactionRetries
       const key = `${policy.provider}\0${policy.model}`
       if (byKey.has(key)) {
         if (!overwrite) continue
         const idx = byKey.get(key)
         // A rescue must not consume more headroom than a narrow route permits.
-        const next = { ...policy }
+        const next = { ...candidate }
         const ceiling = existing[idx].headroomTokens
         if (options.capHeadroom && Number.isSafeInteger(ceiling) && ceiling >= 0 && next.headroomTokens > ceiling) next.headroomTokens = ceiling
         if (sameConfig(existing[idx], next)) continue
@@ -449,12 +568,12 @@ export function poserPolitiquesModeles(definition, policies, options = {}) {
         dirty = true
       } else {
         byKey.set(key, existing.length)
-        existing.push({ ...policy })
+        existing.push(candidate)
         dirty = true
       }
     }
     if (dirty === true) {
-      row.config = { ...config, modelPolicies: existing }
+      row.config = { ...cleanedConfig, modelPolicies: existing }
       changed += 1
     }
   }
@@ -575,6 +694,7 @@ export async function poserEconomieContexte(ctx, ratio = RATIO_ECONOMIE, budget 
       raison: 'unreadable registry (definitions)',
     }
   }
+  const legacyRetries = resolveLegacyRetries(options)
   let ids = []
   try { ids = Array.from(definitions.keys()) } catch { ids = [] }
   const declaredModels = Array.isArray(options?.models)
@@ -584,7 +704,7 @@ export async function poserEconomieContexte(ctx, ratio = RATIO_ECONOMIE, budget 
     thresholdRatio: ratio,
     headroomTokens: HEADROOM_ECONOMIE,
     retainRatio: 0.16,
-  })
+  }, { legacyRetries })
   let rows = 0
   let planchers = 0
   let pruneurs = 0
@@ -608,10 +728,10 @@ export async function poserEconomieContexte(ctx, ratio = RATIO_ECONOMIE, budget 
         rows += changed
         touched.push(id)
       }
-      const floored = appliquerPlancherCompaction(registration?.config)
+      const floored = appliquerPlancherCompaction(registration?.config, undefined, { legacyRetries })
       if (floored > 0) planchers += floored
       if (safePolicies.length > 0) {
-        const appliedPolicies = poserPolitiquesModeles(registration?.config, safePolicies)
+        const appliedPolicies = poserPolitiquesModeles(registration?.config, safePolicies, { legacyRetries })
         if (appliedPolicies > 0) politiquesModeles += appliedPolicies
       }
       const mounted = poserPruneur(registration?.config, budget)

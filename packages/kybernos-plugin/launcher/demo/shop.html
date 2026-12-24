@@ -10,7 +10,7 @@
 <sc-if value="{{ shop }}" hint-placeholder-val="{{ true }}"><div class="fhero"><div><h2>Des objets simples, faits pour durer.</h2><p>Grès, lin et bois d’olivier, choisis chez de petits ateliers.</p></div><img src="./img/ceramic-carafe.webp" alt="Carafe en céramique vert d’eau"></div><div class="fcat"><sc-for list="{{ fcats }}" as="m" hint-placeholder-count="5"><button class="{{ m.on }}" aria-pressed="{{ m.p }}" onClick="{{ m.go }}">{{ m.label }}</button></sc-for></div><div class="fg"><sc-for list="{{ prods }}" as="p" hint-placeholder-count="8"><article><button onClick="{{ p.open }}"><img src="{{ p.im }}" alt="{{ p.n }}"><b>{{ p.n }}</b></button><div class="row sp"><span>{{ p.pr }}</span><sc-if value="{{ p.ok }}" hint-placeholder-val="{{ true }}"><button class="fa" onClick="{{ p.add }}">Ajouter</button></sc-if><sc-if value="{{ p.out }}" hint-placeholder-val="{{ false }}"><span>Épuisé</span></sc-if></div></article></sc-for></div></sc-if>
 <sc-if value="{{ prod }}" hint-placeholder-val="{{ false }}"><div class="fp"><img src="{{ d.im }}" alt="{{ d.n }}"><div class="st"><h2>{{ d.n }}</h2><p style="font-size:20px">{{ d.pr }}</p><p>{{ d.mat }}. Note des clients : {{ d.rt }}.</p><p>{{ d.stk }}</p><sc-if value="{{ d.ok }}" hint-placeholder-val="{{ false }}"><div><button class="fa big" onClick="{{ d.add }}">Ajouter au panier</button></div></sc-if><div><button class="ful" onClick="{{ toShop }}">Retour à la boutique</button></div></div></div></sc-if>
 <sc-if value="{{ cart }}" hint-placeholder-val="{{ false }}"><div class="fpan"><h2>Votre panier</h2><sc-if value="{{ emptyCart }}" hint-placeholder-val="{{ false }}"><p>Votre panier est vide.</p></sc-if><sc-for list="{{ lines }}" as="l" hint-placeholder-count="2"><div class="fline"><img src="{{ l.im }}" alt=""><span style="flex:1">{{ l.n }}</span><button class="qt" aria-label="Retirer un" onClick="{{ l.less }}">-</button><b>{{ l.q }}</b><button class="qt" aria-label="Ajouter un" onClick="{{ l.more }}">+</button><b class="amt">{{ l.tt }}</b></div></sc-for><sc-if value="{{ hasCart }}" hint-placeholder-val="{{ false }}"><div class="row sp" style="font-size:20px"><span>Total</span><b>{{ total }}</b></div><form class="st" onSubmit="{{ order }}"><label>Votre nom<input name="n" autoComplete="off"></label><sc-if value="{{ err }}" hint-placeholder-val="{{ false }}"><p class="err" role="alert">{{ err }}</p></sc-if><div><button class="fa big" type="submit">Commander</button></div></form></sc-if><div><button class="ful" onClick="{{ toShop }}">Continuer mes achats</button></div></div></sc-if>
-<sc-if value="{{ thanks }}" hint-placeholder-val="{{ false }}"><div class="fpan"><h2>Merci, votre commande est enregistrée</h2><p>Vous recevrez un message dès qu’elle sera prête.</p><div><button onClick="{{ seeOrders }}" class="fa big">Voir côté commerçant</button></div></div></sc-if>
+<sc-if value="{{ thanks }}" hint-placeholder-val="{{ false }}"><div class="fpan"><h2>Commande simulée</h2><p>Stock de la maquette mis à jour. Aucun paiement réel.</p><div><button onClick="{{ seeOrders }}" class="fa big">Voir côté commerçant</button></div><button class="ful" onClick="{{ voidOrder }}">Annuler cette commande</button></div></sc-if>
 <div class="ff">Fern &amp; Cove. Livraison en 3 jours, retours gratuits pendant 30 jours.</div></div></div></div></sc-if></sc-if>
 <sc-if value="{{ vide }}" hint-placeholder-val="{{ false }}"><div class="void"><svg aria-hidden="true" viewBox="0 0 72 72"><path d="M23 27V20a13 13 0 0 1 26 0v7" fill="none" stroke="#9042ab" stroke-width="6"></path><path fill="#fc6180" d="M11 23h50l4 34q0 7-7 7H14q-7 0-7-7z"></path><path fill="#9042ab" d="M11 23H44Q42 55 7 57Z"></path><path fill="#b52472" d="M7 57Q42 55 44 23L31 64H14Q7 64 7 57"></path></svg><h2>Aucune commande</h2><p class="mut">Ta vitrine est en ligne. Les commandes arriveront ici.</p><button class="btn p" onClick="{{ normal }}">Voir un exemple</button></div></sc-if>
 <sc-if value="{{ charge }}" hint-placeholder-val="{{ false }}"><div class="content" aria-busy="true" aria-label="Chargement"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div></sc-if>
@@ -26,7 +26,7 @@
 class Component extends DCLogic {
   state = { view: 'v', pg: 'shop', fc: 'Tout', cart: {}, promo: false, orders: [
     { no: '1053', who: 'Amelia Hart', pid: 8, p: 8900, st: 0, x: '1 plaid en laine, papier cadeau', src: 'Site web' }, { no: '1051', who: 'Yusuf Demir', pid: 10, p: 4300, st: 0, x: '1 tablier en lin, port compris', src: 'Newsletter' },
-    { no: '1050', who: 'Chen Wei', pid: 1, p: 2800, st: 0, x: '1 lot de tasses', src: 'Instagram' }, { no: '1048', who: 'Sofia Rossi', pid: 8, p: 12200, st: 1, x: '1 plaid et 1 carafe, vers Turin', src: 'Site web' },
+    { no: '1050', who: 'Chen Wei', pid: 1, p: 2800, st: 0, x: '1 lot de tasses', src: 'Instagram' }, { no: '1048', who: 'Sofia Rossi', pid: 8, p: 8900 + 3900, st: 1, x: '1 plaid (89 €) et 1 carafe (39 €), vers Turin', src: 'Site web' },
     { no: '1047', who: 'Maison Tilleul', pid: 11, p: 79000, st: 1, x: '30 pièces pour une salle de petit-déjeuner', src: 'Grossiste' }, { no: '1045', who: 'Camille Laurent', pid: 5, p: 77400, st: 2, x: '36 bougies pour un marché', src: 'Téléphone' },
     { no: '1042', who: 'Mateo Silva', pid: 6, p: 7400, st: 3, x: '2 articles', src: 'Site web' }, { no: '1041', who: 'Cafe Bleu', pid: 7, p: 34200, st: 3, x: '12 articles', src: 'Grossiste' }, { no: '1036', who: 'Hannah Keller', pid: 4, p: 9200, st: 4, x: '2 planches, vers Bruxelles', src: 'Site web' }] };
   P = [
@@ -176,9 +176,14 @@ class Component extends DCLogic {
   }
   componentWillUnmount() { clearTimeout(this.timer); clearTimeout(this.later); clearTimeout(this.fr); }
 
+  stockItems() { return this.P }
   renderVals() {
     const S = this.state, ST = ['Nouvelle', 'Payée', 'Préparée', 'Expédiée', 'Livrée'], P = this.P.map(p => p.id === 1 && S.promo ? { ...p, p: 2520 } : p), c = S.orders.find(o => o.no === S.sel) || { st: 0, p: 0, pid: 1 }, im = id => this.P.find(p => p.id === id).im;
-    const set = (p, d) => this.setState({ cart: { ...S.cart, [p.id]: Math.max(0, Math.min(p.q, (S.cart[p.id] || 0) + d)) } }), L = P.filter(p => S.cart[p.id]), tot = L.reduce((s, p) => s + p.p * S.cart[p.id], 0);
+    const set = (p, d) => {
+      const q = S.cart[p.id] || 0
+      if (d > 0 && q >= p.q) return
+      this.setState({ err: '', cart: { ...S.cart, [p.id]: Math.max(0, q + d) } })
+    }, L = P.filter(p => S.cart[p.id]), tot = L.reduce((s, p) => s + p.p * S.cart[p.id], 0);
     const deco = p => ({ ...p, pr: this.eur(p.p), ok: p.q > 0, out: p.q === 0, stk: p.q === 0 ? 'Épuisé pour le moment.' : p.q < p.s ? 'Plus que ' + p.q + ' en stock.' : 'En stock, expédié demain.', add: () => set(p, 1), open: () => this.setState({ pg: 'prod', d: p.id }) });
     return { ...this.base([['v', 'Vitrine'], ['o', 'Commandes', S.orders.filter(o => o.st < 2).length || '']]), isO: S.view === 'o', isV: S.view === 'v', shop: S.pg === 'shop', cart: S.pg === 'cart', thanks: S.pg === 'ok', prod: S.pg === 'prod', file: { shop: 'boutique.html', cart: 'panier.html', ok: 'merci.html', prod: 'produit.html' }[S.pg],
       cols: ST.map((t, i) => { const l = S.orders.filter(o => o.st === i); return { t, n: l.length, items: l.map(o => ({ ...o, im: im(o.pid), tt: this.eur(o.p), open: () => this.setState({ sel: o.no }) })) }; }),
@@ -187,7 +192,24 @@ class Component extends DCLogic {
       fcats: this.seg('fc', ['Tout', 'Cuisine', 'Table', 'Maison', 'Bougies', 'Textiles'].map(x => [x, x])), prods: P.filter(p => S.fc === 'Tout' || p.c === S.fc).map(deco), d: deco(P.find(p => p.id === (S.d || 1))),
       nCart: Object.values(S.cart).reduce((a, b) => a + b, 0), lines: L.map(p => ({ n: p.n, im: p.im, q: S.cart[p.id], tt: this.eur(p.p * S.cart[p.id]), less: () => set(p, -1), more: () => set(p, 1) })), total: this.eur(tot), emptyCart: !L.length, hasCart: !!L.length, err: S.err || '',
       toCart: () => this.setState({ pg: 'cart', err: '' }), toShop: () => this.setState({ pg: 'shop' }), seeOrders: () => this.setState({ view: 'o', pg: 'shop' }),
-      order: e => { e.preventDefault(); const n = String(new FormData(e.target).get('n')).trim(); if (!n) return this.setState({ err: 'Indiquez votre nom.' }); this.setState({ pg: 'ok', err: '', cart: {}, orders: [{ no: String(1045 + S.orders.length), who: n, pid: L[0].id, p: tot, st: 1, x: L.map(p => S.cart[p.id] + ' x ' + p.n).join(', '), src: 'Site web' }, ...S.orders] }); }
+      voidOrder: () => this.exchange('void', [], ok => {
+        if (ok) this.say('Commande annulée', { pg: 'shop', orders: S.orders.filter(o => o.sale !== this.lastSale) })
+      }),
+      order: e => {
+        e.preventDefault()
+        const n = String(new FormData(e.target).get('n')).trim()
+        if (!n) return this.setState({ err: 'Indiquez votre nom.' })
+        const lines = L.map(p => ({ ref: p.ref, q: S.cart[p.id] }))
+        this.exchange('sell', lines, (ok, sale) => {
+          if (!ok) {
+            const missing = this.P.find(p => S.cart[p.id] > p.q)
+            return this.setState({ err: missing ? `Stock insuffisant : ${missing.n} (${missing.q} en stock). Modifiez le panier.` : 'Vérifiez votre panier.' })
+          }
+          this.lastSale = sale
+          const order = { sale, no: String(1045 + S.orders.length), who: n, pid: L[0].id, p: tot, st: 1, x: L.map(p => S.cart[p.id] + ' x ' + p.n).join(', '), src: 'Site web' }
+          this.setState({ pg: 'ok', err: '', cart: {}, orders: [order, ...S.orders] })
+        })
+      }
     };
   }
 }

@@ -27,7 +27,7 @@ const start = source.indexOf('// KB-MODELSEL-PURE-BEGIN')
 const end = source.indexOf('// KB-MODELSEL-PURE-END')
 assert.ok(start > 0 && end > start, 'the seat\'s pure block is marked in client.js')
 const block = source.slice(start, end)
-const rules = new Function(block + '\nreturn { kbSelFree, kbSelSplitFree, kbSelTierName, kbSelToAccept, kbSelSay, kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelGpuMeta, kbSelGpuModels, kbSelShellSignin, kbSelShellCap, KB_SEL_KYBERNOS, KB_SEL_GPU, kbSelReadLocalWorker: typeof kbSelReadLocalWorker === "function" ? kbSelReadLocalWorker : null, kbSelClearLocalWorker: typeof kbSelClearLocalWorker === "function" ? kbSelClearLocalWorker : null, kbSelReconcileHostWorker: typeof kbSelReconcileHostWorker === "function" ? kbSelReconcileHostWorker : null, kbSelShouldClearWorkerOnSnap: typeof kbSelShouldClearWorkerOnSnap === "function" ? kbSelShouldClearWorkerOnSnap : null, kbSelReadFavLevels, kbSelSetFavLevel, KB_SEL_FAV_LEVELS_KEY, kbSelAutoCle, kbSelSeatState, kbSelPassChips, kbSelAutoNext, KB_SEL_CHIPS, kbSelAutoPool, kbSelMemoryLocks }')()
+const rules = new Function(block + '\nreturn { kbSelAutoDraft, kbSelSameList, kbSelWindowName, kbSelIn, kbSelUsage, kbSelUsageOf, kbSelLowest, kbSelFree, kbSelSplitFree, kbSelTierName, kbSelToAccept, kbSelSay, kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelGpuMeta, kbSelGpuModels, kbSelShellSignin, kbSelShellCap, KB_SEL_KYBERNOS, KB_SEL_GPU, kbSelReadLocalWorker: typeof kbSelReadLocalWorker === "function" ? kbSelReadLocalWorker : null, kbSelClearLocalWorker: typeof kbSelClearLocalWorker === "function" ? kbSelClearLocalWorker : null, kbSelReconcileHostWorker: typeof kbSelReconcileHostWorker === "function" ? kbSelReconcileHostWorker : null, kbSelShouldClearWorkerOnSnap: typeof kbSelShouldClearWorkerOnSnap === "function" ? kbSelShouldClearWorkerOnSnap : null, kbSelReadFavLevels, kbSelSetFavLevel, KB_SEL_FAV_LEVELS_KEY, kbSelAutoCle, kbSelSeatState, kbSelPassChips, kbSelAutoNext, KB_SEL_CHIPS, kbSelAutoPool, kbSelMemoryLocks }')()
 const { kbSelFree, kbSelSplitFree, kbSelTierName, kbSelToAccept } = rules
 const { kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelGpuMeta, kbSelGpuModels, kbSelShellSignin, kbSelShellCap, kbSelReadLocalWorker, kbSelClearLocalWorker, kbSelReconcileHostWorker, kbSelShouldClearWorkerOnSnap } = rules
 
@@ -130,7 +130,7 @@ console.log('the private GPU group: data preserved, selector entry hidden')
   check('the private GPU route still exposes its own models', kbSelGpuModels([KYBERNOS, gpuGroup]).length === 1 && kbSelGpuModels([KYBERNOS, gpuGroup])[0].id === 'llama-3.3-70b')
   check('no GPU group (no route written) → empty', kbSelGpuModels([KYBERNOS, DEEPSEEK]).length === 0 && kbSelGpuModels(undefined).length === 0 && kbSelGpuModels([{ id: 'kybernos-gpu' }]).length === 0)
   const seat = source.slice(source.indexOf('const KbModelSeat = '), source.indexOf("'kybers: styles of the model seat'"))
-  check('V5 has no private GPU option, invite or badge', !/model-seat-gpu|kbmsl-gpu-|KB_SEL_GPU|kbSelGpuModels\(|'kybernos-gpu'/.test(seat))
+  check('the models of My GPU are in the list, under their own heading (owner, 2026-12-23), with no pin or invite', seat.includes('r.owner === KB_SEL_GPU') && !/kbmsl-gpu-invite|kbSelGpuModels\(/.test(seat))
   check('V5 neither pins nor labels a Recommended row', !/kbSelPinned\(|'Recommended'|model-seat-recommended/.test(seat))
 }
 
@@ -151,14 +151,14 @@ console.log('V5: catalogue, filters and reasoning defaults')
   const isFav = (kind, owner, id) => kind === 'worker' ? owner === 'local' && id === 'haiku' : owner === 'kybernos-gpu' || (owner === 'kybernos' && id === paid.id)
   const choices = (scope = 'kybernos', filter = '', query = '') => kbSelChoices(groups, workers, prices, isFav, scope, filter, query, 'en')
   const { rows, providers, workers: available } = choices()
-  check('the default view shows paid then free models, not active workers', rows.length === 2 && rows.every((r) => r.kind === 'llm') && rows[0].model.id === paid.id && !rows[0].free && rows[1].free)
+  check('the default view shows paid, free, then My GPU models, not active workers', rows.length === 3 && rows.every((r) => r.kind === 'llm') && rows[0].model.id === paid.id && !rows[0].free && rows[1].free && rows[2].owner === 'kybernos-gpu')
   check('the popup counts brands and visible worker models, not effort variants', providers.get('Anthropic') === 1 && available.length === 1 && available[0].worker.id === 'local' && available[0].count === 1)
   check('brand and case-insensitive search intersect', choices('kybernos', 'Anthropic', 'HAIKU').rows.length === 1 && choices('kybernos', 'Anthropic', 'Beam').rows.length === 0)
   check('provider search uses the displayed brand even when absent from the model name', choices('kybernos', '', 'anthropic').rows.length === 1)
   check('a disabled worker cannot be selected through a stale scope', choices('wk:disabled').rows.length === 0)
   const favorites = choices('fav').rows
-  check('even a starred GPU stays out of search, favorites and the provider popup', choices('kybernos', '', 'private').rows.length === 0 && !favorites.some(r => r.owner === 'kybernos-gpu') && !choices('fav').providers.has('My private GPUs'))
-  check('favorites span cloud and workers but never include unstarred rows', favorites.length === 2 && favorites.every((r) => r.fav) && new Set(favorites.map((r) => r.kind)).size === 2)
+  check('a GPU model is found by search, favorites and the provider popup', choices('kybernos', '', 'private').rows.length === 1 && favorites.some(r => r.owner === 'kybernos-gpu'))
+  check('favorites span cloud and workers but never include unstarred rows', favorites.length === 3 && favorites.every((r) => r.fav) && new Set(favorites.map((r) => r.kind)).size === 2)
   const local = choices('wk:local').rows
   check('worker scope excludes cloud models and groups variants by base model', local.length === 1 && local[0].kind === 'worker' && local[0].model.id === 'haiku' && local[0].model.effortMap.high === 'haiku-high')
   const levels = kbSelLevels(rows.find((r) => r.model.id === paid.id))
@@ -169,31 +169,37 @@ console.log('V5: catalogue, filters and reasoning defaults')
   check('duplicate levels and a stale default still yield one usable default', staleDefault.length === 2 && staleDefault.filter((e) => e.default).length === 1)
   check('none of the filters modifies the incoming catalogues', JSON.stringify({ groups, workers, prices }) === before)
 
-  const handlers = source.slice(source.indexOf('const applyRow = (row, effort)'), source.indexOf('const changeLevel =', source.indexOf('const applyRow = (row, effort)')))
+  const handlers = source.slice(source.indexOf('const applyRow = (row, effort)'), source.indexOf('const chooseMode =', source.indexOf('const applyRow = (row, effort)')))
   const events = []
-  const { chooseRow, applyRow } = new Function('kbSelLevels', 'events', `
+  const make = (full) => new Function('kbSelLevels', 'events', 'full', `
     const p = {}, busy = false, consent = null, KB_SEL_KYBERNOS = 'kybernos'
-    const setPopup = () => {}, resetReview = () => {}, setDraft = draft => events.push(['preview', draft.key])
+    const setPopup = () => {}, setUsageOpen = () => {}, setErr = () => {}, setPhonePane = () => {}, setWho = who => events.push(['who', who]), setDraft = draft => events.push(['preview', draft.key])
     const pickCloud = (model, free, effort) => events.push(['cloud', model.id, free, effort])
     const selectWorkerModel = (worker, model, effort) => events.push(['worker', worker.id, model.id, effort])
     ${handlers}
-    return { chooseRow, applyRow }`)(kbSelLevels, events)
+    return { chooseRow, applyRow }`)(kbSelLevels, events, full)
+  const { chooseRow, applyRow } = make(false)
   chooseRow(rows[0])
   check('choosing a reasoning model only previews it', events.length === 1 && events[0][0] === 'preview' && events[0][1] === rows[0].key)
   applyRow(rows[0], 'low')
   check('confirmation sends the chosen effort to the cloud gate', events.length === 2 && events[1].join() === `cloud,${paid.id},false,low`)
   chooseRow(rows[1])
-  check('a plain free model goes directly to the consent gate', events.length === 3 && events[2].join() === `cloud,${free.id},true,`)
+  check('a model without levels is previewed too: nothing is written before Confirm', events.length === 3 && events[2].join() === `preview,${rows[1].key}`)
+  applyRow(rows[1])
+  check('...and a free one then goes to the consent gate', events.length === 4 && events[3].join() === `cloud,${free.id},true,`)
   chooseRow(local[0])
   applyRow(local[0], 'high')
-  check('worker review commits the chosen level to the right instance', events.length === 5 && events[3][0] === 'preview' && events[4].join() === 'worker,local,haiku,high')
+  check('worker review commits the chosen level to the right instance', events.length === 6 && events[4][0] === 'preview' && events[5].join() === 'worker,local,haiku,high')
+  events.length = 0
+  make(true).chooseRow(rows[0])
+  check('a model picked while Auto Mode has everything: my model for the chat, Auto for the tasks', events.map((e) => e.join()).join(';') === `who,tasks;preview,${rows[0].key}`)
 }
 
 console.log('V5: provider menu and reasoning review')
 {
   const seat = source.slice(source.indexOf('const KbModelSeat = (props) => {'), source.indexOf("'kybers: styles of the model seat'"))
   const layout = new Function(seat.slice(seat.indexOf('const layout ='), seat.indexOf('const positionMenu =')) + '\nreturn layout')()
-  check('resize keeps the composer anchor instead of switching to the trigger', seat.includes('const resize = positionMenu') && layout({ top: 810, right: 620 }, 1100, 1440, 900).left === 232)
+  check('resize keeps the composer anchor instead of switching to the trigger', seat.includes('const resize = positionMenu') && layout({ top: 810, right: 620 }, 1100, 1440, 900).left === 170)
   const card = { left: 12, right: 1070, top: 46, bottom: 139 }
   const panel = layout({ top: 100, right: 950 }, card.right, 1374, 810, 0, 0, card)
   check('a top composer leaves the project pane and the footer clear', panel.left + panel.width === card.right && panel.top === 147 && panel.top + panel.height <= 800)
@@ -210,18 +216,18 @@ console.log('V5: provider menu and reasoning review')
   const has = (...names) => names.every((name) => classes.includes(name))
   check('two panes and a footer replace the left worker rail', has('kbmsl-menu', 'kbmsl-v5', 'kbmsl-panes', 'kbmsl-mid', 'detail', 'foot') && !/kbmsl-rail|model-seat-rail/.test(seat))
   check('the two-column grid becomes a full detail view on small screens',
-    /\.kbmsl-panes\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+\d+px/.test(seatCss) && /\.kbmsl-v5\.review \.detail\s*\{[^}]*display:\s*flex/.test(seatCss))
+    /\.kbmsl-panes\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+\d+px/.test(seatCss) && /\.kbmsl-v5\.review \.detail\s*\{[^}]*display:\s*flex/.test(seatCss) && has('side', 'confirm'))
   check('the search bar includes favorites and a provider popup with worker settings',
     has('search', 'favoriteToggle', 'filter', 'popup') && seat.includes('model-seat-search') && seat.includes('aria-expanded') && seat.includes('aria-pressed') && /kbOpenSettingsPage\(\['kybernos-workers', 'workers'\]\)/.test(seat))
-  check('the Auto plugin can attach after search and distinguish previews from confirmed picks', has('kbmsl-search') && seat.includes('data-show-auto') && seat.includes('kbmsl:model-confirmed') && seat.includes('kbmsl:auto-settings'))
+  check('the seat draws Auto Mode itself: no row injected by the Auto plugin, which still hears a confirmed model', !seat.includes('data-show-auto') && !seat.includes('kbmsl:auto-settings') && seat.includes('kbmsl:model-confirmed') && seat.includes('kbmsl:auto-changed'))
   check('model rows keep separate pick and favorite actions', has('list', 'model', 'pick') && seat.includes('data-kbmsl-row') && seat.includes('model-seat-fav') && /chooseRow\(row\)/.test(seat))
   check('the thinking level uses an accessible vertical slider and an explicit confirmation',
     has('scale', 'primary') && /type: 'range'/.test(seat) && /'aria-orientation': 'vertical'/.test(seat) && seat.includes('aria-valuetext') && seat.includes('model-seat-confirm'))
   check('keyboard navigation keeps arrows, Enter, Escape and numbered shortcuts', ['ArrowUp', 'ArrowDown', 'Enter', 'Escape', 'metaKey', 'ctrlKey'].every((key) => seat.includes(key)))
   const exits = []
   const search = {}
-  const move = new Function('busy', 'consent', 'skillTip', 'popup', 'searchRef', 'close',
-    seat.slice(seat.indexOf('const move ='), seat.indexOf('const paths =')) + '\nreturn move')(false, null, '', false, { current: search }, () => exits.push('trigger'))
+  const move = new Function('busy', 'consent', 'skillTip', 'ask', 'popup', 'searchRef', 'close',
+    seat.slice(seat.indexOf('const move ='), seat.indexOf('const paths =')) + '\nreturn move')(false, null, '', false, false, { current: search }, () => exits.push('trigger'))
   const tab = { key: 'Tab', target: search, preventDefault: () => exits.push('prevented') }
   move(tab)
   move({ ...tab, shiftKey: true, target: {} })
@@ -231,13 +237,13 @@ console.log('V5: provider menu and reasoning review')
   const blur = seat.match(/className: 'kbmsl', ref: rootRef, onBlur: ([a-zA-Z]+) /)?.[1]
   const changes = []
   if (blur) {
-    const dismiss = new Function('setOpen', seat.slice(seat.indexOf('const ' + blur + ' ='), seat.indexOf('const move =')) + '\nreturn ' + blur)(value => changes.push(value))
+    const dismiss = new Function('open', 'closeRef', seat.slice(seat.indexOf('const ' + blur + ' ='), seat.indexOf('const move =')) + '\nreturn ' + blur)(true, { current: () => changes.push(false) })
     const currentTarget = { contains: target => target === search }
     for (const relatedTarget of [search, null]) dismiss({ currentTarget, relatedTarget })
     check('internal focus and disappearing controls do not dismiss the menu', changes.length === 0)
     dismiss({ currentTarget, relatedTarget: {} })
   }
-  check('focus leaving the seat dismisses it without returning to the trigger', changes.length === 1 && changes[0] === false)
+  check('focus leaving the seat closes it, or asks when something is not confirmed', changes.length === 1 && changes[0] === false)
 }
 
 console.log('the wiring (read from the shipped source)')
@@ -253,37 +259,13 @@ console.log('the wiring (read from the shipped source)')
   check('the aria starts with "Select model" and carries the current model (kybernos-auto and kybernos-sessions read it)', /'Select model, current ' \+ currentName/.test(seat) && /: 'Select model'/.test(seat))
   check('the Kybernos account state is read lazily, once, when the menu opens', /if \(open !== true \|\| cloud !== null\) return undefined/.test(seat) && /fetch\('\/kybernos-cloud\/status'/.test(seat))
   check('the sign-in button opens Settings ON the models page (the Kybernos Cloud card lives there)', /kbOpenSettingsPage\(\['kybernos-models', 'models'\]\)/.test(seat))
-  check('the seat draws no model list of its own: no provider endpoint is called', /fetch\('\/kybernos-models/.test(seat) === false && /modelCatalog/.test(seat) === false)
+  check('the seat draws no model list of its own: no provider endpoint is called', /fetch\('\/kybernos-models(?!\/plan-limits)/.test(seat) === false && /modelCatalog/.test(seat) === false)
   check('the search field takes the focus on open only where there is no touch screen (a phone\'s keyboard would cover half of the list)', (() => {
     const at = seat.indexOf('searchRef.current.focus()')
     const before = seat.slice(Math.max(0, at - 420), at)
     return at > 0 && /pointer: coarse/.test(before) && /if \(touch === true\) return/.test(before)
   })())
-  {
-    const autoRule = seatCss.split('\n').find((l) => l.includes('[data-kb-auto="1"]') && l.includes('display:none!important'))
-    const selectors = autoRule === undefined ? [] : autoRule.slice(0, autoRule.indexOf('{')).split(',').map((s) => s.trim())
-    const specificity = (sel) => {
-      let cls = 0, el = 0
-      const rest = sel.replace(/:not\(([^)]*)\)/g, (_, inner) => {
-        const [, c, e] = specificity(inner)
-        cls += c; el += e
-        return ' '
-      })
-      cls += (rest.match(/\[[^\]]*\]/g) || []).length
-      const noAttr = rest.replace(/\[[^\]]*\]/g, ' ')
-      cls += (noAttr.match(/\.[\w-]+/g) || []).length
-      const noCls = noAttr.replace(/\.[\w-]+/g, ' ')
-      el += (noCls.match(/(?:^|[\s>+~])[a-zA-Z][\w-]*/g) || []).length
-      return [0, cls, el]
-    }
-    const beats = (a, b) => a[1] > b[1] || (a[1] === b[1] && a[2] > b[2])
-    const mobile = specificity('[data-composer-card] [data-slot="conversation.input.model"] button:not([role="menu"] *) > span')
-    check('C16-GUI-2: the auto rule hides the original label and the effort, keeps the injected label, with !important',
-      selectors.length === 2 && selectors[0].includes('.kbmsl-label:not([data-kb="auto-seat-label"])') && selectors[1].includes('.kbmsl-effort') && selectors.every((s) => s.includes('[data-kb="model-seat"]') && s.includes('[data-kb-auto="1"]')) && autoRule.includes('display:none!important'))
-    check('C16-GUI-2: both auto-hiding selectors outrank the phone sheet\'s button > span rule',
-      selectors.length === 2 && selectors.every((s) => beats(specificity(s), mobile)))
-    check('the manual label and the injected Auto label stay displayed', /\.kbmsl-label\{display:var\(--dsh-composer-model-text-display,block\)/.test(seatCss) && /\[data-kb="model-seat"\] \[data-kb="auto-seat-label"\]\{display:inline-flex/.test(seatCss))
-  }
+  check('the pill says who picks: Auto Mode in the accent colour, the tasks on Auto, or the same model for both', /'data-who': hasAuto \? baseMode : undefined/.test(seat) && seat.includes("'Tasks: Auto'") && seat.includes("'orchestrator + tasks'") && /\.kbmsl-trigger\[data-who=all\],\.kbmsl-tasks\.hot\{color:/.test(seatCss) && !/data-kb-auto/.test(seatCss))
   check('its styles are inserted under their own prefix', /\.kbmsl-trigger\{/.test(seatCss) && /'kybers: styles of the model seat'/.test(source) && source.indexOf("fetch('/kybernos-technique/model-seat.css'") > 0 && /'\/kybernos-technique\/model-seat\.css': \['model-seat\.css'/.test(readFileSync(join(here, 'index.js'), 'utf8')))
   check('every visible string has a French AND an English row', (() => {
     // A row is `say(['fr', 'en'])`: exactly one separator between two quoted texts (a comma INSIDE a
@@ -451,7 +433,7 @@ console.log('a favorite keeps its thinking level (Auto Mode lot 1, 2026-12-18)')
   check('the favorites list is still written as plain strings (the team member picker reads it)', /window\.localStorage\.setItem\('kb\.model\.favorites\.v1', JSON\.stringify\(next\)\)/.test(seatSrc) && /const next = add \? \[key, \.\.\.favs\]/.test(seatSrc))
   check('the other reader of the favorites key keeps reading strings', /KBM_FAV_KEY = 'kb\.model\.favorites\.v1'/.test(source) && /filter\(\(x\) => typeof x === 'string'\)/.test(source))
   check('starring passes the level shown for the row, unstarring drops it', /toggleSeatFav\(row\.kind, owner, model\.id, ev, shownLevel \? shownLevel\.id : ''\)/.test(seatSrc) && /keepFavLevel\(key, add \? effort \|\| '' : ''\)/.test(seatSrc))
-  check('a level changed or confirmed on a favorite is kept', /if \(selected\.fav\) keepFavLevel\(/.test(seatSrc) && /if \(effort && isFav\(kind, owner, id\)\) keepFavLevel\(/.test(seatSrc))
+  check('a level confirmed on a favorite is kept; a level only looked at is not', !/if \(selected\.fav\) keepFavLevel\(/.test(seatSrc) && /if \(effort && isFav\(kind, owner, id\)\) keepFavLevel\(/.test(seatSrc))
   check('choosing a favorite opens on its kept level (before the session-only memory)', /favLevelOf\(selected\) \|\| effortMemory\.current\.get\(selected\.key\)/.test(seatSrc))
   check('the row reads « ★ High »: the level beside the star', /className: 'lvl' \}, favLevel\.name/.test(seatSrc) && /\.kbmsl-v5 \.star\.leveled\{/.test(seatCss))
   check('a favorite whose stored level the model does not offer shows a plain star', /const favLevel = fav \? rowLevels\.find\(l => l\.id === favLevelOf\(row\) && /.test(seatSrc) && /\) \|\| null : null/.test(seatSrc))
@@ -462,10 +444,10 @@ console.log('the thinking level on a phone (any model that has one)')
 {
   const seatSrc = source.slice(source.indexOf('const KbModelSeat = (props)'), source.indexOf("'kybers: the composer’s model seat (Kybernos first)'"))
   const phone = seatCss.slice(seatCss.indexOf('@container picker (max-width:630px)'))
-  check('choosing any row with levels opens the review, never applies it at once', /if \(!kbSelLevels\(row\)\.length\) return applyRow\(row\)\s*\n\s*setDraft\(\{ key: row\.key \}\)/.test(seatSrc))
-  check('on a phone the review covers the list (the detail pane is hidden otherwise)', /\.kbmsl-v5 \.detail,[^{]*\{display:none\}/.test(phone) && /\.kbmsl-v5\.review \.detail\{display:flex;position:absolute;inset:0/.test(phone) && /\.kbmsl-v5\.review \.kbmsl-mid\{visibility:hidden\}/.test(phone))
-  check('the review has a way back and its Confirm applies the level shown', /className: 'mobile', \.\.\.title\(say\(\['Retour aux modèles'/.test(seatSrc) && /onClick: \(\) => applyRow\(selected, level\?\.id\)/.test(seatSrc))
-  check('the phone footer still edits the current model\'s level', /className: 'mobile mobileEdit', onClick: editCurrent/.test(seatSrc))
+  check('choosing any row is a draft; one with levels opens its review', /setDraft\(\{ key: row\.key \}\)\s*\n\s*if \(kbSelLevels\(row\)\.length\) setPhonePane\(true\)/.test(seatSrc))
+  check('on a phone the review takes the place of the list, and Confirm stays under both', /\.kbmsl-v5 \.detail,[^{]*\{display:none\}/.test(phone) && /\.kbmsl-v5\.review \.detail\{display:flex/.test(phone) && /\.kbmsl-v5\.review :is\(\.kbmsl-mid,\.modes\)\{display:none\}/.test(phone) && !/\.confirm[^{]*\{display:none/.test(phone))
+  check('the review has a way back', /'data-kb': 'model-seat-back', \.\.\.title\(say\(\['Retour aux modèles'/.test(seatSrc))
+  check('the phone footer opens the level of the model, or the Auto Mode settings', /className: 'mobile mobileEdit', 'data-kb': 'model-seat-mobile-details', onClick: \(\) => setPhonePane\(true\)/.test(seatSrc))
 }
 
 console.log('Auto Mode in the picker: the « A » badge, Select all / Deselect all, A only, the chips (lot 2, 2026-12-18)')
@@ -510,12 +492,11 @@ console.log('Auto Mode in the picker: the « A » badge, Select all / Deselect a
 
   const seatSrc = source.slice(source.indexOf('const KbModelSeat = (props)'), source.indexOf("'kybers: the composer’s model seat (Kybernos first)'"))
   check('the badge sits on each model row, right of the star', /className: 'star'[\s\S]{0,500}\n\s*autoBadge\(row\),/.test(seatSrc) && /'data-kb': 'model-seat-auto'/.test(seatSrc))
-  check('the badge writes the list kybernos-auto routes among (no second store)', /postAuto\('\/kybernos-auto\/settings', \{ autoWhitelist: next\.list, autoScope: 'custom' \}\)/.test(seatSrc) && /postAuto\('\/kybernos-auto\/settings', \{ autoExclude: next\.exclude \}\)/.test(seatSrc) && !/localStorage\.setItem\([^)]*auto/i.test(seatSrc))
-  check('the picker reads /kybernos-auto/seat when it opens', /fetch\('\/kybernos-auto\/seat'/.test(seatSrc) && /readAutoSeat\(\(\) => gone\)/.test(seatSrc))
-  check('the chips are Auto Mode\'s constraints only while Auto Mode is on', /const chipsOn = auto && autoSeat !== null \? autoSeat\.contraintes : chips/.test(seatSrc) && /if \(auto && autoSeat !== null\) \{ if \(!autoBusy\) postAuto\('\/kybernos-auto\/routing\/settings'/.test(seatSrc))
-  check('each chip is wired to its routing setting', /CHIP_SETTING = \{ free: 'routingFreeOnly', local: 'routingLocalOnlyAuto', zdr: 'routingZdrAll', europe: 'routingEuOnly' \}/.test(seatSrc))
+  check('Confirm writes the list kybernos-auto routes among (no second store); a badge alone writes nothing', /postAuto\('\/kybernos-auto\/settings', seatDraft\.scope === 'custom' \? \{ autoWhitelist: seatDraft\.explicite, autoScope: 'custom' \} : \{ autoExclude: seatDraft\.exclus \}\)/.test(seatSrc) && (seatSrc.match(/postAuto\('/g) || []).length === 3 && !/localStorage\.setItem\([^)]*auto/i.test(seatSrc))
+  check('the picker reads /kybernos-auto/seat', /fetch\('\/kybernos-auto\/seat'/.test(seatSrc))
+  check('the chips filter the list, always, and never write a setting (owner, 2026-12-23: « the filters do nothing »)', /onClick: \(\) => toggleChip\(k\)/.test(seatSrc) && /const toggleChip = \(k\) => setChips\(/.test(seatSrc))
   check('the line above the list: count, A only, Select all, Deselect all', ['model-seat-auto-count', 'model-seat-a-only', 'model-seat-select-all', 'model-seat-deselect-all'].every((k) => seatSrc.includes(k)) && /' shown · '\]\) \+ inCount \+ say\(\[' en Auto Mode', ' in Auto Mode'\]\)/.test(seatSrc))
-  check('« A only » and the chips narrow the rows shown (worker rows go when a chip is on)', /const rows = choices\.rows\.filter\(row => \(!anyChip \|\| \(!row\.worker && kbSelPassChips/.test(seatSrc) && /\(!aOnly \|\| autoSeat === null \|\| inAuto\(row\)\)/.test(seatSrc))
+  check('« A only » and the chips narrow the rows shown (worker rows go when a chip is on)', /const rows = hasAuto \? choices\.rows\.filter\(row => passes\(row, chips\)\) : choices\.rows/.test(seatSrc) && /\(!row\.worker && kbSelPassChips/.test(seatSrc) && /\(!onlyA \|\| inAuto\(row\)\)/.test(seatSrc))
   check('the badge is orange when Auto Mode may use the model, grey otherwise', /\.kbmsl-v5 \.abadge\.on\{background:var\(--orange\)/.test(seatCss) && /\.kbmsl-v5 \.abadge\{[^}]*color:var\(--muted\)/.test(seatCss))
 }
 
@@ -527,13 +508,89 @@ console.log('The « Auto Mode settings » pane on the right of the picker (lot 3
   check('no constraint: every « A » model the routing knows, once each', kbSelAutoPool({ ...st, contraintes: {} }) === 2)
   check('no Auto plugin: no count', kbSelAutoPool(null) === null && kbSelAutoPool({ whitelist: [] }) === null)
   const seatSrc = source.slice(source.indexOf('const KbModelSeat = (props)'), source.indexOf("'kybers: the composer’s model seat (Kybernos first)'"))
-  check('the pane is kybernos-auto\'s own (routing settings, triangle, decision model), drawn on the right', /const AutoPane = typeof window !== 'undefined' && typeof window\.__KB_AUTO_PANE__ === 'function'/.test(seatSrc) && /const detail = \(\) => showAutoPane \? autoPaneView\(\)/.test(seatSrc))
-  check('it shows when Auto Mode is the choice (where the « Auto » standby was) or when its sliders asked for it', /const showAutoPane = AutoPane !== null && !draft && !consent && \(autoPane \|\| \(auto && rail === 'kybernos' && !query\.trim\(\) && !filter\)\)/.test(seatSrc))
-  check('its title, a way back on a phone, and a close', /h\('h2', null, say\(\['Réglages Auto Mode', 'Auto Mode settings'\]\)\)/.test(seatSrc) && /'data-kb': 'model-seat-auto-pane-back'[^\n]*onClick: \(\) => setAutoPane\(false\)/.test(seatSrc))
-  check('it gets the count and the constraints, and « Use Auto Mode » turns Auto Mode on (or just closes when it is on)', /h\(AutoPane, \{ n: kbSelAutoPool\(autoSeat\), contraintes: autoSeat !== null \? autoSeat\.contraintes : \{\}, onUse: useAuto \}\)/.test(seatSrc) && /const useAuto = \(\) => \{ if \(auto\) close\(\); else document\.dispatchEvent\(new CustomEvent\('kbmsl:auto-use'\)\) \}/.test(seatSrc))
-  check('on a phone it opens full screen like the review of a model, only when asked', /\(review \|\| \(showAutoPane && autoPane\) \? ' review' : ''\)/.test(seatSrc))
-  check('the sliders of the Auto row and of the footer open it; Escape, a model row or closing the menu leave it', /document\.addEventListener\('kbmsl:auto-pane', showAutoPane\)/.test(seatSrc) && /'data-kb': 'model-seat-auto-prefs'[^\n]*if \(AutoPane !== null\) \{ resetReview\(\); setAutoPane\(true\) \}/.test(seatSrc) && /else if \(autoPane\) setAutoPane\(false\)/.test(seatSrc) && /React\.useEffect\(\(\) => \{ if \(!open \|\| draft\) setAutoPane\(false\) \}, \[open, draft\]\)/.test(seatSrc))
-  check('the menu tells kybernos-auto it can show the pane', /'data-auto-pane': AutoPane !== null \? 'true' : 'false'/.test(seatSrc))
+  check('the pane is kybernos-auto\'s own (routing settings, triangle, decision model), drawn on the right', /const AutoPane = typeof window !== 'undefined' && typeof window\.__KB_AUTO_PANE__ === 'function'/.test(seatSrc) && /h\(AutoPane, \{ n: kbSelAutoPool\(seat\), rules: seat\.contraintes, saved: autoSeat\.contraintes, patch, full, sessionId, onChange: changePatch \}\)/.test(seatSrc))
+}
+
+console.log('Who picks, Confirm, leaving, Usage (2026-12-23)')
+{
+  const { kbSelSeatState, kbSelAutoNext, kbSelAutoDraft, kbSelSameList, kbSelAutoPool, kbSelWindowName, kbSelIn, kbSelUsage, kbSelUsageOf, kbSelLowest } = rules
+  const st = kbSelSeatState({ ok: true, scope: 'all', explicite: [], whitelist: ['a/1', 'a/2'], max: 200, contraintes: {}, models: [{ cle: 'a/1' }, { cle: 'a/2' }] })
+  const out = kbSelAutoDraft(st, kbSelAutoNext(st, 'toggle', 'a/1', true))
+  check('a badge switched off is a draft: out of the list drawn, the saved seat untouched', out.whitelist.join() === 'a/2' && out.exclus.join() === 'a/1' && st.whitelist.length === 2)
+  const back = kbSelAutoDraft(out, kbSelAutoNext(out, 'toggle', 'a/1', true))
+  check('...switched on again, nothing differs from what is saved', kbSelSameList(back.whitelist, st.whitelist) && kbSelSameList(back.exclus, st.exclus))
+  const none = kbSelAutoDraft(st, kbSelAutoNext(st, 'remove', ['a/1', 'a/2'], true))
+  check('« Deselect all » may empty the draft: no model left, which Confirm refuses', kbSelAutoPool(none) === 0)
+  check('a typed list is drafted as a typed list', kbSelAutoDraft({ ...st, scope: 'custom', explicite: ['a/1'] }, { list: ['a/1', 'b/3'] }).whitelist.join() === 'a/1,b/3')
+  const now = Date.parse('2026-12-23T12:00:00Z')
+  check('windows by their length', ['300', '1440', '10080', '43200', '20160'].map((m) => kbSelWindowName(Number(m), 'en')).join() === '5 h,24 h,Weekly,Monthly,14 days')
+  check('time left before a reset; past or unknown, nothing', kbSelIn(now + 190 * 60000, now, 'en') === '3h 10m' && kbSelIn(now + 67 * 3600000, now, 'en') === '2d 19h' && kbSelIn(now - 1, now, 'en') === '' && kbSelIn(null, now, 'en') === '')
+  const usage = kbSelUsage({ ok: true, usage: [{ window_seconds: 18000, used_percent: 40 }, { window_seconds: 86400, used_percent: 120, exhausted: true, resets_at: '2026-12-23T13:00:00Z' }, { empty: true }] }, 'Solo Plus',
+    { providers: [{ id: 'chatgpt', connected: true, plan: 'plus', windows: [{ minutes: 300, leftPct: 9, resetAt: null }] }, { id: 'claude', connected: false, windows: [] }, null] }, now)
+  check('usage: the connected plans only, with what is left', usage.map((u) => u.id).join() === 'kybernos,chatgpt' && usage[0].windows[0].leftPct === 60 && usage[0].windows[1].leftPct === 0 && usage[1].windows[0].leftPct === 9, usage)
+  check('the lowest window is the one the button names', kbSelLowest(usage, '').id === 'kybernos' && kbSelLowest(usage, 'chatgpt').leftPct === 9 && kbSelLowest([], '') === null)
+  const lifted = kbSelUsage({ ok: true, usage: [{ window_seconds: 18000, used_percent: 0, exhausted: false }, { window_seconds: 604800, used_percent: 100, exhausted: false, lifted: true, resets_at: '2026-12-28T03:40:27Z' }] }, 'Solo Plus', null, now)
+  check('a limit an added budget lifts is no alarm', lifted[0].windows[1].lifted === true && lifted[0].windows[0].lifted === undefined && kbSelLowest(lifted, '').leftPct === 100, lifted)
+  check('nothing readable: no row, never a throw', kbSelUsage(null, '', null, now).length === 0 && kbSelUsage({ ok: false }, '', { providers: 'x' }, now).length === 0)
+  check('the plan a model draws on', kbSelUsageOf({ owner: 'openai-codex' }) === 'chatgpt' && kbSelUsageOf({ owner: 'claude-local' }) === 'claude' && kbSelUsageOf({ owner: 'mistral' }) === '' && kbSelUsageOf(null) === '')
+
+  const seatSrc = source.slice(source.indexOf('const KbModelSeat = (props)'), source.indexOf("'kybers: the composer’s model seat (Kybernos first)'"))
+  const run = (over) => {
+    const events = []
+    const body = seatSrc.slice(seatSrc.indexOf('const applyRest = async'), seatSrc.indexOf('const browse ='))
+    const v = { mode: 'same', baseMode: 'same', full: false, auto: false, patch: {}, hasAuto: true, autoSeat: { taches: 'same' }, settingsDirty: false, seatDirty: false, seatDraft: null, sessionId: 's', cannot: false, consent: null, p: {}, modelDirty: false, dirty: true, selected: {}, level: null, afterRef: {}, ...over }
+    v.postAuto = async (url, b) => { events.push([url.replace('/kybernos-auto/', ''), b]); return over.fail !== true }
+    v.finish = () => events.push(['finish']); v.setErr = (t) => t && events.push(['err']); v.applyRow = () => events.push(['model'])
+    for (const k of ['setBusy', 'setAsk', 'setAuto']) v[k] = () => {}
+    v.say = (t) => t[1]; v.document = { dispatchEvent () {} }; v.CustomEvent = class {}
+    const api = new Function(...Object.keys(v), body + '\nreturn { applyRest, applyAll }')(...Object.values(v))
+    return { events, api, v }
+  }
+  const all = run({ mode: 'all', full: true, patch: { routingEuOnly: true }, settingsDirty: true }); await all.api.applyRest()
+  check('Confirm « Auto for everything »: the settings, then Auto Mode on for the chat, then closed', JSON.stringify(all.events) === '[["routing/settings",{"routingEuOnly":true}],["session",{"sessionId":"s","on":null}],["finish"]]', all.events)
+  const tasks = run({ mode: 'tasks', baseMode: 'all', auto: true }); await tasks.api.applyRest()
+  check('Confirm « My model, Auto for tasks »: tasks on Auto, the chat off', JSON.stringify(tasks.events) === '[["routing/settings",{"routingTasks":"auto"}],["session",{"sessionId":"s","on":false}],["finish"]]', tasks.events)
+  const same = run({ autoSeat: { taches: 'auto' }, baseMode: 'tasks', patch: { routingEuOnly: true } }); await same.api.applyRest()
+  check('Confirm « My model for everything »: the tasks follow the chat, and Auto Mode\'s settings are left alone', JSON.stringify(same.events) === '[["routing/settings",{"routingTasks":"same"}],["finish"]]', same.events)
+  const bad = run({ mode: 'tasks', baseMode: 'same', fail: true }); await bad.api.applyRest()
+  check('a refused write keeps the picker open and says so', bad.events.at(-1)[0] === 'err' && !bad.events.some((e) => e[0] === 'finish'))
+  const model = run({ modelDirty: true }); model.api.applyAll()
+  check('a new model goes first, the rest follows its answer', model.events.length === 1 && model.events[0][0] === 'model' && typeof model.v.afterRef.current === 'function')
+  const blocked = run({ cannot: true, modelDirty: true }); blocked.api.applyAll()
+  check('Auto Mode with no model cannot be confirmed', blocked.events.length === 0)
+  const leaving = (dirty) => { const e = []; new Function('busy', 'dirty', 'setPopup', 'setUsageOpen', 'setAsk', 'finish', seatSrc.slice(seatSrc.indexOf('const leave ='), seatSrc.indexOf('closeRef.current = leave')) + '\nleave()')(false, dirty, () => {}, () => {}, () => e.push('ask'), () => e.push('close')); return e.join() }
+  check('leaving with nothing changed closes; with something not confirmed, it asks first', leaving(false) === 'close' && leaving(true) === 'ask')
+  check('every way out goes through that question', /const close = leave/.test(seatSrc) && /onClick: \(\) => \{ if \(open === true\) closeRef\.current\(\)/.test(seatSrc) && /closeRef\.current\(\)\s*\n\s*\}\s*\n\s*const move/.test(seatSrc))
+}
+
+console.log('two ways to one model: API or CLI (« Runs through », 2026-12-23)')
+{
+  const helpers = source.slice(start, source.indexOf('const KbModelSeat = ', end))
+  const { kbSelChoices, kbSelTwins, kbSelMergeWays, kbSelReadWays, kbSelAutoCle } = new Function(helpers + '\nreturn { kbSelChoices, kbSelTwins, kbSelMergeWays, kbSelReadWays, kbSelAutoCle }')()
+  const G = group('google', 'Google', [model('gemini-3-flash', 'Gemini 3 Flash'), model('gemini-3-pro', 'Gemini 3 Pro')])
+  const GC = group('gemini-local', 'Gemini CLI', [model('gemini-3-flash', 'gemini-3-flash'), model('gemini-only', 'CLI only'), model('gemini-3-pro-customtools', 'gemini-3-pro')])
+  const O = group('opencode', 'OpenCode Zen', [model('big-pickle', 'Big Pickle')])
+  const OC = group('opencode-local', 'OpenCode CLI', [model('opencode/big-pickle', 'Big Pickle')])
+  const groups = [G, GC, O, OC, DEEPSEEK]
+  const twins = kbSelTwins(groups)
+  check('twins: same model by the key and by the CLI, whatever prefix the CLI writes', [...twins.keys()].join() === 'google/gemini-3-flash,google/gemini-3-pro,opencode/big-pickle', [...twins.keys()].join())
+  check('one way only: no twin', kbSelTwins([G, DEEPSEEK]).size === 0 && kbSelTwins([GC]).size === 0)
+  check('a hidden model is no twin', kbSelTwins([G, group('gemini-local', 'x', [model('gemini-3-flash', 'x', { visible: false })])]).size === 0)
+  const rowsOf = (prefs = {}, keys = [], fav = () => false, scope = 'kybernos', brand = '') => kbSelMergeWays(kbSelChoices(groups, [], {}, fav, scope, brand, '', 'en').rows, twins, prefs, keys, fav)
+  const flash = (rows) => rows.filter((r) => r.wayId === 'google/gemini-3-flash')
+  const cliKey = JSON.stringify(['llm', 'gemini-local', 'gemini-3-flash'])
+  const plain = rowsOf()
+  check('the model is listed once, and nothing else is lost', flash(plain).length === 1 && plain.length === 6, plain.map((r) => r.key).join(' '))
+  check('the API is the default way', flash(plain)[0].way === 'api' && flash(plain)[0].owner === 'google')
+  check('the way chosen last is remembered', flash(rowsOf({ 'google/gemini-3-flash': 'cli' }))[0].key === cliKey)
+  check('what the chat uses, or the draft, wins over it', flash(rowsOf({}, [undefined, cliKey]))[0].way === 'cli' && flash(rowsOf({ 'google/gemini-3-flash': 'cli' }, [JSON.stringify(['llm', 'google', 'gemini-3-flash']), cliKey]))[0].way === 'api')
+  check('both ways are on the row, under one name', flash(plain)[0].ways.cli === cliKey && flash(rowsOf({}, [cliKey]))[0].name === 'Gemini 3 Flash')
+  const cliFav = (kind, owner) => owner === 'gemini-local'
+  check('a filter or the favorites keep one way: that one is shown', flash(rowsOf({}, [], undefined, 'kybernos', 'Gemini CLI'))[0]?.way === 'cli' && flash(rowsOf({ 'google/gemini-3-flash': 'cli' }, [], undefined, 'kybernos', 'Google'))[0]?.way === 'api' && flash(rowsOf({}, [], cliFav, 'fav'))[0]?.way === 'cli')
+  check('Auto Mode only ever sees the API way', kbSelAutoCle(flash(rowsOf({}, [cliKey]))[0]) === 'google/gemini-3-flash')
+  check('a model only the CLI has keeps its own row', plain.some((r) => r.owner === 'gemini-local' && r.model.id === 'gemini-only' && r.ways === undefined))
+  check('no twin: the rows are the very same', (() => { const r = kbSelChoices([DEEPSEEK], [], {}, () => false, 'kybernos', '', '', 'en').rows; return kbSelMergeWays(r, kbSelTwins([DEEPSEEK]), {}, [], () => false) === r })())
+  check('a damaged memory is an empty one', JSON.stringify(kbSelReadWays({ getItem: () => '{' })) === '{}' && JSON.stringify(kbSelReadWays({ getItem: () => '[1]' })) === '{}' && JSON.stringify(kbSelReadWays(null)) === '{}')
 }
 
 console.log(failed === 0 ? '\nOK' : `\n${failed} failure(s)`)

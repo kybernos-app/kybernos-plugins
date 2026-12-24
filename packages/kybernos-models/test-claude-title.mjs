@@ -19,7 +19,7 @@ const service = subscriptions({
   }
 })
 const stop = service.mount({ registerAdapter (routes, impl) {
-  assert.deepEqual(routes, ['claude-local', 'agy-local'])
+  assert.deepEqual(routes, ['claude-local', 'agy-local', 'gemini-local', 'qwen-local', 'opencode-local', 'hermes-local'])
   adapter = impl
   return Object.assign(() => {}, { replace () { updates++ } })
 } })

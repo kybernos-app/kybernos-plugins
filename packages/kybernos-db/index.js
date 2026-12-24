@@ -30,6 +30,7 @@ import { joinThread, makeHeld } from './held.mjs'
 import { makeScreenComments } from './screen-comments.mjs'
 import { stockTools } from './agent/stock-tools.mjs'
 import { linkGate, linkTools } from './agent/link-tools.mjs'
+import { esignGate, esignTools } from './agent/esign-tools.mjs'
 import { makeLinks } from './live/links.mjs'
 import { MARKER_FILE, readMarkers } from './instantiate.mjs'
 import { installTemplateModule, migrateTemplateApps, pathsOf } from './modules/host.mjs'
@@ -45,6 +46,9 @@ import { REGISTRY_FILE, openPublishedRegistry } from './remote/registry.mjs'
 import { DB_TEMPLATE_POINT } from './template.mjs'
 import { makeLive } from './live/service.mjs'
 import { mountLiveRoutes } from './live/routes.mjs'
+import { makeSignatures } from './esign/index.mjs'
+import { mountSignatureRoutes } from './esign/routes.mjs'
+import { mountSigningRoutes } from './esign/sign-routes.mjs'
 
 export const name = 'kybernos-db'
 
@@ -321,6 +325,18 @@ export function apply (ctx, options = {}) {
       if (timer !== undefined && timer !== null && typeof timer.unref === 'function') timer.unref()
       retraits.push(() => clearInterval(timer))
     } catch (e) { live = null; say('live orders not available: ' + why(e)) }
+    // Native e-signature (esign/): the evidence store is the truth, the business `signature_requests` table its mirror, kept in step by an outbox. Opened lazily on the
+    // first request or delivery; a failure to build it leaves every other route in place and never stops DSH from starting.
+    let signatures = null
+    try {
+      signatures = makeSignatures({ service, paths: pathsOf(dbsDir(home)), log: say })
+      // the start-up replay of whatever a crash left undelivered, then a steady push to the mirror; neither timer holds DSH open
+      const replay = setTimeout(() => { try { signatures.deliver() } catch (e) { /* the interval tries again */ } }, Number.isFinite(options.esignReplayMs) ? options.esignReplayMs : 3000)
+      if (replay !== undefined && replay !== null && typeof replay.unref === 'function') replay.unref()
+      const tick = setInterval(() => { try { signatures.deliver() } catch (e) { /* the next tick tries again */ } }, Number.isFinite(options.esignTickMs) ? options.esignTickMs : 5000)
+      if (tick !== undefined && tick !== null && typeof tick.unref === 'function') tick.unref()
+      retraits.push(() => clearTimeout(replay), () => clearInterval(tick), () => signatures.close())
+    } catch (e) { signatures = null; say('e-signature not available: ' + why(e)) }
     const fingerprintOf = (id) => { try { const r = service.byId(id); return r.ok ? r.db.fingerprint() : null } catch (e) { return null } }
     // What an agent may not change alone in the products waits for the person in the one « To approve » thread (held.mjs).
     let held = null
@@ -332,6 +348,7 @@ export function apply (ctx, options = {}) {
         const webServer = c.get('webServer')
         if (webServer !== undefined) retraits.push(...mountRoutes(webServer, api, publisher === null ? undefined : publisher, comments))
         if (webServer !== undefined && live !== null) retraits.push(...mountLiveRoutes(webServer, live, fingerprintOf))
+        if (webServer !== undefined && signatures !== null) retraits.push(...mountSignatureRoutes(webServer, signatures), ...mountSigningRoutes(webServer, signatures))
       } catch (e) { say('routes not mounted: ' + why(e)) }
     }
     // the mirror of a published app is kept fresh on a timer that never holds DSH open and is taken off with everything else
@@ -347,7 +364,7 @@ export function apply (ctx, options = {}) {
         if (registry === undefined) return
         const signer = makeSigner({ get: (name) => ctx.get(name) })
         const hold = held === null ? undefined : held.call
-        for (const tool of [...dbTools(service, { importsDir: join(home, 'kybernos', 'imports'), share, signer, hold, ...options.toolPorts }), ...moduleTools(service, { paths: pathsOf(dbsDir(home)) }), ...stockTools(service, { signer, hold }), comments.tool(signer), ...(live !== null && live.links ? linkTools(live.links) : [])]) { const retrait = registry.register(tool); if (typeof retrait === 'function') retraits.push(retrait) }
+        for (const tool of [...dbTools(service, { importsDir: join(home, 'kybernos', 'imports'), share, signer, hold, ...options.toolPorts }), ...moduleTools(service, { paths: pathsOf(dbsDir(home)) }), ...stockTools(service, { signer, hold }), comments.tool(signer), ...(live !== null && live.links ? linkTools(live.links) : []), ...(signatures !== null ? esignTools(signatures) : [])]) { const retrait = registry.register(tool); if (typeof retrait === 'function') retraits.push(retrait) }
       } catch (e) { say('tools not registered: ' + why(e)) }
     }
     if (ctx.get('tools') !== undefined) mountTools(ctx)
@@ -360,6 +377,7 @@ export function apply (ctx, options = {}) {
         try { gate = approvalGate(service, exec) } catch (e) { gate = null }
         if (gate === null) { try { gate = moduleGate(service, exec, pathsOf(dbsDir(home))) } catch (e) { gate = null } }
         if (gate === null) { try { gate = linkGate(service, exec) } catch (e) { gate = null } }
+        if (gate === null && signatures !== null) { try { gate = esignGate(signatures, exec) } catch (e) { gate = null } }
         return gate === null ? next() : gate
       })
       if (typeof retrait === 'function') retraits.push(retrait)

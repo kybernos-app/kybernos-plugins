@@ -1,0 +1,43 @@
+{
+  "id": "signatures",
+  "version": "1.0.0",
+  "name": { "en": "E-signatures", "fr": "Signatures électroniques" },
+  "description": {
+    "en": "Send a document for a simple electronic signature and follow it: who must sign, where it stands, the original and the signed copy. The evidence itself is kept apart; this table is the mirror the person reads and filters.",
+    "fr": "Envoyer un document à signer (signature électronique simple) et le suivre : qui doit signer, où ça en est, l'original et la copie signée. La preuve elle-même est gardée à part ; cette table est le miroir que la personne lit et filtre."
+  },
+  "requires": ["core"],
+  "objects": [
+    {
+      "key": "signature_requests",
+      "label": { "en": "Signature requests", "fr": "Demandes de signature" },
+      "title": "title",
+      "fields": [
+        { "key": "title", "type": "text", "label": { "en": "Title", "fr": "Titre" } },
+        { "key": "signers", "type": "relation", "to": "contact", "many": true, "label": { "en": "Signers", "fr": "Signataires" }, "inverse": { "en": "Signature requests", "fr": "Demandes de signature" } },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": { "en": "Status", "fr": "Statut" },
+          "options": [
+            { "key": "draft", "label": { "en": "Draft", "fr": "Brouillon" }, "color": "gray" },
+            { "key": "sent", "label": { "en": "Sent", "fr": "Envoyée" }, "color": "blue" },
+            { "key": "viewed", "label": { "en": "Opened", "fr": "Ouverte" }, "color": "purple" },
+            { "key": "completed", "label": { "en": "Signed", "fr": "Signée" }, "color": "green" },
+            { "key": "declined", "label": { "en": "Declined", "fr": "Refusée" }, "color": "red" },
+            { "key": "cancelled", "label": { "en": "Cancelled", "fr": "Annulée" }, "color": "amber" }
+          ]
+        },
+        { "key": "document", "type": "attachment", "label": { "en": "Document", "fr": "Document" } },
+        { "key": "signed_document", "type": "attachment", "label": { "en": "Signed document", "fr": "Document signé" } },
+        { "key": "sent_on", "type": "date", "label": { "en": "Sent on", "fr": "Envoyée le" } },
+        { "key": "completed_on", "type": "date", "label": { "en": "Signed on", "fr": "Signée le" } },
+        { "key": "request_ref", "type": "text", "label": { "en": "Evidence id", "fr": "Identifiant de preuve" } }
+      ]
+    }
+  ],
+  "views": [
+    { "object": "signature_requests", "id": "signatures-board", "name": { "en": "By status", "fr": "Par statut" }, "kind": "board", "by": "status", "fav": true },
+    { "object": "signature_requests", "id": "signatures-list", "name": { "en": "List", "fr": "Liste" }, "kind": "table", "fav": true }
+  ]
+}

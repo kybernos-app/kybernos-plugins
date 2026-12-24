@@ -217,10 +217,12 @@ the host applies it in `index.js`.
   widened once for those names, before its first request. At the start of a later turn, send a standalone `Enable Browser Use`
   or `Enable Computer Use` message to expose already mounted tools in this agent's restricted profile. Use `Disable` instead
   of `Enable` to reverse it (French: `Active` / `Désactive`). This does not install plugins, change approvals, revoke tools
-  in an unrestricted profile or persist the opt-in across agent recreation. Repeat the command after a late global mount.
-  DSH 0.3.0-rc.1 Playwright also supports a late opt-in: if Browser Use was switched on in Tools after the chat opened,
-  send `Active Browser Use` on its own. The driver initializes only that existing agent. Its tools appear on the next
-  model step, not in the command's already assembled request. Switch off the driver in Tools to remove agent-local tools.
+  in an unrestricted profile or persist the opt-in across agent recreation. Tools reports profile configuration, not session readiness.
+  For Playwright, a standalone `Active Browser Use` also works while Tools is loading the driver. The request waits up to
+  two minutes for the first registration in that live agent only. `Désactive Browser Use` cancels a pending request.
+  Driver unload invalidates a bound request; no fallback driver is started. DSH captures schemas before `agent/pre-step`,
+  so the tools appear on a model step after initialization, not in an already assembled request. Switch off the driver in
+  Tools to remove agent-local tools.
   This relies on Cordis reporting the Playwright registration while the plugin is running; other drivers keep their native lifecycle.
 - **Tests.** `scripts/test-core-automation.mjs` (end to end on the real host, temporary homes), `test-automation-templates.mjs` (the
   template, the name, the mark), `test-tool-profiles.mjs` (named tools). The route tests that count tasks start with a ledger that says the

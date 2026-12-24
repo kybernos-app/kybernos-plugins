@@ -196,7 +196,7 @@ try {
     }
     let plan = await read('0.32', welcome('0.32'))
     let row = textOf(T.BalanceRow(plan))
-    assert.match(row, /Free budget.*36% used/)
+    assert.match(row, /Free budget.*64% left/)
     assert.doesNotMatch(row, /\$/)
     ok('only the welcome budget: « Free budget 36 % used », no dollars')
     plan = await read('0.00', welcome('0.00'))
@@ -208,7 +208,7 @@ try {
     ok('the welcome budget is over: said so, no invented figure')
     plan = await read('5.32', welcome('0.32'))
     row = textOf(T.BalanceRow(plan))
-    assert.match(row, /Free budget.*36% used.*Added budget.*\$5\.00/)
+    assert.match(row, /Free budget.*64% left.*Added budget.*\$5\.00/)
     ok('welcome and added money: the share used of the one, the other in dollars without the welcome in it')
     plan = await read('4.00', welcome('0.00'))
     row = textOf(T.BalanceRow(plan))

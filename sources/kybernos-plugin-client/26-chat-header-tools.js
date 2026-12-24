@@ -356,11 +356,11 @@
       const effId = lastUsed && typeof lastUsed.reasoningEffort === 'string' ? lastUsed.reasoningEffort : (modelSel && typeof modelSel.reasoningEffort === 'string' ? modelSel.reasoningEffort : '')
       const effWords = effId !== '' ? (KB_EFFORT_WORDS[effId] || [effId, effId]) : null
       const fmtTok = (n) => (n >= 1000000 ? (n / 1000000).toFixed(1) + 'M' : (n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n)))
-      const row = (k, label, value) => h('div', { key: k, className: 'kbcm-row' }, h('dt', null, label), h('dd', { title: value }, value))
+      const row = (k, label, value) => h('div', { key: k, className: 'kbcm-row' + (k === 't' || k === 'c' || k === 's' ? ' kb-tech' : '') }, h('dt', null, label), h('dd', { title: value }, value))
       // A row that opens « Why this model » (lot 6): the same value, as a button.
       const door = kbWhyDoor()
       const whyRow = (k, label, value, detail) => door === null ? row(k, label, value)
-        : h('div', { key: k, className: 'kbcm-row' }, h('dt', null, label), h('dd', null, h('button', { type: 'button', className: 'kbcm-why', 'data-kb': 'chat-metrics-why-' + k, title: value, onClick: () => door.open({ sessionId: sid, ...detail }) }, value, h('span', { className: 'kbcm-chev', 'aria-hidden': 'true' }, ' ›'))))
+        : h('div', { key: k, className: 'kbcm-row' + (k === 'c' ? ' kb-tech' : '') }, h('dt', null, label), h('dd', null, h('button', { type: 'button', className: 'kbcm-why', 'data-kb': 'chat-metrics-why-' + k, title: value, onClick: () => door.open({ sessionId: sid, ...detail }) }, value, h('span', { className: 'kbcm-chev', 'aria-hidden': 'true' }, ' ›'))))
       const auto = whyRec
       const tours = auto !== null && Array.isArray(auto.tours) ? auto.tours : []
       const lastTour = tours.length > 0 ? tours[tours.length - 1] : null
@@ -1052,6 +1052,7 @@
       if (a === undefined || a === null) return []
       const row = (id, label, run) => ({ id, label, icon: { key: KB_FOLD_ICON_PREFIX + id }, run: () => { run() } })
       const out = [row('pin', t(a.pinned() === true ? 'kbfold.unpin' : 'kbfold.pin'), a.pin), row('rename', t('kbfold.rename'), a.rename)]
+      if (typeof a.archive === 'function') out.push(row('archive', t('kbfold.archive'), a.archive))
       if (wide === true) out.push(row('toggle', t(a.open() === true ? 'kbfold.hide' : 'kbfold.show'), a.toggle))
       return out
     }
@@ -1063,6 +1064,7 @@
       const key = props !== undefined && props !== null && props.icon !== undefined && props.icon !== null && typeof props.icon.key === 'string' ? props.icon.key : ''
       if (key === KB_FOLD_ICON_PREFIX + 'pin') return kbFoldPinIcon(18)
       if (key === KB_FOLD_ICON_PREFIX + 'rename') return Icon('pencil', 18)
+      if (key === KB_FOLD_ICON_PREFIX + 'archive') return h('svg', { width: 18, height: 18, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' }, KB_PINS_GLYPHS.archive.stroke.map((d, i) => h('path', { key: i, d })))
       // the mark the line under the three rows is drawn from (style below)
       return h('span', { 'data-kb': 'fold-last', style: { display: 'contents' } }, Icon('cardLines', 18))
     }
@@ -1122,6 +1124,7 @@
           pin: () => { if (live.current !== null) live.current.pin() },
           // after the menu has closed and given the focus back, so the field keeps it
           rename: () => { setTimeout(() => { if (live.current !== null) live.current.rename() }, 120) },
+          archive: () => { kbPinsArchive(sessionId) },
           toggle: () => { if (live.current !== null) live.current.toggle() },
         }
         kbFoldActions.set(key, actions)
@@ -1221,7 +1224,7 @@
         if (menus === null || menus === undefined || typeof menus.register !== 'function') return
         scope.effect(() => {
           const icons = []
-          for (const id of ['pin', 'rename', 'toggle']) {
+          for (const id of ['pin', 'rename', 'archive', 'toggle']) {
             const key = KB_FOLD_ICON_PREFIX + id
             try { icons.push(scope.slots.inject('contextMenu.icon', () => scope.slots.register({ name: 'contextMenu.icon', key }, KbFoldMenuIcon))) } catch (e) { /* the row shows without its icon */ }
           }
@@ -1285,6 +1288,9 @@
 [role="menu"] [role="menuitem"]:has([data-kb="fold-last"]){position:relative;margin-bottom:6.5px}
 [role="menu"] [role="menuitem"]:has([data-kb="fold-last"])::after{content:"";position:absolute;inset-inline:8px;bottom:-3.5px;border-top:.5px solid var(--dsw-alias-border-l2)}
 @media (max-width:700px){.kbfold-root{display:none}}
+/* Two of the engine's own rows are for whoever debugs it (the raw log, the second of its export's two, and the session's ID): in this menu they are drawn in the Creator mode only. */
+html:not([data-kb-mode-pref="creator"]) [role="menu"]:has([data-kb="fold-last"]) :has(>[role="menuitem"] [data-plugin="@deepseek-ai/dsh-session-log-export"])+:has(>[role="menuitem"] [data-plugin="@deepseek-ai/dsh-session-log-export"]),
+html:not([data-kb-mode-pref="creator"]) [role="menu"]:has([data-kb="fold-last"]) :has(>[role="menuitem"] [data-plugin="@deepseek-ai/dsh-client-ui-workspace"]){display:none}
 `), 'kybers: styles chat header toggle')
     // ── Chip « Équipes » : popover S1 de la maquette Crew v2 (plan WP1)
     // Source : GET /kybernos/calls (dérivation pure du journal, côté host).
@@ -1611,13 +1617,13 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
       const kbt2Statut = (e) => {
         if (e.supported === false) return { tone: 'off', label: kbe('Not supported'),
           aide: kbToolsTxt({ fr: 'Indisponible sur cette plateforme.', en: 'Not available on this platform.' }) }
-        if (e.known === false) return { tone: 'off', label: kbe('No known package'),
+        if (e.known === false) return { tone: 'off', label: kbToolsTxt({ fr: 'Pas installable', en: 'Can’t be installed' }),
           aide: kbToolsTxt({ fr: 'Aucun paquet connu pour cet outil : rien à installer d’ici.', en: 'No known package for this tool: nothing to install from here.' }) }
         if (e.mounted === true && e.disabled === true) return { tone: 'off', label: kbToolsTxt({ fr: 'Désactivé', en: 'Disabled' }),
           aide: kbToolsTxt({ fr: 'Dans le profil mais désactivé : Kybernos ne le charge pas, et rien n’est désinstallé. Réactive-le avec l’interrupteur.', en: 'In the profile but switched off: Kybernos does not load it, and nothing is uninstalled. Switch it back on with the toggle.' }) }
         if (e.mounted === true) return { tone: 'ok', label: kbe('Active', 'Actif'),
           aide: kbToolsTxt({ fr: 'Monté dans ce profil : ses outils sont exposés au modèle.', en: 'Mounted in this profile: its tools are exposed to the model.' }) }
-        if (e.installed === true) return { tone: 'warn', label: kbe('Installed, not mounted'),
+        if (e.installed === true) return { tone: 'warn', label: kbToolsTxt({ fr: 'Pas encore ajouté', en: 'Not added yet' }),
           aide: kbToolsTxt({ fr: 'Paquet présent, pas encore activé dans la config : « Installer & configurer » l’active.', en: 'Package present but not enabled in the config yet: “Install & configure” enables it.' }) }
         return { tone: 'warn', label: kbe('To install'),
           aide: kbToolsTxt({ fr: 'Paquet absent de ce profil : lance d’abord la commande affichée, puis installe.', en: 'Package missing from this profile: run the command shown first, then install.' }) }
@@ -1643,7 +1649,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
       const kbt2Part = (e, total) => {
         if (e.mounted !== true || e.disabled === true || !(e.toolCount > 0) || total === 0) return null
         const part = Math.round((e.toolCount / total) * 100)
-        return h('div', { className: 'kbt2-part', 'data-kb': 'tool-share' },
+        return h('div', { className: 'kbt2-part kb-tech', 'data-kb': 'tool-share' },
           h('div', { className: 'kbt2-part-ligne' },
             h('code', { className: 'kbt2-part-ns' }, String(e.prefix !== null && e.prefix !== undefined ? e.prefix : e.id)),
             h('span', { className: 'kbt2-part-n' }, String(e.toolCount) + ' ' + kbe('tools') + ' · ' + String(part) + '%')),
@@ -1710,14 +1716,14 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
         if (e.id !== 'browser-use') return null
         return h('div', { 'data-kb': 'tool-browser-guard', style: { marginTop: 8, padding: '10px 12px', borderRadius: 8, border: '1px solid var(--dsw-alias-border-subtle, rgba(128,128,128,.22))', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 } },
           h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' } },
-            h('strong', null, kbToolsTxt({ fr: 'Navigation authentifiée protégée (kybernos-guard)', en: 'Guarded authenticated browser (kybernos-guard)' })),
+            h('strong', null, kbToolsTxt({ fr: 'Navigation protégée', en: 'Protected browsing' })),
             bg.state === 'ok'
-              ? h('span', { style: { fontSize: 11, color: 'var(--dsw-alias-state-success-primary)' } }, kbToolsTxt({ fr: 'Profil dédié · garde-fou actif', en: 'Dedicated profile · guard active' }))
+              ? h('span', { style: { fontSize: 11, color: 'var(--dsw-alias-state-success-primary)' } }, kbToolsTxt({ fr: 'Protection active', en: 'Protection on' }))
               : null),
           h('div', { style: { color: 'var(--dsw-alias-label-secondary)', lineHeight: 1.45 } },
             kbToolsTxt({
-              fr: 'Utilise le navigateur dédié du Coffre (Réglages › Coffre › Navigateur) quand il y est allumé, sinon son propre navigateur : bloque file:// et l’exfiltration de cookies, demande confirmation avant paiement, envoi ou suppression, et marque le contenu web comme non fiable.',
-              en: 'Uses the Vault\'s dedicated browser (Settings › Vault › Browser) when it is switched on there, else its own browser: blocks file:// and cookie exfiltration, asks confirmation before payment, submit or delete, and tags web content as untrusted.'
+              fr: 'Utilise le navigateur dédié du Coffre (Réglages › Coffre › Navigateur) quand il y est allumé, sinon son propre navigateur. Kaby n’y lit ni tes fichiers ni tes mots de passe, et te demande avant de payer, d’envoyer ou de supprimer.',
+              en: 'Uses the Vault\'s dedicated browser (Settings › Vault › Browser) when it is switched on there, else its own browser. There, Kaby reads neither your files nor your passwords, and asks you before it pays, sends or deletes.'
             })),
           bg.state === 'ok' ? h('div', { style: { display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginTop: 2 } },
             h('input', {
@@ -1739,7 +1745,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
           kbt2Tile(e, false),
           h('div', { className: 'kbt2-card-nom' },
             h('div', { className: 'kbt2-card-titre' }, kbe(String(e.label)), kbt2Beta(e)),
-            h('div', { className: 'kbt2-card-sous' }, String(e.prefix !== null && e.prefix !== undefined ? e.prefix : (e.slot !== null && e.slot !== undefined ? e.slot : e.id)))),
+            h('div', { className: 'kbt2-card-sous kb-tech' }, String(e.prefix !== null && e.prefix !== undefined ? e.prefix : (e.slot !== null && e.slot !== undefined ? e.slot : e.id)))),
           kbt2Pill(e)),
         h('div', { className: 'kbt2-card-desc' },
           h('span', { className: 'kbt2-card-type' }, kbt2Type(e)),
@@ -1755,23 +1761,23 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
           kbt2Tile(e, true),
           h('div', { className: 'kbt2-l-nom' },
             h('div', { className: 'kbt2-l-titre' }, String(e.label), kbt2Beta(e)),
-            h('code', { className: 'kbt2-l-ns' }, String(e.prefix !== null && e.prefix !== undefined ? e.prefix : e.id)))),
-        h('span', { className: 'kbt2-l-type' }, kbt2Type(e)),
+            h('div', { className: 'kbt2-l-type' }, kbt2Type(e)),
+            h('code', { className: 'kbt2-l-ns kb-tech' }, String(e.prefix !== null && e.prefix !== undefined ? e.prefix : e.id)))),
         h('span', { className: 'kbt2-l-statut' }, kbt2Pill(e)),
-        (e.mounted === true && e.disabled !== true && e.toolCount > 0 && total > 0
-          ? h('div', { className: 'kbt2-l-barre' }, h('span', { style: { width: Math.max(Math.round((e.toolCount / total) * 100), 3) + '%' } }))
-          : h('div', { className: 'kbt2-l-barre empty' })),
-        h('span', { className: 'kbt2-l-n' }, (e.toolCount > 0 && e.mounted === true && e.disabled !== true) ? String(e.toolCount) : '—'),
+        // The share of the tools and their number are one cell: a row always fits its card, nothing scrolls sideways (owner's capture, 2026-12-23).
+        h('div', { className: 'kbt2-l-part' }, e.mounted === true && e.disabled !== true && e.toolCount > 0 && total > 0
+          ? [h('div', { key: 'b', className: 'kbt2-l-barre' }, h('span', { style: { width: Math.max(Math.round((e.toolCount / total) * 100), 3) + '%' } })), h('span', { key: 'n', className: 'kbt2-l-n' }, String(e.toolCount))]
+          : h('span', { className: 'kbt2-l-n' }, '—')),
         h('div', { className: 'kbt2-l-action' }, kbt2Actes(e, true)))
       // En-tête commun aux trois états (lecture, erreur, prêt) : la page garde son
       // titre et son explication même quand la lecture échoue (02/10).
       // What this page is for, next to the one it is mistaken for: Tools mounts abilities in a profile, Workers runs the coding assistants. Both sentences are the card's lead (the « ? »).
-      const leadTools = [kbToolsTxt({ fr: 'Active des capacités expérimentales et branche des outils externes sur un profil Kybernos. Chaque changement s’écrit dans le fichier de config du profil.', en: 'Enable experimental capabilities and connect external tools to a Kybernos profile. Each change is written to the profile’s config file.' }), kbToolsTxt({ fr: 'Les outils ajoutent des capacités à un profil Kybernos : des capacités expérimentales et des connexions à des outils extérieurs. Les assistants de code (Codex, Claude Code, ZCode) se gèrent uniquement dans Workers : installation, connexion, interrupteur, retrait, droit de les appeler.', en: 'Tools add abilities to a Kybernos profile: experimental capabilities and connections to outside tools. The coding assistants (Codex, Claude Code, ZCode) are managed only in Workers: install, sign-in, on/off switch, removal, and the right to call them.' })]
+      const leadTools = [kbToolsTxt({ fr: 'Ce que Kaby peut utiliser en plus : naviguer sur le web, se servir des apps de cet ordinateur, des outils externes.', en: 'Enable experimental capabilities and connect external tools to a Kybernos profile. Each change is written to the profile’s config file.' }), kbToolsTxt({ fr: 'Les outils ajoutent des capacités à un profil Kybernos : des capacités expérimentales et des connexions à des outils extérieurs. Les assistants de code (Codex, Claude Code, ZCode) se gèrent uniquement dans Workers : installation, connexion, interrupteur, retrait, droit de les appeler.', en: 'Tools add abilities to a Kybernos profile: experimental capabilities and connections to outside tools. The coding assistants (Codex, Claude Code, ZCode) are managed only in Workers: install, sign-in, on/off switch, removal, and the right to call them.' })]
       const entete = () => h('header', { className: 'kbt2-entete' },
         h('div', { className: 'kbt2-entete-txt' },
           pageHead({ as: 'h1', className: 'kbt2-h1', id: 'kybernos-plugin', page: 'tools', lead: leadTools, title: kbt('kbui.tools') }),
           leadTools.map((x, i) => kbSubFallback('kbt2-sub', x, 'p', 'lead' + i)),
-          h('p', { className: 'kbt2-sub', style: { marginTop: 4, fontSize: 12, color: 'var(--dsw-alias-label-tertiary)' } }, kbToolsTxt({ fr: 'Kybernos applique le changement tout seul, quelques secondes après l’écriture : pas de redémarrage. Un aperçu d’abord, puis l’écriture — sauvegarde datée avant, retour arrière ensuite.', en: 'Kybernos applies the change by itself a few seconds after it is written: no restart. A dry run first, then the write — a dated backup before, a rollback after.' }))))
+          h('p', { className: 'kbt2-sub', style: { marginTop: 4, fontSize: 12, color: 'var(--dsw-alias-label-tertiary)' } }, kbToolsTxt({ fr: 'Chaque changement s’applique tout seul en quelques secondes, et peut être annulé.', en: 'Each change applies by itself within a few seconds, and can be undone.' }))))
       const colonne = { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10 }
       // First read: the page's own head, then bones in the boxes of the profile block and of the cards (the shared skeleton helper).
       if (st.state === 'loading' && st.data === null) {
@@ -1858,7 +1864,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
         // ensemble — changer de profil change le fichier), puis le bilan chiffré.
         // (a column that wraps stretches its rows to their content width, not to its own: the config path pushed the copy
         // button 36 px past the card on a phone and the page scrolled sideways: no wrap here.)
-        h('section', { className: 'kbt2-stat', 'data-kb': 'tool-profile', 'aria-busy': st.state === 'loading' ? 'true' : 'false', style: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch', gap: 12 } },
+        h('section', { className: 'kbt2-stat kb-tech', 'data-kb': 'tool-profile', 'aria-busy': st.state === 'loading' ? 'true' : 'false', style: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch', gap: 12 } },
           h('div', { style: { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', minWidth: 0 } },
             h('label', { className: 'kbt2-profil' }, kbe('Profile'),
               h('select', { value: prof === null ? '' : prof, onChange: (ev) => setProf(ev.target.value === '' ? null : ev.target.value) },
@@ -1881,9 +1887,9 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
         h('section', { className: 'kbt2-stat', 'data-kb': 'tool-preset-box' },
           h('div', { style: { flex: '1 1 220px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 } },
             h('span', { style: { fontSize: 13, fontWeight: 600, color: 'var(--dsw-alias-label-primary)' } }, kbToolsTxt({ fr: 'Réglage recommandé', en: 'Recommended setup' })),
-            h('span', { style: legende }, kbToolsTxt({ fr: 'Monte Browser Use puis Computer Use dans ce profil, en une fois.', en: 'Mounts Browser Use, then Computer Use, in this profile in one go.' }))),
+            h('span', { style: legende }, kbToolsTxt({ fr: 'Kaby peut naviguer sur le web et se servir des apps de cet ordinateur.', en: 'Kaby can browse the web and use the apps of this computer.' }))),
           h('button', { type: 'button', className: 'kb8-primary', disabled: busy !== null, 'data-kb': 'tool-preset', onClick: preset },
-            Icon('sparkles', 14), ' ' + kbe('Apply the recommended preset'), h('span', { className: 'kbt2-preset-sub' }, 'Browser + Computer Use'))),
+            Icon('sparkles', 14), ' ' + kbToolsTxt({ fr: 'Utiliser ce réglage', en: 'Use this setup' }), h('span', { className: 'kbt2-preset-sub' }, 'Browser + Computer Use'))),
         // ③ Retours : message refermable, aperçu titré avec l écriture à portée de main.
         (note !== null ? h('div', { className: 'kbo-note ' + (note.tone === 'err' ? 'err' : 'ok'), role: note.tone === 'err' ? 'alert' : 'status', 'data-kb': 'tool-note', style: { display: 'flex', alignItems: 'center', gap: 10 } },
           h('span', { style: { flex: '1 1 auto', minWidth: 0 } }, String(note.texte)),
@@ -1900,8 +1906,8 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
         h('div', { className: 'kbt2-barre', style: { justifyContent: 'space-between' } },
           h('div', { className: 'kbt2-seg', role: 'group', 'aria-label': kbe('Filter by type'), 'data-kb': 'tool-filters' },
             segBouton('all', kbe('All', 'Tout'), entries.length),
-            segBouton('exp', kbe('Experimental capabilities'), entries.filter((e) => e.group === 'exp').length),
-            segBouton('ext', kbe('External tools'), entries.filter((e) => e.group === 'ext').length)),
+            segBouton('exp', kbToolsTxt({ fr: 'Expérimental', en: 'Experimental' }), entries.filter((e) => e.group === 'exp').length),
+            segBouton('ext', kbToolsTxt({ fr: 'Externe', en: 'External' }), entries.filter((e) => e.group === 'ext').length)),
           h('div', { className: 'kbt2-seg', role: 'group', 'aria-label': kbe('View'), 'data-kb': 'tool-view' },
             h('button', { type: 'button', className: 'kbt2-seg-btn' + (vueCartes === true ? ' on' : ''), 'aria-pressed': vueCartes === true, onClick: () => tbTools[1]({ viewMode: 'cards' }) }, Icon('grid', 15), ' ' + kbt('kbui.cards')),
             h('button', { type: 'button', className: 'kbt2-seg-btn' + (vueCartes === true ? '' : ' on'), 'aria-pressed': vueCartes !== true, onClick: () => tbTools[1]({ viewMode: 'list' }) }, Icon('list', 15), ' ' + kbt('kbui.list')))),
@@ -1910,19 +1916,14 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
           : h(React.Fragment, null, filtre !== 'exp' ? kbt2Assistants() : null, h('div', { className: 'kbt2-liste' },
             h('div', { className: 'kbt2-lhead' },
               h('span', null, kbt('kbui.col.name')),
-              h('span', null, kbe('Type').toUpperCase()),
-              h('span', null, kbe('Status').toUpperCase()),
-              h('span', null, kbe('Share of tools').toUpperCase()),
-              h('span', { className: 'kbt2-l-droite' }, kbt('kbui.tools').toUpperCase()),
-              h('span', { className: 'kbt2-l-droite' }, kbe('Action').toUpperCase())),
+              h('span', null, kbe('Status')),
+              h('span', null, kbt('kbui.tools')),
+              h('span', { className: 'kbt2-l-droite' }, kbe('Action'))),
             visibles.map((e) => kbt2Row(e, data.profile, totalOutils)),
             h('div', { className: 'kbt2-lfoot' },
               h('span', { className: 'kbt2-l-titre' }, kbe('Total shown')),
-              h('span', null),
-              h('span', null),
-              h('span', { className: 'kbt2-l-note' }, plusLourd !== null ? String(plusLourd.label) + ' ' + kbe('weighs') + ' ' + String(Math.round((plusLourd.toolCount / totalOutils) * 100)) + ' % ' + kbe('of the tools context') : ''),
-              h('span', { className: 'kbt2-l-total' }, String(visibles.reduce((n, e) => n + (e.mounted === true && e.disabled !== true && e.toolCount > 0 ? e.toolCount : 0), 0))),
-              h('span', null)))))))
+              h('span', { className: 'kbt2-l-note' }, plusLourd !== null ? String(plusLourd.label) + kbfSep() + String(Math.round((plusLourd.toolCount / totalOutils) * 100)) + kbToolsTxt({ fr: ' % des outils', en: '% of the tools' }) : ''),
+              h('span', { className: 'kbt2-l-total' }, String(visibles.reduce((n, e) => n + (e.mounted === true && e.disabled !== true && e.toolCount > 0 ? e.toolCount : 0), 0)))))))))
     }
     // KB-MARKET-PURE-BEGIN
     // The listing's pure helpers (A7-theme-marketplace): the cards A6's catalogue route answers, the four levels it computed, the kit
@@ -2641,25 +2642,26 @@ body:not([data-ds-dark-theme]) .kbt2-pill.warn{color:color-mix(in srgb,var(--dsw
 .kbt2-part-bar span{display:block;height:100%;border-radius:3px;background:var(--dsw-alias-brand-primary)}
 .kbt2-card-actes{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:12px;border-top:1px solid var(--dsw-alias-border-l1)}
 .kbt2-pilote{font-size:12px;color:var(--dsw-alias-label-secondary)}
-.kbt2-liste{border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1);overflow-x:auto}
-.kbt2-lhead,.kbt2-lrow,.kbt2-lfoot{display:grid;grid-template-columns:minmax(200px,1.6fr) minmax(90px,.8fr) minmax(100px,.8fr) minmax(120px,1.2fr) 60px minmax(150px,1fr);gap:14px;align-items:center;padding:10px 18px}
-.kbt2-lhead{background:var(--dsw-alias-bg-layer-2);border-bottom:1px solid var(--dsw-alias-border-l1);font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--dsw-alias-label-tertiary)}
+.kbt2-liste{border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1);overflow:hidden;container-type:inline-size}
+.kbt2-lhead,.kbt2-lrow{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr) 150px;gap:14px;align-items:center;padding:10px 18px}
+.kbt2-lhead{background:var(--dsw-alias-bg-layer-2);border-bottom:1px solid var(--dsw-alias-border-l1);font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary)}
 .kbt2-lrow{border-bottom:1px solid var(--dsw-alias-border-l1)}
-.kbt2-lfoot{background:var(--dsw-alias-bg-layer-2)}
+.kbt2-lfoot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:12px 18px;background:var(--dsw-alias-bg-layer-2)}
+.kbt2-l-part{display:flex;align-items:center;gap:10px}
+.kbt2-l-statut .kbt2-pill{white-space:normal}
 .kbt2-l-outil{display:flex;align-items:center;gap:10px;min-width:0}
 .kbt2-l-nom{min-width:0}
-.kbt2-l-titre{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary)}
 .kbt2-l-ns{font-size:11px;color:var(--dsw-alias-label-tertiary);direction:ltr;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kbt2-l-type{font-size:13px;color:var(--dsw-alias-label-secondary)}
-.kbt2-l-barre{height:6px;border-radius:3px;background:var(--dsw-alias-bg-layer-2);overflow:hidden}
-.kbt2-l-barre.empty{background:var(--dsw-alias-bg-layer-2)}
+.kbt2-l-type{font-size:12px;color:var(--dsw-alias-label-secondary)}
+.kbt2-l-barre{flex:1;max-width:110px;height:6px;border-radius:3px;background:var(--dsw-alias-bg-layer-2);overflow:hidden}
 .kbt2-l-barre span{display:block;height:100%;border-radius:3px;background:var(--dsw-alias-brand-primary)}
-.kbt2-l-n{text-align:end;font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary)}
+.kbt2-l-n{min-width:2ch;text-align:end;font-variant-numeric:tabular-nums;font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary)}
 .kbt2-l-droite{text-align:end}
 .kbt2-l-action{display:flex;align-items:center;justify-content:flex-end;gap:10px}
 .kbt2-l-titre{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary)}
 .kbt2-l-note{font-size:12px;color:var(--dsw-alias-label-secondary)}
-.kbt2-l-total{text-align:end;font-size:14px;font-weight:700;color:var(--dsw-alias-label-primary)}
+.kbt2-l-total{margin-inline-start:auto;font-size:14px;font-weight:700;color:var(--dsw-alias-label-primary)}
+@container (max-width:600px){.kbt2-lhead{display:none}.kbt2-lrow{grid-template-columns:minmax(0,1fr) auto}.kbt2-lrow .kbt2-l-action{grid-area:1/2;justify-self:end}.kbt2-l-part{justify-content:flex-end}.kbt2-l-barre{flex:none;width:80px}}
 
 .kbo-card{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-1);min-width:0}
 .kbo-head{display:flex;align-items:center;justify-content:space-between;gap:10px}

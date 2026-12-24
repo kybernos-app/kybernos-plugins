@@ -2,7 +2,7 @@
   "contract": 1,
   "id": "kybernos/kyber",
   "kind": "code",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "name": {
     "en": "Kaby",
     "fr": "Kaby"
@@ -37,6 +37,7 @@
     "net:api.telegram.org",
     "secrets.own",
     "sessions.read",
+    "agent.prompt",
     "exec",
     "net:web.whatsapp.com",
     "net:registry.npmjs.org"

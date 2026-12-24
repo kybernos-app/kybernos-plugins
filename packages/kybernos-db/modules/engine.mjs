@@ -194,12 +194,15 @@ export function languageOfDb (db, core = coreManifest()) {
 /**
  * The business base: the one `business.json` names, else a new one made with the core module. `{ service, file, lang, by, snapshots? }` → `{ ok: true, db, id, made }`.
  */
-export function ensureBusiness ({ service, file, lang = 'en', by = 'kybernos', snapshotsRoot }) {
+export function ensureBusiness ({ service, file, lang = 'en', by = 'kybernos', snapshotsRoot, preserveArchive = false }) {
   const known = readBusiness(file)
   if (isUlid(known.db)) {
     const r = service.byId(known.db)
     if (r.ok) {
-      if (r.db.info().archived !== null) r.db.unarchive()
+      if (r.db.info().archived !== null) {
+        if (preserveArchive) return fail('archived', 'restore the archived business base explicitly before adding a module')
+        r.db.unarchive()
+      }
       return { ok: true, db: r.db, id: known.db, made: false }
     }
   }

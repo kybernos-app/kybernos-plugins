@@ -415,12 +415,32 @@ export function comparerVersions (a, b) {
   return 0
 }
 
-/** The shape of an engine version the one-click engine fix accepts (a semver, with an optional pre-release). */
-export const FORME_VERSION_MOTEUR = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?$/
+/** The shape of an engine version the one-click engine fix accepts: an exact DSH release, with an optional alpha/beta/rc pre-release. */
+export const FORME_VERSION_MOTEUR = /^\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/
 
-/** Is `version` an engine this plugin has been tested with? `zone` = { min, max } of dsh-compat.json (null = unknown: never). */
-export function versionDansZone (version, zone) {
+/**
+ * Is `version` eligible in the engine zone? `zone` = dsh-compat.json's `dsh` range (null = unknown: never).
+ * With an optional `defaultMax`, min..defaultMax is the automatic range and only an exact literal `testees`
+ * pin up to max is accepted beyond it, for an explicit target (the default for the one-click route; pass
+ * false, `{ explicit: false }` or `{ automatic: true }` to refuse those pins). An invalid zone refuses all.
+ */
+export function versionDansZone (version, zone, options = {}) {
   if (typeof version !== 'string' || FORME_VERSION_MOTEUR.test(version) !== true) return false
   if (zone === null || zone === undefined || typeof zone !== 'object' || typeof zone.min !== 'string' || typeof zone.max !== 'string') return false
-  return comparerVersions(version, zone.min) >= 0 && comparerVersions(version, zone.max) <= 0
+  if (FORME_VERSION_MOTEUR.test(zone.min) !== true || FORME_VERSION_MOTEUR.test(zone.max) !== true || comparerVersions(zone.min, zone.max) > 0) return false
+  let defaultMax
+  if (zone.defaultMax !== undefined) {
+    if (typeof zone.defaultMax !== 'string' || FORME_VERSION_MOTEUR.test(zone.defaultMax) !== true ||
+        comparerVersions(zone.defaultMax, zone.min) < 0 || comparerVersions(zone.defaultMax, zone.max) > 0) return false
+    defaultMax = zone.defaultMax
+  }
+  if (comparerVersions(version, zone.min) < 0 || comparerVersions(version, zone.max) > 0) return false
+  if (defaultMax === undefined || comparerVersions(version, defaultMax) <= 0) return true
+  const explicit = typeof options === 'boolean'
+    ? options
+    : options === null || options === undefined
+      ? true
+      : options.explicit !== false && options.automatic !== true
+  if (explicit !== true) return false
+  return Array.isArray(zone.testees) && zone.testees.some((pin) => typeof pin === 'string' && pin === version)
 }

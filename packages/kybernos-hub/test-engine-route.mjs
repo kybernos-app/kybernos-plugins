@@ -1,9 +1,11 @@
 // POST /kybernos-hub/engine: the DSH engine put back inside the zone this plugin was tested with, in one click (no terminal).
 // Every side effect is injected (the robot, the zone, the hosting): nothing here installs anything.
 //   node packages/kybernos-hub/test-engine-route.mjs
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { suiteDeps } from './index.js'
 import { monterSuite } from './hub-host.mjs'
 import { sessionSource } from './session-guard.mjs'
 import { SESSION_SECRET, sessionCookie } from './lib-session-test.mjs'
@@ -17,6 +19,12 @@ let echecs = 0
 let total = 0
 const ok = (nom, cond, detail) => { total += 1; if (cond) console.log('  ✓ ' + nom); else { echecs += 1; console.log('  ✗ ' + nom + (detail === undefined ? '' : ' — ' + JSON.stringify(detail))) } }
 const ZONE = { min: '0.1.6-alpha.2', max: '0.2.1-alpha.2' }
+const PINNED = {
+  min: '0.1.6-alpha.2',
+  defaultMax: '0.3.0-rc.3',
+  max: '0.4.0-alpha.1',
+  testees: ['0.1.6-alpha.2', '0.2.2-rc.5', '0.3.0-rc.1', '0.3.0-rc.3', '0.4.0-alpha.1']
+}
 const attendre = (ms) => new Promise((r) => setTimeout(r, ms))
 
 console.log('the zone check')
@@ -26,6 +34,41 @@ ok('anything above the max or below the min is outside', !versionDansZone('0.2.1
 ok('anything that is not a plain version is refused, and an unknown zone refuses everything',
   !versionDansZone('', ZONE) && !versionDansZone('latest', ZONE) && !versionDansZone('0.2.1-alpha.2; rm -rf /', ZONE) && !versionDansZone('../0.2.1', ZONE) && !versionDansZone(null, ZONE) &&
   !versionDansZone('0.2.1-alpha.2', null) && !versionDansZone('0.2.1-alpha.2', {}) && !versionDansZone('0.2.1-alpha.2', { min: 1, max: 2 }))
+ok('defaultMax is inclusive from min and still accepts the legacy range when absent',
+  versionDansZone('0.1.6-alpha.2', PINNED) && versionDansZone('0.2.2-rc.5', PINNED) && versionDansZone('0.3.0-rc.3', PINNED) &&
+  versionDansZone('0.2.1-alpha.2', ZONE) && versionDansZone('0.2.0', ZONE))
+ok('above defaultMax only exact literal tested pins through max are accepted',
+  versionDansZone('0.4.0-alpha.1', PINNED) && !versionDansZone('0.3.0-rc.4', PINNED) && !versionDansZone('0.3.0-rc.5', PINNED) &&
+  !versionDansZone('0.4.0-alpha.2', PINNED) && !versionDansZone('0.4.0-rc.1', PINNED))
+ok('a pin above defaultMax needs an explicit target, never an automatic one',
+  !versionDansZone('0.4.0-alpha.1', PINNED, { explicit: false }) && !versionDansZone('0.4.0-alpha.1', PINNED, false) &&
+  versionDansZone('0.4.0-alpha.1', PINNED, { explicit: true }) && versionDansZone('0.3.0-rc.1', PINNED, { explicit: false }))
+ok('tags, build metadata, malformed pre-releases and pins outside either bound are refused',
+  !versionDansZone('latest', PINNED) && !versionDansZone('alpha', PINNED) && !versionDansZone('next', PINNED) &&
+  !versionDansZone('v0.4.0-alpha.1', PINNED) && !versionDansZone('0.4.0-alpha', PINNED) && !versionDansZone('0.4.0-alpha.1+build', PINNED) &&
+  !versionDansZone('0.4.0-alpha.1 ', PINNED) && !versionDansZone('0.4.0-alpha.1; rm -rf /', PINNED) &&
+  !versionDansZone('0.4.0-alpha.2', { ...PINNED, testees: [...PINNED.testees, '0.4.0-alpha.2'] }) &&
+  !versionDansZone('0.1.5', { ...PINNED, testees: [...PINNED.testees, '0.1.5'] }))
+ok('an invalid defaultMax zone refuses every version rather than opening the old continuous range',
+  [
+    { ...PINNED, defaultMax: '0.5.0' },
+    { ...PINNED, defaultMax: '0.1.0' },
+    { ...PINNED, defaultMax: '0.3.0-rc.x' },
+    { ...PINNED, defaultMax: null },
+    { ...PINNED, defaultMax: 3 },
+    { ...PINNED, min: 'latest' },
+  ].every((z) => !versionDansZone('0.3.0-rc.3', z) && !versionDansZone('0.4.0-alpha.1', z)))
+{
+  const home = mkdtempSync(join(tmpdir(), 'kb-hub-zone-'))
+  try {
+    const zone = suiteDeps(home, { etat: () => ({}) }).zoneMoteur()
+    ok('the host exposes defaultMax and testees from dsh-compat.json',
+      zone !== null && zone.defaultMax === '0.3.0-rc.3' && zone.max === '0.4.0-alpha.1' &&
+      Array.isArray(zone.testees) && zone.testees.includes('0.4.0-alpha.1') && !zone.testees.includes('0.3.0-rc.4'))
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+}
 
 console.log('the route')
 {
@@ -69,6 +112,21 @@ console.log('the route')
   r = monter(deps({ hebergement: () => ({ heberge: true, raison: 'coolify' }) }))
   let x = await appeler(r, E, 'POST', { confirm: true, version: '0.2.1-alpha.2' })
   ok('a hosted instance is rebuilt, never patched: 409 hosted-instance and nothing runs', x.code === 409 && x.body.error === 'hosted-instance' && lancements.length === 0, x.body)
+
+  // The shipped policy: automatic ceiling rc.3, only the literal tested alpha.1 beyond it.
+  r = monter(deps({ zoneMoteur: () => PINNED }))
+  for (const v of ['0.3.0-rc.4', '0.3.0-rc.5', '0.4.0-alpha.2']) {
+    x = await appeler(r, E, 'POST', { confirm: true, version: v })
+    ok('a version in the hole or an implicit alpha is a 409 and runs nothing (' + v + ')', x.code === 409 && x.body.error === 'outside-tested-zone' && lancements.length === 0, x.body)
+  }
+  for (const [v, attendu] of [['latest', 400], ['next', 400], ['v0.4.0-alpha.1', 400], ['0.4.0-alpha', 409], ['0.4.0-alpha.1+build', 400], ['0.4.0-alpha.1; rm -rf /', 400]]) {
+    x = await appeler(r, E, 'POST', { confirm: true, version: v })
+    ok('a tag or malformed target is refused and runs nothing (' + v + ')', x.code === attendu && x.body.error === (attendu === 400 ? 'bad-version' : 'outside-tested-zone') && lancements.length === 0, x.body)
+  }
+  x = await appeler(r, E, 'POST', { confirm: true, version: '0.4.0-alpha.1' })
+  await attendre(20)
+  ok('the explicitly selected literal tested alpha.1 is accepted and upgraded', x.code === 202 && lancements.length === 1 && JSON.stringify(lancements[0]) === JSON.stringify(['upgrade', '0.4.0-alpha.1']), { code: x.code, lancements })
+  lancements = []
 
   // the happy path, followed on the shared status route
   r = monter(deps())

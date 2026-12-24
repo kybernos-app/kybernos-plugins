@@ -4,12 +4,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import {
+  buildSeedCrmData,
+  writeCrmData,
   readCrmData,
   createContact,
   updateContact,
@@ -45,21 +47,21 @@ function makeTempDir () {
   return mkdtempSync(join(tmpdir(), 'kb-crm-assets-test-'))
 }
 
-test('CRM store seeds missing/corrupt files and supports full CRUD', () => {
+test('A new CRM is empty, an unreadable file is set aside, and full CRUD', () => {
   const dir = makeTempDir()
   try {
     const file = join(dir, 'crm-data.json')
 
-    // Missing file -> seeds realistic data
-    const seeded = readCrmData(file)
-    assert.ok(seeded.contacts.length >= 6)
-    assert.ok(seeded.companies.length >= 4)
-    assert.ok(seeded.activities.length >= 10)
+    // Missing file -> an empty CRM, no invented people
+    const empty = readCrmData(file)
+    assert.deepEqual([empty.contacts, empty.companies, empty.activities], [[], [], []])
 
-    // Corrupt file -> recovers cleanly
+    // Unreadable file -> set aside as it was, never overwritten
     writeFileSync(file, '{not valid json!!!', 'utf8')
-    const recovered = readCrmData(file)
-    assert.ok(recovered.contacts.length >= 6)
+    assert.deepEqual(readCrmData(file).contacts, [])
+    const aside = readdirSync(dir).find((f) => f.startsWith('crm-data.unreadable-'))
+    assert.equal(readFileSync(join(dir, aside), 'utf8'), '{not valid json!!!')
+    writeCrmData(file, buildSeedCrmData())
 
     // Create + Update + Delete contact
     const created = createContact(file, { name: 'Elena Vance', email: 'elena@vance.io', stage: 'Qualified', dealValue: 52000 })
@@ -151,6 +153,7 @@ test('Kaby CRM tools register and read/write the shared store', async () => {
   const dir = makeTempDir()
   try {
     const file = join(dir, 'crm-data.json')
+    writeCrmData(file, buildSeedCrmData())
     const registered = new Map()
     const promptChunks = []
     const ctx = {
@@ -496,6 +499,7 @@ test('mergeAssetEventsIntoCrm and syncAssetEventsToCrm auto-create phone contact
 
   try {
     const file = join(dir, 'crm-data.json')
+    writeCrmData(file, buildSeedCrmData())
 
     // 1. Offline / unauthenticated fallback never throws and still returns local CRM data
     const offlineRes = await syncAssetEventsToCrm(file, {

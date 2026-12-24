@@ -62,4 +62,53 @@ try {
   ok('reordering changes the default; an empty list removes the context')
 } finally { rmSync(home, { recursive: true, force: true }) }
 
+{
+  // Version 3: two workspaces own distinct environments for the SAME folder.
+  // Their contexts, prompt blocks and identities stay separate.
+  const home3 = mkdtempSync(join(tmpdir(), 'kb-wsctx-v3-'))
+  try {
+    const shared = join(home3, 'shared'); const other = join(home3, 'other')
+    for (const d of [shared, other]) mkdirSync(d)
+    mkdirSync(join(home3, 'storages'), { recursive: true })
+    const stamp = '2026-12-23T00:00:00.000Z'
+    const environment = (path) => ({ resources: [{ kind: 'dir', path }], createdAt: stamp, updatedAt: stamp })
+    writeFileSync(join(home3, 'storages', 'workspace.json'), JSON.stringify({
+      unit: { name: 'workspace', version: 3 },
+      global: { initialized: true, workspaceIds: ['w-a', 'w-b', 'w-bad', 'w-c', 'w-v2'], archivedSessionIds: [], pinnedSessionIds: [] },
+      tables: {
+        workspaces: {
+          'w-a': { title: 'A', defaultEnvironmentId: 'env-a', sessionIds: ['s-a'], createdAt: stamp, updatedAt: stamp },
+          'w-b': { title: 'B', defaultEnvironmentId: 'env-b', sessionIds: ['s-b'], createdAt: stamp, updatedAt: stamp },
+          'w-bad': { title: 'Bad', defaultEnvironmentId: 'env-shared', sessionIds: ['s-bad'], createdAt: stamp, updatedAt: stamp },
+          'w-c': { title: 'Shared env', defaultEnvironmentId: 'env-shared', sessionIds: ['s-c'], createdAt: stamp, updatedAt: stamp },
+          'w-v2': { title: 'Old', path: other, sessionIds: ['s-v2'], createdAt: stamp, updatedAt: stamp },
+        },
+        environments: {
+          'env-a': environment(shared),
+          'env-b': environment(shared),
+          'env-shared': environment(other),
+        },
+      },
+    }))
+    const c3 = createWorkspaceContext({ home: home3, now: () => 42 })
+    const a = c3.get('w-a'); const b = c3.get('w-b'); const bad = c3.get('w-bad'); const old = c3.get('w-v2')
+    assert.deepEqual([a.ok, a.own, a.ownExists, b.ok, b.own, b.ownExists], [true, shared, true, true, shared, true])
+    assert.deepEqual([bad.ok, bad.own, bad.ownExists], [true, '', false], 'a missing/shared environment resolves no folder')
+    assert.deepEqual([old.ok, old.own, old.ownExists], [true, other, true], 'v2 records still resolve in the same file')
+
+    assert.equal(c3.set({ workspaceId: 'w-a', folders: [shared] }).ok, true)
+    assert.equal(c3.set({ workspaceId: 'w-b', folders: [other] }).ok, true)
+    const pa = c3.promptFor('s-a'); const pb = c3.promptFor('s-b')
+    assert.ok(pa.includes('- ' + shared + ' (default)') && pa.includes('workspace "A"') && pa.includes(shared))
+    assert.ok(pb.includes('- ' + other + ' (default)') && pb.includes('workspace "B"') && pb.includes(shared))
+    assert.ok(!pb.includes('- ' + shared + ' (default)'), 'identical paths do not leak one workspace context into the other')
+    assert.equal(c3.promptFor('s-bad'), '', 'an unresolved environment has no stored context and no path')
+    assert.equal(c3.get('w-c').own, '', 'a shared environment resolves no path for either workspace')
+    assert.equal(c3.set({ workspaceId: 'w-bad', folders: [other] }).ok, true, 'private context still belongs to the known workspace id')
+    const pbad = c3.promptFor('s-bad')
+    assert.ok(pbad.includes('- ' + other + ' (default)') && !pbad.includes('Your own folder'))
+    ok('v3: distinct workspaces sharing one path keep distinct identities; an unowned environment resolves no folder; v2 records still work')
+  } finally { rmSync(home3, { recursive: true, force: true }) }
+}
+
 console.log('\n' + pass + ' checks passed')

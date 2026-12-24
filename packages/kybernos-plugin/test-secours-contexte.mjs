@@ -2,7 +2,7 @@
 // the interior of the selected span, then the engine retries the summary.
 //   node packages/kybernos-plugin/test-secours-contexte.mjs
 import {
-  PLANCHER, couperContenu, estDepassement, installerSecoursContexte, raboterSelection,
+  CODE_RESUME_TROP_GRAND, PLANCHER, couperContenu, estDepassement, installerSecoursContexte, raboterSelection,
 } from './secours-contexte.mjs'
 
 let failed = 0
@@ -67,6 +67,13 @@ console.log('the 413 family is recognised, other failures are not')
   check('the canonical code', estDepassement({ code: 'CONTEXT_WINDOW_EXCEEDED' }) === true)
   check('the provider text alone', estDepassement({ message: '413 "payload_too_large"' }) === true)
   check('a wrapped failure code', estDepassement({ failure: { code: 'CONTEXT_WINDOW_EXCEEDED' } }) === true)
+  check('the 0.4 preflight code', CODE_RESUME_TROP_GRAND === 'COMPACTION_SUMMARY_TOO_LARGE'
+    && estDepassement({ code: 'COMPACTION_SUMMARY_TOO_LARGE' }) === true)
+  check('the 0.4 preflight code when wrapped', estDepassement({ failure: { code: 'COMPACTION_SUMMARY_TOO_LARGE' } }) === true)
+  check('the 0.4 preflight failure with its context-window message', estDepassement({
+    code: 'COMPACTION_SUMMARY_TOO_LARGE',
+    message: 'summarization input of about 3000 tokens leaves fewer than 16384 output tokens in the 65536-token context window of openai-codex/gpt-6.3-astra',
+  }) === true)
   check('another failure is left to the engine', estDepassement({ code: 'RATE_LIMIT', message: '429' }) === false)
   check('nothing at all', estDepassement(null) === false)
 }
@@ -122,6 +129,18 @@ console.log('the listener recovers a 413 summary and delegates anything else')
   let nextCalled = 0
   const got = listener(payload, () => { nextCalled += 1; return 'next' })
   check('a 413 is answered with a durable change and a retry', got === true && nextCalled === 0)
+  const f4 = fakeSession([{ kind: 'user' }, { kind: 'tool', size: 20000 }, { kind: 'user' }])
+  let next4 = 0
+  const got4 = listener({
+    session: f4.session,
+    sourceEventSeqs: [...f4.nodes],
+    error: {
+      code: 'COMPACTION_SUMMARY_TOO_LARGE',
+      message: 'summarization input leaves fewer than 16384 output tokens in the 65536-token context window',
+    },
+  }, () => { next4 += 1; return 'next' })
+  check('the 0.4 summary-too-large failure is shrunk and retried', got4 === true && next4 === 0
+    && f4.appends.some((a) => a.type === 'compaction/prune'))
   let next2 = 0
   const other = listener({ session: f.session, sourceEventSeqs: [...f.nodes], error: { code: 'RATE_LIMIT' } }, () => { next2 += 1; return 'next' })
   check('another failure goes to the engine unchanged', other === 'next' && next2 === 1)

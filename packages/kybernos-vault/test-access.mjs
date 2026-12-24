@@ -196,6 +196,23 @@ console.log('who is calling: the host reads the engine\'s own data')
   writeFileSync(join(home, 'storages', 'workspace.json'), JSON.stringify({ tables: { workspaces: { w1: { title: 'Shop', sessionIds: ['session-' + uuid] }, w2: { title: 'Other', sessionIds: [] } } } }))
   ok('the active teams of a session, both file formats and both file names', JSON.stringify(activeTeams(home, 'session-' + uuid)) === '["sales"]' && JSON.stringify(activeTeams(home, uuid)) === '["sales"]' && JSON.stringify(activeTeams(home, 'legacy-1')) === '["ops"]' && activeTeams(home, 'nobody').length === 0)
   ok('the workspace of a session, and a team\'s name', workspaceOf(home, 'session-' + uuid) === 'w1' && workspaceOf(home, 'nobody') === null && teamNameOf(home, 'sales') === 'Sales team' && teamNameOf(home, 'ops') === 'ops')
+  const sharedSession = 'session-shared-by-two'
+  const ambiguousHome = tmp()
+  mkdirSync(join(ambiguousHome, 'storages'), { recursive: true })
+  writeFileSync(join(ambiguousHome, 'storages', 'workspace.json'), JSON.stringify({ tables: { workspaces: {
+    w1: { title: 'Shop', sessionIds: [sharedSession] },
+    w2: { title: 'Other', sessionIds: [sharedSession] }
+  } } }))
+  const ambiguousCaller = createCallerResolver({ ctx: { get: () => undefined }, home: ambiguousHome, vias: new Map(), env: {} })({ agent: { id: sharedSession } })
+  const savedWho = who
+  who = ambiguousCaller
+  const ambiguousList = await call(TOOLS.list, {})
+  who = savedWho
+  const ambiguousGrant = allows(w1, ambiguousCaller)
+  ok('a session claimed by two workspaces gets neither workspace grant (never the first owner)',
+    workspaceOf(ambiguousHome, sharedSession) === null && ambiguousCaller.workspace === null && !ambiguousGrant.ok &&
+    ambiguousGrant.code === 'not_allowed_in_workspace' && !ambiguousList.value.entries.some((e) => e.id === w1.id),
+    { workspace: ambiguousCaller.workspace, grant: ambiguousGrant, entries: ambiguousList.value.entries.map((e) => e.name) })
   ok('where a message came from, by its request id', viaOfRpc('kb-door-x') === 'door' && viaOfRpc('kb-tg-x') === 'messaging' && viaOfRpc('kb-task-x') === 'automation' && viaOfRpc('abc') === 'direct' && viaOfRpc(undefined) === null)
   ok('a cloud computer is told by the platform\'s environment only', onCloudComputer({ KYBERNOS_COMPUTER_ID: 'c1' }) && onCloudComputer({ KYBERNOS_POOL_SLOT: '3' }) && !onCloudComputer({}))
   const sessions = new Map([['session-' + uuid, { header: {} }], ['child-1', { header: { parentSession: 'session-' + uuid } }], ['plain', { header: {} }]])

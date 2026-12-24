@@ -35,6 +35,15 @@ export function contactsDoor (service) {
     const on = r.db.modules().some((m) => m.id === id && m.state === 'active')
     return on ? { db: r.db, id: known.db } : null
   }
+  /** Where the base stands for a writer: `on`, `archived` (the person put the app away), `off` (its CRM module is turned off), `missing` (never made, or deleted for good) or `unreadable`. */
+  const state = () => {
+    const known = readBusiness(paths().business)
+    if (!isUlid(known.db)) return 'missing'
+    const r = service.byId(known.db)
+    if (!r.ok) return r.code === 'unknown_db' ? 'missing' : 'unreadable'
+    if (r.db.info().archived !== null) return 'archived'
+    return linked() === null ? 'off' : 'on'
+  }
   const write = (fn, id) => {
     const b = linked(id)
     if (b === null) return fail('not_linked', 'the business base has no CRM module')
@@ -68,6 +77,14 @@ export function contactsDoor (service) {
   })
   return Object.freeze({
     activities,
+    state,
+    /** Takes the archived base back out: `{ ok, applied }`. */
+    restore () {
+      const known = readBusiness(paths().business)
+      if (!isUlid(known.db)) return fail('not_linked', 'there is no business base')
+      const r = service.unarchive(known.db)
+      return r.ok ? { ok: true, applied: r.applied === true } : fail(r.code || 'failed', r.message || 'the base could not be restored')
+    },
     /** Makes sure the business base exists and has the CRM module: `{ ok, db, installed }`. A copy of the base is kept before the module goes in. */
     link ({ lang = 'en', by = 'crm' } = {}) {
       const p = paths()

@@ -214,10 +214,22 @@ await ok('attempts and failed checks are carried through to the review', async (
   const stopped = await reviewProjectsFeedback({ screenComments: service.screenComments, db: BASE, attempts: 2 })
   assert.equal(stopped.action, 'stop')
   assert.equal(stopped.reason, 'manual-review-required')
-  const check = await reviewProjectsFeedback({ screenComments: service.screenComments, db: BASE, failures: ['customer-link'] })
+  const failure = { db: BASE, module: 'projects', check: 'customer-link' }
+  for (const bad of ['customer-link', { ...failure, db: OTHER_BASE }, { ...failure, module: 'crm' }]) {
+    await assert.rejects(() => reviewProjectsFeedback({ screenComments: service.screenComments, db: BASE, failures: [bad] }), /Mixed feedback scope/)
+  }
+  const check = await reviewProjectsFeedback({ screenComments: service.screenComments, db: BASE, failures: [failure] })
   assert.equal(check.reason, 'failed-check')
   assert.equal(check.area, 'customer')
   assert.equal((JSON.stringify(check).match(/"proposal"/g) ?? []).length, 1)
+})
+
+await ok('withdrawn duplicates do not count in either order', async () => {
+  const comments = [row('one'), row('two'), row('one', { undone: true })]
+  for (const batch of [comments, comments.toReversed()]) {
+    const result = await reviewProjectsFeedback({ db: BASE, screenComments: async () => ({ ok: true, comments: batch }) })
+    assert.equal(result.action, 'stop')
+  }
 })
 
 console.log('Projects feedback: ' + count + ' cases passed (base/object scope, mix rejection, redaction, one suggestion, read-only)')

@@ -37,7 +37,7 @@ export const DECISIONS_MAX = 300
 /** The turns kept per chat for « Why this model » (lot 6): the last ones, each a decision as it was taken. */
 export const TOURS_MAX = 30
 /** What one turn keeps of a decision (the « Why this model » pane reads it, nothing else). */
-const CLES_TOUR = ['routed', 'cause', 'pick', 'from', 'sig', 'via', 'raison', 'pourquoi', 'memoire', 'recette', 'task', 'team', 'role', 'budget', 'candidats', 'bar', 'filtres', 'sansCle', 'suite', 'effort', 'priveAvant', 'retour', 'membres', 'demo']
+const CLES_TOUR = ['routed', 'cause', 'pick', 'from', 'sig', 'via', 'raison', 'pourquoi', 'memoire', 'recette', 'task', 'team', 'role', 'budget', 'candidats', 'bar', 'filtres', 'sansCle', 'suite', 'effort', 'priveAvant', 'retour', 'membres', 'demo', 'parentModel']
 export const tourDe = (patch, at) => {
   const t = { at }
   for (const k of CLES_TOUR) if (patch[k] !== undefined) t[k] = patch[k]
@@ -712,6 +712,16 @@ export function createChatRouting (io) {
     } finally { enCours.delete(id) }
   }
 
+  /** The model the parent chat runs on, as its agent says (`provider/model`), or null when it cannot be read. */
+  const modeleDuParent = (agent) => {
+    try {
+      const h = agent.session.header
+      const parent = h !== null && typeof h === 'object' && typeof h.parentSession === 'string' ? h.parentSession : ''
+      const pa = parent !== '' && agent.ctx && agent.ctx.agents && typeof agent.ctx.agents.get === 'function' ? agent.ctx.agents.get(parent) : undefined
+      const pm = pa && pa.model && typeof pa.model.current === 'function' ? pa.model.current() : null
+      return pm !== null && pm !== undefined && typeof pm.provider === 'string' ? pm.provider + '/' + pm.model : null
+    } catch (e) { return null }
+  }
   /** Is this child (a subagent, a team member) a task Auto Mode routes? Only when it runs on the model its parent gave it (a route a team's role
    *  or the Lead named on purpose is kept), and when its parent chat is on Auto Mode or « Tasks » says Auto Mode. */
   const tacheAuto = (agent, payload) => {
@@ -726,10 +736,8 @@ export function createChatRouting (io) {
       // The model the child got: the parent's own (inherited) is routed; another one was named on purpose and stays.
       const sel = payload.modelSelection
       if (sel === null || sel === undefined) return false
-      const pa = parent !== '' && agent.ctx && agent.ctx.agents && typeof agent.ctx.agents.get === 'function' ? agent.ctx.agents.get(parent) : undefined
-      const pm = pa && pa.model && typeof pa.model.current === 'function' ? pa.model.current() : null
       // The parent's model: as its agent says, else the pick Auto Mode gave it. Not known: the child keeps its model (any doubt keeps it).
-      const pc = pm !== null && pm !== undefined && typeof pm.provider === 'string' ? pm.provider + '/' + pm.model : (dp && typeof dp.pick === 'string' ? dp.pick : null)
+      const pc = modeleDuParent(agent) || (dp && typeof dp.pick === 'string' ? dp.pick : null)
       return pc !== null && pc === sel.provider + '/' + sel.model
     } catch (e) { return false }
   }
@@ -776,13 +784,20 @@ export function createChatRouting (io) {
         if (tacheAuto(agent, payload)) return onPreStepTache(payload, next, agent, id)
         // A plain delegation (a subagent the chat spawned) keeps the model it was given: the chat's own choice holds for its
         // children. Routing it on the first step put five free-model subagents on a paid model and spent the 5 h budget (owner, 2026-12-09).
-        if (io.decisions()[id] === undefined) memoire(id, { routed: false, cause: 'delegation' })
+        // Started on another model than its chat's (the chat named it, or a preset): the record says that, not « Same as main chat » (R23-84).
+        if (io.decisions()[id] === undefined) {
+          const sien = payload.modelSelection ? payload.modelSelection.provider + '/' + payload.modelSelection.model : null
+          const parentModel = modeleDuParent(agent)
+          memoire(id, sien !== null && parentModel !== null && sien !== parentModel ? { routed: false, cause: 'given', from: sien, parentModel } : { routed: false, cause: 'delegation' })
+        }
         return next()
       }
       // The armed demo (lot 6): this new chat plays it, whatever Auto Mode says. It calls no model and is never routed.
-      if (io.decisions()[id] === undefined) {
+      // « Auto Mode » confirmed in the picker leaves a note on the empty chat (reprendre): no decision yet, so still a new chat.
+      const dejaLa = io.decisions()[id]
+      if (dejaLa === undefined || (dejaLa.routed === undefined && dejaLa.demo === undefined)) {
         const demo = demoPourPremierMessage(texteDesMessages(payload.messages))
-        if (demo !== null) { memoire(id, { demo }); log('routing: ' + id + ' plays the demo ' + demo.scenario); return next() }
+        if (demo !== null) { memoire(id, { demo, adopter: undefined }); log('routing: ' + id + ' plays the demo ' + demo.scenario); return next() }
       }
       const reg = reglages()
       if (enCours.has(id)) return next()
@@ -870,7 +885,7 @@ export function createChatRouting (io) {
     // A job's notice or a goal's round is no request of the person; a picture alone says nothing to read.
     if (perso.length === 0) return next()
     const ancien = rec !== undefined && rec !== null ? rec : {}
-    if (sel === null || sel === undefined || ancien.cause === 'delegation') return next()
+    if (sel === null || sel === undefined || ancien.cause === 'delegation' || ancien.cause === 'given') return next()
     const courant = sel.provider + '/' + sel.model
     const effortIci = sel.reasoningEffort ?? null
     const reprise = ancien.adopter === true
@@ -992,6 +1007,7 @@ export function createChatRouting (io) {
     try {
       const courant = agent.model.current()
       const failed = courant ? courant.provider + '/' + courant.model : rec.pick
+      if (payload.signal?.aborted || (payload.config?.model && payload.config.provider + '/' + payload.config.model !== failed)) return downstream
       io.note(failed, { etat: 'bascule', code, message: payload.failure && typeof payload.failure.message === 'string' ? payload.failure.message.slice(0, 300) : '' })
       const tried = Array.isArray(rec.tried) ? rec.tried.concat([failed]) : [failed]
       // The account's own budget refused the call (Kybernos Cloud: « budget_held », or « insufficient_quota » when the call's worst case
@@ -1014,6 +1030,8 @@ export function createChatRouting (io) {
       const gratuits = compte && prix !== null ? [...prix.entries()].filter(([, p]) => p === 0).map(([c]) => c) : []
       const candidats = (rec.chain || []).concat(gratuits.filter((c) => (rec.chain || []).indexOf(c) < 0))
       const refusees = await clesRefusees()
+      const selected = agent.model.current()
+      if (payload.signal?.aborted || (selected && selected.provider + '/' + selected.model !== failed)) return downstream
       const suite = io.sains(candidats.filter((c) => !refusees.has(c.slice(0, c.indexOf('/'))) && tried.indexOf(c) < 0 && !(enPanne && c.slice(0, c.indexOf('/')) === route) && !(compte && c.slice(0, c.indexOf('/')) === route && !moinsCher(c))))
       const to = suite[0]
       if (to === undefined) { memoire(id, { tried, notice: { from: failed, to: null, code, at: now() } }); return downstream }

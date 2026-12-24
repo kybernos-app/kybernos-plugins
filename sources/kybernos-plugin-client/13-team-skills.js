@@ -811,10 +811,10 @@
       [18, kbe('Creations', 'Créations'), 4, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path fill=\"#9555ee\" d=\"M36 3l29 16v34L36 69 7 53V19Z\"></path><path fill=\"#6444cd\" d=\"M36 36l29-17v34L36 69Z\"></path><path fill=\"#ca89fa\" d=\"M7 19L36 3l29 16-29 17Z\"></path><path fill=\"#fff\" d=\"M33 8l4 9 10 3-10 4-4 9-4-9-9-4 9-3Z\"></path></svg>"],
       [4, "CRM", 3, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><circle cx=\"47\" cy=\"22\" r=\"11\" fill=\"#ffb43c\"></circle><rect x=\"30\" y=\"36\" width=\"34\" height=\"23\" rx=\"11.5\" fill=\"#ff7641\"></rect><circle cx=\"24\" cy=\"24\" r=\"13\" fill=\"#f84776\"></circle><path d=\"M5 56a19 19 0 0 1 38 0v5H12a7 7 0 0 1-7-5\" fill=\"#dc317d\"></path><path d=\"M37 38a19 19 0 0 1 6 14v7h-3a12 12 0 0 1-3-21\" fill=\"#a32474\"></path></svg>"],
       [7, "Growth Marketing", 3, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path d=\"M6 57V38L27 17v19L6 57\" fill=\"#39dace\"></path><path d=\"M6 57h22l22-22H28\" fill=\"#079788\"></path><path d=\"M24 59L55 28\" stroke=\"#19be92\" stroke-width=\"14\" stroke-linecap=\"round\"></path><path d=\"M32 10h31v31Z\" fill=\"#12bc93\"></path><path d=\"M42 20l10 10-12 12-10-10\" fill=\"#007b72\"></path></svg>"],
-      [12, "AI Teams", 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><circle cx=\"17\" cy=\"45\" r=\"10\" fill=\"#0bc6ab\"></circle><rect x=\"3\" y=\"56\" width=\"28\" height=\"10\" rx=\"5\" fill=\"#0bc6ab\"></rect><circle cx=\"55\" cy=\"45\" r=\"10\" fill=\"#3869ef\"></circle><rect x=\"41\" y=\"56\" width=\"28\" height=\"10\" rx=\"5\" fill=\"#3869ef\"></rect><circle cx=\"36\" cy=\"19\" r=\"10\" fill=\"#9042ab\"></circle><rect x=\"22\" y=\"30\" width=\"28\" height=\"10\" rx=\"5\" fill=\"#9042ab\"></rect><path fill=\"#ffb132\" d=\"M56 3l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z\"></path></svg>"],
-      [13, "Automations", 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><rect x=\"6\" y=\"12\" width=\"41\" height=\"17\" rx=\"8\" fill=\"#3869ef\"></rect><rect x=\"25\" y=\"43\" width=\"41\" height=\"17\" rx=\"8\" fill=\"#0bc6ab\"></rect><path fill=\"#ffb132\" d=\"M40 4L15 41h17L28 68l29-39H39Z\"></path><path fill=\"#f68132\" d=\"M32 41l25-12H32Z\"></path></svg>"],
-      [14, "Skills", 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path fill=\"#9042ab\" d=\"M36 3l10 19 21 5-15 16 3 23-19-10-20 10 4-23L4 27l22-5Z\"></path><path fill=\"#fc6180\" d=\"M4 27l32 9 31-9-21-5L36 3 26 22Z\"></path><path fill=\"#ffb132\" d=\"M36 36l19 30-3-23 15-16Z\"></path></svg>"],
-      [15, "Connectors", 6, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><g transform=\"rotate(45 36 36)\"><rect x=\"18\" y=\"5\" width=\"36\" height=\"28\" rx=\"13\" fill=\"#3869ef\"></rect><rect x=\"18\" y=\"39\" width=\"36\" height=\"28\" rx=\"13\" fill=\"#0bc6ab\"></rect><rect x=\"26\" y=\"27\" width=\"6\" height=\"18\" rx=\"3\" fill=\"#263aa6\"></rect><rect x=\"40\" y=\"27\" width=\"6\" height=\"18\" rx=\"3\" fill=\"#263aa6\"></rect></g></svg>"],
+      [12, kbe('AI Agent Teams', 'Équipes d’agents IA'), 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><circle cx=\"17\" cy=\"45\" r=\"10\" fill=\"#0bc6ab\"></circle><rect x=\"3\" y=\"56\" width=\"28\" height=\"10\" rx=\"5\" fill=\"#0bc6ab\"></rect><circle cx=\"55\" cy=\"45\" r=\"10\" fill=\"#3869ef\"></circle><rect x=\"41\" y=\"56\" width=\"28\" height=\"10\" rx=\"5\" fill=\"#3869ef\"></rect><circle cx=\"36\" cy=\"19\" r=\"10\" fill=\"#9042ab\"></circle><rect x=\"22\" y=\"30\" width=\"28\" height=\"10\" rx=\"5\" fill=\"#9042ab\"></rect><path fill=\"#ffb132\" d=\"M56 3l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z\"></path></svg>"],
+      [13, kbe('Automations', 'Automatisations'), 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><rect x=\"6\" y=\"12\" width=\"41\" height=\"17\" rx=\"8\" fill=\"#3869ef\"></rect><rect x=\"25\" y=\"43\" width=\"41\" height=\"17\" rx=\"8\" fill=\"#0bc6ab\"></rect><path fill=\"#ffb132\" d=\"M40 4L15 41h17L28 68l29-39H39Z\"></path><path fill=\"#f68132\" d=\"M32 41l25-12H32Z\"></path></svg>"],
+      [14, kbe('Skills', 'Compétences'), 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path fill=\"#9042ab\" d=\"M36 3l10 19 21 5-15 16 3 23-19-10-20 10 4-23L4 27l22-5Z\"></path><path fill=\"#fc6180\" d=\"M4 27l32 9 31-9-21-5L36 3 26 22Z\"></path><path fill=\"#ffb132\" d=\"M36 36l19 30-3-23 15-16Z\"></path></svg>"],
+      [15, 'Apps', 6, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><g transform=\"rotate(45 36 36)\"><rect x=\"18\" y=\"5\" width=\"36\" height=\"28\" rx=\"13\" fill=\"#3869ef\"></rect><rect x=\"18\" y=\"39\" width=\"36\" height=\"28\" rx=\"13\" fill=\"#0bc6ab\"></rect><rect x=\"26\" y=\"27\" width=\"6\" height=\"18\" rx=\"3\" fill=\"#263aa6\"></rect><rect x=\"40\" y=\"27\" width=\"6\" height=\"18\" rx=\"3\" fill=\"#263aa6\"></rect></g></svg>"],
       [16, "App Studio", 6, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><rect x=\"6\" y=\"8\" width=\"60\" height=\"56\" rx=\"8\" fill=\"#9042ab\"></rect><rect x=\"6\" y=\"8\" width=\"60\" height=\"15\" rx=\"6\" fill=\"#fc6180\"></rect><circle cx=\"15\" cy=\"15\" r=\"2\" fill=\"#fff\"></circle><circle cx=\"22\" cy=\"15\" r=\"2\" fill=\"#fff\"></circle><rect x=\"14\" y=\"29\" width=\"15\" height=\"28\" rx=\"3\" fill=\"#fff\"></rect><rect x=\"35\" y=\"29\" width=\"23\" height=\"11\" rx=\"3\" fill=\"#ffb132\"></rect><rect x=\"35\" y=\"46\" width=\"23\" height=\"11\" rx=\"3\" fill=\"#0bc6ab\"></rect></svg>"]
     ]
     // <kb-launcher-tiles>
@@ -860,6 +860,8 @@
       return api
     })()
     // </kb-launcher-tiles>
+    /** What Kaby is asked when an app of this computer does not answer. */
+    const kbLauncherRestart = (name, url) => kbe('Start the ' + name + ' app again: its server on this computer no longer answers at ' + url + '. Find its folder and start it' + (name === 'Growth Marketing' ? ' in simulation mode' : '') + '. Send or publish nothing.', 'Redémarre l’application ' + name + ' : son serveur, sur cet ordinateur, ne répond plus à ' + url + '. Trouve son dossier et démarre-la' + (name === 'Growth Marketing' ? ' en mode simulation' : '') + '. N’envoie et ne publie rien.')
     const kbLauncherPin = (a) => ['CRM', 'Growth Marketing'].includes(a.title) && !!kbPinnedSafeUrl(a.url)
     const kbLauncherCss = `
 .khla{height:100%;width:100%;min-height:0;overflow:auto;container-type:inline-size;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit}
@@ -891,7 +893,7 @@
     let kbHome = null
     const kbHomeLoad = () => (kbHome !== null ? Promise.resolve(kbHome) : Promise.all([import('/kybernos-technique/launcher/home.js'), import('/kybernos-technique/launcher/demos.js')]).then(([m, d]) => (kbHome = { Home: m.makeHome({ React, kbe }), Demo: d.makeDemo({ React, kbe, Kaby: KbKabyMode, tokens: kbPinTokens }), DEMOS: d.DEMOS, demoSrc: d.demoSrc })))
     const kbSvgSrc = (svg) => 'data:image/svg+xml,' + encodeURIComponent(svg)
-    const KbLauncher = () => {
+    const KbLauncher = (runtime) => {
       const pins = useKbPinnedApps()
       const [home, setHome] = React.useState(kbHome === null ? 'loading' : 'ready')
       const [list, setList] = React.useState(false)
@@ -911,23 +913,23 @@
       }, [demo])
       const [down, offline] = React.useState(false)
       const [tiles, setTiles] = React.useState(kbLauncherTiles.list)
-      const [empty, setEmpty] = React.useState([])
+      const [empty, setEmpty] = React.useState({}) // a plugin's tile that has nothing to open: false (to create) or 'archived'
       React.useEffect(() => { setTiles(kbLauncherTiles.list()); return kbLauncherTiles.subscribe(() => setTiles(kbLauncherTiles.list())) }, [])
       React.useEffect(() => {
         let on = true
-        void Promise.all(tiles.map(async (t) => { try { return t.ready !== null && (await t.ready()) === false ? t.id : null } catch (e) { return null } })).then((ids) => { if (on) setEmpty(ids.filter((id) => id !== null)) })
+        void Promise.all(tiles.map(async (t) => { try { return t.ready === null ? null : await t.ready() } catch (e) { return null } })).then((all) => { if (on) setEmpty(Object.fromEntries(tiles.map((t, i) => [t.id, all[i]]).filter((x) => x[1] === false || x[1] === 'archived'))) })
         return () => { on = false }
       }, [tiles])
       const tags = [kbe('All','Tout'), kbe('Favorites','Favoris'), 'Web & commerce', kbe('Sales','Ventes'), kbe('Creation','Création'), kbe('AI','IA'), kbe('Customization','Personnalisation')]
       const routes = {17:'kaby-docs',9:'studio',18:'artifacts',12:'gallery',13:'tasks',14:'skills',15:'connectors'}
       const pin = name => pins.find(a => kbLauncherPin(a) && a.title === name)
       const studio = kbe('Help me create an app, change an existing app or create a view. Ask which one, then show a preview before any change.', 'Kaby, aide-moi à créer une app, modifier une app ou créer une vue. Demande-moi laquelle, puis utilise le constructeur de mes Tables ou, pour une app web indépendante, la compétence webapp-brief. Propose un aperçu avant toute modification.')
-      const restart = kbe('Start the Growth Marketing app again: its server on this computer no longer answers at http://127.0.0.1:4321. Find its folder, start it in simulation mode, and send or publish nothing.', 'Redémarre l’application Growth Marketing : son serveur, sur cet ordinateur, ne répond plus à http://127.0.0.1:4321. Trouve son dossier, démarre-la en mode simulation, et n’envoie ni ne publie rien.')
+      const restart = kbLauncherRestart('Growth Marketing', 'http://127.0.0.1:4321')
       const stopped = (name) => (name === 'Growth Marketing'
         ? kbe('This app runs on its own server, on this computer, and that server is stopped. Start it, then retry.','Cette application a son propre serveur, sur cet ordinateur, et il est arrêté. Démarre-le, puis réessaie.')
         : kbe('This app is not in your menu yet. Add its address with “Add app”, under the title ' + name + '.','Cette application n’est pas encore dans ton menu. Ajoute son adresse avec « Ajouter une app », sous le titre ' + name + '.'))
       const status = (i,name) => {
-        if (typeof i === 'string') return empty.includes(i) ? kbe('To create','À créer') : ''
+        if (typeof i === 'string') return empty[i] === 'archived' ? kbe('Archived', 'Rangé') : empty[i] === false ? kbe('To create','À créer') : ''
         if (i === 7 && !pin(name)) return kbe('To connect','À brancher')
         if (i === 4 || i === 7) return !pin(name) || (i === 7 && down) ? kbe('Unavailable','Indisponible') : ''
         return ''
@@ -962,7 +964,7 @@
       const chat = typeof window.__KB_OPEN__?.chat === 'function' ? (text) => window.__KB_OPEN__.chat(text) : null
       // The modules that are not built yet: mock-ups to click through, apart from what works (launcher/demos.js).
       const demos = home === 'ready' ? kbHome.DEMOS : []
-      if (demo !== null && home === 'ready') return h('div',{className:'khh','data-kb-pw-full':''},h(kbHome.Demo,{ id: demo, open: showDemo, close: () => showDemo(null) }))
+      if (demo !== null && home === 'ready') return h('div',{className:'khh','data-kb-pw-full':''},h(kbHome.Demo,{ runtime, sessions: sessionsSvc, workspace: uiWorkspaceSvc, id: demo, open: showDemo, close: () => showDemo(null) }))
       if (!item && !list && home !== 'none') {
         const placed = all.map((card) => {
           const label = status(card[0],card[1])
@@ -1149,6 +1151,13 @@
                 reply(true, {}, null)
                 return
               }
+              if (action === 'crm:askKaby') {
+                // a chat opens with the request in its message box: the person reads it and sends it
+                const text = String(payload.text || '').slice(0, 2000)
+                if (crmFrameRef.current !== true || text.trim() === '') { reply(false, null, 'unknown_action'); return }
+                reply(kbStartChatText(text) !== false, {}, 'unavailable')
+                return
+              }
               if (action.indexOf('db:') === 0) {
                 if (crmFrameRef.current !== true) { reply(false, null, 'unknown_action'); return }
                 const q = (o) => { const u = new URLSearchParams(); for (const k of Object.keys(o)) if (typeof o[k] === 'string' && o[k] !== '') u.set(k, o[k]); return u.toString() }
@@ -1189,7 +1198,11 @@
                   return
                 } else { reply(false, null, 'unknown_action'); return }
               } else if (action === 'crm:load') {
-                url = '/kybernos/crm/data'; method = 'GET'
+                url = '/kybernos/crm/data?sync=0'; method = 'GET' // the records kept here at once; the page asks for the calls and e-mails next (crm:syncAssets)
+              } else if (action === 'crm:removeSamples') {
+                url = '/kybernos/crm/samples'; method = 'DELETE'
+              } else if (action === 'crm:restoreBase') {
+                url = '/kybernos/crm/restore-base'; method = 'POST'; body = {}
               } else if (action === 'crm:saveContact') {
                 if (payload.id && payload._isNew !== true) {
                   url = '/kybernos/crm/contacts/' + encodeURIComponent(String(payload.id)); method = 'PATCH'; body = payload
@@ -1238,10 +1251,20 @@
           window.addEventListener('message', onMsg)
           return () => window.removeEventListener('message', onMsg)
         }, [])
+        // An app of this computer that is stopped would show the browser's grey page: it is asked first, without credentials.
+        const [silent, setSilent] = React.useState(false)
+        React.useEffect(() => {
+          setSilent(false)
+          if (!app || !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(String(safeUrl || ''))) return undefined
+          let on = true
+          fetch(safeUrl, { mode: 'no-cors', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(4000) }).then(() => {}, () => { if (on) setSilent(true) })
+          return () => { on = false }
+        }, [safeUrl, reloadKey])
         if (!app || !safeUrl) {
           return h('div', { style: { padding: '32px', opacity: 0.75, fontSize: '14px' } }, kbe('Pinned app not found.', 'App épinglée introuvable.'))
         }
-        const domain = kbPinnedDomainOf(safeUrl)
+        const ours = kbLauncherPin(app) // a tile of the Applications page: its name says enough
+        const domain = ours ? null : kbPinnedDomainOf(safeUrl)
         const openLocalInNewTab = () => {
           try {
             if (localHtml === null) return
@@ -1256,7 +1279,7 @@
           h('div', { className: 'kb-pin-topbar' },
             h('div', { className: 'kb-pin-topbar-left' },
               h(KbHomeButton),
-              h('span', { 'aria-hidden': 'true', style: { fontSize: '14px', flexShrink: 0, display: 'inline-flex', alignItems: 'center' } }, kbPinnedIconOf(app)),
+              ours ? null : h('span', { 'aria-hidden': 'true', style: { fontSize: '14px', flexShrink: 0, display: 'inline-flex', alignItems: 'center' } }, kbPinnedIconOf(app)),
               h('span', { className: 'kb-pin-topbar-title', title: app.title }, app.title),
               domain ? h('span', { className: 'kb-pin-pill', title: safeUrl }, domain) : null),
             h('div', { className: 'kb-pin-topbar-right' },
@@ -1265,7 +1288,8 @@
                 h('button', { type: 'button', className: 'kb-pin-topbtn', 'data-kb': 'pinned-app-more', 'aria-haspopup': 'menu', 'aria-expanded': more ? 'true' : 'false', title: kbe('More actions', 'Plus d’actions'), 'aria-label': kbe('More actions', 'Plus d’actions'), onClick: () => setMore(!more) }, topIcon('more')),
                 more ? h('div', { className: 'kb-pin-menu', role: 'menu', onClick: () => setMore(false), onKeyDown: (e) => { if (e.key === 'Escape') setMore(false) } },
                   h('button', { type: 'button', role: 'menuitem', 'data-kb': 'pinned-app-reload', onClick: () => setReloadKey((k) => k + 1) }, topIcon('refresh'), kbe('Reload', 'Recharger')),
-                  isLocalRaw
+                  // the CRM lives through its frame: alone in a tab it has no records to show
+                  safeUrl === '/kybernos/apps/crm' ? null : isLocalRaw
                     ? h('button', { type: 'button', role: 'menuitem', 'data-kb': 'pinned-app-open', disabled: localHtml === null, onClick: openLocalInNewTab }, topIcon('externalLink'), kbe('Open in new tab', 'Ouvrir dans un nouvel onglet'))
                     : h('a', { href: safeUrl, target: '_blank', rel: 'noopener noreferrer', role: 'menuitem', 'data-kb': 'pinned-app-open' }, topIcon('externalLink'), kbe('Open in new tab', 'Ouvrir dans un nouvel onglet')),
                   h('button', { type: 'button', role: 'menuitem', 'data-kb': 'pinned-app-unpin', onClick: () => { void kbPinnedRemove(app.id); set({ view: 'applications', pinnedAppId: null }) } }, topIcon('x'), kbe('Unpin', 'Désépingler'))) : null))),
@@ -1284,6 +1308,12 @@
                 }), dashSlot !== null && dashSlot.w > 0 && dashSlot.h > 0
                   ? h('div', { className: 'kb-pin-dash', 'data-kb': 'pinned-app-dashboard', style: { left: dashSlot.x + 'px', top: dashSlot.y + 'px', width: dashSlot.w + 'px', height: dashSlot.h + 'px' } }, h(dashSlot.View, { preset: dashSlot.preset }))
                   : null))
+            : silent ? h('div', { className: 'kb-pin-silent', role: 'status', 'data-kb': 'pinned-app-stopped' },
+              h('b', null, app.title + kbe(' is not running', ' n’est pas démarré')),
+              h('p', null, kbe('It runs on its own, on this computer, and nothing answers at its address.', 'Cette app tourne à part, sur cet ordinateur, et rien ne répond à son adresse.')),
+              h('div', null,
+                typeof window.__KB_OPEN__?.chat === 'function' ? h('button', { type: 'button', className: 'kb-pin-btn primary', onClick: () => window.__KB_OPEN__.chat(kbLauncherRestart(app.title, safeUrl)) }, kbe('Ask Kaby to start it', 'Demander à Kaby de le démarrer')) : null,
+                h('button', { type: 'button', className: 'kb-pin-btn', onClick: () => setReloadKey((k) => k + 1) }, kbe('Try again', 'Réessayer'))))
             : h('iframe', {
               ref: frameRef,
               key: app.id + ':' + String(reloadKey),

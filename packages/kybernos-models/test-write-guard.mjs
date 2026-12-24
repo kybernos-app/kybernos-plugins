@@ -83,6 +83,8 @@ const GUARDED = [
   ['POST', '/kybernos-models/scores/list', { models: [] }],
   ['POST', '/kybernos-models/scores/sync', {}],
   ['GET', '/kybernos-models/modelsdev?force=1', undefined],
+  // It starts Claude Code to ask about the sign-in: not a read a foreign page may set off.
+  ['GET', '/kybernos-models/plan-limits', undefined],
 ]
 const READS = ['/kybernos-models/status', '/kybernos-models/annotations', '/kybernos-models/modelsdev', '/kybernos-models/providers', '/kybernos-models/providers/parked', '/kybernos-models/logo', '/kybernos-models/scores', '/kybernos-models/scores/status']
 

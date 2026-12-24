@@ -40,7 +40,7 @@
       "CONNECTEURS PERSONNALISÉS"
     ],
     "kybernos-adaptive-ui": "pending",
-    "kybernos-dashboards": ["Aujourd’hui", "Hier"],
+    "kybernos-dashboards": [],
     "kybernos-db": [],
     "kybernos-door": [],
     "kybernos-flow": [],

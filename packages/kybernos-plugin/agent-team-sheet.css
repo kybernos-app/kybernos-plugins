@@ -522,7 +522,7 @@
 .kb9m *,.kb9m *::before,.kb9m *::after{box-sizing:border-box}
 .kb9m{font-size:14px;line-height:22px;color:var(--dsw-alias-label-primary)}
 :where(.kb9m) button{font:inherit;color:inherit}
-.kb9m .nav{align-self:start;position:sticky;top:0}
+.kb9m .nav{align-self:start;position:sticky;top:0;max-height:calc(100dvh - 90px);overflow-y:auto;scrollbar-width:thin}
 .kb9m .nav button>svg{flex:none;width:16px;height:16px}
 .kb9m .main{min-width:0}
 .kb9m .main.kb8-te-pane{display:block}

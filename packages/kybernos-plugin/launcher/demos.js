@@ -34,6 +34,11 @@ const worn = (tokens) => 'main>header>:is(h1,.back,.cbt),aside>.brand,aside .foo
   Object.entries(tokens).filter(([k, v]) => /^[\w-]+$/.test(k) && /^[#\w(),.%/ -]+$/.test(v)).map(([k, v]) => '--' + k + ':' + v + '!important;').join('') + (tokens.accent ? '--accent-soft:color-mix(in srgb,var(--accent) 12%,transparent)!important' : '') + '}.k[data-t=Sombre] :is(.rw,.fxl,.th9,.edl,.qv){background:var(--surface-2)}'
 /** The whole document of a mock-up, for the `srcdoc` of its frame. */
 export async function demoPage (id, dark, tokens = {}) {
+  // Projects owns its view renderer. Do not mount the legacy demo runtime alongside it.
+  if (id === 'projects') {
+    const body = await text('projects.html')
+    return `<!doctype html><html lang="fr" data-theme="${dark ? 'dark' : 'light'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="${POLICY}">${body}${FRAME_AGENT}</body></html>`
+  }
   shared ??= Promise.all([text('demo.css'), text('demo.js')])
   let parts
   try { parts = await shared } catch (e) { shared = null; throw e }
@@ -44,25 +49,184 @@ export async function demoPage (id, dark, tokens = {}) {
 const isDark = () => document.body.hasAttribute('data-ds-dark-theme')
 const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '') // the name of a page holds no accent
 
+// One ephemeral stock per launcher. No names, prices, orders or business records cross the frame.
+export function demoStock () {
+  const stock = new Map()
+  return function connect (port) {
+    let last = 0, reversible = null, ready = false
+    port.onmessage = ({ data }) => {
+      const { seq, op, lines } = data ?? {}
+      const reply = ok => port.postMessage({ seq, ok, stock: Object.fromEntries(stock) })
+      if (!Number.isSafeInteger(seq) || seq !== last + 1) return reply(false)
+      last = seq
+      if (op === 'void') {
+        if (!reversible || reversible.seq !== data.sale) return reply(false)
+        for (const [ref, q] of reversible.items) stock.set(ref, stock.get(ref) + q)
+        reversible = null
+        return reply(true)
+      }
+      if (!Array.isArray(lines) || !lines.length || lines.length > 50) return reply(false)
+      const items = new Map()
+      for (const row of lines) {
+        const { ref, q } = row ?? {}
+        if (typeof ref !== 'string' || !/^FC-[A-Z]{3}-\d{2}$/.test(ref) || !Number.isSafeInteger(q) || q < (op === 'init' ? 0 : 1) || q > 10000) return reply(false)
+        items.set(ref, (items.get(ref) ?? 0) + q)
+      }
+      if (op === 'init' && seq === 1 && items.size === lines.length) {
+        if (!stock.size) for (const [ref, q] of items) stock.set(ref, q)
+        ready = items.size === stock.size && [...items.keys()].every(ref => stock.has(ref))
+        return reply(ready)
+      } else if (op === 'sell' && ready) {
+        for (const [ref, q] of items) if (!stock.has(ref) || q > stock.get(ref)) return reply(false)
+        for (const [ref, q] of items) stock.set(ref, stock.get(ref) - q)
+        reversible = { seq, items }
+      } else return reply(false)
+      reply(true)
+    }
+  }
+}
+
+// The sandbox may identify the displayed project, never a Session or a recipient.
+const projectTitles = new Map([['pri', 'Collection de printemps'], ['mar', 'Boutique rue du Marché'], ['noe', 'Retours de Noël'], ['ang', 'Fiches en anglais']])
+export const projectLabel = id => projectTitles.get(id) || (typeof id === 'string' && /^p\d{13}$/.test(id) ? id : null)
+const activeThreads = new Map()
+export async function projectSession (sessions, ws, project, storage) {
+  if (!projectLabel(project) || !ws?.workspaceId || !Array.isArray(ws.sessionIds)) throw Error('project')
+  const key = 'kb.project.private.v1:' + JSON.stringify([ws.workspaceId, project])
+  const acquire = async () => {
+    const id = storage.getItem(key)
+    if (id && ws.sessionIds.includes(id) && sessions.list.getSnapshot().byId[id]) return id
+    const result = await sessions.create({ workspaceId: ws.workspaceId })
+    const sid = typeof result === 'string' ? result : (result?.ok === true ? result.value : result)?.sessionId
+    if (!sid || typeof sid !== 'string') throw Error('creation')
+    storage.setItem(key, sid)
+    return sid
+  }
+  if (!activeThreads.has(key)) activeThreads.set(key, acquire().finally(() => activeThreads.delete(key)))
+  return activeThreads.get(key)
+}
+
 export function makeDemo ({ React, kbe: say, Kaby = null, tokens = () => ({}) }) {
+  const connect = demoStock()
   const kbe = (en, fr) => say(en, fr)
   const h = React.createElement
+  const Thread = ({ project, runtime, sessions, workspace, dismiss }) => {
+    const [ref, setRef] = React.useState(null)
+    const [status, setStatus] = React.useState('idle')
+    const held = React.useRef(null)
+    const alive = React.useRef(true)
+    const title = projectLabel(project)
+    React.useEffect(() => {
+      alive.current = true
+      return () => { alive.current = false; held.current?.release() }
+    }, [])
+    const connectChat = async () => {
+      if (held.current || status === 'loading') return
+      setStatus('loading')
+      try {
+        if (!runtime?.SessionProvider || !runtime.renderSlot || !sessions?.retain) throw Error('runtime')
+        const items = workspace.workspaces.list.getSnapshot().items
+        const current = workspace.sessions.list.getSnapshot().current
+        const ws = items.find(w => w.sessionIds?.includes(current)) || (items.length === 1 ? items[0] : null)
+        if (!ws) { setStatus('folder'); return }
+        const sid = await projectSession(sessions, ws, project, localStorage)
+        if (!alive.current || held.current) return
+        const reference = sessions.retain(sid, { source: 'sidebarChat', facets: { conversation: true } })
+        held.current = reference
+        setRef({ reference, sid })
+      } catch { if (alive.current) setStatus('failed') }
+    }
+    const addContext = (onlyEmpty = false) => {
+      try {
+        const shell = sessions.scope(ref.sid).get('conversation').input.shell(ref.sid)
+        const text = shell.draftSnapshot.text
+        if (typeof text !== 'string') throw Error('draft')
+        const prefix = kbe('Sample project: ', 'Projet fictif : ') + title + '\n'
+        if (!text.startsWith(prefix) && (!onlyEmpty || !text)) shell.actions.setDraft(prefix + text)
+        setStatus('ready')
+      } catch { if (!onlyEmpty) setStatus('context') }
+    }
+    React.useEffect(() => {
+      if (ref && sessions.list.getSnapshot().byId[ref.sid]?.blank) addContext(true)
+    }, [ref])
+    const loading = status === 'loading'
+    const note = status === 'folder' ? kbe('Open a chat in the intended workspace first.', 'Ouvre d’abord un chat dans le dossier souhaité.') : status === 'failed' ? kbe('Could not open this conversation.', 'Impossible d’ouvrir cette conversation.') : kbe('Real chat, saved in your workspace. The sample team has no access.', 'Vrai chat enregistré dans ton espace. L’équipe fictive n’y a pas accès.')
+    return h('section', { 'data-kb': 'project-thread', 'aria-label': title, style: { display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden', position: 'absolute', inset: '0 0 0 auto', width: 'min(100%, 560px)', zIndex: 5, background: 'var(--dsw-alias-bg-base, Canvas)', color: 'var(--dsw-alias-text-primary, CanvasText)', boxShadow: '0 6px 36px #0002' } },
+      h('style', null, `
+        [data-kb="project-thread"] :is([data-kb="ncs"],[data-kb="newchat"]){display:none!important}
+        [data-kb="project-thread"] .kb-thread-head{display:flex;align-items:center;padding:14px;gap:12px;flex-wrap:wrap;border-bottom:1px solid color-mix(in srgb,currentColor 14%,transparent)}
+        [data-kb="project-thread"] .kb-thread-head strong{flex:1 1 190px;overflow-wrap:anywhere}
+        [data-kb="project-thread"] .kb-thread-head button{width:auto!important;min-height:36px;padding:6px 10px;border-radius:9px;color:inherit;background:color-mix(in srgb,currentColor 7%,transparent);cursor:pointer}
+        [data-kb="project-thread"] .kb-thread-head button:hover{background:color-mix(in srgb,currentColor 13%,transparent)}
+        .khh-demo:has(>[data-kb="project-thread"])>header .khh-tag{white-space:nowrap}
+        .khh-demo:has(>[data-kb="project-thread"])>header p{display:none}
+        @media(max-width:480px){[data-kb="project-thread"] .kb-thread-head strong{flex-basis:100%}}
+        @media(min-width:1440px){.khh-demo:has(>[data-kb="project-thread"])>:is(iframe,header){width:calc(100% - 560px)!important}}
+      `),
+      h('div', { className: 'kb-thread-head' },
+        h('strong', null, title + kbe(' · Private', ' · Privé')),
+        ref ? h('button', { type: 'button', onClick: () => addContext() }, kbe('Insert project', 'Insérer le projet')) : null,
+        h('button', { type: 'button', onClick: dismiss }, kbe('Close', 'Fermer'))),
+      status === 'context' ? h('p', { role: 'alert' }, kbe('Composer not ready.', 'Saisie indisponible.')) : null,
+      !ref ? h('div', { style: { margin: 'auto', padding: '24px', textAlign: 'center', maxWidth: 350 } }, h('p', { role: 'status', style: { marginBottom: 18 } }, note), h('button', { type: 'button', className: 'kb-ask', disabled: loading, onClick: connectChat }, loading ? '…' : kbe('Open private chat', 'Ouvrir le chat privé'))) :
+        h('div', { 'data-sidebar-chat': '', style: { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' } }, h(runtime.SessionProvider, { session: ref.reference }, runtime.renderSlot('main.kybernos-project-chat', {}))))
+  }
   /** One mock-up over the whole page, always under the line that says what it is. */
-  return function KbDemo ({ id, close, open }) {
+  return function KbDemo ({ id, close, open, runtime, sessions, workspace }) {
+    const [project, select] = React.useState(null)
+    const [thread, show] = React.useState(false)
+    const active = id === 'projects' && projectLabel(project)
     const [doc, setDoc] = React.useState(null)
     const frame = React.useRef(null)
+    const stockPort = React.useRef(null)
+    const loaded = (event) => {
+      const target = event.currentTarget.contentWindow
+      target?.postMessage({ kbWear: { dark: isDark(), css: worn(tokens()) } }, '*')
+      if (!target || (id !== 'shop' && id !== 'pos')) return
+      stockPort.current?.close()
+      const { port1, port2 } = new MessageChannel()
+      stockPort.current = port1
+      connect(port1)
+      target.postMessage({ kbStock: true }, '*', [port2])
+    }
     const demo = DEMOS.find((d) => d.id === id)
     React.useEffect(() => {
       let on = true
-      setDoc(null)
+      let pending = null
+      setDoc(null); select(null); show(false)
       demoPage(id, isDark(), tokens()).then((t) => { if (on) setDoc(t) }, () => { if (on) setDoc('') })
       const go = (e) => {
-        if (e.source !== frame.current?.contentWindow || typeof e.data?.kbDemo !== 'string') return
+        if (!frame.current || e.source !== frame.current.contentWindow) return
+        if (id === 'projects' && e.data?.kbView === true && e.ports?.length === 1) {
+          const port = e.ports[0]
+          const { table, text, local } = e.data
+          const reply = result => { port.postMessage(result); port.close() }
+          if (pending) return reply({ ok: false, error: 'busy' })
+          if (!['Projets', 'Tâches'].includes(table) || typeof text !== 'string' || !text.trim() || text.length > 700) return reply({ ok: false, error: 'invalid' })
+          const controller = new AbortController()
+          pending = controller
+          const timer = setTimeout(() => controller.abort(), 30000)
+          fetch('/kybernos/project/view', {
+            method: 'POST', credentials: 'same-origin', signal: controller.signal,
+            headers: { 'content-type': 'application/json' }, body: JSON.stringify({ table, text, local: local === true })
+          }).then(r => [401, 403].includes(r.status) ? { error: 'denied' } : r.json()).then(result => {
+            if (on) reply(result.ok === true ? { patch: result.patch, local: result.local === true } : { error: result.error || 'failed' })
+          }).catch(() => { if (on) reply({ error: 'failed' }) })
+            .finally(() => { clearTimeout(timer); pending = null; port.close() })
+          return
+        }
+        if (id === 'projects' && Object.hasOwn(e.data || {}, 'kbProject')) {
+          const pid = e.data.kbProject
+          select(projectLabel(pid) ? pid : null)
+          show(e.data.chat === true)
+          return
+        }
+        if (typeof e.data?.kbDemo !== 'string') return
         const to = DEMOS.find((d) => (d.page ?? plain(d.fr)) === e.data.kbDemo)
         if (to) open(to.id); else if (e.data.kbDemo === 'Main') close()
       }
       window.addEventListener('message', go)
-      return () => { on = false; window.removeEventListener('message', go) }
+      return () => { on = false; pending?.abort(); window.removeEventListener('message', go) }
     }, [id])
     // The theme can change while the mock-up is open, or arrive after it: what the person was doing in it stays.
     React.useEffect(() => {
@@ -71,15 +235,15 @@ export function makeDemo ({ React, kbe: say, Kaby = null, tokens = () => ({}) })
       const wear = () => el.contentWindow?.postMessage({ kbWear: { dark: isDark(), css: worn(tokens()) } }, '*')
       const watch = new MutationObserver(wear)
       for (const root of [document.documentElement, document.body, document.head]) watch.observe(root, root === document.head ? { childList: true } : { attributes: true, attributeFilter: ['class', 'style', 'data-ds-dark-theme', 'data-kb-theme', 'data-kbth-brand'] })
-      el.addEventListener('load', wear)
-      return () => { watch.disconnect(); el.removeEventListener('load', wear) }
+      return () => { stockPort.current?.close(); watch.disconnect() }
     }, [doc])
     const name = kbe(demo.en, demo.fr)
     return h('section', { className: 'khh-demo', 'aria-label': name },
       h('header', null, h('button', { type: 'button', className: 'kb-home', 'data-kb': 'module-home', autoFocus: true, title: kbe('Home: all the applications', 'Home : toutes les applications'), 'aria-label': kbe('Home: all the applications', 'Home : toutes les applications'), onClick: close }, h('svg', { width: 18, height: 18, viewBox: '0 0 18 18', fill: 'currentColor', 'aria-hidden': 'true' }, [3, 9, 15].flatMap((y) => [3, 9, 15].map((x) => h('circle', { key: x + '-' + y, cx: x, cy: y, r: 1.9 }))))), h('h1', { className: 'kb6-title' }, name), h('span', { className: 'khh-tag' }, kbe('Mock-up', 'Maquette')),
-        h('p', null, kbe('This module is not built yet. The figures are invented and nothing is saved.', 'Ce module n’est pas encore développé. Les chiffres sont inventés et rien n’est enregistré.')), h('span', { className: 'khh-gap' }),
-        Kaby && doc ? h(Kaby, { id: 'demo:' + id, title: kbe('Mock-up: ' + demo.en, 'Maquette : ' + demo.fr), target: frame }) : null),
+        h('p', null, active ? kbe('Sample project. Private chats are saved.', 'Projet fictif. Les discussions privées sont enregistrées.') : kbe('This module is not built yet. The figures are invented and nothing is saved.', 'Ce module n’est pas encore développé. Les chiffres sont inventés et rien n’est enregistré.')), h('span', { className: 'khh-gap' }),
+        active ? h('button', { type: 'button', className: 'kb-ask', onClick: () => show(true) }, kbe('Ask Kaby', 'Demander à Kaby')) : Kaby && doc ? h(Kaby, { id: 'demo:' + id, title: kbe('Mock-up: ' + demo.en, 'Maquette : ' + demo.fr), target: frame }) : null),
       doc === '' ? h('p', { className: 'khh-note', role: 'alert' }, kbe('The mock-up could not be read. Go back and try again.', 'La maquette n’a pas pu être lue. Reviens en arrière et réessaie.'))
-        : doc === null ? null : h('iframe', { ref: frame, title: name, sandbox: 'allow-scripts', srcDoc: doc }))
+        : doc === null ? null : h('iframe', { ref: frame, title: name, sandbox: 'allow-scripts', onLoad: loaded, srcDoc: doc }),
+      active && thread ? h(Thread, { key: project, project, runtime, sessions, workspace, dismiss: () => show(false) }) : null)
   }
 }

@@ -731,6 +731,143 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       if (Array.isArray(raw.vis) === true) { out.vis = raw.vis.filter((x) => typeof x === 'string').slice(0, 80); if (raw.visMode === 'hidden') out.visMode = 'hidden' }
       return out
     }
+    // Automation catalogue: presentation, reusable conditions and portable layouts.
+    const avModes = ['columns', 'calendar', 'cards', 'list']
+    const avFields = ['trigger', 'state', 'success', 'sessions']
+    const avSorts = ['name', 'sessions', 'recent']
+    const avOps = { name: ['contains', 'not'], team: ['contains', 'not'], trigger: ['contains', 'not'], sessions: ['>', '=', '<'], active: ['yes', 'no'], failed: ['yes', 'no'], favorite: ['yes', 'no'] }
+    const avOrder = s => [{ sort: s.sort, dir: s.dir }, ...(s.thenBy || [])]
+    const avValidOrder = list => Array.isArray(list) && list.length > 0 && list.length <= 3 && list.every(x => x && avSorts.includes(x.sort) && ['asc', 'desc'].includes(x.dir)) && new Set(list.map(x => x.sort)).size === list.length
+    const avLayout = s => ({ viewMode: s.viewMode, sort: s.sort, dir: s.dir, thenBy: (s.thenBy || []).map(({ sort, dir }) => ({ sort, dir })), hidden: (s.hidden || []).slice() })
+    const avValidLayout = s => !!s && avModes.includes(s.viewMode) && (!s.thenBy || Array.isArray(s.thenBy)) && avValidOrder(avOrder(s)) && (s.hidden === undefined || (Array.isArray(s.hidden) && s.hidden.length <= avFields.length && s.hidden.every(x => avFields.includes(x))))
+    const avConditions = s => ({ types: (s.types || []).filter(t => ['active', 'attention'].includes(t)), fav: s.fav === true, logic: s.logic === 'or' ? 'or' : 'and', rules: s.rules || [] })
+    const avValidConditions = s => !!s && Array.isArray(s.types) && s.types.every(t => typeof t === 'string') && (s.rules === undefined || (Array.isArray(s.rules) && s.rules.length <= 8 && s.rules.every(g => g && ['and', 'or'].includes(g.logic) && Array.isArray(g.rows) && g.rows.length && g.rows.length <= 10 && g.rows.every(r => r && Object.hasOwn(avOps, r.field) && avOps[r.field].includes(r.op) && typeof r.value === 'string' && r.value.length <= 120))))
+    const avMatches = (a, s, favorite) => {
+      const test = r => {
+        const x = r.field === 'favorite' ? favorite : a[r.field]
+        if (r.op === 'yes' || r.op === 'no') return Boolean(x) === (r.op === 'yes')
+        if (!r.value.trim()) return true
+        if (r.field === 'sessions') return r.op === '>' ? x > Number(r.value) : r.op === '<' ? x < Number(r.value) : x === Number(r.value)
+        return kbNorm(x).includes(kbNorm(r.value.trim())) === (r.op === 'contains')
+      }
+      const groups = (s.rules || []).map(g => ({ logic: g.logic, rows: g.rows.filter(r => ['yes', 'no'].includes(r.op) || r.value.trim()) })).filter(g => g.rows.length)
+      return !groups.length || groups[s.logic === 'or' ? 'some' : 'every'](g => g.rows[g.logic === 'or' ? 'some' : 'every'](test))
+    }
+    const avRead = kind => {
+      try {
+        const d = JSON.parse(localStorage.getItem('kybernos.bar.v2.automations.' + kind))
+        if (d && Array.isArray(d.items)) return { start: d.start, items: d.items.filter(i => i && typeof i.name === 'string' && (kind === 'views' ? avValidLayout(i.value) && (!i.value.filters || avValidConditions(i.value.filters)) : avValidConditions(i.value))) }
+      } catch (e) { /* private browsing */ }
+      return { items: [], start: null }
+    }
+    const avInitial = saved => {
+      const d = avRead('views')
+      const initial = d.items.find(i => i.name === d.start)
+      const clean = { ...saved, ...avConditions({}), query: '' }
+      return initial ? { ...clean, ...avLayout(initial.value), ...avConditions(initial.value.filters || {}), dirTouched: true } : clean
+    }
+    // Never transmit a task, a title, search text, condition values or the default preference.
+    const avShare = s => JSON.stringify({ schema: 'kybernos.automations.layout/1', layout: avLayout(s) }, null, 2)
+    const avImport = text => {
+      if (text.length > 4096) return null
+      try {
+        const d = JSON.parse(text)
+        if (d.schema === 'kybernos.automations.layout/1' && avValidLayout(d.layout)) return avLayout(d.layout)
+      } catch (e) { /* invalid document */ }
+      return null
+    }
+    const AvPanel = ({ kind, state: s, update, close, options, shown, total }) => {
+      const views = kind === 'views'
+      const [data, setData] = React.useState(() => avRead(kind))
+      const [name, setName] = React.useState('')
+      const [include, setInclude] = React.useState(false)
+      const [start, setStart] = React.useState(false)
+      const [error, setError] = React.useState('')
+      const [share, setShare] = React.useState(null)
+      const t = id => kbt('av.' + id)
+      const fields = { name: kbt('kbui.name'), team: t('team'), active: t('active'), failed: t('failed'), favorite: t('favorite') }
+      for (const id of avFields) fields[id] = kbt('tasks.col.' + id)
+      const btn = (label, click, icon, cls = '') => h('button', { type: 'button', className: 'av-btn ' + cls, onClick: click, title: label, 'aria-label': label }, icon ? Icon(icon, 15) : label)
+      const check = (label, value, set) => h('label', { className: 'av-check' }, h('input', { type: 'checkbox', checked: value, onChange: e => set(e.target.checked) }), label)
+      const select = (label, values, value, set, text) => h('select', { 'aria-label': label, value, onChange: e => set(e.target.value) }, values.map(v => h('option', { key: v, value: v }, text(v))))
+      const line = (...children) => h('div', { className: 'av-line' }, ...children)
+      const head = label => h('strong', { className: 'av-head' }, label)
+      const store = next => {
+        try {
+          localStorage.setItem('kybernos.bar.v2.automations.' + kind, JSON.stringify(next))
+          setData(next); setError(''); setName(''); setStart(false); setInclude(false)
+        } catch (e) { setError(kbt('tb.save.error')) }
+      }
+      const save = () => {
+        const title = name.trim()
+        if (!title || data.items.some(i => i.name === title)) return setError(t('unique'))
+        const value = views ? avLayout(s) : avConditions(s)
+        if (views && include) value.filters = avConditions(s)
+        store({ start: views && start ? title : data.start, items: [{ name: title, value }, ...data.items] })
+      }
+      const load = v => {
+        update(views ? { ...avLayout(v), ...(v.filters ? avConditions(v.filters) : {}) } : avConditions(v))
+        close()
+      }
+      const order = avOrder(s)
+      const setOrder = ([first, ...thenBy]) => update({ ...first, thenBy })
+      const change = (a, i, v) => a.map((x, j) => i === j ? v : x)
+      const remove = (a, i) => a.filter((_, j) => j !== i)
+      if (kind === 'order') return h('div', { className: 'av-edit' }, head(kbt('tb.sort.by')),
+        order.map(({ sort, dir }, i) => h('div', { key: i, className: 'av-line' }, String(i + 1),
+          select(kbt('tb.sort.by'), avSorts, sort, id => {
+            const other = order.findIndex(x => x.sort === id)
+            if (other !== -1) order[other] = order[i]
+            order[i] = { sort: id, dir: id === 'name' ? 'asc' : 'desc' }
+            setOrder(order)
+          }, id => id === 'name' ? fields.name : options.find(o => o.id === id).label),
+          btn(dir === 'asc' ? '↑' : '↓', () => setOrder(change(order, i, { sort, dir: dir === 'asc' ? 'desc' : 'asc' })), null),
+          i ? btn(kbt('tb.remove'), () => setOrder(remove(order, i)), 'x') : null)),
+        order.length < avSorts.length ? btn(t('addSort'), () => setOrder([...order, { sort: avSorts.find(f => !order.some(x => x.sort === f)), dir: 'desc' }])) : null,
+        h('small', null, t('priority')), btn(t('done'), close, null, 'av-primary'))
+      const rules = s.rules || []
+      const setRules = rows => update({ rules: rows.filter(g => g.rows.length) })
+      const blank = field => ({ field, op: avOps[field][0], value: field === 'sessions' ? '0' : '' })
+      const logic = (value, set) => select(t('logic'), ['and', 'or'], value || 'and', set, t)
+      const filterEditor = () => h(React.Fragment, null,
+        line(head(kbt('tb.filters') + ' · ' + shown + ' / ' + total), btn(kbt('tb.reset'), () => update(avConditions({})))),
+        check(kbt('kbui.favorites.only'), !!s.fav, fav => update({ fav })),
+        select(kbt('tb.filters'), ['all', 'active', 'attention'], s.types[0] || 'all', id => update({ types: id === 'all' ? [] : [id] }), id => kbt('tasks.filter.' + id)),
+        rules.length ? h('small', null, t('also')) : null,
+        rules.map((g, i) => {
+          const edit = patch => setRules(change(rules, i, { ...g, ...patch }))
+          return h('div', { key: i }, i ? logic(s.logic, value => update({ logic: value })) : null,
+            h('div', { className: 'av-group' }, line(head(t('group') + ' ' + (i + 1)), g.rows.length > 1 ? logic(g.logic, value => edit({ logic: value })) : null),
+              g.rows.map((r, j) => {
+                const patch = v => edit({ rows: change(g.rows, j, v) })
+                return h('div', { key: j, className: 'av-rule' },
+                  select(t('field'), Object.keys(avOps), r.field, field => patch(blank(field)), id => fields[id]),
+                  select(t('operator'), avOps[r.field], r.op, op => patch({ ...r, op }), id => id.length === 1 ? id : t(id)),
+                  btn(kbt('tb.remove'), () => edit({ rows: remove(g.rows, j) }), 'x'),
+                  !['yes', 'no'].includes(r.op) ? h('input', { 'aria-label': t('value'), type: r.field === 'sessions' ? 'number' : 'text', placeholder: t('value'), maxLength: 120, value: r.value, onChange: e => patch({ ...r, value: e.target.value.slice(0, 120) }) }) : null)
+              }), g.rows.length < 10 ? btn(t('condition'), () => edit({ rows: [...g.rows, blank('name')] })) : null))
+        }), rules.length < 8 ? btn(t('addGroup'), () => setRules([...rules, { logic: 'and', rows: [blank('name')] }])) : null)
+      const hidden = s.hidden || []
+      return h('div', { className: 'av-edit' },
+        views ? h(React.Fragment, null, head(t('fields')), h('div', { className: 'av-fields' }, avFields.map(id => h('div', { key: id }, check(fields[id], !hidden.includes(id), on => update({ hidden: on ? hidden.filter(x => x !== id) : [...hidden, id] }))))),
+          h('small', null, t('hint'))) : filterEditor(),
+        head(kbt(views ? 'tb.views.saved' : 'tb.filters.saved')),
+        data.items.map(item => h('div', { key: item.name, className: 'av-line' },
+          btn(item.name + (item.value.filters ? ' · ' + kbt('tb.filters') : ''), () => load(item.value), null, 'av-name'),
+          views ? btn(kbt('tb.default'), () => store({ ...data, start: item.name === data.start ? null : item.name }), 'star', item.name === data.start ? 'av-star' : '') : null,
+          btn(kbt('tb.remove'), () => store({ items: data.items.filter(i => i !== item), start: data.start === item.name ? null : data.start }), 'x'))),
+        h('input', { 'aria-label': kbt('kbui.name'), placeholder: kbt('kbui.name'), value: name, maxLength: 60, onChange: e => setName(e.target.value) }),
+        views ? check(t('default'), start, setStart) : null,
+        views ? check(t('include'), include, setInclude) : null,
+        line(btn(kbt('kbui.save.now'), save, null, 'av-primary'), btn(t('done'), close)),
+        views ? btn(t('share'), () => setShare(share === null ? avShare(s) : null)) : null,
+        share !== null ? h(React.Fragment, null, h('small', null, t('safe')), h('textarea', { value: share, maxLength: 4096, 'aria-label': t('share'), onFocus: e => e.target.select(), onChange: e => setShare(e.target.value) }), btn(t('import'), () => {
+          const layout = avImport(share)
+          if (!layout) return setError(t('invalid'))
+          setShare(null); setError(''); update(layout)
+        })) : null,
+        error ? h('small', { role: 'alert' }, error) : null)
+    }
     const useToolbarState = (pageId, defaults) => {
       const storageKey = 'kybernos.toolbar.' + pageId
       const base = {
@@ -747,14 +884,14 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         } catch (e) { return null }
       }, [storageKey])
       const merged = Object.assign({}, base, saved || {})
-      const pair = React.useState(merged)
+      const pair = React.useState(() => defaults && defaults.initial ? defaults.initial(merged) : merged)
       const tbState = pair[0]
       const setTbState = pair[1]
       const update = React.useCallback((patch) => {
         setTbState((prev) => {
           const next = Object.assign({}, prev, patch)
           try {
-            if (typeof localStorage !== 'undefined' && localStorage !== null) localStorage.setItem(storageKey, JSON.stringify(next))
+            if (typeof localStorage !== 'undefined' && localStorage !== null) localStorage.setItem(storageKey, JSON.stringify(defaults && defaults.initial ? { viewMode: next.viewMode, sort: next.sort, dir: next.dir, dirTouched: next.dirTouched } : next))
           } catch (e) { /* quota ou mode privé */ }
           return next
         })
@@ -780,6 +917,42 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     //   list), total, shown, showFav:false, hideView:true, onAdd, addLabel, trailing,
     //   page:true (the bar has a row of its own under the header: the tools at the left, the search open, the actions at the right), viewSwitch and tools (a page's own view switch and
     //   buttons, where the bar draws its own: the saved views of a table)
+    // Only the four catalogue pages opt in. Never persist search terms in presets.
+    const KbBarPresets = ({ scope, kind, current, apply, close, valid }) => {
+      const key = 'kybernos.bar.v2.' + scope + '.' + kind
+      const [data, setData] = React.useState(() => {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(key))
+          if (parsed && Array.isArray(parsed.items) && parsed.items.every(i => i && typeof i.name === 'string' && valid(i.value))) return parsed
+        } catch (e) { /* storage disabled */ }
+        return { items: [], start: null }
+      })
+      const [name, setName] = React.useState('')
+      const [error, setError] = React.useState(false)
+      const store = next => {
+        try { localStorage.setItem(key, JSON.stringify(next)); setData(next); setError(false); setName('') }
+        catch (e) { setError(true) }
+      }
+      React.useEffect(() => {
+        if (kind !== 'views' || !data.start) return
+        const initial = data.items.find(i => i.name === data.start)
+        if (initial) apply(initial.value, true)
+      }, [key])
+      const title = kbt(kind === 'views' ? 'tb.views.saved' : 'tb.filters.saved')
+      return h('div', { className: 'kb-bar-presets' },
+        h('div', { className: 'kb6-tb-pophead' }, title),
+        data.items.map(item => h('div', { className: 'kb-catalog-line', key: item.name },
+          h('button', { type: 'button', className: 'kb6-tb-popitem', onClick: () => { apply(item.value); close() } }, item.name),
+          kind === 'views' ? h('button', { type: 'button', className: 'kb6-tb-ghost', title: kbt('tb.default'), 'aria-label': kbt('tb.default') + ': ' + item.name, 'aria-pressed': item.name === data.start, onClick: () => store({ ...data, start: item.name === data.start ? null : item.name }) }, Icon('star', 15)) : null,
+          h('button', { type: 'button', className: 'kb6-tb-ghost', title: kbt('tb.remove'), 'aria-label': kbt('tb.remove') + ': ' + item.name, onClick: () => store({ items: data.items.filter(i => i !== item), start: data.start === item.name ? null : data.start }) }, Icon('x', 14)))),
+        h('form', { className: 'kb-catalog-line', onSubmit: e => {
+          e.preventDefault()
+          if (!name.trim() || !valid(current)) return
+          store({ ...data, items: [{ name: name.trim(), value: current }, ...data.items.filter(i => i.name !== name.trim())] })
+        } }, h('input', { value: name, maxLength: 60, placeholder: kbt('kbui.name'), 'aria-label': title, onChange: e => setName(e.target.value) }),
+        h('button', { type: 'submit', className: 'kb6-tb-ghost', disabled: !name.trim(), title: kbt('kbui.save.now'), 'aria-label': kbt('kbui.save.now') }, Icon('plus', 16))),
+        error ? h('div', { role: 'alert' }, kbt('tb.save.error')) : null)
+    }
     const KbToolbar = (props) => {
       const st = (props.state !== null && typeof props.state === 'object') ? props.state : {}
       const upd = typeof props.onUpdate === 'function' ? props.onUpdate : (() => {})
@@ -801,7 +974,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       // `hideSort`: a page whose views are not an ordered list (the Automations board) has no sort to offer.
       // `viewLabels`: the switch shows the name of each view beside its icon (a three-way choice is not guessed from icons).
       const hideSort = props.hideSort === true
-      const viewLabels = props.viewLabels === true
+      const viewLabels = props.viewLabels === true || !!props.barScope
       const sortOptions = Array.isArray(props.sortOptions) === true ? props.sortOptions : []
       const facets = (props.facets !== null && typeof props.facets === 'object') ? props.facets : {}
       const menuPair = React.useState(null)
@@ -870,7 +1043,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           h('span', null, kbt('tb.filters')),
           (filterCount > 0 ? h('button', { type: 'button', className: 'kb6-tb-reset', onClick: () => upd(groups.length > 0 ? { types: [], period: 'all', groups: {} } : { types: [], period: 'all' }) }, Icon('rotate-ccw', 11), kbt('tb.reset')) : null)))
         if (hasTypeFacet === true) {
-          menuKids.push(h('div', { key: 'ftl', className: 'kb6-tb-facetlabel' }, typeof facets.type.label === 'string' && facets.type.label !== '' ? facets.type.label : kbt('tb.type')))
+          if (!props.barScope || facets.type.label) menuKids.push(h('div', { key: 'ftl', className: 'kb6-tb-facetlabel' }, typeof facets.type.label === 'string' && facets.type.label !== '' ? facets.type.label : kbt('tb.type')))
           for (const o of facets.type.options) menuKids.push(popItem(o.id, o.label, types.indexOf(o.id) >= 0, () => toggleType(o.id), o.count))
         }
         for (const g of groups) {
@@ -888,16 +1061,53 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         }
         menuKids.push(h('div', { key: 's1', className: 'kb6-tb-popsep' }))
       }
-      if (sortOptions.length > 0 && hideSort !== true) {
+      if (!props.barScope && sortOptions.length > 0 && hideSort !== true) {
         menuKids.push(h('div', { key: 'sh', className: 'kb6-tb-pophead' }, kbt('tb.sort.by')))
         for (const o of sortOptions) menuKids.push(popItem('s:' + o.id, o.label, sort === o.id, () => pickSort(o.id)))
         menuKids.push(h('div', { key: 's2', className: 'kb6-tb-popsep' }))
       }
-      if (hideSort !== true) {
+      if (!props.barScope && hideSort !== true) {
         menuKids.push(h('div', { key: 'dh', className: 'kb6-tb-pophead' }, kbt('kbui.sort') + ' \u2192'))
         menuKids.push(h('div', { key: 'db', className: 'kb6-tb-segwrap' },
           segBtn('da', kbt('tb.dir.asc'), dir === 'asc', () => { upd({ dir: 'asc' }) }),
           segBtn('dd', kbt('tb.dir.desc'), dir === 'desc', () => { upd({ dir: 'desc' }) })))
+      }
+      const viewButtons = (hideView === true ? null : h('div', { className: 'kb6-tb-viewgrp', role: 'group', 'aria-label': kbt('tb.view') },
+              viewIds.map((id) => h('button', { type: 'button', key: id, className: 'kb6-tb-vbtn' + (viewMode === id ? ' on' : '') + (viewLabels === true ? ' lab' : ''), 'data-kb': 'view-' + id, 'aria-label': viewLabel(id), 'aria-pressed': viewMode === id ? 'true' : 'false', title: viewLabel(id), onClick: () => upd({ viewMode: id }) }, viewIcon(id), (viewLabels === true ? h('span', { className: 'kb6-tb-vlab' }, viewLabel(id)) : null)))))
+      if (props.barScope) {
+        const scope = props.barScope
+        const close = () => setMenu(null)
+        const glyph = path => h('svg', { width: 17, height: 17, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }, h('path', { d: path }))
+        const pilot = props.automationViews === true
+        const control = (key, title, icon, text, children) => h('div', { className: 'kb6-tb-mwrap', 'data-kb': key },
+          h('button', { type: 'button', className: 'kb-bar-trigger', title, 'aria-label': title, 'aria-expanded': menu === key, onClick: () => setMenu(menu === key ? null : key) }, icon, text),
+          h('div', { className: 'kb6-tb-pop wide kb-bar-panel', hidden: menu !== key }, pilot ? (menu === key ? h(AvPanel, { kind: key === 'view-settings' ? 'views' : key === 'order-control' ? 'order' : 'filters', state: st, update: upd, options: sortOptions, close, shown: props.shown, total: props.total }) : null) : children))
+        const presets = (kind, current, valid, apply) => h(KbBarPresets, { key: scope + kind, scope, kind, current, valid, apply, close })
+        const currentSort = sortOptions.find(o => o.id === sort) || sortOptions[0]
+        const sortLabel = currentSort && currentSort.id === 'name' ? kbt('kbui.name') : currentSort && currentSort.label
+        const direction = kbt(dir === 'asc' ? 'tb.dir.desc' : 'tb.dir.asc')
+        const count = filterCount + (showFav && fav ? 1 : 0) + (pilot ? (st.rules || []).reduce((n, g) => n + g.rows.filter(r => ['yes', 'no'].includes(r.op) || r.value.trim()).length, 0) : 0)
+        return h('div', { className: 'kb6-toolbar page kb-bar', 'data-kb': 'toolbar', 'data-bar': scope, ref: wrapRef },
+          h('div', { className: 'kb6-tb-row' },
+            props.trailing ? h('div', { className: 'kb6-tb-trailing' }, props.trailing) : null,
+            h('div', { className: 'kb6-tb-tools' },
+              !hideView ? h('div', { className: 'kb-catalog-line' }, viewButtons,
+                control('view-settings', kbt('tb.views.saved'), Icon('settings', 16), null,
+                  presets('views', { viewMode, sort, dir }, v => v && viewIds.includes(v.viewMode), (v, opening) => {
+                    const patch = { viewMode: v.viewMode }
+                    if (opening) Object.assign(patch, { query: '', types: [], fav: false })
+                    if (sortOptions.some(o => o.id === v.sort)) Object.assign(patch, { sort: v.sort, dir: v.dir === 'asc' ? 'asc' : 'desc' })
+                    upd(patch)
+                  }))) : null,
+              showFilters || showFav ? control('filter-control', kbt('tb.filters'), glyph('M3 6h18M6 12h12M10 18h4'),
+                h(React.Fragment, null, h('span', { className: 'kb-bar-label' }, kbt('tb.filters')), count ? h('b', null, String(count)) : null),
+                [showFav ? popItem('fav', kbt('kbui.favorites.only'), fav, () => upd({ fav: !fav })) : null, ...menuKids,
+                  presets('filters', { types, fav }, v => v && Array.isArray(v.types) && v.types.every(t => typeof t === 'string'), v => { upd({ types: v.types, fav: showFav && v.fav === true }); close() })]) : null,
+              !hideSort && currentSort ? h('div', { className: 'kb-catalog-line kb-bar-order' },
+                control('order-control', kbt('tb.sort.by') + ': ' + sortLabel, h('span', null, sortLabel, pilot && st.thenBy && st.thenBy.length ? ' +' + st.thenBy.length : ''), glyph('m7 10 5 5 5-5'),
+                  sortOptions.map(o => popItem(o.id, o.label, o.id === sort, () => { pickSort(o.id); close() }))),
+                h('button', { type: 'button', className: 'kb-bar-trigger', 'data-kb': 'direction', title: direction, 'aria-label': direction, onClick: () => upd({ dir: dir === 'asc' ? 'desc' : 'asc' }) }, glyph(dir === 'asc' ? 'M12 20V4m-7 7 7-7 7 7' : 'M12 4v16m-7-7 7 7 7-7'))) : null,
+              h('label', { className: 'kb-bar-search' }, Icon('search', 16), h('input', { type: 'search', value: query, onChange: e => upd({ query: e.target.value }), placeholder: kbt('tb.search.toggle') + '…', 'aria-label': props.searchPlaceholder || kbt('tb.search.toggle') })))))
       }
       return h('div', { className: 'kb6-toolbar' + (page === true ? ' page' : ''), 'data-kb': 'toolbar', ref: wrapRef },
         h('div', { className: 'kb6-tb-row' },
@@ -910,8 +1120,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               (searchShown === true && (pinned !== true || query.length > 0) ? h('button', { type: 'button', className: 'kb6-tb-clear', 'aria-label': query.length > 0 ? kbt('tb.clear.search') : kbt('tb.search.toggle'), title: query.length > 0 ? kbt('tb.clear.search') : kbt('tb.search.toggle'), onClick: () => { if (query.length > 0) upd({ query: '' }); else setSearchOpen(false) } }, Icon('x', 12)) : null)),
             (showFav === true ? h('button', { type: 'button', 'data-kb': 'toggle-favorites', className: 'kb6-tb-ghost' + (fav === true ? ' on' : ''), title: fav === true ? kbt('kbui.showall') : kbt('kbui.favorites.only'), 'aria-label': kbt('kbui.toggle.favorites'), 'aria-pressed': fav === true ? 'true' : 'false', onClick: () => upd({ fav: !(fav === true) }) }, Icon('star', 17)) : null),
             props.viewSwitch || null,
-            (hideView === true ? null : h('div', { className: 'kb6-tb-viewgrp', role: 'group', 'aria-label': kbt('tb.view') },
-              viewIds.map((id) => h('button', { type: 'button', key: id, className: 'kb6-tb-vbtn' + (viewMode === id ? ' on' : '') + (viewLabels === true ? ' lab' : ''), 'data-kb': 'view-' + id, 'aria-label': viewLabel(id), 'aria-pressed': viewMode === id ? 'true' : 'false', title: viewLabel(id), onClick: () => upd({ viewMode: id }) }, viewIcon(id), (viewLabels === true ? h('span', { className: 'kb6-tb-vlab' }, viewLabel(id)) : null))))),
+            viewButtons,
             (hasMenu === true ? h('div', { className: 'kb6-tb-mwrap', 'data-kb': 'order-control' },
               h('button', { type: 'button', className: 'kb6-tb-ghost' + (menu === 'main' ? ' open' : ''), 'aria-label': kbt('tb.menu.aria'), title: kbt('tb.menu.aria'), 'aria-expanded': menu === 'main' ? 'true' : 'false', 'aria-haspopup': 'menu', onClick: () => setMenu(menu === 'main' ? null : 'main') },
                 Icon('sliders-horizontal', 17),
@@ -977,8 +1186,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               h('span', { style: { fontSize: '14px', fontWeight: 600, color: 'var(--dsw-alias-label-primary)' } }, kbe('A spokesperson', 'Un porte-parole')),
               h('span', { className: 'kb8-parent' }, kbe('Answers your clients on the phone and your website. See how it will be set.', 'Répond à tes clients au téléphone et sur ton site. Vois comment il se réglera.'))),
             h('span', { className: 'kb8-soon' }, kbe('Preview', 'Aperçu'))),
-          item('upload', 'upload', kbt('kbui.upload.manifest'), kbt('kbui.file.machine'), null, true),
-          item('github', 'gitBranch', kbt('kbui.import.github'), kbt('kbui.from.repourl'), null, true),
           item('market', 'store', kbt('kbui.hire.kyber'), kbt('kbui.kybers.built'), () => call(p.onMarket))) : null))
     }
     const KbPager = (props) => (props.pages <= 1 ? null : h('div', { className: 'kb6-pager' },

@@ -34,9 +34,8 @@ const seat = `document.querySelector('[data-kb="model-seat"]')`
 const menu = `document.querySelector('.kbmsl-v5')`
 const pane = `document.querySelector('[data-kb="model-seat-auto-pane"]')`
 const visible = (js) => ev(`(() => { const e = ${js}; if (!e) return false; const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 10 && r.height > 10 && s.visibility !== 'hidden' && s.display !== 'none' })()`)
-const reload = async () => { await ev('location.reload(), 1'); await sleep(1800); await waitFor(page, `!!${seat}`, 20000) }
+const reload = async () => { await ev('location.reload(), 1'); await sleep(6000); if (!(await ev(`!!${seat}`))) await chooseWorkspace(page); await waitFor(page, `!!${seat}`, 20000) }
 const openSeat = async () => { if (!(await ev(`!!${menu}`))) await click(seat, 'seat'); await waitFor(page, `!!document.querySelector('.kbmsl-v5 .model')`, 15000); await waitFor(page, `!!document.querySelector('[data-kb="model-seat-auto-bar"]')`, 8000) }
-const autoOn = () => ev(`${menu}?.dataset.autoEnabled === 'true'`)
 const why = `document.querySelector('[data-kb="why-pane"]')`
 const bar = `document.querySelector('[data-kb="demo-bar"]')`
 const answered = (n) => `document.querySelectorAll('[data-kb="demo-bar"]').length > 0 && (document.querySelector('[data-kb="demo-bar"]').innerText.indexOf('step ${n}/') >= 0 || document.querySelector('[data-kb="demo-bar"]').innerText.indexOf('étape ${n}/') >= 0)`
@@ -48,7 +47,8 @@ try {
   check('the demo lists three recorded scenarios', (await getJ('/kybernos-auto/demo?lang=en')).scenarios.length === 3)
   // The Auto Mode pane, its « Watch » link, a scenario.
   await openSeat()
-  await click(`document.querySelector('[data-kb="model-seat-auto-prefs"]')`, 'Auto Mode settings')
+  await click(`document.querySelector('[data-kb="model-seat-who-all"]')`, 'Auto for everything')
+  if (MOBILE) await click(`document.querySelector('[data-kb="model-seat-mobile-details"]')`, 'Auto Mode settings')
   await waitFor(page, `!!${pane}`, 8000)
   await click(`document.querySelector('[data-kb="auto-pane-watch"]')`, 'watch')
   check('« ▶ Watch Auto Mode in a chat » opens the scenarios', await waitFor(page, `document.querySelectorAll('[data-kb^="auto-pane-demo-"]').length === 3`, 8000))

@@ -1105,7 +1105,7 @@
       const msg = msgPair[0]
       const setMsg = msgPair[1]
       // Barre unifiée (recherche, facettes, tri, favoris) : même hook persistant
-      const tbAuto = useToolbarState('automations', { sort: 'name', viewMode: 'list' })
+      const tbAuto = useToolbarState('automations', { sort: 'name', viewMode: 'list', initial: avInitial })
       // Four views: Columns, Calendar, Cards and List (the old screen, still the default).
       const boardView = kbBoardView(tbAuto[0].viewMode)
       const onAutoUpdate = (patch) => {
@@ -1133,6 +1133,11 @@
       const loadErrPair = React.useState(null)
       const loadErr = loadErrPair[0]
       const setLoadErr = loadErrPair[1]
+      // What the journal of the newest run of each automation says: a run that started and then failed is « ok » in the history, and never on this page.
+      const listSumPair = React.useState(() => { const o = {}; kbRunsCache.forEach((v, k) => { o[k] = v }); return o })
+      const listSums = listSumPair[0]
+      const listRunIds = (Array.isArray(tasks) ? tasks : []).map((t) => { const r = kbRunsOf(t !== null && typeof t === 'object' ? t.history : null)[0]; return r !== undefined ? r.sessionId : null }).filter((x) => x !== null)
+      React.useEffect(() => kbRunsRead(listRunIds, (add) => listSumPair[1]((prev) => Object.assign({}, prev, add))), [listRunIds.join(',')])
       // The computer's load, for the banner: an automation held back by the cap is not a stopped scheduler.
       const machineLoadPair = React.useState(null)
       React.useEffect(() => {
@@ -1561,7 +1566,8 @@
         const cloudBad = cloudLinked === true && kbwRunBad(kbwRunLast(cloudRunsPair[0][t.cloud.computerId], t.id)) === true
         const cloudWait = cloudLinked === true && kbwPending(cloudAsksPair[0][t.cloud.computerId], t.id).length > 0
         const cloudHist = cloudLinked === true ? kbwHistoryOf(cloudRunsPair[0][t.cloud.computerId], t.id) : null
-        const failed = (last !== null && last.status === 'error') || cloudBad === true
+        const newest = kbRunsOf(t.history)[0]
+        const failed = (last !== null && last.status === 'error') || cloudBad === true || (cloudLinked !== true && newest !== undefined && newest.sessionId !== null && kbRunState(newest, listSums[newest.sessionId]) === 'failed')
         let lastLabel = kbt('tasks.no.session')
         let lastCls = ''
         if (runIds.indexOf(t.id) >= 0) { lastLabel = kbt('tasks.board.chip.running'); lastCls = 'run' }
@@ -1570,11 +1576,11 @@
         else if (t.active === false) { lastLabel = kbt('tasks.paused'); lastCls = '' }
         else if (failed) { lastLabel = kbt('tasks.failed.at').replace('{when}', kbWhenOf(last.at)); lastCls = 'fail' }
         else if (lastLine !== null && lastLine.status === 'skipped') { lastLabel = kbt(lastLine.error === 'approval required' ? 'tasks.skipped.approval' : 'tasks.skipped.at').replace('{when}', kbWhenOf(lastLine.at)); lastCls = 'fail' }
-        else if (t.lastRun !== null && t.lastRun !== undefined) { lastLabel = kbWhenOf(t.lastRun) + ' \u00b7 ok'; lastCls = 'ok' }
+        else if (t.lastRun !== null && t.lastRun !== undefined) { lastLabel = kbWhenOf(t.lastRun) + ' \u00b7 ' + kbt('tasks.list.ok'); lastCls = 'ok' }
         const parts = kbTriggerParts(t, kbt, kbBoardLocale(), kbMachineTz())
         return {
           id: t.id, name: kbCoreName(t, kbTplPick) || t.id, core: kbCoreOf(t) !== null, team: kbTaskWho(t, kbt) + (t.cloud !== null && t.cloud !== undefined && typeof t.cloud === 'object' ? ' \u00b7 ' + kbt('kbwr.row.sub').replace('{name}', () => String(t.cloud.name)) : '') + (kbtaRowMark(t) !== '' ? ' · ' + kbtaRowMark(t) : ''), trigger: parts.label, tip: parts.tip, hooked: parts.hooked, active: t.active !== false,
-          sessions: cloudHist !== null ? cloudHist.length : hist.filter((e) => e !== null && typeof e === 'object' && e.status !== 'trial' && e.status !== 'skipped').length, succ: kbRunBars(cloudHist !== null ? cloudHist : t.history), lastLabel: lastLabel, lastCls: lastCls, failed: failed === true || t.pendingFire === true, _t: t,
+          sessions: cloudHist !== null ? cloudHist.length : hist.filter((e) => e !== null && typeof e === 'object' && e.status !== 'trial' && e.status !== 'skipped').length, succ: kbRunBars(cloudHist !== null ? cloudHist : t.history, listSums), lastLabel: lastLabel, lastCls: lastCls, failed: failed === true || t.pendingFire === true, _t: t,
           weight: kbLdRowWeight(machineLoadPair[0], t, runIds.indexOf(t.id) >= 0, Date.now()),
         }
       })
@@ -1631,6 +1637,7 @@
       const autoType = autoTypesRaw.indexOf('all') >= 0 ? 'all' : (autoTypesRaw.length > 0 ? autoTypesRaw[0] : 'all')
       const autoQuery = kbNorm(String(tbAuto[0].query || '').trim())
       const filteredSorted = items.filter((a) => {
+        if (!avMatches(a, tbAuto[0], auFavOf(a))) return false
         if (tbAuto[0].fav === true && auFavOf(a) !== true) return false
         if (autoType === 'active' && a.active !== true) return false
         if (autoType === 'attention' && a.failed !== true) return false
@@ -1654,8 +1661,7 @@
         return best
       }
       // Sens EFFECTIF : sans dirTouched, le sens par défaut de la barre (desc)
-      // mettrait le tri A → Z à l'envers dès la première ouverture. Favoris
-      // d'abord (comme sur les autres pages), ensuite le critère choisi.
+      // mettrait le tri A → Z à l'envers dès la première ouverture. Les critères sont appliqués dans leur ordre explicite.
       const autoDir = (tbAuto[0].dirTouched === true)
         ? (tbAuto[0].dir === 'asc' ? 'asc' : 'desc')
         : (tbAuto[0].sort === 'name' ? 'asc' : 'desc')
@@ -1664,15 +1670,13 @@
       // liste triait A → Z.
       const tbAutoView = Object.assign({}, tbAuto[0], { dir: autoDir, viewMode: boardView })
       const filtered = filteredSorted.slice().sort((x, y) => {
-        const fx = auFavOf(x) === true ? 1 : 0
-        const fy = auFavOf(y) === true ? 1 : 0
-        if (fx !== fy) return fy - fx
-        let r = 0
-        if (tbAuto[0].sort === 'sessions') r = x.sessions - y.sessions
-        else if (tbAuto[0].sort === 'recent') r = auRecency(x) - auRecency(y)
-        else r = String(x.name).localeCompare(String(y.name), kbLocaleTag())
-        if (r === 0) r = String(x.name).localeCompare(String(y.name), kbLocaleTag())
-        return r * (autoDir === 'asc' ? 1 : -1)
+        for (const criterion of avOrder(tbAutoView)) {
+          const r = criterion.sort === 'sessions' ? x.sessions - y.sessions
+            : criterion.sort === 'recent' ? auRecency(x) - auRecency(y)
+              : String(x.name).localeCompare(String(y.name), kbLocaleTag())
+          if (r) return r * (criterion.dir === 'asc' ? 1 : -1)
+        }
+        return String(x.name).localeCompare(String(y.name), kbLocaleTag())
       })
 
       const t = (detail !== null) ? list.concat(sug).filter((x) => x === detail || x.id === detail)[0] || null : null
@@ -1958,6 +1962,7 @@
           (list.length > 0 && section === 'yours'
             ? h(KbToolbar, {
               page: true,
+              barScope: 'automations', automationViews: true,
               state: tbAutoView,
               onUpdate: onAutoUpdate,
               views: ['columns', 'calendar', 'cards', 'list'],
@@ -1989,7 +1994,7 @@
           ? (list.length === 0
             ? kbaOnboard(false)
             : h('div', { className: 'kba-card' }, h('div', { className: 'kba-empty' }, kbt('tb.empty.title'))))
-          : (boardEl !== null ? boardEl : h('div', { className: 'kba-card kba-lcard' },
+          : (boardEl !== null ? boardEl : h('div', { className: 'kba-card kba-lcard', 'data-av-hide': (tbAutoView.hidden || []).join(' '), style: { '--av-grid': ['minmax(0,1.3fr)', ...avFields.filter(id => !(tbAutoView.hidden || []).includes(id)).map(id => id === 'sessions' ? '82px' : 'minmax(0,1fr)')].join(' '), '--av-narrow': ['minmax(0,1.3fr)', ...avFields.slice(0, 2).filter(id => !(tbAutoView.hidden || []).includes(id)).map(() => 'minmax(0,1fr)')].join(' ') } },
             kbaListHead(),
             filtered.map((a, i) => h('div', { key: a.id, className: 'kba-rowline' + kbIn(i) },
               h('button', { type: 'button', className: 'kba-rowbtn', onClick: () => { setDetail(a.id); setTab('overview'); setNodeSel(null) } },

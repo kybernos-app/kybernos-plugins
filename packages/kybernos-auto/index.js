@@ -1103,6 +1103,12 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
   } })
 }
 
+// DSH 0.4 delivers all outcomes. Never turn success or user cancellation into a retry.
+const onFinishError = target => (payload, next) => {
+  if (payload?.reason?.kind !== 'error' || !payload.reason.failure || payload.signal?.aborted) return next()
+  return target.onRequestError({ ...payload, provider: payload.config?.provider, failure: payload.reason.failure }, next)
+}
+
 /** The events of Auto Mode in the chat. Each registration is guarded on its own. */
 export function mountRouting (ctx, chat) {
   // The pre-step runs OUTSIDE the other listeners (prepend): when it switches model it ends the first step with no message, and a
@@ -1111,6 +1117,7 @@ export function mountRouting (ctx, chat) {
   const hooks = [
     ['agent/pre-step', (payload, next) => chat.onPreStep(payload, next), { prepend: true }],
     ['agent/request-error', (payload, next) => chat.onRequestError(payload, next)],
+    ['agent/request-finish', onFinishError(chat)],
     ['agent/assistant-stream', (payload) => chat.onStream(payload)],
     ['llm/stream', (options, next) => chat.onLlmStream(options, next)]
   ]
@@ -1364,12 +1371,13 @@ export function monterRoutes (webServerSvc, opts = {}) {
   return { failover }
 }
 
-/** The two events of the main-session failover (failover.mjs). Each registration is guarded on its own: a DSH
+/** The events of the main-session failover (failover.mjs). Each registration is guarded on its own: a DSH
  *  that lacks one of them goes without the feature, and nothing here can stop it from starting. */
 export function mountFailover (ctx, failover) {
   const hooks = [
     // First in line: the transient failures are handed on with `next()` to the engine's own retries, the immediate ones are not.
     ['agent/request-error', (payload, next) => failover.onRequestError(payload, next), { prepend: true }],
+    ['agent/request-finish', onFinishError(failover), { prepend: true }],
     ['agent/assistant-stream', (payload) => failover.onStream(payload), undefined]
   ]
   for (const [event, handler, options] of hooks) {

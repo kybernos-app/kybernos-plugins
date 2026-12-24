@@ -640,6 +640,7 @@ window.__ModuleLoader__.load({
 .kbmem-tl{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--m-line)}
 .kbmem-tl .t{flex:1 1 240px;min-width:0;font-size:14px;overflow-wrap:anywhere}.kbmem-tl .d{font-size:12.5px;color:var(--m-cap)}
 .kbmem-btn.sm{height:30px;padding:0 12px;font-size:12.5px}
+@media (max-width:1000px){.kbmem-srow{flex-wrap:wrap}.kbmem-srow>div:first-child{flex:1 1 240px;min-width:0}}
 @media (max-width:640px){.kbmem-nrow{grid-template-columns:minmax(0,1fr) auto}.kbmem-nrow .sm{display:none}.kbmem-srow{flex-wrap:wrap}.kbmem-srow .ctl{width:100%}}
 .kbmem-chip.acc{color:var(--m-acc);background:var(--m-acc-bg);border-color:transparent}
 .kbmem-banner{display:flex;gap:12px;align-items:center;margin-bottom:14px;padding:12px 14px;border-radius:var(--m-r-md);background:var(--m-acc-bg)}

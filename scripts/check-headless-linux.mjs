@@ -18,6 +18,13 @@ import { plageDeNoeud, noeudRepond } from './lifecycle-engine.mjs'
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
+/** The engine the installer selects by default: dsh.defaultMax when present, else dsh.max. Pure. */
+export function defaultEngine (compat) {
+  const zone = compat?.dsh || {}
+  const version = zone.defaultMax ?? zone.max
+  return typeof version === 'string' && version !== '' ? version : null
+}
+
 /** The inside of the container: installs, then prints one `RESULT key value` line per fact. */
 export const INSIDE = `set -eu
 mkdir -p /opt/kybernos-plugins && tar -xf /in/src.tar -C /opt/kybernos-plugins && cd /opt/kybernos-plugins
@@ -66,7 +73,9 @@ function main () {
   const docker = spawnSync('docker', ['info', '--format', '{{.Architecture}}'], { encoding: 'utf8' })
   if (docker.status !== 0) { console.error('○ not run: no Docker daemon answers (start Docker Desktop)'); process.exit(3) }
   if (!/aarch64|arm64/.test(docker.stdout)) { console.error('○ not run: the Docker host is ' + docker.stdout.trim() + ', not arm64 (an emulated run would not prove the phone userland)'); process.exit(3) }
-  const engine = (/"max":\s*"([^"]+)"/.exec(readFileSync(join(REPO, 'dsh-compat.json'), 'utf8')) || [])[1]
+  const compat = JSON.parse(readFileSync(join(REPO, 'dsh-compat.json'), 'utf8'))
+  const engine = defaultEngine(compat)
+  if (engine === null) { console.error('dsh-compat.json has neither dsh.defaultMax nor dsh.max'); process.exit(1) }
   const dir = mkdtempSync(join(tmpdir(), 'kb-headless-linux-'))
   try {
     const tar = spawnSync('git', ['-C', REPO, 'archive', '--format=tar', '-o', join(dir, 'src.tar'), 'HEAD'], { encoding: 'utf8' })
@@ -76,7 +85,7 @@ function main () {
     const text = (run.stdout || '') + (run.stderr || '')
     if (keep) writeFileSync(keep, text)
     const facts = parseResults(text)
-    const bad = verdict(facts, engine, JSON.parse(readFileSync(join(REPO, 'dsh-compat.json'), 'utf8')).dsh.node)
+    const bad = verdict(facts, engine, compat.dsh?.node)
     console.log(Object.entries(facts).map(([k, v]) => `  ${k}: ${v}`).join('\n'))
     if (bad.length) { console.log('✗ ' + bad.join('\n✗ ')); if (run.status !== 0) console.log(text.split('\n').slice(-30).join('\n')); process.exitCode = 1 } else console.log(`✓ clean Debian arm64: installed in ${facts['install-seconds']} s, Node ${facts.node}, engine ${engine}, headless composes, ${facts.bundles} bundles, dsh web refuses the bare address`)
   } finally { rmSync(dir, { recursive: true, force: true }) }

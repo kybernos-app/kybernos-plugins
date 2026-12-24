@@ -35,9 +35,10 @@ const seat = `document.querySelector('[data-kb="model-seat"]')`
 const menu = `document.querySelector('.kbmsl-v5')`
 const pane = `document.querySelector('[data-kb="model-seat-auto-pane"]')`
 const visible = (js) => ev(`(() => { const e = ${js}; if (!e) return false; const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 10 && r.height > 10 && s.visibility !== 'hidden' && s.display !== 'none' })()`)
-const reload = async () => { await ev('location.reload(), 1'); await sleep(1800); await waitFor(page, `!!${seat}`, 20000) }
+// A chat that was never started can lose its workspace a few seconds after a reload: pick it again.
+const reload = async () => { await ev('location.reload(), 1'); await sleep(6000); if (!(await ev(`!!${seat}`))) await chooseWorkspace(page); await waitFor(page, `!!${seat}`, 20000) }
 const openSeat = async () => { if (!(await ev(`!!${menu}`))) await click(seat, 'seat'); await waitFor(page, `!!document.querySelector('.kbmsl-v5 .model')`, 15000); await waitFor(page, `!!document.querySelector('[data-kb="model-seat-auto-bar"]')`, 8000) }
-const autoOn = () => ev(`${menu}?.dataset.autoEnabled === 'true'`)
+const autoOn = () => ev(`document.querySelector('[data-kb="model-seat-who-all"]')?.getAttribute('aria-checked') === 'true'`)
 const PRIV = 'Les données de mes patients ne doivent jamais être gardées par un fournisseur.'
 const RECI = 'Pour le code, je préfère Opus qui pilote des workers DeepSeek.'
 const made = []
@@ -57,7 +58,7 @@ try {
 
   // The picker: « No data kept · ZDR » locked by the note, the tooltip quoting it.
   await reload(); await openSeat()
-  if (!(await autoOn())) { await click(`document.querySelector('[data-kb="auto-chip-toggle"]')`, 'auto row'); await sleep(600); await openSeat() }
+  if (!(await autoOn())) { await click(`document.querySelector('[data-kb="model-seat-who-all"]')`, 'Auto for everything'); await click(`document.querySelector('[data-kb="model-seat-confirm"]')`, 'confirm'); await sleep(600); await openSeat() }
   const chip = `document.querySelector('[data-kb="model-seat-chip-zdr"]')`
   check('the ZDR chip is locked by the memory', await ev(`${chip}?.dataset.locked === 'true'`) && await ev(`!!${chip}.querySelector('.lock svg')`))
   check('...its tooltip quotes the note', await ev(`(${chip}.getAttribute('title') || '').includes('Locked by your memory') && (${chip}.getAttribute('title') || '').includes(${JSON.stringify(PRIV)})`), await ev(`${chip}?.getAttribute('title')`))

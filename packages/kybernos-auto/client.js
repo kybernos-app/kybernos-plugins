@@ -100,11 +100,10 @@ window.__ModuleLoader__.load(((m) => {
     const autoIci = (etat) => etat !== null && etat.auto === true && etat.off !== true
     const nomCourt = (cle) => String(cle || '').split('/').pop()
 
-    // Two menus: the Kybernos model seat (`.kbmsl-menu`, the composer's picker since DSH alpha.4) and the engine's own
-    // menu (Model + Effort), kept for a profile where the seat is not mounted.
+    // The engine's own menu (Model + Effort), for a profile where the Kybernos model seat is not mounted. The seat draws who picks the models itself
+    // (« Who picks the models? », 2026-12-23) and only reads the state from here (`kbmsl:auto-state`).
     const menuOuvert = () => {
-      const seat = document.querySelector('.kbmsl-menu')
-      if (seat !== null && seat.getBoundingClientRect().width > 40) return seat
+      if (document.querySelector('.kbmsl-menu') !== null) return null
       const menus = [...document.querySelectorAll('[role="menu"], [class*="_menu"], .kbm-menu-list')]
       for (const m of menus) {
         const r = m.getBoundingClientRect()
@@ -112,47 +111,12 @@ window.__ModuleLoader__.load(((m) => {
       }
       return null
     }
-
-    // Where the row goes: in the seat, first line of the model list (under its search field); in the engine's menu, first child.
-    const estSeat = (menu) => menu.classList.contains('kbmsl-menu')
-    let visibilityObserver = null
-    let observedMenu = null
-    const detachMenu = () => {
-      visibilityObserver?.disconnect()
-      if (observedMenu?.classList.contains('kbmsl-v5')) {
-        delete observedMenu.dataset.autoMounted
-        delete observedMenu.dataset.autoEnabled
-      }
-      visibilityObserver = observedMenu = null
-    }
-    const placer = (menu) => {
-      const compact = estSeat(menu) && menu.classList.contains('kbmsl-v5')
-      const syncVisibility = () => { panneau.hidden = compact && menu.dataset.showAuto !== 'true' }
-      if (observedMenu !== menu) {
-        detachMenu()
-        observedMenu = menu
-        if (compact) menu.dataset.autoMounted = 'true'
-        if (compact && typeof MutationObserver !== 'undefined') {
-          visibilityObserver = new MutationObserver(syncVisibility)
-          visibilityObserver.observe(menu, { attributes: true, attributeFilter: ['data-show-auto'] })
-        }
-      }
-      syncVisibility()
-      if (estSeat(menu)) {
-        const mid = menu.querySelector('.kbmsl-mid')
-        if (mid === null) return
-        const rech = mid.querySelector('.kbmsl-search')
-        const apres = rech !== null ? rech.nextSibling : mid.firstChild
-        if (panneau.parentElement !== mid || panneau.previousSibling !== rech) mid.insertBefore(panneau, apres)
-        return
-      }
-      if (panneau.parentElement !== menu || menu.firstChild !== panneau) menu.insertBefore(panneau, menu.firstChild)
-    }
+    const placer = (menu) => { if (panneau.parentElement !== menu || menu.firstChild !== panneau) menu.insertBefore(panneau, menu.firstChild) }
     const dansMenu = (menu) => panneau !== null && menu.contains(panneau)
 
     // Lift the menu only as far as it still covers the model picker (measured, not assumed: the engine re-places it).
     const decaler = (menu) => {
-      if (panneau === null || !dansMenu(menu) || estSeat(menu)) return
+      if (panneau === null || !dansMenu(menu)) return
       const bouton = document.querySelector('button[aria-label^="Select model"]')
       menu.style.transform = ''
       if (bouton === null) return
@@ -173,31 +137,14 @@ window.__ModuleLoader__.load(((m) => {
       if (!state?.ok || request.sessionId !== sessionIdCourante()) return
       garderEtat(state)
       if (panneau !== null) rendrePanneau()
-      else appliquerChipAuto(autoIci(state), state)
-      if (on && autoIci(state) && observedMenu?.classList.contains('kbmsl-v5')) observedMenu.dispatchEvent(new CustomEvent('kbmsl:auto-selected', { bubbles: true }))
+      else titreSiege(autoIci(state), state)
     }
 
     const openAutoSettings = () => {
-      // In the picker (lot 3, 2026-12-18): the sliders button shows the « Auto Mode settings » pane on the right of the list. The Settings
-      // page stays the way for the engine's own menu, or a seat that has no such pane.
-      if (observedMenu !== null && observedMenu.classList.contains('kbmsl-v5') && observedMenu.isConnected !== false && observedMenu.dataset.autoPane === 'true') {
-        observedMenu.dispatchEvent(new CustomEvent('kbmsl:auto-pane', { bubbles: true }))
-        return
-      }
       try {
         if (typeof window.__KB_SETTINGS_PAGE__ === 'function') window.__KB_SETTINGS_PAGE__(['kybernos-auto', 'ai routing'])
         else document.querySelector('[data-kb="settings-open"], [aria-label*="Settings"]')?.click()
       } catch { /* no settings opener */ }
-    }
-
-    const autoIcon = (d) => {
-      const ns = 'http://www.w3.org/2000/svg'
-      const svg = document.createElementNS(ns, 'svg')
-      const path = document.createElementNS(ns, 'path')
-      for (const [key, value] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.7', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(key, value)
-      path.setAttribute('d', d)
-      svg.append(path)
-      return svg
     }
 
     const construirePanneau = () => {
@@ -220,7 +167,6 @@ window.__ModuleLoader__.load(((m) => {
     let refs = null
     const construireRangee = () => {
       panneau.textContent = ''
-      const compact = observedMenu?.classList.contains('kbmsl-v5') === true
       // The row itself is the choice, like a model of the list: « Auto », what Kaby did in this chat, a check mark when it is the one in use.
       const ligne = document.createElement('button')
       ligne.type = 'button'
@@ -237,10 +183,7 @@ window.__ModuleLoader__.load(((m) => {
       const coche = document.createElement('span')
       coche.className = 'kaa-pop-check'
       coche.setAttribute('aria-hidden', 'true')
-      if (compact) {
-        ligne.append(autoIcon('M3 19 15 7l3 3L6 22zM12 10l3 3M5 3v6M2 6h6M19 2v4m-2-2h4M18 15v6m-3-3h6'))
-        coche.append(autoIcon('m4 12 5 5L20 6'))
-      } else coche.textContent = '✓'
+      coche.textContent = '✓'
       // The row must not take the focus on a mouse press: the focus stays in the menu.
       ligne.addEventListener('mousedown', (e) => e.preventDefault())
       ligne.append(txt, coche)
@@ -271,22 +214,9 @@ window.__ModuleLoader__.load(((m) => {
         e.stopPropagation()
         openAutoSettings()
       })
-      if (compact) {
-        for (const [button, label, icon] of [
-          [helpBtn, kt('Comment fonctionne Auto', 'How Auto works'), 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6m0-10v.5'],
-          [setBtn, kt('Réglages Auto', 'Auto settings'), 'M3 5h4m4 0h10M9 2v6m-6 4h11m4 0h3m-5-3v6M3 19h4m4 0h10M9 16v6']
-        ]) {
-          button.style.cssText = ''
-          button.title = label
-          button.setAttribute('aria-label', label)
-          button.replaceChildren(autoIcon(icon))
-        }
-        panneau.append(ligne, helpBtn, setBtn, helpBox)
-      } else {
-        links.append(helpBtn, setBtn)
-        panneau.append(ligne, links, helpBox)
-      }
-      refs = { sous, sw: ligne, coche, compact }
+      links.append(helpBtn, setBtn)
+      panneau.append(ligne, links, helpBox)
+      refs = { sous, sw: ligne, coche }
     }
 
     /** Why AI Routing picked the model, in one short phrase (the host keeps the facts: routing.mjs `pourquoiChoix`). '' when unknown. */
@@ -325,80 +255,26 @@ window.__ModuleLoader__.load(((m) => {
 
     const rendrePanneau = () => {
       if (panneau === null || etatPanneau === null) return
-      if (refs === null || panneau.contains(refs.sw) === false || refs.compact !== observedMenu?.classList.contains('kbmsl-v5')) construireRangee()
+      if (refs === null || panneau.contains(refs.sw) === false) construireRangee()
       const on = autoIci(etatPanneau)
-      if (refs.compact) observedMenu.dataset.autoEnabled = String(on)
       refs.sw.title = ligneAuto(etatPanneau)
-      refs.sous.textContent = refs.compact && etatPanneau.auto === true ? kt('Kaby choisit pour le chat et ses tâches', 'Kaby chooses for the chat and its tasks') : refs.sw.title
+      refs.sous.textContent = refs.sw.title
       refs.sw.setAttribute('aria-checked', String(on))
       refs.sw.setAttribute('aria-disabled', String(etatPanneau.auto !== true))
       refs.sw.className = 'kaa-pop-row kaa-pop-pick' + (on ? ' on' : '')
       refs.coche.style.visibility = on ? 'visible' : 'hidden'
-      appliquerChipAuto(on)
+      titreSiege(on)
       const menu = menuOuvert()
       if (menu !== null) decaler(menu)
     }
 
-    // « Auto » on the native chip for as long as Auto Mode is on in this chat, also after Kaby picked a model (owner, 2026-12-08: the chip showed
-    // the picked model as if it were a choice; what Kaby picked is said in the menu's Auto Mode line). The original text is kept
-    // in a dataset and given back. A React re-render can bring back the model's name, so the tick re-applies it.
-    // The seat's own label is never written to: it is hidden, and « Auto » is a label of ours beside it. Writing « Auto » into React's text
-    // node detached it, so the model picked by hand afterwards showed the PREVIOUS name (recette AR-14, 2026-12-08: « one pick behind »).
-    // The chip always reads « Auto · <model> · <thinking> » (owner, 2026-12-10: the model and its thinking mode must show in Auto too, they
-    // « sometimes disappear »). They did, for two reasons: the 300 ms tick applied the state read when the menu was last opened, which could be
-    // ANOTHER chat's or one from before Kaby picked, and fought the 5 s read of the current chat; and with no decision yet the model was left out.
-    // Now the state is kept with the chat it belongs to (`etatChip`), read again when the chat changes, and the model shown is the one Kaby
-    // picked, else the chat's current model (the one that will answer).
-    const appliquerChipAuto = (on, etat = etatPanneau) => {
-      const seat = document.querySelector('[data-kb="model-seat"] .kbmsl-label:not([data-kb="auto-seat-label"])') || document.querySelector('[data-kb="model-seat"] .kbmsl-label')
-      if (seat === null || seat.parentElement === null) return
-      const eff = seat.parentElement.querySelector('.kbmsl-effort')
-      let lab = seat.parentElement.querySelector('[data-kb="auto-seat-label"]')
-      if (on === true) {
-        if (lab === null) {
-          lab = document.createElement('span')
-          lab.className = seat.className
-          lab.setAttribute('data-kb', 'auto-seat-label')
-          seat.after(lab)
-        }
-        const d = etat !== null && etat !== undefined ? etat.decision : null
-        const choisi = d && d.notice && d.notice.to ? d.notice.to : (d && d.routed === true && d.pick ? d.pick : null)
-        // The seat's own (hidden) label names the chat's current model: after a pick it is the picked one.
-        const nomSiege = (seat.textContent || '').trim()
-        const siegeOk = nomSiege !== '' && nomSiege !== 'Auto' && !/^(select model|choisir un modèle)$/i.test(nomSiege)
-        const nomModele = siegeOk ? nomSiege : (choisi !== null ? nomCourt(choisi) : '')
-        // The thinking mode: the seat's own caption (« High », « Off »), said so that « Off » never reads as Auto switched off.
-        const effTxt = eff !== null ? (eff.textContent || eff.getAttribute('data-kb-eff') || '').trim() : ''
-        if (eff !== null && effTxt !== '') eff.setAttribute('data-kb-eff', effTxt)
-        const reflexion = effTxt === '' ? '' : (/^(off|none|aucun|désactiv)/i.test(effTxt) ? kt('sans réflexion', 'no thinking') : kt('réflexion ', 'thinking ') + effTxt.toLowerCase())
-        const pourquoi = d && d.routed === true ? raisonChoixTxt(d.pourquoi) : ''
-        const titre = (choisi !== null ? kt('Kaby a choisi ', 'Kaby picked ') + nomModele : kt('Mode Auto · modèle de ce chat : ', 'Auto Mode · this chat\'s model: ') + (nomModele || '—')) + (reflexion !== '' ? ' · ' + reflexion : '') + (pourquoi !== '' ? '\n' + pourquoi : '')
-        const etroit = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth <= 480
-        const fin = [nomModele, reflexion].filter((x) => x !== '').join(' · ')
-        const texte = 'Auto|' + (etroit ? nomModele : fin) + '|' + titre
-        if (lab.getAttribute('data-txt') !== texte) {
-          lab.setAttribute('data-txt', texte)
-          lab.textContent = 'Auto'
-          if (fin !== '') {
-            const m = document.createElement('span')
-            m.setAttribute('data-kb', 'auto-seat-model')
-            m.style.cssText = 'opacity:.6;font-size:12px;font-weight:400;margin-left:4px'
-            m.textContent = '· ' + fin
-            if (etroit === true && nomModele !== '') m.textContent = '· ' + nomModele
-            lab.appendChild(m)
-          }
-          lab.title = titre
-        }
-        seat.parentElement.setAttribute('data-kb-auto', '1')
-        seat.parentElement.title = titre
-        seat.style.display = 'none'
-        if (eff !== null) eff.style.display = 'none'
-      } else {
-        if (lab !== null) lab.remove()
-        seat.parentElement.removeAttribute('data-kb-auto')
-        seat.style.display = ''
-        if (eff !== null) eff.style.display = ''
-      }
+    // The seat of the message bar says « Auto Mode » by itself; its tooltip says which model Kaby picked in this chat, and why. Read with the chat
+    // it belongs to (`etatChip`): the tick once applied the state of another chat.
+    const titreSiege = (on, etat = etatPanneau) => {
+      const seat = document.querySelector('[data-kb="model-seat"]')
+      if (seat === null || (seat.dataset.who !== undefined && seat.dataset.who !== 'all') || on !== true || etat === null || etat === undefined) return
+      const titre = 'Auto Mode · ' + ligneAuto(etat)
+      if (seat.title !== titre) seat.title = titre
     }
 
     // « 100 % privé »: a badge beside the model picker of the composer, while the switch is on (nothing then leaves the person's machines).
@@ -419,6 +295,8 @@ window.__ModuleLoader__.load(((m) => {
 
     // The routing state of the chat on screen, kept WITH its chat id: a state of another chat is never applied.
     let etatChip = null
+    /** Tells the model seat whether Auto Mode is on in this chat. */
+    const direEtat = (j) => { try { document.dispatchEvent(new CustomEvent('kbmsl:auto-state', { detail: { sessionId: sessionIdCourante(), on: autoIci(j) } })) } catch (e) { /* no seat to tell */ } }
     let lectureChip = null
     const lireChip = (sid) => {
       if (lectureChip === sid) return
@@ -429,16 +307,15 @@ window.__ModuleLoader__.load(((m) => {
           appliquerBadgePrive(st.privateAll === true)
           etatChip = { sid, etat: st }
           if (sid === sessionIdCourante()) {
-            if (refs?.compact) { etatPanneau = st; rendrePanneau() }
-            else appliquerChipAuto(autoIci(st), st)
+            titreSiege(autoIci(st), st)
+            direEtat(st)
           }
         }
       }).catch(() => { if (lectureChip === sid) lectureChip = null })
     }
-    const garderEtat = (j) => { etatPanneau = j; etatChip = { sid: sessionIdCourante(), etat: j } }
+    const garderEtat = (j) => { etatPanneau = j; etatChip = { sid: sessionIdCourante(), etat: j }; direEtat(j) }
 
     const retirerPanneau = () => {
-      detachMenu()
       if (panneau !== null) { panneau.remove(); panneau = null }
       etatPanneau = null
       refs = null
@@ -447,7 +324,7 @@ window.__ModuleLoader__.load(((m) => {
     // Picking another model in the native menu: Auto Mode goes off for this chat (the engine keeps that model).
     // The Effort choices and the two submenu openers are not a model pick.
     const EFFORT = /^(effort|model|modèle|auto|low|medium|high|max|minimal|none|off|faible|moyen|élevé|default)\b/i
-    // V5 rows preview the model. Only the successful commit is a manual choice.
+    // The seat's rows are a draft. Only the confirmed model is a manual choice.
     const modelConfirmed = (event) => {
       if (event?.detail?.sessionId && event.detail.sessionId !== sessionIdCourante()) return
       const state = etatChip?.sid === sessionIdCourante() ? etatChip.etat : null
@@ -456,7 +333,7 @@ window.__ModuleLoader__.load(((m) => {
     const surChoixModele = (e) => {
       try {
         if (etatPanneau === null || !autoIci(etatPanneau)) return
-        if (e.target?.closest?.('.kbmsl-menu.kbmsl-v5')) return
+        if (e.target?.closest?.('.kbmsl-menu')) return
         const it = e.target && e.target.closest ? e.target.closest('[role="menuitemradio"],[role="menuitemcheckbox"],[role="option"],[role="menuitem"]') : null
         if (it === null || (panneau !== null && panneau.contains(it)) || it.getAttribute('aria-haspopup')) return
         if (it.closest('[role="menu"]') === null) return
@@ -469,7 +346,7 @@ window.__ModuleLoader__.load(((m) => {
     const tictacComposer = () => {
       try {
         const sidIci = sessionIdCourante()
-        if (etatChip !== null && etatChip.sid === sidIci) appliquerChipAuto(autoIci(etatChip.etat), etatChip.etat)
+        if (etatChip !== null && etatChip.sid === sidIci) titreSiege(autoIci(etatChip.etat), etatChip.etat)
         else lireChip(sidIci)
         const menu = menuOuvert()
         if (menu === null) { if (panneau !== null) retirerPanneau(); return }
@@ -1177,13 +1054,13 @@ window.__ModuleLoader__.load(((m) => {
     /** « ▶ Watch Auto Mode in a chat » (lot 6): a demo replayed in a normal chat. */
     const AUTO_REGARDER = true
 
-    /** The picker's « Auto Mode settings » pane (lot 3, 2026-12-18). The seat shows it on the right when the Auto Mode row is selected or its
-     *  sliders button is pressed, and gives the number of « A » models and the constraints. Everything else is the routing's own settings
+    /** The picker's « Auto Mode settings » pane (lot 3, 2026-12-18). The seat shows it on the right (Auto for everything) or under the model
+     *  (Auto for the tasks), keeps what the person changes until its Confirm, and gives the number of « A » models and the constraints. Everything else is the routing's own settings
      *  (the ones of Settings › AI Routing): the triangle and the decision model are the page's, not copies. */
-    const KbAutoPane = ({ n, contraintes, onUse }) => {
+    const KbAutoPane = ({ n, rules, saved, patch, full, sessionId, onChange }) => {
       const [info, setInfo] = React.useState(null)
       const [echec, setEchec] = React.useState(false)
-      const [msg, setMsg] = React.useState('')
+      const [ici, setIci] = React.useState(null)
       const [aide, setAide] = React.useState('')
       const [notes, setNotes] = React.useState(null)
       const [demoOuvert, setDemoOuvert] = React.useState(false)
@@ -1195,12 +1072,17 @@ window.__ModuleLoader__.load(((m) => {
         vivant.current = true
         lire()
         fetch('/kybernos-auto/routing/memory').then((r) => r.json()).then((j) => { if (vivant.current) setNotes(notesRoutage(j)) }).catch(() => { if (vivant.current) setNotes([]) })
+        lireRoutageSession(sessionId).then((j) => { if (vivant.current && j && j.ok === true) setIci(j) })
         return () => { vivant.current = false }
       }, [])
-      const ecrire = (patch) => fetch('/kybernos-auto/routing/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) })
-        .then((r) => r.json()).then((j) => { if (!vivant.current) return; if (j && j.ok === true) { setInfo((i) => ({ ...(i || {}), reglages: j.reglages })); setMsg('') } else setMsg(refusTxt(j)) })
-        .catch((e) => { if (vivant.current) setMsg(String(e && e.message ? e.message : e)) })
-      const reg = info !== null && info.reglages ? info.reglages : null
+      // Nothing is written from here: a change goes to the seat's draft and its Confirm writes them together. Put back to what is saved, it is no change.
+      const REGLAGE = { routingTriangle: 'triangle', routingDecider: 'decider', routingDeciderModel: 'deciderModel', routingGpuModel: 'gpuModel', routingLocalModel: 'localModel' }
+      const lus = info !== null && info.reglages ? info.reglages : null
+      const reg = lus === null ? null : { ...lus, ...Object.fromEntries(Object.keys(REGLAGE).filter((k) => patch[k] !== undefined).map((k) => [REGLAGE[k], patch[k]])) }
+      const ecrire = (p) => onChange(Object.fromEntries(Object.entries(p).map(([k, v]) => {
+        const avant = k === 'routingTriangle' ? triangleDe(lus) : lus[REGLAGE[k]]
+        return [k, JSON.stringify(avant) === JSON.stringify(v) ? undefined : v]
+      })))
       const tri = reg !== null ? triangleDe(reg) : PENCHANTS[1][1]
       const penche = penchantDe(tri)
       const bouton = (k, label) => h('button', { type: 'button', className: 'kap-i' + (aide === k ? ' on' : ''), 'data-kb': 'auto-pane-i-' + k, 'aria-expanded': String(aide === k), 'aria-label': label, title: label, onClick: () => setAide(aide === k ? '' : k) }, h('span', { 'aria-hidden': 'true' }, 'i'))
@@ -1210,23 +1092,9 @@ window.__ModuleLoader__.load(((m) => {
       const titre = (txt, k, label) => h('div', { className: 'kap-h' }, h('b', null, txt), k ? bouton(k, label) : null)
       const ouvrirMemoire = () => { try { if (typeof window.__KB_SETTINGS_PAGE__ === 'function') window.__KB_SETTINGS_PAGE__(['kybernos-memory', 'memory']) } catch (e) { /* no settings opener */ } }
       return h('div', { className: 'kap', 'data-kb': 'auto-pane' },
-        h('div', { className: 'kap-niv', 'data-kb': 'auto-pane-levels' },
-          h('div', { className: 'kap-h' }, h('span', null, kt('Deux niveaux', 'Two levels')), bouton('levels', kt('Ce que sont les deux niveaux', 'What the two levels are'))),
-          h('ol', null,
-            h('li', null, h('b', null, kt('Chat principal', 'Main chat')), h('span', null, kt('un modèle par message, le même tant que son cache est chaud', 'a model per message, the same one while its cache is warm'))),
-            h('li', null, h('b', null, kt('Tâches', 'Tasks')), h('span', null, kt('un modèle par subagent et par membre d’équipe', 'a model per subagent and per team member'))))),
-        bulle('levels', kt('Auto Mode travaille à deux niveaux', 'Auto Mode works at two levels'),
-          kt('1 · Chat principal : le modèle qui te répond et mène le travail. Auto Mode le choisit à chaque message, et garde le même tant que son cache sert encore.', '1 · Main chat: the model that answers you and leads the work. Auto Mode picks it for each message, and keeps the same one while its cache still helps.'),
-          kt('2 · Tâches : les aides qu’il lance, un subagent pour une tâche, une équipe pour un plus gros travail. Auto Mode choisit un modèle pour chacun, souvent moins cher.', '2 · Tasks: the helpers it starts, a subagent for one task, a team for bigger work. Auto Mode picks a model for each, often a cheaper one.')),
-        h('p', { className: 'kap-phrase', 'data-kb': 'auto-pane-summary' }, phraseAuto(n, contraintes, tri)),
-        h('div', { className: 'kap-scope' },
-          h('span', { className: 'kap-dim' }, kt('S’applique à', 'Applies to')),
-          h('div', { className: 'kaa-seg', role: 'radiogroup', 'data-kb': 'auto-pane-scope' },
-            h('button', { type: 'button', role: 'radio', 'aria-checked': 'false', disabled: true, className: 'kaa-seg-btn', 'data-kb': 'auto-pane-scope-chat', title: kt('Bientôt : le routage garde un seul jeu de réglages pour tous les chats.', 'Not yet: the routing keeps one set of settings for every chat.') }, kt('Ce chat', 'This chat')),
-            h('button', { type: 'button', role: 'radio', 'aria-checked': 'true', className: 'kaa-seg-btn on', 'data-kb': 'auto-pane-scope-all', title: kt('Les réglages du routage, pour tous les chats de cette appli.', 'The routing settings, for every chat of this app.') }, kt('Tous les chats', 'All chats'))),
-          bouton('scope', kt('Ce chat ou tous les chats', 'This chat or every chat'))),
-        bulle('scope', kt('Ce chat, ou tous les chats', 'This chat, or every chat'),
-          kt('Aujourd’hui le routage a un seul jeu de réglages, pour tous les chats. Un réglage propre à un chat viendra plus tard.', 'Today the routing has one set of settings, for every chat. A setting of its own for one chat will come later.')),
+        full ? h('div', { className: 'kap-sel', 'data-kb': 'auto-pane-selected' }, h('b', null, kt('Auto Mode est choisi', 'Auto Mode is selected')),
+          ici !== null && autoIci(ici) ? h('span', { className: 'kap-dim', 'data-kb': 'auto-mode-line' }, ligneAuto(ici)) : null) : null,
+        h('p', { className: 'kap-phrase', 'data-kb': 'auto-pane-summary' }, full ? phraseAuto(n, rules, tri) : phraseAuto(n, rules, tri).replace(kt('Auto Mode choisit parmi', 'Auto Mode picks among'), kt('Pour les tâches, Auto Mode choisit parmi', 'For the tasks, Auto Mode picks among'))),
         info === null
           ? h('div', { className: 'kap-dim', 'data-kb': 'auto-pane-wait' }, echec
             ? h(React.Fragment, null, kt('Routage IA ne répond pas. ', 'AI Routing is not answering. '), h('button', { type: 'button', className: 'kap-lien', onClick: () => { setEchec(false); lire() } }, kt('Réessayer', 'Retry')))
@@ -1236,14 +1104,37 @@ window.__ModuleLoader__.load(((m) => {
             bulle('lean', kt('Ce qui compte quand deux modèles suffisent', 'What matters most when two models are good enough'),
               kt('Meilleur : le meilleur score. Moins cher : le prix le plus bas. Plus rapide : le plus de jetons par seconde. Kaby ne descend jamais sous le niveau de qualité de la demande.', 'Better: the highest score. Cheaper: the lowest price. Faster: the most tokens per second. Kaby never goes below the quality bar of the request.')),
             h('div', { className: 'kap-lean', 'data-kb': 'auto-pane-lean' },
-              h(Triangle, { valeur: tri, onChange: (w) => { setInfo((i) => ({ ...i, reglages: { ...i.reglages, triangle: w } })); ecrire({ routingTriangle: w }) } }),
+              h(Triangle, { valeur: tri, onChange: (w) => ecrire({ routingTriangle: w }) }),
               h('div', { className: 'kap-presets', role: 'radiogroup', 'aria-label': kt('Kaby penche vers', 'Kaby leans to') }, PENCHANTS.map(([k, w]) =>
                 h('button', { key: k, type: 'button', role: 'radio', 'aria-checked': String(w.join() === tri.join()), className: 'kaa-seg-btn' + (w.join() === tri.join() ? ' on' : ''), 'data-kb': 'auto-pane-lean-' + k,
-                  onClick: () => { setInfo((i) => ({ ...i, reglages: { ...i.reglages, triangle: w } })); ecrire({ routingTriangle: w }) } }, penchantNom(k))))),
+                  onClick: () => ecrire({ routingTriangle: w }) }, penchantNom(k))))),
             titre(kt('Modèle de décision', 'Decision model'), 'decider', kt('Ce qu’est le modèle de décision', 'What the decision model is')),
             bulle('decider', kt('Le petit modèle qui lit chaque message d’abord', 'The small model that reads each message first'),
               kt('Il dit à Auto Mode le domaine (code, finance…), le niveau (brouillon, expert) et s’il y a des données sensibles. Il n’écrit rien.', 'It tells Auto Mode the field (coding, finance…), the level (draft, expert) and whether there is sensitive data. It writes nothing.')),
             h('div', { className: 'kap-dec', 'data-kb': 'auto-pane-decider' }, decideurVue(info, reg, ecrire).select)),
+        // The rules of Auto Mode: only these models (the chips above the list filter what is shown, and nothing else).
+        h('div', { className: 'kap-only', 'data-kb': 'auto-pane-only' },
+          h('div', { className: 'kap-h' }, h('b', null, kt('Seulement des modèles', 'Only models that are')), bouton('only', kt('Ce que font ces règles', 'What these rules do'))),
+          bulle('only', kt('Des règles pour Auto Mode', 'Rules for Auto Mode'), kt('Auto Mode ne choisit que des modèles qui respectent toutes les règles allumées. Un modèle que tu choisis toi-même marche toujours.', 'Auto Mode picks only models that meet every rule that is on. A model you pick yourself still works.')),
+          h('div', { className: 'kap-rules' }, [['free', 'routingFreeOnly', kt('Gratuits', 'Free')], ['local', 'routingLocalOnlyAuto', kt('Sur mes machines', 'On my machines')], ['zdr', 'routingZdrAll', kt('Sans données gardées', 'No data kept')], ['europe', 'routingEuOnly', kt('Hébergés en Europe', 'Hosted in Europe')]].map(([k, cle, nom]) =>
+            h('button', { key: k, type: 'button', role: 'switch', 'aria-checked': String(rules[k] === true), className: 'kap-rule' + (rules[k] === true ? ' on' : ''), 'data-kb': 'auto-pane-rule-' + k, onClick: () => onChange({ [cle]: saved[k] === !rules[k] ? undefined : !rules[k] }) }, nom)))),
+        h('div', { className: 'kap-scope' },
+          h('span', { className: 'kap-dim' }, kt('S’applique à', 'Applies to')),
+          h('div', { className: 'kaa-seg', role: 'radiogroup', 'data-kb': 'auto-pane-scope' },
+            h('button', { type: 'button', role: 'radio', 'aria-checked': 'false', disabled: true, className: 'kaa-seg-btn', 'data-kb': 'auto-pane-scope-chat', title: kt('Bientôt : le routage garde un seul jeu de réglages pour tous les chats.', 'Not yet: the routing keeps one set of settings for every chat.') }, kt('Ce chat', 'This chat')),
+            h('button', { type: 'button', role: 'radio', 'aria-checked': 'true', className: 'kaa-seg-btn on', 'data-kb': 'auto-pane-scope-all', title: kt('Les réglages du routage, pour tous les chats de cette appli.', 'The routing settings, for every chat of this app.') }, kt('Tous les chats', 'All chats'))),
+          bouton('scope', kt('Ce chat ou tous les chats', 'This chat or every chat'))),
+        bulle('scope', kt('Ce chat, ou tous les chats', 'This chat, or every chat'),
+          kt('Aujourd’hui le routage a un seul jeu de réglages, pour tous les chats. Un réglage propre à un chat viendra plus tard.', 'Today the routing has one set of settings, for every chat. A setting of its own for one chat will come later.')),
+        ...(full ? [
+        h('div', { className: 'kap-niv', 'data-kb': 'auto-pane-levels' },
+          h('div', { className: 'kap-h' }, h('span', null, kt('Deux niveaux', 'Two levels')), bouton('levels', kt('Ce que sont les deux niveaux', 'What the two levels are'))),
+          h('ol', null,
+            h('li', null, h('b', null, kt('Orchestrateur (chat principal)', 'Orchestrator (main chat)')), h('span', null, kt('un modèle par message, le même tant que son cache est chaud', 'a model per message, the same one while its cache is warm'))),
+            h('li', null, h('b', null, kt('Tâches déléguées', 'Delegated tasks')), h('span', null, kt('un modèle par subagent et par membre d’équipe', 'a model per subagent and per team member'))))),
+        bulle('levels', kt('Auto Mode travaille à deux niveaux', 'Auto Mode works at two levels'),
+          kt('1 · Orchestrateur, le chat principal : le modèle qui te répond et mène le travail. Auto Mode le choisit à chaque message, et garde le même tant que son cache sert encore.', '1 · Orchestrator, the main chat: the model that answers you and leads the work. Auto Mode picks it for each message, and keeps the same one while its cache still helps.'),
+          kt('2 · Tâches déléguées : les aides qu’il lance, un subagent pour une tâche, une équipe pour un plus gros travail. Auto Mode choisit un modèle pour chacun, souvent moins cher.', '2 · Delegated tasks: the helpers it starts, a subagent for one task, a team for bigger work. Auto Mode picks a model for each, often a cheaper one.'))] : []),
         h('div', { className: 'kap-mem', 'data-kb': 'auto-pane-memory' },
           h('div', { className: 'kap-h' }, h('b', null, kt('Depuis la mémoire', 'From memory')), h('span', { className: 'kap-dim' }, kt('règles que Kaby suit, sans réglage', 'rules Kaby follows, no setting needed'))),
           notes === null ? h('span', { className: 'kap-dim' }, '…')
@@ -1254,11 +1145,7 @@ window.__ModuleLoader__.load(((m) => {
                   h('span', { className: 'kap-how', 'data-kb': 'auto-pane-memory-how' }, x.how + (x.uses !== null ? ' · ' + kt('recette · {n}×', 'recipe · {n}×').replace('{n}', String(x.uses)) : '')))))),
           h('button', { type: 'button', className: 'kap-lien', 'data-kb': 'auto-pane-open-memory', onClick: ouvrirMemoire }, kt('Ouvrir la mémoire ›', 'Open Memory ›'))),
         AUTO_REGARDER ? h('button', { type: 'button', className: 'kap-lien', 'data-kb': 'auto-pane-watch', 'aria-expanded': demoOuvert, onClick: () => setDemoOuvert(!demoOuvert) }, kt('▶ Voir Auto Mode dans un chat', '▶ Watch Auto Mode in a chat')) : null,
-        AUTO_REGARDER && demoOuvert ? h(KbDemoChoix, { onDone: () => setDemoOuvert(false) }) : null,
-        msg !== '' ? h('div', { className: 'kap-err', role: 'alert' }, msg) : null,
-        // Kept in view at the bottom whatever the height (owner, 2026-12-18: on a laptop the pane stopped under « Decision model », nothing said
-        // there was more, and « Use Auto Mode » could not be found).
-        h('div', { className: 'kap-foot' }, h('button', { type: 'button', className: 'primary kap-use', 'data-kb': 'auto-pane-use', onClick: onUse }, kt('Utiliser Auto Mode', 'Use Auto Mode'))))
+        AUTO_REGARDER && demoOuvert ? h(KbDemoChoix, { onDone: () => setDemoOuvert(false) }) : null)
     }
 
     const KbRoutingPage = () => {
@@ -1430,9 +1317,11 @@ window.__ModuleLoader__.load(((m) => {
                 : kt('Le routage ne choisit que parmi les modèles gratuits.', 'AI Routing only picks among the free models.')),
               h('button', { type: 'button', className: 'kar-linkb', 'data-kb': 'routing-scope-all', onClick: () => fetch('/kybernos-auto/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ autoScope: 'all' }) }).then((r) => r.json()).then((j) => { if (j && j.ok !== false) lire(); else setMsg(refusTxt(j)) }).catch((e) => setMsg(String(e && e.message ? e.message : e))) },
                 kt('Utiliser tous les modèles connectés', 'Use all connected models'))) : null,
-            // No « Auto Mode » switch here (owner, 2026-12-08): Auto is always there, picked in the composer like any model.
-            ligne(kt('Modèle de décision', 'Decision model'), decLigne,
-              decSelect, null, true),
+            ligne('Mode', kt('La meilleure réponse, les modèles gratuits d’abord, cet ordinateur seulement, ou privé : Mon GPU et cet ordinateur.', 'Best answer, free models first, this computer only, or private: My GPU and this computer.'),
+              h('div', { className: 'kaa-seg', role: 'radiogroup', 'data-kb': 'routing-mode' }, [['best', kt('Meilleure réponse', 'Best answer')], ['free', kt('Gratuit d’abord', 'Free first')], ['local', kt('Local seulement', 'Local only')], ['private', kt('Privé', 'Private')]].map(([k, l]) =>
+                h('button', { key: k, type: 'button', role: 'radio', 'aria-checked': String(reg.mode === k), disabled: reg.privateAll === true && k !== 'private', title: reg.privateAll === true && k !== 'private' ? kt('Coupe « 100 % privé » pour changer de mode', 'Turn “100 % private” off to change the mode') : undefined, className: 'kaa-seg-btn' + (reg.mode === k ? ' on' : ''), onClick: () => ecrire({ routingMode: k }) }, l))), null, true),
+            ligne(kt('100 % privé', '100 % private'), kt('Aucun appel IA ne sort de tes machines : seulement Mon GPU et les modèles de cet ordinateur. Tout autre modèle est bloqué avant l’envoi, même choisi à la main. Un badge le rappelle dans la zone de saisie.', 'No AI call leaves your machines: only My GPU and the models of this computer. Any other model is held before sending, even picked by hand. A badge says so in the composer.'),
+              interrupteur(reg.privateAll === true, 'routingPrivateAll', kt('100 % privé', '100 % private'))),
             // One cursor between Better, Cheaper and Faster (owner, 2026-12-08), in place of the Cheaper–Better slider. A profile that only
             // has the old slider starts from its position, with no speed.
             (() => {
@@ -1440,28 +1329,27 @@ window.__ModuleLoader__.load(((m) => {
               return ligne(kt('Kaby penche vers', 'Kaby leans to'), triTxt(tri),
                 h(Triangle, { valeur: tri, onChange: (w) => { setInfo({ ...info, reglages: { ...reg, triangle: w } }); ecrire({ routingTriangle: w }) } }), null, true)
             })(),
-            ligne('Mode', kt('La meilleure réponse, les modèles gratuits d’abord, cet ordinateur seulement, ou privé : Mon GPU et cet ordinateur.', 'Best answer, free models first, this computer only, or private: My GPU and this computer.'),
-              h('div', { className: 'kaa-seg', role: 'radiogroup', 'data-kb': 'routing-mode' }, [['best', kt('Meilleure réponse', 'Best answer')], ['free', kt('Gratuit d’abord', 'Free first')], ['local', kt('Local seulement', 'Local only')], ['private', kt('Privé', 'Private')]].map(([k, l]) =>
-                h('button', { key: k, type: 'button', role: 'radio', 'aria-checked': String(reg.mode === k), disabled: reg.privateAll === true && k !== 'private', title: reg.privateAll === true && k !== 'private' ? kt('Coupe « 100 % privé » pour changer de mode', 'Turn “100 % private” off to change the mode') : undefined, className: 'kaa-seg-btn' + (reg.mode === k ? ' on' : ''), onClick: () => ecrire({ routingMode: k }) }, l))), null, true),
-            ligne(kt('100 % privé', '100 % private'), kt('Aucun appel IA ne sort de tes machines : seulement Mon GPU et les modèles de cet ordinateur. Tout autre modèle est bloqué avant l’envoi, même choisi à la main. Un badge le rappelle dans la zone de saisie.', 'No AI call leaves your machines: only My GPU and the models of this computer. Any other model is held before sending, even picked by hand. A badge says so in the composer.'),
-              interrupteur(reg.privateAll === true, 'routingPrivateAll', kt('100 % privé', '100 % private'))),
-            h('div', { className: 'kar-sec' }, kt('Règles', 'Rules')),
-            ligne(kt('Le cache d’abord', 'Cache first'), kt('Kaby relit chaque message : le chat monte si la demande est plus difficile, et garde sinon son modèle tant que le cache du fournisseur est chaud.', 'Kaby reads every message: the chat moves up when a request is harder, and otherwise keeps its model while the provider’s cache is warm.'), null,
-              h('span', { className: 'kar-cmini', 'data-kb': 'routing-cache' }, cacheTxt)),
+            ligne(kt('Demander avant une image ou une vidéo payante', 'Ask before a paid image or video'), kt('Montre le prix d’abord et attend ton oui.', 'Shows the price first and waits for your yes.'),
+              interrupteur(reg.askMedia === true, 'routingAskPaidMedia', kt('Demander avant une image ou une vidéo payante', 'Ask before a paid image or video'))),
             ligne(kt('Données privées', 'Private data'), kt('Un message qui contient une date de naissance, la santé de quelqu’un, une adresse, un téléphone, un RIB, une fiche de paie ou un nom de ta liste privée ne va que vers cet ordinateur, Mon GPU ou un fournisseur qui ne garde rien (ZDR). Cela vaut aussi pour un modèle choisi à la main et pour les tâches. Le message est lu sur cet ordinateur, avant tout envoi. Des règles simples le lisent : un nom seul n’est pas reconnu.', 'A message with a birth date, someone’s health, an address, a phone number, bank details, a payslip or a name of your private list only goes to this computer, My GPU or a provider that keeps nothing (ZDR). This holds for a model picked by hand and for tasks too. The message is read on this computer, before anything is sent. Simple rules read it: a name alone is not recognised.'),
               interrupteur(reg.prive === true, 'routingPrivate', kt('Données privées', 'Private data'), reg.prive === true
                 ? kt('Allumé : un message privé n’est jamais envoyé à un modèle qui garde les données. Éteins pour tout envoyer sans contrôle ; tes notes #privacy continuent de s’appliquer.', 'On: a private message is never sent to a model that keeps data. Turn it off to send everything unchecked; your #privacy notes still apply.')
                 : kt('Éteint : tes messages privés peuvent partir vers n’importe quel modèle. Seules tes notes #privacy s’appliquent.', 'Off: your private messages may go to any model. Only your #privacy notes apply.'))),
-            ligne(kt('ZDR seulement', 'ZDR only'), kt('Auto ne prend que cet ordinateur et les fournisseurs qui ne gardent aucune donnée (ceux que tu as déclarés ZDR, et les modèles Kybernos Cloud que le serveur dit ZDR). Moins de modèles au choix.', 'Auto only takes this computer and the providers that keep no data (the ones you declared ZDR, and the Kybernos Cloud models the server says are ZDR). Fewer models to choose from.'),
+            // The rest is for the person who knows what they want: closed until asked for.
+            h('details', { className: 'kar-more', 'data-kb': 'routing-more' }, h('summary', null, kt('Plus de règles', 'More rules')),
+            // No « Auto Mode » switch here (owner, 2026-12-08): Auto is always there, picked in the composer like any model.
+            ligne(kt('Modèle qui lit ta demande', 'Model that reads your request'), decLigne,
+              decSelect, null, true),
+            ligne(kt('Garder le même modèle dans un chat', 'Keep the same model in a chat'), kt('Kaby relit chaque message : le chat monte si la demande est plus difficile, et garde sinon son modèle tant que le cache du fournisseur est chaud.', 'Kaby reads every message: the chat moves up when a request is harder, and otherwise keeps its model while the provider’s cache is warm.'), null,
+              h('span', { className: 'kar-cmini', 'data-kb': 'routing-cache' }, cacheTxt)),
+            ligne(kt('Fournisseurs qui ne gardent rien (ZDR)', 'Providers that keep nothing (ZDR)'), kt('Auto ne prend que cet ordinateur et les fournisseurs qui ne gardent aucune donnée (ceux que tu as déclarés ZDR, et les modèles Kybernos Cloud que le serveur dit ZDR). Moins de modèles au choix.', 'Auto only takes this computer and the providers that keep no data (the ones you declared ZDR, and the Kybernos Cloud models the server says are ZDR). Fewer models to choose from.'),
               interrupteur(reg.zdrTout === true, 'routingZdrAll', kt('ZDR seulement', 'ZDR only'))),
             ligne(kt('Hébergé en Europe seulement', 'Hosted in Europe only'), kt('Auto ne prend que cet ordinateur et les fournisseurs hébergés en Europe (Mistral, Scaleway, OVHcloud, IONOS, Infomaniak…). Un modèle Kybernos Cloud compte quand le serveur le dit hébergé en Europe.', 'Auto only takes this computer and the providers hosted in Europe (Mistral, Scaleway, OVHcloud, IONOS, Infomaniak…). A Kybernos Cloud model counts when the server says it is hosted in Europe.'),
               interrupteur(reg.europe === true, 'routingEuOnly', kt('Hébergé en Europe seulement', 'Hosted in Europe only'))),
-            ligne(kt('Demander avant une image ou une vidéo payante', 'Ask before a paid image or video'), kt('Montre le prix d’abord et attend ton oui.', 'Shows the price first and waits for your yes.'),
-              interrupteur(reg.askMedia === true, 'routingAskPaidMedia', kt('Demander avant une image ou une vidéo payante', 'Ask before a paid image or video'))),
             h('div', { className: 'kar-src', 'data-kb': 'routing-source' },
               kt('Scores : Artificial Analysis + BenchLM + Epoch AI, par domaine · rafraîchis chaque jour tout seuls · dernière lecture ', 'Scores: Artificial Analysis + BenchLM + Epoch AI, by field · refreshed every day by itself · last: ') + ilYa(sc.at) + ' · ',
               h('button', { type: 'button', className: 'kar-linkb', 'data-kb': 'routing-refresh', onClick: rafraichir }, kt('Rafraîchir maintenant', 'Refresh now')),
-              rafraichi !== '' ? ' · ' + rafraichi : null)),
+              rafraichi !== '' ? ' · ' + rafraichi : null))),
           h('div', { className: 'kar-right', 'data-kb': 'routing-tryit' },
             h('div', { className: 'kar-sec' }, kt('Essayer', 'Try it')),
             h('div', { className: 'kar-tryrow' },
@@ -1634,6 +1522,7 @@ window.__ModuleLoader__.load(((m) => {
     const whyCause = (t, kt) => {
       if (t.cause === 'chosen') return kt('Modèle choisi à la main : Auto Mode n’a pas choisi.', 'Model picked by hand: Auto Mode did not choose.')
       if (t.cause === 'delegation') return kt('Comme le chat principal : la tâche garde le modèle de son chat.', 'Same as main chat: the task keeps its chat’s model.')
+      if (t.cause === 'given') return kt('Modèle choisi au lancement de la tâche, pas celui du chat principal ({m}). Auto Mode ne change pas ce choix.', 'Model picked when the task started, not the main chat’s ({m}). Auto Mode leaves that choice alone.').replace('{m}', whyNom(t.parentModel, null))
       if (t.cause === 'role') return kt('Son rôle d’équipe nomme son modèle.', 'Its team role names its model.')
       if (t.cause === 'media') return kt('Image ou vidéo : Auto Mode ne choisit pas ici.', 'Picture or video: Auto Mode does not pick here.')
       if (t.cause === 'none') return kt('Aucun modèle de la liste A ne répondait : le modèle donné est gardé.', 'No model of the A list answered: the given model is kept.')
@@ -1645,6 +1534,7 @@ window.__ModuleLoader__.load(((m) => {
       const note = Array.isArray(r.memoire) && r.memoire.length > 0 ? ' · #privacy' : (typeof r.recette === 'string' ? ' · #routing' : '')
       if (r.routed === true) return kt('Auto Mode', 'Auto Mode') + note
       if (r.cause === 'delegation') return kt('Comme le chat principal', 'Same as main chat')
+      if (r.cause === 'given') return kt('Choisi au lancement de la tâche', 'Picked when the task started')
       if (r.cause === 'role' || (typeof r.team === 'string' && r.routed !== true)) return kt('Rôle d’équipe', 'Team role')
       if (r.cause === 'chosen') return kt('Choisi à la main', 'Picked by hand')
       return ''
@@ -2030,23 +1920,6 @@ window.__ModuleLoader__.load(((m) => {
       '.kaa-pop-pick:hover,.kaa-pop-pick:focus-visible{background:var(--dsw-alias-fill-l2,rgba(127,127,127,.12))}',
       '.kaa-pop-pick[aria-disabled="true"]{cursor:default;opacity:.6}',
       '.kaa-pop-check{flex:none;font-size:14px;color:var(--dsw-alias-label-primary)}',
-      '[data-auto-mounted="true"] .kaa-pop:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;flex:none;gap:2px;margin-top:0;border-top:0;padding:9px 13px;border-bottom:1px solid var(--line);container-type:inline-size}',
-      '[data-auto-mounted="true"] .kaa-pop[hidden],[data-auto-mounted="true"] .kaa-pop-pick:not(.on) .kaa-pop-check{display:none}',
-      '[data-auto-mounted="true"] .kaa-pop button{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:6px;border:0;border-radius:9px;background:transparent;color:var(--muted);cursor:pointer}',
-      '[data-auto-mounted="true"] .kaa-pop button:hover{background:var(--soft)}',
-      '[data-auto-mounted="true"] .kaa-pop button:focus-visible{outline:2px solid var(--orange);outline-offset:-2px}',
-      '[data-auto-mounted="true"] .kaa-pop svg{width:17px;height:17px;flex:none;vertical-align:middle}',
-      '[data-auto-mounted="true"] .kaa-pop .kaa-pop-pick{flex:1;min-width:0;justify-content:flex-start;padding:6px 8px;gap:10px;color:inherit}',
-      '[data-auto-mounted="true"] .kaa-pop .kaa-pop-pick.on{background:var(--tint)}',
-      '[data-auto-mounted="true"] .kaa-pop-pick svg{width:21px;height:21px;color:var(--orange)}',
-      '[data-auto-mounted="true"] .kaa-pop-pick>div{display:contents}',
-      '[data-auto-mounted="true"] .kaa-pop-pick b{font:inherit;font-weight:600}',
-      '[data-auto-mounted="true"] .kaa-pop-pick small{font-size:12px;margin:0;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-      '[data-auto-mounted="true"] [data-kb="auto-how-box"]{flex-basis:100%}',
-      '@container (max-width:400px){[data-auto-mounted="true"] .kaa-pop .kaa-pop-pick{gap:6px}[data-auto-mounted="true"] .kaa-pop-pick small{font-size:11px}}',
-      // Narrow (a phone): « Auto Mode » on its line, what it does under it in full, never cut (usability scenario, 2026-12-18).
-      '@container (max-width:400px){[data-auto-mounted="true"] .kaa-pop-pick>div{display:flex;flex-direction:column;align-items:flex-start;flex:1;min-width:0;text-align:start}[data-auto-mounted="true"] .kaa-pop-pick b{white-space:nowrap}[data-auto-mounted="true"] .kaa-pop-pick small{white-space:normal;overflow:visible;line-height:1.3}}',
-      '@media(max-width:630px){[data-auto-mounted="true"] .kaa-pop:not([hidden]){padding:6px}}',
       '.kaa-switch-btn{width:34px;height:20px;border:0;border-radius:999px;cursor:pointer;position:relative;flex:none;background:var(--dsw-alias-border-l3)}',
       '.kaa-switch-btn::before{content:"";position:absolute;inset:-2px 0}',
       '.kaa-switch-btn:disabled{cursor:default;opacity:.7}',
@@ -2139,10 +2012,11 @@ window.__ModuleLoader__.load(((m) => {
       '.kar-tri-g{stroke:var(--dsw-alias-border-l3);stroke-dasharray:3 3}',
       '.kar-tri-c{fill:var(--dsw-alias-label-primary);stroke:var(--dsw-alias-bg-layer-1);stroke-width:3}',
       '.kar-tri-l{font-size:11.5px;fill:var(--dsw-alias-label-secondary)}',
-      '.kar-tri-v{display:flex;gap:12px;font-size:11.5px;color:var(--dsw-alias-label-tertiary)}.kar-tri-v b{margin-left:4px;color:var(--dsw-alias-label-primary);font-weight:600}',
+      '.kar-tri-v>*{white-space:nowrap}.kar-tri-v{display:flex;gap:12px;font-size:11.5px;color:var(--dsw-alias-label-tertiary)}.kar-tri-v b{margin-left:4px;color:var(--dsw-alias-label-primary);font-weight:600}',
       '.kar-l2 .kar-bias input{flex:1;width:auto;min-width:0}',
       '.kar-l2 .kaa-seg{align-self:flex-start;max-width:100%}',
       '.kar-left .kar-src{margin-top:12px}',
+      '.kar-left .kaa-seg{flex-wrap:wrap;height:auto}.kar-more{margin-top:12px}.kar-more>summary{cursor:pointer;font-size:13px;font-weight:600;padding:8px 0;color:var(--dsw-alias-label-primary)}',
       '.kar-scope{flex-direction:column;gap:6px;margin:0 0 4px}',
       '.kar-right>.kar-sec:first-child{margin-top:0}',
       '.kar-json{margin-top:12px}',
@@ -2288,12 +2162,14 @@ window.__ModuleLoader__.load(((m) => {
       '.kap-tag{flex:none;font-size:11px;border-radius:7px;padding:0 6px;background:var(--tint,var(--dsw-alias-bg-layer-3));color:var(--accent,var(--dsw-alias-brand-primary))}',
       '.kap-lien{align-self:flex-start;border:0;background:none;padding:0;font:inherit;font-size:12px;color:var(--accent,var(--dsw-alias-brand-primary));cursor:pointer}',
       '.kap-err{color:var(--dsw-alias-state-error-primary);font-size:12px}',
-      '.kap-use{cursor:pointer;width:100%}',
-      '.kap-foot{position:sticky;bottom:0;margin-top:auto;padding:10px 0 12px;background:var(--wash,var(--dsw-alias-bg-layer-1));box-shadow:0 -1px 0 var(--line,var(--dsw-alias-border-l2)),0 -10px 14px -10px rgba(0,0,0,.35);z-index:2}',
-      '.review .kap-foot{background:var(--paper,var(--dsw-alias-bg-layer-1))}',
+      '.kap-sel{display:flex;flex-direction:column;gap:2px}.kap-sel b{font-size:14px;color:var(--accent,var(--dsw-alias-brand-primary))}',
+      '.kap-only{display:flex;flex-direction:column;gap:6px}.kap-rules{display:flex;flex-wrap:wrap;gap:5px}',
+      '.kap .kap-rule{position:relative;min-height:28px;padding:2px 10px;border:1px solid var(--line,var(--dsw-alias-border-l2));border-radius:999px;background:transparent;color:var(--muted,var(--dsw-alias-label-secondary));font:inherit;font-size:12px;cursor:pointer}',
+      '.kap .kap-rule.on{border-color:var(--accent,var(--dsw-alias-brand-primary));background:var(--tint,var(--dsw-alias-bg-layer-3));color:var(--accent,var(--dsw-alias-brand-primary));font-weight:550}',
+      '@media (pointer:coarse){.kap .kap-rule{min-height:44px;padding:2px 14px}}',
       '.kap-demo-err{font-size:12px;color:var(--accent,var(--dsw-alias-brand-primary))}',
       '.kap-custom{font-size:11.5px;color:var(--muted,var(--dsw-alias-label-secondary))}',
-      '.kap-i:focus-visible,.kap-lien:focus-visible,.kap-use:focus-visible{outline:2px solid var(--accent,var(--dsw-alias-brand-primary));outline-offset:2px}',
+      '.kap-i:focus-visible,.kap-lien:focus-visible,.kap-rule:focus-visible{outline:2px solid var(--accent,var(--dsw-alias-brand-primary));outline-offset:2px}',
       '@media (max-width:1180px){.kar-cols{grid-template-columns:1fr}}',
       '@media (max-width:900px){.kar-m6{grid-template-columns:1fr;grid-template-areas:"a" "c" "b"}.kar-sigs{flex-direction:row;flex-wrap:wrap}.kar-sig{width:auto}}',
       '@media (max-width:640px){.kaa-ligne{flex-direction:column;gap:8px}.kaa-chips-col,.kaa-classifier{width:100%}.kar-tryrow{flex-wrap:wrap}}',
@@ -2405,22 +2281,20 @@ window.__ModuleLoader__.load(((m) => {
           const tic = setInterval(tictacComposer, 300)
           if (typeof document.addEventListener === 'function') document.addEventListener('click', surChoixModele, true)
           document.addEventListener?.('kbmsl:model-confirmed', modelConfirmed)
-          document.addEventListener?.('kbmsl:auto-settings', openAutoSettings)
-          // The pane's « Use Auto Mode » (lot 3): the same as a click on the Auto Mode row.
-          const autoUse = () => { ecrireSessionAuto(true) }
-          document.addEventListener?.('kbmsl:auto-use', autoUse)
+          // The seat confirmed who picks the models: this chat's state is read again.
+          const autoChanged = () => { lireChip(sessionIdCourante()) }
+          document.addEventListener?.('kbmsl:auto-changed', autoChanged)
           // The seat renders the « Auto Mode settings » pane from here: the triangle and the decision model stay the AI Routing page's own.
           if (typeof window !== 'undefined') window.__KB_AUTO_PANE__ = KbAutoPane
           return () => {
-            document.removeEventListener?.('kbmsl:auto-use', autoUse)
+            document.removeEventListener?.('kbmsl:auto-changed', autoChanged)
             if (typeof window !== 'undefined' && window.__KB_AUTO_PANE__ === KbAutoPane) delete window.__KB_AUTO_PANE__
             clearInterval(tic)
             if (typeof document.removeEventListener === 'function') document.removeEventListener('click', surChoixModele, true)
             document.removeEventListener?.('kbmsl:model-confirmed', modelConfirmed)
-            document.removeEventListener?.('kbmsl:auto-settings', openAutoSettings)
             // A menu left open keeps what this instance did to it: the greyed-out rows and the lift. Give them back before the panel goes.
             try { const m = menuOuvert(); if (m !== null) m.style.transform = '' } catch (e) { /* the menu is gone with its DOM */ }
-            retirerPanneau(); appliquerChipAuto(false); appliquerBadgePrive(false)
+            retirerPanneau(); appliquerBadgePrive(false)
           }
         }, 'kybernos-auto: composer tick')
         // « Why this model » (lot 6): the pane, its door for the Session panel (window.__KB_WHY__), and the bar of a demo chat.

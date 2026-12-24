@@ -1224,6 +1224,10 @@ console.log('level 2: the tasks of a chat, subagents and team members (lot 5)')
   check('...and so is a team member running on the chat\'s model', await pas(w2, m2, MANUEL, CODE) !== 'next' && m2.selects.length === 1 && w2.decisions.m2.task === true)
   const m3 = tache('m3', 'chat', MANUEL, { provider: 'kybernos', model: 'haiku' }, { nom: 'audit-reviewer' })
   check('...a model a team\'s role names (not the chat\'s) is kept', await pas(w2, m3, { provider: 'kybernos', model: 'haiku' }, CODE) === 'next' && m3.selects.length === 0)
+  // R23-84: the main chat named another model for its subagent; the pane said « Same as main chat ».
+  const HAIKU = { provider: 'kybernos', model: 'haiku' }
+  const s3 = tache('s3', 'chat', MANUEL, HAIKU)
+  check('...a subagent started on a model of its own keeps it, and the record says so, with both models', await pas(w2, s3, HAIKU, CODE) === 'next' && s3.selects.length === 0 && w2.decisions.s3.cause === 'given' && w2.decisions.s3.from === 'kybernos/haiku' && w2.decisions.s3.tours[0].parentModel === 'kybernos/sonnet', w2.decisions.s3)
   const s4 = tache('s4', 'chat', null, MANUEL)
   s4.ctx = { agents: { get: () => undefined } }
   check('...a parent whose model cannot be read: the child keeps its model', await pas(w2, s4, MANUEL, CODE) === 'next' && s4.selects.length === 0)
@@ -1346,6 +1350,13 @@ console.log('« Why this model » and the demo (lot 6): what a chat records')
   const da = fakeAgent('d1', DEFAULT)
   const pre = await wd.chat.onPreStep({ agent: da, step: 1, messages: [msg(arm.first)], modelSelection: DEFAULT }, async () => 'next')
   check('the chat whose first message is the first question plays the demo, and is never routed', pre === 'next' && da.selects.length === 0 && wd.decisions.d1.demo.scenario === 'dev-then-question' && wd.decisions.d1.routed === undefined)
+  // Confirm in the picker notes the still empty chat (« take Auto Mode back »): it is a new chat all the same. The demo used to go to a real, billed model (2026-12-23).
+  const wConf = routing({ reg: { routingDecider: 'rules' } })
+  const armC = wConf.chat.armerDemo('dev-then-question', 'en')
+  wConf.chat.reprendre('dc')
+  const dc = fakeAgent('dc', DEFAULT)
+  await wConf.chat.onPreStep({ agent: dc, step: 1, messages: [msg(armC.first)], modelSelection: DEFAULT }, async () => 'next')
+  check('a new chat where Auto Mode was just confirmed plays the demo too, never routed', dc.selects.length === 0 && !!wConf.decisions.dc.demo && wConf.decisions.dc.routed === undefined && wConf.decisions.dc.adopter === undefined)
   let calls = 0
   const real = () => (async function * () { calls += 1; yield { type: 'text-delta', index: 0, text: 'real' } })()
   const t1 = await lire(wd.chat.onLlmStream({ sessionId: 'd1', provider: 'kybernos', model: 'default-model', tools: [{ name: 'x' }], messages: [um(arm.first)] }, real))

@@ -20,54 +20,7 @@ const IDS = ['auto-popover', 'auto-chip-toggle', 'auto-mode-line', 'routing-page
 ok('data-kb in English on every surface (composer row, AI Routing page, Try it, delegations, health)', IDS.every(aDataKb), IDS.filter((i) => !aDataKb(i)).join(','))
 ok('no hard-coded colors (only --dsw-alias tokens)', !/#[0-9a-fA-F]{6}\b/.test(src), (src.match(/#[0-9a-fA-F]{6}\b/g) || []).slice(0, 4))
 ok('titles translated with kt() (no untranslated French in title attributes)', !/title:\s*'[^']*[éèàêç][^']*'/.test(src) && !/\.title = '[^']*[éèàêç]/.test(src))
-ok('Auto Mode uses the model seat and its label, never a floating overlay',
-  src.indexOf("document.querySelector('.kbmsl-menu')") !== -1 &&
-  src.indexOf("[data-kb=\"model-seat\"] .kbmsl-label") !== -1 && src.indexOf('z-index:1200') === -1 && src.indexOf('document.body.appendChild') === -1)
-{
-  // Run the placement code from the shipped plugin, including consecutive updates of an already open seat.
-  const panel = { parentElement: null, hidden: false }
-  const code = src.slice(src.indexOf('const estSeat ='), src.indexOf('const dansMenu ='))
-  let visibilityChange
-  let disconnected = false
-  class Observer {
-    constructor (callback) { this.callback = callback }
-    observe (node, opts) { if (node === seat && opts.attributes && opts.attributeFilter.includes('data-show-auto')) visibilityChange = this.callback }
-    disconnect () { disconnected = true }
-  }
-  const place = new Function('panneau', 'MutationObserver', code + '\nreturn placer')(panel, Observer)
-  let writes = 0
-  const search = { nextSibling: {} }
-  const mid = {
-    querySelector: (selector) => selector === '.kbmsl-search' ? search : null,
-    insertBefore (el, anchor) {
-      writes++
-      if (anchor !== search.nextSibling) return
-      el.parentElement = this
-      el.previousSibling = search
-      search.nextSibling = el
-    }
-  }
-  const seat = {
-    classList: { contains: (name) => ['kbmsl-menu', 'kbmsl-v5'].includes(name) },
-    dataset: { showAuto: 'true' },
-    querySelector: (selector) => selector === '.kbmsl-mid' ? mid : null
-  }
-  place(seat)
-  ok('V5 mounts Auto immediately below search', search.nextSibling === panel && !panel.hidden)
-  seat.dataset.showAuto = 'false'
-  visibilityChange?.()
-  ok('filtering hides Auto without mounting a second panel', panel.hidden === true && writes === 1)
-  seat.dataset.showAuto = 'true'
-  visibilityChange?.()
-  ok('clearing filters restores the same Auto panel', !panel.hidden && writes === 1)
-  place(seat)
-  ok('repeated placement leaves the DOM untouched', writes === 1)
-  const first = {}
-  const native = { classList: { contains: () => false }, firstChild: first,
-    insertBefore (el, anchor) { if (anchor === first) this.firstChild = el } }
-  place(native)
-  ok('the engine menu still receives Auto before its first item and stops watching V5', native.firstChild === panel && disconnected)
-}
+ok('the model seat draws Auto Mode itself: no row is put in its menu, and no floating overlay (2026-12-23)', src.indexOf("if (document.querySelector('.kbmsl-menu') !== null) return null") !== -1 && src.indexOf('z-index:1200') === -1 && src.indexOf('document.body.appendChild') === -1 && !/auto-seat-label|auto-seat-model|data-kb-auto/.test(src))
 {
   const listeners = src.slice(src.indexOf('const EFFORT ='), src.indexOf('const tictacComposer ='))
   const writes = []
@@ -80,7 +33,7 @@ ok('Auto Mode uses the model seat and its label, never a floating overlay',
   ok('previewing a V5 row does not disable Auto', writes.length === 0)
   modelConfirmed()
   ok('a successful manual choice disables Auto once', writes.length === 1 && writes[0] === false)
-  const nativeClick = () => surChoixModele({ target: { closest: (selector) => selector.includes('.kbmsl-v5') ? null : item } })
+  const nativeClick = () => surChoixModele({ target: { closest: (selector) => selector.includes('.kbmsl-menu') ? null : item } })
   item.textContent = 'High'
   nativeClick()
   item.textContent = 'Test model'
@@ -91,7 +44,7 @@ ok('Auto Mode uses the model seat and its label, never a floating overlay',
   nativeClick()
   ok('a native model click still disables Auto', writes.length === 2 && writes[1] === false)
   ok('V5 confirmation and settings events are subscribed and cleaned up',
-    [['kbmsl:model-confirmed', 'modelConfirmed'], ['kbmsl:auto-settings', 'openAutoSettings']].every(([event, handler]) =>
+    [['kbmsl:model-confirmed', 'modelConfirmed'], ['kbmsl:auto-changed', 'autoChanged']].every(([event, handler]) =>
       ['add', 'remove'].every((verb) => src.includes(`document.${verb}EventListener?.('${event}', ${handler})`))))
 }
 ok('choosing a model opts out for this chat only; enabling Auto restores the default', src.includes('on: on ? null : false'))
@@ -100,13 +53,8 @@ ok('the menu is lifted only by its measured overlap with the trigger (DSH 0.2.1-
   src.indexOf("translateY(") !== -1 && src.indexOf('button[aria-label^="Select model"]') !== -1 && src.indexOf('const recouvre = m.top < b.top ? m.bottom - b.top + 8 : 0') !== -1)
 ok('read the session ID from localStorage « dsh.sessions.current », not just the URL', src.indexOf("'dsh.sessions.current'") !== -1)
 ok('state per session: POST /kybernos-auto/session with the current session ID', src.indexOf("'/kybernos-auto/session'") !== -1 && src.indexOf('sessionId: sessionIdCourante()') !== -1)
-ok('the chip reads « Auto » for as long as Auto Mode is on, also after Kaby picked (owner 2026-12-08)', src.indexOf('routed === true))') === -1 && src.indexOf('appliquerChipAuto(autoIci(st), st)') !== -1)
-ok('« Auto » is a label of its own beside the seat\'s, never written into it (recette AR-14: the label showed the previous pick)', src.indexOf("lab.setAttribute('data-kb', 'auto-seat-label')") !== -1 && src.indexOf('kbAutoOriginal') === -1 && src.indexOf("seat.style.display = 'none'") !== -1)
-ok('the model Kaby picked is said small after « Auto » (AR-19)', src.indexOf("m.setAttribute('data-kb', 'auto-seat-model')") !== -1 && src.indexOf("m.textContent = '· ' + fin") !== -1 && src.indexOf('const nomSiege') !== -1)
-// Routing recette, 2026-12-18: the chip kept « thinking high », the first level it ever read, for a chat that answered with thinking off.
-ok('the chip reads the level shown now before the one it kept', src.indexOf("(eff.textContent || eff.getAttribute('data-kb-eff') || '')") !== -1)
-// Lot 7: the chip always names the model AND its thinking mode, even before Kaby picked (it used to vanish).
-ok('the Auto chip shows the model and the thinking mode, with the reason of the pick in its title', src.indexOf("[nomModele, reflexion].filter((x) => x !== '').join(' · ')") !== -1 && src.indexOf("kt('sans réflexion', 'no thinking')") !== -1 && src.indexOf('raisonChoixTxt(d.pourquoi)') !== -1)
+ok('the seat hears the state of the chat on screen, and writes back when its Confirm changed it', src.includes("new CustomEvent('kbmsl:auto-state'") && src.includes("addEventListener?.('kbmsl:auto-changed'"))
+ok('the model Kaby picked is in the seat\'s tooltip, only while Auto Mode has the chat', src.includes("'Auto Mode · ' + ligneAuto(etat)") && src.includes("seat.dataset.who !== 'all'"))
 ok('the chip applies only the state of the chat on screen (a stale state from another chat no longer wipes the model)', src.indexOf('etatChip') !== -1 && src.indexOf('lireChip(sessionIdCourante())') !== -1)
 ok('the composer line says what Kaby did in this chat (picked, switched after a failure, off here, off in Settings)', ['d.notice.to', "d.routed === true && d.pick", 'etat.off === true', 'etat.auto !== true'].every((x) => src.indexOf(x) !== -1))
 ok('the composer reads /kybernos-auto/routing/session', src.indexOf("'/kybernos-auto/routing/session?sessionId='") !== -1)
@@ -325,14 +273,22 @@ ok('the ranking still lists every offer (d.list), not the deduplicated bubbles',
     const r = W.whyVue({ routed: true, pick: 'demo/strong-coder', raison: 'cache', retour: { model: 'demo/strong-coder', tokens: 18900 } }, { noms: { 'demo/strong-coder': 'Strong coder (demo)' } }, en)
     ok('...the return to model 1 for its warm cache, only when recorded', r.retour === 'Back to model 1 (Strong coder (demo)) for its warm cache: 18900 tokens read from the cache.' && W.whyVue(t, {}, en).retour === null, r.retour)
     ok('...a model picked by hand says Auto Mode did not choose', W.whyVue({ routed: false, cause: 'chosen' }, {}, en).cause === 'Model picked by hand: Auto Mode did not choose.')
+    const g = W.whyVue({ routed: false, cause: 'given', from: 'a/flash', parentModel: 'b/astra' }, {}, en)
+    ok('...a subagent started on another model than its chat never reads « Same as main chat » (R23-84)', g.from === 'flash' && /not the main chat’s \(astra\)/.test(g.cause) && W.whyCourt({ routed: false, cause: 'given' }, en) === 'Picked when the task started', JSON.stringify(g))
     ok('a member\'s « why »: Auto Mode, Same as main chat, team role, with a note', W.whyCourt({ routed: true, memoire: ['a'] }, en) === 'Auto Mode · #privacy' && W.whyCourt({ routed: false, cause: 'delegation' }, en) === 'Same as main chat' && W.whyCourt({ routed: false, cause: 'role', team: 't' }, en) === 'Team role' && W.whyCourt(null, en) === '')
     ok('a free pick reads free; no price, nothing', W.whyPrix({ prix: 0 }, en) === 'free' && W.whyPrix(null, en) === '')
   }
-  let used = 0
-  const wait = plugin.pages.autoPane({ n: 3, contraintes: { free: true }, onUse: () => { used += 1 } })
-  ok('while the routing settings load: levels, sentence, scope, memory slot and the button, no triangle yet', walk(wait, (nd) => nd.props && nd.props['data-kb'] === 'auto-pane-levels').length === 1 && walk(wait, (nd) => nd.props && nd.props['data-kb'] === 'auto-pane-use').length === 1 && walk(wait, (nd) => nd.props && nd.props['data-kb'] === 'routing-triangle').length === 0)
-  walk(wait, (nd) => nd.props && nd.props['data-kb'] === 'auto-pane-use')[0].props.onClick()
-  ok('« Use Auto Mode » calls the seat', used === 1)
+  const by = (tree, kb) => walk(tree, (nd) => nd.props && nd.props['data-kb'] === kb)
+  const changes = []
+  const props = { rules: { free: true }, saved: { free: true }, patch: {}, full: true, sessionId: 's', onChange: (c) => changes.push(c) }
+  const wait = plugin.pages.autoPane({ n: 3, ...props })
+  ok('while the routing settings load: selected, sentence, rules, levels, scope, memory slot; no triangle yet', ['auto-pane-selected', 'auto-pane-summary', 'auto-pane-only', 'auto-pane-levels', 'auto-pane-scope'].every((k) => by(wait, k).length === 1) && by(wait, 'routing-triangle').length === 0 && by(wait, 'auto-pane-use').length === 0)
+  by(wait, 'auto-pane-rule-europe')[0].props.onClick()
+  by(wait, 'auto-pane-rule-free')[0].props.onClick()
+  by(plugin.pages.autoPane({ n: 3, ...props, rules: { free: false } }), 'auto-pane-rule-free')[0].props.onClick()
+  ok('a rule is a change handed to the seat; put back to what is saved, it is no change', JSON.stringify(changes) === '[{"routingEuOnly":true},{"routingFreeOnly":false},{}]' && 'routingFreeOnly' in changes[2])
+  const forTasks = plugin.pages.autoPane({ n: 3, ...props, full: false })
+  ok('for the tasks only: the sentence says so, no « selected », no two levels', by(forTasks, 'auto-pane-selected').length === 0 && by(forTasks, 'auto-pane-levels').length === 0 && /^For the tasks, Auto Mode picks among 3/.test(textOf(by(forTasks, 'auto-pane-summary')[0])))
   const scope = walk(wait, (nd) => nd.props && nd.props['data-kb'] === 'auto-pane-scope-chat')[0]
   ok('« This chat » is shown but not offered, and says why', scope.props.disabled === true && /Not yet/.test(scope.props.title))
   // With the settings read: the triangle and the decision model, as on the AI Routing page.
@@ -340,16 +296,14 @@ ok('the ranking still lists every offer (d.list), not the deduplicated bubbles',
   const fixture = { ok: true, reglages: { decider: 'rules', mode: 'best', triangle: [10, 80, 10], localModel: 'qwen3.5:2b' }, decideurs: [], decisions: [], ollama: [], gpu: [] }
   const React2 = { ...React, useState: (v) => { const i = k; k += 1; return [i === 0 ? fixture : (i === 4 ? [] : v), noop] } }
   const plugin2 = loaded.factory((name) => (name === 'react' ? React2 : null))
-  const full = plugin2.pages.autoPane({ n: 7, contraintes: {}, onUse: noop })
+  const full = plugin2.pages.autoPane({ n: 7, ...props, rules: {}, saved: {} })
   ok('with the settings: the AI Routing triangle, the presets (Cheaper on), the decision model menu', walk(full, (nd) => nd.props && nd.props['data-kb'] === 'auto-pane-lean').length === 1 && walk(full, (nd) => nd.props && nd.props['data-kb'] === 'auto-pane-lean-cheaper' && nd.props['aria-checked'] === 'true').length === 1 && walk(full, (nd) => nd.type === 'select' && nd.props['data-kb'] === 'routing-decider').length === 1)
   ok('the sentence follows the triangle', textOf(walk(full, (nd) => nd.props && nd.props['data-kb'] === 'auto-pane-summary')[0]) === 'Auto Mode picks among 7 models with the A badge, and leans to cheaper. For every chat.')
   ok('no routing notes yet: the empty state and « Open Memory »', walk(full, (nd) => nd.props && nd.props['data-kb'] === 'auto-pane-memory-empty').length === 1 && walk(full, (nd) => nd.props && nd.props['data-kb'] === 'auto-pane-open-memory').length === 1)
   ok('no Mode, Sensitive data, paid image or Chat fallback in the pane (they keep their values elsewhere)', !/Best answer|Free first|Private data|Sensitive data|paid image|Chat fallback/.test(textOf(full)))
   const paneSrc = src.slice(src.indexOf('const KbAutoPane = '), src.indexOf('const KbRoutingPage = '))
-  ok('the pane uses the page\'s own Triangle and decision model menu, and writes the routing settings', /h\(Triangle, \{ valeur: tri/.test(paneSrc) && /decideurVue\(info, reg, ecrire\)\.select/.test(paneSrc) && /fetch\('\/kybernos-auto\/routing\/settings'/.test(paneSrc) && src.indexOf("const { select: decSelect, ligne: decLigne } = decideurVue(info, reg, ecrire)") !== -1)
+  ok('the pane uses the page\'s own Triangle and decision model menu, and writes nothing itself (the seat\'s Confirm does)', /h\(Triangle, \{ valeur: tri/.test(paneSrc) && /decideurVue\(info, reg, ecrire\)\.select/.test(paneSrc) && !/routing\/settings/.test(paneSrc) && src.indexOf("const { select: decSelect, ligne: decLigne } = decideurVue(info, reg, ecrire)") !== -1)
   ok('the seat gets the pane from here, and loses it when the plugin goes', src.indexOf('window.__KB_AUTO_PANE__ = KbAutoPane') !== -1 && src.indexOf('if (typeof window !== \'undefined\' && window.__KB_AUTO_PANE__ === KbAutoPane) delete window.__KB_AUTO_PANE__') !== -1)
-  ok('the Auto row\'s sliders open the pane in a seat that has one, Settings otherwise', /observedMenu\.dataset\.autoPane === 'true'\) \{\n\s*observedMenu\.dispatchEvent\(new CustomEvent\('kbmsl:auto-pane'/.test(src))
-  ok('« Use Auto Mode » is a click on the Auto Mode row', src.indexOf("const autoUse = () => { ecrireSessionAuto(true) }") !== -1 && src.indexOf("document.addEventListener?.('kbmsl:auto-use', autoUse)") !== -1 && src.indexOf("document.removeEventListener?.('kbmsl:auto-use', autoUse)") !== -1)
 }
 
 console.log('\n' + (ko === 0 ? 'CLIENT HARNESS PASSED — ' + ok0 + ' checks ✓' : ko + ' failure(s)'))

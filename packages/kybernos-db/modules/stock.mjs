@@ -157,6 +157,36 @@ export function updateRow (db, object, id, changes, by, sign, reason) {
   })
 }
 
+/** The variants of a product deleted with it: those that went at the same time or after it. */
+const goneWith = (db, product) => db.list(VARIANT, { deleted: 'all' }).filter((v) => v.values.product === product.id && v.deleted !== null && product.deleted !== null && v.deleted.at >= product.deleted.at)
+
+/** `db.remove`, and a product takes its variants with it: a variant without its product shows nowhere and still counts. */
+export function removeRow (db, object, id, by, sign) {
+  if (object !== PRODUCT || stockTables(db) === null) return db.remove(object, id, by, sign)
+  return db.together(() => {
+    const live = db.list(VARIANT, {}).filter((v) => v.values.product === id)
+    const r = db.remove(object, id, by, sign)
+    if (!r.ok) return r
+    for (const v of live) { const gone = db.remove(VARIANT, v.id, by, withoutUndo(sign)); if (!gone.ok) return gone }
+    return r
+  })
+}
+
+/** `db.restore`, and a product comes back with the variants that left with it. */
+export function restoreRow (db, object, id, by, sign) {
+  if (object !== PRODUCT || stockTables(db) === null) return db.restore(object, id, by, sign)
+  return db.together(() => {
+    const product = db.get(PRODUCT, id)
+    const back = product === null || product.deleted === null ? [] : goneWith(db, product)
+    const r = db.restore(object, id, by, sign)
+    if (!r.ok) return r
+    for (const v of back) { const here = db.restore(VARIANT, v.id, by, withoutUndo(sign)); if (!here.ok) return here }
+    return r
+  })
+}
+/** `undoes` names one change: only the row it is about carries it. */
+const withoutUndo = (sign) => { if (!plain(sign)) return sign; const { undoes, ...rest } = sign; return rest }
+
 // ── what is read, worked out and never stored ────────────────────────────────────────────────────────────────
 
 /** `out` (nothing left), `low` (at the reorder level or under), `ok`, or `none` when it was never counted. What has no stock of its own is `free` (a service) or follows its choices (a combo). */

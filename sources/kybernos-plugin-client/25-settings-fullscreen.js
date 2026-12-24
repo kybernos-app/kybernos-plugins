@@ -17,7 +17,7 @@
       const label = kbt('settings.back')
       // The corner buttons' width in this language (« Open configuration file » is 210 px, its French 250): the pages keep that room free.
       React.useEffect(() => {
-        const t = setTimeout(() => { try { const d = document.querySelector('[role="dialog"]:has(> [class$="_navTitle"])'), c = d && d.querySelector(':scope > [class$="_header"]'); if (c) d.style.setProperty('--kb-settings-corner', Math.max(210, Math.ceil(c.getBoundingClientRect().width) + 12) + 'px') } catch (e) { /* the default */ } }, 300)
+        const t = setTimeout(() => { try { const d = document.querySelector('[role="dialog"]:has(> [class$="_navTitle"])'), c = d && d.querySelector(':scope > [class$="_header"]'); if (c) d.style.setProperty('--kb-settings-corner', Math.max(56, Math.ceil(c.getBoundingClientRect().width) + 12) + 'px') } catch (e) { /* the default */ } }, 300)
         return () => clearTimeout(t)
       }, [label])
       return h(React.Fragment, null,
@@ -353,6 +353,8 @@ html[dir="rtl"] .kbsb svg{transform:scaleX(-1)}
 /* (30/10, DSH 0.2.2) The Settings panel is a grid there (a title strip, the nav, the options) whose first column is 188 px by itself: the 248 px nav
    above spilled 60 px over the page. The column follows the nav; on a phone the engine's own narrow layout (nav = a full-width row) takes over again.
    The strip of the title (_navTitle) tells this panel from the 0.2.1 one, a flex row that ignores both rules. */
+/* The technical parts of the settings (the engine's configuration file, tool prefixes, the profile's path) are kept for the Creator display. */
+html:not([data-kb-mode-pref="creator"]) :is([role="dialog"]:has(> [class$="_navTitle"]) > [class$="_header"] [class$="_action"],.kb-tech){display:none!important}
 @media (min-width:768px){[role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]){grid-template-columns:248px minmax(0,1fr)}}
 @media (max-width:767px){[role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]) nav{width:auto}}
 /* Batch 5 item 1 (2026-12-08): the page's title sat under the height of the menu's own top strip (« Back to workspace » and the search,
@@ -364,11 +366,11 @@ html[dir="rtl"] .kbsb svg{transform:scaleX(-1)}
 [role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]) > [class$="_options"]{padding-top:12px}
 /* The corner buttons' place is kept free by a float: a page's own head row (a flex row, title on the left, its actions on the right) is laid
    beside it, so its actions end before the corner buttons; everything below them has the whole width. */
-[role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]) > [class$="_options"]::before{content:"";float:inline-end;width:var(--kb-settings-corner,210px);height:46px}
+[role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]) > [class$="_options"]::before{content:"";float:inline-end;width:var(--kb-settings-corner,64px);height:46px}
 /* The Suite and Plugins pages are one flex column, which a float pushes whole below it (their title sat at 78 px, not on the line of
    « Back to workspace »): there the float goes and their own head row keeps the corner free instead. */
 [role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]) > [class$="_options"]:has([data-kb="suite"] > [class$="su-head"])::before{content:none}
-[role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]) > [class$="_options"] [data-kb="suite"] > [class$="su-head"]{padding-inline-end:var(--kb-settings-corner,210px)}
+[role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]) > [class$="_options"] [data-kb="suite"] > [class$="su-head"]{padding-inline-end:var(--kb-settings-corner,64px)}
 }
 /* V-39: the close cross of the Settings dialog is DSH's own icon button, 28 px with a 14 px icon (the owner asked for a bigger
    one): a 40 px target with an 18 px icon, anchored on the class suffix like the rules above. */

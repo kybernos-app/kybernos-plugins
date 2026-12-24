@@ -622,8 +622,8 @@ window.__ModuleLoader__.load({
         'he.body_too_large': { fr: 'Requête trop volumineuse.', en: 'The request is too large.' },
         'he.root_missing': { fr: 'Le dossier est absent de la requête.', en: 'The folder is missing from the request.' },
         'he.skill_not_in_registry': { fr: 'Skill introuvable dans le registre.', en: 'Skill not found in the registry.' },
-        'notice.featOn': { fr: '« {name} » mis en avant (Featured)', en: '“{name}” added to Featured' },
-        'notice.featOff': { fr: '« {name} » retiré de Featured', en: '“{name}” removed from Featured' },
+        'notice.featOn': { fr: '« {name} » mis en avant (À la une)', en: '“{name}” added to Featured' },
+        'notice.featOff': { fr: '« {name} » retiré de « À la une »', en: '“{name}” removed from Featured' },
         'notice.off': { fr: '« {name} » désactivé', en: '“{name}” disabled' },
         'notice.on': { fr: '« {name} » activé', en: '“{name}” enabled' },
         'notice.created': { fr: '« {name} » créé et actif', en: '“{name}” created and active' },
@@ -679,8 +679,8 @@ window.__ModuleLoader__.load({
         'card.disable': { fr: 'Désactiver', en: 'Disable' },
         'card.enable': { fr: 'Activer', en: 'Enable' },
         'card.readonly': { fr: 'lecture seule', en: 'read-only' },
-        'feat.remove': { fr: 'Retirer de Featured', en: 'Remove from Featured' },
-        'feat.add': { fr: 'Mettre en avant (Featured)', en: 'Add to Featured' },
+        'feat.remove': { fr: 'Retirer de « À la une »', en: 'Remove from Featured' },
+        'feat.add': { fr: 'Mettre en avant (À la une)', en: 'Add to Featured' },
         'card.nodesc': { fr: '— sans description —', en: '— no description —' },
         'card.active': { fr: 'actif', en: 'active' },
         'card.disabled': { fr: 'désactivé', en: 'disabled' },
@@ -776,7 +776,7 @@ window.__ModuleLoader__.load({
         'd.down': { fr: 'Index indisponible', en: 'Index unavailable' },
         'd.cannot': { fr: 'Impossible de joindre l’index des skills.', en: 'Cannot reach the skills index.' },
         'd.direct': { fr: 'L\'installation directe reste possible par « Importer depuis GitHub ».', en: 'Direct install is still possible via “Import from GitHub”.' },
-        'd.hint': { fr: 'C’est souvent passager : réessaie dans un instant. Tes skills installés et l’onglet Team ne sont pas touchés.', en: 'This is often temporary: try again in a moment. Your installed skills and the Team tab are not affected.' },
+        'd.hint': { fr: 'C’est souvent passager : réessaie dans un instant. Tes skills installés et l’onglet « Équipe » ne sont pas touchés.', en: 'This is often temporary: try again in a moment. Your installed skills and the Team tab are not affected.' },
         'd.retry': { fr: 'Réessayer', en: 'Try again' },
         // The source the Discover index is read from (the relay), and the setting that names another one.
         'src.line': { fr: 'Source', en: 'Source' },
@@ -786,7 +786,7 @@ window.__ModuleLoader__.load({
         'src.refused': { fr: 'adresse refusée', en: 'address refused' },
         'src.change': { fr: 'Changer', en: 'Change' },
         'src.title': { fr: 'Source de l’index', en: 'Index source' },
-        'src.what': { fr: 'Une source est l’endroit où l’onglet Discover lit sa liste de skills publics. Par défaut, c’est le relais Kybernos : une copie en lecture seule de l’index skills.sh, rafraîchie environ toutes les heures, donc sans compte ni clé.', en: 'A source is where the Discover tab reads its list of public skills from. The default is the Kybernos relay: a read-only copy of the skills.sh index, refreshed about every hour, so no account or key is needed.' },
+        'src.what': { fr: 'Une source est l’endroit où l’onglet « Découvrir » lit sa liste de skills publics. Par défaut, c’est le relais Kybernos : une copie en lecture seule de l’index skills.sh, rafraîchie environ toutes les heures, donc sans compte ni clé.', en: 'A source is where the Discover tab reads its list of public skills from. The default is the Kybernos relay: a read-only copy of the skills.sh index, refreshed about every hour, so no account or key is needed.' },
         'src.sub': { fr: 'Aucun identifiant n’est envoyé, et la réponse est bornée en taille.', en: 'No credential is sent, and the answer is capped in size.' },
         'src.field': { fr: 'Adresse du relais', en: 'Relay address' },
         'src.hint': { fr: 'https://… (ou http://localhost… pour un essai sur cette machine). Laisse vide pour le relais Kybernos.', en: 'https://… (or http://localhost… for a test on this machine). Leave empty for the Kybernos relay.' },
@@ -800,7 +800,7 @@ window.__ModuleLoader__.load({
         // ── Settings page « Skills » (catalogue): the routes that decide where skills come from ──
         'set.nav': { fr: 'Compétences', en: 'Skills' },
         'set.h1': { fr: 'Compétences', en: 'Skills' },
-        'set.lead': { fr: 'D’où viennent les skills de ce profil : la source de l’index (Discover) et les dossiers dans lesquels les installations sont écrites.', en: 'Where this profile’s skills come from: the index source (Discover) and the folders installs are written to.' },
+        'set.lead': { fr: 'D’où viennent les skills de ce profil : la source de l’index (Découvrir) et les dossiers dans lesquels les installations sont écrites.', en: 'Where this profile’s skills come from: the index source (Discover) and the folders installs are written to.' },
         'set.srcH': { fr: 'Source de l’index', en: 'Index source' },
         'set.srcMissing': { fr: 'Les sources des skills ne répondent pas : relance Kybernos une fois.', en: 'The skill sources do not answer: restart Kybernos once.' },
         'set.rootsH': { fr: 'Dossiers modifiables', en: 'Writable folders' },
@@ -821,7 +821,12 @@ window.__ModuleLoader__.load({
         'd.empty.page': { fr: 'Cette page est vide.', en: 'This page is empty.' },
         'btn.install': { fr: 'Installer', en: 'Install' },
         'det.unknownSrc': { fr: 'source inconnue', en: 'unknown source' },
-        'det.whatBody': { fr: 'Installer télécharge l\'archive du dépôt {source} depuis GitHub, y trouve le dossier du skill « {name} » (son frontmatter porte name et description), puis le COPIE dans ton dossier de skills ({dest}). Le skill y est actif au prochain tour de tes agents. Aucun lien symbolique : le registre de Kybernos ignore les liens, un skill lié serait installé sans jamais apparaître. Rien d\'autre n\'est écrit.', en: 'Installing downloads the archive of the {source} repository from GitHub, finds the “{name}” skill folder inside it (its frontmatter carries name and description), then COPIES it into your skills folder ({dest}). The skill is available to your agents on their next turn. No symlinks: the Kybernos registry ignores links, so a linked skill would be installed without ever showing up. Nothing else is written.' },
+        'det.whatBody': { fr: 'Il est copié sur cet ordinateur, et tes agents peuvent s’en servir dès leur prochaine réponse. Rien d’autre n’est changé.', en: 'It is copied to this computer, and your agents can use it from their next reply. Nothing else is changed.' },
+        'ic.more': { fr: 'D’où il vient et où il va', en: 'Where it comes from and where it goes' },
+        'tab.featured': { fr: 'À la une', en: 'Featured' },
+        'tab.yours': { fr: 'Les tiens', en: 'Yours' },
+        'tab.discover': { fr: 'Découvrir', en: 'Discover' },
+        'tab.team': { fr: 'Équipe', en: 'Team' },
         'det.installTip': { fr: 'Télécharge {source} depuis GitHub et copie le skill « {name} » dans ton dossier de skills ({dest}) : disponible pour tes agents au prochain tour.', en: 'Downloads {source} from GitHub and copies the “{name}” skill into your skills folder ({dest}): available to your agents on their next turn.' },
         'det.installHelp': { fr: 'Ce bouton télécharge le dépôt {source} depuis GitHub, y trouve le skill « {name} » puis le copie dans ton dossier de skills ({dest}) — disponible pour tes agents au prochain tour.', en: 'This button downloads the {source} repository from GitHub, finds the “{name}” skill inside it and copies it into your skills folder ({dest}) — available to your agents on their next turn.' },
         'det.row.owner': { fr: 'Publié par', en: 'Published by' },
@@ -832,6 +837,8 @@ window.__ModuleLoader__.load({
         'det.rootph': { fr: '<racine>', en: '<root>' },
         'det.local.when': { fr: 'Quand l\'utiliser', en: 'When to use it' },
         'det.local.loading': { fr: 'Chargement du contenu réel du skill…', en: 'Loading the skill\'s real contents…' },
+        'ic.audit1': { fr: 'Un contrôle de sécurité signale un risque', en: 'A security audit reports a risk' },
+        'ic.auditN': { fr: '{n} contrôles de sécurité signalent un risque', en: '{n} security audits report a risk' },
         'det.audits': { fr: 'Audits de sécurité — skills.sh', en: 'Security audits — skills.sh' },
         'det.auditLoading': { fr: 'chargement des audits…', en: 'loading audits…' },
         'det.auditNone': { fr: 'aucun audit publié pour ce skill', en: 'no audit published for this skill' },
@@ -885,7 +892,7 @@ window.__ModuleLoader__.load({
         'ic.repo': { fr: 'Dépôt', en: 'Repository' },
         'ic.folder': { fr: 'Dossier dans l\'archive', en: 'Folder in the archive' },
         'ic.dest': { fr: 'Copié vers', en: 'Copied to' },
-        'ic.after': { fr: 'Tu pourras le désactiver ou le supprimer depuis « Yours ».', en: 'You can switch it off or delete it from “Yours”.' },
+        'ic.after': { fr: 'Tu pourras le désactiver ou le supprimer depuis « Les tiens ».', en: 'You can switch it off or delete it from “Yours”.' },
         'cap.detail': { fr: 'fiche du skill', en: 'skill details' },
         'cap.yours': { fr: 'installés dans ce profil · {a} actifs sur {n}', en: 'installed in this profile · {a} of {n} active' },
         'cap.search': { fr: 'index skills.sh · recherche sur nom et description', en: 'skills.sh index · search by name and description' },
@@ -967,7 +974,7 @@ window.__ModuleLoader__.load({
         'tm.empty.retired': { fr: 'Rien n’a été retiré', en: 'Nothing has been retired' },
         'tm.empty.retiredHint': { fr: 'Un skill retiré reste dans l’historique, mais plus personne ne peut l’installer.', en: 'A retired skill stays in the history, but nobody can install it any more.' },
         'tm.lock.plan.t': { fr: 'Les skills d’équipe font partie du plan Team', en: 'Team skills are part of the Team plan' },
-        'tm.lock.plan.b': { fr: 'Partage des skills avec les personnes avec qui tu travailles : un membre en propose un, un admin l’approuve, tout le monde l’installe. Tes propres skills restent privés dans Yours.', en: 'Share skills with the people you work with: any member proposes one, an admin approves it, everyone installs it. Your own skills stay private in Yours.' },
+        'tm.lock.plan.b': { fr: 'Partage des skills avec les personnes avec qui tu travailles : un membre en propose un, un admin l’approuve, tout le monde l’installe. Tes propres skills restent privés dans « Les tiens ».', en: 'Share skills with the people you work with: any member proposes one, an admin approves it, everyone installs it. Your own skills stay private in Yours.' },
         'tm.lock.signin.t': { fr: 'Connecte-toi à Kybernos Cloud pour utiliser les skills d’équipe', en: 'Sign in to Kybernos Cloud to use Team skills' },
         'tm.lock.signin.b': { fr: 'Les skills d’équipe vivent dans l’espace de ton équipe. Connecte ton compte depuis le menu du compte, puis reviens ici.', en: 'Team skills live in your team’s workspace. Connect your account from the account menu, then come back.' },
         'tm.lock.space.t': { fr: 'Passe sur un espace d’équipe', en: 'Switch to a team workspace' },
@@ -980,7 +987,7 @@ window.__ModuleLoader__.load({
         'tm.lock.net.b': { fr: 'Vérifie ta connexion, puis réessaie.', en: 'Check your connection, then try again.' },
         'tm.lock.other.t': { fr: 'Les skills d’équipe ne répondent pas', en: 'Team skills are not answering' },
         'tm.retry': { fr: 'Réessayer', en: 'Try again' },
-        'tm.back': { fr: 'Retour à Yours', en: 'Back to Yours' },
+        'tm.back': { fr: 'Retour à « Les tiens »', en: 'Back to Yours' },
         'tm.seePlan': { fr: 'Voir le plan Team', en: 'See the Team plan' },
         'tm.det.back': { fr: 'Skills d’équipe', en: 'Team skills' },
         'tm.det.approvedBy': { fr: 'Ajouté par {a} le {d}, approuvé par {r}.', en: 'Added by {a} on {d}, approved by {r}.' },
@@ -1114,16 +1121,16 @@ window.__ModuleLoader__.load({
         'tm.r.noNote': { fr: 'Refusé, sans note.', en: 'Rejected, no note.' },
         // The animated help of the page (window.__KB_HELP__.Intro): what it says, and the words of its little mock.
         'intro.title': { fr: 'Les skills en trois étapes', en: 'Skills in three steps' },
-        'intro.caption': { fr: 'Un skill est choisi dans Featured, installé en un clic, puis listé dans Yours.', en: 'A skill is picked in Featured, installed with one click, then listed under Yours.' },
+        'intro.caption': { fr: 'Un skill est choisi dans « À la une », installé en un clic, puis listé dans « Les tiens ».', en: 'A skill is picked in Featured, installed with one click, then listed under Yours.' },
         'intro.s1t': { fr: 'Choisis', en: 'Pick one' },
-        'intro.s1b': { fr: 'Featured montre nos choix et ce que disent leurs audits de sécurité. Discover classe les skills publics.', en: 'Featured shows our picks and what their security audits said. Discover ranks the public ones.' },
+        'intro.s1b': { fr: '« À la une » montre nos choix et ce que disent leurs audits de sécurité. « Découvrir » classe les skills publics.', en: 'Featured shows our picks and what their security audits said. Discover ranks the public ones.' },
         'intro.s2t': { fr: 'Installe', en: 'Install it' },
         'intro.s2b': { fr: 'Un clic, puis confirme. Le skill est copié sur cet ordinateur.', en: 'One click, then confirm. The skill is copied to this computer.' },
         'intro.s3t': { fr: 'Laisse tes agents s’en servir', en: 'Let your agents use it' },
-        'intro.s3b': { fr: 'Il apparaît dans Yours. Tes agents le chargent quand ta demande lui correspond.', en: 'It is listed under Yours. Your agents load it when your request fits it.' },
+        'intro.s3b': { fr: 'Il apparaît dans « Les tiens ». Tes agents le chargent quand ta demande lui correspond.', en: 'It is listed under Yours. Your agents load it when your request fits it.' },
         'intro.m.row': { fr: 'Notes de réunion', en: 'Meeting notes' },
         'intro.m.hot': { fr: 'Rapport hebdo', en: 'Weekly report' },
-        'intro.m.st1': { fr: 'Featured', en: 'Featured' },
+        'intro.m.st1': { fr: 'À la une', en: 'Featured' },
         'intro.m.st2': { fr: 'Installation…', en: 'Installing…' },
         'intro.m.st3': { fr: 'Installé', en: 'Installed' },
         'intro.m.open': { fr: 'Ouvrir', en: 'Open' },
@@ -1671,11 +1678,7 @@ body:not([data-ds-dark-theme]) .kbs-root .kbsf-pill.need{color:color-mix(in srgb
 /* The state pills of the lists and cards (active, disabled, installed, curated) are the same fills: 2.0:1 on their own tint (audit A1-04). */
 body:not([data-ds-dark-theme]) .kbs-root .kb8-pill.ok{color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 50%,var(--dsw-alias-label-primary))}
 body:not([data-ds-dark-theme]) .kbs-root .kb8-pill.warn{color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 50%,var(--dsw-alias-label-primary))}
-.kbs-root .kbsf-acts{display:flex;align-items:center;gap:8px;margin-top:auto;min-height:32px;transition:opacity .14s ease}
-@media (hover:hover){
-.kbs-root .kbsf-card .kbsf-acts{opacity:0}
-.kbs-root .kbsf-card:hover .kbsf-acts,.kbs-root .kbsf-card:focus-within .kbsf-acts{opacity:1}
-}
+.kbs-root .kbsf-acts{display:flex;align-items:center;gap:8px;margin-top:auto;min-height:32px}
 .kbs-root .kbsf-acts .kb8-primary{height:32px;padding:0 14px;font-size:13px;border-radius:10px;gap:6px}
 .kbs-root .kbsf-acts .kb8-ghost{height:32px;padding:0 12px;font-size:13px;gap:6px}
 /* — Featured, a pick opened: the page's width, not a side panel — */
@@ -3263,7 +3266,7 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
         // language as the rest of the page, no cover and no audit (those belong to the curated picks below): what the skill does, the goal it serves,
         // and the one gesture. A skill from GitHub goes through the same confirmation as any install; one that ships with Kybernos is a plain copy.
         const domainSeam = () => { try { const d = window.__KB_DOMAIN__; return d !== null && d !== undefined && typeof d.field === 'function' ? d : null } catch (e) { return null } }
-        const pageTitle = () => { try { const d = domainSeam(); const l = d !== null ? d.label('skills') : null; return typeof l === 'string' && l.trim() !== '' ? l : 'Skills' } catch (e) { return 'Skills' } }
+        const pageTitle = () => { try { const d = domainSeam(); const l = d !== null ? d.label('skills') : null; return typeof l === 'string' && l.trim() !== '' ? l : t('set.nav') } catch (e) { return 'Skills' } }
         const installShipped = (name) => {
           const d = domainSeam()
           if (d === null || typeof d.installSkill !== 'function') return
@@ -3588,7 +3591,7 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
           else if (preview.state === 'error') skillText = h('div', { className: 'kb-note', 'data-kb': 'preview-error' }, icon('info', 14), h('span', null, t('dp.nopreview', { why: preview.error })))
           const title = pickText(p.title)
           return h(SkillSheet, {
-            kb: 'pick-detail', closeKb: 'pick-back', actsKb: 'pick-acts', label: title, crumb: 'Featured › ' + title, onClose: () => setDetail(null),
+            kb: 'pick-detail', closeKb: 'pick-back', actsKb: 'pick-acts', label: title, crumb: t('tab.featured') + ' › ' + title, onClose: () => setDetail(null),
             plain: coverBg === 'plain', art: pickCover(p), making: coverBusy(p), cat: p.category, tag: t('pcat.' + p.category),
             title, meta: [pickBy(p), pickCnt(p), h('span', { key: 'n', className: 'kb8-mono' }, '/' + p.id)], outcome: pickText(p.outcome),
             pills: pickPills(p, isIn),
@@ -3656,7 +3659,7 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
             const dp = { id: x.name, cover: '' }
             return h(SkillPopup, { label: x.name, onClose: () => setDetail(null) },
               h(DiscoverPanel, {
-                x, art: pickCover(dp), making: coverBusy(dp), tag: scout.found.some((f) => f.id === x.id || (f.source === x.source && f.name === x.name)) ? t('scout.tag') : null, preview, audit, dest: installDest, crumb: mode === 'featured' ? 'Featured' : 'Discover', owner: c.owner, curated: c.curated, installed: skills.some((s) => s.name === x.name),
+                x, art: pickCover(dp), making: coverBusy(dp), tag: scout.found.some((f) => f.id === x.id || (f.source === x.source && f.name === x.name)) ? t('scout.tag') : null, preview, audit, dest: installDest, crumb: mode === 'featured' ? t('tab.featured') : 'Discover', owner: c.owner, curated: c.curated, installed: skills.some((s) => s.name === x.name),
                 starred: featNames.has(x.name), onClose: () => setDetail(null),
                 onInstall: () => { setAskInstall(x); setErrors((m) => { const n = { ...m }; delete n.__modal; return n }) },
                 onStar: () => toggleFeatured(x.name)
@@ -3793,7 +3796,7 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
             if (patch.dir !== undefined) setDir((m) => ({ ...m, featured: patch.dir === 'asc' ? 1 : -1 }))
             if (patch.types !== undefined) {
               const cur = pcat === 'all' ? [] : ['cat:' + pcat]
-              const added = patch.types.filter((x2) => cur.indexOf(x2) < 0)
+              const added = patch.types.length === 1 ? patch.types : patch.types.filter((x2) => cur.indexOf(x2) < 0)
               setPcat(added.length > 0 ? String(added[added.length - 1]).slice(4) : 'all'); setDetail(null)
             }
             return
@@ -3808,7 +3811,7 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
             if (patch.dir !== undefined) setDir((m) => ({ ...m, discover: patch.dir === 'asc' ? 1 : -1 }))
             if (patch.types !== undefined) {
               const cur = iper === DISC_PER ? [] : ['rows:' + iper]
-              const added = patch.types.filter((x) => cur.indexOf(x) < 0)
+              const added = patch.types.length === 1 ? patch.types : patch.types.filter((x) => cur.indexOf(x) < 0)
               const pick = added.length > 0 ? String(added[added.length - 1]) : ''
               setIper(/^rows:\d+$/.test(pick) ? Number(pick.slice(5)) : DISC_PER)
             }
@@ -3870,6 +3873,7 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
               barShown === true
                 ? h(KbBar, {
                   page: true,
+                  barScope: 'skills.' + mode,
                   state: barState(),
                   onUpdate: barUpdate,
                   searchPlaceholder: mode === 'team' ? t('tm.search') : (mode === 'featured' ? t('ph.featured') : (mode === 'yours' ? t('ph.yours') : t('ph.discover'))),
@@ -3898,15 +3902,15 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
                 sugWaiting > 0 ? h('button', { type: 'button', role: 'tab', 'aria-selected': onSug ? 'true' : 'false', className: 'kb-seg' + (onSug ? ' on' : ''), 'data-kb': 'seg-suggestions', onClick: () => { setMode('yours'); setOriginFilter('kaby'); setDetail(null); setLocal(null) } },
                   t('tab.suggestions') + ' ', h('span', { className: 'count' }, String(sugWaiting))) : null,
                 picks.phase !== 'absent' ? h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'featured' ? 'true' : 'false', className: 'kb-seg' + (mode === 'featured' ? ' on' : ''), 'data-kb': 'seg-featured', onClick: () => { setMode('featured'); setDetail(null); setLocal(null) } },
-                  'Featured ', h('span', { className: 'count' }, picks.phase === 'ready' ? String(picks.items.length) : '—')) : null,
+                  t('tab.featured') + ' ', h('span', { className: 'count' }, picks.phase === 'ready' ? String(picks.items.length) : '—')) : null,
                 h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'yours' && !onSug ? 'true' : 'false', className: 'kb-seg' + (mode === 'yours' && !onSug ? ' on' : ''), onClick: () => { setMode('yours'); setOriginFilter((o) => (o === 'kaby' ? 'all' : o)); setDetail(null); setLocal(null) } },
-                  'Yours ', h('span', { className: 'count' }, count)),
+                  t('tab.yours') + ' ', h('span', { className: 'count' }, count)),
                 h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'discover' ? 'true' : 'false', className: 'kb-seg' + (mode === 'discover' ? ' on' : ''), onClick: () => { setMode('discover'); setDetail(null); setLocal(null) } },
-                  'Discover ', disc !== null && Array.isArray(disc.skills) ? h('span', { className: 'count' }, String(discTotal)) : null),
+                  t('tab.discover') + ' ', disc !== null && Array.isArray(disc.skills) ? h('span', { className: 'count' }, String(discTotal)) : null),
                 ksum.phase !== 'absent' ? h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'kybernos' ? 'true' : 'false', className: 'kb-seg' + (mode === 'kybernos' ? ' on' : ''), 'data-kb': 'seg-kybernos', onClick: () => { setMode('kybernos'); setDetail(null); setLocal(null) } },
                   t('tab.kyb') + ' ', ksum.phase === 'ready' ? h('span', { className: 'count' }, String(ksum.skills.length)) : (ksum.phase === 'locked' ? icon('lock', 13) : h('span', { className: 'count' }, '—'))) : null,
                 tsum.phase !== 'absent' ? h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'team' ? 'true' : 'false', className: 'kb-seg' + (mode === 'team' ? ' on' : ''), onClick: () => { setMode('team'); setDetail(null); setLocal(null); setTeamOpen(null) } },
-                  'Team ', tsum.phase === 'ready' ? h('span', { className: 'count' }, String((tsum.counts && tsum.counts.approved) || 0)) : (tsum.phase === 'locked' ? icon('lock', 13) : h('span', { className: 'count' }, '—')),
+                  t('tab.team') + ' ', tsum.phase === 'ready' ? h('span', { className: 'count' }, String((tsum.counts && tsum.counts.approved) || 0)) : (tsum.phase === 'locked' ? icon('lock', 13) : h('span', { className: 'count' }, '—')),
                   tsum.phase === 'ready' && teamRoleAdmin(tsum.role) && tsum.counts && tsum.counts.pending > 0 ? h('span', { className: 'kbt-dot', title: t('tm.v.review') }) : null) : null)),
             mode === 'yours' && learned.proposals.length > 0
               ? h('button', { type: 'button', className: 'kbl-chip' + (originFilter === 'kaby' ? ' on' : ''), 'data-kb': 'learned-chip', 'aria-pressed': originFilter === 'kaby' ? 'true' : 'false', onClick: () => setOriginFilter(originFilter === 'kaby' ? 'all' : 'kaby') }, h('i', { className: 'kbl-dot' }), t('ln.f.kaby') + ' · ' + learned.proposals.length)
@@ -4541,7 +4545,7 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
           : null
         const when = s.whenToUse !== undefined && s.whenToUse !== null ? String(s.whenToUse).trim() : ''
         return h(SkillSheet, {
-          kb: 'skill-panel', label: s.name + ' — ' + t('cap.detail'), crumb: 'Yours › ' + s.name, onClose: props.onClose,
+          kb: 'skill-panel', label: s.name + ' — ' + t('cap.detail'), crumb: t('tab.yours') + ' › ' + s.name, onClose: props.onClose,
           art: props.art !== undefined ? props.art : tile(s.name, 'pkg'), making: props.making === true, tag: t('pick.installed'),
           title: humanName(s.name), meta: h('span', { className: 'kb8-mono' }, '/' + s.name),
           outcome: s.description,
@@ -4605,7 +4609,7 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
         else if (p.state === 'error') text = h('div', { className: 'kb-note', 'data-kb': 'preview-error' }, icon('info', 14), h('span', null, t('dp.nopreview', { why: p.error })))
         else if (p.state === 'none') text = h('div', { className: 'kb-note', 'data-kb': 'preview-none' }, icon('info', 14), h('span', null, x.sourceType === 'well-known' ? t('row.cantInstall.wk') : t('row.cantInstall.ng')))
         return h(SkillSheet, {
-          kb: 'disc-panel', label: x.name + ' — ' + t('cap.detail'), crumb: (props.crumb || 'Discover') + ' › ' + x.name, onClose: props.onClose,
+          kb: 'disc-panel', label: x.name + ' — ' + t('cap.detail'), crumb: (props.crumb || t('tab.discover')) + ' › ' + x.name, onClose: props.onClose,
           art: props.art !== undefined ? props.art : tile(x.name, 'pkg'), making: props.making === true, tag: props.tag,
           title: humanName(x.name), meta: [ownerBy(publisher), countOf(x.installs), h('span', { key: 'n', className: 'kb8-mono' }, '/' + x.name)],
           outcome: pv !== null ? pv.description : '',
@@ -4679,6 +4683,15 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
       function InstallConfirm(props) {
         const x = props.x
         useEscape(props.onClose)
+        // What the public security audits say of THIS skill, asked as the window opens: a refusal is said before the install, not in a page nobody opened.
+        const [audits, setAudits] = React.useState(null)
+        React.useEffect(() => {
+          let on = true
+          getJson('/kybernos-skills/audit?source=' + encodeURIComponent(x.source) + '&skill=' + encodeURIComponent(x.name))
+            .then((j) => { if (on) setAudits(j !== null && typeof j === 'object' && j.ok === true && Array.isArray(j.audits) ? j.audits : []) }).catch(() => { if (on) setAudits([]) })
+          return () => { on = false }
+        }, [x.source, x.name])
+        const bad = audits === null ? [] : audits.filter((a) => a.status !== 'pass' && a.status !== '')
         const dest = String(props.dest)
         const sepr = dest.indexOf('\\') >= 0 && dest.indexOf('/') < 0 ? '\\' : '/'
         const target = dest.replace(/[\\/]+$/, '') + sepr + x.name
@@ -4687,11 +4700,13 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
           h('div', { className: 'kb-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('ic.title', { name: humanName(x.name) }), 'data-kb': 'install-confirm', onClick: (e) => e.stopPropagation() },
             h('div', { className: 'kb-row' }, h('span', { className: 'kb8-h2' }, t('ic.title', { name: humanName(x.name) })), h('span', { style: { flex: '1' } }),
               h('button', { type: 'button', className: 'kb-tool', 'aria-label': t('m.cancel'), onClick: props.onClose }, '✕')),
-            h('p', { className: 'kb8-sub', style: { margin: '0' } }, t('det.whatBody', { source: x.source, name: x.name, dest })),
-            h('div', { className: 'kb-local-rows' },
+            h('p', { className: 'kb8-sub', style: { margin: '0' } }, t('det.whatBody')),
+            h('details', { 'data-kb': 'install-where' }, h('summary', { style: { cursor: 'pointer' } }, t('ic.more')), h('div', { className: 'kb-local-rows' },
               row(t('ic.repo'), 'github.com/' + x.source),
               row(t('ic.folder'), props.folder !== null && props.folder !== undefined ? (props.folder !== '' ? props.folder : t('dp.root')) : t('dp.folderUnknown')),
-              row(t('ic.dest'), target)),
+              row(t('ic.dest'), target))),
+            bad.length === 0 ? null : h('div', { className: 'kbs-err', role: 'alert', 'data-kb': 'install-audit' }, h('b', null, t(bad.length === 1 ? 'ic.audit1' : 'ic.auditN', { n: bad.length })),
+              bad.map((a, i) => h('div', { key: i }, a.provider + ' : ' + (a.summary !== '' ? a.summary : a.status)))),
             h(SkillVet, { check: props.check }),
             h('div', { className: 'kb-note' }, icon('info', 14), h('span', null, t('ic.after'))),
             props.error ? h('div', { className: 'kbs-err', role: 'alert' }, props.error) : null,

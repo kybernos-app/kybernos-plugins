@@ -222,6 +222,31 @@ Tests: `test-links.mjs` (the link rules, the reads, the call back, the back-off,
 Not yet: a real store or CRM behind it (the seam is proven with a stubbed MCP answer); an app's own push (a Composio trigger) for instant rows; API connectors from an
 OpenAPI spec as the connector (Composio only today).
 
+## E-signature (`esign/`, since 2026-12-23)
+
+A **simple** electronic signature (eIDAS), made on this computer; the design is `docs/etudes/2026-12-23-signatures-spec.md`. The evidence store (`store.mjs`, its own SQLite file, 0600) is the truth;
+the `signature_requests` table is its mirror, kept in step by an outbox, and holds a copy of the original and, at the end, the signed copy (read like any file of a row, behind the signed session).
+
+- **The owner's screen** (`page/owner.mjs`, read by the Apps page when that table is opened; « New app » › « E-signatures » turns the module on): add a PDF, say who signs (a contact, or a name), put
+  the places on the pages, read the summary, approve. The approval carries the digest of what was shown; a draft that moved since is refused. The links come back once, one per signer, and never stand
+  in the page as text; a lost one is replaced by a new one, which kills it. Nothing is e-mailed.
+- **Kaby** has two tools (`agent/esign-tools.mjs`): `signature_draft` (a PDF of the chat's folder, the signers, places if it knows them) and `signature_status`. No tool sends, renews, opens a link or
+  signs, and what they answer holds no link, no e-mail, no value. The first draft asks before the module goes into the base.
+- **Each signer's copy.** Signing gives a second key (`#c=…`), good for one thing: the sealed copy, once everybody has signed and for thirty days. The token that signed stays spent.
+
+- **The signing page** (`page/`, routes in `sign-routes.mjs`) is the only part with no DSH session. The link is **local**: loopback peer, loopback Host, this page's own Origin; a trusted public
+  name, a proxy and the phone link are refused. The token stands after the `#` of the link, so no request line carries it; the page takes it out of the address bar, keeps it in memory and sends it in a
+  header. Unknown, expired and used tokens get one answer. Limits a minute and an address: 120 calls, 20 refused tokens, 10 signatures; 128 KB a body.
+- **Signing.** Consent and a signature (typed, or drawn as points, never a picture) are required, and so is every field. The date is the host's, in UTC. The host re-checks the evidence, stamps the PDF
+  (`pdf.mjs`), adds a certificate in English and French with the exact record attached (`certificate.json`), seals it with this installation's key, and the mirror row gets the signed copy in the same
+  write as its status. A signer with no box in the document has their ink on the certificate.
+- **Limits.** The built-in PDF fonts write Latin letters: any other typed value is refused before signing (a drawing always works), and the certificate prints « ? » for a letter it lacks. A PDF that needs a password
+  is refused at creation, and so is one that already carries a digital signature or a time stamp: pdf-lib writes the whole file again, which would always break it. A signed copy over 25 MB stays in the evidence store and is not attached to the row.
+
+Tests: `test-esign.mjs`, `test-signatures.mjs`, `test-signing.mjs`, `test-esign-owner.mjs`. To look at it on invented data, each on its own server and throw-away folder:
+`node scripts/preview-signing-page.mjs` (the signer) and `KB_REACT=<folder> node scripts/preview-signatures-owner.mjs` (the owner). `scripts/check-signing-page.mjs` and
+`scripts/check-signatures-owner.mjs` click and measure the same previews in a headless Chrome.
+
 ## Putting away and deleting
 
 A table, or a whole database (an « app »), is **archived** before it can go: `db.archiveObject(key, by)` / `db.restoreObject(key, by)` and `db.archive(by)` / `db.unarchive()`. An archived

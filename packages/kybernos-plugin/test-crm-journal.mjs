@@ -24,14 +24,16 @@ import {
   updateCompany,
   updateContact,
   upsertCompany,
-  upsertContact
+  upsertContact,
+  buildSeedCrmData,
+  writeCrmData
 } from './crm-store.mjs'
 
 /** A throw-away data file whose bytes are already what the store writes (a first write normalises the seed). */
 function fresh () {
   const dir = mkdtempSync(join(tmpdir(), 'kb-crm-journal-test-'))
   const file = join(dir, 'crm-data.json')
-  readCrmData(file)
+  writeCrmData(file, buildSeedCrmData())
   updateContact(file, 'ct_1', { needsAction: true }, { author: 'person' })
   const bytes = () => readFileSync(file, 'utf8')
   return { dir, file, bytes, done: () => rmSync(dir, { recursive: true, force: true }) }
@@ -377,7 +379,7 @@ test('the journal sits beside the data file and its path follows the data file n
     const file = join(dir, 'crm.json')
     writeFileSync(file, '{not json', 'utf8')
     createContact(file, { name: 'A B' }, { author: 'person' })
-    assert.deepEqual(readdirSync(dir).sort(), ['crm.journal.jsonl', 'crm.json'])
+    assert.deepEqual(readdirSync(dir).map((f) => f.replace(/\d{10,}/, 'N')).sort(), ['crm.journal.jsonl', 'crm.json', 'crm.unreadable-N.json'])
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -695,7 +697,7 @@ test('the wiring: index.js serves the journal routes with the query, the host br
   assert.match(clientSrc, /\/kybernos\/crm\/journal\/' \+ encodeURIComponent\(String\(payload\.id \|\| ''\)\) \+ '\/undo'/)
   const page = readFileSync(join(here, 'apps/crm/index.html'), 'utf8')
   assert.match(page, /tile\('changes', 'undo'/)
-  assert.match(page, /bridgeCall\('crm:journal'|journalRequest\('crm:journal'/)
-  assert.match(page, /journalRequest\('crm:undo'/)
+  assert.match(page, /bridgeCall\('crm:journal'/)
+  assert.match(page, /bridgeCall\('crm:undo'/)
   assert.match(page, /ui\.page === 'changes'/)
 })

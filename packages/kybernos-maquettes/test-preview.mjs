@@ -207,7 +207,7 @@ const act = (tree, name) => all(tree, (n) => n.props && n.props['data-act'] === 
 await ok('the HTML renderer is ranked above DSH\'s own HTML view, for .html and .htm, and says what it is', () => {
   const d = T.pageDefinition()
   assert.deepEqual([d.id, d.priority, d.loading, d.extensions.join(',')], ['@local/kybernos-maquettes/page', 'extension', 'bytes-complete', 'html,htm'])
-  assert.equal(d.title(), 'Maquette (commentable)')
+  assert.equal(d.title(), 'Page, avec commentaires')
   assert.equal(T.ACTIONS_SLOT, 'sidebar.right.tab.document.actions')
   assert.equal(T.isPagePath('/a/b/index.html'), true); assert.equal(T.isPagePath('/a/slides.deck.html'), false); assert.equal(T.isPagePath('/a/r.pdf'), false)
 })

@@ -67,6 +67,8 @@ console.log('the supervisor over a fake Chrome (deterministic)')
           c.stdio[4].write(JSON.stringify({ id: m.id, result: { product: 'Fake/1' } }) + '\0')
         }
       })
+    } else if (kind === 'socket-denied') {
+      setTimeout(() => { c.stderr.write('[ERROR:process_singleton_posix.cc] Failed to create socket directory.\nFailed to create a ProcessSingleton for your profile directory.\n'); c.emit('exit', 21, null) }, 5)
     } else if (kind === 'singleton' || kind === 'singleton-slow') {
       setTimeout(() => { if (kind === 'singleton-slow') clock += 10_000; c.stderr.write('[ERROR:process_singleton_posix.cc] Failed to create a ProcessSingleton for your profile directory.\n'); c.emit('exit', 21, null) }, 5)
     } else if (kind === 'die') {
@@ -95,6 +97,12 @@ console.log('the supervisor over a fake Chrome (deterministic)')
     const c = await code(sup.start())
     ok('a profile that stays locked ends as profile_in_use, after a few tries and no more', c === 'profile_in_use' && sup.status().state === 'failed' && spawned.length >= 2 && spawned.length <= 5, { c, n: spawned.length })
     ok('and it is not a crash loop: nothing counted as a restart', sup.status().restarts === 0)
+  }
+  {
+    spawned.length = 0
+    const sup = make('socket-denied')
+    const c = await code(sup.start())
+    ok('a denied socket directory is not a profile lock and is not retried', c === 'chrome_failed' && spawned.length === 1)
   }
   // 3. a slow machine: the lock message comes after 10 s, still not a « crash »
   {

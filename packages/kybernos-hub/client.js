@@ -304,6 +304,39 @@ window.__ModuleLoader__.load(((m) => {
         return changed
       } catch (e) { return 0 }
     }
+    // The engine's own access menu names each level without a word on what it allows (R23-38): the sentence is added under the name, by CSS from an attribute, so the engine's text stays as it is.
+    const ACCESS_NOTES = {
+      'read only': ['Kaby lit, sans rien modifier.', 'Kaby reads, and changes nothing.'], 'lecture seule': 'read only',
+      'workspace write': ['Kaby modifie les fichiers du dossier choisi, et demande pour le reste.', 'Kaby changes the files of the chosen folder, and asks for the rest.'], 'écriture dans l’espace de travail': 'workspace write',
+      'full access': ['Kaby peut tout modifier sur cet ordinateur.', 'Kaby can change anything on this computer.'], 'accès complet': 'full access',
+      'auto review': ['Une IA vérifie chaque action et te demande ton accord pour celles qu’elle refuse.', 'An AI checks each action and asks you about the ones it refuses.']
+    }
+    // Agent modes kept for the machinery (older chats, worker and Kaby MCP tasks): only the Creator display lists them (R23-37, R23-78). In the other displays a chat already on one of them still shows its name.
+    const INNER_MODES = ['Standard mode (older chats)', 'Code Worker', 'Kaby MCP']
+    /** Marks the open engine menus: a note under each access level, and the inner agent modes. Idempotent; a menu it does not know is left alone. Returns how many marks it wrote. */
+    const markEngineMenus = (doc) => {
+      try {
+        let n = 0
+        // The engine's French calls a terminal « une borne »: the word of every other page is written instead.
+        for (const el of doc.querySelectorAll('[data-sidebar-right-guide-entry="terminal"] span')) {
+          for (const t of el.childNodes) if (t.nodeType === 3 && t.nodeValue === 'Nouvelle borne') { t.nodeValue = 'Nouveau terminal'; n += 1 }
+        }
+        for (const el of doc.querySelectorAll('[role="menuitem"] [class*="_itemLabel"]')) {
+          const name = el.querySelector('[class*="_itemName"]')
+          if (name !== null) {
+            const item = el.closest('[role="menuitem"]')
+            if (item !== null && INNER_MODES.indexOf(String(name.textContent).trim()) >= 0 && item.getAttribute('data-kb-inner-mode') !== '1') { item.setAttribute('data-kb-inner-mode', '1'); n += 1 }
+            continue
+          }
+          let note = ACCESS_NOTES[String(el.textContent).replace(/\s*EXP$/, '').trim().toLowerCase().replace(/'/g, '’')]
+          if (typeof note === 'string') note = ACCESS_NOTES[note]
+          if (!Array.isArray(note)) continue
+          const said = kt(note[0], note[1])
+          if (el.getAttribute('data-kb-note') !== said) { el.setAttribute('data-kb-note', said); n += 1 }
+        }
+        return n
+      } catch (e) { return 0 }
+    }
     /** The place of the « ? » on the open native page: a span put inside the page's own title, right after its text (made when it is not there yet), or null when the page has no title of that kind. */
     const findNativeHead = (doc) => {
       try {
@@ -367,7 +400,7 @@ window.__ModuleLoader__.load(((m) => {
           title: kt('Les presets d’agent en trois étapes', 'Agent presets in three steps'),
           caption: kt('Un preset est choisi parmi ceux livrés, ou écrit avec l’aide de l’agent, puis utilisé pour une nouvelle tâche.', 'A preset is picked from the built-in ones, or written with the agent’s help, then used for a new task.'),
           steps: [
-            { t: kt('Connais les modes', 'Know the modes'), b: kt('Standard pour le quotidien ; PTC, Minimal et Creator pour d’autres besoins : chacun a ses outils et ses habitudes.', 'Standard for everyday tasks; PTC, Minimal and Creator for other needs: each has its own tools and habits.') },
+            { t: kt('Connais les modes', 'Know the modes'), b: kt('Standard pour le quotidien, Créateur pour ajouter des fonctions à Kybernos : chacun a ses outils et ses habitudes.', 'Standard for everyday tasks, Creator to add features to Kybernos: each has its own tools and habits.') },
             { t: kt('Crée le tien', 'Create your own'), b: kt('Demande de l’aide à l’agent (le bouton en bas de la page) : il t’interroge, puis écrit le preset.', 'Ask the agent for help (the button at the bottom of the page): it asks you questions, then writes the preset.') },
             { t: kt('Lance une tâche avec', 'Start a task with it'), b: kt('Choisis le preset à la nouvelle tâche. Celui marqué « Nouvelle tâche par défaut » sert quand tu ne choisis pas.', 'Pick the preset when you start a task. The one marked “New task default” is used when you do not choose.') }
           ],
@@ -931,9 +964,9 @@ window.__ModuleLoader__.load(((m) => {
       '.kbsu-card.dim{opacity:.85}',
       // The locked card of something in development: faded, dashed, its chip and its sentence kept readable.
       '.kbsu-card.exp,.kbsu-row.exp{border-style:dashed;background:transparent}',
-      '.kbsu-card.exp .kbsu-ico,.kbsu-row.exp .kbsu-ico,.kbsu-fiche.exp .kbsu-ico,.kbsu-card.exp .kbsu-chip.fam,.kbsu-fiche.exp .kbsu-chip.fam{filter:grayscale(1);opacity:.45}',
+      '.kbsu-card.exp .kbsu-ico,.kbsu-row.exp .kbsu-ico,.kbsu-fiche.exp .kbsu-ico,.kbsu-card.exp .kbsu-chip.fam,.kbsu-fiche.exp .kbsu-chip.fam{filter:grayscale(1);opacity:.7}',
       '.kbsu-card.exp .kbsu-name b,.kbsu-card.exp .kbsu-promise,.kbsu-row.exp .kbsu-rowname b,.kbsu-row.exp .kbsu-rowname .kbsu-promise,.kbsu-row.exp .kbsu-famtag{color:var(--dsw-alias-label-tertiary)}',
-      '.kbsu-card.exp .kbsu-sw,.kbsu-row.exp .kbsu-sw,.kbsu-fiche .kbsu-sw[data-verrou]{opacity:.45;cursor:not-allowed}',
+      '.kbsu-card.exp .kbsu-sw,.kbsu-row.exp .kbsu-sw,.kbsu-fiche .kbsu-sw[data-verrou]{opacity:.7;cursor:not-allowed}',
       '.kbsu-top{display:flex;gap:12px;align-items:center}',
       // The module's artwork: a glyph on a tile coloured by its family (--c).
       // The tile is the web Plugins page's: a diagonal gradient (--from, --to), 24% corners, its SVG on a 64 grid filling it.
@@ -942,12 +975,9 @@ window.__ModuleLoader__.load(((m) => {
       // Use the room Settings gives: its own rule caps every section at 720px, a module grid has no reason to wait in a column.
       '[class$="_options"] [data-slot="settings.section"] .kbsu{max-width:none}',
       // Actions that wait for a hover (or the keyboard): the module's own Settings page and its page.
-            '.kbsu-acts{display:flex;gap:6px;margin-inline-start:auto;opacity:0;transition:opacity .15s;pointer-events:none}',
-      '.kbsu-card:hover .kbsu-acts,.kbsu-card:focus-within .kbsu-acts,.kbsu-row:hover .kbsu-rowacts,.kbsu-row:focus-within .kbsu-rowacts{opacity:1;pointer-events:auto}',
-      '@media (hover:none){.kbsu-acts,.kbsu-rowacts{opacity:1;pointer-events:auto}}',
+            '.kbsu-acts{display:flex;gap:6px;margin-inline-start:auto}',
       '.kbsu-act{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:500 12.5px inherit;cursor:pointer}',
       '.kbsu-act:hover{background:var(--dsw-alias-bg-layer-3)}.kbsu-act .i{width:14px;height:14px}',
-      '.kbsu-act.kbsu-rowacts{opacity:0;transition:opacity .15s;pointer-events:none}',
       '.kbsu svg .a{fill:rgba(255,255,255,.30)}.kbsu svg .b{fill:rgba(255,255,255,.58)}.kbsu svg .w{fill:#fff}.kbsu svg .d{fill:rgba(0,0,0,.22)}.kbsu svg .l{fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}',
       '.kbsu-name{min-width:0;flex:1}',
       '.kbsu-name b{display:block;font-size:17px;font-weight:600;letter-spacing:-.2px;overflow-wrap:anywhere}',
@@ -1014,6 +1044,11 @@ window.__ModuleLoader__.load(((m) => {
       '.kbhp-replay:hover{color:var(--dsw-alias-label-primary);text-decoration:underline}',
       // The animated help of a page (window.__KB_HELP__.Intro): a CSS mock of three steps on a 12 s loop, beside the steps, which light
       // up in turn. The BASE style of every animated part is the end of the story, which is also what reduced motion shows.
+      '[role="menuitem"] [data-kb-note]::after{content:attr(data-kb-note);display:block;margin-top:2px;font-size:12px;line-height:16px;white-space:normal;max-width:260px;color:var(--dsw-alias-label-secondary)}',
+      // The engine's Remote connection page writes the access link with its token in clear: blurred until the person points at it (R23-72). « Copy link » is untouched.
+      '[data-slot="settings.section"] [class*="_linkUrl"]:not(:hover):not(:focus){filter:blur(5px)}',
+      // The inner agent modes and the engine's raw session log are for the Creator display.
+      'html:not([data-kb-mode-pref="creator"]) :is([role="menuitem"][data-kb-inner-mode],[data-sidebar-right-guide-entry="session-inspector-log"]){display:none}',
       '.kbhi{position:relative;display:flex;flex-wrap:wrap;gap:20px;padding:16px;border-radius:12px;border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);align-items:center;margin:0 0 14px}',
       // The text takes what is left beside the 300 px drawing and drops under it when the pane gives it less than 260 px (UJ-42: at 768 px wide the sidebar left it 90 px, one word per line, 11,710 px of page).
       '.kbhi-text{display:flex;flex-direction:column;gap:12px;min-width:0;flex:1 1 260px}',
@@ -1064,9 +1099,9 @@ window.__ModuleLoader__.load(((m) => {
       '@keyframes kbhi-k-track{0%,33%{opacity:0}35%,76%{opacity:1}79%,100%{opacity:0}}',
       '@keyframes kbhi-k-fill{0%,34%{width:0}62%,100%{width:100%}}',
       '@keyframes kbhi-k-cur{0%{left:150px;top:130px;opacity:0;transform:rotate(-30deg) scale(1)}4%{left:150px;top:130px;opacity:1}28%{left:150px;top:130px}32%{left:238px;top:92px}33%{transform:rotate(-30deg) scale(1)}34%{transform:rotate(-30deg) scale(.8)}36%{transform:rotate(-30deg) scale(1)}70%{left:238px;top:92px}72%{transform:rotate(-30deg) scale(.8)}74%{transform:rotate(-30deg) scale(1)}90%{left:238px;top:92px;opacity:1}94%,100%{opacity:0}}',
-      '@keyframes kbhi-k-s1{0%,32%{opacity:1}35%,96%{opacity:.45}99%,100%{opacity:1}}',
-      '@keyframes kbhi-k-s2{0%,33%{opacity:.45}36%,64%{opacity:1}67%,100%{opacity:.45}}',
-      '@keyframes kbhi-k-s3{0%,65%{opacity:.45}68%,95%{opacity:1}98%,100%{opacity:.45}}',
+      '@keyframes kbhi-k-s1{0%,32%{opacity:1}35%,96%{opacity:.7}99%,100%{opacity:1}}',
+      '@keyframes kbhi-k-s2{0%,33%{opacity:.7}36%,64%{opacity:1}67%,100%{opacity:.7}}',
+      '@keyframes kbhi-k-s3{0%,65%{opacity:.7}68%,95%{opacity:1}98%,100%{opacity:.7}}',
       // On a phone (R-A5-03), AFTER the base rules it overrides (an earlier @media loses to .kbhi-x / .kbhi-h): one column, the dismiss cross is a 44 px target (it was 26 x 36), and the drawn mini-mock (decorative, text of 9 px)
       // is left out so the steps are what the first screen shows instead of the page starting below the fold.
       // In the card of the (i) the drawing is always shown (one column, even on a phone) and the steps follow it.
@@ -1117,7 +1152,7 @@ window.__ModuleLoader__.load(((m) => {
       // list view: one flat list, one row per module
       '.kbsu-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}',
       '.kbsu-row{position:relative;min-width:0;border-radius:14px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}',
-      '.kbsu-row.dim{opacity:.85}.kbsu-row.dragging{opacity:.45}',
+      '.kbsu-row.dim{opacity:.85}.kbsu-row.dragging{opacity:.7}',
       '.kbsu-row.drop-before::before,.kbsu-row.drop-after::after{content:"";position:absolute;inset-inline:8px;height:3px;border-radius:3px;background:var(--kybernos-accent,var(--dsw-alias-brand-primary));pointer-events:none}',
       '.kbsu-row.drop-before::before{top:-6px}.kbsu-row.drop-after::after{bottom:-6px}',
       '.kbsu-rowmain{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:9px 12px}',
@@ -1346,7 +1381,7 @@ window.__ModuleLoader__.load(((m) => {
       }, h('i'))
 
       // ── One plugin, as a card ─────────────────────────────────────────────────────────────────────────────────────
-      const Carte = ({ p, bundle, occupe, ouvrir, basculer }) => {
+      const Carte = ({ p, bundle, occupe, ouvrir, ouvrirDlg, basculer }) => {
         const e = etatPlugin(p, bundle)
         return h('article', {
           className: 'kbsu-card kbsu-pcard' + (p.enabled ? '' : ' dim'), 'data-kb': 'plugin-card', 'data-id': p.id, 'data-etat': p.status, tabIndex: 0,
@@ -1358,7 +1393,7 @@ window.__ModuleLoader__.load(((m) => {
         h('p', { className: 'kbsu-promise' }, p.description || p.reason || ''),
         h('div', { className: 'kbsu-badges' }, h('span', { className: 'kbsu-chip fam', 'data-kb': 'plugin-level' }, T(niveauPlugin(p))), h('span', { className: 'kbsu-chip fam' }, T(genrePlugin(p))), h('span', { className: 'kbsu-b' }, prix(p))),
         h('div', { className: 'kbsu-foot' }, h('span', { className: 'kbsu-st ' + (e.ton === 'ok' ? 'ok' : e.ton === 'off' ? '' : 'warn'), 'data-kb': 'plugin-state' }, e.ton === 'ok' ? ic('check') : (e.attention ? ic('alert') : null), T(e.libelle)),
-          h('span', { className: 'kbsu-right' }, interrupteur(p, e, occupe, basculer))))
+          h('span', { className: 'kbsu-right' }, p.status === 'needs-consent' ? h('button', { type: 'button', className: 'kbsu-btn sm accent', 'data-kb': 'plugin-card-read', onClick: (ev) => { ev.stopPropagation(); ouvrirDlg({ type: 'lecture', id: p.id }) } }, kt('Lire et accepter', 'Read and accept')) : null, interrupteur(p, e, occupe, basculer))))
       }
 
       // ── The list ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1407,7 +1442,7 @@ window.__ModuleLoader__.load(((m) => {
           puces,
           note !== '' ? h('p', { className: 'kbsu-note', role: 'status' }, note) : null,
           visibles.length > 0
-            ? h('div', { className: 'kbsu-grid' + (vue === 'list' ? ' one' : ''), 'data-kb': 'plugins-grid' }, visibles.map((p) => h(Carte, { key: p.id, p, bundle: installes.get(p.package), occupe: occupes[p.id] === true, ouvrir, basculer })))
+            ? h('div', { className: 'kbsu-grid' + (vue === 'list' ? ' one' : ''), 'data-kb': 'plugins-grid' }, visibles.map((p) => h(Carte, { key: p.id, p, bundle: installes.get(p.package), occupe: occupes[p.id] === true, ouvrir, ouvrirDlg, basculer })))
             : (plugins.length > 0 ? h('div', { className: 'kbsu-empty' }, kt('Aucun plugin ne correspond.', 'No plugin matches.')) : null),
           problemes, brouillonsBloc)
       }
@@ -2336,17 +2371,17 @@ window.__ModuleLoader__.load(((m) => {
         const orderLine = custom ? (orderSaved ? kt('Ordre personnalisé, enregistré dans ce navigateur', 'Custom order, saved in this browser') : kt('Ordre personnalisé, non enregistré (stockage du navigateur indisponible)', 'Custom order, not saved (browser storage unavailable)')) : kt('Ordre par défaut', 'Default order')
 
         // The page's description lives in its « ? » card (the loading skeleton above has no button, so it keeps the line).
-        const suiteLead = pluginsPage ? kt('Les plugins faits par d’autres, et l’ajout d’un plugin. Les réglages des plugins intégrés, les plugins expérimentaux et les index : « Gestionnaire natif ».', 'Plugins made by other people, and adding one. Built-in plugin settings, experimental plugins and plugin indexes: “Native manager”.') : kt('Les modules Kybernos de ce poste. Active, installe ou ouvre les paramètres sans quitter les Réglages.', 'The Kybernos modules on this machine. Switch, install or open settings without leaving Settings.')
+        const suiteLead = pluginsPage ? kt('Les plugins faits par d’autres, et l’ajout d’un plugin. Les réglages des plugins intégrés, les plugins expérimentaux et les index : « Plugins intégrés ».', 'Plugins made by other people, and adding one. Built-in plugin settings, experimental plugins and plugin indexes: “Native manager”.') : kt('Les modules Kybernos de ce poste. Active, installe ou ouvre les paramètres sans quitter les Réglages.', 'The Kybernos modules on this machine. Switch, install or open settings without leaving Settings.')
         return h('div', { className: 'kbsu', 'data-kb': 'suite', ref: rootRef },
           detail !== null ? null : h('div', { className: 'kbsu-head' },
             h('div', null, pageHead({ id: 'kybernos-hub', lead: suiteLead, title: pluginsPage ? 'Plugins' : 'Kybernos Suite' }), typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? null : h('p', null, suiteLead)),
             h('div', { className: 'kbsu-headr' },
               h('span', { className: 'kbsu-right' },
                 enPlugins ? h('button', { type: 'button', className: 'kbsu-btn accent', 'data-kb': 'plugins-add', onClick: () => setDlg({ type: 'ajout' }) }, ic('plug'), kt('Ajouter un plugin', 'Add a plugin'), h('span', { 'aria-hidden': 'true', style: { opacity: 0.6 } }, '▾')) : null,
-                ouvrirGestionnaire !== null ? h('button', { type: 'button', className: 'kbsu-btn ghost', 'data-kb': 'suite-native', onClick: ouvrirGestionnaire }, ic('plug'), kt('Gestionnaire natif', 'Native manager')) : null,
+                ouvrirGestionnaire !== null ? h('button', { type: 'button', className: 'kbsu-btn ghost', 'data-kb': 'suite-native', onClick: ouvrirGestionnaire }, ic('plug'), kt('Plugins intégrés', 'Built-in plugins')) : null,
                 h('button', { type: 'button', className: 'kbsu-btn', 'data-kb': 'suite-verifier', disabled: verifie, onClick: verifier }, ic('refresh', verifie ? 'spin' : ''), verifie ? kt('Vérification…', 'Checking…') : kt('Rechercher des mises à jour', 'Check for updates'))),
               h('div', { className: 'kbsu-meta' },
-                dshVersion !== null ? h('span', null, h('span', { className: 'kbsu-dot' + (horsZone ? ' warn' : '') }), 'Kybernos ' + dshVersion + (horsZone ? kt(' · hors de la zone testée', ' · outside the tested range') : kt(' · dans la zone testée', ' · inside the tested range'))) : null,
+                dshVersion !== null ? h('span', null, h('span', { className: 'kbsu-dot' + (horsZone ? ' warn' : '') }), 'Kybernos ' + dshVersion + (horsZone ? kt(' · version pas encore vérifiée', ' · version not checked yet') : kt(' · version vérifiée', ' · checked version'))) : null,
                 h('span', { 'data-kb': 'suite-source' }, suite.catalogue.source === 'signe' && suite.catalogue.suite ? kt('Catalogue signé · suite ', 'Signed catalogue · suite ') + suite.catalogue.suite.version + ' · ' + String(suite.catalogue.suite.publieLe || '').slice(0, 10) : kt('Catalogue livré avec la suite', 'Catalogue shipped with the suite'))))),
           safe ? h('div', { className: 'kbsu-banner', role: 'status' }, h('strong', null, ic('alert'), kt('Mode sans échec actif : seul le socle est chargé.', 'Safe mode is on: only the base is loaded.')), h('span', null, kt('Pour en sortir : ', 'To leave it: '), h('code', null, 'node scripts/dsh-lifecycle.mjs safe-mode off'))) : null,
           (!safe && reco.mode === 'safe-recommande') ? h('div', { className: 'kbsu-banner', role: 'status' }, h('strong', null, ic('alert'), kt('Plusieurs démarrages récents ont échoué.', 'Several recent boots failed.')), h('span', null, String(reco.raison || ''), ' ', h('code', null, 'node scripts/dsh-lifecycle.mjs safe-mode status'))) : null,
@@ -2619,7 +2654,7 @@ window.__ModuleLoader__.load(((m) => {
         const [host, setHost] = React.useState(null)
         React.useEffect(() => {
           let frame = 0
-          const look = () => { frame = 0; const next = findNativeHost(document); if (next !== null) plainNativeWords(document); setHost((cur) => (cur !== null && next !== null && cur.el === next.el && cur.head === next.head && cur.key === next.key ? cur : next)) }
+          const look = () => { frame = 0; markEngineMenus(document); const next = findNativeHost(document); if (next !== null) plainNativeWords(document); setHost((cur) => (cur !== null && next !== null && cur.el === next.el && cur.head === next.head && cur.key === next.key ? cur : next)) }
           const later = () => { if (frame === 0) frame = window.requestAnimationFrame(look) }
           look()
           let obs = null
@@ -2684,6 +2719,6 @@ window.__ModuleLoader__.load(((m) => {
 
     const demarrer = (ctx) => { apply(ctx); try { appliquerSuite(ctx) } catch (e) { /* optional */ } }
 
-    return { name: NAME, inject: [], apply: demarrer, __test: { plainNativeWords, onPhone, carteAmarree, decalageDeLaCarte, hauteurDeLaCarte, leveeDeLaCarte, enFrancais, colonneDeLaPage, lang, kt, pair, messageCatalogue, raisonMiseAJour, poserInterrupteur, suiviInstallation, messageMiseAJour, ROUTE, ALIVE_AFTER_MS, TICK_MS, lireEchec, comparerVersions, deballer, resoudreBundles, etatCarte, verrouillee, estInstalle, estDisponible, signe, filtrer, regrouper, estGroupe, estTechnique, modulesVus, readTechniques, writeTechniques, titreDe, etapeModule, libelleInterrupteur, verdictCompat, GLYPHES, ORDER_KEY, VIEW_KEY, parseOrder, effectiveOrder, applyOrder, isCustomOrder, storableOrder, moveTo, moveBy, browserStore, readOrder, writeOrder, readView, writeView, POINTS_PLUGIN, genrePlugin, niveauPlugin, niveauAide, etatPlugin, genresPlugins, filtrerPlugins, compterPlugins, permissionsPlugin, ajoutePlugin, texteLu, lecturePlugin, specInstall, refusInspection, issueGestionnaire, promptCreation, promptBrouillon, construirePlugins, construireAide, construireNatifs, NATIVE_SEL, nativeKeyOf, findNativeHost, findNativeHead, nativeContent, coteDeLaCarte, adresseAide, langueDuSite, introKey, introOuverte, INTRO_SEEN_MS } }
+    return { name: NAME, inject: [], apply: demarrer, __test: { plainNativeWords, markEngineMenus, onPhone, carteAmarree, decalageDeLaCarte, hauteurDeLaCarte, leveeDeLaCarte, enFrancais, colonneDeLaPage, lang, kt, pair, messageCatalogue, raisonMiseAJour, poserInterrupteur, suiviInstallation, messageMiseAJour, ROUTE, ALIVE_AFTER_MS, TICK_MS, lireEchec, comparerVersions, deballer, resoudreBundles, etatCarte, verrouillee, estInstalle, estDisponible, signe, filtrer, regrouper, estGroupe, estTechnique, modulesVus, readTechniques, writeTechniques, titreDe, etapeModule, libelleInterrupteur, verdictCompat, GLYPHES, ORDER_KEY, VIEW_KEY, parseOrder, effectiveOrder, applyOrder, isCustomOrder, storableOrder, moveTo, moveBy, browserStore, readOrder, writeOrder, readView, writeView, POINTS_PLUGIN, genrePlugin, niveauPlugin, niveauAide, etatPlugin, genresPlugins, filtrerPlugins, compterPlugins, permissionsPlugin, ajoutePlugin, texteLu, lecturePlugin, specInstall, refusInspection, issueGestionnaire, promptCreation, promptBrouillon, construirePlugins, construireAide, construireNatifs, NATIVE_SEL, nativeKeyOf, findNativeHost, findNativeHead, nativeContent, coteDeLaCarte, adresseAide, langueDuSite, introKey, introOuverte, INTRO_SEEN_MS } }
   }
 }))

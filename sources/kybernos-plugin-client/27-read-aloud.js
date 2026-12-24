@@ -373,7 +373,7 @@
         },
           h('span', { className: 'kbt-info' },
             h('span', { className: 'kbt-nom' }, kbe(String(e.name))),
-            h('span', { className: 'kbt-sous' }, (e.ready === true ? e.voices.length + kbt('kbui.engine.voices') + ' · ' + court : kbt('kbui.engine.indispo')))),
+            h('span', { className: 'kbt-sous' }, (e.ready === true ? e.voices.length + kbt('kbui.engine.voices') + ' · ' + court : (e.id === 'say' ? kbe('Only on a Mac', 'Sur Mac seulement') : (e.id === 'models' ? kbe('No voice model among your providers yet', 'Aucun modèle de voix chez tes fournisseurs') : kbe('Not installed on this computer', 'Pas installée sur cet ordinateur')))))),
           h('span', { className: 'kbt-tags' },
             (e.id === 'supertonic' ? h('span', { className: 'kbt-tag best' }, kbt('kbui.best.quality')) : null),
             (e.id === 'piper' ? h('span', { className: 'kbt-tag best' }, kbt('kbui.best.value')) : null),
@@ -381,6 +381,11 @@
             h('span', { className: 'kbt-tag' }, e.kind === 'cloud' ? kbt('kbui.cloud') : kbt('kbui.local'))),
           h('span', { className: 'kbt-coche', 'aria-hidden': 'true' }, on ? Icon('check', 14) : null))
       }))
+      // The free voices that are missing: Kaby installs them, the person has no command to type.
+      const absents = vue.engines.filter((e) => e.ready !== true && ['piper', 'supertonic', 'edge'].includes(e.id)).map((e) => String(e.name))
+      const poser = absents.length === 0 || typeof window.__KB_OPEN__?.chat !== 'function' ? null : h('p', { className: 'kbt-note', 'data-kb': 'tts-install' },
+        kbe('{v}: free voices to add to this computer.', '{v} : des voix gratuites à ajouter à cet ordinateur.').replace('{v}', absents.join(', ')) + ' ',
+        h('button', { type: 'button', className: 'kbo-btn', onClick: () => window.__KB_OPEN__.chat(kbe('Install a free voice on this computer so that Kybernos can read replies aloud ({v}). Tell me its size first and wait for my yes.', 'Installe une voix gratuite sur cet ordinateur pour que Kybernos lise les réponses à voix haute ({v}). Dis-moi d’abord sa taille et attends mon oui.').replace('{v}', absents.join(', '))) }, kbe('Ask Kaby', 'Demander à Kaby')))
       const pied = h('div', { className: 'kbt-pied' },
         kbt('kbui.cache') + String(typeof cache.files === 'number' ? cache.files : 0) + kbt('kbui.frag.files') + kbttsOctets(cache.bytes) +
         kbt('kbui.engine.installed') + kbttsOctets(total) +
@@ -446,13 +451,13 @@
               : null),
           h('div', { className: 'kbt-micro-btns', role: 'group', 'aria-label': kbt('kbui.mic.title') },
             h('button', { type: 'button', className: 'kbt-micro-b' + (micro.value === 'kybernos' ? ' on' : ''), 'aria-pressed': String(micro.value === 'kybernos'), onClick: () => { kbvSrcSet('kybernos') } }, 'Kybernos'),
-            h('button', { type: 'button', className: 'kbt-micro-b' + (micro.value === 'native' ? ' on' : ''), 'aria-pressed': String(micro.value === 'native'), onClick: () => { kbvSrcSet('native') } }, 'Native Kybernos'))),
+            h('button', { type: 'button', className: 'kbt-micro-b' + (micro.value === 'native' ? ' on' : ''), 'aria-pressed': String(micro.value === 'native'), onClick: () => { kbvSrcSet('native') } }, kbe('Simple', 'Simple')))),
         // Bones in the engine rows' own box (the shared skeleton helper) instead of a line that the list then pushed down.
         (vue.etat === 'chargement'
           ? kbSkelWrap(kbt('kbui.reading.engine'), 'kbt-liste', [0, 1, 2].map((i) => h('div', { key: 'sk' + i, className: 'kbt-row kb-sk-row' },
             kbBone(34, 34, null, 10), h('span', { style: { display: 'flex', flexDirection: 'column', gap: 6, flex: 1, minWidth: 0 } }, kbBone(i % 2 === 0 ? '30%' : '24%', 13), kbBone('52%', 10)), kbBone(64, 22, 'pill'))))
           : null),
-        (vue.etat === 'ok' ? h('div', { className: 'kbt-cols' }, listeMoteurs, fiche) : null))
+        (vue.etat === 'ok' ? h('div', { className: 'kbt-cols' }, h('div', null, listeMoteurs, poser), fiche) : null))
     }
     ctx.effect(() => slots.inject('settings.section', () => slots.register(
       { name: 'settings.section', id: 'voice', order: 25, label: () => kbt('kbui.voice') },

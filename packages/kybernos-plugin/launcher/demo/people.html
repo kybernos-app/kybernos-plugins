@@ -18,7 +18,7 @@
 <div hidden ref="{{ pool }}"><img data-i="portrait-05" src="./img/portrait-05.webp" alt=""><img data-i="portrait-09" src="./img/portrait-09.webp" alt=""><img data-i="portrait-02" src="./img/portrait-02.webp" alt=""></div></div></script>
 <script>
 class Component extends DCLogic {
-  state = { view: 'p', g: [['A', 'A', 'A', 'A', 'A'], ['A', 'A', 'L', 'A', 'A'], ['C', 'A', 'A', 'A', 'R']], hrs: [['Nora', 6, 3], ['Sami', 11, 2], ['Lina', 6, 0]], abs: [{ who: 'Lina', d: '8 janvier', m: 'Récupération', st: 'Accordé' }, { who: 'Sami', d: '1er au 5 février', m: 'Congé payé', st: 'Accordé' }, { who: 'Nora', d: '24 au 31 décembre', m: 'Congé payé', st: 'Pris' }] };
+  state = { view: 'p', g: [['A', 'A', 'A', 'A', 'A'], ['A', 'A', 'L', 'A', 'A'], ['C', 'A', 'A', 'A', 'R']], hrs: [['Nora', 6, 3], ['Sami', 11, 2], ['Lina', 6, 0]], abs: [{ who: 'Lina', d: '8 janvier', m: 'Récupération', st: 'Accordé' }, { who: 'Sami', d: '1er au 5 février 2027', m: 'Congé payé', st: 'Accordé' }, { who: 'Nora', d: '24 au 31 décembre', m: 'Congé payé', st: 'Pris' }] };
   hello = 'Je tiens le planning, je remplis les heures et je vérifie que l’atelier reste couvert.';
   asks() { return [
     { t: 'Trouve quelqu’un pour le samedi 23', re: /samedi|23|quelqu/i, r: 'Lina est libre et préfère les matins. Je lui ai proposé le samedi 23, avec une récupération le lundi 25.', run: () => ({ view: 'a', abs: [{ who: 'Lina', d: '25 janvier', m: 'Récupération du samedi 23', st: 'Proposé' }, ...this.state.abs] }) },
