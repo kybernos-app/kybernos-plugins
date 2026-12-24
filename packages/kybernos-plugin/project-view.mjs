@@ -61,13 +61,19 @@ Request: ${JSON.stringify(input.text.trim())}`
     const timeout = Symbol('timeout')
     try {
       selection = await Promise.race([
-        selectModel(input.text.trim()),
+        selectModel(input.text.trim(), 'opencode-go/deepseek-v4.1-flash'),
         new Promise(resolve => { timer = setTimeout(() => resolve(timeout), 12000) })
       ])
       if (selection === timeout) return { ok: false, error: 'timeout' }
     } finally { clearTimeout(timer) }
   }
-  const answer = await askModel({ llm, selection, prompt, maxTokens: 900, timeoutMs: Math.min(25000, deadline - Date.now()), purpose: 'kybernos-project-view' })
+  const ask = (model, limit) => askModel({ llm, selection: model, prompt, maxTokens: 900, timeoutMs: Math.min(limit, deadline - Date.now()), purpose: 'kybernos-project-view' })
+  const backup = selection?.fallback
+  let answer = await ask(selection, backup ? Math.floor((deadline - Date.now()) / 2) : 25000)
+  // Never resend an unsupported view or a rejected edit to a second model.
+  if (backup && !answer.ok && ['failed', 'timeout'].includes(answer.error) && Date.now() < deadline) {
+    answer = await ask(backup, 25000)
+  }
   if (!answer.ok) return answer
   const patch = parseView(answer.raw, input.table)
   return patch ? { ok: true, patch } : { ok: false, error: 'unsupported' }

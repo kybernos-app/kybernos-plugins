@@ -210,6 +210,20 @@ console.log('standalone Kaby text requests')
   check('fixed model cannot bypass local policy', await pinned.chat.selectTextModel(text) === null)
   const cards = await routing({ reg: { routingAuto: true, routingDecider: 'rules' } }).chat.selectTextModel('Affiche les projets à risque en cartes, triés par budget décroissant.')
   check('card views never select an image generator', cards && !['muse-image', 'pixel-draft'].includes(cards.model), cards)
+  const flash = 'opencode-go/deepseek-v4.1-flash'
+  const project = routing({ reg: { routingAuto: true, routingPrimary: 'kybernos/sonnet' },
+    io: { catalogue: async () => [...POOL, M(flash, 1, {})] } })
+  const plan = await project.chat.selectTextModel(text, flash)
+  check('Project keeps Kaby first and Flash second', plan.model === 'sonnet' && plan.fallback?.model === 'deepseek-v4.1-flash')
+  project.reg.routingPrimary = flash
+  check('never retry Flash on itself', !(await project.chat.selectTextModel(text, flash)).fallback)
+  project.reg.routingPrimary = 'gone/unavailable'
+  check('Flash takes over when the primary is absent', (await project.chat.selectTextModel(text, flash))?.provider === 'opencode-go')
+  project.reg.routingFallback = 'none'
+  check('explicit opt-out wins', await project.chat.selectTextModel(text, flash) === null)
+  project.reg.routingFallback = 'auto'
+  project.reg.routingLocalOnlyAuto = true
+  check('no external backup for local-only requests', await project.chat.selectTextModel(text, flash) === null)
 }
 
 console.log('Agent Teams in AI Routing: a teammate starts on the model its role needs')

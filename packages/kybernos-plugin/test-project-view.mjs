@@ -81,6 +81,24 @@ test('only valid nonlocal requests consult Kaby, without frame overrides or chat
   assert.equal((await proposeView({ input, llm, selectModel: () => null, selection })).error, 'no-model')
 })
 
+test('one bounded Flash retry on failure, never on a rejected patch', async () => {
+  const calls = []
+  const selectModel = (text, key) => {
+    assert.equal(key, 'opencode-go/deepseek-v4.1-flash')
+    return { ...selection, fallback: { provider: 'opencode-go', model: 'deepseek-v4.1-flash' } }
+  }
+  const llm = { async * stream (args) {
+    calls.push(args)
+    if (calls.length === 1) throw Error('unavailable')
+    yield { type: 'text-delta', text: calls.length === 2 ? '{"mode":5}' : '{"save":true}' }
+  } }
+  assert.deepEqual(await proposeView({ input, llm, selectModel }), { ok: true, patch: { mode: 5 } })
+  assert.equal((await proposeView({ input, llm, selectModel })).error, 'unsupported')
+  assert.deepEqual(calls.map(x => x.model), ['fixture', 'deepseek-v4.1-flash', 'fixture'])
+  assert.deepEqual(calls[0].messages, calls[1].messages)
+  assert.ok(calls[1].sessionId)
+})
+
 test('host checks origin and session before reading a bounded request', async () => {
   const code = await readFile(new URL('./index.js', import.meta.url), 'utf8')
   const route = code.split("path: '/kybernos/project/view'")[1].split('kybernos: propose a Project view')[0]

@@ -1482,19 +1482,22 @@ export function createChatRouting (io) {
   }
 
   // Standalone tools have no parent chat, so a manual chat selection cannot be inferred.
-  async function selectTextModel (text) {
+  async function selectTextModel (text, defaultFallback) {
     const reg = reglages()
     if (!reg.auto) return null
     const exhausted = !['local', 'private'].includes(reg.mode) && await budgetVide() === true
     const allowed = new Set()
     const d = await decide(text, { textOnly: true, budgetVide: exhausted, eligible: allowed })
     if (!d.reg.auto) return null
-    const { chain } = chaineAvecChoix(d.reg, d.vue)
+    const { chain, pick } = chaineAvecChoix(d.reg, d.vue)
+    // A caller can nominate one default backup, never override an explicit choice or opt-out.
+    const backup = d.reg.fallback === 'auto' ? defaultFallback : d.reg.fallback
+    const candidates = defaultFallback ? [...new Set([pick, backup])] : chain
     // Even an explicit primary or fallback must pass this request's privacy and catalogue filters.
-    const [key] = await joignables(io.sains(chain.filter(key => allowed.has(key))))
+    const [key, next] = await joignables(io.sains(candidates.filter(key => allowed.has(key))))
     if (!key) return null
-    const slash = key.indexOf('/')
-    return { provider: key.slice(0, slash), model: key.slice(slash + 1) }
+    const model = id => ({ provider: id.slice(0, id.indexOf('/')), model: id.slice(id.indexOf('/') + 1) })
+    return defaultFallback && next ? { ...model(key), fallback: model(next) } : model(key)
   }
 
   /** The model of this computer that reads the requests when nothing else was chosen, or null. */
