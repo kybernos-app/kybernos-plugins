@@ -2594,10 +2594,14 @@ window.__ModuleLoader__.load({
         const seat = ldSeat(run.el)
         if (seat?.id !== run.seat?.id || seat?.turn !== run.seat?.turn) {
           run.request?.abort()
-          run.seat = seat; run.plan = null; run.attempts = 0
+          run.seat = seat; run.plan = null; run.attempts = 0; run.recheck = 0
           ldApplyText(run)
         }
-        if (!seat || run.request || run.attempts >= 3 || Date.now() < (ld.planOff || 0)) return
+        // One bounded follow-up while a local plan is visible. A new Thinking
+        // block after a tool call reads the current state on mount as usual.
+        const follow = run.recheck && run.plan && Date.now() >= run.recheck && Date.now() < run.plan.until
+        if (!seat || run.request || (run.attempts >= 3 && !follow) || Date.now() < (ld.planOff || 0)) return
+        run.recheck = 0
         const request = new AbortController()
         run.request = request
         run.attempts++
@@ -2611,11 +2615,15 @@ window.__ModuleLoader__.load({
           const w = data?.work
           const current = ldSeat(run.el)
           if (request.signal.aborted || !ld.runs.has(run) || current?.id !== seat.id || current.turn !== seat.turn ||
-            !w || w.turn !== seat.turn || w.state !== 'planned' || Object.keys(w).sort().join() !== 'location,profile,state,turn') return
+            !w || w.turn !== seat.turn || Object.keys(w).sort().join() !== 'location,profile,state,turn') return
+          const started = w.state === 'delegated' && w.location === 'local'
+          if (!started && (follow || w.state !== 'planned')) return
           const profiles = new Map([['development', kt('Code', 'Code')], ['creator', kt('Création', 'Creation')], ['automation', kt('Automatisation', 'Automation')], ['office', kt('Documents', 'Documents')], ['media', kt('Média', 'Media')], ['general', kt('Général', 'General')]])
           const place = new Map([['local', 'Home'], ['hybrid', kt('Hybride', 'Hybrid')], ['cloud', 'Cloud']]).get(w.location)
           if (!place || !profiles.has(w.profile)) return
-          run.plan = { label: 'Plan · ' + profiles.get(w.profile) + ' · ' + place, until: Date.now() + 5000 }
+          const label = started ? kt('Agent lancé', 'Agent started') : 'Plan · ' + profiles.get(w.profile) + ' · ' + place
+          run.plan = { label, until: Date.now() + 5000 }
+          if (!started && w.location === 'local') run.recheck = Date.now() + 3000
           run.attempts = 3
           ldApplyText(run)
         } catch { /* Optional routing plugin; keep the theme's own word. */ } finally {

@@ -701,8 +701,26 @@ section('animation: the bottom status in the page (fake DOM)')
   check('per-seat plan replaces both copies exactly once and keeps duration', pending[3].url.endsWith('sessionId=second') && seat.texts().every(v => v === 'Plan · Code · Home · 7s'), seat.texts())
   nextAnswer(); planTick()
   check('plan expires without React rewriting the node or more requests', pending.length === 4 && seat.texts().every(v => v === 'Deep diving for 7s'))
-  turn++; planTick(); T.ldStop(); pending[4].reply({ ...plan, turn }); await settle()
-  check('unmount cancels work and late results stay invisible', pending[4].opts.signal.aborted && seat.texts().every(v => !v.includes('Plan')))
+  turn++; planTick(); pending[4].reply({ ...plan, turn }); await settle()
+  clockOffset += 3000; planTick()
+  check('one local follow-up during the plan window', pending.length === 6)
+  pending[5]?.reply({ ...plan, turn, state: 'delegated' }); await settle()
+  check('activation replaces both copies without claiming completion', seat.texts().every(v => v === 'Agent started · 7s'), seat.texts())
+  nextAnswer(); planTick()
+  check('activation expires and polling ends', pending.length === 6 && seat.texts().every(v => v === 'Deep diving for 7s'))
+  turn++; planTick(); pending.at(-1).reply({ ...plan, turn, state: 'delegated', location: 'cloud' }); await settle()
+  check('no unverified remote agent label', seat.texts().every(v => v === 'Deep diving for 7s'))
+  turn++; planTick(); pending.at(-1).reply({ ...plan, turn }); await settle()
+  clockOffset += 3100; planTick(); sid = 'third'
+  pending.at(-1).reply({ ...plan, turn, state: 'delegated' }); await settle(); planTick()
+  check('late activation never follows a seat into another session', pending.at(-1).url.endsWith('sessionId=third') && seat.texts().every(v => v === 'Deep diving for 7s'))
+  pending.at(-1).reply({ ...plan, turn }); await settle()
+  clockOffset += 3100; planTick(); pending.at(-1).reply({ ...plan, turn }); await settle()
+  const count = pending.length
+  clockOffset += 2100; planTick()
+  check('unchanged plan does not extend its lifetime or restart polling', pending.length === count && seat.texts().every(v => v === 'Deep diving for 7s'))
+  turn++; planTick(); T.ldStop(); pending.at(-1).reply({ ...plan, turn, state: 'delegated' }); await settle()
+  check('unmount cancels work and late results stay invisible', pending.at(-1).opts.signal.aborted && seat.texts().every(v => !/Plan|Agent/.test(v)))
   let probes = 0
   globalThis.fetch = async () => { probes++; return { ok: false, status: 404 } }
   const tickFive = async () => { for (let i = 0; i < 5; i++) { await settle(); timers.at(-1)() } }
