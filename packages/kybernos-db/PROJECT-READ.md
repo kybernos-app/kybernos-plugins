@@ -1,0 +1,60 @@
+# Project read boundary (opt-in host integration)
+
+This is not a switch for sharing the local Tables server. Its existing routes are owner routes. A host must provide a **separate, isolated** registrar, with no route to the owner listener, its credentials or its other services. An object identity check rejects the same registrar but cannot prove network isolation. Do not mount this on a second wrapper around the same listener. Do not expose it to the demo iframe.
+
+## Host contract
+
+`apply(ctx, { projectRead: { server, db, file } })` expects the usual web server and lifecycle hooks to be present at startup. `server.register({kind, path, handler})` must return a disposal function. By default the only data route on the injected registrar is `GET /kybernos-db/projects`, without query parameters. No default registrar, database or policy is selected. This plugin does not create a listener, issue credentials, provision grants or modify an existing profile.
+
+Set `projectRead.view` to `true` to serve the session-protected read-only page at `/projects` with `/project-view.css` and `/project-view.mjs`. The page is not embeddable. Revocation takes effect on the next fetch, not by pushing changes to an already open tab. Published mirrors may lag behind the source.
+
+Only on a dedicated Gate pointing to this isolated listener, set `KYBERNOS_GATE_PROJECT_READ=1` to forward a signed identity for the exact data GET. The host must trust the exact Gate authority for session validation, not a wildcard, and protect the shared session secret. Keep the upstream private and separate the browser origin from owner services. Do not enable this on a general-purpose Gate.
+
+The host must require a valid browser session and pass Gate's signed person identity. An unknown identity, a session alone or a workspace role is not a grant. The application policy is independent of Cloud membership. A Cloud removal does **not** update this policy: the administering service must explicitly revoke access. Do not use this as an active-member check for assignments.
+
+## Application policy
+
+`db` is the exact business database ULID. `file` is an absolute normalized path in a trusted directory outside the application home. Example with invented values:
+
+```json
+{
+  "version": 1,
+  "db": "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+  "grants": [
+    {"id":"tester-001","kind":"member","role":"reader","status":"active"}
+  ]
+}
+```
+
+A member role must match an existing database profile to read records. `person` with `owner` grants all supported Project fields and should not be inferred. Set `status` to `revoked` or remove the entry to deny the next request. Use atomic replacement. Limit: 64 KiB, unique IDs, literal ASCII keys and values, no extra properties. Missing, invalid or ambiguous policy denies all access. An unavailable or archived base is not initialized. A published mirror may be stale.
+
+The file must be a regular, single-link, process-owned file with mode 0400 or 0600. The direct parent must belong to the process user or root and not be group/world writable. The administrator must protect all ancestor directories, ACLs and the process account from untrusted writers, including agents. Mode checks cannot establish that isolation. On platforms without the required Unix checks, access stays closed.
+
+## Optional assignments on the isolated listener
+
+Leave both `projectRead.assignment` and `projectRead.edit` unset for read-only access. No production authority is wired. The dedicated Gate flag above is required for all three data endpoints. The host must supply a nonempty `space` and four synchronous functions in `assignment`:
+
+- `lookupGrant({db,space,id})` returns exactly `{db,space,id,kind,role,status:'active',write:true}` matching the independent read policy and the database profile.
+- `listPeople({db,space,actor})` returns at most 100 unique `{id,name}` choices permitted for that actor, not a global directory.
+- `lookupMember({space,id})` must prove `{space,id,status:'active'}` for each selectable person. Never default an absent status to active.
+- `isPublished(db)` must return `false`. Neither mirrors nor uncertain publication states are writable.
+
+Only authorized fields and active choices appear in the optional `assignments` response. POST JSON to `/kybernos-db/project-assignment` with `{action:'preview',field,id,person}` for `responsible` or `assignee` (`null` removes the assignment). Show the returned before/after before sending `{action:'confirm',token,confirm:true}` or `{action:'cancel',token}`. Tokens are local to the process and actor, expire after five minutes and cannot be reused after confirmation. Never log tokens or retry automatically. Reload after an uncertain result. The SQLite write lock protects record revisions, not external authorities. Generic `api.write` paths do not enforce this approval or directory policy; do not expose them on this listener.
+
+## Optional project and task edits
+
+`projectRead.edit` has its own `space`, `lookupGrant` and `isPublished` with the contracts above. Assignment authority never implies edit authority or vice versa. A successful GET may include `edits`, keyed by `project` and `project_task`, with separate `create` and `update` field lists. Missing or empty means unavailable. These lists are hints for forms, never proof of access.
+
+POST JSON to `/kybernos-db/project-edit` with `{action:'preview',object,op,values}`. Include `id` only for `update`. A project takes `title`, `status`, `health`, `progress`, `budget`, `currency`, `start_date` and `end_date`. A task takes `title`, `status` and `due_date`, plus an existing `project` only at creation. Creation requires a nonblank title. Custom fields and assignments are outside this endpoint. No automatic status, currency or progress is inferred.
+
+Optional `edit.listCustomers({db,space,actor})` must synchronously return up to 100 unique contact IDs authorized for this actor. No fallback directory. Only a project editor with read/write access to the link and read access to core contacts and their names receives `customers: [{id,name}]` and the `customer` field option. A missing or malformed directory disables this field, not other edits. Use a listed live ID or `null` to unlink. Existing unlisted links may be left untouched or cleared; they disclose no name. The preview keeps IDs in the diff and returns `customerNames: {before,after}` with null for missing names. Confirmation checks the directory again and compares visible contact revisions under the SQLite lock. The lock does not cover external authorities.
+
+List and cards filter and sort only the loaded subset. Search includes authorized customer names. The page retains controls on return from detail, not across access loss or page exit. No budget ordering or currency conversion.
+
+Show `before` and `after` from the server (only changed fields). Cancel or confirm on the same endpoint using the assignment message shapes. On success reload using the returned record `id` or the task's parent project. Each endpoint has a separate token store. Confirming rechecks the grant, profile, schema, target and parent revisions under the write lock. Approvals authorize a single request, not a particular title: two separately confirmed new projects may have the same title.
+
+## Verification
+
+For UI checks run `python3 scripts/recette/project-forms.py` with Playwright and installed Chrome. Optionally pass an untracked screenshot directory.
+
+Run `node --test scripts/test-project-{read,grants,gate,assign,assignment-http,edit}.mjs` from the repository root in Bash with modern Node. This uses real Gate on loopback, a synthetic ticket issuer, temporary homes and disposable SQLite databases. It does not validate production deployment, network isolation or browser rendering.

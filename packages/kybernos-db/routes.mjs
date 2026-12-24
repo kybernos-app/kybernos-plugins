@@ -31,10 +31,11 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { MAX_ATTACHMENT_BYTES, isUlid } from './core/index.mjs'
-import { pagePerson } from './page-person.mjs'
+import { pagePerson, PERSON_HEADER, readPersonHeader } from './page-person.mjs'
+import { readProjects } from './modules/project-read.mjs'
 import { doorShape } from './remote/facade.mjs'
 import { sendUserFile } from './serve-user-file.mjs'
-import { writeGuard } from './session-guard.mjs'
+import { sessionSource, writeGuard } from './session-guard.mjs'
 
 export const ROUTE = '/kybernos-db/'
 export const CORE_ROUTE = ROUTE + 'core/'
@@ -173,6 +174,67 @@ const handlerFor = (route) => async (req, res) => {
     return refuse(res, 500, 'failed')
   }
 }
+
+// Static shell only. The data endpoint separately authenticates the person on every read.
+export function projectViewRoutes (enabled) {
+  return [['/projects', 'html', 'text/html'], ['/project-view.css', 'css', 'text/css'], ['/project-view.mjs', 'mjs', 'text/javascript']].map(([path, ext, type]) => ({
+    kind: 'exact', path,
+    handler (req, res) {
+      if (!enabled() || !hostOk(req)) return refuse(res, 403, 'forbidden')
+      if (req.method !== 'GET') return refuse(res, 405, 'method not allowed')
+      const denied = writeGuard(req)
+      if (denied) return refuse(res, denied.status, 'forbidden')
+      let bytes
+      try { bytes = readFileSync(new URL('./project-view.' + ext, import.meta.url)) } catch { return refuse(res, 503, 'unavailable') }
+      res.writeHead(200, {
+        'content-type': type + '; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer',
+        'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      })
+      res.end(bytes)
+    },
+  }))
+}
+
+// Opt-in only. A trusted host must bind this handler to one database and supply
+// its current application grants. A workspace role is not a database profile.
+// Neither the machine account nor a browser parameter establishes ownership.
+export const projectReadHandler = ({ service, api, db, lookupGrant, changes = {} }) => handlerFor({
+  method: 'GET',
+  async run (query, req) {
+    const denied = { ok: false, error: 'forbidden' }
+    if (Object.keys(query).length || !isUlid(db) || typeof lookupGrant !== 'function') return denied
+    try {
+      const id = readPersonHeader(req.headers[PERSON_HEADER], sessionSource.secret(), sessionSource.now())
+      if (!id) return denied
+      const grant = await lookupGrant({ db, id })
+      if (grant?.db !== db || grant.id !== id || grant.status !== 'active') return denied
+      const { kind, role } = grant
+      const result = readProjects({ service, api, db, actor: { id, kind, role } })
+      if (!result.ok || result.published) return result
+      const assignments = changes.assignment?.options(id)
+      return { ...result, ...(assignments ? { assignments } : {}), ...changes.edit?.capabilities(id) }
+    } catch { return denied }
+  },
+})
+
+export const projectChangeHandler = (key, door, enabled) => handlerFor({
+  method: 'POST',
+  run (input, req) {
+    const actor = readPersonHeader(req.headers[PERSON_HEADER], sessionSource.secret(), sessionSource.now())
+    if (!actor || !enabled() || req.url !== ROUTE + 'project-' + key || !req.headers.origin) return { ok: false, error: 'forbidden' }
+    if (req.headers['content-type'].split(';')[0].trim().toLowerCase() !== 'application/json') return { ok: false, error: 'invalid' }
+    const exact = (...keys) => Object.keys(input).length === keys.length + 1 && keys.every(k => Object.hasOwn(input, k))
+    const { action, field, id, person, token, confirm, object, op, values } = input
+    if (action === 'preview' && key === 'assignment' && exact('field', 'id', 'person')) return door.preview({ actor, field, id, person })
+    if (action === 'preview' && key === 'edit') {
+      if (op === 'create' && exact('object', 'op', 'values')) return door.preview({ actor, object, op, values })
+      if (op === 'update' && exact('object', 'op', 'id', 'values')) return door.preview({ actor, object, op, id, values })
+    }
+    if (action === 'confirm' && exact('token', 'confirm')) return door.confirm({ actor, token, confirm })
+    if (action === 'cancel' && exact('token')) return door.cancel({ actor, token })
+    return { ok: false, error: 'invalid' }
+  },
+})
 
 /** `POST /kybernos-db/upload`: one file, as raw bytes, behind the same guards as a write. For a published app it goes to the web app (`publisher`), which answers with the value to write. */
 export const uploadHandler = (api, publisher) => async (req, res) => {

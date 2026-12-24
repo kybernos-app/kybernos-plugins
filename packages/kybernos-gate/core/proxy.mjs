@@ -32,7 +32,7 @@ const rawHead = (statusLine, rawHeaders) => {
 
 /**
  * @param {URL} upstream where DSH listens
- * @param {(session: object, method: string) => string | null} [personOf] the person header of a request, for DSH only (an application is never told)
+ * @param {(session: object, method: string, url: string) => string | null} [personOf] the person header of a request, for DSH only (an application is never told)
  * @returns {{ web: Function, upgrade: Function, closeTunnels: Function, sessions: Function, closeFor: Function }}
  */
 export function createProxy (upstream, personOf = () => null) {
@@ -46,7 +46,7 @@ export function createProxy (upstream, personOf = () => null) {
   /** Forward one HTTP request. `onUnavailable(err)` is called when DSH cannot be reached before any byte was sent back. */
   function web (req, res, onUnavailable, session) {
     hold(res, session)
-    const upstreamReq = http.request({ ...target, method: req.method, path: req.url, headers: forwardHeaders(req.headers, { person: personOf(session, req.method) }) }, (upstreamRes) => {
+    const upstreamReq = http.request({ ...target, method: req.method, path: req.url, headers: forwardHeaders(req.headers, { person: personOf(session, req.method, req.url) }) }, (upstreamRes) => {
       const headers = {}
       for (const [name, value] of Object.entries(upstreamRes.headers)) if (!HOP_BY_HOP.has(name)) headers[name] = value
       res.writeHead(upstreamRes.statusCode ?? 502, upstreamRes.statusMessage, headers)
