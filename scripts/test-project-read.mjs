@@ -6,19 +6,19 @@ import { once } from 'node:events'
 import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { makeService } from './agent/service.mjs'
-import { makeApi } from './api.mjs'
-import { makeFacade } from './remote/facade.mjs'
-import { projectsDoor } from './modules/projects.mjs'
-import { projectTasksDoor } from './modules/project-tasks.mjs'
-import { ensureBusiness, installModule } from './modules/engine.mjs'
-import { validateModule } from './modules/spec.mjs'
-import { pathsOf } from './modules/host.mjs'
-import { readProjects, READ_PROJECTS_MAX } from './modules/project-read.mjs'
-import { projectReadHandler } from './routes.mjs'
-import { sessionSource } from './session-guard.mjs'
-import { SESSION_SECRET, OTHER_SECRET, sessionCookie } from './lib-session-test.mjs'
-import { personHeader, PERSON_HEADER } from '../kybernos-gate/core/person-header.mjs'
+import { makeService } from '../packages/kybernos-db/agent/service.mjs'
+import { makeApi } from '../packages/kybernos-db/api.mjs'
+import { makeFacade } from '../packages/kybernos-db/remote/facade.mjs'
+import { projectsDoor } from '../packages/kybernos-db/modules/projects.mjs'
+import { projectTasksDoor } from '../packages/kybernos-db/modules/project-tasks.mjs'
+import { ensureBusiness, installModule } from '../packages/kybernos-db/modules/engine.mjs'
+import { validateModule } from '../packages/kybernos-db/modules/spec.mjs'
+import { pathsOf } from '../packages/kybernos-db/modules/host.mjs'
+import { readProjects, READ_PROJECTS_MAX } from '../packages/kybernos-db/modules/project-read.mjs'
+import { projectReadHandler } from '../packages/kybernos-db/routes.mjs'
+import { sessionSource } from '../packages/kybernos-db/session-guard.mjs'
+import { SESSION_SECRET, OTHER_SECRET, sessionCookie } from '../packages/kybernos-db/lib-session-test.mjs'
+import { personHeader, PERSON_HEADER } from '../packages/kybernos-gate/core/person-header.mjs'
 
 const ok = r => { assert.equal(r.ok, true, JSON.stringify(r)); return r }
 const owner = { kind: 'person', role: 'owner', id: 'owner-001' }
@@ -52,7 +52,7 @@ test('Opening without a base or with Projects 1.0 does not install or migrate', 
   assert.deepEqual(ctx.service.list(), [])
   const paths = pathsOf(ctx.service.dir)
   const { db, id } = ok(ensureBusiness({ service: ctx.service, file: paths.business, snapshotsRoot: join(paths.root, 'versions') }))
-  const spec = JSON.parse(readFileSync(new URL('./fixtures/projects-v1.json', import.meta.url), 'utf8'))
+  const spec = JSON.parse(readFileSync(new URL('../packages/kybernos-db/fixtures/projects-v1.json', import.meta.url), 'utf8'))
   ok(installModule({ db, module: ok(validateModule(spec, db.objects(), { lang: 'en' })).resolved, snapshots: paths.snapshots(id) }))
   const before = state(db)
   assert.equal(readProjects({ ...ctx, db: id, actor: owner }).ok, false)

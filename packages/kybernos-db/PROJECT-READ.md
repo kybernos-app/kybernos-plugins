@@ -32,4 +32,4 @@ The file must be a regular, single-link, process-owned file with mode 0400 or 06
 
 ## Verification
 
-Run `node --test packages/kybernos-db/test-project-{read,grants,gate}.mjs` from the repository root in Bash with modern Node. This uses real Gate on loopback, a synthetic ticket issuer, temporary homes and disposable SQLite databases. It does not validate production deployment, network isolation or browser rendering.
+Run `node --test scripts/test-project-{read,grants,gate}.mjs` from the repository root in Bash with modern Node. This uses real Gate on loopback, a synthetic ticket issuer, temporary homes and disposable SQLite databases. It does not validate production deployment, network isolation or browser rendering.
