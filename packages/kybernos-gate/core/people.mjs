@@ -21,6 +21,7 @@ export function createPeople (service, { now, log, strict = false }) {
     try {
       const r = await fetch(checkUrl, {
         method: 'POST',
+        ...(strict ? { redirect: 'error' } : {}),
         headers: { authorization: `Bearer ${service.token}`, 'content-type': 'application/json' },
         body: JSON.stringify({ person }),
         signal: AbortSignal.timeout(8000)

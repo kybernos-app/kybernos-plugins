@@ -8,6 +8,7 @@
 // login in front of everything, and DSH itself only knows a launch token. After a good password the gate also
 // gives the browser DSH's own session cookie (see dsh-session.mjs): one sign-in.
 import http from 'node:http'
+import { isIPv4 } from 'node:net'
 import { lstatSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
@@ -36,10 +37,11 @@ const sha256 = (text) => createHash('sha256').update(text, 'utf8').digest()
 
 /**
  * @param {Awaited<ReturnType<import('./config.mjs').loadConfig>>} config
- * @param {{ shares?: Function, members?: Array<{person:string, port?:number, socketPath?:string, secret:Buffer, localHost?:string}>, limiter?: ReturnType<typeof createLimiter>, linkLimiter?: ReturnType<typeof createLimiter>, log?: (line: string) => void, now?: () => number, recheckMs?: number }} [deps]
+ * @param {{ shares?: Function, members?: Array<{person:string, port?:number, socketPath?:string, secret:Buffer, localHost?:string}>, ingress?: {host:string, peer:string}, limiter?: ReturnType<typeof createLimiter>, linkLimiter?: ReturnType<typeof createLimiter>, log?: (line: string) => void, now?: () => number, recheckMs?: number }} [deps]
  */
 export function createGate (config, {
   members,
+  ingress,
   shares,
   limiter = createLimiter(),
   // Links are 256 random bits: nobody guesses one, so this only slows a flood. It never locks everybody (a stranger's bad links must
@@ -51,11 +53,18 @@ export function createGate (config, {
   // The supervisor must isolate the runtimes and keep the gate home outside their mounts.
   const business = members !== undefined
   const isolated = Array.isArray(members) && members.some(m => m.localHost !== undefined)
+  // The one public name of a Business computer and the one proxy allowed to speak for it.
+  const edge = ingress === undefined ? null : Object.freeze({ host: ingress?.host, peer: ingress?.peer })
+  if (edge && !business) throw new Error('Ingress requires Business')
   const routes = new Map()
   const runtime = (url, secret) => ({ secret, proxy: createProxy(url, (session, method) =>
     SAFE_METHODS.has(method) || !session?.p || session.p === UNNAMED ? null : personHeader(session.p, secret(), now())) })
   if (business) {
     if (!Array.isArray(members) || !members.length || !config.ticket || config.verifier !== null || config.appsHost !== null || !config.dshSignIn) throw new Error('Business requires named ticket sessions without shared applications')
+    if (!edge && (config.trustProxy || !['127.0.0.1', '::1', 'localhost'].includes(config.host))) throw new Error('Business behind a proxy requires an ingress')
+    if (edge && (config.trustProxy !== true || members.length !== 3 || members.some(m => m.socketPath === undefined || m.localHost !== undefined) ||
+        typeof edge.host !== 'string' || !/^(?![0-]{36}\.)[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.kim\.dev\.kybernos\.dev$/u.test(edge.host) ||
+        typeof edge.peer !== 'string' || !isIPv4(edge.peer))) throw new Error('Invalid Business ingress')
     const ports = new Set([config.port, Number(config.upstream.port || 80)])
     const hosts = new Set()
     const privateSockets = members.some(m => m.socketPath !== undefined)
@@ -312,6 +321,7 @@ export function createGate (config, {
     try {
       const r = await fetch(config.ticket.url, {
         method: 'POST',
+        ...(business ? { redirect: 'error' } : {}),
         headers: { authorization: `Bearer ${config.ticket.token}`, 'content-type': 'application/json' },
         body: JSON.stringify({ ticket: t }),
         signal: AbortSignal.timeout(8000)
@@ -539,11 +549,23 @@ export function createGate (config, {
     return sendJson(res, 401, { error: 'unauthorized' })
   }
 
-  const server = http.createServer((req, res) => {
+  /** With an ingress, only its proxy speaks here, for its one name over HTTPS. Repeated headers are refused, never merged. */
+  const admitted = (req, needsOrigin = false) => {
+    if (edge === null) return true
+    const only = (name, value) => { const all = req.headersDistinct[name]; return all?.length === 1 && all[0] === value }
+    return req.socket.remoteAddress === edge.peer && only('host', edge.host) && only('x-forwarded-host', edge.host) && only('x-forwarded-proto', 'https') &&
+      ((!needsOrigin && req.headersDistinct.origin === undefined) || only('origin', `https://${edge.host}`))
+  }
+  const receive = (req, res) => {
+    if (!admitted(req)) return sendText(res, 403, 'forbidden', { connection: 'close' })
     Promise.resolve().then(() => handle(req, res)).catch(() => { if (!res.headersSent) sendText(res, 500, 'internal error'); else res.destroy() })
-  })
+  }
+  const server = http.createServer(receive)
+  // Node would otherwise invite the body of a request before it is admitted.
+  if (edge) server.on('checkContinue', (req, res) => { if (admitted(req)) res.writeContinue(); receive(req, res) })
   const upgrade = async (req, socket, head) => {
     const refuse = (line) => socket.end(`HTTP/1.1 ${line}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)
+    if (!admitted(req, true)) return refuse('403 Forbidden')
     if (String(req.url ?? '').startsWith(PREFIX)) return refuse('404 Not Found')
     const app = config.appsHost === null ? null : appOf(config.appsHost, publicHost(req))
     if (app !== null) {
