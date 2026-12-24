@@ -84,7 +84,7 @@ test('only valid nonlocal requests consult Kaby, without frame overrides or chat
 test('one bounded Flash retry on failure, never on a rejected patch', async () => {
   const calls = []
   const selectModel = (text, key) => {
-    assert.equal(key, 'opencode-go/deepseek-v4.1-flash')
+    assert.deepEqual(key, ['opencode-go/deepseek-v4.1-flash', 'kybernos/deepseek-v4.1-flash'])
     return { ...selection, fallback: { provider: 'opencode-go', model: 'deepseek-v4.1-flash' } }
   }
   const llm = { async * stream (args) {
