@@ -591,7 +591,7 @@ console.log('named tools (a shipped automation calls its one tool by name)')
   // Reproduce a 51-tool profile on a 195-tool host without a personal log.
   const browser = 'mcp__playwright-mcp__browser_navigate'
   const base = [...new Set(['get_goal', 'update_goal', 'timeline_tree', 'timeline_tasks', 'timeline_read', 'timeline_pull', ...CORE_TOOLS, ...PROFILE_TOOLS.code])].slice(0, 51)
-  const names = [...new Set([...base, browser, 'plugin_manager', 'subagent_codex', 'skill_scout', 'records_list', 'lesson_read', 'cua_run_code'])]
+  const names = [...new Set([...base, browser, 'plugin_manager', 'subagent_codex', 'skill_scout', 'records_list', 'lesson_read', 'cua_run_code', 'memory_search', 'create_goal'])]
   while (names.length < 195) names.push('extra_' + names.length)
   const registry = makeRegistry(names, { alpha3: true })
   const host = makeHost()
@@ -625,6 +625,15 @@ console.log('named tools (a shipped automation calls its one tool by name)')
   const expanded = [...base.filter(n => n !== 'cua'), browser, 'records_list', 'skill_scout']
   const widened = await resume('widened', [...expanded, 'subagent_codex', 'unmounted_tool'])
   assert.deepEqual(widened.kept, new Set(expanded), 'restore explicit changes but not revoked workers or unmounted tools')
+  const remembered = [...expanded, 'memory_search']
+  for (const extra of [[], ['create_goal']]) {
+    const resumed = await resume('after-goal-' + extra.length, [...remembered, ...extra])
+    assert.deepEqual(resumed.kept, new Set(remembered), 'temporary Goal creation must not reset other opt-ins or re-enable Computer Use')
+  }
+  ok('restoring after Goal creation keeps unrelated opt-ins and revocations')
+  const incompatible = await resume('untrusted-extra', [...remembered, 'plugin_manager'])
+  assert.ok(!incompatible.kept.has('cua') && !incompatible.kept.has('memory_search') && !incompatible.kept.has('plugin_manager'))
+  ok('an incompatible header does not reinstate omitted desktop tools')
   for (const latest of [event([{ ...section, state: 'retired' }]), event([], true), event([{ ...section, name: 'other' }], true),
     { ...event([section]), type: 'user/message' }]) {
     assert.equal((await resume('unproven', base, latest)).kept, undefined)

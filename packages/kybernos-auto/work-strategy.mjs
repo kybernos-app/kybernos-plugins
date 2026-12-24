@@ -89,7 +89,11 @@ function render (agent, plan, mode, declared) {
   if (names.has('skill') && plan.matches?.length) lines.push(`Matching catalog skills: ${plan.matches.join(', ')}. Follow the catalog and consent rules; never reload an invoked skill.`)
   lines.push('Keep the chosen team, worker, execution location, model, privacy and approval limits. This grants no spending or access.')
   if (plan.complex) {
-    if (['timeline_tree', 'timeline_tasks'].every(name => names.has(name))) lines.push('For multi-step deliverables, reuse or create a Timeline and update it at milestones.')
+    if (['timeline_tree', 'timeline_tasks'].every(name => names.has(name))) {
+      lines.push('For multi-step work, reuse the relevant Timeline or start one if none exists. Save stable task IDs before delegation; include tree and task IDs in each assignment. Record the actual executor and applicable worktree, then patch the same tasks with verified revisions, evidence or blockers. Preserve completed work.')
+      if (names.has('timeline_read')) lines.push('Use timeline_read to check the tree before changes and verify saved results.')
+      if (names.has('timeline_pull')) lines.push('Use timeline_pull before closing; continue eligible work and respect pauses.')
+    }
     if (names.has('get_goal')) lines.push('Check the existing Goal for ongoing work; never arm one from this hint.')
     if (mode === 'local' && plan.parallel && names.has('subagent')) {
       lines.push('Orchestrator: coordinate here. Only if authorized and no team or worker is assigned, use subagent for independent work after confirming shared dependencies. Give each executor a goal, exclusive scope and acceptance test. Require evidence or blockers, no further delegation or relocation. Verify results before integrating.')
