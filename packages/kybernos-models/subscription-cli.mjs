@@ -136,7 +136,7 @@ function claudeInput (prompt) {
 
 export async function * streamCli ({ provider, model, prompt, signal, toolProtocol, activityEvents, onLimits }, resolve = resolveClaude) {
   signal?.throwIfAborted()
-  if (provider === 'agy-local') return yield * streamAgy({ model, prompt, signal })
+  if (provider === 'agy-local') return yield * streamAgy({ model, prompt, signal, toolProtocol })
   const selection = claudeModelArgs(model)
   if (provider !== 'claude-local' || !selection) throw new TypeError('Unsupported local model.')
   const input = claudeInput(prompt)

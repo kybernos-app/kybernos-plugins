@@ -65,6 +65,7 @@ import { BUILTIN_APPS, handlePinnedAppsRequest, registerPinnedAppsTools } from '
 import { ARRANGE, LAUNCHER_ROUTE, PHOTO_MAX, PHOTO_ROUTE, arrangeTool, handleLauncher, openLauncher } from './launcher-store.mjs'
 import { crmStatusOf, handleCrmRequest, registerCrmTools, syncAssetEventsToCrm } from './crm-store.mjs'
 import { fetchAssetEventRecording, onCloudComputer, registerAssetsTools } from './assets-tools.mjs'
+import { mountExecutionPolicy } from './execution-policy.mjs'
 import { CORE_IDS as AUTO_CORE_IDS, CORE_LEDGER_FILE as AUTO_CORE_LEDGER_FILE, coreTaskInput as autoCoreTaskInput, coreOf as autoCoreOf, coreLedgerParse as autoCoreLedgerParse, corePlan as autoCorePlan, coreLedgerWith as autoCoreLedgerWith } from './automation-core.mjs'
 import { reminderInput as autoRemindInput, reminderRefusal as autoRemindRefusal, sameReminder as autoRemindSame, mountNativeReminderDenial, mountReminderAsk, REMIND_RECIPE as AUTO_REMIND_RECIPE } from './automation-remind.mjs'
 // Three modules of other batches (the static gate, the trial and its proof, the initiative queue). NAMESPACE imports and
@@ -14711,6 +14712,7 @@ export function apply(ctx) {
     } catch (e) {
         try { console.warn('[kybers] app identity: failed — ' + errText(e)) } catch (e2) { /* console indisponible */ }
     }
+    mountExecutionPolicy(ctx)
     // Context emergency (14/12/2026): a compaction summary that dies on 413 payload_too_large is shrunk
     // durably and retried through the engine's compaction/summary-error seam — no engine patch.
     try {
