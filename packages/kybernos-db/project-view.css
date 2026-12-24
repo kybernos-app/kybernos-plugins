@@ -845,6 +845,249 @@ h2 {
   flex-basis: 100%;
 }
 
+/* ── The summary, the history and the discussion, folded until they are asked for ── */
+.prjsum-toggle::after,
+.prjchat-toggle::after,
+.prjact-toggle::after {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: -3px 2px 0 4px;
+  border: solid currentColor;
+  border-width: 0 1.7px 1.7px 0;
+  transform: rotate(45deg);
+}
+
+.prjsum-toggle[aria-expanded='true']::after,
+.prjchat-toggle[aria-expanded='true']::after,
+.prjact-toggle[aria-expanded='true']::after {
+  margin-top: 3px;
+  transform: rotate(225deg);
+}
+
+/* over the list, the cards or the projects of a saved view */
+.prjsum-top {
+  margin-bottom: 14px;
+}
+
+.prjsum-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  max-width: 760px;
+  margin-top: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.prjsum-partial {
+  padding: 8px 11px;
+  border-left: 3px solid var(--gold);
+  border-radius: 8px;
+  background: var(--soft);
+}
+
+.prjsum-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  gap: 12px 16px;
+  margin-top: 8px;
+}
+
+.prjsum-facts > div {
+  min-width: 0;
+}
+
+.prjsum-facts dt {
+  margin-bottom: 4px;
+  color: var(--mut);
+  font-size: 12px;
+}
+
+.prjsum-facts dd {
+  font-variant-numeric: tabular-nums;
+}
+
+.prjact-panel {
+  max-width: 760px;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+
+.prjact-list {
+  list-style: none;
+}
+
+.prjact-event {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.prjact-kind {
+  font-weight: 550;
+}
+
+.prjact-time {
+  color: var(--mut);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.prjact-fields {
+  grid-column: 1 / -1;
+}
+
+.prjact-more {
+  margin-top: 10px;
+}
+
+.prjact-error {
+  padding: 8px 11px;
+  border-left: 3px solid var(--mut);
+  border-radius: 8px;
+  background: var(--soft);
+  font-size: 13px;
+}
+
+/* ── The discussion: who can read it, the messages, then the one being written ── */
+.prjchat-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 12px;
+  max-width: 760px;
+  margin-top: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.prjchat-panel > * {
+  max-width: 100%;
+}
+
+.prjchat-panel > .prjas-label,
+.prjchat-head,
+.prjchat-warning,
+.prjchat-changed,
+.prjchat-error,
+.prjchat-list {
+  width: 100%;
+}
+
+.prjchat-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.prjchat-audience {
+  min-width: 0;
+  padding-top: 6px;
+}
+
+.prjchat-audience b {
+  font-weight: 600;
+}
+
+.prjchat-warning,
+.prjchat-changed,
+.prjchat-error {
+  padding: 8px 11px;
+  border-left: 3px solid var(--gold);
+  border-radius: 8px;
+  background: var(--soft);
+}
+
+.prjchat-changed {
+  font-weight: 600;
+}
+
+.prjchat-error {
+  border-left-color: var(--mut);
+}
+
+/* it scrolls on its own, so that the message being written stays within reach */
+.prjchat-list {
+  max-height: 420px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.prjchat-message {
+  padding: 10px 0;
+}
+
+.prjchat-message + .prjchat-message {
+  border-top: 1px solid var(--line);
+}
+
+.prjchat-by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 14px;
+}
+
+.prjchat-author {
+  min-width: 0;
+  font-weight: 550;
+}
+
+.prjchat-time {
+  color: var(--mut);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* the lines are those of the author */
+.prjchat-text {
+  margin-top: 3px;
+  white-space: pre-wrap;
+}
+
+.prjchat-input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 80px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+  /* the header stays over the top of the page */
+  scroll-margin: 96px 0 12px;
+}
+
+.prjchat-input:read-only {
+  background: var(--soft);
+}
+
+.prjchat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* ── Who is assigned: the person and the button, then the choice and its preview ── */
 .prjas-grow {
   flex: 1 1 260px;
@@ -1275,8 +1518,43 @@ h2 {
   .prjed-input,
   .prjpf-select,
   .prjvw-select,
+  .prjchat-input,
   :where([data-project-view]) .prjsv-text {
     font-size: 16px;
+  }
+
+  .prjsum-panel,
+  .prjchat-panel {
+    padding: 12px;
+  }
+
+  /* one fact per line, its value beside its label */
+  .prjsum-facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .prjsum-facts > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+  }
+
+  .prjsum-facts dt {
+    margin: 0;
+  }
+
+  .prjchat-list {
+    max-height: 60vh;
+  }
+
+  .prjchat-actions {
+    width: 100%;
+  }
+
+  .prjchat-actions .prjas-button {
+    flex: 1 1 auto;
   }
 
   .prjas-select,
@@ -1439,6 +1717,11 @@ h2 {
 
   .related .what .prjnav-link {
     margin-top: -6px;
+  }
+
+  /* the date goes under the change, before the fields */
+  .prjact-event {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   :where([data-project-view]) .empty {

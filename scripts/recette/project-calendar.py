@@ -23,6 +23,62 @@ try {
 MODE = '[data-prjvw-mode=calendar]'
 
 
+def summary(p, role, theme, output):
+    requests = []
+    observe = lambda r: requests.append(r.method)
+    p.on('request', observe)
+    toggle = '.prjsum-toggle'
+    panel = '.prjsum-panel'
+
+    def facts(scope):
+        assert p.locator(f'[data-prjsum-scope={scope}]').count() == 1 and not p.is_visible(panel)
+        p.press(toggle, 'Enter')
+        assert p.locator(toggle + ':focus').count() and p.is_visible(panel)
+        assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        return p.locator('[data-prjsum-field]').evaluate_all('''nodes => Object.fromEntries(nodes.map(el =>
+            [el.dataset.prjsumField, el.querySelector('dd').innerText.replace(/\\s/g,'')]))''')
+
+    def shot(name):
+        p.locator('.prjsum').evaluate('el => el.scrollIntoView({block:"center"})')
+        if output:
+            p.screenshot(path=output / f'{theme}-summary-{role}-{name}.png')
+
+    owner = role == 'owner'
+    total = facts('list')
+    assert total['count'] == '3' and total['taskCount'] == '6' and total['risk'] == '1'
+    if owner:
+        assert total['budget'] == '21393€' and total['undated'] == '1'
+    else:
+        assert not {'budget', 'nextDue', 'undated'}.intersection(total)
+    shot('list')
+    p.fill('#search', 'Horizon')
+    assert facts('list')['count'] == '1'
+    p.click('[data-prjvw-mode=cards]')
+    assert facts('list')['taskCount'] == '4'
+    p.click('.prjvw-card button.name')
+    project = facts('project')
+    assert project['progress'] == '42%' and project['done'] == '0' and project['taskCount'] == '4'
+    assert project['end_date'].startswith('14') and 'due_date' not in project
+    if owner:
+        assert project['nextDue'].startswith('1f') and project['budget'] == '17293€'
+    else:
+        assert not {'budget', 'nextDue', 'undated'}.intersection(project)
+    shot('project')
+    p.locator('.prjnav-task').filter(has_text='Validation <test>').click()
+    task = facts('task')
+    assert task['parentTitle'] == 'AtelierHorizon' and 'end_date' not in task and 'budget' not in task
+    assert ('due_date' in task) == owner and not p.locator('test').count()
+    if owner:
+        assert task['due_date'].startswith('29')
+    shot('task')
+    p.click('#back'); p.click('#back')
+    p.fill('#search', '')
+    p.click('[data-prjvw-mode=list]')
+    assert not p.is_visible(panel) and not requests
+    assert p.evaluate('localStorage.length + sessionStorage.length') == 0
+    p.remove_listener('request', observe)
+
+
 def navigation(p, command, theme, output):
     def shot(name):
         assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -40,6 +96,7 @@ def navigation(p, command, theme, output):
     p.press('.prjnav-customer', 'Enter')
     customer = '.prjnav-detail[data-prjnav-kind=customer]'
     p.wait_for_selector(customer)
+    assert not p.locator('.prjsum-toggle').count()
     assert 'Maison Alba' in p.inner_text('body')
     assert p.locator('.prjnav-project').count() == 2
     assert 'Identité visuelle' not in p.inner_text(customer)
@@ -82,6 +139,7 @@ def navigation(p, command, theme, output):
     p.get_by_text('Atelier Horizon', exact=True).first.click()
     p.locator('.related .prjed-open').first.click()
     p.fill('[data-prjed-key=title]', 'Pending draft')
+    assert not p.locator('.prjsum-toggle').count()
     p.keyboard.press('Escape')
     assert p.get_attribute('#back', 'aria-disabled') == 'true'
     p.locator('#back').evaluate('el => el.click()')
@@ -123,11 +181,13 @@ def run(browser, proc, width, theme, zone, today, output):
         except Exception:
             raise RuntimeError('Fixture login failed') from None
         p.wait_for_selector('body[data-phase=ready]')
+        summary(p, role, theme, output)
         if role == 'reader':
             assert not p.locator(MODE).count()
             p.get_by_text('Atelier Horizon', exact=True).first.click()
             assert 'Validation <test>' in p.inner_text('.related') and '2028' not in p.inner_text('.related')
             assert not p.locator('.prjnav-customer').count() and 'Maison Alba' not in p.content()
+            assert not p.locator('.prjact-toggle, .prjchat-toggle').count()
             p.locator('.prjnav-task').filter(has_text='Validation <test>').click()
             assert 'Validation <test>' in p.inner_text('body') and not p.locator('test').count()
             assert '2028' not in p.inner_text('.prjnav-detail') and not p.locator('.prjed-open').count()
@@ -199,6 +259,10 @@ def run(browser, proc, width, theme, zone, today, output):
             p.get_by_text('Atelier Horizon', exact=True).first.click()
             state = {'hidden': 'list', 'empty': 'empty', 'denied': 'unavailable'}[sample]
             assert p.locator(f'[data-tasks={state}]').count() == 1
+            p.click('.prjsum-toggle')
+            assert p.locator('.prjsum-partial').count() == int(sample == 'hidden')
+            assert p.locator('[data-prjsum-field=taskCount]').count() == int(sample != 'denied')
+            assert not p.locator('[data-prjsum-field=nextDue], [data-prjsum-field=undated]').count()
             if sample == 'hidden':
                 p.click('.prjnav-customer')
                 assert p.locator('[data-prjnav-partial]').is_visible()

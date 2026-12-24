@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -22,10 +23,125 @@ async function session (lab, role, endpoint = path) {
 
 const editPath = '/kybernos-db/project-edit'
 
+const discussionPath = '/kybernos-db/project-discussion'
+test('Discussion binds audience, sender and record, rolls back a changed audience and deduplicates retries', unix, async t => {
+  const lab = await projectLab(true, false, false, false, false, null, { chat: true, hideDue: true }); t.after(lab.close)
+  const owner = await session(lab, 'owner', discussionPath), reader = await session(lab, 'reader', discussionPath)
+  const data = await reader.read()
+  assert.equal(data.discussion, true)
+  const id = data.projects[0].id
+  const read = { action: 'read', object: 'project', id }
+  const task = { action: 'read', object: 'project_task', id: data.tasks.find(r => r.values.project === id).id }
+  const send = async (input, who = owner) => (await who.post(input)).json()
+  const initial = await send(read)
+  const { audience } = initial
+  assert.match(audience, /^[a-f0-9]{64}$/)
+  assert.deepEqual(initial, { ok: true, object: 'project', id, audience, post: true, participants: ['Lina Martin', 'Sam Noël'], messages: [], more: false })
+  const post = { ...read, action: 'post', audience, nonce: randomUUID(), text: 'Check <example> @Kaby' }
+  for (const bad of [{ sender: 'fixture-owner' }, { text: '' }, { text: 'x'.repeat(1001) }, { text: 'a\u0000b' }, { nonce: 'one' }, { participants: [] }]) assert.equal((await send({ ...post, ...bad })).error, 'invalid')
+  for (const bad of [{ audience: 'fake' }, { id: data.projects[1].id }, { object: task.object, id: task.id }]) assert.equal((await send({ ...post, ...bad })).error, 'forbidden')
+  assert.equal((await send(post, reader)).error, 'forbidden')
+  assert.equal(lab.access.messages(), 0)
+  const [a, b] = await Promise.all([send(post), send(post)])
+  assert.deepEqual(a, b); assert.equal(lab.access.messages(), 1)
+  assert.deepEqual(a.messages, [{ author: 'Lina Martin', text: post.text, at: a.messages[0].at }])
+  assert.deepEqual(await send(read, reader), { ...a, post: false })
+  assert.equal((await send({ ...post, text: 'replaced' })).error, 'invalid')
+  assert.deepEqual((await send(task)).messages, [])
+  lab.access.allowed = false
+  assert.equal((await send(read)).post, false)
+  assert.equal((await send(post)).error, 'forbidden')
+  lab.access.allowed = true
+  const people = lab.access.people
+  lab.access.people = people.slice(0, 1)
+  assert.equal((await send(read, reader)).error, 'forbidden')
+  assert.deepEqual((await send(read)).messages, [])
+  assert.equal((await send(post)).error, 'forbidden')
+  lab.access.people = [people[0], { ...people[1], name: people[0].name }]
+  assert.equal((await send(read)).error, 'forbidden')
+  lab.access.people = people
+  lab.access.rotate = true
+  assert.equal((await send({ ...post, nonce: randomUUID() })).error, 'forbidden')
+  assert.equal(lab.access.messages(), 1)
+  lab.access.rotate = false
+  assert.deepEqual((await send(read)).messages, [])
+  const next = (await send(task)).audience
+  let latest
+  for (let i = 0; i < 31; i++) latest = await send({ ...task, action: 'post', audience: next, text: String(i), nonce: randomUUID() })
+  assert.equal(latest.more, true)
+  assert.deepEqual(latest.messages.map(m => m.text), Array.from({ length: 30 }, (_, i) => String(i + 1)))
+  lab.access.publishing = true
+  assert.equal((await send(task)).error, 'forbidden')
+  lab.access.publishing = false; lab.revokeOwner()
+  assert.equal((await send(task)).error, 'forbidden')
+  assert.equal((await send(task, reader)).error, 'forbidden')
+  assert.equal(lab.access.messages(), 32); assert.ok(lab.unchanged())
+})
+
+test('Discussion requires Gate opt-in and permission for the specific record', unix, async t => {
+  const lab = await projectLab(true, false, false, false, false, null, { chat: true }); t.after(lab.close)
+  const reader = await session(lab, 'reader', discussionPath), owner = await session(lab, 'owner', discussionPath)
+  const task = (await owner.read()).tasks[0]
+  const request = { action: 'read', object: 'project_task', id: task.id }
+  assert.equal((await (await reader.post(request)).json()).error, 'forbidden')
+  assert.equal((await (await owner.post(request)).json()).error, 'forbidden', 'one participant cannot see this task')
+  lab.access.people = lab.access.people.slice(0, 1)
+  assert.equal((await (await owner.post(request)).json()).ok, true)
+  await lab.close()
+  const off = await projectLab(false, false, false, false, false, null, { chat: true }); t.after(off.close)
+  const other = await session(off, 'owner', discussionPath)
+  assert.equal((await (await other.post(request)).json()).error, 'forbidden')
+  assert.deepEqual(off.seen.at(-1), [discussionPath, false])
+})
+
+const activityPath = '/kybernos-db/project-activity'
+test('Activity filters before limiting; no hidden fields, values, identities, or global sequence', unix, async t => {
+  const lab = await projectLab(true, false, false, false, false, null, { history: true, hideDue: true }); t.after(lab.close)
+  const owner = await session(lab, 'owner', activityPath), reader = await session(lab, 'reader', activityPath)
+  const data = await reader.read()
+  assert.equal(data.activity, true)
+  const id = data.projects.find(p => p.values.progress === 51).id
+  const task = data.tasks.find(row => row.values.project === id).id
+  const request = { action: 'read', object: 'project', id }
+  const send = async (input, who = reader) => (await who.post(input)).json()
+  const get = async (who, object, id, more) => {
+    const result = await send({ action: 'read', object, id }, who)
+    assert.deepEqual(result, { ok: true, object, id, more, events: result.events })
+    assert.doesNotMatch(JSON.stringify(result.events), /Private operator|Revue du dossier/)
+    return result.events.map(({ kind, at, fields, ...extra }) => {
+      assert.deepEqual(extra, {}); assert.equal(new Date(at).toISOString(), at)
+      return [kind, ...fields]
+    })
+  }
+  assert.deepEqual(await get(reader, 'project', id, false), [['restore'], ['delete'], ['update', 'progress'], ['create']])
+  assert.deepEqual(await get(owner, 'project', id, true), Array(20).fill(['update', 'budget']))
+  assert.deepEqual(await get(reader, 'project_task', task, false), [['update', 'status'], ['create']])
+  assert.deepEqual(await get(owner, 'project_task', task, false), [['update', 'status'], ['update', 'due_date'], ['create']])
+  for (const bad of [{ actor: 'fixture-owner' }, { fields: ['budget'] }, { object: 'contact' }, { action: 'confirm' }, { id: 'bad' }]) assert.equal((await send({ ...request, ...bad })).error, 'invalid')
+  for (const other of [task, '0'.repeat(26)]) assert.deepEqual(await send({ ...request, id: other }), { ok: false, error: 'forbidden' })
+  lab.access.publishing = true
+  assert.equal((await send(request)).error, 'forbidden')
+  lab.access.publishing = false; lab.access.active = false
+  assert.equal((await reader.read()).activity, undefined)
+  assert.equal((await send(request)).error, 'forbidden')
+  lab.access.active = true; lab.revokeOwner()
+  assert.equal((await send(request, owner)).error, 'forbidden')
+  assert.ok(lab.unchanged())
+})
+
+test('Activity needs Gate opt-in and does not follow from edit rights', unix, async t => {
+  const lab = await projectLab(false, false, true, false, false, null, { history: true }); t.after(lab.close)
+  const owner = await session(lab, 'owner', activityPath)
+  assert.equal((await (await owner.post({ action: 'read', object: 'project', id: '0'.repeat(26) })).json()).error, 'forbidden')
+  assert.deepEqual(lab.seen.at(-1), [activityPath, false])
+})
+
 test('Linked navigation uses distinct customer identities and cannot reveal contacts to a task reader', unix, async t => {
   const lab = await projectLab(true, false, true, true, false, null, { calendar: true, hideDue: true }); t.after(lab.close)
   const owner = await session(lab, 'owner'), reader = await session(lab, 'reader')
   const { customers, projects } = await owner.read()
+  assert.equal((await owner.read()).activity, undefined)
+  assert.equal((await owner.read()).discussion, undefined)
   const twins = customers.filter(c => c.name === 'Maison Alba')
   assert.equal(twins.length, 2)
   assert.deepEqual(twins.map(c => projects.filter(p => p.values.customer === c.id).length).sort(), [1, 2])

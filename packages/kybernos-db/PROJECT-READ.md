@@ -67,6 +67,12 @@ The Project GET exposes `viewSuggestions:true` and compatible `savedViews:[{id,n
 
 POST `{action:'manage',id,revision,op}` to the same endpoint. `op` is `pin`, `unpin`, `rename` or `duplicate`; only the last two require and accept `name` (trimmed, 1–60 characters). No model is called. The preview includes `impact:{id,op,before,after}` with a name and pinned state on each side, the resulting view, and ordered matching project IDs. These are matches, not writes. The same cancellation and one-use confirmation contract applies. The approved change is recomputed under the outermost SQLite transaction; renaming or changing a pin preserves the ID and all other settings. A duplicate receives a new ID and is never pinned. Personal startup choices are not rewritten. Verification: `node --test scripts/test-project-{view-approval,assignment-http}.mjs` and `python3 scripts/recette/project-views.py --personal`.
 
+## Local factual summary
+
+On request, `core/project-summary.mjs` computes facts from the last successful read. No request, model, clock, write, private thread or history is involved. Refresh to recheck permissions. Lists and cards use the filtered rows; a saved view narrows the input to its own columns and excludes tasks. A task must belong to the displayed parent. Declared progress is independent of task completion. Project end dates never substitute for deadlines. Missing dates are counted only for explicit nulls, never omitted fields. A partial response is labeled and cannot give a list budget or earliest deadline.
+
+Amounts require the same uppercase three-letter unit on every included row and an exact decimal representation with at most three fractional digits within the safe scaled integer range. Otherwise the summary omits the amount. This is not currency conversion, an alert or an automation. Run `node --test packages/kybernos-db/test-project-summary.mjs` and the calendar, views and discussion Chrome recipes.
+
 ## Task calendar
 
 The calendar is a local presentation of loaded tasks of matching projects, not a saved view. It requires a received `due_date` field on at least one linked task. An explicit null means unscheduled; an omitted or invalid field does not. Project dates are never substituted. The first month is the local current month if occupied, otherwise the earliest due month, falling back to today when there are no dates. Dates stay civil across time zones. Below or at 760 CSS pixels an agenda replaces the month grid. Follow a task to its parent and return without losing the month. Refresh to recheck access; loss of the field removes the mode.
@@ -78,6 +84,20 @@ Run `python3 scripts/recette/project-calendar.py` with Playwright and installed 
 Task details and the customer overview are local projections of the last successful read. They do not query Contacts or grant access to another table. Resolve a task only under its received parent, and a customer only through the supplied `{id,name}` list. Join by ID, never by display name. Projects linked to the same customer can be outside the current search or saved view, but never outside the authorized response. A partial response is not a complete customer history. As with other loaded fields, permission changes take effect on reread, not through a live subscription.
 
 Run `python3 scripts/recette/project-calendar.py` for homonyms, hidden dates, keyboard return, pending edits and revoked access, and `python3 scripts/recette/project-views.py` for the return to a saved view. Neither script needs an external model.
+
+## Record activity
+
+Optional `projectRead.activity` requires `space`, `isPublished` and a synchronous `lookupGrant` returning exactly `{db,space,id,kind,role,status:'active',activity:true}` matching the independent read policy on a local database. Only enable this for stable, never reused identifiers and people allowed to see the history of currently readable records, including before a relationship changed. This is not a security audit or an atomic lock on external policy changes.
+
+With `activity:true`, opening history sends `POST /kybernos-db/project-activity` with `{action:'read',object,id}` for a project or project_task. The service rereads the authorized projection. It returns up to 20 events in reverse journal order, with time, kind and only currently visible field keys for updates. Hidden-only updates do not count toward the limit or `more`. No identities, values or journal sequence numbers are returned. The store does not seal pending SQL entries. Test with `python3 scripts/recette/project-activity.py`.
+
+## Private discussion
+
+Optional `projectRead.discussion` requires `space`, `isPublished`, `lookupGrant`, `participants` and `store: projectDiscussionStore(sql)` from `modules/project-discussion.mjs`. Supply a separate private SQLite connection outside business files, mirrors and exports. The host owns access, retention, backups and closing. No notifications, model calls, tools or screen feedback are involved. Plain text is shared with the entire displayed group; it is not redacted by field permissions.
+
+Require exact synchronous `{db,space,id,kind,role,status:'active',discussion:true,post:boolean}` matching the independent policy for each person. `participants({db,space,object,id,parent})` echoes those keys plus `epoch` (private random UUID v4) and ordered `people` (1–30 unique `{id,name}` pairs with distinct display names). Supply the same group to all members. Every member must currently see that record under the same project. Never reuse IDs. Rotate the epoch on membership, disclosure or scope changes, even when restoring the same roster. A new group has a separate thread, not access to earlier messages. Read authorization is checked on request, not pushed to open tabs. Rechecking before commit cannot lock an external directory: do not activate without a host policy for concurrent changes and a load test for the expected roster size.
+
+`POST /kybernos-db/project-discussion` accepts `{action:'read',object,id}` or `{action:'post',object,id,audience,nonce,text}`. Use the audience returned by the read, a fresh UUID v4 per intent (reuse only for an identical retry), and trimmed plain text up to 1000 UTF-16 units. The last 30 messages are shown in insertion order. Identity comes from Gate; the audience digest is not a credential. Verify with `node --test scripts/test-project-assignment-http.mjs` and `python3 scripts/recette/project-discussion.py`.
 
 ## Personal favorites and opening view
 

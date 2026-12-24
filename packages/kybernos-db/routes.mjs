@@ -178,7 +178,7 @@ const handlerFor = (route) => async (req, res) => {
 
 // Static shell only. The data endpoint separately authenticates the person on every read.
 export function projectViewRoutes (enabled) {
-  const core = ['rules', 'types', 'text', 'dates'].map(name => [`/project-core/${name}.mjs`, `core/${name}.mjs`, 'text/javascript'])
+  const core = ['rules', 'types', 'text', 'dates', 'project-summary'].map(name => [`/project-core/${name}.mjs`, `core/${name}.mjs`, 'text/javascript'])
   return [['/projects', 'project-view.html', 'text/html'], ['/project-view.css', 'project-view.css', 'text/css'], ['/project-view.mjs', 'project-view.mjs', 'text/javascript'], ...core].map(([path, file, type]) => ({
     kind: 'exact', path,
     handler (req, res) {
@@ -216,7 +216,9 @@ export const projectReadHandler = ({ service, api, db, lookupGrant, changes = {}
       const assignments = changes.assignment?.options(id)
       const views = changes.views?.capabilities(id)
       const preferences = changes.preferences?.capabilities({ id, kind, role }, result, views?.savedViews)
-      return { ...result, ...(assignments ? { assignments } : {}), ...changes.edit?.capabilities(id), ...views, ...preferences }
+      const activity = changes.activity?.capabilities({ id, kind, role })
+      const discussion = changes.discussion?.capabilities({ id, kind, role })
+      return { ...result, ...(assignments ? { assignments } : {}), ...changes.edit?.capabilities(id), ...views, ...preferences, ...activity, ...discussion }
     } catch { return denied }
   },
 })
@@ -229,6 +231,11 @@ export const projectChangeHandler = (key, door, enabled) => handlerFor({
     if (req.headers['content-type'].split(';')[0].trim().toLowerCase() !== 'application/json') return { ok: false, error: 'invalid' }
     const exact = (...keys) => Object.keys(input).length === keys.length + 1 && keys.every(k => Object.hasOwn(input, k))
     const { action, field, id, person, token, confirm, object, op, values } = input
+    if (key === 'activity') return action === 'read' && exact('object', 'id') ? door.read(actor, object, id) : { ok: false, error: 'invalid' }
+    if (key === 'discussion') {
+      if ((action === 'read' && exact('object', 'id')) || (action === 'post' && exact('object', 'id', 'audience', 'text', 'nonce'))) return door.exchange(actor, input)
+      return { ok: false, error: 'invalid' }
+    }
     if (key === 'preferences') {
       if ((action === 'favorite' && exact('id', 'value', 'revision')) || (action === 'start' && exact('value', 'revision'))) return door.change(actor, input)
       return { ok: false, error: 'invalid' }

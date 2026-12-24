@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { projectDiscussionStore } from '../packages/kybernos-db/modules/project-discussion.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { projectPreferenceStore } from '../packages/kybernos-db/modules/project-preferences.mjs'
 import { tmpdir } from 'node:os'
@@ -20,7 +21,7 @@ import { sessionSource } from '../packages/kybernos-db/session-guard.mjs'
 const ok = r => { assert.equal(r.ok, true, JSON.stringify(r)); return r }
 const person = role => 'fixture-' + role
 const random = () => randomBytes(24).toString('base64url')
-export async function projectLab (enabled = true, withAssignments = false, withEdits = false, withCustomers = false, withRules = false, propose, { calendar = false, hideDue = false, personal = false, manage = false } = {}) {
+export async function projectLab (enabled = true, withAssignments = false, withEdits = false, withCustomers = false, withRules = false, propose, { calendar = false, hideDue = false, personal = false, manage = false, history = false, chat = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'kb-project-gate-'))
   const home = join(root, 'home')
   const file = join(root, 'policy.json')
@@ -52,7 +53,15 @@ export async function projectLab (enabled = true, withAssignments = false, withE
         for (const [name, due_date] of dates) ok(store.create('project_task', { title: name, project, status: 'todo', due_date }, 'test'))
         continue
       }
-      ok(store.create('project_task', { title: 'Revue du dossier', project, status: status === 'done' ? 'done' : 'todo', due_date: '2027-01-21' }, 'test'))
+      const task = ok(store.create('project_task', { title: 'Revue du dossier', project, status: status === 'done' ? 'done' : 'todo', due_date: '2027-01-21' }, 'test')).record.id
+      if (history && status === 'in_progress') {
+        const by = 'Private operator'
+        ok(store.update('project', project, { progress: 51, budget: 65829 }, by))
+        ok(store.remove('project', project, by)); ok(store.restore('project', project, by))
+        for (let i = 0; i < 22; i++) ok(store.update('project', project, { budget: 66000 + i }, by))
+        ok(store.update('project_task', task, { due_date: '2027-02-02' }, by))
+        ok(store.update('project_task', task, { status: 'in_progress' }, by))
+      }
     }
     if (propose) ok(store.create('project', { title: 'Studio Atlas', status: 'planned', health: 'at_risk', progress: 5, budget: 24000, currency: 'EUR' }, 'test'))
     if (withRules) {
@@ -102,7 +111,34 @@ export async function projectLab (enabled = true, withAssignments = false, withE
         ...q, ...(q.id === person('owner') ? { kind: 'person', role: 'owner' } : { kind: 'member', role: 'reader' }), status: 'active', preferences: true,
       } }
     }
-    apply({ get: k => k === 'webServer' ? main : undefined, inject () {}, on () {}, effect: fn => dispose.push(fn()) }, { home, delays: [], migrate: false, projectRead: { server, db, file, view: true, assignment, edit, views, preferences } })
+    const activity = history ? { ...rights, isPublished: id => id !== db || access.publishing === true,
+      lookupGrant: q => !access.active ? null : {
+        ...q, ...(q.id === person('owner') ? { kind: 'person', role: 'owner' } : { kind: 'member', role: 'reader' }), status: 'active', activity: true,
+      } } : undefined
+    let discussion
+    if (chat) {
+      const path = join(root, 'discussion.sqlite')
+      const sql = new DatabaseSync(path)
+      dispose.push(() => sql.close())
+      access.messages = () => {
+        const check = new DatabaseSync(path, { readOnly: true })
+        try { return check.prepare('SELECT count(*) AS n FROM project_messages').get().n } finally { check.close() }
+      }
+      access.epoch = randomUUID()
+      access.people = [{ id: person('owner'), name: 'Lina Martin' }, { id: person('reader'), name: 'Sam Noël' }]
+      discussion = { ...rights, store: projectDiscussionStore(sql), isPublished: id => id !== db || access.publishing === true,
+        lookupGrant: q => !access.active ? null : {
+          ...q, ...(q.id === person('owner') ? { kind: 'person', role: 'owner' } : { kind: 'member', role: 'reader' }),
+          status: 'active', discussion: true, post: access.allowed && q.id === person('owner'),
+        },
+        participants: q => {
+          const epoch = access.epoch
+          if (access.rotate) access.epoch = randomUUID()
+          return access.visible ? { ...q, epoch, people: access.people } : null
+        },
+      }
+    }
+    apply({ get: k => k === 'webServer' ? main : undefined, inject () {}, on () {}, effect: fn => dispose.push(fn()) }, { home, delays: [], migrate: false, projectRead: { server, db, file, view: true, assignment, edit, views, preferences, activity, discussion } })
     const seen = []
     const upstream = await listen((req, res) => {
       seen.push([req.url, Boolean(req.headers['x-kybernos-person'])])
