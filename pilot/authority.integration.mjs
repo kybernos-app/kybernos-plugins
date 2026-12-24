@@ -46,11 +46,24 @@ test('one workspace removal cuts the corresponding live SSH session and refuses 
     const people = users.map(u => u.id)
     const decisions = new Map()
     let checks = 0
+    const activation = []
     const api = createServer(async (req, res) => {
       try {
-        if (req.method !== 'POST' || req.url !== '/v1/computer/people/check' || req.headers.authorization !== `Bearer ${machine}`) throw Error()
+        if (req.method !== 'POST' || req.headers.authorization !== `Bearer ${machine}`) throw Error()
         let body = ''
         for await (const chunk of req) { body += chunk; if (body.length > 256) throw Error() }
+        if (req.url === '/v1/computer/ready') {
+          if (body !== '{}' || decisions.size !== 3) throw Error()
+          // Simulate the short delay before commit. The retry must use the real API response.
+          if (!activation.length) {
+            activation.push(401)
+            return res.writeHead(401).end()
+          }
+          const r = await h.call('POST', req.url, { bearer: machine, body })
+          activation.push(r.status)
+          return res.writeHead(r.status, { 'content-type': r.headers.get('content-type') }).end(await r.text())
+        }
+        if (req.url !== '/v1/computer/people/check') throw Error()
         const { person } = JSON.parse(body)
         if (!people.includes(person)) throw Error()
         const r = await h.call('POST', req.url, { bearer: machine, body })
@@ -69,7 +82,9 @@ test('one workspace removal cuts the corresponding live SSH session and refuses 
     try {
       const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
       child.stdin.write(JSON.stringify({ computer: computer.id, workspace: id, machine, people, port: api.address().port }) + '\n')
-      assert.equal((await lines.next()).value, 'connected', `SSH startup after ${checks} checks`)
+      const first = await lines.next()
+      assert.deepEqual(activation, [401, 200])
+      assert.equal(first.value, 'connected', `SSH startup after ${checks} checks`)
       assert.deepEqual(people.map(person => decisions.get(person)), [true, true, true])
       const start = performance.now()
       await call(owner, 'DELETE', `${ws}/members/${bob.id}`, 204)

@@ -4,6 +4,7 @@ import sys
 from functools import partial
 from http.client import HTTPConnection
 
+from member_activation import activated
 from member_authority import authority
 from test_member_access import Sessions
 
@@ -26,7 +27,8 @@ def trial():
     case.workspace = fixture['workspace']
     case.setUp()
     try:
-        case.parallel_clients(partial(authority, connect=connect), fixture['machine'], withdraw, cadence=3, durable=True)
+        case.parallel_clients(partial(authority, connect=connect), fixture['machine'], withdraw, cadence=3, durable=True,
+                              activate=partial(activated, connect=connect))
     finally:
         case.doCleanups()
     print('verified', flush=True)

@@ -323,7 +323,7 @@ class Sessions(unittest.TestCase):
             self.registry().revoke(p, self.public[p])
         self.parallel_clients(lambda *_, **kw: self.live.__contains__, None, withdraw, durable=True)
 
-    def parallel_clients(self, authorize, machine, withdraw, *, cadence=0.1, durable=False):
+    def parallel_clients(self, authorize, machine, withdraw, *, cadence=0.1, durable=False, activate=lambda *_: True):
         from contextlib import contextmanager
         from test_member_listener import LocalStream
         root = Path(self.stack.enter_context(tempfile.TemporaryDirectory(dir='/tmp')))
@@ -343,8 +343,15 @@ class Sessions(unittest.TestCase):
         self.stack.enter_context(patch('member_service.Registry', factory))
         address = str(root / 'ssh')
         listener = self.stack.enter_context(LocalStream())
-        listener.bind(address)
-        listener.listen(6)
+        pending, release, opened = threading.Event(), threading.Event(), threading.Event()
+        def confirm(*args):
+            pending.set()
+            return release.wait(5) and activate(*args)
+        def endpoint():
+            listener.bind(address)
+            listener.listen(6)
+            opened.set()
+            return listener, self.host
         retired, stop = threading.Event(), threading.Event()
         serial = threading.Lock()
         channels = {}
@@ -369,7 +376,7 @@ class Sessions(unittest.TestCase):
                                  public_host=computer + '.kim.dev.kybernos.dev',
                                  api='https://kybernos-dev-server.fly.dev', machine=machine, directory=root, address='10.88.0.74',
                                  sessions={p: os.urandom(32) for p in self.people},
-                                 ssh_endpoint=lambda: (listener, self.host), healthy=lambda port: port == 3080)
+                                 ssh_endpoint=endpoint, healthy=lambda port: port == 3080)
         def connect(person):
             sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             sock.settimeout(4)
@@ -394,9 +401,16 @@ class Sessions(unittest.TestCase):
         with ThreadPoolExecutor(max_workers=4) as pool:
             gate.healthy = lambda port: port == 3080
             service = pool.submit(run_service, source, stop, notify, team=team, interval=0.1, authorize=authorize,
-                                  gateway=lambda *_: gate)
+                                  gateway=lambda *_: gate, activate=confirm)
             try:
                 self.assertEqual(notices.get(timeout=5), 'READY=1')
+                self.assertTrue(pending.wait(2))
+                self.assertFalse(opened.is_set())
+                with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as early:
+                    with self.assertRaises(FileNotFoundError):
+                        early.connect(address)
+                release.set()
+                self.assertTrue(opened.wait(15))
                 clients = list(pool.map(connect, self.people, timeout=12))
                 withdraw()
                 self.assertTrue(retired.wait(cadence + 4))
@@ -408,6 +422,7 @@ class Sessions(unittest.TestCase):
                     self.assertEqual(clients[i].recv(2), b'ok')
             finally:
                 stop.set()
+                release.set()
                 service.result(timeout=12)
         self.assertEqual(notices.get(timeout=1), 'STOPPING=1')
         self.assertEqual(listener.fileno(), -1)
@@ -426,7 +441,8 @@ class Sessions(unittest.TestCase):
                 restarted.load()
             # Even a new positive membership answer must not revive the old SSH key.
             with self.assertRaisesRegex(Rejected, '^service$'):
-                run_service(source, threading.Event(), notify, team=team, authorize=lambda *a, **k: lambda _: True)
+                run_service(source, threading.Event(), notify, team=team, authorize=lambda *a, **k: lambda _: True,
+                            activate=lambda *_: True)
             self.assertTrue(notices.empty())
             self.assertEqual(len(self.ids), 6)
         else:

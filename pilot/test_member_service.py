@@ -30,6 +30,7 @@ class Guest(unittest.TestCase):
         self.source.workspace = str(uuid4())
         self.source.public_host = self.source.computer + '.kim.dev.kybernos.dev'
         self.ssh_ok = self.watch_ok = True
+        self.confirm = lambda: True
 
     @contextmanager
     def team(self, members, image, keys, allowed, directory, *, gate, sessions, public_host):
@@ -53,6 +54,9 @@ class Guest(unittest.TestCase):
             self.events.append('ssh closed')
 
     def serve(self, callback=lambda message: None):
+        def activate(api, machine, computer, stop):
+            self.events.append('activation')
+            return self.confirm()
         def emit(message):
             self.events.append(message)
             callback(message)
@@ -61,7 +65,30 @@ class Guest(unittest.TestCase):
         with patch('member_service.listening', self.ssh), patch('member_service.Registry') as registry:
             registry.return_value.load.return_value = dict.fromkeys('abc', b'fixture')
             run_service(self.source, self.stop, emit, team=self.team, interval=0.1, authorize=lambda *_, **kw: None,
-                        gateway=lambda *_: self.gateway)
+                        gateway=lambda *_: self.gateway, activate=activate)
+
+    def test_activation_must_succeed_before_binding(self):
+        for outcome in ('stop', 'withdrawal', 'error', False, None, 1):
+            with self.subTest(outcome=outcome):
+                self.setUp()
+                self.source.ssh_endpoint = lambda: self.events.append('bound')
+                def confirm():
+                    if outcome == 'stop':
+                        self.stop.request(signal.SIGTERM, None)
+                        return True
+                    if outcome == 'withdrawal':
+                        del self.access.keys['b']
+                        return True
+                    if outcome == 'error':
+                        raise OSError('private detail')
+                    return outcome
+                self.confirm = confirm
+                if outcome == 'stop':
+                    self.serve()
+                else:
+                    with self.assertRaisesRegex(Rejected, '^service$'):
+                        self.serve()
+                self.assertEqual(self.events, ['team', 'READY=1', 'activation', 'STOPPING=1', 'team closed'])
 
     def test_gateway_failure_overrides_positive_site_probe(self):
         for started in (False, True):
@@ -88,17 +115,19 @@ class Guest(unittest.TestCase):
             peer.settimeout(1)
             def send(message):
                 entry.notify(message)
-                if message == 'READY=1':
-                    del self.access.keys['b']
+            def endpoint():
+                del self.access.keys['b']
+                return None, None
+            self.source.ssh_endpoint = endpoint
             with patch.object(entry, 'NOTIFY', address):
                 self.serve(send)
                 with self.assertRaises(ValueError):
                     entry.notify('READY=1\nSTATUS=anything')
             self.assertEqual([peer.recv(64) for _ in range(3)], [b'READY=1', b'WATCHDOG=1', b'STOPPING=1'])
-        self.assertEqual(self.events, ['team', 'ssh', 'READY=1', 'WATCHDOG=1', 'STOPPING=1', 'ssh closed', 'team closed'])
+        self.assertEqual(self.events, ['team', 'READY=1', 'activation', 'ssh', 'WATCHDOG=1', 'STOPPING=1', 'ssh closed', 'team closed'])
 
     def test_no_readiness_on_partial_start(self):
-        for field in ('port', 'ssh_ok', 'watch_ok', 'healthy', 'roster'):
+        for field in ('port', 'watch_ok', 'healthy', 'roster'):
             with self.subTest(field=field):
                 self.setUp()
                 if field == 'roster':
@@ -106,7 +135,7 @@ class Guest(unittest.TestCase):
                 elif field == 'healthy':
                     self.source.healthy = lambda port: 1
                 else:
-                    setattr(self, field, 1 if field == 'ssh_ok' else False)
+                    setattr(self, field, False)
                 with self.assertRaisesRegex(Rejected, '^service$'):
                     self.serve()
                 self.assertNotIn('READY=1', self.events)
@@ -130,7 +159,11 @@ class Guest(unittest.TestCase):
                         raise OSError('private detail')
                 with self.assertRaisesRegex(Rejected, '^service$'):
                     self.serve(fail)
-                self.assertEqual(self.events[-3:], ['STOPPING=1', 'ssh closed', 'team closed'])
+                if failure in ('ssh', 'notification'):
+                    self.assertEqual(self.events[-3:], ['STOPPING=1', 'ssh closed', 'team closed'])
+                else:
+                    self.assertNotIn('ssh', self.events)
+                    self.assertEqual(self.events[-2:], ['STOPPING=1', 'team closed'])
                 if failure != 'notification':
                     self.assertNotIn('WATCHDOG=1', self.events)
 
@@ -150,7 +183,7 @@ class Guest(unittest.TestCase):
         with self.assertRaisesRegex(Rejected, '^service$') as error:
             self.serve(lost)
         self.assertIsNone(error.exception.__context__)
-        self.assertEqual(self.events[-3:], ['STOPPING=1', 'ssh closed', 'team closed'])
+        self.assertEqual(self.events, ['team', 'READY=1', 'STOPPING=1', 'team closed'])
 
     def test_stop_before_and_during_start(self):
         self.stop.request(signal.SIGINT, None)
@@ -160,7 +193,7 @@ class Guest(unittest.TestCase):
         self.source.healthy = lambda port: self.stop.request(signal.SIGTERM, None) is None
         self.serve()
         self.assertNotIn('READY=1', self.events)
-        self.assertEqual(self.events[-2:], ['ssh closed', 'team closed'])
+        self.assertEqual(self.events, ['team', 'team closed'])
 
     def test_manual_unit_and_refusal_outside_guest(self):
         path = Path(entry.__file__)

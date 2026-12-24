@@ -18,6 +18,7 @@ FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC
 FILES = (
     'business_bindings.py',
     'member_access.py',
+    'member_activation.py',
     'member_authority.py',
     'member_boot.py',
     'member_bridge.py',
