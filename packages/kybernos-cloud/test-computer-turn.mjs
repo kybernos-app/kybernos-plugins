@@ -53,6 +53,26 @@ assert.deepEqual(computerChoiceOf({ computer_id: COMPUTER, mode: 'invalid' }), {
   assert.deepEqual(calls, [])
   ok('Home restriction precedes plan lookup, thread creation and uploads')
 }
+for (const mode of ['hybrid', 'cloud']) {
+  for (const [initial, next] of [['first', 'second'], ['first', null], [null, 'second']]) {
+    let model = initial
+    const calls = []
+    const plan = Promise.withResolvers()
+    const turn = createComputerTurn({
+      token: () => 'fixture', target: () => COMPUTER, mode: () => mode, model: () => model,
+      paid: () => plan.promise,
+      apiCall: async path => { calls.push(path); return IDENTITY },
+      now: () => 100000, turnId: () => 'test_plan_model'
+    })
+    const pending = turn.run({ mission: 'test' })
+    model = next
+    plan.resolve(true)
+    const result = await pending
+    assert.deepEqual(calls, [], mode + ': model changed during plan lookup')
+    assert.equal(result.error, 'cloud_selection_changed')
+  }
+  ok(mode + ': a model change, removal or addition during plan lookup stops before identity lookup')
+}
 for (const stage of ['plan', 'identity', 'title', 'pick', 'first file', 'autopilot', 'computer', 'account', 'model']) {
   let mode = 'cloud', target = COMPUTER, token = 'first', model = 'initial'
   const posts = [], uploads = [], withdrawn = []

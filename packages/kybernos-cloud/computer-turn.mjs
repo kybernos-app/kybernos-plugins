@@ -168,6 +168,8 @@ export function createComputerTurn(deps) {
         const allowed = () => !deps.allowed || deps.allowed(exec, initialMode, mission, extras) === true
         const local = { ok: false, error: 'home_required', hint: 'Keep this request on Home. Do not retry remotely or strip context to bypass the restriction.' }
         if (!allowed()) return local
+        // Freeze the route before the first await: plan lookup may outlive a model change.
+        const model = selectedModel()
         if (typeof deps.paid === 'function') {
           const paid = await deps.paid()
           if (paid !== true) {
@@ -175,7 +177,6 @@ export function createComputerTurn(deps) {
             return { ok: false, error: code, hint: PAID_ONLY[code] }
           }
         }
-        const model = selectedModel()
         // Synchronous at every outbound boundary: no await between checking and sending.
         const guard = () => {
           if (signal?.aborted || mode() !== initialMode || deps.target(targetExec) !== computer || deps.token() !== token || selectedModel() !== model || !allowed()) throw changed
