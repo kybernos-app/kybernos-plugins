@@ -1,6 +1,7 @@
 // Handing a task to a cloud computer from a chat (computer-turn.mjs): the dispatch, the bounded wait, each refusal in words, the prompt section and the tool.
 // Nothing leaves the machine: the server, the clock and the token are fakes.
 import assert from 'node:assert/strict'
+import { computerChoiceOf } from './computer-turn.mjs'
 import { ANSWER_MAX, MAX_WAIT_MS, MISSION_MAX, POLL_MS, cloudComputerTaskTool, createComputerAsks, createComputerTurn, isPaidPlan, renderTargetPrompt, sheetFilesFolder, targetOf } from './computer-turn.mjs'
 
 let passed = 0
@@ -37,6 +38,58 @@ const world = (routes, opts = {}) => {
 }
 
 const IDENTITY = { status: 200, body: { kyber_id: KYBER, thread_id: THREAD } }
+assert.deepEqual(computerChoiceOf({ computer_id: COMPUTER, mode: 'invalid' }), { mode: 'local', target: null })
+{
+  const calls = []
+  const turn = createComputerTurn({
+    target: () => COMPUTER, mode: () => 'hybrid', token: () => 'fixture',
+    allowed: (exec, mode, mission, extras) => !extras && mission === 'heavy' && mode === 'hybrid' && exec.agent.id === 'owner',
+    paid: () => { calls.push('paid'); return true }, apiCall: () => { calls.push('network'); return IDENTITY }
+  })
+  for (const input of [{ mission: 'light' }, { mission: 'heavy', files: ['extra'] }, { mission: 'heavy', context: 'extra' }, { mission: 'heavy', team: 'writers' }]) {
+    assert.equal((await turn.run(input, { agent: { id: 'owner' } })).error, 'home_required')
+  }
+  assert.equal((await turn.run({ mission: 'heavy' }, { agent: { id: 'other' } })).error, 'home_required')
+  assert.deepEqual(calls, [])
+  ok('Home restriction precedes plan lookup, thread creation and uploads')
+}
+for (const stage of ['plan', 'identity', 'title', 'pick', 'first file', 'autopilot', 'computer', 'account', 'model']) {
+  let mode = 'cloud', target = COMPUTER, token = 'first', model = 'initial'
+  const posts = [], uploads = [], withdrawn = []
+  const turn = createComputerTurn({
+    token: () => token, target: () => target, mode: () => mode, model: () => model,
+    now: () => 100000, turnId: () => 'test',
+    paid: async () => { if (stage === 'plan') mode = 'local'; return true },
+    apiCall: async (path, opts) => {
+      if (opts.method === 'POST') posts.push(path)
+      if (stage === 'identity') mode = 'hybrid'
+      if (stage === 'title' && path === '/v1/threads') mode = 'local'
+      return IDENTITY
+    },
+    transfer: {
+      pick: async files => { if (stage === 'pick') mode = 'local'; return { files, left: [] } },
+      upload: async (_, files) => {
+        uploads.push(...files)
+        if (stage === 'first file') mode = 'local'
+        return { ids: files, left: [] }
+      },
+      withdraw: async (_, ids) => withdrawn.push(...ids)
+    },
+    autopilot: async () => {
+      if (stage === 'autopilot') mode = 'hybrid'
+      if (stage === 'computer') target = THREAD
+      if (stage === 'account') token = 'second'
+      if (stage === 'model') model = 'other'
+      return false
+    }
+  })
+  const result = await turn.run({ mission: 'test', files: ['a', 'b'] })
+  assert.equal(result.error, 'cloud_selection_changed', stage)
+  assert.deepEqual(posts, ['plan', 'identity'].includes(stage) ? [] : ['/v1/threads'], stage)
+  assert.deepEqual(uploads, ['plan', 'identity', 'title', 'pick'].includes(stage) ? [] : stage === 'first file' ? ['a'] : ['a', 'b'], stage)
+  assert.deepEqual(withdrawn, uploads, stage)
+  ok('selection change stops further sends and withdraws staged files: ' + stage)
+}
 const ACCEPTED = { status: 202, body: { job: { id: 'j1' }, thread_id: THREAD, message: { id: 41, position: 7, role: 'user' }, deduplicated: false } }
 
 {

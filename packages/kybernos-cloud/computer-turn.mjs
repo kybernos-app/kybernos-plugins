@@ -149,6 +149,7 @@ export function createComputerTurn(deps) {
       const signal = exec?.signal
       let onAbort = null
       let dispatched = false
+      const changed = new Error('Cloud selection changed')
       const cancelled = () => ({ ok: false, error: 'cancelled', hint: 'Stopped before dispatch. Do not retry.' })
       try {
         if (signal?.aborted) return cancelled()
@@ -159,7 +160,14 @@ export function createComputerTurn(deps) {
         if (mission.length > MISSION_MAX) return { ok: false, error: 'mission_trop_longue', hint: 'The mission is too long: send the essentials, under ' + String(MISSION_MAX) + ' characters.' }
         const targetExec = exec !== null && exec !== undefined ? exec : (input !== null && input !== undefined && typeof input.sessionId === 'string' && input.sessionId !== '' ? { agent: { session: { id: input.sessionId } } } : null)
         const computer = deps.target(targetExec)
+        const mode = () => typeof deps.mode === 'function' ? deps.mode(targetExec) : 'cloud'
+        const initialMode = mode()
         if (typeof computer !== 'string' || !UUID.test(computer)) return { ok: false, error: 'aucun_ordinateur_choisi', hint: 'No cloud computer is chosen: the person picks one in the composer\'s menu.' }
+        if (!['hybrid', 'cloud'].includes(initialMode)) throw changed
+        let extras = !!(input.context || input.files?.length || input.team)
+        const allowed = () => !deps.allowed || deps.allowed(exec, initialMode, mission, extras) === true
+        const local = { ok: false, error: 'home_required', hint: 'Keep this request on Home. Do not retry remotely or strip context to bypass the restriction.' }
+        if (!allowed()) return local
         if (typeof deps.paid === 'function') {
           const paid = await deps.paid()
           if (paid !== true) {
@@ -168,7 +176,11 @@ export function createComputerTurn(deps) {
           }
         }
         const model = selectedModel()
-        if (signal?.aborted) return cancelled()
+        // Synchronous at every outbound boundary: no await between checking and sending.
+        const guard = () => {
+          if (signal?.aborted || mode() !== initialMode || deps.target(targetExec) !== computer || deps.token() !== token || selectedModel() !== model || !allowed()) throw changed
+        }
+        guard()
         const kaby = await thread(token)
         if (signal?.aborted) return cancelled()
         if (kaby === null) return { ok: false, error: 'assistant_indisponible', hint: 'This server has no assistant conversation to run the task in (an older server, or none made yet).' }
@@ -179,14 +191,16 @@ export function createComputerTurn(deps) {
         if (asked !== null && (teams === undefined || teams === null || !TEAM_ID.test(asked))) return { ok: false, error: 'team_unknown', hint: REFUSALS.team_unknown }
         const teamId = asked !== null ? asked : (teams !== undefined && teams !== null && typeof teams.active === 'function' ? await teams.active(exec) : null)
         if (typeof teamId === 'string' && teams !== undefined && teams !== null) {
+          extras = true
+          if (!allowed()) return local
           const pack = await teams.pack(teamId)
           if (pack.ok !== true) {
             if (asked !== null) return { ok: false, error: pack.error === 'team_unknown' ? 'team_unknown' : 'team_unpackable', hint: REFUSALS[pack.error === 'team_unknown' ? 'team_unknown' : 'team_unpackable'] }
           } else team = pack
         }
-        if (signal?.aborted) return cancelled()
+        guard() // The thread title itself contains mission text.
         const th = (await taskThread(token, kaby, team !== null ? team.name + ' · ' + mission : mission)) || kaby
-        if (signal?.aborted) return cancelled()
+        guard()
         // The package (step 2): what the chat already settled, and the files named, read from the chat's own folder. A secret, a file outside the folder or past the limits stays.
         const context = input !== null && input !== undefined && typeof input.context === 'string' ? input.context.trim().slice(0, CONTEXT_MAX) : ''
         const named = input !== null && input !== undefined && Array.isArray(input.files) ? input.files.filter((p) => typeof p === 'string' && p.trim() !== '').slice(0, NAMED_FILES_MAX) : []
@@ -200,10 +214,12 @@ export function createComputerTurn(deps) {
             if (signal?.aborted) return cancelled()
             root = picked.root
             left = picked.left
-            if (picked.files.length > 0) {
-              const up = await tf.upload(token, picked.files)
-              sentIds = up.ids
+            for (const file of picked.files) {
+              guard()
+              const up = await tf.upload(token, [file])
+              sentIds = sentIds.concat(up.ids)
               left = left.concat(up.left)
+              guard()
             }
           }
         }
@@ -211,6 +227,7 @@ export function createComputerTurn(deps) {
           const known = typeof teams.sent === 'function' ? await teams.sent(computer, team.id) : null
           if (known !== team.hash && !signal?.aborted) {
             if (tf === undefined || tf === null) return { ok: false, error: 'team_unpackable', hint: REFUSALS.team_unpackable }
+            guard()
             const up = await tf.upload(token, [{ path: packName(team.id), name: packName(team.id), bytes: team.bytes, size: team.bytes.length, sha256: team.hash }])
             if (up.ids.length !== 1) {
               if (sentIds.length > 0) await tf.withdraw(token, sentIds)
@@ -230,10 +247,7 @@ export function createComputerTurn(deps) {
             AUTOPILOT_PROMPT
           : body
         const message = team !== null ? teamLine(team.id, team.hash) + '\n' + missionBody : missionBody
-        if (signal?.aborted) {
-          if (sentIds.length) await tf.withdraw(token, sentIds)
-          return cancelled()
-        }
+        guard()
         // Do not abort the dispatch HTTP request: its response gives us the job to stop.
         dispatched = true
         const sent = await dispatch(token, th, computer, message, sentIds, model)
@@ -306,6 +320,7 @@ export function createComputerTurn(deps) {
       } catch (e) {
         if (sentIds.length > 0 && token !== null) { try { await deps.transfer.withdraw(token, sentIds) } catch (e2) { /* they expire anyway */ } }
         if (signal?.aborted) return dispatched ? { ok: false, error: 'stop_unconfirmed', hint: 'Check Cloud tasks. Do not resend.' } : cancelled()
+        if (e === changed) return { ok: false, error: 'cloud_selection_changed', hint: 'Cloud settings changed during preparation. The task was not dispatched. Do not retry automatically.' }
         return { ok: false, error: 'erreur_interne', hint: 'The task could not be sent.' }
       } finally {
         if (onAbort) signal?.removeEventListener?.('abort', onAbort)
@@ -457,7 +472,7 @@ export const targetOf = (raw) => {
 export const computerChoiceOf = (raw) => {
   const empty = { target: null, mode: 'local' }
   if (raw === null || raw === undefined || typeof raw !== 'object' || Array.isArray(raw)) return empty
-  if (raw.mode === 'local') return { target: null, mode: 'local' }
+  if (raw.mode !== undefined && raw.mode !== 'hybrid' && raw.mode !== 'cloud') return empty
   const direct = targetOf(raw)
   const nested = direct === null && raw.target !== null && typeof raw.target === 'object' && !Array.isArray(raw.target) ? targetOf(raw.target) : null
   const target = direct !== null ? direct : nested
@@ -533,7 +548,7 @@ export const renderTargetPrompt = (target, mode = 'cloud') => {
   if (mode === 'hybrid') {
     return [
       '## How this work runs: hybrid — this machine orchestrates, the cloud computer ' + label + ' takes the heavy subtasks',
-      'The user chose hybrid mode in the composer. Plan, coordinate and assemble the deliverable on this machine with your local tools.',
+      'The user chose hybrid mode in the composer. A per-request Home restriction takes priority. Plan, coordinate and assemble the deliverable on this machine with your local tools.',
       'Hand only a self-contained heavy subtask that truly benefits from the cloud computer to it with the cloud_computer_task tool',
       '(one complete, self-contained mission: the goal, the context it needs, what to return). Keep light work local and check its answer before using it.',
       'If the tool says the computer is still working, tell the user where its answer will show (the tool says it) and do not send that task again; another task may be sent meanwhile.',
@@ -544,7 +559,7 @@ export const renderTargetPrompt = (target, mode = 'cloud') => {
     '## Where this work runs: the cloud computer ' + label,
     'The user chose their Kybernos cloud computer in the composer. Hand the work to it with the cloud_computer_task tool',
     '(one complete, self-contained mission: the goal, the context it needs, what to return) instead of doing it on this machine,',
-    'unless the user says otherwise or the work only touches files on this machine. Report its answer faithfully.',
+    'unless the user says otherwise, a per-request Home restriction applies or the work only touches files on this machine. Report its answer faithfully.',
     'Do not tell the user they can close this Mac until the cloud task is confirmed accepted; if acceptance is not confirmed, say to keep it awake.',
     'If the tool says the computer is still working, tell the user where its answer will show (the tool says it) and do not send that task again; another task may be sent meanwhile.',
     'If it says a budget is used up, say so and stop: do not retry or work around it.',

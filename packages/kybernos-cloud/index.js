@@ -5291,6 +5291,7 @@ const refreshCaches = (force) => {
 }
 
 const mountComputerTaskTool = (ctx) => {
+  ctx.on?.('kybernos/computer-mode', () => agent => currentComputerChoice(targetSessionOfAgent(agent)).mode)
   ctx.inject(['tools'], (scope) => { scope.tools.register(cloudComputerTaskTool(computerTurn, TEXT_RESULT)) })
   // The working folder is asked for apart: an engine without the service still gets the tool, and a mission then sends no file (it says so).
   try { ctx.inject(['workingDirectory'], (scope) => { try { const wd = typeof scope.get === 'function' ? scope.get('workingDirectory') : scope.workingDirectory; if (wd !== undefined && wd !== null && typeof wd.ensure === 'function') computerWorkingDir = wd } catch (e) { /* no folder: no files */ } }) } catch (e) { /* no folder: no files */ }
@@ -7320,6 +7321,15 @@ const computerTurn = createComputerTurn({
   apiCall,
   token: computerTurnToken,
   target: computerTurnTarget,
+  mode: (exec) => currentComputerChoice(targetSessionOfExec(exec)).mode,
+  // The explicit team sheet is not a model tool call. An absent routing plugin keeps the original contract.
+  allowed: (exec, mode, mission, extras) => {
+    if (!exec) return true
+    if (privateAllOn()) return false
+    if (typeof hostCtx?.bail !== 'function') return true
+    const policy = hostCtx.bail(exec.agent?.ctx || hostCtx, 'kybernos/work-location')
+    return policy === undefined || (!extras && typeof policy === 'function' && policy(exec.agent, mode, mission) === mode)
+  },
   sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
   now: () => Date.now(),
   turnId: () => 'dshct_' + randomUUID().replace(/-/g, '').slice(0, 20),
