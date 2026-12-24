@@ -22,6 +22,9 @@ async function ownerConsole (h, owner, workspace, { emails = [], removal, create
   let deleted = false
   let created
   let enabled = false
+  const attempts = computer === 'cancel'
+    ? [['onboarding-team', 401, 'reauth_required']]
+    : computer ? [['www', 400, 'invalid_team_hostname'], ['held-team', 409, 'team_hostname_taken'], ['onboarding-team', 201]] : []
   const send = data => child.stdin.write(JSON.stringify(data) + '\n')
   try {
     send({ origin: ORIGIN, cookie: owner.cookie, workspace, emails, remove: Boolean(removal), create, consent, computer })
@@ -49,7 +52,8 @@ async function ownerConsole (h, owner, workspace, { emails = [], removal, create
         const spec = JSON.parse(body)
         assert.equal(spec.name, 'Business')
         assert.equal(spec.access, 'all')
-        assert.equal(spec.team_hostname, 'onboarding-team')
+        assert.ok(attempts.length, 'Unexpected computer retry')
+        assert.equal(spec.team_hostname, attempts[0][0])
         assert.equal(spec.mode, 'sleep')
       } else if (method === 'POST' && create) {
         assert.equal(created, undefined)
@@ -72,9 +76,19 @@ async function ownerConsole (h, owner, workspace, { emails = [], removal, create
       } else assert.equal(method, 'GET')
       assert.ok(/^\/(?:account\?|v1\/|api\/auth\/|favicon|\.well-known\/kybernos-server\.json$|art\/)/.test(path), 'Unexpected route ' + path.split('?')[0].replace(/[^a-z/.-]/gi, '_').slice(0, 40))
       const r = await h.call(method, path, { cookie, body, headers: { origin: origin || '' } })
-      if (method === 'POST') assert.equal(r.status, 201)
+      if (method === 'POST' && computer) {
+        const [, status, error] = attempts.shift()
+        assert.equal(r.status, status)
+        if (error) {
+          assert.equal((await r.clone().json()).error, error)
+          const current = await h.call('GET', path, { cookie })
+          assert.equal(current.status, 200)
+          assert.deepEqual((await current.json()).computers, [])
+          assert.equal(h.built.computers.fake.machines.size, 0)
+        }
+      } else if (method === 'POST') assert.equal(r.status, 201)
       if (method === 'PUT') assert.equal(r.status, 200)
-      if (method === 'POST' && (create || computer)) {
+      if (method === 'POST' && r.status === 201 && (create || computer)) {
         const result = await r.clone().json()
         created = computer ? result.computer.id : result.id
         assert.ok(created && created !== workspace)
@@ -90,7 +104,8 @@ async function ownerConsole (h, owner, workspace, { emails = [], removal, create
     assert.equal(deleted, Boolean(removal))
     assert.equal(enabled, consent)
     assert.deepEqual(sent, removal ? [] : emails)
-    if (create || computer) assert.ok(created)
+    assert.equal(attempts.length, 0)
+    if (create || computer === 'create') assert.ok(created)
     return created
   } finally {
     child.stdin.end()
@@ -143,7 +158,24 @@ test('paired devices join and open distinct Kaby histories on one Business compu
     await call(boss, 'POST', billing + 'plans/trialteam/publish', 200)
     await call(boss, 'PUT', billing + `workspaces/${workspace}/subscription`, 200, { plan: 'trialteam', component: 'seats', quantity: 3, replace: true })
     await ownerConsole(h, owner, workspace, { consent: true })
-    const computer = await ownerConsole(h, owner, workspace, { computer: true })
+    // Disposable database only. Restore the original authentication time, never submit credentials.
+    const aged = await db.pool.query(`with prior as (select id, strong_auth_at from auth.session where user_id = $1)
+      update auth.session s set strong_auth_at = now() - interval '2 hours' from prior where s.id = prior.id
+      returning s.id, prior.strong_auth_at`, [owner.id])
+    assert.ok(aged.rowCount > 0)
+    const mailCount = h.mailer.sent.length
+    try {
+      await ownerConsole(h, owner, workspace, { computer: 'cancel' })
+      assert.equal(h.mailer.sent.length, mailCount)
+      assert.equal((await db.pool.query('select 1 from product.computer_names where workspace_id = $1', [workspace])).rowCount, 0)
+    } finally {
+      for (const row of aged.rows) await db.pool.query('update auth.session set strong_auth_at = $1 where id = $2', [row.strong_auth_at, row.id])
+    }
+    await db.pool.query("insert into product.computer_names(name, held_until) values ('held-team', now() + interval '30 days')")
+    const computer = await ownerConsole(h, owner, workspace, { computer: 'create' })
+    assert.deepEqual((await db.pool.query('select name, computer_id from product.computer_names where workspace_id = $1', [workspace])).rows,
+      [{ name: 'onboarding-team', computer_id: computer }])
+    assert.equal((await db.pool.query("select 1 from product.computer_names where name = 'held-team' and held_until > now() and computer_id is null")).rowCount, 1)
     const { service, fake } = h.built.computers
     assert.equal(await service.reconcileOne(computer), 'created')
     assert.equal(fake.machines.size, 1)

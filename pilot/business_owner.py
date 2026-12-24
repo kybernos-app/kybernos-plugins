@@ -25,7 +25,7 @@ async def inspect(page, button, prefix):
             out.write(await page.screenshot())
 
 
-async def create_computer(page):
+async def create_computer(page, mode):
     await page.locator('#nav-computers').click()
     await page.locator('#flAdd').click()
     await page.locator('#flAddTeam').click()
@@ -40,8 +40,36 @@ async def create_computer(page):
     await access.select_option('all')
     assert await address.input_value() == ''
     await page.locator('#ncName').fill('Business')
+
+    async def refused(label, message, cancel=False):
+        await address.fill(label)
+        await page.locator('#ncGo').click()
+        if cancel:
+            await page.locator('#reauth .btn.quiet').click()
+            await page.locator('#reauth').wait_for(state='detached')
+        await page.locator('#ncErr').filter(has_text=message).wait_for()
+        assert await address.input_value() == label and await access.input_value() == 'all'
+        assert await page.locator('#ncName').input_value() == 'Business'
+        assert await page.locator('#ncGo').is_enabled()
+
+    if mode == 'cancel':
+        await refused('onboarding-team', "Rien n'a été modifié", cancel=True)
+        await inspect(page, page.locator('#ncErr'), 'cancel-auth')
+        # Restore desktop navigation after the mobile screenshot.
+        await page.set_viewport_size(dict(width=1120, height=800))
+        await page.reload(wait_until='domcontentloaded')
+        await page.locator('#nav-computers').click()
+        await page.locator('#flAdd').wait_for()
+        assert not await page.locator('#cmpBody').filter(has_text='Business').count()
+        return
     await address.fill('onboarding-team')
     await inspect(page, address, 'computer')
+    await page.set_viewport_size(dict(width=1120, height=800))
+    await refused('www', 'invalide ou réservée')
+    await refused('held-team', 'adresse est prise')
+    await inspect(page, page.locator('#ncErr'), 'conflict')
+    # Correct only the address, without resetting the form or changing access.
+    await address.fill('onboarding-team')
     await page.locator('#ncGo').click()
     await page.locator('#ncForm').wait_for(state='hidden')
     await page.locator('#cmpBody').filter(has_text='Business').wait_for()
@@ -145,7 +173,7 @@ async def run(data):
             if data.get('create'):
                 return await create_team(page, data['create'])
             if data['computer']:
-                return await create_computer(page)
+                return await create_computer(page, data['computer'])
             await page.locator('#nav-members').click()
             await page.locator('#cMembers').filter(has_text='3' if data['remove'] else '1').wait_for(state='attached')
             await page.locator('#cInv').filter(has_text='0').wait_for(state='attached')
