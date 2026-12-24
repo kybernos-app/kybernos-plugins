@@ -1,6 +1,6 @@
 # Kaby routing timeline | 2026-12-24
 
-Worktree snapshot, not a native Timeline update. Base: `dev` at `a62bed3a`. Active: `.local/decision-status` on `feat/decision-status`. No stable promotion.
+Worktree snapshot, not a native Timeline update. `dev` and private backup at `570ee77a`. Active: `.local/decision-status` on `feat/decision-status`. No stable promotion.
 
 Key: 🧭 Lead · ⚡ Subagent · 🧩 Agent Team · 🛰️ External reviewer · 🔬 Independent check
 
@@ -28,7 +28,7 @@ Use the existing Thinking label to distinguish plans from verified actions, with
 
 `feat/decision-tools` at `eea0fbd4`. Tool and skill hints respect admitted capabilities. The previous regression run covered 1,029 test files with no red and 32 skip categories. This does not cover the new Thinking changes.
 
-## Active worktrees
+## Integrated profile controls, live acceptance pending
 
 ### 🛰️ Claude Code — 3 permission invariants reviewed · Opus 5.6 via Claude Max
 
@@ -40,7 +40,9 @@ Separate opt-ins, preserve external restrictions and test reversal. Creation dif
 
 Detached DSH Session, Cordis, native GoalService and Timeline tools, test agent and temporary event journal: create, edit, read back the same ID; rejected stale revision and automatic edit with only two Goal writes. Repeated tree start with same call ID yielded one tree. Two tasks saved, one updated with revision evidence and worktree preserved; pull returned one done and one pending. This is not the owner's Timeline. Live conversation acceptance is still open.
 
-Repository guard: 0 errors, 61 warnings. Lifecycle: 160 assertions; package: 112. Full regression pending.
+Native registry test with fixture declarations: 67 of 76 tools initially visible. Both opt-ins preserved an external denial of Goal editing and disabling restored the original surface. Repository guard: 0 errors, 61 warnings. Lifecycle: 160 assertions; package: 112. Full uncached regression: 1,033 green files, 0 red, 32 skip categories, 551 seconds. Fast-forward and private backup verified. This run excludes the separate Thinking branch.
+
+## Active worktree
 
 ### 🛰️ Claude Code — 2 Thinking reviews · Opus 5.6 via Claude Max
 
