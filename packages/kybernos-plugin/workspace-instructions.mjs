@@ -2,14 +2,17 @@
 //
 //  - Stored PRIVATELY on this machine: <DSH home>/kybernos/workspace-instructions.json (0600), keyed by the workspace id.
 //  - Injected through the `systemPrompt.context` seam (no engine patch): the session's workspace is found in DSH's own workspace table
-//    (<DSH home>/storages/workspace.json: `tables.workspaces[id] = { path, title, sessionIds }`), never from the request.
-//  - Optional: also written as a MARKED section of <workspace folder>/AGENTS.md, so whoever opens the folder shares them. The folder
-//    comes from DSH's table too, so a request cannot make this write anywhere else.
+//    (workspace-path.mjs resolves both the v2 `path` and the v3 owned environment's first resource), never from the request.
+//  - Optional: also written as a MARKED section of <workspace main folder>/AGENTS.md, so whoever opens the folder shares them. A
+//    folder shared by several workspaces refuses this mirror; the folder comes from the resolved host record, never from a request.
 //  - Precedence: the account instructions come first, then these, then the team mission: the block says it is more specific.
 //
 // Everything is synchronous and guarded: a missing or broken file is « no instructions », never an error in a turn.
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { createWorkspaceHosts, workspaceOfSession } from './workspace-path.mjs'
+
+export { workspaceOfSession }
 
 export const MAX_CHARS = 4000
 export const BEGIN = '<!-- kybernos:workspace-instructions:begin (managed by Kybernos: edit it from the workspace page) -->'
@@ -38,31 +41,11 @@ export function renderBlock (title, text) {
   return 'Workspace instructions, set by the person for the workspace "' + String(title).replace(/"/g, "'") + '". They work alongside the account instructions and the selected style; where they differ, these are more specific and take precedence.\n\n' + safe
 }
 
-/** The workspace (id) that holds a session, from DSH's workspace table. */
-export function workspaceOfSession (table, sessionId) {
-  if (table === null || typeof table !== 'object' || typeof sessionId !== 'string' || sessionId === '') return null
-  for (const [id, w] of Object.entries(table)) {
-    if (w !== null && typeof w === 'object' && Array.isArray(w.sessionIds) && w.sessionIds.indexOf(sessionId) >= 0) return id
-  }
-  return null
-}
-
 export function createWorkspaceInstructions ({ home, now = () => Date.now() }) {
-  const wsFile = join(home, 'storages', 'workspace.json')
   const storeFile = join(home, 'kybernos', 'workspace-instructions.json')
-  let wsCache = { mtime: -1, table: {} }
+  const hosts = createWorkspaceHosts({ home })
   let storeCache = { mtime: -1, items: {} }
-
-  const workspaces = () => {
-    try {
-      const m = statSync(wsFile).mtimeMs
-      if (m === wsCache.mtime) return wsCache.table
-      const j = JSON.parse(readFileSync(wsFile, 'utf8'))
-      const t = j !== null && typeof j === 'object' && j.tables !== null && typeof j.tables === 'object' && j.tables.workspaces !== null && typeof j.tables.workspaces === 'object' ? j.tables.workspaces : {}
-      wsCache = { mtime: m, table: t }
-      return t
-    } catch (e) { return wsCache.table }
-  }
+  const workspaces = () => hosts.table()
   const items = () => {
     try {
       const m = statSync(storeFile).mtimeMs
@@ -120,11 +103,15 @@ export function createWorkspaceInstructions ({ home, now = () => Date.now() }) {
       if (t === null) return { ok: false, error: 'bad-text' }
       if (t.length > MAX_CHARS) return { ok: false, error: 'too-long', max: MAX_CHARS }
       const also = alsoAgents === true
+      // One folder may be shared by several workspaces; its AGENTS.md section
+      // cannot represent all of them without overwriting another identity.
+      const shared = w.sharedPath === true || hosts.isSharedPath(w.path)
+      if (also && shared) return { ok: false, error: 'folder-shared' }
       const all = Object.assign({}, items())
       if (t === '') delete all[workspaceId]
       else all[workspaceId] = { text: t, alsoAgents: also, updatedAt: now() }
       // the folder first: if AGENTS.md cannot be written the private copy is not changed either, so the screen never lies
-      const agents = syncAgents(typeof w.path === 'string' ? w.path : '', also && t !== '' ? t : '')
+      const agents = shared ? { ok: true, changed: false } : syncAgents(typeof w.path === 'string' ? w.path : '', also && t !== '' ? t : '')
       if (agents.ok !== true && (also || agents.error === 'agents-write-failed')) return { ok: false, error: agents.error }
       try { write(all) } catch (e) { return { ok: false, error: 'store-write-failed' } }
       return { ok: true, workspaceId, text: t, alsoAgents: also && t !== '', agentsChanged: agents.changed === true }

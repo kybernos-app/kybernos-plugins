@@ -15,7 +15,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { manifestErrors } from './plugin-manifest.mjs'
 import { scanText } from './plugin-scan.mjs'
-import { checkFolder, contextOf, declaredPoints, render } from './plugin-check.mjs'
+import { checkFolder, contextOf, coversPluginRange, declaredPoints, render } from './plugin-check.mjs'
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const TOOL = join(REPO, 'scripts', 'plugin-check.mjs')
@@ -92,6 +92,13 @@ console.log('U3 the same checks for us')
 }
 
 console.log('U4-U5 the broken variants')
+{
+  const suite = { min: '0.2.0', defaultMax: '0.3.0-rc.3', max: '0.4.0-alpha.1', testees: ['0.4.0-alpha.1'] }
+  ok('a stable plugin range is covered', coversPluginRange(suite, suite.min, suite.defaultMax))
+  ok('an exact opt-in pin is covered', coversPluginRange(suite, suite.max, suite.max))
+  ok('tested endpoints do not cover the intervening versions', !coversPluginRange(suite, suite.defaultMax, suite.max))
+  ok('an untested pin is outside the suite', !coversPluginRange(suite, '0.3.0-rc.4', '0.3.0-rc.4'))
+}
 {
   const brokenDir = join(STARTER, 'broken')
   const actual = readdirSync(brokenDir).filter((d) => statSync(join(brokenDir, d)).isDirectory()).sort()

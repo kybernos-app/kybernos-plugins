@@ -26,7 +26,7 @@ are hand-written line readers, not a YAML library. Block style is what every wri
 | `kybernos-plugin/gateway-watcher.mjs` (`kyberYml`) | writes a team synced from the server under `cloud-<id>` | rewrites the file at every change |
 | `kybernos-auto` (`lecteurEquipes`) | AI Routing: finds a teammate's role | reads |
 
-Nothing in this repository executes the stages. At run time the chat's agent is the team lead: it reads the file and starts the teammates,
+The independent scheduler under `packages/kybernos-plugin/orchestrator` accepts explicit plans. Its source reader uses a host-supplied YAML parser and requires a matching team id and version 2. It does not derive prompts or stages from the truncated UI read model. It is not yet the default execution path. In the existing chat path the agent is the team lead: it reads the file and starts the teammates,
 following the `kyber-selection`, `kyber-topology` and `kyber-routing` skills. Those skills are not in this repository: they live in the
 person's profile (`<DSH home>/skills/`). `team-pack.mjs` sends them along to a cloud computer when the profile has them (`METHOD_SKILLS`).
 

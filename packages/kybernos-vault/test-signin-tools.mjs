@@ -8,6 +8,7 @@
 //   · host-browser.mjs: connect (mode kept, relay address written, Browser Use on), disconnect, forget, status; a Browser Use that cannot be wired does not stop the browser.
 //   node packages/kybernos-vault/test-signin-tools.mjs
 import { createBrowserHost } from './host-browser.mjs'
+import { createResumeScheduler } from './index.js'
 import { approvalText, createVaultTools, TOOLS } from './vault-tools.mjs'
 
 let failed = 0
@@ -297,6 +298,219 @@ console.log('host-browser.mjs')
   const off = createBrowserHost({ hands: async () => ({ call: async () => { throw Object.assign(new Error('gone'), { code: 'hands_gone' }) } }), wiring })
   const s2 = await off.status()
   ok('status with a Hands that does not answer still answers (unavailable), never throws', s2.browser.state === 'unavailable' && s2.ok === true)
+}
+
+console.log('stale relay after a restart (host-browser resumeAttached)')
+{
+  const fresh = 'ws://127.0.0.1:41234/' + 'N'.repeat(24)
+  const OLD = 'ws://127.0.0.1:40000/' + 'O'.repeat(24)
+  const OTHER = 'ws://127.0.0.1:49999/' + 'R'.repeat(24)
+  const make = ({ start = 'ok', wireResult, unwireResult } = {}) => {
+    const seen = { hands: [], writes: [], unwires: [], signals: [] }
+    const logs = []
+    let st = { ok: true, installed: true, mounted: true, mode: 'attach', attached: true, endpoint: OLD, disabled: false, owned: true }
+    let pending = null
+    if (start === 'deferred' || start === 'deferredFail') {
+      let resolve, reject
+      const promise = new Promise((res, rej) => { resolve = res; reject = rej })
+      pending = { promise, resolve, reject }
+    }
+    const cur = () => ({ mounted: st.mounted, mode: st.mode, attached: st.mode === 'attach', endpoint: st.endpoint, disabled: st.disabled, owned: st.owned })
+    const changed = (expect) => expect !== undefined && expect !== null && Object.keys(expect).some((k) => expect[k] !== cur()[k])
+    const wiring = {
+      wiringSnapshot: () => st,
+      wireBrowserUse: (o) => {
+        seen.writes.push(o)
+        if (changed(o.expect)) return { ok: false, error: 'changed', message: 'The profile changed meanwhile; nothing was written.' }
+        if (wireResult !== undefined) return wireResult
+        st = { ...st, endpoint: o.endpoint, ...(o.enable === true ? { disabled: false } : {}) }
+        return { ok: true, changed: true }
+      },
+      unwireBrowserUse: (o) => {
+        seen.unwires.push(o)
+        if (changed(o && o.expect)) return { ok: false, error: 'changed', message: 'The profile changed meanwhile; nothing was written.' }
+        if (unwireResult !== undefined) return unwireResult
+        st = { ...st, disabled: true }
+        return { ok: true, changed: true }
+      }
+    }
+    const hands = {
+      call: async (op, params, options) => {
+        seen.hands.push(op)
+        seen.signals.push(options?.signal ?? null)
+        if (op === 'browserStatus') return { state: 'stopped', headed: false }
+        if (op === 'browserStart') {
+          if (start === 'fail') throw Object.assign(new Error('ECONNREFUSED at ws://127.0.0.1:40000/' + 'O'.repeat(24)), { code: 'profile_in_use' })
+          if (pending !== null) return pending.promise
+          return { state: 'running', headed: false, relayUrl: fresh }
+        }
+        throw Object.assign(new Error('unexpected ' + op), { code: 'not_allowed' })
+      }
+    }
+    const host = createBrowserHost({ hands: async () => hands, wiring, log: (l) => logs.push(String(l)) })
+    return { host, seen, logs, pending, state: () => st, setState: (v) => { st = { ...st, ...v } } }
+  }
+  const atStart = async (t) => { for (let i = 0; i < 50 && !t.seen.hands.includes('browserStart'); i += 1) await new Promise((r) => setImmediate(r)) }
+  {
+    const t = make()
+    for (const s of [
+      { mode: 'attach', attached: true, disabled: true, owned: true },
+      { mode: 'launch', attached: false, disabled: false, owned: true },
+      { mode: 'attach', attached: true, disabled: false, owned: false },
+      { mounted: false, attached: false, disabled: false, owned: false },
+      { installed: false }
+    ]) {
+      t.setState({ mode: 'attach', attached: true, disabled: false, owned: true, installed: true, mounted: true, endpoint: OLD, ...s })
+      const r = await t.host.resumeAttached()
+      ok('resume leaves off, launch, unowned attach or unprovable rows alone', r.ok === true && r.skipped === true && t.seen.hands.length === 0 && t.seen.writes.length === 0 && t.seen.unwires.length === 0, { s, r })
+    }
+  }
+  {
+    const t = make()
+    const r = await t.host.resumeAttached()
+    const w = t.seen.writes[0]
+    ok('a left-on owned Vault attachment starts a relay and swaps the endpoint WITHOUT enabling', r.ok === true && r.browserUse === 'on' && r.changed === true && t.seen.hands.join(',') === 'browserStatus,browserStart' && t.seen.writes.length === 1 && w.endpoint === fresh && w.enable === false && w.expect.mode === 'attach' && w.expect.endpoint === OLD && w.expect.disabled === false && w.expect.owned === true && t.seen.unwires.length === 0 && t.state().endpoint === fresh && t.state().disabled === false, { r, seen: t.seen })
+    ok('a successful resume logs no endpoint or token', !/ws:\/\/|OOOOOO|NNNNNN/.test(t.logs.join('\n')), t.logs)
+  }
+  {
+    const t = make({ start: 'fail' })
+    const r = await t.host.resumeAttached()
+    ok('a relay that cannot start switches the unchanged stale attachment off and says so', r.ok === false && r.error === 'reattach_failed' && r.switchedOff === true && /switched off/.test(r.message) && t.seen.writes.length === 0 && t.seen.unwires.length === 1 && t.seen.unwires[0].expect.endpoint === OLD && t.state().disabled === true, { r, seen: t.seen })
+    ok('a failed resume logs/reports no raw exception or endpoint', !/ws:\/\/|OOOOOO|ECONNREFUSED|profile_in_use|Error/.test(JSON.stringify(r) + '\n' + t.logs.join('\n')), { r, logs: t.logs })
+  }
+  {
+    const t = make({ start: 'fail', unwireResult: { ok: false, error: 'write_refused', message: 'The profile could not be written: /secret/path' } })
+    const r = await t.host.resumeAttached()
+    ok('when the fail-closed unwire fails it never claims Browser Use was switched off', r.ok === false && r.switchedOff === false && !/switched off/.test(r.message) && /not changed/.test(r.message) && t.state().disabled === false, { r, st: t.state() })
+    ok('a failed unwire does not leak its raw message or path', !/secret\/path|write_refused|ws:\/\//.test(JSON.stringify(r) + '\n' + t.logs.join('\n')), { r, logs: t.logs })
+  }
+  for (const [label, change, check] of [
+    ['explicit off', { disabled: true }, (st) => st.disabled === true && st.endpoint === OLD],
+    ['endpoint replacement', { endpoint: OTHER }, (st) => st.endpoint === OTHER && st.disabled === false]
+  ]) {
+    const t = make({ start: 'deferred' })
+    const run = t.host.resumeAttached()
+    await atStart(t)
+    t.setState(change)
+    t.pending.resolve({ state: 'running', headed: false, relayUrl: fresh })
+    const r = await run
+    ok('during browserStart ' + label + ' wins: no overwrite, no enabled write', r.ok === false && r.error === 'superseded' && r.switchedOff === false && !/switched off/.test(r.message) && t.seen.writes.length === 1 && t.seen.writes[0].enable === false && t.seen.unwires.length === 0 && check(t.state()), { r, st: t.state(), seen: t.seen })
+  }
+  for (const [label, change, check] of [
+    ['explicit off', { disabled: true }, (st) => st.disabled === true && st.endpoint === OLD],
+    ['endpoint replacement', { endpoint: OTHER }, (st) => st.endpoint === OTHER && st.disabled === false]
+  ]) {
+    const t = make({ start: 'deferredFail' })
+    const run = t.host.resumeAttached()
+    await atStart(t)
+    t.setState(change)
+    t.pending.reject(Object.assign(new Error('ECONNREFUSED at ws://127.0.0.1:40000/' + 'O'.repeat(24)), { code: 'profile_in_use' }))
+    const r = await run
+    ok('a start failure after ' + label + ' does not overwrite it or claim switched off', r.ok === false && r.error === 'superseded' && r.switchedOff === false && !/switched off/.test(r.message) && t.seen.writes.length === 0 && t.seen.unwires.length === 1 && check(t.state()) && !/ws:\/\/|ECONNREFUSED/.test(JSON.stringify(r) + '\n' + t.logs.join('\n')), { r, st: t.state(), seen: t.seen })
+  }
+  for (const start of ['deferred', 'deferredFail']) {
+    const t = make({ start })
+    const controller = new AbortController()
+    const run = t.host.resumeAttached({ signal: controller.signal })
+    await atStart(t)
+    controller.abort()
+    if (start === 'deferred') t.pending.resolve({ state: 'running', headed: false, relayUrl: fresh })
+    else t.pending.reject(Object.assign(new Error('ECONNREFUSED'), { code: 'profile_in_use' }))
+    const r = await run
+    ok('dispose while browserStart awaits wins (' + start + '): no write or unwire', r.ok === false && r.error === 'disposed' && r.switchedOff === false && t.seen.writes.length === 0 && t.seen.unwires.length === 0 && t.state().endpoint === OLD && t.state().disabled === false, { r, st: t.state(), seen: t.seen })
+  }
+  {
+    const t = make({ start: 'deferred' })
+    const controller = new AbortController()
+    const run = t.host.resumeAttached({ signal: controller.signal })
+    await atStart(t)
+    controller.abort()
+    const r = await Promise.race([run, new Promise((resolve) => setTimeout(() => resolve('timeout'), 150))])
+    ok('abort settles the resume while browserStart is still pending, and the signal reaches Hands', r !== 'timeout' && r.ok === false && r.error === 'disposed' && r.switchedOff === false && t.seen.writes.length === 0 && t.seen.unwires.length === 0 && t.seen.signals.length === 2 && t.seen.signals.every((s) => s === controller.signal), { r, seen: t.seen })
+    t.pending.resolve({ state: 'running', headed: false, relayUrl: fresh })
+    await new Promise((resolve) => setImmediate(resolve))
+    ok('a browserStart that answers after abort writes and switches nothing', t.seen.writes.length === 0 && t.seen.unwires.length === 0 && t.state().endpoint === OLD && t.state().disabled === false, { st: t.state(), seen: t.seen })
+  }
+  for (const [label, start, settle] of [
+    ['after a fresh relay', 'deferred', (t) => t.pending.resolve({ state: 'running', headed: false, relayUrl: fresh })],
+    ['after a start failure', 'deferredFail', (t) => t.pending.reject(Object.assign(new Error('ECONNREFUSED'), { code: 'profile_in_use' }))]
+  ]) {
+    const t = make({ start })
+    let currentGeneration = true
+    const run = t.host.resumeAttached({ isCurrent: () => currentGeneration })
+    await atStart(t)
+    currentGeneration = false
+    settle(t)
+    const r = await run
+    ok('a newer Hands generation supersedes the pass ' + label + ': no write, no switch-off', r.ok === false && r.error === 'superseded' && r.switchedOff === false && t.seen.writes.length === 0 && t.seen.unwires.length === 0 && t.state().endpoint === OLD && t.state().disabled === false, { r, st: t.state(), seen: t.seen })
+  }
+  {
+    const t = make({ start: 'ok', wireResult: { ok: false, error: 'write_refused', message: 'The profile could not be written: /secret/path' } })
+    const r = await t.host.resumeAttached()
+    ok('a profile that cannot be rewired fails closed and switches the stale attachment off', r.ok === false && r.error === 'reattach_failed' && r.switchedOff === true && /switched off/.test(r.message) && t.seen.writes.length === 1 && t.seen.unwires.length === 1 && t.state().disabled === true && !/secret\/path|ws:\/\//.test(JSON.stringify(r) + '\n' + t.logs.join('\n')), { r, seen: t.seen })
+  }
+}
+
+console.log('a newer Hands generation is never lost while a resume is in flight')
+{
+  const tick = () => new Promise((resolve) => setImmediate(resolve))
+  const makeRunner = () => {
+    const contexts = []
+    const gates = []
+    const scheduler = createResumeScheduler((ctx) => {
+      contexts.push(ctx)
+      return new Promise((resolve) => gates.push(resolve))
+    })
+    return { scheduler, contexts, gates, calls: () => contexts.length }
+  }
+  {
+    const r = makeRunner()
+    const first = r.scheduler.wake()
+    await tick()
+    const A = { id: 'A' }
+    const B = { id: 'B' }
+    r.scheduler.noteClient(A)
+    r.scheduler.wake(B)
+    ok('a newer Hands client turns the running pass stale', r.contexts[0].isCurrent() === false)
+    r.gates[0]({ ok: false, error: 'superseded' })
+    await first
+    await tick()
+    ok('one fresh pass follows the superseded one', r.calls() === 2, r.calls())
+    r.scheduler.noteClient(B)
+    ok('the fresh pass uses the newer client and is current', r.contexts[1].isCurrent() === true)
+    r.gates[1]({ ok: true })
+    await r.scheduler.wake()
+    await tick()
+    ok('no duplicate pass after the newest client succeeded', r.calls() === 2, r.calls())
+  }
+  {
+    const r = makeRunner()
+    const first = r.scheduler.wake()
+    await tick()
+    const A = { id: 'A' }
+    r.scheduler.wake(A)
+    r.scheduler.noteClient(A)
+    ok('the resume does not treat its own Hands client as newer', r.contexts[0].isCurrent() === true)
+    r.gates[0]({ ok: true })
+    await first
+    await tick()
+    ok('the own Hands client does not schedule a duplicate resume', r.calls() === 1, r.calls())
+  }
+  {
+    const r = makeRunner()
+    const first = r.scheduler.wake()
+    await tick()
+    const A = { id: 'A' }
+    const B = { id: 'B' }
+    r.scheduler.noteClient(A)
+    r.scheduler.wake(B)
+    r.scheduler.stop()
+    r.gates[0]({ ok: true })
+    await first
+    await tick()
+    ok('a stopped scheduler starts no replacement pass', r.calls() === 1, r.calls())
+    ok('a stopped scheduler ignores later wakes', r.scheduler.wake() === null)
+  }
 }
 
 console.log('no secret anywhere')

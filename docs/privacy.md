@@ -38,6 +38,10 @@ model name, a key you pasted for that provider) and nothing else.
 - **Your Kybernos account** (`api.kybernos.app`): only once you sign in, for what the account gives you.
 - **Your model providers**: the provider of the model you chat with, as in any DSH. That is the request that carries your
   prompts.
+- **Auxiliary tasks (DSH 0.4+)**: titles, Timeline reports and model translation follow the conversation's own model
+  route. DSH 0.4 would otherwise try a DeepSeek Flash account/API-key candidate first; Kybernos pins the three
+  `auxiliary-model-*` tasks to `primary` in the core bundle patch, so they are sent to the provider you chose for
+  the chat. Auto-review already uses the primary model by default. These rows do not exist on older engines.
 
 ## Sent to DeepSeek only if you switch it on
 

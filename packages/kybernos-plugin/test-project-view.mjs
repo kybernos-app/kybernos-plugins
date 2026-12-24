@@ -1,0 +1,56 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { parseView, proposeView, localView } from './project-view.mjs'
+
+const input = { table: 'Projets', text: 'Liste les projets à risque, triés par budget décroissant.' }
+const selection = { provider: 'fixture', model: 'fixture' }
+
+test('only the view request reaches the selected model, never records or discussions', async () => {
+  let call
+  const llm = { async * stream (args) {
+    call = args
+    yield { type: 'text-delta', text: '{"name":"Suivi",' }
+    yield { type: 'text-delta', text: '"filters":[["statut","=","À risque"]]}' }
+  } }
+  const result = await proposeView({ input: { ...input, records: ['secret1'], chat: 'secret2' }, llm, selection })
+  assert.deepEqual(result, { ok: true, patch: { name: 'Suivi', filters: [['statut', '=', 'À risque']] } })
+  assert.equal(call.purpose, 'kybernos-project-view')
+  assert.ok(call.messages[0].content[0].text.includes(input.text))
+  assert.doesNotMatch(JSON.stringify(call), /secret[12]/)
+})
+
+test('invalid responses and requests cannot trigger local interpretation or a save', async () => {
+  const llm = { async * stream () { yield { type: 'text-delta', text: '{"mode":0,"save":true}' } } }
+  assert.equal((await proposeView({ input, selection, llm })).error, 'unsupported')
+  assert.equal((await proposeView({ input })).error, 'no-model')
+  for (const bad of [null, { ...input, table: '__proto__' }, { ...input, text: 'X'.repeat(701) }]) assert.equal((await proposeView({ input: bad })).error, 'invalid')
+})
+
+test('view schema rejects unknown fields, duplicates, impossible dates and mutations', () => {
+  for (const patch of [{}, { name: 'a' }, { mode: 2 }, { name: '<img>', mode: 0 }, { name: ' ', mode: 1 }, { group: 'nom' }, { cols: ['nom', 'nom'] }, { cols: ['statut'] }, { sort: [['date', 0]] }, { sort: [['date', 1], ['date', -1]] }, { filters: [['statut', '=', 'unknown']] }, { filters: [['date', '>', '2027-02-29']] }, { filters: [['progress', '<', 101]] }, { filters: [['private', '=', 'x']] }, { filters: [['nom', '=', {}]] }, { mode: 0, records: [] }]) assert.equal(parseView(JSON.stringify(patch), 'Projets'), null)
+  assert.equal(parseView('{"__proto__":{},"mode":0}', 'Projets'), null)
+  assert.equal(parseView('{"sort":[["budget",1]]}', 'Tâches'), null)
+  assert.deepEqual(parseView('{"filters":[["date",">","2028-02-29"]]}', 'Projets').filters[0], ['date', '>', '2028-02-29'])
+})
+
+test('explicit local mode handles both examples and rejects ambiguous changes', async () => {
+  const result = await proposeView({ input: { ...input, local: true } })
+  assert.equal(result.local, true)
+  assert.deepEqual(result.patch.sort, [['budget', -1]])
+  assert.deepEqual(result.patch.filters, [['statut', '=', 'À risque']])
+  const tasks = text => localView({ table: 'Tâches', text })
+  const cards = tasks('Montre les tâches bloquées en cartes, triées par échéance.')
+  assert.equal(cards.mode, 5)
+  assert.deepEqual(cards.sort, [['date', 1]])
+  assert.deepEqual(cards.filters, [['statut', '=', 'Bloqué']])
+  assert.deepEqual(tasks('Tâches finies').filters, [['statut', '=', 'Fini']])
+  assert.equal(tasks('Supprime les tâches bloquées'), null)
+  assert.equal(tasks('Tâches finies ou bloquées'), null)
+})
+
+test('host checks origin and session before reading a bounded request', async () => {
+  const code = await readFile(new URL('./index.js', import.meta.url), 'utf8')
+  const route = code.split("path: '/kybernos/project/view'")[1].split('kybernos: propose a Project view')[0]
+  assert.match(route, /req.method !== 'POST'[\s\S]+sameOriginStrict\(req\)[\s\S]+writeRefused\(req, res\)[\s\S]+readJsonBody\(req, 4096\)[\s\S]+await proposeView/)
+})

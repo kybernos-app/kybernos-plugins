@@ -13,10 +13,11 @@
 // else: it never touches another row, and never uninstalls anything. DSH reloads the file by itself a few seconds after it is written: no restart, no engine patch.
 //
 //   planWiring(text, { endpoint, enable })   pure: the file's new text, or an error code
-//   readWiring(text)                          pure: { mounted, mode, endpoint, disabled }
+//   readWiring(text)                          pure: { mounted, mode, endpoint, disabled, owned }
 //   currentProfile({ home, argv, env })       the profile DSH runs, the way the Tools tab finds it
 //   wireBrowserUse({ endpoint, enable })      the whole thing on disk
 //   unwireBrowserUse()                        switches the driver off again (the config is left as it is)
+//   wiringSnapshot()                          host-only: state plus endpoint and ownership, for resume
 import { chmodSync, existsSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -24,6 +25,8 @@ import { patchEntries, setSwitch, switchOf } from './profile-patch.mjs'
 
 export const REGISTRY = '@deepseek-ai/dsh-browser-use'
 export const DRIVER = '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp'
+/** Inside the driver's `config:` block: proves this attach row was wired by the Vault (an arbitrary hand-written attach row is never resumed). */
+export const OWNED_MARK = '# kybernos-vault: owned relay'
 /** What the Tools tab switches for Browser Use: the driver row; the registry row publishes nothing by itself. */
 const TARGET = { names: [DRIVER], fallbackNames: [REGISTRY], ids: [] }
 
@@ -41,17 +44,21 @@ function configOf (lines, e) {
   return { at, from: at + 1, to }
 }
 
-/** `{ mounted, mode, endpoint, disabled }`: what the file says now about the driver row. */
+/** `{ mounted, mode, endpoint, disabled, owned }`: what the file says now about the driver row. `owned` is true only with the Vault marker inside its config block. */
 export function readWiring (text) {
   const lines = String(text ?? '').split('\n').map((l) => l.replace(/\r$/, ''))
   const entries = patchEntries(text)
   const row = entries.find((e) => e.fields.name === DRIVER)
-  if (row === undefined) return { mounted: false, mode: null, endpoint: null, disabled: null }
+  if (row === undefined) return { mounted: false, mode: null, endpoint: null, disabled: null, owned: false }
   const cfg = configOf(lines, row)
   const read = (k) => { if (cfg === null) return null; for (let i = cfg.from; i < cfg.to; i++) { const m = new RegExp('^\\s*' + k + ':\\s*(.*)$').exec(lines[i]); if (m) return m[1].replace(/\s+#.*$/, '').trim().replace(/^['"]|['"]$/g, '') } return null }
+  const owned = cfg !== null && lines.slice(cfg.from, cfg.to).some((l) => l.trim() === OWNED_MARK)
   const sw = switchOf(text, TARGET)
-  return { mounted: true, mode: read('mode'), endpoint: read('endpoint'), disabled: sw.can ? sw.disabled : null }
+  return { mounted: true, mode: read('mode'), endpoint: read('endpoint'), disabled: sw.can ? sw.disabled : null, owned }
 }
+
+const matchesExpect = (cur, expect) => expect === undefined || expect === null || ['mounted', 'mode', 'endpoint', 'disabled', 'owned']
+  .every((k) => expect[k] === undefined || expect[k] === cur[k])
 
 const stamp = (d = new Date()) => { const p = (n) => String(n).padStart(2, '0'); return String(d.getFullYear()) + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) }
 
@@ -73,7 +80,7 @@ export function planWiring (text, { endpoint, enable = true, now = new Date() } 
     const block = ['', '# ── Browser Use for the dedicated browser — added ' + stamp(now) + ' by the Vault (Settings › Vault › Browser)',
       '# Rollback: restore cordis.patch.yml.bak-vault-browser-' + stamp(now) + ', then restart DSH.', '- insert:',
       ...(hasRegistry ? [] : ['    - id: browser-use', "      name: '" + REGISTRY + "'"]),
-      '    - id: browser-use-playwright', "      name: '" + DRIVER + "'", '      config:', '        mode: attach', '        endpoint: ' + endpoint].join(cr + '\n') + cr + '\n'
+      '    - id: browser-use-playwright', "      name: '" + DRIVER + "'", '      config:', '        ' + OWNED_MARK, '        mode: attach', '        endpoint: ' + endpoint].join(cr + '\n') + cr + '\n'
     after = (before === '' ? '# Profile patch — written by the Vault.\n' : (before.endsWith('\n') ? before : before + '\n')) + block
     actions.push('mounted the driver, attached')
   } else {
@@ -82,7 +89,7 @@ export function planWiring (text, { endpoint, enable = true, now = new Date() } 
     const ind = ' '.repeat(row.indent + 4)
     const keep = []
     if (cfg !== null) for (let i = cfg.from; i < cfg.to; i++) if (/^\s*toolCallTimeoutMs:/.test(lines[i])) keep.push(lines[i].replace(/\r$/, ''))
-    const body = [ind + 'mode: attach' + cr, ind + 'endpoint: ' + endpoint + cr, ...keep.map((k) => k + cr)]
+    const body = [ind + OWNED_MARK + cr, ind + 'mode: attach' + cr, ind + 'endpoint: ' + endpoint + cr, ...keep.map((k) => k + cr)]
     if (cfg !== null) lines.splice(cfg.from, cfg.to - cfg.from, ...body)
     else lines.splice(row.at.name + 1, 0, ' '.repeat(row.indent + 2) + 'config:' + cr, ...body)
     after = lines.join('\n')
@@ -96,7 +103,7 @@ export function planWiring (text, { endpoint, enable = true, now = new Date() } 
   }
   // Read back what is about to be written.
   const now2 = readWiring(after)
-  if (now2.mounted !== true || now2.mode !== 'attach' || now2.endpoint !== endpoint || (enable && now2.disabled === true)) return { ok: false, error: 'self_check', message: 'The change could not be checked before writing it: nothing was written.' }
+  if (now2.mounted !== true || now2.mode !== 'attach' || now2.endpoint !== endpoint || now2.owned !== true || (enable && now2.disabled === true)) return { ok: false, error: 'self_check', message: 'The change could not be checked before writing it: nothing was written.' }
   return { ok: true, changed: after !== before, after, actions }
 }
 
@@ -137,8 +144,9 @@ function write (profileDir, plan, text, backupTag) {
   return { ok: true, backup, path }
 }
 
-/** Point the driver at `endpoint` and switch it on. `{ ok, changed, profile, path, backup?, actions }` or `{ ok: false, error, message }`. Nothing is written when nothing changes. */
-export function wireBrowserUse ({ endpoint, enable = true, home, profile: asked, argv, env } = {}) {
+/** Point the driver at `endpoint` and switch it on when `enable` (otherwise leave the switch as it is). An optional `expect` makes the write compare-and-swap on the current wiring.
+ *  `{ ok, changed, profile, path, backup?, actions }` or `{ ok: false, error, message }`. Nothing is written when nothing changes or `expect` does not match. */
+export function wireBrowserUse ({ endpoint, enable = true, expect, home, profile: asked, argv, env } = {}) {
   const cur = currentProfile({ ...(home === undefined ? {} : { home }), ...(argv === undefined ? {} : { argv }), ...(env === undefined ? {} : { env }) })
   const found = asked !== undefined ? { profile: asked, dir: join(home ?? dshHome(process.env), 'profiles', asked) } : cur
   if (found === null || !existsSync(found.dir)) return { ok: false, error: 'no_profile', message: 'No DSH profile was found to change.' }
@@ -146,6 +154,7 @@ export function wireBrowserUse ({ endpoint, enable = true, home, profile: asked,
   const path = join(found.dir, 'cordis.patch.yml')
   let text = ''
   try { text = existsSync(path) ? readFileSync(path, 'utf8') : '' } catch (e) { return { ok: false, error: 'unreadable', message: 'The profile\'s config file could not be read.' } }
+  if (!matchesExpect(readWiring(text), expect)) return { ok: false, error: 'changed', message: 'The profile changed meanwhile; nothing was written.' }
   const plan = planWiring(text, { endpoint, enable })
   if (plan.ok !== true) return plan
   if (!plan.changed) return { ok: true, changed: false, profile: found.profile, path, actions: [] }
@@ -153,13 +162,15 @@ export function wireBrowserUse ({ endpoint, enable = true, home, profile: asked,
   return w.ok ? { ok: true, changed: true, profile: found.profile, path, backup: w.backup, actions: plan.actions } : w
 }
 
-/** Switch the driver off again (the row and its config stay): Browser Use costs the model tokens in every turn, so it is on only while it is needed. */
-export function unwireBrowserUse ({ home, argv, env } = {}) {
+/** Switch the driver off again (the row and its config stay): Browser Use costs the model tokens in every turn, so it is on only while it is needed.
+ *  An optional `expect` makes the write compare-and-swap on the current wiring. */
+export function unwireBrowserUse ({ expect, home, argv, env } = {}) {
   const found = currentProfile({ ...(home === undefined ? {} : { home }), ...(argv === undefined ? {} : { argv }), ...(env === undefined ? {} : { env }) })
   if (found === null) return { ok: false, error: 'no_profile', message: 'No DSH profile was found to change.' }
   const path = join(found.dir, 'cordis.patch.yml')
   let text
   try { text = readFileSync(path, 'utf8') } catch (e) { return { ok: false, error: 'unreadable', message: 'The profile\'s config file could not be read.' } }
+  if (!matchesExpect(readWiring(text), expect)) return { ok: false, error: 'changed', message: 'The profile changed meanwhile; nothing was written.' }
   const sw = setSwitch(text, TARGET, true)
   if (sw.ok !== true) return { ok: false, error: sw.error === 'no-row' ? 'not_mounted' : 'self_check', message: sw.error === 'no-row' ? 'Browser Use is not mounted in this profile.' : 'The change could not be checked before writing it: nothing was written.' }
   if (!sw.changed) return { ok: true, changed: false, profile: found.profile, path }
@@ -167,12 +178,22 @@ export function unwireBrowserUse ({ home, argv, env } = {}) {
   return w.ok ? { ok: true, changed: true, profile: found.profile, path, backup: w.backup } : w
 }
 
-/** What the profile says about Browser Use now, for the page: `{ ok, profile, installed, mounted, mode, endpoint, disabled }`. Never writes. */
+/** What the profile says about Browser Use now, for the page: `{ ok, profile, installed, mounted, mode, attached, disabled, owned }`. Never writes and never returns the relay address. */
 export function wiringState ({ home, argv, env } = {}) {
   const found = currentProfile({ ...(home === undefined ? {} : { home }), ...(argv === undefined ? {} : { argv }), ...(env === undefined ? {} : { env }) })
   if (found === null) return { ok: false, error: 'no_profile' }
   let text = ''
   try { text = readFileSync(join(found.dir, 'cordis.patch.yml'), 'utf8') } catch (e) { text = '' }
   const w = readWiring(text)
-  return { ok: true, profile: found.profile, installed: driverInstalled(found.dir), mounted: w.mounted, mode: w.mode, attached: w.mode === 'attach', disabled: w.disabled }
+  return { ok: true, profile: found.profile, installed: driverInstalled(found.dir), mounted: w.mounted, mode: w.mode, attached: w.mode === 'attach', disabled: w.disabled, owned: w.owned === true }
+}
+
+/** Host-only snapshot for resume: wiringState plus the relay endpoint (never send this object to the page). */
+export function wiringSnapshot ({ home, argv, env } = {}) {
+  const found = currentProfile({ ...(home === undefined ? {} : { home }), ...(argv === undefined ? {} : { argv }), ...(env === undefined ? {} : { env }) })
+  if (found === null) return { ok: false, error: 'no_profile' }
+  let text = ''
+  try { text = readFileSync(join(found.dir, 'cordis.patch.yml'), 'utf8') } catch (e) { return { ok: false, error: 'unreadable' } }
+  const w = readWiring(text)
+  return { ok: true, profile: found.profile, installed: driverInstalled(found.dir), mounted: w.mounted, mode: w.mode, attached: w.mode === 'attach', endpoint: w.endpoint, disabled: w.disabled, owned: w.owned === true }
 }

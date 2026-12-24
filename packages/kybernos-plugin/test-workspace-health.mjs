@@ -1,7 +1,11 @@
 // the workspaces-health rows (bêta 93953fad): one row per registered workspace, exists read, never guessed.
 //   node packages/kybernos-plugin/test-workspace-health.mjs
 import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { requestedWorkspaceId, workspaceHealthRows } from './workspace-health.mjs'
+import { createWorkspaceHosts } from './workspace-path.mjs'
 
 let pass = 0
 const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
@@ -61,6 +65,58 @@ const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
   assert.equal(requestedWorkspaceId('ws-a', null), null)
   assert.equal(requestedWorkspaceId('ws-a', () => { throw new Error('registry down') }), null)
   ok('the workspace a new session lands in: honoured when known, else the engine default — never an error')
+}
+
+{
+  // Native v3 host shape: registry rows have defaultEnvironmentId and no path.
+  const home = mkdtempSync(join(tmpdir(), 'kb-wshealth-v3-'))
+  try {
+    const a = join(home, 'shared'); const b = join(home, 'gone'); const c = join(home, 'other')
+    for (const d of [a, b, c]) mkdirSync(d)
+    mkdirSync(join(home, 'storages'), { recursive: true })
+    const stamp = '2026-12-23T00:00:00.000Z'
+    const env = (path) => ({ resources: [{ kind: 'dir', path }], createdAt: stamp, updatedAt: stamp })
+    writeFileSync(join(home, 'storages', 'workspace.json'), JSON.stringify({
+      unit: { name: 'workspace', version: 3 },
+      global: { workspaceIds: ['w-1', 'w-2', 'w-3', 'w-4'] },
+      tables: {
+        workspaces: {
+          'w-1': { title: 'A', defaultEnvironmentId: 'env-1', sessionIds: ['s-1'], createdAt: stamp, updatedAt: stamp },
+          'w-2': { title: 'B', defaultEnvironmentId: 'env-2', sessionIds: ['s-2'], createdAt: stamp, updatedAt: stamp },
+          'w-3': { title: 'C', defaultEnvironmentId: 'env-missing', sessionIds: ['s-3'], createdAt: stamp, updatedAt: stamp },
+          'w-4': { title: 'D', defaultEnvironmentId: 'env-4', sessionIds: ['s-4'], createdAt: stamp, updatedAt: stamp },
+        },
+        environments: {
+          'env-1': env(a),
+          'env-2': env(a),
+          'env-4': env(b),
+        },
+      },
+    }))
+    const hosts = createWorkspaceHosts({ home })
+    const registry = [
+      { id: 'w-1', defaultEnvironmentId: 'env-1', title: 'A' },
+      { id: 'w-2', defaultEnvironmentId: 'env-2', title: 'B' },
+      { id: 'w-3', defaultEnvironmentId: 'env-missing', title: 'C' },
+      { id: 'w-4', defaultEnvironmentId: 'env-4', title: 'D' },
+    ]
+    const exists = (p) => p === a
+    assert.deepEqual(workspaceHealthRows(registry, exists, hosts), [
+      { workspaceId: 'w-1', path: a, exists: true },
+      { workspaceId: 'w-2', path: a, exists: true },
+      { workspaceId: 'w-3', path: '', exists: false },
+      { workspaceId: 'w-4', path: b, exists: false },
+    ])
+    assert.deepEqual(
+      workspaceHealthRows([{ id: 'w-1', defaultEnvironmentId: 'env-2' }], () => true, hosts),
+      [{ workspaceId: 'w-1', path: '', exists: false }],
+      'a registry row naming another environment than the workspace file is not trusted')
+    assert.deepEqual(
+      workspaceHealthRows([{ id: 'w-1' }], () => true, () => { throw new Error('resolver down') }),
+      [{ workspaceId: 'w-1', path: '', exists: false }],
+      'a throwing resolver fails closed')
+    ok('v3 health rows resolve each owned environment by workspace identity, keep identical paths distinct, and fail closed on missing/mismatched environments')
+  } finally { rmSync(home, { recursive: true, force: true }) }
 }
 
 console.log('workspace health — ' + pass + ' ok')
