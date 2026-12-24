@@ -2,7 +2,7 @@
 
 The model picker, Auto Mode and « Why this model », walked from end to end on a computer and on a phone, the way a person who
 never read the code uses them. Each step says what the person does, what they must see, and the ergonomic rule it is held to.
-The script plays every step and keeps one screenshot per step:
+The script covers the original journey. Run the additional S4a–S4e subscription checks manually, as described below.
 
 ```bash
 source scripts/sandbox/env.sh && SHOTS=<folder> node scripts/check-auto-mode-usability-live.mjs
@@ -42,6 +42,20 @@ Sandbox only, started with a placeholder key so the models are connected and not
 | S12 | Watches the demo « Coding, then a simple question » | A new chat marked demo; « Why » on Q3 of 3 with the return to model 1 for its warm cache; ‹ goes to Q2, the small model, no cache | Nothing closes before the chat opened; ‹ › ≥ 44 px |
 | S13 | Watches the demo « Patient file with a #privacy rule » | Private data: yes, and the #privacy note named | Words |
 | S14 | Watches the demo of a team's #routing recipe | The recipe named as the reason | Words |
+
+## S4 regression checks: subscription models (manual, sandbox only)
+
+Start with Auto Mode off, a fixture chat model, and a disposable Claude Subscription adapter advertising `claude-opus-5-6` without an API provider entry. Keep another model available. Do not send a prompt or sign in. Record the initial model, Auto Mode setting and allowed list.
+
+| Case | Action | Expected result |
+| --- | --- | --- |
+| S4a — discovery | Open the picker, draft “My model, tasks in Auto”, filter Claude Subscription and search `opus`. | One Opus 5.6 row with an enabled A. The seat response contains `claude-local/claude-opus-5-6` exactly once, not as an on-device model. |
+| S4b — reversible draft | Toggle A twice, then change it again and cancel. Reopen the picker. | The pressed state and count follow each click. Cancel preserves the saved list, chat model and Auto Mode setting. No subagent permission changes. |
+| S4c — phone | At 390 × 844 in dark mode, leave the Cloud sign-in notice visible, search `opus`, scroll the results and tap A twice without forcing clicks. | The model name and badge are reachable together. Neither the sticky heading nor Details or Confirm intercepts a tap. |
+| S4d — withdrawal | Disable the fixture adapter and reopen after catalog refresh. | The route disappears from eligible models. Other connected models remain usable. A stale row cannot offer an enabled A. |
+| S4e — provider isolation | Repeat discovery with an enabled Antigravity Subscription fixture and a failing Claude catalog. | Only the advertised `agy-local` model remains eligible from those two subscriptions. No fallback to a similarly named API model. |
+
+Record each result separately. The catalog checks in `node packages/kybernos-auto/test-modeles.mjs` do not prove mobile hit testing, real sign-in or successful inference.
 
 ## What the first play found (2026-12-18), all fixed and played again
 

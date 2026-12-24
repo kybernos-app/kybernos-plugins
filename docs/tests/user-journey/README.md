@@ -12,6 +12,7 @@ It extends the soft-takeoff recette (`docs/tests/soft-takeoff/`, 86 cases, its r
 | `vision-protocol.md` | How a cheap model collects and measures, how its recall is measured with ten planted defects, the rubric the stronger model applies |
 | `ledger.md` | The defect and enhancement ledger, text only, written by the lead session |
 | `auto-mode-usability.md` | Auto Mode walked by a person who is not a developer, computer and phone (case J10-15): each step, what must be seen, the ergonomic rule; played by `scripts/check-auto-mode-usability-live.mjs` |
+| [Kaby work strategy](work-strategy.md) | Supplement to J10: Auto off, tools, skills, placement, delegation, Thinking, linked Goal and Timeline, three end-to-end missions and subscription picker checks |
 | `scripts/test-user-journey-plan.mjs` | Keeps the plan honest (run in the normal suite): ids, runners, scripts that exist, soft-takeoff cases that exist, known gaps that are written down, no agent asked to type a card |
 
 ## 1. The rule of the verdict
