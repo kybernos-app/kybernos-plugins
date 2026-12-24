@@ -1,6 +1,6 @@
 # Kaby routing timeline | 2026-12-24
 
-Worktree snapshot, not a native Timeline update. `dev` and private backup at `28ace912`. Active: `.local/decision-status` on `feat/decision-status`. No stable promotion.
+Worktree snapshot, not a native Timeline update. Base: `dev` at `661ac8b9`. Candidate: `.local/decision-office-skills` on `fix/decision-office-skills`, tested at `af1d565a`. Separate GUI baseline: `.local/decision-status` at `c649bcb5`. No stable promotion.
 
 Key: 🧭 Lead · ⚡ Subagent · 🧩 Agent Team · 🛰️ External reviewer · 🔬 Independent check
 
@@ -10,7 +10,7 @@ Make Kaby's Decision Model turn each request into an executable plan, with Auto 
 
 Use the existing Thinking label to distinguish plans from verified actions, without adding UI or disclosing private reasoning. Create or reuse the native Timeline for multi-step work and keep each task linked to its executor, worktree, revision, evidence and blockers. Delegate complex reviews to Opus 5.6 via Claude Max within the user's authorization.
 
-**Next checkpoint:** verify native Goal creation and revision and Timeline updates in a resumed Code conversation, then verify Thinking (`60852ebb`, `9a2ddc2d`) in an isolated live conversation.
+**Next checkpoint:** complete the uncached repository run and isolated GUI campaign when disk capacity permits. Check the exact native child-model authorization before testing autonomous delegation. Parent access to Claude Max does not authorize a child route.
 
 **Completion rule:** close only after all four gates below have evidence. Include a real delegated task, an authorized skill invocation, a manual override, a denied action with no side effect, and a Timeline update. Record simulated results separately; a missing authorization or an unverified execution path remains open.
 
@@ -28,7 +28,7 @@ Use the existing Thinking label to distinguish plans from verified actions, with
 
 `feat/decision-tools` at `eea0fbd4`. Tool and skill hints respect admitted capabilities. The previous regression run covered 1,029 test files with no red and 32 skip categories. This does not cover the new Thinking changes.
 
-## Integrated profile controls, live acceptance pending
+## Integrated profile controls | Historical tests
 
 ### 🛰️ Claude Code — 3 permission invariants reviewed · Opus 5.6 via Claude Max
 
@@ -62,7 +62,7 @@ Full suite at `28ace912`: 1,033 green files, 0 red, 32 skip categories in 512 se
 
 Opus 5.6 via Claude Max, separate empty fixture session, Auto off. After explicit simulated opt-ins the model selected `get_goal`, `create_goal`, `timeline_read`, `timeline_tree`, `timeline_tasks`, `timeline_read`, `get_goal`. Independent readback: one Goal write at revision 1, one tree, two distinct pending tasks (`backend-tests`: Lead / decision-resume; `interface-verification`: Claude Code / decision-status). These are planned assignments, not executed work. The test supplied a synthetic context snapshot and only the seven planning tools. Nothing was written to the owner's chat.
 
-## Active worktree
+## Integrated Thinking changes | Historical tests
 
 ### 🧭 Lead — 2 Claude context clipping cases covered · decision-status
 
@@ -81,10 +81,32 @@ Opus 5.6 via Claude Max proposed the missing-plugin test. Lead reproduced nine 4
 
 Host `60852ebb`, client `9a2ddc2d`. HTTP verified with Cordis and a test agent. Theme tests include React rendering and simulated turn changes, not live chat acceptance.
 
+## Isolated acceptance | Not the owner's chat
+
+### 🧭 Lead — 19 native calls linked to 1 review · decision-status
+
+At `d593c18d`, the scripted sandbox conversation created a one-round Goal, paused it and edited it to revision 3. A separate manual request started a review without resuming the Goal. The `parcel-limits` task recorded the Goal ID and revision in its description, not a native foreign key. Its active event preceded delegation to `parcel-checker`; the done event followed the child response. The child loaded `fixture-boundary` and checked 301 inputs. Journal replay verified the parent and child worktree, exact result, persisted note and final pull. Ten corrupted copies failed verification. This demonstrates native execution with scripted decisions, not autonomous selection.
+
+Two simultaneous sandbox chats showed distinct Thinking labels; only the Documents turn was cancelled. The separate GUI campaign at `c649bcb5` has 26 passes, one navigation discrepancy and 75 outstanding cases. Do not count those results as a GUI pass for the candidate.
+
+## Candidate | Not merged into dev
+
+### 🧭 Lead — 785 routing checks passed · decision-office-skills
+
+`7d8ec91c` combined office skill inference and remote dispatch checks. `b54eed82` handles excluded formats and conversions. Through `0897cde0`, explicit Home and no-delegation limits survive same-turn amendments. Observed child turns inherit the Home veto on remote computer execution and transfers. This does not isolate all network traffic or prove late-starting external workers inherit the restriction. Hybrid and Cloud transport tests used doubles.
+
+### 🧭 Lead — 1 Goal restored at revision 2 across processes · decision-office-skills
+
+`b08bc10d` and `92988313`: run `node scripts/check-native-planning.mjs <DSH installation directory>`. Native DSH services use a serialized fixture journal. The fresh process reads the same disarmed Goal at revision 2, completed task, pending task and worktree attribution. A missing change note is rejected; only the pending task is activated after a documented update. No live chat or model invocation.
+
+### 🧭 Lead — 414 test files green across 5 packages · decision-office-skills
+
+At `af1d565a` after restoring the full checkout: Auto 19, Cloud 100, Models 42, Theme 11, Plugin 242. Serial runs without cache, local dependencies including jsdom. Cloud used local HTTP, a fake Study model and temporary account state; the CAD toolchain check was skipped. Repository guard: 0 errors, 61 warnings. Lifecycle: 160; packaging: 112. These runs do not replace the required full 1,052-file gate.
+
 ## Remaining acceptance gates, in order
 
-- [ ] **Thinking / decision-status:** verify real chat rendering, narrow and wide, light and dark, session switches, cancellation and expiry. Distinguish planned actions from confirmed tool results.
-- [ ] **Execution / next worktree from integrated dev:** prove or implement actual orchestration, worker selection, tool use, approved skill loading and Timeline creation/updates. Compare Auto on/off and manual overrides. Recommendations alone do not count.
+- [ ] **Thinking / candidate:** complete the GUI campaign, including narrow and wide layouts, light and dark, session switches, cancellation and expiry. Distinguish planned actions from confirmed tool results.
+- [ ] **Execution / candidate:** demonstrate autonomous worker selection, authorized skill loading and native planning together. Compare Auto on/off and manual overrides. Recommendations and scripted tool calls alone do not count.
 - [ ] **End-to-end / isolated development instance:** correlate real turns with tool results, permissions, model choices and execution location. Test Home, Hybrid and Cloud within existing authorizations; record any untested remote path explicitly.
 - [ ] **Integration / each pending branch:** merge current dev into the branch, run full regressions and package checks, record skips, fast-forward dev only if green, verify backup. Sync the native Timeline when accessible.
 
