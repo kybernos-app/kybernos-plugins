@@ -10,6 +10,7 @@ import { FIELDS, LEVELS, STYLES, bullesParModele, decider, donneesPrivees, jsonD
 import { catalogue, calibrer, maxima, scoresTexte, scoreImage } from './scores.mjs'
 import { carteDe, CARTE_MAX, catalogueAutorise, politiqueSure, chaineAvecChoix, createChatRouting, decideursDecision, modelesOllama, demanderTexte, effortDuStyle, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages, triangleOk, sansCache } from './chat.mjs'
 import { lecteurEquipes, lireRoles, nomDuMembre } from './equipes.mjs'
+import { mountRouting } from './index.js'
 import { chatFacts, cheapestChat, creationEntry } from '../kybernos-cloud/index.js'
 import { creerPoolRoutage, ecrireCarte, lireCartes, lireReglagesAuto, listeEffective, CARTES_FICHIERS_MAX, fichierNuage, monterRoutesRoutage, noterCache, noterRequete, vueCache, vueRequete, workerPour } from './index.js'
 import { browserHeaders, installSession } from './lib-session-test.mjs'
@@ -239,6 +240,13 @@ console.log('work strategy independent from model selection')
   await Promise.all([step(w, a, [msg('Create a DSH plugin')]), step(w, b, [msg('Schedule this every week')])])
   check('same message id, separate agents and strategies', a.prompt().includes('creator') && b.prompt().includes('automation'))
   w.reg.routingDecider = 'rules'
+  let context
+  mountRouting({ effect: f => f(), on: () => {}, inject: (_, f) => f({ systemPrompt: { context: value => { context = value } } }) }, w.chat)
+  const first = scoped('first')
+  const admission = () => context.text({ agent: first, scope: first })
+  check('work context is registered before the first step', admission() === '')
+  await w.chat.onPreStep({ agent: first, step: 1, messages: [msg('Ajoute une fonctionnalité à Kybernos')] }, async () => 'next')
+  check('first admission refresh sees creator advice only in its own scope', admission().includes('creator') && !context.text({ agent: first, scope: b }))
   await step(w, a, [{ ...msg('Create an Excel file'), id: 'm2' }], 2)
   check('steered request changes strategy, not model', a.prompt().includes('office') && !a.selects.length)
   await step(w, a, [{ ...msg('Hello'), id: 'm3' }])

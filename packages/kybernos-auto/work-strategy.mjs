@@ -12,7 +12,7 @@ const profiles = {
 export function workProfile (sig, text) {
   const t = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
   if (/^(what (is|are)|how (does|do)|why|c'est quoi|qu'est.ce|comment fonctionne|pourquoi)\b/.test(t) && t.length < 120) return null
-  if (sig.style === 'direct' && !/\b(automatise|automate|surveille|analyse|analyze|build|developpe)\b/.test(t)) return null
+  if (sig.style === 'direct' && !/\b(ajoute|add|automatise|automate|surveille|analyse|analyze|build|developpe)\b/.test(t)) return null
   if (/\b(automatis\w*|automat\w*|chaque (jour|matin|semaine|lundi)|every (day|week|monday)|cron)\b/.test(t)) return 'automation'
   if (/\b(kybernos|dsh|cordis)\b/.test(t) && /\b(plugin|extension|module|feature|fonctionnalite|bundle)\b/.test(t)) return 'creator'
   if (['image', 'video'].includes(sig.field)) return 'media'

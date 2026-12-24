@@ -795,7 +795,7 @@ export function createChatRouting (io) {
       const id = agent !== null && agent !== undefined && typeof agent.id === 'string' ? agent.id : ''
       voir(agent)
       if (id === '') return next()
-      if (payload.step !== 1 && estMembre(agent)) return next()
+      if (payload.step !== 1 && (estMembre(agent) || !messagesDeLaPersonne(payload.messages).some(m => m.source?.form !== 'snapshot'))) return next()
       if (estMembre(agent)) {
         const r = await onPreStepMembre(payload, next, agent, id)
         if (r !== NOT_A_MEMBER) return r
