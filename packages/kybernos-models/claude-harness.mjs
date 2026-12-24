@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { toolCatalog } from './claude-tool-catalog.mjs'
-import { buildAgyPrompt, imagePart } from './agy-context.mjs'
+import { buildAgyPrompt, editMismatch, imagePart } from './agy-context.mjs'
 
 const text = m => m.content.filter(b => b.type === 'text').map(b => b.text).join('\n')
 const contextForms = new Set(['instructions', 'snapshot', 'catalog'])
@@ -72,11 +72,12 @@ function resultsFor (messages) {
       // The DSH message projection drops FsError.code. Match only the
       // observed FS_NOT_FOUND diagnostic; unknown errors still fail closed.
       const missing = b.name === 'read' && /^(?:Error: )?cannot read "[^"\r\n]+": not found$/.test(value)
-      if (m.isError && !overflow && !missing) blocked = true
+      const mismatch = b.name === 'edit' && m.isError && editMismatch(b.id)
+      if (m.isError && !overflow && !missing && !mismatch) blocked = true
       if (!m.isError) for (const part of m.content) {
         if (part.type === 'image' && !part.offloaded && part.attachment?.attachmentId) images.unshift(part.attachment)
       }
-      const failure = overflow ? 'Narrow the search; never repeat that glob.' : missing ? 'File not found. Use a different path or narrow search.' : 'Failed or denied. Do not retry.'
+      const failure = overflow ? 'Narrow the search; never repeat that glob.' : missing ? 'File not found. Use a different path or narrow search.' : mismatch ? 'No edit made: old_string was missing or ambiguous. Reread the file and use a unique exact match.' : 'Failed or denied. Do not retry.'
       rows.unshift({ name: b.name, args: clip(b.arguments, 1200), error: Boolean(m.isError), result: m.isError ? failure : clip(value, 24000) })
     }
   }

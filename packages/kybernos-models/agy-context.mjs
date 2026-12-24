@@ -17,25 +17,51 @@ const historyHeader = 'Prior conversation (context only):\n'
 const historyFooter = '\nCurrent user message:\n'
 const omittedReserve = 80
 
+// DSH keeps typed errors on the session event, not in the model's message.
+// Never infer permission to continue an edit from untrusted result text.
+export function editMismatch (callId) {
+  const active = calls.getStore()
+  return !!active && active.edits.get(callId) === active.options.sessionId
+}
+
 // DSH projects file references to textual host paths before adapter dispatch.
 // Keep the immutable pre-projection request local to each lazy iterator step.
 export function mountContext (ctx) {
-  return ctx.on('llm/stream', (options, next) => {
+  const edits = new Map()
+  const off = ctx.on('session/event', (session, event) => {
+    const owner = session?.id
+    if (!owner) return
+    if (event?.type === 'turn/end') {
+      for (const [id, sid] of edits) if (sid === owner) edits.delete(id)
+    }
+    if (event?.type !== 'tool/result') return
+    const { message, error } = event.data ?? {}
+    const id = message?.toolCallId
+    if (typeof id !== 'string' || !/^kb_[0-9a-f]{32}$/.test(id)) return
+    edits.delete(id)
+    if (message.isError && error?.name === 'FsError' && ['FS_EDIT_NOT_FOUND', 'FS_AMBIGUOUS_EDIT'].includes(error.code)) {
+      edits.set(id, owner)
+      if (edits.size > 256) edits.delete(edits.keys().next().value)
+    }
+  })
+  const detach = ctx.on('llm/stream', (options, next) => {
     if (!direct.has(options.provider) || !options.sessionId || options.purpose !== undefined) return next()
     return {
       [Symbol.asyncIterator] () {
-        const it = calls.run(options, () => next()[Symbol.asyncIterator]())
+        const active = { options, edits }
+        const it = calls.run(active, () => next()[Symbol.asyncIterator]())
         return {
-          next: () => calls.run(options, () => it.next()),
-          return: () => calls.run(options, () => it.return?.() ?? { done: true })
+          next: () => calls.run(active, () => it.next()),
+          return: () => calls.run(active, () => it.return?.() ?? { done: true })
         }
       }
     }
   })
+  return () => { detach(); off(); edits.clear() }
 }
 
 export function originalOptions (options) {
-  const raw = calls.getStore()
+  const raw = calls.getStore()?.options
   if (raw && raw.provider === options.provider && raw.model === options.model && raw.sessionId === options.sessionId &&
       raw.signal === options.signal && raw.purpose === options.purpose) return raw
   if (options.messages?.some(m => m.role === 'user' && m.source?.kind === 'user' && m.content.some(b => b.type === 'text' && handle.test(b.text)))) {
