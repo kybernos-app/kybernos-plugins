@@ -259,6 +259,15 @@ assert.match(JSON.stringify(await dispatch('subagent')), /exact subscription rou
 assert.match(JSON.stringify(await dispatch('subagent', { provider: 'claude-local', model: 'claude-opus-5-6' })), /cannot be verified/)
 assert.doesNotMatch(await start(reviewRequest, { kind: 'connector' }), /Do not dispatch|Orchestrator:/)
 hideDiscovery()
+assert.ok(names().includes('list_subagent_models'))
+const reviewRoute = { provider: 'claude-local', model: 'claude-opus-5-6' }
+let allowedReviewRoutes = [reviewRoute]
+ctx.provide('subagentModelSelection')
+ctx.set('subagentModelSelection', { allowedRoutes: () => allowedReviewRoutes })
+assert.match(await start(reviewRequest), /Orchestrator:/)
+allowedReviewRoutes = []
+assert.match(JSON.stringify(await dispatch('subagent', reviewRoute)), /cannot be verified/)
+assert.match(await start(reviewRequest), /Do not dispatch/)
 const revokeCreation = agent.ctx.tools.restrict({ deny: ['create_goal'] })
 await start('Enable Goal Tools')
 assert.ok(!names().includes('create_goal'))

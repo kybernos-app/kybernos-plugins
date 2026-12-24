@@ -196,7 +196,7 @@ console.log('work strategy independent from model selection')
   const scoped = (id, sel = DEFAULT) => {
     const a = fakeAgent(id, sel)
     a.visible = ['read', 'skill', 'subagent', 'get_goal', 'timeline_tree', 'timeline_tasks']
-    a.ctx = { get: () => ({
+    a.ctx = { get: key => key === 'subagentModelSelection' ? a.selectionPolicy : ({
       getAll: scope => scope === a ? a.visible.map(name => ({ name })) : []
     }) }
     return a
@@ -336,6 +336,8 @@ console.log('work strategy independent from model selection')
   const revue = 'Délègue une revue indépendante du code sans modifier les fichiers.'
   lead.visible.push('list_subagent_models')
   const namedReview = 'Délègue la revue complexe du code à Opus 5.6 Claude Max.'
+  const reviewRoute = { provider: 'claude-local', model: 'claude-opus-5-6' }
+  lead.selectionPolicy = { allowedRoutes: () => [reviewRoute] }
   for (const text of [namedReview, 'Délègue à Opus 5.6 Claude Max une revue complexe du code.', 'Delegate a complex code review to Opus 5.6 Claude Max.']) {
     const hint = await advise(text)
     check('explicit complex review checks the requested subscription: ' + text, hint.includes('Execution: Home') && hint.includes('Orchestrator:') && hint.includes('list_subagent_models') && hint.includes('verify the requested subscription') && !/Opus|Claude Max/.test(hint) && !lead.selects.length && !lead.sent.length)
@@ -509,11 +511,23 @@ console.log('work strategy independent from model selection')
     }
   }
   const attempt = (name, agent = t) => beforeTool ? beforeTool({ name, agent }, async () => ({ kind: 'passed' })) : { kind: 'passed' }
-  const reviewRoute = { provider: 'claude-local', model: 'claude-opus-5-6' }
   const launch = (args, next = async () => ({ kind: 'passed' })) => beforeTool({ agent: t, name: 'subagent', arguments: args }, next)
   await enter(namedReview, 'cloud')
   check('missing discovery blocks even the named route', (await launch(reviewRoute)).kind === 'deny')
   t.visible.push('list_subagent_models')
+  for (const [label, policy] of [
+    ['absent', undefined], ['disabled', { allowedRoutes: () => undefined }], ['empty', { allowedRoutes: () => [] }],
+    ['unavailable', { allowedRoutes: () => { throw Error('unavailable') } }],
+    ['mismatched pairs', { allowedRoutes: () => [{ ...reviewRoute, provider: 'api' }, { ...reviewRoute, model: 'other' }] }]
+  ]) {
+    t.selectionPolicy = policy
+    check('visible tools alone cannot authorize a reviewer: ' + label, t.prompt().includes('Do not dispatch') && (await launch(reviewRoute)).kind === 'deny')
+  }
+  t.selectionPolicy = lead.selectionPolicy
+  check('authorized reviewer can be proposed', t.prompt().includes('Orchestrator:'))
+  t.selectionPolicy = { allowedRoutes: () => [] }
+  check('revocation after planning prevents dispatch', (await launch(reviewRoute)).kind === 'deny')
+  t.selectionPolicy = lead.selectionPolicy
   for (const args of [undefined, {}, { model: reviewRoute.model }, { ...reviewRoute, provider: 'api' }, { ...reviewRoute, model: 'claude-opus-5-5' }]) {
     check('no implicit or substitute reviewer: ' + JSON.stringify(args), (await launch(args)).kind === 'deny')
   }

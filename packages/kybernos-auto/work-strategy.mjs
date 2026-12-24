@@ -144,6 +144,18 @@ function availableNames (agent, declared) {
   } catch { return new Set() }
 }
 
+const exactReviewer = route => route?.provider === 'claude-local' && route?.model === 'claude-opus-5-6'
+
+// For a pinned subscription require an explicit child route, not just inherited
+// parent access. Never mutate the policy or cache it between planning and dispatch.
+function reviewAllowed (agent, names) {
+  if (!names.has('subagent') || !names.has('list_subagent_models')) return false
+  try {
+    const routes = agent.ctx.get('subagentModelSelection')?.allowedRoutes()
+    return Array.isArray(routes) && routes.some(exactReviewer)
+  } catch { return false }
+}
+
 function render (agent, plan, mode, declared) {
   const [instruction, candidates] = profiles[plan.profile]
   const names = availableNames(agent, declared)
@@ -182,7 +194,7 @@ function render (agent, plan, mode, declared) {
       if (plan.command === 'update_goal' && names.has('update_goal')) lines.push('Only for an explicit authorized edit, use update_goal with the current Goal ID and revision. Verify with get_goal. Never resume implicitly.')
     }
     if (plan.linked) lines.push('Record the verified Goal ID and revision on the matching tasks only after reading back the requested Goal change. If either operation fails, report what was saved and what remains; do not claim both succeeded.')
-    if (plan.subscriptionReview && !(names.has('subagent') && names.has('list_subagent_models'))) {
+    if (plan.subscriptionReview && !reviewAllowed(agent, names)) {
       lines.push('Do not dispatch. Report that the requested reviewer route cannot be verified or used. Do not substitute another worker or API.')
     } else if (mode === 'local' && plan.parallel && names.has('subagent')) {
       if (plan.subscriptionReview) lines.push('Before dispatch, verify the requested subscription separately from model availability. Only claude-local / claude-opus-5-6 is eligible. If either the subscription or the exact authorized route is unconfirmed, stop and report it. Never fall back to another worker, model or API.')
@@ -332,9 +344,8 @@ export function workStrategies (restricted = () => false) {
     if (limits?.noDelegation) return 'The user prohibited delegation. Continue without a subagent.'
     if (limits?.pinnedReview) {
       // A matching request still goes through native child authorization. Never grant a route here.
-      if (name !== 'subagent' || args?.provider !== 'claude-local' || args?.model !== 'claude-opus-5-6') return 'The requested review requires the exact subscription route. Do not substitute a worker or API.'
-      const names = availableNames(agent, state.declared)
-      if (!names.has('subagent') || !names.has('list_subagent_models')) return 'The requested reviewer route cannot be verified. Do not dispatch.'
+      if (name !== 'subagent' || !exactReviewer(args)) return 'The requested review requires the exact subscription route. Do not substitute a worker or API.'
+      if (!reviewAllowed(agent, availableNames(agent, state.declared))) return 'The requested reviewer route cannot be verified. Do not dispatch.'
     }
   }
   return { context, begin, location, admitted, clearStatus, finish, status, workDenial, inheritHome }
