@@ -122,9 +122,9 @@ export function createComputerTurn(deps) {
     return typeof picked === 'string' && /^[A-Za-z0-9._:/-]{1,100}$/.test(picked) ? picked : null
   }
   // Desktop origin keeps external actions subject to approval. Callers own cleanup and cancellation.
-  const dispatch = (token, th, computer, message, ids, model) => deps.apiCall('/v1/kybers/' + encodeURIComponent(th.kyber) + '/threads/dispatch', {
+  const dispatch = (token, th, computer, message, ids, model, turn = deps.turnId()) => deps.apiCall('/v1/kybers/' + encodeURIComponent(th.kyber) + '/threads/dispatch', {
     method: 'POST', token, timeoutMs: 30000,
-    body: { thread_id: th.thread, message, client_turn_id: deps.turnId(), computer_id: computer, origin: 'desktop',
+    body: { thread_id: th.thread, message, client_turn_id: turn, computer_id: computer, origin: 'desktop',
       ...(ids.length ? { file_ids: ids } : {}), ...(model !== null ? { model } : {}) },
   })
   const accepted = (sent) => sent?.status === 202 || sent?.status === 200
@@ -158,6 +158,8 @@ export function createComputerTurn(deps) {
         const mission = input !== null && input !== undefined && typeof input.mission === 'string' ? input.mission.trim() : ''
         if (mission === '') return { ok: false, error: 'mission_vide', hint: 'The mission is empty.' }
         if (mission.length > MISSION_MAX) return { ok: false, error: 'mission_trop_longue', hint: 'The mission is too long: send the essentials, under ' + String(MISSION_MAX) + ' characters.' }
+        // The lines the plugin itself sends a computer (a team to install, a setup to copy) are never a model's to write.
+        if (/^\[kybernos-/u.test(mission)) return { ok: false, error: 'mission_reserved', hint: 'A mission is said in plain words: it cannot start with a Kybernos marker.' }
         const targetExec = exec !== null && exec !== undefined ? exec : (input !== null && input !== undefined && typeof input.sessionId === 'string' && input.sessionId !== '' ? { agent: { session: { id: input.sessionId } } } : null)
         const computer = deps.target(targetExec)
         const mode = () => typeof deps.mode === 'function' ? deps.mode(targetExec) : 'cloud'
@@ -378,6 +380,65 @@ export function createComputerTurn(deps) {
         if (sentIds.length > 0 && token !== null) { try { await deps.transfer.withdraw(token, sentIds) } catch (e2) { /* they expire anyway */ } }
         return { ok: false, error: 'team_unpackable' }
       }
+    },
+    /**
+     * One job for the computer itself, with no model turn (« Your setup », setup-host.mjs): `line` is the whole message, `files` go with it (`{ name, size, sha256, read() }`, read one at a
+     * time). Unlike a mission it is waited for until `waitMs`, through a network that comes and goes: a step that got no answer is tried again, under the same turn id.
+     * `{ ok: true, answer, jobId }` or `{ ok: false, error }`. `stopped()` is asked at every pause. Never throws.
+     */
+    async runJob ({ computer, title, line, files = [], waitMs, stopped = () => false, onSent = () => {} }) {
+      const deadline = deps.now() + waitMs
+      let ids = []
+      let token = null
+      const over = () => (stopped() ? 'stopped' : deps.now() >= deadline ? 'not_answering' : null)
+      const giveUp = async (error) => {
+        if (ids.length > 0) { try { await deps.transfer.withdraw(token, ids) } catch (e) { /* they expire anyway */ } }
+        return { ok: false, error }
+      }
+      try {
+        token = deps.token()
+        if (token === null) return { ok: false, error: 'not_connected' }
+        if (!UUID.test(String(computer))) return { ok: false, error: 'no_computer' }
+        let kaby = null
+        for (;;) {
+          kaby = await thread(token)
+          if (kaby !== null) break
+          if (over() !== null) return { ok: false, error: over() === 'stopped' ? 'stopped' : 'unreachable' }
+          await deps.sleep(POLL_MS)
+        }
+        for (const f of files) {
+          for (;;) {
+            if (over() !== null) return await giveUp(over())
+            const up = await deps.transfer.upload(token, [{ path: f.name, name: f.name, bytes: await f.read(), size: f.size, sha256: f.sha256 }])
+            if (up.ids.length === 1) { ids.push(up.ids[0]); onSent(f); break }
+            if (up.left.some((l) => l.why === 'unsupported')) return await giveUp('update_server')
+            await deps.sleep(POLL_MS)
+          }
+        }
+        const th = (await taskThread(token, kaby, title)) || kaby
+        const turn = deps.turnId()
+        const model = selectedModel()
+        let sent = null
+        for (;;) {
+          if (over() !== null) return await giveUp(over())
+          sent = await dispatch(token, th, computer, line, ids, model, turn)
+          if (accepted(sent)) break
+          const why = refusal(sent).error
+          // The computer is busy, or nothing came back: the same request again, a little later. Any other refusal is an answer.
+          if (!['computer_busy', 'turn_pending', 'hosted_busy', 'queue_full', 'rate_limited', 'http_0', 'http_429', 'http_502', 'http_503'].includes(why)) return await giveUp(why)
+          await deps.sleep(POLL_MS * 2)
+        }
+        ids = []
+        const jobId = typeof sent.body?.job?.id === 'string' ? sent.body.job.id : null
+        const position = dispatchPosition(sent)
+        if (position === null) return { ok: false, error: 'unexpected_answer' }
+        for (;;) {
+          await deps.sleep(POLL_MS)
+          const answer = await answerAfter(token, th, position)
+          if (answer !== null) return { ok: true, answer, jobId }
+          if (over() !== null) return { ok: false, error: over(), jobId }
+        }
+      } catch (e) { return await giveUp('failed') }
     },
     /** The files of missions that answered after the tool stopped waiting: brought into their chat's folder (index.js calls it now and then). */
     async collect() {

@@ -2310,6 +2310,13 @@ function boot(ctx) {
     const kbTasksRead = () => kbTasksStore.read()
     const kbTasksMutate = (fn) => kbTasksStore.mutate(fn)
     const kbTaskId = () => 'st-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
+    // The automations of this computer, for a copy of the person's setup (kybernos-cloud, setup-store.mjs): the same store, lock and rules as the page's own writes. Published under a
+    // symbol, as every seam here: no bundle imports another.
+    {
+      const seam = Object.freeze({ version: 1, read: kbTasksRead, mutate: kbTasksMutate, sanitize: kbSanitizeTaskInput, newId: kbTaskId })
+      const key = Symbol.for('kybernos.tasks')
+      ctx.effect(() => { globalThis[key] = seam; return () => { if (globalThis[key] === seam) delete globalThis[key] } }, 'kybernos-plugin: the automations seam')
+    }
     // ── The certification gate's own store: gates.json, beside tasks.json ────
     // One record per automation that went through the gate, written atomically with mode 0600 and serialized like
     // tasks.json. The path is derived from tasks.json's own directory, so a DSH home moved, sandboxed or temporary

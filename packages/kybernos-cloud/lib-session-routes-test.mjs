@@ -13,6 +13,7 @@ sessionSource.secret = () => SESSION_SECRET
 
 /** Every POST route of the bundle that needs the signed session cookie (`session: true` in ROUTES). */
 export const SESSION_WRITE_PATHS = new Set([
+  '/kybernos-cloud/setup/copy', '/kybernos-cloud/setup/import', '/kybernos-cloud/setup/look', '/kybernos-cloud/setup/open', '/kybernos-cloud/setup/read', '/kybernos-cloud/setup/save', '/kybernos-cloud/setup/stop', '/kybernos-cloud/setup/undo', '/kybernos-cloud/setup/upload',
   '/kybernos-cloud/approvals/answer', '/kybernos-cloud/approvals/rules', '/kybernos-cloud/approvals/stop', '/kybernos-cloud/artifacts/detail', '/kybernos-cloud/artifacts/push', '/kybernos-cloud/chat/ensure', '/kybernos-cloud/chats/push',
   '/kybernos-cloud/connections/delete', '/kybernos-cloud/connections/link', '/kybernos-cloud/connector-asks/answer', '/kybernos-cloud/disconnect', '/kybernos-cloud/invitation/accept',
   '/kybernos-cloud/gpu/provider', '/kybernos-cloud/kyby/mandate/set', '/kybernos-cloud/kyby/native/set', '/kybernos-cloud/llm/accept', '/kybernos-cloud/marketplace/install',
@@ -55,6 +56,7 @@ export const STRICT_ONLY_EXCEPTIONS = new Map([
   ['/kybernos-cloud/turn/continue', "computer's own runner"],
   ['/kybernos-cloud/turn/journal', "computer's own runner"],
   ['/kybernos-cloud/turn/stop', "computer's own runner"],
+  ['/kybernos-cloud/setup/job', "computer's own runner"],
   ['/kybernos-cloud/computer/claimed', 'computer image claimer'],
 ])
 
