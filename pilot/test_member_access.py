@@ -323,7 +323,8 @@ class Sessions(unittest.TestCase):
             self.registry().revoke(p, self.public[p])
         self.parallel_clients(lambda *_, **kw: self.live.__contains__, None, withdraw, durable=True)
 
-    def parallel_clients(self, authorize, machine, withdraw, *, cadence=0.1, durable=False, activate=lambda *_: True):
+    def parallel_clients(self, authorize, machine, withdraw, *, cadence=0.1, durable=False, activate=lambda *_: True,
+                         beat=lambda *_: True, remaining=lambda: True):
         from contextlib import contextmanager
         from test_member_listener import LocalStream
         root = Path(self.stack.enter_context(tempfile.TemporaryDirectory(dir='/tmp')))
@@ -401,7 +402,7 @@ class Sessions(unittest.TestCase):
         with ThreadPoolExecutor(max_workers=4) as pool:
             gate.healthy = lambda port: port == 3080
             service = pool.submit(run_service, source, stop, notify, team=team, interval=0.1, authorize=authorize,
-                                  gateway=lambda *_: gate, activate=confirm)
+                                  gateway=lambda *_: gate, activate=confirm, beat=beat)
             try:
                 self.assertEqual(notices.get(timeout=5), 'READY=1')
                 self.assertTrue(pending.wait(2))
@@ -420,6 +421,7 @@ class Sessions(unittest.TestCase):
                 for i in (0, 2):
                     channels[self.people[i]].sendall(b'ok')
                     self.assertEqual(clients[i].recv(2), b'ok')
+                self.assertTrue(remaining())
             finally:
                 stop.set()
                 release.set()
@@ -442,7 +444,7 @@ class Sessions(unittest.TestCase):
             # Even a new positive membership answer must not revive the old SSH key.
             with self.assertRaisesRegex(Rejected, '^service$'):
                 run_service(source, threading.Event(), notify, team=team, authorize=lambda *a, **k: lambda _: True,
-                            activate=lambda *_: True)
+                            activate=lambda *_: True, beat=beat)
             self.assertTrue(notices.empty())
             self.assertEqual(len(self.ids), 6)
         else:

@@ -72,12 +72,25 @@ def confirmed(response, computer):
 
 def activated(origin, token, computer, stop, *, connect=http.client.HTTPSConnection, timeout=12):
     """Return True only if the server confirmed this computer in time and stop is not set."""
+    return _exchange(origin, token, computer, stop, connect, timeout, None)
+
+
+def heartbeat(origin, token, computer, stop, sessions, *, connect=http.client.HTTPSConnection, timeout=1.8):
+    """One attempt, aggregate SSH activity only. No retries after activation."""
+    if type(sessions) is not int or not 0 <= sessions <= 3 or type(timeout) not in (int, float) or not 0 < timeout <= 2:
+        return False
+    return _exchange(origin, token, computer, stop, connect, timeout, sessions)
+
+
+def _exchange(origin, token, computer, stop, connect, timeout, sessions):
     began = time.monotonic()
     try:
         check_arguments(origin, token, computer, stop, connect, timeout)
     except Exception:
         return False
     deadline = began + timeout
+    path = PATH if sessions is None else '/v1/computer/heartbeat'
+    body = b'{}' if sessions is None else json.dumps({'sessions': sessions}, separators=(',', ':')).encode()
     headers = {'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'}
     abandoned = threading.Event()
     answers = []
@@ -92,13 +105,13 @@ def activated(origin, token, computer, stop, *, connect=http.client.HTTPSConnect
             connection.connect()
             if not live():
                 return False
-            connection.request('POST', PATH, body=b'{}', headers=headers)
+            connection.request('POST', path, body=body, headers=headers)
             with closing(connection.getresponse()) as response:
                 return None if response.status == 401 else confirmed(response, computer)
 
     def work():
         try:
-            for attempt in range(ATTEMPTS):
+            for attempt in range(ATTEMPTS if sessions is None else 1):
                 if attempt and stop.wait(PAUSE):
                     return
                 if not live():

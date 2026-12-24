@@ -67,6 +67,23 @@ class Activation(unittest.TestCase):
                 case.closed.set()
         return Fake()
 
+    def test_aggregate_heartbeat_never_retries(self):
+        def beat(n, **options):
+            return member_activation.heartbeat(ORIGIN, self.token, self.computer, self.stop, n,
+                                               connect=self.connection, **options)
+        for n in (True, None, -1, 4, '3', 1.0):
+            self.assertIs(beat(n), False)
+        self.assertIs(beat(1, timeout=3), False)
+        self.assertEqual(self.sent, [])
+        self.assertIs(beat(3), True)
+        self.assertEqual(self.sent[0][1:4], ('POST', '/v1/computer/heartbeat', b'{"sessions":3}'))
+        self.statuses = [401, 200]
+        self.assertIs(beat(0), False)
+        self.body = json.dumps(dict(self.fields, state='resuming')).encode()
+        self.assertIs(beat(1), False)
+        self.assertEqual(len(self.sent), 3)
+        self.assertEqual(self.stop.pauses, [])
+
     def test_exact_request_and_informative_fields(self):
         self.assertIs(self.ask(), True)
         self.assertEqual(self.sent, [('kybernos-dev-server.fly.dev', 'POST', '/v1/computer/ready', b'{}',

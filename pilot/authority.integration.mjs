@@ -47,6 +47,8 @@ test('one workspace removal cuts the corresponding live SSH session and refuses 
     const decisions = new Map()
     let checks = 0
     const activation = []
+    const activity = []
+    const storedCount = async () => (await db.pool.query('select sessions from product.computers where id=$1', [computer.id])).rows[0].sessions
     const api = createServer(async (req, res) => {
       try {
         if (req.method !== 'POST' || req.headers.authorization !== `Bearer ${machine}`) throw Error()
@@ -61,6 +63,12 @@ test('one workspace removal cuts the corresponding live SSH session and refuses 
           }
           const r = await h.call('POST', req.url, { bearer: machine, body })
           activation.push(r.status)
+          return res.writeHead(r.status, { 'content-type': r.headers.get('content-type') }).end(await r.text())
+        }
+        if (req.url === '/v1/computer/heartbeat') {
+          if (!/^\{"sessions":[0-3]\}$/.test(body) || activation.at(-1) !== 200) throw Error()
+          const r = await h.call('POST', req.url, { bearer: machine, body })
+          if (r.status === 200) activity.push(JSON.parse(body).sessions)
           return res.writeHead(r.status, { 'content-type': r.headers.get('content-type') }).end(await r.text())
         }
         if (req.url !== '/v1/computer/people/check') throw Error()
@@ -85,12 +93,16 @@ test('one workspace removal cuts the corresponding live SSH session and refuses 
       const first = await lines.next()
       assert.deepEqual(activation, [401, 200])
       assert.equal(first.value, 'connected', `SSH startup after ${checks} checks`)
+      assert.equal(activity.at(-1), 3)
+      assert.equal(await storedCount(), 3)
       assert.deepEqual(people.map(person => decisions.get(person)), [true, true, true])
       const start = performance.now()
       await call(owner, 'DELETE', `${ws}/members/${bob.id}`, 204)
       child.stdin.end('removed\n')
       assert.equal((await lines.next()).value, 'verified', `SSH withdrawal after ${checks} checks`)
       assert.equal((await done)[0], 0)
+      assert.equal(activity.at(-1), 2)
+      assert.equal(await storedCount(), 2)
       assert.deepEqual(people.map(person => decisions.get(person)), [true, false, true])
       console.info('SSH withdrawal and reconnect refusal in ms:', Math.ceil(performance.now() - start), 'total checks:', checks)
     } finally {

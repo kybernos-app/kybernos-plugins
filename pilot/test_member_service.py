@@ -31,6 +31,8 @@ class Guest(unittest.TestCase):
         self.source.public_host = self.source.computer + '.kim.dev.kybernos.dev'
         self.ssh_ok = self.watch_ok = True
         self.confirm = lambda: True
+        self.access.sessions = []
+        self.beat = lambda *_: True
 
     @contextmanager
     def team(self, members, image, keys, allowed, directory, *, gate, sessions, public_host):
@@ -53,19 +55,43 @@ class Guest(unittest.TestCase):
         finally:
             self.events.append('ssh closed')
 
-    def serve(self, callback=lambda message: None):
+    def serve(self, callback=lambda message: None, ticks=1):
         def activate(api, machine, computer, stop):
             self.events.append('activation')
             return self.confirm()
         def emit(message):
             self.events.append(message)
             callback(message)
-            if message == 'WATCHDOG=1':
+            if message == 'WATCHDOG=1' and self.events.count(message) == ticks:
                 self.stop.request(signal.SIGTERM, None)
         with patch('member_service.listening', self.ssh), patch('member_service.Registry') as registry:
             registry.return_value.load.return_value = dict.fromkeys('abc', b'fixture')
             run_service(self.source, self.stop, emit, team=self.team, interval=0.1, authorize=lambda *_, **kw: None,
-                        gateway=lambda *_: self.gateway, activate=activate)
+                        gateway=lambda *_: self.gateway, activate=activate, beat=self.beat)
+
+    def test_activity_is_periodic_and_changes_are_rate_limited(self):
+        reports = []
+        self.beat = lambda *args: reports.append(args[-1]) is None
+        def watch(message):
+            if message == 'WATCHDOG=1' and not self.access.sessions:
+                self.access.sessions.append(SimpleNamespace(person='a', stop=True, closing=False))
+        with patch('member_service.monotonic', side_effect=[0, 0.5, 1, 8, 9]):
+            self.serve(watch, ticks=5)
+        self.assertEqual(reports, [0, 1, 1])
+
+    def test_only_attached_sessions_count_and_failed_beat_stops_service(self):
+        counts = []
+        self.access.sessions = [SimpleNamespace(person=p, stop=s, closing=c) for p, s, c in
+                                [('a', True, False), ('b', None, False), ('c', True, True), ('d', True, False)]]
+        def beat(*args):
+            counts.append((args[-1], self.access.lock.locked()))
+            return False
+        self.beat = beat
+        with self.assertRaisesRegex(Rejected, '^service$'):
+            self.serve()
+        self.assertEqual(counts, [(1, False)])
+        self.assertIn('STOPPING=1', self.events)
+        self.assertNotIn('WATCHDOG=1', self.events)
 
     def test_activation_must_succeed_before_binding(self):
         for outcome in ('stop', 'withdrawal', 'error', False, None, 1):

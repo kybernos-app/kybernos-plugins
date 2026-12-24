@@ -11,9 +11,10 @@ Any failure, teardown included, raises member_linux.Rejected('service'), never t
 from contextlib import ExitStack
 from functools import partial
 from threading import Event, Lock
+from time import monotonic
 
 from member_access import serve_connection
-from member_activation import activated
+from member_activation import activated, heartbeat
 from member_authority import authority
 from member_gateway import GuestGate
 from member_linux import Rejected, require
@@ -27,10 +28,10 @@ PORT = 3080
 
 
 def run_service(b, stop, notify, *, team=linux_team, interval=1.0, authorize=authority, gateway=GuestGate,
-                activate=activated):
+                activate=activated, beat=heartbeat):
     """Block until stop is set, then return once everything is closed."""
     try:
-        _serve(b, stop, notify, team, interval, authorize, gateway, activate)
+        _serve(b, stop, notify, team, interval, authorize, gateway, activate, beat)
         return
     except Exception:
         pass
@@ -38,7 +39,7 @@ def run_service(b, stop, notify, *, team=linux_team, interval=1.0, authorize=aut
     raise Rejected(CODE)
 
 
-def _serve(b, stop, notify, team, interval, authorize, gateway, activate):
+def _serve(b, stop, notify, team, interval, authorize, gateway, activate, beat):
     require(type(interval) in (int, float) and 0 < interval <= 5, 'interval')
     if stop.is_set():
         return
@@ -109,12 +110,23 @@ def _serve(b, stop, notify, team, interval, authorize, gateway, activate):
                 check_ssh = stack.enter_context(listening(listener, host_key, access, attach,
                                                           serve=partial(serve_connection, watched=True)))
                 require(check_ssh() is True, 'ssh')
+                previous, sent = None, 0
                 while not stop.wait(interval):
                     # Losing one or two members must not disconnect the others.
                     verify(1)
                     require(check_ssh() is True, 'ssh')
                     if stop.is_set():
                         break
+                    with access.lock:
+                        count = sum(1 for s in access.sessions if not s.closing and s.stop is not None
+                                    and s.person in access.keys)
+                    now = monotonic()
+                    if previous is None or now - sent >= (1 if count != previous else 8):
+                        accepted = beat(api, machine, computer, stop, count)
+                        if stop.is_set():
+                            break
+                        require(accepted is True, 'heartbeat')
+                        previous, sent = count, now
                     notify('WATCHDOG=1')
             finally:
                 # Before the SSH listener closes. If this raises, the teardown still runs.
