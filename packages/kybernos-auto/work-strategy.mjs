@@ -38,10 +38,15 @@ function soloRequest (t) {
     /\b(?:no|avoid|without|don['’]t|sans|evite|pas de)\s+(?:(?:any|a|an|les?|la|un|une|aucune?)\s+)?(?:delegat\w*|delegu\w*|sub[- ]?agents?|sous[- ]?agents?|agents?|teams?|equipes?)\b/.test(t)
 }
 
+// Home as a fallback is not a veto on the user's separate Run on selection.
+function explicitlyHome (text) {
+  return /\b(?:no remote computers?|without (?:a )?remote computer|home only|local(?:ly)? only|no cloud|sans cloud|sans ordinateur distant|aucun ordinateur distant|uniquement en local|en local uniquement|sur (?:mon|ce) (?:mac|pc) uniquement)\b/.test(text.toLowerCase().replace(/\s+/g, ' '))
+}
+
 // A ceiling, never a tool grant. A long prompt or an expert label alone is not a heavy job.
 export function placement (text, sig) {
   const t = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
-  if (soloRequest(t)) return 'local'
+  if (soloRequest(t) || explicitlyHome(t)) return 'local'
   if (/\b(?:not|never|avoid|without|pas|jamais|evite|aucun|aucune|ni|interdit|key|cle|credentials|bearer|auth|ssh|identifiants?|attachments?|pieces? jointes?)\b|https?:|[a-z]:\\|[\w-]{32,}/.test(t)) return 'local'
   if (sig.sensible || ['medical', 'finance', 'legal'].includes(sig.field) || /\b(local\w*|home|offline|hors ligne|sur (?:mon|ce) (?:mac|pc)|private|prive\w*|confidenti\w*|secret\w*|password|token|api[_ -]?key|sans cloud|no cloud|do not|don't|ne pas|fichiers?|files?|repo|depot|workspace|localhost)\b|(?:^|\s)(?:@|~?\/|\.\.?\/)|\.env\b/.test(t)) return 'local'
   if (!/^(?:please |merci de )?(?:build|create|generate|render|simulate|compute|compile|cree|creer|genere|generer|produis|simule|calcule|developpe)\b/.test(t)) return 'local'
@@ -159,7 +164,7 @@ export function workStrategies (restricted = () => false) {
       return result.text
     }
   }
-  const begin = (agent, messages, text) => {
+  const begin = (agent, messages, text, userText = '') => {
     const state = states.get(agent)
     if (!state) return null
     if (!text) {
@@ -175,14 +180,15 @@ export function workStrategies (restricted = () => false) {
     return {
       publish (sig) {
         if (state.key !== key) return
-        const profile = workProfile(sig, text)
+        const homeOnly = explicitlyHome(userText)
+        const profile = workProfile(sig, text) || (homeOnly ? 'general' : null)
         if (!profile) return
         const parts = messages[0]?.content
         const textOnly = typeof parts === 'string' || (Array.isArray(parts) && parts.every(p => p.type === 'text'))
         const standalone = textOnly && messages.length === 1 && messages[0].source?.kind === 'user' && !restricted(text)
         const kind = standalone ? placement(text, sig) : 'local'
         const parallel = standalone && !sig.sensible && !['medical', 'finance', 'legal'].includes(sig.field) && independentWork(text)
-        state.plan = { profile, kind, parallel, wanted: requestedSkills(profile, text), mission: kind === 'local' ? undefined : text.trim(), complex: parallel || sig.level === 'expert' || ['development', 'creator', 'automation'].includes(profile) || text.length > 200 }
+        state.plan = { profile, kind, parallel, homeOnly, wanted: requestedSkills(profile, text), mission: kind === 'local' ? undefined : text.trim(), complex: parallel || sig.level === 'expert' || ['development', 'creator', 'automation'].includes(profile) || text.length > 200 }
       },
       wait (promise) { state.ready = promise }
     }
@@ -222,5 +228,7 @@ export function workStrategies (restricted = () => false) {
     if (!availableNames(agent, state.declared).has('cloud_computer_task')) return 'local'
     return candidate(plan, mode)
   }
-  return { context, begin, location, admitted, clearStatus, finish, status }
+  const deniesRemote = (agent, name) => ['computer_exec', 'computer_read', 'computer_write'].includes(name) &&
+    states.get(agent)?.plan?.homeOnly === true && status(agent) !== null
+  return { context, begin, location, admitted, clearStatus, finish, status, deniesRemote }
 }

@@ -788,7 +788,7 @@ export function createChatRouting (io) {
     } finally { enCours.delete(id) }
   }
 
-  const { begin: strategyFor, context: workContext, location: workLocation, admitted, status, clearStatus, finish } = workStrategies(text => {
+  const { begin: strategyFor, context: workContext, location: workLocation, admitted, status, clearStatus, finish, deniesRemote } = workStrategies(text => {
     const r = reglages()
     return r.privateAll || r.machinesSeul || r.zdrTout || r.europe || r.gratuitSeul || ['local', 'private', 'free'].includes(r.mode) ||
       (!!text && (lireDemande(text, { prives: r.privateList }).sensible || !!reglesApplicables(text, io.notesMemoire?.()?.regles, r.privateList)))
@@ -842,7 +842,7 @@ export function createChatRouting (io) {
       const text = texteDesMessages(human)
       let strategy
       try {
-        if (payload.step === 1 || human.length) strategy = strategyFor(agent, human, text)
+        if (payload.step === 1 || human.length) strategy = strategyFor(agent, human, text, texteDesMessages(human.filter(m => m.source?.kind === 'user')))
       } catch { /* A missing prompt service must not affect model routing. */ }
       if (strategy?.duplicate) { await strategy.ready; return next() }
       const advise = async (decision) => {
@@ -1566,7 +1566,7 @@ export function createChatRouting (io) {
 
   /** The model of this computer that reads the requests when nothing else was chosen, or null. */
   const lecteurIci = async () => (io.lecteurLocal ? io.lecteurLocal.reader() : null)
-  return { workContext, workLocation, workStatus, endWork, decide, selectTextModel, lecteurIci, reprendre, onPreStep, onRequestError, onStream, onLlmStream, reglages, armerDemo }
+  return { workContext, workLocation, workStatus, deniesRemote, endWork, decide, selectTextModel, lecteurIci, reprendre, onPreStep, onRequestError, onStream, onLlmStream, reglages, armerDemo }
 }
 
 /** Read a JSON object file, `{}` when absent or broken. */

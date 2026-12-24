@@ -388,6 +388,26 @@ console.log('work strategy independent from model selection')
     check('no dispatch before refresh ' + serial, where(t, mode, request) === 'local')
     return t.prompt()
   }
+  const beforeTool = hooks.get('tools/pre-execute')
+  const attempt = (name, agent = t) => beforeTool ? beforeTool({ name, agent }, async () => ({ kind: 'passed' })) : { kind: 'passed' }
+  for (const limit of ['No remote computers.', 'Home only.', 'Sans ordinateur distant.', 'Uniquement en local.', 'Sans cloud.']) {
+    const request = heavy + '. ' + limit
+    await enter(request, 'cloud')
+    check('explicit Home also blocks hosted task: ' + limit, where(t, 'cloud', request) === 'local')
+    for (const name of ['computer_exec', 'computer_read', 'computer_write']) {
+      check('explicit Home denies ' + name + ': ' + limit, (await attempt(name)).kind === 'deny')
+    }
+    check('stop, local reads and sibling stay independent', (await attempt('computer_stop')).kind === 'passed' && (await attempt('read')).kind === 'passed' && (await attempt('computer_exec', lead)).kind === 'passed')
+  }
+  await enter(heavy, 'cloud')
+  check('new unrestricted request defers to downstream policy', (await attempt('computer_exec')).kind === 'passed')
+  for (const [step, messages] of [[2, [{ ...msg('Home only.'), id: 'short-home', source: { kind: 'user' } }]], [3, []]]) {
+    t.prompt()
+    await w.chat.onPreStep({ agent: t, messages, turn: serial, step, modelSelection: t.sel }, async () => ({ kind: 'enter', messages }))
+    check('short Home instruction persists through step ' + step, t.prompt().includes('Execution: Home') && (await attempt('computer_write')).kind === 'deny' && (await attempt('computer_list')).kind === 'passed')
+  }
+  await enter(light, 'local')
+  check('Home by default does not veto Run on', (await attempt('computer_exec')).kind === 'passed')
   for (const [request, mode, expected] of [
     [heavy, 'local', 'local'], [heavy, 'hybrid', 'hybrid'], [heavy, 'cloud', 'cloud'],
     [light, 'hybrid', 'local'], [light, 'cloud', 'cloud'], ['Crée une application sur mon Mac', 'cloud', 'local'],
