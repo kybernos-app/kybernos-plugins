@@ -119,11 +119,15 @@ export function subscriptions ({ dir, status, run, agySupported, getAttachments 
       if (parse || direct) {
         signal?.throwIfAborted()
         resolve(provider, model)
-        const block = direct ?? parse(text)
-        if (block) {
-          yield { type: 'block-start', index, blockType: 'tool-call' }
-          yield { type: 'tool-call-delta', index, id: block.id, name: block.name, argumentsDelta: block.arguments }
-          yield { type: 'block-end', index, block }
+        const request = direct ?? parse(text)
+        if (request) {
+          for (const block of Array.isArray(request) ? request : [request]) {
+            signal?.throwIfAborted()
+            yield { type: 'block-start', index, blockType: 'tool-call' }
+            yield { type: 'tool-call-delta', index, id: block.id, name: block.name, argumentsDelta: block.arguments }
+            yield { type: 'block-end', index, block }
+            index++
+          }
           yield { type: 'finish', reason: { kind: 'tool-calls' } }
           return
         }
