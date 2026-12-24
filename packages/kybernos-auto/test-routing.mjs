@@ -335,6 +335,19 @@ console.log('work strategy independent from model selection')
   const review = 'Delegate an independent code review. No edits, no remote computers.'
   const revue = 'Délègue une revue indépendante du code sans modifier les fichiers.'
   lead.visible.push('list_subagent_models')
+  const namedReview = 'Délègue la revue complexe du code à Opus 5.6 Claude Max.'
+  for (const text of [namedReview, 'Délègue à Opus 5.6 Claude Max une revue complexe du code.', 'Delegate a complex code review to Opus 5.6 Claude Max.']) {
+    const hint = await advise(text)
+    check('explicit complex review checks the requested subscription: ' + text, hint.includes('Execution: Home') && hint.includes('Orchestrator:') && hint.includes('list_subagent_models') && hint.includes('verify the requested subscription') && !/Opus|Claude Max/.test(hint) && !lead.selects.length && !lead.sent.length)
+    for (const visible of [['subagent'], ['list_subagent_models'], []]) {
+      lead.visible = visible
+      check('missing review capability never suggests an alternate route: ' + visible, lead.prompt().includes('Do not dispatch') && !/Orchestrator:|list_subagent_models/.test(lead.prompt()))
+    }
+    lead.visible = ['subagent', 'cloud_computer_task', 'list_subagent_models']
+  }
+  for (const text of ['Explain how to delegate a complex code review to Opus 5.6 Claude Max.', namedReview + ' Sans sous-agent.', namedReview + ' Private records.', 'Délègue la revue complexe du code à une autre équipe.']) {
+    check('no inferred subscription mandate: ' + text, !(await advise(text)).includes('verify the requested subscription'))
+  }
   for (const text of [review, revue, 'Please delegate an independent review of the tests without editing files.', 'Délègue une revue indépendante des tests, sans ordinateur distant.']) {
     const hint = await advise(text)
     check('read-only review retains local coordination: ' + text, hint.includes('Execution: Home') && hint.includes('Orchestrator:') && hint.includes('list_subagent_models') && !lead.selects.length && !lead.sent.length)
@@ -577,7 +590,7 @@ console.log('work strategy independent from model selection')
     await w.chat.onPreStep({ agent: t, messages, turn: serial, step: follow, modelSelection: t.sel }, async () => ({ kind, messages }))
     return t.prompt()
   }
-  for (const [text, source] of [['Ajoute les tests.'], ['Tu peux déléguer.', 'connector'], ['Use the remote computer.', 'connector'], ['Explain why I said “You may delegate.”'], [heavy]]) {
+  for (const [text, source] of [['Ajoute les tests.'], [namedReview], ['Tu peux déléguer.', 'connector'], ['Use the remote computer.', 'connector'], ['Explain why I said “You may delegate.”'], [heavy]]) {
     const advice = await amend(text, source)
     check('retain solo advice: ' + text, advice.includes('Work alone.'))
     check('retain both limits: ' + text, advice.includes('Execution: Home') && where(t, 'cloud', text) === 'local' && (await attempt('computer_exec')).kind === 'deny' && (await attempt('subagent')).kind === 'deny')

@@ -250,6 +250,13 @@ for (const limit of ['Ne délègue surtout pas.', 'N’utilise jamais les sous-a
   assert.match(await start('Build a small calculator app. ' + limit), /Work alone/)
   assert.match(JSON.stringify(await dispatch('subagent')), /prohibited delegation/)
 }
+const hideDiscovery = agent.ctx.tools.restrict({ deny: ['list_subagent_models'] })
+const reviewRequest = 'Délègue la revue complexe du code à Opus 5.6 Claude Max.'
+const unavailable = await start(reviewRequest)
+assert.match(unavailable, /Do not dispatch/)
+assert.doesNotMatch(unavailable, /Orchestrator:|list_subagent_models|Opus/)
+assert.doesNotMatch(await start(reviewRequest, { kind: 'connector' }), /Do not dispatch|Orchestrator:/)
+hideDiscovery()
 const revokeCreation = agent.ctx.tools.restrict({ deny: ['create_goal'] })
 await start('Enable Goal Tools')
 assert.ok(!names().includes('create_goal'))

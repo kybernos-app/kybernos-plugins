@@ -112,6 +112,14 @@ function matchCatalog (agent, messages, wanted) {
     !messages.some(m => m.source?.kind === 'skill-invocation' && m.source.name === name))
 }
 
+// A named review is a separate assignment, not permission to change the lead,
+// override an earlier solo instruction or assume the named subscription exists.
+function subscriptionReview (instruction) {
+  return /^delegue (?:une|la) revue complexe du code a opus 5\.6 claude max[.!]?$/.test(instruction) ||
+    /^delegue a opus 5\.6 claude max (?:une|la) revue complexe du code[.!]?$/.test(instruction) ||
+    /^(?:please )?delegate (?:a|the) complex code review to opus 5\.6 claude max[.!]?$/.test(instruction)
+}
+
 function independentWork (text) {
   const t = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
   if (soloRequest(t)) return false
@@ -174,7 +182,10 @@ function render (agent, plan, mode, declared) {
       if (plan.command === 'update_goal' && names.has('update_goal')) lines.push('Only for an explicit authorized edit, use update_goal with the current Goal ID and revision. Verify with get_goal. Never resume implicitly.')
     }
     if (plan.linked) lines.push('Record the verified Goal ID and revision on the matching tasks only after reading back the requested Goal change. If either operation fails, report what was saved and what remains; do not claim both succeeded.')
-    if (mode === 'local' && plan.parallel && names.has('subagent')) {
+    if (plan.subscriptionReview && !(names.has('subagent') && names.has('list_subagent_models'))) {
+      lines.push('Do not dispatch. Report that the requested reviewer route cannot be verified or used. Do not substitute another worker or API.')
+    } else if (mode === 'local' && plan.parallel && names.has('subagent')) {
+      if (plan.subscriptionReview) lines.push('Before dispatch, verify the requested subscription separately from model availability. If either the subscription or the exact authorized route is unconfirmed, stop and report it. Never fall back to another worker, model or API.')
       lines.push('Orchestrator: coordinate here. Only if authorized and no team or worker is assigned, use subagent for independent work after confirming shared dependencies. Give each executor a goal, exclusive scope and acceptance test. Require evidence or blockers, no further delegation or relocation. Verify results before integrating.')
       if (names.has('list_subagent_models')) lines.push('For complex delegated work with a user-approved model preference, use list_subagent_models to check providers then models. Pass the exact authorized provider and model to subagent only for the matching child. Never infer a subscription from a model name. If a required route is unavailable, report it; do not substitute a paid API. Keep the default route for routine work and leave the lead unchanged.')
     }
@@ -244,14 +255,15 @@ export function workStrategies (restricted = () => false) {
           state.plan = { command, linked, profile: 'general', kind: 'local', parallel: false, homeOnly, noDelegation, wanted: [], complex: true }
           return
         }
-        const profile = workProfile(sig, text) || (homeOnly || noDelegation || prior ? 'general' : null)
+        const namedReview = direct && !noDelegation && subscriptionReview(instruction)
+        const profile = workProfile(sig, text) || (namedReview ? 'development' : homeOnly || noDelegation || prior ? 'general' : null)
         if (!profile) return
         const parts = messages[0]?.content
         const textOnly = typeof parts === 'string' || (Array.isArray(parts) && parts.every(p => p.type === 'text'))
         const standalone = textOnly && messages.length === 1 && messages[0].source?.kind === 'user' && !restricted(text)
         const kind = standalone && !homeOnly && !noDelegation ? placement(text, sig) : 'local'
-        const parallel = standalone && !noDelegation && !sig.sensible && !['medical', 'finance', 'legal'].includes(sig.field) && independentWork(text)
-        state.plan = { profile, kind, parallel, homeOnly, noDelegation, wanted: requestedSkills(profile, text), mission: kind === 'local' ? undefined : text.trim(), complex: parallel || sig.level === 'expert' || ['development', 'creator', 'automation'].includes(profile) || text.length > 200 }
+        const parallel = standalone && !noDelegation && !sig.sensible && !['medical', 'finance', 'legal'].includes(sig.field) && (namedReview || independentWork(text))
+        state.plan = { profile, kind, parallel, subscriptionReview: parallel && namedReview, homeOnly, noDelegation, wanted: requestedSkills(profile, text), mission: kind === 'local' ? undefined : text.trim(), complex: parallel || sig.level === 'expert' || ['development', 'creator', 'automation'].includes(profile) || text.length > 200 }
       },
       wait (promise) { state.ready = promise }
     }
