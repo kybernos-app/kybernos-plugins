@@ -114,11 +114,9 @@ function render (agent, plan, mode, declared) {
 
 export function workStrategies (restricted = () => false) {
   const states = new WeakMap()
-  const location = (agent, mode, mission) => {
-    const plan = states.get(agent)?.plan
+  const candidate = (plan, mode) => {
     const kind = plan?.kind
     if (!kind || kind === 'local' || !['hybrid', 'cloud'].includes(mode) || restricted(plan.mission)) return 'local'
-    if (mission !== undefined && mission !== plan.mission) return 'local'
     return mode === 'hybrid' && kind !== 'heavy' ? 'local' : mode
   }
   // DSH assembles sections BEFORE pre-step but refreshes registered contexts after it.
@@ -133,7 +131,7 @@ export function workStrategies (restricted = () => false) {
       const plan = state.plan
       if (!plan) return ''
       let mode = 'local'
-      try { mode = location(agent, agent.ctx.bail(agent.ctx, 'kybernos/computer-mode')?.(agent)) } catch { /* No verified choice. */ }
+      try { mode = candidate(plan, agent.ctx.bail(agent.ctx, 'kybernos/computer-mode')?.(agent)) } catch { /* No verified choice. */ }
       const result = render(agent, plan, mode, state.declared)
       if (state.pending) {
         state.summary = { turn: state.pending, profile: plan.profile, location: result.location, state: 'planned' }
@@ -196,6 +194,12 @@ export function workStrategies (restricted = () => false) {
   const status = agent => {
     const state = states.get(agent)
     return state?.summary && !state.signal?.aborted && agent.status === 'running' ? { ...state.summary } : null
+  }
+  // Dispatch may narrow the admitted route, never replace it between steps.
+  const location = (agent, mode, mission) => {
+    const plan = states.get(agent)?.plan
+    if (!mission || mission !== plan?.mission || status(agent)?.location !== mode) return 'local'
+    return candidate(plan, mode)
   }
   return { context, begin, location, admitted, clearStatus, finish, status }
 }

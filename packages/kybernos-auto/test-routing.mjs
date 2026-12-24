@@ -328,22 +328,39 @@ console.log('work strategy independent from model selection')
   const heavy = 'Build a Monte Carlo simulation with 1000000 iterations'
   const light = 'Build a dashboard'
   let serial = 0
+  t.status = 'running'
+  t.prompt = () => w.chat.workContext.text({ scope: t, agent: t })
+  const enter = async (request, mode) => {
+    ceiling = mode
+    t.prompt()
+    const messages = [{ ...msg(request), source: { kind: 'user' }, id: 'where' + ++serial }]
+    await w.chat.onPreStep({ agent: t, messages, turn: serial, step: 1, modelSelection: t.sel }, async () => ({ kind: 'enter', messages }))
+    check('no dispatch before refresh ' + serial, where(t, mode, request) === 'local')
+    return t.prompt()
+  }
   for (const [request, mode, expected] of [
     [heavy, 'local', 'local'], [heavy, 'hybrid', 'hybrid'], [heavy, 'cloud', 'cloud'],
     [light, 'hybrid', 'local'], [light, 'cloud', 'cloud'], ['Crée une application sur mon Mac', 'cloud', 'local'],
     ['Build a dashboard for this private repo', 'cloud', 'local'], ['Explain this simulation', 'cloud', 'local'],
     ['Build a dashboard with my IBAN', 'cloud', 'local'], [heavy, 'other', 'local']
   ]) {
-    ceiling = mode
-    await step(w, t, [{ ...msg(request), source: { kind: 'user' }, id: 'where' + ++serial }])
-    check('manual placement: ' + request + ' / ' + mode, where(t, mode, request) === expected && !t.selects.length, t.prompt())
+    const prompt = await enter(request, mode)
+    check('manual placement: ' + request + ' / ' + mode, where(t, mode, request) === expected && !t.selects.length, prompt)
     if (expected !== 'local') check('admission names the selected location', t.prompt().toLowerCase().includes('execution: ' + expected))
+  }
+  for (const [from, to] of [['local', 'cloud'], ['hybrid', 'cloud'], ['cloud', 'hybrid']]) {
+    await enter(heavy, from)
+    ceiling = to
+    t.prompt()
+    check('no mid-step switch ' + from + ' to ' + to, where(t, to, heavy) === 'local')
+    await enter(heavy, to)
+    check('new admission permits ' + to, where(t, to, heavy) === to)
   }
   check('a light or sensitive replacement cannot use a heavy hybrid decision', [light, heavy + ' with password', heavy + ' from this repo'].every(x => where(t, 'hybrid', x) === 'local'))
   check('a sibling agent cannot inherit authorization', where({}, 'cloud', heavy) === 'local')
   check('a different heavy job cannot reuse the decision', where(t, 'hybrid', heavy + ' and build another application') === 'local')
   w.reg.routingPrivateAll = true
-  check('privacy revocation after admission blocks dispatch', where(t, 'cloud', heavy) === 'local')
+  check('privacy revocation after admission blocks dispatch', where(t, 'hybrid', heavy) === 'local')
 }
 
 console.log('standalone Kaby text requests')
@@ -818,7 +835,11 @@ console.log('the routes')
     }
     const a = await run('one', 7, 'Build an app named NEVER_COPY', true)
     const b = await run('two', 8, 'Build an app named PRIVATE_MARKER', false)
-    await run('reject', 9, 'Build an app', true, 'reject')
+    const rejected = await run('reject', 9, 'Build an app', true, 'reject')
+    const cancel = await run('cancel', 10, 'Build an app', true)
+    check('missing tool prevents dispatch', live.chat.workLocation(b, 'cloud', 'Build an app named PRIVATE_MARKER') === 'local')
+    check('rejection prevents dispatch', live.chat.workLocation(rejected, 'cloud', 'Build an app') === 'local')
+    check('active dispatch before cancellation', live.chat.workLocation(cancel, 'cloud', 'Build an app') === 'cloud')
     check('status: only planned constants, no mission or routing history', JSON.stringify(await get('one')) === JSON.stringify({ work: { turn: 7, profile: 'development', location: 'cloud', state: 'planned' } }), await get('one'))
     check('status: unavailable tool means Home', (await get('two')).work?.location === 'local')
     check('status: unknown, rejected and invalid view stay empty', (await get('unknown')).work === null && (await get('reject')).work === null && (await get('one', 'bad')).work === null)
@@ -833,6 +854,7 @@ console.log('the routes')
     check('status: idle agent has no label', (await get('two')).work === null)
     b.status = 'running'
     controller.abort()
+    check('cancellation prevents dispatch', live.chat.workLocation(cancel, 'cloud', 'Build an app') === 'local')
     check('status: cancellation immediately hides the plan', (await get('two')).work === null)
   }
   const page = await call('/kybernos-auto/routing', 'GET')
