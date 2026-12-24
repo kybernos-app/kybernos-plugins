@@ -53,8 +53,9 @@ function explicitlyHome (text) {
 function planningCommand (t) {
   const command = /^(?:please |merci de )?(create|start|cree|creer|edit|update|modify|modifie|modifier|actualise|mets a jour|mettre a jour) (?:(?:a|an|the|my|un|une|le|la|mon|ma) |l['’])?(goal|objectif|timeline)(?=$|\s*[:.,!]| (?:to|for|and|pour|afin de|et|avec) )/.exec(t)
   if (!command) return null
-  if (command[2] === 'timeline') return 'timeline'
-  return ['create', 'start', 'cree', 'creer'].includes(command[1]) ? 'create_goal' : 'update_goal'
+  const create = ['create', 'start', 'cree', 'creer'].includes(command[1])
+  if (command[2] === 'timeline') return create ? 'create_timeline' : 'update_timeline'
+  return create ? 'create_goal' : 'update_goal'
 }
 
 // A ceiling, never a tool grant. A long prompt or an expert label alone is not a heavy job.
@@ -131,14 +132,20 @@ function render (agent, plan, mode, declared) {
   else if (mode === 'hybrid') lines.push('Execution: Hybrid. Orchestrate here. Only a self-contained heavy computation may go to cloud_computer_task.')
   else if (mode === 'cloud') lines.push('Execution: Cloud. Use cloud_computer_task only for the authorized self-contained deliverable.')
   if (mode !== 'local' && names.has('cloud_computer_task')) lines.push('Only the complete original request as mission, verbatim, without extra context, files or teams. If not standalone, stay Home. Report the actual location only after confirmation.')
-  if (available.length) lines.push(`Relevant tools: ${available.join(', ')}. Check matching skills and connected accounts when needed.`)
+  if (!plan.command && available.length) lines.push(`Relevant tools: ${available.join(', ')}. Check matching skills and connected accounts when needed.`)
   if (names.has('skill') && plan.matches?.length) lines.push(`Matching catalog skills: ${plan.matches.join(', ')}. Follow the catalog and consent rules; never reload an invoked skill.`)
   if (plan.noDelegation) lines.push('Work alone. Do not start or message agents, run workflows or hand off this task. Respect the selected model, location, privacy and approval limits. This grants no spending or access.')
   else lines.push('Keep the chosen team, worker, execution location, model, privacy and approval limits. This grants no spending or access.')
   if (plan.complex) {
-    if (['timeline_tree', 'timeline_tasks'].every(name => names.has(name))) {
-      lines.push('For multi-step work, reuse the relevant Timeline or start one if none exists.')
-      lines.push(plan.noDelegation ? 'Save stable task IDs before starting work.' : 'Save stable task IDs before delegation; include tree and task IDs in each assignment.')
+    const updateOnly = plan.command === 'update_timeline'
+    if (updateOnly && !(names.has('timeline_read') && names.has('timeline_tasks'))) {
+      lines.push('Report that the existing Timeline cannot be safely read and updated. Do not start a replacement.')
+    } else if (updateOnly || (names.has('timeline_tree') && names.has('timeline_tasks'))) {
+      if (updateOnly) lines.push('Update the existing Timeline only. If missing or ambiguous, ask which tree to use. Never create a replacement. Pass the verified tree ID to timeline_tasks, retain stable task IDs and include a change note.')
+      else {
+        lines.push('For multi-step work, reuse the relevant Timeline or start one if none exists.')
+        lines.push(plan.noDelegation || plan.command ? 'Save stable task IDs before starting work.' : 'Save stable task IDs before delegation; include tree and task IDs in each assignment.')
+      }
       lines.push('Record the actual executor and applicable worktree, then patch the same tasks with verified revisions, evidence or blockers. Preserve completed work.')
       if (names.has('timeline_read')) lines.push('Use timeline_read to check the tree before changes and verify saved results.')
       if (names.has('timeline_pull')) lines.push('Use timeline_pull before closing; continue eligible work and respect pauses.')
