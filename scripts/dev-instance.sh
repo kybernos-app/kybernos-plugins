@@ -39,11 +39,8 @@ case "${1:-}" in
     ;;
   open)
     running || { echo "stopped: start it first (scripts/dev-instance.sh start)" >&2; exit 1; }
-    # The address carries a sign-in token: it goes to the browser and is never printed.
-    url="$(grep -Eo "http://127\.0\.0\.1:[0-9]+/\?token=[A-Za-z0-9_.~-]+" "$KB_SANDBOX_ROOT/sandbox.log" | tail -n 1 || true)"
-    [ -n "$url" ] || { echo "no sign-in address in the log: restart it (scripts/dev-instance.sh stop, then start)" >&2; exit 1; }
-    if command -v open >/dev/null 2>&1; then open "$url"; else xdg-open "$url"; fi
-    echo "opened in the browser"
+    # Never send a sandbox session to the system browser or pass its token in argv.
+    exec python3 -E -B "$HERE/sandbox/isolated_browser.py" "$KB_SANDBOX_ROOT"
     ;;
   *) echo "usage: scripts/dev-instance.sh start | open | status | stop | refresh" >&2; exit 64 ;;
 esac
