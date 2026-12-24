@@ -802,6 +802,49 @@ h2 {
   overflow-wrap: anywhere;
 }
 
+/* ── The links from a project to its tasks, its customer and their projects, then the sheets they open ── */
+:where([data-project-view]) .prjnav-link {
+  display: inline-block;
+  max-width: 100%;
+  padding: 2px 0;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 3px;
+  /* the header stays over the top of the page */
+  scroll-margin: 72px 0 12px;
+}
+
+:where([data-project-view]) .prjnav-link:hover {
+  color: var(--blue);
+  text-decoration-color: currentColor;
+}
+
+/* a change is under way: the name stays readable, but leads nowhere */
+:where([data-project-view]) .prjnav-link[aria-disabled='true'] {
+  color: inherit;
+  text-decoration: none;
+  cursor: default;
+}
+
+.related .what .prjnav-link {
+  margin-top: -2px;
+}
+
+.prjnav-detail .facts {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.prjnav-detail .box {
+  flex: 1 1 200px;
+}
+
+.prjnav-detail .box[data-field='title'],
+.prjnav-detail .box[data-field='customer'] {
+  flex-basis: 100%;
+}
+
 /* ── Who is assigned: the person and the button, then the choice and its preview ── */
 .prjas-grow {
   flex: 1 1 260px;
@@ -1388,6 +1431,14 @@ h2 {
 
   .related li {
     flex-wrap: wrap;
+  }
+
+  :where([data-project-view]) .prjnav-link {
+    padding: 6px 0;
+  }
+
+  .related .what .prjnav-link {
+    margin-top: -6px;
   }
 
   :where([data-project-view]) .empty {

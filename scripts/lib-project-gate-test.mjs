@@ -42,8 +42,10 @@ export async function projectLab (enabled = true, withAssignments = false, withE
     const grants = [{ object: 'project', do: ['read'], fields: { budget: 'hidden', currency: 'hidden' } }]
     if (hideDue) grants.push({ object: 'project_task', do: ['read'], fields: { due_date: 'hidden' } })
     ok(store.setProfiles([{ id: 'reader', label: 'Reader', grants }], 'test'))
+    const contacts = withCustomers ? ['Studio Azur', 'Maison Alba', 'Maison Alba', 'Not listed'].map(name => ok(store.create('contact', { name }, 'test')).record.id) : []
     for (const [title, status, health, progress, budget] of [['Atelier Horizon', 'in_progress', 'at_risk', 42, 17293], ['Portail partenaires', 'planned', 'on_track', 0, 900], ['Identité visuelle', 'done', 'on_track', 100, 3200]]) {
-      const project = ok(store.create('project', { title, status, health, progress, budget, currency: 'EUR', ...(calendar ? { end_date: '2028-02-14' } : {}) }, 'test')).record.id
+      const link = calendar && withCustomers ? { customer: contacts[status === 'done' ? 2 : 1] } : {}
+      const project = ok(store.create('project', { title, status, health, progress, budget, currency: 'EUR', ...link, ...(calendar ? { end_date: '2028-02-14' } : {}) }, 'test')).record.id
       if (calendar) {
         const dates = status === 'in_progress' ? [['Validation <test>', '2028-02-29'], ['Livraison', '2028-03-01'], ['Cadrage', '2028-02-01'], ['À planifier', null]]
           : status === 'planned' ? [['Atelier client', '2028-02-29'], ['Préparation', '2028-02-09']] : []
@@ -53,7 +55,6 @@ export async function projectLab (enabled = true, withAssignments = false, withE
       ok(store.create('project_task', { title: 'Revue du dossier', project, status: status === 'done' ? 'done' : 'todo', due_date: '2027-01-21' }, 'test'))
     }
     if (propose) ok(store.create('project', { title: 'Studio Atlas', status: 'planned', health: 'at_risk', progress: 5, budget: 24000, currency: 'EUR' }, 'test'))
-    const contacts = withCustomers ? ['Studio Azur', 'Maison Alba', 'Maison Alba', 'Not listed'].map(name => ok(store.create('contact', { name }, 'test')).record.id) : []
     if (withRules) {
       const rule = (id, event, field, value, message, object = 'project') => ({ id, object, event, action: event.startsWith('before') ? 'block' : 'hint', when: { field, op: 'eq', value }, message })
       ok(store.replaceRules('project', [

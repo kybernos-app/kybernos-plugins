@@ -22,6 +22,23 @@ async function session (lab, role, endpoint = path) {
 
 const editPath = '/kybernos-db/project-edit'
 
+test('Linked navigation uses distinct customer identities and cannot reveal contacts to a task reader', unix, async t => {
+  const lab = await projectLab(true, false, true, true, false, null, { calendar: true, hideDue: true }); t.after(lab.close)
+  const owner = await session(lab, 'owner'), reader = await session(lab, 'reader')
+  const { customers, projects } = await owner.read()
+  const twins = customers.filter(c => c.name === 'Maison Alba')
+  assert.equal(twins.length, 2)
+  assert.deepEqual(twins.map(c => projects.filter(p => p.values.customer === c.id).length).sort(), [1, 2])
+  const limited = await reader.read()
+  assert.ok(limited.tasks.length && limited.tasks.every(r => limited.projects.some(p => p.id === r.values.project)))
+  assert.ok(limited.projects.every(p => !Object.hasOwn(p.values, 'customer')))
+  assert.ok(twins.every(c => !JSON.stringify(limited).includes(c.id)))
+  assert.doesNotMatch(JSON.stringify(limited), /Maison Alba|Studio Azur|Not listed/)
+  lab.access.visible = false
+  assert.doesNotMatch(JSON.stringify(await owner.read()), /Maison Alba|Studio Azur|Not listed/)
+  assert.ok(lab.unchanged())
+})
+
 test('Task deadlines are distinct from hidden fields and project end dates through Gate', unix, async t => {
   const lab = await projectLab(true, false, true, false, false, null, { calendar: true, hideDue: true }); t.after(lab.close)
   const owner = await (await session(lab, 'owner')).read()

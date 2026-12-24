@@ -258,6 +258,12 @@ def check(p, command, initial, role, shot):
     assert body.index('Studio Atlas') < body.index('Atelier Horizon') and 'Portail partenaires' not in body
     shot('reopened')
     assert not p.locator('.prjmg-open').count()
+    p.get_by_text('Atelier Horizon', exact=True).first.click()
+    p.click('.prjnav-task')
+    assert 'Revue du dossier' in p.inner_text('body')
+    p.click('#back'); p.click('#back')
+    assert p.get_attribute('.prjsv-view', 'data-prjsv-id') == key
+    assert 'Atelier Horizon' in p.inner_text('.prjsv-view button:focus')
     command('revoke'); p.reload(); p.wait_for_selector('body[data-phase=forbidden]')
     p.wait_for_function("!document.body.innerText.includes('Studio Atlas')")
     assert command('state') == saved

@@ -73,6 +73,12 @@ The calendar is a local presentation of loaded tasks of matching projects, not a
 
 Run `python3 scripts/recette/project-calendar.py` with Playwright and installed Chrome. The optional argument is an untracked screenshot directory. Boundary dates and partial responses are browser fixtures; the reader's hidden deadline and the owner's revoked access go through Gate.
 
+## Linked details
+
+Task details and the customer overview are local projections of the last successful read. They do not query Contacts or grant access to another table. Resolve a task only under its received parent, and a customer only through the supplied `{id,name}` list. Join by ID, never by display name. Projects linked to the same customer can be outside the current search or saved view, but never outside the authorized response. A partial response is not a complete customer history. As with other loaded fields, permission changes take effect on reread, not through a live subscription.
+
+Run `python3 scripts/recette/project-calendar.py` for homonyms, hidden dates, keyboard return, pending edits and revoked access, and `python3 scripts/recette/project-views.py` for the return to a saved view. Neither script needs an external model.
+
 ## Personal favorites and opening view
 
 Optional `projectRead.preferences` needs `space`, `isPublished`, `lookupGrant` and `store`. Use `projectPreferenceStore(sql)` from `modules/project-preferences.mjs` with a dedicated synchronous SQLite connection under host control. Keep the file private, outside business snapshots, published data and served directories. The host owns permissions, retention, backups and closing the connection. Do not reuse person identifiers. No store or grant is inferred. An exact synchronous grant `{db,space,id,kind,role,status:'active',preferences:true}` must match the independent read policy. This gives no right to change business data, edit shared views or invoke AI. A reader can opt into a personal preference without a business write grant.

@@ -9,6 +9,7 @@
 // When it comes with `management`, the person may also rename it, duplicate it, or pin it in the shared bar of Tables, previewed then confirmed the same way. It is never deleted here, and never becomes the default.
 // With `preferences`, the person may mark projects as favorites and choose what the page shows first, for themselves only (POST /kybernos-db/project-preferences). Such a choice is saved at once, without a preview: it changes no project and no view.
 // The calendar places the tasks of the projects listed on their due date, a civil day that no time zone moves. It is offered only when that field was received, and never uses the dates of a project.
+// From an open project, a task and a customer whose name the person may see open as read-only sheets, made only of what was already received. The way back lives in memory, never in the address, and is forgotten at each reading.
 //
 // A field absent from a record is a field the person may not see or that has no value: its label is not shown either. No total and no cost is computed, and no currency is assumed.
 // The data lives in memory only, and is dropped before each reload, on any refusal and when the page is left. Every value reaches the page as a text node.
@@ -205,6 +206,13 @@ const TEXT = {
       },
       unknown: ['Result unknown', 'No clear answer came back: your choice may have been saved. The page was read again, check it before you start over.'],
     },
+    nav: {
+      kinds: { task: 'Task', project: 'Project', customer: 'Customer' },
+      back: { project: (name) => `Back to project: ${name}`, customer: (name) => `Back to customer: ${name}` },
+      projects: 'Linked projects',
+      partial: 'The answer is incomplete: other projects of this customer may be missing.',
+      held: 'Finish or cancel the change under way before opening another page.',
+    },
     errors: {
       forbidden: ['Access denied', 'Your session does not give access to projects. Check that you are signed in.'],
       unavailable: ['Projects unavailable', 'The project base is not available right now.'],
@@ -345,6 +353,13 @@ const TEXT = {
       },
       unknown: ['Résultat inconnu', 'Aucune réponse claire n’est revenue : ton choix a peut-être été enregistré. La page a été relue, vérifie-le avant de recommencer.'],
     },
+    nav: {
+      kinds: { task: 'Tâche', project: 'Projet', customer: 'Client' },
+      back: { project: (name) => `Retour au projet : ${name}`, customer: (name) => `Retour au client : ${name}` },
+      projects: 'Projets liés',
+      partial: 'La réponse est incomplète : d’autres projets de ce client peuvent manquer.',
+      held: 'Termine ou annule le changement en cours avant d’ouvrir une autre fiche.',
+    },
     errors: {
       forbidden: ['Accès refusé', 'Ta session ne donne pas accès aux projets. Vérifie que tu es connecté.'],
       unavailable: ['Projets indisponibles', 'La base des projets n’est pas disponible pour le moment.'],
@@ -405,6 +420,10 @@ let mode = 'list'
 let month = null
 /** The id of the task the open project was reached from, in the calendar, or null. */
 let origin = null
+/** The sheet open over the project, `{ kind, id }` where `kind` is 'task' or 'customer', or null for the project itself. */
+let sheet = null
+/** The places left on the way here, `{ selected, origin, sheet }`, the oldest first. None is there twice, so it holds three at most: a project, its customer, another of their projects. */
+let trail = []
 /** The value chosen for each of FILTERS and the `sort`, one of SORTS, empty when nothing is chosen, and whether only the `favorites` are listed. */
 let filters = noFilters()
 /** Whether the startup view was applied, or there was none: it is only for the first projects received after the page is opened. */
@@ -528,6 +547,9 @@ function drop () {
   saving = null
   data = null
   shown = null
+  // the open project may still be there after the next reading: the way that led to it is not kept
+  sheet = null
+  trail = []
 }
 
 function noFilters () {
@@ -1363,11 +1385,15 @@ function open (id, task = null) {
   line?.focus()
 }
 
+/** One level up: the place left last, or the list. */
 function close () {
-  if (isSaving()) return
+  if (isLinkHeld()) {
+    ui.live.textContent = t.nav.held
+    return
+  }
+  if (trail.length > 0) return stepBack()
   const id = selected
   const task = origin
-  letGo()
   flash = null
   selected = null
   origin = null
@@ -1376,6 +1402,56 @@ function close () {
   const row = [...ui.content.querySelectorAll('[data-id]')].find((r) => r.dataset.id === id)
   const target = (task === null ? null : taskNode(task)) ?? row?.querySelector('button') ?? ui.title
   target.focus()
+}
+
+// ── From a project to its tasks, its customer and their other projects ──
+
+const kindOf = (place) => place.sheet?.kind ?? 'project'
+const idOf = (place) => place.sheet?.id ?? place.selected
+const taskOf = (id) => data.tasks.find((task) => task.id === id)
+const nameOf = (place) => kindOf(place) === 'task' ? titleOf(taskOf(idOf(place))) : kindOf(place) === 'customer' ? customerName(idOf(place)) : parentTitle(idOf(place))
+/** A link never gives up what was typed, nor a preview or a request under way. */
+const isLinkHeld = () => change !== null || saving !== null
+
+function showPlace (place) {
+  flash = null
+  selected = place.selected
+  origin = place.origin
+  sheet = place.sheet
+  render()
+}
+
+/** Opens what a link leads to. A place already on the way is returned to instead of being added again. */
+function follow (kind, id, event) {
+  // the second click of a double click may land on a link of the page it has just opened
+  if (phase !== 'ready' || selected === null || event.detail > 1) return
+  if (isLinkHeld()) {
+    ui.live.textContent = t.nav.held
+    return
+  }
+  const known = trail.findIndex((place) => kindOf(place) === kind && idOf(place) === id)
+  const target = known !== -1 ? trail[known] : kind === 'project' ? { selected: id, origin: null, sheet: null } : { selected, origin, sheet: { kind, id } }
+  trail = known !== -1 ? trail.slice(0, known) : [...trail, { selected, origin, sheet }]
+  showPlace(target)
+  window.scrollTo(0, 0)
+  ui.title.focus({ preventScroll: true })
+}
+
+/** Back to the place left last, on the link that was followed there. */
+function stepBack () {
+  const left = { selected, sheet }
+  const place = trail.at(-1)
+  trail = trail.slice(0, -1)
+  showPlace(place)
+  const link = [...ui.content.querySelectorAll(`.prjnav-${kindOf(left)}`)].find((node) => node.dataset.prjnavId === idOf(left))
+  ;(link ?? ui.title).focus()
+}
+
+function linkNode (kind, id, label) {
+  // not `disabled`, which would dim the names and lose the focus
+  const node = el('button', { type: 'button', class: `prjnav-link prjnav-${kind}`, 'data-prjnav-id': id, 'aria-disabled': String(isLinkHeld()) }, el('bdi', null, label))
+  node.addEventListener('click', (event) => follow(kind, id, event))
+  return node
 }
 
 /** A task where it is shown: its button in the calendar, or its line in the open project. */
@@ -1928,7 +2004,7 @@ function taskItem (task) {
   if (!editable && !isBlank(values.assignee)) about.push(`${t.fields.assignee} : ${plain(values.assignee)}`)
   const lines = about.map((line) => el('small', null, lang === 'fr' ? line : line.replace(' : ', ': ')))
   if (editable) lines.push(el('small', null, t.assign.fields.assignee), assignNode(task, 'assignee'))
-  const what = el('div', { class: editable ? 'what prjas-grow' : 'what' }, icon('task'), el('div', editable ? { class: 'prjas-grow' } : null, titleOf(task), ...lines))
+  const what = el('div', { class: editable ? 'what prjas-grow' : 'what' }, icon('task'), el('div', editable ? { class: 'prjas-grow' } : null, linkNode('task', task.id, titleOf(task)), ...lines))
   const status = isBlank(values.status) ? [] : [tag(values.status)]
   const opener = editOpener('project_task', 'update', task)
   return el('li', attributes, what, ...(opener.length ? [el('div', { class: 'prjed-side' }, ...status, ...opener)] : status))
@@ -1962,8 +2038,12 @@ function starNode (project) {
 }
 
 function detailView (project) {
-  const labelOf = (key) => key === 'customer' && !isBlank(customerName(project.values.customer)) ? t.edit.fields.customer : t.fields[key]
-  const pair = (key, className, big) => el('div', { class: className, 'data-field': key }, el('dt', null, labelOf(key)), el('dd', big ? { class: 'big' } : null, valueNode(project, key)))
+  const { customer } = project.values
+  // without a name the person may see, the id stands alone and leads nowhere
+  const isNamedCustomer = (key) => key === 'customer' && !isBlank(customerName(customer))
+  const labelOf = (key) => isNamedCustomer(key) ? t.edit.fields.customer : t.fields[key]
+  const nodeOf = (key) => isNamedCustomer(key) ? el('span', { class: 'prjas-person' }, linkNode('customer', customer, customerName(customer)), el('small', null, customer)) : valueNode(project, key)
+  const pair = (key, className, big) => el('div', { class: className, 'data-field': key }, el('dt', null, labelOf(key)), el('dd', big ? { class: 'big' } : null, nodeOf(key)))
   const facts = FACTS.filter((key) => shows(project, key)).map((key) => pair(key, 'box', key === 'budget' || key.endsWith('_date')))
   const assigned = (key) => el('div', { class: 'chunk', 'data-field': key }, el('dt', null, t.assign.fields[key]), el('dd', null, assignNode(project, key)))
   const info = INFO.filter((key) => shows(project, key)).map((key) => key === 'responsible' && canAssign(project, key) ? assigned(key) : pair(key, 'chunk', false))
@@ -1976,6 +2056,41 @@ function detailView (project) {
   const body = el('div', null, ...top, el('section', { class: 'section' }, ...tasksOf(project)))
   return el('div', { class: 'detail' }, body, el('dl', { class: 'info' }, ...info, identity))
 }
+
+// ── The read-only sheets of a task and of a customer ──
+
+const sheetField = ([key, label, value]) => el('div', { class: 'box', 'data-field': key }, el('dt', null, label), el('dd', null, value))
+const sheetNode = (...children) => el('section', { class: 'prjnav-detail', 'data-prjnav-kind': sheet.kind, 'data-prjnav-id': sheet.id, 'aria-labelledby': 'title' }, ...children)
+
+/** The fields received for this task, and only them. As in the project, the person has a name only when the list of people was received. */
+function taskSheet (task, project) {
+  const { assignee } = task.values
+  const person = canAssign(task, 'assignee')
+    ? [t.assign.fields.assignee, personNode(isBlank(assignee) ? null : personOf(assignee))]
+    : [t.fields.assignee, valueNode(task, 'assignee')]
+  const fields = [
+    ['title', t.nav.kinds.task, titleOf(task)],
+    ['status', t.fields.status, valueNode(task, 'status')],
+    ['due_date', t.fields.due_date, valueNode(task, 'due_date')],
+    ['assignee', ...person],
+    ['project', t.nav.kinds.project, titleOf(project)],
+  ]
+  return sheetNode(el('dl', { class: 'facts' }, ...fields.filter(([key]) => has(task, key)).map(sheetField)))
+}
+
+/** The projects received that hold this very id: another customer of the same name has its own sheet. */
+function customerSheet (id) {
+  const projects = data.projects.filter((p) => p.values.customer === id)
+  const items = projects.map((p) => el('li', null, el('div', { class: 'what' }, icon('folder'), el('div', null, linkNode('project', p.id, titleOf(p)))), ...(isBlank(p.values.status) ? [] : [tag(p.values.status)])))
+  return sheetNode(
+    el('dl', { class: 'facts' }, sheetField(['customer', t.nav.kinds.customer, personNode({ id, name: customerName(id) })])),
+    el('section', { class: 'section' },
+      el('h2', null, `${t.nav.projects} · ${projects.length}${data.truncated ? '+' : ''}`),
+      ...(data.truncated ? [el('p', { class: 'muted', 'data-prjnav-partial': '' }, t.nav.partial)] : []),
+      el('ul', { class: 'related', role: 'list' }, ...items)))
+}
+
+const sheetView = (project) => sheet.kind === 'task' ? taskSheet(taskOf(sheet.id), project) : customerSheet(sheet.id)
 
 // ── Render ──
 
@@ -1995,9 +2110,12 @@ function render () {
   document.body.dataset.view = project ? 'detail' : 'list'
   ui.main.setAttribute('aria-busy', String(phase === 'loading'))
   ui.refresh.setAttribute('aria-disabled', String(phase === 'loading' || isSaving()))
-  ui.back.setAttribute('aria-disabled', String(isSaving()))
+  ui.back.setAttribute('aria-disabled', String(isLinkHeld()))
   ui.back.hidden = !project
-  ui.title.textContent = project ? titleOf(project) : t.title
+  const previous = project ? trail.at(-1) : undefined
+  ui['back-label'].textContent = previous ? t.nav.kinds[kindOf(previous)] : t.back
+  ui.back.setAttribute('aria-label', previous ? t.nav.back[kindOf(previous)](nameOf(previous)) : t.backLabel)
+  ui.title.textContent = project ? nameOf({ selected, sheet }) : t.title
   ui.count.hidden = !listed
   ui.count.textContent = ''
   ui.search.parentElement.hidden = !all || data.projects.length === 0
@@ -2022,7 +2140,7 @@ function render () {
     ui.live.textContent = t.errors[phase].join('. ')
     return ui.content.replaceChildren(message(t.errors[phase]))
   }
-  ui.content.replaceChildren(creating ? editPanel() : asking ? panelNode(t.suggest.title, 'prjed-panel') : managing ? panelNode(`${t.manage.titles[change.op]}, ${change.current}`, 'prjed-panel prjmg-panel') : project ? detailView(project) : shown ? savedView() : listView())
+  ui.content.replaceChildren(creating ? editPanel() : asking ? panelNode(t.suggest.title, 'prjed-panel') : managing ? panelNode(`${t.manage.titles[change.op]}, ${change.current}`, 'prjed-panel prjmg-panel') : project ? (sheet === null ? detailView(project) : sheetView(project)) : shown ? savedView() : listView())
 }
 
 // ── Start ──
@@ -2030,8 +2148,6 @@ function render () {
 document.documentElement.lang = lang
 // the name of a project never goes to the tab title, which the browser keeps in its history
 document.title = t.title
-ui['back-label'].textContent = t.back
-ui.back.setAttribute('aria-label', t.backLabel)
 ui['refresh-label'].textContent = t.refresh
 ui.refresh.setAttribute('aria-label', t.refresh)
 ui.refresh.title = t.refresh
@@ -2039,6 +2155,11 @@ ui.search.placeholder = t.search
 ui.search.setAttribute('aria-label', t.searchLabel)
 
 ui.back.addEventListener('click', close)
+// Holding the key down goes up one level only. Leave Escape to the input during a change.
+window.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.isComposing || ui.back.hidden || isLinkHeld()) return
+  close()
+})
 ui.refresh.addEventListener('click', () => { if (phase !== 'loading' && !isSaving()) load(null, shown?.id ?? null) })
 ui.search.addEventListener('input', () => {
   query = ui.search.value
