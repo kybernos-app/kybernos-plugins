@@ -6,6 +6,7 @@ import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { CORE_TOOLS, PROFILE_TOOLS, mountToolProfiles, profileNote } from '../packages/kybernos-plugin/tool-profiles.mjs'
 import { createChatRouting } from '../packages/kybernos-auto/chat.mjs'
+import { claudeTurn } from '../packages/kybernos-models/claude-tools.mjs'
 
 assert.ok(process.argv[2], 'Pass the DSH installation directory')
 const load = createRequire(resolve(process.argv[2], 'package.json'))
@@ -42,11 +43,14 @@ const services = {
     projections.push({ update: e => { state = definition.apply(state, e) } })
     return { stateOf: () => state }
   } },
-  systemPrompt: { tools () {}, section () {}, getSectionOrder: () => 1, context () {} },
   sessions: { get: id => id === session.id ? session : undefined, flush: async () => { saved = JSON.parse(JSON.stringify(events)); return true } },
   sessionPersistence: {}, llm: {}
 }
 for (const [k, v] of Object.entries(services)) { ctx.provide(k); ctx.set(k, v) }
+const { SystemPrompt, renderContextSections } = load('@deepseek-ai/dsh-system-prompt')
+const prompt = new SystemPrompt(ctx, SystemPrompt.Config({}))
+await prompt[Service.init]()
+if (!ctx.get('systemPrompt')) ctx.set('systemPrompt', prompt)
 const registry = new ToolsService(ctx)
 if (!ctx.get('tools')) ctx.set('tools', registry)
 load('@deepseek-ai/dsh-tool-registry-native').apply(ctx)
@@ -79,6 +83,8 @@ assert.deepEqual(ordinary.filter(n => !names().includes(n)), ['todo_write'])
 assert.deepEqual(names().filter(n => [...planning, 'create_deck', 'cua'].includes(n)), [])
 const signal = new AbortController().signal
 const chat = createChatRouting({ reglagesBruts: () => ({ routingAuto: false, routingDecider: 'rules' }), decisions: () => ({}) })
+ctx.systemPrompt.context(chat.workContext)
+ctx.systemPrompt.context({ name: 'fixture:large', order: 10, text: () => 'x'.repeat(21000) })
 let turn = 0
 async function start (text, source = { kind: 'user' }) {
   if (turn) session.append('turn/end', { turn })
@@ -87,10 +93,25 @@ async function start (text, source = { kind: 'user' }) {
   ctx.emit('agent/inbox/claimed', { agent, turn, message })
   session.append('user/message', message, { surfaceOp: 'append' })
   const args = { scope: agent, agent, toolStep: capture() }
-  chat.workContext.text(args)
+  const assembly = await agent.ctx.systemPrompt.assemble(args)
   const messages = [message]
   await chat.onPreStep({ agent, messages, turn, step: 1, signal }, async () => ({ kind: 'enter', messages }))
-  return chat.workContext.text(args)
+  const sections = renderContextSections(agent.ctx.systemPrompt.refreshContext(assembly, { scope: agent, agent, signal }))
+  const advice = sections.find(s => s.name === chat.workContext.name)?.text ?? ''
+  if (advice && source.kind === 'user') {
+    // Fixture message envelope, native sections and projected tool declarations.
+    const snapshot = load('@deepseek-ai/dsh-llm').createUserMessage({
+      source: { kind: 'runtime-context', form: 'snapshot', sections },
+      content: [{ type: 'text', text: sections.map(s => s.text).join('\n\n') }]
+    })
+    const tools = args.toolStep.declarations.map(t => load('@deepseek-ai/dsh-tools').projectToolSchema(t, true))
+    const system = { role: 'system', source: { kind: 'system-prompt' }, content: [{ type: 'text', text: 'PRIVATE_FIXTURE' }] }
+    const result = await claudeTurn({ provider: 'claude-local', sessionId: agent.id, tools, messages: [system, message, snapshot], signal })
+    assert.ok(snapshot.content[0].text.indexOf(advice) > 20000)
+    assert.equal(result.prompt[0].text.split(advice).length, 2)
+    assert.doesNotMatch(JSON.stringify(result.prompt), /PRIVATE_FIXTURE/)
+  }
+  return advice
 }
 let sequence = 0
 async function dispatch (name, args = {}, toolStep = capture(), id = 'call-' + ++sequence) {

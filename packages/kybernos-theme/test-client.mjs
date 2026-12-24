@@ -674,6 +674,47 @@ section('animation: the bottom status in the page (fake DOM)')
   check('a word that contains DSH\'s own phrase is not substituted (no runaway rewriting)', n.texts().every((t) => t === 'Deep diving for 5s ···'))
   T.ld.words = []
 
+  // The host may answer after React reuses the seat for another session or turn.
+  const savedFetch = globalThis.fetch
+  const pending = []
+  globalThis.fetch = (url, opts) => new Promise(resolve => pending.push({ url, opts, reply: work => resolve({ ok: true, json: async () => ({ work }) }) }))
+  const plan = { state: 'planned', profile: 'development', location: 'local', turn: 4 }
+  const settle = () => new Promise(resolve => setImmediate(resolve))
+  let sid = 'first', turn = 4
+  T.ld.S = T.ldClean({ sel: [], pack: 'dsh', keep: true, dur: true })
+  nextAnswer()
+  const seat = build('Deep diving for 7s')
+  seat.run.closest = key => key === '[data-conversation-session]' ? { getAttribute: () => sid } : null
+  seat.run.previousElementSibling = { hasAttribute: () => true, getAttribute: () => String(turn) }
+  T.ldDecorate(seat.run)
+  const planTick = timers.at(-1)
+  const active = [...T.ld.runs].at(-1)
+  sid = 'second'
+  pending[0].reply(plan); await settle()
+  check('late response cannot decorate a different session', seat.texts().every(v => v === 'Deep diving for 7s'))
+  planTick(); pending[1].reply({ ...plan, turn: 3 }); await settle()
+  check('different turn ignored', seat.texts().every(v => !v.includes('Plan')))
+  planTick(); pending[2].reply({ ...plan, mission: 'SECRET' }); await settle()
+  check('unknown fields rejected', seat.texts().every(v => !/SECRET|Plan/.test(v)))
+  planTick(); pending[3].reply(plan); await settle()
+  T.ldApplyText(active); T.ldApplyText(active)
+  check('per-seat plan replaces both copies exactly once and keeps duration', pending[3].url.endsWith('sessionId=second') && seat.texts().every(v => v === 'Plan · Code · Home · 7s'), seat.texts())
+  nextAnswer(); planTick()
+  check('plan expires without React rewriting the node or more requests', pending.length === 4 && seat.texts().every(v => v === 'Deep diving for 7s'))
+  turn++; planTick(); T.ldStop(); pending[4].reply({ ...plan, turn }); await settle()
+  check('unmount cancels work and late results stay invisible', pending[4].opts.signal.aborted && seat.texts().every(v => !v.includes('Plan')))
+  let probes = 0
+  globalThis.fetch = async () => { probes++; return { ok: false, status: 404 } }
+  const tickFive = async () => { for (let i = 0; i < 5; i++) { await settle(); timers.at(-1)() } }
+  T.ldDecorate(seat.run); await tickFive()
+  turn++; await tickFive()
+  T.ldStop(); T.ldDecorate(seat.run); await tickFive()
+  check('absent router: one probe across turns and remounts, native word intact', probes === 1 && seat.texts().every(v => v === 'Deep diving for 7s'), probes)
+  clockOffset += 61000; turn++; await tickFive()
+  check('absent router: retry permitted after a minute', probes === 2, probes)
+  T.ldStop()
+  globalThis.fetch = savedFetch
+
   // Stopping gives DSH its whale tail back.
   T.ld.S = T.ldClean({ sel: ['ring'], pack: 'cuisine', keep: false })
   nextAnswer()

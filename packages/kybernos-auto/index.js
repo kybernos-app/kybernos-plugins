@@ -1097,7 +1097,13 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
   webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/routing/session', handler: async (req, res) => {
     if (!lireOrigine(req, res)) return
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end('GET expected'); return }
-    const id = new URL(req.url, 'http://x').searchParams.get('sessionId') || ''
+    const params = new URL(req.url, 'http://x').searchParams
+    const id = params.get('sessionId') || ''
+    if (params.has('view')) {
+      res.setHeader('Cache-Control', 'no-store')
+      envoyer(res, 200, { work: params.get('view') === 'work' ? chat.workStatus(id) : null })
+      return
+    }
     const rec = id === '' ? null : (lireObjet(fichiers.decisionsFichier)[id] || null)
     envoyer(res, 200, { ok: true, auto: chat.reglages().auto, privateAll: chat.reglages().privateAll === true, off: id !== '' && lireSessions(fichiers.sessionsFichier)[id] === false, decision: rec })
   } })
@@ -1121,6 +1127,7 @@ export function mountRouting (ctx, chat) {
   // step into a real one, run on the OLD model with no request in it (owner, 2026-12-08: « I see this is a fresh session… » before « hello »).
   const hooks = [
     ['agent/pre-step', (payload, next) => chat.onPreStep(payload, next), { prepend: true }],
+    ['session/event', (session, event) => chat.endWork?.(session, event)],
     ['agent/request-error', (payload, next) => chat.onRequestError(payload, next)],
     ['agent/request-finish', onFinishError(chat)],
     ['agent/assistant-stream', (payload) => chat.onStream(payload)],

@@ -788,15 +788,16 @@ export function createChatRouting (io) {
     } finally { enCours.delete(id) }
   }
 
-  const { begin: strategyFor, context: workContext, location: workLocation, admitted } = workStrategies(text => {
+  const { begin: strategyFor, context: workContext, location: workLocation, admitted, status, clearStatus, finish } = workStrategies(text => {
     const r = reglages()
     return r.privateAll || r.machinesSeul || r.zdrTout || r.europe || r.gratuitSeul || ['local', 'private', 'free'].includes(r.mode) ||
       (!!text && (lireDemande(text, { prives: r.privateList }).sensible || !!reglesApplicables(text, io.notesMemoire?.()?.regles, r.privateList)))
   })
   /** `agent/pre-step`: keep work advice independent of permission to select a model. */
   async function onPreStep (payload, next) {
+    clearStatus(payload?.agent)
     const decision = await prepareStep(payload, next)
-    admitted(payload?.agent, decision)
+    admitted(payload?.agent, decision, payload?.turn, payload?.signal)
     return decision
   }
   async function prepareStep (payload, next) {
@@ -1401,6 +1402,15 @@ export function createChatRouting (io) {
 
   // The agents seen by the pre-step, to move a chat's model from inside its model call (held weakly: a closed chat is forgotten).
   const agentsVus = new Map()
+  const workStatus = id => {
+    const agent = agentsVus.get(id)?.deref()
+    return agent?.session?.id === id && id ? status(agent) : null
+  }
+  const endWork = (session, event) => {
+    if (event?.type !== 'turn/end') return
+    const agent = agentsVus.get(session?.id)?.deref()
+    if (agent && agent.session === session) finish(agent, event.data?.turn)
+  }
   const voir = (agent) => { try { if (agent !== null && typeof agent === 'object' && typeof agent.id === 'string') { agentsVus.delete(agent.id); agentsVus.set(agent.id, new WeakRef(agent)); if (agentsVus.size > 500) agentsVus.delete(agentsVus.keys().next().value) } } catch (e) { /* only the next message keeps the old model */ } }
   const MAX_RELEVES = 3
   const estFinEnErreur = (c) => c !== null && typeof c === 'object' && c.type === 'finish' && c.reason !== null && typeof c.reason === 'object' && c.reason.kind === 'error'
@@ -1554,7 +1564,7 @@ export function createChatRouting (io) {
 
   /** The model of this computer that reads the requests when nothing else was chosen, or null. */
   const lecteurIci = async () => (io.lecteurLocal ? io.lecteurLocal.reader() : null)
-  return { workContext, workLocation, decide, selectTextModel, lecteurIci, reprendre, onPreStep, onRequestError, onStream, onLlmStream, reglages, armerDemo }
+  return { workContext, workLocation, workStatus, endWork, decide, selectTextModel, lecteurIci, reprendre, onPreStep, onRequestError, onStream, onLlmStream, reglages, armerDemo }
 }
 
 /** Read a JSON object file, `{}` when absent or broken. */

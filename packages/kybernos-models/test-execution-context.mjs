@@ -19,12 +19,14 @@ notice.source.summary = 'bash build [status: completed]'
 
 test('named execution sections survive snapshot and workspace limits without disclosing system text', async () => {
   const large = 'X'.repeat(50000)
+  const strategy = { name: 'kybernos:work-strategy', text: '[Kaby work profile: development] Advisory only. Execution: Home.' }
   const messages = [system, ...['a', 'b', 'c'].map(k => message('user', k, large, 'instructions')),
-    message('user', 'skills', large, 'catalog'), task, snapshot({ name: 'other', text: large }, jobs, policy)]
+    message('user', 'skills', large, 'catalog'), task, snapshot({ name: 'other', text: large }, strategy, jobs, policy)]
   for (const turn of [await claudeTurn({ ...options, messages }),
     await harnessTurn({ ...options, provider: 'agy-local', messages }, options.tools, undefined, messages.indexOf(task))]) {
     const body = turn.prompt[0].text
     assert.ok(body.startsWith('snapshot: CURRENT_POLICY\nsnapshot: ACTIVE_JOB'))
+    assert.equal(body.split(strategy.text).length, 2)
     assert.doesNotMatch(JSON.stringify(turn.prompt), /PRIVATE/)
     assert.equal(turn.prompt.at(-1).text, 'Verify the build')
   }
