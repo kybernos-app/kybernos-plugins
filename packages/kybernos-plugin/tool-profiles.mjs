@@ -132,8 +132,8 @@ export const PROFILE_TOOLS = {
     'terminal_open', 'terminal_read', 'terminal_send', 'terminal_signal', 'terminal_close',
     // recall of an earlier decision in the same repository
     'session_search',
-    // a focused child can run in parallel without widening this session
-    'subagent_fork',
+    // Let the lead inspect only child routes authorized by the native host.
+    'subagent_fork', 'list_subagent_models',
   ],
   office: [
     'read_image', 'kaby_knowledge', 'kaby_journal', 'kaby_account',
@@ -709,7 +709,8 @@ export function mountToolProfiles(ctx, options = {}) {
     if (filter === null) return false
     if (previous) {
       // Do not widen a previously recorded coding profile on resume.
-      if (profile === 'code') filter.allow = filter.allow.filter(name => !PROGRESS_CONTROLS.includes(name) || previous.has(name))
+      if (profile === 'code') filter.allow = filter.allow.filter(name =>
+        (!PROGRESS_CONTROLS.includes(name) && name !== 'list_subagent_models') || previous.has(name))
       // Rebuild from today's profile and worker policy. Never replay arbitrary names
       // from a header (it may itself have been recorded after a broken restart).
       const inherited = new Set(listedNames(tools) ?? [])

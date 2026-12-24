@@ -300,6 +300,10 @@ console.log('work strategy independent from model selection')
   }
   const advice = await advise(parallel)
   check('independent scopes, no copied choices or model change', advice.includes('Orchestrator:') && advice.includes('chosen team, worker') && !/Atlas|Opus/.test(advice) && !lead.selects.length && !lead.sent.length, advice)
+  lead.visible = ['subagent', 'list_subagent_models']
+  check('discovery only for authorized child choices', lead.prompt().includes('list_subagent_models') && lead.prompt().includes('leave the lead unchanged') && !/Atlas|Opus/.test(lead.prompt()))
+  lead.visible = ['list_subagent_models']
+  check('discovery alone is not delegation', !lead.prompt().includes('list_subagent_models'))
   lead.visible = ['workflow']
   check('no replacement channel after revocation', !lead.prompt().includes('Orchestrator:'))
   lead.visible = ['subagent', 'cloud_computer_task']
