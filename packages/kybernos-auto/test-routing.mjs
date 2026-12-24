@@ -476,6 +476,35 @@ console.log('work strategy independent from model selection')
   }
   const attempt = (name, agent = t) => beforeTool ? beforeTool({ name, agent }, async () => ({ kind: 'passed' })) : { kind: 'passed' }
   const remoteCalls = ['computer_exec', 'computer_read', 'computer_write', 'cloud_computer_task']
+  // A disappearing Thinking label must not lift admitted user limits before turn/end.
+  for (const phase of ['abort', 'reject', 'pending release']) {
+    const agent = scoped('limit-' + phase)
+    agent.session.id = agent.id
+    agent.status = 'running'
+    const controller = new AbortController()
+    const render = () => w.chat.workContext.text({ scope: agent, agent })
+    const submit = (step, text, next) => {
+      render()
+      const messages = [{ ...msg(text), id: 'limit-' + step, source: { kind: 'user' } }]
+      return w.chat.onPreStep({ agent, turn: 3, step, messages, signal: controller.signal, modelSelection: agent.sel }, next || (async () => ({ kind: 'enter', messages })))
+    }
+    const restricted = async label => {
+      for (const name of [...remoteCalls, 'subagent', 'subagent_fork']) check(label + ' retains veto: ' + name, (await attempt(name, agent)).kind === 'deny')
+      check(label + ' permits cleanup', (await attempt('computer_stop', agent)).kind === 'passed')
+    }
+    await submit(1, 'Home only. Do not delegate.')
+    render()
+    if (phase === 'abort') controller.abort()
+    else await submit(2, 'You may delegate.', async () => {
+      if (phase === 'pending release') await restricted(phase)
+      return { kind: 'reject' }
+    })
+    w.chat.endWork(agent.session, { type: 'turn/end', data: { turn: 2 } })
+    check('hide inactive plan: ' + phase, w.chat.workStatus(agent.id) === null)
+    await restricted('after ' + phase)
+    w.chat.endWork(agent.session, { type: 'turn/end', data: { turn: 3 } })
+    check('retire both limits: ' + phase, !render() && (await attempt('computer_exec', agent)).kind === 'passed' && (await attempt('subagent', agent)).kind === 'passed')
+  }
   for (const limit of ['No remote computers.', 'Home only.', 'Sans ordinateur distant.', 'Uniquement en local.', 'Sans cloud.']) {
     const request = heavy + '. ' + limit
     await enter(request, 'cloud')
