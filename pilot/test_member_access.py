@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from pathlib import Path
 from queue import Queue
+from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -21,6 +22,7 @@ import paramiko as ssh
 from member_linux import Rejected
 from member_access import serve_connection
 from member_supervisor import local_gate, supervise
+from member_service import run_service
 from member_watch import watching
 import member_runtime as runtime
 
@@ -309,6 +311,81 @@ class Sessions(unittest.TestCase):
             inbound.sendall(b'ssh')
             self.assertEqual(gate.recv(3), b'web')
             self.assertEqual(ch.recv(3), b'ssh')
+
+    def test_service_three_parallel_ssh_clients_and_one_withdrawal(self):
+        from contextlib import contextmanager
+        from test_member_listener import LocalStream
+        root = Path(self.stack.enter_context(tempfile.TemporaryDirectory(dir='/tmp')))
+        address = str(root / 'ssh')
+        listener = self.stack.enter_context(LocalStream())
+        listener.bind(address)
+        listener.listen(6)
+        retired, stop = threading.Event(), threading.Event()
+        serial = threading.Lock()
+        channels = {}
+        def docker(argv):
+            with serial:
+                return self.docker(argv)
+        def bridge(cid, channel):
+            argv = self.created[cid]
+            person, = [p for p in self.people if runtime.BIND.format('work', p) in argv]
+            channels[person] = channel
+            channel.sendall(person.encode())
+            return lambda: self.stopped.append(cid)
+        @contextmanager
+        def gate(routes):
+            def retire(person):
+                if person == self.people[1]:
+                    retired.set()
+            yield 3080, retire
+        team = partial(supervise, run=docker, prepare=lambda _: None, verify=lambda _: None,
+                       bridge=bridge, interval=0.1, dial=lambda row: self.fail('unexpected web request'))
+        source = SimpleNamespace(members=self.members, image='sha256:'+'f'*64, keys=self.public,
+                                 allowed=self.live.__contains__, directory=root, gate=gate,
+                                 sessions={p: os.urandom(32) for p in self.people},
+                                 ssh_endpoint=lambda: (listener, self.host), healthy=lambda port: port == 3080)
+        def connect(person):
+            sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            sock.settimeout(4)
+            sock.connect(address)
+            client = ssh.Transport(sock)
+            with serial:
+                self.stack.callback(client.join, 2)
+                self.stack.callback(client.close)
+            client.start_client(timeout=4)
+            self.assertEqual(client.get_remote_server_key(), self.host)
+            client.auth_timeout = 4
+            client.auth_publickey(person, self.keys[person])
+            channel = client.open_session(timeout=4)
+            channel.settimeout(4)
+            channel.invoke_shell()
+            self.assertEqual(channel.recv(36), person.encode())
+            return channel
+        notices = Queue()
+        def notify(message):
+            if message != 'WATCHDOG=1':
+                notices.put(message)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            service = pool.submit(run_service, source, stop, notify, team=team, interval=0.1)
+            try:
+                self.assertEqual(notices.get(timeout=5), 'READY=1')
+                clients = list(pool.map(connect, self.people, timeout=12))
+                self.live.remove(self.people[1])
+                self.assertTrue(retired.wait(4))
+                self.assertEqual(clients[1].recv(1), b'')
+                with self.assertRaises(ssh.AuthenticationException):
+                    connect(self.people[1])
+                for i in (0, 2):
+                    channels[self.people[i]].sendall(b'ok')
+                    self.assertEqual(clients[i].recv(2), b'ok')
+            finally:
+                stop.set()
+                service.result(timeout=12)
+        self.assertEqual(notices.get(timeout=1), 'STOPPING=1')
+        self.assertEqual(listener.fileno(), -1)
+        self.assertCountEqual(self.stopped, self.ids[3:])
+        self.assertCountEqual(self.removed, self.ids)
+        self.assertEqual(len(self.ids), 6)
 
     def test_gate_through_relays_without_ssh(self):
         root = Path(self.stack.enter_context(tempfile.TemporaryDirectory(dir='/tmp')))

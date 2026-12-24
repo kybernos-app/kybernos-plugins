@@ -2,13 +2,14 @@
 
 The trusted caller owns stop, a threading.Event, and injects everything else:
   notify(message)          sends one service manager state, returns None or raises;
-  b.ssh(access, attach)    context manager of the SSH listener, yields check_ssh();
+  b.ssh_endpoint()         transfers a private listening socket and its in-memory host key;
   check_ssh(), b.healthy(port)  True only while they work, also after a member was removed.
 Each of them needs its own deadline: a blocked call cannot be interrupted from here, only by the
 watchdog of the service manager.
 Any failure, teardown included, raises member_linux.Rejected('service'), never the original error.
 """
 from member_linux import Rejected, require
+from member_listener import listening
 from member_supervisor import linux_team
 
 CODE = 'service'
@@ -35,7 +36,8 @@ def _serve(b, stop, notify, team, interval):
         require(type(port) is int and port == PORT, 'port')
         if stop.is_set():
             return
-        with b.ssh(access, attach) as check_ssh:
+        listener, host_key = b.ssh_endpoint()
+        with listening(listener, host_key, access, attach) as check_ssh:
             def verify(minimum):
                 check()
                 require(check_ssh() is True, 'ssh')
@@ -47,6 +49,7 @@ def _serve(b, stop, notify, team, interval):
                 with access.lock:
                     count = len(access.keys)
                 require(minimum <= count <= 3, 'roster')
+                require(check_ssh() is True, 'ssh')
 
             verify(3)
             if stop.is_set():
