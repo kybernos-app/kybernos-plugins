@@ -10,14 +10,13 @@ const profiles = {
 }
 
 // Match formats rather than incidental words such as a requested word count.
+const excludedFormatPrefix = /\b(?:instead of|rather than|not|without|no|au lieu (?:de|du|des)|plutot que|pas|sans|ni)\s+(?:(?:a|an|the|un|une|le|la|de|du|des)\s+)?/
 const officeFormats = [
   ['xlsx', /\b(excel|xlsx|tableurs?|spreadsheets?)\b/],
   ['docx', /\b(docx|(?:microsoft|ms|documents?|fichiers?|format|in|en) word|word (?:documents?|files?|format))\b/],
   ['pdf', /\bpdf\b/],
   ['office', /\b(powerpoint|pptx)\b/]
-].map(([name, pattern]) => [name, pattern, new RegExp(
-  String.raw`\b(?:instead of|rather than|not|without|no|au lieu (?:de|du|des)|plutot que|pas|sans|ni)\s+(?:(?:a|an|the|un|une|le|la|de|du|des)\s+)?${pattern.source}`
-)])
+].map(([name, pattern]) => [name, pattern, new RegExp(excludedFormatPrefix.source + pattern.source)])
 
 export function workProfile (sig, text) {
   const t = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
