@@ -189,6 +189,71 @@ const routing = (opts = {}) => {
 const msg = (text) => ({ id: 'm1', role: 'user', content: [{ type: 'text', text }] })
 const DEFAULT = { provider: 'kybernos', model: 'default-model' }
 
+console.log('work strategy independent from model selection')
+{
+  const scoped = (id, sel = DEFAULT) => {
+    const a = fakeAgent(id, sel)
+    a.visible = ['read', 'skill', 'subagent', 'get_goal', 'timeline_tree', 'timeline_tasks']
+    a.ctx = { get: () => ({
+      getAll: scope => scope === a ? a.visible.map(name => ({ name })) : []
+    }) }
+    return a
+  }
+  const step = (w, agent, messages, step = 1) => {
+    agent.prompt = () => w.chat.workContext.text({ scope: agent, agent })
+    agent.prompt() // assembly, before pre-step; admission refresh is after pre-step
+    return w.chat.onPreStep({ agent, messages, step, modelSelection: agent.sel }, async () => 'next')
+  }
+  let calls = 0
+  let external = 0
+  const io = {
+    politique: async () => { external++ },
+    lecteurLocal: { reader: async () => 'local', ask: async () => {
+      calls++
+      return { body: { answers: ['coding', 'expert', 'agent'].map((choice, i) => ({ name: ['field', 'level', 'style'][i], choice, probabilities: [] })), private: null } }
+    } }
+  }
+  for (const [id, options] of Object.entries({
+    disabled: { reg: { routingAuto: false } }, session: { off: ['session'] }, chosen: {},
+    worker: { io: { workerActif: () => ({ workerId: 'bound', sessionId: 'worker' }) } },
+    fixed: { reg: { routingPrimary: 'kybernos/default-model', routingFallback: 'none' } }
+  })) {
+    const w = routing({ ...options, io: { ...io, ...options.io } })
+    const a = scoped(id, { ...DEFAULT, ...(id === 'chosen' ? { model: 'chosen' } : {}), reasoningEffort: 'high' })
+    const before = calls
+    const m = msg('Create the deliverable SECRET_MARKER')
+    await step(w, a, [m])
+    await step(w, a, [m])
+    const prompt = a.prompt()
+    check(id + ': local decision once, scoped advice, no change to model or effort', calls === before + 1 && external === 0 && prompt.includes('development') && prompt.includes('Timeline') && prompt.includes('Goal') && !/SECRET_MARKER|bash|apply_patch/.test(prompt) && !a.selects.length && !a.sent.length && a.sel.reasoningEffort === 'high', prompt)
+    if (['worker', 'disabled', 'session'].includes(id)) check(id + ': no routing history', !w.decisions[id])
+    a.visible = []
+    check(id + ': revoked tools are not recommended', !/Timeline|Goal|specialists|Relevant tools/.test(a.prompt()))
+  }
+  const w = routing({ reg: { routingAuto: false }, io })
+  const a = scoped('one'), b = scoped('two')
+  const before = calls
+  for (const kind of ['goal', 'tool', 'schedule', 'retry', 'team-message']) await step(w, a, [{ ...msg('Run tests'), source: { kind } }])
+  await step(w, a, [{ ...msg('Run tests'), source: { kind: 'user', form: 'snapshot' } }])
+  check('synthetic turns do not read or add advice', calls === before && !a.prompt())
+  await Promise.all([step(w, a, [msg('Create a DSH plugin')]), step(w, b, [msg('Schedule this every week')])])
+  check('same message id, separate agents and strategies', a.prompt().includes('creator') && b.prompt().includes('automation'))
+  w.reg.routingDecider = 'rules'
+  await step(w, a, [{ ...msg('Create an Excel file'), id: 'm2' }], 2)
+  check('steered request changes strategy, not model', a.prompt().includes('office') && !a.selects.length)
+  await step(w, a, [{ ...msg('Hello'), id: 'm3' }])
+  check('simple request clears prior advice', !a.prompt() && calls === before + 2)
+  const auto = routing({ io })
+  const c = scoped('auto')
+  await step(auto, c, [msg('Create a deliverable')])
+  if (c.sent.length) await step(auto, c, c.sent.map(s => s.m))
+  check('Auto and model-switch replay share one classification', calls === before + 3 && c.prompt().includes('development') && c.selects.length === 1)
+  const failed = routing({ reg: { routingAuto: false }, io: { lecteurLocal: { reader: async () => { throw Error('offline') } } } })
+  const d = scoped('offline')
+  await step(failed, d, [msg('Fix the code and run tests')])
+  check('reader failure falls back to local rules', d.prompt().includes('development') && !d.selects.length)
+}
+
 console.log('standalone Kaby text requests')
 {
   const w = routing({ reg: { routingAuto: true, routingFallback: 'none' } })
