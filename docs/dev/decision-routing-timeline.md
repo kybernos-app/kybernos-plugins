@@ -1,6 +1,6 @@
 # Kaby routing timeline | 2026-12-24
 
-Worktree snapshot, not a native Timeline update. Base: `dev` at `661ac8b9`. Candidate: `.local/decision-office-skills` on `fix/decision-office-skills`, tested at `af1d565a`. Separate GUI baseline: `.local/decision-status` at `c649bcb5`. No stable promotion.
+Worktree snapshot, not a native Timeline update. Base: `dev` at `661ac8b9`. Candidate: `.local/decision-office-skills` on `fix/decision-office-skills`, tested at `0b12332c`. Separate GUI baseline: `.local/decision-status` at `c649bcb5`. No stable promotion.
 
 Key: 🧭 Lead · ⚡ Subagent · 🧩 Agent Team · 🛰️ External reviewer · 🔬 Independent check
 
@@ -91,13 +91,21 @@ Two simultaneous sandbox chats showed distinct Thinking labels; only the Documen
 
 ## Candidate | Not merged into dev
 
-### 🧭 Lead — 785 routing checks passed · decision-office-skills
+### 🧭 Lead — 1102 routing checks passed · decision-office-skills
 
 `7d8ec91c` combined office skill inference and remote dispatch checks. `b54eed82` handles excluded formats and conversions. Through `0897cde0`, explicit Home and no-delegation limits survive same-turn amendments. Observed child turns inherit the Home veto on remote computer execution and transfers. This does not isolate all network traffic or prove late-starting external workers inherit the restriction. Hybrid and Cloud transport tests used doubles.
+
+Through `c77827e8`, explicit solo instructions block worker launches, workflows and messages that can wake workers, while retaining interruption and observation. From `f519f5c9`, direct planning commands in the tested English and French forms receive local planning guidance rather than instructions to build the described deliverable. This is advice, not a transactional execution policy.
 
 ### 🧭 Lead — 1 Goal restored at revision 2 across processes · decision-office-skills
 
 `b08bc10d` and `92988313`: run `node scripts/check-native-planning.mjs <DSH installation directory>`. Native DSH services use a serialized fixture journal. The fresh process reads the same disarmed Goal at revision 2, completed task, pending task and worktree attribution. A missing change note is rejected; only the pending task is activated after a documented update. No live chat or model invocation.
+
+At `0b12332c`, a second restart scenario interrupts the sequence after the Goal edit but before the Timeline update. The scripted caller reads the original tree by ID and updates two task descriptions in one authorized write. A second tree with a matching task ID, a peer task, completed evidence and the Goal remain unchanged. The two services do not share an atomic commit.
+
+### 🧭 Lead — 117 test files green across 10 packages · decision-office-skills
+
+At `0b12332c`: Subagent 4, Workers 8, Kyber 7, Flow 3, Guard 8, PII 8, Remote Computers 3, Sessions 26, Skills 31 and Auto 19. Serial uncached runs, no reported skips. Use `KB_MOTEUR` for engine discovery: adding the engine's dependencies to `NODE_PATH` invalidates the missing-engine and ordered-resolution fixtures. Remote tests used fake servers. Auto overlaps the earlier run below; the two runs cover 512 distinct files across different revisions, not a single full pass.
 
 ### 🧭 Lead — 414 test files green across 5 packages · decision-office-skills
 
