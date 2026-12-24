@@ -1,0 +1,80 @@
+<!doctype html>
+<!-- A made-up budget review session, served by a test host. The module fills in every text marked data-i18n, in French or in English. -->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <title>Revue budgétaire (bac fictif)</title>
+  <!-- an empty icon, so that the browser asks for no /favicon.ico -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/project-review.css">
+  <script type="module" src="/project-review.mjs"></script>
+</head>
+<body>
+  <header>
+    <h1 data-i18n="heading">Revue budgétaire avec Kaby</h1>
+    <button type="button" id="refresh" class="plain" data-i18n="refresh">Relire</button>
+    <!-- written here too, so that it is there whatever happens to the module -->
+    <p id="sandbox"><b data-i18n="sandbox">Bac fictif</b> · <span data-i18n="sandboxText">Projets, jours et mémoire inventés, aucun suivi réel</span></p>
+  </header>
+
+  <main>
+    <noscript><p class="notice tone-gold">Cette page a besoin de JavaScript. This page needs JavaScript.</p></noscript>
+
+    <dl id="progress" hidden>
+      <div><dt data-i18n="phase"></dt><dd id="phase"></dd></div>
+      <div><dt data-i18n="day"></dt><dd id="day" class="figure"></dd></div>
+      <div><dt data-i18n="reviews"></dt><dd id="reviews" class="figure"></dd></div>
+    </dl>
+
+    <table id="list" hidden>
+      <caption id="caption"></caption>
+      <thead>
+        <tr><th scope="col" data-i18n="project"></th><th scope="col" data-i18n="health"></th><th scope="col" id="budget" class="number" data-i18n="budget"></th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+
+    <div id="side">
+      <section id="panel" aria-labelledby="title" hidden>
+        <h2 id="title" tabindex="-1"></h2>
+        <p id="lead"></p>
+        <dl id="facts" class="figures"></dl>
+        <div id="measure" hidden>
+          <table>
+            <caption data-i18n="measure"></caption>
+            <thead>
+              <tr><td></td><th scope="col" class="number" data-i18n="before"></th><th scope="col" class="number" data-i18n="after"></th></tr>
+            </thead>
+            <tbody id="measure-rows"></tbody>
+          </table>
+          <p id="effect"></p>
+          <p class="muted" data-i18n="caveat"></p>
+        </div>
+        <dl id="about"></dl>
+        <label class="agree" hidden><input type="checkbox" id="consent" autocomplete="off"><span data-i18n="consent"></span></label>
+        <label class="agree" hidden><input type="checkbox" id="agree" autocomplete="off"><span data-i18n="agree"></span></label>
+        <!-- in the order they are shown: the first one visible is the main one -->
+        <div id="actions">
+          <button type="button" id="enable" class="plain" data-i18n="enable" hidden></button>
+          <button type="button" id="open" class="plain" data-i18n="open" hidden></button>
+          <button type="button" id="filter" class="plain" data-i18n="filter" hidden></button>
+          <button type="button" id="sort" class="plain" data-i18n="sort" hidden></button>
+          <button type="button" id="finish" class="plain" data-i18n="finish" hidden></button>
+          <button type="button" id="preview" class="plain" data-i18n="preview" hidden></button>
+          <button type="button" id="accept" class="plain" data-i18n="accept" hidden></button>
+          <button type="button" id="cancel" class="plain" data-i18n="cancel" hidden></button>
+          <button type="button" id="decline" class="plain" data-i18n="decline" hidden></button>
+          <button type="button" id="stop" class="plain" hidden></button>
+        </div>
+      </section>
+      <!-- under the buttons, so that a message never moves them -->
+      <div id="status" role="status" tabindex="-1"></div>
+      <button type="button" id="reread" class="plain primary" data-i18n="reread" hidden></button>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,5 @@
+{
+  "module": "products", "version": "1.1.0", "object": "product_variant", "field": "stock",
+  "role": "member", "mode": "ledger", "min": 0, "max": 1000000000, "before": 10, "after": 8,
+  "approval": true, "conflict": "fingerprint", "hidden": ["cost"], "relation": {"field": "product", "target": "product"}
+}
