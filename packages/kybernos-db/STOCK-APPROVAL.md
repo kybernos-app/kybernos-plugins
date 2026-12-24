@@ -1,5 +1,7 @@
 # Counting one existing variant by agreement
 
+From a development checkout with Python Playwright, Chrome and Node, run `python3 scripts/recette/stock-count.py` to exercise the loopback-only browser fixture. Add `--interactive` for a disposable member session; closing the page ends the lab. Only invented data is used. The automated run also drops a response after commit, checks the journal size from a separate connection and verifies that refreshing does not resubmit. The page itself does not show the journal. Revocation is detected on the next request, not pushed.
+
 `stockApproval` is a server-side adapter for the local Products 1.1.0 module. It is not a route or an automatic change to existing stock tools. Use `node --test packages/kybernos-db/test-products-reference.mjs` for a disposable two-module example.
 
 Bind `{service, db, api, space, lookupCountGrant, isPublished}` on the trusted host. `db` is the current business base ID and `api` must be built over that same service. Authenticate the person outside this adapter. The dedicated synchronous count grant must answer `{db, space, id, kind, role, status:'active', write:true}` exactly for that person (owner or named member profile). Never substitute a read grant. `isPublished(db)` must return false. No cross-system lock protects those external decisions.
