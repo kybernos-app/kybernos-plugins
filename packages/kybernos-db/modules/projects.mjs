@@ -3,6 +3,9 @@
 // A project names its customer by id: a contact of the core, person or company. Nothing of the contact is copied into the project: its name is read from the contact when asked
 // (`customerOf`), and the contact's projects are a query over the link (`projectsOf`, the store's backlinks), never a list kept on both sides. The CRM is not needed to choose a
 // contact: only the core's contact table is read. Reads never create a base; a published app's mirror is read only and the hosted copy owns its writes.
+//
+// A budget is a plain number beside its own currency code, because a money field of the store has one currency for every record: an empty currency stays empty, none is assumed.
+// A base with an older version of the module is upgraded by `link` only (projects-upgrade.mjs), never by a read or by the write of a project.
 
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -11,6 +14,7 @@ import { isPlain, isUlid } from '../core/index.mjs'
 import { findObject } from '../store/catalog.mjs'
 import { ensureBusiness, installModule, languageOfDb, readBusiness } from './engine.mjs'
 import { pathsOf } from './host.mjs'
+import { upgradeProjects } from './projects-upgrade.mjs'
 import { validateModule } from './spec.mjs'
 
 export const PROJECTS_MODULE = 'projects'
@@ -68,6 +72,19 @@ export function projectsDoor (service, options = {}) {
     return contactIn(db, values.customer) === null ? { code: 'missing_contact', message: 'the customer is not a live contact of this business base' } : null
   }
 
+  /** What the store's types cannot say: a progress is 0 to 100, a currency an ISO 4217 style code. Only on an up-to-date module: before, fields with these names are the person's own. */
+  const badFigures = (db, values) => {
+    if (!isPlain(values)) return null
+    const { progress, currency } = values
+    const range = typeof progress === 'number' && !(progress >= 0 && progress <= 100)
+    const code = typeof currency === 'string' && currency !== '' && !/^[A-Z]{3}$/.test(currency)
+    if (!range && !code) return null
+    const entry = db.modules().find((m) => m.id === PROJECTS_MODULE)
+    if (entry === undefined || entry.version !== projectsManifest().version) return null
+    return { code: 'invalid', message: range ? 'progress: a number from 0 to 100' : 'currency: a code of three capital letters, like EUR' }
+  }
+  const badValues = (db, values) => badCustomer(db, values) || badFigures(db, values)
+
   const write = (fn) => {
     const b = linked()
     if (!b.ok) return b
@@ -76,12 +93,16 @@ export function projectsDoor (service, options = {}) {
     return r.ok ? { ok: true, db: b.id, record: shape(r.record) } : fail(r.code || 'failed', r.message || 'the base refused it')
   }
 
-  /** Installs the module in a base, a copy of the base being kept first, or answers that it is already active. */
+  /** Installs the module in a base, or upgrades the older one it has, a copy of the base being kept first; or answers that it is already active. */
   const put = (base, manifest, by) => {
     if (base.db.published === true) return fail('published', 'the app is published: its structure is locked')
     const list = typeof base.db.modules === 'function' ? base.db.modules() : []
     const there = list.find((m) => m.id === manifest.id)
-    if (there !== undefined && there.state === 'active') return { ok: true, db: base.id, installed: false }
+    if (there !== undefined && there.state === 'active') {
+      const u = upgradeProjects({ db: base.db, manifest, snapshots: paths().snapshots(base.id), by })
+      if (!u.ok) return fail(u.code, u.message, u.fields === undefined ? {} : { fields: u.fields })
+      return { ok: true, db: base.id, installed: false, ...(u.upgraded === null ? {} : { upgraded: u.upgraded, snapshot: u.snapshot }) }
+    }
     const v = validateModule(manifest, base.db.objects({ all: true }), { lang: languageOfDb(base.db) })
     if (!v.ok) return fail('invalid', String(v.errors[0] || 'the module does not fit'))
     const r = installModule({ db: base.db, module: v.resolved, source: 'shipped', by, snapshots: paths().snapshots(base.id) })
@@ -89,7 +110,10 @@ export function projectsDoor (service, options = {}) {
   }
 
   return Object.freeze({
-    /** Makes sure the business base exists and has the Projects module: `{ ok, db, installed }`. A copy of the base is kept before the module goes in. */
+    /**
+     * Makes sure the business base exists and has the Projects module, up to date: `{ ok, db, installed, upgraded?: { from, to }, snapshot? }`. A copy of the base is kept before
+     * the module goes in or is upgraded. An upgrade that does not fit is refused with the base as it was (`field_collision` names the `fields`, `unknown_version`, `unexpected_shape`…).
+     */
     link ({ lang = 'en', by = 'projects' } = {}) {
       const p = paths()
       if (bound !== null) {
@@ -141,14 +165,14 @@ export function projectsDoor (service, options = {}) {
     /** A new project: `{ ok, db, record }`. Its customer, when given, must be a live contact of this base (`missing_contact`). */
     create (values, by = 'projects') {
       return write((db) => {
-        const bad = badCustomer(db, values)
+        const bad = badValues(db, values)
         return bad === null ? db.create(PROJECT, values, by) : bad
       })
     },
     /** Changes a project's fields; a customer given must be a live contact of this base. */
     update (id, values, by = 'projects') {
       return write((db) => {
-        const bad = badCustomer(db, values)
+        const bad = badValues(db, values)
         return bad === null ? db.update(PROJECT, id, values, by) : bad
       })
     },

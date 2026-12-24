@@ -41,7 +41,7 @@ ok('link makes one isolated business base; the screens API sees its modules, tab
   assert.deepEqual(db.modules.map((m) => m.id + ':' + m.state), ['core:active', PROJECTS_MODULE + ':active'])
   const table = db.objects.find((o) => o.key === 'project')
   assert.ok(table, 'the projects table is listed')
-  assert.deepEqual(table.fields.map((f) => f.key), ['title', 'customer', 'status', 'start_date', 'end_date'])
+  assert.deepEqual(table.fields.map((f) => f.key), ['title', 'customer', 'status', 'start_date', 'end_date', 'budget', 'currency', 'progress', 'health'])
   const customer = table.fields.find((f) => f.key === 'customer')
   assert.deepEqual([customer.type, customer.to, customer.many === true], ['relation', 'contact', false])
   const status = table.fields.find((f) => f.key === 'status')
