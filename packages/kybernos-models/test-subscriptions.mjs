@@ -46,6 +46,17 @@ assert.deepEqual(JSON.parse(readFileSync(join(dir, provider + '.json'))), { enab
     assert.deepEqual(model.inputModalities, p === 'hermes-local' ? ['text'] : ['text', 'image'])
   }
 }
+{
+  const id = 'claude-opus-5-6'
+  const info = { connected: true, plan: 'Max', models: [{ id, name: 'Opus' }] }
+  const s = subscriptions({ ...deps, dir: mkdtempSync(join(tmpdir(), 'review-subscription-')), status: async () => info })
+  const unmount = s.mount({ registerAdapter: () => Object.assign(() => {}, { replace () {} }) })
+  assert.equal(await s.maxReviewer(() => assert.fail('inactive adapter must not probe')), false)
+  assert.equal((await s.handle({ ...save, selected: [id] })).ok, true)
+  assert.equal(await s.maxReviewer(async () => info), true)
+  for (const result of [null, { ...info, connected: false }, { ...info, plan: 'Pro' }]) assert.equal(await s.maxReviewer(async () => result), false)
+  assert.equal(await s.maxReviewer(async () => { unmount(); return info }), false)
+}
 const opts = { provider, model: 'sonnet', sessionId: 'session', messages: [
   { role: 'system', content: [{ type: 'text', text: 'Not for the CLI' }] },
   { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Hello' }] },

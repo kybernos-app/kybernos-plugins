@@ -701,8 +701,26 @@ section('animation: the bottom status in the page (fake DOM)')
   check('per-seat plan replaces both copies exactly once and keeps duration', pending[3].url.endsWith('sessionId=second') && seat.texts().every(v => v === 'Plan · Code · Home · 7s'), seat.texts())
   nextAnswer(); planTick()
   check('plan expires without React rewriting the node or more requests', pending.length === 4 && seat.texts().every(v => v === 'Deep diving for 7s'))
-  turn++; planTick(); T.ldStop(); pending[4].reply({ ...plan, turn }); await settle()
-  check('unmount cancels work and late results stay invisible', pending[4].opts.signal.aborted && seat.texts().every(v => !v.includes('Plan')))
+  turn++; planTick(); pending[4].reply({ ...plan, turn }); await settle()
+  clockOffset += 3000; planTick()
+  check('one local follow-up during the plan window', pending.length === 6)
+  pending[5]?.reply({ ...plan, turn, state: 'delegated' }); await settle()
+  check('activation replaces both copies without claiming completion', seat.texts().every(v => v === 'Agent started · 7s'), seat.texts())
+  nextAnswer(); planTick()
+  check('activation expires and polling ends', pending.length === 6 && seat.texts().every(v => v === 'Deep diving for 7s'))
+  turn++; planTick(); pending.at(-1).reply({ ...plan, turn, state: 'delegated', location: 'cloud' }); await settle()
+  check('no unverified remote agent label', seat.texts().every(v => v === 'Deep diving for 7s'))
+  turn++; planTick(); pending.at(-1).reply({ ...plan, turn }); await settle()
+  clockOffset += 3100; planTick(); sid = 'third'
+  pending.at(-1).reply({ ...plan, turn, state: 'delegated' }); await settle(); planTick()
+  check('late activation never follows a seat into another session', pending.at(-1).url.endsWith('sessionId=third') && seat.texts().every(v => v === 'Deep diving for 7s'))
+  pending.at(-1).reply({ ...plan, turn }); await settle()
+  clockOffset += 3100; planTick(); pending.at(-1).reply({ ...plan, turn }); await settle()
+  const count = pending.length
+  clockOffset += 2100; planTick()
+  check('unchanged plan does not extend its lifetime or restart polling', pending.length === count && seat.texts().every(v => v === 'Deep diving for 7s'))
+  turn++; planTick(); T.ldStop(); pending.at(-1).reply({ ...plan, turn, state: 'delegated' }); await settle()
+  check('unmount cancels work and late results stay invisible', pending.at(-1).opts.signal.aborted && seat.texts().every(v => !/Plan|Agent/.test(v)))
   let probes = 0
   globalThis.fetch = async () => { probes++; return { ok: false, status: 404 } }
   const tickFive = async () => { for (let i = 0; i < 5; i++) { await settle(); timers.at(-1)() } }
@@ -714,6 +732,32 @@ section('animation: the bottom status in the page (fake DOM)')
   check('absent router: retry permitted after a minute', probes === 2, probes)
   T.ldStop()
   globalThis.fetch = savedFetch
+
+  {
+    const title = 'Coordinated subagents, thinking about the next step'
+    const error = 'Error: The user prohibited delegation. Continue without a subagent.'
+    const header = build(title)
+    const shim = header.shim
+    Object.defineProperty(shim, 'textContent', { get: () => header.texts()[0] })
+    shim.querySelector = () => shim.querySelectorAll('[data-shimmer-text]')[0]
+    const summary = { textContent: error }
+    const row = { querySelector: () => true, lastElementChild: { lastElementChild: { lastElementChild: summary } } }
+    const call = { getAttribute: () => '8', querySelector: () => row }
+    const calls = [call]
+    const group = { isConnected: true, closest: () => true, getAttribute: () => '8', querySelector: () => ({ querySelector: () => shim }), querySelectorAll: () => calls }
+    const original = T.ld.ctx
+    T.ld.ctx = { locale: { bind: () => key => key.endsWith('thinkingNext') ? title : 'Coordinated subagents' } }
+    const expect = (name, value = title) => { T.ldDenied(group); check(name, header.texts().every(v => v === value), header.texts()) }
+    expect('both native summary copies reflect the exact gate refusal', 'Delegation denied')
+    calls.push(call); expect('a mixed group restores its native title')
+    calls.pop(); summary.textContent = 'started subagent test'; expect('a successful launch is not a denial')
+    summary.textContent = 'Error: Current review restrictions prevent delegation. Do not dispatch.'
+    expect('privacy veto also replaces the false coordination title', 'Delegation denied')
+    summary.textContent = error + ' extra'; expect('partial error matches are ignored')
+    summary.textContent = error; call.getAttribute = () => '9'; expect('a different turn cannot relabel this process')
+    call.getAttribute = () => '8'; row.querySelector = () => null; expect('a different tool cannot relabel this process')
+    T.ld.ctx = original
+  }
 
   // Stopping gives DSH its whale tail back.
   T.ld.S = T.ldClean({ sel: ['ring'], pack: 'cuisine', keep: false })

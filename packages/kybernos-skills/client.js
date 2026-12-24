@@ -3107,11 +3107,13 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
         const pickAsEntry = (p) => ({ id: p.source + '/' + p.id, source: p.source, name: p.id, installs: p.installs, installable: true, official: false, sourceType: 'github', url: '' })
         const PICK_CATS = ['Documents', 'Data', 'Design', 'Media', 'Research', 'Marketing', 'Automation', 'Build']
         const pickCounts = () => { const c = {}; picks.items.forEach((p) => { c[p.category] = (c[p.category] || 0) + 1 }); return c }
+        const matchesPick = (p, needle) => [pickText(p.title), p.id, pickText(p.outcome), p.tag,
+          p.category ? t('pcat.' + p.category) : '', p.source].some((value) => value && value.toLowerCase().includes(needle))
         const pickList = () => {
           let a = picks.items.slice()
           if (pcat !== 'all') a = a.filter((p) => p.category === pcat)
           const needle = q.featured.trim().toLowerCase()
-          if (needle !== '') a = a.filter((p) => (pickText(p.title) + ' ' + p.id + ' ' + pickText(p.outcome) + ' ' + t('pcat.' + p.category) + ' ' + p.source).toLowerCase().indexOf(needle) >= 0)
+          if (needle !== '') a = a.filter((p) => matchesPick(p, needle))
           if (sort.featured === 'installs') a.sort((x, y) => (dir.featured === -1 ? y.installs - x.installs : x.installs - y.installs))
           else if (sort.featured === 'name') a.sort((x, y) => pickText(x.title).localeCompare(pickText(y.title)) * (dir.featured === -1 ? -1 : 1))
           // The user's own pins (the star) come first, whatever the order.
@@ -3323,7 +3325,7 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
         }
         // What the first group holds: the skills the saved field puts forward (each with a small dot in the field's colour), then the scout's finds. Same cards and rows as the picks below.
         const firstGroup = () => {
-          if (pcat !== 'all' || q.featured.trim() !== '') return []
+          if (pcat !== 'all') return []
           const out = []
           const d = domainSeam()
           if (d !== null) {
@@ -3334,10 +3336,13 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
           }
           scout.found.filter((f) => skills.some((y) => y.name === f.name) === false && out.some((o) => o.pick.id === f.name) === false)
             .forEach((f) => out.push({ pick: scoutAsPick(f), opts: scoutOpts(f), key: 's:' + f.id }))
-          return out
+          const needle = q.featured.trim().toLowerCase()
+          if (!needle) return out
+          // A curated match already has its own row below the recommendations.
+          const curated = pickList()
+          return out.filter(({ pick }) => matchesPick(pick, needle) && !curated.some(p => p.id === pick.id && p.source === pick.source))
         }
-        const renderFirstRows = () => {
-          const list = firstGroup()
+        const renderFirstRows = (list) => {
           if (list.length === 0) return null
           const f = (() => { try { const d = domainSeam(); return d !== null ? d.field() : null } catch (e) { return null } })()
           return h('div', { className: 'kbsf-flat' + (coverBg === 'plain' ? ' kbsf-plain' : ''), 'data-kb': f !== null ? 'field-rows' : 'first-rows', style: f !== null ? { '--kbsf-fld': f.accent } : undefined },
@@ -3413,6 +3418,7 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
           if (picks.phase === 'loading') return skeletonOf('cards', 6) || h('div', { className: 'kb-empty' }, h('span', { className: 'kb8-mono' }, t('pick.loading')))
           const counts = pickCounts()
           const list = pickList()
+          const first = firstGroup()
           // The categories (and the cover background) are the top of the tab, above everything it lists.
           return h('div', null,
             h('div', { className: 'kbsf-chips' },
@@ -3423,9 +3429,9 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
               h('span', { className: 'kbsf-seg', role: 'group', 'aria-label': t('pick.bg') },
                 h('button', { type: 'button', className: coverBg === 'tint' ? 'on' : '', 'aria-pressed': coverBg === 'tint' ? 'true' : 'false', title: t('pick.bg') + sep() + t('pick.bg.tint'), 'aria-label': t('pick.bg') + sep() + t('pick.bg.tint'), 'data-kb': 'pick-bg-tint', onClick: () => setCoverBg('tint') }, h('i', { className: 'sw tint' })),
                 h('button', { type: 'button', className: coverBg === 'plain' ? 'on' : '', 'aria-pressed': coverBg === 'plain' ? 'true' : 'false', title: t('pick.bg') + sep() + t('pick.bg.plain'), 'aria-label': t('pick.bg') + sep() + t('pick.bg.plain'), 'data-kb': 'pick-bg-plain', onClick: () => setCoverBg('plain') }, h('i', { className: 'sw plain' })))),
-            renderFirstRows(),
+            renderFirstRows(first),
             list.length === 0
-              ? empty(t('pick.none'), t('pick.nonehint'))
+              ? (first.length === 0 ? empty(t('pick.none'), t('pick.nonehint')) : null)
               : (views.featured === 'list'
                 ? h('div', { className: 'kbsf-list' + (coverBg === 'plain' ? ' kbsf-plain' : ''), 'data-kb': 'picks-list' }, list.map((p, i) => pickRow(p, i)))
                 : h('div', { className: 'kbsf-grid' + (coverBg === 'plain' ? ' kbsf-plain' : ''), 'data-kb': 'picks-grid' }, list.map((p, i) => pickCard(p, i)))),

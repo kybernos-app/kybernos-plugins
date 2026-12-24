@@ -12,6 +12,7 @@ import { carteDe, CARTE_MAX, catalogueAutorise, politiqueSure, chaineAvecChoix, 
 import { lecteurEquipes, lireRoles, nomDuMembre } from './equipes.mjs'
 import { mountRouting } from './index.js'
 import { chatFacts, cheapestChat, creationEntry } from '../kybernos-cloud/index.js'
+import { cloudComputerTaskTool, createComputerTurn } from '../kybernos-cloud/computer-turn.mjs'
 import { creerPoolRoutage, ecrireCarte, lireCartes, lireReglagesAuto, listeEffective, CARTES_FICHIERS_MAX, fichierNuage, monterRoutesRoutage, noterCache, noterRequete, vueCache, vueRequete, workerPour } from './index.js'
 import { browserHeaders, installSession } from './lib-session-test.mjs'
 import { sonderUn } from './sonde.mjs'
@@ -195,7 +196,7 @@ console.log('work strategy independent from model selection')
   const scoped = (id, sel = DEFAULT) => {
     const a = fakeAgent(id, sel)
     a.visible = ['read', 'skill', 'subagent', 'get_goal', 'timeline_tree', 'timeline_tasks']
-    a.ctx = { get: () => ({
+    a.ctx = { get: key => key === 'subagentModelSelection' ? a.selectionPolicy : ({
       getAll: scope => scope === a ? a.visible.map(name => ({ name })) : []
     }) }
     return a
@@ -278,6 +279,29 @@ console.log('work strategy independent from model selection')
   check('native invocation is not repeated', !(await request('cat4', [{ source: { kind: 'skill-invocation', name: 'xlsx' } }])).includes('xlsx'))
   const creator = await request('cat5', [catalog('dsh-doc')], 'Create a DSH plugin')
   check('only admitted tools and matching skills appear', creator.includes('skills: dsh-doc') && !/feature-plugin-dsh|bash|xlsx/.test(creator))
+  const formats = catalog('xlsx', 'docx', 'office', 'pdf', 'xlsx-helper')
+  for (const [text, expected] of [
+    ['Create a spreadsheet of sales', 'xlsx'], ['Crée un tableur de ventes', 'xlsx'],
+    ['Create a Word document', 'docx'], ['Crée un document Word', 'docx'],
+    ['Create a spreadsheet and a Word document', 'xlsx, docx'],
+    ['Crée un document Word au lieu du tableur', 'docx'],
+    ['Create a spreadsheet instead of a Word document', 'xlsx'],
+    ['Crée un tableur, pas un document Word', 'xlsx'],
+    ['Create a Word document, not a spreadsheet', 'docx'],
+    ['Crée un document Word sans PDF ni tableur', 'docx'],
+    ['Create a spreadsheet without a PDF', 'xlsx'],
+    ['Convert a Word document to a spreadsheet', 'xlsx, docx'],
+    ['Create a spreadsheet and a Word document, not a PDF', 'xlsx, docx'],
+    ['Create a spreadsheet without macros and a Word document', 'xlsx, docx'],
+    ['Crée une présentation PowerPoint', 'office'], ['Crée un rapport PDF', 'pdf'],
+    ['Quelle est la définition de tableur ?', ''], ['Write a 300 word summary', ''],
+    ['Create a spreadsheet app', ''], ['Create a crossword puzzle', '']
+  ]) {
+    const advice = await request('format-' + text, [formats], text)
+    check('infer deliverable: ' + text, (advice.match(/Matching catalog skills: ([^.]+)/)?.[1] || '') === expected && !task.selects.length, advice)
+  }
+  check('latest empty catalog removes earlier recommendation', !(await request('withdrawn', [formats, catalog()])).includes('skills:'))
+  check('latest catalog replaces earlier empty list', (await request('restored', [catalog(), formats])).includes('skills: xlsx'))
   await step(w, a, [{ ...msg('Create an Excel file'), id: 'm2' }], 2)
   check('steered request changes strategy, not model', a.prompt().includes('office') && !a.selects.length)
   await step(w, a, [{ ...msg('Hello'), id: 'm3' }])
@@ -311,6 +335,21 @@ console.log('work strategy independent from model selection')
   const review = 'Delegate an independent code review. No edits, no remote computers.'
   const revue = 'Délègue une revue indépendante du code sans modifier les fichiers.'
   lead.visible.push('list_subagent_models')
+  const namedReview = 'Délègue la revue complexe du code à Opus 5.6 Claude Max.'
+  const reviewRoute = { provider: 'claude-local', model: 'claude-opus-5-6' }
+  lead.selectionPolicy = { allowedRoutes: () => [reviewRoute] }
+  for (const text of [namedReview, 'Délègue à Opus 5.6 Claude Max une revue complexe du code.', 'Delegate a complex code review to Opus 5.6 Claude Max.']) {
+    const hint = await advise(text)
+    check('explicit complex review checks the requested subscription: ' + text, hint.includes('Execution: Home') && hint.includes('Orchestrator:') && hint.includes('list_subagent_models') && hint.includes('verify the requested subscription') && !/Opus|Claude Max/.test(hint) && !lead.selects.length && !lead.sent.length)
+    for (const visible of [['subagent'], ['list_subagent_models'], []]) {
+      lead.visible = visible
+      check('missing review capability never suggests an alternate route: ' + visible, lead.prompt().includes('Do not dispatch') && !/Orchestrator:|list_subagent_models/.test(lead.prompt()))
+    }
+    lead.visible = ['subagent', 'cloud_computer_task', 'list_subagent_models']
+  }
+  for (const text of ['Explain how to delegate a complex code review to Opus 5.6 Claude Max.', namedReview + ' Sans sous-agent.', namedReview + ' Private records.', 'Délègue la revue complexe du code à une autre équipe.']) {
+    check('no inferred subscription mandate: ' + text, !(await advise(text)).includes('verify the requested subscription'))
+  }
   for (const text of [review, revue, 'Please delegate an independent review of the tests without editing files.', 'Délègue une revue indépendante des tests, sans ordinateur distant.']) {
     const hint = await advise(text)
     check('read-only review retains local coordination: ' + text, hint.includes('Execution: Home') && hint.includes('Orchestrator:') && hint.includes('list_subagent_models') && !lead.selects.length && !lead.sent.length)
@@ -321,6 +360,34 @@ console.log('work strategy independent from model selection')
   lead.ctx.bail = () => () => 'cloud'
   const remote = await advise('Build an app frontend and backend in parallel')
   check('remote mission has no second delegation path', remote.includes('verbatim') && !remote.includes('Orchestrator:'), remote)
+  for (const mode of ['local', 'hybrid', 'cloud']) {
+    const owner = scoped('solo-' + mode)
+    owner.status = 'running'
+    owner.visible.push('cloud_computer_task', 'list_subagent_models')
+    owner.ctx.bail = () => () => mode
+    let position = 0
+    const steer = async text => {
+      const render = () => context.text({ scope: owner, agent: owner })
+      render()
+      const messages = [{ ...msg(text), id: 'steer-' + ++position, source: { kind: 'user' } }]
+      await w.chat.onPreStep({ agent: owner, messages, turn: 1, step: position, modelSelection: owner.sel }, async () => ({ kind: 'enter', messages }))
+      return render()
+    }
+    const job = 'Build a Monte Carlo simulation with frontend and backend in parallel'
+    const normal = async () => {
+      const advice = await steer(job)
+      return where(owner, mode, job) === mode && (mode === 'local' ? advice.includes('Orchestrator:') : advice.includes('verbatim'))
+    }
+    check('initial coordination ' + mode, await normal())
+    for (const limit of ['solo', 'by yourself', 'on your own', 'avoid delegation', 'no subagents', 'seul', 'toi-même', 'sans déléguer', 'sans sous-agent', 'sans aucune délégation', 'ne délègue rien']) {
+      const text = job + '. ' + limit
+      const advice = await steer(text)
+      check('solo steering ' + mode + ': ' + limit, advice.includes('Execution: Home') && !/Orchestrator:|list_subagent_models|verbatim/.test(advice) && where(owner, mode, text) === 'local' && where(owner, mode, job) === 'local')
+    }
+    check('parallel work alone cannot revoke a delegation veto ' + mode, !(await steer(job)).includes('Orchestrator:') && where(owner, mode, job) === 'local')
+    await steer('Tu peux déléguer.')
+    check('explicit permission restores coordination ' + mode, await normal() && !owner.selects.length && !owner.sent.length)
+  }
   const t = scoped('location')
   t.visible.push('cloud_computer_task')
   let ceiling = 'hybrid'
@@ -328,22 +395,372 @@ console.log('work strategy independent from model selection')
   const heavy = 'Build a Monte Carlo simulation with 1000000 iterations'
   const light = 'Build a dashboard'
   let serial = 0
+  t.status = 'running'
+  t.prompt = () => w.chat.workContext.text({ scope: t, agent: t })
+  const enter = async (request, mode) => {
+    ceiling = mode
+    t.prompt()
+    const messages = [{ ...msg(request), source: { kind: 'user' }, id: 'where' + ++serial }]
+    await w.chat.onPreStep({ agent: t, messages, turn: serial, step: 1, modelSelection: t.sel }, async () => ({ kind: 'enter', messages }))
+    check('no dispatch before refresh ' + serial, where(t, mode, request) === 'local')
+    return t.prompt()
+  }
+  const beforeTool = hooks.get('tools/pre-execute')
+  const planner = scoped('planning-only')
+  planner.session.id = planner.id
+  planner.status = 'running'
+  planner.visible.push('create_goal', 'update_goal', 'cloud_computer_task')
+  planner.ctx.bail = () => () => 'cloud'
+  for (const [request, expected] of [
+    ['Create a Goal to build an app frontend and backend in parallel.', 'create_goal'],
+    ['Créer un objectif : produire un rapport.', 'create_goal'],
+    ['Mets à jour l’objectif pour développer une application.', 'update_goal'],
+    ['Edit my Goal.', 'update_goal'],
+    ['Create a Timeline for a dashboard.', 'Timeline'],
+    ['Actualise la Timeline.', 'Timeline']
+  ]) {
+    const messages = [{ ...msg(request), id: request, source: { kind: 'user' } }]
+    const render = () => w.chat.workContext.text({ scope: planner, agent: planner })
+    render()
+    await w.chat.onPreStep({ agent: planner, turn: ++serial, step: 1, messages, modelSelection: planner.sel }, async () => ({ kind: 'enter', messages }))
+    const plan = render()
+    check('planning only: ' + request, plan.includes(expected) && plan.includes('Do not execute the described deliverable') && !/Orchestrator:|Inspect the project|verbatim/.test(plan))
+    check('planning stays Home: ' + request, where(planner, 'cloud', request) === 'local' && w.chat.workStatus(planner.id)?.location === 'local' && !planner.selects.length)
+  }
+  // Compare the admitted plan, not the rejected first turn of a model switch.
+  for (const [request, mode, location, hint, veto] of [
+    [heavy, 'hybrid', 'hybrid', 'verbatim'],
+    [light, 'cloud', 'cloud', 'verbatim'],
+    [light, 'hybrid', 'local', 'Execution: Home'],
+    ['Build an app frontend and backend in parallel', 'local', 'local', 'list_subagent_models'],
+    ['Create a spreadsheet of sales', 'local', 'local', 'Matching catalog skills: xlsx'],
+    [heavy + '. Home only. Do not delegate.', 'cloud', 'local', 'Execution: Home', true]
+  ]) {
+    let reference
+    for (const variant of ['off', 'auto', 'chosen', 'session-off']) {
+      const id = 'compare-' + variant
+      const setup = routing({ reg: { routingAuto: variant !== 'off', routingDecider: 'rules' }, off: variant === 'session-off' ? [id] : [] })
+      const actor = scoped(id, variant === 'chosen' ? { ...DEFAULT, model: 'chosen', reasoningEffort: 'high' } : DEFAULT)
+      actor.session.id = id
+      actor.status = 'running'
+      actor.visible.push('cloud_computer_task', 'list_subagent_models', 'timeline_read', 'timeline_pull')
+      actor.ctx.bail = (scope, key) => scope === actor.ctx && key === 'kybernos/computer-mode' ? () => mode : undefined
+      const render = () => setup.chat.workContext.text({ agent: actor, scope: actor })
+      const enterTurn = async (turn, messages) => {
+        render()
+        return setup.chat.onPreStep({ agent: actor, turn, step: 1, messages, modelSelection: actor.sel }, async () => ({ kind: 'enter', messages: [...messages, catalog('xlsx')] }))
+      }
+      let turn = 1
+      let result = await enterTurn(turn, [{ ...msg(request), source: { kind: 'user' } }])
+      if (result.kind === 'reject') {
+        check('switch not published before replay: ' + request, setup.chat.workStatus(id) === null && actor.sent.length === 1)
+        setup.chat.endWork(actor.session, { type: 'turn/end', data: { turn } })
+        result = await enterTurn(++turn, actor.sent.map(s => s.m))
+      }
+      const prompt = render(), summary = setup.chat.workStatus(id)
+      const label = variant + ' / ' + request
+      check('admitted strategy ' + label, result.kind === 'enter' && summary?.turn === turn && summary.location === location && setup.chat.workLocation(actor, mode, request) === location && prompt.includes(hint), prompt)
+      if (variant === 'off') reference = prompt
+      check('same strategy ' + label, reference === prompt)
+      check('model selection ' + label, variant === 'auto'
+        ? actor.selects.length === 1 && turn === 2 && actor.sel.model !== DEFAULT.model
+        : !actor.selects.length && !actor.sent.length && (variant === 'chosen'
+            ? actor.sel.model === 'chosen' && actor.sel.reasoningEffort === 'high'
+            : actor.sel.model === DEFAULT.model))
+      for (const tool of ['computer_exec', 'subagent']) check('execution veto ' + tool + ' ' + label, Boolean(setup.chat.workDenial(actor, tool)) === Boolean(veto))
+      setup.chat.endWork(actor.session, { type: 'turn/end', data: { turn } })
+      check('clear after turn ' + label, !render() && setup.chat.workStatus(id) === null && !setup.chat.workDenial(actor, 'computer_exec'))
+    }
+  }
+  // Capture a new ToolStep on replay. A same-name replacement after capture is not declared.
+  for (const [request, mode, tool, marker] of [
+    [heavy, 'hybrid', 'cloud_computer_task', 'verbatim'],
+    [light, 'cloud', 'cloud_computer_task', 'verbatim'],
+    ['Build an app frontend and backend in parallel', 'local', 'subagent', 'Orchestrator:'],
+    ['Create a spreadsheet of sales', 'local', 'skill', 'Matching catalog skills: xlsx']
+  ]) {
+    const changes = ['renewed', 'hidden', 'replaced', ...(tool === 'skill' ? ['catalog removed', 'invoked'] : [])]
+    for (const change of changes) {
+      const label = tool + ' / ' + mode + ' / ' + change
+      const { chat } = routing({ reg: { routingAuto: true, routingDecider: 'rules' } })
+      const agent = scoped('replay-' + change)
+      agent.session.id = agent.id
+      agent.status = 'running'
+      let live = [{ name: tool }, { name: 'list_subagent_models' }]
+      agent.ctx.get = () => ({ getAll: () => live })
+      agent.ctx.bail = (_, key) => key === 'kybernos/computer-mode' ? () => mode : undefined
+      const render = toolStep => chat.workContext.text({ scope: agent, agent, toolStep })
+      const run = (turn, messages, extra) => chat.onPreStep({ agent, turn, step: 1, messages, modelSelection: agent.sel },
+        async () => ({ kind: 'enter', messages: [...messages, ...extra] }))
+      render({ agent, declarations: live })
+      const first = await run(1, [{ ...msg(request), source: { kind: 'user' } }], [])
+      check('switch before dispatch ' + label, first.kind === 'reject' && agent.sent.length === 1 && chat.workLocation(agent, mode, request) === 'local')
+      chat.endWork(agent.session, { type: 'turn/end', data: { turn: 1 } })
+      live = live.map(item => ({ ...item }))
+      render({ agent, declarations: change === 'hidden' ? live.slice(1) : live })
+      if (change === 'replaced') live = live.map(item => ({ ...item }))
+      const extra = [catalog('xlsx')]
+      if (change === 'catalog removed') extra.push(catalog('docx'))
+      if (change === 'invoked') extra.push({ source: { kind: 'skill-invocation', name: 'xlsx' } })
+      const replay = await run(2, agent.sent.map(s => s.m), extra)
+      const prompt = render(), allowed = change === 'renewed'
+      const location = allowed ? mode : 'local'
+      check('refresh tool advice ' + label, replay.kind === 'enter' && prompt.includes(marker) === allowed && agent.selects.length === 1)
+      check('refresh placement ' + label, chat.workStatus(agent.id)?.location === location && chat.workLocation(agent, mode, request) === location)
+      if (tool === 'subagent') check('refresh model discovery ' + label, prompt.includes('list_subagent_models') === allowed)
+    }
+  }
+  const attempt = (name, agent = t) => beforeTool ? beforeTool({ name, agent }, async () => ({ kind: 'passed' })) : { kind: 'passed' }
+  const launch = (args, next = async () => ({ kind: 'passed' })) => beforeTool({ agent: t, name: 'subagent', arguments: args }, next)
+  await enter(namedReview, 'cloud')
+  check('missing discovery blocks even the named route', (await launch(reviewRoute)).kind === 'deny')
+  t.visible.push('list_subagent_models')
+  for (const [label, policy] of [
+    ['absent', undefined], ['disabled', { allowedRoutes: () => undefined }], ['empty', { allowedRoutes: () => [] }],
+    ['unavailable', { allowedRoutes: () => { throw Error('unavailable') } }],
+    ['mismatched pairs', { allowedRoutes: () => [{ ...reviewRoute, provider: 'api' }, { ...reviewRoute, model: 'other' }] }]
+  ]) {
+    t.selectionPolicy = policy
+    check('visible tools alone cannot authorize a reviewer: ' + label, t.prompt().includes('Do not dispatch') && (await launch(reviewRoute)).kind === 'deny')
+  }
+  t.selectionPolicy = lead.selectionPolicy
+  check('authorized reviewer can be proposed', t.prompt().includes('Orchestrator:'))
+  t.selectionPolicy = { allowedRoutes: () => [] }
+  check('revocation after planning prevents dispatch', (await launch(reviewRoute)).kind === 'deny')
+  t.selectionPolicy = lead.selectionPolicy
+  for (const args of [undefined, {}, { model: reviewRoute.model }, { ...reviewRoute, provider: 'api' }, { ...reviewRoute, model: 'claude-opus-5-5' }]) {
+    check('no implicit or substitute reviewer: ' + JSON.stringify(args), (await launch(args)).kind === 'deny')
+  }
+  for (const name of ['workflow', 'send_message', 'subagent_fork', 'subagent_codex', 'cloud_computer_task']) check('no alternate review channel: ' + name, (await attempt(name)).kind === 'deny')
+  const refusal = { kind: 'deny', reason: 'child not authorized' }
+  const previousBail = t.ctx.bail
+  check('missing subscription check denies a pinned review', (await launch(reviewRoute)).kind === 'deny')
+  let maxCheck = async () => false
+  t.ctx.bail = (scope, key) => key === 'kybernos/max-reviewer' ? maxCheck : previousBail(scope, key)
+  check('no Max subscription, no dispatch', (await launch(reviewRoute)).kind === 'deny')
+  maxCheck = async () => { throw Error('unavailable') }
+  check('failed subscription check denies dispatch', (await launch(reviewRoute)).kind === 'deny')
+  maxCheck = async () => { t.selectionPolicy = { allowedRoutes: () => [] }; return true }
+  check('revoked during subscription probe', (await launch(reviewRoute)).kind === 'deny')
+  t.selectionPolicy = lead.selectionPolicy
+  maxCheck = async () => true
+  check('exact route still needs downstream authorization', await launch(reviewRoute, async () => refusal) === refusal && (await launch(reviewRoute)).kind === 'passed')
+  w.reg.routingPrivateAll = true
+  check('a fresh prompt does not advertise a newly restricted route', t.prompt().includes('Do not dispatch') && !t.prompt().includes('Orchestrator:'))
+  check('privacy enabled after named planning prevents review', (await launch(reviewRoute)).kind === 'deny')
+  delete w.reg.routingPrivateAll
+  maxCheck = async () => { w.reg.routingPrivateAll = true; return true }
+  check('privacy enabled during named subscription probe prevents review', (await launch(reviewRoute)).kind === 'deny')
+  delete w.reg.routingPrivateAll
+  t.ctx.bail = previousBail
+  check('review discovery and interrupt remain available', (await attempt('list_subagent_models')).kind === 'passed' && (await attempt('interrupt_agent')).kind === 'passed')
+  await w.chat.onPreStep({ agent: t, messages: [], turn: serial, step: 2, modelSelection: t.sel }, async () => ({ kind: 'enter', messages: [] }))
+  check('tool results cannot release the named route', (await launch({})).kind === 'deny')
+  w.reg.routingPrivateAll = true
+  const restrictedReview = await enter(namedReview, 'local')
+  delete w.reg.routingPrivateAll
+  check('restricted review retains a dispatch veto after privacy is relaxed', restrictedReview.includes('Do not dispatch') && (await launch({})).kind === 'deny')
+  for (const name of ['workflow', 'subagent_fork', 'send_message', 'cloud_computer_task']) check('restricted review also blocks ' + name, (await attempt(name)).kind === 'deny')
+  {
+    const messages = [{ ...msg(namedReview), id: 'repeat-review', source: { kind: 'user' } }]
+    await w.chat.onPreStep({ agent: t, messages, turn: serial, step: 3, modelSelection: t.sel }, async () => ({ kind: 'enter', messages }))
+    const hint = t.prompt()
+    check('a same-turn repeat must not advertise a blocked reviewer', hint.includes('Do not dispatch') && !hint.includes('Orchestrator:') && (await launch(reviewRoute)).kind === 'deny')
+  }
+  await enter(namedReview, 'local')
+  t.visible.pop()
+  check('discovery revocation blocks the named route', (await launch(reviewRoute)).kind === 'deny')
+  await enter(light, 'local')
+  check('unrelated next turn keeps default delegation', (await launch({})).kind === 'passed')
+  const remoteCalls = ['computer_exec', 'computer_read', 'computer_write', 'cloud_computer_task']
+  // A disappearing Thinking label must not lift admitted user limits before turn/end.
+  for (const phase of ['abort', 'reject', 'pending release']) {
+    const agent = scoped('limit-' + phase)
+    agent.session.id = agent.id
+    agent.status = 'running'
+    const controller = new AbortController()
+    const render = () => w.chat.workContext.text({ scope: agent, agent })
+    const submit = (step, text, next) => {
+      render()
+      const messages = [{ ...msg(text), id: 'limit-' + step, source: { kind: 'user' } }]
+      return w.chat.onPreStep({ agent, turn: 3, step, messages, signal: controller.signal, modelSelection: agent.sel }, next || (async () => ({ kind: 'enter', messages })))
+    }
+    const restricted = async label => {
+      for (const name of [...remoteCalls, 'subagent', 'subagent_fork']) check(label + ' retains veto: ' + name, (await attempt(name, agent)).kind === 'deny')
+      check(label + ' permits cleanup', (await attempt('computer_stop', agent)).kind === 'passed')
+    }
+    await submit(1, 'Home only. Do not delegate.')
+    render()
+    if (phase === 'abort') controller.abort()
+    else await submit(2, 'You may delegate.', async () => {
+      if (phase === 'pending release') await restricted(phase)
+      return { kind: 'reject' }
+    })
+    w.chat.endWork(agent.session, { type: 'turn/end', data: { turn: 2 } })
+    check('hide inactive plan: ' + phase, w.chat.workStatus(agent.id) === null)
+    await restricted('after ' + phase)
+    w.chat.endWork(agent.session, { type: 'turn/end', data: { turn: 3 } })
+    check('retire both limits: ' + phase, !render() && (await attempt('computer_exec', agent)).kind === 'passed' && (await attempt('subagent', agent)).kind === 'passed')
+  }
+  for (const limit of ['No remote computers.', 'Home only.', 'Sans ordinateur distant.', 'Uniquement en local.', 'Sans cloud.']) {
+    const request = heavy + '. ' + limit
+    await enter(request, 'cloud')
+    check('explicit Home also blocks hosted task: ' + limit, where(t, 'cloud', request) === 'local')
+    for (const name of remoteCalls) {
+      check('explicit Home denies ' + name + ': ' + limit, (await attempt(name)).kind === 'deny')
+    }
+    check('stop, local reads and sibling stay independent', (await attempt('computer_stop')).kind === 'passed' && (await attempt('read')).kind === 'passed' && (await attempt('computer_exec', lead)).kind === 'passed')
+  }
+  await enter(heavy, 'cloud')
+  check('new unrestricted request defers to downstream policy', (await attempt('computer_exec')).kind === 'passed')
+  for (const [step, messages] of [[2, [{ ...msg('Home only.'), id: 'short-home', source: { kind: 'user' } }]], [3, []]]) {
+    t.prompt()
+    await w.chat.onPreStep({ agent: t, messages, turn: serial, step, modelSelection: t.sel }, async () => ({ kind: 'enter', messages }))
+    check('short Home instruction persists through step ' + step, t.prompt().includes('Execution: Home') && (await attempt('computer_write')).kind === 'deny' && (await attempt('computer_list')).kind === 'passed')
+  }
+  await enter(light, 'local')
+  check('Home by default does not veto Run on', (await attempt('computer_exec')).kind === 'passed')
+  for (const limit of ['Sans sous-agent.', 'Sans déléguer.', 'Ne délègue pas.', 'No subagents.', 'Do not delegate.', 'Avoid delegation.', 'Sans aucune délégation.', 'Ne délègue rien.',
+    'Ne délègue surtout pas.', 'N’utilise jamais les sous-agents.', 'Ne lance pas un sous-agent.', 'Sans utiliser de sous-agents.',
+    'Do not use subagents.', 'Don’t spawn a sub-agent.', 'Never launch any subagents.', 'Without using subagents.']) {
+    const request = heavy + '. ' + limit
+    await enter(request, 'cloud')
+    check('explicit solo keeps hosted task local: ' + limit, where(t, 'cloud', request) === 'local')
+    check('solo advice excludes assignments: ' + limit, t.prompt().includes('Work alone.') && !/before delegation|each assignment|coordination and delegation|Orchestrator:/.test(t.prompt()))
+    for (const name of ['subagent', 'subagent_fork', 'subagent_codex', 'subagent_custom', 'workflow', 'cloud_computer_task', 'send_message']) {
+      check('explicit solo denies ' + name + ': ' + limit, (await attempt(name)).kind === 'deny')
+    }
+    check('solo alone keeps direct computer tools available: ' + limit, (await attempt('computer_exec')).kind === 'passed')
+    check('solo permits interrupt and wait: ' + limit, (await attempt('interrupt_agent')).kind === 'passed' && (await attempt('wait_agent')).kind === 'passed')
+    check('solo keeps listing, local work and sibling independent', (await attempt('list_agents')).kind === 'passed' && (await attempt('read')).kind === 'passed' && (await attempt('subagent', lead)).kind === 'passed')
+  }
+  for (const request of ['Build a solo game', 'Crée un seul tableau de bord', 'Delegate an independent code review. No edits, no remote computers.',
+    'Do not use a remote computer. Delegate an independent code review.', 'Ne lance pas les tests. Délègue la revue du code.', 'Use subagents for the review.']) {
+    await enter(request, 'local')
+    check('no hard delegation veto: ' + request, (await attempt('subagent')).kind === 'passed')
+    check('no false solo instruction: ' + request, !t.prompt().includes('Work alone.'))
+    check('local workflow still available: ' + request, (await attempt('workflow')).kind === 'passed')
+  }
+  const downstream = { kind: 'deny', reason: 'worker policy' }
+  check('allowing local review cannot override worker policy', await beforeTool({ name: 'subagent_codex', agent: t }, async () => downstream) === downstream)
+  await enter('Sans sous-agent.', 'local')
+  check('short solo instruction alone blocks launches', (await attempt('subagent')).kind === 'deny' && (await attempt('list_subagent_models')).kind === 'passed')
+  await enter('Home only. Do not delegate.', 'cloud')
+  let follow = 1
+  const amend = async (text, source = 'user', kind = 'enter') => {
+    t.prompt()
+    const messages = [{ ...msg(text), source: { kind: source }, id: 'follow-' + ++follow }]
+    await w.chat.onPreStep({ agent: t, messages, turn: serial, step: follow, modelSelection: t.sel }, async () => ({ kind, messages }))
+    return t.prompt()
+  }
+  for (const [text, source] of [['Ajoute les tests.'], [namedReview], ['Tu peux déléguer.', 'connector'], ['Use the remote computer.', 'connector'], ['Explain why I said “You may delegate.”'], [heavy]]) {
+    const advice = await amend(text, source)
+    check('retain solo advice: ' + text, advice.includes('Work alone.'))
+    check('retain both limits: ' + text, advice.includes('Execution: Home') && where(t, 'cloud', text) === 'local' && (await attempt('computer_exec')).kind === 'deny' && (await attempt('subagent')).kind === 'deny')
+  }
+  await amend('You may delegate.', 'user', 'reject')
+  await w.chat.onPreStep({ agent: t, messages: [], turn: serial, step: ++follow, modelSelection: t.sel }, async () => ({ kind: 'enter', messages: [] }))
+  t.prompt()
+  check('empty step cannot admit rejected permission', (await attempt('subagent')).kind === 'deny')
+  await amend('Continue.')
+  check('rejected release has no effect', (await attempt('subagent')).kind === 'deny')
+  check('rejected release cannot restart an idle agent', (await attempt('send_message')).kind === 'deny')
+  await amend('You may delegate.')
+  check('remove solo advice on release', !t.prompt().includes('Work alone.'))
+  check('explicit release defers messaging to downstream policy', await beforeTool({ name: 'send_message', agent: t }, async () => downstream) === downstream)
+  await amend(heavy)
+  check('only Home remains', where(t, 'cloud', heavy) === 'local' && (await attempt('computer_write')).kind === 'deny' && (await attempt('subagent')).kind === 'passed')
+  check('Home allows local workflows but not cloud workers', (await attempt('workflow')).kind === 'passed' && (await attempt('cloud_computer_task')).kind === 'deny')
+  await amend('Use the remote computer.')
+  await amend(heavy)
+  check('both limits explicitly lifted', where(t, 'cloud', heavy) === 'cloud' && (await attempt('computer_exec')).kind === 'passed')
+  t.session.id = t.id
+  await enter('Delegate an independent code review. No edits, no remote computers.', 'cloud')
+  const member = (id, parentSession) => {
+    const child = scoped(id)
+    child.status = 'running'
+    Object.assign(child.session, { id, header: { origin: 'subagent', parentSession, delegationDepth: 1 } })
+    return child
+  }
+  const childStep = async (agent, turn = 1, step = 1) => {
+    const messages = [msg('Use the remote computer.')]
+    await w.chat.onPreStep({ agent, messages, turn, step, modelSelection: agent.sel }, async () => ({ kind: 'enter', messages }))
+  }
+  const reviewer = member('local-reviewer', t.id)
+  const nested = member('nested-reviewer', reviewer.id)
+  const unrelated = member('separate-reviewer', 'other-session')
+  await childStep(reviewer); await childStep(nested); await childStep(unrelated)
+  for (const name of remoteCalls) {
+    check('child inherits Home: ' + name, (await attempt(name, reviewer)).kind === 'deny' && (await attempt(name, nested)).kind === 'deny')
+    check('unrelated child independent: ' + name, (await attempt(name, unrelated)).kind === 'passed')
+  }
+  check('Home review keeps local tools', (await attempt('read', reviewer)).kind === 'passed' && (await attempt('computer_stop', reviewer)).kind === 'passed' && !reviewer.selects.length)
+  w.chat.endWork(t.session, { type: 'turn/end', data: { turn: serial } })
+  await childStep(reviewer, 1, 2)
+  for (const name of remoteCalls) check('child retains Home after parent finishes: ' + name, (await attempt(name, reviewer)).kind === 'deny')
+  w.chat.endWork(reviewer.session, { type: 'turn/end', data: { turn: 1 } })
+  await childStep(reviewer, 2)
+  for (const name of remoteCalls) check('new child turn does not inherit stale restrictions: ' + name, (await attempt(name, reviewer)).kind === 'passed')
   for (const [request, mode, expected] of [
     [heavy, 'local', 'local'], [heavy, 'hybrid', 'hybrid'], [heavy, 'cloud', 'cloud'],
     [light, 'hybrid', 'local'], [light, 'cloud', 'cloud'], ['Crée une application sur mon Mac', 'cloud', 'local'],
     ['Build a dashboard for this private repo', 'cloud', 'local'], ['Explain this simulation', 'cloud', 'local'],
     ['Build a dashboard with my IBAN', 'cloud', 'local'], [heavy, 'other', 'local']
   ]) {
-    ceiling = mode
-    await step(w, t, [{ ...msg(request), source: { kind: 'user' }, id: 'where' + ++serial }])
-    check('manual placement: ' + request + ' / ' + mode, where(t, mode, request) === expected && !t.selects.length, t.prompt())
+    const prompt = await enter(request, mode)
+    check('manual placement: ' + request + ' / ' + mode, where(t, mode, request) === expected && !t.selects.length, prompt)
     if (expected !== 'local') check('admission names the selected location', t.prompt().toLowerCase().includes('execution: ' + expected))
+  }
+  for (const [from, to] of [['local', 'cloud'], ['hybrid', 'cloud'], ['cloud', 'hybrid']]) {
+    await enter(heavy, from)
+    ceiling = to
+    t.prompt()
+    check('no mid-step switch ' + from + ' to ' + to, where(t, to, heavy) === 'local')
+    await enter(heavy, to)
+    check('new admission permits ' + to, where(t, to, heavy) === to)
   }
   check('a light or sensitive replacement cannot use a heavy hybrid decision', [light, heavy + ' with password', heavy + ' from this repo'].every(x => where(t, 'hybrid', x) === 'local'))
   check('a sibling agent cannot inherit authorization', where({}, 'cloud', heavy) === 'local')
   check('a different heavy job cannot reuse the decision', where(t, 'hybrid', heavy + ' and build another application') === 'local')
   w.reg.routingPrivateAll = true
-  check('privacy revocation after admission blocks dispatch', where(t, 'cloud', heavy) === 'local')
+  check('privacy revocation after admission blocks dispatch', where(t, 'hybrid', heavy) === 'local')
+  w.reg.routingPrivateAll = false
+  // Exercise the tool itself with a captured declaration and a fake transport.
+  const computer = '3f0c2a52-8d2f-4a35-9c11-0a5e6f6a7b01'
+  for (const mode of ['hybrid', 'cloud']) {
+    for (const stage of ['before', 'plan', 'identity', 'title', 'stable']) {
+      const posts = []
+      let tools, clock = 100000
+      const revoke = at => { if (stage === at) tools = at === 'identity' ? [{ name: 'cloud_computer_task' }] : [] }
+      const tool = cloudComputerTaskTool(createComputerTurn({
+        token: () => 'fixture', target: () => computer, mode: () => ceiling,
+        allowed: (exec, m, q, extras) => !extras && where(exec.agent, m, q) === m,
+        paid: async () => { revoke('plan'); return true },
+        now: () => clock, sleep: async ms => { clock += ms }, turnId: () => 'test_tool',
+        apiCall: async (path, { method, body }) => {
+          if (method === 'POST') posts.push(body)
+          if (path === '/v1/me/kyby') {
+            revoke('identity')
+            return { status: 200, body: { kyber_id: 'kyby_abc123', thread_id: computer } }
+          }
+          if (path === '/v1/threads') { revoke('title'); return { status: 201, body: { id: computer } } }
+          if (path.endsWith('/dispatch')) return { status: 202, body: { message: { position: 7 } } }
+          return { status: 200, body: { messages: [{ role: 'assistant', content: 'fixture answer' }] } }
+        }
+      }), x => x)
+      tools = [tool]
+      t.ctx.get = () => ({ getAll: () => tools })
+      context.text({ scope: t, agent: t, toolStep: { agent: t, declarations: [tool] } })
+      await enter(heavy, mode)
+      check(mode + ' tool initially admitted: ' + stage, where(t, mode, heavy) === mode)
+      revoke('before')
+      const result = await tool.execute({ mission: heavy }, { agent: t })
+      const expected = stage === 'before' ? 'home_required' : 'cloud_selection_changed'
+      check(mode + ' tool dispatch: ' + stage, stage === 'stable'
+        ? result.ok && result.answer === 'fixture answer' && posts.length === 2 && posts[1].message === heavy
+        : result.error === expected && posts.length === (stage === 'title' ? 1 : 0), { result, posts })
+    }
+  }
 }
 
 console.log('standalone Kaby text requests')
@@ -818,7 +1235,11 @@ console.log('the routes')
     }
     const a = await run('one', 7, 'Build an app named NEVER_COPY', true)
     const b = await run('two', 8, 'Build an app named PRIVATE_MARKER', false)
-    await run('reject', 9, 'Build an app', true, 'reject')
+    const rejected = await run('reject', 9, 'Build an app', true, 'reject')
+    const cancel = await run('cancel', 10, 'Build an app', true)
+    check('missing tool prevents dispatch', live.chat.workLocation(b, 'cloud', 'Build an app named PRIVATE_MARKER') === 'local')
+    check('rejection prevents dispatch', live.chat.workLocation(rejected, 'cloud', 'Build an app') === 'local')
+    check('active dispatch before cancellation', live.chat.workLocation(cancel, 'cloud', 'Build an app') === 'cloud')
     check('status: only planned constants, no mission or routing history', JSON.stringify(await get('one')) === JSON.stringify({ work: { turn: 7, profile: 'development', location: 'cloud', state: 'planned' } }), await get('one'))
     check('status: unavailable tool means Home', (await get('two')).work?.location === 'local')
     check('status: unknown, rejected and invalid view stay empty', (await get('unknown')).work === null && (await get('reject')).work === null && (await get('one', 'bad')).work === null)
@@ -833,9 +1254,22 @@ console.log('the routes')
     check('status: idle agent has no label', (await get('two')).work === null)
     b.status = 'running'
     controller.abort()
+    check('cancellation prevents dispatch', live.chat.workLocation(cancel, 'cloud', 'Build an app') === 'local')
     check('status: cancellation immediately hides the plan', (await get('two')).work === null)
   }
   const page = await call('/kybernos-auto/routing', 'GET')
+  {
+    const choose = routingComplexReviewer => call('/kybernos-auto/routing/settings', 'POST', { routingComplexReviewer })
+    const route = 'claude-local/claude-opus-5-6'
+    check('no default complex reviewer', page.body.reglages.complexReviewer === '')
+    check('exact subscription preference accepted', (await choose(route)).body.reglages.complexReviewer === route)
+    for (const invalid of [true, null, 'api/claude-opus-5-6', 'claude-local/opus']) {
+      const bad = await choose(invalid)
+      check('reject invalid reviewer without replacing preference: ' + invalid, bad.status === 400 && bad.body.code === 'complex-reviewer' && (await call('/kybernos-auto/routing', 'GET')).body.reglages.complexReviewer === route)
+    }
+    const cleared = (await choose('')).body.reglages
+    check('clear reviewer without changing task or lead routing', cleared.complexReviewer === '' && cleared.taches === page.body.reglages.taches && cleared.auto === page.body.reglages.auto)
+  }
   check('GET /routing: settings, decision models, cache, workers, scores', page.status === 200 && page.body.ok === true && page.body.reglages.auto === true && Array.isArray(page.body.decideurs) && page.body.cache !== undefined && Array.isArray(page.body.workers), page)
   const set = await call('/kybernos-auto/routing/settings', 'POST', { routingBias: 1, routingMode: 'free' })
   check('a setting is written and read back', set.status === 200 && set.body.reglages.biais === 1 && set.body.reglages.mode === 'free', set)
@@ -993,6 +1427,21 @@ console.log('A decision model of this computer (d1:3b) reads first')
   l = local([{ name: 'tev1:0.8b', capabilities: ['decision'] }], () => answers()); j = jev()
   d = await routing({ reg: { routingDecider: 'local', routingLocalModel: 'tev1:0.8b' }, io: { ...j.io, lecteurLocal: l.r, modelesOllama: async () => ['tev1:0.8b'], ollama: () => { throw new Error('a prompt') } } }).chat.decide('Combien coûte un divorce ?')
   check('another decision model picked by hand is asked its own way, not with a prompt', d.via === 'local:tev1:0.8b' && l.calls[0].model === 'tev1:0.8b')
+  {
+    let t = 0
+    const bad = { ok: false, status: 400, json: async () => ({ error: "'tev1:0.8b' was downloaded in a format that is no longer supported. To re-download, run 'ollama pull tev1:0.8b'" }) }
+    const s = local([D1], n => n === 1 ? bad : answers(), { now: () => t })
+    const ask = model => s.r.ask(model, 'Synthetic request', {})
+    const first = await ask('tev1:0.8b')
+    const other = await ask(D1.name)
+    const next = await ask('tev1:0.8b')
+    check('unsupported Ollama format: spare repeat requests only for this model', first.code === 'error' && other.body && next.code === 'paused' && s.calls.length === 2)
+    t = 31000
+    check('retry the replaced model after the catalog interval', (await ask('tev1:0.8b')).body && s.calls.length === 3)
+    const transient = local([D1], n => n === 1 ? { ...bad, json: async () => ({ error: 'invalid input' }) } : answers())
+    await transient.r.ask(D1.name, 'x', {})
+    check('other HTTP 400 responses do not pause the model', !!(await transient.r.ask(D1.name, 'y', {})).body)
+  }
   const note = [{ id: 'n1', rule: { when: 'any', require: ['zdr'], check: false } }]
   l = local([D1], () => answers()); j = jev()
   d = await routing({ io: { ...j.io, lecteurLocal: l.r, notesMemoire: () => ({ regles: note, recettes: [] }) } }).chat.decide('mon iban FR76 3000 6000 0112 3456 7890 189')

@@ -96,13 +96,20 @@ export function createLocalReader ({ base = ollamaBase, fetch: get = fetch, now 
   let busy = false // a late reading is still running: the model is loading, or this computer is slow
   let late = 0
   let until = -Infinity
+  let incompatible = null
   const ask = async (model, text, { questions, priv = false, waitMs = LOCAL_WAIT_MS } = {}) => {
+    if (incompatible?.model === model && now() < incompatible.until) return { code: 'paused' }
     if (now() < until) return { code: 'paused' }
     if (busy) return { code: 'busy' }
     // Not cut at the wait: the call goes on, so that the model is loaded for the next message.
     const call = (async () => {
       try {
         const r = await get(base() + '/v1/systemone', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(questionsFor(model, text, questions, priv)), signal: AbortSignal.timeout(LOAD_MS) })
+        // Ollama can still advertise an obsolete download as decision-capable.
+        if (r.status === 400 && (await r.json())?.error?.includes?.('was downloaded in a format that is no longer supported')) {
+          incompatible = { model, until: now() + LIST_MS }
+          return { code: 'error' }
+        }
         const body = r.ok ? readAnswer(await r.json()) : null
         if (body === null) list.at = -Infinity // removed since, or an Ollama too old: looked at again
         return body === null ? { code: 'error' } : { body }

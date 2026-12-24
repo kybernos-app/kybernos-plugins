@@ -119,6 +119,7 @@ export const lireReglagesRoutage = (brut) => {
     // Level 2 of Auto Mode, the tasks (subagents and team members) of a chat on a model picked by hand (lot 5, 2026-12-18): 'same' keeps the rule
     // of 2026-12-09 (a delegation runs on the model it was given), 'auto' routes them by Auto Mode. A chat on Auto Mode always routes its tasks.
     taches: b.routingTasks === 'auto' ? 'auto' : 'same',
+    complexReviewer: b.routingComplexReviewer === 'claude-local/claude-opus-5-6' ? b.routingComplexReviewer : '',
     // « On my machines » in the model picker (owner's decision, 2026-12-18): Auto Mode picks only a model of this computer or « My GPU ». A model
     // the person picks by hand still works: that is « 100 % private » (routingPrivateAll), a separate, stricter setting this one never touches.
     machinesSeul: b.routingLocalOnlyAuto === true,
@@ -788,13 +789,19 @@ export function createChatRouting (io) {
     } finally { enCours.delete(id) }
   }
 
-  const { begin: strategyFor, context: workContext, location: workLocation, admitted, status, clearStatus, finish } = workStrategies(text => {
+  const { begin: strategyFor, context: workContext, location: workLocation, admitted, status, clearStatus, finish, workDenial, inheritHome, watchStart, confirmStart } = workStrategies(text => {
     const r = reglages()
     return r.privateAll || r.machinesSeul || r.zdrTout || r.europe || r.gratuitSeul || ['local', 'private', 'free'].includes(r.mode) ||
       (!!text && (lireDemande(text, { prives: r.privateList }).sensible || !!reglesApplicables(text, io.notesMemoire?.()?.regles, r.privateList)))
-  })
+  }, () => reglages().complexReviewer === 'claude-local/claude-opus-5-6')
   /** `agent/pre-step`: keep work advice independent of permission to select a model. */
   async function onPreStep (payload, next) {
+    const child = payload?.agent
+    if (estMembre(child)) {
+      const id = child.session.header.parentSession
+      const parent = agentsVus.get(id)?.deref()
+      inheritHome(child, id && parent?.session?.id === id && parent !== child ? parent : null, payload.turn)
+    }
     clearStatus(payload?.agent)
     const decision = await prepareStep(payload, next)
     admitted(payload?.agent, decision, payload?.turn, payload?.signal)
@@ -842,7 +849,7 @@ export function createChatRouting (io) {
       const text = texteDesMessages(human)
       let strategy
       try {
-        if (payload.step === 1 || human.length) strategy = strategyFor(agent, human, text)
+        if (payload.step === 1 || human.length) strategy = strategyFor(agent, human, text, texteDesMessages(human.filter(m => m.source?.kind === 'user')), payload.turn)
       } catch { /* A missing prompt service must not affect model routing. */ }
       if (strategy?.duplicate) { await strategy.ready; return next() }
       const advise = async (decision) => {
@@ -1566,7 +1573,7 @@ export function createChatRouting (io) {
 
   /** The model of this computer that reads the requests when nothing else was chosen, or null. */
   const lecteurIci = async () => (io.lecteurLocal ? io.lecteurLocal.reader() : null)
-  return { workContext, workLocation, workStatus, endWork, decide, selectTextModel, lecteurIci, reprendre, onPreStep, onRequestError, onStream, onLlmStream, reglages, armerDemo }
+  return { workContext, workLocation, workStatus, workDenial, watchStart, confirmStart, endWork, decide, selectTextModel, lecteurIci, reprendre, onPreStep, onRequestError, onStream, onLlmStream, reglages, armerDemo }
 }
 
 /** Read a JSON object file, `{}` when absent or broken. */

@@ -940,6 +940,10 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     if (c.routingBias !== undefined) { if (!Number.isInteger(c.routingBias) || c.routingBias < -2 || c.routingBias > 2) return refus('bias'); maj.routingBias = c.routingBias }
     if (c.routingMode !== undefined) { if (MODES.indexOf(c.routingMode) < 0) return refus('mode'); maj.routingMode = c.routingMode }
     if (c.routingTasks !== undefined) { if (c.routingTasks !== 'auto' && c.routingTasks !== 'same') return refus('tasks'); maj.routingTasks = c.routingTasks }
+    if (c.routingComplexReviewer !== undefined) {
+      if (!['', 'claude-local/claude-opus-5-6'].includes(c.routingComplexReviewer)) return refus('complex-reviewer')
+      maj.routingComplexReviewer = c.routingComplexReviewer
+    }
     const cleModele = (v) => typeof v === 'string' && v.length <= 200 && /^[^/\s]+\/\S+$/.test(v)
     if (c.routingPrimary !== undefined) { if (c.routingPrimary !== '' && !cleModele(c.routingPrimary)) return refus('primary'); maj.routingPrimary = c.routingPrimary }
     if (c.routingFallback !== undefined) { if (c.routingFallback !== 'auto' && c.routingFallback !== 'none' && !cleModele(c.routingFallback)) return refus('fallback'); maj.routingFallback = c.routingFallback }
@@ -1118,15 +1122,39 @@ const onFinishError = target => (payload, next) => {
 /** The events of Auto Mode in the chat. Each registration is guarded on its own. */
 export function mountRouting (ctx, chat) {
   try {
-    if (chat.workContext) ctx.inject?.(['systemPrompt'], scope => {
-      try { scope.systemPrompt.context(chat.workContext) } catch { /* Optional on older hosts. */ }
-    })
+    if (chat.workContext) {
+      // Cordis schedules injection after the current stack. Assembly can start immediately,
+      // so cover that gap, then hand ownership to the replaceable service scope.
+      let release
+      try {
+        if (ctx.get?.('systemPrompt')) release = ctx.systemPrompt.context(chat.workContext)
+      } catch { /* The service may only be accessible inside injection. */ }
+      ctx.inject?.(['systemPrompt'], scope => {
+        try {
+          if (typeof release === 'function') release()
+          release = undefined
+          scope.systemPrompt.context(chat.workContext)
+        } catch { /* Optional on older hosts. */ }
+      })
+    }
   } catch { /* Model routing also works without dynamic context. */ }
   // The pre-step runs OUTSIDE the other listeners (prepend): when it switches model it ends the first step with no message, and a
   // listener wrapped around it that adds its context whatever the step (the time context of DSH 0.2.3-alpha.4 does) turned that empty
   // step into a real one, run on the OLD model with no request in it (owner, 2026-12-08: « I see this is a fresh session… » before « hello »).
   const hooks = [
     ['agent/pre-step', (payload, next) => chat.onPreStep(payload, next), { prepend: true }],
+    ['tools/pre-execute', async (exec, next) => {
+      const result = chat.workDenial?.(exec?.agent, exec?.name, exec?.arguments, exec?.signal)
+      const reason = result instanceof Promise ? await result : result
+      if (reason) return { kind: 'deny', reason }
+      if (exec?.name === 'subagent') chat.watchStart?.(exec)
+      return next()
+    }],
+    ['tools/post-execute', async (exec, result, next) => {
+      const decision = await next()
+      if (exec?.name === 'subagent') chat.confirmStart?.(exec, result, decision)
+      return decision
+    }, { prepend: true }],
     ['session/event', (session, event) => chat.endWork?.(session, event)],
     ['agent/request-error', (payload, next) => chat.onRequestError(payload, next)],
     ['agent/request-finish', onFinishError(chat)],

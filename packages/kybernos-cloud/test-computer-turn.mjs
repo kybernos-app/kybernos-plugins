@@ -53,6 +53,26 @@ assert.deepEqual(computerChoiceOf({ computer_id: COMPUTER, mode: 'invalid' }), {
   assert.deepEqual(calls, [])
   ok('Home restriction precedes plan lookup, thread creation and uploads')
 }
+for (const mode of ['hybrid', 'cloud']) {
+  for (const [initial, next] of [['first', 'second'], ['first', null], [null, 'second']]) {
+    let model = initial
+    const calls = []
+    const plan = Promise.withResolvers()
+    const turn = createComputerTurn({
+      token: () => 'fixture', target: () => COMPUTER, mode: () => mode, model: () => model,
+      paid: () => plan.promise,
+      apiCall: async path => { calls.push(path); return IDENTITY },
+      now: () => 100000, turnId: () => 'test_plan_model'
+    })
+    const pending = turn.run({ mission: 'test' })
+    model = next
+    plan.resolve(true)
+    const result = await pending
+    assert.deepEqual(calls, [], mode + ': model changed during plan lookup')
+    assert.equal(result.error, 'cloud_selection_changed')
+  }
+  ok(mode + ': a model change, removal or addition during plan lookup stops before identity lookup')
+}
 for (const stage of ['plan', 'identity', 'title', 'pick', 'first file', 'autopilot', 'computer', 'account', 'model']) {
   let mode = 'cloud', target = COMPUTER, token = 'first', model = 'initial'
   const posts = [], uploads = [], withdrawn = []
@@ -91,6 +111,51 @@ for (const stage of ['plan', 'identity', 'title', 'pick', 'first file', 'autopil
   ok('selection change stops further sends and withdraws staged files: ' + stage)
 }
 const ACCEPTED = { status: 202, body: { job: { id: 'j1' }, thread_id: THREAD, message: { id: 41, position: 7, role: 'user' }, deduplicated: false } }
+
+// One account, two chats: only the earlier request saw the old model. Complete
+// plan reads in both orders to catch a snapshot shared across concurrent turns.
+async function concurrentPlan(order, paid, currentMode) {
+  const plans = order.map(() => Promise.withResolvers())
+  const posts = [], calls = []
+  let model = 'first', reads = 0, clock = 100000
+  const turn = createComputerTurn({
+    token: () => 'fixture', model: () => model, paid: () => plans[reads++].promise,
+    mode: exec => exec.agent.mode, target: exec => exec.agent.computer,
+    now: () => clock, turnId: () => 'test_parallel', sleep: async ms => { clock += ms },
+    apiCall: async (path, { method, body }) => {
+      calls.push(path)
+      if (method === 'POST') posts.push(body)
+      if (path === '/v1/me/kyby') return IDENTITY
+      if (path === '/v1/threads') return { status: 201, body: { id: THREAD } }
+      if (path.endsWith('/dispatch')) return ACCEPTED
+      return { status: 200, body: { messages: [{ role: 'assistant', content: 'new answer' }] } }
+    }
+  })
+  const stale = turn.run({ mission: 'old task' }, { agent: { mode: currentMode === 'cloud' ? 'hybrid' : 'cloud', computer: THREAD } })
+  model = 'second'
+  const current = turn.run({ mission: 'new task' }, { agent: { mode: currentMode, computer: COMPUTER } })
+  assert.equal(reads, 2)
+  for (const i of order) {
+    plans[i].resolve(i === 0 ? true : paid)
+    await [stale, current][i]
+  }
+  assert.equal((await stale).error, 'cloud_selection_changed')
+  if (paid !== true) {
+    assert.equal((await current).error, paid === false ? 'abonnement_requis' : 'offre_inconnue')
+    assert.deepEqual(calls, [])
+    return
+  }
+  assert.deepEqual(await current, { ok: true, answer: 'new answer' })
+  assert.equal(posts.length, 2)
+  assert.equal(posts[0].title, '☁ new task')
+  assert.deepEqual(posts[1], { thread_id: THREAD, message: 'new task', client_turn_id: 'test_parallel', computer_id: COMPUTER, origin: 'desktop', model: 'second' })
+}
+for (const order of [[0, 1], [1, 0]]) {
+  for (const mode of ['hybrid', 'cloud']) {
+    for (const paid of [true, false, null]) await concurrentPlan(order, paid, mode)
+  }
+  ok('concurrent model snapshots stay independent, plan completion order ' + order.join(' then '))
+}
 
 {
   // The happy path: the mission goes to the chosen computer, the answer is read after the person's message.

@@ -275,9 +275,9 @@ try {
   // The field of work (window.__KB_DOMAIN__, published by kybernos-plugin): the Featured tab opens on its skills, and the page's title is the menu's word
   const fieldSrc = src.slice(src.indexOf('const firstGroup = '), src.indexOf('const renderFeatured'))
   assert.match(src, /window\.__KB_DOMAIN__/, 'the page reads the seam the core plugin publishes')
-  assert.match(fieldSrc, /pcat !== 'all' \|\| q\.featured\.trim\(\) !== ''\) return \[\]/, 'the first group shows on the whole Featured tab only: a category or a search is left alone')
+  assert.match(fieldSrc, /pcat !== 'all'\) return \[\]/, 'categories still exclude recommendations')
   assert.match(fieldSrc, /list\.length === 0\) return null/, 'no field and no find: nothing is drawn')
-  assert.match(src, /h\('div', \{ className: 'kbsf-chips' \},[\s\S]*\n\s+renderFirstRows\(\),\n\s+list\.length === 0/, 'the categories are the top of the tab, then the first group, then the picks')
+  assert.match(src, /renderFirstRows\(first\),\s+list\.length === 0\s+\? \(first\.length === 0 \? empty/, 'only show the empty state when neither group matches')
   assert.doesNotMatch(src, /kbsf-fhead|fld\.title/, 'no frame and no title around them')
   assert.match(src, /h\('i', \{ className: 'kbsf-fdot'/, 'each row carries a small dot in the field\'s colour')
   assert.match(src, /if \(sk\.shipped === true\) installShipped\(sk\.name\); else \{ setAskInstall\(x\)/, 'a skill from GitHub asks the usual confirmation, one that ships with Kybernos is a plain copy')
