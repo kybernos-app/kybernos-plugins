@@ -70,6 +70,37 @@ class Preflight(unittest.TestCase):
                 with self.assertRaises(audit.Rejected):
                     audit.check_mounts(bad, devices, person)
 
+    def test_incus_private_mounts(self):
+        # Example tags only. The supervisor reads the guest's own mount table.
+        def incus(text):
+            return (text.replace('8:2', '0:52').replace('8:3', '0:53')
+                    .replace('ext4 dsh', 'virtiofs incus_dsh')
+                    .replace('ext4 work', 'virtiofs incus_work'))
+
+        host = incus(HOST)
+        devices = audit.volumes(host)
+        for row in self.rows:
+            person = row['person']
+            valid = incus(PRIVATE.format(person=person))
+            audit.check_mounts(valid, devices, person)
+            for bad in (valid.replace('incus_work', 'incus_dsh'), valid.replace('0:52', '0:54'),
+                        valid.replace('virtiofs', 'ext4'), valid.replace(person, str(uuid4()), 1),
+                        valid.replace('/members/' + person, '/members'), valid.replace('nodev,', ''),
+                        valid + '\n4 1 0:54 / /mnt rw - virtiofs incus_work rw',
+                        valid + '\n4 1 0:55 / /other rw - virtiofs untrusted rw'):
+                with self.subTest(mount=bad), self.assertRaises(audit.Rejected):
+                    audit.check_mounts(bad, devices, person)
+
+        for bad in (host.replace('incus_dsh', 'incus_work'), host.replace('0:52', '0:53'),
+                    host.replace('incus_dsh', ''), host.replace('incus_work', 'none'),
+                    host.replace('virtiofs', 'xfs', 1),
+                    host + '\n4 1 0:54 / /srv/kybernos/data/work/members rw - tmpfs tmpfs rw',
+                    host + '\n4 1 0:55 / /other rw - virtiofs incus_dsh rw',
+                    host.replace('work rw -', 'work ro -'), host.replace('incus_work rw', 'incus_work ro'),
+                    host.replace('virtiofs', '9p')):
+            with self.subTest(host=bad), self.assertRaises(audit.Rejected):
+                audit.volumes(bad)
+
     def test_host_volume_failures(self):
         for bad in (HOST.replace('8:2', '8:1'), HOST.replace('8:2', '8:3'), HOST.replace('ext4 dsh', 'tmpfs dsh'),
                     HOST.replace('/data/work', '/data/other')):

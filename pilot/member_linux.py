@@ -41,8 +41,27 @@ def mounts(text):
         fields = left.split()
         path = fields[4]
         require(path not in entries, 'stacked-mount')
-        entries[path] = (fields[2], fields[3], set(fields[5].split(',')), right.split()[0])
+        # An empty source leaves two spaces, so split on single spaces only.
+        kind, source, options = right.split(' ', 2)
+        entries[path] = (fields[2], fields[3], set(fields[5].split(',')), kind, source, set(options.split(',')))
     return entries
+
+
+def check_virtiofs(host, result):
+    # The tag is whatever the trusted namespace reports; no naming convention is assumed.
+    data = '/srv/kybernos/data'
+    devs, kinds, tags = map(set, zip(*result.values()))
+    require(kinds == {'virtiofs'}, 'mixed-volumes')
+    require(len(tags) == 2, 'shared-tag')
+    require(not tags & {'', 'none'}, 'ambiguous-tag')
+    for path, (dev, _, flags, kind, source, options) in host.items():
+        if path in (data + '/dsh', data + '/work'):
+            require('rw' in flags and 'rw' in options, 'read-only-volume')
+            continue
+        require(path != data and not path.startswith(data + '/') and
+                not (kind == 'virtiofs' and data.startswith(path + '/')), 'overlapping-volume')
+        # A second mount of the same volume must agree on device, type and tag.
+        require((dev, kind, source) in result.values() or (dev not in devs and source not in tags), 'ambiguous-tag')
 
 
 def volumes(text):
@@ -51,24 +70,28 @@ def volumes(text):
     for name in ('dsh', 'work'):
         path = '/srv/kybernos/data/' + name
         require(path in host, 'missing-persistent-mount')
-        dev, root, _, kind = host[path]
-        require(kind in ('ext4', 'xfs') and root == '/' and dev != host['/'][0], 'volume-source')
-        result['/data/' + name] = dev
-    require(len(set(result.values())) == 2, 'shared-device')
+        dev, root, _, kind, source, _ = host[path]
+        require(kind in ('ext4', 'xfs', 'virtiofs') and root == '/' and dev != host['/'][0], 'volume-source')
+        result['/data/' + name] = (dev, kind, source)
+    require(len({dev for dev, _, _ in result.values()}) == 2, 'shared-device')
+    if any(kind == 'virtiofs' for _, kind, _ in result.values()):
+        check_virtiofs(host, result)
     return result
 
 
 def check_mounts(text, devices, person):
     seen = set()
-    for path, (dev, root, flags, kind) in mounts(text).items():
+    for path, (dev, root, flags, kind, source, options) in mounts(text).items():
         require(not any(s in root or s in path for s in ('docker.sock', 'incus/sock', 'kybernos-apps', 'shares.sqlite')),
                 'control-mount')
         if path in devices:
-            require(dev == devices[path] and root == '/members/' + person, 'member-source')
-            require({'rw', 'nodev', 'nosuid'} <= flags and kind in ('ext4', 'xfs'), 'member-options')
+            require((dev, kind, source) == devices[path] and root == '/members/' + person, 'member-source')
+            require({'rw', 'nodev', 'nosuid'} <= flags and (kind != 'virtiofs' or 'rw' in options), 'member-options')
             seen.add(path)
         else:
-            require(dev not in devices.values() and path != '/data' and not path.startswith('/data/'), 'extra-data-mount')
+            require(all(dev != other and source != tag for other, _, tag in devices.values()) and
+                    path != '/data' and not path.startswith('/data/'), 'extra-data-mount')
+            require(kind != 'virtiofs', 'extra-virtiofs')
     require(seen == set(devices), 'missing-private-bind')
 
 
