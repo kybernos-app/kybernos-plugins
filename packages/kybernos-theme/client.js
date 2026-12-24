@@ -2590,6 +2590,44 @@ window.__ModuleLoader__.load({
         const turn = Number(row?.getAttribute('data-chat-turn'))
         return Number.isSafeInteger(turn) && turn > 0 ? { id, turn } : null
       }
+      // DSH summarizes a finished tool call by category even when our gate
+      // denied it. Only correct an unambiguous single-call process header.
+      const ldDenials = new Set([
+        'Error: The user prohibited delegation. Continue without a subagent.',
+        'Error: The requested review requires the exact subscription route. Do not substitute a worker or API.',
+        'Error: The requested reviewer route cannot be verified. Do not dispatch.',
+        'Error: The reviewer preference changed. Do not dispatch.',
+        'Error: The Max subscription could not be verified. Do not dispatch or substitute another route.',
+        'Error: The review authorization changed. Do not dispatch.'
+      ])
+      const ldCorrections = new WeakMap()
+      const ldDenied = group => {
+        try {
+          if (!group?.isConnected || !group.closest('[data-conversation-session]')) return
+          const button = group.querySelector(':scope > div > button[data-process-activity="thinking"]')
+          const shim = button?.querySelector(':scope > [data-shimmer]')
+          const copy = shim?.querySelector('[data-shimmer-text]')
+          if (!copy) return
+          const t = ld.ctx.locale.bind('chat')
+          const title = t('message.stepProcess.thinkingNext', { title: t('message.stepProcess.done.subagents') })
+          const previous = ldCorrections.get(shim)
+          const current = shim.textContent
+          if (!title || (current !== title && current !== previous?.label) || copy.getAttribute('data-shimmer-text') !== current) return
+          const calls = group.querySelectorAll('[data-step-process-body] [data-chat-flow-kind="tool-call"]')
+          const turn = group.getAttribute('data-chat-turn')
+          const row = calls.length === 1 && turn && calls[0].getAttribute('data-chat-turn') === turn
+            ? calls[0].querySelector('[data-disclosure-header] [data-disclosure-row]') : null
+          const denied = row?.querySelector('[data-icon="dsw-icon-agents-outline-regular"]') && ldDenials.has(row.lastElementChild?.lastElementChild?.lastElementChild?.textContent)
+          const label = denied ? kt('Délégation refusée', 'Delegation denied') : title
+          if (label === current) return
+          const text = document.createTreeWalker(shim, NodeFilter.SHOW_TEXT).nextNode()
+          if (text?.nodeValue !== current) return
+          if (denied) ldCorrections.set(shim, { label })
+          else ldCorrections.delete(shim)
+          text.nodeValue = label
+          copy.setAttribute('data-shimmer-text', label)
+        } catch { /* Leave unfamiliar host markup intact. */ }
+      }
       const ldPlan = async run => {
         const seat = ldSeat(run.el)
         if (seat?.id !== run.seat?.id || seat?.turn !== run.seat?.turn) {
@@ -2757,6 +2795,9 @@ window.__ModuleLoader__.load({
         const scan = (root) => {
           try {
             if (root.nodeType !== 1) return
+            const group = root.closest?.('[data-step-process][data-chat-turn]')
+            if (group) ldDenied(group)
+            root.querySelectorAll('[data-step-process][data-chat-turn]').forEach(ldDenied)
             if (root.matches('[data-chat-running]')) ldDecorate(root)
             root.querySelectorAll('[data-chat-running]').forEach(ldDecorate)
           } catch (e) { /* an error here must never reach DSH */ }
@@ -8370,7 +8411,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           makeTheme, ratio, HEX, toHex, mix, SKINS, WPS, WPCATS, FONTS, ACCS, TOKMAP, DEF, STORE_KEY, figtreeCss,
           skinPatch, skinAccent, legacyAdopt, readState, writeState, estNaturel, accentsPropres, surprendre, sanitiserImport, schemeSombre, effetsCss, touchCss, TOUCH_RULES, TOUCH_ATTR, TOUCH_MEDIA, TOUCH_TABS, presCss, presTokens, presSync, presWalk, PRES_RULES, PRES_TOKENS, PRES_ATTR, PRES_MEDIA, lockedOptions, lockedPresentation, escBind, ESC_NARROW, peekBind, PEEK_ZONE, PEEK_LINGER, pinBind, PIN_KEY, PIN_ATTR, exportTexte, filtreFond, ajustementFond, avecAlpha, valeursValides, appliquerEffets, ENUMS, RANGES, BOOLS, RADIUS_DEF, jetonsRetouches, tailleNative, appliquerTaille,
           LD_PRESETS, LD_PACKS, LD_DEF, LD_SIZES, LD_KEY, ld, ldClean, ldRead, ldSet, ldHash, ldChoose, ldChooseWord, ldWordList, ldById, ldPackById, ldNode, ldDestroy, ldCleanSvg, ldImport,
-          knum, ldKo, ldDurText, ldDecorate, ldStart, ldStop, ldApplyText, ldPull, ldAddRecord, ldDelRecord, ldPutWords, ldCacheRead, AnimationPane, LdView,
+          knum, ldKo, ldDurText, ldDecorate, ldStart, ldStop, ldApplyText, ldDenied, ldPull, ldAddRecord, ldDelRecord, ldPutWords, ldCacheRead, AnimationPane, LdView,
           appliquerBoot, appliquerTout, appliquerJetons, appliquerFond, appliquerPolice, Page, bootSnapshot, posterBoot, retirerFeuilleBoot, jetonsDe, warmCss, BOOT_ID,
           PRESET_FORMAT, PRESET_GROUPS, PRESET_KEYS, PRESET_LIMIT, PRESET_ID, LIB_KEY, lib, libClean, libRead, libWrite, libSet, libAdd, libPatch, libRemove, libPull, libFreeName, libNameTaken,
           gal, galTheme, galClean, galLoad, galRefresh, galInstalled, galInstall, galUpdate, galOnlineText, kbLang,

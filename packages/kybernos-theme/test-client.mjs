@@ -733,6 +733,30 @@ section('animation: the bottom status in the page (fake DOM)')
   T.ldStop()
   globalThis.fetch = savedFetch
 
+  {
+    const title = 'Coordinated subagents, thinking about the next step'
+    const error = 'Error: The user prohibited delegation. Continue without a subagent.'
+    const header = build(title)
+    const shim = header.shim
+    Object.defineProperty(shim, 'textContent', { get: () => header.texts()[0] })
+    shim.querySelector = () => shim.querySelectorAll('[data-shimmer-text]')[0]
+    const summary = { textContent: error }
+    const row = { querySelector: () => true, lastElementChild: { lastElementChild: { lastElementChild: summary } } }
+    const call = { getAttribute: () => '8', querySelector: () => row }
+    const calls = [call]
+    const group = { isConnected: true, closest: () => true, getAttribute: () => '8', querySelector: () => ({ querySelector: () => shim }), querySelectorAll: () => calls }
+    const original = T.ld.ctx
+    T.ld.ctx = { locale: { bind: () => key => key.endsWith('thinkingNext') ? title : 'Coordinated subagents' } }
+    const expect = (name, value = title) => { T.ldDenied(group); check(name, header.texts().every(v => v === value), header.texts()) }
+    expect('both native summary copies reflect the exact gate refusal', 'Delegation denied')
+    calls.push(call); expect('a mixed group restores its native title')
+    calls.pop(); summary.textContent = 'started subagent test'; expect('a successful launch is not a denial')
+    summary.textContent = error + ' extra'; expect('partial error matches are ignored')
+    summary.textContent = error; call.getAttribute = () => '9'; expect('a different turn cannot relabel this process')
+    call.getAttribute = () => '8'; row.querySelector = () => null; expect('a different tool cannot relabel this process')
+    T.ld.ctx = original
+  }
+
   // Stopping gives DSH its whale tail back.
   T.ld.S = T.ldClean({ sel: ['ring'], pack: 'cuisine', keep: false })
   nextAnswer()
