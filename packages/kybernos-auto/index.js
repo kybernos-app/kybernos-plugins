@@ -1127,9 +1127,10 @@ export function mountRouting (ctx, chat) {
   // step into a real one, run on the OLD model with no request in it (owner, 2026-12-08: « I see this is a fresh session… » before « hello »).
   const hooks = [
     ['agent/pre-step', (payload, next) => chat.onPreStep(payload, next), { prepend: true }],
-    ['tools/pre-execute', async (exec, next) => chat.deniesRemote?.(exec?.agent, exec?.name)
-      ? { kind: 'deny', reason: 'The user requested Home only. Do not retry remotely.' }
-      : next()],
+    ['tools/pre-execute', async (exec, next) => {
+      const reason = chat.workDenial?.(exec?.agent, exec?.name)
+      return reason ? { kind: 'deny', reason } : next()
+    }],
     ['session/event', (session, event) => chat.endWork?.(session, event)],
     ['agent/request-error', (payload, next) => chat.onRequestError(payload, next)],
     ['agent/request-finish', onFinishError(chat)],

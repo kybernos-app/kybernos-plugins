@@ -32,9 +32,15 @@ export function workProfile (sig, text) {
   return 'general'
 }
 
+// Hard vetoes require an explicit prohibition, not incidental words like "solo game".
+function forbidsDelegation (t) {
+  return /\b(?:ne delegue (?:pas|rien|jamais)|ne pas deleguer|(?:do not|don['’]t|never) delegate)\b/.test(t) ||
+    /\b(?:no|avoid|without|sans|evite|pas de|aucun)\s+(?:(?:any|a|an|les?|la|un|une|aucune?)\s+)?(?:delegation|delegating|deleguer|sub[- ]?agents?|sous[- ]?agents?)\b/.test(t)
+}
+
 // A cloud computer runs another agent, so solo requests exclude both handoffs.
 function soloRequest (t) {
-  return /\b(?:solo|alone|seul(?:e|s|es)?|toi[- ]meme|yourself|on your own|ne delegue rien)\b/.test(t) ||
+  return forbidsDelegation(t) || /\b(?:solo|alone|seul(?:e|s|es)?|toi[- ]meme|yourself|on your own)\b/.test(t) ||
     /\b(?:no|avoid|without|don['’]t|sans|evite|pas de)\s+(?:(?:any|a|an|les?|la|un|une|aucune?)\s+)?(?:delegat\w*|delegu\w*|sub[- ]?agents?|sous[- ]?agents?|agents?|teams?|equipes?)\b/.test(t)
 }
 
@@ -181,14 +187,15 @@ export function workStrategies (restricted = () => false) {
       publish (sig) {
         if (state.key !== key) return
         const homeOnly = explicitlyHome(userText)
-        const profile = workProfile(sig, text) || (homeOnly ? 'general' : null)
+        const noDelegation = forbidsDelegation(userText.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' '))
+        const profile = workProfile(sig, text) || (homeOnly || noDelegation ? 'general' : null)
         if (!profile) return
         const parts = messages[0]?.content
         const textOnly = typeof parts === 'string' || (Array.isArray(parts) && parts.every(p => p.type === 'text'))
         const standalone = textOnly && messages.length === 1 && messages[0].source?.kind === 'user' && !restricted(text)
-        const kind = standalone ? placement(text, sig) : 'local'
-        const parallel = standalone && !sig.sensible && !['medical', 'finance', 'legal'].includes(sig.field) && independentWork(text)
-        state.plan = { profile, kind, parallel, homeOnly, wanted: requestedSkills(profile, text), mission: kind === 'local' ? undefined : text.trim(), complex: parallel || sig.level === 'expert' || ['development', 'creator', 'automation'].includes(profile) || text.length > 200 }
+        const kind = standalone && !noDelegation ? placement(text, sig) : 'local'
+        const parallel = standalone && !noDelegation && !sig.sensible && !['medical', 'finance', 'legal'].includes(sig.field) && independentWork(text)
+        state.plan = { profile, kind, parallel, homeOnly, noDelegation, wanted: requestedSkills(profile, text), mission: kind === 'local' ? undefined : text.trim(), complex: parallel || sig.level === 'expert' || ['development', 'creator', 'automation'].includes(profile) || text.length > 200 }
       },
       wait (promise) { state.ready = promise }
     }
@@ -228,7 +235,10 @@ export function workStrategies (restricted = () => false) {
     if (!availableNames(agent, state.declared).has('cloud_computer_task')) return 'local'
     return candidate(plan, mode)
   }
-  const deniesRemote = (agent, name) => ['computer_exec', 'computer_read', 'computer_write'].includes(name) &&
-    states.get(agent)?.plan?.homeOnly === true && status(agent) !== null
-  return { context, begin, location, admitted, clearStatus, finish, status, deniesRemote }
+  const workDenial = (agent, name) => {
+    const plan = states.get(agent)?.plan
+    if (plan?.homeOnly && ['computer_exec', 'computer_read', 'computer_write'].includes(name) && status(agent)) return 'The user requested Home only. Do not retry remotely.'
+    if (plan?.noDelegation && typeof name === 'string' && (name === 'subagent' || name.startsWith('subagent_')) && status(agent)) return 'The user prohibited delegation. Continue without a subagent.'
+  }
+  return { context, begin, location, admitted, clearStatus, finish, status, workDenial }
 }

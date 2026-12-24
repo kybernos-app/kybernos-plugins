@@ -408,6 +408,23 @@ console.log('work strategy independent from model selection')
   }
   await enter(light, 'local')
   check('Home by default does not veto Run on', (await attempt('computer_exec')).kind === 'passed')
+  for (const limit of ['Sans sous-agent.', 'Sans déléguer.', 'Ne délègue pas.', 'No subagents.', 'Do not delegate.', 'Avoid delegation.', 'Sans aucune délégation.', 'Ne délègue rien.']) {
+    const request = heavy + '. ' + limit
+    await enter(request, 'cloud')
+    check('explicit solo keeps hosted task local: ' + limit, where(t, 'cloud', request) === 'local')
+    for (const name of ['subagent', 'subagent_fork', 'subagent_codex', 'subagent_custom']) {
+      check('explicit solo denies ' + name + ': ' + limit, (await attempt(name)).kind === 'deny')
+    }
+    check('solo keeps listing, local work and sibling independent', (await attempt('list_agents')).kind === 'passed' && (await attempt('read')).kind === 'passed' && (await attempt('subagent', lead)).kind === 'passed')
+  }
+  for (const request of ['Build a solo game', 'Crée un seul tableau de bord', 'Delegate an independent code review. No edits, no remote computers.']) {
+    await enter(request, 'local')
+    check('no hard delegation veto: ' + request, (await attempt('subagent')).kind === 'passed')
+  }
+  const downstream = { kind: 'deny', reason: 'worker policy' }
+  check('allowing local review cannot override worker policy', await beforeTool({ name: 'subagent_codex', agent: t }, async () => downstream) === downstream)
+  await enter('Sans sous-agent.', 'local')
+  check('short solo instruction alone blocks launches', (await attempt('subagent')).kind === 'deny' && (await attempt('list_subagent_models')).kind === 'passed')
   for (const [request, mode, expected] of [
     [heavy, 'local', 'local'], [heavy, 'hybrid', 'hybrid'], [heavy, 'cloud', 'cloud'],
     [light, 'hybrid', 'local'], [light, 'cloud', 'cloud'], ['Crée une application sur mon Mac', 'cloud', 'local'],
