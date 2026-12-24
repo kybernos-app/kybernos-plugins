@@ -63,7 +63,10 @@ console.log('on a tree where one file is red, one flaky, one hangs, one says SKI
     check('and the tests of a service as one job per service folder (not its helpers)', listed.includes('services/svc/*.test.mjs') && !listed.some((r) => r.includes('services/svc/helper')), listed)
     const before = new Set(readdirSync(tmpdir()))
     const seen = []
-    const res = await runAll({ root, jobs: 3, timeoutMs: 1500, onDone: (job) => seen.push(job.rel) })
+    const res = await runAll({ root, jobs: 3, timeoutMs: 1500, onDone: (job, result, done, total) => {
+      if (done !== seen.length + 1 || total !== listed.length) throw Error('Incorrect progress count')
+      seen.push(job.rel)
+    } })
     check('and the test of a skill, not the script it tests', listed.includes('skills/s/scripts/test-s.mjs') && !listed.includes('skills/s/scripts/s.mjs'), listed)
     check('every listed file was run', res.total === listed.length && seen.length === listed.length, [res.total, seen.length])
     check('a failing file is RED, with its last lines', res.red.some((r) => r.rel === 'packages/a/test-red.mjs' && r.tail.some((l) => l.includes('the thing is broken'))), res.red)

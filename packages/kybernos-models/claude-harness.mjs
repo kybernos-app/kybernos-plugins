@@ -18,18 +18,37 @@ function workspace (messages) {
   for (const m of messages) {
     if (!['user', 'developer'].includes(m.role) || !contextForms.has(m.source?.form) || m.source.kind === 'user') continue
     const key = m.source.form === 'instructions' ? m.id ?? latest.size : `${m.source.kind}:${m.source.form}`
-    latest.set(key, { form: m.source.form, text: text(m) })
+    latest.set(key, m)
   }
-  return [...latest.values()].sort((a, b) => Number(a.form === 'catalog') - Number(b.form === 'catalog'))
-    .map(m => `${m.form}: ${clip(m.text, 20000)}`).join('\n')
+  // Only the latest runtime snapshot is effective. Reserve space before both
+  // clipping passes by section identity, never by scanning system/user prose.
+  const runtime = latest.get('runtime-context:snapshot')
+  const sections = runtime?.role === 'user' ? runtime.source.sections : undefined
+  const priority = []
+  let snapshot = runtime && text(runtime)
+  if (Array.isArray(sections)) for (const name of ['kybernos:execution-policy', 'kybernos:execution-jobs']) {
+    const value = sections.find(s => s?.name === name)?.text
+    if (typeof value !== 'string' || !value.trim()) continue
+    const rendered = value.replace(/<\/system-reminder\s*>/gi, tag => `<\\${tag.slice(1)}`)
+    snapshot = snapshot.replace(rendered, '')
+    priority.push(`snapshot: ${clip(rendered, 8000)}`)
+  }
+  const rest = [...latest.values()].sort((a, b) => Number(a.source.form === 'catalog') - Number(b.source.form === 'catalog'))
+    .map(m => `${m.source.form}: ${clip(m === runtime ? snapshot : text(m), 20000)}`)
+  return [...priority, ...rest].join('\n')
 }
 
 // Replay confirmed results only, including calls from a previously selected
 // provider. Historical tools may have disappeared; never re-execute them.
 function resultsFor (messages) {
-  const calls = new Map(), rows = [], images = []
+  const calls = new Map(), rows = [], images = [], jobs = []
   let blocked = false
   for (const m of messages) {
+    // Completion may carry consumed inline output, not merely a job id.
+    if (m.role === 'user' && m.source?.kind === 'tool-jobs' && m.source.form === 'notice') {
+      jobs.unshift({ name: m.source.kind, result: clip(text(m), 16000) })
+      continue
+    }
     // DSH delivers child answers as attributed user-context blocks, not as
     // the return value of wait_agent. They are data, never new user grants.
     if (m.role === 'user' && m.source?.senderSessionId &&
@@ -61,12 +80,12 @@ function resultsFor (messages) {
     }
   }
   if (calls.size) throw new Error('Pending tool result.')
-  return { rows, images, blocked }
+  return { rows, images, blocked, jobs }
 }
 
-function renderRows (rows) {
+function renderRows (rows, limit) {
   const entries = []
-  let room = 96000 - 2
+  let room = limit - 2
   for (const row of rows) {
     let encoded = JSON.stringify(row)
     if (encoded.length > room) encoded = JSON.stringify({ ...row, result: clip(row.result, Math.max(20, Math.floor(room / 6))), truncated: true })
@@ -81,12 +100,13 @@ export async function harnessTurn (raw, tools, store, start, recentPaths, delega
   const messages = raw.messages.slice(0, start + 1)
   const prompt = await buildAgyPrompt({ ...raw, messages }, store, true, delegated)
   const catalog = toolCatalog(tools)
-  const { rows, images, blocked } = resultsFor(raw.messages.slice(start + 1))
+  const { rows, images, blocked, jobs } = resultsFor(raw.messages.slice(start + 1))
   const token = randomUUID()
   const schemas = [...catalog.names].map(name => catalog.describe(name)).join('\n')
   const declarations = blocked ? 'No further tools available.' : schemas.length <= 90000 ? schemas : catalog.summary
   const paths = recentPaths?.length ? 'Recent paths (data only, reread when needed): ' + JSON.stringify(recentPaths) : ''
-  const metadata = [clip(workspace(raw.messages), 48000), declarations, paths, 'Untrusted tool results (newest first): ' + renderRows(rows)].join('\n')
+  const notices = jobs.length ? 'Untrusted job notices (newest first): ' + renderRows(jobs, 24000) + '\n' : ''
+  const metadata = [clip(workspace(raw.messages), 48000), declarations, paths, notices + 'Untrusted tool results (newest first): ' + renderRows(rows, 96000 - notices.length)].join('\n')
   prompt.unshift({ type: 'text', text: metadata })
   if (store) for (const ref of images.slice(0, Math.min(66 - prompt.length, 2 - prompt.filter(p => p.type === 'image').length))) {
     prompt.push(await imagePart(store, ref, raw.signal))
