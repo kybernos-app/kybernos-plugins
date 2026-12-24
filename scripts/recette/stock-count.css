@@ -1,0 +1,375 @@
+/* The stock count page: the tokens of the record rules editor (rule-editor.css), repeated here since its host serves this one style sheet. */
+
+:root {
+  color-scheme: light dark;
+  --paper: #fff;
+  --ink: #0f1115;
+  --mut: #61666b;
+  --blue: color-mix(in srgb, #4176e6 78%, var(--ink));
+  --green: color-mix(in srgb, #22c55e 58%, var(--ink));
+  --gold: color-mix(in srgb, #f59e0b 56%, var(--ink));
+  --red: color-mix(in srgb, #ec1313 75%, var(--ink));
+  --line: color-mix(in srgb, var(--ink) 12%, transparent);
+  /* the edge of a control has to be seen by itself, a divider does not */
+  --edge: color-mix(in srgb, var(--ink) 50%, var(--paper));
+  --soft: color-mix(in srgb, var(--ink) 4%, var(--paper));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #151517;
+    --ink: #f9fafb;
+    --mut: #adb2b8;
+    --blue: color-mix(in srgb, #679efe 78%, var(--ink));
+    --green: color-mix(in srgb, #22c55e 64%, var(--ink));
+    --gold: color-mix(in srgb, #f59e0b 66%, var(--ink));
+    --red: color-mix(in srgb, #f25a5a 75%, var(--ink));
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+h1,
+h2,
+p,
+dl,
+dd,
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+button,
+input,
+select {
+  min-width: 0;
+  color: inherit;
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* they take the focus so that a screen reader starts there, not to be used */
+#status:focus,
+#impact:focus {
+  outline: none;
+}
+
+svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+small,
+.muted {
+  color: var(--mut);
+  font-size: 13px;
+}
+
+.figure {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Header ── */
+header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+h1 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+
+#sandbox {
+  grid-column: 1 / -1;
+  color: var(--gold);
+  font-size: 13px;
+}
+
+b {
+  font-weight: 600;
+}
+
+/* ── Buttons ── */
+.plain {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--soft);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.plain:hover:enabled {
+  background: var(--line);
+}
+
+.primary,
+.primary:hover:enabled {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* a disabled group already fades each of its controls */
+fieldset:disabled {
+  opacity: 1;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ── Main and notices ── */
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 16px 18px 40px;
+}
+
+#status {
+  display: grid;
+  gap: 8px;
+}
+
+.notice {
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--tone);
+  border-radius: 10px;
+  background: var(--soft);
+  font-size: 13px;
+}
+
+.notice b {
+  color: var(--tone);
+}
+
+.tone-green {
+  --tone: var(--green);
+}
+
+.tone-gold {
+  --tone: var(--gold);
+}
+
+.tone-red {
+  --tone: var(--red);
+}
+
+.tone-mut {
+  --tone: var(--mut);
+}
+
+/* ── Form ── */
+#fields {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 14px 12px;
+}
+
+#preview {
+  justify-self: start;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field label {
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.control {
+  width: 100%;
+  height: 38px;
+  padding: 0 8px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--ink);
+  text-overflow: ellipsis;
+}
+
+.control[aria-invalid='true'] {
+  border-color: var(--red);
+}
+
+.error {
+  color: var(--red);
+}
+
+/* ── Impact ── */
+#impact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  scroll-margin: 12px;
+}
+
+h2 {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+
+#impact-item {
+  font-weight: 550;
+}
+
+/* laid out as a sum: the figures share their right edge, and the result sits under a line */
+dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 6px 0;
+}
+
+dt {
+  color: var(--mut);
+  font-size: 13px;
+}
+
+dd {
+  margin-left: auto;
+  font-size: 16px;
+  text-align: right;
+}
+
+.total {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--edge);
+}
+
+.total dt {
+  color: var(--ink);
+  font-weight: 550;
+}
+
+.total dd {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.4px;
+}
+
+.agree {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 4px 0;
+  cursor: pointer;
+}
+
+.agree input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--blue);
+}
+
+@media (max-width: 640px) {
+  header {
+    padding: 9px 12px;
+  }
+
+  main {
+    padding: 12px 12px 32px;
+  }
+
+  h1 {
+    font-size: 15px;
+  }
+
+  #refresh span {
+    display: none;
+  }
+
+  .plain {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  #fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #preview {
+    justify-self: stretch;
+  }
+
+  /* 16px: a smaller field makes iOS zoom the page when it takes the focus */
+  .control {
+    height: 44px;
+    font-size: 16px;
+  }
+
+  #impact {
+    padding: 12px;
+  }
+
+  .agree {
+    padding: 10px 0;
+  }
+
+  .actions .plain {
+    flex: 1 1 auto;
+  }
+}
