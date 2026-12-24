@@ -19,7 +19,7 @@ import profiles
 
 
 @asynccontextmanager
-async def gate(root, workers, people, tickets):
+async def gate(root, workers, people, tickets, checked):
     async def redeem(request):
         who = tickets.pop((await request.json()).get('ticket'), None)
         if who is None:
@@ -27,7 +27,10 @@ async def gate(root, workers, people, tickets):
         return web.json_response({'ok': True, 'person': who})
 
     async def check(request):
-        return web.json_response({'allowed': (await request.json()).get('person') in people})
+        who = (await request.json()).get('person')
+        allowed = who in people
+        checked[who].set()
+        return web.json_response({'allowed': allowed})
 
     app = web.Application()
     app.router.add_post('/v1/computer/tickets/redeem', redeem)
@@ -84,6 +87,75 @@ async def probe(home, other, port):
     assert (other / 'marker').read_text() == other.name
 
 
+async def sharing(clients, people, homes, checked):
+    base = clients[0][0]
+    url = base + '/__gate/shares'
+    a, b, c = [client for _, client, _ in clients]
+    headers = {'Origin': base, 'X-Team-Share': '1'}
+
+    async def call(client, method, status, suffix='', data=None, h=headers):
+        async with client.request(method, url + suffix, headers=h, data=data, allow_redirects=False) as r:
+            assert r.status == status, (method, status, r.status)
+            assert 'no-store' in r.headers['Cache-Control']
+            if status == 200 and suffix:
+                assert r.content_type == 'application/octet-stream' and r.headers['Content-Disposition'].startswith('attachment;')
+                assert r.headers['X-Content-Type-Options'] == 'nosniff'
+                return await r.read()
+            if status in (200, 201):
+                return await r.json()
+
+    for client in (a, b, c):
+        assert await call(client, 'GET', 200) == []
+    async with aiohttp.ClientSession() as anonymous:
+        await call(anonymous, 'GET', 401)
+    await call(a, 'POST', 403, data=b'x', h={'X-Team-Share': '1'})
+    await call(a, 'POST', 403, data=b'x', h={**headers, 'Origin': 'https://other.invalid'})
+    await call(a, 'POST', 413, data=b'x' * 65537)
+    original = homes[0] / 'selected'
+    payload = b'<script>test</script>\x00' + secrets.token_bytes(32)
+    original.write_bytes(payload)
+    key = (await call(a, 'POST', 201, data=original.read_bytes()))['id']
+    path = '/' + key
+    original.write_bytes(b'private revision')
+    for client in (a, b, c):
+        assert await call(client, 'GET', 200) == [{'id': key, 'mine': client is a, 'size': len(payload)}]
+        assert await call(client, 'GET', 200, path) == payload
+    await call(b, 'DELETE', 404, path, h={**headers, 'X-Kybernos-Person': people[0]})
+    await call(a, 'DELETE', 204, path)
+    for client in (a, b, c):
+        await call(client, 'GET', 404, path)
+    assert original.read_bytes() == b'private revision'
+    for _ in range(4):
+        await call(a, 'POST', 201, data=b'quota')
+    await call(a, 'POST', 429, data=b'overflow')
+    victim = people[2]
+    checked[victim].clear()
+
+    async def interrupted():
+        yield b'a'
+        await asyncio.wait_for(checked[victim].wait(), 3)
+        people.remove(victim)
+        yield b'b'
+
+    try:
+        await call(c, 'POST', 401, data=interrupted(), h={**headers, 'Content-Length': '2', 'Content-Type': 'application/octet-stream'})
+        assert len(await call(b, 'GET', 200)) == 4
+        await call(c, 'GET', 401)
+    finally:
+        people.append(victim)
+    await call(c, 'GET', 401)
+    old = {cookie.key: cookie.value for cookie in b.cookie_jar}
+    assert 'kybernos_gate' in old
+    async with aiohttp.ClientSession(cookies=old) as replay:
+        assert len(await call(replay, 'GET', 200)) == 4
+        async with b.post(base + '/__gate/logout', headers=headers) as r:
+            assert r.status == 200 and (await r.json())['ok']
+        await call(replay, 'GET', 401)
+        await call(b, 'GET', 401)
+    assert len(await call(a, 'GET', 200)) == 4
+    print('PASS: snapshot isolation, owner withdrawal, quota, mid-upload revocation and logout replay refusal')
+
+
 async def run(root):
     people = [str(uuid.uuid4()) for _ in range(3)]
     homes = [root / f'member-{i}' for i in range(3)]
@@ -97,7 +169,8 @@ async def run(root):
             workers = {i: await stack.enter_async_context(profiles.instance(homes[i])) for i in order}
             assert len({w[2] for w in workers.values()}) == 3
             tickets = {}
-            base = await stack.enter_async_context(gate(root / 'gate', workers, people, tickets))
+            checked = {p: asyncio.Event() for p in people}
+            base = await stack.enter_async_context(gate(root / 'gate', workers, people, tickets, checked))
             clients = []
             for who in people:
                 c = await stack.enter_async_context(aiohttp.ClientSession(
@@ -121,6 +194,7 @@ async def run(root):
                     if i != j:
                         await probe(homes[i], homes[j], urlsplit(workers[j][0]).port)
             print('PASS:', phase, 'three histories matched directly, ticket replay refused, six directed file/network denials')
+            await sharing(clients, people, homes, checked)
 
 
 if __name__ == '__main__':

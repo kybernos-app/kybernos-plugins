@@ -15,7 +15,7 @@ export function createPeople (service, { now, log, strict = false }) {
   const known = new Map()
   const asking = new Map()
 
-  async function ask (person) {
+  async function ask (person, fresh = false) {
     const before = known.get(person)
     let allowed = null
     try {
@@ -28,6 +28,8 @@ export function createPeople (service, { now, log, strict = false }) {
       const body = await r.json().catch(() => null)
       if (r.status === 200 && typeof body?.allowed === 'boolean') allowed = body.allowed
     } catch (e) { /* unreachable: judged below */ }
+    // Independent checks must not overwrite a newer cache entry when replies race.
+    if (fresh) return allowed === true
     const t = now()
     if (allowed === null) {
       allowed = !strict && before?.allowed === true && t - before.saidAt <= GRACE_MS
@@ -48,7 +50,8 @@ export function createPeople (service, { now, log, strict = false }) {
   return {
     /** The platform just redeemed this person's ticket. */
     welcome: (person) => { known.set(person, { allowed: true, saidAt: now(), at: now() }) },
-    async allowed (person) {
+    async allowed (person, fresh = false) {
+      if (fresh) return ask(person, true)
       const k = known.get(person)
       const age = k === undefined ? Infinity : now() - k.at
       if (age <= FRESH_MS) return k.allowed

@@ -36,10 +36,11 @@ const sha256 = (text) => createHash('sha256').update(text, 'utf8').digest()
 
 /**
  * @param {Awaited<ReturnType<import('./config.mjs').loadConfig>>} config
- * @param {{ members?: Array<{person:string, port:number, secret:Buffer}>, limiter?: ReturnType<typeof createLimiter>, linkLimiter?: ReturnType<typeof createLimiter>, log?: (line: string) => void, now?: () => number, recheckMs?: number }} [deps]
+ * @param {{ shares?: Function, members?: Array<{person:string, port:number, secret:Buffer}>, limiter?: ReturnType<typeof createLimiter>, linkLimiter?: ReturnType<typeof createLimiter>, log?: (line: string) => void, now?: () => number, recheckMs?: number }} [deps]
  */
 export function createGate (config, {
   members,
+  shares,
   limiter = createLimiter(),
   // Links are 256 random bits: nobody guesses one, so this only slows a flood. It never locks everybody (a stranger's bad links must
   // not keep the owner out, SEC-17) and leaves room for someone behind the same address.
@@ -114,13 +115,13 @@ export function createGate (config, {
   // signed in before the prefix existed is simply asked to sign in again (its next sign-in also deletes the old cookie).
   const sessionOf = (req, secret) => verifySession(secret, readCookie(req.headers.cookie, sessionCookieName(isSecure(req))), now())
   /** Whether a well-signed session still stands: not signed out, and its person may still use this computer. */
-  const stands = async (session) => {
+  const stands = async (session, fresh = false) => {
     if (session === null || revoked.has(session.sid) || revoked.has(session.from)) return false
     const route = routeFor(session.p)
     if (!route) return false
     if (business) {
       if (session.generation !== route.generation || session.exp <= now()) return false
-      const allowed = await people.allowed(session.p)
+      const allowed = await people.allowed(session.p, fresh)
       if (session.generation !== route.generation) return false
       if (!allowed) {
         // Forget all sessions for this person, even idle tabs, until a fresh ticket arrives.
@@ -375,6 +376,11 @@ export function createGate (config, {
 
   async function gateRoute (req, res, url) {
     const route = url.pathname.slice(PREFIX.length)
+    if (business && shares && (route === 'shares' || route.startsWith('shares/'))) {
+      const session = sessionOf(req, config.secret)
+      if (!await stands(session, req.method === 'POST')) return sendText(res, 401, 'unauthorized')
+      return shares(req, res, session.p, () => stands(session, true))
+    }
     if (route === 'health') return req.method === 'GET' || req.method === 'HEAD' ? sendText(res, 200, 'ok') : sendText(res, 405, 'method not allowed')
     if (route === 'ticket') return ticket(req, res, url)
     if (!business && route.startsWith('page/')) return page(req, res, route)

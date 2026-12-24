@@ -6,6 +6,7 @@ import { randomBytes } from 'node:crypto'
 import { loadConfig } from '../packages/kybernos-gate/core/config.mjs'
 import { readDshSecret } from '../packages/kybernos-gate/core/dsh-session.mjs'
 import { createGate } from '../packages/kybernos-gate/core/server.mjs'
+import { localShares } from './member_shares.mjs'
 
 const lines = createInterface({ input: process.stdin })[Symbol.asyncIterator]()
 const { controller, members } = JSON.parse((await lines.next()).value)
@@ -17,6 +18,7 @@ const config = await loadConfig({
 })
 const gate = createGate(config, {
   log: () => {},
+  shares: localShares(),
   members: members.map(({ person, port }, i) => ({
     person, port, secret: readDshSecret(join(process.cwd(), '..', `member-${i}`, 'state'))
   }))
