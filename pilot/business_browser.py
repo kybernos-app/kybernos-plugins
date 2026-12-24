@@ -10,6 +10,7 @@ from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
 from playwright.async_api import async_playwright
 import profiles
+import business_ui
 
 
 @asynccontextmanager
@@ -62,9 +63,18 @@ async def run(root, data):
             stack.push_async_callback(ctx.close)
 
             issued, leaks = set(), []
+            opened = []
+
+            def transport(url):
+                assert re.fullmatch(r'https://onboarding-team\.kybernos\.test/__gate/ticket\?t=[\w-]{43}', url)
+                issued.add(url.split('?t=')[1])
+                return common + url.removeprefix('https://onboarding-team.kybernos.test')
 
             async def local(route):
                 req = route.request
+                if req.is_navigation_request() and req.url.startswith('https://onboarding-team.kybernos.test/'):
+                    opened.append(transport(req.url))
+                    return await route.fulfill(status=302, headers={'location': opened[-1], 'cache-control': 'no-store'})
                 if req.url.startswith(origins[i] + '/'):
                     if any(code in req.url or code in str(req.headers) or code.encode() in (req.post_data_buffer or b'')
                            for code in issued):
@@ -93,27 +103,33 @@ async def run(root, data):
             async def ticket():
                 return await post('team-dsh/open', {'workspace_id': data['workspace']})
 
+            page.set_default_timeout(5000)
+            await business_ui.mount(page, i == 2)
             if i:
                 assert not (await ticket())['ok']
-                body = {'token': members[i]['invitation']}
-                assert (await post('invitation/preview', body))['preview']['team'] == 'Business trial'
-                joined = (await post('invitation/accept', body))['joined']
-                assert joined['id'] == data['workspace'] and joined['plan_key'] == 'trialteam'
-                assert not (await post('invitation/accept', body))['ok']
-            async def address():
-                url = (await ticket())['signed_url']
-                assert re.fullmatch(r'https://onboarding-team\.kybernos\.test/__gate/ticket\?t=[\w-]{43}', url)
-                issued.add(url.split('?t=')[1])
-                # Only the test transport changes. The original ticket is redeemed by the real API.
-                return common + url.removeprefix('https://onboarding-team.kybernos.test')
+                button = await business_ui.join(page, members[i], i == 2)
+            else:
+                button = page.locator('[data-kb="space-row"][data-space="' + data['workspace'] + '"]')
 
-            target = await address()
-            private = await ctx.new_page()
-            await private.goto(target, wait_until='commit')
+            async def address():
+                return transport((await ticket())['signed_url'])
+
+            async with page.expect_popup(timeout=10000) as popup:
+                if i:
+                    async with page.expect_response(origin + '/kybernos-cloud/invitation/accept') as accepted:
+                        await button.click()
+                    joined = (await (await accepted.value).json())['joined']
+                    assert joined['id'] == data['workspace'] and joined['plan_key'] == 'trialteam'
+                else:
+                    await button.click()
+            private = await popup.value
             await private.wait_for_url(origins[i] + '/', wait_until='networkidle', timeout=15000)
+            assert len(opened) == 1
+            if i:
+                assert not (await post('invitation/accept', {'token': members[i]['invitation']}))['ok']
             assert not await ctx.cookies(common)
             assert await private.evaluate('Boolean(window.__DSH_BOOT__)')
-            assert (await page.goto(target)).status == 403
+            assert (await page.goto(opened[0])).status == 403
             await page.goto(origin)
             assert not leaks
             return private, ticket, address
@@ -155,5 +171,5 @@ if __name__ == '__main__':
         with tempfile.TemporaryDirectory(prefix='business-chain-') as tmp:
             asyncio.run(asyncio.wait_for(run(Path(tmp).resolve(), json.loads(sys.stdin.readline())), 55))
     except Exception as error:
-        print('error', type(error).__name__, *(f.lineno for f in traceback.extract_tb(error.__traceback__) if f.filename == __file__), flush=True)
+        print('error', type(error).__name__, *(Path(f.filename).stem + ':' + str(f.lineno) for f in traceback.extract_tb(error.__traceback__) if Path(f.filename).stem.startswith('business_')), flush=True)
         sys.exit(1)

@@ -47,12 +47,14 @@ test('paired devices join and open distinct Kaby histories on one Business compu
     assert.ok(machine)
     const members = []
     for (const user of users) {
-      let invitation
+      let invitation, link
       if (user !== owner) {
         await call(owner, 'POST', ws + '/invitations', 201, { email: user.email, role: 'member' })
-        invitation = /token=([\w-]+)/.exec(h.mailer.lastTo(user.email).text)[1]
+        const match = /https?:\/\/[^\s<>]+\/invitations\/accept\?token=([\w-]+)/.exec(h.mailer.lastTo(user.email).text)
+        assert.ok(match, 'Expected an invitation URL in the in-memory mailbox')
+        ;[link, invitation] = match
       }
-      members.push({ id: user.id, token: (await h.pairDevice(user)).token, invitation })
+      members.push({ id: user.id, email: user.email, token: (await h.pairDevice(user)).token, invitation, link })
     }
     const paths = new Set(['/v1/invitations/accept', '/v1/invitations/preview', '/v1/workspaces', ws + '/plan', ws + '/computers',
       `${ws}/computers/${computer}/ticket`, '/v1/computer/tickets/redeem', '/v1/computer/people/check'])
@@ -72,7 +74,9 @@ test('paired devices join and open distinct Kaby histories on one Business compu
     api.listen(0, '127.0.0.1')
     await once(api, 'listening')
     const child = spawn('python3', ['-B', join(import.meta.dirname, 'business_browser.py'), join(process.env.HOME, '.dsh/kybernos/moteur/0.4.0-alpha.1')], {
-      env: { HOME: process.env.HOME, PATH: process.env.PATH, TMPDIR: tmpdir() }, stdio: ['pipe', 'pipe', 'ignore'], timeout: 70000
+      env: { HOME: process.env.HOME, PATH: process.env.PATH, TMPDIR: tmpdir(),
+        TRIAL_REACT: process.env.TRIAL_REACT || join(import.meta.dirname, '../../../../kybernos-website/node_modules'),
+        TRIAL_SHOTS: process.env.TRIAL_SHOTS || '' }, stdio: ['pipe', 'pipe', 'ignore'], timeout: 70000
     })
     const done = once(child, 'close')
     try {

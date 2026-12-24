@@ -15,10 +15,11 @@ process.env.KYBERNOS_CLOUD_STATE = state
 process.env.KYBERNOS_CLOUD_API = api
 process.env.KYBERNOS_SERVERS_FILE = join(process.cwd(), 'servers.json')
 process.env.KYBERNOS_BUSINESS_TRIAL = [api, workspace, computer, 'onboarding-team.kybernos.test'].join('|')
-const workspaces = member.invitation ? [] : (await (await fetch(api + '/v1/workspaces', {
+const workspaces = (await (await fetch(api + '/v1/workspaces', {
   headers: { authorization: 'Bearer ' + member.token }, redirect: 'error'
 })).json()).workspaces
-writeFileSync(state, JSON.stringify({ api, token: member.token, user: { id: member.id }, workspaces }), { flag: 'wx', mode: 0o600 })
+writeFileSync(state, JSON.stringify({ api, token: member.token, user: { id: member.id, email: member.email }, workspaces,
+  active_workspace_id: workspaces.find(w => w.personal).id }), { flag: 'wx', mode: 0o600 })
 sessionSource.secret = () => SESSION_SECRET
 const routes = new Map()
 const webServer = { register: r => { routes.set(r.path, r.handler); return () => routes.delete(r.path) } }
@@ -33,7 +34,8 @@ mod.apply(ctx)
 const allowed = new Set(['/kybernos-cloud/invitation/preview', '/kybernos-cloud/invitation/accept', '/kybernos-cloud/team-dsh/open'])
 const server = http.createServer((req, res) => {
   if (req.url === '/') return res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><title>Local test</title>')
-  if (!allowed.has(req.url) || req.method !== 'POST') return res.writeHead(404).end()
+  if (!(req.method === 'GET' && req.url === '/kybernos-cloud/status') &&
+      !(allowed.has(req.url) && req.method === 'POST')) return res.writeHead(404).end()
   Promise.resolve(routes.get(req.url)(req, res)).catch(() => res.writeHead(500).end())
 })
 server.listen(0, '127.0.0.1', () => {
