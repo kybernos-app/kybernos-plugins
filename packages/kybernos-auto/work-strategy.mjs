@@ -21,7 +21,17 @@ export function workProfile (sig, text) {
   return 'general'
 }
 
-function render (agent, plan) {
+// A ceiling, never a tool grant. A long prompt or an expert label alone is not a heavy job.
+export function placement (text, sig) {
+  const t = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
+  if (/\b(?:not|never|avoid|without|pas|jamais|evite|aucun|aucune|ni|interdit|key|cle|credentials|bearer|auth|ssh|identifiants?|attachments?|pieces? jointes?)\b|https?:|[a-z]:\\|[\w-]{32,}/.test(t)) return 'local'
+  if (sig.sensible || ['medical', 'finance', 'legal'].includes(sig.field) || /\b(local\w*|home|offline|hors ligne|sur (?:mon|ce) (?:mac|pc)|private|prive\w*|confidenti\w*|secret\w*|password|token|api[_ -]?key|sans cloud|no cloud|do not|don't|ne pas|fichiers?|files?|repo|depot|workspace|localhost)\b|(?:^|\s)(?:@|~?\/|\.\.?\/)|\.env\b/.test(t)) return 'local'
+  if (!/^(?:please |merci de )?(?:build|create|generate|render|simulate|compute|compile|cree|creer|genere|generer|produis|simule|calcule|developpe)\b/.test(t)) return 'local'
+  if (!/\b(app|application|website|site web|simulation|benchmark|rapport|report|prototype|dataset|animation|video|tableau de bord|dashboard|script)\b/.test(t)) return 'local'
+  return /\b(?:monte carlo|[1-9]\d{5,} (?:iterations|simulations|samples)|rendu 4k|4k render)\b/.test(t) ? 'heavy' : 'remote'
+}
+
+function render (agent, plan, mode) {
   if (!plan) return ''
   const [instruction, candidates] = profiles[plan.profile]
   let names = new Set()
@@ -31,6 +41,10 @@ function render (agent, plan) {
   } catch { /* No verified tool names. */ }
   const available = [...new Set([...candidates, 'skill'])].filter(name => names.has(name))
   const lines = [`[Kaby work profile: ${plan.profile}] Advisory only. ${instruction}`]
+  if (mode === 'local' || !names.has('cloud_computer_task')) lines.push('Execution: Home. Keep this request on this machine; do not delegate to a remote computer.')
+  else if (mode === 'hybrid') lines.push('Execution: Hybrid. Orchestrate here. Only a self-contained heavy computation may go to cloud_computer_task.')
+  else if (mode === 'cloud') lines.push('Execution: Cloud. Use cloud_computer_task only for the authorized self-contained deliverable.')
+  if (mode !== 'local' && names.has('cloud_computer_task')) lines.push('Only the complete original request as mission, verbatim, without extra context, files or teams. If not standalone, stay Home. Report the actual location only after confirmation.')
   if (available.length) lines.push(`Relevant tools: ${available.join(', ')}. Check matching skills and connected accounts when needed.`)
   lines.push('Keep the chosen execution location, model, privacy and approval limits. This grants no spending or access.')
   if (plan.complex) {
@@ -42,8 +56,15 @@ function render (agent, plan) {
   return lines.join(' ')
 }
 
-export function workStrategies () {
+export function workStrategies (restricted = () => false) {
   const states = new WeakMap()
+  const location = (agent, mode, mission) => {
+    const plan = states.get(agent)?.plan
+    const kind = plan?.kind
+    if (!kind || kind === 'local' || !['hybrid', 'cloud'].includes(mode) || restricted(plan.mission)) return 'local'
+    if (mission !== undefined && mission !== plan.mission) return 'local'
+    return mode === 'hybrid' && kind !== 'heavy' ? 'local' : mode
+  }
   // DSH assembles sections BEFORE pre-step but refreshes registered contexts after it.
   // Only an agent that actually assembled this context needs an additional local read.
   const context = {
@@ -51,7 +72,11 @@ export function workStrategies () {
     text ({ scope, agent }) {
       if (!agent || agent !== scope || typeof agent !== 'object') return ''
       if (!states.has(agent)) states.set(agent, {})
-      return render(agent, states.get(agent).plan)
+      const plan = states.get(agent).plan
+      if (!plan) return ''
+      let mode = 'local'
+      try { mode = location(agent, agent.ctx.bail(agent.ctx, 'kybernos/computer-mode')?.(agent)) } catch { /* No verified choice. */ }
+      return render(agent, plan, mode)
     }
   }
   const begin = (agent, messages, text) => {
@@ -71,10 +96,14 @@ export function workStrategies () {
       publish (sig) {
         if (state.key !== key) return
         const profile = workProfile(sig, text)
-        if (profile) state.plan = { profile, complex: sig.level === 'expert' || ['development', 'creator', 'automation'].includes(profile) || text.length > 200 }
+        if (!profile) return
+        const parts = messages[0]?.content
+        const textOnly = typeof parts === 'string' || (Array.isArray(parts) && parts.every(p => p.type === 'text'))
+        const kind = !textOnly || messages.length !== 1 || messages[0].source?.kind !== 'user' || restricted(text) ? 'local' : placement(text, sig)
+        state.plan = { profile, kind, mission: kind === 'local' ? undefined : text.trim(), complex: sig.level === 'expert' || ['development', 'creator', 'automation'].includes(profile) || text.length > 200 }
       },
       wait (promise) { state.ready = promise }
     }
   }
-  return { context, begin }
+  return { context, begin, location }
 }

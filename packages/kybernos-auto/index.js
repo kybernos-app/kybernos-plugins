@@ -1125,6 +1125,7 @@ export function mountRouting (ctx, chat) {
     ['agent/request-finish', onFinishError(chat)],
     ['agent/assistant-stream', (payload) => chat.onStream(payload)],
     ['kybernos/text-model', () => chat.selectTextModel],
+    ['kybernos/work-location', () => chat.workLocation],
     ['llm/stream', (options, next) => chat.onLlmStream(options, next)]
   ]
   for (const [event, handler, options] of hooks) {

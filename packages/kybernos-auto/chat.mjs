@@ -786,7 +786,11 @@ export function createChatRouting (io) {
     } finally { enCours.delete(id) }
   }
 
-  const { begin: strategyFor, context: workContext } = workStrategies()
+  const { begin: strategyFor, context: workContext, location: workLocation } = workStrategies(text => {
+    const r = reglages()
+    return r.privateAll || r.machinesSeul || r.zdrTout || r.europe || r.gratuitSeul || ['local', 'private', 'free'].includes(r.mode) ||
+      (!!text && (lireDemande(text, { prives: r.privateList }).sensible || !!reglesApplicables(text, io.notesMemoire?.()?.regles, r.privateList)))
+  })
   /** `agent/pre-step`: keep work advice independent of permission to select a model. */
   async function onPreStep (payload, next) {
     let agent = null
@@ -837,7 +841,7 @@ export function createChatRouting (io) {
         if (!strategy) return
         const ready = (async () => {
           const result = decision || await lire(text, reg, [], null, true)
-          if (!payload.signal?.aborted) strategy.publish(result.sig)
+          if (!payload.signal?.aborted) strategy.publish(result.memChat || result.privee || rec?.sensible ? { ...result.sig, sensible: true } : result.sig)
         })().catch(() => {})
         strategy.wait(ready)
         await ready
@@ -1543,7 +1547,7 @@ export function createChatRouting (io) {
 
   /** The model of this computer that reads the requests when nothing else was chosen, or null. */
   const lecteurIci = async () => (io.lecteurLocal ? io.lecteurLocal.reader() : null)
-  return { workContext, decide, selectTextModel, lecteurIci, reprendre, onPreStep, onRequestError, onStream, onLlmStream, reglages, armerDemo }
+  return { workContext, workLocation, decide, selectTextModel, lecteurIci, reprendre, onPreStep, onRequestError, onStream, onLlmStream, reglages, armerDemo }
 }
 
 /** Read a JSON object file, `{}` when absent or broken. */
