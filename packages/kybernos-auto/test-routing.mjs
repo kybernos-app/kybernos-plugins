@@ -278,6 +278,20 @@ console.log('work strategy independent from model selection')
   check('native invocation is not repeated', !(await request('cat4', [{ source: { kind: 'skill-invocation', name: 'xlsx' } }])).includes('xlsx'))
   const creator = await request('cat5', [catalog('dsh-doc')], 'Create a DSH plugin')
   check('only admitted tools and matching skills appear', creator.includes('skills: dsh-doc') && !/feature-plugin-dsh|bash|xlsx/.test(creator))
+  const formats = catalog('xlsx', 'docx', 'office', 'pdf', 'xlsx-helper')
+  for (const [text, expected] of [
+    ['Create a spreadsheet of sales', 'xlsx'], ['Crée un tableur de ventes', 'xlsx'],
+    ['Create a Word document', 'docx'], ['Crée un document Word', 'docx'],
+    ['Create a spreadsheet and a Word document', 'xlsx, docx'],
+    ['Crée une présentation PowerPoint', 'office'], ['Crée un rapport PDF', 'pdf'],
+    ['Quelle est la définition de tableur ?', ''], ['Write a 300 word summary', ''],
+    ['Create a spreadsheet app', ''], ['Create a crossword puzzle', '']
+  ]) {
+    const advice = await request('format-' + text, [formats], text)
+    check('infer deliverable: ' + text, (advice.match(/Matching catalog skills: ([^.]+)/)?.[1] || '') === expected && !task.selects.length, advice)
+  }
+  check('latest empty catalog removes earlier recommendation', !(await request('withdrawn', [formats, catalog()])).includes('skills:'))
+  check('latest catalog replaces earlier empty list', (await request('restored', [catalog(), formats])).includes('skills: xlsx'))
   await step(w, a, [{ ...msg('Create an Excel file'), id: 'm2' }], 2)
   check('steered request changes strategy, not model', a.prompt().includes('office') && !a.selects.length)
   await step(w, a, [{ ...msg('Hello'), id: 'm3' }])

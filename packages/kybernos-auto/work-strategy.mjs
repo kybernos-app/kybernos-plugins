@@ -9,15 +9,23 @@ const profiles = {
   general: ['Check the relevant sources and verify the outcome.', ['skill', 'connections_list', 'web_search']]
 }
 
+// Match formats rather than incidental words such as a requested word count.
+const officeFormats = [
+  ['xlsx', /\b(excel|xlsx|tableurs?|spreadsheets?)\b/],
+  ['docx', /\b(docx|(?:microsoft|ms|documents?|fichiers?|format|in|en) word|word (?:documents?|files?|format))\b/],
+  ['pdf', /\bpdf\b/],
+  ['office', /\b(powerpoint|pptx)\b/]
+]
+
 export function workProfile (sig, text) {
   const t = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-  if (/^(what (is|are)|how (does|do)|why|c'est quoi|qu'est.ce|comment fonctionne|pourquoi)\b/.test(t) && t.length < 120) return null
+  if (/^(what (is|are)|how (does|do)|why|c'est quoi|qu'est.ce|quelle est la definition|comment fonctionne|pourquoi)\b/.test(t) && t.length < 120) return null
   if (sig.style === 'direct' && !/\b(ajoute|add|automatise|automate|surveille|analyse|analyze|build|developpe)\b/.test(t)) return null
   if (/\b(automatis\w*|automat\w*|chaque (jour|matin|semaine|lundi)|every (day|week|monday)|cron)\b/.test(t)) return 'automation'
   if (/\b(kybernos|dsh|cordis)\b/.test(t) && /\b(plugin|extension|module|feature|fonctionnalite|bundle)\b/.test(t)) return 'creator'
   if (['image', 'video'].includes(sig.field)) return 'media'
   if (sig.field === 'coding' || /\b(applications?|app|crm|website|site web)\b/.test(t)) return 'development'
-  if (['writing', 'legal', 'medical', 'finance'].includes(sig.field) || /\b(excel|xlsx|pdf|docx|powerpoint|tableur)\b/.test(t)) return 'office'
+  if (['writing', 'legal', 'medical', 'finance'].includes(sig.field) || officeFormats.some(([, pattern]) => pattern.test(t))) return 'office'
   return 'general'
 }
 
@@ -37,10 +45,7 @@ function requestedSkills (profile, text) {
   const picks = []
   if (profile === 'creator') picks.push('feature-plugin-dsh', 'dsh-doc')
   if (profile === 'office') {
-    if (/\b(excel|xlsx|tableur)\b/.test(t)) picks.push('xlsx')
-    if (/\b(docx|word)\b/.test(t)) picks.push('docx')
-    if (/\bpdf\b/.test(t)) picks.push('pdf')
-    if (/\b(powerpoint|pptx)\b/.test(t)) picks.push('office')
+    for (const [name, pattern] of officeFormats) if (pattern.test(t)) picks.push(name)
   }
   if (profile === 'development' && /\b(playwright|webapp testing)\b/.test(t)) picks.push('webapp-testing')
   return picks
@@ -50,7 +55,7 @@ function requestedSkills (profile, text) {
 // stay on the admitted surface. Never discover providers again or read removed nodes.
 function matchCatalog (agent, messages, wanted) {
   if (!wanted.length || !Array.isArray(messages)) return []
-  let source = messages.find(m => m.source?.kind === 'skill-catalog')?.source
+  let source = messages.findLast(m => m.source?.kind === 'skill-catalog')?.source
   if (!source) {
     const nodes = agent.session?.surface?.nodes || []
     for (let i = nodes.length - 1; i >= 0; i--) {
