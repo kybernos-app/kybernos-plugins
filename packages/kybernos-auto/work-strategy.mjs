@@ -5,7 +5,7 @@ const profiles = {
   creator: ['Check the installed extension contract and verify the resulting feature.', ['skill', 'read', 'apply_patch', 'bash']],
   automation: ['Check triggers, access and side effects before scheduling anything.', ['automation_home', 'automation_suggest', 'connections_list']],
   office: ['Check sources and figures, then verify the deliverable before handing it over.', ['read', 'skill', 'connections_list', 'present']],
-  media: ['Check the brief, rights and cost before rendering; verify the result.', ['skill', 'read_image', 'create_image', 'create_video']],
+  media: ['Check the brief, rights and cost before rendering; verify the result.', ['skill', 'read_image', 'create_image', 'create_video', 'create_audio']],
   general: ['Check the relevant sources and verify the outcome.', ['skill', 'connections_list', 'web_search']]
 }
 

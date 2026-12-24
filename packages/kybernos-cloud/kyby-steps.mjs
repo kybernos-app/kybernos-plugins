@@ -103,6 +103,11 @@ export function describeCall (name, args) {
       label = [model, seconds].filter((x) => x !== '').join(' ')
       break
     }
+    case 'create_audio': {
+      const model = clean(arg(args, 'model') || '', 40)
+      label = [args && args.kind === 'music' ? 'music' : 'voice', model].filter((x) => x !== '').join(' ')
+      break
+    }
     case 'bash':
       label = firstWord(arg(args, 'command') || '')
       break

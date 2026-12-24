@@ -421,14 +421,15 @@ export function deriveStory(events, opts) {
       if (p.work !== undefined) {
         if (p.item !== null && p.item !== undefined) { p.item.durMs = at !== null && p.item.at !== null ? Math.max(0, at - p.item.at) : null; p.item.error = r.isError }
         if (r.isError === true) p.work.failed += 1
-        // Creation tools (create_image / create_video) report the model and USD cost in their result text: surface them in Journal models & cost.
+        // Creation tools (create_image / create_video / create_audio) report the model and USD cost in their result text: surface them in Journal models & cost.
         if (r.isError !== true && typeof r.text === 'string') {
-          const mediaHit = /^Made\s+(?:\d+\s+pictures?|a\s+\d+\s+s\s+video)\s+with\s+([A-Za-z0-9._:/-]+)(?:\s*\([^)]*\))?(?:,\s*([0-9.]+)\s+USD)?/u.exec(r.text)
+          const mediaHit = /^Made\s+(?:\d+\s+pictures?|an?\s+\d+(?:\s+s|-second)\s+(?:video|piece of music)|a voice)\s+with\s+([A-Za-z0-9._:/@-]+)(?:\s*\([^)]*\))?(?:,\s*([0-9.]+)\s+USD)?/u.exec(r.text)
           if (mediaHit !== null) {
             const mid = mediaHit[1]
             const usd = mediaHit[2] !== undefined ? Number(mediaHit[2]) : null
-            const mk = 'kybernos/' + mid
-            if (models[mk] === undefined) models[mk] = { provider: 'kybernos', model: mid, calls: 0, tokens: 0, costEur: null }
+            const onGpu = mid.startsWith('kybernos-gpu/')
+            const mk = onGpu ? mid : 'kybernos/' + mid
+            if (models[mk] === undefined) models[mk] = { provider: onGpu ? 'kybernos-gpu' : 'kybernos', model: onGpu ? mid.slice(13) : mid, calls: 0, tokens: 0, costEur: null }
             models[mk].calls += 1
             if (usd !== null && Number.isFinite(usd)) {
               models[mk].costEur = (models[mk].costEur === null ? 0 : models[mk].costEur) + usd

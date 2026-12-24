@@ -5013,6 +5013,7 @@
     "cloud.ctStepAgent": "يكلّف وكيلًا بجزء: {x}",
     "cloud.ctStepImage": "ينشئ صورة",
     "cloud.ctStepVideo": "ينشئ فيديو",
+    "cloud.ctStepAudio": "ينشئ صوتًا",
     "cloud.ctStepSearch": "يبحث في الويب",
     "cloud.ctStepPage": "يقرأ صفحة ويب",
     "cloud.ctStepApp": "يستخدم تطبيقًا متصلًا: {x}",

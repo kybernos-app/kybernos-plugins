@@ -95,6 +95,9 @@ import { accountTool } from './kyby-account.mjs'
 import { createSiteTools, siteShown } from './site-publish.mjs'
 import { imageTool, imageShown } from './kyby-image.mjs'
 import { videoTool, videoShown, videoModels, videoPictures, pictureHashes, MAX_BYTES as VIDEO_MAX_BYTES } from './kyby-video.mjs'
+import { audioTool, audioShown } from './kyby-audio.mjs'
+import { creationsView } from './creations.mjs'
+import { createGpuMedia } from './gpu-media.mjs'
 import { parseCatalogIds, creationKey, dimsKey, factsKey, priceKey, reasoningKey, visionIds } from './model-catalogue.mjs'
 import { createShopTools, shopShown } from './shop-stock.mjs'
 import { createLazyRetouch } from './shop-photo.mjs'
@@ -1667,6 +1670,16 @@ const noteGpuBlocked = async () => {
     if (isConnected(now) !== true || espaceActif(now) !== space || (now.gpu_blocked === true) === blocked) return
     writeState(keepingLatestChoice(Object.assign({}, latestOr(now), { gpu_blocked: blocked })))
   } catch (e) { /* the last known answer stays */ }
+}
+
+/** What the composer's panel lists under Creations. Two reads of the server; one that fails leaves its models out, and is said (`partial`). */
+const creationsRoute = async () => {
+  const st = readState()
+  if (isConnected(st) !== true || server().profile.services.llm === false) return { ok: true, connected: false, ...creationsView({ cloud: null, offer: null }) }
+  const read = (path) => apiCall(path, { token: st.token, headers: spaceHeaders(st) })
+  const [models, offer] = await Promise.all([read('/v1/models'), read('/v1/gpu/offer')])
+  const missing = [...(models.status === 200 ? [] : ['cloud']), ...(offer.status === 200 ? [] : ['gpu'])]
+  return { ok: true, connected: true, ...(missing.length > 0 ? { partial: missing } : {}), ...creationsView({ cloud: models.status === 200 ? models.body : null, offer: offer.status === 200 ? offer.body : null }) }
 }
 
 /** Public view of the import: no token, no secret — only the facts. */
@@ -5858,15 +5871,25 @@ const mountKabyImages = (ctx) => {
     const answer = await approval.request({ agent: exec.agent, toolName, callId: exec.callId, reason, displayReason: { en: reason, fr: reasonFr }, signal: exec.signal })
     return answer === 'allowed-once'
   }
+  /** The settings kybernos-auto writes, as they are now; none yet: every default. */
+  const settingsNow = () => { try { const s = JSON.parse(readFileSync(join(dshHome(), 'kybernos', 'settings.json'), 'utf8')); return s !== null && typeof s === 'object' ? s : {} } catch (e) { return {} } }
   /** « Ask before a paid image or video » (Settings › AI Routing, on unless turned off): the switch was shown and nothing read it (recette 2026-12-22). A cloud computer's task has its own gate and
    *  an automation was approved as a whole: neither is asked here. */
   const confirmPaid = async (exec, toolName, reason, reasonFr) => {
     if (onComputer() || inAutomationRun(exec?.agent)) return true
-    try { if (JSON.parse(readFileSync(join(dshHome(), 'kybernos', 'settings.json'), 'utf8')).routingAskPaidMedia === false) return true } catch (e) { /* no settings yet: it asks */ }
+    if (settingsNow().routingAskPaidMedia === false) return true
     return askSpend(exec, toolName, reason, reasonFr)
   }
   const deps = {
     confirmPaid,
+    // The person's choice for pictures, videos and sounds (creations.mjs), read at each call: a change in the panel holds for the next one.
+    settings: settingsNow,
+    gpuOffer: () => call('GET', '/v1/gpu/offer'),
+    gpuRun: createGpuMedia({
+      openJob: (body) => call('POST', '/v1/gpu/jobs', body),
+      endJob: (id, failed) => call('POST', '/v1/gpu/jobs/' + encodeURIComponent(id) + '/end', { failed: failed === true }),
+      leaveLine: (id) => call('DELETE', '/v1/gpu/waits/' + encodeURIComponent(id))
+    }),
     models: () => call('GET', '/v1/models'),
     generate: (body) => call('POST', '/v1/images/generations', body, IMAGE_TIMEOUT_MS),
     // The folder a relative path starts from, as the engine resolves it for this chat (it follows a change of folder).
@@ -5964,7 +5987,7 @@ const mountKabyImages = (ctx) => {
     globalThis[key] = api
     return () => { if (globalThis[key] === api) delete globalThis[key] }
   }, 'kybernos-cloud: film quote') } catch { console.error('[kybernos-cloud] Studio quote unavailable') }
-  ctx.inject(['tools'], (scope) => { scope.tools.register(imageTool(deps)); scope.tools.register(videoTool(videoDeps)) })
+  ctx.inject(['tools'], (scope) => { scope.tools.register(imageTool(deps)); scope.tools.register(videoTool(videoDeps)); scope.tools.register(audioTool(deps)) })
 }
 
 // ── The trial shop: Kaby runs the shop the person sees in their Telegram Mini App and sells from at its own address (shop-stock.mjs, docs/dev/shop-poc-contract.md) ──────────────────────────────
@@ -6058,6 +6081,7 @@ const turnApprovalSubject = (exec) => {
   if (name === 'kaby_file') { const shown = fileShown(args); return { kind: 'other', summary: shown, shown } }
   if (name === 'create_image') { const shown = imageShown(args); return { kind: 'other', summary: shown, shown } }
   if (name === 'create_video') { const shown = videoShown(args); return { kind: 'other', summary: shown, shown } }
+  if (name === 'create_audio') { const shown = audioShown(args); return { kind: 'other', summary: shown, shown } }
   // Changing the trial shop: the person reads the product and the number, the shop's name and prices, or that Stripe will be asked for a link, not the arguments (`shop_stock`, `shop_define`, `shop_connect`, `shop_photo` and `shop_terms_save` are asked, like any change; `shop_list` and `shop_terms` are reads).
   if (name === 'shop_stock' || name === 'shop_define' || name === 'shop_connect' || name === 'shop_photo' || name === 'shop_terms_save') { const shown = shopShown(args, name); return { kind: 'other', summary: shown, shown } }
   let raw = ''
@@ -6131,7 +6155,7 @@ const turnGate = (ctx) => async (exec, next) => {
     // A tool the server published that changes nothing outside the person's own Kybernos data (the bridge: connections.mjs, `bridgeKind`) passes here, as in a request the door relayed.
     if (connections.bridgedKind(name) === 'own') return next()
     // A picture is made with the person's own budget (the server holds and caps it) and written in the chat's own folder: nothing leaves the computer but the words of the prompt, sent to our own server. A strict turn still asks.
-    if (name === 'create_image' || name === 'create_video') return next()
+    if (name === 'create_image' || name === 'create_video' || name === 'create_audio') return next()
     // A connected app's action that the server says only reads (Composio's `readOnlyHint`, asked once per action: connections-host.mjs `readAction`) passes in a request the door relayed: the person signed
     // in there, and reading changes nothing in the app. A send, a delete, anything the server does not call a read still asks (DOOR_ASKED_TOOLS); so does every action in a strict turn, which never gets here.
     if (name === 'connections_execute' && isMixedTurn(root) && await doorRead(exec)) return next()
@@ -6415,7 +6439,7 @@ const teamRunPasses = async (exec, name) => {
   try {
     if (name === 'bash' && shellIsReadOnly(exec && exec.arguments ? exec.arguments.command : '')) return true
     if (connections.bridgedKind(name) === 'own') return true
-    if (name === 'create_image' || name === 'create_video') return true
+    if (name === 'create_image' || name === 'create_video' || name === 'create_audio') return true
     if (name === 'connections_execute') return await doorRead(exec)
     return doorAsks(name) === false
   } catch (e) { return false }
@@ -7519,6 +7543,8 @@ const ROUTES = [
   // Called by the host of kybernos-servers (packages/kybernos-servers/host.mjs) when it applies the active server: that loopback call carries the session of the page that asked.
   { path: '/kybernos-cloud/server/apply', method: 'POST', guarded: true, strict: true, session: true, run: serverApply },
   { path: '/kybernos-cloud/models', method: 'GET', auth: localProgram, guarded: false, run: modelsRoute },
+  // The models that make a picture, a video or a sound, cloud and GPU, for the « Creations » columns of the composer's panel.
+  { path: '/kybernos-cloud/creations', method: 'GET', guarded: true, run: creationsRoute },
   { path: '/kybernos-cloud/models/sync', method: 'POST', guarded: true, session: true, run: modelsSyncRoute },
   { path: '/kybernos-cloud/gpu/provider', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 65536,
     get: (req) => queryOf(req).get('summary') === '1' ? gpuRoute.summary() : gpuRoute.provider(), run: (_req, body) => gpuRoute.provider(body) },

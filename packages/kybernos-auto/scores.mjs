@@ -192,6 +192,12 @@ export const scoreImage = (snap, nom, id) => {
   return Math.max(0, Math.round((100 - (best - e.elo) / 4) * 10) / 10)
 }
 
+/** A picture or video model of a GPU, as a row the routing can weigh: its score when the public rankings know it, and no price (a GPU is billed by the time it works). */
+export const creationGpu = (snap, media, m) => {
+  const sc = media === 'image' ? scoreImage(snap, m.name, m.model) : null
+  return { cle: m.id, route: ROUTE_GPU, id: m.model, nom: m.name, fournisseur: ROUTE_GPU, local: true, zdr: true, europe: true, media, unite: media === 'video' ? 'second' : 'image', prix: null, prixEstime: false, scores: sc === null ? {} : { [media]: sc }, estimes: {}, sources: null }
+}
+
 /** A file read again only when it changed (mtime + size), parsed once. */
 export const lecteurJson = (chemin) => {
   let cle = null
@@ -292,7 +298,7 @@ export const catalogue = ({ cles, connus, snap, nuage, zdr = [], routeNuage = 'k
       if (c === null || typeof c !== 'object' || (c.kind !== 'image' && c.kind !== 'video') || c.blocked === true || !PRIX_RE.test(String(c.usd))) continue
       const sc = c.kind === 'image' ? scoreImage(snap, c.name, c.id) : (prixMax > 0 ? Math.round((40 + 60 * Number(c.usd) / prixMax) * 10) / 10 : null)
       out.push({
-        cle: routeNuage + '/' + c.id, route: routeNuage, id: c.id, nom: c.name || c.id, fournisseur: routeNuage, local: false, zdr: zdr.indexOf(routeNuage) >= 0,
+        cle: routeNuage + '/' + c.id, route: routeNuage, id: c.id, nom: c.name || c.id, fournisseur: routeNuage, local: false, zdr: zdr.indexOf(routeNuage) >= 0 || c.zdr === true, europe: ROUTES_EUROPE.indexOf(routeNuage) >= 0 || c.region === 'eu',
         media: c.kind, unite: c.kind === 'video' ? 'second' : 'image', prix: Number(c.usd), prixEstime: false,
         scores: sc === null ? {} : { [c.kind]: sc }, estimes: c.kind === 'video' && sc !== null ? { video: true } : {}, sources: null
       })

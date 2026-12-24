@@ -4,7 +4,9 @@
 // Pure: the network, the folder and the disk are given by `deps`, so the tool is tested without DSH and without a server.
 import { basename, isAbsolute, join, relative, resolve } from 'node:path'
 import { dataLine } from './kyby-identity.mjs'
-import { chooseModel, costOf, creationModels, imageKind, modelsSentence, sayRefusal as sayImageRefusal, slugOf } from './kyby-image.mjs'
+import { costOf, creationModels, gpuModels, imageKind, modelsSentence, rankerOf, sayRefusal as sayImageRefusal, slugOf } from './kyby-image.mjs'
+import { cloudCreations, gpuQuestion, pickCreation } from './creations.mjs'
+import { sayGpuRefusal } from './gpu-media.mjs'
 import { constants } from 'node:fs'
 import { createHash } from 'node:crypto'
 
@@ -23,7 +25,7 @@ export const MAX_BYTES = 200 * 1024 * 1024
 export const DESCRIPTION = 'Makes a short video clip with the account\'s own video models and saves it as a video file in the working folder: a product teaser, a '
   + 'background loop, a social clip. Use it for EVERY request for a video instead of looking for another generator or writing code. Describe the shot in "prompt" (subject, action, camera, light, style; '
   + 'English works best; no text to be written in the picture unless asked). Each second is paid. Never omit requested references or shorten a clip on refusal. "aspect_ratio" is 16:9 '
-  + '(landscape), 9:16 (vertical, for TikTok or Reels) or 1:1. Leave "model" out to use the account\'s default video model. A video takes one to a few minutes to make. The answer gives the file path '
+  + '(landscape), 9:16 (vertical, for TikTok or Reels) or 1:1. Leave "model" out unless the person named one: their own settings say whether to ask them, to let Auto Mode pick, or to always use one. A model whose id starts with « kybernos-gpu/ » runs on a GPU. A video takes one to a few minutes to make. The answer gives the file path '
   + 'and the price; say both in one line, and hand the file over with deliver_files. If the answer says the budget is used up or no video model exists, say so in one line and stop: do not look for another way. '
   + 'For a finished film or a multi-shot edit when studio_film is available, start there and generate only its authorized shots here. Do not deliver the intermediate clips.'
 
@@ -120,6 +122,35 @@ export const sayRefusal = (res) => {
  */
 export function videoTool (deps) {
   const now = typeof deps.now === 'function' ? deps.now : () => new Date()
+  const fileOf = (a, prompt, dir, kind) => {
+    const stem = slugOf(a.name) !== '' ? slugOf(a.name) : (slugOf(prompt.split(/\s+/u).slice(0, 5).join(' ')) || 'video')
+    const stamp = now().toISOString().replace(/[-:]/gu, '').replace(/\.\d+Z$/u, '').replace('T', '-')
+    return join(dir, stem + '-' + stamp + '.' + kind.ext)
+  }
+  /** A clip on a GPU: billed by the time the GPU works, so there is no quote. Studio's shots and reference images need one, and are never made here. */
+  const onGpu = async (chosen, { a, exec, prompt, seconds, ratio, refs, cwd, dir, rel }) => {
+    const m = chosen.entry
+    if (refs !== undefined) return fail('A GPU model takes no reference images here. Nothing was sent.')
+    if (a.studio_shot !== undefined || /^studio-film-/i.test(rel)) return fail('A Studio shot needs a model with a price per second. No generation started. Stop and check studio_film status.')
+    if (seconds > MAX_SECONDS) return fail('A GPU model makes clips of 1 to ' + MAX_SECONDS + ' seconds here.')
+    let yes = false
+    try { yes = await deps.confirmPaid(exec, TOOL, ...gpuQuestion(m, 'A ' + seconds + ' s video', 'Une vidéo de ' + seconds + ' s')) } catch { /* No approval channel: stop. */ }
+    if (yes !== true || exec?.signal?.aborted) return fail('The person did not allow this video. Nothing was sent and nothing was charged. Do not retry.')
+    const made = await deps.gpuRun({ capability: 'video', model: m.model, ...(m.instance !== undefined ? { instance: m.instance } : {}), body: { prompt, seconds, ...(ratio !== '' ? { aspect_ratio: ratio } : {}) } }, exec?.signal)
+    if (made.ok !== true) return fail(sayGpuRefusal(made))
+    const kind = videoKind(made.bytes)
+    if (kind === null) return fail('The GPU answered, but with no video that could be read. Its time may be billed. Say so in one line.')
+    const file = fileOf(a, prompt, dir, kind)
+    try { await deps.io.mkdir(dir); await deps.io.writeFile(file, made.bytes) } catch { return fail('The video was made (and paid) but could not be written in the working folder. Say so in one line.') }
+    let link = null
+    if (typeof deps.keep === 'function') { try { link = await deps.keep({ name: basename(file), mime: kind.mime, bytes: made.bytes, title: dataLine(prompt, 80) }, exec) } catch { link = null } }
+    return { ok: true, text: [
+      'Made a ' + seconds + '-second video with ' + dataLine(m.id, 160) + (ratio !== '' ? ' (' + ratio + ')' : '') + (made.seconds !== null ? ', ' + made.seconds + ' s of GPU' : '') + ':',
+      '- ' + relative(cwd, file) + (typeof link?.link === 'string' ? ' — private link for the person, valid one hour: ' + link.link : ''),
+      ...(chosen.note !== undefined ? [chosen.note] : []),
+      'Hand the file over with deliver_files.'
+    ].join('\n') }
+  }
   return {
     name: TOOL,
     description: DESCRIPTION,
@@ -144,18 +175,15 @@ export function videoTool (deps) {
       if (isAbsolute(folderGiven) || rel.startsWith('..') || isAbsolute(rel)) return fail('The video goes inside the working folder: give a relative folder, or none.')
 
       let catalogue = null
+      const gpuListed = gpuModels(deps, 'video')
       try { catalogue = await deps.models() } catch (e) { catalogue = null }
-      const available = catalogue !== null && catalogue !== undefined && catalogue.status === 200 ? videoModels(catalogue.body) : null
+      const available = catalogue !== null && catalogue !== undefined && catalogue.status === 200 ? cloudCreations(catalogue.body, 'video') || [] : null
       const asked = typeof a.model === 'string' ? a.model.trim() : ''
       if (refs && !asked) return fail('Specify model "heygen-video-1" for a reference video. No files were sent.')
-      let rankedIds = null
-      if (asked === '') {
-        const recFn = typeof deps.recommend === 'function' ? deps.recommend : (typeof globalThis !== 'undefined' && typeof globalThis[Symbol.for('kybernos.recommendMedia')] === 'function' ? globalThis[Symbol.for('kybernos.recommendMedia')] : null)
-        if (recFn !== null) { try { rankedIds = await recFn('video', prompt) } catch (e) { rankedIds = null } }
-      }
-      const chosen = chooseModel(available, asked, 'video', priceLine, rankedIds)
+      const chosen = await pickCreation({ kind: 'video', asked, cloud: available, gpu: await gpuListed, settings: deps.settings?.(), line: priceLine, rank: rankerOf(deps, 'video', prompt) })
       if (chosen.error !== undefined) return fail(chosen.error)
       const model = chosen.model
+      if (chosen.entry?.gpu === true) return await onGpu(chosen, { a, exec, prompt, seconds, ratio, refs, cwd, dir, rel })
       const heygen = heygenModel(model)
       if (heygen ? seconds < 5 : seconds > MAX_SECONDS) return fail(heygen ? 'HeyGen accepts 5–15 seconds.' : 'Only HeyGen Video 1 supports more than 10 seconds here.')
       const body = { model, prompt, duration: seconds, ...(ratio !== '' ? { aspect_ratio: ratio } : {}) }
@@ -227,9 +255,7 @@ export function videoTool (deps) {
       const kind = Buffer.isBuffer(bytes) && bytes.length <= MAX_BYTES ? videoKind(bytes) : null
       if (kind === null) return fail('The video was made (and paid) but the file that came back could not be read. Say so in one line.')
 
-      const stem = slugOf(a.name) !== '' ? slugOf(a.name) : (slugOf(prompt.split(/\s+/u).slice(0, 5).join(' ')) || 'video')
-      const stamp = now().toISOString().replace(/[-:]/gu, '').replace(/\.\d+Z$/u, '').replace('T', '-')
-      const file = join(dir, stem + '-' + stamp + '.' + kind.ext)
+      const file = fileOf(a, prompt, dir, kind)
       try {
         if (finishShot) {
           finishShot.checkFolder()
@@ -254,6 +280,7 @@ export function videoTool (deps) {
       const lines = [
         'Made a ' + billed + '-second video with ' + dataLine(model, 60) + (ratio !== '' ? ' (' + ratio + ')' : '') + (price !== null ? ', ' + price + ' USD' : '') + ':',
         '- ' + relative(cwd, file) + (link !== null && link !== undefined && typeof link.link === 'string' ? ' — private link for the person, valid one hour: ' + link.link : ''),
+        ...(chosen.note !== undefined ? [chosen.note] : []),
         'Hand the file over with deliver_files.'
       ]
       return { ok: true, text: lines.join('\n') }

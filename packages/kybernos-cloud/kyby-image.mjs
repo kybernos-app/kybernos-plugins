@@ -5,6 +5,8 @@
 // given by `deps`, so the tool is tested without DSH and without a server.
 import { basename, isAbsolute, join, relative, resolve } from 'node:path'
 import { dataLine } from './kyby-identity.mjs'
+import { cloudCreations, gpuCreations, gpuQuestion, pickCreation } from './creations.mjs'
+import { sayGpuRefusal } from './gpu-media.mjs'
 
 export const TOOL = 'create_image'
 /** The most pictures one call may ask for (the server holds the budget for all of them before it starts, so it bounds the same). */
@@ -19,8 +21,8 @@ const TIMEOUT_MS = 120_000
 export const DESCRIPTION = 'Makes pictures with the account\'s own picture models and saves them as image files in the working folder: an illustration, a photo-like scene, a poster background, a logo sketch, '
   + 'a product shot. Use it for EVERY request for a picture instead of looking for another generator, writing code or drawing an SVG by hand. Describe the scene in "prompt" (subject, place, light, style; '
   + 'English works best; leave out any text to be written in the picture unless the person asked for it: models misspell). "n" asks 1 to ' + MAX_N + ' variants, each one is paid. "size" is WIDTHxHEIGHT '
-  + '(default ' + DEFAULT_SIZE + ', each side 256 to 2048 and a multiple of 64, at most 1536x1024 in all). Leave "model" out to use the account\'s default picture model; give an id only when the person '
-  + 'asks for a cheaper or a better one (the answer to a wrong id lists the models). The answer gives the file paths and the price; say both in one line, and hand the files over with deliver_files. '
+  + '(default ' + DEFAULT_SIZE + ', each side 256 to 2048 and a multiple of 64, at most 1536x1024 in all). Leave "model" out: the person\'s own settings say whether to ask them, to let Auto Mode pick, or to always use one; give an id only when the person '
+  + 'names a model, or asks for a cheaper or a better one (the answer to a wrong id lists the models). A model whose id starts with « kybernos-gpu/ » runs on a GPU, which may take a few minutes to start. The answer gives the file paths and the price; say both in one line, and hand the files over with deliver_files. '
   + 'If the answer says the budget is used up or no picture model exists, say so in one line and stop: do not look for another way.'
 
 export const PARAMETERS = {
@@ -216,10 +218,23 @@ export const sayRefusal = (res) => {
   return 'The picture could not be made (' + (code !== '' ? code : 'http ' + status) + '). Nothing was charged. Say so in one line; do not look for another way.'
 }
 
+/** The GPU models of one kind, when the host can reach a GPU; an offer that cannot be read only leaves them out. */
+export const gpuModels = async (deps, kind) => {
+  if (typeof deps.gpuOffer !== 'function' || typeof deps.gpuRun !== 'function') return []
+  try { const r = await deps.gpuOffer(); return r?.status === 200 ? gpuCreations(r.body, kind) : [] } catch (e) { return [] }
+}
+
+/** AI Routing's ranking for one request: kybernos-auto publishes it on a seam; undefined when it is not there. */
+export const rankerOf = (deps, kind, prompt) => {
+  const fn = typeof deps.recommend === 'function' ? deps.recommend : globalThis[Symbol.for('kybernos.recommendMedia')]
+  return typeof fn === 'function' ? (options) => fn(kind, prompt, options) : undefined
+}
+
 /**
  * The tool. deps: `models()` and `generate(body, exec)` → `{ status, body }` (the host picks the account or the cloud computer's own token and never throws), `workingFolder(exec)` → the folder
  * a relative path starts from, or '' when it cannot be told, `io` `{ mkdir, writeFile }`, `now()` (optional), `keep(file, exec)` → `{ link }` or null (optional: puts a picture among the
- * person's own files and returns a private link to it; a failure never fails the tool).
+ * person's own files and returns a private link to it; a failure never fails the tool). `settings()` (the shared settings.json), `gpuOffer()` and `gpuRun(task, signal)` (optional)
+ * bring the person's choice for pictures (creations.mjs) and the GPUs.
  */
 export function imageTool (deps) {
   const now = typeof deps.now === 'function' ? deps.now : () => new Date()
@@ -247,29 +262,33 @@ export function imageTool (deps) {
 
       // The model: if not specified by the user, ask AI Routing for the top 3 picture models so the agent asks the user which one to use.
       let catalogue = null
+      const gpuListed = gpuModels(deps, 'image')
       try { catalogue = await deps.models() } catch (e) { catalogue = null }
-      const available = catalogue !== null && catalogue !== undefined && catalogue.status === 200 ? pictureModels(catalogue.body) : null
+      const available = catalogue !== null && catalogue !== undefined && catalogue.status === 200 ? cloudCreations(catalogue.body, 'image') || [] : null
       const asked = typeof a.model === 'string' ? a.model.trim() : ''
-      let rankedIds = null
-      if (asked === '') {
-        const recFn = typeof deps.recommend === 'function' ? deps.recommend : (typeof globalThis !== 'undefined' && typeof globalThis[Symbol.for('kybernos.recommendMedia')] === 'function' ? globalThis[Symbol.for('kybernos.recommendMedia')] : null)
-        if (recFn !== null) { try { rankedIds = await recFn('image', prompt) } catch (e) { rankedIds = null } }
-      }
-      const chosen = chooseModel(available, asked, 'picture', priceLine, rankedIds)
+      const chosen = await pickCreation({ kind: 'image', asked, cloud: available, gpu: await gpuListed, settings: deps.settings?.(), line: priceLine, rank: rankerOf(deps, 'image', prompt) })
       if (chosen.error !== undefined) return fail(chosen.error)
       const model = chosen.model
+      const onGpu = chosen.entry?.gpu === true ? chosen.entry : null
 
       const listed = available !== null ? available.find((m) => m.id === model) : undefined
       if (typeof deps.confirmPaid === 'function' && !(listed !== undefined && listed.usd !== null && Number(listed.usd) === 0)) {
         const quote = listed !== undefined && listed.usd !== null ? costOf(listed.usd, n) : null
         const name = dataLine(model, 60)
+        const many = [n + (n > 1 ? ' pictures' : ' picture'), n + (n > 1 ? ' images' : ' image')]
         let yes = false
-        try { yes = await deps.confirmPaid(exec, 'create_image', n + (n > 1 ? ' pictures' : ' picture') + ' with ' + name + (quote !== null ? ', ' + quote + ' USD.' : ', price not known.'), n + (n > 1 ? ' images' : ' image') + ' avec ' + name + (quote !== null ? ', ' + quote.replace('.', ',') + ' USD.' : ', prix inconnu.')) } catch (e) { yes = false }
+        try { yes = onGpu !== null ? await deps.confirmPaid(exec, 'create_image', ...gpuQuestion(onGpu, ...many)) : await deps.confirmPaid(exec, 'create_image', n + (n > 1 ? ' pictures' : ' picture') + ' with ' + name + (quote !== null ? ', ' + quote + ' USD.' : ', price not known.'), n + (n > 1 ? ' images' : ' image') + ' avec ' + name + (quote !== null ? ', ' + quote.replace('.', ',') + ' USD.' : ', prix inconnu.')) } catch (e) { yes = false }
         if (yes !== true || (exec && exec.signal && exec.signal.aborted)) return fail('The person did not allow this picture. Nothing was sent and nothing was charged. Do not retry.')
       }
 
       let res
-      try { res = await deps.generate({ model, prompt, n, size }, exec) } catch (e) { res = { status: 0, body: null } }
+      let gpuSeconds = null
+      if (onGpu !== null) {
+        const made = await deps.gpuRun({ capability: 'image', model: onGpu.model, ...(onGpu.instance !== undefined ? { instance: onGpu.instance } : {}), body: { prompt, size, n } }, exec?.signal)
+        if (made.ok !== true) return fail(sayGpuRefusal(made))
+        gpuSeconds = made.seconds
+        try { res = { status: 200, body: JSON.parse(made.bytes.toString('utf8')) } } catch (e) { res = { status: 200, body: null } }
+      } else { try { res = await deps.generate({ model, prompt, n, size }, exec) } catch (e) { res = { status: 0, body: null } } }
       if (res === null || res === undefined || res.status !== 200) {
         const said = sayRefusal(res)
         return fail(available !== null && /provider of this model/u.test(said) ? said + ' ' + modelsSentence(available.filter((m) => m.id !== model), priceLine) : said)
@@ -302,12 +321,13 @@ export function imageTool (deps) {
 
       const picked = available !== null ? available.find((m) => m.id === model) : undefined
       const price = picked !== undefined && picked.usd !== null ? costOf(picked.usd, pictures.length) : null
-      const lines = ['Made ' + pictures.length + ' picture' + (pictures.length > 1 ? 's' : '') + ' with ' + dataLine(model, 60) + ' (' + size + ')' + (price !== null ? ', ' + price + ' USD' : '') + ':']
+      const lines = ['Made ' + pictures.length + ' picture' + (pictures.length > 1 ? 's' : '') + ' with ' + dataLine(model, 160) + ' (' + size + ')' + (price !== null ? ', ' + price + ' USD' : (gpuSeconds !== null ? ', ' + gpuSeconds + ' s of GPU' : '')) + ':']
       for (const s of saved) {
         let link = null
         if (typeof deps.keep === 'function') { try { link = await deps.keep({ name: basename(s.file), mime: s.kind.mime, bytes: s.bytes, title: dataLine(prompt, 80) }, exec) } catch (e) { link = null } }
         lines.push('- ' + s.rel + (link !== null && link !== undefined && typeof link.link === 'string' ? ' — private link for the person, valid one hour: ' + link.link : ''))
       }
+      if (chosen.note !== undefined) lines.push(chosen.note)
       lines.push('Hand the files over with deliver_files.')
       return { ok: true, text: lines.join('\n') }
     }

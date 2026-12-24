@@ -806,6 +806,8 @@ try {
     '/kybernos-cloud/gpu/v1/chat/completions', '/kybernos-cloud/gpu/v1/models',
     // What Kaby did on the person's cloud computers, read back from the platform for the Kaby activity dashboard (kyby-journal-sync.mjs, 2026-12-11).
     '/kybernos-cloud/kaby-journal/cloud',
+    // The picture, video and sound models of the composer's panel (creations.mjs).
+    '/kybernos-cloud/creations',
     // Sharing with Kybernos (lot 8): the person's shares, sending one (checked by the server first), withdrawing it, the community catalogue and its install counter.
     '/kybernos-cloud/sharing', '/kybernos-cloud/sharing/send', '/kybernos-cloud/sharing/withdraw',
     '/kybernos-cloud/sharing/community', '/kybernos-cloud/sharing/community/item', '/kybernos-cloud/sharing/community/installed',
@@ -2146,7 +2148,9 @@ try {
           const imageBefore = seen.length
           const made = await createImage.execute({ prompt: 'a golden baguette', size: '1024x1024' }, { agent: { id: 's-site', session: { header: { cwd: pictureDir } } } })
           assert.ok(made.ok === true && /images\/a-golden-baguette-/.test(made.text) && /0\.03 USD/.test(made.text) && /valid one hour: https:\/\/dev\.example\/v1\/artifacts\/art-1\/file/.test(made.text) && !made.text.includes(pictureDir), made.text)
-          const imageCalls = seen.slice(imageBefore)
+          const imageReads = seen.slice(imageBefore)
+          assert.deepEqual(imageReads.filter((c) => c.path === '/v1/gpu/offer').map((c) => c.auth), ['Bearer kyd_computer'], 'the GPU models are read once, with the same token')
+          const imageCalls = imageReads.filter((c) => c.path !== '/v1/gpu/offer')
           assert.deepEqual(imageCalls.map((c) => [c.method, c.path, c.auth]), [['GET', '/v1/models', 'Bearer kyd_computer'], ['POST', '/v1/images/generations', 'Bearer kyd_computer'], ['POST', '/v1/artifacts', 'Bearer kyd_computer'], ['GET', '/v1/artifacts/art-1', 'Bearer kyd_computer']])
           assert.deepEqual(imageCalls[1].body, { model: 'flux-2-dev', prompt: 'a golden baguette', n: 1, size: '1024x1024' })
           assert.deepEqual([imageCalls[2].body.kind, imageCalls[2].body.mime, imageCalls[2].body.push], ['note', 'image/png', { run_id: JOB }])
@@ -2156,7 +2160,7 @@ try {
           const strangerBefore = seen.length
           const stranger = await createImage.execute({ prompt: 'a loaf' }, { agent: { id: 'someone-elses-session', session: { header: { cwd: pictureDir } } } })
           assert.ok(stranger.ok === true && !/private link/.test(stranger.text), stranger.text)
-          assert.deepEqual(seen.slice(strangerBefore).map((c) => c.path), ['/v1/models', '/v1/images/generations'], 'a session this route did not make keeps nothing on the account')
+          assert.deepEqual(seen.slice(strangerBefore).map((c) => c.path).filter((p) => p !== '/v1/gpu/offer'), ['/v1/models', '/v1/images/generations'], 'a session this route did not make keeps nothing on the account')
           const outside = await createImage.execute({ prompt: 'a loaf', folder: '../elsewhere' }, { agent: { id: 's-site', session: { header: { cwd: pictureDir } } } })
           assert.ok(outside.ok === false && /inside the working folder/.test(outside.text) && existsSync(join(pictureDir, '..', 'elsewhere')) === false, outside.text)
           rmSync(pictureDir, { recursive: true, force: true })
