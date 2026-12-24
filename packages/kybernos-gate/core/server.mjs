@@ -36,21 +36,41 @@ const sha256 = (text) => createHash('sha256').update(text, 'utf8').digest()
 
 /**
  * @param {Awaited<ReturnType<import('./config.mjs').loadConfig>>} config
- * @param {{ limiter?: ReturnType<typeof createLimiter>, linkLimiter?: ReturnType<typeof createLimiter>, log?: (line: string) => void, now?: () => number, recheckMs?: number }} [deps]
+ * @param {{ members?: Array<{person:string, port:number, secret:Buffer}>, limiter?: ReturnType<typeof createLimiter>, linkLimiter?: ReturnType<typeof createLimiter>, log?: (line: string) => void, now?: () => number, recheckMs?: number }} [deps]
  */
 export function createGate (config, {
+  members,
   limiter = createLimiter(),
   // Links are 256 random bits: nobody guesses one, so this only slows a flood. It never locks everybody (a stranger's bad links must
   // not keep the owner out, SEC-17) and leaves room for someone behind the same address.
   linkLimiter = createLimiter({ maxTries: 30, maxLockMs: 45000, globalMax: Infinity }),
   log = (line) => console.log(line), now = () => Date.now(), recheckMs = RECHECK_MS
 } = {}) {
-  // Who changes something is told to DSH; who only reads is not (nothing there asks).
-  const proxy = createProxy(config.upstream, (session, method) => (SAFE_METHODS.has(method) || !session?.p || session.p === UNNAMED ? null : personHeader(session.p, readDshSecret(config.dshHome), now())))
+  // Only a trusted supervisor may inject this snapshot. No browser input selects a port.
+  // The supervisor must isolate the runtimes and keep the gate home outside their mounts.
+  const business = members !== undefined
+  const routes = new Map()
+  const runtime = (url, secret) => ({ secret, proxy: createProxy(url, (session, method) =>
+    SAFE_METHODS.has(method) || !session?.p || session.p === UNNAMED ? null : personHeader(session.p, secret(), now())) })
+  if (business) {
+    if (!Array.isArray(members) || !members.length || !config.ticket || config.verifier !== null || config.appsHost !== null || !config.dshSignIn) throw new Error('Business requires named ticket sessions without shared applications')
+    const ports = new Set([config.port, Number(config.upstream.port || 80)])
+    for (const { person, port, secret } of members) {
+      if (typeof person !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(person) || routes.has(person) ||
+          !Number.isInteger(port) || port < 1024 || port > 65535 || ports.has(port) || !Buffer.isBuffer(secret) || secret.length !== 32 ||
+          [...routes.values()].some((r) => r.secret().equals(secret))) throw new Error('Invalid or duplicate Business runtime')
+      ports.add(port)
+      const key = Buffer.from(secret)
+      routes.set(person, { ...runtime(new URL(`http://127.0.0.1:${port}`), () => key), generation: 1 })
+    }
+    // A changed roster invalidates every old gate session, including legacy anonymous ones.
+    config = { ...config, secret: randomBytes(32), pageKey: null }
+  } else routes.set(null, runtime(config.upstream, () => readDshSecret(config.dshHome)))
+  const routeFor = (person) => routes.get(business ? person : null)
   const ttlMs = config.sessionDays * 86400000
   const userDigest = sha256(config.user)
   const attemptsInFlight = new Set()
-  const people = config.ticket === null ? null : createPeople(config.ticket, { now, log })
+  const people = config.ticket === null ? null : createPeople(config.ticket, { now, log, strict: business })
   const revoked = createRevoked(join(config.dshHome, 'kybernos', 'gate-ended-sessions.json'), { now, log })
   let activeLogins = 0
   let warnedDsh = false
@@ -96,6 +116,20 @@ export function createGate (config, {
   /** Whether a well-signed session still stands: not signed out, and its person may still use this computer. */
   const stands = async (session) => {
     if (session === null || revoked.has(session.sid) || revoked.has(session.from)) return false
+    const route = routeFor(session.p)
+    if (!route) return false
+    if (business) {
+      if (session.generation !== route.generation || session.exp <= now()) return false
+      const allowed = await people.allowed(session.p)
+      if (session.generation !== route.generation) return false
+      if (!allowed) {
+        // Forget all sessions for this person, even idle tabs, until a fresh ticket arrives.
+        route.generation++
+        closeFor((other) => other.p === session.p)
+        return false
+      }
+      return !revoked.has(session.sid) && session.exp > now()
+    }
     // A password's session names nobody. A cloud computer has no password: one that names nobody there is from before people were asked about, and « Open » makes a new one.
     if (session.p === undefined) return config.verifier !== null
     if (people === null) return false
@@ -107,7 +141,7 @@ export function createGate (config, {
     if (!proxies.has(port)) proxies.set(port, createProxy(new URL(`http://127.0.0.1:${port}`)))
     return proxies.get(port)
   }
-  const allProxies = () => [proxy, ...proxies.values()]
+  const allProxies = () => [...Array.from(routes.values(), (r) => r.proxy), ...proxies.values()]
   const closeFor = (match) => { for (const p of allProxies()) p.closeFor(match) }
   // Someone who only keeps a page open asks for nothing more: they are asked about here, and what they have open is closed.
   let rechecking = false
@@ -115,10 +149,13 @@ export function createGate (config, {
     if (rechecking) return
     rechecking = true
     try {
-      for (const s of new Set(allProxies().flatMap((p) => p.sessions()))) if (!await stands(s)) closeFor((o) => o === s)
+      const sessions = new Set(allProxies().flatMap((p) => p.sessions()))
+      const check = async (s) => { if (!await stands(s)) closeFor((o) => o === s) }
+      if (business) await Promise.all(Array.from(sessions, check))
+      else for (const s of sessions) await check(s)
     } finally { rechecking = false }
   }
-  const recheckTimer = setInterval(() => { recheck().catch(() => {}) }, recheckMs)
+  const recheckTimer = setInterval(() => { recheck().catch(() => {}) }, business ? Math.min(recheckMs, 10000) : recheckMs)
   recheckTimer.unref()
   const isNavigation = (req) => (req.method === 'GET' || req.method === 'HEAD') && String(req.headers.accept ?? '').includes('text/html')
 
@@ -170,12 +207,14 @@ export function createGate (config, {
   /** The cookies of a signed-in browser: the gate's own session and, once, DSH's (one sign-in). */
   const signedInCookies = (req, person) => {
     const secure = isSecure(req)
-    const cookies = [serializeCookie(sessionCookieName(secure), signSession(config.secret, { now: now(), ttlMs, person }), { maxAgeSeconds: Math.floor(ttlMs / 1000), secure })]
+    const generation = routeFor(person).generation
+    const cookies = [serializeCookie(sessionCookieName(secure), signSession(config.secret, { now: now(), ttlMs, person, generation }), { maxAgeSeconds: Math.floor(ttlMs / 1000), secure })]
     // The cookie of the old name, from before the `__Host-` prefix, is deleted (it is never read over HTTPS any more).
     if (secure) cookies.push(clearCookie(SESSION_COOKIE, { secure }))
     if (config.dshSignIn) {
-      const dsh = mintDshCookie({ secret: readDshSecret(config.dshHome), hostHeader: req.headers.host, now: now(), ttlMs, secure })
+      const dsh = mintDshCookie({ secret: routeFor(person).secret(), hostHeader: req.headers.host, now: now(), ttlMs, secure })
       if (dsh !== null) cookies.push(dsh.header)
+      else if (business) throw new Error('Cannot establish Business session')
       else if (!warnedDsh) { warnedDsh = true; log('[gate] DSH session secret unreadable: the user will meet DSH\'s own sign-in page') }
     }
     return cookies
@@ -211,13 +250,14 @@ export function createGate (config, {
       })
       answered = r.status
       const body = await r.json().catch(() => null)
+      if (business && answered === 200 && body?.ok !== true) return refuse()
       if (typeof body?.person === 'string' && /^[A-Za-z0-9-]{8,64}$/u.test(body.person)) person = body.person
     } catch (e) {
       log('[gate] ticket service unreachable')
       return sendText(res, 502, 'The platform could not be reached: try again in a moment.', { 'retry-after': '3' })
     }
     if (answered === 429 || answered >= 500) return sendText(res, 503, 'The platform is busy: try again in a moment.', { 'retry-after': '3' })
-    if (answered !== 200) return refuse()
+    if (answered !== 200 || !routeFor(person)) return refuse()
     linkLimiter.succeed(key)
     if (person !== UNNAMED) people.welcome(person)
     log(`[gate] ticket ok from ${key}`)
@@ -337,7 +377,7 @@ export function createGate (config, {
     const route = url.pathname.slice(PREFIX.length)
     if (route === 'health') return req.method === 'GET' || req.method === 'HEAD' ? sendText(res, 200, 'ok') : sendText(res, 405, 'method not allowed')
     if (route === 'ticket') return ticket(req, res, url)
-    if (route.startsWith('page/')) return page(req, res, route)
+    if (!business && route.startsWith('page/')) return page(req, res, route)
     if (route === 'login') {
       if (config.verifier === null) return toPlatform(req, res)
       if (req.method === 'POST') return login(req, res, url)
@@ -410,7 +450,7 @@ export function createGate (config, {
     if (url.pathname.startsWith(PREFIX)) return gateRoute(req, res, url)
     if (session !== null) {
       if (!SAFE_METHODS.has(req.method) && fromElsewhere(req)) return sendJson(res, 403, { error: 'origin' })
-      return proxy.web(req, res, () => unavailable(req, res), session)
+      return routeFor(session.p).proxy.web(req, res, () => unavailable(req, res), session)
     }
     // The query string is dropped on purpose: it may carry a token and has no business in the sign-in URL.
     if (isNavigation(req) && config.verifier === null) return toPlatform(req, res)
@@ -434,7 +474,7 @@ export function createGate (config, {
     const session = await signedIn(req)
     if (session === null) return refuse('401 Unauthorized')
     if (fromElsewhere(req)) return refuse('403 Forbidden')
-    return proxy.upgrade(req, socket, head, session)
+    return routeFor(session.p).proxy.upgrade(req, socket, head, session)
   }
   server.on('upgrade', (req, socket, head) => {
     // The browser may leave while the platform is asked: its error is nobody's crash.
@@ -450,6 +490,6 @@ export function createGate (config, {
       server.listen(config.port, config.host, () => { server.off('error', reject); resolve(server.address()) })
     }),
     recheck,
-    close: () => new Promise((resolve) => { clearInterval(recheckTimer); server.close(() => resolve()); server.closeAllConnections?.(); proxy.closeTunnels(); for (const p of proxies.values()) p.closeTunnels() })
+    close: () => new Promise((resolve) => { clearInterval(recheckTimer); server.close(() => resolve()); server.closeAllConnections?.(); for (const p of allProxies()) p.closeTunnels() })
   }
 }
