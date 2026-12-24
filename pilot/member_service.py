@@ -40,7 +40,7 @@ def _serve(b, stop, notify, team, interval, authorize, gateway):
     if stop.is_set():
         return
     computer = b.computer
-    registry = Registry(computer, b.members)
+    registry = Registry(computer, b.members, workspace=b.workspace)
     # KIM rewrites the team's browser authority to the machine's TLS name.
     # Only the operator's guest settings may supply this, never request headers.
     public_host = b.public_host

@@ -1,7 +1,7 @@
 """Durable SSH key roster of one Business computer. Public keys only, no secret, socket or process here.
 
 The directory already exists: operator-owned, 0700, on the VM disk, never on a member data volume.
-  enroll(keys)                    first roster, once: {person: public blob} for the three members;
+  enroll(keys, prepare=...)       prepare empty volumes under the writer lock, then publish the first roster;
   load()                          the same dict, only while the three keys are active;
   holds(person, blob)             True only for the current active key; an unreadable state returns False;
   revoke(person, expected)        safe to repeat, never touches a replacement key;
@@ -34,8 +34,10 @@ LIMIT = 32 * 1024
 FLAGS = os.O_NOFOLLOW | os.O_CLOEXEC
 
 
-def check_arguments(computer, directory, owner):
+def check_arguments(computer, workspace, directory, owner):
     require(type(computer) is str and str(UUID(computer)) == computer and UUID(computer).int, 'computer')
+    require(type(workspace) is str and str(UUID(workspace)) == workspace and UUID(workspace).int and
+            workspace != computer, 'workspace')
     require(isinstance(directory, Path) and directory.is_absolute() and '..' not in directory.parts, 'directory')
     require(type(owner) is int and owner == os.geteuid(), 'owner')
 
@@ -53,22 +55,26 @@ def seal(body):
 
 class Registry:
     """Any thread or process may use its own instance: all shared state is on disk."""
-    def __init__(self, computer, members, *, directory=Path('/var/lib/kybernos-business'), owner=0):
-        step('arguments', check_arguments, computer, directory, owner)
+    def __init__(self, computer, members, *, workspace, directory=Path('/var/lib/kybernos-business'), owner=0):
+        step('arguments', check_arguments, computer, workspace, directory, owner)
         step('person', check_members, members)
         self.computer = computer
+        self.workspace = workspace
         self.uids = {member['person']: member['uid'] for member in members}
+        require(not {computer, workspace}.intersection(self.uids), 'identity')
         self.directory = directory
         self.owner = owner
         with self._opened():
             pass
 
-    def enroll(self, keys):
+    def enroll(self, keys, *, prepare):
         step('keys', check_keys, keys)
+        keys = dict(keys)
         require(set(keys) == set(self.uids), 'key-roster')
         with self._exclusive() as directory:
-            # Even a damaged state is kept: only the operator may decide to remove it.
-            require(STATE not in step('storage', os.listdir, directory), 'enrolled')
+            # Never seed over an old roster or even an unpublished first draft.
+            require(not step('storage', os.listdir, directory), 'enrolled')
+            step('prepare', prepare)
             people = {person: {'active': True, 'keys': [blob]} for person, blob in keys.items()}
             step('storage', self._write, directory, people)
 
@@ -192,14 +198,14 @@ class Registry:
         members = {person: {'uid': self.uids[person], 'active': row['active'],
                             'keys': [b64encode(blob).decode() for blob in row['keys']]}
                    for person, row in people.items()}
-        state = {'version': 1, 'computer': self.computer, 'members': members}
+        state = {'version': 2, 'computer': self.computer, 'workspace': self.workspace, 'members': members}
         return seal(json.dumps(state, sort_keys=True, separators=(',', ':')).encode())
 
     def _decode(self, data):
         body = data.partition(b'\n')[2]
         require(seal(body) == data, 'state')
         state = json.loads(body)
-        require(state['computer'] == self.computer and
+        require(state.get('version') == 2 and state.get('workspace') == self.workspace and state['computer'] == self.computer and
                 {person: row['uid'] for person, row in state['members'].items()} == self.uids, 'binding')
         people = {}
         for person, row in state['members'].items():

@@ -1,6 +1,6 @@
 """First seeding of the two empty member volumes. An explicit root operation, never part of boot.
 
-Run seed(members) once on the offline Linux guest, before any member container exists.
+Run commission once on the offline Linux guest, before any member container exists.
 It creates empty directories only: no file, no secret. Existing data is never chowned and
 nothing is ever removed, even after a failure: a partial seed is refused on replay and
 left to the operator. Failures raise member_linux.Rejected with a fixed code.
@@ -14,9 +14,21 @@ from pathlib import Path
 import member_linux
 from member_boot import exclusive_guest
 from member_linux import require
+from member_registry import Registry
+from member_roster import decode
 from member_runtime import check_members, prepared, step
 
 FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+
+
+def commission(data, computer, workspace):
+    """Explicit offline enrollment. The two expected identities come from trusted inventory."""
+    members, keys = decode(data, computer, workspace)
+    with exclusive_guest():
+        registry = Registry(computer, members, workspace=workspace)
+
+        registry.enroll(keys, prepare=lambda: _prepare(members))
+        require(registry.load() == keys, 'enrollment')
 
 
 def seed(members):
@@ -25,8 +37,12 @@ def seed(members):
     require(sys.platform == 'linux', 'linux-required')
     require(os.geteuid() == 0, 'root-required')
     with exclusive_guest():
-        step('seed', _seed_volumes, members)
-        step('prepare', prepared, members)
+        _prepare(members)
+
+
+def _prepare(members):
+    step('seed', _seed_volumes, members)
+    step('prepare', prepared, members)
 
 
 def _seed_volumes(members):

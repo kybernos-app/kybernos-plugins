@@ -27,6 +27,7 @@ class Guest(unittest.TestCase):
         self.source = SimpleNamespace(members=[], image=None, computer=str(uuid4()), api=None, machine=None, directory=entry.RUNTIME,
                                       address='10.88.0.74', sessions={}, ssh_endpoint=lambda: (None, None), healthy=lambda port: port == 3080)
         self.gateway = SimpleNamespace(healthy=lambda port: port == 3080)
+        self.source.workspace = str(uuid4())
         self.source.public_host = self.source.computer + '.kim.dev.kybernos.dev'
         self.ssh_ok = self.watch_ok = True
 

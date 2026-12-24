@@ -11,7 +11,7 @@ import tempfile
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from pathlib import Path
 from queue import Queue
 from types import SimpleNamespace
@@ -24,6 +24,7 @@ from member_access import serve_connection
 from member_supervisor import local_gate, supervise
 from member_service import run_service
 from member_registry import Registry
+from member_seed import commission
 from member_watch import watching
 import member_runtime as runtime
 
@@ -329,8 +330,16 @@ class Sessions(unittest.TestCase):
         registry_dir = Path(self.stack.enter_context(tempfile.TemporaryDirectory(dir='/tmp'))).resolve()
         computer = getattr(self, 'computer', None) or str(uuid4())
         factory = partial(Registry, directory=registry_dir, owner=os.geteuid())
-        self.registry = partial(factory, computer, self.members)
-        self.registry().enroll(self.public)
+        workspace = getattr(self, 'workspace', None) or str(uuid4())
+        self.registry = partial(factory, computer, self.members, workspace=workspace)
+        rows = []
+        for member in self.members:
+            key = self.keys[member['person']]
+            rows.append(dict(member, publicKey=key.get_name()+' '+key.get_base64()))
+        document = dict(version=1, computer=computer, workspace=workspace, members=rows)
+        with patch('member_seed.Registry', factory), patch('member_seed.exclusive_guest', nullcontext), \
+                patch('member_seed._prepare', lambda rows: self.assertEqual(rows, self.members)):
+            commission(json.dumps(document).encode(), computer, workspace)
         self.stack.enter_context(patch('member_service.Registry', factory))
         address = str(root / 'ssh')
         listener = self.stack.enter_context(LocalStream())
@@ -356,7 +365,7 @@ class Sessions(unittest.TestCase):
             yield 3080, retire
         team = partial(supervise, run=docker, prepare=lambda _: None, verify=lambda _: None,
                        bridge=bridge, interval=cadence, dial=lambda row: self.fail('unexpected web request'))
-        source = SimpleNamespace(members=self.members, image='sha256:'+'f'*64, computer=computer,
+        source = SimpleNamespace(members=self.members, image='sha256:'+'f'*64, computer=computer, workspace=workspace,
                                  public_host=computer + '.kim.dev.kybernos.dev',
                                  api='https://kybernos-dev-server.fly.dev', machine=machine, directory=root, address='10.88.0.74',
                                  sessions={p: os.urandom(32) for p in self.people},

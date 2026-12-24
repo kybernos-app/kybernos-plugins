@@ -1,6 +1,7 @@
-"""Static guest unit entry. No CLI, roster files or fallback to test bindings."""
+"""Static guest unit entry and a separate, explicit offline commissioning mode."""
 import hashlib
 import os
+import select
 import signal
 import socket
 import stat
@@ -27,6 +28,7 @@ FILES = (
     'member_listener.py',
     'member_registry.py',
     'member_relay.py',
+    'member_roster.py',
     'member_runtime.py',
     'member_seed.py',
     'member_service.py',
@@ -150,17 +152,37 @@ def check_gate(root, expected, *, owner=0):
     return digest.hexdigest() == expected
 
 
+def read_roster(fd, limit, timeout=3):
+    """One short document on a dedicated pipe. EOF is mandatory; never wait on a terminal."""
+    if not stat.S_ISFIFO(os.fstat(fd).st_mode):
+        raise ValueError()
+    end = time.monotonic() + timeout
+    data = b''
+    while len(data) <= limit:
+        left = end - time.monotonic()
+        if left <= 0 or not select.select([fd], [], [], left)[0]:
+            break
+        chunk = os.read(fd, limit + 1 - len(data))
+        if not chunk:
+            return data
+        data += chunk
+    raise ValueError()
+
+
 def main():
+    offline = len(sys.argv) == 4 and sys.argv[1] == '--commission'
     if (sys.platform != 'linux' or os.geteuid() != 0 or
             not sys.flags.isolated or not sys.flags.dont_write_bytecode or
-            sys.argv != [str(ROOT / 'member_entry.py')] or os.environ.get('NOTIFY_SOCKET') != NOTIFY or
-            os.environ.get('WATCHDOG_USEC') != '30000000' or
-            os.environ.get('WATCHDOG_PID', str(os.getpid())) != str(os.getpid())):
+            sys.argv[0] != str(ROOT / 'member_entry.py')):
         return 1
-    stop = Shutdown()
-    for sig in (signal.SIGTERM, signal.SIGINT):
-        signal.signal(sig, stop.request)
-    for path in (ROOT.parent, ROOT, RUNTIME):
+    if offline:
+        if any(key in os.environ for key in ('NOTIFY_SOCKET', 'WATCHDOG_USEC', 'WATCHDOG_PID')):
+            return 1
+    elif (len(sys.argv) != 1 or os.environ.get('NOTIFY_SOCKET') != NOTIFY or
+          os.environ.get('WATCHDOG_USEC') != '30000000' or
+          os.environ.get('WATCHDOG_PID', str(os.getpid())) != str(os.getpid())):
+        return 1
+    for path in ((ROOT.parent, ROOT) if offline else (ROOT.parent, ROOT, RUNTIME)):
         info = path.lstat()
         if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
             return 1
@@ -176,6 +198,14 @@ def main():
     if any(name[:-len('.py')] in sys.modules for name in FILES):
         return 1
     sys.path.insert(0, str(ROOT))
+    if offline:
+        from member_roster import LIMIT
+        from member_seed import commission
+        commission(read_roster(0, LIMIT), sys.argv[2], sys.argv[3])
+        return 0
+    stop = Shutdown()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, stop.request)
     from member_service import run_service
     from business_bindings import bindings
     with bindings() as source:

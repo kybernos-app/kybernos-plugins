@@ -23,6 +23,7 @@ def trial():
     case = Sessions()
     case.roster = fixture['people']
     case.computer = fixture['computer']
+    case.workspace = fixture['workspace']
     case.setUp()
     try:
         case.parallel_clients(partial(authority, connect=connect), fixture['machine'], withdraw, cadence=3, durable=True)

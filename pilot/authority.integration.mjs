@@ -68,7 +68,7 @@ test('one workspace removal cuts the corresponding live SSH session and refuses 
     const done = once(child, 'close')
     try {
       const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
-      child.stdin.write(JSON.stringify({ computer: computer.id, machine, people, port: api.address().port }) + '\n')
+      child.stdin.write(JSON.stringify({ computer: computer.id, workspace: id, machine, people, port: api.address().port }) + '\n')
       assert.equal((await lines.next()).value, 'connected', `SSH startup after ${checks} checks`)
       assert.deepEqual(people.map(person => decisions.get(person)), [true, true, true])
       const start = performance.now()
