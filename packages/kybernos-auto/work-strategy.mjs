@@ -63,6 +63,13 @@ function matchCatalog (agent, messages, wanted) {
     !messages.some(m => m.source?.kind === 'skill-invocation' && m.source.name === name))
 }
 
+function independentWork (text) {
+  const t = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  if (/\b(no|not|never|without|alone|solo|seul\w*|sans|pas|jamais|aucun\w*|don't)\b/.test(t)) return false
+  return /\b(in parallel|en parallele|independent|independant\w*)\b/.test(t) ||
+    (/\b(frontend|front-end|interface)\b/.test(t) && /\b(backend|back-end|api)\b/.test(t))
+}
+
 function render (agent, plan, mode, declared) {
   if (!plan) return ''
   const [instruction, candidates] = profiles[plan.profile]
@@ -80,11 +87,13 @@ function render (agent, plan, mode, declared) {
   if (mode !== 'local' && names.has('cloud_computer_task')) lines.push('Only the complete original request as mission, verbatim, without extra context, files or teams. If not standalone, stay Home. Report the actual location only after confirmation.')
   if (available.length) lines.push(`Relevant tools: ${available.join(', ')}. Check matching skills and connected accounts when needed.`)
   if (names.has('skill') && plan.matches?.length) lines.push(`Matching catalog skills: ${plan.matches.join(', ')}. Follow the catalog and consent rules; never reload an invoked skill.`)
-  lines.push('Keep the chosen execution location, model, privacy and approval limits. This grants no spending or access.')
+  lines.push('Keep the chosen team, worker, execution location, model, privacy and approval limits. This grants no spending or access.')
   if (plan.complex) {
     if (['timeline_tree', 'timeline_tasks'].every(name => names.has(name))) lines.push('For multi-step deliverables, reuse or create a Timeline and update it at milestones.')
     if (names.has('get_goal')) lines.push('Check the existing Goal for ongoing work; never arm one from this hint.')
-    if (names.has('subagent') || names.has('workflow')) lines.push('Consider authorized specialists or a team for independent tasks. Follow model preferences and task policy; verify their output.')
+    if (mode === 'local' && plan.parallel && names.has('subagent')) {
+      lines.push('Orchestrator: coordinate here. Only if authorized and no team or worker is assigned, use subagent for independent work after confirming shared dependencies. Give each executor a goal, exclusive scope and acceptance test. Require evidence or blockers, no further delegation or relocation. Verify results before integrating.')
+    }
     lines.push('When useful, briefly report confirmed coordination and delegation choices in the normal progress update. Distinguish plans from actions. No internal reasoning.')
   }
   return lines.join(' ')
@@ -135,8 +144,10 @@ export function workStrategies (restricted = () => false) {
         if (!profile) return
         const parts = messages[0]?.content
         const textOnly = typeof parts === 'string' || (Array.isArray(parts) && parts.every(p => p.type === 'text'))
-        const kind = !textOnly || messages.length !== 1 || messages[0].source?.kind !== 'user' || restricted(text) ? 'local' : placement(text, sig)
-        state.plan = { profile, kind, wanted: requestedSkills(profile, text), mission: kind === 'local' ? undefined : text.trim(), complex: sig.level === 'expert' || ['development', 'creator', 'automation'].includes(profile) || text.length > 200 }
+        const standalone = textOnly && messages.length === 1 && messages[0].source?.kind === 'user' && !restricted(text)
+        const kind = standalone ? placement(text, sig) : 'local'
+        const parallel = standalone && !sig.sensible && !['medical', 'finance', 'legal'].includes(sig.field) && independentWork(text)
+        state.plan = { profile, kind, parallel, wanted: requestedSkills(profile, text), mission: kind === 'local' ? undefined : text.trim(), complex: parallel || sig.level === 'expert' || ['development', 'creator', 'automation'].includes(profile) || text.length > 200 }
       },
       wait (promise) { state.ready = promise }
     }

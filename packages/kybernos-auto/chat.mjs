@@ -747,15 +747,15 @@ export function createChatRouting (io) {
       if (reg.auto !== true) return false
       const h = agent.session.header
       const parent = h !== null && typeof h === 'object' && typeof h.parentSession === 'string' ? h.parentSession : ''
-      const dp = parent !== '' ? io.decisions()[parent] : undefined
-      const parentAuto = dp !== undefined && dp !== null && dp.routed === true
-      if (!parentAuto && reg.taches !== 'auto') return false
-      // The model the child got: the parent's own (inherited) is routed; another one was named on purpose and stays.
+      if (!parent || payload.signal?.aborted || io.sessionOff(agent.id)) return false
+      // History alone cannot establish inheritance after a manual switch or a detached parent.
+      const pc = modeleDuParent(agent)
       const sel = payload.modelSelection
-      if (sel === null || sel === undefined) return false
-      // The parent's model: as its agent says, else the pick Auto Mode gave it. Not known: the child keeps its model (any doubt keeps it).
-      const pc = modeleDuParent(agent) || (dp && typeof dp.pick === 'string' ? dp.pick : null)
-      return pc !== null && pc === sel.provider + '/' + sel.model
+      const live = agent.model.current()
+      if (!sel || !live || pc !== sel.provider + '/' + sel.model || pc !== live.provider + '/' + live.model || live.reasoningEffort !== sel.reasoningEffort) return false
+      if (reg.taches === 'auto') return true
+      const dp = io.decisions()[parent]
+      return dp?.routed === true && dp.pick === pc && !io.sessionOff(parent)
     } catch (e) { return false }
   }
 
@@ -770,11 +770,13 @@ export function createChatRouting (io) {
     try {
       const reg = reglages()
       const vide = reg.mode === 'local' || reg.mode === 'private' ? null : await budgetVide()
+      if (!tacheAuto(agent, payload)) return next()
       const d = await decide(texte, { aide: true, ...(vide === true ? { budgetVide: true } : {}) })
       const sel = payload.modelSelection
       const from = sel !== null && sel !== undefined ? sel.provider + '/' + sel.model : null
       const chaine = d.vue.pick === null ? [] : await joignables(d.vue.chain && d.vue.chain.length > 0 ? d.vue.chain : [d.vue.pick])
       const pick = chaine.length > 0 ? chaine[0] : null
+      if (!tacheAuto(agent, payload)) return next()
       if (d.sig.field === 'image' || d.sig.field === 'video' || pick === null) { memoire(id, { routed: false, cause: pick === null && d.sig.field !== 'image' && d.sig.field !== 'video' ? 'none' : 'media', task: true, sig: d.sig, via: d.via, from, ...(d.r.memoire ? { memoire: d.r.memoire } : {}), raison: d.vue.raison }); return next() }
       const atTache = memoire(id, { routed: true, task: true, sig: d.sig, via: d.via, pick, chain: chaine, raison: d.vue.raison, pourquoi: pourquoiChoix(d.vue, pick), notice: null, from, ...etendue(d), ...(d.r.recette ? { recette: d.r.recette } : {}), ...(d.r.memoire ? { memoire: d.r.memoire } : {}) })
       garderCarte(id, atTache, d.vue, pick, chaine)
