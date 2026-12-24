@@ -71,7 +71,6 @@ function independentWork (text) {
 }
 
 function render (agent, plan, mode, declared) {
-  if (!plan) return ''
   const [instruction, candidates] = profiles[plan.profile]
   let names = new Set()
   try {
@@ -100,7 +99,8 @@ function render (agent, plan, mode, declared) {
     }
     lines.push('When useful, briefly report confirmed coordination and delegation choices in the normal progress update. Distinguish plans from actions. No internal reasoning.')
   }
-  return lines.join(' ')
+  // A plan, not evidence of a dispatch. Never serialize the plan or the prompt.
+  return { text: lines.join(' '), location: names.has('cloud_computer_task') ? mode : 'local' }
 }
 
 export function workStrategies (restricted = () => false) {
@@ -125,7 +125,12 @@ export function workStrategies (restricted = () => false) {
       if (!plan) return ''
       let mode = 'local'
       try { mode = location(agent, agent.ctx.bail(agent.ctx, 'kybernos/computer-mode')?.(agent)) } catch { /* No verified choice. */ }
-      return render(agent, plan, mode, state.declared)
+      const result = render(agent, plan, mode, state.declared)
+      if (state.pending) {
+        state.summary = { turn: state.pending, profile: plan.profile, location: result.location, state: 'planned' }
+        state.pending = null
+      }
+      return result.text
     }
   }
   const begin = (agent, messages, text) => {
@@ -156,13 +161,32 @@ export function workStrategies (restricted = () => false) {
       wait (promise) { state.ready = promise }
     }
   }
-  const admitted = (agent, decision) => {
-    const plan = states.get(agent)?.plan
+  const admitted = (agent, decision, turn, signal) => {
+    const state = states.get(agent)
+    const plan = state?.plan
     if (!plan) return
     plan.matches = []
-    if (decision?.kind !== 'enter' || !decision.messages?.length) return
+    if (decision?.kind !== 'enter') return
+    if (Number.isSafeInteger(turn) && turn > 0 && !signal?.aborted) {
+      state.pending = turn
+      state.signal = signal
+    }
+    if (!decision.messages?.length) return
     try { plan.matches = matchCatalog(agent, decision.messages, plan.wanted) } catch { /* No verified catalog. */ }
     plan.wanted = [] // No repeat scan or load hint on tool-result steps.
   }
-  return { context, begin, location, admitted }
+  const clearStatus = agent => {
+    const state = states.get(agent)
+    if (state) state.summary = state.pending = state.signal = null
+  }
+  const finish = (agent, turn) => {
+    const state = states.get(agent)
+    // A model switch rejects its first step and resends it. Only retire an admitted plan.
+    if (state && Number.isSafeInteger(turn) && (state.summary?.turn ?? state.pending) === turn) states.delete(agent)
+  }
+  const status = agent => {
+    const state = states.get(agent)
+    return state?.summary && !state.signal?.aborted && agent.status === 'running' ? { ...state.summary } : null
+  }
+  return { context, begin, location, admitted, clearStatus, finish, status }
 }

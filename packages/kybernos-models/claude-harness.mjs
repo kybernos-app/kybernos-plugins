@@ -26,10 +26,11 @@ function workspace (messages) {
   const sections = runtime?.role === 'user' ? runtime.source.sections : undefined
   const priority = []
   let snapshot = runtime && text(runtime)
-  if (Array.isArray(sections)) for (const name of ['kybernos:execution-policy', 'kybernos:execution-jobs']) {
+  if (Array.isArray(sections)) for (const name of ['kybernos:execution-policy', 'kybernos:execution-jobs', 'kybernos:work-strategy']) {
     const value = sections.find(s => s?.name === name)?.text
     if (typeof value !== 'string' || !value.trim()) continue
     const rendered = value.replace(/<\/system-reminder\s*>/gi, tag => `<\\${tag.slice(1)}`)
+    if (name === 'kybernos:work-strategy' && (value.length > 4096 || !value.startsWith('[Kaby work profile: ') || !snapshot.includes(rendered))) continue
     snapshot = snapshot.replace(rendered, '')
     priority.push(`snapshot: ${clip(rendered, 8000)}`)
   }

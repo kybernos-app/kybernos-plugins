@@ -10,6 +10,24 @@ const shown = JSON.stringify(step.prompt)
 assert.match(shown, /project rules/)
 assert.match(shown, /current folder/)
 assert.doesNotMatch(shown, /PRIVATE/)
+{
+  const plan = '[Kaby work profile: development] Advisory only. Execution: Home.'
+  const snapshot = body => {
+    const m = message('user', 'runtime-context', body, 'snapshot')
+    m.source.sections = [{ name: 'kybernos:work-strategy', text: plan }]
+    return m
+  }
+  const long = snapshot('x'.repeat(21000) + '\n\n' + plan + '\nPRIVATE')
+  const metadata = async (...extra) => (await claudeTurn({ ...opts, messages: [...messages, ...extra] })).prompt[0].text
+  const crowded = Array.from({ length: 3 }, (_, id) => ({ ...message('developer', 'workspace', 'w'.repeat(19000), 'instructions'), id }))
+  for (const extra of [[long], [snapshot(plan)], [...crowded, snapshot(plan)]]) {
+    const output = await metadata(...extra)
+    assert.equal(output.split(plan).length, 2, 'one complete strategy even when the workspace is clipped')
+    assert.doesNotMatch(output, /PRIVATE/)
+  }
+  assert.ok(!(await metadata(long, message('user', 'runtime-context', 'cleared', 'snapshot'))).includes(plan))
+  assert.ok(!(await metadata(snapshot('redacted'))).includes(plan))
+}
 const ask = (turn, name, args = { value: 'sample' }) => turn.parse(JSON.stringify({ token: turn.token, tool: name, args }))
 for (const { name } of opts.tools) assert.equal(ask(step, name).name, name)
 assert.throws(() => ask(step, 'bash', {}))
