@@ -281,6 +281,25 @@ hideEdit()
 for (const text of ['What is a Goal?', 'Write about a goal.', 'Do not create a Goal.']) assert.doesNotMatch(await start(text), /create_goal|update_goal/)
 assert.doesNotMatch(await start('Edit the Goal.', { kind: 'connector' }), /update_goal/)
 assert.equal((await call('get_goal')).goal, null)
+for (const text of ['Crée un objectif et une Timeline pour tester une application.', 'Create a Goal and Timeline.', 'Create a Goal, then create a Timeline.']) {
+  const joint = await start(text)
+  assert.match(joint, /start one if none exists.*create_goal.*get_goal.*verified Goal ID and revision/)
+  assert.doesNotMatch(joint, /existing Timeline only|Inspect the project/)
+}
+assert.match(await start('Crée un objectif puis actualise la Timeline.'), /existing Timeline only.*create_goal.*verified Goal ID and revision/)
+assert.match(await start('Edit the Goal, then create a Timeline.'), /start one if none exists.*update_goal.*verified Goal ID and revision/)
+for (const text of ['Create a Goal to include cost and timeline estimates.', 'Crée un objectif sans créer de Timeline.', 'Create a Goal and do not create a Timeline.']) {
+  assert.doesNotMatch(await start(text), /verified Goal ID and revision|start one/)
+}
+for (const name of ['timeline_tree', 'timeline_read', 'timeline_tasks']) {
+  const release = agent.ctx.tools.restrict({ deny: [name] })
+  const partial = await start('Create a Goal and a Timeline.')
+  assert.match(partial, /cannot be safely created and verified.*do not claim both succeeded/)
+  assert.doesNotMatch(partial, /start one/)
+  release()
+}
+assert.equal((await call('get_goal')).goal, null)
+assert.equal(saved.filter(e => e.type === 'plugin:timeline/tree').length, 0)
 const advice = await start('Build an app with a database, test it and create a Goal and Timeline for the work. Home only. Do not delegate.')
 assert.deepEqual(chat.workStatus(agent.id), { turn, profile: 'development', location: 'local', state: 'planned' })
 for (const name of ['computer_exec', 'computer_read', 'computer_write', 'subagent', 'subagent_fork']) {
@@ -295,7 +314,11 @@ assert.doesNotMatch(advice, /before delegation|each assignment|coordination and 
 assert.match(advice, /Check the existing Goal/)
 assert.ok((await dispatch('create_goal', { objective: 'Forbidden' }, old)).isError)
 assert.equal((await call('get_goal')).goal, null)
-const { goal } = await call('create_goal', { objective: 'Test application' })
+await start('Create a Goal and a Timeline for testing an application.')
+const created = await call('create_goal', { objective: 'Test application' })
+const { goal } = await call('get_goal')
+assert.deepEqual(goal, created.goal)
+assert.equal(goal.revision, 1)
 const tree = { action: 'start', title: 'Routing verification' }
 for (let i = 0; i < 2; i++) await call('timeline_tree', tree, capture(), 'same-call')
 await call('timeline_tasks', { tasks: [

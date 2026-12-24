@@ -58,6 +58,19 @@ function planningCommand (t) {
   return create ? 'create_goal' : 'update_goal'
 }
 
+// A second explicit verb overrides the first: creating a Goal can update an existing tree.
+function linkedTimeline (instruction, command) {
+  if (!command.endsWith('_goal')) return null
+  for (const clause of instruction.split(/\b(?:and|then|et|puis) /).slice(1)) {
+    const action = planningCommand(clause)
+    if (action?.endsWith('_timeline')) return action
+  }
+  if (/\b(?:goal|objectif) (?:and|et) (?:(?:a|the|my|une|la|ma) )?timeline(?=$|[.,!:]| (?:for|pour|to|avec) )/.test(instruction)) {
+    return command === 'create_goal' ? 'create_timeline' : 'update_timeline'
+  }
+  return null
+}
+
 // A ceiling, never a tool grant. A long prompt or an expert label alone is not a heavy job.
 export function placement (text, sig) {
   const t = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
@@ -137,10 +150,13 @@ function render (agent, plan, mode, declared) {
   if (plan.noDelegation) lines.push('Work alone. Do not start or message agents, run workflows or hand off this task. Respect the selected model, location, privacy and approval limits. This grants no spending or access.')
   else lines.push('Keep the chosen team, worker, execution location, model, privacy and approval limits. This grants no spending or access.')
   if (plan.complex) {
-    const updateOnly = plan.command === 'update_timeline' || plan.updateTimeline
+    const updateOnly = plan.command === 'update_timeline' || plan.linked === 'update_timeline'
+    const goalOnly = plan.command?.endsWith('_goal') && !plan.linked
     if (updateOnly && !(names.has('timeline_read') && names.has('timeline_tasks'))) {
       lines.push('Report that the existing Timeline cannot be safely read and updated. Do not start a replacement.')
-    } else if (updateOnly || (names.has('timeline_tree') && names.has('timeline_tasks'))) {
+    } else if (plan.linked === 'create_timeline' && !['timeline_read', 'timeline_tree', 'timeline_tasks'].every(name => names.has(name))) {
+      lines.push('Report that the linked Timeline cannot be safely created and verified. Do not claim that tasks were saved.')
+    } else if (!goalOnly && (updateOnly || (names.has('timeline_tree') && names.has('timeline_tasks')))) {
       if (updateOnly) lines.push('Update the existing Timeline only. If missing or ambiguous, ask which tree to use. Never create a replacement. Pass the verified tree ID to timeline_tasks, retain stable task IDs and include a change note.')
       else {
         lines.push('For multi-step work, reuse the relevant Timeline or start one if none exists.')
@@ -156,7 +172,7 @@ function render (agent, plan, mode, declared) {
       if (plan.command === 'create_goal' && names.has('create_goal')) lines.push('Only for an explicit authorized request and no existing Goal, use create_goal and verify with get_goal.')
       if (plan.command === 'update_goal' && names.has('update_goal')) lines.push('Only for an explicit authorized edit, use update_goal with the current Goal ID and revision. Verify with get_goal. Never resume implicitly.')
     }
-    if (plan.updateTimeline) lines.push('Record the verified Goal ID and revision on the matching tasks only after reading back the requested Goal change. If either operation fails, report what was saved and what remains; do not claim both succeeded.')
+    if (plan.linked) lines.push('Record the verified Goal ID and revision on the matching tasks only after reading back the requested Goal change. If either operation fails, report what was saved and what remains; do not claim both succeeded.')
     if (mode === 'local' && plan.parallel && names.has('subagent')) {
       lines.push('Orchestrator: coordinate here. Only if authorized and no team or worker is assigned, use subagent for independent work after confirming shared dependencies. Give each executor a goal, exclusive scope and acceptance test. Require evidence or blockers, no further delegation or relocation. Verify results before integrating.')
       if (names.has('list_subagent_models')) lines.push('For complex delegated work with a user-approved model preference, use list_subagent_models to check providers then models. Pass the exact authorized provider and model to subagent only for the matching child. Never infer a subscription from a model name. If a required route is unavailable, report it; do not substitute a paid API. Keep the default route for routine work and leave the lead unchanged.')
@@ -223,8 +239,8 @@ export function workStrategies (restricted = () => false) {
         const noDelegation = forbidsDelegation(instruction) || (prior?.noDelegation === true && !allowDelegation)
         const command = direct ? planningCommand(instruction) : null
         if (command) {
-          const updateTimeline = command === 'update_goal' && /\b(?:(?:and|then|et|puis) (?:update|edit|modify|actualise|modifie|mets a jour|mettre a jour)|(?:goal|objectif) (?:and|et)) (?:(?:the|my|la|ma) )?timeline\b/.test(instruction)
-          state.plan = { command, updateTimeline, profile: 'general', kind: 'local', parallel: false, homeOnly, noDelegation, wanted: [], complex: true }
+          const linked = linkedTimeline(instruction, command)
+          state.plan = { command, linked, profile: 'general', kind: 'local', parallel: false, homeOnly, noDelegation, wanted: [], complex: true }
           return
         }
         const profile = workProfile(sig, text) || (homeOnly || noDelegation || prior ? 'general' : null)
