@@ -96,7 +96,7 @@ import { createSiteTools, siteShown } from './site-publish.mjs'
 import { imageTool, imageShown } from './kyby-image.mjs'
 import { videoTool, videoShown, videoModels, videoPictures, pictureHashes, MAX_BYTES as VIDEO_MAX_BYTES } from './kyby-video.mjs'
 import { audioTool, audioShown } from './kyby-audio.mjs'
-import { creationsView } from './creations.mjs'
+import { bestOf, creationsView } from './creations.mjs'
 import { createGpuMedia } from './gpu-media.mjs'
 import { parseCatalogIds, creationKey, dimsKey, factsKey, priceKey, reasoningKey, visionIds } from './model-catalogue.mjs'
 import { createShopTools, shopShown } from './shop-stock.mjs'
@@ -1673,13 +1673,16 @@ const noteGpuBlocked = async () => {
 }
 
 /** What the composer's panel lists under Creations. Two reads of the server; one that fails leaves its models out, and is said (`partial`). */
+/** The settings.json the bundles share, as it is now; {} when it cannot be read. */
+const sharedSettings = () => { try { const s = JSON.parse(readFileSync(join(dshHome(), 'kybernos', 'settings.json'), 'utf8')); return s !== null && typeof s === 'object' ? s : {} } catch (e) { return {} } }
 const creationsRoute = async () => {
   const st = readState()
   if (isConnected(st) !== true || server().profile.services.llm === false) return { ok: true, connected: false, ...creationsView({ cloud: null, offer: null }) }
   const read = (path) => apiCall(path, { token: st.token, headers: spaceHeaders(st) })
   const [models, offer] = await Promise.all([read('/v1/models'), read('/v1/gpu/offer')])
   const missing = [...(models.status === 200 ? [] : ['cloud']), ...(offer.status === 200 ? [] : ['gpu'])]
-  return { ok: true, connected: true, ...(missing.length > 0 ? { partial: missing } : {}), ...creationsView({ cloud: models.status === 200 ? models.body : null, offer: offer.status === 200 ? offer.body : null }) }
+  const view = creationsView({ cloud: models.status === 200 ? models.body : null, offer: offer.status === 200 ? offer.body : null })
+  return { ok: true, connected: true, ...(missing.length > 0 ? { partial: missing } : {}), ...view, best: await bestOf(view, sharedSettings(), globalThis[Symbol.for('kybernos.recommendMedia')]) }
 }
 
 /** Public view of the import: no token, no secret — only the facts. */
@@ -5872,7 +5875,7 @@ const mountKabyImages = (ctx) => {
     return answer === 'allowed-once'
   }
   /** The settings kybernos-auto writes, as they are now; none yet: every default. */
-  const settingsNow = () => { try { const s = JSON.parse(readFileSync(join(dshHome(), 'kybernos', 'settings.json'), 'utf8')); return s !== null && typeof s === 'object' ? s : {} } catch (e) { return {} } }
+  const settingsNow = sharedSettings
   /** « Ask before a paid image or video » (Settings › AI Routing, on unless turned off): the switch was shown and nothing read it (recette 2026-12-22). A cloud computer's task has its own gate and
    *  an automation was approved as a whole: neither is asked here. */
   const confirmPaid = async (exec, toolName, reason, reasonFr) => {
@@ -7136,7 +7139,9 @@ const computerPlanPaid = async () => {
 computerPlanPaid.forget = () => { computerPlanCache = { at: 0, token: '', value: null } }
 const computerTargetRoute = async (req) => {
   const choice = currentComputerChoice(queryOf(req).get('session') || '')
-  return { ok: true, target: choice.target, mode: choice.mode, paid: await computerPlanPaid() }
+  // What a task runs with there when the chat's own model cannot follow: the composer's panel says it.
+  const usual = computerTaskModel()
+  return { ok: true, target: choice.target, mode: choice.mode, paid: await computerPlanPaid(), ...(usual !== null ? { task_model: usual } : {}) }
 }
 /** `{ computer_id, name, mode }` sets this chat's routing choice; autopilot is not an API field and any stale `autopilot` in a body or file is ignored.
  *  Legacy `{ computer_id, name }` still chooses cloud delegation, `{ computer_id: null }` goes back to local. The server decides later whether the person may use a
@@ -7158,13 +7163,16 @@ const computerTargetSet = async (req, body) => {
     return { ok: true, target: next.choice.target, mode: next.choice.mode }
   } catch (e) { return { ok: false, error: 'ecriture_impossible' } }
 }
-/** The model a task handed to a cloud computer runs with: the server asks for one when Kaby's crew names none. A fast, inexpensive model of the account's own list (the first of
- *  these that the account has, else the first of its list), so a task never spends a premium model by default. Null when the account lists none. */
+/** The model a task handed to a cloud computer runs with: the server asks for one when Kaby's crew names none. The composer's panel says « Subtasks: same as Kaby »: the chat's own model then,
+ *  when it is one the computer can reach (a Kybernos Cloud model of the account; a key, a subscription or a model of this Mac stays on this Mac). Otherwise, and when Auto picks for the
+ *  tasks only, a fast, inexpensive model of the account's own list (the first of these that the account has, else the first of its list). Null when the account lists none. */
 const COMPUTER_TASK_MODELS = Object.freeze(['deepseek-v4.1-flash', 'claude-haiku-5.5'])
-const computerTaskModel = () => {
+const computerTaskModel = (exec) => {
   try {
     const s = readState()
     const ids = s !== null && s.models !== undefined && s.models !== null && Array.isArray(s.models.ids) ? s.models.ids.filter((m) => typeof m === 'string') : []
+    const own = exec?.agent?.model?.current?.()
+    if (own?.provider === PROVIDER_ID && ids.includes(own.model) && sharedSettings().routingTasks !== 'auto') return own.model
     const usual = COMPUTER_TASK_MODELS.find((m) => ids.includes(m))
     return usual !== undefined ? usual : ids.length > 0 ? ids[0] : null
   } catch (e) { return null }

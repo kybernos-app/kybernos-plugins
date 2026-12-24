@@ -88,7 +88,7 @@ const refusal = (res) => {
 
 /**
  * deps: `apiCall(path, { method, token, body, timeoutMs })` → `{ status, body }` (never throws), `token()` → string | null, `target()` → the computer id the person chose (or null),
- * `sleep(ms)`, `now()` → ms, `turnId()` → a fresh id matching `[A-Za-z0-9_-]{8,64}`, `model()` → the model route the task runs with (the server asks for one when Kaby's crew names none), or null,
+ * `sleep(ms)`, `now()` → ms, `turnId()` → a fresh id matching `[A-Za-z0-9_-]{8,64}`, `model(exec)` → the model route the task runs with (the server asks for one when Kaby's crew names none), or null,
  * `asksWaiting()` → (a promise of) how many questions the chosen computer has put to the person (said in the « still working » hint), optional,
  * `autopilot(exec)` → whether this exact agent has an active and armed native Goal; its bounded instructions then travel inside the same mission, optional,
  * `paid()` → (a promise of) true / false / null, whether the account's plan opens this beta (isPaidPlan). The server does not refuse a free plan by itself (its feature `hosted_runs`
@@ -117,8 +117,8 @@ export function createComputerTurn(deps) {
     return typeof id === 'string' && UUID.test(id) ? { kyber: th.kyber, thread: id, own: true } : null
   }
 
-  const selectedModel = () => {
-    const picked = typeof deps.model === 'function' ? deps.model() : null
+  const selectedModel = (exec) => {
+    const picked = typeof deps.model === 'function' ? deps.model(exec) : null
     return typeof picked === 'string' && /^[A-Za-z0-9._:/-]{1,100}$/.test(picked) ? picked : null
   }
   // Desktop origin keeps external actions subject to approval. Callers own cleanup and cancellation.
@@ -169,7 +169,7 @@ export function createComputerTurn(deps) {
         const local = { ok: false, error: 'home_required', hint: 'Keep this request on Home. Do not retry remotely or strip context to bypass the restriction.' }
         if (!allowed()) return local
         // Freeze the route before the first await: plan lookup may outlive a model change.
-        const model = selectedModel()
+        const model = selectedModel(exec)
         if (typeof deps.paid === 'function') {
           const paid = await deps.paid()
           if (paid !== true) {
@@ -179,7 +179,7 @@ export function createComputerTurn(deps) {
         }
         // Synchronous at every outbound boundary: no await between checking and sending.
         const guard = () => {
-          if (signal?.aborted || mode() !== initialMode || deps.target(targetExec) !== computer || deps.token() !== token || selectedModel() !== model || !allowed()) throw changed
+          if (signal?.aborted || mode() !== initialMode || deps.target(targetExec) !== computer || deps.token() !== token || selectedModel(exec) !== model || !allowed()) throw changed
         }
         guard()
         const kaby = await thread(token)

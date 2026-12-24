@@ -1,7 +1,7 @@
 // The « Creations » choice (creations.mjs), one task on a GPU (gpu-media.mjs) and the sound tool (kyby-audio.mjs), offline: no server, no GPU, no real bytes.
 //   node packages/kybernos-cloud/test-creations.mjs
 import assert from 'node:assert/strict'
-import { cloudCreations, creationsView, gpuCreations, pickCreation, ruleOf } from './creations.mjs'
+import { bestOf, cloudCreations, creationsView, gpuCreations, pickCreation, ruleOf } from './creations.mjs'
 import { createGpuMedia, sayGpuRefusal } from './gpu-media.mjs'
 import { audioKind, audioTool, secondsOf } from './kyby-audio.mjs'
 import { imageTool } from './kyby-image.mjs'
@@ -42,6 +42,13 @@ const pick = (kind, options = {}) => pickCreation({ kind, cloud: cloudCreations(
   const view = creationsView({ cloud: MODELS, offer: OFFER })
   ok('the panel sees cloud and GPU models with their key, price and reason', view.image.length === 5 && view.image[0].key === 'kybernos/flux' && view.image[2].off === 'plan' && view.image[3].gpu === true && view.image[4].where === 'Studio box', view.image)
   ok('a cloud voice is shown, and said not to run yet', view.audio.find((m) => m.id === 'say-1').off === 'no_route')
+  const first = await bestOf(view, {}, undefined)
+  ok('the two that carry the « A » at first: two usable models a kind, never one that cannot be used', Object.entries(first).every(([k, l]) => l.length <= 2 && l.every((key) => view[k].find((m) => m.key === key).off === undefined)) && first.image.length === 2, first)
+  const usable = view.image.filter((m) => m.off === undefined).map((m) => m.key)
+  const last = view.image.find((m) => m.key === usable.at(-1))
+  const ranked = await bestOf(view, {}, async (kind, prompt, o) => (kind === 'image' && o.among.length === usable.length ? [last.id] : null))
+  ok('...as AI Routing ranks them', ranked.image[0] === last.key && ranked.image.length === 2, ranked)
+  ok('a rule of Auto Mode holds for them, and a ranking that fails changes nothing', (await bestOf(view, { routingLocalOnlyAuto: true }, async () => { throw new Error('x') })).image.every((k) => k.startsWith('kybernos-gpu/')))
   ok('nothing read, nothing listed', Object.values(creationsView({ cloud: null, offer: null })).every((l) => l.length === 0))
 }
 

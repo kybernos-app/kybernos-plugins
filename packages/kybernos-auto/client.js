@@ -1056,8 +1056,9 @@ window.__ModuleLoader__.load(((m) => {
 
     /** The picker's « Auto Mode settings » pane (lot 3, 2026-12-18). The seat shows it on the right (Auto for everything) or under the model
      *  (Auto for the tasks), keeps what the person changes until its Confirm, and gives the number of « A » models and the constraints. Everything else is the routing's own settings
-     *  (the ones of Settings › AI Routing): the triangle and the decision model are the page's, not copies. */
-    const KbAutoPane = ({ n, rules, saved, patch, full, sessionId, onChange }) => {
+     *  (the ones of Settings › AI Routing): the triangle and the decision model are the page's, not copies. `view`: 'simple' draws the sentence and the triangle only (the panel
+     *  without « Advanced mode »), 'bar' the four presets in one line (under the models of the creations). */
+    const KbAutoPane = ({ n, rules, saved, patch, full, sessionId, onChange, view }) => {
       const [info, setInfo] = React.useState(null)
       const [echec, setEchec] = React.useState(false)
       const [ici, setIci] = React.useState(null)
@@ -1091,6 +1092,23 @@ window.__ModuleLoader__.load(((m) => {
         h('button', { type: 'button', onClick: () => setAide('') }, kt('Compris', 'Got it')))
       const titre = (txt, k, label) => h('div', { className: 'kap-h' }, h('b', null, txt), k ? bouton(k, label) : null)
       const ouvrirMemoire = () => { try { if (typeof window.__KB_SETTINGS_PAGE__ === 'function') window.__KB_SETTINGS_PAGE__(['kybernos-memory', 'memory']) } catch (e) { /* no settings opener */ } }
+      const aideLean = () => bulle('lean', kt('Ce qui compte quand deux modèles suffisent', 'What matters most when two models are good enough'),
+        kt('Meilleur : le meilleur score. Moins cher : le prix le plus bas. Plus rapide : le plus de jetons par seconde. Kaby ne descend jamais sous le niveau de qualité de la demande.', 'Better: the highest score. Cheaper: the lowest price. Faster: the most tokens per second. Kaby never goes below the quality bar of the request.'))
+      const presets = (label) => h('div', { className: 'kap-presets', role: 'radiogroup', 'aria-label': label }, PENCHANTS.map(([k, w]) =>
+        h('button', { key: k, type: 'button', role: 'radio', 'aria-checked': String(w.join() === tri.join()), className: 'kaa-seg-btn' + (w.join() === tri.join() ? ' on' : ''), 'data-kb': 'auto-pane-lean-' + k,
+          onClick: () => ecrire({ routingTriangle: w }) }, penchantNom(k))))
+      const lean = () => h('div', { className: 'kap-lean', 'data-kb': 'auto-pane-lean' },
+        h(Triangle, { valeur: tri, onChange: (w) => ecrire({ routingTriangle: w }) }), presets(kt('Kaby penche vers', 'Kaby leans to')))
+      if (view === 'bar') {
+        const label = kt('Auto penche vers', 'Auto leans to')
+        return info === null ? null : h('div', { className: 'kap kap-bar', 'data-kb': 'auto-pane-bar' }, aideLean(),
+          h('div', { className: 'kap-bar-r' }, h('b', null, label), presets(label), bouton('lean', kt('Ce que veut dire « penche vers »', 'What “leans to” means'))),
+          PENCHANTS.some(([, w]) => w.join() === tri.join()) ? null : h('span', { className: 'kap-dim' }, kt('Réglé sur le triangle : ', 'Set on the triangle: ') + [kt('meilleur', 'better'), kt('moins cher', 'cheaper'), kt('plus rapide', 'faster')].map((x, i) => x + ' ' + tri[i] + ' %').join(', ')))
+      }
+      if (view === 'simple') return h('div', { className: 'kap', 'data-kb': 'auto-pane' },
+        h('p', { className: 'kap-phrase', 'data-kb': 'auto-pane-summary' }, n === null ? kt('À chaque message, Auto choisit le modèle.', 'For each message, Auto picks the model.')
+          : kt('À chaque message, Auto choisit parmi {n} modèles qui ont le A.', 'For each message, Auto picks among {n} models with the A.').replace('{n}', String(n))),
+        info === null ? null : h(React.Fragment, null, titre(kt('Kaby penche vers', 'Kaby leans to'), 'lean', kt('Ce que veut dire « penche vers »', 'What “leans to” means')), aideLean(), lean()))
       return h('div', { className: 'kap', 'data-kb': 'auto-pane' },
         full ? h('div', { className: 'kap-sel', 'data-kb': 'auto-pane-selected' }, h('b', null, kt('Auto Mode est choisi', 'Auto Mode is selected')),
           ici !== null && autoIci(ici) ? h('span', { className: 'kap-dim', 'data-kb': 'auto-mode-line' }, ligneAuto(ici)) : null) : null,
@@ -1101,13 +1119,7 @@ window.__ModuleLoader__.load(((m) => {
             : '…')
           : h(React.Fragment, null,
             titre(kt('Kaby penche vers', 'Kaby leans to'), 'lean', kt('Ce que veut dire « penche vers »', 'What “leans to” means')),
-            bulle('lean', kt('Ce qui compte quand deux modèles suffisent', 'What matters most when two models are good enough'),
-              kt('Meilleur : le meilleur score. Moins cher : le prix le plus bas. Plus rapide : le plus de jetons par seconde. Kaby ne descend jamais sous le niveau de qualité de la demande.', 'Better: the highest score. Cheaper: the lowest price. Faster: the most tokens per second. Kaby never goes below the quality bar of the request.')),
-            h('div', { className: 'kap-lean', 'data-kb': 'auto-pane-lean' },
-              h(Triangle, { valeur: tri, onChange: (w) => ecrire({ routingTriangle: w }) }),
-              h('div', { className: 'kap-presets', role: 'radiogroup', 'aria-label': kt('Kaby penche vers', 'Kaby leans to') }, PENCHANTS.map(([k, w]) =>
-                h('button', { key: k, type: 'button', role: 'radio', 'aria-checked': String(w.join() === tri.join()), className: 'kaa-seg-btn' + (w.join() === tri.join() ? ' on' : ''), 'data-kb': 'auto-pane-lean-' + k,
-                  onClick: () => ecrire({ routingTriangle: w }) }, penchantNom(k))))),
+            aideLean(), lean(),
             titre(kt('Modèle de décision', 'Decision model'), 'decider', kt('Ce qu’est le modèle de décision', 'What the decision model is')),
             bulle('decider', kt('Le petit modèle qui lit chaque message d’abord', 'The small model that reads each message first'),
               kt('Il dit à Auto Mode le domaine (code, finance…), le niveau (brouillon, expert) et s’il y a des données sensibles. Il n’écrit rien.', 'It tells Auto Mode the field (coding, finance…), the level (draft, expert) and whether there is sensitive data. It writes nothing.')),
@@ -2154,6 +2166,7 @@ window.__ModuleLoader__.load(((m) => {
       // The seat sizes every svg of its own as an icon (17 px): the triangle takes its width back.
       '.kap .kap-lean .kar-tri svg{width:120px;height:auto;flex:none}',
       '.kap-presets{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}.kap-presets .kaa-seg-btn{flex:none;height:26px;text-align:left}',
+      '.kap-bar-r{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;font-size:13px}.kap-bar .kap-presets{flex-direction:row;flex:0 1 auto}',
       '.kap-dec .kar-sel,.kap-dec select{width:100%;min-width:0;box-sizing:border-box}',
       '.kap-mem{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line,var(--dsw-alias-border-l2));padding-top:9px}',
       '.kap-mem ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px}.kap-mem li{display:flex;gap:6px;align-items:flex-start}',

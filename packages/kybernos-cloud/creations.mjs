@@ -211,3 +211,20 @@ export const creationsView = ({ cloud, offer }) => {
   }
   return out
 }
+
+/** The models that carry the « A » when a person first lets Auto pick a kind: the two best of those they can use now, as AI Routing ranks them (the catalogue's order where nothing ranks
+ *  them, as for a sound). `recommend(kind, prompt, options)` is AI Routing's seam, or undefined. Never throws. */
+export const bestOf = async (view, settings, recommend) => {
+  const f = filtersOf(settings)
+  const out = {}
+  for (const kind of CREATION_KINDS) {
+    const usable = view[kind].filter((m) => m.off === undefined && fits(m, f)).map((m) => ({ ...m, blocked: false }))
+    let ranked = null
+    if (kind !== 'audio' && typeof recommend === 'function' && usable.length > AUTO_DEFAULT) {
+      const extra = usable.filter((m) => m.gpu).map((m) => ({ id: m.id, name: m.name, model: m.id.slice(GPU_ROUTE.length + 1).split('@')[0] }))
+      try { ranked = await recommend(kind, '', { among: usable.map((m) => m.key), extra, limit: AUTO_DEFAULT }) } catch (e) { ranked = null }
+    }
+    out[kind] = topMediaChoices(usable, ranked, AUTO_DEFAULT).map((m) => m.key)
+  }
+  return out
+}

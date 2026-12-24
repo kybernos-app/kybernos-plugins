@@ -364,6 +364,39 @@ const mount = async (world, { sessionId = 's1', boot = true } = {}) => {
   m.unmount()
 }
 
+// 6b. Lent to the composer's panel: the same state, reads and writes, and no second button.
+{
+  const world = makeWorld({ computers: [{ id: 'c1', name: 'Home', state: 'asleep' }, { id: 'c2', name: '', state: 'off' }], paid: true })
+  world.state.task_model = 'fast-1'
+  const m = await mount(world)
+  const lent = m.win.__KB_RUN_ON__
+  const at = lent.get('s1')
+  assert.deepEqual([at.mode, at.target, at.paid, at.taskModel], ['local', null, true, 'fast-1'], 'the panel reads the choice, the plan and the model a task runs with')
+  assert.deepEqual(at.machines, [{ id: 'c1', name: 'Home', sub: 'runOnAsleep', usable: true }, { id: 'c2', name: 'Cloud Computer', sub: 'runOnOff', usable: false }], 'each computer in its words, usable or not')
+  assert.equal(lent.get('other'), null, 'another chat has nothing here')
+  assert.ok(!/in-seat/.test(m.tree().props.className), 'no panel: the button is drawn as before')
+  m.win.__KB_SEAT_PLACE__ = true
+  const said = []
+  const dispatch = fakeDocument.dispatchEvent
+  fakeDocument.dispatchEvent = (e) => said.push([e.type, e.detail.sessionId])
+  await m.flush()
+  assert.ok(/in-seat/.test(m.tree().props.className) && /\.kbro-root\.in-seat\{display:none!important\}/.test(clientSource), 'with the panel, the button is not drawn')
+  await m.act(() => { byKb(m.tree(), 'run-on-button').props.onClick() })
+  assert.ok(byKb(m.tree(), 'run-on-menu') === null && said.join() === 'kbmsl:open-place,s1', 'pressed by the phone sheet, it opens the panel and not its own menu')
+  fakeDocument.dispatchEvent = dispatch
+  let answer = null
+  await m.act(async () => { answer = await lent.save('s1', { id: 'c1', name: 'Home', mode: 'hybrid' }) })
+  await m.flush()
+  assert.equal(answer, '', 'a write that works says nothing')
+  assert.deepEqual(world.calls.filter((c) => c.method === 'POST').at(-1).body, { computer_id: 'c1', name: 'Home', sessionId: 's1', mode: 'hybrid' })
+  assert.equal(lent.get('s1').mode, 'hybrid')
+  world.failSet = 'abonnement_requis'
+  await m.act(async () => { answer = await lent.save('s1', { id: null, name: '', mode: 'local' }) })
+  assert.equal(answer, 'runOnPaidOnly', 'a refusal comes back in words')
+  m.unmount()
+  assert.equal(m.win.__KB_RUN_ON__, undefined, 'nothing is lent once the plugin is gone')
+}
+
 // 7. The host parser: only routing remains (mode + target); inconsistent host answers fall back to local.
 {
   const rt = makeReact()
