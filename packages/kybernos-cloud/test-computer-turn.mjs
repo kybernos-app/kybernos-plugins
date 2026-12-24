@@ -1,7 +1,7 @@
 // Handing a task to a cloud computer from a chat (computer-turn.mjs): the dispatch, the bounded wait, each refusal in words, the prompt section and the tool.
 // Nothing leaves the machine: the server, the clock and the token are fakes.
 import assert from 'node:assert/strict'
-import { computerChoiceOf } from './computer-turn.mjs'
+import { choiceInWorkspace, computerChoiceOf, nextComputerChoice, storedComputerChoice } from './computer-turn.mjs'
 import { ANSWER_MAX, MAX_WAIT_MS, MISSION_MAX, POLL_MS, cloudComputerTaskTool, createComputerAsks, createComputerTurn, isPaidPlan, renderTargetPrompt, sheetFilesFolder, targetOf } from './computer-turn.mjs'
 
 let passed = 0
@@ -52,6 +52,45 @@ assert.deepEqual(computerChoiceOf({ computer_id: COMPUTER, mode: 'invalid' }), {
   assert.equal((await turn.run({ mission: 'heavy' }, { agent: { id: 'other' } })).error, 'home_required')
   assert.deepEqual(calls, [])
   ok('Home restriction precedes plan lookup, thread creation and uploads')
+}
+// The environment of a workspace.
+{
+  const OTHER = '4f0c2a52-8d2f-4a35-9c11-0a5e6f6a7b02'
+  const ENV = 'env_aaaaaaaaaaaa'
+  const space = (o = {}) => ({ environments: [{ id: ENV, name: 'Website', computer: { id: OTHER, name: 'Studio' }, repos: [{ repo: 'north/web', branch: 'main' }] }], default: ENV, cloud: false, ...o })
+  const inEnv = { target: { computer_id: OTHER, name: 'Studio' }, mode: 'cloud', environment: ENV }
+  assert.deepEqual(choiceInWorkspace(undefined, null), { target: null, mode: 'local' })
+  assert.deepEqual(choiceInWorkspace(undefined, space()), { target: null, mode: 'local' }, 'an environment alone moves no chat')
+  assert.deepEqual(choiceInWorkspace(undefined, space({ cloud: true })), inEnv, 'a chat that chose nothing takes the default of its workspace')
+  assert.deepEqual(choiceInWorkspace({ mode: 'local' }, space({ cloud: true })), { target: null, mode: 'local' }, 'this machine, chosen by hand, stays')
+  assert.deepEqual(choiceInWorkspace({ computer_id: COMPUTER, name: 'Home' }, space({ cloud: true })), { target: { computer_id: COMPUTER, name: 'Home' }, mode: 'cloud' }, 'a computer chosen alone has no environment')
+  assert.deepEqual(choiceInWorkspace({ computer_id: COMPUTER, name: 'Home', mode: 'hybrid', environment: ENV }, space()), { ...inEnv, mode: 'hybrid' }, 'the computer is the one the environment names now')
+  assert.deepEqual(choiceInWorkspace({ computer_id: COMPUTER, name: 'Home', environment: ENV }, null), { target: { computer_id: COMPUTER, name: 'Home' }, mode: 'cloud' }, 'an environment that is gone leaves the computer')
+  const next = nextComputerChoice(null, { computer_id: OTHER, name: 'Studio', environment: ENV }).choice
+  assert.deepEqual(next, inEnv)
+  assert.deepEqual(storedComputerChoice(next), { computer_id: OTHER, name: 'Studio', environment: ENV })
+  assert.equal(nextComputerChoice(next, { computer_id: COMPUTER, name: 'Home' }).choice.environment, undefined, 'another computer leaves the environment')
+  assert.equal(nextComputerChoice(next, { mode: 'hybrid' }).choice.environment, ENV)
+  assert.equal(nextComputerChoice(next, { computer_id: null }).choice.environment, undefined)
+  assert.equal(computerChoiceOf({ computer_id: COMPUTER, environment: '../x' }).environment, undefined)
+  const said = renderTargetPrompt({ computer_id: OTHER, name: 'Studio' }, 'cloud', space().environments[0])
+  assert.ok(said.includes('“Website”') && said.includes('north/web from main'))
+  ok('a chat in an environment follows its computer; no choice takes the default only when it was turned on')
+
+  const seen = []
+  const sent = []
+  const turnOf = (allow) => createComputerTurn({
+    token: () => 'fixture', target: () => COMPUTER, environment: () => ({ id: ENV, name: 'Website', text: '## The environment', own: 'secret project' }),
+    allowed: (exec, mode, text, extras, own) => { seen.push([text, extras, own]); return allow(own) }, paid: () => true, now: () => 1, sleep: async () => {}, turnId: () => 'dshct_env',
+    apiCall: async (path, o) => { sent.push(o.body); return path.startsWith('/v1/me/kyby') || o.body === undefined ? IDENTITY : { status: 500, body: {} } },
+  })
+  assert.equal((await turnOf(() => false).run({ mission: 'fix it' })).error, 'home_required')
+  assert.deepEqual([seen[0], sent], [['fix it', false, 'secret project'], []], 'the rule gets the mission as it is, and what the person wrote in the environment, before anything leaves')
+  const why = await turnOf((own) => own === '').run({ mission: 'fix it' })
+  assert.ok(why.error === 'home_required' && /environment “Website”/.test(why.hint) && sent.length === 0, 'the environment alone is what stays here: said')
+  await turnOf(() => true).run({ mission: 'fix it' })
+  assert.ok(sent.some((b) => JSON.stringify(b ?? null).includes('fix it\\n\\n## The environment')), 'the environment goes with the mission')
+  ok('the environment goes with the mission, once the rules that keep work here have read it')
 }
 for (const mode of ['hybrid', 'cloud']) {
   for (const [initial, next] of [['first', 'second'], ['first', null], [null, 'second']]) {

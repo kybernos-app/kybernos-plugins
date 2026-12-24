@@ -126,6 +126,7 @@ const makeWorld = ({ computers = [], connected = true, target = null, paid = tru
         paid: world.state.paid,
         target: body.computer_id === null ? null : { computer_id: body.computer_id, name: body.name },
         mode: body.mode,
+        ...(body.environment !== undefined ? { workspace: world.state.workspace, environments: world.state.environments, environment: body.environment } : {}),
       }
       return { json: async () => ({ ...world.state }) }
     }
@@ -395,6 +396,21 @@ const mount = async (world, { sessionId = 's1', boot = true } = {}) => {
   assert.equal(answer, 'runOnPaidOnly', 'a refusal comes back in words')
   m.unmount()
   assert.equal(m.win.__KB_RUN_ON__, undefined, 'nothing is lent once the plugin is gone')
+}
+
+// 6c. The environments of the chat's workspace are places too: named `env:<id>`, first, as usable as their computer; the one of a computer that is gone is not offered.
+{
+  const world = makeWorld({ computers: [{ id: 'c1', name: 'Home', state: 'asleep' }, { id: 'c2', name: 'Lab', state: 'off' }], paid: true })
+  Object.assign(world.state, { workspace: 'Shop', environments: [{ id: 'env_a', name: 'Website', computer: { id: 'c1', name: 'Home' } }, { id: 'env_b', name: 'Nightly', computer: { id: 'c2', name: 'Lab' } }, { id: 'env_c', name: 'Old', computer: { id: 'c9', name: 'Gone' } }] })
+  const m = await mount(world)
+  const lent = m.win.__KB_RUN_ON__
+  assert.equal(lent.get('s1').workspace, 'Shop')
+  assert.deepEqual(lent.get('s1').machines.map((x) => [x.id, x.name, x.sub, x.usable, x.env === true]), [['env:env_a', 'Website', 'Home · runOnAsleep', true, true], ['env:env_b', 'Nightly', 'Lab · runOnOff', false, true], ['c1', 'Home', 'runOnAsleep', true, false], ['c2', 'Lab', 'runOnOff', false, false]])
+  await m.act(async () => { await lent.save('s1', { id: 'env:env_a', name: 'Website', mode: 'cloud' }) })
+  await m.flush()
+  assert.deepEqual(world.calls.filter((c) => c.method === 'POST').at(-1).body, { computer_id: 'c1', name: 'Home', environment: 'env_a', sessionId: 's1', mode: 'cloud' }, 'the host gets the computer and the environment')
+  assert.deepEqual([lent.get('s1').mode, lent.get('s1').target], ['cloud', { id: 'env:env_a', name: 'Website' }], 'the panel shows the environment, not its computer')
+  m.unmount()
 }
 
 // 7. The host parser: only routing remains (mode + target); inconsistent host answers fall back to local.

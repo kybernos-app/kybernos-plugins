@@ -11,7 +11,7 @@
 //      create is refused (409), a bad name is refused (400) and writes nothing;
 //   2. Projects › Create opens the bundle's dialog (not the native chooser), refuses a bad name, cancels without creating
 //      anything, and "No folder" creates a project whose Details tab says "Private folder";
-//   3. the Devices tab (the old folded Advanced block) holds the phone card and two greyed cards that change nothing;
+//   3. the Devices tab (the old folded Advanced block) holds the phone card, the Execution card and a greyed card that changes nothing;
 //   4. the sidebar "add workspace" button opens the same dialog;
 //   5. the dialog fits a narrow window.
 //
@@ -162,9 +162,10 @@ try {
   check('the Devices tab is listed', (await exists('[data-kb="project-tab-devices"]')) === true)
   await click('[data-kb="project-tab-devices"]')
   await sleep(300)
-  check('it holds the phone card and the two greyed cards', (await exists('[data-kb="kybernos-multi-device-today"]')) === true && (await exists('[data-kb="kybernos-multi-device-exec"]')) === true && (await exists('[data-kb="kybernos-multi-device-devices"]')) === true)
-  check('the preview cards are disabled', (await val(`document.querySelector('[data-kb="kybernos-multi-device-exec"]').getAttribute('aria-disabled')`)) === 'true' && (await val(`document.querySelector('[data-kb="kybernos-multi-device-devices"]').getAttribute('aria-disabled')`)) === 'true')
-  check('nothing in the preview is an enabled control', (await val(`document.querySelectorAll('[data-kb="kybernos-multi-device-exec"] button:not([disabled]), [data-kb="kybernos-multi-device-devices"] button:not([disabled]), [data-kb="kybernos-multi-device-exec"] input, [data-kb="kybernos-multi-device-devices"] input').length`)) === 0)
+  check('it holds the phone card and the two cards', (await exists('[data-kb="kybernos-multi-device-today"]')) === true && (await exists('[data-kb="kybernos-multi-device-exec"]')) === true && (await exists('[data-kb="kybernos-multi-device-devices"]')) === true)
+  check('only the Devices card is a preview', (await val(`document.querySelector('[data-kb="kybernos-multi-device-exec"]').getAttribute('aria-disabled')`)) === null && (await val(`document.querySelector('[data-kb="kybernos-multi-device-devices"]').getAttribute('aria-disabled')`)) === 'true')
+  check('Execution: this computer by default, the cloud closed while the workspace has no environment', (await poll(() => val(`document.querySelector('[data-kb="kybernos-multi-device-exec-mac"]').getAttribute('aria-checked') === 'true'`), 5000)) === true && (await val(`document.querySelector('[data-kb="kybernos-multi-device-exec-cloud"]').disabled`)) === true)
+  check('nothing in the preview is an enabled control', (await val(`document.querySelectorAll('[data-kb="kybernos-multi-device-devices"] button:not([disabled]), [data-kb="kybernos-multi-device-devices"] input').length`)) === 0)
   await val(`document.querySelector('[data-kb="kybernos-multi-device-today"]').scrollIntoView({ block: 'start' })`)
   await sleep(300)
   await shot('04-devices')

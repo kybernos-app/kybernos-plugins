@@ -808,6 +808,8 @@ try {
     '/kybernos-cloud/kaby-journal/cloud',
     // The picture, video and sound models of the composer's panel (creations.mjs).
     '/kybernos-cloud/creations',
+    // When a cloud computer is awake and what it may reach, for the Environment tab of a workspace (computer-settings.mjs).
+    '/kybernos-cloud/computers/settings', '/kybernos-cloud/computers/settings/set',
     // Sharing with Kybernos (lot 8): the person's shares, sending one (checked by the server first), withdrawing it, the community catalogue and its install counter.
     '/kybernos-cloud/sharing', '/kybernos-cloud/sharing/send', '/kybernos-cloud/sharing/withdraw',
     '/kybernos-cloud/sharing/community', '/kybernos-cloud/sharing/community/item', '/kybernos-cloud/sharing/community/installed',
@@ -2931,6 +2933,28 @@ try {
       assert.deepEqual((await hit('/kybernos-cloud/computer/target/set', 'POST', undefined, { computer_id: null, sessionId: SID })).body, { ok: true, target: null, mode: 'local' })
       assert.equal(section.text({ agent: { session: { id: SID } } }), '', 'the choice taken away: the prompt is as before')
       assert.equal(existsSync(join(targetHome, 'kybernos-cloud-computer.json')), false)
+      // The environments of the workspace (lent by kybernos-plugin): the chats that chose nothing take the default when the person turned it on, an environment names its computer, and this machine stays a choice.
+      {
+        const seam = Symbol.for('kybernos.workspaceEnvironments')
+        const ENV = 'env_aaaaaaaaaaaa'
+        const space = { workspaceId: 'w1', title: 'Shop', environments: [{ id: ENV, name: 'Website', computer: { id: COMPUTER_ID, name: 'Home' }, repos: [{ repo: 'north/web', branch: 'main' }], script: 'npm ci' }], default: ENV, cloud: true }
+        const read = async (id) => (await hit('/kybernos-cloud/computer/target?session=' + id, 'GET')).body
+        const set = async (b) => (await hit('/kybernos-cloud/computer/target/set', 'POST', undefined, { sessionId: SID, ...b })).body
+        globalThis[seam] = { version: 1, forSession: (id) => (id === SID ? space : null), briefOf: () => null }
+        try {
+          assert.deepEqual(await read(SID), { ok: true, target: { computer_id: COMPUTER_ID, name: 'Home' }, mode: 'cloud', paid: true, task_model: 'kybernos/doer', environment: ENV, workspace: 'Shop', environments: [{ id: ENV, name: 'Website', computer: { id: COMPUTER_ID, name: 'Home' } }] }, 'the page gets names, not what the environment holds')
+          assert.equal((await read(OTHER_SID)).mode, 'local', 'a chat of another workspace is as before')
+          assert.ok(section.text({ agent: { session: { id: SID } } }).includes('“Website”'))
+          assert.equal((await set({ computer_id: null })).mode, 'local')
+          assert.equal((await read(SID)).mode, 'local', 'this machine, chosen by hand, stays')
+          assert.equal((await set({ computer_id: COMPUTER_ID.replace('3f', '4f'), name: 'x', environment: ENV })).error, 'environnement_inconnu')
+          assert.deepEqual(await set({ computer_id: COMPUTER_ID, name: 'Home', environment: ENV }), { ok: true, target: { computer_id: COMPUTER_ID, name: 'Home' }, mode: 'cloud', environment: ENV })
+          space.environments = []; space.cloud = false
+          assert.equal((await read(SID)).environment, undefined, 'deleted: the computer stays, without it')
+        } finally { delete globalThis[seam] }
+        await set({ computer_id: null })
+        assert.equal(existsSync(join(targetHome, 'kybernos-cloud-computer.json')), false)
+      }
       // The beta is for paid plans (owner, 2026-12-08): a free plan (the trial) and no plan read as not paid; the choice is refused, the tool sends nothing, taking the choice away stays open.
       const savedPlan = spacePlanBody
       try {

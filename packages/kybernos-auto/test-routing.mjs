@@ -719,6 +719,31 @@ console.log('work strategy independent from model selection')
     await enter(heavy, to)
     check('new admission permits ' + to, where(t, to, heavy) === to)
   }
+  // A chat in an environment that holds repositories: ordinary code requests go there; what is private, sensitive or asked to stay does not.
+  {
+    let environment = true
+    const usual = t.ctx.bail
+    t.ctx.bail = (scope, key) => key === 'kybernos/computer-environment' ? () => environment : usual(scope, key)
+    const code = ['Fix the login bug in the repo, it does not open on the phone', 'Corrige le bug du menu dans le code, il ne se ferme pas', 'Refactor the /cart function in this file and add tests']
+    for (const request of code) for (const mode of ['cloud', 'hybrid']) {
+      await enter(request, mode)
+      check('in an environment, code goes there: ' + request + ' / ' + mode, where(t, mode, request) === mode && t.prompt().toLowerCase().includes('execution: ' + mode))
+      check('the text of the environment passes the privacy rules too', where(t, mode, request, 'my IBAN is FR7630006000011234567890189') === 'local' && where(t, mode, request, 'npm ci') === mode)
+      environment = false
+      check('an environment taken away takes its permission: ' + mode, where(t, mode, request) === 'local')
+      await enter(request, mode)
+      check('without one, as before: ' + request + ' / ' + mode, where(t, mode, request) === 'local')
+      environment = true
+    }
+    for (const request of ['Fix the bug in the code, on this Mac only', 'Fix the code that reads the password', 'Fix the code but do not send it to the cloud', 'Corrige le code sans cloud', 'Fix the code in ~/Projects/shop', 'Fix the code yourself', 'Summarise my last three contracts']) {
+      await enter(request, 'cloud')
+      check('stays Home in an environment: ' + request, where(t, 'cloud', request) === 'local')
+    }
+    await enter(code[0], 'local')
+    check('Home stays Home', where(t, 'local', code[0]) === 'local')
+    t.ctx.bail = usual
+    await enter(heavy, 'hybrid')
+  }
   check('a light or sensitive replacement cannot use a heavy hybrid decision', [light, heavy + ' with password', heavy + ' from this repo'].every(x => where(t, 'hybrid', x) === 'local'))
   check('a sibling agent cannot inherit authorization', where({}, 'cloud', heavy) === 'local')
   check('a different heavy job cannot reuse the decision', where(t, 'hybrid', heavy + ' and build another application') === 'local')

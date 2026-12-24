@@ -51,6 +51,7 @@ const SEAM = Symbol.for('kybernos.multiDevice')
   ok('detailsExtras returns an element', extras !== null && typeof extras === 'object' && extras.props.path === '/x/y')
   ok('detailsExtras passes the part on (the folder row, the devices body)', globalThis[SEAM].detailsExtras({ part: 'devices', path: null }).props.part === 'devices' && globalThis[SEAM].detailsExtras({ part: 'folder', path: '/x' }).props.part === 'folder')
   ok('detailsExtras survives odd input', (() => { try { globalThis[SEAM].detailsExtras(null); globalThis[SEAM].detailsExtras({ path: 5 }); return true } catch (e) { return false } })())
+  { const go = () => {}; ok('detailsExtras passes the way to the environments on', globalThis[SEAM].detailsExtras({ part: 'devices', openEnvironments: go }).props.openEnvironments === go && globalThis[SEAM].detailsExtras({ part: 'devices', openEnvironments: 'x' }).props.openEnvironments === null) }
   for (const d of disposers) d()
   ok('disposing removes the seam', globalThis[SEAM] === undefined)
 }
@@ -95,7 +96,7 @@ ok('apply survives a context whose effect throws', (() => { try { plugin.apply({
   ok('the prefix is private', /\.kbmd-/.test(T.CSS) && !/[^a-z]\.(kb|kb8|kbm)-/.test(T.CSS))
   ok('motion respects reduced-motion (none is declared)', !/transition|animation/.test(T.CSS) || /prefers-reduced-motion/.test(T.CSS))
 }
-ok('stable test hooks exist', ['kybernos-multi-device-dialog', 'kybernos-multi-device-name', 'kybernos-multi-device-goal', 'kybernos-multi-device-context', 'kybernos-multi-device-folder', 'kybernos-multi-device-ctx-folder', 'kybernos-multi-device-exec', 'kybernos-multi-device-devices', 'kybernos-multi-device-today'].every((k) => src.includes("'" + k + "'")))
+ok('stable test hooks exist', ['kybernos-multi-device-dialog', 'kybernos-multi-device-name', 'kybernos-multi-device-goal', 'kybernos-multi-device-context', 'kybernos-multi-device-folder', 'kybernos-multi-device-ctx-folder', 'kybernos-multi-device-exec', 'kybernos-multi-device-exec-env', 'kybernos-multi-device-exec-open', 'kybernos-multi-device-devices', 'kybernos-multi-device-today'].every((k) => src.includes("'" + k + "'")))
 ok('no blocking browser dialog', !/\b(alert|confirm|prompt)\(/.test(src))
 
 // ── the name rule is the host's ────────────────────────────────────────────────────────────────────────

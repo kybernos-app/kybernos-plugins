@@ -83,6 +83,17 @@ export function placement (text, sig) {
   return /\b(?:monte carlo|[1-9]\d{5,} (?:iterations|simulations|samples)|rendu 4k|4k render)\b/.test(t) ? 'heavy' : 'remote'
 }
 
+// The chat works in a workspace environment that holds repositories: the person named the code and the computer, so ordinary words of a code request (repo, file, fix, not, a link)
+// no longer keep it Home. What stays Home: planning, solo work, an explicit Home, sensitive fields, credentials, private matter, a path of this machine, and a refusal to send.
+export function codePlacement (text, sig) {
+  const t = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
+  if (planningCommand(t) || soloRequest(t) || explicitlyHome(t)) return 'local'
+  if (sig.sensible || ['medical', 'finance', 'legal'].includes(sig.field)) return 'local'
+  if (/\b(offline|hors ligne|on (?:my|this) (?:mac|pc|computer|machine)|sur (?:mon|ce) (?:mac|pc|ordinateur)|private|prive\w*|confidenti\w*|secret\w*|password\w*|mots? de passe|token\w*|api[_ -]?keys?|credentials?|identifiants?|bearer|ssh|localhost)\b|(?:^|\s)(?:~\/|\/(?:users|home|volumes|private|var|etc|tmp)\/)|\b[a-z]:\\|\.env\b|[\w-]{32,}/.test(t)) return 'local'
+  if (/\b(?:not|never|don['’]t|without|avoid|pas|jamais|sans|evite)\b.{0,40}\b(?:cloud|remote\w*|distant\w*|send|upload\w*|envo\w*|partag\w*|share)\b/.test(t)) return 'local'
+  return 'heavy'
+}
+
 // Match only known names. Neither catalog prose nor arbitrary names enter the context.
 function requestedSkills (profile, text) {
   const t = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -238,8 +249,11 @@ export function workStrategies (restricted = () => false, prefersMax = () => fal
     try { return !!restricted('') } catch { return true }
   }
   const states = new WeakMap()
-  const candidate = (plan, mode) => {
+  // Read at each decision: an environment taken away takes its permission with it.
+  const inEnvironment = (agent) => { try { return agent.ctx.bail(agent.ctx, 'kybernos/computer-environment')?.(agent) === true } catch { return false } }
+  const candidate = (agent, plan, mode) => {
     const kind = plan?.kind
+    if (plan?.environment === true && !inEnvironment(agent)) return 'local'
     if (!kind || kind === 'local' || !['hybrid', 'cloud'].includes(mode) || restricted(plan.mission)) return 'local'
     return mode === 'hybrid' && kind !== 'heavy' ? 'local' : mode
   }
@@ -255,7 +269,7 @@ export function workStrategies (restricted = () => false, prefersMax = () => fal
       const plan = state.plan
       if (!plan) return ''
       let mode = 'local'
-      try { mode = candidate(plan, agent.ctx.bail(agent.ctx, 'kybernos/computer-mode')?.(agent)) } catch { /* No verified choice. */ }
+      try { mode = candidate(agent, plan, agent.ctx.bail(agent.ctx, 'kybernos/computer-mode')?.(agent)) } catch { /* No verified choice. */ }
       const blocked = plan.subscriptionReview && reviewRestricted()
       const result = render(agent, blocked ? { ...plan, reviewBlocked: true } : plan, mode, state.declared)
       if (state.pending) {
@@ -307,9 +321,13 @@ export function workStrategies (restricted = () => false, prefersMax = () => fal
         const parts = messages[0]?.content
         const textOnly = typeof parts === 'string' || (Array.isArray(parts) && parts.every(p => p.type === 'text'))
         const standalone = textOnly && messages.length === 1 && messages[0].source?.kind === 'user' && !restricted(text)
-        const kind = standalone && !homeOnly && !noDelegation && !reviewOnly ? placement(text, sig) : 'local'
+        const movable = standalone && !homeOnly && !noDelegation && !reviewOnly
+        const usual = movable ? placement(text, sig) : 'local'
+        const environment = movable && profile === 'development' && inEnvironment(agent) && codePlacement(text, sig) !== 'local'
+        const kind = environment ? 'heavy' : usual
         const parallel = standalone && !noDelegation && !sig.sensible && !['medical', 'finance', 'legal'].includes(sig.field) && (paired ? preferredReview : namedReview || independentWork(text))
         state.plan = { profile, kind, parallel, subscriptionReview: parallel && namedReview, homeOnly, noDelegation, wanted: requestedSkills(profile, text), mission: kind === 'local' ? undefined : text.trim(), complex: parallel || sig.level === 'expert' || ['development', 'creator', 'automation'].includes(profile) || text.length > 200 }
+        if (environment) state.plan.environment = true
         // A restriction removes permission to launch, never the user's route constraint.
         if (namedReview && !parallel) state.plan.reviewBlocked = true
         if (parallel && preferredReview) state.plan.preferredReview = true
@@ -386,12 +404,14 @@ export function workStrategies (restricted = () => false, prefersMax = () => fal
     summary.state = 'delegated'
   }
   // Dispatch may narrow the admitted route, never replace it between steps.
-  const location = (agent, mode, mission) => {
+  // `own`: what the person wrote in the environment that goes with the mission. The privacy rules read it too.
+  const location = (agent, mode, mission, own = '') => {
     const state = states.get(agent)
     const plan = state?.plan
     if (!mission || mission !== plan?.mission || status(agent)?.location !== mode) return 'local'
     if (!availableNames(agent, state.declared).has('cloud_computer_task')) return 'local'
-    return candidate(plan, mode)
+    if (own && restricted(own)) return 'local'
+    return candidate(agent, plan, mode)
   }
   const reviewRefusal = 'Current review restrictions prevent delegation. Do not dispatch.'
   const checkMax = async (agent, state, limits, args, signal) => {

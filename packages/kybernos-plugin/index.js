@@ -22,6 +22,7 @@ import { createWorkspaceSources } from './workspace-sources.mjs'
 import { createObservationHost } from './goal-observation-host.mjs'
 import { mountWorkspaceDevice } from './workspace-device.mjs'
 import { createWorkspaceContext } from './workspace-context.mjs'
+import { createWorkspaceEnvironments } from './workspace-environments.mjs'
 import { TEAMS_CHUNK_NAME, TEAMS_CHUNK_ORDER, createAgentTeamsPrompt } from './agent-teams-prompt.mjs'
 import { publishTeamsSeam } from './agent-teams-host.mjs'
 import { workspaceHealthRows, requestedWorkspaceId } from './workspace-health.mjs'
@@ -11736,6 +11737,27 @@ function boot(ctx) {
           })
         } catch (e) { console.warn('[kybernos] workspace context not injected: ' + String(e && e.message ? e.message : e)) }
       })
+      // ── Environments of a workspace: how a cloud computer works on it (repositories, variables, script, which context goes along). kybernos-cloud reads them for the chat's
+      //    « Works on » and joins the text to a cloud task, through this seam; without it there is simply no environment. ──
+      const wsEnvironments = createWorkspaceEnvironments({
+        home: dshHomeSync(),
+        instructions: (id) => { const r = wsInstructions.get(id); return r.ok === true ? r.text : '' },
+        notes: (id) => { const r = wsMemory.get(id); return r.ok === true && r.useInChats !== false && Array.isArray(r.notes) ? r.notes.map((n) => n.text) : [] },
+      })
+      const WS_ENVIRONMENTS = Symbol.for('kybernos.workspaceEnvironments')
+      const wsEnvironmentsSeam = Object.freeze({ version: 1, forSession: (sessionId) => wsEnvironments.forSession(sessionId), briefOf: (sessionId, id) => wsEnvironments.briefOf(sessionId, id) })
+      ctx.effect(() => { globalThis[WS_ENVIRONMENTS] = wsEnvironmentsSeam; return () => { if (globalThis[WS_ENVIRONMENTS] === wsEnvironmentsSeam) delete globalThis[WS_ENVIRONMENTS] } }, 'kybernos: workspace environments, lent to the cloud')
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/workspace-environments', handler: async (req, res) => {
+        if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+        if (req.method === 'GET') return sendJson(res, 200, wsEnvironments.get(str(queryOf(req).get('workspaceId'))))
+        if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'GET or POST expected' })
+        // What is written here runs on a cloud computer with the next task: the write needs the signed session too.
+        if (writeRefused(req, res)) return
+        const body = await readJsonBody(req)
+        const b = body !== null && typeof body === 'object' ? body : {}
+        const op = { save: () => wsEnvironments.save(b), remove: () => wsEnvironments.remove(b), choose: () => wsEnvironments.choose(b) }
+        sendJson(res, 200, typeof b.op === 'string' && Object.hasOwn(op, b.op) ? op[b.op]() : { ok: false, error: 'bad-op' })
+      } }), 'kybernos: route workspace-environments')
       // Several Agent Teams in one chat: the ids of the installed teams and the rule of the `kyber-selection` skill (section 6). The chat a person opened gets it;
       // a child session (a sub-agent: `header.parentSession`, as the automation gate reads it) does not, since it never spawns a team.
       const agentTeamsPrompt = createAgentTeamsPrompt()

@@ -59,12 +59,13 @@ import { activeServer, stateFileName, llmBase, publicProfile } from './server-pr
 import { agentsFile, readInstructions, writeInstructions } from './instructions.mjs'
 import { createKybyRoutes, pairingSupport } from './kyby.mjs'
 import { computersOf } from './computers-view.mjs'
+import { createComputerSettings } from './computer-settings.mjs'
 import { createComputerUpdate } from './computer-update.mjs'
 import { createDoorSessions } from './door-sessions.mjs'
 import { createMissionTransfer } from './mission-transfer.mjs'
 import { createCloudTasks } from './cloud-tasks.mjs'
 import { TEAM_ID, cloudRoles, leadLines, missingTeamOf, packTeam, readTeam } from './team-pack.mjs'
-import { createComputerTurn, createComputerAsks, cloudComputerTaskTool, isPaidPlan, sheetFilesFolder, computerChoiceOf, storedComputerChoice, nextComputerChoice, renderComputerPrompt } from './computer-turn.mjs'
+import { createComputerTurn, createComputerAsks, cloudComputerTaskTool, isPaidPlan, sheetFilesFolder, computerChoiceOf, storedComputerChoice, nextComputerChoice, choiceInWorkspace, renderComputerPrompt } from './computer-turn.mjs'
 import { stopTurn } from './turn-stop.mjs'
 import { createPublish } from './computers-publish.mjs'
 import { createOutboundApprovals } from './outbound-approvals.mjs'
@@ -5287,7 +5288,7 @@ const mountMemoryPrompt = (ctx) => {
     { name: 'kybernos:memory', order: MEMORY_INJECT_ORDER, text: (agent) => renderMemoryPrompt(readStateForSpace(), { sessionId: sessionIdOfAgent(agent) }) },
     { name: TEAM_CHUNK_NAME, order: TEAM_CHUNK_ORDER, text: (agent) => renderTeamPrompt(readState(), sessionIdOfAgent(agent)) },
     // Where the person wants this work done (the composer's cloud computer choice); empty while none is chosen. Just after E2B's chunk (8700).
-    { name: 'kybernos:cloud-computer-target', order: 8710, text: (agent) => renderComputerPrompt(currentComputerChoice(targetSessionOfAgent(agent)), goalAutopilotOf(agent, ctx)) },
+    { name: 'kybernos:cloud-computer-target', order: 8710, text: (agent) => { const id = targetSessionOfAgent(agent); return renderComputerPrompt(currentComputerChoice(id), goalAutopilotOf(agent, ctx), currentEnvironment(id)) } },
   ])
   // The human's message of each turn, to pick the memories that match it (see « The memories that matter »). Kept in a team space too: it writes nothing,
   // and the team lessons block ranks its lessons with the same word.
@@ -5308,6 +5309,8 @@ const refreshCaches = (force) => {
 
 const mountComputerTaskTool = (ctx) => {
   ctx.on?.('kybernos/computer-mode', () => agent => currentComputerChoice(targetSessionOfAgent(agent)).mode)
+  // True when the chat works in an environment that holds repositories: the person named the code and the computer (kybernos-auto, work-strategy.mjs).
+  ctx.on?.('kybernos/computer-environment', () => agent => (currentEnvironment(targetSessionOfAgent(agent))?.repos.length ?? 0) > 0)
   ctx.inject(['tools'], (scope) => { scope.tools.register(cloudComputerTaskTool(computerTurn, TEXT_RESULT)) })
   // The working folder is asked for apart: an engine without the service still gets the tool, and a mission then sends no file (it says so).
   try { ctx.inject(['workingDirectory'], (scope) => { try { const wd = typeof scope.get === 'function' ? scope.get('workingDirectory') : scope.workingDirectory; if (wd !== undefined && wd !== null && typeof wd.ensure === 'function') computerWorkingDir = wd } catch (e) { /* no folder: no files */ } }) } catch (e) { /* no folder: no files */ }
@@ -7048,6 +7051,8 @@ const computersRoute = async () => {
   return body
 }
 
+const computerSettings = createComputerSettings({ readState, isConnected, apiCall, changed: () => { computersAnswer.body = null } })
+
 // Publishing an automation to one of those computers, and reading how it went (computers-publish.mjs): the page sends the definition, the platform keeps it
 // encrypted until the computer fetches it, nothing of it is kept or logged here.
 const computersPublish = createPublish({ readState, isConnected, apiCall, installTeam: (input) => computerTurn.installTeam(input) })
@@ -7080,6 +7085,8 @@ const readComputerTargets = () => {
         if (!TARGET_SESSION_RE.test(key)) continue
         const stored = storedComputerChoice(value)
         if (Object.keys(stored).length > 0) sessions[key] = stored
+        // This machine, chosen by hand in a workspace whose chats work in the cloud.
+        else if (value !== null && typeof value === 'object' && value.mode === 'local') sessions[key] = { mode: 'local' }
       }
     }
   } catch (e) { sessions = {} }
@@ -7100,10 +7107,20 @@ const saveComputerTargets = (sessions) => {
   writeFileSync(file, JSON.stringify({ version: 2, sessions: kept }), { mode: 0o600 })
   computerTargetCache = { file, sessions: kept }
 }
+/** The environments of a chat's workspace (kybernos-plugin, workspace-environments.mjs), or null: no such plugin, no environment. */
+const workspaceEnvironments = () => { const s = globalThis[Symbol.for('kybernos.workspaceEnvironments')]; return s !== null && typeof s === 'object' && s.version === 1 ? s : null }
+const environmentsOf = (sessionId) => { try { return workspaceEnvironments()?.forSession(sessionId) ?? null } catch (e) { return null } }
 const currentComputerChoice = (sessionId) => {
   if (typeof sessionId !== 'string' || !TARGET_SESSION_RE.test(sessionId)) return computerChoiceOf(null)
   const sessions = readComputerTargets()
-  return computerChoiceOf(Object.prototype.hasOwnProperty.call(sessions, sessionId) ? sessions[sessionId] : null)
+  return choiceInWorkspace(Object.prototype.hasOwnProperty.call(sessions, sessionId) ? sessions[sessionId] : null, environmentsOf(sessionId))
+}
+/** The environment a chat works in (`environments` of its workspace), or null. */
+const currentEnvironment = (sessionId) => { const id = currentComputerChoice(sessionId).environment; return id === undefined ? null : environmentsOf(sessionId)?.environments.find((e) => e.id === id) ?? null }
+const computerTurnEnvironment = (exec) => {
+  const sessionId = targetSessionOfExec(exec)
+  const env = currentEnvironment(sessionId)
+  return env === null ? null : workspaceEnvironments()?.briefOf(sessionId, env.id) ?? null
 }
 const currentComputerTarget = (sessionId) => currentComputerChoice(sessionId).target
 /** The chat id behind an agent (a sub-agent belongs to its parent's chat): the key both a choice and a mission use. */
@@ -7138,10 +7155,17 @@ const computerPlanPaid = async () => {
 /** Forgets the kept answer (the tests change the plan between two reads). */
 computerPlanPaid.forget = () => { computerPlanCache = { at: 0, token: '', value: null } }
 const computerTargetRoute = async (req) => {
-  const choice = currentComputerChoice(queryOf(req).get('session') || '')
+  const sessionId = queryOf(req).get('session') || ''
+  const choice = currentComputerChoice(sessionId)
+  const space = environmentsOf(sessionId)
   // What a task runs with there when the chat's own model cannot follow: the composer's panel says it.
   const usual = computerTaskModel()
-  return { ok: true, target: choice.target, mode: choice.mode, paid: await computerPlanPaid(), ...(usual !== null ? { task_model: usual } : {}) }
+  return {
+    ok: true, target: choice.target, mode: choice.mode, paid: await computerPlanPaid(), ...(usual !== null ? { task_model: usual } : {}),
+    ...(choice.environment !== undefined ? { environment: choice.environment } : {}),
+    // The names only: what an environment holds stays on the page that edits it.
+    ...(space !== null ? { workspace: space.title, environments: space.environments.map((e) => ({ id: e.id, name: e.name, computer: e.computer })) } : {}),
+  }
 }
 /** `{ computer_id, name, mode }` sets this chat's routing choice; autopilot is not an API field and any stale `autopilot` in a body or file is ignored.
  *  Legacy `{ computer_id, name }` still chooses cloud delegation, `{ computer_id: null }` goes back to local. The server decides later whether the person may use a
@@ -7153,14 +7177,18 @@ const computerTargetSet = async (req, body) => {
   try {
     const next = nextComputerChoice(currentComputerChoice(sessionId), raw)
     if (next.ok !== true) return { ok: false, error: next.error }
+    const space = environmentsOf(sessionId)
+    // An environment names its computer: the page cannot pair it with another one.
+    if (next.choice.environment !== undefined && space?.environments.find((e) => e.id === next.choice.environment)?.computer.id !== next.choice.target.computer_id) return { ok: false, error: 'environnement_inconnu' }
     if (next.requiresPaid && (await computerPlanPaid()) === false) return { ok: false, error: 'abonnement_requis' }
     const sessions = readComputerTargets()
     const stored = storedComputerChoice(next.choice)
     const updated = { ...sessions }
-    if (Object.keys(stored).length === 0) delete updated[sessionId]
+    if (Object.keys(stored).length === 0 && space?.cloud === true) updated[sessionId] = { mode: 'local' }
+    else if (Object.keys(stored).length === 0) delete updated[sessionId]
     else updated[sessionId] = stored
     saveComputerTargets(updated)
-    return { ok: true, target: next.choice.target, mode: next.choice.mode }
+    return { ok: true, target: next.choice.target, mode: next.choice.mode, ...(next.choice.environment !== undefined ? { environment: next.choice.environment } : {}) }
   } catch (e) { return { ok: false, error: 'ecriture_impossible' } }
 }
 /** The model a task handed to a cloud computer runs with: the server asks for one when Kaby's crew names none. The composer's panel says « Subtasks: same as Kaby »: the chat's own model then,
@@ -7353,14 +7381,15 @@ const computerTurn = createComputerTurn({
   apiCall,
   token: computerTurnToken,
   target: computerTurnTarget,
+  environment: computerTurnEnvironment,
   mode: (exec) => currentComputerChoice(targetSessionOfExec(exec)).mode,
   // The explicit team sheet is not a model tool call. An absent routing plugin keeps the original contract.
-  allowed: (exec, mode, mission, extras) => {
+  allowed: (exec, mode, mission, extras, own) => {
     if (!exec) return true
     if (privateAllOn()) return false
     if (typeof hostCtx?.bail !== 'function') return true
     const policy = hostCtx.bail(exec.agent?.ctx || hostCtx, 'kybernos/work-location')
-    return policy === undefined || (!extras && typeof policy === 'function' && policy(exec.agent, mode, mission) === mode)
+    return policy === undefined || (!extras && typeof policy === 'function' && policy(exec.agent, mode, mission, own) === mode)
   },
   sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
   now: () => Date.now(),
@@ -7476,6 +7505,8 @@ const ROUTES = [
   { path: '/kybernos-cloud/tasks/stop', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 256, run: (req, body) => cloudTasks.stop(body) },
   { path: '/kybernos-cloud/tasks/dismiss', method: 'POST', guarded: true, strict: true, session: true, run: () => cloudTasks.dismiss() },
   { path: '/kybernos-cloud/computers', method: 'GET', guarded: true, run: computersRoute },
+  { path: '/kybernos-cloud/computers/settings', method: 'GET', guarded: true, run: (req) => computerSettings.get(queryOf(req).get('id')) },
+  { path: '/kybernos-cloud/computers/settings/set', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 8000, run: (req, body) => computerSettings.set(body) },
   // Sends (or takes away) automations on a computer: it writes on the person's behalf, so same origin strictly AND DSH's signed browser session.
   { path: '/kybernos-cloud/computers/publish', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 100000, run: (req, body) => computersPublish.publish(body) },
   { path: '/kybernos-cloud/computers/tasks', method: 'GET', guarded: true, run: (req) => computersPublish.states(queryOf(req)) },

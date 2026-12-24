@@ -7061,6 +7061,9 @@ ${PADLOCK_CSS}
           const [list, setList] = React.useState(null)
           const [target, setTarget] = React.useState(null)
           const [mode, setMode] = React.useState('local')
+          // The environments of the chat's workspace (names and computers) and the one this chat works in, '' for none.
+          const [envs, setEnvs] = React.useState({ title: '', list: [] })
+          const [env, setEnv] = React.useState('')
           const [paid, setPaid] = React.useState(null)
           const [loaded, setLoaded] = React.useState(false)
           const [error, setError] = React.useState(null)
@@ -7076,6 +7079,7 @@ ${PADLOCK_CSS}
             const next = runOnStateOf(res)
             setTarget(next.target)
             setMode(next.mode)
+            setEnv(res !== null && typeof res === 'object' && typeof res.environment === 'string' && next.target !== null ? res.environment : '')
             if (res !== null && typeof res.paid === 'boolean') setPaid(res.paid)
           }
           React.useEffect(() => {
@@ -7091,6 +7095,7 @@ ${PADLOCK_CSS}
               if (alive === true && writeSeq.current === seq && writingRef.current !== true && g !== null && g.ok === true) {
                 applyState(g)
                 setPaid(g.paid === true ? true : (g.paid === false ? false : null))
+                setEnvs({ title: String(g.workspace || ''), list: (Array.isArray(g.environments) ? g.environments : []).filter((e) => e !== null && typeof e === 'object' && typeof e.id === 'string' && e.computer !== null && typeof e.computer === 'object') })
                 setTaskModel(typeof g.task_model === 'string' ? g.task_model : '')
                 setLoaded(true)
               }
@@ -7110,6 +7115,7 @@ ${PADLOCK_CSS}
             writingRef.current = true
             setTarget(null)
             setMode('local')
+            setEnv('')
             void runOnCall('/kybernos-cloud/computer/target/set', 'POST', { computer_id: null, name: '', sessionId, mode: 'local' })
               .then((set) => { if (set !== null && set.ok === true) applyState(set) })
               .finally(() => { writingRef.current = false })
@@ -7118,15 +7124,16 @@ ${PADLOCK_CSS}
           const lent = window.__KB_ENV_SELECTOR__ !== true && sessionId !== '' && loaded === true
           React.useEffect(() => {
             if (lent !== true) { if (runOnShared.delete(sessionId) === true) tellRunOn(); return }
-            runOnShared.set(sessionId, {
-              paid, mode, target, taskModel, save: (next) => saveRef.current(next),
-              machines: (Array.isArray(list) ? list : []).map((c) => {
-                const key = RUNON_SUB[c.state] !== undefined ? c.state : 'off'
-                return { id: c.id, name: c.name === '' ? 'Cloud Computer' : c.name, sub: t(paid === true ? RUNON_SUB[key] : 'runOnPaidOnly'), usable: paid === true && key !== 'off' && key !== 'waking' }
-              }),
+            const rows = (Array.isArray(list) ? list : []).map((c) => {
+              const key = RUNON_SUB[c.state] !== undefined ? c.state : 'off'
+              return { id: c.id, name: c.name === '' ? 'Cloud Computer' : c.name, sub: t(paid === true ? RUNON_SUB[key] : 'runOnPaidOnly'), usable: paid === true && key !== 'off' && key !== 'waking' }
             })
+            // An environment is one more place, named `env:<id>`, that is as usable as its computer. One whose computer is gone is not offered.
+            const places = envs.list.flatMap((e) => { const on = rows.find((r) => r.id === e.computer.id); return on === undefined ? [] : [{ id: 'env:' + e.id, name: String(e.name || ''), sub: on.name + ' · ' + on.sub, usable: on.usable, env: true }] })
+            const at = env !== '' ? places.find((p) => p.id === 'env:' + env) : undefined
+            runOnShared.set(sessionId, { paid, mode, target: at === undefined ? target : { id: at.id, name: at.name }, taskModel, workspace: envs.title, save: (next) => saveRef.current(next), machines: places.concat(rows) })
             tellRunOn()
-          }, [lent, list, target, mode, paid, taskModel, sessionId])
+          }, [lent, list, target, mode, paid, taskModel, envs, env, sessionId])
           const saveRef = React.useRef(null)
           React.useEffect(() => {
             if (open !== true) return
@@ -7189,7 +7196,10 @@ ${PADLOCK_CSS}
               return sayError(set)
             } finally { writingRef.current = false; setBusy(false) }
           }
-          saveRef.current = (next) => save({ computer_id: next.id, name: next.name, sessionId, mode: next.mode })
+          saveRef.current = (next) => {
+            const place = typeof next.id === 'string' && next.id.indexOf('env:') === 0 ? envs.list.find((e) => 'env:' + e.id === next.id) : undefined
+            return save(place === undefined ? { computer_id: next.id, name: next.name, sessionId, mode: next.mode } : { computer_id: place.computer.id, name: String(place.computer.name || ''), environment: place.id, sessionId, mode: next.mode })
+          }
           const pickMode = (nextMode) => {
             if (busy === true || nextMode === mode) return
             if (nextMode === 'local') { void save({ computer_id: null, name: '', sessionId, mode: 'local' }); return }

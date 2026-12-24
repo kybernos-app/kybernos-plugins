@@ -2531,7 +2531,11 @@
         const sent = how === 'Local' ? 'local' : 'cloud:' + placeName(place.tasks)
         return h('div', { className: 'place', role: 'dialog', 'aria-label': t('runOnTitle'), 'data-kb': 'model-seat-place-menu' },
           h('h4', null, role === 'tasks' ? say(['Où tournent les sous-tâches ?', 'Where do the subtasks run?']) : t('runOnWhere')),
-          h('div', { role: 'radiogroup', 'aria-label': t('runOnTitle') }, row('mac', macName, t('runOnModeLocalSub'), true), run.machines.map(m => row(m.id, m.name, m.sub, m.usable))),
+          h('div', { role: 'radiogroup', 'aria-label': t('runOnTitle') }, row('mac', macName, t('runOnModeLocalSub'), true),
+            run.machines.map((m, i, all) => h(React.Fragment, { key: m.id },
+              // The environments of the chat's workspace come first, under their own heading (no heading while there is none).
+              all[0].env === true && (i === 0 || all[i - 1].env !== m.env) ? h('h4', { 'data-kb': 'model-seat-place-group' }, m.env === true ? say(['Environnements', 'Environments']) + (run.workspace ? ' · ' + run.workspace : '') : say(['Ordinateurs seuls', 'Computers alone'])) : null,
+              row(m.id, m.name, m.sub, m.usable)))),
           run.machines.length > 0 ? null : h('p', { className: 'goalh' }, t('runOnNoMachine')),
           h('div', { className: 'ex' }, h('span', null, h('b', null, t('runOnMode' + how) + ': '), fill(t('runOn' + how + 'Plain'))), h('span', null, h('b', null, t('runOnExample') + ' '), fill(t('runOn' + how + 'Example')))),
           h('hr'),

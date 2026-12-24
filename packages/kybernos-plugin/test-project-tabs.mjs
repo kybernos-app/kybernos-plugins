@@ -39,7 +39,7 @@ assert.equal(play(false, true)('Insight'), false)
 ok('each flag brings its own tab back')
 
 assert.ok(client.includes("kbt('kbui.instructions'), memoryTab, kbt('kbui.documents')"))
-assert.ok(client.includes("kbt('kbui.connecteurs'), 'Sources', kbe('Vault', 'Coffre'), kbt('kbui.devices'), kbt('kbui.budget'), kbt('kbui.insight'), kbt('kbui.dangerzone')]"))
+assert.ok(client.includes("kbt('kbui.connecteurs'), 'Sources', kbe('Vault', 'Coffre'), kbt('kbui.devices'), environmentTab, kbt('kbui.budget'), kbt('kbui.insight'), kbt('kbui.dangerzone')]"))
 assert.ok(client.includes("allTabs.filter((t) => kbProjectTabHidden(t) === false && (t !== kbt('kbui.devices') || kbMdExtras('devices', ws) !== null))"))
 assert.ok(client.includes("h(KbWorkspaceMemory, { key: ws.workspaceId") && client.includes("h(KbWorkspaceSources, { key: ws.workspaceId"))
 assert.ok(client.includes("s.projectTab.length > 0 && kbProjectTabHidden(s.projectTab) === false ? s.projectTab : 'Threads'"))
@@ -62,11 +62,28 @@ const danger = between("if (tab === kbt('kbui.dangerzone')) {", "if (tab === kbt
 assert.ok(danger.includes("className: 'kbpd-danger'") && danger.includes("'data-kb': 'ws-archive-zone'") && danger.includes("'data-kb': 'ws-danger-zone'"))
 assert.ok(danger.includes('wsDelete()') && danger.includes('wsSetArchived('))
 ok('the Danger zone tab (lot 4) holds the separated Archive and Delete blocks')
-assert.ok(client.includes("if (tab === kbt('kbui.devices')) return kbMdExtras('devices', ws)"))
-assert.ok(client.includes("(tab === 'Sources' || tab === memoryTab || (tab === kbt('kbui.objectifs') && !projData?.goals?.length) || tab === kbt('kbui.budget') || tab === kbt('kbui.details') || tab === kbt('kbui.devices') || tab === kbt('kbui.dangerzone') || tab === kbe('Vault', 'Coffre')) ? null : h('div', { className: 'kb8-search' }"))
+assert.ok(client.includes("if (tab === kbt('kbui.devices')) return kbMdExtras('devices', ws, () => chooseTab(environmentTab))"))
+assert.ok(client.includes("(tab === 'Sources' || tab === memoryTab || (tab === kbt('kbui.objectifs') && !projData?.goals?.length) || tab === kbt('kbui.budget') || tab === kbt('kbui.details') || tab === kbt('kbui.devices') || tab === environmentTab || tab === kbt('kbui.dangerzone') || tab === kbe('Vault', 'Coffre')) ? null : h('div', { className: 'kb8-search' }"))
 ok('the Devices tab shows the satellite\'s body and has no search box')
 assert.ok(/\(tab === kbt\('kbui\.details'\)\s*\? h\('div', \{ className: 'kbpd-save', 'data-kb': 'project-save' \}/.test(client))
 ok('Auto-save and Save now sit in the page header, on the Details tab')
+{
+  // The Environment tab: each tab has its icon, and what the page tells a cloud computer on Save is only what changed.
+  const line = (name) => { const i = client.indexOf('const ' + name + ' = ['); return client.slice(i, client.indexOf('\n', i)) }
+  assert.equal(line('allTabs').split(', ').length - (line('allTabs').match(/kbe\([^)]*\)/g) || []).length, line('tabIcons').split(', ').length, 'one icon per tab')
+  assert.ok(client.includes('if (tab === environmentTab) return h(KbWorkspaceEnvironments, { key: ws.workspaceId'))
+  const ctx = {}
+  vm.createContext(ctx)
+  vm.runInContext(between('const kbEnvReaches = ', 'const kbEnvJson = ') + '\nthis.x = { kbEnvReaches, kbEnvComputerChange }', ctx)
+  const same = (a, b, why) => assert.equal(JSON.stringify(a), JSON.stringify(b), why)
+  const now = { mode: 'sleep', network: { mode: 'list', allow: ['b.com', 'a.com'] } }
+  same(ctx.x.kbEnvComputerChange(now, { mode: 'sleep', network: { mode: 'list', allow: ['a.com', 'b.com'] } }), {}, 'the order of the sites is no change')
+  same(ctx.x.kbEnvComputerChange(now, { mode: 'always', network: now.network }), { mode: 'always' })
+  same(ctx.x.kbEnvComputerChange(now, { mode: 'sleep', network: { mode: 'public', allow: ['a.com'] } }), { network: { mode: 'public', allow: [] } })
+  same(ctx.x.kbEnvComputerChange(null, null), {}, 'settings that were not read are never written')
+  same([ctx.x.kbEnvReaches(null, 'a.com'), ctx.x.kbEnvReaches(now.network, 'a.com'), ctx.x.kbEnvReaches(now.network, 'c.com'), ctx.x.kbEnvReaches({ mode: 'public', allow: [] }, 'c.com'), ctx.x.kbEnvReaches({ mode: 'closed', allow: ['a.com'] }, 'a.com')], [null, true, false, true, false])
+  ok('the Environment tab sits after Devices, and tells a computer only what changed')
+}
 for (const css of ['.kbpd-card{', '.kbpd-lh{', '.kbpd-danger{', '.kbpd-save{']) assert.ok(client.includes(css), css)
 assert.ok(/\.kbpd-card\{[^}]*padding:16px;display:flex;flex-direction:column;gap:11px\}/.test(client), 'the card has the padding and the rhythm of the Agent Team card')
 ok('the styles are there')

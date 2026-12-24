@@ -91,6 +91,8 @@ const refusal = (res) => {
  * `sleep(ms)`, `now()` → ms, `turnId()` → a fresh id matching `[A-Za-z0-9_-]{8,64}`, `model(exec)` → the model route the task runs with (the server asks for one when Kaby's crew names none), or null,
  * `asksWaiting()` → (a promise of) how many questions the chosen computer has put to the person (said in the « still working » hint), optional,
  * `autopilot(exec)` → whether this exact agent has an active and armed native Goal; its bounded instructions then travel inside the same mission, optional,
+ * `environment(exec)` → `{ id, name, text, own }` or null: the workspace's environment this chat works in; its text goes with the mission, `own` (what the person wrote in it) passes the
+ * same rule as the mission before anything leaves this machine, optional,
  * `paid()` → (a promise of) true / false / null, whether the account's plan opens this beta (isPaidPlan). The server does not refuse a free plan by itself (its feature `hosted_runs`
  * is in every plan until an owner publishes one without it), so this check is the gate, and anything but `true` sends nothing. Absent: no check (the unit tests of the dispatch).
  */
@@ -165,9 +167,11 @@ export function createComputerTurn(deps) {
         if (typeof computer !== 'string' || !UUID.test(computer)) return { ok: false, error: 'aucun_ordinateur_choisi', hint: 'No cloud computer is chosen: the person picks one in the composer\'s menu.' }
         if (!['hybrid', 'cloud'].includes(initialMode)) throw changed
         let extras = !!(input.context || input.files?.length || input.team)
-        const allowed = () => !deps.allowed || deps.allowed(exec, initialMode, mission, extras) === true
+        // Read once: what the person allowed is what is sent, even if the environment is edited while the mission is prepared.
+        const env = typeof deps.environment === 'function' ? deps.environment(targetExec) : null
+        const allowed = (own = env === null ? '' : env.own) => !deps.allowed || deps.allowed(exec, initialMode, mission, extras, own) === true
         const local = { ok: false, error: 'home_required', hint: 'Keep this request on Home. Do not retry remotely or strip context to bypass the restriction.' }
-        if (!allowed()) return local
+        if (!allowed()) return env !== null && env.own !== '' && allowed('') ? { ...local, hint: 'Keep this request on Home. Something written in the environment “' + env.name + '” (its variables, script, or the instructions and notes that go with it) matches the user\'s privacy rules, which keep it on this computer. Say so, and that it is changed in the Environment tab of the workspace.' } : local
         // Freeze the route before the first await: plan lookup may outlive a model change.
         const model = selectedModel(exec)
         if (typeof deps.paid === 'function') {
@@ -237,7 +241,8 @@ export function createComputerTurn(deps) {
             sentIds = sentIds.concat(up.ids)
           }
         }
-        const body = context === '' ? mission : mission + '\n\nWhat the person\'s chat already settled (for context):\n' + context
+        const settled = context === '' ? mission : mission + '\n\nWhat the person\'s chat already settled (for context):\n' + context
+        const body = env === null ? settled : settled + '\n\n' + env.text
         let autopilot = false
         if (typeof deps.autopilot === 'function') {
           try { autopilot = (await deps.autopilot(exec)) === true } catch (e) { autopilot = false }
@@ -460,6 +465,7 @@ const withFiles = (out, sent, left, back, failed = 0) => {
 }
 
 /** The cloud computer the person chose, as the file keeps it: `{ computer_id, name }` or null. Anything else on disk reads as no choice. */
+const ENVIRONMENT_ID = /^env_[a-z0-9]{12}$/
 export const targetOf = (raw) => {
   if (raw === null || raw === undefined || typeof raw !== 'object' || typeof raw.computer_id !== 'string' || !UUID.test(raw.computer_id)) return null
   const name = typeof raw.name === 'string' ? Array.from(raw.name).map((c) => { const n = c.charCodeAt(0); return n < 32 || n === 0x2028 || n === 0x2029 ? ' ' : c }).join('').replace(/ +/g, ' ').trim().slice(0, 60) : ''
@@ -475,10 +481,11 @@ export const computerChoiceOf = (raw) => {
   if (raw === null || raw === undefined || typeof raw !== 'object' || Array.isArray(raw)) return empty
   if (raw.mode !== undefined && raw.mode !== 'hybrid' && raw.mode !== 'cloud') return empty
   const direct = targetOf(raw)
+  const environment = typeof raw.environment === 'string' && ENVIRONMENT_ID.test(raw.environment) ? { environment: raw.environment } : {}
   const nested = direct === null && raw.target !== null && typeof raw.target === 'object' && !Array.isArray(raw.target) ? targetOf(raw.target) : null
   const target = direct !== null ? direct : nested
   if (target === null) return { target: null, mode: 'local' }
-  return { target, mode: raw.mode === 'hybrid' ? 'hybrid' : 'cloud' }
+  return { target, mode: raw.mode === 'hybrid' ? 'hybrid' : 'cloud', ...environment }
 }
 
 /** What goes on disk for a choice: the legacy shape for plain cloud mode / local, plus only what differs. */
@@ -489,6 +496,7 @@ export const storedComputerChoice = (choice) => {
     out.computer_id = c.target.computer_id
     out.name = c.target.name
     if (c.mode === 'hybrid') out.mode = 'hybrid'
+    if (c.environment !== undefined) out.environment = c.environment
   }
   return out
 }
@@ -508,6 +516,7 @@ export const nextComputerChoice = (current, raw) => {
   const modeGiven = hasMode ? raw.mode : null
   let target = now.target
   let mode = now.mode
+  let environment = now.environment
   let choosesRemote = false
   if (hasComputer) {
     if (raw.computer_id === null) {
@@ -523,6 +532,8 @@ export const nextComputerChoice = (current, raw) => {
       } else {
         target = picked
         mode = hasMode ? modeGiven : 'cloud'
+        // Another computer named without an environment leaves the one the chat had.
+        environment = computerChoiceOf({ ...picked, environment: raw.environment }).environment
         choosesRemote = true
       }
     }
@@ -538,11 +549,39 @@ export const nextComputerChoice = (current, raw) => {
   }
   if (mode === 'local') target = null
   else if (target === null) return { ok: false, error: 'ordinateur_requis' }
-  return { ok: true, choice: { target, mode }, requiresPaid: choosesRemote }
+  return { ok: true, choice: { target, mode, ...(mode !== 'local' && environment !== undefined ? { environment } : {}) }, requiresPaid: choosesRemote }
+}
+
+/**
+ * The choice a chat works with, once its workspace's environments are read (`space`: what `forSession` of the seam answers, or null; `stored`: the chat's own entry, or undefined).
+ * An environment names its computer: the chat follows it when the person changes it. One that is gone leaves the computer the chat had, without an environment. A chat that chose
+ * nothing takes the workspace's default when the person turned it on; one that chose this machine keeps it. Pure.
+ */
+export const choiceInWorkspace = (stored, space) => {
+  const list = space !== null && space !== undefined && Array.isArray(space.environments) ? space.environments : []
+  const by = (id) => list.find((e) => e.id === id)
+  const of = (env, mode) => computerChoiceOf({ computer_id: env.computer.id, name: env.computer.name, environment: env.id, ...(mode === 'hybrid' ? { mode } : {}) })
+  if (stored === undefined || stored === null) {
+    const first = space !== null && space !== undefined && space.cloud === true ? by(space.default) : undefined
+    return first === undefined ? computerChoiceOf(null) : of(first, 'cloud')
+  }
+  const own = computerChoiceOf(stored)
+  if (own.environment === undefined) return own
+  const env = by(own.environment)
+  return env === undefined ? { target: own.target, mode: own.mode } : of(env, own.mode)
+}
+
+/** What the agent is told of the environment: the computer gets it with every mission, so the mission does not repeat it. */
+const environmentLines = (env) => {
+  if (env === null || env === undefined) return []
+  const plain = (s) => String(s).replace(/\s+/g, ' ').replace(/\{\{/g, '{').slice(0, 200)
+  const code = env.repos.length > 0 ? ' It gets the code itself: ' + env.repos.map((r) => plain(r.repo) + (r.branch !== '' ? ' from ' + plain(r.branch) : '')).join(', ') + '.' : ''
+  return ['It works in the environment “' + plain(env.name) + '” of this workspace.' + code + ' The environment (code, variables, setup, instructions of the workspace) goes with every mission by itself:',
+    'do not repeat it, and do not send files the code already holds. Report the branch it worked on. The merge is the user\'s decision.']
 }
 
 /** The prompt section: where and how the person wants their work done. Empty while no cloud computer is chosen and autopilot is off. */
-export const renderTargetPrompt = (target, mode = 'cloud') => {
+export const renderTargetPrompt = (target, mode = 'cloud', env = null) => {
   if (target === null || target === undefined) return ''
   if (mode === 'local') return ''
   const label = target.name !== '' ? '“' + target.name + '”' : 'their cloud computer'
@@ -554,6 +593,7 @@ export const renderTargetPrompt = (target, mode = 'cloud') => {
       '(one complete, self-contained mission: the goal, the context it needs, what to return). Keep light work local and check its answer before using it.',
       'If the tool says the computer is still working, tell the user where its answer will show (the tool says it) and do not send that task again; another task may be sent meanwhile.',
       'If it says a budget is used up, say so and stop: do not retry or work around it.',
+      ...environmentLines(env),
     ].join('\n')
   }
   return [
@@ -564,13 +604,14 @@ export const renderTargetPrompt = (target, mode = 'cloud') => {
     'Do not tell the user they can close this Mac until the cloud task is confirmed accepted; if acceptance is not confirmed, say to keep it awake.',
     'If the tool says the computer is still working, tell the user where its answer will show (the tool says it) and do not send that task again; another task may be sent meanwhile.',
     'If it says a budget is used up, say so and stop: do not retry or work around it.',
+    ...environmentLines(env),
   ].join('\n')
 }
 
 /** The complete prompt block for one chat's choice: mode instructions, then the bounded autopilot block only for an active, armed native Goal. */
-export const renderComputerPrompt = (choice, autopilot = false) => {
+export const renderComputerPrompt = (choice, autopilot = false, env = null) => {
   const c = computerChoiceOf(choice)
-  const where = c.mode === 'local' ? '' : renderTargetPrompt(c.target, c.mode)
+  const where = c.mode === 'local' ? '' : renderTargetPrompt(c.target, c.mode, env)
   return [where, autopilot === true ? AUTOPILOT_PROMPT : ''].filter((part) => part !== '').join('\n\n')
 }
 

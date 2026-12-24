@@ -26,6 +26,7 @@
     { "file": "14g-goal-media-review.js", "from": "// ── Goal media review" },
     { "file": "14h-goal-follow-stream.js", "from": "// ── Goal follow stream" },
     { "file": "14i-goal-follow.js", "from": "// ── Goal follow review" },
+    { "file": "14j-workspace-environment.js", "from": "// ── Workspace environments panel" },
     { "file": "15-deliverables-renderers.js", "from": "// ── typage des livrables ──" },
     { "file": "16-miniapp-runtime.js", "from": "// ── Runtime MiniApp générique" },
     { "file": "17-automations-page.js", "from": "// ── Page Tâches planifiées" },
