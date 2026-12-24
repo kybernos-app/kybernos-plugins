@@ -772,6 +772,51 @@ console.log('the routes')
     routes[path.split('?')[0]](req, res)
   })
   check('the page, the settings, Try it and the composer each have a route', ['/kybernos-auto/routing', '/kybernos-auto/routing/settings', '/kybernos-auto/routing/try', '/kybernos-auto/routing/session'].every((p) => typeof routes[p] === 'function'))
+  {
+    const live = routing({ reg: { routingAuto: false, routingDecider: 'rules' } })
+    const handlers = {}
+    monterRoutesRoutage({ register: r => { handlers[r.path] = r.handler } }, { chat: live.chat, fichiers }, { home })
+    const controller = new AbortController()
+    const run = async (id, turn, text, cloud, kind = 'enter') => {
+      const a = fakeAgent(id, DEFAULT)
+      a.status = 'running'
+      a.session.id = id
+      a.ctx = { get: () => ({ getAll: () => cloud ? [{ name: 'cloud_computer_task' }] : [] }), bail: () => () => 'cloud' }
+      const refresh = () => live.chat.workContext.text({ scope: a, agent: a })
+      refresh()
+      const messages = [{ ...msg(text), source: { kind: 'user' } }]
+      await live.chat.onPreStep({ agent: a, turn, step: 1, signal: controller.signal, messages }, async () => ({ kind, messages }))
+      check('status waits for context refresh: ' + id, live.chat.workStatus(id) === null)
+      refresh()
+      return a
+    }
+    const path = '/kybernos-auto/routing/session'
+    const get = async (id, view = 'work') => {
+      let body, cache
+      await handlers[path]({ method: 'GET', url: path + '?view=' + view + '&sessionId=' + id, headers: { host: '127.0.0.1:3080', ...browserHeaders() }, socket: { localPort: 3080 } }, {
+        setHeader: (k, v) => { if (k === 'Cache-Control') cache = v }, writeHead () {}, end: s => { body = JSON.parse(s) }
+      })
+      return cache === 'no-store' ? body : undefined
+    }
+    const a = await run('one', 7, 'Build an app named NEVER_COPY', true)
+    const b = await run('two', 8, 'Build an app named PRIVATE_MARKER', false)
+    await run('reject', 9, 'Build an app', true, 'reject')
+    check('status: only planned constants, no mission or routing history', JSON.stringify(await get('one')) === JSON.stringify({ work: { turn: 7, profile: 'development', location: 'cloud', state: 'planned' } }), await get('one'))
+    check('status: unavailable tool means Home', (await get('two')).work?.location === 'local')
+    check('status: unknown, rejected and invalid view stay empty', (await get('unknown')).work === null && (await get('reject')).work === null && (await get('one', 'bad')).work === null)
+    live.chat.endWork({ id: a.id }, { type: 'turn/end', data: { turn: 7 } })
+    check('status: foreign session object cannot clear a live turn', (await get('one')).work?.turn === 7)
+    live.chat.endWork(a.session, { type: 'turn/end', data: { turn: 6 } })
+    check('status: late end of a previous turn cannot clear the current one', (await get('one')).work?.turn === 7)
+    live.chat.endWork(a.session, { type: 'turn/end', data: { turn: 7 } })
+    check('status: admitted mission is retired with the turn', live.chat.workLocation(a, 'cloud', 'Build an app named NEVER_COPY') === 'local')
+    check('status: ending one turn leaves the other intact', (await get('one')).work === null && (await get('two')).work?.turn === 8)
+    b.status = 'idle'
+    check('status: idle agent has no label', (await get('two')).work === null)
+    b.status = 'running'
+    controller.abort()
+    check('status: cancellation immediately hides the plan', (await get('two')).work === null)
+  }
   const page = await call('/kybernos-auto/routing', 'GET')
   check('GET /routing: settings, decision models, cache, workers, scores', page.status === 200 && page.body.ok === true && page.body.reglages.auto === true && Array.isArray(page.body.decideurs) && page.body.cache !== undefined && Array.isArray(page.body.workers), page)
   const set = await call('/kybernos-auto/routing/settings', 'POST', { routingBias: 1, routingMode: 'free' })
