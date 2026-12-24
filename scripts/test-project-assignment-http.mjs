@@ -100,6 +100,42 @@ test('Personal preferences require Gate opt-in even when configured upstream', u
   assert.deepEqual(lab.seen.at(-1), [personalPath, false])
 })
 
+test('Shared actions through Gate never call the model or alter personal choices or unrelated views', unix, async t => {
+  let calls = 0
+  const propose = () => {
+    calls++
+    return { ok: true, view: { name: 'Cards', kind: 'cards', columns: ['title'], filter: { conj: 'and', items: [] }, sorts: [] } }
+  }
+  const lab = await projectLab(true, false, false, false, false, propose, { personal: true, manage: true }); t.after(lab.close)
+  const endpoint = '/kybernos-db/project-views'
+  const owner = await session(lab, 'owner', endpoint), reader = await session(lab, 'reader', endpoint)
+  const send = async (input, who = owner) => (await who.post(input)).json()
+  const id = (await send(approval((await send({ action: 'preview', text: 'Cards' })).token))).id
+  const preference = await send({ action: 'start', value: { view: id }, revision: 0 }, await session(lab, 'owner', personalPath))
+  assert.ok(preference.ok)
+  const before = lab.viewState()
+  const request = { action: 'manage', id, revision: 1, op: 'rename', name: 'All cards' }
+  for (const extra of [{ actor: 'someone' }, { op: 'delete' }, { op: 'pin' }, { id: 'project-all' }, { revision: '1' }, { fav: true }, { view: {} }, { confirm: true }]) assert.equal((await send({ ...request, ...extra })).ok, false)
+  assert.equal((await send(request, reader)).error, 'forbidden')
+  const plan = await send(request)
+  assert.deepEqual(plan.impact, { id, op: 'rename', before: { name: 'Cards', pinned: false }, after: { name: 'All cards', pinned: false } })
+  assert.equal(plan.ids.length, 4)
+  assert.ok((await send({ action: 'cancel', token: plan.token })).ok)
+  assert.equal((await send(approval(plan.token))).ok, false)
+  assert.deepEqual(lab.viewState(), before)
+  const action = approval((await send(request)).token)
+  const results = await Promise.all([send(action), send(action)])
+  assert.deepEqual(results.filter(r => r.ok), [{ ok: true, id }])
+  assert.equal((await send(request)).error, 'changed')
+  const pin = { action: 'manage', op: 'pin', id, revision: 2 }
+  const pending = await send(pin)
+  lab.revokeOwner(); assert.equal((await send(approval(pending.token))).error, 'forbidden')
+  lab.restoreGrants(); assert.equal((await send(approval(pending.token))).error, 'expired')
+  assert.deepEqual((await owner.read()).preferences, preference.preferences)
+  assert.deepEqual(lab.viewState(), { ...before, views: before.views.map(v => v.id === id ? { ...v, name: request.name } : v) })
+  assert.equal(calls, 1)
+})
+
 test('Owner-only suggestions through Gate: no model access for readers, no supplied patch, exact reopen', unix, async t => {
   const { proposeProjectView } = await import('../packages/kybernos-plugin/project-view-native.mjs')
   const requests = []
@@ -139,6 +175,7 @@ test('Owner-only suggestions through Gate: no model access for readers, no suppl
   assert.deepEqual((await owner.read()).preferences.start, choice.value)
   assert.deepEqual(lab.viewState(), before)
   const open = { action: 'open', id: saved.id }
+  assert.equal((await send({ action: 'manage', id: saved.id, revision: 1, op: 'pin' })).error, 'forbidden')
   assert.deepEqual(await send(open), { ok: true, view: a.view, ids: a.ids })
   assert.equal((await send(open, reader)).ok, false); lab.revokeOwner(); assert.equal((await send(open)).ok, false)
 })

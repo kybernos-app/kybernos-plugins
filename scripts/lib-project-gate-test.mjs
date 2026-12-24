@@ -20,7 +20,7 @@ import { sessionSource } from '../packages/kybernos-db/session-guard.mjs'
 const ok = r => { assert.equal(r.ok, true, JSON.stringify(r)); return r }
 const person = role => 'fixture-' + role
 const random = () => randomBytes(24).toString('base64url')
-export async function projectLab (enabled = true, withAssignments = false, withEdits = false, withCustomers = false, withRules = false, propose, { calendar = false, hideDue = false, personal = false } = {}) {
+export async function projectLab (enabled = true, withAssignments = false, withEdits = false, withCustomers = false, withRules = false, propose, { calendar = false, hideDue = false, personal = false, manage = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'kb-project-gate-'))
   const home = join(root, 'home')
   const file = join(root, 'policy.json')
@@ -92,7 +92,7 @@ export async function projectLab (enabled = true, withAssignments = false, withE
       lookupMember: q => ({ ...q, status: access.active && people.slice(0, 2).some(p => p.id === q.id) ? 'active' : 'revoked' }),
       listPeople: () => access.visible ? people : [],
     } : undefined
-    const views = propose ? { ...rights, propose } : undefined
+    const views = propose ? { ...rights, propose, manage } : undefined
     let preferences
     if (personal) {
       const sql = new DatabaseSync(join(root, 'personal.sqlite'))
@@ -126,7 +126,7 @@ export async function projectLab (enabled = true, withAssignments = false, withE
     const host = '127.0.0.1:' + port
     globalThis[authority] = h => h === host
     const origin = 'http://' + host
-    return { origin, seen, close, access, revoke: () => policy('revoked'), revokeOwner: () => policy('active', 'revoked'), disableRules () {
+    return { origin, seen, close, access, revoke: () => policy('revoked'), revokeOwner: () => policy('active', 'revoked'), restoreGrants: () => policy('active'), disableRules () {
       const again = makeService({ dir: dbsDir(home) })
       try { const base = ok(again.byId(db)).db; ok(base.replaceRules('project', [], base.fingerprint(), 'test')) } finally { again.close() }
     }, viewState () {

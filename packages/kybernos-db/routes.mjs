@@ -234,6 +234,11 @@ export const projectChangeHandler = (key, door, enabled) => handlerFor({
       return { ok: false, error: 'invalid' }
     }
     if (key === 'views' && action === 'open' && exact('id')) return door.open({ actor, id })
+    if (key === 'views' && action === 'manage') {
+      const named = op === 'rename' || op === 'duplicate'
+      if (!(named || op === 'pin' || op === 'unpin') || !exact('id', 'revision', 'op', ...(named ? ['name'] : []))) return { ok: false, error: 'invalid' }
+      return door.manage({ actor, id, op, revision: input.revision, name: input.name })
+    }
     if (key === 'views' && action === 'preview' && exact('text')) {
       const controller = new AbortController()
       const stop = () => controller.abort()

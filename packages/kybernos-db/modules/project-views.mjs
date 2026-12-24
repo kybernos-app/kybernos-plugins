@@ -1,12 +1,12 @@
 // Local only, like rule-admin.mjs. The host resolves the actor, checks ownership and excludes publication (including in-flight publication).
-// A proposed view of the shipped projects table: simulated first, then saved as ONE new view once the owner confirms. Records, existing views and defaults are never written.
+// Suggestions only add views. Separate opt-in management can rename, duplicate or pin a compatible view. Neither path writes records or changes the fallback view.
 //
 //   view = { name, kind: 'table' | 'cards', columns: [key], filter: { conj: 'and', items: [{ k, op, v }] }, sorts: [{ k, dir: 'asc' | 'desc' }] }
 //
 // The filter and the sorts are the store's own (core/filter.mjs, core/sort.mjs): equality is `is` on a text or a choice and `eq` on a number. The store keeps the hidden fields
 // and no column order, so `columns` comes back in the order of the table.
 import { randomBytes } from 'node:crypto'
-import { fold, isPlain, normalizeValue, normalizeView, queryRecords, sameJson } from '../core/index.mjs'
+import { fold, isPlain, isUlid, normalizeValue, normalizeView, queryRecords, sameJson } from '../core/index.mjs'
 import { PROJECT_RULES } from './project-rules.mjs'
 import { projectApproval, isPerson } from './project-approval.mjs'
 import { PROJECT, PROJECTS_MODULE, projectsManifest } from './projects.mjs'
@@ -95,12 +95,37 @@ function compatible (db) {
     const { name, kind, state } = native
     const columns = table.fields.map(f => f.key).filter(k => !state.hidden.includes(k))
     const view = { name, kind, columns, filter: state.flt, sorts: state.sorts }
-    if (sameJson(nativeView(view, table), native)) result.set(id, view)
+    if (sameJson(nativeView(view, table), { ...native, fav: false })) result.set(id, view)
   }
   return result
 }
 
-export function makeProjectViews ({ db, authorize, now = Date.now }) {
+// Tables opens the first pinned view, otherwise the first view in creation order.
+const fallback = views => (views.find(v => v.fav) ?? views[0])?.id
+
+function managementPlan (db, { id, revision, op, name }) {
+  if (!isUlid(id) || !Number.isSafeInteger(revision) || revision < 1 || !['rename', 'duplicate', 'pin', 'unpin'].includes(op)) return denied('invalid')
+  const spec = compatible(db)?.get(id)
+  if (!spec || db.viewStamps(PROJECT)[id]?.rev !== revision) return denied('changed')
+  const all = db.listViews(PROJECT)
+  const current = all.find(v => v.id === id)
+  const before = { name: current.name, pinned: current.fav }
+  const after = { ...before }
+  const copy = op === 'duplicate'
+  if (copy || op === 'rename') {
+    if (typeof name !== 'string' || UNSAFE_NAME.test(name) || !name.trim() || name.trim().length > 60) return denied('invalid-view')
+    after.name = name.trim()
+    if (copy) after.pinned = false
+  } else after.pinned = op === 'pin'
+  if (!copy && sameJson(before, after)) return denied('unchanged')
+  const result = evaluate(db, { ...spec, name: after.name }, copy ? undefined : id)
+  if (!result.ok) return result
+  const native = { ...result.native, fav: after.pinned, ...(copy ? {} : { id }) }
+  if (!copy && fallback(all.map(v => v.id === id ? native : v)) !== fallback(all)) return denied('default-protected')
+  return { ...result, native, impact: { id, op, before, after } }
+}
+
+export function makeProjectViews ({ db, authorize, now = Date.now, manage = false }) {
   const pending = new Map()
   const allowed = actor => {
     if (typeof actor !== 'string' || !actor.trim() || actor.length > 64 || db.published || db.info().archived !== null) return false
@@ -111,12 +136,14 @@ export function makeProjectViews ({ db, authorize, now = Date.now }) {
   const reset = actor => {
     for (const [k, item] of pending) if (item.actor === actor) pending.delete(k)
   }
-  const preview = guarded(({ actor, view }) => {
+  const simulate = (actor, view, request) => {
     if (!allowed(actor)) return denied('forbidden')
     // A new simulation replaces the previous one, even when it is refused.
     reset(actor)
     const expected = db.fingerprint()
-    const result = evaluate(db, structuredClone(view))
+    // With no persisted views Tables uses a synthetic default, displaced by the first save.
+    if (!request && !db.listViews(PROJECT).length) return denied('default-protected')
+    const result = request ? managementPlan(db, request) : evaluate(db, structuredClone(view))
     if (!result.ok) return result
     const time = now()
     if (!Number.isSafeInteger(time)) return denied('unavailable')
@@ -125,8 +152,13 @@ export function makeProjectViews ({ db, authorize, now = Date.now }) {
     if (pending.size >= 32) return denied('busy')
     const token = randomBytes(32).toString('base64url')
     const expiresAt = time + ttl
-    pending.set(token, { actor, expected, expiresAt, view: result.view, native: result.native, ids: result.ids })
-    return { ok: true, token, expiresAt, view: structuredClone(result.view), ids: result.ids.slice() }
+    pending.set(token, { actor, expected, expiresAt, view: result.view, native: result.native, ids: result.ids, request, impact: result.impact })
+    return { ok: true, token, expiresAt, view: structuredClone(result.view), ids: result.ids.slice(), ...(request ? { impact: structuredClone(result.impact) } : {}) }
+  }
+  const preview = guarded(({ actor, view }) => simulate(actor, view))
+  const management = guarded(({ actor, id, revision, op, name }) => {
+    if (manage !== true) return denied('forbidden')
+    return simulate(actor, null, { id, revision, op, name })
   })
   const take = (actor, token) => {
     const item = pending.get(token)
@@ -144,11 +176,15 @@ export function makeProjectViews ({ db, authorize, now = Date.now }) {
       const time = now()
       if (!Number.isSafeInteger(time) || time >= item.expiresAt || time < item.expiresAt - ttl) return denied('expired')
       if (db.fingerprint() !== item.expected) return denied('changed')
-      const fresh = evaluate(db, item.view)
+      const fresh = item.request ? managementPlan(db, item.request) : evaluate(db, item.view)
       if (!fresh.ok) return fresh
       if (!sameJson(fresh.native, item.native) || !sameJson(fresh.ids, item.ids)) return denied('changed')
+      if (item.request && !sameJson(fresh.impact, item.impact)) return denied('changed')
+      const original = fallback(db.listViews(PROJECT))
       const result = db.saveView(PROJECT, item.native, actor)
-      return result.ok && result.created ? { ok: true, view: result.view } : denied('not-saved')
+      if (!result.ok || !result.applied || result.created !== !item.native.id) return denied('not-saved')
+      if (fallback(db.listViews(PROJECT)) !== original) return denied('default-protected')
+      return { ok: true, view: result.view }
     }, { outermost: true })
     // The store refuses with a `code` (a nested transaction).
     return saved.ok ? saved : denied(saved.error || saved.code || 'unavailable')
@@ -160,10 +196,11 @@ export function makeProjectViews ({ db, authorize, now = Date.now }) {
     if (!spec) return denied('invalid-view')
     const result = evaluate(db, spec, id)
     if (!result.ok) return result
+    const management = manage === true && isUlid(id) ? { revision: db.viewStamps(PROJECT)[id]?.rev, pinned: db.listViews(PROJECT).find(v => v.id === id)?.fav } : null
     if (db.fingerprint() !== expected) return denied('changed')
-    return { ok: true, view: result.view, ids: result.ids }
+    return { ok: true, view: result.view, ids: result.ids, ...(management ? { management } : {}) }
   })
-  return Object.freeze({ preview, cancel, confirm, open, reset })
+  return Object.freeze({ preview, manage: management, cancel, confirm, open, reset })
 }
 
 // The host supplies the model port, never the body. The browser has no operation to submit a view definition.
@@ -177,7 +214,7 @@ export function projectViewSession (ports) {
     if (!db || !officialTable(db)) return null
     if (base !== db) {
       base = db
-      service = makeProjectViews({ db, authorize: q => actorOf(q.actor)?.role === 'owner' && openBase() === db })
+      service = makeProjectViews({ db, manage: ports.manage, authorize: q => actorOf(q.actor)?.role === 'owner' && openBase() === db })
     }
     return service
   }
@@ -203,6 +240,7 @@ export function projectViewSession (ports) {
     } catch { return denied('failed') } finally { signal.removeEventListener('abort', release); release() }
   }
   return { capabilities, preview,
+    manage: q => running.has(q.actor) ? denied('busy') : authorized(q.actor)?.manage(q) ?? denied('forbidden'),
     open: q => authorized(q.actor)?.open(q) ?? denied('forbidden'),
     cancel: q => service?.cancel(q) ?? denied('expired'),
     confirm (q) {

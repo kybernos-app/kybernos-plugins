@@ -21,7 +21,8 @@ const llm = { async * stream ({ messages, signal }) {
   yield { type: 'text-delta', text: JSON.stringify({ name: 'Projets à risque', mode: 5, filters: [['statut', '=', 'À risque']], sort: [['budget', -1]] }) }
 } }
 const propose = opts => proposeProjectView({ ...opts, selectModel: () => ({ provider: 'fixture', model: 'fixture' }), llm })
-const lab = await projectLab(true, true, true, true, true, propose, { personal: process.argv[1] === '--personal' })
+const personal = process.argv[1] === '--personal'
+const lab = await projectLab(true, true, true, true, true, propose, { personal, manage: personal })
 try {
   console.log(JSON.stringify({ reader: lab.link('reader'), owner: lab.link('owner') }))
   for await (const cmd of createInterface({ input: process.stdin })) {
@@ -157,6 +158,51 @@ def check_personal(p, command, initial, role, shot):
     assert p.get_attribute('.prjsv-view', 'data-prjsv-id') == key
     assert 'Portail partenaires' not in p.inner_text('.prjsv-view')
     shot('opening')
+    def control(op):
+        return '.prjmg-open[data-prjmg-op=' + op + ']'
+
+    def preview(op, name=None):
+        p.click(control(op))
+        if name:
+            p.fill('.prjmg-name', name)
+            p.click('.prjas-preview')
+        p.wait_for_selector('.prjmg-diff')
+        assert p.locator('.prjsv-project').all_text_contents() == ['Studio Atlas', 'Atelier Horizon']
+        if name:
+            assert name in p.inner_text('.prjmg-diff .prjas-after')
+
+    def confirm(pinned=False):
+        p.dblclick('.prjas-confirm')
+        p.wait_for_selector(control('unpin' if pinned else 'pin'))
+        assert p.input_value(select) == 'view:' + key
+        return p.get_attribute('.prjsv-view', 'data-prjsv-id')
+
+    renamed = 'Suivi des risques'
+    preview('rename', renamed)
+    shot('rename')
+    p.click('.prjas-cancel')
+    p.wait_for_selector(control('rename') + ':focus')
+    assert command('state') == saved
+    preview('rename', renamed)
+    assert confirm() == key
+    preview('pin')
+    shot('pin')
+    assert confirm(True) == key
+    preview('duplicate', 'Copie des risques')
+    copy = confirm()
+    assert copy != key
+    source = next(v for v in saved['views'] if v['id'] == key)
+    expected = initial['views'] + [dict(source, name=renamed, fav=True), dict(source, id=copy, name='Copie des risques', fav=False)]
+    assert command('state')['views'] == expected
+    p.reload()
+    p.wait_for_selector(control('unpin'))
+    assert p.get_attribute('.prjsv-view', 'data-prjsv-id') == key
+    assert renamed in p.inner_text('.prjsv-view')
+    preview('unpin')
+    assert confirm() == key
+    saved = command('state')
+    expected[-2]['fav'] = False
+    assert saved['views'] == expected and saved['calls'] == 1 and saved['records'] == initial['records']
     command('hide')
     p.reload()
     p.wait_for_selector('[data-prjvw-mode=list][aria-pressed=true]')
@@ -211,6 +257,7 @@ def check(p, command, initial, role, shot):
     body = p.inner_text('.prjsv-view')
     assert body.index('Studio Atlas') < body.index('Atelier Horizon') and 'Portail partenaires' not in body
     shot('reopened')
+    assert not p.locator('.prjmg-open').count()
     command('revoke'); p.reload(); p.wait_for_selector('body[data-phase=forbidden]')
     p.wait_for_function("!document.body.innerText.includes('Studio Atlas')")
     assert command('state') == saved

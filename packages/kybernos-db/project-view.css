@@ -1151,6 +1151,25 @@ h2 {
   overflow-wrap: anywhere;
 }
 
+/* ── The open view, shared: its actions, then both sides of a change. The panel is the one of the forms. ── */
+:where([data-project-view]) .prjmg-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+:where([data-project-view]) .prjmg-panel .prjas-change > div {
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+
+:where([data-project-view]) .prjmg-state {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 400;
+}
+
 /* ── Nothing to show: loading, refusal, no match ── */
 :where([data-project-view]) .empty {
   max-width: 460px;
@@ -1282,6 +1301,10 @@ h2 {
 
   :where([data-project-view]) .prjsv-projects {
     padding: 4px 10px 4px 34px;
+  }
+
+  :where([data-project-view]) .prjmg-open {
+    flex: 1 1 auto;
   }
 
   .prjed-panel {

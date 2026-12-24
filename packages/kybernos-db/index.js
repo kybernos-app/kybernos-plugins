@@ -335,7 +335,7 @@ export function apply (ctx, options = {}) {
           if (!ports || !['lookupGrant', 'isPublished', ...required].every(k => typeof ports[k] === 'function')) return
           let writable = false
           const door = make({ service, api, db, space: ports.space, lookupMember: ports.lookupMember, listPeople: ports.listPeople, isPublished: ports.isPublished,
-            listCustomers: ports.listCustomers, propose: ports.propose, store: ports.store, views: changes.views,
+            listCustomers: ports.listCustomers, propose: ports.propose, manage: ports.manage === true, store: ports.store, views: changes.views,
             lookupGrant (q) {
               if (!enabled || !writable) return null
               const read = lookup(q)

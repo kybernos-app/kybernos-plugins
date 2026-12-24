@@ -6,6 +6,7 @@
 // With `hints`, a form also shows what the declared rules say about its fields. They are advice only: they send nothing, change nothing and never prevent a preview.
 // With `viewSuggestions` and `savedViews`, the person may also ask Kaby for a new view of the projects, previewed then confirmed the same way (POST /kybernos-db/project-views), and open the saved ones.
 // An open view shows the columns and the order given by the server: the search, the filters and the sort of the page never apply to it.
+// When it comes with `management`, the person may also rename it, duplicate it, or pin it in the shared bar of Tables, previewed then confirmed the same way. It is never deleted here, and never becomes the default.
 // With `preferences`, the person may mark projects as favorites and choose what the page shows first, for themselves only (POST /kybernos-db/project-preferences). Such a choice is saved at once, without a preview: it changes no project and no view.
 // The calendar places the tasks of the projects listed on their due date, a civil day that no time zone moves. It is offered only when that field was received, and never uses the dates of a project.
 //
@@ -62,6 +63,9 @@ const NUMERIC = ['progress', 'budget']
 const VIEW_KEYS = ['title', 'health', 'status', 'progress', 'budget', 'currency']
 const VIEW_KINDS = ['table', 'cards']
 const MAX_REQUEST = 700
+const MAX_VIEW_NAME = 60
+/** The refusals that another name may solve: they bring the form back, with what was typed. */
+const NAME_ERRORS = ['name-taken', 'unchanged', 'invalid-view']
 
 const TEXT = {
   en: {
@@ -158,6 +162,33 @@ const TEXT = {
         'too-many-records': 'This base has too many projects for this feature.',
         'unsupported-schema': 'The projects table is no longer the original one, which this feature needs.',
         other: 'The request was not accepted.',
+      },
+    },
+    // completes and replaces the wording of `assign`
+    manage: {
+      label: 'Manage this shared view',
+      open: { rename: 'Rename', duplicate: 'Duplicate', pin: 'Pin in Tables', unpin: 'Unpin from Tables' },
+      titles: { rename: 'Rename the shared view', duplicate: 'Duplicate the shared view', pin: 'Pin the view in Tables', unpin: 'Unpin the view from Tables' },
+      name: `Name (${MAX_VIEW_NAME} characters at most)`, copyOf: (name) => `${name} (copy)`, sides: { before: 'Original', after: 'Copy' },
+      pinned: 'Pinned in Tables', notPinned: 'Not pinned in Tables', amend: 'Change the name',
+      invalid: { empty: 'Enter a name.', long: `Use ${MAX_VIEW_NAME} characters at most.`, same: 'The view already has this name.' },
+      scope: {
+        rename: 'This view is shared: the people who use this base will see its new name.',
+        duplicate: 'The copy will be shared with the people who use this base. It will not be pinned, and the original view stays as it is.',
+        pin: 'This view will appear in the shared bar of Tables, for the people who use this base.',
+        unpin: 'This view will leave the shared bar of Tables, for the people who use this base. It is not deleted, and can still be opened.',
+      },
+      kept: 'No project is changed, nor your view at startup, nor the default view.',
+      saved: ['Saved', 'The shared views were read again.'],
+      refused: 'Shared view not changed',
+      unknown: ['Result unknown', 'No clear answer came back: the change may have been saved. The page was read again, check the shared views before you start over.'],
+      noPreview: ['Preview unavailable', 'Nothing was saved. The page was read again.'],
+      notCancelled: ['Cancellation not acknowledged', 'You did not confirm the change, so it was not saved. The page was read again.'],
+      reasons: {
+        'default-protected': 'This would change the default view of Tables, which is protected.',
+        unchanged: 'The view is already like this: there is nothing to change.',
+        'name-taken': 'Another view already has this name. Choose a different one.',
+        'invalid-view': 'The view or its name cannot be accepted here.',
       },
     },
     prefs: {
@@ -274,6 +305,32 @@ const TEXT = {
         other: 'La demande n’a pas été acceptée.',
       },
     },
+    manage: {
+      label: 'Gérer cette vue partagée',
+      open: { rename: 'Renommer', duplicate: 'Dupliquer', pin: 'Épingler dans Tables', unpin: 'Désépingler de Tables' },
+      titles: { rename: 'Renommer la vue partagée', duplicate: 'Dupliquer la vue partagée', pin: 'Épingler la vue dans Tables', unpin: 'Désépingler la vue de Tables' },
+      name: `Nom (${MAX_VIEW_NAME} caractères au plus)`, copyOf: (name) => `${name} (copie)`, sides: { before: 'Original', after: 'Copie' },
+      pinned: 'Épinglée dans Tables', notPinned: 'Non épinglée dans Tables', amend: 'Modifier le nom',
+      invalid: { empty: 'Saisis un nom.', long: `Utilise ${MAX_VIEW_NAME} caractères au plus.`, same: 'La vue porte déjà ce nom.' },
+      scope: {
+        rename: 'Cette vue est partagée : les personnes qui utilisent cette base verront son nouveau nom.',
+        duplicate: 'La copie sera partagée avec les personnes qui utilisent cette base. Elle ne sera pas épinglée, et la vue d’origine reste telle quelle.',
+        pin: 'Cette vue apparaîtra dans la barre partagée de Tables, pour les personnes qui utilisent cette base.',
+        unpin: 'Cette vue quittera la barre partagée de Tables, pour les personnes qui utilisent cette base. Elle n’est pas supprimée et peut toujours être ouverte.',
+      },
+      kept: 'Aucun projet n’est modifié, ni ton affichage au démarrage, ni la vue par défaut.',
+      saved: ['Enregistré', 'Les vues partagées ont été relues.'],
+      refused: 'Vue partagée non modifiée',
+      unknown: ['Résultat inconnu', 'Aucune réponse claire n’est revenue : le changement a peut-être été enregistré. La page a été relue, vérifie les vues partagées avant de recommencer.'],
+      noPreview: ['Aperçu indisponible', 'Rien n’a été enregistré. La page a été relue.'],
+      notCancelled: ['Annulation sans accusé de réception', 'Tu n’as pas confirmé le changement, il n’a donc pas été enregistré. La page a été relue.'],
+      reasons: {
+        'default-protected': 'Cela changerait la vue par défaut de Tables, qui est protégée.',
+        unchanged: 'La vue est déjà ainsi : il n’y a rien à changer.',
+        'name-taken': 'Une autre vue porte déjà ce nom. Choisis-en un différent.',
+        'invalid-view': 'La vue ou son nom ne peut pas être accepté ici.',
+      },
+    },
     prefs: {
       star: 'Favori', only: 'Mes favoris', start: 'Mon affichage au démarrage', saving: 'Enregistrement de ton choix…',
       mine: 'Ce choix ne change pas la vue par défaut des autres.',
@@ -337,7 +394,7 @@ const ui = Object.fromEntries(['back', 'back-label', 'title', 'count', 'refresh'
 let phase = 'idle'
 /** `{ projects, tasks, truncated, published, assignments, edits, customers, hints, views, preferences }` while `phase` is 'ready', else null. `assignments` is null when nobody can be assigned, `customers` when no customer can be chosen, `views` when no view can be asked for nor opened, `preferences` when the person has none to set, each of `hints` when its form has no rule, and the lists of `edits` are empty when nothing can be edited. */
 let data = null
-/** The saved view that is open, `{ id, view, ids }`, or null for all the projects. It only goes with the `data` it was opened on. */
+/** The saved view that is open, `{ id, view, ids, management }`, or null for all the projects. It only goes with the `data` it was opened on. `management` is null when the person cannot manage it. */
 let shown = null
 /** The id of the open project, or null for the list. */
 let selected = null
@@ -358,7 +415,7 @@ let saving = null
 let ticket = 0
 let controller = null
 /**
- * The change under way, or null: `{ kind, step, id, preview, expired, timer }`, with `{ field, current, choice }` when `kind` is ASSIGN, `{ object, op, record, project, keys, draft, inputs, loaded }` when it is EDIT (`loaded`: the ids of the rules that applied when the form opened) and `{ text, said }` when it is VIEW (`said`: why there is no preview, or null).
+ * The change under way, or null: `{ kind, step, id, preview, expired, timer }`, with `{ field, current, choice }` when `kind` is ASSIGN, `{ object, op, record, project, keys, draft, inputs, loaded }` when it is EDIT (`loaded`: the ids of the rules that applied when the form opened), `{ text, said }` when it is VIEW (`said`: why there is no preview, or null) and `{ op, revision, pinned, current, name, said, input }` when it is MANAGE (`current`: the name of the view, `name`: the one typed).
  * `step` is 'pick', 'previewing', 'preview', 'confirming' or 'cancelling'; `preview` holds the server's token only during the last three, and for a view as soon as it is received.
  */
 let change = null
@@ -444,6 +501,12 @@ function acceptView ({ view, ids }, projects) {
   return { view: { name, kind, columns, filter, sorts }, ids }
 }
 
+/** What managing an open view needs, `{ revision, pinned }`, or null, which offers nothing: absent, or not in the expected shape. */
+function acceptManagement (value) {
+  if (!isPlain(value) || !Number.isSafeInteger(value.revision) || value.revision < 1 || typeof value.pinned !== 'boolean') return null
+  return { revision: value.revision, pinned: value.pinned }
+}
+
 async function outcomeOf (response) {
   let body = null
   try { body = await response.json() } catch { /* no JSON: the status decides */ }
@@ -509,7 +572,7 @@ async function readProjects (current) {
   }
 }
 
-/** One saved view, on the projects just received: `{ id, view, ids }` or `{ error }`. */
+/** One saved view, on the projects just received: `{ id, view, ids, management }` or `{ error }`. */
 async function readView (id, received, current) {
   if (!received.views?.some((v) => v.id === id)) return { error: 'gone' }
   const timer = setTimeout(() => current.abort(), TIMEOUT_MS)
@@ -519,7 +582,7 @@ async function readView (id, received, current) {
     try { body = await response.json() } catch { /* no JSON: the status decides */ }
     if (!response.ok || body?.ok !== true) return { error: errorOf(response, body) || 'unavailable' }
     const accepted = acceptView(body, received.projects)
-    return accepted ? { id, ...accepted } : { error: 'mismatch' }
+    return accepted ? { id, ...accepted, management: acceptManagement(body.management) } : { error: 'mismatch' }
   } catch {
     return { error: 'unavailable' }
   } finally {
@@ -535,12 +598,12 @@ function trimFilters () {
   if (data.preferences === null) filters.favorites = false
 }
 
-/** Says that a view could not be opened, without losing what the page had to say about a preference. */
+/** Says that a view could not be opened, without losing what the page had to say about a preference or a shared view. */
 function notOpened (said, error) {
   if (said === null) return ['gold', [t.suggest.notOpened, reasonOf(error)]]
   if (said[1] === t.suggest.saved) return ['gold', [t.suggest.savedNotOpened, reasonOf(error)]]
   const [tone, [title, text]] = said
-  return [tone, [title, `${text} ${t.suggest.notOpened}${t.suggest.colon}${reasonOf(error)}`]]
+  return [tone === 'green' ? 'gold' : tone, [title, `${text} ${t.suggest.notOpened}${t.suggest.colon}${reasonOf(error)}`]]
 }
 
 /** Reads everything again, then opens a saved view if its id is given. `said` is what the page then says about the change that led here. The first time, the person's startup view is the one that opens. */
@@ -586,19 +649,23 @@ async function load (said = null, viewId = null) {
   if (flash) ui.live.textContent = [flash[1].join('. '), ui.live.textContent].filter(Boolean).join(' ')
 }
 
-// ── Changes: what assignments, forms and new views share ──
+// ── Changes: what assignments, forms, new views and shared views share ──
 
-/** The three kinds of change: where they are sent, their wording, what they ask, how they check the answers and what they show. */
+/** The four kinds of change: where they are sent, their wording, what they ask, how they check the answers and what they show. `reason` says a refusal in words. */
 const ASSIGN = { endpoint: ASSIGN_ENDPOINT, words: t.assign, request: assignRequest, accept: acceptPerson, done: () => true, form: pickStep, diff: personDiff, opener: assignOpener }
 const EDIT = { endpoint: EDIT_ENDPOINT, words: { ...t.assign, ...t.edit }, request: editRequest, accept: acceptEdit, done: editDone, form: editForm, diff: editDiff, opener: editOpenerOf }
 /** It has its own way to the preview, askView. */
-const VIEW = { endpoint: VIEW_ENDPOINT, timeout: SUGGEST_TIMEOUT_MS, words: { ...t.assign, ...t.suggest }, done: (asked, body) => typeof body.id === 'string' && !isBlank(body.id), form: viewForm, diff: viewDiff, opener: () => ui.tools.querySelector('.prjsv-ask') }
+const VIEW = { endpoint: VIEW_ENDPOINT, timeout: SUGGEST_TIMEOUT_MS, words: { ...t.assign, ...t.suggest }, done: (asked, body) => typeof body.id === 'string' && !isBlank(body.id), reason: (error) => reasonOf(error), form: viewForm, diff: viewDiff, opener: () => ui.tools.querySelector('.prjsv-ask') }
+/** The view stays open behind it: giving up shows it again as it was. */
+const MANAGE = { endpoint: VIEW_ENDPOINT, words: { ...t.assign, ...t.manage }, request: manageRequest, accept: acceptManage, refuse: refuseManage, done: manageDone, reason: manageReason, form: manageForm, diff: manageDiff, opener: ({ op }) => ui.content.querySelector(`.prjmg-open[data-prjmg-op="${op}"]`) }
 
 const isBusy = () => change !== null && change.step !== 'pick' && change.step !== 'preview'
 /** While a confirmed change or a preference is being saved, leaving the detail or refreshing would hide its result. */
 const isSaving = () => change?.step === 'confirming' || saving !== null
 /** Nothing else can be opened over a request under way, nor over a form, which would lose what was typed. */
-const isHeld = () => isBusy() || saving !== null || change?.kind === EDIT || change?.kind === VIEW
+const isHeld = () => isBusy() || saving !== null || [EDIT, VIEW, MANAGE].includes(change?.kind)
+/** The view to open again when the page is read again because of a change: the one being managed. */
+const viewBehind = ({ kind, id }) => kind === MANAGE ? id : null
 
 const send = async (endpoint, body, options) => fetch(endpoint, { method: 'POST', mode: 'same-origin', cache: 'no-store', credentials: 'same-origin', redirect: 'error', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify(body), ...options })
 
@@ -642,7 +709,8 @@ function showStep (said, at = change) {
   ui.live.textContent = said
   const panel = ui.main.querySelector('.prjas-panel')
   // never on « Confirm »: a key still held down must not confirm
-  const target = change === null ? at.kind.opener(at) : change.step === 'pick' ? panel?.querySelector('.prjas-select, .prjed-input, .prjsv-text') : panel
+  const field = change?.step === 'pick' ? panel?.querySelector('.prjas-select, .prjed-input, .prjsv-text') : null
+  const target = change === null ? at.kind.opener(at) : field ?? panel
   target?.focus()
 }
 
@@ -666,11 +734,13 @@ async function askPreview () {
   if (request === null) return
   asked.step = 'previewing'
   asked.expired = false
+  asked.said = null
   showStep(kind.words.previewing)
   const answer = await ask({ action: 'preview', ...request })
   if (answer === null) return
   const { body } = answer
   const preview = body && typeof body.token === 'string' && body.token !== '' && isNumber(body.expiresAt) ? kind.accept(body, asked, request) : null
+  if (preview === null && kind.refuse) return kind.refuse(asked, answer)
   if (preview === null) return reread(['gold', answer.refused ? kind.words.refused : kind.words.noPreview])
   showPreview(asked, preview, body)
 }
@@ -703,9 +773,9 @@ async function confirmChange (event) {
   showStep(kind.words.confirming)
   const answer = await ask({ action: 'confirm', token: asked.preview.token, confirm: true })
   if (answer === null) return
-  if (answer.refused) return reread(['red', kind === VIEW ? [t.suggest.refused, `${reasonOf(answer.error)} ${t.suggest.nothingSaved}`] : kind.words.refused])
-  if (!answer.body || !kind.done(asked, answer.body)) return reread(['gold', kind.words.unknown])
-  return reread(['green', kind.words.saved], kind === VIEW ? answer.body.id : null)
+  if (answer.refused) return reread(['red', kind.reason ? [kind.words.refused, `${kind.reason(answer.error)} ${t.suggest.nothingSaved}`] : kind.words.refused], viewBehind(asked))
+  if (!answer.body || !kind.done(asked, answer.body)) return reread(['gold', kind.words.unknown], viewBehind(asked))
+  return reread(['green', kind.words.saved], kind === VIEW || kind === MANAGE ? answer.body.id : null)
 }
 
 /** Gives the preview back to the server. True once it is acknowledged; otherwise the page has moved on or was read again. */
@@ -716,7 +786,7 @@ async function withdraw (asked) {
   const answer = await ask({ action: 'cancel', token: asked.preview.token })
   if (answer === null) return false
   if (answer.body) return true
-  await reread(['gold', asked.kind.words.notCancelled])
+  await reread(['gold', asked.kind.words.notCancelled], viewBehind(asked))
   return false
 }
 
@@ -973,6 +1043,70 @@ function showAll () {
   flash = null
   render()
   ui.tools.querySelector('.prjsv-select')?.focus()
+}
+
+// ── The open view, shared: its name, a copy, its place in the bar of Tables ──
+
+const isNamed = (op) => op === 'rename' || op === 'duplicate'
+
+function manageReason (error) {
+  return Object.hasOwn(t.manage.reasons, error) ? t.manage.reasons[error] : reasonOf(error)
+}
+
+/** Opens the form of a name. Pinning has nothing to type: its preview is asked for at once. */
+function startManage (op, event) {
+  // the second click of a double click on « Cancel » may land here
+  if (isHeld() || !shown?.management || event.detail > 1) return
+  const { id, view, management } = shown
+  const copy = t.manage.copyOf(view.name)
+  const name = op !== 'duplicate' ? view.name : copy.length > MAX_VIEW_NAME ? '' : copy
+  start(MANAGE, id, { op, ...management, current: view.name, name, said: null, input: null })
+  if (!isNamed(op)) askPreview()
+}
+
+/** The change asked for, or null after saying in the form what is wrong with the name. */
+function manageRequest ({ id, op, revision, current, name: typed, input }) {
+  const request = { action: 'manage', id, revision, op }
+  if (!isNamed(op)) return request
+  const name = typed.trim()
+  const { empty, long, same } = t.manage.invalid
+  const error = name === '' ? empty : name.length > MAX_VIEW_NAME ? long : name === current ? same : undefined
+  markField('name', input, error)
+  if (error === undefined) return { ...request, name }
+  input.focus()
+  return null
+}
+
+/** The preview, or null when it is not exactly the change that was asked for, on the view as it was shown. */
+function acceptManage (body, asked, request) {
+  const preview = acceptView(body, data.projects)
+  const { impact } = body
+  if (preview === null || !isPlain(impact) || impact.id !== asked.id || impact.op !== asked.op) return null
+  const holds = (side, name, pinned) => isPlain(side) && side.name === name && side.pinned === pinned
+  const name = request.name ?? asked.current
+  // a copy is never pinned, and a new name leaves the view where it is
+  const pinned = asked.op === 'rename' ? asked.pinned : asked.op === 'pin'
+  if (!holds(impact.before, asked.current, asked.pinned) || !holds(impact.after, name, pinned) || preview.view.name !== name) return null
+  return { ids: preview.ids, before: { name: asked.current, pinned: asked.pinned }, after: { name, pinned } }
+}
+
+/** Says why there is no preview: in the form when another name may do, else over the view, read again. */
+function refuseManage (asked, { body, refused = false, error = '' }) {
+  // giving up also gives back the token of a preview that cannot be shown
+  if (typeof body?.token === 'string' && body.token !== '') asked.preview = { token: body.token }
+  if (refused && isNamed(asked.op) && NAME_ERRORS.includes(error)) {
+    const { op, revision, pinned, current, name } = asked
+    const said = manageReason(error)
+    start(MANAGE, asked.id, { op, revision, pinned, current, name, said, input: null })
+    ui.live.textContent = said
+    return
+  }
+  return reread(refused || error !== '' ? ['red', [t.manage.refused, `${manageReason(error)} ${t.suggest.nothingSaved}`]] : ['gold', t.manage.noPreview], asked.id)
+}
+
+/** Whether the answer names the view to open: the same one, or the copy. */
+function manageDone ({ id, op }, body) {
+  return typeof body.id === 'string' && !isBlank(body.id) && (body.id === id) === (op !== 'duplicate')
 }
 
 // ── Preferences: the favorites and the startup view of this person ──
@@ -1485,7 +1619,7 @@ function savedView () {
   const projects = inOrder(ids)
   const body = projects.length === 0 ? message(t.suggest.nothing)
     : view.kind === 'cards' ? cardsOf(projects, view.columns.filter((key) => key !== 'title'), view.name) : tableOf(projects, view.columns, view.name)
-  return el('section', { class: 'prjsv-view', 'data-prjsv-id': shown.id, 'data-prjsv-kind': view.kind }, head, el('dl', { class: 'prjas-change prjed-new prjsv-rules' }, ...rulesOf(view)), body)
+  return el('section', { class: 'prjsv-view', 'data-prjsv-id': shown.id, 'data-prjsv-kind': view.kind }, head, ...manageBar(), el('dl', { class: 'prjas-change prjed-new prjsv-rules' }, ...rulesOf(view)), body)
 }
 
 function viewForm (asked) {
@@ -1529,6 +1663,60 @@ function viewDiff ({ text, preview: { view, ids } }) {
   // it scrolls on its own, so that the buttons stay within reach
   const list = ids.length === 0 ? [] : [el('ol', { class: 'prjsv-projects', tabindex: '0', 'aria-label': t.suggest.projects }, ...inOrder(ids).map((p) => previewItem(p, view.columns)))]
   return [el('h2', null, t.suggest.title), el('dl', { class: 'prjas-change prjed-new' }, ...parts), ...list, el('p', { class: 'prjsv-shared' }, t.suggest.shared)]
+}
+
+// ── What managing a shared view shows ──
+
+/** The actions on the open view, in a list to spread: empty when the person cannot manage it. */
+function manageBar () {
+  if (shown.management === null) return []
+  const buttons = ['rename', 'duplicate', shown.management.pinned ? 'unpin' : 'pin'].map((op) => {
+    const node = button(t.manage.open[op], 'prjmg-open', (event) => startManage(op, event), isHeld())
+    node.dataset.prjmgOp = op
+    return node
+  })
+  return [el('div', { class: 'prjmg-bar', role: 'group', 'aria-label': t.manage.label }, ...buttons)]
+}
+
+function manageName (asked, busy) {
+  const input = el('input', { class: 'prjed-input prjmg-name', type: 'text', autocomplete: 'off', 'aria-required': 'true', 'aria-describedby': 'prjed-error-name', ...(busy ? { disabled: '' } : {}) })
+  input.value = asked.name
+  input.addEventListener('input', () => {
+    if (asked !== change || asked.step !== 'pick') return
+    asked.name = input.value
+    markField('name', input)
+  })
+  asked.input = input
+  return el('div', { class: 'prjed-field' }, el('label', { class: 'prjas-label' }, t.manage.name, input), el('small', { class: 'prjed-error', id: 'prjed-error-name', hidden: '' }))
+}
+
+function manageForm (asked) {
+  const { op, current, expired } = asked
+  const busy = isBusy()
+  const said = asked.said ?? (expired ? t.assign.expired : null)
+  return [
+    el('h2', null, t.manage.titles[op]),
+    ...(said === null ? [] : [el('p', { class: 'prjsv-said' }, said)]),
+    el('p', { class: 'prjas-hint prjed-parent' }, `${t.suggest.pick}${t.suggest.colon}`, el('bdi', { class: 'prjed-text' }, current)),
+    ...(isNamed(op) ? [manageName(asked, busy)] : []),
+    el('p', { class: 'prjas-hint' }, t.manage.scope[op]),
+    ...(busy ? [el('p', { class: 'prjas-hint' }, t.assign.previewing)] : []),
+    el('div', { class: 'prjas-actions' }, button(t.assign.preview, 'prjas-main prjas-preview', askPreview, busy), button(t.assign.cancel, 'prjas-cancel', cancelChange, busy)),
+  ]
+}
+
+/** The name and the place of the view on both sides, then the projects it shows. Their values are left out: none of them changes. */
+function manageDiff ({ op, preview }) {
+  const { ids } = preview
+  const stateOf = ({ name, pinned }) => el('div', null, el('bdi', { class: 'prjed-text' }, name), el('small', { class: 'prjmg-state' }, pinned ? t.manage.pinned : t.manage.notPinned))
+  const list = ids.length === 0 ? [] : [el('ol', { class: 'prjsv-projects', tabindex: '0', 'aria-label': t.suggest.projects }, ...inOrder(ids).map((p) => previewItem(p, [])))]
+  return [
+    el('h2', null, t.manage.titles[op]),
+    beforeAfter({ class: 'prjas-change prjmg-diff' }, (side) => stateOf(preview[side]), op === 'duplicate' ? t.manage.sides : t.assign),
+    el('dl', { class: 'prjas-change prjed-new' }, partNode('count', t.count(ids.length))),
+    ...list,
+    el('p', { class: 'prjsv-shared' }, `${t.manage.scope[op]} ${t.manage.kept}`),
+  ]
 }
 
 // ── Who is assigned ──
@@ -1584,7 +1772,7 @@ function pickStep ({ current, choice: chosen, expired }) {
   ]
 }
 
-const beforeAfter = (attributes, node) => el('dl', { class: 'prjas-change', ...attributes }, ...['before', 'after'].map((name) => el('div', { class: `prjas-${name}` }, el('dt', null, t.assign[name]), el('dd', null, node(name)))))
+const beforeAfter = (attributes, node, labels = t.assign) => el('dl', { class: 'prjas-change', ...attributes }, ...['before', 'after'].map((name) => el('div', { class: `prjas-${name}` }, el('dt', null, labels[name]), el('dd', null, node(name)))))
 
 function personDiff ({ preview }) {
   return [beforeAfter(null, (name) => personNode(preview[name]))]
@@ -1594,12 +1782,14 @@ function previewStep () {
   const { kind, step } = change
   const { words } = kind
   const busy = isBusy()
+  // nothing was typed to assign a person or to pin a view
+  const typed = kind === MANAGE ? isNamed(change.op) : kind !== ASSIGN
   return [
     ...kind.diff(change),
     el('p', { class: 'prjas-hint' }, busy ? words[step] : words.check),
     el('div', { class: 'prjas-actions' },
       button(words.confirm, 'prjas-main prjas-confirm', confirmChange, busy),
-      ...(kind !== ASSIGN ? [button(words.amend, 'prjed-amend', amendChange, busy)] : []),
+      ...(typed ? [button(words.amend, 'prjed-amend', amendChange, busy)] : []),
       button(words.cancel, 'prjas-cancel', cancelChange, busy)),
   ]
 }
@@ -1794,9 +1984,10 @@ function render () {
   const project = ready && selected !== null ? data.projects.find((p) => p.id === selected) : undefined
   // the form of a new project takes the place of the list
   const creating = ready && isEditing('project', 'create', null)
-  // and so does the request for a view
+  // and so do the request for a view and the change of a shared one
   const asking = ready && change?.kind === VIEW
-  const listed = ready && !project && !creating && !asking
+  const managing = ready && change?.kind === MANAGE
+  const listed = ready && !project && !creating && !asking && !managing
   // an open view has neither search nor filters: they would no longer show what was saved
   const all = listed && shown === null
   const opener = all ? editOpener('project', 'create') : []
@@ -1831,7 +2022,7 @@ function render () {
     ui.live.textContent = t.errors[phase].join('. ')
     return ui.content.replaceChildren(message(t.errors[phase]))
   }
-  ui.content.replaceChildren(creating ? editPanel() : asking ? panelNode(t.suggest.title, 'prjed-panel') : project ? detailView(project) : shown ? savedView() : listView())
+  ui.content.replaceChildren(creating ? editPanel() : asking ? panelNode(t.suggest.title, 'prjed-panel') : managing ? panelNode(`${t.manage.titles[change.op]}, ${change.current}`, 'prjed-panel prjmg-panel') : project ? detailView(project) : shown ? savedView() : listView())
 }
 
 // ── Start ──
