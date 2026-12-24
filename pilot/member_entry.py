@@ -10,6 +10,27 @@ from pathlib import Path
 ROOT = Path('/opt/kybernos-business')
 RUNTIME = Path('/run/kybernos-business')
 NOTIFY = '/run/systemd/notify'
+MAX_BYTES = 256 * 1024
+FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC
+# Everything member_service can import locally, deferred imports included, plus the seed and the site adapter.
+FILES = (
+    'business_bindings.py',
+    'member_access.py',
+    'member_authority.py',
+    'member_boot.py',
+    'member_bridge.py',
+    'member_docker.py',
+    'member_entry.py',
+    'member_linux.py',
+    'member_listener.py',
+    'member_registry.py',
+    'member_relay.py',
+    'member_runtime.py',
+    'member_seed.py',
+    'member_service.py',
+    'member_supervisor.py',
+    'member_watch.py',
+)
 
 
 class Shutdown:
@@ -42,8 +63,34 @@ def notify(message):
             raise OSError('notification')
 
 
+def check_image(root, *, owner=0):
+    """True only if root holds exactly FILES, all safe. Metadata only; the caller checks the ancestors."""
+    try:
+        directory = os.open(root, FLAGS | os.O_DIRECTORY)
+        try:
+            info = os.fstat(directory)
+            if info.st_uid != owner or info.st_mode & 0o022 or sorted(os.listdir(directory)) != sorted(FILES):
+                return False
+            for name in FILES:
+                # Nonblocking, so that a planted FIFO cannot hang the start.
+                fd = os.open(name, FLAGS | os.O_NONBLOCK, dir_fd=directory)
+                try:
+                    info = os.fstat(fd)
+                finally:
+                    os.close(fd)
+                if (not stat.S_ISREG(info.st_mode) or info.st_uid != owner or info.st_mode & 0o022 or
+                        info.st_nlink != 1 or not 0 < info.st_size <= MAX_BYTES):
+                    return False
+        finally:
+            os.close(directory)
+    except OSError:
+        return False
+    return True
+
+
 def main():
-    if (sys.platform != 'linux' or os.geteuid() != 0 or not sys.flags.isolated or
+    if (sys.platform != 'linux' or os.geteuid() != 0 or
+            not sys.flags.isolated or not sys.flags.dont_write_bytecode or
             sys.argv != [str(ROOT / 'member_entry.py')] or os.environ.get('NOTIFY_SOCKET') != NOTIFY or
             os.environ.get('WATCHDOG_USEC') != '30000000' or
             os.environ.get('WATCHDOG_PID', str(os.getpid())) != str(os.getpid())):
@@ -58,8 +105,10 @@ def main():
         if path == RUNTIME and stat.S_IMODE(info.st_mode) != 0o700:
             return 1
     # Image-owned code only. Require the site adapter here, never from site-packages.
-    adapter = (ROOT / 'business_bindings.py').lstat()
-    if not stat.S_ISREG(adapter.st_mode) or adapter.st_uid != 0 or adapter.st_mode & 0o022:
+    if not check_image(ROOT):
+        return 1
+    # A module loaded earlier, by a .pth file for example, would bypass the checked files.
+    if any(name[:-len('.py')] in sys.modules for name in FILES):
         return 1
     sys.path.insert(0, str(ROOT))
     from member_service import run_service
