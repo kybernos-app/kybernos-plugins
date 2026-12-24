@@ -98,6 +98,8 @@ class Access:
         self.allowed = allowed
         self.sessions = set()
         self.lock = threading.Lock()
+        self.cut_route = None
+        self.cut_pending = set()
 
     def policy(self):
         return Policy(self)
@@ -178,9 +180,26 @@ class Access:
         """Final for this Access. An attach() still in start() stops its own process when start() returns."""
         require(person in self.members, 'person')
         with self.lock:
-            self.keys.pop(person, None)
+            if self.keys.pop(person, None) is not None:
+                self.cut_pending.add(person)
             sessions = [session for session in self.sessions if session.person == person]
-        self.end(sessions)
+        self.disconnect(sessions)
+
+    def disconnect(self, sessions):
+        # A failed SSH cleanup must not prevent the independent Gate cutoff, or vice versa.
+        try:
+            self.end(sessions)
+        finally:
+            with self.lock:
+                pending = tuple(self.cut_pending)
+            failed = False
+            for person in pending:
+                if self.cut_route is not None and not quiet(partial(self.cut_route, person)):
+                    failed = True
+                else:
+                    with self.lock:
+                        self.cut_pending.discard(person)
+            require(not failed, 'route-close')
 
     def recheck(self):
         # A removed member must be enrolled again, even if they were offline when
@@ -191,8 +210,9 @@ class Access:
         with self.lock:
             for person in denied:
                 self.keys.pop(person, None)
+                self.cut_pending.add(person)
             closing = [s for s in self.sessions if s.closing or s.person not in self.keys]
-        self.end(closing)
+        self.disconnect(closing)
 
 
 def serve_connection(sock, host_key, access, attach, *, timeout=10):

@@ -3,7 +3,7 @@ import test, { before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
 import net from 'node:net'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, rmdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createHmac, randomBytes } from 'node:crypto'
@@ -731,11 +731,13 @@ test('Business loopback transfer expires, fails closed on outage and invalidates
   assert.equal(state.checks, 2)
 })
 
-test('Business routes three simultaneous browsers and tunnels by ticket identity only', { timeout: 10000 }, async (t) => {
+for (const unix of [false, true]) test(`Business routes three simultaneous browsers and tunnels by ticket identity only (${unix ? 'Unix' : 'TCP'})`, { timeout: 10000 }, async (t) => {
+  const directory = unix ? mkdtempSync('/tmp/gate-') : null
   const members = []
   const peers = new Set()
   const servers = []
   t.after(() => { for (const s of peers) s.destroy(); for (const s of servers) { s.closeAllConnections(); s.close() } })
+  if (unix) t.after(() => rmdirSync(directory))
   for (const id of [1, 2, 3]) {
     const server = http.createServer((req, res) => res.end(String(id)))
     server.on('upgrade', (_req, socket) => {
@@ -744,13 +746,23 @@ test('Business routes three simultaneous browsers and tunnels by ticket identity
       socket.write(`HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nX-Runtime: ${id}\r\n\r\n`)
     })
     servers.push(server)
-    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
-    members.push({ person: `00000000-0000-4000-8000-00000000000${id}`, port: server.address().port, secret: randomBytes(32) })
+    const person = `00000000-0000-4000-8000-00000000000${id}`
+    const socketPath = unix && join(directory, `${person}.sock`)
+    await new Promise((resolve) => unix ? server.listen(socketPath, resolve) : server.listen(0, '127.0.0.1', resolve))
+    if (unix) chmodSync(socketPath, 0o600)
+    members.push({ person, ...(unix ? { socketPath } : { port: server.address().port }), secret: randomBytes(32) })
   }
   const { config, gate, port, open, state, visit, close } = await startPeopleGate(members)
   t.after(close)
   const before = seen.length
-  for (const field of ['person', 'port', 'secret']) {
+  if (unix) {
+    assert.throws(() => createGate(config, { members: [{ ...members[0], port: 3081 }] }), /Business socket/)
+    assert.throws(() => createGate(config, { members: [members[0], { ...members[1], socketPath: undefined, port: 3081 }] }), /Business socket/)
+    chmodSync(members[0].socketPath, 0o666)
+    assert.throws(() => createGate(config, { members }), /Unsafe Business socket/)
+    chmodSync(members[0].socketPath, 0o600)
+  }
+  for (const field of ['person', unix ? 'socketPath' : 'port', 'secret']) {
     assert.throws(() => createGate(config, { members: [members[0], { ...members[1], [field]: members[0][field] }] }), /duplicate/)
   }
   for (const change of [{ verifier: 'password' }, { appsHost: 'example.test' }, { ticket: null }]) {

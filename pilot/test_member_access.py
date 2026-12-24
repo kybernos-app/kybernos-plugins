@@ -2,10 +2,13 @@
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
+from pathlib import Path
+from queue import Queue
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -266,6 +269,39 @@ class Sessions(unittest.TestCase):
             self.attach(*args)
         self.assertFalse(self.started)
         self.assertEqual(self.removed, [self.ids[3]])
+
+    def test_shared_roster_cuts_both_protocols(self):
+        peers = Queue()
+        def dial(row):
+            local, remote = socket.socketpair()
+            peers.put((row, remote))
+            return local
+        root = Path(self.stack.enter_context(tempfile.TemporaryDirectory(dir='/tmp')))
+        self.access, self.attach, paths = self.stack.enter_context(runtime.private_team(
+            self.members, 'sha256:'+'f'*64, self.public, self.live.__contains__, root,
+            run=self.docker, prepare=lambda _: None, verify=lambda _: None, bridge=self.bridge, dial=dial))
+        links = []
+        for i, person in enumerate(self.people):
+            gate = self.stack.enter_context(socket.socket(socket.AF_UNIX))
+            gate.settimeout(3)
+            gate.connect(paths[person])
+            row, peer = peers.get(timeout=3)
+            self.stack.enter_context(peer)
+            self.assertEqual(row['pid'], int(self.pids[self.ids[i]]))
+            args, ch = self.shell(person)
+            self.attach(*args)
+            self.assertEqual(ch.recv(5), b'ready')
+            links.append((gate, peer, ch, args[2]))
+        self.live.remove(self.people[1])
+        self.access.recheck()
+        self.assertEqual(links[1][0].recv(1), b'')
+        self.assertEqual(links[1][2].recv(1), b'')
+        for i in (0, 2):
+            gate, peer, ch, inbound = links[i]
+            peer.sendall(b'web')
+            inbound.sendall(b'ssh')
+            self.assertEqual(gate.recv(3), b'web')
+            self.assertEqual(ch.recv(3), b'ssh')
 
     def test_three_binary_streams_and_process_revocation(self):
         from member_bridge import bridge

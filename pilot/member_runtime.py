@@ -153,6 +153,28 @@ def running(members, image, *, run, prepare=prepared, verify=ready):
 
 @contextmanager
 def private_shells(members, image, keys, allowed, *, run, bridge=None, prepare=prepared, verify=ready):
+    with _private(members, image, keys, allowed, run=run, bridge=bridge, prepare=prepare, verify=verify) as result:
+        yield result[:2]
+
+
+@contextmanager
+def private_team(members, image, keys, allowed, directory, *, run, bridge=None, prepare=prepared, verify=ready, dial=None):
+    """One verified roster for SSH and Gate. Pass paths[person] to Gate as socketPath.
+
+    The supervisor must call access.recheck() even when no SSH client is connected.
+    """
+    from member_relay import linux_dial, relays
+    with _private(members, image, keys, allowed, run=run, bridge=bridge, prepare=prepare, verify=verify) as result:
+        access, attach, rows = result
+        with relays(rows, directory, verify=verify, dial=linux_dial if dial is None else dial) as (paths, revoke):
+            access.cut_route = revoke
+            access.recheck()
+            require(len(access.keys) == 3, 'unauthorized-roster')
+            yield access, attach, paths
+
+
+@contextmanager
+def _private(members, image, keys, allowed, *, run, bridge, prepare, verify):
     """One disposable PID namespace per member shell, never docker exec into Kaby.
 
     Removing this container also stops detached children without stopping the member's
@@ -232,4 +254,4 @@ def private_shells(members, image, keys, allowed, *, run, bridge=None, prepare=p
             sessions.callback(retry_pending)
             for person in bindings:
                 sessions.callback(access.revoke, person)
-            yield access, attach
+            yield access, attach, [dict(row) for row, _ in launched]

@@ -8,8 +8,8 @@
 // login in front of everything, and DSH itself only knows a launch token. After a good password the gate also
 // gives the browser DSH's own session cookie (see dsh-session.mjs): one sign-in.
 import http from 'node:http'
-import { readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { lstatSync, readFileSync, statSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { verifyPassword } from './password.mjs'
 import { SESSION_COOKIE, clearCookie, readCookie, serializeCookie, sessionCookieName, signSession, verifySession } from './session.mjs'
@@ -36,7 +36,7 @@ const sha256 = (text) => createHash('sha256').update(text, 'utf8').digest()
 
 /**
  * @param {Awaited<ReturnType<import('./config.mjs').loadConfig>>} config
- * @param {{ shares?: Function, members?: Array<{person:string, port:number, secret:Buffer, localHost?:string}>, limiter?: ReturnType<typeof createLimiter>, linkLimiter?: ReturnType<typeof createLimiter>, log?: (line: string) => void, now?: () => number, recheckMs?: number }} [deps]
+ * @param {{ shares?: Function, members?: Array<{person:string, port?:number, socketPath?:string, secret:Buffer, localHost?:string}>, limiter?: ReturnType<typeof createLimiter>, linkLimiter?: ReturnType<typeof createLimiter>, log?: (line: string) => void, now?: () => number, recheckMs?: number }} [deps]
  */
 export function createGate (config, {
   members,
@@ -58,18 +58,34 @@ export function createGate (config, {
     if (!Array.isArray(members) || !members.length || !config.ticket || config.verifier !== null || config.appsHost !== null || !config.dshSignIn) throw new Error('Business requires named ticket sessions without shared applications')
     const ports = new Set([config.port, Number(config.upstream.port || 80)])
     const hosts = new Set()
-    for (const { person, port, secret, localHost } of members) {
+    const privateSockets = members.some(m => m.socketPath !== undefined)
+    let directory
+    for (const { person, port, socketPath, secret, localHost } of members) {
       if (isolated) {
         if (config.host !== '127.0.0.1' || config.trustProxy || typeof localHost !== 'string' ||
             !/^[a-f0-9]{32}\.localhost$/u.test(localHost) || hosts.has(localHost)) throw new Error('Invalid local Business origin')
         hosts.add(localHost)
       }
       if (typeof person !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(person) || routes.has(person) ||
-          !Number.isInteger(port) || port < 1024 || port > 65535 || ports.has(port) || !Buffer.isBuffer(secret) || secret.length !== 32 ||
+          !Buffer.isBuffer(secret) || secret.length !== 32 ||
           [...routes.values()].some((r) => r.secret().equals(secret))) throw new Error('Invalid or duplicate Business runtime')
-      ports.add(port)
+      let target
+      if (privateSockets) {
+        if (port !== undefined || typeof socketPath !== 'string' || Buffer.byteLength(socketPath) > 103 ||
+            socketPath !== resolve(dirname(socketPath), `${person}.sock`) || (directory && dirname(socketPath) !== directory)) throw new Error('Invalid or duplicate Business socket')
+        directory = dirname(socketPath)
+        const parent = lstatSync(directory)
+        const endpoint = lstatSync(socketPath)
+        if (!parent.isDirectory() || !endpoint.isSocket() || parent.uid !== process.geteuid() || endpoint.uid !== parent.uid ||
+            (parent.mode & 0o777) !== 0o700 || (endpoint.mode & 0o777) !== 0o600) throw new Error('Unsafe Business socket')
+        target = { socketPath }
+      } else {
+        if (!Number.isInteger(port) || port < 1024 || port > 65535 || ports.has(port)) throw new Error('Invalid or duplicate Business runtime')
+        ports.add(port)
+        target = new URL(`http://127.0.0.1:${port}`)
+      }
       const key = Buffer.from(secret)
-      routes.set(person, { ...runtime(new URL(`http://127.0.0.1:${port}`), () => key), generation: 1, localHost })
+      routes.set(person, { ...runtime(target, () => key), generation: 1, localHost })
     }
     // A changed roster invalidates every old gate session, including legacy anonymous ones.
     config = { ...config, secret: randomBytes(32), pageKey: null }
