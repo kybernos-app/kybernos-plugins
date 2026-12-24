@@ -44,6 +44,7 @@ async function settle (closed, ms, act) {
 // Optional for a driver: `prepare` may add to the environment, `selectModel` replaces session/set_model (null: already
 // chosen), `group` also stops the processes the CLI started, `forget` deletes the session from the CLI's own history,
 // `quiet` is how long the model may send nothing (ms); the turn may then last ten minutes instead of two;
+// `turn` sets the length of the whole turn (ms) without watching for silence;
 // `spent(frame)` recognises the CLI's own notice that it keeps retrying a spent quota.
 export async function * streamAcpChat (driver, options, launch = spawn) {
   if (!driver.validModel(options.model) || !Array.isArray(options.prompt) || !options.prompt.length) throw driver.fail()
@@ -61,7 +62,7 @@ async function * converse (driver, { model, prompt, signal }, launch) {
   const limit = () => Object.assign(new Error(`${label} usage limit reached.`), { code: 'RATE_LIMIT' })
   signal?.throwIfAborted()
   const cwd = await mkdtemp(join(tmpdir(), 'ky-acy-'))
-  const deadline = AbortSignal.timeout(driver.quiet ? 600000 : 120000)
+  const deadline = AbortSignal.timeout(driver.turn ?? (driver.quiet ? 600000 : 120000))
   const silence = new AbortController()
   const stop = AbortSignal.any([deadline, silence.signal, ...(signal ? [signal] : [])])
   let silent
