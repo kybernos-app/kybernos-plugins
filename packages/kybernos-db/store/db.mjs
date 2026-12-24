@@ -98,7 +98,8 @@ function makeDb (handle, file, ports) {
    * Several writes that stand or fall together: `fn` makes them through the calls below, and an answer that is not `ok` (or a throw) takes all of them back.
    * Inside another one it joins it, and its refusal then takes back the whole.
    */
-  const together = (fn) => {
+  const together = (fn, { outermost = false } = {}) => {
+    if (outermost && depth) return refuse('nested', 'An independent transaction is required.')
     try {
       return write(() => {
         const r = fn()
@@ -435,13 +436,17 @@ function makeDb (handle, file, ports) {
   }
 
   const rulesOf = key => catalog().rules.filter(rule => rule.object === key)
+  // Even a generic refusal would reveal information about a hidden field to a writer.
+  const conflicts = (rules, profiles) => rules.some(r => r.action === 'block' && profiles.some(p => p.grants.some(g =>
+    g.object === r.object && g.do.includes(r.event === 'beforeCreate' ? 'create' : 'update') &&
+    (!g.do.includes('read') || g.fields?.[r.when.field] === 'hidden'))))
   const hasRuleHistory = () => !!prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='rule_audit'").get()
   // Trusted store primitive, like setProfiles. Only the local approval service should call it.
   const replaceRules = (key, rules, expected, by) => write(() => {
     const obj = objOf(key)
     if (!obj || obj.log || sealed(obj) || !validBy(by) || expected !== fingerprint()) return refuse('changed', 'Review the rules again.')
     const valid = evaluateRules({ object: obj, rules, event: 'load', before: null, after: {}, readable: [] })
-    if (!valid.ok) return refuse('invalid-rules', 'Invalid record rules.')
+    if (!valid.ok || conflicts(rules, catalog().profiles)) return refuse('invalid-rules', 'Invalid record rules.')
     const current = rulesOf(key)
     if (sameJson(current, rules)) return { ok: true, applied: false, version: catalog().version }
     const next = catalog().rules.filter(rule => rule.object !== key).concat(structuredClone(rules))
@@ -469,6 +474,7 @@ function makeDb (handle, file, ports) {
       if (sealed()) return sealed()
       const n = normalizeProfiles(list, objects)
       if (!n.ok) return invalid(n.errors)
+      if (conflicts(catalog().rules, n.profiles)) return refuse('invalid-rules', 'Incompatible record rules.')
       if (sameJson(n.profiles, profiles)) return { ok: true, applied: false, version: catalog().version, profiles: structuredClone(profiles) }
       return { ok: true, applied: true, version: commitCatalog('set-profiles', by, objects, n.profiles), profiles: structuredClone(n.profiles) }
     })

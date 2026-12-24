@@ -758,6 +758,20 @@ h2 {
   overflow-wrap: anywhere;
 }
 
+/* always in the page, even empty, so that a hint that arrives is read out: it then takes no room */
+.prjhn-hint {
+  margin-top: 8px;
+  padding: 8px 11px;
+  border-left: 3px solid var(--blue);
+  border-radius: 8px;
+  background: var(--soft);
+  overflow-wrap: anywhere;
+}
+
+.prjhn-hint:first-child {
+  margin-top: 12px;
+}
+
 .prjed-diff {
   display: grid;
   gap: 8px;

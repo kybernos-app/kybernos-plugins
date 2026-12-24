@@ -33,6 +33,16 @@ function fixture (t) {
   return { db, preview, confirm, admin, access, service, door, target }
 }
 
+test('A hidden condition cannot be probed by a writer, in either configuration order', t => {
+  const { db } = fixture(t)
+  const profiles = [{ id: 'editor', label: 'Editor', grants: [{ object, do: ['read', 'update'], fields: { progress: 'hidden' } }] }]
+  ok(db.setProfiles(profiles, actor))
+  assert.equal(db.replaceRules(object, rules, db.fingerprint(), actor).code, 'invalid-rules')
+  ok(db.setProfiles([], actor)); ok(db.replaceRules(object, rules, db.fingerprint(), actor))
+  assert.equal(db.setProfiles(profiles, actor).code, 'invalid-rules')
+  assert.deepEqual(db.profiles(), [])
+})
+
 test('Simulation is inert, cancel and refusal consume tokens; recheck authority, time and database changes', t => {
   const { db, preview, confirm, admin, access } = fixture(t)
   const initial = db.fingerprint()
@@ -79,7 +89,11 @@ test('Unrelated catalogue changes keep rules, and a failed activation leaves no 
   const { db, preview, confirm } = fixture(t)
   const first = ok(preview())
   const state = db.fingerprint()
-  db.together(() => { ok(confirm(first.token)); return { ok: false, message: 'rollback' } })
+  db.together(() => {
+    assert.equal(confirm(first.token).code, 'nested')
+    ok(db.replaceRules(object, rules, state, actor))
+    return { ok: false, message: 'rollback' }
+  })
   assert.equal(db.fingerprint(), state); assert.equal(db.hasRuleHistory(), false)
   assert.deepEqual(db.recordRules(object), []); assert.equal(confirm(first.token).ok, false)
   ok(confirm(ok(preview()).token))

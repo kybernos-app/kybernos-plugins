@@ -20,6 +20,7 @@ import { can, isPlain, isUlid, normalizeValue, profileOf } from '../core/index.m
 import { ask, isPerson, projectApproval, refuse } from './project-approval.mjs'
 import { LINK, PROJECTS_VERSION, TASKS_VERSION, officialField, tableOf } from './project-read.mjs'
 import { PROJECT_RULES } from './project-rules.mjs'
+import { formHints, permitsPreview } from './record-checks.mjs'
 import { PROJECT_TASK, PROJECT_TASKS_MODULE } from './project-tasks.mjs'
 import { CORE_MODULE, CUSTOMER, PROJECT, PROJECTS_MODULE } from './projects.mjs'
 
@@ -137,10 +138,18 @@ export function makeProjectEdit ({ service, api, db: baseId, space, lookupGrant,
       if (!isPerson(actor)) return null
       let choices
       const once = db => choices === undefined ? (choices = directory(db, actor)) : choices
-      const keysOf = (object, op) => { const s = scope(actor, object, op, null, once); return s.ok ? s.keys : [] }
+      const hints = {}
+      const keysOf = (object, op) => {
+        const s = scope(actor, object, op, null, once)
+        if (!s.ok) return []
+        const entry = formHints(s)
+        if (entry) hints[object] = entry
+        return s.keys
+      }
       const out = Object.fromEntries(Object.keys(FIELDS).map((object) => [object, Object.fromEntries(Object.keys(ACTION).map((op) => [op, keysOf(object, op)]))]))
       if (!Object.values(out).some((ops) => Object.values(ops).some((keys) => keys.length > 0))) return null
       const result = { edits: out }
+      if (Object.keys(hints).length) result.hints = hints
       if (Object.values(out.project).some(keys => keys.includes(CUSTOMER))) result.customers = Array.from(choices, ([id, { name }]) => ({ id, name }))
       return result
     } catch (e) { return null }
@@ -167,6 +176,7 @@ export function makeProjectEdit ({ service, api, db: baseId, space, lookupGrant,
     const was = (key) => (record === null ? null : record.values[key] ?? null)
     const changed = Object.keys(wanted).filter((k) => wanted[k] !== was(k))
     if (changed.length === 0) return refuse('unchanged')
+    if (!permitsPreview(db, table, record, wanted)) return refuse('invalid')
     const part = (value) => Object.fromEntries(changed.map((k) => [k, value(k)]))
     const state = {
       ...basis, object, op, id, rev: record === null ? null : record.rev, parent: parent === null ? null : { id: parent.id, rev: parent.rev },

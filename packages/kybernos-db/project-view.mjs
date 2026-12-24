@@ -3,9 +3,12 @@
 // It is read-only unless that answer also holds `assignments`: the detail then lets the person choose who is in charge of the project and who does each task.
 // With `edits`, it also offers the forms that create or change a project and its tasks, limited to the fields named there. The customer of a project also needs `customers`, the ones the person may choose.
 // Such a change is previewed by the server, then confirmed by hand (POST /kybernos-db/project-assignment or /kybernos-db/project-edit). There is one at a time. No request is ever sent twice, and the page reads everything again after a change or a refusal.
+// With `hints`, a form also shows what the declared rules say about its fields. They are advice only: they send nothing, change nothing and never prevent a preview.
 //
 // A field absent from a record is a field the person may not see or that has no value: its label is not shown either. No total and no cost is computed, and no currency is assumed.
 // The data lives in memory only, and is dropped before each reload, on any refusal and when the page is left. Every value reaches the page as a text node.
+
+import { evaluateRules } from '/project-core/rules.mjs'
 
 const ENDPOINT = '/kybernos-db/projects'
 const ASSIGN_ENDPOINT = '/kybernos-db/project-assignment'
@@ -89,7 +92,7 @@ const TEXT = {
       openLabel: (action, title) => `${action}: ${title}`,
       fields: { progress: 'Progress (%)', currency: 'Currency', project: 'Project', customer: 'Customer' },
       required: (label) => `${label} (required)`, parent: (title) => `Project: ${title}`, empty: 'Empty', noCustomer: 'No customer', amend: 'Back to the form',
-      unchanged: 'No field has changed.',
+      hints: 'Hints', unchanged: 'No field has changed.',
       invalid: { title: 'Enter a name.', number: 'Enter a number, such as 1250.50, or leave the field empty.', date: 'Enter a full date, or leave the field empty.',
         progress: 'Enter a percentage from 0 to 100.', currency: 'Use three uppercase letters, for example EUR.' },
       saved: ['Saved', 'The page was read again.'],
@@ -146,7 +149,7 @@ const TEXT = {
       openLabel: (action, title) => `${action} : ${title}`,
       fields: { progress: 'Avancement (%)', currency: 'Devise', project: 'Projet', customer: 'Client' },
       required: (label) => `${label} (obligatoire)`, parent: (title) => `Projet : ${title}`, empty: 'Vide', noCustomer: 'Aucun client', amend: 'Revenir au formulaire',
-      unchanged: 'Aucun champ n’a changé.',
+      hints: 'Aides', unchanged: 'Aucun champ n’a changé.',
       invalid: { title: 'Saisis un nom.', number: 'Saisis un nombre, par exemple 1250,50, ou laisse le champ vide.', date: 'Saisis une date complète, ou laisse le champ vide.',
         progress: 'Saisis un pourcentage entre 0 et 100.', currency: 'Utilise trois lettres majuscules, par exemple EUR.' },
       saved: ['Enregistré', 'La page a été relue.'],
@@ -198,7 +201,7 @@ const ui = Object.fromEntries(['back', 'back-label', 'title', 'count', 'refresh'
 
 /** 'idle' (page left), 'loading', 'ready', or the name of a refusal in `t.errors`. */
 let phase = 'idle'
-/** `{ projects, tasks, truncated, published, assignments, edits, customers }` while `phase` is 'ready', else null. `assignments` is null when nobody can be assigned, `customers` when no customer can be chosen, and the lists of `edits` are empty when nothing can be edited. */
+/** `{ projects, tasks, truncated, published, assignments, edits, customers, hints }` while `phase` is 'ready', else null. `assignments` is null when nobody can be assigned, `customers` when no customer can be chosen, each of `hints` when its form has no rule, and the lists of `edits` are empty when nothing can be edited. */
 let data = null
 /** The id of the open project, or null for the list. */
 let selected = null
@@ -211,7 +214,7 @@ let filters = noFilters()
 let ticket = 0
 let controller = null
 /**
- * The change under way, or null: `{ kind, step, id, preview, expired, timer }`, with `{ field, current, choice }` when `kind` is ASSIGN and `{ object, op, record, project, keys, draft, inputs }` when it is EDIT.
+ * The change under way, or null: `{ kind, step, id, preview, expired, timer }`, with `{ field, current, choice }` when `kind` is ASSIGN and `{ object, op, record, project, keys, draft, inputs, loaded }` when it is EDIT (`loaded`: the ids of the rules that applied when the form opened).
  * `step` is 'pick', 'previewing', 'preview', 'confirming' or 'cancelling'; `preview` holds the server's token only during the last three.
  */
 let change = null
@@ -248,10 +251,19 @@ function acceptCustomers (value) {
   return value.map(({ id, name }) => ({ id, name })).sort((a, b) => names.compare(a.name, b.name))
 }
 
+/** The table and the rules of each form, `{ project: { object, rules }, project_task: { object, rules } }`, null for a form without any. The engine checks the rest each time it runs. */
+function acceptHints (value) {
+  const hintsFor = (key) => {
+    const entry = isPlain(value) ? value[key] : null
+    return isPlain(entry) && isPlain(entry.object) && entry.object.key === key && Array.isArray(entry.rules) ? { object: entry.object, rules: entry.rules } : null
+  }
+  return Object.fromEntries(Object.keys(EDITABLE).map((key) => [key, hintsFor(key)]))
+}
+
 /** The answer cut down to what the page knows, or null when it does not have the expected shape: a wrong answer is never shown in part. */
-function accept ({ projects, tasks, truncated, published, assignments, edits, customers }) {
+function accept ({ projects, tasks, truncated, published, assignments, edits, customers, hints }) {
   if (!isRows(projects) || !(tasks === null || isRows(tasks)) || typeof truncated !== 'boolean' || typeof published !== 'boolean') return null
-  return { projects: projects.map((p) => pick(p, PROJECT_KEYS)), tasks: tasks && tasks.map((r) => pick(r, TASK_KEYS)), truncated, published, assignments: acceptAssignments(assignments), edits: acceptEdits(edits), customers: acceptCustomers(customers) }
+  return { projects: projects.map((p) => pick(p, PROJECT_KEYS)), tasks: tasks && tasks.map((r) => pick(r, TASK_KEYS)), truncated, published, assignments: acceptAssignments(assignments), edits: acceptEdits(edits), customers: acceptCustomers(customers), hints: acceptHints(hints) }
 }
 
 async function outcomeOf (response) {
@@ -538,7 +550,9 @@ function startEdit (object, op, record, event) {
   if (isHeld() || event.detail > 1) return
   const keys = editableKeys(object, op, record)
   if (keys.length === 0) return
-  start(EDIT, record?.id ?? null, { object, op, record, project: object === 'project_task' && op === 'create' ? selected : null, keys, draft: {}, inputs: {} })
+  start(EDIT, record?.id ?? null, { object, op, record, project: object === 'project_task' && op === 'create' ? selected : null, keys, draft: {}, inputs: {}, loaded: null })
+  // a status that arrives with its text is not read out: the one of the page says it
+  ui.live.textContent = hintsOf(change).join(' ')
 }
 
 /** What a field holds, `{ value }`, where null means empty and is never 0, or `{ error }`. */
@@ -557,6 +571,37 @@ function readField (key, input) {
   return { value: text }
 }
 
+/** A date typed in part has no draft, but it is no longer what the record holds. */
+const isTouched = ({ draft, inputs }, key) => Object.hasOwn(draft, key) || inputs[key].validity.badInput
+
+/** The ids of the rules that apply. Each field is evaluated alone, so that one the engine cannot read only loses its own hints. */
+function matching ({ object, keys }, event, before, after) {
+  const hints = data.hints[object]
+  if (hints === null) return []
+  return keys.flatMap((key) => {
+    try {
+      const result = evaluateRules({ ...hints, event, before, after, readable: [key] })
+      return result.ok ? result.effects.map((effect) => effect.id) : []
+    } catch {
+      return []
+    }
+  })
+}
+
+/**
+ * What the rules say about the form as it stands, in their order and once per message.
+ * A hint of the opening stays as long as its condition holds; one about a change, as long as the field differs from the record and its condition holds.
+ */
+function hintsOf (asked) {
+  const before = Object.fromEntries(asked.keys.map((key) => [key, original(asked, key)]))
+  // a field that holds an error has no value, which the engine refuses
+  const after = Object.fromEntries(asked.keys.map((key) => [key, isTouched(asked, key) ? readField(key, asked.inputs[key]).value : before[key]]))
+  const loaded = matching(asked, 'load', null, after)
+  asked.loaded ??= loaded
+  const ids = [...loaded.filter((id) => asked.loaded.includes(id)), ...matching(asked, 'change', before, after)]
+  return ids.length === 0 ? [] : [...new Set(data.hints[asked.object].rules.filter((rule) => ids.includes(rule.id)).map((rule) => rule.message))]
+}
+
 /** Marks a field as wrong and says why, or takes the mark away. */
 function markField (key, input, error) {
   const line = $(`prjed-error-${key}`)
@@ -571,7 +616,7 @@ function editRequest ({ object, op, id, project, draft, inputs, record }) {
   const values = {}
   let wrong = null
   for (const [key, input] of Object.entries(inputs)) {
-    const touched = Object.hasOwn(draft, key) || input.validity.badInput || (op === 'create' && key === 'title')
+    const touched = isTouched({ draft, inputs }, key) || (op === 'create' && key === 'title')
     const { value, error } = touched ? readField(key, input) : { value: original({ record }, key) }
     markField(key, input, error)
     if (error !== undefined) wrong ??= input
@@ -976,6 +1021,7 @@ function fieldNode (asked, key, busy) {
     draft[key] = input.value
     markField(key, input)
     ui.main.querySelector('.prjed-unchanged').hidden = true
+    showHints(asked, ui.main.querySelector('[data-rule-hints]'))
   })
   inputs[key] = input
   const label = key === 'title' ? t.edit.required(editLabel(key)) : editLabel(key)
@@ -983,15 +1029,26 @@ function fieldNode (asked, key, busy) {
   return el('div', { class: wide ? 'prjed-field prjed-wide' : 'prjed-field' }, el('label', { class: 'prjas-label' }, label, input), el('small', { class: 'prjed-error', id: `prjed-error-${key}`, hidden: '' }))
 }
 
+/** Leaves the zone alone when nothing changes, so that the same hints are not read out at each key. */
+function showHints (asked, zone) {
+  const messages = hintsOf(asked)
+  if (messages.join('\n') === [...zone.children].map((line) => line.textContent).join('\n')) return
+  zone.replaceChildren(...messages.map((text) => el('p', { class: 'prjhn-hint' }, text)))
+}
+
 const editHeading = ({ object, op }) => el('h2', null, t.edit.titles[object][op])
 
 function editForm (asked) {
   const busy = isBusy()
+  const fields = el('div', { class: 'prjed-fields' }, ...asked.keys.map((key) => fieldNode(asked, key, busy)))
+  // under the fields: a hint that comes or goes does not move the one being typed in
+  const hints = el('div', { class: 'prjhn-hints', role: 'status', 'aria-label': t.edit.hints, 'data-rule-hints': '' })
+  showHints(asked, hints)
   return [
     editHeading(asked),
     ...(asked.expired ? [el('p', { class: 'prjas-hint' }, t.assign.expired)] : []),
     ...(asked.project === null ? [] : [el('p', { class: 'prjas-hint prjed-parent' }, t.edit.parent(parentTitle(asked.project)))]),
-    el('div', { class: 'prjed-fields' }, ...asked.keys.map((key) => fieldNode(asked, key, busy))),
+    el('div', null, fields, hints),
     el('p', { class: 'prjas-hint prjed-unchanged', hidden: '' }, t.edit.unchanged),
     ...(busy ? [el('p', { class: 'prjas-hint' }, t.assign.previewing)] : []),
     el('div', { class: 'prjas-actions' }, button(t.assign.preview, 'prjas-main prjas-preview', askPreview, busy), button(t.assign.cancel, 'prjas-cancel', cancelChange, busy)),

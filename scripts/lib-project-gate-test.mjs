@@ -18,7 +18,7 @@ import { sessionSource } from '../packages/kybernos-db/session-guard.mjs'
 const ok = r => { assert.equal(r.ok, true, JSON.stringify(r)); return r }
 const person = role => 'fixture-' + role
 const random = () => randomBytes(24).toString('base64url')
-export async function projectLab (enabled = true, withAssignments = false, withEdits = false, withCustomers = false) {
+export async function projectLab (enabled = true, withAssignments = false, withEdits = false, withCustomers = false, withRules = false) {
   const root = mkdtempSync(join(tmpdir(), 'kb-project-gate-'))
   const home = join(root, 'home')
   const file = join(root, 'policy.json')
@@ -43,6 +43,16 @@ export async function projectLab (enabled = true, withAssignments = false, withE
       ok(store.create('project_task', { title: 'Revue du dossier', project, status: status === 'done' ? 'done' : 'todo', due_date: '2027-01-21' }, 'test'))
     }
     const contacts = withCustomers ? ['Studio Azur', 'Maison Alba', 'Maison Alba', 'Not listed'].map(name => ok(store.create('contact', { name }, 'test')).record.id) : []
+    if (withRules) {
+      const rule = (id, event, field, value, message, object = 'project') => ({ id, object, event, action: event.startsWith('before') ? 'block' : 'hint', when: { field, op: 'eq', value }, message })
+      ok(store.replaceRules('project', [
+        rule('open', 'load', 'progress', 42, 'Vérifie les étapes restantes.'),
+        rule('edit', 'change', 'progress', 0, 'Vérifie le point de départ <test>.'),
+        rule('deny', 'beforeCreate', 'progress', 13, 'Server only'),
+        rule('stop', 'beforeUpdate', 'progress', 100, 'Server only'),
+      ], store.fingerprint(), 'test'))
+      ok(store.replaceRules('project_task', [rule('task', 'change', 'status', 'done', 'Relis le dossier.', 'project_task')], store.fingerprint(), 'test'))
+    }
     const before = store.fingerprint()
     svc.close()
     const policy = (status, ownerStatus = 'active') => writeFileSync(file, JSON.stringify({ version: 1, db, grants: [
@@ -96,7 +106,10 @@ export async function projectLab (enabled = true, withAssignments = false, withE
     const host = '127.0.0.1:' + port
     globalThis[authority] = h => h === host
     const origin = 'http://' + host
-    return { origin, seen, close, access, revoke: () => policy('revoked'), revokeOwner: () => policy('active', 'revoked'), changes () {
+    return { origin, seen, close, access, revoke: () => policy('revoked'), revokeOwner: () => policy('active', 'revoked'), disableRules () {
+      const again = makeService({ dir: dbsDir(home) })
+      try { const base = ok(again.byId(db)).db; ok(base.replaceRules('project', [], base.fingerprint(), 'test')) } finally { again.close() }
+    }, changes () {
       const again = makeService({ dir: dbsDir(home) })
       try { return ok(again.byId(db)).db.journal().filter(o => o.kind === 'update').length } finally { again.close() }
     }, unchanged () {

@@ -14,6 +14,7 @@
 //   changed      something moved since the preview               busy, failed
 
 import { can, isUlid, profileOf } from '../core/index.mjs'
+import { permitsPreview } from './record-checks.mjs'
 import { APPROVAL_PER_ACTOR_MAX, APPROVAL_TTL_MS, APPROVAL_WAITING_MAX, isPerson, projectApproval, refuse, ask, says } from './project-approval.mjs'
 import { LINK, PROJECTS_VERSION, TASKS_VERSION, officialField, tableOf } from './project-read.mjs'
 import { PROJECT_TASK, PROJECT_TASKS_MODULE } from './project-tasks.mjs'
@@ -108,7 +109,8 @@ export function makeProjectAssign ({ service, api, db: baseId, space, lookupGran
     } else if (person !== null && !active(person)) return refuse('not_member')
     const before = record.values[field] ?? null
     if (before === person) return refuse('unchanged')
-    return { ok: true, actor, state: { kind, role, profile, object: table.key, id, rev: record.rev, parent: parent === null ? null : { id: parent.id, rev: parent.rev }, field, before, after: person } }
+    if (!permitsPreview(db, table, record, { [field]: person })) return refuse('invalid')
+    return { ok: true, actor, state: { kind, role, profile, version: db.info().version, object: table.key, id, rev: record.rev, parent: parent === null ? null : { id: parent.id, rev: parent.rev }, field, before, after: person } }
   }
 
   const makePreview = ({ actor, field, id, person }) => {

@@ -29,4 +29,10 @@ Do not send all declarations to the browser. The host must first filter client e
 3. Catalogue versions retain previous configurations. Activation creates the audit table on demand and refuses direct SQL writes on governed tables while enabled. Disabling restores ordinary SQL access but **does not erase history or re-enable hosting**. A local file administrator or an older engine is not constrained by this application policy. Do not mix engine versions or publish these bases.
 4. `db.ruleAudit()` is for trusted local inspection outside writes. Entries carry operation ID, catalogue version, rule ID and journal sequence only. Duplicate operations do not fire twice. A rollback removes the record, journal and audit together. Delete and restore are not create or update events.
 
-Run `node --test packages/kybernos-db/test-{record-rules,rule-admin,publish,routes}.mjs` in Bash. Only disposable data is used. A Project form adapter, administrator UI and production authorization still require separate acceptance.
+## Project and import adapters
+
+Project sends only client hints on official fields the actor may read and edit, with minimal field types and option keys. The isolated page loads four fixed pure modules, never a catalogue or a server rule. Change hints compare against the original draft; opening hints disappear when they no longer match. Both edits and assignments check the completed row before issuing a token and bind it to the catalogue version. Configuration rejects a blocking predicate hidden from a profile with the corresponding write right, in either configuration order. Confirmation cannot join another transaction.
+
+The import tool checks the planned rows before writing, including repeated updates of a key. A blocked plan stops even with `skipRefused`; removing a row could change the meaning of later ones. This is not a transaction over the entire import: concurrent changes and other failures during execution can still cause partial writes. The store checks each actual write.
+
+Run `node --test packages/kybernos-db/test-{record-rules,rule-admin,import,publish,routes}.mjs scripts/test-project-assignment-http.mjs` in Bash and `python3 scripts/recette/project-forms.py` with Playwright and Chrome. Only disposable data is used. Administrator UI and production authorization still require separate acceptance.

@@ -19,6 +19,30 @@ const editPath = '/kybernos-db/project-edit'
 const create = { action: 'preview', object: 'project', op: 'create', values: { title: 'Launch', progress: 0 } }
 const approval = token => ({ action: 'confirm', token, confirm: true })
 
+test('Only visible form hints cross Gate; previews enforce the resulting row and catalogue version', unix, async t => {
+  const lab = await projectLab(true, true, true, false, true); t.after(lab.close)
+  const edits = await session(lab, 'owner', editPath); const assignments = await session(lab, 'owner')
+  const reader = await session(lab, 'reader', editPath)
+  const data = await edits.read()
+  assert.equal((await reader.read()).hints, undefined)
+  assert.doesNotMatch(JSON.stringify(data), /Server only|beforeUpdate|beforeCreate/)
+  assert.deepEqual(data.hints.project.object.fields, [{ key: 'progress', type: 'number' }])
+  assert.deepEqual(data.hints.project.rules.map(r => r.id), ['open', 'edit'])
+  assert.equal(data.hints.project_task.rules[0].id, 'task')
+  const id = n => data.projects.find(p => p.values.progress === n).id
+  const assign = n => ({ action: 'preview', field: 'responsible', id: id(n), person: 'member-001' })
+  for (const [door, input] of [[edits, { ...create, values: { title: 'Denied', progress: 13 } }], [edits, { ...create, op: 'update', id: id(100), values: { title: 'Denied' } }], [assignments, assign(100)]]) {
+    const result = await (await door.post(input)).json()
+    assert.equal(result.ok, false); assert.equal(result.token, undefined); assert.doesNotMatch(JSON.stringify(result), /Server only/)
+  }
+  const a = await (await assignments.post(assign(42))).json(); const b = await (await edits.post(create)).json()
+  assert.ok(a.token && b.token); assert.ok(lab.unchanged())
+  lab.disableRules()
+  assert.equal((await assignments.post(approval(a.token))).ok, false)
+  assert.equal((await edits.post(approval(b.token))).ok, false)
+  assert.equal((await edits.read()).hints.project, undefined); assert.equal(lab.changes(), 0)
+})
+
 for (const enabled of [false, true]) test(`Project edits require both opt-ins: gate=${enabled}, edit=${!enabled}`, unix, async t => {
   const lab = await projectLab(enabled, true, !enabled); t.after(lab.close)
   const owner = await session(lab, 'owner', editPath)

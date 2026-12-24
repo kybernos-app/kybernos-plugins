@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 LAB = """
 import { projectLab } from './scripts/lib-project-gate-test.mjs'
 import { createInterface } from 'node:readline'
-const lab = await projectLab(true, true, true, true)
+const lab = await projectLab(true, true, true, true, true)
 try {
   console.log(JSON.stringify({ reader: lab.link('reader'), owner: lab.link('owner'), mobile: lab.link('owner') }))
   for await (const cmd of createInterface({ input: process.stdin })) {
@@ -103,7 +103,21 @@ def run(browser, proc, output):
             assert names.count() == 1 and cards.get_attribute('aria-pressed') == 'true'
             p.fill('#search', 'absent'); assert not names.count()
             p.click('.prjvw-reset'); assert names.count() == 3 and not p.input_value('#search')
+            names.filter(has_text='Atelier Horizon').click()
+            start('project', 'update')
+            assert 'étapes restantes' in p.inner_text('[data-rule-hints]')
+            shot('load')
+            field('progress').fill('0')
+            assert 'départ <test>' in p.inner_text('[data-rule-hints]') and not p.locator('[data-rule-hints] test').count()
+            field('title').fill('Draft')
+            assert 'départ <test>' in p.inner_text('[data-rule-hints]')
+            field('progress').fill('42')
+            assert 'départ' not in p.inner_text('[data-rule-hints]')
+            p.click('.prjas-cancel'); p.click('#back')
             start('project', 'create')
+            field('progress').fill('0')
+            assert 'départ' in p.inner_text('[data-rule-hints]')
+            field('progress').fill('')
             p.click('.prjas-preview')
             assert field('title').get_attribute('aria-invalid') == 'true'
             field('title').fill('Brouillon')
@@ -166,7 +180,11 @@ def run(browser, proc, output):
             assert '42' in p.inner_text('body')
             start('project_task', 'create')
             field('title').fill('Valider le devis')
+            field('status').select_option('done')
+            assert 'Relis le dossier' in p.inner_text('[data-rule-hints]')
+            shot('hint')
             field('status').select_option('todo')
+            assert not p.inner_text('[data-rule-hints]')
             field('due_date').fill('2027-02-02')
             shot('form')
             preview('title', 'status', 'due_date', 'project')
@@ -181,6 +199,7 @@ def run(browser, proc, output):
             start('project_task', 'update')
             field('status').select_option('done')
             field('due_date').fill('')
+            assert 'Relis le dossier' in p.inner_text('[data-rule-hints]')
             preview('status', 'due_date')
             save()
             p.reload()

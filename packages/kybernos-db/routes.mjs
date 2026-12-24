@@ -177,7 +177,8 @@ const handlerFor = (route) => async (req, res) => {
 
 // Static shell only. The data endpoint separately authenticates the person on every read.
 export function projectViewRoutes (enabled) {
-  return [['/projects', 'html', 'text/html'], ['/project-view.css', 'css', 'text/css'], ['/project-view.mjs', 'mjs', 'text/javascript']].map(([path, ext, type]) => ({
+  const core = ['rules', 'types', 'text', 'dates'].map(name => [`/project-core/${name}.mjs`, `core/${name}.mjs`, 'text/javascript'])
+  return [['/projects', 'project-view.html', 'text/html'], ['/project-view.css', 'project-view.css', 'text/css'], ['/project-view.mjs', 'project-view.mjs', 'text/javascript'], ...core].map(([path, file, type]) => ({
     kind: 'exact', path,
     handler (req, res) {
       if (!enabled() || !hostOk(req)) return refuse(res, 403, 'forbidden')
@@ -185,7 +186,7 @@ export function projectViewRoutes (enabled) {
       const denied = writeGuard(req)
       if (denied) return refuse(res, denied.status, 'forbidden')
       let bytes
-      try { bytes = readFileSync(new URL('./project-view.' + ext, import.meta.url)) } catch { return refuse(res, 503, 'unavailable') }
+      try { bytes = readFileSync(new URL('./' + file, import.meta.url)) } catch { return refuse(res, 503, 'unavailable') }
       res.writeHead(200, {
         'content-type': type + '; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer',
         'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",

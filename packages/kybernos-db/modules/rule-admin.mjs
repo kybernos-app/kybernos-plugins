@@ -55,7 +55,7 @@ export function ruleAdmin ({ db, authorize, now = Date.now }) {
       const time = now()
       if (!Number.isSafeInteger(time) || time >= item.expiresAt || time < item.expiresAt - ttl) return denied('expired')
       return db.replaceRules(item.object, item.next, item.expected, actor)
-    })
+    }, { outermost: true })
   })
   return Object.freeze({ preview, cancel: finish(false), confirm: finish(true) })
 }
