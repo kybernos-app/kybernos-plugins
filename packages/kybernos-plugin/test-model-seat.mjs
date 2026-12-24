@@ -27,7 +27,7 @@ const start = source.indexOf('// KB-MODELSEL-PURE-BEGIN')
 const end = source.indexOf('// KB-MODELSEL-PURE-END')
 assert.ok(start > 0 && end > start, 'the seat\'s pure block is marked in client.js')
 const block = source.slice(start, end)
-const rules = new Function(block + '\nreturn { kbSelAutoDraft, kbSelSameList, kbSelWindowName, kbSelIn, kbSelUsage, kbSelUsageOf, kbSelLowest, kbSelFree, kbSelSplitFree, kbSelTierName, kbSelToAccept, kbSelSay, kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelGpuMeta, kbSelGpuModels, kbSelShellSignin, kbSelShellCap, KB_SEL_KYBERNOS, KB_SEL_GPU, kbSelReadLocalWorker: typeof kbSelReadLocalWorker === "function" ? kbSelReadLocalWorker : null, kbSelClearLocalWorker: typeof kbSelClearLocalWorker === "function" ? kbSelClearLocalWorker : null, kbSelReconcileHostWorker: typeof kbSelReconcileHostWorker === "function" ? kbSelReconcileHostWorker : null, kbSelShouldClearWorkerOnSnap: typeof kbSelShouldClearWorkerOnSnap === "function" ? kbSelShouldClearWorkerOnSnap : null, kbSelReadFavLevels, kbSelSetFavLevel, KB_SEL_FAV_LEVELS_KEY, kbSelAutoCle, kbSelSeatState, kbSelPassChips, kbSelAutoNext, KB_SEL_CHIPS, kbSelAutoPool, kbSelMemoryLocks }')()
+const rules = new Function(block + '\nreturn { kbSelAutoDraft, kbSelSameList, kbSelWindowName, kbSelIn, kbSelUsage, kbSelUsageOf, kbSelLowest, kbSelFree, kbSelSplitFree, kbSelTierName, kbSelToAccept, kbSelSay, kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelGpuMeta, kbSelGpuModels, kbSelShellSignin, kbSelShellCap, KB_SEL_KYBERNOS, KB_SEL_GPU, kbSelReadLocalWorker: typeof kbSelReadLocalWorker === "function" ? kbSelReadLocalWorker : null, kbSelClearLocalWorker: typeof kbSelClearLocalWorker === "function" ? kbSelClearLocalWorker : null, kbSelReconcileHostWorker: typeof kbSelReconcileHostWorker === "function" ? kbSelReconcileHostWorker : null, kbSelShouldClearWorkerOnSnap: typeof kbSelShouldClearWorkerOnSnap === "function" ? kbSelShouldClearWorkerOnSnap : null, kbSelReadFavLevels, kbSelSetFavLevel, KB_SEL_FAV_LEVELS_KEY, kbSelAutoCle, kbSelSeatState, kbSelPassChips, kbSelAutoNext, KB_SEL_CHIPS, kbSelAutoPool, kbSelMemoryLocks, KB_SEL_KINDS, kbSelMakeRules, kbSelCreations, kbSelMakeFits, kbSelMakeRule, kbSelMakePool, kbSelMakeDirty, kbSelPlaceOf, kbSelPlaceNext, kbSelPlaceWrite }')()
 const { kbSelFree, kbSelSplitFree, kbSelTierName, kbSelToAccept } = rules
 const { kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelGpuMeta, kbSelGpuModels, kbSelShellSignin, kbSelShellCap, kbSelReadLocalWorker, kbSelClearLocalWorker, kbSelReconcileHostWorker, kbSelShouldClearWorkerOnSnap } = rules
 
@@ -169,16 +169,16 @@ console.log('V5: catalogue, filters and reasoning defaults')
   check('duplicate levels and a stale default still yield one usable default', staleDefault.length === 2 && staleDefault.filter((e) => e.default).length === 1)
   check('none of the filters modifies the incoming catalogues', JSON.stringify({ groups, workers, prices }) === before)
 
-  const handlers = source.slice(source.indexOf('const applyRow = (row, effort)'), source.indexOf('const chooseMode =', source.indexOf('const applyRow = (row, effort)')))
+  const handlers = source.slice(source.indexOf('const applyRow = (row, effort)'), source.indexOf('// A model Auto cannot use at all', source.indexOf('const applyRow = (row, effort)')))
   const events = []
-  const make = (full) => new Function('kbSelLevels', 'events', 'full', `
+  const make = () => new Function('kbSelLevels', 'events', `
     const p = {}, busy = false, consent = null, KB_SEL_KYBERNOS = 'kybernos'
-    const setPopup = () => {}, setUsageOpen = () => {}, setErr = () => {}, setPhonePane = () => {}, setWho = who => events.push(['who', who]), setDraft = draft => events.push(['preview', draft.key])
+    const setPopup = () => {}, setUsageOpen = () => {}, setErr = () => {}, setPhonePane = () => {}, setDraft = draft => events.push(['preview', draft.key])
     const pickCloud = (model, free, effort) => events.push(['cloud', model.id, free, effort])
     const selectWorkerModel = (worker, model, effort) => events.push(['worker', worker.id, model.id, effort])
     ${handlers}
-    return { chooseRow, applyRow }`)(kbSelLevels, events, full)
-  const { chooseRow, applyRow } = make(false)
+    return { chooseRow, applyRow }`)(kbSelLevels, events)
+  const { chooseRow, applyRow } = make()
   chooseRow(rows[0])
   check('choosing a reasoning model only previews it', events.length === 1 && events[0][0] === 'preview' && events[0][1] === rows[0].key)
   applyRow(rows[0], 'low')
@@ -190,9 +190,7 @@ console.log('V5: catalogue, filters and reasoning defaults')
   chooseRow(local[0])
   applyRow(local[0], 'high')
   check('worker review commits the chosen level to the right instance', events.length === 6 && events[4][0] === 'preview' && events[5].join() === 'worker,local,haiku,high')
-  events.length = 0
-  make(true).chooseRow(rows[0])
-  check('a model picked while Auto Mode has everything: my model for the chat, Auto for the tasks', events.map((e) => e.join()).join(';') === `who,tasks;preview,${rows[0].key}`)
+  check('picking a model never changes who picks: the strip above the list says it', !/setWho/.test(handlers))
 }
 
 console.log('V5: provider menu and reasoning review')
@@ -265,7 +263,7 @@ console.log('the wiring (read from the shipped source)')
     const before = seat.slice(Math.max(0, at - 420), at)
     return at > 0 && /pointer: coarse/.test(before) && /if \(touch === true\) return/.test(before)
   })())
-  check('the pill says who picks: Auto Mode in the accent colour, the tasks on Auto, or the same model for both', /'data-who': hasAuto \? baseMode : undefined/.test(seat) && seat.includes("'Tasks: Auto'") && seat.includes("'orchestrator + tasks'") && /\.kbmsl-trigger\[data-who=all\],\.kbmsl-tasks\.hot\{color:/.test(seatCss) && !/data-kb-auto/.test(seatCss))
+  check('the pill says who picks: Auto Mode in the accent colour, the tasks on Auto; the same model for both goes without saying', /'data-who': hasAuto \? baseMode : undefined/.test(seat) && seat.includes("'Tasks: Auto'") && !seat.includes('orchestrator + tasks') && /\.kbmsl-trigger\[data-who=all\],\.kbmsl-tasks\.hot\{color:/.test(seatCss) && !/data-kb-auto/.test(seatCss))
   check('its styles are inserted under their own prefix', /\.kbmsl-trigger\{/.test(seatCss) && /'kybers: styles of the model seat'/.test(source) && source.indexOf("fetch('/kybernos-technique/model-seat.css'") > 0 && /'\/kybernos-technique\/model-seat\.css': \['model-seat\.css'/.test(readFileSync(join(here, 'index.js'), 'utf8')))
   check('every visible string has a French AND an English row', (() => {
     // A row is `say(['fr', 'en'])`: exactly one separator between two quoted texts (a comma INSIDE a
@@ -491,11 +489,11 @@ console.log('Auto Mode in the picker: the « A » badge, Select all / Deselect a
   check('the input list is never changed', JSON.stringify(st.whitelist) === '["a/1","a/2","b/3"]' && JSON.stringify(custom.explicite) === '["a/1"]')
 
   const seatSrc = source.slice(source.indexOf('const KbModelSeat = (props)'), source.indexOf("'kybers: the composer’s model seat (Kybernos first)'"))
-  check('the badge sits on each model row, right of the star', /className: 'star'[\s\S]{0,500}\n\s*autoBadge\(row\),/.test(seatSrc) && /'data-kb': 'model-seat-auto'/.test(seatSrc))
+  check('the « A » stands in front of each model, only where Auto picks, and the whole row gives or takes it', /auView \? autoBadge\(given, off !== ''\) : null, logo\(row\.brand\)/.test(seatSrc) && /else if \(whyNotAuto\(row\) === ''\) \{ setErr\(''\); changeAutoList\('toggle', kbSelAutoCle\(row\)\) \}/.test(seatSrc) && /role: auView \? 'menuitemcheckbox' : 'menuitemradio'/.test(seatSrc))
   check('Confirm writes the list kybernos-auto routes among (no second store); a badge alone writes nothing', /postAuto\('\/kybernos-auto\/settings', seatDraft\.scope === 'custom' \? \{ autoWhitelist: seatDraft\.explicite, autoScope: 'custom' \} : \{ autoExclude: seatDraft\.exclus \}\)/.test(seatSrc) && (seatSrc.match(/postAuto\('/g) || []).length === 3 && !/localStorage\.setItem\([^)]*auto/i.test(seatSrc))
   check('the picker reads /kybernos-auto/seat', /fetch\('\/kybernos-auto\/seat'/.test(seatSrc))
   check('the chips filter the list, always, and never write a setting (owner, 2026-12-23: « the filters do nothing »)', /onClick: \(\) => toggleChip\(k\)/.test(seatSrc) && /const toggleChip = \(k\) => setChips\(/.test(seatSrc))
-  check('the line above the list: count, A only, Select all, Deselect all', ['model-seat-auto-count', 'model-seat-a-only', 'model-seat-select-all', 'model-seat-deselect-all'].every((k) => seatSrc.includes(k)) && /' shown · '\]\) \+ inCount \+ say\(\[' en Auto Mode', ' in Auto Mode'\]\)/.test(seatSrc))
+  check('the line above the list: count, A only, Select all, Deselect all', ['model-seat-auto-count', 'model-seat-a-only', 'model-seat-select-all', 'model-seat-deselect-all'].every((k) => seatSrc.includes(k)) && seatSrc.includes("'Auto can use {n} of {m}'"))
   check('« A only » and the chips narrow the rows shown (worker rows go when a chip is on)', /const rows = hasAuto \? choices\.rows\.filter\(row => passes\(row, chips\)\) : choices\.rows/.test(seatSrc) && /\(!row\.worker && kbSelPassChips/.test(seatSrc) && /\(!onlyA \|\| inAuto\(row\)\)/.test(seatSrc))
   check('the badge is orange when Auto Mode may use the model, grey otherwise', /\.kbmsl-v5 \.abadge\.on\{background:var\(--orange\)/.test(seatCss) && /\.kbmsl-v5 \.abadge\{[^}]*color:var\(--muted\)/.test(seatCss))
 }
@@ -508,7 +506,7 @@ console.log('The « Auto Mode settings » pane on the right of the picker (lot 3
   check('no constraint: every « A » model the routing knows, once each', kbSelAutoPool({ ...st, contraintes: {} }) === 2)
   check('no Auto plugin: no count', kbSelAutoPool(null) === null && kbSelAutoPool({ whitelist: [] }) === null)
   const seatSrc = source.slice(source.indexOf('const KbModelSeat = (props)'), source.indexOf("'kybers: the composer’s model seat (Kybernos first)'"))
-  check('the pane is kybernos-auto\'s own (routing settings, triangle, decision model), drawn on the right', /const AutoPane = typeof window !== 'undefined' && typeof window\.__KB_AUTO_PANE__ === 'function'/.test(seatSrc) && /h\(AutoPane, \{ n: kbSelAutoPool\(seat\), rules: seat\.contraintes, saved: autoSeat\.contraintes, patch, full, sessionId, onChange: changePatch \}\)/.test(seatSrc))
+  check('the pane is kybernos-auto\'s own (routing settings, triangle, decision model), drawn on the right', /const AutoPane = typeof window !== 'undefined' && typeof window\.__KB_AUTO_PANE__ === 'function'/.test(seatSrc) && /h\(AutoPane, \{ key: view \+ role, view, n: kbSelAutoPool\(seat\), rules: seat\.contraintes, saved: autoSeat\.contraintes, patch, full: full && role === 'kaby', sessionId, onChange: changePatch \}\)/.test(seatSrc))
 }
 
 console.log('Who picks, Confirm, leaving, Usage (2026-12-23)')
@@ -538,7 +536,7 @@ console.log('Who picks, Confirm, leaving, Usage (2026-12-23)')
   const run = (over) => {
     const events = []
     const body = seatSrc.slice(seatSrc.indexOf('const applyRest = async'), seatSrc.indexOf('const browse ='))
-    const v = { mode: 'same', baseMode: 'same', full: false, auto: false, patch: {}, hasAuto: true, autoSeat: { taches: 'same' }, settingsDirty: false, seatDirty: false, seatDraft: null, sessionId: 's', cannot: false, consent: null, p: {}, modelDirty: false, dirty: true, selected: {}, level: null, afterRef: {}, ...over }
+    const v = { full: false, auto: false, tasksAuto: false, tasksSaved: false, usesAuto: true, placeDirty: false, place: null, run: null, makeDirty: [], makeRule: () => null, kbSelPlaceWrite: rules.kbSelPlaceWrite, patch: {}, hasAuto: true, autoSeat: { taches: 'same' }, settingsDirty: false, seatDirty: false, seatDraft: null, sessionId: 's', cannot: false, consent: null, p: {}, modelDirty: false, dirty: true, selected: {}, level: null, afterRef: {}, ...over }
     v.postAuto = async (url, b) => { events.push([url.replace('/kybernos-auto/', ''), b]); return over.fail !== true }
     v.finish = () => events.push(['finish']); v.setErr = (t) => t && events.push(['err']); v.applyRow = () => events.push(['model'])
     for (const k of ['setBusy', 'setAsk', 'setAuto']) v[k] = () => {}
@@ -546,21 +544,53 @@ console.log('Who picks, Confirm, leaving, Usage (2026-12-23)')
     const api = new Function(...Object.keys(v), body + '\nreturn { applyRest, applyAll }')(...Object.values(v))
     return { events, api, v }
   }
-  const all = run({ mode: 'all', full: true, patch: { routingEuOnly: true }, settingsDirty: true }); await all.api.applyRest()
-  check('Confirm « Auto for everything »: the settings, then Auto Mode on for the chat, then closed', JSON.stringify(all.events) === '[["routing/settings",{"routingEuOnly":true}],["session",{"sessionId":"s","on":null}],["finish"]]', all.events)
-  const tasks = run({ mode: 'tasks', baseMode: 'all', auto: true }); await tasks.api.applyRest()
-  check('Confirm « My model, Auto for tasks »: tasks on Auto, the chat off', JSON.stringify(tasks.events) === '[["routing/settings",{"routingTasks":"auto"}],["session",{"sessionId":"s","on":false}],["finish"]]', tasks.events)
-  const same = run({ autoSeat: { taches: 'auto' }, baseMode: 'tasks', patch: { routingEuOnly: true } }); await same.api.applyRest()
-  check('Confirm « My model for everything »: the tasks follow the chat, and Auto Mode\'s settings are left alone', JSON.stringify(same.events) === '[["routing/settings",{"routingTasks":"same"}],["finish"]]', same.events)
-  const bad = run({ mode: 'tasks', baseMode: 'same', fail: true }); await bad.api.applyRest()
+  const all = run({ full: true, patch: { routingEuOnly: true }, settingsDirty: true }); await all.api.applyRest()
+  check('Confirm « Auto »: the settings, then Auto Mode on for the chat, then closed', JSON.stringify(all.events) === '[["routing/settings",{"routingEuOnly":true}],["session",{"sessionId":"s","on":null}],["finish"]]', all.events)
+  const tasks = run({ tasksAuto: true, auto: true }); await tasks.api.applyRest()
+  check('Confirm « Me » for Kaby and « Auto » for the subtasks: tasks on Auto, the chat off', JSON.stringify(tasks.events) === '[["routing/settings",{"routingTasks":"auto"}],["session",{"sessionId":"s","on":false}],["finish"]]', tasks.events)
+  const same = run({ autoSeat: { taches: 'auto' }, tasksSaved: true, usesAuto: false, patch: { routingEuOnly: true } }); await same.api.applyRest()
+  check('Confirm « Same as Kaby »: the tasks follow the chat, and Auto Mode\'s settings are left alone', JSON.stringify(same.events) === '[["routing/settings",{"routingTasks":"same"}],["finish"]]', same.events)
+  const bad = run({ tasksAuto: true, fail: true }); await bad.api.applyRest()
   check('a refused write keeps the picker open and says so', bad.events.at(-1)[0] === 'err' && !bad.events.some((e) => e[0] === 'finish'))
+  const kinds = run({ usesAuto: true, makeDirty: ['image', 'video', 'audio'], makeRule: (k) => ({ image: { mode: 'auto', models: ['kybernos/flux'], one: 'kybernos/x' }, video: { mode: 'one', models: [], one: 'kybernos-gpu/wan' }, audio: { mode: 'ask', models: [], one: '' } })[k] }); await kinds.api.applyRest()
+  check('Confirm the creations: each kind that changed, with what its mode uses', JSON.stringify(kinds.events[0]) === '["routing/settings",{"routingCreations":{"image":{"mode":"auto","models":["kybernos/flux"]},"video":{"mode":"one","one":"kybernos-gpu/wan"},"audio":{"mode":"ask"}}}]', kinds.events)
+  const placed = []
+  const lend = (answer) => ({ machines: [{ id: 'c1', name: 'Home' }], save: async (next) => { placed.push(next); return answer } })
+  const moved = run({ usesAuto: false, placeDirty: true, place: { kaby: 'mac', tasks: 'c1' }, run: lend('') }); await moved.api.applyRest()
+  check('Confirm holds for the computer too', JSON.stringify(placed) === '[{"id":"c1","name":"Home","mode":"hybrid"}]' && JSON.stringify(moved.events) === '[["finish"]]', moved.events)
+  const held = run({ tasksAuto: true, placeDirty: true, place: { kaby: 'c1', tasks: 'c1' }, run: lend('no') }); await held.api.applyRest()
+  check('a computer that is refused: nothing else is written, and the panel says it', placed[1].mode === 'cloud' && JSON.stringify(held.events) === '[["err"]]', held.events)
   const model = run({ modelDirty: true }); model.api.applyAll()
   check('a new model goes first, the rest follows its answer', model.events.length === 1 && model.events[0][0] === 'model' && typeof model.v.afterRef.current === 'function')
   const blocked = run({ cannot: true, modelDirty: true }); blocked.api.applyAll()
   check('Auto Mode with no model cannot be confirmed', blocked.events.length === 0)
-  const leaving = (dirty) => { const e = []; new Function('busy', 'dirty', 'setPopup', 'setUsageOpen', 'setAsk', 'finish', seatSrc.slice(seatSrc.indexOf('const leave ='), seatSrc.indexOf('closeRef.current = leave')) + '\nleave()')(false, dirty, () => {}, () => {}, () => e.push('ask'), () => e.push('close')); return e.join() }
+  const leaving = (dirty) => { const e = []; new Function('busy', 'dirty', 'setPopup', 'setUsageOpen', 'setPlaceOpen', 'setAsk', 'finish', seatSrc.slice(seatSrc.indexOf('const leave ='), seatSrc.indexOf('closeRef.current = leave')) + '\nleave()')(false, dirty, () => {}, () => {}, () => {}, () => e.push('ask'), () => e.push('close')); return e.join() }
   check('leaving with nothing changed closes; with something not confirmed, it asks first', leaving(false) === 'close' && leaving(true) === 'ask')
   check('every way out goes through that question', /const close = leave/.test(seatSrc) && /onClick: \(\) => \{ if \(open === true\) closeRef\.current\(\)/.test(seatSrc) && /closeRef\.current\(\)\s*\n\s*\}\s*\n\s*const move/.test(seatSrc))
+}
+
+console.log('One panel: creations, computers, « Advanced mode » (2026-12-24)')
+{
+  const { kbSelSeatState, kbSelCreations, kbSelMakeRule, kbSelMakePool, kbSelMakeDirty, kbSelMakeFits, kbSelPlaceOf, kbSelPlaceNext, kbSelPlaceWrite } = rules
+  const st = kbSelSeatState({ ok: true, whitelist: [], creations: { image: { mode: 'auto', models: ['kybernos/a', 3] }, video: { mode: 'one', one: 'kybernos/v' }, audio: { mode: 'x' } } })
+  check('the rule of each kind is read, a wrong one asks first', JSON.stringify(st.creations) === '{"image":{"mode":"auto","models":["kybernos/a"],"one":""},"video":{"mode":"one","models":null,"one":"kybernos/v"},"audio":{"mode":"ask","models":null,"one":""}}', st.creations)
+  check('an older host sends none: no card of creations', kbSelSeatState({ ok: true, whitelist: [] }).creations === null)
+  const c = kbSelCreations({ ok: true, connected: true, best: { image: ['kybernos/a', 'kybernos-gpu/q'] }, image: [{ key: 'kybernos/a', name: 'A', zdr: true }, { key: 'kybernos-gpu/q', name: 'Q', gpu: true }, { key: 'kybernos-gpu/q@1', name: 'Q', gpu: true, where: 'Lab', off: 'gpu_paused' }, null], video: 'x' })
+  check('every model with its kind and who runs it', c.rows.map((x) => x.kind + ' ' + x.by).join() === 'image Kybernos Cloud,image Kybernos GPU,image Lab' && c.best.video.length === 0 && kbSelCreations({ ok: false }) === null, c)
+  const saved = { mode: 'ask', models: null, one: '' }
+  const auto = kbSelMakeRule(saved, { mode: 'auto' }, c.best.image)
+  check('Auto starts with the « A » on the two best', auto.models.join() === 'kybernos/a,kybernos-gpu/q' && kbSelMakePool(c.rows, 'image', auto, {}).length === 2)
+  check('a model that cannot be used is never picked, whatever its « A »', kbSelMakePool(c.rows, 'image', { ...auto, models: ['kybernos-gpu/q@1'] }, {}).length === 0)
+  check('the rules of Auto Mode hold: a GPU is one of the person\'s machines', kbSelMakePool(c.rows, 'image', auto, { local: true }).map((x) => x.key).join() === 'kybernos-gpu/q' && kbSelMakeFits(c.rows[0], { zdr: true }) && !kbSelMakeFits(c.rows[0], { europe: true }) && !kbSelMakeFits(c.rows[1], { free: true }))
+  check('only what the mode uses counts as a change', kbSelMakeDirty(saved, auto, c.best.image) && !kbSelMakeDirty({ ...saved, mode: 'auto' }, auto, c.best.image) && !kbSelMakeDirty(saved, { ...saved, models: ['x'] }, []) && kbSelMakeDirty({ mode: 'one', one: 'a', models: null }, { mode: 'one', one: 'b', models: [] }, []))
+  const local = kbSelPlaceOf({ mode: 'local', target: null }), hybrid = kbSelPlaceOf({ mode: 'hybrid', target: { id: 'c1' } }), cloud = kbSelPlaceOf({ mode: 'cloud', target: { id: 'c1' } })
+  check('the three modes of the chat, as two places', JSON.stringify([local, hybrid, cloud, kbSelPlaceOf(null)]) === '[{"kaby":"mac","tasks":"mac"},{"kaby":"mac","tasks":"c1"},{"kaby":"c1","tasks":"c1"},{"kaby":"mac","tasks":"mac"}]')
+  check('Kaby on a computer takes the subtasks along, and gives them back on this Mac', JSON.stringify([kbSelPlaceNext(local, local, 'kaby', 'c2'), kbSelPlaceNext(cloud, hybrid, 'kaby', 'mac'), kbSelPlaceNext(cloud, cloud, 'kaby', 'mac')]) === '[{"kaby":"c2","tasks":"c2"},{"kaby":"mac","tasks":"c1"},{"kaby":"mac","tasks":"mac"}]')
+  check('subtasks move alone while Kaby is on this Mac, never when it is elsewhere', kbSelPlaceNext(local, local, 'tasks', 'c1').kaby === 'mac' && kbSelPlaceNext(cloud, cloud, 'tasks', 'mac') === cloud && kbSelPlaceNext(hybrid, hybrid, 'kaby', 'mac') === hybrid)
+  check('written as the host keeps it', JSON.stringify([local, hybrid, cloud].map((x) => kbSelPlaceWrite(x, [{ id: 'c1', name: 'Home' }]))) === '[{"id":null,"name":"","mode":"local"},{"id":"c1","name":"Home","mode":"hybrid"},{"id":"c1","name":"Home","mode":"cloud"}]')
+  const seatSrc = source.slice(source.indexOf('const KbModelSeat = (props)'), source.indexOf("'kybers: the composer’s model seat (Kybernos first)'"))
+  check('without « Advanced mode » the panel shows Kaby only, and says in one line what else is set', /const role = adv \? roleSel : 'kaby'/.test(seatSrc) && seatSrc.includes("'Set in Advanced: '") && seatSrc.includes("'Back to basic'") && /adv \|\| beyond\.length === 0 \? null/.test(seatSrc))
+  check('the panel takes the place of the computer\'s button, and gives it back', /window\.__KB_SEAT_PLACE__ = true/.test(seatSrc) && /delete window\.__KB_SEAT_PLACE__/.test(seatSrc) && seatSrc.includes("'kbmsl:open-place'"))
 }
 
 console.log('two ways to one model: API or CLI (« Runs through », 2026-12-23)')

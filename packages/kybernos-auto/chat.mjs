@@ -82,6 +82,38 @@ const PETIT = /(flash|lite|mini|nano|haiku|small|fast|instant|\bair\b|micro|turb
 /** A routing triangle as stored: three whole percents (Better, Cheaper, Faster) that add up to 100. */
 export const triangleOk = (t) => Array.isArray(t) && t.length === 3 && t.every((v) => Number.isInteger(v) && v >= 0 && v <= 100) && t[0] + t[1] + t[2] === 100
 
+/** Who picks the model of a picture, a video or a sound, kind by kind: `ask` (Kaby shows the best ones and waits), `auto` (among `models`, those with the « A »; null while none was ever
+ *  set: the two best) or `one` (always that model). */
+export const CREATIONS = ['image', 'video', 'audio']
+const CREATION_MODES = ['ask', 'auto', 'one']
+const CLE_CREATION = /^(?:kybernos|kybernos-gpu)\/[^\s"'<>]{1,180}$/
+export const lireCreations = (v) => {
+  const o = v !== null && typeof v === 'object' && !Array.isArray(v) ? v : {}
+  return Object.fromEntries(CREATIONS.map((k) => {
+    const r = o[k] !== null && typeof o[k] === 'object' && !Array.isArray(o[k]) ? o[k] : {}
+    const one = typeof r.one === 'string' && CLE_CREATION.test(r.one) ? r.one : ''
+    const mode = CREATION_MODES.indexOf(r.mode) >= 0 && (r.mode !== 'one' || one !== '') ? r.mode : 'ask'
+    return [k, { mode, models: Array.isArray(r.models) ? Array.from(new Set(r.models.filter((x) => typeof x === 'string' && CLE_CREATION.test(x)))).slice(0, 200) : null, one }]
+  }))
+}
+/** A change of some kinds laid over what is stored; null when a value is wrong. A kind that is not named keeps its choice. */
+export const creationsMaj = (avant, maj) => {
+  if (maj === null || typeof maj !== 'object' || Array.isArray(maj)) return null
+  const out = lireCreations(avant)
+  for (const k of Object.keys(maj)) {
+    const r = maj[k]
+    if (CREATIONS.indexOf(k) < 0 || r === null || typeof r !== 'object' || Array.isArray(r)) return null
+    if (r.mode !== undefined && CREATION_MODES.indexOf(r.mode) < 0) return null
+    if (r.models !== undefined && r.models !== null && !(Array.isArray(r.models) && r.models.length <= 200 && r.models.every((x) => typeof x === 'string' && CLE_CREATION.test(x)))) return null
+    if (r.one !== undefined && r.one !== '' && !(typeof r.one === 'string' && CLE_CREATION.test(r.one))) return null
+    const suite = { ...out[k], ...r }
+    if (suite.mode === 'one' && suite.one === '') return null
+    out[k] = { mode: suite.mode, models: suite.models === null ? null : Array.from(new Set(suite.models)), one: suite.one }
+  }
+  // « Never set » is written as an absent list, so that a file read again says the same.
+  return Object.fromEntries(CREATIONS.map((k) => [k, { mode: out[k].mode, ...(out[k].models !== null ? { models: out[k].models } : {}), ...(out[k].one !== '' ? { one: out[k].one } : {}) }]))
+}
+
 /** The settings of AI Routing, read from the shared settings.json (keys `routing*`), with their defaults. */
 export const lireReglagesRoutage = (brut) => {
   const b = brut !== null && typeof brut === 'object' ? brut : {}
@@ -110,6 +142,7 @@ export const lireReglagesRoutage = (brut) => {
     gpuModel: typeof b.routingGpuModel === 'string' && b.routingGpuModel.length <= 200 ? b.routingGpuModel : '',
     prive: b.routingPrivate !== false,
     askMedia: b.routingAskPaidMedia !== false,
+    creations: lireCreations(b.routingCreations),
     zdr: liste(b.routingZdr, 64),
     zdrTout: b.routingZdrAll === true,
     europe: b.routingEuOnly === true,
@@ -533,7 +566,10 @@ export function createChatRouting (io) {
     const sansCle = [...refusees].filter((r) => permis.cat.some((m) => m && typeof m.cle === 'string' && m.cle.indexOf(r + '/') === 0))
     const horsPanne = bas.size === 0 ? permis.cat : permis.cat.filter((m) => !(m && typeof m.cle === 'string' && bas.has(m.cle.slice(0, m.cle.indexOf('/')))))
     // Every model on a route that is down: the catalogue is kept as it is (no model at all would answer either).
-    const cat = horsPanne.length > 0 ? horsPanne : permis.cat
+    const texteCat = horsPanne.length > 0 ? horsPanne : permis.cat
+    // A picture or a video: only the models the panel gives the « A » for creations, and the GPU's beside the catalogue's.
+    const media = opts.media !== null && typeof opts.media === 'object' ? opts.media : null
+    const cat = media === null ? texteCat : texteCat.concat(media.extra || []).filter((m) => !m.media || !(media.among instanceof Set) || media.among.has(m.cle))
     // The memory's notes (kybernos-memory): the #privacy rules this request falls under, and the #routing recipe of its field.
     let notes = { regles: [], recettes: [] }
     try { if (typeof io.notesMemoire === 'function') notes = io.notesMemoire() || notes } catch (e) { /* an unreadable memory changes nothing */ }

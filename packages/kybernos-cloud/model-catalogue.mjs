@@ -109,10 +109,10 @@ const creationEntry = (e) => {
   // Image and video models follow the tools' plan and mixed-provider admission; speech and decision keep their existing rule.
   const media = e.kind === 'image' || e.kind === 'video'
   const blocked = media ? (e.available === false || waitsForMediaAcceptance(e)) : waitsForAcceptance(e)
-  return { id, name: shown, kind: e.kind, unit: priced ? up.unit : null, usd: priced ? up.usd : null, ...videoRates(e), ...(blocked ? { blocked: true } : {}) }
+  return { id, name: shown, kind: e.kind, unit: priced ? up.unit : null, usd: priced ? up.usd : null, ...videoRates(e), ...(e.zero_retention === true ? { zdr: true } : {}), ...(REGIONS.indexOf(e.region) >= 0 ? { region: e.region } : {}), ...(blocked ? { blocked: true } : {}) }
 }
 /** Sorted `id|kind|unit|usd` lines: what the comparison of two catalogues looks at. */
-const creationKey = (list) => (Array.isArray(list) ? list : []).map((c) => [c.id, c.kind, c.unit, c.usd, c.resolution, c.referenceUsd, c.blocked === true].join('|')).sort()
+const creationKey = (list) => (Array.isArray(list) ? list : []).map((c) => [c.id, c.kind, c.unit, c.usd, c.resolution, c.referenceUsd, c.zdr === true, c.region, c.blocked === true].join('|')).sort()
 
 /** The cheapest general chat model of the server's catalogue, by its prices (input plus output, per million tokens), or null when no price reads.
  *  The first run starts a new person on it. A model of the workspace's own keys (`source: 'workspace'`) shows no price of the platform and is left

@@ -5090,6 +5090,7 @@
     "cloud.ctStepAgent": "Confía una parte a un agente: {x}",
     "cloud.ctStepImage": "Crea una imagen",
     "cloud.ctStepVideo": "Crea un vídeo",
+    "cloud.ctStepAudio": "Crea un sonido",
     "cloud.ctStepSearch": "Busca en la web",
     "cloud.ctStepPage": "Lee una página web",
     "cloud.ctStepApp": "Usa una app conectada: {x}",

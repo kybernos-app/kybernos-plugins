@@ -545,3 +545,97 @@ body[data-ds-dark-theme] .eq-lv{background:color-mix(in srgb,var(--b) 9%,var(--b
   /* the menu hangs in the message box, whose empty sentence is 23 px: the search field is not that sentence */
   .kbmsl-menu.kbmsl-v5 input:not(#kb-x):not(#kb-y)::placeholder{font-size:16px!important}
 }
+
+/* One panel (2026-12-24): « Advanced mode », the three cards, where each works, the creations in three columns. */
+.kbmsl-v5 .advBox{gap:8px;margin-left:8px;min-height:34px;padding:3px 8px;font-size:13px;white-space:nowrap}
+.kbmsl-v5 .advBox i{display:grid;place-items:center;flex:none;width:18px;height:18px;border:1.5px solid var(--muted);border-radius:5px}
+.kbmsl-v5 .advBox svg{width:13px;height:13px;stroke-width:3}
+.kbmsl-v5 .advBox[aria-checked=true] i{background:var(--orange);border-color:var(--orange);color:#fff}
+.kbmsl-v5 .modes [aria-selected=true]{background:var(--tint);border-color:var(--orange);box-shadow:inset 0 0 0 1px var(--orange)}
+.kbmsl-v5 .modes b svg{width:16px;height:16px;color:var(--accent)}
+.kbmsl-v5 .modes b small{margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbmsl-v5 .strip{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px}
+.kbmsl-v5 .strip>div{display:flex;align-items:center;gap:8px;min-width:0}
+.kbmsl-v5 .strip>div>span{color:var(--muted)}
+.kbmsl-v5 .seg{display:flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:11px}
+.kbmsl-v5 .seg button{min-height:30px;padding:3px 11px;font-size:13px;white-space:nowrap;color:var(--muted)}
+.kbmsl-v5 .seg [aria-checked=true],.kbmsl-v5 .seg [aria-checked=true]:hover:not(:disabled){background:var(--tint);color:var(--accent);font-weight:600}
+.kbmsl-v5 .placeBtn{min-width:0;min-height:36px;border:1px solid var(--line);font-size:13px;white-space:nowrap}
+.kbmsl-v5 .placeBtn b{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:550}
+.kbmsl-v5 .placeBtn svg{width:15px;height:15px}
+.kbmsl-v5 .place{position:absolute;z-index:9;left:10px;top:10px;width:min(372px,calc(100% - 20px));max-height:calc(100% - 20px);overflow:auto;overscroll-behavior:contain;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--paper);box-shadow:0 14px 40px #0006}
+.kbmsl-v5 .place h4{margin:6px 6px 4px;font-size:12px;font-weight:600;color:var(--muted)}
+.kbmsl-v5 .place .op{width:100%;justify-content:flex-start;align-items:flex-start;gap:10px;padding:8px 9px;font-size:13px}
+.kbmsl-v5 .place .op i{box-sizing:border-box;flex:none;width:16px;height:16px;margin-top:1px;border-radius:50%;corner-shape:round;border:1.5px solid var(--muted)}
+.kbmsl-v5 .place .op[aria-checked=true] i{border:5px solid var(--orange);background:#fff}
+.kbmsl-v5 .place .ex{display:grid;gap:7px;margin:6px 0;padding:9px 11px;border-radius:10px;background:var(--soft);font-size:12.5px}
+.kbmsl-v5 .place .ex b{color:var(--accent)}
+.kbmsl-v5 .place hr{margin:8px 0;border:0;border-top:1px solid var(--line)}
+.kbmsl-v5 .place code{display:block;padding:6px 9px;white-space:pre-wrap;font:12px/1.5 ui-monospace,Menlo,monospace;color:var(--muted)}
+.kbmsl-v5 .place .sw{width:100%;justify-content:space-between;font-size:13px}
+.kbmsl-v5 .sw i{position:relative;flex:none;width:34px;height:20px;border-radius:99px;background:color-mix(in srgb,var(--ink) 24%,transparent)}
+.kbmsl-v5 .sw i::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff}
+.kbmsl-v5 .sw[aria-checked=true] i{background:var(--orange)}.kbmsl-v5 .sw[aria-checked=true] i::after{left:16px}
+.kbmsl-v5 .goal{width:100%;border:1px solid var(--line);font-size:13px;font-weight:600}
+.kbmsl-v5 .goalh{padding:7px 9px 3px;font-size:12.5px;color:var(--muted)}
+.kbmsl-v5 .clash{flex:none;display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--tint);font-size:13px}
+.kbmsl-v5 .clash span{flex:1;min-width:0}.kbmsl-v5 .clash button{color:var(--accent);font-weight:600;white-space:nowrap}
+.kbmsl-v5 .sx{display:flex;align-items:center;gap:10px;padding-bottom:7px;font-size:12.5px;color:var(--muted)}
+.kbmsl-v5 .sx span{flex:1;min-width:0}.kbmsl-v5 .sx button{flex:none;color:var(--accent);font-size:12.5px;white-space:nowrap}
+/* The « A » stands in front of the model; the whole row gives or takes it. */
+.kbmsl-v5 .abadge.ck.off{opacity:.3;border-style:dashed}
+.kbmsl-v5 .model .pick:not([aria-disabled=true],:disabled):hover .abadge:not(.on){border-color:var(--orange);color:var(--orange)}
+.kbmsl-v5 .model.out :is(.logo,.name){opacity:.6}
+.kbmsl-v5 .model .pick[aria-disabled=true]{cursor:default}
+.kbmsl-v5 .abar .only[aria-pressed=true]{color:var(--accent);font-weight:600}
+.kbmsl-v5 .gtag{display:inline-flex;align-items:center;gap:4px;margin-left:7px;padding:1px 6px;border:1px solid currentColor;border-radius:6px;font-size:11px;font-weight:600;color:var(--green);vertical-align:1px}
+.kbmsl-v5 .gtag svg{width:12px;height:12px}.kbmsl-v5 .logo.gpu{color:var(--green);background:none}.kbmsl-v5 .logo.gpu svg{fill:none;width:20px;height:20px}
+.kbmsl-v5 .popup .pqs{display:flex;align-items:center;gap:8px;margin:2px 2px 6px;padding:0 10px;border-radius:9px;background:var(--soft)}
+.kbmsl-v5 .popup .pqs svg{width:15px;height:15px;color:var(--muted)}
+.kbmsl-v5 .popup .pqs input{flex:1;min-width:0;min-height:36px;border:0;outline:0;background:none;font-size:13.5px}
+.kbmsl-v5 .popup .pqs:focus-within{box-shadow:inset 0 0 0 1px var(--orange)}
+.kbmsl-v5 .nomatch{padding:6px 9px 10px;font-size:13px;color:var(--muted)}
+.kbmsl-v5 .standby .dim{max-width:44ch}.kbmsl-v5 .standby .alink{color:var(--accent)}
+/* Creations: the logo already says GPU in a narrow column. */
+.kbmsl-v5 .cols .gtag svg{display:none}
+/* Creations: three columns, one kind at a time when narrow. */
+.kbmsl-v5.isMake>.kbmsl-mid{flex:1;min-height:0;width:100%}
+.kbmsl-v5 .kTabs{display:none;padding:9px 12px 3px}.kbmsl-v5 .kTabs svg{width:15px;height:15px}.kbmsl-v5 .kTabs .seg{width:max-content;max-width:100%}
+.kbmsl-v5 .list.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;padding:12px}
+.kbmsl-v5 .cols .kind{min-width:0;min-height:100%;padding:0 10px}.kbmsl-v5 .cols .kind+.kind{border-left:1px solid var(--line)}
+.kbmsl-v5 .kindH{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:2px 2px 8px}
+.kbmsl-v5 .kindH b{display:flex;align-items:center;gap:7px;font-size:13.5px}.kbmsl-v5 .kindH b svg{width:16px;height:16px;color:var(--accent)}
+.kbmsl-v5 .kindH small{display:flex;align-items:center;flex-wrap:wrap;gap:0 4px;width:100%;min-height:30px;margin:0;font-size:12.5px}
+.kbmsl-v5 .kindH small span{display:flex;margin-left:auto}.kbmsl-v5 .kindH .alink{min-height:28px;padding:2px 7px;font-size:12.5px;color:var(--accent)}
+.kbmsl-v5 .cols .seg{max-width:100%}.kbmsl-v5 .cols .seg button{min-width:0;padding:3px 9px;font-size:12.5px}
+.kbmsl-v5 .mkFoot{flex:none;display:grid;grid-template-columns:minmax(0,1fr) 300px;border-top:1px solid var(--line)}
+.kbmsl-v5 .mkFoot .confirm{border-top:0;border-left:1px solid var(--line);box-shadow:none}
+.kbmsl-v5 .mkL{align-content:center;max-height:220px;padding:10px 14px;overflow:auto}
+.kbmsl-v5 .mkT{display:grid;flex:none;gap:4px;margin:8px 14px 0;padding:9px 11px;border:1px solid var(--line);border-radius:10px;font-size:12.5px;color:var(--muted)}.kbmsl-v5 .mkT b{color:var(--ink)}
+/* The same (i) as the Auto settings, whose style belongs to kybernos-auto. */
+.kbmsl-v5 .abar .kbmsl-i{flex:none;padding:0 2px;color:var(--muted)}
+.kbmsl-v5 .kbmsl-i span{width:16px;height:16px;box-sizing:border-box;border-radius:50%;border:1px solid var(--line);font:italic 10.5px/14px Georgia,serif;text-align:center}
+.kbmsl-v5 .kbmsl-i.on span{background:var(--ink);color:var(--paper);border-color:transparent}
+/* The computer of the tasks, in the message bar. */
+.kbmsl-tasks.at>span{max-width:130px;overflow:hidden;text-overflow:ellipsis}
+@container picker (max-width:720px){
+  .kbmsl-v5 .kTabs{display:block}
+  .kbmsl-v5 .list.cols{display:block;padding:8px 6px}
+  .kbmsl-v5 .cols .kind{padding:0 4px}.kbmsl-v5 .cols .kind+.kind{border:0}
+  .kbmsl-v5 .cols .kind:not(.cur),.kbmsl-v5 .cols .kindH>b{display:none}
+  .kbmsl-v5 .mkFoot{grid-template-columns:minmax(0,1fr)}
+  .kbmsl-v5 .mkFoot .confirm{border-left:0;border-top:1px solid var(--line)}
+  .kbmsl-v5 .mkL{padding:4px 12px}.kbmsl-v5 .mkL:empty{display:none}
+  .kbmsl-v5.isMake .list.cols{flex:none;min-height:0;overflow:visible}
+}
+@container picker (max-width:630px){
+  .kbmsl-v5 .modes{grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:6px}
+  .kbmsl-v5 .modes button{display:block;padding:6px 8px}
+  .kbmsl-v5 .modes b{gap:5px;font-size:13.5px}.kbmsl-v5 .modes b small{display:none}
+  .kbmsl-v5 .modes .part{display:block;margin-top:2px}.kbmsl-v5 .modes .part em{display:none}.kbmsl-v5 .modes .val{display:block;color:var(--muted)}
+  .kbmsl-v5 .modes .c-make .part{display:flex}.kbmsl-v5 .modes .c-make em{display:block;flex:none}
+  .kbmsl-v5.review .strip{display:none}
+  .kbmsl-v5 .strip{gap:7px 12px;padding:7px 10px}.kbmsl-v5 .strip>div>span{display:none}
+}
+@container picker (max-width:430px){.kbmsl-v5 .modes .c-make .part{gap:4px;font-size:11.5px}.kbmsl-v5 .whoHead{gap:2px}.kbmsl-v5 .advBox{margin-left:2px;padding:3px 5px}}
+@media (max-width:640px){.kbmsl-v5.isMake .abar .acount>.dim{flex-basis:auto}}

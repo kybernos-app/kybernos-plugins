@@ -1280,6 +1280,16 @@ console.log('the routes')
   const teamOff = await call('/kybernos-auto/routing/settings', 'POST', { routingTeam: { id: 'inbound-closer', roles: [] } })
   check('no role: the team is no longer routed', teamOff.status === 200 && teamOff.body.reglages.teams['inbound-closer'] === undefined)
   check('a bad team id is refused', (await call('/kybernos-auto/routing/settings', 'POST', { routingTeam: { id: '../x', roles: ['*'] } })).body.code === 'team')
+  {
+    const put = async (routingCreations) => call('/kybernos-auto/routing/settings', 'POST', { routingCreations })
+    check('creations: Ask me for each kind while nothing is set', JSON.stringify(set.body.reglages.creations.video) === JSON.stringify({ mode: 'ask', models: null, one: '' }))
+    const auto = await put({ image: { mode: 'auto', models: ['kybernos/flux', 'kybernos-gpu/qwen-image-2512', 'kybernos/flux'] } })
+    check('creations: Auto and its « A » list are written, without a duplicate', auto.status === 200 && auto.body.reglages.creations.image.mode === 'auto' && auto.body.reglages.creations.image.models.length === 2, auto.body)
+    const one = await put({ audio: { mode: 'one', one: 'kybernos-gpu/kokoro-82m' } })
+    check('creations: another kind changed on its own keeps the first', one.body.reglages.creations.audio.one === 'kybernos-gpu/kokoro-82m' && one.body.reglages.creations.image.mode === 'auto', one.body)
+    check('creations: an empty « A » list is kept as empty, not as never set', (await put({ image: { models: [] } })).body.reglages.creations.image.models.length === 0)
+    for (const wrong of [null, [], { image: { mode: 'never' } }, { sculpture: { mode: 'ask' } }, { image: { models: ['flux'] } }, { image: { models: 'x' } }, { video: { mode: 'one' } }, { video: { mode: 'one', one: 'openrouter/x' } }]) check('creations: refused ' + JSON.stringify(wrong), (await put(wrong)).body.code === 'creations')
+  }
   const tried = await call('/kybernos-auto/routing/try', 'POST', { texte: 'Corrige ce bug dans mon projet' })
   check('Try it answers the reading and the decision', tried.status === 200 && tried.body.sig.field === 'coding' && typeof tried.body.decision.pick === 'string', tried.body)
   check('Try it carries the trace of the reading (the rules, the decision model, its answer)', tried.body.trace !== null && typeof tried.body.trace === 'object' && tried.body.trace.rules.field === 'coding' && 'answer' in tried.body.trace && 'model' in tried.body.trace, tried.body.trace)
@@ -1316,6 +1326,23 @@ console.log('Local only: the local decider is a model Ollama has')
   const w2 = routing({ reg: { routingMode: 'local', routingLocalModel: 'qwen3:4b' }, io: { ollama: async (m) => { asked2.push(m); return null }, modelesOllama: async () => ['tev1:0.8b', 'qwen3:4b'] } })
   await w2.chat.decide('Fix the bug in this function')
   check('the model set is kept when Ollama has it', asked2.join() === 'qwen3:4b', asked2)
+}
+
+console.log('Creations: AI Routing ranks inside the models Auto may use, a GPU one included')
+{
+  const row = (id, score, prix) => ({ cle: 'kybernos/' + id, route: 'kybernos', id, nom: id, fournisseur: 'kybernos', local: false, zdr: false, media: 'image', unite: 'image', prix, scores: { image: score }, estimes: {}, sources: null })
+  const cat = [row('best', 95, 0.2), row('good', 90, 0.04), row('low', 40, 0.001)]
+  const w = routing({ reg: { routingDecider: 'rules' }, io: { catalogue: async () => cat } })
+  const snap = { image: { q: { slug: 'qwen-image', name: 'Qwen Image', elo: 1200 }, z: { slug: 'top', name: 'Top', elo: 1220 } } }
+  monterRoutesRoutage({ register () {} }, { chat: w.chat, pool: { lire: async () => cat, scores: () => snap, nuage: () => null }, fichiers: {} }, { home: tmpdir() })
+  const rank = globalThis[Symbol.for('kybernos.recommendMedia')]
+  const all = await rank('image', 'a loaf')
+  check('without options, as before: every model, three at most, ids without the route', all.length === 3 && all.every((id) => !id.includes('/')), all)
+  const some = await rank('image', 'a loaf', { among: ['kybernos/best', 'kybernos/low'] })
+  check('only the models given', some.length === 2 && !some.includes('good'), some)
+  const gpu = await rank('image', 'a loaf', { among: ['kybernos/low', 'kybernos-gpu/qwen-image'], extra: [{ id: 'kybernos-gpu/qwen-image', name: 'Qwen Image', model: 'qwen-image' }], limit: 9 })
+  check('a GPU model the rankings know is weighed with the others, with its reason', gpu[0] === 'kybernos-gpu/qwen-image' && gpu.why['kybernos-gpu/qwen-image'].includes('price unknown'), gpu)
+  delete globalThis[Symbol.for('kybernos.recommendMedia')]
 }
 
 console.log('Decision models (Jev…): Kybernos Cloud classifies the request, a language model only when there is none')

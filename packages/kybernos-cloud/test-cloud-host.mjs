@@ -16,7 +16,7 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { writeIdentity } from './computer-identity.mjs'
 
 // The door's `turn` route notes which session each task ran in under the DSH profile (door-sessions.mjs): a test with no profile of its own would write the real `~/.dsh`.
@@ -806,6 +806,8 @@ try {
     '/kybernos-cloud/gpu/v1/chat/completions', '/kybernos-cloud/gpu/v1/models',
     // What Kaby did on the person's cloud computers, read back from the platform for the Kaby activity dashboard (kyby-journal-sync.mjs, 2026-12-11).
     '/kybernos-cloud/kaby-journal/cloud',
+    // The picture, video and sound models of the composer's panel (creations.mjs).
+    '/kybernos-cloud/creations',
     // Sharing with Kybernos (lot 8): the person's shares, sending one (checked by the server first), withdrawing it, the community catalogue and its install counter.
     '/kybernos-cloud/sharing', '/kybernos-cloud/sharing/send', '/kybernos-cloud/sharing/withdraw',
     '/kybernos-cloud/sharing/community', '/kybernos-cloud/sharing/community/item', '/kybernos-cloud/sharing/community/installed',
@@ -2146,7 +2148,9 @@ try {
           const imageBefore = seen.length
           const made = await createImage.execute({ prompt: 'a golden baguette', size: '1024x1024' }, { agent: { id: 's-site', session: { header: { cwd: pictureDir } } } })
           assert.ok(made.ok === true && /images\/a-golden-baguette-/.test(made.text) && /0\.03 USD/.test(made.text) && /valid one hour: https:\/\/dev\.example\/v1\/artifacts\/art-1\/file/.test(made.text) && !made.text.includes(pictureDir), made.text)
-          const imageCalls = seen.slice(imageBefore)
+          const imageReads = seen.slice(imageBefore)
+          assert.deepEqual(imageReads.filter((c) => c.path === '/v1/gpu/offer').map((c) => c.auth), ['Bearer kyd_computer'], 'the GPU models are read once, with the same token')
+          const imageCalls = imageReads.filter((c) => c.path !== '/v1/gpu/offer')
           assert.deepEqual(imageCalls.map((c) => [c.method, c.path, c.auth]), [['GET', '/v1/models', 'Bearer kyd_computer'], ['POST', '/v1/images/generations', 'Bearer kyd_computer'], ['POST', '/v1/artifacts', 'Bearer kyd_computer'], ['GET', '/v1/artifacts/art-1', 'Bearer kyd_computer']])
           assert.deepEqual(imageCalls[1].body, { model: 'flux-2-dev', prompt: 'a golden baguette', n: 1, size: '1024x1024' })
           assert.deepEqual([imageCalls[2].body.kind, imageCalls[2].body.mime, imageCalls[2].body.push], ['note', 'image/png', { run_id: JOB }])
@@ -2156,7 +2160,7 @@ try {
           const strangerBefore = seen.length
           const stranger = await createImage.execute({ prompt: 'a loaf' }, { agent: { id: 'someone-elses-session', session: { header: { cwd: pictureDir } } } })
           assert.ok(stranger.ok === true && !/private link/.test(stranger.text), stranger.text)
-          assert.deepEqual(seen.slice(strangerBefore).map((c) => c.path), ['/v1/models', '/v1/images/generations'], 'a session this route did not make keeps nothing on the account')
+          assert.deepEqual(seen.slice(strangerBefore).map((c) => c.path).filter((p) => p !== '/v1/gpu/offer'), ['/v1/models', '/v1/images/generations'], 'a session this route did not make keeps nothing on the account')
           const outside = await createImage.execute({ prompt: 'a loaf', folder: '../elsewhere' }, { agent: { id: 's-site', session: { header: { cwd: pictureDir } } } })
           assert.ok(outside.ok === false && /inside the working folder/.test(outside.text) && existsSync(join(pictureDir, '..', 'elsewhere')) === false, outside.text)
           rmSync(pictureDir, { recursive: true, force: true })
@@ -2913,7 +2917,7 @@ try {
       const section = promptContexts.get('kybernos:cloud-computer-target')
       assert.ok(section !== undefined && Number.isFinite(section.order) && typeof section.text === 'function', 'the prompt section is mounted with a finite order')
       assert.equal(section.text({ agent: { session: { id: SID } } }), '', 'no choice: nothing is added to the prompt')
-      assert.deepEqual((await hit('/kybernos-cloud/computer/target?session=' + SID, 'GET')).body, { ok: true, target: null, mode: 'local', paid: true }, 'a paid plan of the personal space opens the beta')
+      assert.deepEqual((await hit('/kybernos-cloud/computer/target?session=' + SID, 'GET')).body, { ok: true, target: null, mode: 'local', paid: true, task_model: 'kybernos/doer' }, 'a paid plan of the personal space opens the beta')
       const picked = await hit('/kybernos-cloud/computer/target/set', 'POST', undefined, { computer_id: COMPUTER_ID, name: 'Home', sessionId: SID })
       assert.deepEqual(picked.body, { ok: true, target: { computer_id: COMPUTER_ID, name: 'Home' }, mode: 'cloud' })
       assert.deepEqual((await hit('/kybernos-cloud/computer/target?session=' + SID, 'GET')).body.target, { computer_id: COMPUTER_ID, name: 'Home' })
@@ -2971,6 +2975,18 @@ try {
         assert.equal(mod.computerTaskModel(), 'zeta-1', 'none of the usual: the first of the list')
         withIds(['zeta-1', 'gpt-4.1-mini'])
         assert.equal(mod.computerTaskModel(), 'zeta-1', 'an old model is not preferred over the first of the list')
+        const chat = (provider, model) => ({ agent: { model: { current: () => ({ provider, model }) } } })
+        const settingsPath = join(process.env.DSH_HOME, 'kybernos', 'settings.json')
+        const savedSettings = existsSync(settingsPath) ? readFileSync(settingsPath, 'utf8') : null
+        withIds(['claude-opus-5', 'deepseek-v4.1-flash'])
+        assert.equal(mod.computerTaskModel(chat('kybernos', 'claude-opus-5')), 'claude-opus-5', 'subtasks « same as Kaby »: the chat\'s model, when the computer can reach it')
+        assert.equal(mod.computerTaskModel(chat('openai-codex', 'claude-opus-5')), 'deepseek-v4.1-flash', 'a model that only works from this machine does not follow')
+        assert.equal(mod.computerTaskModel(chat('kybernos', 'gone-1')), 'deepseek-v4.1-flash', 'nor one the account does not list')
+        try {
+          mkdirSync(dirname(settingsPath), { recursive: true })
+          writeFileSync(settingsPath, JSON.stringify({ routingTasks: 'auto' }))
+          assert.equal(mod.computerTaskModel(chat('kybernos', 'claude-opus-5')), 'deepseek-v4.1-flash', 'subtasks on Auto: the usual fast model')
+        } finally { if (savedSettings === null) rmSync(settingsPath, { force: true }); else writeFileSync(settingsPath, savedSettings) }
         withIds([])
         assert.equal(mod.computerTaskModel(), null, 'an account that lists none: no model, the server says so')
       } finally { writeFileSync(statePath, savedState, { mode: 0o600 }) }

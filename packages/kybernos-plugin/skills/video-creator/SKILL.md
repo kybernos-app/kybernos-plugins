@@ -77,6 +77,8 @@ The prompt for the model is short and concrete: the subject, ONE movement, the c
 
 With `create_video`: say the price first (seconds times the price a second), send the prompt, show the clip, take the person's instruction ("slower", "another angle") and redo at most twice, then save the MP4 in the project. Remind them that a video made with AI should be labelled as such when they publish it.
 
+For a voice-over or a music track, `create_audio` (when it is among your tools) saves a WAV in the working folder; it runs on a GPU billed by the second.
+
 ## Rules
 
 - Never generate, spend or send a photo before the person said yes to the first frame and to the estimate.

@@ -60,7 +60,7 @@ try {
   await click(newChat, 'new chat')
   await sleep(1500)
   await openSeat()
-  if (await autoOn()) { await click(`document.querySelector('[data-kb="model-seat-who-same"]')`, 'My model for everything'); await click(`document.querySelector('[data-kb="model-seat-confirm"]')`, 'confirm'); await sleep(600); await openSeat() }
+  if (await autoOn()) { await click(`document.querySelector('[data-kb="model-seat-who-me"]')`, 'Me'); await click(`document.querySelector('[data-kb="model-seat-confirm"]')`, 'confirm'); await sleep(600); await openSeat() }
   const pickByHand = async () => {
   const row = await ev(`(() => { const rows = [...document.querySelectorAll('.kbmsl-v5 .model .pick')].filter(b => /deepinfra|gpt-oss/i.test(b.dataset.choice || '') && !/bge|embed|rerank/i.test(b.dataset.choice || '')); const d = rows.find(b => /deepinfra.*gpt-oss/i.test(b.dataset.choice || '')); return d ? d.dataset.choice : (rows.length ? rows[0].dataset.choice : '') })()`)
   await click(`[...document.querySelectorAll('.kbmsl-v5 .model .pick')].find(b => b.dataset.choice === ${JSON.stringify(row)})`, 'a cloud model')
@@ -89,7 +89,7 @@ try {
   await click(newChat, 'new chat')
   await sleep(1500)
   await openSeat()
-  if (await autoOn()) { await click(`document.querySelector('[data-kb="model-seat-who-same"]')`, 'My model for everything'); await click(`document.querySelector('[data-kb="model-seat-confirm"]')`, 'confirm'); await sleep(600); await openSeat() }
+  if (await autoOn()) { await click(`document.querySelector('[data-kb="model-seat-who-me"]')`, 'Me'); await click(`document.querySelector('[data-kb="model-seat-confirm"]')`, 'confirm'); await sleep(600); await openSeat() }
   await pickByHand()
   check('a new chat, the same model picked by hand', (await ev(held)) === 0 && await seatIs(short) && !(await autoOn()), await ev(`${seat}.innerText`))
   await typeAndSend('Écris un haïku sur la mer.')

@@ -26,9 +26,9 @@ import { creerClesRefusees, empreinteDeCle } from './cles.mjs'
 import { installerGarde } from './garde-prive.mjs'
 import { writeGuard } from './session-guard.mjs'
 import { localProgram } from './route-auth.mjs'
-import { catalogue as catalogueRoutage, lecteurJson, maxima, scoresTexte } from './scores.mjs'
+import { catalogue as catalogueRoutage, creationGpu, lecteurJson, maxima, scoresTexte } from './scores.mjs'
 import { createLocalReader } from './local-reader.mjs'
-import { TEAM_ID, TOURS_MAX, createChatRouting, decideursDecision, decideursNuage, lireObjet, modelesOllama, lireReglagesRoutage, recommandes, triangleOk, vueWorkers } from './chat.mjs'
+import { TEAM_ID, TOURS_MAX, createChatRouting, creationsMaj, decideursDecision, decideursNuage, lireObjet, modelesOllama, lireReglagesRoutage, recommandes, triangleOk, vueWorkers } from './chat.mjs'
 import { lecteurEquipes, nomDuMembre } from './equipes.mjs'
 import { lecteurNotes } from './memoire.mjs'
 import { DEMO_NOMS, listeScenarios } from './demo.mjs'
@@ -841,12 +841,18 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
   const { chat, pool, fichiers } = routage
   const horloge = opts.horloge || (() => Date.now())
   const lireOrigine = (req, res) => { if (!origineOK(req)) { res.writeHead(403); res.end('origin refused'); return false } return true }
-  // Seam for creation tools (create_image / create_video): returns the top 3 model ids ranked by AI Routing for a given media kind and prompt.
+  // Seam for creation tools (create_image / create_video): the model ids AI Routing ranks for a media kind and a prompt, the best first: three unless `limit` says more. `among` (keys
+  // « route/model ») keeps the ranking inside the models Auto may use for creations; `extra` ({ id, name, model }) adds GPU models, which the catalogue does not hold.
   try {
-    globalThis[Symbol.for('kybernos.recommendMedia')] = async (kind, prompt) => {
+    globalThis[Symbol.for('kybernos.recommendMedia')] = async (kind, prompt, options) => {
       try {
         const field = kind === 'video' ? 'video' : 'image'
-        const d = await chat.decide(String(prompt || '').slice(0, 1000), { sig: { field, level: 'normal', style: 'agent', sensible: false } })
+        const o = options !== null && typeof options === 'object' ? options : {}
+        const media = {
+          among: Array.isArray(o.among) ? new Set(o.among) : null,
+          extra: (Array.isArray(o.extra) ? o.extra : []).map((m) => creationGpu(pool.scores(), field, m))
+        }
+        const d = await chat.decide(String(prompt || '').slice(0, 1000), { sig: { field, level: 'normal', style: 'agent', sensible: false }, media })
         const vue = d && d.vue ? d.vue : null
         if (vue === null) return null
         const ids = []
@@ -858,7 +864,7 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
         add(vue.pick)
         // The ranked chain the decision keeps (`vueDecision`): `fallbacks` / `candidates` are older names, kept for an older decide().
         for (const k of ['chain', 'fallbacks', 'candidates']) if (Array.isArray(vue[k])) for (const f of vue[k]) add(f)
-        const top = ids.slice(0, 3)
+        const top = ids.slice(0, Number.isInteger(o.limit) && o.limit > 0 ? Math.min(o.limit, 200) : 3)
         // Why each one, in one sentence the creation tool hands to the agent (owner, 2026-12-10). An array property: a caller that reads ids only is unchanged.
         const why = {}
         for (const id of top) {
@@ -913,6 +919,8 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
       contraintes: { free: rr.gratuitSeul === true, local: rr.machinesSeul === true, zdr: rr.zdrTout === true, europe: rr.europe === true },
       // Level 2 (lot 5): who picks the models of the tasks of a chat on a model picked by hand.
       taches: rr.taches,
+      // Who picks the model of a picture, a video or a sound (read by kybernos-cloud, creations.mjs).
+      creations: rr.creations,
       memoire: typeof routage.vueMemoire === 'function' ? routage.vueMemoire() : { regles: [], recettes: [] },
       models
     })
@@ -943,6 +951,11 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     if (c.routingComplexReviewer !== undefined) {
       if (!['', 'claude-local/claude-opus-5-6'].includes(c.routingComplexReviewer)) return refus('complex-reviewer')
       maj.routingComplexReviewer = c.routingComplexReviewer
+    }
+    if (c.routingCreations !== undefined) {
+      const creations = creationsMaj(lireObjet(fichiers.reglagesFichier).routingCreations, c.routingCreations)
+      if (creations === null) return refus('creations')
+      maj.routingCreations = creations
     }
     const cleModele = (v) => typeof v === 'string' && v.length <= 200 && /^[^/\s]+\/\S+$/.test(v)
     if (c.routingPrimary !== undefined) { if (c.routingPrimary !== '' && !cleModele(c.routingPrimary)) return refus('primary'); maj.routingPrimary = c.routingPrimary }

@@ -790,6 +790,7 @@ window.__ModuleLoader__.load(((m) => {
         ctStepAgent: 'Confie une partie à un agent : {x}',
         ctStepImage: 'Crée une image',
         ctStepVideo: 'Crée une vidéo',
+        ctStepAudio: 'Crée un son',
         ctStepSearch: 'Cherche sur le web',
         ctStepPage: 'Lit une page web',
         ctStepApp: 'Utilise une app connectée : {x}',
@@ -1691,6 +1692,7 @@ window.__ModuleLoader__.load(((m) => {
         ctStepAgent: 'Hands a part to an agent: {x}',
         ctStepImage: 'Makes a picture',
         ctStepVideo: 'Makes a video',
+        ctStepAudio: 'Makes a sound',
         ctStepSearch: 'Searches the web',
         ctStepPage: 'Reads a web page',
         ctStepApp: 'Uses a connected app: {x}',
@@ -1955,7 +1957,7 @@ body:not([data-ds-dark-theme]) :is(.kbf-root,.kbfp-menu,.kbfp-sub,.kbf-pop,.kbf-
 .kbro-code{display:block;padding:4px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;color:var(--dsw-alias-label-tertiary,#8a8a93);white-space:pre-wrap}
 .kbro-sep{margin:6px 0;border:0;border-top:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.35))}
 .kbro-error{margin:4px 0;padding:6px 9px;border-radius:8px;font-size:12px;color:var(--dsw-alias-state-error-primary,#e5484d);background:color-mix(in srgb,var(--dsw-alias-state-error-primary,#e5484d) 14%,transparent)}
-.kbro-root [hidden]{display:none!important}
+.kbro-root [hidden],.kbro-root.in-seat{display:none!important}
 .kbro-goal{align-self:stretch;padding:7px 10px;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary,#6a4fd8) 45%,transparent);border-radius:8px;background:color-mix(in srgb,var(--dsw-alias-brand-primary,#6a4fd8) 12%,transparent);color:var(--dsw-alias-label-primary,#e9e9ee);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;text-align:center}
 .kbro-goal:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary,#6a4fd8) 20%,transparent)}
 /* Le sélecteur d'espace : la rangée du pied montre l'espace ACTIF ; sa page
@@ -7007,6 +7009,7 @@ ${PADLOCK_CSS}
           } catch (e) { /* scope unavailable */ }
           return null
         }
+        const tellRunOn = () => { try { window.dispatchEvent(new CustomEvent('kybernos-run-on')) } catch (e) { /* nobody listens */ } }
         /** « Prepare a goal »: prefixes `/goal ` to THIS chat's draft through the native `shell.actions.setDraft` and never submits. Returns false when the composer or the
          *  draft cannot be touched: a leading slash command other than `/goal` is already there, a send or adjudication is in flight, or the shell is unavailable. An existing
          *  `/goal` is left as it is (true, idempotent). Draft references and quotes keep their spans (offsets shifted by the prefix), and the separate attachment ids are not
@@ -7042,6 +7045,16 @@ ${PADLOCK_CSS}
             return true
           } catch (e) { return false }
         }
+        // The composer's panel (the model seat) carries this choice too: « Works on », beside the model of Kaby and of its subtasks. While it is there (`window.__KB_SEAT_PLACE__`) this
+        // component keeps doing the reading, the guards and the writes, and lends them through `window.__KB_RUN_ON__`; its button is not drawn, and a click on it (the phone's « + » sheet
+        // presses it) opens the panel at that place.
+        const runOnShared = new Map()
+        const runOnLent = {
+          get: (sessionId) => runOnShared.get(sessionId) || null,
+          save: (sessionId, next) => { const at = runOnShared.get(sessionId); return at === undefined ? Promise.resolve(t('runOnErrSession')) : at.save(next) },
+          prepareGoal: (sessionId) => prepareGoal(sessionId),
+          t: (key) => t(key),
+        }
         const RunOn = (props) => {
           const sessionId = props !== null && typeof props === 'object' && typeof props.sessionId === 'string' ? props.sessionId : ''
           const [open, setOpen] = React.useState(false)
@@ -7053,6 +7066,7 @@ ${PADLOCK_CSS}
           const [error, setError] = React.useState(null)
           const [busy, setBusy] = React.useState(false)
           const [details, setDetails] = React.useState(false)
+          const [taskModel, setTaskModel] = React.useState('')
           const bump = React.useState(0)[1]
           const boxRef = React.useRef(null)
           // Every write takes a new sequence number; an async read started before it (or while a write is in flight) is dropped, so polling can never undo a choice being saved.
@@ -7077,6 +7091,7 @@ ${PADLOCK_CSS}
               if (alive === true && writeSeq.current === seq && writingRef.current !== true && g !== null && g.ok === true) {
                 applyState(g)
                 setPaid(g.paid === true ? true : (g.paid === false ? false : null))
+                setTaskModel(typeof g.task_model === 'string' ? g.task_model : '')
                 setLoaded(true)
               }
             }
@@ -7084,7 +7099,7 @@ ${PADLOCK_CSS}
             const timer = setInterval(() => { void probe() }, 30000)
             const again = () => { bump((n) => n + 1); void probe() }
             window.addEventListener('kybernos-env-selector', again)
-            return () => { alive = false; clearInterval(timer); window.removeEventListener('kybernos-env-selector', again) }
+            return () => { alive = false; clearInterval(timer); window.removeEventListener('kybernos-env-selector', again); if (runOnShared.delete(sessionId) === true) tellRunOn() }
           }, [sessionId])
           // A computer that is gone from the list (deleted, or another account signed in), or a plan that no longer opens the beta, is no longer the choice: the host forgets it,
           // so the agent is not told to use it. The chat falls back to this Mac and never picks another machine in its place.
@@ -7099,6 +7114,20 @@ ${PADLOCK_CSS}
               .then((set) => { if (set !== null && set.ok === true) applyState(set) })
               .finally(() => { writingRef.current = false })
           }, [list, target, paid, sessionId])
+          // What the panel reads. Nothing is lent while another menu holds the choice, or before the host answered: the panel then has no « Works on ».
+          const lent = window.__KB_ENV_SELECTOR__ !== true && sessionId !== '' && loaded === true
+          React.useEffect(() => {
+            if (lent !== true) { if (runOnShared.delete(sessionId) === true) tellRunOn(); return }
+            runOnShared.set(sessionId, {
+              paid, mode, target, taskModel, save: (next) => saveRef.current(next),
+              machines: (Array.isArray(list) ? list : []).map((c) => {
+                const key = RUNON_SUB[c.state] !== undefined ? c.state : 'off'
+                return { id: c.id, name: c.name === '' ? 'Cloud Computer' : c.name, sub: t(paid === true ? RUNON_SUB[key] : 'runOnPaidOnly'), usable: paid === true && key !== 'off' && key !== 'waking' }
+              }),
+            })
+            tellRunOn()
+          }, [lent, list, target, mode, paid, taskModel, sessionId])
+          const saveRef = React.useRef(null)
           React.useEffect(() => {
             if (open !== true) return
             // The welcome composer sits halfway up the screen, unlike an active chat.
@@ -7143,22 +7172,24 @@ ${PADLOCK_CSS}
           const d = mode === 'local' ? '' : targetName
           const sayError = (set) => {
             const err = set !== null && typeof set === 'object' && typeof set.error === 'string' ? set.error : ''
-            if (err === 'abonnement_requis') { setPaid(false); setError(t('runOnPaidOnly')); return }
-            if (err === 'session_requise') { setError(t('runOnErrSession')); return }
-            if (err === 'ordinateur_invalide' || err === 'mode_invalide') { setError(t('runOnErrChoice')); return }
-            setError(t('runOnErrGeneric'))
+            if (err === 'abonnement_requis') setPaid(false)
+            const text = t({ abonnement_requis: 'runOnPaidOnly', session_requise: 'runOnErrSession', ordinateur_invalide: 'runOnErrChoice', mode_invalide: 'runOnErrChoice' }[err] || 'runOnErrGeneric')
+            setError(text)
+            return text
           }
           const save = async (next) => {
-            if (sessionId === '' || writingRef.current === true) return
+            if (sessionId === '' || writingRef.current === true) return t('runOnErrGeneric')
             writeSeq.current += 1
             writingRef.current = true
             setBusy(true)
             setError(null)
             try {
               const set = await runOnCall('/kybernos-cloud/computer/target/set', 'POST', next)
-              if (set !== null && set.ok === true) { applyState(set); setError(null) } else sayError(set)
+              if (set !== null && set.ok === true) { applyState(set); setError(null); return '' }
+              return sayError(set)
             } finally { writingRef.current = false; setBusy(false) }
           }
+          saveRef.current = (next) => save({ computer_id: next.id, name: next.name, sessionId, mode: next.mode })
           const pickMode = (nextMode) => {
             if (busy === true || nextMode === mode) return
             if (nextMode === 'local') { void save({ computer_id: null, name: '', sessionId, mode: 'local' }); return }
@@ -7192,17 +7223,18 @@ ${PADLOCK_CSS}
             { id: 'cloud', name: t('runOnModeCloud'), sub: t('runOnModeCloudSub'), disabled: busy === true || canCloud !== true, locked: canCloud !== true },
           ]
           const label = mode === 'local' ? modeLabel[mode] : modeLabel[mode] + ' · ' + targetName
-          return h('div', { ref: boxRef, className: 'kbro-root', 'data-kb': 'run-on-selector' },
+          const inSeat = window.__KB_SEAT_PLACE__ === true
+          return h('div', { ref: boxRef, className: 'kbro-root' + (inSeat ? ' in-seat' : ''), 'data-kb': 'run-on-selector' },
             h('button', {
               type: 'button', className: 'kbro-btn', 'data-kb': 'run-on-button', 'data-on': mode !== 'local' ? 'true' : 'false',
               'data-mode': mode, 'data-kb-goal-session': sessionId,
               title: t('runOnTitle'), 'aria-label': t('runOnTitle'), 'aria-haspopup': 'menu', 'aria-expanded': open === true ? 'true' : 'false',
-              onClick: () => setOpen(open !== true),
+              onClick: () => { if (inSeat) document.dispatchEvent(new CustomEvent('kbmsl:open-place', { detail: { sessionId } })); else setOpen(open !== true) },
             },
               h('span', { className: 'kbro-dot' }),
               label,
               ' ▾'),
-            open === true
+            open === true && !inSeat
               ? h('div', { className: 'kbro-menu', role: 'dialog', 'aria-label': t('runOnTitle'), 'data-kb': 'run-on-menu' },
                   h('h4', { className: 'kbro-head' }, t('runOnWhere')),
                   modes.map((opt) => h('label', {
@@ -7270,6 +7302,11 @@ ${PADLOCK_CSS}
             try { Object.defineProperty(window, '__KB_PREPARE_GOAL__', { configurable: true, writable: true, value: prepareGoal }) } catch (e) { /* no window */ }
             return () => { try { if (window.__KB_PREPARE_GOAL__ === prepareGoal) delete window.__KB_PREPARE_GOAL__ } catch (e) { /* gone */ } }
           }, 'kybernos-cloud: prepare a goal for the alternate picker and the phone')
+          ctx.effect(() => {
+            window.__KB_RUN_ON__ = runOnLent
+            tellRunOn()
+            return () => { if (window.__KB_RUN_ON__ === runOnLent) delete window.__KB_RUN_ON__; tellRunOn() }
+          }, 'kybernos-cloud: where the work runs, lent to the composer\'s panel')
         } catch (e) { /* optional */ }
         // The cues of a team space: the pills (a list slot each in the composer's dock and the new chat's options row, beside the other pills), the placeholder, and the accessor the
         // core plugin reads for the new chat's heading. A failure here leaves the composer as DSH draws it.
@@ -7623,7 +7660,7 @@ ${PADLOCK_CSS}
               if (items.length === 0) return null
               const LABEL = { waiting: 'ctWaiting', running: 'ctRunning', stopping: 'ctStopping', done: 'ctDone', failed: 'ctFailed', stopped: 'ctStopped' }
               // A step in words: the tool is a closed code (kyby-steps.mjs), the label a name. A step with no tool (kept by an older version) is its label.
-              const STEP = { role_usage: 'ctRoleUsed', bash: 'ctStepRun', shell: 'ctStepRun', write: 'ctStepWrite', edit: 'ctStepWrite', multi_edit: 'ctStepWrite', apply_patch: 'ctStepWrite', notebook_edit: 'ctStepWrite', read: 'ctStepRead', read_image: 'ctStepRead', skill: 'ctStepSkill', subagent: 'ctStepAgent', subagent_fork: 'ctStepAgent', team_task_create: 'ctStepAgent', create_image: 'ctStepImage', create_video: 'ctStepVideo', web_search: 'ctStepSearch', web_fetch: 'ctStepPage', connections_execute: 'ctStepApp', site_publish: 'ctStepPublish' }
+              const STEP = { role_usage: 'ctRoleUsed', bash: 'ctStepRun', shell: 'ctStepRun', write: 'ctStepWrite', edit: 'ctStepWrite', multi_edit: 'ctStepWrite', apply_patch: 'ctStepWrite', notebook_edit: 'ctStepWrite', read: 'ctStepRead', read_image: 'ctStepRead', skill: 'ctStepSkill', subagent: 'ctStepAgent', subagent_fork: 'ctStepAgent', team_task_create: 'ctStepAgent', create_image: 'ctStepImage', create_video: 'ctStepVideo', create_audio: 'ctStepAudio', web_search: 'ctStepSearch', web_fetch: 'ctStepPage', connections_execute: 'ctStepApp', site_publish: 'ctStepPublish' }
               const stepText = (st) => {
                 if (st === null || typeof st !== 'object') return typeof st === 'string' ? st : ''
                 const label = typeof st.label === 'string' ? st.label : ''

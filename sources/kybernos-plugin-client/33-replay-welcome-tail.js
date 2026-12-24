@@ -1079,8 +1079,49 @@
         contraintes: { free: c.free === true, local: c.local === true, zdr: c.zdr === true, europe: c.europe === true }, flags,
         locks: kbSelMemoryLocks(j.memoire !== null && typeof j.memoire === 'object' ? j.memoire.regles : []),
         // Level 2 (lot 5): the tasks of a chat on a model picked by hand follow Auto Mode, or the chat's model (the default).
-        taches: j.taches === 'auto' ? 'auto' : 'same'
+        taches: j.taches === 'auto' ? 'auto' : 'same',
+        // Who picks the model of a picture, a video or a sound (kybernos-auto keeps it, kybernos-cloud reads it). Null: a host that does not know it.
+        creations: kbSelMakeRules(j.creations)
       }
+    }
+    // The composer's panel (owner, 2026-12-24): one window for the model of Kaby, its subtasks, the creations of the agents, and the computer each works on.
+    const KB_SEL_KINDS = ['image', 'video', 'audio']
+    const KB_SEL_ADV_KEY = 'kb.model.advanced.v1'
+    /** `{ image: { mode, models, one }, … }` as the host sent it, checked; null when it did not. `models` null: never set, the two best then. Pure. */
+    const kbSelMakeRules = (v) => v === null || typeof v !== 'object' ? null : Object.fromEntries(KB_SEL_KINDS.map((k) => {
+      const x = v[k] !== null && typeof v[k] === 'object' ? v[k] : {}
+      return [k, { mode: ['auto', 'one'].indexOf(x.mode) >= 0 ? x.mode : 'ask', models: Array.isArray(x.models) ? x.models.filter((m) => typeof m === 'string') : null, one: typeof x.one === 'string' ? x.one : '' }]
+    }))
+    /** The answer of /kybernos-cloud/creations: `{ connected, partial, best, rows }`, each row with its kind and who runs it; null when it does not read. Pure. */
+    const kbSelCreations = (j) => {
+      if (j === null || typeof j !== 'object' || j.ok !== true) return null
+      const rows = KB_SEL_KINDS.flatMap((kind) => (Array.isArray(j[kind]) ? j[kind] : []).filter((m) => m !== null && typeof m === 'object' && typeof m.key === 'string').map((m) => Object.assign({}, m, {
+        kind, name: typeof m.name === 'string' && m.name !== '' ? m.name : m.key, by: m.gpu !== true ? 'Kybernos Cloud' : typeof m.where === 'string' && m.where !== '' ? m.where : 'Kybernos GPU'
+      })))
+      const best = j.best !== null && typeof j.best === 'object' ? j.best : {}
+      return { connected: j.connected === true, partial: Array.isArray(j.partial) ? j.partial : [], rows, best: Object.fromEntries(KB_SEL_KINDS.map((k) => [k, Array.isArray(best[k]) ? best[k] : []])) }
+    }
+    /** Does a creation fit « Only models that are… »? A GPU of the person counts as one of their machines (the host says the same, creations.mjs `fits`). Pure. */
+    const kbSelMakeFits = (row, rules) => (rules.free !== true || row.free === true) && (row.gpu === true || (rules.local !== true && (rules.zdr !== true || row.zdr === true) && (rules.europe !== true || row.europe === true)))
+    /** The rule of a kind as the panel draws it: what is drafted over what is saved, and the two best while the « A » was never given by hand. Pure. */
+    const kbSelMakeRule = (saved, draft, best) => { const x = Object.assign({}, saved, draft); return Object.assign(x, { models: x.models === null ? best : x.models }) }
+    /** The models Auto can pick for a kind now. Pure. */
+    const kbSelMakePool = (rows, kind, rule, rules) => rows.filter((m) => m.kind === kind && m.off === undefined && kbSelMakeFits(m, rules) && rule.models.indexOf(m.key) >= 0)
+    /** Is a kind different from what is saved? Only what its mode uses counts. Pure. */
+    const kbSelMakeDirty = (saved, rule, best) => rule.mode !== saved.mode || (rule.mode === 'auto' && !kbSelSameList(rule.models, saved.models === null ? best : saved.models)) || (rule.mode === 'one' && rule.one !== saved.one)
+    /** Where Kaby (`kaby`) and its subtasks (`tasks`) work: 'mac' or a computer's id, from the choice of the chat (local, hybrid, cloud). Pure. */
+    const kbSelPlaceOf = (run) => {
+      const id = run && run.target ? run.target.id : 'mac'
+      return { kaby: run && run.mode === 'cloud' ? id : 'mac', tasks: run && run.mode !== 'local' ? id : 'mac' }
+    }
+    /** Moving one of the two. Kaby on a computer takes the subtasks along; back on this Mac, they go back where they were with it. Pure. */
+    const kbSelPlaceNext = (place, saved, role, id) => role === 'tasks' ? (place.kaby !== 'mac' ? place : { kaby: 'mac', tasks: id })
+      : id !== 'mac' ? { kaby: id, tasks: id } : place.kaby === 'mac' ? place : { kaby: 'mac', tasks: saved.kaby === 'mac' ? saved.tasks : 'mac' }
+    /** The same choice, as the host keeps it. Pure. */
+    const kbSelPlaceWrite = (place, machines) => {
+      const id = place.tasks
+      if (id === 'mac') return { id: null, name: '', mode: 'local' }
+      return { id, name: (machines.find((m) => m.id === id) || { name: '' }).name, mode: place.kaby === 'mac' ? 'hybrid' : 'cloud' }
     }
     /** Does a model pass the chips that are on? A model the routing knows nothing of passes none of them. Pure. */
     const kbSelPassChips = (flags, chips) => KB_SEL_CHIPS.every((k) => chips === null || typeof chips !== 'object' || chips[k] !== true || (flags !== null && flags !== undefined && flags[k] === true))
@@ -1337,19 +1378,34 @@
       const filterRef = React.useRef(null)
       const effortMemory = React.useRef(new Map())
       // Everything a person changes in the picker is a draft until Confirm (owner, 2026-12-23: « on a juste besoin de voir les modèles »): who picks (`who`),
-      // the model and its level (`draft`), Auto Mode's settings (`patch`) and its list of models (`seatDraft`). Only the favorites are kept at once.
-      const [who, setWho] = React.useState(null)
+      // the model and its level (`draft`), Auto Mode's settings (`patch`) and its list of models (`seatDraft`), who makes a picture, a video or a sound (`make`), the computer
+      // (`placeDraft`). Only the favorites are kept at once.
+      const [who, setWho] = React.useState({})
       const [patch, setPatch] = React.useState({})
       const [seatDraft, setSeatDraft] = React.useState(null)
       const [ask, setAsk] = React.useState(false)
-      const [taskPane, setTaskPane] = React.useState(false)
+      // « Advanced mode »: off, the panel is the list of models; on, it shows the subtasks, the computers, the creations and every setting. A choice of display, kept in the browser.
+      const [adv, setAdv] = React.useState(() => { try { return window.localStorage.getItem(KB_SEL_ADV_KEY) === '1' } catch (e) { return false } })
+      const [roleSel, setRole] = React.useState('kaby')
+      const role = adv ? roleSel : 'kaby'
+      const [make, setMake] = React.useState({})
+      const [makeKind, setMakeKind] = React.useState('image')
+      const [creations, setCreations] = React.useState(null)
+      const [run, setRun] = React.useState(null)
+      const [placeDraft, setPlaceDraft] = React.useState(null)
+      const [placeOpen, setPlaceOpen] = React.useState(false)
+      const [details, setDetails] = React.useState(false)
+      const [placeErr, setPlaceErr] = React.useState('')
+      const [provQuery, setProvQuery] = React.useState('')
+      const [makeHelp, setMakeHelp] = React.useState(false)
+      const openPlaceRef = React.useRef(() => {})
       const [phonePane, setPhonePane] = React.useState(false)
       const [autoOff, setAutoOff] = React.useState(false)
       const [usage, setUsage] = React.useState(null)
       const [usageOpen, setUsageOpen] = React.useState(false)
       const closeRef = React.useRef(() => {})
       const afterRef = React.useRef(null)
-      const resetReview = () => { setDraft(null); setWho(null); setPatch({}); setSeatDraft(null); setAsk(false); setTaskPane(false); setPhonePane(false); setUsageOpen(false); setSkillTip(''); setErr(''); setAutoErr('') }
+      const resetReview = () => { setDraft(null); setWho({}); setPatch({}); setSeatDraft(null); setMake({}); setPlaceDraft(null); setPlaceOpen(false); setPlaceErr(''); setMakeHelp(false); setAsk(false); setPhonePane(false); setUsageOpen(false); setSkillTip(''); setErr(''); setAutoErr('') }
       const [workerSel, setWorkerSel] = React.useState(() => kbSelReadLocalWorker(typeof window !== 'undefined' ? window.localStorage : null, sessionId))
       const [favs, setFavs] = React.useState(() => {
         try {
@@ -1435,8 +1491,38 @@
         setAOnly(false)
         setChips({ free: false, local: false, zdr: false, europe: false })
         setConsent(null)
+        setRole('kaby')
         setOpen(true)
       }
+      const switchAdv = (on) => {
+        setAdv(on)
+        try { window.localStorage.setItem(KB_SEL_ADV_KEY, on ? '1' : '0') } catch (e) { /* storage optional */ }
+      }
+      openPlaceRef.current = () => { if (p.locked === true) return; if (!open) openMenu(); switchAdv(true); setRole('kaby'); setPlaceOpen(true) }
+      // Where the work runs is read, kept and written by kybernos-cloud (its RunOn); this panel shows the choice beside the models and takes the place of its button.
+      React.useEffect(() => {
+        const read = () => { let at = null; try { at = window.__KB_RUN_ON__?.get(sessionId) || null } catch (e) { at = null } setRun(at) }
+        const ask = (ev) => { if (ev.detail?.sessionId === sessionId) openPlaceRef.current() }
+        read()
+        window.addEventListener('kybernos-run-on', read)
+        document.addEventListener('kbmsl:open-place', ask)
+        return () => { window.removeEventListener('kybernos-run-on', read); document.removeEventListener('kbmsl:open-place', ask) }
+      }, [sessionId])
+      React.useEffect(() => {
+        if (store === null) return undefined
+        const tell = () => { try { window.dispatchEvent(new CustomEvent('kybernos-env-selector')) } catch (e) { /* nobody listens */ } }
+        window.__KB_SEAT_PLACE__ = true
+        tell()
+        return () => { delete window.__KB_SEAT_PLACE__; tell() }
+      }, [store === null, sessionId])
+      // The plain list reads them only to name a model set for a creation (« Set in Advanced: … »).
+      const namesMake = adv || (autoSeat?.creations ? KB_SEL_KINDS.some(k => autoSeat.creations[k].mode === 'one') : false)
+      React.useEffect(() => {
+        if (open !== true || !namesMake) return undefined
+        let gone = false
+        fetch('/kybernos-cloud/creations', { cache: 'no-store', headers: { accept: 'application/json' } }).then((r) => r.json()).then((j) => { if (!gone) setCreations(kbSelCreations(j) || false) }).catch(() => { if (!gone) setCreations(false) })
+        return () => { gone = true }
+      }, [open, namesMake])
       React.useEffect(() => {
         if (open !== true || cloud !== null) return undefined
         let gone = false
@@ -1560,6 +1646,7 @@
           if (ask) setAsk(false)
           else if (usageOpen) { setUsageOpen(false); rootRef.current?.querySelector('.usageBtn')?.focus() }
           else if (popup) { setPopup(false); filterRef.current?.focus() }
+          else if (placeOpen) { setPlaceOpen(false); rootRef.current?.querySelector('.placeBtn')?.focus() }
           else if (skillTip) setSkillTip('')
           else if (consent) { if (!busy) { afterRef.current = null; setConsent(null) } }
           else if (phonePane && box?.width <= 630) { returnFocus.current = draft?.key || null; setPhonePane(false) }
@@ -1575,7 +1662,7 @@
           document.removeEventListener('mousedown', onDown, true)
           document.removeEventListener('keydown', onKey, true)
         }
-      }, [open, popup, skillTip, consent, draft, busy, phonePane, ask, usageOpen, box?.width])
+      }, [open, popup, skillTip, consent, draft, busy, phonePane, ask, usageOpen, placeOpen, box?.width])
       // Once the click that asked is over: it takes the focus away from what was just focused.
       React.useEffect(() => {
         if (!ask) return undefined
@@ -1634,10 +1721,23 @@
         const ro = new ResizeObserver(size)
         ro.observe(list)
         return () => ro.disconnect()
-      }, [open, rail, filter, query, consent, snap?.status, auto, aOnly, chips])
+      }, [open, rail, filter, query, consent, snap?.status, auto, aOnly, chips, role, adv])
       React.useEffect(() => {
-        if (popup) rootRef.current?.querySelector('.popup button')?.focus({ preventScroll: true })
+        setProvQuery('')
+        if (!popup) return
+        let touch = false
+        try { touch = window.matchMedia('(pointer: coarse)').matches === true } catch (e) { touch = false }
+        rootRef.current?.querySelector(touch ? '.popup button' : '.popup input')?.focus({ preventScroll: true })
       }, [popup])
+      // « Works on » opens under its button, inside the panel.
+      React.useLayoutEffect(() => {
+        const menu = placeOpen ? rootRef.current?.querySelector('.kbmsl-v5') : null
+        const at = menu?.querySelector('.place'), button = menu?.querySelector('.placeBtn')
+        if (!at || !button) return
+        const m = menu.getBoundingClientRect(), b = button.getBoundingClientRect()
+        at.style.left = Math.max(10, Math.min(b.left - m.left, m.width - at.offsetWidth - 10)) + 'px'
+        at.style.top = Math.max(10, Math.min(b.bottom - m.top + 6, m.height - at.offsetHeight - 10)) + 'px'
+      }, [placeOpen, details, role, box?.width, box?.height, placeDraft, placeErr])
       React.useEffect(() => {
         if (draft && !consent) {
           const detail = rootRef.current?.querySelector('.detail')
@@ -1972,15 +2072,19 @@
       const choices = open ? pickChoices(rail, filter, query) : { rows: [], providers: new Map(), workers: [] }
       const { providers } = choices
       const hasAuto = seat !== null
-      // Who picks: Auto Mode for the chat and its tasks (`all`), for the tasks only (`tasks`), or the person's model for both (`same`).
-      const baseMode = auto ? 'all' : hasAuto && autoSeat.taches === 'auto' ? 'tasks' : 'same'
-      const mode = who || baseMode
-      const full = mode === 'all'
+      // Who picks: Auto Mode for the chat (its tasks then follow, `all`), for the tasks only (`tasks`), or the person's model for both (`same`).
+      const tasksSaved = hasAuto && autoSeat.taches === 'auto'
+      const baseMode = auto ? 'all' : tasksSaved ? 'tasks' : 'same'
+      const full = who.kaby ?? auto
+      const tasksAuto = who.tasks ?? tasksSaved
+      const mode = full ? 'all' : tasksAuto ? 'tasks' : 'same'
+      // The list shows the « A » of each model when Auto picks for the card being looked at.
+      const auView = hasAuto && (role === 'kaby' ? full : role === 'tasks' && mode !== 'same')
       const inAuto = row => hasAuto && seat.whitelist.indexOf(kbSelAutoCle(row)) >= 0
       // What « N in Auto Mode » counts: the same as the pane's sentence (kbSelAutoPool), so the two numbers agree (owner, 2026-12-18: « 598 in
       // Auto Mode » beside « picks among 569 »): in the list, reachable by the routing, and passing the rules of Auto Mode.
       const countsInAuto = row => { const c = kbSelAutoCle(row); return inAuto(row) && seat.flags.has(c) && kbSelPassChips(seat.flags.get(c), seat.contraintes) }
-      const onlyA = hasAuto && aOnly && mode !== 'same'
+      const onlyA = auView && aOnly
       const passes = (row, on) => (!KB_SEL_CHIPS.some(k => on[k] === true) || (!row.worker && kbSelPassChips(seat.flags.get(kbSelAutoCle(row)), on))) && (!onlyA || inAuto(row))
       const anyChip = hasAuto && KB_SEL_CHIPS.some(k => chips[k] === true)
       const rows = hasAuto ? choices.rows.filter(row => passes(row, chips)) : choices.rows
@@ -2001,19 +2105,37 @@
       const savedEffort = workerSel ? workerSel.effort : current?.reasoningEffort
       const modelDirty = !full && !!draft && !!selected && (draft.key !== currentKey || (!!draft.effort && draft.effort !== (savedEffort || levels.find(l => l.default)?.id)))
       const seatDirty = seatDraft !== null && !(seatDraft.scope === autoSeat.scope && kbSelSameList(seatDraft.exclus, autoSeat.exclus) && kbSelSameList(seatDraft.explicite, autoSeat.explicite))
-      const settingsDirty = mode !== 'same' && (seatDirty || Object.keys(patch).length > 0)
-      const dirty = mode !== baseMode || modelDirty || settingsDirty
+      // Creations: the rule of each kind, with what is drafted.
+      const makeSaved = hasAuto ? autoSeat.creations : null
+      const makeRows = creations ? creations.rows : []
+      const makeBest = (k) => creations ? creations.best[k] : []
+      const makeRule = (k) => kbSelMakeRule(makeSaved[k], make[k], makeBest(k))
+      const makePool = (k) => kbSelMakePool(makeRows, k, makeRule(k), seat.contraintes)
+      const makeDirty = makeSaved === null ? [] : KB_SEL_KINDS.filter(k => make[k] !== undefined && kbSelMakeDirty(makeSaved[k], makeRule(k), makeBest(k)))
+      const makeAuto = makeSaved !== null && KB_SEL_KINDS.some(k => makeRule(k).mode === 'auto')
+      // The computer: no choice while kybernos-cloud lends none (signed out of it, or another menu of the composer holds it).
+      const placeSaved = kbSelPlaceOf(run)
+      const place = run === null ? placeSaved : placeDraft || placeSaved
+      const placeDirty = place.kaby !== placeSaved.kaby || place.tasks !== placeSaved.tasks
+      const usesAuto = mode !== 'same' || makeAuto
+      const settingsDirty = usesAuto && (seatDirty || Object.keys(patch).length > 0)
+      const whoDirty = full !== auto || tasksAuto !== tasksSaved
+      const dirty = whoDirty || modelDirty || settingsDirty || makeDirty.length > 0 || placeDirty
       // Auto Mode with no model left to pick from cannot be confirmed: the router reads an empty list as « every model ».
-      const noPool = mode !== 'same' && hasAuto && seat.flags.size > 0 && kbSelAutoPool(seat) === 0 && (mode !== baseMode || settingsDirty)
-      const cannot = busy || noPool || (!full && !selected && mode !== baseMode && !currentName)
+      const noPool = mode !== 'same' && hasAuto && seat.flags.size > 0 && kbSelAutoPool(seat) === 0 && (whoDirty || settingsDirty)
+      const noMake = creations ? KB_SEL_KINDS.find(k => makeSaved !== null && makeRule(k).mode === 'auto' && makePool(k).length === 0 && (makeDirty.includes(k) || settingsDirty)) : undefined
+      const cannot = busy || noPool || noMake !== undefined || (!full && !selected && whoDirty && !currentName)
       const finish = () => { setOpen(false); resetReview(); rootRef.current?.querySelector('.kbmsl-trigger')?.focus({ preventScroll: true }) }
-      const leave = () => { if (busy) return; if (dirty) { setPopup(false); setUsageOpen(false); setAsk(true) } else finish() }
+      const leave = () => { if (busy) return; if (dirty) { setPopup(false); setUsageOpen(false); setPlaceOpen(false); setAsk(true) } else finish() }
       closeRef.current = leave
-      // Confirm: the model first (it can be refused, or ask for the workspace's agreement), then who picks and Auto Mode's settings.
+      // Confirm: the model first (it can be refused, or ask for the workspace's agreement), then the computer (it can be refused too), who picks and Auto Mode's settings.
       const applyRest = async () => {
         setBusy(true)
-        const body = mode === 'same' ? {} : Object.assign({}, patch)
-        if (hasAuto && !full && autoSeat.taches !== (mode === 'tasks' ? 'auto' : 'same')) body.routingTasks = mode === 'tasks' ? 'auto' : 'same'
+        const refused = placeDirty ? await run.save(kbSelPlaceWrite(place, run.machines)) : ''
+        if (refused !== '') { setBusy(false); setAsk(false); setErr(refused); return }
+        const body = usesAuto ? Object.assign({}, patch) : {}
+        if (hasAuto && tasksAuto !== tasksSaved) body.routingTasks = tasksAuto ? 'auto' : 'same'
+        if (makeDirty.length > 0) body.routingCreations = Object.fromEntries(makeDirty.map(k => { const x = makeRule(k); return [k, x.mode === 'auto' ? { mode: x.mode, models: x.models } : x.mode === 'one' ? { mode: x.mode, one: x.one } : { mode: x.mode }] }))
         let ok = true
         if (settingsDirty && seatDirty) ok = await postAuto('/kybernos-auto/settings', seatDraft.scope === 'custom' ? { autoWhitelist: seatDraft.explicite, autoScope: 'custom' } : { autoExclude: seatDraft.exclus })
         if (ok && Object.keys(body).length > 0) ok = await postAuto('/kybernos-auto/routing/settings', body)
@@ -2047,15 +2169,30 @@
       const chooseRow = (row) => {
         if (!row || busy || consent || p.locked) return
         setPopup(false); setUsageOpen(false); setErr('')
-        // Picking a model says who answers in the chat: Auto Mode keeps the tasks.
-        if (full) setWho('tasks')
         setDraft({ key: row.key })
         if (kbSelLevels(row).length) setPhonePane(true)
       }
-      const chooseMode = m => {
-        if (busy || consent || (m === 'all' && autoOff)) return
-        setWho(m); setErr(''); setTaskPane(false)
+      // A model Auto cannot use at all, and why; '' when a click on its row gives or takes the « A ».
+      const whyNotAuto = row => row.worker ? say(['Auto Mode n’utilise pas les modèles des workers', 'Auto Mode does not use worker models'])
+        : !seat.flags.has(kbSelAutoCle(row)) ? say(['Auto Mode ne peut pas l’utiliser : sa route n’est pas connectée', 'Auto Mode cannot use it: its route is not connected'])
+          : !kbSelPassChips(seat.flags.get(kbSelAutoCle(row)), seat.contraintes) ? say(['Écarté par tes règles', 'Left out by your rules']) : ''
+      const act = row => { if (!row) return; if (!auView) chooseRow(row); else if (whyNotAuto(row) === '') { setErr(''); changeAutoList('toggle', kbSelAutoCle(row)) } }
+      const setMakeRule = (k, change) => { if (!busy) { setErr(''); setMake(Object.assign({}, make, { [k]: Object.assign({}, make[k], change) })) } }
+      const makeMode = (k, m) => {
+        const x = makeRule(k)
+        // The « A » is written as shown the first time; « Always one » starts on the model already named, else the first that works.
+        if (m === 'auto') setMakeRule(k, x.models.length > 0 || makeSaved[k].models !== null ? { mode: m, models: x.models } : { mode: m })
+        else if (m === 'ask') setMakeRule(k, { mode: m })
+        else { const one = x.one || (makePool(k)[0] || makeRows.find(row => row.kind === k && row.off === undefined))?.key; if (one) setMakeRule(k, { mode: m, one }) }
       }
+      const actMake = row => {
+        const x = makeRule(row.kind)
+        if (x.mode !== 'auto') { if (row.off === undefined) setMakeRule(row.kind, { mode: 'one', one: row.key }) }
+        else if (row.off === undefined && kbSelMakeFits(row, seat.contraintes)) setMakeRule(row.kind, { models: x.models.includes(row.key) ? x.models.filter(key => key !== row.key) : x.models.concat(row.key) })
+      }
+      const goRole = next => { if (next !== role) clearFilters(); setRole(next); setPlaceOpen(false); setPhonePane(false); setErr('') }
+      const goPlace = (id, forRole = role) => { setPlaceErr(''); setPlaceDraft(kbSelPlaceNext(place, placeSaved, forRole, id)); setPlaceOpen(false) }
+      const toBasic = () => { setWho(Object.assign({}, who, { tasks: false })); setPlaceDraft({ kaby: 'mac', tasks: 'mac' }); if (makeSaved !== null) setMake(Object.fromEntries(KB_SEL_KINDS.map(k => [k, { mode: 'ask' }]))) }
       const changeLevel = i => {
         if (!levels[i] || busy) return
         setDraft({ key: selected.key, effort: levels[i].id })
@@ -2070,7 +2207,7 @@
           close()
           return
         }
-        if (busy || consent || skillTip || ask || ev.target.closest?.('.whoBar, .usage')) return
+        if (busy || consent || skillTip || ask || ev.target.closest?.('.whoBar, .usage, .strip, .place')) return
         const key = ev.key
         if (ev.target.type === 'range') {
           if (key === 'Enter') { ev.preventDefault(); applyAll() }
@@ -2081,15 +2218,16 @@
             ev.preventDefault()
             const options = [...ev.currentTarget.querySelectorAll('.popup button')]
             options[(options.indexOf(document.activeElement) + (key === 'ArrowDown' ? 1 : -1) + options.length) % options.length]?.focus()
-          }
+          } else if (key === 'Enter' && ev.target.type === 'search') { ev.preventDefault(); if (provQuery.trim() !== '') ev.currentTarget.querySelector('.popup button:not(.manage)')?.click() }
           return
         }
         if ((ev.metaKey || ev.ctrlKey) && /^[1-9]$/.test(key)) {
-          if (rows[Number(key) - 1]) { ev.preventDefault(); chooseRow(rows[Number(key) - 1]) }
+          const row = ev.currentTarget.querySelectorAll('[data-kbmsl-row]')[Number(key) - 1]
+          if (row) { ev.preventDefault(); row.click() }
         } else if (key === '/' && ev.target !== searchRef.current) {
           ev.preventDefault(); searchRef.current?.focus()
         } else if (key === 'Enter' && ev.target === searchRef.current) {
-          ev.preventDefault(); chooseRow(rows[0])
+          ev.preventDefault(); ev.currentTarget.querySelector('[data-kbmsl-row]')?.click()
         } else if ((key === 'ArrowDown' || key === 'ArrowUp') && !ev.target.closest('.detail')) {
           const buttons = [...ev.currentTarget.querySelectorAll('[data-kbmsl-row]')]
           const at = buttons.indexOf(document.activeElement)
@@ -2107,6 +2245,15 @@
         back: 'M20 12H4m7-7-7 7 7 7',
         x: 'M6 6l12 12M6 18 18 6',
         settings: 'M3 5h4m4 0h10M9 2v6m-6 4h11m4 0h3m-5-3v6M3 19h4m4 0h10M9 16v6',
+        mac: 'M4 5h16v11H4zM2 19h20',
+        cpu: 'M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4',
+        kaby: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16v4M17 18h4',
+        team: 'M9 5a3 3 0 1 0 .01 0M3 19a6 6 0 0 1 12 0M16 5.5a3 3 0 0 1 0 5.5M18 14a6 6 0 0 1 3 5',
+        make: 'M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3',
+        image: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01',
+        video: 'M3 5h18v14H3zM8 5v14M16 5v14M3 12h18',
+        audio: 'M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4',
+        gpu: 'M3 7h18v10H3zM8 9.5a2.5 2.5 0 1 0 .01 0M16 9.5a2.5 2.5 0 1 0 .01 0M6 17v3M10 17v3',
       }
       const icon = (id, className) => h('svg', { className, 'aria-hidden': true, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round' }, h('path', { d: paths[id] }))
       const logo = (brand, worker) => {
@@ -2119,7 +2266,8 @@
           ? h('span', { style: { width: '100%', height: '100%', mask, WebkitMask: mask, background: 'currentColor' } }) : brand.slice(0, 1).toUpperCase())
       }
       const title = text => ({ title: text, 'aria-label': text })
-      const name = row => h('span', { className: 'name', title: row.name + ' · ' + row.brand }, h('b', null, row.name), h('small', null, row.brand + (row.worker && row.worker.label !== row.brand ? ' · ' + row.worker.label : '') + (row.way === 'cli' ? ' · ' + kbSelWayOf(row.owner).pair.names.cli : '')))
+      const gpuTag = () => h('span', { className: 'gtag', title: say(['Tourne sur un GPU', 'Runs on a GPU']) }, icon('gpu'), 'GPU')
+      const name = (row, why) => h('span', { className: 'name', title: row.name + ' · ' + row.brand }, h('b', null, row.name, row.owner === KB_SEL_GPU ? gpuTag() : null), h('small', null, why || row.brand + (row.worker && row.worker.label !== row.brand ? ' · ' + row.worker.label : '') + (row.way === 'cli' ? ' · ' + kbSelWayOf(row.owner).pair.names.cli : '')))
       const all = say(['Tous les fournisseurs', 'All providers'])
       const option = (brand, count, worker) => {
         const active = worker ? activeWorker === worker : !activeWorker && filter === brand
@@ -2132,7 +2280,7 @@
           } }, worker || brand ? logo(brand, worker) : h('span', { className: 'logo' }, icon('grid')), label, h('span', { className: 'dim push' }, count), active ? icon('check') : null)
       }
       const displayFilter = activeWorker?.label || filter || all
-      const searchLabel = say(['Rechercher modèle ou fournisseur', 'Search models or providers'])
+      const searchLabel = role === 'make' ? say(['Rechercher un modèle d’image, de vidéo ou d’audio', 'Search image, video or audio models']) : say(['Rechercher modèle ou fournisseur', 'Search models or providers'])
       const search = () => h('div', { className: 'kbmsl-search search' },
         h('div', { className: 'query' }, h('span', null, icon('search')),
           h('input', { ref: searchRef, type: 'search', className: 'kbmsl-q', 'data-kb': 'model-seat-search', value: query, disabled: !!consent,
@@ -2140,59 +2288,67 @@
             onChange: ev => { setQuery(ev.target.value); setPopup(false) } }),
           query ? h('button', { type: 'button', disabled: !!consent, ...title(say(['Effacer', 'Clear search'])), onClick: () => { setQuery(''); searchRef.current?.focus() } }, icon('x')) : null),
         h('button', { type: 'button', className: 'favoriteToggle', 'aria-pressed': rail === 'fav', disabled: !!consent, ...title(rail === 'fav' ? say(['Voir tous les modèles', 'Show all models']) : say(['Favoris', 'Favorites'])), onClick: () => browse(rail === 'fav' ? 'kybernos' : 'fav') }, icon('star')),
-        h('button', { type: 'button', ref: filterRef, className: 'filter', disabled: !!consent, 'data-custom': !!(activeWorker || filter), 'aria-expanded': popup,
+        // Without « Advanced mode » the provider filter shows only while it holds something.
+        !adv && hasAuto && !activeWorker && !filter ? null : h('button', { type: 'button', ref: filterRef, className: 'filter', disabled: !!consent, 'data-custom': !!(activeWorker || filter), 'aria-expanded': popup,
           ...title(say(['Filtrer par fournisseur', 'Filter by provider']) + ' · ' + displayFilter), onClick: () => setPopup(!popup) },
           activeWorker || filter ? logo(filter, activeWorker) : icon('grid'), h('span', { className: 'label' }, displayFilter), icon('down')))
-      const dropdown = () => !popup ? null : h('div', { className: 'popup' },
-        option('', [...providers.values()].reduce((a, b) => a + b, 0) - twice), [...providers].map(([brand, count]) => option(brand, count)),
-        choices.workers.length ? h('div', { className: 'section' }, say(['Workers actifs', 'Active workers'])) : null,
-        choices.workers.map(({ worker, count }) => option('', count, worker)),
-        rail === 'fav' ? null : h('button', { type: 'button', className: 'manage', 'data-kb': 'model-seat-configure-wk', onClick: manage }, icon('settings'), say(['Gérer les workers', 'Manage workers'])))
-      // The « A » badge: orange, Auto Mode may use this model; grey, never. A worker's model has none (Auto Mode does not route to workers).
-      const autoBadge = row => {
-        if (!hasAuto || row.worker || mode === 'same') return null
-        // A model Auto Mode's routing does not reach (not connected, or not one of the providers it routes among) cannot be allowed: said, not offered.
-        if (!seat.flags.has(kbSelAutoCle(row))) return h('button', { type: 'button', className: 'abtn', 'data-kb': 'model-seat-auto', 'aria-pressed': false, disabled: true, ...title(say(['Auto Mode ne peut pas utiliser ce modèle : sa route n’est pas connectée au routage.', 'Auto Mode cannot use this model: its route is not connected to the routing.']) + ' · ' + row.name) }, h('span', { className: 'abadge', 'aria-hidden': true }, 'A'))
-        const on = inAuto(row)
-        const tip = on ? say(['Auto Mode peut utiliser ce modèle. Clique pour l’exclure.', 'Auto Mode may use this model. Click to leave it out.'])
-          : say(['Auto Mode n’utilise jamais ce modèle. Clique pour l’autoriser.', 'Auto Mode never uses this model. Click to allow it.'])
-        // The touch target is the button (the phone shell makes it 44 px); the round « A » is drawn inside it.
-        return h('button', { type: 'button', className: 'abtn' + (on ? ' on' : ''), 'data-kb': 'model-seat-auto', 'aria-pressed': on, disabled: busy, ...title(tip + ' · ' + row.name),
-          onClick: ev => { ev.stopPropagation(); changeAutoList('toggle', kbSelAutoCle(row)) } }, h('span', { className: 'abadge' + (on ? ' on' : ''), 'aria-hidden': true }, 'A'))
+      const dropdown = () => {
+        if (!popup) return null
+        const term = provQuery.trim().toLowerCase()
+        const hit = label => label.toLowerCase().includes(term)
+        const makers = [...makeRows.reduce((m, row) => m.set(row.by, (m.get(row.by) || 0) + 1), new Map())]
+        const brands = (role === 'make' ? makers : [...providers]).filter(([brand]) => hit(brand))
+        const wks = role === 'make' ? [] : choices.workers.filter(({ worker }) => hit(worker.label))
+        return h('div', { className: 'popup' },
+          h('label', { className: 'pqs' }, icon('search'), h('input', { type: 'search', 'data-kb': 'model-seat-provider-search', value: provQuery, placeholder: say(['Rechercher un fournisseur…', 'Search providers…']), 'aria-label': say(['Rechercher un fournisseur', 'Search providers']), onChange: ev => setProvQuery(ev.target.value) })),
+          term !== '' ? null : option('', role === 'make' ? makeRows.length : [...providers.values()].reduce((a, b) => a + b, 0) - twice), brands.map(([brand, count]) => option(brand, count)),
+          wks.length ? h('div', { className: 'section' }, say(['Workers actifs', 'Active workers'])) : null,
+          wks.map(({ worker, count }) => option('', count, worker)),
+          brands.length + wks.length > 0 ? null : h('p', { className: 'nomatch' }, say(['Aucun fournisseur de ce nom.', 'No provider with this name.'])),
+          rail === 'fav' || role === 'make' ? null : h('button', { type: 'button', className: 'manage', 'data-kb': 'model-seat-configure-wk', onClick: manage }, icon('settings'), say(['Gérer les workers', 'Manage workers'])))
       }
+      // The « A » in front of a model, drawn only where Auto picks: orange, Auto may use it; grey, never. The whole row gives or takes it.
+      const autoBadge = (on, off) => h('span', { className: 'abadge ck' + (on ? ' on' : '') + (off ? ' off' : ''), 'aria-hidden': true }, 'A')
+      const autoTip = on => on ? say(['Auto Mode peut utiliser ce modèle. Clique pour l’exclure.', 'Auto Mode may use this model. Click to leave it out.'])
+        : say(['Auto Mode n’utilise jamais ce modèle. Clique pour l’autoriser.', 'Auto Mode never uses this model. Click to allow it.'])
       const CHIP_LABELS = {
         free: [say(['Gratuit', 'Free']), say(['Ne coûte rien de plus : modèles gratuits, tes abonnements, tes machines.', 'Costs nothing more: free models, your subscriptions, your machines.'])],
         local: [say(['Sur mes machines', 'On my machines']), say(['Cet ordinateur ou My GPU.', 'This computer or My GPU.'])],
         zdr: [say(['Aucune donnée gardée', 'No data kept']), say(['Fournisseurs qui ne gardent rien (zero data retention), et tes machines.', 'Providers that keep nothing (zero data retention), and your machines.'])],
         europe: [say(['Hébergé en Europe', 'Hosted in Europe']), say(['Fournisseurs hébergés dans l’UE ou en Suisse, et tes machines.', 'Providers hosted in the EU or Switzerland, and your machines.'])],
       }
-      // Above the list: the chips (they filter this list, nothing else), then « N shown · M in Auto Mode », « A only », « Select all », « Deselect all ».
+      const makeShown = makeRows.filter(row => (rail !== 'fav' || favs.includes('make|' + row.key)) && (!filter || row.by === filter) && kbSelPassChips(row, chips) &&
+        (!query.trim() || (row.name + ' ' + row.key + ' ' + row.by).toLowerCase().includes(query.trim().toLowerCase())) && (!aOnly || !makeAuto || (makeRule(row.kind).mode === 'auto' && makeRule(row.kind).models.includes(row.key))))
+      // Above the list: the chips (they filter this list, nothing else), then « Auto can use N of M », « A only », « Select all », « Deselect all ».
       const autoBar = () => {
         if (!hasAuto || consent) return null
-        const shownCles = rows.map(kbSelAutoCle).filter(c => c !== '' && seat.flags.has(c))
-        const inCount = rows.filter(countsInAuto).length
-        const checked = rows.filter(inAuto).length
+        const inMake = role === 'make'
+        const open2 = auView ? rows.filter(row => whyNotAuto(row) === '') : []
+        const shownCles = open2.map(kbSelAutoCle)
+        const checked = open2.filter(countsInAuto).length
+        const aView = auView || (inMake && makeAuto)
         const filtered = anyChip || onlyA || rail === 'fav' || filter !== '' || query.trim() !== '' || activeWorker !== undefined
         return h('div', { className: 'abar', 'data-kb': 'model-seat-auto-bar' },
-          h('div', { className: 'chips', role: 'group', 'aria-label': say(['Filtres', 'Filters']) }, KB_SEL_CHIPS.map(k => {
+          !adv ? null : h('div', { className: 'chips', role: 'group', 'aria-label': say(['Filtres', 'Filters']) }, KB_SEL_CHIPS.map(k => {
             const lock = seat.locks && seat.locks[k]
             const on = chips[k] === true
             // Locked by a #privacy note of the memory: it holds for the messages it covers, whatever the model or the chip; the chip
             // still filters this list when pressed. The tooltip quotes the note.
             const lockTip = lock ? '\n\n' + say(['Verrouillé par ta mémoire (#privacy) : ', 'Locked by your memory (#privacy): ']) + lock.map(n => '« ' + (n.text.length > 140 ? n.text.slice(0, 139) + '…' : n.text) + ' »').join(' ') +
               say([' Kaby l’applique aux messages concernés, quel que soit le modèle choisi, même chip éteinte. Pour la changer, change la note dans Mémoire.', ' Kaby applies it to the messages it covers, whatever model is picked, even with the chip off. To change it, change the note in Memory.']) : ''
-            const count = choices.rows.filter(row => passes(row, Object.assign({}, chips, { [k]: true }))).length
+            const count = inMake ? makeRows.filter(row => kbSelPassChips(row, Object.assign({}, chips, { [k]: true }))).length : choices.rows.filter(row => passes(row, Object.assign({}, chips, { [k]: true }))).length
             return h('button', { type: 'button', key: k, className: 'chip' + (lock ? ' locked' : ''), 'data-kb': 'model-seat-chip-' + k, 'data-locked': lock ? 'true' : undefined, 'aria-pressed': on, title: CHIP_LABELS[k][1] + lockTip, onClick: () => toggleChip(k) },
               lock ? h('span', { className: 'lock', 'aria-hidden': true }, h('svg', { width: 11, height: 11, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }, h('rect', { x: 5, y: 11, width: 14, height: 10, rx: 2 }), h('path', { d: 'M8 11V7a4 4 0 0 1 8 0v4' }))) : null, CHIP_LABELS[k][0],
               on ? icon('x') : h('span', { className: 'n' }, count))
           })),
           h('div', { className: 'acount' },
-            h('span', { className: 'dim', 'data-kb': 'model-seat-auto-count' }, rows.length + (mode === 'same' ? say([' affichés', ' shown']) : say([' affichés · ', ' shown · ']) + inCount + say([' en Auto Mode', ' in Auto Mode']))),
-            mode === 'same' ? null : h('button', { type: 'button', className: 'alink only' + (aOnly ? ' on' : ''), 'data-kb': 'model-seat-a-only', 'aria-pressed': aOnly, ...title(say(['Ne montrer que les modèles qu’Auto Mode peut utiliser', 'Show only the models Auto Mode may use'])), onClick: () => setAOnly(!aOnly) }, h('span', { className: 'abadge on mini', 'aria-hidden': true }, 'A'), say(['seulement', 'only'])),
+            h(auView ? 'b' : 'span', { className: auView ? '' : 'dim', 'data-kb': 'model-seat-auto-count' }, auView ? say(['Auto peut utiliser {n} sur {m}', 'Auto can use {n} of {m}']).replace('{n}', String(checked)).replace('{m}', String(open2.length)) : (inMake ? makeShown : rows).length + say([' affichés', ' shown'])),
+            !aView ? null : h('button', { type: 'button', className: 'alink only' + (aOnly ? ' on' : ''), 'data-kb': 'model-seat-a-only', 'aria-pressed': aOnly, ...title(say(['Ne montrer que les modèles qu’Auto Mode peut utiliser', 'Show only the models Auto Mode may use'])), onClick: () => setAOnly(!aOnly) }, h('span', { className: 'abadge on mini', 'aria-hidden': true }, 'A'), say(['seulement', 'only'])),
+            inMake ? h('button', { type: 'button', className: 'kbmsl-i' + (makeHelp ? ' on' : ''), 'data-kb': 'model-seat-make-help', 'aria-expanded': makeHelp, ...title(say(['Ce que font « Demande-moi », « Auto » et « Toujours le même »', 'What Ask me, Auto and Always one do'])), onClick: () => setMakeHelp(!makeHelp) }, h('span', { 'aria-hidden': true }, 'i')) : null,
             filtered ? h('button', { type: 'button', className: 'alink clear', 'data-kb': 'model-seat-clear-filters', onClick: clearFilters }, say(['Enlever les filtres', 'Clear filters'])) : null,
             h('span', { className: 'push' }),
-            mode === 'same' ? null : h('button', { type: 'button', className: 'alink', 'data-kb': 'model-seat-select-all', disabled: busy || shownCles.length === 0 || checked === shownCles.length, ...title(say(['Autoriser à Auto Mode tous les modèles affichés', 'Allow every model shown to Auto Mode'])), onClick: () => changeAutoList('add', shownCles) }, say(['Tout cocher', 'Select all'])),
-            mode === 'same' ? null : h('button', { type: 'button', className: 'alink', 'data-kb': 'model-seat-deselect-all', disabled: busy || checked === 0, ...title(say(['Retirer d’Auto Mode tous les modèles affichés', 'Remove every model shown from Auto Mode'])), onClick: () => changeAutoList('remove', shownCles) }, say(['Tout décocher', 'Deselect all']))),
+            !auView ? null : h('button', { type: 'button', className: 'alink', 'data-kb': 'model-seat-select-all', disabled: busy || shownCles.length === 0 || checked === shownCles.length, ...title(say(['Autoriser à Auto Mode tous les modèles affichés', 'Allow every model shown to Auto Mode'])), onClick: () => changeAutoList('add', shownCles) }, say(['Tout cocher', 'Select all'])),
+            !auView ? null : h('button', { type: 'button', className: 'alink', 'data-kb': 'model-seat-deselect-all', disabled: busy || checked === 0, ...title(say(['Retirer d’Auto Mode tous les modèles affichés', 'Remove every model shown from Auto Mode'])), onClick: () => changeAutoList('remove', shownCles) }, say(['Tout décocher', 'Deselect all']))),
           autoErr ? h('div', { className: 'kbmsl-err', role: 'alert', 'data-kb': 'model-seat-auto-err' }, autoErr) : null)
       }
       const renderRow = (row, rowNum) => {
@@ -2205,11 +2361,12 @@
         // A favorite whose level is « off » (or a model without levels) shows the star alone: « ★ Off » read as « the favorite is off » (owner, 2026-12-18).
         const favLevel = fav ? rowLevels.find(l => l.id === favLevelOf(row) && !/^(off|none|minimal)$/i.test(String(l.id)) && !/^(off|none)$/i.test(String(l.name))) || null : null
         const pin = (fav ? say(['Retirer des favoris', 'Remove from favorites']) : say(['Ajouter aux favoris', 'Add to favorites'])) + ': ' + row.name + (fav && favLevel ? ' · ' + favLevel.name : '')
-        return h('div', { key, className: 'model' + (on ? ' selected' : '') },
-          h('button', { type: 'button', role: 'menuitemradio', 'aria-checked': on, className: 'pick', 'data-choice': key, 'data-kbmsl-row': (worker ? 'wk:' : '') + owner + '/' + model.id, disabled: busy, onClick: () => chooseRow(row) },
-            logo(row.brand), name(row), h('span', { className: 'push price' + (free ? ' free' : ''), 'data-kb': free ? 'model-seat-free' : 'model-seat-price' }, price), on ? icon('check', 'current') : null),
+        const off = auView ? whyNotAuto(row) : ''
+        const given = auView && off === '' && inAuto(row)
+        return h('div', { key, className: 'model' + (on ? ' selected' : '') + (auView && !given ? ' out' : '') },
+          h('button', { type: 'button', role: auView ? 'menuitemcheckbox' : 'menuitemradio', 'aria-checked': auView ? given : on, 'aria-disabled': off !== '' || undefined, title: auView ? off || autoTip(given) : undefined, className: 'pick', 'data-choice': key, 'data-kbmsl-row': (worker ? 'wk:' : '') + owner + '/' + model.id, 'data-auto': auView ? String(given) : undefined, disabled: busy, onClick: () => act(row) },
+            auView ? autoBadge(given, off !== '') : null, logo(row.brand), name(row, off), h('span', { className: 'push price' + (free ? ' free' : ''), 'data-kb': free ? 'model-seat-free' : 'model-seat-price' }, price), on ? icon('check', 'current') : null),
           h('button', { type: 'button', className: 'star' + (fav ? ' pinned' : '') + (favLevel ? ' leveled' : ''), 'data-kb': 'model-seat-fav', 'data-level': favLevel ? favLevel.id : undefined, disabled: !!saving, ...title(pin), 'aria-pressed': fav, onClick: ev => toggleSeatFav(row.kind, owner, model.id, ev, shownLevel ? shownLevel.id : '') }, icon('star'), favLevel ? h('span', { className: 'lvl' }, favLevel.name) : null),
-          autoBadge(row),
           rowNum <= 9 ? h('kbd', null, '⌘' + rowNum) : h('span', { className: 'desktop', style: { width: 28 } }))
       }
       // Nothing to show: which filter is the reason, and the way out.
@@ -2259,7 +2416,6 @@
           })))
       }
       const modelName = selected ? selected.name : currentName
-      const autoWord = h('span', { className: 'au' }, 'Auto')
       const through = say(['Passe par', 'Runs through'])
       const wayPane = () => {
         const w = selected && !selected.worker ? kbSelWayOf(selected.owner) : null
@@ -2277,13 +2433,41 @@
         const w = workerSel || !current ? null : kbSelWayOf(current.provider)
         return w !== null && (w.way === 'cli' || currentTwin !== null) ? w.pair.names[w.way] : ''
       })()
-      const MODES = {
-        all: [say(['Auto pour tout', 'Auto for everything']), autoWord, autoWord],
-        tasks: [say(['Mon modèle, tâches en Auto', 'My model, Auto for tasks']), modelName || '—', autoWord],
-        same: [say(['Mon modèle pour tout', 'My model for everything']), modelName || '—', modelName || '—'],
+      // The words of the panel.
+      const AUTO = 'Auto'
+      const ASK = say(['Demande-moi', 'Ask me'])
+      const KIND = { image: say(['Image', 'Image']), video: say(['Vidéo', 'Video']), audio: say(['Audio', 'Audio']) }
+      const macName = run !== null ? window.__KB_RUN_ON__.t('runOnModeLocal') : ''
+      const placeName = id => id === 'mac' ? macName : run?.machines.find(m => m.id === id)?.name || run?.target?.name || 'Cloud Computer'
+      const savedLabel = auto ? AUTO : (currentName || '—') + (displayEffortName ? ' · ' + displayEffortName : '')
+      const label = full ? AUTO : (modelName || '—') + (level ? ' · ' + level.name : '')
+      const makeName = (k, x) => x.mode === 'ask' ? ASK : x.mode === 'auto' ? AUTO : makeRows.find(row => row.key === x.one)?.name || x.one.split('/').pop()
+      const colon = say([' : ', ': '])
+      // One line for each card: as drafted, then as saved.
+      const said = {
+        kaby: [label + (run ? ', ' + placeName(place.kaby) : ''), savedLabel + (run ? ', ' + placeName(placeSaved.kaby) : '')],
+        tasks: [(mode === 'same' ? modelName || '—' : AUTO) + (run ? ', ' + placeName(place.tasks) : ''), (baseMode === 'same' ? currentName || '—' : AUTO) + (run ? ', ' + placeName(placeSaved.tasks) : '')],
+        make: makeSaved === null ? ['', ''] : [KB_SEL_KINDS.map(k => KIND[k] + colon + makeName(k, makeRule(k))).join(', '), KB_SEL_KINDS.map(k => KIND[k] + colon + makeName(k, makeSaved[k])).join(', ')],
       }
-      const ORCH = say(['Orchestrateur', 'Orchestrator'])
-      const TASKS = say(['Tâches déléguées', 'Delegated tasks'])
+      const roleName = { kaby: 'Kaby', tasks: say(['Sous-tâches', 'Subtasks']), make: say(['Créations', 'Creations']) }
+      // The basic setup, which the panel does not show without « Advanced mode »: subtasks like Kaby, on this Mac, creations that ask first. What differs is said in one line, never lost.
+      const beyond = [
+        place.kaby !== 'mac' ? 'Kaby' + colon + placeName(place.kaby) : '',
+        tasksAuto && !full ? roleName.tasks + colon + AUTO : '',
+        place.tasks !== place.kaby ? roleName.tasks + colon + placeName(place.tasks) : '',
+      ].concat(makeSaved === null ? [] : KB_SEL_KINDS.map(k => makeRule(k).mode === 'ask' ? '' : KIND[k] + colon + makeName(k, makeRule(k)))).filter(Boolean)
+      // What runs a task sent to a cloud computer: it reaches the Kybernos Cloud models only (computerTaskModel, kybernos-cloud).
+      const cloudNote = () => {
+        if (run === null || place.tasks === 'mac') return null
+        const usual = run.taskModel === '' ? '' : (groups.find(g => g.id === KB_SEL_KYBERNOS)?.models.find(m => m.id === run.taskModel)?.name || run.taskModel)
+        const follows = !full && (selected ? !selected.worker && selected.owner === KB_SEL_KYBERNOS : workerSel === null && current?.provider === KB_SEL_KYBERNOS)
+        if (usual === '' || (mode === 'same' && follows)) return null
+        const text = mode === 'same' ? say(['{m} ne marche pas sur {c} : les tâches envoyées là-bas utilisent {u}.', '{m} does not work on {c}: the tasks sent there use {u}.'])
+          : full ? say(['Les tâches envoyées sur {c} gardent le modèle choisi par Auto s’il y marche, sinon {u}.', 'The tasks sent to {c} keep the model Auto picked if it works there, else {u}.'])
+            : say(['Les tâches envoyées sur {c} utilisent {u}, un modèle rapide et peu cher.', 'The tasks sent to {c} use {u}, a fast and inexpensive model.'])
+        return h('div', { className: 'clash', role: 'status', 'data-kb': 'model-seat-cloud-note' }, h('span', null, text.replace('{m}', modelName).replace('{c}', placeName(place.tasks)).replace('{u}', usual)),
+          mode === 'same' && placeDirty ? h('button', { type: 'button', 'data-kb': 'model-seat-stay', onClick: () => setPlaceDraft({ kaby: 'mac', tasks: 'mac' }) }, say(['Rester sur ce Mac', 'Stay on this Mac'])) : null)
+      }
       // What is left of the connected plans: closed, one button that turns orange then red when a limit is near.
       const spacePlan = cloud?.state?.space_plan
       const plans = usage === null ? [] : kbSelUsage(usage.quota, spacePlan && typeof spacePlan.label === 'string' ? spacePlan.label : '', usage.limits, Date.now())
@@ -2300,24 +2484,72 @@
               h('b', null, w.lifted === true ? say(['Ton budget ajouté paie', 'Your added budget pays']) : w.leftPct > 0 ? w.leftPct + say([' % restants', '% left']) : say(['Limite atteinte', 'Limit reached'])), h('span', { className: 'dim' }, back ? say(['revient dans ', 'resets in ']) + back : ''), w.lifted === true ? null : ring(w.leftPct))
           }))))
       const lowName = low === null ? '' : low.id === 'chatgpt' ? 'ChatGPT' : low.id === 'claude' ? 'Claude' : 'Kybernos Cloud'
-      const whoBar = () => h('section', { className: 'whoBar', 'data-kb': 'model-seat-who' },
-        h('div', { className: 'whoHead' }, h('h2', null, hasAuto ? say(['Qui choisit les modèles ?', 'Who picks the models?']) : say(['Choisir un modèle', 'Choose a model'])),
-          h('button', { type: 'button', className: 'usageBtn push', 'data-kb': 'model-seat-usage-button', 'aria-label': say(['Usage', 'Usage']) + (low !== null ? ', ' + lowName + ' ' + low.leftPct + say([' % restants', '% left']) : ''), 'aria-expanded': usageOpen, 'aria-haspopup': 'dialog', title: say(['Ce qu’il reste de tes abonnements connectés', 'What is left of your connected plans']), onClick: () => { setPopup(false); setUsageOpen(!usageOpen) } }, h('span', { className: 'word' }, 'Usage'),
-            low !== null && low.leftPct <= 25 ? h('span', { className: 'low ' + tone(low.leftPct) }, h('span', { className: 'whose' }, lowName + ' '), low.leftPct + say([' % restants', '% left'])) : null, low !== null ? ring(low.leftPct) : null, icon('down')),
-          h('button', { type: 'button', className: 'closeBtn', 'data-kb': 'model-seat-close', ...title(say(['Fermer', 'Close selector'])), onClick: close }, icon('x'))),
-        !hasAuto ? null : h('div', { className: 'modes', role: 'radiogroup', 'aria-label': say(['Qui choisit les modèles', 'Who picks the models']) }, Object.keys(MODES).map(k => {
-          const off = k === 'all' && autoOff
-          return h('button', { type: 'button', key: k, role: 'radio', 'aria-checked': mode === k, 'aria-disabled': off, disabled: !!consent, 'data-kb': 'model-seat-who-' + k, title: off ? say(['Éteint dans Routage IA (Réglages)', 'Off in AI Routing (Settings)']) : undefined, onClick: () => chooseMode(k) },
-            h('b', null, h('i', { 'aria-hidden': true }), MODES[k][0]),
-            h('span', { className: 'part' }, h('em', null, ORCH, h('span', { className: 'chat' }, say([' (chat principal)', ' (main chat)']))), h('span', { className: 'val' }, MODES[k][1])),
-            h('span', { className: 'part' }, h('em', null, TASKS), h('span', { className: 'val' }, MODES[k][2])))
-        })))
-      const autoSettings = () => AutoPane === null || !hasAuto ? null : h(AutoPane, { n: kbSelAutoPool(seat), rules: seat.contraintes, saved: autoSeat.contraintes, patch, full, sessionId, onChange: changePatch })
+      const count = n => n === null ? '…' : n + (n === 1 ? say([' modèle', ' model']) : say([' modèles', ' models']))
+      const whoBar = () => {
+        const part = (key, text, value) => h('span', { className: 'part', key }, h('em', null, text), h('span', { className: 'val' + (value === AUTO ? ' au' : '') }, value))
+        const card = (id, glyph, small, parts) => h('button', { type: 'button', key: id, role: 'tab', 'aria-selected': role === id, className: 'c-' + id, disabled: !!consent, 'data-kb': 'model-seat-role-' + id, onClick: () => goRole(id) },
+          h('b', null, icon(glyph), roleName[id], h('small', null, small)), parts)
+        const MODEL = say(['Modèle', 'Model']), ON = say(['Travaille sur', 'Works on']), AMONG = say(['Choisit parmi', 'Picks among'])
+        return h('section', { className: 'whoBar', 'data-kb': 'model-seat-who' },
+          h('div', { className: 'whoHead' }, h('h2', null, adv ? say(['Qui fait quoi ?', 'Who does what?']) : say(['Quel modèle ?', 'Which model?'])),
+            h('button', { type: 'button', className: 'advBox', role: 'checkbox', 'aria-checked': adv, disabled: !!consent, 'data-kb': 'model-seat-advanced', title: say(['Sous-tâches, ordinateurs, créations, filtres et règles d’Auto Mode', 'Subtasks, computers, creations, filters and the Auto Mode rules']), onClick: () => { goRole('kaby'); setPopup(false); clearFilters(); switchAdv(!adv) } }, h('i', { 'aria-hidden': true }, adv ? icon('check') : null), say(['Mode avancé', 'Advanced mode'])),
+            h('button', { type: 'button', className: 'usageBtn push', 'data-kb': 'model-seat-usage-button', 'aria-label': say(['Usage', 'Usage']) + (low !== null ? ', ' + lowName + ' ' + low.leftPct + say([' % restants', '% left']) : ''), 'aria-expanded': usageOpen, 'aria-haspopup': 'dialog', title: say(['Ce qu’il reste de tes abonnements connectés', 'What is left of your connected plans']), onClick: () => { setPopup(false); setPlaceOpen(false); setUsageOpen(!usageOpen) } }, h('span', { className: 'word' }, 'Usage'),
+              low !== null && low.leftPct <= 25 ? h('span', { className: 'low ' + tone(low.leftPct) }, h('span', { className: 'whose' }, lowName + ' '), low.leftPct + say([' % restants', '% left'])) : null, low !== null ? ring(low.leftPct) : null, icon('down')),
+            h('button', { type: 'button', className: 'closeBtn', 'data-kb': 'model-seat-close', ...title(say(['Fermer', 'Close selector'])), onClick: close }, icon('x'))),
+          !adv ? null : h('div', { className: 'modes', role: 'tablist', 'aria-label': say(['Qui fait quoi', 'Who does what']) },
+            card('kaby', 'kaby', say(['chat principal · orchestrateur', 'main chat · orchestrator']), [part('m', MODEL, full ? AUTO : modelName || '—'),
+              full ? part('n', AMONG, count(kbSelAutoPool(seat))) : part('n', thinking, level ? level.name : say(['Fixe', 'Fixed'])), run ? part('w', ON, placeName(place.kaby)) : null]),
+            card('tasks', 'team', say(['agents', 'agents']), [part('m', MODEL, mode === 'same' ? modelName || '—' : AUTO),
+              mode === 'same' ? part('n', say(['Choisi par', 'Picked by']), say(['Comme Kaby', 'Same as Kaby'])) : part('n', AMONG, count(kbSelAutoPool(seat))), run ? part('w', ON, placeName(place.tasks)) : null]),
+            makeSaved === null ? null : card('make', 'make', say(['par les agents', 'by agents']), KB_SEL_KINDS.map(k => part(k, KIND[k], makeName(k, makeRule(k)))))))
+      }
+      const seg = (kb, options, on, text) => h('div', { className: 'seg', role: 'radiogroup', 'aria-label': text }, options.map(([id, word, pick, off]) => h('button', { type: 'button', key: id, role: 'radio', 'aria-checked': on === id, disabled: busy || !!off || !!consent, title: off || undefined, 'data-kb': kb + id, onClick: pick }, word)))
+      const strip = () => {
+        if (role === 'make' || (!hasAuto && (!adv || run === null))) return null
+        const off = autoOff ? say(['Éteint dans Routage IA (Réglages)', 'Off in AI Routing (Settings)']) : ''
+        const at = role === 'kaby' ? place.kaby : place.tasks
+        const set = change => () => { setErr(''); setWho(Object.assign({}, who, change)) }
+        return h('div', { className: 'strip' },
+          !hasAuto ? null : h('div', null, h('span', null, say(['Modèle choisi par', 'Model picked by'])), role === 'kaby'
+            ? seg('model-seat-who-', [['all', AUTO, set({ kaby: true }), off], ['me', say(['Moi', 'Me']), set({ kaby: false })]], full ? 'all' : 'me', say(['Qui choisit le modèle de Kaby', 'Who picks the model of Kaby']))
+            : seg('model-seat-tasks-', [['auto', AUTO, set({ tasks: true }), off], ['same', say(['Comme Kaby', 'Same as Kaby']), set({ tasks: false })]], tasksAuto ? 'auto' : 'same', say(['Modèle des sous-tâches', 'Model of the subtasks']))),
+          !adv || run === null ? null : h('div', null, h('span', null, say(['Travaille sur', 'Works on'])),
+            h('button', { type: 'button', className: 'placeBtn', 'data-kb': 'model-seat-place', disabled: busy || !!consent, 'aria-haspopup': 'dialog', 'aria-expanded': placeOpen, onClick: () => { setPopup(false); setUsageOpen(false); setPlaceErr(''); setPlaceOpen(!placeOpen) } }, icon(at === 'mac' ? 'mac' : 'cpu'), h('b', null, placeName(at)), icon('down'))))
+      }
+      // « Works on »: this Mac and the person's cloud computers, what the choice means, its technical details, and the goal of the autopilot. The words are kybernos-cloud's.
+      const placeMenu = () => {
+        if (!placeOpen || run === null) return null
+        const t = window.__KB_RUN_ON__.t
+        const at = role === 'tasks' ? place.tasks : place.kaby
+        const how = place.kaby !== 'mac' ? 'Cloud' : place.tasks !== 'mac' ? 'Hybrid' : 'Local'
+        const fill = text => text.replace(/\{d\}/g, placeName(place.tasks))
+        const row = (id, title, sub, usable) => {
+          const held = role === 'tasks' && place.kaby !== 'mac' && id !== place.kaby
+          return h('button', { type: 'button', key: id, className: 'op', role: 'radio', 'aria-checked': at === id, disabled: !usable || held, 'data-kb': 'model-seat-place-row', 'data-place': id, onClick: () => goPlace(id) }, h('i', { 'aria-hidden': true }),
+            h('span', { className: 'name' }, h('b', null, title), h('small', null, held ? say(['Kaby est sur {c} : les sous-tâches restent avec lui', 'Kaby is on {c}: subtasks stay with it']).replace('{c}', placeName(place.kaby)) : role === 'tasks' && id === place.kaby ? say(['Comme Kaby', 'Same as Kaby']) : sub)))
+        }
+        const sent = how === 'Local' ? 'local' : 'cloud:' + placeName(place.tasks)
+        return h('div', { className: 'place', role: 'dialog', 'aria-label': t('runOnTitle'), 'data-kb': 'model-seat-place-menu' },
+          h('h4', null, role === 'tasks' ? say(['Où tournent les sous-tâches ?', 'Where do the subtasks run?']) : t('runOnWhere')),
+          h('div', { role: 'radiogroup', 'aria-label': t('runOnTitle') }, row('mac', macName, t('runOnModeLocalSub'), true), run.machines.map(m => row(m.id, m.name, m.sub, m.usable))),
+          run.machines.length > 0 ? null : h('p', { className: 'goalh' }, t('runOnNoMachine')),
+          h('div', { className: 'ex' }, h('span', null, h('b', null, t('runOnMode' + how) + ': '), fill(t('runOn' + how + 'Plain'))), h('span', null, h('b', null, t('runOnExample') + ' '), fill(t('runOn' + how + 'Example')))),
+          h('hr'),
+          h('button', { type: 'button', className: 'sw', role: 'switch', 'aria-checked': details, 'data-kb': 'model-seat-place-details', onClick: () => setDetails(!details) }, h('span', null, t('runOnDetails')), h('i', { 'aria-hidden': true })),
+          details ? h('code', { 'data-kb': 'model-seat-place-dev' }, 'orchestrator=' + (how === 'Cloud' ? sent : 'local') + '\nworkers=' + sent + (how === 'Local' ? '' : '\n' + t(how === 'Cloud' ? 'runOnMacNo' : 'runOnMacYes'))) : null,
+          h('hr'),
+          h('h4', null, t('runOnAutoTitle')),
+          h('button', { type: 'button', className: 'goal', 'data-kb': 'model-seat-goal', onClick: () => { if (window.__KB_RUN_ON__.prepareGoal(sessionId) === true) { setPlaceOpen(false); leave() } else setPlaceErr(t('runOnGoalBlocked')) } }, t('runOnGoal')),
+          h('p', { className: 'goalh' }, t('runOnGoalHint')),
+          placeErr ? h('div', { className: 'kbmsl-err', role: 'alert' }, placeErr) : null)
+      }
+      const autoSettings = view => AutoPane === null || !hasAuto ? null : h(AutoPane, { key: view + role, view, n: kbSelAutoPool(seat), rules: seat.contraintes, saved: autoSeat.contraintes, patch, full: full && role === 'kaby', sessionId, onChange: changePatch })
       const paneHead = (text) => h('div', { className: 'heading' },
         h('button', { type: 'button', className: 'mobile', 'data-kb': 'model-seat-back', ...title(say(['Retour aux modèles', 'Back to models'])), onClick: back }, icon('back')), h('h2', null, text))
-      const detail = () => h('div', { className: 'detail' + (full ? ' autoPane' : ''), 'data-kb': full ? 'model-seat-auto-pane' : undefined },
+      const detail = () => h('div', { className: 'detail' + (auView ? ' autoPane' : ''), 'data-kb': auView ? 'model-seat-auto-pane' : undefined },
         consent ? h('div', { className: 'standby' }, icon('settings'), h('b', null, consent.model.name || consent.model.id))
-        : full ? h(React.Fragment, null, paneHead(say(['Réglages Auto Mode', 'Auto Mode settings'])), twins.size > 0 ? h('p', { className: 'note', 'data-kb': 'model-seat-ways-auto' }, say(['Quand un modèle a deux chemins, Auto Mode passe par l’API : Kaby garde ses outils.', 'When a model has two ways, Auto Mode uses the API: Kaby keeps its tools.'])) : null, autoSettings())
+        : auView && !adv ? h(React.Fragment, null, paneHead(AUTO), autoSettings('simple'))
+        : auView ? h(React.Fragment, null, paneHead(say(['Réglages Auto Mode', 'Auto Mode settings'])), twins.size > 0 ? h('p', { className: 'note', 'data-kb': 'model-seat-ways-auto' }, say(['Quand un modèle a deux chemins, Auto Mode passe par l’API : Kaby garde ses outils.', 'When a model has two ways, Auto Mode uses the API: Kaby keeps its tools.'])) : null, autoSettings())
         : !selected ? h(React.Fragment, null, paneHead(reasoning), h('div', { className: 'standby' }, icon('settings'),
           h('b', null, rows.length ? say(['Choisir un modèle', 'Select a model']) : say(['Aucun résultat', 'No matching models'])),
           h('p', { className: 'dim' }, rows.length ? say(['Choisis un modèle pour voir ses capacités et ses niveaux de réflexion.', 'Choose a model to see its capabilities and available thinking levels.']) : say(['Essaie une autre recherche ou un autre fournisseur.', 'Try a different search or provider.']))))
@@ -2325,22 +2557,83 @@
             h('div', { className: 'chosen' }, logo(selected.brand, selected.worker), name(selected)),
             wayPane(),
             level ? scale() : h('p', { className: 'note' }, say(['Ce modèle ne propose pas de niveau réglable.', 'This model has no adjustable reasoning level.'])),
-            mode === 'tasks' && AutoPane !== null ? h('section', { className: 'taskAuto' },
-              h('button', { type: 'button', className: 'outline', 'data-kb': 'model-seat-task-settings', 'aria-expanded': taskPane, onClick: () => setTaskPane(!taskPane) }, icon('settings'), say(['Réglages Auto Mode des tâches', 'Auto Mode settings for the tasks']), icon('down', 'push')),
-              taskPane ? autoSettings() : null) : null,
             capabilities()))
-      const label = full ? say(['Auto pour tout', 'Auto for everything']) : (modelName || '—') + (level ? ' · ' + level.name : '')
-      const today = baseMode === 'all' ? say(['Auto pour tout', 'Auto for everything']) : (currentName || '—') + (displayEffortName ? ' · ' + displayEffortName : '') + (baseMode === 'tasks' ? say([', tâches en Auto', ', Auto for tasks']) : '')
-      const noModel = () => !noPool ? null : h('p', { className: 'noPool', role: 'alert', 'data-kb': 'model-seat-no-pool' }, say(['Auto Mode n’a aucun modèle à choisir. Allume au moins une pastille A qui respecte ses règles.', 'Auto Mode has no model to pick from. Turn on at least one A badge that meets its rules.']))
+      const today = said.kaby[1] + (baseMode === 'tasks' ? say([', tâches en Auto', ', Auto for tasks']) : '')
+      // The subtasks follow Kaby: nothing to pick here, and the two ways out.
+      const follow = () => h('div', { className: 'standby', 'data-kb': 'model-seat-follow' }, icon('team'), h('b', null, say(['Les sous-tâches utilisent aussi {m}', 'Subtasks use {m} too']).replace('{m}', modelName || '—')),
+        h('p', { className: 'dim' }, say(['Chaque agent que Kaby appelle répond avec le modèle du chat principal.', 'Every agent Kaby calls answers with the model of the main chat.'])),
+        h('button', { type: 'button', className: 'outline', onClick: () => goRole('kaby') }, say(['Changer le modèle de Kaby', 'Change the model of Kaby'])),
+        !hasAuto || autoOff ? null : h('button', { type: 'button', className: 'alink', onClick: () => setWho(Object.assign({}, who, { tasks: true })) }, say(['Laisser Auto choisir pour les tâches', 'Let Auto pick for the tasks'])))
+      const MAKE_OFF = {
+        acceptance: say(['Fournisseur pas encore accepté pour cet espace', 'Its provider is not accepted yet for this workspace']), plan: say(['Pas dans ton offre', 'Not in your plan']),
+        no_route: say(['Pas encore utilisable sur Kybernos Cloud', 'Kybernos Cloud cannot run it yet']), gpu_team: say(['Ton équipe ne l’autorise pas', 'Your team does not allow it']),
+        gpu_off: say(['GPU Kybernos indisponible pour le moment', 'The Kybernos GPU is not available now']), gpu_not_served: say(['Aucun GPU ne le fait tourner pour le moment', 'No GPU runs it for now']),
+        gpu_credit: say(['Pas assez de crédit GPU', 'Not enough GPU credit']), gpu_paused: say(['Son GPU est en pause', 'Its GPU is paused']),
+      }
+      const makePrice = row => {
+        const money = n => '$' + (n >= 0.1 || n === 0 ? n.toFixed(2) : String(Number(n.toPrecision(2))))
+        if (row.gpu) return Number.isFinite(row.centsPerHour) ? say(['dès {p} l’heure', 'from {p} an hour']).replace('{p}', money(row.centsPerHour / 100)) : ''
+        const usd = row.usd === null || row.usd === undefined ? NaN : Number(row.usd)
+        if (!Number.isFinite(usd)) return ''
+        return usd === 0 ? say(['Gratuit', 'Free']) : money(usd) + { image: say([' / image', ' / picture']), second: say([' / seconde', ' / second']), thousand_characters: say([' / 1 000 caractères', ' / 1,000 characters']) }[row.unit]
+      }
+      const makeRow = row => {
+        const x = makeRule(row.kind), au = x.mode === 'auto'
+        const off = row.off !== undefined ? MAKE_OFF[row.off] || say(['Indisponible pour le moment', 'Not available now']) : au && !kbSelMakeFits(row, seat.contraintes) ? say(['Écarté par tes règles', 'Left out by your rules']) : ''
+        const given = au && off === '' && x.models.includes(row.key), on = x.mode === 'one' && x.one === row.key
+        const favKey = 'make|' + row.key, fav = favs.includes(favKey)
+        const facts = [row.by, row.music ? say(['musique', 'music']) : '', makePrice(row)].filter(Boolean).join(' · ')
+        return h('div', { key: row.key, className: 'model' + (on ? ' selected' : '') + (off !== '' || (au && !given) ? ' out' : '') },
+          h('button', { type: 'button', className: 'pick', role: au ? 'menuitemcheckbox' : 'menuitemradio', 'aria-checked': au ? given : on, 'aria-disabled': off !== '' || undefined, disabled: busy, title: off || (au ? autoTip(given) : row.name + ' · ' + facts), 'data-kbmsl-row': row.key, 'data-auto': au ? String(given) : undefined, onClick: () => { if (off === '') actMake(row) } },
+            au ? autoBadge(given, off !== '') : null, row.gpu ? h('span', { className: 'logo gpu', 'aria-hidden': true }, icon('gpu')) : logo(kbSelBrand({ id: KB_SEL_KYBERNOS }, { id: row.id, name: row.name }, lang)),
+            h('span', { className: 'name' }, h('b', null, row.name, row.gpu ? gpuTag() : null), h('small', null, off || facts)), on ? icon('check', 'current') : null),
+          h('button', { type: 'button', className: 'star' + (fav ? ' pinned' : ''), 'aria-pressed': fav, ...title((fav ? say(['Retirer des favoris', 'Remove from favorites']) : say(['Ajouter aux favoris', 'Add to favorites'])) + ': ' + row.name), onClick: () => {
+            const next = fav ? favs.filter(k => k !== favKey) : [favKey, ...favs].slice(0, 64)
+            setFavs(next)
+            try { window.localStorage.setItem('kb.model.favorites.v1', JSON.stringify(next)) } catch (e) { /* optional */ }
+          } }, icon('star')))
+      }
+      const makeCol = k => {
+        const x = makeRule(k), all = makeRows.filter(row => row.kind === k), shown = makeShown.filter(row => row.kind === k)
+        const open2 = shown.filter(row => row.off === undefined && kbSelMakeFits(row, seat.contraintes)).map(row => row.key)
+        const give = keys => setMakeRule(k, { models: keys })
+        return h('section', { key: k, className: 'kind' + (makeKind === k ? ' cur' : ''), 'aria-label': KIND[k], 'data-kb': 'model-seat-make-' + k },
+          h('div', { className: 'kindH' }, h('b', null, icon(k), KIND[k]),
+            seg('model-seat-make-' + k + '-', [['ask', ASK, () => makeMode(k, 'ask')], ['auto', AUTO, () => makeMode(k, 'auto')], ['one', say(['Toujours le même', 'Always one']), () => makeMode(k, 'one'), all.some(row => row.off === undefined) ? '' : say(['Aucun modèle utilisable pour le moment', 'No model can be used now'])]], x.mode, say(['Qui choisit le modèle : ', 'Who picks the model: ']) + KIND[k]),
+            h('small', null, x.mode === 'ask' ? say(['Kaby montre les trois meilleurs, tu choisis', 'Kaby shows the three best, you choose']) : x.mode === 'one' ? say(['Sans question', 'No question asked'])
+              : h(React.Fragment, null, say(['Auto peut utiliser {n} sur {m}', 'Auto can use {n} of {m}']).replace('{n}', String(makePool(k).length)).replace('{m}', String(all.length)),
+                h('span', null, h('button', { type: 'button', className: 'alink', ...title(say(['Donner le A à tous les modèles affichés', 'Give the A to every model shown'])), onClick: () => give([...new Set(x.models.concat(open2))]) }, say(['Tous', 'All'])),
+                  h('button', { type: 'button', className: 'alink', ...title(say(['Retirer le A à tous les modèles affichés', 'Take the A from every model shown'])), onClick: () => give(x.models.filter(key => !open2.includes(key))) }, say(['Aucun', 'None'])))))),
+          shown.map(makeRow), shown.length > 0 ? null : h('p', { className: 'nomatch' }, creations === null ? '…' : all.length > 0 ? say(['Aucun modèle ne passe ces filtres.', 'No model matches these filters.']) : say(['Aucun modèle pour l’instant.', 'No model yet.'])))
+      }
+      const makeNote = () => {
+        if (creations === null || (creations && creations.connected && creations.partial.length === 0)) return null
+        const text = creations === false ? say(['Les modèles de création n’ont pas pu être lus. Ferme et rouvre ce panneau.', 'The creation models could not be read. Close and open this panel again.'])
+          : !creations.connected ? say(['Connecte-toi à Kybernos Cloud pour créer des images, des vidéos et des sons.', 'Sign in to Kybernos Cloud to make pictures, videos and sounds.'])
+            : creations.partial.includes('gpu') ? say(['Les modèles des GPU n’ont pas pu être lus.', 'The GPU models could not be read.']) : say(['Les modèles de Kybernos Cloud n’ont pas pu être lus.', 'The Kybernos Cloud models could not be read.'])
+        return h('div', { className: 'clash', role: 'status', 'data-kb': 'model-seat-make-note' }, h('span', null, text))
+      }
+      const makePane = () => h(React.Fragment, null, h('div', { className: 'kbmsl-mid' }, search(), dropdown(), makeNote(), autoBar(),
+        !makeHelp ? null : h('div', { className: 'mkT', role: 'note' }, h('b', null, say(['Qui choisit le modèle d’une création', 'Who picks the model of a creation'])),
+          h('span', null, say(['Demande-moi : Kaby montre les trois meilleurs avec la raison, puis attend. Rien n’est créé ni facturé avant.', 'Ask me: Kaby shows the three best with the reason, and waits. Nothing is made or charged before.'])),
+          h('span', null, say(['Auto : Kaby choisit parmi les modèles qui ont le A, et dit pourquoi en une ligne.', 'Auto: Kaby picks among the models with the A, and says why in one line.'])),
+          h('span', null, say(['Toujours le même : le même modèle à chaque fois. Tu peux toujours en nommer un autre dans ton message.', 'Always one: the same model every time. You can still name another one in your message.']))),
+        h('div', { className: 'kTabs' }, seg('model-seat-kind-', KB_SEL_KINDS.map(k => [k, h(React.Fragment, null, icon(k), KIND[k]), () => setMakeKind(k)]), makeKind, say(['Type de création', 'Kind of creation']))),
+        h('div', { className: 'list cols' }, KB_SEL_KINDS.map(makeCol))),
+      h('div', { className: 'mkFoot' }, h('div', { className: 'mkL' }, makeAuto ? autoSettings('bar') : null), confirmBar()))
+      const noModel = () => noPool ? h('p', { className: 'noPool', role: 'alert', 'data-kb': 'model-seat-no-pool' }, say(['Auto Mode n’a aucun modèle à choisir. Donne le A à au moins un modèle qui respecte ses règles.', 'Auto Mode has no model to pick from. Give the A to at least one that meets its rules.']))
+        : noMake !== undefined ? h('p', { className: 'noPool', role: 'alert', 'data-kb': 'model-seat-no-pool' }, say(['Auto n’a aucun modèle à choisir pour « {k} ». Donne le A à au moins un.', 'Auto has no {k} model to pick from. Give the A to at least one.']).replace('{k}', KIND[noMake].toLowerCase())) : null
       // Always in view, whatever the height or the scroll of the panes.
       const confirmBar = () => consent ? null : h('div', { className: 'confirm' }, noModel(),
         err !== '' ? h('div', { className: 'kbmsl-err', role: 'alert' }, say(['Non appliqué : ', 'Not applied: ']) + err) : null,
+        adv || beyond.length === 0 ? null : h('p', { className: 'sx', 'data-kb': 'model-seat-beyond' }, h('span', null, say(['Réglé dans le mode avancé : ', 'Set in Advanced: ']) + beyond.join(', ')),
+          h('button', { type: 'button', className: 'alink', 'data-kb': 'model-seat-basic', disabled: busy, title: say(['Sous-tâches comme Kaby, tout sur ce Mac, et les créations demandent d’abord', 'Subtasks like Kaby, everything on this Mac, and creations ask first']), onClick: toBasic }, say(['Revenir au simple', 'Back to basic']))),
         h('button', { type: 'button', className: 'primary', 'data-kb': 'model-seat-confirm', disabled: cannot, onClick: applyAll }, icon('check'), h('span', { className: 'cl' }, say(['Confirmer', 'Confirm']) + ' · ' + label)),
         h('div', { className: 'row' }, h('span', { className: 'dim now', title: today }, dirty ? say(['Actuel : ', 'Current: ']) + today : say(['Choix actuel', 'Current choice'])),
           h('button', { type: 'button', className: 'push cancel', 'data-kb': 'model-seat-cancel', disabled: busy, onClick: finish }, say(['Annuler', 'Cancel']))))
       const footer = () => h('div', { className: 'foot' },
         h('span', { className: 'help dim' }, say(['↑ ↓ Naviguer　 ↵ Choisir　 Échap Fermer', '↑ ↓ Navigate　 ↵ Select　 Esc Close'])),
-        consent || (!full && !selected) ? null : h('button', { type: 'button', className: 'mobile mobileEdit', 'data-kb': 'model-seat-mobile-details', onClick: () => setPhonePane(true) }, full ? say(['Réglages Auto Mode', 'Auto Mode settings']) : level ? thinking + ' · ' + level.name : say(['Détails', 'Details']), icon('settings')))
+        consent || (!auView && !selected) ? null : h('button', { type: 'button', className: 'mobile mobileEdit', 'data-kb': 'model-seat-mobile-details', onClick: () => setPhonePane(true) }, auView ? (adv ? say(['Réglages Auto Mode', 'Auto Mode settings']) : say(['Kaby penche vers', 'Kaby leans to'])) : level ? thinking + ' · ' + level.name : say(['Détails', 'Details']), icon('settings')))
       const askLeave = () => !ask ? null : h('div', { className: 'ask', onMouseDown: ev => { if (ev.target === ev.currentTarget) setAsk(false) },
         onKeyDown: ev => {
           if (ev.key !== 'Tab') return
@@ -2350,19 +2643,20 @@
         } },
         h('div', { role: 'alertdialog', 'aria-modal': true, 'aria-label': say(['Appliquer ton choix ?', 'Apply your selection?']), 'data-kb': 'model-seat-ask' },
           h('h2', null, say(['Appliquer ton choix ?', 'Apply your selection?'])),
-          mode === baseMode && !modelDirty ? h('p', null, say(['Tu as changé les réglages d’Auto Mode sans confirmer.', 'You changed the Auto Mode settings and did not confirm them.']))
-            : h('dl', null, h('dt', null, ORCH), h('dd', null, h('b', null, full ? 'Auto' : label)), h('dt', null, TASKS), h('dd', null, h('b', null, mode === 'same' ? modelName : 'Auto')), h('dt', null, say(['Aujourd’hui', 'Today'])), h('dd', { className: 'dim' }, today)),
+          h('dl', null, ['kaby', 'tasks', 'make'].filter(id => id === 'kaby' || said[id][0] !== said[id][1]).map(id => h(React.Fragment, { key: id }, h('dt', null, roleName[id]),
+            h('dd', null, h('b', null, said[id][0]), said[id][0] === said[id][1] ? null : h('small', null, say(['Aujourd’hui : ', 'Today: ']) + said[id][1]))))),
+          settingsDirty || (makeDirty.length > 0 && said.make[0] === said.make[1]) ? h('p', null, say(['Tu as aussi changé ce qu’Auto peut utiliser ou ses réglages.', 'You also changed what Auto may use, or its settings.'])) : null,
           noModel(),
           h('button', { type: 'button', className: 'primary', 'data-kb': 'model-seat-ask-apply', disabled: cannot, onClick: applyAll }, say(['Appliquer', 'Apply'])),
           h('button', { type: 'button', className: 'outline', 'data-kb': 'model-seat-ask-leave', onClick: finish }, say(['Quitter sans changer', 'Leave without changing'])),
           h('button', { type: 'button', className: 'alink', 'data-kb': 'model-seat-ask-stay', onClick: () => { setAsk(false); searchRef.current?.focus({ preventScroll: true }) } }, say(['Continuer à regarder', 'Keep looking']))))
-      const ORCH_TASKS = say(['orchestrateur + tâches', 'orchestrator + tasks'])
+      const savedPlace = run !== null && placeSaved.tasks !== 'mac' ? placeName(placeSaved.tasks) : ''
       return h('div', { className: 'kbmsl', ref: rootRef, onBlur: dismissOnExit },
         h('button', {
           type: 'button', className: 'kbmsl-trigger', 'data-kb': 'model-seat', 'aria-haspopup': 'menu',
           'aria-expanded': open === true ? 'true' : 'false', 'aria-label': aria,
           'data-who': hasAuto ? baseMode : undefined,
-          title: hasAuto ? MODES[baseMode][0] + ' · ' + (baseMode === 'all' ? 'Auto Mode' : currentName) + (baseMode !== 'all' && displayEffortName !== '' ? ' · ' + displayEffortName : '') : currentName !== '' ? currentName + (displayEffortName !== '' ? ' · ' + displayEffortName : '') : aria,
+          title: hasAuto || run ? 'Kaby: ' + said.kaby[1] + '\n' + roleName.tasks + ': ' + said.tasks[1] : currentName !== '' ? currentName + (displayEffortName !== '' ? ' · ' + displayEffortName : '') : aria,
           disabled: p.locked === true,
           onClick: () => { if (open === true) closeRef.current(); else openMenu() },
         },
@@ -2371,17 +2665,18 @@
         h('span', { className: 'kbmsl-label', ref: labelRef }, hasAuto && auto ? 'Auto Mode' : currentName !== '' ? currentName : say(['Choisir un modèle', 'Select model'])),
         displayEffortName !== '' && !(hasAuto && auto) ? h('span', { className: 'kbmsl-effort' }, displayEffortName) : null,
         currentWay !== '' && !(hasAuto && auto) ? h('span', { className: 'kbmsl-effort', 'data-kb': 'model-seat-way', title: through + ' · ' + currentWay }, currentWay) : null,
-        // Who picks for the tasks, said in the message bar too.
-        !hasAuto || (currentName === '' && !auto) ? null : baseMode === 'tasks' ? h('span', { className: 'kbmsl-tasks hot', 'data-kb': 'model-seat-tasks' }, icon('wand'), say(['Tâches : Auto', 'Tasks: Auto'])) : h('span', { className: 'kbmsl-tasks', 'data-kb': 'model-seat-tasks' }, ORCH_TASKS),
+        // Who picks for the tasks, and the computer when it is not this Mac, said in the message bar too.
+        baseMode === 'tasks' && currentName !== '' ? h('span', { className: 'kbmsl-tasks hot', 'data-kb': 'model-seat-tasks' }, icon('wand'), say(['Tâches : Auto', 'Tasks: Auto'])) : null,
+        savedPlace === '' ? null : h('span', { className: 'kbmsl-tasks at', 'data-kb': 'model-seat-at', title: say(['Travaille sur', 'Works on']) + ' ' + savedPlace }, icon('cpu'), h('span', null, (placeSaved.kaby === 'mac' ? say(['Tâches : ', 'Tasks: ']) : '') + savedPlace)),
         h('span', { className: 'kbmsl-chev', 'aria-hidden': 'true' }, h('svg', { width: '12', height: '12', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round' }, h('path', { d: 'M6 9l6 6 6-6' })))),
         open !== true ? null : h('div', {
-          className: 'kbmsl-menu kbmsl-v5' + (review ? ' review' : ''), role: 'menu', tabIndex: -1, 'data-auto-pane': AutoPane !== null ? 'true' : 'false', 'aria-label': say(['Modèles', 'Models']), onKeyDown: move,
+          className: 'kbmsl-menu kbmsl-v5' + (review ? ' review' : '') + (role === 'make' && !consent ? ' isMake' : ''), role: 'menu', tabIndex: -1, 'data-auto-pane': AutoPane !== null ? 'true' : 'false', 'aria-label': say(['Modèles', 'Models']), onKeyDown: move,
           style: box,
-          onClick: ev => { if (popup && !ev.target.closest('.popup, .filter')) setPopup(false); if (usageOpen && !ev.target.closest('.usage, .usageBtn')) setUsageOpen(false) },
+          onClick: ev => { if (popup && !ev.target.closest('.popup, .filter')) setPopup(false); if (usageOpen && !ev.target.closest('.usage, .usageBtn')) setUsageOpen(false); if (placeOpen && !ev.target.closest('.place, .placeBtn')) setPlaceOpen(false) },
         },
-        whoBar(), usagePanel(),
-        h('div', { className: 'kbmsl-panes' },
-          h('div', { className: 'kbmsl-mid' }, search(), dropdown(),
+        whoBar(), usagePanel(), strip(), consent ? null : cloudNote(),
+        role === 'make' && !consent ? makePane() : h('div', { className: 'kbmsl-panes' },
+          role === 'tasks' && !auView && !consent ? h('div', { className: 'kbmsl-mid' }, follow()) : h('div', { className: 'kbmsl-mid' }, search(), dropdown(),
             rail === 'kybernos' && band.kind !== 'none' ? h('div', { className: 'kbmsl-band', 'data-kb': 'model-seat-band', 'data-kind': band.kind, 'data-door': nativeSignin ? 'shell' : undefined, role: 'note' },
               h('div', { className: 'kbmsl-band-t' }, band.kind === 'signin' ? (nativeSignin ? say(['Connecte-toi pour plus de modèles', 'Sign in for more models']) : say(['Les modèles Kybernos Cloud, avec ton abonnement', 'Kybernos Cloud models, with your membership'])) : say(['Aucun modèle Kybernos sur cette offre', 'No Kybernos model on this plan'])),
               nativeSignin ? null : h('div', { className: 'kbmsl-band-s' }, band.kind === 'signin'
@@ -2395,7 +2690,7 @@
             favError ? h('div', { className: 'kbmsl-err', role: 'alert' }, say(['Favori non enregistré. Réessaie.', 'Favorite not saved. Try again.'])) : null,
             autoBar(), consent ? seatConsent() : results(), footer()),
           h('aside', { className: 'side' }, detail(), confirmBar())),
-        askLeave(),
+        placeMenu(), askLeave(),
         skillTip ? h('div', { className: 'prefs', role: 'dialog', 'aria-label': skillTip }, h('h2', null, selected?.name), h('p', null, skillTip),
           h('button', { type: 'button', className: 'primary', autoFocus: true, onClick: () => setSkillTip('') }, say(['Fermer', 'Close']))) : null))
     }
