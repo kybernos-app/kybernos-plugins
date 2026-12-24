@@ -713,10 +713,14 @@ export function mountToolProfiles(ctx, options = {}) {
       // Rebuild from today's profile and worker policy. Never replay arbitrary names
       // from a header (it may itself have been recorded after a broken restart).
       const inherited = new Set(listedNames(tools) ?? [])
+      // Creation is temporary; the native Timeline may also mask a former todo_write.
+      // Recognize both here without replaying either from the header.
       const clean = inherited.size > 0 && ![...previous].some(name => inherited.has(name) && !filter.allow.includes(name) &&
+        !(profile === 'code' && (name === 'create_goal' || (name === 'todo_write' && !visible.includes(name)))) &&
         !isWorkerTool(name) && !NAMED_TOOLS.includes(name) && !capabilityOf(name))
+      // An unrelated removed tool can invalidate replay, never a recorded omission.
+      filter.allow = filter.allow.filter(name => capabilityOf(name) !== 'computer' || previous.has(name))
       if (clean) {
-        filter.allow = filter.allow.filter(name => capabilityOf(name) !== 'computer' || previous.has(name))
         for (const name of visible) {
           if (!previous.has(name) || filter.allow.includes(name)) continue
           if (SCREEN_TOOLS.includes(name) && !screen.includes(name)) continue
