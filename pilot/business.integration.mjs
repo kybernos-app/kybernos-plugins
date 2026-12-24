@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 
 // Chrome requests travel over private pipes to the test API. No listener or real mailbox.
-async function ownerConsole (h, owner, workspace, { emails = [], removal, create, consent = false }) {
+async function ownerConsole (h, owner, workspace, { emails = [], removal, create, consent = false, computer = false }) {
   const child = spawn('python3', ['-B', join(import.meta.dirname, 'business_owner.py')], {
     env: { HOME: process.env.HOME, PATH: process.env.PATH, TMPDIR: tmpdir(), TRIAL_SHOTS: process.env.TRIAL_SHOTS || '' },
     stdio: ['pipe', 'pipe', 'ignore'], timeout: 30000
@@ -24,7 +24,7 @@ async function ownerConsole (h, owner, workspace, { emails = [], removal, create
   let enabled = false
   const send = data => child.stdin.write(JSON.stringify(data) + '\n')
   try {
-    send({ origin: ORIGIN, cookie: owner.cookie, workspace, emails, remove: Boolean(removal), create, consent })
+    send({ origin: ORIGIN, cookie: owner.cookie, workspace, emails, remove: Boolean(removal), create, consent, computer })
     for await (const line of createInterface({ input: child.stdout })) {
       if (/^error \w+ [0-9 ]+$/.test(line)) throw Error('Owner ' + line)
       if (line === 'cancelled') {
@@ -42,6 +42,15 @@ async function ownerConsole (h, owner, workspace, { emails = [], removal, create
         assert.equal(JSON.parse(body).enabled, true)
         assert.equal(JSON.parse(body).who_creates, 'admins')
         enabled = true
+      } else if (method === 'POST' && computer) {
+        assert.equal(created, undefined)
+        assert.equal(origin, ORIGIN)
+        assert.equal(path, `/v1/workspaces/${workspace}/computers`)
+        const spec = JSON.parse(body)
+        assert.equal(spec.name, 'Business')
+        assert.equal(spec.access, 'all')
+        assert.equal(spec.team_hostname, 'onboarding-team')
+        assert.equal(spec.mode, 'sleep')
       } else if (method === 'POST' && create) {
         assert.equal(created, undefined)
         assert.equal(origin, ORIGIN)
@@ -65,8 +74,9 @@ async function ownerConsole (h, owner, workspace, { emails = [], removal, create
       const r = await h.call(method, path, { cookie, body, headers: { origin: origin || '' } })
       if (method === 'POST') assert.equal(r.status, 201)
       if (method === 'PUT') assert.equal(r.status, 200)
-      if (method === 'POST' && create) {
-        created = (await r.clone().json()).id
+      if (method === 'POST' && (create || computer)) {
+        const result = await r.clone().json()
+        created = computer ? result.computer.id : result.id
         assert.ok(created && created !== workspace)
       }
       if (method === 'DELETE') {
@@ -80,7 +90,7 @@ async function ownerConsole (h, owner, workspace, { emails = [], removal, create
     assert.equal(deleted, Boolean(removal))
     assert.equal(enabled, consent)
     assert.deepEqual(sent, removal ? [] : emails)
-    if (create) assert.ok(created)
+    if (create || computer) assert.ok(created)
     return created
   } finally {
     child.stdin.end()
@@ -133,8 +143,7 @@ test('paired devices join and open distinct Kaby histories on one Business compu
     await call(boss, 'POST', billing + 'plans/trialteam/publish', 200)
     await call(boss, 'PUT', billing + `workspaces/${workspace}/subscription`, 200, { plan: 'trialteam', component: 'seats', quantity: 3, replace: true })
     await ownerConsole(h, owner, workspace, { consent: true })
-    const made = await call(owner, 'POST', ws + '/computers', 201, { name: 'Business', access: 'all', team_hostname: 'onboarding-team' })
-    const computer = (await made.json()).computer.id
+    const computer = await ownerConsole(h, owner, workspace, { computer: true })
     const { service, fake } = h.built.computers
     assert.equal(await service.reconcileOne(computer), 'created')
     assert.equal(fake.machines.size, 1)

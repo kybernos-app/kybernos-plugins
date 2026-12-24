@@ -15,11 +15,36 @@ async def inspect(page, button, prefix):
     for width, theme in [(1120, 'light'), (360, 'dark')]:
         await page.set_viewport_size(dict(width=width, height=1080 if prefix == 'consent' else 800))
         await page.emulate_media(color_scheme=theme)
+        if prefix == 'computer':
+            await page.locator('#ncGo').scroll_into_view_if_needed()
+            assert await button.evaluate('el => { const r = el.getBoundingClientRect(); return document.elementFromPoint(r.x + 10, r.y + 10) === el }')
         await button.scroll_into_view_if_needed()
         await button.evaluate('el => Promise.all(el.getAnimations().map(a => a.finished))')
         assert await button.evaluate('el => el.getBoundingClientRect().right <= innerWidth && el.getBoundingClientRect().left >= 0')
         with (Path(os.environ['TRIAL_SHOTS']) / f'{prefix}-{theme}.png').open('xb') as out:
             out.write(await page.screenshot())
+
+
+async def create_computer(page):
+    await page.locator('#nav-computers').click()
+    await page.locator('#flAdd').click()
+    await page.locator('#flAddTeam').click()
+    access, address = page.locator('#ncAccess'), page.locator('#ncHostname')
+    assert await access.input_value() == 'all'
+    await address.fill('bad--name')
+    await page.locator('#ncGo').click()
+    await page.locator('#ncErr').filter(has_text='tirets simples').wait_for()
+    assert await address.input_value() == 'bad--name'
+    await access.select_option('me')
+    assert await address.count() == 0
+    await access.select_option('all')
+    assert await address.input_value() == ''
+    await page.locator('#ncName').fill('Business')
+    await address.fill('onboarding-team')
+    await inspect(page, address, 'computer')
+    await page.locator('#ncGo').click()
+    await page.locator('#ncForm').wait_for(state='hidden')
+    await page.locator('#cmpBody').filter(has_text='Business').wait_for()
 
 
 async def create_team(page, name):
@@ -119,6 +144,8 @@ async def run(data):
             assert response.status == 200
             if data.get('create'):
                 return await create_team(page, data['create'])
+            if data['computer']:
+                return await create_computer(page)
             await page.locator('#nav-members').click()
             await page.locator('#cMembers').filter(has_text='3' if data['remove'] else '1').wait_for(state='attached')
             await page.locator('#cInv').filter(has_text='0').wait_for(state='attached')
