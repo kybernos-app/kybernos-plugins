@@ -263,9 +263,9 @@ export function workStrategies (restricted = () => false) {
     // Admission changes authority. A hidden summary or an unaccepted plan cannot lift a veto.
     const limits = states.get(agent)?.limits
     if (['computer_exec', 'computer_read', 'computer_write', 'cloud_computer_task'].includes(name) && (inheritedHome.has(agent) || limits?.homeOnly)) return 'The user requested Home only. Do not retry remotely.'
-    // Workflows can launch agents from scripts; hosted missions run another agent too.
+    // send_message starts a new turn on an idle agent. Keep interrupt, wait and listing available.
     if (limits?.noDelegation && typeof name === 'string' &&
-      (name === 'subagent' || name.startsWith('subagent_') || name === 'workflow' || name === 'cloud_computer_task')) return 'The user prohibited delegation. Continue without a subagent.'
+      (name.startsWith('subagent_') || ['subagent', 'workflow', 'cloud_computer_task', 'send_message'].includes(name))) return 'The user prohibited delegation. Continue without a subagent.'
   }
   return { context, begin, location, admitted, clearStatus, finish, status, workDenial, inheritHome }
 }

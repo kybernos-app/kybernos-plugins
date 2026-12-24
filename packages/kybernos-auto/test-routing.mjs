@@ -527,10 +527,11 @@ console.log('work strategy independent from model selection')
     const request = heavy + '. ' + limit
     await enter(request, 'cloud')
     check('explicit solo keeps hosted task local: ' + limit, where(t, 'cloud', request) === 'local')
-    for (const name of ['subagent', 'subagent_fork', 'subagent_codex', 'subagent_custom', 'workflow', 'cloud_computer_task']) {
+    for (const name of ['subagent', 'subagent_fork', 'subagent_codex', 'subagent_custom', 'workflow', 'cloud_computer_task', 'send_message']) {
       check('explicit solo denies ' + name + ': ' + limit, (await attempt(name)).kind === 'deny')
     }
     check('solo alone keeps direct computer tools available: ' + limit, (await attempt('computer_exec')).kind === 'passed')
+    check('solo permits interrupt and wait: ' + limit, (await attempt('interrupt_agent')).kind === 'passed' && (await attempt('wait_agent')).kind === 'passed')
     check('solo keeps listing, local work and sibling independent', (await attempt('list_agents')).kind === 'passed' && (await attempt('read')).kind === 'passed' && (await attempt('subagent', lead)).kind === 'passed')
   }
   for (const request of ['Build a solo game', 'Crée un seul tableau de bord', 'Delegate an independent code review. No edits, no remote computers.']) {
@@ -560,7 +561,9 @@ console.log('work strategy independent from model selection')
   check('empty step cannot admit rejected permission', (await attempt('subagent')).kind === 'deny')
   await amend('Continue.')
   check('rejected release has no effect', (await attempt('subagent')).kind === 'deny')
+  check('rejected release cannot restart an idle agent', (await attempt('send_message')).kind === 'deny')
   await amend('You may delegate.')
+  check('explicit release defers messaging to downstream policy', await beforeTool({ name: 'send_message', agent: t }, async () => downstream) === downstream)
   await amend(heavy)
   check('only Home remains', where(t, 'cloud', heavy) === 'local' && (await attempt('computer_write')).kind === 'deny' && (await attempt('subagent')).kind === 'passed')
   check('Home allows local workflows but not cloud workers', (await attempt('workflow')).kind === 'passed' && (await attempt('cloud_computer_task')).kind === 'deny')
