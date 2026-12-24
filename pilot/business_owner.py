@@ -25,6 +25,32 @@ async def inspect(page, button, prefix):
             out.write(await page.screenshot())
 
 
+async def checkout_team(page, return_to):
+    await page.locator('#toCompare').click()
+    seats = page.locator('.stepper:has(#seatPlus) span')
+    assert await seats.inner_text() == '2'
+    await page.locator('#seatPlus').click()
+    assert await seats.inner_text() == '3'
+    buy = page.locator('#switchTeam').filter(has_text='3 places')
+    await buy.click()
+    await page.locator('#mCancel').click()
+    await page.locator('#toCompare').click()
+    assert await seats.inner_text() == '3'
+    await buy.click()
+    confirm = page.locator('#doPlan')
+    dialog = page.locator('.dialog:has(#doPlan)')
+    await dialog.filter(has_text='Business · 3 places').wait_for()
+    text = ' '.join((await dialog.inner_text()).split())
+    assert '30 $US / mois' in text and 'au mois' in text and 'USD' in text
+    await inspect(page, confirm, 'checkout')
+    await confirm.click()
+    await page.wait_for_url('https://checkout.stripe.test/pay/*')
+    await page.set_viewport_size(dict(width=1120, height=800))
+    await page.goto(return_to.result())
+    await page.locator('#nav-members').click()
+    await page.locator('#seatTag').filter(has_text='1 / 3').wait_for()
+
+
 async def create_computer(page, mode):
     await page.locator('#nav-computers').click()
     await page.locator('#flAdd').click()
@@ -144,9 +170,17 @@ async def remove_member(page, emails, lock):
 async def run(data):
     origin, emails = data['origin'], data['emails']
     lock = asyncio.Lock()
+    return_to = asyncio.get_running_loop().create_future()
 
     async def route_request(route):
         req = route.request
+        if data['checkout'] and req.is_navigation_request() and req.method == 'GET' and req.url.startswith('https://checkout.stripe.test/pay/'):
+            async with lock:
+                print(json.dumps(dict(method='provider', path=req.url)), flush=True)
+                target = json.loads(await asyncio.to_thread(sys.stdin.readline))
+                assert target == origin + '/account?paid=1#plan&ws=' + data['workspace']
+                return_to.set_result(target)
+            return await route.fulfill(status=200, content_type='text/plain', body='Local payment simulator')
         if not req.url.startswith(origin + '/'):
             return await route.abort()
         headers = await req.all_headers()
@@ -172,6 +206,8 @@ async def run(data):
             assert response.status == 200
             if data.get('create'):
                 return await create_team(page, data['create'])
+            if data['checkout']:
+                return await checkout_team(page, return_to)
             if data['computer']:
                 return await create_computer(page, data['computer'])
             await page.locator('#nav-members').click()

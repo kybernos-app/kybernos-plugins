@@ -1,4 +1,5 @@
-// Real API and embedded PostgreSQL. Only the provider and mailbox are fake.
+// Real API and embedded PostgreSQL. In-memory payment, machine and mail providers.
+import { completeCheckout } from './business_checkout.mjs'
 import { createHarness, ORIGIN } from '@fixture/app.ts'
 import { createTestDb } from '@fixture/db.ts'
 import { product } from '@fixture/product.ts'
@@ -11,7 +12,7 @@ import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 
 // Chrome requests travel over private pipes to the test API. No listener or real mailbox.
-async function ownerConsole (h, owner, workspace, { emails = [], removal, create, consent = false, computer = false }) {
+async function ownerConsole (h, owner, workspace, { emails = [], removal, create, consent = false, computer = false, checkout = false }) {
   const child = spawn('python3', ['-B', join(import.meta.dirname, 'business_owner.py')], {
     env: { HOME: process.env.HOME, PATH: process.env.PATH, TMPDIR: tmpdir(), TRIAL_SHOTS: process.env.TRIAL_SHOTS || '' },
     stdio: ['pipe', 'pipe', 'ignore'], timeout: 30000
@@ -22,12 +23,13 @@ async function ownerConsole (h, owner, workspace, { emails = [], removal, create
   let deleted = false
   let created
   let enabled = false
+  let paymentUrl, paid = false
   const attempts = computer === 'cancel'
     ? [['onboarding-team', 401, 'reauth_required']]
     : computer ? [['www', 400, 'invalid_team_hostname'], ['held-team', 409, 'team_hostname_taken'], ['onboarding-team', 201]] : []
   const send = data => child.stdin.write(JSON.stringify(data) + '\n')
   try {
-    send({ origin: ORIGIN, cookie: owner.cookie, workspace, emails, remove: Boolean(removal), create, consent, computer })
+    send({ origin: ORIGIN, cookie: owner.cookie, workspace, emails, remove: Boolean(removal), create, consent, computer, checkout })
     for await (const line of createInterface({ input: child.stdout })) {
       if (/^error \w+ [0-9 ]+$/.test(line)) throw Error('Owner ' + line)
       if (line === 'cancelled') {
@@ -38,6 +40,15 @@ async function ownerConsole (h, owner, workspace, { emails = [], removal, create
         continue
       }
       const { method, path, cookie, origin, body } = JSON.parse(line)
+      if (method === 'provider') {
+        assert.ok(checkout && paymentUrl && !paid && path === paymentUrl)
+        const [session] = h.stripe.sessions.values()
+        assert.ok(session.success_url === `${ORIGIN}/account?paid=1#plan&ws=${workspace}`)
+        await completeCheckout(h, owner, workspace)
+        paid = true
+        send(session.success_url)
+        continue
+      }
       if (method === 'PUT') {
         assert.ok(consent && !enabled)
         assert.equal(path, `/v1/workspaces/${workspace}/computers/policy`)
@@ -45,6 +56,15 @@ async function ownerConsole (h, owner, workspace, { emails = [], removal, create
         assert.equal(JSON.parse(body).enabled, true)
         assert.equal(JSON.parse(body).who_creates, 'admins')
         enabled = true
+      } else if (method === 'POST' && checkout) {
+        assert.ok(!paymentUrl)
+        assert.equal(origin, ORIGIN)
+        assert.equal(path, `/v1/workspaces/${workspace}/billing/checkout`)
+        assert.deepEqual(JSON.parse(body), {
+          plan: 'trialteam', quantity: 3, currency: 'USD', interval: 'month',
+          success_url: `${ORIGIN}/account?paid=1#plan&ws=${workspace}`,
+          cancel_url: `${ORIGIN}/account?paid=0#plan&ws=${workspace}`
+        })
       } else if (method === 'POST' && computer) {
         assert.equal(created, undefined)
         assert.equal(origin, ORIGIN)
@@ -76,7 +96,12 @@ async function ownerConsole (h, owner, workspace, { emails = [], removal, create
       } else assert.equal(method, 'GET')
       assert.ok(/^\/(?:account\?|v1\/|api\/auth\/|favicon|\.well-known\/kybernos-server\.json$|art\/)/.test(path), 'Unexpected route ' + path.split('?')[0].replace(/[^a-z/.-]/gi, '_').slice(0, 40))
       const r = await h.call(method, path, { cookie, body, headers: { origin: origin || '' } })
-      if (method === 'POST' && computer) {
+      if (method === 'POST' && checkout) {
+        assert.equal(r.status, 200)
+        const session = await r.clone().json()
+        assert.ok(session.url === `https://checkout.stripe.test/pay/${session.session_id}` && h.stripe.sessions.has(session.session_id))
+        paymentUrl = session.url
+      } else if (method === 'POST' && computer) {
         const [, status, error] = attempts.shift()
         assert.equal(r.status, status)
         if (error) {
@@ -103,6 +128,7 @@ async function ownerConsole (h, owner, workspace, { emails = [], removal, create
     assert.equal((await done)[0], 0)
     assert.equal(deleted, Boolean(removal))
     assert.equal(enabled, consent)
+    assert.equal(paid, checkout)
     assert.deepEqual(sent, removal ? [] : emails)
     assert.equal(attempts.length, 0)
     if (create || computer === 'create') assert.ok(created)
@@ -117,7 +143,7 @@ async function ownerConsole (h, owner, workspace, { emails = [], removal, create
 test('paired devices join and open distinct Kaby histories on one Business computer', async () => {
   const db = await createTestDb()
   try {
-    const h = createHarness(db, { COMPUTERS_PROVIDER: 'fake', COMPUTERS_DOMAIN: 'kybernos.test' })
+    const h = createHarness(db, { COMPUTERS_PROVIDER: 'fake', COMPUTERS_DOMAIN: 'kybernos.test' }, { stripe: true })
     const p = product(h, db)
     const users = []
     for (const name of ['Ada', 'Bob', 'Cleo']) users.push(await h.signUp(name.toLowerCase() + '@example.test', name))
@@ -151,12 +177,12 @@ test('paired devices join and open distinct Kaby histories on one Business compu
     await p.setting('computers_enabled', 1)
     const billing = '/v1/admin/billing/'
     await call(boss, 'PUT', billing + 'plans/trialteam/draft', 200, {
-      kind: 'team', name: 'Trial', definition: { features: ['computers', 'computers.always_on'], min_seats: 1, max_seats: 5,
+      kind: 'team', name: 'Business', visible: true, definition: { features: ['team.members', 'computers', 'computers.always_on'], min_seats: 2, max_seats: 5,
         bands: [{ name: 'all', up_to: 5, access_tier: 1, allowances: [{ window_seconds: 86400, member_usd: '1.00', pool_per_seat_usd: '1.00' }] }] },
       prices: [{ currency: 'USD', component: 'band:0', amount: '10.00' }]
     })
     await call(boss, 'POST', billing + 'plans/trialteam/publish', 200)
-    await call(boss, 'PUT', billing + `workspaces/${workspace}/subscription`, 200, { plan: 'trialteam', component: 'seats', quantity: 3, replace: true })
+    await ownerConsole(h, owner, workspace, { checkout: true })
     await ownerConsole(h, owner, workspace, { consent: true })
     // Disposable database only. Restore the original authentication time, never submit credentials.
     const aged = await db.pool.query(`with prior as (select id, strong_auth_at from auth.session where user_id = $1)
@@ -186,6 +212,9 @@ test('paired devices join and open distinct Kaby histories on one Business compu
     const before = h.mailer.sent.length
     const emails = users.slice(1).map(u => u.email)
     await ownerConsole(h, owner, workspace, { emails })
+    const excess = await call(owner, 'POST', invites, 409, { email: 'extra@example.test', role: 'member' })
+    assert.equal((await excess.json()).error, 'seat_limit')
+    assert.equal((await (await call(owner, 'GET', invites, 200)).json()).invitations.length, 2)
     assert.equal(h.mailer.sent.length, before + 2)
     const members = []
     for (const user of users) {
