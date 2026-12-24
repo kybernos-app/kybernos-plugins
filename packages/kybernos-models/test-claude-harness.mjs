@@ -29,3 +29,17 @@ result.isError = true
 assert.equal((await claudeTurn(opts)).parse, undefined)
 result.toolCallId = 'mismatch'
 await assert.rejects(claudeTurn(opts), /Unmatched/)
+
+const readOptions = { ...opts, tools: [{ name: 'read' }], messages: messages.slice(0, 4) }
+const read = ask(await claudeTurn(readOptions), 'read', { file_path: 'sample.txt' })
+const answer = { ...message('tool', 'tool', 'Error: cannot read "/project/sample.txt": not found'), toolCallId: read.id, isError: true }
+readOptions.messages.push({ role: 'assistant', source: { kind: 'model', provider: 'claude-local' }, content: [read] }, answer)
+assert.match((await claudeTurn(readOptions)).toolProtocol, /Request token/)
+answer.content[0].text += '\nPermission denied'
+assert.equal((await claudeTurn(readOptions)).parse, undefined)
+answer.isError = false
+answer.content[0].text = 'PRIVATE FILE CONTENT'
+readOptions.messages.push(message('user', 'user', 'continue'))
+const resumed = JSON.stringify((await claudeTurn(readOptions)).prompt)
+assert.match(resumed, /sample\.txt/)
+assert.doesNotMatch(resumed, /PRIVATE FILE CONTENT/)

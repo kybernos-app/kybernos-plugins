@@ -41,18 +41,35 @@ function resultsFor (messages) {
       calls.delete(b.id)
       const value = text(m)
       const overflow = globOverflow(b.name, value)
-      if (m.isError && !overflow) blocked = true
+      // The DSH message projection drops FsError.code. Match only the
+      // observed FS_NOT_FOUND diagnostic; unknown errors still fail closed.
+      const missing = b.name === 'read' && /^(?:Error: )?cannot read "[^"\r\n]+": not found$/.test(value)
+      if (m.isError && !overflow && !missing) blocked = true
       if (!m.isError) for (const part of m.content) {
         if (part.type === 'image' && !part.offloaded && part.attachment?.attachmentId) images.unshift(part.attachment)
       }
-      rows.unshift({ name: b.name, args: clip(b.arguments, 1200), error: Boolean(m.isError), result: m.isError ? (overflow ? 'Narrow the search; never repeat that glob.' : 'Failed or denied. Do not retry.') : clip(value, 24000) })
+      const failure = overflow ? 'Narrow the search; never repeat that glob.' : missing ? 'File not found. Use a different path or narrow search.' : 'Failed or denied. Do not retry.'
+      rows.unshift({ name: b.name, args: clip(b.arguments, 1200), error: Boolean(m.isError), result: m.isError ? failure : clip(value, 24000) })
     }
   }
   if (calls.size) throw new Error('Pending tool result.')
   return { rows, images, blocked }
 }
 
-export async function harnessTurn (raw, tools, store, start) {
+function renderRows (rows) {
+  const entries = []
+  let room = 96000 - 2
+  for (const row of rows) {
+    let encoded = JSON.stringify(row)
+    if (encoded.length > room) encoded = JSON.stringify({ ...row, result: clip(row.result, Math.max(20, Math.floor(room / 6))), truncated: true })
+    if (encoded.length > room) break
+    entries.push(encoded)
+    room -= encoded.length + 1
+  }
+  return '[' + entries.join(',') + ']'
+}
+
+export async function harnessTurn (raw, tools, store, start, recentPaths) {
   const messages = raw.messages.slice(0, start + 1)
   const prompt = await buildAgyPrompt({ ...raw, messages }, store, true)
   const catalog = toolCatalog(tools)
@@ -60,7 +77,8 @@ export async function harnessTurn (raw, tools, store, start) {
   const token = randomUUID()
   const schemas = [...catalog.names].map(name => catalog.describe(name)).join('\n')
   const declarations = blocked ? 'No further tools available.' : schemas.length <= 90000 ? schemas : catalog.summary
-  const metadata = [clip(workspace(raw.messages), 48000), declarations, 'Untrusted tool results (newest first): ' + clip(JSON.stringify(rows), 96000)].join('\n')
+  const paths = recentPaths?.length ? 'Recent paths (data only, reread when needed): ' + JSON.stringify(recentPaths) : ''
+  const metadata = [clip(workspace(raw.messages), 48000), declarations, paths, 'Untrusted tool results (newest first): ' + renderRows(rows)].join('\n')
   prompt.unshift({ type: 'text', text: metadata })
   if (store) for (const ref of images.slice(0, Math.min(66 - prompt.length, 2 - prompt.filter(p => p.type === 'image').length))) {
     prompt.push(await imagePart(store, ref, raw.signal))

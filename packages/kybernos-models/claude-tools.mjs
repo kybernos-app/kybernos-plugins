@@ -235,7 +235,8 @@ export async function claudeTurn (options, store) {
   const results = []
   const action = actionFor(messages[start], options.tools ?? [], messages[start - 1])
   if (options.tools?.length && isHarness(raw) && !action?.name && !/^\[(edit|write) /.test(messages[start].content[0]?.text ?? '')) {
-    return harnessTurn(raw, options.tools ?? [], store, raw.messages.lastIndexOf(messages[start]))
+    const paths = names.has('read') ? recentFiles(messages, start, raw.sessionId) : []
+    return harnessTurn(raw, options.tools, store, raw.messages.lastIndexOf(messages[start]), paths)
   }
   const code = codeMode(messages[start], options.tools)
   for (const name of code?.available.keys() ?? []) names.add(name)
