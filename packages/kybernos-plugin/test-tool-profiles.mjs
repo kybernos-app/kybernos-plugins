@@ -163,6 +163,10 @@ console.log('filter')
   assert.ok(code.allow.indexOf('mcp__lsp__lsp_diagnostics') >= 0)
   assert.ok(code.allow.indexOf('memory_write') < 0, 'an office tool is hidden from a coding session')
   assert.ok(code.allow.indexOf('schedule_create') < 0)
+  const discovery = 'list_subagent_models'
+  for (const profile of ['code', 'office', 'automation']) {
+    assert.equal(filterFor(profile, [...LIVE_TOOL_UNIVERSE, discovery]).allow.includes(discovery), profile === 'code')
+  }
   const controls = ['get_goal', 'update_goal']
   const withoutGoals = LIVE_TOOL_UNIVERSE.filter(name => !controls.includes(name))
   const baseCode = filterFor('code', withoutGoals).allow
@@ -460,7 +464,7 @@ console.log('named tools (a shipped automation calls its one tool by name)')
   const browser = 'mcp__playwright-mcp__browser_navigate'
   const computer = 'cua_run_code'
   const host = makeHost()
-  const registry = makeRegistry([...LIVE_TOOL_UNIVERSE, computer, browser + '__spoof'], { alpha3: true })
+  const registry = makeRegistry([...LIVE_TOOL_UNIVERSE, computer, browser + '__spoof', 'list_subagent_models'], { alpha3: true })
   const facade = registry.facadeFor
   const layers = new Map()
   let reject = false
@@ -541,7 +545,8 @@ console.log('named tools (a shipped automation calls its one tool by name)')
   assert.deepEqual([...registry.scoped.get(agent)], base)
   const timeline = ['timeline_tree', 'timeline_tasks', 'timeline_pull']
   for (const name of [...timeline, 'timeline_reply']) registry.global.set(name, { name })
-  const old = base.filter(n => !n.endsWith('_goal') && !n.startsWith('timeline_'))
+  assert.ok(base.includes('list_subagent_models'))
+  const old = base.filter(n => !n.endsWith('_goal') && !n.startsWith('timeline_') && n !== 'list_subagent_models')
   const { agent: legacy } = makeAgent({ id: 'legacy-code', registry, requestHeader: () => ({ tools: old.map(name => ({ name })) }) })
   legacy.session.surface = { nodes: [1], systemNodes: [{ seq: 1 }] }
   legacy.session.readEvents = async () => [{ type: 'system/message', data: { message: {

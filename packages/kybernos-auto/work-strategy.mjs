@@ -96,6 +96,7 @@ function render (agent, plan, mode, declared) {
     if (names.has('get_goal')) lines.push('Check the existing Goal for ongoing work; never arm one from this hint.')
     if (mode === 'local' && plan.parallel && names.has('subagent')) {
       lines.push('Orchestrator: coordinate here. Only if authorized and no team or worker is assigned, use subagent for independent work after confirming shared dependencies. Give each executor a goal, exclusive scope and acceptance test. Require evidence or blockers, no further delegation or relocation. Verify results before integrating.')
+      if (names.has('list_subagent_models')) lines.push('For complex delegated work with a user-approved model preference, use list_subagent_models to check providers then models. Pass the exact authorized provider and model to subagent only for the matching child. Never infer a subscription from a model name. If a required route is unavailable, report it; do not substitute a paid API. Keep the default route for routine work and leave the lead unchanged.')
     }
     lines.push('When useful, briefly report confirmed coordination and delegation choices in the normal progress update. Distinguish plans from actions. No internal reasoning.')
   }
