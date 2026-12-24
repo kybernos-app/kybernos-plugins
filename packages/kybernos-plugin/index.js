@@ -758,7 +758,9 @@ const kbMakeTrigger = (deps) => {
 //   body  = b64url(JSON { version: 1, authority, issuedAt, expiresAt })
 // `crypto` is { createHash, createHmac, timingSafeEqual }, injected so tests can drive this.
 const kbVerifySessionCookie = (cookieHeader, authorities, secret, nowMs, crypto) => {
-  if (typeof cookieHeader !== 'string' || cookieHeader.length === 0 || cookieHeader.length > 8192) return false
+  // Loopback cookies are shared across ports. Bound the whole header separately
+  // from each signed session so unrelated cookies cannot invalidate a login.
+  if (typeof cookieHeader !== 'string' || cookieHeader.length === 0 || cookieHeader.length > 16384) return false
   const b64 = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
   const jar = new Map()
   for (const part of cookieHeader.split(';')) {
@@ -767,7 +769,7 @@ const kbVerifySessionCookie = (cookieHeader, authorities, secret, nowMs, crypto)
   }
   for (const authority of authorities) {
     const value = jar.get('dsh-auth-' + b64(crypto.createHash('sha256').update(authority).digest()))
-    const m = value === undefined ? null : /^v1\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(value)
+    const m = value === undefined || value.length > 8192 ? null : /^v1\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(value)
     if (m === null) continue
     const want = Buffer.from(b64(crypto.createHmac('sha256', secret).update(m[1]).digest()))
     const have = Buffer.from(m[2])

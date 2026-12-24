@@ -168,7 +168,8 @@ export function lireSecretSession (home = dshHome()) {
 
 /** True when `cookieHeader` carries a valid, unexpired DSH session cookie for one of `authorities`. */
 export function cookieSessionValide (cookieHeader, authoritiesList, secret, nowMs = Date.now()) {
-  if (typeof cookieHeader !== 'string' || cookieHeader.length === 0 || cookieHeader.length > 8192) return false
+  // Match Node's default 16 KiB header budget: cookies share a host across ports.
+  if (typeof cookieHeader !== 'string' || cookieHeader.length === 0 || cookieHeader.length > 16384) return false
   if (!Buffer.isBuffer(secret) || secret.byteLength === 0) return false
   const jar = new Map()
   for (const part of cookieHeader.split(';')) {
