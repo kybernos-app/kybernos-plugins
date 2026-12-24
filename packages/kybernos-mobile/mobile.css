@@ -268,6 +268,25 @@
     opacity: 0 !important;
     pointer-events: none !important;
   }
+  /* The + sheet opens the existing picker. Keep its trigger parked, not its panel. */
+  [data-composer-card] [data-slot="conversation.input.left"] :is([data-kb="run-on-selector"], [data-kb="remote-run-on"]):has(> button[aria-expanded="true"]) {
+    overflow: visible !important;
+    opacity: 1 !important;
+    z-index: 1100;
+  }
+  [data-composer-card] :is([data-kb="run-on-button"], [data-kb="remote-run-on-button"]) { visibility: hidden; }
+  [data-composer-card] :is(.kbro-menu, .kbrc-menu) {
+    pointer-events: auto !important;
+    position: fixed !important;
+    inset: auto 12px max(12px, env(safe-area-inset-bottom)) 12px !important;
+    box-sizing: border-box;
+    width: auto;
+    max-width: 430px;
+    margin-inline: auto;
+    max-height: calc(100dvh - 48px - env(safe-area-inset-bottom));
+    box-shadow: 0 0 0 100vmax rgba(0,0,0,.35);
+    overscroll-behavior: contain;
+  }
   [data-composer-card] [data-slot="conversation.input.activity"] button + button {
     display: none !important;
   }

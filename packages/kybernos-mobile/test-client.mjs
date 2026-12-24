@@ -215,12 +215,15 @@ console.log('the home\'s « + » sheet and the keyboard')
   const plugin = load(dom).factory()
   plugin.apply({ effect: (fn) => fn() })
   const plus = { querySelector: (sel) => (/plus/.test(sel) ? {} : null), cloneNode: () => ({}) }
+  const machine = { textContent: 'Hybrid · Home ▾' }
+  plus.closest = (s) => s === '[data-composer-card]' ? { querySelector: (q) => q.includes('remote-run-on-button') && q.includes('"run-on-button"') ? machine : null } : null
   // found by its popup mark, not by an icon name (0.2.1 draws every icon as data-icon="svg")
   const ev = { target: { closest: (sel) => (sel === '[data-composer-card] button[aria-haspopup="listbox"]' ? plus : null) }, preventDefault () {}, stopPropagation () {} }
   const clicks = dom.listeners.filter((l) => l.ev === 'click' && l.cap === true)
   clicks.forEach((l) => l.fn(ev))
   const sheet = dom.body.children.find((c) => c.className === 'kbmob-sheet')
   check('a tap on « + » opens the sheet of ours', sheet !== undefined)
+  check('the sheet shows the current machine without the dropdown arrow', sheet?.children.some((row) => row.children.some((v) => v.textContent === 'Hybrid · Home')))
   check('the composer lets go of the focus when the sheet opens, so the keyboard does not rise over it', field.blurs === 1 && dom.doc.activeElement === dom.body, field.blurs)
   const guard = dom.listeners.filter((l) => l.ev === 'focusin' && l.cap === true).pop()   // the sheet's own, the last one added (the composer's guard is always there, first)
   check('while the sheet is open a focus that comes back to a text field is taken away again', guard !== undefined && (() => { dom.doc.activeElement = field; guard.fn({}); return dom.doc.activeElement === dom.body && field.blurs === 2 })())
