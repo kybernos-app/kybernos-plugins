@@ -29,7 +29,8 @@ async def run(root):
             workers[i] = await stack.enter_async_context(profiles.instance(home, local_host=hosts[i]))
         ids = [(await profiles.rpc(w, 'create'))['sessionId'] for w in workers.values()]
         assert len(set(ids)) == 3
-        base = await stack.enter_async_context(gate(root / 'gate', workers, people, tickets, checked, hosts))
+        base = await stack.enter_async_context(gate(root / 'gate', workers, people, tickets, checked, hosts,
+                                                   workspace=str(uuid.uuid4()), create=True))
         origins = [base.replace('127.0.0.1', host) for host in hosts]
         pw = await stack.enter_async_context(async_playwright())
         browser = await pw.chromium.launch(channel='chrome', headless=True, args=['--disable-background-networking', '--no-proxy-server'])

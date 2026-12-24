@@ -1,8 +1,5 @@
-// Disposable loopback fixture. No paths, filenames, disk access or shared global state.
-import { randomUUID } from 'node:crypto'
-
-export function localShares (hosts) {
-  const items = new Map()
+// Disposable loopback fixture. Only the gate can access its workspace store.
+export function localShares (hosts, items) {
   const pending = new Set()
   return async (req, res, person, confirm) => {
     const host = req.headers.host
@@ -26,8 +23,9 @@ export function localShares (hosts) {
       if (!h['content-length']) return send(411)
       const size = Number(h['content-length'])
       if (!size || size > 65536) return send(413)
-      if (pending.has(person) || items.size + pending.size >= 12 ||
-          [...items.values()].filter(item => item.owner === person).length >= 4) return send(429)
+      const current = items.list()
+      if (pending.has(person) || current.length + pending.size >= 12 ||
+          current.filter(item => item.owner === person).length >= 4) return send(429)
       pending.add(person)
       const timer = setTimeout(() => req.destroy(), 10000)
       try {
@@ -40,21 +38,17 @@ export function localShares (hosts) {
         clearTimeout(timer)
         if (!req.complete || offset !== size) return send(400)
         if (!await confirm() || res.destroyed) return send(401)
-        const key = randomUUID()
-        items.set(key, { owner: person, bytes })
-        return send(201, { id: key })
+        const key = items.add(person, bytes)
+        return key === null ? send(429) : send(201, { id: key })
       } finally { clearTimeout(timer); pending.delete(person) }
     }
     if (!await confirm()) return send(401)
-    if (!id && req.method === 'GET') return send(200, [...items].map(([id, item]) => ({ id, mine: item.owner === person, size: item.bytes.length })))
-    const item = items.get(id)
-    if (!item) return send(404)
-    if (req.method === 'DELETE') {
-      if (item.owner !== person) return send(404)
-      items.delete(id)
-      return send(204)
-    }
+    if (!id && req.method === 'GET') return send(200, items.list().map(({ id, owner, size }) => ({ id, mine: owner === person, size })))
+    if (!id) return send(405)
+    if (req.method === 'DELETE') return send(items.remove(id, person) ? 204 : 404)
     if (req.method !== 'GET') return send(405)
-    return send(200, item.bytes, { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="snapshot.bin"' })
+    const bytes = items.get(id)
+    if (!bytes) return send(404)
+    return send(200, Buffer.from(bytes), { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="snapshot.bin"' })
   }
 }

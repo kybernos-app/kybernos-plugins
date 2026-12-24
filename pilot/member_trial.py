@@ -19,7 +19,7 @@ import profiles
 
 
 @asynccontextmanager
-async def gate(root, workers, people, tickets, checked, hosts=None):
+async def gate(root, workers, people, tickets, checked, hosts=None, *, workspace, create, crash=False):
     async def redeem(request):
         who = tickets.pop((await request.json()).get('ticket'), None)
         if who is None:
@@ -39,7 +39,7 @@ async def gate(root, workers, people, tickets, checked, hosts=None):
     await runner.setup()
     try:
         await web.TCPSite(runner, '127.0.0.1', 0).start()
-        config = {'controller': runner.addresses[0][1], 'members': [
+        config = {'workspace': workspace, 'create': create, 'controller': runner.addresses[0][1], 'members': [
             {'person': who, 'port': urlsplit(workers[i][0]).port} for i, who in enumerate(people)]}
         if hosts is not None:
             assert len(hosts) == len(people)
@@ -49,12 +49,17 @@ async def gate(root, workers, people, tickets, checked, hosts=None):
             profiles.NODE, str(Path(__file__).resolve().with_name('member_gate.mjs')),
             cwd=root, env=profiles.clean_env(root), stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+        expected_exit = 0
         try:
             proc.stdin.write((json.dumps(config) + '\n').encode())
             await proc.stdin.drain()
             port = (await asyncio.wait_for(proc.stdout.readline(), 10)).strip()
             assert port.isdigit(), 'Gate did not start'
             yield 'http://127.0.0.1:' + port.decode()
+            if crash:
+                expected_exit = -9
+                proc.kill()  # Only the disposable gate launched above, after acknowledged writes.
+                await proc.wait()
         finally:
             proc.stdin.close()
             try:
@@ -63,7 +68,7 @@ async def gate(root, workers, people, tickets, checked, hosts=None):
                 proc.kill()
                 await proc.wait()
                 raise
-            assert proc.returncode == 0, 'Gate fixture failed'
+            assert proc.returncode == expected_exit, 'Gate fixture failed'
     finally:
         await runner.cleanup()
 
@@ -91,7 +96,7 @@ async def probe(home, other, port):
     assert (other / 'marker').read_text() == other.name
 
 
-async def sharing(clients, people, homes, checked):
+async def sharing(clients, people, homes, checked, previous):
     base = clients[0][0]
     url = base + '/__gate/shares'
     a, b, c = [client for _, client, _ in clients]
@@ -108,6 +113,19 @@ async def sharing(clients, people, homes, checked):
             if status in (200, 201):
                 return await r.json()
 
+    if previous:
+        removed, saved = previous
+        await call(a, 'POST', 429, data=b'overflow')
+        for client in (a, b, c):
+            await call(client, 'GET', 404, removed)
+            assert await call(client, 'GET', 200) == [
+                {'id': k, 'mine': client is a, 'size': len(v)} for k, v in saved.items()]
+            for k, v in saved.items():
+                assert await call(client, 'GET', 200, '/' + k) == v
+        for k in saved:
+            await call(b, 'DELETE', 404, '/' + k)
+            await call(a, 'DELETE', 204, '/' + k)
+        print('PASS: after abrupt gate stop, contents, authorship, quota and withdrawal survived')
     for client in (a, b, c):
         assert await call(client, 'GET', 200) == []
     async with aiohttp.ClientSession() as anonymous:
@@ -129,8 +147,21 @@ async def sharing(clients, people, homes, checked):
     for client in (a, b, c):
         await call(client, 'GET', 404, path)
     assert original.read_bytes() == b'private revision'
-    for _ in range(4):
-        await call(a, 'POST', 201, data=b'quota')
+    saved = {}
+    for size in (1, 24, 65536):
+        data = secrets.token_bytes(size)
+        saved[(await call(a, 'POST', 201, data=data))['id']] = data
+
+    async def compete(data):
+        async with a.post(url, headers=headers, data=data) as r:
+            assert r.status in (201, 429)
+            if r.status == 201:
+                saved[(await r.json())['id']] = data
+            return r.status
+
+    statuses = await asyncio.gather(compete(secrets.token_bytes(512)), compete(secrets.token_bytes(513)))
+    assert sorted(statuses) == [201, 429] and len(saved) == 4
+    print('PASS: exactly one concurrent upload won the last available slot')
     await call(a, 'POST', 429, data=b'overflow')
     victim = people[2]
     checked[victim].clear()
@@ -158,10 +189,13 @@ async def sharing(clients, people, homes, checked):
         await call(b, 'GET', 401)
     assert len(await call(a, 'GET', 200)) == 4
     print('PASS: snapshot isolation, owner withdrawal, quota, mid-upload revocation and logout replay refusal')
+    return path, saved
 
 
 async def run(root):
     people = [str(uuid.uuid4()) for _ in range(3)]
+    workspace = str(uuid.uuid4())
+    previous = None
     homes = [root / f'member-{i}' for i in range(3)]
     for home in homes:
         home.mkdir(mode=0o700)
@@ -174,7 +208,8 @@ async def run(root):
             assert len({w[2] for w in workers.values()}) == 3
             tickets = {}
             checked = {p: asyncio.Event() for p in people}
-            base = await stack.enter_async_context(gate(root / 'gate', workers, people, tickets, checked))
+            base = await stack.enter_async_context(gate(root / 'gate', workers, people, tickets, checked,
+                                                       workspace=workspace, create=phase == 'initial', crash=phase == 'initial'))
             clients = []
             for who in people:
                 c = await stack.enter_async_context(aiohttp.ClientSession(
@@ -198,7 +233,21 @@ async def run(root):
                     if i != j:
                         await probe(homes[i], homes[j], urlsplit(workers[j][0]).port)
             print('PASS:', phase, 'three histories matched directly, ticket replay refused, six directed file/network denials')
-            await sharing(clients, people, homes, checked)
+            previous = await sharing(clients, people, homes, checked, previous)
+            db = root / 'gate' / 'shares.sqlite'
+            assert db.stat().st_mode & 0o777 == 0o600 and db.stat().st_size > 0
+            for home in homes:
+                child = await profiles.spawn(home, 43211, '-e', '''
+                  const fs = require('node:fs');
+                  if (!fs.readFileSync('marker').length) process.exit(1);
+                  for (const mode of ['r', 'r+']) {
+                    try { fs.openSync(process.argv[1], mode); process.exit(2) }
+                    catch (e) { if (!['EPERM','EACCES'].includes(e.code)) throw e }
+                  }
+                ''', str(db))
+                await child.communicate()
+                assert child.returncode == 0, 'Private store accessible from a member'
+            print('PASS: private database denied to all three sandboxed profiles')
 
 
 if __name__ == '__main__':
