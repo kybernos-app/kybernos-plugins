@@ -136,6 +136,13 @@ async function call (...args) {
   assert.equal(result.isError, false, JSON.stringify(result.error))
   return result.value
 }
+function restartFixture (state) {
+  execFileSync(process.execPath, [fileURLToPath(import.meta.url), process.argv[2], '--restore-fixture'], {
+    input: JSON.stringify({ header, events: saved, turn, sequence, ...state }), timeout: 30000, stdio: ['pipe', 'inherit', 'inherit']
+  })
+}
+const worktree = basename(fileURLToPath(new URL('../', import.meta.url)))
+const reference = g => `Lead / ${worktree} / Goal ${g.id} / revision ${g.revision}`
 if (restore) {
   await start('Enable Goal Tools'); await start('Enable Timeline Tools')
   const current = await call('get_goal')
@@ -148,6 +155,36 @@ if (restore) {
   assert.deepEqual(recovered, restore.snapshot)
   assert.deepEqual(JSON.parse((await call('timeline_pull')).content), restore.pull)
   assert.equal(recovered.tree.tasks[1].description, recovered.tree.tasks[0].description)
+  if (restore.interrupted) {
+    assert.match(resumeAdvice, /After interruption.*only the missing Timeline change.*never repeat the Goal edit/)
+    // Independent branch of the fixture: no prepared patch crosses the restart.
+    assert.equal(current.goal.revision, 2)
+    const prior = reference({ id: current.goal.id, revision: 1 })
+    assert.deepEqual(recovered.tree.tasks.map(t => [t.id, t.description]), [['proof', prior], ['live', prior]])
+    const description = reference(current.goal)
+    const patch = { tree: recovered.tree.id, tasks: recovered.tree.tasks.map(({ id }) => ({
+      id, description, note: 'Reconciled the verified Goal revision after interruption.'
+    })) }
+    const release = agent.ctx.tools.restrict({ deny: ['timeline_tasks'] })
+    assert.ok((await dispatch('timeline_tasks', patch)).isError)
+    assert.deepEqual(JSON.parse((await call('timeline_read')).content), recovered)
+    release()
+    await call('timeline_tasks', patch)
+    const after = JSON.parse((await call('timeline_read')).content)
+    assert.equal(after.tree.id, recovered.tree.id)
+    assert.equal(after.trees.length, 1)
+    assert.deepEqual(after.tree.tasks.map(t => [t.id, t.title, t.status, t.description]),
+      recovered.tree.tasks.map(t => [t.id, t.title, t.status, description]))
+    assert.deepEqual(await call('get_goal'), current)
+    assert.equal(events.filter(e => e.type === 'goal/change').length, 2)
+    assert.equal(events.filter(e => e.type === 'plugin:timeline/tree').length, 3)
+    const pull = JSON.parse((await call('timeline_pull')).content)
+    assert.deepEqual(pull.counts, restore.pull.counts)
+    assert.deepEqual(pull.tasks.map(t => t.id), restore.pull.tasks.map(t => t.id))
+    await scope.dispose()
+    console.log('PASS: interrupted write recovered with one Timeline patch, no Goal mutation or task completion')
+    process.exit(0)
+  }
   const task = { id: 'live', status: 'active' }
   const missingNote = await dispatch('timeline_tasks', { tasks: [task] })
   assert.equal(missingNote.isError, true)
@@ -238,8 +275,6 @@ assert.equal((await call('get_goal')).goal, null)
 const { goal } = await call('create_goal', { objective: 'Test application' })
 const tree = { action: 'start', title: 'Routing verification' }
 for (let i = 0; i < 2; i++) await call('timeline_tree', tree, capture(), 'same-call')
-const worktree = basename(fileURLToPath(new URL('../', import.meta.url)))
-const reference = g => `Lead / ${worktree} / Goal ${g.id} / revision ${g.revision}`
 await call('timeline_tasks', { tasks: [
   { id: 'proof', title: 'Check native dispatch', status: 'active', description: reference(goal) },
   { id: 'live', title: 'Check live chat', description: reference(goal) }
@@ -271,6 +306,9 @@ const revokePatch = agent.ctx.tools.restrict({ deny: ['timeline_tasks'] })
 assert.ok((await dispatch('timeline_tasks', linkedPatch)).isError)
 assert.deepEqual((await call('get_goal')).goal, revised)
 assert.deepEqual(JSON.parse((await call('timeline_read')).content), active)
+const interruptedPull = JSON.parse((await call('timeline_pull')).content)
+await services.sessions.flush()
+restartFixture({ interrupted: true, beforeRestart: revised, snapshot: active, pull: interruptedPull })
 revokePatch()
 await call('timeline_tasks', linkedPatch)
 const snapshot = JSON.parse((await call('timeline_read')).content)
@@ -293,8 +331,6 @@ assert.equal(saved.filter(e => e.type === 'plugin:timeline/tree').length, 3)
 await services.sessions.flush()
 await scope.dispose()
 // Rebuild the native session and projections in a separate process, without live caches.
-execFileSync(process.execPath, [fileURLToPath(import.meta.url), process.argv[2], '--restore-fixture'], {
-  input: JSON.stringify({ header, events: saved, turn, sequence, beforeRestart, snapshot, pull }), timeout: 30000, stdio: ['pipe', 'inherit', 'inherit']
-})
+restartFixture({ beforeRestart, snapshot, pull })
 console.log('PASS: fresh process recovered disarmed Goal, proof and pending work; activated only the pending task')
 console.log('PASS: resumed Code, Auto off, native Goal revision 2, Timeline 1 done / 1 pending, restricted and stale calls denied')

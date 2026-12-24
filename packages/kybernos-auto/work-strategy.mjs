@@ -148,6 +148,7 @@ function render (agent, plan, mode, declared) {
       }
       lines.push('Record the actual executor and applicable worktree, then patch the same tasks with verified revisions, evidence or blockers. Preserve completed work.')
       if (names.has('timeline_read')) lines.push('Use timeline_read to check the tree before changes and verify saved results.')
+      if (updateOnly && names.has('get_goal')) lines.push('After interruption, compare the saved Goal ID and revision with the linked tasks. If the requested edit already succeeded, apply only the missing Timeline change when authorized; never repeat the Goal edit. Stop on conflicting references.')
       if (names.has('timeline_pull')) lines.push('Use timeline_pull before closing; continue eligible work and respect pauses.')
     }
     if (names.has('get_goal')) {
