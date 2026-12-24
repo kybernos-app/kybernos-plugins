@@ -255,6 +255,8 @@ const reviewRequest = 'Délègue la revue complexe du code à Opus 5.6 Claude Ma
 const unavailable = await start(reviewRequest)
 assert.match(unavailable, /Do not dispatch/)
 assert.doesNotMatch(unavailable, /Orchestrator:|list_subagent_models|Opus/)
+assert.match(JSON.stringify(await dispatch('subagent')), /exact subscription route/)
+assert.match(JSON.stringify(await dispatch('subagent', { provider: 'claude-local', model: 'claude-opus-5-6' })), /cannot be verified/)
 assert.doesNotMatch(await start(reviewRequest, { kind: 'connector' }), /Do not dispatch|Orchestrator:/)
 hideDiscovery()
 const revokeCreation = agent.ctx.tools.restrict({ deny: ['create_goal'] })

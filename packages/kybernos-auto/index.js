@@ -1140,7 +1140,7 @@ export function mountRouting (ctx, chat) {
   const hooks = [
     ['agent/pre-step', (payload, next) => chat.onPreStep(payload, next), { prepend: true }],
     ['tools/pre-execute', async (exec, next) => {
-      const reason = chat.workDenial?.(exec?.agent, exec?.name)
+      const reason = chat.workDenial?.(exec?.agent, exec?.name, exec?.arguments)
       return reason ? { kind: 'deny', reason } : next()
     }],
     ['session/event', (session, event) => chat.endWork?.(session, event)],

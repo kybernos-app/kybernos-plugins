@@ -185,7 +185,7 @@ function render (agent, plan, mode, declared) {
     if (plan.subscriptionReview && !(names.has('subagent') && names.has('list_subagent_models'))) {
       lines.push('Do not dispatch. Report that the requested reviewer route cannot be verified or used. Do not substitute another worker or API.')
     } else if (mode === 'local' && plan.parallel && names.has('subagent')) {
-      if (plan.subscriptionReview) lines.push('Before dispatch, verify the requested subscription separately from model availability. If either the subscription or the exact authorized route is unconfirmed, stop and report it. Never fall back to another worker, model or API.')
+      if (plan.subscriptionReview) lines.push('Before dispatch, verify the requested subscription separately from model availability. Only claude-local / claude-opus-5-6 is eligible. If either the subscription or the exact authorized route is unconfirmed, stop and report it. Never fall back to another worker, model or API.')
       lines.push('Orchestrator: coordinate here. Only if authorized and no team or worker is assigned, use subagent for independent work after confirming shared dependencies. Give each executor a goal, exclusive scope and acceptance test. Require evidence or blockers, no further delegation or relocation. Verify results before integrating.')
       if (names.has('list_subagent_models')) lines.push('For complex delegated work with a user-approved model preference, use list_subagent_models to check providers then models. Pass the exact authorized provider and model to subagent only for the matching child. Never infer a subscription from a model name. If a required route is unavailable, report it; do not substitute a paid API. Keep the default route for routine work and leave the lead unchanged.')
     }
@@ -282,7 +282,9 @@ export function workStrategies (restricted = () => false) {
       return
     }
     if (Number.isSafeInteger(turn) && turn > 0) {
-      state.limits = plan.homeOnly || plan.noDelegation ? { turn, homeOnly: plan.homeOnly, noDelegation: plan.noDelegation } : null
+      // Tool results and same-turn clarifications cannot silently remove a route constraint.
+      const pinnedReview = plan.subscriptionReview || (state.limits?.turn === turn && state.limits.pinnedReview)
+      state.limits = plan.homeOnly || plan.noDelegation || pinnedReview ? { turn, homeOnly: plan.homeOnly, noDelegation: plan.noDelegation, pinnedReview } : null
       state.pending = turn
       state.signal = signal
     }
@@ -320,13 +322,20 @@ export function workStrategies (restricted = () => false) {
     if (!availableNames(agent, state.declared).has('cloud_computer_task')) return 'local'
     return candidate(plan, mode)
   }
-  const workDenial = (agent, name) => {
+  const workDenial = (agent, name, args) => {
     // Admission changes authority. A hidden summary or an unaccepted plan cannot lift a veto.
-    const limits = states.get(agent)?.limits
+    const state = states.get(agent)
+    const limits = state?.limits
     if (['computer_exec', 'computer_read', 'computer_write', 'cloud_computer_task'].includes(name) && (inheritedHome.has(agent) || limits?.homeOnly)) return 'The user requested Home only. Do not retry remotely.'
     // send_message starts a new turn on an idle agent. Keep interrupt, wait and listing available.
-    if (limits?.noDelegation && typeof name === 'string' &&
-      (name.startsWith('subagent_') || ['subagent', 'workflow', 'cloud_computer_task', 'send_message'].includes(name))) return 'The user prohibited delegation. Continue without a subagent.'
+    if (typeof name !== 'string' || !(name.startsWith('subagent_') || ['subagent', 'workflow', 'cloud_computer_task', 'send_message'].includes(name))) return
+    if (limits?.noDelegation) return 'The user prohibited delegation. Continue without a subagent.'
+    if (limits?.pinnedReview) {
+      // A matching request still goes through native child authorization. Never grant a route here.
+      if (name !== 'subagent' || args?.provider !== 'claude-local' || args?.model !== 'claude-opus-5-6') return 'The requested review requires the exact subscription route. Do not substitute a worker or API.'
+      const names = availableNames(agent, state.declared)
+      if (!names.has('subagent') || !names.has('list_subagent_models')) return 'The requested reviewer route cannot be verified. Do not dispatch.'
+    }
   }
   return { context, begin, location, admitted, clearStatus, finish, status, workDenial, inheritHome }
 }

@@ -509,6 +509,24 @@ console.log('work strategy independent from model selection')
     }
   }
   const attempt = (name, agent = t) => beforeTool ? beforeTool({ name, agent }, async () => ({ kind: 'passed' })) : { kind: 'passed' }
+  const reviewRoute = { provider: 'claude-local', model: 'claude-opus-5-6' }
+  const launch = (args, next = async () => ({ kind: 'passed' })) => beforeTool({ agent: t, name: 'subagent', arguments: args }, next)
+  await enter(namedReview, 'cloud')
+  check('missing discovery blocks even the named route', (await launch(reviewRoute)).kind === 'deny')
+  t.visible.push('list_subagent_models')
+  for (const args of [undefined, {}, { model: reviewRoute.model }, { ...reviewRoute, provider: 'api' }, { ...reviewRoute, model: 'claude-opus-5-5' }]) {
+    check('no implicit or substitute reviewer: ' + JSON.stringify(args), (await launch(args)).kind === 'deny')
+  }
+  for (const name of ['workflow', 'send_message', 'subagent_fork', 'subagent_codex', 'cloud_computer_task']) check('no alternate review channel: ' + name, (await attempt(name)).kind === 'deny')
+  const refusal = { kind: 'deny', reason: 'child not authorized' }
+  check('exact route still needs downstream authorization', await launch(reviewRoute, async () => refusal) === refusal && (await launch(reviewRoute)).kind === 'passed')
+  check('review discovery and interrupt remain available', (await attempt('list_subagent_models')).kind === 'passed' && (await attempt('interrupt_agent')).kind === 'passed')
+  await w.chat.onPreStep({ agent: t, messages: [], turn: serial, step: 2, modelSelection: t.sel }, async () => ({ kind: 'enter', messages: [] }))
+  check('tool results cannot release the named route', (await launch({})).kind === 'deny')
+  t.visible.pop()
+  check('discovery revocation blocks the named route', (await launch(reviewRoute)).kind === 'deny')
+  await enter(light, 'local')
+  check('unrelated next turn keeps default delegation', (await launch({})).kind === 'passed')
   const remoteCalls = ['computer_exec', 'computer_read', 'computer_write', 'cloud_computer_task']
   // A disappearing Thinking label must not lift admitted user limits before turn/end.
   for (const phase of ['abort', 'reject', 'pending release']) {
