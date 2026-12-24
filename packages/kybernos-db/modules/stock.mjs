@@ -50,7 +50,10 @@ const variantsOf = (db, product) => db.backlinks(PRODUCT, product, { limit: 200 
 function target (db, { product, variant }, by, sign) {
   if (!blank(variant)) {
     const rec = db.get(VARIANT, variant)
-    return rec === null || rec.deleted !== null ? no('missing', 'no such variant') : { ok: true, id: rec.id }
+    if (rec === null || rec.deleted !== null) return no('missing', 'no such variant')
+    if (!blank(product) && product !== rec.values.product) return wrongProduct()
+    if (blank(rec.values.product) || db.get(PRODUCT, rec.values.product)?.deleted !== null) return no('missing', 'no such product')
+    return { ok: true, id: rec.id }
   }
   const rec = blank(product) ? null : db.get(PRODUCT, product)
   if (rec === null || rec.deleted !== null) return no('missing', 'no such product')
@@ -108,9 +111,27 @@ function parted (obj, values) {
   return { ok: true, rest, stock: r.value }
 }
 
+const wrongProduct = () => {
+  const message = 'the variant is not one of this product'
+  return no('invalid', 'product: ' + message, { errors: [{ path: 'product', code: 'link', message }] })
+}
+
+/** Resolve the parent under the same lock as the write. A supplied product must match; an omitted one is derived from the variant. */
+function moveRow (db, values, by, sign) {
+  return db.together(() => {
+    const variant = blank(values.variant) ? null : db.get(VARIANT, values.variant)
+    const parent = variant === null ? null : variant.values.product
+    const none = stockless(db, values.product) ?? stockless(db, parent)
+    if (none !== null) return none
+    if (variant === null || variant.deleted !== null || blank(parent) || db.get(PRODUCT, parent)?.deleted !== null) return no('invalid', 'a live variant and product are required')
+    if (!blank(values.product) && values.product !== parent) return wrongProduct()
+    return db.create(MOVE, { ...values, product: parent }, by, sign)
+  })
+}
+
 /**
  * `db.create` for whoever lets a person, an agent or a file make rows of any table. A product gets its variant with it, and the stock given with a new product or variant becomes its
- * first movement. A product an agent makes is a draft: putting it on sale is another decision.
+ * first movement. A product an agent makes is a draft: putting it on sale is another decision. A table that only shares the name `stock_move` is written like any other.
  */
 export function createRow (db, object, values, by, sign) {
   if (plain(values) && object === COMBO) {
@@ -118,15 +139,13 @@ export function createRow (db, object, values, by, sign) {
     if (combo !== null && typeOf(combo.values) !== 'combo') return no('not_combo', 'this product is not a combo: change its type first')
     if (part !== null && typeOf(part.values) === 'combo') return no('nested_combo', 'a combo is made of goods and services, not of another combo')
   }
-  if (plain(values) && object === MOVE) {
-    const none = stockless(db, values.product ?? (blank(values.variant) ? null : db.get(VARIANT, values.variant)?.values.product))
-    if (none !== null) return none
-  }
+  if (plain(values) && object === MOVE && stockTables(db) !== null) return moveRow(db, values, by, sign)
   const t = (object === PRODUCT || object === VARIANT) && plain(values) ? stockTables(db) : null
   if (t === null) return db.create(object, values, by, sign)
   const obj = object === PRODUCT ? t.product : t.variant
   const p = parted(obj, values)
   if (!p.ok) return p
+  if (object === VARIANT && p.stock !== null && blank(values.product)) return no('invalid', 'opening stock needs a product')
   const none = p.stock === null ? null : object === VARIANT ? stockless(db, values.product) : typeOf(values) === 'goods' ? null : no('no_stock_type', 'a service or a combo has no stock')
   if (none !== null) return none
   const draft = by === 'agent' && object === PRODUCT && fieldOf(obj, 'status')?.options?.some((o) => o.key === 'draft') === true
