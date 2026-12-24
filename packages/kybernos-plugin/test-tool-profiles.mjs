@@ -467,7 +467,8 @@ console.log('named tools (a shipped automation calls its one tool by name)')
   registry.facadeFor = (scope) => ({
     ...facade(scope),
     // The global root does not list tools inherited from the active agent preset.
-    getAll: viewer => facade(scope).getAll(viewer).filter(tool => viewer !== undefined || tool.name !== 'bash'),
+    getAll: viewer => facade(scope).getAll(viewer).filter(tool => viewer !== undefined ||
+      !['bash', 'create_goal', 'get_goal', 'update_goal'].includes(tool.name) && !tool.name.startsWith('timeline_')),
     restrict: ({ allow }) => {
       if (reject) throw Error('refused')
       const filters = layers.get(scope) ?? new Set()
@@ -531,8 +532,11 @@ console.log('named tools (a shipped automation calls its one tool by name)')
   assert.equal(layers.get(agent).size, 1)
   ok('explicit capability changes are turn-bound, scoped, reversible and atomic')
 
-  send(19, 'Enable Goal Tools')
+  assert.ok(!base.includes('create_goal'))
+  assert.ok(!registry.facadeFor(agent).getAll().some(t => t.name === 'create_goal'))
+  send(19, 'Active les outils Goal')
   assert.ok(registry.scoped.get(agent).has('create_goal'))
+  assert.deepEqual([...registry.scoped.get(other)], base)
   send(20, 'Désactive les outils Goal')
   assert.deepEqual([...registry.scoped.get(agent)], base)
   const timeline = ['timeline_tree', 'timeline_tasks', 'timeline_pull']

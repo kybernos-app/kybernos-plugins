@@ -127,6 +127,14 @@ async function call (...args) {
   return result.value
 }
 const old = capture()
+const baseline = names()
+const revokeCreation = agent.ctx.tools.restrict({ deny: ['create_goal'] })
+await start('Enable Goal Tools')
+assert.ok(!names().includes('create_goal'))
+assert.ok((await dispatch('create_goal', { objective: 'Forbidden' })).isError)
+await start('Disable Goal Tools')
+revokeCreation()
+assert.deepEqual(names(), baseline)
 await start('Active les outils Goal')
 assert.ok(names().includes('create_goal') && !names().includes('timeline_tree'))
 await start('Enable Timeline Tools')
