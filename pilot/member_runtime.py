@@ -21,6 +21,8 @@ from member_linux import Rejected, require, start_time
 DOCKER = '/usr/bin/docker'
 DSH = '/home/node/.npm-global/bin/dsh'
 HOME = '/home/member'
+KABY_MIB = 1536
+SHELL_MIB = 256
 # A Docker bind keeps the nodev,nosuid flags of its source mount: --mount cannot add them.
 BIND = 'type=bind,source=/srv/kybernos/data/{0}/members/{1},target=/data/{0},bind-propagation=rprivate'
 # DSH prints its sign-in token on stdout, so no log driver. The image's health check probes the absent gate.
@@ -54,7 +56,7 @@ def check_members(members):
 
 
 def create_argv(person, uid, image, *, shell=False):
-    memory = '256m' if shell else '1536m'
+    memory = f'{SHELL_MIB if shell else KABY_MIB}m'
     tail = ('-i', '--entrypoint', '/bin/sh', image, '-i') if shell else ('--entrypoint', DSH, image, *COMMAND)
     return (DOCKER, 'create', *LIMITS,
             '--cpus', '0.5' if shell else '1', '--memory', memory, '--memory-swap', memory,

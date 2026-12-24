@@ -4,14 +4,34 @@ import os
 import select
 import shutil
 import subprocess
+import sys
 import threading
 from contextlib import contextmanager
 from pathlib import Path
 
 from member_linux import require
-from member_runtime import private_team, step
+from member_runtime import KABY_MIB, SHELL_MIB, check_members, private_team, step, prepared
 from member_relay import check_directory
 from member_watch import watching
+
+
+def guest_preflight(members):
+    """Dedicated guest only. Leave 1 GiB available beyond the six container limits."""
+    require(sys.platform == 'linux', 'linux-required')
+    prepared(members)
+    available = [line.split() for line in Path('/proc/meminfo').read_text().splitlines()
+                 if line.startswith('MemAvailable:')]
+    require(len(available) == 1 and len(available[0]) == 3 and available[0][2] == 'kB' and
+            available[0][1].isdigit() and int(available[0][1]) >= (len(members)*(KABY_MIB+SHELL_MIB)+1024)*1024,
+            'guest-memory')
+
+
+def linux_team(members, image, keys, allowed, directory, *, gate, sessions, interval=1.0):
+    """Explicit guest entry point. No fallback to a remote daemon or a host shell."""
+    from member_docker import runner
+    require(sys.platform == 'linux', 'linux-required')
+    return supervise(members, image, keys, allowed, directory, gate=gate, sessions=sessions,
+                     interval=interval, run=runner(members, image), prepare=guest_preflight)
 
 
 @contextmanager
@@ -60,10 +80,13 @@ def local_gate(routes, *, home, controller, machine):
 @contextmanager
 def supervise(members, image, keys, allowed, directory, *, gate, sessions, interval=1.0, **options):
     """Use UUID bindings, not roster order. Stop Gate before tearing down the three relays."""
-    require(type(sessions) is dict and set(sessions) == set(keys) and
+    step('person', check_members, members)
+    require(type(keys) is dict and set(keys) == {m['person'] for m in members} and
+            type(sessions) is dict and set(sessions) == set(keys) and
             all(type(s) is bytes and len(s) == 32 for s in sessions.values()) and
             len(set(sessions.values())) == 3, 'session-bindings')
     sessions = dict(sessions)
+    require(all(step('membership', allowed, person) is True for person in sessions), 'unauthorized-roster')
     with private_team(members, image, keys, allowed, directory, **options) as (access, attach, paths):
         routes = [dict(person=p, socketPath=path, secret=sessions[p]) for p, path in paths.items()]
         with gate(routes) as (port, retire):
