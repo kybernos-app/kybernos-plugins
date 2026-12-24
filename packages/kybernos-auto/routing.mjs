@@ -286,6 +286,8 @@ export const decider = (sig, modeles, opts = {}) => {
     // « On my machines » as a constraint of Auto Mode only: this computer or « My GPU » (a model picked by hand is not routed, so not held).
     .filter((m) => opts.machinesSeul !== true || m.local === true)
     .filter((m) => conforme(m, mem))
+  // An explicit choice needs permission, not a benchmark score.
+  if (opts.eligible instanceof Set) for (const model of pool) opts.eligible.add(model.cle)
   const list = pool
     // A private model the rankings do not know (a GPU's open model, a local one) still answers a private request, after every scored one.
     .map((m) => ({ m, sc: m.scores !== null && typeof m.scores === 'object' && Number.isFinite(m.scores[f]) ? m.scores[f] : ((mode === 'private' || privee || mem !== null) && m.local === true ? 0 : null) }))

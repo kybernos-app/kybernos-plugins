@@ -43,7 +43,7 @@ export function parseView (raw, table) {
   return p
 }
 
-export async function proposeView ({ input, llm, selection }) {
+export async function proposeView ({ input, llm, selection, selectModel }) {
   if (!input || !text(input.table, 12) || !Object.hasOwn(schemas, input.table) || !text(input.text, 700)) return { ok: false, error: 'invalid' }
   if (input.local === true) {
     const patch = localView(input)
@@ -54,7 +54,26 @@ export async function proposeView ({ input, llm, selection }) {
 Table: ${input.table}. Fields: ${schema.fields.join(', ')}. statut must be one of ${JSON.stringify(schema.states)}. date = deadline, progress = percentage 0..100.
 Return only changed keys, plus a short French name (42 characters max). Keys: mode (number: 0 list, 1 Kanban, 4 calendar, 5 cards), cols (field names, nom first), group (field except nom, or empty string; only list and Kanban), favs (boolean), logic (and/or), filters (array of [field, operator, value]), sort (array of [field, 1 for ascending or -1 for descending]). No repeated sort keys. Use [] to clear. Operators = or ≠, also contient for nom/id, > or < for numbers and YYYY-MM-DD dates. Amounts and percentages are numbers. Example for sort only: {"name":"Dates","sort":[["date",1]]}.
 Request: ${JSON.stringify(input.text.trim())}`
-  const answer = await askModel({ llm, selection, prompt, maxTokens: 900, timeoutMs: 25000, purpose: 'kybernos-project-view' })
+  const deadline = Date.now() + 28000
+  if (!selectModel && !selection && llm) return { ok: false, error: 'no-router' }
+  if (selectModel) {
+    let timer
+    const timeout = Symbol('timeout')
+    try {
+      selection = await Promise.race([
+        selectModel(input.text.trim(), 'opencode-go/deepseek-v4.1-flash'),
+        new Promise(resolve => { timer = setTimeout(() => resolve(timeout), 12000) })
+      ])
+      if (selection === timeout) return { ok: false, error: 'timeout' }
+    } finally { clearTimeout(timer) }
+  }
+  const ask = (model, limit) => askModel({ llm, selection: model, prompt, maxTokens: 900, timeoutMs: Math.min(limit, deadline - Date.now()), purpose: 'kybernos-project-view' })
+  const backup = selection?.fallback
+  let answer = await ask(selection, backup ? Math.floor((deadline - Date.now()) / 2) : 25000)
+  // Never resend an unsupported view or a rejected edit to a second model.
+  if (backup && !answer.ok && ['failed', 'timeout'].includes(answer.error) && Date.now() < deadline) {
+    answer = await ask(backup, 25000)
+  }
   if (!answer.ok) return answer
   const patch = parseView(answer.raw, input.table)
   return patch ? { ok: true, patch } : { ok: false, error: 'unsupported' }

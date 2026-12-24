@@ -524,12 +524,15 @@ export function createChatRouting (io) {
     let notes = { regles: [], recettes: [] }
     try { if (typeof io.notesMemoire === 'function') notes = io.notesMemoire() || notes } catch (e) { /* an unreadable memory changes nothing */ }
     const mem = reglesApplicables(texte, notes.regles, reg.privateList)
-    const lu = opts.sig !== undefined ? { sig: opts.sig, via: 'person', trace: null } : await lire(texte, reg, cat, mem)
+    const rulesOnly = opts.textOnly && (reg.primary !== '' || reg.machinesSeul || ['local', 'private'].includes(reg.mode))
+    const lu = opts.sig !== undefined ? { sig: opts.sig, via: 'person', trace: null } : await lire(texte, rulesOnly ? { ...reg, decider: 'rules' } : reg, cat, mem)
+    // A card layout can look like an image request. Keep the privacy signal, but require a text model.
+    if (opts.textOnly && ['image', 'video'].includes(lu.sig.field)) lu.sig = { ...lu.sig, field: 'generic' }
     const recette = recetteApplicable(lu.sig.field, notes.recettes, opts.aide === true)
     // What an earlier message of this chat put under a rule stays under it: the next model reads that message too.
     const memChat = reglesDuChat(mem, notes.regles, opts.couvert)
     const sigChat = opts.sensible === true ? { ...lu.sig, sensible: true } : lu.sig
-    const r = decider(sigChat, cat, { memoire: memChat, recette, biais: opts.biais !== undefined ? opts.biais : reg.biais, vite: opts.biais !== undefined ? 0 : reg.vite, mode: opts.mode !== undefined ? opts.mode : reg.mode, budgetVide: opts.budgetVide === true, epingles: reg.pins, prive: reg.prive, zdrTout: reg.zdrTout, europe: reg.europe, gratuitSeul: reg.gratuitSeul, machinesSeul: reg.machinesSeul })
+    const r = decider(sigChat, cat, { eligible: opts.eligible, memoire: memChat, recette, biais: opts.biais !== undefined ? opts.biais : reg.biais, vite: opts.biais !== undefined ? opts.biais : reg.vite, mode: opts.mode !== undefined ? opts.mode : reg.mode, budgetVide: opts.budgetVide === true, epingles: reg.pins, prive: reg.prive, zdrTout: reg.zdrTout, europe: reg.europe, gratuitSeul: reg.gratuitSeul, machinesSeul: reg.machinesSeul })
     return { sig: lu.sig, via: lu.via, trace: lu.trace, vue: vueDecision(lu.sig, r), r, cat, reg, sansCle, mem, memChat, privee: sigChat.sensible === true && reg.prive !== false }
   }
 
@@ -1478,9 +1481,28 @@ export function createChatRouting (io) {
     } catch (e) { return next() }
   }
 
+  // Standalone tools have no parent chat, so a manual chat selection cannot be inferred.
+  async function selectTextModel (text, defaultFallback) {
+    const reg = reglages()
+    if (!reg.auto) return null
+    const exhausted = !['local', 'private'].includes(reg.mode) && await budgetVide() === true
+    const allowed = new Set()
+    const d = await decide(text, { textOnly: true, budgetVide: exhausted, eligible: allowed })
+    if (!d.reg.auto) return null
+    const { chain, pick } = chaineAvecChoix(d.reg, d.vue)
+    // A caller can nominate one default backup, never override an explicit choice or opt-out.
+    const backup = d.reg.fallback === 'auto' ? defaultFallback : d.reg.fallback
+    const candidates = defaultFallback ? [...new Set([pick, backup])] : chain
+    // Even an explicit primary or fallback must pass this request's privacy and catalogue filters.
+    const [key, next] = await joignables(io.sains(candidates.filter(key => allowed.has(key))))
+    if (!key) return null
+    const model = id => ({ provider: id.slice(0, id.indexOf('/')), model: id.slice(id.indexOf('/') + 1) })
+    return defaultFallback && next ? { ...model(key), fallback: model(next) } : model(key)
+  }
+
   /** The model of this computer that reads the requests when nothing else was chosen, or null. */
   const lecteurIci = async () => (io.lecteurLocal ? io.lecteurLocal.reader() : null)
-  return { decide, lecteurIci, reprendre, onPreStep, onRequestError, onStream, onLlmStream, reglages, armerDemo }
+  return { decide, selectTextModel, lecteurIci, reprendre, onPreStep, onRequestError, onStream, onLlmStream, reglages, armerDemo }
 }
 
 /** Read a JSON object file, `{}` when absent or broken. */

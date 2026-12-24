@@ -12026,8 +12026,8 @@ function boot(ctx) {
         if (proposingView) return sendJson(res, 429, { ok: false, error: 'busy' })
         proposingView = true
         try {
-          const model = input?.local === true ? {} : { selection: ctx.get('agentDefaultModel')?.currentSelection(), llm: ctx.get('llm') }
-          const result = await proposeView({ input, ...model })
+          const selectModel = input?.local === true ? null : ctx.bail(ctx.get('webServer'), 'kybernos/text-model')
+          const result = await proposeView({ input, selectModel, llm: input?.local === true ? null : ctx.get('llm') })
           return sendJson(res, result.error === 'invalid' ? 400 : 200, result)
         } catch { return sendJson(res, 503, { ok: false, error: 'failed' }) }
         finally { proposingView = false }
