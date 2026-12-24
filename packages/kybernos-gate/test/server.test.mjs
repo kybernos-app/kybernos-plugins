@@ -690,6 +690,47 @@ const tunnel = (port, cookie) => new Promise((resolve, reject) => {
   req.end()
 })
 
+test('Business loopback transfer expires, fails closed on outage and invalidates the old generation', async (t) => {
+  const person = '00000000-0000-4000-8000-000000000001'
+  const localHost = 'a'.repeat(32) + '.localhost'
+  const { port, state, logs, close } = await startPeopleGate([{ person, localHost, port: 3081, secret: randomBytes(32) }])
+  t.after(close)
+  state.person = person
+  const host = `${localHost}:${port}`
+  const common = `team.localhost:${port}`
+  const get = host => request(port, 'GET', '/__gate/ticket?t=' + GOOD, { headers: { host } })
+  assert.equal((await get(host)).status, 403)
+  const begin = async () => {
+    const r = await get(common)
+    assert.equal(r.status, 200)
+    assert.equal(r.headers['set-cookie'], undefined)
+    assert.equal(r.headers['cache-control'], 'no-store')
+    assert.ok(!r.text.includes(GOOD))
+    return /name="pass" value="([\w-]{43})"/.exec(r.text)[1]
+  }
+  const finish = async (code, expected) => {
+    const r = await request(port, 'POST', '/__gate/transfer', {
+      headers: { host, origin: `http://${common}`, 'content-type': 'application/x-www-form-urlencoded' }, body: 'pass=' + code
+    })
+    assert.equal(r.status, expected)
+    assert.equal(Boolean(r.headers['set-cookie']), expected === 200)
+    assert.ok(!logs.join('').includes(code) && !logs.join('').includes(GOOD))
+  }
+  const expired = await begin()
+  state.clock += 30000
+  await finish(expired, 403)
+  assert.equal(state.checks, 0)
+  const pending = await begin()
+  const failed = await begin()
+  state.down = true
+  await finish(failed, 403)
+  state.down = false
+  await finish(failed, 403)
+  await finish(pending, 403)
+  await finish(await begin(), 200)
+  assert.equal(state.checks, 2)
+})
+
 test('Business routes three simultaneous browsers and tunnels by ticket identity only', { timeout: 10000 }, async (t) => {
   const members = []
   const peers = new Set()

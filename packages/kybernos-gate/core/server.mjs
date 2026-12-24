@@ -50,13 +50,13 @@ export function createGate (config, {
   // Only a trusted supervisor may inject this snapshot. No browser input selects a port.
   // The supervisor must isolate the runtimes and keep the gate home outside their mounts.
   const business = members !== undefined
+  const isolated = Array.isArray(members) && members.some(m => m.localHost !== undefined)
   const routes = new Map()
   const runtime = (url, secret) => ({ secret, proxy: createProxy(url, (session, method) =>
     SAFE_METHODS.has(method) || !session?.p || session.p === UNNAMED ? null : personHeader(session.p, secret(), now())) })
   if (business) {
     if (!Array.isArray(members) || !members.length || !config.ticket || config.verifier !== null || config.appsHost !== null || !config.dshSignIn) throw new Error('Business requires named ticket sessions without shared applications')
     const ports = new Set([config.port, Number(config.upstream.port || 80)])
-    const isolated = members.some(m => m.localHost !== undefined)
     const hosts = new Set()
     for (const { person, port, secret, localHost } of members) {
       if (isolated) {
@@ -235,6 +235,42 @@ export function createGate (config, {
     return cookies
   }
 
+  // Only for the loopback roster above. The common origin never sets cookies;
+  // the private one never receives the platform ticket, even as a referrer.
+  const transfers = new Map()
+  const commonHost = req => `team.localhost:${req.socket.localPort}`
+  function transfer (req, res, person) {
+    const route = routeFor(person)
+    const target = `http://${route.localHost}:${req.socket.localPort}`
+    for (const [key, pass] of transfers) if (pass.exp <= now()) transfers.delete(key)
+    if (transfers.size >= 128) return sendText(res, 503, 'busy')
+    const code = randomBytes(32).toString('base64url')
+    const sid = sha256(code).toString('hex')
+    transfers.set(sid, { sid, p: person, generation: route.generation, exp: now() + 30000 })
+    const n = nonce()
+    const html = `<!doctype html><meta charset="utf-8"><title>Opening…</title>` +
+      `<form method="post" action="${target}/__gate/transfer"><input type="hidden" name="pass" value="${code}"></form>` +
+      `<script nonce="${n}">history.replaceState(null,'','/');document.forms[0].submit()</script>`
+    return sendHtml(res, 200, html, n, {
+      'referrer-policy': 'strict-origin',
+      'content-security-policy': `default-src 'none'; script-src 'nonce-${n}'; form-action ${target}; frame-ancestors 'none'; base-uri 'none'`
+    })
+  }
+  async function finishTransfer (req, res) {
+    const deny = () => sendText(res, 403, 'invalid transfer')
+    if (req.method !== 'POST' || req.headers.origin !== `http://${commonHost(req)}` ||
+        req.headers['content-type'] !== 'application/x-www-form-urlencoded') return deny()
+    const raw = await readBody(req)
+    if (!raw || !/^pass=[A-Za-z0-9_-]{43}$/u.test(raw)) return deny()
+    const sid = sha256(raw.slice(5)).toString('hex')
+    const pass = transfers.get(sid)
+    if (!pass || !matchesHost(req, pass.p)) return deny()
+    transfers.delete(sid) // Claim before the membership round trip, even if it fails.
+    if (!await stands(pass, true)) return deny()
+    people.welcome(pass.p)
+    return opened(req, res, pass.p, '/')
+  }
+
   /**
    * `GET /__gate/ticket?t=<link>`: the way into a cloud computer. The platform made the link when a person who may open this computer
    * asked to; the gate asks the platform, with the computer's own token, whether it is good (once, within a minute), and only then signs
@@ -253,6 +289,7 @@ export function createGate (config, {
       log(`[gate] ticket refused from ${key}${after.locked ? ` (locked ${after.retryAfter}s)` : ''}`)
       return sendText(res, 403, 'This link is not valid any more: open the computer again from the Kybernos console.')
     }
+    if (isolated && req.headers.host !== commonHost(req)) return refuse()
     if (!/^[A-Za-z0-9_-]{20,128}$/u.test(t)) return refuse()
     let answered
     let person = UNNAMED
@@ -272,12 +309,19 @@ export function createGate (config, {
       return sendText(res, 502, 'The platform could not be reached: try again in a moment.', { 'retry-after': '3' })
     }
     if (answered === 429 || answered >= 500) return sendText(res, 503, 'The platform is busy: try again in a moment.', { 'retry-after': '3' })
-    if (answered !== 200 || !routeFor(person) || !matchesHost(req, person)) return refuse()
+    if (answered !== 200 || !routeFor(person)) return refuse()
+    if (isolated) {
+      linkLimiter.succeed(key)
+      return transfer(req, res, person)
+    }
+    if (!matchesHost(req, person)) return refuse()
     linkLimiter.succeed(key)
     if (person !== UNNAMED) people.welcome(person)
     log(`[gate] ticket ok from ${key}`)
+    return opened(req, res, person, safeNext(url.searchParams.get('next') ?? '/'))
+  }
+  function opened (req, res, person, next) {
     const n = nonce()
-    const next = safeNext(url.searchParams.get('next') ?? '/')
     const html = `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Opening…</title>` +
       `<p style="font:16px system-ui;margin:3rem auto;max-width:28rem">Opening your computer…</p>` +
       `<script nonce="${n}">location.replace(${JSON.stringify(next)})</script>`
@@ -397,6 +441,7 @@ export function createGate (config, {
     }
     if (route === 'health') return req.method === 'GET' || req.method === 'HEAD' ? sendText(res, 200, 'ok') : sendText(res, 405, 'method not allowed')
     if (route === 'ticket') return ticket(req, res, url)
+    if (isolated && route === 'transfer') return finishTransfer(req, res)
     if (!business && route.startsWith('page/')) return page(req, res, route)
     if (route === 'login') {
       if (config.verifier === null) return toPlatform(req, res)
