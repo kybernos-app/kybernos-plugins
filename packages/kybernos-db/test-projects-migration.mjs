@@ -10,6 +10,7 @@ import { ensureBusiness, installModule, setModuleState } from './modules/engine.
 import { pathsOf } from './modules/host.mjs'
 import { projectsDoor, projectsManifest } from './modules/projects.mjs'
 import { upgradeProjects } from './modules/projects-upgrade.mjs'
+import { projectTasksDoor } from './modules/project-tasks.mjs'
 import { validateModule } from './modules/spec.mjs'
 
 function check (r) { assert.equal(r.ok, true, r.message || r.error); return r }
@@ -92,6 +93,14 @@ test('Projects: a failed backup or a failed second field leaves no partial chang
   assert.deepEqual([db.objects(), db.modules()], before)
   check(door.link())
   assert.equal(version(db), '1.1.0')
+})
+
+test('Project tasks never implicitly upgrade an existing Projects installation', t => {
+  const { db, service, snapshots } = legacy(t)
+  const state = () => [db.objects(), db.modules(), readdirSync(snapshots)]
+  const before = state()
+  assert.equal(projectTasksDoor(service).link().error, 'incompatible_version')
+  assert.deepEqual(state(), before)
 })
 
 test('Projects: custom fields on a legacy project keep their own semantics', t => {
