@@ -10,12 +10,12 @@ import { localShares } from './member_shares.mjs'
 import { memberStore } from './member_store.mjs'
 
 const lines = createInterface({ input: process.stdin })[Symbol.asyncIterator]()
-const { controller, members, workspace, create } = JSON.parse((await lines.next()).value)
+const { controller, members, workspace, create, machine } = JSON.parse((await lines.next()).value)
 if (!Number.isInteger(controller) || controller < 1024 || controller > 65535 || members.length !== 3) throw new Error('Invalid local fixture')
 const config = await loadConfig({
   DSH_HOME: process.cwd(), KYBERNOS_GATE_PORT: '0', KYBERNOS_GATE_HOST: '127.0.0.1',
   KYBERNOS_GATE_TICKET_URL: `http://127.0.0.1:${controller}/v1/computer/tickets/redeem`,
-  KYBERNOS_GATE_TICKET_TOKEN: randomBytes(32).toString('base64url')
+  KYBERNOS_GATE_TICKET_TOKEN: machine ?? randomBytes(32).toString('base64url')
 })
 const store = memberStore(process.cwd(), workspace, create)
 const gate = createGate(config, {

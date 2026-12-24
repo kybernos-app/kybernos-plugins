@@ -1,0 +1,159 @@
+"""Driven by business.integration.mjs. Disposable browser and three sandboxed engines."""
+import asyncio
+import json
+import re
+import secrets
+import sys
+import tempfile
+import traceback
+from contextlib import AsyncExitStack, asynccontextmanager
+from pathlib import Path
+from playwright.async_api import async_playwright
+import profiles
+
+
+@asynccontextmanager
+async def fixture(home, script, data):
+    home.mkdir(mode=0o700)
+    proc = await asyncio.create_subprocess_exec(profiles.NODE, str(Path(__file__).with_name(script)),
+        cwd=home, env=profiles.clean_env(home), stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+    try:
+        proc.stdin.write(json.dumps(data).encode() + b'\n')
+        await proc.stdin.drain()
+        yield json.loads(await asyncio.wait_for(proc.stdout.readline(), 10))
+    finally:
+        proc.stdin.close()
+        try:
+            assert await asyncio.wait_for(proc.wait(), 4) == 0
+        except asyncio.TimeoutError:
+            proc.kill()
+            await proc.wait()
+            raise
+
+
+async def run(root, data):
+    members = data['members']
+    hosts = [secrets.token_hex(16) + '.localhost' for _ in members]
+    assert len(set(m['id'] for m in members)) == len(members) == 3
+    async with AsyncExitStack() as stack:
+        enter = stack.enter_async_context
+        roster, ids, clients = [], [], []
+        public = {key: data[key] for key in ['controller', 'workspace', 'computer']}
+        for i, member in enumerate(members):
+            home = root / f'member-{i}'
+            home.mkdir(mode=0o700)
+            worker = await enter(profiles.instance(home, local_host=hosts[i]))
+            ids.append((await profiles.rpc(worker, 'create'))['sessionId'])
+            roster.append(dict(person=member['id'], localHost=hosts[i], port=int(worker[0].split(':')[-1])))
+            clients.append(await enter(fixture(root / f'client-{i}', 'business_host.mjs', dict(public, member=member))))
+        assert len(set(ids)) == 3
+        port = await enter(fixture(root / 'gate', 'member_gate.mjs', dict(public, members=roster, machine=data['machine'], create=True)))
+        common = f'http://team.localhost:{port}'
+        origins = [f'http://{host}:{port}' for host in hosts]
+        pw = await enter(async_playwright())
+        browser = await pw.chromium.launch(channel='chrome', headless=True, args=['--disable-background-networking', '--no-proxy-server'])
+        stack.push_async_callback(browser.close)
+
+        async def open_member(i):
+            client = clients[i]
+            origin = 'http://127.0.0.1:' + str(client['port'])
+            ctx = await browser.new_context(service_workers='block')
+            stack.push_async_callback(ctx.close)
+
+            issued, leaks = set(), []
+
+            async def local(route):
+                req = route.request
+                if req.url.startswith(origins[i] + '/'):
+                    if any(code in req.url or code in str(req.headers) or code.encode() in (req.post_data_buffer or b'')
+                           for code in issued):
+                        leaks.append(True)
+                if any(route.request.url.startswith(o + '/') for o in (origin, common, origins[i])):
+                    return await route.continue_()
+                await route.abort()
+
+            async def socket(ws):
+                if ws.url.startswith(origins[i].replace('http:', 'ws:') + '/'):
+                    ws.connect_to_server()
+                else:
+                    await ws.close()
+
+            await ctx.route('**/*', local)
+            await ctx.route_web_socket('**/*', socket)
+            name, value = client['cookie'].split('=', 1)
+            await ctx.add_cookies([dict(name=name, value=value, url=origin, httpOnly=True)])
+            page = await ctx.new_page()
+            await page.goto(origin)
+
+            async def post(path, body):
+                return await page.evaluate('''async ([path, body]) => (await fetch('/kybernos-cloud/'+path,
+                  {method:'POST', headers:{'content-type':'application/json'},body:JSON.stringify(body)})).json()''', [path, body])
+
+            async def ticket():
+                return await post('team-dsh/open', {'workspace_id': data['workspace']})
+
+            if i:
+                assert not (await ticket())['ok']
+                body = {'token': members[i]['invitation']}
+                assert (await post('invitation/preview', body))['preview']['team'] == 'Business trial'
+                joined = (await post('invitation/accept', body))['joined']
+                assert joined['id'] == data['workspace'] and joined['plan_key'] == 'trialteam'
+                assert not (await post('invitation/accept', body))['ok']
+            async def address():
+                url = (await ticket())['signed_url']
+                assert re.fullmatch(r'https://onboarding-team\.kybernos\.test/__gate/ticket\?t=[\w-]{43}', url)
+                issued.add(url.split('?t=')[1])
+                # Only the test transport changes. The original ticket is redeemed by the real API.
+                return common + url.removeprefix('https://onboarding-team.kybernos.test')
+
+            target = await address()
+            private = await ctx.new_page()
+            await private.goto(target, wait_until='commit')
+            await private.wait_for_url(origins[i] + '/', wait_until='networkidle', timeout=15000)
+            assert not await ctx.cookies(common)
+            assert await private.evaluate('Boolean(window.__DSH_BOOT__)')
+            assert (await page.goto(target)).status == 403
+            await page.goto(origin)
+            assert not leaks
+            return private, ticket, address
+
+        async def history(i, denied=False):
+            page = sessions[i][0]
+            result = await page.evaluate('''async () => {
+              const r = await fetch('/api/session/list', {method:'POST', headers:{'content-type':'application/json'},
+                body:JSON.stringify({type:'client-request',rpcId:crypto.randomUUID(),method:'session/list',payload:{args:{_request:{}}}})})
+              return r.ok ? (await r.json()).result.value : r.status
+            }''')
+            if denied:
+                assert result == 401
+            else:
+                assert [v in json.dumps(result) for v in ids] == [i == j for j in range(3)]
+
+        sessions = await asyncio.gather(*(open_member(i) for i in range(3)))
+        await asyncio.gather(*(history(i) for i in range(3)))
+        await asyncio.gather(*(s[0].reload(wait_until='networkidle', timeout=10000) for s in sessions))
+        await asyncio.gather(*(history(i) for i in range(3)))
+        page, retry, address = sessions[1]
+        pending = await address()
+        print('opened', flush=True)
+        assert await asyncio.to_thread(sys.stdin.readline) == 'removed\n'
+        replay = await page.context.new_page()
+        assert (await replay.goto(pending)).status == 403
+        assert (await retry()) == {'ok': False, 'error': 'business_unavailable'}
+        assert await page.evaluate("fetch('/__gate/shares',{headers:{'X-Team-Share':'1'}}).then(r=>r.status)") == 401
+        await asyncio.gather(history(0), history(1, True), history(2))
+    print('revoked', flush=True)
+
+
+if __name__ == '__main__':
+    if not __debug__ or sys.platform != 'darwin' or len(sys.argv) != 2:
+        raise SystemExit('Expected macOS, assertions and a test engine')
+    profiles.ENGINE = Path(sys.argv[1]).resolve(strict=True)
+    profiles.BIN = profiles.ENGINE / 'node_modules/@deepseek-ai/dsh/lib/bin.js'
+    try:
+        with tempfile.TemporaryDirectory(prefix='business-chain-') as tmp:
+            asyncio.run(asyncio.wait_for(run(Path(tmp).resolve(), json.loads(sys.stdin.readline())), 55))
+    except Exception as error:
+        print('error', type(error).__name__, *(f.lineno for f in traceback.extract_tb(error.__traceback__) if f.filename == __file__), flush=True)
+        sys.exit(1)

@@ -1,0 +1,99 @@
+// Real API and embedded PostgreSQL. Only the provider and mailbox are fake.
+import { createHarness } from '@fixture/app.ts'
+import { createTestDb } from '@fixture/db.ts'
+import { product } from '@fixture/product.ts'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { spawn } from 'node:child_process'
+import { createInterface } from 'node:readline'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import assert from 'node:assert/strict'
+
+test('paired devices join and open distinct Kaby histories on one Business computer', async () => {
+  const db = await createTestDb()
+  try {
+    const h = createHarness(db, { COMPUTERS_PROVIDER: 'fake', COMPUTERS_DOMAIN: 'kybernos.test' })
+    const p = product(h, db)
+    const users = []
+    for (const name of ['Ada', 'Bob', 'Cleo']) users.push(await h.signUp(name.toLowerCase() + '@example.test', name))
+    const [owner, bob] = users
+    await h.teamFactor(owner)
+    const boss = await h.signUp('boss@example.test', 'Boss')
+    await h.becomeOwner(boss)
+    const workspace = await p.workspace(owner, 'Business trial')
+    const ws = '/v1/workspaces/' + workspace
+    const call = async (user, method, path, status, json) => {
+      const r = await h.call(method, path, { cookie: user.cookie, json })
+      assert.equal(r.status, status, path)
+      return r
+    }
+    await p.setting('computers_enabled', 1)
+    const billing = '/v1/admin/billing/'
+    await call(boss, 'PUT', billing + 'plans/trialteam/draft', 200, {
+      kind: 'team', name: 'Trial', definition: { features: ['computers', 'computers.always_on'], min_seats: 1, max_seats: 5,
+        bands: [{ name: 'all', up_to: 5, access_tier: 1, allowances: [{ window_seconds: 86400, member_usd: '1.00', pool_per_seat_usd: '1.00' }] }] },
+      prices: [{ currency: 'USD', component: 'band:0', amount: '10.00' }]
+    })
+    await call(boss, 'POST', billing + 'plans/trialteam/publish', 200)
+    await call(boss, 'PUT', billing + `workspaces/${workspace}/subscription`, 200, { plan: 'trialteam', component: 'seats', quantity: 3, replace: true })
+    await call(owner, 'PUT', ws + '/computers/policy', 200, { enabled: true })
+    const made = await call(owner, 'POST', ws + '/computers', 201, { name: 'Business', access: 'all', team_hostname: 'onboarding-team' })
+    const computer = (await made.json()).computer.id
+    const { service, fake } = h.built.computers
+    assert.equal(await service.reconcileOne(computer), 'created')
+    assert.equal(fake.machines.size, 1)
+    const machine = [...fake.machines.values()][0].spec.secrets.KYBERNOS_COMPUTER_TOKEN
+    assert.ok(machine)
+    const members = []
+    for (const user of users) {
+      let invitation
+      if (user !== owner) {
+        await call(owner, 'POST', ws + '/invitations', 201, { email: user.email, role: 'member' })
+        invitation = /token=([\w-]+)/.exec(h.mailer.lastTo(user.email).text)[1]
+      }
+      members.push({ id: user.id, token: (await h.pairDevice(user)).token, invitation })
+    }
+    const paths = new Set(['/v1/invitations/accept', '/v1/invitations/preview', '/v1/workspaces', ws + '/plan', ws + '/computers',
+      `${ws}/computers/${computer}/ticket`, '/v1/computer/tickets/redeem', '/v1/computer/people/check'])
+    const redeemed = []
+    const api = createServer(async (req, res) => {
+      try {
+        if (!paths.has(req.url) || !['GET', 'POST'].includes(req.method)) return res.writeHead(404).end('{}')
+        let body = ''
+        for await (const chunk of req) { body += chunk; if (body.length > 4096) throw Error() }
+        const bearer = /^Bearer ([^ ]+)$/.exec(req.headers.authorization || '')?.[1]
+        const r = await h.call(req.method, req.url, { bearer, body: body || undefined })
+        const text = await r.text()
+        if (req.url.endsWith('/redeem') && r.ok) redeemed.push(JSON.parse(text).person)
+        res.writeHead(r.status, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(text)
+      } catch { res.writeHead(500).end('{}') }
+    })
+    api.listen(0, '127.0.0.1')
+    await once(api, 'listening')
+    const child = spawn('python3', ['-B', join(import.meta.dirname, 'business_browser.py'), join(process.env.HOME, '.dsh/kybernos/moteur/0.4.0-alpha.1')], {
+      env: { HOME: process.env.HOME, PATH: process.env.PATH, TMPDIR: tmpdir() }, stdio: ['pipe', 'pipe', 'ignore'], timeout: 70000
+    })
+    const done = once(child, 'close')
+    try {
+      const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
+      child.stdin.write(JSON.stringify({ controller: api.address().port, workspace, computer, machine, members }) + '\n')
+      const step = async label => {
+        const { value } = await lines.next()
+        if (value !== label) throw Error('Failed at ' + label + (/^error [\w :.-]+$/.test(value || '') ? ': ' + value : ''))
+      }
+      await step('opened')
+      assert.deepEqual(redeemed.sort(), users.map(u => u.id).sort())
+      await call(owner, 'DELETE', ws + '/members/' + bob.id, 204)
+      child.stdin.end('removed\n')
+      await step('revoked')
+      assert.equal((await done)[0], 0)
+      assert.equal(fake.machines.size, 1)
+    } finally {
+      if (child.exitCode === null && !child.signalCode) child.kill()
+      await done
+      api.closeAllConnections()
+      await new Promise(resolve => api.close(resolve))
+    }
+  } finally { await db.drop() }
+})
