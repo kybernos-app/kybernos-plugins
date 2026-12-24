@@ -1,5 +1,7 @@
 """Real SSH handshakes over local socket pairs, with a simulated Linux guest."""
 import socket
+import subprocess
+import sys
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -24,6 +26,7 @@ class Sessions(unittest.TestCase):
         self.public = {p: key.asbytes() for p, key in self.keys.items()}
         self.live = set(self.people)
         self.ids = []
+        self.created = {}
         self.pids = {}
         self.started = []
         self.stopped = []
@@ -35,6 +38,7 @@ class Sessions(unittest.TestCase):
         if op == 'create':
             cid = str(len(self.ids)+1) * 64
             self.ids.append(cid)
+            self.created[cid] = argv
             self.pids[cid] = str(500+len(self.ids))
             return cid
         if op == 'inspect':
@@ -44,10 +48,10 @@ class Sessions(unittest.TestCase):
         self.assertIn(op, ('start', 'rm'))
         return ''
 
-    def bridge(self, argv, channel):
-        self.started.append(argv)
+    def bridge(self, cid, channel):
+        self.started.append(cid)
         channel.sendall(b'ready')
-        return lambda: self.stopped.append(argv[-3])
+        return lambda: self.stopped.append(cid)
 
     def boot(self, bridge=None):
         self.access, self.attach = self.stack.enter_context(runtime.private_shells(
@@ -92,11 +96,20 @@ class Sessions(unittest.TestCase):
             self.assertEqual(ch.recv(5), b'ready')
             channels.append((args, ch))
             uid = 21001+index
-            self.assertEqual(self.started[-1], ['/usr/bin/docker', 'exec', '-i', '--user', f'{uid}:{uid}',
-                                              '--workdir', '/data/work', self.ids[index], '/bin/sh', '-i'])
+            cid = self.started[-1]
+            self.assertNotIn(cid, self.ids[:3])
+            argv = self.created[cid]
+            self.assertEqual(argv[2:2+len(runtime.LIMITS)], list(runtime.LIMITS))
+            self.assertEqual(argv[argv.index('--memory')+1], '256m')
+            self.assertEqual(argv.count('--mount'), 2)
+            self.assertIn(runtime.BIND.format('dsh', person), argv)
+            self.assertEqual(argv[-5:], ['-i', '--entrypoint', '/bin/sh', 'sha256:'+'f'*64, '-i'])
+            self.assertIn(f'{uid}:{uid}', argv)
+            self.assertIn(runtime.BIND.format('work', person), argv)
         self.live.remove(self.people[1])
         self.access.recheck()
-        self.assertEqual(self.stopped, [self.ids[1]])
+        self.assertEqual(self.stopped, [self.ids[4]])
+        self.assertEqual(self.removed, self.stopped)
         self.assertEqual(channels[1][1].recv(1), b'')
         for i in (0, 2):
             args, ch = channels[i]
@@ -106,8 +119,8 @@ class Sessions(unittest.TestCase):
         with self.assertRaises(ssh.AuthenticationException):
             self.pair(self.people[1], self.keys[self.people[1]])
         self.stack.close()
-        self.assertCountEqual(self.stopped, self.ids)
-        self.assertEqual(self.removed, self.ids[::-1])
+        self.assertCountEqual(self.stopped, self.ids[3:])
+        self.assertEqual(self.removed, self.stopped + self.ids[:3][::-1])
 
     def test_crossed_keys_password_and_outsider(self):
         self.boot()
@@ -145,7 +158,7 @@ class Sessions(unittest.TestCase):
             self.attach(*b)
         stop()
         stop()
-        self.assertEqual(self.stopped, [self.ids[1]])
+        self.assertEqual(self.stopped, [self.ids[3]])
         self.assertEqual(len(self.started), 1)
 
     def test_new_pid_denied(self):
@@ -183,7 +196,7 @@ class Sessions(unittest.TestCase):
         with self.assertRaisesRegex(Rejected, 'revoked'):
             self.attach(*args)
         self.access.recheck()
-        self.assertEqual(self.stopped, [self.ids[1]])
+        self.assertEqual(self.stopped, [self.ids[3]])
 
     def test_deny_membership_loss_before_start(self):
         self.boot()
@@ -211,7 +224,93 @@ class Sessions(unittest.TestCase):
                 self.live.remove(p)
                 self.assertEqual(ch.recv(1), b'')
             task.result(timeout=3)
-        self.assertEqual(self.stopped, [self.ids[2]])
+        self.assertEqual(self.stopped, [self.ids[3]])
+
+    def test_failed_cleanup_blocks_reentry_until_successful_retry(self):
+        docker = self.docker
+        attempts = []
+        def flaky(argv):
+            if argv[1] == 'rm':
+                attempts.append(argv[-1])
+                if len(attempts) == 1:
+                    raise OSError('fixture')
+            return docker(argv)
+        self.docker = flaky
+        self.boot()
+        person = self.people[0]
+        args, _ = self.shell(person)
+        detach = self.attach(*args)
+        with self.assertRaisesRegex(Rejected, 'close'):
+            detach()
+        args, _ = self.shell(person)
+        with self.assertRaisesRegex(Rejected, 'shell-busy'):
+            self.attach(*args)
+        self.access.recheck()
+        self.assertEqual(attempts, [self.ids[3]]*2)
+        self.assertEqual(self.stopped, [self.ids[3]])
+        args, _ = self.shell(person)
+        self.attach(*args)()
+        self.assertEqual(self.removed, self.ids[3:])
+
+    def test_revoke_during_create_never_starts_client(self):
+        docker = self.docker
+        def revoke(argv):
+            result = docker(argv)
+            if argv[1] == 'create' and '/bin/sh' in argv:
+                self.access.revoke(self.people[0])
+            return result
+        self.docker = revoke
+        self.boot()
+        args, _ = self.shell(self.people[0])
+        with self.assertRaisesRegex(Rejected, 'revoked'):
+            self.attach(*args)
+        self.assertFalse(self.started)
+        self.assertEqual(self.removed, [self.ids[3]])
+
+    def test_three_binary_streams_and_process_revocation(self):
+        from member_bridge import bridge
+        children = []
+        # Fixed echo only: input bytes are never evaluated or passed as arguments.
+        echo = '''import os, sys
+os.write(2, sys.argv[1].encode())
+while True:
+    block = os.read(0, 4096)
+    if not block: break
+    sys.stdout.buffer.write(block)
+    sys.stdout.buffer.flush()
+os.write(1, b'end')
+sys.exit(7)'''
+        def spawn(argv, **opts):
+            self.assertEqual(list(argv), [runtime.DOCKER, 'start', '-a', '-i', self.ids[-1]])
+            self.assertFalse(opts.get('shell'))
+            self.assertFalse({'SSH_AUTH_SOCK', 'DSH_HOME', 'HTTP_PROXY'} & set(opts['env']))
+            child = subprocess.Popen([sys.executable, '-I', '-B', '-c', echo, argv[-1][0]], **opts)
+            children.append(child)
+            return child
+        self.boot(lambda cid, ch: bridge(cid, ch, spawn=spawn))
+        channels = []
+        for i, p in enumerate(self.people):
+            args, ch = self.shell(p)
+            detach = self.attach(*args)
+            self.assertEqual(ch.recv_stderr(1), str(i+4).encode())
+            channels.append((ch, detach))
+            ch.sendall(bytes([i]) + bytes(range(256))*1024)
+        for i, (ch, _) in enumerate(channels):
+            self.assertEqual(ch.makefile('rb').read(262145), bytes([i])+bytes(range(256))*1024)
+        self.access.revoke(self.people[1])
+        self.assertIsNotNone(children[1].poll())
+        self.assertEqual(self.removed, [self.ids[4]])
+        for i in (0, 2):
+            ch, detach = channels[i]
+            self.assertIsNone(children[i].poll())
+            ch.sendall(b'peer')
+            ch.shutdown_write()
+            self.assertEqual(ch.makefile('rb').read(), b'peerend')
+            self.assertTrue(ch.status_event.wait(3))
+            self.assertEqual(ch.recv_exit_status(), 7)
+            detach()
+            self.assertEqual(children[i].poll(), 7)
+        self.assertCountEqual(self.removed, self.ids[3:])
 
 
 if __name__ == '__main__':

@@ -9,6 +9,7 @@ Failures raise member_linux.Rejected with a fixed code, never the text of the or
 import re
 import stat
 import sys
+import threading
 import time
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
@@ -26,7 +27,6 @@ BIND = 'type=bind,source=/srv/kybernos/data/{0}/members/{1},target=/data/{0},bin
 LIMITS = ('--pull', 'never', '--restart', 'no', '--log-driver', 'none', '--no-healthcheck',
           '--network', 'none', '--ipc', 'private', '--cap-drop', 'ALL',
           '--security-opt', 'no-new-privileges', '--read-only',
-          '--cpus', '1', '--memory', '1536m', '--memory-swap', '1536m', '--pids-limit', '256',
           '--tmpfs', '/tmp:rw,noexec,nosuid,nodev,size=128m,mode=1777')
 COMMAND = ('web', '--no-open', '--host', '127.0.0.1', '--port', '3081')
 
@@ -53,15 +53,19 @@ def check_members(members):
         require(len({member[key] for member in members}) == 3, 'duplicate-' + key)
 
 
-def create_argv(person, uid, image):
+def create_argv(person, uid, image, *, shell=False):
+    memory = '256m' if shell else '1536m'
+    tail = ('-i', '--entrypoint', '/bin/sh', image, '-i') if shell else ('--entrypoint', DSH, image, *COMMAND)
     return (DOCKER, 'create', *LIMITS,
+            '--cpus', '0.5' if shell else '1', '--memory', memory, '--memory-swap', memory,
+            '--pids-limit', '64' if shell else '256',
             '--user', f'{uid}:{uid}',
             # Native modules need an executable cache. Only the private home, not /tmp.
             '--tmpfs', f'{HOME}:rw,exec,nosuid,nodev,size=128m,mode=0700,uid={uid},gid={uid}',
             '--mount', BIND.format('dsh', person), '--mount', BIND.format('work', person),
             '--env', 'HOME=' + HOME, '--env', 'TMPDIR=' + HOME, '--env', 'DSH_HOME=/data/dsh',
             '--env', 'KYBERNOS_WORKSPACE=/data/work',
-            '--workdir', '/data/work', '--entrypoint', DSH, image, *COMMAND)
+            '--workdir', '/data/work', *tail)
 
 
 def launch(stack, member, image, run):
@@ -148,18 +152,25 @@ def running(members, image, *, run, prepare=prepared, verify=ready):
 
 
 @contextmanager
-def private_shells(members, image, keys, allowed, *, run, bridge, prepare=prepared, verify=ready):
-    """The trusted bridge starts a fixed container process, returning its termination callback.
+def private_shells(members, image, keys, allowed, *, run, bridge=None, prepare=prepared, verify=ready):
+    """One disposable PID namespace per member shell, never docker exec into Kaby.
 
-    No host command supplied by SSH is accepted. The bridge must terminate the in-container
-    process tree, not merely disconnect the Docker client. The caller drives access.recheck().
+    Removing this container also stops detached children without stopping the member's
+    Kaby. The caller drives access.recheck() and joins connection threads before exit.
     """
     from member_access import Access
+    if bridge is None:
+        from member_bridge import bridge
     step('person', check_members, members)
     require(type(keys) is dict and set(keys) == {m['person'] for m in members}, 'key-roster')
     access = Access(keys, allowed)
+    keys = dict(keys)
     with _containers(members, image, run=run, prepare=prepare, verify=verify) as launched:
         bindings = {r['person']: (r, cid) for r, cid in launched}
+        slots = {p: threading.Lock() for p in bindings}
+        protected = {cid for _, cid in launched}
+        registry = threading.Lock()
+        pending = {}
 
         def start(person, channel):
             row, cid = bindings[person]
@@ -167,14 +178,58 @@ def private_shells(members, image, keys, allowed, *, run, bridge, prepare=prepar
             pid = step('docker-inspect', run, [DOCKER, 'inspect', '-f', '{{.State.Pid}}', cid])
             require(type(pid) is str and pid.strip() == str(row['pid']), 'changed-container')
             step('verify', verify, [dict(r) for r, _ in launched])
-            argv = [DOCKER, 'exec', '-i', '--user', f'{uid}:{uid}', '--workdir', '/data/work',
-                    cid, '/bin/sh', '-i']
-            return step('bridge', bridge, argv, channel)
+            slot = slots[person]
+            require(slot.acquire(False), 'shell-busy')
+            shell_id = client = None
+
+            def stop():
+                nonlocal shell_id, client
+                try:
+                    if client is not None:
+                        client()
+                        client = None
+                finally:
+                    if shell_id is not None:
+                        step('shell-remove', run, [DOCKER, 'rm', '-f', shell_id])
+                        with registry:
+                            pending.pop(shell_id)
+                        shell_id = None
+                slot.release()
+
+            def authorized():
+                require(not channel.closed and access.permits(person) and access.holds(person, keys[person]),
+                        'revoked')
+
+            try:
+                authorized()
+                argv = create_argv(person, uid, image, shell=True)
+                raw = step('shell-create', run, list(argv))
+                require(type(raw) is str and re.fullmatch('[0-9a-f]{64}', raw.strip()) and
+                        raw.strip() not in protected, 'shell-id')
+                with registry:
+                    require(raw.strip() not in pending, 'shell-id')
+                    shell_id = raw.strip()
+                    pending[shell_id] = stop
+                authorized()
+                callback = step('bridge', bridge, shell_id, channel)
+                require(callable(callback), 'bridge-stop')
+                client = callback
+                return stop
+            except BaseException:
+                stop()
+                raise
 
         def attach(transport, policy, channel):
             return access.attach(transport, policy, channel, start)
 
+        def retry_pending():
+            # Also covers a failed removal before start() could return its callback.
+            with ExitStack() as retries:
+                for stop in list(pending.values()):
+                    retries.callback(stop)
+
         with ExitStack() as sessions:
+            sessions.callback(retry_pending)
             for person in bindings:
                 sessions.callback(access.revoke, person)
             yield access, attach
