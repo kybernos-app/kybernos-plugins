@@ -391,6 +391,27 @@ console.log('work strategy independent from model selection')
     return t.prompt()
   }
   const beforeTool = hooks.get('tools/pre-execute')
+  const planner = scoped('planning-only')
+  planner.session.id = planner.id
+  planner.status = 'running'
+  planner.visible.push('create_goal', 'update_goal', 'cloud_computer_task')
+  planner.ctx.bail = () => () => 'cloud'
+  for (const [request, expected] of [
+    ['Create a Goal to build an app frontend and backend in parallel.', 'create_goal'],
+    ['Créer un objectif : produire un rapport.', 'create_goal'],
+    ['Mets à jour l’objectif pour développer une application.', 'update_goal'],
+    ['Edit my Goal.', 'update_goal'],
+    ['Create a Timeline for a dashboard.', 'Timeline'],
+    ['Actualise la Timeline.', 'Timeline']
+  ]) {
+    const messages = [{ ...msg(request), id: request, source: { kind: 'user' } }]
+    const render = () => w.chat.workContext.text({ scope: planner, agent: planner })
+    render()
+    await w.chat.onPreStep({ agent: planner, turn: ++serial, step: 1, messages, modelSelection: planner.sel }, async () => ({ kind: 'enter', messages }))
+    const plan = render()
+    check('planning only: ' + request, plan.includes(expected) && plan.includes('Do not execute the described deliverable') && !/Orchestrator:|Inspect the project|verbatim/.test(plan))
+    check('planning stays Home: ' + request, where(planner, 'cloud', request) === 'local' && w.chat.workStatus(planner.id)?.location === 'local' && !planner.selects.length)
+  }
   // Compare the admitted plan, not the rejected first turn of a model switch.
   for (const [request, mode, location, hint, veto] of [
     [heavy, 'hybrid', 'hybrid', 'verbatim'],

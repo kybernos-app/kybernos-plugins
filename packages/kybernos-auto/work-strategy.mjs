@@ -49,10 +49,18 @@ function explicitlyHome (text) {
   return /\b(?:no remote computers?|without (?:a )?remote computer|home only|local(?:ly)? only|no cloud|sans cloud|sans ordinateur distant|aucun ordinateur distant|uniquement en local|en local uniquement|sur (?:mon|ce) (?:mac|pc) uniquement)\b/.test(text.toLowerCase().replace(/\s+/g, ' '))
 }
 
+// Match a direct planning command, not the deliverable inside its objective.
+function planningCommand (t) {
+  const command = /^(?:please |merci de )?(create|start|cree|creer|edit|update|modify|modifie|modifier|actualise|mets a jour|mettre a jour) (?:(?:a|an|the|my|un|une|le|la|mon|ma) |l['’])?(goal|objectif|timeline)(?=$|\s*[:.,!]| (?:to|for|and|pour|afin de|et|avec) )/.exec(t)
+  if (!command) return null
+  if (command[2] === 'timeline') return 'timeline'
+  return ['create', 'start', 'cree', 'creer'].includes(command[1]) ? 'create_goal' : 'update_goal'
+}
+
 // A ceiling, never a tool grant. A long prompt or an expert label alone is not a heavy job.
 export function placement (text, sig) {
   const t = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
-  if (soloRequest(t) || explicitlyHome(t)) return 'local'
+  if (planningCommand(t) || soloRequest(t) || explicitlyHome(t)) return 'local'
   if (/\b(?:not|never|avoid|without|pas|jamais|evite|aucun|aucune|ni|interdit|key|cle|credentials|bearer|auth|ssh|identifiants?|attachments?|pieces? jointes?)\b|https?:|[a-z]:\\|[\w-]{32,}/.test(t)) return 'local'
   if (sig.sensible || ['medical', 'finance', 'legal'].includes(sig.field) || /\b(local\w*|home|offline|hors ligne|sur (?:mon|ce) (?:mac|pc)|private|prive\w*|confidenti\w*|secret\w*|password|token|api[_ -]?key|sans cloud|no cloud|do not|don't|ne pas|fichiers?|files?|repo|depot|workspace|localhost)\b|(?:^|\s)(?:@|~?\/|\.\.?\/)|\.env\b/.test(t)) return 'local'
   if (!/^(?:please |merci de )?(?:build|create|generate|render|simulate|compute|compile|cree|creer|genere|generer|produis|simule|calcule|developpe)\b/.test(t)) return 'local'
@@ -118,6 +126,7 @@ function render (agent, plan, mode, declared) {
   const names = availableNames(agent, declared)
   const available = [...new Set([...candidates, 'skill'])].filter(name => names.has(name))
   const lines = [`[Kaby work profile: ${plan.profile}] Advisory only. ${instruction}`]
+  if (plan.command) lines.push('Handle the planning request here. Do not execute the described deliverable unless separately requested. Report missing permissions rather than claiming a saved change.')
   if (mode === 'local' || !names.has('cloud_computer_task')) lines.push('Execution: Home. Keep this request on this machine; do not delegate to a remote computer.')
   else if (mode === 'hybrid') lines.push('Execution: Hybrid. Orchestrate here. Only a self-contained heavy computation may go to cloud_computer_task.')
   else if (mode === 'cloud') lines.push('Execution: Cloud. Use cloud_computer_task only for the authorized self-contained deliverable.')
@@ -134,7 +143,11 @@ function render (agent, plan, mode, declared) {
       if (names.has('timeline_read')) lines.push('Use timeline_read to check the tree before changes and verify saved results.')
       if (names.has('timeline_pull')) lines.push('Use timeline_pull before closing; continue eligible work and respect pauses.')
     }
-    if (names.has('get_goal')) lines.push('Check the existing Goal for ongoing work; never arm one from this hint.')
+    if (names.has('get_goal')) {
+      lines.push('Check the existing Goal for ongoing work; never arm one from this hint.')
+      if (plan.command === 'create_goal' && names.has('create_goal')) lines.push('Only for an explicit authorized request and no existing Goal, use create_goal and verify with get_goal.')
+      if (plan.command === 'update_goal' && names.has('update_goal')) lines.push('Only for an explicit authorized edit, use update_goal with the current Goal ID and revision. Verify with get_goal. Never resume implicitly.')
+    }
     if (mode === 'local' && plan.parallel && names.has('subagent')) {
       lines.push('Orchestrator: coordinate here. Only if authorized and no team or worker is assigned, use subagent for independent work after confirming shared dependencies. Give each executor a goal, exclusive scope and acceptance test. Require evidence or blockers, no further delegation or relocation. Verify results before integrating.')
       if (names.has('list_subagent_models')) lines.push('For complex delegated work with a user-approved model preference, use list_subagent_models to check providers then models. Pass the exact authorized provider and model to subagent only for the matching child. Never infer a subscription from a model name. If a required route is unavailable, report it; do not substitute a paid API. Keep the default route for routine work and leave the lead unchanged.')
@@ -199,6 +212,11 @@ export function workStrategies (restricted = () => false) {
           (/^(?:please delegate|delegate|delegue)\b/.test(instruction) && independentWork(instruction)))
         const homeOnly = explicitlyHome(instruction) || (prior?.homeOnly === true && !allowRemote)
         const noDelegation = forbidsDelegation(instruction) || (prior?.noDelegation === true && !allowDelegation)
+        const command = direct ? planningCommand(instruction) : null
+        if (command) {
+          state.plan = { command, profile: 'general', kind: 'local', parallel: false, homeOnly, noDelegation, wanted: [], complex: true }
+          return
+        }
         const profile = workProfile(sig, text) || (homeOnly || noDelegation || prior ? 'general' : null)
         if (!profile) return
         const parts = messages[0]?.content
