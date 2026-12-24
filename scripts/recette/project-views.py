@@ -257,6 +257,12 @@ def check(p, command, initial, role, shot):
     body = p.inner_text('.prjsv-view')
     assert body.index('Studio Atlas') < body.index('Atelier Horizon') and 'Portail partenaires' not in body
     shot('reopened')
+    p.click('.prjsum-toggle')
+    assert p.inner_text('[data-prjsum-field=count] dd') == '2'
+    assert not p.locator('[data-prjsum-field=taskCount]').count()
+    assert ''.join(p.inner_text('[data-prjsum-field=budget] dd').split()) == '41293€'
+    assert 'vue enregistrée' in p.inner_text('.prjsum-scope')
+    p.click('.prjsum-toggle')
     assert not p.locator('.prjmg-open').count()
     p.get_by_text('Atelier Horizon', exact=True).first.click()
     p.click('.prjnav-task')
@@ -264,6 +270,17 @@ def check(p, command, initial, role, shot):
     p.click('#back'); p.click('#back')
     assert p.get_attribute('.prjsv-view', 'data-prjsv-id') == key
     assert 'Atelier Horizon' in p.inner_text('.prjsv-view button:focus')
+    # A title-only view must not contribute any hidden field to its summary.
+    def narrow(route):
+        response = route.fetch()
+        data = response.json()
+        data['view']['columns'] = ['title']
+        route.fulfill(response=response, json=data)
+    p.click('.prjsv-all')
+    p.route('**/kybernos-db/project-views', narrow, times=1)
+    p.select_option('.prjsv-select', key)
+    p.click('.prjsv-view .prjsum-toggle')
+    assert p.locator('[data-prjsum-field]').count() == 1 and p.inner_text('[data-prjsum-field=count] dd') == '2'
     command('revoke'); p.reload(); p.wait_for_selector('body[data-phase=forbidden]')
     p.wait_for_function("!document.body.innerText.includes('Studio Atlas')")
     assert command('state') == saved

@@ -13,10 +13,12 @@
 // With `discussion`, they also offer a private discussion, read only when the person opens it (POST /kybernos-db/project-discussion). It always names who can read it. A message leaves by its button only, and trying again after an unclear answer sends the same one, which the server knows by its nonce.
 // A message being written is never lost to a link, a form or a refresh of the page: it has to be posted or discarded first.
 // From an open project, a task and a customer whose name the person may see open as read-only sheets, made only of what was already received. The way back lives in memory, never in the address, and is forgotten at each reading.
+// The list, the cards, a saved view, an open project and the sheet of a task also offer a factual summary, worked out here from the last reading when the person unfolds it (project-summary.mjs). It sends and keeps nothing, uses no AI, and folds as soon as the page is drawn again.
 //
-// A field absent from a record is a field the person may not see or that has no value: its label is not shown either. No total and no cost is computed, and no currency is assumed.
+// A field absent from a record is a field the person may not see or that has no value: its label is not shown either. No total and no cost is computed outside that summary, and no currency is assumed.
 // The data lives in memory only, and is dropped before each reload, on any refusal and when the page is left. Every value reaches the page as a text node.
 
+import { summarizeProjects } from '/project-core/project-summary.mjs'
 import { evaluateRules } from '/project-core/rules.mjs'
 
 const ENDPOINT = '/kybernos-db/projects'
@@ -252,6 +254,20 @@ const TEXT = {
       busy: 'Finish or cancel the change under way before opening the discussion.',
       held: 'Your message is not posted yet. Post it or discard it before you leave, edit or refresh this page.',
     },
+    summary: {
+      title: 'Factual summary',
+      local: 'Calculated on this page from its last reading. Nothing is sent or saved, and no AI is used.',
+      scopes: {
+        list: 'Scope: the projects shown with the current search and filters.',
+        view: 'Scope: the projects of this saved view, limited to its columns.',
+        project: 'Scope: this project.',
+        task: 'Scope: this task.',
+      },
+      withTasks: 'The linked tasks received are counted.', withoutTasks: 'Tasks are not counted.',
+      partial: 'Partial data: the answer reached its size limit, so projects or tasks may be missing from this summary.',
+      none: 'No summary can be made from what was received.',
+      facts: { progress: 'Declared progress', budget: 'Total budget', end_date: 'Project end date', done: 'Tasks done', nextDue: 'First due date of the open tasks', undated: 'Open tasks without a due date' },
+    },
     errors: {
       forbidden: ['Access denied', 'Your session does not give access to projects. Check that you are signed in.'],
       unavailable: ['Projects unavailable', 'The project base is not available right now.'],
@@ -424,6 +440,20 @@ const TEXT = {
       forbidden: ['Discussion non disponible', 'Ta session ne le permet pas. La page a été relue.'],
       busy: 'Termine ou annule le changement en cours avant d’ouvrir la discussion.',
       held: 'Ton message n’est pas encore publié. Publie-le ou abandonne-le avant de quitter, modifier ou actualiser cette page.',
+    },
+    summary: {
+      title: 'Synthèse factuelle',
+      local: 'Calculée sur cette page à partir de sa dernière lecture. Rien n’est envoyé ni enregistré, et aucune IA n’est utilisée.',
+      scopes: {
+        list: 'Périmètre : les projets affichés avec la recherche et les filtres actuels.',
+        view: 'Périmètre : les projets de cette vue enregistrée, limités à ses colonnes.',
+        project: 'Périmètre : ce projet.',
+        task: 'Périmètre : cette tâche.',
+      },
+      withTasks: 'Les tâches liées reçues sont comptées.', withoutTasks: 'Les tâches ne sont pas comptées.',
+      partial: 'Données partielles : la réponse a atteint sa limite de taille, des projets ou des tâches peuvent manquer dans cette synthèse.',
+      none: 'Aucune synthèse ne peut être faite à partir de ce qui a été reçu.',
+      facts: { progress: 'Avancement déclaré', budget: 'Budget total', end_date: 'Date de fin du projet', done: 'Tâches terminées', nextDue: 'Première échéance des tâches ouvertes', undated: 'Tâches ouvertes sans échéance' },
     },
     errors: {
       forbidden: ['Accès refusé', 'Ta session ne donne pas accès aux projets. Vérifie que tu es connecté.'],
@@ -1568,6 +1598,13 @@ function tableOf (projects, columns, label) {
     el('tbody', { role: 'rowgroup' }, ...projects.map((p) => rowOf(p, columns))))
 }
 
+/** The summary, then the projects it is about, without anything around them. */
+function withSummary (projects, node) {
+  const both = document.createDocumentFragment()
+  both.append(...summarySection({ scope: 'list', projects, tasks: data.tasks }), node)
+  return both
+}
+
 function listView () {
   const words = norm(query.trim())
   const found = sorted(data.projects.filter((p) => passes(p) && (words === '' || searchText(p).includes(words))))
@@ -1577,10 +1614,10 @@ function listView () {
   if (total === 0) return message(t.none)
   if (filters.favorites && !data.projects.some(isFavorite)) return message(t.prefs.noFavorites)
   if (found.length === 0) return message(isFiltered() ? t.noMatchFiltered : t.noMatch)
-  if (mode === 'cards') return cardsOf(found, CARD, t.title)
+  if (mode === 'cards') return withSummary(found, cardsOf(found, CARD, t.title))
   if (mode === 'calendar') return calendarView(found)
   // the columns come from every project received, so that they do not move while searching
-  return tableOf(found, COLUMNS.filter((key) => key === 'title' || data.projects.some((p) => shows(p, key))), t.title)
+  return withSummary(found, tableOf(found, COLUMNS.filter((key) => key === 'title' || data.projects.some((p) => shows(p, key))), t.title))
 }
 
 // ── The calendar of due dates ──
@@ -1773,7 +1810,9 @@ function savedView () {
   const projects = inOrder(ids)
   const body = projects.length === 0 ? message(t.suggest.nothing)
     : view.kind === 'cards' ? cardsOf(projects, view.columns.filter((key) => key !== 'title'), view.name) : tableOf(projects, view.columns, view.name)
-  return el('section', { class: 'prjsv-view', 'data-prjsv-id': shown.id, 'data-prjsv-kind': view.kind }, head, ...manageBar(), el('dl', { class: 'prjas-change prjed-new prjsv-rules' }, ...rulesOf(view)), body)
+  // a view says nothing of the tasks, and neither does its summary
+  const summary = projects.length === 0 ? [] : summarySection({ scope: 'list', projects, tasks: null }, view.columns)
+  return el('section', { class: 'prjsv-view', 'data-prjsv-id': shown.id, 'data-prjsv-kind': view.kind }, head, ...manageBar(), el('dl', { class: 'prjas-change prjed-new prjsv-rules' }, ...rulesOf(view)), ...summary, body)
 }
 
 function viewForm (asked) {
@@ -2131,7 +2170,7 @@ function detailView (project) {
   const top = isEditing('project', 'update', project.id)
     ? [editPanel()]
     : [...(actions.length ? [el('div', { class: 'prjed-bar' }, ...actions)] : []), ...(facts.length ? [el('dl', { class: 'facts' }, ...facts)] : [])]
-  const body = el('div', null, ...top, el('section', { class: 'section' }, ...tasksOf(project)), ...discussionSection('project', project), ...activitySection('project', project))
+  const body = el('div', null, ...top, ...summarySection({ scope: 'project', projects: [project], tasks: data.tasks }), el('section', { class: 'section' }, ...tasksOf(project)), ...discussionSection('project', project), ...activitySection('project', project))
   return el('div', { class: 'detail' }, body, el('dl', { class: 'info' }, ...info, identity))
 }
 
@@ -2153,7 +2192,7 @@ function taskSheet (task, project) {
     ['assignee', ...person],
     ['project', t.nav.kinds.project, titleOf(project)],
   ]
-  return sheetNode(el('dl', { class: 'facts' }, ...fields.filter(([key]) => has(task, key)).map(sheetField)), ...discussionSection('project_task', task), ...activitySection('project_task', task))
+  return sheetNode(el('dl', { class: 'facts' }, ...fields.filter(([key]) => has(task, key)).map(sheetField)), ...summarySection({ scope: 'task', projects: [project], tasks: data.tasks, taskId: task.id }), ...discussionSection('project_task', task), ...activitySection('project_task', task))
 }
 
 /** The projects received that hold this very id: another customer of the same name has its own sheet. */
@@ -2169,6 +2208,75 @@ function customerSheet (id) {
 }
 
 const sheetView = (project) => sheet.kind === 'task' ? taskSheet(taskOf(sheet.id), project) : customerSheet(sheet.id)
+
+// ── The factual summary, worked out from what was received ──
+
+/** The summary of what is shown, or null when it does not hold together. */
+function summaryOf (asked, columns) {
+  try {
+    // Narrow before computing: a hidden column must not contribute even indirectly.
+    const projects = columns === null ? asked.projects : asked.projects.map(project => pick(project, columns))
+    const result = summarizeProjects({ ...asked, projects, truncated: data.truncated })
+    return isPlain(result) && result.scope === asked.scope ? result : null
+  } catch {
+    return null
+  }
+}
+
+/** The facts present in the summary, and only them. */
+function summaryFacts (result) {
+  const words = t.summary.facts
+  const name = (value) => el('bdi', null, plain(value))
+  const health = (value) => `${t.fields.health}${t.suggest.colon}${choice(value).label}`
+  const facts = [
+    ['title', t.fields.title, name],
+    ['parentTitle', t.nav.kinds.project, name],
+    ['count', t.title, plain],
+    ['status', t.fields.status, tag],
+    ['health', t.fields.health, tag],
+    ['risk', health('at_risk'), plain],
+    ['blocked', health('blocked'), plain],
+    ['progress', words.progress, bar],
+    ['budget', result.scope === 'list' ? words.budget : t.fields.budget, () => amount(result)],
+    ['end_date', words.end_date, dateText],
+    ['due_date', t.fields.due_date, dateText],
+    ['taskCount', t.tasks, plain],
+    ['done', words.done, plain],
+    ['nextDue', words.nextDue, dateText],
+    ['undated', words.undated, plain],
+  ]
+  const isShown = (key) => Object.hasOwn(result, key) && !isBlank(result[key])
+  return facts.filter(([key]) => isShown(key)).map(([key, label, node]) => el('div', { 'data-prjsum-field': key }, el('dt', null, label), el('dd', null, node(result[key]))))
+}
+
+function summaryNodes (asked, columns) {
+  const result = summaryOf(asked, columns)
+  if (result === null) return [el('p', { class: 'muted prjsum-none' }, t.summary.none)]
+  const { scope } = asked
+  const covers = [t.summary.scopes[columns === null ? scope : 'view'], ...(scope === 'task' ? [] : [Object.hasOwn(result, 'taskCount') ? t.summary.withTasks : t.summary.withoutTasks])]
+  return [
+    el('p', { class: 'muted prjsum-local' }, t.summary.local),
+    el('p', { class: 'muted prjsum-scope' }, covers.join(' ')),
+    ...(result.partial ? [el('p', { class: 'prjsum-partial' }, t.summary.partial)] : []),
+    el('dl', { class: 'prjsum-facts' }, ...summaryFacts(result)),
+  ]
+}
+
+/** The folded summary of `{ scope, projects, tasks, taskId }`, in a list to spread: empty while something is being changed. It unfolds in place, so the focus, the history and the discussion stay as they are. */
+function summarySection (asked, columns = null) {
+  if (change !== null) return []
+  const panel = el('div', { class: 'prjsum-panel', id: 'prjsum-panel', hidden: '' })
+  const toggle = el('button', { type: 'button', class: 'plain prjsum-toggle', 'aria-expanded': 'false', 'aria-controls': 'prjsum-panel' }, t.summary.title)
+  toggle.addEventListener('click', (event) => {
+    // the second click of a double click would undo the first
+    if (event.detail > 1) return
+    const opening = panel.hidden
+    panel.replaceChildren(...(opening ? summaryNodes(asked, columns) : []))
+    panel.hidden = !opening
+    toggle.setAttribute('aria-expanded', String(opening))
+  })
+  return [el('section', { class: asked.scope === 'list' ? 'prjsum prjsum-top' : 'section prjsum', 'aria-label': t.summary.title, 'data-prjsum-scope': asked.scope }, toggle, panel)]
+}
 
 // ── The history of a project or of a task ──
 

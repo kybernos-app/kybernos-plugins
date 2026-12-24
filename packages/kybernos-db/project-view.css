@@ -845,7 +845,8 @@ h2 {
   flex-basis: 100%;
 }
 
-/* ── The history and the discussion of a project or of a task, folded until they are asked for ── */
+/* ── The summary, the history and the discussion, folded until they are asked for ── */
+.prjsum-toggle::after,
 .prjchat-toggle::after,
 .prjact-toggle::after {
   content: '';
@@ -858,10 +859,57 @@ h2 {
   transform: rotate(45deg);
 }
 
+.prjsum-toggle[aria-expanded='true']::after,
 .prjchat-toggle[aria-expanded='true']::after,
 .prjact-toggle[aria-expanded='true']::after {
   margin-top: 3px;
   transform: rotate(225deg);
+}
+
+/* over the list, the cards or the projects of a saved view */
+.prjsum-top {
+  margin-bottom: 14px;
+}
+
+.prjsum-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  max-width: 760px;
+  margin-top: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.prjsum-partial {
+  padding: 8px 11px;
+  border-left: 3px solid var(--gold);
+  border-radius: 8px;
+  background: var(--soft);
+}
+
+.prjsum-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  gap: 12px 16px;
+  margin-top: 8px;
+}
+
+.prjsum-facts > div {
+  min-width: 0;
+}
+
+.prjsum-facts dt {
+  margin-bottom: 4px;
+  color: var(--mut);
+  font-size: 12px;
+}
+
+.prjsum-facts dd {
+  font-variant-numeric: tabular-nums;
 }
 
 .prjact-panel {
@@ -1475,8 +1523,26 @@ h2 {
     font-size: 16px;
   }
 
+  .prjsum-panel,
   .prjchat-panel {
     padding: 12px;
+  }
+
+  /* one fact per line, its value beside its label */
+  .prjsum-facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .prjsum-facts > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+  }
+
+  .prjsum-facts dt {
+    margin: 0;
   }
 
   .prjchat-list {

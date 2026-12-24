@@ -15,7 +15,7 @@ for (const enabled of [false, true]) test(`Project through Gate: exact signed GE
     return (path = route) => fetch(lab.origin + path, { headers: { cookie, 'x-kybernos-person': 'untrusted' } })
   }
   const read = await login('reader')
-  for (const [path, type] of [['/projects', 'text/html'], ['/project-view.css', 'text/css'], ['/project-view.mjs', 'text/javascript']]) {
+  for (const [path, type] of [['/projects', 'text/html'], ['/project-view.css', 'text/css'], ['/project-view.mjs', 'text/javascript'], ['/project-core/project-summary.mjs', 'text/javascript']]) {
     const asset = await read(path)
     assert.equal(asset.status, 200)
     assert.equal(asset.headers.get('content-type').split(';')[0], type)

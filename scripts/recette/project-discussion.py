@@ -75,6 +75,13 @@ def run(browser, proc, width, theme, output):
     p.wait_for_selector(INPUT)
     assert all(name in p.inner_text(AUDIENCE) for name in ['Lina Martin', 'Sam Noël'])
     p.fill(INPUT, 'Draft')
+    p.click('.prjact-toggle')
+    p.wait_for_selector('.prjact-event')
+    p.click('.prjsum-toggle')
+    assert 'Draft' not in p.inner_text('.prjsum-panel') and 'Lina Martin' not in p.inner_text('.prjsum-panel')
+    assert p.input_value(INPUT) == 'Draft' and p.locator('.prjact-event').count() == 20
+    p.click('.prjsum-toggle'); p.click('.prjact-toggle')
+    p.focus(INPUT)
     p.keyboard.press('Enter')
     p.keyboard.press('Escape')
     p.locator('#back, .prjnav-task, .prjed-open, #refresh, .prjpf-star').evaluate_all('nodes => nodes.forEach(n => n.click())')

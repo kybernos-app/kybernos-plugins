@@ -178,7 +178,7 @@ const handlerFor = (route) => async (req, res) => {
 
 // Static shell only. The data endpoint separately authenticates the person on every read.
 export function projectViewRoutes (enabled) {
-  const core = ['rules', 'types', 'text', 'dates'].map(name => [`/project-core/${name}.mjs`, `core/${name}.mjs`, 'text/javascript'])
+  const core = ['rules', 'types', 'text', 'dates', 'project-summary'].map(name => [`/project-core/${name}.mjs`, `core/${name}.mjs`, 'text/javascript'])
   return [['/projects', 'project-view.html', 'text/html'], ['/project-view.css', 'project-view.css', 'text/css'], ['/project-view.mjs', 'project-view.mjs', 'text/javascript'], ...core].map(([path, file, type]) => ({
     kind: 'exact', path,
     handler (req, res) {
