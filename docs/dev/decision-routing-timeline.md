@@ -4,6 +4,16 @@ Worktree snapshot, not a native Timeline update. Base: `dev` at `a62bed3a`. Acti
 
 Key: 🧭 Lead · ⚡ Subagent · 🧩 Agent Team · 🛰️ External reviewer · 🔬 Independent check
 
+## Updated objective | In progress
+
+Make Kaby's Decision Model turn each request into an executable plan, with Auto Mode both on and off. Select the work profile, permitted tools and skills, orchestrator, executors, delegation boundaries, planning steps and execution location (Home, Hybrid or Cloud). Execute authorized steps, not just recommendations. Preserve explicit model, effort, worker, team and location choices; never expand permissions, privacy limits or spending authority.
+
+Use the existing Thinking label to distinguish plans from verified actions, without adding UI or disclosing private reasoning. Create or reuse the native Timeline for multi-step work and keep each task linked to its executor, worktree, revision, evidence and blockers. Delegate complex reviews to Opus 5.6 via Claude Max within the user's authorization.
+
+**Next checkpoint:** validate the Thinking changes from `60852ebb` and `9a2ddc2d` in an isolated live conversation before integration.
+
+**Completion rule:** close only after all four gates below have evidence. Include a real delegated task, an authorized skill invocation, a manual override, a denied action with no side effect, and a Timeline update. Record simulated results separately; a missing authorization or an unverified execution path remains open.
+
 ## Integrated in dev
 
 ### 🧭 Lead — 6 work profiles available outside Auto Mode · decision-strategy
