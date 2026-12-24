@@ -15,12 +15,15 @@ const officeFormats = [
   ['docx', /\b(docx|(?:microsoft|ms|documents?|fichiers?|format|in|en) word|word (?:documents?|files?|format))\b/],
   ['pdf', /\bpdf\b/],
   ['office', /\b(powerpoint|pptx)\b/]
-]
+].map(([name, pattern]) => [name, pattern, new RegExp(
+  String.raw`\b(?:instead of|rather than|not|without|no|au lieu (?:de|du|des)|plutot que|pas|sans|ni)\s+(?:(?:a|an|the|un|une|le|la|de|du|des)\s+)?${pattern.source}`
+)])
 
 export function workProfile (sig, text) {
   const t = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
   if (/^(what (is|are)|how (does|do)|why|c'est quoi|qu'est.ce|quelle est la definition|comment fonctionne|pourquoi)\b/.test(t) && t.length < 120) return null
-  if (sig.style === 'direct' && !/\b(ajoute|add|automatise|automate|surveille|analyse|analyze|build|developpe)\b/.test(t)) return null
+  const conversion = /^(?:convert|convertis|convertir)\b/.test(t) && officeFormats.filter(([, pattern]) => pattern.test(t)).length >= 2
+  if (sig.style === 'direct' && !conversion && !/\b(ajoute|add|automatise|automate|surveille|analyse|analyze|build|developpe)\b/.test(t)) return null
   if (/\b(automatis\w*|automat\w*|chaque (jour|matin|semaine|lundi)|every (day|week|monday)|cron)\b/.test(t)) return 'automation'
   if (/\b(kybernos|dsh|cordis)\b/.test(t) && /\b(plugin|extension|module|feature|fonctionnalite|bundle)\b/.test(t)) return 'creator'
   if (['image', 'video'].includes(sig.field)) return 'media'
@@ -45,7 +48,7 @@ function requestedSkills (profile, text) {
   const picks = []
   if (profile === 'creator') picks.push('feature-plugin-dsh', 'dsh-doc')
   if (profile === 'office') {
-    for (const [name, pattern] of officeFormats) if (pattern.test(t)) picks.push(name)
+    for (const [name, pattern, excluded] of officeFormats) if (pattern.test(t) && !excluded.test(t)) picks.push(name)
   }
   if (profile === 'development' && /\b(playwright|webapp testing)\b/.test(t)) picks.push('webapp-testing')
   return picks
