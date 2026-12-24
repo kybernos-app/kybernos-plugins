@@ -107,6 +107,10 @@ This is **not** the two-user experiment below or the disposable mission pool. Ke
 * The existing single-user image service is not the team supervisor. Do not start it alongside the team runtimes. `member_supervisor.linux_team` requires pre-seeded, disjoint private profiles and work directories on the two verified volumes, a local image digest, an authorized three-member roster, distinct session bindings supplied by an approved integration, a trusted Gate factory and a private relay directory. The loopback Gate is a fixture, not a deployed service. Never copy an operator profile or give member containers the machine token or Docker socket.
 * Before accepting the guest, verify actual mounts and namespace changes, three independent browser histories and SSH sessions before and after a restart, selective retirement without SSH traffic, and removal of detached shell descendants. Check inventory for unacknowledged creates. On failure, stop admission and preserve the persistent volumes; do not retry on a different host. Enrollment, durable revocation, provider accounting and recovery still require independent evidence.
 
+Only the designated dev workspace is reserved for named, team-wide creation. The pin must be in effect before any private machine exists. It does not migrate or retire machines already attached to a provider. The reservation does not apply to ordinary unpinned plans.
+
+`member_seed.seed(members)` is a separate, one-time root operation for an authorized, offline guest, **never** a boot hook. The operator must ensure exclusive access, no member containers, no single-user service and no applications disk writer. Both volumes must be empty (even `lost+found` or `.applications.img` causes refusal). Never clear an existing volume to satisfy the check. It creates private directories only, not sessions, configuration or credentials. After interruption preserve both volumes for inspection; do not retry assignment. On restart use `prepared` with the original UUID/UID mapping, not `seed`.
+
 Offline checks from the plugin checkout (synthetic identities, local sockets, no Docker daemon):
 
 ```sh
