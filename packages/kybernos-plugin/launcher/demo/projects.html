@@ -4161,6 +4161,8 @@
         .map(([label, action]) => `<button class="plain" onclick="${action}">${esc(label)} ${ico('x')}</button>`)
         .join('')
     }
+    // Numbers each request, so that a cancellation can only reach its own.
+    let viewCalls = 0
     // Drafts stay separate from the current view until an explicit action.
     function askView() {
       panel = ''
@@ -4177,10 +4179,17 @@
         <small>Le modèle reçoit ta consigne et le nom de la table, pas les fiches.</small></div>
         <p role="status" id="ai-status"></p><button class="plain" id="ai-local" hidden>Essayer les règles locales</button><div id="ai-preview"></div>`
       document.body.append(d)
-      let channel, timer, draft, source = cp(v)
-      const discard = () => { clearTimeout(timer); channel?.close(); channel = null }
+      let channel, call, timer, draft, source = cp(v)
+      // The host ignores the number of a call that is already over.
+      const discard = () => {
+        clearTimeout(timer)
+        if (!channel) return
+        channel.close(); channel = null
+        parent.postMessage({ kbViewCancel: call }, '*')
+      }
       d.onclose = () => { discard(); d.remove() }
-      ui('close').onclick = () => d.close()
+      // The close event comes later: cancel now, before any new request.
+      ui('close').onclick = () => { discard(); d.close() }
       const clear = () => { ui('editor').hidden = false; ui('preview').replaceChildren(); ui('status').textContent = ''; ui('local').hidden = true }
       ui('text').oninput = clear
       ui('example').onclick = () => { clear(); ui('text').value = example; ui('text').focus() }
@@ -4236,6 +4245,7 @@
         clear()
         const { port1, port2 } = new MessageChannel()
         channel = port1
+        call = ++viewCalls
         const busy = on => { for (const id of ['text', 'example', 'ask', 'local']) ui(id).disabled = on }
         busy(true); ui('status').textContent = local ? 'Lecture locale…' : 'Kaby prépare la vue…'
         const finish = result => {
@@ -4250,7 +4260,7 @@
         }
         timer = setTimeout(() => finish(null), 32000)
         port1.onmessage = e => finish(e.data)
-        parent.postMessage({ kbView: true, table, text, local }, '*', [port2])
+        parent.postMessage({ kbView: true, table, text, local, call }, '*', [port2])
       }
       ui('ask').onclick = () => request(false)
       ui('local').onclick = () => request(true)
