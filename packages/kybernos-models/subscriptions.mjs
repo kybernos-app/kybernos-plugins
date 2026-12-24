@@ -3,7 +3,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildAgyPrompt, buildCheckpoint } from './agy-context.mjs'
-import { claudeTurn } from './claude-tools.mjs'
+import { agyTurn, claudeTurn } from './claude-tools.mjs'
 import { claudeRoutes } from './claude-catalog.mjs'
 import { buildTitle } from './claude-title.mjs'
 
@@ -72,7 +72,7 @@ export function subscriptions ({ dir, status, run, agySupported, getAttachments 
       }
       const title = provider === 'claude-local' && options.purpose === 'session-title'
       const { prompt, toolProtocol, token, parse, direct } = title ? buildTitle(options) : compact ? buildCheckpoint(options) : provider === 'claude-local'
-        ? await claudeTurn(options, getAttachments()) : { prompt: await buildAgyPrompt(options, getAttachments()) }
+        ? await claudeTurn(options, getAttachments()) : provider === 'agy-local' ? await agyTurn(options, getAttachments()) : { prompt: await buildAgyPrompt(options, getAttachments()) }
       const route = resolve(provider, model)
       const effort = options.reasoningEffort ?? route.reasoning?.defaultEffort
       if (provider === 'claude-local' && effort !== undefined && !route.reasoning?.efforts.some(x => x.id === effort)) throw new Error('Disabled Claude effort.')

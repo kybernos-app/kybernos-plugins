@@ -287,7 +287,7 @@ export async function buildAgyPrompt (options, attachments, resolved = false, de
   const index = messages.findLastIndex(m => m.role === 'assistant' || m.role === 'tool' || (m.role === 'user' &&
     m.source?.kind !== 'notice' && !['instructions', 'snapshot', 'catalog', 'notice'].includes(m.source?.form)))
   const current = messages[index]
-  const parentTask = delegated && provider === 'claude-local' && current?.source?.kind === 'agent-message' && current.source.form === 'relay' && current.source.senderSessionId
+  const parentTask = delegated && current?.source?.kind === 'agent-message' && current.source.form === 'relay' && current.source.senderSessionId
   if (current?.role !== 'user' || (current.source?.kind !== 'user' && !parentTask)) throw new Error('A direct user message is required.')
   const prompt = []
   let count = 0, images = 0, bytes = 0, chars = 0
@@ -318,10 +318,12 @@ export async function buildAgyPrompt (options, attachments, resolved = false, de
   }
   signal?.throwIfAborted()
   if (!prompt.length) throw new Error('The message is empty.')
-  const currentBytes = provider === 'claude-local'
+  // A resolved request comes from the tool loop: it gets the long history, whatever the client.
+  const long = provider === 'claude-local' || resolved
+  const currentBytes = long
     ? prompt.reduce((sum, b) => sum + (b.type === 'text' ? Buffer.byteLength(b.text) : 0), 0)
     : 0
-  const prior = provider === 'claude-local'
+  const prior = long
     ? claudeHistory(messages, index, claudeHistoryLimit, Math.min(claudeHistoryLimit, claudeWireLimit - currentBytes))
     : history(messages, index)
   if (prior) prompt.unshift({ type: 'text', text: prior })

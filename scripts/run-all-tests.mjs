@@ -118,7 +118,10 @@ export function runOne (job, timeoutMs, temp) {
     const started = Date.now()
     let text = ''
     const args = job.args[0] === '--test' ? ['--test', '--test-concurrency=1', ...job.args.slice(1)] : job.args
-    const child = spawn(process.execPath, args, { cwd: job.cwd, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, FORCE_COLOR: '0', ...(temp ? { TMPDIR: temp, TMP: temp, TEMP: temp } : {}) } })
+    const env = { ...process.env, FORCE_COLOR: '0', ...(temp ? { TMPDIR: temp, TMP: temp, TEMP: temp } : {}) }
+    // A nested `node --test` otherwise skips the suite and can report a false green.
+    delete env.NODE_TEST_CONTEXT
+    const child = spawn(process.execPath, args, { cwd: job.cwd, stdio: ['ignore', 'pipe', 'pipe'], env })
     const keep = (b) => { text += b.toString('utf8'); if (text.length > 400000) text = text.slice(-200000) }
     child.stdout.on('data', keep)
     child.stderr.on('data', keep)
@@ -160,7 +163,7 @@ export async function runAll ({ root = REPO, jobs = defaultJobs(), timeoutMs = 2
       const r = hit ? { ok: true, code: 0, ms: 0, tail: hit.tail || [], skips: hit.skips || [], cached: true } : await run(job)
       if (hit) cached += 1
       results.set(job.rel, r)
-      onDone(job, r)
+      onDone(job, r, results.size, list.length)
     }
   }
   await Promise.all(Array.from({ length: Math.max(1, jobs) }, worker))
@@ -203,9 +206,16 @@ if (isMain) {
   const requested = Number(arg('jobs', String(defaultJobs())))
   const res = await withCapacity(!only || requested > 1, requested, jobs => {
     process.env.KB_TEST_OWNER = String(process.pid)
+    let nextNotice = Date.now() + 30000
     return runAll({
       jobs, timeoutMs: Number(arg('timeout', '240')) * 1000, only, cache: !flag('no-cache'),
-      onDone: (job, r) => { if (verbose) console.log((r.ok ? '  ✓ ' : '  ✗ ') + job.rel + '  (' + (r.ms / 1000).toFixed(1) + ' s)') }
+      onDone: (job, r, done, total) => {
+        if (verbose) console.log((r.ok ? '  ✓ ' : '  ✗ ') + job.rel + '  (' + (r.ms / 1000).toFixed(1) + ' s)')
+        else if (Date.now() >= nextNotice) {
+          console.error(`[tests] progress ${done}/${total} files checked; final verdict pending`)
+          nextNotice = Date.now() + 30000
+        }
+      }
     })
   })
   console.log('\n' + res.total + ' test files in ' + res.seconds + ' s: ' + (res.total - res.red.length) + ' green, ' + res.red.length + ' RED' + (res.flaky.length > 0 ? ', ' + res.flaky.length + ' flaky (red in the parallel run, green alone)' : '') + (res.cached > 0 ? ', ' + res.cached + ' replayed from cache (same tree, --no-cache to force)' : ''))

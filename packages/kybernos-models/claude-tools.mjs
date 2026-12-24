@@ -112,7 +112,7 @@ function renderResults (results, budget) {
   return JSON.stringify(rows)
 }
 
-const historyProviders = new Set(['claude-local', 'openai-codex'])
+const historyProviders = new Set(['agy-local', 'claude-local', 'openai-codex'])
 const recentFileLimit = 6
 
 // Only a safe relative workspace path from an allowed read/write/edit call
@@ -167,7 +167,7 @@ function referencedCodexPaths (message, paths) {
 function recentFiles (messages, start, sessionId) {
   const found = []
   const seen = new Set()
-  const counts = { 'claude-local': 0, 'openai-codex': 0 }
+  const counts = { 'agy-local': 0, 'claude-local': 0, 'openai-codex': 0 }
   const floor = Math.max(0, start - 60)
   let i = start - 1
   while (i >= floor) {
@@ -222,6 +222,24 @@ function recentFiles (messages, start, sessionId) {
     if (!files.includes(path)) files.push(path)
   }
   return files.slice(0, recentFileLimit)
+}
+
+// Antigravity runs the same DSH loop as Claude, without the older [edit] and [write] actions.
+// Outside that loop (no tools offered) it stays a plain chat.
+export async function agyTurn (options, store) {
+  const raw = originalOptions(options)
+  if (raw.provider !== 'agy-local' || !raw.sessionId || raw.purpose !== undefined || !options.tools?.length || !isHarness(raw)) {
+    return { prompt: await buildAgyPrompt(options, store) }
+  }
+  const start = raw.messages.findLastIndex(m => m.role === 'user' && m.source?.kind === 'user')
+  if (start >= 0) {
+    const paths = options.tools.some(t => t.name === 'read') ? recentFiles(raw.messages, start, raw.sessionId) : []
+    return harnessTurn(raw, options.tools, store, start, paths)
+  }
+  const relay = raw.messages.findLastIndex(m => m.role === 'user' && m.source?.kind === 'agent-message' &&
+    m.source.form === 'relay' && typeof m.source.senderSessionId === 'string' && m.source.senderSessionId && m.source.senderSessionId !== raw.sessionId)
+  if (relay < 0) throw new Error('A direct user message is required.')
+  return harnessTurn(raw, options.tools, store, relay, [], true)
 }
 
 export async function claudeTurn (options, store) {
