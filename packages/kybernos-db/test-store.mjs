@@ -293,6 +293,14 @@ ok('raw SQL from another connection is journaled, stamped and read back by the e
   h.exec(`UPDATE r_task SET deleted_at = NULL WHERE id = '${id}'`)
   assert.deepEqual([db.get('task', id).rev, db.get('task', id).deleted, db.list('task').length], [4, null, 1])
 
+  const pending = () => h.prepare('SELECT count(*) AS n FROM ops WHERE id IS NULL').get().n
+  assert.equal(pending(), 4)
+  const events = db.recordActivity('task', id, ['title'])
+  assert.deepEqual(events.map(({ at, ...rest }) => rest), [
+    { kind: 'restore', fields: [] }, { kind: 'delete', fields: [] },
+    { kind: 'update', fields: ['title'] }, { kind: 'create', fields: [] },
+  ])
+  assert.equal(pending(), 4, 'activity does not seal SQL operations')
   const ops = db.journal()
   assert.deepEqual(ops.map((o) => o.kind), ['create', 'update', 'delete', 'restore'])
   assert.ok(ops.every((o) => o.source === 'sql' && isUlid(o.id) && o.by === 'sql'))

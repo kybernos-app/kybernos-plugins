@@ -79,6 +79,12 @@ Task details and the customer overview are local projections of the last success
 
 Run `python3 scripts/recette/project-calendar.py` for homonyms, hidden dates, keyboard return, pending edits and revoked access, and `python3 scripts/recette/project-views.py` for the return to a saved view. Neither script needs an external model.
 
+## Record activity
+
+Optional `projectRead.activity` requires `space`, `isPublished` and a synchronous `lookupGrant` returning exactly `{db,space,id,kind,role,status:'active',activity:true}` matching the independent read policy on a local database. Only enable this for stable, never reused identifiers and people allowed to see the history of currently readable records, including before a relationship changed. This is not a security audit or an atomic lock on external policy changes.
+
+With `activity:true`, opening history sends `POST /kybernos-db/project-activity` with `{action:'read',object,id}` for a project or project_task. The service rereads the authorized projection. It returns up to 20 events in reverse journal order, with time, kind and only currently visible field keys for updates. Hidden-only updates do not count toward the limit or `more`. No identities, values or journal sequence numbers are returned. The store does not seal pending SQL entries. Test with `python3 scripts/recette/project-activity.py`.
+
 ## Personal favorites and opening view
 
 Optional `projectRead.preferences` needs `space`, `isPublished`, `lookupGrant` and `store`. Use `projectPreferenceStore(sql)` from `modules/project-preferences.mjs` with a dedicated synchronous SQLite connection under host control. Keep the file private, outside business snapshots, published data and served directories. The host owns permissions, retention, backups and closing the connection. Do not reuse person identifiers. No store or grant is inferred. An exact synchronous grant `{db,space,id,kind,role,status:'active',preferences:true}` must match the independent read policy. This gives no right to change business data, edit shared views or invoke AI. A reader can opt into a personal preference without a business write grant.

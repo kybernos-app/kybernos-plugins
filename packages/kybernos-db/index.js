@@ -42,6 +42,7 @@ import { makeProjectAssign } from './modules/project-assign.mjs'
 import { makeProjectEdit } from './modules/project-edit.mjs'
 import { projectViewSession } from './modules/project-views.mjs'
 import { projectPreferences } from './modules/project-preferences.mjs'
+import { projectActivity } from './modules/project-activity.mjs'
 import { projectGrants } from './modules/project-grants.mjs'
 import { isUlid } from './core/index.mjs'
 import { seedSkills } from './seed-skills.mjs'
@@ -360,6 +361,7 @@ export function apply (ctx, options = {}) {
           mountChange('assignment', makeProjectAssign, ['lookupMember', 'listPeople'])
           mountChange('edit', makeProjectEdit, [])
           mountChange('views', projectViewSession, ['propose'])
+          mountChange('activity', projectActivity, [])
           const store = options.projectRead.preferences?.store
           if (typeof store?.load === 'function' && typeof store?.replace === 'function') mountChange('preferences', projectPreferences, [])
           if (options.projectRead.view === true) {

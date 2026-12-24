@@ -128,6 +128,7 @@ def run(browser, proc, width, theme, zone, today, output):
             p.get_by_text('Atelier Horizon', exact=True).first.click()
             assert 'Validation <test>' in p.inner_text('.related') and '2028' not in p.inner_text('.related')
             assert not p.locator('.prjnav-customer').count() and 'Maison Alba' not in p.content()
+            assert not p.locator('.prjact-toggle').count()
             p.locator('.prjnav-task').filter(has_text='Validation <test>').click()
             assert 'Validation <test>' in p.inner_text('body') and not p.locator('test').count()
             assert '2028' not in p.inner_text('.prjnav-detail') and not p.locator('.prjed-open').count()

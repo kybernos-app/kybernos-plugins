@@ -9,6 +9,7 @@
 // When it comes with `management`, the person may also rename it, duplicate it, or pin it in the shared bar of Tables, previewed then confirmed the same way. It is never deleted here, and never becomes the default.
 // With `preferences`, the person may mark projects as favorites and choose what the page shows first, for themselves only (POST /kybernos-db/project-preferences). Such a choice is saved at once, without a preview: it changes no project and no view.
 // The calendar places the tasks of the projects listed on their due date, a civil day that no time zone moves. It is offered only when that field was received, and never uses the dates of a project.
+// With `activity`, an open project and the sheet of a task offer their history, read only when the person unfolds it (POST /kybernos-db/project-activity). It names the fields that changed, never their values nor who changed them, and is forgotten as soon as anything else happens on the page.
 // From an open project, a task and a customer whose name the person may see open as read-only sheets, made only of what was already received. The way back lives in memory, never in the address, and is forgotten at each reading.
 //
 // A field absent from a record is a field the person may not see or that has no value: its label is not shown either. No total and no cost is computed, and no currency is assumed.
@@ -21,6 +22,7 @@ const ASSIGN_ENDPOINT = '/kybernos-db/project-assignment'
 const EDIT_ENDPOINT = '/kybernos-db/project-edit'
 const VIEW_ENDPOINT = '/kybernos-db/project-views'
 const PREFERENCES_ENDPOINT = '/kybernos-db/project-preferences'
+const ACTIVITY_ENDPOINT = '/kybernos-db/project-activity'
 const TIMEOUT_MS = 20000
 /** Kaby has to think before a view can be previewed. The person can stop it at any time. */
 const SUGGEST_TIMEOUT_MS = 35000
@@ -67,6 +69,9 @@ const MAX_REQUEST = 700
 const MAX_VIEW_NAME = 60
 /** The refusals that another name may solve: they bring the form back, with what was typed. */
 const NAME_ERRORS = ['name-taken', 'unchanged', 'invalid-view']
+const EVENT_KINDS = ['create', 'update', 'delete', 'restore']
+/** The most events a history may hold. */
+const MAX_EVENTS = 20
 
 const TEXT = {
   en: {
@@ -212,6 +217,15 @@ const TEXT = {
       projects: 'Linked projects',
       partial: 'The answer is incomplete: other projects of this customer may be missing.',
       held: 'Finish or cancel the change under way before opening another page.',
+    },
+    activity: {
+      title: 'History', loading: 'Loading the history…', count: (n) => `${n} ${n === 1 ? 'change' : 'changes'} shown.`,
+      kinds: { create: 'Created', update: 'Updated', delete: 'Deleted', restore: 'Restored' }, fields: 'Fields',
+      none: 'The history has no change to show.',
+      more: 'Only the latest changes are shown: there are older ones.',
+      failed: 'The history could not be read. Refresh the page, then try again.',
+      forbidden: ['History not available', 'Your session does not allow it. The page was read again.'],
+      held: 'Finish or cancel the change under way before opening the history.',
     },
     errors: {
       forbidden: ['Access denied', 'Your session does not give access to projects. Check that you are signed in.'],
@@ -360,6 +374,15 @@ const TEXT = {
       partial: 'La réponse est incomplète : d’autres projets de ce client peuvent manquer.',
       held: 'Termine ou annule le changement en cours avant d’ouvrir une autre fiche.',
     },
+    activity: {
+      title: 'Historique', loading: 'Chargement de l’historique…', count: (n) => `${n} ${n < 2 ? 'changement affiché' : 'changements affichés'}.`,
+      kinds: { create: 'Création', update: 'Modification', delete: 'Suppression', restore: 'Restauration' }, fields: 'Champs',
+      none: 'L’historique n’a aucun changement à montrer.',
+      more: 'Seuls les derniers changements sont affichés : il y en a de plus anciens.',
+      failed: 'L’historique n’a pas pu être lu. Actualise la page, puis réessaie.',
+      forbidden: ['Historique non disponible', 'Ta session ne le permet pas. La page a été relue.'],
+      held: 'Termine ou annule le changement en cours avant d’ouvrir l’historique.',
+    },
     errors: {
       forbidden: ['Accès refusé', 'Ta session ne donne pas accès aux projets. Vérifie que tu es connecté.'],
       unavailable: ['Projets indisponibles', 'La base des projets n’est pas disponible pour le moment.'],
@@ -394,6 +417,8 @@ const t = TEXT[lang]
 const numbers = new Intl.NumberFormat(locale, { maximumSignificantDigits: 17 })
 const percents = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 })
 const dates = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+/** A moment, unlike a due date: shown in the time zone of the person. */
+const moments = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
 const calendarFormat = (options) => new Intl.DateTimeFormat(locale, { ...options, calendar: 'gregory', timeZone: 'UTC' })
 const monthNames = calendarFormat({ month: 'long' })
 const dayNames = calendarFormat({ weekday: 'long', day: 'numeric', month: 'long' })
@@ -407,7 +432,7 @@ const ui = Object.fromEntries(['back', 'back-label', 'title', 'count', 'refresh'
 
 /** 'idle' (page left), 'loading', 'ready', or the name of a refusal in `t.errors`. */
 let phase = 'idle'
-/** `{ projects, tasks, truncated, published, assignments, edits, customers, hints, views, preferences }` while `phase` is 'ready', else null. `assignments` is null when nobody can be assigned, `customers` when no customer can be chosen, `views` when no view can be asked for nor opened, `preferences` when the person has none to set, each of `hints` when its form has no rule, and the lists of `edits` are empty when nothing can be edited. */
+/** `{ projects, tasks, truncated, published, assignments, edits, customers, hints, views, preferences, activity }` while `phase` is 'ready', else null. `activity` says whether a history can be asked for. `assignments` is null when nobody can be assigned, `customers` when no customer can be chosen, `views` when no view can be asked for nor opened, `preferences` when the person has none to set, each of `hints` when its form has no rule, and the lists of `edits` are empty when nothing can be edited. */
 let data = null
 /** The saved view that is open, `{ id, view, ids, management }`, or null for all the projects. It only goes with the `data` it was opened on. `management` is null when the person cannot manage it. */
 let shown = null
@@ -430,6 +455,8 @@ let filters = noFilters()
 let started = false
 /** The preference being saved, as it was asked for, or null. There is one at a time, and never together with a `change`. */
 let saving = null
+/** The history unfolded, `{ object, record, controller }`, or null. It has its own controller, and never goes together with a `change` nor with `saving`. */
+let unfolded = null
 /** The number of the latest request: an answer that carries another one is too late, and ignored. */
 let ticket = 0
 let controller = null
@@ -502,9 +529,9 @@ function acceptPreferences (value) {
 }
 
 /** The answer cut down to what the page knows, or null when it does not have the expected shape: a wrong answer is never shown in part. */
-function accept ({ projects, tasks, truncated, published, assignments, edits, customers, hints, viewSuggestions, savedViews, preferences }) {
+function accept ({ projects, tasks, truncated, published, assignments, edits, customers, hints, viewSuggestions, savedViews, preferences, activity }) {
   if (!isRows(projects) || !(tasks === null || isRows(tasks)) || typeof truncated !== 'boolean' || typeof published !== 'boolean') return null
-  return { projects: projects.map((p) => pick(p, PROJECT_KEYS)), tasks: tasks && tasks.map((r) => pick(r, TASK_KEYS)), truncated, published, assignments: acceptAssignments(assignments), edits: acceptEdits(edits), customers: acceptCustomers(customers), hints: acceptHints(hints), views: acceptViews(viewSuggestions, savedViews), preferences: acceptPreferences(preferences) }
+  return { projects: projects.map((p) => pick(p, PROJECT_KEYS)), tasks: tasks && tasks.map((r) => pick(r, TASK_KEYS)), truncated, published, assignments: acceptAssignments(assignments), edits: acceptEdits(edits), customers: acceptCustomers(customers), hints: acceptHints(hints), views: acceptViews(viewSuggestions, savedViews), preferences: acceptPreferences(preferences), activity: activity === true }
 }
 
 /** A view and its projects, `{ view, ids }`, or null when anything in it could not be shown exactly as the server means it. */
@@ -2053,7 +2080,7 @@ function detailView (project) {
   const top = isEditing('project', 'update', project.id)
     ? [editPanel()]
     : [...(actions.length ? [el('div', { class: 'prjed-bar' }, ...actions)] : []), ...(facts.length ? [el('dl', { class: 'facts' }, ...facts)] : [])]
-  const body = el('div', null, ...top, el('section', { class: 'section' }, ...tasksOf(project)))
+  const body = el('div', null, ...top, el('section', { class: 'section' }, ...tasksOf(project)), ...activitySection('project', project))
   return el('div', { class: 'detail' }, body, el('dl', { class: 'info' }, ...info, identity))
 }
 
@@ -2075,7 +2102,7 @@ function taskSheet (task, project) {
     ['assignee', ...person],
     ['project', t.nav.kinds.project, titleOf(project)],
   ]
-  return sheetNode(el('dl', { class: 'facts' }, ...fields.filter(([key]) => has(task, key)).map(sheetField)))
+  return sheetNode(el('dl', { class: 'facts' }, ...fields.filter(([key]) => has(task, key)).map(sheetField)), ...activitySection('project_task', task))
 }
 
 /** The projects received that hold this very id: another customer of the same name has its own sheet. */
@@ -2092,9 +2119,108 @@ function customerSheet (id) {
 
 const sheetView = (project) => sheet.kind === 'task' ? taskSheet(taskOf(sheet.id), project) : customerSheet(sheet.id)
 
+// ── The history of a project or of a task ──
+
+/** Folds the history and gives up its request: an answer that still comes is ignored. */
+function leaveActivity () {
+  unfolded?.controller.abort()
+  unfolded = null
+}
+
+/** A moment exactly as toISOString writes it: UTC, with its milliseconds. */
+function isMoment (value) {
+  if (typeof value !== 'string') return false
+  const date = new Date(value)
+  return !Number.isNaN(date.getTime()) && date.toISOString() === value
+}
+
+/** The history, `{ events, more }`, or null when it is not exactly the one of this record, or names a field that was not received with it. */
+function acceptActivity ({ object, id, events, more }, asked) {
+  if (object !== asked.object || id !== asked.record.id || typeof more !== 'boolean' || !Array.isArray(events) || events.length > MAX_EVENTS) return null
+  const isField = (key) => typeof key === 'string' && has(asked.record, key)
+  // only an update names fields, and it always does
+  const isEvent = (event) => isPlain(event) && EVENT_KINDS.includes(event.kind) && isMoment(event.at) && Array.isArray(event.fields) &&
+    (event.fields.length > 0) === (event.kind === 'update') && event.fields.every(isField) && new Set(event.fields).size === event.fields.length
+  return events.every(isEvent) ? { events: events.map(({ kind, at, fields }) => ({ kind, at, fields })), more } : null
+}
+
+/** One reading of a history: `{ events, more }` or `{ error }`. */
+async function readActivity (asked) {
+  const timer = setTimeout(() => asked.controller.abort(), TIMEOUT_MS)
+  try {
+    const response = await send(ACTIVITY_ENDPOINT, { action: 'read', object: asked.object, id: asked.record.id }, { signal: asked.controller.signal })
+    let body = null
+    try { body = await response.json() } catch { /* no JSON: the status decides */ }
+    if (!response.ok || body?.ok !== true) return { error: errorOf(response, body) || 'failed' }
+    return acceptActivity(body, asked) ?? { error: 'failed' }
+  } catch {
+    return { error: 'failed' }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+const activityLabel = (key) => t.assign.fields[key] ?? t.nav.kinds[key] ?? t.fields[key]
+
+function eventNode ({ kind, at, fields }) {
+  const names = fields.length === 0 ? [] : [el('small', { class: 'prjact-fields' }, `${t.activity.fields}${t.suggest.colon}${fields.map(activityLabel).join(', ')}`)]
+  return el('li', { class: 'prjact-event', 'data-prjact-kind': kind }, el('b', { class: 'prjact-kind' }, t.activity.kinds[kind]), el('time', { class: 'prjact-time', datetime: at }, moments.format(new Date(at))), ...names)
+}
+
+/** The events in the order received, the latest first. */
+function activityNodes ({ events, more }) {
+  return [
+    events.length === 0 ? el('p', { class: 'muted prjact-empty' }, t.activity.none) : el('ul', { class: 'prjact-list', role: 'list', 'aria-label': t.activity.title }, ...events.map(eventNode)),
+    ...(more ? [el('p', { class: 'muted prjact-more' }, t.activity.more)] : []),
+  ]
+}
+
+/** Folds or unfolds the history in place: the page is not drawn again, so the focus stays on the button. */
+async function toggleActivity (object, record, toggle, panel) {
+  const show = (said, ...children) => {
+    toggle.setAttribute('aria-expanded', String(unfolded !== null))
+    panel.hidden = unfolded === null
+    panel.replaceChildren(...children)
+    ui.live.textContent = said
+  }
+  if (unfolded !== null) {
+    leaveActivity()
+    return show('')
+  }
+  if (isLinkHeld()) {
+    ui.live.textContent = t.activity.held
+    return
+  }
+  const asked = { object, record, controller: new AbortController() }
+  unfolded = asked
+  show(t.activity.loading, el('p', { class: 'muted prjact-loading' }, t.activity.loading))
+  const answer = await readActivity(asked)
+  if (asked !== unfolded) return
+  // the access was withdrawn since the projects were read
+  if (answer.error === 'forbidden') return reread(['red', t.activity.forbidden], shown?.id ?? null)
+  if (answer.error) return show(t.activity.failed, el('p', { class: 'prjact-error' }, t.activity.failed))
+  const said = [answer.events.length === 0 ? t.activity.none : t.activity.count(answer.events.length), ...(answer.more ? [t.activity.more] : [])]
+  show(said.join(' '), ...activityNodes(answer))
+}
+
+/** The folded history of a record, in a list to spread: empty when the server offers none. */
+function activitySection (object, record) {
+  if (!data.activity) return []
+  const panel = el('div', { class: 'prjact-panel', id: 'prjact-panel', hidden: '' })
+  const toggle = el('button', { type: 'button', class: 'plain prjact-toggle', 'aria-expanded': 'false', 'aria-controls': 'prjact-panel', 'aria-disabled': String(isLinkHeld()) }, t.activity.title)
+  toggle.addEventListener('click', (event) => {
+    // the second click of a double click would undo the first
+    if (event.detail > 1) return
+    toggleActivity(object, record, toggle, panel)
+  })
+  return [el('section', { class: 'section prjact', 'aria-label': t.activity.title, 'data-prjact-object': object, 'data-prjact-id': record.id }, toggle, panel)]
+}
+
 // ── Render ──
 
 function render () {
+  // whatever draws the page again (a link, a reading, a change, a refusal, leaving) also folds the history
+  leaveActivity()
   const ready = phase === 'ready'
   const project = ready && selected !== null ? data.projects.find((p) => p.id === selected) : undefined
   // the form of a new project takes the place of the list

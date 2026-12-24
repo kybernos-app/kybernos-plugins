@@ -845,6 +845,69 @@ h2 {
   flex-basis: 100%;
 }
 
+/* ── The history of a project or of a task, folded until it is asked for ── */
+.prjact-toggle::after {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: -3px 2px 0 4px;
+  border: solid currentColor;
+  border-width: 0 1.7px 1.7px 0;
+  transform: rotate(45deg);
+}
+
+.prjact-toggle[aria-expanded='true']::after {
+  margin-top: 3px;
+  transform: rotate(225deg);
+}
+
+.prjact-panel {
+  max-width: 760px;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+
+.prjact-list {
+  list-style: none;
+}
+
+.prjact-event {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.prjact-kind {
+  font-weight: 550;
+}
+
+.prjact-time {
+  color: var(--mut);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.prjact-fields {
+  grid-column: 1 / -1;
+}
+
+.prjact-more {
+  margin-top: 10px;
+}
+
+.prjact-error {
+  padding: 8px 11px;
+  border-left: 3px solid var(--mut);
+  border-radius: 8px;
+  background: var(--soft);
+  font-size: 13px;
+}
+
 /* ── Who is assigned: the person and the button, then the choice and its preview ── */
 .prjas-grow {
   flex: 1 1 260px;
@@ -1439,6 +1502,11 @@ h2 {
 
   .related .what .prjnav-link {
     margin-top: -6px;
+  }
+
+  /* the date goes under the change, before the fields */
+  .prjact-event {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   :where([data-project-view]) .empty {

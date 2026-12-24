@@ -336,6 +336,20 @@ function makeDb (handle, file, ports) {
     })
   }
 
+  // Unlike journal(), this read must not seal SQL operations or fetch values or identities.
+  // Filter before limiting: even the overflow indicator must exclude hidden-only updates.
+  const recordActivity = (object, record, keys) => {
+    live()
+    const rows = prepare(`SELECT kind, at, CASE WHEN kind='update' THEN
+      (SELECT json_group_array(DISTINCT j.key) FROM json_each(ops.set_json) j
+       WHERE j.key IN (SELECT value FROM json_each(?))) ELSE '[]' END AS visible_keys
+      FROM ops WHERE object=? AND record=? AND (kind IN ('create','delete','restore') OR
+      (kind='update' AND EXISTS (SELECT 1 FROM json_each(ops.set_json) j
+       WHERE j.key IN (SELECT value FROM json_each(?))))) ORDER BY seq DESC LIMIT 21`)
+    const allowed = JSON.stringify(keys)
+    return rows.all(allowed, object, record, allowed).map(({ kind, at, visible_keys }) => ({ kind, at, fields: JSON.parse(visible_keys) }))
+  }
+
   const toOp = (row) => {
     const op = { id: row.id, kind: row.kind, object: row.object, record: row.record, by: row.actor, at: row.at }
     if (row.set_json !== null) op.set = JSON.parse(row.set_json)
@@ -857,6 +871,7 @@ function makeDb (handle, file, ports) {
     list,
     count,
     journal,
+    recordActivity,
     seal,
     verify,
     attach,
