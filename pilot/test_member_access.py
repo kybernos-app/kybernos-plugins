@@ -1,5 +1,10 @@
 """Real SSH handshakes over local socket pairs, with a simulated Linux guest."""
 import socket
+import json
+import os
+from functools import partial
+from http.client import HTTPConnection
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import subprocess
 import sys
 import tempfile
@@ -15,6 +20,8 @@ from uuid import uuid4
 import paramiko as ssh
 from member_linux import Rejected
 from member_access import serve_connection
+from member_supervisor import local_gate, supervise
+from member_watch import watching
 import member_runtime as runtime
 
 
@@ -302,6 +309,97 @@ class Sessions(unittest.TestCase):
             inbound.sendall(b'ssh')
             self.assertEqual(gate.recv(3), b'web')
             self.assertEqual(ch.recv(3), b'ssh')
+
+    def test_gate_through_relays_without_ssh(self):
+        root = Path(self.stack.enter_context(tempfile.TemporaryDirectory(dir='/tmp')))
+        home = root / 'gate'
+        home.mkdir(mode=0o700)
+        tickets = {os.urandom(18).hex(): p for p in self.people}
+        issued = list(tickets)
+        machine = os.urandom(24).hex()
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def reply(self, body, status=200):
+                self.send_response(status)
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_POST(self):
+                if self.path != '/v1/computer/tickets/redeem' or self.headers.get('Authorization') != 'Bearer '+machine:
+                    return self.reply(b'{}', 403)
+                data = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                person = tickets.pop(data['ticket'], None)
+                self.reply(json.dumps(dict(ok=True, person=person)).encode() if person else b'{}', 200 if person else 410)
+
+            def do_GET(self):
+                self.reply(self.server.encode())
+
+        controller = self.stack.enter_context(HTTPServer(('127.0.0.1', 0), Handler))
+        pool = self.stack.enter_context(ThreadPoolExecutor(max_workers=8))
+        pool.submit(controller.serve_forever, 0.05)
+        self.stack.callback(controller.shutdown)
+        def respond(peer, person):
+            with peer:
+                peer.settimeout(4)
+                Handler(peer, ('127.0.0.1', 0), person)
+        def dial(row):
+            client, peer = socket.socketpair()
+            pool.submit(respond, peer, row['person'])
+            return client
+        gate = partial(local_gate, home=home, controller=controller.server_port, machine=machine)
+        sessions = {p: os.urandom(32) for p in reversed(self.people)}
+        def request(path, cookie=''):
+            conn = HTTPConnection('127.0.0.1', port, timeout=4)
+            try:
+                conn.request('GET', path, headers={'Cookie': cookie, 'Accept': 'text/html' if not cookie else 'application/json'})
+                res = conn.getresponse()
+                cookies = '; '.join(c.split(';')[0] for c in res.headers.get_all('Set-Cookie', []))
+                return res.status, res.read(), cookies
+            finally:
+                conn.close()
+        with supervise(self.members, 'sha256:'+'f'*64, self.public, self.live.__contains__, root,
+                       gate=gate, sessions=sessions, interval=0.1, run=self.docker,
+                       prepare=lambda _: None, verify=lambda _: None, dial=dial) as (access, _, port, check):
+            cookies = []
+            for ticket in issued:
+                status, _, cookie = request('/__gate/ticket?t='+ticket)
+                self.assertEqual(status, 200)
+                self.assertTrue(cookie)
+                cookies.append(cookie)
+            calls = [pool.submit(request, '/identity', c) for c in cookies]
+            self.assertEqual([f.result()[:2] for f in calls], [(200, p.encode()) for p in self.people])
+            self.assertFalse(access.sessions)
+            removed = threading.Event()
+            cut = access.cut_route
+            def observe(person):
+                cut(person)
+                if person == self.people[1]:
+                    removed.set()
+            access.cut_route = observe
+            self.live.remove(self.people[1])
+            self.assertTrue(removed.wait(3))
+            check()
+            self.assertEqual([request('/identity', c)[0] for c in cookies], [200, 401, 200])
+            fresh = os.urandom(18).hex()
+            tickets[fresh] = self.people[1]
+            self.assertEqual(request('/__gate/ticket?t='+fresh)[0], 403)
+        self.assertEqual(self.removed, self.ids[::-1])
+        self.assertFalse(list(root.glob('*.sock')))
+
+    def test_watch_failure_revokes_all(self):
+        self.boot()
+        failure = threading.Event()
+        def fail():
+            failure.set()
+            raise RuntimeError('private detail')
+        with self.assertRaisesRegex(Rejected, '^member-watch$'):
+            with watching(self.access, interval=0.1):
+                self.access.recheck = fail
+                self.assertTrue(failure.wait(3))
+        self.assertFalse(self.access.keys)
 
     def test_three_binary_streams_and_process_revocation(self):
         from member_bridge import bridge

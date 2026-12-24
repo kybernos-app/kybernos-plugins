@@ -150,7 +150,7 @@ export function createGate (config, {
     const route = routeFor(session.p)
     if (!route) return false
     if (business) {
-      if (session.generation !== route.generation || session.exp <= now()) return false
+      if (route.retired || session.generation !== route.generation || session.exp <= now()) return false
       const allowed = await people.allowed(session.p, fresh)
       if (session.generation !== route.generation) return false
       if (!allowed) {
@@ -325,7 +325,7 @@ export function createGate (config, {
       return sendText(res, 502, 'The platform could not be reached: try again in a moment.', { 'retry-after': '3' })
     }
     if (answered === 429 || answered >= 500) return sendText(res, 503, 'The platform is busy: try again in a moment.', { 'retry-after': '3' })
-    if (answered !== 200 || !routeFor(person)) return refuse()
+    if (answered !== 200 || !routeFor(person) || routeFor(person).retired) return refuse()
     if (isolated) {
       linkLimiter.succeed(key)
       return transfer(req, res, person)
@@ -571,6 +571,15 @@ export function createGate (config, {
       server.listen(config.port, config.host, () => { server.off('error', reject); resolve(server.address()) })
     }),
     recheck,
+    // Supervisor-only, never an HTTP endpoint. Re-enrollment needs a fresh runtime snapshot.
+    retire (person) {
+      const route = business && routes.get(person)
+      if (!route) throw new Error('Unknown Business member')
+      if (route.retired) return
+      route.retired = true
+      route.generation++
+      closeFor(s => s.p === person)
+    },
     close: () => new Promise((resolve) => { clearInterval(recheckTimer); server.close(() => resolve()); server.closeAllConnections?.(); for (const p of allProxies()) p.closeTunnels() })
   }
 }
