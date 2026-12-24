@@ -877,12 +877,13 @@ export function mountToolProfiles(ctx, options = {}) {
       const agent = payload === null || payload === undefined ? undefined : payload.agent
       if (agent === null || agent === undefined || payload.message?.source?.kind !== 'user') return
       const turn = payload.turn
-      // DSH claims queued notices before the user's message. Only a human
-      // message consumes the turn's opt-in slot; cancellation may follow it.
+      // Separate user messages can share a turn. Allow standalone specialist
+      // commands in order, but keep the first-message guard for other opt-ins.
       const last = lastTurn.get(agent) ?? -1
       const command = capabilityCommand(payload.message)
       const cancelBrowser = command?.family === 'browser' && !command.enable
-      if (Number.isSafeInteger(turn) && turn >= 0 && (turn > last || (turn === last && cancelBrowser))) {
+      const specialist = command && Object.hasOwn(SPECIALISTS, command.family)
+      if (Number.isSafeInteger(turn) && turn >= 0 && (turn > last || (turn === last && (specialist || cancelBrowser)))) {
         lastTurn.set(agent, turn)
         if (command) {
           if (command.family === 'browser') requestBrowser?.(agent, turn, command.enable)
