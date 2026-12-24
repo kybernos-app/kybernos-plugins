@@ -761,7 +761,10 @@ export function mountToolProfiles(ctx, options = {}) {
       return false
     }
     profiles.set(String(agent.id === undefined ? '' : agent.id), profile)
-    const preset = visible.filter(name => capabilityOf(name) && root && !root.includes(name))
+    // The Web preset can inherit Goal and Timeline tools absent from the root registry.
+    // Remember only initially visible names; the native restrictions still intersect.
+    const preset = visible.filter(name => root && !root.includes(name) &&
+      (capabilityOf(name) || PLANNING.goal.includes(name) || PLANNING.timeline.includes(name)))
     installed.set(agent, { profile, filter, undo, visible, preset, initial: new Set(filter.allow) })
     const sid = (() => { try { return String(agent.session.id || '') } catch (e) { return '' } })()
     console.warn('[kybernos] tool profile "' + profile + '" on ' + (sid === '' ? 'an agent' : sid) + ': ' + String(filter.allow.length + exempt) + ' of ' + String(visible.length) + ' tools kept')
