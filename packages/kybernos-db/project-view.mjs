@@ -1,7 +1,7 @@
 // The Projects page (project-view.html). It reads with one request, GET /kybernos-db/projects, and shows what the answer of modules/project-read.mjs holds, nothing more.
 //
 // It is read-only unless that answer also holds `assignments`: the detail then lets the person choose who is in charge of the project and who does each task.
-// With `edits`, it also offers the forms that create or change a project and its tasks, limited to the fields named there.
+// With `edits`, it also offers the forms that create or change a project and its tasks, limited to the fields named there. The customer of a project also needs `customers`, the ones the person may choose.
 // Such a change is previewed by the server, then confirmed by hand (POST /kybernos-db/project-assignment or /kybernos-db/project-edit). There is one at a time. No request is ever sent twice, and the page reads everything again after a change or a refusal.
 //
 // A field absent from a record is a field the person may not see or that has no value: its label is not shown either. No total and no cost is computed, and no currency is assumed.
@@ -16,8 +16,14 @@ const MAX_DELAY_MS = 2 ** 31 - 1
 
 const PROJECT_KEYS = ['title', 'status', 'health', 'progress', 'budget', 'currency', 'start_date', 'end_date', 'customer', 'responsible']
 const TASK_KEYS = ['title', 'project', 'status', 'due_date', 'assignee']
-/** The columns of the list. The customer and the person in charge are bare ids: they wait for the detail. */
+/** The columns of the list. The customer and the person in charge may be bare ids: they wait for the detail. */
 const COLUMNS = ['title', 'status', 'health', 'progress', 'budget', 'end_date']
+/** What a card shows under the name. */
+const CARD = ['status', 'health', 'progress', 'budget']
+const MODES = ['list', 'cards']
+const FILTERS = ['status', 'health']
+/** Never the budget: two amounts may be in different currencies. */
+const SORTS = ['title', 'progress']
 const FACTS = ['status', 'health', 'progress', 'budget', 'start_date', 'end_date']
 const INFO = ['customer', 'responsible']
 const SEARCHED = ['title', 'status', 'health', 'customer', 'responsible']
@@ -25,9 +31,11 @@ const SEARCHED = ['title', 'status', 'health', 'customer', 'responsible']
 const ASSIGNABLE = ['responsible', 'assignee']
 /** The fields a form can hold, in its order. The project of a task is set when the task is created, never typed nor changed. */
 const EDITABLE = {
-  project: ['title', 'status', 'health', 'progress', 'budget', 'currency', 'start_date', 'end_date'],
+  project: ['title', 'customer', 'status', 'health', 'progress', 'budget', 'currency', 'start_date', 'end_date'],
   project_task: ['title', 'status', 'due_date', 'project'],
 }
+/** The most customers an answer may offer. */
+const MAX_CUSTOMERS = 100
 /** Without the right to write these, nothing can be created. */
 const REQUIRED = { project: ['title'], project_task: ['title', 'project'] }
 /** The choices of modules/projects.json and modules/project-tasks.json. */
@@ -48,12 +56,18 @@ const TEXT = {
     count: (n) => `${n} ${n === 1 ? 'project' : 'projects'}`,
     none: ['No projects', 'There is no project you can see here.'],
     noMatch: ['No match', 'No project received matches this search.'],
+    noMatchFiltered: ['No match', 'No project received matches these filters. Reset them to see the whole list.'],
+    view: {
+      label: 'View', list: 'List', cards: 'Cards', all: 'All',
+      sort: 'Sort', received: 'Default order', sorts: { title: 'Name (A to Z)', progress: 'Progress (highest first)' },
+      reset: 'Reset', resetLabel: 'Reset search, filters and sorting',
+    },
     tasks: 'Linked tasks',
     noTasks: 'This project has no linked task.',
     noTasksPartial: 'No task was received for this project, but the answer is incomplete: some may be missing.',
     tasksHidden: 'Tasks are not available: they are not enabled here, or your access does not include them. This does not mean the project has none.',
     mirror: ['Mirror', 'These projects come from the published copy of the application.'],
-    truncated: ['Incomplete list', 'The answer reached its size limit: projects or tasks may be missing. Search only covers what was received.'],
+    truncated: ['Incomplete list', 'The answer reached its size limit: projects or tasks may be missing. Search, filters and sorting only cover what was received.'],
     assign: {
       fields: { responsible: 'Person in charge', assignee: 'Assigned to' },
       nobody: 'Nobody', change: 'Change', give: 'Assign', openLabel: (action, field, title) => `${action}: ${field}, ${title}`,
@@ -73,8 +87,8 @@ const TEXT = {
       open: { project: { create: 'New project', update: 'Edit project' }, project_task: { create: 'New task', update: 'Edit' } },
       titles: { project: { create: 'New project', update: 'Edit project' }, project_task: { create: 'New task', update: 'Edit task' } },
       openLabel: (action, title) => `${action}: ${title}`,
-      fields: { progress: 'Progress (%)', currency: 'Currency', project: 'Project' },
-      required: (label) => `${label} (required)`, parent: (title) => `Project: ${title}`, empty: 'Empty', amend: 'Back to the form',
+      fields: { progress: 'Progress (%)', currency: 'Currency', project: 'Project', customer: 'Customer' },
+      required: (label) => `${label} (required)`, parent: (title) => `Project: ${title}`, empty: 'Empty', noCustomer: 'No customer', amend: 'Back to the form',
       unchanged: 'No field has changed.',
       invalid: { title: 'Enter a name.', number: 'Enter a number, such as 1250.50, or leave the field empty.', date: 'Enter a full date, or leave the field empty.',
         progress: 'Enter a percentage from 0 to 100.', currency: 'Use three uppercase letters, for example EUR.' },
@@ -100,12 +114,18 @@ const TEXT = {
     count: (n) => `${n} ${n < 2 ? 'projet' : 'projets'}`,
     none: ['Aucun projet', 'Aucun projet n’est visible ici pour toi.'],
     noMatch: ['Aucun résultat', 'Aucun projet reçu ne correspond à cette recherche.'],
+    noMatchFiltered: ['Aucun résultat', 'Aucun projet reçu ne correspond à ces filtres. Réinitialise-les pour revoir toute la liste.'],
+    view: {
+      label: 'Affichage', list: 'Liste', cards: 'Cartes', all: 'Tout',
+      sort: 'Tri', received: 'Ordre par défaut', sorts: { title: 'Nom (A à Z)', progress: 'Avancement (décroissant)' },
+      reset: 'Réinitialiser', resetLabel: 'Réinitialiser la recherche, les filtres et le tri',
+    },
     tasks: 'Tâches liées',
     noTasks: 'Aucune tâche n’est liée à ce projet.',
     noTasksPartial: 'Aucune tâche reçue pour ce projet, mais la réponse est incomplète : il peut en manquer.',
     tasksHidden: 'Tâches non disponibles : elles ne sont pas activées ici, ou ton accès ne les comprend pas. Cela ne veut pas dire que le projet n’en a aucune.',
     mirror: ['Miroir', 'Ces projets viennent de la copie publiée de l’application.'],
-    truncated: ['Liste incomplète', 'La réponse a atteint sa limite de taille : des projets ou des tâches peuvent manquer. La recherche ne porte que sur ce qui a été reçu.'],
+    truncated: ['Liste incomplète', 'La réponse a atteint sa limite de taille : des projets ou des tâches peuvent manquer. La recherche, les filtres et le tri ne portent que sur ce qui a été reçu.'],
     assign: {
       fields: { responsible: 'Responsable', assignee: 'Attribuée à' },
       nobody: 'Personne', change: 'Modifier', give: 'Attribuer', openLabel: (action, field, title) => `${action} : ${field}, ${title}`,
@@ -124,8 +144,8 @@ const TEXT = {
       open: { project: { create: 'Nouveau projet', update: 'Modifier le projet' }, project_task: { create: 'Nouvelle tâche', update: 'Modifier' } },
       titles: { project: { create: 'Nouveau projet', update: 'Modifier le projet' }, project_task: { create: 'Nouvelle tâche', update: 'Modifier la tâche' } },
       openLabel: (action, title) => `${action} : ${title}`,
-      fields: { progress: 'Avancement (%)', currency: 'Devise', project: 'Projet' },
-      required: (label) => `${label} (obligatoire)`, parent: (title) => `Projet : ${title}`, empty: 'Vide', amend: 'Revenir au formulaire',
+      fields: { progress: 'Avancement (%)', currency: 'Devise', project: 'Projet', customer: 'Client' },
+      required: (label) => `${label} (obligatoire)`, parent: (title) => `Projet : ${title}`, empty: 'Vide', noCustomer: 'Aucun client', amend: 'Revenir au formulaire',
       unchanged: 'Aucun champ n’a changé.',
       invalid: { title: 'Saisis un nom.', number: 'Saisis un nombre, par exemple 1250,50, ou laisse le champ vide.', date: 'Saisis une date complète, ou laisse le champ vide.',
         progress: 'Saisis un pourcentage entre 0 et 100.', currency: 'Utilise trois lettres majuscules, par exemple EUR.' },
@@ -169,6 +189,7 @@ const t = TEXT[lang]
 const numbers = new Intl.NumberFormat(locale, { maximumSignificantDigits: 17 })
 const percents = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 })
 const dates = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+const names = new Intl.Collator(locale, { numeric: true, sensitivity: 'base' })
 
 const $ = (id) => document.getElementById(id)
 const ui = Object.fromEntries(['back', 'back-label', 'title', 'count', 'refresh', 'refresh-label', 'main', 'notices', 'tools', 'search', 'content', 'live'].map((id) => [id, $(id)]))
@@ -177,11 +198,15 @@ const ui = Object.fromEntries(['back', 'back-label', 'title', 'count', 'refresh'
 
 /** 'idle' (page left), 'loading', 'ready', or the name of a refusal in `t.errors`. */
 let phase = 'idle'
-/** `{ projects, tasks, truncated, published, assignments, edits }` while `phase` is 'ready', else null. `assignments` is null when nobody can be assigned, and the lists of `edits` are empty when nothing can be edited. */
+/** `{ projects, tasks, truncated, published, assignments, edits, customers }` while `phase` is 'ready', else null. `assignments` is null when nobody can be assigned, `customers` when no customer can be chosen, and the lists of `edits` are empty when nothing can be edited. */
 let data = null
 /** The id of the open project, or null for the list. */
 let selected = null
 let query = ''
+/** One of MODES. It says nothing about the data, so it outlives a refusal. */
+let mode = 'list'
+/** The value chosen for each of FILTERS and the `sort`, one of SORTS. Empty when nothing is chosen. */
+let filters = noFilters()
 /** The number of the latest request: an answer that carries another one is too late, and ignored. */
 let ticket = 0
 let controller = null
@@ -216,10 +241,17 @@ function acceptEdits (value) {
   return Object.fromEntries(Object.keys(EDITABLE).map((object) => [object, { create: keysOf(object, 'create'), update: keysOf(object, 'update') }]))
 }
 
+/** The customers the person may choose, or null, which offers no choice and names nobody: absent, or not in the expected shape. */
+function acceptCustomers (value) {
+  if (!Array.isArray(value) || value.length > MAX_CUSTOMERS) return null
+  if (!value.every((c) => isPlain(c) && typeof c.id === 'string' && !isBlank(c.id) && typeof c.name === 'string')) return null
+  return value.map(({ id, name }) => ({ id, name })).sort((a, b) => names.compare(a.name, b.name))
+}
+
 /** The answer cut down to what the page knows, or null when it does not have the expected shape: a wrong answer is never shown in part. */
-function accept ({ projects, tasks, truncated, published, assignments, edits }) {
+function accept ({ projects, tasks, truncated, published, assignments, edits, customers }) {
   if (!isRows(projects) || !(tasks === null || isRows(tasks)) || typeof truncated !== 'boolean' || typeof published !== 'boolean') return null
-  return { projects: projects.map((p) => pick(p, PROJECT_KEYS)), tasks: tasks && tasks.map((r) => pick(r, TASK_KEYS)), truncated, published, assignments: acceptAssignments(assignments), edits: acceptEdits(edits) }
+  return { projects: projects.map((p) => pick(p, PROJECT_KEYS)), tasks: tasks && tasks.map((r) => pick(r, TASK_KEYS)), truncated, published, assignments: acceptAssignments(assignments), edits: acceptEdits(edits), customers: acceptCustomers(customers) }
 }
 
 async function outcomeOf (response) {
@@ -243,12 +275,23 @@ function drop () {
   data = null
 }
 
-/** Also forgets what the person opened and typed. */
+function noFilters () {
+  return { status: '', health: '', sort: '' }
+}
+
+/** Forgets the search, the filters and the sort. */
+function clearFilters () {
+  query = ''
+  ui.search.value = ''
+  filters = noFilters()
+}
+
+/** Also forgets what the person opened, typed and filtered. */
 function forget () {
   drop()
   selected = null
-  query = ''
-  ui.search.value = ''
+  mode = 'list'
+  clearFilters()
 }
 
 /** Reads everything again. `said` is what the page then says about the change that led here. */
@@ -278,6 +321,9 @@ async function load (said = null) {
     data = outcome.data
     phase = 'ready'
     if (!data.projects.some((p) => p.id === selected)) selected = null
+    // a field that is no longer received has no control left: it must not go on filtering unseen
+    for (const key of FILTERS) if (choicesOf(key).length === 0) filters[key] = ''
+    if (!sortsOf().includes(filters.sort)) filters.sort = ''
   }
   render()
   if (flash) ui.live.textContent = [flash[1].join('. '), ui.live.textContent].filter(Boolean).join(' ')
@@ -476,9 +522,9 @@ function isReadable (key, value) {
   return NUMERIC.includes(key) ? isNumber(value) : key.endsWith('_date') ? isDate(value) : typeof value === 'string'
 }
 
-/** The fields the form offers, none when the action is not allowed. To change a record, they must also be present in it, even empty. */
+/** The fields the form offers, none when the action is not allowed. To change a record, they must also be present in it, even empty. The customer is chosen from a list, so not without one. */
 function editableKeys (object, op, record) {
-  const keys = data.edits[object][op]
+  const keys = data.edits[object][op].filter((k) => k !== 'customer' || data.customers !== null)
   if (op === 'create') return REQUIRED[object].every((k) => keys.includes(k)) ? keys.filter((k) => k !== 'project') : []
   return keys.filter((k) => k !== 'project' && has(record, k) && isReadable(k, record.values[k]))
 }
@@ -544,14 +590,15 @@ function editRequest ({ object, op, id, project, draft, inputs, record }) {
   return { object, op, values: project === null ? values : { ...values, project } }
 }
 
-/** The preview, or null when it is not exactly the change that was asked for. */
-function acceptEdit ({ object, op, id, before, after }, asked, request) {
+/** The preview, or null when it is not exactly the change that was asked for. The names of the customers are the server's: one it does not give is not looked up here. */
+function acceptEdit ({ object, op, id, before, after, customerNames }, asked, request) {
   const keys = Object.keys(request.values)
   const holds = (side, expected) => isPlain(side) && Object.keys(side).length === expected.length &&
     expected.every((k) => Object.hasOwn(side, k) && (side[k] === null || typeof side[k] === 'string' || isNumber(side[k])))
   if (object !== asked.object || op !== asked.op || id !== asked.id) return null
   if (!holds(before, op === 'create' ? [] : keys) || !holds(after, keys) || keys.some((k) => after[k] !== request.values[k])) return null
-  return { before, after }
+  const nameOn = (side) => isPlain(customerNames) && typeof customerNames[side] === 'string' ? customerNames[side] : ''
+  return { before, after, customerNames: { before: nameOn('before'), after: nameOn('after') } }
 }
 
 /** Whether the answer names the record that was saved. A new project is then the one to open; a task shows in its project, already open. */
@@ -576,6 +623,8 @@ const norm = (s) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
 /** A budget that is absent or empty has no label anywhere on the page. */
 const shows = (record, key) => has(record, key) && (key !== 'budget' || !isBlank(record.values.budget))
 const titleOf = (record) => !has(record, 'title') ? t.noTitle : isBlank(record.values.title) ? t.untitled : plain(record.values.title)
+/** The name of a customer the person may see, else nothing: the id then stands alone. */
+const customerName = (id) => data.customers?.find((c) => c.id === id)?.name ?? ''
 
 function choice (value) {
   const key = plain(value).toLowerCase().replace(/[\s-]+/g, '_')
@@ -636,6 +685,7 @@ function valueNode (record, key) {
   if (key === 'status' || key === 'health') return tag(value)
   if (key === 'progress') return bar(value)
   if (key === 'budget') return amount(record.values)
+  if (key === 'customer' && !isBlank(customerName(value))) return personNode({ id: value, name: customerName(value) })
   if (key.endsWith('_date')) return dateText(value)
   return plain(value)
 }
@@ -647,7 +697,89 @@ const notice = (tone, [title, text]) => el('div', { class: `notice tone-${tone}`
 
 function searchText (project) {
   const words = SEARCHED.filter((k) => !isBlank(project.values[k])).map((k) => k === 'status' || k === 'health' ? choice(project.values[k]).label : plain(project.values[k]))
-  return norm(words.join('\n'))
+  return norm([...words, customerName(project.values.customer)].join('\n'))
+}
+
+/** The choices of a filter, `[label, value]`, once per label: the usual ones first, then the others received. None when no project has a value, which leaves nothing to filter. */
+function choicesOf (key) {
+  const values = data.projects.map((p) => p.values[key]).filter((v) => !isBlank(v))
+  if (values.length === 0) return []
+  // the value being filtered stays, even when the last project that had it has changed
+  if (filters[key] !== '') values.push(filters[key])
+  const received = new Map(values.map((v) => [choice(v).label, plain(v)]))
+  const usual = OPTIONS.project[key].map((v) => [choice(v).label, v]).filter(([label]) => received.has(label))
+  // a Map keeps the first place and the last value of a label: the usual ones win both
+  return [...new Map([...usual, ...received, ...usual])]
+}
+
+/** What a project is sorted on, or null when it has nothing to compare. */
+function sortValue (project, key) {
+  const value = project.values[key]
+  if (key === 'progress') return isNumber(value) ? value : null
+  return isBlank(value) ? null : plain(value)
+}
+
+const sortsOf = () => SORTS.filter((key) => data.projects.some((p) => sortValue(p, key) !== null))
+
+/** The projects in the chosen order, those with nothing to compare last. */
+function sorted (projects) {
+  const key = filters.sort
+  if (key === '') return projects
+  const known = projects.filter((p) => sortValue(p, key) !== null)
+  known.sort((a, b) => key === 'progress' ? sortValue(b, key) - sortValue(a, key) : names.compare(sortValue(a, key), sortValue(b, key)))
+  return [...known, ...projects.filter((p) => sortValue(p, key) === null)]
+}
+
+const isFiltered = () => FILTERS.some((key) => filters[key] !== '')
+const passes = (project) => FILTERS.every((key) => filters[key] === '' || (!isBlank(project.values[key]) && choice(project.values[key]).label === choice(filters[key]).label))
+
+/** Shows the list again after a search, a filter or another view. The bar stays in place, and so does the focus. */
+function relist () {
+  if (phase !== 'ready' || selected !== null) return
+  markBar()
+  ui.content.replaceChildren(listView())
+}
+
+function resetView () {
+  clearFilters()
+  for (const select of ui.tools.querySelectorAll('.prjvw-select')) select.value = ''
+  relist()
+  // the button is now disabled, and would lose the focus
+  ui.tools.querySelector('.prjvw-mode[aria-pressed="true"]').focus()
+}
+
+function pickNode (key, label, choices) {
+  const select = el('select', { class: 'prjvw-select', 'data-prjvw-filter': key, autocomplete: 'off' }, ...choices.map(([text, value]) => el('option', { value }, text)))
+  select.value = filters[key]
+  select.addEventListener('change', () => {
+    filters[key] = select.value
+    relist()
+  })
+  return el('label', { class: 'prjvw-pick' }, el('span', null, label), select)
+}
+
+/** The view, the filters, the sort and the way back. A field that is not received has no control. */
+function viewBar () {
+  const modes = MODES.map((name) => {
+    const node = el('button', { type: 'button', class: 'prjvw-mode', 'data-prjvw-mode': name }, t.view[name])
+    node.addEventListener('click', () => {
+      mode = name
+      relist()
+    })
+    return node
+  })
+  const picks = FILTERS.map((key) => [key, choicesOf(key)]).filter(([, choices]) => choices.length > 0).map(([key, choices]) => pickNode(key, t.fields[key], [[t.view.all, ''], ...choices]))
+  const sorts = sortsOf()
+  if (sorts.length > 0) picks.push(pickNode('sort', t.view.sort, [[t.view.received, ''], ...sorts.map((key) => [t.view.sorts[key], key])]))
+  const reset = el('button', { type: 'button', class: 'plain prjvw-reset', 'aria-label': t.view.resetLabel }, t.view.reset)
+  reset.addEventListener('click', resetView)
+  return el('div', { class: 'prjvw-bar' }, el('div', { class: 'prjvw-modes', role: 'group', 'aria-label': t.view.label }, ...modes), ...picks, reset)
+}
+
+/** Says in the bar which view is shown, and whether there is something to reset. */
+function markBar () {
+  for (const node of ui.tools.querySelectorAll('.prjvw-mode')) node.setAttribute('aria-pressed', String(node.dataset.prjvwMode === mode))
+  ui.tools.querySelector('.prjvw-reset').disabled = query === '' && filters.sort === '' && !isFiltered()
 }
 
 function open (id) {
@@ -665,14 +797,25 @@ function close () {
   flash = null
   selected = null
   render()
-  const row = [...ui.content.querySelectorAll('tr[data-id]')].find((r) => r.dataset.id === id)
+  // the row or the card, depending on the view
+  const row = [...ui.content.querySelectorAll('[data-id]')].find((r) => r.dataset.id === id)
   const target = row?.querySelector('button') ?? ui.title
   target.focus()
 }
 
+const nameButton = (project) => el('button', { type: 'button', class: 'name' }, icon('folder'), el('span', null, titleOf(project)))
+
+function cardOf (project) {
+  const facts = CARD.filter((key) => shows(project, key)).map((key) => el('div', { 'data-prjvw-field': key }, el('dt', null, t.fields[key]), el('dd', null, valueNode(project, key))))
+  const card = el('li', { class: 'prjvw-card', 'data-id': project.id }, nameButton(project), ...(facts.length ? [el('dl', { class: 'prjvw-facts' }, ...facts)] : []))
+  // as for a row, the click of the button comes up to the card
+  card.addEventListener('click', () => open(project.id))
+  return card
+}
+
 function rowOf (project, columns) {
   const cells = columns.map((key) => {
-    if (key === 'title') return el('td', { role: 'cell' }, el('button', { type: 'button', class: 'name' }, icon('folder'), el('span', null, titleOf(project))))
+    if (key === 'title') return el('td', { role: 'cell' }, nameButton(project))
     // an absent value leaves the cell empty: no dash, which would say the field is there
     return el('td', { role: 'cell', 'data-label': t.fields[key] }, ...(shows(project, key) ? [valueNode(project, key)] : []))
   })
@@ -684,12 +827,14 @@ function rowOf (project, columns) {
 
 function listView () {
   const words = norm(query.trim())
-  const found = words === '' ? data.projects : data.projects.filter((p) => searchText(p).includes(words))
+  const found = sorted(data.projects.filter((p) => passes(p) && (words === '' || searchText(p).includes(words))))
   const total = data.projects.length
   ui.count.textContent = found.length === total ? String(total) : `${found.length} / ${total}`
   ui.live.textContent = t.count(found.length)
   if (total === 0) return message(t.none)
-  if (found.length === 0) return message(t.noMatch)
+  if (found.length === 0) return message(isFiltered() ? t.noMatchFiltered : t.noMatch)
+  // the role is said again because some browsers forget a list without bullets
+  if (mode === 'cards') return el('ul', { class: 'prjvw-cards', role: 'list', 'aria-label': t.title }, ...found.map(cardOf))
   // the columns come from every project received, so that they do not move while searching
   const columns = COLUMNS.filter((key) => key === 'title' || data.projects.some((p) => shows(p, key)))
   const heads = columns.map((key) => el('th', { role: 'columnheader', scope: 'col' }, t.fields[key]))
@@ -720,6 +865,9 @@ function button (label, className, action, disabled) {
   return node
 }
 
+/** The id tells apart two people, or two customers, of the same name. */
+const optionLabel = ({ id, name }) => isBlank(name) ? id : `${name} (${id})`
+
 function pickStep ({ current, choice: chosen, expired }) {
   const { people } = data.assignments
   const busy = isBusy()
@@ -728,7 +876,7 @@ function pickStep ({ current, choice: chosen, expired }) {
     node.selected = value === (chosen ?? '')
     return node
   }
-  const options = people.map((p) => option(p.id, isBlank(p.name) ? p.id : `${p.name} (${p.id})`))
+  const options = people.map((p) => option(p.id, optionLabel(p)))
   if (current !== null && !people.some((p) => p.id === current)) {
     const unlisted = option(current, t.assign.unlisted(current))
     unlisted.disabled = true
@@ -812,7 +960,11 @@ function fieldNode (asked, key, busy) {
   const attributes = { class: 'prjed-input', 'data-prjed-key': key, autocomplete: 'off', 'aria-describedby': `prjed-error-${key}`, ...(key === 'title' ? { 'aria-required': 'true' } : {}), ...(busy ? { disabled: '' } : {}) }
   const options = OPTIONS[object][key]
   let input
-  if (options) {
+  if (key === 'customer') {
+    // the link received stays as long as nothing else is chosen, but it cannot be chosen again
+    const unlisted = kept === null || data.customers.some((c) => c.id === kept) ? [] : [el('option', { value: kept, disabled: '' }, t.assign.unlisted(kept))]
+    input = el('select', attributes, el('option', { value: '' }, t.edit.noCustomer), ...unlisted, ...data.customers.map((c) => el('option', { value: c.id }, optionLabel(c))))
+  } else if (options) {
     // a value outside the usual choices stays, exactly as received
     const others = kept === null || options.includes(kept) ? [] : [el('option', { value: kept }, kept)]
     input = el('select', attributes, el('option', { value: '' }, t.edit.empty), ...others, ...options.map((value) => el('option', { value }, choice(value).label)))
@@ -827,7 +979,8 @@ function fieldNode (asked, key, busy) {
   })
   inputs[key] = input
   const label = key === 'title' ? t.edit.required(editLabel(key)) : editLabel(key)
-  return el('div', { class: key === 'title' ? 'prjed-field prjed-wide' : 'prjed-field' }, el('label', { class: 'prjas-label' }, label, input), el('small', { class: 'prjed-error', id: `prjed-error-${key}`, hidden: '' }))
+  const wide = key === 'title' || key === 'customer'
+  return el('div', { class: wide ? 'prjed-field prjed-wide' : 'prjed-field' }, el('label', { class: 'prjas-label' }, label, input), el('small', { class: 'prjed-error', id: `prjed-error-${key}`, hidden: '' }))
 }
 
 const editHeading = ({ object, op }) => el('h2', null, t.edit.titles[object][op])
@@ -845,9 +998,11 @@ function editForm (asked) {
   ]
 }
 
-/** A value of the preview, in full: nothing is rounded, no currency is added, and empty is said in words. */
-function editValue (object, key, value) {
-  if (isBlank(value)) return el('span', { class: 'muted' }, t.edit.empty)
+/** One side of the preview, 'before' or 'after', in full: nothing is rounded, no currency is added, and empty is said in words. */
+function editValue ({ object, preview }, key, side) {
+  const value = preview[side][key]
+  if (isBlank(value)) return el('span', { class: 'muted' }, key === 'customer' ? t.edit.noCustomer : t.edit.empty)
+  if (key === 'customer') return personNode({ id: String(value), name: preview.customerNames[side] })
   if (key === 'project') return personNode({ id: value, name: parentTitle(value) })
   if (OPTIONS[object][key]?.includes(value)) return tag(value)
   if (isNumber(value)) return numbers.format(value)
@@ -859,10 +1014,10 @@ function editDiff (asked) {
   const { object, op, preview } = asked
   const keys = EDITABLE[object].filter((k) => Object.hasOwn(preview.after, k))
   if (op === 'create') {
-    const lines = keys.map((key) => el('div', { 'data-prjed-diff': key }, el('dt', null, editLabel(key)), el('dd', null, editValue(object, key, preview.after[key]))))
+    const lines = keys.map((key) => el('div', { 'data-prjed-diff': key }, el('dt', null, editLabel(key)), el('dd', null, editValue(asked, key, 'after'))))
     return [editHeading(asked), el('dl', { class: 'prjas-change prjed-new' }, ...lines)]
   }
-  const changes = keys.map((key) => el('div', { class: 'prjed-diff', 'data-prjed-diff': key }, el('b', null, editLabel(key)), beforeAfter({ 'aria-label': editLabel(key) }, (name) => editValue(object, key, preview[name][key]))))
+  const changes = keys.map((key) => el('div', { class: 'prjed-diff', 'data-prjed-diff': key }, el('b', null, editLabel(key)), beforeAfter({ 'aria-label': editLabel(key) }, (side) => editValue(asked, key, side))))
   return [editHeading(asked), ...changes]
 }
 
@@ -903,7 +1058,8 @@ function tasksOf (project) {
 }
 
 function detailView (project) {
-  const pair = (key, className, big) => el('div', { class: className, 'data-field': key }, el('dt', null, t.fields[key]), el('dd', big ? { class: 'big' } : null, valueNode(project, key)))
+  const labelOf = (key) => key === 'customer' && !isBlank(customerName(project.values.customer)) ? t.edit.fields.customer : t.fields[key]
+  const pair = (key, className, big) => el('div', { class: className, 'data-field': key }, el('dt', null, labelOf(key)), el('dd', big ? { class: 'big' } : null, valueNode(project, key)))
   const facts = FACTS.filter((key) => shows(project, key)).map((key) => pair(key, 'box', key === 'budget' || key.endsWith('_date')))
   const assigned = (key) => el('div', { class: 'chunk', 'data-field': key }, el('dt', null, t.assign.fields[key]), el('dd', null, assignNode(project, key)))
   const info = INFO.filter((key) => shows(project, key)).map((key) => key === 'responsible' && canAssign(project, key) ? assigned(key) : pair(key, 'chunk', false))
@@ -936,7 +1092,12 @@ function render () {
   ui.count.textContent = ''
   ui.search.parentElement.hidden = !ready || data.projects.length === 0
   ui.tools.querySelector('.prjed-open')?.remove()
+  ui.tools.querySelector('.prjvw-bar')?.remove()
   ui.tools.append(...opener)
+  if (ready && !project && !creating && data.projects.length > 0) {
+    ui.tools.append(viewBar())
+    markBar()
+  }
   ui.tools.hidden = !ready || creating || project !== undefined || (data.projects.length === 0 && opener.length === 0)
   ui.live.textContent = ''
   ui.notices.replaceChildren(...(flash && phase !== 'loading' && phase !== 'idle' ? [notice(...flash)] : []), ...(ready && data.published ? [notice('blue', t.mirror)] : []), ...(ready && data.truncated ? [notice('gold', t.truncated)] : []))
@@ -970,7 +1131,7 @@ ui.back.addEventListener('click', close)
 ui.refresh.addEventListener('click', () => { if (phase !== 'loading' && !isSaving()) load() })
 ui.search.addEventListener('input', () => {
   query = ui.search.value
-  if (phase === 'ready' && selected === null) ui.content.replaceChildren(listView())
+  relist()
 })
 
 // the browser may keep a page it leaves whole in memory: it is emptied first, and asks again if it comes back

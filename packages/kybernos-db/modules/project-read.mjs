@@ -11,7 +11,7 @@ import { findObject } from '../store/catalog.mjs'
 import { readBusiness } from './engine.mjs'
 import { pathsOf } from './host.mjs'
 import { PROJECT_TASK, PROJECT_TASKS_MODULE } from './project-tasks.mjs'
-import { CUSTOMER, PROJECT, PROJECTS_MODULE } from './projects.mjs'
+import { CORE_MODULE, CUSTOMER, PROJECT, PROJECTS_MODULE } from './projects.mjs'
 
 /** The most projects one answer holds. Their ids travel in one filter, which api.mjs takes up to 20,000 characters (an id is 29 there): keep this under 650. */
 export const READ_PROJECTS_MAX = 500
@@ -46,7 +46,8 @@ function actorOf (raw) {
 export function tableOf (db, modules, { id, version, object }) {
   const found = modules.filter((m) => m.id === id)
   const [entry] = found
-  const on = found.length === 1 && entry.source === 'shipped' && entry.state === 'active' && entry.version === version && Array.isArray(entry.objects) && entry.objects.includes(object)
+  const source = id === CORE_MODULE ? 'core' : 'shipped'
+  const on = found.length === 1 && entry.source === source && entry.state === 'active' && entry.version === version && Array.isArray(entry.objects) && entry.objects.includes(object)
   return on ? findObject(db.objects(), object) : undefined
 }
 

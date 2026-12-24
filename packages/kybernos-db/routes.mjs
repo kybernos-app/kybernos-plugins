@@ -212,8 +212,7 @@ export const projectReadHandler = ({ service, api, db, lookupGrant, changes = {}
       const result = readProjects({ service, api, db, actor: { id, kind, role } })
       if (!result.ok || result.published) return result
       const assignments = changes.assignment?.options(id)
-      const edits = changes.edit?.options(id)
-      return { ...result, ...(assignments ? { assignments } : {}), ...(edits ? { edits } : {}) }
+      return { ...result, ...(assignments ? { assignments } : {}), ...changes.edit?.capabilities(id) }
     } catch { return denied }
   },
 })

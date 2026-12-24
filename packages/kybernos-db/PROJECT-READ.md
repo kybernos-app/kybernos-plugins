@@ -45,10 +45,16 @@ Only authorized fields and active choices appear in the optional `assignments` r
 
 `projectRead.edit` has its own `space`, `lookupGrant` and `isPublished` with the contracts above. Assignment authority never implies edit authority or vice versa. A successful GET may include `edits`, keyed by `project` and `project_task`, with separate `create` and `update` field lists. Missing or empty means unavailable. These lists are hints for forms, never proof of access.
 
-POST JSON to `/kybernos-db/project-edit` with `{action:'preview',object,op,values}`. Include `id` only for `update`. A project takes `title`, `status`, `health`, `progress`, `budget`, `currency`, `start_date` and `end_date`. A task takes `title`, `status` and `due_date`, plus an existing `project` only at creation. Creation requires a nonblank title. Custom fields, customer links and assignments are outside this endpoint. No automatic status, currency or progress is inferred.
+POST JSON to `/kybernos-db/project-edit` with `{action:'preview',object,op,values}`. Include `id` only for `update`. A project takes `title`, `status`, `health`, `progress`, `budget`, `currency`, `start_date` and `end_date`. A task takes `title`, `status` and `due_date`, plus an existing `project` only at creation. Creation requires a nonblank title. Custom fields and assignments are outside this endpoint. No automatic status, currency or progress is inferred.
+
+Optional `edit.listCustomers({db,space,actor})` must synchronously return up to 100 unique contact IDs authorized for this actor. No fallback directory. Only a project editor with read/write access to the link and read access to core contacts and their names receives `customers: [{id,name}]` and the `customer` field option. A missing or malformed directory disables this field, not other edits. Use a listed live ID or `null` to unlink. Existing unlisted links may be left untouched or cleared; they disclose no name. The preview keeps IDs in the diff and returns `customerNames: {before,after}` with null for missing names. Confirmation checks the directory again and compares visible contact revisions under the SQLite lock. The lock does not cover external authorities.
+
+List and cards filter and sort only the loaded subset. Search includes authorized customer names. The page retains controls on return from detail, not across access loss or page exit. No budget ordering or currency conversion.
 
 Show `before` and `after` from the server (only changed fields). Cancel or confirm on the same endpoint using the assignment message shapes. On success reload using the returned record `id` or the task's parent project. Each endpoint has a separate token store. Confirming rechecks the grant, profile, schema, target and parent revisions under the write lock. Approvals authorize a single request, not a particular title: two separately confirmed new projects may have the same title.
 
 ## Verification
+
+For UI checks run `python3 scripts/recette/project-forms.py` with Playwright and installed Chrome. Optionally pass an untracked screenshot directory.
 
 Run `node --test scripts/test-project-{read,grants,gate,assign,assignment-http,edit}.mjs` from the repository root in Bash with modern Node. This uses real Gate on loopback, a synthetic ticket issuer, temporary homes and disposable SQLite databases. It does not validate production deployment, network isolation or browser rendering.

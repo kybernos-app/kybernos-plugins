@@ -38,6 +38,44 @@ function fixture (t, member = false) {
   return { store, control, project, task, ports, preview, confirm, grants, profile, door }
 }
 
+test('Customer choice binds both visible revisions and never discloses a previous unlisted name', t => {
+  const { store, ports, project } = fixture(t)
+  const [a, b] = ['Private', 'Studio'].map(name => ok(store.create('contact', { name }, 'test')).record.id)
+  let ids = [a, b]
+  const door = makeProjectEdit({ ...ports, listCustomers: () => ids })
+  const preview = customer => door.preview({ actor, object: 'project', op: 'update', id: project, values: { customer } })
+  const save = token => door.confirm({ actor, token, confirm: true })
+  ok(save(ok(preview(a)).token))
+  for (const [id, original] of [[a, 'Private'], [b, 'Studio']]) {
+    const draft = ok(preview(b))
+    for (const name of ['Changed', original]) ok(store.update('contact', id, { name }, 'test'))
+    const before = state(store); denied(save(draft.token)); assert.deepEqual(state(store), before)
+  }
+  const pending = ok(preview(b)); ok(store.remove('contact', b, 'test')); denied(save(pending.token)); denied(preview(b))
+  ids = [b]; assert.deepEqual(door.capabilities(actor).customers, []); denied(preview(a))
+  const clear = ok(preview(null)); assert.deepEqual(clear.customerNames, { before: null, after: null })
+  assert.doesNotMatch(JSON.stringify(clear), /Private/); ok(save(clear.token)); assert.equal(store.get('project', project).values.customer, null)
+})
+
+test('Both field rights and a valid synchronous customer list are required', t => {
+  const { store, ports, project, grants, profile } = fixture(t, true)
+  const id = ok(store.create('contact', { name: 'Private' }, 'test')).record.id
+  let calls = 0
+  const door = makeProjectEdit({ ...ports, listCustomers: () => { calls++; return [id] } })
+  assert.equal(door.capabilities(actor).customers, undefined)
+  grants.push({ object: 'contact', do: ['read'], fields: { name: 'hidden' } }); profile()
+  assert.equal(door.capabilities(actor).customers, undefined)
+  grants[1].fields.name = 'read'; grants[0].fields.customer = 'hidden'; profile()
+  assert.equal(door.capabilities(actor).customers, undefined); assert.equal(calls, 0)
+  grants[0].fields.customer = 'write'; profile(); assert.equal(door.capabilities(actor).customers.length, 1)
+  for (const listCustomers of [() => [id, id], () => ['bad'], () => Array(101).fill(id), async () => [id], () => { throw Error('Private') }]) {
+    const edit = makeProjectEdit({ ...ports, listCustomers })
+    assert.equal(edit.capabilities(actor).customers, undefined)
+    const request = { actor, object: 'project', op: 'update', id: project }
+    denied(edit.preview({ ...request, values: { customer: id } })); ok(edit.preview({ ...request, values: { progress: 13 } }))
+  }
+})
+
 test('Create a project and a linked task, edit both, reopen and check four signed operations', t => {
   const { store, preview, confirm } = fixture(t)
   const before = state(store)

@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 LAB = """
 import { projectLab } from './scripts/lib-project-gate-test.mjs'
 import { createInterface } from 'node:readline'
-const lab = await projectLab(true, true, true)
+const lab = await projectLab(true, true, true, true)
 try {
   console.log(JSON.stringify({ reader: lab.link('reader'), owner: lab.link('owner'), mobile: lab.link('owner') }))
   for await (const cmd of createInterface({ input: process.stdin })) {
@@ -78,12 +78,31 @@ def run(browser, proc, output):
             row.click()
             p.wait_for_selector('body[data-view=detail]')
 
+        cards = p.locator('[data-prjvw-mode=cards]')
+        assert cards.get_attribute('aria-pressed') == 'false'
+        cards.click()
+        names = p.locator('.prjvw-card button.name')
         if role == 'reader':
+            assert not p.locator('[data-prjvw-field=budget]').count()
+            assert 'Studio Azur' not in p.inner_text('body')
             assert not p.locator('.prjed-open').count()
             reopen()
             assert not p.locator('.prjed-open, .prjas-open').count()
             assert 'Budget' not in p.inner_text('body')
         elif role == 'owner':
+            p.select_option('[data-prjvw-filter=sort]', 'progress')
+            assert names.all_inner_texts() == ['Identité visuelle', 'Atelier Horizon', 'Portail partenaires']
+            shot('cards')
+            p.select_option('[data-prjvw-filter=sort]', 'title')
+            assert names.first.inner_text() == 'Atelier Horizon'
+            p.select_option('[data-prjvw-filter=health]', 'on_track')
+            assert names.count() == 2
+            p.select_option('[data-prjvw-filter=status]', 'planned')
+            assert names.all_inner_texts() == ['Portail partenaires']
+            names.first.click(); p.click('#back')
+            assert names.count() == 1 and cards.get_attribute('aria-pressed') == 'true'
+            p.fill('#search', 'absent'); assert not names.count()
+            p.click('.prjvw-reset'); assert names.count() == 3 and not p.input_value('#search')
             start('project', 'create')
             p.click('.prjas-preview')
             assert field('title').get_attribute('aria-invalid') == 'true'
@@ -94,6 +113,11 @@ def run(browser, proc, output):
             assert command('check')['unchanged']
             start('project', 'create')
             field('title').fill('Rénovation Agora')
+            clients = field('customer').locator('option')
+            twins = clients.filter(has_text='Maison Alba').all_inner_texts()
+            assert clients.count() == 4 and len(set(twins)) == 2
+            customer = clients.filter(has_text='Studio Azur').get_attribute('value')
+            field('customer').select_option(customer)
             field('status').select_option('in_progress')
             field('health').select_option('on_track')
             field('budget').fill('1250,50')
@@ -107,8 +131,10 @@ def run(browser, proc, output):
             field('currency').fill('EUR')
             field('start_date').fill('2027-01-21')
             shot('form')
-            keys = ('title', 'status', 'health', 'progress', 'budget', 'currency', 'start_date')
+            keys = ('title', 'customer', 'status', 'health', 'progress', 'budget', 'currency', 'start_date')
             preview(*keys)
+            assert 'Studio Azur' in p.inner_text('[data-prjed-diff=customer]')
+            assert customer in p.inner_text('[data-prjed-diff=customer]')
             p.click('.prjed-amend')
             field('title').wait_for()
             assert field('budget').input_value() == '1250,50'
@@ -117,18 +143,26 @@ def run(browser, proc, output):
             assert command('check')['unchanged']
             save()
             p.reload()
+            p.fill('#search', 'studio azur')
+            assert p.locator('button.name').count() == 1
             reopen()
+            assert 'Studio Azur' in p.inner_text('[data-field=customer]')
             start('project', 'update')
+            assert field('customer').input_value() == customer
+            field('customer').select_option('')
             assert field('progress').input_value() == '15'
             assert field('budget').input_value().replace(',', '.') == '1250.5'
             field('progress').fill('42')
             field('health').select_option('at_risk')
-            preview('progress', 'health')
+            preview('progress', 'health', 'customer')
             shot('diff')
             save()
             assert command('check')['changes'] == 1
         else:
+            p.select_option('[data-prjvw-filter=health]', 'at_risk')
+            shot('cards')
             reopen()
+            assert 'Studio Azur' not in p.inner_text('body')
             assert '42' in p.inner_text('body')
             start('project_task', 'create')
             field('title').fill('Valider le devis')

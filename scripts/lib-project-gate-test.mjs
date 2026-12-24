@@ -18,7 +18,7 @@ import { sessionSource } from '../packages/kybernos-db/session-guard.mjs'
 const ok = r => { assert.equal(r.ok, true, JSON.stringify(r)); return r }
 const person = role => 'fixture-' + role
 const random = () => randomBytes(24).toString('base64url')
-export async function projectLab (enabled = true, withAssignments = false, withEdits = false) {
+export async function projectLab (enabled = true, withAssignments = false, withEdits = false, withCustomers = false) {
   const root = mkdtempSync(join(tmpdir(), 'kb-project-gate-'))
   const home = join(root, 'home')
   const file = join(root, 'policy.json')
@@ -42,6 +42,7 @@ export async function projectLab (enabled = true, withAssignments = false, withE
       const project = ok(store.create('project', { title, status, health, progress, budget, currency: 'EUR' }, 'test')).record.id
       ok(store.create('project_task', { title: 'Revue du dossier', project, status: status === 'done' ? 'done' : 'todo', due_date: '2027-01-21' }, 'test'))
     }
+    const contacts = withCustomers ? ['Studio Azur', 'Maison Alba', 'Maison Alba', 'Not listed'].map(name => ok(store.create('contact', { name }, 'test')).record.id) : []
     const before = store.fingerprint()
     svc.close()
     const policy = (status, ownerStatus = 'active') => writeFileSync(file, JSON.stringify({ version: 1, db, grants: [
@@ -62,7 +63,9 @@ export async function projectLab (enabled = true, withAssignments = false, withE
       space: 'fixture-space', isPublished: id => id !== db,
       lookupGrant: q => q.id === person('owner') && access.allowed ? { ...q, kind: 'person', role: 'owner', status: 'active', write: true } : null,
     }
-    const edit = withEdits ? rights : undefined
+    const edit = !withEdits ? undefined : !withCustomers ? rights : {
+      ...rights, listCustomers: q => q.actor === person('owner') && q.db === db && q.space === rights.space && access.visible ? contacts.slice(0, 3) : [],
+    }
     const assignment = withAssignments ? {
       ...rights,
       lookupMember: q => ({ ...q, status: access.active && people.slice(0, 2).some(p => p.id === q.id) ? 'active' : 'revoked' }),

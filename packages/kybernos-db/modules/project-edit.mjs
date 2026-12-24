@@ -1,7 +1,7 @@
 // A project or a task created, or some of its fields changed, in two steps like an assignment (project-assign.mjs): `preview` checks everything, says what would change and writes nothing,
 // `confirm` makes exactly that change or refuses. The optional HTTP adapter uses a separate host-supplied authority for writes.
 //
-// Only the fields of `FIELDS` pass here, while the table still has them as the module made them. Customer links and assignments are outside this door, a field somebody added is refused,
+// Only shipped fields pass here. Customer links require a scoped directory, assignments are separate, a field somebody added is refused,
 // and a task is given its project when it is made, then never moved.
 //
 // Nothing the caller says is a right. What the person may do comes from the host (`lookupGrant`) and from the profile the base holds, and both are read again inside the transaction that
@@ -17,11 +17,11 @@
 //   changed      something moved since the preview               busy, failed
 
 import { can, isPlain, isUlid, normalizeValue, profileOf } from '../core/index.mjs'
-import { isPerson, projectApproval, refuse } from './project-approval.mjs'
+import { ask, isPerson, projectApproval, refuse } from './project-approval.mjs'
 import { LINK, PROJECTS_VERSION, TASKS_VERSION, officialField, tableOf } from './project-read.mjs'
 import { PROJECT_RULES } from './project-rules.mjs'
 import { PROJECT_TASK, PROJECT_TASKS_MODULE } from './project-tasks.mjs'
-import { PROJECT, PROJECTS_MODULE } from './projects.mjs'
+import { CORE_MODULE, CUSTOMER, PROJECT, PROJECTS_MODULE } from './projects.mjs'
 
 const TITLE = 'title'
 /** The fields of each table, `key: type`. */
@@ -36,7 +36,7 @@ const ACTION = Object.freeze({ create: 'record.create', update: 'record.update' 
 const isKeyOf = (map, v) => typeof v === 'string' && Object.hasOwn(map, v)
 
 /** Whether this door writes that field with that operation: the project of a task only when the task is made. */
-const writes = (object, op, key) => isKeyOf(FIELDS[object], key) || (object === PROJECT_TASK && op === 'create' && key === LINK)
+const writes = (object, op, key) => isKeyOf(FIELDS[object], key) || (object === PROJECT ? key === CUSTOMER : op === 'create' && key === LINK)
 
 /** The values asked for in a copy of their own, each read once, or null when they are not values this door writes. What each field takes is asked later, of the table (`canonical`). */
 function valuesOf (object, op, given) {
@@ -70,11 +70,26 @@ function canonical (object, table, values) {
  *   isPublished(db)                  exactly `false`, or the base is taken for a mirror
  * Previews live in this process only: a restart forgets them.
  */
-export function makeProjectEdit ({ service, api, db: baseId, space, lookupGrant, isPublished, now = Date.now } = {}) {
+export function makeProjectEdit ({ service, api, db: baseId, space, lookupGrant, isPublished, listCustomers, now = Date.now } = {}) {
   const { actorOf, openBase, hold, guarded, commit, cancel } = projectApproval({ service, db: baseId, space, lookupGrant, isPublished, now })
 
-  /** What the person may do to a table, before any row is read, so that a refusal says nothing about what is in the base: `{ ok: true, actor, db, table, keys, basis }`, or a refusal. */
-  const scope = (personId, object, op, locked) => {
+  // Resolve only the IDs explicitly offered to this actor. Never scan the contact table.
+  const directory = (db, actor) => {
+    try {
+      const offered = ask(listCustomers, { db: baseId, space, actor })
+      if (!Array.isArray(offered) || offered.length > 100) return null
+      const ids = Array.from(offered)
+      if (ids.length > 100 || !ids.every(isUlid) || new Set(ids).size !== ids.length) return null
+      const choices = new Map()
+      for (const id of ids) {
+        const row = db.get('contact', id)
+        if (row?.deleted === null && typeof row.values.name === 'string' && row.values.name.trim()) choices.set(id, { name: row.values.name, rev: row.rev })
+      }
+      return choices
+    } catch { return null }
+  }
+
+  const scope = (personId, object, op, locked, directoryFor) => {
     const actor = actorOf(personId)
     if (actor === null) return refuse('forbidden')
     const db = openBase()
@@ -99,32 +114,47 @@ export function makeProjectEdit ({ service, api, db: baseId, space, lookupGrant,
     const open = (f) => f !== undefined && f.total === undefined && may('field.read', object, f) && may('field.write', object, f)
     const fields = op === 'update' && table.log === true ? [] : Object.entries(FIELDS[object]).map(([key, type]) => officialField(table, key, type))
     const keys = [...fields, ...(onTask && op === 'create' ? [link] : [])].filter(open).map((f) => f.key)
+    let customers = null
+    if (!onTask && directoryFor && typeof listCustomers === 'function' && !(op === 'update' && table.log === true) && open(officialField(table, CUSTOMER, 'relation', 'contact'))) {
+      const contacts = tableOf(db, modules, { id: CORE_MODULE, version: '1.0.0', object: 'contact' })
+      const name = contacts && officialField(contacts, 'name', 'text')
+      if (name && may('record.read', 'contact') && may('field.read', 'contact', name)) {
+        customers = directoryFor(db, personId)
+        if (customers) keys.push(CUSTOMER)
+      }
+    }
     const enough = op === 'update' ? keys.length > 0
       : NEEDED[object].every((k) => keys.includes(k)) && table.fields.every((f) => f.required !== true || f.type === 'checkbox' || keys.includes(f.key))
     if (!enough) return refuse('forbidden')
 
     const basis = { kind, role, profile, version, modules: modules.filter((m) => m.id === PROJECTS_MODULE || (onTask && m.id === PROJECT_TASKS_MODULE)) }
-    return { ok: true, actor, db, table, keys, basis }
+    return { ok: true, actor, db, table, keys, basis, customers }
   }
 
   /** What the person may write, `{ project: { create, update }, project_task: { create, update } }` with the keys of the fields, an empty list for what is refused; null when all of it is. */
-  const options = (actor) => {
+  const capabilities = (actor) => {
     try {
       if (!isPerson(actor)) return null
-      const keysOf = (object, op) => { const s = scope(actor, object, op); return s.ok ? s.keys : [] }
+      let choices
+      const once = db => choices === undefined ? (choices = directory(db, actor)) : choices
+      const keysOf = (object, op) => { const s = scope(actor, object, op, null, once); return s.ok ? s.keys : [] }
       const out = Object.fromEntries(Object.keys(FIELDS).map((object) => [object, Object.fromEntries(Object.keys(ACTION).map((op) => [op, keysOf(object, op)]))]))
-      return Object.values(out).some((ops) => Object.values(ops).some((keys) => keys.length > 0)) ? out : null
+      if (!Object.values(out).some((ops) => Object.values(ops).some((keys) => keys.length > 0))) return null
+      const result = { edits: out }
+      if (Object.values(out.project).some(keys => keys.includes(CUSTOMER))) result.customers = Array.from(choices, ([id, { name }]) => ({ id, name }))
+      return result
     } catch (e) { return null }
   }
 
   /** Everything a change rests on, as it is now: `{ ok: true, actor, state }`, or a refusal. Read only. Two equal states are the same change, by the same rights, on the same rows. */
   const look = ({ actor: personId, object, op, id, values }, locked) => {
-    const access = scope(personId, object, op, locked)
+    const access = scope(personId, object, op, locked, Object.hasOwn(values, CUSTOMER) ? directory : null)
     if (!access.ok) return access
     const { db, table, keys, actor, basis } = access
     if (!Object.keys(values).every((k) => keys.includes(k))) return refuse('forbidden')
     const wanted = canonical(object, table, values)
     if (wanted === null) return refuse('invalid')
+    if (wanted.customer != null && !access.customers.has(wanted.customer)) return refuse('forbidden')
     if (op === 'create' && table.fields.some(f => f.required && f.type !== 'checkbox' && !Object.hasOwn(wanted, f.key))) return refuse('invalid')
 
     const live = (on, recordId) => { const r = db.get(on, recordId); return r !== null && r.deleted === null ? r : null }
@@ -142,6 +172,7 @@ export function makeProjectEdit ({ service, api, db: baseId, space, lookupGrant,
       ...basis, object, op, id, rev: record === null ? null : record.rev, parent: parent === null ? null : { id: parent.id, rev: parent.rev },
       before: record === null ? {} : part(was), after: part((k) => wanted[k]),
     }
+    if (changed.includes(CUSTOMER)) state.contacts = { before: access.customers.get(was(CUSTOMER)) ?? null, after: access.customers.get(wanted.customer) ?? null }
     return { ok: true, actor, state }
   }
 
@@ -154,7 +185,9 @@ export function makeProjectEdit ({ service, api, db: baseId, space, lookupGrant,
     if (!seen.ok) return seen
     const approval = hold(request, seen.state)
     // Never let a caller mutate the values kept for confirmation.
-    return approval.ok ? { ...approval, object, op, id: request.id, before: { ...seen.state.before }, after: { ...seen.state.after } } : approval
+    const { contacts, before, after } = seen.state
+    const names = contacts ? { customerNames: { before: contacts.before?.name ?? null, after: contacts.after?.name ?? null } } : {}
+    return approval.ok ? { ...approval, object, op, id: request.id, before: { ...before }, after: { ...after }, ...names } : approval
   }
 
   const makeConfirm = commit(look, (actor, state, sign) => {
@@ -165,7 +198,7 @@ export function makeProjectEdit ({ service, api, db: baseId, space, lookupGrant,
   })
 
   return Object.freeze({
-    options, cancel,
+    capabilities, options: actor => capabilities(actor)?.edits ?? null, cancel,
     /**
      * `{ actor, object: 'project' | 'project_task', op: 'create' | 'update', id, values }`, no `id` for a new record: `{ ok: true, token, expiresAt, object, op, id, before, after }`
      * (epoch milliseconds). `before` and `after` hold only the fields that change; for a new record `id` is null and `before` is empty. Writes nothing.

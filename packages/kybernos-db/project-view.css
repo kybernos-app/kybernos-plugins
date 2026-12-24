@@ -188,9 +188,14 @@ main {
 
 :where([data-project-view]) .tools {
   display: flex;
-  justify-content: flex-end;
-  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 8px;
   margin: 2px 0 14px;
+}
+
+.tools > .prjed-open {
+  margin-left: auto;
 }
 
 :where([data-project-view]) .search {
@@ -221,6 +226,53 @@ main {
 :where([data-project-view]) .search input::placeholder {
   color: var(--mut);
   opacity: 1;
+}
+
+/* ── The bar under the search: view, filters, sort, reset ── */
+.prjvw-bar {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-width: 0;
+}
+
+.prjvw-modes {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--soft);
+}
+
+.prjvw-mode {
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: 8px;
+  color: var(--mut);
+  font-size: 13px;
+}
+
+.prjvw-mode:hover {
+  color: var(--ink);
+}
+
+.prjvw-mode[aria-pressed='true'] {
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.prjvw-pick {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: var(--mut);
+  font-size: 13px;
 }
 
 /* ── Tones, tags, progress ── */
@@ -371,6 +423,54 @@ progress::-moz-progress-bar {
   overflow-wrap: anywhere;
 }
 
+/* ── The same projects as cards ── */
+.prjvw-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
+  gap: 12px;
+  list-style: none;
+}
+
+.prjvw-card {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 14px;
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.prjvw-card:hover {
+  background: var(--soft);
+}
+
+.prjvw-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+  font-size: 13px;
+}
+
+.prjvw-facts > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.prjvw-facts > [data-prjvw-field='progress'],
+.prjvw-facts > [data-prjvw-field='budget'] {
+  grid-column: 1 / -1;
+}
+
+.prjvw-facts dt {
+  margin-bottom: 4px;
+  color: var(--mut);
+  font-size: 12px;
+}
+
 /* ── One project ── */
 .detail {
   display: grid;
@@ -511,7 +611,8 @@ h2 {
 }
 
 .prjas-select,
-.prjed-input {
+.prjed-input,
+.prjvw-select {
   width: 100%;
   min-width: 0;
   height: 38px;
@@ -522,6 +623,11 @@ h2 {
   color: var(--ink);
   font: inherit;
   text-overflow: ellipsis;
+}
+
+.prjvw-select {
+  width: auto;
+  max-width: 220px;
 }
 
 .prjas-change {
@@ -570,7 +676,8 @@ h2 {
 
 .prjas-button:disabled,
 .prjas-select:disabled,
-.prjed-input:disabled {
+.prjed-input:disabled,
+.prjvw-reset:disabled {
   opacity: 0.5;
   cursor: default;
 }
@@ -728,19 +835,56 @@ h2 {
   }
 
   :where([data-project-view]) .search {
-    width: 100%;
+    flex: 1 1 160px;
+    width: auto;
   }
 
   /* 16px: a smaller field makes iOS zoom the page when it takes the focus */
   :where([data-project-view]) .search input,
   .prjas-select,
-  .prjed-input {
+  .prjed-input,
+  .prjvw-select {
     font-size: 16px;
   }
 
   .prjas-select,
-  .prjed-input {
+  .prjed-input,
+  .prjvw-select {
     height: 42px;
+  }
+
+  /* the view on one line, the two filters side by side, then the sort and the reset */
+  .prjvw-bar {
+    align-items: flex-end;
+    gap: 10px 8px;
+  }
+
+  .prjvw-modes {
+    flex: 1 0 100%;
+  }
+
+  .prjvw-mode {
+    flex: 1;
+    min-height: 38px;
+  }
+
+  .prjvw-pick {
+    display: grid;
+    flex: 1 1 calc(50% - 4px);
+    gap: 4px;
+  }
+
+  .prjvw-pick:has([data-prjvw-filter='sort']) {
+    flex-basis: 200px;
+  }
+
+  .prjvw-select {
+    width: 100%;
+    max-width: none;
+  }
+
+  .prjvw-reset {
+    min-height: 42px;
   }
 
   .prjed-panel {
@@ -751,6 +895,7 @@ h2 {
     grid-template-columns: 90px minmax(0, 1fr);
   }
 
+  .prjed-new > [data-prjed-diff='customer'],
   .prjed-new > [data-prjed-diff='project'] {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;

@@ -27,11 +27,29 @@ for (const enabled of [false, true]) test(`Project edits require both opt-ins: g
   assert.equal(lab.unchanged(), true)
 })
 
+test('Only scoped customer names cross Gate; losing visibility invalidates a preview', unix, async t => {
+  const lab = await projectLab(true, false, true, true); t.after(lab.close)
+  const owner = await session(lab, 'owner', editPath); const reader = await session(lab, 'reader', editPath)
+  const data = await owner.read()
+  assert.equal((await reader.read()).customers, undefined)
+  assert.deepEqual(data.customers.map(c => c.name), ['Studio Azur', 'Maison Alba', 'Maison Alba'])
+  assert.ok(data.customers.every(c => Object.keys(c).sort().join() === 'id,name'))
+  const input = { ...create, values: { ...create.values, customer: data.customers[1].id } }
+  const draft = await (await owner.post(input)).json()
+  assert.deepEqual(draft.customerNames, { before: null, after: 'Maison Alba' })
+  lab.access.visible = false
+  assert.equal((await owner.post(approval(draft.token))).ok, false)
+  assert.equal((await owner.post(input)).ok, false); assert.ok(lab.unchanged())
+  lab.access.allowed = false
+  assert.equal((await owner.read()).customers, undefined)
+})
+
 test('Edit-only host: create and edit a linked pair once, without assignment rights', unix, async t => {
   const lab = await projectLab(true, false, true); t.after(lab.close)
   const owner = await session(lab, 'owner', editPath); const reader = await session(lab, 'reader', editPath)
   const data = await owner.read()
   assert.ok(data.edits.project.create.includes('title')); assert.ok(!data.edits.project_task.update.includes('project'))
+  assert.equal(data.customers, undefined); assert.ok(!data.edits.project.create.includes('customer'))
   assert.equal(data.assignments, undefined); assert.equal((await reader.read()).edits, undefined)
   assert.equal((await reader.post(create)).ok, false)
   for (const extra of [{ actor: 'fixture-owner' }, { db: data.db }, { id: null }, { op: 'delete' }, { values: { title: 'Other', responsible: 'member-001' } }]) assert.equal((await owner.post({ ...create, ...extra })).ok, false)
