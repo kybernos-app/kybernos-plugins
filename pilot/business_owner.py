@@ -25,28 +25,51 @@ async def inspect(page, button, prefix):
             out.write(await page.screenshot())
 
 
-async def checkout_team(page, return_to):
+async def choose_seats(page, first):
     await page.locator('#toCompare').click()
     seats = page.locator('.stepper:has(#seatPlus) span')
     assert await seats.inner_text() == '2'
     await page.locator('#seatPlus').click()
     assert await seats.inner_text() == '3'
     buy = page.locator('#switchTeam').filter(has_text='3 places')
-    await buy.click()
-    await page.locator('#mCancel').click()
-    await page.locator('#toCompare').click()
-    assert await seats.inner_text() == '3'
+    if first:
+        await buy.click()
+        await page.locator('#mCancel').click()
+        await page.locator('#toCompare').click()
+        assert await seats.inner_text() == '3'
     await buy.click()
     confirm = page.locator('#doPlan')
     dialog = page.locator('.dialog:has(#doPlan)')
     await dialog.filter(has_text='Business · 3 places').wait_for()
     text = ' '.join((await dialog.inner_text()).split())
     assert '30 $US / mois' in text and 'au mois' in text and 'USD' in text
-    await inspect(page, confirm, 'checkout')
+    if first:
+        await inspect(page, confirm, 'checkout')
     await confirm.click()
     await page.wait_for_url('https://checkout.stripe.test/pay/*')
+
+
+async def checkout_team(page, returns, lock):
+    await choose_seats(page, True)
     await page.set_viewport_size(dict(width=1120, height=800))
-    await page.goto(return_to.result())
+    await page.goto(returns[0])
+    await page.get_by_text('Paiement annulé : rien', exact=False).first.wait_for()
+    inactive = page.locator('#curName').filter(has_text="Aucune offre d'équipe")
+    await inactive.wait_for()
+    await choose_seats(page, False)
+    await page.goto(returns[1])
+    await page.get_by_text('Paiement reçu :', exact=False).first.wait_for()
+    await inactive.wait_for()
+    assert 'paid=' not in page.url
+    # Let the first automatic poll observe an unpaid workspace, then confirm.
+    pending = await page.wait_for_event('response', predicate=lambda r: r.url.endswith('/llm/billing'), timeout=8000)
+    assert pending.status == 200 and (await pending.json())['plan']['source'] != 'subscription'
+    await inactive.wait_for()
+    async with lock:
+        print(json.dumps(dict(method='confirm-payment')), flush=True)
+        assert json.loads(await asyncio.to_thread(sys.stdin.readline)) == 'confirmed'
+    # The console polls on return. Do not navigate or reload to force activation.
+    await page.locator('#curName').filter(has_text='Business').wait_for(timeout=15000)
     await page.locator('#nav-members').click()
     await page.locator('#seatTag').filter(has_text='1 / 3').wait_for()
 
@@ -170,7 +193,7 @@ async def remove_member(page, emails, lock):
 async def run(data):
     origin, emails = data['origin'], data['emails']
     lock = asyncio.Lock()
-    return_to = asyncio.get_running_loop().create_future()
+    returns = []
 
     async def route_request(route):
         req = route.request
@@ -178,8 +201,8 @@ async def run(data):
             async with lock:
                 print(json.dumps(dict(method='provider', path=req.url)), flush=True)
                 target = json.loads(await asyncio.to_thread(sys.stdin.readline))
-                assert target == origin + '/account?paid=1#plan&ws=' + data['workspace']
-                return_to.set_result(target)
+                assert len(returns) < 2 and target == origin + f'/account?paid={len(returns)}#plan&ws=' + data['workspace']
+                returns.append(target)
             return await route.fulfill(status=200, content_type='text/plain', body='Local payment simulator')
         if not req.url.startswith(origin + '/'):
             return await route.abort()
@@ -207,7 +230,7 @@ async def run(data):
             if data.get('create'):
                 return await create_team(page, data['create'])
             if data['checkout']:
-                return await checkout_team(page, return_to)
+                return await checkout_team(page, returns, lock)
             if data['computer']:
                 return await create_computer(page, data['computer'])
             await page.locator('#nav-members').click()

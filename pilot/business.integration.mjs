@@ -1,5 +1,5 @@
 // Real API and embedded PostgreSQL. In-memory payment, machine and mail providers.
-import { completeCheckout } from './business_checkout.mjs'
+import { checkAbandoned, completeCheckout } from './business_checkout.mjs'
 import { createHarness, ORIGIN } from '@fixture/app.ts'
 import { createTestDb } from '@fixture/db.ts'
 import { product } from '@fixture/product.ts'
@@ -23,7 +23,9 @@ async function ownerConsole (h, owner, workspace, { emails = [], removal, create
   let deleted = false
   let created
   let enabled = false
-  let paymentUrl, paid = false
+  let paymentUrl, deliver, sessionId
+  const initialMails = h.mailer.sent.length
+  let visits = 0, paid = false
   const attempts = computer === 'cancel'
     ? [['onboarding-team', 401, 'reauth_required']]
     : computer ? [['www', 400, 'invalid_team_hostname'], ['held-team', 409, 'team_hostname_taken'], ['onboarding-team', 201]] : []
@@ -40,13 +42,25 @@ async function ownerConsole (h, owner, workspace, { emails = [], removal, create
         continue
       }
       const { method, path, cookie, origin, body } = JSON.parse(line)
-      if (method === 'provider') {
-        assert.ok(checkout && paymentUrl && !paid && path === paymentUrl)
-        const [session] = h.stripe.sessions.values()
-        assert.ok(session.success_url === `${ORIGIN}/account?paid=1#plan&ws=${workspace}`)
-        await completeCheckout(h, owner, workspace)
+      if (method === 'confirm-payment') {
+        assert.ok(checkout && visits === 2 && deliver && !paid)
+        assert.equal(h.mailer.sent.length, initialMails)
+        await deliver()
         paid = true
-        send(session.success_url)
+        send('confirmed')
+        continue
+      }
+      if (method === 'provider') {
+        assert.ok(checkout && paymentUrl && visits < 2 && path === paymentUrl)
+        const session = h.stripe.sessions.get(sessionId)
+        paymentUrl = undefined
+        if (++visits === 1) {
+          await checkAbandoned(h, owner, workspace)
+          send(session.cancel_url)
+        } else {
+          deliver = await completeCheckout(h, owner, workspace)
+          send(session.success_url)
+        }
         continue
       }
       if (method === 'PUT') {
@@ -57,7 +71,7 @@ async function ownerConsole (h, owner, workspace, { emails = [], removal, create
         assert.equal(JSON.parse(body).who_creates, 'admins')
         enabled = true
       } else if (method === 'POST' && checkout) {
-        assert.ok(!paymentUrl)
+        assert.ok(!paymentUrl && visits < 2)
         assert.equal(origin, ORIGIN)
         assert.equal(path, `/v1/workspaces/${workspace}/billing/checkout`)
         assert.deepEqual(JSON.parse(body), {
@@ -100,7 +114,10 @@ async function ownerConsole (h, owner, workspace, { emails = [], removal, create
         assert.equal(r.status, 200)
         const session = await r.clone().json()
         assert.ok(session.url === `https://checkout.stripe.test/pay/${session.session_id}` && h.stripe.sessions.has(session.session_id))
+        assert.equal(h.stripe.sessions.size, visits + 1)
+        assert.ok(session.session_id !== sessionId && h.stripe.openSessions.has(session.session_id))
         paymentUrl = session.url
+        sessionId = session.session_id
       } else if (method === 'POST' && computer) {
         const [, status, error] = attempts.shift()
         assert.equal(r.status, status)
