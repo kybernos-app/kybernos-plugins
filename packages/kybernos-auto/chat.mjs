@@ -788,13 +788,19 @@ export function createChatRouting (io) {
     } finally { enCours.delete(id) }
   }
 
-  const { begin: strategyFor, context: workContext, location: workLocation, admitted, status, clearStatus, finish, workDenial } = workStrategies(text => {
+  const { begin: strategyFor, context: workContext, location: workLocation, admitted, status, clearStatus, finish, workDenial, inheritHome } = workStrategies(text => {
     const r = reglages()
     return r.privateAll || r.machinesSeul || r.zdrTout || r.europe || r.gratuitSeul || ['local', 'private', 'free'].includes(r.mode) ||
       (!!text && (lireDemande(text, { prives: r.privateList }).sensible || !!reglesApplicables(text, io.notesMemoire?.()?.regles, r.privateList)))
   })
   /** `agent/pre-step`: keep work advice independent of permission to select a model. */
   async function onPreStep (payload, next) {
+    const child = payload?.agent
+    if (estMembre(child)) {
+      const id = child.session.header.parentSession
+      const parent = agentsVus.get(id)?.deref()
+      inheritHome(child, id && parent?.session?.id === id && parent !== child ? parent : null, payload.turn)
+    }
     clearStatus(payload?.agent)
     const decision = await prepareStep(payload, next)
     admitted(payload?.agent, decision, payload?.turn, payload?.signal)

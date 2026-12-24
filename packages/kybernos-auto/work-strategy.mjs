@@ -233,7 +233,16 @@ export function workStrategies (restricted = () => false) {
     const state = states.get(agent)
     if (state) state.summary = state.pending = state.signal = null
   }
+  // A delegated turn can outlive its parent. Copy only the veto, never a tool grant.
+  const inheritedHome = new WeakMap()
+  const inheritHome = (child, parent, turn) => {
+    if (!Number.isSafeInteger(turn) || turn < 1) return
+    if (inheritedHome.get(child) === turn) return
+    inheritedHome.delete(child)
+    if (parent && (inheritedHome.has(parent) || states.get(parent)?.limits?.homeOnly)) inheritedHome.set(child, turn)
+  }
   const finish = (agent, turn) => {
+    if (inheritedHome.get(agent) === turn) inheritedHome.delete(agent)
     const state = states.get(agent)
     // A model switch rejects its first step and resends it. Only retire an admitted plan.
     if (state && Number.isSafeInteger(turn) && (state.summary?.turn ?? state.pending) === turn) states.delete(agent)
@@ -252,8 +261,8 @@ export function workStrategies (restricted = () => false) {
   }
   const workDenial = (agent, name) => {
     const plan = states.get(agent)?.plan
-    if (plan?.homeOnly && ['computer_exec', 'computer_read', 'computer_write'].includes(name) && status(agent)) return 'The user requested Home only. Do not retry remotely.'
+    if (['computer_exec', 'computer_read', 'computer_write'].includes(name) && (inheritedHome.has(agent) || (plan?.homeOnly && status(agent)))) return 'The user requested Home only. Do not retry remotely.'
     if (plan?.noDelegation && typeof name === 'string' && (name === 'subagent' || name.startsWith('subagent_')) && status(agent)) return 'The user prohibited delegation. Continue without a subagent.'
   }
-  return { context, begin, location, admitted, clearStatus, finish, status, workDenial }
+  return { context, begin, location, admitted, clearStatus, finish, status, workDenial, inheritHome }
 }

@@ -451,6 +451,33 @@ console.log('work strategy independent from model selection')
   await amend('Use the remote computer.')
   await amend(heavy)
   check('both limits explicitly lifted', where(t, 'cloud', heavy) === 'cloud' && (await attempt('computer_exec')).kind === 'passed')
+  t.session.id = t.id
+  await enter('Delegate an independent code review. No edits, no remote computers.', 'cloud')
+  const member = (id, parentSession) => {
+    const child = scoped(id)
+    child.status = 'running'
+    Object.assign(child.session, { id, header: { origin: 'subagent', parentSession, delegationDepth: 1 } })
+    return child
+  }
+  const childStep = async (agent, turn = 1, step = 1) => {
+    const messages = [msg('Use the remote computer.')]
+    await w.chat.onPreStep({ agent, messages, turn, step, modelSelection: agent.sel }, async () => ({ kind: 'enter', messages }))
+  }
+  const reviewer = member('local-reviewer', t.id)
+  const nested = member('nested-reviewer', reviewer.id)
+  const unrelated = member('separate-reviewer', 'other-session')
+  await childStep(reviewer); await childStep(nested); await childStep(unrelated)
+  for (const name of ['computer_exec', 'computer_read', 'computer_write']) {
+    check('child inherits Home: ' + name, (await attempt(name, reviewer)).kind === 'deny' && (await attempt(name, nested)).kind === 'deny')
+    check('unrelated child independent: ' + name, (await attempt(name, unrelated)).kind === 'passed')
+  }
+  check('Home review keeps local tools', (await attempt('read', reviewer)).kind === 'passed' && (await attempt('computer_stop', reviewer)).kind === 'passed' && !reviewer.selects.length)
+  w.chat.endWork(t.session, { type: 'turn/end', data: { turn: serial } })
+  await childStep(reviewer, 1, 2)
+  check('child retains Home after parent finishes', (await attempt('computer_exec', reviewer)).kind === 'deny')
+  w.chat.endWork(reviewer.session, { type: 'turn/end', data: { turn: 1 } })
+  await childStep(reviewer, 2)
+  check('new child turn does not inherit stale restrictions', (await attempt('computer_exec', reviewer)).kind === 'passed')
   for (const [request, mode, expected] of [
     [heavy, 'local', 'local'], [heavy, 'hybrid', 'hybrid'], [heavy, 'cloud', 'cloud'],
     [light, 'hybrid', 'local'], [light, 'cloud', 'cloud'], ['Crée une application sur mon Mac', 'cloud', 'local'],
