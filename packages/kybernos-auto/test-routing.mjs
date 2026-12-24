@@ -391,6 +391,51 @@ console.log('work strategy independent from model selection')
     return t.prompt()
   }
   const beforeTool = hooks.get('tools/pre-execute')
+  // Compare the admitted plan, not the rejected first turn of a model switch.
+  for (const [request, mode, location, hint, veto] of [
+    [heavy, 'hybrid', 'hybrid', 'verbatim'],
+    [light, 'cloud', 'cloud', 'verbatim'],
+    [light, 'hybrid', 'local', 'Execution: Home'],
+    ['Build an app frontend and backend in parallel', 'local', 'local', 'list_subagent_models'],
+    ['Create a spreadsheet of sales', 'local', 'local', 'Matching catalog skills: xlsx'],
+    [heavy + '. Home only. Do not delegate.', 'cloud', 'local', 'Execution: Home', true]
+  ]) {
+    let reference
+    for (const variant of ['off', 'auto', 'chosen', 'session-off']) {
+      const id = 'compare-' + variant
+      const setup = routing({ reg: { routingAuto: variant !== 'off', routingDecider: 'rules' }, off: variant === 'session-off' ? [id] : [] })
+      const actor = scoped(id, variant === 'chosen' ? { ...DEFAULT, model: 'chosen', reasoningEffort: 'high' } : DEFAULT)
+      actor.session.id = id
+      actor.status = 'running'
+      actor.visible.push('cloud_computer_task', 'list_subagent_models', 'timeline_read', 'timeline_pull')
+      actor.ctx.bail = (scope, key) => scope === actor.ctx && key === 'kybernos/computer-mode' ? () => mode : undefined
+      const render = () => setup.chat.workContext.text({ agent: actor, scope: actor })
+      const enterTurn = async (turn, messages) => {
+        render()
+        return setup.chat.onPreStep({ agent: actor, turn, step: 1, messages, modelSelection: actor.sel }, async () => ({ kind: 'enter', messages: [...messages, catalog('xlsx')] }))
+      }
+      let turn = 1
+      let result = await enterTurn(turn, [{ ...msg(request), source: { kind: 'user' } }])
+      if (result.kind === 'reject') {
+        check('switch not published before replay: ' + request, setup.chat.workStatus(id) === null && actor.sent.length === 1)
+        setup.chat.endWork(actor.session, { type: 'turn/end', data: { turn } })
+        result = await enterTurn(++turn, actor.sent.map(s => s.m))
+      }
+      const prompt = render(), summary = setup.chat.workStatus(id)
+      const label = variant + ' / ' + request
+      check('admitted strategy ' + label, result.kind === 'enter' && summary?.turn === turn && summary.location === location && setup.chat.workLocation(actor, mode, request) === location && prompt.includes(hint), prompt)
+      if (variant === 'off') reference = prompt
+      check('same strategy ' + label, reference === prompt)
+      check('model selection ' + label, variant === 'auto'
+        ? actor.selects.length === 1 && turn === 2 && actor.sel.model !== DEFAULT.model
+        : !actor.selects.length && !actor.sent.length && (variant === 'chosen'
+            ? actor.sel.model === 'chosen' && actor.sel.reasoningEffort === 'high'
+            : actor.sel.model === DEFAULT.model))
+      for (const tool of ['computer_exec', 'subagent']) check('execution veto ' + tool + ' ' + label, Boolean(setup.chat.workDenial(actor, tool)) === Boolean(veto))
+      setup.chat.endWork(actor.session, { type: 'turn/end', data: { turn } })
+      check('clear after turn ' + label, !render() && setup.chat.workStatus(id) === null && !setup.chat.workDenial(actor, 'computer_exec'))
+    }
+  }
   const attempt = (name, agent = t) => beforeTool ? beforeTool({ name, agent }, async () => ({ kind: 'passed' })) : { kind: 'passed' }
   for (const limit of ['No remote computers.', 'Home only.', 'Sans ordinateur distant.', 'Uniquement en local.', 'Sans cloud.']) {
     const request = heavy + '. ' + limit
