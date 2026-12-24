@@ -1,6 +1,6 @@
 # Kaby routing timeline | 2026-12-24
 
-Worktree snapshot, not a native Timeline update. `dev` and private backup at `570ee77a`. Active: `.local/decision-status` on `feat/decision-status`. No stable promotion.
+Worktree snapshot, not a native Timeline update. `dev` and private backup at `28ace912`. Active: `.local/decision-status` on `feat/decision-status`. No stable promotion.
 
 Key: 🧭 Lead · ⚡ Subagent · 🧩 Agent Team · 🛰️ External reviewer · 🔬 Independent check
 
@@ -41,6 +41,22 @@ Separate opt-ins, preserve external restrictions and test reversal. Creation dif
 Detached DSH Session, Cordis, native GoalService and Timeline tools, test agent and temporary event journal: create, edit, read back the same ID; rejected stale revision and automatic edit with only two Goal writes. Repeated tree start with same call ID yielded one tree. Two tasks saved, one updated with revision evidence and worktree preserved; pull returned one done and one pending. This is not the owner's Timeline. Live conversation acceptance is still open.
 
 Native registry test with fixture declarations: 67 of 76 tools initially visible. Both opt-ins preserved an external denial of Goal editing and disabling restored the original surface. Repository guard: 0 errors, 61 warnings. Lifecycle: 160 assertions; package: 112. Full uncached regression: 1,033 green files, 0 red, 32 skip categories, 551 seconds. Fast-forward and private backup verified. This run excludes the separate Thinking branch.
+
+## Integrated resume fixes
+
+### 🛰️ Claude Code — 2 false-positive checks proposed for restored chats · Opus 5.6 via Claude Max
+
+Require a proven Code profile and a disallowed control tool; test the previous header both with and without temporary creation. The regression reproduced loss of four opted-in tools and unintended desktop exposure.
+
+### 🧭 Lead — 32 profile checks and 495 routing checks passed · decision-resume
+
+`fix/decision-resume` at `28ace912`. Fixed the temporary creation case and a second case where Timeline masks the historic todo tool. Run `node scripts/check-native-planning.mjs <DSH installation directory>` to replay native dispatch. With Auto off, the scoped registry exposed 66 of 76 tools before opt-in. Verified a Goal edit, one tree after a repeated start, attribution, evidence, one pending leaf and refusal of stale, restricted and automatic edits. Native Session and dispatcher, fixture historical header, agent, model calls and in-memory persistence. This is not a GUI acceptance run.
+
+### 🛰️ Claude Code — 6 model-selected native calls verified · decision-resume
+
+Opus 5.6 via Claude Max used the Claude harness protocol in an isolated synthetic session, Auto off. The model chose `get_goal`, `update_goal`, `timeline_read`, `timeline_tasks`, `timeline_read`, `get_goal`. Independent readback verified revision 3 with the original ID, the active task attributed to Claude Code / decision-resume and the completed task unchanged. Initial creation was scripted. No owner session or browser was involved.
+
+Full suite at `28ace912`: 1,033 green files, 0 red, 32 skip categories in 512 seconds. Repository guard: 0 errors, 61 warnings. Lifecycle and packaging: 160 and 112 assertions passed. Private backup confirmed; native dispatch check passed again on dev.
 
 ## Active worktree
 
