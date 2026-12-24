@@ -26,6 +26,7 @@ import { UNIQUE_KEY, brokenTotal, dropIndexSql, indexesSql, totalLinks, totalOf,
 import { BUSY_MS, enterWal, sqliteOf } from './sqlite.mjs'
 import { makeUlid } from './ulid.mjs'
 import { PROJECT_RULES } from '../modules/project-rules.mjs'
+import { evaluateRules } from '../core/rules.mjs'
 
 /** The rules shipped modules put on the fields of their own tables: `{ module, source, versions, object, fields: { key: (value) => null | { code, message } } }`. */
 const MODULE_RULES = [PROJECT_RULES]
@@ -59,7 +60,7 @@ function makeDb (handle, file, ports) {
     const version = prepare('SELECT max(version) AS v FROM catalog').get().v
     if (cat === null || cat.version !== version) {
       const json = JSON.parse(prepare('SELECT json FROM catalog WHERE version = ?').get(version).json)
-      cat = { version, objects: json.objects, profiles: Array.isArray(json.profiles) ? json.profiles : [] }
+      cat = { version, objects: json.objects, profiles: Array.isArray(json.profiles) ? json.profiles : [], rules: Object.hasOwn(json, 'rules') ? json.rules : [] }
     }
     return cat
   }
@@ -180,10 +181,23 @@ function makeDb (handle, file, ports) {
     if (obj.log === true && op.kind !== 'create') return refuse('log', 'a line of "' + obj.label + '" is never changed nor deleted: add another line that puts it right')
     const r = applyOp(before, op, obj)
     if (!r.ok) return r
+    // Check the completed row, including defaults and unchanged fields. This also covers direct replay of a new operation.
+    const rules = rulesOf(obj.key)
+    let audit = []
+    if (rules.length && (op.kind === 'create' || op.kind === 'update')) {
+      const suffix = op.kind === 'create' ? 'Create' : 'Update'
+      const run = phase => evaluateRules({ object: obj, rules, event: phase + suffix, before: before?.values ?? null, after: r.record.values })
+      const check = run('before')
+      const result = run('after')
+      if (!check.ok || !result.ok || check.effects.length) return refuse('rule', 'A record rule prevents this change.')
+      audit = result.effects
+    }
     if (r.record !== before) persist(obj, r.record, op)
     prepare('INSERT INTO ops (id, kind, object, record, set_json, prev_json, actor, at, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
       op.id, op.kind, op.object, op.record, op.set === undefined ? null : JSON.stringify(op.set), op.prev === undefined ? null : JSON.stringify(op.prev), op.by, op.at, 'engine')
     putSign(op.id, sign)
+    // No dispatch in a nested transaction. Only a committed audit entry is observable outside this transaction.
+    for (const effect of audit) prepare('INSERT INTO rule_audit (op, version, rule) VALUES (?, ?, ?)').run(op.id, catalog().version, effect.id)
     return { ok: true, record: r.record, applied: true }
   })
 
@@ -410,13 +424,40 @@ function makeDb (handle, file, ports) {
   }))
 
   /** A new version of the catalog: the objects given and, unless `profiles` says otherwise, the profiles it already had (pruned to what is left). */
-  const commitCatalog = (change, by, objects, profiles) => {
+  const commitCatalog = (change, by, objects, profiles, rules = catalog().rules) => {
     const current = catalog()
     const version = current.version + 1
     const kept = pruneProfiles(profiles === undefined ? current.profiles : profiles, objects)
-    prepare('INSERT INTO catalog (version, change, actor, at, json) VALUES (?, ?, ?, ?, ?)').run(version, change, by, stamp().at, JSON.stringify(kept.length === 0 ? { objects } : { objects, profiles: kept }))
-    cat = { version, objects, profiles: kept }
+    const body = { objects, ...(kept.length ? { profiles: kept } : {}), ...(rules.length ? { rules } : {}) }
+    prepare('INSERT INTO catalog (version, change, actor, at, json) VALUES (?, ?, ?, ?, ?)').run(version, change, by, stamp().at, JSON.stringify(body))
+    cat = { version, objects, profiles: kept, rules }
     return version
+  }
+
+  const rulesOf = key => catalog().rules.filter(rule => rule.object === key)
+  const hasRuleHistory = () => !!prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='rule_audit'").get()
+  // Trusted store primitive, like setProfiles. Only the local approval service should call it.
+  const replaceRules = (key, rules, expected, by) => write(() => {
+    const obj = objOf(key)
+    if (!obj || obj.log || sealed(obj) || !validBy(by) || expected !== fingerprint()) return refuse('changed', 'Review the rules again.')
+    const valid = evaluateRules({ object: obj, rules, event: 'load', before: null, after: {}, readable: [] })
+    if (!valid.ok) return refuse('invalid-rules', 'Invalid record rules.')
+    const current = rulesOf(key)
+    if (sameJson(current, rules)) return { ok: true, applied: false, version: catalog().version }
+    const next = catalog().rules.filter(rule => rule.object !== key).concat(structuredClone(rules))
+    if (rules.length) handle.exec('CREATE TABLE IF NOT EXISTS rule_audit (op TEXT NOT NULL, version INTEGER NOT NULL, rule TEXT NOT NULL, PRIMARY KEY(op,version,rule)) WITHOUT ROWID')
+    // A raw SQL client has no evaluator. Refuse its writes on governed tables instead of bypassing policy.
+    for (const verb of ['INSERT', 'UPDATE', 'DELETE']) {
+      const name = q('rule_guard_' + key + '_' + verb)
+      if (current.length) handle.exec(`DROP TRIGGER IF EXISTS ${name}`)
+      if (rules.length) handle.exec(`CREATE TRIGGER ${name} BEFORE ${verb} ON ${q(tableName(key))} WHEN (SELECT v FROM ctl WHERE k='quiet') IS NOT 1 BEGIN SELECT RAISE(ABORT, 'use the record API'); END`)
+    }
+    return { ok: true, applied: true, version: commitCatalog('set-rules:' + key, by, catalog().objects, undefined, next) }
+  })
+  const ruleAudit = () => {
+    live()
+    if (depth || !hasRuleHistory()) return []
+    return prepare('SELECT a.op, a.version, a.rule, o.seq FROM rule_audit a JOIN ops o ON o.id=a.op ORDER BY o.seq, a.rule').all().map(row => ({ ...row }))
   }
 
   /** Replaces the app's profiles (profiles.mjs): who may see and do what, as data. A refusal changes nothing; the same profiles again change nothing. */
@@ -507,6 +548,7 @@ function makeDb (handle, file, ports) {
       const n = changeField(field, changes)
       if (!n.ok) return invalid(n.errors)
       if (sameJson(n.field, field)) return { ok: true, applied: false, field: structuredClone(field) }
+      if (rulesOf(objectKey).some(rule => rule.when.field === fieldKey)) return refuse('in-use', 'Disable rules using this field first.')
       const next = { ...obj, fields: obj.fields.map((f) => (f === field ? n.field : f)) }
       const wrong = brokenTotal(objects.map((o) => (o === obj ? next : o)), obj.key, n.field)
       if (wrong !== null) return invalid([{ path: 'total', code: 'total', message: wrong }])
@@ -606,6 +648,7 @@ function makeDb (handle, file, ports) {
       if (obj.archived === undefined) return refuse('not-archived', 'archive the table first: only an archived table can be deleted')
       const adds = objects.find((o) => o !== obj && o.fields.some((f) => f.total !== undefined && f.total.of === obj.key))
       if (adds !== undefined) return refuse('in-use', 'the figures of "' + adds.label + '" are worked out from this table: it can be archived, not deleted')
+      if (rulesOf(objectKey).length) return refuse('in-use', 'Disable rules on this table first.')
       dropped = [...heldBy(obj, new Set())]
       const records = Number(prepare(`SELECT count(*) AS n FROM ${q(tableName(obj.key))}`).get().n)
       const { at } = stamp()
@@ -629,6 +672,7 @@ function makeDb (handle, file, ports) {
         next.push(kept)
       }
       prepare('DELETE FROM ops WHERE object = ?').run(obj.key)
+      if (hasRuleHistory()) handle.exec('DELETE FROM rule_audit WHERE op NOT IN (SELECT id FROM ops WHERE id IS NOT NULL)')
       if (hasSigns()) handle.exec('DELETE FROM op_signs WHERE op NOT IN (SELECT id FROM ops WHERE id IS NOT NULL)')
       prepare('DELETE FROM views WHERE object = ?').run(obj.key)
       for (const sql of dropTriggersSql(obj)) handle.exec(sql)
@@ -775,6 +819,10 @@ function makeDb (handle, file, ports) {
     /** The profiles of this app, `[]` when it has none (only the owner then): `{ id, label, grants }`, see core/profiles.mjs. */
     profiles: () => { live(); return structuredClone(catalog().profiles) },
     setProfiles,
+    recordRules: key => structuredClone(rulesOf(key)),
+    replaceRules,
+    ruleAudit,
+    hasRuleHistory,
     addObject,
     together,
     archiveObject: (key, by) => setArchived(key, by, true),

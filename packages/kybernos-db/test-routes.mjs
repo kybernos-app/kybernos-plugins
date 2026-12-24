@@ -567,6 +567,7 @@ await ok('a route refuses the wrong method, a body that is not JSON and one that
 await ok('the core files are served by name, as JavaScript, and nothing else is', async () => {
   const { routes } = door()
   const files = coreFiles()
+  assert.ok(files.includes('rules.mjs'), 'the shared rule evaluator is browser-importable')
   assert.ok(files.includes('index.mjs') && files.includes('filter.mjs') && files.includes('query.mjs'), files.join())
   const handler = routes[CORE_ROUTE.slice(0, -1)].handler
   const get = async (name, headers = {}, method = 'GET') => {

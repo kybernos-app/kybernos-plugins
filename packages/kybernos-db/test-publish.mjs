@@ -539,6 +539,17 @@ await ok('the computers are read when the card opens, once for each opening, and
   assert.equal(done.hosting.hostReads, before, 'an app that cannot be published asks nothing of the hosting')
 })
 
+await ok('a local rule and its retained catalogue history never travel to a host', async () => {
+  const w = world({ objects: [CONTACT] })
+  const rule = { id: 'check', object: 'contact', event: 'beforeCreate', when: { field: 'name', op: 'eq', value: 'Fixture' }, action: 'block', message: 'Test' }
+  for (const list of [[rule], []]) {
+    assert.equal(w.db.replaceRules('contact', list, w.db.fingerprint(), 'test').ok, true)
+    assert.equal((await w.publisher.check(w.id)).reason, 'local-rules')
+    assert.equal((await w.publisher.publish(w.id, { confirm: true, host: HOST_ID })).code, 'local-rules')
+    assert.equal(w.hosting.calls.length, 0)
+  }
+})
+
 await ok('the card refuses an app with sensitive or secret fields, and names them', async () => {
   const w = world({ objects: [CONTACT, COSTS] })
   const c = await w.publisher.check(w.id)
