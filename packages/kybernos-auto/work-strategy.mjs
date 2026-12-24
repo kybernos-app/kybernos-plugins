@@ -33,7 +33,9 @@ export function workProfile (sig, text) {
 
 // Hard vetoes require an explicit prohibition, not incidental words like "solo game".
 function forbidsDelegation (t) {
-  return /\b(?:ne delegue (?:pas|rien|jamais)|ne pas deleguer|(?:do not|don['’]t|never) delegate)\b/.test(t) ||
+  return /\b(?:ne delegue (?:surtout )?(?:pas|rien|jamais)|ne pas deleguer|(?:do not|don['’]t|never) delegate)\b/.test(t) ||
+    /\b(?:(?:do not|don['’]t|never) (?:use|spawn|launch)|without (?:using|spawning|launching)) (?:(?:any|a|the) )?sub[- ]?agents?\b/.test(t) ||
+    /\b(?:(?:n['’]utilise|ne lance) (?:pas|jamais)|sans (?:utiliser|lancer)) (?:(?:de|des|les?|un) )?sous[- ]?agents?\b/.test(t) ||
     /\b(?:no|avoid|without|sans|evite|pas de|aucun)\s+(?:(?:any|a|an|les?|la|un|une|aucune?)\s+)?(?:delegation|delegating|deleguer|sub[- ]?agents?|sous[- ]?agents?)\b/.test(t)
 }
 

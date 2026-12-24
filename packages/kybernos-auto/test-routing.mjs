@@ -544,7 +544,9 @@ console.log('work strategy independent from model selection')
   }
   await enter(light, 'local')
   check('Home by default does not veto Run on', (await attempt('computer_exec')).kind === 'passed')
-  for (const limit of ['Sans sous-agent.', 'Sans déléguer.', 'Ne délègue pas.', 'No subagents.', 'Do not delegate.', 'Avoid delegation.', 'Sans aucune délégation.', 'Ne délègue rien.']) {
+  for (const limit of ['Sans sous-agent.', 'Sans déléguer.', 'Ne délègue pas.', 'No subagents.', 'Do not delegate.', 'Avoid delegation.', 'Sans aucune délégation.', 'Ne délègue rien.',
+    'Ne délègue surtout pas.', 'N’utilise jamais les sous-agents.', 'Ne lance pas un sous-agent.', 'Sans utiliser de sous-agents.',
+    'Do not use subagents.', 'Don’t spawn a sub-agent.', 'Never launch any subagents.', 'Without using subagents.']) {
     const request = heavy + '. ' + limit
     await enter(request, 'cloud')
     check('explicit solo keeps hosted task local: ' + limit, where(t, 'cloud', request) === 'local')
@@ -556,7 +558,8 @@ console.log('work strategy independent from model selection')
     check('solo permits interrupt and wait: ' + limit, (await attempt('interrupt_agent')).kind === 'passed' && (await attempt('wait_agent')).kind === 'passed')
     check('solo keeps listing, local work and sibling independent', (await attempt('list_agents')).kind === 'passed' && (await attempt('read')).kind === 'passed' && (await attempt('subagent', lead)).kind === 'passed')
   }
-  for (const request of ['Build a solo game', 'Crée un seul tableau de bord', 'Delegate an independent code review. No edits, no remote computers.']) {
+  for (const request of ['Build a solo game', 'Crée un seul tableau de bord', 'Delegate an independent code review. No edits, no remote computers.',
+    'Do not use a remote computer. Delegate an independent code review.', 'Ne lance pas les tests. Délègue la revue du code.', 'Use subagents for the review.']) {
     await enter(request, 'local')
     check('no hard delegation veto: ' + request, (await attempt('subagent')).kind === 'passed')
     check('no false solo instruction: ' + request, !t.prompt().includes('Work alone.'))

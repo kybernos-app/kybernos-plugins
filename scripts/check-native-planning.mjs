@@ -246,6 +246,10 @@ for (const name of ['computer_exec', 'subagent']) {
 assert.match(firstAdvice, /profile: development.*Work alone/)
 assert.deepEqual(chat.workStatus(agent.id), { turn, profile: 'development', location: 'local', state: 'planned' })
 assert.equal(await start('Build a small calculator app. Home only. Do not delegate.'), firstAdvice)
+for (const limit of ['Ne délègue surtout pas.', 'N’utilise jamais les sous-agents.', 'Do not use subagents.', 'Without using subagents.']) {
+  assert.match(await start('Build a small calculator app. ' + limit), /Work alone/)
+  assert.match(JSON.stringify(await dispatch('subagent')), /prohibited delegation/)
+}
 const revokeCreation = agent.ctx.tools.restrict({ deny: ['create_goal'] })
 await start('Enable Goal Tools')
 assert.ok(!names().includes('create_goal'))
