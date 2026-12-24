@@ -13,45 +13,18 @@
 //   expired      no such preview for this person: used, too old or never made
 //   changed      something moved since the preview               busy, failed
 
-import { randomBytes, randomUUID } from 'node:crypto'
-import { can, isPlain, isUlid, profileOf, PROFILE_ID, RESERVED_IDS, sameJson } from '../core/index.mjs'
+import { can, isUlid, profileOf } from '../core/index.mjs'
+import { APPROVAL_PER_ACTOR_MAX, APPROVAL_TTL_MS, APPROVAL_WAITING_MAX, isPerson, projectApproval, refuse, ask, says } from './project-approval.mjs'
 import { LINK, PROJECTS_VERSION, TASKS_VERSION, officialField, tableOf } from './project-read.mjs'
-import { readBusiness } from './engine.mjs'
-import { pathsOf } from './host.mjs'
 import { PROJECT_TASK, PROJECT_TASKS_MODULE } from './project-tasks.mjs'
 import { PROJECT, PROJECTS_MODULE } from './projects.mjs'
 
-/** How long a preview can be confirmed. */
-export const ASSIGN_TTL_MS = 5 * 60 * 1000
-/** The most previews kept in memory: one more is refused. */
-export const ASSIGN_WAITING_MAX = 1000
-/** The most previews kept for one person: one more takes the place of their oldest. */
-export const ASSIGN_PER_ACTOR_MAX = 20
+export const ASSIGN_TTL_MS = APPROVAL_TTL_MS
+export const ASSIGN_WAITING_MAX = APPROVAL_WAITING_MAX
+export const ASSIGN_PER_ACTOR_MAX = APPROVAL_PER_ACTOR_MAX
 
-/** The person id PERSON_HEADER carries: keep it the same as in `SHAPE` (page-person.mjs). */
-const PERSON_ID = /^[A-Za-z0-9-]{8,64}$/
 /** The table each field belongs to. Both fields come with the Project tasks module. */
 const TABLE_OF = Object.freeze({ responsible: PROJECT, assignee: PROJECT_TASK })
-
-const refuse = (error) => ({ ok: false, error })
-const isPerson = (v) => typeof v === 'string' && PERSON_ID.test(v)
-
-/** What a port answers, its properties read once. An exception or a promise is no answer. */
-function ask (port, question) {
-  try {
-    const answer = port(question)
-    if (typeof answer?.then === 'function') {
-      // nobody waits for it: its failure must not become an unhandled rejection, which stops the process
-      Promise.resolve(answer).catch(() => {})
-      return undefined
-    }
-    return isPlain(answer) ? { ...answer } : answer
-  } catch (e) { return undefined }
-}
-
-/** Whether an answer is exactly `expected`: the same keys, the same values. */
-const says = (answer, expected) => isPlain(answer) && Reflect.ownKeys(answer).length === Object.keys(expected).length &&
-  Object.entries(expected).every(([k, v]) => Object.hasOwn(answer, k) && answer[k] === v)
 
 /**
  * Synchronous assignment operations over ONE business base. `service` is the dbs service and `api` the door made over it (`makeApi`); `db` is the id of that base and `space` the
@@ -62,25 +35,7 @@ const says = (answer, expected) => isPlain(answer) && Reflect.ownKeys(answer).le
  * Previews live in this process only: a restart forgets them.
  */
 export function makeProjectAssign ({ service, api, db: baseId, space, lookupGrant, lookupMember, listPeople, isPublished, now = Date.now } = {}) {
-  /** `token → { request, state, until }`, oldest first. */
-  const waiting = new Map()
-
-  /** The actor as `api.as` takes it, or null. */
-  const actorOf = (id) => {
-    const grant = ask(lookupGrant, { db: baseId, space, id })
-    if (!says(grant, { db: baseId, space, id, kind: grant?.kind, role: grant?.role, status: 'active', write: true })) return null
-    const { kind, role } = grant
-    const member = kind === 'member' && typeof role === 'string' && PROFILE_ID.test(role) && !RESERVED_IDS.includes(role)
-    return (kind === 'person' && role === 'owner') || member ? { kind, role, id } : null
-  }
-
-  /** The base this door is bound to, or null when it is not the live, unpublished business base. */
-  const openBase = () => {
-    if (!isUlid(baseId) || typeof space !== 'string' || space.trim() === '') return null
-    if (readBusiness(pathsOf(service.dir).business).db !== baseId || ask(isPublished, baseId) !== false) return null
-    const opened = service.byId(baseId)
-    return opened.ok && opened.db.published !== true && opened.db.info().archived === null ? opened.db : null
-  }
+  const { actorOf, openBase, hold, guarded, commit, cancel } = projectApproval({ service, db: baseId, space, lookupGrant, isPublished, now })
 
   /** Everything a change rests on, as it is now: `{ ok: true, actor, state }`, or a refusal. Read only. Two equal states are the same change, by the same rights, on the same rows. */
   const scope = (personId, field, locked) => {
@@ -156,62 +111,23 @@ export function makeProjectAssign ({ service, api, db: baseId, space, lookupGran
     return { ok: true, actor, state: { kind, role, profile, object: table.key, id, rev: record.rev, parent: parent === null ? null : { id: parent.id, rev: parent.rev }, field, before, after: person } }
   }
 
-  /** Keeps a preview and gives its token, or null when there is no room. */
-  const keep = (entry, t) => {
-    for (const [token, e] of waiting) if (!(t < e.until)) waiting.delete(token)
-    const own = [...waiting].filter(([, e]) => e.request.actor === entry.request.actor)
-    if (own.length >= ASSIGN_PER_ACTOR_MAX) waiting.delete(own[0][0])
-    if (waiting.size >= ASSIGN_WAITING_MAX) return null
-    const token = randomBytes(32).toString('base64url')
-    waiting.set(token, entry)
-    return token
-  }
-
   const makePreview = ({ actor, field, id, person }) => {
     if (!isPerson(actor) || typeof field !== 'string' || !Object.hasOwn(TABLE_OF, field) || !isUlid(id) || (person !== null && !isPerson(person))) return refuse('invalid')
     const request = { actor, field, id, person }
     const seen = look(request)
     if (!seen.ok) return seen
-    const t = now()
-    if (!Number.isFinite(t)) return refuse('failed')
-    const until = t + ASSIGN_TTL_MS
-    const token = keep({ request, state: seen.state, until }, t)
-    return token === null ? refuse('busy') : { ok: true, token, field, id, before: seen.state.before, after: seen.state.after, expiresAt: until }
+    const approval = hold(request, seen.state)
+    return approval.ok ? { ...approval, field, id, before: seen.state.before, after: seen.state.after } : approval
   }
 
-  const makeConfirm = ({ actor, token, confirm }) => {
-    if (confirm !== true || !isPerson(actor) || typeof token !== 'string') return refuse('invalid')
-    const held = waiting.get(token)
-    // somebody else's token is answered like one that does not exist, and stays good for its owner
-    if (held === undefined || held.request.actor !== actor) return refuse('expired')
-    // used once, whatever comes of it
-    waiting.delete(token)
-    const valid = t => Number.isFinite(t) && t >= held.until - ASSIGN_TTL_MS && t < held.until
-    if (!valid(now())) return refuse('expired')
-    const db = openBase()
-    if (db === null) return refuse('unavailable')
-    // the approval is an id of its own: the journal is read by others, the token is never written
-    const sign = { person: { id: actor }, approval: randomUUID(), approver: { id: actor } }
-    return db.together(() => {
-      const seen = look(held.request, db)
-      if (!seen.ok) return seen
-      if (!sameJson(seen.state, held.state)) return refuse('changed')
-      // BEGIN IMMEDIATE may have waited behind another writer. Recheck after the lock and authority reads.
-      if (!valid(now())) return refuse('expired')
-      const { object, id, field, after } = held.state
-      const r = api.as(seen.actor).write({ db: baseId, object, op: 'update', id, values: { [field]: after } }, sign)
-      return r.ok === true && r.applied === true ? { ok: true } : refuse('failed')
-    })
-  }
+  const makeConfirm = commit(look, (actor, state, sign) => {
+    const { object, id, field, after } = state
+    const r = api.as(actor).write({ db: baseId, object, op: 'update', id, values: { [field]: after } }, sign)
+    return r.ok === true && r.applied === true ? { ok: true } : refuse('failed')
+  })
 
-  const guarded = (fn) => (input) => { try { return fn(input) } catch (e) { return refuse('failed') } }
   return Object.freeze({
-    options,
-    cancel: guarded(({ actor, token }) => {
-      if (!isPerson(actor) || waiting.get(token)?.request.actor !== actor) return refuse('expired')
-      waiting.delete(token)
-      return { ok: true }
-    }),
+    options, cancel,
     /** `{ actor, field: 'responsible' | 'assignee', id, person }`, `person` null to name nobody: `{ ok: true, token, field, id, before, after, expiresAt }` (epoch milliseconds). Writes nothing. */
     preview: guarded(makePreview),
     /** `{ actor, token, confirm: true }`: makes the change of that preview, once: `{ ok: true }`. */

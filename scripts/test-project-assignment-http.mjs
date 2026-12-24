@@ -4,16 +4,79 @@ import { projectLab } from './lib-project-gate-test.mjs'
 
 const path = '/kybernos-db/project-assignment'
 const unix = { skip: process.platform === 'win32' }
-async function session (lab, role) {
+async function session (lab, role, endpoint = path) {
   const login = await fetch(lab.link(role))
   assert.equal(login.status, 200)
   const cookie = login.headers.getSetCookie().map(s => s.split(';')[0]).join('; ')
   const headers = { cookie, origin: lab.origin, 'content-type': 'application/json' }
   return {
     read: async () => (await fetch(lab.origin + '/kybernos-db/projects', { headers })).json(),
-    post: (body, extra) => fetch(lab.origin + path, { method: 'POST', headers: { ...headers, ...extra }, body: JSON.stringify(body) }),
+    post: (body, extra) => fetch(lab.origin + endpoint, { method: 'POST', headers: { ...headers, ...extra }, body: JSON.stringify(body) }),
   }
 }
+
+const editPath = '/kybernos-db/project-edit'
+const create = { action: 'preview', object: 'project', op: 'create', values: { title: 'Launch', progress: 0 } }
+const approval = token => ({ action: 'confirm', token, confirm: true })
+
+for (const enabled of [false, true]) test(`Project edits require both opt-ins: gate=${enabled}, edit=${!enabled}`, unix, async t => {
+  const lab = await projectLab(enabled, true, !enabled); t.after(lab.close)
+  const owner = await session(lab, 'owner', editPath)
+  assert.equal((await owner.read()).edits, undefined)
+  assert.equal((await owner.post(create)).status, enabled ? 404 : 403)
+  assert.equal(lab.unchanged(), true)
+})
+
+test('Edit-only host: create and edit a linked pair once, without assignment rights', unix, async t => {
+  const lab = await projectLab(true, false, true); t.after(lab.close)
+  const owner = await session(lab, 'owner', editPath); const reader = await session(lab, 'reader', editPath)
+  const data = await owner.read()
+  assert.ok(data.edits.project.create.includes('title')); assert.ok(!data.edits.project_task.update.includes('project'))
+  assert.equal(data.assignments, undefined); assert.equal((await reader.read()).edits, undefined)
+  assert.equal((await reader.post(create)).ok, false)
+  for (const extra of [{ actor: 'fixture-owner' }, { db: data.db }, { id: null }, { op: 'delete' }, { values: { title: 'Other', responsible: 'member-001' } }]) assert.equal((await owner.post({ ...create, ...extra })).ok, false)
+  for (const headers of [{ origin: 'https://other.invalid' }, { 'content-type': 'application/jsonp' }]) assert.equal((await owner.post(create, headers)).ok, false)
+  const draft = async input => {
+    const r = await owner.post(input); assert.equal(r.headers.get('cache-control'), 'no-store')
+    const p = await r.json(); assert.equal(p.ok, true, p.error); assert.deepEqual(p.after, input.values)
+    return p.token
+  }
+  const save = async token => {
+    const results = await Promise.all([owner.post(approval(token)), owner.post(approval(token))])
+    assert.equal(results.filter(r => r.ok).length, 1)
+    return (await results.find(r => r.ok).json()).id
+  }
+  const cancelled = await draft(create)
+  assert.equal((await owner.post({ action: 'cancel', token: cancelled })).ok, true)
+  assert.equal((await owner.post(approval(cancelled))).ok, false)
+  const token = await draft(create); assert.equal((await reader.post(approval(token))).ok, false)
+  assert.equal((await owner.post({ ...approval(token), values: { title: 'Other' } })).ok, false)
+  assert.ok(lab.unchanged())
+  const project = await save(token)
+  const task = await save(await draft({ ...create, object: 'project_task', values: { title: 'Prepare', project } }))
+  const change = { ...create, op: 'update', id: project, values: { progress: 65 } }
+  await save(await draft(change))
+  await save(await draft({ ...change, object: 'project_task', id: task, values: { status: 'done' } }))
+  const after = await owner.read()
+  assert.equal(after.projects.length, data.projects.length + 1); assert.equal(after.tasks.length, data.tasks.length + 1)
+  assert.equal(after.projects.find(p => p.id === project).values.progress, 65)
+  const row = after.tasks.find(p => p.id === task).values
+  assert.equal(row.project, project); assert.equal(row.status, 'done')
+  const stale = await draft({ ...change, values: { progress: 80 } }); lab.revokeOwner()
+  assert.equal((await owner.post(approval(stale))).ok, false); assert.equal(lab.changes(), 2)
+})
+
+test('An assignment and an edit never share approvals or overwrite a later change', unix, async t => {
+  const lab = await projectLab(true, true, true); t.after(lab.close)
+  const edits = await session(lab, 'owner', editPath); const assignments = await session(lab, 'owner')
+  const id = (await edits.read()).projects[0].id
+  const a = await (await assignments.post({ action: 'preview', field: 'responsible', id, person: 'member-001' })).json()
+  const e = await (await edits.post({ ...create, op: 'update', id, values: { progress: 71 } })).json()
+  assert.ok(a.ok && e.ok)
+  assert.equal((await edits.post(approval(a.token))).ok, false); assert.equal((await assignments.post(approval(e.token))).ok, false)
+  assert.ok(lab.unchanged()); assert.ok((await assignments.post(approval(a.token))).ok)
+  assert.equal((await edits.post(approval(e.token))).status, 409); assert.equal(lab.changes(), 1)
+})
 
 test('The default dedicated reader has no assignment endpoint or directory', unix, async t => {
   const lab = await projectLab(); t.after(lab.close)

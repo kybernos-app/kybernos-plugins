@@ -1,13 +1,15 @@
 // The Projects page (project-view.html). It reads with one request, GET /kybernos-db/projects, and shows what the answer of modules/project-read.mjs holds, nothing more.
 //
 // It is read-only unless that answer also holds `assignments`: the detail then lets the person choose who is in charge of the project and who does each task.
-// Such a change is previewed by the server, then confirmed by hand (POST /kybernos-db/project-assignment). No request is ever sent twice, and the page reads everything again after a change or a refusal.
+// With `edits`, it also offers the forms that create or change a project and its tasks, limited to the fields named there.
+// Such a change is previewed by the server, then confirmed by hand (POST /kybernos-db/project-assignment or /kybernos-db/project-edit). There is one at a time. No request is ever sent twice, and the page reads everything again after a change or a refusal.
 //
 // A field absent from a record is a field the person may not see or that has no value: its label is not shown either. No total and no cost is computed, and no currency is assumed.
 // The data lives in memory only, and is dropped before each reload, on any refusal and when the page is left. Every value reaches the page as a text node.
 
 const ENDPOINT = '/kybernos-db/projects'
 const ASSIGN_ENDPOINT = '/kybernos-db/project-assignment'
+const EDIT_ENDPOINT = '/kybernos-db/project-edit'
 const TIMEOUT_MS = 20000
 /** The longest delay setTimeout takes: a longer one would fire at once. */
 const MAX_DELAY_MS = 2 ** 31 - 1
@@ -21,6 +23,19 @@ const INFO = ['customer', 'responsible']
 const SEARCHED = ['title', 'status', 'health', 'customer', 'responsible']
 /** The fields that can be assigned: the first on a project, the second on a task. */
 const ASSIGNABLE = ['responsible', 'assignee']
+/** The fields a form can hold, in its order. The project of a task is set when the task is created, never typed nor changed. */
+const EDITABLE = {
+  project: ['title', 'status', 'health', 'progress', 'budget', 'currency', 'start_date', 'end_date'],
+  project_task: ['title', 'status', 'due_date', 'project'],
+}
+/** Without the right to write these, nothing can be created. */
+const REQUIRED = { project: ['title'], project_task: ['title', 'project'] }
+/** The choices of modules/projects.json and modules/project-tasks.json. */
+const OPTIONS = {
+  project: { status: ['planned', 'in_progress', 'done', 'cancelled'], health: ['on_track', 'at_risk', 'blocked'] },
+  project_task: { status: ['todo', 'in_progress', 'done'] },
+}
+const NUMERIC = ['progress', 'budget']
 
 const TEXT = {
   en: {
@@ -52,6 +67,22 @@ const TEXT = {
       unknown: ['Result unknown', 'No clear answer came back: the change may have been saved. The project was read again, check it before you start over.'],
       noPreview: ['Preview unavailable', 'Nothing was saved. The project was read again.'],
       notCancelled: ['Cancellation not acknowledged', 'You did not confirm the change, so it was not saved. The project was read again.'],
+    },
+    // completes and replaces the wording of `assign`
+    edit: {
+      open: { project: { create: 'New project', update: 'Edit project' }, project_task: { create: 'New task', update: 'Edit' } },
+      titles: { project: { create: 'New project', update: 'Edit project' }, project_task: { create: 'New task', update: 'Edit task' } },
+      openLabel: (action, title) => `${action}: ${title}`,
+      fields: { progress: 'Progress (%)', currency: 'Currency', project: 'Project' },
+      required: (label) => `${label} (required)`, parent: (title) => `Project: ${title}`, empty: 'Empty', amend: 'Back to the form',
+      unchanged: 'No field has changed.',
+      invalid: { title: 'Enter a name.', number: 'Enter a number, such as 1250.50, or leave the field empty.', date: 'Enter a full date, or leave the field empty.',
+        progress: 'Enter a percentage from 0 to 100.', currency: 'Use three uppercase letters, for example EUR.' },
+      saved: ['Saved', 'The page was read again.'],
+      refused: ['Change refused', 'Nothing was saved. The page was read again.'],
+      unknown: ['Result unknown', 'No clear answer came back: the change may have been saved. The page was read again, check it before you start over.'],
+      noPreview: ['Preview unavailable', 'Nothing was saved. The page was read again.'],
+      notCancelled: ['Cancellation not acknowledged', 'You did not confirm the change, so it was not saved. The page was read again.'],
     },
     errors: {
       forbidden: ['Access denied', 'Your session does not give access to projects. Check that you are signed in.'],
@@ -88,6 +119,21 @@ const TEXT = {
       unknown: ['Résultat inconnu', 'Aucune réponse claire n’est revenue : le changement a peut-être été enregistré. La fiche a été relue, vérifie-la avant de recommencer.'],
       noPreview: ['Aperçu indisponible', 'Rien n’a été enregistré. La fiche a été relue.'],
       notCancelled: ['Annulation sans accusé de réception', 'Tu n’as pas confirmé le changement, il n’a donc pas été enregistré. La fiche a été relue.'],
+    },
+    edit: {
+      open: { project: { create: 'Nouveau projet', update: 'Modifier le projet' }, project_task: { create: 'Nouvelle tâche', update: 'Modifier' } },
+      titles: { project: { create: 'Nouveau projet', update: 'Modifier le projet' }, project_task: { create: 'Nouvelle tâche', update: 'Modifier la tâche' } },
+      openLabel: (action, title) => `${action} : ${title}`,
+      fields: { progress: 'Avancement (%)', currency: 'Devise', project: 'Projet' },
+      required: (label) => `${label} (obligatoire)`, parent: (title) => `Projet : ${title}`, empty: 'Vide', amend: 'Revenir au formulaire',
+      unchanged: 'Aucun champ n’a changé.',
+      invalid: { title: 'Saisis un nom.', number: 'Saisis un nombre, par exemple 1250,50, ou laisse le champ vide.', date: 'Saisis une date complète, ou laisse le champ vide.',
+        progress: 'Saisis un pourcentage entre 0 et 100.', currency: 'Utilise trois lettres majuscules, par exemple EUR.' },
+      saved: ['Enregistré', 'La page a été relue.'],
+      refused: ['Changement refusé', 'Rien n’a été enregistré. La page a été relue.'],
+      unknown: ['Résultat inconnu', 'Aucune réponse claire n’est revenue : le changement a peut-être été enregistré. La page a été relue, vérifie-la avant de recommencer.'],
+      noPreview: ['Aperçu indisponible', 'Rien n’a été enregistré. La page a été relue.'],
+      notCancelled: ['Annulation sans accusé de réception', 'Tu n’as pas confirmé le changement, il n’a donc pas été enregistré. La page a été relue.'],
     },
     errors: {
       forbidden: ['Accès refusé', 'Ta session ne donne pas accès aux projets. Vérifie que tu es connecté.'],
@@ -131,7 +177,7 @@ const ui = Object.fromEntries(['back', 'back-label', 'title', 'count', 'refresh'
 
 /** 'idle' (page left), 'loading', 'ready', or the name of a refusal in `t.errors`. */
 let phase = 'idle'
-/** `{ projects, tasks, truncated, published, assignments }` while `phase` is 'ready', else null. `assignments` is null when the page is read-only. */
+/** `{ projects, tasks, truncated, published, assignments, edits }` while `phase` is 'ready', else null. `assignments` is null when nobody can be assigned, and the lists of `edits` are empty when nothing can be edited. */
 let data = null
 /** The id of the open project, or null for the list. */
 let selected = null
@@ -140,11 +186,11 @@ let query = ''
 let ticket = 0
 let controller = null
 /**
- * The assignment under way, or null: `{ step, field, id, current, choice, preview, expired, timer }`.
+ * The change under way, or null: `{ kind, step, id, preview, expired, timer }`, with `{ field, current, choice }` when `kind` is ASSIGN and `{ object, op, record, project, keys, draft, inputs }` when it is EDIT.
  * `step` is 'pick', 'previewing', 'preview', 'confirming' or 'cancelling'; `preview` holds the server's token only during the last three.
  */
-let assign = null
-/** What the last assignment came to, `[tone, [title, text]]`, or null. It never names anyone. */
+let change = null
+/** What the last change came to, `[tone, [title, text]]`, or null. It never names anyone. */
 let flash = null
 
 // ── The answer ──
@@ -161,10 +207,19 @@ function acceptAssignments (value) {
   return { fields: ASSIGNABLE.filter((f) => value.fields.includes(f)), people }
 }
 
+/** The fields each action may write, `{ project: { create, update }, project_task: { create, update } }`. Whatever is absent or not in the expected shape gives an empty list, which offers nothing. */
+function acceptEdits (value) {
+  const keysOf = (object, op) => {
+    const keys = isPlain(value) && isPlain(value[object]) ? value[object][op] : null
+    return Array.isArray(keys) ? EDITABLE[object].filter((k) => keys.includes(k)) : []
+  }
+  return Object.fromEntries(Object.keys(EDITABLE).map((object) => [object, { create: keysOf(object, 'create'), update: keysOf(object, 'update') }]))
+}
+
 /** The answer cut down to what the page knows, or null when it does not have the expected shape: a wrong answer is never shown in part. */
-function accept ({ projects, tasks, truncated, published, assignments }) {
+function accept ({ projects, tasks, truncated, published, assignments, edits }) {
   if (!isRows(projects) || !(tasks === null || isRows(tasks)) || typeof truncated !== 'boolean' || typeof published !== 'boolean') return null
-  return { projects: projects.map((p) => pick(p, PROJECT_KEYS)), tasks: tasks && tasks.map((r) => pick(r, TASK_KEYS)), truncated, published, assignments: acceptAssignments(assignments) }
+  return { projects: projects.map((p) => pick(p, PROJECT_KEYS)), tasks: tasks && tasks.map((r) => pick(r, TASK_KEYS)), truncated, published, assignments: acceptAssignments(assignments), edits: acceptEdits(edits) }
 }
 
 async function outcomeOf (response) {
@@ -196,7 +251,7 @@ function forget () {
   ui.search.value = ''
 }
 
-/** Reads everything again. `said` is what the page then says about the assignment that led here. */
+/** Reads everything again. `said` is what the page then says about the change that led here. */
 async function load (said = null) {
   drop()
   flash = said
@@ -228,35 +283,41 @@ async function load (said = null) {
   if (flash) ui.live.textContent = [flash[1].join('. '), ui.live.textContent].filter(Boolean).join(' ')
 }
 
-// ── Assignments ──
+// ── Changes: what assignments and forms share ──
 
-const isBusy = () => assign !== null && assign.step !== 'pick' && assign.step !== 'preview'
+/** The two kinds of change: where they are sent, their wording, what they ask, how they check the answers and what they show. */
+const ASSIGN = { endpoint: ASSIGN_ENDPOINT, words: t.assign, request: assignRequest, accept: acceptPerson, done: () => true, form: pickStep, diff: personDiff, opener: assignOpener }
+const EDIT = { endpoint: EDIT_ENDPOINT, words: { ...t.assign, ...t.edit }, request: editRequest, accept: acceptEdit, done: editDone, form: editForm, diff: editDiff, opener: editOpenerOf }
+
+const isBusy = () => change !== null && change.step !== 'pick' && change.step !== 'preview'
 /** While a confirmed change is being saved, leaving the detail or refreshing would hide its result. */
-const isSaving = () => assign?.step === 'confirming'
+const isSaving = () => change?.step === 'confirming'
+/** Nothing else can be opened over a request under way, nor over a form, which would lose what was typed. */
+const isHeld = () => isBusy() || change?.kind === EDIT
 
-const send = async (body, options) => fetch(ASSIGN_ENDPOINT, { method: 'POST', mode: 'same-origin', cache: 'no-store', credentials: 'same-origin', redirect: 'error', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify(body), ...options })
+const send = async (endpoint, body, options) => fetch(endpoint, { method: 'POST', mode: 'same-origin', cache: 'no-store', credentials: 'same-origin', redirect: 'error', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify(body), ...options })
 
-/** Forgets the assignment under way. A preview nobody will confirm is given back to the server, without waiting for its answer. */
+/** Forgets the change under way. A preview nobody will confirm is given back to the server, without waiting for its answer. */
 function letGo () {
-  if (assign === null) return
-  const { step, preview, timer } = assign
-  assign = null
+  if (change === null) return
+  const { kind, step, preview, timer } = change
+  change = null
   clearTimeout(timer)
   controller?.abort()
   controller = null
-  if (step === 'preview') send({ action: 'cancel', token: preview.token }, { keepalive: true }).catch(() => {})
+  if (step === 'preview') send(kind.endpoint, { action: 'cancel', token: preview.token }, { keepalive: true }).catch(() => {})
 }
 
-/** One request of the assignment under way: `{ body }` when accepted, `{ refused }` otherwise, or null when the answer comes too late to matter. */
+/** One request of the change under way: `{ body }` when accepted, `{ refused }` otherwise, or null when the answer comes too late to matter. */
 async function ask (request) {
   const mine = ticket
-  const asked = assign
+  const asked = change
   const current = new AbortController()
   controller = current
   const timer = setTimeout(() => current.abort(), TIMEOUT_MS)
   let answer = { refused: false }
   try {
-    const response = await send(request, { signal: current.signal })
+    const response = await send(asked.kind.endpoint, request, { signal: current.signal })
     let body = null
     try { body = await response.json() } catch { /* no JSON: the status decides */ }
     if (response.ok && body?.ok === true) answer = { body }
@@ -265,10 +326,108 @@ async function ask (request) {
   } catch { /* no answer: not a refusal either */ } finally {
     clearTimeout(timer)
   }
-  if (mine !== ticket || asked !== assign) return null
+  if (mine !== ticket || asked !== change) return null
   controller = null
   return answer
 }
+
+/** Shows the current step and puts the focus back where it was: in the panel, or on the button that opened it. */
+function showStep (said, at = change) {
+  render()
+  ui.live.textContent = said
+  const panel = ui.main.querySelector('.prjas-panel')
+  // never on « Confirm »: a key still held down must not confirm
+  const target = change === null ? at.kind.opener(at) : change.step === 'pick' ? panel?.querySelector('.prjas-select, .prjed-input') : panel
+  target?.focus()
+}
+
+async function reread (said) {
+  await load(said)
+  if (document.activeElement === document.body) ui.title.focus({ preventScroll: true })
+}
+
+function start (kind, id, details) {
+  letGo()
+  flash = null
+  change = { kind, step: 'pick', id, preview: null, expired: false, timer: 0, ...details }
+  showStep('')
+}
+
+async function askPreview () {
+  const asked = change
+  if (asked?.step !== 'pick') return
+  const { kind } = asked
+  const request = kind.request(asked)
+  if (request === null) return
+  asked.step = 'previewing'
+  asked.expired = false
+  showStep(kind.words.previewing)
+  const answer = await ask({ action: 'preview', ...request })
+  if (answer === null) return
+  const { body } = answer
+  const preview = body && typeof body.token === 'string' && body.token !== '' && isNumber(body.expiresAt) ? kind.accept(body, asked, request) : null
+  if (preview === null) return reread(['gold', answer.refused ? kind.words.refused : kind.words.noPreview])
+  asked.step = 'preview'
+  asked.preview = { ...preview, token: body.token, expiresAt: body.expiresAt }
+  asked.timer = setTimeout(() => expire(asked), Math.min(MAX_DELAY_MS, Math.max(0, body.expiresAt - Date.now())))
+  showStep(kind.words.check)
+}
+
+/** Back to the choice or the form: the server no longer takes this preview. */
+function expire (asked) {
+  if (asked !== change || asked.step !== 'preview') return
+  clearTimeout(asked.timer)
+  asked.step = 'pick'
+  asked.preview = null
+  asked.expired = true
+  showStep(asked.kind.words.expired)
+}
+
+async function confirmChange (event) {
+  const asked = change
+  // the second click of a double click on « Preview » may land here
+  if (asked?.step !== 'preview' || event.detail > 1) return
+  if (Date.now() >= asked.preview.expiresAt) return expire(asked)
+  const { kind } = asked
+  clearTimeout(asked.timer)
+  asked.step = 'confirming'
+  showStep(kind.words.confirming)
+  const answer = await ask({ action: 'confirm', token: asked.preview.token, confirm: true })
+  if (answer === null) return
+  if (answer.refused) return reread(['red', kind.words.refused])
+  return reread(answer.body && kind.done(asked, answer.body) ? ['green', kind.words.saved] : ['gold', kind.words.unknown])
+}
+
+/** Gives the preview back to the server. True once it is acknowledged; otherwise the page has moved on or was read again. */
+async function withdraw (asked) {
+  clearTimeout(asked.timer)
+  asked.step = 'cancelling'
+  showStep(asked.kind.words.cancelling)
+  const answer = await ask({ action: 'cancel', token: asked.preview.token })
+  if (answer === null) return false
+  if (answer.body) return true
+  await reread(['gold', asked.kind.words.notCancelled])
+  return false
+}
+
+async function cancelChange () {
+  const asked = change
+  if (asked === null || isBusy()) return
+  if (asked.step === 'preview' && !(await withdraw(asked))) return
+  letGo()
+  showStep(asked.kind.words.cancelled, asked)
+}
+
+/** From the preview back to the form, with what was typed. */
+async function amendChange () {
+  const asked = change
+  if (asked?.step !== 'preview' || !(await withdraw(asked))) return
+  asked.step = 'pick'
+  asked.preview = null
+  showStep('')
+}
+
+// ── Assignments ──
 
 /** A person as the preview gives them: null for nobody, undefined when unreadable. A bare id takes its name from the list received. */
 function personOf (value) {
@@ -279,90 +438,131 @@ function personOf (value) {
 }
 
 /** The preview, or null when it is not exactly the change that was asked for. */
-function acceptPreview (body, asked) {
+function acceptPerson (body, asked) {
   const before = personOf(body.before)
   const after = personOf(body.after)
-  if (typeof body.token !== 'string' || body.token === '' || !isNumber(body.expiresAt)) return null
   if (body.field !== asked.field || body.id !== asked.id || before === undefined || after === undefined || (after?.id ?? null) !== asked.choice) return null
-  return { token: body.token, before, after, expiresAt: body.expiresAt }
-}
-
-/** Shows the current step and puts the focus back where it was: in the panel, or on the button that opened it. */
-function showStep (said, at = assign) {
-  render()
-  ui.live.textContent = said
-  const slot = [...ui.content.querySelectorAll('.prjas-slot')].find((s) => s.dataset.prjasId === at.id && s.dataset.prjasField === at.field)
-  // never on « Confirm »: a key still held down must not confirm
-  const target = slot?.querySelector(assign === null ? '.prjas-open' : assign.step === 'pick' ? '.prjas-select' : '.prjas-panel')
-  target?.focus()
-}
-
-async function reread (said) {
-  await load(said)
-  if (document.activeElement === document.body) ui.title.focus({ preventScroll: true })
+  return { before, after }
 }
 
 function startAssign (record, field) {
-  if (isBusy()) return
-  letGo()
-  flash = null
+  if (isHeld()) return
   const current = isBlank(record.values[field]) ? null : record.values[field]
-  assign = { step: 'pick', field, id: record.id, current, choice: current, preview: null, expired: false, timer: 0 }
-  showStep('')
+  start(ASSIGN, record.id, { field, current, choice: current })
 }
 
-async function askPreview () {
-  const asked = assign
-  if (asked?.step !== 'pick' || asked.choice === asked.current) return
-  asked.step = 'previewing'
-  asked.expired = false
-  showStep(t.assign.previewing)
-  const answer = await ask({ action: 'preview', id: asked.id, field: asked.field, person: asked.choice })
-  if (answer === null) return
-  const preview = answer.body ? acceptPreview(answer.body, asked) : null
-  if (preview === null) return reread(['gold', answer.refused ? t.assign.refused : t.assign.noPreview])
-  asked.step = 'preview'
-  asked.preview = preview
-  asked.timer = setTimeout(() => expire(asked), Math.min(MAX_DELAY_MS, Math.max(0, preview.expiresAt - Date.now())))
-  showStep(t.assign.check)
+function assignRequest ({ id, field, current, choice: person }) {
+  return person === current ? null : { id, field, person }
 }
 
-/** Back to the choice: the server no longer takes this preview. */
-function expire (asked) {
-  if (asked !== assign || asked.step !== 'preview') return
-  clearTimeout(asked.timer)
-  asked.step = 'pick'
-  asked.preview = null
-  asked.expired = true
-  showStep(t.assign.expired)
+function assignOpener ({ id, field }) {
+  return [...ui.content.querySelectorAll('.prjas-slot')].find((s) => s.dataset.prjasId === id && s.dataset.prjasField === field)?.querySelector('.prjas-open')
 }
 
-async function confirmAssign (event) {
-  const asked = assign
-  // the second click of a double click on « Preview » may land here
-  if (asked?.step !== 'preview' || event.detail > 1) return
-  if (Date.now() >= asked.preview.expiresAt) return expire(asked)
-  clearTimeout(asked.timer)
-  asked.step = 'confirming'
-  showStep(t.assign.confirming)
-  const answer = await ask({ action: 'confirm', token: asked.preview.token, confirm: true })
-  if (answer === null) return
-  return reread(answer.body ? ['green', t.assign.saved] : answer.refused ? ['red', t.assign.refused] : ['gold', t.assign.unknown])
+// ── Forms ──
+
+/** Spaces may group the thousands. The comma is a decimal sign in French only: in English it would turn 1,000 into 1. */
+const NUMBER = lang === 'fr' ? /^[+-]?(\d+|\d{1,3}(\s\d{3})+)([.,]\d+)?$/ : /^[+-]?(\d+|\d{1,3}(\s\d{3})+)(\.\d+)?$/
+
+function isDate (value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value)
 }
 
-async function cancelAssign () {
-  const asked = assign
-  if (asked === null || isBusy()) return
-  if (asked.step === 'preview') {
-    clearTimeout(asked.timer)
-    asked.step = 'cancelling'
-    showStep(t.assign.cancelling)
-    const answer = await ask({ action: 'cancel', token: asked.preview.token })
-    if (answer === null) return
-    if (!answer.body) return reread(['gold', t.assign.notCancelled])
+/** A value the form could not show as it is must not be replaced unseen. */
+function isReadable (key, value) {
+  if (isBlank(value)) return true
+  return NUMERIC.includes(key) ? isNumber(value) : key.endsWith('_date') ? isDate(value) : typeof value === 'string'
+}
+
+/** The fields the form offers, none when the action is not allowed. To change a record, they must also be present in it, even empty. */
+function editableKeys (object, op, record) {
+  const keys = data.edits[object][op]
+  if (op === 'create') return REQUIRED[object].every((k) => keys.includes(k)) ? keys.filter((k) => k !== 'project') : []
+  return keys.filter((k) => k !== 'project' && has(record, k) && isReadable(k, record.values[k]))
+}
+
+const isEditing = (object, op, id) => change?.kind === EDIT && change.object === object && change.op === op && change.id === id
+/** What the record holds now: null when empty, and for a record that does not exist yet. */
+const original = ({ record }, key) => record === null || isBlank(record.values[key]) ? null : record.values[key]
+
+function startEdit (object, op, record, event) {
+  // the second click of a double click on « Cancel » may land here
+  if (isHeld() || event.detail > 1) return
+  const keys = editableKeys(object, op, record)
+  if (keys.length === 0) return
+  start(EDIT, record?.id ?? null, { object, op, record, project: object === 'project_task' && op === 'create' ? selected : null, keys, draft: {}, inputs: {} })
+}
+
+/** What a field holds, `{ value }`, where null means empty and is never 0, or `{ error }`. */
+function readField (key, input) {
+  if (input.validity.badInput) return { error: t.edit.invalid.date }
+  if (input instanceof HTMLSelectElement) return { value: input.value === '' ? null : input.value }
+  const text = input.value.trim()
+  if (text === '') return key === 'title' ? { error: t.edit.invalid.title } : { value: null }
+  if (key === 'currency' && !/^[A-Z]{3}$/.test(text)) return { error: t.edit.invalid.currency }
+  if (NUMERIC.includes(key)) {
+    const value = NUMBER.test(text) ? Number(text.replace(/\s/g, '').replace(',', '.')) : NaN
+    if (key === 'progress' && (value < 0 || value > 100)) return { error: t.edit.invalid.progress }
+    return isNumber(value) ? { value } : { error: t.edit.invalid.number }
   }
-  letGo()
-  showStep(t.assign.cancelled, asked)
+  if (key.endsWith('_date') && !isDate(text)) return { error: t.edit.invalid.date }
+  return { value: text }
+}
+
+/** Marks a field as wrong and says why, or takes the mark away. */
+function markField (key, input, error) {
+  const line = $(`prjed-error-${key}`)
+  line.textContent = error ?? ''
+  line.hidden = error === undefined
+  if (error === undefined) input.removeAttribute('aria-invalid')
+  else input.setAttribute('aria-invalid', 'true')
+}
+
+/** The fields that were changed, and only them, or null after saying in the form what prevents the preview. */
+function editRequest ({ object, op, id, project, draft, inputs, record }) {
+  const values = {}
+  let wrong = null
+  for (const [key, input] of Object.entries(inputs)) {
+    const touched = Object.hasOwn(draft, key) || input.validity.badInput || (op === 'create' && key === 'title')
+    const { value, error } = touched ? readField(key, input) : { value: original({ record }, key) }
+    markField(key, input, error)
+    if (error !== undefined) wrong ??= input
+    else if (value !== original({ record }, key)) values[key] = value
+  }
+  if (wrong) {
+    wrong.focus()
+    return null
+  }
+  if (Object.keys(values).length === 0) {
+    ui.main.querySelector('.prjed-unchanged').hidden = false
+    ui.live.textContent = t.edit.unchanged
+    return null
+  }
+  if (op === 'update') return { object, op, id, values }
+  return { object, op, values: project === null ? values : { ...values, project } }
+}
+
+/** The preview, or null when it is not exactly the change that was asked for. */
+function acceptEdit ({ object, op, id, before, after }, asked, request) {
+  const keys = Object.keys(request.values)
+  const holds = (side, expected) => isPlain(side) && Object.keys(side).length === expected.length &&
+    expected.every((k) => Object.hasOwn(side, k) && (side[k] === null || typeof side[k] === 'string' || isNumber(side[k])))
+  if (object !== asked.object || op !== asked.op || id !== asked.id) return null
+  if (!holds(before, op === 'create' ? [] : keys) || !holds(after, keys) || keys.some((k) => after[k] !== request.values[k])) return null
+  return { before, after }
+}
+
+/** Whether the answer names the record that was saved. A new project is then the one to open; a task shows in its project, already open. */
+function editDone ({ object, op, id }, body) {
+  if (typeof body.id !== 'string' || isBlank(body.id) || (op === 'update' && body.id !== id)) return false
+  if (object === 'project') selected = body.id
+  return true
+}
+
+function editOpenerOf ({ object, op, id }) {
+  return [...ui.main.querySelectorAll('.prjed-open')].find((b) => b.dataset.prjedObject === object && b.dataset.prjedOp === op && (b.dataset.prjedId ?? null) === id)
 }
 
 // ── Values ──
@@ -520,8 +720,7 @@ function button (label, className, action, disabled) {
   return node
 }
 
-function pickStep () {
-  const { current, choice: chosen, expired } = assign
+function pickStep ({ current, choice: chosen, expired }) {
   const { people } = data.assignments
   const busy = isBusy()
   const option = (value, label) => {
@@ -538,47 +737,145 @@ function pickStep () {
   const select = el('select', { class: 'prjas-select', autocomplete: 'off', ...(busy ? { disabled: '' } : {}) }, option('', current === null ? t.assign.nobody : t.assign.none), ...options)
   const preview = button(t.assign.preview, 'prjas-main prjas-preview', askPreview, busy || chosen === current)
   select.addEventListener('change', () => {
-    if (assign?.step !== 'pick') return
-    assign.choice = select.value === '' ? null : select.value
-    preview.disabled = assign.choice === assign.current
+    if (change?.kind !== ASSIGN || change.step !== 'pick') return
+    change.choice = select.value === '' ? null : select.value
+    preview.disabled = change.choice === change.current
   })
   return [
     ...(expired ? [el('p', { class: 'prjas-hint' }, t.assign.expired)] : []),
     el('label', { class: 'prjas-label' }, t.assign.choose, select),
     ...(busy ? [el('p', { class: 'prjas-hint' }, t.assign.previewing)] : []),
-    el('div', { class: 'prjas-actions' }, preview, button(t.assign.cancel, 'prjas-cancel', cancelAssign, busy)),
+    el('div', { class: 'prjas-actions' }, preview, button(t.assign.cancel, 'prjas-cancel', cancelChange, busy)),
   ]
 }
 
+const beforeAfter = (attributes, node) => el('dl', { class: 'prjas-change', ...attributes }, ...['before', 'after'].map((name) => el('div', { class: `prjas-${name}` }, el('dt', null, t.assign[name]), el('dd', null, node(name)))))
+
+function personDiff ({ preview }) {
+  return [beforeAfter(null, (name) => personNode(preview[name]))]
+}
+
 function previewStep () {
-  const { step, preview } = assign
+  const { kind, step } = change
+  const { words } = kind
   const busy = isBusy()
-  const side = (name) => el('div', { class: `prjas-${name}` }, el('dt', null, t.assign[name]), el('dd', null, personNode(preview[name])))
   return [
-    el('dl', { class: 'prjas-change' }, side('before'), side('after')),
-    el('p', { class: 'prjas-hint' }, busy ? t.assign[step] : t.assign.check),
-    el('div', { class: 'prjas-actions' }, button(t.assign.confirm, 'prjas-main prjas-confirm', confirmAssign, busy), button(t.assign.cancel, 'prjas-cancel', cancelAssign, busy)),
+    ...kind.diff(change),
+    el('p', { class: 'prjas-hint' }, busy ? words[step] : words.check),
+    el('div', { class: 'prjas-actions' },
+      button(words.confirm, 'prjas-main prjas-confirm', confirmChange, busy),
+      ...(kind === EDIT ? [button(words.amend, 'prjed-amend', amendChange, busy)] : []),
+      button(words.cancel, 'prjas-cancel', cancelChange, busy)),
   ]
+}
+
+/** The change under way, at its current step. */
+function panelNode (label, className = '') {
+  const content = change.preview === null ? change.kind.form(change) : previewStep()
+  return el('div', { class: `prjas-panel ${className}`.trim(), role: 'group', tabindex: '-1', 'data-step': change.step, 'aria-label': label, 'aria-busy': String(isBusy()) }, ...content)
 }
 
 /** The person assigned and the button to change them or, once opened, the steps of the change. */
 function assignNode (record, field) {
   const slot = (...children) => el('div', { class: 'prjas-slot', 'data-prjas-id': record.id, 'data-prjas-field': field }, ...children)
   const label = t.assign.fields[field]
-  if (assign?.id === record.id && assign.field === field) {
-    const content = assign.preview === null ? pickStep() : previewStep()
-    return slot(el('div', { class: 'prjas-panel', role: 'group', tabindex: '-1', 'data-step': assign.step, 'aria-label': `${label}, ${titleOf(record)}`, 'aria-busy': String(isBusy()) }, ...content))
-  }
+  if (change?.kind === ASSIGN && change.id === record.id && change.field === field) return slot(panelNode(`${label}, ${titleOf(record)}`))
   const value = record.values[field]
   const action = isBlank(value) ? t.assign.give : t.assign.change
-  const opener = button(action, 'prjas-open', () => startAssign(record, field), isBusy())
+  const opener = button(action, 'prjas-open', () => startAssign(record, field), isHeld())
   opener.setAttribute('aria-label', t.assign.openLabel(action, label, titleOf(record)))
   return slot(el('div', { class: 'prjas-line' }, personNode(isBlank(value) ? null : personOf(value)), opener))
+}
+
+// ── What a form shows ──
+
+const editLabel = (key) => t.edit.fields[key] ?? t.fields[key]
+const parentTitle = (id) => titleOf(data.projects.find((p) => p.id === id))
+
+/** The button that opens a form, in a list to spread: empty when there is nothing the person may write. */
+function editOpener (object, op, record = null) {
+  if (editableKeys(object, op, record).length === 0) return []
+  const action = t.edit.open[object][op]
+  const opener = button(action, 'prjed-open', (event) => startEdit(object, op, record, event), isHeld())
+  opener.dataset.prjedObject = object
+  opener.dataset.prjedOp = op
+  if (record !== null) {
+    opener.dataset.prjedId = record.id
+    opener.setAttribute('aria-label', t.edit.openLabel(action, titleOf(record)))
+  }
+  return [opener]
+}
+
+function fieldNode (asked, key, busy) {
+  const { object, draft, inputs } = asked
+  const kept = original(asked, key)
+  const attributes = { class: 'prjed-input', 'data-prjed-key': key, autocomplete: 'off', 'aria-describedby': `prjed-error-${key}`, ...(key === 'title' ? { 'aria-required': 'true' } : {}), ...(busy ? { disabled: '' } : {}) }
+  const options = OPTIONS[object][key]
+  let input
+  if (options) {
+    // a value outside the usual choices stays, exactly as received
+    const others = kept === null || options.includes(kept) ? [] : [el('option', { value: kept }, kept)]
+    input = el('select', attributes, el('option', { value: '' }, t.edit.empty), ...others, ...options.map((value) => el('option', { value }, choice(value).label)))
+  } else if (key.endsWith('_date')) input = el('input', { ...attributes, type: 'date', max: '9999-12-31' })
+  else input = el('input', { ...attributes, type: 'text', ...(NUMERIC.includes(key) ? { inputmode: 'decimal' } : {}) })
+  input.value = draft[key] ?? String(kept ?? '')
+  input.addEventListener('input', () => {
+    if (asked !== change || asked.step !== 'pick') return
+    draft[key] = input.value
+    markField(key, input)
+    ui.main.querySelector('.prjed-unchanged').hidden = true
+  })
+  inputs[key] = input
+  const label = key === 'title' ? t.edit.required(editLabel(key)) : editLabel(key)
+  return el('div', { class: key === 'title' ? 'prjed-field prjed-wide' : 'prjed-field' }, el('label', { class: 'prjas-label' }, label, input), el('small', { class: 'prjed-error', id: `prjed-error-${key}`, hidden: '' }))
+}
+
+const editHeading = ({ object, op }) => el('h2', null, t.edit.titles[object][op])
+
+function editForm (asked) {
+  const busy = isBusy()
+  return [
+    editHeading(asked),
+    ...(asked.expired ? [el('p', { class: 'prjas-hint' }, t.assign.expired)] : []),
+    ...(asked.project === null ? [] : [el('p', { class: 'prjas-hint prjed-parent' }, t.edit.parent(parentTitle(asked.project)))]),
+    el('div', { class: 'prjed-fields' }, ...asked.keys.map((key) => fieldNode(asked, key, busy))),
+    el('p', { class: 'prjas-hint prjed-unchanged', hidden: '' }, t.edit.unchanged),
+    ...(busy ? [el('p', { class: 'prjas-hint' }, t.assign.previewing)] : []),
+    el('div', { class: 'prjas-actions' }, button(t.assign.preview, 'prjas-main prjas-preview', askPreview, busy), button(t.assign.cancel, 'prjas-cancel', cancelChange, busy)),
+  ]
+}
+
+/** A value of the preview, in full: nothing is rounded, no currency is added, and empty is said in words. */
+function editValue (object, key, value) {
+  if (isBlank(value)) return el('span', { class: 'muted' }, t.edit.empty)
+  if (key === 'project') return personNode({ id: value, name: parentTitle(value) })
+  if (OPTIONS[object][key]?.includes(value)) return tag(value)
+  if (isNumber(value)) return numbers.format(value)
+  if (key.endsWith('_date') && isDate(value)) return dateText(value)
+  return el('bdi', { class: 'prjed-text' }, value)
+}
+
+function editDiff (asked) {
+  const { object, op, preview } = asked
+  const keys = EDITABLE[object].filter((k) => Object.hasOwn(preview.after, k))
+  if (op === 'create') {
+    const lines = keys.map((key) => el('div', { 'data-prjed-diff': key }, el('dt', null, editLabel(key)), el('dd', null, editValue(object, key, preview.after[key]))))
+    return [editHeading(asked), el('dl', { class: 'prjas-change prjed-new' }, ...lines)]
+  }
+  const changes = keys.map((key) => el('div', { class: 'prjed-diff', 'data-prjed-diff': key }, el('b', null, editLabel(key)), beforeAfter({ 'aria-label': editLabel(key) }, (name) => editValue(object, key, preview[name][key]))))
+  return [editHeading(asked), ...changes]
+}
+
+function editPanel () {
+  const { object, op, record } = change
+  const title = t.edit.titles[object][op]
+  return panelNode(record === null ? title : `${title}, ${titleOf(record)}`, 'prjed-panel')
 }
 
 // ── One project ──
 
 function taskItem (task) {
+  if (isEditing('project_task', 'update', task.id)) return el('li', null, editPanel())
   const { values } = task
   const editable = canAssign(task, 'assignee')
   const about = []
@@ -587,13 +884,20 @@ function taskItem (task) {
   const lines = about.map((line) => el('small', null, lang === 'fr' ? line : line.replace(' : ', ': ')))
   if (editable) lines.push(el('small', null, t.assign.fields.assignee), assignNode(task, 'assignee'))
   const what = el('div', { class: editable ? 'what prjas-grow' : 'what' }, icon('task'), el('div', editable ? { class: 'prjas-grow' } : null, titleOf(task), ...lines))
-  return el('li', null, what, ...(isBlank(values.status) ? [] : [tag(values.status)]))
+  const status = isBlank(values.status) ? [] : [tag(values.status)]
+  const opener = editOpener('project_task', 'update', task)
+  return el('li', null, what, ...(opener.length ? [el('div', { class: 'prjed-side' }, ...status, ...opener)] : status))
 }
 
 function tasksOf (project) {
-  const heading = (text) => el('h2', null, text)
-  if (data.tasks === null) return [heading(t.tasks), el('p', { class: 'muted', 'data-tasks': 'unavailable' }, t.tasksHidden)]
+  if (data.tasks === null) return [el('h2', null, t.tasks), el('p', { class: 'muted', 'data-tasks': 'unavailable' }, t.tasksHidden)]
+  const heading = (text) => {
+    if (isEditing('project_task', 'create', null)) return el('div', { class: 'prjed-create' }, el('h2', null, text), editPanel())
+    const opener = editOpener('project_task', 'create')
+    return opener.length ? el('div', { class: 'prjed-head' }, el('h2', null, text), ...opener) : el('h2', null, text)
+  }
   const tasks = data.tasks.filter((r) => r.values.project === project.id)
+  if (!tasks.length && !data.truncated && isEditing('project_task', 'create', null)) return [heading(t.tasks)]
   if (tasks.length === 0) return [heading(t.tasks), el('p', { class: 'muted', 'data-tasks': 'empty' }, data.truncated ? t.noTasksPartial : t.noTasks)]
   return [heading(`${t.tasks} · ${tasks.length}${data.truncated ? '+' : ''}`), el('ul', { class: 'related', 'data-tasks': 'list' }, ...tasks.map(taskItem))]
 }
@@ -604,7 +908,12 @@ function detailView (project) {
   const assigned = (key) => el('div', { class: 'chunk', 'data-field': key }, el('dt', null, t.assign.fields[key]), el('dd', null, assignNode(project, key)))
   const info = INFO.filter((key) => shows(project, key)).map((key) => key === 'responsible' && canAssign(project, key) ? assigned(key) : pair(key, 'chunk', false))
   const identity = el('div', { class: 'chunk', 'data-field': 'id' }, el('dt', null, t.fields.id), el('dd', null, project.id))
-  const body = el('div', null, ...(facts.length ? [el('dl', { class: 'facts' }, ...facts)] : []), el('section', { class: 'section' }, ...tasksOf(project)))
+  const opener = editOpener('project', 'update', project)
+  // the form takes the place of the values it changes
+  const top = isEditing('project', 'update', project.id)
+    ? [editPanel()]
+    : [...(opener.length ? [el('div', { class: 'prjed-bar' }, ...opener)] : []), ...(facts.length ? [el('dl', { class: 'facts' }, ...facts)] : [])]
+  const body = el('div', null, ...top, el('section', { class: 'section' }, ...tasksOf(project)))
   return el('div', { class: 'detail' }, body, el('dl', { class: 'info' }, ...info, identity))
 }
 
@@ -613,6 +922,9 @@ function detailView (project) {
 function render () {
   const ready = phase === 'ready'
   const project = ready && selected !== null ? data.projects.find((p) => p.id === selected) : undefined
+  // the form of a new project takes the place of the list
+  const creating = ready && isEditing('project', 'create', null)
+  const opener = ready && !project && !creating ? editOpener('project', 'create') : []
   document.body.dataset.phase = phase
   document.body.dataset.view = project ? 'detail' : 'list'
   ui.main.setAttribute('aria-busy', String(phase === 'loading'))
@@ -620,9 +932,12 @@ function render () {
   ui.back.setAttribute('aria-disabled', String(isSaving()))
   ui.back.hidden = !project
   ui.title.textContent = project ? titleOf(project) : t.title
-  ui.count.hidden = !ready || project !== undefined
+  ui.count.hidden = !ready || creating || project !== undefined
   ui.count.textContent = ''
-  ui.tools.hidden = !ready || project !== undefined || data.projects.length === 0
+  ui.search.parentElement.hidden = !ready || data.projects.length === 0
+  ui.tools.querySelector('.prjed-open')?.remove()
+  ui.tools.append(...opener)
+  ui.tools.hidden = !ready || creating || project !== undefined || (data.projects.length === 0 && opener.length === 0)
   ui.live.textContent = ''
   ui.notices.replaceChildren(...(flash && phase !== 'loading' && phase !== 'idle' ? [notice(...flash)] : []), ...(ready && data.published ? [notice('blue', t.mirror)] : []), ...(ready && data.truncated ? [notice('gold', t.truncated)] : []))
 
@@ -635,7 +950,7 @@ function render () {
     ui.live.textContent = t.errors[phase].join('. ')
     return ui.content.replaceChildren(message(t.errors[phase]))
   }
-  ui.content.replaceChildren(project ? detailView(project) : listView())
+  ui.content.replaceChildren(creating ? editPanel() : project ? detailView(project) : listView())
 }
 
 // ── Start ──

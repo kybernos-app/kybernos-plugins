@@ -189,6 +189,7 @@ main {
 :where([data-project-view]) .tools {
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
   margin: 2px 0 14px;
 }
 
@@ -509,7 +510,8 @@ h2 {
   color: var(--mut);
 }
 
-.prjas-select {
+.prjas-select,
+.prjed-input {
   width: 100%;
   min-width: 0;
   height: 38px;
@@ -567,9 +569,111 @@ h2 {
 }
 
 .prjas-button:disabled,
-.prjas-select:disabled {
+.prjas-select:disabled,
+.prjed-input:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+/* ── Forms: the buttons that open them, their fields, then the preview field by field. The panel is the one above. ── */
+.prjed-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+
+.prjed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.prjed-head h2,
+.prjed-panel h2 {
+  margin: 0;
+}
+
+.prjed-create {
+  margin-bottom: 12px;
+}
+
+.prjed-side {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+}
+
+.prjed-panel {
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 760px;
+  margin: 0;
+  padding: 16px;
+}
+
+.prjed-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  align-items: start;
+  gap: 12px;
+}
+
+.prjed-field {
+  min-width: 0;
+}
+
+.prjed-wide {
+  grid-column: 1 / -1;
+}
+
+.prjed-input {
+  /* the header stays over the top of the page */
+  scroll-margin: 96px 0 12px;
+}
+
+.prjed-input[aria-invalid='true'] {
+  border-color: var(--red);
+}
+
+.prjed-error {
+  display: block;
+  margin-top: 5px;
+  color: var(--red);
+  font-size: 12px;
+}
+
+.prjed-parent {
+  overflow-wrap: anywhere;
+}
+
+.prjed-diff {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.prjed-diff b {
+  font-weight: 600;
+}
+
+.prjed-new > div {
+  grid-template-columns: minmax(84px, 130px) minmax(0, 1fr);
+}
+
+.prjed-panel dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* every space received is shown: it may be the only difference */
+.prjed-text {
+  white-space: pre-wrap;
 }
 
 /* ── Nothing to show: loading, refusal, no match ── */
@@ -629,16 +733,36 @@ h2 {
 
   /* 16px: a smaller field makes iOS zoom the page when it takes the focus */
   :where([data-project-view]) .search input,
-  .prjas-select {
+  .prjas-select,
+  .prjed-input {
     font-size: 16px;
   }
 
-  .prjas-select {
+  .prjas-select,
+  .prjed-input {
     height: 42px;
+  }
+
+  .prjed-panel {
+    padding: 12px;
+  }
+
+  .prjed-new > div {
+    grid-template-columns: 90px minmax(0, 1fr);
+  }
+
+  .prjed-new > [data-prjed-diff='project'] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
   }
 
   .prjas-actions .prjas-button {
     flex: 1;
+  }
+
+  /* three buttons do not fit on one line: they wrap instead of being cut */
+  .prjed-panel .prjas-button {
+    flex: 1 1 auto;
   }
 
   /* each project becomes a card of labelled values */

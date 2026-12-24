@@ -198,7 +198,7 @@ export function projectViewRoutes (enabled) {
 // Opt-in only. A trusted host must bind this handler to one database and supply
 // its current application grants. A workspace role is not a database profile.
 // Neither the machine account nor a browser parameter establishes ownership.
-export const projectReadHandler = ({ service, api, db, lookupGrant, assignment }) => handlerFor({
+export const projectReadHandler = ({ service, api, db, lookupGrant, changes = {} }) => handlerFor({
   method: 'GET',
   async run (query, req) {
     const denied = { ok: false, error: 'forbidden' }
@@ -210,22 +210,29 @@ export const projectReadHandler = ({ service, api, db, lookupGrant, assignment }
       if (grant?.db !== db || grant.id !== id || grant.status !== 'active') return denied
       const { kind, role } = grant
       const result = readProjects({ service, api, db, actor: { id, kind, role } })
-      const choices = result.ok && !result.published && assignment?.options(id)
-      return choices ? { ...result, assignments: choices } : result
+      if (!result.ok || result.published) return result
+      const assignments = changes.assignment?.options(id)
+      const edits = changes.edit?.options(id)
+      return { ...result, ...(assignments ? { assignments } : {}), ...(edits ? { edits } : {}) }
     } catch { return denied }
   },
 })
 
-export const projectAssignmentHandler = (assignment, enabled) => handlerFor({
+export const projectChangeHandler = (key, door, enabled) => handlerFor({
   method: 'POST',
   run (input, req) {
     const actor = readPersonHeader(req.headers[PERSON_HEADER], sessionSource.secret(), sessionSource.now())
-    if (!actor || !enabled() || req.url !== ROUTE + 'project-assignment' || !req.headers.origin) return { ok: false, error: 'forbidden' }
+    if (!actor || !enabled() || req.url !== ROUTE + 'project-' + key || !req.headers.origin) return { ok: false, error: 'forbidden' }
+    if (req.headers['content-type'].split(';')[0].trim().toLowerCase() !== 'application/json') return { ok: false, error: 'invalid' }
     const exact = (...keys) => Object.keys(input).length === keys.length + 1 && keys.every(k => Object.hasOwn(input, k))
-    const { action, field, id, person, token, confirm } = input
-    if (action === 'preview' && exact('field', 'id', 'person')) return assignment.preview({ actor, field, id, person })
-    if (action === 'confirm' && exact('token', 'confirm')) return assignment.confirm({ actor, token, confirm })
-    if (action === 'cancel' && exact('token')) return assignment.cancel({ actor, token })
+    const { action, field, id, person, token, confirm, object, op, values } = input
+    if (action === 'preview' && key === 'assignment' && exact('field', 'id', 'person')) return door.preview({ actor, field, id, person })
+    if (action === 'preview' && key === 'edit') {
+      if (op === 'create' && exact('object', 'op', 'values')) return door.preview({ actor, object, op, values })
+      if (op === 'update' && exact('object', 'op', 'id', 'values')) return door.preview({ actor, object, op, id, values })
+    }
+    if (action === 'confirm' && exact('token', 'confirm')) return door.confirm({ actor, token, confirm })
+    if (action === 'cancel' && exact('token')) return door.cancel({ actor, token })
     return { ok: false, error: 'invalid' }
   },
 })

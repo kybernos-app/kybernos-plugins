@@ -18,7 +18,7 @@ import { sessionSource } from '../packages/kybernos-db/session-guard.mjs'
 const ok = r => { assert.equal(r.ok, true, JSON.stringify(r)); return r }
 const person = role => 'fixture-' + role
 const random = () => randomBytes(24).toString('base64url')
-export async function projectLab (enabled = true, withAssignments = false) {
+export async function projectLab (enabled = true, withAssignments = false, withEdits = false) {
   const root = mkdtempSync(join(tmpdir(), 'kb-project-gate-'))
   const home = join(root, 'home')
   const file = join(root, 'policy.json')
@@ -58,13 +58,17 @@ export async function projectLab (enabled = true, withAssignments = false) {
     const main = { register: () => () => {} }
     const people = [{ id: 'member-001', name: 'Lina Martin' }, { id: 'member-002', name: 'Sam Noël' }, { id: 'member-003', name: 'Former member' }]
     const access = { active: true, allowed: true, visible: true }
-    const assignment = withAssignments ? {
+    const rights = {
       space: 'fixture-space', isPublished: id => id !== db,
       lookupGrant: q => q.id === person('owner') && access.allowed ? { ...q, kind: 'person', role: 'owner', status: 'active', write: true } : null,
+    }
+    const edit = withEdits ? rights : undefined
+    const assignment = withAssignments ? {
+      ...rights,
       lookupMember: q => ({ ...q, status: access.active && people.slice(0, 2).some(p => p.id === q.id) ? 'active' : 'revoked' }),
       listPeople: () => access.visible ? people : [],
     } : undefined
-    apply({ get: k => k === 'webServer' ? main : undefined, inject () {}, on () {}, effect: fn => dispose.push(fn()) }, { home, delays: [], migrate: false, projectRead: { server, db, file, view: true, assignment } })
+    apply({ get: k => k === 'webServer' ? main : undefined, inject () {}, on () {}, effect: fn => dispose.push(fn()) }, { home, delays: [], migrate: false, projectRead: { server, db, file, view: true, assignment, edit } })
     const seen = []
     const upstream = await listen((req, res) => {
       seen.push([req.url, Boolean(req.headers['x-kybernos-person'])])

@@ -32,7 +32,7 @@ The file must be a regular, single-link, process-owned file with mode 0400 or 06
 
 ## Optional assignments on the isolated listener
 
-Leave `projectRead.assignment` unset for read-only access. No production authority is wired. The dedicated Gate flag above is required for both endpoints. The host must supply a nonempty `space` and four synchronous functions in `assignment`:
+Leave both `projectRead.assignment` and `projectRead.edit` unset for read-only access. No production authority is wired. The dedicated Gate flag above is required for all three data endpoints. The host must supply a nonempty `space` and four synchronous functions in `assignment`:
 
 - `lookupGrant({db,space,id})` returns exactly `{db,space,id,kind,role,status:'active',write:true}` matching the independent read policy and the database profile.
 - `listPeople({db,space,actor})` returns at most 100 unique `{id,name}` choices permitted for that actor, not a global directory.
@@ -41,6 +41,14 @@ Leave `projectRead.assignment` unset for read-only access. No production authori
 
 Only authorized fields and active choices appear in the optional `assignments` response. POST JSON to `/kybernos-db/project-assignment` with `{action:'preview',field,id,person}` for `responsible` or `assignee` (`null` removes the assignment). Show the returned before/after before sending `{action:'confirm',token,confirm:true}` or `{action:'cancel',token}`. Tokens are local to the process and actor, expire after five minutes and cannot be reused after confirmation. Never log tokens or retry automatically. Reload after an uncertain result. The SQLite write lock protects record revisions, not external authorities. Generic `api.write` paths do not enforce this approval or directory policy; do not expose them on this listener.
 
+## Optional project and task edits
+
+`projectRead.edit` has its own `space`, `lookupGrant` and `isPublished` with the contracts above. Assignment authority never implies edit authority or vice versa. A successful GET may include `edits`, keyed by `project` and `project_task`, with separate `create` and `update` field lists. Missing or empty means unavailable. These lists are hints for forms, never proof of access.
+
+POST JSON to `/kybernos-db/project-edit` with `{action:'preview',object,op,values}`. Include `id` only for `update`. A project takes `title`, `status`, `health`, `progress`, `budget`, `currency`, `start_date` and `end_date`. A task takes `title`, `status` and `due_date`, plus an existing `project` only at creation. Creation requires a nonblank title. Custom fields, customer links and assignments are outside this endpoint. No automatic status, currency or progress is inferred.
+
+Show `before` and `after` from the server (only changed fields). Cancel or confirm on the same endpoint using the assignment message shapes. On success reload using the returned record `id` or the task's parent project. Each endpoint has a separate token store. Confirming rechecks the grant, profile, schema, target and parent revisions under the write lock. Approvals authorize a single request, not a particular title: two separately confirmed new projects may have the same title.
+
 ## Verification
 
-Run `node --test scripts/test-project-{read,grants,gate,assign,assignment-http}.mjs` from the repository root in Bash with modern Node. This uses real Gate on loopback, a synthetic ticket issuer, temporary homes and disposable SQLite databases. It does not validate production deployment, network isolation or browser rendering.
+Run `node --test scripts/test-project-{read,grants,gate,assign,assignment-http,edit}.mjs` from the repository root in Bash with modern Node. This uses real Gate on loopback, a synthetic ticket issuer, temporary homes and disposable SQLite databases. It does not validate production deployment, network isolation or browser rendering.

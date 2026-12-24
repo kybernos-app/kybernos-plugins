@@ -37,8 +37,9 @@ import { installTemplateModule, migrateTemplateApps, pathsOf } from './modules/h
 import { contactsDoor } from './modules/contacts.mjs'
 import { makeSharing } from './share/service.mjs'
 import { pagePerson } from './page-person.mjs'
-import { mountRoutes, projectReadHandler, projectAssignmentHandler, projectViewRoutes, ROUTE } from './routes.mjs'
+import { mountRoutes, projectReadHandler, projectChangeHandler, projectViewRoutes, ROUTE } from './routes.mjs'
 import { makeProjectAssign } from './modules/project-assign.mjs'
+import { makeProjectEdit } from './modules/project-edit.mjs'
 import { projectGrants } from './modules/project-grants.mjs'
 import { isUlid } from './core/index.mjs'
 import { seedSkills } from './seed-skills.mjs'
@@ -326,10 +327,12 @@ export function apply (ctx, options = {}) {
       if (ownerServer && server && server !== ownerServer && typeof server.register === 'function' && typeof ctx.effect === 'function' && isUlid(db) && typeof file === 'string' && isAbsolute(file)) {
         const lookup = projectGrants({ file, db, home })
         let enabled = false
-        let writable = false
-        const ports = options.projectRead.assignment
-        const assignment = ports && ['lookupGrant', 'lookupMember', 'listPeople', 'isPublished'].every(k => typeof ports[k] === 'function')
-          ? makeProjectAssign({ service, api, db, space: ports.space, lookupMember: ports.lookupMember, listPeople: ports.listPeople, isPublished: ports.isPublished,
+        const changes = {}
+        const mountChange = (key, make, required) => {
+          const ports = options.projectRead[key]
+          if (!ports || !['lookupGrant', 'isPublished', ...required].every(k => typeof ports[k] === 'function')) return
+          let writable = false
+          const door = make({ service, api, db, space: ports.space, lookupMember: ports.lookupMember, listPeople: ports.listPeople, isPublished: ports.isPublished,
             lookupGrant (q) {
               if (!enabled || !writable) return null
               const read = lookup(q)
@@ -337,20 +340,22 @@ export function apply (ctx, options = {}) {
               const grant = ports.lookupGrant(q)
               if (typeof grant?.then === 'function') return grant
               return grant?.kind === read.kind && grant.role === read.role ? grant : null
-            } }) : undefined
-        const handler = projectReadHandler({ service, api, db, assignment, lookupGrant: request => enabled ? lookup(request) : null })
+            } })
+          const path = ROUTE + 'project-' + key
+          const handler = projectChangeHandler(key, door, () => enabled && writable)
+          const remove = server.register({ kind: 'exact', path, handler })
+          if (typeof remove !== 'function') return
+          retraits.push(() => { writable = false; remove() })
+          writable = true
+          changes[key] = door
+        }
+        const handler = projectReadHandler({ service, api, db, changes, lookupGrant: request => enabled ? lookup(request) : null })
         const off = server.register({ kind: 'exact', path: ROUTE + 'projects', handler })
         if (typeof off === 'function') {
           retraits.push(() => { enabled = false; off() })
           enabled = true
-          if (assignment) {
-            const handler = projectAssignmentHandler(assignment, () => enabled && writable)
-            const remove = server.register({ kind: 'exact', path: ROUTE + 'project-assignment', handler })
-            if (typeof remove === 'function') {
-              retraits.push(() => { writable = false; remove() })
-              writable = true
-            }
-          }
+          mountChange('assignment', makeProjectAssign, ['lookupMember', 'listPeople'])
+          mountChange('edit', makeProjectEdit, [])
           if (options.projectRead.view === true) {
             for (const route of projectViewRoutes(() => enabled)) {
               const remove = server.register(route)
