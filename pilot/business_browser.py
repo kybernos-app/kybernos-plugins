@@ -5,12 +5,28 @@ import re
 import secrets
 import sys
 import tempfile
+import time
 import traceback
 from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
 from playwright.async_api import async_playwright
 import profiles
 import business_ui
+
+# Constant phase names and monotonic start times, printed on error only.
+PHASES = []
+
+
+def mark(phase):
+    PHASES.append((phase, time.monotonic()))
+
+
+@asynccontextmanager
+async def mark_cleanup():
+    try:
+        yield
+    finally:
+        mark('cleanup')
 
 
 @asynccontextmanager
@@ -34,10 +50,12 @@ async def fixture(home, script, data):
 
 
 async def run(root, data):
+    mark('startup')
     members = data['members']
     hosts = [secrets.token_hex(16) + '.localhost' for _ in members]
     assert len(set(m['id'] for m in members)) == len(members) == 3
-    async with AsyncExitStack() as stack:
+    # Exits first, so cleanup is marked before the stack unwinds.
+    async with AsyncExitStack() as stack, mark_cleanup():
         enter = stack.enter_async_context
         roster, ids, clients = [], [], []
         public = {key: data[key] for key in ['controller', 'workspace', 'computer']}
@@ -146,7 +164,9 @@ async def run(root, data):
             else:
                 assert [v in json.dumps(result) for v in ids] == [i == j for j in range(3)]
 
+        mark('open')
         sessions = await asyncio.gather(*(open_member(i) for i in range(3)))
+        mark('first-read')
         await asyncio.gather(*(history(i) for i in range(3)))
         # Track actual accepted browser connections, not an attempted reconnect.
         live = [set() for _ in sessions]
@@ -166,27 +186,38 @@ async def run(root, data):
 
             cdp.on('Network.webSocketHandshakeResponseReceived', handshake)
             cdp.on('Network.webSocketClosed', ended)
+        mark('reload')
         await asyncio.gather(*(s[0].reload(wait_until='networkidle', timeout=10000) for s in sessions))
+        mark('reload-read')
         await asyncio.gather(*(history(i) for i in range(3)))
         page, retry, address = sessions[1]
+        mark('owner-cancel-wait')
         print('opened', flush=True)
         assert await asyncio.to_thread(sys.stdin.readline) == 'cancelled\n'
+        mark('active-read')
         await asyncio.gather(*(history(i) for i in range(3)))
         pending = await address()
         assert all(live)
         original = [group.copy() for group in live]
         closed.clear()
+        mark('owner-remove-wait')
         print('still-active', flush=True)
         assert await asyncio.to_thread(sys.stdin.readline) == 'removed\n'
+        mark('revocation')
         # No share read or other forced revalidation until the open tunnel closes.
         await asyncio.wait_for(closed.wait(), 50)
         assert not live[1] and all(original[i] <= live[i] for i in (0, 2))
+        mark('revoked-read')
         print('disconnected', flush=True)
         await asyncio.gather(history(0), history(1, True), history(2))
+        mark('replay')
         replay = await page.context.new_page()
         assert (await replay.goto(pending)).status == 403
+        mark('retry')
         assert (await retry()) == {'ok': False, 'error': 'business_unavailable'}
+        mark('shares')
         assert await page.evaluate("fetch('/__gate/shares',{headers:{'X-Team-Share':'1'}}).then(r=>r.status)") == 401
+        mark('final-read')
         await asyncio.gather(history(0), history(1, True), history(2))
     print('revoked', flush=True)
 
@@ -200,5 +231,7 @@ if __name__ == '__main__':
         with tempfile.TemporaryDirectory(prefix='business-chain-') as tmp:
             asyncio.run(asyncio.wait_for(run(Path(tmp).resolve(), json.loads(sys.stdin.readline())), 105))
     except Exception as error:
-        print('error', type(error).__name__, *(Path(f.filename).stem + ':' + str(f.lineno) for f in traceback.extract_tb(error.__traceback__) if Path(f.filename).stem.startswith('business_')), flush=True)
+        mark('failed')
+        print('error', type(error).__name__, *(Path(f.filename).stem + ':' + str(f.lineno) for f in traceback.extract_tb(error.__traceback__) if Path(f.filename).stem.startswith('business_')),
+            *(f'{phase}:{round((at - PHASES[0][1]) * 1000)}' for phase, at in PHASES), flush=True)
         sys.exit(1)
