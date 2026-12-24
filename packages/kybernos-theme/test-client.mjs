@@ -751,6 +751,8 @@ section('animation: the bottom status in the page (fake DOM)')
     expect('both native summary copies reflect the exact gate refusal', 'Delegation denied')
     calls.push(call); expect('a mixed group restores its native title')
     calls.pop(); summary.textContent = 'started subagent test'; expect('a successful launch is not a denial')
+    summary.textContent = 'Error: Current review restrictions prevent delegation. Do not dispatch.'
+    expect('privacy veto also replaces the false coordination title', 'Delegation denied')
     summary.textContent = error + ' extra'; expect('partial error matches are ignored')
     summary.textContent = error; call.getAttribute = () => '9'; expect('a different turn cannot relabel this process')
     call.getAttribute = () => '8'; row.querySelector = () => null; expect('a different tool cannot relabel this process')

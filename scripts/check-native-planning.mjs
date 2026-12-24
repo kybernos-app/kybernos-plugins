@@ -305,7 +305,15 @@ async function checkReview (current, tree) {
   }
   assert.doesNotMatch(await start(review, { kind: 'connector' }), /Only claude-local|Keep the frontend review/)
   settings.routingPrivateAll = true
-  assert.doesNotMatch(await start(review), /Only claude-local|Orchestrator:/)
+  for (const text of [reviewRequest, mandate, review]) {
+    const privatePlan = await start(text)
+    assert.doesNotMatch(privatePlan, /Only claude-local|Orchestrator:/)
+    for (const args of [{}, reviewRoute]) assert.match(JSON.stringify(await dispatch('subagent', args)), /review restrictions/)
+    assert.match(privatePlan, /Do not dispatch/)
+    settings.routingPrivateAll = false
+    assert.match(JSON.stringify(await dispatch('subagent', reviewRoute)), /review restrictions/)
+    settings.routingPrivateAll = true
+  }
   settings.routingPrivateAll = false
   for (const text of [review, 'Review the backend and frontend.', 'Please review the front-end and the back-end.']) {
     const split = await start(text)

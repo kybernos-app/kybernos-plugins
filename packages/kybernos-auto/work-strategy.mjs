@@ -211,7 +211,9 @@ function render (agent, plan, mode, declared) {
       if (plan.command === 'update_goal' && names.has('update_goal')) lines.push('Only for an explicit authorized edit, use update_goal with the current Goal ID and revision. Verify with get_goal. Never resume implicitly.')
     }
     if (plan.linked) lines.push('Record the verified Goal ID and revision on the matching tasks only after reading back the requested Goal change. If either operation fails, report what was saved and what remains; do not claim both succeeded.')
-    if (plan.subscriptionReview && !reviewAllowed(agent, names)) {
+    if (plan.reviewBlocked) {
+      lines.push('Do not dispatch. Current review restrictions prevent delegation. Do not substitute another worker or API.')
+    } else if (plan.subscriptionReview && !reviewAllowed(agent, names)) {
       lines.push('Do not dispatch. Report that the requested reviewer route cannot be verified or used. Do not substitute another worker or API.')
       if (plan.splitReview) lines.push('Review both scopes here if permitted; distinguish this from independent verification.')
     } else if (mode === 'local' && plan.parallel && names.has('subagent')) {
@@ -229,8 +231,11 @@ function render (agent, plan, mode, declared) {
 }
 
 export function workStrategies (restricted = () => false, prefersMax = () => false) {
-  const preferenceAllowed = () => {
-    try { return prefersMax() === true && !restricted('') } catch { return false }
+  const preferenceSet = () => {
+    try { return prefersMax() === true } catch { return false }
+  }
+  const reviewRestricted = () => {
+    try { return !!restricted('') } catch { return true }
   }
   const states = new WeakMap()
   const candidate = (plan, mode) => {
@@ -251,7 +256,8 @@ export function workStrategies (restricted = () => false, prefersMax = () => fal
       if (!plan) return ''
       let mode = 'local'
       try { mode = candidate(plan, agent.ctx.bail(agent.ctx, 'kybernos/computer-mode')?.(agent)) } catch { /* No verified choice. */ }
-      const result = render(agent, plan, mode, state.declared)
+      const blocked = plan.subscriptionReview && reviewRestricted()
+      const result = render(agent, blocked ? { ...plan, reviewBlocked: true } : plan, mode, state.declared)
       if (state.pending) {
         const delegated = plan.delegatedTurn === state.pending && result.location === 'local'
         state.summary = { turn: state.pending, profile: plan.profile, location: result.location, state: delegated ? 'delegated' : 'planned' }
@@ -293,7 +299,7 @@ export function workStrategies (restricted = () => false, prefersMax = () => fal
         }
         const paired = direct && pairedReview(instruction)
         const mandate = direct && complexReview(instruction)
-        const preferredReview = !noDelegation && (paired || mandate) && preferenceAllowed()
+        const preferredReview = !noDelegation && (paired || mandate) && preferenceSet()
         const namedReview = preferredReview || (direct && !noDelegation && subscriptionReview(instruction))
         const reviewOnly = paired || mandate || namedReview
         const profile = reviewOnly ? 'development' : workProfile(sig, text) || (homeOnly || noDelegation || prior ? 'general' : null)
@@ -304,6 +310,8 @@ export function workStrategies (restricted = () => false, prefersMax = () => fal
         const kind = standalone && !homeOnly && !noDelegation && !reviewOnly ? placement(text, sig) : 'local'
         const parallel = standalone && !noDelegation && !sig.sensible && !['medical', 'finance', 'legal'].includes(sig.field) && (paired ? preferredReview : namedReview || independentWork(text))
         state.plan = { profile, kind, parallel, subscriptionReview: parallel && namedReview, homeOnly, noDelegation, wanted: requestedSkills(profile, text), mission: kind === 'local' ? undefined : text.trim(), complex: parallel || sig.level === 'expert' || ['development', 'creator', 'automation'].includes(profile) || text.length > 200 }
+        // A restriction removes permission to launch, never the user's route constraint.
+        if (namedReview && !parallel) state.plan.reviewBlocked = true
         if (parallel && preferredReview) state.plan.preferredReview = true
         if (reviewOnly) state.plan.reviewOnly = true
         if (parallel && paired) state.plan.splitReview = true
@@ -326,9 +334,11 @@ export function workStrategies (restricted = () => false, prefersMax = () => fal
     }
     if (Number.isSafeInteger(turn) && turn > 0) {
       // Tool results and same-turn clarifications cannot silently remove a route constraint.
-      const pinnedReview = plan.subscriptionReview || (state.limits?.turn === turn && state.limits.pinnedReview)
+      const reviewBlocked = plan.reviewBlocked || (state.limits?.turn === turn && state.limits.reviewBlocked)
+      if (reviewBlocked) plan.reviewBlocked = true
+      const pinnedReview = reviewBlocked || plan.subscriptionReview || (state.limits?.turn === turn && state.limits.pinnedReview)
       const preferredReview = plan.preferredReview || (state.limits?.turn === turn && state.limits.preferredReview)
-      state.limits = plan.homeOnly || plan.noDelegation || pinnedReview ? { turn, homeOnly: plan.homeOnly, noDelegation: plan.noDelegation, pinnedReview, preferredReview } : null
+      state.limits = plan.homeOnly || plan.noDelegation || pinnedReview ? { turn, homeOnly: plan.homeOnly, noDelegation: plan.noDelegation, pinnedReview, preferredReview, reviewBlocked } : null
       state.pending = turn
       state.signal = signal
     }
@@ -383,13 +393,15 @@ export function workStrategies (restricted = () => false, prefersMax = () => fal
     if (!availableNames(agent, state.declared).has('cloud_computer_task')) return 'local'
     return candidate(plan, mode)
   }
+  const reviewRefusal = 'Current review restrictions prevent delegation. Do not dispatch.'
   const checkMax = async (agent, state, limits, args, signal) => {
     const unavailable = 'The Max subscription could not be verified. Do not dispatch or substitute another route.'
     try {
       const probe = agent.ctx.bail(agent.ctx, 'kybernos/max-reviewer')
       if (typeof probe !== 'function' || await probe() !== true) return unavailable
     } catch { return unavailable }
-    if (limits.preferredReview && !preferenceAllowed()) return 'The reviewer preference changed. Do not dispatch.'
+    if (reviewRestricted()) return reviewRefusal
+    if (limits.preferredReview && !preferenceSet()) return 'The reviewer preference changed. Do not dispatch.'
     if (signal?.aborted || state.signal?.aborted || states.get(agent) !== state || state.limits !== limits ||
         !exactReviewer(args) || !reviewAllowed(agent, availableNames(agent, state.declared))) return 'The review authorization changed. Do not dispatch.'
   }
@@ -402,10 +414,11 @@ export function workStrategies (restricted = () => false, prefersMax = () => fal
     if (typeof name !== 'string' || !(name.startsWith('subagent_') || ['subagent', 'workflow', 'cloud_computer_task', 'send_message'].includes(name))) return
     if (limits?.noDelegation) return 'The user prohibited delegation. Continue without a subagent.'
     if (limits?.pinnedReview) {
+      if (limits.reviewBlocked || reviewRestricted()) return reviewRefusal
       // A matching request still goes through native child authorization. Never grant a route here.
       if (name !== 'subagent' || !exactReviewer(args)) return 'The requested review requires the exact subscription route. Do not substitute a worker or API.'
       if (!reviewAllowed(agent, availableNames(agent, state.declared))) return 'The requested reviewer route cannot be verified. Do not dispatch.'
-      if (limits.preferredReview && !preferenceAllowed()) return 'The reviewer preference changed. Do not dispatch.'
+      if (limits.preferredReview && !preferenceSet()) return 'The reviewer preference changed. Do not dispatch.'
       return checkMax(agent, state, limits, args, signal)
     }
   }

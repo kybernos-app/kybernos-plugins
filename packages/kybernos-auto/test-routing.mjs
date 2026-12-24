@@ -545,10 +545,29 @@ console.log('work strategy independent from model selection')
   t.selectionPolicy = lead.selectionPolicy
   maxCheck = async () => true
   check('exact route still needs downstream authorization', await launch(reviewRoute, async () => refusal) === refusal && (await launch(reviewRoute)).kind === 'passed')
+  w.reg.routingPrivateAll = true
+  check('a fresh prompt does not advertise a newly restricted route', t.prompt().includes('Do not dispatch') && !t.prompt().includes('Orchestrator:'))
+  check('privacy enabled after named planning prevents review', (await launch(reviewRoute)).kind === 'deny')
+  delete w.reg.routingPrivateAll
+  maxCheck = async () => { w.reg.routingPrivateAll = true; return true }
+  check('privacy enabled during named subscription probe prevents review', (await launch(reviewRoute)).kind === 'deny')
+  delete w.reg.routingPrivateAll
   t.ctx.bail = previousBail
   check('review discovery and interrupt remain available', (await attempt('list_subagent_models')).kind === 'passed' && (await attempt('interrupt_agent')).kind === 'passed')
   await w.chat.onPreStep({ agent: t, messages: [], turn: serial, step: 2, modelSelection: t.sel }, async () => ({ kind: 'enter', messages: [] }))
   check('tool results cannot release the named route', (await launch({})).kind === 'deny')
+  w.reg.routingPrivateAll = true
+  const restrictedReview = await enter(namedReview, 'local')
+  delete w.reg.routingPrivateAll
+  check('restricted review retains a dispatch veto after privacy is relaxed', restrictedReview.includes('Do not dispatch') && (await launch({})).kind === 'deny')
+  for (const name of ['workflow', 'subagent_fork', 'send_message', 'cloud_computer_task']) check('restricted review also blocks ' + name, (await attempt(name)).kind === 'deny')
+  {
+    const messages = [{ ...msg(namedReview), id: 'repeat-review', source: { kind: 'user' } }]
+    await w.chat.onPreStep({ agent: t, messages, turn: serial, step: 3, modelSelection: t.sel }, async () => ({ kind: 'enter', messages }))
+    const hint = t.prompt()
+    check('a same-turn repeat must not advertise a blocked reviewer', hint.includes('Do not dispatch') && !hint.includes('Orchestrator:') && (await launch(reviewRoute)).kind === 'deny')
+  }
+  await enter(namedReview, 'local')
   t.visible.pop()
   check('discovery revocation blocks the named route', (await launch(reviewRoute)).kind === 'deny')
   await enter(light, 'local')

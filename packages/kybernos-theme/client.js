@@ -2597,6 +2597,7 @@ window.__ModuleLoader__.load({
         'Error: The requested review requires the exact subscription route. Do not substitute a worker or API.',
         'Error: The requested reviewer route cannot be verified. Do not dispatch.',
         'Error: The reviewer preference changed. Do not dispatch.',
+        'Error: Current review restrictions prevent delegation. Do not dispatch.',
         'Error: The Max subscription could not be verified. Do not dispatch or substitute another route.',
         'Error: The review authorization changed. Do not dispatch.'
       ])
