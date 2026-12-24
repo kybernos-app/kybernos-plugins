@@ -6,7 +6,7 @@
 //
 // Failures a caller can cause come back as `{ ok: false, code, message, errors? }` (the core's shape); only a broken environment throws.
 // A link written through `create` or `update` must point at a record that exists and is not deleted (`invalid`, code `link`); an operation replayed with `apply` is not
-// judged, because another device's operations can arrive before the record they point at. A deleted record keeps the links that point at it (a restore brings them back).
+// judged, because another device's operations can arrive before the record they point at. The rules of a shipped module (`MODULE_RULES`) are asked the same way. A deleted record keeps the links that point at it (a restore brings them back).
 // An attachment is stored with `attach(bytes, { name, type }, cap)` (the cap of the field, at most the core's) and the record then holds `{ name, size, type, hash }`; `gc()` removes
 // the files no record holds (deleted records still hold theirs) once they are older than `GC_GRACE_MS`, and storing the same bytes again renews a file's age.
 // An object, or the whole db, is put away before it can go: `archiveObject`/`restoreObject` and `archive`/`unarchive` hide it and refuse every write until it is restored;
@@ -25,6 +25,10 @@ import { APPLICATION_ID, BASE_DDL, FORMAT, SIGNS_DDL, SIGN_COLUMNS, addColumnSql
 import { UNIQUE_KEY, brokenTotal, dropIndexSql, indexesSql, totalLinks, totalOf, totalSql } from './totals.mjs'
 import { BUSY_MS, enterWal, sqliteOf } from './sqlite.mjs'
 import { makeUlid } from './ulid.mjs'
+import { PROJECT_RULES } from '../modules/project-rules.mjs'
+
+/** The rules shipped modules put on the fields of their own tables: `{ module, source, versions, object, fields: { key: (value) => null | { code, message } } }`. */
+const MODULE_RULES = [PROJECT_RULES]
 
 /** How long a file that no record holds is kept before the garbage collector may take it. */
 export const GC_GRACE_MS = 7 * 24 * 60 * 60 * 1000
@@ -217,6 +221,18 @@ function makeDb (handle, file, ports) {
     prepare(`SELECT 1 AS x FROM ${q(tableName(o.key))} WHERE ${UNIQUE_KEY(q(f.key))} = ${UNIQUE_KEY('?')} AND deleted_at IS NULL AND id IS NOT ? LIMIT 1`).get(value, id) !== undefined))
   const unlinked = (obj, set) => (obj.log !== true ? [] : totalLinks(catalog().objects, obj).filter((k) => !set[k]).map((k) => ({ path: k, code: 'required', message: 'a line says what it is about' })))
 
+  /** The values about to be written that are broken by a module: a rule of the shipped module that made this table. The list of modules is read only once a value breaks a rule. */
+  const brokenRules = (obj, set) => MODULE_RULES.filter((rule) => rule.object === obj.key).flatMap((rule) => {
+    const errors = []
+    for (const [key, check] of Object.entries(rule.fields)) {
+      const wrong = set[key] === undefined || set[key] === null ? null : check(set[key])
+      if (wrong !== null) errors.push({ path: key, ...wrong })
+    }
+    if (errors.length === 0) return errors
+    const owned = modules().some((m) => m.id === rule.module && m.source === rule.source && m.state === 'active' && rule.versions.includes(m.version) && (m.objects || []).includes(rule.object))
+    return owned ? errors : []
+  })
+
   const create = (objectKey, values, by, sign) => write(() => {
     const obj = objOf(objectKey)
     if (!obj) return refuse('unknown-object', 'no such object')
@@ -224,7 +240,7 @@ function makeDb (handle, file, ports) {
     const { t, at } = stamp()
     const built = buildCreate(obj, values, { id: nextId(t), record: nextId(t), by, at })
     if (!built.ok) return invalid(built.errors)
-    const broken = [...against(obj, built.op.set, null), ...unlinked(obj, built.op.set), ...brokenLinks(obj, built.op.set, null)]
+    const broken = [...against(obj, built.op.set, null), ...unlinked(obj, built.op.set), ...brokenLinks(obj, built.op.set, null), ...brokenRules(obj, built.op.set)]
     return broken.length ? invalid(broken) : apply(built.op, sign)
   })
 
@@ -241,7 +257,7 @@ function makeDb (handle, file, ports) {
     if (built.op === null) return { ok: true, record: before, applied: false }
     // emptying a total is typing it too
     const typed = Object.fromEntries(Object.entries(built.op.set).map(([k, v]) => [k, v === null && obj.fields.some((f) => f.key === k && f.total !== undefined) ? 0 : v]))
-    const broken = [...against(obj, typed, id), ...brokenLinks(obj, built.op.set, before)]
+    const broken = [...against(obj, typed, id), ...brokenLinks(obj, built.op.set, before), ...brokenRules(obj, built.op.set)]
     return broken.length ? invalid(broken) : apply(built.op, sign)
   })
 

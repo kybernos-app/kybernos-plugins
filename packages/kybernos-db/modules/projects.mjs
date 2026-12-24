@@ -5,6 +5,7 @@
 // contact: only the core's contact table is read. Reads never create a base; a published app's mirror is read only and the hosted copy owns its writes.
 //
 // A budget is a plain number beside its own currency code, because a money field of the store has one currency for every record: an empty currency stays empty, none is assumed.
+// The limits of the progress and the currency (project-rules.mjs) are asked by the store on every create and update, so a page, the agent and this door get the same refusal.
 // A base with an older version of the module is upgraded by `link` only (projects-upgrade.mjs), never by a read or by the write of a project.
 
 import { readFileSync } from 'node:fs'
@@ -71,19 +72,6 @@ export function projectsDoor (service, options = {}) {
     if (!isPlain(values) || values.customer === undefined || values.customer === null) return null
     return contactIn(db, values.customer) === null ? { code: 'missing_contact', message: 'the customer is not a live contact of this business base' } : null
   }
-
-  /** What the store's types cannot say: a progress is 0 to 100, a currency an ISO 4217 style code. Only on an up-to-date module: before, fields with these names are the person's own. */
-  const badFigures = (db, values) => {
-    if (!isPlain(values)) return null
-    const { progress, currency } = values
-    const range = typeof progress === 'number' && !(progress >= 0 && progress <= 100)
-    const code = typeof currency === 'string' && currency !== '' && !/^[A-Z]{3}$/.test(currency)
-    if (!range && !code) return null
-    const entry = db.modules().find((m) => m.id === PROJECTS_MODULE)
-    if (entry === undefined || entry.version !== projectsManifest().version) return null
-    return { code: 'invalid', message: range ? 'progress: a number from 0 to 100' : 'currency: a code of three capital letters, like EUR' }
-  }
-  const badValues = (db, values) => badCustomer(db, values) || badFigures(db, values)
 
   const write = (fn) => {
     const b = linked()
@@ -165,14 +153,14 @@ export function projectsDoor (service, options = {}) {
     /** A new project: `{ ok, db, record }`. Its customer, when given, must be a live contact of this base (`missing_contact`). */
     create (values, by = 'projects') {
       return write((db) => {
-        const bad = badValues(db, values)
+        const bad = badCustomer(db, values)
         return bad === null ? db.create(PROJECT, values, by) : bad
       })
     },
     /** Changes a project's fields; a customer given must be a live contact of this base. */
     update (id, values, by = 'projects') {
       return write((db) => {
-        const bad = badValues(db, values)
+        const bad = badCustomer(db, values)
         return bad === null ? db.update(PROJECT, id, values, by) : bad
       })
     },

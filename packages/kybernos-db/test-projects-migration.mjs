@@ -94,6 +94,16 @@ test('Projects: a failed backup or a failed second field leaves no partial chang
   assert.equal(version(db), '1.1.0')
 })
 
+test('Projects: custom fields on a legacy project keep their own semantics', t => {
+  const { db, door } = legacy(t)
+  check(db.addField('project', { key: 'progress', type: 'number', label: 'Distance' }, 'test'))
+  check(db.addField('project', { key: 'currency', type: 'text', label: 'Unit' }, 'test'))
+  const row = check(door.create({ title: 'Legacy', progress: 230, currency: 'points' })).record
+  assert.equal(door.link().error, 'field_collision')
+  assert.equal(version(db), '1.0.0')
+  assert.deepEqual(check(door.get(row.id)).record, row)
+})
+
 test('Projects: an archived legacy module cannot report success with an outdated schema', t => {
   const { db, door } = legacy(t)
   check(setModuleState({ db, id: 'projects', on: false }))
