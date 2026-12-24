@@ -10,7 +10,7 @@ Make Kaby's Decision Model turn each request into an executable plan, with Auto 
 
 Use the existing Thinking label to distinguish plans from verified actions, without adding UI or disclosing private reasoning. Create or reuse the native Timeline for multi-step work and keep each task linked to its executor, worktree, revision, evidence and blockers. Delegate complex reviews to Opus 5.6 via Claude Max within the user's authorization.
 
-**Next checkpoint:** validate the Thinking changes from `60852ebb` and `9a2ddc2d` in an isolated live conversation before integration.
+**Next checkpoint:** verify native Goal creation and revision and Timeline updates in a resumed Code conversation, then verify Thinking (`60852ebb`, `9a2ddc2d`) in an isolated live conversation.
 
 **Completion rule:** close only after all four gates below have evidence. Include a real delegated task, an authorized skill invocation, a manual override, a denied action with no side effect, and a Timeline update. Record simulated results separately; a missing authorization or an unverified execution path remains open.
 
@@ -28,7 +28,19 @@ Use the existing Thinking label to distinguish plans from verified actions, with
 
 `feat/decision-tools` at `eea0fbd4`. Tool and skill hints respect admitted capabilities. The previous regression run covered 1,029 test files with no red and 32 skip categories. This does not cover the new Thinking changes.
 
-## Active worktree
+## Active worktrees
+
+### 🛰️ Claude Code — 3 permission invariants reviewed · Opus 5.6 via Claude Max
+
+Separate opt-ins, preserve external restrictions and test reversal. Creation differs from the review suggestion: the explicit Goal opt-in includes mounted creation to meet the requested scope, never by default. The native direct-human and revision checks remain authoritative.
+
+### 🧭 Lead — 30 profile checks passed and 2 native Goal revisions verified · decision-progress
+
+`.local/decision-progress` on `feat/decision-progress`, `570ee77a`. Root Code chats only: separate standalone requests for Goal and Timeline, in French or English. No grant on automatic continuation. Disabling restores the current load's baseline. Creation is not restored from the header.
+
+Detached DSH Session, Cordis, native GoalService and Timeline tools, test agent and temporary event journal: create, edit, read back the same ID; rejected stale revision and automatic edit with only two Goal writes. Repeated tree start with same call ID yielded one tree. Two tasks saved, one updated with revision evidence and worktree preserved; pull returned one done and one pending. This is not the owner's Timeline. Live conversation acceptance is still open.
+
+Repository guard: 0 errors, 61 warnings. Lifecycle: 160 assertions; package: 112. Full regression pending.
 
 ### 🛰️ Claude Code — 2 Thinking reviews · Opus 5.6 via Claude Max
 
