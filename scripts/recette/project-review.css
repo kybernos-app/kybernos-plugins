@@ -1,0 +1,396 @@
+/* The budget review page: the tokens of the stock count page (stock-count.css), repeated here since its host serves this one style sheet. */
+
+:root {
+  color-scheme: light dark;
+  --paper: #fff;
+  --ink: #0f1115;
+  --mut: #61666b;
+  --blue: color-mix(in srgb, #4176e6 78%, var(--ink));
+  --green: color-mix(in srgb, #22c55e 58%, var(--ink));
+  --gold: color-mix(in srgb, #f59e0b 56%, var(--ink));
+  --red: color-mix(in srgb, #ec1313 75%, var(--ink));
+  --line: color-mix(in srgb, var(--ink) 12%, transparent);
+  --soft: color-mix(in srgb, var(--ink) 4%, var(--paper));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #151517;
+    --ink: #f9fafb;
+    --mut: #adb2b8;
+    --blue: color-mix(in srgb, #679efe 78%, var(--ink));
+    --green: color-mix(in srgb, #22c55e 64%, var(--ink));
+    --gold: color-mix(in srgb, #f59e0b 66%, var(--ink));
+    --red: color-mix(in srgb, #f25a5a 75%, var(--ink));
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+h1,
+h2,
+p,
+dl,
+dd {
+  min-width: 0;
+  margin: 0;
+}
+
+button,
+input {
+  color: inherit;
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* they take the focus so that a screen reader starts there, not to be used */
+#title:focus,
+#status:focus {
+  outline: none;
+}
+
+b,
+h1,
+h2 {
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--mut);
+  font-size: 13px;
+}
+
+.figure,
+.figures dd,
+.number {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Header ── */
+header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+h1 {
+  font-size: 17px;
+  letter-spacing: -0.3px;
+}
+
+#sandbox {
+  grid-column: 1 / -1;
+  color: var(--gold);
+  font-size: 13px;
+}
+
+/* ── Buttons ── */
+.plain {
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--soft);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.plain:hover:enabled {
+  background: var(--line);
+}
+
+.primary,
+.primary:hover:enabled {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+#stop {
+  color: var(--red);
+}
+
+:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+#actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#actions:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+/* ── Main ── */
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 16px 18px 40px;
+}
+
+#progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+}
+
+#progress dd {
+  font-weight: 600;
+}
+
+#side,
+#panel,
+#measure {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+#panel {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+/* a quick answer shows no waiting, a slow one does */
+#panel[aria-busy='true'] {
+  opacity: 0.6;
+  transition: opacity 0.15s 0.3s;
+}
+
+h2 {
+  font-size: 16px;
+  letter-spacing: -0.3px;
+  scroll-margin: 28px;
+}
+
+#reread {
+  justify-self: start;
+}
+
+dl:empty {
+  display: none;
+}
+
+dt {
+  color: var(--mut);
+  font-size: 13px;
+}
+
+#about {
+  display: grid;
+  gap: 8px;
+}
+
+#about dt {
+  color: var(--ink);
+  font-weight: 550;
+}
+
+#about dd {
+  color: var(--mut);
+  font-size: 13px;
+}
+
+.figures {
+  padding: 4px 12px;
+  border-radius: 10px;
+  background: var(--soft);
+}
+
+.figures > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 16px;
+  padding: 4px 0;
+}
+
+.figures dd {
+  margin-left: auto;
+  font-weight: 550;
+  text-align: right;
+}
+
+/* ── Tables ── */
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+caption {
+  padding-bottom: 6px;
+  font-weight: 600;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 8px 10px 8px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: baseline;
+}
+
+th:last-child,
+td:last-child {
+  padding-right: 0;
+}
+
+thead th {
+  color: var(--mut);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+tbody th {
+  font-weight: 550;
+}
+
+.number,
+.health {
+  white-space: nowrap;
+}
+
+.number {
+  text-align: right;
+}
+
+/* the arrow is for the eye only, aria-sort says it */
+[aria-sort='descending']::after {
+  content: ' ↓' / '';
+}
+
+.health::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--tone);
+  vertical-align: 1px;
+}
+
+/* ── Notices ── */
+.notice {
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--tone);
+  border-radius: 10px;
+  background: var(--soft);
+  font-size: 13px;
+}
+
+.notice b {
+  color: var(--tone);
+}
+
+.tone-green {
+  --tone: var(--green);
+}
+
+.tone-gold {
+  --tone: var(--gold);
+}
+
+.tone-red {
+  --tone: var(--red);
+}
+
+.tone-mut {
+  --tone: var(--mut);
+}
+
+.agree {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 4px 0;
+  cursor: pointer;
+}
+
+.agree input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--blue);
+}
+
+@media (min-width: 800px) {
+  main {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px 28px;
+  }
+
+  #progress {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  header {
+    padding: 9px 12px;
+  }
+
+  main {
+    padding: 12px 12px 32px;
+  }
+
+  #panel {
+    padding: 12px;
+  }
+
+  .plain {
+    min-height: 44px;
+  }
+
+  .agree {
+    padding: 10px 0;
+  }
+
+  #actions .plain {
+    flex: 1 1 auto;
+  }
+
+  #reread {
+    justify-self: stretch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #panel {
+    transition: none !important;
+  }
+}

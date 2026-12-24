@@ -13,7 +13,7 @@ export const refuse = error => ({ ok: false, error })
 export const ok = result => { if (!result.ok) throw new Error('Fixture initialization failed'); return result }
 
 export async function businessLab (page, setup) {
-  if (!['rule-editor', 'stock-count'].includes(page)) throw new Error('Unknown fixture')
+  if (!['rule-editor', 'stock-count', 'project-review'].includes(page)) throw new Error('Unknown fixture')
   const files = new Map([['/', ['html', 'text/html']], [`/${page}.css`, ['css', 'text/css']], [`/${page}.mjs`, ['mjs', 'text/javascript']]])
   const parent = realpathSync(tmpdir())
   const root = mkdtempSync(join(parent, 'kb-' + page + '-'))
@@ -32,7 +32,7 @@ export async function businessLab (page, setup) {
   try {
     const id = ok(projectsDoor(service).link({ lang: 'fr' })).db
     const db = ok(service.byId(id)).db
-    const { get, post, run, controls } = setup({ service, db, id, active: () => active })
+    const { get, post, run, controls, onRevoke } = setup({ service, db, id, active: () => active })
     server = createServer(async (req, res) => {
       const reply = (code, data, type = 'application/json') => {
         res.writeHead(code, { 'content-type': type + '; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'cross-origin-resource-policy': 'same-origin', 'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; frame-ancestors 'none'; form-action 'none'; base-uri 'none'" })
@@ -63,6 +63,6 @@ export async function businessLab (page, setup) {
     })
     server.listen(0, '127.0.0.1'); await once(server, 'listening')
     origin = 'http://127.0.0.1:' + server.address().port
-    return { ...controls, origin, session, close, db, revoke () { active = false } }
+    return { ...controls, origin, session, close, db, revoke () { active = false; onRevoke?.() } }
   } catch (error) { await close(); throw error }
 }
