@@ -1,0 +1,31 @@
+# Project read boundary (opt-in host integration)
+
+This is not a switch for sharing the local Tables server. Its existing routes are owner routes. A host must provide a **separate, isolated** registrar, with no route to the owner listener, its credentials or its other services. An object identity check rejects the same registrar but cannot prove network isolation. Do not mount this on a second wrapper around the same listener. Do not expose it to the demo iframe.
+
+## Host contract
+
+`apply(ctx, { projectRead: { server, db, file } })` expects the usual web server and lifecycle hooks to be present at startup. `server.register({kind, path, handler})` must return a disposal function. The only route on the injected registrar is `GET /kybernos-db/projects`, without query parameters. No default registrar, database or policy is selected. This plugin does not create a listener, issue credentials, provision grants or modify an existing profile.
+
+The host must require a valid browser session and pass Gate's signed person identity. An unknown identity, a session alone or a workspace role is not a grant. The application policy is independent of Cloud membership. A Cloud removal does **not** update this policy: the administering service must explicitly revoke access. Do not use this as an active-member check for assignments.
+
+## Application policy
+
+`db` is the exact business database ULID. `file` is an absolute normalized path in a trusted directory outside the application home. Example with invented values:
+
+```json
+{
+  "version": 1,
+  "db": "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+  "grants": [
+    {"id":"tester-001","kind":"member","role":"reader","status":"active"}
+  ]
+}
+```
+
+A member role must match an existing database profile to read records. `person` with `owner` grants all supported Project fields and should not be inferred. Set `status` to `revoked` or remove the entry to deny the next request. Use atomic replacement. Limit: 64 KiB, unique IDs, literal ASCII keys and values, no extra properties. Missing, invalid or ambiguous policy denies all access. An unavailable or archived base is not initialized. A published mirror may be stale.
+
+The file must be a regular, single-link, process-owned file with mode 0400 or 0600. The direct parent must belong to the process user or root and not be group/world writable. The administrator must protect all ancestor directories, ACLs and the process account from untrusted writers, including agents. Mode checks cannot establish that isolation. On platforms without the required Unix checks, access stays closed.
+
+## Verification
+
+Run `node --test packages/kybernos-db/test-project-{read,grants}.mjs` from the repository root in Bash. This uses synthetic identities, temporary homes, a test listener and disposable SQLite databases. It does not validate production Gate deployment, network isolation or an end-user UI.

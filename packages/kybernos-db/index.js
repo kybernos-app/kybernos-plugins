@@ -18,7 +18,7 @@
 // makes one through (instantiate.mjs): nothing is read or written until a template is installed.
 import { homedir } from 'node:os'
 import { rmSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { makeApi } from './api.mjs'
 import { SECTION_NAME, SECTION_ORDER, renderBlock } from './agent/context.mjs'
@@ -37,7 +37,9 @@ import { installTemplateModule, migrateTemplateApps, pathsOf } from './modules/h
 import { contactsDoor } from './modules/contacts.mjs'
 import { makeSharing } from './share/service.mjs'
 import { pagePerson } from './page-person.mjs'
-import { mountRoutes } from './routes.mjs'
+import { mountRoutes, projectReadHandler, ROUTE } from './routes.mjs'
+import { projectGrants } from './modules/project-grants.mjs'
+import { isUlid } from './core/index.mjs'
 import { seedSkills } from './seed-skills.mjs'
 import { cloudHosting } from './remote/cloud-hosting.mjs'
 import { envHosting, unavailableHosting } from './remote/hosting.mjs'
@@ -314,6 +316,23 @@ export function apply (ctx, options = {}) {
     // The routes of the Tables page (routes.mjs): every data route needs DSH's signed session.
     const remote = publisher === null ? undefined : { info: (id) => publisher.info(id), hosting: () => publisher.hostingState() }
     const api = makeApi({ service, ports: { markers: () => readMarkers(join(dirname(dbsDir(home)), MARKER_FILE)), remote, ...options.toolPorts } })
+    // The usual Tables listener serves owner routes. Never offer it as a
+    // member gateway. Only a trusted host can inject a separate registrar,
+    // an explicit database and its administrator-managed policy file.
+    try {
+      const { server, db, file } = options.projectRead || {}
+      const ownerServer = ctx.get('webServer')
+      if (ownerServer && server && server !== ownerServer && typeof server.register === 'function' && typeof ctx.effect === 'function' && isUlid(db) && typeof file === 'string' && isAbsolute(file)) {
+        const lookup = projectGrants({ file, db, home })
+        let enabled = false
+        const handler = projectReadHandler({ service, api, db, lookupGrant: request => enabled ? lookup(request) : null })
+        const off = server.register({ kind: 'exact', path: ROUTE + 'projects', handler })
+        if (typeof off === 'function') {
+          retraits.push(() => { enabled = false; off() })
+          enabled = true
+        }
+      }
+    } catch { say('project reads not mounted') }
     // A dashboard shared as a snapshot (share/): it reads the same two routes the Dashboards page reads, through this door, and publishes through `options.snapshots` when the account gives one.
     const share = makeSharing({ api, dashboardsDir: join(home, 'kybernos', 'dashboards', 'files'), sharesDir: join(home, 'kybernos', 'shares'), snapshots: options.snapshots })
     // Live orders (live/): a shop writes into a table by API with no model in the way, the page hears every change at once, and an order that ships calls the shop back.
