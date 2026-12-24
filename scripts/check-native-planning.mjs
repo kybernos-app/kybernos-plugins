@@ -3,9 +3,11 @@
 // Local fixtures replace the agent, historic header, unrelated tools, model calls and persistence.
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
+import { basename, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { CORE_TOOLS, PROFILE_TOOLS, mountToolProfiles, profileNote } from '../packages/kybernos-plugin/tool-profiles.mjs'
 import { createChatRouting } from '../packages/kybernos-auto/chat.mjs'
+import { mountRouting } from '../packages/kybernos-auto/index.js'
 import { claudeTurn } from '../packages/kybernos-models/claude-tools.mjs'
 
 assert.ok(process.argv[2], 'Pass the DSH installation directory')
@@ -83,11 +85,13 @@ assert.deepEqual(ordinary.filter(n => !names().includes(n)), ['todo_write'])
 assert.deepEqual(names().filter(n => [...planning, 'create_deck', 'cua'].includes(n)), [])
 const signal = new AbortController().signal
 const chat = createChatRouting({ reglagesBruts: () => ({ routingAuto: false, routingDecider: 'rules' }), decisions: () => ({}) })
-ctx.systemPrompt.context(chat.workContext)
+mountRouting(ctx, chat)
+const dispatchAgent = load('@deepseek-ai/dsh-agent').agentEvents(agent.ctx, agent)
 ctx.systemPrompt.context({ name: 'fixture:large', order: 10, text: () => 'x'.repeat(21000) })
 let turn = 0
 async function start (text, source = { kind: 'user' }) {
   if (turn) session.append('turn/end', { turn })
+  assert.equal(chat.workStatus(agent.id), null)
   session.append('turn/start', { turn: ++turn })
   const message = { role: 'user', id: 'input-' + turn, source, content: [{ type: 'text', text }] }
   ctx.emit('agent/inbox/claimed', { agent, turn, message })
@@ -95,7 +99,8 @@ async function start (text, source = { kind: 'user' }) {
   const args = { scope: agent, agent, toolStep: capture() }
   const assembly = await agent.ctx.systemPrompt.assemble(args)
   const messages = [message]
-  await chat.onPreStep({ agent, messages, turn, step: 1, signal }, async () => ({ kind: 'enter', messages }))
+  const decision = await dispatchAgent.waterfall('agent/pre-step', { messages, turn, step: 1, signal }, async () => ({ kind: 'enter', messages }))
+  assert.equal(decision.kind, 'enter')
   const sections = renderContextSections(agent.ctx.systemPrompt.refreshContext(assembly, { scope: agent, agent, signal }))
   const advice = sections.find(s => s.name === chat.workContext.name)?.text ?? ''
   if (advice && source.kind === 'user') {
@@ -139,7 +144,14 @@ await start('Active les outils Goal')
 assert.ok(names().includes('create_goal') && !names().includes('timeline_tree'))
 await start('Enable Timeline Tools')
 assert.ok(planning.every(n => names().includes(n)) && !names().includes('create_deck'))
-const advice = await start('Build an app with a database, test it and create a Goal and Timeline for the work.')
+const advice = await start('Build an app with a database, test it and create a Goal and Timeline for the work. Home only. Do not delegate.')
+assert.deepEqual(chat.workStatus(agent.id), { turn, profile: 'development', location: 'local', state: 'planned' })
+for (const name of ['computer_exec', 'computer_read', 'computer_write', 'subagent', 'subagent_fork']) {
+  assert.ok(names().includes(name), name)
+  const refused = await dispatch(name)
+  assert.equal(refused.isError, true)
+  assert.match(JSON.stringify(refused), name.startsWith('computer_') ? /requested Home only/ : /prohibited delegation/)
+}
 assert.match(advice, /Timeline.*executor.*worktree.*timeline_read.*timeline_pull/)
 assert.match(advice, /Check the existing Goal/)
 assert.ok((await dispatch('create_goal', { objective: 'Forbidden' }, old)).isError)
@@ -156,10 +168,16 @@ const revised = (await call('get_goal')).goal
 assert.equal(revised.id, goal.id); assert.equal(revised.revision, 2); assert.equal(revised.objective, edit.objective)
 const tree = { action: 'start', title: 'Routing verification' }
 for (let i = 0; i < 2; i++) await call('timeline_tree', tree, capture(), 'same-call')
-await call('timeline_tasks', { tasks: [{ id: 'proof', title: 'Check native dispatch', description: 'Lead / decision-resume' }, { id: 'live', title: 'Check live chat' }] })
+const worktree = basename(fileURLToPath(new URL('../', import.meta.url)))
+const description = `Lead / ${worktree} / Goal ${revised.id} / revision ${revised.revision}`
+await call('timeline_tasks', { tasks: [{ id: 'proof', title: 'Check native dispatch', status: 'active', description }, { id: 'live', title: 'Check live chat' }] })
+const active = JSON.parse((await call('timeline_read')).content)
+assert.equal(active.tree.tasks[0].status, 'active')
+assert.equal(active.tree.tasks[0].description, description)
 await call('timeline_tasks', { tasks: [{ id: 'proof', status: 'done', note: 'Goal revision 2 verified' }] })
 const snapshot = JSON.parse((await call('timeline_read')).content)
-assert.equal(snapshot.trees.length, 1); assert.equal(snapshot.tree.tasks[0].description, 'Lead / decision-resume')
+assert.equal(snapshot.trees.length, 1); assert.equal(snapshot.tree.tasks[0].description, description)
+assert.equal(snapshot.tree.id, active.tree.id); assert.equal(snapshot.tree.tasks[0].status, 'done')
 assert.match(snapshot.tree.tasks[0].note, /revision 2/)
 const pull = JSON.parse((await call('timeline_pull')).content)
 assert.equal(pull.counts.done, 1); assert.deepEqual(pull.tasks.map(t => t.id), ['live'])
