@@ -1,0 +1,3706 @@
+<style>
+  :root {
+    --dsw-font-family:
+      -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+      'Helvetica Neue', Helvetica, Arial, sans-serif;
+    --ds-font-family-code:
+      'SF Mono', 'JetBrains Mono', 'Fira Code', Consolas, 'Liberation Mono', Menlo, Courier, 'PingFang SC',
+      'Microsoft YaHei';
+    --ds-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+    --ds-transition-duration: 0.2s;
+    --ds-transition-duration-fast: 0.1s;
+    --ds-transition-duration-slow: 0.3s;
+  }
+  body {
+    --dsw-static-amber-100: #fef5e7;
+    --dsw-static-amber-400: #f7ad31;
+    --dsw-static-amber-500: #f59e0b;
+    --dsw-static-amber-600: #dd8629;
+    --dsw-static-amber-900: #27241f;
+    --dsw-static-blue-100: #dbeafe;
+    --dsw-static-blue-300: #93c5fd;
+    --dsw-static-blue-400: #60a5fa;
+    --dsw-static-blue-450: #4d93f8;
+    --dsw-static-blue-500: #3b82f6;
+    --dsw-static-blue-50: #eff6ff;
+    --dsw-static-blue-50p: #eaf3ff;
+    --dsw-static-blue-600: #2563eb;
+    --dsw-static-blue-75: #e5f0ff;
+    --dsw-static-blue-800: #1e40af;
+    --dsw-static-blue-900: #0e3074;
+    --dsw-static-blue-950: #172554;
+    --dsw-static-deepseek-100: #e4edfd;
+    --dsw-static-deepseek-200: #d3e2ff;
+    --dsw-static-deepseek-300: #b7c8fe;
+    --dsw-static-deepseek-400: #679efe;
+    --dsw-static-deepseek-450: #5686fe;
+    --dsw-static-deepseek-500: #4176e6;
+    --dsw-static-deepseek-50: #edf3fe;
+    --dsw-static-deepseek-600: #4868b2;
+    --dsw-static-deepseek-700-delete: #2f4c8f;
+    --dsw-static-deepseek-800: #34415b;
+    --dsw-static-deepseek-900: #283142;
+    --dsw-static-green-100: #e6faed;
+    --dsw-static-green-400: #4ed17e;
+    --dsw-static-green-500: #22c55e;
+    --dsw-static-green-900: #233c2c;
+    --dsw-static-neutral-00: #fff;
+    --dsw-static-neutral-1000: #000;
+    --dsw-static-neutral-100: #f5f5f5;
+    --dsw-static-neutral-150: #ededed;
+    --dsw-static-neutral-200: #e5e5e5;
+    --dsw-static-neutral-250: #dcdcdc;
+    --dsw-static-neutral-300: #d4d4d4;
+    --dsw-static-neutral-400: #a2a4a6;
+    --dsw-static-neutral-500: #7f8287;
+    --dsw-static-neutral-50: #fafafa;
+    --dsw-static-neutral-550: #65676b;
+    --dsw-static-neutral-600: #545557;
+    --dsw-static-neutral-700: #3c3c3d;
+    --dsw-static-neutral-800: #292929;
+    --dsw-static-neutral-850: #212123;
+    --dsw-static-neutral-900: #0f0f0f;
+    --dsw-static-neutral-bluish-00: #fff;
+    --dsw-static-neutral-bluish-1000: #0f1115;
+    --dsw-static-neutral-bluish-100: #ebeef2;
+    --dsw-static-neutral-bluish-150: #e9ecf2;
+    --dsw-static-neutral-bluish-200: #e1e5ee;
+    --dsw-static-neutral-bluish-300: #cfd3d6;
+    --dsw-static-neutral-bluish-400: #adb2b8;
+    --dsw-static-neutral-bluish-500: #979da6;
+    --dsw-static-neutral-bluish-50: #f9fafb;
+    --dsw-static-neutral-bluish-600: #81858c;
+    --dsw-static-neutral-bluish-60: #f5f6f7;
+    --dsw-static-neutral-bluish-700: #61666b;
+    --dsw-static-neutral-bluish-750: #43454a;
+    --dsw-static-neutral-bluish-75: #f1f3f5;
+    --dsw-static-neutral-bluish-800: #353638;
+    --dsw-static-neutral-bluish-850: #2c2c2e;
+    --dsw-static-neutral-bluish-875: #232324;
+    --dsw-static-neutral-bluish-900: #1b1b1c;
+    --dsw-static-neutral-bluish-950: #151517;
+    --dsw-static-red-100: #fee2e2;
+    --dsw-static-red-400: #f25a5a;
+    --dsw-static-red-500: #ef4444;
+    --dsw-static-red-50: #fef2f2;
+    --dsw-static-red-600: #ec1313;
+    --dsw-static-red-900: #570c0c;
+  }
+  body[data-ds-dark-theme] {
+    --dsw-static-amber-100: #fef5e7;
+    --dsw-static-amber-400: #f7ad31;
+    --dsw-static-amber-500: #f59e0b;
+    --dsw-static-amber-600: #dd8629;
+    --dsw-static-amber-900: #27241f;
+    --dsw-static-blue-100: #dbeafe;
+    --dsw-static-blue-300: #93c5fd;
+    --dsw-static-blue-400: #60a5fa;
+    --dsw-static-blue-450: #4d93f8;
+    --dsw-static-blue-500: #3b82f6;
+    --dsw-static-blue-50: #eff6ff;
+    --dsw-static-blue-50p: #eaf3ff;
+    --dsw-static-blue-600: #2563eb;
+    --dsw-static-blue-75: #e5f0ff;
+    --dsw-static-blue-800: #1e40af;
+    --dsw-static-blue-900: #0e3074;
+    --dsw-static-blue-950: #172554;
+    --dsw-static-deepseek-100: #e4edfd;
+    --dsw-static-deepseek-200: #d3e2ff;
+    --dsw-static-deepseek-300: #b7c8fe;
+    --dsw-static-deepseek-400: #679efe;
+    --dsw-static-deepseek-450: #5686fe;
+    --dsw-static-deepseek-500: #4176e6;
+    --dsw-static-deepseek-50: #edf3fe;
+    --dsw-static-deepseek-600: #4868b2;
+    --dsw-static-deepseek-700-delete: #2f4c8f;
+    --dsw-static-deepseek-800: #34415b;
+    --dsw-static-deepseek-900: #283142;
+    --dsw-static-green-100: #e6faed;
+    --dsw-static-green-400: #4ed17e;
+    --dsw-static-green-500: #22c55e;
+    --dsw-static-green-900: #233c2c;
+    --dsw-static-neutral-00: #fff;
+    --dsw-static-neutral-1000: #000;
+    --dsw-static-neutral-100: #f5f5f5;
+    --dsw-static-neutral-150: #ededed;
+    --dsw-static-neutral-200: #e5e5e5;
+    --dsw-static-neutral-250: #dcdcdc;
+    --dsw-static-neutral-300: #d4d4d4;
+    --dsw-static-neutral-400: #a2a4a6;
+    --dsw-static-neutral-500: #7f8287;
+    --dsw-static-neutral-50: #fafafa;
+    --dsw-static-neutral-550: #65676b;
+    --dsw-static-neutral-600: #545557;
+    --dsw-static-neutral-700: #3c3c3d;
+    --dsw-static-neutral-800: #292929;
+    --dsw-static-neutral-850: #212123;
+    --dsw-static-neutral-900: #0f0f0f;
+    --dsw-static-neutral-bluish-00: #fff;
+    --dsw-static-neutral-bluish-1000: #0f1115;
+    --dsw-static-neutral-bluish-100: #ebeef2;
+    --dsw-static-neutral-bluish-150: #e9ecf2;
+    --dsw-static-neutral-bluish-200: #e1e5ee;
+    --dsw-static-neutral-bluish-300: #cfd3d6;
+    --dsw-static-neutral-bluish-400: #adb2b8;
+    --dsw-static-neutral-bluish-500: #979da6;
+    --dsw-static-neutral-bluish-50: #f9fafb;
+    --dsw-static-neutral-bluish-600: #81858c;
+    --dsw-static-neutral-bluish-60: #f9fafb;
+    --dsw-static-neutral-bluish-700: #61666b;
+    --dsw-static-neutral-bluish-750: #43454a;
+    --dsw-static-neutral-bluish-75: #f1f3f5;
+    --dsw-static-neutral-bluish-800: #353638;
+    --dsw-static-neutral-bluish-850: #2c2c2e;
+    --dsw-static-neutral-bluish-875: #232324;
+    --dsw-static-neutral-bluish-900: #1b1b1c;
+    --dsw-static-neutral-bluish-950: #151517;
+    --dsw-static-red-100: #fee2e2;
+    --dsw-static-red-400: #f25a5a;
+    --dsw-static-red-500: #ef4444;
+    --dsw-static-red-50: #fef2f2;
+    --dsw-static-red-600: #ec1313;
+    --dsw-static-red-900: #570c0c;
+  }
+  body {
+    --dsw-alias-bg-base: var(--dsw-static-neutral-bluish-00);
+    --dsw-alias-bg-document-preview: var(--dsw-static-neutral-bluish-750);
+    --dsw-alias-label-document-preview: var(--dsw-static-neutral-bluish-200);
+    --dsw-alias-bg-layer-1: var(--dsw-static-neutral-bluish-00);
+    --dsw-alias-bg-layer-2: var(--dsw-static-neutral-bluish-00);
+    --dsw-alias-bg-layer-3: var(--dsw-static-neutral-bluish-00);
+    --dsw-alias-bg-mask-1: #0000003d;
+    --dsw-alias-bg-mask-2: #0000001f;
+    --dsw-alias-bg-mask-3: #0000007a;
+    --dsw-alias-bg-mask-photo: #000000e0;
+    --dsw-alias-bg-mask-drop: #ffffffb3;
+    --dsw-alias-bg-module-platform: var(--dsw-static-neutral-bluish-60);
+    --dsw-alias-bg-multi-select: var(--dsw-static-neutral-bluish-60);
+    --dsw-alias-bg-overlay: var(--dsw-static-neutral-bluish-150);
+    --dsw-alias-bg-skeleton: #0000000a;
+    --dsw-alias-border-inverted2: #0000;
+    --dsw-alias-border-inverted: #0000;
+    --dsw-alias-border-l1: #0000000a;
+    --dsw-alias-border-l2-darkmode-thin: #0000001a;
+    --dsw-alias-border-l2: #0000001a;
+    --dsw-alias-border-l3: #0000001f;
+    --dsw-alias-border-l4: #00000029;
+    --dsw-alias-brand-primary-invert: var(--dsw-static-neutral-bluish-1000);
+    --dsw-alias-brand-primary-new-colorprimary-new-color: #4176e6;
+    --dsw-alias-brand-primary: var(--dsw-static-neutral-bluish-1000);
+    --dsw-alias-brand-text: var(--dsw-static-neutral-bluish-1000);
+    --dsw-alias-button-contrast-fill: var(--dsw-static-neutral-bluish-700);
+    --dsw-alias-button-elevated-fill: var(--dsw-static-neutral-bluish-00);
+    --dsw-alias-button-floating-fill: var(--dsw-static-neutral-bluish-00);
+    --dsw-alias-button-floating-hover: var(--dsw-static-neutral-bluish-75);
+    --dsw-alias-button-ghost-active-border: var(--dsw-static-neutral-bluish-500);
+    --dsw-alias-button-ghost-active-fill: var(--dsw-static-neutral-bluish-100);
+    --dsw-alias-button-ghost-active-hover: var(--dsw-static-neutral-bluish-150);
+    --dsw-alias-button-info-fill: var(--dsw-static-deepseek-500);
+    --dsw-alias-button-info-hover: var(--dsw-static-deepseek-400);
+    --dsw-alias-button-primary-dimmed: var(--dsw-static-neutral-bluish-100);
+    --dsw-alias-button-primary-fill: var(--dsw-alias-brand-primary);
+    --dsw-alias-button-primary-hover: var(--dsw-static-neutral-bluish-750);
+    --dsw-alias-button-tool-bar-fill-invisible: #1f1f1f5c;
+    --dsw-alias-button-tool-bar-fill: #54555780;
+    --dsw-alias-button-tool-bar-hover: #54555799;
+    --dsw-alias-interactive-bg-active: #2631481a;
+    --dsw-alias-interactive-bg-hover-accent: #26314824;
+    --dsw-alias-interactive-bg-hover-danger: #ec13130d;
+    --dsw-alias-interactive-bg-hover-solid: var(--dsw-static-neutral-bluish-75);
+    --dsw-alias-interactive-bg-hover: #2631480f;
+    --dsw-alias-label-caption: var(--dsw-static-neutral-bluish-400);
+    --dsw-alias-label-dimmed: var(--dsw-static-neutral-bluish-200);
+    --dsw-alias-label-primary-bluish: var(--dsw-static-blue-900);
+    --dsw-alias-label-primary-dimmed: var(--dsw-static-neutral-bluish-950);
+    --dsw-alias-label-primary-foreground: var(--dsw-static-neutral-bluish-00);
+    --dsw-alias-label-primary-inverted: var(--dsw-static-neutral-bluish-00);
+    --dsw-alias-label-primary: var(--dsw-static-neutral-bluish-1000);
+    --dsw-alias-label-secondary: var(--dsw-static-neutral-bluish-700);
+    --dsw-alias-label-tertiary: var(--dsw-static-neutral-bluish-600);
+    --dsw-alias-link: var(--dsw-static-deepseek-500);
+    --dsw-alias-markdown-citation: var(--dsw-static-neutral-bluish-100);
+    --dsw-alias-markdown-code-block-banner: var(--dsw-static-neutral-bluish-50);
+    --dsw-alias-markdown-code-block: var(--dsw-static-neutral-bluish-50);
+    --dsw-alias-markdown-code-segment-selected: var(--dsw-static-neutral-bluish-00);
+    --dsw-alias-markdown-code-segment-unselected: var(--dsw-static-neutral-bluish-75);
+    --dsw-alias-markdown-inline-code: var(--dsw-static-neutral-50);
+    --dsw-alias-markdown-placeholder: var(--dsw-static-neutral-bluish-60);
+    --dsw-alias-markdown-tag: var(--dsw-static-neutral-bluish-75);
+    --dsw-alias-scrollbar-bg-l1: var(--dsw-static-neutral-200);
+    --dsw-alias-scrollbar-bg-l2: var(--dsw-static-neutral-200);
+    --dsw-alias-scrollbar-hover-l1: var(--dsw-static-neutral-300);
+    --dsw-alias-scrollbar-hover-l2: var(--dsw-static-neutral-300);
+    --dsw-alias-state-business-primary: var(--dsw-static-deepseek-500);
+    --dsw-alias-state-business-tertiary: var(--dsw-static-deepseek-100);
+    --dsw-alias-state-error-primary: var(--dsw-static-red-600);
+    --dsw-alias-state-error-secondary: var(--dsw-static-red-400);
+    --dsw-alias-state-success-primary: var(--dsw-static-green-500);
+    --dsw-alias-state-success-secondary: var(--dsw-static-green-400);
+    --dsw-alias-state-success-tertiary: var(--dsw-static-green-100);
+    --dsw-alias-state-warn-label: var(--dsw-static-amber-600);
+    --dsw-alias-state-warn-primary: var(--dsw-static-amber-500);
+    --dsw-alias-state-warn-secondary: var(--dsw-static-amber-400);
+    --dsw-alias-state-warn-tertiary: var(--dsw-static-amber-100);
+    --dsw-alias-toast-bg: var(--dsw-static-neutral-bluish-800);
+    --dsw-alias-tooltip-bg: var(--dsw-static-neutral-bluish-850);
+    --dsw-specific-bubble-highlight: var(--dsw-static-deepseek-200);
+    --dsw-specific-bubble: var(--dsw-static-deepseek-50);
+    --dsw-specific-input-major: var(--dsw-static-neutral-bluish-00);
+    --dsw-specific-login-input: var(--dsw-static-neutral-bluish-50);
+    --dsw-specific-menu: var(--dsw-alias-bg-layer-3);
+    --dsw-specific-selector: var(--dsw-static-neutral-bluish-60);
+    --dsw-specific-sidebar-fill: var(--dsw-static-neutral-bluish-50);
+    --dsw-specific-sidebar-nav-item-active-accent: var(--dsw-static-deepseek-100);
+    --dsw-specific-sidebar-nav-item-active: var(--dsw-static-neutral-bluish-100);
+    --dsw-specific-sidebar-nav-item-hover: var(--dsw-static-neutral-bluish-75);
+    --dsw-specific-tip: var(--dsw-static-neutral-bluish-60);
+    background-color: var(--dsw-alias-bg-base);
+  }
+  body[data-ds-dark-theme] {
+    --dsw-alias-bg-base: var(--dsw-static-neutral-bluish-950);
+    --dsw-alias-bg-document-preview: var(--dsw-static-neutral-bluish-950);
+    --dsw-alias-label-document-preview: var(--dsw-static-neutral-bluish-300);
+    --dsw-alias-bg-layer-1: var(--dsw-static-neutral-bluish-875);
+    --dsw-alias-bg-layer-2: var(--dsw-static-neutral-bluish-850);
+    --dsw-alias-bg-layer-3: var(--dsw-static-neutral-bluish-800);
+    --dsw-alias-bg-mask-1: #00000080;
+    --dsw-alias-bg-mask-2: #0003;
+    --dsw-alias-bg-mask-3: #0000007a;
+    --dsw-alias-bg-mask-photo: #000000e0;
+    --dsw-alias-bg-mask-drop: #272730b3;
+    --dsw-alias-bg-module-platform: var(--dsw-static-neutral-bluish-800);
+    --dsw-alias-bg-multi-select: var(--dsw-static-neutral-850);
+    --dsw-alias-bg-overlay: var(--dsw-static-neutral-bluish-700);
+    --dsw-alias-bg-skeleton: #ffffff14;
+    --dsw-alias-border-inverted2: #ffffff14;
+    --dsw-alias-border-inverted: #ffffff0f;
+    --dsw-alias-border-l1: #ffffff0f;
+    --dsw-alias-border-l2-darkmode-thin: #ffffff0f;
+    --dsw-alias-border-l2: #ffffff1f;
+    --dsw-alias-border-l3: #ffffff29;
+    --dsw-alias-border-l4: #fff3;
+    --dsw-alias-brand-primary-invert: var(--dsw-static-neutral-bluish-50);
+    --dsw-alias-brand-primary-new-colorprimary-new-color: var(--dsw-static-deepseek-450);
+    --dsw-alias-brand-primary: var(--dsw-static-neutral-bluish-50);
+    --dsw-alias-brand-text: var(--dsw-static-neutral-bluish-50);
+    --dsw-alias-button-contrast-fill: var(--dsw-static-neutral-bluish-50);
+    --dsw-alias-button-elevated-fill: var(--dsw-static-neutral-bluish-750);
+    --dsw-alias-button-floating-fill: var(--dsw-static-neutral-bluish-850);
+    --dsw-alias-button-floating-hover: var(--dsw-static-neutral-bluish-800);
+    --dsw-alias-button-ghost-active-border: var(--dsw-static-neutral-bluish-600);
+    --dsw-alias-button-ghost-active-fill: var(--dsw-static-neutral-bluish-750);
+    --dsw-alias-button-ghost-active-hover: var(--dsw-static-neutral-bluish-700);
+    --dsw-alias-button-info-fill: var(--dsw-static-deepseek-400);
+    --dsw-alias-button-info-hover: var(--dsw-static-deepseek-500);
+    --dsw-alias-button-primary-dimmed: var(--dsw-static-neutral-bluish-750);
+    --dsw-alias-button-primary-fill: var(--dsw-alias-brand-primary);
+    --dsw-alias-button-primary-hover: var(--dsw-static-neutral-bluish-100);
+    --dsw-alias-button-tool-bar-fill-invisible: #1f1f1f5c;
+    --dsw-alias-button-tool-bar-fill: #54555780;
+    --dsw-alias-button-tool-bar-hover: #54555799;
+    --dsw-alias-interactive-bg-active: #ffffff24;
+    --dsw-alias-interactive-bg-hover-accent: #ffffff3d;
+    --dsw-alias-interactive-bg-hover-danger: #f25a5a26;
+    --dsw-alias-interactive-bg-hover-solid: var(--dsw-static-neutral-bluish-800);
+    --dsw-alias-interactive-bg-hover: #ffffff14;
+    --dsw-alias-label-caption: var(--dsw-static-neutral-bluish-600);
+    --dsw-alias-label-dimmed: var(--dsw-static-neutral-bluish-750);
+    --dsw-alias-label-primary-bluish: var(--dsw-static-neutral-bluish-50);
+    --dsw-alias-label-primary-dimmed: var(--dsw-static-neutral-bluish-100);
+    --dsw-alias-label-primary-foreground: var(--dsw-static-neutral-bluish-1000);
+    --dsw-alias-label-primary-inverted: var(--dsw-static-neutral-bluish-800);
+    --dsw-alias-label-primary: var(--dsw-static-neutral-bluish-50);
+    --dsw-alias-label-secondary: var(--dsw-static-neutral-bluish-300);
+    --dsw-alias-label-tertiary: var(--dsw-static-neutral-bluish-400);
+    --dsw-alias-link: var(--dsw-static-deepseek-400);
+    --dsw-alias-markdown-citation: var(--dsw-static-neutral-bluish-800);
+    --dsw-alias-markdown-code-block-banner: var(--dsw-static-neutral-bluish-850);
+    --dsw-alias-markdown-code-block: var(--dsw-static-neutral-bluish-900);
+    --dsw-alias-markdown-code-segment-selected: var(--dsw-static-neutral-bluish-800);
+    --dsw-alias-markdown-code-segment-unselected: var(--dsw-static-neutral-bluish-900);
+    --dsw-alias-markdown-inline-code: var(--dsw-static-neutral-800);
+    --dsw-alias-markdown-placeholder: var(--dsw-static-neutral-bluish-850);
+    --dsw-alias-markdown-tag: var(--dsw-static-neutral-bluish-850);
+    --dsw-alias-scrollbar-bg-l1: var(--dsw-static-neutral-700);
+    --dsw-alias-scrollbar-bg-l2: var(--dsw-static-neutral-600);
+    --dsw-alias-scrollbar-hover-l1: var(--dsw-static-neutral-600);
+    --dsw-alias-scrollbar-hover-l2: var(--dsw-static-neutral-550);
+    --dsw-alias-state-business-primary: var(--dsw-static-deepseek-400);
+    --dsw-alias-state-business-tertiary: var(--dsw-static-deepseek-800);
+    --dsw-alias-state-error-primary: var(--dsw-static-red-400);
+    --dsw-alias-state-error-secondary: var(--dsw-static-red-400);
+    --dsw-alias-state-success-primary: var(--dsw-static-green-500);
+    --dsw-alias-state-success-secondary: var(--dsw-static-green-400);
+    --dsw-alias-state-success-tertiary: var(--dsw-static-green-900);
+    --dsw-alias-state-warn-label: var(--dsw-static-amber-600);
+    --dsw-alias-state-warn-primary: var(--dsw-static-amber-500);
+    --dsw-alias-state-warn-secondary: var(--dsw-static-amber-400);
+    --dsw-alias-state-warn-tertiary: var(--dsw-static-amber-900);
+    --dsw-alias-toast-bg: var(--dsw-static-neutral-bluish-750);
+    --dsw-alias-tooltip-bg: var(--dsw-static-neutral-bluish-750);
+    --dsw-specific-bubble-highlight: var(--dsw-static-neutral-bluish-750);
+    --dsw-specific-bubble: var(--dsw-static-neutral-bluish-850);
+    --dsw-specific-input-major: var(--dsw-static-neutral-bluish-850);
+    --dsw-specific-login-input: var(--dsw-static-neutral-bluish-900);
+    --dsw-specific-menu: var(--dsw-alias-bg-layer-3);
+    --dsw-specific-selector: var(--dsw-static-neutral-bluish-800);
+    --dsw-specific-sidebar-fill: var(--dsw-static-neutral-bluish-900);
+    --dsw-specific-sidebar-nav-item-active-accent: var(--dsw-static-neutral-bluish-800);
+    --dsw-specific-sidebar-nav-item-active: var(--dsw-static-neutral-bluish-750);
+    --dsw-specific-sidebar-nav-item-hover: var(--dsw-static-neutral-bluish-850);
+    --dsw-specific-tip: var(--dsw-static-neutral-bluish-800);
+  } /* ── Button — the actions (capsule h36 r18, primary/ghost/outline/toolbar variants) ─────────────────────────────── */
+  /* Capsule geometry from the figma Button component (1:155 instances:
+ * h36, pad 14/7, gap 4, r18; the wide New Session form is r24 at h38 —
+ * owners with the wide form set their own radius/width). */
+  .kbm-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    border: none;
+    border-radius: 18px;
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 22px;
+    color: var(--dsw-alias-label-primary);
+    background: transparent;
+    padding: 0 14px;
+  }
+
+  .kbm-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+
+  .kbm-btn-md {
+    height: 36px;
+  }
+
+  /* Compact height for dense rows; no dedicated figma node (Icon_container
+ * 28x28 is the icon-only form) — geometry is ours. */
+  .kbm-btn-sm {
+    height: 28px;
+    font-size: 12px;
+    line-height: 18px;
+    padding: 0 10px;
+    border-radius: 14px;
+  }
+
+  .kbm-btn-primary {
+    background: var(--dsw-alias-button-primary-fill);
+    color: var(--dsw-alias-label-primary-foreground);
+  }
+
+  .kbm-btn-primary:hover:not(:disabled) {
+    background: var(--dsw-alias-button-primary-hover);
+  }
+
+  .kbm-btn-ghost:hover:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  .kbm-btn-ghost:active:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-active);
+  }
+
+  /* Dialog Cancel (figma 451:18655): bordered capsule on transparent fill. */
+  .kbm-btn-outline {
+    border: 0.5px solid var(--dsw-alias-border-l3);
+    background: transparent;
+  }
+
+  .kbm-btn-outline:hover:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  .kbm-btn-toolbar {
+    background: var(--dsw-alias-button-tool-bar-fill);
+  }
+
+  .kbm-btn-toolbar:hover:not(:disabled) {
+    background: var(--dsw-alias-button-tool-bar-hover);
+  }
+
+  .kbm-btn-icon {
+    display: inline-flex;
+    width: 16px;
+    height: 16px;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ── Input — the search field (wrap + icon + input) ─────────────────────────────── */
+  .kbm-in-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 8px;
+    border: 0.5px solid var(--dsw-alias-border-l4);
+    border-radius: 8px;
+    background: var(--dsw-alias-bg-layer-1);
+  }
+
+  .kbm-in-wrap:focus-within {
+    border-color: var(--dsw-alias-brand-primary);
+  }
+
+  .kbm-in-icon {
+    display: inline-flex;
+    width: 16px;
+    height: 16px;
+    align-items: center;
+    justify-content: center;
+    color: var(--dsw-alias-label-tertiary);
+  }
+
+  .kbm-in-input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    font-size: 14px;
+    line-height: 22px;
+    color: var(--dsw-alias-label-primary);
+  }
+
+  .kbm-in-input::placeholder {
+    color: var(--dsw-alias-label-dimmed);
+  }
+
+  /* ── Pill — the selectable filter chips ─────────────────────────────── */
+  .kbm-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 24px;
+    padding: 0 8px;
+    border: none;
+    border-radius: 12px;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--dsw-alias-label-secondary);
+    background: var(--dsw-alias-bg-layer-2);
+  }
+
+  .kbm-pill-interactive {
+    cursor: pointer;
+  }
+
+  .kbm-pill-interactive:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  .kbm-pill-active {
+    color: var(--dsw-alias-label-primary);
+    background: var(--dsw-alias-button-ghost-active-fill);
+    box-shadow: inset 0 0 0 1px var(--dsw-alias-button-ghost-active-border);
+  }
+
+  /* ── Tag — the read-only labels (8 tones) ─────────────────────────────── */
+  /* Capsule geometry is fixed: a tag reads as one size everywhere, and only its
+ * palette varies. Tone colors ride background/border/color so a render site can
+ * still position the tag with its own class without touching the palette. */
+  .kbm-tag {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    corner-shape: round;
+    padding: 1px 8px;
+    font-size: 11px;
+    line-height: 17px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .kbm-tag[data-tone='outline'] {
+    border: 0.5px solid var(--dsw-alias-border-l4);
+    color: var(--dsw-alias-label-tertiary);
+  }
+
+  .kbm-tag[data-tone='solid'] {
+    background: var(--dsw-alias-label-primary);
+    color: var(--dsw-alias-bg-layer-3);
+  }
+
+  .kbm-tag[data-tone='neutral'] {
+    background: var(--dsw-alias-bg-module-platform);
+    color: var(--dsw-alias-label-secondary);
+  }
+
+  .kbm-tag[data-tone='quiet'] {
+    color: var(--dsw-alias-label-tertiary);
+  }
+
+  /* Status tones tint their own color for the fill, so a palette change moves
+ * fill and text together and neither needs a second token. The tint is 10%,
+ * except `warning`, which keeps the 12% the plugin inventory's conditional
+ * tag shipped with — matching it is what makes this a pure consolidation. */
+  .kbm-tag[data-tone='success'] {
+    background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 10%, transparent);
+    color: var(--dsw-alias-state-success-primary);
+  }
+
+  .kbm-tag[data-tone='info'] {
+    background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 10%, transparent);
+    color: var(--dsw-alias-state-business-primary);
+  }
+
+  .kbm-tag[data-tone='warning'] {
+    background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, transparent);
+    color: var(--dsw-alias-state-warn-primary);
+  }
+
+  .kbm-tag[data-tone='danger'] {
+    background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent);
+    color: var(--dsw-alias-state-error-primary);
+  }
+
+  /* ── StateDot — the state dots (done/warning/error/idle) ─────────────────────────────── */
+  /* Ongoing blue has no alias token (state-business-primary is the 500 step,
+ * not this 450) — component-level var pinned to the static scale instead. */
+  .kbm-dot,
+  .kbm-dot-matrix {
+    --dsh-state-ongoing: var(--dsw-static-deepseek-450);
+  }
+
+  /* Solid states: same-color halo via a 0.10-opacity outer layer (::before)
+ * with a 6/10-scale solid core. Layer color rides currentColor set per state. */
+  .kbm-dot {
+    position: relative;
+    display: inline-block;
+    flex: none;
+  }
+
+  .kbm-dot::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    corner-shape: round;
+    background: currentColor;
+    opacity: 0.1;
+  }
+
+  .kbm-dot::after {
+    content: '';
+    position: absolute;
+    inset: 20%;
+    border-radius: 50%;
+    corner-shape: round;
+    background: currentColor;
+  }
+
+  .kbm-dot[data-state='done'] {
+    color: var(--dsw-alias-state-success-primary);
+  }
+
+  .kbm-dot[data-state='warning'] {
+    color: var(--dsw-alias-state-warn-primary);
+  }
+
+  .kbm-dot[data-state='error'] {
+    color: var(--dsw-alias-state-error-primary);
+  }
+
+  /* Idle is the absence of activity, not a fourth outcome: it stays on the
+ * tertiary label color so it recedes beside the three outcome colors. */
+  .kbm-dot[data-state='idle'] {
+    color: var(--dsw-alias-label-tertiary);
+  }
+
+  /* Pixel chase: each outer cell holds a discrete brightness step (flat keyframe
+ * holds, no tweening — the retro feel), peaking when the chase hits it and
+ * decaying over the next three cells. Phase offsets come from per-rect
+ * animation-delay (index * -125ms) set inline by the component. */
+  .kbm-dot-matrix {
+    flex: none;
+    color: var(--dsh-state-ongoing);
+  }
+
+  .kbm-dot-cell {
+    fill: currentColor;
+    opacity: 0.15;
+    animation: kbm-dsh-state-dot-chase 1s infinite;
+  }
+
+  @keyframes kbm-dsh-state-dot-chase {
+    0%,
+    12.4% {
+      opacity: 1;
+    }
+    12.5%,
+    24.9% {
+      opacity: 0.6;
+    }
+    25%,
+    37.4% {
+      opacity: 0.35;
+    }
+    37.5%,
+    100% {
+      opacity: 0.15;
+    }
+  }
+
+  /* ── Switch — the switches ─────────────────────────────── */
+  /* The on/off appearance keys off aria-checked rather than a parallel class, so
+ * the visual state cannot disagree with the state assistive technology reads.
+ *
+ * The track is a capsule: its radius is half its height, so the corners consume
+ * the whole side and the global superellipse would square the ends off against
+ * the round thumb inside it. `corner-shape: round` opts the track out, the way
+ * every full-round radius does. The corner-shape spec does not catch this one —
+ * it recognizes 50%, 100%, and radii at or above 99px, not a radius that is
+ * full-round only relative to its own box. */
+  .kbm-sw {
+    box-sizing: border-box;
+    position: relative;
+    flex: 0 0 auto;
+    width: 36px;
+    height: 20px;
+    padding: 2px;
+    border: 0;
+    border-radius: 10px;
+    corner-shape: round;
+    background: var(--dsw-alias-border-l3);
+    cursor: pointer;
+  }
+
+  .kbm-sw[aria-checked='true'] {
+    background: var(--dsw-alias-brand-primary);
+  }
+
+  .kbm-sw:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  .kbm-sw:focus-visible {
+    outline: 2px solid var(--dsw-alias-brand-primary);
+    outline-offset: 2px;
+  }
+
+  .kbm-sw-thumb {
+    display: block;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    corner-shape: round;
+    background: var(--dsw-alias-label-primary-foreground);
+    transition: transform 120ms ease;
+  }
+
+  .kbm-sw[aria-checked='true'] .kbm-sw-thumb {
+    transform: translateX(16px);
+  }
+
+  /* ── Checkbox — the checkboxes ─────────────────────────────── */
+  .kbm-ck {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--dsw-alias-label-primary);
+    cursor: pointer;
+  }
+
+  .kbm-ck input {
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--dsw-alias-brand-primary);
+    cursor: inherit;
+  }
+
+  .kbm-ck input:focus-visible {
+    outline: 2px solid var(--dsw-alias-brand-primary);
+    outline-offset: 2px;
+  }
+
+  .kbm-ck:has(input:disabled) {
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  /* ── Menu — the dropdown menus (routes, sort) ─────────────────────────────── */
+  .kbm-menu-root {
+    position: relative;
+    display: inline-flex;
+  }
+
+  /* Dropdown card (figma MenuDropdown 122:9481 / 419:16920): menu surface,
+ * r12, elevation-prominent (hairline stroke in shadow), 4px inset padding. */
+  .kbm-menu-list,
+  .kbm-menu-submenu {
+    /* min-widths below are the design's outer card widths — include the pad. */
+    box-sizing: border-box;
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    border: 0;
+    border-radius: 20px;
+    background: var(--dsw-specific-menu);
+    --dsw-elevation-stroke-color: var(--dsw-alias-border-l1);
+    box-shadow: var(--dsw-elevation-prominent);
+    /* Elevated surface: the scrollbar thumb takes the l2 elevation tokens. The
+     declaration sits on the card rather than on `.scrollable .viewport`
+     because the elevation is a property of this surface, and the custom
+     properties inherit down to whichever descendant actually scrolls (see
+     ui-theme styles/scrollbar.css for the rebinding contract). */
+    --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+    --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+  }
+
+  /* Primary card is 218 wide in the design across both hosts. */
+  .kbm-menu-list {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 100;
+    min-width: 218px;
+    max-width: 360px;
+  }
+
+  /* Portal mode: fixed in the viewport, coordinates supplied inline from the
+ * anchor rect (side/align resolved in JS, the in-place offset rules above
+ * don't apply). Portaled lists must layer above modal overlays (z 1000) —
+ * an anchor inside a dialog still expects its menu on top. */
+  .kbm-menu-portal {
+    position: fixed;
+    top: auto;
+    left: auto;
+    z-index: 1100;
+  }
+
+  /* Open above the anchor (empty-state workspace chip: figma 122:9481). */
+  .kbm-menu-sideTop {
+    top: auto;
+    bottom: calc(100% + 4px);
+  }
+
+  .kbm-menu-alignEnd {
+    left: auto;
+    right: 0;
+  }
+
+  /* Viewport fit: the card stops 12px short of the viewport's top/bottom edges
+ * (24 = 2 × the portal MARGIN in Menu.tsx) and taller content scrolls inside
+ * .viewport, so a pinned .footer stays visible. Menus with submenu rows skip
+ * this class — the overflow clip would crop the side card, so they rely on
+ * staying short. */
+  .kbm-menu-scrollable {
+    max-height: calc(100vh - 24px);
+  }
+
+  .kbm-menu-viewport {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .kbm-menu-scrollable .kbm-menu-viewport {
+    overflow-y: auto;
+  }
+
+  /* Pinned rows below the scroll region; l2 hairline (l1 is near-invisible on
+ * the menu surface) mirrors the .separator spacing. */
+  .kbm-menu-footer {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 0.5px solid var(--dsw-alias-border-l2);
+  }
+
+  .kbm-menu-itemWrap {
+    position: relative;
+  }
+
+  /* Menu cell (figma .Menu_cell): min-h 40, r10, pad 10/8, 14/22 primary,
+ * gap 8 between leading icon / label / trailing check. */
+  .kbm-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 22px;
+    color: var(--dsw-alias-label-primary);
+    text-align: left;
+  }
+
+  .kbm-menu-item:hover:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  /* Arrow navigation moves real focus, so the row the keyboard is on carries the
+   same fill the pointer gets: the fill is the row's focus indication, and the
+   browser's default ring would double it. */
+  .kbm-menu-item:focus-visible:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-hover);
+    outline: none;
+  }
+
+  .kbm-menu-denseList .kbm-menu-item {
+    min-height: 34px;
+    padding-block: 5px;
+  }
+
+  .kbm-menu-denseList .kbm-menu-label {
+    padding-block: 4px;
+  }
+
+  .kbm-menu-list.kbm-menu-compactList,
+  .kbm-menu-submenu.kbm-menu-compactList {
+    min-width: 164px;
+    padding: 2px;
+    border-radius: 7px;
+  }
+
+  .kbm-menu-compactList .kbm-menu-item {
+    min-height: 26px;
+    gap: 6px;
+    padding: 3px 7px;
+    border-radius: 5px;
+    font-size: 12px;
+    line-height: 18px;
+  }
+
+  .kbm-menu-compactList .kbm-menu-itemIcon {
+    width: 14px;
+    height: 14px;
+  }
+
+  .kbm-menu-compactList .kbm-menu-separator {
+    margin: 2px;
+  }
+
+  .kbm-menu-compactList .kbm-menu-label {
+    padding: 4px 7px;
+    font-size: 11px;
+    line-height: 16px;
+  }
+
+  .kbm-menu-item:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .kbm-menu-itemIcon {
+    display: inline-flex;
+    flex: none;
+    width: 16px;
+    height: 16px;
+    align-items: center;
+    justify-content: center;
+    color: var(--dsw-alias-label-tertiary);
+  }
+
+  .kbm-menu-itemLabel {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .kbm-menu-check {
+    flex: none;
+    color: var(--dsw-alias-label-primary);
+  }
+
+  /* Selected cell keeps the plain fill (marker is the trailing check); the
+ * class remains as a hook for owner-side emphasis. */
+  .kbm-menu-selected {
+    background: transparent;
+  }
+
+  /* Fill-mode selection: the row holds the hover fill instead of a check. */
+  .kbm-menu-selectedFill {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  /* Destructive row: error text/icon, danger hover fill. */
+  .kbm-menu-danger {
+    color: var(--dsw-alias-state-error-primary);
+  }
+
+  .kbm-menu-danger .kbm-menu-itemIcon {
+    color: var(--dsw-alias-state-error-primary);
+  }
+
+  .kbm-menu-danger:hover:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-hover-danger);
+  }
+
+  .kbm-menu-danger:focus-visible:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-hover-danger);
+    outline: none;
+  }
+
+  /* Heading row: non-interactive small grey text, padding aligned with items. */
+  .kbm-menu-label {
+    padding: 8px 10px;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--dsw-alias-label-tertiary);
+  }
+
+  /* Separator cell (figma 122:9481): py 4 / px 2 around the hairline. */
+  .kbm-menu-separator {
+    height: 0.5px;
+    margin: 4px 2px;
+    background: var(--dsw-alias-border-l1);
+  }
+
+  /* Nested card to the right of the parent row (figma 419:16920).
+ * Bottom-aligned with the parent menu card (grows upward): itemWrap sits in
+ * .list's 4px pad, so bottom: -4px matches the list's outer bottom edge.
+ * Horizontal: list pad (4px) + 6px card gap = 10px past itemWrap — plain
+ * `100% + 6px` collapses to ~2px between outer card edges.
+ * ::before bridges the full gap so the pointer can cross without mouseLeave. */
+  .kbm-menu-submenu {
+    position: absolute;
+    top: auto;
+    bottom: -4px;
+    left: calc(100% + 10px);
+    z-index: 101;
+    min-width: 163px;
+  }
+
+  .kbm-menu-submenu::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -10px;
+    width: 10px;
+  }
+
+  /* ── Modal — the detail surface ─────────────────────────────── */
+  /* Full-viewport layer (figma Mask + Dialog 451:18655): mask + centered card. */
+  .kbm-mdl-root {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  /* User/spec mask: rgba(0,0,0,0.24) + blur(2px) via --dsw-alias-bg-mask-1 /
+   --dsw-mask-blur (light); dark theme raises mask opacity. */
+  .kbm-mdl-mask {
+    position: absolute;
+    inset: 0;
+    background: var(--dsw-alias-bg-mask-1);
+    backdrop-filter: var(--dsw-mask-blur);
+  }
+
+  /* Dialog card: r24, elevation-prominent, layer-2 fill, pb 24. */
+  .kbm-mdl-dialog {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    width: min(380px, 100%);
+    padding: 0 0 24px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 24px;
+    background: var(--dsw-alias-bg-layer-2);
+    box-shadow: var(--dsw-elevation-prominent);
+  }
+
+  .kbm-mdl-content {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+  }
+
+  /* Header row (figma Title row): pad l24/t22/r14/b12, SPACE_BETWEEN —
+ * title left, close button right. */
+  .kbm-mdl-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 22px 14px 12px 24px;
+  }
+
+  .kbm-mdl-title {
+    margin: 0;
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 500; /* figma wt510, rendered 500 */
+    color: var(--dsw-alias-label-primary);
+  }
+
+  .kbm-mdl-close {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    cursor: pointer;
+    color: var(--dsw-alias-label-secondary);
+  }
+
+  .kbm-mdl-close:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  /* Description and body share the 332px content column (24px side pads). */
+  .kbm-mdl-description {
+    margin: 0;
+    padding: 0 24px;
+    font-size: 14px;
+    line-height: 22px;
+    font-weight: 400;
+    color: var(--dsw-alias-label-primary);
+  }
+
+  .kbm-mdl-body {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    margin-top: 20px;
+    padding: 0 24px;
+  }
+
+  .kbm-mdl-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 0 24px;
+  }
+
+  /* ── Tooltip — the help bubbles ─────────────────────────────── */
+  .kbm-tip-bubble {
+    position: fixed;
+    z-index: 100;
+    /* Fixed-position shrink-to-fit measures only the space from `left` to the
+     viewport edge, so anchors near the right edge would wrap early;
+     max-content sizes by the label alone, capped at half the viewport. */
+    width: max-content;
+    max-width: 50vw;
+    padding: 3px 7px;
+    border-radius: 8px;
+    background: var(--dsw-alias-tooltip-bg);
+    color: var(--dsw-static-neutral-bluish-00);
+    font-size: 13px;
+    line-height: 20px;
+    white-space: pre-line;
+    /* Unbreakable tokens (URLs, paths) must not push past max-width. */
+    overflow-wrap: break-word;
+    pointer-events: none;
+    animation: kbm-tooltip-in 150ms var(--ds-ease-in-out);
+  }
+
+  .kbm-tip-bubble[data-side='right'] {
+    transform: translateY(-50%);
+  }
+
+  .kbm-tip-bubble[data-side='bottom'] {
+    transform: translateX(-50%);
+  }
+
+  .kbm-tip-bubble[data-side='top'] {
+    transform: translate(-50%, -100%);
+  }
+
+  @keyframes kbm-tooltip-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .kbm-tip-bubble {
+      animation: none;
+    }
+  }
+
+  /* ── DisclosureRow — the expandable row (title + content side by side) ─────────────────────────────── */
+  /* Shared disclosure header: [16px leading] gap 6 [title 13/24] at the default
+   size. The Settings font-size preference moves the row through the
+   body-published axis: title size follows the secondary tier
+   (--dsh-content-font-size-secondary: one step under the body — setting −1 at
+   ≤14, setting −2 above), and the row height, leading box, and glyph edge
+   shift by the body px delta so the icon keeps its optical share of the
+   line. */
+
+  .kbm-dr-root {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .kbm-dr-row {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    height: calc(24px + var(--dsh-content-font-delta, 0px));
+    min-width: 0;
+  }
+
+  .kbm-dr-row[data-expandable] {
+    cursor: pointer;
+  }
+
+  .kbm-dr-leading {
+    position: relative;
+    flex: none;
+    width: calc(16px + var(--dsh-content-font-delta, 0px));
+    height: calc(16px + var(--dsh-content-font-delta, 0px));
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 6px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--dsw-alias-label-tertiary);
+  }
+
+  /* Flow-row glyphs render at 14px inside the 16px box; the CSS edge overrides
+   each svg's own width/height attributes so every registered icon scales
+   without a per-callsite size prop. StateDot (its svg carries data-state)
+   stays at its fixed figma size — it is a status mark, not text furniture. */
+  .kbm-dr-leading svg:not([data-state]) {
+    width: calc(14px + var(--dsh-content-font-delta, 0px));
+    height: calc(14px + var(--dsh-content-font-delta, 0px));
+  }
+
+  button.kbm-dr-leading {
+    cursor: pointer;
+  }
+
+  .kbm-dr-iconIdle {
+    display: inline-flex;
+    opacity: 1;
+    transition: opacity 100ms ease;
+  }
+
+  .kbm-dr-chevronHover {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    opacity: 0;
+    transition: opacity 100ms ease;
+  }
+
+  .kbm-dr-row:hover .kbm-dr-iconIdle {
+    opacity: 0;
+  }
+
+  .kbm-dr-row:hover .kbm-dr-chevronHover {
+    opacity: 1;
+  }
+
+  .kbm-dr-title {
+    flex: none;
+    font-size: var(--dsh-content-font-size-secondary, 13px);
+    line-height: calc(24px + var(--dsh-content-font-delta, 0px));
+    color: var(--dsw-alias-label-secondary);
+  }
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    --paper: var(--dsw-alias-bg-base);
+    --ink: var(--dsw-alias-label-primary);
+    --mut: var(--dsw-alias-label-secondary);
+    --line: color-mix(in srgb, var(--ink) 12%, transparent);
+    --soft: color-mix(in srgb, var(--ink) 4%, var(--paper));
+    --blue: color-mix(in srgb, var(--dsw-alias-state-business-primary) 78%, var(--ink));
+    --green: color-mix(in srgb, var(--dsw-alias-state-success-primary) 64%, var(--ink));
+    --gold: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 66%, var(--ink));
+    --red: color-mix(in srgb, var(--dsw-alias-state-error-primary) 75%, var(--ink));
+    background: var(--paper);
+    color: var(--ink);
+    font:
+      14px/1.45 -apple-system,
+      BlinkMacSystemFont,
+      Arial,
+      sans-serif;
+    margin: 0;
+  }
+  body[data-ds-dark-theme] {
+    color-scheme: dark;
+  }
+  button,
+  input,
+  select {
+    color: inherit;
+    font: inherit;
+    min-width: 0;
+  }
+  button {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+  }
+  button:hover,
+  .chosen {
+    background: var(--line);
+  }
+  button:disabled {
+    opacity: 0.42;
+    cursor: default;
+  }
+  svg {
+    width: 17px;
+    height: 17px;
+    flex: none;
+  }
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+  h1 {
+    font-size: 27px;
+    letter-spacing: -0.8px;
+  }
+  h2 {
+    font-size: 18px;
+    letter-spacing: -0.3px;
+  }
+  small,
+  .muted,
+  label {
+    color: var(--mut);
+    font-size: 13px;
+  }
+  b,
+  strong {
+    font-weight: 600;
+  }
+  .row,
+  header,
+  footer,
+  .tools,
+  .crumb {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .spread,
+  header,
+  footer {
+    justify-content: space-between;
+  }
+  .shell {
+    display: grid;
+    grid-template-columns: 212px minmax(0, 1fr);
+    height: 100dvh;
+  }
+  nav,
+  aside,
+  main {
+    overflow: auto;
+  }
+  nav {
+    background: var(--soft);
+    border-right: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    padding: 17px 12px;
+    gap: 3px;
+  }
+  .brand {
+    font-weight: 650;
+    font-size: 17px;
+    padding: 0 9px 16px;
+  }
+  .logo {
+    background: var(--ink);
+    color: var(--paper);
+    width: 29px;
+    height: 29px;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+  }
+  nav button {
+    padding: 9px 10px;
+    border-radius: 9px;
+    width: 100%;
+    overflow-wrap: anywhere;
+  }
+  nav .current {
+    background: var(--paper);
+    box-shadow: 0 1px 4px var(--line);
+    font-weight: 600;
+  }
+  nav small {
+    margin-left: auto;
+  }
+  nav .cap {
+    margin: 21px 10px 6px;
+  }
+  .cap {
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--mut);
+  }
+  .push {
+    margin-top: auto;
+  }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    display: inline-block;
+    flex: none;
+  }
+  .star {
+    color: var(--gold);
+  }
+  .pad {
+    padding: 16px 10px 0;
+  }
+  .area {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  header {
+    min-height: 62px;
+    padding: 10px 24px;
+    border-bottom: 1px solid var(--line);
+  }
+  .body {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+  }
+  main {
+    flex: 1;
+    min-width: 0;
+    padding: 24px 26px;
+  }
+  .tools {
+    margin: 18px 0;
+    gap: 5px;
+  }
+  .tools button,
+  .icon,
+  .seg button,
+  .plain {
+    padding: 8px;
+    border-radius: 8px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .seg {
+    display: flex;
+    padding: 3px;
+    background: var(--soft);
+    border-radius: 11px;
+  }
+  .seg button.active {
+    background: var(--paper);
+    box-shadow: 0 1px 4px var(--line);
+    font-weight: 600;
+  }
+  .tools input {
+    width: 115px;
+    border: 0;
+    background: none;
+    outline: none;
+  }
+  .search {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 8px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    margin-left: auto;
+  }
+  .search:focus-within {
+    border-color: var(--blue);
+  }
+  .tag {
+    display: inline-flex;
+    gap: 7px;
+    align-items: center;
+    padding: 4px 9px;
+    background: color-mix(in srgb, currentColor 9%, transparent);
+    color: var(--tone, var(--blue));
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 550;
+    white-space: nowrap;
+  }
+  .grid {
+    width: 100%;
+    border-collapse: collapse;
+    line-height: 1.35;
+    font-size: 13px;
+  }
+  td,
+  th {
+    border-bottom: 1px solid var(--line);
+    padding: 13px 10px;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  th {
+    position: sticky;
+    top: -24px;
+    background: var(--soft);
+    color: var(--mut);
+    font-weight: 500;
+    z-index: 1;
+    padding: 10px;
+  }
+  th:first-child {
+    border-radius: 9px 0 0 0;
+  }
+  th:last-child {
+    border-radius: 0 9px 0 0;
+  }
+  th button {
+    white-space: nowrap;
+  }
+  td:first-child {
+    font-weight: 550;
+    min-width: 165px;
+    font-size: 14px;
+  }
+  td:nth-child(n + 2) {
+    color: var(--mut);
+  }
+  tr[data-id],
+  article {
+    cursor: pointer;
+  }
+  tr[data-id]:hover,
+  article:hover {
+    background: var(--soft);
+  }
+  .name {
+    display: flex;
+    gap: 9px;
+    align-items: center;
+  }
+  .name svg {
+    color: var(--mut);
+  }
+  .board {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(204px, 100%), 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+  .lane {
+    background: var(--soft);
+    border-radius: 13px;
+    padding: 12px;
+  }
+  .lane > b {
+    display: block;
+    margin-bottom: 12px;
+  }
+  article {
+    padding: 14px;
+    margin: 9px 0 0;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow-wrap: anywhere;
+  }
+  article div {
+    margin-top: 9px;
+  }
+  aside {
+    width: 332px;
+    border-left: 1px solid var(--line);
+    padding: 20px;
+    flex: none;
+  }
+  aside p {
+    margin: 12px 0 20px;
+    color: var(--mut);
+    font-size: 13px;
+  }
+  aside label,
+  dialog label {
+    display: block;
+    margin: 16px 0 6px;
+  }
+  aside input:not([type='checkbox']),
+  select,
+  dialog input {
+    width: 100%;
+    height: 38px;
+    border-radius: 9px;
+    background: var(--soft);
+    border: 1px solid var(--line);
+    padding: 0 10px;
+    color: var(--ink);
+  }
+  .box {
+    padding: 15px;
+    background: var(--soft);
+    border-radius: 12px;
+    margin: 18px 0;
+  }
+  .box b {
+    display: block;
+    margin-bottom: 7px;
+  }
+  .box button {
+    width: 100%;
+    padding: 7px 0;
+    font-size: 13px;
+  }
+  .desc {
+    font-size: 13px;
+    color: var(--mut);
+    margin-top: 4px;
+  }
+  .clause {
+    border-bottom: 1px solid var(--line);
+    padding: 12px 0;
+    display: grid;
+    gap: 8px;
+  }
+  .clause .row {
+    flex-wrap: nowrap;
+  }
+  .chips {
+    margin-bottom: 14px;
+  }
+  .chips:empty {
+    display: none;
+  }
+  footer {
+    padding: 16px 0;
+    color: var(--mut);
+    font-size: 13px;
+  }
+  dialog {
+    border: none;
+    border-radius: 16px;
+    padding: 24px;
+    width: min(410px, 94vw);
+    background: var(--paper);
+    color: var(--ink);
+  }
+  dialog::backdrop {
+    background: var(--dsw-alias-bg-mask-2, color-mix(in srgb, var(--ink) 20%, transparent));
+  }
+  .msg {
+    position: fixed;
+    bottom: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--ink);
+    color: var(--paper);
+    padding: 10px 18px;
+    border-radius: 12px;
+    z-index: 9;
+  }
+  .mobile {
+    display: none;
+  }
+  .warn {
+    color: var(--red);
+  }
+  [hidden] {
+    display: none !important;
+  }
+  .count {
+    font-variant-numeric: tabular-nums;
+  }
+  .empty {
+    text-align: center;
+    padding: 60px 12px;
+  }
+  .empty p {
+    margin-bottom: 16px;
+  }
+  input[type='checkbox'] {
+    accent-color: var(--blue);
+  }
+  .ruleline {
+    margin: 18px 0 8px;
+    border-top: 1px solid var(--line);
+    padding-top: 18px;
+  }
+  .ruleline .plain {
+    background: var(--soft);
+  }
+  .box .tag {
+    margin-bottom: 9px;
+  }
+  .group {
+    background: var(--soft);
+  }
+  .group td {
+    font-size: 13px;
+  }
+  .right {
+    margin-left: auto;
+  }
+  .kbm-btn {
+    white-space: nowrap;
+  }
+  button:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--blue);
+  }
+  @media (max-width: 1210px) {
+    aside {
+      position: fixed;
+      inset: 0 0 0 auto;
+      background: var(--paper);
+      width: min(380px, 100%);
+      box-shadow: -12px 0 50px var(--line);
+      z-index: 4;
+    }
+    .veil {
+      position: fixed;
+      inset: 0;
+      background: color-mix(in srgb, var(--ink) 12%, transparent);
+      z-index: 3;
+    }
+  }
+  @media (max-width: 900px) {
+    .shell {
+      grid-template-columns: 1fr;
+    }
+    nav {
+      display: none;
+    }
+    nav.open {
+      display: flex;
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: min(300px, 92%);
+      z-index: 5;
+    }
+    .mobile {
+      display: inline-flex;
+    }
+    .desktop {
+      display: none;
+    }
+    main {
+      padding: 18px 14px;
+    }
+    header {
+      padding: 8px 14px;
+    }
+    .search {
+      margin: 0;
+    }
+    .tools {
+      gap: 4px;
+    }
+    th {
+      top: -18px;
+    }
+  }
+  @media (max-width: 640px) {
+    .grid,
+    .grid tbody {
+      display: block;
+    }
+    .grid thead {
+      display: none;
+    }
+    .grid tr {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 9px;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .grid td {
+      display: block;
+      padding: 0;
+      border: 0;
+      font-size: 13px;
+    }
+    .grid td:first-child {
+      width: 100%;
+      font-size: 15px;
+    }
+    .grid .group {
+      padding-left: 10px;
+    }
+    .search {
+      width: 100%;
+    }
+    .search input {
+      flex: 1;
+    }
+    .tools {
+      margin: 12px 0;
+    }
+    .crumb {
+      gap: 4px;
+    }
+    .crumb .muted {
+      display: none;
+    }
+    .board {
+      grid-template-columns: 1fr;
+    }
+    .tools button {
+      padding: 8px 6px;
+    }
+    .title {
+      gap: 6px;
+    }
+    h1 {
+      font-size: 23px;
+    }
+    .seg button {
+      padding: 7px;
+    }
+    .tag {
+      white-space: normal;
+    }
+    .msg {
+      width: max-content;
+      max-width: 90%;
+    }
+  }
+  body {
+    font-size: 14px;
+  }
+  .shell {
+    grid-template-columns: 198px minmax(0, 1fr) auto;
+  }
+  .area {
+    position: relative;
+  }
+  nav {
+    padding: 14px 9px;
+    background: var(--soft);
+  }
+  nav button {
+    padding: 8px 10px;
+    gap: 10px;
+    font-size: 14px;
+    border-radius: 7px;
+  }
+  nav button.current {
+    box-shadow: 0 1px 3px var(--line);
+  }
+  nav .cap {
+    margin: 18px 10px 5px;
+  }
+  nav .sub {
+    padding-left: 35px;
+    font-size: 13px;
+  }
+  .brand {
+    padding: 0 8px 15px;
+  }
+  .brand .logo {
+    width: 26px;
+    height: 26px;
+    font-size: 15px;
+  }
+  .kbm-btn.kbm-btn-md,
+  .plain,
+  .icon {
+    border-radius: 8px;
+    min-height: 32px;
+    height: auto;
+    padding: 6px 10px;
+    font-size: 13px;
+    gap: 6px;
+  }
+  .plain,
+  .icon {
+    background: var(--soft);
+  }
+  .plain:hover,
+  .icon:hover {
+    background: var(--line);
+  }
+  .icon {
+    padding: 6px 8px;
+  }
+  .row {
+    gap: 7px;
+  }
+  header {
+    min-height: 56px;
+    padding: 10px 18px;
+    gap: 8px;
+  }
+  header strong {
+    font-size: 17px;
+    overflow-wrap: anywhere;
+  }
+  main {
+    padding: 14px 18px;
+  }
+  .tools {
+    margin: 0 0 14px;
+    gap: 8px;
+  }
+  .tools input,
+  .tools select,
+  .formgrid input:not([type='checkbox']),
+  .formgrid select,
+  .compose input,
+  .text {
+    background: var(--soft);
+    border: 1px solid transparent;
+    border-radius: 7px;
+    height: 33px;
+    padding: 6px 9px;
+    width: 100%;
+    font-size: 13px;
+  }
+  .tools input {
+    width: 166px;
+  }
+  .tools select {
+    width: auto;
+    max-width: 185px;
+  }
+  .tools button {
+    background: var(--soft);
+    min-height: 33px;
+    padding: 6px 10px;
+  }
+  .tools button.on {
+    color: var(--blue);
+  }
+  .tools input:focus,
+  .compose input:focus {
+    border-color: var(--blue);
+  }
+  .grid {
+    font-size: 13px;
+  }
+  .grid td,
+  .grid th {
+    padding: 10px 8px;
+  }
+  .grid th {
+    position: static;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .grid td:first-child {
+    min-width: 130px;
+    font-size: 13px;
+  }
+  .grid td:last-child {
+    white-space: nowrap;
+  }
+  .grid td .name {
+    gap: 6px;
+  }
+  .tag {
+    border-radius: 12px;
+    padding: 3px 8px;
+  }
+  .tag .dot {
+    width: 6px;
+    height: 6px;
+  }
+  .track {
+    background: var(--line);
+    height: 7px;
+    min-width: 48px;
+    flex: 1;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .track i {
+    display: block;
+    height: 100%;
+    background: var(--green);
+    border-radius: 10px;
+  }
+  .progress {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 85px;
+    font-size: 12px;
+  }
+  .summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 0 12px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .summary button {
+    font-weight: 550;
+    font-size: 13px;
+  }
+  .summary small {
+    font-size: 12px;
+  }
+  .summary .icon {
+    min-height: 24px;
+    padding: 3px;
+    background: none;
+  }
+  .summary .icon svg {
+    width: 15px;
+  }
+  .charts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+    gap: 15px;
+  }
+  .charts .box {
+    margin: 0;
+  }
+  .big {
+    font-size: 25px;
+    letter-spacing: -0.7px;
+  }
+  .charts h2 {
+    margin-bottom: 20px;
+  }
+  .charts .track {
+    height: 10px;
+    margin-top: 8px;
+  }
+  .charts .track i {
+    background: var(--blue);
+  }
+  aside {
+    position: absolute;
+    inset: 50px 16px auto auto;
+    z-index: 6;
+    background: var(--paper);
+    max-height: calc(100% - 64px);
+    border: 1px solid var(--line);
+    box-shadow: 0 8px 34px var(--line);
+    border-radius: 14px;
+    width: min(355px, 95%);
+    padding: 15px;
+  }
+  aside h2 {
+    font-size: 15px;
+  }
+  aside[data-kind='filter'] {
+    top: 105px;
+    width: min(575px, 96%);
+  }
+  aside .clause {
+    grid-template-columns: 1.35fr 1fr 1.4fr;
+    align-items: center;
+  }
+  aside .clause > * {
+    min-width: 0;
+  }
+  aside[data-kind='sort'] .clause {
+    grid-template-columns: 1fr 1fr;
+  }
+  aside footer {
+    padding-bottom: 0;
+  }
+  aside .opt {
+    width: 100%;
+    padding: 10px 9px;
+    border-radius: 7px;
+    gap: 10px;
+  }
+  aside p {
+    margin: 10px 0;
+  }
+  .tabs {
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 20px;
+  }
+  .tabs button {
+    border-bottom: 2px solid transparent;
+    color: var(--mut);
+    padding: 8px 0 11px;
+    font-size: 14px;
+  }
+  .tabs button.active {
+    border-color: var(--ink);
+    color: var(--ink);
+    font-weight: 550;
+  }
+  .detail {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 195px;
+    gap: 22px;
+  }
+  .info {
+    border-left: 1px solid var(--line);
+    padding-left: 16px;
+    overflow-wrap: anywhere;
+  }
+  .info h2 {
+    font-size: 15px;
+  }
+  .info .chunk {
+    padding: 16px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .info .chunk small {
+    display: block;
+    margin: 6px 0;
+  }
+  .info button {
+    width: 100%;
+    padding: 6px 0;
+    color: var(--mut);
+  }
+  .formgrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+  .formgrid label {
+    display: grid;
+    gap: 6px;
+  }
+  .formgrid .check {
+    display: flex;
+    align-items: center;
+  }
+  .formgrid input,
+  .formgrid select {
+    color: var(--ink);
+  }
+  .section {
+    padding: 20px 0;
+    border-top: 1px solid var(--line);
+    margin-top: 22px;
+  }
+  .section h2,
+  .record h2 {
+    font-size: 16px;
+    margin-bottom: 12px;
+  }
+  .record .box {
+    margin: 8px 0;
+  }
+  .related {
+    width: 100%;
+    border-bottom: 1px solid var(--line);
+    padding: 10px 0;
+    justify-content: space-between;
+    overflow-wrap: anywhere;
+  }
+  .related .tag {
+    flex: none;
+  }
+  .compose {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 12px 0;
+  }
+  .comment {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    margin: 14px 0;
+  }
+  .comment p,
+  .bubble {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+  .avatar {
+    width: 29px;
+    height: 29px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    flex: none;
+    color: var(--blue);
+    background: var(--soft);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .event {
+    padding: 8px 10px;
+    border-left: 1px solid var(--line);
+    color: var(--mut);
+    font-size: 13px;
+  }
+  #chat {
+    width: clamp(300px, 23vw, 420px);
+    border-left: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: auto;
+    background: var(--paper);
+  }
+  #chat .head {
+    padding: 11px 15px;
+    min-height: 56px;
+    border-bottom: 1px solid var(--line);
+  }
+  #chat .ctx {
+    padding: 13px 15px;
+    overflow-wrap: anywhere;
+  }
+  #messages {
+    padding: 4px 16px 18px;
+    flex: 1;
+    overflow: auto;
+    min-height: 155px;
+  }
+  .bubble {
+    margin: 10px 0;
+    padding: 8px 0;
+    font-size: 14px;
+  }
+  .bubble.mine {
+    background: var(--soft);
+    margin-left: auto;
+    border-radius: 16px;
+    padding: 12px;
+    width: fit-content;
+    max-width: 90%;
+  }
+  .bubble small {
+    display: block;
+    margin-bottom: 6px;
+  }
+  .bubble .plain {
+    margin-top: 10px;
+  }
+  .composer {
+    border: 1px solid var(--line);
+    margin: 12px;
+    padding: 11px;
+    border-radius: 15px;
+  }
+  .composer textarea {
+    background: none;
+    color: inherit;
+    width: 100%;
+    font: inherit;
+    border: none;
+    resize: vertical;
+    outline: none;
+    min-height: 62px;
+  }
+  .composer:focus-within {
+    border-color: var(--mut);
+  }
+  .suggest {
+    color: var(--mut);
+    font-size: 13px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 9px;
+    margin: 5px 0;
+    width: 100%;
+  }
+  .veil {
+    position: fixed;
+    inset: 0;
+    z-index: 4;
+    background: color-mix(in srgb, var(--ink) 10%, transparent);
+  }
+  dialog textarea {
+    width: 100%;
+    height: 130px;
+    background: var(--soft);
+    color: inherit;
+    font: inherit;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .kbm-btn {
+    flex-shrink: 0;
+  }
+  .board {
+    grid-template-columns: repeat(auto-fit, minmax(min(195px, 100%), 1fr));
+  }
+  .msg {
+    pointer-events: none;
+  }
+  .mobile {
+    display: none;
+  }
+  .record,
+  .detail > div {
+    min-width: 0;
+  }
+  .chips .right {
+    flex-wrap: wrap;
+  }
+  .name {
+    overflow-wrap: anywhere;
+  }
+  .name span {
+    min-width: 0;
+  }
+  .tools .right {
+    margin-left: auto;
+  }
+  .link {
+    color: var(--blue);
+    text-decoration: underline;
+  }
+  .rules {
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 1350px) {
+    .shell {
+      grid-template-columns: 178px minmax(0, 1fr) auto;
+    }
+    .detail {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .info {
+      border: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .info .chunk {
+      padding: 8px 0;
+    }
+  }
+  @media (max-width: 1160px) {
+    #chat {
+      position: fixed;
+      inset: 0 0 0 auto;
+      z-index: 7;
+      width: min(100%, 390px);
+      box-shadow: 0 0 50px var(--line);
+    }
+  }
+  @media (max-width: 900px) {
+    .shell {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .mobile {
+      display: inline-flex;
+    }
+    nav.open {
+      z-index: 8;
+    }
+    .formgrid {
+      grid-template-columns: 1fr;
+    }
+    main {
+      padding: 12px;
+    }
+    .tools .right {
+      margin: 0;
+    }
+    .tabs {
+      gap: 8px 15px;
+    }
+    header {
+      padding: 9px 12px;
+    }
+    .tools select,
+    .tools input {
+      max-width: 100%;
+      flex: 1 1 124px;
+      min-width: 0;
+    }
+    .desktop {
+      display: none;
+    }
+  }
+  @media (max-width: 640px) {
+    .grid td,
+    .grid td:first-child {
+      padding: 0;
+      white-space: normal;
+    }
+    .grid tr {
+      gap: 10px;
+    }
+    .grid td:first-child {
+      font-size: 15px;
+    }
+    .grid td:last-child {
+      color: var(--mut);
+      font-size: 12px;
+    }
+    .grid td .name {
+      font-size: 15px;
+    }
+    .grid td .name svg {
+      display: none;
+    }
+    .grid td .progress {
+      min-width: 80px;
+    }
+    .tabs button {
+      font-size: 13px;
+      padding: 5px 0;
+    }
+    .tools button {
+      gap: 4px;
+      padding: 6px 8px;
+    }
+    header strong {
+      font-size: 15px;
+    }
+    aside,
+    aside[data-kind='filter'] {
+      position: fixed;
+      inset: auto 0 0;
+      width: 100%;
+      max-height: 85dvh;
+      border-radius: 14px 14px 0 0;
+    }
+    aside .clause,
+    aside[data-kind='sort'] .clause {
+      grid-template-columns: 1fr 1fr;
+    }
+    aside .clause .row {
+      grid-column: 1/-1;
+    }
+    .compose {
+      flex-wrap: wrap;
+    }
+    .compose input {
+      flex: 1 1 150px;
+    }
+    .tabs {
+      gap: 8px 14px;
+    }
+    .info {
+      grid-template-columns: 1fr;
+    }
+    .related {
+      flex-wrap: wrap;
+    }
+    .detail {
+      gap: 6px;
+    }
+    .record .row {
+      flex-wrap: wrap;
+    }
+    .plain,
+    .kbm-btn.kbm-btn-md {
+      font-size: 13px;
+      padding: 6px 8px;
+    }
+    .summary {
+      align-items: flex-start;
+    }
+    .board {
+      grid-template-columns: 1fr;
+    }
+    .chips button {
+      max-width: 100%;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      height: auto;
+    }
+    .mobile {
+      display: inline-flex;
+    }
+  }
+
+  @media (max-width: 640px) {
+    header > .row:last-child {
+      gap: 5px;
+    }
+    header .icon,
+    header .plain {
+      padding: 5px 7px;
+    }
+    header .tag {
+      display: none;
+    }
+    .summary .row {
+      flex-wrap: wrap;
+    }
+    .tools input,
+    .tools select {
+      flex-basis: 120px;
+    }
+    .grid td .progress {
+      min-width: 60px;
+    }
+  }
+  .kb6-tb-ghost {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: var(--kb6-tb-h);
+    border-radius: 999px;
+    border: 0;
+    background: transparent;
+    color: var(--dsw-alias-label-secondary);
+    cursor: pointer;
+    position: relative;
+    padding: 0;
+  }
+  .kb6-tb-ghost:hover,
+  .kb6-tb-ghost.open {
+    background: var(--dsw-alias-bg-layer-2);
+    color: var(--dsw-alias-label-primary);
+  }
+  .kb6-tb-ghost.on {
+    background: var(--dsw-alias-bg-layer-2);
+    color: var(--dsw-alias-label-primary);
+  }
+  .kb6-tb-ghost.on svg {
+    fill: currentColor;
+  }
+  .kb6-tb-dot {
+    position: absolute;
+    top: 6px;
+    inset-inline-end: 6px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #d97757;
+    border: 2px solid var(--dsw-alias-bg-layer-1);
+    box-sizing: content-box;
+    pointer-events: none;
+  }
+  .kb6-tb-viewgrp {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px;
+    border-radius: 999px;
+    background: var(--dsw-alias-bg-layer-2);
+    border: 1px solid var(--dsw-alias-border-l1);
+    height: var(--kb6-tb-h);
+    box-sizing: border-box;
+  }
+  .kb6-tb-vbtn {
+    width: 38px;
+    height: calc(var(--kb6-tb-h) - 8px);
+    border-radius: 999px;
+    border: 0;
+    background: transparent;
+    color: var(--dsw-alias-label-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+  }
+  .kb6-tb-vbtn.on {
+    background: var(--dsw-alias-bg-layer-1);
+    color: var(--dsw-alias-label-primary);
+    box-shadow: 0 1px 3px rgba(20, 20, 19, 0.14);
+  }
+  main {
+    container-type: inline-size;
+  }
+  .kb6-tb-tools {
+    --kb6-tb-h: 38px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 2px 0 16px;
+  }
+  .kb6-tb-tools .kb6-tb-search {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    color: var(--mut);
+    padding: 0 12px;
+    flex: 1;
+    height: 38px;
+  }
+  .kb6-tb-search:focus-within {
+    border-color: var(--blue);
+  }
+  .kb6-tb-search input {
+    color: var(--ink);
+    font: inherit;
+    background: none;
+    border: 0;
+    outline: 0;
+    min-width: 0;
+    width: 100%;
+  }
+  .kb6-tb-tools .kb6-tb-vbtn {
+    width: auto;
+    padding: 0 13px;
+    font-size: 13px;
+    gap: 7px;
+  }
+  .kb6-tb-viewgrp {
+    border-radius: 16px;
+    background: var(--paper);
+    border-color: var(--line);
+  }
+  .kb6-tb-vbtn.on {
+    box-shadow: 0 1px 5px #0002;
+    background: var(--paper);
+  }
+  body[data-ds-dark-theme] .kb6-tb-vbtn.on,
+  .kb6-tb-vbtn:hover {
+    background: var(--soft);
+  }
+  .kb6-tb-ghost,
+  .kb6-tb-vbtn,
+  .fav {
+    color: var(--mut);
+  }
+  .kb6-tb-vbtn.on {
+    color: var(--ink);
+  }
+  .summary .row {
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .summary .row:last-child button,
+  .summary select {
+    font-size: 13px;
+    font-weight: 450;
+    color: var(--mut);
+    border: 0;
+    background: var(--paper);
+    max-width: 145px;
+  }
+  .summary .analysis {
+    color: var(--blue);
+  }
+  .collection {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+    gap: 12px;
+  }
+  .collection article {
+    cursor: pointer;
+    padding: 15px;
+    display: grid;
+    gap: 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    overflow-wrap: anywhere;
+  }
+  .collection article:hover {
+    background: var(--soft);
+  }
+  .month {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    margin: 15px 0;
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .month > * {
+    padding: 7px;
+    background: var(--paper);
+    min-height: 75px;
+  }
+  .month small {
+    min-height: 0;
+    background: var(--soft);
+  }
+  .month button,
+  .undated button {
+    display: block;
+    color: var(--blue);
+    font-size: 12px;
+    padding: 5px 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .fav.star {
+    color: var(--gold);
+  }
+  .fav svg {
+    width: 15px;
+  }
+  .summary .row button:hover {
+    color: var(--blue);
+  }
+  aside[data-kind='views'] {
+    inset: 98px auto auto 15px;
+  }
+  .grid td .name {
+    gap: 9px;
+  }
+  .summary {
+    margin-bottom: 14px;
+  }
+  .summary small {
+    font-weight: 400;
+  }
+  .summary .row {
+    min-width: 0;
+  }
+  .summary button {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .kb6-tb-tools svg {
+    flex: none;
+  }
+  .kb6-tb-ghost.on {
+    color: var(--gold);
+  }
+  @container (max-width:740px) {
+    .kb6-tb-tools .kb6-tb-vbtn {
+      padding: 0 9px;
+    }
+    .kb6-tb-vbtn:not(.on) span {
+      display: none;
+    }
+  }
+  @container (max-width:560px) {
+    .kb6-tb-tools {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 8px;
+    }
+    .kb6-tb-tools .kb6-tb-search {
+      margin: 0;
+    }
+    .kb6-tb-viewgrp {
+      grid-row: 2;
+      grid-column: 1/-1;
+      justify-content: space-around;
+    }
+    .kb6-tb-tools .kb6-tb-vbtn {
+      padding: 0 7px;
+    }
+    .kb6-tb-vbtn span {
+      display: inline !important;
+    }
+    .month {
+      display: block;
+    }
+    .month small,
+    .month .blank {
+      display: none;
+    }
+    .month .has {
+      min-height: auto;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .month button {
+      font-size: 14px;
+    }
+    .month:not(:has(.has)) {
+      display: none;
+    }
+  }
+  @container (max-width:408px) {
+    .kb6-tb-vbtn:not(.on) span {
+      display: none !important;
+    }
+    .kb6-tb-vbtn span {
+      font-size: 12px;
+    }
+  }
+  @media (max-width: 640px) {
+    aside[data-kind='views'] {
+      inset: auto 0 0;
+    }
+    .summary .row {
+      gap: 8px;
+    }
+    header .plain span {
+      display: none;
+    }
+  }
+  .summary .row:last-child {
+    width: auto;
+    flex: none;
+  }
+  .summary .row:last-child select {
+    width: auto;
+    max-width: 120px;
+    padding: 0 4px;
+    height: 29px;
+  }
+  .summary .row:last-child button {
+    white-space: nowrap;
+  }
+  .summary {
+    flex-wrap: wrap;
+  }
+  @container (max-width:600px) {
+    .summary .row:last-child {
+      max-width: 100%;
+      gap: 8px;
+    }
+    .summary .row:last-child select {
+      max-width: 90px;
+    }
+    .chips .row {
+      flex-wrap: wrap;
+    }
+    .summary .row:first-child {
+      gap: 4px 10px;
+    }
+  }
+  .viewtitle {
+    gap: 5px;
+    text-align: left;
+    min-width: 0;
+    max-width: 100%;
+    padding: 4px 0;
+  }
+  .viewtitle span,
+  .viewtitle svg {
+    color: var(--mut);
+  }
+  #summary {
+    padding: 2px 7px;
+    background: var(--soft);
+    border-radius: 8px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .filter4 {
+    padding: 0 10px;
+    height: 38px;
+    white-space: nowrap;
+    font-size: 13px;
+    border-radius: 10px;
+    color: var(--mut);
+    gap: 7px;
+  }
+  .filter4:hover,
+  .viewtitle:hover {
+    background: var(--soft);
+    color: var(--ink);
+  }
+  .kb6-tb-tools {
+    gap: 10px;
+  }
+  .kb6-tb-tools .kb6-tb-search {
+    margin: 0;
+  }
+  .chips:empty {
+    display: none;
+  }
+  .chips {
+    margin-bottom: 13px;
+  }
+  .chips .plain {
+    min-height: 26px;
+    padding: 4px 8px;
+  }
+  .chips svg {
+    width: 13px;
+  }
+  .area aside[data-kind='views'] {
+    inset: 49px auto auto 15px;
+  }
+  .area aside[data-kind='more'] {
+    top: 111px;
+  }
+  .kb6-tb-tools .kb6-tb-vbtn {
+    padding: 0 11px;
+  }
+  .kb6-tb-vbtn span {
+    font-size: 13px;
+  }
+  .area header {
+    gap: 6px;
+  }
+  .area header > .row:first-child {
+    min-width: 0;
+  }
+  .viewtitle strong {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .area nav {
+    overflow-y: auto;
+  }
+  .area aside .opt {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .area aside .opt svg {
+    flex: none;
+  }
+  .area aside .opt .right {
+    margin-left: auto;
+  }
+  @container (max-width:600px) {
+    .kb6-tb-tools {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+    }
+    .kb6-tb-viewgrp {
+      grid-row: 2;
+      grid-column: 1/-1;
+      justify-content: space-around;
+    }
+    .kb6-tb-tools .kb6-tb-vbtn {
+      padding: 0 6px;
+    }
+    .filter4 {
+      padding: 0 6px;
+    }
+    .kb6-tb-vbtn span {
+      display: inline !important;
+    }
+  }
+  @media (max-width: 640px) {
+    .area aside[data-kind='views'],
+    .area aside[data-kind='more'] {
+      inset: auto 0 0;
+    }
+    .area header .viewtitle span {
+      display: inline;
+    }
+    .area header .row {
+      gap: 4px;
+    }
+  }
+  @container (max-width:408px) {
+    .kb6-tb-vbtn:not(.on) span {
+      display: none !important;
+    }
+  }
+  .grid td .name .fav svg {
+    display: block;
+  }
+  .grid .fav {
+    padding: 3px;
+  }
+  .kb6-tb-tools:has(.return4) {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .return4 {
+    gap: 4px;
+    color: var(--mut);
+    font-size: 13px;
+  }
+  .kb6-tb-tools:has(.return4) .kb6-tb-search {
+    flex: 1 1 125px;
+  }</style
+><style>  .area .kb6-tb-tools.project-bar {display:flex;justify-content:flex-end;align-items:center;gap:6px;flex-wrap:wrap}
+  .project-bar :is(.pbar-views,.pbar-actions) {display:flex;align-items:center;gap:4px;min-width:0;max-width:100%;justify-content:flex-end}
+  .project-bar .kb6-tb-viewgrp {width:auto;flex:none}
+  .area .project-bar .kb6-tb-search {width:148px;flex:0 1 148px;min-width:78px;margin:0;transition:flex-basis .15s}
+  .area .project-bar .kb6-tb-search:focus-within {flex-basis:205px}
+  .area .project-bar .kb6-tb-search input {min-width:0;width:100%}
+  .area .project-bar .filter4 {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:32px;padding:0 8px;white-space:nowrap;flex:none}
+  .pbar-sort span {max-width:112px;overflow:hidden;text-overflow:ellipsis}
+  @container (max-width:960px){.area .project-bar .kb6-tb-vbtn span:not(.on span){display:none}.area .project-bar .kb6-tb-vbtn{min-width:32px;padding:0 8px}}
+  @container (max-width:740px){.area .project-bar .kb6-tb-vbtn span,.area .project-bar .pbar-actions>button:first-child span{display:none}.area .project-bar .pbar-sort span{max-width:65px}.area .project-bar .filter4{padding:0 5px}.area .project-bar .kb6-tb-search{flex-basis:148px}}
+  @container (max-width:490px){.project-bar .pbar-actions{width:100%}.area .project-bar .kb6-tb-search:focus-within{flex-basis:148px}}
+  .area .project-bar .ask-view {gap:6px;background:var(--soft);border-radius:10px}
+  .area .project-bar .ask-view svg {width:16px;height:16px}
+  @container(max-width:850px){.project-bar .ask-view span{display:none}}
+  dialog.view-ai{width:min(510px,94vw);max-height:92dvh;overflow:auto;padding:20px;box-sizing:border-box;overflow-wrap:anywhere}
+  .view-ai :is(h2,p){margin:0}.view-ai h2{font-size:18px}.view-ai .desc,.view-ai small{display:block;color:var(--mut);font-size:12px;line-height:1.55}
+  .view-ai :is(textarea,input[type=text],#ai-name){width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink);font:inherit;line-height:1.5;resize:vertical;box-sizing:border-box}
+  .view-ai .ai-actions,.view-ai .ai-sample,.view-ai .ai-facts,.view-ai .ai-check{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .view-ai .ai-check,.view-ai .ai-facts{justify-content:flex-start}.view-ai .ai-check input{width:16px;height:16px;margin:0}
+  .view-ai section{margin-top:8px;padding:12px;border:1px solid var(--line);border-radius:12px}
+  .view-ai .ai-facts span{background:var(--soft);border-radius:7px;padding:5px 8px;font-size:12px}
+  .view-ai .ai-sample{border-top:1px solid var(--line);padding-top:8px;font-size:13px}
+  .view-ai [hidden]{display:none}.view-ai :is(#ai-status,#ai-error):not(:empty){margin:12px 0;line-height:1.5}
+  @media(max-width:520px){dialog.view-ai{padding:14px}.view-ai .ai-actions .plain{padding:6px}.view-ai .ai-actions button{white-space:normal;height:auto;min-height:36px}}
+</style><style>
+/* HelpDesk, au-dessus du style de la maquette Projets V4 */
+.k .ask { background: var(--soft); }
+body.hote .ask { display: none; }
+nav .n { margin-left: auto; font-size: 12px; font-weight: 600; min-width: 21px; text-align: center; padding: 1px 6px; border-radius: 10px; background: color-mix(in srgb, var(--red) 13%, transparent); color: var(--red); }
+nav .n.q { background: var(--line); color: var(--mut); }
+.tag.t-red { --tone: var(--red); } .tag.t-gold { --tone: var(--gold); } .tag.t-green { --tone: var(--green); } .tag.t-mut { --tone: var(--mut); }
+.who { display: inline-flex; align-items: center; gap: 7px; }
+.bot { width: 22px; height: 22px; border-radius: 7px; display: inline-grid; place-items: center; background: color-mix(in srgb, var(--blue) 13%, transparent); color: var(--blue); flex: none; }
+.bot svg { width: 14px; height: 14px; }
+.bot.h { border-radius: 50%; background: var(--line); color: var(--ink); font-size: 11px; font-weight: 600; }
+.lead { font-size: 17px; line-height: 1.4; letter-spacing: -.2px; margin: 0; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.kpi { display: grid; gap: 5px; align-content: start; border: 1px solid var(--line); border-radius: 13px; padding: 15px 16px; width: 100%; }
+.kpi strong { font-size: 31px; line-height: 1.1; letter-spacing: -1.1px; font-variant-numeric: tabular-nums; }
+.kpi small { font-size: 12px; line-height: 1.4; }
+.kpi:hover { background: var(--soft); }
+.kpi.hot strong { color: var(--red); }
+.blocs { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; }
+.bloc { grid-column: span 6; border: 1px solid var(--line); border-radius: 13px; padding: 16px; min-width: 0; }
+.bloc.w { grid-column: span 12; } .bloc.g { grid-column: span 7; } .bloc.p { grid-column: span 5; }
+.bloc h2 { font-size: 14px; letter-spacing: 0; margin: 0; }
+.bloc .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; min-height: 26px; }
+.bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; width: 100%; padding: 7px 0; border-radius: 6px; }
+.bar .rail { grid-column: 1/-1; height: 9px; border-radius: 8px; background: var(--soft); overflow: hidden; display: flex; gap: 2px; }
+.bar .rail i { display: block; background: var(--blue); height: 100%; }
+.bar b { font-variant-numeric: tabular-nums; }
+.rail i.c1, .key i.c1 { background: var(--blue); } .rail i.c2, .key i.c2 { background: color-mix(in srgb, var(--gold) 80%, var(--paper)); } .rail i.c3, .key i.c3 { background: color-mix(in srgb, var(--ink) 34%, var(--paper)); }
+.key { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--mut); margin-top: 10px; }
+.key span { display: inline-flex; gap: 6px; align-items: center; } .key i { width: 9px; height: 9px; border-radius: 3px; }
+.ligne { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 0; border-bottom: 1px solid var(--line); border-radius: 0; text-align: left; }
+.ligne:last-child { border-bottom: 0; } .ligne > span:first-child, .ligne .gr { flex: 1; min-width: 0; overflow-wrap: anywhere; } .ligne small { display: block; margin-top: 2px; }
+/* décisions */
+.decs { display: grid; gap: 14px; max-width: 900px; margin: 0 auto; }
+.dec { border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: grid; gap: 13px; min-width: 0; }
+.dec h2 { font-size: 17px; margin: 0; } .dec .why { color: var(--mut); }
+.dec .cta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.dec .cta .kbm-btn, .dec .cta .plain { min-height: 36px; }
+.diff { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+.diff td, .diff th { padding: 8px 10px 8px 0; background: none; position: static; font-size: 13px; min-width: 0; vertical-align: top; border-radius: 0; }
+.diff td:first-child { font-weight: 400; color: var(--mut); min-width: 0; font-size: 13px; }
+.diff td:nth-child(3) { color: var(--ink); font-weight: 550; }
+.srcs { display: flex; flex-wrap: wrap; gap: 6px; } .src { display: inline-flex; gap: 5px; align-items: center; font-size: 12px; background: var(--soft); border-radius: 7px; padding: 4px 8px; color: var(--mut); overflow-wrap: anywhere; } .src svg { width: 13px; height: 13px; }
+.alerte { display: flex; gap: 9px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--gold) 11%, transparent); font-size: 13px; } .alerte svg { color: var(--gold); margin-top: 1px; }
+.quote { background: var(--soft); border-radius: 12px; padding: 12px 14px; white-space: pre-wrap; overflow-wrap: anywhere; } .quote small { display: block; margin-bottom: 4px; }
+.k textarea { width: 100%; background: var(--soft); color: var(--ink); border: 1px solid transparent; border-radius: 10px; padding: 10px 12px; font: inherit; line-height: 1.5; resize: vertical; min-height: 74px; }
+.k :is(textarea, input, select):focus { border-color: var(--blue); outline: 0; }
+.fait { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; } .fait .gr { flex: 1; min-width: 210px; }
+/* fiche ticket */
+.hd { display: grid; grid-template-columns: minmax(0, 1fr) 218px; gap: 24px; align-items: start; }
+.etat { display: flex; gap: 11px; align-items: center; padding: 13px 15px; background: var(--soft); border-radius: 13px; margin-bottom: 16px; } .etat .gr { flex: 1; min-width: 0; } .etat .gr small { display: block; }
+.cols { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 26px; align-items: start; margin-top: 18px; }
+.cols h2 { font-size: 15px; margin-bottom: 12px; }
+.bul { max-width: 92%; padding: 10px 13px; border-radius: 14px 14px 14px 4px; background: var(--soft); margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; width: fit-content; } .bul.moi { margin-left: auto; border-radius: 14px 14px 4px 14px; background: color-mix(in srgb, var(--blue) 10%, var(--paper)); } .bul.note { background: none; border: 1px dashed var(--line); } .bul small { display: block; font-size: 12px; margin-top: 5px; } .bul .srcs { margin-top: 7px; }
+.pas { position: relative; padding: 0 0 4px 28px; } .pas::before { content: ''; position: absolute; left: 9px; top: 20px; bottom: -4px; width: 1px; background: var(--line); } .pas:last-child::before { display: none; }
+.pas .pt { position: absolute; left: 0; top: 3px; width: 19px; height: 19px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--green) 14%, var(--paper)); color: var(--green); } .pas .pt svg { width: 11px; height: 11px; stroke-width: 2.6; }
+.pas.stop .pt { background: color-mix(in srgb, var(--gold) 17%, var(--paper)); color: var(--gold); } .pas.fail .pt { background: color-mix(in srgb, var(--red) 13%, var(--paper)); color: var(--red); } .pas.run .pt { background: color-mix(in srgb, var(--blue) 14%, var(--paper)); color: var(--blue); }
+.pas summary { cursor: pointer; list-style: none; padding: 3px 0; display: flex; gap: 8px; align-items: baseline; } .pas summary::-webkit-details-marker { display: none; } .pas summary small { margin-left: auto; white-space: nowrap; font-size: 12px; } .pas p { padding: 2px 0 9px; color: var(--mut); font-size: 13px; overflow-wrap: anywhere; }
+.pas .srcs { padding-bottom: 9px; }
+@media (prefers-reduced-motion: no-preference) { .pas.run .pt { animation: pouls 1.3s infinite alternate; } @keyframes pouls { to { opacity: .4; } } }
+.side .chunk { padding: 0 0 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; } .side .chunk:last-child { border: 0; } .side small { display: block; margin-bottom: 3px; font-size: 12px; } .side .chunk > div + small { margin-top: 10px; }
+.segm { display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px; border-radius: 11px; background: var(--soft); } .segm button { padding: 6px 11px; border-radius: 8px; font-size: 13px; color: var(--mut); } .segm button[aria-pressed=true] { background: var(--paper); color: var(--ink); font-weight: 550; box-shadow: 0 1px 4px var(--line); }
+.envoi { border: 1px solid var(--line); border-radius: 14px; padding: 9px; margin-top: 14px; display: grid; gap: 8px; } .envoi textarea { background: none; min-height: 52px; padding: 4px 6px; border: 0; } .envoi .row { justify-content: space-between; }
+/* fiches */
+.doc { max-width: 900px; } .doc .formgrid { gap: 18px 20px; } .doc .large { grid-column: 1/-1; } .doc label, .doc .champ { display: grid; gap: 6px; align-content: start; color: var(--mut); font-size: 13px; min-width: 0; } .doc :is(textarea, .segm button[aria-pressed=true]) { color: var(--ink); }
+.doc h2 { font-size: 16px; margin: 26px 0 12px; } .doc .diff select, .k .court { height: 33px; font-size: 13px; background: var(--soft); border: 1px solid transparent; border-radius: 8px; padding: 0 8px; width: 100%; } .doc .diff td { vertical-align: middle; } .doc .diff td:first-child { color: var(--ink); }
+.regle { display: flex; gap: 14px; align-items: flex-start; padding: 14px 0; border-bottom: 1px solid var(--line); } .regle .gr { flex: 1; min-width: 0; } .regle .gr small { display: block; margin-top: 3px; } .regle .cta { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.cond { display: grid; grid-template-columns: 74px minmax(0, 1.2fr) minmax(0, .9fr) minmax(0, 1.3fr) 34px; gap: 8px; align-items: center; margin-bottom: 8px; }
+.res { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 12px 0; } .res div { background: var(--soft); border-radius: 12px; padding: 12px 14px; } .res strong { display: block; font-size: 23px; letter-spacing: -.6px; font-variant-numeric: tabular-nums; }
+.sem { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; } .sem > div { background: var(--soft); border-radius: 13px; padding: 11px; min-height: 130px; } .sem > .auj { box-shadow: inset 0 0 0 1px var(--line); } .sem article { padding: 10px; }
+.board article b { font-weight: 550; } .board { grid-auto-flow: row; }
+.sw { width: 36px; height: 21px; border-radius: 20px; background: color-mix(in srgb, var(--ink) 24%, var(--paper)); position: relative; flex: none; } .sw::after { content: ''; position: absolute; width: 17px; height: 17px; border-radius: 50%; background: #fff; top: 2px; left: 2px; transition: left .15s; } .sw[aria-checked=true] { background: var(--green); } .sw[aria-checked=true]::after { left: 17px; } .sw:hover { background: color-mix(in srgb, var(--ink) 34%, var(--paper)); } .sw[aria-checked=true]:hover { background: var(--green); }
+.msg { display: flex; gap: 14px; align-items: center; pointer-events: auto !important; } .msg button { text-decoration: underline; font-weight: 550; } .msg button:hover { background: none; }
+.fac { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 14px; } .fac button { padding: 5px 10px; border-radius: 9px; background: var(--soft); font-size: 13px; } .fac button[aria-pressed=true] { background: var(--ink); color: var(--paper); } .fac button[aria-pressed=true] small { color: inherit; } .fac small { font-size: 12px; opacity: .75; }
+aside[data-kind=kaby] { top: 50px; width: min(390px, 95%); } aside .sugg { display: grid; gap: 6px; margin: 12px 0; } aside .sugg button { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; white-space: normal; }
+.fil { display: grid; gap: 8px; margin: 12px 0; }
+.nb { max-width: 720px; margin: 0 0 16px; color: var(--mut); }
+.area header .kbm-btn svg { width: 15px; }
+.grid td.qui { white-space: nowrap; } .grid td .tag { white-space: nowrap; } .grid td small { font-size: 12px; }
+dialog.nt { width: min(560px, 94vw); } .nt h2 { margin-bottom: 4px; } .nt .fac { margin-top: 12px; } .nt .cta { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+@container (max-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr); } .kpis { grid-template-columns: 1fr 1fr; } .bloc, .bloc.g, .bloc.p { grid-column: span 12; } }
+@container (max-width: 760px) { .hd { grid-template-columns: minmax(0, 1fr); } .side { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; border-top: 1px solid var(--line); padding-top: 16px; } .sem { grid-template-columns: 1fr; } .sem > div { min-height: 0; } }
+@container (max-width: 560px) { .formgrid { grid-template-columns: 1fr; } .cond { grid-template-columns: 1fr 1fr 34px; } .cond > :nth-child(1) { grid-column: 1/-1; } .cond > :nth-child(2) { grid-column: 1/-1; } .res { grid-template-columns: 1fr; } .regle { flex-wrap: wrap; } .regle .cta { width: 100%; justify-content: flex-start; } .dec { padding: 14px; } .etat { flex-wrap: wrap; } }
+@media (max-width: 640px) { .kpi strong { font-size: 25px; } .area header > .row:first-child { flex: 1 1 auto; flex-wrap: nowrap; } .area header { flex-wrap: nowrap; } header .ask span, header .neuf span { display: none; } header .court-m { display: none; } .area header > .row:last-child { flex-wrap: nowrap; flex: none; } .grid td:first-child .name { flex-wrap: wrap; } .k :is(textarea, input, select) { font-size: 16px !important; } }
+</style><style id="worn"></style>
+<body>
+  <div class="shell k"><nav aria-label="HelpDesk"></nav><div class="area"><header></header><main></main><div class="veil" hidden></div><aside hidden></aside></div></div>
+  <dialog></dialog><div class="msg" role="status" hidden></div>
+  <script>
+// Données fictives. Le module tourne sans réseau ni stockage : tout vit jusqu'à la fermeture.
+const NOW = new Date('2027-01-04T10:20:00')
+const at = (s) => +new Date(s)
+const STATUTS = ['Nouveau', 'En traitement', 'À valider', 'En attente', 'Résolu', 'Clos']
+const PRIOS = ['Urgente', 'Haute', 'Normale', 'Basse']
+const CANAUX = ['E-mail', 'Live Chat', 'Phone', 'Forms', 'Agent']
+const TYPES = [
+  { id: 'panne', nom: 'Panne ou réparation', desc: 'Le vélo ou un accessoire ne marche plus, ou marche mal.', public: 'Client', equipe: 'atelier', prio: 'Haute', autonomie: 'Agit dans les règles', actif: true,
+    procedure: 'Demander le numéro du vélo et une photo. Vérifier la garantie. Proposer un créneau d’atelier. Si le freinage est en cause, demander de ne plus rouler.',
+    champs: ['Numéro du vélo', 'Photo', 'Date d’achat'], sources: ['Guide de l’atelier', 'Garantie de 2 ans'], critere: 'Le client confirme que le vélo roule bien.',
+    actions: { 'Réserver un créneau d’atelier': 'Autorisé', 'Créer une tâche dans Project': 'Autorisé', 'Prêter un vélo': 'Autorisé' } },
+  { id: 'livraison', nom: 'Livraison', desc: 'Un colis en retard, perdu ou à changer d’adresse.', public: 'Client', equipe: 'commandes', prio: 'Normale', autonomie: 'Agit dans les règles', actif: true,
+    procedure: 'Lire la commande et le suivi. Donner la date réelle. Ouvrir une enquête après 3 jours sans mouvement.',
+    champs: ['Numéro de commande'], sources: ['Délais de livraison'], critere: 'Le transporteur indique « livré ».',
+    actions: { 'Lire le suivi du transporteur': 'Autorisé', 'Changer l’adresse avant l’envoi': 'Autorisé', 'Renvoyer un colis': 'Autorisé' } },
+  { id: 'remboursement', nom: 'Remboursement ou échange', desc: 'Le client veut rendre, échanger ou se faire rembourser.', public: 'Client', equipe: 'commandes', prio: 'Normale', autonomie: 'Agit dans les règles', actif: true,
+    procedure: 'Vérifier le délai de 30 jours et l’état du produit. Préparer l’avoir. Ne jamais promettre une date de virement.',
+    champs: ['Numéro de commande', 'Photo', 'Motif'], sources: ['Retours et remboursements'], critere: 'Le paiement est parti, contrôlé dans la commande.',
+    actions: { 'Préparer un avoir': 'Autorisé', 'Envoyer une étiquette de retour': 'Autorisé', 'Rembourser': 'Autorisé' } },
+  { id: 'facture', nom: 'Facture', desc: 'Une facture à renvoyer, à corriger ou à expliquer.', public: 'Client', equipe: 'facturation', prio: 'Normale', autonomie: 'Agit dans les règles', actif: true,
+    procedure: 'Retrouver la facture. Comparer avec la commande et le paiement. Corriger seulement l’adresse et la référence.',
+    champs: ['Numéro de facture'], sources: ['Factures et TVA'], critere: 'La bonne facture est envoyée.',
+    actions: { 'Renvoyer une facture': 'Autorisé', 'Corriger l’adresse': 'Autorisé', 'Émettre un avoir': 'Autorisé' } },
+  { id: 'question', nom: 'Question produit', desc: 'Une question avant ou après l’achat.', public: 'Client', equipe: 'conseil', prio: 'Basse', autonomie: 'Agit dans les règles', actif: true,
+    procedure: 'Répondre avec une source de Knowledge. Sans source, ne pas répondre et proposer un article.',
+    champs: [], sources: ['Fiches produits', 'Entretien du vélo'], critere: 'Le client dit que c’est clair, ou commande.',
+    actions: { 'Répondre avec une source': 'Autorisé', 'Proposer un produit': 'Autorisé' } },
+  { id: 'rdv', nom: 'Rendez-vous', desc: 'Prendre, changer ou annuler un rendez-vous.', public: 'Les deux', equipe: 'atelier', prio: 'Normale', autonomie: 'Agit dans les règles', actif: true,
+    procedure: 'Lire l’agenda de l’atelier. Proposer deux créneaux. Confirmer par le même canal.',
+    champs: ['Jour souhaité'], sources: ['Horaires de l’atelier'], critere: 'Le créneau est écrit dans Appointments.',
+    actions: { 'Déplacer un rendez-vous': 'Autorisé', 'Annuler un rendez-vous': 'Autorisé' } },
+  { id: 'reclamation', nom: 'Réclamation', desc: 'Un client mécontent, ou une menace de litige.', public: 'Client', equipe: 'conseil', prio: 'Haute', autonomie: 'Prépare seulement', actif: true,
+    procedure: 'Résumer toute l’histoire du client. Préparer un brouillon. Un humain répond.',
+    champs: ['Commande concernée'], sources: ['Retours et remboursements'], critere: 'Un humain a parlé au client.',
+    actions: { 'Résumer l’historique': 'Autorisé', 'Répondre au client': 'Autorisé' } },
+  { id: 'interne', nom: 'Demande interne', desc: 'Une demande de l’équipe : matériel, accès, stock.', public: 'Interne', equipe: 'atelier', prio: 'Basse', autonomie: 'Agit dans les règles', actif: true,
+    procedure: 'Demander ce qui bloque et pour quand. Créer la tâche.', champs: ['Pour quand'], sources: ['Guide de l’atelier'], critere: 'La personne de l’équipe confirme.',
+    actions: { 'Créer une tâche dans Project': 'Autorisé', 'Commander une pièce': 'Autorisé' } },
+  { id: 'blocage', nom: 'Blocage d’agent', desc: 'Un agent IA ne peut pas continuer seul et ouvre lui-même le ticket.', public: 'Interne', equipe: 'commandes', prio: 'Haute', autonomie: 'Prépare seulement', actif: true,
+    procedure: 'Écrire le contexte, les essais déjà faits et une question précise. Un seul ticket par blocage.', champs: ['Question précise', 'Essais déjà faits'], sources: [], critere: 'L’agent a reçu sa réponse et a repris.',
+    actions: { 'Reprendre après la réponse': 'Autorisé' } },
+]
+const EQUIPES = [
+  { id: 'atelier', nom: 'Atelier', agent: 'Agent Atelier', resp: 'Sami', suppleant: 'Nora', membres: ['Sami', 'Léa'], horaires: 'Lun. à ven., 9:00 à 18:00', actif: true },
+  { id: 'commandes', nom: 'Commandes', agent: 'Agent Commandes', resp: 'Nora', suppleant: 'Léa', membres: ['Nora'], horaires: 'Lun. à ven., 9:00 à 18:00', actif: true },
+  { id: 'facturation', nom: 'Facturation', agent: 'Agent Facturation', resp: 'Nora', suppleant: 'Sami', membres: ['Nora'], horaires: 'Lun. à ven., 9:00 à 18:00', actif: true },
+  { id: 'conseil', nom: 'Conseil', agent: 'Agent Conseil', resp: 'Léa', suppleant: 'Nora', membres: ['Léa', 'Nora'], horaires: 'Lun. à ven., 9:00 à 18:00', actif: true },
+]
+const DELAIS = [
+  { id: 'std', nom: 'Standard', condition: 'Tous les tickets', defaut: true, alerte: 80, actif: true, objectifs: { Urgente: [0.5, 4], Haute: [2, 8], Normale: [4, 24], Basse: [8, 40] } },
+  { id: 'pro', nom: 'Clients professionnels', condition: 'Client de type entreprise, avec plus de 3 vélos', defaut: false, alerte: 70, actif: true, objectifs: { Urgente: [0.25, 2], Haute: [1, 4], Normale: [2, 16], Basse: [4, 24] } },
+]
+// Une règle : des conditions (toutes vraies) puis une action. « souple » : une règle « Agir sans accord » peut l'assouplir.
+const REGLES = [
+  { id: 'r1', texte: 'Un remboursement demande toujours un accord.', si: [['type', '=', 'remboursement']], alors: ['accord', ''], actif: true, souple: true, origine: 'Modèle HelpDesk' },
+  { id: 'r2', texte: 'Au-delà de 50 €, un geste commercial demande un accord.', si: [['montant', '>', 50]], alors: ['accord', ''], actif: true, souple: true, origine: 'Modèle HelpDesk' },
+  { id: 'r3', texte: 'Si la sécurité est en jeu, le ticket passe en urgent.', si: [['securite', '=', 'Oui']], alors: ['priorite', 'Urgente'], actif: true, origine: 'Modèle HelpDesk' },
+  { id: 'r4', texte: 'Si la sécurité est en jeu, un humain confirme la réponse.', si: [['securite', '=', 'Oui']], alors: ['accord', ''], actif: true, origine: 'Modèle HelpDesk' },
+  { id: 'r5', texte: 'Sans source fiable, l’agent n’envoie rien et demande.', si: [['confiance', '=', 'Basse']], alors: ['accord', ''], actif: true, origine: 'Modèle HelpDesk' },
+  { id: 'r6', texte: 'Un client en colère parle à un humain.', si: [['colere', '=', 'Oui']], alors: ['main', ''], actif: true, origine: 'Modèle HelpDesk' },
+  { id: 'r7', texte: 'Un ticket ouvert par un agent attend la réponse d’un humain.', si: [['origine', '=', 'Agent IA']], alors: ['accord', ''], actif: true, origine: 'Modèle HelpDesk' },
+  { id: 'r8', texte: 'Une demande par téléphone passe en priorité haute.', si: [['canal', '=', 'Phone']], alors: ['priorite', 'Haute'], actif: false, origine: 'Proposée par Kaby' },
+]
+const SOCLE = ['Un agent ne valide jamais sa propre demande.', 'Contrat, suppression, droits d’accès et données personnelles : toujours un humain.', 'Le serveur contrôle les règles. Elles ne dépendent pas du bon vouloir d’un modèle.']
+const LACUNES = [
+  { id: 'l1', q: 'Peut-on monter un siège enfant sur le modèle Fret ?', cle: 'si[èe]ge|enfant', n: 6, etat: 'Proposée', titre: 'Siège enfant : quels modèles sont compatibles ?', source: 'Fiche technique du Fret, page 4',
+    corps: 'Le Fret accepte un siège enfant arrière jusqu’à 22 kg, avec l’adaptateur AD-22. Le Compact n’en accepte pas. Le montage se fait à l’atelier, en 20 minutes.' },
+  { id: 'l2', q: 'Combien de temps dure la batterie en hiver ?', cle: 'hiver|froid', n: 4, etat: 'Proposée', titre: 'Autonomie de la batterie par temps froid', source: '4 réponses déjà envoyées par Léa',
+    corps: 'Sous 5 °C, compter environ un quart d’autonomie en moins. Ranger la batterie à l’intérieur la nuit et la charger à température ambiante.' },
+  { id: 'l3', q: 'Livrez-vous en Belgique ?', cle: 'belgique|belge', n: 3, etat: 'Proposée', titre: 'Livraison en Belgique', source: 'À confirmer : aucune source trouvée', manque: true,
+    corps: 'Oui, sous 5 jours ouvrés. Prix du transport : à compléter.' },
+]
+const T = (o) => ({ prio: 'Normale', canal: 'E-mail', origine: 'Client', mode: 'Agent', confiance: 'Haute', securite: 'Non', colere: 'Non', montant: 0, msgs: [], pas: [], lies: [], note: null, issue: '', preuve: '', rouvert: 0, cout: 0.06, ...o })
+const p = (e, t, x = {}) => ({ e, t, d: '3 s', k: 'ok', ...x })
+const TICKETS = [
+  T({ id: 413, sujet: 'Changer le rendez-vous de mercredi', client: 'Paul Azoulay', org: 'Particulier', type: 'rdv', canal: 'Phone', statut: 'Nouveau', cree: at('2027-01-04T10:18'), prochaine: 'Classer la demande', cout: 0, msgs: [{ de: 'Paul', h: '10:18', x: 'Bonjour, j’ai rendez-vous mercredi à 14 h, est-ce que je peux venir plutôt vendredi ?', via: 'Appel de 42 secondes, transcrit' }] }),
+  T({ id: 412, sujet: 'Le vélo 3 freine mal', client: 'Inès Carbonel', org: 'Bistrot Paloma', type: 'panne', prio: 'Urgente', canal: 'Forms', statut: 'À valider', cree: at('2027-01-04T09:12'), securite: 'Oui', montant: 90, prochaine: 'Attend ton accord pour prêter un vélo', cout: 0.11,
+    lies: [['Vélo', 'Fret n° 3, acheté le 12 mars 2025'], ['Garantie', 'Valable jusqu’au 12 mars 2027'], ['Project', 'Remplacer les freins du vélo 3']],
+    msgs: [{ de: 'Inès', h: '09:12', x: 'Bonjour, le vélo 3 met beaucoup trop de temps à s’arrêter quand la caisse est pleine. On livre tous les midis, pouvez-vous le prendre cette semaine ?' }, { de: 'Agent Atelier', ia: 1, h: '09:13', x: 'Bonjour Inès, merci pour le signalement. N’utilisez plus le vélo 3 d’ici la réparation. Je regarde le premier créneau de l’atelier et je reviens vers vous ce matin.' }],
+    pas: [p('Classer', 'Panne ou réparation, équipe Atelier. Le freinage touche à la sécurité : priorité urgente.', { r: 'r3', d: '2 s' }), p('Chercher', 'Vélo sous garantie. Plaquettes en stock : 6. Premier créneau : jeudi à 10:00.', { s: ['Garantie de 2 ans', 'Agenda de l’atelier'], d: '6 s' }), p('Agir', 'Créneau de jeudi à 10:00 réservé. Tâche créée dans Project.', { d: '3 s' }), p('Répondre', 'Réponse prête, avec le prêt d’un vélo pour 3 jours. Bloquée par une règle.', { r: 'r4', k: 'stop' })] }),
+  T({ id: 411, sujet: 'Caisse reçue fissurée', client: 'Lina Haddad', org: 'Particulier', type: 'remboursement', canal: 'E-mail', statut: 'À valider', cree: at('2027-01-04T08:47'), montant: 129, prochaine: 'Attend ton accord pour rembourser 129 €', cout: 0.09,
+    lies: [['Commande', 'CMD-2107, livrée le 30 déc.'], ['Produit', 'Caisse avant 80 L, 129 €']],
+    msgs: [{ de: 'Lina', h: '08:47', x: 'La caisse est arrivée fendue sur le côté, photo jointe. Je voudrais être remboursée.', pj: 'photo-caisse.jpg' }, { de: 'Lina', h: '10:05', x: 'En fait, si vous en avez une autre en stock, un échange me va aussi.', neuf: 1 }],
+    pas: [p('Classer', 'Remboursement ou échange, équipe Commandes.', { d: '2 s' }), p('Chercher', 'Livrée il y a 5 jours, dans le délai de 30 jours. La photo montre une fente de 12 cm.', { s: ['Retours et remboursements', 'Commande CMD-2107'], d: '7 s' }), p('Agir', 'Avoir de 129 € préparé, pas envoyé.', { r: 'r1', k: 'stop' })] }),
+  T({ id: 410, sujet: 'Facturé deux fois en décembre', client: 'Omar Belkacem', org: 'Traiteur Belkacem', type: 'facture', prio: 'Haute', statut: 'En traitement', cree: at('2027-01-04T09:40'), prochaine: 'Comparer deux paiements avec la banque', cout: 0.05,
+    lies: [['Factures', 'FAC-1188 et FAC-1191']], msgs: [{ de: 'Omar', h: '09:40', x: 'J’ai deux prélèvements de 240 € le 28 décembre pour la même révision.' }],
+    pas: [p('Classer', 'Facture, équipe Facturation. Montant en jeu : priorité haute.'), p('Chercher', 'Deux factures pour deux vélos différents. Un seul bon de travail signé.', { s: ['FAC-1188', 'FAC-1191'], d: '9 s' }), p('Agir', 'Lecture des mouvements bancaires en cours.', { k: 'run' })] }),
+  T({ id: 409, sujet: 'Quelle caisse pour des fleurs hautes ?', client: 'Tomasz Wilk', org: 'Fleurs Wilk', type: 'question', prio: 'Basse', canal: 'Live Chat', statut: 'En attente', attente: 'Client', relance: at('2027-01-06T09:00'), cree: at('2026-12-31T16:40'), prochaine: 'Attend la hauteur des bouquets, relance mercredi', cout: 0.04,
+    msgs: [{ de: 'Tomasz', h: '31 déc., 16:40', x: 'Je cherche une caisse plus haute, mes bouquets dépassent et le vent les abîme.' }, { de: 'Agent Conseil', ia: 1, h: '31 déc., 16:41', x: 'Bonjour Tomasz, la caisse Haute 120 L monte à 74 cm et la Très haute à 92 cm. Quelle est la hauteur de vos plus grands bouquets ?', src: ['Fiches produits'] }],
+    pas: [p('Classer', 'Question produit, équipe Conseil.'), p('Chercher', 'Deux caisses possibles. Il manque la hauteur des bouquets pour choisir.', { s: ['Fiches produits'] }), p('Répondre', 'Une question envoyée au client. Le délai est en pause.')] }),
+  T({ id: 408, sujet: 'Deux adresses pour la même commande', client: 'Boulangerie Safran', org: 'Boulangerie Safran', type: 'blocage', prio: 'Haute', canal: 'Agent', origine: 'Agent IA', statut: 'À valider', cree: at('2027-01-04T09:55'), prochaine: 'Attend ton choix entre deux adresses', cout: 0.07, ouvert: 'Agent Commandes',
+    lies: [['Commande', 'CMD-2098, départ aujourd’hui à 12:00'], ['Contact', 'Boulangerie Safran']],
+    msgs: [{ de: 'Agent Commandes', ia: 1, h: '09:55', x: 'Je dois expédier CMD-2098 avant midi. La commande indique le 14, rue des Lilas. La fiche du client indique le 3, quai Sud depuis le 2 janvier. Quelle adresse dois-je utiliser ?' }],
+    pas: [p('Chercher', 'L’adresse de la fiche a changé 2 jours après la commande.', { s: ['CMD-2098', 'Journal du contact'] }), p('Agir', 'Appel au client à 09:41 et 09:50, sans réponse.', { k: 'fail', d: '1 min' }), p('Demander', 'Ticket ouvert : je ne peux pas choisir seul.', { r: 'r7', k: 'stop' })] }),
+  T({ id: 406, sujet: 'Siège enfant sur le Fret ?', client: 'Maya Lindqvist', org: 'Particulier', type: 'question', prio: 'Basse', canal: 'Live Chat', statut: 'À valider', confiance: 'Basse', cree: at('2026-12-31T17:20'), prochaine: 'Attend une source pour répondre', cout: 0.05, lacune: 'l1',
+    msgs: [{ de: 'Maya', h: '31 déc., 17:20', x: 'Est-ce que je peux monter un siège enfant sur le modèle Fret ? Ma fille pèse 14 kg.' }],
+    pas: [p('Classer', 'Question produit, équipe Conseil.'), p('Chercher', 'Aucun article de Knowledge n’en parle. Une fiche technique donne une limite de 22 kg.', { s: ['Fiche technique du Fret, page 4'], d: '8 s' }), p('Répondre', 'Brouillon prêt, pas envoyé : la source n’est pas encore validée.', { r: 'r5', k: 'stop' })] }),
+  T({ id: 405, sujet: 'Colis bloqué depuis 3 jours', client: 'Café Mirador', org: 'Café Mirador', type: 'livraison', statut: 'En attente', attente: 'Transporteur', relance: at('2027-01-04T14:00'), cree: at('2026-12-31T11:05'), prochaine: 'Attend le transporteur, relance à 14:00', cout: 0.08,
+    lies: [['Commande', 'CMD-2090']], msgs: [{ de: 'Café Mirador', h: '31 déc., 11:05', x: 'Le suivi ne bouge plus depuis lundi.' }, { de: 'Agent Commandes', ia: 1, h: '31 déc., 11:06', x: 'Bonjour, le colis est arrêté au centre de tri. J’ai ouvert une enquête auprès du transporteur, réponse attendue lundi. Je vous écris dès que je l’ai.', src: ['Suivi du transporteur'] }],
+    pas: [p('Classer', 'Livraison, équipe Commandes.'), p('Chercher', 'Aucun mouvement depuis le 28 décembre.', { s: ['Suivi du transporteur'] }), p('Agir', 'Enquête ouverte, numéro ENQ-5521.'), p('Répondre', 'Client prévenu, avec une date.')] }),
+  T({ id: 404, sujet: 'La batterie du vélo de démo ne charge plus', client: 'Sami', org: 'Équipe Atelier', type: 'interne', prio: 'Basse', canal: 'Live Chat', origine: 'Interne', statut: 'En traitement', cree: at('2027-01-04T09:05'), prochaine: 'Chercher un chargeur en stock', cout: 0.03,
+    msgs: [{ de: 'Sami', h: '09:05', x: 'La batterie du vélo de démo ne charge plus, il me la faut pour samedi.' }], pas: [p('Classer', 'Demande interne, équipe Atelier.'), p('Chercher', 'Même panne en octobre : le chargeur était en cause.', { s: ['TCK-0291'], k: 'run' })] }),
+  T({ id: 403, sujet: 'Troisième relance, toujours rien', client: 'Marc Lenoir', org: 'Particulier', type: 'reclamation', prio: 'Haute', statut: 'En traitement', mode: 'Humain', humain: 'Nora', colere: 'Oui', cree: at('2026-12-30T15:30'), prochaine: 'Nora rappelle Marc ce matin', cout: 0.06, passe: 'Un client en colère parle à un humain.',
+    lies: [['Commande', 'CMD-2041'], ['Tickets passés', 'TCK-0352, TCK-0377']], msgs: [{ de: 'Marc', h: '30 déc., 15:30', x: 'C’est la troisième fois que j’écris. C’est inadmissible, je veux parler à quelqu’un.' }, { de: 'Agent Conseil', ia: 1, h: '30 déc., 15:31', x: 'Bonjour Marc, vous avez raison d’être mécontent. Je transmets tout de suite à Nora, avec l’historique complet. Vous n’aurez rien à répéter.' }],
+    pas: [p('Classer', 'Réclamation, équipe Conseil. Colère nette dans le message.'), p('Demander', 'Passé à Nora avec un résumé des 3 échanges.', { r: 'r6', k: 'stop' })] }),
+  T({ id: 401, sujet: 'Remboursement d’une sacoche', client: 'Chloé Perrin', org: 'Particulier', type: 'remboursement', statut: 'À valider', cree: at('2026-12-31T10:10'), montant: 45, prochaine: 'Attend un autre moyen de paiement', cout: 0.1,
+    lies: [['Commande', 'CMD-2077, payée par carte']], msgs: [{ de: 'Chloé', h: '31 déc., 10:10', x: 'Je renvoie la sacoche, elle est trop petite.' }, { de: 'Agent Commandes', ia: 1, h: '2 janv., 09:00', x: 'Bonjour Chloé, votre retour est bien arrivé. Je lance le remboursement.' }],
+    pas: [p('Chercher', 'Sacoche reçue le 2 janvier, en bon état.', { s: ['Retours et remboursements'] }), p('Agir', 'Accord de Nora le 2 janvier. Le remboursement de 45 € a échoué : carte expirée.', { k: 'fail' }), p('Demander', 'Aucun nouvel essai sans toi.', { k: 'stop' })] }),
+  T({ id: 407, sujet: 'Contrôle annuel de deux vélos', client: 'Aïcha Benali', org: 'Crèche Les Pinsons', type: 'rdv', statut: 'Résolu', cree: at('2026-12-31T11:20'), resolu: at('2027-01-04T09:31'), issue: 'Vérifiée', preuve: 'Le client confirme', prochaine: 'Se ferme le 11 janvier', tenu: true, cout: 0.05, note: 5,
+    lies: [['Appointments', 'Mercredi 6 janvier, 11:00'], ['Project', 'Contrôler les vélos des Pinsons']], msgs: [{ de: 'Aïcha', h: '31 déc., 11:20', x: 'Nos deux vélos ont un an. Faut-il prévoir un contrôle avant le printemps ?' }, { de: 'Agent Atelier', ia: 1, h: '31 déc., 11:22', x: 'Bonjour Aïcha, oui, un contrôle par an suffit pour votre usage. Je vous propose mercredi 6 à 11:00 pour les deux vélos.', src: ['Entretien du vélo'] }, { de: 'Aïcha', h: '09:30', x: 'Parfait pour mercredi, merci !' }],
+    pas: [p('Classer', 'Rendez-vous, équipe Atelier.'), p('Chercher', 'Un contrôle par an recommandé.', { s: ['Entretien du vélo'] }), p('Agir', 'Créneau du 6 janvier à 11:00 écrit dans Appointments.'), p('Contrôler', 'La cliente confirme. Résolution vérifiée.')] }),
+]
+const VALID = [
+  { id: 'v1', tk: 408, titre: 'À quelle adresse expédier CMD-2098 ?', pourquoi: 'L’agent a trouvé deux adresses et le client ne répond pas.', regle: 'r7', avant: at('2027-01-04T12:00'),
+    choix: ['14, rue des Lilas (commande)', '3, quai Sud (fiche du client)'], manque: 'Confirmation du client', sources: ['CMD-2098', 'Journal du contact'],
+    effet: { statut: 'Résolu', issue: 'Par un humain', preuve: 'Action contrôlée', pas: 'Adresse reçue, étiquette imprimée, départ à 12:00.' } },
+  { id: 'v2', tk: 412, titre: 'Prêter un vélo à Inès pendant 3 jours', pourquoi: 'La sécurité est en jeu et le prêt vaut 90 €.', regle: 'r4', avant: at('2027-01-04T11:12'),
+    diff: [['Vélo de prêt', 'Disponible', 'Compact n° 7, du 5 au 7 janvier'], ['Coût pour le client', '90 €', '0 €'], ['Atelier', 'Libre', 'Jeudi 7, 10:00']], sources: ['Garantie de 2 ans', 'Agenda de l’atelier'],
+    reponse: 'Bonjour Inès, le vélo 3 est attendu à l’atelier jeudi à 10:00, il sera prêt vendredi matin. En attendant, je vous prête un Compact dès demain, sans frais. Est-ce que cela vous convient ?',
+    effet: { statut: 'En attente', attente: 'Client', prochaine: 'Attend la réponse d’Inès, relance demain à 9:00', pas: 'Prêt enregistré, réponse envoyée.' },
+    suite: { texte: 'Pour une panne, l’agent prête un vélo sans demander jusqu’à 100 €.', si: [['type', '=', 'panne'], ['montant', '<=', 100]], alors: ['libre', ''] } },
+  { id: 'v3', tk: 411, titre: 'Rembourser 129 € à Lina', pourquoi: 'Un remboursement demande toujours un accord.', regle: 'r1', avant: at('2027-01-04T15:00'), alerte: 'Lina a écrit depuis : un échange lui va aussi. 4 caisses en stock.',
+    diff: [['Payé par le client', '129 €', '0 €'], ['Avoir', 'Aucun', 'AV-0214, 129 €'], ['Stock', 'Inchangé', 'Caisse fendue, sortie du stock']], sources: ['Retours et remboursements', 'Commande CMD-2107', 'photo-caisse.jpg'], montant: 129,
+    reponse: 'Bonjour Lina, je suis désolé pour la caisse. Je vous rembourse 129 € sur votre carte. Inutile de nous la renvoyer.',
+    autre: { label: 'Échanger plutôt', reponse: 'Bonjour Lina, je suis désolé pour la caisse. Une neuve part aujourd’hui, sans frais. Inutile de renvoyer l’ancienne.', pas: 'Échange créé, nouvelle caisse expédiée.' },
+    effet: { statut: 'Résolu', issue: 'Par un humain', preuve: 'Action contrôlée', pas: 'Remboursement parti, contrôlé dans la commande.' },
+    suite: { texte: 'L’agent rembourse sans demander jusqu’à 150 €.', si: [['type', '=', 'remboursement'], ['montant', '<=', 150]], alors: ['libre', ''] } },
+  { id: 'v4', tk: 401, titre: 'Le remboursement de 45 € a échoué', pourquoi: 'L’action acceptée le 2 janvier n’est pas passée : la carte a expiré.', regle: 'r1', avant: at('2027-01-04T16:00'),
+    diff: [['Moyen', 'Carte expirée', 'Virement, après l’IBAN de Chloé'], ['Montant', '45 €', '45 €, inchangé']], sources: ['Réponse de la banque, 2 janv.'], montant: 45,
+    reponse: 'Bonjour Chloé, le remboursement n’a pas pu passer sur votre carte, qui a expiré. Voici un lien sûr pour indiquer votre IBAN.',
+    effet: { statut: 'En attente', attente: 'Client', prochaine: 'Attend l’IBAN de Chloé, relance mercredi', pas: 'Demande d’IBAN envoyée par un lien sûr.' } },
+  { id: 'v5', tk: 406, titre: 'Répondre à Maya sur le siège enfant', pourquoi: 'Aucun article de Knowledge n’en parle. L’agent ne répond pas sans source fiable.', regle: 'r5', avant: at('2027-01-05T17:20'), manque: 'Un article validé', lacune: 'l1',
+    sources: ['Fiche technique du Fret, page 4'], reponse: 'Bonjour Maya, oui : le Fret accepte un siège enfant arrière jusqu’à 22 kg, avec l’adaptateur AD-22. Nous le montons à l’atelier en 20 minutes.',
+    effet: { statut: 'En attente', attente: 'Client', prochaine: 'Attend la réponse de Maya, relance mercredi', pas: 'Réponse envoyée avec sa source.' } },
+]
+// 30 jours d'historique, toujours les mêmes : les chiffres du tableau de bord et les essais de règles en sortent.
+const SUJETS = {
+  panne: ['Chaîne qui saute', 'Béquille qui grince', 'Écran éteint', 'Roue voilée', 'Freins à régler'], livraison: ['Où est mon colis ?', 'Changer l’adresse', 'Colis en retard', 'Livraison un samedi ?'],
+  remboursement: ['Casque trop petit', 'Rendre une sacoche', 'Caisse abîmée', 'Annuler ma commande'], facture: ['Renvoyer ma facture', 'Mauvaise adresse sur la facture', 'Numéro de TVA absent'],
+  question: ['Quelle autonomie ?', 'Quelle charge maximale ?', 'Garantie de la batterie', 'Entretien du vélo', 'Différence entre Fret et Compact'], rdv: ['Déplacer mon rendez-vous', 'Prendre rendez-vous', 'Annuler mon rendez-vous'],
+  reclamation: ['Très déçu du service', 'Toujours sans réponse'], interne: ['Pièce à commander', 'Accès à l’agenda'], blocage: ['Prix différent entre deux fiches', 'Stock négatif sur un produit'],
+}
+const GENS = [['Hugo Marchetti', 'Particulier'], ['Inès Carbonel', 'Bistrot Paloma'], ['Tomasz Wilk', 'Fleurs Wilk'], ['Aïcha Benali', 'Crèche Les Pinsons'], ['Jules Moreau', 'Particulier'], ['Sofia Ricci', 'Glaces Ricci'], ['Karim Naceur', 'Pressing Naceur'], ['Emma Schmidt', 'Particulier'], ['Noé Garnier', 'Librairie Garnier'], ['Yuki Tanaka', 'Particulier'], ['Clara Dumas', 'Primeur Dumas'], ['Ali Mansour', 'Particulier']]
+function historique () {
+  let g = 20270104
+  const r = () => { g = (g + 0x6d2b79f5) | 0; let x = Math.imul(g ^ (g >>> 15), 1 | g); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296 }
+  const un = (a) => a[Math.floor(r() * a.length)]
+  const sac = ['question', 'question', 'question', 'question', 'livraison', 'livraison', 'livraison', 'livraison', 'rdv', 'rdv', 'rdv', 'facture', 'facture', 'question', 'livraison', 'rdv', 'panne', 'panne', 'panne', 'remboursement', 'remboursement', 'reclamation', 'interne', 'blocage']
+  const out = []
+  for (let i = 0; i < 138; i++) {
+    const type = un(sac), ty = TYPES.find((x) => x.id === type), [client, org] = type === 'interne' ? ['Sami', 'Équipe Atelier'] : un(GENS)
+    const fin = +NOW - 36e5 * (18 + i * 5.05 + r() * 4), dur = type === 'reclamation' ? 20 + r() * 30 : 0.2 + r() * r() * 26
+    const t = T({ id: 400 - i, sujet: un(SUJETS[type]), client, org, type, prio: ty.prio, cree: fin - dur * 36e5, resolu: fin, dur, hist: 1,
+      canal: type === 'blocage' ? 'Agent' : un(['E-mail', 'E-mail', 'Live Chat', 'Live Chat', 'Phone', 'Forms']), origine: type === 'blocage' ? 'Agent IA' : type === 'interne' ? 'Interne' : 'Client',
+      montant: type === 'remboursement' ? Math.round(20 + r() * 190) : type === 'panne' && r() < 0.3 ? Math.round(30 + r() * 90) : 0,
+      securite: type === 'panne' && r() < 0.22 ? 'Oui' : 'Non', colere: type === 'reclamation' || r() < 0.02 ? 'Oui' : 'Non', confiance: r() < 0.04 ? 'Basse' : r() < 0.25 ? 'Moyenne' : 'Haute' })
+    if (t.securite === 'Oui') t.prio = 'Urgente'
+    const h = bloque(t, REGLES.filter((x) => x.actif))
+    t.passe = h ? h.texte : ''
+    if (h && h.alors[0] === 'main') t.mode = 'Humain'
+    t.rouvert = r() < 0.05 ? 1 : 0
+    t.issue = h ? 'Par un humain' : r() < 0.13 ? 'Sans nouvelle' : 'Vérifiée'
+    t.preuve = t.issue === 'Sans nouvelle' ? 'Aucune : le client n’a pas répondu' : un(['Le client confirme', 'Action contrôlée'])
+    t.statut = +NOW - fin > 7 * 864e5 ? 'Clos' : 'Résolu'
+    t.tenu = r() > (h ? 0.2 : 0.03)
+    t.note = r() < 0.4 ? (h ? un([3, 4, 5]) : un([4, 5, 5, 5, 3])) : null
+    t.cout = Math.round((0.03 + r() * 0.12) * 100) / 100
+    t.prochaine = t.statut === 'Clos' ? 'Rien à faire' : 'Se ferme 7 jours après'
+    t.pas = [p('Classer', ty.nom + ', équipe ' + EQUIPES.find((e) => e.id === ty.equipe).nom + '.'), p('Chercher', 'Informations trouvées.', { s: ty.sources.slice(0, 1) }), h ? p('Demander', h.texte, { r: h.id, k: 'stop' }) : p('Répondre', 'Réponse envoyée avec sa source.'), p('Contrôler', t.preuve + '.')]
+    t.msgs = [{ de: client.split(' ')[0], h: 'Archive', x: t.sujet + (/[?]$/.test(t.sujet) ? '' : '.') }]
+    out.push(t)
+  }
+  return out
+}
+// ── Moteur de règles : le même pour un nouveau ticket, un essai et l'historique ──
+const vrai = (t, [f, op, v]) => op === '>' ? +t[f] > +v : op === '<=' ? +t[f] <= +v : t[f] === v
+const touche = (t, r) => r.si.length > 0 && r.si.every((c) => vrai(t, c))
+/** La règle qui demande un humain pour ce ticket, ou null. */
+function bloque (t, regles) {
+  const oui = regles.filter((r) => touche(t, r)), libre = oui.some((r) => r.alors[0] === 'libre')
+  return oui.find((r) => ['accord', 'main'].includes(r.alors[0]) && !(libre && r.souple)) || null
+}
+/** Ajoute des heures ouvrées (lun. à ven., 9:00 à 18:00). */
+function ouvre (depart, heures) {
+  const d = new Date(depart); let reste = heures * 60
+  while (reste > 0) {
+    if (d.getDay() % 6 === 0 || d.getHours() >= 18) { d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); continue }
+    if (d.getHours() < 9) d.setHours(9, 0, 0, 0)
+    const pas = Math.min(reste, (18 - d.getHours()) * 60 - d.getMinutes())
+    d.setMinutes(d.getMinutes() + pas); reste -= pas
+  }
+  return +d
+}
+const $ = (s) => document.querySelector(s), cp = (x) => JSON.parse(JSON.stringify(x))
+const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+const norm = (x) => String(x ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+const PATHS = {
+  valider: 'M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0M12 7V13M12 16.500V16.600', ticket: 'M3 7A2 2 0 0 1 5 5H19A2 2 0 0 1 21 7V10A2 2 0 0 0 21 14V17A2 2 0 0 1 19 19H5A2 2 0 0 1 3 17V14A2 2 0 0 0 3 10ZM14 5V8M14 11V13M14 16V19',
+  dash: 'M5 20V12M12 20V4M19 20V9', livre: 'M4 5A2 2 0 0 1 6 3H20V21H6A2 2 0 0 1 4 19ZM4 19A2 2 0 0 1 6 17H20M12 7V10M12 12.900V13', type: 'M4 4H11L20 13L13 20L4 11ZM8 8V8.100', equipe: 'M12 9a3.500 3.500 0 1 1-7 0a3.500 3.500 0 1 1 7 0M2 20A6.500 6.500 0 0 1 15 20M16 5.700A3.500 3.500 0 0 1 16 12.300M18 15A6 6 0 0 1 22 20', delai: 'M21 13a9 9 0 1 1-18 0a9 9 0 1 1 18 0M12 8V13L15 15M9 2H15',
+  regle: 'M5 3V15Q5 19 10 19H15M5 9H15M14 6L17 9L14 12M14 16L17 19L14 22', x: 'M5 5L19 19M19 5L5 19', plus: 'M5 12H19M12 5V19', menu: 'M3 6H21M3 12H21M3 18H21', back: 'M14 5L7 12L14 19', down: 'M6 9L12 15L18 9', search: 'M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0M15 15L21 21', filter: 'M3 6H21M7 12H17M10 18H14',
+  star: 'M12 3L14.800 9L21 9.700L16.400 14L17.700 20.500L12 17.200L6.300 20.500L7.600 14L3 9.700L9.200 9Z', kaby: 'M10 3L12.500 10L20 12.500L12.500 15L10 22L7.500 15L1 12.500L7.500 10ZM19 2V7M16.500 4.500H21.500', liste: 'M8 6H21M8 12H21M8 18H21M3.500 6V6.100M3.500 12V12.100M3.500 18V18.100', cols: 'M4 4H8V20H4ZM10 4H14V14H10ZM16 4H20V17H16Z', cal: 'M4 5H20V20H4ZM4 10H20M8 3V6M16 3V6', cartes: 'M4 4H10V10H4ZM14 4H20V10H14ZM4 14H10V20H4ZM14 14H20V20H14Z',
+  ok: 'M5 12.500L10 17.500L19 7', stop: 'M9 6V18M15 6V18', bot: 'M5 9H19V19H5ZM12 9V5M9 13V14.500M15 13V14.500M2.500 13V16M21.500 13V16', doc: 'M6 3H14L19 8V21H6ZM9 12H15M9 16H13', alerte: 'M12 4L21.500 20H2.500ZM12 10V14.500M12 17V17.100', save: 'M6 3H18V21L12 17L6 21Z', haut: 'M6 15L12 9L18 15',
+}
+const ico = (k, plein) => `<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="${plein ? 'currentColor' : 'none'}" aria-hidden="true"><path d="${PATHS[k]}"/></svg>`
+const btn = (t, a, c = 'outline') => `<button class="kbm-btn kbm-btn-md kbm-btn-${c}" onclick="${a}">${t}</button>`
+const plain = (t, a) => `<button class="plain" onclick="${a}">${t}</button>`
+const ic = (k, l, a) => `<button class="icon" title="${l}" aria-label="${l}" onclick="${a}">${ico(k)}</button>`
+const eur = (n, d = 0) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: d, maximumFractionDigits: d })
+const num = (n) => 'TCK-' + String(n).padStart(4, '0')
+const pc = (a, b) => (b ? Math.round((a * 100) / b) : 0)
+const s = (n, un, des) => n + ' ' + (n > 1 ? des : un)
+const plus = (l) => esc(l).replace(/\n/g, '<br>')
+
+let S = { t: [...TICKETS, ...historique()], v: cp(VALID), faits: [], types: cp(TYPES), eq: cp(EQUIPES), dl: cp(DELAIS), r: cp(REGLES), l: cp(LACUNES), fav: {}, champs: [], blocs: ['valider', 'issues', 'motifs', 'types', 'lacunes', 'delais'], act: {}, vues: [
+  { nom: 'Tickets ouverts', mode: 'liste', f: { statut: ['Nouveau', 'En traitement', 'À valider', 'En attente'] }, tri: ['du', 1] },
+  { nom: 'Délai à surveiller', mode: 'liste', f: { delai: ['Dépassé', 'À risque'] }, tri: ['du', 1] },
+  { nom: 'Ouverts par un agent', mode: 'liste', f: { origine: ['Agent IA'] }, tri: ['cree', -1] },
+  { nom: 'Par statut', mode: 'cols', f: { statut: ['Nouveau', 'En traitement', 'À valider', 'En attente', 'Résolu'] }, tri: ['du', 1] },
+  { nom: 'Résolus sans humain', mode: 'liste', f: { solo: ['Oui'] }, tri: ['resolu', -1] },
+  { nom: 'Tous les tickets', mode: 'liste', f: {}, tri: ['cree', -1] } ] }
+let page = 'dash', id = null, onglet = 'Vue générale', panneau = '', vi = 0, V = cp(S.vues[0]), q = '', limite = 40, retour = [], avant = null, edite = {}, dispo = false, brouillon = null, envoi = 'agent', fil = [], timer, course = 0
+
+const tk = (n) => S.t.find((t) => t.id === n), ty = (k) => S.types.find((x) => x.id === k), eqDe = (t) => S.eq.find((e) => e.id === (t.equipe || ty(t.type)?.equipe)) || S.eq[0]
+const agent = (t) => t.ouvert || eqDe(t).agent
+const std = () => S.dl.find((d) => d.defaut)
+const du = (t) => ouvre(t.cree, std().objectifs[t.prio][1])
+const seul = (t) => fini(t) && t.issue === 'Vérifiée' && !t.passe && !t.rouvert
+const fini = (t) => ['Résolu', 'Clos'].includes(t.statut)
+function delai (t) {
+  if (fini(t)) return t.tenu === false ? 'Dépassé' : 'Tenu'
+  if (t.statut === 'En attente') return 'En pause'
+  const d = du(t); return d < +NOW ? 'Dépassé' : d - +NOW < 3 * 36e5 ? 'À risque' : 'À l’heure'
+}
+const hm = (d) => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+const jour = (d) => { const n = Math.round((new Date(d).setHours(12, 0, 0, 0) - new Date(NOW).setHours(12, 0, 0, 0)) / 864e5); return n === 0 ? 'aujourd’hui' : n === 1 ? 'demain' : n === -1 ? 'hier' : new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) }
+const quand = (d) => { const j = jour(d); return j === 'aujourd’hui' ? hm(d) : j + ', ' + hm(d) }
+const TON = { 'À valider': 'red', Nouveau: '', 'En traitement': '', 'En attente': 'mut', Résolu: 'green', Clos: 'mut', Urgente: 'red', Haute: 'gold', Normale: 'mut', Basse: 'mut', Dépassé: 'red', 'À risque': 'gold', 'À l’heure': 'green', Tenu: 'green', 'En pause': 'mut' }
+const tag = (x) => `<span class="tag t-${TON[x] || ''}"><span class="dot"></span>${esc(x)}</span>`
+const qui = (t) => t.mode === 'Humain' ? `<span class="who"><span class="bot h">${esc((t.humain || 'T')[0])}</span>${esc(t.humain || 'Équipe')}</span>` : `<span class="who"><span class="bot">${ico('bot')}</span>${esc(agent(t))}</span>`
+const delaiTxt = (t) => { const e = delai(t); return fini(t) ? tag(e) : e === 'En pause' ? tag(e) : `<span class="tag t-${TON[e]}"><span class="dot"></span>${e === 'Dépassé' ? 'Dépassé' : 'Avant ' + quand(du(t))}</span>` }
+const src = (a) => a?.length ? `<div class="srcs">${a.map((x) => `<span class="src">${ico('doc')}${esc(x)}</span>`).join('')}</div>` : ''
+
+// ── Changements et annulation ──
+function dire (texte, annule) {
+  const m = $('.msg'); m.innerHTML = `<span>${esc(texte)}</span>${annule ? '<button onclick="annuler()">Annuler</button>' : ''}`; m.hidden = false
+  clearTimeout(timer); timer = setTimeout(() => (m.hidden = true), annule ? 7000 : 3200)
+}
+function garder () { avant = JSON.stringify(S) }
+function annuler () { if (!avant) return; course++; S = JSON.parse(avant); avant = null; if (page === 'ticket' && !tk(id)) aller('tickets'); dessine(); dire('Changement annulé') }
+const noter = (cle, x) => (S.act[cle] ??= []).unshift({ h: hm(NOW), x })
+
+// ── Navigation ──
+const NOMS = { dash: 'Tableau de bord', valider: 'À valider', tickets: 'Tickets', lacunes: 'Réponses manquantes', types: 'Types de ticket', equipes: 'Équipes', delais: 'Délais promis', regles: 'Règles métier' }
+const FICHES = { ticket: 'tickets', type: 'types', equipe: 'equipes', delai: 'delais', regle: 'regles' }
+function aller (p, i = null, garde) {
+  if (garde) retour.push([page, id, onglet]); else retour = []
+  page = p; id = i; onglet = p === 'ticket' ? 'Vue générale' : ''; panneau = ''; $('nav').className = ''; dispo = false; envoi = 'agent'
+  if (p !== 'regle') brouillon = null
+  dessine(); $('main').scrollTop = 0
+}
+function revenir () { const r = retour.pop(); if (r) { [page, id, onglet] = r; panneau = ''; dessine() } else aller(FICHES[page]) }
+function ouvrir (n) { aller('ticket', n, true) }
+function voir (nom, f, mode = 'liste') { q = ''; vi = -1; V = { nom, mode, f, tri: ['cree', -1] }; limite = 40; aller('tickets') }
+function vue (i) { vi = i; V = cp(S.vues[i]); q = ''; limite = 40; panneau = ''; page = 'tickets'; dessine() }
+function ferme () { panneau = ''; $('nav').className = ''; dessine() }
+function montre (k) { panneau = panneau === k ? '' : k; dessine() }
+
+// ── Tickets : la Kybernos Bar ──
+const FACETTES = { statut: ['Statut', (t) => t.statut], delai: ['Délai', delai], qui: ['Qui agit', (t) => (t.mode === 'Humain' ? 'Humain' : 'Agent IA')], type: ['Type', (t) => t.type], prio: ['Priorité', (t) => t.prio], canal: ['Canal', (t) => t.canal], origine: ['Origine', (t) => t.origine], issue: ['Issue', (t) => t.issue], solo: ['Vérifié, sans humain', (t) => (seul(t) ? 'Oui' : 'Non')], passe: ['Passé à un humain par', (t) => t.passe] }
+const val = (f, x) => (f === 'type' ? ty(x)?.nom : x === '' ? 'Aucune' : x)
+const TRIS = { du: 'Délai', cree: 'Date de création', prio: 'Priorité', resolu: 'Date de résolution', cout: 'Coût' }
+const cleTri = { du: (t) => (fini(t) ? 9e15 : t.statut === 'En attente' ? 8e15 : du(t)), cree: (t) => t.cree, prio: (t) => PRIOS.indexOf(t.prio), resolu: (t) => t.resolu || 0, cout: (t) => t.cout }
+function lignes (w = V, texte = q) {
+  const n = norm(texte)
+  return S.t.filter((t) => (!w.fav || S.fav[t.id]) && Object.entries(w.f).every(([k, l]) => !l.length || l.includes(FACETTES[k][1](t))) && (!n || norm([num(t.id), t.sujet, t.client, t.org, t.prochaine].join(' ')).includes(n)))
+    .sort((a, b) => (cleTri[w.tri[0]](a) - cleTri[w.tri[0]](b)) * w.tri[1])
+}
+const etoile = (t) => `<button class="fav ${S.fav[t.id] ? 'star' : ''}" aria-label="Favori" aria-pressed="${!!S.fav[t.id]}" onclick="event.stopPropagation();S.fav[${t.id}]=!S.fav[${t.id}];resultats()">${ico('star', S.fav[t.id])}</button>`
+const clic = (t) => `tabindex="0" data-id="${t.id}" onclick="ouvrir(${t.id})" onkeydown="if(event.key==='Enter'&&event.target===this)ouvrir(${t.id})"`
+const MODES = { cols: 'Colonnes', cal: 'Semaine', cartes: 'Cartes', liste: 'Liste' }
+function barre () {
+  const n = Object.values(V.f).filter((l) => l.length).length + (V.fav ? 1 : 0)
+  return `<div class="kb6-tb-tools project-bar" data-bar="helpdesk"><div class="pbar-views"><div class="kb6-tb-viewgrp">${Object.entries(MODES).map(([k, l]) => `<button class="kb6-tb-vbtn ${V.mode === k ? 'on' : ''}" aria-pressed="${V.mode === k}" aria-label="${l}" title="${l}" onclick="V.mode='${k}';dessine()">${ico(k)}<span>${l}</span></button>`).join('')}</div>
+    <button class="filter4 ask-view" onclick="vueKaby()" aria-label="Vue avec Kaby" title="Vue avec Kaby">${ico('kaby')}<span>Vue avec Kaby</span></button></div>
+    <div class="pbar-actions"><button class="filter4" onclick="montre('filtre')" aria-label="Filtres" aria-expanded="${panneau === 'filtre'}">${ico('filter')}<span>Filtres</span>${n || ''}</button>
+    <button class="filter4 pbar-sort" onclick="montre('tri')" aria-label="Trier"><span>${TRIS[V.tri[0]]}</span>${ico('down')}</button><button class="filter4" aria-label="Inverser le tri" onclick="V.tri[1]*=-1;dessine()">${V.tri[1] === 1 ? '↑' : '↓'}</button>
+    <label class="kb6-tb-search">${ico('search')}<input type="search" id="cherche" aria-label="Recherche" placeholder="Rechercher…" value="${esc(q)}" oninput="q=this.value;limite=40;resultats()"></label></div></div>`
+}
+const pageTickets = () => barre() + '<div id="puces" class="row chips"></div><div id="res"></div>'
+const carte = (t) => `<article ${clic(t)}><div class="row spread" style="margin:0">${tag(t.prio)}${etoile(t)}</div><div><b>${esc(t.sujet)}</b></div><small>${esc(t.client)} · ${num(t.id)}</small><div>${qui(t)}</div><div><small>${esc(t.prochaine)}</small></div><div>${delaiTxt(t)}</div></article>`
+function resultats () {
+  if (page !== 'tickets') return
+  const a = lignes(), z = a.slice(0, limite)
+  $('#nb').textContent = a.length
+  $('#puces').innerHTML = [...Object.entries(V.f).flatMap(([k, l]) => l.length > 2 ? `<button class="plain" title="${esc(l.join(', '))}" onclick="delete V.f['${k}'];dessine()">${FACETTES[k][0]} : ${l.length} choix ${ico('x')}</button>` : l.map((x) => `<button class="plain" onclick="facette('${k}',${esc(JSON.stringify(x))})">${FACETTES[k][0]} : ${esc(val(k, x))} ${ico('x')}</button>`)), V.fav ? `<button class="plain" onclick="V.fav=false;dessine()">Favoris ${ico('x')}</button>` : ''].join('')
+  let h
+  if (!a.length) h = `<div class="empty"><p>Aucun ticket ne correspond à ces critères.</p>${btn('Effacer les filtres', "V.f={};V.fav=false;q='';dessine()")}</div>`
+  else if (V.mode === 'cols') h = `<div class="board">${STATUTS.map((st) => [st, z.filter((t) => t.statut === st)]).filter(([, l]) => l.length).map(([st, l]) => `<div class="lane"><b>${st} · ${a.filter((t) => t.statut === st).length}</b>${l.map(carte).join('')}</div>`).join('')}</div>`
+  else if (V.mode === 'cartes') h = `<div class="collection">${z.map(carte).join('')}</div>`
+  else if (V.mode === 'cal') {
+    const j = [4, 5, 6, 7, 8].map((d) => new Date(2027, 0, d)), quandDu = (t) => (t.statut === 'En attente' ? t.relance || +NOW : du(t)), o = a.filter((t) => !fini(t))
+    h = `<p class="nb">Échéance des tickets ouverts. Pour un ticket en pause, c’est la date de relance.</p><div class="sem">${j.map((d, i) => { const l = o.filter((t) => { const x = new Date(quandDu(t)); return i === 0 ? x < new Date(2027, 0, 5) : x.toDateString() === d.toDateString() }).sort((x, y) => quandDu(x) - quandDu(y)); return `<div class="${i ? '' : 'auj'}"><b>${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric' })}</b>${l.map((t) => `<article ${clic(t)}><small>${t.statut === 'En attente' ? 'Relance ' + hm(quandDu(t)) : delai(t) === 'Dépassé' ? 'Dépassé, ' + jour(du(t)) : 'Avant ' + hm(du(t))}</small><br><b>${esc(t.sujet)}</b></article>`).join('') || '<br><small>Rien ce jour-là</small>'}</div>` }).join('')}</div>`
+  } else h = `<table class="grid"><thead><tr><th>Sujet</th><th>Statut</th><th>Qui agit</th><th>Prochaine action</th><th>Type</th><th>Délai</th></tr></thead><tbody>${z.map((t) => `<tr ${clic(t)}><td><span class="name">${etoile(t)}<span>${esc(t.sujet)}<br><small>${esc(t.client)} · ${num(t.id)}</small></span></span></td><td>${tag(t.statut)}</td><td class="qui">${qui(t)}</td><td>${esc(t.prochaine)}</td><td>${esc(ty(t.type)?.nom)}</td><td>${delaiTxt(t)}</td></tr>`).join('')}</tbody></table>`
+  $('#res').innerHTML = h + (a.length > limite && V.mode !== 'cal' ? `<footer>${limite} tickets affichés sur ${a.length} ${plain('Afficher la suite', 'limite+=60;resultats()')}</footer>` : '')
+}
+function facette (k, x) { const l = V.f[k] || []; V.f[k] = l.includes(x) ? l.filter((y) => y !== x) : [...l, x]; if (!V.f[k].length) delete V.f[k]; limite = 40; dessine() }
+
+// ── À valider ──
+function carteDecision (d, dansFiche) {
+  const t = tk(d.tk), r = S.r.find((x) => x.id === d.regle), e = edite[d.id] || {}, reste = d.avant - +NOW
+  const tard = reste < 0 ? 'Dépassé' : reste < 5 * 36e5 ? `Avant ${hm(d.avant)}` : 'Avant ' + quand(d.avant)
+  return `<section class="dec" data-d="${d.id}"><div class="row spread"><span class="row">${qui({ ...t, mode: 'Agent' })}</span><span class="tag t-${reste < 2 * 36e5 ? 'red' : 'mut'}"><span class="dot"></span>${tard}</span></div>
+    <div><h2>${esc(d.titre)}</h2><p class="why" style="margin-top:4px">${esc(d.pourquoi)}</p></div>
+    ${d.alerte ? `<div class="alerte">${ico('alerte')}<span>${esc(d.alerte)}</span></div>` : ''}${d.manque ? `<div><small>Ce qui manque à l’agent : <b>${esc(d.manque)}</b></small></div>` : ''}
+    ${d.diff ? `<table class="diff"><thead><tr><th></th><th>Maintenant</th><th>Après ton accord</th></tr></thead><tbody>${d.diff.map((l) => `<tr>${l.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : ''}
+    ${d.choix ? `<div class="cta">${d.choix.map((c, i) => btn(esc(c), `decider('${d.id}','choix',${i})`, i ? 'outline' : 'outline')).join('')}</div>` : ''}
+    ${d.reponse ? (e.modif ? `<label><small>La réponse au client</small><textarea id="rep-${d.id}" rows="4" oninput="edite['${d.id}'].texte=this.value">${esc(e.texte ?? d.reponse)}</textarea></label>` : `<div class="quote"><small>Réponse prête pour ${esc(t.client.split(' ')[0])}</small>${plus(d.reponse)}</div>`) : ''}
+    ${src(d.sources)}
+    ${e.refus ? `<label><small>Dis à l’agent quoi faire à la place</small><textarea id="non-${d.id}" rows="2" placeholder="Par exemple : propose un échange avant de rembourser."></textarea></label><div class="cta">${btn('Envoyer la consigne', `decider('${d.id}','refus')`, 'primary')}${plain('Retour', `delete edite['${d.id}'];dessine()`)}</div>`
+      : `<div class="cta">${d.choix ? '' : btn(e.modif ? 'Approuver avec mes changements' : 'Approuver', `decider('${d.id}','oui')`, 'primary')}${d.autre && !e.modif ? btn(esc(d.autre.label), `decider('${d.id}','autre')`) : ''}${d.reponse && !e.modif ? btn('Modifier', `edite['${d.id}']={modif:1};dessine();$('#rep-${d.id}').focus()`) : ''}${btn('Refuser', `edite['${d.id}']={refus:1};dessine();$('#non-${d.id}').focus()`)}${plain('Je m’en occupe', `decider('${d.id}','moi')`)}</div>`}
+    <div class="row spread"><small>${r ? `Règle : <button class="link" onclick="aller('regle','${r.id}',true)">${esc(r.texte)}</button>` : esc(d.motif || '')}</small>${dansFiche ? '' : `<button class="link" onclick="ouvrir(${d.tk})"><small style="color:inherit">${num(d.tk)} · ${esc(t.sujet)}</small></button>`}</div></section>`
+}
+const SUITES = { oui: 'Approuvé', autre: 'Approuvé, autre solution', refus: 'Refusé avec une consigne', moi: 'Repris par toi', choix: 'Réponse donnée à l’agent' }
+function pageValider () {
+  const fait = (f, i) => `<div class="fait" data-f="${f.tk}"><span class="bot">${ico('ok')}</span><span class="gr"><b>${esc(f.titre)}</b><br><small>${SUITES[f.quoi]}</small></span>${f.suite ? btn('En faire une règle ?', `depuisDecision(${i})`) : ''}${plain('Voir le ticket', `ouvrir(${f.tk})`)}</div>`
+  const a = [...S.v.map((d) => [d.avant, carteDecision(d)]), ...S.faits.map((f, i) => [f.avant, fait(f, i)])].sort((x, y) => x[0] - y[0])
+  return `<div class="decs"><p class="nb" style="margin-bottom:0">Les agents avancent seuls. Ici, seulement ce qu’ils ne peuvent pas décider sans toi. Ces cartes sont aussi dans le fil « À valider » de Kybernos.</p>
+    ${a.map((x) => x[1]).join('')}${S.v.length ? '' : `<div class="empty"><p>Rien à décider. Les agents continuent.</p>${btn('Voir les tickets en cours', 'vue(0);aller(\'tickets\')')}</div>`}</div>`
+}
+function decider (vid, quoi, i) {
+  const d = S.v.find((x) => x.id === vid), t = tk(d.tk), nom = t.client.split(' ')[0]
+  const texte = quoi === 'refus' ? $('#non-' + vid).value.trim() : quoi === 'autre' ? d.autre.reponse : edite[vid]?.texte?.trim() || d.reponse
+  if (quoi === 'refus' && !texte) { dire('Écris une consigne : sans elle, l’agent reviendrait avec la même demande.'); $('#non-' + vid).focus(); return }
+  garder()
+  S.v = S.v.filter((x) => x.id !== vid); delete edite[vid]
+  S.faits.unshift({ avant: d.avant, titre: d.titre, quoi, tk: d.tk, suite: quoi === 'oui' ? d.suite : null })
+  t.pas = t.pas.map((x) => (x.k === 'stop' ? { ...x, k: 'ok' } : x))
+  if (quoi === 'refus') { t.msgs.push({ note: 1, de: 'Toi', h: hm(NOW), x: texte }); t.pas.push(p('Agir', 'Consigne reçue, l’agent prépare une autre solution.', { k: 'run' })); t.statut = 'En traitement'; t.prochaine = 'Suivre ta consigne' }
+  else if (quoi === 'moi') { t.mode = 'Humain'; t.humain = 'Toi'; t.statut = 'En traitement'; t.prochaine = 'Tu réponds à ' + nom }
+  else {
+    const f = d.effet
+    if (quoi === 'choix') t.msgs.push({ de: 'Toi', h: hm(NOW), x: d.choix[i] })
+    else if (texte) t.msgs.push({ de: agent(t), ia: 1, h: hm(NOW), x: texte, src: d.sources?.slice(0, 1) })
+    t.pas.push(p('Agir', quoi === 'autre' ? d.autre.pas : f.pas), ...(f.statut === 'Résolu' ? [p('Contrôler', 'Action contrôlée. Ticket résolu.')] : []))
+    Object.assign(t, { statut: f.statut, attente: f.attente || '', prochaine: f.prochaine || 'Se ferme 7 jours après', issue: f.issue || '', preuve: f.preuve || '' })
+    if (f.statut === 'Résolu') { t.resolu = +NOW; t.tenu = delai({ ...t, statut: 'Nouveau' }) !== 'Dépassé' } else t.relance = at('2027-01-06T09:00')
+    if (d.lacune && S.l.find((x) => x.id === d.lacune)?.etat === 'Proposée') dire('Réponse envoyée.')
+  }
+  t.passe ||= S.r.find((x) => x.id === d.regle)?.texte || ''
+  noter('t' + t.id, `${SUITES[quoi]} : ${d.titre}`)
+  dessine(); dire(SUITES[quoi], true); $(`[data-f="${d.tk}"]`)?.scrollIntoView({ block: 'center' })
+}
+function depuisDecision (i) { brouillon = { ...cp(S.faits[i].suite), origine: 'Après une décision', actif: false }; aller('regle', 'neuf', true) }
+
+// ── Fiche ticket ──
+function etapes (t) {
+  const I = { ok: 'ok', stop: 'stop', fail: 'x', run: 'kaby' }
+  return t.pas.map((x, i) => { const r = S.r.find((y) => y.id === x.r); return `<div class="pas ${x.k}"><span class="pt">${ico(I[x.k])}</span><details ${x.k !== 'ok' || i === t.pas.length - 1 ? 'open' : ''}><summary><b>${esc(x.e)}</b><small>${x.k === 'run' ? 'en cours' : x.k === 'fail' ? 'échec' : esc(x.d)}</small></summary><p>${esc(x.t)}</p>${r ? `<p>Règle appliquée : <button class="link" onclick="aller('regle','${r.id}',true)">${esc(r.texte)}</button></p>` : ''}${src(x.s)}</details></div>` }).join('')
+}
+function phrase (t) {
+  if (t.statut === 'À valider') return `${agent(t)} s’est arrêté : ${t.prochaine.replace(/^Attend/, 'il attend')}.`
+  if (fini(t)) return t.issue === 'Sans nouvelle' ? 'Fermé sans nouvelle du client. Rien ne prouve que c’est réglé.' : `Résolu. ${t.preuve}.`
+  if (t.mode === 'Humain') return `${t.humain === 'Toi' ? 'Tu t’occupes' : t.humain + ' s’occupe'} de ce ticket. L’agent prépare, sans rien envoyer.`
+  return `${agent(t)} : ${t.prochaine.charAt(0).toLowerCase() + t.prochaine.slice(1)}.`
+}
+function vueTicket (t) {
+  const d = S.v.find((x) => x.tk === t.id), moi = t.mode === 'Humain'
+  return `<div class="hd"><div>${d ? '' : `<div class="etat"><span class="bot ${moi ? 'h' : ''}">${moi ? esc((t.humain || 'T')[0]) : ico('bot')}</span><span class="gr">${esc(phrase(t))}</span>${fini(t) ? (t.statut === 'Résolu' ? plain('Rouvrir', `rouvre(${t.id})`) : '') : moi ? plain('Rendre à l’agent', `mode(${t.id},'Agent')`) : plain('Reprendre la main', `mode(${t.id},'Humain')`)}</div>`}
+    ${d ? carteDecision(d, true) : ''}
+    <div class="cols"><section><h2>Échange</h2>${t.msgs.map((m) => m.note ? `<div class="bul note"><small style="margin:0 0 3px">Consigne à l’agent, invisible pour le client</small>${plus(m.x)}</div>` : `<div class="bul ${m.ia || m.de === 'Toi' ? 'moi' : ''}">${plus(m.x)}${src([...(m.src || []), ...(m.pj ? [m.pj] : [])])}<small>${esc(m.de)}, ${esc(m.h)}${m.via ? '. ' + esc(m.via) : ''}</small></div>`).join('')}
+    ${t.statut === 'Clos' ? '<small>Ticket clos. Une nouvelle réponse du client ouvre un ticket lié.</small>' : `<form class="envoi" onsubmit="event.preventDefault();envoyer(${t.id},this.x.value)"><textarea name="x" id="ecrire" aria-label="Écrire" placeholder="${envoi === 'agent' ? 'Une consigne pour l’agent, le client ne la voit pas' : 'Ta réponse au client'}"></textarea><div class="row"><span class="segm"><button type="button" aria-pressed="${envoi === 'agent'}" onclick="cible('agent')">À l’agent</button><button type="button" aria-pressed="${envoi === 'client'}" onclick="cible('client')">Au client</button></span><button class="kbm-btn kbm-btn-md kbm-btn-primary">Envoyer</button></div></form>`}</section>
+    <section><h2>Ce que l’agent a fait</h2>${etapes(t) || '<small>L’agent n’a pas encore commencé.</small>'}</section></div></div>
+    <div class="side"><div class="chunk"><small>Délai</small><div>${delaiTxt(t)}</div><small>Priorité</small><div>${tag(t.prio)}</div></div>
+      <div class="chunk"><small>Demandeur</small><div><b>${esc(t.client)}</b>${t.org !== t.client ? '<br>' + esc(t.org) : ''}</div><small>Reçu par</small><div>${esc(t.canal === 'Agent' ? agent(t) : t.canal)}, ${quand(t.cree)}</div></div>
+      <div class="chunk"><small>Type et équipe</small><div><button class="link" onclick="aller('type','${t.type}',true)">${esc(ty(t.type)?.nom)}</button><br>${esc(eqDe(t).nom)}, responsable ${esc(eqDe(t).resp)}</div><small>Confiance de l’agent</small><div>${esc(t.confiance)}</div></div>
+      ${t.lies?.length ? `<div class="chunk">${t.lies.map(([k, x]) => `<small>${esc(k)}</small><div style="margin-bottom:8px">${esc(x)}</div>`).join('')}</div>` : ''}
+      <div class="chunk"><small>Coût de l’IA</small><div>${eur(t.cout, 2)}</div>${t.note ? `<small>Note du client</small><div>${t.note} sur 5</div>` : ''}</div></div></div>`
+}
+const cible = (c) => { const x = $('#ecrire').value; envoi = c; dessine(); $('#ecrire').value = x; $('#ecrire').focus() }
+function envoyer (n, x) {
+  x = x.trim(); if (!x) { $('#ecrire').focus(); return }
+  garder(); const t = tk(n)
+  if (envoi === 'agent') {
+    t.msgs.push({ note: 1, de: 'Toi', h: hm(NOW), x })
+    if (t.mode === 'Agent' && !fini(t) && t.statut !== 'À valider') { t.pas.push(p('Agir', 'Consigne lue : ' + x, { k: 'run' })); t.statut = 'En traitement'; t.prochaine = 'Suivre ta consigne' }
+  } else {
+    t.msgs.push({ de: 'Toi', h: hm(NOW), x }); S.v = S.v.filter((d) => d.tk !== n)
+    Object.assign(t, { mode: 'Humain', humain: 'Toi', statut: 'En attente', attente: 'Client', prochaine: 'Attend la réponse de ' + t.client.split(' ')[0], relance: at('2027-01-06T09:00') })
+  }
+  noter('t' + n, envoi === 'agent' ? 'Consigne donnée à l’agent' : 'Réponse envoyée au client, tu as pris le ticket'); dessine(); dire(envoi === 'agent' ? 'Consigne donnée' : 'Réponse envoyée, le ticket est à toi', true)
+}
+function mode (n, m) { garder(); const t = tk(n); Object.assign(t, m === 'Humain' ? { mode: m, humain: 'Toi', prochaine: 'Tu réponds à ' + t.client.split(' ')[0] } : { mode: m, humain: '', prochaine: 'Reprendre là où tu t’es arrêté' }); if (m === 'Humain') t.passe ||= 'Repris à la main'; noter('t' + n, m === 'Humain' ? 'Tu as repris la main' : 'Rendu à l’agent'); dessine(); dire(m === 'Humain' ? 'Le ticket est à toi' : 'L’agent reprend', true) }
+function rouvre (n) { garder(); Object.assign(tk(n), { statut: 'En traitement', issue: '', preuve: '', prochaine: 'Relire l’échange et répondre', rouvert: 1 }); noter('t' + n, 'Ticket rouvert'); dessine(); dire('Ticket rouvert', true) }
+
+// ── Fiches : un seul rendu pour toutes, à partir de leurs champs ──
+const SCHEMA = {
+  ticket: () => [['sujet', 'Sujet', 'text'], ['type', 'Type de ticket', 'choix', S.types.map((x) => [x.id, x.nom])], ['equipe', 'Équipe', 'choix', [['', 'Celle du type'], ...S.eq.map((x) => [x.id, x.nom])]], ['prio', 'Priorité', 'choix', PRIOS], ['client', 'Contact (CRM)', 'text'], ['org', 'Entreprise (CRM)', 'text'], ['origine', 'Origine', 'lu'], ['canal', 'Canal', 'lu'], ['statut', 'Statut, suivi par l’agent', 'lu'], ['issue', 'Issue', 'lu'], ['preuve', 'Preuve de résolution', 'lu'], ['montant', 'Montant en jeu (€)', 'nombre'], ['securite', 'Sécurité en jeu', 'choix', ['Non', 'Oui']], ['colere', 'Client en colère', 'choix', ['Non', 'Oui']], ...S.champs.map((c) => [c.k, c.l, 'text'])],
+  type: () => [['nom', 'Nom', 'text'], ['public', 'Qui peut l’utiliser', 'choix', ['Client', 'Interne', 'Les deux']], ['desc', 'Description, lue par l’agent pour classer', 'zone'], ['equipe', 'Équipe', 'choix', S.eq.map((x) => [x.id, x.nom])], ['prio', 'Priorité de départ', 'choix', PRIOS], ['autonomie', 'Autonomie de l’agent', 'segm', ['Prépare seulement', 'Agit dans les règles']], ['procedure', 'Procédure à suivre', 'zone'], ['actions', 'Ce que l’agent peut faire', 'actions'], ['critere', 'Résolu quand…', 'zone'], ['champs', 'À demander au client', 'liste'], ['sources', 'Articles de Knowledge à utiliser', 'liste']],
+  equipe: () => [['nom', 'Nom', 'text'], ['agent', 'Agent IA', 'text'], ['resp', 'Responsable, reçoit les exceptions', 'choix', ['Sami', 'Nora', 'Léa']], ['suppleant', 'Suppléant, si le responsable ne répond pas', 'choix', ['Sami', 'Nora', 'Léa']], ['membres', 'Membres', 'liste'], ['horaires', 'Horaires', 'text']],
+  delai: () => [['nom', 'Nom', 'text'], ['condition', 'S’applique à', 'text'], ['objectifs', 'Objectifs, en heures ouvrées', 'objectifs'], ['alerte', 'Prévenir quand ce pourcentage du délai est passé', 'nombre']],
+}
+const AUTO = { 'Prépare seulement': 'L’agent prépare, un humain envoie.', 'Agit dans les règles': 'L’agent va au bout seul, sauf si une règle métier demande un accord.' }
+let F = null, Fcle = ''
+const fiche = () => page === 'ticket' ? tk(id) : page === 'type' ? ty(id) : page === 'equipe' ? S.eq.find((x) => x.id === id) : S.dl.find((x) => x.id === id)
+function champs () {
+  if (Fcle !== page + id) { F = cp(fiche()); Fcle = page + id }
+  const o = (l, v) => l.map((x) => { const [k, n] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(k)}" ${k === (v ?? '') ? 'selected' : ''}>${esc(n)}</option>` }).join('')
+  return `<div class="doc"><div class="formgrid">${SCHEMA[page]().map(([k, l, g, x]) => {
+    const w = ['zone', 'actions', 'objectifs', 'liste', 'segm'].includes(g) ? 'large' : ''
+    if (g === 'lu') return `<div class="champ"><span>${l}</span><div style="color:var(--ink);min-height:33px;padding:6px 0">${esc(F[k] || 'Pas encore')}</div></div>`
+    if (g === 'choix') return `<label class="${w}">${l}<select onchange="F['${k}']=this.value">${o(x, F[k])}</select></label>`
+    if (g === 'zone') return `<label class="${w}">${l}<textarea rows="2" oninput="F['${k}']=this.value">${esc(F[k])}</textarea></label>`
+    if (g === 'liste') return `<label class="${w}">${l}<input value="${esc(F[k].join(', '))}" placeholder="Rien pour l’instant" oninput="F['${k}']=this.value.split(',').map(x=>x.trim()).filter(Boolean)"></label>`
+    if (g === 'segm') return `<div class="champ ${w}"><span>${l}</span><div><span class="segm">${x.map((y) => `<button type="button" aria-pressed="${F[k] === y}" onclick="F['${k}']='${y}';dessine()">${y}</button>`).join('')}</span></div><small>${AUTO[F[k]]}</small></div>`
+    if (g === 'actions') return `<div class="champ ${w}"><span>${l}</span><table class="diff"><tbody>${Object.entries(F.actions).map(([a, y]) => `<tr><td>${esc(a)}</td><td style="width:190px"><select aria-label="${esc(a)}" onchange="F.actions[${esc(JSON.stringify(a))}]=this.value">${o(['Autorisé', 'Interdit'], y)}</select></td></tr>`).join('')}</tbody></table><small>Pour demander un accord sur une action, écris une règle métier.</small>${S.r.filter((r) => r.actif && r.si.some((c) => c[0] === 'type' && c[2] === id)).map(ligneRegle).join('')}</div>`
+    if (g === 'objectifs') return `<div class="champ ${w}"><span>${l}</span><table class="diff"><thead><tr><th>Priorité</th><th>Première réponse</th><th>Résolution</th></tr></thead><tbody>${PRIOS.map((pr) => `<tr><td>${pr}</td>${[0, 1].map((i) => `<td><input class="court" type="number" min="0.25" step="0.25" aria-label="${pr}, ${i ? 'résolution' : 'première réponse'}" value="${F.objectifs[pr][i]}" oninput="F.objectifs['${pr}'][${i}]=Math.max(0.25,+this.value||0.25);exemple()"></td>`).join('')}</tr>`).join('')}</tbody></table><small id="ex"></small></div>`
+    return `<label class="${w}">${l}<input ${g === 'nombre' ? 'type="number" min="0"' : ''} value="${esc(F[k])}" oninput="F['${k}']=${g === 'nombre' ? '+' : ''}this.value"></label>`
+  }).join('')}</div>${page === 'ticket' ? `<p style="margin-top:18px"><small>Il manque un champ ? </small>${plain('Demander à Kaby', "montre('kaby')")}</p>` : ''}</div>`
+}
+function exemple () { const e = $('#ex'); if (e) e.textContent = `Exemple : un ticket en priorité haute reçu maintenant (${hm(NOW)}) aura sa réponse avant ${quand(ouvre(NOW, F.objectifs.Haute[0]))} et sera résolu avant ${quand(ouvre(NOW, F.objectifs.Haute[1]))}.` }
+function enregistrer () {
+  const nom = F.nom ?? F.sujet; if (!String(nom).trim()) { dire('Le nom ne peut pas être vide.'); return }
+  garder(); Object.assign(fiche(), cp(F)); noter((page === 'ticket' ? 't' : page) + id, 'Fiche modifiée'); dessine(); dire('Fiche enregistrée', true)
+}
+const histo = (cle, base = []) => `<div>${[...(S.act[cle] || []).map((e) => `Toi, ${e.h} : ${e.x}`), ...base].map((x) => `<div class="event">${esc(x)}</div>`).join('') || '<small>Aucun changement.</small>'}</div>`
+function pageTicket () {
+  const t = tk(id), l = ['Vue générale', 'Détails', 'Règles métier', 'Activité']
+  const tete = `<div class="tabs">${l.map((x) => `<button class="${x === onglet ? 'active' : ''}" onclick="onglet='${x}';Fcle='';dessine()">${x}</button>`).join('')}</div>`
+  if (onglet === 'Détails') return tete + champs()
+  if (onglet === 'Règles métier') { const a = S.r.filter((r) => r.actif && touche(t, r)); return tete + `<p class="nb">Les règles actives qui concernent ce ticket.</p>${a.map(ligneRegle).join('') || '<small>Aucune règle. L’agent suit la procédure du type.</small>'}` }
+  if (onglet === 'Activité') return tete + histo('t' + id, [...t.pas].reverse().map((x) => `${agent(t)} : ${x.e.toLowerCase()}. ${x.t}`).concat(`Ticket reçu par ${t.canal}, ${quand(t.cree)}`))
+  return tete + vueTicket(t)
+}
+
+// ── Règles métier ──
+const CH = { type: ['Type', 'choix', () => S.types.map((x) => [x.id, x.nom])], montant: ['Montant en jeu (€)', 'nombre'], securite: ['Sécurité en jeu', 'choix', () => ['Oui', 'Non']], colere: ['Client en colère', 'choix', () => ['Oui', 'Non']], confiance: ['Confiance de l’agent', 'choix', () => ['Basse', 'Moyenne', 'Haute']], prio: ['Priorité', 'choix', () => PRIOS], canal: ['Canal', 'choix', () => CANAUX], origine: ['Origine', 'choix', () => ['Client', 'Interne', 'Agent IA']] }
+const AC = { accord: 'Demander un accord', main: 'Passer à un humain', libre: 'Agir sans accord', priorite: 'Mettre la priorité', equipe: 'Confier à l’équipe' }
+const dit = (r) => r.si.map(([f, o, v]) => `${CH[f][0]} ${o === '=' ? ':' : o === '>' ? 'plus de' : 'jusqu’à'} ${f === 'type' ? ty(v)?.nom : v}`).join(' et ') + ' → ' + AC[r.alors[0]] + (r.alors[1] ? ' : ' + (r.alors[0] === 'equipe' ? S.eq.find((e) => e.id === r.alors[1])?.nom : r.alors[1]) : '')
+function lire (x) {
+  const n = norm(x), si = [], montant = n.match(/(\d[\d ]*)\s*(€|euros?)/)
+  const types = { rembours: 'remboursement', echange: 'remboursement', livraison: 'livraison', colis: 'livraison', facture: 'facture', panne: 'panne', reparation: 'panne', 'rendez-vous': 'rdv', reclamation: 'reclamation', interne: 'interne' }
+  for (const [k, t] of Object.entries(types)) if (n.includes(k)) { si.push(['type', '=', t]); break }
+  if (montant) si.push(['montant', /jusqu|moins de|maximum|sous/.test(n) ? '<=' : '>', +montant[1].replace(/ /g, '')])
+  if (/securite|danger|frein/.test(n)) si.push(['securite', '=', 'Oui'])
+  if (/colere|mecontent|furieu/.test(n)) si.push(['colere', '=', 'Oui'])
+  if (/sans source|pas sur|confiance (basse|faible)/.test(n)) si.push(['confiance', '=', 'Basse'])
+  if (/telephone|appel/.test(n)) si.push(['canal', '=', 'Phone']); else if (/e-?mail/.test(n)) si.push(['canal', '=', 'E-mail']); else if (/formulaire/.test(n)) si.push(['canal', '=', 'Forms'])
+  if (/ouvert par un agent/.test(n)) si.push(['origine', '=', 'Agent IA'])
+  const e = S.eq.find((z) => n.includes('equipe ' + norm(z.nom)))
+  const alors = /sans (me |te )?demander|sans accord|tout seul|toute seule/.test(n) ? ['libre', ''] : /urgent/.test(n) ? ['priorite', 'Urgente'] : /priorite haute|prioritaire/.test(n) ? ['priorite', 'Haute'] : e ? ['equipe', e.id] : /passe.* humain|parle.* humain|m.appelle/.test(n) ? ['main', ''] : ['accord', '']
+  return { si, alors }
+}
+/** Rejoue la règle sur les tickets résolus : ce qui change vraiment, calculé avec toutes les autres règles. */
+function essai (r) {
+  const h = S.t.filter(fini), autres = S.r.filter((x) => x.actif && x.id !== r.id), c = h.filter((t) => touche(t, r)), a = r.alors[0], diff = []
+  let seulAvant = 0, seulApres = 0
+  for (const t of h) {
+    const x = bloque(t, autres), y = bloque(t, [...autres, r]); if (!x) seulAvant++; if (!y) seulApres++
+    if (!touche(t, r)) continue
+    if (a === 'priorite') { if (t.prio !== r.alors[1]) diff.push([t, t.prio, r.alors[1]]) } else if (a === 'equipe') { const e = eqDe(t); if (e.id !== r.alors[1]) diff.push([t, e.nom, S.eq.find((z) => z.id === r.alors[1]).nom]) } else if (!!x !== !!y) diff.push([t, x ? 'Accord demandé' : 'L’agent finit seul', y ? AC[a === 'main' ? 'main' : 'accord'] : 'L’agent finit seul'])
+  }
+  return { h: h.length, c: c.length, diff, avant: pc(seulAvant, h.length), apres: pc(seulApres, h.length) }
+}
+const ligneRegle = (r) => `<div class="regle"><button class="sw" role="switch" aria-checked="${r.actif}" aria-label="Règle active" onclick="bascule('${r.id}')"></button><div class="gr"><b>${esc(r.texte)}</b><small>${esc(dit(r))}</small><small>${esc(r.origine)}</small></div><div class="cta">${plain(r.actif ? 'Ouvrir' : 'Tester', `aller('regle','${r.id}',true)`)}</div></div>`
+function bascule (rid) { const r = S.r.find((x) => x.id === rid); if (!r.actif) { aller('regle', rid, true); dire('Teste la règle avant de l’activer.'); return } garder(); r.actif = false; noter('regle' + rid, 'Règle désactivée'); dessine(); dire('Règle désactivée', true) }
+function pageRegles () {
+  return `<div class="doc"><p class="nb">Écris une règle en une phrase, essaie-la sur les tickets des 30 derniers jours, puis active-la. Tous les agents la suivent dès le ticket suivant.</p>
+    <form class="compose" onsubmit="event.preventDefault();neuve(this.x.value)"><input name="x" id="phrase" aria-label="Nouvelle règle" placeholder="Ex. Une livraison par téléphone demande un accord"><button class="kbm-btn kbm-btn-md kbm-btn-primary">Créer</button></form>
+    ${S.r.map(ligneRegle).join('')}<h2>Toujours vrai, sans réglage</h2>${SOCLE.map((x) => `<div class="event">${x}</div>`).join('')}</div>`
+}
+function neuve (x) { x = x.trim(); if (!x) { $('#phrase').focus(); return } brouillon = { texte: x, ...lire(x), origine: 'Toi', actif: false }; aller('regle', 'neuf', true) }
+function pageRegle () {
+  if (!brouillon) brouillon = cp(S.r.find((x) => x.id === id))
+  const b = brouillon, o = (l, v) => l.map((x) => { const [k, n] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(n)}</option>` }).join('')
+  const e = b.res
+  return `<div class="doc"><label>La règle, en une phrase<textarea rows="2" id="rt" oninput="brouillon.texte=this.value">${esc(b.texte)}</textarea></label><div style="margin-top:8px">${plain('Relire la phrase', "Object.assign(brouillon,lire(brouillon.texte),{res:null});dessine();dire('Phrase relue')")}</div>
+    <h2>Ce que Kaby a compris</h2>${b.si.map(([f, op, v], i) => `<div class="cond"><span class="muted">${i ? 'et' : 'Si'}</span><select class="court" aria-label="Champ" onchange="condition(${i},this.value)">${o(Object.entries(CH).map(([k, x]) => [k, x[0]]), f)}</select>${CH[f][1] === 'nombre' ? `<select class="court" aria-label="Comparaison" onchange="brouillon.si[${i}][1]=this.value;brouillon.res=null;dessine()">${o([['>', 'plus de'], ['<=', 'jusqu’à']], op)}</select><input class="court" type="number" aria-label="Valeur" value="${v}" onchange="brouillon.si[${i}][2]=+this.value;brouillon.res=null;dessine()">` : `<span class="muted">est</span><select class="court" aria-label="Valeur" onchange="brouillon.si[${i}][2]=this.value;brouillon.res=null;dessine()">${o(CH[f][2](), v)}</select>`}${ic('x', 'Retirer', `brouillon.si.splice(${i},1);brouillon.res=null;dessine()`)}</div>`).join('') || `<div class="alerte">${ico('alerte')}<span>Aucune condition reconnue dans la phrase. Ajoute-en une, sinon la règle ne s’applique à rien.</span></div>`}
+    <div style="margin:4px 0 14px">${plain('+ Condition', "brouillon.si.push(['type','=','question']);brouillon.res=null;dessine()")}</div>
+    <div class="cond"><span class="muted">Alors</span><select class="court" aria-label="Action" onchange="action(this.value)">${o(Object.entries(AC), b.alors[0])}</select>${b.alors[0] === 'priorite' ? `<select class="court" aria-label="Priorité" onchange="brouillon.alors[1]=this.value;brouillon.res=null;dessine()">${o(PRIOS, b.alors[1])}</select>` : b.alors[0] === 'equipe' ? `<select class="court" aria-label="Équipe" onchange="brouillon.alors[1]=this.value;brouillon.res=null;dessine()">${o(S.eq.map((x) => [x.id, x.nom]), b.alors[1])}</select>` : ''}</div>
+    ${b.alors[0] === 'libre' ? '<p class="nb">« Agir sans accord » assouplit seulement les règles sur l’argent. La sécurité, la colère et l’absence de source gardent un humain.</p>' : ''}
+    <h2>Essai sur les tickets passés</h2>${e ? `<div class="res"><div><strong>${e.c}</strong><small>tickets concernés sur ${e.h}</small></div><div><strong>${e.diff.length}</strong><small>auraient été traités autrement</small></div><div><strong>${e.avant} % → ${e.apres} %</strong><small>finis par l’agent seul</small></div></div>
+      ${e.diff.length ? `<table class="diff"><thead><tr><th>Ticket</th><th>Sans la règle</th><th>Avec la règle</th></tr></thead><tbody>${e.diff.slice(0, 5).map(([n, x, y]) => `<tr><td><button class="link" onclick="ouvrir(${n})">${esc(tk(n).sujet)}</button>${tk(n).montant ? ', ' + eur(tk(n).montant) : ''}</td><td>${esc(x)}</td><td>${esc(y)}</td></tr>`).join('')}</tbody></table>${e.diff.length > 5 ? `<p style="margin-top:10px"><small>Et ${e.diff.length - 5} autres.</small></p>` : ''}` : '<p class="nb">Rien n’aurait changé sur les 30 derniers jours. Une autre règle couvre peut-être déjà ce cas.</p>'}
+      <p style="margin:12px 0"><small>Rien n’a été envoyé ni modifié pendant l’essai.</small></p>` : '<p class="nb">L’essai rejoue la règle sur les tickets résolus des 30 derniers jours, sans rien envoyer.</p>'}
+    <div class="row">${btn('Essayer', 'essayer()', e ? 'outline' : 'primary')}${e ? btn(b.actif ? 'Enregistrer' : 'Activer la règle', 'activer()', 'primary') : ''}</div>${id !== 'neuf' ? `<h2>Activité</h2>${histo('regle' + id, ['Origine : ' + b.origine])}` : ''}</div>`
+}
+function condition (i, f) { brouillon.si[i] = [f, CH[f][1] === 'nombre' ? '>' : '=', CH[f][1] === 'nombre' ? 50 : [CH[f][2]()[0]].flat()[0]]; brouillon.res = null; dessine() }
+function action (a) { brouillon.alors = [a, a === 'priorite' ? 'Haute' : a === 'equipe' ? 'conseil' : '']; brouillon.res = null; dessine() }
+function essayer () { if (!brouillon.si.length) { dire('Ajoute une condition avant l’essai.'); return } const r = essai(brouillon); brouillon.res = { ...r, diff: r.diff.map(([t, x, y]) => [t.id, x, y]) }; dessine() }
+function activer () {
+  const { res, ...r } = brouillon; if (!r.texte.trim()) { dire('Écris la règle en une phrase.'); return }
+  garder(); r.actif = true; if (r.alors[0] !== 'libre' && r.si.some((c) => c[0] === 'montant')) r.souple = true
+  if (id === 'neuf') { r.id = 'n' + Date.now(); S.r.unshift(r) } else Object.assign(S.r.find((x) => x.id === id), r)
+  noter('regle' + r.id, 'Règle activée après un essai'); aller('regles'); dire('Règle active dès le prochain ticket', true)
+}
+
+// ── Réponses manquantes ──
+const pageLacunes = () => `<div class="decs"><p class="nb" style="margin:0">Les questions auxquelles les agents n’ont pas su répondre. Une fois publié dans Knowledge, l’article leur sert dès le prochain ticket.</p>${S.l.map((l) => l.etat !== 'Proposée' ? `<div class="fait"><span class="bot">${ico('ok')}</span><span class="gr"><b>${esc(l.titre)}</b><br><small>${l.etat === 'Publiée' ? 'Publié dans Knowledge' : 'Écarté'}</small></span></div>` : `<section class="dec"><div class="row spread"><h2>${esc(l.q)}</h2><span class="tag t-mut">${s(l.n, 'ticket', 'tickets')} en 30 jours</span></div>
+  <label><small>Titre de l’article</small><input class="court" style="height:38px;color:var(--ink)" value="${esc(l.titre)}" oninput="S.l.find(x=>x.id==='${l.id}').titre=this.value"></label><label><small>Article proposé par l’agent</small><textarea rows="3" oninput="S.l.find(x=>x.id==='${l.id}').corps=this.value">${esc(l.corps)}</textarea></label>
+  ${l.manque ? `<div class="alerte">${ico('alerte')}<span>L’agent n’a trouvé aucune source. Complète le texte avant de publier.</span></div>` : src([l.source])}<div class="cta">${btn('Publier dans Knowledge', `publier('${l.id}')`, 'primary')}${plain('Écarter', `ecarter('${l.id}')`)}</div></section>`).join('')}</div>`
+function publier (lid) { const l = S.l.find((x) => x.id === lid); if (l.manque && /à compléter/.test(l.corps)) { dire('Complète le passage « à compléter » avant de publier.'); return } garder(); l.etat = 'Publiée'; noter('l' + lid, 'Article publié'); dessine(); dire('Article publié, les agents peuvent s’en servir', true) }
+function ecarter (lid) { garder(); S.l.find((x) => x.id === lid).etat = 'Écartée'; dessine(); dire('Question écartée', true) }
+
+// ── Tableau de bord : tout est calculé sur les tickets ──
+function mesures (h = S.t.filter(fini)) {
+  const v = h.filter(seul), c = h.filter((t) => t.issue === 'Sans nouvelle'), hu = h.filter((t) => t.passe || t.issue === 'Par un humain')
+  return { h, v, c, hu, tenus: h.filter((t) => t.tenu !== false), cout: h.reduce((a, t) => a + t.cout, 0) }
+}
+const barreLigne = (l, n, max, a, fin = n) => `<button class="bar" onclick="${a}"><span>${esc(l)}</span><b>${fin}</b><span class="rail"><i style="width:${(n * 100) / (max || 1)}%"></i></span></button>`
+const BLOCS = {
+  valider: ['À décider maintenant', 'g', () => [...S.v].sort((a, b) => a.avant - b.avant).slice(0, 4).map((d) => `<button class="ligne" onclick="aller('valider')"><span>${esc(d.titre)}<small>${esc(d.pourquoi)}</small></span><span class="tag t-${d.avant - +NOW < 2 * 36e5 ? 'red' : 'mut'}">Avant ${quand(d.avant)}</span></button>`).join('') + (S.v.length > 4 ? `<p style="margin-top:10px">${plain(`Voir les ${S.v.length}`, "aller('valider')")}</p>` : '') || '<small>Rien à décider. Les agents continuent.</small>'],
+  lacunes: ['Réponses manquantes', 'g', () => S.l.filter((l) => l.etat === 'Proposée').map((l) => `<button class="ligne" onclick="aller('lacunes')"><span>${esc(l.q)}</span><small>${s(l.n, 'ticket', 'tickets')}</small></button>`).join('') || '<small>Aucune question sans réponse.</small>'],
+  issues: ['Comment les tickets finissent', 'p', () => { const m = mesures(), sem = [0, 1, 2, 3].map((i) => m.h.filter((t) => { const j = (+NOW - t.resolu) / 864e5; return j >= i * 7 && j < i * 7 + 7 })), max = Math.max(...sem.map((x) => x.length)); return sem.map((l, i) => { const k = [l.filter((t) => t.issue === 'Vérifiée').length, l.filter((t) => t.issue === 'Sans nouvelle').length, l.filter((t) => t.issue === 'Par un humain').length]; return `<div class="bar"><span>${i ? `Il y a ${s(i, 'semaine', 'semaines')}` : '7 derniers jours'}</span><b>${l.length}</b><span class="rail" title="${k.join(' / ')}">${k.map((n, j) => `<i class="c${j + 1}" style="width:${(n * 100) / max}%"></i>`).join('')}</span></div>` }).join('') + '<div class="key"><span><i class="c1"></i>Résolu et vérifié</span><span><i class="c2"></i>Sans nouvelle du client</span><span><i class="c3"></i>Par un humain</span></div>' }],
+  motifs: ['Pourquoi un humain est intervenu', '', () => { const g = {}; for (const t of mesures().hu) g[t.passe || 'Autre'] = (g[t.passe || 'Autre'] || 0) + 1; const l = Object.entries(g).sort((a, b) => b[1] - a[1]); return l.map(([k, n]) => barreLigne(k, n, l[0][1], `voir('Passés à un humain',{statut:['Résolu','Clos'],passe:[${esc(JSON.stringify(k))}]})`)).join('') }],
+  types: ['Finis par l’agent seul, par type', '', () => S.types.map((x) => { const l = S.t.filter((t) => fini(t) && t.type === x.id); return [x, l.length, pc(l.filter((t) => !t.passe).length, l.length)] }).filter((x) => x[1]).sort((a, b) => b[2] - a[2]).map(([x, n, k]) => barreLigne(`${x.nom} (${n})`, k, 100, `aller('type','${x.id}',true)`, k + ' %')).join('')],
+  delais: ['Délais à surveiller', 'p', () => S.t.filter((t) => ['Dépassé', 'À risque'].includes(delai(t)) && !fini(t)).sort((a, b) => du(a) - du(b)).map((t) => `<button class="ligne" onclick="ouvrir(${t.id})"><span>${esc(t.sujet)}<small>${esc(t.prochaine)}</small></span>${delaiTxt(t)}</button>`).join('') || '<small>Tout est dans les temps.</small>'],
+  canaux: ['D’où viennent les tickets', '', () => { const l = CANAUX.map((c) => [c, S.t.filter((t) => t.canal === c).length]).sort((a, b) => b[1] - a[1]); return l.map(([c, n]) => barreLigne(c, n, l[0][1], `voir('Reçus par ${c}',{canal:['${c}']})`)).join('') }],
+}
+function pageDash () {
+  const m = mesures(), v = S.v.length, urg = S.v.filter((d) => d.avant - +NOW < 2 * 36e5).length, notes = m.h.filter((t) => t.note)
+  return `<div class="kpis"><button class="kpi" onclick="voir('Résolus sans humain',{solo:['Oui']})"><span>Résolus par l’IA, vérifiés</span><strong>${pc(m.v.length, m.h.length)} %</strong><small>${m.v.length} sur ${m.h.length} en 30 jours. ${m.c.length} autres sans nouvelle du client, comptés à part.</small></button>
+    <button class="kpi ${urg ? 'hot' : ''}" onclick="aller('valider')"><span>À valider</span><strong>${v}</strong><small>${urg ? s(urg, 'décision', 'décisions') + ' avant 12:20' : 'Rien d’urgent'}</small></button>
+    <button class="kpi" onclick="voir('Délais dépassés',{delai:['Dépassé'],statut:['Résolu','Clos']})"><span>Délais tenus</span><strong>${pc(m.tenus.length, m.h.length)} %</strong><small>${m.h.length - m.tenus.length} dépassés en 30 jours</small></button>
+    <button class="kpi" onclick="V={...cp(S.vues[5]),tri:['cout',-1]};vi=5;aller('tickets')"><span>Coût par ticket résolu et vérifié</span><strong>${eur(m.v.length ? m.cout / m.v.length : 0, 2)}</strong><small>Coût de l’IA, échecs compris. Note des clients : ${(notes.reduce((a, t) => a + t.note, 0) / (notes.length || 1)).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} sur 5, ${pc(notes.length, m.h.length)} % ont répondu.</small></button></div>
+    <div class="blocs">${S.blocs.map((k, i) => { const [t, w, f] = BLOCS[k]; return `<section class="bloc ${w}"><div class="top"><h2>${t}</h2>${dispo ? `<span class="row">${i ? ic('haut', 'Monter', `bouge(${i},-1)`) : ''}${i < S.blocs.length - 1 ? ic('down', 'Descendre', `bouge(${i},1)`) : ''}${ic('x', 'Retirer', `S.blocs.splice(${i},1);dessine()`)}</span>` : ''}</div>${f()}</section>` }).join('')}</div>
+    <footer><span class="row">${plain(dispo ? 'Terminer' : 'Modifier la disposition', 'dispo=!dispo;dessine()')}${dispo ? Object.keys(BLOCS).filter((k) => !S.blocs.includes(k)).map((k) => plain('+ ' + BLOCS[k][0], `S.blocs.push('${k}');dessine()`)).join('') : ''}</span></footer>`
+}
+function bouge (i, d) { const [x] = S.blocs.splice(i, 1); S.blocs.splice(i + d, 0, x); dessine() }
+
+// ── Listes de configuration ──
+const table = (h, l) => `<table class="grid"><thead><tr>${h.map((x) => `<th>${x}</th>`).join('')}</tr></thead><tbody>${l.join('')}</tbody></table>`
+const ligneT = (p, i, c) => `<tr tabindex="0" data-id="${i}" onclick="aller('${p}','${i}',true)" onkeydown="if(event.key==='Enter')aller('${p}','${i}',true)">${c.map((x) => `<td>${x}</td>`).join('')}</tr>`
+const pageTypes = () => `<p class="nb">Le type dit à l’agent quoi faire, jusqu’où aller et quand c’est fini.</p>` + table(['Type', 'Autonomie', 'Équipe', 'Résolu quand', 'Finis par l’agent seul'], S.types.map((x) => { const l = S.t.filter((t) => fini(t) && t.type === x.id); return ligneT('type', x.id, [`<b>${esc(x.nom)}</b>`, tag(x.autonomie), esc(S.eq.find((e) => e.id === x.equipe)?.nom), esc(x.critere), l.length ? pc(l.filter((t) => !t.passe).length, l.length) + ' %' : 'Aucun ticket']) }))
+Object.assign(TON, { 'Agit dans les règles': 'green', 'Prépare seulement': 'gold' })
+const pageEquipes = () => `<p class="nb">Chaque équipe a un agent IA qui traite et une personne qui répond du résultat.</p>` + table(['Équipe', 'Agent IA', 'Responsable', 'Suppléant', 'Tickets ouverts'], S.eq.map((e) => ligneT('equipe', e.id, [`<b>${esc(e.nom)}</b>`, `<span class="who"><span class="bot">${ico('bot')}</span>${esc(e.agent)}</span>`, esc(e.resp), esc(e.suppleant), S.t.filter((t) => !fini(t) && eqDe(t).id === e.id).length])))
+const pageDelais = () => `<p class="nb">Le délai s’arrête quand on attend le client. Il continue pendant « À valider » : là, c’est nous qui sommes attendus.</p>` + table(['Délai', 'S’applique à', 'Urgente', 'Normale', 'Alerte'], S.dl.map((d) => ligneT('delai', d.id, [`<b>${esc(d.nom)}</b>${d.defaut ? ' <small>par défaut</small>' : ''}`, esc(d.condition), d.objectifs.Urgente[1] + ' h', d.objectifs.Normale[1] + ' h', 'À ' + d.alerte + ' % du délai'])))
+
+// ── Nouveau ticket : l'agent travaille sous tes yeux ──
+const EXEMPLES = [['Une question simple', 'Bonjour, quelle est la garantie de la batterie ?'], ['Une panne dangereuse', 'Mon vélo ne freine presque plus, j’ai failli avoir un accident ce matin.'], ['Un remboursement', 'Je voudrais être remboursé de mon casque, 64 €, il est trop petit.'], ['Une question sans réponse', 'Peut-on monter un siège enfant sur le Fret ?']]
+let fin = null
+function nouveau () {
+  const d = $('dialog'); d.className = 'nt'
+  d.innerHTML = `<h2>Nouveau ticket</h2><p class="desc">En vrai, il arrive seul par Live Chat, Phone, Forms ou e-mail. Ici, joue le client et regarde l’agent travailler.</p><div class="fac">${EXEMPLES.map(([l], i) => `<button type="button" onclick="$('#nx').value=EXEMPLES[${i}][1]">${l}</button>`).join('')}</div>
+    <form onsubmit="event.preventDefault();lancer(this)"><textarea id="nx" name="x" rows="4" aria-label="Message du client" placeholder="Le message du client"></textarea><div class="formgrid" style="margin-top:12px"><label>Client<input name="c" id="nc" value="Emma Schmidt"></label><label>Canal<select name="k" id="nk" style="height:38px">${CANAUX.slice(0, 4).map((c) => `<option>${c}</option>`).join('')}</select></label></div><div class="cta">${plain('Annuler', "$('dialog').close()").replace('<button', '<button type="button"')}<button class="kbm-btn kbm-btn-md kbm-btn-primary">Envoyer comme client</button></div></form>`
+  d.showModal(); $('#nx').focus()
+}
+function classer (x) {
+  const n = norm(x), m = n.match(/(\d[\d ]*)\s*(€|euros?)/), lac = S.l.find((l) => new RegExp(l.cle, 'i').test(n))
+  const type = /rembours|echang|retourn|trop petit|trop grand|fissur|fendu/.test(n) ? 'remboursement' : /frein|panne|casse|batterie ne|bequille|roue|creve/.test(n) ? 'panne' : /inadmissible|scandale|avocat|plainte|honte/.test(n) ? 'reclamation' : /colis|livr|suivi|transport/.test(n) && !lac ? 'livraison' : /facture|tva|prelev/.test(n) ? 'facture' : /rendez-vous|rdv|creneau/.test(n) ? 'rdv' : 'question'
+  const connu = /garantie|autonomie|entretien|charge|prix|horaire|compact|caisse/.test(n)
+  return { type, montant: m ? +m[1].replace(/ /g, '') : 0, securite: /accident|danger|blesse|fumee|ne freine|freine mal/.test(n) ? 'Oui' : 'Non', colere: /inadmissible|scandale|avocat|plainte|honte|furieu/.test(n) ? 'Oui' : 'Non', confiance: type !== 'question' ? 'Haute' : lac ? (lac.etat === 'Publiée' ? 'Haute' : 'Basse') : connu ? 'Haute' : 'Basse', lac }
+}
+function lancer (f) {
+  const x = f.x.value.trim(), nom = f.c.value.trim() || 'Client'; if (!x) { f.x.focus(); return }
+  garder(); $('dialog').close()
+  const n = Math.max(...S.t.map((t) => t.id)) + 1, k = classer(x), T0 = ty(k.type), pre = nom.split(' ')[0]
+  const t = T({ id: n, sujet: x.length > 52 ? x.slice(0, 50).trim() + '…' : x, client: nom, org: 'Particulier', type: k.type, canal: f.k.value, statut: 'Nouveau', cree: +NOW, prio: T0.prio, montant: k.montant, securite: k.securite, colere: k.colere, confiance: k.confiance, prochaine: 'Classer la demande', cout: 0, msgs: [{ de: pre, h: hm(NOW), x }] })
+  S.t.unshift(t); const actives = S.r.filter((r) => r.actif), vues = actives.filter((r) => touche(t, r))
+  const rp = vues.find((r) => r.alors[0] === 'priorite'), re = vues.find((r) => r.alors[0] === 'equipe'); if (rp) t.prio = rp.alors[1]; if (re) t.equipe = re.alors[1]
+  let stop = bloque(t, actives), motif = stop?.texte
+  if (!stop && T0.autonomie === 'Prépare seulement') { stop = { alors: ['accord'] }; motif = `Type « ${T0.nom} » : l’agent prépare, un humain envoie.` }
+  const geste = { remboursement: 'Rembourser', panne: 'Réserver un créneau d’atelier', livraison: 'Lire le suivi du transporteur', facture: 'Renvoyer une facture', rdv: 'Déplacer un rendez-vous', question: 'Répondre avec une source' }[t.type]
+  if (T0.actions[geste] === 'Interdit') { stop = { alors: ['main'] }; motif = `« ${geste} » est interdit à l’agent.` }
+  const eq = eqDe(t), sour = k.lac?.etat === 'Publiée' ? [k.lac.titre] : k.confiance === 'Basse' ? [] : T0.sources.slice(0, 1)
+  const REP = { question: k.lac?.etat === 'Publiée' ? k.lac.corps : /garantie/.test(norm(x)) ? 'La batterie est garantie 2 ans, pièces et main-d’œuvre. Il suffit de votre facture d’achat.' : 'Voici ce que dit la fiche du produit. Dites-moi si cela répond à votre question.', panne: 'N’utilisez plus le vélo d’ici la réparation. Je vous réserve jeudi à 10:00 à l’atelier, et vous rappelle les papiers à apporter. Est-ce que cela vous va ?', remboursement: `Votre demande est acceptée. ${k.montant ? 'Je lance le remboursement de ' + eur(k.montant) + '.' : 'Je lance le remboursement.'}`, livraison: 'Votre colis est au centre de tri, il arrive demain avant 18:00.', facture: 'Je viens de vous renvoyer la bonne facture par e-mail.', rdv: 'C’est noté : vendredi 8 à 14:00, à l’atelier.', reclamation: 'Je suis désolé pour ce que vous avez vécu. Voici ce que je propose, après avoir relu tout l’historique.' }
+  const reponse = `Bonjour ${pre}, ${REP[t.type].charAt(0).toLowerCase() + REP[t.type].slice(1)}`
+  const suite = [p('Classer', `${T0.nom}, équipe ${eq.nom}, priorité ${t.prio.toLowerCase()}.`, { r: rp?.id || re?.id, d: '2 s' }), p('Chercher', sour.length ? 'Réponse trouvée.' : 'Aucune source fiable dans Knowledge.', { s: sour, d: '6 s', k: sour.length ? 'ok' : 'fail' })]
+  if (stop) suite.push(p(stop.alors[0] === 'main' ? 'Demander' : 'Répondre', stop.alors[0] === 'main' ? `Passé à ${eq.resp}, avec un résumé.` : 'Réponse prête, pas envoyée.', { r: stop.id, k: 'stop' }))
+  else { if (!['question', 'reclamation'].includes(t.type)) suite.push(p('Agir', { panne: 'Créneau de jeudi réservé, tâche créée dans Project.', remboursement: 'Remboursement lancé.', livraison: 'Suivi du transporteur lu.', facture: 'Facture renvoyée.', rdv: 'Rendez-vous écrit dans Appointments.' }[t.type], { d: '3 s' })); suite.push(p('Répondre', 'Réponse envoyée, avec sa source.', { s: sour })) }
+  aller('ticket', n); const moi = ++course, vite = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1100
+  fin = () => {
+    const r = S.r.find((z) => z.id === stop?.id)
+    if (!stop) { t.msgs.push({ de: agent(t), ia: 1, h: hm(NOW), x: reponse, src: sour }); const action = !['question', 'panne'].includes(t.type); Object.assign(t, action ? { statut: 'Résolu', issue: 'Vérifiée', preuve: 'Action contrôlée', tenu: true, resolu: +NOW, prochaine: 'Se ferme 7 jours après' } : { statut: 'En attente', attente: 'Client', relance: at('2027-01-06T09:00'), prochaine: `Attend la réponse de ${pre}, relance mercredi` }) } else if (stop.alors[0] === 'main') Object.assign(t, { mode: 'Humain', humain: eq.resp, statut: 'En traitement', passe: motif, prochaine: `${eq.resp} rappelle ${pre}` })
+    else { Object.assign(t, { statut: 'À valider', passe: motif, prochaine: 'Attend ton accord pour répondre' }); S.v.push({ id: 'w' + n, tk: n, titre: t.type === 'remboursement' ? `Rembourser ${pre}${t.montant ? ', ' + eur(t.montant) : ''}` : `Répondre à ${pre}`, pourquoi: motif, motif, regle: r?.id, avant: ouvre(NOW, std().objectifs[t.prio][0]), sources: sour, manque: sour.length ? '' : 'Un article validé dans Knowledge', reponse: sour.length ? reponse : k.lac ? `Bonjour ${pre}, ${k.lac.corps.charAt(0).toLowerCase() + k.lac.corps.slice(1)}` : `Bonjour ${pre}, je vérifie ce point avec l’équipe et je reviens vers vous aujourd’hui.`, effet: { statut: t.type === 'remboursement' ? 'Résolu' : 'En attente', attente: 'Client', issue: t.type === 'remboursement' ? 'Par un humain' : '', preuve: 'Action contrôlée', pas: 'Réponse envoyée.', prochaine: t.type === 'remboursement' ? '' : `Attend la réponse de ${pre}` }, suite: t.type === 'remboursement' && t.montant ? { texte: `L’agent rembourse sans demander jusqu’à ${Math.ceil(t.montant / 50) * 50} €.`, si: [['type', '=', 'remboursement'], ['montant', '<=', Math.ceil(t.montant / 50) * 50]], alors: ['libre', ''] } : null }) }
+  }
+  const tour = (i) => {
+    if (moi !== course) return
+    if (i) { t.pas[t.pas.length - 1] = suite[i - 1]; t.cout = Math.round((t.cout + 0.02) * 100) / 100 }
+    if (i < suite.length) { t.pas.push({ ...suite[i], t: 'En cours…', s: null, r: null, k: 'run' }); t.statut = 'En traitement'; t.prochaine = ({ Classer: 'Classer la demande', Chercher: 'Chercher la réponse', Agir: 'Faire le nécessaire', Répondre: 'Préparer la réponse', Demander: 'Passer le ticket à un humain' })[suite[i].e]; setTimeout(() => tour(i + 1), vite) } else fin()
+    if (page === 'ticket' && id === n && document.activeElement?.id !== 'ecrire') dessine(); else menu()
+  }
+  setTimeout(() => tour(0), vite / 2)
+}
+
+// ── Kaby ──
+function vueKaby () {
+  const d = $('dialog'); d.className = 'nt'
+  d.innerHTML = `<h2>Vue avec Kaby</h2><p class="desc">Décris les tickets que tu veux voir.</p><div class="fac">${['Les urgents qui attendent mon accord', 'Les factures en retard', 'Ce qui est arrivé par téléphone', 'Les pannes avec un risque'].map((x) => `<button type="button" onclick="$('#vx').value=this.textContent;apercu()">${x}</button>`).join('')}</div><textarea id="vx" rows="2" aria-label="La vue voulue" oninput="$('#vp').innerHTML=''"></textarea><div id="vp"></div><div class="cta">${plain('Annuler', "$('dialog').close()")}${btn('Voir l’aperçu', 'apercu()', 'primary')}</div>`
+  d.showModal(); $('#vx').focus()
+}
+function apercu () {
+  const n = norm($('#vx').value), f = {}, add = (k, ...v) => (f[k] = [...(f[k] || []), ...v])
+  if (/urgent/.test(n)) add('prio', 'Urgente'); if (/priorite haute|important/.test(n)) add('prio', 'Haute')
+  if (/accord|valider|decid/.test(n)) add('statut', 'À valider'); if (/attente|attend le client/.test(n)) add('statut', 'En attente'); if (/ouvert(s)?$|en cours/.test(n)) add('statut', 'Nouveau', 'En traitement', 'À valider', 'En attente')
+  if (/retard|depass/.test(n)) add('delai', 'Dépassé'); if (/risque|surveiller/.test(n)) add('delai', 'À risque')
+  if (/telephone|appel/.test(n)) add('canal', 'Phone'); if (/chat/.test(n)) add('canal', 'Live Chat'); if (/mail/.test(n)) add('canal', 'E-mail'); if (/formulaire/.test(n)) add('canal', 'Forms')
+  if (/humain|nora|equipe s/.test(n)) add('qui', 'Humain'); if (/par un agent|agent ia/.test(n)) add('origine', 'Agent IA')
+  for (const [k, t] of Object.entries({ factur: 'facture', panne: 'panne', repar: 'panne', livrai: 'livraison', rembours: 'remboursement', question: 'question', reclam: 'reclamation', interne: 'interne', 'rendez-vous': 'rdv' })) if (n.includes(k) && !f.type?.includes(t)) add('type', t)
+  const w = { nom: '', mode: 'liste', f, tri: ['du', 1] }, a = Object.keys(f).length ? lignes(w, '') : []
+  $('#vp').innerHTML = !Object.keys(f).length ? '<p class="desc" role="status">Je n’ai pas reconnu de critère. Précise un statut, un type, un canal ou un délai.</p>' : `<div class="srcs" style="margin:12px 0">${Object.entries(f).map(([k, l]) => `<span class="src">${FACETTES[k][0]} : ${esc(l.map((x) => val(k, x)).join(' ou '))}</span>`).join('')}</div><p><b>${s(a.length, 'ticket', 'tickets')}</b></p>${a.slice(0, 3).map((t) => `<div class="ligne"><span>${esc(t.sujet)}<small>${esc(t.client)}</small></span>${tag(t.statut)}</div>`).join('')}<label>Nom de la vue<input id="vn" maxlength="42" value="${esc($('#vx').value.trim().slice(0, 42))}"></label><div class="cta">${btn('Appliquer', 'poserVue(false)')}${btn('Enregistrer la vue', 'poserVue(true)')}</div>`
+  apercu.w = w
+}
+function poserVue (garde) { const w = apercu.w; w.nom = $('#vn').value.trim() || 'Ma vue'; if (garde) { S.vues.push(cp(w)); vi = S.vues.length - 1 } else vi = -1; V = cp(w); q = ''; $('dialog').close(); aller('tickets'); dire(garde ? 'Vue enregistrée' : 'Vue appliquée') }
+const SUGG = { ticket: ['Résume ce ticket', 'Ajoute le champ « Numéro de série »'], valider: ['Explique ce qui est le plus urgent'], dash: ['Pourquoi des tickets passent à un humain ?', 'Montre d’où viennent les tickets'], tickets: ['Quels tickets sont en retard ?', 'Ajoute le champ « Numéro de série »'], regles: ['Propose une règle à partir de mes décisions'] }
+function kaby (x) {
+  x = x.trim(); if (!x) return
+  const n = norm(x), m = mesures(), dep = S.t.filter((t) => !fini(t) && delai(t) === 'Dépassé'), d = [...S.v].sort((a, b) => a.avant - b.avant)[0], c = x.match(/champ[^«"]*[«"]\s*([^»"]+?)\s*[»"]/i)
+  let r, a = ''
+  if (c) { if (S.champs.some((y) => norm(y.l) === norm(c[1]))) r = `Le champ « ${c[1]} » existe déjà.`; else { garder(); S.champs.push({ k: 'x' + S.champs.length, l: c[1] }); Fcle = ''; r = `J’ai ajouté « ${c[1]} » à la fiche Ticket, onglet Détails.`; a = plain('Annuler', 'annuler()') } } else if (/resume/.test(n) && page === 'ticket') { const t = tk(id); r = `${t.client} : ${t.sujet.toLowerCase()}. ${phrase(t)}` } else if (/retard|depass/.test(n)) r = dep.length ? `${s(dep.length, 'ticket est', 'tickets sont')} en retard : ${dep.map((t) => `${t.sujet} (${t.client})`).join(', ')}.` : 'Aucun ticket en retard.'
+  else if (/pourquoi|humain/.test(n)) { const g = {}; for (const t of m.hu) g[t.passe] = (g[t.passe] || 0) + 1; const z = Object.entries(g).sort((u, v) => v[1] - u[1])[0]; r = `${m.hu.length} tickets sur ${m.h.length} en 30 jours. Première raison, ${z[1]} fois : « ${z[0]} »`; a = plain('Voir la règle', `aller('regle','${S.r.find((y) => y.texte === z[0])?.id || 'r1'}',true)`) } else if (/urgent/.test(n)) r = d ? `« ${d.titre} », à décider avant ${quand(d.avant)}.` : 'Rien à décider pour l’instant.'
+  else if (/viennent|canal|canaux/.test(n)) { if (!S.blocs.includes('canaux')) { garder(); S.blocs.unshift('canaux') } r = 'J’ai mis le bloc en haut du tableau de bord.' } else if (/regle/.test(n)) { r = 'Lina et Chloé attendent un remboursement de moins de 150 €. Une règle pourrait les laisser passer seuls : essaie-la d’abord.'; a = plain('Ouvrir la règle', "brouillon={...cp(VALID[2].suite),origine:'Proposée par Kaby',actif:false};aller('regle','neuf',true)") } else r = 'Dans Kybernos, je ferais ce changement. Cette maquette ne connaît que quelques exemples, comme ceux proposés ici.'
+  fil.push([x, r, a]); dessine()
+}
+
+// ── Dessin ──
+const PAGES = { dash: pageDash, valider: pageValider, tickets: pageTickets, lacunes: pageLacunes, types: pageTypes, equipes: pageEquipes, delais: pageDelais, regles: pageRegles, ticket: pageTicket, regle: pageRegle, type: champs, equipe: champs, delai: champs }
+function menu () {
+  const act = FICHES[page] || page, n = { valider: S.v.length, lacunes: S.l.filter((l) => l.etat === 'Proposée').length }
+  const b = (k, i) => `<button class="${act === k ? 'current' : ''}" ${act === k ? 'aria-current="page"' : ''} onclick="${k === 'tickets' ? 'if(vi<0)vue(0);' : ''}aller('${k}')">${ico(i)}${NOMS[k]}${n[k] ? `<span class="n ${k === 'valider' ? '' : 'q'}">${n[k]}</span>` : ''}</button>`
+  $('nav').innerHTML = b('dash', 'dash') + b('valider', 'valider') + b('tickets', 'ticket') + b('lacunes', 'livre') + '<div class="cap">Configuration</div>' + b('types', 'type') + b('equipes', 'equipe') + b('delais', 'delai') + b('regles', 'regle') + '<small class="push pad">Données fictives</small>'
+}
+function dessine () {
+  menu()
+  const f = FICHES[page], r = page === 'regle', t = page === 'ticket' && tk(id), nom = t ? t.sujet : r ? (id === 'neuf' ? 'Nouvelle règle' : 'Règle') : f ? fiche().nom : ''
+  const m = `<span class="mobile">${ic('menu', 'Navigation', "$('nav').className='open';$('.veil').hidden=false")}</span>`
+  const titre = f ? `${ic('back', 'Retour', 'revenir()')}<button class="muted court-m" onclick="aller('${f}')">${NOMS[f]} /</button><strong>${esc(nom)}</strong>${t ? `<span class="desktop">${tag(t.statut)}</span>` : ''}` : page === 'tickets' ? `<button class="viewtitle" title="Vues enregistrées" aria-expanded="${panneau === 'vues'}" onclick="montre('vues')"><strong>${esc(V.nom)}</strong>${ico('down')}</button><small id="nb" class="src"></small>` : `<strong>${NOMS[page]}</strong>`
+  const sauve = (f && !t && !r) || (t && onglet === 'Détails')
+  $('header').innerHTML = `<div class="row">${m}${titre}</div><div class="row"><button class="plain ask" onclick="montre('kaby')" aria-label="Demander à Kaby">${ico('kaby')}<span>Demander à Kaby</span></button>${sauve ? btn('Enregistrer', 'enregistrer()', 'primary') : `<button class="kbm-btn kbm-btn-md kbm-btn-primary neuf" onclick="nouveau()" aria-label="Nouveau ticket">${ico('plus')}<span>Ticket</span></button>`}</div>`
+  if (!f) Fcle = ''
+  $('main').innerHTML = PAGES[page](); resultats(); exemple(); cote()
+  $('.veil').hidden = !panneau
+}
+function cote () {
+  const el = $('aside'); el.hidden = !panneau; el.dataset.kind = panneau; if (!panneau) return
+  const opt = (i, l, a, on) => `<button class="opt ${on ? 'chosen' : ''}" onclick="${a}">${ico(i)}${esc(l)}${on ? '<span class="right">✓</span>' : ''}</button>`
+  const tete = (x) => `<div class="row spread"><h2>${x}</h2>${ic('x', 'Fermer', 'ferme()')}</div>`
+  if (panneau === 'vues') { el.dataset.kind = 'views'; el.innerHTML = S.vues.map((w, i) => opt(w.mode, w.nom, `vue(${i})`, i === vi)).join('') + opt('save', 'Enregistrer cette vue…', "ferme();sauveVue()") } else if (panneau === 'tri') { el.dataset.kind = 'sort'; el.innerHTML = tete('Trier par') + Object.entries(TRIS).map(([k, l]) => opt('liste', l, `V.tri[0]='${k}';ferme()`, V.tri[0] === k)).join('') } else if (panneau === 'filtre') {
+    el.dataset.kind = 'filter'
+    el.innerHTML = tete('Filtres') + `<div class="fac" style="margin-top:12px"><button aria-pressed="${!!V.fav}" onclick="V.fav=!V.fav;dessine()">Favoris</button></div>` + Object.entries(FACETTES).filter(([k]) => k !== 'passe').map(([k, [l, g]]) => { const o = { statut: STATUTS, prio: PRIOS, canal: CANAUX }[k] || [...new Set(S.t.map(g))]; return `<small>${l}</small><div class="fac">${o.filter((x) => x !== '').map((x) => `<button aria-pressed="${!!V.f[k]?.includes(x)}" onclick="facette('${k}',${esc(JSON.stringify(x))})">${esc(val(k, x))} <small>${S.t.filter((t) => g(t) === x).length}</small></button>`).join('')}</div>` }).join('') + `<footer>${plain('Tout effacer', 'V.f={};V.fav=false;dessine()')}${btn('Terminé', 'ferme()', 'primary')}</footer>`
+  } else {
+    el.innerHTML = tete('Demander à Kaby') + `<p>Un changement sur cet écran, ou une question.</p><div class="fil">${fil.map(([x, r, a]) => `<div class="bul moi">${esc(x)}</div><div class="bul">${esc(r)}${a ? `<div style="margin-top:8px">${a}</div>` : ''}</div>`).join('')}</div>${fil.length ? '' : `<div class="sugg">${(SUGG[page] || SUGG.tickets).map((x) => `<button onclick="kaby(this.textContent)">${x}</button>`).join('')}</div>`}<form class="envoi" onsubmit="event.preventDefault();kaby(this.x.value)"><textarea name="x" id="kx" aria-label="Ta demande" placeholder="Écris ici"></textarea><div class="row"><span></span><button class="kbm-btn kbm-btn-md kbm-btn-primary">Envoyer</button></div></form>`
+    el.scrollTop = el.scrollHeight
+  }
+}
+function sauveVue () { const d = $('dialog'); d.className = 'nt'; d.innerHTML = `<h2>Enregistrer cette vue</h2><label>Nom<input id="sn" maxlength="42" value="${esc(vi < 0 ? V.nom : V.nom + ' (copie)')}"></label><div class="cta">${plain('Annuler', "$('dialog').close()")}${btn('Enregistrer', "V.nom=$('#sn').value.trim()||'Ma vue';S.vues.push(cp(V));vi=S.vues.length-1;$('dialog').close();dessine();dire('Vue enregistrée')", 'primary')}</div>`; d.showModal(); $('#sn').select() }
+function porte (sombre) { document.body.toggleAttribute('data-ds-dark-theme', sombre); document.documentElement.style.colorScheme = sombre ? 'dark' : 'light' }
+const choisi = () => document.documentElement.dataset.theme, systeme = matchMedia('(prefers-color-scheme: dark)')
+const theme = () => porte(choisi() ? choisi() === 'dark' : systeme.matches)
+theme(); systeme.addEventListener('change', theme); new MutationObserver(theme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+addEventListener('message', (e) => { if (e.source === parent && parent !== window && typeof e.data?.kbWear?.dark === 'boolean') { porte(e.data.kbWear.dark); document.body.classList.add('hote'); $('#worn').textContent = e.data.kbWear.css } })
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && panneau) ferme() })
+$('.veil').onclick = ferme
+dessine()
+</script>
+</body>
