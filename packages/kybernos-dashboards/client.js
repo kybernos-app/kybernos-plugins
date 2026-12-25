@@ -5327,7 +5327,7 @@ window.__ModuleLoader__.load({
         // declared the core takes the « Dashboards » row out of the menu (`foldsRow`); `home` is the way into the page when there is no dashboard yet.
         const creationSource = () => ({
           id: 'dashboards',
-          label: { en: 'Dashboards', fr: 'Dashboards' },
+          label: { en: 'Dashboards', fr: 'Tableaux de bord' },
           desc: { en: 'Boards that read your data and stay up to date, built by the chat.', fr: 'Des tableaux de bord qui lisent tes données et restent à jour, construits par le chat.' },
           art: 'dashboard',
           order: 10,
@@ -5346,7 +5346,7 @@ window.__ModuleLoader__.load({
           home: () => { if (typeof window.__KB_OPEN__ === 'function') window.__KB_OPEN__({ view: 'dashboards' }) },
         })
         // The way in from the Applications page (the core's registry, window.__KB_LAUNCHER__).
-        const launcherTile = () => ({ id: 'dashboards', label: { en: 'Dashboards', fr: 'Dashboards' }, art: 'dashboards', group: 4, order: 30, open: () => { WANT_LIST = true; creationSource().home() } })
+        const launcherTile = () => ({ id: 'dashboards', label: { en: 'Dashboards', fr: 'Tableaux de bord' }, art: 'dashboards', group: 4, order: 30, open: () => { WANT_LIST = true; creationSource().home() } })
 
         function apply (ctx) {
           CTX = ctx

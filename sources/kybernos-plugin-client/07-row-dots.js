@@ -552,9 +552,8 @@ return {
       try {
         if (uiWorkspaceSvc === null || uiWorkspaceSvc === undefined) return null
         const wlist = (uiWorkspaceSvc.workspaces !== undefined && uiWorkspaceSvc.workspaces !== null && uiWorkspaceSvc.workspaces.list !== undefined) ? uiWorkspaceSvc.workspaces.list.getSnapshot() : null
-        const slist = (uiWorkspaceSvc.sessions !== undefined && uiWorkspaceSvc.sessions !== null && uiWorkspaceSvc.sessions.list !== undefined) ? uiWorkspaceSvc.sessions.list.getSnapshot() : null
         const items = (wlist !== null && wlist !== undefined && Array.isArray(wlist.items) === true) ? wlist.items : []
-        const curSid = (slist !== null && slist !== undefined && typeof slist.current === 'string' && slist.current !== '') ? slist.current : null
+        const curSid = kbCurrentSessionId()
         if (curSid === null) return null
         const holder = items.find((it) => it !== null && typeof it === 'object' && typeof it.workspaceId === 'string' && it.workspaceId !== '' && Array.isArray(it.sessionIds) === true && it.sessionIds.indexOf(curSid) >= 0)
         return (holder !== undefined && holder !== null && typeof holder.workspaceId === 'string' && kbIsRunsWorkspace(holder) !== true) ? holder.workspaceId : null
@@ -594,6 +593,32 @@ return {
       }
       try { uiWorkspaceSvc.startSession(); return true } catch (e) { return false }
     }
+    // At its start the engine opens an empty chat in the folder used last, and an automation that has just run makes that the runs' own folder: the empty chat moves, once, to the
+    // person's last folder (R23-34). Never a chat that holds something, never after the start: a folder the person picks stays picked.
+    ctx.effect(() => {
+      let left = 480
+      const look = () => {
+        left -= 1
+        try {
+          const lists = uiWorkspaceSvc
+          const items = lists?.workspaces?.list?.getSnapshot()?.items
+          // Only the chat the engine has really opened: before that, kbCurrentSessionId() falls back to the latest known one, which would end the wait too early.
+          const sid = lists?.mainReference?.sessionId ?? lists?.selection?.getSnapshot?.()?.sessionId
+          if (Array.isArray(items) && typeof sid === 'string' && sid !== '') {
+            const at = items.find((it) => Array.isArray(it?.sessionIds) && it.sessionIds.includes(sid))
+            if (at !== undefined) {
+              if (kbIsRunsWorkspace(at) !== true || items.every(kbIsRunsWorkspace)) { stop(); return }
+              const box = document.querySelector('[data-phase="hero"] [contenteditable="true"]')
+              if (box !== null) { stop(); if (box.textContent.trim() === '') kbShellStartSession(); return }
+            }
+          }
+        } catch (e) { /* the engine's own choice stays */ }
+        if (left <= 0) stop()
+      }
+      const timer = setInterval(look, 250)
+      const stop = () => clearInterval(timer)
+      return stop
+    }, 'kybers: the first empty chat is not in the folder of the automations')
     // Attend que le composer d'une session tout juste ouverte soit monté avant
     // d'y déposer le texte (kbPrefillDraft vise le store de conversation : il
     // n'existe pas avant que le shell ait monté la session).

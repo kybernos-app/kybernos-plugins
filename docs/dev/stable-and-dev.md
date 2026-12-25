@@ -76,7 +76,10 @@ On macOS, `scripts/stable-restart-dsh.py` is the program to use (copy it beside 
 `python3 -I "$(dirname "$0")/restart-dsh.py" --apply`). A `dsh web` started on its own is restarted with the same binary,
 arguments, environment and logs. A `dsh web` started by the Kybernos app (its parent is a `.app`) is restarted by
 quitting the app and opening it again (2026-12-08: before that, every « Update and restart » of an app-started copy failed
-and went back). Without `--apply` it only says what it would do.
+and went back). If somebody opened the app again while the old server was stopping, that window has no server: the
+program closes it before opening the app, and closes and opens it once more when no server came after 30 s (R25-05,
+2026-12-25). A fix to this file reaches the promoted app only when the copy beside `restart` is replaced. Without
+`--apply` it only says what it would do.
 
 The page's « Update and restart » never cuts a running chat on its own: it names them and offers « Stop these chats and
 update », which sends `force` (the promote then runs with `--force`; the chats stop where they are, their history stays).

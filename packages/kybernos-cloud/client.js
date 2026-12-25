@@ -225,7 +225,7 @@ window.__ModuleLoader__.load(((m) => {
         close: 'Fermer',
         none: '—',
         loading: 'Chargement…',
-        footHint: 'Connecte-toi pour synchroniser tes sessions et appareils.',
+        footHint: 'Connecte-toi pour synchroniser tes chats et appareils.',
         footConnect: 'Se connecter',
         footPairing: 'Appairage en cours : confirme le code dans le navigateur.',
         footPairingAction: 'Voir le code',
@@ -351,7 +351,7 @@ window.__ModuleLoader__.load(((m) => {
         themeSystem: 'Système',
         // ── One-button footer, menus, « Upgrade » dialog ──
         footSignInUp: 'Se connecter / Créer un compte',
-        footSyncSub: 'Sync de tes sessions',
+        footSyncSub: 'Sync de tes chats',
         suTitle: 'Mon abonnement',
         suPlanWord: 'Abonnement',
         suCardWord: 'Carte',
@@ -1477,7 +1477,7 @@ window.__ModuleLoader__.load(((m) => {
         themeSystem: 'System',
         // ── One-button footer, menus, « Upgrade » dialog ──
         footSignInUp: 'Sign in / Sign up',
-        footSyncSub: 'Sync your sessions',
+        footSyncSub: 'Sync your chats',
         suTitle: 'My subscription',
         suPlanWord: 'Subscription',
         suCardWord: 'Card',

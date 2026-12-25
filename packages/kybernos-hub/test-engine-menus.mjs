@@ -18,7 +18,7 @@ const node = (text, name) => {
   el.closest = () => el.item
   return el
 }
-const docOf = (labels, titles = []) => ({ querySelectorAll: (sel) => (sel.includes('terminal') ? titles : labels) })
+const docOf = (labels, titles = [], side = []) => ({ querySelectorAll: (sel) => (sel.includes('terminal') ? titles : sel.includes('sidebar') ? side : labels) })
 
 {
   const [ro, ws, full, auto, other] = [node('Read Only'), node('Workspace Write'), node('Full access'), node('Auto reviewEXP'), node('Rename')]
@@ -43,5 +43,20 @@ const docOf = (labels, titles = []) => ({ querySelectorAll: (sel) => (sel.includ
   load(true)(docOf([], [{ childNodes: [t] }]))
   assert.equal(t.nodeValue, 'Nouveau terminal')
   assert.equal(load(true)({ querySelectorAll: () => { throw new Error('x') } }), 0, 'a shell that does not look like this: nothing, no throw')
+}
+{
+  const row = (label) => { const el = node(''); el.attrs['aria-label'] = label; return el }
+  const side = [row('Nouvelle séance dans rg25'), row('Actions de session pour Séance photo'), row("Séance d'archivage"), row('Séances du matin')]
+  const fr = load(true)
+  assert.equal(fr(docOf([], [], side)), 3)
+  assert.deepEqual(side.map((x) => x.attrs['aria-label']), ['Nouveau chat dans rg25', 'Actions du chat Séance photo', 'Archiver le chat', 'Séances du matin'], 'a chat, and a title the person wrote stays')
+  assert.equal(fr(docOf([], [], side)), 0, 'a second look writes nothing')
+}
+{
+  const about = { nodeType: 3, nodeValue: 'Customize DSH through conversation.' }
+  const mode = node('Creator…', 'Creator mode')
+  mode.querySelector = (sel) => (sel.includes('_itemDesc') ? { childNodes: [about] } : { textContent: 'Creator mode' })
+  load(false)(docOf([mode]))
+  assert.equal(about.nodeValue, 'Customize Kybernos through conversation.')
 }
 console.log('engine menus: ok')

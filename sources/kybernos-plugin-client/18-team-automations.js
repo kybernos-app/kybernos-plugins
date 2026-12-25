@@ -1133,10 +1133,11 @@
       const loadErrPair = React.useState(null)
       const loadErr = loadErrPair[0]
       const setLoadErr = loadErrPair[1]
-      // What the journal of the newest run of each automation says: a run that started and then failed is « ok » in the history, and never on this page.
+      // What the journals of the runs drawn in the list say, the newest of each automation first: a run that started and then failed is « ok » in the history, and never on this page.
       const listSumPair = React.useState(() => { const o = {}; kbRunsCache.forEach((v, k) => { o[k] = v }); return o })
       const listSums = listSumPair[0]
-      const listRunIds = (Array.isArray(tasks) ? tasks : []).map((t) => { const r = kbRunsOf(t !== null && typeof t === 'object' ? t.history : null)[0]; return r !== undefined ? r.sessionId : null }).filter((x) => x !== null)
+      const listRuns = (Array.isArray(tasks) ? tasks : []).map((t) => kbRunsOf(t !== null && typeof t === 'object' ? t.history : null).slice(0, 10))
+      const listRunIds = Array.from({ length: 10 }, (x, i) => listRuns.map((r) => (r[i] !== undefined ? r[i].sessionId : null))).flat().filter((x) => x !== null)
       React.useEffect(() => kbRunsRead(listRunIds, (add) => listSumPair[1]((prev) => Object.assign({}, prev, add))), [listRunIds.join(',')])
       // The computer's load, for the banner: an automation held back by the cap is not a stopped scheduler.
       const machineLoadPair = React.useState(null)

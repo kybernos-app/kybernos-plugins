@@ -7,7 +7,7 @@
 //
 // Pure: events in, a bounded summary out. The host reads the events (sessionPersistence) and the page asks for the summary.
 //
-// A session of an automation is one prompt, so a run is its FIRST turn. A person may keep talking in that chat afterwards: the
+// A session of an automation is one prompt, so a run is its FIRST turn (and the one after it when Auto Mode held the first to pick a model). A person may keep talking in that chat afterwards: the
 // later turns are theirs, not the automation's, and are counted (`turns`) but not summarised.
 
 import { lastTurnOutcome } from './session-outcome.mjs'
@@ -23,6 +23,8 @@ export const RUN_NODES_DETAIL = 40
 const ctl = /[\u0000-\u001f\u007f]+/g
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) === true ? v : null)
 const one = (v, max) => (typeof v === 'string' ? v.replace(ctl, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '')
+
+const endedBlocked = (ev) => ev.data !== null && typeof ev.data === 'object' && ev.data.reason !== null && typeof ev.data.reason === 'object' && ev.data.reason.kind === 'blocked'
 
 /**
  * Text that may come from a person's machine, made safe to hand to a page: control characters out, one line, no long
@@ -86,10 +88,12 @@ export const summarizeRun = (events, options) => {
   let from = -1
   let to = -1
   let turns = 0
+  // Auto Mode holds a turn (`blocked`), picks the model and starts it again: the turn that follows is still the automation's, and its end is the end of the run (R23-49).
+  let blocked = false
   for (let i = 0; i < list.length; i += 1) {
     const ev = list[i]
     if (ev === null || typeof ev !== 'object') continue
-    if (ev.type === 'turn/start') { turns += 1; if (from < 0) from = i } else if (ev.type === 'turn/end' && from >= 0 && to < 0) to = i
+    if (ev.type === 'turn/start') { turns += 1; if (from < 0) from = i; if (blocked === true) { to = -1; blocked = false } } else if (ev.type === 'turn/end' && from >= 0 && to < 0) { to = i; blocked = endedBlocked(ev) }
   }
   if (from < 0) return null
   const turn = list.slice(from, to < 0 ? undefined : to + 1)

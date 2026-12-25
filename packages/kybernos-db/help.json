@@ -165,7 +165,7 @@
     },
     "issues": {
       "title": {
-        "fr": "Issue Tracking",
+        "fr": "Suivi des problèmes",
         "en": "Issue Tracking"
       },
       "what": {
@@ -187,7 +187,7 @@
         }
       ],
       "where": {
-        "fr": "Applications › Issue Tracking",
+        "fr": "Applications › Suivi des problèmes",
         "en": "Applications › Issue Tracking",
         "page": true
       },

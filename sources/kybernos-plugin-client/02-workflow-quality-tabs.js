@@ -41,7 +41,6 @@
   'temps ×': 'time ×',
   'Ouvrir dans la barre latérale droite': 'Open in the right sidebar',
   'Micro du composer': 'Composer microphone',
-  'Natif Kybernos': 'Kybernos native',
   // ── Onglet « Quality Score » (pose kbf du 25/09, après rendu de la main) ──
   'Taux USD → EUR': 'USD → EUR rate',
   'Bonne réponse': 'Good answer',

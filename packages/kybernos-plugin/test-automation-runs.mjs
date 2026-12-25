@@ -49,6 +49,12 @@ const okRun = [
   assert.equal(r.durationMs, 28_310)
   assert.deepEqual(r.outcome, { state: 'completed' })
   assert.deepEqual(summarizeRun([ev('turn/start', 100, { turn: 1 }), ev('turn/end', 900, { turn: 1, reason: { kind: 'aborted', reason: { kind: 'user' } } })]).outcome, { state: 'stopped' })
+  // Auto Mode holds the first turn, picks the model and starts it again: the run is what followed (R23-49)
+  const held = [ev('turn/start', 100, { turn: 1 }), ev('turn/end', 200, { turn: 1, reason: { kind: 'blocked' } }), ev('turn/start', 210, { turn: 2 })]
+  const refused = ev('turn/end', 900, { turn: 2, reason: { kind: 'error', error: { code: 'KEY_REFUSED', message: 'refused' } } })
+  assert.equal(summarizeRun(held).outcome.state, 'open')
+  assert.deepEqual([summarizeRun(held.concat(refused)).outcome.state, summarizeRun(held.concat(refused)).durationMs], ['failed', 800])
+  assert.equal(summarizeRun(held.concat(ev('turn/end', 900, { turn: 2, reason: { kind: 'completed' } }), ev('turn/start', 1000, { turn: 3 }), refused)).outcome.state, 'completed', 'a later message of the person is not the run')
   assert.deepEqual(r.models, [{ provider: 'acme', model: 'alpha-1' }])
   assert.equal(r.selected, false)
   assert.deepEqual([r.turns, r.steps, r.toolCalls, r.nodeCount], [1, 3, 3, 3])
