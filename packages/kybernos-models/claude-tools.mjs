@@ -255,6 +255,10 @@ export async function claudeTurn (options, store) {
     const relay = raw.messages.findLastIndex(m => m.role === 'user' && m.source?.kind === 'agent-message' &&
       m.source.form === 'relay' && typeof m.source.senderSessionId === 'string' && m.source.senderSessionId && m.source.senderSessionId !== raw.sessionId)
     if (relay >= 0) return harnessTurn(raw, options.tools ?? [], store, relay, [], true)
+    // DSH can compact away the only human turn. Resume through the host
+    // protocol only, never through actionFor or the direct edit parser.
+    const checkpoint = raw.messages.findLastIndex(m => m.role === 'user' && m.source?.kind === 'compact-checkpoint')
+    if (checkpoint >= 0) return harnessTurn(raw, options.tools ?? [], store, checkpoint, [])
   }
   if (start < 0 || raw.provider !== 'claude-local' || !raw.sessionId || raw.purpose !== undefined) throw new Error('Direct Claude chat required.')
   const results = []
