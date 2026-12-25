@@ -662,7 +662,7 @@ body:not([data-ds-dark-theme]) .kbus-page{--dsw-alias-label-tertiary:var(--dsw-a
 html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
 @media (max-width:760px){.kbus-page{padding:0 0 24px}.kbus-kpis{grid-template-columns:minmax(0,1fr)}.kbus-row{grid-template-columns:minmax(0,1fr) auto}.kbus-row .sh{display:none}}
 /* A phone: full-width cards, controls a finger can hit, and the dialogs as a sheet from the bottom. */
-@media (max-width:600px){.kbus-tabs{gap:18px}.kbus-page .kbus-btn2,.kbus-tabs button{min-height:44px}.kbus-page .kbus-seg button{min-height:36px}.kbus-page .kbus-wins{grid-template-columns:minmax(0,1fr)}.kbus-page .kbus-ib{width:36px;height:36px}.kbus-page :is(.kbus-when,.kbus-line,.kbus-badge,.kbus-kpi .l,.kbus-kpi .s,.kbus-row small,.kbus-axis,.kbus-chip,.kbus-seg button){font-size:var(--kbmob-t-min,13px)}.kbus-page .kbus-sheet{width:100%;max-width:none;margin:auto 0 0;border-radius:20px 20px 0 0;border-width:1px 0 0;padding-bottom:env(safe-area-inset-bottom)}}
+@media (max-width:600px){.kbus-tabs{gap:18px}.kbus-page .kbus-btn2,.kbus-tabs button{min-height:44px}.kbus-page .kbus-seg button{min-height:36px}.kbus-page .kbus-wins{grid-template-columns:minmax(0,1fr)}.kbus-page .kbus-ib{width:36px;height:36px}.kbus-page :is(.kbus-when,.kbus-line,.kbus-badge,.kbus-kpi .l,.kbus-kpi .s,.kbus-row small,.kbus-axis,.kbus-chip,.kbus-seg button){font-size:var(--kbmob-t-min,13px)}.kbus-page .kbus-sheet{width:100%;max-width:none;margin:auto 0 0;border-radius:20px 20px 0 0;border-width:1px 0 0;padding-bottom:var(--kb-sab,env(safe-area-inset-bottom,0px))}}
 `
       const placeCss = () => {
         if (document.querySelector('style[data-plugin="@local/kybernos-usage"]') !== null) return
