@@ -73,6 +73,23 @@ result.toolCallId = 'mismatch'
 await assert.rejects(claudeTurn(opts), /Unmatched/)
 
 const readOptions = { ...opts, tools: [{ name: 'read' }], messages: messages.slice(0, 4) }
+{
+  const paged = { ...readOptions, tools: [{ name: 'read', parameters: { type: 'object', properties: { file_path: { type: 'string' }, limit: { type: 'integer' } } } }], messages: [...readOptions.messages] }
+  const turn = await claudeTurn(paged)
+  assert.equal(JSON.parse(ask(turn, 'read', { file_path: 'a', limit: 450 }).arguments).limit, 450)
+  for (let i = 0; i < 6; i++) {
+    const request = ask(turn, 'read', { file_path: `sample${i}` })
+    assert.equal(JSON.parse(request.arguments).limit, 120)
+    paged.messages.push({ role: 'assistant', source: { kind: 'model' }, content: [request] },
+      { ...message('tool', 'tool', 'x'.repeat(12000) + `end${i}`), toolCallId: request.id })
+  }
+  const replay = (await claudeTurn(paged)).prompt[0].text
+  assert.match(replay, /sample0/)
+  assert.doesNotMatch(replay, /end[01]/)
+  for (let i = 2; i < 6; i++) assert.ok(replay.includes(`end${i}`))
+  paged.messages[5].isError = true
+  assert.equal((await claudeTurn(paged)).parse, undefined)
+}
 const read = ask(await claudeTurn(readOptions), 'read', { file_path: 'sample.txt' })
 const answer = { ...message('tool', 'tool', 'Error: cannot read "/project/sample.txt": not found'), toolCallId: read.id, isError: true }
 readOptions.messages.push({ role: 'assistant', source: { kind: 'model', provider: 'claude-local' }, content: [read] }, answer)
