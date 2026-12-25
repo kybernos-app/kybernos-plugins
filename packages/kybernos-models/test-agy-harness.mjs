@@ -156,6 +156,21 @@ for (const write of [turn => 'Sure: ' + request(turn, 'bash'), turn => request(t
   reply = turn => [write(turn)]
   await assert.rejects(stream(loop), /Malformed tool request|Unavailable tool/)
 }
+const large = options()
+large.tools.push({ ...tool('rare'), description: 'A tool. ' + 'x'.repeat(33000) })
+let sentCount = 0
+reply = turn => {
+  if (++sentCount === 1) return [JSON.stringify({ token: turn.token, describe: 'rare' })]
+  assert.ok(sent.prompt[0].text.includes('x'.repeat(33000)))
+  return [request(turn, 'rare')]
+}
+const clarified = await stream(large)
+assert.equal(sentCount, 2)
+assert.deepEqual(clarified.filter(e => e.type === 'block-end').map(e => e.block.name), ['rare'])
+sentCount = 0
+reply = ({ token }) => { sentCount++; return [JSON.stringify({ token, describe: 'rare' })] }
+await assert.rejects(stream(large), /Unavailable|Malformed/)
+assert.equal(sentCount, 2)
 stop()
 rmSync(dir, { recursive: true, force: true })
 
@@ -169,6 +184,22 @@ for (const [toolProtocol, rules] of [[first.toolProtocol, /Request token: /], [u
   await assert.rejects(Array.fromAsync(streamAgy({ model: 'gemini-4-neon-low', prompt: first.prompt, toolProtocol }, launch)), /not started/)
   assert.match(agent, /excludeDefaultComponents: true\ntools: \[\]\nmcpServers: \[\]/)
   assert.match(agent, rules)
+}
+
+// Reads are paged and older lookups shrink, as on the Claude route.
+{
+  const paged = { ...options(), tools: [{ name: 'read', parameters: { type: 'object', properties: { file_path: { type: 'string' }, limit: { type: 'integer' } }, required: ['file_path'] } }] }
+  const turn = await agyTurn(paged)
+  assert.equal(JSON.parse(turn.parse(request(turn, 'read', { file_path: 'a', limit: 450 })).arguments).limit, 450)
+  for (let i = 0; i < 6; i++) {
+    const call = turn.parse(request(turn, 'read', { file_path: `sample${i}` }))
+    assert.equal(JSON.parse(call.arguments).limit, 120)
+    settle(paged, call, 'x'.repeat(12000) + `end${i}`)
+  }
+  const replay = (await agyTurn(paged)).prompt[0].text
+  assert.match(replay, /sample0/)
+  assert.doesNotMatch(replay, /end[01]/)
+  for (let i = 2; i < 6; i++) assert.ok(replay.includes(`end${i}`))
 }
 
 console.log('Antigravity harness: valid rounds, exact recoveries, refusals and dispatch OK')

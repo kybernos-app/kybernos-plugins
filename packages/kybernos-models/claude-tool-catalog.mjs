@@ -58,6 +58,13 @@ function summarize (rows) {
   }).join('\n')
 }
 
+// Large catalogs: these everyday tools keep their full schema, others are
+// summarized until they are named, used or looked up.
+const regularTools = ['bash', 'read', 'edit', 'write', 'apply_patch', 'glob', 'grep', 'job_output', 'job_list', 'skill', 'subagent', 'send_message', 'ask_user_question']
+const DECLARE_LIMIT = 32000
+const DETAIL_LIMIT = 28000
+const LOOKUP_LIMIT = 64000
+
 export function toolCatalog (tools) {
   const specs = new Map()
   for (const { name, description, parameters } of tools ?? []) {
@@ -78,6 +85,25 @@ export function toolCatalog (tools) {
   return {
     names: new Set(specs.keys()),
     summary: summarize([...specs.values()]),
+    // At most one explicit schema expansion per request, never filesystem I/O.
+    declare ({ lookup, relevant = [] } = {}) {
+      const all = [...specs.values()]
+      const full = all.map(s => s.json).join('\n')
+      if (full.length <= DECLARE_LIMIT) return { text: full, partial: false }
+      const shown = new Set()
+      let room = DETAIL_LIMIT
+      if (lookup !== undefined && (!specs.has(lookup) || specs.get(lookup).json.length + 1 > LOOKUP_LIMIT)) throw new Error('Unavailable tool schema.')
+      for (const name of new Set([lookup, ...regularTools, ...relevant])) {
+        const size = specs.has(name) ? specs.get(name).json.length + 1 : Infinity
+        if (size > (name === lookup ? LOOKUP_LIMIT : room)) continue
+        shown.add(name)
+        room -= size
+      }
+      const details = all.filter(s => shown.has(s.name)).map(s => s.json)
+      const rest = all.filter(s => !shown.has(s.name))
+      if (!rest.length) return { text: full, partial: false }
+      return { text: [...details, 'Summarized tools, as name(required, optional?): description', summarize(rest)].join('\n'), partial: rest.length > 0 }
+    },
     describe (name) {
       const spec = specs.get(name)
       if (!spec) throw new Error('Unknown tool.')

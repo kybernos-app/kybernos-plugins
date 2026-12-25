@@ -55,6 +55,25 @@ test('compare stable versions numerically, not by PATH order or string sorting',
   }
 })
 
+test('unchanged dual installs skip version processes, but new binaries invalidate the choice', { skip: process.platform === 'win32' }, async t => {
+  const home = await mkdtemp(join(tmpdir(), 'kb-versions-'))
+  t.after(() => rm(home, { recursive: true, force: true }))
+  const bin = join(home, 'bin', 'claude'), other = join(home, '.local', 'bin', 'claude')
+  const env = { HOME: home, PATH: dirname(bin) }
+  const install = async (path, version) => {
+    await mkdir(dirname(path), { recursive: true })
+    await writeFile(path, `#!/bin/sh\necho 1 >> "$HOME/probes"\necho '${version} (Claude Code)'\n`, { mode: 0o700 })
+  }
+  await install(bin, '1.0.0'); await install(other, '2.0.0')
+  assert.equal(await resolveClaude(env, undefined, []), other)
+  assert.equal(await resolveClaude(env, undefined, []), other)
+  const { readFile } = await import('node:fs/promises')
+  assert.equal(await readFile(join(home, 'probes'), 'utf8'), '1\n1\n')
+  await install(bin, '12.0.0')
+  assert.equal(await resolveClaude(env, undefined, []), bin)
+  assert.equal(await readFile(join(home, 'probes'), 'utf8'), '1\n1\n1\n1\n')
+})
+
 test('auth and initialize use one selection without leaking its path', async () => {
   const launches = []
   let count = 0

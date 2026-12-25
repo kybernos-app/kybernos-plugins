@@ -32,7 +32,7 @@ function fixture (t, mode, model = 'gemini-4-neon-low') {
         send({ id, result: { protocolVersion: 1, agentInfo: { version: '1.5.32' }, agentCapabilities: { promptCapabilities: { image: true } } } })
       }
       if (id === 2) {
-        send({ id, result: { sessionId: mode === 'bad-session-id' ? {} : 'a', _meta: mode === 'unsigned' ? {} : { antigravity: { tier: { id: 'test' } } }, modes: { currentModeId: mode === 'auto' ? 'auto' : 'default' }, models: { availableModels: mode === 'missing' ? [] : [{ modelId: model }] } } })
+        send({ id, result: { sessionId: mode === 'bad-session-id' ? {} : 'a', _meta: mode === 'unsigned' ? {} : { antigravity: { tier: { id: 'test' } } }, modes: { currentModeId: mode === 'auto' ? 'auto' : 'default' }, models: { currentModelId: mode === 'selected' ? model : undefined, availableModels: mode === 'missing' ? [] : [{ modelId: model }] } } })
         if (mode === 'wrong-session-tool') update('tool_call_update', 'private', 'b')
         if (mode === 'fs-read') send({ id: 20, method: 'fs/read_text_file', params: { sessionId: 'a', path: '/etc/passwd' } })
         if (mode === 'terminal-create') send({ id: 21, method: 'terminal/create', params: { sessionId: 'a', command: 'id' } })
@@ -65,6 +65,11 @@ test('ACP streams only visible text from the active session', async t => {
   const f = fixture(t)
   assert.equal(await f.run(), 'OK')
   assert.deepEqual(f.requests, ['initialize', 'session/new', 'session/set_model', 'session/prompt'])
+})
+test('only skip model selection when the validated session already selected it', async t => {
+  const f = fixture(t, 'selected')
+  assert.equal(await f.run(), 'OK')
+  assert.deepEqual(f.requests, ['initialize', 'session/new', 'session/prompt'])
 })
 test('Antigravity routes versioned Claude efforts through agy only', async t => {
   for (const id of ['claude-opus-5-5-high', 'claude-sonnet-5-5-low']) assert.equal(await fixture(t, '', id).run(), 'OK')

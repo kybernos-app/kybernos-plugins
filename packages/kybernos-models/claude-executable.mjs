@@ -6,6 +6,9 @@ import { promisify } from 'node:util'
 const execute = promisify(execFile)
 const windows = process.platform === 'win32'
 const filename = windows ? 'claude.exe' : 'claude'
+// Only cache successful version comparisons. Always recheck executable identity,
+// permissions and PATH order. Never cache an account, auth status or client.
+let lastComparison
 
 async function candidate (path) {
   try {
@@ -18,7 +21,7 @@ async function candidate (path) {
         if (![0, process.getuid()].includes(item.uid) || (item.mode & 0o002)) return null
       }
     }
-    return target
+    return { target, stamp: [target, file.dev, file.ino, file.size, file.mtimeMs, file.ctimeMs] }
   } catch { return null }
 }
 
@@ -28,17 +31,19 @@ export async function resolveClaude (env, run = execute, roots = windows ? [] : 
   const paths = new Map()
   for (const dir of new Set(env.PATH.split(delimiter).filter(isAbsolute))) {
     const path = join(dir, filename)
-    const target = await candidate(path)
-    if (target) { paths.set(target, path); break }
+    const found = await candidate(path)
+    if (found) { paths.set(found.target, { path, stamp: found.stamp }); break }
   }
   for (const dir of [join(env.HOME, '.local', 'bin'), ...roots]) {
     const path = join(dir, filename)
-    const target = await candidate(path)
-    if (target && !paths.has(target)) paths.set(target, path)
+    const found = await candidate(path)
+    if (found && !paths.has(found.target)) paths.set(found.target, { path, stamp: found.stamp })
   }
-  const bins = [...paths.values()]
+  const bins = [...paths.values()].map(item => item.path)
   if (!bins.length) throw Object.assign(new Error('Claude Code not installed.'), { code: 'ENOENT' })
   if (bins.length === 1) return bins[0]
+  const key = run === execute && JSON.stringify([env.HOME, env.PATH, ...paths.values()])
+  if (key && lastComparison?.key === key && performance.now() < lastComparison.expires) return bins[lastComparison.best]
   const versions = await Promise.all(bins.map(async bin => {
     try {
       const { stdout } = await run(bin, ['--version'], {
@@ -57,5 +62,6 @@ export async function resolveClaude (env, run = execute, roots = windows ? [] : 
     const diff = current && version.findIndex((n, k) => n !== current[k])
     if (!current || (diff >= 0 && version[diff] > current[diff])) best = i
   }
+  if (key && versions.every(Boolean)) lastComparison = { key, best, expires: performance.now() + 60000 }
   return bins[best]
 }

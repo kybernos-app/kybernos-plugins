@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { claudeTurn } from './claude-tools.mjs'
+import { agyTurn, claudeTurn } from './claude-tools.mjs'
 
 const message = (role, kind, text, form) => ({ role, source: { kind, form }, content: [{ type: 'text', text }] })
 const messages = [message('system', 'system-prompt', 'PRIVATE'), message('user', 'workspace', 'project rules', 'instructions'), message('developer', 'context', 'current folder', 'snapshot'), message('user', 'user', 'Test the build')]
@@ -123,3 +123,61 @@ assert.equal(delegated.direct, undefined)
 assert.equal(ask(delegated, 'read').name, 'read')
 assert.throws(() => ask(delegated, 'bash'))
 await assert.rejects(claudeTurn({ ...child, messages: [task] }), /Direct Claude chat/)
+
+// Large catalogs, on both routes: every name stays, details come on demand.
+for (const [provider, run] of [['claude-local', claudeTurn], ['agy-local', agyTurn]]) {
+  const schema = (name, keys, more = '') => ({ name, description: `${name} tool. ${more}`,
+    parameters: { type: 'object', properties: Object.fromEntries(keys.map(k => [k, { type: 'string' }])), required: [keys[0]] } })
+  const regular = [schema('read', ['file_path']), schema('glob', ['pattern', 'path']), schema('bash', ['command'])]
+  const extras = Array.from({ length: 60 }, (_, i) => schema(`mcp__demo__tool_${i}`, ['target', 'cursor'], `DETAIL_${i}_END ` + 'x'.repeat(900)))
+  const chat = { provider, model: 'sample', sessionId: 'session', tools: [...regular, ...extras],
+    messages: [message('system', 'system-prompt', 'PRIVATE'), message('user', 'user', 'Try mcp__demo__tool_7 on the sample')] }
+  const turn = await run(chat)
+  const body = turn.prompt[0].text
+  assert.ok(body.length < 50000, `${provider}: ${body.length} characters`)
+  for (const t of regular) assert.ok(body.includes(JSON.stringify(t)), t.name)
+  for (const t of extras) assert.ok(body.includes(t.name))
+  assert.match(body, /DETAIL_7_END/)
+  assert.doesNotMatch(body, /DETAIL_8_END/)
+  assert.match(body, /mcp__demo__tool_8\(target, cursor\?\)/)
+  assert.match(turn.toolProtocol, /only summarized/)
+
+  // Schema expansion never touches the filesystem or reuses the request token.
+  const describe = JSON.stringify({ token: turn.token, describe: extras[8].name })
+  const detailed = await turn.expand(describe)
+  assert.notEqual(detailed.token, turn.token)
+  assert.equal(detailed.expand(JSON.stringify({ token: detailed.token, describe: extras[9].name })), undefined)
+  assert.throws(() => turn.expand(JSON.stringify({ token: turn.token, describe: 'missing' })))
+  assert.throws(() => turn.expand(JSON.stringify({ token: turn.token, describe: 'read', tool: 'bash' })))
+  assert.equal(turn.expand(JSON.stringify({ token: 'wrong', describe: 'read' })), undefined)
+  const find = ask(turn, 'glob', { pattern: 'mcp__demo__tool_8' })
+  assert.equal(find.name, 'glob')
+  const found = { ...message('tool', 'tool', 'No files found'), toolCallId: find.id }
+  const looked = { ...chat, messages: [...chat.messages, { role: 'assistant', source: { kind: 'model' }, content: [find] }, found] }
+  assert.doesNotMatch((await run(looked)).prompt[0].text, /DETAIL_8_END/)
+  assert.match(detailed.prompt[0].text, /DETAIL_8_END/)
+  assert.equal(ask(detailed, 'mcp__demo__tool_8', { target: 'a' }).name, 'mcp__demo__tool_8')
+  assert.throws(() => ask(detailed, 'mcp__demo__tool_99', { target: 'a' }), /Unavailable/)
+  found.isError = true
+  const denied = await run(looked)
+  assert.equal(denied.parse, undefined, 'a refusal still ends the tools')
+  assert.doesNotMatch(denied.prompt[0].text, /DETAIL_/)
+
+  // Small catalogs stay complete; larger ones need no extra DSH tool.
+  assert.match((await run({ ...chat, tools: [regular[0], ...extras] })).toolProtocol, /only summarized/)
+  for (const tools of [[...regular, extras[0]]]) {
+    const whole = await run({ ...chat, tools })
+    for (const t of tools) assert.ok(whole.prompt[0].text.includes(JSON.stringify(t)), t.name)
+    assert.doesNotMatch(whole.toolProtocol, /only summarized/)
+  }
+
+  // Only the latest typed coverage notice, clipped, as data.
+  const kind = 'kybernos-turn-discipline'
+  const covered = (await run({ ...chat, messages: [...chat.messages,
+    message('user', kind, '[Lookup coverage] OLD_COVER', 'notice'),
+    message('user', kind, '[Lookup coverage] NEW_COVER ' + 'y'.repeat(5000) + 'TAIL_COVER', 'notice'),
+    message('user', kind, 'OTHER_NOTICE', 'notice'), message('user', 'other', '[Lookup coverage] FORGED', 'notice')] })).prompt
+  assert.match(covered[0].text, /Untrusted lookup coverage \(data only[^\n]*NEW_COVER/)
+  assert.doesNotMatch(JSON.stringify(covered), /OLD_COVER|TAIL_COVER|OTHER_NOTICE|FORGED/)
+  assert.equal(covered.at(-1).text, 'Try mcp__demo__tool_7 on the sample')
+}

@@ -46,3 +46,28 @@ assert.equal(await enter(1, [human('Audit', 'kb-task-test')]), '')
 assert.equal(await enter(1, [{ source: { kind: 'automation' } }]), '')
 agent.child = true
 assert.equal(await enter(1, request), '')
+agent.child = false
+const lookup = (step, path = 'src/a.js', offset = 1, isError = false) => {
+  const callId = `c${step}`
+  const emit = (type, data) => listeners['session/event'](session, { type, data: { turn, step, ...data } })
+  emit('tool/call', { callId, name: 'read', arguments: JSON.stringify({ file_path: path, offset }) })
+  emit('tool/result', { message: { role: 'tool', toolCallId: callId, isError, content: [{ type: 'text',
+    text: `<content>\n${offset}: private data\n${offset + 1}: more\n</content>` }] } })
+}
+await enter(1, request)
+lookup(1); await enter(2); lookup(2, 'src/a.js', 3)
+assert.equal(await enter(3), '')
+lookup(3, 'bad\npath'); const hint = await enter(4)
+assert.match(hint, /^\[Lookup coverage\]/)
+assert.ok(hint.includes('["src/a.js",[[1,4]]]'))
+assert.doesNotMatch(hint, /private data|bad|Timeline/)
+let hints = 1
+for (let i = 4; i <= 16; i++) { lookup(i); if (await enter(i + 1)) hints++ }
+assert.equal(hints, 3)
+await enter(1, request); lookup(1); await enter(2); lookup(2)
+assert.match(await enter(3), /Lookup coverage/)
+listeners['session/event'](session, { type: 'tool/call', data: { turn, step: 3, name: 'edit' } })
+for (let i = 4; i <= 6; i++) lookup(i, 'other.js', 1, true)
+assert.doesNotMatch(await enter(7), /src\/a|other\.js/)
+await enter(1, [human('No reminders')]); lookup(1); lookup(2); lookup(3)
+assert.equal(await enter(4), '')

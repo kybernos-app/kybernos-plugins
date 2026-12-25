@@ -132,7 +132,7 @@ async function * converse (driver, { model, prompt, signal }, launch) {
           request(phase = 5, 'session/delete', { sessionId })
           continue
         }
-        const choice = driver.selectModel ? driver.selectModel(sessionId, model) : { method: 'session/set_model', params: { sessionId, modelId: model } }
+        const choice = driver.selectModel ? driver.selectModel(sessionId, model, r) : { method: 'session/set_model', params: { sessionId, modelId: model } }
         if (choice) request(++phase, choice.method, choice.params)
         else { request(phase = 4, 'session/prompt', { sessionId, prompt }); listen() }
       } else if (phase === 3) {
