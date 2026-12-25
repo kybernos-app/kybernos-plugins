@@ -80,7 +80,7 @@ export function subscriptions ({ dir, status, run, agySupported, getAttachments 
         throw new Error('Unsupported subscription request purpose.')
       }
       const title = provider === 'claude-local' && options.purpose === 'session-title'
-      const { prompt, toolProtocol, token, parse, direct } = title ? buildTitle(options) : compact ? buildCheckpoint(options) : provider === 'claude-local'
+      let { prompt, toolProtocol, token, parse, direct, expand } = title ? buildTitle(options) : compact ? buildCheckpoint(options) : provider === 'claude-local'
         ? await claudeTurn(options, getAttachments()) : provider === 'agy-local' ? await agyTurn(options, getAttachments()) : { prompt: await buildAgyPrompt(options, getAttachments()) }
       const route = resolve(provider, model)
       const effort = options.reasoningEffort ?? route.reasoning?.defaultEffort
@@ -89,7 +89,8 @@ export function subscriptions ({ dir, status, run, agySupported, getAttachments 
       let text = ''
       let index = 0, emitted = 0
       const activityEvents = provider === 'claude-local' && !compact && !title
-      if (!direct) {
+      // One bounded, read-only clarification; never emit it as a DSH tool call.
+      for (let round = 0; !direct && round < 2; round++) {
         try {
           for await (const part of run({ provider, model: selection, prompt, signal, toolProtocol, activityEvents })) {
             signal?.throwIfAborted()
@@ -124,6 +125,14 @@ export function subscriptions ({ dir, status, run, agySupported, getAttachments 
           return
         }
         if (!text) throw new Error('The local client returned no text.')
+        if (round || emitted || !expand) break
+        signal?.throwIfAborted()
+        const detailed = await expand(text)
+        if (!detailed) break
+        resolve(provider, model)
+        signal?.throwIfAborted()
+        ;({ prompt, toolProtocol, token, parse } = detailed)
+        text = ''
       }
       if (parse || direct) {
         signal?.throwIfAborted()

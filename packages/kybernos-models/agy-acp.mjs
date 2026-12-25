@@ -39,6 +39,9 @@ const driverFor = toolProtocol => ({
   checkInit (r) {
     if (r.agentCapabilities?.promptCapabilities?.image !== true || !/^1\.(?:[5-9]|[1-9]\d+)\./.test(r.agentInfo?.version)) throw new Error('Update Antigravity CLI to use image chat.')
   },
+  selectModel (sessionId, model, session) {
+    return session.models.currentModelId === model ? null : { method: 'session/set_model', params: { sessionId, modelId: model } }
+  },
   checkSession (r, model) {
     if (!r._meta?.antigravity?.tier?.id || r.modes?.currentModeId !== 'default') throw new Error('Sign in with a Google account and use default permissions in Antigravity.')
     if (!Array.isArray(r.models?.availableModels) || !r.models.availableModels.some(m => m?.modelId === model)) throw new Error('Refresh Antigravity models before sending.')
