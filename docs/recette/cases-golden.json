@@ -2,11 +2,11 @@
  "source": "golden-source.md",
  "title": "Kybernos / Kaby acceptance",
  "schema": 2,
- "count": 1410,
- "total": 1837,
+ "count": 1415,
+ "total": 1842,
  "retired": 46,
  "counts": {
-  "active": 1410,
+  "active": 1415,
   "pending_env": 341,
   "retired": 46,
   "roadmap": 40
@@ -17,7 +17,7 @@
    "phase": "0",
    "phase_title": "Préparation",
    "step": "Record version evidence before the run",
-   "expect": "Record server and plugin commits, promoted version, KIM host and image revision, and Fly dev revision if enabled. No credentials.",
+   "expect": "Record server and plugin commits, promoted version, KIM host and image revision, and Fly dev revision if enabled. Distinguish the deployed server from the PR head and the promoted app from local dev. Block any path missing its required build evidence.",
    "who": "AUTO",
    "runner": "agent",
    "lifecycle": "active",
@@ -25,7 +25,9 @@
    "skills": [
     "recette-kybernos"
    ],
-   "origin": "Review Dec 21"
+   "look": "Record enabled modules, tool profile, Auto state and sandbox identity. No credentials or owner-profile edits.",
+   "origin": "Review Dec 24",
+   "condition": "Authorized disposable environment"
   },
   {
    "id": "0.3",
@@ -20769,6 +20771,94 @@
     "recette-kybernos"
    ],
    "origin": "serveur `shoppoc/stripe.ts:4-30` ; `shoppoc/index.ts:430-443`"
+  },
+  {
+   "id": "W.1501",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "step": "As a member preview a variant count two below its starting quantity. Cancel, preview again, confirm once and replay the confirmation.",
+   "expect": "Cancel leaves stock unchanged. One movement of −2 remains after replay. Neither preview nor response reveals price or cost.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P1-money-sec",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "look": "Compare quantity, movement count and response fields before and after.",
+   "origin": "test-products-reference.mjs",
+   "package": "kybernos-db",
+   "condition": "Disposable products fixture with counting enabled"
+  },
+  {
+   "id": "W.1502",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "step": "Leave one variant uncounted, confirm zero for another. Preview a third count, change its stock on a second connection and restore the old number before confirming.",
+   "expect": "Missing and zero stay distinct. The stale confirmation is rejected despite matching quantities and adds no movement.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P1-money-sec",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "look": "Compare revisions and movement IDs around the stale attempt.",
+   "origin": "test-products-reference.mjs",
+   "package": "kybernos-db",
+   "condition": "Disposable products fixture with two connections"
+  },
+  {
+   "id": "W.1503",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "step": "Preview an assignment as an editor. Revoke the grant before confirmation. In a fresh authorized run confirm once and replay.",
+   "expect": "The revoked attempt writes nothing. The authorized change survives reopening exactly once; a second confirmation cannot reassign the task.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P1-money-sec",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "look": "Capture grant, task revision and assignee before and after each attempt.",
+   "origin": "test-project-assign.mjs",
+   "condition": "Isolated Project pilot only, invented members"
+  },
+  {
+   "id": "W.1504",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "step": "Preview a suggested Project view, cancel it, then approve a fresh suggestion. Restart the disposable database and reopen the saved view.",
+   "expect": "Cancel saves nothing. The approved order and currency scope survive restart; underlying records, defaults and Tables fallback remain unchanged.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "look": "Compare ordered record IDs, view IDs and default before and after.",
+   "origin": "test-project-view-approval.mjs",
+   "condition": "Isolated Project view fixture only"
+  },
+  {
+   "id": "W.1505",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "step": "In the rule editor simulate a matching record, discard, then preview again, activate explicitly and disable after one matching change.",
+   "expect": "Simulation and discard make no business change. Only the confirmed active rule affects the matching edit; a fresh edit after disabling has no rule effect.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "look": "Record the preview, rule state, record diff and audit entries at each boundary.",
+   "origin": "test-rule-editor.mjs",
+   "package": "kybernos-db",
+   "condition": "Disposable owner-only rule editor, no external actions"
   },
   {
    "id": "X.1",
