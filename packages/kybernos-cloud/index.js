@@ -68,6 +68,7 @@ import { TEAM_ID, cloudRoles, leadLines, missingTeamOf, packTeam, readTeam } fro
 import { createComputerTurn, createComputerAsks, cloudComputerTaskTool, isPaidPlan, sheetFilesFolder, computerChoiceOf, storedComputerChoice, nextComputerChoice, choiceInWorkspace, renderComputerPrompt } from './computer-turn.mjs'
 import { stopTurn } from './turn-stop.mjs'
 import { createPublish } from './computers-publish.mjs'
+import { createSetupHost } from './setup-host.mjs'
 import { createOutboundApprovals } from './outbound-approvals.mjs'
 import { approvalDoorGate, fromAnotherSite } from './approval-guard.mjs'
 import { computersSource, connectorsSource, createApprovalsThread, register as approvalsRegister, sendsSource } from './approvals-thread.mjs'
@@ -7395,6 +7396,47 @@ const computerTurn = createComputerTurn({
   now: () => Date.now(),
   turnId: () => 'dshct_' + randomUUID().replace(/-/g, '').slice(0, 20),
 })
+// « Your setup » (setup-host.mjs): this computer's teams, skills, lessons, workspaces, databases and automations as a file, or straight to another computer of the account.
+/** A new folder for a workspace that arrives: under the cloud computer's own work folder, or beside the person's documents. Never one that exists. */
+const setupFolder = (title) => {
+  const base = onThisCloudComputer() && typeof process.env.KYBERNOS_WORKSPACE === 'string' && process.env.KYBERNOS_WORKSPACE !== '' ? process.env.KYBERNOS_WORKSPACE : join(folderDeps.documents(), 'Kybernos')
+  const plainTitle = String(title).normalize('NFC').replace(/[\u0000-\u001f\u007f\\/:*?"<>|]+/gu, ' ').replace(/\s+/gu, ' ').replace(/^[. ]+|[. ]+$/gu, '').slice(0, 80) || 'Workspace'
+  for (let n = 1; ; n += 1) {
+    const path = join(base, n === 1 ? plainTitle : plainTitle + ' ' + String(n))
+    if (existsSync(path)) continue
+    mkdirSync(path, { recursive: true })
+    return path
+  }
+}
+const setupStore = () => {
+  const registry = hostCtx === null ? undefined : hostCtx.get('workspaceRegistry')
+  const db = globalThis[Symbol.for('kybernos.db')]
+  return {
+    tasks: globalThis[Symbol.for('kybernos.tasks')] ?? null,
+    workspaces: registry === undefined || registry === null ? null : {
+      list: async () => registry.list().map((w) => ({ id: String(w.id), title: String(w.title ?? ''), path: String(w.path ?? ''), sessions: Array.isArray(w.sessionIds) ? w.sessionIds.length : 0 })),
+      folder: async (title) => setupFolder(title),
+      create: async (path, title) => { const w = await registry.create(path, title); return { id: String(w.id) } },
+      remove: async (id) => { await registry.delete(id) },
+    },
+    shippedSkills: globalThis[Symbol.for('kybernos.shippedSkills')] ?? {},
+    dropDb: async (id) => { if (db !== undefined && db !== null && typeof db.discard === 'function') db.discard(id) },
+  }
+}
+const setup = createSetupHost({
+  home: () => dshHome(),
+  self: () => { const cloud = onThisCloudComputer(); return { id: computerSelf().id, cloud, name: cloud ? 'Cloud computer' : hostname().replace(/\.(local|lan|home)$/iu, '').slice(0, 60) } },
+  account: () => { const id = readState()?.user?.id; return typeof id === 'string' && id !== '' ? createHash('sha256').update('kybernos-setup ' + id).digest('hex').slice(0, 24) : '' },
+  store: setupStore,
+  computers: () => computersRoute(),
+  job: (input) => computerTurn.runJob(input),
+  bring: (jobId, dir) => missionTransfer.bringTo(computerTurnToken(), jobId, dir),
+  log: (line) => console.error('[kybernos-cloud] ' + line),
+})
+const setupJobRoute = async (req, body) => {
+  if (turnAuthorized(req) !== true) return { ok: false, error: 'unavailable' }
+  return setup.jobRoute(body, { missions: String(process.env.KYBERNOS_MISSIONS_DIR || join(homedir(), 'missions')) })
+}
 /** « Run in the cloud » from a team's sheet: `{ team, mission, sessionId? }`. The answer is said in the card, not here: this returns as soon as the server took the task. Files come back
  *  to the folder Creations shows for the chat the person was in (`cloud/<date>-<mission>/`), so they are listed there. */
 const teamTaskRoute = async (body) => {
@@ -7458,8 +7500,8 @@ const mountKybyNative = (ctx) => {
 // Origin alone and that a page drives too: the Account page's instructions (the file every agent reads), the Telegram and WhatsApp pairing
 // and unlinking, Kaby's computer, the Home computer's actions, the console link and the two payment pages.
 // A POST row is either `session: true`, or it says in `noSession` which caller that is not a browser keeps it at the strict Origin alone
-// (test-write-guard.mjs reads the table and fails on a row that is neither). Those are the only ones, six: `turn`, `turn/answer`,
-// `turn/continue`, `turn/journal`, `turn/stop` and `computer/claimed`. docs/dev/route-origin-rule.md carries the table and the exceptions.
+// (test-write-guard.mjs reads the table and fails on a row that is neither). Those are the only ones, seven: `turn`, `turn/answer`,
+// `turn/continue`, `turn/journal`, `turn/stop`, `setup/job` and `computer/claimed`. docs/dev/route-origin-rule.md carries the table and the exceptions.
 // `auth: localProgram` (route-auth.mjs) marks the rows a program of this computer calls with no browser session: DSH 0.2.3-alpha.2 and later
 // ask for one on every other route.
 const ROUTES = [
@@ -7705,6 +7747,21 @@ const ROUTES = [
   { path: '/kybernos-cloud/sites/plan', method: 'POST', guarded: true, session: true, body: true, cap: 8192, run: sitesPlanRoute },
   { path: '/kybernos-cloud/sites/publish', method: 'POST', guarded: true, session: true, body: true, cap: 8192, run: sitesPublishRoute },
   { path: '/kybernos-cloud/sites/remove', method: 'POST', guarded: true, session: true, body: true, cap: 4096, run: sitesRemoveRoute },
+  // « Your setup » (setup-host.mjs): what this computer holds, a copy to or from another computer of the account, the file and its import. The file holds the person's databases:
+  // the two rows that carry its bytes (`stream`) ask for the signed session too, reading included.
+  { path: '/kybernos-cloud/setup', method: 'GET', guarded: true, run: () => setup.stateRoute() },
+  { path: '/kybernos-cloud/setup/state', method: 'GET', guarded: true, run: (req) => setup.jobStateRoute(queryOf(req).get('id')) },
+  { path: '/kybernos-cloud/setup/look', method: 'POST', guarded: true, session: true, body: true, cap: 1024, run: (req, body) => setup.lookRoute(body) },
+  { path: '/kybernos-cloud/setup/copy', method: 'POST', guarded: true, session: true, body: true, cap: 4096, run: (req, body) => setup.copyRoute(body) },
+  { path: '/kybernos-cloud/setup/stop', method: 'POST', guarded: true, session: true, body: true, cap: 1024, run: (req, body) => setup.stopRoute(body) },
+  { path: '/kybernos-cloud/setup/undo', method: 'POST', guarded: true, session: true, body: true, cap: 1024, run: (req, body) => setup.undoRoute(body) },
+  { path: '/kybernos-cloud/setup/save', method: 'POST', guarded: true, session: true, body: true, cap: 4096, run: (req, body) => setup.saveRoute(body) },
+  { path: '/kybernos-cloud/setup/file', method: 'GET', guarded: true, session: true, stream: true, run: (req, res) => setup.fileRoute(queryOf(req).get('id'), res) },
+  { path: '/kybernos-cloud/setup/upload', method: 'POST', guarded: true, session: true, run: (req) => setup.uploadRoute(req) },
+  { path: '/kybernos-cloud/setup/open', method: 'POST', guarded: true, session: true, body: true, cap: 4096, run: (req, body) => setup.openRoute(body) },
+  { path: '/kybernos-cloud/setup/read', method: 'POST', guarded: true, session: true, body: true, cap: 4096, run: (req, body) => setup.readRoute(body) },
+  { path: '/kybernos-cloud/setup/import', method: 'POST', guarded: true, session: true, body: true, cap: 4096, run: (req, body) => setup.importRoute(body) },
+  { path: '/kybernos-cloud/setup/job', method: 'POST', auth: localProgram, strict: true, noSession: "the cloud computer's own runner hands a copy of the setup here with no browser session (turnAuthorized is the handler's own check)", body: true, cap: 8192, run: setupJobRoute },
   { path: '/kybernos-cloud/memory/tidy', method: 'GET', guarded: true, run: memoryTidyRoute },
   { path: '/kybernos-cloud/memory/tidy/scan', method: 'POST', guarded: true, session: true, run: memoryTidyScanRoute },
   { path: '/kybernos-cloud/memory/tidy/apply', method: 'POST', guarded: true, session: true, body: true, cap: 65536, run: memoryTidyApplyRoute },
@@ -7751,6 +7808,7 @@ const mountWebRoutes = (ctx, webServer) => {
       try {
         // `body: true` → JSON body read here (bounded by `cap`) and passed to the
         // handler with the request; the other handlers ignore these arguments.
+        if (route.stream === true) return await route.run(req, res)
         const body = !readVariant && route.body === true ? await readJsonBody(req, route.cap) : null
         const out = await pageLanguage.run(languageOfRequest(req), () => (readVariant ? route.get(req) : route.run(req, body)))
         if (route.raw === true) return sendRaw(res, out)
@@ -8278,6 +8336,7 @@ export function apply(ctx) {
   try { mountTidySchedule(ctx) } catch (e) { console.error('[kybernos-cloud] scheduled tidy-up: ' + String((e && e.message) || e)) }
   try { mountProfileRefresh(ctx) } catch (e) { console.error('[kybernos-cloud] periodic profile read: ' + String((e && e.message) || e)) }
   try { mountCatalogueSweep(ctx) } catch (e) { console.error('[kybernos-cloud] skill catalogue revocations: ' + String((e && e.message) || e)) }
+  try { ctx.inject(['workspaceRegistry'], (scope) => { const timer = setTimeout(() => { setup.recover().catch((e) => console.error('[kybernos-cloud] setup recovery: ' + String((e && e.message) || e))) }, 5000); timer.unref(); scope.effect(() => () => clearTimeout(timer), 'kybernos-cloud: setup recovery') }) } catch (e) { console.error('[kybernos-cloud] setup recovery: ' + String((e && e.message) || e)) }
   try { mountTeamIdle() } catch (e) { console.error('[kybernos-cloud] team DSH idle stop: ' + String((e && e.message) || e)) }
   autoImportAtBoot(ctx, aside)
 }

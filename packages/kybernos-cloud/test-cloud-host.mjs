@@ -753,6 +753,9 @@ try {
     '/kybernos-cloud/instructions', '/kybernos-cloud/instructions/save',
     // A turn the platform handed to this computer (ADR 0053 § 13.4): started and read by the computer's own runner.
     '/kybernos-cloud/turn', '/kybernos-cloud/turn/answer', '/kybernos-cloud/turn/continue', '/kybernos-cloud/turn/journal', '/kybernos-cloud/turn/stop',
+    // « Your setup »: what this computer holds, the copies, the file and its import; and the runner's door (test-setup-host.mjs holds their rules).
+    '/kybernos-cloud/setup', '/kybernos-cloud/setup/state', '/kybernos-cloud/setup/look', '/kybernos-cloud/setup/copy', '/kybernos-cloud/setup/stop', '/kybernos-cloud/setup/undo', '/kybernos-cloud/setup/save',
+    '/kybernos-cloud/setup/file', '/kybernos-cloud/setup/upload', '/kybernos-cloud/setup/open', '/kybernos-cloud/setup/read', '/kybernos-cloud/setup/import', '/kybernos-cloud/setup/job',
     // The Kyber tab's data (ADR 0053 § 14), and the Home computer's three actions (wake, put to sleep, open).
     '/kybernos-cloud/kyber',
     // Kaby: the Telegram pairing by QR or link, where a message runs, and the person's conversation (test-kyby.mjs holds their rules).

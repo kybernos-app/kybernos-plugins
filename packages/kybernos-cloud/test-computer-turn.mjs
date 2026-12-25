@@ -568,4 +568,59 @@ for (const order of [[0, 1], [1, 0]]) {
   ok('a mission from a team\'s sheet brings its files where Creations looks')
 }
 
+{
+  // A job for the computer itself (« Your setup »): no model turn, waited for through a network that comes and goes, and never one a chat can ask for.
+  const LINE = '[kybernos-setup look]'
+  const FILE = 'f0e1d2c3-1111-4222-8333-444455556666'
+  const JOB = 'b7c0e3f2-1111-4222-8333-444455556666'
+  const job = (over = {}) => {
+    const calls = []
+    const gone = []
+    let clock = 1000
+    let turns = 0
+    let uploads = 0
+    let sends = 0
+    let reads = 0
+    const turn = createComputerTurn({
+      token: () => (over.token === undefined ? 'tok' : over.token), target: () => null, now: () => clock, sleep: async (ms) => { clock += ms }, turnId: () => 'dshct_job' + String(turns += 1),
+      transfer: { upload: async () => { uploads += 1; return over.upload !== undefined ? over.upload(uploads) : { ids: [FILE], left: [] } }, withdraw: async (token, ids) => { gone.push(...ids) }, waiting: () => 0 },
+      apiCall: async (path, { method, body }) => {
+        calls.push({ path, method, body })
+        if (path === '/v1/me/kyby') return IDENTITY
+        if (path.endsWith('/dispatch')) { sends += 1; return over.send !== undefined ? over.send(sends) : { status: 202, body: { job: { id: JOB }, message: { position: 3 } } } }
+        if (path.includes('/messages?')) { reads += 1; return over.read !== undefined ? over.read(reads) : { status: 200, body: { messages: [{ role: 'assistant', content: 'done' }] } } }
+        return { status: 404, body: {} }
+      },
+    })
+    const input = { computer: COMPUTER, title: 'Your setup', line: LINE, files: [{ name: 'a.part', size: 1, sha256: 'x', read: async () => Buffer.from('a') }], waitMs: 60_000, ...over.input }
+    return { calls, gone, sent: () => calls.filter((c) => c.path.endsWith('/dispatch')), run: () => turn.runJob(input), turn }
+  }
+  const plain = job()
+  assert.deepEqual(await plain.run(), { ok: true, answer: 'done', jobId: JOB })
+  assert.deepEqual([plain.sent()[0].body.message, plain.sent()[0].body.file_ids, plain.sent()[0].body.computer_id], [LINE, [FILE], COMPUTER])
+  const flaky = job({
+    upload: (n) => (n === 1 ? { ids: [], left: [{ path: 'a.part', why: 'refused' }] } : { ids: [FILE], left: [] }),
+    send: (n) => (n === 1 ? { status: 0, body: null } : { status: 202, body: { job: { id: JOB }, message: { position: 3 } } }),
+    read: (n) => (n < 3 ? { status: 0, body: null } : { status: 200, body: { messages: [{ role: 'assistant', content: 'done' }] } }),
+  })
+  assert.equal((await flaky.run()).ok, true)
+  assert.equal(new Set(flaky.sent().map((c) => c.body.client_turn_id)).size, 1, 'sent again under the same turn id: the server keeps one')
+  assert.equal(flaky.sent().length, 2)
+  assert.equal((await job({ token: null }).run()).error, 'not_connected')
+  assert.equal((await job({ input: { computer: 'nope' } }).run()).error, 'no_computer')
+  const old = job({ upload: () => ({ ids: [], left: [{ path: 'a.part', why: 'unsupported' }] }) })
+  assert.deepEqual([(await old.run()).error, old.sent().length], ['update_server', 0])
+  const refused = job({ send: () => ({ status: 403, body: { error: 'feature_not_in_plan' } }) })
+  assert.equal((await refused.run()).ok, false)
+  assert.deepEqual([refused.sent().length, refused.gone], [1, [FILE]], 'a refusal is an answer, and its files are withdrawn')
+  assert.equal((await job({ read: () => ({ status: 200, body: { messages: [] } }) }).run()).error, 'not_answering')
+  let asked = 0
+  const stopped = job({ input: { stopped: () => (asked += 1) > 1 } })
+  assert.deepEqual([(await stopped.run()).error, stopped.sent().length, stopped.gone], ['stopped', 0, [FILE]])
+  const chat = job()
+  assert.equal((await chat.turn.run({ mission: LINE })).ok, false)
+  assert.equal(chat.sent().length, 0, 'a mission of a chat can never be such a line')
+  ok('a job for the computer itself: retried under one turn id, stopped, given up on, its files withdrawn, never asked for by a chat')
+}
+
 console.log('\ncomputer-turn: ' + passed + ' groups of checks OK')

@@ -53,7 +53,7 @@ export const SESSIONLESS = [
     reason: 'The cloud computer\'s runner (services/computer-image/runner.mjs) fires a run the platform asked for (automation_run, webhook_run): the same token file.' },
   { bundle: 'kybernos-plugin', path: '/kybernos/automation-load', who: 'local', fence: 'origin',
     reason: 'The same reporter reads the load before it takes a run. Read-only: a level and counts.' },
-  { bundle: 'kybernos-cloud', paths: ['/kybernos-cloud/turn', '/kybernos-cloud/turn/answer', '/kybernos-cloud/turn/continue', '/kybernos-cloud/turn/journal', '/kybernos-cloud/turn/stop'], who: 'local', fence: 'token',
+  { bundle: 'kybernos-cloud', paths: ['/kybernos-cloud/turn', '/kybernos-cloud/turn/answer', '/kybernos-cloud/turn/continue', '/kybernos-cloud/turn/journal', '/kybernos-cloud/turn/stop', '/kybernos-cloud/setup/job'], who: 'local', fence: 'token',
     reason: 'The cloud computer\'s runner (services/computer-image/runner.mjs): the computer\'s own token (turnAuthorized).' },
   { bundle: 'kybernos-cloud', paths: ['/kybernos-cloud/computer/claimed', '/kybernos-cloud/computer/route'], who: 'local', fence: 'origin',
     reason: 'The cloud computer\'s claim step (services/computer-image/claimer.mjs). One asks DSH to read the identity on the volume, the other says whether the model route is live.' },

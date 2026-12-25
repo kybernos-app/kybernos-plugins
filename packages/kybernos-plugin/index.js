@@ -2311,10 +2311,39 @@ function boot(ctx) {
     const kbTasksRead = () => kbTasksStore.read()
     const kbTasksMutate = (fn) => kbTasksStore.mutate(fn)
     const kbTaskId = () => 'st-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
+    // The automations of this computer, for a copy of the person's setup (kybernos-cloud, setup-store.mjs): the same store, lock and rules as the page's own writes. Published under a
+    // symbol, as every seam here: no bundle imports another.
+    {
+      // An automation that arrives this way is a new one here: it enters the certification gate at `draft`, as one made on the page does. False when the gate cannot take them all (nothing is written then).
+      const gate = async (ids) => {
+        const now = new Date().toISOString()
+        const r = await kbGateMutate(async (records) => {
+          let next = records
+          for (const id of ids) {
+            const one = kbGateInsert(next, kbGateStored(kbGateEmptyRecord(id, now)), KB_GATE_MAX)
+            if (one.ok !== true) return false
+            next = one.records
+          }
+          records.splice(0, records.length, ...next)
+          return true
+        })
+        return r.ok === true && r.result === true
+      }
+      const seam = Object.freeze({ version: 1, read: kbTasksRead, mutate: kbTasksMutate, sanitize: kbSanitizeTaskInput, newId: kbTaskId, gate, ungate: (ids) => kbGateForget(ids) })
+      const key = Symbol.for('kybernos.tasks')
+      ctx.effect(() => { globalThis[key] = seam; return () => { if (globalThis[key] === seam) delete globalThis[key] } }, 'kybernos-plugin: the automations seam')
+    }
     // ── The certification gate's own store: gates.json, beside tasks.json ────
     // One record per automation that went through the gate, written atomically with mode 0600 and serialized like
     // tasks.json. The path is derived from tasks.json's own directory, so a DSH home moved, sandboxed or temporary
     // carries its gate with its automations and no literal path is written anywhere.
+    const kbGateForget = async (ids) => {
+      await kbGateMutate(async (records) => {
+        let kept = records
+        for (const id of ids) kept = kbGateRemoveOf(kept, id)
+        if (kept.length !== records.length) records.splice(0, records.length, ...kept)
+      })
+    }
     const kbTrialGuards = new Map()
     const kbGateFileOf = async () => joinPath(dirname(await kbTasksFileOf()), 'gates.json')
     const kbGateStore = kbMakeGateStore({
@@ -3534,10 +3563,7 @@ function boot(ctx) {
         if (removed === true) {
           // The gate record goes with its automation (the store stays bounded by the number of automations), and a trial
           // guard still held for it is released: there is nothing left to report that trial to.
-          await kbGateMutate(async (records) => {
-            const kept = kbGateRemoveOf(records, id)
-            if (kept.length !== records.length) records.splice(0, records.length, ...kept)
-          })
+          await kbGateForget([id])
           kbDisposeTrialGuard(id)
         }
         return removed === true ? { ok: true } : { ok: false, error: 'task not found' }
@@ -13080,8 +13106,12 @@ function boot(ctx) {
         try { body = await readJsonBody(req, 40000) } catch (e) { return sendJson(res, 413, { ok: false, error: 'request body too large' }) }
         if (body === null || typeof body !== 'object' || Array.isArray(body) === true) return sendJson(res, 400, { ok: false, error: 'a JSON object is expected' })
         let result = { ok: false, code: 'invalid_op' }
+        let copied = null
         try {
           await kbTasksMutate(async (tasks) => {
+            // A copy « Your setup » left here in draft: the person's own computer has judged it since (its `cloud-link` asks its gate), so this one's record goes.
+            const arrived = tasks.find((t) => t !== null && typeof t === 'object' && t.setupFrom !== undefined && t.published !== null && typeof t.published === 'object' && t.published.ref === body.ref)
+            copied = arrived === undefined ? null : arrived.id
             result = autoApplyPublished(tasks, body.op, body.ref, body.task, { sanitize: kbSanitizeTaskInput, frequent: kbFrequentRefusal, nextRun: kbComputeNextRun, neverRuns: kbNeverRuns, newId: kbTaskId, nowMs: () => Date.now(), askAllowed: kbComputerGateOn, teamHeld: kbTeamHeld })
           })
         } catch (e) {
@@ -13090,6 +13120,7 @@ function boot(ctx) {
           try { console.error('[kybers] tasks apply route:', errText(e)) } catch (e2) { /* console unavailable */ }
           return sendJson(res, 500, { ok: false, error: 'internal error' })
         }
+        if (copied !== null && result.ok === true) await kbGateForget([copied])
         sendJson(res, 200, result)
       } }), 'kybernos: route tasks apply')
       // ── A run the platform asked this computer for: POST /kybernos/tasks/fire (2026-12-10) ───────────────────────────────────────────

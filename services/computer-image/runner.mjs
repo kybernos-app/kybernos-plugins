@@ -267,6 +267,43 @@ export async function installTeam (team, mission, options = {}) {
   return { ok: true, roles: def.roles.map((r) => r.id), lines: leadLines({ home, id: team.id, name: def.name || team.id, roles: cloudRoles(def.roles) }) }
 }
 
+// ── a copy of the person's setup (« Your setup », packages/kybernos-cloud/setup-host.mjs) ────────────────────────────
+const SETUP_LINE = /^\s*\[kybernos-setup [A-Za-z0-9_-]{4,4000}\]\s*$/u
+/** The setup job a mission is, as its line, or null: its last message from the person is that line and nothing else. */
+export function setupLineOf (context) {
+  if (channelOf(context) !== 'desktop' || !Array.isArray(context && context.messages)) return null
+  let last = null
+  context.messages.forEach((m) => { if (m && m.role === 'user' && typeof m.content === 'string') last = m.content })
+  return last !== null && SETUP_LINE.test(last) ? last.trim() : null
+}
+const setupFailed = (error) => '[kybernos-setup-answer ' + Buffer.from(JSON.stringify({ ok: false, error }), 'utf8').toString('base64url') + ']\nThe copy of your setup could not go on.'
+/**
+ * Hands the job to the plugin, which does the work inside DSH (it holds the workspaces, the automations and the databases), and waits for its answer. No model turn runs. The files that came
+ * are read from the mission's `in` folder, the ones it makes are left in `out` and go back like a mission's.
+ */
+export async function runSetup (line, mission, options = {}) {
+  if (mission === null || mission === undefined) return setupFailed('failed')
+  if (mission.missing.length > 0) return setupFailed('missing_part')
+  const until = Date.now() + (options.setupMs ?? 25 * 60_000)
+  const startUntil = Date.now() + (options.startRetryMs ?? START_RETRY_MS)
+  // DSH may still be starting: a computer that was asleep answers its first calls late.
+  for (;;) {
+    const r = await dsh('/kybernos-cloud/setup/job', { line, in: mission.inDir, out: mission.outDir })
+    if (r.status === 200 && r.json !== null && r.json.ok === true) break
+    if (r.status === 200 && r.json !== null) return setupFailed(String(r.json.error))
+    if (Date.now() > startUntil) return setupFailed(r.status === 404 ? 'update_needed' : 'failed')
+    await sleep(options.startEveryMs ?? START_EVERY_MS)
+  }
+  for (;;) {
+    await sleep(options.pollMs ?? 1000)
+    const r = await dsh('/kybernos-cloud/setup/job', { line, wait: true })
+    if (r.status === 200 && r.json !== null && r.json.ok === true && r.json.state === 'done' && typeof r.json.answer === 'string') return r.json.answer
+    // DSH restarted in the middle: the import took itself back when it could not end, and nobody waits for it any more.
+    if (r.status === 200 && r.json !== null && r.json.ok === false) return setupFailed(String(r.json.error))
+    if (Date.now() > until) return setupFailed('not_answering')
+  }
+}
+
 const ABS_PATH = /(\/[A-Za-z0-9._@+-]+(?:\/[A-Za-z0-9._@+ -]+)*\.[A-Za-z0-9]{1,8})/g
 
 /**
@@ -587,6 +624,16 @@ export async function runOne (job, options = {}) {
       const text = on.ok === true ? installedLine(installOnly.id) + '\nThe AI Agent Team « ' + installOnly.id + ' » is on this cloud computer.' : missingLine(installOnly.id) + '\nThe AI Agent Team « ' + installOnly.id + ' » could not be installed (' + on.error + ').'
       const done = await ack(job.id, { status: 'done', result: { assistant_message: text } })
       return done ? (on.ok === true ? 'team_installed' : 'team_missing') : 'ack_refused'
+    }
+    const setupLine = setupLineOf(ctx.json)
+    if (setupLine !== null) {
+      await emit('started')
+      const text = await runSetup(setupLine, mission, options)
+      const back = await sendBack(job, mission, options)
+      const done = await ack(job.id, { status: 'done', result: { assistant_message: back.left.length === 0 ? text : setupFailed('missing_part') } })
+      // What travelled is on the plugin's side now: nothing of the person's setup stays in the missions folder.
+      if (mission !== null) await fsp.rm(join(mission.inDir, '..'), { recursive: true, force: true }).catch(() => null)
+      return done ? 'setup' : 'ack_refused'
     }
     // A team that is not here (or whose pack was damaged) is said in the answer, in a line the person's side reads to send it again with the next mission: the turn does not run without it.
     let teamOn = null

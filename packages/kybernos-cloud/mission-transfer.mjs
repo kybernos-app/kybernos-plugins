@@ -115,5 +115,8 @@ export function createMissionTransfer (deps) {
     return bringBack(token, { root, folder: join('cloud', backFolderName(name, at)), listPath: '/v1/me/mission-files?computer_id=' + encodeURIComponent(computer) + '&run_key=' + encodeURIComponent(runKey) })
   }
 
-  return { pick, upload, withdraw, remember, finish, collect, bringRun, waiting: () => pending.length }
+  /** What a job of the computer itself sent back (setup-host.mjs), into the folder `dir`: `{ saved, failed, listed }`. */
+  const bringTo = async (token, jobId, dir) => (typeof jobId === 'string' && UUID.test(jobId) ? bringBack(token, { jobId, root: dir, folder: '.' }) : { saved: [], failed: 0, listed: false })
+
+  return { pick, upload, withdraw, remember, finish, collect, bringRun, bringTo, waiting: () => pending.length }
 }

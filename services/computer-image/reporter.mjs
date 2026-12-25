@@ -25,7 +25,8 @@ const VERSION = String(process.env.KYBERNOS_IMAGE_VERSION || '').replace(/[^A-Za
 // What this computer says it can do, once, at `ready`: the platform sends it an automation that asks first only if `ask_approvals` is there. It is the image's own claim; the plugin's door
 // checks again (it refuses such an automation unless the cloud plugin's gate is present), so a plugin older than this reporter refuses it and the person is told, never run unasked.
 // `variables`: it reads its person's variables, and the login and password they chose, at each start (boot-settings.mjs).
-export const CAPABILITIES = Object.freeze(['ask_approvals', 'variables'])
+// `setup`: its runner hands a copy of the person's setup to the plugin instead of a model (runner.mjs, `runSetup`).
+export const CAPABILITIES = Object.freeze(['ask_approvals', 'variables', 'setup'])
 const BEAT_MS = Number(process.env.KYBERNOS_REPORT_EVERY_MS || 30_000)
 // A beat answers at once; one that was in flight when the machine was suspended never does, and its timeout counts only the time the machine ran (see runner.mjs, CLAIM_TIMEOUT_MS).
 export const HEARTBEAT_TIMEOUT_MS = Number(process.env.KYBERNOS_REPORT_BEAT_TIMEOUT_MS || 6000)

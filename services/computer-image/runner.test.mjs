@@ -2,6 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import * as fs from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -64,6 +65,7 @@ const standIn = (options = {}) => {
         if (body !== null && body.steps === true) return json(200, typeof options.steps === 'function' ? options.steps(body.since, calls.filter((c) => c.body !== null && c.body.steps === true).length) : { ok: true, steps: [], total: 0, dropped: 0 })
         return json(200, options.answer ?? { ok: true, text: 'Posted: HTTP 200.', tools: 1 })
       }
+      if (u.pathname === '/kybernos-cloud/setup/job') return typeof options.setup === 'function' ? json(200, await options.setup(body)) : json(404, {})
       if (u.pathname === '/kybernos-cloud/turn/continue') return json(200, { ok: true })
       // The stop of a turn (the plugin's route): what `options.stop` says of it (default: stopped, and the turn shows as ended).
       if (u.pathname === '/kybernos-cloud/turn/stop') {
@@ -802,6 +804,37 @@ test('a job that only brings a team installs it with no model turn, and says so'
       assert.match(s.calls.find((c) => c.path.endsWith('/ack')).body.result.assistant_message, answer)
     } finally { s.restore() }
   }
+})
+
+test('a copy of the person\'s setup is handed to the plugin, never to a model: its files go in, what it makes goes back, nothing stays', async () => {
+  const { createSetupHost, setupAnswerOf, setupLine } = await import('../../packages/kybernos-cloud/setup-host.mjs')
+  const missionsDir = mkdtempSync(join(tmpdir(), 'kb-missions-'))
+  const there = mkdtempSync(join(tmpdir(), 'kb-setup-'))
+  mkdirSync(join(there, 'skills', 'tone'), { recursive: true })
+  writeFileSync(join(there, 'skills', 'tone', 'SKILL.md'), 'Warm.')
+  const host = createSetupHost({ home: () => there, self: () => ({ id: 'c', name: 'Cloud', cloud: true }), account: () => '', store: () => ({}), computers: async () => ({}), job: async () => ({}), bring: async () => ({}) })
+  const id = '11111111-1111-4111-8111-111111111111'
+  const one = async (jobId, line, setup, bytes = async () => ({ status: 404 })) => {
+    const s = standIn({ context: { source: 'desktop', messages: [{ role: 'user', content: line }] }, setup })
+    try {
+      const out = await runOne({ id: jobId, next_event_seq: 1 }, { pollMs: 5, startRetryMs: 20, startEveryMs: 5, missionsDir, bytes })
+      assert.equal(out, 'setup')
+      assert.equal(s.calls.some((c) => c.path.startsWith('/kybernos-cloud/turn')), false, 'no model turn')
+      return setupAnswerOf(s.calls.find((c) => c.path.endsWith('/ack')).body.result.assistant_message)
+    } finally { s.restore() }
+  }
+  const door = (body) => host.jobRoute(body, { missions: missionsDir })
+  const sent = []
+  const made = await one('job-s-1', setupLine({ op: 'pack', id, groups: ['skills'], from: 0 }), door, async (method, path, bytes) => { if (method === 'POST') sent.push({ path, size: bytes.length }); return { status: 201 } })
+  assert.equal(made.ok, true, JSON.stringify(made))
+  assert.equal(made.count, 1)
+  assert.equal(sent.length, 1)
+  assert.match(sent[0].path, /part01/)
+  assert.deepEqual(fs.readdirSync(missionsDir), [], 'the mission\'s folder is gone')
+  assert.deepEqual(fs.readdirSync(join(there, 'kybernos', 'setup', 'work')), [])
+  // A plugin older than this image has no such door: the person is told to update, and no model reads the line.
+  assert.equal((await one('job-s-2', setupLine({ op: 'look', id }), undefined)).error, 'update_needed')
+  assert.equal((await one('job-s-3', setupLine({ op: 'undo', id }), door)).error, 'nothing_to_undo')
 })
 
 test('a team turn: the lead is told the roles, and what each role used is posted as steps before the answer', async () => {

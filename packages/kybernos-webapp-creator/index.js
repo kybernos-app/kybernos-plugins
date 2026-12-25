@@ -132,10 +132,13 @@ const refuser = (res, refus) => {
 // ── skills: seeded at boot, never over a file the person may have edited ────
 export function seedSkills () {
   const ensemences = []
+  // The text of each skill as shipped, by name: « Your setup » (kybernos-cloud) reads it to tell them from the person's own.
+  const shipped = globalThis[Symbol.for('kybernos.shippedSkills')] ??= {}
   try {
     for (const nom of readdirSync(SKILLS_SRC)) {
       const src = join(SKILLS_SRC, nom, 'SKILL.md')
       const dst = join(dshHome(), 'skills', nom, 'SKILL.md')
+      if (existsSync(src) === true) shipped[nom] = readFileSync(src, 'utf8')
       if (existsSync(src) !== true || existsSync(dst) === true) continue
       mkdirSync(dirname(dst), { recursive: true })
       writeFileSync(dst, readFileSync(src))

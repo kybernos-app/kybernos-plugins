@@ -851,6 +851,230 @@ window.__ModuleLoader__.load(((m) => {
         myaMoreDevices: 'et {n} de plus',
         myaData: 'Tes données',
         myaDataHint: 'Gardées sur ton compte Kybernos.',
+        ysTitle: 'Ta configuration',
+        ysText: 'Gardée sur chacun de tes ordinateurs : équipes d’agents IA, compétences, leçons, espaces de travail, bases de données et automatisations.',
+        ysOff: 'Ta configuration ne peut pas être lue pour le moment.',
+        ysListOff: 'Tes ordinateurs cloud ne peuvent pas être listés pour le moment.',
+        ysThis: 'Cet ordinateur',
+        ysHere: 'Cet ordinateur',
+        ysState_awake: 'Allumé',
+        ysState_asleep: 'En veille',
+        ysState_waking: 'Se réveille',
+        ysState_winding_down: 'Se met en veille',
+        ysState_off: 'Arrêté',
+        ysNotSeen: 'Pas encore consulté',
+        ysSeen: 'vu le {date}',
+        ysNothing: 'Rien à copier pour le moment',
+        ysNothingText: 'Tes équipes d’agents IA, compétences, leçons, bases de données et automatisations apparaîtront ici dès que tu en auras.',
+        ysCopyTo: 'Copier vers…',
+        ysCopyFrom: 'Copier depuis {from} vers un autre ordinateur',
+        ysNone: 'Continuer quand cet ordinateur est éteint',
+        ysNoneText: 'Un ordinateur cloud fait travailler tes agents et tes automatisations jour et nuit. Ta configuration peut y être copiée.',
+        ysNew: 'Nouvel ordinateur',
+        ysNewOne: 'Un autre ordinateur cloud',
+        ysNewOneText: 'Commande-le sur le web, puis reviens ici pour y copier ta configuration.',
+        ysFile: 'En fichier',
+        ysFileText: 'À garder, ou à ouvrir sur un ordinateur qui a un autre compte.',
+        ysDownload: 'Télécharger',
+        ysImport: 'Importer',
+        ysLastImport: 'Une configuration a été importée le {date}',
+        ysLast: '{from} a été copié vers {to} le {date}',
+        ysSee: 'Voir',
+        ysBack: 'Retour',
+        ysSteps: 'Étapes',
+        ysS_what: 'Quoi',
+        ysS_where: 'Où',
+        ysS_copy: 'Copie',
+        ysS_protect: 'Protéger',
+        ysS_download: 'Télécharger',
+        ysWhat: 'Que copier',
+        ysWhatText: 'Rien n’est retiré de {from}.',
+        ysFrom: 'Depuis',
+        ysLookTitle: 'Voir ce qu’il y a sur {from}',
+        ysLookText: 'Cela prend quelques secondes.',
+        ysLookAsleep: 'Il va se réveiller pour cela, ce qui peut prendre une minute.',
+        ysLook: 'Regarder',
+        ysLooking: 'Lecture de {from}…',
+        ysAlready: 'Déjà dans ton compte :',
+        ysAlreadyText: 'ta formule, ses modèles et tes souvenirs. Ils te suivent sur chaque ordinateur.',
+        ysStays: 'Reste sur {from}',
+        ysOfGroups: '{n} sur {total} sélectionnés',
+        ysContinue: 'Continuer',
+        ysWait: 'Un instant…',
+        ysWhere: 'Où la mettre',
+        ysWhereText: 'Choisis un ordinateur. Tu pourras copier vers un autre ensuite.',
+        ysPickOne: 'Choisis un ordinateur',
+        ysFree: '{size} libres',
+        ysSafe: 'Rien n’est écrasé',
+        ysSafeText: 'Ce qui est déjà sur {to} y reste. Si un nom est pris, les deux sont gardés. Une copie de sécurité est faite d’abord.',
+        ysWakes: 'Il va se réveiller pour la copie.',
+        ysTight: 'Pas assez de place sur {to}',
+        ysTightText: 'Il faut {need} pour la copie et sa copie de sécurité, {free} sont libres.',
+        ysLess: 'Choisir moins',
+        ysFromTo: '{from} vers {to}',
+        ysKeepOn: 'Laisse cet ordinateur allumé pendant la copie.',
+        ysCopy: 'Copier',
+        ysCopying: 'Copie de {from} vers {to}',
+        ysImporting: 'Import de ta configuration',
+        ysUndoing: 'Annulation de la copie sur {to}',
+        ysKeepWorking: 'Tu peux continuer à travailler, ou quitter cette page.',
+        ysP_pack: 'Préparer ce qui est sur {from}',
+        ysP_send: 'L’envoyer, chiffré',
+        ysP_apply: 'Le mettre en place sur {to}',
+        ysP_check: 'Vérifier que tout est arrivé',
+        ysStepDone: 'Fait',
+        ysStop: 'Arrêter la copie',
+        ysHide: 'Retour à Mon compte',
+        ysStopped: 'La copie a été arrêtée',
+        ysFailTitle: 'Cela n’a pas marché',
+        ysUnchanged: '{to} est comme avant.',
+        ysCopied: '{from} est copié vers {to}',
+        ysImported: 'Ta configuration est là',
+        ysAllThere: 'Tout y était déjà : rien n’a dû être copié.',
+        ysSame: '{n} y étaient déjà.',
+        ysDone: 'Terminé',
+        ysUndo: 'Annuler cette copie',
+        ysUndoAsk: 'Annuler cette copie ?',
+        ysUndoAskText: 'Ce qui a été ajouté sur {to} est retiré. Ce que tu y as modifié depuis reste.',
+        ysUndoFirst: 'Ses automatisations tournent de nouveau sur cet ordinateur.',
+        ysUndoYes: 'Annuler la copie',
+        ysUndoNo: 'La garder',
+        ysUndone: 'La copie est annulée',
+        ysUndoneText: '{to} est comme avant.',
+        ysUndoneKept: 'Ces éléments ont été modifiés depuis la copie : ils sont gardés.',
+        ysNoSafety: 'Pas de copie de sécurité',
+        ysNoSafetyText: 'La place manquait pour la faire. « Annuler cette copie » marche quand même.',
+        ysBoth: 'Gardés en double',
+        ysBothText: 'Le nom était pris : ce qui est arrivé en a un nouveau.',
+        ysAutos: 'Où tournent tes automatisations',
+        ysAutosText: 'Chacune tourne à un seul endroit, pour que rien ne soit fait deux fois.',
+        ysAutoHere: 'Tourne sur {from}. En pause sur {to}.',
+        ysAutoThere: 'Tourne sur {to}. En pause sur {from}.',
+        ysAutoAsk: 'Te demande avant d’agir : {to} ne sait pas encore demander, elle reste donc sur {from}.',
+        ysThisLow: 'cet ordinateur',
+        ysAutoApprove: 'Pas encore approuvée : approuve-la d’abord dans Automatisations.',
+        ysAutoFail: 'Elle n’a pas pu être déplacée. Elle tourne toujours au même endroit.',
+        ysRunOn: 'Lancer sur {to}',
+        ysRunAll: 'Lancer les {n} sur {to}',
+        ysBring: 'Ramener',
+        ysPaused: 'Les automatisations sont en pause',
+        ysPausedText: 'Elles tournent toujours sur {from}. Active celles que tu veux sur {to} dans Automatisations, et désactive-les là d’où elles viennent.',
+        ysPausedImport: 'Vérifie-les dans Automatisations, puis active celles que tu veux.',
+        ysPausedShort: 'Les automatisations arrivent en pause.',
+        ysConnect: 'À reconnecter',
+        ysConnectText: 'Les mots de passe et les clés ne sont jamais copiés.',
+        ysConnectKeys: 'Sur {to}, reconnecte tes fournisseurs d’IA et tes applications si tes agents s’en servent.',
+        ysLeftOut: 'Laissé de côté',
+        ysInstructions: 'Tes instructions',
+        ysNChats: 'Conversations',
+        ysNChatsText: 'Elles restent là où tu les as eues.',
+        ysNFiles: 'Fichiers de tes espaces de travail',
+        ysNFilesText: 'Les espaces de travail sont copiés, pas les fichiers de leurs dossiers.',
+        ysNVault: 'Coffre',
+        ysNVaultText: 'Il reste sur l’ordinateur où tu l’as rempli.',
+        ysNKeys: 'Connexions et clés',
+        ysNKeysText: 'Jamais copiées : tu te reconnectes sur l’autre ordinateur.',
+        ysNLocal: 'Modèles locaux',
+        ysNLocalText: 'Ils ont besoin du matériel de cet ordinateur.',
+        ysG_teams: 'Équipes d’agents IA',
+        ysG_skills: 'Compétences',
+        ysG_lessons: 'Leçons et instructions',
+        ysG_workspaces: 'Espaces de travail',
+        ysG_dbs: 'Bases de données',
+        ysG_automations: 'Automatisations',
+        ysG_settings: 'Choix de routage des IA',
+        ysD_teams: 'Leurs agents, rôles et fichiers.',
+        ysD_skills: 'Ce que tes agents savent faire.',
+        ysD_lessons: 'Ce que Kaby a appris avec toi.',
+        ysD_workspaces: 'Noms, instructions et réglages. Les fichiers restent.',
+        ysD_dbs: 'Les tables et leur contenu.',
+        ysD_automations: 'Elles arrivent en pause, pour que rien ne tourne deux fois.',
+        ysD_settings: 'Ce que l’Auto Mode peut choisir.',
+        ysN_teams: '{n} équipes d’agents IA',
+        ysN_teams1: '1 équipe d’agents IA',
+        ysN_skills: '{n} compétences',
+        ysN_skills1: '1 compétence',
+        ysN_lessons: '{n} leçons',
+        ysN_lessons1: '1 leçon',
+        ysN_workspaces: '{n} espaces de travail',
+        ysN_workspaces1: '1 espace de travail',
+        ysN_dbs: '{n} bases de données',
+        ysN_dbs1: '1 base de données',
+        ysN_automations: '{n} automatisations',
+        ysN_automations1: '1 automatisation',
+        ysUnitKB: 'Ko',
+        ysUnitMB: 'Mo',
+        ysUnitGB: 'Go',
+        ysW_secret: 'Semble contenir un mot de passe ou une clé : non pris.',
+        ysW_shipped: 'Fournie avec Kybernos : l’autre ordinateur a la sienne.',
+        ysW_name: 'Son nom ne peut pas servir sur un autre ordinateur.',
+        ysW_too_large: 'Trop gros pour la copie.',
+        ysW_unreadable: 'N’a pas pu être lu.',
+        ysW_hosted: 'Déjà hébergée dans le cloud : connecte-toi à elle depuis l’autre ordinateur.',
+        ysW_webhook: 'Lancée par une adresse web qui appartient à cet ordinateur.',
+        ysW_elsewhere: 'Tourne déjà sur un autre ordinateur.',
+        ysW_no_room: 'Il n’y a plus de place pour elle là-bas.',
+        ysW_no_team: 'Son équipe n’a pas été copiée.',
+        ysW_kept_here: 'L’autre ordinateur a déjà le sien, qui a été gardé.',
+        ysW_second_business: 'L’autre ordinateur a déjà sa base d’entreprise, qui a été gardée.',
+        ysW_invalid: 'Est abîmé : non pris.',
+        ysProtect: 'Protège ton fichier',
+        ysProtectText: 'Le fichier contient tes bases de données et tes leçons. Avec une phrase secrète, toi seul peux l’ouvrir.',
+        ysPass: 'Phrase secrète',
+        ysPassAgain: 'La même, encore une fois',
+        ysPassHint: '12 caractères au moins. Kybernos ne peut pas la retrouver pour toi.',
+        ysPassShort: '12 caractères au moins.',
+        ysPassDiffer: 'Les deux ne sont pas identiques.',
+        ysNoKey: 'Aucun mot de passe ni clé à l’intérieur.',
+        ysNoPass: 'Sans phrase secrète',
+        ysBare: 'Télécharger sans protection ?',
+        ysBareTitle: 'Toute personne qui a le fichier peut le lire',
+        ysBareText: 'Cela comprend tes bases de données et tes leçons.',
+        ysBareNo: 'Ajouter une phrase secrète',
+        ysBareYes: 'Télécharger quand même',
+        ysSaved: 'Ta configuration est enregistrée',
+        ysUse: 'Pour t’en servir',
+        ysUseText: 'Sur l’autre ordinateur : Réglages, Mon compte, Ta configuration, Importer.',
+        ysNotIn: 'Pas dans le fichier',
+        ysNotInText: 'Tes conversations, les fichiers de tes espaces de travail, tes mots de passe et tes clés.',
+        ysImportTitle: 'Importer une configuration',
+        ysImportText: 'Tu vois ce qu’il contient avant que quoi que ce soit change.',
+        ysDrop: 'Dépose un fichier .kybernos ici',
+        ysChoose: 'Choisir un fichier',
+        ysReading: 'Lecture…',
+        ysUnlock: 'Ouvrir le fichier',
+        ysOpen: 'Ouvrir',
+        ysInside: 'Ce qu’il contient',
+        ysMadeMine: 'Créé le {date} sur {from}.',
+        ysMadeOther: 'Créé le {date} sur {from}, avec un autre compte.',
+        ysOther: 'Ce fichier ne vient pas de ton compte',
+        ysOtherText: 'Les compétences et les automatisations disent à tes agents quoi faire. Lis-les, puis coche seulement ce en quoi tu as confiance.',
+        ysRead: 'Lire',
+        ysClose: 'Fermer',
+        ysE_failed: 'Un problème est survenu. Réessaie dans un instant.',
+        ysE_offline: 'Kybernos ne répond pas sur cet ordinateur. Réessaie dans un instant.',
+        ysE_busy: 'Une copie est déjà en cours. Attends qu’elle se termine.',
+        ysE_not_connected: 'Connecte-toi d’abord à ton compte Kybernos.',
+        ysE_no_computer: 'Cet ordinateur cloud n’est plus sur ton compte.',
+        ysE_update_needed: 'A besoin de sa prochaine mise à jour pour copier une configuration.',
+        ysE_no_room: 'Il n’y a pas assez de place sur l’ordinateur.',
+        ysE_stopped: 'Rien n’a été changé sur l’autre ordinateur.',
+        ysE_not_answering: 'L’ordinateur cloud n’a pas répondu à temps. Regarde-le avant de réessayer : une partie du travail a pu être faite.',
+        ysE_unreachable: 'Kybernos est injoignable. Vérifie ta connexion.',
+        ysE_interrupted: 'L’application a été fermée pendant la copie. Ce qui avait commencé sur cet ordinateur a été annulé.',
+        ysE_nothing_to_undo: 'Il n’y a plus rien à annuler.',
+        ysE_not_stoppable: 'Trop tard pour arrêter : la mise en place est en cours. Tu pourras l’annuler ensuite.',
+        ysE_passphrase_needed: 'Ce fichier a besoin de sa phrase secrète.',
+        ysE_passphrase_short: 'La phrase secrète doit avoir 12 caractères au moins.',
+        ysE_passphrase_wrong: 'Ce n’est pas la phrase secrète de ce fichier.',
+        ysE_damaged: 'Le fichier est abîmé. Rien n’a été changé.',
+        ysE_not_a_setup: 'Ce n’est pas un fichier de configuration Kybernos.',
+        ysE_newer_version: 'Ce fichier vient d’un Kybernos plus récent. Mets d’abord celui-ci à jour.',
+        ysE_too_large: 'C’est trop gros : 500 Mo au plus. Choisis moins.',
+        ysE_upload_cut: 'Le fichier n’est pas arrivé en entier. Réessaie.',
+        ysE_update_server: 'Les serveurs Kybernos ne le proposent pas encore.',
+        ysE_feature_not_in_plan: 'Ta formule ne comprend pas cela.',
+        ysE_insufficient_quota: 'Ta formule est épuisée pour le moment. Cela remarchera quand elle se renouvellera.',
         myaExport: 'Exporter mes données',
         myaExportText: 'Un fichier avec tout ce que contient ton compte.',
         myaExportAction: 'Exporter',
@@ -1753,6 +1977,230 @@ window.__ModuleLoader__.load(((m) => {
         myaMoreDevices: 'and {n} more',
         myaData: 'Your data',
         myaDataHint: 'Kept on your Kybernos account.',
+        ysTitle: 'Your setup',
+        ysText: 'Kept on each of your computers: AI Agent Teams, skills, lessons, workspaces, databases and automations.',
+        ysOff: 'Your setup cannot be read right now.',
+        ysListOff: 'Your cloud computers cannot be listed right now.',
+        ysThis: 'This computer',
+        ysHere: 'This computer',
+        ysState_awake: 'Awake',
+        ysState_asleep: 'Asleep',
+        ysState_waking: 'Waking up',
+        ysState_winding_down: 'Going to sleep',
+        ysState_off: 'Off',
+        ysNotSeen: 'Not looked at yet',
+        ysSeen: 'seen {date}',
+        ysNothing: 'Nothing to copy yet',
+        ysNothingText: 'Your AI Agent Teams, skills, lessons, databases and automations will show here once you have some.',
+        ysCopyTo: 'Copy to…',
+        ysCopyFrom: 'Copy from {from} to another computer',
+        ysNone: 'Keep working when this computer is off',
+        ysNoneText: 'A cloud computer runs your agents and automations around the clock. Your setup can be copied to it.',
+        ysNew: 'New computer',
+        ysNewOne: 'Another cloud computer',
+        ysNewOneText: 'Order it on the web, then come back here to copy your setup to it.',
+        ysFile: 'As a file',
+        ysFileText: 'To keep, or to open on a computer that has another account.',
+        ysDownload: 'Download',
+        ysImport: 'Import',
+        ysLastImport: 'A setup was imported on {date}',
+        ysLast: '{from} was copied to {to} on {date}',
+        ysSee: 'See',
+        ysBack: 'Back',
+        ysSteps: 'Steps',
+        ysS_what: 'What',
+        ysS_where: 'Where',
+        ysS_copy: 'Copy',
+        ysS_protect: 'Protect',
+        ysS_download: 'Download',
+        ysWhat: 'What to copy',
+        ysWhatText: 'Nothing is removed from {from}.',
+        ysFrom: 'From',
+        ysLookTitle: 'See what is on {from}',
+        ysLookText: 'It takes a few seconds.',
+        ysLookAsleep: 'It will wake up for this, which can take a minute.',
+        ysLook: 'Look',
+        ysLooking: 'Looking at {from}…',
+        ysAlready: 'Already in your account:',
+        ysAlreadyText: 'your plan, its models and your memories. They follow you on every computer.',
+        ysStays: 'Stays on {from}',
+        ysOfGroups: '{n} of {total} selected',
+        ysContinue: 'Continue',
+        ysWait: 'One moment…',
+        ysWhere: 'Where to put it',
+        ysWhereText: 'Choose one computer. You can copy to another one afterwards.',
+        ysPickOne: 'Choose a computer',
+        ysFree: '{size} free',
+        ysSafe: 'Nothing is overwritten',
+        ysSafeText: 'What is already on {to} stays. If a name is taken, both are kept. A safety copy is made first.',
+        ysWakes: 'It will wake up for the copy.',
+        ysTight: 'Not enough room on {to}',
+        ysTightText: '{need} are needed for the copy and its safety copy, {free} are free.',
+        ysLess: 'Choose less',
+        ysFromTo: '{from} to {to}',
+        ysKeepOn: 'Keep this computer on during the copy.',
+        ysCopy: 'Copy',
+        ysCopying: 'Copying {from} to {to}',
+        ysImporting: 'Importing your setup',
+        ysUndoing: 'Undoing the copy on {to}',
+        ysKeepWorking: 'You can keep working, or leave this page.',
+        ysP_pack: 'Pack what is on {from}',
+        ysP_send: 'Send it, encrypted',
+        ysP_apply: 'Put it in place on {to}',
+        ysP_check: 'Check that everything arrived',
+        ysStepDone: 'Done',
+        ysStop: 'Stop the copy',
+        ysHide: 'Back to My account',
+        ysStopped: 'The copy was stopped',
+        ysFailTitle: 'It did not work',
+        ysUnchanged: '{to} is as it was before.',
+        ysCopied: '{from} is copied to {to}',
+        ysImported: 'Your setup is here',
+        ysAllThere: 'Everything was already there: nothing had to be copied.',
+        ysSame: '{n} were already there.',
+        ysDone: 'Done',
+        ysUndo: 'Undo this copy',
+        ysUndoAsk: 'Undo this copy?',
+        ysUndoAskText: 'What was added on {to} is removed. What you changed there since stays.',
+        ysUndoFirst: 'Its automations run on this computer again.',
+        ysUndoYes: 'Undo the copy',
+        ysUndoNo: 'Keep it',
+        ysUndone: 'The copy is undone',
+        ysUndoneText: '{to} is as it was before.',
+        ysUndoneKept: 'These were changed since the copy, so they were kept.',
+        ysNoSafety: 'No safety copy',
+        ysNoSafetyText: 'There was not enough room to make one. « Undo this copy » still works.',
+        ysBoth: 'Kept twice',
+        ysBothText: 'The name was taken, so what arrived has a new one.',
+        ysAutos: 'Where your automations run',
+        ysAutosText: 'Each one runs in a single place, so nothing is done twice.',
+        ysAutoHere: 'Runs on {from}. Paused on {to}.',
+        ysAutoThere: 'Runs on {to}. Paused on {from}.',
+        ysAutoAsk: 'Asks you before acting: {to} cannot ask yet, so it stays on {from}.',
+        ysThisLow: 'this computer',
+        ysAutoApprove: 'Not approved yet: approve it in Automations first.',
+        ysAutoFail: 'It could not be moved. It still runs where it was.',
+        ysRunOn: 'Run on {to}',
+        ysRunAll: 'Run all {n} on {to}',
+        ysBring: 'Bring back',
+        ysPaused: 'Automations are paused',
+        ysPausedText: 'They still run on {from}. Turn on the ones you want on {to} in Automations, and turn them off where they came from.',
+        ysPausedImport: 'Check them in Automations, then turn on the ones you want.',
+        ysPausedShort: 'Automations arrive paused.',
+        ysConnect: 'Connect again',
+        ysConnectText: 'Passwords and keys are never copied.',
+        ysConnectKeys: 'On {to}, connect your AI providers and your apps again if your agents use them.',
+        ysLeftOut: 'Left out',
+        ysInstructions: 'Your instructions',
+        ysNChats: 'Chats',
+        ysNChatsText: 'They stay where you had them.',
+        ysNFiles: 'Files of your workspaces',
+        ysNFilesText: 'The workspaces are copied, not the files in their folders.',
+        ysNVault: 'Vault',
+        ysNVaultText: 'It stays on the computer where you filled it in.',
+        ysNKeys: 'Connections and keys',
+        ysNKeysText: 'Never copied: you connect again on the other computer.',
+        ysNLocal: 'Local models',
+        ysNLocalText: 'They need the hardware of this computer.',
+        ysG_teams: 'AI Agent Teams',
+        ysG_skills: 'Skills',
+        ysG_lessons: 'Lessons and instructions',
+        ysG_workspaces: 'Workspaces',
+        ysG_dbs: 'Databases',
+        ysG_automations: 'Automations',
+        ysG_settings: 'AI routing choices',
+        ysD_teams: 'Their agents, roles and files.',
+        ysD_skills: 'What your agents know how to do.',
+        ysD_lessons: 'What Kaby learned with you.',
+        ysD_workspaces: 'Names, instructions and settings. The files stay.',
+        ysD_dbs: 'Tables and what they hold.',
+        ysD_automations: 'They arrive paused, so nothing runs twice.',
+        ysD_settings: 'What Auto Mode may choose.',
+        ysN_teams: '{n} AI Agent Teams',
+        ysN_teams1: '1 AI Agent Team',
+        ysN_skills: '{n} skills',
+        ysN_skills1: '1 skill',
+        ysN_lessons: '{n} lessons',
+        ysN_lessons1: '1 lesson',
+        ysN_workspaces: '{n} workspaces',
+        ysN_workspaces1: '1 workspace',
+        ysN_dbs: '{n} databases',
+        ysN_dbs1: '1 database',
+        ysN_automations: '{n} automations',
+        ysN_automations1: '1 automation',
+        ysUnitKB: 'KB',
+        ysUnitMB: 'MB',
+        ysUnitGB: 'GB',
+        ysW_secret: 'Looks like it holds a password or a key, so it was not taken.',
+        ysW_shipped: 'Comes with Kybernos: the other computer has its own.',
+        ysW_name: 'Its name cannot be used on another computer.',
+        ysW_too_large: 'Too large for the copy.',
+        ysW_unreadable: 'It could not be read.',
+        ysW_hosted: 'Already hosted in the cloud: connect to it from the other computer.',
+        ysW_webhook: 'Started by a web address that belongs to this computer.',
+        ysW_elsewhere: 'It already runs on another computer.',
+        ysW_no_room: 'There is no room left for it there.',
+        ysW_no_team: 'Its team was not copied.',
+        ysW_kept_here: 'The other computer already has its own, which was kept.',
+        ysW_second_business: 'The other computer already has its business database, which was kept.',
+        ysW_invalid: 'It is damaged, so it was not taken.',
+        ysProtect: 'Protect your file',
+        ysProtectText: 'The file holds your databases and your lessons. With a passphrase, only you can open it.',
+        ysPass: 'Passphrase',
+        ysPassAgain: 'The same again',
+        ysPassHint: '12 characters at least. Kybernos cannot find it again for you.',
+        ysPassShort: '12 characters at least.',
+        ysPassDiffer: 'The two are not the same.',
+        ysNoKey: 'No password and no key inside.',
+        ysNoPass: 'Without a passphrase',
+        ysBare: 'Download without protection?',
+        ysBareTitle: 'Anyone who has the file can read it',
+        ysBareText: 'That includes your databases and your lessons.',
+        ysBareNo: 'Add a passphrase',
+        ysBareYes: 'Download anyway',
+        ysSaved: 'Your setup is saved',
+        ysUse: 'To use it',
+        ysUseText: 'On the other computer: Settings, My account, Your setup, Import.',
+        ysNotIn: 'Not in the file',
+        ysNotInText: 'Your chats, the files of your workspaces, your passwords and your keys.',
+        ysImportTitle: 'Import a setup',
+        ysImportText: 'You see what is inside before anything changes.',
+        ysDrop: 'Drop a .kybernos file here',
+        ysChoose: 'Choose a file',
+        ysReading: 'Reading…',
+        ysUnlock: 'Open the file',
+        ysOpen: 'Open',
+        ysInside: 'What is inside',
+        ysMadeMine: 'Made on {date} on {from}.',
+        ysMadeOther: 'Made on {date} on {from}, with another account.',
+        ysOther: 'This file is not from your account',
+        ysOtherText: 'Skills and automations tell your agents what to do. Read them, then turn on only what you trust.',
+        ysRead: 'Read',
+        ysClose: 'Close',
+        ysE_failed: 'Something went wrong. Try again in a moment.',
+        ysE_offline: 'Kybernos does not answer on this computer. Try again in a moment.',
+        ysE_busy: 'A copy is already running. Wait for it to end.',
+        ysE_not_connected: 'Sign in to your Kybernos account first.',
+        ysE_no_computer: 'This cloud computer is not on your account any more.',
+        ysE_update_needed: 'Needs its next update before it can copy a setup.',
+        ysE_no_room: 'There is not enough room on the computer.',
+        ysE_stopped: 'Nothing was changed on the other computer.',
+        ysE_not_answering: 'The cloud computer did not answer in time. Look at it before you try again: part of the work may have been done.',
+        ysE_unreachable: 'Kybernos cannot be reached. Check your connection.',
+        ysE_interrupted: 'The app was closed during the copy. What had started on this computer was taken back.',
+        ysE_nothing_to_undo: 'There is nothing left to undo.',
+        ysE_not_stoppable: 'Too late to stop: it is being put in place. You can undo it afterwards.',
+        ysE_passphrase_needed: 'This file needs its passphrase.',
+        ysE_passphrase_short: 'The passphrase needs 12 characters at least.',
+        ysE_passphrase_wrong: 'This is not the passphrase of this file.',
+        ysE_damaged: 'The file is damaged. Nothing was changed.',
+        ysE_not_a_setup: 'This is not a Kybernos setup file.',
+        ysE_newer_version: 'This file was made by a newer Kybernos. Update this one first.',
+        ysE_too_large: 'This is too large: 500 MB at most. Choose less.',
+        ysE_upload_cut: 'The file did not arrive whole. Try again.',
+        ysE_update_server: 'Kybernos servers do not offer this yet.',
+        ysE_feature_not_in_plan: 'Your plan does not include this.',
+        ysE_insufficient_quota: 'Your plan is used up for now. It works again when it renews.',
         myaExport: 'Export my data',
         myaExportText: 'One file with everything your account holds.',
         myaExportAction: 'Export',
@@ -2564,6 +3012,41 @@ body:not([data-ds-dark-theme]) .kbl-tag.on{color:var(--kybernos-ok-ink,#166534)}
 /* A phone: nothing on these pages under 15.5 px as seen (mock-up of 2026-11-26), titles and buttons at 17. */
 @media (max-width:600px){.kbl-redeem .kbl-input{flex:1 1 100%;max-width:none;height:44px;font-size:16px}.rfp-svc{height:44px}}
 @media (max-width:600px){.kbl-page :is(.kbl-rowtitle,.kbl-line,.kbl-subtitle,.kbl-quiet,.kbl-avatar,.kbl-card button){font-size:var(--kbmob-t-sub,14px)}.kbl-page :is(.kbl-rowdesc,.kbl-tag,.kbl-sect,.kbl-sect *,.kbl-card button *){font-size:var(--kbmob-t-min,13px)}}
+/* « Your setup » */
+.kbys{display:flex;flex-direction:column;gap:14px;scroll-margin-top:16px}
+.kbys-head{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.kbys-head .kbl-subtitle{margin:6px 0 0;outline:none}
+.kbys-head .kbl-subtext{margin:0}
+.kbys-head>.kbl-btn{margin-inline-start:-14px}
+.kbys-steps{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none;font-size:12px;color:var(--dsw-alias-label-tertiary,#8a8a93)}
+.kbys-steps li:not(:last-child)::after{content:"›";margin-inline-start:6px}
+.kbys-steps li[aria-current]{color:var(--dsw-alias-label-primary);font-weight:600}
+.kbys-from{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--dsw-alias-label-secondary)}
+.kbys-pick{cursor:pointer;align-items:flex-start}
+.kbys-pick.off{cursor:not-allowed;opacity:.55}
+.kbys-pick>input{width:16px;height:16px;margin:3px 4px 0 0;flex:none;accent-color:var(--dsw-alias-brand-primary,#4f7cff)}
+.kbys-size{flex:none;font-size:12px;line-height:22px;color:var(--dsw-alias-label-tertiary,#8a8a93);font-variant-numeric:tabular-nums}
+.kbys-note{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:12px;border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1,transparent);font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
+.kbys-note b{font-size:13px;color:var(--dsw-alias-label-primary)}
+.kbys-note .kbl-actions{margin-top:6px}
+.kbys-note.warn{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#e0a33e) 55%,transparent)}
+.kbys-note.bad{border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary,#d33) 55%,transparent)}
+.kbl-sec>.kbl-row+.kbl-actions{margin-top:12px}
+.kbys form{display:flex;flex-direction:column;gap:14px}
+.kbys-foot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0;border-top:.5px solid var(--dsw-alias-border-l2)}
+.kbys-fold{font-size:13px;color:var(--dsw-alias-label-secondary)}
+.kbys-fold>summary{cursor:pointer;padding:6px 0}
+.kbys-fold .kbl-row{padding:10px 0}
+.kbys-bar{height:6px;border-radius:999px;overflow:hidden;background:var(--dsw-alias-interactive-bg-active,rgba(127,127,127,.2))}
+.kbys-bar>i{display:block;height:100%;border-radius:inherit;background:var(--dsw-alias-brand-primary,#4f7cff);transition:width .4s}
+.kbys-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.kbys-field{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--dsw-alias-label-secondary)}
+.kbys-field .kbl-input{flex:none;width:100%;max-width:none;box-sizing:border-box}
+.kbys-drop{display:flex;flex-direction:column;align-items:center;gap:12px;padding:32px 16px;border-radius:14px;border:1px dashed var(--dsw-alias-border-l3);font-size:13px;color:var(--dsw-alias-label-secondary);text-align:center}
+.kbys-read{max-height:340px;overflow:auto;padding:12px 14px;border-radius:12px;border:.5px solid var(--dsw-alias-border-l2);font-size:12px;color:var(--dsw-alias-label-secondary)}
+.kbys-read pre{margin:4px 0 14px;white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--ds-font-family-code,ui-monospace,Menlo,monospace)}
+@media (prefers-reduced-motion:reduce){.kbys-bar>i{transition:none}}
+@media (max-width:600px){.kbl-acc .kbys{padding:14px 16px}.kbys :is(.kbl-btn,.kbl-input){min-height:44px;font-size:16px}.kbys-steps,.kbys-note,.kbys-size,.kbys-fold,.kbys-from,.kbys-field{font-size:var(--kbmob-t-sub,14px);line-height:1.4}.kbys-note b{font-size:inherit}.kbl-acc .kbl-row.kbys-pick{flex-wrap:nowrap}.kbl-acc .kbys-pick .kbl-rowtext{min-width:0}.kbys-foot .kbl-rowctl{flex:1 1 100%}.kbys-foot .kbl-btn{flex:1}}
 ${PADLOCK_CSS}
 `
 
@@ -8263,15 +8746,361 @@ ${PADLOCK_CSS}
           return h('div', { role: 'alert' }, accCard({ kb: 'acc-state', mark: '!', name: words.failed, text: unreachable !== null ? unreachable.text : t('myaTryLater'), action: accButton('acc-retry', t('retry'), again, 'primary') }))
         }
 
+        // ── « Your setup » (docs/dev/your-setup.md) ─────────────────────────────────────────────────────────────────
+        // What lives on each computer of the person (teams, skills, lessons, workspaces, databases, automations): copied from one to another, or kept as a file. The section sits under
+        // « Your data », which is what the account's server holds; its steps take the page's place, one at a time. The work is the host's (setup-host.mjs): this only asks, and says how far it is.
+        const YS_GROUPS = ['teams', 'skills', 'lessons', 'workspaces', 'dbs', 'automations', 'settings']
+        const ysSize = (bytes) => {
+          const n = Number.isFinite(bytes) ? bytes : 0
+          const [value, unit] = n >= 1e9 ? [n / 1e9, 'GB'] : n >= 1e6 ? [n / 1e6, 'MB'] : [Math.max(n > 0 ? 1 : 0, n / 1e3), 'KB']
+          return (value >= 10 || unit === 'KB' ? String(Math.round(value)) : value.toFixed(1)).replace('.', lang() === 'fr' ? ',' : '.') + ' ' + t('ysUnit' + unit)
+        }
+        const ysTitle = (g) => t('ysG_' + g)
+        const ysTotal = (groups, chosen) => YS_GROUPS.filter((g) => groups[g] !== undefined && (chosen === undefined || chosen.indexOf(g) >= 0)).reduce((n, g) => n + groups[g].size, 0)
+        /** « 3 agent teams, 2 databases · 128 MB », or that there is nothing yet. */
+        const ysAbout = (groups) => {
+          const said = ['teams', 'dbs', 'automations', 'skills'].filter((g) => groups[g] !== undefined && groups[g].count > 0).slice(0, 2).map((g) => quotaCount(t, 'ysN_' + g, groups[g].count))
+          return said.length === 0 ? t('ysNothing') : said.join(', ') + ' · ' + ysSize(ysTotal(groups))
+        }
+        const ysError = (code) => { const k = 'ysE_' + String(code); const said = t(k); return said === k || said === undefined ? t('ysE_failed') : said }
+        const ysCall = (path, body) => callLocal('/setup' + path, body === undefined ? 'GET' : 'POST', body).then((r) => (r !== null && typeof r === 'object' ? r : { ok: false, error: 'failed' })).catch(() => ({ ok: false, error: 'offline' }))
+        const ysPostTasks = (body) => fetch('/kybernos/tasks', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json()).catch(() => null)
+        /** A message with a tone (`warn`, `bad`, nothing) and its actions. */
+        const ysNote = (key, tone, title, text, ...actions) => h('div', { key, className: 'kbys-note' + (tone === '' ? '' : ' ' + tone), role: tone === 'bad' ? 'alert' : 'status', 'data-kb': key },
+          h('b', null, title), text === null ? null : h('span', null, text), actions.length > 0 ? h('div', { className: 'kbl-actions' }, ...actions) : null)
+        const ysHead = (title, text, onBack, steps, at) => h('div', { className: 'kbys-head' },
+          onBack === null ? null : accButton('ys-back', '‹ ' + t('ysBack'), onBack, 'quiet'),
+          steps === undefined ? null : h('ol', { className: 'kbys-steps', 'aria-label': t('ysSteps') }, steps.map((s, i) => h('li', { key: s, 'aria-current': i === at ? 'step' : undefined }, s))),
+          h('h3', { className: 'kbl-subtitle', tabIndex: -1, 'data-kb': 'ys-title' }, title), text === null ? null : h('p', { className: 'kbl-subtext' }, text))
+        const ysFoot = (title, text, ...actions) => h('div', { className: 'kbys-foot', 'data-kb': 'ys-foot' }, h('div', { className: 'kbl-rowtext' }, h('div', { className: 'kbl-rowtitle' }, title), text === null ? null : h('div', { className: 'kbl-rowdesc' }, text)), h('div', { className: 'kbl-rowctl' }, ...actions))
+        const ysChoices = (groups, off, setOff, detail) => h('div', { 'data-kb': 'ys-groups' }, YS_GROUPS.filter((g) => groups[g] !== undefined).map((g) => h('label', { key: g, className: 'kbl-row kbys-pick', 'data-kb': 'ys-g-' + g },
+          h('input', { type: 'checkbox', checked: off[g] !== true, onChange: () => setOff(Object.assign({}, off, { [g]: off[g] !== true })) }),
+          h('div', { className: 'kbl-rowtext' },
+            h('div', { className: 'kbl-rowtitle' }, ysTitle(g) + (g === 'settings' ? '' : ' · ' + groups[g].count)),
+            h('div', { className: 'kbl-rowdesc' }, g === 'automations' || g === 'workspaces' || g === 'settings' || groups[g].names.length === 0 ? t('ysD_' + g) : groups[g].names.slice(0, 5).join(', ') + (groups[g].count > 5 && g !== 'lessons' ? '…' : ''))),
+          detail === undefined ? h('span', { className: 'kbys-size' }, ysSize(groups[g].size)) : detail(g))))
+        const ysFold = (key, title, ...kids) => h('details', { className: 'kbys-fold', 'data-kb': key }, h('summary', null, title), h('div', null, ...kids))
+        const ysPlain = (key, title, text, control) => accRow(key, title, text, control === undefined ? null : control)
+        /** What was found and stays, one line each, with why. */
+        const ysLeft = (left) => (Array.isArray(left) ? left : []).map((l, i) => ysPlain('ys-left-' + i, l.name === 'instructions' ? t('ysInstructions') : (l.name || ysTitle(l.group)), quotaFill(t('ysW_' + l.why) || t('ysW_unreadable'), { n: l.count, where: l.where })))
+        const ysNever = (cloud) => [
+          ysPlain('ys-n-chats', t('ysNChats'), t('ysNChatsText')), ysPlain('ys-n-files', t('ysNFiles'), t('ysNFilesText')),
+          cloud === true ? null : ysPlain('ys-n-vault', t('ysNVault'), t('ysNVaultText')), ysPlain('ys-n-keys', t('ysNKeys'), t('ysNKeysText')), cloud === true ? null : ysPlain('ys-n-local', t('ysNLocal'), t('ysNLocalText'))]
+
+        /** One name everywhere for this computer: what it is called, or « this computer » when the phone shows it. */
+        const ysName = (side) => (side !== null && side !== undefined && typeof side.name === 'string' && side.name !== '' ? side.name : t('ysThis'))
+
+        /**
+         * The section and its steps: `render(section | null, screen | null)`, because the steps take the whole page. `setup` is what the host said of this computer and the others.
+         */
+        const useSetup = () => {
+          const [setup, setSetup] = React.useState(null)
+          const [view, setView] = React.useState({ name: 'home' })
+          const [off, setOff] = React.useState({})
+          const [job, setJob] = React.useState(null)
+          const [fail, setFail] = React.useState(null)
+          const [busy, setBusy] = React.useState(false)
+          const top = React.useRef(null)
+          const alive = React.useRef(true)
+          const fileRef = React.useRef(null)
+          const load = React.useCallback(() => ysCall('').then((r) => { if (alive.current) { setSetup(r); if (r.ok === true && r.job !== null) setJob((was) => (was === null ? r.job : was)) } return r }), [])
+          React.useEffect(() => { alive.current = true; void load(); return () => { alive.current = false } }, [load])
+          // While a copy runs the host is asked every second; a page that was closed finds it again when it opens.
+          const running = job !== null && job.state === 'running' ? job.id : null
+          React.useEffect(() => {
+            if (running === null) return undefined
+            const timer = setInterval(() => {
+              ysCall('/state?id=' + encodeURIComponent(running)).then((r) => {
+                if (!alive.current || r.error === 'offline') return
+                const next = r.ok === true ? r.job : { id: running, kind: 'copy', state: 'failed', error: 'interrupted', percent: 0 }
+                setJob(next)
+                if (next.state !== 'running') void load()
+              })
+            }, 1000)
+            return () => clearInterval(timer)
+          }, [running, load])
+          const go = (name, more) => { setFail(null); setView(Object.assign({ name }, more)) }
+          React.useEffect(() => { if (view.name === 'home') return; const el = top.current; if (el === null) return; if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'start' }); const title = el.querySelector('[data-kb="ys-title"]'); if (title !== null) title.focus({ preventScroll: true }) }, [view.name])
+          const act = async (run) => { setBusy(true); setFail(null); try { return await run() } finally { if (alive.current) setBusy(false) } }
+
+          const here = setup !== null && setup.ok === true ? setup.here : null
+          const computers = setup !== null && setup.ok === true ? setup.computers : []
+          const sideOf = (id) => (id === '' ? here : computers.find((c) => c.id === id) || null)
+          const groupsAt = (id) => { const s = sideOf(id); return s === null || s === undefined ? null : (id === '' ? s.groups : (s.seen !== null ? s.seen.groups : null)) }
+          const leftAt = (id) => { const s = sideOf(id); return s === null || s === undefined ? [] : (id === '' ? s.left : (s.seen !== null ? s.seen.left : [])) }
+          const chosen = (groups) => YS_GROUPS.filter((g) => groups !== null && groups[g] !== undefined && off[g] !== true)
+          const startJob = async (path, body, name) => {
+            const r = await act(() => ysCall(path, body))
+            if (r.ok !== true) { if (r.error === 'busy' && r.job) setJob(r.job); setFail(r.error); return false }
+            setJob(r.job)
+            go(name)
+            return true
+          }
+          const begin = (from) => { setOff({}); const others = computers.filter((c) => c.id !== from && c.able); go('what', { from, to: from === '' ? (others.length > 0 ? others[0].id : null) : '', mode: 'copy' }) }
+          const failure = () => (fail === null ? null : ysNote('ys-fail', 'bad', t('ysFailTitle'), ysError(fail)))
+          const stateTag = (c) => accTag(t('ysState_' + c.state), c.state === 'awake')
+          const upload = async (file) => {
+            if (file === null || file === undefined) return
+            await act(async () => {
+              const r = await fetch(apiBase() + '/setup/upload', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/octet-stream' }, body: file }).then((x) => x.json()).catch(() => ({ ok: false, error: 'offline' }))
+              if (r.ok !== true) { setFail(r.error); return }
+              if (r.sealed === true) { go('unlock', { id: r.id, file: file.name }); return }
+              await open({ id: r.id, file: file.name })
+            })
+          }
+          const open = async (v, passphrase) => {
+            const r = await ysCall('/open', { id: v.id, passphrase })
+            if (r.ok !== true) { setFail(r.error); return }
+            // A file from somebody else is switched off as a whole: each part is taken on purpose.
+            setOff(r.mine === true ? {} : Object.fromEntries(YS_GROUPS.map((g) => [g, true])))
+            go('inside', { id: v.id, file: v.file, inside: r })
+          }
+
+          const section = () => {
+            if (setup === null) return accSection('acc-setup', t('ysTitle'), t('ysText'), h('p', { className: 'kbl-small', role: 'status' }, t('myaLoading')))
+            if (setup.ok !== true) return accSection('acc-setup', t('ysTitle'), t('ysText'), accRow('ys-off', t('ysOff'), null, accButton('ys-again', t('retry'), () => { void load() })))
+            const one = (key, name, tag, about, id, able) => accRow('ys-from-' + key, h(React.Fragment, null, name, ' ', tag), about, able === true ? accButton('ys-copy-' + key, t('ysCopyTo'), () => begin(id), undefined, { 'aria-label': quotaFill(t('ysCopyFrom'), { from: name }), disabled: running !== null }) : null)
+            const cloudHere = here.cloud === true
+            return accSection('acc-setup', t('ysTitle'), t('ysText'),
+              running !== null ? accRow('ys-running', quotaFill(t(job.kind === 'undo' ? 'ysUndoing' : job.kind === 'look' ? 'ysLooking' : 'ysCopying'), { from: ysName(job.from), to: ysName(job.to) }), job.kind === 'copy' || job.kind === 'import' ? String(job.percent) + ' %' : null, accButton('ys-see', t('ysSee'), () => go('copy'))) : null,
+              one('here', ysName(here), accTag(t('ysHere')), ysAbout(here.groups), '', cloudHere !== true && computers.length > 0),
+              ...computers.map((c) => one(c.id, c.name, stateTag(c), c.able !== true ? t('ysE_update_needed') : (c.seen === null ? t('ysNotSeen') : ysAbout(c.seen.groups) + ' · ' + quotaFill(t('ysSeen'), { date: accDay(c.seen.at) || '' })), c.id, c.able)),
+              typeof setup.error === 'string' && setup.connected === true ? accRow('ys-list-off', t('ysListOff'), null, accButton('ys-list-again', t('retry'), () => { void load() })) : null,
+              cloudHere !== true && setup.connected === true && setup.error === undefined && computers.length === 0
+                ? accRow('ys-none', t('ysNone'), t('ysNoneText'), inPhoneApp ? null : webButton('ys-new', t('ysNew'), 'computers', 'primary')) : null,
+              inPhoneApp ? null : accRow('ys-file', t('ysFile'), t('ysFileText'),
+                h(React.Fragment, null, accButton('ys-save', t('ysDownload'), () => { setOff({}); go('what', { from: '', to: null, mode: 'file' }) }), accButton('ys-import', t('ysImport'), () => go('import'), undefined, { disabled: running !== null }))),
+              setup.last !== null && running === null ? accRow('ys-last', quotaFill(t(setup.last.kind === 'import' ? 'ysLastImport' : 'ysLast'), { from: ysName(setup.last.from), to: ysName(setup.last.to), date: accDay(setup.last.at) || '' }), null, accButton('ys-last-see', t('ysSee'), () => { setJob(setup.last); go('copy') }, 'quiet')) : null,
+              failure())
+          }
+
+          const steps = view.mode === 'file' ? [t('ysS_what'), t('ysS_protect'), t('ysS_download')] : [t('ysS_what'), t('ysS_where'), t('ysS_copy')]
+          const what = () => {
+            const groups = groupsAt(view.from)
+            const from = sideOf(view.from)
+            const name = ysName(from)
+            const sides = [here].concat(computers.filter((c) => c.able))
+            const list = groups === null ? [] : chosen(groups)
+            return h(React.Fragment, null,
+              ysHead(t('ysWhat'), quotaFill(t('ysWhatText'), { from: name }), () => go('home'), steps, 0),
+              view.mode === 'copy' && sides.length > 1 ? h('label', { className: 'kbys-from' }, t('ysFrom'), h('select', { className: 'kbl-input', value: view.from, 'data-kb': 'ys-from', onChange: (e) => begin(e.target.value) }, sides.map((s) => h('option', { key: s.id, value: s.id }, ysName(s) + (s.id === '' ? ', ' + t('ysHere').toLowerCase() : ''))))) : null,
+              groups === null
+                ? ysNote('ys-look', '', quotaFill(t('ysLookTitle'), { from: name }), from !== null && from.state !== 'awake' ? t('ysLookAsleep') : t('ysLookText'), accButton('ys-look-go', busy ? t('ysWait') : t('ysLook'), async () => { if (await startJob('/look', { computer: view.from }, 'what')) setView(view) }, 'primary', { disabled: busy || running !== null }))
+                : YS_GROUPS.every((g) => groups[g] === undefined) ? ysNote('ys-empty', '', t('ysNothing'), t('ysNothingText')) : ysChoices(groups, off, setOff),
+              job !== null && job.kind === 'look' && job.state === 'running' ? h('p', { className: 'kbl-small', role: 'status' }, quotaFill(t('ysLooking'), { from: name })) : null,
+              job !== null && job.kind === 'look' && job.state === 'failed' && groups === null ? ysNote('ys-look-fail', 'bad', t('ysFailTitle'), ysError(job.error)) : null,
+              h('p', { className: 'kbl-small' }, h('b', null, t('ysAlready')), ' ', t('ysAlreadyText')),
+              groups === null ? null : ysFold('ys-stays', quotaFill(t('ysStays'), { from: name }), ...ysLeft(leftAt(view.from)), ...ysNever(view.from !== '')),
+              failure(),
+              groups === null ? null : ysFoot(ysSize(ysTotal(groups, list)), quotaFill(t('ysOfGroups'), { n: list.length, total: YS_GROUPS.filter((g) => groups[g] !== undefined).length }),
+                accButton('ys-next', t('ysContinue'), () => go(view.mode === 'file' ? 'protect' : 'where', view.mode === 'file' ? { from: view.from, mode: 'file' } : { from: view.from, to: view.to, mode: 'copy' }), 'primary', { disabled: list.length === 0 })))
+          }
+          const where = () => {
+            const groups = groupsAt(view.from)
+            const list = chosen(groups)
+            const need = ysTotal(groups, list)
+            const sides = [here].concat(computers).filter((s) => s.id !== view.from)
+            const to = view.to === null ? null : sideOf(view.to)
+            const freeOf = (s) => (s.id === '' ? s.free : (s.seen !== null ? s.seen.free : null))
+            const free = to === null || to === undefined ? null : freeOf(to)
+            const tight = free !== null && free < need * 2
+            const copy = () => startJob('/copy', { from: view.from, to: view.to, groups: list }, 'copy')
+            return h(React.Fragment, null,
+              ysHead(t('ysWhere'), t('ysWhereText'), () => go('what', { from: view.from, to: view.to, mode: 'copy' }), steps, 1),
+              h('div', { role: 'radiogroup', 'aria-label': t('ysWhere') }, sides.map((s) => {
+                const able = s.id === '' || s.able === true
+                return h('label', { key: s.id, className: 'kbl-row kbys-pick' + (able ? '' : ' off'), 'data-kb': 'ys-to-' + (s.id === '' ? 'here' : s.id) },
+                  h('input', { type: 'radio', name: 'ys-to', checked: view.to === s.id, disabled: !able, onChange: () => { setFail(null); setView(Object.assign({}, view, { to: s.id })) } }),
+                  h('div', { className: 'kbl-rowtext' }, h('div', { className: 'kbl-rowtitle' }, ysName(s)),
+                    h('div', { className: 'kbl-rowdesc' }, able !== true ? t('ysE_update_needed') : (s.id === '' ? ysAbout(s.groups) : (s.seen === null ? t('ysNotSeen') : ysAbout(s.seen.groups))) + (freeOf(s) !== null && freeOf(s) !== undefined ? ' · ' + quotaFill(t('ysFree'), { size: ysSize(freeOf(s)) }) : ''))),
+                  s.id === '' ? accTag(t('ysHere')) : stateTag(s))
+              }), accRow('ys-to-new', t('ysNewOne'), t('ysNewOneText'), webButton('ys-new', t('ysNew'), 'computers'))),
+              to === null || to === undefined ? null : tight
+                ? ysNote('ys-tight', 'warn', quotaFill(t('ysTight'), { to: ysName(to) }), quotaFill(t('ysTightText'), { need: ysSize(need * 2), free: ysSize(free) }), accButton('ys-less', t('ysLess'), () => go('what', { from: view.from, to: view.to, mode: 'copy' })))
+                : ysNote('ys-safe', '', t('ysSafe'), quotaFill(t('ysSafeText'), { to: ysName(to) }) + (to.state === 'asleep' ? ' ' + t('ysWakes') : '')),
+              failure(),
+              ysFoot(to === null || to === undefined ? t('ysPickOne') : quotaFill(t('ysFromTo'), { from: ysName(sideOf(view.from)), to: ysName(to) }) + ' · ' + ysSize(need), t('ysKeepOn'),
+                accButton('ys-copy-go', busy ? t('ysWait') : t('ysCopy'), () => { void copy() }, 'primary', { disabled: busy || tight || running !== null || to === null || to === undefined })))
+          }
+          const copying = () => {
+            if (job === null) return section()
+            const from = ysName(job.from)
+            const to = ysName(job.to)
+            if (job.state === 'done' && job.kind === 'undo') {
+              const kept = Array.isArray(job.out && job.out.kept) ? job.out.kept : []
+              return h(React.Fragment, null, ysHead(t('ysUndone'), kept.length === 0 ? quotaFill(t('ysUndoneText'), { to }) : t('ysUndoneKept'), null),
+                ...kept.map((k, i) => ysPlain('ys-kept-' + i, k.name === 'instructions' ? t('ysInstructions') : (k.name || ysTitle(k.group)), ysTitle(k.group))),
+                h('div', { className: 'kbl-actions' }, accButton('ys-done', t('ysDone'), () => { setJob(null); go('home') }, 'primary')))
+            }
+            if (job.state === 'done') return h(SetupDone, { job, computers, onHome: () => { setJob(null); go('home') }, onUndo: () => startJob('/undo', { id: job.id }, 'copy'), busy, note: failure() })
+            if (job.state === 'failed') {
+              const changed = job.kind === 'undo'
+              return h(React.Fragment, null, ysHead(t(job.error === 'stopped' ? 'ysStopped' : 'ysFailTitle'), null, null),
+                ysNote('ys-job-fail', job.error === 'stopped' ? '' : 'bad', ysError(job.error), job.error === 'stopped' || changed || ['not_answering', 'interrupted'].indexOf(job.error) >= 0 ? null : quotaFill(t('ysUnchanged'), { to })),
+                h('div', { className: 'kbl-actions' }, accButton('ys-home', t('ysDone'), () => { setJob(null); go('home') }, 'primary')))
+            }
+            const order = ['pack', 'send', 'apply', 'check']
+            const at = Math.max(0, order.indexOf(job.step === 'safety' ? 'apply' : job.step))
+            const shown = job.kind === 'undo' ? [] : job.kind === 'import' ? ['apply', 'check'] : order
+            return h(React.Fragment, null,
+              ysHead(quotaFill(t(job.kind === 'undo' ? 'ysUndoing' : job.kind === 'import' ? 'ysImporting' : 'ysCopying'), { from, to }), t('ysKeepWorking'), null, job.kind === 'copy' ? [t('ysS_what'), t('ysS_where'), t('ysS_copy')] : undefined, 2),
+              h('div', { className: 'kbys-bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': job.percent, 'aria-label': t('ysS_copy') }, h('i', { style: { width: String(job.percent) + '%' } })),
+              ...shown.map((s) => { const i = order.indexOf(s); return accRow('ys-step-' + s, quotaFill(t('ysP_' + s), { from, to }), null, h('span', { className: 'kbys-size' }, i < at ? t('ysStepDone') : i === at ? String(job.percent) + ' %' : ''), true) }),
+              failure(),
+              h('div', { className: 'kbl-actions' }, job.canStop === true ? accButton('ys-stop', t('ysStop'), () => { void act(() => ysCall('/stop', { id: job.id })).then((r) => { if (r.ok !== true) setFail(r.error) }) }, undefined, { disabled: busy }) : null, accButton('ys-hide', t('ysHide'), () => go('home'), 'quiet')))
+          }
+          const protect = () => h(SetupProtect, {
+            size: ysTotal(groupsAt(''), chosen(groupsAt(''))), steps, busy, note: failure(), onBack: () => go('what', { from: '', to: null, mode: 'file' }),
+            onSave: async (passphrase) => {
+              const r = await act(() => ysCall('/save', passphrase === null ? { groups: chosen(groupsAt('')), unprotected: true } : { groups: chosen(groupsAt('')), passphrase }))
+              if (r.ok !== true) { setFail(r.error); return }
+              const a = document.createElement('a')
+              a.href = apiBase() + '/setup/file?id=' + encodeURIComponent(r.id)
+              a.download = r.name
+              document.body.appendChild(a)
+              a.click()
+              a.remove()
+              go('saved', { file: r, sealed: passphrase !== null })
+            },
+          })
+          const saved = () => h(React.Fragment, null, ysHead(t('ysSaved'), view.file.name + ' · ' + ysSize(view.file.size), null),
+            ysPlain('ys-use', t('ysUse'), t('ysUseText')), ysPlain('ys-out', t('ysNotIn'), t('ysNotInText')),
+            view.file.left.length > 0 ? ysFold('ys-saved-left', t('ysLeftOut') + ' · ' + view.file.left.length, ...ysLeft(view.file.left)) : null,
+            h('div', { className: 'kbl-actions' }, accButton('ys-done', t('ysDone'), () => go('home'), 'primary')))
+          const importing = () => h(React.Fragment, null, ysHead(t('ysImportTitle'), t('ysImportText'), () => go('home')),
+            h('div', { className: 'kbys-drop', 'data-kb': 'ys-drop', onDragOver: (e) => { e.preventDefault() }, onDrop: (e) => { e.preventDefault(); if (!busy) void upload(e.dataTransfer.files[0]) } },
+              h('span', null, busy ? t('ysReading') : t('ysDrop')),
+              h('input', { ref: fileRef, type: 'file', accept: '.kybernos', hidden: true, 'data-kb': 'ys-file-input', onChange: (e) => { const f = e.target.files[0]; e.target.value = ''; void upload(f) } }),
+              accButton('ys-choose', t('ysChoose'), () => { if (fileRef.current !== null) fileRef.current.click() }, undefined, { disabled: busy })), failure())
+          const unlock = () => h(SetupUnlock, { file: view.file, busy, error: fail, note: failure(), onBack: () => go('import'), onOpen: (p) => act(() => open(view, p)) })
+          const inside = () => h(SetupInside, { view, off, setOff, busy, note: failure(), onBack: () => go('import'), onImport: () => { void startJob('/import', { id: view.id, groups: chosen(view.inside.groups) }, 'copy') } })
+          const screens = { what, where, copy: copying, protect, saved, import: importing, unlock, inside }
+          const screen = view.name === 'home' || here === null || screens[view.name] === undefined ? null : h('div', { ref: top, className: 'kbys', 'data-kb': 'ys-screen', 'data-screen': view.name }, screens[view.name]())
+          return { section: section(), screen }
+        }
+
+        const SetupProtect = ({ size, steps, busy, note, onBack, onSave }) => {
+          const [one, setOne] = React.useState('')
+          const [two, setTwo] = React.useState('')
+          const [bare, setBare] = React.useState(false)
+          const short = Array.from(one).length < 12
+          const said = one !== '' && short ? t('ysPassShort') : two !== '' && one !== two ? t('ysPassDiffer') : t('ysPassHint')
+          const field = (key, label, value, set) => h('label', { className: 'kbys-field' }, label, h('input', { className: 'kbl-input', type: 'password', autoComplete: 'new-password', value, maxLength: 200, 'data-kb': key, 'aria-describedby': 'ys-pass-said', onChange: (e) => set(e.target.value) }))
+          if (bare) return h(React.Fragment, null, ysHead(t('ysBare'), null, () => setBare(false)), ysNote('ys-bare', 'warn', t('ysBareTitle'), t('ysBareText'), accButton('ys-bare-no', t('ysBareNo'), () => setBare(false), 'primary'), accButton('ys-bare-yes', busy ? t('ysWait') : t('ysBareYes'), () => { void onSave(null) }, undefined, { disabled: busy })), note)
+          return h('form', { onSubmit: (e) => { e.preventDefault(); if (!short && one === two && !busy) void onSave(one) } }, ysHead(t('ysProtect'), t('ysProtectText'), onBack, steps, 1),
+            h('div', { className: 'kbys-two' }, field('ys-pass', t('ysPass'), one, setOne), field('ys-pass-again', t('ysPassAgain'), two, setTwo)),
+            h('p', { id: 'ys-pass-said', className: 'kbl-small', role: 'status' }, said), note,
+            ysFoot(ysSize(size), t('ysNoKey'), accButton('ys-no-pass', t('ysNoPass'), () => setBare(true), 'quiet'), h('button', { type: 'submit', className: 'kbl-btn primary', 'data-kb': 'ys-save-go', disabled: busy || short || one !== two }, busy ? t('ysWait') : t('ysDownload'))))
+        }
+        const SetupUnlock = ({ file, busy, note, onBack, onOpen }) => {
+          const [one, setOne] = React.useState('')
+          return h('form', { onSubmit: (e) => { e.preventDefault(); if (one !== '' && !busy) void onOpen(one) } }, ysHead(t('ysUnlock'), file, onBack),
+            h('label', { className: 'kbys-field' }, t('ysPass'), h('input', { className: 'kbl-input', type: 'password', autoComplete: 'off', value: one, 'data-kb': 'ys-unlock', onChange: (e) => setOne(e.target.value) })), note,
+            h('div', { className: 'kbl-actions' }, h('button', { type: 'submit', className: 'kbl-btn primary', 'data-kb': 'ys-unlock-go', disabled: busy || one === '' }, busy ? t('ysWait') : t('ysOpen'))))
+        }
+        const SetupInside = ({ view, off, setOff, busy, note, onBack, onImport }) => {
+          const { inside } = view
+          const [reading, setReading] = React.useState(null)
+          const list = YS_GROUPS.filter((g) => inside.groups[g] !== undefined && off[g] !== true)
+          const files = (g) => inside.read.filter((p) => (g === 'teams' ? p.startsWith('teams/') : g === 'skills' ? p.startsWith('skills/') : g === 'automations' ? p === 'data/automations.json' : g === 'workspaces' ? p === 'data/workspaces.json' : g === 'lessons' ? p.startsWith('lessons/') || p === 'data/instructions.md' : false))
+          const read = async (g) => {
+            if (reading !== null && reading.group === g) { setReading(null); return }
+            setReading({ group: g, texts: null })
+            const texts = []
+            for (const path of files(g).slice(0, 30)) { const r = await ysCall('/read', { id: view.id, path }); texts.push({ path, text: r.ok === true ? (path.endsWith('.json') ? (() => { try { return JSON.stringify(JSON.parse(r.text), null, 2) } catch (e) { return r.text } })() : r.text) + (r.cut === true ? '\n…' : '') : t('ysE_failed') }) }
+            setReading({ group: g, texts })
+          }
+          return h(React.Fragment, null, ysHead(t('ysInside'), quotaFill(t(inside.mine === true ? 'ysMadeMine' : 'ysMadeOther'), { date: accDay(inside.made, true) || '?', from: inside.from.name || '?' }), onBack),
+            inside.mine === true ? ysNote('ys-inside-safe', '', t('ysSafe'), quotaFill(t('ysSafeText'), { to: t('ysThisLow') })) : ysNote('ys-inside-other', 'warn', t('ysOther'), t('ysOtherText')),
+            ysChoices(inside.groups, off, setOff, (g) => (files(g).length > 0 ? accButton('ys-read-' + g, reading !== null && reading.group === g ? t('ysClose') : t('ysRead'), (e) => { e.preventDefault(); void read(g) }, 'quiet', { 'aria-expanded': reading !== null && reading.group === g }) : h('span', { className: 'kbys-size' }, ysSize(inside.groups[g].size)))),
+            reading === null ? null : h('div', { className: 'kbys-read', 'data-kb': 'ys-reading', role: 'region', 'aria-label': ysTitle(reading.group) }, reading.texts === null ? t('ysReading') : reading.texts.map((x) => h('section', { key: x.path }, h('b', null, x.path.replace(/^data\//, '')), h('pre', null, x.text)))),
+            note,
+            ysFoot(quotaFill(t('ysOfGroups'), { n: list.length, total: YS_GROUPS.filter((g) => inside.groups[g] !== undefined).length }), t('ysPausedShort'), accButton('ys-import-go', busy ? t('ysWait') : t('ysImport'), onImport, 'primary', { disabled: busy || list.length === 0 })))
+        }
+
+        /** The end of a copy: what arrived, where each automation runs now, what to connect again, what stayed. */
+        const SetupDone = ({ job, computers, onHome, onUndo, busy, note }) => {
+          const [tasks, setTasks] = React.useState([])
+          const [moving, setMoving] = React.useState(null)
+          const [said, setSaid] = React.useState({})
+          const [asking, setAsking] = React.useState(false)
+          const out = job.out || {}
+          const result = out.result || { added: {}, same: {}, renamed: [], left: [], safety: true }
+          const from = ysName(job.from)
+          const to = ysName(job.to)
+          const target = computers.find((c) => c.id === job.to.id)
+          // From this computer to a cloud computer, « where it runs » is the link the Automations page already keeps (its « Run on »): the copy there takes over, the one here pauses.
+          const here = job.kind === 'copy' && job.from.cloud !== true && job.to.cloud === true && job.groups.indexOf('automations') >= 0
+          const load = React.useCallback(() => (here ? ysPostTasks({ action: 'list' }).then((r) => {
+            const list = r !== null && Array.isArray(r.tasks) ? r.tasks : []
+            setTasks(list.filter((x) => x !== null && typeof x === 'object' && x.core === undefined && x.suggested !== true && x.team === undefined && x.schedule !== null && typeof x.schedule === 'object' && x.schedule.mode !== 'webhook'
+              && (x.cloud !== null && typeof x.cloud === 'object' ? x.cloud.computerId === job.to.id : x.active !== false)))
+          }) : Promise.resolve()), [here, job.to.id])
+          React.useEffect(() => { void load() }, [load])
+          const publish = (ops) => callLocal('/computers/publish', 'POST', { computerId: job.to.id, ops }).then((r) => (r !== null && typeof r === 'object' ? r : { ok: false, error: 'failed' })).catch(() => ({ ok: false, error: 'offline' }))
+          const link = (id, cloud) => ysPostTasks({ action: 'cloud-link', id, cloud }).then((r) => (r !== null && r.ok === true ? null : (r !== null && r.error === 'approval required' ? 'approval' : 'refused')))
+          const runThere = async (x) => {
+            // Paused here first: whatever fails after that brings it back, never two of them running.
+            const no = await link(x.id, { computerId: job.to.id, name: to })
+            if (no !== null) return no
+            const task = { name: x.name, prompt: x.prompt, schedule: x.schedule, active: true, approvals: x.approvals }
+            if (Array.isArray(x.needs) && x.needs.length > 0) task.needs = x.needs
+            if (typeof x.agentTeam === 'string' && x.agentTeam !== '') task.team = x.agentTeam
+            if (Number.isInteger(x.maxMinutes) && x.maxMinutes > 0) task.maxMinutes = x.maxMinutes
+            const r = await publish([{ op: 'put', ref: x.id, task }])
+            if (r.ok === true) return null
+            await link(x.id, null)
+            return r.error || 'refused'
+          }
+          const bringBack = async (x) => { const r = await publish([{ op: 'delete', ref: x.id }]); if (r.ok !== true && r.error !== 'no_computer') return r.error || 'refused'; return link(x.id, null) }
+          const move = async (list, run) => {
+            const errors = {}
+            for (const x of list) { setMoving(x.id); const e = await run(x); if (e !== null) errors[x.id] = e }
+            setMoving(null)
+            setSaid(errors)
+            await load()
+          }
+          const there = (x) => x.cloud !== null && typeof x.cloud === 'object'
+          const canAsk = target === undefined || target.asks === true
+          // Not through its certification gate yet: it does not run here, so it cannot be handed over either (the host's `cloud-link` refuses it).
+          const unapproved = (x) => x.gate !== null && typeof x.gate === 'object' && x.gate.status !== 'approved' && x.gate.status !== 'activated'
+          const canGo = (x) => !unapproved(x) && (x.approvals === 'auto' || canAsk)
+          const waiting = tasks.filter((x) => !there(x) && canGo(x))
+          const parts = YS_GROUPS.filter((g) => g !== 'settings' && result.added[g] > 0).map((g) => quotaCount(t, 'ysN_' + g, result.added[g]))
+          const same = YS_GROUPS.reduce((n, g) => n + (result.same[g] || 0), 0)
+          const left = (out.left || []).concat(result.left || [])
+          const automationsArrived = (result.added.automations || 0) > 0
+          return h(React.Fragment, null,
+            ysHead(job.kind === 'import' ? t('ysImported') : quotaFill(t('ysCopied'), { from, to }), (parts.length > 0 ? parts.join(', ') + '.' : t('ysAllThere')) + (parts.length > 0 && same > 0 ? ' ' + quotaFill(t('ysSame'), { n: same }) : ''), null),
+            result.safety === false ? ysNote('ys-no-safety', 'warn', t('ysNoSafety'), t('ysNoSafetyText')) : null,
+            asking
+              ? ysNote('ys-undo-ask', 'warn', t('ysUndoAsk'), quotaFill(t('ysUndoAskText'), { to }) + (tasks.some(there) ? ' ' + t('ysUndoFirst') : ''), accButton('ys-undo-yes', busy ? t('ysWait') : t('ysUndoYes'), async () => { await move(tasks.filter(there), bringBack); void onUndo() }, 'danger', { disabled: busy || moving !== null }), accButton('ys-undo-no', t('ysUndoNo'), () => setAsking(false), 'quiet'))
+              : h('div', { className: 'kbl-actions' }, accButton('ys-done', t('ysDone'), onHome, 'primary'), Object.values(result.added).every((n) => n === 0) ? null : accButton('ys-undo', t('ysUndo'), () => setAsking(true))),
+            note,
+            result.renamed.length === 0 ? null : accSection('ys-renamed', t('ysBoth'), t('ysBothText'), ...result.renamed.map((x, i) => ysPlain('ys-renamed-' + i, x.to, ysTitle(x.group)))),
+            here && tasks.length > 0
+              ? accSection('ys-autos', t('ysAutos'), t('ysAutosText'),
+                ...tasks.map((x) => accRow('ys-auto-' + x.id, x.name, said[x.id] !== undefined ? t(said[x.id] === 'approval' ? 'ysAutoApprove' : 'ysAutoFail') : quotaFill(t(there(x) ? 'ysAutoThere' : unapproved(x) ? 'ysAutoApprove' : canGo(x) ? 'ysAutoHere' : 'ysAutoAsk'), { from, to }),
+                  there(x) ? accButton('ys-back-' + x.id, t('ysBring'), () => { void move([x], bringBack) }, undefined, { disabled: moving !== null })
+                    : canGo(x) ? accButton('ys-run-' + x.id, moving === x.id ? t('ysWait') : quotaFill(t('ysRunOn'), { to }), () => { void move([x], runThere) }, undefined, { disabled: moving !== null }) : null)),
+                waiting.length > 1 ? h('div', { className: 'kbl-actions' }, accButton('ys-run-all', quotaFill(t('ysRunAll'), { n: waiting.length, to }), () => { void move(waiting, runThere) }, undefined, { disabled: moving !== null })) : null)
+              : automationsArrived ? ysNote('ys-paused', '', t('ysPaused'), quotaFill(t(job.kind === 'import' ? 'ysPausedImport' : 'ysPausedText'), { from, to })) : null,
+            accSection('ys-again', t('ysConnect'), t('ysConnectText'), ysPlain('ys-again-keys', t('ysNKeys'), quotaFill(t('ysConnectKeys'), { to }))),
+            job.kind === 'import' && left.length === 0 ? null : ysFold('ys-done-left', job.kind === 'import' ? t('ysLeftOut') : quotaFill(t('ysStays'), { from }), ...ysLeft(left), ...(job.kind === 'import' ? [] : ysNever(job.from.cloud === true))))
+        }
+
         const MyAccountSettings = () => {
           const [data, again] = useAccountRead('/account')
           const ky = useKyLocal()
           const [askChats, setAskChats] = React.useState(false)
+          const own = useSetup()
           // Where the server publishes its terms and its privacy policy (public; a server of one's own may publish neither).
           const [legal] = useAccountRead('/legal')
           const page = (...kids) => accPage('acc-page', pageHead({ id: 'kybernos-cloud', page: 'my-account', lead: t('myaLead'), title: t('myaNav') }), t('myaLead'), ...kids)
           const waiting = accStateCard(data, again, { loading: t('myaLoading'), signedOut: t('myaSignedOut'), failed: t('myaFailed') })
-          if (waiting !== null) return page(waiting)
+          if (own.screen !== null) return page(own.screen)
+          // Signed out, this computer's own setup can still be kept as a file.
+          if (waiting !== null) return data !== null && data.connected === false ? page(waiting, own.section) : page(waiting)
           const profile = data.profile
           const plan = data.plan
           const devices = data.devices
@@ -8363,6 +9192,8 @@ ${PADLOCK_CSS}
                     accButton('ky-chats-yes', t('kyChatsYes'), () => { setAskChats(false); void ky.run('chats', '/chats/push') }, 'primary', { disabled: ky.conn !== 'in' || ky.busy !== '' }),
                     accButton('ky-chats-no', t('kyChatsNo'), () => setAskChats(false), 'quiet'))
                   : accButton('ky-chats-run', ky.busy === 'chats' ? t('kyChatsSending') : t('kyChatsSend'), () => setAskChats(true), undefined, { disabled: ky.conn !== 'in' || ky.busy !== '' }))),
+
+            own.section,
 
             accSmall('acc-note', t('myaWebNote')),
             // The documents the server publishes; where it publishes none, the web page that says who to ask.

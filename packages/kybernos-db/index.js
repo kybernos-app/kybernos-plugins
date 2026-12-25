@@ -142,6 +142,8 @@ export function shapeOf (service) {
  */
 export function publishSeam (service, api) {
   const seam = Object.freeze({ version: 1, install: (args) => installTemplateModule({ ...args, service }), contacts: contactsDoor(service), shape: () => shapeOf(service),
+    // a copy of the person's setup that is taken back (kybernos-cloud, setup-store.mjs): the database it had brought is closed, then removed
+    discard: (id) => (typeof service === 'function' ? service() : service).discard(id),
     // the reads of the Tables page, for the other modules of this host (the figures of the widgets a person keeps); nothing here writes
     ...(api ? { read: Object.freeze({ state: () => api().state(), records: (q) => api().records(q) }) } : {}) })
   try { globalThis[SEAM] = seam } catch (e) { return () => {} }

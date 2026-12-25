@@ -15,8 +15,8 @@ export const EXCEPTIONS = [
     reason: 'cli/auto-router.mjs, which the agent runs, posts here: it sends no Origin and has no session. A foreign page is refused (docs/dev/route-origin-rule.md).' },
   { bundle: 'kybernos-hub', path: '/kybernos-hub/beacon', methods: ['POST'],
     reason: 'The boot crash detector: it must keep working when the session cannot be judged, and a forged verdict only shows a « safe mode is recommended » banner (safe mode itself is only turned on by the person, with the lifecycle robot).' },
-  { bundle: 'kybernos-cloud', paths: ['/kybernos-cloud/turn', '/kybernos-cloud/turn/answer', '/kybernos-cloud/turn/continue', '/kybernos-cloud/turn/journal', '/kybernos-cloud/turn/stop'], methods: ['POST'],
-    reason: 'The cloud computer\'s own runner starts, answers, continues, stops and asks the Journal page of a turn here with no browser session; the handlers add the runner\'s own check (turnAuthorized).' },
+  { bundle: 'kybernos-cloud', paths: ['/kybernos-cloud/turn', '/kybernos-cloud/turn/answer', '/kybernos-cloud/turn/continue', '/kybernos-cloud/turn/journal', '/kybernos-cloud/turn/stop', '/kybernos-cloud/setup/job'], methods: ['POST'],
+    reason: 'The cloud computer\'s own runner starts, answers, continues, stops and asks the Journal page of a turn here, and hands over a copy of the person\'s setup, with no browser session; the handlers add the runner\'s own check (turnAuthorized).' },
   { bundle: 'kybernos-cloud', path: '/kybernos-cloud/computer/claimed', methods: ['POST'],
     reason: 'The claim step of the cloud computer image (services/computer-image/claimer.mjs) posts here over loopback with an Origin and no browser session; the request carries nothing and the identity is read from the volume.' },
   // ── public by design ───────────────────────────────────────────────────────────────────────────────────────────
