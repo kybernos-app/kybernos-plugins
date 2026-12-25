@@ -1769,7 +1769,7 @@ window.__ModuleLoader__.load({
         { id: 'sales', label: { en: 'Sales', fr: 'Ventes' }, tables: ['orders', 'product_promo'], order: 11 },
         { id: 'inventory', label: { en: 'Inventory', fr: 'Inventaire' }, tables: ['product', 'stock_move'], names: { product: { en: 'Stock', fr: 'Stock' } }, shop: true, order: 12 },
         { id: 'properties', label: { en: 'Real estate agency', fr: 'Agence immobilière' }, tables: ['property', 'lettings', 'sales'], needs: ['property'], order: 13 },
-        { id: 'issues', label: { en: 'Issue Tracking', fr: 'Issue Tracking' }, tables: ['bug', 'issue', 'ticket', 'improvement'], needs: ['bug', 'issue', 'ticket'], order: 14 },
+        { id: 'issues', label: { en: 'Issue Tracking', fr: 'Suivi des problèmes' }, tables: ['bug', 'issue', 'ticket', 'improvement'], needs: ['bug', 'issue', 'ticket'], order: 14 },
         { id: 'journal', label: { en: 'Journal', fr: 'Journal' }, tables: [LOG_TAB], any: true, order: 20 },
       ])
       /** The table a module opens on in this database. */

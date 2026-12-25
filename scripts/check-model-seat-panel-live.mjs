@@ -109,7 +109,8 @@ try {
   console.log('Creations')
   await press('model-seat-role-make'); await sleep(500); await shot('creations-ask')
   check('nothing sticks out', (await fits()) === '[]', await fits())
-  const kind = async (k) => { if (MOBILE) await press('model-seat-kind-' + k) }
+  // one kind at a time on a phone, and in a panel made narrow by the window
+  const kind = async (k) => { if (await ev(`${kb('model-seat-kind-image')}?.checkVisibility() === true`)) await press('model-seat-kind-' + k) }
   await kind('image'); await press('model-seat-make-image-auto')
   await kind('video'); await press('model-seat-make-video-one')
   await kind('audio'); await press('model-seat-make-audio-auto'); await shot('creations-set')

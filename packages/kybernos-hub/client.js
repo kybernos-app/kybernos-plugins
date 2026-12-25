@@ -313,6 +313,13 @@ window.__ModuleLoader__.load(((m) => {
     }
     // Agent modes kept for the machinery (older chats, worker and Kaby MCP tasks): only the Creator display lists them (R23-37, R23-78). In the other displays a chat already on one of them still shows its name.
     const INNER_MODES = ['Standard mode (older chats)', 'Code Worker', 'Kaby MCP']
+    // The engine's labels of the chat list (read aloud, or shown on hover) still call a chat a session: one word for a chat, everywhere (R23-46). French and English; another language keeps the engine's words.
+    const CHAT_LABELS = [
+      [/^(?:Nouvelle séance|New session)$/i, { fr: 'Nouveau chat', en: 'New chat' }], [/^(?:Nouvelle séance dans|New session in) (.+)$/i, { fr: 'Nouveau chat dans $1', en: 'New chat in $1' }],
+      [/^(?:Actions de session pour|Session actions for) (.+)$/i, { fr: 'Actions du chat $1', en: 'Actions of the chat $1' }], [/^(?:Séances|Sessions)$/i, { fr: 'Chats', en: 'Chats' }],
+      [/^(?:Rechercher des sessions|Search sessions)$/i, { fr: 'Rechercher un chat', en: 'Search chats' }], [/^(?:Séance d['’]archivage|Archive session)$/i, { fr: 'Archiver le chat', en: 'Archive chat' }],
+      [/^(?:Épingler la session|Pin session)$/i, { fr: 'Épingler le chat', en: 'Pin chat' }], [/^(?:Désépingler la session|Unpin session)$/i, { fr: 'Désépingler le chat', en: 'Unpin chat' }],
+    ]
     /** Marks the open engine menus: a note under each access level, and the inner agent modes. Idempotent; a menu it does not know is left alone. Returns how many marks it wrote. */
     const markEngineMenus = (doc) => {
       try {
@@ -321,9 +328,20 @@ window.__ModuleLoader__.load(((m) => {
         for (const el of doc.querySelectorAll('[data-sidebar-right-guide-entry="terminal"] span')) {
           for (const t of el.childNodes) if (t.nodeType === 3 && t.nodeValue === 'Nouvelle borne') { t.nodeValue = 'Nouveau terminal'; n += 1 }
         }
+        for (const el of doc.querySelectorAll('[data-slot^="sidebar"] :is([aria-label],[title])')) {
+          for (const attr of ['aria-label', 'title']) {
+            const v = el.getAttribute(attr)
+            const rule = typeof v === 'string' ? CHAT_LABELS.find(([re]) => re.test(v)) : undefined
+            if (rule === undefined) continue
+            const said = v.replace(rule[0], kt(rule[1].fr, rule[1].en))
+            if (said !== v) { el.setAttribute(attr, said); n += 1 }
+          }
+        }
         for (const el of doc.querySelectorAll('[role="menuitem"] [class*="_itemLabel"]')) {
           const name = el.querySelector('[class*="_itemName"]')
           if (name !== null) {
+            const about = el.querySelector('[class*="_itemDesc"]')
+            for (const t of about !== null && about !== undefined && about.childNodes ? about.childNodes : []) if (t.nodeType === 3 && /\bDSH\b/.test(t.nodeValue)) { t.nodeValue = t.nodeValue.replace(/\bDSH\b/g, 'Kybernos'); n += 1 }
             const item = el.closest('[role="menuitem"]')
             if (item !== null && INNER_MODES.indexOf(String(name.textContent).trim()) >= 0 && item.getAttribute('data-kb-inner-mode') !== '1') { item.setAttribute('data-kb-inner-mode', '1'); n += 1 }
             continue
@@ -1048,6 +1066,8 @@ window.__ModuleLoader__.load(((m) => {
       // The engine's Remote connection page writes the access link with its token in clear: blurred until the person points at it (R23-72). « Copy link » is untouched.
       '[data-slot="settings.section"] [class*="_linkUrl"]:not(:hover):not(:focus){filter:blur(5px)}',
       // The inner agent modes and the engine's raw session log are for the Creator display.
+      // Agent presets: the ids are the machinery's, and so are the presets nobody picks (R23-78). A list left with none of its own goes with its title.
+      'html:not([data-kb-mode-pref="creator"]) [data-agent-preset-id] code[class*="_cardId"],html:not([data-kb-mode-pref="creator"]) :is([data-agent-preset-id="kybernos-standard"],[data-agent-preset-id="code-worker"],[data-agent-preset-id="kaby-mcp"]){display:none}',
       'html:not([data-kb-mode-pref="creator"]) :is([role="menuitem"][data-kb-inner-mode],[data-sidebar-right-guide-entry="session-inspector-log"]){display:none}',
       '.kbhi{position:relative;display:flex;flex-wrap:wrap;gap:20px;padding:16px;border-radius:12px;border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);align-items:center;margin:0 0 14px}',
       // The text takes what is left beside the 300 px drawing and drops under it when the pane gives it less than 260 px (UJ-42: at 768 px wide the sidebar left it 90 px, one word per line, 11,710 px of page).

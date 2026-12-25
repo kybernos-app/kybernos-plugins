@@ -599,7 +599,8 @@ body[data-ds-dark-theme] .eq-lv{background:color-mix(in srgb,var(--b) 9%,var(--b
 /* Creations: the logo already says GPU in a narrow column. */
 .kbmsl-v5 .cols .gtag svg{display:none}
 /* Creations: three columns, one kind at a time when narrow. */
-.kbmsl-v5.isMake>.kbmsl-mid{flex:1;min-height:0;width:100%}
+/* On a low window the middle scrolls: without it the lists were drawn over « Confirm » (R25-09). */
+.kbmsl-v5.isMake>.kbmsl-mid{flex:1;min-height:0;width:100%;overflow-y:auto}
 .kbmsl-v5 .kTabs{display:none;padding:9px 12px 3px}.kbmsl-v5 .kTabs svg{width:15px;height:15px}.kbmsl-v5 .kTabs .seg{width:max-content;max-width:100%}
 .kbmsl-v5 .list.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;padding:12px}
 .kbmsl-v5 .cols .kind{min-width:0;min-height:100%;padding:0 10px}.kbmsl-v5 .cols .kind+.kind{border-left:1px solid var(--line)}

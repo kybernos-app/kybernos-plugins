@@ -64,6 +64,58 @@ def alive(pid):
         return False
 
 
+def app_pids(app):
+    """The main processes of the app, by the path they were started from (its helpers live elsewhere)."""
+    out = subprocess.run(['ps', '-axo', 'pid=,command='], capture_output=True, text=True).stdout
+    found = []
+    for line in out.splitlines():
+        pid, _, command = line.strip().partition(' ')
+        if command.strip().startswith(app + '/Contents/MacOS/'):
+            found.append(int(pid))
+    return found
+
+
+def quit_app(app, port_pid=None, patience=20, limit=45):
+    """Asks the app to quit and waits for it, and for the server it started. Returns the seconds it took, or None."""
+    watched = app_pids(app) + ([port_pid] if port_pid else [])
+    subprocess.run(['osascript', '-e', f'tell application "{app}" to quit'], capture_output=True, timeout=30)
+    started = time.time()
+    while any(alive(pid) for pid in watched):
+        if time.time() - started > patience:
+            for pid in watched:
+                if alive(pid):
+                    os.kill(pid, signal.SIGTERM)
+        if time.time() - started > limit:
+            return None
+        time.sleep(0.3)
+    return time.time() - started
+
+
+def open_app(app, first_wait=30, limit=90):
+    """Opens the app and waits for its server.
+
+    Someone may have opened the window again while the old server was still stopping (R25-05): that window found the old
+    server, started none, and `open` only brings it to the front. It is closed first, and once more if no server came.
+    """
+    if app_pids(app):
+        print('the app was opened again meanwhile: closing it first')
+        quit_app(app)
+    started = time.time()
+    subprocess.run(['open', app], capture_output=True, timeout=30)
+    again = False
+    while len(listeners()) != 1:
+        waited = time.time() - started
+        if waited > limit:
+            return None
+        if waited > first_wait and not again:
+            again = True
+            print('no server yet: closing the app and opening it once more')
+            quit_app(app)
+            subprocess.run(['open', app], capture_output=True, timeout=30)
+        time.sleep(0.5)
+    return time.time() - started
+
+
 pids = listeners()
 if len(pids) != 1:
     sys.exit(f'refused: {len(pids)} listeners on {PORT}')
@@ -97,29 +149,19 @@ if app:
     if not APPLY:
         print('dry run: nothing was stopped or started (the app would be quit and opened again)')
         sys.exit(0)
-    app_pid = int(parent)
-    subprocess.run(['osascript', '-e', f'tell application "{app}" to quit'], capture_output=True, timeout=30)
+    took = quit_app(app, old)
+    if took is None:
+        sys.exit('refused: the app still runs 45 s after it was asked to quit')
     started = time.time()
-    while alive(app_pid) or alive(old):
-        if time.time() - started > 20:
-            for pid in (app_pid, old):
-                if alive(pid):
-                    os.kill(pid, signal.SIGTERM)
-        if time.time() - started > 45:
-            sys.exit(f'refused: the app (pid {app_pid}) still runs 45 s after it was asked to quit')
-        time.sleep(0.3)
     while listeners():
-        if time.time() - started > 60:
+        if time.time() - started > 15:
             sys.exit(f'FAILED: port {PORT} still taken after the app quit')
         time.sleep(0.3)
-    print(f'quit the app in {time.time() - started:.1f} s')
-    subprocess.run(['open', app], capture_output=True, timeout=30)
-    started = time.time()
-    while len(listeners()) != 1:
-        if time.time() - started > 90:
-            sys.exit(f'FAILED: the app was opened again but nothing listens on {PORT} after 90 s')
-        time.sleep(0.5)
-    print(f'opened the app again, listening after {time.time() - started:.1f} s')
+    print(f'quit the app in {took:.1f} s')
+    took = open_app(app)
+    if took is None:
+        sys.exit(f'FAILED: the app was opened again but nothing listens on {PORT} after 90 s')
+    print(f'opened the app again, listening after {took:.1f} s')
     sys.exit(0)
 
 checks = {

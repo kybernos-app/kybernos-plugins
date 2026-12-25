@@ -115,6 +115,8 @@
 .kbv-item{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:0;border-radius:9px;background:transparent;font:inherit;font-size:13px;text-align:left;color:var(--dsw-alias-label-primary);cursor:pointer}
 .kbv-item:hover{background:var(--dsw-alias-bg-layer-1)}
 .kbv-item .kbv-lab{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* The two microphone sources say what each one does (R23-39). */
+.kbv-src .kbv-lab{white-space:normal}.kbv-src .kbv-lab small{display:block;margin-top:2px;font-size:12px;line-height:1.35;color:var(--dsw-alias-label-secondary)}
 .kbv-item.on{background:var(--dsw-alias-bg-layer-1)}
 .kbv-item.on svg{color:var(--dsw-alias-brand-primary)}
 .kbv-empty{padding:8px 10px;font-size:12.5px;color:var(--dsw-alias-label-secondary)}
@@ -251,12 +253,12 @@
           type: 'button', className: 'kbv-item' + (kbvSrc.value === 'kybernos' ? ' on' : ''),
           'data-voix': 'kybernos', 'aria-pressed': String(kbvSrc.value === 'kybernos'),
           onClick: () => { kbvSrcSet('kybernos') },
-        }, h('span', { className: 'kbv-lab' }, 'Kybernos'), (kbvSrc.value === 'kybernos' ? Icon('check', 15) : null)),
+        }, h('span', { className: 'kbv-lab' }, kbe('Kybernos microphone', 'Micro Kybernos'), h('small', null, kbe('Dictation with the voice model you chose, and voice messages.', 'Dictée avec le modèle de voix choisi, et messages vocaux.'))), (kbvSrc.value === 'kybernos' ? Icon('check', 15) : null)),
         h('button', {
           type: 'button', className: 'kbv-item' + (kbvSrc.value === 'native' ? ' on' : ''),
           'data-voix': 'native', 'aria-pressed': String(kbvSrc.value === 'native'),
           onClick: () => { kbvSrcSet('native') },
-        }, h('span', { className: 'kbv-lab' }, kbe('Kybernos native')), (kbvSrc.value === 'native' ? Icon('check', 15) : null)))
+        }, h('span', { className: 'kbv-lab' }, kbe('Simple dictation', 'Dictée simple'), h('small', null, kbe('The basic dictation button only, without voice messages.', 'Le bouton de dictée de base seulement, sans message vocal.'))), (kbvSrc.value === 'native' ? Icon('check', 15) : null)))
     }
 
     // ── La pastille de SOURCE (mode natif seulement)
@@ -275,14 +277,14 @@
       // Repli : si le réglage cesse de dire « native », c'est la barre qui
       // reprend la main — la pastille disparaît d'elle-même.
       if (kbvSrc.known !== true || kbvSrc.value !== 'native') return null
-      const titre = kbe('Composer microphone') + kbfSep() + kbe('Kybernos native')
+      const titre = kbe('Composer microphone') + kbfSep() + kbe('Simple dictation', 'Dictée simple')
       const basculer = () => setOpen((o) => o === false)
       return h('div', { className: 'kbv-chip', 'data-kbr': 'voice-source-chip', ref: wrapRef },
         h('div', { className: 'kbv-group' },
           h('button', {
             type: 'button', className: 'kbv-btn kbv-chip-btn', title: titre, 'aria-label': titre,
             'data-kbr': 'voice-source', onClick: basculer
-          }, Icon('mic', 14), h('span', { className: 'kbv-chip-lab' }, kbe('Kybernos native'))),
+          }, Icon('mic', 14), h('span', { className: 'kbv-chip-lab' }, kbe('Simple dictation', 'Dictée simple'))),
           h('button', {
             type: 'button', className: 'kbv-btn kbv-caret', title: titre, 'aria-label': titre,
             'data-kbr': 'voice-source-caret', onClick: basculer

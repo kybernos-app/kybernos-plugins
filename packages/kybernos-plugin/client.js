@@ -1788,7 +1788,6 @@ const KB_FR_EN = {
   'temps ×': 'time ×',
   'Ouvrir dans la barre latérale droite': 'Open in the right sidebar',
   'Micro du composer': 'Composer microphone',
-  'Natif Kybernos': 'Kybernos native',
   // ── Onglet « Quality Score » (pose kbf du 25/09, après rendu de la main) ──
   'Taux USD → EUR': 'USD → EUR rate',
   'Bonne réponse': 'Good answer',
@@ -9330,9 +9329,8 @@ return {
       try {
         if (uiWorkspaceSvc === null || uiWorkspaceSvc === undefined) return null
         const wlist = (uiWorkspaceSvc.workspaces !== undefined && uiWorkspaceSvc.workspaces !== null && uiWorkspaceSvc.workspaces.list !== undefined) ? uiWorkspaceSvc.workspaces.list.getSnapshot() : null
-        const slist = (uiWorkspaceSvc.sessions !== undefined && uiWorkspaceSvc.sessions !== null && uiWorkspaceSvc.sessions.list !== undefined) ? uiWorkspaceSvc.sessions.list.getSnapshot() : null
         const items = (wlist !== null && wlist !== undefined && Array.isArray(wlist.items) === true) ? wlist.items : []
-        const curSid = (slist !== null && slist !== undefined && typeof slist.current === 'string' && slist.current !== '') ? slist.current : null
+        const curSid = kbCurrentSessionId()
         if (curSid === null) return null
         const holder = items.find((it) => it !== null && typeof it === 'object' && typeof it.workspaceId === 'string' && it.workspaceId !== '' && Array.isArray(it.sessionIds) === true && it.sessionIds.indexOf(curSid) >= 0)
         return (holder !== undefined && holder !== null && typeof holder.workspaceId === 'string' && kbIsRunsWorkspace(holder) !== true) ? holder.workspaceId : null
@@ -9372,6 +9370,32 @@ return {
       }
       try { uiWorkspaceSvc.startSession(); return true } catch (e) { return false }
     }
+    // At its start the engine opens an empty chat in the folder used last, and an automation that has just run makes that the runs' own folder: the empty chat moves, once, to the
+    // person's last folder (R23-34). Never a chat that holds something, never after the start: a folder the person picks stays picked.
+    ctx.effect(() => {
+      let left = 480
+      const look = () => {
+        left -= 1
+        try {
+          const lists = uiWorkspaceSvc
+          const items = lists?.workspaces?.list?.getSnapshot()?.items
+          // Only the chat the engine has really opened: before that, kbCurrentSessionId() falls back to the latest known one, which would end the wait too early.
+          const sid = lists?.mainReference?.sessionId ?? lists?.selection?.getSnapshot?.()?.sessionId
+          if (Array.isArray(items) && typeof sid === 'string' && sid !== '') {
+            const at = items.find((it) => Array.isArray(it?.sessionIds) && it.sessionIds.includes(sid))
+            if (at !== undefined) {
+              if (kbIsRunsWorkspace(at) !== true || items.every(kbIsRunsWorkspace)) { stop(); return }
+              const box = document.querySelector('[data-phase="hero"] [contenteditable="true"]')
+              if (box !== null) { stop(); if (box.textContent.trim() === '') kbShellStartSession(); return }
+            }
+          }
+        } catch (e) { /* the engine's own choice stays */ }
+        if (left <= 0) stop()
+      }
+      const timer = setInterval(look, 250)
+      const stop = () => clearInterval(timer)
+      return stop
+    }, 'kybers: the first empty chat is not in the folder of the automations')
     // Attend que le composer d'une session tout juste ouverte soit monté avant
     // d'y déposer le texte (kbPrefillDraft vise le store de conversation : il
     // n'existe pas avant que le shell ait monté la session).
@@ -17297,15 +17321,16 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       } catch (e) { return null }
     }
     // Static vector artwork, never taken from pins or user input.
+    // A name is a pair [en, fr], read when the page is drawn: resolved here it kept the language of the start, English most of the time (R23-25).
     const kbLauncherCards = [
       [17, "Documents", 4, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path fill=\"#ffb132\" d=\"M5 18q0-7 7-7h17l8 9h23q7 0 7 7v26q0 8-8 8H12q-7 0-7-8Z\"></path><path fill=\"#ff861a\" d=\"M11 31h55l-5 24q-1 6-7 6H11q-5 0-5-7Z\"></path><path fill=\"#ffcb52\" d=\"M12 30h53L9 57Z\"></path></svg>"],
       [9, "Creative Studio", 4, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><rect x=\"9\" y=\"10\" width=\"44\" height=\"48\" rx=\"11\" transform=\"rotate(-12 31 34)\" fill=\"#fb6caa\"></rect><rect x=\"19\" y=\"14\" width=\"44\" height=\"48\" rx=\"11\" transform=\"rotate(10 41 38)\" fill=\"#8862f7\"></rect><path d=\"M22 18Q25 11 35 13L50 16 56 41Q58 51 49 53L20 58Q15 57 16 48Z\" fill=\"#6632cc\"></path><path d=\"M31 25q0-3 3-1l16 10q3 2 0 4L34 48q-3 2-3-1Z\" fill=\"white\"></path></svg>"],
-      [18, kbe('Creations', 'Créations'), 4, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path fill=\"#9555ee\" d=\"M36 3l29 16v34L36 69 7 53V19Z\"></path><path fill=\"#6444cd\" d=\"M36 36l29-17v34L36 69Z\"></path><path fill=\"#ca89fa\" d=\"M7 19L36 3l29 16-29 17Z\"></path><path fill=\"#fff\" d=\"M33 8l4 9 10 3-10 4-4 9-4-9-9-4 9-3Z\"></path></svg>"],
+      [18, ['Creations', 'Créations'], 4, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path fill=\"#9555ee\" d=\"M36 3l29 16v34L36 69 7 53V19Z\"></path><path fill=\"#6444cd\" d=\"M36 36l29-17v34L36 69Z\"></path><path fill=\"#ca89fa\" d=\"M7 19L36 3l29 16-29 17Z\"></path><path fill=\"#fff\" d=\"M33 8l4 9 10 3-10 4-4 9-4-9-9-4 9-3Z\"></path></svg>"],
       [4, "CRM", 3, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><circle cx=\"47\" cy=\"22\" r=\"11\" fill=\"#ffb43c\"></circle><rect x=\"30\" y=\"36\" width=\"34\" height=\"23\" rx=\"11.5\" fill=\"#ff7641\"></rect><circle cx=\"24\" cy=\"24\" r=\"13\" fill=\"#f84776\"></circle><path d=\"M5 56a19 19 0 0 1 38 0v5H12a7 7 0 0 1-7-5\" fill=\"#dc317d\"></path><path d=\"M37 38a19 19 0 0 1 6 14v7h-3a12 12 0 0 1-3-21\" fill=\"#a32474\"></path></svg>"],
       [7, "Growth Marketing", 3, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path d=\"M6 57V38L27 17v19L6 57\" fill=\"#39dace\"></path><path d=\"M6 57h22l22-22H28\" fill=\"#079788\"></path><path d=\"M24 59L55 28\" stroke=\"#19be92\" stroke-width=\"14\" stroke-linecap=\"round\"></path><path d=\"M32 10h31v31Z\" fill=\"#12bc93\"></path><path d=\"M42 20l10 10-12 12-10-10\" fill=\"#007b72\"></path></svg>"],
-      [12, kbe('AI Agent Teams', 'Équipes d’agents IA'), 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><circle cx=\"17\" cy=\"45\" r=\"10\" fill=\"#0bc6ab\"></circle><rect x=\"3\" y=\"56\" width=\"28\" height=\"10\" rx=\"5\" fill=\"#0bc6ab\"></rect><circle cx=\"55\" cy=\"45\" r=\"10\" fill=\"#3869ef\"></circle><rect x=\"41\" y=\"56\" width=\"28\" height=\"10\" rx=\"5\" fill=\"#3869ef\"></rect><circle cx=\"36\" cy=\"19\" r=\"10\" fill=\"#9042ab\"></circle><rect x=\"22\" y=\"30\" width=\"28\" height=\"10\" rx=\"5\" fill=\"#9042ab\"></rect><path fill=\"#ffb132\" d=\"M56 3l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z\"></path></svg>"],
-      [13, kbe('Automations', 'Automatisations'), 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><rect x=\"6\" y=\"12\" width=\"41\" height=\"17\" rx=\"8\" fill=\"#3869ef\"></rect><rect x=\"25\" y=\"43\" width=\"41\" height=\"17\" rx=\"8\" fill=\"#0bc6ab\"></rect><path fill=\"#ffb132\" d=\"M40 4L15 41h17L28 68l29-39H39Z\"></path><path fill=\"#f68132\" d=\"M32 41l25-12H32Z\"></path></svg>"],
-      [14, kbe('Skills', 'Compétences'), 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path fill=\"#9042ab\" d=\"M36 3l10 19 21 5-15 16 3 23-19-10-20 10 4-23L4 27l22-5Z\"></path><path fill=\"#fc6180\" d=\"M4 27l32 9 31-9-21-5L36 3 26 22Z\"></path><path fill=\"#ffb132\" d=\"M36 36l19 30-3-23 15-16Z\"></path></svg>"],
+      [12, ['AI Agent Teams', 'Équipes d’agents IA'], 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><circle cx=\"17\" cy=\"45\" r=\"10\" fill=\"#0bc6ab\"></circle><rect x=\"3\" y=\"56\" width=\"28\" height=\"10\" rx=\"5\" fill=\"#0bc6ab\"></rect><circle cx=\"55\" cy=\"45\" r=\"10\" fill=\"#3869ef\"></circle><rect x=\"41\" y=\"56\" width=\"28\" height=\"10\" rx=\"5\" fill=\"#3869ef\"></rect><circle cx=\"36\" cy=\"19\" r=\"10\" fill=\"#9042ab\"></circle><rect x=\"22\" y=\"30\" width=\"28\" height=\"10\" rx=\"5\" fill=\"#9042ab\"></rect><path fill=\"#ffb132\" d=\"M56 3l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z\"></path></svg>"],
+      [13, ['Automations', 'Automatisations'], 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><rect x=\"6\" y=\"12\" width=\"41\" height=\"17\" rx=\"8\" fill=\"#3869ef\"></rect><rect x=\"25\" y=\"43\" width=\"41\" height=\"17\" rx=\"8\" fill=\"#0bc6ab\"></rect><path fill=\"#ffb132\" d=\"M40 4L15 41h17L28 68l29-39H39Z\"></path><path fill=\"#f68132\" d=\"M32 41l25-12H32Z\"></path></svg>"],
+      [14, ['Skills', 'Compétences'], 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path fill=\"#9042ab\" d=\"M36 3l10 19 21 5-15 16 3 23-19-10-20 10 4-23L4 27l22-5Z\"></path><path fill=\"#fc6180\" d=\"M4 27l32 9 31-9-21-5L36 3 26 22Z\"></path><path fill=\"#ffb132\" d=\"M36 36l19 30-3-23 15-16Z\"></path></svg>"],
       [15, 'Apps', 6, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><g transform=\"rotate(45 36 36)\"><rect x=\"18\" y=\"5\" width=\"36\" height=\"28\" rx=\"13\" fill=\"#3869ef\"></rect><rect x=\"18\" y=\"39\" width=\"36\" height=\"28\" rx=\"13\" fill=\"#0bc6ab\"></rect><rect x=\"26\" y=\"27\" width=\"6\" height=\"18\" rx=\"3\" fill=\"#263aa6\"></rect><rect x=\"40\" y=\"27\" width=\"6\" height=\"18\" rx=\"3\" fill=\"#263aa6\"></rect></g></svg>"],
       [16, "App Studio", 6, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><rect x=\"6\" y=\"8\" width=\"60\" height=\"56\" rx=\"8\" fill=\"#9042ab\"></rect><rect x=\"6\" y=\"8\" width=\"60\" height=\"15\" rx=\"6\" fill=\"#fc6180\"></rect><circle cx=\"15\" cy=\"15\" r=\"2\" fill=\"#fff\"></circle><circle cx=\"22\" cy=\"15\" r=\"2\" fill=\"#fff\"></circle><rect x=\"14\" y=\"29\" width=\"15\" height=\"28\" rx=\"3\" fill=\"#fff\"></rect><rect x=\"35\" y=\"29\" width=\"23\" height=\"11\" rx=\"3\" fill=\"#ffb132\"></rect><rect x=\"35\" y=\"46\" width=\"23\" height=\"11\" rx=\"3\" fill=\"#0bc6ab\"></rect></svg>"]
     ]
@@ -17450,9 +17475,10 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       }
       // The plugins' tiles come right after the CRM.
       const at = kbLauncherCards.findIndex(([i]) => i === 4) + 1
-      const all = kbLauncherCards.slice(0, at).concat(tiles.map((t) => [t.id, kbe(t.label.en, t.label.fr), t.group, kbLauncherArt[t.art]]), kbLauncherCards.slice(at))
+      const core = kbLauncherCards.map(([i, name, ...rest]) => [i, Array.isArray(name) ? kbe(name[0], name[1]) : name, ...rest])
+      const all = core.slice(0, at).concat(tiles.map((t) => [t.id, kbe(t.label.en, t.label.fr), t.group, kbLauncherArt[t.art]]), core.slice(at))
       const cards = all.filter(([i,,group]) => tag === 0 || (tag === 1 ? fav.includes(i) : group === tag))
-      const item = kbLauncherCards.find(([i]) => i === detail)
+      const item = core.find(([i]) => i === detail)
       const chat = typeof window.__KB_OPEN__?.chat === 'function' ? (text) => window.__KB_OPEN__.chat(text) : null
       // The modules that are not built yet: mock-ups to click through, apart from what works (launcher/demos.js).
       const demos = home === 'ready' ? kbHome.DEMOS : []
@@ -28505,10 +28531,11 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const loadErrPair = React.useState(null)
       const loadErr = loadErrPair[0]
       const setLoadErr = loadErrPair[1]
-      // What the journal of the newest run of each automation says: a run that started and then failed is « ok » in the history, and never on this page.
+      // What the journals of the runs drawn in the list say, the newest of each automation first: a run that started and then failed is « ok » in the history, and never on this page.
       const listSumPair = React.useState(() => { const o = {}; kbRunsCache.forEach((v, k) => { o[k] = v }); return o })
       const listSums = listSumPair[0]
-      const listRunIds = (Array.isArray(tasks) ? tasks : []).map((t) => { const r = kbRunsOf(t !== null && typeof t === 'object' ? t.history : null)[0]; return r !== undefined ? r.sessionId : null }).filter((x) => x !== null)
+      const listRuns = (Array.isArray(tasks) ? tasks : []).map((t) => kbRunsOf(t !== null && typeof t === 'object' ? t.history : null).slice(0, 10))
+      const listRunIds = Array.from({ length: 10 }, (x, i) => listRuns.map((r) => (r[i] !== undefined ? r[i].sessionId : null))).flat().filter((x) => x !== null)
       React.useEffect(() => kbRunsRead(listRunIds, (add) => listSumPair[1]((prev) => Object.assign({}, prev, add))), [listRunIds.join(',')])
       // The computer's load, for the banner: an automation held back by the cap is not a stopped scheduler.
       const machineLoadPair = React.useState(null)
@@ -37928,6 +37955,8 @@ body[data-ds-dark-theme] [data-phase="hero"]:has([data-kb="newchat"]){background
 .kbv-item{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:0;border-radius:9px;background:transparent;font:inherit;font-size:13px;text-align:left;color:var(--dsw-alias-label-primary);cursor:pointer}
 .kbv-item:hover{background:var(--dsw-alias-bg-layer-1)}
 .kbv-item .kbv-lab{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* The two microphone sources say what each one does (R23-39). */
+.kbv-src .kbv-lab{white-space:normal}.kbv-src .kbv-lab small{display:block;margin-top:2px;font-size:12px;line-height:1.35;color:var(--dsw-alias-label-secondary)}
 .kbv-item.on{background:var(--dsw-alias-bg-layer-1)}
 .kbv-item.on svg{color:var(--dsw-alias-brand-primary)}
 .kbv-empty{padding:8px 10px;font-size:12.5px;color:var(--dsw-alias-label-secondary)}
@@ -38064,12 +38093,12 @@ body[data-ds-dark-theme] [data-phase="hero"]:has([data-kb="newchat"]){background
           type: 'button', className: 'kbv-item' + (kbvSrc.value === 'kybernos' ? ' on' : ''),
           'data-voix': 'kybernos', 'aria-pressed': String(kbvSrc.value === 'kybernos'),
           onClick: () => { kbvSrcSet('kybernos') },
-        }, h('span', { className: 'kbv-lab' }, 'Kybernos'), (kbvSrc.value === 'kybernos' ? Icon('check', 15) : null)),
+        }, h('span', { className: 'kbv-lab' }, kbe('Kybernos microphone', 'Micro Kybernos'), h('small', null, kbe('Dictation with the voice model you chose, and voice messages.', 'Dictée avec le modèle de voix choisi, et messages vocaux.'))), (kbvSrc.value === 'kybernos' ? Icon('check', 15) : null)),
         h('button', {
           type: 'button', className: 'kbv-item' + (kbvSrc.value === 'native' ? ' on' : ''),
           'data-voix': 'native', 'aria-pressed': String(kbvSrc.value === 'native'),
           onClick: () => { kbvSrcSet('native') },
-        }, h('span', { className: 'kbv-lab' }, kbe('Kybernos native')), (kbvSrc.value === 'native' ? Icon('check', 15) : null)))
+        }, h('span', { className: 'kbv-lab' }, kbe('Simple dictation', 'Dictée simple'), h('small', null, kbe('The basic dictation button only, without voice messages.', 'Le bouton de dictée de base seulement, sans message vocal.'))), (kbvSrc.value === 'native' ? Icon('check', 15) : null)))
     }
 
     // ── La pastille de SOURCE (mode natif seulement)
@@ -38088,14 +38117,14 @@ body[data-ds-dark-theme] [data-phase="hero"]:has([data-kb="newchat"]){background
       // Repli : si le réglage cesse de dire « native », c'est la barre qui
       // reprend la main — la pastille disparaît d'elle-même.
       if (kbvSrc.known !== true || kbvSrc.value !== 'native') return null
-      const titre = kbe('Composer microphone') + kbfSep() + kbe('Kybernos native')
+      const titre = kbe('Composer microphone') + kbfSep() + kbe('Simple dictation', 'Dictée simple')
       const basculer = () => setOpen((o) => o === false)
       return h('div', { className: 'kbv-chip', 'data-kbr': 'voice-source-chip', ref: wrapRef },
         h('div', { className: 'kbv-group' },
           h('button', {
             type: 'button', className: 'kbv-btn kbv-chip-btn', title: titre, 'aria-label': titre,
             'data-kbr': 'voice-source', onClick: basculer
-          }, Icon('mic', 14), h('span', { className: 'kbv-chip-lab' }, kbe('Kybernos native'))),
+          }, Icon('mic', 14), h('span', { className: 'kbv-chip-lab' }, kbe('Simple dictation', 'Dictée simple'))),
           h('button', {
             type: 'button', className: 'kbv-btn kbv-caret', title: titre, 'aria-label': titre,
             'data-kbr': 'voice-source-caret', onClick: basculer
