@@ -698,6 +698,62 @@
     }
     ctx.effect(() => slots.inject('conversation.input.dock', () => slots.register(
       { name: 'conversation.input.dock', id: 'kybernos-model-down', order: 21 }, KbModelDown)), 'kybernos: “the model is not answering” card')
+    // Local echo is not a receipt. Only the current open human turn can confirm admission.
+    const kbReceiptPhase = (nodes, pending, running) => {
+      const waiting = pending ? (running ? 'preparing' : 'sending') : ''
+      if (!running || !Array.isArray(nodes)) return waiting
+      let phase = 'received'
+      for (let i = nodes.length - 1; i >= 0; i--) {
+        const node = nodes[i]
+        const turn = node?.location?.turn
+        if (!turn) continue
+        if (turn.status !== 'open') break
+        if (node.kind === 'assistant-step' && node.data?.blocks?.some(b => b?.kind === 'text' && b.text?.trim())) return 'text'
+        if (node.kind === 'compaction' && node.data?.status === 'running') return 'compacting'
+        if (node.kind === 'assistant-step') phase = 'working'
+        if (node.kind === 'user') {
+          const source = node.data?.source
+          return source?.kind === 'user' && (!pending || source.rpcId === pending) ? phase : waiting
+        }
+      }
+      return waiting
+    }
+    const KbReceipt = ({ useSession, useChat }) => {
+      const pending = useSession(s => s.pendingSubmissions?.findLast(x => x.placement === 'transcript')?.requestId)
+      const running = useSession(s => s.running)
+      const phase = useChat(c => kbReceiptPhase(c.nodes?.valuesCache, pending, running))
+      const clock = React.useRef(null)
+      React.useEffect(() => {
+        try {
+          if (pending && clock.current?.id !== pending) clock.current = { id: pending, start: performance.now() }
+          const sample = clock.current
+          if (!sample) return
+          if (!pending && !running) { clock.current = null; return }
+          if (phase && phase !== 'sending' && phase !== 'preparing') {
+            const measure = name => {
+              performance.clearMeasures(name)
+              performance.measure(name, { start: sample.start })
+            }
+            if (!sample.received) { sample.received = true; measure('kaby:submit-to-host-echo') }
+            if (phase === 'text') { clock.current = null; measure('kaby:submit-to-first-text') }
+          }
+        } catch { clock.current = null }
+      }, [pending, running, phase])
+      if (!phase || phase === 'text') return null
+      const fr = kbNmLang() === 'fr'
+      const label = phase === 'sending' ? (fr ? 'Envoi en cours…' : 'Sending…')
+        : phase === 'preparing' ? (fr ? 'Préparation du chat…' : 'Preparing chat…')
+        : phase === 'compacting' ? (fr ? 'Résumé de la conversation en cours…' : 'Summarizing conversation…')
+        : phase === 'working' ? (fr ? 'Kaby travaille sur ta demande…' : 'Kaby is working on your request…')
+        : (fr ? 'Message reçu par Kaby' : 'Kaby received your message')
+      return h('div', { role: 'status', 'data-kb': 'turn-receipt', 'data-phase': phase,
+        style: { margin: '0 auto 6px', paddingInline: 12, fontSize: 13, lineHeight: 1.5, color: 'var(--dsw-alias-label-secondary)' } }, label)
+    }
+    try {
+      ctx.effect(() => slots.inject('conversation.input.dock', () => slots.register(
+        { name: 'conversation.input.dock', id: 'kybernos-turn-receipt', order: 20 },
+        p => typeof p?.useSession === 'function' && typeof p.useChat === 'function' ? h(KbReceipt, { ...p, key: p.sessionId }) : null)), 'kybernos: turn receipt')
+    } catch { /* Older clients keep their native local echo. */ }
     ctx.effect(() => styles.insert([
       '.kbnm{position:relative;width:calc(100% - 32px);max-width:748px;margin:0 auto 10px;padding:14px 16px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-2);display:flex;flex-direction:column;gap:8px}',
       '.kbnm-t{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary);padding-inline-end:24px}',
