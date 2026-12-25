@@ -34,7 +34,7 @@ const SAFE_READ_TOOLS = new Set([
   'site_list', 'schedule_list', 'ask_user_question', 'job_list',
   'job_output', 'job_kill', 'get_goal', 'update_goal', 'create_goal',
   'skill', 'subagent', 'subagent_fork', 'list_subagent_models', 'list_agents',
-  'send_message', 'wait_agent', 'interrupt_agent',
+  'send_message', 'wait_agent', 'interrupt_agent', 'team_react', 'team_break',
   'team_task_create', 'team_task_get', 'team_task_list', 'team_task_update',
   'todo_write', 'kaby_journal', 'kaby_knowledge', 'kaby_account',
   'computer_list', 'computer_read', 'shop_list', 'shop_terms',

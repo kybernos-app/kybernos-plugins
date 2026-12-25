@@ -14,7 +14,7 @@ const groups = [
     'kybernos-pulse', 'kybernos-reactions', 'kybernos-registry', 'kybernos-remote-computers',
     'kybernos-search', 'kybernos-servers', 'kybernos-session-msg', 'kybernos-sessions',
     'kybernos-skills', 'kybernos-slash', 'kybernos-slides', 'kybernos-studio',
-    'kybernos-vault', 'kybernos-webapp-creator', 'kybernos-websearch', 'kybernos-workers'],
+    'kybernos-team-chat', 'kybernos-vault', 'kybernos-webapp-creator', 'kybernos-websearch', 'kybernos-workers'],
   ['route-auth.mjs', 'kybernos-plugin',
     'kybernos-auto', 'kybernos-call', 'kybernos-cloud', 'kybernos-hub',
     'kybernos-pulse'],

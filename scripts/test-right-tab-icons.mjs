@@ -22,7 +22,7 @@ const check = (name, ok, detail) => {
 
 // the tabs (nine until Bricks became a skill, 2026-12-07): [plugin, file that carries the block, the file the browser loads (listed when it is built from the first one)]
 const TABS = [
-  ['kybernos-summary', 'client.js'], ['dsh-db-viewer', 'src/plugin.js', 'client/client.js'],
+  ['kybernos-summary', 'client.js'], ['kybernos-team-chat', 'client.js'], ['dsh-db-viewer', 'src/plugin.js', 'client/client.js'],
   ['kybernos-slides', 'src/plugin.js', 'client.js'], ['kybernos-modeleur', 'client.js'], ['kybernos-motion', 'src/plugin.js', 'client.js'],
   ['kybernos-dashboards', 'src/plugin.js', 'client.js'], ['kybernos-kyber', 'client.js'], ['kybernos-plugin', 'client.js'],
 ]

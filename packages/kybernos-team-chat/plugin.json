@@ -1,0 +1,47 @@
+{
+  "contract": 1,
+  "id": "kybernos/team-chat",
+  "kind": "code",
+  "version": "0.1.0",
+  "name": {
+    "en": "Team chat",
+    "fr": "Team chat"
+  },
+  "description": {
+    "en": "A tab where the agents of a team talk to each other like colleagues: short messages, reactions, the documents that matter. You read, they write.",
+    "fr": "Un onglet où les agents d’une équipe se parlent comme des collègues : messages courts, réactions, documents importants. Tu lis, ils écrivent."
+  },
+  "icon": "teamtalk",
+  "family": "teams",
+  "author": {
+    "id": "kybernos",
+    "name": "Kybernos"
+  },
+  "license": "Apache-2.0",
+  "pricing": "free",
+  "package": "@local/kybernos-team-chat",
+  "entry": {
+    "host": "index.js",
+    "client": "client.js"
+  },
+  "requires": {
+    "kybernos": ">=0.1.0"
+  },
+  "help": "help.json",
+  "permissions": [
+    "ui.slot:sidebar.right.pane.tab",
+    "host.routes:/kybernos-team-chat:read",
+    "agent.tools",
+    "agent.prompt",
+    "sessions.read"
+  ],
+  "claims": {
+    "routePrefixes": [
+      "/kybernos-team-chat"
+    ]
+  },
+  "suite": {
+    "default": "off",
+    "stage": "beta"
+  }
+}

@@ -138,6 +138,7 @@ export const FICHIERS_CHAUDS = [
   'packages/kybernos-changes/client.js',
   'packages/kybernos-call/client.js',
   'packages/kybernos-reactions/client.js',
+  'packages/kybernos-team-chat/client.js',
   'packages/kybernos-websearch/client.js',
   'packages/kybernos-usage/client.js',
   'packages/kybernos-multi-device/client.js',
