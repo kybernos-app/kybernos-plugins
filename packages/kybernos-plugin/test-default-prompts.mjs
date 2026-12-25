@@ -13,6 +13,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { runInNewContext } from 'node:vm'
 import { ORCHESTRATION_PROMPT, UI_DELIVERY_PROMPT } from './default-prompts.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -36,7 +37,15 @@ ok('the texts are plain, non-empty strings (no preference lookup)')
 // The registration itself: the exact object, so a silent change of name, order or interpolation is caught.
 const index = readFileSync(join(here, 'index.js'), 'utf8')
 assert.match(index, /import \{ ORCHESTRATION_PROMPT, UI_DELIVERY_PROMPT \} from '\.\/default-prompts\.mjs'/)
-assert.match(index, /scope\.systemPrompt\.context\(\{ name: 'kybernos:orchestration', order: 141, interpolate: false, text: \(\) => ORCHESTRATION_PROMPT \}\)/)
+const registration = index.split('\n').find(line => line.includes("scope.systemPrompt.context({ name: 'kybernos:orchestration'"))
+const rule = runInNewContext(registration, {
+  scope: { systemPrompt: { context: value => value } },
+  kbIsChildSession: agent => agent?.child === true, ORCHESTRATION_PROMPT,
+})
+assert.equal(rule.order, 141)
+assert.equal(rule.interpolate, false)
+assert.equal(rule.text({ agent: {} }), ORCHESTRATION_PROMPT)
+assert.equal(rule.text({ agent: { child: true } }), '', 'workers are not instructed to delegate again')
 assert.match(index, /scope\.systemPrompt\.context\(\{ name: 'kybernos:ui-delivery-check', order: 142, interpolate: false, text: \(\) => UI_DELIVERY_PROMPT \}\)/)
 ok('index.js registers both blocks (orders 141 and 142, interpolate false, with their texts)')
 

@@ -12145,11 +12145,10 @@ function boot(ctx) {
           scope.systemPrompt.context({ name: 'kybernos:field-guidance', order: 140, interpolate: false, text: (context) => { try { return kbIsChildSession(context?.agent) ? '' : guidanceBlock.text() } catch (e) { return '' } } })
         } catch (e) { console.warn('[kybernos] field guidance not injected: ' + String(e && e.message ? e.message : e)) }
       })
-      // The orchestration protocol is FIXED for every chat (decision of 2026-12-15), not a preference: one subject per short message,
-      // one thread (subagent, Agent Team, workflow) per subject, and Kaby relays its workers' questions instead of doing everything here.
+      // Only a human-facing lead orchestrates. Workers must not recursively delegate or read private profile text.
       ctx.inject(['systemPrompt'], (scope) => {
         try {
-          scope.systemPrompt.context({ name: 'kybernos:orchestration', order: 141, interpolate: false, text: () => ORCHESTRATION_PROMPT })
+          scope.systemPrompt.context({ name: 'kybernos:orchestration', order: 141, interpolate: false, text: context => kbIsChildSession(context?.agent) ? '' : ORCHESTRATION_PROMPT })
         } catch (e) { console.warn('[kybernos] orchestration prompt not injected: ' + String(e && e.message ? e.message : e)) }
       })
       // The UI delivery check is FIXED too (addendum of 2026-12-15): a surface is looked at (vision, UX, narrow widths, dark theme)
