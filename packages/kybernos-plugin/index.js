@@ -59,6 +59,7 @@ import { defaultState as onboardingDefault, publicView as onboardingView, comple
 import { proposeView } from './project-view.mjs'
 import { suggest as onboardingSuggest, suggestInput as onboardingSuggestInput, fieldGuidance as onboardingFieldGuidance } from './onboarding-assist.mjs'
 import { ORCHESTRATION_PROMPT, UI_DELIVERY_PROMPT } from './default-prompts.mjs'
+import { mountTurnDiscipline } from './turn-discipline.mjs'
 import { lookup as onboardingLookup, lookupInput as onboardingLookupInput, makePageReader as onboardingPageReader } from './onboarding-lookup.mjs'
 import { isSuggested as autoIsSuggested, suggestedTask as autoSuggestedTask, acceptedTask as autoAcceptedTask, refusalFor as autoSuggestRefusal, HOME_ID_RE as AUTO_HOME_ID_RE, runFrame as autoRunFrame } from './automation-suggest.mjs'
 import { learnTask as autoLearnTask, isLearnName as autoIsLearnName, LEARN_ID as AUTO_LEARN_ID } from './learn-business.mjs'
@@ -12140,6 +12141,9 @@ function boot(ctx) {
       } }), 'kybernos: route onboarding lookup')
       // The working instruction of the person's field rides the system prompt of every chat, once the first run is finished.
       const guidanceBlock = onboardingFieldGuidance({ file: () => joinPath(String(dshHomeSync()), 'kybernos/onboarding.json'), packs: () => domainPacks().packs })
+      try {
+        mountTurnDiscipline(ctx, { isChild: kbIsChildSession, guidance: () => guidanceBlock.text() })
+      } catch (e) { console.warn('[kybernos] turn checks unavailable: ' + errText(e)) }
       ctx.inject(['systemPrompt'], (scope) => {
         try {
           scope.systemPrompt.context({ name: 'kybernos:field-guidance', order: 140, interpolate: false, text: (context) => { try { return kbIsChildSession(context?.agent) ? '' : guidanceBlock.text() } catch (e) { return '' } } })
