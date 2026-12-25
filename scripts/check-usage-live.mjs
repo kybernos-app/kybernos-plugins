@@ -87,20 +87,22 @@ try {
   check('the Usage entry is in the Settings menu and opens', went === true)
   const pageUp = await poll(() => val(pageSel), 10000)
   check('the page mounts', pageUp === true)
-  // The ledger is read from the host once the page is up: wait for the three seeded rows, then for the plan block to have its sentence.
-  const rowsSel = `document.querySelectorAll('[data-kb="kybernos-usage-list"] .kbus-row').length`
-  await poll(async () => (await val(rowsSel)) >= 3, 15000)
+  // A control is pressed once it is there, and what it draws is awaited (the list is redrawn after a request to the host).
+  const pressAct = async (act) => { await poll(() => clickAct(act), 8000) }
   // The plan block depends on the instance: signed out it asks to sign in; signed in to an account it is the plan card (its name, its limits). Either one must be there and must not break.
   await poll(() => val(`/Connectez un compte|Sign in to a Kybernos account/.test((document.querySelector('[data-kb="kybernos-usage-page"]') || { innerText: '' }).innerText) || !!document.querySelector('[data-kb="kybernos-usage-plan"]')`), 10000)
   const text = await val(`(document.querySelector('[data-kb="kybernos-usage-page"]') || { innerText: '' }).innerText`)
   const planCardText = await val(`(document.querySelector('[data-kb="kybernos-usage-plan"]') || { innerText: null }).innerText`)
   if (planCardText === null) check('the plan block says so when no account is signed in (and does not break)', /Connectez un compte|Sign in to a Kybernos account/.test(text), text.slice(0, 300))
   else check('the plan block is the plan card when an account is signed in: a title, no request to sign in', /\S/.test(planCardText) && !/Connectez un compte|Sign in to a Kybernos account/.test(planCardText), planCardText.slice(0, 300))
+  // The person's own keys are the second tab: the ledger is read from the host once the page is up.
+  await pressAct('tab-own')
+  const rowsSel = `document.querySelectorAll('[data-kb="kybernos-usage-list"] .kbus-row').length`
+  await poll(async () => (await val(rowsSel)) >= 2, 15000)
   const rows = await val(rowsSel)
-  check('the by-model list has the three seeded models', rows >= 3, rows)
+  check('the by-model list has the two seeded models of the person, not the plan model', rows >= 2, rows)
   const listOf = () => val(`(document.querySelector('[data-kb="kybernos-usage-list"]') || { innerText: '' }).innerText`)
   let listText = await listOf()
-  check('the plan model is shown as being on the plan, never priced', /via le plan|on the plan/.test(listText), listText)
   check('the local model is shown as free', /gratuit|free/i.test(listText), listText)
   // The amount follows the interface language the way the client does (kybernos-usage fmtMoney): « 0,04 $ » in French (and in the
   // pseudo-language of the language checks), « $0.04 » otherwise; below one cent it is « <0,01 $ » / « <$0.01 ».
@@ -112,19 +114,21 @@ try {
   check(priced ? 'the priced model shows an amount (' + (frenchAmounts ? '1,23 $' : '$1.23') + ' for the interface language ' + uiLang + ')' : 'the model without a price says so', priced ? amountPattern.test(listText) : /prix inconnu|price unknown/.test(listText), listText)
   await shot('usage-page')
 
-  // A control is pressed once it is there, and what it draws is awaited (the list is redrawn after a request to the host).
-  const pressAct = async (act) => { await poll(() => clickAct(act), 8000) }
   await pressAct('period-30')
-  check('switching to 30 days redraws without a request error', (await poll(() => val(`document.querySelector('[data-kb="kybernos-usage-page"]') !== null && document.querySelectorAll('[data-kb="kybernos-usage-list"] .kbus-row').length >= 3`), 10000)) === true)
+  check('switching to 30 days redraws without a request error', (await poll(() => val(`document.querySelector('[data-kb="kybernos-usage-page"]') !== null && document.querySelectorAll('[data-kb="kybernos-usage-list"] .kbus-row').length >= 2`), 10000)) === true)
   await pressAct('period-today')
-  check('today still shows the seeded day', (await poll(() => val(`document.querySelectorAll('[data-kb="kybernos-usage-list"] .kbus-row').length >= 3`), 10000)) === true)
-  await pressAct('tab-sessions')
-  await poll(async () => /Check A/.test(await listOf()) && /Check B/.test(await listOf()), 10000)
-  const sessText = await listOf()
-  check('the by-session list names the sessions it saw', /Check A/.test(sessText) && /Check B/.test(sessText), sessText)
+  check('today still shows the seeded day', (await poll(() => val(`document.querySelectorAll('[data-kb="kybernos-usage-list"] .kbus-row').length >= 2`), 10000)) === true)
+  await pressAct('tab-chats')
+  const chatsOf = () => val(`(document.querySelector('[data-kb="kybernos-usage-chats"]') || { innerText: '' }).innerText`)
+  await poll(async () => /Check A/.test(await chatsOf()) && /Check B/.test(await chatsOf()), 10000)
+  const sessText = await chatsOf()
+  check('the list of chats names the sessions it saw', /Check A/.test(sessText) && /Check B/.test(sessText), sessText)
+  check('a chat on the plan model is shown as being on the plan, never priced', /via le plan|on the plan/.test(sessText), sessText)
+  await pressAct('tab-own')
 
   console.log('\n── budget ──')
-  await poll(() => val(`(() => { const d = document.querySelector('[data-kb="kybernos-usage-budget"]'); if (!d) return false; d.open = true; return document.getElementById('kbus-budget') !== null })()`), 8000)
+  await pressAct('edit-budget')
+  await poll(() => val(`document.getElementById('kbus-budget') !== null`), 8000)
   await val(`(() => { const i = document.getElementById('kbus-budget'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, '12'); i.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
   await pressAct('save-budget')
   // The route answers a moment after the press: read the budget back until it is the one typed.

@@ -925,7 +925,7 @@ console.log('\n── a provider card with no model says what to do (A3-32) ─�
 {
   const has = (frag) => src.includes(frag)
   ok('the key dot reads the credential of the catalogue provider when the profile names none', has('return kbPvKeyState(kbMOBJ(KBM.userProviders)[route], entry !== null ? entry.env : null, KBM.keys)') && has('const ref = kbPvKeyRefOf(prof, entry !== null ? entry.env : null)'))
-  ok('a card with 0 models and no managed block offers the next step, which opens the sheet (its models are listed there)', has("count === 0 && off !== true && bloc === null && ro !== true") && has("'data-kbm': 'prov-next', onClick: () => openEdit(route, false)") && !has('showModels'))
+  ok('a card with 0 models and no managed block offers the next step, which opens the sheet (its models are listed there)', has("const next = count === 0 && off !== true && bloc === null && ro !== true") && /'data-kbm': 'prov-next', title: .*onClick: \(\) => openEdit\(route, false\)/.test(src) && !has('showModels'))
   ok('the hint says "add the key" while the key is missing, "fetch the models" otherwise', has("m(ks === 'missing' ? 'kb.pv.empty.nokey' : 'kb.pv.empty.fetch')"))
 }
 
@@ -1272,6 +1272,10 @@ ok('the banner sits at the top of the models page while signed in', /KBM\.live =
 
 console.log('\n── Settings › AI Providers: provider names wrap instead of ellipsizing (C15-GUI-9) ──')
 ok('the provider card link lets long provider names wrap (Kimi For Coding (kimi.ai), ElevenLabs (cloned voices))', /\.kbpv-link\{all:unset;cursor:pointer;min-width:0;white-space:normal;overflow-wrap:anywhere;[^}]*\}/.test(src) && !/\.kbpv-link\{[^}]*text-overflow:ellipsis/.test(src))
+
+console.log('\n── every provider card has the same height, and its switch in sight (owner, 2026-12-25) ──')
+ok('the grid gives its cards one height, and the line under the name does not wrap', has('.kbpv-cards>.kbpv-card{height:72px;') && /\.kbpv-meta\{[^}]*white-space:nowrap/.test(src) && !/\.kbpv-meta\{[^}]*flex-wrap/.test(src))
+ok('the switch of an ordinary card is not hidden until hover', !/\.kbpv-acts\{[^}]*opacity:0/.test(src) && !has('kbpv-rest'))
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed')
 process.exit(fail === 0 ? 0 : 1)

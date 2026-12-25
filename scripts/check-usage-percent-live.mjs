@@ -172,11 +172,10 @@ await runPayLive(async ({ billing, page, check, section, val, pressKey, until, p
   const usagePage = async (name) => {
     if ((await openSettings(page, { tries: 3 })) !== true) { check('Settings open', false); return '' }
     await goToSettingsPage(page, /^(Usage|Utilisation)$/, { marker: `document.querySelector('[data-kb="kybernos-usage-page"]') !== null`, markerMs: 10000 })
-    await until(() => val(`(() => { const d = document.querySelector('[data-kb="kybernos-usage-details"]'); if (!d) return false; d.open = true; return /(ajouté|offert|Crédit)/.test(d.innerText) })()`), 8000)
-    await val(`(() => { const d = document.querySelector('[data-kb="kybernos-usage-details"]'); if (d) d.scrollIntoView({ block: 'start' }) })()`)
+    await until(() => val(`/(ajouté|offert)/.test((document.querySelector('[data-kb="kybernos-usage-plan"]') || { innerText: '' }).innerText)`), 8000)
     await settle()
-    const t = await text(kb('kybernos-usage-details'))
-    last.page = await rowsOf(kb('kybernos-usage-details'))
+    const t = await text(kb('kybernos-usage-plan'))
+    last.page = await rowsOf(kb('kybernos-usage-plan'))
     await shot(name)
     await reload()
     return t
@@ -198,7 +197,7 @@ await runPayLive(async ({ billing, page, check, section, val, pressKey, until, p
   await state({ plan: 'solo', gift: null, balance: '0.00' })
   words = await usagePage('24-usage-page-zero')
   check('page, balance zero: no added-budget row', last.page !== null && last.page.added === null, last.page)
-  check('page, balance zero: the words do not say « Budget ajouté »', !/Budget ajouté/.test(words), words)
+  check('page, balance zero: « Aucun », never an amount', /Budget ajouté\s+Aucun/.test(words) && !dollars.test(words), words)
   await state({ plan: 'solo', gift: null, balance: '0.00', blocked: true })
   words = await usagePage('25-usage-page-zero-blocked')
   check('page, balance zero, payment blocked: the row stays, « $0.00 »', last.page !== null && /Budget ajouté.*0,00/.test(String(last.page.added)), last.page)

@@ -2609,8 +2609,8 @@
             "en": "When a limit gets close (75%), a line under the message box says so; once reached, it gives the time it comes back."
           },
           {
-            "fr": "Ouvre Réglages › Usage pour le détail par jour, par modèle et par session, et pour fixer un budget.",
-            "en": "Open Settings › Usage for the detail by day, model and session, and to set a budget."
+            "fr": "Dans Réglages › Usage, touche une limite pour son détail ; les deux autres onglets donnent le coût de tes clés et tes chats.",
+            "en": "In Settings › Usage, tap a limit for its details; the other two tabs show the cost of your keys and your chats."
           }
         ],
         "where": {

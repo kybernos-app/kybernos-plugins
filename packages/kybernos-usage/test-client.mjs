@@ -307,11 +307,8 @@ ok('stable test hooks exist', ['kybernos-plan-usage', 'kybernos-usage-pill', 'ky
   ok('without the Suite the two paragraphs are still drawn under the title, in this order', (() => { const t = find(draw('en'), (n) => n.props && /\bkbus-lead\b/.test(n.props.className)); return t.length === 2 && text(t[0]) === T.S.pageLead[1] && text(t[1]) === T.S.pageFor[1] && /\bkbus-for\b/.test(t[1].props.className) })())
   ok('without the Suite there is no button and the page still draws', (() => { const t = draw('en'); return t !== null && find(t, (n) => n.type === fake.Title).length === 0 && find(t, (n) => n.props && /\bkbus-for\b/.test(n.props.className)).length === 1 })())
 }
-// ── the page as the mock-up of 2026-11-26 draws it: the plan's badge, one card per window, the time of return only when used up, who may buy ──
+// ── the page as the mock-up of 2026-12-25 draws it: three tabs, the windows that matter first, the details in a dialog, who may buy ──
 {
-  const regs = []
-  plugin.apply({ effect: (fn) => fn(), slots: { inject: (name, fn) => fn(), register: (meta, comp) => { regs.push({ meta, comp }) } } })
-  const page = regs.find((r) => r.meta.name === 'settings.section')
   const walk = (node, out = []) => {
     if (Array.isArray(node)) { for (const c of node) walk(c, out); return out }
     if (node === null || typeof node !== 'object') return out
@@ -320,53 +317,97 @@ ok('stable test hooks exist', ['kybernos-plan-usage', 'kybernos-usage-pill', 'ky
     return out
   }
   const text = (n) => (Array.isArray(n) ? n.map(text).join(' ') : (n === null || n === undefined ? '' : typeof n !== 'object' ? String(n) : text(n.kids || [])))
+  const kb = (tree, name) => walk(tree).find((n) => n.props && n.props['data-kb'] === name)
+  const act = (tree, name) => walk(tree).find((n) => n.props && n.props['data-act'] === name)
+  const infos = (tree) => walk(tree).filter((n) => typeof n.type === 'function' && n.props && typeof n.props.text === 'string').map((n) => n.props.text).join(' ')
   const prevLang = globalThis.window.__KB_LANG_RESOLVE__
   globalThis.window.__KB_LANG_RESOLVE__ = () => 'en'
   delete globalThis.window.__KB_HELP__
   const kept = { value: T.planStore.value, at: T.planStore.at }
   const back = new Date(); back.setHours(14, 39, 0, 0)
-  const win = (seconds, pct, extra = {}) => ({ seconds, pct, exhausted: false, backAt: null, kind: 'member', ...extra })
-  const draw = (plan) => { T.planStore.value = plan; T.planStore.at = Date.now(); const el = page.comp(); return typeof el.type === 'function' ? el.type(el.props) : el }
-  const plan = { connected: true, name: 'Plus', usd: null, blocked: false, noPlan: false, personal: true, role: 'owner', windows: [win(18000, 100, { exhausted: true, backAt: back.getTime() }), win(2592000, 12)] }
-  const tree = draw(plan)
-  const all = walk(tree)
-  const page1 = text(tree)
-  ok('the title is « Usage » (recette M.8), the first section « Usage limits », with the plan beside the title and one line that says what the plan limits', /Usage limits/.test(page1) && walk(tree).some((n) => n.props && n.props['data-kb'] === 'kybernos-usage-limits') && walk(tree).some((n) => n.props && n.props.className === 'kbus-badge' && text(n) === 'Plus') && /Your plan limits Kybernos models\./.test(page1) && /Updated just now/.test(page1))
-  const cards = all.find((n) => n.props && n.props['data-kb'] === 'kybernos-usage-plan')
-  ok('one card per window, named by its length, with its share left', cards !== undefined && /5-hour window\s+0% left/.test(text(cards)) && /30-day window\s+88% left/.test(text(cards)), cards === undefined ? 'no cards' : text(cards))
-  ok('the used-up window says when it opens again, as a local date and time; the other says no time', (text(cards).match(/Opens again/g) || []).length === 1 && /Opens again [A-Z][a-z]{2} \d{1,2}, 2:39\sPM/.test(text(cards)), text(cards))
-  ok('…and its bar is red, the other one is not', walk(cards).filter((n) => n.props && /\bkbus-meter\b/.test(n.props.className || '')).map((n) => n.props.className.trim()).join('|') === 'kbus-meter err|kbus-meter')
-  ok('Upgrade plan & Add budget buttons are offered', walk(cards).some((n) => n.type === 'button' && n.props['data-act'] === 'see-plans' && text(n) === 'Upgrade plan') && walk(cards).some((n) => n.type === 'button' && n.props['data-act'] === 'buy-credits' && text(n) === 'Add budget'))
-  const member = text(draw({ ...plan, personal: false, role: 'member' }))
-  ok('a member of a team is told who to ask and offered no plan', /Ask an admin of your team/.test(member) && !/See plans/.test(member))
-  ok('the rest of the page stays, under « Details » (collapsed by default)', all.some((n) => n.type === 'details' && n.props['data-kb'] === 'kybernos-usage-details' && n.props.open === false && /Details/.test(text(n)) && walk(n).some((m) => m.props && m.props['data-kb'] === 'kybernos-usage-budget')))
-  // UX-08: the details card holds the balance rows and the rolling note. With the balance hidden (zero) and every window empty (nothing rolls), it would hold nothing at all: it is not drawn.
-  {
-    const emptyWin = win(2592000, 100, { exhausted: true, empty: true })
-    const zero = { ...plan, usd: 0, beside: { gift: null, added: 0 } }
-    const balanceCards = (p) => { const d = walk(draw(p)).find((n) => n.props && n.props['data-kb'] === 'kybernos-usage-details'); return walk(d).filter((n) => n.props && n.props.className === 'kbus-card' && walk(n).some((m) => m.type === T.BalanceRow)) }
-    ok('a balance of zero and only windows of nothing: no empty card under « Details »', balanceCards({ ...zero, windows: [emptyWin] }).length === 0)
-    ok('…a window that fills keeps the card, for its rolling note', balanceCards({ ...zero, windows: [win(18000, 40)] }).length === 1)
-    ok('…so does a blocked payment, for its « $0.00 »', balanceCards({ ...zero, blocked: true, windows: [emptyWin] }).length === 1)
-    ok('…and money left', balanceCards({ ...plan, usd: 5, beside: { gift: null, added: 5 }, windows: [emptyWin] }).length === 1)
-  }
+  const win = (seconds, pct, extra = {}) => ({ seconds, pct, short: seconds / 3600 + ' h', exhausted: false, backAt: null, kind: 'member', ...extra })
+  const plan = { connected: true, name: 'Plus', usd: null, blocked: false, noPlan: false, personal: true, role: 'owner', beside: { gift: { over: false, used: 60 }, added: 12.4 }, windows: [win(18000, 100, { exhausted: true, backAt: back.getTime() }), win(86400, 30), win(604800, 40), win(2592000, 12)] }
+
+  // the head and its tabs
+  const regs = []
+  plugin.apply({ effect: (fn) => fn(), slots: { inject: (name, fn) => fn(), register: (meta, comp) => { regs.push({ meta, comp }) } } })
+  const page = regs.find((r) => r.meta.name === 'settings.section')
+  const draw = (p) => { T.planStore.value = p; T.planStore.at = Date.now(); const el = page.comp(); return typeof el.type === 'function' ? el.type(el.props) : el }
+  const head = draw(plan)
+  ok('three tabs, the plan first', walk(head).filter((n) => n.props && n.props.role === 'tab').map((n) => text(n) + ':' + n.props['aria-selected']).join('|') === 'Kybernos models:true|Your own keys:false|Chats:false', text(head))
+  ok('the plan’s name and « Upgrade plan » stand beside the title', walk(head).some((n) => n.props && n.props.className === 'kbus-badge' && text(n) === 'Plus') && text(act(head, 'see-plans')) === 'Upgrade plan')
+  ok('a member of a team is offered no plan, nor is someone signed out', act(draw({ ...plan, personal: false, role: 'member' }), 'see-plans') === undefined && act(draw({ connected: false, windows: [] }), 'see-plans') === undefined)
   {
     const gone = []; const dialog = []
     const prevDoc = globalThis.document.documentElement
     globalThis.window.location = { assign: (u) => gone.push(u) }
     globalThis.window.__KB_UPGRADE__ = { open: () => dialog.push('open') }
-    const press = () => walk(draw(plan)).find((n) => n.type === 'button' && n.props['data-act'] === 'see-plans').props.onClick()
+    const press = () => act(draw(plan), 'see-plans').props.onClick()
     globalThis.document.documentElement = { lang: 'en', getAttribute: (a) => (a === 'data-kbmob-caps' ? 'account plans signout' : null) }
     press()
     globalThis.document.documentElement = { lang: 'en', getAttribute: () => null }
     press()
-    ok('« See plans » opens the app\'s own plans screen where the app lists one, the Upgrade dialog elsewhere', gone.join() === 'kybernos://plans' && dialog.join() === 'open', gone.join() + ' | ' + dialog.join())
+    ok('« Upgrade plan » opens the app\'s own plans screen where the app lists one, the Upgrade dialog elsewhere', gone.join() === 'kybernos://plans' && dialog.join() === 'open', gone.join() + ' | ' + dialog.join())
     globalThis.document.documentElement = prevDoc
     delete globalThis.window.__KB_UPGRADE__; delete globalThis.window.location
   }
-  globalThis.window.matchMedia = () => ({ matches: true })
-  ok('on a phone « Details » starts closed', walk(draw(plan)).some((n) => n.type === 'details' && n.props['data-kb'] === 'kybernos-usage-details' && n.props.open === false))
-  delete globalThis.window.matchMedia
+
+  // tab 1: the windows and the money
+  const asked = []
+  const tab1 = (p) => T.PlanTab({ plan: p, openWindow: (w) => asked.push(w.seconds) })
+  const one = tab1(plan)
+  const cards = walk(one).filter((n) => n.props && n.props['data-act'] === 'open-window')
+  ok('5 hours and 7 days first, with their share left; 24 hours and 30 days stay in the details while there is room', cards.length === 2 && /5-hour window\s+Used up/.test(text(cards[0])) && /7-day window\s+60% left/.test(text(cards[1])), cards.map(text).join(' | '))
+  ok('a longer window comes to the front once it is close or used up; a team’s shared one always', T.frontWindows([win(18000, 10), win(86400, 10), win(2592000, 80), win(604800, 5, { kind: 'pool' })]).map((w) => w.seconds + w.kind).join() === '18000member,2592000member,604800pool')
+  ok('a plan with neither of the two shows all it has', T.frontWindows([win(86400, 10)]).length === 1)
+  ok('the used-up window says when it opens again, as a local date and time; the other says no time', /Opens again [A-Z][a-z]{2} \d{1,2}, 2:39\sPM/.test(text(cards[0])) && walk(cards[1]).every((n) => !n.props || n.props['data-kb'] !== 'kybernos-usage-when'))
+  ok('…and its bar is red, the other one is not', cards.map((c) => walk(c).find((n) => n.props && /\bkbus-meter\b/.test(n.props.className || '')).props.className.trim()).join('|') === 'kbus-meter err|kbus-meter')
+  cards[1].props.onClick()
+  ok('a window opens its own details', asked.join() === '604800')
+  ok('the added budget in dollars with « Add budget », the free one as a share', text(kb(one, 'kybernos-usage-added')).includes('$12.40') && act(kb(one, 'kybernos-usage-added'), 'buy-credits') !== undefined && /40% left/.test(text(kb(one, 'kybernos-usage-gift'))))
+  const zero = { ...plan, beside: { gift: null, added: 0 } }
+  ok('no added budget: « None », never « $0.00 », and no free line (UX-08)', kb(tab1(zero), 'kybernos-usage-added') === undefined && /None/.test(text(kb(tab1(zero), 'kybernos-usage-no-added'))) && !/\$0/.test(text(tab1(zero))) && kb(tab1(zero), 'kybernos-usage-gift') === undefined)
+  ok('…but a blocked payment says its « $0.00 »', /\$0\.00/.test(text(kb(tab1({ ...zero, blocked: true }), 'kybernos-usage-added'))))
+  ok('a balance the server did not give is not said to be none', /—/.test(text(kb(tab1({ ...plan, beside: null }), 'kybernos-usage-no-added'))))
+  const member = tab1({ ...plan, personal: false, role: 'member' })
+  ok('a member of a team is told who to ask, and cannot add budget', /Ask an admin of your team/.test(text(member)) && act(member, 'buy-credits') === undefined)
+  const near = tab1({ ...plan, windows: [win(18000, 88), win(604800, 40)] })
+  ok('close to a limit, a line says so with the way to add budget', walk(near).some((n) => n.props && n.props.className === 'kbus-banner' && /88% of your 5 h window is used/.test(text(n)) && act(n, 'buy-credits') !== undefined) && !walk(one).some((n) => n.props && n.props.className === 'kbus-banner'))
+  ok('what the plan limits is behind the (i), not on the page', /Your plan limits Kybernos models only/.test(infos(one)) && /Updated just now/.test(infos(one)) && !/Your plan limits/.test(text(one)))
+  ok('signed out: the way to sign in', /Sign in to a Kybernos account/.test(text(tab1({ connected: false, windows: [] }))) && act(tab1({ connected: false, windows: [] }), 'sign-in') !== undefined)
+  ok('no answer from the server, and still reading: both are said', /not answering/.test(text(tab1(null))) && /Reading/.test(text(tab1(undefined))))
+
+  // the details of a window
+  const daily = [{ day: '2026-12-24', models: { 'kybernos/pro': { u: 1e6, o: 0, cr: 0, cw: 0 } } }, { day: '2026-12-25', models: { 'kybernos/pro': { u: 3e6, o: 0, cr: 0, cw: 0 }, 'deepseek/v4': { u: 1e6, o: 0, cr: 0, cw: 0 }, 'acme/x': { u: 5e5, o: 0, cr: 0, cw: 0 }, 'ollama/q': { u: 1e5, o: 0, cr: 0, cw: 0 } } }]
+  const models = { 'kybernos/pro': { u: 4e6, o: 0, cr: 0, cw: 0 }, 'deepseek/v4': { u: 1e6, o: 0, cr: 0, cw: 0 }, 'acme/x': { u: 5e5, o: 0, cr: 0, cw: 0 }, 'ollama/q': { u: 1e5, o: 0, cr: 0, cw: 0 } }
+  const prices = { 'deepseek/v4': { in: 2, out: 2, cr: null, cw: null } }
+  const summary = { period: { to: '2026-12-25' }, daily, models, before: { 'deepseek/v4': { u: 7e6, o: 0, cr: 0, cw: 0 } }, since: '2026-12-01' }
+  const details = (use) => T.WindowSheet({ w: plan.windows[2], plan, summary, use, period: '7', setPeriod () {}, retry () {}, onClose () {} })
+  const sheet = details(T.planUse({ daily, models }))
+  ok('the details: the share used, the Kybernos models by day and by model, and the other limits', sheet.props.title === '7-day window' && /40% used/.test(text(sheet)) && /pro\s+4\sM/.test(text(kb(sheet, 'kybernos-usage-plan-list'))) && !/v4/.test(text(kb(sheet, 'kybernos-usage-plan-list'))) && /24-hour window\s+70% left\s+30-day window\s+88% left/.test(text(kb(sheet, 'kybernos-usage-other-limits'))), text(sheet))
+  ok('…with the rolling note behind the (i), and a plain word when no Kybernos model was called', /Rolling windows/.test(infos(sheet)) && kb(details(T.planUse({})), 'kybernos-usage-plan-empty') !== undefined)
+
+  // tab 2: the person's own keys
+  const own = (over = {}) => T.OwnTab({ summary, agg: T.aggregate({ daily, models }, prices), period: '7', setPeriod () {}, budget: { usd: '50', alert: true }, used: 0.4, editBudget () {}, retry () {}, ...over })
+  const two = own()
+  const list = text(kb(two, 'kybernos-usage-list'))
+  ok('own keys: a price, « price unknown », « free », and no plan model among them', /v4.*\$2\.00/.test(list) && /price unknown/.test(list) && /free/.test(list) && !/pro/.test(list), list)
+  ok('what is not counted, what came before and since when are behind the (i)', /without a price/.test(infos(two)) && /7\sM tokens had already been used/.test(infos(two)) && /Measured since 2026-12-01/.test(infos(two)) && !/Measured since/.test(text(two)))
+  ok('the monthly budget: its amount, the share used, Edit', /\$50\.00 a month\s+40% used\s+Edit/.test(text(kb(two, 'kybernos-usage-budget'))), text(kb(two, 'kybernos-usage-budget')))
+  ok('…None and « Set a budget » without one', /None\s+Set a budget/.test(text(kb(own({ budget: { usd: '', alert: true }, used: null }), 'kybernos-usage-budget'))))
+  const none = own({ agg: T.aggregate({ daily: [], models: {} }, {}) })
+  ok('no use of a key: said so, and the budget can still be set', kb(none, 'kybernos-usage-empty') !== undefined && act(none, 'edit-budget') !== undefined)
+  const retried = []
+  act(own({ summary: null, retry: () => retried.push(1) }), 'retry').props.onClick()
+  ok('a ledger that cannot be read offers to try again', retried.length === 1)
+  const form = T.BudgetSheet({ budget: { usd: '50', alert: false }, save: async () => true, onClose () {} })
+  ok('the budget dialog: the amount, the warning at 80%, Save', walk(form).some((n) => n.props && n.props.id === 'kbus-budget' && n.props.value === '50') && act(form, 'alert').props['aria-checked'] === 'false' && act(form, 'save-budget') !== undefined)
+
+  // tab 3: the chats
+  const chats = { sessions: [{ id: 'a1', title: 'Offer', models: { 'kybernos/pro': models['kybernos/pro'], 'deepseek/v4': models['deepseek/v4'] } }, { id: 'b123456789', title: '', models: { 'kybernos/pro': models['kybernos/pro'] } }, { id: 'c1', title: 'Local', models: { 'ollama/q': models['ollama/q'] } }, { id: 'd1', title: 'Odd', models: { 'acme/x': models['acme/x'] } }] }
+  const three = T.ChatsTab({ chats, prices, period: '7', setPeriod () {}, retry () {} })
+  ok('chats: what each cost on the person’s keys, or on the plan, free, price unknown', /Offer.*\$2\.00.*b1234567.*on the plan.*Local.*free.*Odd.*price unknown/.test(text(kb(three, 'kybernos-usage-chats')).replace(/\s+/g, ' ')), text(three))
+  ok('no chat in the period: said so', /No chat in this period/.test(text(T.ChatsTab({ chats: { sessions: [] }, prices, period: 'today', setPeriod () {}, retry () {} }))))
   Object.assign(T.planStore, kept)
   globalThis.window.__KB_LANG_RESOLVE__ = prevLang
 }
@@ -452,7 +493,7 @@ ok('stable test hooks exist', ['kybernos-plan-usage', 'kybernos-usage-pill', 'ky
     const list = JSON.stringify(T.LimitRows({ windows: [nothing, view(18000, 40)] }))
     ok('empty: the list says « aucun quota » for it and draws one bar only, for the other window', list.includes('aucun quota') && !list.includes('100') && list.split('kybernos-usage-window').length === 2, list)
     ok('empty: nothing is said of older use dropping out when no window can fill, and it stays when one does', T.RollingNote({ windows: [nothing] }) === null && T.RollingNote({ windows: [onCredit, nothing] }) === null
-      && /glissantes/.test(flat(T.RollingNote({ windows: [nothing, view(18000, 40)] }))) && /glissantes/.test(flat(T.RollingNote({ windows: [] }))) && src.split('h(RollingNote, ').length === 3)
+      && /glissantes/.test(flat(T.RollingNote({ windows: [nothing, view(18000, 40)] }))) && /glissantes/.test(flat(T.RollingNote({ windows: [] }))) && src.split('h(RollingNote, ').length === 2 && /rollingShown\(plan\.windows\) \? ' ' \+ L\('rolling'\)/.test(src))
     T.planStore.value = undefined; T.pitchStore.value = undefined
     globalThis.window.__KB_LANG_RESOLVE__ = prevLang
   }
@@ -527,23 +568,6 @@ ok('stable test hooks exist', ['kybernos-plan-usage', 'kybernos-usage-pill', 'ky
   ok('the plan is read again when the footer or a refused call says so', /addEventListener\('kybernos-cloud:quota-read'/.test(src))
   ok('the buttons reach the Upgrade dialog and Settings through the seams the cloud bundle owns, with a fallback', /__KB_UPGRADE__/.test(src) && /u\.settings\(\)/.test(src) && /__kbOpenDshSettings/.test(src))
   ok('the strip takes a line of its own in the dock', /\[data-composer-dock\]:has\(\.kbus-strip\)\{flex-wrap:wrap\}/.test(T.CSS))
-}
-
-// ── external workers limits card (silent when empty, honest auth-required, rolling bars) ──
-{
-  const prevLang = globalThis.window.__KB_LANG_RESOLVE__
-  globalThis.window.__KB_LANG_RESOLVE__ = () => 'en'
-  const text = (n) => (n === null || n === undefined || n === false ? '' : typeof n !== 'object' ? String(n) : (n.kids || []).flat().map(text).join(' '))
-  ok('workers block renders nothing when no external worker quotas exist', T.WorkersBlock({ quotas: [] }) === null)
-  const el = T.WorkersBlock({
-    quotas: [
-      { workerId: 'codex-work', label: 'Codex Work', activeRuns: 1, coolingDown: false, authRequired: false, cacheStats: { cacheHitPct: 84 }, windows: [{ key: 'monthly', label: 'Monthly', remainingPct: 91, source: 'native' }] },
-      { workerId: 'ag-miled', label: 'Antigravity', activeRuns: 0, coolingDown: false, authRequired: true, authMessage: 'Sign in with Google to see Antigravity limits.', windows: [] },
-    ],
-  })
-  const txt = text(el).replace(/\u00a0/g, ' ')
-  ok('workers block renders worker limits, cache hit, active count, and explicit auth-required notice', el !== null && el.props['data-kb'] === 'kybernos-usage-workers' && txt.includes('Codex Work') && txt.includes('91 % left') && txt.includes('1 active') && txt.includes('cache 84 %') && txt.includes('Sign in with Google to see Antigravity limits.'), txt)
-  globalThis.window.__KB_LANG_RESOLVE__ = prevLang
 }
 
 // Inline session section: no viewport-positioned usage dialog.

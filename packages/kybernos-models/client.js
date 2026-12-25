@@ -509,6 +509,8 @@ window.__ModuleLoader__.load({
         'kb.sh.apply.anyway': { kybernos: 'Appliquer quand même', en: 'Apply anyway' },
         'kb.pv.wait.n': { kybernos: 'Fournisseurs sans clé ou désactivés ({n})', en: 'Providers with no key or switched off ({n})' },
         'kb.pv.wait.hint': { kybernos: 'Ils ne répondent à rien tant que leur clé n’est pas posée : ajoute-la, ou active-les.', en: 'They answer nothing until their key is set: add it, or switch them on.' },
+        'kb.pv.empty.nokey.short': { kybernos: 'Ajouter la clé', en: 'Add the key' },
+        'kb.pv.empty.fetch.short': { kybernos: 'Récupérer les modèles', en: 'Fetch models' },
         'kb.pv.empty.nokey': { kybernos: 'Pas encore de clé : ajoute-la, puis récupère les modèles.', en: 'No key yet: add it, then fetch the models.' },
         'kb.pv.empty.fetch': { kybernos: 'Aucun modèle pour l’instant : récupère-les chez le fournisseur.', en: 'No model yet: fetch them from the provider.' },
         'kb.pv.key.ph.set': { kybernos: 'Enregistrée · colle une clé pour la remplacer', en: 'Stored · paste a key to replace it' },
@@ -2180,8 +2182,7 @@ window.__ModuleLoader__.load({
       const CardIcon = ({ icon, n, tip, kbm }) => h('span', { className: 'kbpv-ico', tabIndex: 0, role: 'img', 'data-tip': tip, 'aria-label': tip, 'data-kbm': kbm }, Ic(icon, 14), h('span', null, String(n)))
 
       // ═══ Providers tab ═══════════════════════════════════════════════════════════════
-      // Cards read at rest (logo, name, count, key dot, free-models link); the actions
-      // (switch, edit, more) appear on hover and focus, and stay visible on touch screens.
+      // Cards all have one height: a line for the name, a line for the rest (tags, count, key), then the actions (menu, switch), always in sight.
       // Edit and Add open a side panel built like DSH's own editor: the key first, the rest
       // folded under "Customized settings", models as two fields (id + display name).
       const PV_PROTOS = [['openai-completions', 'kb.pv.proto.chat'], ['openai-responses', 'kb.pv.proto.resp'], ['anthropic-messages', 'kb.pv.proto.msgs']]
@@ -2996,7 +2997,7 @@ window.__ModuleLoader__.load({
         const card = h('div', { className: 'kbpv-card kbgpu-card', 'data-kbm': 'gpu-card', onClick: kbPvCardOpen(openCard) },
           h('span', { className: 'kbpv-logo' }, gpuIcon()),
           h('span', { className: 'kbpv-cbody' }, h('span', { className: 'kbpv-nm' }, h('button', { type: 'button', className: 'kbpv-link', 'data-kbm': 'gpu-open', onClick: openCard }, 'Kybernos GPU')),
-            h('span', { className: 'kbpv-meta', role: flipping === 'ko' ? 'alert' : undefined }, m(flipping === 'ko' ? 'kb.gpu.saveError' : configured ? (summary.enabled ? 'kb.hero.connected' : 'kb.prov.off.badge') : 'kb.gpu.subtitle'))),
+            h('span', { className: 'kbpv-meta', role: flipping === 'ko' ? 'alert' : undefined }, h('span', { className: 'kbpv-one' }, m(flipping === 'ko' ? 'kb.gpu.saveError' : configured ? (summary.enabled ? 'kb.hero.connected' : 'kb.prov.off.badge') : 'kb.gpu.subtitle')))),
           h('div', { className: 'kbpv-right' }, h(CardSwitch, { on: configured === true && summary.enabled === true, name: 'Kybernos GPU', kbm: 'gpu-switch', busy: flipping === 'busy', locked: ro, onClick: () => { void flip() } })))
         if (view === 'closed') return card
         const catalog = ready ? h(React.Fragment, null,
@@ -3277,29 +3278,30 @@ window.__ModuleLoader__.load({
           const free = FREE_LINKS[route] !== undefined && off !== true
           const hostOff = KBM.parkHost !== true
           const swWhy = off === true ? m('kb.prov.off.enable', { slug: route }) : (bloc === 'managed' ? m('kb.prov.off.managed') : (bloc === 'profile' ? m('kb.prov.off.locked') : m('kb.prov.off.disable', { slug: route })))
+          // A route with no model serves nothing: say what to do next instead of leaving a silent card (A3-32). A short tag in place of the others, the sentence and the
+          // configuration error in its tooltip: written under the line it made this card taller than its neighbours (owner, 2026-12-25).
+          const fault = off !== true && kbPvIsObj(KBM.dir[route]) && KBM.dir[route].error !== '' ? KBM.dir[route].error : ''
+          const next = count === 0 && off !== true && bloc === null && ro !== true
           return h('div', { key: (off === true ? 'off-' : '') + route, className: 'kbpv-card' + (off === true ? ' kbpv-off' : ''), 'data-kbm': off === true ? 'prov-card-off' : 'prov-card', 'data-prov': route },
             h('span', { className: 'kbpv-logo' }, h(LogoProv, { route, taille: 30 })),
             h('div', { className: 'kbpv-cbody' },
               h('span', { className: 'kbpv-nm' },
                 // A click opens the provider's sheet (key, models). A provider that cannot be edited here (switched off, managed, read-only page) shows its models instead.
-                h('button', { type: 'button', className: 'kbpv-link', 'data-kbm': 'prov-voir', 'aria-label': m('kb.pv.edit', { slug: label }), onClick: () => { if (editable) openEdit(route, false); else { uiSet('prov', route); uiSet('tab', 'models') } } }, label),
+                h('button', { type: 'button', className: 'kbpv-link', 'data-kbm': 'prov-voir', title: label, 'aria-label': m('kb.pv.edit', { slug: label }), onClick: () => { if (editable) openEdit(route, false); else { uiSet('prov', route); uiSet('tab', 'models') } } }, label),
                 ks === 'none' ? null : h('i', { className: 'kbpv-kd kbpv-kd-' + ks, title: m(ks === 'ok' ? 'kb.pv.key.ok' : (ks === 'missing' ? 'kb.pv.key.missing' : 'kb.pv.key.unknown')) })),
-              h('span', { className: 'kbpv-meta', 'data-kbm': 'prov-name' },
-                custom ? h('span', { className: 'kbpv-tag' }, m('kb.pv.custom')) : null,
-                free !== true && kbPvTier(route, null) === 'free' ? h('span', { className: 'kbpv-tag kbfk-free', title: m('kb.fk.lead'), 'data-kbm': 'prov-free' }, m('kb.tier.free')) : null,
-                off !== true && kbPvIsObj(KBM.dir[route]) && KBM.dir[route].error !== '' ? h('span', { className: 'kbpv-tag kbpv-tag-warn', title: KBM.dir[route].error, 'data-kbm': 'prov-diag' }, m('kb.pv.diag')) : null,
-                h(CardIcon, { icon: 'cube', n: count, tip: String(count) + ' ' + m(count === 1 ? 'kb.models.prov.model1' : 'kb.models.prov.modelN'), kbm: 'prov-count' }),
-                ks === 'none' ? null : h(CardIcon, { icon: 'key', n: 1, tip: m('kb.pv.ico.key1', { n: 1 }), kbm: 'prov-keys' })),
-              // A route with no model serves nothing: say what to do next instead of leaving a silent card (A3-32).
-              count === 0 && off !== true && bloc === null && ro !== true
-                ? h('button', { type: 'button', className: 'kbpv-next', 'data-kbm': 'prov-next', onClick: () => openEdit(route, false) }, m(ks === 'missing' ? 'kb.pv.empty.nokey' : 'kb.pv.empty.fetch'))
-                : null,
-              free ? h(BadgeFree, { slug: route, petit: true }) : null),
+              h('span', { className: 'kbpv-meta', 'data-kbm': 'prov-name' }, next
+                ? h('button', { type: 'button', className: 'kbpv-tag kbpv-tag-warn kbpv-next', 'data-kbm': 'prov-next', title: m(ks === 'missing' ? 'kb.pv.empty.nokey' : 'kb.pv.empty.fetch') + (fault !== '' ? '\n' + fault : ''), onClick: () => openEdit(route, false) }, m(ks === 'missing' ? 'kb.pv.empty.nokey.short' : 'kb.pv.empty.fetch.short'))
+                : [custom ? h('span', { key: 'custom', className: 'kbpv-tag' }, m('kb.pv.custom')) : null,
+                  free !== true && kbPvTier(route, null) === 'free' ? h('span', { key: 'tier', className: 'kbpv-tag kbfk-free', title: m('kb.fk.lead'), 'data-kbm': 'prov-free' }, m('kb.tier.free')) : null,
+                  off === true ? h('span', { key: 'off', className: 'kbpv-tag', 'data-kbm': 'prov-off-badge' }, m('kb.prov.off.badge')) : null,
+                  free ? h(BadgeFree, { key: 'free', slug: route, petit: true }) : null,
+                  fault !== '' ? h('span', { key: 'fault', className: 'kbpv-tag kbpv-tag-warn', title: fault, 'data-kbm': 'prov-diag' }, m('kb.pv.diag')) : null,
+                  h(CardIcon, { key: 'count', icon: 'cube', n: count, tip: String(count) + ' ' + m(count === 1 ? 'kb.models.prov.model1' : 'kb.models.prov.modelN'), kbm: 'prov-count' }),
+                  ks === 'none' ? null : h(CardIcon, { key: 'keys', icon: 'key', n: 1, tip: m('kb.pv.ico.key1', { n: 1 }), kbm: 'prov-keys' })])),
             h('div', { className: 'kbpv-right' },
-              off === true ? h('span', { className: 'kbpv-rest' }, h('span', { className: 'kbpv-tag', 'data-kbm': 'prov-off-badge' }, m('kb.prov.off.badge'))) : null,
               h('div', { className: 'kbpv-acts' },
-                renderSwitch({ route, on: off !== true, locked: ro || hostOff || (off !== true && bloc !== null), why: ro ? m('kb.models.readonly') : (hostOff ? m('kb.pv.hostnote') : swWhy) }),
-                off === true ? null : h('button', { type: 'button', className: 'kbpv-ib', 'data-kbm': 'prov-more', 'aria-haspopup': 'menu', 'aria-expanded': ui.menu === route ? 'true' : 'false', title: m('kb.pv.more', { slug: route }), 'aria-label': m('kb.pv.more', { slug: route }), onClick: (ev) => { ev.stopPropagation(); patch({ menu: ui.menu === route ? null : route }) } }, Ic('more', 15)))),
+                off === true ? null : h('button', { type: 'button', className: 'kbpv-ib', 'data-kbm': 'prov-more', 'aria-haspopup': 'menu', 'aria-expanded': ui.menu === route ? 'true' : 'false', title: m('kb.pv.more', { slug: route }), 'aria-label': m('kb.pv.more', { slug: route }), onClick: (ev) => { ev.stopPropagation(); patch({ menu: ui.menu === route ? null : route }) } }, Ic('more', 15)),
+                renderSwitch({ route, on: off !== true, locked: ro || hostOff || (off !== true && bloc !== null), why: ro ? m('kb.models.readonly') : (hostOff ? m('kb.pv.hostnote') : swWhy) }))),
             ui.menu === route ? h('div', { className: 'kbpv-menu', role: 'menu', 'data-kbm': 'prov-menu', onClick: (ev) => ev.stopPropagation() },
               h('button', { type: 'button', role: 'menuitem', disabled: ro || bloc !== null, 'data-kbm': 'prov-add-model', onClick: () => openEdit(route, true) }, Ic('plus', 14), m('kb.pv.menu.add')),
               KB_FREE_KEYS.some((e) => e.id === route) ? h('button', { type: 'button', role: 'menuitem', disabled: ro, 'data-kbm': 'fk-again', onClick: () => { patch({ menu: null }); UI.fkOpen = route; kbmNotify() } }, Ic('key', 14), m('kb.fk.again')) : null,
@@ -3573,10 +3575,10 @@ window.__ModuleLoader__.load({
                 ks === 'none' ? null : h('i', { className: 'kbpv-kd kbpv-kd-' + ks, title: m(ks === 'ok' ? 'kb.pv.key.ok' : (ks === 'missing' ? 'kb.pv.key.missing' : 'kb.pv.key.unknown')) })),
               h('span', { className: 'kbpv-meta', 'data-kbm': 'prov-name' },
                 h('span', { className: 'kbpv-tag' }, m('kb.pv.builtin')),
+                off ? h('span', { className: 'kbpv-tag', 'data-kbm': 'prov-off-badge' }, m('kb.prov.off.badge')) : null,
                 h(CardIcon, { icon: 'cube', n: count === null ? '—' : count, tip: count === null ? m('kb.pv.builtin') : String(count) + ' ' + m(count === 1 ? 'kb.models.prov.model1' : 'kb.models.prov.modelN'), kbm: 'prov-ds-count' }),
                 ks === 'none' ? null : h(CardIcon, { icon: 'key', n: 1, tip: m('kb.pv.ico.key1', { n: 1 }), kbm: 'prov-keys' }))),
             h('div', { className: 'kbpv-right' },
-              off ? h('span', { className: 'kbpv-rest' }, h('span', { className: 'kbpv-tag', 'data-kbm': 'prov-off-badge' }, m('kb.prov.off.badge'))) : null,
               h('div', { className: 'kbpv-acts' },
                 renderSwitch({ route: c.provider, on: off !== true, locked: ro || known !== true, why: why, base: true, name: c.name }))))
         }
@@ -3595,7 +3597,7 @@ window.__ModuleLoader__.load({
           route: p.id, tier: 'premium', waiting: false, hay: wordsOf(p.id) + ' ' + p.app,
           node: h('div', { key: p.id, className: 'kbpv-card kbpv-sub-card', 'data-ky-subscription': p.id, 'data-prov': p.id, onClick: kbPvCardOpen(() => openSubscription(p)) },
             h(LogoTile, { p, taille: 30, tuile: 46 }),
-            h('span', { className: 'kbpv-cbody' }, h('span', { className: 'kbpv-nm' }, h('button', { type: 'button', className: 'kbpv-link', onClick: () => openSubscription(p) }, p.nom)), h('span', { className: 'kbpv-meta' }, [p.worker && cliOn(p) ? p.app : null, apiOn(p) ? p.apiName : null].filter(Boolean).join(' + ') || p.app)),
+            h('span', { className: 'kbpv-cbody' }, h('span', { className: 'kbpv-nm' }, h('button', { type: 'button', className: 'kbpv-link', onClick: () => openSubscription(p) }, p.nom)), h('span', { className: 'kbpv-meta' }, h('span', { className: 'kbpv-one' }, [p.worker && cliOn(p) ? p.app : null, apiOn(p) ? p.apiName : null].filter(Boolean).join(' + ') || p.app))),
             h('div', { className: 'kbpv-right' }, h(SubscriptionSwitch, { p, ro, on: cliOn(p), apiRoute: !cliOn(p) && apiOn(p) ? p.api : null, open: () => openSubscription(p), offApi: (route) => patch({ dlg: { type: 'off', id: route } }) })))
         }))
         const allCards = subscriptionCards.concat(allCards0.filter((x) => fkIds.indexOf(x.route) < 0), fkCards)
@@ -4264,6 +4266,8 @@ window.__ModuleLoader__.load({
         '.kbpv-ib:disabled{opacity:.35;cursor:not-allowed}',
         '.kbpv-ib-danger:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger);color:var(--dsw-alias-state-error-primary)}',
         '.kbpv-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}',
+        // Every card of the grid has the same height, whatever it says (owner, 2026-12-25): at most two lines for the name, one for the rest, nothing under them.
+        '.kbpv-cards>.kbpv-card{height:72px;padding-block:6px}.kbpv-one{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
         // border-box: min-height is the card's height, padding included (as a content box it came to 76 + 28 = 106 px, 30 px of empty air). 70 = the 46 px logo + 2 × 12 px of padding.
         '.kbpv-card{box-sizing:border-box;position:relative;display:flex;align-items:center;gap:14px;padding:12px 14px;min-height:70px;border:.5px solid var(--dsw-alias-border-l2);border-radius:14px;background:var(--dsw-alias-bg-layer-2)}',
         '.kbpv-card:hover,.kbpv-card:focus-within{border-color:var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-3)}',
@@ -4278,36 +4282,33 @@ window.__ModuleLoader__.load({
         // On a phone the search (232 px at its narrowest), « Add provider » and the page's « … » do not fit one row (12 px too wide at 390, 57 px at 360: a sideways scroll of the Settings page): the search takes a row, the two buttons the next.
         '@media (max-width:600px){.kbpv-head{flex-wrap:wrap}.kbpv-head .kbpv-search{flex:1 1 100%}}',
         '.kbpv-cbody{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px}',
-        '.kbpv-cbody .kbmp-free{position:relative;z-index:1;align-self:flex-start;margin-top:3px}',
+        '.kbpv-cbody .kbmp-free{position:relative;z-index:1;flex:none}',
         '.kbpv-nm{display:flex;align-items:center;min-width:0;font-family:ui-monospace,monospace;font-size:13px;color:var(--dsw-alias-label-primary)}',
-        '.kbpv-link{all:unset;cursor:pointer;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.35}',
+        '.kbpv-link{all:unset;cursor:pointer;min-width:0;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.3}',
         '.kbpv-link::after{content:"";position:absolute;inset:0;border-radius:14px}',
         '.kbpv-link:focus-visible::after{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}',
         '.kbpv-static{cursor:default}',
         '.kbpv-static::after{display:none}',
-        '.kbpv-next{align-self:flex-start;margin-top:3px;padding:0;border:0;background:none;font:inherit;font-size:12px;line-height:18px;color:var(--dsw-alias-state-warn-primary);text-align:left;text-decoration:underline;text-underline-offset:2px;cursor:pointer}',
+        '.kbpv-next{position:relative;z-index:1;font-family:inherit;cursor:pointer}',
+        '.kbpv-next:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+        '.kbpv-next:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
         '.kbpv-fold{display:flex;align-items:center;gap:6px;margin:12px 0 0;padding:6px 2px;border:0;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;cursor:pointer}',
         '.kbpv-fold:hover{color:var(--dsw-alias-label-primary)}',
         '.kbpv-fold:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;border-radius:6px}',
         '.kbpv-fold-chev{display:inline-flex;transition:transform .12s}.kbpv-fold-chev.open{transform:rotate(90deg)}',
         '.kbpv-fold-hint{margin:2px 0 10px;font-size:12px;color:var(--dsw-alias-label-tertiary)}',
-        '.kbpv-meta{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
-        '.kbpv-ico{position:relative;display:inline-flex;align-items:center;gap:4px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;cursor:default;border-radius:6px}',
+        '.kbpv-meta{display:flex;align-items:center;min-width:0;gap:8px;white-space:nowrap;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
+        '.kbpv-ico{position:relative;flex:none;display:inline-flex;align-items:center;gap:4px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;cursor:default;border-radius:6px}',
         '.kbpv-ico:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
         '.kbpv-ico:hover::after,.kbpv-ico:focus-visible::after{content:attr(data-tip);position:absolute;z-index:30;left:0;bottom:calc(100% + 6px);white-space:nowrap;padding:4px 8px;border-radius:8px;font-size:12px;line-height:16px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-3);border:.5px solid var(--dsw-alias-border-l4);box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none}',
-        '.kbpv-tag{font-size:11px;line-height:16px;padding:0 7px;border-radius:999px;background:var(--dsw-alias-bg-layer-1);border:.5px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);white-space:nowrap}',
+        '.kbpv-tag{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11px;line-height:16px;padding:0 7px;border-radius:999px;background:var(--dsw-alias-bg-layer-1);border:.5px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);white-space:nowrap}',
         '.kbpv-tag-warn{color:color-mix(in srgb,var(--dsw-alias-state-warn-label) 55%,var(--dsw-alias-label-primary));border-color:var(--dsw-alias-state-warn-primary)}',
         '.kbpv-kd{flex:none;width:7px;height:7px;border-radius:50%;margin-left:8px;background:var(--dsw-alias-state-success-primary)}',
         '.kbpv-kd-missing{background:var(--dsw-alias-state-error-primary)}',
         '.kbpv-kd-unknown{background:var(--dsw-alias-border-l4)}',
-        '.kbpv-right{display:grid;flex:none;align-items:center;justify-items:end}',
-        '.kbpv-right>*{grid-area:1/1}',
-        '.kbpv-rest{display:flex;gap:6px;align-items:center;opacity:1;transition:opacity .12s}',
-        '.kbpv-card:hover .kbpv-rest,.kbpv-card:focus-within .kbpv-rest{opacity:0;pointer-events:none}',
-        '.kbpv-acts{display:flex;align-items:center;gap:2px;opacity:0;pointer-events:none;transition:opacity .12s;position:relative;z-index:1}',
-        '.kbpv-card:hover .kbpv-acts,.kbpv-card:focus-within .kbpv-acts,.kbpv-acts:focus-within{opacity:1;pointer-events:auto}',
-        '@media (hover:none){.kbpv-acts{opacity:1;pointer-events:auto}.kbpv-rest{display:none}}',
-        '@media (prefers-reduced-motion:reduce){.kbpv-acts,.kbpv-rest{transition:none}}',
+        '.kbpv-right{display:flex;flex:none;align-items:center;justify-content:flex-end}',
+        // The switch is always in sight, on every card alike: it used to come on hover here and to stay on the subscriptions.
+        '.kbpv-acts{display:flex;align-items:center;gap:2px;position:relative;z-index:1}',
         '.kbpv-sw{position:relative;flex:none;width:34px;height:20px;margin-inline:4px;padding:0;border:.5px solid var(--dsw-alias-border-l3);border-radius:999px;background:var(--dsw-alias-bg-layer-1);cursor:pointer;transition:background .15s}',
         '.kbpv-sw.on{background:var(--dsw-alias-brand-primary);border-color:transparent}',
         '.kbpv-sw:disabled{opacity:.45;cursor:not-allowed}',
@@ -4725,8 +4726,8 @@ window.__ModuleLoader__.load({
         '.kbmh-hero-sub{font-size:12.5px;line-height:18px;color:#B9C4DE;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
         '.kbmh-hero-tag{display:inline-block;margin-right:4px;padding:0 6px;border-radius:999px;border:.5px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);font-size:10px;line-height:16px;color:#C7D2E8}',
         // The actions sit above the card-wide link of the name (the provider cards do the same with their own).
-        '.kbmh-hero-side{position:relative;z-index:1;flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px}',
-        '.kbmh-hero-btn{display:inline-flex;align-items:center;justify-content:center;height:30px;padding:0 12px;border:none;border-radius:9px;background:#FFFFFF;color:#10182B;font-family:inherit;font-size:12.5px;font-weight:600;line-height:18px;white-space:nowrap;cursor:pointer}',
+        '.kbmh-hero-side{position:relative;z-index:1;flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px}',
+        '.kbmh-hero-btn{display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 12px;border:none;border-radius:9px;background:#FFFFFF;color:#10182B;font-family:inherit;font-size:12.5px;font-weight:600;line-height:18px;white-space:nowrap;cursor:pointer}',
         '.kbmh-hero-btn:hover{background:#E8EDF9}',
         '.kbmh-hero-btn:focus-visible,.kbmh-hero-alt:focus-visible{outline:2px solid #FFFFFF;outline-offset:2px}',
         '.kbmh-hero-alt{all:unset;box-sizing:border-box;font-size:11px;line-height:14px;color:#B9C4DE;text-decoration:underline;text-underline-offset:2px;white-space:nowrap;cursor:pointer}',
