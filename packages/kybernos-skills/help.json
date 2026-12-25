@@ -34,8 +34,8 @@
   "pages": {
     "skills": {
       "title": {
-        "fr": "Réglages › Compétences",
-        "en": "Settings › Skills"
+        "fr": "Réglages des compétences",
+        "en": "Skills settings"
       },
       "what": {
         "fr": "D’où viennent les skills de ce profil : la source de l’index public, les dossiers où une installation s’écrit, et ce que ton profil compte.",
@@ -56,8 +56,8 @@
         }
       ],
       "where": {
-        "fr": "Réglages › Compétences",
-        "en": "Settings › Skills",
+        "fr": "Barre latérale › Compétences, puis l’icône des réglages",
+        "en": "Sidebar › Skills, then the settings icon",
         "page": true
       },
       "good": {

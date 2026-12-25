@@ -20,7 +20,7 @@ export const SESSION_WRITE_PATHS = new Set([
   '/kybernos-cloud/memory/add', '/kybernos-cloud/memory/delete', '/kybernos-cloud/memory/index/run', '/kybernos-cloud/memory/no-expiry', '/kybernos-cloud/memory/wipe',
   '/kybernos-cloud/memory/settings/set', '/kybernos-cloud/memory/tidy/apply', '/kybernos-cloud/memory/tidy/dismiss',
   '/kybernos-cloud/memory/tidy/scan', '/kybernos-cloud/memory/tidy/settings', '/kybernos-cloud/memory/tidy/undo', '/kybernos-cloud/memory/update',
-  '/kybernos-cloud/models/sync', '/kybernos-cloud/outbound-approvals/decide', '/kybernos-cloud/poll', '/kybernos-cloud/refresh', '/kybernos-cloud/server/apply', '/kybernos-cloud/shares/revoke', '/kybernos-cloud/shares/set',
+  '/kybernos-cloud/models/provider', '/kybernos-cloud/models/sync', '/kybernos-cloud/outbound-approvals/decide', '/kybernos-cloud/poll', '/kybernos-cloud/refresh', '/kybernos-cloud/server/apply', '/kybernos-cloud/shares/revoke', '/kybernos-cloud/shares/set',
   // The Publish button of the Creations: the person's click puts a page online, so the signed session is what proves it is a person in a browser.
   '/kybernos-cloud/sites/plan', '/kybernos-cloud/sites/publish', '/kybernos-cloud/sites/remove',
   '/kybernos-cloud/space/active', '/kybernos-cloud/space/applied', '/kybernos-cloud/space/create', '/kybernos-cloud/space/folder',

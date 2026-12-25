@@ -77,13 +77,12 @@ const { kbWsCollapseEnsure } = new Function('window', 'document', 'setTimeout', 
 
 kbWsCollapseEnsure()
 assert.equal(area.style.display, 'none', 'collapsed by default (the stored preference is 1)')
-assert.equal(btn.textContent, '▸', 'the toggle shows the collapsed glyph')
 assert.equal(btn.getAttribute('aria-expanded'), 'false', 'aria-expanded says collapsed')
 const textWrites = btn.textWrites
 const attrWrites = btn.attrWrites
 kbWsCollapseEnsure()
 kbWsCollapseEnsure()
-ok('a rescan with no change writes neither textContent nor aria-expanded (no mutation loop)')
+ok('a rescan with no change writes aria-expanded or the drawing (no mutation loop)')
 assert.equal(btn.textWrites, textWrites, 'textContent is not rewritten with the same value')
 assert.equal(btn.attrWrites, attrWrites, 'aria-expanded is not rewritten with the same value')
 
@@ -92,7 +91,7 @@ active = input
 doc.activeElement = input
 header.dispatch('focusin')
 assert.equal(area.style.display, '', 'focus in the header search expands the workspace list')
-assert.equal(btn.textContent, '▾', 'the toggle shows the expanded glyph while searching')
+assert.equal(btn.getAttribute('aria-expanded'), 'true', 'the toggle says expanded while searching')
 // ...and collapses again on blur, after a short delay so a click on a workspace row is not swallowed
 // (focusout fires on mousedown; hiding the list before mouseup/click ate the click, C15-REV-7).
 active = { tagName: 'BODY' }

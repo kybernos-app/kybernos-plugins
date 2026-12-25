@@ -1005,9 +1005,9 @@
 .kbcm-sum:hover,.kbcm-sum[aria-expanded="true"]{background:var(--dsw-alias-interactive-bg-hover)}
 .kbcm-sum>svg{flex:none;color:var(--dsw-alias-label-secondary)}
 .kbcm-sum>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kbcm-line>.kbus-metrics{flex:0 1 auto;margin-inline-start:auto}
-.kbcm-line>.kbus-metrics:has([aria-expanded="true"]){flex:1 0 100%}
-.kbcm-line>.kbus-metrics:not(:has([aria-expanded="true"])) dt{display:none}
+.kbcm-line>[data-kb="usage-metrics"]{flex:0 1 auto;margin-inline-start:auto}
+.kbcm-line>[data-kb="usage-metrics"]:has([aria-expanded="true"]){flex:1 0 100%}
+.kbcm-line>[data-kb="usage-metrics"]:not(:has([aria-expanded="true"])) dt{display:none}
 .kbhov .kbcm-grid{min-width:210px}
 .eq-why>svg{display:none}
 @media(hover:hover){.eq-rw{position:relative}.eq-why{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);z-index:1;opacity:0;pointer-events:none;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-base));padding:4px 8px}.eq-rw:hover>.eq-why,.eq-why:focus-visible{opacity:1;pointer-events:auto}.eq-rw:has(>.eq-rt [data-kb]):hover>.eq-why{inset-inline-end:auto;position:static;transform:none}}
@@ -1175,6 +1175,21 @@
         return () => { if (kbFoldActions.get(key) === actions) kbFoldActions.delete(key) }
       }, [sessionId])
 
+      // The title itself is the way in: a click (Enter from the keyboard) turns it into a field, at its own place.
+      React.useEffect(() => {
+        const head = racine.current !== null ? racine.current.closest('[data-slot="conversation.session.header"]') : null
+        const crumb = head !== null ? head.querySelector('[class*="crumbCurrent"]') : null
+        if (crumb === null) return undefined
+        const go = () => { if (live.current !== null) live.current.rename() }
+        const key = (e) => { if (e.key === 'Enter' || e.key === 'F2') { e.preventDefault(); go() } }
+        crumb.dataset.kbTitle = '1'
+        crumb.title = kbt('kbfold.rename')
+        const seat = crumb.parentElement
+        crumb.addEventListener('click', go)
+        seat.addEventListener('keydown', key)
+        return () => { crumb.removeEventListener('click', go); seat.removeEventListener('keydown', key) }
+      })
+
       if (sessionId === '') return null
       const open = kbFold.open === true
       const pinned = kbPinsState.sessions.some((x) => kbFoldBare(x) === kbFoldBare(sessionId))
@@ -1205,20 +1220,6 @@
         } catch (e) { /* the tabs are DSH's: best effort */ }
         kbFoldSet(false)
       }
-      // The title itself is the way in: a click (Enter from the keyboard) turns it into a field, at its own place.
-      React.useEffect(() => {
-        const head = racine.current !== null ? racine.current.closest('[data-slot="conversation.session.header"]') : null
-        const crumb = head !== null ? head.querySelector('[class*="crumbCurrent"]') : null
-        if (crumb === null) return undefined
-        const go = () => { if (live.current !== null) live.current.rename() }
-        const key = (e) => { if (e.key === 'Enter' || e.key === 'F2') { e.preventDefault(); go() } }
-        crumb.dataset.kbTitle = '1'
-        crumb.title = kbt('kbfold.rename')
-        const seat = crumb.parentElement
-        crumb.addEventListener('click', go)
-        seat.addEventListener('keydown', key)
-        return () => { crumb.removeEventListener('click', go); seat.removeEventListener('keydown', key) }
-      })
       const seatOf = () => {
         try {
           const crumb = racine.current.closest('[data-slot="conversation.session.header"]').querySelector('[class*="crumbCurrent"]')
@@ -1788,7 +1789,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
       // main agent to call them. Tools keeps the capabilities it mounts itself, and says where the assistants went.
       const kbt2Assistants = () => h('p', { className: 'kbt2-workers', 'data-kb': 'tool-workers' },
         kbToolsTxt({ fr: 'Les assistants de code (Codex, Claude Code, ZCode) se gèrent dans ', en: 'The coding assistants (Codex, Claude Code, ZCode) are managed in ' }),
-        h('button', { type: 'button', className: 'kbt2-link', 'data-kb': 'tool-open-workers', onClick: () => kbOpenSettingsPage(['kybernos-models']) }, kbToolsTxt({ fr: 'Réglages › Fournisseurs IA et modèles', en: 'Settings › AI Providers and Models' })), '.')
+        h('button', { type: 'button', className: 'kbt2-link', 'data-kb': 'tool-open-workers', onClick: () => kbOpenSettingsPage(['kybernos-models']) }, kbToolsTxt({ fr: 'Réglages › Fournisseur IA et modèles', en: 'Settings › AI Providers and Models' })), '.')
       const kbt2BrowserGuard = (e) => {
         if (e.id !== 'browser-use') return null
         return h('div', { 'data-kb': 'tool-browser-guard', style: { marginTop: 8, padding: '10px 12px', borderRadius: 8, border: '1px solid var(--dsw-alias-border-subtle, rgba(128,128,128,.22))', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 } },

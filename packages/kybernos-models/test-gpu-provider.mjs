@@ -28,7 +28,7 @@ const window = { fetch: async (url, opts) => {
   return { ok: true, json: async () => structuredClone(record) }
 } }
 const component = runInNewContext(code + '\nGpuProvider', {
-  window, React, AbortController, PvDrawer: 'drawer', kbFetchSize: String, kbMRefresh: () => { refreshes++ },
+  window, React, AbortController, PvDrawer: 'drawer', CardSwitch: 'switch', kbPvCardOpen: (open) => open, kbFetchSize: String, kbMRefresh: () => { refreshes++ },
   m: (key) => key, h: (tag, props, ...children) => ({ tag, ...props, children: [props?.footer, ...children].flat() }),
 })
 const visit = (node) => !node?.tag ? [] : [node, ...node.children.flatMap(visit)]

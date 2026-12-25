@@ -11902,7 +11902,7 @@ function boot(ctx) {
         if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
         // L3-06: it answers which agent team worked in which chat, from the sessions on disk: a read, but a POST that only the pages (this one and Atlas) send, so it follows the rule.
         if (writeRefused(req, res)) return
-        sendJson(res, 200, await projectData(await readJsonBody(req, 128 * 1024)))
+        sendJson(res, 200, await projectData(await readJsonBody(req)))
       } }), 'kybernos: route project-data')
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/menu-save', handler: async (req, res) => {
         if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })

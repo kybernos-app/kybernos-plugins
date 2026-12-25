@@ -222,8 +222,8 @@ console.log('V5: provider menu and reasoning review')
   check('two panes and a footer replace the left worker rail', has('kbmsl-menu', 'kbmsl-v5', 'kbmsl-panes', 'kbmsl-mid', 'detail', 'foot') && !/kbmsl-rail|model-seat-rail/.test(seat))
   check('the two-column grid becomes a full detail view on small screens',
     /\.kbmsl-panes\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+\d+px/.test(seatCss) && /\.kbmsl-v5\.review \.detail\s*\{[^}]*display:\s*flex/.test(seatCss) && has('side', 'confirm'))
-  check('the search bar includes favorites and a provider popup with worker settings',
-    has('search', 'favoriteToggle', 'filter', 'popup') && seat.includes('model-seat-search') && seat.includes('aria-expanded') && seat.includes('aria-pressed') && /kbOpenSettingsPage\(\['kybernos-workers', 'workers'\]\)/.test(seat))
+  check('the search bar includes favorites and a provider popup with a way to the providers\' settings',
+    has('search', 'favoriteToggle', 'filter', 'popup') && seat.includes('model-seat-search') && seat.includes('aria-expanded') && seat.includes('aria-pressed') && /kbOpenSettingsPage\(\['kybernos-models'/.test(seat))
   check('the seat draws Auto Mode itself: no row injected by the Auto plugin, which still hears a confirmed model', !seat.includes('data-show-auto') && !seat.includes('kbmsl:auto-settings') && seat.includes('kbmsl:model-confirmed') && seat.includes('kbmsl:auto-changed'))
   check('model rows keep separate pick and favorite actions', has('list', 'model', 'pick') && seat.includes('data-kbmsl-row') && seat.includes('model-seat-fav') && /chooseRow\(row\)/.test(seat))
   check('the thinking level uses an accessible vertical slider and an explicit confirmation',

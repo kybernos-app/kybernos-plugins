@@ -20,17 +20,11 @@
         { id: 'connect', titre: null, mots: ['remote control', 'kybernos connect', 'kybernos app'] },
         // Core pages at the root (owner, 2026-12-09 and 2026-12-25): the models, then the secrets and the web search they use, the tools, what is hidden from them, the usage.
         // A title of KB_SETTINGS_POPUP_TITLES has its place here too, for its icon and the search, but its cell is never drawn.
-        { id: 'models', titre: null, mots: [
-          'fournisseur ia et modeles', 'ai providers and models',
-          'ai routing', 'workers',
-          'vault', 'coffre',
-          'web search',
-          'outils', 'tools', 'connectors', 'skills', 'kaby mcp',
-          'personal data',
-          'usage'
-        ] },
+        { id: 'models', titre: null, mots: ['fournisseur ia et modeles', 'ai providers and models', 'ai routing', 'workers'] },
+        { id: 'tools', titre: null, mots: ['vault', 'coffre', 'web search', 'outils', 'tools', 'connectors', 'skills', 'kaby mcp', 'personal data', 'usage'] },
+        { id: 'calls', titre: null, mots: ['audio & video calls', 'appels audio et vidéo', 'appels audio et video'] },
         // « Kaby » is drawn here only where AI Agent Teams is absent.
-        { id: 'calls', titre: null, mots: ['audio & video calls', 'appels audio et vidéo', 'appels audio et video', 'kaby', 'agent presets', 'automations', 'commandes', 'commands'] },
+        { id: 'agents', titre: null, mots: ['kaby', 'agent presets', 'automations', 'commandes', 'commands'] },
         { id: 'look', titre: null, mots: ['voix', 'voice', 'theme', 'templates', 'langue', 'language'] },
         { id: 'memory', titre: kbt('settings.group.memory'), pliable: true, icone: 'memory & lessons', mots: ['memory & lessons', 'learned skills', 'atlas'] },
         // Devices & cloud has no header while all its pages are hidden.

@@ -12574,7 +12574,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         (typeof p.onOpen === 'function' ? kbV9Btn(kbe('Open', 'Ouvrir'), p.onOpen, 'outline', null, 'agent-member-open') : null)),
       (p.kaby === true ? kbV9Card(kbe('External workers', 'Workers externes'), kbe('Kaby can delegate a coding task to these, with your OK.', 'Kaby peut confier une tâche de code à ceux-ci, avec ton accord.'),
         h('div', { className: 'row wrap4' }, (Array.isArray(p.workers) && p.workers.length > 0 ? p.workers.map((w) => h('span', { key: w.id, className: 'chip' }, Icon('cpu', 12), w.label)) : h('span', { className: 'sub' }, kbe('None yet.', 'Aucun pour l’instant.'))),
-          h('span', { className: 'grow' }), kbV9Btn(kbe('AI Providers and Models', 'Fournisseurs IA et modèles'), () => kbOpenSettingsPage(['kybernos-models']), 'ghost', null, 'agent-members-workers')), null, 'wk', 'agent-members-workers-card') : null))
+          h('span', { className: 'grow' }), kbV9Btn(kbe('AI Providers and Models', 'Fournisseur IA et modèles'), () => kbOpenSettingsPage(['kybernos-models']), 'ghost', null, 'agent-members-workers')), null, 'wk', 'agent-members-workers-card') : null))
     const KbV9OneWorkflows = (p) => h('div', { className: 'kb8-sp', 'data-kb': 'agent-workflows-one' },
       kbV9Head(kbV9Word('workflows'), kbe('How the members hand work to each other.', 'Comment les membres se passent le travail.')),
       h('section', { className: 'c4', 'data-kb': 'agent-workflows-one-card' },
@@ -35561,31 +35561,31 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       { id: 'kybernos-app', title: 'kybernos app', group: 'connect' },
       { id: 'ai-models', title: 'ai providers and models', group: 'models' },
       { id: 'auto-routing', title: 'ai routing', group: 'models' },
-      { id: 'personal-data', title: 'personal data', group: 'models' },
-      { id: 'usage', title: 'usage', group: 'models' },
       { id: 'workers', title: 'workers', group: 'models' },
-      { id: 'kaby', title: 'kaby', group: 'calls' },
-      { id: 'automations', title: 'automations', group: 'calls' },
-      { id: 'commands', title: 'commands', group: 'calls' },
-      { id: 'agent-presets', title: 'agent presets', group: 'calls' },
-      { id: 'skills', title: 'skills', group: 'models' },
-      { id: 'tools', title: 'tools', group: 'models' },
-      { id: 'connectors', title: 'connectors', group: 'models' },
-      { id: 'kaby-mcp', title: 'kaby mcp', group: 'models' },
-      { id: 'vault', title: 'vault', group: 'models' },
-      { id: 'web-search', title: 'web search', group: 'models' },
-      { id: 'memory', title: 'memory & lessons', group: 'memory' },
-      { id: 'learned-skills', title: 'learned skills', group: 'memory' },
-      { id: 'atlas', title: 'atlas', group: 'memory' },
-      { id: 'voice', title: 'voice', group: 'look' },
+      { id: 'vault', title: 'vault', group: 'tools' },
+      { id: 'web-search', title: 'web search', group: 'tools' },
+      { id: 'tools', title: 'tools', group: 'tools' },
+      { id: 'connectors', title: 'connectors', group: 'tools' },
+      { id: 'skills', title: 'skills', group: 'tools' },
+      { id: 'kaby-mcp', title: 'kaby mcp', group: 'tools' },
+      { id: 'personal-data', title: 'personal data', group: 'tools' },
+      { id: 'usage', title: 'usage', group: 'tools' },
       { id: 'calls', title: 'audio & video calls', group: 'calls' },
+      { id: 'kaby', title: 'kaby', group: 'agents' },
+      { id: 'agent-presets', title: 'agent presets', group: 'agents' },
+      { id: 'automations', title: 'automations', group: 'agents' },
+      { id: 'commands', title: 'commands', group: 'agents' },
+      { id: 'voice', title: 'voice', group: 'look' },
       { id: 'theme', title: 'theme', group: 'look' },
       { id: 'templates', title: 'templates', group: 'look' },
       { id: 'language', title: 'language', group: 'look' },
+      { id: 'memory', title: 'memory & lessons', group: 'memory' },
+      { id: 'learned-skills', title: 'learned skills', group: 'memory' },
+      { id: 'atlas', title: 'atlas', group: 'memory' },
       { id: 'remote-connection', title: 'remote connection', group: 'devices' },
-      { id: 'widget', title: 'widget', group: 'system' },
       { id: 'remote-computers', title: 'remote computers', group: 'devices' },
       { id: 'phone-usb', title: 'android usb', group: 'devices' },
+      { id: 'widget', title: 'widget', group: 'system' },
       { id: 'activity-log', title: 'activity log', group: 'system' },
       { id: 'suite', title: 'kybernos suite', group: 'system' },
       // Batch 5 (2026-12-08): the Suite's own Plugins page, drawn inside Settings; the engine's page (« built-in plugins ») is kept for « Native manager ».
@@ -39788,8 +39788,8 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
         const id = e.kind + ':' + e.id
         const row = rows.find((r) => r.id === id)
         const label = row !== undefined ? row.label : (() => { try { return String(e.title()) } catch (x) { return e.kind } })()
-        return h('button', { key: id, type: 'button', role: 'menuitem', className: 'kbrp-row', 'data-kb': 'start-made', onClick: () => { props.onDismiss(); props.onOpen(id) } },
-          h('span', { className: 'kbrp-ic' }, typeof e.icon === 'function' ? h(e.icon, { size: 16 }) : Icon('box', 16)), h('span', null, label))
+        return h('button', { key: id, type: 'button', role: 'menuitem', className: 'kbrgt-row', 'data-kb': 'start-made', onClick: () => { props.onDismiss(); props.onOpen(id) } },
+          h('span', { className: 'kbrgt-ic' }, typeof e.icon === 'function' ? h(e.icon, { size: 16 }) : Icon('box', 16)), h('span', null, label))
       }))
     }
     ctx.effect(() => {
@@ -39856,19 +39856,19 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       const count = notes.length + (draft !== null && draft.edit === undefined && draft.text.trim() !== '' ? 1 : 0)
       const label = kbe('Comment', 'Commenter')
       return h(React.Fragment, null,
-        seat.bar !== null ? kbPortal(h('button', { type: 'button', className: 'kbrp-btn', 'data-kb': 'browser-comment', 'aria-pressed': on, title: label, onClick: toggle }, Icon('messageSquare', 15), h('span', null, label), count > 0 && !on ? h('b', null, count) : null), seat.button) : null,
-        on ? kbPortal(h('div', { className: 'kbrp-sheet', 'data-kb': 'browser-sheet', onClick: place, onKeyDown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); if (draft !== null) setDraft(null); else setOn(false) } } },
+        seat.bar !== null ? kbPortal(h('button', { type: 'button', className: 'kbrgt-btn', 'data-kb': 'browser-comment', 'aria-pressed': on, title: label, onClick: toggle }, Icon('messageSquare', 15), h('span', null, label), count > 0 && !on ? h('b', null, count) : null), seat.button) : null,
+        on ? kbPortal(h('div', { className: 'kbrgt-sheet', 'data-kb': 'browser-sheet', onClick: place, onKeyDown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); if (draft !== null) setDraft(null); else setOn(false) } } },
           // The page was moved since an earlier round of notes: their place no longer means anything on screen, they stay in the count and in the message.
-          notes.map((n, i) => (n.pass !== pass ? null : h('button', { key: i, type: 'button', className: 'kbrp-pin', style: { left: n.x + '%', top: n.y + '%' }, title: n.text, onClick: () => { setDraft({ ...n, edit: i, key: Date.now() }) } }, i + 1))),
-          draft !== null ? h('form', { className: 'kbrp-note', 'data-side': (draft.x > 55 ? 'l' : 'r') + (draft.y > 60 ? 't' : 'b'), style: { left: draft.x + '%', top: draft.y + '%' }, onSubmit: (e) => { e.preventDefault(); keep() } },
+          notes.map((n, i) => (n.pass !== pass ? null : h('button', { key: i, type: 'button', className: 'kbrgt-pin', style: { left: n.x + '%', top: n.y + '%' }, title: n.text, onClick: () => { setDraft({ ...n, edit: i, key: Date.now() }) } }, i + 1))),
+          draft !== null ? h('form', { className: 'kbrgt-note', 'data-side': (draft.x > 55 ? 'l' : 'r') + (draft.y > 60 ? 't' : 'b'), style: { left: draft.x + '%', top: draft.y + '%' }, onSubmit: (e) => { e.preventDefault(); keep() } },
             h('textarea', { ref: field, rows: 2, value: draft.text, 'aria-label': kbe('What should change here?', 'Que faut-il changer ici ?'), placeholder: kbe('What should change here?', 'Que faut-il changer ici ?'), onChange: (e) => { const text = e.target.value; setDraft((d) => (d === null ? d : { ...d, text })) }, onKeyDown: (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); keep() } } }),
             h('div', null,
-              draft.edit !== undefined ? h('button', { type: 'button', className: 'kbrp-icon', title: kbe('Delete', 'Supprimer'), 'aria-label': kbe('Delete', 'Supprimer'), onClick: () => { setNotes(notes.filter((n, i) => i !== draft.edit)); setDraft(null) } }, Icon('trash', 14)) : null,
-              h('button', { type: 'submit', className: 'kbrp-icon', title: kbe('Keep the note', 'Garder la note'), 'aria-label': kbe('Keep the note', 'Garder la note'), disabled: draft.text.trim() === '' }, Icon('check', 14)))) : null,
-          h('div', { className: 'kbrp-foot', onClick: (e) => { e.stopPropagation() } },
+              draft.edit !== undefined ? h('button', { type: 'button', className: 'kbrgt-icon', title: kbe('Delete', 'Supprimer'), 'aria-label': kbe('Delete', 'Supprimer'), onClick: () => { setNotes(notes.filter((n, i) => i !== draft.edit)); setDraft(null) } }, Icon('trash', 14)) : null,
+              h('button', { type: 'submit', className: 'kbrgt-icon', title: kbe('Keep the note', 'Garder la note'), 'aria-label': kbe('Keep the note', 'Garder la note'), disabled: draft.text.trim() === '' }, Icon('check', 14)))) : null,
+          h('div', { className: 'kbrgt-foot', onClick: (e) => { e.stopPropagation() } },
             count === 0 ? h('span', null, kbe('Click the page where something should change', 'Clique sur la page, là où il faut changer quelque chose')) : h('span', null, count + ' ' + (count > 1 ? kbe('comments', 'commentaires') : kbe('comment', 'commentaire'))),
-            count > 0 ? h('button', { type: 'button', className: 'kbrp-send', 'data-kb': 'browser-send', onClick: send }, kbe('Add to the chat', 'Ajouter au chat')) : null,
-            h('button', { type: 'button', className: 'kbrp-icon', title: kbe('Close', 'Fermer'), 'aria-label': kbe('Close', 'Fermer'), onClick: toggle }, Icon('x', 14)))), seat.layer) : null)
+            count > 0 ? h('button', { type: 'button', className: 'kbrgt-send', 'data-kb': 'browser-send', onClick: send }, kbe('Add to the chat', 'Ajouter au chat')) : null,
+            h('button', { type: 'button', className: 'kbrgt-icon', title: kbe('Close', 'Fermer'), 'aria-label': kbe('Close', 'Fermer'), onClick: toggle }, Icon('x', 14)))), seat.layer) : null)
     }
     let kbRpSeq = 0
     const KbRpBrowsers = () => {
@@ -39890,7 +39890,7 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
             const bar = root !== null ? root.querySelector('form') : null
             const button = document.createElement('span')
             const layer = document.createElement('div')
-            button.className = 'kbrp-seat'; layer.className = 'kbrp-layer'
+            button.className = 'kbrgt-seat'; layer.className = 'kbrgt-layer'
             if (bar !== null) bar.appendChild(button)
             if (window.getComputedStyle(host).position === 'static') host.style.position = 'relative'
             host.appendChild(layer)
@@ -39910,31 +39910,31 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
     }
     ctx.effect(() => slots.inject('shell.overlay', () => slots.register({ name: 'shell.overlay', id: 'kybernos-browser-comments', order: 61 }, KbRpBrowsers)), 'kybernos: comments on the Browser tab')
     ctx.effect(() => styles.insert(`
-.kbrp-row{display:flex;align-items:center;gap:10px;width:100%;min-height:34px;padding:6px 10px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;text-align:left;cursor:pointer}
-.kbrp-row:hover,.kbrp-row:focus-visible{background:var(--dsw-alias-interactive-bg-hover);outline:0}
-.kbrp-ic{display:inline-flex;flex:none;width:18px;justify-content:center;color:var(--dsw-alias-label-secondary)}
-.kbrp-seat{display:inline-flex;flex:none}
-.kbrp-btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 9px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;cursor:pointer}
-.kbrp-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-.kbrp-btn[aria-pressed="true"]{background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 16%,transparent);color:var(--dsw-alias-label-primary)}
-.kbrp-btn b{min-width:16px;padding:0 4px;border-radius:8px;background:var(--dsw-alias-bg-layer-3);font-size:10.5px;line-height:16px;text-align:center}
-.kbrp-layer:empty{display:none}
-.kbrp-layer{position:absolute;inset:0;z-index:3}
-.kbrp-sheet{position:absolute;inset:0;overflow:hidden;cursor:crosshair;box-shadow:inset 0 0 0 2px var(--dsw-alias-state-business-primary)}
-.kbrp-pin{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;padding:0;border:2px solid #fff;border-radius:50% 50% 50% 4px;background:var(--dsw-alias-state-business-primary);color:#fff;font:600 11px/1 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer}
-.kbrp-note{position:absolute;z-index:2;display:flex;flex-direction:column;gap:4px;width:min(260px,calc(100% - 24px));padding:8px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-1);box-shadow:0 10px 30px rgba(0,0,0,.3);cursor:default}
-.kbrp-note[data-side="lt"]{transform:translate(-100%,calc(-100% - 14px))}
-.kbrp-note[data-side="lb"]{transform:translate(-100%,14px)}
-.kbrp-note[data-side="rt"]{transform:translate(0,calc(-100% - 14px))}
-.kbrp-note[data-side="rb"]{transform:translate(0,14px)}
-.kbrp-note textarea{width:100%;box-sizing:border-box;border:0;outline:0;resize:none;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:1.45;field-sizing:content;max-height:140px}
-.kbrp-note>div{display:flex;justify-content:flex-end;gap:4px}
-.kbrp-icon{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
-.kbrp-icon:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-.kbrp-icon:disabled{opacity:.4;cursor:default}
-.kbrp-foot{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;max-width:calc(100% - 24px);box-sizing:border-box;padding:6px 6px 6px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-size:12.5px;box-shadow:0 8px 26px rgba(0,0,0,.28);cursor:default}
-.kbrp-send{height:28px;padding:0 12px;border:0;border-radius:9px;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-base);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
-@media (pointer:coarse){.kbrp-icon{width:40px;height:40px}.kbrp-send,.kbrp-btn{height:40px}.kbrp-pin{width:32px;height:32px;margin:-16px 0 0 -16px}}
+.kbrgt-row{display:flex;align-items:center;gap:10px;width:100%;min-height:34px;padding:6px 10px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.kbrgt-row:hover,.kbrgt-row:focus-visible{background:var(--dsw-alias-interactive-bg-hover);outline:0}
+.kbrgt-ic{display:inline-flex;flex:none;width:18px;justify-content:center;color:var(--dsw-alias-label-secondary)}
+.kbrgt-seat{display:inline-flex;flex:none}
+.kbrgt-btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 9px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;cursor:pointer}
+.kbrgt-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.kbrgt-btn[aria-pressed="true"]{background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 16%,transparent);color:var(--dsw-alias-label-primary)}
+.kbrgt-btn b{min-width:16px;padding:0 4px;border-radius:8px;background:var(--dsw-alias-bg-layer-3);font-size:10.5px;line-height:16px;text-align:center}
+.kbrgt-layer:empty{display:none}
+.kbrgt-layer{position:absolute;inset:0;z-index:3}
+.kbrgt-sheet{position:absolute;inset:0;overflow:hidden;cursor:crosshair;box-shadow:inset 0 0 0 2px var(--dsw-alias-state-business-primary)}
+.kbrgt-pin{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;padding:0;border:2px solid #fff;border-radius:50% 50% 50% 4px;background:var(--dsw-alias-state-business-primary);color:#fff;font:600 11px/1 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer}
+.kbrgt-note{position:absolute;z-index:2;display:flex;flex-direction:column;gap:4px;width:min(260px,calc(100% - 24px));padding:8px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-1);box-shadow:0 10px 30px rgba(0,0,0,.3);cursor:default}
+.kbrgt-note[data-side="lt"]{transform:translate(-100%,calc(-100% - 14px))}
+.kbrgt-note[data-side="lb"]{transform:translate(-100%,14px)}
+.kbrgt-note[data-side="rt"]{transform:translate(0,calc(-100% - 14px))}
+.kbrgt-note[data-side="rb"]{transform:translate(0,14px)}
+.kbrgt-note textarea{width:100%;box-sizing:border-box;border:0;outline:0;resize:none;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:1.45;field-sizing:content;max-height:140px}
+.kbrgt-note>div{display:flex;justify-content:flex-end;gap:4px}
+.kbrgt-icon{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.kbrgt-icon:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.kbrgt-icon:disabled{opacity:.4;cursor:default}
+.kbrgt-foot{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;max-width:calc(100% - 24px);box-sizing:border-box;padding:6px 6px 6px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-size:12.5px;box-shadow:0 8px 26px rgba(0,0,0,.28);cursor:default}
+.kbrgt-send{height:28px;padding:0 12px;border:0;border-radius:9px;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-base);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
+@media (pointer:coarse){.kbrgt-icon{width:40px;height:40px}.kbrgt-send,.kbrgt-btn{height:40px}.kbrgt-pin{width:32px;height:32px;margin:-16px 0 0 -16px}}
 `), 'kybernos: right pane styles')
     // ── Chat tools: the occasional actions of a chat, behind ONE button of the header (2026-10-22, mockup variant B)
     // The header carried a button each for sending to another session, sharing the link, copying the chat id and the full screen: four icons that are rarely used and that
@@ -40943,9 +40943,9 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
 .kbcm-sum:hover,.kbcm-sum[aria-expanded="true"]{background:var(--dsw-alias-interactive-bg-hover)}
 .kbcm-sum>svg{flex:none;color:var(--dsw-alias-label-secondary)}
 .kbcm-sum>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kbcm-line>.kbus-metrics{flex:0 1 auto;margin-inline-start:auto}
-.kbcm-line>.kbus-metrics:has([aria-expanded="true"]){flex:1 0 100%}
-.kbcm-line>.kbus-metrics:not(:has([aria-expanded="true"])) dt{display:none}
+.kbcm-line>[data-kb="usage-metrics"]{flex:0 1 auto;margin-inline-start:auto}
+.kbcm-line>[data-kb="usage-metrics"]:has([aria-expanded="true"]){flex:1 0 100%}
+.kbcm-line>[data-kb="usage-metrics"]:not(:has([aria-expanded="true"])) dt{display:none}
 .kbhov .kbcm-grid{min-width:210px}
 .eq-why>svg{display:none}
 @media(hover:hover){.eq-rw{position:relative}.eq-why{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);z-index:1;opacity:0;pointer-events:none;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-base));padding:4px 8px}.eq-rw:hover>.eq-why,.eq-why:focus-visible{opacity:1;pointer-events:auto}.eq-rw:has(>.eq-rt [data-kb]):hover>.eq-why{inset-inline-end:auto;position:static;transform:none}}
@@ -41113,6 +41113,21 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
         return () => { if (kbFoldActions.get(key) === actions) kbFoldActions.delete(key) }
       }, [sessionId])
 
+      // The title itself is the way in: a click (Enter from the keyboard) turns it into a field, at its own place.
+      React.useEffect(() => {
+        const head = racine.current !== null ? racine.current.closest('[data-slot="conversation.session.header"]') : null
+        const crumb = head !== null ? head.querySelector('[class*="crumbCurrent"]') : null
+        if (crumb === null) return undefined
+        const go = () => { if (live.current !== null) live.current.rename() }
+        const key = (e) => { if (e.key === 'Enter' || e.key === 'F2') { e.preventDefault(); go() } }
+        crumb.dataset.kbTitle = '1'
+        crumb.title = kbt('kbfold.rename')
+        const seat = crumb.parentElement
+        crumb.addEventListener('click', go)
+        seat.addEventListener('keydown', key)
+        return () => { crumb.removeEventListener('click', go); seat.removeEventListener('keydown', key) }
+      })
+
       if (sessionId === '') return null
       const open = kbFold.open === true
       const pinned = kbPinsState.sessions.some((x) => kbFoldBare(x) === kbFoldBare(sessionId))
@@ -41143,20 +41158,6 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
         } catch (e) { /* the tabs are DSH's: best effort */ }
         kbFoldSet(false)
       }
-      // The title itself is the way in: a click (Enter from the keyboard) turns it into a field, at its own place.
-      React.useEffect(() => {
-        const head = racine.current !== null ? racine.current.closest('[data-slot="conversation.session.header"]') : null
-        const crumb = head !== null ? head.querySelector('[class*="crumbCurrent"]') : null
-        if (crumb === null) return undefined
-        const go = () => { if (live.current !== null) live.current.rename() }
-        const key = (e) => { if (e.key === 'Enter' || e.key === 'F2') { e.preventDefault(); go() } }
-        crumb.dataset.kbTitle = '1'
-        crumb.title = kbt('kbfold.rename')
-        const seat = crumb.parentElement
-        crumb.addEventListener('click', go)
-        seat.addEventListener('keydown', key)
-        return () => { crumb.removeEventListener('click', go); seat.removeEventListener('keydown', key) }
-      })
       const seatOf = () => {
         try {
           const crumb = racine.current.closest('[data-slot="conversation.session.header"]').querySelector('[class*="crumbCurrent"]')
@@ -41726,7 +41727,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
       // main agent to call them. Tools keeps the capabilities it mounts itself, and says where the assistants went.
       const kbt2Assistants = () => h('p', { className: 'kbt2-workers', 'data-kb': 'tool-workers' },
         kbToolsTxt({ fr: 'Les assistants de code (Codex, Claude Code, ZCode) se gèrent dans ', en: 'The coding assistants (Codex, Claude Code, ZCode) are managed in ' }),
-        h('button', { type: 'button', className: 'kbt2-link', 'data-kb': 'tool-open-workers', onClick: () => kbOpenSettingsPage(['kybernos-models']) }, kbToolsTxt({ fr: 'Réglages › Fournisseurs IA et modèles', en: 'Settings › AI Providers and Models' })), '.')
+        h('button', { type: 'button', className: 'kbt2-link', 'data-kb': 'tool-open-workers', onClick: () => kbOpenSettingsPage(['kybernos-models']) }, kbToolsTxt({ fr: 'Réglages › Fournisseur IA et modèles', en: 'Settings › AI Providers and Models' })), '.')
       const kbt2BrowserGuard = (e) => {
         if (e.id !== 'browser-use') return null
         return h('div', { 'data-kb': 'tool-browser-guard', style: { marginTop: 8, padding: '10px 12px', borderRadius: 8, border: '1px solid var(--dsw-alias-border-subtle, rgba(128,128,128,.22))', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 } },
@@ -47328,17 +47329,11 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
         { id: 'connect', titre: null, mots: ['remote control', 'kybernos connect', 'kybernos app'] },
         // Core pages at the root (owner, 2026-12-09 and 2026-12-25): the models, then the secrets and the web search they use, the tools, what is hidden from them, the usage.
         // A title of KB_SETTINGS_POPUP_TITLES has its place here too, for its icon and the search, but its cell is never drawn.
-        { id: 'models', titre: null, mots: [
-          'fournisseur ia et modeles', 'ai providers and models',
-          'ai routing', 'workers',
-          'vault', 'coffre',
-          'web search',
-          'outils', 'tools', 'connectors', 'skills', 'kaby mcp',
-          'personal data',
-          'usage'
-        ] },
+        { id: 'models', titre: null, mots: ['fournisseur ia et modeles', 'ai providers and models', 'ai routing', 'workers'] },
+        { id: 'tools', titre: null, mots: ['vault', 'coffre', 'web search', 'outils', 'tools', 'connectors', 'skills', 'kaby mcp', 'personal data', 'usage'] },
+        { id: 'calls', titre: null, mots: ['audio & video calls', 'appels audio et vidéo', 'appels audio et video'] },
         // « Kaby » is drawn here only where AI Agent Teams is absent.
-        { id: 'calls', titre: null, mots: ['audio & video calls', 'appels audio et vidéo', 'appels audio et video', 'kaby', 'agent presets', 'automations', 'commandes', 'commands'] },
+        { id: 'agents', titre: null, mots: ['kaby', 'agent presets', 'automations', 'commandes', 'commands'] },
         { id: 'look', titre: null, mots: ['voix', 'voice', 'theme', 'templates', 'langue', 'language'] },
         { id: 'memory', titre: kbt('settings.group.memory'), pliable: true, icone: 'memory & lessons', mots: ['memory & lessons', 'learned skills', 'atlas'] },
         // Devices & cloud has no header while all its pages are hidden.

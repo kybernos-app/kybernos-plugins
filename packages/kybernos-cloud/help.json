@@ -17,8 +17,8 @@
       "en": "The bottom of the sidebar shows your workspace and plan; click it for “Account”, “Settings” or “Sign out”."
     },
     {
-      "fr": "Instructions : AI Agent Team › Kaby. Modèles et envoi des chats : Réglages › My account. Souvenirs : Memory & Lessons.",
-      "en": "Instructions: AI Agent Team › Kaby. Model re-import and chats: Settings › My account. Memories: Settings › Memory & Lessons."
+      "fr": "Instructions : AI Agent Team › Kaby. Envoi des chats : Réglages › My account. Souvenirs : Memory & Lessons.",
+      "en": "Instructions: AI Agent Team › Kaby. Sending chats: Settings › My account. Memories: Settings › Memory & Lessons."
     }
   ],
   "where": {
@@ -47,8 +47,8 @@
           "en": "Check your plan and how much of it is used, then your signed-in devices."
         },
         {
-          "fr": "Sous la formule, « Réimporter » relit tes modèles ; « Envoyer les chats Kybernos » demande d’abord confirmation.",
-          "en": "Under the plan, “Re-import” reads your models again; “Send Kybernos chats” asks for confirmation first."
+          "fr": "« Envoyer les chats Kybernos » demande d’abord confirmation.",
+          "en": "“Send Kybernos chats” asks for confirmation first."
         },
         {
           "fr": "« Ta configuration » copie équipes d’agents IA, compétences, bases et automatisations vers un autre ordinateur, ou en fait un fichier.",

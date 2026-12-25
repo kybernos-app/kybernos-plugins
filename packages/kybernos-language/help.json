@@ -22,8 +22,8 @@
     }
   ],
   "where": {
-    "fr": "Réglages › Langue",
-    "en": "Settings › Language",
+    "fr": "Réglages › General › Langue",
+    "en": "Settings › General › Language",
     "page": true
   },
   "good": {

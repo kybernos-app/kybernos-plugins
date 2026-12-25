@@ -88,7 +88,7 @@ console.log('a tool with nothing in the chat loses its tile, the others keep the
   await p.poll()
   check('chat 1: A (empty) is hidden, B (has content) shows', hides(p.style(), 'A') && !hides(p.style(), 'B'), p.style())
   check('chat 1: C (cannot tell) is never hidden', !hides(p.style(), 'C'))
-  check('the rule hides the whole cell around the tile, nothing else', /div:has\(> \[data-sidebar-right-guide-entry="A"\]\)\{display:none!important\}/.test(p.style()))
+  check('the rule hides the whole cell around the tile, nothing else', /\[data-sidebar-right-guide\]>div:has\(\[data-sidebar-right-guide-entry="A"\]\)\{display:none!important\}/.test(p.style()))
   state.key = 'chat-2'
   await p.poll()
   check('chat 2: the verdicts follow the chat on screen (B hidden now, A back)', hides(p.style(), 'B') && !hides(p.style(), 'A') && !hides(p.style(), 'C'), p.style())

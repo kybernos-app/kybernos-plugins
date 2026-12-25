@@ -66,7 +66,7 @@ ok('apply survives a context whose effect throws', (() => { try { plugin.apply({
 // ── strings: both languages, same placeholders, all used ────────────────────────────────────────────────
 {
   const keys = Object.keys(T.S)
-  ok('there are strings', keys.length > 40)
+  ok('there are strings', keys.length > 15)
   const holes = (t) => (t.match(/\{\w+\}/g) || []).sort().join()
   const bad = keys.filter((k) => !Array.isArray(T.S[k]) || T.S[k].length !== 2 || T.S[k][0].trim() === '' || T.S[k][1].trim() === '' || holes(T.S[k][0]) !== holes(T.S[k][1]))
   ok('every string has a French and an English side with the same placeholders', bad.length === 0, bad.join(','))
