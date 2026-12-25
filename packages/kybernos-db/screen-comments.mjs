@@ -116,7 +116,7 @@ function opsOf (db, pass) {
  * Takes a pass back in one transaction, each row to where it was when the pass began: `{ back, kept: [{ object, name, why }] }`. A field somebody changed since keeps what they wrote. A stock
  * is put right by an opposite movement, since a movement never goes away.
  */
-export function undoPass (db, pass, sign) {
+export function undoPass (db, pass, sign, layouts) {
   let back = 0
   const kept = []
   const keep = (object, record, why) => kept.push({ ...nameOf(db, { object, ...(record === undefined ? {} : { record }) }), why })
@@ -176,6 +176,7 @@ export function undoPass (db, pass, sign) {
       if (refused || changed) keep(object, record, refused ? 'refused' : 'changed')
     }
     for (const c of pass.shape || []) {
+      if (c.kind === 'layout') { if (layouts !== undefined && layouts.back(pass.db, c.object, c.now, c.was)) back += 1; else keep(c.object, undefined, 'changed'); continue }
       const views = db.objects().some((o) => o.key === c.object)
       if (c.kind === 'table' || c.kind === 'column' || !views) { keep(c.object, undefined, c.kind === 'column' ? 'column' : 'table'); continue }
       if (c.kind === 'view') {
@@ -200,7 +201,10 @@ const chatTitle = (row) => { const v = row?.projections?.values; const t = [v?.t
 const isChat = (row) => isPlain(row) && isId(row.sessionId) && row.origin !== 'subagent' && !row.parentSessionId && !row.subagent
 
 /** `controller()` is the engine's `sessionController`; `waiting()` the requests that wait for the person (held.mjs). */
-export function makeScreenComments ({ service, file, controller = () => null, waiting = () => [], now = Date.now }) {
+export function makeScreenComments ({ service, file, controller = () => null, waiting = () => [], now = Date.now, layouts = undefined }) {
+  // what the screens of the app show (screen-layouts.mjs) goes back with the rest; only what an agent wrote is part of a pass
+  const screensNow = (id) => (layouts === undefined ? {} : layouts.stamped(id))
+  const screenDiff = (pass) => Object.entries(screensNow(pass.db)).filter(([k, e]) => e.by === 'agent' && !sameJson(pass.screens?.[k]?.value ?? null, e.value)).map(([k, e]) => ({ object: k, kind: 'layout', was: pass.screens?.[k]?.value ?? null, now: e.value }))
   let kept = null
   const load = () => {
     if (kept !== null) return kept
@@ -222,7 +226,7 @@ export function makeScreenComments ({ service, file, controller = () => null, wa
   const passPatch = (id, change) => { const s = load(); save({ ...s, passes: s.passes.map((p) => (p.id === id ? { ...p, ...change } : p)) }) }
 
   /** The pass goes up to now. Asked again at each answer, it only grows. */
-  const close = (db, pass) => passPatch(pass.id, { to: seqNow(db), shape: shapeDiff(pass.before, viewsNow(db)), approvals: [...new Set([...(pass.approvals || []), ...waiting().filter((i) => i.session === pass.chat && i.at >= pass.at).map((i) => i.id)])] })
+  const close = (db, pass) => passPatch(pass.id, { to: seqNow(db), shape: [...shapeDiff(pass.before, viewsNow(db)), ...screenDiff(pass)], approvals: [...new Set([...(pass.approvals || []), ...waiting().filter((i) => i.session === pass.chat && i.at >= pass.at).map((i) => i.id)])] })
 
   const open = (id) => {
     const t = service.byId(String(id))
@@ -282,7 +286,7 @@ export function makeScreenComments ({ service, file, controller = () => null, wa
       }
     } catch (e) { return no('no_chat', 'a new chat could not be opened') }
     const s = load()
-    const pass = { id: 'p' + s.next, db: id, chat, from: seqNow(db), to: null, before: viewsNow(db), at: now() }
+    const pass = { id: 'p' + s.next, db: id, chat, from: seqNow(db), to: null, before: viewsNow(db), screens: screensNow(id), at: now() }
     const ids = picked.map((c) => c.id)
     const was = new Map(picked.map((c) => [c.id, c]))
     // kept before it leaves: an answer that comes at once finds its comment
@@ -357,7 +361,7 @@ export function makeScreenComments ({ service, file, controller = () => null, wa
         const pass = c === undefined ? undefined : load().passes.find((p) => p.id === c.pass)
         if (pass === undefined || pass.to === null) return missing
         if (pass.undone === true) return no('undone', 'this has already been taken back')
-        const r = undoPass(t.db, pass, { via: 'page', person, reason: 'Comment ' + c.id + ' taken back' })
+        const r = undoPass(t.db, pass, { via: 'page', person, reason: 'Comment ' + c.id + ' taken back' }, layouts)
         passPatch(pass.id, { undone: true })
         return { ok: true, ...r }
       },
@@ -387,7 +391,7 @@ export function makeScreenComments ({ service, file, controller = () => null, wa
     const id = typeof text === 'string' ? PASS_RE.exec(text)?.[1] : undefined
     const pass = id === undefined ? undefined : load().passes.find((p) => p.id === id && p.chat === String(sessionId) && p.to === null)
     const t = pass === undefined ? undefined : open(pass.db)
-    if (t !== undefined && !t.err) passPatch(pass.id, { from: seqNow(t.db), before: viewsNow(t.db) })
+    if (t !== undefined && !t.err) passPatch(pass.id, { from: seqNow(t.db), before: viewsNow(t.db), screens: screensNow(pass.db) })
   }
 
   const tool = (signer) => ({

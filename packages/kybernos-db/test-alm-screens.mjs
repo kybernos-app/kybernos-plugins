@@ -1,0 +1,134 @@
+// The screens of the ALM (screens/): how they are served, what each keeps of its layout, Kaby's tool for it and how it goes back with a comment, and when the page shows them.
+//
+//   node packages/kybernos-db/test-alm-screens.mjs
+
+import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import { fileURLToPath } from 'node:url'
+import vm from 'node:vm'
+import { AUTHORITY, SESSION_SECRET, browserHeaders, installSession } from './lib-session-test.mjs'
+
+const home = mkdtempSync(join(tmpdir(), 'kb-alm-screens-'))
+process.env.DSH_HOME = join(home, 'dsh')
+installSession(process.env.DSH_HOME)
+assert.equal(SESSION_SECRET.length, 32)
+const { makeService } = await import('./agent/service.mjs')
+const { installAlm } = await import('./modules/alm.mjs')
+const { pathsOf } = await import('./modules/host.mjs')
+const { SCREEN_FILES, SCREENS_ROUTE, mountRoutes, screensHandler } = await import('./routes.mjs')
+const { makeScreenComments } = await import('./screen-comments.mjs')
+const { LAYOUT_TOOL, cleanLayout, makeScreenLayouts } = await import('./screen-layouts.mjs')
+const { makeApi } = await import('./api.mjs')
+test.after(() => rmSync(home, { recursive: true, force: true }))
+
+const DIR = fileURLToPath(new URL('./screens/', import.meta.url))
+const get = async (path, headers = browserHeaders(), method = 'GET') => {
+  const out = { status: 0, headers: {}, body: '' }
+  const res = { writeHead (s, h) { out.status = s; out.headers = h ?? {} }, setHeader () {}, end (b) { out.body = b === undefined ? '' : String(b) } }
+  await screensHandler()({ url: path, method, headers: { host: AUTHORITY, ...headers }, socket: { localPort: 3080 } }, res)
+  return out
+}
+let n = 0
+const world = () => {
+  const dir = join(home, 'w' + n++)
+  const service = makeService({ dir: join(dir, 'dbs') })
+  const put = installAlm(service, { id: 'alm-fixes', snapshots: pathsOf(service.dir).snapshots })
+  assert.equal(put.ok, true)
+  const file = join(dir, 'layouts.json')
+  return { dir, service, db: service.byId(put.db).db, id: put.db, file, L: makeScreenLayouts({ service, file }) }
+}
+
+test('the page and its files need the session, a known name and this listener, and the page can reach nothing else', async () => {
+  const page = await get(SCREENS_ROUTE + '?db=x&lang=fr')
+  assert.equal(page.status, 200)
+  const csp = page.headers['content-security-policy']
+  for (const rule of ["default-src 'none'", "script-src 'self'", "connect-src 'self'", "frame-ancestors 'self'"]) assert.ok(csp.includes(rule), rule)
+  assert.doesNotMatch(csp.match(/script-src[^;]*/)[0], /unsafe/)
+  assert.doesNotMatch(page.body, /<script>|\son[a-z]+=/, 'no script in the page itself')
+  for (const [, src] of page.body.matchAll(/(?:src|href)="([^"]+)"/g)) assert.equal((await get(SCREENS_ROUTE + src)).status, 200, src)
+  assert.notEqual((await get(SCREENS_ROUTE, {})).status, 200)
+  assert.equal((await get(SCREENS_ROUTE, { ...browserHeaders(), host: 'evil.test:3080' })).status, 403)
+  for (const bad of ['NOTICES.md', '../routes.mjs', '%2e%2e/index.js', 'constructor', 'toString']) assert.equal((await get(SCREENS_ROUTE + bad)).status, 404, bad)
+  assert.equal((await get(SCREENS_ROUTE, browserHeaders(), 'POST')).status, 405)
+  assert.deepEqual(Object.values(SCREEN_FILES).map(([f]) => f).concat('NOTICES.md').sort(), readdirSync(DIR).sort(), 'every file of the folder is served or a notice')
+})
+
+test('every word of the interface that has a French text is used, and each script parses', () => {
+  const src = (f) => readFileSync(join(DIR, f), 'utf8')
+  const files = readdirSync(DIR).filter((f) => f.endsWith('.js'))
+  for (const f of files) new vm.Script(src(f), { filename: f })
+  const fr = vm.runInNewContext("const LANG = 'fr'; " + src('texts.js') + '; FR')
+  const code = files.filter((f) => f !== 'texts.js').map(src).join('\n')
+  const said = new Set([...code.matchAll(/\bT\('((?:[^'\\]|\\.)*)'\)/g)].map((m) => m[1].replace(/\\(.)/g, '$1')))
+  // the titles of the sections of a record are in LAY, and the small words of the search are read as they are
+  const lay = code.slice(code.indexOf('const LAY = {'), code.indexOf('const VERDICT'))
+  const sections = [...lay.matchAll(/\['([^']+)', [01], \[\[/g)].map((m) => m[1])
+  assert.ok(sections.length > 20)
+  for (const w of sections) if (Object.hasOwn(fr, w)) said.add(w)
+  assert.deepEqual([...new Set(sections)].filter((w) => !Object.hasOwn(fr, w)).sort(), ['Bugs', 'Commits', 'Conditions', 'Dates', 'Description', 'Notes', 'Plans'], 'the same word in both languages')
+  if (code.includes("FR['stop words']")) said.add('stop words')
+  assert.ok(said.size > 250)
+  assert.deepEqual([...said].filter((w) => !Object.hasOwn(fr, w)), [])
+  assert.deepEqual(Object.keys(fr).filter((w) => !said.has(w)), [])
+})
+
+test('a layout keeps only what the app has, survives a restart, and an empty one is the standard screen', () => {
+  const w = world()
+  const objects = w.db.objects()
+  assert.equal(cleanLayout(objects, 'nope', {}), null)
+  assert.equal(cleanLayout(objects, 'bug', []), null)
+  assert.deepEqual(cleanLayout(objects, 'bug', { group: 'nope', quick: ['title', 'nope', 'title'], view: 'kanban', off: ['list', 'report', 'x'], side: [], extra: 1 }), { quick: ['title'], view: 'kanban', off: ['report'] })
+  const blocks = [{ t: 'bars', dt: 'bug', by: 'severity', l: 'S', f: [['status', '=', 'open'], ['nope', '=', 1], ['status', 'drop', 1]], html: '<b>' }, { t: 'bars', dt: 'bug', by: 'nope' }, { t: 'number', dt: 'nope' }, { t: 'script' }, null]
+  assert.deepEqual(cleanLayout(objects, 'home', { blocks }), { blocks: [{ t: 'bars', l: 'S', dt: 'bug', f: [['status', '=', 'open']], by: 'severity' }] })
+  assert.equal(w.L.act({ db: w.id, screen: 'home', value: { blocks } }).ok, true)
+  assert.equal(statSync(w.file).mode & 0o777, 0o600)
+  const again = makeScreenLayouts({ service: w.service, file: w.file })
+  assert.equal(again.read({ db: w.id }).layouts.home.blocks.length, 1)
+  assert.deepEqual(again.act({ db: w.id, screen: 'home', value: {} }).layouts, {})
+  assert.equal(w.L.act({ db: 'nope', screen: 'home', value: {} }).ok, false)
+  assert.equal(w.L.act(null).ok, false)
+})
+
+test('Kaby changes a screen from a comment, and taking the comment back leaves what the person did since', async () => {
+  const w = world()
+  const chats = [{ sessionId: 'ses-1', updatedAt: 1 }]
+  const C = makeScreenComments({ service: w.service, file: join(w.dir, 'comments.json'), layouts: w.L, controller: () => ({ list: async () => ({ items: chats }), create: async () => ({ ok: true, value: { sessionId: 'ses-1' } }), prompt: async () => ({ ok: true }) }) })
+  const tool = w.L.tool()
+  assert.equal(tool.name, LAYOUT_TOOL)
+  const ask = async () => { const c = C.act({ db: w.id, op: 'add', at: { object: 'bug' }, text: 'Group them' }); await C.act({ db: w.id, op: 'send', ids: [c.id] }); return c.id }
+  const back = (id) => C.act({ db: w.id, op: 'undo', id })
+  const now = () => w.L.read({ db: w.id }).layouts.bug
+  w.L.act({ db: w.id, screen: 'bug', value: { view: 'report' } })
+
+  const read = await tool.execute({ database: w.id, screen: 'bug' })
+  assert.ok(read.tables[0].fields.some((f) => f.key === 'severity' && f.options.includes('p1')))
+  assert.equal((await tool.execute({ database: w.id, screen: 'nope' })).ok, false)
+
+  const one = await ask()
+  assert.equal((await tool.execute({ database: w.id, screen: 'bug', set: { group: 'severity' } })).ok, true)
+  assert.deepEqual(now(), { view: 'report', group: 'severity' }, 'what is not named stays')
+  C.answer('ses-1', { comment: one, status: 'applied', text: 'Done' })
+  assert.deepEqual([back(one).back, now()], [1, { view: 'report' }])
+
+  const two = await ask()
+  await tool.execute({ database: w.id, screen: 'bug', set: { group: 'severity' } })
+  C.answer('ses-1', { comment: two, status: 'applied', text: 'Done' })
+  w.L.act({ db: w.id, screen: 'bug', value: { group: 'status' } })
+  const r = back(two)
+  assert.deepEqual([r.back, r.kept[0].why, now()], [0, 'changed', { group: 'status' }])
+
+  const lost = await tool.execute({ database: w.id, screen: 'home', set: { blocks: [{ t: 'number', dt: 'gone' }] } })
+  assert.match(lost.left_out, /^1 /)
+})
+
+test('the routes are mounted once, and only with a store of layouts', () => {
+  const w = world()
+  const mounted = (layouts) => { const paths = []; mountRoutes({ register: (r) => { paths.push(r.path); return () => {} } }, makeApi({ service: w.service }), undefined, undefined, layouts); return paths }
+  const all = mounted(w.L)
+  assert.equal(new Set(all).size, all.length)
+  for (const p of ['/kybernos-db/layouts', '/kybernos-db/layout', '/kybernos-db/screens']) assert.ok(all.includes(p), p)
+  assert.ok(!mounted(undefined).includes('/kybernos-db/layout'))
+})

@@ -28,6 +28,7 @@ import { makeSigner } from './agent/signer.mjs'
 import { businessOf, moduleGate, moduleTools } from './agent/module-tools.mjs'
 import { joinThread, makeHeld } from './held.mjs'
 import { makeScreenComments } from './screen-comments.mjs'
+import { makeScreenLayouts } from './screen-layouts.mjs'
 import { stockTools } from './agent/stock-tools.mjs'
 import { almTools } from './agent/alm-tools.mjs'
 import { ALM, activeIn } from './modules/alm.mjs'
@@ -407,11 +408,12 @@ export function apply (ctx, options = {}) {
     let held = null
     try { held = makeHeld({ service, file: join(dirname(dbsDir(home)), 'approvals.json') }); retraits.push(joinThread({ ...held.source, who: pagePerson })) } catch (e) { say('changes that wait for a person not available: ' + why(e)) }
     // Comments on the screens of an app, sent to a chat and taken back (screen-comments.mjs).
-    const comments = makeScreenComments({ service, file: join(dirname(dbsDir(home)), 'comments.json'), controller: () => ctx.get('sessionController'), waiting: () => (held === null ? [] : held.source.list().items) })
+    const layouts = makeScreenLayouts({ service, file: join(dirname(dbsDir(home)), 'layouts.json') })
+    const comments = makeScreenComments({ service, layouts, file: join(dirname(dbsDir(home)), 'comments.json'), controller: () => ctx.get('sessionController'), waiting: () => (held === null ? [] : held.source.list().items) })
     const mountWeb = (c) => {
       try {
         const webServer = c.get('webServer')
-        if (webServer !== undefined) retraits.push(...mountRoutes(webServer, api, publisher === null ? undefined : publisher, comments))
+        if (webServer !== undefined) retraits.push(...mountRoutes(webServer, api, publisher === null ? undefined : publisher, comments, layouts))
         if (webServer !== undefined && live !== null) retraits.push(...mountLiveRoutes(webServer, live, fingerprintOf))
         if (webServer !== undefined && signatures !== null) retraits.push(...mountSignatureRoutes(webServer, signatures), ...mountSigningRoutes(webServer, signatures))
       } catch (e) { say('routes not mounted: ' + why(e)) }
@@ -432,7 +434,7 @@ export function apply (ctx, options = {}) {
         const put = (tool) => { const retrait = registry.register(tool); if (typeof retrait === 'function') retraits.push(retrait) }
         // the ALM tools cost words in every chat: they are there only once the base has the module
         let alm = false
-        const putAlm = () => { if (!alm) { alm = true; for (const tool of almTools(service, { signer })) put(tool) } }
+        const putAlm = () => { if (!alm) { alm = true; for (const tool of [...almTools(service, { signer }), layouts.tool()]) put(tool) } }
         for (const tool of [...dbTools(service, { importsDir: join(home, 'kybernos', 'imports'), share, signer, hold, ...options.toolPorts }), ...moduleTools(service, { paths: pathsOf(dbsDir(home)), added: putAlm }), ...stockTools(service, { signer, hold }), comments.tool(signer), ...(live !== null && live.links ? linkTools(live.links) : []), ...(signatures !== null ? esignTools(signatures) : [])]) put(tool)
         const base = businessOf(service, pathsOf(dbsDir(home)))
         if (!base.err && activeIn(base.db, ALM)) putAlm()

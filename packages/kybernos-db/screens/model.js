@@ -1,0 +1,169 @@
+/* kybernos-db screens: the app as the screens read it, and the way back to the host.
+   The screens change plain rows in memory; `sync()` finds what changed and writes it, one call at a time, so an undo is one more change. */
+const MIN = 6e4, NOW = Date.now(), DAY = 1440;
+const day = n => { const d = new Date(Date.now() + n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const DT = {}, APPS = {}, PEOPLE = [], BYKEY = {};
+const QS = new URLSearchParams(location.search), DB = QS.get('db') || '', LANG = QS.get('lang') === 'fr' ? 'fr' : 'en';
+const kt = (fr, en) => LANG === 'fr' ? fr : en;
+const host = name => { try { const f = parent !== window && parent[name]; return typeof f === 'function' ? f : null; } catch { return null; } };
+async function api(method, path, body) {
+  try {
+    const r = await fetch('/kybernos-db' + path, { method, cache: 'no-store', credentials: 'same-origin', ...(body === undefined ? {} : body instanceof Blob ? { headers: { 'content-type': 'application/octet-stream' }, body } : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) });
+    const d = await r.json().catch(() => null); return d && typeof d.ok === 'boolean' ? d : { ok: false, error: 'network' };
+  } catch { return { ok: false, error: 'network' }; }
+}
+const qs = o => '?' + new URLSearchParams({ db: DB, ...o });
+
+/* what each table of the ALM is called, and how its record is laid out: main (two columns), then sections (title in English, open or not, columns) */
+const W = 'half';
+const LAY = {
+  test_run: { en: 'Test Run', fr: 'Recette', icon: 'circle-play', main: [['title', 'project', 'version'], ['status', 'platform', '%progress', '%failed']], secs: [['Plans', 1, [['plans']]], ['Dates', 1, [['started_on'], ['ended_on']]], ['Environment', 0, [['environment'], ['commits']]], ['Notes', 0, [['notes']]]], cols: ['status', '%progress', '%failed', 'version'], std: ['title', 'status', 'version', 'platform'], sort: 'started_on', done: ['done'], by: 'version', act: ['running', 'done', 'Finish', 'Terminer', 'Reopen', 'Rouvrir'] },
+  bug: { en: 'Bug', fr: 'Bug', icon: 'bug', main: [['title', 'project', 'seen_in', 'found_in'], ['status', 'severity', 'nature', 'decision']], secs: [['Details', 1, [['summary'], ['description']]], ['Evidence', 1, [['evidence'], ['files']]], ['Test cases', 1, [['cases']]], ['Fix', 0, [['fix'], ['decision_note', 'notes']]]], cols: ['status', 'severity', 'seen_in'], std: ['title', 'status', 'severity', 'seen_in'], done: ['verified', 'released', 'duplicate', 'not_reproducible'], by: 'severity', act: ['open', 'verified', 'Verify', 'Vérifier', 'Reopen', 'Rouvrir'] },
+  test_plan: { en: 'Test Plan', fr: 'Plan de test', icon: 'clipboard-list', main: [['title', 'project'], ['milestone']], secs: [['Scenarios', 1, [['scenarios']]], ['Extra cases', 0, [['cases']]], ['Notes', 0, [['notes']]]], cols: ['milestone', 'project'], std: ['title', 'project', 'milestone'] },
+  test_scenario: { en: 'Test Scenario', fr: 'Scénario', icon: 'route', main: [['title'], ['project', '%cases']], secs: [['Description', 1, [['description']]]], cols: ['%cases', 'project'], std: ['title', 'project'] },
+  test_case: { en: 'Test Case', fr: 'Cas de test', icon: 'clipboard-check', status: '%verdict', main: [['title', 'scenario', 'platforms'], ['%verdict', 'priority', 'level', 'state']], secs: [['Steps', 1, [['action'], ['expected']]], ['Proof', 0, [['proof'], ['condition']]], ['More', 0, [['source', 'position'], ['notes']]]], cols: ['%verdict', 'priority', 'state', 'scenario'], std: ['title', '%verdict', 'priority', 'scenario'], done: ['passed'], by: 'priority' },
+  test_result: { en: 'Test Result', fr: 'Résultat', icon: 'list-checks', status: 'verdict', main: [['title', 'run', 'case'], ['verdict', 'tester', 'played_at']], secs: [['Evidence', 1, [['evidence']]], ['Bugs', 1, [['bugs']]], ['Reservation', 0, [['claimed_by', 'reused_from'], ['claimed_from', 'claimed_until']]]], cols: ['verdict', 'run', 'tester', 'played_at'], std: ['title', 'verdict', 'run'], done: ['passed'], by: 'tester' },
+  fix_campaign: { en: 'Fix Campaign', fr: 'Campagne de correctifs', icon: 'wrench', main: [['title', 'project'], ['status', 'version', 'claimed_by']], secs: [['Reservation', 0, [['claimed_from'], ['claimed_until']]], ['Notes', 0, [['notes']]]], cols: ['status', 'version', 'claimed_by'], std: ['title', 'status', 'version'], done: ['released', 'stopped'] },
+  worktree: { en: 'Worktree', fr: 'Worktree', icon: 'git-branch', main: [['title', 'campaign'], ['status', 'repository', 'branch']], secs: [['Commits', 1, [['base_commit'], ['last_commit']]]], cols: ['status', 'repository', 'branch', 'campaign'], std: ['title', 'status', 'repository'], done: ['merged', 'removed'] },
+  alm_version: { en: 'Version', fr: 'Version', icon: 'package', main: [['title', 'project', '%bugs'], ['status', 'due_date', 'released_on']], secs: [['Notes', 0, [['notes']]]], cols: ['status', '%bugs', 'due_date', 'project'], std: ['title', 'status', 'project'], done: ['released'] },
+  milestone: { en: 'Milestone', fr: 'Jalon', icon: 'milestone', main: [['title', 'project', 'version'], ['status', 'due_date']], secs: [['Conditions', 1, [['conditions']]]], cols: ['status', 'due_date', 'version'], std: ['title', 'project', 'status'], grp: 'project', done: ['reached', 'dropped'] },
+  delivery: { en: 'Delivery', fr: 'Livraison', icon: 'rocket', main: [['title', 'version', 'repository'], ['environment', 'installed_on', 'commit']], secs: [['Notes', 0, [['notes']]]], cols: ['version', 'environment', 'repository', 'installed_on'], std: ['title', 'version'] },
+  improvement: { en: 'Improvement', fr: 'Amélioration', icon: 'lightbulb', main: [['title', 'project', 'area'], ['status', 'effort', 'risk']], secs: [['Benefit', 1, [['benefit']]], ['Notes', 0, [['notes']]]], cols: ['status', 'area', 'effort', 'risk'], std: ['title', 'status', 'area'], done: ['done'], by: 'area' },
+  case_proposal: { en: 'Case Proposal', fr: 'Proposition de cas', icon: 'message-square-plus', main: [['title', 'case'], ['status', 'kind']], secs: [['Proposal', 1, [['proposed'], ['rationale']]], ['Notes', 0, [['notes']]]], cols: ['status', 'kind', 'case'], std: ['title', 'status'], done: ['approved', 'rejected', 'integrated'] },
+  handoff: { en: 'Handoff', fr: 'Relais', icon: 'arrow-right-left', main: [['title'], ['status', 'date']], secs: [['Work', 1, [['done', 'remaining'], ['next', 'constraints']]], ['Evidence', 0, [['evidence']]]], cols: ['status', 'date'], std: ['title', 'status'], done: ['done'] },
+  project: { en: 'Project', fr: 'Projet', icon: 'folder-kanban' },
+  project_task: { en: 'Task', fr: 'Tâche', icon: 'square-check-big' },
+};
+const VERDICT = [['passed', 'Passed', 'Réussi', 'green'], ['failed', 'Failed', 'Échoué', 'red'], ['blocked', 'Blocked', 'Bloqué', 'amber'], ['not_run', 'Not run', 'Pas joué', 'gray']];
+/* fields worked out from the other tables, never written */
+const CALC = {
+  test_run: [['progress', 'Played', 'Joués', 'Percent'], ['failed', 'Failed', 'Échecs', 'Int']],
+  test_case: [['verdict', 'Last Verdict', 'Dernier verdict', 'Select']],
+  test_scenario: [['cases', 'Cases', 'Cas', 'Int']],
+  alm_version: [['bugs', 'Open Bugs', 'Bugs ouverts', 'Int']],
+};
+const HUES = { amber: 'orange' }, hue = c => HUES[c] || c || 'gray';
+const TYPE = { text: 'Data', longtext: 'Text', number: 'Int', money: 'Int', date: 'Date', checkbox: 'Check', choice: 'Select', multichoice: 'Multi', person: 'Data', url: 'Data', email: 'Data', phone: 'Data', attachment: 'Files' };
+const VIEWS0 = {}; // the views the app holds, per table
+
+function fieldOf(f) {
+  const n = f.key === 'name' ? 'name_' : f.key, x = { n, k: f.key, l: f.label, t: f.type === 'relation' ? (f.many ? 'Links' : 'Link') : TYPE[f.type] || 'Data', req: f.required === true, ro: false };
+  if (f.options) { const seen = new Set(); x.keys = {}; x.o = f.options.map(o => { let l = o.label; while (seen.has(l)) l += ' '; seen.add(l); x.keys[l] = o.key; return l; }); x.hues = Object.fromEntries(f.options.map((o, i) => [x.o[i], hue(o.color)])); } else x.o = f.to ? '@' + f.to : '';
+  if (f.protection === 'secret') { x.ro = true; x.secret = true; }
+  return x;
+}
+/* one table as the screens want it; what the layout does not name goes in « More », so no field is ever out of reach */
+function tableOf(o) {
+  const L = LAY[o.key] || {}, name = kt(L.fr, L.en) || o.label, all = o.fields.map(fieldOf), get = n => all.find(f => f.n === n), title = o.title === 'name' ? 'name_' : o.title;
+  (CALC[o.key] || []).forEach(([n, en, fr, t]) => { const f = { n: '%' + n, k: '', l: kt(fr, en), t, ro: true, calc: true, o: '' }; if (n === 'verdict') { f.o = VERDICT.map(v => kt(v[2], v[1])); f.keys = Object.fromEntries(VERDICT.map(v => [kt(v[2], v[1]), v[0]])); f.hues = Object.fromEntries(VERDICT.map(v => [kt(v[2], v[1]), hue(v[3])])); } all.push(f); });
+  const used = new Set(), out = [], put = cols => cols.forEach((c, i) => { if (i) out.push({ t: 'Column', n: 'col' + out.length }); c.forEach(n => { const f = get(n); if (f && !used.has(n)) { used.add(n); out.push(f); } }); });
+  if (L.main) { put(L.main); L.secs.forEach(([en, open, cols]) => { if (!cols.flat().some(n => get(n) && !used.has(n))) return; out.push({ t: 'Section', l: T(en), fold: open ? 2 : 1, n: 'sec-' + en }); put(cols); }); }
+  else { const short = all.filter(f => !['Text', 'Links', 'Files'].includes(f.t)), half = Math.ceil(short.length / 2); put([[title, ...short.slice(0, half).map(f => f.n)], short.slice(half).map(f => f.n)]); }
+  const rest = all.filter(f => !used.has(f.n)); if (rest.length) { const lone = !L.main; out.push({ t: 'Section', l: kt('Plus', 'More'), fold: lone ? 2 : 1, n: 'sec-more' }); put([rest.filter((_, i) => !(i % 2)).map(f => f.n), rest.filter((_, i) => i % 2).map(f => f.n)]); }
+  const status = L.status && get(L.status) ? L.status : get('status')?.t === 'Select' ? 'status' : all.find(f => f.t === 'Select')?.n || '', sf = status && get(status);
+  const cols = (L.cols || [status, ...all.filter(f => f.n !== title && f.n !== status && !['Text', 'Links', 'Files'].includes(f.t)).slice(0, 3).map(f => f.n)]).filter(n => n && get(n));
+  all.forEach(f => { f.list = f.n === title || cols.includes(f.n); f.std = (L.std || [title, status]).includes(f.n); });
+  const lab = k => sf?.o.find(l => sf.keys[l] === k), d = { key: o.key, name, plural: o.label, icon: L.icon || 'table-2', title, colors: sf?.hues || {}, status, fields: out, rows: [], cols, dcols: cols, dview: 'list', grp: get(L.grp) ? L.grp : '', off: [], flt: [], by: get(L.by) ? L.by : '', ref: get('ref') ? 'ref' : '', sort0: get(L.sort) ? L.sort : 'creation' };
+  d.due = get('due_date') ? 'due_date' : '';
+  d.done = L.done ? L.done.map(lab).filter(Boolean) : Object.keys(d.colors).filter(k => d.colors[k] === 'green');
+  if (L.act && lab(L.act[0]) && lab(L.act[1])) d.act = { from: lab(L.act[0]), to: lab(L.act[1]), l: kt(L.act[3], L.act[2]), back: kt(L.act[5], L.act[4]) };
+  return d;
+}
+const side = a => a.map(([l, i, to, sub], n) => ({ id: 'e' + n, l, i, to, sub: !!sub, off: false }));
+const ALM_SIDE = [['test_run'], ['bug'], ['Tests', 'Tests', 'clipboard-list', ['test_plan', 'test_scenario', 'test_case', 'test_result']], ['Fixes', 'Correctifs', 'wrench', ['fix_campaign', 'worktree']], ['Releases', 'Versions', 'package', ['alm_version', 'milestone', 'delivery']], ['Follow-up', 'Suivi', 'inbox', ['improvement', 'case_proposal', 'handoff']], ['project'], ['Reports', 'Rapports', 'notepad-text', [['bug', 'severity', 'Bugs by Severity', 'Bugs par gravité'], ['test_case', '%verdict', 'Cases by Verdict', 'Cas par verdict'], ['bug', 'seen_in', 'Bugs by Version', 'Bugs par version']]]];
+function sideOf() {
+  const e = [[kt('Accueil', 'Home'), 'house', 'home']], one = (k, sub) => { if (Array.isArray(k)) { const d = BYKEY[k[0]]; if (d && fld(d, k[1])) e.push([kt(k[3], k[2]), 'chart-line', `report:${d.name}:${k[1]}`, 1]); } else if (BYKEY[k]) e.push([BYKEY[k].plural, BYKEY[k].icon, BYKEY[k].name, sub]); };
+  ALM_SIDE.forEach(x => { if (x.length === 1) return one(x[0]); if (!x[3].some(k => BYKEY[Array.isArray(k) ? k[0] : k])) return; e.push([kt(x[1], x[0]), x[2], 'section']); x[3].forEach(k => one(k, 1)); });
+  return side(e);
+}
+
+/* ---------- reading ---------- */
+const toRow = (d, r) => {
+  const o = { name: r.id, _c: +new Date(r.created.at), _m: +new Date(r.modified.at), _by: who(r.created.by), _mby: who(r.modified.by), _like: PINS.has(r.id) ? 1 : 0 };
+  vf(d).forEach(f => { if (!f.calc) o[f.n] = inOf(f, r.values[f.k]); }); return o;
+};
+const who = b => b === 'person' ? kt('toi', 'You') : b === 'agent' || b === 'kaby' ? 'Kaby' : String(b || '').startsWith('member:') ? kt('un membre', 'a member') : 'Kybernos';
+const inOf = (f, v) => f.keys ? (Array.isArray(v) ? v.map(k => f.o.find(l => f.keys[l] === k)).filter(Boolean) : f.o.find(l => f.keys[l] === v) || (f.t === 'Multi' ? [] : '')) : v ?? (['Links', 'Files', 'Multi'].includes(f.t) ? [] : f.t === 'Check' ? false : '');
+const outOf = (f, v) => f.keys ? (Array.isArray(v) ? v.map(l => f.keys[l]) : f.keys[v] ?? null) : Array.isArray(v) || typeof v === 'boolean' ? v : v === '' || v === undefined ? null : v;
+const PINS = new Set(), SNAP = new Map(), IDS = new Map(), GONE = new Set();
+let FP = '', SEQ = 0, LOST = false;
+const copyOf = (d, r) => Object.fromEntries(vf(d).filter(f => !f.calc).map(f => [f.n, Array.isArray(r[f.n]) ? [...r[f.n]] : r[f.n]]));
+async function loadTable(d) {
+  const r = await api('GET', '/records' + qs({ object: d.key })); if (!r.ok) return r;
+  d.rows = r.records.map(x => toRow(d, x)); [...SNAP.keys()].forEach(k => { if (SNAP.get(k).d === d) SNAP.delete(k); }); d.rows.forEach(x => SNAP.set(x.name, { d, v: copyOf(d, x) })); return r;
+}
+/* numbers that come from other tables: the progress of a run, the last verdict of a case */
+function calc() {
+  const res = BYKEY.test_result, by = (d, n) => { const m = new Map(); d?.rows.forEach(r => [].concat(r[n] || []).forEach(k => m.get(k)?.push(r) || m.set(k, [r]))); return m; }, vf0 = res && fld(res, 'verdict'), key = r => vf0?.keys[r.verdict];
+  if (BYKEY.test_run && res) { const m = by(res, 'run'); BYKEY.test_run.rows.forEach(r => { const l = m.get(r.name) || [], n = l.filter(x => ['passed', 'failed', 'blocked'].includes(key(x))).length; r['%progress'] = l.length ? Math.round(n / l.length * 100) : 0; r['%failed'] = l.filter(x => key(x) === 'failed').length; }); }
+  if (BYKEY.test_case) { const d = BYKEY.test_case, f = fld(d, '%verdict'), m = by(res, 'case'), lab = k => f.o.find(l => f.keys[l] === k); d.rows.forEach(r => { const x = (m.get(r.name) || []).filter(q => ['passed', 'failed', 'blocked'].includes(key(q))).sort((a, b) => String(b.played_at || '').localeCompare(String(a.played_at || '')) || b._m - a._m)[0]; r['%verdict'] = lab(x ? key(x) : 'not_run'); }); }
+  if (BYKEY.test_scenario && BYKEY.test_case) { const m = by(BYKEY.test_case, 'scenario'); BYKEY.test_scenario.rows.forEach(r => { r['%cases'] = (m.get(r.name) || []).length; }); }
+  if (BYKEY.alm_version && BYKEY.bug) { const b = BYKEY.bug, m = by(b, 'seen_in'); BYKEY.alm_version.rows.forEach(r => { r['%bugs'] = (m.get(r.name) || []).filter(x => !b.done.includes(x.status)).length; }); }
+}
+
+/* ---------- writing: what differs from the last known state goes to the host, in order ---------- */
+let LINE = Promise.resolve(), WAIT = 0;
+const real = v => Array.isArray(v) ? v.map(real) : IDS.get(v) ?? v;
+const same = (a, b) => Array.isArray(a) || Array.isArray(b) ? JSON.stringify(a || []) === JSON.stringify(b || []) : (a ?? '') === (b ?? '');
+const queue = fn => { WAIT++; LINE = LINE.then(fn).catch(() => {}).finally(() => { WAIT--; }); };
+const why = r => r.errors?.[0]?.message || r.message || kt('le serveur local ne répond pas', 'the local server does not answer');
+async function refused(d, r) { await loadTable(d); calc(); if (S.name && S.dt === d.name && !live()) Object.assign(S, { name: null, dirty: false }); draw(); toast(kt('Pas enregistré : ', 'Not saved: ') + why(r)); }
+function sync() {
+  let hit = false; const seen = new Set();
+  if (IDS.size) Object.values(DT).forEach(d => { if (d.rows.some(r => IDS.has(r.name))) d.rows = d.rows.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, IDS.has(v) || Array.isArray(v) ? real(v) : v]))); });
+  Object.values(DT).forEach(d => d.rows.forEach(r => {
+    seen.add(r.name); const s = SNAP.get(r.name), now = copyOf(d, r);
+    if (!s) {
+      hit = true; SNAP.set(r.name, { d, v: now }); const back = GONE.delete(r.name);
+      if (back) return queue(async () => { const x = await api('POST', '/write', { db: DB, object: d.key, op: 'restore', id: real(r.name) }); if (!x.ok) await refused(d, x); });
+      return queue(async () => {
+        const values = {}; vf(d).forEach(f => { if (!f.calc && !f.secret) { const v = outOf(f, real(now[f.n])); if (v !== null && !(Array.isArray(v) && !v.length)) values[f.k] = v; } });
+        const x = await api('POST', '/write', { db: DB, object: d.key, op: 'create', values }); if (!x.ok) return refused(d, x);
+        renamed(d, r.name, x.record.id); draw();
+      });
+    }
+    const ch = vf(d).filter(f => !f.calc && !f.secret && !same(now[f.n], s.v[f.n])); if (!ch.length) return;
+    hit = true; s.v = now; const values = Object.fromEntries(ch.map(f => [f.k, f])), id = r.name;
+    queue(async () => { const x = await api('POST', '/write', { db: DB, object: d.key, op: 'update', id: real(id), values: Object.fromEntries(Object.entries(values).map(([k, f]) => [k, outOf(f, real(now[f.n]))])) }); if (!x.ok) await refused(d, x); });
+  }));
+  SNAP.forEach((s, id) => { if (seen.has(id)) return; hit = true; SNAP.delete(id); GONE.add(id); queue(async () => { const x = await api('POST', '/write', { db: DB, object: s.d.key, op: 'delete', id: real(id) }); if (!x.ok) await refused(s.d, x); }); });
+  if (hit) calc();
+}
+/* the host gives a new row its id: every place that knew it under its first name follows */
+function renamed(d, a, b) {
+  IDS.set(a, b); const s = SNAP.get(a); if (s) { SNAP.delete(a); SNAP.set(b, s); } if (GONE.delete(a)) GONE.add(b);
+  const fix = r => Object.keys(r).forEach(k => { if (r[k] === a) r[k] = b; else if (Array.isArray(r[k]) && r[k].includes(a)) r[k] = r[k].map(x => x === a ? b : x); });
+  Object.values(DT).forEach(x => x.rows.forEach(fix)); SNAP.forEach(x => fix(x.v)); if (S.name === a) S.name = b; if (S.draft) fix(S.draft); if (S.sel.delete(a)) S.sel.add(b);
+}
+
+/* ---------- what somebody else changed: Kaby, another window, a person of the team ---------- */
+async function lastSeq() { const r = await api('GET', '/journal' + qs({ limit: 1 })); return r.ok ? r.entries[0]?.seq || 0 : 0; }
+async function watch() {
+  if (document.visibilityState === 'hidden' || WAIT) return;
+  const st = await api('GET', '/state'), db = st.ok && st.dbs.find(x => x.id === DB); if (!st.ok || !db) { if (!LOST) { LOST = true; toast(kt('Le serveur local ne répond plus.', 'The local server is not answering.')); } return; }
+  LOST = false; if (db.fingerprint === FP || WAIT) return; const j = await api('GET', '/journal' + qs({ limit: 100 })); if (!j.ok || WAIT) return;
+  const news = j.entries.filter(e => e.seq > SEQ), far = news.length === j.entries.length && news.length > 0, touched = new Set(news.map(e => e.object)); SEQ = Math.max(SEQ, ...j.entries.map(e => e.seq));
+  const list = Object.values(DT).filter(d => far || touched.has(d.key)); for (const d of list) await loadTable(d); if (WAIT) return;
+  takeViews(db); FP = db.fingerprint; await readLayout(); calc(); if (!$('#dlg').open && !typing()) draw();
+}
+const typing = () => { const a = document.activeElement; return S.dirty || popAt || (a && a.matches('input:not([type=checkbox]),textarea,select,[contenteditable=true]') && a.value); };
+/* the columns of a list are those of the table's first view, so Kaby and the other screens see the same choice */
+function takeViews(db) {
+  db.objects.forEach(o => { const d = BYKEY[o.key]; if (!d) return; VIEWS0[o.key] = o.views; const v = o.views.find(x => x.kind === 'table'); d.view = v || null;
+    if (v?.state.hidden.length) { const hid = new Set(v.state.hidden), shown = vf(d).filter(f => f.calc ? d.dcols.includes(f.n) : !hid.has(f.k) && !['Text', 'Files'].includes(f.t) && f.n !== d.title).map(f => f.n); d.cols = [...d.dcols.filter(n => shown.includes(n)), ...shown.filter(n => !d.dcols.includes(n))].slice(0, 7); } else d.cols = [...d.dcols];
+    vf(d).forEach(f => { f.list = f.n === d.title || d.cols.includes(f.n); }); });
+}
+async function saveCols(d) {
+  const keep = new Set(d.cols), hidden = vf(d).filter(f => !f.calc && f.n !== d.title && !keep.has(f.n)).map(f => f.k), v = d.view;
+  const r = await api('POST', '/view', { db: DB, object: d.key, op: 'save', view: v ? { ...v, state: { ...v.state, hidden } } : { name: d.plural, kind: 'table', state: { flt: { conj: 'and', items: [] }, sorts: [], hidden } } });
+  if (r.ok) d.view = r.view; else toast(kt('Colonnes pas enregistrées : ', 'Columns not saved: ') + why(r));
+}
+
+/* ---------- what each person arranges for themselves stays in this browser ---------- */
+const LS = 'kb-screens:' + DB;
+const memo = () => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch { return {}; } };
+let MEMO = '';
+function remember() {
+  const s = JSON.stringify({ pins: Object.values(DT).flatMap(d => d.rows.filter(r => r._like).map(r => r.name)), saved: SAVED, seen: BSEEN, mini: MINI, fold: S.fold, per: S.per, open: S.open, at: { page: S.page, dt: DT[S.dt]?.key, view: S.view } });
+  if (s !== MEMO) { MEMO = s; try { localStorage.setItem(LS, s); } catch { /* private window: nothing is kept */ } }
+}

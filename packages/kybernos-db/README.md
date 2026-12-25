@@ -121,6 +121,18 @@ Tests: `test-modules.mjs`.
 same version and platform; work is reserved before it starts; the status of a bug follows its campaign and its results (`modules/alm.mjs`, the agent's `alm_*` tools).
 `tools/kpm-to-alm.mjs` brings an older test base in: it only reads it, and a second pass adds what is new. Tests: `test-alm.mjs`.
 
+### Its screens (`screens/`, `screen-layouts.mjs`, since 2026-12-26)
+
+The ALM tile opens screens of its own, in a frame of the page (`GET /kybernos-db/screens/`, same guards as the data, closed CSP): a menu, a home page, and for each table a list with its key figures,
+a report, a dashboard, a board, and the record beside the list. One engine draws every table from `/state` and `/records`; `LAY` in `model.js` only says how each table is arranged, and a field it
+does not name goes in « More ». The tables stay reachable in Apps, and an ALM published on the web keeps them.
+
+- **Writes**: the screens change rows in memory, `sync()` sends what differs to `POST /write`. An undo only puts back what that one action changed. The journal is read every 5 s for what others wrote.
+- **Shared**: the columns are those of the table's first view; blocks, quick filters, grouping, views and menu are in `layouts.json` (`GET /layouts`, `POST /layout`). Kaby changes them with
+  `app_screen_layout`, and « Undo » on a comment takes that back too. **Kept in the browser**: pins, named views, folds.
+- **Worked out, never written**: the share played and the failures of a run, the last verdict of a case, the cases of a scenario, the open bugs of a version.
+- The code is in English; `T('…')` finds the French in `texts.js` (`test-alm-screens.mjs` fails on a word without one).
+
 ## Products and their stock (`modules/products*`, `modules/stock.mjs`, since 2026-12-22)
 
 The `products` module: `product`, `product_variant`, `stock_move`, `product_promo`, `product_combo` (`modules/products.json`). **The stock is the sum of its movements**: it is stored nowhere, so nothing can
