@@ -718,6 +718,10 @@
       }
       return waiting
     }
+    const kbReceiptLabels = {
+      fr: { sending: 'Envoi en cours…', preparing: 'Préparation du chat…', compacting: 'Résumé de la conversation en cours…', working: 'Kaby travaille sur ta demande…', received: 'Message reçu par Kaby' },
+      en: { sending: 'Sending…', preparing: 'Preparing chat…', compacting: 'Summarizing conversation…', working: 'Kaby is working on your request…', received: 'Kaby received your message' },
+    }
     const KbReceipt = ({ useSession, useChat }) => {
       const pending = useSession(s => s.pendingSubmissions?.findLast(x => x.placement === 'transcript')?.requestId)
       const running = useSession(s => s.running)
@@ -740,12 +744,7 @@
         } catch { clock.current = null }
       }, [pending, running, phase])
       if (!phase || phase === 'text') return null
-      const fr = kbNmLang() === 'fr'
-      const label = phase === 'sending' ? (fr ? 'Envoi en cours…' : 'Sending…')
-        : phase === 'preparing' ? (fr ? 'Préparation du chat…' : 'Preparing chat…')
-        : phase === 'compacting' ? (fr ? 'Résumé de la conversation en cours…' : 'Summarizing conversation…')
-        : phase === 'working' ? (fr ? 'Kaby travaille sur ta demande…' : 'Kaby is working on your request…')
-        : (fr ? 'Message reçu par Kaby' : 'Kaby received your message')
+      const label = (kbReceiptLabels[kbNmLang()] || kbReceiptLabels.en)[phase]
       return h('div', { role: 'status', 'data-kb': 'turn-receipt', 'data-phase': phase,
         style: { margin: '0 auto 6px', paddingInline: 12, fontSize: 13, lineHeight: 1.5, color: 'var(--dsw-alias-label-secondary)' } }, label)
     }
