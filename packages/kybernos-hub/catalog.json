@@ -3465,35 +3465,35 @@
           },
           "issues": {
             "title": {
-              "fr": "Suivi des problèmes",
-              "en": "Issue Tracking"
+              "fr": "ALM",
+              "en": "ALM"
             },
             "what": {
-              "fr": "Les problèmes et les idées à suivre, du signalement à la solution.",
-              "en": "The problems and ideas to follow, from the report to the fix."
+              "fr": "Les tests, les bugs et les versions de tes projets, reliés entre eux.",
+              "en": "The tests, bugs and versions of your projects, linked to each other."
             },
             "steps": [
               {
-                "fr": "Ajoute un problème : ce qui se passe, où, et à quel point c’est gênant.",
-                "en": "Add an issue: what happens, where, and how much it gets in the way."
+                "fr": "Range tes cas de test dans des scénarios, puis regroupe-les dans un plan de test.",
+                "en": "Put your test cases in scenarios, then group them in a test plan."
               },
               {
-                "fr": "Fais-le avancer d’étape en étape jusqu’à « résolu ».",
-                "en": "Move it from stage to stage until it is solved."
+                "fr": "Demande à Kaby de lancer une recette sur une version : un cas déjà joué dans cette version n’est pas rejoué.",
+                "en": "Ask Kaby to start a test run on a version: a case already played in that version is not played again."
               },
               {
-                "fr": "Demande à Kaby de résumer ce qui reste ouvert.",
-                "en": "Ask Kaby to sum up what is still open."
+                "fr": "Ouvre « Bugs » pour suivre chaque bug, de son signalement à sa livraison.",
+                "en": "Open “Bugs” to follow each bug, from its report to its release."
               }
             ],
             "where": {
-              "fr": "Applications › Suivi des problèmes",
-              "en": "Applications › Issue Tracking",
+              "fr": "Applications › ALM",
+              "en": "Applications › ALM",
               "page": true
             },
             "good": {
-              "fr": "Une ligne par problème : c’est plus facile à suivre.",
-              "en": "One row per problem: it is easier to follow."
+              "fr": "Relie chaque bug à un cas de test : sans cas, il peut revenir sans qu’on le voie.",
+              "en": "Link each bug to a test case: without one, it can come back unseen."
             }
           },
           "journal": {

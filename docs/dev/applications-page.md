@@ -24,7 +24,7 @@ the module has no data yet (the tile then says « To create »).
 ## One module, one page
 
 A tile opens its module **alone**: no other module shown as a tab. The Tables plugin declares its modules in `MODULES` (`packages/kybernos-db/client.js`): Products (with variants), Sales (orders, promotional prices),
-Inventory (stock, movements), Real estate agency (id `properties`: properties, lettings, sales), Issue Tracking, Journal, each with the tables it shows. The data stays in one base: a module only says
+Inventory (stock, movements), Real estate agency (id `properties`: properties, lettings, sales), ALM (id `issues`: test runs, bugs, test cases, versions, fix campaigns), Journal, each with the tables it shows. The data stays in one base: a module only says
 what is shown where. The page keeps the way to the whole app (« See the whole app ») and, when several apps hold the module, the choice of the app.
 Contacts have one screen, the CRM: when the CRM is linked to an app and present in the menu, that app's Contacts tab opens the CRM (`window.__KB_OPEN__.crm`).
 The CRM's menu is Dashboard, Contacts, Companies, Activities, Inbox. A contact's sheet lists what the other modules hold about it (its orders, its lettings) and opens a row there

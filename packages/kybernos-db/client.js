@@ -1763,13 +1763,13 @@ window.__ModuleLoader__.load({
       /** The Journal tab: every change of the app's rows, whoever made it. */
       const LOG_TAB = '@journal'
       // The modules of the Applications page this plugin shows alone, each with its own tables. `any`: every app has one (the Journal); `shop`: it needs the Products
-      // module; `names`: what a table is called there. Inventory shows the goods of the products as « Stock ».
+      // module; `names`: what a table is called there; `adds`: the shipped module Kaby turns on when no app has it. Inventory shows the goods of the products as « Stock ».
       const MODULES = Object.freeze([
         { id: 'products', label: { en: 'Products', fr: 'Produits' }, tables: ['product', 'product_variant'], shop: true, order: 10 },
         { id: 'sales', label: { en: 'Sales', fr: 'Ventes' }, tables: ['orders', 'product_promo'], order: 11 },
         { id: 'inventory', label: { en: 'Inventory', fr: 'Inventaire' }, tables: ['product', 'stock_move'], names: { product: { en: 'Stock', fr: 'Stock' } }, shop: true, order: 12 },
         { id: 'properties', label: { en: 'Real estate agency', fr: 'Agence immobilière' }, tables: ['property', 'lettings', 'sales'], needs: ['property'], order: 13 },
-        { id: 'issues', label: { en: 'Issue Tracking', fr: 'Suivi des problèmes' }, tables: ['bug', 'issue', 'ticket', 'improvement'], needs: ['bug', 'issue', 'ticket'], order: 14 },
+        { id: 'issues', label: { en: 'ALM', fr: 'ALM' }, tables: ['test_run', 'bug', 'test_case', 'test_scenario', 'test_plan', 'test_result', 'milestone', 'alm_version', 'fix_campaign', 'worktree', 'delivery', 'improvement', 'case_proposal', 'handoff', 'issue', 'ticket'], needs: ['test_run', 'bug', 'issue', 'ticket'], adds: 'alm-fixes', order: 14 },
         { id: 'journal', label: { en: 'Journal', fr: 'Journal' }, tables: [LOG_TAB], any: true, order: 20 },
       ])
       /** The table a module opens on in this database. */
@@ -5112,7 +5112,7 @@ window.__ModuleLoader__.load({
           const shops = m.any === true ? from.filter((d) => d.objects.some(isShop)) : []
           let last = null
           try { last = JSON.parse(localStorage.getItem(SEL_KEY) || 'null') } catch (e) { last = null }
-          const db = from.find((d) => plain(last) && d.id === last.db) || shops[0] || from[0] || null
+          const db = from.find((d) => plain(last) && d.id === last.db) || shops[0] || from.find((d) => d.objects.some((o) => o.key === m.tables[0])) || from[0] || null
           // no app shows it, but one that was put away holds it: it is brought back, not made a second time
           return { ok: r.ok === true, db, away: db === null && r.ok && Array.isArray(r.archived) && r.archived.some((d) => holds(m, d)) }
         }
@@ -5123,7 +5123,7 @@ window.__ModuleLoader__.load({
             const f = await find()
             if (f.db !== null) return creationSource().open({ id: f.db.id }, firstOf(m, f.db), m.id)
             if (f.away) return creationSource().home()
-            const wish = kt('Crée-moi le module « ' + m.label.fr + ' » dans mes Tables, avec quelques vues utiles. Montre-moi ce que tu vas créer avant de le faire.', 'Create the “' + m.label.en + '” module in my Tables, with a few useful views. Show me what you will create before doing it.')
+            const wish = m.adds !== undefined ? kt('Active le module « ' + m.adds + ' » dans ma base (module_turn).', 'Turn on the module “' + m.adds + '” in my base (module_turn).') : kt('Crée-moi le module « ' + m.label.fr + ' » dans mes Tables, avec quelques vues utiles. Montre-moi ce que tu vas créer avant de le faire.', 'Create the “' + m.label.en + '” module in my Tables, with a few useful views. Show me what you will create before doing it.')
             try { if (f.ok && m.any !== true && typeof window.__KB_ASK__ === 'function' && window.__KB_ASK__(wish) !== false) return undefined } catch (e) { /* the chat could not open */ }
             return creationSource().home()
           },

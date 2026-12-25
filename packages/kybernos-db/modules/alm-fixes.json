@@ -1,0 +1,879 @@
+{
+  "id": "alm-fixes",
+  "version": "1.0.0",
+  "name": {
+    "en": "Fixes and deliveries (ALM)",
+    "fr": "Correctifs et livraisons (ALM)"
+  },
+  "description": {
+    "en": "Fix campaigns, their worktrees and the deliveries of a version, for a project whose code is connected.",
+    "fr": "Les campagnes de correctifs, leurs worktrees et les livraisons d’une version, pour un projet dont le code est connecté."
+  },
+  "requires": [
+    "core",
+    "projects",
+    "project-tasks",
+    "alm"
+  ],
+  "objects": [
+    {
+      "key": "fix_campaign",
+      "label": {
+        "en": "Fix campaigns",
+        "fr": "Campagnes de correctifs"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "label": {
+            "en": "Title",
+            "fr": "Titre"
+          },
+          "required": true
+        },
+        {
+          "key": "project",
+          "type": "relation",
+          "label": {
+            "en": "Project",
+            "fr": "Projet"
+          },
+          "to": "project",
+          "inverse": {
+            "en": "Fix campaigns",
+            "fr": "Campagnes de correctifs"
+          }
+        },
+        {
+          "key": "version",
+          "type": "relation",
+          "label": {
+            "en": "Target version",
+            "fr": "Version visée"
+          },
+          "to": "alm_version",
+          "inverse": {
+            "en": "Fix campaigns",
+            "fr": "Campagnes de correctifs"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "planned",
+              "label": {
+                "en": "Planned",
+                "fr": "Prévue"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "in_progress",
+              "label": {
+                "en": "In progress",
+                "fr": "En cours"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "fixed",
+              "label": {
+                "en": "Fixed",
+                "fr": "Corrigée"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "to_verify",
+              "label": {
+                "en": "To verify",
+                "fr": "À vérifier"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "released",
+              "label": {
+                "en": "Released",
+                "fr": "Livrée"
+              },
+              "color": "green"
+            },
+            {
+              "key": "stopped",
+              "label": {
+                "en": "Stopped",
+                "fr": "Arrêtée"
+              },
+              "color": "gray"
+            }
+          ]
+        },
+        {
+          "key": "claimed_by",
+          "type": "text",
+          "label": {
+            "en": "Reserved by",
+            "fr": "Réservé par"
+          }
+        },
+        {
+          "key": "claimed_from",
+          "type": "text",
+          "label": {
+            "en": "Reserved from",
+            "fr": "Réservé depuis"
+          }
+        },
+        {
+          "key": "claimed_until",
+          "type": "text",
+          "label": {
+            "en": "Reserved until",
+            "fr": "Réservé jusqu’à"
+          }
+        },
+        {
+          "key": "notes",
+          "type": "longtext",
+          "label": {
+            "en": "Notes",
+            "fr": "Notes"
+          }
+        }
+      ]
+    },
+    {
+      "key": "worktree",
+      "label": {
+        "en": "Worktrees",
+        "fr": "Worktrees"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "label": {
+            "en": "Title",
+            "fr": "Titre"
+          },
+          "required": true
+        },
+        {
+          "key": "campaign",
+          "type": "relation",
+          "label": {
+            "en": "Campaign",
+            "fr": "Campagne"
+          },
+          "to": "fix_campaign",
+          "inverse": {
+            "en": "Worktrees",
+            "fr": "Worktrees"
+          }
+        },
+        {
+          "key": "repository",
+          "type": "text",
+          "label": {
+            "en": "Repository",
+            "fr": "Dépôt"
+          }
+        },
+        {
+          "key": "branch",
+          "type": "text",
+          "label": {
+            "en": "Branch",
+            "fr": "Branche"
+          }
+        },
+        {
+          "key": "base_commit",
+          "type": "text",
+          "label": {
+            "en": "Starting commit",
+            "fr": "Commit de départ"
+          }
+        },
+        {
+          "key": "last_commit",
+          "type": "text",
+          "label": {
+            "en": "Last commit",
+            "fr": "Dernier commit"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "open",
+              "label": {
+                "en": "Open",
+                "fr": "Ouvert"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "merged",
+              "label": {
+                "en": "Merged",
+                "fr": "Fusionné"
+              },
+              "color": "green"
+            },
+            {
+              "key": "removed",
+              "label": {
+                "en": "Removed",
+                "fr": "Retiré"
+              },
+              "color": "gray"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "delivery",
+      "label": {
+        "en": "Deliveries",
+        "fr": "Livraisons"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "label": {
+            "en": "Title",
+            "fr": "Titre"
+          },
+          "required": true
+        },
+        {
+          "key": "version",
+          "type": "relation",
+          "label": {
+            "en": "Version",
+            "fr": "Version"
+          },
+          "to": "alm_version",
+          "inverse": {
+            "en": "Deliveries",
+            "fr": "Livraisons"
+          }
+        },
+        {
+          "key": "repository",
+          "type": "text",
+          "label": {
+            "en": "Repository",
+            "fr": "Dépôt"
+          }
+        },
+        {
+          "key": "commit",
+          "type": "text",
+          "label": {
+            "en": "Commit",
+            "fr": "Commit"
+          }
+        },
+        {
+          "key": "environment",
+          "type": "text",
+          "label": {
+            "en": "Environment",
+            "fr": "Environnement"
+          }
+        },
+        {
+          "key": "installed_on",
+          "type": "date",
+          "label": {
+            "en": "Installed on",
+            "fr": "Installée le"
+          }
+        },
+        {
+          "key": "notes",
+          "type": "longtext",
+          "label": {
+            "en": "Notes",
+            "fr": "Notes"
+          }
+        }
+      ]
+    },
+    {
+      "key": "improvement",
+      "label": {
+        "en": "Improvements",
+        "fr": "Améliorations"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "label": {
+            "en": "Title",
+            "fr": "Titre"
+          },
+          "required": true
+        },
+        {
+          "key": "ref",
+          "type": "text",
+          "label": {
+            "en": "Reference",
+            "fr": "Réf"
+          },
+          "unique": "improvement_ref"
+        },
+        {
+          "key": "project",
+          "type": "relation",
+          "label": {
+            "en": "Project",
+            "fr": "Projet"
+          },
+          "to": "project",
+          "inverse": {
+            "en": "Improvements",
+            "fr": "Améliorations"
+          }
+        },
+        {
+          "key": "area",
+          "type": "text",
+          "label": {
+            "en": "Area",
+            "fr": "Domaine"
+          }
+        },
+        {
+          "key": "benefit",
+          "type": "longtext",
+          "label": {
+            "en": "Benefit",
+            "fr": "Bénéfice"
+          }
+        },
+        {
+          "key": "effort",
+          "type": "choice",
+          "label": {
+            "en": "Effort",
+            "fr": "Effort"
+          },
+          "options": [
+            {
+              "key": "s",
+              "label": {
+                "en": "S",
+                "fr": "S"
+              },
+              "color": "green"
+            },
+            {
+              "key": "m",
+              "label": {
+                "en": "M",
+                "fr": "M"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "l",
+              "label": {
+                "en": "L",
+                "fr": "L"
+              },
+              "color": "red"
+            }
+          ]
+        },
+        {
+          "key": "risk",
+          "type": "choice",
+          "label": {
+            "en": "Risk",
+            "fr": "Risque"
+          },
+          "options": [
+            {
+              "key": "low",
+              "label": {
+                "en": "Low",
+                "fr": "Faible"
+              },
+              "color": "green"
+            },
+            {
+              "key": "medium",
+              "label": {
+                "en": "Medium",
+                "fr": "Moyen"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "high",
+              "label": {
+                "en": "High",
+                "fr": "Élevé"
+              },
+              "color": "red"
+            }
+          ]
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "proposed",
+              "label": {
+                "en": "Proposed",
+                "fr": "Proposée"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "decided",
+              "label": {
+                "en": "Decided",
+                "fr": "Décidée"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "deferred",
+              "label": {
+                "en": "Deferred",
+                "fr": "Reportée"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "done",
+              "label": {
+                "en": "Done",
+                "fr": "Faite"
+              },
+              "color": "green"
+            }
+          ]
+        },
+        {
+          "key": "notes",
+          "type": "longtext",
+          "label": {
+            "en": "Notes",
+            "fr": "Notes"
+          }
+        }
+      ]
+    },
+    {
+      "key": "case_proposal",
+      "label": {
+        "en": "Case proposals",
+        "fr": "Propositions de cas"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "label": {
+            "en": "Title",
+            "fr": "Titre"
+          },
+          "required": true
+        },
+        {
+          "key": "ref",
+          "type": "text",
+          "label": {
+            "en": "Reference",
+            "fr": "Réf"
+          },
+          "unique": "case_proposal_ref"
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "label": {
+            "en": "Kind",
+            "fr": "Type"
+          },
+          "options": [
+            {
+              "key": "add",
+              "label": {
+                "en": "Add",
+                "fr": "Ajouter"
+              },
+              "color": "green"
+            },
+            {
+              "key": "change",
+              "label": {
+                "en": "Change",
+                "fr": "Modifier"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "remove",
+              "label": {
+                "en": "Remove",
+                "fr": "Retirer"
+              },
+              "color": "red"
+            }
+          ]
+        },
+        {
+          "key": "case",
+          "type": "relation",
+          "label": {
+            "en": "Test case",
+            "fr": "Cas de test"
+          },
+          "to": "test_case",
+          "inverse": {
+            "en": "Proposals",
+            "fr": "Propositions"
+          }
+        },
+        {
+          "key": "proposed",
+          "type": "longtext",
+          "label": {
+            "en": "Proposed case",
+            "fr": "Cas proposé"
+          }
+        },
+        {
+          "key": "rationale",
+          "type": "longtext",
+          "label": {
+            "en": "Why",
+            "fr": "Motif"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "proposed",
+              "label": {
+                "en": "Proposed",
+                "fr": "Proposé"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "approved",
+              "label": {
+                "en": "Approved",
+                "fr": "Accepté"
+              },
+              "color": "green"
+            },
+            {
+              "key": "rejected",
+              "label": {
+                "en": "Rejected",
+                "fr": "Refusé"
+              },
+              "color": "red"
+            },
+            {
+              "key": "integrated",
+              "label": {
+                "en": "Integrated",
+                "fr": "Intégré"
+              },
+              "color": "gray"
+            }
+          ]
+        },
+        {
+          "key": "notes",
+          "type": "longtext",
+          "label": {
+            "en": "Notes",
+            "fr": "Notes"
+          }
+        }
+      ]
+    },
+    {
+      "key": "handoff",
+      "label": {
+        "en": "Handoffs",
+        "fr": "Relais de session"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "label": {
+            "en": "Title",
+            "fr": "Titre"
+          },
+          "required": true
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "label": {
+            "en": "Date",
+            "fr": "Date"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "open",
+              "label": {
+                "en": "Open",
+                "fr": "Ouvert"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "active",
+              "label": {
+                "en": "Active",
+                "fr": "En cours"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "blocked",
+              "label": {
+                "en": "Blocked",
+                "fr": "Bloqué"
+              },
+              "color": "red"
+            },
+            {
+              "key": "done",
+              "label": {
+                "en": "Done",
+                "fr": "Terminé"
+              },
+              "color": "green"
+            }
+          ]
+        },
+        {
+          "key": "next",
+          "type": "longtext",
+          "label": {
+            "en": "Next",
+            "fr": "Suite"
+          }
+        },
+        {
+          "key": "done",
+          "type": "longtext",
+          "label": {
+            "en": "Done",
+            "fr": "Fait"
+          }
+        },
+        {
+          "key": "remaining",
+          "type": "longtext",
+          "label": {
+            "en": "Remaining",
+            "fr": "Reste"
+          }
+        },
+        {
+          "key": "evidence",
+          "type": "longtext",
+          "label": {
+            "en": "Evidence",
+            "fr": "Preuve"
+          }
+        },
+        {
+          "key": "constraints",
+          "type": "longtext",
+          "label": {
+            "en": "Constraints",
+            "fr": "Contraintes"
+          }
+        }
+      ]
+    }
+  ],
+  "extends": [
+    {
+      "object": "bug",
+      "fields": [
+        {
+          "key": "campaign",
+          "type": "relation",
+          "label": {
+            "en": "Fixed by",
+            "fr": "Corrigé par"
+          },
+          "to": "fix_campaign",
+          "inverse": {
+            "en": "Bugs",
+            "fr": "Bugs"
+          }
+        }
+      ]
+    },
+    {
+      "object": "project_task",
+      "fields": [
+        {
+          "key": "bug",
+          "type": "relation",
+          "label": {
+            "en": "Bug",
+            "fr": "Bug"
+          },
+          "to": "bug",
+          "inverse": {
+            "en": "Tasks",
+            "fr": "Tâches"
+          }
+        },
+        {
+          "key": "campaign",
+          "type": "relation",
+          "label": {
+            "en": "Fix campaign",
+            "fr": "Campagne"
+          },
+          "to": "fix_campaign",
+          "inverse": {
+            "en": "Tasks",
+            "fr": "Tâches"
+          }
+        },
+        {
+          "key": "milestone",
+          "type": "relation",
+          "label": {
+            "en": "Milestone",
+            "fr": "Jalon"
+          },
+          "to": "milestone",
+          "inverse": {
+            "en": "Tasks",
+            "fr": "Tâches"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "fix_campaign",
+      "id": "alm-campaigns",
+      "name": {
+        "en": "By status",
+        "fr": "Par état"
+      },
+      "kind": "board",
+      "by": "status",
+      "fav": true
+    },
+    {
+      "object": "worktree",
+      "id": "alm-worktrees",
+      "name": {
+        "en": "All worktrees",
+        "fr": "Tous les worktrees"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "delivery",
+      "id": "alm-deliveries",
+      "name": {
+        "en": "Calendar",
+        "fr": "Calendrier"
+      },
+      "kind": "calendar",
+      "date": "installed_on"
+    },
+    {
+      "object": "improvement",
+      "id": "alm-improvements",
+      "name": {
+        "en": "By status",
+        "fr": "Par état"
+      },
+      "kind": "board",
+      "by": "status",
+      "fav": true
+    },
+    {
+      "object": "case_proposal",
+      "id": "alm-proposals",
+      "name": {
+        "en": "By status",
+        "fr": "Par état"
+      },
+      "kind": "board",
+      "by": "status",
+      "fav": true
+    },
+    {
+      "object": "handoff",
+      "id": "alm-handoffs",
+      "name": {
+        "en": "All handoffs",
+        "fr": "Tous les relais"
+      },
+      "kind": "table",
+      "fav": true
+    }
+  ]
+}

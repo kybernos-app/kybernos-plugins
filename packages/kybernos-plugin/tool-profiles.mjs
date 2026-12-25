@@ -102,8 +102,12 @@ export const BUSINESS_TOOLS = [
   'crm_list_activities', 'crm_add_activity', 'crm_list_changes', 'crm_undo_change',
 ]
 
+/** The tests and fixes of a project (kybernos-db, registered only once the base has the ALM module): in a coding chat they come with « Enable Tables Tools ». */
+export const ALM_TOOLS = ['alm_run_start', 'alm_run_progress', 'alm_claim', 'alm_result', 'alm_campaign']
+
 /** What an ordinary office request makes: a table and its records, a dashboard, a deck, a file handed over, an automation. Hidden, Kaby said the tool did not exist (recette 2026-12-22). */
 export const MAKING_TOOLS = [
+  'module_list', 'module_turn', ...ALM_TOOLS,
   'db_list', 'db_create', 'object_define', 'field_add', 'field_update', 'relation_add', 'view_save',
   'records_list', 'records_get', 'records_create', 'records_update', 'records_delete', 'records_restore', 'records_import', 'stock_count', 'stock_adjust',
   'make_widget', 'kybernos_dashboard', 'dashboard_share', 'create_deck', 'creer_slides', 'create_image', 'create_audio', 'deliver_files',
@@ -268,7 +272,7 @@ const PROFILE_SECTION = 'kybernos:tool-profile'
 const SPECIALISTS = {
   memory: ['memory_search', 'memory_write', 'lesson_search', 'lesson_read', 'lesson_write'],
   history: ['session_search', 'session_trace', 'session_event_search', 'session_event_read', 'session_event_trace'],
-  tables: ['db_list', 'records_list', 'records_get', 'records_create', 'records_update'],
+  tables: ['db_list', 'records_list', 'records_get', 'records_create', 'records_update', ...ALM_TOOLS],
   automation: ['automation_home', 'automation_suggest', 'automation_save', 'schedule_list', 'schedule_create', 'schedule_update', 'schedule_delete'],
 }
 

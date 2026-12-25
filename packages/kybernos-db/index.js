@@ -25,10 +25,12 @@ import { SECTION_NAME, SECTION_ORDER, renderBlock } from './agent/context.mjs'
 import { makeService } from './agent/service.mjs'
 import { approvalGate, tools as dbTools } from './agent/tools.mjs'
 import { makeSigner } from './agent/signer.mjs'
-import { moduleGate, moduleTools } from './agent/module-tools.mjs'
+import { businessOf, moduleGate, moduleTools } from './agent/module-tools.mjs'
 import { joinThread, makeHeld } from './held.mjs'
 import { makeScreenComments } from './screen-comments.mjs'
 import { stockTools } from './agent/stock-tools.mjs'
+import { almTools } from './agent/alm-tools.mjs'
+import { ALM, activeIn } from './modules/alm.mjs'
 import { linkGate, linkTools } from './agent/link-tools.mjs'
 import { esignGate, esignTools } from './agent/esign-tools.mjs'
 import { makeLinks } from './live/links.mjs'
@@ -427,7 +429,13 @@ export function apply (ctx, options = {}) {
         if (registry === undefined) return
         const signer = makeSigner({ get: (name) => ctx.get(name) })
         const hold = held === null ? undefined : held.call
-        for (const tool of [...dbTools(service, { importsDir: join(home, 'kybernos', 'imports'), share, signer, hold, ...options.toolPorts }), ...moduleTools(service, { paths: pathsOf(dbsDir(home)) }), ...stockTools(service, { signer, hold }), comments.tool(signer), ...(live !== null && live.links ? linkTools(live.links) : []), ...(signatures !== null ? esignTools(signatures) : [])]) { const retrait = registry.register(tool); if (typeof retrait === 'function') retraits.push(retrait) }
+        const put = (tool) => { const retrait = registry.register(tool); if (typeof retrait === 'function') retraits.push(retrait) }
+        // the ALM tools cost words in every chat: they are there only once the base has the module
+        let alm = false
+        const putAlm = () => { if (!alm) { alm = true; for (const tool of almTools(service, { signer })) put(tool) } }
+        for (const tool of [...dbTools(service, { importsDir: join(home, 'kybernos', 'imports'), share, signer, hold, ...options.toolPorts }), ...moduleTools(service, { paths: pathsOf(dbsDir(home)), added: putAlm }), ...stockTools(service, { signer, hold }), comments.tool(signer), ...(live !== null && live.links ? linkTools(live.links) : []), ...(signatures !== null ? esignTools(signatures) : [])]) put(tool)
+        const base = businessOf(service, pathsOf(dbsDir(home)))
+        if (!base.err && activeIn(base.db, ALM)) putAlm()
       } catch (e) { say('tools not registered: ' + why(e)) }
     }
     if (ctx.get('tools') !== undefined) mountTools(ctx)

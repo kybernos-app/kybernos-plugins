@@ -14,6 +14,7 @@ import { join } from 'node:path'
 import { isUlid } from '../core/index.mjs'
 import { writeSample } from '../instantiate.mjs'
 import { dryRun, installModule, languageOfDb, readBusiness, rollbackModule, setModuleState } from '../modules/engine.mjs'
+import { OFFERED, almManifest, installAlm } from '../modules/alm.mjs'
 import { MODULE_ID, validateModule } from '../modules/spec.mjs'
 
 export const MODULE_NAMES = ['module_list', 'module_turn', 'module_draft', 'module_apply', 'module_rollback']
@@ -51,22 +52,22 @@ export function moduleTools (service, ports = {}) {
 
   const listTool = {
     name: 'module_list',
-    description: 'Lists the modules of the business base (« Mon entreprise »): the core, the trades (shop, real estate…) and the ones you made, with their state (active, archived = turned off, removed = taken back), their tables and version; and the drafts you wrote that wait for module_apply.',
+    description: 'Lists the modules of the business base (« Mon entreprise »): the core, the trades (shop, real estate…) and the ones you made, with their state (active, archived = turned off, removed = taken back), their tables and version; the shipped ones that can be added with module_turn (`available`), and the drafts you wrote that wait for module_apply.',
     parameters: { type: 'object', additionalProperties: false, properties: {} },
     output: {
       schema: { type: 'object', properties: { ok: { type: 'boolean' }, modules: { type: 'array' } }, required: ['ok'] },
-      render: (args, v) => TEXT(v.ok ? v.modules.map((m) => m.name + ' (' + m.id + ' ' + m.version + '): ' + m.state).join('\n') + (v.drafts.length ? '\nDrafts: ' + v.drafts.join(', ') : '') : 'No modules: ' + v.detail),
+      render: (args, v) => TEXT(v.ok ? v.modules.map((m) => m.name + ' (' + m.id + ' ' + m.version + '): ' + m.state).join('\n') + (v.available.length ? '\nAvailable: ' + v.available.join(', ') : '') + (v.drafts.length ? '\nDrafts: ' + v.drafts.join(', ') : '') : 'No modules: ' + v.detail),
     },
     async execute () {
       const t = businessOf(service, paths)
       if (t.err) return t.err
-      return { ok: true, db: t.id, modules: t.db.modules().map((m) => ({ id: m.id, name: m.name, version: m.version, state: m.state, source: m.source, tables: m.objects, requires: m.requires, at: m.at })), drafts: listDrafts(paths) }
+      return { ok: true, db: t.id, modules: t.db.modules().map((m) => ({ id: m.id, name: m.name, version: m.version, state: m.state, source: m.source, tables: m.objects, requires: m.requires, at: m.at })), available: OFFERED.filter((id) => !t.db.modules().some((m) => m.id === id)), drafts: listDrafts(paths) }
     },
   }
 
   const turnTool = {
     name: 'module_turn',
-    description: 'Turns a module of the business base on or off. Off puts its tables away (archived: hidden, nothing deleted) and turns off the modules that need it; on brings them back. The core never turns off. The person approves a card.',
+    description: 'Turns a module of the business base on or off. Off puts its tables away (archived: hidden, nothing deleted) and turns off the modules that need it; on brings them back, or adds a shipped module the base does not have yet (alm: versions, test runs and bugs of a project; alm-fixes: fix campaigns and deliveries). The core never turns off. The person approves a card.',
     parameters: { type: 'object', additionalProperties: false, properties: { id: { type: 'string', description: 'The module id (module_list).' }, on: { type: 'boolean' } }, required: ['id', 'on'] },
     output: {
       schema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'] },
@@ -75,6 +76,11 @@ export function moduleTools (service, ports = {}) {
     async execute (args) {
       const a = plain(args) ? args : {}
       const t = businessOf(service, paths)
+      if (a.on === true && OFFERED.includes(a.id) && (!t.err || t.err.error === 'no_business')) {
+        const r = installAlm(service, { id: a.id, by: BY, snapshots: paths.snapshots })
+        if (r.ok && typeof ports.added === 'function') ports.added()
+        return r.ok ? { ok: true, module: a.id, state: 'active', installed: r.installed } : problem(r.code, r.message)
+      }
       if (t.err) return t.err
       const r = setModuleState({ db: t.db, id: String(a.id), on: a.on === true, by: BY, cascade: true })
       return r.ok ? { ok: true, module: r.entry.name, state: r.entry.state, ...(r.also ? { also: r.also } : {}) } : problem(r.code, r.message)
@@ -195,8 +201,13 @@ export function moduleGate (service, exec, paths) {
   if (!plain(exec) || !['module_turn', 'module_apply', 'module_rollback'].includes(exec.name)) return null
   const a = plain(exec.arguments) ? exec.arguments : {}
   const t = businessOf(service, paths)
-  if (t.err) return null
   let words = null
+  if (exec.name === 'module_turn' && a.on === true && OFFERED.includes(a.id) && (t.err ? t.err.error === 'no_business' : !t.db.modules().some((m) => m.id === a.id))) {
+    const m = almManifest(a.id)
+    const { en, fr } = CARD.apply(m.name.en, m.name.fr, m.objects.map((o) => o.label.fr).join(', '))
+    return { kind: 'ask', reason: en, displayReason: { en, fr } }
+  }
+  if (t.err) return null
   if (exec.name === 'module_apply') {
     const raw = readDraft(paths, a.id)
     if (raw === null) return null

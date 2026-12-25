@@ -12,6 +12,7 @@ import { makeService } from './agent/service.mjs'
 import { NAMES } from './agent/tools.mjs'
 import { MODULE_NAMES } from './agent/module-tools.mjs'
 import { STOCK_NAMES } from './agent/stock-tools.mjs'
+import { ALM_NAMES } from './agent/alm-tools.mjs'
 import { LINK_NAMES } from './agent/link-tools.mjs'
 import { ESIGN_NAMES } from './agent/esign-tools.mjs'
 import { DB_TEMPLATE_POINT } from './template.mjs'
@@ -90,6 +91,21 @@ await ok('it registers the thirteen tools, the approval, and cleans all of it up
   cleanup()
   assert.equal(ctx.registered.size, 0, 'the tools are taken off')
   assert.equal(ctx.handlers.size, 0, 'the approval is taken off')
+})
+
+await ok('the ALM tools come with the module, at once and at the next start', async () => {
+  const home = fresh()
+  const ctx = fakeCtx()
+  apply(ctx, options(home))
+  assert.equal(ctx.registered.has(ALM_NAMES[0]), false)
+  assert.equal((await ctx.registered.get('module_turn').execute({ id: 'alm', on: true })).ok, true)
+  for (const name of ALM_NAMES) assert.ok(ctx.registered.has(name), name)
+  ctx.effects[0].fn()()
+  assert.equal(ctx.registered.size, 0)
+  const again = fakeCtx()
+  apply(again, options(home))
+  for (const name of ALM_NAMES) assert.ok(again.registered.has(name), name)
+  again.effects[0].fn()()
 })
 
 await ok('switching the bundle off closes the databases it opened', async () => {

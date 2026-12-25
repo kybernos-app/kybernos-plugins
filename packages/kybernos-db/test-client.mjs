@@ -263,7 +263,7 @@ await okAsync('a module of the Applications page opens alone on the app that hol
     dbs = [app('qa', 'scenario', 'improvement')]
     assert.equal(await tile('issues').ready(), false, 'ideas for later are not a bug tracker')
     await tile('issues').open()
-    assert.ok(asked.length === 1 && asked[0].includes('Issue Tracking') && pages.length === 3)
+    assert.ok(asked.length === 1 && asked[0].includes('alm-fixes') && pages.length === 3)
     // put away with its app: the tile says so and leads to the archived apps, it never asks for a second one
     away = [app('shop', 'contact', 'orders')]
     assert.equal(await tile('sales').ready(), 'archived')

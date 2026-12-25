@@ -114,6 +114,13 @@ The registry of the modules is the meta key `modules` of the base (`db.modules()
 
 Tests: `test-modules.mjs`.
 
+## ALM: tests, bugs and versions (`modules/alm*`, since 2026-12-25)
+
+`alm.json` holds the versions, milestones, scenarios, test cases, plans, runs, results and bugs of a project; `alm-fixes.json` adds the fix campaigns, their worktrees and the deliveries
+(a project whose code is connected; an outside app is tested without it). `module_turn` adds them by name. A run copies the cases of its plans and takes over what is already known for the
+same version and platform; work is reserved before it starts; the status of a bug follows its campaign and its results (`modules/alm.mjs`, the agent's `alm_*` tools).
+`tools/kpm-to-alm.mjs` brings an older test base in: it only reads it, and a second pass adds what is new. Tests: `test-alm.mjs`.
+
 ## Products and their stock (`modules/products*`, `modules/stock.mjs`, since 2026-12-22)
 
 The `products` module: `product`, `product_variant`, `stock_move`, `product_promo`, `product_combo` (`modules/products.json`). **The stock is the sum of its movements**: it is stored nowhere, so nothing can

@@ -1,0 +1,1494 @@
+{
+  "id": "alm",
+  "version": "1.0.0",
+  "name": {
+    "en": "Application lifecycle (ALM)",
+    "fr": "Cycle de vie des applications (ALM)"
+  },
+  "description": {
+    "en": "Versions, milestones, test cases, test runs and bugs of a project, linked to each other.",
+    "fr": "Les versions, jalons, cas de test, recettes et bugs d’un projet, reliés entre eux."
+  },
+  "requires": [
+    "core",
+    "projects"
+  ],
+  "objects": [
+    {
+      "key": "alm_version",
+      "label": {
+        "en": "Versions",
+        "fr": "Versions"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "label": {
+            "en": "Title",
+            "fr": "Titre"
+          },
+          "required": true
+        },
+        {
+          "key": "project",
+          "type": "relation",
+          "label": {
+            "en": "Project",
+            "fr": "Projet"
+          },
+          "to": "project",
+          "inverse": {
+            "en": "Versions",
+            "fr": "Versions"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "planned",
+              "label": {
+                "en": "Planned",
+                "fr": "Prévue"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "preparing",
+              "label": {
+                "en": "In preparation",
+                "fr": "En préparation"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "released",
+              "label": {
+                "en": "Released",
+                "fr": "Publiée"
+              },
+              "color": "green"
+            }
+          ]
+        },
+        {
+          "key": "due_date",
+          "type": "date",
+          "label": {
+            "en": "Planned date",
+            "fr": "Date prévue"
+          }
+        },
+        {
+          "key": "released_on",
+          "type": "date",
+          "label": {
+            "en": "Released on",
+            "fr": "Publiée le"
+          }
+        },
+        {
+          "key": "notes",
+          "type": "longtext",
+          "label": {
+            "en": "Notes",
+            "fr": "Notes"
+          }
+        }
+      ]
+    },
+    {
+      "key": "milestone",
+      "label": {
+        "en": "Milestones",
+        "fr": "Jalons"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "label": {
+            "en": "Title",
+            "fr": "Titre"
+          },
+          "required": true
+        },
+        {
+          "key": "project",
+          "type": "relation",
+          "label": {
+            "en": "Project",
+            "fr": "Projet"
+          },
+          "to": "project",
+          "inverse": {
+            "en": "Milestones",
+            "fr": "Jalons"
+          }
+        },
+        {
+          "key": "due_date",
+          "type": "date",
+          "label": {
+            "en": "Date",
+            "fr": "Date"
+          }
+        },
+        {
+          "key": "conditions",
+          "type": "longtext",
+          "label": {
+            "en": "Conditions to meet",
+            "fr": "Conditions à remplir"
+          }
+        },
+        {
+          "key": "version",
+          "type": "relation",
+          "label": {
+            "en": "Expected version",
+            "fr": "Version attendue"
+          },
+          "to": "alm_version",
+          "inverse": {
+            "en": "Milestones",
+            "fr": "Jalons"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "open",
+              "label": {
+                "en": "Open",
+                "fr": "Ouvert"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "reached",
+              "label": {
+                "en": "Reached",
+                "fr": "Atteint"
+              },
+              "color": "green"
+            },
+            {
+              "key": "dropped",
+              "label": {
+                "en": "Dropped",
+                "fr": "Abandonné"
+              },
+              "color": "gray"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "test_scenario",
+      "label": {
+        "en": "Test scenarios",
+        "fr": "Scénarios"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "label": {
+            "en": "Title",
+            "fr": "Titre"
+          },
+          "required": true
+        },
+        {
+          "key": "project",
+          "type": "relation",
+          "label": {
+            "en": "Project",
+            "fr": "Projet"
+          },
+          "to": "project",
+          "inverse": {
+            "en": "Test scenarios",
+            "fr": "Scénarios"
+          }
+        },
+        {
+          "key": "description",
+          "type": "longtext",
+          "label": {
+            "en": "Description",
+            "fr": "Description"
+          }
+        }
+      ]
+    },
+    {
+      "key": "test_case",
+      "label": {
+        "en": "Test cases",
+        "fr": "Cas de test"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "label": {
+            "en": "Title",
+            "fr": "Titre"
+          },
+          "required": true
+        },
+        {
+          "key": "ref",
+          "type": "text",
+          "label": {
+            "en": "Reference",
+            "fr": "Réf"
+          },
+          "unique": "test_case_ref"
+        },
+        {
+          "key": "scenario",
+          "type": "relation",
+          "label": {
+            "en": "Scenario",
+            "fr": "Scénario"
+          },
+          "to": "test_scenario",
+          "inverse": {
+            "en": "Test cases",
+            "fr": "Cas de test"
+          }
+        },
+        {
+          "key": "position",
+          "type": "number",
+          "label": {
+            "en": "Order",
+            "fr": "Ordre"
+          }
+        },
+        {
+          "key": "action",
+          "type": "longtext",
+          "label": {
+            "en": "What to do",
+            "fr": "Ce qu’il faut faire"
+          }
+        },
+        {
+          "key": "expected",
+          "type": "longtext",
+          "label": {
+            "en": "What must be seen",
+            "fr": "Ce qu’on doit voir"
+          }
+        },
+        {
+          "key": "proof",
+          "type": "longtext",
+          "label": {
+            "en": "Expected proof",
+            "fr": "Preuve attendue"
+          }
+        },
+        {
+          "key": "condition",
+          "type": "text",
+          "label": {
+            "en": "Condition",
+            "fr": "Condition"
+          }
+        },
+        {
+          "key": "priority",
+          "type": "choice",
+          "label": {
+            "en": "Priority",
+            "fr": "Priorité"
+          },
+          "options": [
+            {
+              "key": "p1",
+              "label": {
+                "en": "P1",
+                "fr": "P1"
+              },
+              "color": "red"
+            },
+            {
+              "key": "p2",
+              "label": {
+                "en": "P2",
+                "fr": "P2"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "p3",
+              "label": {
+                "en": "P3",
+                "fr": "P3"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "p4",
+              "label": {
+                "en": "P4",
+                "fr": "P4"
+              },
+              "color": "gray"
+            }
+          ]
+        },
+        {
+          "key": "level",
+          "type": "choice",
+          "label": {
+            "en": "Level",
+            "fr": "Niveau"
+          },
+          "options": [
+            {
+              "key": "smoke",
+              "label": {
+                "en": "Smoke test",
+                "fr": "Contrôle d’entrée"
+              },
+              "color": "red"
+            },
+            {
+              "key": "critical",
+              "label": {
+                "en": "Money and security",
+                "fr": "Argent et sécurité"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "journey",
+              "label": {
+                "en": "Journey",
+                "fr": "Parcours"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "deep",
+              "label": {
+                "en": "In depth",
+                "fr": "Approfondi"
+              },
+              "color": "gray"
+            }
+          ]
+        },
+        {
+          "key": "state",
+          "type": "choice",
+          "label": {
+            "en": "State",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "ready",
+              "label": {
+                "en": "Ready",
+                "fr": "Prêt"
+              },
+              "color": "green"
+            },
+            {
+              "key": "waiting",
+              "label": {
+                "en": "Waiting for an environment",
+                "fr": "En attente d’un environnement"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "to_define",
+              "label": {
+                "en": "To define",
+                "fr": "À cadrer"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "to_decide",
+              "label": {
+                "en": "To decide",
+                "fr": "À arbitrer"
+              },
+              "color": "pink"
+            },
+            {
+              "key": "missing",
+              "label": {
+                "en": "Feature missing",
+                "fr": "Fonction absente"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "planned",
+              "label": {
+                "en": "On the roadmap",
+                "fr": "Feuille de route"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "retired",
+              "label": {
+                "en": "Retired",
+                "fr": "Retiré"
+              },
+              "color": "gray"
+            }
+          ]
+        },
+        {
+          "key": "platforms",
+          "type": "multichoice",
+          "label": {
+            "en": "Platforms",
+            "fr": "Plateformes"
+          },
+          "options": [
+            {
+              "key": "web",
+              "label": {
+                "en": "Web",
+                "fr": "Web"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "desktop",
+              "label": {
+                "en": "Desktop app",
+                "fr": "App de bureau"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "android",
+              "label": {
+                "en": "Android",
+                "fr": "Android"
+              },
+              "color": "green"
+            },
+            {
+              "key": "ios",
+              "label": {
+                "en": "iPhone",
+                "fr": "iPhone"
+              },
+              "color": "teal"
+            }
+          ]
+        },
+        {
+          "key": "source",
+          "type": "text",
+          "label": {
+            "en": "Source",
+            "fr": "Source"
+          }
+        },
+        {
+          "key": "notes",
+          "type": "longtext",
+          "label": {
+            "en": "Notes",
+            "fr": "Notes"
+          }
+        }
+      ]
+    },
+    {
+      "key": "test_plan",
+      "label": {
+        "en": "Test plans",
+        "fr": "Plans de test"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "label": {
+            "en": "Title",
+            "fr": "Titre"
+          },
+          "required": true
+        },
+        {
+          "key": "project",
+          "type": "relation",
+          "label": {
+            "en": "Project",
+            "fr": "Projet"
+          },
+          "to": "project",
+          "inverse": {
+            "en": "Test plans",
+            "fr": "Plans de test"
+          }
+        },
+        {
+          "key": "scenarios",
+          "type": "relation",
+          "label": {
+            "en": "Scenarios",
+            "fr": "Scénarios"
+          },
+          "to": "test_scenario",
+          "many": true,
+          "inverse": {
+            "en": "Test plans",
+            "fr": "Plans de test"
+          }
+        },
+        {
+          "key": "cases",
+          "type": "relation",
+          "label": {
+            "en": "Extra cases",
+            "fr": "Cas isolés"
+          },
+          "to": "test_case",
+          "many": true,
+          "inverse": {
+            "en": "Test plans",
+            "fr": "Plans de test"
+          }
+        },
+        {
+          "key": "milestone",
+          "type": "relation",
+          "label": {
+            "en": "Milestone",
+            "fr": "Jalon"
+          },
+          "to": "milestone",
+          "inverse": {
+            "en": "Test plans",
+            "fr": "Plans de test"
+          }
+        },
+        {
+          "key": "notes",
+          "type": "longtext",
+          "label": {
+            "en": "Notes",
+            "fr": "Notes"
+          }
+        }
+      ]
+    },
+    {
+      "key": "test_run",
+      "label": {
+        "en": "Test runs",
+        "fr": "Recettes"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "label": {
+            "en": "Title",
+            "fr": "Titre"
+          },
+          "required": true
+        },
+        {
+          "key": "project",
+          "type": "relation",
+          "label": {
+            "en": "Project",
+            "fr": "Projet"
+          },
+          "to": "project",
+          "inverse": {
+            "en": "Test runs",
+            "fr": "Recettes"
+          }
+        },
+        {
+          "key": "version",
+          "type": "relation",
+          "label": {
+            "en": "Tested version",
+            "fr": "Version testée"
+          },
+          "to": "alm_version",
+          "inverse": {
+            "en": "Test runs",
+            "fr": "Recettes"
+          }
+        },
+        {
+          "key": "plans",
+          "type": "relation",
+          "label": {
+            "en": "Test plans",
+            "fr": "Plans de test"
+          },
+          "to": "test_plan",
+          "many": true,
+          "inverse": {
+            "en": "Test runs",
+            "fr": "Recettes"
+          }
+        },
+        {
+          "key": "platform",
+          "type": "choice",
+          "label": {
+            "en": "Platform",
+            "fr": "Plateforme"
+          },
+          "options": [
+            {
+              "key": "web",
+              "label": {
+                "en": "Web",
+                "fr": "Web"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "desktop",
+              "label": {
+                "en": "Desktop app",
+                "fr": "App de bureau"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "android",
+              "label": {
+                "en": "Android",
+                "fr": "Android"
+              },
+              "color": "green"
+            },
+            {
+              "key": "ios",
+              "label": {
+                "en": "iPhone",
+                "fr": "iPhone"
+              },
+              "color": "teal"
+            }
+          ]
+        },
+        {
+          "key": "environment",
+          "type": "text",
+          "label": {
+            "en": "Environment",
+            "fr": "Environnement"
+          }
+        },
+        {
+          "key": "commits",
+          "type": "longtext",
+          "label": {
+            "en": "Exact commits",
+            "fr": "Commits exacts"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "planned",
+              "label": {
+                "en": "Planned",
+                "fr": "Prévue"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "running",
+              "label": {
+                "en": "Running",
+                "fr": "En cours"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "done",
+              "label": {
+                "en": "Done",
+                "fr": "Terminée"
+              },
+              "color": "green"
+            },
+            {
+              "key": "stopped",
+              "label": {
+                "en": "Stopped",
+                "fr": "Arrêtée"
+              },
+              "color": "amber"
+            }
+          ]
+        },
+        {
+          "key": "started_on",
+          "type": "date",
+          "label": {
+            "en": "Started on",
+            "fr": "Commencée le"
+          }
+        },
+        {
+          "key": "ended_on",
+          "type": "date",
+          "label": {
+            "en": "Ended on",
+            "fr": "Terminée le"
+          }
+        },
+        {
+          "key": "notes",
+          "type": "longtext",
+          "label": {
+            "en": "Notes",
+            "fr": "Notes"
+          }
+        }
+      ]
+    },
+    {
+      "key": "bug",
+      "label": {
+        "en": "Bugs",
+        "fr": "Bugs"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "label": {
+            "en": "Title",
+            "fr": "Titre"
+          },
+          "required": true
+        },
+        {
+          "key": "ref",
+          "type": "text",
+          "label": {
+            "en": "Reference",
+            "fr": "Réf"
+          },
+          "unique": "bug_ref"
+        },
+        {
+          "key": "project",
+          "type": "relation",
+          "label": {
+            "en": "Project",
+            "fr": "Projet"
+          },
+          "to": "project",
+          "inverse": {
+            "en": "Bugs",
+            "fr": "Bugs"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "open",
+              "label": {
+                "en": "Open",
+                "fr": "Ouvert"
+              },
+              "color": "red"
+            },
+            {
+              "key": "in_fix",
+              "label": {
+                "en": "In fix",
+                "fr": "En correction"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "fixed",
+              "label": {
+                "en": "Fixed",
+                "fr": "Corrigé"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "to_verify",
+              "label": {
+                "en": "To verify",
+                "fr": "À vérifier"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "verified",
+              "label": {
+                "en": "Verified",
+                "fr": "Vérifié"
+              },
+              "color": "green"
+            },
+            {
+              "key": "released",
+              "label": {
+                "en": "Released",
+                "fr": "Livré"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "reopened",
+              "label": {
+                "en": "Reopened",
+                "fr": "Rouvert"
+              },
+              "color": "pink"
+            },
+            {
+              "key": "duplicate",
+              "label": {
+                "en": "Duplicate",
+                "fr": "Doublon"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "not_reproducible",
+              "label": {
+                "en": "Not reproducible",
+                "fr": "Impossible à reproduire"
+              },
+              "color": "gray"
+            }
+          ]
+        },
+        {
+          "key": "severity",
+          "type": "choice",
+          "label": {
+            "en": "Severity",
+            "fr": "Sévérité"
+          },
+          "options": [
+            {
+              "key": "p1",
+              "label": {
+                "en": "P1",
+                "fr": "P1"
+              },
+              "color": "red"
+            },
+            {
+              "key": "p2",
+              "label": {
+                "en": "P2",
+                "fr": "P2"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "p3",
+              "label": {
+                "en": "P3",
+                "fr": "P3"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "p4",
+              "label": {
+                "en": "P4",
+                "fr": "P4"
+              },
+              "color": "gray"
+            }
+          ]
+        },
+        {
+          "key": "nature",
+          "type": "choice",
+          "label": {
+            "en": "Nature",
+            "fr": "Nature"
+          },
+          "options": [
+            {
+              "key": "technical",
+              "label": {
+                "en": "Technical",
+                "fr": "Technique"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "ux",
+              "label": {
+                "en": "Visible to users",
+                "fr": "Visible des utilisateurs"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "ops",
+              "label": {
+                "en": "Operations",
+                "fr": "Exploitation"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "product",
+              "label": {
+                "en": "Product decision",
+                "fr": "Décision produit"
+              },
+              "color": "teal"
+            }
+          ]
+        },
+        {
+          "key": "seen_in",
+          "type": "relation",
+          "label": {
+            "en": "Seen in",
+            "fr": "Vu dans"
+          },
+          "to": "alm_version",
+          "inverse": {
+            "en": "Bugs seen",
+            "fr": "Bugs vus"
+          }
+        },
+        {
+          "key": "found_in",
+          "type": "relation",
+          "label": {
+            "en": "Found in run",
+            "fr": "Trouvé dans la recette"
+          },
+          "to": "test_run",
+          "inverse": {
+            "en": "Bugs found",
+            "fr": "Bugs trouvés"
+          }
+        },
+        {
+          "key": "cases",
+          "type": "relation",
+          "label": {
+            "en": "Verified with",
+            "fr": "Se vérifie avec"
+          },
+          "to": "test_case",
+          "many": true,
+          "inverse": {
+            "en": "Bugs",
+            "fr": "Bugs"
+          }
+        },
+        {
+          "key": "summary",
+          "type": "longtext",
+          "label": {
+            "en": "Summary",
+            "fr": "Résumé"
+          }
+        },
+        {
+          "key": "description",
+          "type": "longtext",
+          "label": {
+            "en": "Description",
+            "fr": "Description"
+          }
+        },
+        {
+          "key": "evidence",
+          "type": "longtext",
+          "label": {
+            "en": "Evidence",
+            "fr": "Preuve"
+          }
+        },
+        {
+          "key": "files",
+          "type": "attachment",
+          "label": {
+            "en": "Screenshots",
+            "fr": "Captures"
+          }
+        },
+        {
+          "key": "fix",
+          "type": "longtext",
+          "label": {
+            "en": "Fix (commit, branch)",
+            "fr": "Correctif (commit, branche)"
+          }
+        },
+        {
+          "key": "decision",
+          "type": "choice",
+          "label": {
+            "en": "Decision",
+            "fr": "Avis"
+          },
+          "options": [
+            {
+              "key": "none",
+              "label": {
+                "en": "Not needed",
+                "fr": "Pas nécessaire"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "waiting",
+              "label": {
+                "en": "Waiting for a person",
+                "fr": "En attente d’une personne"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "approved",
+              "label": {
+                "en": "Fix it",
+                "fr": "À corriger"
+              },
+              "color": "green"
+            },
+            {
+              "key": "refused",
+              "label": {
+                "en": "Do not fix",
+                "fr": "Ne pas corriger"
+              },
+              "color": "red"
+            }
+          ]
+        },
+        {
+          "key": "decision_note",
+          "type": "longtext",
+          "label": {
+            "en": "Why",
+            "fr": "Motif"
+          }
+        },
+        {
+          "key": "notes",
+          "type": "longtext",
+          "label": {
+            "en": "Notes",
+            "fr": "Notes"
+          }
+        }
+      ]
+    },
+    {
+      "key": "test_result",
+      "label": {
+        "en": "Test results",
+        "fr": "Résultats"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "label": {
+            "en": "Title",
+            "fr": "Titre"
+          },
+          "required": true
+        },
+        {
+          "key": "run",
+          "type": "relation",
+          "label": {
+            "en": "Test run",
+            "fr": "Recette"
+          },
+          "to": "test_run",
+          "inverse": {
+            "en": "Results",
+            "fr": "Résultats"
+          }
+        },
+        {
+          "key": "case",
+          "type": "relation",
+          "label": {
+            "en": "Test case",
+            "fr": "Cas de test"
+          },
+          "to": "test_case",
+          "inverse": {
+            "en": "Results",
+            "fr": "Résultats"
+          }
+        },
+        {
+          "key": "verdict",
+          "type": "choice",
+          "label": {
+            "en": "Verdict",
+            "fr": "Verdict"
+          },
+          "options": [
+            {
+              "key": "not_run",
+              "label": {
+                "en": "Not run",
+                "fr": "Non joué"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "passed",
+              "label": {
+                "en": "Passed",
+                "fr": "Réussi"
+              },
+              "color": "green"
+            },
+            {
+              "key": "failed",
+              "label": {
+                "en": "Failed",
+                "fr": "Échoué"
+              },
+              "color": "red"
+            },
+            {
+              "key": "blocked",
+              "label": {
+                "en": "Blocked",
+                "fr": "Bloqué"
+              },
+              "color": "amber"
+            }
+          ]
+        },
+        {
+          "key": "evidence",
+          "type": "longtext",
+          "label": {
+            "en": "Evidence",
+            "fr": "Preuve"
+          }
+        },
+        {
+          "key": "tester",
+          "type": "text",
+          "label": {
+            "en": "Played by",
+            "fr": "Joué par"
+          }
+        },
+        {
+          "key": "played_at",
+          "type": "text",
+          "label": {
+            "en": "Played at",
+            "fr": "Joué à"
+          }
+        },
+        {
+          "key": "bugs",
+          "type": "relation",
+          "label": {
+            "en": "Bugs",
+            "fr": "Bugs"
+          },
+          "to": "bug",
+          "many": true,
+          "inverse": {
+            "en": "Results",
+            "fr": "Résultats"
+          }
+        },
+        {
+          "key": "reused_from",
+          "type": "relation",
+          "label": {
+            "en": "Taken from run",
+            "fr": "Repris de la recette"
+          },
+          "to": "test_run",
+          "inverse": {
+            "en": "Results reused",
+            "fr": "Résultats repris"
+          }
+        },
+        {
+          "key": "claimed_by",
+          "type": "text",
+          "label": {
+            "en": "Reserved by",
+            "fr": "Réservé par"
+          }
+        },
+        {
+          "key": "claimed_from",
+          "type": "text",
+          "label": {
+            "en": "Reserved from",
+            "fr": "Réservé depuis"
+          }
+        },
+        {
+          "key": "claimed_until",
+          "type": "text",
+          "label": {
+            "en": "Reserved until",
+            "fr": "Réservé jusqu’à"
+          }
+        }
+      ]
+    }
+  ],
+  "extends": [
+    {
+      "object": "project",
+      "fields": [
+        {
+          "key": "code_source",
+          "type": "choice",
+          "label": {
+            "en": "Code",
+            "fr": "Code"
+          },
+          "options": [
+            {
+              "key": "github",
+              "label": {
+                "en": "GitHub",
+                "fr": "GitHub"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "local",
+              "label": {
+                "en": "Local folder",
+                "fr": "Dossier local"
+              },
+              "color": "green"
+            },
+            {
+              "key": "external",
+              "label": {
+                "en": "External app",
+                "fr": "App externe"
+              },
+              "color": "gray"
+            }
+          ]
+        },
+        {
+          "key": "code_address",
+          "type": "text",
+          "label": {
+            "en": "Repositories or address",
+            "fr": "Dépôts ou adresse"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "alm_version",
+      "id": "alm-versions",
+      "name": {
+        "en": "All versions",
+        "fr": "Toutes les versions"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "milestone",
+      "id": "alm-milestones",
+      "name": {
+        "en": "Calendar",
+        "fr": "Calendrier"
+      },
+      "kind": "calendar",
+      "date": "due_date"
+    },
+    {
+      "object": "test_scenario",
+      "id": "alm-scenarios",
+      "name": {
+        "en": "All scenarios",
+        "fr": "Tous les scénarios"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "test_case",
+      "id": "alm-cases",
+      "name": {
+        "en": "All test cases",
+        "fr": "Tous les cas"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "test_case",
+      "id": "alm-cases-state",
+      "name": {
+        "en": "By state",
+        "fr": "Par état"
+      },
+      "kind": "board",
+      "by": "state"
+    },
+    {
+      "object": "test_plan",
+      "id": "alm-plans",
+      "name": {
+        "en": "All plans",
+        "fr": "Tous les plans"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "test_run",
+      "id": "alm-runs",
+      "name": {
+        "en": "All test runs",
+        "fr": "Toutes les recettes"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "test_run",
+      "id": "alm-runs-status",
+      "name": {
+        "en": "By status",
+        "fr": "Par état"
+      },
+      "kind": "board",
+      "by": "status"
+    },
+    {
+      "object": "test_run",
+      "id": "alm-runs-calendar",
+      "name": {
+        "en": "Calendar",
+        "fr": "Calendrier"
+      },
+      "kind": "calendar",
+      "date": "started_on"
+    },
+    {
+      "object": "bug",
+      "id": "alm-bugs-status",
+      "name": {
+        "en": "By status",
+        "fr": "Par état"
+      },
+      "kind": "board",
+      "by": "status",
+      "fav": true
+    },
+    {
+      "object": "bug",
+      "id": "alm-bugs",
+      "name": {
+        "en": "All bugs",
+        "fr": "Tous les bugs"
+      },
+      "kind": "table"
+    },
+    {
+      "object": "bug",
+      "id": "alm-bugs-severity",
+      "name": {
+        "en": "By severity",
+        "fr": "Par sévérité"
+      },
+      "kind": "board",
+      "by": "severity"
+    },
+    {
+      "object": "test_result",
+      "id": "alm-results",
+      "name": {
+        "en": "By verdict",
+        "fr": "Par verdict"
+      },
+      "kind": "board",
+      "by": "verdict",
+      "fav": true
+    },
+    {
+      "object": "test_result",
+      "id": "alm-results-all",
+      "name": {
+        "en": "All results",
+        "fr": "Tous les résultats"
+      },
+      "kind": "table"
+    }
+  ]
+}
