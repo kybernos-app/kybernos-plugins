@@ -1147,6 +1147,7 @@ window.__ModuleLoader__.load({
         }
         const Icon = ({ d, size }) => h(I, { d, size: size || 15 })
         const ICON = {
+          sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
           bubble: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z',
           pen: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
           share: 'M12 15V3M7 8l5-5 5 5M5 14v6h14v-6',
@@ -1465,6 +1466,25 @@ window.__ModuleLoader__.load({
         }
 
         /** « ⋯ »: the actions of the Creations card, for the file shown here, and the way back to the chat that made it. */
+        // The pages of the preview follow the app's dark mode; « Original colours » in the menu turns that off, for every page, on this device.
+        const ORIGINAL_KEY = 'kybernos.preview.original'
+        const appDark = () => { try { return document.body.hasAttribute('data-ds-dark-theme') } catch (x) { return false } }
+        const original = () => { try { return window.localStorage.getItem(ORIGINAL_KEY) === '1' } catch (x) { return false } }
+        const setOriginal = (on) => { try { window.localStorage.setItem(ORIGINAL_KEY, on ? '1' : '0'); window.dispatchEvent(new Event('kbmq-colours')) } catch (x) { /* no storage */ } }
+        const useDarkPages = () => {
+          const now = () => appDark() && !original()
+          const [dark, setDark] = useState(now)
+          useEffect(() => {
+            const look = () => setDark(now())
+            let seen = null
+            try { seen = new MutationObserver(look); seen.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] }); window.addEventListener('kbmq-colours', look) } catch (x) { /* no page */ }
+            return () => { try { seen?.disconnect(); window.removeEventListener('kbmq-colours', look) } catch (x) { /* no page */ } }
+          }, [])
+          return dark
+        }
+        // The address keeps the mode the frame opened with: changing it later would load the page again.
+        const opened = new Map()
+        const srcOf = (url, dark) => { if (!opened.has(url)) { if (opened.size > 40) opened.clear(); opened.set(url, dark) } return opened.get(url) ? url + (url.includes('?') ? '&' : '?') + 'ky-dark=1' : url }
         const MoreMenu = ({ e, page, name, close, openShare, sidOwn }) => {
           const [sub, setSub] = useState('')
           const [note, setNote] = useState('')
@@ -1498,6 +1518,7 @@ window.__ModuleLoader__.load({
           return h('div', { className: 'kbmq-menu2', role: 'menu', 'data-kb': 'preview-more' },
             sidOwn ? null : item('origin', ICON.chat, kt('Ouvrir le chat qui l’a créé', 'Open the chat that made it'), origin),
             item('open-in', ICON.open, kt('Ouvrir dans', 'Open in'), () => setSub('open'), { sub: true }),
+            page && appDark() ? item('colours', ICON.sun, original() ? kt('Afficher en sombre', 'Show in dark') : kt('Couleurs d’origine', 'Original colours'), () => { setOriginal(!original()); close() }) : null,
             h('hr'),
             item('export', ICON.download, kt('Exporter', 'Export'), () => openShare('export'), { sub: true }),
             item('copy-link', ICON.link, kt('Copier le lien privé', 'Copy private link'), async () => { try { await navigator.clipboard.writeText('kybernos://artifact/' + encodeURIComponent(e.path)); setNote(kt('Lien copié (il s’ouvre dans ton Kybernos).', 'Link copied (it opens in your Kybernos).')) } catch (x) { setNote(kt('Copie impossible.', 'Copy unavailable.')) } }),
@@ -1733,6 +1754,9 @@ window.__ModuleLoader__.load({
           }, [e])
           // While the page is on screen the comments sit in a column beside it (the mock-up), not over it: the bar leaves its panel to this body.
           useEffect(() => { if (path === '') return undefined; previews.set(e, { docked: true }); return () => previews.set(e, { docked: false }) }, [e])
+          // Dark like the app, unless the person asked for the original colours; while they edit, the page shows its real ones.
+          const dark = useDarkPages() && !st.edit
+          useEffect(() => { push({ type: 'ky-dark', on: dark }) }, [dark, frameKey])
           if (path === '') return h('div', { className: 'kbmq-pv-wait', 'data-kb': 'preview-wait' }, kt('Ouverture…', 'Opening…'))
           if (error !== '') return h('div', { className: 'kbmq-pv-wait', role: 'alert', 'data-kb': 'preview-error' }, error)
           if (view === null) return h('div', { className: 'kbmq-pv-wait', 'data-kb': 'preview-wait' }, kt('Ouverture…', 'Opening…'))
@@ -1744,7 +1768,7 @@ window.__ModuleLoader__.load({
             slow && ready !== frameKey ? h('button', { type: 'button', className: 'kbmq-livepill', style: { pointerEvents: 'auto', cursor: 'pointer', maxWidth: '95%', whiteSpace: 'normal' }, onClick: () => { setSlow(false); openView() } }, kt('Éditeur sans réponse · Réessayer', 'Editor not responding · Retry')) : null,
             // Beside the page in a wide pane, under it in a narrow one (720 px): the comments never cover the page.
             h('div', { className: 'kbmq-pv-in' },
-              h('iframe', { key: frameKey, ref: frame, className: 'kbmq-pv-frame', 'data-kb': 'preview-frame', src: view.url, sandbox: SANDBOX, title: kt('Page : ', 'Page: ') + view.page }),
+              h('iframe', { key: frameKey, ref: frame, className: 'kbmq-pv-frame', 'data-kb': 'preview-frame', 'data-dark': dark ? '1' : '0', src: srcOf(view.url, dark), onLoad: () => push({ type: 'ky-dark', on: dark }), sandbox: SANDBOX, title: kt('Page : ', 'Page: ') + view.page }),
               st.rail && st.open === '' ? h('aside', { className: 'kbmq kbmq-dock', 'data-kb': 'preview-rail' },
                 h(CommentRail, { e, st, page: true, name: path.split('/').pop(), onClose: () => previews.set(e, { rail: false }) })) : null))
         }
@@ -1830,6 +1854,7 @@ window.__ModuleLoader__.load({
         .kbmq-sh-card small{color:var(--dsw-alias-label-tertiary);font-size:11.5px}
         .kbmq-pv{position:relative;flex:1 1 auto;width:100%;height:100%;min-height:0;display:flex}
         .kbmq-pv-frame{flex:1 1 auto;min-width:0;width:100%;height:100%;border:0;background:#fff}
+        .kbmq-pv-frame[data-dark="1"]{background:#1a1a1a;color-scheme:dark}
         .kbmq-pv{container-type:inline-size}
         .kbmq-pv-in{display:flex;flex:1 1 auto;width:100%;height:100%;min-width:0;min-height:0}
         .kbmq-dock{flex:none;width:320px;display:flex;flex-direction:column;overflow:auto;border-left:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family-sans,Figtree,system-ui,-apple-system,'Segoe UI',sans-serif);font-size:13px;line-height:1.45;white-space:normal}

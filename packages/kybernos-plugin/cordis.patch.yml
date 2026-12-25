@@ -36,6 +36,17 @@
 - id: preset-chat
   disabled: true
 
+# The Browser tab of the right pane (owner, 2026-12-25: open a page beside the chat and comment on it). The engine ships it for its desktop app and
+# leaves it off on the web; here it is on everywhere. Its sandbox and its address rules stay the engine's. Reversible: delete this entry.
+- id: ui-sidebar-browser
+  disabled: false
+
+# With that tab on, the engine would open every link of a chat in it, and many sites refuse to be shown inside another page. On the web a link keeps
+# opening in the person's browser; the choice stays theirs under Settings › General › Open chat links in.
+- id: ui-chat
+  config:
+    linkOpening: !!js "ctx.get('profileContext')?.name === 'desktop' ? 'sidebar' : 'new-tab'"
+
 # Auxiliary model tasks. DSH 0.4.0-alpha.1 resolves titles, Timeline reports and model translation to "automatic" by default,
 # which tries a DeepSeek Flash account/API-key candidate first and only then the conversation's primary model. Kybernos is
 # local-first: these three tasks follow the conversation's own route (the provider the user already chose for the chat), so a

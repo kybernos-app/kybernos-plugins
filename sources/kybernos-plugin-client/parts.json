@@ -40,6 +40,7 @@
     { "file": "25-settings-fullscreen.js", "from": "// ── Réglages : plein écran PERMANENT" },
     { "file": "25a-settings-popup.js", "from": "// ── Settings popup: one page of Settings" },
     { "file": "25b-panel-tools.js", "from": "// ── Session panel tools: provider names" },
+    { "file": "25c-right-pane.js", "from": "// ── Right pane: its Start page and the Browser" },
     { "file": "26-chat-header-tools.js", "from": "// ── Chat tools: the occasional actions" },
     { "file": "27-read-aloud.js", "from": "// ── L'ARRET de la lecture, tenu ICI" },
     { "file": "28-workspace-settings.js", "from": "// ── Réglages du workspace (30/09" },

@@ -59,6 +59,9 @@ const css = block.slice(cssStart + 'styles.insert(`'.length, block.lastIndexOf('
   assert.deepEqual(kbFoldNativeRows(header(true, true), true, t).map((r) => r.label), ['kbfold.unpin', 'kbfold.rename', 'kbfold.hide'])
   assert.deepEqual(kbFoldNativeRows(header(false, false), false, t).map((r) => r.id), ['pin', 'rename'], 'a narrow window has nothing to fold')
   assert.deepEqual(kbFoldNativeRows(undefined, true, t), [], 'no mounted header, no row')
+  // « Copy chat ID » is back among the first rows (owner, 2026-12-25), and the title is edited where it is.
+  assert.deepEqual(kbFoldNativeRows({ ...header(false, false), archive: () => {}, copyId: () => ran.push('id') }, true, t).map((r) => r.id), ['pin', 'rename', 'archive', 'copy-id', 'toggle'])
+  assert.match(block, /crumb\.addEventListener\('click', go\)/, 'a click on the title edits it')
   assert.match(block, /id: 'kybernos\.chat-fold', target: 'sessionHeader', order: 10,/, 'above the engine\u2019s own rows')
   assert.match(css, /@media \(min-width:701px\)\{\s*\.kbfold-root\.kbfold-native\{align-self:stretch\}\s*\.kbfold-root\.kbfold-native > \.kbfold-btn\{display:none\}/, 'the buttons stay in the page but are not drawn, only when the menu took them')
   assert.match(block, /className: 'kbfold-root' \+ \(kbFoldMenu\.on === true \? ' kbfold-native' : ''\)/, 'an engine without the menu keeps the buttons')

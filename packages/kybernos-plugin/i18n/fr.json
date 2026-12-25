@@ -799,7 +799,7 @@
   "kbfold.unpin": "Désépingler la conversation",
   "kbfold.rename": "Renommer la conversation",
   "kbfold.archive": "Archiver la conversation",
-  "kbfold.save": "Enregistrer",
+  "kbfold.copyid": "Copier l’ID du chat",
   "kbfold.err": "Le nom n’a pas pu être changé.",
   "kbtg.open": "Équipes",
   "kbtg.title": "Équipes de la session",

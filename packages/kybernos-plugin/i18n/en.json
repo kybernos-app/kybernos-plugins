@@ -799,7 +799,7 @@
   "kbfold.unpin": "Unpin chat",
   "kbfold.rename": "Rename chat",
   "kbfold.archive": "Archive the conversation",
-  "kbfold.save": "Save",
+  "kbfold.copyid": "Copy chat ID",
   "kbfold.err": "The name could not be changed.",
   "kbtg.open": "Teams",
   "kbtg.title": "Session teams",
