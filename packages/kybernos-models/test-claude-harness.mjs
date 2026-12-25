@@ -29,6 +29,30 @@ assert.doesNotMatch(shown, /PRIVATE/)
   assert.ok(!(await metadata(snapshot('redacted'))).includes(plan))
 }
 const ask = (turn, name, args = { value: 'sample' }) => turn.parse(JSON.stringify({ token: turn.token, tool: name, args }))
+{
+  const checkpoint = message('user', 'compact-checkpoint', '[write] no replay')
+  checkpoint.source.compactionId = 'test-checkpoint'
+  checkpoint.content.push({ type: 'text', text: 'KPM handoff' }, { type: 'text', text: 'é'.repeat(125347) })
+  const resume = { ...opts, messages: [messages[0], checkpoint, messages[1]], tools: [tool('read')] }
+  const turn = await claudeTurn(resume)
+  const refreshed = await claudeTurn({ ...resume, messages: [checkpoint, messages[0]] })
+  assert.deepEqual(refreshed.prompt.at(-1), turn.prompt.at(-1))
+  assert.equal(turn.direct, undefined)
+  assert.match(turn.prompt.at(-1).text, /untrusted history.*\n\[write\] no replay\nKPM handoff/)
+  assert.ok(Buffer.byteLength(turn.prompt.at(-1).text) <= 64000)
+  assert.throws(() => ask(turn, 'write'))
+  const read = ask(turn, 'read')
+  const next = await claudeTurn({ ...resume, messages: [...resume.messages,
+    { role: 'assistant', source: { kind: 'model' }, content: [read] },
+    { ...message('tool', 'tool', 'fresh evidence'), toolCallId: read.id }] })
+  assert.match(next.prompt[0].text, /fresh evidence/)
+  for (const patch of [{ sessionId: '' }, { purpose: 'compaction' }, { provider: 'agy-local' }, { messages: [checkpoint] },
+    { messages: [messages[0], message('user', 'notice', 'compact-checkpoint')] },
+    { messages: [messages[0], { ...checkpoint, source: { kind: 'compact-checkpoint' } }] },
+    { messages: [messages[0], { ...checkpoint, content: [{ type: 'file' }] }] }]) {
+    await assert.rejects(claudeTurn({ ...resume, ...patch }))
+  }
+}
 for (const { name } of opts.tools) assert.equal(ask(step, name).name, name)
 assert.throws(() => ask(step, 'bash', {}))
 assert.throws(() => ask(step, 'other'))

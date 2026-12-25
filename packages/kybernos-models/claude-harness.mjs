@@ -100,6 +100,11 @@ function renderRows (rows, limit) {
 
 export async function harnessTurn (raw, tools, store, start, recentPaths, delegated = false) {
   const messages = raw.messages.slice(0, start + 1)
+  // The host may refresh the system prompt after the checkpoint.
+  if (messages[start]?.source?.kind === 'compact-checkpoint' && !isHarness({ messages })) {
+    const system = raw.messages.find(m => m.role === 'system' && m.source?.kind === 'system-prompt')
+    if (system) messages.unshift(system)
+  }
   const prompt = await buildAgyPrompt({ ...raw, messages }, store, true, delegated)
   const catalog = toolCatalog(tools)
   const { rows, images, blocked, jobs } = resultsFor(raw.messages.slice(start + 1))
