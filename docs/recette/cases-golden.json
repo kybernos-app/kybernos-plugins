@@ -2,11 +2,11 @@
  "source": "golden-source.md",
  "title": "Kybernos / Kaby acceptance",
  "schema": 2,
- "count": 1415,
- "total": 1842,
+ "count": 1416,
+ "total": 1843,
  "retired": 46,
  "counts": {
-  "active": 1415,
+  "active": 1416,
   "pending_env": 341,
   "retired": 46,
   "roadmap": 40
@@ -11866,6 +11866,26 @@
    "origin": "USB acceptance",
    "package": "kybernos-phone-usb",
    "condition": "Authenticated local test host"
+  },
+  {
+   "id": "K.1251",
+   "phase": "K",
+   "phase_title": "Tous les plugins de Kybernos Suite",
+   "step": "Open Team chat in a disposable session with two agents and a reply, then switch to an unrelated chat and back.",
+   "expect": "The panel is read-only, attributes the reply to its author and never displays messages from the other chat.",
+   "who": "AUTO",
+   "runner": "agent",
+   "lifecycle": "active",
+   "tier": "P2-e2e",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette",
+    "plugin-bug-hunter"
+   ],
+   "look": "Compare session IDs and visible messages before and after the switch.",
+   "origin": "Team chat acceptance",
+   "package": "kybernos-team-chat",
+   "condition": "Disposable profile with Team chat already enabled and synthetic conversations"
   },
   {
    "id": "K.1301",

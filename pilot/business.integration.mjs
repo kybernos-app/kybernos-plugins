@@ -110,7 +110,7 @@ async function ownerConsole (h, owner, workspace, { emails = [], removal, create
         assert.equal(origin, ORIGIN)
         deleted = true
       } else assert.equal(method, 'GET')
-      assert.ok(/^\/(?:account\?|v1\/|api\/auth\/|favicon|\.well-known\/kybernos-server\.json$|art\/)/.test(path), 'Unexpected route ' + path.split('?')[0].replace(/[^a-z/.-]/gi, '_').slice(0, 40))
+      assert.ok(/^\/(?:account(?:\?|$)|v1\/|api\/auth\/|favicon|\.well-known\/kybernos-server\.json$|art\/)/.test(path), 'Unexpected route ' + path.split('?')[0].replace(/[^a-z/.-]/gi, '_').slice(0, 40))
       const r = await h.call(method, path, { cookie, body, headers: { origin: origin || '' } })
       if (method === 'POST' && checkout) {
         assert.equal(r.status, 200)

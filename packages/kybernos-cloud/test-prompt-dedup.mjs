@@ -296,6 +296,8 @@ try {
     const lateCtx = {
       get: () => undefined,
       inject: (deps, cb) => {
+        // This fixture has no Business report service, even after the agent registry mounts.
+        if (deps.includes('businessReports')) return { dispose: async () => {} }
         if (deps.includes('agents')) { agentsReadyCb = cb; return { dispose: async () => {} } }
         if (deps.some((n) => n === 'settings' || n === 'credentials')) return { dispose: async () => {} }
         const disposers = []

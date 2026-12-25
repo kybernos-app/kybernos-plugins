@@ -49,7 +49,30 @@ async def choose_seats(page, first):
     await page.wait_for_url('https://checkout.stripe.test/pay/*')
 
 
-async def checkout_team(page, returns, lock, late):
+async def restore_payment(page, workspace):
+    # Reload the cleaned URL, then leave the team, reload elsewhere and come back.
+    selector = page.locator('.teamsel:visible')
+    banner = page.locator('#paymentPending')
+    await page.reload(wait_until='domcontentloaded')
+    await banner.wait_for(timeout=6000)
+    assert 'paid=' not in page.url and not await page.locator('#toCompare').is_visible()
+    assert not await page.locator('#toast').filter(has_text='Vérification du paiement').count()
+    await selector.click()
+    await page.locator('.tsopt[data-ctx="personal"]:visible').click()
+    await selector.filter(has_text='Ada').wait_for()
+    await banner.wait_for(state='hidden')
+    await page.locator('#toCompare').wait_for()
+    await page.reload(wait_until='domcontentloaded')
+    await selector.filter(has_text='Ada').wait_for()
+    assert not await banner.is_visible()
+    await selector.click()
+    await page.locator(f'.tsopt[data-team="{workspace}"]:visible').click()
+    await selector.filter(has_text='Business trial').wait_for()
+    await banner.wait_for()
+    assert not await page.locator('#toCompare').is_visible()
+
+
+async def checkout_team(page, returns, lock, late, workspace):
     await choose_seats(page, True)
     await page.set_viewport_size(dict(width=1120, height=800))
     await page.goto(returns[0])
@@ -57,12 +80,22 @@ async def checkout_team(page, returns, lock, late):
     inactive = page.locator('#curName').filter(has_text="Aucune offre d'équipe")
     await inactive.wait_for()
     await choose_seats(page, False)
+    if not late:
+        # A browser policy may deny session storage. The server still decides activation.
+        await page.add_init_script("""Object.defineProperty(window, 'sessionStorage', {
+            get() { throw new DOMException('Storage disabled', 'SecurityError') }
+        })""")
     await page.goto(returns[1])
     await page.locator('#toast').filter(has_text='Vérification du paiement').wait_for()
     assert not await page.get_by_text('Paiement reçu :', exact=False).count()
     await inactive.wait_for()
     assert 'paid=' not in page.url
     await page.locator('#toCompare').wait_for(state='hidden')
+    reminder = "ws => Object.keys(sessionStorage).filter(k => k.startsWith('kybernos.paid.') && k.endsWith('.' + ws)).length"
+    if late:
+        assert await page.evaluate(reminder, workspace) == 1
+    else:
+        assert await page.evaluate("() => { try { void window.sessionStorage; return false } catch (e) { return e.name === 'SecurityError' } }")
     # Hold the webhook through one poll (automatic) or both (manual recovery).
     refresh = page.locator('#paymentRefresh')
     banner = page.locator('#paymentPending')
@@ -77,6 +110,7 @@ async def checkout_team(page, returns, lock, late):
         await refresh.wait_for()
         assert not await page.locator('#toCompare').is_visible()
         assert 'ne payez pas à nouveau' in await banner.inner_text()
+        await restore_payment(page, workspace)
         await inspect(page, refresh, 'payment-pending')
         # A check while the webhook is still missing must remain retryable.
         async with page.expect_response(billing) as result:
@@ -94,7 +128,13 @@ async def checkout_team(page, returns, lock, late):
     await page.locator('#curName').filter(has_text='Business').wait_for(timeout=15000)
     await banner.wait_for(state='hidden')
     await page.locator('#toCompare').wait_for()
+    if late:
+        assert await page.evaluate(reminder, workspace) == 0
     await page.set_viewport_size(dict(width=1120, height=800))
+    if late:
+        await page.reload(wait_until='domcontentloaded')
+        await page.locator('#curName').filter(has_text='Business').wait_for()
+        assert not await banner.is_visible()
     await page.locator('#nav-members').click()
     await page.locator('#seatTag').filter(has_text='1 / 3').wait_for()
 
@@ -255,7 +295,7 @@ async def run(data):
             if data.get('create'):
                 return await create_team(page, data['create'])
             if data['checkout']:
-                return await checkout_team(page, returns, lock, data['late'])
+                return await checkout_team(page, returns, lock, data['late'], data['workspace'])
             if data['computer']:
                 return await create_computer(page, data['computer'])
             await page.locator('#nav-members').click()
