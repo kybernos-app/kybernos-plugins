@@ -852,7 +852,7 @@ window.__ModuleLoader__.load(((m) => {
         myaData: 'Tes données',
         myaDataHint: 'Gardées sur ton compte Kybernos.',
         ysTitle: 'Ta configuration',
-        ysText: 'Gardée sur chacun de tes ordinateurs : équipes d’agents, compétences, leçons, espaces de travail, bases de données et automatisations.',
+        ysText: 'Gardée sur chacun de tes ordinateurs : équipes d’agents IA, compétences, leçons, espaces de travail, bases de données et automatisations.',
         ysOff: 'Ta configuration ne peut pas être lue pour le moment.',
         ysListOff: 'Tes ordinateurs cloud ne peuvent pas être listés pour le moment.',
         ysThis: 'Cet ordinateur',
@@ -865,7 +865,7 @@ window.__ModuleLoader__.load(((m) => {
         ysNotSeen: 'Pas encore consulté',
         ysSeen: 'vu le {date}',
         ysNothing: 'Rien à copier pour le moment',
-        ysNothingText: 'Tes équipes d’agents, compétences, leçons, bases de données et automatisations apparaîtront ici dès que tu en auras.',
+        ysNothingText: 'Tes équipes d’agents IA, compétences, leçons, bases de données et automatisations apparaîtront ici dès que tu en auras.',
         ysCopyTo: 'Copier vers…',
         ysCopyFrom: 'Copier depuis {from} vers un autre ordinateur',
         ysNone: 'Continuer quand cet ordinateur est éteint',
@@ -976,7 +976,7 @@ window.__ModuleLoader__.load(((m) => {
         ysNKeysText: 'Jamais copiées : tu te reconnectes sur l’autre ordinateur.',
         ysNLocal: 'Modèles locaux',
         ysNLocalText: 'Ils ont besoin du matériel de cet ordinateur.',
-        ysG_teams: 'Équipes d’agents',
+        ysG_teams: 'Équipes d’agents IA',
         ysG_skills: 'Compétences',
         ysG_lessons: 'Leçons et instructions',
         ysG_workspaces: 'Espaces de travail',
@@ -990,8 +990,8 @@ window.__ModuleLoader__.load(((m) => {
         ysD_dbs: 'Les tables et leur contenu.',
         ysD_automations: 'Elles arrivent en pause, pour que rien ne tourne deux fois.',
         ysD_settings: 'Ce que l’Auto Mode peut choisir.',
-        ysN_teams: '{n} équipes d’agents',
-        ysN_teams1: '1 équipe d’agents',
+        ysN_teams: '{n} équipes d’agents IA',
+        ysN_teams1: '1 équipe d’agents IA',
         ysN_skills: '{n} compétences',
         ysN_skills1: '1 compétence',
         ysN_lessons: '{n} leçons',
@@ -1978,7 +1978,7 @@ window.__ModuleLoader__.load(((m) => {
         myaData: 'Your data',
         myaDataHint: 'Kept on your Kybernos account.',
         ysTitle: 'Your setup',
-        ysText: 'Kept on each of your computers: agent teams, skills, lessons, workspaces, databases and automations.',
+        ysText: 'Kept on each of your computers: AI Agent Teams, skills, lessons, workspaces, databases and automations.',
         ysOff: 'Your setup cannot be read right now.',
         ysListOff: 'Your cloud computers cannot be listed right now.',
         ysThis: 'This computer',
@@ -1991,7 +1991,7 @@ window.__ModuleLoader__.load(((m) => {
         ysNotSeen: 'Not looked at yet',
         ysSeen: 'seen {date}',
         ysNothing: 'Nothing to copy yet',
-        ysNothingText: 'Your agent teams, skills, lessons, databases and automations will show here once you have some.',
+        ysNothingText: 'Your AI Agent Teams, skills, lessons, databases and automations will show here once you have some.',
         ysCopyTo: 'Copy to…',
         ysCopyFrom: 'Copy from {from} to another computer',
         ysNone: 'Keep working when this computer is off',
@@ -2102,7 +2102,7 @@ window.__ModuleLoader__.load(((m) => {
         ysNKeysText: 'Never copied: you connect again on the other computer.',
         ysNLocal: 'Local models',
         ysNLocalText: 'They need the hardware of this computer.',
-        ysG_teams: 'Agent teams',
+        ysG_teams: 'AI Agent Teams',
         ysG_skills: 'Skills',
         ysG_lessons: 'Lessons and instructions',
         ysG_workspaces: 'Workspaces',
@@ -2116,8 +2116,8 @@ window.__ModuleLoader__.load(((m) => {
         ysD_dbs: 'Tables and what they hold.',
         ysD_automations: 'They arrive paused, so nothing runs twice.',
         ysD_settings: 'What Auto Mode may choose.',
-        ysN_teams: '{n} agent teams',
-        ysN_teams1: '1 agent team',
+        ysN_teams: '{n} AI Agent Teams',
+        ysN_teams1: '1 AI Agent Team',
         ysN_skills: '{n} skills',
         ysN_skills1: '1 skill',
         ysN_lessons: '{n} lessons',
@@ -3046,7 +3046,7 @@ body:not([data-ds-dark-theme]) .kbl-tag.on{color:var(--kybernos-ok-ink,#166534)}
 .kbys-read{max-height:340px;overflow:auto;padding:12px 14px;border-radius:12px;border:.5px solid var(--dsw-alias-border-l2);font-size:12px;color:var(--dsw-alias-label-secondary)}
 .kbys-read pre{margin:4px 0 14px;white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--ds-font-family-code,ui-monospace,Menlo,monospace)}
 @media (prefers-reduced-motion:reduce){.kbys-bar>i{transition:none}}
-@media (max-width:600px){.kbl-acc .kbys{padding:14px 16px}.kbys :is(.kbl-btn,.kbl-input){min-height:44px;font-size:16px}.kbys-steps,.kbys-note,.kbys-size,.kbys-fold,.kbys-from,.kbys-field{font-size:var(--kbmob-t-sub,15.5px);line-height:1.4}.kbys-note b{font-size:inherit}.kbl-acc .kbl-row.kbys-pick{flex-wrap:nowrap}.kbl-acc .kbys-pick .kbl-rowtext{min-width:0}.kbys-foot .kbl-rowctl{flex:1 1 100%}.kbys-foot .kbl-btn{flex:1}}
+@media (max-width:600px){.kbl-acc .kbys{padding:14px 16px}.kbys :is(.kbl-btn,.kbl-input){min-height:44px;font-size:16px}.kbys-steps,.kbys-note,.kbys-size,.kbys-fold,.kbys-from,.kbys-field{font-size:var(--kbmob-t-sub,14px);line-height:1.4}.kbys-note b{font-size:inherit}.kbl-acc .kbl-row.kbys-pick{flex-wrap:nowrap}.kbl-acc .kbys-pick .kbl-rowtext{min-width:0}.kbys-foot .kbl-rowctl{flex:1 1 100%}.kbys-foot .kbl-btn{flex:1}}
 ${PADLOCK_CSS}
 `
 

@@ -1445,12 +1445,12 @@
                 "en": "Under the plan, “Re-import” reads your models again; “Send Kybernos chats” asks for confirmation first."
               },
               {
-                "fr": "Un bouton marqué ↗ ouvre ton navigateur, déjà connecté, sur la bonne page : mot de passe, appareils, export ou suppression.",
-                "en": "A button marked ↗ opens your browser, already signed in, on the right page: password, devices, export or deletion."
+                "fr": "« Ta configuration » copie équipes d’agents IA, compétences, bases et automatisations vers un autre ordinateur, ou en fait un fichier.",
+                "en": "“Your setup” copies AI Agent Teams, skills, databases and automations to another computer, or makes a file of them."
               },
               {
-                "fr": "Reviens ici : la page se relit toute seule quand la fenêtre revient devant.",
-                "en": "Come back here: the page reads again by itself when the window comes to the front."
+                "fr": "Un bouton marqué ↗ ouvre la bonne page dans ton navigateur : mot de passe, appareils, export. Au retour, tout se relit seul.",
+                "en": "A button marked ↗ opens the right page in your browser: password, devices, export. Come back and it reads again by itself."
               }
             ],
             "where": {
