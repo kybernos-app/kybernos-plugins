@@ -310,8 +310,8 @@
               }
             ],
             "where": {
-              "fr": "Réglages › Automatisations",
-              "en": "Settings › Automations",
+              "fr": "Barre latérale › Automations, puis l’icône des réglages",
+              "en": "Sidebar › Automations, then the settings icon",
               "page": true
             }
           },
@@ -668,8 +668,8 @@
           }
         ],
         "where": {
-          "fr": "Réglages › Langue",
-          "en": "Settings › Language",
+          "fr": "Réglages › General › Langue",
+          "en": "Settings › General › Language",
           "page": true
         },
         "good": {
@@ -811,8 +811,8 @@
         "pages": {
           "skills": {
             "title": {
-              "fr": "Réglages › Compétences",
-              "en": "Settings › Skills"
+              "fr": "Réglages des compétences",
+              "en": "Skills settings"
             },
             "what": {
               "fr": "D’où viennent les skills de ce profil : la source de l’index public, les dossiers où une installation s’écrit, et ce que ton profil compte.",
@@ -833,8 +833,8 @@
               }
             ],
             "where": {
-              "fr": "Réglages › Compétences",
-              "en": "Settings › Skills",
+              "fr": "Barre latérale › Compétences, puis l’icône des réglages",
+              "en": "Sidebar › Skills, then the settings icon",
               "page": true
             },
             "good": {
@@ -913,13 +913,13 @@
             "en": "Under an assistant reply, an icon button runs an action on that message; “+” adds one, right-click to edit it."
           },
           {
-            "fr": "Réglages › Commandes liste tout (onglets « Commandes slash » et « Actions de message ») avec « Nouvelle commande » et « Créer avec l’IA ».",
-            "en": "Settings › Commands lists everything (“Slash commands” and “Message actions” tabs) with “New command” and “Create with AI”."
+            "fr": "Cherche « Commandes » dans les réglages : tout y est (« Commandes slash », « Actions de message »), avec « Nouvelle commande ».",
+            "en": "Search “Commands” in the settings: everything is there (“Slash commands”, “Message actions”), with “New command”."
           }
         ],
         "where": {
-          "fr": "Réglages › Commandes",
-          "en": "Settings › Commands",
+          "fr": "Réglages, recherche « Commandes »",
+          "en": "Settings, search “Commands”",
           "page": true
         },
         "good": {
@@ -1360,16 +1360,16 @@
         },
         "steps": [
           {
-            "fr": "Avec ta clé : crée-la sur dashboard.composio.dev, colle-la dans Réglages › Connecteurs, puis « Enregistrer ».",
-            "en": "With your key: create it on dashboard.composio.dev, paste it in Settings › Connectors, then click “Save”."
+            "fr": "Avec ta clé : crée-la sur dashboard.composio.dev, colle-la dans les réglages de la page Connecteurs, puis « Enregistrer ».",
+            "en": "With your key: create it on dashboard.composio.dev, paste it in the settings of the Connectors page, then click “Save”."
           },
           {
             "fr": "Barre latérale › Connecteurs › « Découvrir » : choisis une app, « Ajouter une connexion », puis autorise-la dans l'onglet qui s'ouvre.",
             "en": "Sidebar › Connectors › “Discover”: pick an app, click “Add a connection”, then authorize it in the tab that opens."
           },
           {
-            "fr": "Avec ton compte Kybernos (si ton serveur le propose) : « Kybernos Cloud » dans Réglages › Connecteurs, puis « Connecter une app ».",
-            "en": "With your Kybernos account (if your server offers it): “Kybernos Cloud” in Settings › Connectors, then “Connect an app”."
+            "fr": "Avec ton compte Kybernos (si ton serveur le propose) : « Kybernos Cloud » dans les réglages de cette page, puis « Connecter une app ».",
+            "en": "With your Kybernos account (if your server offers it): “Kybernos Cloud” in the settings of the Connectors page, then “Connect an app”."
           },
           {
             "fr": "Un serveur ou une API à toi : onglet « Serveurs MCP », « Ajouter » : formulaire, JSON, spec OpenAPI ou « Ajouter avec l'IA ».",
@@ -1377,8 +1377,8 @@
           }
         ],
         "where": {
-          "fr": "Barre latérale › Connecteurs ; le choix du service et la clé : Réglages › Connecteurs",
-          "en": "Sidebar › Connectors; the choice of service and the key: Settings › Connectors",
+          "fr": "Barre latérale › Connecteurs ; le choix du service et la clé : l’icône des réglages de cette page",
+          "en": "Sidebar › Connectors; the choice of service and the key: the settings icon of that page",
           "page": true
         },
         "good": {
@@ -1389,8 +1389,8 @@
         "pages": {
           "connectors": {
             "title": {
-              "fr": "Réglages › Connecteurs",
-              "en": "Settings › Connectors"
+              "fr": "Réglages des connecteurs",
+              "en": "Connectors settings"
             },
             "what": {
               "fr": "Brancher tes apps au chat : la clé Composio, les connexions actives (Gmail, Slack…), et qui assemble les outils de chaque app.",
@@ -1411,8 +1411,8 @@
               }
             ],
             "where": {
-              "fr": "Réglages › Connecteurs",
-              "en": "Settings › Connectors",
+              "fr": "Barre latérale › Connecteurs, puis l’icône des réglages",
+              "en": "Sidebar › Connectors, then the settings icon",
               "page": true
             },
             "good": {
@@ -1457,8 +1457,8 @@
             "en": "The bottom of the sidebar shows your workspace and plan; click it for “Account”, “Settings” or “Sign out”."
           },
           {
-            "fr": "Instructions : AI Agent Team › Kaby. Modèles et envoi des chats : Réglages › My account. Souvenirs : Memory & Lessons.",
-            "en": "Instructions: AI Agent Team › Kaby. Model re-import and chats: Settings › My account. Memories: Settings › Memory & Lessons."
+            "fr": "Instructions : AI Agent Team › Kaby. Envoi des chats : Réglages › My account. Souvenirs : Memory & Lessons.",
+            "en": "Instructions: AI Agent Team › Kaby. Sending chats: Settings › My account. Memories: Settings › Memory & Lessons."
           }
         ],
         "where": {
@@ -1487,8 +1487,8 @@
                 "en": "Check your plan and how much of it is used, then your signed-in devices."
               },
               {
-                "fr": "Sous la formule, « Réimporter » relit tes modèles ; « Envoyer les chats Kybernos » demande d’abord confirmation.",
-                "en": "Under the plan, “Re-import” reads your models again; “Send Kybernos chats” asks for confirmation first."
+                "fr": "« Envoyer les chats Kybernos » demande d’abord confirmation.",
+                "en": "“Send Kybernos chats” asks for confirmation first."
               },
               {
                 "fr": "« Ta configuration » copie équipes d’agents IA, compétences, bases et automatisations vers un autre ordinateur, ou en fait un fichier.",
@@ -1819,8 +1819,8 @@
             "en": "Leave this module on: it has no page of its own, the Workers page uses it."
           },
           {
-            "fr": "Ouvre Réglages › Workers et clique « Activer » sur la ligne de l'agent voulu.",
-            "en": "Open Settings › Workers and click “Turn on” on the row of the agent you want."
+            "fr": "Ouvre Réglages › Fournisseur IA et modèles et clique « Activer » sur la ligne de l'agent voulu.",
+            "en": "Open Settings › AI Providers and Models and click “Turn on” on the row of the agent you want."
           },
           {
             "fr": "Installe le programme de l'agent et connecte-toi, toujours depuis la page Workers.",
@@ -1828,8 +1828,8 @@
           }
         ],
         "where": {
-          "fr": "Réglages › Workers (pas de page propre)",
-          "en": "Settings › Workers (no page of its own)",
+          "fr": "Réglages › Fournisseur IA et modèles (pas de page propre)",
+          "en": "Settings › AI Providers and Models (no page of its own)",
           "page": false
         },
         "good": {
@@ -1861,8 +1861,8 @@
         },
         "steps": [
           {
-            "fr": "Ouvre Réglages › Workers : une ligne par assistant, avec son état (« Prêt », « À installer », « À connecter »…).",
-            "en": "Open Settings › Workers: one row per assistant, with its state (“Ready”, “To install”, “To connect”…)."
+            "fr": "Ouvre Réglages › Fournisseur IA et modèles : une ligne par assistant, avec son état (« Prêt », « À installer », « À connecter »…).",
+            "en": "Open Settings › AI Providers and Models: one row per assistant, with its state (“Ready”, “To install”, “To connect”…)."
           },
           {
             "fr": "Clique le bouton de la ligne : Activer, Vérifier, Installer (Kybernos montre la commande et attend ton accord) ou Se connecter.",
@@ -1878,8 +1878,8 @@
           }
         ],
         "where": {
-          "fr": "Réglages › Workers",
-          "en": "Settings › Workers",
+          "fr": "Réglages › Fournisseur IA et modèles",
+          "en": "Settings › AI Providers and Models",
           "page": true
         },
         "good": {
