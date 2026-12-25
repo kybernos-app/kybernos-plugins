@@ -4,7 +4,7 @@ import { moduleTriggers } from './module-triggers.mjs'
 
 const ledger = new DatabaseSync(':memory:')
 const options = { ledger, workspace: 'test', db: 'base', releases: new Map() }
-const expected = 'Project|Discussions|eCommerce|Point of Sale|Website|Blog|Requests|Live Chat|Phone|Appointments|Knowledge|Purchases|Contracts|People|Expenses|Signatures|Forms|Recruiting|Resources'.split('|')
+const expected = 'Project|Discussions|eCommerce|Point of Sale|Website|Blog|HelpDesk|Live Chat|Phone|Appointments|Knowledge|Purchases|Contracts|People|Expenses|Signatures|Forms|Recruiting|Resources'.split('|')
 const first = moduleTriggers(options)
 const plans = first.scan()
 assert.deepEqual(plans.map(p => p.name), expected)
