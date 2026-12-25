@@ -203,7 +203,7 @@
 .kbmsl-v5 .usageBtn svg:last-child{width:14px}
 /* the header of a section stays at the top of the list: a row brought into view stops under it */
 .kbmsl-v5 .list{scroll-padding-top:36px}
-.kbmsl-v5 .closeBtn{color:var(--muted);padding:6px}
+.kbmsl-v5 :is(.closeBtn,.howAuto){color:var(--muted);padding:6px}
 .kbmsl-v5 .low{font-weight:600}.kbmsl-v5 .warn{color:var(--gold)}.kbmsl-v5 .bad{color:var(--dsw-alias-state-error-primary,#c62f2f)}
 .kbmsl-v5 .low.warn{color:color-mix(in srgb,var(--gold) 72%,var(--ink))}
 .kbmsl-v5 .ring{width:17px;height:17px;rotate:-90deg}.kbmsl-v5 .ring circle{stroke:var(--line);stroke-width:3}.kbmsl-v5 .ring circle+circle{stroke:currentColor}.kbmsl-v5 .ring.ok{color:var(--green)}
@@ -526,7 +526,7 @@ body[data-ds-dark-theme] .eq-lv{background:color-mix(in srgb,var(--b) 9%,var(--b
   .kbmsl-trigger{min-height:44px}
   .kbmsl-v5 .abar .chip{min-height:44px}
   .kbmsl-v5 .abtn{min-width:44px;min-height:44px}
-  .kbmsl-v5 :is(.usageBtn,.closeBtn,.confirm .cancel,.taskAuto>button,.foot .mobileEdit){min-width:44px;min-height:44px}
+  .kbmsl-v5 :is(.usageBtn,.closeBtn,.howAuto,.confirm .cancel,.taskAuto>button,.foot .mobileEdit){min-width:44px;min-height:44px}
   .kbmsl-v5 .star,.kbmsl-v5 .model .star{min-width:44px;min-height:44px;display:inline-grid;place-items:center}
 }
 /* On a phone the count « 200 shown · 182 in Auto Mode » takes its own line instead of being cut. */

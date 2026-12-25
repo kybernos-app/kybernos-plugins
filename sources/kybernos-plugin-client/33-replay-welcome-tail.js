@@ -2222,7 +2222,7 @@
       }
       const browse = (scope, provider = '') => { setRail(scope); setFilter(provider); setQuery(''); focusFilter() }
       const clearFilters = () => { setChips({ free: false, local: false, zdr: false, europe: false }); setAOnly(false); browse('kybernos') }
-      const manage = () => { setOpen(false); kbOpenSettingsPage(['kybernos-workers', 'workers']) }
+      const manage = () => { setOpen(false); kbOpenSettingsPage(['kybernos-models']) }
       const applyRow = (row, effort) => {
         if (!row || busy || consent || p.locked) return
         if (row.worker) return selectWorkerModel(row.worker, row.model, effort)
@@ -2305,6 +2305,7 @@
         grid: 'M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z',
         down: 'm6 9 6 6 6-6',
         check: 'm4 12 5 5L20 6',
+        help: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9.4 9.2a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.4-2.6 4M12 17.2h.01',
         back: 'M20 12H4m7-7-7 7 7 7',
         x: 'M6 6l12 12M6 18 18 6',
         settings: 'M3 5h4m4 0h10M9 2v6m-6 4h11m4 0h3m-5-3v6M3 19h4m4 0h10M9 16v6',
@@ -2555,6 +2556,7 @@
         const MODEL = say(['Modèle', 'Model']), ON = say(['Travaille sur', 'Works on']), AMONG = say(['Choisit parmi', 'Picks among'])
         return h('section', { className: 'whoBar', 'data-kb': 'model-seat-who' },
           h('div', { className: 'whoHead' }, h('h2', null, adv ? say(['Qui fait quoi ?', 'Who does what?']) : say(['Quel modèle ?', 'Which model?'])),
+            !hasAuto ? null : h('button', { type: 'button', className: 'iconBtn howAuto', 'data-kb': 'model-seat-how-auto', 'aria-haspopup': 'dialog', ...title(say(['Comment marche Auto Mode', 'How Auto Mode works'])), onClick: () => { setPopup(false); kbOpenSettingsPage(['kybernos-auto-page']) } }, icon('help')),
             h('button', { type: 'button', className: 'advBox', role: 'checkbox', 'aria-checked': adv, disabled: !!consent, 'data-kb': 'model-seat-advanced', title: say(['Sous-tâches, ordinateurs, créations, filtres et règles d’Auto Mode', 'Subtasks, computers, creations, filters and the Auto Mode rules']), onClick: () => { goRole('kaby'); setPopup(false); clearFilters(); switchAdv(!adv) } }, h('i', { 'aria-hidden': true }, adv ? icon('check') : null), say(['Mode avancé', 'Advanced mode'])),
             h('button', { type: 'button', className: 'usageBtn push', 'data-kb': 'model-seat-usage-button', 'aria-label': say(['Usage', 'Usage']) + (low !== null ? ', ' + lowName + ' ' + low.leftPct + say([' % restants', '% left']) : ''), 'aria-expanded': usageOpen, 'aria-haspopup': 'dialog', title: say(['Ce qu’il reste de tes abonnements connectés', 'What is left of your connected plans']), onClick: () => { setPopup(false); setPlaceOpen(false); setUsageOpen(!usageOpen) } }, h('span', { className: 'word' }, 'Usage'),
               low !== null && low.leftPct <= 25 ? h('span', { className: 'low ' + tone(low.leftPct) }, h('span', { className: 'whose' }, lowName + ' '), low.leftPct + say([' % restants', '% left'])) : null, low !== null ? ring(low.leftPct) : null, icon('down')),
@@ -2569,7 +2571,7 @@
       const seg = (kb, options, on, text) => h('div', { className: 'seg', role: 'radiogroup', 'aria-label': text }, options.map(([id, word, pick, off]) => h('button', { type: 'button', key: id, role: 'radio', 'aria-checked': on === id, disabled: busy || !!off || !!consent, title: off || undefined, 'data-kb': kb + id, onClick: pick }, word)))
       const strip = () => {
         if (role === 'make' || (!hasAuto && (!adv || run === null))) return null
-        const off = autoOff ? say(['Éteint dans Routage IA (Réglages)', 'Off in AI Routing (Settings)']) : ''
+        const off = autoOff ? say(['Éteint dans Routage IA', 'Off in AI Routing']) : ''
         const at = role === 'kaby' ? place.kaby : place.tasks
         const set = change => () => { setErr(''); setWho(Object.assign({}, who, change)) }
         return h('div', { className: 'strip' },

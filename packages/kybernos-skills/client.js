@@ -3875,6 +3875,8 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
               h('div', { className: 'kb6-headcol' },
                 h('div', { className: 'kb6-titlerow' }, typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Home ? h(window.__KB_MODULE__.Home) : null, h('h1', { className: 'kb6-title' }, pageTitle()), helpBtn),
                 capTxt !== '' ? h('p', { className: 'kb8-sub', title: capTxt }, capTxt) : null),
+              // The settings of the skills (index, writable folders): a window of the core, opened from here.
+              typeof window !== 'undefined' && window.__KB_SETTINGS_GEAR__ ? h(window.__KB_SETTINGS_GEAR__, { page: 'kybernos-skills', dataKb: 'skills-settings' }) : null,
               typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Actions ? h(window.__KB_MODULE__.Actions, { id: 'skills', title: pageTitle() }) : null,
               barShown === true
                 ? h(KbBar, {

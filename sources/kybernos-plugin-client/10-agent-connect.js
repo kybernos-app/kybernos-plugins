@@ -102,7 +102,7 @@
         (typeof p.onOpen === 'function' ? kbV9Btn(kbe('Open', 'Ouvrir'), p.onOpen, 'outline', null, 'agent-member-open') : null)),
       (p.kaby === true ? kbV9Card(kbe('External workers', 'Workers externes'), kbe('Kaby can delegate a coding task to these, with your OK.', 'Kaby peut confier une tâche de code à ceux-ci, avec ton accord.'),
         h('div', { className: 'row wrap4' }, (Array.isArray(p.workers) && p.workers.length > 0 ? p.workers.map((w) => h('span', { key: w.id, className: 'chip' }, Icon('cpu', 12), w.label)) : h('span', { className: 'sub' }, kbe('None yet.', 'Aucun pour l’instant.'))),
-          h('span', { className: 'grow' }), kbV9Btn(kbe('Settings › Workers', 'Réglages › Workers'), () => kbOpenSettingsPage(['kybernos-workers', 'workers']), 'ghost', null, 'agent-members-workers')), null, 'wk', 'agent-members-workers-card') : null))
+          h('span', { className: 'grow' }), kbV9Btn(kbe('AI Providers and Models', 'Fournisseurs IA et modèles'), () => kbOpenSettingsPage(['kybernos-models']), 'ghost', null, 'agent-members-workers')), null, 'wk', 'agent-members-workers-card') : null))
     const KbV9OneWorkflows = (p) => h('div', { className: 'kb8-sp', 'data-kb': 'agent-workflows-one' },
       kbV9Head(kbV9Word('workflows'), kbe('How the members hand work to each other.', 'Comment les membres se passent le travail.')),
       h('section', { className: 'c4', 'data-kb': 'agent-workflows-one-card' },

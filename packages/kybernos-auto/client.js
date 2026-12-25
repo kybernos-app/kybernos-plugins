@@ -239,7 +239,7 @@ window.__ModuleLoader__.load(((m) => {
 
     /** One line on what Auto Mode does in this chat. */
     const ligneAuto = (etat) => {
-      if (etat.auto !== true) return kt('Éteint dans Routage IA (Réglages)', 'Off in AI Routing (Settings)')
+      if (etat.auto !== true) return kt('Éteint dans Routage IA', 'Off in AI Routing')
       if (etat.off === true) return kt('Kaby choisit le modèle pour toi', 'Kaby picks the model for you')
       const d = etat.decision
       if (d && d.notice && d.notice.to) return (d.notice.code === 'KEY_REFUSED' ? whyCles({}, d, kt)[0] + ' → ' : nomCourt(d.notice.from) + kt(' n’a pas répondu → ', ' did not answer → ')) + nomCourt(d.notice.to)

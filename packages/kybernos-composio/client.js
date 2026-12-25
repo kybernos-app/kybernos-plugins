@@ -3344,6 +3344,8 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
               // The Suite's « ? How it works » button, the one form of the help button on every page (its card is help.json); the page's description is the first line of that card.
               typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-composio', lead: kbt('kb.cp.sub'), title: kbPageTitle }) : null),
             kbSubFallback('kb8-sub', kbt('kb.cp.sub'), { title: kbt('kb.cp.sub') })),
+          // The settings of the apps (Composio or Kybernos Cloud): a window of the core, opened from here.
+          typeof window !== 'undefined' && window.__KB_SETTINGS_GEAR__ ? h(window.__KB_SETTINGS_GEAR__, { page: 'kybernos-composio', dataKb: 'apps-settings' }) : null,
           typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Actions ? h(window.__KB_MODULE__.Actions, { id: 'connectors', title: kbPageTitle }) : null,
           // Same visual language as "Create with AI" on the other pages (class kb8-primary of the
           // kybernos bundle). It always adds an MCP server: with a form, or by pasting the JSON of a documentation.

@@ -8,8 +8,8 @@
             .replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim()
         } catch (e) { return String(s || '').toLowerCase().trim() }
       }
-      // Groups, in order. General is a row of its own; every other group is a fold with an icon, one open at a time (the accordion of the
-      // mockup « Settings grouped »): nine rows in a window instead of twenty-eight, and a page is never more than two clicks away. The order INSIDE
+      // Groups, in order. The pages people open often sit at the root (`titre: null`); the others are in folds with an icon, one open at a time (an
+      // accordion), so a page is never more than two clicks away. The order INSIDE
       // a group is the position of the title in `mots`. `icone`: the key of the drawing in ICONES. A page no group knows (a plugin added later) falls
       // to the tail, after the groups and before About.
       const GROUPES = [
@@ -18,21 +18,22 @@
         { id: 'account', titre: null, mots: ['my account', 'mon compte', 'referral', 'parrainage'] },
         // Reaching Kaby from elsewhere: two pages side by side, no header of their own.
         { id: 'connect', titre: null, mots: ['remote control', 'kybernos connect', 'kybernos app'] },
-        // Frequently visited core pages promoted to root (owner, 2026-12-09): AI Providers & Models, AI Routing, Usage, Audio & Video Calls.
+        // Core pages at the root (owner, 2026-12-09 and 2026-12-25): the models, then the secrets and the web search they use, the tools, what is hidden from them, the usage.
+        // A title of KB_SETTINGS_POPUP_TITLES has its place here too, for its icon and the search, but its cell is never drawn.
         { id: 'models', titre: null, mots: [
           'fournisseur ia et modeles', 'ai providers and models',
-          'ai routing',
+          'ai routing', 'workers',
+          'vault', 'coffre',
+          'web search',
+          'outils', 'tools', 'connectors', 'skills', 'kaby mcp',
           'personal data',
           'usage'
         ] },
-        { id: 'calls', titre: null, mots: ['audio & video calls', 'appels audio et vidéo', 'appels audio et video'] },
-        // « Kaby » is drawn here only where AI Agent Teams is absent; Workers moved under Agents (owner, 2026-12-09).
-        { id: 'agents', titre: kbt('settings.group.agents'), pliable: true, icone: 'agent presets', mots: ['kaby', 'workers', 'automations', 'commandes', 'commands', 'agent presets'] },
-        { id: 'tools', titre: kbt('settings.group.tools'), pliable: true, icone: 'tools', mots: ['skills', 'outils', 'tools', 'connectors', 'kaby mcp', 'vault', 'coffre', 'web search'] },
+        // « Kaby » is drawn here only where AI Agent Teams is absent.
+        { id: 'calls', titre: null, mots: ['audio & video calls', 'appels audio et vidéo', 'appels audio et video', 'kaby', 'agent presets', 'automations', 'commandes', 'commands'] },
+        { id: 'look', titre: null, mots: ['voix', 'voice', 'theme', 'templates', 'langue', 'language'] },
         { id: 'memory', titre: kbt('settings.group.memory'), pliable: true, icone: 'memory & lessons', mots: ['memory & lessons', 'learned skills', 'atlas'] },
-        { id: 'voice', titre: kbt('settings.group.voice'), pliable: true, icone: 'voice', mots: ['voix', 'voice'] },
-        { id: 'look', titre: kbt('settings.group.look'), pliable: true, icone: 'appearance', mots: ['theme', 'templates', 'langue', 'language'] },
-        // Widget moved under System (owner, 2026-12-09); Devices & cloud auto-hides when only hidden remote connection remains.
+        // Devices & cloud has no header while all its pages are hidden.
         { id: 'devices', titre: kbt('settings.group.devices'), pliable: true, icone: 'servers', mots: ['remote connection', 'ordinateurs distants', 'remote computers', 'android usb', 'cloud gpu'] },
         { id: 'system', titre: kbt('settings.group.system'), pliable: true, icone: 'kybernos suite', mots: ['widget', 'journal', 'activity log', 'journal d’activite', 'journal d\'activite', 'kybernos suite', 'plugins', 'listing', 'built-in plugins', 'models', 'plugins kybernos', 'kybernos plugins', 'serveurs', 'servers', 'about', 'a propos'] }
       ]
@@ -230,6 +231,7 @@
           // « Devices & cloud » showed with nothing under it once DSH's remote connection page became a hidden cell (batch 5 item 2).
           let caches = []
           try { caches = kbSurfaceHiddenTitles(kbSurfaceDoc()) } catch (e) { caches = ['remote connection', 'remote control', 'kaby mcp'] }
+          caches = caches.concat(KB_SETTINGS_POPUP_TITLES)
           const visible = (t) => caches.indexOf(t) === -1
           const attendues = GROUPES.filter((g) => g.titre !== null && titres.some((t) => g.mots.indexOf(t) !== -1 && visible(t))).length
           if (liste.dataset.kbSig === signature && tetes.length === attendues) { suivrePli(liste, cellules); continue }
@@ -362,6 +364,8 @@ html:not([data-kb-all-pages]) [class*="navList"][data-kb-settings] [data-kb-fold
 /* Pages merged into another one keep their cell but leave the menu: DSH's « Remote connection » and « Remote control » are « Your devices » in Kybernos Connect
    (owner, 2026-12-08); Kaby MCP is a tile of Kybernos Connect too (batch 5 item 3). The id is there for its weight only (the phone layout's five-attribute rule shows every cell). */
 [class*="navList"] :is([data-kb-t="remote connection"],[data-kb-t="remote control"],[data-kb-t="kaby mcp"]):not(#kb-merged-page){display:none!important}
+/* Pages drawn in a window of their own (KB_SETTINGS_POPUPS), hidden the same way. */
+[class*="navList"] :is(${KB_SETTINGS_POPUP_TITLES.map((t) => '[data-kb-t="' + t + '"]').join(',')}):not(#kb-merged-page){display:none!important}
 /* Batch 5 item 6: the engine's « Plugins » cell closes Settings; the Suite's page of the same name, inside Settings, takes its place when it is there. */
 html [data-shortcut-modal="settings"] [data-kb-settings] [class*="navList"]:has([data-kb-t="plugins"]) [data-kb-t="built-in plugins"],[class*="navList"]:has([data-kb-t="plugins"]) [data-kb-t="built-in plugins"]{display:none!important}
 `), 'kybers: settings menu group styles')
